@@ -18,3 +18,4 @@ mobile/lock/
 coverage/
 node_modules/
 pnpm-lock.yaml
+docs/donnees/

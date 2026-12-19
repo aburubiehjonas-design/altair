@@ -1,11 +1,42 @@
 # Journal des modifications
 
-## [0.620.1] — 19/12/2026 — Photos des produits dans Commander sur téléphone
+## [0.623.1] — 19/12/2026 — Photos des produits dans Commander sur téléphone
 
 ### Corrigé (bug de Jonas du 19/12, capture iPhone de l'application COMMANDE)
 - **Photothèque ALTAIR refusée dans l'application et sur l'appareil appairé** : `/produits/phototheque/<id>` manquait aux pages communes des applications des stores (`src/lib/pwa/store-apps.json`, le proxy renvoyait l'image vers `/hors-application`) et aux pages de l'appareil Achats appairé (`TABLET_PATHS.achats`, réponse 401). `ProductThumb` passait alors à l'illustration de secours : Coca, coupes, couverts… s'affichaient en dessin. Tests : `store-apps`, `tablets`.
 - **Illustration de secours des couverts** : « Cuillère à café » tombait sur le mot « café » (tasse) ; cuillère, fourchette, couteau et couvert ont maintenant l'illustration couverts. Test : `product-images`.
 - Aucune migration.
+
+## [0.623.0] — 19/12/2026 — Architecture, lot 6 : tâches planifiées dans un conteneur à part
+
+### Ajouté (audit d'architecture du 19/12, lot 6, ARC-25)
+- **Conteneur `worker` facultatif** (`deploy/docker-compose.prod.yml`, profil `worker`) : même image et mêmes variables que l'application (ancre YAML), une seule copie du serveur, aucun port publié, 768 Mo et 0,5 vCPU par défaut. Il fait tourner le planificateur pendant que l'application ne sert que les pages : une tâche lourde de la nuit ne ralentit plus les clics, et plusieurs serveurs web ne multiplient plus les tentatives.
+- **Interrupteur réversible** `deploy/worker.sh on|off` (sans argument : applique `ALTAIR_WORKER` de `.env`). Sans `ALTAIR_WORKER=on`, rien ne change. `deploy.sh` démarre l'application avec le bon réglage et relance le worker sur la nouvelle image après le contrôle de santé ; si le worker ne démarre pas, le planificateur est remis dans l'application. Copie et droits d'exécution ajoutés au déploiement (`ci.yml`).
+- `src/lib/scheduler-placement.ts` décide où tourne le planificateur (ici, worker, coupé), utilisé par `src/instrumentation.ts` et la console de supervision (qui dit « dans le conteneur worker » au lieu d'une fausse panne).
+- Tests : `tests/unit/worker-taches.test.ts` (interrupteur, service compose sans port, `worker.sh` avec docker simulé, mode partagé), cas ajouté à `tests/integration/supervision.test.ts`.
+- Rien n'est activé en production par cette version. Aucune migration.
+
+## [0.622.0] — 19/12/2026 — Architecture, lot 5 : tests et documentation
+
+### Ajouté (audit d'architecture du 19/12, lot 5, choix de Jonas « Les 6 lots, un par un »)
+- **Dictionnaire des données généré (ARC-05)** : `pnpm db:dictionnaire` (`scripts/dictionnaire-donnees.ts`) lit une base migrée et écrit `docs/donnees/DICTIONNAIRE.md` (296 tables en 8 domaines, ceux d'Admin ALTAIR › Base de données : rôle tiré du commentaire de `schema.ts`, colonnes, type, vide permis, défaut, classe personnelle ou secrète, clés étrangères avec la règle de suppression, index, contrôles, déclencheurs, isolation) et un schéma des relations Mermaid par domaine dans `docs/donnees/erd/`. Le test `tests/integration/dictionnaire-donnees.test.ts` régénère sur la base de test et échoue si le dépôt n'est plus à jour. DATABASE_SCHEMA.md et DATA_DICTIONARY.md (v0.1) renvoient vers lui.
+- **Une fiche par module (ARC-05)** : 16 fiches dans `docs/modules/` (périmètre, écrans, services, tables écrites et lues, règles, tests), relevées dans le code.
+- **Tests des cas limites (ARC-24)** : documents RH (`tests/unit/documents-rh-cas.test.ts` : chaque nature de contrat, genre non renseigné, mentions absentes, avenants, attestation, certificat, rédaction conforme ; branches de `src/lib/team/documents.ts` 62,6 % → 93,4 % par les tests unitaires), suivi RH (`tests/integration/rh-overview-cas.test.ts` : établissement vide, entrées et sorties du mois, embauche à venir sans DPAE, absentéisme, données sensibles selon le rôle), minimum de commande et heure limite des Achats (`tests/unit/order-progress-cas.test.ts`).
+
+### Non fait
+- **Couverture des parcours e2e (ARC-33)** : essayée (cartes de source serveur + `NODE_V8_COVERAGE` + c8) : avec la construction Turbopack, les fichiers sources ne gardent pas leurs fonctions après conversion (pages jamais ouvertes comptées à 100 %) ; mesure non fiable, donc non branchée. Voir K-639.
+- Aucune migration.
+
+## [0.621.0] — 19/12/2026 — Architecture, lot 3 : découpage
+
+### Changé (refactoring pur : aucun changement de comportement ni de rendu, aucune migration)
+- **Gros écrans découpés (ARC-03)** : `planning/page.tsx` (1 799 lignes) passe à 86 lignes ; les données sont lues par `loadPlanningView` (`planning/view-data.tsx`) et l'affichage est réparti en 15 fichiers voisins (barre d'outils, vue semaine, jour, heures, panneau, cartes de shift…). Même découpage pour la fiche salarié `equipe/[id]/page.tsx` (808 → 179 lignes, `loadEmployeeView` + en-tête, messages, onglets Informations et Accès) et le bon de commande `achats/commandes/[id]/page.tsx` (737 → 110 lignes, `loadOrderView` + messages, actions du brouillon, détail). Code déplacé tel quel ; HTML des écrans comparé avant/après.
+- **Centre d'alertes (ARC-03)** : `listAlerts` (`core/alerts.ts`, fonction de 600 lignes) appelle une fonction par famille d'alertes (`core/alerts-operations.ts` : HACCP, tâches, registres, documents, avis ; `core/alerts-supply.ts` : prix, stock, péremption, surstock, commandes, marges). Mêmes droits, même ordre des alertes. Types et petits formats dans `core/alerts-common.ts`.
+- **Fiches techniques sorties de stock.ts (ARC-23)** : les fiches techniques, le coût matière, les versions et le plan de production passent dans `purchasing/recipes.ts` (stock.ts : inventaires et consommation, 1 646 → 747 lignes). Les imports sont réécrits ; aucune fonction modifiée.
+- **Carte des modules (ARC-23)** : tableau « Module ↔ dossiers » dans `ARCHITECTURE.md` (écrans, services, règles pures par module).
+
+### Non fait dans ce lot (voir K-640)
+- Découpage de `src/lib/db/schema.ts` (ARC-06) et de `src/lib/releases.ts` (ARC-31), dédoublonnage HACCP labo/nuisibles et réservations de groupe (ARC-27), composants d'interface partagés (ARC-13).
 
 ## [0.620.0] — 19/12/2026 — Architecture, lot 2 : règles et couplage
 

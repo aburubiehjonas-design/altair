@@ -1,0 +1,829 @@
+erDiagram
+  absence_requests {
+    uuid id PK
+    uuid organization_id FK
+    uuid employee_id FK
+    text kind
+    text part
+    date start_date
+    date end_date
+    text comment
+    text status
+    uuid decided_by FK
+    timestamptz decided_at
+    text decision_note
+    uuid created_by FK
+    timestamptz created_at
+  }
+  candidates {
+    uuid id PK
+    uuid organization_id FK
+    uuid establishment_id FK
+    uuid job_opening_id FK
+    text first_name
+    text last_name
+    text email
+    text phone
+    text source
+    text stage
+    timestamptz stage_changed_at
+    timestamptz interview_at
+    smallint rating
+    text notes
+    text refusal_reason
+    uuid employee_id FK
+    timestamptz last_contact_at
+    uuid created_by FK
+    timestamptz updated_at
+    timestamptz created_at
+  }
+  clock_event_photos {
+    uuid event_id PK
+    uuid organization_id FK
+    text mime
+    bytea data
+    timestamptz created_at
+  }
+  clock_event_signatures {
+    uuid event_id PK
+    uuid organization_id FK
+    text mime
+    bytea data
+    timestamptz created_at
+  }
+  clock_events {
+    uuid id PK
+    uuid organization_id FK
+    uuid establishment_id FK
+    uuid employee_id FK
+    text kind
+    timestamptz at
+    date day
+    text source
+    text status
+    text reason
+    uuid created_by FK
+    uuid reviewed_by FK
+    timestamptz reviewed_at
+    text cancel_reason
+    timestamptz created_at
+    integer geo_distance_m
+    integer geo_accuracy_m
+    boolean meal_taken
+  }
+  clock_qr_settings {
+    uuid establishment_id PK
+    uuid organization_id FK
+    boolean enabled
+    text secret
+    uuid updated_by FK
+    timestamptz updated_at
+    boolean phone_enabled
+    numeric_9_6_ geo_lat
+    numeric_9_6_ geo_lng
+    integer geo_radius_m
+    boolean auto_apply
+    uuid auto_apply_by FK
+    date auto_applied_day
+    boolean pin_by_employee
+    text photo_mode
+  }
+  employee_availabilities {
+    uuid id PK
+    uuid organization_id FK
+    uuid employee_id FK
+    integer weekday
+    text status
+    text from_time
+    text to_time
+    text note
+    timestamptz updated_at
+    timestamptz created_at
+  }
+  employee_contracts {
+    uuid id PK
+    uuid organization_id FK
+    uuid employee_id FK
+    uuid amends_id FK
+    text kind
+    date start_date
+    date end_date
+    date trial_end_date
+    text position
+    text level
+    text step
+    text category
+    numeric_6_2_ weekly_hours
+    numeric_12_4_ hourly_rate_gross
+    numeric_19_4_ monthly_gross
+    text cdd_reason
+    text replaced_person
+    text meal_benefit
+    text end_reason
+    uuid created_by FK
+    timestamptz updated_at
+    timestamptz created_at
+    text dpae_status
+    date dpae_declared_on
+    text dpae_reference
+    text dpae_note
+    text hire_time
+    text time_measure
+    text part_time_schedule
+    text intern_tutor
+    text intern_place
+  }
+  employee_files {
+    uuid id PK
+    uuid organization_id FK
+    uuid employee_id FK
+    text category
+    text title
+    text period
+    text file_name
+    text mime
+    integer size
+    bytea data
+    boolean visible_to_employee
+    uuid uploaded_by FK
+    timestamptz created_at
+    text sha256
+    uuid duplicate_of_id FK
+  }
+  employee_health_coverages {
+    uuid id PK
+    uuid organization_id FK
+    uuid employee_id FK
+    uuid contract_id FK
+    text kind
+    text insurer
+    numeric_19_4_ employer_share
+    numeric_19_4_ employee_share
+    text dispense_reason
+    date start_date
+    date end_date
+    text note
+    uuid created_by FK
+    timestamptz created_at
+  }
+  employee_reviews {
+    uuid id PK
+    uuid organization_id FK
+    uuid employee_id FK
+    text kind
+    text status
+    date scheduled_on
+    date done_on
+    uuid reviewer_id FK
+    text summary
+    text objectives
+    text training_wishes
+    text employee_comment
+    uuid file_id FK
+    uuid created_by FK
+    timestamptz updated_at
+    timestamptz created_at
+    text competences
+    text career
+    text evolution_wishes
+    jsonb checks
+    bytea employee_signature
+    timestamptz employee_signed_at
+    bytea reviewer_signature
+    timestamptz reviewer_signed_at
+    uuid reviewer_signed_by FK
+  }
+  employee_signatures {
+    uuid id PK
+    uuid organization_id FK
+    uuid employee_id FK
+    bytea png
+    uuid user_id FK
+    text ip
+    text user_agent
+    timestamptz created_at
+    text initials
+  }
+  employee_skills {
+    uuid organization_id FK
+    uuid employee_id FK
+    uuid skill_id FK
+    smallint level
+    date assessed_on
+    uuid assessed_by FK
+    timestamptz created_at
+  }
+  employee_trainings {
+    uuid id PK
+    uuid organization_id FK
+    uuid employee_id FK
+    text title
+    text category
+    text provider
+    text status
+    date planned_on
+    date done_on
+    date valid_until
+    numeric_6_2_ hours
+    numeric_19_4_ cost
+    text funded_by
+    uuid file_id FK
+    text notes
+    uuid created_by FK
+    timestamptz updated_at
+    timestamptz created_at
+  }
+  employee_transport_allowances {
+    uuid id PK
+    uuid organization_id FK
+    uuid employee_id FK
+    text kind
+    text label
+    numeric_19_4_ monthly_amount
+    date start_date
+    date end_date
+    uuid created_by FK
+    timestamptz created_at
+  }
+  employees {
+    uuid id PK
+    uuid organization_id FK
+    uuid establishment_id FK
+    text team
+    integer registry_number
+    text gender
+    text first_name
+    text birth_name
+    text last_name
+    date birth_date
+    text birth_place
+    text nationality
+    text birth_country
+    text family_situation
+    text work_permit_type
+    text work_permit_number
+    date work_permit_expiry
+    text social_security_enc
+    text iban_enc
+    text bic
+    text account_holder
+    text email
+    text phone
+    text address_line
+    text postal_code
+    text city
+    text emergency_contact
+    text emergency_phone
+    boolean disability
+    date medical_visit_date
+    boolean reinforced_medical
+    uuid user_id FK
+    text notes
+    timestamptz archived_at
+    timestamptz updated_at
+    timestamptz created_at
+    date medical_visit_next_due
+    boolean planning_hidden
+    text birth_department
+    uuid manager_id FK
+    jsonb work_permits
+    timestamptz anonymized_at
+  }
+  employer_signatures {
+    uuid id PK
+    uuid organization_id FK
+    uuid company_id FK
+    bytea png
+    text signer_name
+    uuid updated_by FK
+    timestamptz updated_at
+    text initials
+    bytea stamp
+    text stamp_mime
+  }
+  hour_bank_adjustments {
+    uuid id PK
+    uuid organization_id FK
+    uuid establishment_id FK
+    uuid employee_id FK
+    text kind
+    integer year
+    date effective_date
+    integer minutes
+    text reason
+    uuid created_by FK
+    timestamptz created_at
+  }
+  hygiene_rule_signatures {
+    uuid id PK
+    uuid organization_id FK
+    uuid establishment_id FK
+    uuid employee_id FK
+    text rules_version
+    text rules_text
+    bytea signature_png
+    timestamptz signed_at
+    uuid user_id FK
+    text ip
+    text user_agent
+  }
+  job_openings {
+    uuid id PK
+    uuid organization_id FK
+    uuid establishment_id FK
+    text title
+    text team
+    text contract_kind
+    numeric_6_2_ weekly_hours
+    date start_wanted
+    text description
+    text status
+    timestamptz closed_at
+    uuid created_by FK
+    timestamptz updated_at
+    timestamptz created_at
+  }
+  leave_adjustments {
+    uuid id PK
+    uuid organization_id FK
+    uuid employee_id FK
+    text counter
+    date effective_date
+    numeric_8_2_ amount
+    text reason
+    uuid created_by FK
+    timestamptz created_at
+  }
+  leave_settings {
+    uuid establishment_id PK
+    uuid organization_id FK
+    text cp_unit
+    boolean overtime_as_rest
+    uuid updated_by FK
+    timestamptz updated_at
+  }
+  onboarding_items {
+    uuid id PK
+    uuid organization_id FK
+    uuid employee_id FK
+    uuid step_id FK
+    text label
+    date due_on
+    text auto_check
+    integer position
+    timestamptz done_at
+    uuid done_by FK
+    text done_how
+    timestamptz created_at
+  }
+  onboarding_steps {
+    uuid id PK
+    uuid organization_id FK
+    text team
+    text label
+    integer day_offset
+    text auto_check
+    integer position
+    timestamptz archived_at
+    timestamptz created_at
+  }
+  payroll_bonuses {
+    uuid id PK
+    uuid organization_id FK
+    uuid establishment_id FK
+    uuid employee_id FK
+    date date
+    text label
+    numeric_19_4_ amount_gross
+    uuid created_by FK
+    timestamptz created_at
+  }
+  payroll_deductions {
+    uuid id PK
+    uuid organization_id FK
+    uuid establishment_id FK
+    uuid employee_id FK
+    text kind
+    text month_from
+    text month_to
+    numeric_19_4_ amount
+    text status
+    text creditor
+    text note
+    boolean requested_by_employee
+    uuid created_by FK
+    uuid decided_by FK
+    timestamptz decided_at
+    timestamptz created_at
+    text decision_note
+    date paid_on
+    uuid paid_by FK
+  }
+  payroll_month_closings {
+    uuid id PK
+    uuid organization_id FK
+    uuid establishment_id FK
+    text month
+    integer version
+    jsonb snapshot
+    jsonb open_checks
+    text note
+    uuid sent_by FK
+    timestamptz sent_at
+  }
+  payroll_parameters {
+    uuid id PK
+    uuid organization_id FK
+    uuid establishment_id FK
+    date effective_from
+    numeric_5_2_ employer_charge_pct
+    numeric_5_2_ labor_alert_pct
+    text source_note
+    uuid created_by FK
+    timestamptz created_at
+    numeric_19_2_ min_productivity_ht
+    numeric_19_4_ meal_value
+    numeric_7_2_ max_weekly_hours
+    numeric_19_2_ max_weekly_cost
+    numeric_8_2_ max_monthly_hours
+    numeric_19_2_ max_monthly_cost
+    text objective_period
+    numeric_19_2_ target_weekly_sales_ht
+    numeric_19_2_ target_monthly_sales_ht
+  }
+  payslip_batches {
+    uuid id PK
+    uuid organization_id FK
+    uuid establishment_id FK
+    text period
+    text file_name
+    integer size
+    text sha256
+    integer page_count
+    bytea data
+    jsonb pages
+    text status
+    integer distributed_count
+    uuid created_by FK
+    uuid distributed_by FK
+    timestamptz distributed_at
+    timestamptz created_at
+  }
+  planning_absences {
+    uuid id PK
+    uuid organization_id FK
+    uuid employee_id FK
+    date date
+    text kind
+    text part
+    text note
+    uuid created_by FK
+    timestamptz created_at
+  }
+  planning_day_budgets {
+    uuid id PK
+    uuid organization_id FK
+    uuid establishment_id FK
+    date date
+    numeric_19_4_ sales_ht
+    uuid updated_by FK
+    timestamptz updated_at
+  }
+  planning_day_notes {
+    uuid id PK
+    uuid organization_id FK
+    uuid establishment_id FK
+    date date
+    text text
+    uuid updated_by FK
+    timestamptz updated_at
+  }
+  planning_notices {
+    uuid id PK
+    uuid organization_id FK
+    uuid establishment_id FK
+    uuid employee_id FK
+    date week_start
+    jsonb lines
+    text__ changed_days
+    timestamptz notified_at
+  }
+  planning_rest_prefills {
+    uuid organization_id FK
+    uuid employee_id FK
+    date date
+    text outcome
+    timestamptz created_at
+  }
+  planning_signature_requests {
+    uuid id PK
+    uuid organization_id FK
+    uuid establishment_id FK
+    uuid employee_id FK
+    text period
+    date period_start
+    date period_end
+    timestamptz first_sent_at
+    timestamptz sent_at
+    integer sends
+    uuid sent_by FK
+  }
+  planning_signatures {
+    uuid id PK
+    uuid organization_id FK
+    uuid establishment_id FK
+    uuid employee_id FK
+    date week_start
+    text content_hash
+    bytea signature_png
+    timestamptz signed_at
+    uuid user_id FK
+    text period
+    date period_end
+    text ip
+    text user_agent
+  }
+  planning_weeks {
+    uuid id PK
+    uuid organization_id FK
+    uuid establishment_id FK
+    date week_start
+    timestamptz published_at
+    uuid published_by FK
+    timestamptz changed_at
+    timestamptz created_at
+    numeric_19_4_ sales_forecast_ht
+    numeric_8_2_ hours_budget
+    text__ published_teams
+    bytea published_pdf
+  }
+  platform_contract_trames {
+    uuid id PK
+    text position
+    text trame_title
+    text classification
+    text file_name
+    bytea docx
+    uuid uploaded_by FK
+    timestamptz uploaded_at
+  }
+  shift_templates {
+    uuid id PK
+    uuid organization_id FK
+    uuid establishment_id FK
+    text name
+    text team
+    text start_time
+    text end_time
+    integer break_minutes
+    text tag
+    text color
+    integer position
+    uuid created_by FK
+    timestamptz created_at
+    text resume_start
+    text resume_end
+    integer meals
+  }
+  shifts {
+    uuid id PK
+    uuid organization_id FK
+    uuid establishment_id FK
+    uuid employee_id FK
+    text team
+    date date
+    text start_time
+    text end_time
+    integer break_minutes
+    text tag
+    text note
+    uuid created_by FK
+    timestamptz updated_at
+    timestamptz created_at
+    text actual_start
+    text actual_end
+    integer actual_break_minutes
+    integer meals
+    boolean no_show
+    timestamptz validated_at
+    uuid validated_by FK
+    text color
+    timestamptz missed_clock_alert_at
+  }
+  signature_requests {
+    uuid id PK
+    uuid organization_id FK
+    uuid establishment_id FK
+    uuid employee_id FK
+    text kind
+    uuid contract_id
+    text title
+    text file_name
+    bytea document_pdf
+    text document_sha256
+    text status
+    text signer_email
+    text employer_name
+    text token_hash
+    timestamptz expires_at
+    text code_hash
+    timestamptz code_expires_at
+    timestamptz code_sent_at
+    integer codes_sent
+    integer code_attempts
+    timestamptz signed_at
+    text signed_name
+    bytea signed_pdf
+    text signed_sha256
+    text refusal_note
+    jsonb events
+    uuid file_id FK
+    uuid created_by FK
+    timestamptz created_at
+    bytea drawn_signature
+    integer reminders_sent
+    timestamptz last_reminder_at
+  }
+  skills {
+    uuid id PK
+    uuid organization_id FK
+    text team
+    text name
+    integer position
+    timestamptz archived_at
+    timestamptz created_at
+  }
+  staff_meals {
+    uuid id PK
+    uuid organization_id FK
+    uuid establishment_id FK
+    date meal_date
+    text service
+    uuid employee_id FK
+    text beneficiary_name
+    uuid recipe_id FK
+    text dish_label
+    numeric_10_2_ portions
+    text pricing
+    numeric_19_6_ unit_cost
+    numeric_19_4_ total_cost
+    numeric_19_4_ amount_paid
+    numeric_19_4_ meal_value
+    text comment
+    uuid created_by FK
+    timestamptz cancelled_at
+    uuid cancelled_by FK
+    text cancel_reason
+    timestamptz created_at
+  }
+  clock_events ||--o{ clock_event_photos : "event_id"
+  clock_events ||--o{ clock_event_signatures : "event_id"
+  companies ||--o{ employer_signatures : "company_id"
+  employee_contracts |o--o{ employee_contracts : "amends_id"
+  employee_contracts ||--o{ employee_health_coverages : "contract_id"
+  employee_files |o--o{ employee_files : "duplicate_of_id"
+  employee_files ||--o{ employee_reviews : "file_id"
+  employee_files ||--o{ employee_trainings : "file_id"
+  employee_files ||--o{ signature_requests : "file_id"
+  employees |o--o{ employees : "manager_id"
+  employees ||--o{ absence_requests : "employee_id"
+  employees ||--o{ candidates : "employee_id"
+  employees ||--o{ clock_events : "employee_id"
+  employees ||--o{ employee_availabilities : "employee_id"
+  employees ||--o{ employee_contracts : "employee_id"
+  employees ||--o{ employee_files : "employee_id"
+  employees ||--o{ employee_health_coverages : "employee_id"
+  employees ||--o{ employee_reviews : "employee_id"
+  employees ||--o{ employee_signatures : "employee_id"
+  employees ||--o{ employee_skills : "employee_id"
+  employees ||--o{ employee_trainings : "employee_id"
+  employees ||--o{ employee_transport_allowances : "employee_id"
+  employees ||--o{ hour_bank_adjustments : "employee_id"
+  employees ||--o{ hygiene_rule_signatures : "employee_id"
+  employees ||--o{ leave_adjustments : "employee_id"
+  employees ||--o{ onboarding_items : "employee_id"
+  employees ||--o{ payroll_bonuses : "employee_id"
+  employees ||--o{ payroll_deductions : "employee_id"
+  employees ||--o{ planning_absences : "employee_id"
+  employees ||--o{ planning_notices : "employee_id"
+  employees ||--o{ planning_rest_prefills : "employee_id"
+  employees ||--o{ planning_signature_requests : "employee_id"
+  employees ||--o{ planning_signatures : "employee_id"
+  employees ||--o{ shifts : "employee_id"
+  employees ||--o{ signature_requests : "employee_id"
+  employees ||--o{ staff_meals : "employee_id"
+  establishments ||--o{ candidates : "establishment_id"
+  establishments ||--o{ clock_events : "establishment_id"
+  establishments ||--o{ clock_qr_settings : "establishment_id"
+  establishments ||--o{ employees : "establishment_id"
+  establishments ||--o{ hour_bank_adjustments : "establishment_id"
+  establishments ||--o{ hygiene_rule_signatures : "establishment_id"
+  establishments ||--o{ job_openings : "establishment_id"
+  establishments ||--o{ leave_settings : "establishment_id"
+  establishments ||--o{ payroll_bonuses : "establishment_id"
+  establishments ||--o{ payroll_deductions : "establishment_id"
+  establishments ||--o{ payroll_month_closings : "establishment_id"
+  establishments ||--o{ payroll_parameters : "establishment_id"
+  establishments ||--o{ payslip_batches : "establishment_id"
+  establishments ||--o{ planning_day_budgets : "establishment_id"
+  establishments ||--o{ planning_day_notes : "establishment_id"
+  establishments ||--o{ planning_notices : "establishment_id"
+  establishments ||--o{ planning_signature_requests : "establishment_id"
+  establishments ||--o{ planning_signatures : "establishment_id"
+  establishments ||--o{ planning_weeks : "establishment_id"
+  establishments ||--o{ shift_templates : "establishment_id"
+  establishments ||--o{ shifts : "establishment_id"
+  establishments ||--o{ signature_requests : "establishment_id"
+  establishments ||--o{ staff_meals : "establishment_id"
+  job_openings ||--o{ candidates : "job_opening_id"
+  onboarding_steps ||--o{ onboarding_items : "step_id"
+  organizations ||--o{ absence_requests : "organization_id"
+  organizations ||--o{ candidates : "organization_id"
+  organizations ||--o{ clock_event_photos : "organization_id"
+  organizations ||--o{ clock_event_signatures : "organization_id"
+  organizations ||--o{ clock_events : "organization_id"
+  organizations ||--o{ clock_qr_settings : "organization_id"
+  organizations ||--o{ employee_availabilities : "organization_id"
+  organizations ||--o{ employee_contracts : "organization_id"
+  organizations ||--o{ employee_files : "organization_id"
+  organizations ||--o{ employee_health_coverages : "organization_id"
+  organizations ||--o{ employee_reviews : "organization_id"
+  organizations ||--o{ employee_signatures : "organization_id"
+  organizations ||--o{ employee_skills : "organization_id"
+  organizations ||--o{ employee_trainings : "organization_id"
+  organizations ||--o{ employee_transport_allowances : "organization_id"
+  organizations ||--o{ employees : "organization_id"
+  organizations ||--o{ employer_signatures : "organization_id"
+  organizations ||--o{ hour_bank_adjustments : "organization_id"
+  organizations ||--o{ hygiene_rule_signatures : "organization_id"
+  organizations ||--o{ job_openings : "organization_id"
+  organizations ||--o{ leave_adjustments : "organization_id"
+  organizations ||--o{ leave_settings : "organization_id"
+  organizations ||--o{ onboarding_items : "organization_id"
+  organizations ||--o{ onboarding_steps : "organization_id"
+  organizations ||--o{ payroll_bonuses : "organization_id"
+  organizations ||--o{ payroll_deductions : "organization_id"
+  organizations ||--o{ payroll_month_closings : "organization_id"
+  organizations ||--o{ payroll_parameters : "organization_id"
+  organizations ||--o{ payslip_batches : "organization_id"
+  organizations ||--o{ planning_absences : "organization_id"
+  organizations ||--o{ planning_day_budgets : "organization_id"
+  organizations ||--o{ planning_day_notes : "organization_id"
+  organizations ||--o{ planning_notices : "organization_id"
+  organizations ||--o{ planning_rest_prefills : "organization_id"
+  organizations ||--o{ planning_signature_requests : "organization_id"
+  organizations ||--o{ planning_signatures : "organization_id"
+  organizations ||--o{ planning_weeks : "organization_id"
+  organizations ||--o{ shift_templates : "organization_id"
+  organizations ||--o{ shifts : "organization_id"
+  organizations ||--o{ signature_requests : "organization_id"
+  organizations ||--o{ skills : "organization_id"
+  organizations ||--o{ staff_meals : "organization_id"
+  recipes ||--o{ staff_meals : "recipe_id"
+  skills ||--o{ employee_skills : "skill_id"
+  users ||--o{ absence_requests : "created_by"
+  users ||--o{ absence_requests : "decided_by"
+  users ||--o{ candidates : "created_by"
+  users ||--o{ clock_events : "created_by"
+  users ||--o{ clock_events : "reviewed_by"
+  users ||--o{ clock_qr_settings : "auto_apply_by"
+  users ||--o{ clock_qr_settings : "updated_by"
+  users ||--o{ employee_contracts : "created_by"
+  users ||--o{ employee_files : "uploaded_by"
+  users ||--o{ employee_health_coverages : "created_by"
+  users ||--o{ employee_reviews : "created_by"
+  users ||--o{ employee_reviews : "reviewer_id"
+  users ||--o{ employee_reviews : "reviewer_signed_by"
+  users ||--o{ employee_signatures : "user_id"
+  users ||--o{ employee_skills : "assessed_by"
+  users ||--o{ employee_trainings : "created_by"
+  users ||--o{ employee_transport_allowances : "created_by"
+  users ||--o{ employees : "user_id"
+  users ||--o{ employer_signatures : "updated_by"
+  users ||--o{ hour_bank_adjustments : "created_by"
+  users ||--o{ hygiene_rule_signatures : "user_id"
+  users ||--o{ job_openings : "created_by"
+  users ||--o{ leave_adjustments : "created_by"
+  users ||--o{ leave_settings : "updated_by"
+  users ||--o{ onboarding_items : "done_by"
+  users ||--o{ payroll_bonuses : "created_by"
+  users ||--o{ payroll_deductions : "created_by"
+  users ||--o{ payroll_deductions : "decided_by"
+  users ||--o{ payroll_deductions : "paid_by"
+  users ||--o{ payroll_month_closings : "sent_by"
+  users ||--o{ payroll_parameters : "created_by"
+  users ||--o{ payslip_batches : "created_by"
+  users ||--o{ payslip_batches : "distributed_by"
+  users ||--o{ planning_absences : "created_by"
+  users ||--o{ planning_day_budgets : "updated_by"
+  users ||--o{ planning_day_notes : "updated_by"
+  users ||--o{ planning_signature_requests : "sent_by"
+  users ||--o{ planning_signatures : "user_id"
+  users ||--o{ planning_weeks : "published_by"
+  users ||--o{ platform_contract_trames : "uploaded_by"
+  users ||--o{ shift_templates : "created_by"
+  users ||--o{ shifts : "created_by"
+  users ||--o{ shifts : "validated_by"
+  users ||--o{ signature_requests : "created_by"
+  users ||--o{ staff_meals : "cancelled_by"
+  users ||--o{ staff_meals : "created_by"

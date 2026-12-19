@@ -6,7 +6,7 @@ import { createCompany, createEstablishment } from "@/lib/services/account/struc
 import { createInvoice, createSupplier } from "@/lib/services/purchasing/purchases";
 import { createProduct } from "@/lib/services/purchasing/products";
 import { importSalesFile } from "@/lib/services/finance/sales";
-import { saveRecipe } from "@/lib/services/purchasing/stock";
+import { saveRecipe } from "@/lib/services/purchasing/recipes";
 import { setProductMapping } from "@/lib/services/purchasing/sales-recipes";
 import { listRecommendations } from "@/lib/services/steering/recommendations";
 import {

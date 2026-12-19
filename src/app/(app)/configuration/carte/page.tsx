@@ -2,7 +2,7 @@ import Link from "next/link";
 import type { Metadata } from "next";
 import { requirePage } from "@/lib/auth/session";
 import { menuCandidates } from "@/lib/services/account/setup-autofill";
-import { COURSES } from "@/lib/services/purchasing/stock";
+import { COURSES } from "@/lib/services/purchasing/recipes";
 import { D, formatEUR, Money } from "@/lib/finance";
 import { ActionForm } from "@/components/ui/action-form";
 import { Alert, Card, EmptyState, PageHeader, buttonClass, tableClass } from "@/components/ui/primitives";

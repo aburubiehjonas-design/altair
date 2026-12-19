@@ -1,0 +1,114 @@
+import Link from "next/link";
+import { Check, PenLine, UtensilsCrossed } from "lucide-react";
+import { absenceLabel, shiftColor, templateHours } from "@/lib/team/planning";
+import { cn } from "@/components/ui/cn";
+import { DraggableAbsence, DraggableTemplate } from "./dnd";
+import { pluriel } from "@/lib/format/pluriel";
+import { hm } from "./format";
+import type { PlanningView } from "./view-data";
+
+/** État de la semaine, signatures à relancer, modèles à glisser. */
+export function WeekNotices({ v }: { v: PlanningView }) {
+  const { est, monday, vue, unsigned, w, canManage, statusBadge, templates, favoriteAbsences, sigs } = v;
+  return (
+    <>
+      {
+        <p className="mb-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs" data-week-status>
+          {statusBadge}
+          {w.unassigned.length > 0 && (
+            <span className="text-warning">{pluriel(w.unassigned.length, "shift")} non assigné(s)</span>
+          )}
+          {w.alerts.length > 0 && (
+            <a href="#alertes" className="inline-flex min-h-6 items-center text-danger hover:underline">
+              {pluriel(w.alerts.length, "alerte")}
+            </a>
+          )}
+          {sigs.size > 0 &&
+            (() => {
+              const signed = [...sigs.values()].filter((v) => v.status === "signe").length;
+              return (
+                <span className={signed === sigs.size ? "text-success" : "text-muted"} data-signatures-summary>
+                  {signed === sigs.size ? (
+                    <>
+                      <Check aria-hidden className="inline h-4 w-4 -mt-0.5" /> Tous les horaires de la semaine sont
+                      signés
+                    </>
+                  ) : (
+                    <>
+                      <PenLine aria-hidden className="inline h-4 w-4 -mt-0.5" /> {signed}/{sigs.size}{" "}
+                      {signed > 1 ? "signés" : "signé"}
+                    </>
+                  )}
+                </span>
+              );
+            })()}
+        </p>
+      }
+      {canManage && unsigned.length > 0 && (
+        <div
+          className="mb-2 rounded-xl border border-wait-line-3 bg-wait-cream px-3 py-2 text-meta text-wait-ink print:hidden"
+          data-signatures-alert
+        >
+          {unsigned.length === 1
+            ? "1 salarié n'a pas encore signé"
+            : `${unsigned.length} salariés n'ont pas encore signé`}{" "}
+          ses horaires de la semaine :{" "}
+          {w.rows
+            .filter((r) => unsigned.includes(r.employee.id))
+            .map((r) => `${r.employee.firstName} ${r.employee.lastName.slice(0, 1)}.`)
+            .join(", ")}{" "}
+          <Link
+            href={`/planning/signatures?e=${est.id}&periode=semaine&debut=${monday}`}
+            className="font-bold underline"
+          >
+            Relancer
+          </Link>
+        </div>
+      )}
+      {canManage && vue === "semaine" && (templates.length > 0 || favoriteAbsences.length > 0) && (
+        <div className="mb-2 hidden flex-wrap items-center gap-1.5 text-xs sm:flex print:hidden" data-template-palette>
+          <span className="text-muted">Glisser sur la grille :</span>
+          {templates.map((t) => (
+            <DraggableTemplate
+              key={t.id}
+              id={t.id}
+              title={`${templateHours(t)}${t.breakMinutes ? `, pause ${t.breakMinutes} min` : ""}${t.meals ? ", repas sur place compris" : ""}`}
+              className={cn("rounded-md border px-2 py-0.5", shiftColor({ color: t.color, team: t.team ?? "" }).cls)}
+            >
+              {t.name}{" "}
+              <span className="num text-muted">
+                {hm(t.startTime)}–{hm(t.endTime)}
+              </span>
+              {t.meals > 0 && (
+                <span role="img" aria-label="repas sur place compris">
+                  {" "}
+                  <UtensilsCrossed aria-hidden className="inline h-4 w-4 -mt-0.5 shrink-0" />
+                </span>
+              )}
+            </DraggableTemplate>
+          ))}
+          {/* v0.318 : absences en favori (Repos hebdomadaire par défaut), à glisser sur la case d'un salarié. */}
+          {favoriteAbsences.map((k) => (
+            <DraggableAbsence
+              key={k}
+              kind={k}
+              title="Glisser sur la case d'un salarié"
+              className={cn(
+                "rounded-md border px-2 py-0.5 font-semibold",
+                k === "repos_hebdo" ? "border-fg/20 bg-fg/70 text-bg" : "border-border bg-surface-2 text-fg",
+              )}
+            >
+              ★ {absenceLabel(k)}
+            </DraggableAbsence>
+          ))}
+          <Link
+            href={`/planning/modeles?e=${est.id}`}
+            className="ml-1 text-muted underline-offset-2 hover:text-fg hover:underline"
+          >
+            Gérer les favoris
+          </Link>
+        </div>
+      )}
+    </>
+  );
+}

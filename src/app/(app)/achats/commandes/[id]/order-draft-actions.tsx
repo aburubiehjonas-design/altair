@@ -1,0 +1,112 @@
+import { francoAmount } from "@/lib/purchasing/franco";
+import { orderMailboxes } from "@/lib/services/purchasing/purchases";
+import { hasPermission } from "@/lib/auth/permissions";
+import { feeRule } from "@/lib/services/purchasing/orders";
+import { todayParis } from "@/lib/web/scope";
+import { Button, Card, CardTitle } from "@/components/ui/primitives";
+import { RECEPTION_CATEGORIES } from "@/lib/haccp/rules";
+import { guessReceptionCategory } from "@/lib/haccp/reception-category";
+import { OrderEditor, ReceptionForm } from "../order-forms";
+import { deleteDraftOrderAction } from "../actions";
+import { SupplierControlCard } from "./supplier-control-card";
+import type { OrderView } from "./view-data";
+
+/** Actions du brouillon et de la commande envoyée (saisie, envoi, réception). */
+export function OrderDraftActions({ v }: { v: OrderView }) {
+  const { s, id, data, status, canManage, catalog, others, bl, pl, receiving, o, supplier, lines } = v;
+  return (
+    <>
+      {status === "draft" && canManage && (
+        <Card>
+          <CardTitle
+            hint={
+              [
+                data.franco ? `Minimum ${francoAmount(data.franco.unit, data.franco.min)}` : null,
+                supplier.orderCutoff ? `heure limite ${supplier.orderCutoff}` : null,
+              ]
+                .filter(Boolean)
+                .join(" · ") || undefined
+            }
+            action={
+              <form action={deleteDraftOrderAction}>
+                <input type="hidden" name="id" value={id} />
+                <Button type="submit" variant="ghost" size="sm">
+                  Supprimer le brouillon
+                </Button>
+              </form>
+            }
+          >
+            Produits à commander
+          </CardTitle>
+          <OrderEditor
+            orderId={id}
+            today={todayParis()}
+            catalog={catalog}
+            others={others}
+            supplier={{
+              franco: o.groupId ? null : data.franco,
+              cutoff: supplier.orderCutoff,
+              fee: feeRule(supplier),
+              email: orderMailboxes(supplier).join(", ") || null,
+            }}
+            group={o.groupId ? { href: `/achats/commandes-groupees/${o.groupId}`, number: null } : null}
+            initial={{
+              expectedDate: o.expectedDate,
+              comment: o.comment ?? "",
+              lines: lines.map((l) => ({
+                itemId: l.line.itemId,
+                amount: l.line.packs ?? l.line.quantity,
+                unitPriceHt: l.line.unitPriceHt,
+              })),
+            }}
+          />
+          <p className="mt-4 text-xs text-muted">
+            « Valider la commande » lui attribue un numéro et, si la case est cochée, l&apos;envoie par e-mail au
+            fournisseur depuis votre boîte d&apos;envoi. Elle apparaît ensuite dans Réceptions.
+          </p>
+        </Card>
+      )}
+      {(status === "sent" || status === "confirmed") && canManage && (
+        <Card className="mb-6 scroll-mt-20" id="reception" data-reception-first>
+          <CardTitle hint="Touchez un produit seulement s'il y a un écart">Réceptionner la livraison</CardTitle>
+          <ReceptionForm
+            key={bl?.scan?.id ?? "commande"}
+            orderId={id}
+            today={todayParis()}
+            prefill={bl?.prefill ?? null}
+            deliveryNoteNumber={bl?.number ?? null}
+            haccp={hasPermission(s.ctx, "haccp.record")}
+            lines={lines.map((l) => {
+              const cat = RECEPTION_CATEGORIES.find(
+                (c) => c.code === guessReceptionCategory(l.name, l.family, l.category),
+              );
+              return {
+                id: l.line.id,
+                name: l.name,
+                unit: l.unit,
+                quantity: l.line.quantity,
+                unitPriceHt: l.line.unitPriceHt,
+                packs: l.line.packs,
+                packLabel: l.line.packLabel,
+                temp: cat?.max != null ? { category: cat.code, label: cat.label, max: cat.max } : null,
+              };
+            })}
+          />
+        </Card>
+      )}
+      {bl && receiving && (
+        <Card className="mb-6">
+          <SupplierControlCard
+            orderId={id}
+            canManage={canManage}
+            canScan={canManage}
+            bl={bl}
+            pl={pl}
+            ackAt={o.supplierGapsAckAt}
+            connectLink={!s.tablet}
+          />
+        </Card>
+      )}
+    </>
+  );
+}

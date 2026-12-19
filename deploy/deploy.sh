@@ -260,12 +260,20 @@ fi
 cleanup_candidate
 # .env ne désigne la nouvelle image qu'une fois le contrôle passé (les variables exportées suffisent jusque-là).
 set_var ALTAIR_IMAGE "$APP_IMAGE"; set_var ALTAIR_TOOLS_IMAGE "$TOOLS_IMAGE"
+# Tâches planifiées dans un conteneur à part (ARC-25) : l'application démarre déjà sans planificateur si ALTAIR_WORKER=on.
+if [ "$(grep '^ALTAIR_WORKER=' .env | cut -d= -f2- || true)" = "on" ]; then set_var ALTAIR_APP_SCHEDULER off; else sed -i '/^ALTAIR_APP_SCHEDULER=/d' .env; fi
 $COMPOSE up -d $SERVICES
 
 for i in $(seq 1 30); do
   if $COMPOSE exec -T app node -e "fetch('http://127.0.0.1:3000/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"; then
     if [ "$MODE" = "shared" ] && ! ./check-coexistence.sh; then
       echo "Cohabitation non respectée : arrêt d'ALTAIR par précaution" >&2; $COMPOSE stop app; exit 1
+    fi
+    # Conteneur des tâches planifiées sur la nouvelle image (ou arrêté sans ALTAIR_WORKER=on) ; un échec ici ne défait pas la
+    # mise en ligne : sans worker, le planificateur repasse dans l'application (ALTAIR_WORKER reste tel quel dans .env).
+    if [ -x ./worker.sh ] && ! ./worker.sh; then
+      echo "Tâches planifiées : worker non démarré, planificateur remis dans l'application" >&2
+      sed -i '/^ALTAIR_APP_SCHEDULER=/d' .env; $COMPOSE up -d app || true
     fi
     echo "Déploiement réussi : $APP_IMAGE"; ./prune-images.sh 5 || true; ensure_cron || true; exit 0
   fi

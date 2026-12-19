@@ -8,10 +8,10 @@ import {
   createInventory,
   listItems,
   saveInventoryCounts,
-  saveRecipe,
   validateInventory,
   StockError,
 } from "@/lib/services/purchasing/stock";
+import { saveRecipe } from "@/lib/services/purchasing/recipes";
 import { recordLoss, saveStockSettings, stockLevels } from "@/lib/services/purchasing/products";
 import { setValuationMethod } from "@/lib/services/purchasing/valuation";
 import {

@@ -7,7 +7,7 @@
 - `/menus/nouvelle` et `/menus/[id]` : saisie avec aperçu en direct, détail du coût par ingrédient (fournisseur et date du prix), archivage.
 
 ## Règles
-Voir FINANCIAL_RULES §10. Service : `src/lib/services/purchasing/stock.ts` (permission, `organization_id`, `requireEstablishment` pour les inventaires, `writeAudit`).
+Voir FINANCIAL_RULES §10. Services : `src/lib/services/purchasing/stock.ts` (inventaires) et `src/lib/services/purchasing/recipes.ts` (fiches techniques, v0.621) (permission, `organization_id`, `requireEstablishment` pour les inventaires, `writeAudit`).
 Un inventaire validé ne peut plus être modifié ni supprimé, y compris directement en base (triggers de la migration 0004).
 
 ## Permissions

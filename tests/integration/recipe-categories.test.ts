@@ -7,7 +7,7 @@ import {
   moveRecipeCategory,
   saveRecipeCategory,
 } from "@/lib/services/purchasing/recipe-categories";
-import { duplicateRecipe, getRecipe, saveRecipe } from "@/lib/services/purchasing/stock";
+import { duplicateRecipe, getRecipe, saveRecipe } from "@/lib/services/purchasing/recipes";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 let A: Awaited<ReturnType<typeof makeTenant>>, B: Awaited<ReturnType<typeof makeTenant>>;

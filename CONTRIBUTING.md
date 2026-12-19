@@ -24,7 +24,8 @@ journal, secrets) sont dans [CLAUDE.md](CLAUDE.md) : elles s'appliquent à tout 
   `// eslint-disable-next-line règle -- pourquoi`.
 - Base : modifier `src/lib/db/schema.ts`, puis `pnpm db:generate`. Une table avec `organization_id` termine sa
   migration par `SELECT altair_enable_tenant_rls();`. Un numéro de migration renuméroté reçoit un `when` croissant
-  dans `drizzle/meta/_journal.json`, sinon la production l'ignore.
+  dans `drizzle/meta/_journal.json`, sinon la production l'ignore. Après une migration, `pnpm db:dictionnaire` (base
+  locale migrée) met à jour `docs/donnees/` ; un test échoue s'il est en retard.
 - Migrations en deux temps (ARC-21) : la version en ligne doit toujours tourner sur le nouveau schéma (les migrations
   passent avant la bascule, et l'ancienne image reste en ligne si la nouvelle échoue). On ajoute d'abord (nouvelle
   colonne, le code écrit dans les deux), on retire ou renomme dans une version suivante seulement, avec une ligne

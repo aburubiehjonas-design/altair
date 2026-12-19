@@ -4,7 +4,7 @@ import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { addDays, formatEUR, formatQuantity, type Period } from "@/lib/finance";
 import { listProductMappings, listSoldProducts, type SoldProductRow } from "@/lib/services/purchasing/sales-recipes";
-import { COURSES, listRecipes } from "@/lib/services/purchasing/stock";
+import { COURSES, listRecipes } from "@/lib/services/purchasing/recipes";
 import { todayParis } from "@/lib/web/scope";
 import {
   Alert,
