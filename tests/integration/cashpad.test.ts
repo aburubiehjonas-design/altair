@@ -183,6 +183,7 @@ describe("Caisse Cashpad", () => {
       cashpad_live_tickets: "4",
       cashpad_live_covers: "7",
       cashpad_live_avg: "30.13",
+      cashpad_live_cover_avg: "17.21",
     });
     expect(t.figures.every((f) => f.status === "provisional" && f.sources.length > 0)).toBe(true);
     expect(t.payments.map((f) => [f.label, f.value])).toEqual([

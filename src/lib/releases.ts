@@ -32,7 +32,7 @@ export const RELEASES = [
         text: "Ces ventes alimentent sans rien saisir le planning (masse salariale en % du chiffre d'affaires), les stocks (consommation théorique par fiche technique), les serveurs et la Finance.",
       },
       {
-        text: "La journée en cours s'affiche en direct : ventes, tickets, couverts, ticket moyen et encaissements par moyen de paiement.",
+        text: "La journée en cours s'affiche en direct : ventes TTC et HT, tickets, couverts, ticket moyen, couvert moyen et encaissements par moyen de paiement.",
       },
       {
         text: "Cashpad reste la caisse officielle : ALTAIR ne modifie jamais ses données. Un ticket déjà importé par fichier n'est jamais compté deux fois.",

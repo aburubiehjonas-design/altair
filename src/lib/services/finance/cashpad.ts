@@ -499,6 +499,7 @@ export function liveFigures(l: CashpadLive, unit: AmountUnit, now: Date): { figu
   const eur = (v: string | null) => (v === null ? null : toEuros(v, unit).toFixed(2));
   const ttc = eur(l.totalWithTaxes);
   const avg = ttc !== null && l.receipts ? Money.of(ttc).amount.div(l.receipts).toDecimalPlaces(2).toFixed(2) : null;
+  const perCover = ttc !== null && l.seats ? Money.of(ttc).amount.div(l.seats).toDecimalPlaces(2).toFixed(2) : null;
   const f = (key: string, label: string, value: string | null, unitF: Figure["unit"], formula: string): Figure => ({
     ...base,
     key,
@@ -528,6 +529,7 @@ export function liveFigures(l: CashpadLive, unit: AmountUnit, now: Date): { figu
       ),
       f("cashpad_live_covers", "Couverts", l.seats === null ? null : String(l.seats), "count", "Couverts du jour"),
       f("cashpad_live_avg", "Ticket moyen TTC", avg, "EUR", "Ventes TTC ÷ nombre de tickets"),
+      f("cashpad_live_cover_avg", "Couvert moyen TTC", perCover, "EUR", "Ventes TTC ÷ nombre de couverts"),
     ],
     payments: l.payments.map((p, i) =>
       f(
