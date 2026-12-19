@@ -19,7 +19,7 @@ export const DEFAULT_PRICE_RISE = { pct: "5", windowDays: 90 } as const;
 export type ControlOrigin = "cahier_des_charges" | "organisation" | "etablissement" | "defaut";
 export const CONTROL_ORIGIN_LABEL: Record<ControlOrigin, string> = {
   cahier_des_charges: "cahier des charges",
-  organisation: "organisation",
+  organisation: "tous les établissements",
   etablissement: "établissement",
   defaut: "par défaut (aucune tolérance)",
 };

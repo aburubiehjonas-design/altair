@@ -134,7 +134,7 @@ export default async function parcours({ browser, step, shot, loginAs, owner }) 
     "centre des connexions : santé, historique, synchronisation automatique, déconnexion avec effacement",
     async () => {
       const p = owner.page;
-      // Caisse Cashpad (v0.634.6) : accès par établissement saisis dans Ventes › Caisse, jamais « connecté » sans appel réel.
+      // Caisse Cashpad (v0.634.11) : accès par établissement saisis dans Ventes › Caisse, jamais « connecté » sans appel réel.
       await p.goto(BASE + "/connect/cashpad");
       await p.locator('[data-connector-detail="cashpad"]').getByText("Accès requis").waitFor();
       await p.getByRole("link", { name: "Connecter", exact: true }).first().click();

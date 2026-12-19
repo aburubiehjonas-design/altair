@@ -531,7 +531,7 @@
 - [x] Relier les noms de serveur de la caisse aux fiches salariés, CA par heure travaillée et classement (v0.102, `/ventes/serveurs`)
 - [ ] Challenges §12 : objectifs et score par serveur à partir de FIN-SALES-010 ; ticket partagé au prorata (K-183)
 - [ ] Analyser un export Cashpad réel dès qu'il existe et livrer son profil prêt à l'emploi (K-008, K-113)
-- [ ] Cashpad (v0.634.6) : relier le premier établissement avec les accès donnés par Cashpad, comparer une clôture au Z de caisse, corriger la conversion si besoin (K-670) ; ensuite catégories produits (`products_summary`) et rapprochement CA Cashpad ↔ Pennylane.
+- [ ] Cashpad (v0.634.11) : relier le premier établissement avec les accès donnés par Cashpad, comparer une clôture au Z de caisse, corriger la conversion si besoin (K-670) ; ensuite catégories produits (`products_summary`) et rapprochement CA Cashpad ↔ Pennylane.
 
 ## Terminé (28/11/2026)
 - [x] Pile de production VPS (Docker, Caddy, sauvegardes, déploiement continu) testée localement

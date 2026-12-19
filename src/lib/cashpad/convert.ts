@@ -1,5 +1,5 @@
 /**
- * Conversion d'une clôture Cashpad en fichier de ventes ALTAIR v2 (v0.634.6). Le fichier passe ensuite par exactement les
+ * Conversion d'une clôture Cashpad en fichier de ventes ALTAIR v2 (v0.634.11). Le fichier passe ensuite par exactement les
  * mêmes contrôles qu'un import à la main (TVA connue, TTC = HT + TVA, paiements = total du ticket, doublons) : la caisse
  * branchée et l'import de fichier alimentent les mêmes ventes, donc le planning (masse salariale / CA), les stocks
  * (consommation théorique par fiche technique), les serveurs, le bénéfice et la Finance sans rien de plus.

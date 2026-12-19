@@ -71,7 +71,7 @@ describe("centre des connexions", () => {
     const o = await connectOverview(A.ctx);
     expect(o.summary).toMatchObject({ connected: 0, healthy: 0, attention: 0, autoSync: 0 });
     expect(o.items.every((i) => i.health === "not_configured")).toBe(true);
-    // Cashpad (v0.634.6) : codé, accès à demander à Cashpad, jamais « en bonne santé » sans appel réel.
+    // Cashpad (v0.634.11) : codé, accès à demander à Cashpad, jamais « en bonne santé » sans appel réel.
     expect(o.items.find((i) => i.def.provider === "cashpad")).toMatchObject({
       availability: "access_required",
       actionable: true,

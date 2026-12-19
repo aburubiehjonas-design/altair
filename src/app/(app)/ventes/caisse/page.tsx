@@ -52,7 +52,7 @@ const small =
   "h-11 rounded-btn border border-border bg-surface px-3 text-sm font-semibold shadow-xs hover:bg-surface-2 lg:h-9";
 
 /**
- * Ventes › Caisse (v0.634.6, demande du porteur du 19/12/2026) : la caisse Cashpad de chaque établissement reliée à ALTAIR.
+ * Ventes › Caisse (v0.634.11, demande du porteur du 19/12/2026) : la caisse Cashpad de chaque établissement reliée à ALTAIR.
  * Les accès donnés par Cashpad se saisissent ici, établissement par établissement ; chaque clôture arrive ensuite toute
  * seule dans les ventes, que lisent le planning, les stocks, les serveurs et la Finance.
  */

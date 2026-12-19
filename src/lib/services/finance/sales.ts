@@ -68,7 +68,7 @@ export async function importSalesFile(
 
 /**
  * Enregistrement d'un fichier de ventes déjà lu et contrôlé (sans erreur). Utilisé par l'import à la main et par la
- * caisse branchée (Cashpad, v0.634.6), qui n'a pas toujours de personne connectée : l'appelant a vérifié les droits et
+ * caisse branchée (Cashpad, v0.634.11), qui n'a pas toujours de personne connectée : l'appelant a vérifié les droits et
  * l'établissement (organisation filtrée).
  */
 export async function importParsedSales(

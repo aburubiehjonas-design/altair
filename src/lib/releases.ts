@@ -17,7 +17,7 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
-    version: "0.634.6",
+    version: "0.634.11",
     date: "2026-12-19",
     title: "Caisse Cashpad reliée à ALTAIR",
     highlights: [
@@ -36,6 +36,32 @@ export const RELEASES = [
       },
       {
         text: "Cashpad reste la caisse officielle : ALTAIR ne modifie jamais ses données. Un ticket déjà importé par fichier n'est jamais compté deux fois.",
+      },
+    ],
+  },
+  {
+    version: "0.634.6",
+    date: "2026-12-19",
+    title: "Réglages Achats : chaque établissement a les siens",
+    highlights: [
+      {
+        text: "Achats › Réglages ne montre plus que le restaurant choisi. Le réglage commun à tous les établissements est réservé au gérant d'un groupe de plusieurs restaurants.",
+        href: "/achats/reglages",
+      },
+    ],
+  },
+  {
+    version: "0.634.2",
+    date: "2026-12-19",
+    title: "Connexions : tous les comptes au même endroit, plus simple",
+    highlights: [
+      {
+        text: "Réglages › Connexions montre une ligne par compte (Google, Facebook et Instagram, Club des groupes, boîte Gmail, Pennylane) avec son état. Un clic ouvre le détail pour relier, choisir la fiche ou délier.",
+        href: "/administration/connexions",
+      },
+      {
+        text: "Le compte du Club des groupes se relie maintenant ici, établissement par établissement. La page Groupes affiche seulement s'il est relié.",
+        href: "/groupes",
       },
     ],
   },

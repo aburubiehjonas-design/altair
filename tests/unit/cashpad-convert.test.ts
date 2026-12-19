@@ -3,7 +3,7 @@ import { archiveToCsv, normalizeRate, parisDateTime } from "@/lib/cashpad/conver
 import { normalizeBaseUrl, parseArchive } from "@/lib/cashpad/client";
 import { parseSalesImport } from "@/lib/imports/sales-format";
 
-// Caisse Cashpad (v0.634.6) : conversion d'une clôture en ventes ALTAIR v2. Aucun réseau.
+// Caisse Cashpad (v0.634.11) : conversion d'une clôture en ventes ALTAIR v2. Aucun réseau.
 const tax = (rate: number, ttc: number, ht: number) => ({ rate, total_with_taxes: ttc, total_without_taxes: ht });
 const archive = (receipts: unknown[]) =>
   parseArchive({
