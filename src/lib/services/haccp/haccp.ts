@@ -10,7 +10,6 @@ import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import {
   LATE_ALERT_MINUTES,
-  OFFLINE_MAX_HOURS,
   checkDeclaredTime,
   lateEntryText,
   lateMinutes,
@@ -340,9 +339,6 @@ export const readingsSchema = z.object({
     .nullable(),
 });
 export type ReadingsInput = z.input<typeof readingsSchema>;
-/** Ancienneté maximale d'un relevé saisi hors ligne puis envoyé au retour du réseau (HX-02 : 12 h ; 72 h pour un responsable). */
-const OFFLINE_MAX_AGE_HOURS = OFFLINE_MAX_HOURS;
-
 /**
  * Tournée des équipements : enregistre les températures saisies (lignes vides ignorées). L'heure est celle de
  * l'enregistrement, sauf pour une tournée saisie hors ligne (heure de l'appareil, marquée « hors ligne »). HX-02 : l'heure
