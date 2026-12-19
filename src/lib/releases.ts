@@ -30,6 +30,63 @@ export const RELEASES = [
     ],
   },
   {
+    version: "0.598.0",
+    date: "2026-12-18",
+    title: "Mon espace : pointer et voir l'équipe au même endroit",
+    highlights: [
+      {
+        text: "Les salariés pointent depuis l'onglet « Pointer » de Mon espace, et le QR code de la borne y mène aussi.",
+        href: "/mon-planning/pointer",
+      },
+      {
+        text: "Mon espace › Planning : le planning de toute l'équipe et la liste des collègues, sans changer d'application.",
+        href: "/mon-planning/equipe",
+      },
+      {
+        text: "Pointeuse : un pointage oublié saisi la nuit du changement d'heure demande « avant » ou « après » le changement.",
+        href: "/pointeuse",
+      },
+    ],
+  },
+  {
+    version: "0.597.0",
+    date: "2026-12-18",
+    title: "RH : dossiers chiffrés et contrats vérifiés",
+    highlights: [
+      {
+        text: "Bulletins de paie, contrats et DPAE sont chiffrés dans la base, comme les pièces d'identité.",
+        href: "/equipe",
+      },
+      {
+        text: "Fiche salarié : une alerte signale un CDD de plus de 18 mois, une période d'essai trop longue ou un temps partiel sous 24 h.",
+        href: "/equipe",
+      },
+      {
+        text: "Un salarié choisit son propre mot de passe avant de signer, et le planning signale un horaire changé trop tard pour un temps partiel.",
+        href: "/planning",
+      },
+    ],
+  },
+  {
+    version: "0.596.0",
+    date: "2026-12-18",
+    title: "Paie : les heures du contrat à part",
+    highlights: [
+      {
+        text: "Fin de mois : les heures sup envoyées à la comptable sont seulement celles au-delà du contrat. Les heures majorées d'un 39 h, déjà dans son salaire, ont leur propre colonne.",
+        href: "/rh/fin-de-mois",
+      },
+      {
+        text: "Borne : un salarié qui a manqué son service du matin apparaît « Pas venu », même s'il revient le soir.",
+        href: "/pointeuse/borne",
+      },
+      {
+        text: "Planning : « Prévu » et « Fait » écrits sous chaque nom, et le prénom reste lisible au téléphone.",
+        href: "/planning",
+      },
+    ],
+  },
+  {
     version: "0.593.0",
     date: "2026-12-18",
     title: "Documents des salariés mieux protégés",

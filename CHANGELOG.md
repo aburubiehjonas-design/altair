@@ -8,8 +8,42 @@
 - **FI-17 · Mois anciens relus** : une fois par semaine, 15 mois de balance sont relus (corrections de clôture du comptable), sinon les 3 derniers (`booksMonthsToRead`, `src/lib/pennylane/trial-balance.ts`).
 - **FI-13 · Avoirs** : les avoirs fournisseurs pas encore utilisés apparaissent dans « À payer » (« Avoirs à déduire ») et le total « Bon à payer » montre le montant après avoirs (`supplierCredits`, `payables.ts`).
 - **FI-09 · Une société Pennylane, un établissement** : relier une société Pennylane déjà reliée à un autre établissement est refusé avec un message clair (ses factures et ce qui reste à payer seraient comptés deux fois). Une liaison en double déjà en base reste lue (le comptable et le CA ne sont comptés qu'une fois).
-- FI-05 (CA par établissement en vue « Tous ») corrigé dans la v0.572.1. Tests : `tests/unit/finance-chiffres-vrais.test.ts`, `tests/integration/finance-chiffres-vrais.test.ts`, `tests/integration/books-revenue.test.ts`. Pas de migration. Limites : K-610.
+- FI-05 (CA par établissement en vue « Tous ») corrigé dans la v0.572.1. Tests : `tests/unit/finance-chiffres-vrais.test.ts`, `tests/integration/finance-chiffres-vrais.test.ts`, `tests/integration/books-revenue.test.ts`. Pas de migration. Limites : K-628.
 
+## [0.598.0] — 18/12/2026 — RH : une seule application salarié (audit RH du 18/12, lot 3)
+
+### Corrigé (audit RH & Planning v0.571, lot 3)
+- **RHP-07 Une seule application salarié** : « Mon espace » gagne l'onglet **Pointer** (pointage au téléphone et QR code de la borne) et la page **L'équipe** (planning publié de l'équipe, jour ou semaine, et annuaire des collègues). Dans un navigateur, `/moi`, `/moi/pointer` (adresse du QR, lien gardé) et `/moi/equipe` mènent à Mon espace ; les applications PLANNING et POINTEUSE des stores, qui n'ouvrent pas Mon espace, gardent leurs pages. Écrans partagés dans `src/components/team/my-space/`.
+- **RHP-11 Code PIN retiré du serveur** : `punch()` exige toujours la signature (photo selon le réglage) ; `setPin`, `setPinPolicy`, `myPinStatus`, `setOwnPin`, `pinList`, `kioskRoster`, `verifyEmployeePin` et `pinProblem` supprimés ; plus de code PIN dans la démo ni dans l'étape d'intégration par défaut ; textes (sortie d'un salarié, fiche du module, droits) mis à jour. Les anciens codes restent effacés à la sortie et rendus dans l'export RGPD.
+- **RHP-12** : la date de retour du planning après un enregistrement est celle de Paris (plus la veille entre minuit et 2 h).
+- **RHP-17** : index alphabétique de la borne en cibles de 44 px.
+- **RHP-18** : lecture des contrats d'un salarié filtrée par organisation (shift).
+- **RHP-19** : plus de jointure sur les codes PIN dans l'émargement.
+- **RHP-20** : « Échange de shift (fonction retirée) » dans le journal des e-mails.
+- **RHP-23** : pointage oublié saisi la nuit du changement d'heure : une heure qui n'existe pas (mars) est refusée ; une heure vécue deux fois (octobre) demande « avant » ou « après » le changement (choix affiché seulement cette nuit-là).
+- **RHP-24** : alerte dans le planning pour un shift qui commence avant 5 h (la pointeuse le compte dans la nuit de la veille).
+- Aucune migration. ADR-335. K-627.
+
+## [0.597.0] — 18/12/2026 — RH : preuves et droit (audit RH du 18/12, lot 2)
+
+### Corrigé (audit RH & Planning v0.571, lot 2)
+- **RHP-04 Dossiers chiffrés** : en plus du chiffrement de toutes les pièces du dossier (N-06, v0.593), le PDF déposé des bulletins avant distribution et les PDF envoyés en signature (d'origine et signé) sont chiffrés dans la base ; ceux d'avant sont rechiffrés par le planificateur (`sealLegacySignaturePdfs`), empreintes inchangées. Le n° de titre de séjour reste réservé aux rôles « données sensibles » (ADR-095).
+- **RHP-05 Signature** : un mot de passe fixé par le responsable (accès ou « Nouveau mot de passe ») doit être remplacé par le salarié avant de signer d'un clic un planning ou un contrat (`users.password_must_change`) ; bandeau « Choisissez votre propre mot de passe » dans Mon espace. Le code reçu par e-mail reste possible.
+- **RHP-08 Contrats** : alerte non bloquante sur la fiche (onglet Contrats) pour un CDD de plus de 18 mois, une période d'essai au-delà du maximum (CDI 2/3/4 mois selon le statut, CDD 1 jour par semaine), un temps partiel sous 24 h (`src/lib/team/contract-checks.ts`).
+- **RHP-09 Congés payés** : absence injustifiée, mise à pied, grève et congé parental ne donnent plus de CP (comme le sans solde) ; accident du travail, maladie professionnelle, maternité restent assimilés (`CP_NOT_ACCRUING`, à valider par le cabinet).
+- **RHP-10 Délai de prévenance** : alerte dans le planning quand l'horaire d'un salarié à temps partiel est changé après publication moins de 7 jours avant (3 avec son accord), sans bloquer.
+- **RHP-21 DPAE** : sans réglage, le code envoie en essai ; seul `DPAE_URSSAF_TEST=non` (posé par le déploiement quand le secret `DPAE_URSSAF_MODE` vaut « reel ») envoie pour de vrai.
+- **RHP-22** : `PAID_ABSENCE_KINDS` devient `CONTRACT_EXEMPT_ABSENCE_KINDS` (la liste contient aussi des absences non payées).
+- Migration 0263_rh_mot_de_passe_salarie. ADR-334. K-626.
+
+## [0.596.0] — 18/12/2026 — RH : paie sans ambiguïté (audit RH du 18/12, lot 1)
+
+### Corrigé (audit RH & Planning v0.571, choix de Jonas « Les 3 lots, un par un »)
+- **RHP-01 Heures du contrat à part** : les colonnes « Sup. +10/+20/+50 % » de la Fin de mois (Excel), de la Préparation de la paie et du CSV ne contiennent plus que les heures au-delà de la durée du contrat. Les heures majorées prévues au contrat (39 h : 36e à 39e heure), déjà payées dans le salaire mensuel, vont dans « Majorées du contrat (déjà dans le salaire) » (dernière colonne du CSV pour ne pas décaler un import). Avant : un 39 h qui faisait 39 h envoyait 16 h ou 20 h « Sup. +10 % » par mois. `splitBeyondContract` (`src/lib/team/payroll.ts`), `PayrollRow.contractOt`.
+- **RHP-03 Borne** : un shift passé sans aucun pointage (service du matin manqué un jour de coupure) donne « Pas venu » au lieu de « À venir », compté dans l'onglet « Pas pointé » (ex-« En retard ») et dans la liste « n'a pas enregistré son arrivée », comme l'Émargement.
+- **RHP-06 Un seul endroit pour envoyer** : Pointeuse › « Détail de la paie » (ex-« Paie du mois ») renvoie à RH › Fin de mois pour l'envoi ; le menu « ⋯ » du planning propose « Envoyer à la comptable (Fin de mois) » ; l'export du planning s'appelle « Planning du mois (tableau) ».
+- **RHP-13 à 16** : planning au téléphone, le prénom reste lisible ; ligne salarié « Prévu · Fait · écart · Cumul » au lieu de barres ; recherche « Chercher un salarié » ; sous-onglet « Vérifier et envoyer » (plus « Fin de mois » deux fois) ; colonnes vides masquées à l'écran dans les variables du mois.
+- Aucune migration. K-610.
 ## [0.593.0] — 18/12/2026 — Sécurité des données, lot 1
 
 ### Corrigé (audit sécurité du 18/12, lot 1 choisi par Jonas)

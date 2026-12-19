@@ -31,7 +31,7 @@ const KIND: Record<string, string> = {
   planning: "Planning",
   absence_demande: "Demande d'absence",
   absence_reponse: "Réponse absence",
-  echange_shift: "Échange de shift",
+  echange_shift: "Échange de shift (fonction retirée)",
   signature_demande: "Document à signer",
   signature_code: "Code de signature",
   signature_faite: "Document signé",

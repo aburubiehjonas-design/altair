@@ -284,6 +284,8 @@ Comparaison Onrush (v0.171, 01/12/2026) : coût des formules entrée-plat-desser
 ## Audit Finance du 18/12 (v0.599 à v0.601)
 Note 63/100 sur v0.571. Lot 1 « Chiffres vrais » (v0.599) : CA du comptable par mois entier, mois anciens relus, avoirs déduits, une société Pennylane par établissement. Suite : lot 2 « Écrire sans risque » (v0.600, confirmations, Ranger, anti double clic), lot 3 « Accès et simplicité » (v0.601).
 
+## Audit RH & Planning du 18/12 (v0.596 à v0.598)
+Note 74/100. Lot 1 paie sans ambiguïté (v0.596), lot 2 preuves et droit du travail (v0.597), lot 3 une seule appli salarié et finitions (v0.598). Rapport : https://claude.ai/artifact/XCxnr7KnMH965JJhVQ5YcA
 ## Site vitrine : vitesse et finitions (v0.586)
 Lot 2 de l'audit du site vitrine : images en plusieurs largeurs, démonstration chargée à l'approche, titres et descriptions Google raccourcis, image de partage JPEG, page 404, accessibilité. Lighthouse téléphone de l'accueil 79 → 88. Reste à Jonas : SV-03, SV-09, SV-12 (K-605).
 

@@ -83,6 +83,8 @@ export const users = pgTable("users", {
   /** Dernier pas de temps TOTP accepté : empêche la réutilisation d'un code. */
   totpLastStep: integer("totp_last_step"),
   passwordChangedAt: timestamp("password_changed_at", { withTimezone: true }),
+  /** Mot de passe choisi par un responsable (audit RH RHP-05, v0.597) : le salarié en choisit un à lui avant de signer. */
+  passwordMustChange: boolean("password_must_change").notNull().default(false),
   failedLoginCount: integer("failed_login_count").notNull().default(0),
   lockedUntil: timestamp("locked_until", { withTimezone: true }),
   disabledAt: timestamp("disabled_at", { withTimezone: true }),

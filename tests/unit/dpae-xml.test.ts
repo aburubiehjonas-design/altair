@@ -158,7 +158,7 @@ describe("Connecteur API DPAE", () => {
     DPAE_URSSAF_MOTDEPASSE: "motdepasse-fictif",
   };
 
-  it("sans identifiants : préparation ; avec : envoi par l'API, essai seulement si DPAE_URSSAF_TEST=oui", () => {
+  it("sans identifiants : préparation ; avec : envoi par l'API, essai sauf DPAE_URSSAF_TEST=non (RHP-21)", () => {
     expect(dpaeTransportStatus({}).mode).toBe("preparation");
     // Valeurs posées par le déploiement depuis les secrets GitHub : en base64 (accents et signes sans risque).
     const b64 = (v: string) => Buffer.from(v, "utf8").toString("base64");
@@ -171,7 +171,8 @@ describe("Connecteur API DPAE", () => {
       }),
     ).toEqual({ siret: "12345678901234", nom: "Aburubieh", prenom: "Jérôme", motdepasse: "a|b&c\\d=é" });
     expect(dpaeCredentials({ ...env, DPAE_URSSAF_SIRET: "123" })).toBeNull();
-    expect(dpaeTransportStatus(env)).toMatchObject({ mode: "api", test: false });
+    expect(dpaeTransportStatus(env)).toMatchObject({ mode: "api", test: true });
+    expect(dpaeTransportStatus({ ...env, DPAE_URSSAF_TEST: "non" })).toMatchObject({ mode: "api", test: false });
     expect(dpaeTransportStatus({ ...env, DPAE_URSSAF_TEST: "oui" })).toMatchObject({ mode: "api", test: true });
   });
 

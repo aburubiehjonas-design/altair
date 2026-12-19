@@ -35,7 +35,7 @@ import { addReview, saveReply, saveSettings } from "@/lib/services/marketing/rep
 import { createGooglePost, saveGooglePostSettings } from "@/lib/services/marketing/google-posts";
 import { parisInstant } from "@/lib/social/rules";
 import { createCampaign } from "@/lib/services/marketing/marketing";
-import { addManualEvent, setPin } from "@/lib/services/team/clock";
+import { addManualEvent } from "@/lib/services/team/clock";
 import { serviceDay } from "@/lib/team/clock";
 import { addDocument } from "@/lib/services/finance/business-docs";
 import { saveBudget } from "@/lib/services/finance/budget";
@@ -289,7 +289,6 @@ export async function populateDemoOrganization(
     },
   ] as const;
   const monday = mondayOf(today);
-  const demoPins: Record<string, string> = { Camille: "4827", Alex: "5931", Lou: "6042" };
   for (const p of staff) {
     const start = addDays(today, -200);
     const emp = await createEmployee(ctx, {
@@ -311,9 +310,6 @@ export async function populateDemoOrganization(
       },
     });
     if (p.kind !== "cdi") continue;
-    // Code de pointage fictif (démonstration uniquement).
-    const demoPin = demoPins[p.firstName];
-    if (demoPin) await setPin(ctx, emp.id, demoPin);
     // Planning fictif de la semaine : du mardi au samedi, repos dimanche et lundi.
     for (let i = 1; i <= 5; i++) {
       const evening =

@@ -45,8 +45,10 @@ describe("Émargement : règles", () => {
     const last = { kind: "out" as const, at: t("15:02") };
     expect(kioskStatus({ shifts, last, now: t("16:00") })).toBe("a_venir");
     expect(kioskStatus({ shifts, last, now: t("18:20") })).toBe("en_retard");
-    // Midi manqué : le soir, le salarié est « en retard » pour le shift du soir, pas « pas venu ».
-    expect(kioskStatus({ shifts, last: null, now: t("16:00") })).toBe("a_venir");
+    // Midi manqué (audit RH 18/12, RHP-03) : entre les deux services, « pas venu » (comme l'Émargement), plus « à venir » ;
+    // une fois l'heure du soir passée, « en retard » pour le shift du soir.
+    expect(kioskStatus({ shifts, last: null, now: t("16:00") })).toBe("absent");
+    expect(kioskStatus({ shifts, last: null, now: t("10:50") })).toBe("a_venir");
     expect(kioskStatus({ shifts, last: null, now: t("20:00") })).toBe("en_retard");
     expect(kioskStatus({ shifts, last: null, now: t("23:30") })).toBe("absent");
   });

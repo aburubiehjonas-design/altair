@@ -9,6 +9,7 @@ import {
   CLOCK_SOURCE_LABEL,
   CLOCK_STATE_LABEL,
   fmtMinutes,
+  hasRepeatedHour,
   parisHHMM,
   serviceDay,
   type ClockKind,
@@ -352,6 +353,20 @@ export default async function ClockDayPage({
                       aria-label="Motif"
                       className="h-10 w-full rounded-btn border border-border px-3 text-sm text-fg"
                     />
+                    {/* RHP-23 (v0.598) : nuit du passage à l'heure d'hiver, l'heure de 2 h a lieu deux fois. */}
+                    {hasRepeatedHour(day) && (
+                      <select
+                        name="dst"
+                        aria-label="Changement d'heure"
+                        defaultValue=""
+                        data-dst-choice
+                        className="h-10 w-full rounded-btn border border-border px-3 text-sm text-fg"
+                      >
+                        <option value="">Entre 2 h et 3 h du matin : préciser seulement si besoin</option>
+                        <option value="ete">Avant le changement d&apos;heure (1re fois)</option>
+                        <option value="hiver">Après le changement d&apos;heure (2e fois)</option>
+                      </select>
+                    )}
                   </ActionForm>
                 ) : (
                   <Alert tone="info" title="Aucun salarié actif dans cet établissement." />

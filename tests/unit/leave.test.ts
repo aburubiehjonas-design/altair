@@ -128,6 +128,27 @@ describe("congés payés", () => {
     expect(fmtDays(r.total)).toBe("-1 j");
   });
 
+  it("absence injustifiée, mise à pied, grève, congé parental : pas de CP (RHP-09) ; accident du travail : assimilé", () => {
+    for (const kind of ["absence_injustifiee", "mise_a_pied", "greve", "conge_parental"]) {
+      const r = computeCp({
+        contracts: [cdi("2026-01-01")],
+        absences: days("2026-09-01", 30, kind),
+        adjustments: [],
+        unit: "ouvrables",
+        today: "2026-11-30",
+      });
+      expect(r.acquiredCur, kind).toBe("10.00");
+    }
+    const at = computeCp({
+      contracts: [cdi("2026-01-01")],
+      absences: days("2026-09-01", 30, "accident_travail"),
+      adjustments: [],
+      unit: "ouvrables",
+      today: "2026-11-30",
+    });
+    expect(at.acquiredCur).toBe("12.50");
+  });
+
   it("sans solde et maladie réduisent l'acquisition", () => {
     const sans = computeCp({
       contracts: [cdi("2026-01-01")],
