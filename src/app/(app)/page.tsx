@@ -35,6 +35,8 @@ import {
 import { requestDashboardLayout } from "./request-cache";
 import { landingFor } from "@/lib/shell/navigation";
 import { viewOf } from "@/lib/modules/packs";
+import { ServiceBriefingCard } from "@/components/home/service-briefing";
+import { serviceBriefing } from "@/lib/services/steering/service-briefing";
 import { PacksHome } from "./packs-home";
 import { homeTodo } from "@/lib/services/steering/home-todo";
 import { parseTimeChoice } from "@/lib/home/todo";
@@ -127,7 +129,10 @@ export default async function Dashboard({
     const sp = await searchParams;
     // « Bien démarrer avec ALTAIR » retiré du site (demande du porteur, 05/12/2026).
     // Accueil « À faire » (v0.448) : les tâches des modules cochés, rangées par importance.
-    const todo = await homeTodo(s0.ctx, view.packs);
+    const [todo, briefing] = await Promise.all([
+      homeTodo(s0.ctx, view.packs),
+      serviceBriefing(s0.ctx, view.packs).catch(() => ({})),
+    ]);
     return (
       <PacksHome
         ctx={s0.ctx}
@@ -139,6 +144,7 @@ export default async function Dashboard({
         longDay={longDay(todo.today).replace(/ \d{4}$/, "")}
         manageOpen={sp.modules === "1"}
         central={isCentralPurchasing(s0.user)}
+        briefing={<ServiceBriefingCard b={briefing} />}
       />
     );
   }

@@ -253,7 +253,9 @@ export function landingFor(
   const open = (href: string) => !opts.view || !pathHidden(href, opts.view);
   if (can("dashboard.view")) return "/";
   if (isPlanningOnly(ctx)) return "/mon-planning";
-  if (can("self.view") && open("/moi")) return "/moi";
+  // Audit UX v0.625 (A1) : un compte qui gère l'équipe sans tableau de bord (rôle « RH et planning ») arrive sur Équipe,
+  // jamais sur un espace salarié vide quand il n'a pas de fiche à son nom.
+  if (can("self.view") && !can("team.view") && open("/moi")) return "/moi";
   if (can("haccp.view") && open("/haccp")) return "/haccp";
   const nav = navigationFor(ctx, opts);
   // Module Marketing seul (accès salarié v0.337) : aucun onglet du téléphone, on ouvre « Mes fichiers ».

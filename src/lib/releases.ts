@@ -17,6 +17,58 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.629.0",
+    date: "2026-12-19",
+    title: "Le briefing du jour sur l'accueil",
+    highlights: [
+      {
+        text: "En haut de l'accueil : l'équipe prévue ce midi et ce soir, et les livraisons attendues aujourd'hui.",
+        href: "/",
+      },
+    ],
+  },
+  {
+    version: "0.628.0",
+    date: "2026-12-19",
+    title: "Moins de texte au téléphone",
+    highlights: [
+      { text: "Au téléphone, la phrase d'explication en haut des pages tient en deux lignes." },
+      { text: "Le site ALTAIR n'a plus de texte trop petit." },
+    ],
+  },
+  {
+    version: "0.627.0",
+    date: "2026-12-19",
+    title: "Un bouton « + » pour les gestes du quotidien",
+    highlights: [
+      { text: "Au téléphone, le bouton « + » ouvre en un geste : relevé, réception, panne, absence, commande." },
+      { text: "Les alertes d'hygiène sonnent ; les résumés et rapports arrivent en silence dans vos notifications." },
+    ],
+  },
+  {
+    version: "0.626.0",
+    date: "2026-12-19",
+    title: "La même barre partout au téléphone",
+    highlights: [
+      { text: "Au téléphone, la barre du bas ne change plus d'un module à l'autre : Accueil, vos modules, Plus." },
+      {
+        text: "Planning du jour : sous une absence, ALTAIR propose les collègues libres pour la remplacer.",
+        href: "/planning",
+      },
+      { text: "Sur tablette, les relevés et le nettoyage utilisent toute la largeur de l'écran." },
+    ],
+  },
+  {
+    version: "0.625.0",
+    date: "2026-12-19",
+    title: "Plus de page sans issue",
+    highlights: [
+      { text: "Un compte « RH et planning » arrive directement sur Équipe.", href: "/equipe" },
+      { text: "Les liens vers une page que votre rôle ne peut pas ouvrir ne sont plus proposés." },
+      { text: "Les applis iPhone et iPad sont déclarées en français sur l'App Store." },
+    ],
+  },
+  {
     version: "0.624.0",
     date: "2026-12-19",
     title: "Coulisses : données mieux protégées",

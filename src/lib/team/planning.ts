@@ -674,3 +674,36 @@ export function staffByHour(
   }
   return out;
 }
+
+/**
+ * Remplaçants possibles d'un jour (audit UX du 19/12/2026, lot 2, B2) : salariés de la même équipe, ni en shift ni absents ce
+ * jour-là, le moins chargé de la semaine d'abord. Une simple proposition : le responsable choisit et ajoute le shift lui-même.
+ */
+export function replacementCandidates(
+  rows: readonly {
+    employee: { id: string; firstName: string; lastName: string; team: string | null; archivedAt?: unknown };
+    absences: readonly { date: string }[];
+    minutes: number;
+  }[],
+  shifts: readonly { date: string; employeeId: string | null }[],
+  date: string,
+  team: string,
+  limit = 3,
+): { id: string; name: string; minutes: number }[] {
+  const busy = new Set(shifts.filter((s) => s.date === date && s.employeeId).map((s) => s.employeeId!));
+  return rows
+    .filter(
+      (r) =>
+        r.employee.team === team &&
+        !r.employee.archivedAt &&
+        !busy.has(r.employee.id) &&
+        !r.absences.some((a) => a.date === date),
+    )
+    .sort((a, b) => a.minutes - b.minutes || a.employee.firstName.localeCompare(b.employee.firstName, "fr"))
+    .slice(0, limit)
+    .map((r) => ({
+      id: r.employee.id,
+      name: `${r.employee.firstName} ${r.employee.lastName.slice(0, 1)}.`,
+      minutes: r.minutes,
+    }));
+}

@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { AlertTriangle } from "lucide-react";
-import { DAY_LABELS, absenceLabel, fmtHours, shiftColor } from "@/lib/team/planning";
+import { DAY_LABELS, absenceLabel, fmtHours, replacementCandidates, shiftColor } from "@/lib/team/planning";
 import { cn } from "@/components/ui/cn";
 import { pluriel } from "@/lib/format/pluriel";
 import { hm } from "./format";
@@ -90,6 +90,7 @@ export function PhoneDay({ v }: { v: PlanningView }) {
                         ),
                       )}
                       {!mine.length && abs && <span className="text-meta text-muted">{abs}</span>}
+                      {canManage && !mine.length && abs && <Replacements v={v} team={team} />}
                       {!mine.length && !abs && !canManage && <span className="text-meta text-muted">Repos</span>}
                       {canManage && (
                         <Link
@@ -105,8 +106,9 @@ export function PhoneDay({ v }: { v: PlanningView }) {
                   );
                 })}
                 {open.map((x) => (
-                  <li key={x.id} className="flex items-center gap-2 px-3 py-2">
+                  <li key={x.id} className="flex flex-wrap items-center gap-2 px-3 py-2">
                     <span className="flex-1 text-sm text-warning">À pourvoir</span>
+                    {canManage && <Replacements v={v} team={team} />}
                     {canManage ? (
                       <Link href={`${here}&shift=${x.id}`} scroll={false} className={cn(tap, shiftColor(x).cls)}>
                         {hm(x.startTime)}-{hm(x.endTime)}
@@ -124,5 +126,27 @@ export function PhoneDay({ v }: { v: PlanningView }) {
         })}
       </div>
     </div>
+  );
+}
+
+/** B2 (audit UX 19/12) : qui peut remplacer ce jour-là, d'un geste vers l'ajout de son shift. */
+function Replacements({ v, team }: { v: PlanningView; team: string }) {
+  const { w, allShifts, jour, base, monday } = v;
+  const free = replacementCandidates(w.rows, allShifts, jour, team);
+  if (!free.length) return null;
+  return (
+    <span className="flex w-full flex-wrap items-center gap-1.5 text-meta text-muted" data-replacements>
+      Libres :
+      {free.map((f) => (
+        <Link
+          key={f.id}
+          href={`${base}&semaine=${monday}&vue=jour&jour=${jour}&ajout=${f.id}&date=${jour}`}
+          scroll={false}
+          className="inline-flex min-h-11 items-center rounded-full border border-border bg-surface px-3 font-semibold text-accent"
+        >
+          {f.name}
+        </Link>
+      ))}
+    </span>
   );
 }
