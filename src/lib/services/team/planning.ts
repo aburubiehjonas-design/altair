@@ -1461,9 +1461,15 @@ export async function validateShift(ctx: AccessContext, id: string, input: Valid
   });
 }
 
-export async function unvalidateShift(ctx: AccessContext, id: string, reasonInput: string, dbx: DB = defaultDb) {
+/**
+ * Annule la validation d'un shift : les heures réelles sont effacées, le planning montre de nouveau les heures pointées.
+ * `reasonInput = null` (v0.633.1, bouton « Dévalider » de la petite fenêtre, demande de Jonas du 19/12) : sans motif, comme
+ * la modification directe d'un shift validé (choix du 06/12), et les repas prévus du shift sont gardés. Mois clos : refusé
+ * (loadShift → openPeriod, verrou RH compris). Toujours noté au journal (`shift.unvalidate`).
+ */
+export async function unvalidateShift(ctx: AccessContext, id: string, reasonInput: string | null, dbx: DB = defaultDb) {
   assertPermission(ctx, "team.manage");
-  const reason = validationReason(reasonInput);
+  const reason = reasonInput === null ? null : validationReason(reasonInput);
   const before = await loadShift(ctx, id, dbx);
   if (!before.validatedAt) throw new PlanningError("Ce shift n'est pas validé.");
   await dbx.transaction(async (tx) => {
@@ -1473,7 +1479,7 @@ export async function unvalidateShift(ctx: AccessContext, id: string, reasonInpu
         actualStart: null,
         actualEnd: null,
         actualBreakMinutes: null,
-        meals: 0,
+        meals: reason === null ? before.meals : 0,
         noShow: false,
         validatedAt: null,
         validatedBy: null,
@@ -1487,7 +1493,7 @@ export async function unvalidateShift(ctx: AccessContext, id: string, reasonInpu
       entityType: "shift",
       entityId: id,
       before,
-      after: { reason },
+      after: reason === null ? { quick: true } : { reason },
     });
   });
 }
