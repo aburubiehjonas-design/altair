@@ -702,6 +702,7 @@ erDiagram
     timestamptz updated_at
     text kind
     uuid__ media_ids
+    uuid video_id FK
   }
   social_settings {
     uuid establishment_id PK
@@ -725,6 +726,29 @@ erDiagram
     boolean auto_photos
     integer photos_per_week
     text photo_time
+  }
+  social_video_parts {
+    uuid video_id FK
+    uuid organization_id FK
+    integer idx
+    bytea data
+    timestamptz created_at
+  }
+  social_videos {
+    uuid id PK
+    uuid organization_id FK
+    uuid establishment_id FK
+    text file_name
+    text mime
+    integer size
+    integer parts
+    integer seconds
+    text status
+    text public_token
+    uuid created_by FK
+    timestamptz created_at
+    timestamptz ready_at
+    timestamptz purged_at
   }
   studio_brands {
     uuid establishment_id PK
@@ -828,6 +852,7 @@ erDiagram
   establishments ||--o{ seo_profiles : "establishment_id"
   establishments ||--o{ social_posts : "establishment_id"
   establishments ||--o{ social_settings : "establishment_id"
+  establishments ||--o{ social_videos : "establishment_id"
   establishments ||--o{ studio_brands : "establishment_id"
   establishments ||--o{ studio_visuals : "establishment_id"
   establishments ||--o{ whatsapp_sends : "establishment_id"
@@ -879,6 +904,8 @@ erDiagram
   organizations ||--o{ seo_profiles : "organization_id"
   organizations ||--o{ social_posts : "organization_id"
   organizations ||--o{ social_settings : "organization_id"
+  organizations ||--o{ social_video_parts : "organization_id"
+  organizations ||--o{ social_videos : "organization_id"
   organizations ||--o{ studio_brands : "organization_id"
   organizations ||--o{ studio_visuals : "organization_id"
   organizations ||--o{ whatsapp_sends : "organization_id"
@@ -895,6 +922,8 @@ erDiagram
   reservations ||--o{ reservation_waitlist : "reservation_id"
   reviews ||--o{ review_publications : "review_id"
   set_menus ||--o{ leads : "set_menu_id"
+  social_videos ||--o{ social_posts : "video_id"
+  social_videos ||--o{ social_video_parts : "video_id"
   studio_visuals ||--o{ google_posts : "visual_id"
   studio_visuals ||--o{ social_posts : "visual_id"
   users ||--o{ booking_channels : "updated_by"
@@ -936,6 +965,7 @@ erDiagram
   users ||--o{ social_posts : "approved_by"
   users ||--o{ social_posts : "created_by"
   users ||--o{ social_settings : "updated_by"
+  users ||--o{ social_videos : "created_by"
   users ||--o{ studio_brands : "updated_by"
   users ||--o{ studio_visuals : "created_by"
   users ||--o{ whatsapp_sends : "created_by"

@@ -26,7 +26,7 @@ export const DOMAINES = {
   finance:
     "accounting-balance accounting-ledger admin-calendar pennylane-changes bank-operations customer-invoices invoice-detail pennylane-lists bank budget business-docs cashpad cash-counts cash-position closing-report credit-auto credit-requests expenses fixed-assets fixed-charges forecast forecast-calendar investments invoice-board month-close payables pennylane pennylane-categories pennylane-diagnostic pennylane-matches pennylane-prices pennylane-write period-close period-guard pre-bilan profit quotes sales sales-detail sales-import-profiles sales-settings strategy subscriptions",
   marketing:
-    "marketing-files group-bookings commercial google-booking-button google-business google-connection google-fiche google-fiche-edit google-posts google-review-cleanup loyalty loyalty-cards mail-replies marketing media reply-keywords reputation reputation-policy review-autopublish review-card review-platforms seo social social-insights studio today monthly-report attribution visibility whatsapp",
+    "marketing-files group-bookings commercial google-booking-button google-business google-connection google-fiche google-fiche-edit google-posts google-review-cleanup loyalty loyalty-cards mail-replies marketing media reply-keywords reputation reputation-policy review-autopublish review-card review-platforms seo social social-insights social-video studio today monthly-report attribution visibility whatsapp",
   reservations:
     "booking-channels customer-analytics customers floor-plan online-booking partner-bookings reservation-self-service reservations reservations-google service-day waitlist waitlist-offer",
   compliance:

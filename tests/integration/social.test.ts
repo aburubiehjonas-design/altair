@@ -37,7 +37,18 @@ import {
   schedulePhotoPost,
   socialPhotoLibrary,
   syncFacebookHours,
+  scheduleVideoPost,
 } from "@/lib/services/marketing/social";
+import {
+  VIDEO_PART_BYTES,
+  finishVideoUpload,
+  purgeSocialVideos,
+  putVideoPart,
+  readPublicVideo,
+  startVideoUpload,
+} from "@/lib/services/marketing/social-video";
+import { inspectMp4 } from "@/lib/social/mp4";
+import { tinyMp4 } from "../fixtures/mp4";
 import { createHash } from "node:crypto";
 import { createCanvas } from "@napi-rs/canvas";
 import { addDaysIso, parisDay, parisInstant, pngSize } from "@/lib/social/rules";
@@ -809,6 +820,71 @@ describe("Instagram et Facebook (v0.449) : connexion en un clic, photothèque, c
     expect(await getPost(A.ctx, car)).toMatchObject({ status: "publie", kind: "carrousel" });
     expect(await getPost(A.ctx, story)).toMatchObject({ status: "publie", kind: "story" });
     expect((await socialPhotoLibrary(A.ctx, est)).unused).toBe(0);
+  });
+
+  it("vidéo (v0.637) : envoi par morceaux, index remis devant, reel Instagram + vidéo Facebook, lue par plages, effacée après", async () => {
+    const file = tinyMp4(8, false, new Uint8Array(VIDEO_PART_BYTES + 1000).fill(5));
+    await expect(
+      startVideoUpload(A.ctx, est, { fileName: "x.avi", mime: "video/x-msvideo", size: 10 }),
+    ).rejects.toThrow(/MP4 ou MOV/);
+    await expect(
+      startVideoUpload(A.ctx, est, { fileName: "x.mp4", mime: "video/mp4", size: 101 * 1024 * 1024 }),
+    ).rejects.toThrow(/100 Mo/);
+    await expect(
+      startVideoUpload(as("viewer"), est, { fileName: "x.mp4", mime: "video/mp4", size: 10 }),
+    ).rejects.toThrow(PermissionDeniedError);
+    const up = await startVideoUpload(A.ctx, est, { fileName: "plat.mp4", mime: "video/mp4", size: file.byteLength });
+    expect(up.parts).toBe(2);
+    await expect(putVideoPart(B.ctx, up.id, 0, file.subarray(0, VIDEO_PART_BYTES))).rejects.toThrow();
+    await putVideoPart(A.ctx, up.id, 1, file.subarray(VIDEO_PART_BYTES));
+    await expect(finishVideoUpload(A.ctx, up.id)).rejects.toThrow(/incomplet/);
+    await putVideoPart(A.ctx, up.id, 0, file.subarray(0, VIDEO_PART_BYTES));
+    expect(await finishVideoUpload(A.ctx, up.id)).toEqual({ id: up.id, seconds: 8 });
+    const at = local(new Date(NOW.getTime() + 3 * 3_600_000));
+    await expect(
+      schedulePhotoPost(
+        A.ctx,
+        { establishmentId: est, mediaIds: [], kind: "reel", networks: ["instagram"], caption: "x", scheduledAt: at },
+        NOW,
+      ),
+    ).rejects.toThrow(/invalide/);
+    const id = await scheduleVideoPost(
+      A.ctx,
+      {
+        establishmentId: est,
+        videoId: up.id,
+        networks: ["instagram", "facebook"],
+        caption: "En cuisine",
+        scheduledAt: at,
+      },
+      NOW,
+    );
+    const [v] = await db
+      .select({ token: schema.socialVideos.publicToken })
+      .from(schema.socialVideos)
+      .where(eq(schema.socialVideos.id, up.id));
+    const whole = await readPublicVideo(v!.token, null);
+    expect(whole!.total).toBe(file.byteLength);
+    expect(inspectMp4(new Uint8Array(whole!.data)).moovFirst).toBe(true);
+    const part = await readPublicVideo(v!.token, { start: VIDEO_PART_BYTES - 2, end: VIDEO_PART_BYTES + 1 });
+    expect(part!.data.byteLength).toBe(4);
+    expect(part!.data.equals(whole!.data.subarray(VIDEO_PART_BYTES - 2, VIDEO_PART_BYTES + 2))).toBe(true);
+    const r = await runSocialPublisher(new Date(NOW.getTime() + 4 * 3_600_000), "https://altair.test");
+    expect(r.published).toBeGreaterThanOrEqual(1);
+    const post = await getPost(A.ctx, id);
+    expect(post).toMatchObject({ status: "publie", kind: "reel" });
+    expect(Object.keys(post.external).sort()).toEqual(["facebook", "instagram"]);
+    // Données gardées 2 jours après la publication, puis effacées ; la vidéo n'est plus servie.
+    expect(await purgeSocialVideos(new Date(NOW.getTime() + 86_400_000))).toBe(0);
+    expect(await purgeSocialVideos(new Date(Date.now() + 3 * 86_400_000))).toBe(1);
+    expect(await readPublicVideo(v!.token, null)).toBeNull();
+    await expect(
+      scheduleVideoPost(
+        A.ctx,
+        { establishmentId: est, videoId: up.id, networks: ["instagram"], caption: "x", scheduledAt: at },
+        NOW,
+      ),
+    ).rejects.toThrow(/pas encore envoyée/);
   });
 
   it("photos automatiques : rotation sans répétition, une fois par créneau", async () => {

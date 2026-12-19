@@ -291,6 +291,73 @@ export async function publishFacebook(
   return { id: postId, permalink };
 }
 
+/**
+ * Reel Instagram (v0.637) : conteneur REELS lu par Instagram à l'adresse publique de la vidéo, puis publication quand
+ * Instagram a fini de la préparer (souvent 30 s à 2 min). `container` : conteneur déjà créé lors d'un essai précédent.
+ * Renvoie `{ pending }` si la vidéo n'est pas encore prête (nouvel essai au passage suivant, sans recréer le conteneur).
+ */
+export async function publishInstagramReel(
+  c: MetaConnection,
+  videoUrl: string,
+  caption: string,
+  container: string | null,
+  fetcher: MetaFetcher = defaultFetcher(),
+  wait: Wait = realWait,
+): Promise<Published | { pending: string }> {
+  if (!c.igUserId) throw new MetaError("Aucun compte Instagram professionnel relié à la page Facebook.");
+  let creation = container;
+  if (!creation) {
+    const box = await call(fetcher, c.token, "POST", `/${c.igUserId}/media`, {
+      media_type: "REELS",
+      video_url: videoUrl,
+      caption,
+      share_to_feed: "true",
+    });
+    if (!isId(box.id)) throw new MetaError("Réponse Meta inattendue (conteneur du reel).", true);
+    creation = box.id;
+  }
+  for (let i = 0; i < 12; i++) {
+    const s = await call(fetcher, c.token, "GET", `/${creation}`, { fields: "status_code" });
+    if (s.status_code === "FINISHED") break;
+    if (s.status_code === "ERROR" || s.status_code === "EXPIRED")
+      throw new MetaError(
+        "Instagram n'a pas pu lire la vidéo (MP4 ou MOV en H.264 ou HEVC, son AAC, 3 s à 15 min) : exportez-la de nouveau.",
+      );
+    if (i === 11) return { pending: creation };
+    await wait(10_000);
+  }
+  const pub = await call(fetcher, c.token, "POST", `/${c.igUserId}/media_publish`, { creation_id: creation });
+  if (!isId(pub.id)) throw new MetaError("Réponse Meta inattendue (publication du reel).", true);
+  let permalink: string | null = null;
+  try {
+    const m = await call(fetcher, c.token, "GET", `/${pub.id}`, { fields: "permalink" });
+    permalink = typeof m.permalink === "string" && m.permalink.startsWith("https://") ? m.permalink : null;
+  } catch {
+    /* le lien n'est pas indispensable */
+  }
+  return { id: pub.id, permalink };
+}
+
+/** Vidéo sur la page Facebook (v0.637) : POST /{page}/videos avec l'adresse publique (file_url) et la légende. */
+export async function publishFacebookVideo(
+  c: MetaConnection,
+  videoUrl: string,
+  caption: string,
+  fetcher: MetaFetcher = defaultFetcher(),
+): Promise<Published> {
+  const b = await call(fetcher, c.token, "POST", `/${c.pageId}/videos`, { file_url: videoUrl, description: caption });
+  if (!isId(b.id)) throw new MetaError("Réponse Meta inattendue (vidéo Facebook).", true);
+  let permalink: string | null = null;
+  try {
+    const m = await call(fetcher, c.token, "GET", `/${b.id}`, { fields: "permalink_url" });
+    const u = typeof m.permalink_url === "string" ? m.permalink_url : null;
+    permalink = u ? (u.startsWith("https://") ? u : u.startsWith("/") ? `https://www.facebook.com${u}` : null) : null;
+  } catch {
+    /* idem */
+  }
+  return { id: b.id, permalink };
+}
+
 /* ──────────────── Statistiques ──────────────── */
 
 /** Valeur d'un indicateur dans une réponse « insights » (values[0].value ou total_value.value). */
@@ -540,6 +607,7 @@ function mockResponse(method: string, url: URL, body: URLSearchParams): { status
       body: body.get("published") === "false" ? { id } : { id, post_id: `${p.split("/")[1]}_${id}` },
     };
   }
+  if (method === "POST" && /\/videos$/.test(p)) return { status: 200, body: { id: String(++mockSeq) } };
   if (method === "POST" && /\/feed$/.test(p)) return { status: 200, body: { id: `${p.split("/")[1]}_${++mockSeq}` } };
   if (method === "POST" && /\/photo_stories$/.test(p))
     return { status: 200, body: { success: true, post_id: `${p.split("/")[1]}_${++mockSeq}` } };
