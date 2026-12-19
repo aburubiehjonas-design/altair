@@ -17,6 +17,17 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.635.3",
+    date: "2026-12-19",
+    title: "Cashpad dans Réglages › Connexions",
+    highlights: [
+      {
+        text: "Réglages › Connexions a maintenant une ligne « Caisse Cashpad » : elle dit combien d'établissements sont reliés et mène à la page où l'on colle les accès Cashpad.",
+        href: "/administration/connexions",
+      },
+    ],
+  },
+  {
     version: "0.635.2",
     date: "2026-12-19",
     title: "Caisse Cashpad reliée à ALTAIR",

@@ -1,13 +1,24 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import Link from "next/link";
-import { ChevronDown, ChevronRight, Landmark, Mail, MapPin, Share2, Users, type LucideIcon } from "lucide-react";
+import {
+  ChevronDown,
+  ChevronRight,
+  Landmark,
+  Receipt,
+  Mail,
+  MapPin,
+  Share2,
+  Users,
+  type LucideIcon,
+} from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { moduleVisible, viewOf } from "@/lib/modules/packs";
 import { getGoogleStatus } from "@/lib/services/marketing/google-business";
 import { getMetaStatus } from "@/lib/services/marketing/social";
 import { getMailSettings } from "@/lib/services/core/mail";
+import { getCashpadSettings } from "@/lib/services/finance/cashpad";
 import { GoogleConnectionView } from "@/components/google/google-connection-view";
 import { CONNECTIONS_PATH, NetworkConnection } from "@/components/social/network-views";
 import { ClubConnectionView, clubStates } from "@/components/groups/club-connection-view";
@@ -124,17 +135,20 @@ export default async function ConnectionsPage({
   const club = moduleVisible("groupes", view) && hasPermission(s.ctx, "reservations.view");
   const gmail = hasPermission(s.ctx, "team.view") && hasPermission(s.ctx, "connect.manage");
   const pennylane = moduleVisible("banque", view) && hasPermission(s.ctx, "bank.view");
+  // Caisse Cashpad (v0.635.2) : un accès par établissement, saisi dans Ventes › Caisse Cashpad.
+  const cashpad = moduleVisible("ventes", view) && hasPermission(s.ctx, "sales.view");
   const flash = (k: string) => (typeof sp[k] === "string" ? (sp[k] as string).slice(0, 300) : null);
 
   const ests = (await loadScope(s.ctx, sp, { allowAll: false })).establishments.map((e) => ({
     id: e.id,
     name: e.name,
   }));
-  const [gst, metas, clubs, mail] = await Promise.all([
+  const [gst, metas, clubs, mail, cashpads] = await Promise.all([
     google ? getGoogleStatus(s.ctx) : null,
     meta ? Promise.all(ests.map((e) => getMetaStatus(s.ctx, e.id))) : null,
     club ? clubStates(s, ests) : null,
     gmail ? getMailSettings(s.ctx) : null,
+    cashpad ? Promise.all(ests.map((e) => getCashpadSettings(s.ctx, e.id))) : null,
   ]);
   const googleState: State | null = !gst
     ? null
@@ -152,6 +166,12 @@ export default async function ConnectionsPage({
       : mail.status === "error"
         ? ERROR
         : { label: "Envoi par ALTAIR", tone: "neutral" };
+  // Cashpad : « En erreur » dès qu'un établissement l'est ; sinon nombre d'établissements reliés (unité confirmée).
+  const cashpadState: State | null = !cashpads
+    ? null
+    : cashpads.some((c) => c.linked && c.status === "error")
+      ? ERROR
+      : countState(cashpads.filter((c) => c.linked && c.status === "connected").length, cashpads.length);
   // Retour de Meta ou changement d'établissement dans la ligne Facebook et Instagram : elle reste ouverte.
   const metaFlash = !!(flash("meta_relie") || flash("meta_erreur") || flash("e"));
 
@@ -172,7 +192,7 @@ export default async function ConnectionsPage({
           <Alert tone="danger" title={flash("erreur")!} />
         </div>
       )}
-      {!google && !meta && !club && !gmail && !pennylane ? (
+      {!google && !meta && !club && !gmail && !pennylane && !cashpad ? (
         <EmptyState title="Aucune connexion pour votre accès">
           Demandez à la direction de relier les comptes du restaurant.
         </EmptyState>
@@ -221,6 +241,16 @@ export default async function ConnectionsPage({
               hint="Plannings, invitations et bons de commande envoyés depuis votre adresse"
               state={mailState}
               href="/equipe/emails"
+            />
+          )}
+          {cashpad && (
+            <LinkRow
+              id="cashpad"
+              icon={Receipt}
+              title="Caisse Cashpad"
+              hint="Ventes de chaque service, un accès par établissement"
+              state={cashpadState}
+              href="/ventes/caisse"
             />
           )}
           {pennylane && (
