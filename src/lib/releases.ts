@@ -17,6 +17,17 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.607.0",
+    date: "2026-12-19",
+    title: "Newsletters toujours depuis la boîte du restaurant",
+    highlights: [
+      {
+        text: "Une newsletter part uniquement depuis la boîte Gmail reliée par le restaurant, jamais depuis celle d'ALTAIR.",
+        href: "/equipe/emails",
+      },
+    ],
+  },
+  {
     version: "0.606.0",
     date: "2026-12-19",
     title: "Serveur à jour et mieux fermé",
