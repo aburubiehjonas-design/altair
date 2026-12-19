@@ -87,6 +87,24 @@ describe("Fiches salariés", () => {
     expect(reveals).toHaveLength(1);
   });
 
+  it("ne montre la rémunération qu'à ceux qui lisent la paie (audit cyber CY-02)", async () => {
+    for (const role of ["chef", "controller"] as const) {
+      const r = (await getEmployee(as(role), id))!;
+      expect(r.canSeePay).toBe(false);
+      expect(r.contracts.length).toBeGreaterThan(0);
+      for (const c of r.contracts) {
+        expect(c.hourlyRateGross).toBeNull();
+        expect(c.monthlyGross).toBeNull();
+      }
+      expect(JSON.stringify(r)).not.toContain("12.5");
+    }
+    for (const role of ["owner", "director", "rh", "manager", "accountant"] as const) {
+      const r = (await getEmployee(as(role), id))!;
+      expect(r.canSeePay).toBe(true);
+      expect(r.current!.hourlyRateGross).toMatch(/^12\.5/);
+    }
+  });
+
   it("refuse un NIR invalide et la saisie sensible sans permission", async () => {
     await expect(createEmployee(A.ctx, { ...base(), socialSecurity: "185057800608492" })).rejects.toThrow(TeamError);
     await expect(createEmployee(as("manager"), { ...base(), iban: IBAN })).rejects.toThrow(/NIR ou l'IBAN/);
