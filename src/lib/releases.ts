@@ -27,6 +27,8 @@ export const RELEASES = [
       },
     ],
     fixes: ["Un produit comme « Cuillère à café » n'affiche plus une tasse de café quand il n'a pas encore de photo."],
+  },
+  {
     version: "0.618.2",
     date: "2026-12-19",
     title: "Tablette HACCP : chacun signe ses relevés",
