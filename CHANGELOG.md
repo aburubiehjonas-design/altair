@@ -11,6 +11,14 @@
 - Migration `0265_haccp_ecarts_maitrises` : colonnes de proposition sur `haccp_corrective_actions`, `result_correction_reason` sur `lab_visits`, gardes base mises à jour. Tests : `tests/unit/haccp-corrective-text.test.ts`, `tests/integration/haccp-ecarts-lot1.test.ts`.
 - Reste : auteur des relevés sur tablette (HX-10), voir K-637.
 
+## [0.610.4] — 19/12/2026 — Mise en ligne encore plus rapide
+
+### Changé (demande de Jonas du 19/12 : « diviser encore les temps », en restant sur les machines gratuites de GitHub)
+- **Images** : cache Docker en `mode=min`. Mesuré le 19/12 : l'image était envoyée en 16 s, puis le job passait encore 1 min 45 à exporter vers le cache des couches refaites à chaque commit (node_modules, construction). Seules les couches de l'image finale (dont apt) restent en cache. Gain attendu : ~1,5 à 2 min par mise en ligne.
+- **Parcours e2e** : accessibilité dans un 4e morceau à part (1 min 30 retirée du morceau le plus long).
+- Mesuré sur la v0.610.2 (première fusion avec la voie rapide) : tests non refaits sur main, « déjà testé » trouvé en 7 s.
+- Aucune migration. Garde-fous inchangés (verify = tout, deploy attend code testé + images, deploy.sh).
+
 ## [0.610.2] — 19/12/2026 — Mise en ligne plus rapide, même sécurité
 
 ### Changé (demande de Jonas du 19/12 : « accélérer un maximum la finition des lots et la mise en ligne », « SÛR ET RAPIDE »)
