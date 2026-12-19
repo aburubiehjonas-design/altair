@@ -15,6 +15,7 @@ import { SELF_FILL_FIELDS, completeMyFile } from "@/lib/services/account/onboard
 import { TeamError } from "@/lib/services/team/team";
 import { EmployeeFileError, saveMyAvailability } from "@/lib/services/team/employee-file";
 import type { FormState } from "@/components/ui/action-form";
+import { AddressDirectoryError, searchAddresses, type AddressKind } from "@/lib/structure/address-directory";
 
 /** Actions de « Mon espace » (v0.276) reprises de l'Espace salarié : absences et coordonnées. */
 async function run(fn: () => Promise<unknown>, ok: string, path: string): Promise<FormState> {
@@ -118,4 +119,21 @@ export async function saveMyAvailabilityAction(_p: FormState, f: FormData): Prom
     "Disponibilités enregistrées : votre responsable les voit au planning.",
     "/mon-planning/disponibilites",
   );
+}
+
+/** 19/12 : suggestions de commune et d'adresse quand le salarié complète sa fiche (même source que la fiche, droit self.view). */
+export async function lookupMyAddressAction(
+  q: string,
+  kind: AddressKind = "address",
+): Promise<{ ok: true; results: Awaited<ReturnType<typeof searchAddresses>> } | { ok: false; error: string }> {
+  await requirePage("self.view");
+  try {
+    return {
+      ok: true,
+      results: await searchAddresses(String(q ?? ""), kind === "municipality" ? "municipality" : "address"),
+    };
+  } catch (e) {
+    if (e instanceof AddressDirectoryError) return { ok: false, error: e.message };
+    return { ok: false, error: "Suggestions indisponibles pour le moment : saisissez à la main." };
+  }
 }

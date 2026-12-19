@@ -65,6 +65,11 @@ export const HCR_POSITIONS = [
   { pole: "Cuisine", label: "Chef de cuisine", category: "agent_maitrise", level: "IV", step: "3" },
 ] as const;
 export const HCR_POLES = ["Salle", "Bar", "Accueil", "Cuisine"] as const;
+/**
+ * Mandats proposés pour un « Dirigeant non salarié » (demande de Jonas du 19/12) : pas de poste HCR, pas de DPAE, pas de
+ * paie ; présent au planning dans l'équipe Direction.
+ */
+export const DIRIGEANT_ROLES = ["Gérant", "Co-gérant", "Président", "Directeur général"] as const;
 export const hcrPosition = (label: string | null | undefined) => HCR_POSITIONS.find((p) => p.label === label) ?? null;
 
 export const CDD_REASONS = [
