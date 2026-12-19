@@ -1,5 +1,13 @@
 # Journal des modifications
 
+## [0.639.0] — 19/12/2026 — RH lot 4 : trouver un remplaçant pour un shift
+
+### Ajouté (audit RH approfondi du 19/12, lot 4 choisi par Jonas)
+- **« Trouver un remplaçant »** dans la fenêtre d'un shift du planning (shift pas encore validé) : collègues sous contrat ce jour, de l'établissement et des autres restaurants de la même société (prêt), essayés « comme si » le shift leur était donné. Pour chacun : les alertes que ce shift ajouterait (48 h, 11 h de repos, 6 jours, chevauchement, temps partiel, titre de travail, mineur, disponibilités), en vert / orange / rouge, et ses heures de la semaine. Ordre : sans alerte, même équipe, pas de prêt, moins d'heures. Absent toute la journée ou autre société : écarté. « Lui donner » déplace le shift avec les contrôles habituels. Proposition seulement, rien n'est bloqué.
+- `src/lib/team/replacement.ts` (`rankReplacements`), `suggestReplacements` (`src/lib/services/team/planning.ts`, droit `team.manage`, lecture seule), action `replacementsDnd`.
+- Pas compté dans l'essai : la moyenne de 44 h sur 12 semaines (l'alerte reste sur la grille après le choix).
+- Aucune migration. Test : `tests/integration/rh-lot4-remplacant.test.ts`.
+
 ## [0.638.0] — 19/12/2026 — RH lot 3 : applis salarié (agenda du téléphone, salarié prêté)
 
 ### Ajouté et corrigé (audit RH approfondi du 19/12, lot 3 choisi par Jonas)

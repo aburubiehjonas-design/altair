@@ -17,6 +17,17 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.639.0",
+    date: "2026-12-19",
+    title: "Planning : trouver un remplaçant en un clic",
+    highlights: [
+      {
+        text: "Dans la fenêtre d'un shift, « Trouver un remplaçant » propose les collègues libres, du plus simple au plus risqué, avec les alertes que le shift leur ajouterait. « Lui donner » et c'est fait.",
+        href: "/planning",
+      },
+    ],
+  },
+  {
     version: "0.638.0",
     date: "2026-12-19",
     title: "Appli salarié : mes shifts dans l'agenda du téléphone",

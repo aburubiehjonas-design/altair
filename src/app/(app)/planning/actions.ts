@@ -25,6 +25,7 @@ import {
   setAbsence,
   setWeekBudget,
   setWeekPublished,
+  suggestReplacements,
   unvalidateShift,
   updateShift,
   validateDay,
@@ -32,6 +33,7 @@ import {
 } from "@/lib/services/team/planning";
 import { addDays, mondayOf } from "@/lib/team/planning";
 import { pluriel } from "@/lib/format/pluriel";
+import type { ReplacementSuggestion } from "@/lib/team/replacement";
 
 export type ActionState = {
   status: "idle" | "success" | "error";
@@ -600,4 +602,17 @@ export async function deleteTemplateAction(_p: ActionState, f: FormData): Promis
   revalidatePath("/planning");
   revalidatePath("/planning/modeles");
   return { status: "success", message: "Shift prédéfini supprimé.", fieldErrors: {} };
+}
+
+/** Audit RH v0.639 (lot 4) : collègues à qui donner ce shift, du plus simple au plus risqué (lecture seule). */
+export async function replacementsDnd(
+  shiftId: string,
+): Promise<{ ok: true; suggestions: ReplacementSuggestion[] } | { ok: false; message: string }> {
+  const s = await requirePage("team.manage");
+  try {
+    const r = await suggestReplacements(s.ctx, String(shiftId));
+    return { ok: true, suggestions: r.suggestions };
+  } catch (e) {
+    return { ok: false, message: toError(e).message ?? "Erreur" };
+  }
 }
