@@ -207,7 +207,7 @@ describe("répondre à tous les anciens avis", () => {
     expect(await oldReviewsState(A.ctx, est1)).toMatchObject({ ready: true, unanswered: 90, pending: 0, published: 0 });
 
     const r = await replyToOldReviews(A.ctx, est1, T0);
-    // Le 1 ★ attend une personne (v0.610.3) : préparé, jamais publié seul.
+    // Le 1 ★ attend une personne (v0.610.5) : préparé, jamais publié seul.
     expect(r).toMatchObject({ scheduled: 89, blocked: 1, until: later(2) });
     const pubs = await db.select().from(P).where(isNotNull(P.requestedBy));
     expect(pubs).toHaveLength(90);
@@ -284,7 +284,7 @@ describe("répondre à tous les anciens avis", () => {
     expect(puts.at(-1)).toEqual({ name: id, comment: "Merci Léa pour vos 5 étoiles !" });
   });
 
-  it("v0.610.3 : aperçu avant envoi ; les avis anglais, sensibles et 1-2 ★ attendent une personne", async () => {
+  it("v0.610.5 : aperçu avant envoi ; les avis anglais, sensibles et 1-2 ★ attendent une personne", async () => {
     const en = add(3, new Date("2026-07-01T10:00:00Z"), "John Smith");
     store.find((r) => r.reviewId === en)!.comment = "The food was fine but the service was very slow and we waited";
     const bill = add(3, new Date("2026-07-02T10:00:00Z"), "Marc Petit");
@@ -307,14 +307,14 @@ describe("répondre à tous les anciens avis", () => {
     expect(await oldReviewsState(A.ctx, est1)).toMatchObject({ unanswered: 4 });
   });
 
-  it("v0.610.3 : modèle avec @[Prénom] ou une autre note refusé ; réponses publiées avec @[Prénom] corrigées sur Google", async () => {
+  it("v0.610.5 : modèle avec @[Prénom] ou une autre note refusé ; réponses publiées avec @[Prénom] corrigées sur Google", async () => {
     await expect(saveReplyTexts(A.ctx, est1, { ...TEXTS, "5": "Bonjour @[Prénom], merci !" })).rejects.toThrow(
       /@\[Prénom\]/,
     );
     await expect(saveReplyTexts(A.ctx, est1, { ...TEXTS, "2": "Merci de nous attribuer 3 étoiles." })).rejects.toThrow(
       /3 étoiles/,
     );
-    // Réponse publiée avant la v0.610.3 avec le marqueur, lue sur Google.
+    // Réponse publiée avant la v0.610.5 avec le marqueur, lue sur Google.
     const bad = add(5, new Date("2026-06-01T10:00:00Z"), "Inès Roy", "Bonjour @[Prénom], merci pour votre visite !");
     store.find((r) => r.reviewId === bad)!.updateTime = "2026-12-12T10:50:00Z";
     const t = new Date("2026-12-12T11:00:00Z");

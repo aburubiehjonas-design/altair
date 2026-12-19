@@ -1,6 +1,6 @@
 # Journal des modifications
 
-## [0.610.3] — 19/12/2026 — Réponses aux avis sûres (audit Marketing, lot 0)
+## [0.610.5] — 19/12/2026 — Réponses aux avis sûres (audit Marketing, lot 0)
 
 ### Corrigé (audit Marketing du 19/12, MKX-01 à 04, choix de Jonas « Tous les lots, dans l'ordre »)
 - **« Bonjour @[Prénom] » publié sur Google (MKX-01)** : le contrôle des modèles ne connaissait que les marqueurs entre accolades. Un marqueur resté tel quel (`@[…]`, `[Nom]`, `{{…}}`, `{…}`) est refusé à l'enregistrement du modèle, à la préparation, à la modification et revérifié juste avant l'envoi (`src/lib/reputation/reply-safety.ts`).
