@@ -8,12 +8,7 @@ import { and, asc, desc, eq, gte, inArray, isNull, lte, sql } from "drizzle-orm"
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
-import {
-  LATE_ALERT_MINUTES,
-  checkDeclaredTime,
-  lateEntryText,
-  lateMinutes,
-} from "@/lib/haccp/offline-time";
+import { LATE_ALERT_MINUTES, checkDeclaredTime, lateEntryText, lateMinutes } from "@/lib/haccp/offline-time";
 import {
   EQUIPMENT_KINDS,
   EXTRA_CONTROL_LABELS,
