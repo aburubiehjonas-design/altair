@@ -35,6 +35,25 @@ export const RELEASES = [
     ],
   },
   {
+    version: "0.634.10",
+    date: "2026-12-19",
+    title: "Finance : les mêmes chiffres que Pennylane",
+    highlights: [
+      {
+        text: "« À payer » et la trésorerie ne comptent plus les factures déjà réglées hors Pennylane : le total suit celui de Pennylane.",
+        href: "/finance/a-payer",
+      },
+      {
+        text: "Les factures « à traiter » dans Pennylane sont signalées à part, sans fausse alerte de trésorerie.",
+        href: "/finance/a-payer",
+      },
+      {
+        text: "Opérations bancaires : seules celles qu'aucune facture ne couvre restent « à justifier », comme dans Pennylane.",
+        href: "/banque/mouvements",
+      },
+    ],
+  },
+  {
     version: "0.634.9",
     date: "2026-12-19",
     title: "Les applications ALTAIR, plus simples à installer",
