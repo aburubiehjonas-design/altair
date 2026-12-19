@@ -171,7 +171,7 @@ export async function correctPublishedRepliesAction(_p: FormState, f: FormData):
   try {
     const r = await correctPublishedReplies(s.ctx, str(f, "establishmentId"));
     refresh();
-    revalidatePath("/administration/modules/reponses-avis");
+    revalidatePath("/reputation/reponses");
     return {
       status: "success",
       message: `${pluriel(r.scheduled, "réponse corrigée")} en cours d'envoi sur Google (40 par minute, de 8 h à 22 h${r.scheduled > 40 ? `, fin vers ${parisTime(r.until)}` : ""}).`,

@@ -18,6 +18,7 @@ import {
   AUTOPUBLISH_CONFIRMATION,
   BULK_PER_MINUTE,
   brokenPublishedReplies,
+  correctionProgress,
   correctPublishedReplies,
   editScheduledReply,
   oldReviewsPreview,
@@ -330,6 +331,31 @@ describe("répondre à tous les anciens avis", () => {
     expect(v.replyText).toBe("Bonjour Inès, merci pour votre visite !");
     expect(await brokenPublishedReplies(A.ctx, est1)).toHaveLength(0);
     // Une réponse sans marqueur n'est jamais écrasée par une correction.
+    await expect(correctPublishedReplies(A.ctx, est1, t)).rejects.toThrow(/Aucune réponse/);
+  });
+
+  it("v0.634.1 : un seul appui met TOUTES les réponses en file, 40 par minute de 8 h à 22 h, à la suite de la file", async () => {
+    const ids = Array.from({ length: 45 }, (_, n) =>
+      add(5, new Date(Date.UTC(2026, 4, 1 + (n % 28), 10)), `Client${n} Test`, "Bonjour @[Prénom], merci !"),
+    );
+    for (const id of ids) store.find((r) => r.reviewId === id)!.updateTime = "2026-12-13T20:50:00Z";
+    // 21 h 59 à Paris (UTC+1) : 40 maintenant, les 5 autres le lendemain à 8 h.
+    const t = new Date("2026-12-13T20:59:00Z");
+    await syncGoogleReviews(A.ctx, est1, t, db, fake);
+    const before = correctionProgress(await brokenPublishedReplies(A.ctx, est1));
+    expect(before).toMatchObject({ total: 45, toSend: 45, queued: 0 });
+    expect(await correctPublishedReplies(A.ctx, est1, t)).toMatchObject({ scheduled: 45 });
+    const pubs = await db
+      .select({ at: schema.reviewPublications.nextAttemptAt })
+      .from(schema.reviewPublications)
+      .where(eq(schema.reviewPublications.status, "scheduled"));
+    const at = pubs.map((p) => p.at!.toISOString()).sort();
+    expect(at.filter((x) => x === "2026-12-13T20:59:00.000Z")).toHaveLength(40);
+    expect(at.filter((x) => x === "2026-12-14T07:00:00.000Z")).toHaveLength(5);
+    const after = correctionProgress(await brokenPublishedReplies(A.ctx, est1));
+    expect(after).toMatchObject({ toSend: 0, queued: 45 });
+    expect(after.until!.toISOString()).toBe("2026-12-14T07:00:00.000Z");
+    // Rien de plus à envoyer : un nouvel appui ne remet rien en file.
     await expect(correctPublishedReplies(A.ctx, est1, t)).rejects.toThrow(/Aucune réponse/);
   });
 });

@@ -84,7 +84,7 @@ export default async function ReputationPage({
         title="Avis"
         actions={
           <Link
-            href="/administration/modules/reponses-avis"
+            href="/reputation/reponses"
             className="inline-flex h-10 items-center rounded-btn border border-border bg-surface px-3 text-sm font-semibold hover:border-border-strong hover:bg-surface-2"
             data-reply-rules-link
           >
@@ -148,7 +148,7 @@ export default async function ReputationPage({
                       <>
                         Chaque avis reçoit votre réponse de sa note (
                         <Link
-                          href={`/administration/modules/reponses-avis?c=${bulkEst!.id}`}
+                          href={`/reputation/reponses?c=${bulkEst!.id}`}
                           className="text-accent underline"
                         >
                           Réponses aux avis
