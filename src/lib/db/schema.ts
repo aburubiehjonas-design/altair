@@ -1867,6 +1867,77 @@ export const employeeTransportAllowances = pgTable("employee_transport_allowance
   check("employee_transport_allowances_dates_ck", sql`${t.endDate} IS NULL OR ${t.endDate} >= ${t.startDate}`),
 ]);
 
+/**
+ * Titres de transport public (audit RH du 20/12, Navigo et transports) : un abonnement avec son prix, sa période couverte,
+ * son justificatif et sa vérification. Le montant à mettre sur la paie est calculé (src/lib/team/transport.ts), jamais saisi.
+ * Un titre « a_verifier » ne compte pas ; seul un titre vérifié par une personne habilitée entre dans la paie.
+ */
+export const employeeTransportPasses = pgTable("employee_transport_passes", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  employeeId: uuid("employee_id").notNull().references(() => employees.id, { onDelete: "cascade" }),
+  kind: text("kind").notNull(),
+  operator: text("operator"),
+  /** Prix payé pour la période couverte (mois, semaine ou année), en euros. */
+  amount: money("amount").notNull(),
+  coverStart: date("cover_start", { mode: "string" }).notNull(),
+  coverEnd: date("cover_end", { mode: "string" }).notNull(),
+  /** Taux pris en charge par l'employeur (50 à 100 %). */
+  employerRatePct: numeric("employer_rate_pct", { precision: 5, scale: 2 }).notNull().default("50"),
+  fileId: uuid("file_id").references(() => employeeFiles.id, { onDelete: "set null" }),
+  /** a_verifier, valide, refuse */
+  review: text("review").notNull().default("a_verifier"),
+  reviewedBy: uuid("reviewed_by").references(() => users.id),
+  reviewedAt: timestamp("reviewed_at", { withTimezone: true }),
+  refusalReason: text("refusal_reason"),
+  /** salarie (déposé depuis son appli) ou direction */
+  source: text("source").notNull(),
+  createdBy: uuid("created_by").notNull().references(() => users.id),
+  createdAt: createdAt(),
+}, (t) => [
+  index("employee_transport_passes_emp_idx").on(t.employeeId, t.coverStart),
+  index("employee_transport_passes_org_idx").on(t.organizationId, t.coverEnd),
+  index("employee_transport_passes_file_idx").on(t.fileId),
+  index("employee_transport_passes_reviewed_by_idx").on(t.reviewedBy),
+  index("employee_transport_passes_created_by_idx").on(t.createdBy),
+  check(
+    "employee_transport_passes_kind_ck",
+    sql`${t.kind} IN ('navigo_mois', 'navigo_semaine', 'navigo_annuel', 'navigo_liberte', 'imagine_r', 'train_abonnement', 'transport_mois', 'transport_annuel', 'velo_public')`,
+  ),
+  check("employee_transport_passes_amount_ck", sql`${t.amount} > 0`),
+  check("employee_transport_passes_dates_ck", sql`${t.coverEnd} >= ${t.coverStart}`),
+  check("employee_transport_passes_rate_ck", sql`${t.employerRatePct} >= 50 AND ${t.employerRatePct} <= 100`),
+  check("employee_transport_passes_review_ck", sql`${t.review} IN ('a_verifier', 'valide', 'refuse')`),
+  check("employee_transport_passes_refusal_ck", sql`${t.review} <> 'refuse' OR ${t.refusalReason} IS NOT NULL`),
+  check("employee_transport_passes_source_ck", sql`${t.source} IN ('salarie', 'direction')`),
+]);
+
+/**
+ * Demandes de justificatif de transport envoyées au salarié (une par salarié et par mois au plus, jamais si un titre
+ * valable existe) et sa réponse « Je n'ai plus d'abonnement ». `sentBy` null : relance automatique.
+ */
+export const employeeTransportRequests = pgTable("employee_transport_requests", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id").notNull().references(() => organizations.id, { onDelete: "cascade" }),
+  employeeId: uuid("employee_id").notNull().references(() => employees.id, { onDelete: "cascade" }),
+  /** Mois pour lequel le justificatif est demandé (AAAA-MM). */
+  month: text("month").notNull(),
+  /** manquant, expire_bientot, expire */
+  reason: text("reason").notNull(),
+  sentBy: uuid("sent_by").references(() => users.id),
+  sentAt: timestamp("sent_at", { withTimezone: true }).notNull().defaultNow(),
+  /** Réponse du salarié : depose (justificatif envoyé) ou sans_abonnement. */
+  answer: text("answer"),
+  answeredAt: timestamp("answered_at", { withTimezone: true }),
+}, (t) => [
+  uniqueIndex("employee_transport_requests_month_uq").on(t.employeeId, t.month),
+  index("employee_transport_requests_org_idx").on(t.organizationId, t.month),
+  index("employee_transport_requests_sent_by_idx").on(t.sentBy),
+  check("employee_transport_requests_month_ck", sql`${t.month} ~ '^[0-9]{4}-(0[1-9]|1[0-2])$'`),
+  check("employee_transport_requests_reason_ck", sql`${t.reason} IN ('manquant', 'expire_bientot', 'expire')`),
+  check("employee_transport_requests_answer_ck", sql`${t.answer} IS NULL OR ${t.answer} IN ('depose', 'sans_abonnement')`),
+]);
+
 /** Shift planifié (lot 4, étape 2). Fin < début = le service finit après minuit. Sans salarié = shift à pourvoir. */
 export const shifts = pgTable("shifts", {
   id: uuid("id").primaryKey().defaultRandom(),

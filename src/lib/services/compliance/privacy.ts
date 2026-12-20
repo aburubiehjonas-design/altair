@@ -344,6 +344,11 @@ export const EMPLOYEE_EXPORT_TABLES: Record<
   },
   employee_health_coverages: { included: true, file: "mutuelle.csv (adhésion ou dispense, cotisations)" },
   employee_transport_allowances: { included: true, file: "transport.csv (indemnités de transport)" },
+  employee_transport_passes: {
+    included: true,
+    file: "justificatifs_transport.csv (titres, périodes, prix, contrôle ; les justificatifs sont dans fichiers/)",
+  },
+  employee_transport_requests: { included: true, file: "demandes_transport.csv (demandes de justificatif et réponses)" },
 };
 export const CUSTOMER_EXPORT_TABLES: Record<
   string,
@@ -912,6 +917,35 @@ export async function exportEmployeeData(
       "transport.csv",
       ["Dispositif", "Nom", "Montant mensuel employeur (€)", "Du", "Au"],
       tr.map((x) => [x.kind, x.label, x.monthlyAmount, x.startDate, x.endDate]),
+    ),
+  );
+  const TP = schema.employeeTransportPasses;
+  const passes = await dbx.select().from(TP).where(mine(TP)).orderBy(asc(TP.coverStart));
+  entries.push(
+    csvEntry(
+      "justificatifs_transport.csv",
+      ["Titre", "Opérateur", "Prix (€)", "Du", "Au", "Prise en charge (%)", "Contrôle", "Motif du refus", "Déposé par", "Déposé le"],
+      passes.map((x) => [
+        x.kind,
+        x.operator,
+        x.amount,
+        x.coverStart,
+        x.coverEnd,
+        x.employerRatePct,
+        x.review,
+        x.refusalReason,
+        x.source,
+        x.createdAt.toISOString(),
+      ]),
+    ),
+  );
+  const TQ = schema.employeeTransportRequests;
+  const asks = await dbx.select().from(TQ).where(mine(TQ)).orderBy(asc(TQ.month));
+  entries.push(
+    csvEntry(
+      "demandes_transport.csv",
+      ["Mois", "Motif", "Demandé le", "Réponse", "Répondu le"],
+      asks.map((x) => [x.month, x.reason, x.sentAt.toISOString(), x.answer, x.answeredAt?.toISOString() ?? null]),
     ),
   );
 

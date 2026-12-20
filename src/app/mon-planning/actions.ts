@@ -8,6 +8,8 @@ import { ZodError } from "zod";
 import { PayrollDeductionError, requestAdvance } from "@/lib/services/team/payroll-deductions";
 import { PlanningSignatureError, saveMySignature, signMyPeriod } from "@/lib/services/team/planning-signatures";
 import { SignatureError, signWithMySignature } from "@/lib/services/team/signatures";
+import { TransportError, declareNoPass, submitMyPass } from "@/lib/services/team/transport";
+import { readPassText } from "@/lib/team/transport";
 
 /** Le salarié dépose un document sur sa fiche (arrêt maladie, pièce d'identité…). */
 export async function uploadMyFileAction(_p: FormState, f: FormData): Promise<FormState> {
@@ -111,4 +113,63 @@ export async function signWithMySignatureAction(_p: FormState, f: FormData): Pro
     status: "success",
     message: "Document signé. L'exemplaire signé est dans vos documents et vous a été envoyé par e-mail.",
   };
+}
+
+/**
+ * Navigo et transports (audit RH 20/12) : le salarié dépose son justificatif. Un PDF texte (attestation Île-de-France
+ * Mobilités, facture) pré-remplit le type, le prix et les dates laissés vides ; rien n'est validé sans la direction.
+ */
+export async function submitMyPassAction(_p: FormState, f: FormData): Promise<FormState> {
+  const s = await requirePage("self.view");
+  const file = f.get("file");
+  if (!(file instanceof File) || !file.size) return { status: "error", message: "Prenez une photo ou choisissez le PDF." };
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  const v = (k: string) => String(f.get(k) ?? "").trim();
+  let read: ReturnType<typeof readPassText> = {};
+  if (bytes[0] === 0x25 && bytes[1] === 0x50) {
+    try {
+      const { getDocumentProxy, extractText } = await import("unpdf");
+      const { text } = await extractText(await getDocumentProxy(new Uint8Array(bytes)), { mergePages: true });
+      read = readPassText(Array.isArray(text) ? text.join(" ") : text);
+    } catch {
+      read = {};
+    }
+  }
+  const kind = v("kind") || read.kind || "";
+  const amount = v("amount") || read.amount?.replace(".", ",") || "";
+  const coverStart = v("coverStart") || read.coverStart || "";
+  const coverEnd = v("coverEnd") || read.coverEnd || "";
+  if (!amount || !coverStart || !coverEnd)
+    return { status: "error", message: "Indiquez le prix et les dates de validité écrits sur le justificatif." };
+  try {
+    const r = await submitMyPass(
+      s.ctx,
+      { kind: kind as never, amount, coverStart, coverEnd, employerRatePct: "50" },
+      { fileName: file.name, bytes },
+      read.holder ?? null,
+    );
+    revalidatePath("/mon-planning/transport");
+    revalidatePath("/mon-planning/documents");
+    if (r.holderOk === false)
+      return { status: "success", message: "Envoyé. Le nom lu sur le document ne semble pas être le vôtre : votre responsable vérifiera." };
+    return { status: "success", message: "Envoyé à votre responsable pour vérification." };
+  } catch (e) {
+    if (e instanceof TransportError || e instanceof PermissionDeniedError) return { status: "error", message: e.message };
+    console.error("[mon planning, transport]", e);
+    return { status: "error", message: "Erreur technique : le justificatif n'a pas été envoyé." };
+  }
+}
+
+/** « Je n'ai plus d'abonnement » : plus aucune demande jusqu'au prochain dépôt. */
+export async function declareNoPassAction(_p: FormState, f: FormData): Promise<FormState> {
+  const s = await requirePage("self.view");
+  try {
+    await declareNoPass(s.ctx, String(f.get("month") ?? ""));
+  } catch (e) {
+    if (e instanceof TransportError) return { status: "error", message: e.message };
+    console.error("[mon planning, transport]", e);
+    return { status: "error", message: "Erreur technique." };
+  }
+  revalidatePath("/mon-planning/transport");
+  return { status: "success", message: "C'est noté : plus de demande de justificatif." };
 }

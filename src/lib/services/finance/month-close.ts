@@ -24,6 +24,8 @@ import {
 import { payrollMonth } from "@/lib/services/team/payroll";
 import { fmtAmount, fmtCents, monthDeductions, pendingAdvanceCount } from "@/lib/services/team/payroll-deductions";
 import { transportLabel } from "@/lib/services/team/employee-file";
+import { transportForPayroll } from "@/lib/services/team/transport";
+import { todayParis } from "@/lib/web/scope";
 import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { DomainError } from "@/lib/errors";
@@ -255,6 +257,27 @@ async function buildVariables(ctx: AccessContext, establishmentId: string, month
         ])
       : [[], [], []];
 
+  // Navigo et transports (audit RH 20/12) : montant calculé à partir des seuls titres vérifiés, rattaché à l'établissement
+  // du salarié (un seul remboursement s'il travaille ailleurs).
+  const homeIds = staff.map((e) => e.id);
+  const passText = sensitive
+    ? await transportForPayroll(
+        ctx.organizationId,
+        homeIds.map((id) => ({
+          id,
+          weeklyHours:
+            byEmp(id)
+              .filter((c) => c.startDate <= last && (!c.endDate || c.endDate >= first))
+              .at(-1)?.weeklyHours ?? null,
+        })),
+        month,
+        todayParis(),
+        dbx,
+      )
+    : new Map<string, { text: string; status: string }>();
+  const transportMissing: { id: string; name: string }[] = [],
+    transportPending: { id: string; name: string }[] = [];
+
   const payroll = new Map(p.rows.map((r) => [r.employee.id, r]));
   const rows: VariableRow[] = [];
   const entriesWithoutDpae: { id: string; name: string }[] = [],
@@ -270,7 +293,8 @@ async function buildVariables(ctx: AccessContext, establishmentId: string, month
     const myBonuses = bonuses.filter((b) => b.employeeId === id);
     const myTransport = transports.filter((t) => t.employeeId === id);
     const myHealth = health.filter((h) => h.employeeId === id).at(-1);
-    const hasMoney = Boolean(d?.acompte || d?.saisie || myBonuses.length);
+    const myPass = passText.get(id);
+    const hasMoney = Boolean(d?.acompte || d?.saisie || myBonuses.length || myPass?.text);
     const current = own.filter((c) => c.startDate <= last && (!c.endDate || c.endDate >= first)).at(-1) ?? null;
     // Un salarié apparaît s'il a des heures ou absences, un mouvement, ou un montant à verser ce mois-ci.
     if (!r && !mv.entry && !mv.exit && !mv.amendments.length && !hasMoney) continue;
@@ -315,9 +339,12 @@ async function buildVariables(ctx: AccessContext, establishmentId: string, month
       primes: myBonuses.length
         ? `${fmtCents(myBonuses.reduce((t, b) => t + cents(b.amountGross), 0n))} (${myBonuses.map((b) => b.label).join(", ")})`
         : "",
-      transport: myTransport.length
-        ? myTransport.map((t) => `${transportLabel(t.kind)} ${fmtAmount(t.monthlyAmount)}`).join(" · ")
-        : "",
+      transport: [
+        myPass?.text ?? "",
+        ...myTransport.map((t) => `${transportLabel(t.kind)} ${fmtAmount(t.monthlyAmount)}`),
+      ]
+        .filter(Boolean)
+        .join(" · "),
       mutuelle:
         !sensitive || !current || current.kind === "extra"
           ? ""
@@ -328,6 +355,8 @@ async function buildVariables(ctx: AccessContext, establishmentId: string, month
               : `Adhésion${myHealth.employeeShare ? `, part salarié ${fmtAmount(myHealth.employeeShare)}` : ""}`,
     };
     rows.push({ employeeId: id, name, team, values });
+    if (myPass && (myPass.status === "manquant" || myPass.status === "expire")) transportMissing.push({ id, name });
+    if (myPass?.status === "a_verifier") transportPending.push({ id, name });
     if (mv.entry) {
       const root = own.find((c) => c.startDate === mv.entry && !c.amendsId);
       if (root && !root.dpaeStatus && !["stage", "dirigeant"].includes(root.kind))
@@ -366,6 +395,8 @@ async function buildVariables(ctx: AccessContext, establishmentId: string, month
     })),
     entriesWithoutDpae,
     exits,
+    transportMissing,
+    transportPending,
   });
   return { rows, checks, extras: { from: p.from, to: p.to, weeks: p.weeks, hourBank: p.hourBank } };
 }

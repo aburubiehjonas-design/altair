@@ -120,6 +120,9 @@ export type CheckInput = {
   extrasDays?: { id: string; name: string; days: number }[];
   /** Audit RH v0.631 : heures au-delà de 35 h par semaine depuis le 1er janvier (contingent HCR : 360 h). */
   overtimeYear?: { id: string; name: string; hours: number }[];
+  /** Navigo et transports (audit RH 20/12) : abonnement sans justificatif pour ce mois, ou justificatif à vérifier. */
+  transportMissing?: { id: string; name: string }[];
+  transportPending?: { id: string; name: string }[];
 };
 
 const plural = (n: number, w: string) => `${String(n).replace(".", ",")} ${w}${n > 1 ? "s" : ""}`;
@@ -241,6 +244,27 @@ export function monthChecks(i: CheckInput): MonthCheck[] {
       detail: `${i.exits.map((x) => `${x.name} le ${fr(x.date)}`).join(", ")} : solde de tout compte, certificat de travail et attestation France Travail à préparer`,
       href: i.exits.length === 1 ? `/equipe/${i.exits[0]!.id}?onglet=contrats` : "/equipe",
       action: "Fiche",
+    });
+  // Navigo et transports : un justificatif à vérifier ne compte pas encore dans la paie ; un mois sans justificatif non plus.
+  const tp = i.transportPending ?? [];
+  if (tp.length)
+    out.push({
+      key: "transport_a_verifier",
+      severity: "orange",
+      title: "Justificatifs de transport à vérifier",
+      detail: `${names(tp)} : pas encore dans la colonne Transport tant qu'ils ne sont pas vérifiés`,
+      href: `/rh/transports${e}`,
+      action: "Vérifier",
+    });
+  const tm = i.transportMissing ?? [];
+  if (tm.length)
+    out.push({
+      key: "transport_manquant",
+      severity: "orange",
+      title: "Justificatifs de transport manquants",
+      detail: `${names(tm)} : abonnement pris en charge le mois d'avant, rien pour ce mois`,
+      href: `/rh/transports${e}`,
+      action: "Relancer",
     });
   // Audit RH v0.631 : un extra employé plus de 60 jours dans un trimestre civil peut demander un CDI (convention HCR,
   // avenant n° 2 du 5 février 2007, art. 14). Orange dès 50 jours.

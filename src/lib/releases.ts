@@ -17,6 +17,28 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.644.0",
+    date: "2026-12-20",
+    title: "Navigo et transports, sans oubli",
+    highlights: [
+      {
+        text: "RH › Navigo et transports : pour chaque salarié, son titre (Navigo mois, semaine, annuel, Liberté+, Imagine R, train, vélo), le justificatif, la part de l'employeur du mois et un statut clair : valide, à vérifier, manquant, expire bientôt, expiré, transmis ou à régulariser.",
+        href: "/rh/transports",
+      },
+      {
+        text: "Le calcul suit le Code du travail (vérifié le 20/12/2026) : au moins 50 %, un abonnement annuel réparti sur ses mois, un temps partiel de moins d'un mi-temps au prorata.",
+      },
+      {
+        text: "« Relancer » demande le justificatif aux salariés concernés, une seule fois par mois ; le salarié le dépose depuis son téléphone (Mon planning › Documents › Navigo et transport).",
+        href: "/mon-planning/transport",
+      },
+      {
+        text: "Fin de mois : la colonne Transport reprend les titres validés (« Navigo mois 45,40 € ») et signale ce qui manque ou reste à vérifier avant l'envoi à la comptable.",
+        href: "/rh/fin-de-mois",
+      },
+    ],
+  },
+  {
     version: "0.643.1",
     date: "2026-12-20",
     title: "Factures en attente, comme dans Pennylane",

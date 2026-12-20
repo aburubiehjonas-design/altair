@@ -469,6 +469,7 @@ export const FILE_CATEGORIES = [
   { code: "releve_heures", label: "Relevé d'heures signé" },
   { code: "formation", label: "Attestation de formation" },
   { code: "entretien", label: "Compte rendu d'entretien" },
+  { code: "transport", label: "Justificatif de transport (Navigo…)" },
   { code: "autre", label: "Autre document" },
 ] as const;
 export const fileCategoryLabel = (c: string) => FILE_CATEGORIES.find((x) => x.code === c)?.label ?? c;
