@@ -32,6 +32,7 @@ import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { recipeGraphMaps } from "@/lib/services/purchasing/recipes";
 import { DomainError } from "@/lib/errors";
+import { matchSoldProductsByName, type NameMatch } from "@/lib/finance/sales-name-match";
 
 export class SalesRecipeError extends DomainError {}
 
@@ -602,4 +603,50 @@ export async function deleteProductMapping(
       ...(keptUntil ? { after: { previousValidUntil: keptUntil } } : {}),
     });
   });
+}
+
+/**
+ * Produits vendus sans fiche qui ont une fiche du même nom (liaison par le nom, 20/12/2026). Lecture seule : recipes.view.
+ */
+export async function nameLinkProposals(
+  ctx: AccessContext,
+  establishmentIds: string[],
+  period: Period,
+  dbx: DB = defaultDb,
+): Promise<NameMatch[]> {
+  const sold = await listSoldProducts(ctx, establishmentIds, period, dbx);
+  const unmapped = sold.rows.filter((r) => r.state === "unmapped");
+  if (!unmapped.length) return [];
+  const recipes = await dbx
+    .select({ id: schema.recipes.id, name: schema.recipes.name, course: schema.recipes.course })
+    .from(schema.recipes)
+    .where(and(eq(schema.recipes.organizationId, ctx.organizationId), sql`${schema.recipes.archivedAt} IS NULL`));
+  return matchSoldProductsByName(unmapped, recipes);
+}
+
+/**
+ * Relie d'un clic chaque produit vendu sans fiche à la fiche du même nom (1 portion par vente, appliqué aussi aux ventes
+ * passées). Chaque liaison passe par `setProductMapping` (droits, contrôles, historique, audit « sales.product_recipe.set »).
+ */
+export async function applyNameLinks(
+  ctx: AccessContext,
+  establishmentIds: string[],
+  period: Period,
+  dbx: DB = defaultDb,
+): Promise<{ linked: number }> {
+  assertOrgWide(ctx);
+  const proposals = await nameLinkProposals(ctx, establishmentIds, period, dbx);
+  for (const m of proposals)
+    await setProductMapping(
+      ctx,
+      {
+        label: m.label,
+        recipeId: m.recipeId,
+        portionsPerSale: "1",
+        ...(m.code ? { code: m.code } : {}),
+        scope: "toujours",
+      },
+      dbx,
+    );
+  return { linked: proposals.length };
 }

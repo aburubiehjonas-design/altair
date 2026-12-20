@@ -9,7 +9,8 @@ import { and, desc, eq, gte, inArray, isNotNull, isNull, ne, sql } from "drizzle
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { encryptionAvailable, open, seal } from "@/lib/auth/secret-box";
-import { Money, type Figure } from "@/lib/finance";
+import { Money, type BooksPayrollMonth, type Figure } from "@/lib/finance";
+import { syncChargeRateFromBooks } from "@/lib/services/team/payroll-cost";
 import {
   DATE_FILTERED_KINDS,
   PAID_PAYMENT_STATUSES,
@@ -73,6 +74,8 @@ export interface PennylaneConfig {
    * Sert quand il n'y a pas de fichier de caisse (vraies données 18/12/2026).
    */
   booksRevenue?: Record<string, string | null>;
+  /** Salaires et charges du comptable par mois (comptes 64 de la balance, null = mois sans paie saisie), 20/12/2026. */
+  booksPayroll?: Record<string, BooksPayrollMonth | null>;
   booksRevenueError?: string | null;
   /** Jour de la dernière relecture large du CA du comptable (15 mois ou plus, FI-17). */
   booksWideAt?: string | null;
@@ -761,6 +764,7 @@ async function runPennylaneSyncLocked(
   }
   // Chiffre d'affaires du comptable mois par mois (36 mois la première fois, puis les 3 derniers). Jamais bloquant.
   let booksRevenue = cfg0.booksRevenue ?? {};
+  let booksPayroll = cfg0.booksPayroll ?? {};
   let booksRevenueError: string | null = cfg0.booksRevenueError ?? null;
   let booksWideAt: string | null = cfg0.booksWideAt ?? null;
   if (!fatal) {
@@ -768,9 +772,11 @@ async function runPennylaneSyncLocked(
     const months = lastMonths(parisDay(now), n);
     const books = await readBooksRevenue(token, months, fetcher).catch((e) => {
       console.error("[pennylane] chiffre d'affaires du comptable", e);
-      return { months: {}, error: "Erreur technique." };
+      return { months: {}, payroll: {}, error: "Erreur technique." };
     });
     booksRevenue = { ...booksRevenue, ...books.months };
+    // Mois sans salaires dans la balance relue : la ligne du mois est retirée (aucune valeur gardée d'une ancienne lecture).
+    booksPayroll = { ...booksPayroll, ...books.payroll };
     booksRevenueError = books.error;
     if (n > BOOKS_RECENT_MONTHS && !books.error) booksWideAt = parisDay(now);
   }
@@ -799,6 +805,7 @@ async function runPennylaneSyncLocked(
           ...(fileSync ? { lastFileSync: fileSync } : {}),
           supplierNames,
           booksRevenue,
+          booksPayroll,
           booksRevenueError,
           booksWideAt,
           ...(outcome !== "error" &&
@@ -855,6 +862,12 @@ async function runPennylaneSyncLocked(
       },
     });
   });
+  // Coefficient de charges patronales depuis la balance du comptable (20/12/2026) : jamais bloquant, jamais sur un coefficient
+  // saisi à la main.
+  if (!fatal && !booksRevenueError)
+    await syncChargeRateFromBooks(c.organizationId, establishmentId, booksPayroll, by, parisDay(now), dbx).catch((e) =>
+      console.error("[pennylane] coefficient de charges du comptable", e),
+    );
   return result;
 }
 

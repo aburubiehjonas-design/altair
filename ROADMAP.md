@@ -1,5 +1,7 @@
 # Feuille de route
 
+**20/12/2026 (v0.700)** : chiffres complets : plats vendus reliés à leur fiche du même nom en un clic (marge par plat), caisse Cashpad pour RH & Planning et Achats aussi, charges sociales et vrais salaires des mois finis tirés de Pennylane. Reste le lot D (remises Cashpad) après la vraie clé.
+
 **20/12/2026 (v0.676)** : Commander ultra-rapide : la liste réagit 2 à 4 fois plus vite au doigt sur un téléphone lent, « Tout afficher » ne fige plus l'écran, catalogue préparé plus vite par le serveur.
 
 **20/12/2026 (v0.672-0.674)** : préparation à un rachat, lots C, D, E : nom de marque changeable en une commande, déménagement hors du serveur de Klencio préparé, garde-fous du dépôt public.

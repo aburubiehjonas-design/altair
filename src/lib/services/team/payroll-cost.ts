@@ -29,7 +29,8 @@ import { addDays, hourlyRateWithMethod, mondayOf } from "@/lib/team/planning";
 import { expenseInputsForDedup } from "@/lib/services/finance/expenses";
 import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
-import { assertPeriodOpen } from "@/lib/services/finance/period-guard";
+import { assertPeriodOpen, closedMonthsIn, monthBounds as monthBoundsOf } from "@/lib/services/finance/period-guard";
+import { BOOKS_CHARGE_RATE_NOTE, chargeRateFromBooks, type BooksPayrollMonth } from "@/lib/finance/books-payroll";
 import { DomainError } from "@/lib/errors";
 import { isCalendarDay } from "@/lib/format/date-heure";
 
@@ -706,4 +707,85 @@ export async function payrollOverlapFlags(
       (o) => [o.expenseId, o],
     ),
   );
+}
+
+/**
+ * Coefficient de charges patronales tiré de la balance du comptable (audit « chiffres complets », 20/12/2026), appelé après
+ * chaque lecture de Pennylane. Rien n'est saisi par le restaurant :
+ * - un coefficient saisi à la main (version dont la note n'est pas celle d'ALTAIR) l'emporte toujours : rien n'est écrit ;
+ * - sinon ALTAIR enregistre le coefficient calculé (charges sociales ÷ salaires des 3 derniers mois finis), une seule fois
+ *   par valeur : première version datée après le dernier mois clôturé (ou du 01/01/2000), puis une nouvelle version au
+ *   1er du mois en cours quand le rapport change ;
+ * - un mois clôturé n'est jamais touché. Audit « payroll.parameters.auto_pennylane ». Interne (appel du connecteur).
+ */
+export async function syncChargeRateFromBooks(
+  organizationId: string,
+  establishmentId: string,
+  books: Readonly<Record<string, BooksPayrollMonth | null>>,
+  by: { userId: string | null },
+  today: string,
+  dbx: DB = defaultDb,
+): Promise<{ saved: string | null; reason: string | null }> {
+  const r = chargeRateFromBooks(books, today);
+  if (r.pct === null) return { saved: null, reason: r.reason };
+  const p = schema.payrollParameters;
+  const versions = await dbx
+    .select()
+    .from(p)
+    .where(and(eq(p.organizationId, organizationId), eq(p.establishmentId, establishmentId)))
+    .orderBy(desc(p.effectiveFrom));
+  const auto = (v: (typeof versions)[number]) => (v.sourceNote ?? "").startsWith(BOOKS_CHARGE_RATE_NOTE);
+  if (versions.some((v) => v.employerChargePct !== null && !auto(v)))
+    return { saved: null, reason: "Coefficient saisi par le restaurant : il est gardé." };
+  const current = versions.find((v) => v.employerChargePct !== null);
+  if (current && new D(current.employerChargePct!).eq(r.pct)) return { saved: null, reason: null };
+  // Auteur : la personne qui lance la lecture, sinon le propriétaire du compte (lecture automatique).
+  let author = by.userId;
+  if (!author) {
+    const [o] = await dbx
+      .select({ u: schema.memberships.userId })
+      .from(schema.memberships)
+      .where(and(eq(schema.memberships.organizationId, organizationId), eq(schema.memberships.role, "owner")))
+      .limit(1);
+    author = o?.u ?? null;
+  }
+  if (!author) return { saved: null, reason: "Aucun propriétaire du compte pour signer la version." };
+  const closed = await closedMonthsIn(dbx, organizationId, establishmentId, "2000-01-01", "9999-12-31");
+  const afterClosed = closed.length ? addDays(monthBoundsOf(closed[closed.length - 1]!).to, 1) : null;
+  let from = current ? `${today.slice(0, 7)}-01` : "2000-01-01";
+  if (afterClosed && afterClosed > from) from = afterClosed;
+  const note = `${BOOKS_CHARGE_RATE_NOTE} : charges sociales ÷ salaires (${r.months.join(", ")}), à valider par l'expert-comptable.`;
+  return dbx.transaction(async (tx) => {
+    const [same] = await tx
+      .select()
+      .from(p)
+      .where(
+        and(eq(p.organizationId, organizationId), eq(p.establishmentId, establishmentId), eq(p.effectiveFrom, from)),
+      );
+    if (same && same.employerChargePct !== null && !auto(same))
+      return { saved: null, reason: "Coefficient saisi gardé." };
+    const [after] = same
+      ? await tx.update(p).set({ employerChargePct: r.pct, sourceNote: note }).where(eq(p.id, same.id)).returning()
+      : await tx
+          .insert(p)
+          .values({
+            organizationId,
+            establishmentId,
+            effectiveFrom: from,
+            employerChargePct: r.pct,
+            sourceNote: note,
+            createdBy: author,
+          })
+          .returning();
+    await writeAudit(tx, {
+      organizationId,
+      userId: by.userId,
+      action: "payroll.parameters.auto_pennylane",
+      entityType: "payroll_parameters",
+      entityId: after!.id,
+      before: same ?? null,
+      after,
+    });
+    return { saved: r.pct, reason: null };
+  });
 }

@@ -157,6 +157,24 @@ export function computeSig(lines: readonly TrialBalanceLine[]): Sig {
   };
 }
 
+/**
+ * Comptes de personnel d'une balance (audit « chiffres complets », 20/12/2026) : rémunérations brutes (641, 644), charges
+ * sociales (645 à 648) et tout le personnel (64). Charges : débits − crédits, au centime.
+ */
+export function payrollAccounts(lines: readonly TrialBalanceLine[]): { wages: string; social: string; total: string } {
+  const sum = (r: Rule) =>
+    lines
+      .filter((l) => match(l.number, r))
+      .reduce((a, l) => a.plus(toDecimal(l.debits).minus(toDecimal(l.credits))), new D(0))
+      .toDecimalPlaces(2, D.ROUND_HALF_UP)
+      .toFixed(2);
+  return {
+    wages: sum({ in: ["641", "644"] }),
+    social: sum({ in: ["645", "646", "647", "648"] }),
+    total: sum(SIG_POSTS.personnel),
+  };
+}
+
 /** Les SIG affichés, dans l'ordre du plan comptable, avec leur explication courte. */
 export const SIG_ROWS: { key: keyof Sig; label: string; hint: string; total?: boolean }[] = [
   {

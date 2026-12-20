@@ -12,6 +12,9 @@ import {
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import {
+  booksPayrollCharges,
+  type BooksPayrollInput,
+  type BooksPayrollMonth,
   Money,
   addDays,
   prorataFactor,
@@ -182,7 +185,7 @@ export async function loadOperatingInputs(
     to: dedupWin.to > wide.to ? dedupWin.to : wide.to,
   };
   const A = schema.fixedAssets;
-  const books = await booksRevenueInputs(ctx, establishmentIds, dbx);
+  const { revenue: books, payroll: booksPayroll } = await booksRevenueInputs(ctx, establishmentIds, dbx);
   const [org, sales, purchases, transfers, method, lastSyncAt, payrollInputs, pennylane, feeRules, assets] =
     await Promise.all([
       getOrganization(ctx, dbx),
@@ -233,6 +236,8 @@ export async function loadOperatingInputs(
     feeRules: feeRules as FeeRule[],
     assets,
     books,
+    /** Salaires et charges du comptable par mois (comptes 64), 20/12/2026. */
+    booksPayroll: booksPayroll as BooksPayrollInput[] | undefined,
     /** Jour de Paris de la lecture : un mois du comptable pas encore fini est « provisoire » (FI-06). */
     today: parisToday() as string | undefined,
   };
@@ -243,7 +248,7 @@ export async function loadOperatingInputs(
  * Une société Pennylane partagée par plusieurs établissements n'est comptée qu'une fois (sur le premier).
  */
 async function booksRevenueInputs(ctx: AccessContext, establishmentIds: string[], dbx: DB) {
-  if (!establishmentIds.length) return [];
+  if (!establishmentIds.length) return { revenue: [], payroll: [] as BooksPayrollInput[] };
   const IC = schema.integrationConnections;
   const rows = await dbx
     .select({ establishmentId: IC.establishmentId, cfg: IC.publicConfig })
@@ -258,15 +263,22 @@ async function booksRevenueInputs(ctx: AccessContext, establishmentIds: string[]
     );
   const seen = new Set<string>();
   const out: { establishmentId: string; month: string; amountHt: string }[] = [];
+  const payroll: BooksPayrollInput[] = [];
   for (const r of rows.sort((a, b) => String(a.establishmentId).localeCompare(String(b.establishmentId)))) {
-    const cfg = (r.cfg ?? {}) as { companyId?: string | null; booksRevenue?: Record<string, string | null> };
+    const cfg = (r.cfg ?? {}) as {
+      companyId?: string | null;
+      booksRevenue?: Record<string, string | null>;
+      booksPayroll?: Record<string, BooksPayrollMonth | null>;
+    };
     const key = cfg.companyId ? `pl:${cfg.companyId}` : `est:${r.establishmentId}`;
     if (seen.has(key) || !r.establishmentId) continue;
     seen.add(key);
     for (const [month, amountHt] of Object.entries(cfg.booksRevenue ?? {}))
       if (amountHt && /^\d{4}-\d{2}$/.test(month)) out.push({ establishmentId: r.establishmentId, month, amountHt });
+    for (const [month, p] of Object.entries(cfg.booksPayroll ?? {}))
+      if (p && /^\d{4}-\d{2}$/.test(month)) payroll.push({ establishmentId: r.establishmentId, month, payroll: p });
   }
-  return out;
+  return { revenue: out, payroll };
 }
 
 /** Mois (AAAA-MM) : premier et dernier jour. */
@@ -446,8 +458,25 @@ export function operatingResultFromInputs(
     inp.expenses.filter((e) => !e.establishmentId || ests.has(e.establishmentId)),
     pennyCover,
   );
+  // Mois finis passés par le comptable (comptes 64) : le vrai coût du personnel remplace l'estimation du planning, sauf si une
+  // charge salariale est déjà saisie sur ce mois (audit « chiffres complets », 20/12/2026).
+  const extraWarningsEarly: string[] = [];
+  const booksPay = booksPayrollCharges(
+    inp.booksPayroll ?? [],
+    ests,
+    period,
+    inp.today ?? parisToday(),
+    replaced.kept.filter(isPayrollCharge),
+  );
+  if (booksPay.length)
+    extraWarningsEarly.push(
+      `Salaires et charges des mois finis repris de la balance du comptable (Pennylane, comptes 64) : ${booksPay
+        .map((b) => monthName(b.periodStart.slice(0, 7)))
+        .join(", ")}. Ils remplacent l'estimation du planning sur ces mois.`,
+    );
   const expenses = [
     ...replaced.kept,
+    ...booksPay,
     ...pennyLines.map((l) => ({
       id: l.id,
       source: "pennylane" as const,
@@ -462,16 +491,19 @@ export function operatingResultFromInputs(
       label: l.label,
     })),
   ];
-  const extraWarnings = pennylaneWarnings(
-    penny.skipped.filter(
-      (x) =>
-        !(assetRecords.has(x.recordId) && ["uncategorized", "unmapped", "no_category"].includes(x.reason)) &&
-        x.date <= period.to &&
-        (x.until ?? x.date) >= period.from,
+  const extraWarnings = [
+    ...extraWarningsEarly,
+    ...pennylaneWarnings(
+      penny.skipped.filter(
+        (x) =>
+          !(assetRecords.has(x.recordId) && ["uncategorized", "unmapped", "no_category"].includes(x.reason)) &&
+          x.date <= period.to &&
+          (x.until ?? x.date) >= period.from,
+      ),
+      period,
+      replaced.replaced.filter((e) => touches(e.periodStart, e.periodEnd)).length,
     ),
-    period,
-    replaced.replaced.filter((e) => touches(e.periodStart, e.periodEnd)).length,
-  );
+  ];
   const pennyCogs = pennyPurchases.filter((p) => p.date >= period.from && p.date <= period.to);
   if (pennyCogs.length)
     extraWarnings.push(

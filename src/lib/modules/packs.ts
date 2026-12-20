@@ -277,10 +277,12 @@ const EXTRA_OWNERS: readonly { prefix: string; owner: PackCode | Side }[] = [
   ...TEAM_DEVELOPMENT_PATHS.map((prefix) => ({ prefix, owner: "outils-secondaires" as const })),
   // Réglage « Pointage par téléphone » masqué (demande du porteur, 05/12/2026) ; le réglage enregistré reste appliqué.
   { prefix: "/pointeuse/telephone", owner: "outils-secondaires" },
-  // « Menus » masqué à la demande du porteur (05/12/2026) : la carte (rentabilité, ventes ↔ fiches) suit le côté Finance et Pilotage ;
+  // « Menus » masqué à la demande du porteur (05/12/2026) : la rentabilité de la carte suit le côté Finance et Pilotage ;
   // les fiches techniques (recettes) restent dans le pack Achats.
   { prefix: "/menus/engineering", owner: "finance-pilotage" },
-  { prefix: "/menus/correspondances", owner: "finance-pilotage" },
+  // Ventes ↔ fiches ouvert avec les fiches techniques du pack Achats (audit « chiffres complets », 20/12/2026) : sans ces
+  // liaisons, ni marge par plat, ni stock théorique, ni ratio matière par plat.
+  { prefix: "/menus/correspondances", owner: "achats" },
 ];
 /** Chemins jamais masqués (compte, idées, nouveautés, recherche, tablettes, accueil des modules). */
 const ALWAYS_OPEN = [
@@ -298,6 +300,15 @@ const ALWAYS_OPEN = [
   "/media",
 ];
 
+/**
+ * Caisse Cashpad pour tous les packs qui lisent les ventes (audit « chiffres complets », 20/12/2026) : le planning (masse
+ * salariale en % du CA), les achats (ratio matière, stock théorique, marge par plat) et la Finance. Avant, la caisse ne se
+ * reliait qu'avec le pack Finance : un restaurant RH + Achats n'avait aucune vente.
+ */
+export const CASHPAD_PATH = "/ventes/caisse";
+export const SALES_READING_PACKS: readonly PackCode[] = ["rh", "achats", "finance"];
+export const cashpadOffered = (view: ModuleView): boolean => view.packs.some((p) => SALES_READING_PACKS.includes(p));
+
 const under = (path: string, prefix: string) =>
   path === prefix || path.startsWith(prefix.endsWith("/") ? prefix : `${prefix}/`);
 
@@ -308,6 +319,7 @@ const under = (path: string, prefix: string) =>
 export function pathHidden(path: string, view: ModuleView): boolean {
   if (!path || path === "/") return false;
   if (ALWAYS_OPEN.some((p) => under(path, p))) return false;
+  if (under(path, CASHPAD_PATH)) return !cashpadOffered(view);
   let best: { len: number; visible: boolean } | null = null;
   for (const m of MODULES) {
     if (m.href === "/" || !under(path, m.href)) continue;

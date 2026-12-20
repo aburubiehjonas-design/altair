@@ -73,7 +73,9 @@ export interface ExpenseInput {
     | "stock_transfer"
     | "pennylane"
     | "fee_estimate"
-    | "depreciation_estimate";
+    | "depreciation_estimate"
+    // Salaires et charges du comptable (comptes 64 de la balance Pennylane) d'un mois fini, 20/12/2026.
+    | "books_payroll";
   establishmentId?: string;
   category: ExpenseCategory;
   periodStart: string;
@@ -310,6 +312,9 @@ export function computeOperatingResult(input: OperatingResultInput): OperatingRe
     ...(transferEvidence.length ? [TRANSFER_SOURCE_LABEL] : []),
     ...(usedExpenses.some((e) => e.source === "pennylane") ? [PENNYLANE_SOURCE_LABEL] : []),
     ...(usedExpenses.some((e) => e.source === "fee_estimate") ? [FEE_ESTIMATE_SOURCE_LABEL] : []),
+    ...(usedExpenses.some((e) => e.source === "books_payroll")
+      ? ["Salaires et charges des mois finis — balance du comptable dans Pennylane (comptes 64)"]
+      : []),
     ...(usedExpenses.some((e) => e.source === "depreciation_estimate")
       ? ["Registre des immobilisations — dotations estimées en ligne droite (FIN-008)"]
       : []),
@@ -321,7 +326,8 @@ export function computeOperatingResult(input: OperatingResultInput): OperatingRe
       e.source === "stock_transfer" ||
       e.source === "pennylane" ||
       e.source === "fee_estimate" ||
-      e.source === "depreciation_estimate"
+      e.source === "depreciation_estimate" ||
+      e.source === "books_payroll"
     )
       return [e.id];
     if (e.source !== "consumption") return [`${e.source === "purchase" ? "achat" : "charge"}:${e.id}`];

@@ -41,3 +41,5 @@ export * from "./planning-objectives";
 export * from "./my-money";
 export * from "./sig";
 export * from "./fixed-charges";
+export * from "./books-payroll";
+export * from "./sales-name-match";
