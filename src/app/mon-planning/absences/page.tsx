@@ -130,15 +130,29 @@ export default async function MyAbsences() {
                   ))}
                 </Select>
               </div>
-              <div>
+              {/* v0.676 : min-w-0, sinon le champ date d'iOS sort de l'écran. */}
+              <div className="min-w-0">
                 <Label htmlFor="ab-start" required>
                   Du
                 </Label>
-                <Input id="ab-start" name="startDate" type="date" min={todayParis()} required />
+                <Input
+                  id="ab-start"
+                  name="startDate"
+                  type="date"
+                  min={todayParis()}
+                  required
+                  className="w-full min-w-0 appearance-none text-left [&::-webkit-date-and-time-value]:text-left"
+                />
               </div>
-              <div>
+              <div className="min-w-0">
                 <Label htmlFor="ab-end">Au (inclus)</Label>
-                <Input id="ab-end" name="endDate" type="date" min={todayParis()} />
+                <Input
+                  id="ab-end"
+                  name="endDate"
+                  type="date"
+                  min={todayParis()}
+                  className="w-full min-w-0 appearance-none text-left [&::-webkit-date-and-time-value]:text-left"
+                />
               </div>
             </div>
             <div>

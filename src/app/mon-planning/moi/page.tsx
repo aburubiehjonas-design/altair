@@ -33,10 +33,16 @@ export default async function MyProfilePage() {
   const p = await myProfile(s.ctx);
   const other = otherToolsHref(s.ctx);
   const password = (
-    <section className={card} id="mot-de-passe">
-      <h2 className="mb-3 text-body font-bold text-fg">Mot de passe</h2>
-      <PasswordForm />
-    </section>
+    // v0.676 (« moins de texte ») : le formulaire s'ouvre d'un toucher, au lieu de trois champs vides toujours affichés.
+    <details className={`${card} group`} id="mot-de-passe" data-password>
+      <summary className="flex cursor-pointer list-none items-center justify-between text-body font-bold text-fg">
+        Mot de passe
+        <span className="text-sm font-semibold text-accent group-open:hidden">Changer</span>
+      </summary>
+      <div className="mt-3">
+        <PasswordForm />
+      </div>
+    </details>
   );
   if (!p)
     return (
@@ -156,42 +162,59 @@ export default async function MyProfilePage() {
 
         <section className={card}>
           <h2 className="mb-1 text-body font-bold text-fg">Coordonnées</h2>
-          <p className="mb-3 text-xs text-muted">
-            E-mail : {e.email ?? "non renseigné"}. Vous pouvez mettre à jour le reste vous-même.
-          </p>
-          <ActionForm action={updateMyContactAction} submit="Enregistrer" className="space-y-3">
-            <div className="grid grid-cols-2 gap-3">
-              <div className="col-span-2">
-                <Label htmlFor="me-phone">Téléphone</Label>
-                <Input id="me-phone" name="phone" type="tel" defaultValue={formatPhone(e.phone)} autoComplete="tel" />
+          {/* v0.676 : les coordonnées se lisent d'abord ; le formulaire s'ouvre avec « Modifier ». */}
+          <dl className="divide-y divide-border">
+            <Row label="E-mail">{e.email}</Row>
+            <Row label="Téléphone">{e.phone ? formatPhone(e.phone) : null}</Row>
+            <Row label="Adresse">
+              {e.addressLine || e.postalCode || e.city
+                ? [e.addressLine, [e.postalCode, e.city].filter(Boolean).join(" ")].filter(Boolean).join(", ")
+                : null}
+            </Row>
+            <Row label="Contact d'urgence">
+              {e.emergencyContact || e.emergencyPhone
+                ? [e.emergencyContact, e.emergencyPhone ? formatPhone(e.emergencyPhone) : null]
+                    .filter(Boolean)
+                    .join(" · ")
+                : null}
+            </Row>
+          </dl>
+          <details className="mt-3" data-contact-edit>
+            <summary className="cursor-pointer text-sm font-semibold text-accent">Modifier mes coordonnées</summary>
+            <ActionForm action={updateMyContactAction} submit="Enregistrer" className="mt-3 space-y-3">
+              <div className="grid grid-cols-2 gap-3">
+                <div className="col-span-2">
+                  <Label htmlFor="me-phone">Téléphone</Label>
+                  <Input id="me-phone" name="phone" type="tel" defaultValue={formatPhone(e.phone)} autoComplete="tel" />
+                </div>
+                <div className="col-span-2">
+                  <Label htmlFor="me-address">Adresse</Label>
+                  <Input
+                    id="me-address"
+                    name="addressLine"
+                    defaultValue={e.addressLine ?? ""}
+                    autoComplete="street-address"
+                  />
+                </div>
+                <div>
+                  <Label htmlFor="me-pc">Code postal</Label>
+                  <Input id="me-pc" name="postalCode" defaultValue={e.postalCode ?? ""} autoComplete="postal-code" />
+                </div>
+                <div>
+                  <Label htmlFor="me-city">Ville</Label>
+                  <Input id="me-city" name="city" defaultValue={e.city ?? ""} autoComplete="address-level2" />
+                </div>
+                <div>
+                  <Label htmlFor="me-ec">Contact d&apos;urgence</Label>
+                  <Input id="me-ec" name="emergencyContact" defaultValue={e.emergencyContact ?? ""} />
+                </div>
+                <div>
+                  <Label htmlFor="me-ep">Son téléphone</Label>
+                  <Input id="me-ep" name="emergencyPhone" type="tel" defaultValue={formatPhone(e.emergencyPhone)} />
+                </div>
               </div>
-              <div className="col-span-2">
-                <Label htmlFor="me-address">Adresse</Label>
-                <Input
-                  id="me-address"
-                  name="addressLine"
-                  defaultValue={e.addressLine ?? ""}
-                  autoComplete="street-address"
-                />
-              </div>
-              <div>
-                <Label htmlFor="me-pc">Code postal</Label>
-                <Input id="me-pc" name="postalCode" defaultValue={e.postalCode ?? ""} autoComplete="postal-code" />
-              </div>
-              <div>
-                <Label htmlFor="me-city">Ville</Label>
-                <Input id="me-city" name="city" defaultValue={e.city ?? ""} autoComplete="address-level2" />
-              </div>
-              <div>
-                <Label htmlFor="me-ec">Contact d&apos;urgence</Label>
-                <Input id="me-ec" name="emergencyContact" defaultValue={e.emergencyContact ?? ""} />
-              </div>
-              <div>
-                <Label htmlFor="me-ep">Son téléphone</Label>
-                <Input id="me-ep" name="emergencyPhone" type="tel" defaultValue={formatPhone(e.emergencyPhone)} />
-              </div>
-            </div>
-          </ActionForm>
+            </ActionForm>
+          </details>
         </section>
 
         <div className="space-y-4">

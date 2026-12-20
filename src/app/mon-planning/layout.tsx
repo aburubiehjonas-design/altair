@@ -36,25 +36,29 @@ export const metadata = {
 export default async function MyPlanningAppLayout({ children }: { children: ReactNode }) {
   const s = await currentSession();
   const ctx = s?.ctx && !s.tablet ? s.ctx : null;
-  const toSign =
-    ctx && hasPermission(ctx, "self.view")
-      ? (await mySignatures(ctx).catch(logged("mon-planning", []))).filter(
-          (x) => x.status === "en_attente" && x.expiresAt > new Date(),
-        ).length
-      : 0;
+  const self = !!ctx && hasPermission(ctx, "self.view");
   const other = ctx ? otherToolsHref(ctx) : null;
-  // Audit RH v0.632 : l'onglet « Pointer » n'apparaît que si le téléphone ou le QR code de la borne sert à pointer.
-  const showPointer =
-    ctx && hasPermission(ctx, "self.view")
-      ? await myPhoneClock(ctx).then(
-          (spots) => spots.some((p) => p.phoneEnabled || p.qrEnabled),
+  // v0.676 (« plus rapide ») : les quatre lectures du cadre partent ensemble au lieu de l'une après l'autre.
+  const [toSign, showPointer, hdrs, ownPassword] = await Promise.all([
+    self
+      ? mySignatures(ctx)
+          .catch(logged("mon-planning", []))
+          .then((xs) => xs.filter((x) => x.status === "en_attente" && x.expiresAt > new Date()).length)
+      : 0,
+    // v0.676 (Jonas, 20/12 : « si pas activé pointer avec téléphone enlever la case ») : l'onglet « Pointer » n'apparaît que
+    // si le pointage au téléphone est activé. Le QR code de la borne ouvre toujours /mon-planning/pointer avec son lien.
+    self
+      ? myPhoneClock(ctx).then(
+          (spots) => spots.some((p) => p.phoneEnabled),
           () => true,
         )
-      : true;
+      : true,
+    headers(),
+    // RHP-05 (v0.597) : mot de passe donné par le responsable, à remplacer avant de pouvoir signer.
+    ctx && s ? mustChangePassword(s.user.id).catch(logged("mon-planning", false)) : false,
+  ]);
   // Notifications dans l'appli PLANNING (AP-04, audit applis v0.571) : le pont n'était monté que dans les pages ALTAIR.
-  const storeApp = storeAppFromUserAgent((await headers()).get("user-agent"));
-  // RHP-05 (v0.597) : mot de passe donné par le responsable, à remplacer avant de pouvoir signer.
-  const ownPassword = ctx && s ? await mustChangePassword(s.user.id).catch(logged("mon-planning", false)) : false;
+  const storeApp = storeAppFromUserAgent(hdrs.get("user-agent"));
   const logout = (
     <form action={logoutAction}>
       <InstalledAppField />
