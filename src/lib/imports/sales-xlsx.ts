@@ -1,8 +1,9 @@
 /**
- * Import des ventes depuis Excel (.xlsx), v0.650.1 (demande du porteur du 20/12/2026 : « Import des ventes que CSV ? pdf,
+ * Import des ventes depuis Excel (.xlsx), v0.657.0 (demande du porteur du 20/12/2026 : « Import des ventes que CSV ? pdf,
  * excel etc ? »). Le classeur est ramené à un CSV « ; » puis suit exactement le chemin d'un import CSV (détection du
  * format ALTAIR, profil de colonnes de la caisse, contrôles TVA, doublons). Dates Excel et nombres sont lus « typés »
  * (`readXlsxSheets(…, { typed: true })`) : une date devient JJ/MM/AAAA, un montant garde l'écriture qu'Excel affiche.
+ * Les exports « Synthèse » de Cashpad (totaux par mois) ne passent pas ici : ils vont dans l'historique mensuel.
  */
 import { PriceListError, readXlsxSheets } from "./price-list";
 
@@ -28,7 +29,6 @@ function trimRows(rows: string[][]): string[][] {
  */
 export function salesSheet(bytes: Uint8Array): { name: string; rows: string[][] } {
   const sheets = readXlsxSheets(bytes, { typed: true });
-  if (sheets.some((sh) => isCashpadSummary(sh.rows))) throw new SalesXlsxError(CASHPAD_SUMMARY);
   const wide = (r: string[]) => r.filter((c) => c.trim() !== "").length >= 2;
   for (const sh of sheets) {
     const all = trimRows(sh.rows);
@@ -41,18 +41,6 @@ export function salesSheet(bytes: Uint8Array): { name: string; rows: string[][] 
   throw new SalesXlsxError(
     "Aucune feuille de ventes dans ce fichier Excel (il faut une ligne d'en-tête et des lignes).",
   );
-}
-
-/**
- * Rapport « Chiffre d'affaire - Synthèse » du back-office Cashpad (titres « Regroupement : … », « TTC/HT : … ») : des
- * totaux par mois, sans ticket ni TVA. Le transformer en ventes inventerait la TVA et doublerait les ventes lues par
- * l'API : il est refusé avec une explication.
- */
-const CASHPAD_SUMMARY =
-  "Ce fichier est la « Synthèse » du chiffre d'affaires Cashpad : des totaux par mois, sans tickets ni TVA. Il ne peut pas devenir des ventes. Importez plutôt l'export des ventes détaillées, ou reliez Cashpad dans Ventes › Caisse Cashpad pour que les ventes arrivent seules.";
-function isCashpadSummary(rows: string[][]): boolean {
-  const first = rows.slice(0, 15).map((r) => (r[0] ?? "").trim());
-  return first.some((c) => /^Regroupement\s*:/i.test(c)) && first.some((c) => /^TTC\/HT\s*:/i.test(c));
 }
 
 /** Classeur Excel → texte CSV « ; » (UTF-8), prêt pour l'import des ventes. */

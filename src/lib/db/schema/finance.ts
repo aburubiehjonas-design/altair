@@ -1384,3 +1384,47 @@ export const salesChallenges = pgTable(
     check("sales_challenges_target_ck", sql`${t.targetValue} IS NULL OR ${t.targetValue} > 0`),
   ],
 );
+
+/**
+ * Historique mensuel des ventes (v0.657.0) : totaux du mois lus dans les exports Excel « Synthèse » du back-office Cashpad
+ * (CA, tickets, couverts ; TVA par taux ; ventes par catégorie et par produit ; encaissé par moyen de paiement), déposés
+ * par l'établissement en attendant l'API. Jamais mêlé à `sales_entries` (pas de ticket) : aucun double compte. Un nouvel
+ * import du même mois remplace la ligne (même mois, type, catégorie, libellé).
+ */
+export const salesMonthHistory = pgTable(
+  "sales_month_history",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    organizationId: uuid("organization_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    establishmentId: uuid("establishment_id")
+      .notNull()
+      .references(() => establishments.id, { onDelete: "cascade" }),
+    /** Premier jour du mois. */
+    month: date("month", { mode: "string" }).notNull(),
+    /** total (CA du mois), vat (un taux), category, product, payment (un moyen de paiement). */
+    kind: text("kind").notNull(),
+    category: text("category").notNull().default(""),
+    label: text("label").notNull().default(""),
+    quantity: numeric("quantity", { precision: 19, scale: 4 }),
+    amountHt: money("amount_ht"),
+    vat: money("vat"),
+    amountTtc: money("amount_ttc"),
+    tickets: integer("tickets"),
+    covers: integer("covers"),
+    source: text("source").notNull().default("cashpad_synthese"),
+    fileName: text("file_name").notNull(),
+    importedBy: uuid("imported_by").references(() => users.id, { onDelete: "set null" }),
+    importedAt: timestamp("imported_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("sales_month_history_uq").on(t.establishmentId, t.month, t.kind, t.category, t.label),
+    index("sales_month_history_org_idx").on(t.organizationId, t.month),
+    check("sales_month_history_month_ck", sql`extract(day from ${t.month}) = 1`),
+    check(
+      "sales_month_history_kind_ck",
+      sql`${t.kind} IN ('total', 'vat', 'category', 'product', 'payment')`,
+    ),
+  ],
+);

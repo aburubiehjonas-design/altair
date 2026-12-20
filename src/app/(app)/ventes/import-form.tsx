@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 import { checkFileSize } from "@/lib/web/file-size";
 import { useActionState } from "react";
 import { importSalesAction, type ImportState, type MappingStep } from "./actions";
@@ -80,6 +81,14 @@ export function ImportForm({
                 ))}
               </ul>
             )}
+          </Alert>
+        )}
+        {state.status === "history" && (
+          <Alert tone="success" title={`Historique mis à jour depuis ${state.fileName}`}>
+            <p data-history-import>{state.message}</p>
+            <Link href={`/ventes/historique?e=${state.establishmentId}`} className="mt-1 inline-block font-semibold">
+              Voir l'historique mensuel
+            </Link>
           </Alert>
         )}
         {state.status === "mapping" && state.errors.length > 0 && (

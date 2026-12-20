@@ -36,7 +36,7 @@ function rawWorkbook(cells: { r: string; v: string; s?: number; t?: string }[][]
   return zipSync(files);
 }
 
-describe("import des ventes en Excel (v0.650.1)", () => {
+describe("import des ventes en Excel (v0.657.0)", () => {
   it("un export Excel au modèle ALTAIR passe par le même contrôle qu'un CSV", () => {
     const bytes = xlsxDoc(
       "Ventes",
@@ -100,7 +100,7 @@ describe("import des ventes en Excel (v0.650.1)", () => {
     expect(() => salesXlsxToCsv(rawWorkbook([[{ r: "A1", v: "Seul", t: "inlineStr" }]]))).toThrow(SalesXlsxError);
   });
 
-  it("titres au-dessus du tableau retirés ; Synthèse Cashpad refusée avec une explication", () => {
+  it("titres au-dessus du tableau retirés", () => {
     const t = (r: string, v: string) => ({ r, v, t: "inlineStr" });
     const titled = rawWorkbook([
       [t("A1", "Ventes de novembre")],
@@ -114,16 +114,5 @@ describe("import des ventes en Excel (v0.650.1)", () => {
       ["date", "montant"],
       ["02/11/2026", "10.5"],
     ]);
-    const summary = rawWorkbook([
-      [t("A1", "CA par date")],
-      [t("A4", "Regroupement : Par mois")],
-      [t("A9", "TTC/HT : HT")],
-      [t("A12", "Date"), t("B12", "Montant")],
-      [
-        { r: "A13", v: "46328", s: 1 },
-        { r: "B13", v: "1000" },
-      ],
-    ]);
-    expect(() => salesXlsxToCsv(summary)).toThrow(/Synthèse/);
   });
 });

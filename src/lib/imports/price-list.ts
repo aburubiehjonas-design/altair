@@ -147,7 +147,7 @@ export function readXlsxSheets(bytes: Uint8Array, opts: XlsxReadOptions = {}): {
 }
 
 /**
- * Lecture « typée » (import des ventes en Excel, v0.650.1) : une date Excel (nombre de jours depuis le 30/12/1899, dans une
+ * Lecture « typée » (import des ventes en Excel, v0.657.0) : une date Excel (nombre de jours depuis le 30/12/1899, dans une
  * cellule au format date) devient « JJ/MM/AAAA » (avec « HH:MM:SS » si elle a une heure), une heure seule « HH:MM:SS »,
  * et un nombre garde au plus 15 chiffres significatifs, comme Excel l'affiche (0.1 + 0.2 enregistré 0.30000000000000004
  * redevient 0.3). Sans cette option, valeurs brutes comme avant.
@@ -229,7 +229,8 @@ function tidyNumber(v: string): string {
 
 function sheetRows(sheet: string, shared: string[], styles: CellKind[] | null = null): string[][] {
   const out: string[][] = [];
-  for (const rm of sheet.matchAll(/<row\b([^>]*)>([\s\S]*?)<\/row>/g)) {
+  // Ligne vide écrite « <row r="11"/> » (exports Cashpad) : reconnue, sans avaler la ligne suivante.
+  for (const rm of sheet.matchAll(/<row\b([^>]*?)(?:\/>|>([\s\S]*?)<\/row>)/g)) {
     const r = Number(attr(rm[1] ?? "", "r") ?? out.length + 1);
     const cells: string[] = [];
     for (const cm of (rm[2] ?? "").matchAll(/<c\b([^>]*?)(?:\/>|>([\s\S]*?)<\/c>)/g)) {

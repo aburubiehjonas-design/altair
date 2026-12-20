@@ -1,0 +1,139 @@
+import { and, asc, eq, inArray, sql } from "drizzle-orm";
+import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
+import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
+import { writeAudit } from "@/lib/services/core/audit";
+import { requireEstablishment } from "@/lib/services/core/scope";
+import type { CashpadSynthese, HistoryKind, HistoryRow } from "@/lib/imports/cashpad-synthese";
+
+/**
+ * Historique mensuel des ventes (v0.657.0) : enregistre les totaux du mois lus dans un export « Synthèse » Cashpad et
+ * les relit pour la page Ventes › Historique. Un nouvel import du même mois remplace les chiffres (même mois, type,
+ * catégorie, libellé) ; rien n'est jamais écrit dans les ventes (`sales_entries`). Droits : sales.import / sales.view.
+ */
+export interface HistoryImportResult {
+  reports: string[];
+  months: number;
+  rows: number;
+  firstMonth: string;
+  lastMonth: string;
+  basis: "HT" | "TTC";
+}
+
+const CHUNK = 500;
+
+export async function importSalesHistory(
+  ctx: AccessContext,
+  input: { establishmentId: string; fileName: string; data: CashpadSynthese },
+  dbx: DB = defaultDb,
+): Promise<HistoryImportResult> {
+  assertPermission(ctx, "sales.import");
+  await requireEstablishment(ctx, input.establishmentId, dbx);
+  const rows = input.data.rows;
+  const months = [...new Set(rows.map((r) => r.month))].sort();
+  await dbx.transaction(async (tx) => {
+    for (let i = 0; i < rows.length; i += CHUNK) {
+      const values = rows.slice(i, i + CHUNK).map((r) => ({
+        organizationId: ctx.organizationId,
+        establishmentId: input.establishmentId,
+        month: r.month,
+        kind: r.kind,
+        category: r.category.slice(0, 120),
+        label: r.label.slice(0, 160),
+        quantity: r.quantity,
+        amountHt: r.amountHt,
+        vat: r.vat,
+        amountTtc: r.amountTtc,
+        tickets: r.tickets,
+        covers: r.covers,
+        fileName: input.fileName.slice(0, 200),
+        importedBy: ctx.userId,
+      }));
+      await tx
+        .insert(schema.salesMonthHistory)
+        .values(values)
+        .onConflictDoUpdate({
+          target: [
+            schema.salesMonthHistory.establishmentId,
+            schema.salesMonthHistory.month,
+            schema.salesMonthHistory.kind,
+            schema.salesMonthHistory.category,
+            schema.salesMonthHistory.label,
+          ],
+          set: {
+            quantity: sql`excluded.quantity`,
+            amountHt: sql`excluded.amount_ht`,
+            vat: sql`excluded.vat`,
+            amountTtc: sql`excluded.amount_ttc`,
+            tickets: sql`excluded.tickets`,
+            covers: sql`excluded.covers`,
+            fileName: sql`excluded.file_name`,
+            importedBy: sql`excluded.imported_by`,
+            importedAt: sql`now()`,
+          },
+        });
+    }
+    await writeAudit(tx, {
+      organizationId: ctx.organizationId,
+      userId: ctx.userId,
+      action: "sales_history.import",
+      entityType: "establishment",
+      entityId: input.establishmentId,
+      after: {
+        fileName: input.fileName,
+        reports: input.data.reports,
+        basis: input.data.basis,
+        months: months.length,
+        rows: rows.length,
+        from: months[0],
+        to: months.at(-1),
+      },
+    });
+  });
+  return {
+    reports: input.data.reports,
+    months: months.length,
+    rows: rows.length,
+    firstMonth: months[0]!,
+    lastMonth: months.at(-1)!,
+    basis: input.data.basis,
+  };
+}
+
+export type StoredHistoryRow = HistoryRow & { fileName: string; importedAt: Date };
+
+/** Lignes d'historique d'un établissement, éventuellement d'un seul type, du plus ancien au plus récent. */
+export async function getSalesHistory(
+  ctx: AccessContext,
+  establishmentId: string,
+  opts: { kinds?: HistoryKind[] } = {},
+  dbx: DB = defaultDb,
+): Promise<StoredHistoryRow[]> {
+  assertPermission(ctx, "sales.view");
+  await requireEstablishment(ctx, establishmentId, dbx);
+  const t = schema.salesMonthHistory;
+  const rows = await dbx
+    .select()
+    .from(t)
+    .where(
+      and(
+        eq(t.organizationId, ctx.organizationId),
+        eq(t.establishmentId, establishmentId),
+        opts.kinds?.length ? inArray(t.kind, opts.kinds) : undefined,
+      ),
+    )
+    .orderBy(asc(t.month), asc(t.kind), asc(t.category), asc(t.label));
+  return rows.map((r) => ({
+    month: r.month,
+    kind: r.kind as HistoryKind,
+    category: r.category,
+    label: r.label,
+    quantity: r.quantity,
+    amountHt: r.amountHt,
+    vat: r.vat,
+    amountTtc: r.amountTtc,
+    tickets: r.tickets,
+    covers: r.covers,
+    fileName: r.fileName,
+    importedAt: r.importedAt,
+  }));
+}
