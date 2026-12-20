@@ -447,7 +447,7 @@ const MODULE_LABELS: Record<string, string> = {
   "/stocks/inventaires": "Inventaire",
 };
 
-/** Barre du module Achats, collée tout en bas de l'écran (sans vide sous elle, zone de sécurité de l'iPhone comprise, v0.676) : l'onglet actif sur fond clair, « Achats » au centre avec le logo, « Plus » à droite (UX-02). */
+/** Barre du module Achats, collée tout en bas de l'écran (sans vide sous elle, zone de sécurité de l'iPhone comprise, v0.680) : l'onglet actif sur fond clair, « Achats » au centre avec le logo, « Plus » à droite (UX-02). */
 function ModuleTabBar({ hrefs, path }: { hrefs: string[]; path: string }) {
   const current =
     activeTab(path, hrefs) ??

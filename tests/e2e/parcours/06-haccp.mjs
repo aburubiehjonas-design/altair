@@ -244,7 +244,7 @@ export default async function parcours({ browser, step, shot, owner }) {
       await pick();
       await p.fill("#h-q", "e2e-rafale");
       await p.click("button:has-text('Rechercher')");
-      // v0.676 : liste au téléphone, tableau à partir de 640 px (une seule des deux est visible).
+      // v0.680 : liste au téléphone, tableau à partir de 640 px (une seule des deux est visible).
       await p.getByText("Beurre doux (e2e rafale)").filter({ visible: true }).first().waitFor();
       const href = await p.locator("a:has-text('Export Excel')").getAttribute("href");
       const res = await p.request.get(BASE + href);

@@ -27,7 +27,7 @@ export function Breadcrumbs({ categories }: { categories: readonly NavCategory[]
     ...(entry.children?.length ? [entry.children] : []),
     ...levels.map((l) => l.items),
   ];
-  // Parent tiré du choix de page (« Page ▾ ») : au téléphone, ce bouton le montre déjà juste en dessous (v0.676).
+  // Parent tiré du choix de page (« Page ▾ ») : au téléphone, ce bouton le montre déjà juste en dessous (v0.680).
   let fromPicker = false;
   for (const items of subs) {
     const hit = items.find((i) => subPageActive(path, i));

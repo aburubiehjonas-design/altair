@@ -50,7 +50,7 @@ export function ScopeFilter({
     >
       <SubmitOnChange />
       {hidden && Object.entries(hidden).map(([k, v]) => <input key={k} type="hidden" name={k} value={v} />)}
-      {/* Téléphone (v0.676) : l'établissement sur toute la largeur, « Du » et « Au » côte à côte. */}
+      {/* Téléphone (v0.680) : l'établissement sur toute la largeur, « Du » et « Au » côte à côte. */}
       <div className="col-span-2 sm:col-auto">
         <label htmlFor="f-e" className="mb-1 block text-xs text-muted">
           Établissement

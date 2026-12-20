@@ -57,7 +57,7 @@ export default async function HaccpHistoryPage({
           <Alert tone="warning" title={scope.error} />
         </div>
       )}
-      {/* Téléphone (v0.676) : les 7 registres sur une ligne qui défile, au lieu de 4 lignes de pastilles. */}
+      {/* Téléphone (v0.680) : les 7 registres sur une ligne qui défile, au lieu de 4 lignes de pastilles. */}
       <nav
         aria-label="Module"
         className="-mx-4 mb-4 flex gap-2 overflow-x-auto px-4 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:px-0"
@@ -130,7 +130,7 @@ export default async function HaccpHistoryPage({
           </EmptyState>
         ) : (
           <>
-            {/* Téléphone (v0.676) : une ligne par enregistrement au lieu d'un tableau où chaque nom passe sur 4 lignes. */}
+            {/* Téléphone (v0.680) : une ligne par enregistrement au lieu d'un tableau où chaque nom passe sur 4 lignes. */}
             <ul className="divide-y divide-border sm:hidden" data-history-list>
               {shown.map((r) => (
                 <li key={r.id} className={`py-3 ${r.cancelledAt ? "opacity-50" : ""}`}>
