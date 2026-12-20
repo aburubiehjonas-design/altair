@@ -81,4 +81,18 @@ describe("secrets chiffrés et rotation de clé (SEC-010)", () => {
     expect(() => open(s.join("."))).toThrow();
     expect(() => open("v9.a.b.c")).toThrow(/illisible/);
   });
+
+  it("étiquette GCM tronquée refusée (audit cyber 20/12, CX-02)", () => {
+    use(A);
+    const cut = (part: "iv" | "tag", n: number) => {
+      const p = seal("secret").split(".");
+      const o = p[0] === "v2" ? 2 : 1; // v1.iv.tag.enc ou v2.kid.iv.tag.enc
+      const i = part === "iv" ? o : o + 1;
+      p[i] = Buffer.from(p[i]!, "base64url").subarray(0, n).toString("base64url");
+      return p.join(".");
+    };
+    // Étiquette ramenée à 4 octets : Node l'accepterait sans authTagLength.
+    expect(() => open(cut("tag", 4))).toThrow(/illisible/);
+    expect(() => open(cut("iv", 8))).toThrow(/illisible/);
+  });
 });

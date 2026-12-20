@@ -151,10 +151,9 @@ export function extractFreeLines(text: string): InventoryFile {
 /** Texte d'un PDF (pdf.js via unpdf), une ligne par ligne visuelle. */
 async function pdfText(bytes: Uint8Array): Promise<string> {
   try {
-    const { getDocumentProxy, extractText } = await import("unpdf");
-    const pdf = await getDocumentProxy(new Uint8Array(bytes));
-    const { text } = await extractText(pdf, { mergePages: true });
-    return String(text);
+    // PDF lu dans un processus borné (audit cyber CX-08).
+    const { readPdfSandboxed } = await import("@/lib/files/pdf-sandbox");
+    return (await readPdfSandboxed(bytes, { merged: true })).merged ?? "";
   } catch {
     throw new InventoryFileError("PDF illisible : exportez l'inventaire en Excel ou CSV.");
   }

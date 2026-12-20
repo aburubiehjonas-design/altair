@@ -4,7 +4,6 @@
  * Une photo ou un PDF scanné (sans texte) n'est pas lu : les montants se saisissent alors à la main.
  */
 import { parseFacturX, parseInvoiceText, type ReadDocument } from "./invoice-text";
-import { logged } from "@/lib/fallback";
 
 /** Sous la limite des envois de formulaires (5 Mo, next.config.ts). */
 export const DOCUMENT_MAX_BYTES = 4.5 * 1024 * 1024;
@@ -34,37 +33,18 @@ export function sniffDocumentMime(b: Uint8Array): "application/pdf" | "image/jpe
 export async function readRepairDocument(bytes: Uint8Array, mime: string): Promise<ReadDocument | null> {
   if (mime !== "application/pdf") return null;
   try {
-    const { getDocumentProxy, extractText } = await import("unpdf");
-    const pdf = await getDocumentProxy(new Uint8Array(bytes));
-    try {
-      const attachments = (await pdf.getAttachments().catch(logged("document-reader", null))) as Record<
-        string,
-        { filename?: string; content?: Uint8Array }
-      > | null;
-      for (const a of Object.values(attachments ?? {})) {
-        if (!a?.content || !/\.xml$/i.test(a.filename ?? "")) continue;
-        const fx = parseFacturX(new TextDecoder().decode(a.content));
-        if (fx && (fx.totalHt || fx.totalTtc)) return fx;
-      }
-      const pages = Math.min(pdf.numPages, MAX_PAGES);
-      let text = "";
-      for (let p = 1; p <= pages; p++) {
-        const page = await pdf.getPage(p);
-        const content = await page.getTextContent();
-        // Une ligne par élément positionné en fin de ligne : garde « Total HT » et son montant ensemble.
-        for (const it of content.items as { str?: string; hasEOL?: boolean }[])
-          text += (it.str ?? "") + (it.hasEOL ? "\n" : " ");
-        text += "\n";
-      }
-      if (!/[a-z]{3}/i.test(text)) {
-        const merged = await extractText(pdf, { mergePages: true }).catch(logged("document-reader", null));
-        text = merged ? String(merged.text) : text;
-      }
-      if (!/[a-z]{3}/i.test(text)) return null;
-      return parseInvoiceText(text);
-    } finally {
-      await pdf.destroy().catch(() => {});
+    // PDF lu dans un processus borné (audit cyber CX-08) : une « bombe » PDF ne peut plus arrêter le serveur.
+    const { readPdfSandboxed, itemsText } = await import("@/lib/files/pdf-sandbox");
+    const pdf = await readPdfSandboxed(bytes, { attachments: true, items: true, merged: true, maxPages: MAX_PAGES });
+    for (const a of pdf.attachments ?? []) {
+      const fx = parseFacturX(new TextDecoder().decode(a.content));
+      if (fx && (fx.totalHt || fx.totalTtc)) return fx;
     }
+    // Une ligne par élément positionné en fin de ligne : garde « Total HT » et son montant ensemble.
+    let text = itemsText(pdf.items ?? []);
+    if (!/[a-z]{3}/i.test(text)) text = pdf.merged || text;
+    if (!/[a-z]{3}/i.test(text)) return null;
+    return parseInvoiceText(text);
   } catch {
     return null;
   }

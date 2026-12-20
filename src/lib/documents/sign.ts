@@ -6,6 +6,7 @@
 import { createHash } from "node:crypto";
 import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
 import { signedAtCaption } from "./drawn-signature";
+import { embedPngSafe } from "@/lib/images/safe-image";
 
 export const sha256 = (b: Uint8Array) => createHash("sha256").update(b).digest("hex");
 
@@ -61,7 +62,7 @@ export async function sealSignedPdf(original: Uint8Array, s: SealInput): Promise
     `Signé électroniquement par ${s.signer.name} le ${paris(s.signedAt)} · réf. ${s.requestId.slice(0, 8)}`,
   );
   for (const p of doc.getPages()) p.drawText(stamp, { x: 56, y: 20, size: 7, font: reg, color: rgb(0.1, 0.35, 0.75) });
-  const img = s.drawing ? await doc.embedPng(s.drawing) : null;
+  const img = s.drawing ? await embedPngSafe(doc, s.drawing).catch(() => null) : null;
   if (img) {
     // Dernière page du document : la signature tracée, en bas à droite (zone libre sous la marge basse).
     const last = doc.getPages()[doc.getPageCount() - 1]!;

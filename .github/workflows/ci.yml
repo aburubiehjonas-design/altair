@@ -366,11 +366,15 @@ jobs:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
+      # Semaine ISO (audit cyber CX-03) : la couche des paquets du système est refaite chaque semaine (correctifs).
+      - id: semaine
+        run: echo "v=$(date -u +%G-%V)" >> "$GITHUB_OUTPUT"
       - id: app_build
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: .
           target: app
+          build-args: APT_SEMAINE=${{ steps.semaine.outputs.v }}
           push: true
           tags: ${{ steps.names.outputs.app }}
           cache-from: type=gha
@@ -411,7 +415,7 @@ jobs:
       - name: Copier la configuration de déploiement
         run: |
           scp -i ~/.ssh/deploy_key -o StrictHostKeyChecking=yes \
-            deploy/docker-compose.prod.yml deploy/docker-compose.shared.yml deploy/Caddyfile deploy/Caddyfile.edge deploy/deploy.sh deploy/backup.sh deploy/check-coexistence.sh deploy/uninstall-shared.sh deploy/render-check.js deploy/diag-public.pem deploy/prune-images.sh deploy/restore-test.sh deploy/watchdog.sh deploy/worker.sh deploy/backup-public.pem \
+            deploy/docker-compose.prod.yml deploy/docker-compose.shared.yml deploy/Caddyfile deploy/Caddyfile.edge deploy/deploy.sh deploy/backup.sh deploy/check-coexistence.sh deploy/uninstall-shared.sh deploy/render-check.js deploy/diag-public.pem deploy/prune-images.sh deploy/restore-test.sh deploy/demenagement.sh deploy/watchdog.sh deploy/worker.sh deploy/backup-public.pem \
             "altair@${{ secrets.VPS_HOST }}:/opt/altair/"
       - name: Déployer
         env:
@@ -459,7 +463,7 @@ jobs:
             "$DPAE_URSSAF_SIRET" "$(b64 "$DPAE_URSSAF_NOM")" "$(b64 "$DPAE_URSSAF_PRENOM")" "$(b64 "$DPAE_URSSAF_MOTDEPASSE")" "$DPAE_URSSAF_MODE" \
             "$(printf '%s' "$APPLE_WALLET_PASS_TYPE_ID" | tr -d ' \t\r\n')" "$(if [ -n "$APPLE_WALLET_P12" ]; then printf '%s' "$APPLE_WALLET_TEAM_ID"; fi)" "$(printf '%s' "$APPLE_WALLET_P12" | tr -d ' \r\n')" "$(b64 "$APPLE_WALLET_P12_PASSWORD")" "$(b64 "$APPLE_WALLET_WWDR")" \
             "$(printf '%s' "$GOOGLE_WALLET_ISSUER_ID" | tr -d ' \t\r\n')" "$(b64 "$GOOGLE_WALLET_SERVICE_ACCOUNT")" | ssh -i ~/.ssh/deploy_key -o StrictHostKeyChecking=yes "altair@${{ secrets.VPS_HOST }}" \
-            "chmod +x /opt/altair/deploy.sh /opt/altair/backup.sh /opt/altair/check-coexistence.sh /opt/altair/uninstall-shared.sh /opt/altair/prune-images.sh /opt/altair/restore-test.sh /opt/altair/watchdog.sh /opt/altair/worker.sh && GHCR_USER='${{ github.actor }}' /opt/altair/deploy.sh '${{ needs.images.outputs.app }}' '${{ needs.images.outputs.tools }}'"
+            "chmod +x /opt/altair/deploy.sh /opt/altair/backup.sh /opt/altair/check-coexistence.sh /opt/altair/uninstall-shared.sh /opt/altair/prune-images.sh /opt/altair/restore-test.sh /opt/altair/demenagement.sh /opt/altair/watchdog.sh /opt/altair/worker.sh && GHCR_USER='${{ github.actor }}' /opt/altair/deploy.sh '${{ needs.images.outputs.app }}' '${{ needs.images.outputs.tools }}'"
 
   # Une étiquette vX.Y.Z par version mise en ligne (audit d'architecture ARC-04, v0.619) : retrouver le code exact d'une
   # version en production, comparer deux versions, revenir à l'une d'elles. Job séparé : seul lui peut écrire dans le dépôt.
