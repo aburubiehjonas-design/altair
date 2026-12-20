@@ -318,7 +318,7 @@ describe("résultats gardés 30 minutes, pour leur seul propriétaire", () => {
   });
 });
 
-describe("nettoyage toutes les 5 minutes et « Effacer maintenant » (v0.676)", () => {
+describe("nettoyage toutes les 5 minutes et « Effacer maintenant » (v0.677)", () => {
   it("efface ce qui a expiré sans attendre un nouvel usage, et seulement les fichiers de l'utilisateur", async () => {
     const { mkdtemp, writeFile, rm, utimes, readdir } = await import("node:fs/promises");
     const { tmpdir } = await import("node:os");
