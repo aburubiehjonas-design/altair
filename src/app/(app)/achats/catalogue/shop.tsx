@@ -1,7 +1,17 @@
 "use client";
 import { searchRank } from "@/lib/purchasing/product-search";
 import Link from "next/link";
-import { memo, startTransition, useActionState, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
+import {
+  memo,
+  startTransition,
+  useActionState,
+  useCallback,
+  useDeferredValue,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { useChanged } from "@/lib/react/use-changed";
 import { parseStringList, useStored, writeStored } from "@/lib/react/use-stored";
 import {
@@ -1465,7 +1475,7 @@ const ShopRow = memo(function ShopRow({
     it.offers[0]!.supplierId;
   const offer = it.offers.find((o) => o.supplierId === chosen)!;
   const cs = sup.get(chosen);
-                    const supplierLine = (
+  const supplierLine = (
     <span className="relative flex min-w-0 items-center gap-2 text-meta text-muted">
       {cs && <SupplierAvatar id={cs.id} name={cs.name} logo={cs.logo} size="sm" />}
       <span className="min-w-0 truncate">
@@ -1601,8 +1611,8 @@ const ShopRow = memo(function ShopRow({
         {supplierLine}
         {it.suggested && !line && (
           <p className="text-xs text-warning" data-suggested={it.suggestedFrom ?? undefined}>
-            {it.suggestedFrom === "habitude" ? "D'habitude" : "Proposé"} :{" "}
-            {formatQuantity(it.suggested)} {it.packSize ? (it.packLabel ?? "colis") : it.unit}
+            {it.suggestedFrom === "habitude" ? "D'habitude" : "Proposé"} : {formatQuantity(it.suggested)}{" "}
+            {it.packSize ? (it.packLabel ?? "colis") : it.unit}
           </p>
         )}
         <div className="mt-auto space-y-2 pt-1">
@@ -1637,8 +1647,8 @@ const ShopRow = memo(function ShopRow({
             <div className="mt-1.5 sm:mt-3">{supplierLine}</div>
             {it.suggested && !line && (
               <p className="mt-1 text-xs text-warning" data-suggested={it.suggestedFrom ?? undefined}>
-                {it.suggestedFrom === "habitude" ? "D'habitude" : "Proposé"} :{" "}
-                {formatQuantity(it.suggested)} {it.packSize ? (it.packLabel ?? "colis") : it.unit}
+                {it.suggestedFrom === "habitude" ? "D'habitude" : "Proposé"} : {formatQuantity(it.suggested)}{" "}
+                {it.packSize ? (it.packLabel ?? "colis") : it.unit}
               </p>
             )}
           </div>
