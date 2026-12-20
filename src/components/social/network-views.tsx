@@ -30,6 +30,7 @@ import { PAGE_DAYS, inlineMetaPicture } from "@/lib/social/meta";
 import {
   SocialError,
   getFacebookPage,
+  getFacebookRecommendations,
   getInstagramProfile,
   getMetaStatus,
   getSocialSettings,
@@ -991,6 +992,83 @@ export async function NetworkConnection({
           )}
         </Card>
       </div>
+    </>
+  );
+}
+
+/**
+ * Avis Facebook (v0.693) : recommandations de la page reliée, lues en direct. Facebook ne donne plus d'étoiles
+ * (recommande ou ne recommande pas) : rien n'est converti en note, rien n'entre dans la moyenne des avis.
+ */
+export async function FacebookReviewsView({ s, sp }: { s: Session; sp: SP }) {
+  const { est, filter } = await oneEstablishment(s, sp, "/facebook/avis");
+  const meta = await getMetaStatus(s.ctx, est.id);
+  const r = await getFacebookRecommendations(s.ctx, est.id);
+  const items = r?.items ?? [];
+  const pos = items.filter((x) => x.type === "positive").length,
+    neg = items.filter((x) => x.type === "negative").length;
+  const day = (iso: string) => iso.slice(0, 10).split("-").reverse().join("/");
+  return (
+    <>
+      <PageHeader
+        eyebrow="Marketing · Facebook"
+        title="Avis Facebook"
+        description="Recommandations laissées sur votre page, lues en direct. Facebook ne permet pas d'y répondre depuis une autre application : le bouton ouvre votre page."
+        actions={filter}
+      />
+      <NotLinked network="facebook" state={meta.state} />
+      {r?.error && (
+        <div className="mb-4">
+          <Alert tone="warning" title={r.error} />
+        </div>
+      )}
+      {r && !r.error && (
+        <>
+          <div className="mb-4 grid grid-cols-2 gap-3 sm:max-w-md" data-fb-split>
+            <Card>
+              <p className="text-sm text-muted">Recommandent</p>
+              <p className="num text-2xl font-semibold text-success">{pos}</p>
+            </Card>
+            <Card>
+              <p className="text-sm text-muted">Ne recommandent pas</p>
+              <p className="num text-2xl font-semibold text-danger">{neg}</p>
+            </Card>
+          </div>
+          <Card data-fb-reviews>
+            <CardTitle hint={`${items.length} dernières, au plus 50`}>Ce que disent vos clients sur Facebook</CardTitle>
+            {items.length === 0 ? (
+              <p className="text-sm text-muted">Aucune recommandation sur la page pour le moment.</p>
+            ) : (
+              <ul className="divide-y divide-border">
+                {items.map((x, i) => (
+                  <li key={`${x.createdAt}-${i}`} className="py-3 text-sm">
+                    <p className="flex flex-wrap items-center gap-2">
+                      {x.type === "positive" ? (
+                        <Badge tone="success">Recommande</Badge>
+                      ) : x.type === "negative" ? (
+                        <Badge tone="danger">Ne recommande pas</Badge>
+                      ) : null}
+                      {x.rating !== null && <span>{"★".repeat(x.rating)}</span>}
+                      <span className="text-xs text-muted">{day(x.createdAt)}</span>
+                    </p>
+                    <p className="mt-1 whitespace-pre-line">
+                      {x.text ?? <span className="text-muted">Sans texte</span>}
+                    </p>
+                  </li>
+                ))}
+              </ul>
+            )}
+            <a
+              href={`https://www.facebook.com/${r.pageId}/reviews`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="mt-3 inline-flex min-h-11 items-center text-sm font-semibold text-accent hover:underline lg:min-h-0"
+            >
+              Répondre sur Facebook
+            </a>
+          </Card>
+        </>
+      )}
     </>
   );
 }

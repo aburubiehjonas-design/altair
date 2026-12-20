@@ -22,6 +22,8 @@ import {
   type GoogleEstConfig,
 } from "@/lib/services/marketing/google-connection";
 import { readingComplete } from "@/lib/reputation/trend";
+import { themeStats } from "@/lib/reputation/rules";
+import { sensitiveTopics } from "@/lib/reputation/reply-safety";
 import { bookingAttribution } from "@/lib/services/marketing/attribution";
 import {
   MONTH_RE,
@@ -79,7 +81,19 @@ export async function marketingMonthlyReport(
       .select({ n: sql<number>`count(*)::int` })
       .from(V)
       .where(and(scope, eq(V.source, "google"), isNotNull(V.externalId)));
+    // Thèmes et sujets sensibles du mois (v0.693) : repérés par mots-clés dans le texte, indicatifs.
+    const texts = await dbx
+      .select({ rating: V.rating, text: V.text })
+      .from(V)
+      .where(and(scope, gte(V.reviewedOn, from), lt(V.reviewedOn, to), isNotNull(V.text)))
+      .limit(2000);
+    const ts = themeStats(texts);
     reviews = {
+      themes: [...ts.themes]
+        .sort((a, b) => b.count - a.count)
+        .slice(0, 3)
+        .map((t) => ({ label: t.label, positive: t.positive, negative: t.negative })),
+      sensitive: texts.filter((x) => x.rating <= 3 && sensitiveTopics(x.text).length > 0).length,
       count: m?.n ?? 0,
       previous: p?.n ?? 0,
       average: m?.avg ?? null,

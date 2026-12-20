@@ -36,6 +36,8 @@ export const META_SCOPES = [
   "instagram_basic",
   "instagram_content_publish",
   "instagram_manage_insights",
+  // v0.693 : recommandations (avis) de la page Facebook, en lecture.
+  "pages_read_user_content",
 ] as const;
 
 export class MetaError extends Error {
@@ -589,6 +591,51 @@ export async function readPageInfo(c: MetaConnection, fetcher: MetaFetcher = def
       typeof b.followers_count === "number" && Number.isSafeInteger(b.followers_count) ? b.followers_count : null,
     link: link?.startsWith("https://") ? link : null,
   };
+}
+
+export interface PageRecommendation {
+  createdAt: string;
+  /** « positive » ou « negative » ; null si Facebook ne le dit pas (ancien avis à étoiles). */
+  type: "positive" | "negative" | null;
+  /** Étoiles des anciens avis seulement ; null pour une recommandation (Facebook n'en donne plus). */
+  rating: number | null;
+  text: string | null;
+}
+/**
+ * Recommandations de la page (avis Facebook), 50 dernières au plus, en lecture. Graph API `GET /{page-id}/ratings`
+ * (permission `pages_read_user_content`, jeton de la page) ; champs du nœud Recommendation (documentation relue le
+ * 20/12/2026) : created_time, recommendation_type, review_text, has_rating, rating. L'auteur n'est pas demandé (ALTAIR
+ * n'en a pas besoin et l'API le limite). Aucune réponse possible par l'API sur ce point d'accès : on répond sur Facebook.
+ */
+export async function readPageRatings(
+  c: MetaConnection,
+  fetcher: MetaFetcher = defaultFetcher(),
+): Promise<PageRecommendation[]> {
+  const b = await call(fetcher, c.token, "GET", `/${c.pageId}/ratings`, {
+    fields: "created_time,recommendation_type,review_text,has_rating,rating",
+    limit: "50",
+  });
+  const data = Array.isArray(b.data) ? (b.data as Record<string, unknown>[]) : [];
+  return data
+    .map((r) => {
+      const t = r.recommendation_type;
+      const rating =
+        r.has_rating === true &&
+        typeof r.rating === "number" &&
+        Number.isInteger(r.rating) &&
+        r.rating >= 1 &&
+        r.rating <= 5
+          ? r.rating
+          : null;
+      const created = typeof r.created_time === "string" ? r.created_time : "";
+      return {
+        createdAt: /^\d{4}-\d{2}-\d{2}/.test(created) ? created : "",
+        type: t === "positive" || t === "negative" ? t : null,
+        rating,
+        text: str(r.review_text, 2000),
+      } satisfies PageRecommendation;
+    })
+    .filter((r) => r.createdAt);
 }
 
 /** Modifie les infos de la page Facebook (seuls les champs fournis sont envoyés). */

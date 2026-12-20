@@ -8,7 +8,6 @@ import {
   AUTO_REPLY_DELAY_MINUTES,
   AutopublishError,
   LEVEL_KEYS,
-  NEVER_AUTO_LEVELS,
   cancelScheduledReply,
   correctPublishedReplies,
   editScheduledReply,
@@ -109,13 +108,14 @@ const parisTime = (d: Date) =>
 
 /**
  * Règles de réponses simplifiées (v0.329) : les 5 réponses (5 ★ à 1 ★) et une case « Publier toute seule » par note
- * (v0.611.4, audit Marketing MKX-02 : une seule case publiait aussi les avis 1-2 ★). Les avis 1-2 ★ ne partent jamais seuls.
+ * (v0.611.4, audit Marketing MKX-02 : une seule case publiait aussi les avis 1-2 ★). Avis 1-2 ★ : case à part, décochée par
+ * défaut, que le porteur coche lui-même (v0.693.0, demande de Jonas du 20/12/2026).
  * Case cochée = chaque nouvel avis Google de cette note reçoit sa réponse personnalisée 1 h après son arrivée (8 h à 22 h).
  */
 export async function saveReplyRulesAction(_p: FormState, f: FormData): Promise<FormState> {
   const s = await requirePage("reviews.manage");
   const establishmentId = str(f, "establishmentId");
-  const on = (k: string) => !(NEVER_AUTO_LEVELS as string[]).includes(k) && f.get(`auto_${k}`) === "on";
+  const on = (k: string) => f.get(`auto_${k}`) === "on";
   const was = (k: string) => f.get(`autoWas_${k}`) === "on";
   const any = LEVEL_KEYS.some(on);
   try {

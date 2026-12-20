@@ -55,7 +55,7 @@ export default async function ReputationPage({
     PER_PAGE_CHOICES.find((n) => String(n) === (typeof sp.n === "string" ? sp.n : "")) ?? DEFAULT_PER_PAGE;
   const showAll = sp.p === "tout";
   const askedPage = Math.max(1, Number.parseInt(typeof sp.p === "string" ? sp.p : "1", 10) || 1);
-  const [{ rows, total, stats, themes, isDemo }, monthly, cmp] = await Promise.all([
+  const [{ rows, total, stats, themes, themeTrend, isDemo }, monthly, cmp] = await Promise.all([
     listReviews(s.ctx, { selection: scope.selection, filter, theme, page: askedPage, perPage, all: showAll }, today),
     reputationMonthly(s.ctx, { selection: scope.selection }, today),
     scope.selection === "all" && scope.establishments.length > 1
@@ -301,7 +301,22 @@ export default async function ReputationPage({
                         data-theme={t.code}
                         aria-current={theme === t.code ? "page" : undefined}
                       >
-                        <span className="min-w-0 flex-1">{t.label}</span>
+                        <span className="min-w-0 flex-1">
+                          {t.label}
+                          {(() => {
+                            const tr = themeTrend.find((x) => x.code === t.code);
+                            if (!tr || tr.trend === "stable") return null;
+                            return (
+                              <span
+                                className={`block text-xs ${tr.trend === "hausse" ? "text-danger" : "text-success"}`}
+                                data-theme-trend={tr.trend}
+                              >
+                                {tr.trend === "hausse" ? "↗ Plus de critiques" : "↘ Moins de critiques"} : {tr.negative}{" "}
+                                sur 90 jours, {tr.negativeBefore} avant
+                              </span>
+                            );
+                          })()}
+                        </span>
                         <span className="num text-xs text-muted">{t.count} avis</span>
                         {/* Positif au-dessus du négatif, alignés (demande du porteur, 18/12/2026). */}
                         <span className="flex w-24 shrink-0 flex-col items-end gap-1" data-theme-split>
@@ -323,7 +338,8 @@ export default async function ReputationPage({
               )}
               {themes.analysed > 0 && (
                 <p className="mt-2 text-xs text-muted">
-                  {themes.analysed} avis avec texte analysés. Les thèmes les plus critiqués sont en haut.
+                  {themes.analysed} avis avec texte analysés. Les thèmes les plus critiqués sont en haut ; une flèche
+                  signale un thème plus ou moins critiqué sur les 90 derniers jours que sur les 90 d&apos;avant.
                 </p>
               )}
             </Card>

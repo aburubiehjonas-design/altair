@@ -1,5 +1,7 @@
 # Feuille de route
 
+**20/12/2026 (v0.693)** : Marketing, E-réputation (lot 3 sur 4) : avis Facebook lus en direct, évolution des thèmes des avis, alerte immédiate sur un sujet sensible, thèmes dans le rapport du mois.
+
 **20/12/2026 (v0.692)** : Marketing, Présence (lot 2 sur 4) : Google et Facebook comparés à la fiche ALTAIR, alertes classées, notification du lundi, copie des infos entre établissements.
 
 **20/12/2026 (v0.691)** : Marketing, SEO local (lot 1 sur 4) : page Mots-clés, suivi des recherches Google sur 6 mois, score SEO local unique, mots-clés repris dans les actualités Google. Suivent : présence, e-réputation, réseaux.

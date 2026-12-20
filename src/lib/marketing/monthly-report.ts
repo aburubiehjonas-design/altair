@@ -39,6 +39,9 @@ export interface MonthlyReport {
     low: number;
     /** null : Google pas relié, on ne sait pas si tous les avis sont lus. */
     complete: boolean | null;
+    /** Thèmes les plus cités du mois (v0.693) et avis 1 à 3 ★ à sujet sensible ; absents des anciens rapports. */
+    themes?: { label: string; positive: number; negative: number }[];
+    sensitive?: number;
   } | null;
   fiche: { views: number; calls: number; directions: number; website: number; bookings: number } | null;
   /** Fiche Google reliée mais mois absent du relevé Google. */
@@ -87,6 +90,19 @@ export function reportLines(r: MonthlyReport): { title: string; lines: string[] 
         `Note moyenne du mois : ${v.average ? v.average.replace(".", ",") + " / 5" : MISSING}`,
         `Réponses : ${v.replied} sur ${v.count}`,
         `Avis 1 ou 2 étoiles : ${v.low}`,
+        ...(v.themes?.length
+          ? [
+              `Thèmes du mois : ${v.themes
+                .map(
+                  (t) =>
+                    `${t.label} (${plural(t.positive, "positif", "positifs")}, ${plural(t.negative, "négatif", "négatifs")})`,
+                )
+                .join(" · ")}`,
+            ]
+          : []),
+        ...(v.sensitive
+          ? [`${plural(v.sensitive, "avis sensible", "avis sensibles")} (hygiène, allergie, facturation…) à lire`]
+          : []),
         v.complete === null
           ? "Fiche Google non reliée : avis peut-être incomplets."
           : v.complete

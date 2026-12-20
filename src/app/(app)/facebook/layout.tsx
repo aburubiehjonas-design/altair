@@ -15,6 +15,7 @@ export default async function FacebookLayout({ children }: { children: ReactNode
           { href: "/facebook/photos", label: "Mes photos" },
           { href: "/reseaux-sociaux/statistiques", label: "Statistiques" },
           { href: "/facebook/page", label: "Ma page" },
+          { href: "/facebook/avis", label: "Avis" },
         ]}
       />
       {children}
