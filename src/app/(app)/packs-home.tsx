@@ -94,7 +94,7 @@ export function PacksHome({
           <p className="text-meta font-medium text-muted">
             Bonjour{firstName ? ` ${firstName}` : ""} · {longDay}
           </p>
-          <h1 className="text-h2 font-bold leading-tight tracking-[-0.025em] text-fg sm:text-3xl">À faire</h1>
+          <h1 className="text-xl font-semibold leading-tight tracking-[-0.02em] text-fg sm:text-2xl">À faire</h1>
           {todo.tasks.length > 0 && (
             <p className="mt-1 text-sm text-muted" data-home-todo-total>
               {time === null

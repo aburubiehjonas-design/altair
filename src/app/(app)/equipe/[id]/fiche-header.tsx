@@ -25,7 +25,7 @@ export function FicheHeader({ v }: { v: EmployeeView }) {
               {`${e.firstName.trim()[0] ?? ""}${e.lastName.trim()[0] ?? ""}`.toUpperCase()}
             </span>
             <div className="min-w-0">
-              <h1 className="break-words text-h3 font-bold leading-tight tracking-[-0.025em] text-fg sm:text-display">
+              <h1 className="break-words text-xl font-semibold leading-tight tracking-[-0.02em] text-fg sm:text-2xl">
                 {e.firstName} {e.lastName.toUpperCase()}
               </h1>
               <p className="mt-1 text-sm text-muted">
