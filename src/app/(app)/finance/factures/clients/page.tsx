@@ -63,7 +63,7 @@ export default async function SalesInvoicesPage({
       <PageHeader
         eyebrow="Finance"
         title="Factures client"
-        description={`À encaisser : ${formatEUR(due)}`}
+        meta={`À encaisser : ${formatEUR(due)}`}
         actions={
           write && (
             <Link

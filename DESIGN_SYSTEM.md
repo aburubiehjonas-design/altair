@@ -1,24 +1,24 @@
-# Design system ALTAIR — v4 « Aigle tricolore »
+# Design system ALTAIR — v5 « Épure »
 
-Référence unique, réécrite au lot 3 de l'audit UX (v0.518, 16/12/2026) à partir des jetons réels de `src/app/globals.css`. Un test (`tests/unit/design-system-doc.test.ts`) vérifie que chaque couleur citée ici existe dans `globals.css`. À tenir à jour à chaque lot.
+Référence unique, réécrite pour la refonte « Épure » (20/12/2026, audit extrême UX/UI demandé par le porteur) à partir des jetons réels de `src/app/globals.css`. Un test (`tests/unit/design-system-doc.test.ts`) vérifie que chaque couleur citée ici existe dans `globals.css`. À tenir à jour à chaque lot.
 
 Direction artistique (porteur, 05/12/2026) : minimaliste, simple et épuré, aux couleurs du logo ALTAIR. Un seul thème, **clair**, quel que soit le réglage de l'appareil (porteur, 01/12/2026). On reprend la clarté des références montrées, jamais leur nom, logo, illustrations ni palette.
 
 ## Identité
 - Logo : `public/brand/altair-mark.svg`, `altair-wordmark.svg`, `altair-logo.svg` ; composants `AltairMark`, `AltairWordmark` (`src/components/brand/logo.tsx`).
 - Favicon et icônes : `src/app/favicon.ico`, `src/app/icon.svg`, `public/brand/icon-*.png`, `apple-touch-icon.png`.
-- Polices : Outfit (titres, menu, boutons) et Inter (texte, chiffres tabulaires), libres (OFL), servies par l'application.
+- Police : **Inter seule** (titres, menu, boutons, texte, chiffres tabulaires), libre (OFL), servie par l'application. Outfit est retiré (v5) : le mot « ALTAIR » reste dessiné par le logo. `font-display` et `font-serif` sont des alias d'Inter.
 - Icônes : **lucide-react uniquement**. Pas d'émoji comme icône (UX-21) ; une étoile « ★ » reste permise dans un texte ou une option de liste (note d'avis).
 
 ## Couleurs de base (`:root`)
 | Jeton | Valeur | Usage |
 |---|---|---|
-| `--bg` | #f4f0e6 | cadre : menu, catégories |
-| `--canvas` | #fbf9f4 | panneau de contenu |
+| `--bg` | #f3f4f6 | cadre : menu, catégories |
+| `--canvas` | #fafbfc | panneau de contenu |
 | `--surface` | #ffffff | cartes |
-| `--surface-2` / `--surface-3` | #f2eee4 / #e8e3d6 | survols, puits, pistes |
-| `--border` / `--border-strong` | #e5dfd0 / #cdc5b2 | filets |
-| `--text` / `--text-muted` | #13213f / #566079 | textes (`text-fg`, `text-muted`) |
+| `--surface-2` / `--surface-3` | #f2f4f7 / #e7eaef | survols, puits, pistes |
+| `--border` / `--border-strong` | #e3e6eb / #cbd1da | filets |
+| `--text` / `--text-muted` | #0f1c36 / #5a6377 | textes (`text-fg`, `text-muted`) |
 | `--accent` / `--accent-strong` / `--accent-soft` | #0c3974 / #082a57 / #e4ebf6 | actions, liens, sélections |
 | `--aube` | #c42f33 | rouge du logo : rares repères, pastilles de notification |
 | `--success` `--warning` `--danger` `--info` `--demo` | #19613a, #8a5200, #a8330a, #1b5fa8, #7429c9 | états (texte AA) ; `bg-success`… donne l'aplat |
@@ -45,13 +45,18 @@ Les nuances des feux et pastilles (planning, présence, HACCP, contrôle, mété
 Sur ordinateur, `text-xs`, `text-meta` et `text-sm` restent à 12 / 12,5 / 13 px réels malgré le zoom de densité (v0.475). Contrôlé par `pnpm test:a11y`.
 
 ## Rayons et ombres
-- Rayons : `rounded-btn` 10 px (boutons, champs), `rounded-xl` 12 px, `rounded-tile` 14 px (tuiles, lignes cliquables), `rounded-2xl` 16 px, `rounded-panel` 20 px, `rounded-card` 22 px (cartes), `rounded-3xl` 24 px, `rounded-sheet` 26 px (grands panneaux), `rounded-4xl` 32 px, `rounded-full` (pastilles).
-- Ombres : `shadow-xs` (repos), `shadow-card`, `shadow-pop` (survol, menus), `shadow-float` (fenêtres, tiroir), `shadow-accent` (bouton principal).
-- Espacements : grille de 4 px ; 16 px entre cartes ; 32 px entre sections.
+- Rayons (v5, resserrés) : `rounded-btn` 8 px (boutons, champs), `rounded-tile` 10 px, `rounded-xl` / `rounded-card` / `rounded-panel` 12 px (cartes), `rounded-2xl` 14 px, `rounded-3xl` 16 px, `rounded-sheet` 20 px (feuilles du téléphone, panneau de contenu), `rounded-4xl` 20 px, `rounded-full` (pastilles).
+- Ombres (v5) : les surfaces posées sont **plates** (filet `border` seul) ; `shadow-xs`, `shadow-card` et `shadow-accent` ne dessinent plus rien. `shadow-pop` (menus, aide « i ») et `shadow-float` (fenêtres, tiroir) restent pour ce qui flotte.
+- Pas de halo, de quadrillage ni de dégradé décoratif ; pas de soulèvement au survol (`.lift` renforce seulement le filet).
+- Espacements : grille de 4 px ; 16 px entre cartes ; 24 px entre groupes.
 
 **Règle de lint (v0.518)** : dans `src/**/*.tsx`, `text-[15px]`, `rounded-[10px]` et `bg-[#1F6B3A]` sont refusés (`pnpm lint`) ; ajouter un jeton dans `globals.css` si aucun ne convient.
 
 ## Composants (`src/components/ui`, `src/components/shell`)
+- **En-tête de page (v5)** : `PageHeader` = titre (20 px téléphone, 24 px ordinateur) et actions sur la même ligne. Plus de surtitre. `meta` : courte ligne de contexte visible (restaurant, date, compteur) ; `description` texte → aide contextuelle derrière le bouton « i » (`PageHelp`).
+- **Petits titres de groupe (v5)** : en casse normale, demi-gras ; la règle de `globals.css` neutralise les anciennes CAPITALES espacées dans l'application et les pages de compte.
+- **Pages de compte (v5)** : `AuthShell` (`src/app/inscription/shell.tsx`) = une colonne centrée, logo, titre court, formulaire à plat ; `AuthNotice` pour les messages ; `PasswordInput` (bouton « Afficher »).
+- **Réglages (v5)** : `SettingsPage`, `SettingsGroup`, `SettingsLink`, `SettingsDisclosure` (`settings-list.tsx`) ; lignes de 52 px, pictogramme de 28 px. Utilisés par Mon compte, Modules, Mes restaurants.
 - `Button` / `buttonClass` (primaire, secondaire, fantôme, danger ; 40 et 32 px, 48 et 44 px au doigt), `Card` / `CardTitle`, `Badge`, `Input`, `Select`, `Label`, `Alert`, `EmptyState`, `PageHeader`, `tableClass`.
 - `ActionForm` : formulaire d'action serveur, bouton occupé pendant l'envoi, message à côté du bouton.
 - **Confirmation** (UX-19) : `askConfirm`, `confirmSubmit`, `confirmClick` (`confirm-dialog.tsx`), ou `ActionForm confirm="…"`. Une phrase qui dit la conséquence, « Annuler » a le focus, l'action à droite. `window.confirm` est refusé par le lint.
@@ -62,11 +67,12 @@ Sur ordinateur, `text-xs`, `text-meta` et `text-sm` restent à 12 / 12,5 / 13 px
 
 ## Navigation
 - En-tête : catégories (`CategoryBar`), bouton Restaurant, loupe (Ctrl K), cloche, menu du compte. Au téléphone : logo, « Module ▾ », cloche, compte ; barre d'onglets en bas.
-- Colonne de gauche : 212 px, repliable en rail de 72 px ; les pages de la catégorie active et leurs sous-pages.
+- Colonne de gauche : 212 px, repliable en rail de 72 px ; les pages de la catégorie active et leurs sous-pages. Pictogrammes de 16 px dans la teinte de la catégorie, sans pastille de fond (v5) ; ligne active = fond blanc et filet.
+- En-tête de 60 px à l'ordinateur (v5).
 - Règles : `src/lib/shell/categories.ts`, `src/lib/shell/navigation.ts`.
 
 ## Mouvements
-Courts et rares, coupés par `prefers-reduced-motion` : entrée de page, cascade des cartes, ouverture des panneaux, fenêtres (`animate-pop`). Un chiffre n'est jamais animé en comptant.
+Courts et rares, coupés par `prefers-reduced-motion` : entrée de page, ouverture des panneaux, fenêtres (`animate-pop`). La cascade des cartes est retirée (v5). Un chiffre n'est jamais animé en comptant.
 
 ## Règles
 - Toute valeur affichée vient d'un `Figure` ; une donnée absente s'affiche « Donnée manquante », jamais 0.

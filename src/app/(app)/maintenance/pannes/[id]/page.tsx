@@ -58,7 +58,7 @@ export default async function IssuePage({
       <PageHeader
         eyebrow="ALTAIR Maintenance"
         title={issue.title}
-        description={`${issue.equipmentName} · signalée le ${fmtDateTime(issue.reportedAt)} par ${issue.by}`}
+        meta={`${issue.equipmentName} · signalée le ${fmtDateTime(issue.reportedAt)} par ${issue.by}`}
       />
       {sp.ok === "1" && (
         <div className="mb-4">

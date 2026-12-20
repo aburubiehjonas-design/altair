@@ -353,8 +353,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           >
             <FlaskConical className="hidden h-3.5 w-3.5 shrink-0 sm:block" aria-hidden />
             <span>
-              ENVIRONNEMENT DE DÉMONSTRATION — données fictives isolées de vos vraies données ; certains comptes y sont
-              affichés comme reliés, d&apos;autres non. Rien n&apos;est envoyé à l&apos;extérieur.
+              Démonstration : données fictives, rien n&apos;est envoyé à l&apos;extérieur.
             </span>
           </div>
         )}
@@ -362,7 +361,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         {/* En-tête : les catégories, et la pastille du compte à droite (les outils sont sous le logo, à gauche). */}
         {/* Encoche de l'iPhone (applications des stores, icône installée) : le bandeau descend sous l'heure, sinon la
             déconnexion et le profil étaient cachés derrière la barre d'état (v0.364). */}
-        <header className="print:hidden sticky top-0 z-20 flex h-[calc(4rem+env(safe-area-inset-top))] items-center gap-2 bg-bg/90 px-3 pt-[env(safe-area-inset-top)] backdrop-blur-xl lg:h-[72px] lg:px-6">
+        <header className="print:hidden sticky top-0 z-20 flex h-[calc(4rem+env(safe-area-inset-top))] items-center gap-2 bg-bg/90 px-3 pt-[env(safe-area-inset-top)] backdrop-blur-xl lg:h-[60px] lg:px-6">
           <Link
             href="/"
             className={`shrink-0 lg:hidden ${storeApp ? "hidden sm:block" : ""}`}
@@ -408,7 +407,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           <main
             id="contenu"
             tabIndex={-1}
-            className="mx-auto w-full max-w-[1600px] flex-1 px-4 py-6 outline-none lg:px-10 lg:py-9"
+            className="mx-auto w-full max-w-[1600px] flex-1 px-4 py-5 outline-none lg:px-8 lg:py-7"
           >
             <Suspense fallback={null}>
               <KeepScroll />

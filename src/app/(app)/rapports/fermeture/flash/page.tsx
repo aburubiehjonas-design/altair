@@ -76,7 +76,7 @@ export default async function ClosingFlashPage({
     <>
       <PageHeader
         title="Aperçu du Flash de fermeture"
-        description={preview && `${preview.establishment.name} · ${preview.label}`}
+        meta={preview && `${preview.establishment.name} · ${preview.label}`}
         actions={
           <Link href={`/rapports/fermeture?${query.qs}`} className={`${buttonClass("secondary")} min-h-11`}>
             <ArrowLeft className="h-4 w-4" aria-hidden />

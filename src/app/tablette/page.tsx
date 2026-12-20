@@ -36,27 +36,17 @@ export default async function TabletPage({
   // module, pour ajouter ce module à côté (v0.253) ; avant, le téléphone repartait sur son premier module.
   if (!t || code) {
     return (
-      <main className="grid min-h-dvh place-items-center px-4 pb-[calc(env(safe-area-inset-bottom)+2.5rem)] pt-[calc(env(safe-area-inset-top)+2.5rem)]">
+      <main data-auth className="grid min-h-dvh place-items-center bg-canvas px-5 pb-[calc(env(safe-area-inset-bottom)+2.5rem)] pt-[calc(env(safe-area-inset-top)+2.5rem)]">
         <div className="w-full max-w-md">
-          <div className="mb-6 flex flex-col items-center text-center">
-            <AltairMark className="h-16 w-16" />
-            <h1 className="mt-4 text-xl font-semibold">
-              {storeApp ? `Appairer avec un QR code ou un code` : "Appairer cette tablette ou ce téléphone"}
-            </h1>
-            <p className="mt-2 text-sm text-muted">
-              {storeApp ? (
-                <>
-                  Pour un appareil partagé du restaurant, sans compte personnel. Un responsable crée le code dans ALTAIR
-                  : <span className="text-fg">{PAIRING_PLACE[storeApp.code]}</span>. Scannez le QR code ou tapez le code
-                  (valable 15 minutes).
-                </>
-              ) : (
-                <>
-                  Dans ALTAIR, sur votre ordinateur ou votre téléphone :{" "}
-                  <span className="text-fg">Tablettes et téléphones</span> du module (HACCP, Pointeuse ou Achats). Tapez
-                  ici le code affiché (valable 15 minutes).
-                </>
-              )}
+          <div className="mb-8 flex flex-col items-center text-center">
+            <AltairMark className="h-11 w-11" />
+            <h1 className="mt-6 text-2xl font-semibold tracking-[-0.02em]">Appairer cet appareil</h1>
+            <p className="mt-1.5 text-sm text-muted">
+              Code créé dans{" "}
+              <span className="text-fg">
+                {storeApp ? PAIRING_PLACE[storeApp.code] : "Tablettes et téléphones du module"}
+              </span>
+              , valable 15 minutes.
             </p>
           </div>
           {deconnecte === "1" && (
@@ -64,12 +54,12 @@ export default async function TabletPage({
               Appareil déconnecté. Appairez-le à nouveau ou connectez-vous avec votre compte.
             </p>
           )}
-          <div className="rounded-2xl border border-border bg-surface p-6 shadow-xs">
+          <div>
             <ActionForm
               action={pairAction}
               submit="Appairer l'appareil"
               pending="Vérification…"
-              buttonClass="inline-flex h-12 w-full items-center justify-center rounded-xl bg-accent text-base font-semibold text-white disabled:opacity-50"
+              buttonClass="inline-flex h-12 w-full items-center justify-center rounded-btn bg-accent text-base font-semibold text-white disabled:opacity-50"
             >
               <QrScanner />
               <label className="block pt-1 text-sm font-medium" htmlFor="code">
@@ -85,13 +75,10 @@ export default async function TabletPage({
                 defaultValue={code ?? ""}
                 maxLength={12}
                 placeholder="K7PM-4QXT"
-                className="h-14 w-full rounded-xl border border-border px-4 text-center font-mono text-2xl uppercase tracking-[0.3em] text-fg"
+                className="h-14 w-full rounded-btn border border-border px-4 text-center font-mono text-2xl uppercase tracking-[0.3em] text-fg"
               />
             </ActionForm>
-            <p className="mt-4 text-xs text-muted">
-              La tablette reste appairée sans compte ouvert : personne ne peut aller dans la gestion depuis elle. Si un
-              compte était connecté sur ce navigateur, il est fermé.
-            </p>
+            <p className="mt-4 text-center text-xs text-muted">Sans compte ouvert : la gestion reste inaccessible.</p>
           </div>
           <p className="mt-4 text-center text-xs text-muted">
             <Link href="/login" className="hover:text-fg">

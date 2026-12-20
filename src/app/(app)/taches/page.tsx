@@ -40,7 +40,7 @@ export default async function TasksTodayPage({
       <PageHeader
         eyebrow="ALTAIR Opérations"
         title="Tâches du jour"
-        description={`${dateLabel.charAt(0).toUpperCase()}${dateLabel.slice(1)} : ce qui est prévu, avec l'heure limite. Chaque tâche cochée garde l'heure et la personne.`}
+        meta={`${dateLabel.charAt(0).toUpperCase()}${dateLabel.slice(1)} : ce qui est prévu, avec l'heure limite. Chaque tâche cochée garde l'heure et la personne.`}
         actions={
           <EstablishmentPicker action="/taches" establishments={scope.establishments} selected={est?.id ?? ""} />
         }

@@ -51,7 +51,7 @@ export default async function CoolingDetailPage({
       <PageHeader
         eyebrow="ALTAIR HACCP · Refroidissement rapide"
         title={p.productLabel}
-        description={`${coolingSummaryText(p)} · démarré le ${fmtDateTime(p.startAt)} par ${r.by} · ${r.establishmentName}`}
+        meta={`${coolingSummaryText(p)} · démarré le ${fmtDateTime(p.startAt)} par ${r.by} · ${r.establishmentName}`}
         actions={
           <Link
             href={`/haccp/refroidissement?e=${p.establishmentId}`}

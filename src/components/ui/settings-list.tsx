@@ -30,7 +30,7 @@ export function SettingsPage({
   ...data
 }: { children: ReactNode; className?: string } & Record<`data-${string}`, string | boolean | undefined>) {
   return (
-    <div className={cn("w-full max-w-2xl space-y-7", className)} {...data}>
+    <div className={cn("w-full max-w-2xl space-y-6", className)} {...data}>
       {children}
     </div>
   );
@@ -60,7 +60,7 @@ export function SettingsGroup({
         )}
         {title}
       </h2>
-      <div className="divide-y divide-border overflow-hidden rounded-[var(--radius-card)] border border-border bg-surface shadow-xs">
+      <div className="divide-y divide-border overflow-hidden rounded-[var(--radius-card)] border border-border bg-surface">
         {children}
       </div>
       {hint && <p className="mt-2 px-1 text-xs text-muted">{hint}</p>}
@@ -84,8 +84,8 @@ function RowBody({
   return (
     <>
       {Icon && (
-        <span aria-hidden className={cn("grid h-9 w-9 shrink-0 place-items-center rounded-xl", TONE[tone])}>
-          <Icon className="h-[18px] w-[18px]" />
+        <span aria-hidden className={cn("grid h-7 w-7 shrink-0 place-items-center rounded-lg", TONE[tone])}>
+          <Icon className="h-4 w-4" />
         </span>
       )}
       <span className="min-w-0 flex-1">
@@ -98,7 +98,7 @@ function RowBody({
 }
 
 const rowClass =
-  "flex min-h-[60px] items-center gap-3 px-4 py-2.5 no-underline transition-colors hover:bg-surface-2/70";
+  "flex min-h-[52px] items-center gap-3 px-4 py-2 no-underline transition-colors hover:bg-surface-2/70";
 
 /** Ligne qui mène à une autre page. */
 export function SettingsLink({
@@ -150,7 +150,7 @@ export function SettingsDisclosure({
         <RowBody icon={icon} tone={tone} label={label} hint={hint} value={value} />
         <ChevronDown aria-hidden className="h-4 w-4 shrink-0 text-muted transition-transform group-open:rotate-180" />
       </summary>
-      <div className="border-t border-border bg-surface-2/40 px-4 py-4 sm:pl-16">{children}</div>
+      <div className="border-t border-border bg-surface-2/40 px-4 py-4">{children}</div>
     </details>
   );
 }

@@ -38,7 +38,7 @@ export default async function ReceptionPage({
       <PageHeader
         eyebrow="ALTAIR HACCP"
         title={`Réception ${c.supplierName}`}
-        description={`${r.establishmentName} · ${fmtDateTime(c.receivedAt)} · contrôlé par ${r.by}`}
+        meta={`${r.establishmentName} · ${fmtDateTime(c.receivedAt)} · contrôlé par ${r.by}`}
         actions={
           <>
             <PrintButton />

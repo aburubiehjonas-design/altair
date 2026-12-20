@@ -90,7 +90,7 @@ export default async function AppsPage() {
       <PageHeader
         eyebrow="Aide"
         title="Les applications ALTAIR"
-        description={`${apps.length} applications gratuites, une par métier, sur l'App Store et Google Play. Téléchargez, connectez-vous, c'est prêt.`}
+        meta={`${apps.length} applications gratuites, une par métier, sur l'App Store et Google Play. Téléchargez, connectez-vous, c'est prêt.`}
       />
       <div className="grid max-w-6xl gap-6">
         <ul className="grid gap-4 md:grid-cols-2 xl:grid-cols-3" aria-label="Applications à télécharger">
