@@ -227,10 +227,34 @@ describe("site public : promesses vérifiées (audit SV, v0.585)", () => {
     const text = SECURITY.find((s) => /sauvegard/i.test(s.title))!.text;
     expect(text).toContain("sept derniers jours");
   });
-  it("SV-04 : les CGU disent gratuit, sans option payante annoncée", () => {
+  it("v0.689 : aucune promesse de gratuité ni aucun prix annoncé (demande du porteur du 20/12)", () => {
+    // Ni « gratuit », ni « jamais payant », ni « 0 € » : ALTAIR pourra un jour devenir payant ; rien n'est facturé pour autant.
+    const PROMISE =
+      /gratuit|jamais payant|(?<!\d)(?<!\d )0(?:&nbsp;|\u00a0| )€|sans abonnement|sans rien payer|à vie\b/i;
+    const files = [
+      ...SITE_FILES.filter((f) => /\.(tsx?|md)$/.test(f)),
+      "src/app/llms.txt/route.ts",
+      "src/app/inscription/page.tsx",
+      "src/app/cgu/page.tsx",
+      "src/app/mentions-legales/page.tsx",
+      "src/app/assistance/page.tsx",
+      "src/app/(app)/aide/applications/page.tsx",
+      "src/lib/mail/layout.ts",
+      ...readdirSync("mobile/store")
+        .filter((f) => f.endsWith(".md"))
+        .map((f) => join("mobile/store", f)),
+    ];
+    const hits = files.flatMap((f) =>
+      readFileSync(f, "utf8")
+        .split("\n")
+        .filter((l) => PROMISE.test(l) && !/^\s*(\/\/|\*|\/\*)/.test(l) && !/^\| Prix \|/.test(l))
+        .map((l) => `${f}: ${l.trim().slice(0, 80)}`),
+    );
+    expect(hits).toEqual([]);
     const cgu = readFileSync("src/app/cgu/page.tsx", "utf8");
-    expect(cgu).not.toMatch(/option payante appara/);
-    expect(cgu).toContain("ALTAIR est gratuit : aucun abonnement, aucune option payante");
+    expect(cgu).toContain("aucune facturation");
+    expect(cgu).toMatch(/y compris pour les\s+comptes déjà ouverts/);
+    expect(cgu).toMatch(/exporter ses données et\s+fermer son compte/);
   });
   it("SV-06 : la politique de confidentialité nomme les cartes de fidélité Wallet", () => {
     const privacy = readFileSync("src/app/confidentialite/page.tsx", "utf8");
@@ -272,7 +296,8 @@ describe("site public : mentions légales complètes (audit SV-09)", () => {
     const { EDITOR } = await import("@/lib/site/legal");
     const siren = Number(EDITOR.registration!.replace(/\D/g, "").slice(0, 9));
     expect(EDITOR.vatNumber).toBe(`FR${String((12 + 3 * (siren % 97)) % 97).padStart(2, "0")}${siren}`);
-    expect(EDITOR.email).not.toMatch(/gmail/);
+    // Contact : la boîte d'ALTAIR choisie par Jonas le 20/12 (v0.689), jamais sa boîte personnelle.
+    expect(EDITOR.email).toBe("aburubiehaltair@gmail.com");
     expect(readFileSync("src/app/mentions-legales/page.tsx", "utf8")).toContain("e.vatNumber");
   });
 });

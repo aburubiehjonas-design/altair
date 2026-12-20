@@ -13,18 +13,18 @@ export interface NavLink {
 // Liste légère (le menu est un composant client) : le contenu est dans guides.ts, un test vérifie la correspondance.
 export const GUIDE_LINKS: NavLink[] = [
   {
-    href: "/decouvrir/solutions/logiciel-restaurant-gratuit",
-    label: "Logiciel de restaurant gratuit",
-    hint: "Tout-en-un, sans abonnement",
+    href: "/decouvrir/solutions/logiciel-restaurant",
+    label: "Logiciel de restaurant tout-en-un",
+    hint: "HACCP, équipe, achats, au même endroit",
   },
   {
     href: "/decouvrir/solutions/logiciel-haccp-restaurant",
-    label: "Logiciel HACCP gratuit",
+    label: "Logiciel HACCP",
     hint: "Relevés, traçabilité, nettoyage",
   },
   {
     href: "/decouvrir/solutions/planning-restaurant",
-    label: "Planning restaurant gratuit",
+    label: "Planning restaurant",
     hint: "La semaine en quelques minutes",
   },
   {
@@ -58,6 +58,6 @@ export const PAGES = {
     hint: "Essayez ALTAIR sans créer de compte",
   },
   securite: { href: "/decouvrir/securite", label: "Sécurité", hint: "Ce qui protège vos données" },
-  pourquoi: { href: "/decouvrir/pourquoi", label: "Pourquoi ALTAIR ?", hint: "Gratuit, pour tous, pour toujours" },
+  pourquoi: { href: "/decouvrir/pourquoi", label: "Pourquoi ALTAIR ?", hint: "Créé par un restaurateur, pour tous" },
   faq: { href: "/decouvrir/faq", label: "FAQ", hint: "Les questions que l'on nous pose" },
 } as const satisfies Record<string, NavLink>;

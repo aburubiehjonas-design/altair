@@ -52,7 +52,7 @@ export const MODULES: SiteModule[] = [
     soft: "var(--mod-haccp-soft)",
     icon: "ShieldCheck",
     tagline: "L'hygiène, sans classeur.",
-    seoTitle: "Logiciel HACCP gratuit : températures, traçabilité",
+    seoTitle: "Logiciel HACCP : températures, traçabilité",
     seoDescription:
       "Températures, réceptions, nettoyage et traçabilité sur la tablette de la cuisine : vert c'est fait, rouge c'est à faire. Dossier prêt le jour du contrôle.",
     title: "Votre plan de maîtrise sanitaire tient dans une tablette.",
@@ -158,9 +158,9 @@ export const MODULES: SiteModule[] = [
     soft: "var(--mod-rh-soft)",
     icon: "CalendarRange",
     tagline: "Votre équipe, d'un seul regard.",
-    seoTitle: "Planning et pointeuse restaurant gratuits",
+    seoTitle: "Planning et pointeuse restaurant",
     seoDescription:
-      "Planning de la semaine, pointeuse sur tablette, salariés, contrats et congés, export mensuel pour le comptable : la gestion d'équipe du restaurant, gratuite.",
+      "Planning de la semaine, pointeuse sur tablette, salariés, contrats et congés, export mensuel pour le comptable : la gestion d'équipe du restaurant.",
     title: "Le planning se construit à la main. Tout le reste suit.",
     intro:
       "Vous glissez les shifts dans la semaine, vous publiez, l'équipe signe. La pointeuse compare le prévu et le réel, et l'export du mois part chez votre comptable. ALTAIR ne fait pas la paie : il vous évite de la préparer deux fois.",
@@ -177,7 +177,7 @@ export const MODULES: SiteModule[] = [
     problems: [
       "Un planning refait chaque semaine sur un tableur.",
       "Des heures recopiées à la main pour le comptable.",
-      "Un abonnement de planning facturé par établissement, plus la pointeuse.",
+      "Un logiciel de planning d'un côté, la pointeuse de l'autre.",
     ],
     features: [
       {
@@ -240,9 +240,9 @@ export const MODULES: SiteModule[] = [
     soft: "var(--mod-achats-soft)",
     icon: "PackageSearch",
     tagline: "Commander. Recevoir. Compter.",
-    seoTitle: "Commandes, stocks et fiches techniques gratuits",
+    seoTitle: "Commandes, stocks et fiches techniques",
     seoDescription:
-      "Commandes fournisseurs par e-mail, réceptions contrôlées, inventaires chiffrés et fiches techniques au vrai coût, sur téléphone et tablette. Gratuit, à vie.",
+      "Commandes fournisseurs par e-mail, réceptions contrôlées, inventaires chiffrés et fiches techniques au vrai coût, sur téléphone et tablette.",
     title: "De la commande à l'inventaire, sans ressaisie.",
     intro:
       "Vous commandez depuis le catalogue de vos fournisseurs, le bon de commande part par e-mail, la livraison se contrôle sur tablette et l'inventaire se chiffre tout seul. Et parce qu'ALTAIR se construit pour l'entraide, la base de produits est commune à tous les membres.",
@@ -318,7 +318,7 @@ export const MODULES: SiteModule[] = [
     tagline: "Faites-vous voir. Faites-vous choisir.",
     seoTitle: "Avis Google, réseaux, newsletter et fidélité",
     seoDescription:
-      "Réponses aux avis Google, fiche Google, Instagram et Facebook, newsletter avec consentement et carte de fidélité Apple et Google Wallet, gratuits.",
+      "Réponses aux avis Google, fiche Google, Instagram et Facebook, newsletter avec consentement et carte de fidélité Apple et Google Wallet.",
     title: "Vos avis, votre fiche Google et vos clients, sans agence.",
     // Audit du site vitrine SV-05 (v0.585) : aligné sur le pack Marketing (src/lib/modules/packs.ts), newsletter v0.570 et
     // cartes de fidélité v0.571 comprises. Ma carte, Affichage et le Calendrier ne reviennent pas (décision du 16/12/2026).
@@ -382,7 +382,7 @@ export const MODULES: SiteModule[] = [
     tagline: "Votre argent, en clair. Avec Pennylane.",
     seoTitle: "Bénéfice et trésorerie du restaurant avec Pennylane",
     seoDescription:
-      "Bénéfice, factures rapprochées, À payer et trésorerie du restaurant, lus dans Pennylane qui reste votre comptabilité officielle. Gratuit, sans saisie.",
+      "Bénéfice, factures rapprochées, À payer et trésorerie du restaurant, lus dans Pennylane qui reste votre comptabilité officielle. Sans saisie.",
     title: "Ce que vous gagnez, ce que vous devez, en un coup d'œil.",
     intro:
       "Reliez votre compte Pennylane : vos factures fournisseurs sont rapprochées de vos commandes, ce qu'il faut payer est rangé par échéance, et votre bénéfice avant et après impôt s'affiche en clair. Pennylane reste votre comptabilité officielle.",
@@ -433,7 +433,7 @@ export const MODULES: SiteModule[] = [
     tagline: "Un restaurant ou plusieurs. La même interface.",
     seoTitle: "Multi-établissements pour groupes de restaurants",
     seoDescription:
-      "Plusieurs sociétés et restaurants dans un seul compte : rôles par module, accès par établissement, journal d'audit et vue d'ensemble du groupe. Gratuit.",
+      "Plusieurs sociétés et restaurants dans un seul compte : rôles par module, accès par établissement, journal d'audit et vue d'ensemble du groupe.",
     title: "Votre groupe, organisé comme il existe vraiment.",
     intro:
       "Sociétés, participations, établissements : ALTAIR reprend la structure de votre groupe. Chaque membre voit ses établissements, avec un rôle par module. Tout ce qui est modifié est écrit dans un journal.",
@@ -546,12 +546,12 @@ export { ROLES } from "./roles";
 
 export const FAQ: { q: string; a: string }[] = [
   {
-    q: "ALTAIR est-il vraiment gratuit ?",
-    a: "Oui. ALTAIR ne demande aucun abonnement, aucune carte bancaire, et ne sera jamais payant : c'est l'engagement de son créateur. Les modules ouverts aux membres sont inclus, ainsi que les mises à jour.",
+    q: "Pourquoi ALTAIR ?",
+    a: "ALTAIR a été imaginé par un restaurateur pour que chaque établissement, même le plus petit, ait au même endroit les outils qui sont d'habitude éparpillés entre plusieurs logiciels : hygiène, équipe, achats, communication et chiffres.",
   },
   {
-    q: "Où est le piège ?",
-    a: "Il n'y en a pas. ALTAIR a été imaginé par un restaurateur pour que chaque établissement, même le plus petit, ait accès aux outils que d'autres paient chaque mois. Les seuls frais possibles sont ceux de tiers : votre matériel (tablette, imprimante), vos impressions, et les logiciels que vous choisissez de garder, comme votre caisse ou votre comptabilité.",
+    q: "Que dois-je prévoir de mon côté ?",
+    a: "Votre matériel (tablette, téléphone, imprimante d'étiquettes), votre connexion Internet, et les logiciels que vous choisissez de garder, comme votre caisse ou votre comptabilité. ALTAIR ne touche aucune commission sur ces services.",
   },
   {
     q: "Quels modules sont disponibles aujourd'hui ?",
@@ -559,7 +559,7 @@ export const FAQ: { q: string; a: string }[] = [
   },
   {
     q: "Que veut dire « Bientôt » ?",
-    a: "Le module existe ou est en cours de finition, mais il n'est pas encore ouvert aux membres. ALTAIR est mis à jour chaque semaine : chaque nouveau module arrive dans votre compte, sans rien payer.",
+    a: "Le module existe ou est en cours de finition, mais il n'est pas encore ouvert aux membres. ALTAIR est mis à jour chaque semaine : chaque nouveau module arrive dans votre compte, sans rien réinstaller.",
   },
   {
     q: "Dois-je utiliser tous les modules ?",
@@ -571,7 +571,7 @@ export const FAQ: { q: string; a: string }[] = [
   },
   {
     q: "Les applications sont-elles sur l'App Store et Google Play ?",
-    a: `${storesSentence()}. Les applications ALTAIR (HACCP, Planning, Pointeuse, Commande et Marketing) sont gratuites, comme tout ALTAIR, pour iPhone, iPad et Android, en France. Les liens de chaque application sont sur l'accueil, partie Applications. Chaque module s'installe aussi depuis le navigateur, avec sa propre icône.`,
+    a: `${storesSentence()}. Les applications ALTAIR (HACCP, Planning, Pointeuse, Commande et Marketing) existent pour iPhone, iPad et Android, en France. Les liens de chaque application sont sur l'accueil, partie Applications. Chaque module s'installe aussi depuis le navigateur, avec sa propre icône.`,
   },
   {
     q: "ALTAIR remplace-t-il ma caisse ou mon logiciel comptable ?",

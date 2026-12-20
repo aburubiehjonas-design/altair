@@ -9,14 +9,14 @@ import { ModuleExplorer, RoleExplorer } from "@/components/site/explorers";
 import { explorerModules, roleModules } from "@/lib/site/explorer-data";
 import { SiteIcon } from "@/components/site/icons";
 import { Captured, DeviceTrio, FinalCta, SectionHead, delay } from "@/components/site/parts";
-import { ControlCenter, EcosystemOrbit, FaqList, ZeroForever } from "@/components/site/scenes";
+import { ControlCenter, EcosystemOrbit, FaqList } from "@/components/site/scenes";
 import { COMING_SOON, FAQ, MODULES, SECURITY } from "@/lib/site/catalog";
 import { siteSignupOpen } from "@/lib/site/signup";
 
 export const metadata: Metadata = {
-  title: { absolute: "ALTAIR, logiciel de restaurant gratuit : HACCP, planning, achats" },
+  title: { absolute: "ALTAIR, logiciel de restaurant tout-en-un : HACCP, planning, achats" },
   description:
-    "Logiciel de restaurant gratuit à vie : HACCP, planning, pointeuse, commandes, stocks, fiches techniques, avis Google et finances, sur ordinateur, tablette et téléphone.",
+    "Logiciel de restaurant tout-en-un : HACCP, planning, pointeuse, commandes, stocks, fiches techniques, avis Google et finances, sur ordinateur, tablette et téléphone.",
   alternates: { canonical: "/" },
 };
 
@@ -24,7 +24,7 @@ export const metadata: Metadata = {
 export default async function SiteHome() {
   const signupOpen = await siteSignupOpen();
   const start = signupOpen
-    ? { href: "/inscription", label: "Commencer gratuitement" }
+    ? { href: "/inscription", label: "Créer mon compte" }
     : { href: "/login", label: "Se connecter" };
   const haccp = MODULES[0]!;
   return (
@@ -46,12 +46,11 @@ export default async function SiteHome() {
             <br />
             Un seul système.
             <br />
-            <span className="st-grad">0&nbsp;€. À vie.</span>
+            <span className="st-grad">Zéro papier.</span>
           </h1>
           <p className="st-lead mx-auto mt-7 max-w-2xl">
             Découvrez ALTAIR, l&apos;écosystème qui réunit l&apos;hygiène, les équipes, les achats, la communication et
-            les finances de vos établissements dans une seule plateforme. Gratuite, pour tous les restaurants, pour
-            toujours.
+            les finances de vos établissements dans une seule plateforme, pour tous les restaurants.
           </p>
           <div className="mt-9 flex flex-wrap items-center justify-center gap-3">
             <Link href={start.href} className="st-btn st-btn-red">
@@ -106,7 +105,7 @@ export default async function SiteHome() {
             Une seule connexion.
           </span>
           <span data-reveal style={delay(420)} className="st-grad-navy block">
-            Zéro abonnement.
+            Zéro double saisie.
           </span>
         </p>
         <ul className="mx-auto mt-16 grid max-w-5xl gap-4 sm:grid-cols-3">
@@ -114,12 +113,12 @@ export default async function SiteHome() {
             {
               icon: HeartHandshake,
               t: "Pensé pour l'entraide",
-              d: "ALTAIR est né dans un restaurant, pour que chaque établissement, même le plus petit, ait les outils que d'autres paient chaque mois.",
+              d: "ALTAIR est né dans un restaurant, pour que chaque établissement, même le plus petit, ait les outils d'un grand groupe.",
             },
             {
               icon: RefreshCw,
               t: "Mis à jour chaque semaine",
-              d: "ALTAIR s'améliore en continu. Chaque nouveau module et chaque mise à jour arrivent dans votre compte, sans rien payer.",
+              d: "ALTAIR s'améliore en continu. Chaque nouveau module et chaque mise à jour arrivent dans votre compte, sans rien réinstaller.",
             },
             {
               icon: MonitorSmartphone,
@@ -176,9 +175,6 @@ export default async function SiteHome() {
           </div>
         </div>
       </section>
-
-      {/* 5. 0 € à vie */}
-      <ZeroForever />
 
       {/* 6. Les applications */}
       <section className="st-wrap py-24 sm:py-32">
@@ -276,10 +272,7 @@ export default async function SiteHome() {
 
       {/* 11. Questions */}
       <section className="st-wrap py-24 sm:py-32">
-        <SectionHead
-          eyebrow="Questions fréquentes"
-          title="Comment une plateforme aussi complète peut-elle être gratuite ?"
-        />
+        <SectionHead eyebrow="Questions fréquentes" title="Les questions que l'on nous pose." />
         <div className="mt-12" data-reveal>
           <FaqList items={FAQ.slice(0, 5)} />
         </div>
