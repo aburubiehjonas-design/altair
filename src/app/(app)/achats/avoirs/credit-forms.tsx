@@ -551,9 +551,9 @@ export function CreditReceiptForm({ id, remaining, minDate }: { id: string; rema
   const [s, a, p] = useActionState(recordCreditReceiptAction, idle);
   const aSubmit = useKeptSubmit(s, a);
   return (
-    <form action={a} onSubmit={aSubmit} className="grid gap-2 sm:grid-cols-[1fr_9rem_8rem_auto] sm:items-end" data-credit-receipt>
+    <form action={a} onSubmit={aSubmit} className="grid grid-cols-2 gap-2" data-credit-receipt>
       <input type="hidden" name="id" value={id} />
-      <div>
+      <div className="col-span-2">
         <Label htmlFor={`cr-n-${id}`}>N° de l&apos;avoir</Label>
         <Input id={`cr-n-${id}`} name="number" required maxLength={60} className="h-10" autoComplete="off" />
       </div>
@@ -581,11 +581,11 @@ export function CreditReceiptForm({ id, remaining, minDate }: { id: string; rema
           className="num h-10 text-right"
         />
       </div>
-      <Button type="submit" size="sm" disabled={p} className="h-10">
+      <Button type="submit" size="sm" disabled={p} className="col-span-2 h-10">
         Noter l&apos;avoir
       </Button>
       {s.message && (
-        <p className={`text-xs sm:col-span-4 ${s.status === "error" ? "text-danger" : "text-success"}`} role="status">
+        <p className={`col-span-2 text-xs ${s.status === "error" ? "text-danger" : "text-success"}`} role="status">
           {s.message}
         </p>
       )}
