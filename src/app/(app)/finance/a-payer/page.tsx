@@ -69,7 +69,7 @@ function Decision({ p, canManage, back }: { p: Payable; canManage: boolean; back
   if (!canManage)
     return (
       <Badge tone={p.decision === "pay" ? "success" : "danger"}>
-        {p.decision === "pay" ? "Bon à payer" : "Ne pas payer"}
+        {p.decision === "pay" ? "Bon à payer" : "En attente"}
       </Badge>
     );
   if (p.decision === "pay")
@@ -82,7 +82,7 @@ function Decision({ p, canManage, back }: { p: Payable; canManage: boolean; back
           type="submit"
           className="text-xs font-medium text-muted underline-offset-2 hover:text-danger hover:underline"
         >
-          Bloquer
+          Mettre en attente
         </button>
       </form>
     );
@@ -90,12 +90,12 @@ function Decision({ p, canManage, back }: { p: Payable; canManage: boolean; back
     <form action={payDecisionAction} className="flex items-center gap-1.5">
       {hidden}
       <input type="hidden" name="decision" value="pay" />
-      <Badge tone="danger">Ne pas payer</Badge>
+      <Badge tone="danger">En attente</Badge>
       <button
         type="submit"
         className="text-xs font-medium text-muted underline-offset-2 hover:text-success hover:underline"
       >
-        Débloquer
+        Remettre à payer
       </button>
     </form>
   );
@@ -259,7 +259,7 @@ export default async function PayablesPage({
         />
         <Tile label="Cette semaine" value={t.week} />
         <Tile
-          label="Bloqué"
+          label="En attente"
           value={t.held}
           sub={t.heldCount ? `${t.heldCount} facture${t.heldCount > 1 ? "s" : ""}` : undefined}
           tone="warning"

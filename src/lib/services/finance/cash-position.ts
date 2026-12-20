@@ -117,10 +117,14 @@ export async function saveCashSettings(
 /* ───────── Données ───────── */
 
 type Rec = typeof schema.pennylaneRecords.$inferSelect;
-/** À payer ou à encaisser ; une facture fournisseur « à traiter » dans Pennylane n'entre pas dans la prévision (19/12/2026). */
+/**
+ * À payer ou à encaisser. Une facture fournisseur « à traiter » dans Pennylane (19/12/2026) ou mise « En attente » par la
+ * direction dans Finance › À payer (20/12/2026, l'API Pennylane ne donne pas son onglet « En attente ») n'entre pas dans
+ * la prévision.
+ */
 const isDue = (r: Rec) =>
   (r.paymentStatus === "unpaid" || r.paymentStatus === "partial") &&
-  !(r.kind === "supplier_invoice" && awaitsProcessing(r.raw));
+  !(r.kind === "supplier_invoice" && (awaitsProcessing(r.raw) || r.payDecision === "hold"));
 const left = (r: Rec) => r.remaining ?? r.amount ?? "0";
 const isCard = (m: string) => /(cb|carte|card|visa|master|amex|tpe|contact)/i.test(m);
 const isCash = (m: string) => /(esp|cash|liquide)/i.test(m);
