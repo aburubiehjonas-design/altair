@@ -198,6 +198,14 @@ export async function orderingCatalog(
   const today = todayParis(now),
     time = hhmmParis(now);
   const S = schema.suppliers;
+  // Lot 2 (A-14) : sans seuil réglé, la quantité vient des commandes des 8 dernières semaines (produit à recommander).
+  // Lancé dès le départ (v0.677) : ne dépend pas du stock, il n'attend plus la première série de lectures.
+  const habitsP = establishmentOrderHabits(ctx, establishmentId, now, dbx)
+    .then(habitByItem)
+    .catch((e: unknown) => {
+      console.error("[catalogue] habitudes", e);
+      return new Map<string, Habit>();
+    });
   const [sups, levels, dishes, offerSuppliers, ownPhotos] = await Promise.all([
     dbx
       .select()
@@ -239,13 +247,7 @@ export async function orderingCatalog(
         console.error("[catalogue] quantités proposées", e);
         return new Map<string, string>();
       }),
-    // Lot 2 (A-14) : sans seuil réglé, la quantité vient des commandes des 8 dernières semaines (produit à recommander).
-    establishmentOrderHabits(ctx, establishmentId, now, dbx)
-      .then(habitByItem)
-      .catch((e: unknown) => {
-        console.error("[catalogue] habitudes", e);
-        return new Map<string, Habit>();
-      }),
+    habitsP,
   ]);
 
   const suppliers: CatalogSupplier[] = sups.map((s) => {

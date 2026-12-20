@@ -155,7 +155,7 @@ export const CONNECTORS: readonly ConnectorDef[] = [
       "IMAP imap.gmail.com:993 (TLS) sur la boîte d'envoi d'ALTAIR, ouverte en lecture seule (EXAMINE), avec le même mot de passe d'application que l'envoi SMTP ; seuls les e-mails adressés à un alias « +m-<jeton> » sont téléchargés.",
     verification: "documented_unverified",
     verificationNote:
-      "Lu le 20/12/2026 (support.google.com/mail/answer/7126229) : « IMAP access is always turned on in Gmail » pour les comptes personnels (options Activer/Désactiver retirées en janvier 2025) ; mot de passe d'application possible avec la validation en deux étapes, « non recommandé » par Google. Hôte et port (imap.gmail.com:993) non relus dans une page officielle : à confirmer par la première lecture réelle. Codé en v0.689 provisoire, jamais appelé réellement (K-691).",
+      "Lu le 20/12/2026 (support.google.com/mail/answer/7126229) : « IMAP access is always turned on in Gmail » pour les comptes personnels (options Activer/Désactiver retirées en janvier 2025) ; mot de passe d'application possible avec la validation en deux étapes, « non recommandé » par Google. Hôte et port (imap.gmail.com:993) non relus dans une page officielle : à confirmer par la première lecture réelle. Codé en v0.694, jamais appelé réellement (K-692).",
     source: "https://support.google.com/mail/answer/7126229 (lu le 20/12/2026)",
     checkedOn: "2026-12-20",
     auth: "Mot de passe d'application de la boîte d'envoi d'ALTAIR (16 lettres), déjà chiffré AES-256-GCM dans ALTAIR",

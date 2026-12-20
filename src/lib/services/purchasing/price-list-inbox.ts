@@ -1,5 +1,5 @@
 /**
- * Mercuriales reçues par e-mail (v0.689 provisoire, demande de Jonas du 20/12/2026 : « un groupe a sa mercuriale et si à jour
+ * Mercuriales reçues par e-mail (v0.694, demande de Jonas du 20/12/2026 : « un groupe a sa mercuriale et si à jour
  * automatiquement ça se met pour le groupe d'établissements lié, avec sa propre adresse conçue pour ça (gmail) »).
  *
  * - Adresse : alias de la boîte Gmail d'ALTAIR (`price-list-inbox.ts` de lib/purchasing), une par groupe d'établissements

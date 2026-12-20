@@ -171,7 +171,7 @@ export async function removeEstablishmentFromGroupAction(_p: FormState, f: FormD
   return establishmentGroup(f, false);
 }
 
-/** Adresse de réception des mercuriales du groupe (v0.689 provisoire). */
+/** Adresse de réception des mercuriales du groupe (v0.694). */
 export async function createGroupPriceListInboxAction(_p: FormState, f: FormData): Promise<FormState> {
   const a = await admin();
   try {

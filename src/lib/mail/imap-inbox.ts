@@ -1,5 +1,5 @@
 /**
- * Lecture IMAP de la boîte Gmail d'ALTAIR pour les mercuriales reçues par e-mail (v0.689 provisoire).
+ * Lecture IMAP de la boîte Gmail d'ALTAIR pour les mercuriales reçues par e-mail (v0.694).
  *
  * - Lecture seule : la boîte est ouverte en `readOnly` (EXAMINE) ; rien n'est marqué lu, déplacé ni supprimé.
  * - Seuls les e-mails adressés à un alias « +m-<jeton> » sont téléchargés (en-têtes lus d'abord) ; les autres ne sont pas ouverts.

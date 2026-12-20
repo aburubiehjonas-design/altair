@@ -73,9 +73,7 @@ export function SiteHeader({
   const hoverClose = () => {
     closeTimer.current = setTimeout(() => setOpen(null), 160);
   };
-  const cta = signupOpen
-    ? { href: "/inscription", label: "Inscription gratuite" }
-    : { href: "/login", label: "Connexion" };
+  const cta = signupOpen ? { href: "/inscription", label: "Inscription" } : { href: "/login", label: "Connexion" };
   const solid = scrolled || open !== null || drawer;
 
   return (

@@ -1,6 +1,6 @@
 import { CopyButton } from "@/components/ui/copy-button";
 
-/** Adresse de réception des mercuriales, à copier et à donner aux fournisseurs (v0.689 provisoire). */
+/** Adresse de réception des mercuriales, à copier et à donner aux fournisseurs (v0.694). */
 export function PriceListInboxAddress({ address, label }: { address: string | null; label?: string }) {
   if (!address)
     return (

@@ -210,12 +210,11 @@ export function FinalCta({ signupOpen }: { signupOpen: boolean }) {
           Le futur de la restauration <span className="st-grad">commence ici.</span>
         </h2>
         <p className="st-lead mx-auto mt-5 max-w-xl">
-          Créez votre compte, choisissez vos modules et commencez aujourd&apos;hui. Sans carte bancaire, sans
-          engagement, sans abonnement.
+          Créez votre compte, choisissez vos modules et commencez aujourd&apos;hui. Sans engagement.
         </p>
         <div className="mt-9 flex flex-wrap justify-center gap-3">
           <Link href={signupOpen ? "/inscription" : "/login"} className="st-btn st-btn-red">
-            {signupOpen ? "Commencer gratuitement" : "Se connecter"}
+            {signupOpen ? "Créer mon compte" : "Se connecter"}
             <ArrowRight className="h-4 w-4" aria-hidden />
           </Link>
           <Link href="/decouvrir/demonstration" className="st-btn st-btn-white">

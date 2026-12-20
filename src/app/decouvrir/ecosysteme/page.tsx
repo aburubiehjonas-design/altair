@@ -148,7 +148,7 @@ export default async function EcosystemPage() {
                 ALTAIR grandit <span className="st-grad">chaque semaine.</span>
               </>
             }
-            lead="Ces modules ne sont pas encore ouverts aux membres. Quand ils le seront, ils arriveront dans votre compte, sans rien payer."
+            lead="Ces modules ne sont pas encore ouverts aux membres. Quand ils le seront, ils arriveront dans votre compte, sans rien réinstaller."
           />
           <ul className="mx-auto mt-14 grid max-w-5xl gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {COMING_SOON.map((c, i) => (

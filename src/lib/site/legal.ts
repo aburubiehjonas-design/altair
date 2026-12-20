@@ -29,7 +29,7 @@ export const EDITOR: LegalEditor = {
   vatNumber: "FR56980376040",
   address: "3 rue Jeumont, La Plaine Saint-Denis, 93210 Saint-Denis",
   phone: "06 32 31 29 25",
-  email: "contact@klencio.com",
+  email: "aburubiehaltair@gmail.com",
   publicationDirector: "Jonas Gabriel Abu Rubieh, président",
 };
 

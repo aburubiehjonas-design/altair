@@ -292,7 +292,7 @@ async function platformSender(): Promise<{ organizationId: string; cfg: MailConf
 }
 
 /**
- * Boîte d'ALTAIR lue pour les mercuriales reçues par e-mail (v0.689 provisoire) : la boîte d'envoi de la plateforme (même
+ * Boîte d'ALTAIR lue pour les mercuriales reçues par e-mail (v0.694) : la boîte d'envoi de la plateforme (même
  * mot de passe d'application Google, qui ouvre aussi l'IMAP), seulement si elle appartient à l'exploitant. null sinon.
  * Le mot de passe déchiffré ne sort jamais de cette lecture vers une page.
  */

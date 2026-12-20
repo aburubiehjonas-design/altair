@@ -1,6 +1,6 @@
 {
   "name": "altair",
-  "version": "0.689.0",
+  "version": "0.694.0",
   "private": true,
   "license": "UNLICENSED",
   "description": "ALTAIR Restaurant Operating System — Tout voir. Tout comprendre. Tout anticiper.",
@@ -48,10 +48,8 @@
     "decimal.js": "10.6.0",
     "drizzle-orm": "0.45.4",
     "fflate": "0.8.3",
-    "imapflow": "2.15.1",
     "jsqr": "1.4.0",
     "lucide-react": "1.94.0",
-    "mailparser": "3.15.6",
     "next": "16.5.3",
     "node-forge": "1.4.5",
     "nodemailer": "10.6.8",

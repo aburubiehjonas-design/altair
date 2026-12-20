@@ -1,5 +1,5 @@
 /**
- * Mercuriales reçues par e-mail (v0.689 provisoire, demande de Jonas du 20/12/2026) : règles pures, sans base ni réseau.
+ * Mercuriales reçues par e-mail (v0.694, demande de Jonas du 20/12/2026) : règles pures, sans base ni réseau.
  *
  * Chaque groupe d'établissements (ou établissement) a son adresse, un alias de la boîte Gmail d'ALTAIR :
  * « <boite>+m-<jeton>@gmail.com ». Gmail livre tous les alias dans la même boîte ; ALTAIR retrouve le destinataire par le jeton.

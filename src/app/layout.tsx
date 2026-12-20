@@ -6,6 +6,7 @@ import { NoZoom } from "@/components/shell/no-zoom";
 import { ConfirmHost } from "@/components/ui/confirm-dialog";
 import { ToastHost } from "@/components/ui/toast";
 import { VitalsReporter } from "@/components/pwa/vitals-reporter";
+import { MiseAJourAuto } from "@/components/pwa/mise-a-jour-auto";
 import { BRAND } from "@/lib/brand";
 
 // Typographies libres (SIL Open Font License), servies par l'application elle-même (aucun appel à un tiers à l'affichage).
@@ -65,6 +66,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         <ConfirmHost />
         <ToastHost />
         <VitalsReporter />
+        <MiseAJourAuto />
       </body>
     </html>
   );

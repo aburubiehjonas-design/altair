@@ -2149,7 +2149,7 @@ export const purchasingWeeklyDigests = pgTable(
 );
 
 /**
- * Adresse de réception des mercuriales (v0.689 provisoire, demande de Jonas du 20/12/2026) : un alias de la boîte Gmail d'ALTAIR
+ * Adresse de réception des mercuriales (v0.694, demande de Jonas du 20/12/2026) : un alias de la boîte Gmail d'ALTAIR
  * (« boite+m-<jeton>@gmail.com ») propre à un groupe d'établissements ou à un établissement. Une mercuriale envoyée à cette
  * adresse met à jour les prix des établissements visés. Table de la plateforme (pas d'organization_id) : lue sans isolation.
  */

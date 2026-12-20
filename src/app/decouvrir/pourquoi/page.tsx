@@ -3,20 +3,19 @@ import { SiteLink as Link } from "@/components/site/link";
 import { ArrowRight } from "lucide-react";
 import { ALTAIR_ORIGIN } from "@/components/brand/origin";
 import { FinalCta, PageHero, SectionHead, delay } from "@/components/site/parts";
-import { ZeroForever } from "@/components/site/scenes";
 import { siteSignupOpen } from "@/lib/site/signup";
 
 export const metadata: Metadata = {
-  title: "Pourquoi ALTAIR est gratuit, et le restera",
+  title: "Pourquoi ALTAIR, créé par un restaurateur",
   description:
-    "ALTAIR ne sera jamais payant. Créé par un restaurateur pour que chaque restaurant, même sans moyens, ait les outils que d'autres facturent chaque mois.",
+    "ALTAIR a été créé par un restaurateur pour que chaque restaurant, même le plus petit, ait au même endroit les outils d'un établissement bien tenu.",
   alternates: { canonical: "/decouvrir/pourquoi" },
 };
 
 const BELIEFS: [string, string][] = [
   [
-    "Ceux qui n'ont pas les moyens",
-    "Un restaurant qui ouvre n'a pas à choisir entre son plan d'hygiène et son loyer. Les outils de base d'un établissement bien tenu ne devraient pas être un abonnement.",
+    "Les petits établissements",
+    "Un restaurant qui ouvre n'a pas le temps de chercher dix logiciels. Les outils de base d'un établissement bien tenu devraient être au même endroit, prêts à servir.",
   ],
   [
     "Ceux qui ne savent pas par où commencer",
@@ -24,7 +23,7 @@ const BELIEFS: [string, string][] = [
   ],
   [
     "Ceux qui veulent juste que ça marche",
-    "Pas de formule, pas d'option, pas de commercial. Vous créez votre compte, vous choisissez vos modules, vous travaillez.",
+    "Pas de commercial, pas d'installation. Vous créez votre compte, vous choisissez vos modules, vous travaillez.",
   ],
 ];
 
@@ -36,10 +35,10 @@ export default async function WhyPage() {
         eyebrow="Pourquoi ALTAIR ?"
         title={
           <>
-            ALTAIR ne sera <span className="st-grad">jamais payant.</span>
+            Né dans un restaurant. <span className="st-grad">Fait pour tous.</span>
           </>
         }
-        lead="Ce n'est pas une offre de lancement. C'est la raison d'être du projet."
+        lead="ALTAIR n'a pas été dessiné dans un bureau, mais en cuisine et en salle. C'est la raison d'être du projet."
       />
       <section className="st-wrap py-24 sm:py-32">
         <div className="mx-auto max-w-3xl">
@@ -47,13 +46,13 @@ export default async function WhyPage() {
             className="font-display text-[clamp(1.5rem,3.2vw,2.3rem)] font-bold leading-[1.25] tracking-[-0.03em]"
             data-reveal
           >
-            ALTAIR a été créé pour toutes celles et ceux qui veulent les outils qui sont payants ailleurs, et qui les
-            trouvent gratuits ici.
+            ALTAIR a été créé pour toutes celles et ceux qui veulent, au même endroit, les outils qui sont éparpillés
+            ailleurs.
           </p>
           <p className="st-lead mt-8" data-reveal>
-            Dans la restauration, on paie un logiciel pour le planning, un autre pour l&apos;hygiène, un troisième pour
-            les commandes. Chacun est facturé par mois, souvent par établissement, parfois par salarié. Pour beaucoup de
-            restaurants, c&apos;est trop : ils restent au papier, et prennent du retard.
+            Dans la restauration, on utilise un logiciel pour le planning, un autre pour l&apos;hygiène, un troisième
+            pour les commandes. Chacun a ses accès, ses écrans et ses habitudes. Pour beaucoup de restaurants,
+            c&apos;est trop : ils restent au papier, et prennent du retard.
           </p>
           <p className="st-lead mt-5" data-reveal>
             ALTAIR part de l&apos;idée inverse. Un seul outil, construit sur le terrain, ouvert à tous les restaurants,
@@ -66,7 +65,7 @@ export default async function WhyPage() {
       </section>
       <section className="border-y border-border bg-bg py-24 sm:py-32">
         <div className="st-wrap">
-          <SectionHead eyebrow="Pour qui" title="L'entraide, plutôt que l'abonnement." />
+          <SectionHead eyebrow="Pour qui" title="L'entraide, au cœur du projet." />
           <ul className="mx-auto mt-14 grid max-w-5xl gap-4 md:grid-cols-3">
             {BELIEFS.map(([t, d], i) => (
               <li key={t} className="st-card st-spot st-tilt p-7" data-reveal style={delay(i * 110)}>
@@ -89,7 +88,6 @@ export default async function WhyPage() {
           </div>
         </div>
       </section>
-      <ZeroForever full />
       <FinalCta signupOpen={signupOpen} />
     </>
   );

@@ -177,7 +177,7 @@ export default async function MercurialesPage({
                   >
                     Nouveau produit
                   </Link>
-                  {/* v0.689 provisoire : mercuriales envoyées par les fournisseurs à l'adresse ALTAIR du restaurant ou du groupe. */}
+                  {/* v0.694 : mercuriales envoyées par les fournisseurs à l'adresse ALTAIR du restaurant ou du groupe. */}
                   <Link
                     href="/achats/mercuriales/recues"
                     className={buttonClass("secondary", "sm") + " h-10"}

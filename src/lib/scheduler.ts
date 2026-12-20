@@ -427,7 +427,7 @@ export function schedulerSteps(now: Date): SchedulerStep[] {
         if (mb.ok || mb.failed) info(`boîtes mail : ${mb.ok} lue(s), ${mb.failed} en échec`);
       },
     },
-    // Mercuriales reçues par e-mail (v0.689 provisoire) : boîte d'ALTAIR lue toutes les 15 minutes, prix mis à jour.
+    // Mercuriales reçues par e-mail (v0.694) : boîte d'ALTAIR lue toutes les 15 minutes, prix mis à jour.
     {
       name: "mercuriales par e-mail",
       module: "achats",

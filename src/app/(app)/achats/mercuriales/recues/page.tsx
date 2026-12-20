@@ -27,7 +27,7 @@ const STATUS: Record<string, { label: string; tone: "success" | "warning" | "dan
 };
 
 /**
- * Mercuriales reçues par e-mail (v0.689 provisoire, demande de Jonas du 20/12/2026) : adresse de chaque établissement (et celles
+ * Mercuriales reçues par e-mail (v0.694, demande de Jonas du 20/12/2026) : adresse de chaque établissement (et celles
  * de ses groupes), puis ce que chaque mercuriale reçue a fait : prix appliqués, lignes à vérifier, fournisseur inconnu.
  */
 export default async function ReceivedPriceListsPage() {
