@@ -5,6 +5,8 @@ name: Publier les applications
 #  - « apple-identifiants » : enregistre les 5 identifiants chez Apple (à faire une fois, avant de créer les fiches).
 #  - « apple » : compile, signe et envoie les applications vers App Store Connect (fiches créées au préalable).
 #  - « google » : compile et signe les fichiers .aab à déposer dans Play Console (onglet Production).
+#  - « apple-etat » / « apple-examen » (v0.592) : affiche l'état des versions, ou crée la version « version », y attache
+#    le build « build », remplit les textes (mobile/store/<code>.md) et l'envoie à l'examen d'Apple.
 #  - « apple-notifications » : active la capacité « Push Notifications » sur les 5 identifiants (une fois, avant la
 #    première version iPhone construite avec « notifications : oui »).
 # Secrets (Settings › Secrets › Actions) : APPLE_API_KEY_ID, APPLE_API_ISSUER_ID, APPLE_API_KEY_P8, APPLE_TEAM_ID ;
@@ -17,7 +19,7 @@ on:
       etape:
         description: "Quoi faire"
         type: choice
-        options: [apple-identifiants, apple-notifications, apple, google]
+        options: [apple-identifiants, apple-notifications, apple, apple-etat, apple-examen, google]
         default: apple-identifiants
       app:
         description: "Application"
@@ -29,6 +31,14 @@ on:
         type: choice
         options: [non, oui]
         default: non
+      version:
+        description: "Version à envoyer à l'examen (apple-etat / apple-examen), ex. 0.592.0"
+        type: string
+        default: ""
+      build:
+        description: "Numéro du build à attacher (apple-etat / apple-examen), ex. 10"
+        type: string
+        default: ""
 
 permissions:
   contents: read
@@ -73,6 +83,25 @@ jobs:
           APPLE_API_ISSUER_ID: ${{ secrets.APPLE_API_ISSUER_ID }}
           APPLE_API_KEY_P8: ${{ secrets.APPLE_API_KEY_P8 }}
         run: node mobile/scripts/apple-register.mjs --push ${{ inputs.app != 'toutes' && inputs.app || '' }}
+
+  apple-examen:
+    if: inputs.etape == 'apple-etat' || inputs.etape == 'apple-examen'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+      - name: Envoyer à l'examen d'Apple
+        env:
+          APPLE_API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
+          APPLE_API_ISSUER_ID: ${{ secrets.APPLE_API_ISSUER_ID }}
+          APPLE_API_KEY_P8: ${{ secrets.APPLE_API_KEY_P8 }}
+          VERSION: ${{ inputs.version }}
+          BUILD: ${{ inputs.build }}
+          VOIR: ${{ inputs.etape == 'apple-etat' && '--voir' || '' }}
+          APP: ${{ inputs.app != 'toutes' && inputs.app || '' }}
+        run: node mobile/scripts/apple-submit.mjs --version "$VERSION" --build "$BUILD" $VOIR $APP
 
   apple:
     if: inputs.etape == 'apple'
