@@ -1421,6 +1421,7 @@ export const salesMonthHistory = pgTable(
   (t) => [
     uniqueIndex("sales_month_history_uq").on(t.establishmentId, t.month, t.kind, t.category, t.label),
     index("sales_month_history_org_idx").on(t.organizationId, t.month),
+    index("sales_month_history_imported_by_idx").on(t.importedBy),
     check("sales_month_history_month_ck", sql`extract(day from ${t.month}) = 1`),
     check("sales_month_history_kind_ck", sql`${t.kind} IN ('total', 'vat', 'category', 'product', 'payment')`),
   ],

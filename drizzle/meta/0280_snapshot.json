@@ -1,5 +1,5 @@
 {
-  "id": "0fdf40f5-4002-4f01-a85f-12f144655121",
+  "id": "308c7afd-db53-432a-ae2a-0dc725c88d26",
   "prevId": "a8dfdd76-d272-4d1c-abf6-cdf51a994a84",
   "version": "7",
   "dialect": "postgresql",
@@ -28921,6 +28921,21 @@
             },
             {
               "expression": "month",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "sales_month_history_imported_by_idx": {
+          "name": "sales_month_history_imported_by_idx",
+          "columns": [
+            {
+              "expression": "imported_by",
               "isExpression": false,
               "asc": true,
               "nulls": "last"

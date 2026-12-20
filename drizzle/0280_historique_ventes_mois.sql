@@ -26,4 +26,5 @@ ALTER TABLE "sales_month_history" ADD CONSTRAINT "sales_month_history_establishm
 ALTER TABLE "sales_month_history" ADD CONSTRAINT "sales_month_history_imported_by_users_id_fk" FOREIGN KEY ("imported_by") REFERENCES "public"."users"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
 CREATE UNIQUE INDEX "sales_month_history_uq" ON "sales_month_history" USING btree ("establishment_id","month","kind","category","label");--> statement-breakpoint
 CREATE INDEX "sales_month_history_org_idx" ON "sales_month_history" USING btree ("organization_id","month");--> statement-breakpoint
+CREATE INDEX "sales_month_history_imported_by_idx" ON "sales_month_history" USING btree ("imported_by");--> statement-breakpoint
 SELECT altair_enable_tenant_rls();
