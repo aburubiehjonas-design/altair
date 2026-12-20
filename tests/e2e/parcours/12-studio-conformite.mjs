@@ -343,7 +343,7 @@ export default async function parcours({ browser, step, shot, loginAs }) {
     const strip = g.page.locator("[data-stats-dock]");
     await strip.waitFor();
     await g.page.locator("[data-planning-grid]").waitFor();
-    await strip.getByText("Coût des shifts").waitFor();
+    await strip.getByText("Coût estimé des shifts").waitFor();
     const first = strip.locator("input[data-budget-input]").first();
     await first.fill("1234");
     await first.press("Enter");
@@ -356,23 +356,20 @@ export default async function parcours({ browser, step, shot, loginAs }) {
     await strip.waitFor(); // le panneau reste ouvert d'une page à l'autre
     await g.page.waitForFunction(() => document.querySelector("input[data-budget-input]")?.value === "1234");
     // Objectifs modifiables sur place.
-    // v0.375 : cases d'objectifs dans la colonne de la semaine, enregistrées à la sortie du champ.
-    await strip.locator("[data-goal=maxCostPct]").fill("25");
-    await strip.locator("[data-goal=maxCostPct]").press("Enter");
-    await g.page.waitForFunction(() => {
-      const i = document.querySelector("[data-goal=maxCostPct]");
-      return i && !i.disabled && i.value === "25";
-    });
-    await strip.locator("[data-goal=maxWeeklyCost]").fill("9000");
-    await strip.locator("[data-goal=maxWeeklyCost]").press("Enter");
-    await g.page.waitForFunction(() => {
-      const i = document.querySelector("[data-goal=maxWeeklyCost]");
-      return i && !i.disabled && i.value === "9000";
-    });
+    // v0.681 : « / objectif max » à côté de la valeur ; un clic ouvre la case, enregistrée à la sortie du champ.
+    for (const [field, value, shown] of [
+      ["maxCostPct", "25", /\/ 25/],
+      ["maxWeeklyCost", "9000", /\/ 9\s?000/],
+    ]) {
+      await strip.locator(`[data-goal-edit=${field}]`).click();
+      await strip.locator(`[data-goal=${field}]`).fill(value);
+      await strip.locator(`[data-goal=${field}]`).press("Enter");
+      await strip.locator(`[data-goal-edit=${field}]`).filter({ hasText: shown }).waitFor();
+    }
     // Objectifs au mois : totaux du mois entier dans la colonne de gauche, cases du mois.
     await strip.locator("[data-period-set=mois]").click();
     await strip.locator("[data-period=mois]").waitFor();
-    await strip.locator("[data-goal=maxMonthlyHours]").waitFor();
+    await strip.locator("[data-goal-edit=maxMonthlyHours]").waitFor();
     await strip.locator("[data-period-set=semaine]").click();
     await strip.locator("[data-period=semaine]").waitFor();
     // Vue Réel.
