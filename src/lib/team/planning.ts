@@ -702,6 +702,24 @@ export function elapsedSpanMinutes(day: string, startTime: string, endTime: stri
   return Math.abs(elapsed - (end - start)) <= 60 ? elapsed : end - start;
 }
 
+/**
+ * Jours du intervalle [from, to] (AAAA-MM-JJ) où un shift peut chevaucher un changement d'heure de Paris : la veille et le
+ * jour du changement (un shift finit au plus le lendemain de sa date). Ailleurs, temps écoulé = heures murales.
+ */
+export function dstWeekendDays(from: string, to: string): string[] {
+  const out: string[] = [];
+  for (let y = +from.slice(0, 4); y <= +to.slice(0, 4); y++)
+    for (let d = new Date(Date.UTC(y, 0, 1)); d.getUTCFullYear() === y; d = new Date(d.getTime() + 86400000)) {
+      const noon = d.getTime() + 12 * 3600000;
+      if (parisOffsetMin(new Date(noon)) === parisOffsetMin(new Date(noon + 86400000))) continue;
+      // Changement d'heure entre ce jour et le lendemain : le lendemain est le jour du changement.
+      const day = d.toISOString().slice(0, 10),
+        next = new Date(d.getTime() + 86400000).toISOString().slice(0, 10);
+      for (const x of [day, next]) if (x >= from && x <= to && !out.includes(x)) out.push(x);
+    }
+  return out;
+}
+
 export function realWorkedMinutes(s: {
   /** Date du shift (AAAA-MM-JJ) : quand elle est connue, la durée suit le temps écoulé (changement d'heure). */
   date?: string;
@@ -804,4 +822,26 @@ export function replacementCandidates(
       name: `${r.employee.firstName} ${r.employee.lastName.slice(0, 1)}.`,
       minutes: r.minutes,
     }));
+}
+
+/**
+ * Horaires tapés dans une case du planning (audit RH du 20/12, lot 2) : « 9h30-14h30 », « 9-14 », « 18h - 23h »,
+ * « 09:30 14:30 », « 11 à 15 ». Renvoie HH:MM ou null si illisible. 24h = minuit (00:00). Début = fin refusé.
+ */
+export function parseTypedHours(raw: string): { startTime: string; endTime: string } | null {
+  const m = raw
+    .trim()
+    .toLowerCase()
+    .match(/^(\d{1,2})(?:\s*[h:.]\s*(\d{2})?)?\s*(?:-|–|—|à|a|\/|\s)\s*(\d{1,2})(?:\s*[h:.]\s*(\d{2})?)?\s*h?$/);
+  if (!m) return null;
+  const one = (h: string, mm: string | undefined) => {
+    const hh = Number(h),
+      mi = Number(mm ?? "0");
+    if (hh > 24 || mi > 59 || (hh === 24 && mi > 0)) return null;
+    return `${String(hh % 24).padStart(2, "0")}:${String(mi).padStart(2, "0")}`;
+  };
+  const startTime = one(m[1]!, m[2]),
+    endTime = one(m[3]!, m[4]);
+  if (!startTime || !endTime || startTime === endTime) return null;
+  return { startTime, endTime };
 }

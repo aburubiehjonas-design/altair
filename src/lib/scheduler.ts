@@ -37,6 +37,7 @@ import { sealLegacyEmployeeFiles, sealLegacySignaturePdfs } from "@/lib/services
 import { purgeExpiredPunchProofs } from "@/lib/services/team/clock";
 import { runPestReminders } from "@/lib/services/haccp/pest-control";
 import { runSignatureReminders } from "@/lib/services/team/signatures";
+import { runTransportReminders } from "@/lib/services/team/transport";
 import { syncTeamsFromContracts } from "@/lib/services/team/team";
 import { runGoogleReviews } from "@/lib/services/marketing/google-business";
 import { runGooglePosts } from "@/lib/services/marketing/google-posts";
@@ -483,6 +484,14 @@ export function schedulerSteps(now: Date): SchedulerStep[] {
       run: async () => {
         const n = await syncTeamsFromContracts(todayParis(now), { daily: true });
         if (n) info(`équipe mise à jour selon le contrat : ${n}`);
+      },
+    },
+    // Navigo et transports (v0.656) : justificatif manquant ou abonnement qui finit, demandé seul une fois par mois.
+    {
+      name: "relances transport",
+      run: async () => {
+        const tr = await runTransportReminders(now, parisHour(now));
+        if (tr.sent) info(`demandes de justificatif de transport : ${tr.sent} (${tr.establishments} établissement(s))`);
       },
     },
     {

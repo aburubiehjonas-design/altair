@@ -17,7 +17,12 @@ const TABS = [
     icon: Sun,
     match: ["/mon-planning/absences", "/mon-planning/acompte"],
   },
-  { href: "/mon-planning/documents", label: "Documents", icon: FileText, match: ["/mon-planning/documents"] },
+  {
+    href: "/mon-planning/documents",
+    label: "Documents",
+    icon: FileText,
+    match: ["/mon-planning/documents", "/mon-planning/transport"],
+  },
   {
     href: "/mon-planning/moi",
     label: "Moi",

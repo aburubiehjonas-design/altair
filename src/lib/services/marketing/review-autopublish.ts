@@ -26,6 +26,7 @@ import {
   GoogleError,
   REPLY_MAX_BYTES,
   getReview as googleGetReview,
+  listReviews,
   starRating,
   updateReply,
   type GoogleFetcher,
@@ -684,6 +685,7 @@ export async function brokenPublishedReplies(ctx: AccessContext, establishmentId
       externalName: V.externalName,
       pubStatus: P.status,
       pubDue: P.nextAttemptAt,
+      pubError: P.lastError,
     })
     .from(V)
     .leftJoin(P, eq(P.reviewId, V.id))
@@ -710,22 +712,37 @@ export async function brokenPublishedReplies(ctx: AccessContext, establishmentId
     pending: boolean;
     /** Correction en file : heure prévue de publication. */
     due: Date | null;
+    /**
+     * Correction déjà tentée et arrêtée (v0.654.1) : refus de Google, avis introuvable, note changée, texte retenu…
+     * La raison est affichée ; la réponse n'est plus reproposée par « Tout corriger » (sinon elle revenait à chaque appui).
+     */
+    stuck: string | null;
   }[] = [];
   for (const r of rows) {
     if (!r.replyText || !hasLeftoverMarker(r.replyText)) continue;
+    // Avis supprimé chez Google : la réponse n'est plus en ligne, plus rien à corriger (v0.654.3).
+    if (r.pubError === REVIEW_GONE) continue;
     let after = repairMarkers(r.replyText, firstNameOf(r.author));
     if (after && (ratingMismatch(after, r.rating).length || after.length < 5)) {
       const d = await draftFor(ctx.organizationId, e.id, r, dbx, policy);
       after = d.blocked.length || d.tooLong || hasLeftoverMarker(d.text) ? null : d.text;
     }
+    // Un nouvel essai est déjà prévu après un échec passager : la réponse est toujours « en cours d'envoi ».
+    const retrying = r.pubStatus === "failed" && r.pubDue !== null;
+    const pending = r.pubStatus === "scheduled" || r.pubStatus === "publishing" || retrying;
+    // Un ancien 404 (avant v0.654.3) redevient « à envoyer » : le prochain essai distingue l'avis supprimé (qui sort de la
+    // liste) de la fiche introuvable (qui garde sa raison).
+    const legacy404 = r.pubStatus === "failed" && r.pubError === LEGACY_NOT_FOUND;
+    const stopped = ((r.pubStatus === "failed" && r.pubDue === null) || r.pubStatus === "blocked") && !legacy404;
     out.push({
       reviewId: r.id,
       rating: r.rating,
       author: r.author,
       before: r.replyText,
       after,
-      pending: r.pubStatus === "scheduled" || r.pubStatus === "publishing",
-      due: r.pubStatus === "scheduled" || r.pubStatus === "publishing" ? r.pubDue : null,
+      pending,
+      due: pending ? r.pubDue : null,
+      stuck: stopped ? (r.pubError ?? "Correction refusée.") : null,
     });
   }
   return out;
@@ -739,6 +756,15 @@ export function inPublishWindow(t: Date): Date {
   return parisInstant(day, `${String(PUBLISH_HOURS.from).padStart(2, "0")}:00`);
 }
 
+/**
+ * Avis supprimé chez Google (v0.654.3) : Google répond 404 sur l'avis alors que la fiche répond normalement. L'avis et sa
+ * réponse ne sont plus en ligne : rien à corriger, la réponse sort de la liste « à corriger ».
+ */
+export const REVIEW_GONE =
+  "Avis supprimé chez Google (par son auteur ou par Google) : la réponse n'est plus en ligne, rien à corriger.";
+/** Ancien message d'un 404 (avant v0.654.3) : ne distinguait pas l'avis supprimé de la fiche introuvable. */
+const LEGACY_NOT_FOUND = "Établissement introuvable chez Google ou fiche non vérifiée.";
+
 /** Plafond de lecture des réponses à corriger (au-delà, un nouvel appui reprend la suite). */
 export const BROKEN_MAX = 50_000;
 
@@ -748,9 +774,9 @@ export function correctionProgress(list: Awaited<ReturnType<typeof brokenPublish
   const until = queued.reduce<Date | null>((m, b) => (b.due && (!m || b.due > m) ? b.due : m), null);
   return {
     total: list.length,
-    toSend: list.filter((b) => b.after && !b.pending).length,
+    toSend: list.filter((b) => b.after && !b.pending && !b.stuck).length,
     queued: queued.length,
-    manual: list.filter((b) => !b.after).length,
+    manual: list.filter((b) => !b.pending && (!b.after || b.stuck)).length,
     until,
   };
 }
@@ -776,7 +802,7 @@ export async function correctPublishedReplies(
   )
     throw new AutopublishError("Reliez d'abord la fiche Google de cet établissement (Réglages › Connexions).");
   const all = await brokenPublishedReplies(ctx, e.id, dbx);
-  const list = all.filter((b) => b.after && !b.pending);
+  const list = all.filter((b) => b.after && !b.pending && !b.stuck);
   if (!list.length) throw new AutopublishError("Aucune réponse publiée à corriger.");
   // Toutes en un appui (v0.634.8), à la suite de celles déjà en file : jamais plus de 40 par minute au total.
   const last = correctionProgress(all).until;
@@ -1190,7 +1216,24 @@ async function publishOne(
   }
   try {
     // Jamais d'écrasement : updateReply remplace une réponse existante, on relit donc l'avis chez Google.
-    const g = await googleGetReview(token, review.externalName, f);
+    let g: Record<string, unknown>;
+    try {
+      g = await googleGetReview(token, review.externalName, f);
+    } catch (e) {
+      if (!(e instanceof GoogleError) || e.status !== 404) throw e;
+      // 404 sur l'avis : la fiche répond-elle ? Oui → l'avis a été supprimé chez Google, rien à publier ni à corriger.
+      const location = review.externalName.replace(/\/reviews\/[^/]+$/, "");
+      try {
+        await listReviews(token, location, { since: now }, f);
+      } catch {
+        throw new GoogleError(
+          "Fiche Google introuvable ou non vérifiée : vérifiez la connexion dans Réglages › Connexions.",
+          404,
+        );
+      }
+      await finish("skipped", { lastError: REVIEW_GONE, nextAttemptAt: null });
+      return "skipped";
+    }
     const existing = (g.reviewReply ?? null) as { comment?: unknown; updateTime?: unknown } | null;
     if (
       existing &&

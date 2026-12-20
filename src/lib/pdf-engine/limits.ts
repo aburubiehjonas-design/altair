@@ -1,5 +1,5 @@
 /**
- * ALTAÏR PDF : limites réelles du moteur documentaire (v0.651). Règle pure, sans base ni système.
+ * ALTAÏR PDF : limites réelles du moteur documentaire (v0.664). Règle pure, sans base ni système.
  *
  * Le serveur est partagé (Klencio) : un document lourd ne doit jamais ralentir les autres modules. Chaque traitement
  * passe par une file d'attente (un à la fois par copie du serveur), sur un seul cœur, avec un plafond de mémoire, de

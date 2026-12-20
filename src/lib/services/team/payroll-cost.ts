@@ -3,6 +3,7 @@
  * pointages), des contrats et des paramètres versionnés par établissement (coefficient de charges patronales, seuil
  * d'alerte). Le calcul est fait par le moteur pur `computePayrollEstimate` ; ce n'est ni la paie ni la comptabilité.
  */
+import { mealValueFor } from "@/lib/team/meal-value";
 import { allFor } from "@/lib/db/concurrency";
 import { and, asc, desc, eq, gt, gte, inArray, isNotNull, lte, notInArray } from "drizzle-orm";
 import { cache } from "react";
@@ -323,10 +324,13 @@ async function payrollCostInputsUncached(
   const unvaluedMeals = new Map<string, number>();
   for (const x of shifts) {
     if (!inPeriod(x.date) || !x.validatedAt || x.noShow || !x.meals || x.meals <= 0) continue;
-    const v =
+    // Audit RH 20/12 (lot 4) : au moins 1 minimum garanti par repas (HCR), même si la valeur saisie est ancienne.
+    const v = mealValueFor(
+      x.date,
       params
         .filter((p) => p.establishmentId === x.establishmentId && p.effectiveFrom <= x.date && p.mealValue !== null)
-        .sort((a, b) => (a.effectiveFrom < b.effectiveFrom ? 1 : -1))[0]?.mealValue ?? null;
+        .sort((a, b) => (a.effectiveFrom < b.effectiveFrom ? 1 : -1))[0]?.mealValue ?? null,
+    );
     if (v === null) {
       unvaluedMeals.set(x.establishmentId, (unvaluedMeals.get(x.establishmentId) ?? 0) + x.meals);
       continue;

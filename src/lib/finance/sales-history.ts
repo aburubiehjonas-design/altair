@@ -1,0 +1,211 @@
+/**
+ * Historique mensuel des ventes (v0.657.0) : chiffres du mois tirés des exports « Synthèse » Cashpad, présentés en
+ * `Figure` (source = fichier importé, statut « donnée réelle non validée »). Calculs exacts en décimal :
+ * ticket moyen = CA ÷ tickets, couvert moyen = CA ÷ couverts, évolution = (CA − CA N−1) ÷ CA N−1 × 100.
+ * Une valeur absente reste « Donnée manquante », jamais 0. Ces totaux ne sont jamais ajoutés aux ventes ALTAIR.
+ */
+import { D } from "./decimal";
+import type { Figure } from "./data-status";
+import type { HistoryRow } from "@/lib/imports/cashpad-synthese";
+
+type Row = HistoryRow & { fileName: string };
+
+const monthEnd = (m: string) => {
+  const d = new Date(`${m}T00:00:00Z`);
+  d.setUTCMonth(d.getUTCMonth() + 1, 0);
+  return d.toISOString().slice(0, 10);
+};
+export const previousYear = (m: string) => `${Number(m.slice(0, 4)) - 1}${m.slice(4)}`;
+
+function fig(
+  key: string,
+  label: string,
+  value: D | null,
+  unit: Figure["unit"],
+  month: string,
+  formula: string,
+  files: string[],
+  dp = 2,
+): Figure {
+  return {
+    key,
+    label,
+    value: value === null ? null : value.toFixed(dp),
+    unit,
+    status: value === null ? "missing" : "real_unvalidated",
+    reliability: value === null ? "none" : "medium",
+    formula,
+    sources: files.map((f) => `Export Cashpad importé : ${f}`),
+    period: { from: month, to: monthEnd(month) },
+    lastSyncAt: null,
+    computedAt: new Date().toISOString(),
+    validation: "not_validated",
+    evidence: [],
+    warnings: [],
+    isDemo: false,
+  };
+}
+const dec = (v: string | null | undefined) => (v === null || v === undefined ? null : new D(v));
+const sum = (vs: (string | null)[]) =>
+  vs.some((v) => v !== null) ? vs.reduce((s, v) => (v === null ? s : s.plus(v)), new D(0)) : null;
+const div = (a: D | null, b: D | number | null) => (a === null || b === null || new D(b).isZero() ? null : a.div(b));
+
+export interface MonthSummary {
+  month: string;
+  basis: "HT" | "TTC";
+  revenue: Figure;
+  revenuePrev: Figure;
+  growth: Figure;
+  tickets: Figure;
+  covers: Figure;
+  avgTicket: Figure;
+  avgCover: Figure;
+  vat: Figure;
+  collected: Figure;
+}
+
+/** Montant de CA d'une ligne selon la base de l'export (HT si présent, sinon TTC). */
+const revenueOf = (r: HistoryRow) => r.amountHt ?? r.amountTtc;
+
+/** Un résumé par mois connu, du plus récent au plus ancien. */
+export function monthSummaries(rows: Row[]): MonthSummary[] {
+  const months = [...new Set(rows.map((r) => r.month))].sort().reverse();
+  const byMonth = new Map<string, Row[]>();
+  for (const r of rows) byMonth.set(r.month, [...(byMonth.get(r.month) ?? []), r]);
+  const totalOf = (m: string) => byMonth.get(m)?.find((r) => r.kind === "total") ?? null;
+  return months.map((m) => {
+    const rs = byMonth.get(m) ?? [];
+    const files = [...new Set(rs.map((r) => r.fileName))];
+    const t = totalOf(m);
+    const basis: "HT" | "TTC" = t ? (t.amountHt !== null ? "HT" : "TTC") : "HT";
+    // CA du mois : onglet « Chiffre d'affaire par date », sinon somme des catégories (même base).
+    const revenue = dec(t ? revenueOf(t) : null) ?? sum(rs.filter((r) => r.kind === "category").map(revenueOf));
+    const prevRow = totalOf(previousYear(m));
+    const prev =
+      dec(prevRow ? revenueOf(prevRow) : null) ??
+      sum((byMonth.get(previousYear(m)) ?? []).filter((r) => r.kind === "category").map(revenueOf));
+    const tickets = t?.tickets ?? null,
+      covers = t?.covers ?? null;
+    const vat = sum(rs.filter((r) => r.kind === "vat").map((r) => r.vat));
+    const collected = sum(rs.filter((r) => r.kind === "payment").map((r) => r.amountTtc));
+    const growth = prev === null || revenue === null || prev.isZero() ? null : revenue.minus(prev).div(prev).times(100);
+    return {
+      month: m,
+      basis,
+      revenue: fig("hist_revenue", `CA ${basis}`, revenue, "EUR", m, `CA ${basis} du mois (export Cashpad)`, files),
+      revenuePrev: fig(
+        "hist_revenue_prev",
+        `CA ${basis} N−1`,
+        prev,
+        "EUR",
+        previousYear(m),
+        "Même mois l'année précédente",
+        files,
+      ),
+      growth: fig("hist_growth", "Évolution", growth, "percent", m, "(CA − CA N−1) ÷ CA N−1 × 100", files, 1),
+      tickets: fig(
+        "hist_tickets",
+        "Tickets",
+        tickets === null ? null : new D(tickets),
+        "count",
+        m,
+        "Nombre de tickets (export Cashpad)",
+        files,
+        0,
+      ),
+      covers: fig(
+        "hist_covers",
+        "Couverts",
+        covers === null ? null : new D(covers),
+        "count",
+        m,
+        "Nombre de couverts (export Cashpad)",
+        files,
+        0,
+      ),
+      avgTicket: fig(
+        "hist_avg_ticket",
+        "Ticket moyen",
+        div(revenue, tickets),
+        "EUR",
+        m,
+        `CA ${basis} ÷ tickets`,
+        files,
+      ),
+      avgCover: fig(
+        "hist_avg_cover",
+        "Couvert moyen",
+        div(revenue, covers),
+        "EUR_per_cover",
+        m,
+        `CA ${basis} ÷ couverts`,
+        files,
+      ),
+      vat: fig("hist_vat", "TVA collectée", vat, "EUR", m, "Somme de la TVA des taux (export TVA)", files),
+      collected: fig(
+        "hist_collected",
+        "Encaissé",
+        collected,
+        "EUR",
+        m,
+        "Somme des moyens de paiement (export Règlements)",
+        files,
+      ),
+    };
+  });
+}
+
+export interface DetailLine {
+  label: string;
+  category: string;
+  quantity: Figure;
+  amount: Figure;
+  vat?: Figure;
+  ttc?: Figure;
+}
+
+/** Détail d'un mois : produits (les plus vendus d'abord), catégories, taux de TVA, moyens de paiement. */
+export function monthDetail(rows: Row[], month: string) {
+  const rs = rows.filter((r) => r.month === month);
+  const files = [...new Set(rs.map((r) => r.fileName))];
+  const line = (r: Row, amount: string | null, unitLabel: string): DetailLine => ({
+    label: r.label || r.category,
+    category: r.category,
+    quantity: fig(
+      `hist_qty_${r.kind}`,
+      "Quantité",
+      dec(r.quantity),
+      "count",
+      month,
+      "Quantité vendue (export Cashpad)",
+      files,
+      0,
+    ),
+    amount: fig(`hist_amount_${r.kind}`, unitLabel, dec(amount), "EUR", month, `${unitLabel} (export Cashpad)`, files),
+  });
+  const byAmount = (a: DetailLine, b: DetailLine) =>
+    new D(b.amount.value ?? 0).comparedTo(new D(a.amount.value ?? 0)) || a.label.localeCompare(b.label, "fr");
+  return {
+    products: rs
+      .filter((r) => r.kind === "product")
+      .map((r) => line(r, revenueOf(r), "CA"))
+      .sort(byAmount),
+    categories: rs
+      .filter((r) => r.kind === "category")
+      .map((r) => line(r, revenueOf(r), "CA"))
+      .sort(byAmount),
+    vat: rs
+      .filter((r) => r.kind === "vat")
+      .sort((a, b) => new D(a.label).comparedTo(new D(b.label)))
+      .map((r) => ({
+        ...line(r, r.amountHt, "HT"),
+        label: `${r.label.replace(".", ",")} %`,
+        vat: fig("hist_vat_rate", "TVA", dec(r.vat), "EUR", month, "TVA du taux (export TVA)", files),
+        ttc: fig("hist_ttc_rate", "TTC", dec(r.amountTtc), "EUR", month, "TTC du taux (export TVA)", files),
+      })),
+    payments: rs
+      .filter((r) => r.kind === "payment")
+      .map((r) => line(r, r.amountTtc, "Encaissé"))
+      .sort(byAmount),
+  };
+}

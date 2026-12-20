@@ -1,5 +1,5 @@
 /**
- * ALTAÏR PDF, lot 2 (v0.655) : conversions bureautiques avec LibreOffice (MPL-2.0, programme séparé, accord de Jonas
+ * ALTAÏR PDF, lot 2 (v0.665) : conversions bureautiques avec LibreOffice (MPL-2.0, programme séparé, accord de Jonas
  * du 20/12/2026). Serveur seulement.
  *
  * - Word, Excel, PowerPoint, OpenDocument, RTF, texte et CSV → PDF.

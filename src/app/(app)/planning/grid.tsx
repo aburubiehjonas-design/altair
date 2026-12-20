@@ -22,11 +22,12 @@ import { Hint } from "@/components/ui/hint";
 import { createPortal } from "react-dom";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Check, Copy, MoveRight, Plus, Trash2, Undo2, UtensilsCrossed, X } from "lucide-react";
+import { Check, Copy, MoveRight, Plus, Redo2, Trash2, Undo2, UtensilsCrossed, X } from "lucide-react";
 import { cn } from "@/components/ui/cn";
 import type { ReplacementSuggestion } from "@/lib/team/replacement";
 import { pageZoom } from "@/lib/web/page-zoom";
-import { ABSENCE_KINDS, ABSENCE_PARTS, FREQUENT_ABSENCE_KINDS, SHIFT_TAGS } from "@/lib/team/planning";
+import { ABSENCE_KINDS, ABSENCE_PARTS, FREQUENT_ABSENCE_KINDS, SHIFT_TAGS, parseTypedHours } from "@/lib/team/planning";
+import type { ShiftState } from "@/lib/services/team/planning";
 import {
   dropTemplateDnd,
   moveAbsenceDnd,
@@ -40,6 +41,7 @@ import {
   quickSetAbsence,
   quickValidateShift,
   quickUnvalidateShift,
+  undoShiftsDnd,
   type DndResult,
 } from "./actions";
 import { askConfirm } from "@/components/ui/confirm-dialog";
@@ -74,12 +76,18 @@ type GridCtx = {
   employees: Person[];
   days: Day[];
   publishLabel: string | null;
-  openCreate: (cell: CellInfo) => void;
+  openCreate: (cell: CellInfo | null) => void;
   selecting: boolean;
   setSelecting: (v: boolean) => void;
   selected: Set<string>;
   toggle: (id: string) => void;
   clear: () => void;
+  /** Lot 2 (audit RH 20/12) : Annuler / Rétablir, copier-coller, horaires tapés dans la case. */
+  history: History;
+  copied: string | null;
+  setCopied: (id: string | null) => void;
+  typing: string | null;
+  setTyping: (key: string | null) => void;
 };
 const Ctx = createContext<GridCtx | null>(null);
 const useGrid = () => useContext(Ctx)!;
@@ -94,6 +102,7 @@ export function PlanningGrid({
   employees,
   days,
   publishLabel,
+  undoState = [],
   children,
 }: {
   establishmentId: string;
@@ -104,9 +113,14 @@ export function PlanningGrid({
   employees: Person[];
   days: Day[];
   publishLabel: string | null;
+  /** État des shifts de la semaine (gestionnaires seulement), pour « Annuler ». */
+  undoState?: ShiftState[];
   children: ReactNode;
 }) {
   const [creating, setCreating] = useState<CellInfo | null>(null);
+  const [copied, setCopied] = useState<string | null>(null);
+  const [typing, setTyping] = useState<string | null>(null);
+  const history = useHistory(establishmentId, undoState, canManage);
   const [selecting, setSel] = useState(false);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const toggle = (id: string) =>
@@ -136,15 +150,25 @@ export function PlanningGrid({
     selected,
     toggle,
     clear,
+    history,
+    copied,
+    setCopied,
+    typing,
+    setTyping,
   };
   return (
     <Ctx.Provider value={value}>
       {children}
+      {canManage && <GridKeys />}
       {creating && (
         <CreateDrawer
           key={`${creating.employeeId}|${creating.team}|${creating.date}`}
           cell={creating}
           onClose={() => setCreating(null)}
+          onType={() => {
+            setCreating(null);
+            setTyping(cellKey(creating));
+          }}
         />
       )}
     </Ctx.Provider>
@@ -202,18 +226,19 @@ export function SelectionBar() {
 
 /* ───────── Petit message de retour (en bas à droite, s'efface seul) ───────── */
 
-const toastListeners = new Set<(r: DndResult) => void>();
-function toast(r: DndResult) {
+type ToastMsg = DndResult & { undo?: () => void };
+const toastListeners = new Set<(r: ToastMsg) => void>();
+function toast(r: ToastMsg) {
   for (const l of toastListeners) l(r);
 }
 export function PlanningToast() {
-  const [msg, setMsg] = useState<DndResult | null>(null);
+  const [msg, setMsg] = useState<ToastMsg | null>(null);
   useEffect(() => {
     let t: number | undefined;
-    const l = (r: DndResult) => {
+    const l = (r: ToastMsg) => {
       setMsg(r);
       window.clearTimeout(t);
-      t = window.setTimeout(() => setMsg(null), r.ok ? 1800 : 6000);
+      t = window.setTimeout(() => setMsg(null), r.undo ? 6000 : r.ok ? 1800 : 6000);
     };
     toastListeners.add(l);
     return () => {
@@ -227,25 +252,42 @@ export function PlanningToast() {
       role="status"
       data-planning-toast
       className={cn(
-        "fixed bottom-5 left-1/2 z-50 max-w-md -translate-x-1/2 rounded-xl border bg-surface px-4 py-2.5 text-meta font-medium shadow-pop",
+        "fixed bottom-5 left-1/2 z-50 flex max-w-md -translate-x-1/2 items-center gap-3 rounded-xl border bg-surface px-4 py-2.5 text-meta font-medium shadow-pop",
         msg.ok ? "border-success/30 text-success" : "border-danger/30 text-danger",
       )}
     >
       {msg.message}
+      {msg.undo && (
+        <button
+          type="button"
+          data-toast-undo
+          onClick={() => {
+            msg.undo?.();
+            setMsg(null);
+          }}
+          className="font-semibold text-accent underline-offset-2 hover:underline"
+        >
+          Annuler
+        </button>
+      )}
     </p>
   );
 }
 
 function useRun() {
   const [pending, start] = useTransition();
-  const run = (p: Promise<DndResult>, after?: (r: DndResult) => void) =>
+  const h = useContext(Ctx)?.history;
+  const run = (p: Promise<DndResult>, after?: (r: DndResult) => void) => {
+    const token = h?.arm();
     start(async () => {
       const r = await p;
       toast(r);
+      if (token) h?.settle(token, r);
       // v0.572 : plus de router.refresh() ici — l'action appelle déjà revalidatePath("/planning"), dont la réponse
       // apporte la page à jour ; le rafraîchissement en plus recalculait tout le planning une deuxième fois.
       after?.(r);
     });
+  };
   return { pending, run };
 }
 
@@ -444,7 +486,7 @@ export function GridCell({
   // « move » / « copy » = case coupée en deux (gauche Déplacer, droite Dupliquer) pour un shift ou une absence.
   const [over, setOver] = useState<null | "drop" | "move" | "copy">(null);
   const { pending, run } = useRun();
-  const key = `${cell.employeeId ?? `equipe:${cell.team}`}|${cell.date}`;
+  const key = cellKey(cell);
   const accepts = (t: DataTransfer) =>
     t.types.includes(SHIFT_MIME) ||
     t.types.includes(TEMPLATE_MIME) ||
@@ -452,8 +494,18 @@ export function GridCell({
   const canEdit = g.canManage && !disabled && !g.selecting;
   return (
     <td
+      onMouseEnter={() => canEdit && (hover.cell = cell)}
+      onMouseLeave={() => hover.cell === cell && (hover.cell = null)}
+      onDoubleClick={(e) => {
+        // Fond de la case ou son « + » : pas un shift, une absence ni un champ déjà ouvert.
+        const t = e.target as HTMLElement;
+        if (canEdit && !t.closest("[data-shift-id], [data-absence], [data-type-hours], a, input, [data-paste]")) {
+          g.openCreate(null);
+          g.setTyping(key);
+        }
+      }}
       className={cn(
-        "relative align-top",
+        "group/cell relative align-top",
         className,
         over === "drop" && "outline-2 -outline-offset-2 outline-dashed outline-accent",
         (over === "move" || over === "copy") && "isolate",
@@ -518,6 +570,7 @@ export function GridCell({
       }}
     >
       {(over === "move" || over === "copy") && <DropHalves active={over} />}
+      {canEdit && g.typing === key && <TypeHours cell={cell} onDone={() => g.setTyping(null)} />}
       <div data-cell-bg className={cn("flex flex-col gap-1", compact ? "min-h-[22px]" : "min-h-[52px]")}>
         {children}
         {canEdit && (
@@ -531,6 +584,17 @@ export function GridCell({
             }
             className="pl-add"
           />
+        )}
+        {canEdit && g.copied && (
+          <button
+            type="button"
+            data-paste
+            disabled={pending}
+            onClick={() => pasteShift(g, run, cell)}
+            className="hidden self-start rounded-md border border-accent/40 bg-surface px-1.5 text-xs font-medium text-accent group-hover/cell:inline-flex"
+          >
+            Coller
+          </button>
         )}
       </div>
     </td>
@@ -591,7 +655,7 @@ function DropHalves({ active }: { active: "move" | "copy" }) {
 
 /* ───────── Volet « Créer un shift / Créer une absence » (bouton + d'une case) ───────── */
 
-function CreateDrawer({ cell, onClose }: { cell: CellInfo; onClose: () => void }) {
+function CreateDrawer({ cell, onClose, onType }: { cell: CellInfo; onClose: () => void; onType: () => void }) {
   const g = useGrid();
   const [tab, setTab] = useState<"shift" | "absence">("shift");
   useEffect(() => {
@@ -603,7 +667,13 @@ function CreateDrawer({ cell, onClose }: { cell: CellInfo; onClose: () => void }
   }, [onClose]);
   return createPortal(
     <div className="fixed inset-0 z-40" data-create-drawer>
-      <button type="button" aria-label="Fermer" className="absolute inset-0 bg-fg/10" onClick={onClose} />
+      {/* Double-clic sur la case : le 1er clic ouvre ce volet, le 2e tombe sur ce fond → saisie des horaires dans la case. */}
+      <button
+        type="button"
+        aria-label="Fermer"
+        className="absolute inset-0 bg-fg/10"
+        onClick={(e) => (e.detail >= 2 ? onType() : onClose())}
+      />
       <aside
         role="dialog"
         aria-label={tab === "shift" ? "Créer un shift" : "Créer une absence"}
@@ -1279,7 +1349,10 @@ export function ShiftCard({
         tabIndex={g.canManage ? 0 : undefined}
         draggable={draggable && !edge.active}
         data-shift-id={shift.id}
+        data-copied={g.copied === shift.id || undefined}
         title={shift.title}
+        onMouseEnter={() => (hover.shift = shift.id)}
+        onMouseLeave={() => hover.shift === shift.id && (hover.shift = null)}
         onClick={(e) => {
           if (edge.consumeClick()) return;
           if (g.canManage) setOpen(e.currentTarget);
@@ -1306,6 +1379,7 @@ export function ShiftCard({
           "relative",
           draggable && "pl-drag",
           g.canManage && "pl-hover",
+          g.copied === shift.id && "outline-2 outline-offset-2 outline-dashed outline-accent",
           edge.preview && "ring-2 ring-accent",
           edge.pending && "opacity-60",
         )}
@@ -1556,6 +1630,19 @@ function ShiftPopover({ shift, anchor, onClose }: { shift: ShiftView; anchor: HT
               <Undo2 aria-hidden className="inline h-4 w-4 -mt-0.5 shrink-0" /> Dévalider
             </button>
           )}
+          <button
+            type="button"
+            data-quick-copy
+            title="Copier ce shift, puis Ctrl+V (ou « Coller ») sur une autre case"
+            onClick={() => {
+              g.setCopied(shift.id);
+              toast({ ok: true, message: "Shift copié : « Coller » sur une case, ou Ctrl+V au survol." });
+              onClose();
+            }}
+            className={btnGhost}
+          >
+            <Copy aria-hidden className="inline h-4 w-4 -mt-0.5 shrink-0" /> Copier
+          </button>
           <button
             type="button"
             disabled={pending}
@@ -1995,5 +2082,276 @@ export function WeekPicker({
         className="pointer-events-none absolute inset-0 h-full w-full opacity-0"
       />
     </span>
+  );
+}
+
+/* ───────── Planning comme un tableur (audit RH du 20/12, lot 2, maquette validée par Jonas le 20/12) ───────── */
+
+const cellKey = (c: { employeeId: string | null; team: string; date: string }) =>
+  `${c.employeeId ?? `equipe:${c.team}`}|${c.date}`;
+
+/** Shift et case sous la souris : cible de Ctrl+C / Ctrl+V. */
+const hover: { shift: string | null; cell: CellInfo | null } = { shift: null, cell: null };
+
+type UndoEntry = { before: ShiftState[]; after: ShiftState[] };
+type Armed = { before: Map<string, ShiftState>; message: string | null; entry: UndoEntry | null; until: number };
+type History = {
+  arm: () => Armed | null;
+  settle: (a: Armed, r: DndResult) => void;
+  undo: () => void;
+  redo: () => void;
+  canUndo: boolean;
+  canRedo: boolean;
+  pending: boolean;
+};
+
+/** Shifts changés entre deux états de la semaine : ceux d'avant (modifiés ou supprimés) et d'après (modifiés ou créés). */
+function diffStates(a: Map<string, ShiftState>, b: Map<string, ShiftState>): UndoEntry | null {
+  const before: ShiftState[] = [],
+    after: ShiftState[] = [];
+  for (const [id, x] of a) {
+    const y = b.get(id);
+    if (!y) before.push(x);
+    else if (JSON.stringify(x) !== JSON.stringify(y)) {
+      before.push(x);
+      after.push(y);
+    }
+  }
+  for (const [id, y] of b) if (!a.has(id)) after.push(y);
+  return before.length || after.length ? { before, after } : null;
+}
+
+/**
+ * Mémoire des changements de la grille : chaque action (glisser, fenêtre rapide, coller, supprimer…) compare l'état
+ * des shifts de la semaine avant et après ; « Annuler » remet l'état d'avant, « Rétablir » celui d'après. Les absences
+ * ne sont pas concernées. 50 changements au plus ; tout passe par le serveur, avec les contrôles habituels.
+ */
+function useHistory(establishmentId: string, state: ShiftState[], enabled: boolean): History {
+  // Photo de la semaine affichée, mise à jour après chaque rendu venu du serveur (lue seulement dans les événements).
+  const now = useRef(new Map<string, ShiftState>());
+  const armed = useRef<Armed | null>(null);
+  // Mémoire propre à l'établissement affiché : changer d'établissement repart d'une mémoire vide.
+  const [mem, setMem] = useState<{ est: string; undo: UndoEntry[]; redo: UndoEntry[] }>({
+    est: establishmentId,
+    undo: [],
+    redo: [],
+  });
+  const undoS = mem.est === establishmentId ? mem.undo : [];
+  const redoS = mem.est === establishmentId ? mem.redo : [];
+  const setUndoS = (f: (u: UndoEntry[]) => UndoEntry[]) =>
+    setMem((m) => ({
+      est: establishmentId,
+      undo: f(m.est === establishmentId ? m.undo : []),
+      redo: m.est === establishmentId ? m.redo : [],
+    }));
+  const setRedoS = (f: (u: UndoEntry[]) => UndoEntry[]) =>
+    setMem((m) => ({
+      est: establishmentId,
+      undo: m.est === establishmentId ? m.undo : [],
+      redo: f(m.est === establishmentId ? m.redo : []),
+    }));
+  const stacks = useRef({ undo: undoS, redo: redoS });
+  useLayoutEffect(() => {
+    stacks.current = { undo: undoS, redo: redoS };
+  });
+  const [pending, start] = useTransition();
+  const busy = useRef(false);
+
+  const apply = (redo: boolean) => {
+    const list = redo ? stacks.current.redo : stacks.current.undo;
+    const e = list[list.length - 1];
+    if (!e || busy.current) return;
+    busy.current = true;
+    armed.current = null;
+    const put = redo ? e.after : e.before;
+    const keep = new Set(put.map((x) => x.id));
+    const remove = (redo ? e.before : e.after).filter((x) => !keep.has(x.id)).map((x) => x.id);
+    start(async () => {
+      const r = await undoShiftsDnd({ establishmentId, put, remove, redo });
+      busy.current = false;
+      toast(r);
+      if (!r.ok) return;
+      if (redo) {
+        setRedoS((s) => s.filter((x) => x !== e));
+        setUndoS((u) => [...u, e]);
+      } else {
+        setUndoS((u) => u.filter((x) => x !== e));
+        setRedoS((s) => [...s, e]);
+      }
+    });
+  };
+  const offer = (a: Armed) => {
+    if (!a.entry || !a.message) return;
+    toast({ ok: true, message: a.message, undo: () => apply(false) });
+    if (armed.current === a) armed.current = null;
+  };
+
+  useEffect(() => {
+    const next = new Map(state.map((x) => [x.id, x]));
+    now.current = next;
+    const a = armed.current;
+    if (!a || a.entry) return;
+    if (Date.now() > a.until) {
+      armed.current = null;
+      return;
+    }
+    const e = diffStates(a.before, next);
+    if (!e) return;
+    a.entry = e;
+    setUndoS((u) => [...u.slice(-49), e]);
+    setRedoS(() => []);
+    offer(a);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- seule la nouvelle photo de la semaine déclenche la comparaison
+  }, [state]);
+
+  return {
+    arm: () => {
+      if (!enabled) return null;
+      armed.current = { before: now.current, message: null, entry: null, until: Number.POSITIVE_INFINITY };
+      return armed.current;
+    },
+    settle: (a, r) => {
+      if (armed.current !== a && !a.entry) return;
+      if (!r.ok) {
+        if (armed.current === a) armed.current = null;
+        return;
+      }
+      a.message = r.message;
+      a.until = Date.now() + 5000;
+      offer(a);
+    },
+    undo: () => apply(false),
+    redo: () => apply(true),
+    canUndo: undoS.length > 0,
+    canRedo: redoS.length > 0,
+    pending,
+  };
+}
+
+function pasteShift(g: GridCtx, run: ReturnType<typeof useRun>["run"], cell: CellInfo) {
+  if (!g.copied) return;
+  run(moveShiftDnd({ id: g.copied, employeeId: cell.employeeId, team: cell.team, date: cell.date, copy: true }));
+}
+
+/** Raccourcis de la grille (sans encadré d'aide, choix de Jonas) : Ctrl+Z, Ctrl+Y, Ctrl+C / Ctrl+V au survol, Échap. */
+function GridKeys() {
+  const g = useGrid();
+  const { run } = useRun();
+  const ref = useRef({ g, run });
+  useLayoutEffect(() => {
+    ref.current = { g, run };
+  });
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const t = e.target as HTMLElement | null;
+      if (t?.closest("input, textarea, select, [contenteditable='true']")) return;
+      if (document.querySelector("[data-create-drawer], [role='dialog']")) return;
+      const { g, run } = ref.current;
+      const mod = e.ctrlKey || e.metaKey;
+      const k = e.key.toLowerCase();
+      if (mod && k === "z" && !e.shiftKey) {
+        e.preventDefault();
+        g.history.undo();
+      } else if (mod && (k === "y" || (k === "z" && e.shiftKey))) {
+        e.preventDefault();
+        g.history.redo();
+      } else if (mod && k === "c" && hover.shift && !window.getSelection()?.toString()) {
+        e.preventDefault();
+        g.setCopied(hover.shift);
+        toast({ ok: true, message: "Shift copié : Ctrl+V sur une case, ou « Coller »." });
+      } else if (mod && k === "v" && g.copied && hover.cell) {
+        e.preventDefault();
+        pasteShift(g, run, hover.cell);
+      } else if (k === "escape" && g.copied) g.setCopied(null);
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, []);
+  return null;
+}
+
+/** Boutons « Annuler » et « Rétablir » de la barre du planning (Ctrl+Z et Ctrl+Y font la même chose). */
+export function UndoButtons() {
+  const g = useGrid();
+  if (!g.canManage) return null;
+  const cls =
+    "inline-flex h-9 items-center gap-1.5 rounded-btn border border-border bg-surface px-3 text-meta font-medium text-fg shadow-xs hover:bg-surface-2 disabled:cursor-not-allowed disabled:opacity-50";
+  return (
+    <>
+      <button
+        type="button"
+        data-undo
+        disabled={!g.history.canUndo || g.history.pending}
+        onClick={g.history.undo}
+        title="Annuler le dernier changement (Ctrl+Z)"
+        className={cls}
+      >
+        <Undo2 aria-hidden className="h-4 w-4" /> Annuler
+      </button>
+      <button
+        type="button"
+        data-redo
+        disabled={!g.history.canRedo || g.history.pending}
+        onClick={g.history.redo}
+        title="Rétablir le changement annulé (Ctrl+Y)"
+        className={cls}
+      >
+        <Redo2 aria-hidden className="h-4 w-4" /> Rétablir
+      </button>
+    </>
+  );
+}
+
+/** Saisie des horaires directement dans la case (double-clic) : « 9h30-14h30 » puis Entrée ; Échap annule. */
+function TypeHours({ cell, onDone }: { cell: CellInfo; onDone: () => void }) {
+  const g = useGrid();
+  const { pending, run } = useRun();
+  const [v, setV] = useState("");
+  const [bad, setBad] = useState(false);
+  return (
+    <div className="absolute inset-x-1 top-1 z-30" data-type-hours>
+      <input
+        autoFocus
+        value={v}
+        disabled={pending}
+        onChange={(e) => {
+          setV(e.target.value);
+          setBad(false);
+        }}
+        onBlur={() => !v.trim() && onDone()}
+        onKeyDown={(e) => {
+          if (e.key === "Escape") {
+            e.preventDefault();
+            onDone();
+          } else if (e.key === "Enter") {
+            e.preventDefault();
+            const h = parseTypedHours(v);
+            if (!h) return setBad(true);
+            run(
+              quickSaveShift({
+                establishmentId: g.establishmentId,
+                employeeId: cell.employeeId,
+                team: cell.employeeId ? null : cell.team,
+                date: cell.date,
+                ...h,
+                breakMinutes: "",
+                tag: "",
+              }),
+              (r) => r.ok && onDone(),
+            );
+          }
+        }}
+        placeholder="9h30-14h30"
+        aria-label={`Horaires ${cell.employeeName ? `de ${cell.employeeName}` : `à pourvoir en ${cell.team}`} le ${cell.dateLabel}`}
+        aria-invalid={bad || undefined}
+        className={cn(
+          "num w-full rounded-lg border-2 bg-surface px-2 py-1.5 text-sm font-semibold text-fg shadow-pop outline-none",
+          bad ? "border-danger" : "border-accent",
+        )}
+      />
+      <span className="mt-1 block whitespace-nowrap rounded-md bg-fg px-2 py-1 text-xs text-bg shadow-pop">
+        {bad ? "Exemple : 9h30-14h30 ou 18-23" : "Tapez les horaires, Entrée pour valider"}
+      </span>
+    </div>
   );
 }

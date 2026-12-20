@@ -9,6 +9,9 @@ import { Card, CardTitle, EmptyState, Input, Label, tableClass } from "@/compone
 import { loadScope } from "../../scope-data";
 import { RhShell, pickEstablishment } from "../rh-shell";
 import { uploadPayslipBatchAction } from "./actions";
+import { payslipControl } from "@/lib/services/team/payslip-check";
+import { fmtCheck } from "@/lib/team/payslip-check";
+import { cn } from "@/components/ui/cn";
 
 export const metadata: Metadata = { title: "RH · Bulletins de paie" };
 
@@ -23,6 +26,20 @@ const frDateTime = (d: Date) =>
     })
     .replace(" ", " à ");
 const STATUS: Record<string, string> = { a_verifier: "À vérifier", distribue: "Distribué", annule: "Annulé" };
+// Contrôle des bulletins (v0.656) : résultat du rapprochement avec les variables envoyées.
+const VERDICT = {
+  a_verifier: { label: "À vérifier", cls: "bg-wait-soft-2 text-wait-ink" },
+  illisible: { label: "Illisible (scan)", cls: "bg-surface-2 text-muted" },
+  manquant: { label: "Bulletin manquant", cls: "bg-ko-softer text-ko" },
+  sans_variables: { label: "Pas dans les variables", cls: "bg-navy-mist text-navy-2" },
+  conforme: { label: "Conforme", cls: "bg-ok-soft text-ok" },
+} as const;
+const ITEM_STATUS = {
+  ecart: "différent",
+  absent: "absent du bulletin",
+  en_plus: "pas dans les variables",
+  ok: "identique",
+};
 
 /**
  * RH › Bulletins de paie (v0.400) : le PDF du cabinet déposé une seule fois, découpé par salarié ; suivi du mois
@@ -40,9 +57,10 @@ export default async function RhPayslipsPage({
   if (!est) return <EmptyState title="Aucun établissement" />;
   const today = todayParis();
   const month = typeof sp.mois === "string" && /^\d{4}-(0[1-9]|1[0-2])$/.test(sp.mois) ? sp.mois : previousMonth(today);
-  const [batches, status] = await Promise.all([
+  const [batches, status, control] = await Promise.all([
     listPayslipBatches(s.ctx, est.id),
     payslipMonthStatus(s.ctx, est.id, month),
+    payslipControl(s.ctx, est.id, month),
   ]);
   const missing = status.filter((r) => !r.slips).length;
   const pending = batches.filter((b) => b.status === "a_verifier");
@@ -168,6 +186,93 @@ export default async function RhPayslipsPage({
           )}
         </Card>
       </div>
+      <Card className="mt-4" data-payslip-control>
+        <CardTitle
+          hint={
+            control.sent
+              ? `Comparés aux variables envoyées (version ${control.sent.version}) : ${control.counts.conforme} conforme${control.counts.conforme > 1 ? "s" : ""}, ${control.counts.aVerifier} à vérifier`
+              : undefined
+          }
+        >
+          Contrôle des bulletins de {monthLabel(month)}
+        </CardTitle>
+        {!control.sent ? (
+          <p className="text-sm text-muted">
+            Variables de {monthLabel(month)} pas encore envoyées à la comptable : rien à comparer.{" "}
+            <Link className="font-semibold text-accent underline" href={`/rh/fin-de-mois?e=${est.id}&mois=${month}`}>
+              Fin de mois
+            </Link>
+          </p>
+        ) : !control.rows.length ? (
+          <p className="text-sm text-muted">Aucun salarié dans les variables envoyées.</p>
+        ) : (
+          <>
+            <div className="overflow-x-auto">
+              <table className={tableClass}>
+                <thead>
+                  <tr>
+                    <th>Salarié</th>
+                    <th>Résultat</th>
+                    <th>Points contrôlés</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {control.rows.map((r) => (
+                    <tr key={r.employeeId} data-control-row={r.name} data-verdict={r.verdict}>
+                      <td>
+                        <Link
+                          href={`/equipe/${r.employeeId}?onglet=documents`}
+                          className="font-semibold hover:underline"
+                        >
+                          {r.name}
+                        </Link>
+                      </td>
+                      <td>
+                        <span
+                          className={cn(
+                            "inline-flex rounded-full px-2 py-0.5 text-xs font-semibold",
+                            VERDICT[r.verdict].cls,
+                          )}
+                        >
+                          {VERDICT[r.verdict].label}
+                        </span>
+                      </td>
+                      <td className="text-sm">
+                        {!r.items.length ? (
+                          <span className="text-muted">
+                            {r.verdict === "illisible"
+                              ? "Aucun texte dans le PDF : à comparer à l'œil."
+                              : r.verdict === "manquant"
+                                ? "À déposer ci-dessus."
+                                : "—"}
+                          </span>
+                        ) : (
+                          <ul className="space-y-0.5">
+                            {r.items.map((i) => (
+                              <li
+                                key={i.key}
+                                className={i.status === "ok" ? "text-muted" : "font-semibold text-wait-ink"}
+                              >
+                                {i.status === "ok" ? "✓ " : ""}
+                                {i.label} : envoyé {fmtCheck(i.sent, i.unit)}, bulletin {fmtCheck(i.read, i.unit)}
+                                {i.status !== "ok" ? ` (${ITEM_STATUS[i.status]})` : ""}
+                              </li>
+                            ))}
+                          </ul>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <p className="mt-2 text-xs text-muted">
+              Lu dans le texte des PDF : repas, transport, acompte, primes, heures sup. et complémentaires. ALTAIR ne
+              corrige rien : un écart se règle avec la comptable.
+            </p>
+          </>
+        )}
+      </Card>
       <Card className="mt-4">
         <CardTitle>Derniers dépôts</CardTitle>
         {!batches.length ? (

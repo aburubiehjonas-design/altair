@@ -1,5 +1,5 @@
 /**
- * ALTAÏR PDF (v0.651) : règles pures du moteur documentaire (sans programme externe). Les outils eux-mêmes sont testés
+ * ALTAÏR PDF (v0.664) : règles pures du moteur documentaire (sans programme externe). Les outils eux-mêmes sont testés
  * sur les vrais moteurs dans tests/pdf-engine/ (`pnpm test:pdf`, tâche CI « moteur PDF »).
  */
 import { zipSync } from "fflate";
@@ -227,7 +227,7 @@ describe("format réel des fichiers (jamais l'extension)", () => {
   });
 });
 
-describe("bureautique : format réel et contrôle (v0.655)", () => {
+describe("bureautique : format réel et contrôle (v0.665)", () => {
   const enc = (s: string) => new TextEncoder().encode(s);
   it("reconnaît Word, Excel, PowerPoint, OpenDocument d'après le contenu de l'archive", () => {
     const word = zipSync({ "[Content_Types].xml": enc("<x/>"), "word/document.xml": enc("<w/>") });

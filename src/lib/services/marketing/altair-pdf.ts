@@ -1,5 +1,5 @@
 /**
- * ALTAÏR PDF (Marketing, v0.651) : service du studio documentaire. Le moteur (`src/lib/pdf-engine`) est commun à tous les
+ * ALTAÏR PDF (Marketing, v0.664) : service du studio documentaire. Le moteur (`src/lib/pdf-engine`) est commun à tous les
  * modules ; ce service ajoute les droits Marketing, le journal et le rangement dans Mes fichiers.
  *
  * Droits : `marketing.view` pour utiliser les outils (les fichiers traités sont ceux que l'utilisateur dépose lui-même),

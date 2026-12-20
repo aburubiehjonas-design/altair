@@ -1,5 +1,5 @@
 /**
- * ALTAÏR PDF : contrôle qualité automatique de CHAQUE fichier produit, avant de le proposer au téléchargement (v0.651).
+ * ALTAÏR PDF : contrôle qualité automatique de CHAQUE fichier produit, avant de le proposer au téléchargement (v0.664).
  * Exigence non négociable du porteur : « je préfère un échec clairement expliqué à un document incorrect présenté comme
  * réussi ». Un contrôle en échec bloque le téléchargement ; un avertissement est montré à côté du fichier.
  *

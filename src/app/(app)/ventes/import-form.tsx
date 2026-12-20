@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 import { checkFileSize } from "@/lib/web/file-size";
 import { useActionState } from "react";
 import { importSalesAction, type ImportState, type MappingStep } from "./actions";
@@ -34,13 +35,13 @@ export function ImportForm({
         </div>
         <div>
           <Label htmlFor="file" required>
-            Fichier CSV (5 Mo max.)
+            Fichier Excel ou CSV (5 Mo max.)
           </Label>
           <Input
             id="file"
             name="file"
             type="file"
-            accept=".csv,text/csv,.txt"
+            accept=".xlsx,.csv,text/csv,.txt,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
             required
             onChange={(e) => checkFileSize(e.currentTarget)}
             className="cursor-pointer border-dashed border-border-strong py-1.5 text-meta text-muted hover:border-accent file:mr-3 file:cursor-pointer file:rounded-lg file:border-0 file:bg-surface-2 file:px-3 file:py-1 file:text-xs file:font-semibold file:text-fg"
@@ -80,6 +81,14 @@ export function ImportForm({
                 ))}
               </ul>
             )}
+          </Alert>
+        )}
+        {state.status === "history" && (
+          <Alert tone="success" title={`Historique mis à jour depuis ${state.fileName}`}>
+            <p data-history-import>{state.message}</p>
+            <Link href={`/ventes/historique?e=${state.establishmentId}`} className="mt-1 inline-block font-semibold">
+              Voir l'historique mensuel
+            </Link>
           </Alert>
         )}
         {state.status === "mapping" && state.errors.length > 0 && (

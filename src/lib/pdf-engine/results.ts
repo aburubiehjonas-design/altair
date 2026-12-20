@@ -1,5 +1,5 @@
 /**
- * ALTAÏR PDF : fichiers produits en attente de téléchargement (v0.651). Serveur seulement.
+ * ALTAÏR PDF : fichiers produits en attente de téléchargement (v0.664). Serveur seulement.
  *
  * Seuls les fichiers dont le contrôle qualité n'est pas en échec sont gardés. Ils vivent dans le dossier temporaire du
  * serveur, au nom de l'organisation et de l'utilisateur, 30 minutes au plus, puis sont effacés : ALTAÏR ne conserve

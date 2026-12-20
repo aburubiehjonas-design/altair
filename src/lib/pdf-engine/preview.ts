@@ -1,5 +1,5 @@
 /**
- * ALTAÏR PDF : miniatures des pages pour l'ordre par glisser-déposer (v0.651). Serveur seulement.
+ * ALTAÏR PDF : miniatures des pages pour l'ordre par glisser-déposer (v0.664). Serveur seulement.
  * Rendu réel par Poppler (JPEG, 140 px de haut), 300 pages au plus ; rien n'est gardé sur le serveur.
  */
 import { readFile } from "node:fs/promises";

@@ -1,5 +1,5 @@
 /**
- * ALTAÏR PDF : vérification mathématique d'un document financier lu (facture, ticket, bon de livraison), v0.651.
+ * ALTAÏR PDF : vérification mathématique d'un document financier lu (facture, ticket, bon de livraison), v0.664.
  * Règle pure, sans base ni moteur : calcul exact en décimal (`toDecimal`, jamais de flottant JavaScript).
  *
  * Contrôles : quantité × prix unitaire = montant de ligne (remise en % comprise), somme des lignes = total HT, HT + TVA =
