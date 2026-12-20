@@ -20,7 +20,7 @@ export default async function NotificationsPage() {
           un point bleu pour les nouvelles ; « Tout supprimer » rejoint l'en-tête. */}
       <PageHeader
         title="Notifications"
-        description="Planning, absences, alertes, réservations, avis. Réglez-les dans Réglages › Mon compte › Mes notifications."
+        description="Planning, absences, alertes, réservations, avis, idées. Réglez-les dans Réglages › Mon compte › Mes notifications."
         actions={
           list.length > 0 && (
             <ActionForm
@@ -34,7 +34,9 @@ export default async function NotificationsPage() {
         }
       />
       {!list.length ? (
-        <EmptyState title="Aucune notification" />
+        <EmptyState title="Aucune notification">
+          Vous serez prévenu ici dès qu&apos;un module a quelque chose à vous signaler.
+        </EmptyState>
       ) : (
         <ul className="divide-y divide-border overflow-hidden rounded-[var(--radius-card)] border border-border bg-surface">
           {list.map((n) => {

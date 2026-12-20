@@ -54,27 +54,44 @@ export default async function AdminPage({
       )}
       {ests.length === 0 && canManage && (
         <div data-no-establishment>
-          <Alert tone="info" title="Aucun établissement : créez-en un pour rouvrir les modules." />
+          <Alert tone="info" title="Votre compte n'a plus aucun établissement.">
+            Créez une société (si besoin) puis un établissement ci-dessous : les modules d&apos;ALTAIR se rouvriront dès
+            qu&apos;il existera.
+          </Alert>
         </div>
       )}
       <SettingsGroup title="Restaurants" icon={Store} tone="reglages" data-establishments>
         {ests.length === 0 && <p className="px-4 py-4 text-sm text-muted">Aucun établissement</p>}
         {ests.map(({ e, companyName }) => {
           const needs = contractNeeds.get(e.id) ?? [];
-          const where = [e.city, companyName].filter(Boolean).join(" · ");
+          const address = [e.addressLine, e.postalCode, e.city].filter(Boolean).join(", ") || "Adresse non renseignée";
+          const where = (
+            <>
+              <span className="block truncate">
+                {address} · {companyName} <span className="capitalize">· {e.kind}</span>
+              </span>
+              <span className="num block truncate">
+                SIRET {e.siret ?? "non renseigné"} · APE {e.apeCode ?? "non renseigné"} ·{" "}
+                {e.idcc ? `IDCC ${e.idcc}` : "convention non renseignée"}
+              </span>
+              {needs.length > 0 && (
+                <span className="block whitespace-normal text-wait-deep">
+                  Pour remplir les contrats, il manque : {needs.join(", ")}.
+                </span>
+              )}
+            </>
+          );
           const value = needs.length ? (
             <span className="inline-flex items-center gap-1.5 text-wait-deep" data-contract-needs={e.name}>
               <span aria-hidden className="h-1.5 w-1.5 rounded-full bg-wait" />À compléter
             </span>
-          ) : (
-            e.siret && <span className="num">SIRET {e.siret}</span>
-          );
+          ) : null;
           return canManage ? (
             <SettingsLink
               key={e.id}
               href={`/administration/etablissements/${e.id}${needs.length ? "?onglet=employeur" : ""}`}
               label={e.name}
-              hint={where || "Adresse non renseignée"}
+              hint={where}
               value={value}
               data-edit-establishment={e.name}
             />
@@ -82,7 +99,7 @@ export default async function AdminPage({
             <div key={e.id} className="flex min-h-[52px] items-center gap-3 px-4 py-2">
               <span className="min-w-0 flex-1">
                 <span className="block text-body font-medium text-fg">{e.name}</span>
-                <span className="block truncate text-meta text-muted">{where}</span>
+                <span className="block text-meta text-muted">{where}</span>
               </span>
             </div>
           );
@@ -153,6 +170,9 @@ export default async function AdminPage({
               {/* RG-10 : suppression à part, en bas de la fiche de la société. */}
               {mayDelete && (
                 <div className="mt-4 border-t border-border pt-3" data-danger-zone>
+                  <p className="mb-1 text-meta text-muted">
+                    Supprimer la société efface aussi ses établissements et toutes leurs données.
+                  </p>
                   <Link
                     href={`/administration/societes/${c.id}/supprimer`}
                     className="text-meta font-semibold text-danger hover:underline"

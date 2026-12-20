@@ -181,8 +181,8 @@ export function SignupForm({ stamp }: { stamp: string }) {
           lookup={signupSiretAction}
           fill={FILL}
           onFacts={onFacts}
-          hint="La fiche de la société se remplit toute seule. Sans SIRET, remplissez les cases à la main."
-          footnote="Relisez les cases remplies : tout reste modifiable."
+          hint="Société, dirigeant, adresse, code APE et convention collective se remplissent tout seuls depuis l'annuaire public des entreprises. Sans SIRET, remplissez les cases à la main."
+          footnote="Relisez les cases remplies : tout reste modifiable. L'annuaire ne publie ni l'e-mail ni le téléphone de la société."
         />
       </fieldset>
 
@@ -300,6 +300,9 @@ export function SignupForm({ stamp }: { stamp: string }) {
       <Button type="submit" className="h-11 w-full pointer-coarse:h-12" disabled={pending}>
         {pending ? "Création du compte…" : "Créer mon compte"}
       </Button>
+      <p className="text-center text-xs text-muted">
+        Vos modules (HACCP, RH &amp; Planning, Achats, Marketing, Finance) se choisissent à la première connexion.
+      </p>
       <p className="text-center text-sm text-muted">
         Déjà un compte ?{" "}
         <Link href="/login" className="text-accent hover:underline">

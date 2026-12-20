@@ -85,11 +85,7 @@ export default async function TeamPage({
             <Download className="h-4 w-4" aria-hidden /> Registre Unique du Personnel
           </a>
           {canManage && (
-            <Link
-              href="/equipe/importer"
-              className={buttonClass("secondary", "md")}
-              data-team-import-link
-            >
+            <Link href="/equipe/importer" className={buttonClass("secondary", "md")} data-team-import-link>
               <Upload className="h-4 w-4" aria-hidden /> Importer
             </Link>
           )}
@@ -220,7 +216,10 @@ export default async function TeamPage({
       ) : (
         <>
           {/* Téléphone (UX-25) : une carte par salarié ; le tableau reste à l'ordinateur. */}
-          <ul className="divide-y divide-border overflow-hidden rounded-[var(--radius-card)] border border-border bg-surface md:hidden" data-team-cards>
+          <ul
+            className="divide-y divide-border overflow-hidden rounded-[var(--radius-card)] border border-border bg-surface md:hidden"
+            data-team-cards
+          >
             {rows.map(({ employee: e, establishmentName }) => {
               const r = roleOf(e.userId);
               const account = e.userId ? accounts.get(e.userId) : undefined;
@@ -244,7 +243,7 @@ export default async function TeamPage({
                       <span className="block truncate text-meta text-muted">
                         {establishmentName}
                         {e.team ? ` / ${e.team}` : ""} · {r ? ROLE_LABEL[r] : "Sans accès"}
-                        {account && !account.accepted ? " · invitation envoyée" : ""}
+                        {account ? (account.accepted ? " · invitation acceptée" : " · invitation envoyée") : ""}
                       </span>
                     </span>
                   </Link>

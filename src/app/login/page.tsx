@@ -45,6 +45,16 @@ export default async function LoginPage({
             </p>
           )}
           {!storeApp && (
+            <p>
+              <Link href="/decouvrir" className="text-muted hover:text-fg">
+                ← Retour au site ALTAIR
+              </Link>
+            </p>
+          )}
+          <p className="text-xs text-muted">
+            Connexion protégée : alerte à chaque connexion depuis un nouvel appareil.
+          </p>
+          {!storeApp && (
             <p className="text-xs text-muted">
               <Link href="/cgu" className="hover:text-fg">
                 Conditions
@@ -62,7 +72,7 @@ export default async function LoginPage({
         </div>
       }
     >
-      {expire && <AuthNotice tone="warning">Session expirée. Reconnectez-vous.</AuthNotice>}
+      {expire && <AuthNotice tone="warning">Vérification expirée ou trop d&apos;essais. Reconnectez-vous.</AuthNotice>}
       {confirme && <AuthNotice tone="success">Adresse confirmée. Vous pouvez vous connecter.</AuthNotice>}
       {acces && <AuthNotice tone="success">Votre accès est prêt. Connectez-vous.</AuthNotice>}
       {nouveau && <AuthNotice tone="success">Mot de passe enregistré.</AuthNotice>}

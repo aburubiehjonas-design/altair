@@ -36,15 +36,20 @@ export default async function TabletPage({
   // module, pour ajouter ce module à côté (v0.253) ; avant, le téléphone repartait sur son premier module.
   if (!t || code) {
     return (
-      <main data-auth className="grid min-h-dvh place-items-center bg-canvas px-5 pb-[calc(env(safe-area-inset-bottom)+2.5rem)] pt-[calc(env(safe-area-inset-top)+2.5rem)]">
+      <main
+        data-auth
+        className="grid min-h-dvh place-items-center bg-canvas px-5 pb-[calc(env(safe-area-inset-bottom)+2.5rem)] pt-[calc(env(safe-area-inset-top)+2.5rem)]"
+      >
         <div className="w-full max-w-md">
           <div className="mb-8 flex flex-col items-center text-center">
             <AltairMark className="h-11 w-11" />
             <h1 className="mt-6 text-2xl font-semibold tracking-[-0.02em]">Appairer cet appareil</h1>
             <p className="mt-1.5 text-sm text-muted">
-              Code créé dans{" "}
+              Pour un appareil partagé du restaurant, sans compte personnel. Un responsable crée le code dans{" "}
               <span className="text-fg">
-                {storeApp ? PAIRING_PLACE[storeApp.code] : "Tablettes et téléphones du module"}
+                {storeApp
+                  ? PAIRING_PLACE[storeApp.code]
+                  : "Tablettes et téléphones du module (HACCP, Pointeuse ou Achats)"}
               </span>
               , valable 15 minutes.
             </p>
@@ -78,7 +83,10 @@ export default async function TabletPage({
                 className="h-14 w-full rounded-btn border border-border px-4 text-center font-mono text-2xl uppercase tracking-[0.3em] text-fg"
               />
             </ActionForm>
-            <p className="mt-4 text-center text-xs text-muted">Sans compte ouvert : la gestion reste inaccessible.</p>
+            <p className="mt-4 text-center text-xs text-muted">
+              L&apos;appareil reste appairé sans compte ouvert : personne ne peut aller dans la gestion depuis lui. Si
+              un compte était connecté sur ce navigateur, il est fermé.
+            </p>
           </div>
           <p className="mt-4 text-center text-xs text-muted">
             <Link href="/login" className="hover:text-fg">
