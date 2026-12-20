@@ -1,0 +1,163 @@
+/**
+ * ALTAÏR PDF : lecture des sorties des moteurs (qpdf, Poppler). Règles pures, testées sans moteur installé.
+ */
+
+export interface FontInfo {
+  name: string;
+  type: string;
+  embedded: boolean;
+  subset: boolean;
+}
+
+/** Sortie de `pdffonts` : une police par ligne après l'en-tête et la ligne de tirets. */
+export function parsePdfFonts(out: string): FontInfo[] {
+  const lines = out.split("\n");
+  const dash = lines.findIndex((l) => /^-{5,}/.test(l));
+  if (dash < 0) return [];
+  const header = lines[dash - 1] ?? "";
+  const embAt = header.indexOf("emb");
+  const typeAt = header.indexOf("type");
+  const encAt = header.indexOf("encoding");
+  const fonts: FontInfo[] = [];
+  for (const l of lines.slice(dash + 1)) {
+    if (!l.trim() || embAt < 0) continue;
+    const name = l.slice(0, typeAt).trim();
+    const type = l.slice(typeAt, encAt).trim();
+    const flags = l.slice(embAt).trim().split(/\s+/);
+    fonts.push({
+      name: name.replace(/^[A-Z]{6}\+/, ""),
+      type,
+      embedded: flags[0] === "yes",
+      subset: flags[1] === "yes",
+    });
+  }
+  return fonts;
+}
+
+/** Découpe la sortie de `pdftotext` (pages séparées par un saut de page \f) en `pages` textes. */
+export function splitPages(text: string, pages: number): string[] {
+  const parts = text.split("\f");
+  const out = parts.slice(0, Math.max(pages, 0));
+  while (out.length < pages) out.push("");
+  return out;
+}
+
+/** Résultat de `qpdf --check` : code 0 saine, 3 avertissements (lisible), 2 erreurs (abîmée). */
+export function parseCheckOutput(
+  code: number,
+  out: string,
+): { state: "saine" | "avertissements" | "abimee"; messages: string[] } {
+  const messages = out
+    .split("\n")
+    .map((l) => l.trim())
+    .filter((l) => /warning|error|damaged|invalid|not found|recovered/i.test(l))
+    .filter((l) => !/no syntax or stream encoding errors found|errors that qpdf cannot detect/i.test(l))
+    .slice(0, 20);
+  if (code === 0 && !messages.length) return { state: "saine", messages: [] };
+  if (code === 2) return { state: "abimee", messages };
+  return { state: messages.length || code === 3 ? "avertissements" : "saine", messages };
+}
+
+export interface ActiveContent {
+  javascript: boolean;
+  openAction: boolean;
+  launch: boolean;
+  embeddedFiles: boolean;
+  xfa: boolean;
+  richMedia: boolean;
+  submitForm: boolean;
+  signatures: number;
+}
+
+/**
+ * Contenu actif repéré dans les objets du PDF (sortie JSON de qpdf, flux non décodés). Les clés sont cherchées comme
+ * noms PDF (« "/JavaScript" »), ce qui fonctionne même quand les objets sont rangés dans des flux d'objets.
+ */
+export function scanActiveContent(objectsJson: string): ActiveContent {
+  const has = (k: string) => objectsJson.includes(`"${k}"`);
+  const sig = objectsJson.match(/"\/Type":\s*"\/Sig"/g)?.length ?? 0;
+  return {
+    javascript: has("/JavaScript") || has("/JS"),
+    openAction: has("/OpenAction") || has("/AA"),
+    launch: has("/Launch"),
+    embeddedFiles: has("/EmbeddedFile") || has("/EmbeddedFiles"),
+    xfa: has("/XFA"),
+    richMedia: has("/RichMedia"),
+    submitForm: has("/SubmitForm") || has("/ImportData"),
+    signatures: sig,
+  };
+}
+
+export const hasActiveContent = (a: ActiveContent) =>
+  a.javascript || a.openAction || a.launch || a.embeddedFiles || a.xfa || a.richMedia || a.submitForm;
+
+/**
+ * Plages de pages saisies par l'utilisateur (« 1-3, 5, 8-fin ») en numéros 1..total, dans l'ordre donné.
+ * Rend une erreur lisible si une page n'existe pas.
+ */
+export function parsePageRanges(input: string, total: number): { pages: number[] } | { error: string } {
+  const src = input.trim().toLowerCase();
+  if (!src) return { pages: Array.from({ length: total }, (_, i) => i + 1) };
+  const pages: number[] = [];
+  for (const raw of src.split(/[,;]/)) {
+    const part = raw.trim().replace(/\s+/g, "");
+    if (!part) continue;
+    const m = part.match(/^(\d+|fin|z)(?:-(\d+|fin|z))?$/);
+    if (!m) return { error: `« ${raw.trim()} » n'est pas une page ou une plage (exemple : 1-3, 5, 8-fin).` };
+    const num = (v: string) => (v === "fin" || v === "z" ? total : Number(v));
+    const a = num(m[1]!);
+    const b = m[2] ? num(m[2]) : a;
+    if (a < 1 || b < 1 || a > total || b > total)
+      return { error: `Le document a ${total} page${total > 1 ? "s" : ""} : « ${raw.trim()} » n'existe pas.` };
+    const step = a <= b ? 1 : -1;
+    for (let p = a; step > 0 ? p <= b : p >= b; p += step) pages.push(p);
+  }
+  if (!pages.length) return { error: "Aucune page choisie." };
+  return { pages };
+}
+
+/** Mots d'un texte, normalisés (casse, accents, ponctuation) pour comparer deux textes. */
+export function normalizedWords(text: string): string[] {
+  return text
+    .normalize("NFD")
+    .replace(/\p{M}/gu, "")
+    .toLowerCase()
+    .split(/[^\p{L}\p{N}€$£%.,-]+/u)
+    .map((w) => w.replace(/^[.,-]+|[.,-]+$/g, ""))
+    .filter((w) => w.length > 0);
+}
+
+/** Part des mots de `before` retrouvés dans `after` (multiensemble), de 0 à 1. 1 si `before` est vide. */
+export function wordRetention(before: string, after: string): number {
+  const a = normalizedWords(before);
+  if (!a.length) return 1;
+  const bag = new Map<string, number>();
+  for (const w of normalizedWords(after)) bag.set(w, (bag.get(w) ?? 0) + 1);
+  let kept = 0;
+  for (const w of a) {
+    const n = bag.get(w) ?? 0;
+    if (n > 0) {
+      kept++;
+      bag.set(w, n - 1);
+    }
+  }
+  return kept / a.length;
+}
+
+/** Montants (« 12,50 », « 1 234.00 », « 12,50 € ») présents dans un texte, tels qu'écrits, pour vérifier leur conservation. */
+export function amountsIn(text: string): string[] {
+  return (text.match(/\d{1,3}(?:[  .]\d{3})*[.,]\d{2}(?!\d)/g) ?? []).map((s) => s.replace(/[  ]/g, ""));
+}
+
+/** Montants de `before` absents de `after` (multiensemble). */
+export function missingAmounts(before: string, after: string): string[] {
+  const bag = new Map<string, number>();
+  for (const a of amountsIn(after)) bag.set(a, (bag.get(a) ?? 0) + 1);
+  const missing: string[] = [];
+  for (const a of amountsIn(before)) {
+    const n = bag.get(a) ?? 0;
+    if (n > 0) bag.set(a, n - 1);
+    else missing.push(a);
+  }
+  return missing;
+}
