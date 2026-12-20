@@ -356,7 +356,7 @@ export default async function parcours({ browser, step, shot, loginAs }) {
     await strip.waitFor(); // le panneau reste ouvert d'une page à l'autre
     await g.page.waitForFunction(() => document.querySelector("input[data-budget-input]")?.value === "1234");
     // Objectifs modifiables sur place.
-    // v0.681 : « / objectif max » à côté de la valeur ; un clic ouvre la case, enregistrée à la sortie du champ.
+    // v0.690 : « / objectif max » à côté de la valeur ; un clic ouvre la case, enregistrée à la sortie du champ.
     for (const [field, value, shown] of [
       ["maxCostPct", "25", /\/ 25/],
       ["maxWeeklyCost", "9000", /\/ 9\s?000/],

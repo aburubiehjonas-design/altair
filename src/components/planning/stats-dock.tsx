@@ -174,7 +174,7 @@ export function PlanningStatsDock(p: DockProps) {
   const reel = mode === "reel";
   // Cases d'objectifs (v0.375) : le responsable tape ses montants directement dans la colonne de la semaine.
   const edit = !reel && p.canManage;
-  // v0.681 (maquette de Jonas du 20/12, « plus simple et propre ») : l'objectif se lit « / 866h40 max » à côté de la valeur
+  // v0.690 (maquette de Jonas du 20/12, « plus simple et propre ») : l'objectif se lit « / 866h40 max » à côté de la valeur
   // et se modifie d'un clic sur ce texte (plus de case toujours affichée).
   const goal = (
     field: GoalField,
@@ -460,7 +460,7 @@ export function PlanningStatsDock(p: DockProps) {
 
 /** En-tête de ligne compact (v0.379) : libellé et case d'objectif sur la même ligne, valeur dessous, tout le panneau sans défilement. */
 /**
- * En-tête de ligne (v0.681, maquette de Jonas du 20/12) : le libellé en entier, puis la valeur en gras, « / objectif » et la
+ * En-tête de ligne (v0.690, maquette de Jonas du 20/12) : le libellé en entier, puis la valeur en gras, « / objectif » et la
  * pastille « supp. » sur la même ligne. L'objectif se modifie d'un clic sur son texte.
  */
 function RowHead({ label, children }: { label: string; children: ReactNode }) {
@@ -678,7 +678,7 @@ function PeriodSwitch({ establishmentId, monday, weekNumber, period, month, canM
 }
 
 /**
- * Objectif modifiable sur place (v0.681) : « / 866h40 max » souligné en pointillés à côté de la valeur ; un clic ouvre une
+ * Objectif modifiable sur place (v0.690) : « / 866h40 max » souligné en pointillés à côté de la valeur ; un clic ouvre une
  * petite case, le montant s'enregistre à la sortie (ou Entrée), en vigueur à partir de la semaine affichée.
  */
 function GoalInput({
