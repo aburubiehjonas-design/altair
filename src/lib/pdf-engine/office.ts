@@ -274,7 +274,7 @@ async function officeVersPdf(dir: string, inputs: InputFile[]): Promise<Run> {
     outputs.push({ name: `${stem(f.name)}.pdf`, path: pdf, mime: MIME.pdf, checks });
   }
   notes.push(
-    "Polices absentes du serveur remplacées par des polices libres de même largeur (Liberation) : à vérifier sur le PDF.",
+    "Si une police du document manque sur le serveur, une police libre de même largeur la remplace (Liberation) : vérifiez le rendu.",
   );
   return { outputs, notes, engines: ["LibreOffice", "Poppler", "qpdf"] };
 }
