@@ -29,10 +29,7 @@ export function Button({
 export function Card({ className, ...props }: ComponentProps<"section">) {
   return (
     <section
-      className={cn(
-        "min-w-0 rounded-[var(--radius-card)] border border-border bg-surface p-4 sm:p-5",
-        className,
-      )}
+      className={cn("min-w-0 rounded-[var(--radius-card)] border border-border bg-surface p-4 sm:p-5", className)}
       {...props}
     />
   );
@@ -135,45 +132,21 @@ export function PageHeader({
   /** Ancien surtitre, plus affiché (gardé pour ne pas casser les appels). */
   eyebrow?: string;
 }) {
-  const help = typeof description === "string" ? description : null;
-  const line = meta ?? (help ? null : description);
+  // Retour de Jonas (20/12) : rien d'utile ne disparaît. La phrase d'explication reste visible, en petit et discrète
+  // (deux lignes au plus sur téléphone, entière à l'ordinateur et pour les lecteurs d'écran).
   return (
     <div className="mb-4 flex flex-col gap-3 sm:mb-6 sm:flex-row sm:items-start sm:justify-between sm:gap-6">
       <div className="min-w-0">
-        <div className="flex items-center gap-1.5">
-          <h1 className="text-xl font-semibold leading-tight tracking-[-0.02em] text-fg sm:text-2xl">{title}</h1>
-          {help && <PageHelp text={help} />}
-        </div>
-        {line && (
-          <p data-page-desc className="mt-1 line-clamp-2 max-w-3xl text-sm leading-snug text-muted">
-            {line}
+        <h1 className="text-xl font-semibold leading-tight tracking-[-0.02em] text-fg sm:text-2xl">{title}</h1>
+        {meta && <p className="mt-1 text-sm leading-snug text-muted">{meta}</p>}
+        {description && (
+          <p data-page-desc className="mt-1 line-clamp-2 max-w-3xl text-sm leading-snug text-muted sm:line-clamp-none">
+            {description}
           </p>
         )}
       </div>
       {actions && <div className="flex shrink-0 flex-wrap items-center gap-2">{actions}</div>}
     </div>
-  );
-}
-
-/** Aide contextuelle d'une page : la phrase d'explication, ouverte à la demande (élément `details`, sans JavaScript). */
-export function PageHelp({ text }: { text: string }) {
-  return (
-    <details data-page-help className="relative print:hidden">
-      <summary
-        aria-label="À propos de cette page"
-        title="À propos de cette page"
-        data-touch-halo
-        className="grid h-6 w-6 place-items-center rounded-full text-muted hover:bg-surface-2 hover:text-fg"
-      >
-        <Info className="h-4 w-4" aria-hidden />
-      </summary>
-      <p
-        data-page-desc
-        className="absolute left-0 top-8 z-30 w-[min(22rem,80vw)] rounded-xl border border-border bg-surface p-3 text-sm leading-relaxed text-fg shadow-pop"
-      >
-        {text}
-      </p>
-    </details>
   );
 }
 

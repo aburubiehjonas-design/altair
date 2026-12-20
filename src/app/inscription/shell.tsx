@@ -29,7 +29,9 @@ export function AuthShell({
   const line = title || brandTitle ? subtitle : undefined;
   return (
     <main data-auth className="flex min-h-dvh flex-col bg-canvas px-5 pt-[max(env(safe-area-inset-top),1rem)]">
-      <div className={`mx-auto flex w-full flex-1 flex-col justify-center py-10 ${wide ? "max-w-md" : "max-w-[22rem]"}`}>
+      <div
+        className={`mx-auto flex w-full flex-1 flex-col justify-center py-10 ${wide ? "max-w-md" : "max-w-[22rem]"}`}
+      >
         <Link href="/decouvrir" aria-label="ALTAIR, accueil du site" className="mx-auto w-fit rounded-xl">
           <AltairMark className="h-11 w-11" />
         </Link>

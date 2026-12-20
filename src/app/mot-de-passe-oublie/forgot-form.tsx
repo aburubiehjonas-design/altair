@@ -23,7 +23,15 @@ export function ForgotForm() {
       <p className="text-center text-sm text-muted">Recevez un lien pour en choisir un nouveau.</p>
       <div>
         <Label htmlFor="email">E-mail</Label>
-        <Input id="email" name="email" type="email" autoComplete="username" enterKeyHint="send" required className="h-11" />
+        <Input
+          id="email"
+          name="email"
+          type="email"
+          autoComplete="username"
+          enterKeyHint="send"
+          required
+          className="h-11"
+        />
       </div>
       {state.error && (
         <p role="alert" className="text-sm text-danger">

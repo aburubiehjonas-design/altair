@@ -36,9 +36,7 @@ export function ResetForm() {
   return (
     <form action={action} className="space-y-4">
       <input type="hidden" name="token" value={token} />
-      <p className="text-center text-sm text-muted">
-        {info.name} · vos autres appareils seront déconnectés.
-      </p>
+      <p className="text-center text-sm text-muted">{info.name} · vos autres appareils seront déconnectés.</p>
       <div>
         <Label htmlFor="email">Identifiant</Label>
         <Input id="email" name="username" value={info.email} readOnly autoComplete="username" className="h-11" />

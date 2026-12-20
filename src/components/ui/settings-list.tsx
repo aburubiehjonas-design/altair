@@ -97,8 +97,7 @@ function RowBody({
   );
 }
 
-const rowClass =
-  "flex min-h-[52px] items-center gap-3 px-4 py-2 no-underline transition-colors hover:bg-surface-2/70";
+const rowClass = "flex min-h-[52px] items-center gap-3 px-4 py-2 no-underline transition-colors hover:bg-surface-2/70";
 
 /** Ligne qui mène à une autre page. */
 export function SettingsLink({

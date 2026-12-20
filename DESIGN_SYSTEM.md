@@ -53,7 +53,7 @@ Sur ordinateur, `text-xs`, `text-meta` et `text-sm` restent à 12 / 12,5 / 13 px
 **Règle de lint (v0.518)** : dans `src/**/*.tsx`, `text-[15px]`, `rounded-[10px]` et `bg-[#1F6B3A]` sont refusés (`pnpm lint`) ; ajouter un jeton dans `globals.css` si aucun ne convient.
 
 ## Composants (`src/components/ui`, `src/components/shell`)
-- **En-tête de page (v5)** : `PageHeader` = titre (20 px téléphone, 24 px ordinateur) et actions sur la même ligne. Plus de surtitre. `meta` : courte ligne de contexte visible (restaurant, date, compteur) ; `description` texte → aide contextuelle derrière le bouton « i » (`PageHelp`).
+- **En-tête de page (v5)** : `PageHeader` = titre (20 px téléphone, 24 px ordinateur) et actions sur la même ligne. Plus de surtitre. `meta` : courte ligne de contexte visible (restaurant, date, compteur) ; `description` : la phrase d'explication, toujours visible en petit (deux lignes au plus sur téléphone). Rien d'utile n'est caché (retour de Jonas du 20/12).
 - **Petits titres de groupe (v5)** : en casse normale, demi-gras ; la règle de `globals.css` neutralise les anciennes CAPITALES espacées dans l'application et les pages de compte.
 - **Pages de compte (v5)** : `AuthShell` (`src/app/inscription/shell.tsx`) = une colonne centrée, logo, titre court, formulaire à plat ; `AuthNotice` pour les messages ; `PasswordInput` (bouton « Afficher »).
 - **Réglages (v5)** : `SettingsPage`, `SettingsGroup`, `SettingsLink`, `SettingsDisclosure` (`settings-list.tsx`) ; lignes de 52 px, pictogramme de 28 px. Utilisés par Mon compte, Modules, Mes restaurants.

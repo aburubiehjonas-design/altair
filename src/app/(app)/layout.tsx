@@ -353,7 +353,8 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           >
             <FlaskConical className="hidden h-3.5 w-3.5 shrink-0 sm:block" aria-hidden />
             <span>
-              Démonstration : données fictives, rien n&apos;est envoyé à l&apos;extérieur.
+              ENVIRONNEMENT DE DÉMONSTRATION — données fictives isolées de vos vraies données ; certains comptes y sont
+              affichés comme reliés, d&apos;autres non. Rien n&apos;est envoyé à l&apos;extérieur.
             </span>
           </div>
         )}

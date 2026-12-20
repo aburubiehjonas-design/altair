@@ -109,7 +109,9 @@ export default async function parcours({ step, shot, loginAs, owner }) {
     await p.locator('[data-connect-filter] [data-family="banque"]').click();
     await p.locator('[data-connector="bank_aggregator"]').getByText("Import des relevés bancaires").first().waitFor();
     await p.goto(BASE + "/administration");
-    await p.getByText("Holding Démo SAS").first().waitFor();
+    // Refonte Épure (v0.650) : une ligne repliable par société ; les listes de choix des formulaires (fermés) la
+    // citent aussi, d'où le repère de la ligne.
+    await p.locator('[data-company-edit-toggle="Holding Démo SAS"]').getByText("Holding Démo SAS").waitFor();
     // Audit Réglages lot 2 (v0.526) : les membres ont leur page « Équipe et accès », l'invitation derrière « + ».
     await p.goto(BASE + "/administration/membres");
     await p.locator("[data-invite-open]").click();
