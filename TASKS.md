@@ -2,7 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
-- [x] Audit complet des bugs du 20/12 (v0.666) : 3 568 pages, 1 214 envois de formulaires, 7 485 adresses piégées, cloisonnement gérant ; refus en erreur 500, dates UTC, dates impossibles, montants mal saisis corrigés ; robots dans `scripts/audit-bugs/` (restes K-682).
+- [x] Audit complet des bugs du 20/12 (v0.672) : 3 568 pages, 1 214 envois de formulaires, 7 485 adresses piégées, cloisonnement gérant ; refus en erreur 500, dates UTC, dates impossibles, montants mal saisis corrigés ; robots dans `scripts/audit-bugs/` (restes K-682).
 - [x] Audit de rachat du 20/12 (45/100), lots A et B (v0.661, v0.662) : chiffres clés pour un acquéreur dans Admin ALTAIR (comptes, actifs, rétention, usage par module, CSV) ; licence propriétaire AJM, notice des licences tierces, contrôle des licences et SBOM en CI (restes K-680). À décider par Jonas : nom, modèle économique, dépôt privé, cession des droits à AJM.
 - [x] Audit extrême de performance du 20/12, lot 2 (v0.660) : page Réceptions deux fois plus légère, affichage identique (restes K-678).
 - [x] Audit extrême de performance du 20/12, lot 1 (v0.656) : compteurs d'heures et quantités achetées additionnés dans la base (résultats identiques), carte d'avis allégée, budget de poids des écrans en CI (restes K-678).
