@@ -6,7 +6,7 @@
  * `docs/modules/altair-pdf.md`, avec leur état, jamais à l'écran.
  */
 
-export type ToolCategory = "organiser" | "proteger" | "reparer" | "convertir" | "ocr" | "comparer" | "images";
+export type ToolCategory = "organiser" | "proteger" | "reparer" | "convertir" | "ocr" | "comparer";
 
 export const TOOL_CATEGORIES: { code: ToolCategory; label: string; icon: string }[] = [
   { code: "organiser", label: "Organiser", icon: "Layers" },
@@ -15,7 +15,6 @@ export const TOOL_CATEGORIES: { code: ToolCategory; label: string; icon: string 
   { code: "proteger", label: "Protéger", icon: "Lock" },
   { code: "reparer", label: "Réparer et alléger", icon: "Wrench" },
   { code: "comparer", label: "Comparer", icon: "GitCompare" },
-  { code: "images", label: "Images", icon: "Image" },
 ];
 
 export type OptionSpec =
@@ -467,81 +466,6 @@ export const TOOLS: ToolDef[] = [
     maxFiles: 2,
     options: [],
     keywords: "différence comparer version changement prix",
-  },
-  // Images
-  {
-    id: "image-convertir",
-    category: "images",
-    label: "Convertir et compresser",
-    hint: "JPG, PNG, WebP, AVIF",
-    icon: "ImageDown",
-    accepts: "image",
-    minFiles: 1,
-    maxFiles: 50,
-    options: [
-      {
-        key: "format",
-        label: "Format",
-        type: "select",
-        choices: [
-          { value: "webp", label: "WebP" },
-          { value: "jpeg", label: "JPG" },
-          { value: "png", label: "PNG" },
-          { value: "avif", label: "AVIF" },
-        ],
-        default: "webp",
-      },
-      { key: "qualite", label: "Qualité", type: "number", min: 30, max: 100, default: 82, unit: "%" },
-      {
-        key: "largeur",
-        label: "Largeur max (0 = inchangée)",
-        type: "number",
-        min: 0,
-        max: 8000,
-        default: 0,
-        unit: "px",
-      },
-    ],
-    keywords: "compresser réduire convertir webp jpg png avif redimensionner",
-  },
-  {
-    id: "image-transformer",
-    category: "images",
-    label: "Pivoter, retourner, recadrer",
-    hint: "Rotation, miroir, carré",
-    icon: "FlipHorizontal",
-    accepts: "image",
-    minFiles: 1,
-    maxFiles: 50,
-    options: [
-      {
-        key: "action",
-        label: "Action",
-        type: "select",
-        choices: [
-          { value: "90", label: "¼ de tour à droite" },
-          { value: "270", label: "¼ de tour à gauche" },
-          { value: "180", label: "Demi-tour" },
-          { value: "miroir", label: "Miroir horizontal" },
-          { value: "vertical", label: "Miroir vertical" },
-          { value: "carre", label: "Recadrer en carré (centre)" },
-        ],
-        default: "90",
-      },
-    ],
-    keywords: "pivoter tourner retourner miroir recadrer carré",
-  },
-  {
-    id: "image-produit",
-    category: "images",
-    label: "Photo produit 800 × 800",
-    hint: "Fond blanc, centré, ombre légère",
-    icon: "PackageOpen",
-    accepts: "image",
-    minFiles: 1,
-    maxFiles: 50,
-    options: [{ key: "detourer", label: "Retirer le fond d'origine", type: "checkbox", default: true }],
-    keywords: "mercuriale produit photo fond blanc webp 800 détourer",
   },
 ];
 

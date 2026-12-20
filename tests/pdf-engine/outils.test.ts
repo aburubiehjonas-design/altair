@@ -298,28 +298,3 @@ describe("comparer", () => {
     expect(JSON.stringify(r.data)).toContain("2,55");
   });
 });
-
-describe("images", () => {
-  it("convertir en AVIF redimensionné", async () => {
-    const r = await run("image-convertir", [f("i.png", await C.textImage(["Photo"]))], {
-      format: "avif",
-      qualite: "70",
-      largeur: "300",
-    });
-    okish(r);
-    expect(sniffFormat(await out(r))).toBe("avif");
-  });
-  it("pivoter une image", async () => {
-    const r = await run("image-transformer", [f("i.png", await C.textImage(["Photo"]))], { action: "90" });
-    okish(r);
-    expect(r.files.length).toBe(1);
-  });
-  it("photo produit mercuriale : WebP 800×800", async () => {
-    const r = await run("image-produit", [f("i.png", await C.textImage(["Photo"]))], { detourer: "0" });
-    okish(r);
-    const b = await out(r);
-    expect(sniffFormat(b)).toBe("webp");
-    // En-tête VP8X/VP8 : largeur et hauteur vérifiées par le contrôle qualité ; ici le contrôle a bien vu 800×800.
-    expect(JSON.stringify(r.files[0]!.checks)).toContain("800");
-  });
-});

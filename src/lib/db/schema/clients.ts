@@ -1148,7 +1148,7 @@ export const studioVisuals = pgTable(
 );
 
 /**
- * Mes fichiers (Marketing, v0.523) : menus, affiches et visuels d'événement finis (faits ailleurs, par exemple sur Canva),
+ * Mes fichiers (Marketing, v0.523) : menus, affiches et visuels d'événement finis (faits ailleurs),
  * rangés pour être retrouvés et réimprimés. Rien n'est modifiable : on dépose, on ouvre, on télécharge. Remplace Ma carte,
  * Affichage et le Calendrier marketing (retirés à la demande du porteur, 16/12/2026). `kind` : menu, affiche, evenement, autre.
  * `archived_at` : fichier supprimé par l'utilisateur (gardé en base, plus montré).
