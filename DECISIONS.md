@@ -1008,7 +1008,7 @@ Conséquences : ALTAIR n'envoie rien sur WhatsApp ; le compteur montre seulement
 - Décision : additionner en SQL ce qui se calcule à l'identique (heures murales, sommes `numeric` exactes) et renvoyer tels quels les rares cas que seule la règle JavaScript sait traiter (week-ends de changement d'heure, valeurs mal formées), puis vérifier l'égalité avec l'ancienne fonction sur la base vieillie avant de remplacer. Les chasses de polices utilisées par le navigateur sont recopiées dans un fichier vérifié par un test plutôt que d'embarquer la bibliothèque.
 - Écarté : un cache des compteurs entre deux demandes (risque d'afficher un chiffre périmé après une modification du planning) ; changer le calcul du coût salarial de Bénéfice et Mon argent (calcul financier exact, à ne pas toucher pour la vitesse).
 
-## ADR-364 — Fichiers déposés lus avec des plafonds (v0.666, 20/12/2026)
+## ADR-364 — Fichiers déposés lus avec des plafonds (v0.671, 20/12/2026)
 - Contexte : audit cyber extrême du 20/12 ; PNG, xlsx et PDF de quelques centaines de Ko faisaient monter le serveur à 1-3,6 Go (conteneur de 2 Go partagé par tous les restaurants).
 - Décision : refuser avant décodage ce que l'en-tête annonce trop grand (images), plafonner la décompression (fflate `originalSize`, zlib `maxOutputLength`), et lire les PDF dans un processus Node séparé borné par `prlimit --as` + `--cpu` + délai, sans variables d'environnement ; le plafond d'adresses est calibré une fois sur un PDF témoin parce que Node réserve ~1,3 Go d'adresses selon la machine.
 - Écarté : cgroups (conteneur sans privilège, rootless) ; analyse maison des flux pour pdf.js (contournable par chiffrement et chaînes de filtres) ; worker_threads `resourceLimits` (ne borne pas les ArrayBuffer hors tas).
