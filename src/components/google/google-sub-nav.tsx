@@ -5,6 +5,7 @@ import { SubNav } from "@/components/shell/sub-nav";
  * partout » et « Visible partout » retirés, l'analyse des notes rejoint « Avis », les réponses aux avis et la connexion
  * Google passent dans Réglages (Modules, Connexions). v0.608 (demande du porteur du 19/12/2026, « je n'ai plus la partie où
  * je pouvais mettre mes réponses avis et mettre automatique ») : onglet « Réponses automatiques » vers cette page de Réglages.
+ * v0.677 : onglet « Mots-clés » (plan de mots-clés local, suivi des recherches Google, score SEO local).
  */
 export function GoogleSubNav() {
   return (
@@ -18,6 +19,7 @@ export function GoogleSubNav() {
         { href: "/reputation/actualites", label: "Actualités Google" },
         { href: "/reputation/photos", label: "Mes photos" },
         { href: "/referencement", label: "Référencement", exact: true },
+        { href: "/referencement/mots-cles", label: "Mots-clés" },
       ]}
     />
   );

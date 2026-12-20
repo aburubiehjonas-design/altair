@@ -1,5 +1,7 @@
 # Feuille de route
 
+**20/12/2026 (v0.691)** : Marketing, SEO local (lot 1 sur 4) : page Mots-clés, suivi des recherches Google sur 6 mois, score SEO local unique, mots-clés repris dans les actualités Google. Suivent : présence, e-réputation, réseaux.
+
 **20/12/2026 (v0.676)** : Commander ultra-rapide : la liste réagit 2 à 4 fois plus vite au doigt sur un téléphone lent, « Tout afficher » ne fige plus l'écran, catalogue préparé plus vite par le serveur.
 
 **20/12/2026 (v0.672-0.674)** : préparation à un rachat, lots C, D, E : nom de marque changeable en une commande, déménagement hors du serveur de Klencio préparé, garde-fous du dépôt public.

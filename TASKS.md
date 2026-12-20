@@ -2,6 +2,10 @@
 
 ## V2 · Préparation du restaurant pilote
 
+- [x] Marketing lot 1 « SEO local » (v0.691) : plan de mots-clés, suivi 6 mois des recherches Google, score SEO local, mots-clés dans les actualités (attend la validation de Jonas).
+- [ ] Marketing lot 2 « Présence » : alertes infos manquantes ou différentes (Google, Facebook), copie entre établissements, recommandations.
+- [ ] Marketing lot 3 « E-réputation » : avis Facebook, thèmes des avis, alerte sujet sensible, rapport.
+- [ ] Marketing lot 4 « Réseaux » : réponses aux commentaires, publication multi-établissements, benchmark Instagram.
 - [x] Audit complet des bugs du 20/12 (v0.677) : 3 568 pages, 1 214 envois de formulaires, 7 485 adresses piégées, cloisonnement gérant ; refus en erreur 500, dates UTC, dates impossibles, montants mal saisis corrigés ; robots dans `scripts/audit-bugs/` (restes K-686).
 - [x] v0.675 Achats, audit extrême du 20/12 lot 1 : avoirs partiels, avoir reçu noté par le restaurant, doublons d'avoir, numéro client figé sur le bon (attend la validation de Jonas).
 - [x] v0.678 Achats, audit extrême du 20/12 lot 2 « Prix justes » : tolérance d'écart de prix, envoi bloqué sans numéro client (option), nature et motif des prix, doublons de facture ; supprimer un produit (archivé, historique gardé) et unité sachet (demandes de Jonas du 20/12).
