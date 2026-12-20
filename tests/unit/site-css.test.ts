@@ -1,0 +1,99 @@
+import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
+import { dirname, join, relative, resolve } from "node:path";
+import { describe, expect, it } from "vitest";
+
+/**
+ * Optimisation du site vitrine (v0.663) : le site public ne télécharge plus les 196 Ko de CSS de toute l'application.
+ * La mise en page racine n'importe plus globals.css ; chaque espace de l'application l'importe dans sa propre mise en
+ * page, et /decouvrir charge site-tailwind.css (mêmes règles, générées seulement depuis les fichiers du site).
+ */
+const APP = "src/app";
+const SRC = resolve("src");
+
+const walk = (dir: string): string[] =>
+  readdirSync(dir).flatMap((f) => {
+    const p = join(dir, f);
+    return statSync(p).isDirectory() ? walk(p) : [p];
+  });
+
+describe("CSS du site public séparée de celle de l'application", () => {
+  it("la mise en page racine ne charge plus la CSS de l'application", () => {
+    expect(readFileSync(join(APP, "layout.tsx"), "utf8")).not.toMatch(/import\s+["']\.\/globals\.css["']/);
+  });
+
+  it("chaque espace de l'application (hors site public) importe globals.css dans sa mise en page", () => {
+    const missing: string[] = [];
+    for (const d of readdirSync(APP)) {
+      const dir = join(APP, d);
+      if (!statSync(dir).isDirectory() || d === "api" || d === "decouvrir") continue;
+      if (!walk(dir).some((f) => /[/\\]page\.tsx$/.test(f))) continue; // routes sans page (fichiers, redirections)
+      const layout = join(dir, "layout.tsx");
+      if (!existsSync(layout) || !/import\s+["']\.\.\/globals\.css["']/.test(readFileSync(layout, "utf8")))
+        missing.push(d);
+    }
+    expect(missing).toEqual([]);
+    // Page introuvable : rendue dans la seule mise en page racine, sa feuille est annoncée par chaque page. Elle prend
+    // celle du site (déjà chargée par le visiteur du site), jamais les 196 Ko de l'application.
+    const nf = readFileSync(join(APP, "not-found.tsx"), "utf8");
+    expect(nf).toMatch(/import\s+["']\.\/decouvrir\/site-tailwind\.css["']/);
+    expect(nf).not.toMatch(/globals\.css/);
+  });
+
+  it("le site public charge sa feuille allégée avant site.css", () => {
+    const l = readFileSync(join(APP, "decouvrir/layout.tsx"), "utf8");
+    expect(l.indexOf('import "./site-tailwind.css"')).toBeGreaterThan(-1);
+    expect(l.indexOf('import "./site-tailwind.css"')).toBeLessThan(l.indexOf('import "./site.css"'));
+    const css = readFileSync(join(APP, "decouvrir/site-tailwind.css"), "utf8");
+    expect(css).toMatch(/@import "\.\.\/globals\.css" source\(none\);/);
+  });
+
+  it("chaque fichier utilisé par le site est lu par site-tailwind.css (aucune classe oubliée)", () => {
+    const cssFile = resolve(APP, "decouvrir/site-tailwind.css");
+    const sources = [...readFileSync(cssFile, "utf8").matchAll(/@source "([^"]+)";/g)].map((m) =>
+      resolve(dirname(cssFile), m[1]!),
+    );
+    const covered = (f: string) => sources.some((s) => f === s || f.startsWith(s + "/"));
+
+    const resolveImport = (from: string, spec: string): string | null => {
+      let p: string;
+      if (spec.startsWith("@/")) p = join(SRC, spec.slice(2));
+      else if (spec.startsWith(".")) p = resolve(dirname(from), spec);
+      else return null;
+      for (const c of [p, `${p}.ts`, `${p}.tsx`, join(p, "index.ts"), join(p, "index.tsx")])
+        if (existsSync(c) && statSync(c).isFile()) return c;
+      return null;
+    };
+    const seen = new Set<string>();
+    const visit = (f: string) => {
+      if (seen.has(f)) return;
+      seen.add(f);
+      const s = readFileSync(f, "utf8");
+      for (const m of s.matchAll(
+        /(?:import|export)\s[^'"]*?from\s+["']([^"']+)["']|import\(\s*["']([^"']+)["']\s*\)/g,
+      )) {
+        const r = resolveImport(f, (m[1] ?? m[2])!);
+        // Seuls les composants (.tsx) portent des classes ; les modules serveur de la racine (session, base) n'en ont pas.
+        if (r && r.endsWith(".tsx")) visit(r);
+        else if (r && r.startsWith(join(SRC, "lib/site"))) visit(r);
+      }
+    };
+    visit(resolve(APP, "layout.tsx"));
+    visit(resolve(APP, "not-found.tsx"));
+    for (const f of walk(join(APP, "decouvrir")).filter((x) => x.endsWith(".tsx"))) visit(resolve(f));
+
+    const uncovered = [...seen].filter((f) => !covered(f)).map((f) => relative(SRC, f));
+    expect(uncovered).toEqual([]);
+  });
+});
+
+describe("animations en pause hors de l'écran (site.css)", () => {
+  it("chaque animation en boucle du site est dans la liste mise en pause par [data-rest]", () => {
+    const css = readFileSync(join(APP, "decouvrir/site.css"), "utf8");
+    const rest = css.match(/\.site \[data-rest\] :is\(([^)]*)\)/);
+    expect(rest).not.toBeNull();
+    const paused = new Set(rest![1]!.split(",").map((c) => c.trim()));
+    const animated = [...css.matchAll(/(\.st-[a-z-]+) \{ animation: st-/g)].map((m) => m[1]!);
+    expect(animated.length).toBeGreaterThan(5);
+    expect(animated.filter((c) => !paused.has(c))).toEqual([]);
+  });
+});

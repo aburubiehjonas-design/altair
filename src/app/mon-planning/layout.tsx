@@ -1,3 +1,4 @@
+import "../globals.css";
 import { Suspense, type ReactNode } from "react";
 import { NavProgress } from "@/components/shell/nav-progress";
 import { LogOut } from "lucide-react";

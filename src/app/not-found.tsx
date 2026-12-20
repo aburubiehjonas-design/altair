@@ -1,3 +1,4 @@
+import "./decouvrir/site-tailwind.css";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { AltairMark } from "@/components/brand/logo";
