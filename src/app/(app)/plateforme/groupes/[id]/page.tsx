@@ -1,11 +1,11 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, Pencil, Trash2 } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
 import { isPlatformAdmin } from "@/lib/services/platform/platform";
 import { listEstablishmentGroups, listGroupableClients } from "@/lib/services/account/establishment-groups";
 import { ActionForm } from "@/components/ui/action-form";
-import { Badge, Card, CardTitle, EmptyState, Input, Label, PageHeader } from "@/components/ui/primitives";
+import { Badge, Card, CardTitle, EmptyState, Input, Label } from "@/components/ui/primitives";
 import {
   addGroupManagerAction,
   deleteGroupAction,
@@ -13,10 +13,12 @@ import {
   renameGroupAction,
   setGroupEstablishmentsAction,
 } from "../actions";
-import { PlatformTabs, dateTimeFr, iconButton } from "../../tabs";
+import { dateTimeFr, iconButton } from "../../tabs";
 import { platformMetadata } from "@/app/(app)/plateforme/metadata";
 import { AdminCodeField } from "../../admin-code-field";
 import { GroupRequestField } from "../group-request-field";
+import { AdminDialog } from "../../admin-dialog";
+import { pluriel } from "@/lib/format/pluriel";
 
 export const generateMetadata = platformMetadata("Administration ALTAIR · Groupe d'établissements");
 export const dynamic = "force-dynamic";
@@ -39,41 +41,45 @@ export default async function GroupPage({ params }: { params: Promise<{ id: stri
   const orgName = new Map(clients.map((c) => [c.id, c.name]));
   return (
     <>
-      <PageHeader title="Administration ALTAIR" />
-      <PlatformTabs active="groupes" />
       <Link
         href="/plateforme/groupes"
-        className="mb-4 inline-flex items-center gap-1.5 text-sm text-muted hover:text-accent"
+        className="mb-3 inline-flex items-center gap-1.5 text-sm text-muted hover:text-fg"
       >
         <ArrowLeft className="h-4 w-4" aria-hidden />
-        Groupes
+        Tous les groupes
       </Link>
-      <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
-        <ActionForm
-          action={renameGroupAction}
-          hidden={{ groupId: g.id }}
-          submit="Renommer"
-          pending="…"
-          buttonClass={iconButton}
-          className="flex items-end gap-2 space-y-0"
-        >
-          <div>
-            <Label htmlFor="grp-rename">Nom du groupe</Label>
-            <Input
-              id="grp-rename"
-              name="name"
-              defaultValue={g.name}
-              required
-              minLength={2}
-              maxLength={120}
-              className="w-72 font-display text-lg font-semibold"
-            />
+      <div className="mb-6 flex flex-wrap items-start justify-between gap-3">
+        <div className="min-w-0">
+          <div className="flex items-center gap-1">
+            <h2 className="text-xl font-semibold leading-tight tracking-[-0.02em] text-fg">{g.name}</h2>
+            <AdminDialog
+              id="renommer-groupe"
+              title={`Renommer « ${g.name} »`}
+              triggerLabel="Renommer le groupe"
+              triggerClass="grid h-9 w-9 place-items-center rounded-lg text-muted hover:bg-surface-2 hover:text-fg"
+              trigger={<Pencil className="h-4 w-4" aria-hidden />}
+            >
+              <ActionForm action={renameGroupAction} hidden={{ groupId: g.id }} submit="Renommer" pending="…">
+                <Label htmlFor="grp-rename">Nom du groupe</Label>
+                <Input id="grp-rename" name="name" defaultValue={g.name} required minLength={2} maxLength={120} />
+              </ActionForm>
+            </AdminDialog>
           </div>
-        </ActionForm>
+          <p className="mt-1 text-sm text-muted">
+            {pluriel(g.establishments.length, "établissement")} ·{" "}
+            {pluriel(new Set(g.establishments.map((e) => e.organizationId)).size, "compte client", "comptes clients")} ·{" "}
+            {pluriel(g.managers.length, "gérant")}
+          </p>
+        </div>
         <ActionForm
           action={deleteGroupAction}
           hidden={{ groupId: g.id }}
-          submit="Supprimer le groupe"
+          submit={
+            <>
+              <Trash2 className="h-3.5 w-3.5" aria-hidden />
+              Supprimer le groupe
+            </>
+          }
           pending="…"
           buttonClass={`${iconButton} hover:border-danger hover:text-danger`}
           confirm={`Supprimer « ${g.name} » ? Ses gérants perdent les accès venus de ce groupe. Les établissements et leurs données restent.`}
@@ -96,10 +102,10 @@ export default async function GroupPage({ params }: { params: Promise<{ id: stri
               <div className="grid gap-3 sm:grid-cols-2" data-groupe-etablissements>
                 {clients.map((c) => (
                   <fieldset key={c.id} className="rounded-xl border border-border p-3">
-                    <legend className="px-1 text-xs font-semibold uppercase tracking-wide text-muted">{c.name}</legend>
+                    <legend className="px-1 text-xs font-semibold text-muted">{c.name}</legend>
                     <div className="space-y-1.5">
                       {c.establishments.map((e) => (
-                        <label key={e.id} className="flex items-center gap-2 text-sm">
+                        <label key={e.id} className="flex min-h-9 items-center gap-2 text-sm">
                           <input
                             type="checkbox"
                             name="establishmentIds"

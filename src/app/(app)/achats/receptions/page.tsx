@@ -1,25 +1,18 @@
 import type { Metadata } from "next";
 import { AutoForm } from "@/components/purchasing/auto-form";
 import Link from "next/link";
-import { ChevronRight, Clock, Mail, Truck } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
 import { STALE_DAYS, receptionsByDate, type ReceptionState } from "@/lib/services/purchasing/order-catalog";
 import { suppliersWithLogo } from "@/lib/services/purchasing/supplier-directory";
 import { Money, formatEUR } from "@/lib/finance";
-import { SupplierAvatar } from "@/components/purchasing/supplier-avatar";
 import { StatusTabs } from "@/components/purchasing/status-tabs";
 import { EmptyState, Select, buttonClass } from "@/components/ui/primitives";
 import { ModuleHeader } from "@/components/purchasing/module-header";
 import { loadScope } from "../../scope-data";
+import { ReceptionLists } from "./reception-lists";
 
 export const metadata: Metadata = { title: "Réceptions" };
 
-const CHIP: Record<ReceptionState, string> = {
-  en_retard: "bg-danger text-white",
-  aujourdhui: "bg-warning text-white",
-  a_venir: "bg-success text-white",
-  recue: "bg-surface-2 text-muted",
-};
 const SHORT_DAY = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "long", timeZone: "UTC" });
 const shortDay = (iso: string) => SHORT_DAY.format(new Date(`${iso}T12:00:00Z`));
 const chipLabel = (st: ReceptionState, day: string, confirmed: boolean) =>
@@ -129,160 +122,30 @@ export default async function ReceptionsPage({
           }
         />
       ) : (
-        <>
-          <ReceptionTable
-            rows={days.flatMap((d) => d.orders.map((o) => ({ o, day: d.day })))}
-            logos={logos}
-            multi={scope.establishments.length > 1}
-          />
-          <div className="space-y-6 lg:hidden">
-            {days.map((d) => (
-              <section key={d.day} aria-label={longDay(d.day, today)} data-reception-day={d.day}>
-                <h2 className="mb-3 text-body font-medium text-muted">{longDay(d.day, today)}</h2>
-                <ul className="space-y-3">
-                  {d.orders.map((o) => (
-                    <li key={o.id}>
-                      <Link
-                        href={`/achats/commandes/${o.id}`}
-                        className="flex items-center gap-4 rounded-3xl border border-border bg-surface p-5 shadow-xs hover:border-border-strong touch-manipulation"
-                        data-reception={o.state}
-                      >
-                        <span className="relative shrink-0">
-                          <SupplierAvatar
-                            id={o.supplierId}
-                            name={o.supplierName}
-                            logo={logos.get(o.supplierId) ?? null}
-                            size="lg"
-                          />
-                          <span
-                            className="absolute -bottom-1.5 -right-1.5 grid h-7 w-7 place-items-center rounded-full border-2 border-surface bg-warning text-white"
-                            aria-hidden
-                          >
-                            <Truck className="h-3.5 w-3.5" />
-                          </span>
-                        </span>
-                        <div className="min-w-0 flex-1">
-                          <p className="truncate text-lead font-bold">{o.supplierName}</p>
-                          <p className="truncate text-sm text-muted">
-                            {[o.number ?? "Sans numéro", scope.establishments.length > 1 ? o.establishmentName : null]
-                              .filter(Boolean)
-                              .join(" · ")}
-                            {o.emailed && <Mail className="ml-1 inline h-3.5 w-3.5" aria-label="envoyée par e-mail" />}
-                          </p>
-                          <span
-                            className={`mt-2 inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-meta font-semibold ${CHIP[o.state]}`}
-                          >
-                            <Clock className="h-4 w-4" aria-hidden />
-                            {chipLabel(o.state, d.day, o.confirmed)}
-                          </span>
-                        </div>
-                        <div className="shrink-0 text-right">
-                          <p className="num text-lg font-bold">{formatEUR(Money.of(o.totalHt))}</p>
-                          <p className="text-sm text-muted">
-                            {o.lines} référence{o.lines > 1 ? "s" : ""}
-                          </p>
-                        </div>
-                      </Link>
-                    </li>
-                  ))}
-                </ul>
-              </section>
-            ))}
-          </div>
-        </>
+        <ReceptionLists
+          multi={scope.establishments.length > 1}
+          days={days.map((d) => ({
+            day: d.day,
+            label: longDay(d.day, today),
+            orders: d.orders.map((o) => ({
+              id: o.id,
+              number: o.number,
+              supplierId: o.supplierId,
+              supplierName: o.supplierName,
+              establishmentName: o.establishmentName,
+              lines: o.lines,
+              state: o.state,
+              confirmed: o.confirmed,
+              emailed: o.emailed,
+              logo: logos.get(o.supplierId) ?? null,
+              total: formatEUR(Money.of(o.totalHt)),
+              chip: chipLabel(o.state, d.day, o.confirmed),
+              ordered: o.orderedOn ? shortDay(o.orderedOn) : "Non datée",
+              planned: o.state === "recue" ? `Reçue le ${shortDay(d.day)}` : `Prévue le ${shortDay(o.expectedDate)}`,
+            })),
+          }))}
+        />
       )}
     </>
-  );
-}
-
-const STATUS: Record<ReceptionState, { label: string; cls: string }> = {
-  en_retard: { label: "En retard", cls: "bg-danger text-white" },
-  aujourdhui: { label: "Aujourd'hui", cls: "bg-warning text-white" },
-  a_venir: { label: "En attente", cls: "bg-surface-3 text-fg" },
-  recue: { label: "Livrée", cls: "bg-success text-white" },
-};
-
-/** Ordinateur : un tableau comme une liste de bons (fournisseur et commande, commandée le, livraison prévue, statut, montant). */
-function ReceptionTable({
-  rows,
-  logos,
-  multi,
-}: {
-  rows: { o: import("@/lib/services/purchasing/order-catalog").ReceptionRow; day: string }[];
-  logos: Map<string, number>;
-  multi: boolean;
-}) {
-  return (
-    <div
-      className="hidden overflow-hidden rounded-3xl border border-border bg-surface shadow-xs lg:block"
-      data-reception-table
-    >
-      <table className="w-full text-sm">
-        <thead>
-          <tr className="border-b border-border text-left text-xs font-semibold uppercase tracking-[0.08em] text-muted">
-            <th className="px-5 py-3">Fournisseur et commande</th>
-            <th className="px-3 py-3">Commandée le</th>
-            <th className="px-3 py-3">Livraison prévue</th>
-            <th className="px-3 py-3">Statut</th>
-            <th className="px-3 py-3 text-right">Montant HT</th>
-            <th className="w-10" />
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map(({ o, day }) => (
-            <tr
-              key={o.id}
-              className="group relative border-b border-border last:border-0 hover:bg-surface-2/50"
-              data-reception={o.state}
-            >
-              <td className="px-5 py-4">
-                <Link
-                  href={`/achats/commandes/${o.id}`}
-                  className="flex items-center gap-3 after:absolute after:inset-0"
-                >
-                  <SupplierAvatar id={o.supplierId} name={o.supplierName} logo={logos.get(o.supplierId) ?? null} />
-                  <span className="min-w-0">
-                    <span className="block truncate text-body font-bold">{o.supplierName}</span>
-                    <span className="block truncate text-xs text-muted">
-                      {[
-                        o.number ?? "Sans numéro",
-                        `${o.lines} référence${o.lines > 1 ? "s" : ""}`,
-                        multi ? o.establishmentName : null,
-                      ]
-                        .filter(Boolean)
-                        .join(" · ")}
-                    </span>
-                  </span>
-                </Link>
-              </td>
-              <td className="px-3 py-4 text-muted">{o.orderedOn ? shortDay(o.orderedOn) : "Non datée"}</td>
-              <td className="px-3 py-4">
-                <span
-                  className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold ${CHIP[o.state]}`}
-                >
-                  <Clock className="h-3.5 w-3.5" aria-hidden />
-                  {o.state === "recue" ? `Reçue le ${shortDay(day)}` : `Prévue le ${shortDay(o.expectedDate)}`}
-                </span>
-              </td>
-              <td className="px-3 py-4">
-                <span
-                  className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold ${STATUS[o.state].cls}`}
-                >
-                  <span className="h-1.5 w-1.5 rounded-full bg-current" aria-hidden />
-                  {o.confirmed && o.state !== "recue" ? "Confirmée" : STATUS[o.state].label}
-                </span>
-              </td>
-              <td className="num px-3 py-4 text-right">
-                <span className="text-base font-bold">{formatEUR(Money.of(o.totalHt))}</span>
-                <span className="block text-xs text-muted">HT</span>
-              </td>
-              <td className="pr-4 text-muted">
-                <ChevronRight className="h-5 w-5" aria-hidden />
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
   );
 }

@@ -1,13 +1,14 @@
 import { routeSession } from "@/lib/auth/session";
-import { PlatformAccessError } from "@/lib/services/platform/platform";
+import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { downloadTrame } from "@/lib/services/team/contract-trames";
 
-/** Téléchargement d'une trame déposée (Word d'origine de l'avocat), pour la relire. */
+/** Téléchargement de la trame Word déposée par l'établissement pour un poste (v0.656), pour la relire. */
 export async function GET(req: Request) {
   const s = await routeSession();
-  if (!s) return new Response("Non authentifié", { status: 401 });
+  if (!s?.ctx) return new Response("Non authentifié", { status: 401 });
+  const sp = new URL(req.url).searchParams;
   try {
-    const t = await downloadTrame(s.user.id, new URL(req.url).searchParams.get("poste") ?? "");
+    const t = await downloadTrame(s.ctx, sp.get("e") ?? "", sp.get("poste") ?? "");
     if (!t) return new Response("Introuvable", { status: 404 });
     const name = t.fileName.replace(/[^\w.\- ]+/g, "_");
     return new Response(Buffer.from(t.bytes), {
@@ -18,7 +19,7 @@ export async function GET(req: Request) {
       },
     });
   } catch (e) {
-    if (e instanceof PlatformAccessError) return new Response("Introuvable", { status: 404 });
+    if (e instanceof PermissionDeniedError) return new Response("Accès refusé", { status: 403 });
     throw e;
   }
 }

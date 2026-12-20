@@ -38,6 +38,18 @@ erDiagram
     jsonb blocks
     timestamptz updated_at
   }
+  establishment_contract_trames {
+    uuid id PK
+    uuid organization_id FK
+    uuid establishment_id FK
+    text position
+    text trame_title
+    text classification
+    text file_name
+    bytea docx
+    uuid uploaded_by FK
+    timestamptz uploaded_at
+  }
   establishment_fee_rules {
     uuid id PK
     uuid organization_id FK
@@ -244,6 +256,7 @@ erDiagram
   email_outbox ||--o{ notification_deliveries : "email_outbox_id"
   establishment_groups ||--o{ establishment_group_establishments : "group_id"
   establishment_groups ||--o{ establishment_group_managers : "group_id"
+  establishments ||--o{ establishment_contract_trames : "establishment_id"
   establishments ||--o{ establishment_fee_rules : "establishment_id"
   establishments ||--o{ establishment_group_establishments : "establishment_id"
   establishments ||--o{ establishment_regulatory_profiles : "establishment_id"
@@ -253,6 +266,7 @@ erDiagram
   organizations ||--o{ companies : "organization_id"
   organizations ||--o{ company_holdings : "organization_id"
   organizations ||--o{ dashboard_layouts : "organization_id"
+  organizations ||--o{ establishment_contract_trames : "organization_id"
   organizations ||--o{ establishment_fee_rules : "organization_id"
   organizations ||--o{ establishment_regulatory_profiles : "organization_id"
   organizations ||--o{ establishments : "organization_id"
@@ -266,6 +280,7 @@ erDiagram
   purchase_invoices ||--o{ intercompany_flows : "purchase_invoice_id"
   push_subscriptions ||--o{ notification_deliveries : "push_subscription_id"
   users ||--o{ dashboard_layouts : "user_id"
+  users ||--o{ establishment_contract_trames : "uploaded_by"
   users ||--o{ establishment_fee_rules : "created_by"
   users ||--o{ establishment_group_managers : "user_id"
   users ||--o{ establishment_groups : "created_by"
