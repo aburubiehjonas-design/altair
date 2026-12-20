@@ -3,6 +3,7 @@ import {
   STORE_APPS,
   STORE_COMMON_PATHS,
   storeAppAllows,
+  storeAppDesktopOnly,
   storeAppFromUserAgent,
   storeAppPairingMode,
   storeAppRedirect,
@@ -122,7 +123,9 @@ describe("Applications des stores (v0.333)", () => {
       for (const slug of pack.modules) {
         if (slug === "pointeuse") continue;
         const href = MODULES.find((m) => m.slug === slug)?.href;
-        if (href) expect(storeAppAllows(a, href), `${pack.code} ${slug} ${href}`).toBe(true);
+        // v0.684.0 : ou une page gardée pour l'ordinateur, qui ouvre « À faire sur ordinateur » (jamais une impasse).
+        if (href)
+          expect(storeAppAllows(a, href) || storeAppDesktopOnly(a, href), `${pack.code} ${slug} ${href}`).toBe(true);
       }
     }
   });
@@ -176,5 +179,51 @@ describe("Version des applications des stores (AP-07, v0.592)", () => {
         .map((a) => a.code)
         .sort(),
     ).toEqual(["planning", "pointeuse"]);
+  });
+});
+
+describe("MARKETING : gestes rapides dans l'appli, le reste sur ordinateur (v0.684.0)", () => {
+  const app = STORE_APPS.find((a) => a.code === "marketing")!;
+  it("les gestes rapides restent dans l'appli, Groupes compris", () => {
+    for (const p of [
+      "/marketing-aujourdhui",
+      "/marketing-aujourdhui/carte",
+      "/groupes",
+      "/groupes/0b8c6f1e-1111-4222-8333-944455556666",
+      "/reputation",
+      "/reputation/0b8c6f1e-1111-4222-8333-944455556666",
+      "/reputation/actualites/nouvelle",
+      "/instagram/programmer",
+      "/facebook/programmer",
+      "/reseaux-sociaux/0b8c6f1e-1111-4222-8333-944455556666",
+      "/reservations-google",
+      "/mes-fichiers",
+      "/carte/K7QDM2XP9A",
+    ])
+      expect([p, storeAppRedirect(app, p)]).toEqual([p, null]);
+  });
+  it("les pages longues ou compliquées ouvrent « À faire sur ordinateur »", () => {
+    for (const p of [
+      "/reputation/fiche",
+      "/reputation/reponses",
+      "/instagram/statistiques",
+      "/marketing",
+      "/marketing/nouvelle",
+      "/clients/fidelite",
+      "/whatsapp",
+      "/marketing-aujourdhui/rapport",
+      "/administration/connexions",
+    ])
+      expect(storeAppRedirect(app, p)).toBe(`/sur-ordinateur?page=${encodeURIComponent(p)}`);
+    expect(storeAppAllows(app, "/reputation/fiche")).toBe(false);
+  });
+  it("le site et les autres applis ne changent pas", () => {
+    expect(
+      storeAppRedirect(
+        STORE_APPS.find((a) => a.code === "haccp")!,
+        "/reputation/fiche",
+      ),
+    ).toBe("/hors-application");
+    for (const a of STORE_APPS.filter((x) => x.code !== "marketing")) expect(a.desktop ?? []).toEqual([]);
   });
 });
