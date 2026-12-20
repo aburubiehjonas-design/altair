@@ -1,5 +1,10 @@
 "use server";
+import { salesXlsxToCsv } from "@/lib/imports/sales-xlsx";
+import { PriceListError, readXlsxSheets } from "@/lib/imports/price-list";
+import { isCashpadSynthese, readCashpadSynthese } from "@/lib/imports/cashpad-synthese";
+import { importSalesHistory, type HistoryImportResult } from "@/lib/services/finance/sales-history";
 import { revalidatePath } from "next/cache";
+import { DomainError } from "@/lib/errors";
 import { requirePage } from "@/lib/auth/session";
 import { SalesError, revertImport } from "@/lib/services/finance/sales";
 import {
@@ -34,6 +39,7 @@ export type ImportState =
       payments: number;
       profile: string | null;
     }
+  | { status: "history"; message: string; fileName: string; establishmentId: string }
   | { status: "error"; message: string; errors: ImportIssue[]; warnings: ImportIssue[]; mapping?: MappingStep }
   | { status: "mapping"; message: string; errors: ImportIssue[]; warnings: ImportIssue[]; mapping: MappingStep };
 
@@ -60,6 +66,14 @@ function mappingFromForm(form: FormData): SalesMapping {
   };
 }
 
+const monthLabel = (m: string) =>
+  new Intl.DateTimeFormat("fr-FR", { month: "long", year: "numeric", timeZone: "UTC" }).format(
+    new Date(`${m}T00:00:00Z`),
+  );
+function historyMessage(r: HistoryImportResult): string {
+  return `Export Cashpad reconnu (${r.reports.join(", ")}) : ${pluriel(r.months, "mois", "mois")} ${r.months > 1 ? "enregistrés" : "enregistré"} dans l'historique mensuel, de ${monthLabel(r.firstMonth)} à ${monthLabel(r.lastMonth)} (montants ${r.basis}). Ce sont des totaux par mois : ils servent aux comparaisons et ne sont jamais ajoutés aux ventes.`;
+}
+
 export async function importSalesAction(_prev: ImportState, form: FormData): Promise<ImportState> {
   const s = await requirePage("sales.import");
   const file = form.get("file");
@@ -67,22 +81,57 @@ export async function importSalesAction(_prev: ImportState, form: FormData): Pro
   const rawFormat = String(form.get("format") ?? "auto");
   const format = rawFormat === "v1" || rawFormat === "v2" ? rawFormat : "auto";
   if (!(file instanceof File) || file.size === 0)
-    return { status: "error", message: "Sélectionnez un fichier CSV.", errors: [], warnings: [] };
+    return { status: "error", message: "Sélectionnez un fichier Excel ou CSV.", errors: [], warnings: [] };
   if (file.size > MAX_IMPORT_BYTES)
     return { status: "error", message: "Fichier trop volumineux (5 Mo maximum).", errors: [], warnings: [] };
-  if (!/\.(csv|txt)$/i.test(file.name))
+  if (/\.xls$/i.test(file.name))
     return {
       status: "error",
-      message: "Format attendu : .csv (depuis Excel : « Enregistrer sous… CSV UTF-8 »).",
+      message: "Ancien format Excel (.xls) : ouvrez le fichier dans Excel et enregistrez-le en .xlsx ou en .csv.",
+      errors: [],
+      warnings: [],
+    };
+  if (!/\.(csv|txt|xlsx)$/i.test(file.name))
+    return {
+      status: "error",
+      message: "Format attendu : Excel (.xlsx) ou CSV (.csv).",
       errors: [],
       warnings: [],
     };
   const bytes = Buffer.from(await file.arrayBuffer());
   let content: string;
-  try {
-    content = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
-  } catch {
-    content = new TextDecoder("windows-1252").decode(bytes); // exports Excel français historiques
+  if (/\.xlsx$/i.test(file.name)) {
+    // v0.657.0 : un export « Synthèse » Cashpad (totaux par mois) va dans l'historique mensuel, jamais dans les ventes.
+    // Sinon le classeur est ramené à un CSV et suit le même chemin qu'un fichier CSV.
+    try {
+      const sheets = readXlsxSheets(bytes, { typed: true });
+      if (isCashpadSynthese(sheets)) {
+        const r = await importSalesHistory(s.ctx, {
+          establishmentId,
+          fileName: file.name,
+          data: readCashpadSynthese(sheets),
+        });
+        revalidatePath("/ventes", "layout");
+        return { status: "history", fileName: file.name, establishmentId, message: historyMessage(r) };
+      }
+      content = salesXlsxToCsv(bytes);
+    } catch (e) {
+      if (e instanceof PriceListError || e instanceof DomainError)
+        return { status: "error", message: e.message, errors: [], warnings: [] };
+      console.error("[ventes] import Excel", e);
+      return {
+        status: "error",
+        message: "Erreur technique pendant la lecture du fichier Excel. Rien n'a été enregistré.",
+        errors: [],
+        warnings: [],
+      };
+    }
+  } else {
+    try {
+      content = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+    } catch {
+      content = new TextDecoder("windows-1252").decode(bytes); // exports Excel français historiques
+    }
   }
   try {
     const today = todayParis();

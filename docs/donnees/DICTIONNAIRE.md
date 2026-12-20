@@ -5,7 +5,7 @@ Fichier généré par `pnpm db:dictionnaire` (scripts/dictionnaire-donnees.ts) d
 `src/lib/db/schema/`. Colonnes « personnel » et « secret » : même classement qu'Admin ALTAIR › Base de données
 (jamais affichées en clair).
 
-307 tables, 4087 colonnes, 1105 clés étrangères, 1395 index, 580 contrôles, 146 déclencheurs.
+308 tables, 4104 colonnes, 1108 clés étrangères, 1399 index, 582 contrôles, 146 déclencheurs.
 
 | Domaine | Tables | Schéma des relations |
 |---|---|---|
@@ -14,7 +14,7 @@ Fichier généré par `pnpm db:dictionnaire` (scripts/dictionnaire-donnees.ts) d
 | [RH et planning](#rh) | 45 | [erd/rh.mmd](erd/rh.mmd) |
 | [HACCP et hygiène](#haccp) | 56 | [erd/haccp.mmd](erd/haccp.mmd) |
 | [Achats et stocks](#achats) | 56 | [erd/achats.mmd](erd/achats.mmd) |
-| [Finance et ventes](#finance) | 36 | [erd/finance.mmd](erd/finance.mmd) |
+| [Finance et ventes](#finance) | 37 | [erd/finance.mmd](erd/finance.mmd) |
 | [Clients et marketing](#clients) | 49 | [erd/clients.mmd](erd/clients.mmd) |
 | [Outils et automatisations](#outils) | 27 | [erd/outils.mmd](erd/outils.mmd) |
 
@@ -5750,6 +5750,7 @@ Ventes de la caisse, banque, Pennylane, budgets, bénéfice.
 | [sales_family_rules](#t-sales_family_rules) | Correspondance catégorie ou produit → famille ; clé normalisée (sans accents, casse et espaces repliés). | 8 | RLS par organisation |
 | [sales_import_batches](#t-sales_import_batches) | — | 17 | RLS par organisation |
 | [sales_import_profiles](#t-sales_import_profiles) | Profils d'import des fichiers de caisse (v0.136) : association colonnes du fichier → format ALTAIR v2, reconnue par la signature des en-têtes. | 11 | RLS par organisation |
+| [sales_month_history](#t-sales_month_history) | Historique mensuel des ventes (v0.657.0) : totaux du mois lus dans les exports Excel « Synthèse » du back-office Cashpad (CA, tickets, couverts ; TVA par taux ; ventes par catégorie et par produit ; encaissé par moyen… | 17 | RLS par organisation |
 | [sales_payments](#t-sales_payments) | Lignes de paiement d'un ticket (csv_altair_v2, K-104) : hors chiffre d'affaires, somme = TTC du ticket au centime. | 11 | RLS par organisation |
 | [sales_product_recipe_history](#t-sales_product_recipe_history) | Historique des correspondances Ventes ↔ fiches : association telle qu'elle était jusqu'au `valid_until` inclus, avant un changement appliqué « à partir de » la date suivante. | 9 | RLS par organisation |
 | [sales_product_recipes](#t-sales_product_recipes) | Correspondance produit vendu (libellé caisse normalisé) → fiche technique (FIN-STOCK-004, ADR-088). | 11 | RLS par organisation |
@@ -6530,6 +6531,38 @@ Clés étrangères : `created_by` → users(id), suppression aucune action ; `or
 Index : `sales_import_profiles_created_by_fkx` `btree (created_by)` ; `sales_import_profiles_pkey` (clé primaire) `btree (id)` ; `sales_import_profiles_sig_uq` (unique) `btree (organization_id, header_signature)`.
 
 Contrôles : `sales_import_profiles_name_ck` `CHECK (((length(name) >= 1) AND (length(name) <= 80)))`.
+
+<a id="t-sales_month_history"></a>
+
+### sales_month_history
+
+Historique mensuel des ventes (v0.657.0) : totaux du mois lus dans les exports Excel « Synthèse » du back-office Cashpad (CA, tickets, couverts ; TVA par taux ; ventes par catégorie et par produit ; encaissé par moyen…
+
+| Colonne | Type | Vide permis | Défaut | Classe |
+|---|---|---|---|---|
+| `id` | uuid | non | `gen_random_uuid()` |  |
+| `organization_id` | uuid | non |  |  |
+| `establishment_id` | uuid | non |  |  |
+| `month` | date | non |  |  |
+| `kind` | text | non |  |  |
+| `category` | text | non | `''::text` |  |
+| `label` | text | non | `''::text` |  |
+| `quantity` | numeric(19,4) | oui |  |  |
+| `amount_ht` | numeric(19,4) | oui |  |  |
+| `vat` | numeric(19,4) | oui |  |  |
+| `amount_ttc` | numeric(19,4) | oui |  |  |
+| `tickets` | integer | oui |  |  |
+| `covers` | integer | oui |  |  |
+| `source` | text | non | `'cashpad_synthese'::text` |  |
+| `file_name` | text | non |  |  |
+| `imported_by` | uuid | oui |  |  |
+| `imported_at` | timestamptz | non | `now()` |  |
+
+Clés étrangères : `establishment_id` → establishments(id), suppression en cascade ; `imported_by` → users(id), suppression mise à vide ; `organization_id` → organizations(id), suppression en cascade.
+
+Index : `sales_month_history_imported_by_idx` `btree (imported_by)` ; `sales_month_history_org_idx` `btree (organization_id, month)` ; `sales_month_history_pkey` (clé primaire) `btree (id)` ; `sales_month_history_uq` (unique) `btree (establishment_id, month, kind, category, label)`.
+
+Contrôles : `sales_month_history_kind_ck` `CHECK ((kind = ANY (ARRAY['total'::text, 'vat'::text, 'category'::text, 'product'::text, 'payment'::text])))` ; `sales_month_history_month_ck` `CHECK ((EXTRACT(day FROM month) = (1)::numeric))`.
 
 <a id="t-sales_payments"></a>
 
