@@ -1,6 +1,6 @@
 # Feuille de route
 
-**20/12/2026 (v0.677)** : site vitrine plus rapide sans rien changer à l'écran : feuille de style du site seule (196 → 70 Ko), menu sans le catalogue, moins de recalculs (accueil téléphone 88 → 93 en mesure alternée).
+**20/12/2026 (v0.686)** : site vitrine plus rapide sans rien changer à l'écran : feuille de style du site seule (196 → 70 Ko), menu sans le catalogue, moins de recalculs (accueil téléphone 88 → 93 en mesure alternée).
 **20/12/2026 (v0.672-0.674)** : préparation à un rachat, lots C, D, E : nom de marque changeable en une commande, déménagement hors du serveur de Klencio préparé, garde-fous du dépôt public.
 
 **20/12/2026 (v0.671)** : audit cyber extrême : un fichier piégé (photo, PDF, Excel, Word) ne peut plus ralentir ni arrêter ALTAIR ; aucune fuite entre restaurants sur ~89 000 requêtes d'attaque.

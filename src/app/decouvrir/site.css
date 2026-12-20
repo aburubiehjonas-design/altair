@@ -136,7 +136,7 @@ a.st-store:hover { transform: translateY(-2px); }
   .st-tab-in { animation: st-tab 520ms var(--st-ease) both; }
 }
 /* Section hors de l'écran (attribut posé par SiteMotion) : ses animations en boucle attendent son retour.
-   v0.677 : seuls les éléments animés du site sont visés. L'ancien « [data-rest] * » faisait recalculer le style de chaque
+   v0.686 : seuls les éléments animés du site sont visés. L'ancien « [data-rest] * » faisait recalculer le style de chaque
    élément de la page quand SiteMotion posait l'attribut, juste après le chargement (≈ 75 ms sur téléphone) ; l'effet
    à l'écran est le même, ces classes étant les seules animations du site. */
 .site [data-rest], .site [data-rest] :is(.st-aurora, .st-stars, .st-grad, .st-flow, .st-pulse, .st-bob, .st-marquee, .st-menu-in, .st-tab-in) { animation-play-state: paused !important; }

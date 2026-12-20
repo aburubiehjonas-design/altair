@@ -1,6 +1,6 @@
 /**
  * Liens légers du site public (menu, pied de page) sans le catalogue : l'en-tête est un composant client, il n'emporte
- * plus les 40 Ko de textes de `catalog.ts` dans le JavaScript de chaque page (optimisation du site vitrine, v0.677).
+ * plus les 40 Ko de textes de `catalog.ts` dans le JavaScript de chaque page (optimisation du site vitrine, v0.686).
  */
 export const SITE_HOME = "/decouvrir";
 export interface NavLink {

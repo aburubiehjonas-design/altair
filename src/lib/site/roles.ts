@@ -1,5 +1,5 @@
 /**
- * Métiers du site public (« Quel est votre métier ? »). À part du catalogue (v0.677) : l'explorateur des métiers est un
+ * Métiers du site public (« Quel est votre métier ? »). À part du catalogue (v0.686) : l'explorateur des métiers est un
  * composant client, il emporte ces seuls textes au lieu des 40 Ko du catalogue, et ils ne sont plus recopiés dans le HTML.
  */
 import type { ModuleSlug } from "./catalog";

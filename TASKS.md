@@ -2,7 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
-- [x] Site vitrine ultra-rapide (v0.677) : CSS propre au site (PERF-20, ADR-371), catalogue hors du JavaScript, recalculs de style réduits, 56 captures identiques au pixel (restes K-685).
+- [x] Site vitrine ultra-rapide (v0.686) : CSS propre au site (PERF-20, ADR-371), catalogue hors du JavaScript, recalculs de style réduits, 56 captures identiques au pixel (restes K-685).
 - [x] v0.675 Achats, audit extrême du 20/12 lot 1 : avoirs partiels, avoir reçu noté par le restaurant, doublons d'avoir, numéro client figé sur le bon (attend la validation de Jonas).
 - [ ] Achats, audit extrême lots 2-3 : seuils de tolérance des écarts de prix, avoirs lus dans Pennylane, historique des prix (motif, type de prix, validateur), réception hors ligne (attendent le choix de Jonas).
 
