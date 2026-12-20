@@ -358,4 +358,34 @@ describe("répondre à tous les anciens avis", () => {
     // Rien de plus à envoyer : un nouvel appui ne remet rien en file.
     await expect(correctPublishedReplies(A.ctx, est1, t)).rejects.toThrow(/Aucune réponse/);
   });
+  it("v0.650.2 : un échec passager reste « en cours » ; une correction refusée affiche sa raison et n'est plus reproposée", async () => {
+    // Suite du test précédent : 45 corrections en file. On simule ce que la publication a pu rencontrer chez Google.
+    const rows = await db.select({ id: P.id }).from(P).where(eq(P.status, "scheduled")).orderBy(P.id);
+    expect(rows.length).toBe(45);
+    const [retry, gone, held, ...rest] = rows;
+    await db
+      .update(P)
+      .set({ status: "failed", lastError: "Google indisponible.", nextAttemptAt: new Date("2026-12-14T08:00:00Z") })
+      .where(eq(P.id, retry!.id));
+    await db
+      .update(P)
+      .set({ status: "failed", lastError: "Avis introuvable sur Google (404).", nextAttemptAt: null })
+      .where(eq(P.id, gone!.id));
+    await db
+      .update(P)
+      .set({ status: "blocked", lastError: "Mot interdit dans la réponse.", nextAttemptAt: null })
+      .where(eq(P.id, held!.id));
+    const list = await brokenPublishedReplies(A.ctx, est1);
+    expect(correctionProgress(list)).toMatchObject({ toSend: 0, queued: rest.length + 1, manual: 2 });
+    expect(
+      list
+        .filter((b) => b.stuck)
+        .map((b) => b.stuck)
+        .sort(),
+    ).toEqual(["Avis introuvable sur Google (404).", "Mot interdit dans la réponse."]);
+    // Avant : ces réponses revenaient dans « Tout corriger » à chaque appui, sans jamais partir.
+    await expect(correctPublishedReplies(A.ctx, est1, new Date("2026-12-14T09:00:00Z"))).rejects.toThrow(
+      /Aucune réponse/,
+    );
+  });
 });
