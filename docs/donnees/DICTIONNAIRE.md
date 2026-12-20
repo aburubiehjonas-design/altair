@@ -5,7 +5,7 @@ Fichier généré par `pnpm db:dictionnaire` (scripts/dictionnaire-donnees.ts) d
 `src/lib/db/schema/`. Colonnes « personnel » et « secret » : même classement qu'Admin ALTAIR › Base de données
 (jamais affichées en clair).
 
-309 tables, 4114 colonnes, 1111 clés étrangères, 1403 index, 582 contrôles, 146 déclencheurs.
+310 tables, 4130 colonnes, 1117 clés étrangères, 1411 index, 583 contrôles, 146 déclencheurs.
 
 | Domaine | Tables | Schéma des relations |
 |---|---|---|
@@ -13,7 +13,7 @@ Fichier généré par `pnpm db:dictionnaire` (scripts/dictionnaire-donnees.ts) d
 | [Structure](#structure) | 20 | [erd/structure.mmd](erd/structure.mmd) |
 | [RH et planning](#rh) | 45 | [erd/rh.mmd](erd/rh.mmd) |
 | [HACCP et hygiène](#haccp) | 56 | [erd/haccp.mmd](erd/haccp.mmd) |
-| [Achats et stocks](#achats) | 56 | [erd/achats.mmd](erd/achats.mmd) |
+| [Achats et stocks](#achats) | 57 | [erd/achats.mmd](erd/achats.mmd) |
 | [Finance et ventes](#finance) | 37 | [erd/finance.mmd](erd/finance.mmd) |
 | [Clients et marketing](#clients) | 49 | [erd/clients.mmd](erd/clients.mmd) |
 | [Outils et automatisations](#outils) | 27 | [erd/outils.mmd](erd/outils.mmd) |
@@ -4172,7 +4172,8 @@ Fournisseurs, produits, commandes, réceptions, stocks, fiches techniques.
 | [catalog_price_changes](#t-catalog_price_changes) | Historique des changements de prix catalogue (import d'une mercuriale ou saisie) : alimente les alertes de hausse. | 11 | RLS par organisation |
 | [credit_request_lines](#t-credit_request_lines) | — | 16 | RLS par organisation |
 | [credit_request_photos](#t-credit_request_photos) | Photos jointes à une demande d'avoir (produit abîmé, colis ouvert, étiquette) : 4 au maximum, 5 Mo chacune. | 8 | RLS par organisation |
-| [credit_requests](#t-credit_requests) | Demande d'avoir au fournisseur : ouverte → envoyée → acceptée (avoir saisi et lié) ou refusée ; annulable tant qu'elle n'est pas soldée. | 21 | RLS par organisation |
+| [credit_request_receipts](#t-credit_request_receipts) | Avoirs reçus du fournisseur pour une demande d'avoir (audit Achats du 20/12/2026, AV-01) : saisis par le restaurant (numéro, date, montant HT) ou créés quand l'administration ALTAIR enregistre l'avoir comme pièce d'ac… | 14 | RLS par organisation |
+| [credit_requests](#t-credit_requests) | Demande d'avoir au fournisseur : ouverte → envoyée → acceptée (avoir saisi et lié) ou refusée ; annulable tant qu'elle n'est pas soldée. | 22 | RLS par organisation |
 | [delivery_note_scans](#t-delivery_note_scans) | Photo (ou PDF) d'un bon de livraison, lue automatiquement par le service d'IA de l'organisation (clé Anthropic) : lignes extraites conservées telles que lues ; la comparaison avec la commande est recalculée à chaque a… | 13 | RLS par organisation |
 | [express_counts](#t-express_counts) | Inventaire express de la semaine (lot 3 de l'audit Achats, A-21) : les 20 produits qui pèsent le plus, comptés en quelques minutes et comparés au stock attendu. | 8 | RLS par organisation |
 | [inventories](#t-inventories) | Inventaire physique daté d'un établissement. | 11 | RLS par organisation |
@@ -4206,7 +4207,7 @@ Fournisseurs, produits, commandes, réceptions, stocks, fiches techniques.
 | [purchase_items](#t-purchase_items) | — | 27 | RLS par organisation |
 | [purchase_order_groups](#t-purchase_order_groups) | Commande groupée (v0.166) : une seule commande chez un fournisseur pour plusieurs établissements, répartie en un bon par établissement (lignes, réception, facture et stock propres à chacun). | 11 | RLS par organisation |
 | [purchase_order_lines](#t-purchase_order_lines) | — | 16 | RLS par organisation |
-| [purchase_orders](#t-purchase_orders) | Bon de commande fournisseur : brouillon → envoyée → confirmée → reçue (ou annulée). | 43 | RLS par organisation |
+| [purchase_orders](#t-purchase_orders) | Bon de commande fournisseur : brouillon → envoyée → confirmée → reçue (ou annulée). | 44 | RLS par organisation |
 | [purchasing_weekly_digests](#t-purchasing_weekly_digests) | Résumé Achats du lundi (lot 6, 13/12/2026) : une ligne par organisation et par semaine écoulée (lundi), pour n'envoyer qu'une fois. | 5 | RLS par organisation |
 | [recipe_categories](#t-recipe_categories) | Catégories des fiches techniques (v0.221) : Entrées, Pizzas, Sauces et condiments… avec une icône. | 8 | RLS par organisation |
 | [recipe_lines](#t-recipe_lines) | — | 10 | RLS par organisation |
@@ -4308,6 +4309,35 @@ Index : `credit_request_photos_created_by_fkx` `btree (created_by)` ; `credit_re
 
 Contrôles : `credit_request_photos_mime_ck` `CHECK ((mime = ANY (ARRAY['image/jpeg'::text, 'image/png'::text, 'image/webp'::text])))` ; `credit_request_photos_size_ck` `CHECK ((size <= 5242880))`.
 
+<a id="t-credit_request_receipts"></a>
+
+### credit_request_receipts
+
+Avoirs reçus du fournisseur pour une demande d'avoir (audit Achats du 20/12/2026, AV-01) : saisis par le restaurant (numéro, date, montant HT) ou créés quand l'administration ALTAIR enregistre l'avoir comme pièce d'ac…
+
+| Colonne | Type | Vide permis | Défaut | Classe |
+|---|---|---|---|---|
+| `id` | uuid | non | `gen_random_uuid()` |  |
+| `organization_id` | uuid | non |  |  |
+| `request_id` | uuid | non |  |  |
+| `supplier_id` | uuid | non |  |  |
+| `credit_note_number` | text | non |  |  |
+| `credit_note_date` | date | non |  |  |
+| `amount_ht` | numeric(19,4) | non |  |  |
+| `purchase_invoice_id` | uuid | oui |  |  |
+| `note` | text | oui |  | personnel |
+| `created_by` | uuid | non |  |  |
+| `created_at` | timestamptz | non | `now()` |  |
+| `cancelled_at` | timestamptz | oui |  |  |
+| `cancelled_by` | uuid | oui |  |  |
+| `cancel_reason` | text | oui |  | personnel |
+
+Clés étrangères : `cancelled_by` → users(id), suppression aucune action ; `created_by` → users(id), suppression aucune action ; `organization_id` → organizations(id), suppression en cascade ; `purchase_invoice_id` → purchase_invoices(id), suppression refusée ; `request_id` → credit_requests(id), suppression en cascade ; `supplier_id` → suppliers(id), suppression refusée.
+
+Index : `credit_request_receipts_cancelled_by_idx` `btree (cancelled_by)` ; `credit_request_receipts_created_by_idx` `btree (created_by)` ; `credit_request_receipts_invoice_uq` (unique) `btree (purchase_invoice_id)` ; `credit_request_receipts_number_uq` (unique) `btree (request_id, lower(credit_note_number)) WHERE (cancelled_at IS NULL)` ; `credit_request_receipts_org_idx` `btree (organization_id)` ; `credit_request_receipts_pkey` (clé primaire) `btree (id)` ; `credit_request_receipts_req_idx` `btree (request_id)` ; `credit_request_receipts_supplier_idx` `btree (supplier_id, credit_note_number)`.
+
+Contrôles : `credit_request_receipts_amount_ck` `CHECK ((amount_ht > (0)::numeric))`.
+
 <a id="t-credit_requests"></a>
 
 ### credit_requests
@@ -4337,12 +4367,13 @@ Demande d'avoir au fournisseur : ouverte → envoyée → acceptée (avoir saisi
 | `created_at` | timestamptz | non | `now()` |  |
 | `last_reminded_at` | timestamptz | oui |  |  |
 | `reminder_count` | integer | non | `0` |  |
+| `remainder_waived_at` | timestamptz | oui |  |  |
 
 Clés étrangères : `closed_by` → users(id), suppression aucune action ; `created_by` → users(id), suppression aucune action ; `establishment_id` → establishments(id), suppression refusée ; `invoice_id` → purchase_invoices(id), suppression refusée ; `organization_id` → organizations(id), suppression en cascade ; `organization_id, invoice_id` → purchase_invoices(organization_id, id), suppression aucune action ; `organization_id, purchase_order_id` → purchase_orders(organization_id, id), suppression aucune action ; `organization_id, supplier_id` → suppliers(organization_id, id), suppression aucune action ; `purchase_order_id` → purchase_orders(id), suppression refusée ; `supplier_id` → suppliers(id), suppression refusée.
 
 Index : `credit_requests_closed_by_fkx` `btree (closed_by)` ; `credit_requests_created_by_fkx` `btree (created_by)` ; `credit_requests_est_idx` `btree (organization_id, establishment_id, status)` ; `credit_requests_establishment_id_fk_idx` `btree (establishment_id)` ; `credit_requests_invoice_id_fk_idx` `btree (invoice_id)` ; `credit_requests_number_uq` (unique) `btree (organization_id, number)` ; `credit_requests_pkey` (clé primaire) `btree (id)` ; `credit_requests_purchase_order_id_fk_idx` `btree (purchase_order_id)` ; `credit_requests_supplier_id_fk_idx` `btree (supplier_id)`.
 
-Contrôles : `credit_requests_status_ck` `CHECK ((status = ANY (ARRAY['open'::text, 'sent'::text, 'accepted'::text, 'refused'::text, 'cancelled'::text])))` ; `credit_requests_total_ck` `CHECK ((total_ht > (0)::numeric))`.
+Contrôles : `credit_requests_status_ck` `CHECK ((status = ANY (ARRAY['open'::text, 'sent'::text, 'partial'::text, 'accepted'::text, 'refused'::text, 'cancelled'::text])))` ; `credit_requests_total_ck` `CHECK ((total_ht > (0)::numeric))`.
 
 Déclencheurs : `credit_requests_guard`, `credit_requests_no_delete`, `credit_requests_no_truncate`.
 
@@ -5060,7 +5091,7 @@ Rôle non décrit dans le schéma.
 
 Clés étrangères : `cancelled_by` → users(id), suppression aucune action ; `created_by` → users(id), suppression aucune action ; `credit_request_id` → credit_requests(id), suppression refusée ; `establishment_id` → establishments(id), suppression refusée ; `organization_id` → organizations(id), suppression en cascade ; `organization_id, purchase_order_id` → purchase_orders(organization_id, id), suppression aucune action ; `organization_id, supplier_id` → suppliers(organization_id, id), suppression aucune action ; `purchase_order_id` → purchase_orders(id), suppression refusée ; `supplier_id` → suppliers(id), suppression refusée.
 
-Index : `purchase_invoices_cancelled_by_fkx` `btree (cancelled_by)` ; `purchase_invoices_created_by_fkx` `btree (created_by)` ; `purchase_invoices_credit_request_id_fk_idx` `btree (credit_request_id)` ; `purchase_invoices_credit_request_uq` (unique) `btree (credit_request_id) WHERE ((cancelled_at IS NULL) AND (credit_request_id IS NOT NULL))` ; `purchase_invoices_establishment_id_fk_idx` `btree (establishment_id)` ; `purchase_invoices_number_uq` (unique) `btree (organization_id, supplier_id, kind, lower(invoice_number)) WHERE (cancelled_at IS NULL)` ; `purchase_invoices_order_uq` (unique) `btree (purchase_order_id) WHERE ((cancelled_at IS NULL) AND (kind = 'invoice'::text) AND (purchase_order_id IS NOT NULL))` ; `purchase_invoices_org_id_uq` (unique) `btree (organization_id, id)` ; `purchase_invoices_period_idx` `btree (organization_id, establishment_id, invoice_date)` ; `purchase_invoices_pkey` (clé primaire) `btree (id)` ; `purchase_invoices_purchase_order_id_fk_idx` `btree (purchase_order_id)` ; `purchase_invoices_supplier_id_fk_idx` `btree (supplier_id)`.
+Index : `purchase_invoices_cancelled_by_fkx` `btree (cancelled_by)` ; `purchase_invoices_created_by_fkx` `btree (created_by)` ; `purchase_invoices_credit_request_id_fk_idx` `btree (credit_request_id)` ; `purchase_invoices_credit_request_idx` `btree (credit_request_id) WHERE (credit_request_id IS NOT NULL)` ; `purchase_invoices_establishment_id_fk_idx` `btree (establishment_id)` ; `purchase_invoices_number_uq` (unique) `btree (organization_id, supplier_id, kind, lower(invoice_number)) WHERE (cancelled_at IS NULL)` ; `purchase_invoices_order_uq` (unique) `btree (purchase_order_id) WHERE ((cancelled_at IS NULL) AND (kind = 'invoice'::text) AND (purchase_order_id IS NOT NULL))` ; `purchase_invoices_org_id_uq` (unique) `btree (organization_id, id)` ; `purchase_invoices_period_idx` `btree (organization_id, establishment_id, invoice_date)` ; `purchase_invoices_pkey` (clé primaire) `btree (id)` ; `purchase_invoices_purchase_order_id_fk_idx` `btree (purchase_order_id)` ; `purchase_invoices_supplier_id_fk_idx` `btree (supplier_id)`.
 
 Contrôles : `purchase_invoices_due_ck` `CHECK (((due_date IS NULL) OR (due_date >= invoice_date)))` ; `purchase_invoices_kind_ck` `CHECK ((kind = ANY (ARRAY['invoice'::text, 'credit_note'::text])))` ; `purchase_invoices_ttc_ck` `CHECK ((total_ttc = (total_ht + total_vat)))`.
 
@@ -5218,6 +5249,7 @@ Bon de commande fournisseur : brouillon → envoyée → confirmée → reçue (
 | `delivery_due_alert_at` | timestamptz | oui |  |  |
 | `delivery_late_alert_at` | timestamptz | oui |  |  |
 | `email_outbox_ids` | uuid[] | oui |  | personnel |
+| `sent_customer_ref` | text | oui |  |  |
 
 Clés étrangères : `approval_requested_by` → users(id), suppression aucune action ; `approved_by` → users(id), suppression aucune action ; `backorder_of_id` → purchase_orders(id), suppression aucune action ; `created_by` → users(id), suppression aucune action ; `establishment_id` → establishments(id), suppression refusée ; `group_id` → purchase_order_groups(id), suppression refusée ; `organization_id` → organizations(id), suppression en cascade ; `organization_id, backorder_of_id` → purchase_orders(organization_id, id), suppression aucune action ; `organization_id, supplier_id` → suppliers(organization_id, id), suppression aucune action ; `price_request_id` → price_requests(id), suppression refusée ; `received_by` → users(id), suppression aucune action ; `rejected_by` → users(id), suppression aucune action ; `supplier_gaps_ack_by` → users(id), suppression aucune action ; `supplier_id` → suppliers(id), suppression refusée ; `template_id` → order_templates(id), suppression aucune action.
 

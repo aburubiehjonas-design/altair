@@ -568,9 +568,10 @@ export const purchaseInvoices = pgTable(
     uniqueIndex("purchase_invoices_number_uq")
       .on(t.organizationId, t.supplierId, t.kind, sql`lower(${t.invoiceNumber})`)
       .where(sql`${t.cancelledAt} IS NULL`),
-    uniqueIndex("purchase_invoices_credit_request_uq")
+    // Avoir partiel (audit Achats du 20/12/2026, AV-01) : plusieurs avoirs peuvent solder une même demande, l'un après l'autre.
+    index("purchase_invoices_credit_request_idx")
       .on(t.creditRequestId)
-      .where(sql`${t.cancelledAt} IS NULL AND ${t.creditRequestId} IS NOT NULL`),
+      .where(sql`${t.creditRequestId} IS NOT NULL`),
     uniqueIndex("purchase_invoices_order_uq")
       .on(t.purchaseOrderId)
       .where(sql`${t.cancelledAt} IS NULL AND ${t.kind} = 'invoice' AND ${t.purchaseOrderId} IS NOT NULL`),
@@ -1063,6 +1064,11 @@ export const purchaseOrders = pgTable(
      * email_outbox au lieu de considérer la commande comme reçue par le fournisseur dès la mise en file.
      */
     emailOutboxIds: uuid("email_outbox_ids").array(),
+    /**
+     * Numéro client imprimé sur le bon au moment de l'envoi (audit Achats du 20/12/2026, NC-01) : figé, pour qu'un bon déjà
+     * envoyé se réimprime à l'identique même si le numéro de l'établissement change ensuite. Null = envoyé sans numéro client.
+     */
+    sentCustomerRef: text("sent_customer_ref"),
     /** Poste qui commande (v0.401) : cuisine, bar, salle, entretien. Vide = commande d'avant les postes (non affectée). */
     costCenter: text("cost_center"),
     /**
@@ -1326,6 +1332,11 @@ export const creditRequests = pgTable(
     closedAt: timestamp("closed_at", { withTimezone: true }),
     closedBy: uuid("closed_by").references(() => users.id),
     closeReason: text("close_reason"),
+    /**
+     * Avoir partiel accepté comme solde par un responsable (audit Achats du 20/12/2026, AV-02) : le reste est abandonné, par
+     * décision humaine (motif dans close_reason). Sans cette décision, un avoir partiel laisse la demande ouverte.
+     */
+    remainderWaivedAt: timestamp("remainder_waived_at", { withTimezone: true }),
     createdBy: uuid("created_by")
       .notNull()
       .references(() => users.id),
@@ -1335,7 +1346,10 @@ export const creditRequests = pgTable(
   (t) => [
     index("credit_requests_est_idx").on(t.organizationId, t.establishmentId, t.status),
     uniqueIndex("credit_requests_number_uq").on(t.organizationId, t.number),
-    check("credit_requests_status_ck", sql`${t.status} IN ('open', 'sent', 'accepted', 'refused', 'cancelled')`),
+    check(
+      "credit_requests_status_ck",
+      sql`${t.status} IN ('open', 'sent', 'partial', 'accepted', 'refused', 'cancelled')`,
+    ),
     check("credit_requests_total_ck", sql`${t.totalHt} > 0`),
   ],
 );
@@ -1516,6 +1530,55 @@ export const creditRequestPhotos = pgTable(
     index("credit_request_photos_req_idx").on(t.organizationId, t.requestId),
     check("credit_request_photos_size_ck", sql`${t.size} <= 5242880`),
     check("credit_request_photos_mime_ck", sql`${t.mime} IN ('image/jpeg', 'image/png', 'image/webp')`),
+  ],
+);
+
+/**
+ * Avoirs reçus du fournisseur pour une demande d'avoir (audit Achats du 20/12/2026, AV-01) : saisis par le restaurant (numéro,
+ * date, montant HT) ou créés quand l'administration ALTAIR enregistre l'avoir comme pièce d'achat. Leur somme fait le montant
+ * récupéré ; la demande n'est soldée que si elle est couverte entièrement, ou si un responsable accepte le reste comme perdu.
+ * Jamais effacé : un avoir saisi par erreur est annulé avec un motif.
+ */
+export const creditRequestReceipts = pgTable(
+  "credit_request_receipts",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    organizationId: uuid("organization_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    requestId: uuid("request_id")
+      .notNull()
+      .references(() => creditRequests.id, { onDelete: "cascade" }),
+    supplierId: uuid("supplier_id")
+      .notNull()
+      .references(() => suppliers.id, { onDelete: "restrict" }),
+    creditNoteNumber: text("credit_note_number").notNull(),
+    creditNoteDate: date("credit_note_date").notNull(),
+    amountHt: money("amount_ht").notNull(),
+    /** Pièce d'achat « avoir » enregistrée par l'administration ALTAIR, si l'avoir vient de là. */
+    purchaseInvoiceId: uuid("purchase_invoice_id").references((): AnyPgColumn => purchaseInvoices.id, {
+      onDelete: "restrict",
+    }),
+    note: text("note"),
+    createdBy: uuid("created_by")
+      .notNull()
+      .references(() => users.id),
+    createdAt: createdAt(),
+    cancelledAt: timestamp("cancelled_at", { withTimezone: true }),
+    cancelledBy: uuid("cancelled_by").references(() => users.id),
+    cancelReason: text("cancel_reason"),
+  },
+  (t) => [
+    index("credit_request_receipts_req_idx").on(t.requestId),
+    index("credit_request_receipts_org_idx").on(t.organizationId),
+    index("credit_request_receipts_supplier_idx").on(t.supplierId, t.creditNoteNumber),
+    index("credit_request_receipts_created_by_idx").on(t.createdBy),
+    index("credit_request_receipts_cancelled_by_idx").on(t.cancelledBy),
+    uniqueIndex("credit_request_receipts_invoice_uq").on(t.purchaseInvoiceId),
+    uniqueIndex("credit_request_receipts_number_uq")
+      .on(t.requestId, sql`lower(${t.creditNoteNumber})`)
+      .where(sql`${t.cancelledAt} IS NULL`),
+    check("credit_request_receipts_amount_ck", sql`${t.amountHt} > 0`),
   ],
 );
 

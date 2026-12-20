@@ -186,7 +186,7 @@ export default async function InvoicePage({
           {inv.creditRequestId && (
             <Card>
               <p className="text-sm">
-                Cet avoir solde la{" "}
+                Cet avoir est rattaché à la{" "}
                 <Link
                   href={`/achats/avoirs/${inv.creditRequestId}`}
                   className="font-medium text-accent hover:underline"
