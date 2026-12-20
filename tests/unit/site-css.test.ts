@@ -32,11 +32,13 @@ describe("CSS du site public séparée de celle de l'application", () => {
         missing.push(d);
     }
     expect(missing).toEqual([]);
-    // Page introuvable : rendue dans la seule mise en page racine, sa feuille est annoncée par chaque page. Elle prend
-    // celle du site (déjà chargée par le visiteur du site), jamais les 196 Ko de l'application.
+    // Page introuvable : rendue dans la seule mise en page racine, sa feuille est annoncée par chaque page (site et
+    // application). Elle a donc sa propre petite feuille écrite à la main, jamais une feuille Tailwind complète.
     const nf = readFileSync(join(APP, "not-found.tsx"), "utf8");
-    expect(nf).toMatch(/import\s+["']\.\/decouvrir\/site-tailwind\.css["']/);
-    expect(nf).not.toMatch(/globals\.css/);
+    expect([...nf.matchAll(/import\s+["']([^"']+\.css)["']/g)].map((m) => m[1])).toEqual(["./not-found.css"]);
+    const css = readFileSync(join(APP, "not-found.css"), "utf8");
+    expect(css).not.toMatch(/@import|@source|@tailwind/);
+    expect(css.length).toBeLessThan(4000);
   });
 
   it("le site public charge sa feuille allégée avant site.css", () => {
@@ -78,7 +80,6 @@ describe("CSS du site public séparée de celle de l'application", () => {
       }
     };
     visit(resolve(APP, "layout.tsx"));
-    visit(resolve(APP, "not-found.tsx"));
     for (const f of walk(join(APP, "decouvrir")).filter((x) => x.endsWith(".tsx"))) visit(resolve(f));
 
     const uncovered = [...seen].filter((f) => !covered(f)).map((f) => relative(SRC, f));

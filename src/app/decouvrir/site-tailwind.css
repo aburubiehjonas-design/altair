@@ -4,12 +4,10 @@
  * les 196 Ko de CSS de toute l'application ; ici ≈ 70 Ko, règle pour règle identiques à celles du site.
  * La mise en page racine n'importe plus globals.css : chaque espace de l'application l'importe dans sa propre mise en page
  * (un test vérifie qu'aucun n'est oublié, et que chaque fichier utilisé par le site est bien lu ci-dessous).
- * La page introuvable (racine) l'importe aussi : sa feuille est annoncée par chaque page, autant que ce soit celle-ci.
  */
 @import "../globals.css" source(none);
 @source "./";
 @source "../layout.tsx";
-@source "../not-found.tsx";
 @source "../../components/site";
 @source "../../components/brand";
 @source "../../components/ui/img.tsx";
