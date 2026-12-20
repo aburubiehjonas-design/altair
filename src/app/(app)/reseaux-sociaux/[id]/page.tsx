@@ -52,7 +52,7 @@ export default async function PostPage({ params }: { params: Promise<{ id: strin
       <PageHeader
         eyebrow={`Réseaux sociaux · ${sourceText(p.source)}`}
         title={p.visual?.title ?? "Publication"}
-        description={`${frLongDay(parisDay(p.scheduledAt), today)} à ${parisTime(p.scheduledAt)} · ${p.networks.map(networkLabel).join(" + ")}`}
+        meta={`${frLongDay(parisDay(p.scheduledAt), today)} à ${parisTime(p.scheduledAt)} · ${p.networks.map(networkLabel).join(" + ")}`}
         actions={
           manage ? (
             <div className="flex flex-wrap gap-2">

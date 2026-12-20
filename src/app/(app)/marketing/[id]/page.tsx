@@ -46,7 +46,7 @@ export default async function CampaignPage({ params }: { params: Promise<{ id: s
       <PageHeader
         eyebrow={`Marketing · Newsletter · ${c.establishment}`}
         title={c.title}
-        description={`${segmentLabel(c.segment)}${c.sentAt ? ` · envoyée le ${stamp(c.sentAt)}` : ""}`}
+        meta={`${segmentLabel(c.segment)}${c.sentAt ? ` · envoyée le ${stamp(c.sentAt)}` : ""}`}
         actions={
           manage && draft ? (
             <Link href={`/marketing/${c.id}/modifier`} className={btn}>

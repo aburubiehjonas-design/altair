@@ -1,6 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { cookies, headers } from "next/headers";
-import { Inter, Outfit } from "next/font/google";
+import { Inter } from "next/font/google";
 import { themeInitScript } from "@/components/shell/theme-toggle";
 import { NoZoom } from "@/components/shell/no-zoom";
 import { ConfirmHost } from "@/components/ui/confirm-dialog";
@@ -10,13 +10,7 @@ import "./globals.css";
 
 // Typographies libres (SIL Open Font License), servies par l'application elle-même (aucun appel à un tiers à l'affichage).
 const inter = Inter({ subsets: ["latin"], display: "swap", variable: "--font-inter" });
-// Outfit (titres, menu, boutons) : géométrique et arrondie, dans l'esprit du mot « ALTAIR » du logo ; Inter (texte et chiffres tabulaires).
-const outfit = Outfit({
-  subsets: ["latin"],
-  display: "swap",
-  variable: "--font-outfit",
-  weight: ["400", "500", "600", "700", "800"],
-});
+// Une seule famille (refonte du 20/12/2026) : Inter pour les titres, le texte et les chiffres tabulaires ; le mot « ALTAIR » reste dessiné par le logo.
 
 export const metadata: Metadata = {
   title: { default: "ALTAIR — Gestion du restaurant", template: "%s · ALTAIR" },
@@ -62,7 +56,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
       <head>
         <script nonce={nonce} dangerouslySetInnerHTML={{ __html: themeInitScript }} />
       </head>
-      <body className={`${inter.variable} ${outfit.variable} ${inter.className}`}>
+      <body className={`${inter.variable} ${inter.className}`}>
         {locked && <NoZoom />}
         {children}
         <ConfirmHost />

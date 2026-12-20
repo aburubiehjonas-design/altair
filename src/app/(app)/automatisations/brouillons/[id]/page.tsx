@@ -65,7 +65,7 @@ export default async function DraftPage({ params }: { params: Promise<{ id: stri
     <PageHeader
       eyebrow={`Brouillon · ${DRAFT_KIND_LABEL[kind]}`}
       title={d.title}
-      description={`${r.establishmentName} · préparé par la règle « ${d.ruleName} » le ${stamp(d.createdAt)}. Rien n'est commandé, envoyé ni payé avant validation.`}
+      meta={`${r.establishmentName} · préparé par la règle « ${d.ruleName} » le ${stamp(d.createdAt)}. Rien n'est commandé, envoyé ni payé avant validation.`}
       actions={
         <Link href="/automatisations/brouillons" className={btn}>
           Tous les brouillons

@@ -44,7 +44,7 @@ export default async function PayslipBatchPage({ params }: { params: Promise<{ i
       <PageHeader
         eyebrow="RH & Planning"
         title={`Bulletins de ${monthLabel(b.period)}`}
-        description={`${b.fileName} · ${b.pageCount} page${b.pageCount > 1 ? "s" : ""} · ${people} salarié${people > 1 ? "s" : ""} reconnu${people > 1 ? "s" : ""}`}
+        meta={`${b.fileName} · ${b.pageCount} page${b.pageCount > 1 ? "s" : ""} · ${people} salarié${people > 1 ? "s" : ""} reconnu${people > 1 ? "s" : ""}`}
         actions={
           <Link href={`/rh/bulletins?e=${b.establishmentId}`} className="text-sm font-semibold text-accent underline">
             Retour aux bulletins

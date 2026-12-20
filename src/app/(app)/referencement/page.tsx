@@ -141,7 +141,7 @@ export default async function SeoPage({
       <PageHeader
         eyebrow="Marketing · Google"
         title="Référencement"
-        description={`${est.name} · une seule fiche, reprise automatiquement de vos données (établissement, horaires de réservation, réservation en ligne, avis), à l'identique sur Google, les annuaires, votre site et pour les assistants IA. ALTAIR ne publie rien et n'invente aucun avis ni aucune position.`}
+        meta={`${est.name} · une seule fiche, reprise automatiquement de vos données (établissement, horaires de réservation, réservation en ligne, avis), à l'identique sur Google, les annuaires, votre site et pour les assistants IA. ALTAIR ne publie rien et n'invente aucun avis ni aucune position.`}
       />
       {scope.establishments.length > 1 && (
         <nav aria-label="Établissement" className="mb-4 flex flex-wrap gap-2">

@@ -52,7 +52,7 @@ export default async function LoyaltyPage({
       <PageHeader
         eyebrow="Marketing · Clients"
         title="Programme de fidélité"
-        description={`${est.name} · une récompense toutes les N visites, comptées par un tampon sur la carte du client (QR ou Wallet) et par ses réservations honorées.`}
+        meta={`${est.name} · une récompense toutes les N visites, comptées par un tampon sur la carte du client (QR ou Wallet) et par ses réservations honorées.`}
       />
       {scope.establishments.length > 1 && (
         <nav aria-label="Établissement" className="mb-4 flex flex-wrap gap-2">

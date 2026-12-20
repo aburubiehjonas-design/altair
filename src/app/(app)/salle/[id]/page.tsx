@@ -43,7 +43,7 @@ export default async function RoomPage({ params }: { params: Promise<{ id: strin
       <PageHeader
         eyebrow="ALTAIR Plan de salle"
         title={r.room.name}
-        description={`${pluriel(r.tables, "table")} · ${pluriel(r.seats, "couvert")} · ${String(r.room.widthCm / 100).replace(".", ",")} × ${String(r.room.heightCm / 100).replace(".", ",")} m`}
+        meta={`${pluriel(r.tables, "table")} · ${pluriel(r.seats, "couvert")} · ${String(r.room.widthCm / 100).replace(".", ",")} × ${String(r.room.heightCm / 100).replace(".", ",")} m`}
         actions={
           canManage ? (
             <div className="flex flex-wrap gap-2">

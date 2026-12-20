@@ -420,7 +420,7 @@ function UnifiedTabBar({
               aria-expanded={open}
               data-quick-add
               onClick={() => setOpenAt(open ? null : path)}
-              className="grid h-11 w-11 place-items-center rounded-full bg-aube text-white shadow-float touch-manipulation"
+              className="grid h-11 w-11 place-items-center rounded-full bg-accent text-white shadow-pop touch-manipulation"
             >
               <Plus className="h-6 w-6" aria-hidden />
             </button>

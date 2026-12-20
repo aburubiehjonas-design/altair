@@ -117,7 +117,9 @@ describe("Accueil avec une session périmée (v0.317)", () => {
     const session = readFileSync("src/lib/auth/session.ts", "utf8");
     expect(session).toContain('export const STALE_HOME = "/decouvrir"');
     expect(session).toContain('if (!t && path === "/") redirect(STALE_HOME);');
-    expect(readFileSync("src/app/login/page.tsx", "utf8")).toContain('href="/decouvrir"');
+    // Refonte du 20/12/2026 : le retour au site passe par le logo du cadre des pages de compte.
+    expect(readFileSync("src/app/login/page.tsx", "utf8")).toContain("<AuthShell");
+    expect(readFileSync("src/app/inscription/shell.tsx", "utf8")).toContain('href="/decouvrir"');
   });
 });
 
@@ -215,7 +217,8 @@ describe("site public : promesses vérifiées (audit SV, v0.585)", () => {
         p.label,
       ).toContain(p.label);
     expect(SITE_TEXT).not.toMatch(/en attendant le module Finance|arrivent avec le module Finance/);
-    expect(readFileSync("src/app/inscription/signup-form.tsx", "utf8")).toContain("Marketing, Finance)");
+    // Refonte du 20/12/2026 : la phrase qui listait les modules sous le bouton d'inscription est retirée (choix à la première connexion).
+    expect(readFileSync("src/app/inscription/signup-form.tsx", "utf8")).not.toMatch(/Finance arrive|bientôt/);
   });
   it("SV-02 : la durée de conservation des sauvegardes annoncée est celle du script du serveur", () => {
     const backup = readFileSync("deploy/backup.sh", "utf8");

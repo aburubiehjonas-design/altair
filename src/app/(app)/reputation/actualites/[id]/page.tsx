@@ -69,7 +69,7 @@ export default async function GooglePostPage({
       <PageHeader
         eyebrow={`Actualités Google · ${p.establishmentName} · ${sourceLabel(p.source)}`}
         title={`Actualité du ${frLongDay(p.day, today)} à ${p.time}`}
-        description={`${TOPIC_LABELS[p.topicType as "STANDARD"] ?? p.topicType}${p.ctaType ? ` · bouton « ${CTA_LABELS[p.ctaType as "BOOK"] ?? p.ctaType} »` : ""}`}
+        meta={`${TOPIC_LABELS[p.topicType as "STANDARD"] ?? p.topicType}${p.ctaType ? ` · bouton « ${CTA_LABELS[p.ctaType as "BOOK"] ?? p.ctaType} »` : ""}`}
         actions={
           manage ? (
             <div className="flex flex-wrap gap-2">
