@@ -29,7 +29,16 @@ export class PdfEngineError extends DomainError {
 
 /** Moteurs externes utilisés (paquets Debian de l'image du serveur). */
 export type Engine =
-  "qpdf" | "pdftoppm" | "pdftotext" | "pdfinfo" | "pdffonts" | "pdfimages" | "gs" | "tesseract" | "soffice";
+  | "qpdf"
+  | "pdftoppm"
+  | "pdftotext"
+  | "pdfinfo"
+  | "pdffonts"
+  | "pdfimages"
+  | "pdftohtml"
+  | "gs"
+  | "tesseract"
+  | "soffice";
 
 const ENGINE_NAME: Record<Engine, string> = {
   qpdf: "qpdf",
@@ -38,6 +47,7 @@ const ENGINE_NAME: Record<Engine, string> = {
   pdfinfo: "Poppler",
   pdffonts: "Poppler",
   pdfimages: "Poppler",
+  pdftohtml: "Poppler",
   gs: "Ghostscript",
   tesseract: "Tesseract",
   soffice: "LibreOffice",

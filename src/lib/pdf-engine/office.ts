@@ -279,20 +279,16 @@ async function officeVersPdf(dir: string, inputs: InputFile[]): Promise<Run> {
   return { outputs, notes, engines: ["LibreOffice", "Poppler", "qpdf"] };
 }
 
-async function pdfVersOffice(dir: string, inputs: InputFile[], target: "docx" | "pptx"): Promise<Run> {
-  const p = await preparePdf(dir, 0, inputs[0]!);
-  requirePdfPermission(p, "copy");
-  if (!p.info.textPages.length)
-    throw new PdfEngineError("Ce PDF est scanné (aucun texte) : passez-le d'abord dans « Rendre un scan cherchable ».");
-  const out = join(dir, "office");
-  await soffice(
-    dir,
-    [`--infilter=${target === "docx" ? "writer_pdf_import" : "impress_pdf_import"}`, "--convert-to", target, p.path],
-    out,
-  );
-  const file = await onlyFile(out, target);
-  // Contrôle : le fichier produit est relu par LibreOffice et repassé en PDF, puis comparé à la source.
-  const back = join(dir, "relu");
+/** Relit le fichier Office produit (LibreOffice le repasse en PDF) et le compare à la source. */
+async function reread(
+  dir: string,
+  file: string,
+  sourcePages: number,
+  sourceText: string,
+  target: "docx" | "pptx",
+  tag: string,
+) {
+  const back = join(dir, `relu-${tag}`);
   await soffice(dir, ["--convert-to", "pdf", file], back);
   const backPdf = await onlyFile(back, "pdf");
   const checks: QcCheck[] = [{ label: "Fichier relu", status: "ok", detail: "Ouvert à nouveau par LibreOffice" }];
@@ -300,16 +296,72 @@ async function pdfVersOffice(dir: string, inputs: InputFile[], target: "docx" | 
   const backPages = await pageCount(dir, backPdf);
   checks.push({
     label: target === "pptx" ? "Diapositives" : "Pages",
-    status: target === "pptx" ? (backPages === p.info.pages ? "ok" : "echec") : backPages ? "ok" : "echec",
-    detail: `${p.info.pages} page(s) dans le PDF, ${backPages} ${target === "pptx" ? "diapositive(s)" : "page(s)"} produites`,
+    status: target === "pptx" ? (backPages === sourcePages ? "ok" : "echec") : backPages ? "ok" : "echec",
+    detail: `${sourcePages} page(s) dans le PDF, ${backPages} ${target === "pptx" ? "diapositive(s)" : "page(s)"} produites`,
   });
-  checks.push(...contentChecks(p.textPages.join("\n"), backText, 0.95));
+  checks.push(...contentChecks(sourceText, backText, 0.95));
+  return checks;
+}
+
+const failed = (checks: QcCheck[]) => checks.some((c) => c.status === "echec");
+
+/**
+ * Word en texte suivi : Poppler extrait le texte en HTML (paragraphes, gras, italique), LibreOffice l'écrit en .docx.
+ * Utilisé quand la version « mise en page » (cadres) ne passe pas le contrôle : certaines versions de LibreOffice
+ * perdent les cadres à l'export Word.
+ */
+async function pdfVersWordTexte(dir: string, pdf: string): Promise<string> {
+  const html = join(dir, "html");
+  await mkdir(html, { recursive: true });
+  const r = await runEngine("pdftohtml", ["-q", "-s", "-i", "-noframes", "-enc", "UTF-8", pdf, join(html, "texte")], {
+    cwd: dir,
+  });
+  if (r.code !== 0) throw new PdfEngineError(`Poppler n'a pas pu lire le texte de ce PDF (code ${r.code}).`);
+  const page = await onlyFile(html, "html");
+  const out = join(dir, "office-texte");
+  await soffice(dir, ["--infilter=HTML (StarWriter)", "--convert-to", "docx:MS Word 2007 XML", page], out);
+  return onlyFile(out, "docx");
+}
+
+/** @internal Mode forcé pour les tests ; « auto » en production. */
+export async function pdfVersOffice(
+  dir: string,
+  inputs: InputFile[],
+  target: "docx" | "pptx",
+  mode: "auto" | "texte" = "auto",
+): Promise<Run> {
+  const p = await preparePdf(dir, 0, inputs[0]!);
+  requirePdfPermission(p, "copy");
+  if (!p.info.textPages.length)
+    throw new PdfEngineError("Ce PDF est scanné (aucun texte) : passez-le d'abord dans « Rendre un scan cherchable ».");
+  const sourceText = p.textPages.join("\n");
+  let file = "";
+  let checks: QcCheck[] = [];
+  if (mode === "auto") {
+    const out = join(dir, "office");
+    await soffice(
+      dir,
+      [`--infilter=${target === "docx" ? "writer_pdf_import" : "impress_pdf_import"}`, "--convert-to", target, p.path],
+      out,
+    );
+    file = await onlyFile(out, target);
+    checks = await reread(dir, file, p.info.pages, sourceText, target, "cadres");
+  }
+  let texte = false;
+  if (target === "docx" && (mode === "texte" || failed(checks))) {
+    // Deuxième essai en texte suivi : on ne livre jamais un Word qui a perdu du texte.
+    file = await pdfVersWordTexte(dir, p.path);
+    checks = await reread(dir, file, p.info.pages, sourceText, target, "texte");
+    texte = true;
+  }
   return {
     outputs: [{ name: `${stem(p.name)}.${target}`, path: file, mime: MIME[target], checks }],
     notes: [
-      target === "docx"
-        ? "Texte modifiable, mise en page approchée : chaque bloc du PDF devient un cadre de texte. Les tableaux ne sont pas reconstruits."
-        : "Une diapositive par page, textes et formes modifiables.",
+      target === "pptx"
+        ? "Une diapositive par page, textes et formes modifiables."
+        : texte
+          ? "Texte modifiable en paragraphes suivis (gras et italique gardés). La mise en page exacte et les images ne sont pas reprises."
+          : "Texte modifiable, mise en page approchée : chaque bloc du PDF devient un cadre de texte. Les tableaux ne sont pas reconstruits.",
     ],
     engines: ["LibreOffice", "Poppler", "qpdf"],
   };

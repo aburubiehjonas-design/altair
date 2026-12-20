@@ -5,7 +5,7 @@
  * Chaque test vérifie le fichier rendu lui-même (pages, texte, chiffrement), pas seulement le verdict du contrôle.
  */
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { PDFDocument } from "pdf-lib";
@@ -40,7 +40,9 @@ function text(b: Uint8Array, password?: string): string {
   }
 }
 const isEncrypted = (b: Uint8Array) => Buffer.from(b).includes("/Encrypt");
-const okish = (r: PdfToolResult) => expect(r.verdict).not.toBe("echec");
+const okish = (r: PdfToolResult) =>
+  // En cas d'échec, le message montre les contrôles refusés (utile pour lire la CI).
+  expect(r.verdict, JSON.stringify(r.rejected)).not.toBe("echec");
 
 let txt: Uint8Array, scan: Uint8Array, enc: Uint8Array, restricted: Uint8Array, active: Uint8Array;
 beforeAll(async () => {
@@ -346,6 +348,22 @@ describe("bureautique (LibreOffice)", () => {
     const b = await out(r);
     expect(sniffFormat(b)).toBe("zip");
     expect(r.files[0]!.name).toMatch(/\.docx$/);
+  }, 60_000);
+  it("PDF en Word, texte suivi (deuxième essai) : texte et montants retrouvés", async () => {
+    const { pdfVersOffice } = await import("@/lib/pdf-engine/office");
+    const dir = mkdtempSync(join(tmpdir(), "pdf-word-"));
+    try {
+      const r = await pdfVersOffice(dir, [f("a.pdf", txt)], "docx", "texte");
+      const checks = r.outputs[0]!.checks;
+      expect(
+        checks.filter((c) => c.status === "echec"),
+        JSON.stringify(checks),
+      ).toEqual([]);
+      expect(sniffFormat(readFileSync(r.outputs[0]!.path))).toBe("zip");
+      expect(r.notes[0]).toMatch(/paragraphes suivis/);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   }, 60_000);
   it("PDF en PowerPoint : une diapositive par page", async () => {
     const r = await run("pdf-vers-powerpoint", [f("a.pdf", txt)]);
