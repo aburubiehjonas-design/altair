@@ -1,7 +1,7 @@
 "use client";
 import { searchRank } from "@/lib/purchasing/product-search";
 import Link from "next/link";
-import { useActionState, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
+import { memo, startTransition, useActionState, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { useChanged } from "@/lib/react/use-changed";
 import { parseStringList, useStored, writeStored } from "@/lib/react/use-stored";
 import {
@@ -344,7 +344,6 @@ export function CatalogShop({
   const [francoAsk, setFrancoAsk] = useState(false);
 
   const cartById = useMemo(() => new Map(cart.map((l) => [l.itemId, l])), [cart]);
-  const inCart = (itemId: string) => cartById.get(itemId);
   const setLine = (itemId: string, supplierId: string, amount: string) =>
     setCart((c) => {
       const rest = c.filter((l) => l.itemId !== itemId);
@@ -354,6 +353,19 @@ export function CatalogShop({
     const sid = supplierId ?? it.cheapest ?? it.offers[0]!.supplierId;
     setLine(it.itemId, sid, proposedFor(it, sid));
   };
+  // Gestes passés aux lignes mémorisées (v0.666) : un seul objet pour toute la vie de la page, qui appelle la version à jour.
+  const latest = useRef({ setLine, add, toggleFav });
+  useEffect(() => {
+    latest.current = { setLine, add, toggleFav };
+  });
+  const act = useMemo<RowActions>(
+    () => ({
+      setLine: (a, b, c) => latest.current.setLine(a, b, c),
+      add: (it, sid) => latest.current.add(it, sid),
+      toggleFav: (id) => latest.current.toggleFav(id),
+    }),
+    [],
+  );
 
   // Rapidité (v0.257) : la recherche ne bloque plus la frappe, la liste filtrée n'est recalculée que si un filtre change
   // (plus à chaque « + »), et seuls les premiers produits sont dessinés, la suite arrive en faisant défiler.
@@ -373,15 +385,17 @@ export function CatalogShop({
     if (t) kept.sort((a, b) => a.r! - b.r!);
     return kept.map((k) => k.it);
   }, [items, onlySup, dq, favOnly, favSet]);
+  // Catégorie touchée (v0.666) : la pastille change tout de suite, la liste suit juste après sans bloquer le doigt.
+  const df = useDeferredValue(filter);
   const shown = useMemo(
     () =>
       base.filter((it) => {
-        if (filter === "proposes") return !!it.suggested;
-        if (filter === "carte") return it.dishes.length > 0;
-        if (filter !== "tout") return it.family === filter;
+        if (df === "proposes") return !!it.suggested;
+        if (df === "carte") return it.dishes.length > 0;
+        if (df !== "tout") return it.family === df;
         return true;
       }),
-    [base, filter],
+    [base, df],
   );
 
   const chips = useMemo<{ key: string; label: string; count?: number; image?: string }[]>(() => {
@@ -407,8 +421,17 @@ export function CatalogShop({
   const [page, setPage] = useState(1);
   // « Tout afficher » (v0.315, demande du porteur du 10/12/2026) : tous les produits de la catégorie choisie d'un coup.
   const [showAll, setShowAll] = useState(false);
+  // « Tout afficher » par morceaux (v0.666) : les 50 premiers produits tout de suite, puis 150 de plus à chaque image, en
+  // arrière-plan (transition) : 900 produits d'un coup bloquaient un téléphone lent ~1,4 s sans rien afficher.
+  const [drawn, setDrawn] = useState(PAGE);
+  if (useChanged(`${showAll}|${dq}|${df}|${onlySup}|${favOnly}`)) setDrawn(PAGE);
+  useEffect(() => {
+    if (!showAll || drawn >= shown.length) return;
+    const id = requestAnimationFrame(() => startTransition(() => setDrawn((d) => d + 150)));
+    return () => cancelAnimationFrame(id);
+  }, [showAll, drawn, shown.length]);
   // Nouvelle recherche ou nouveau filtre : retour à la page 1.
-  if (useChanged(`${dq}|${filter}|${onlySup}|${favOnly}`)) setPage(1);
+  if (useChanged(`${dq}|${df}|${onlySup}|${favOnly}`)) setPage(1);
   const pages = Math.max(1, Math.ceil(shown.length / PAGE));
   const current = Math.min(page, pages);
   const top = useRef<HTMLParagraphElement>(null);
@@ -437,9 +460,8 @@ export function CatalogShop({
           rank(a.family) - rank(b.family) ||
           a.family.localeCompare(b.family, "fr"),
       );
-    if (showAll) return all;
-    let skip = (current - 1) * PAGE,
-      left = PAGE;
+    let skip = showAll ? 0 : (current - 1) * PAGE,
+      left = showAll ? drawn : PAGE;
     const out: typeof all = [];
     for (const sec of all) {
       if (left <= 0) break;
@@ -453,7 +475,7 @@ export function CatalogShop({
       out.push({ ...sec, items: part });
     }
     return out;
-  }, [shown, current, showAll, families]);
+  }, [shown, current, showAll, drawn, families]);
 
   const groups = useMemo(() => {
     const m = new Map<string, { line: CartLine; it: CatalogItem; ht: Money }[]>();
@@ -1208,203 +1230,19 @@ export function CatalogShop({
                     : "divide-y divide-border"
                 }
               >
-                {sec.items.map((it) => {
-                  const line = inCart(it.itemId);
-                  const chosen =
-                    line?.supplierId ??
-                    (onlySup.length ? it.offers.find((o) => onlySup.includes(o.supplierId))?.supplierId : undefined) ??
-                    it.cheapest ??
-                    it.offers[0]!.supplierId;
-                  const offer = it.offers.find((o) => o.supplierId === chosen)!;
-                  const cs = sup.get(chosen);
-                  const fav = favSet.has(it.itemId);
-                  const supplierLine = (
-                    <span className="relative flex min-w-0 items-center gap-2 text-meta text-muted">
-                      {cs && <SupplierAvatar id={cs.id} name={cs.name} logo={cs.logo} size="sm" />}
-                      <span className="min-w-0 truncate">
-                        {cs?.name}
-                        {it.offers.length > 1 ? ` · ${it.offers.length} offres` : ""}
-                      </span>
-                      {it.offers.length > 1 && <ChevronRight className="h-4 w-4 shrink-0" aria-hidden />}
-                      {it.offers.length > 1 && (
-                        <select
-                          aria-label={`Fournisseur pour ${it.name}`}
-                          value={chosen}
-                          onChange={(e) =>
-                            setLine(
-                              it.itemId,
-                              e.target.value,
-                              line
-                                ? packOf(it, e.target.value).size === packOf(it, line.supplierId).size
-                                  ? line.amount
-                                  : qtyOf(it, line.supplierId, line.amount)
-                                      .div(packOf(it, e.target.value).size ?? "1")
-                                      .ceil()
-                                      .clamp(1, 9999999)
-                                      .toString()
-                                : proposedFor(it, e.target.value),
-                            )
-                          }
-                          className="absolute inset-0 cursor-pointer opacity-0"
-                        >
-                          {it.offers.map((o) => (
-                            <option key={o.supplierId} value={o.supplierId}>
-                              {sup.get(o.supplierId)?.name} ·{" "}
-                              {o.normalized
-                                ? `${formatUnitPrice(o.normalized)} ${it.baseLabel}`
-                                : `${formatUnitPrice(o.unitPriceHt)} / ${it.unit}`}
-                              {o.supplierId === it.cheapest ? " · le moins cher" : ""}
-                            </option>
-                          ))}
-                        </select>
-                      )}
-                    </span>
-                  );
-                  const price = (
-                    <div className="min-w-0 sm:text-right" data-price>
-                      {offer.packSize ? (
-                        // Commandé au colis (bug porteur 14/12 : « 1,56 € / bouteille » pour un pack de 6) : le prix du colis d'abord, l'unité dessous.
-                        <>
-                          <p className="num text-xl font-bold leading-tight">
-                            {packPrice(offer.packSize, offer.unitPriceHt)}
-                            <span className="text-sm font-normal text-muted">
-                              {" "}
-                              / {(offer.packLabel ?? "Colis").toLowerCase()} de {formatQuantity(offer.packSize)}
-                            </span>
-                          </p>
-                          <p className="num text-meta text-muted">
-                            {formatUnitPrice(offer.normalized ?? offer.unitPriceHt)}{" "}
-                            {offer.normalized ? it.baseLabel.replace(/^par /, "/ ") : `/ ${it.unit}`}
-                          </p>
-                        </>
-                      ) : (
-                        <p className="num text-xl font-bold leading-tight">
-                          {formatUnitPrice(offer.normalized ?? offer.unitPriceHt)}
-                          <span className="text-sm font-normal text-muted">
-                            {" "}
-                            {offer.normalized ? it.baseLabel.replace(/^par /, "/ ") : `/ ${it.unit}`}
-                          </span>
-                        </p>
-                      )}
-                    </div>
-                  );
-                  const control = !canManage ? null : line ? (
-                    <div className="flex items-center gap-1" data-stepper>
-                      <button
-                        type="button"
-                        aria-label="Retirer un"
-                        onClick={() => setLine(it.itemId, line.supplierId, step(line.amount, -1))}
-                        className="grid h-12 w-12 place-items-center rounded-2xl border border-border bg-surface touch-manipulation"
-                      >
-                        <Minus className="h-5 w-5" />
-                      </button>
-                      <input
-                        aria-label={`Quantité de ${it.name}`}
-                        value={line.amount.replace(".", ",")}
-                        inputMode="decimal"
-                        onChange={(e) => {
-                          const v = e.target.value.replace(",", ".");
-                          if (/^\d{0,7}(\.\d{0,4})?$/.test(v)) setLine(it.itemId, line.supplierId, v || "0");
-                        }}
-                        className="num h-12 w-14 rounded-2xl border border-border bg-field text-center text-base font-semibold"
-                      />
-                      <button
-                        type="button"
-                        aria-label="Ajouter un"
-                        onClick={() => setLine(it.itemId, line.supplierId, step(line.amount, 1))}
-                        className="grid h-12 w-12 place-items-center rounded-2xl bg-accent text-white touch-manipulation"
-                      >
-                        <Plus className="h-5 w-5" />
-                      </button>
-                    </div>
-                  ) : (
-                    <button
-                      type="button"
-                      onClick={() => add(it, chosen)}
-                      className="inline-flex h-12 items-center gap-2 rounded-2xl border border-border bg-surface px-5 text-base font-semibold shadow-xs touch-manipulation hover:border-border-strong"
-                      data-add
-                    >
-                      <Plus className="h-5 w-5" aria-hidden />
-                      Ajouter
-                    </button>
-                  );
-                  const heart = (
-                    <button
-                      type="button"
-                      aria-label={fav ? `Retirer ${it.name} des favoris` : `Ajouter ${it.name} aux favoris`}
-                      aria-pressed={fav}
-                      onClick={() => toggleFav(it.itemId)}
-                      className="grid h-10 w-10 shrink-0 place-items-center rounded-full text-muted touch-manipulation"
-                    >
-                      <Heart className={cn("h-6 w-6", fav && "fill-danger text-danger")} aria-hidden />
-                    </button>
-                  );
-                  return view === "grille" ? (
-                    <li
-                      key={it.itemId}
-                      className="flex flex-col overflow-hidden rounded-2xl border border-border bg-surface shadow-xs"
-                      data-catalog-item={it.name}
-                    >
-                      <div className="relative aspect-[4/3] bg-surface-2/60">
-                        <ProductThumb src={it.image} size="lg" fallback={productIllustration(it.name, it.family)} />
-                        <span className="absolute right-1 top-1 rounded-full bg-surface/80">{heart}</span>
-                      </div>
-                      <div className="flex flex-1 flex-col gap-2 p-3">
-                        <p className="font-bold leading-snug">{it.name}</p>
-                        {supplierLine}
-                        {it.suggested && !line && (
-                          <p className="text-xs text-warning" data-suggested={it.suggestedFrom ?? undefined}>
-                            {it.suggestedFrom === "habitude" ? "D'habitude" : "Proposé"} :{" "}
-                            {formatQuantity(it.suggested)} {it.packSize ? (it.packLabel ?? "colis") : it.unit}
-                          </p>
-                        )}
-                        <div className="mt-auto space-y-2 pt-1">
-                          {price}
-                          <div className="flex justify-end">{control}</div>
-                        </div>
-                      </div>
-                    </li>
-                  ) : (
-                    <li
-                      key={it.itemId}
-                      className="py-3.5 [contain-intrinsic-size:auto_132px] [content-visibility:auto] sm:py-5"
-                      data-catalog-item={it.name}
-                    >
-                      <div className="flex gap-3 sm:gap-4">
-                        {/* Une seule vignette (64 px sur téléphone, 96 px sur tablette) : une seule image chargée par produit. */}
-                        <ProductThumb src={it.image} size="row" fallback={productIllustration(it.name, it.family)} />
-                        <div className="min-w-0 flex-1 sm:flex sm:items-center sm:gap-4">
-                          <div className="min-w-0 flex-1">
-                            <div className="flex items-start justify-between gap-2">
-                              <div className="min-w-0">
-                                <p className="text-base font-bold leading-snug sm:text-lead">{it.name}</p>
-                                {it.dishes.length > 0 && (
-                                  <p className="truncate text-xs text-accent" title={it.dishes.join(", ")}>
-                                    Sur la carte : {it.dishes.slice(0, 2).join(", ")}
-                                    {it.dishes.length > 2 ? ` +${it.dishes.length - 2}` : ""}
-                                  </p>
-                                )}
-                              </div>
-                              <span className="sm:hidden">{heart}</span>
-                            </div>
-                            <div className="mt-1.5 sm:mt-3">{supplierLine}</div>
-                            {it.suggested && !line && (
-                              <p className="mt-1 text-xs text-warning" data-suggested={it.suggestedFrom ?? undefined}>
-                                {it.suggestedFrom === "habitude" ? "D'habitude" : "Proposé"} :{" "}
-                                {formatQuantity(it.suggested)} {it.packSize ? (it.packLabel ?? "colis") : it.unit}
-                              </p>
-                            )}
-                          </div>
-                          <div className="mt-2 flex items-center justify-between gap-3 sm:mt-0 sm:justify-end">
-                            {price}
-                            {control}
-                            <span className="hidden sm:block">{heart}</span>
-                          </div>
-                        </div>
-                      </div>
-                    </li>
-                  );
-                })}
+                {sec.items.map((it) => (
+                  <ShopRow
+                    key={it.itemId}
+                    it={it}
+                    line={cartById.get(it.itemId)}
+                    fav={favSet.has(it.itemId)}
+                    onlySup={onlySup}
+                    view={view}
+                    canManage={canManage}
+                    sup={sup}
+                    act={act}
+                  />
+                ))}
               </ul>
             </section>
           ))}
@@ -1590,6 +1428,231 @@ export function CatalogShop({
 type SupplierOpts = { date: string; comment: string; showComment: boolean; pick?: boolean };
 
 /** Volet « Fournisseurs » : n'afficher que les produits des fournisseurs cochés. */
+/** Gestes de la liste, stables d'un rendu à l'autre (la ligne mémorisée ne se redessine pas pour rien). */
+type RowActions = {
+  setLine: (itemId: string, supplierId: string, amount: string) => void;
+  add: (it: CatalogItem, supplierId?: string) => void;
+  toggleFav: (id: string) => void;
+};
+
+/**
+ * Une ligne (ou carte) produit de Commander, mémorisée (v0.666) : un « + », un favori ou un changement de fournisseur ne
+ * redessine plus que la ligne touchée, au lieu des 50 produits de la page (ou de tous avec « Tout afficher »).
+ */
+const ShopRow = memo(function ShopRow({
+  it,
+  line,
+  fav,
+  onlySup,
+  view,
+  canManage,
+  sup,
+  act,
+}: {
+  it: CatalogItem;
+  line: CartLine | undefined;
+  fav: boolean;
+  onlySup: string[];
+  view: "liste" | "grille";
+  canManage: boolean;
+  sup: Map<string, Supplier>;
+  act: RowActions;
+}) {
+  const chosen =
+    line?.supplierId ??
+    (onlySup.length ? it.offers.find((o) => onlySup.includes(o.supplierId))?.supplierId : undefined) ??
+    it.cheapest ??
+    it.offers[0]!.supplierId;
+  const offer = it.offers.find((o) => o.supplierId === chosen)!;
+  const cs = sup.get(chosen);
+                    const supplierLine = (
+    <span className="relative flex min-w-0 items-center gap-2 text-meta text-muted">
+      {cs && <SupplierAvatar id={cs.id} name={cs.name} logo={cs.logo} size="sm" />}
+      <span className="min-w-0 truncate">
+        {cs?.name}
+        {it.offers.length > 1 ? ` · ${it.offers.length} offres` : ""}
+      </span>
+      {it.offers.length > 1 && <ChevronRight className="h-4 w-4 shrink-0" aria-hidden />}
+      {it.offers.length > 1 && (
+        <select
+          aria-label={`Fournisseur pour ${it.name}`}
+          value={chosen}
+          onChange={(e) =>
+            act.setLine(
+              it.itemId,
+              e.target.value,
+              line
+                ? packOf(it, e.target.value).size === packOf(it, line.supplierId).size
+                  ? line.amount
+                  : qtyOf(it, line.supplierId, line.amount)
+                      .div(packOf(it, e.target.value).size ?? "1")
+                      .ceil()
+                      .clamp(1, 9999999)
+                      .toString()
+                : proposedFor(it, e.target.value),
+            )
+          }
+          className="absolute inset-0 cursor-pointer opacity-0"
+        >
+          {it.offers.map((o) => (
+            <option key={o.supplierId} value={o.supplierId}>
+              {sup.get(o.supplierId)?.name} ·{" "}
+              {o.normalized
+                ? `${formatUnitPrice(o.normalized)} ${it.baseLabel}`
+                : `${formatUnitPrice(o.unitPriceHt)} / ${it.unit}`}
+              {o.supplierId === it.cheapest ? " · le moins cher" : ""}
+            </option>
+          ))}
+        </select>
+      )}
+    </span>
+  );
+  const price = (
+    <div className="min-w-0 sm:text-right" data-price>
+      {offer.packSize ? (
+        // Commandé au colis (bug porteur 14/12 : « 1,56 € / bouteille » pour un pack de 6) : le prix du colis d'abord, l'unité dessous.
+        <>
+          <p className="num text-xl font-bold leading-tight">
+            {packPrice(offer.packSize, offer.unitPriceHt)}
+            <span className="text-sm font-normal text-muted">
+              {" "}
+              / {(offer.packLabel ?? "Colis").toLowerCase()} de {formatQuantity(offer.packSize)}
+            </span>
+          </p>
+          <p className="num text-meta text-muted">
+            {formatUnitPrice(offer.normalized ?? offer.unitPriceHt)}{" "}
+            {offer.normalized ? it.baseLabel.replace(/^par /, "/ ") : `/ ${it.unit}`}
+          </p>
+        </>
+      ) : (
+        <p className="num text-xl font-bold leading-tight">
+          {formatUnitPrice(offer.normalized ?? offer.unitPriceHt)}
+          <span className="text-sm font-normal text-muted">
+            {" "}
+            {offer.normalized ? it.baseLabel.replace(/^par /, "/ ") : `/ ${it.unit}`}
+          </span>
+        </p>
+      )}
+    </div>
+  );
+  const control = !canManage ? null : line ? (
+    <div className="flex items-center gap-1" data-stepper>
+      <button
+        type="button"
+        aria-label="Retirer un"
+        onClick={() => act.setLine(it.itemId, line.supplierId, step(line.amount, -1))}
+        className="grid h-12 w-12 place-items-center rounded-2xl border border-border bg-surface touch-manipulation"
+      >
+        <Minus className="h-5 w-5" />
+      </button>
+      <input
+        aria-label={`Quantité de ${it.name}`}
+        value={line.amount.replace(".", ",")}
+        inputMode="decimal"
+        onChange={(e) => {
+          const v = e.target.value.replace(",", ".");
+          if (/^\d{0,7}(\.\d{0,4})?$/.test(v)) act.setLine(it.itemId, line.supplierId, v || "0");
+        }}
+        className="num h-12 w-14 rounded-2xl border border-border bg-field text-center text-base font-semibold"
+      />
+      <button
+        type="button"
+        aria-label="Ajouter un"
+        onClick={() => act.setLine(it.itemId, line.supplierId, step(line.amount, 1))}
+        className="grid h-12 w-12 place-items-center rounded-2xl bg-accent text-white touch-manipulation"
+      >
+        <Plus className="h-5 w-5" />
+      </button>
+    </div>
+  ) : (
+    <button
+      type="button"
+      onClick={() => act.add(it, chosen)}
+      className="inline-flex h-12 items-center gap-2 rounded-2xl border border-border bg-surface px-5 text-base font-semibold shadow-xs touch-manipulation hover:border-border-strong"
+      data-add
+    >
+      <Plus className="h-5 w-5" aria-hidden />
+      Ajouter
+    </button>
+  );
+  const heart = (
+    <button
+      type="button"
+      aria-label={fav ? `Retirer ${it.name} des favoris` : `Ajouter ${it.name} aux favoris`}
+      aria-pressed={fav}
+      onClick={() => act.toggleFav(it.itemId)}
+      className="grid h-10 w-10 shrink-0 place-items-center rounded-full text-muted touch-manipulation"
+    >
+      <Heart className={cn("h-6 w-6", fav && "fill-danger text-danger")} aria-hidden />
+    </button>
+  );
+  return view === "grille" ? (
+    <li
+      key={it.itemId}
+      className="flex flex-col overflow-hidden rounded-2xl border border-border bg-surface shadow-xs"
+      data-catalog-item={it.name}
+    >
+      <div className="relative aspect-[4/3] bg-surface-2/60">
+        <ProductThumb src={it.image} size="lg" fallback={productIllustration(it.name, it.family)} />
+        <span className="absolute right-1 top-1 rounded-full bg-surface/80">{heart}</span>
+      </div>
+      <div className="flex flex-1 flex-col gap-2 p-3">
+        <p className="font-bold leading-snug">{it.name}</p>
+        {supplierLine}
+        {it.suggested && !line && (
+          <p className="text-xs text-warning" data-suggested={it.suggestedFrom ?? undefined}>
+            {it.suggestedFrom === "habitude" ? "D'habitude" : "Proposé"} :{" "}
+            {formatQuantity(it.suggested)} {it.packSize ? (it.packLabel ?? "colis") : it.unit}
+          </p>
+        )}
+        <div className="mt-auto space-y-2 pt-1">
+          {price}
+          <div className="flex justify-end">{control}</div>
+        </div>
+      </div>
+    </li>
+  ) : (
+    <li
+      key={it.itemId}
+      className="py-3.5 [contain-intrinsic-size:auto_132px] [content-visibility:auto] sm:py-5"
+      data-catalog-item={it.name}
+    >
+      <div className="flex gap-3 sm:gap-4">
+        {/* Une seule vignette (64 px sur téléphone, 96 px sur tablette) : une seule image chargée par produit. */}
+        <ProductThumb src={it.image} size="row" fallback={productIllustration(it.name, it.family)} />
+        <div className="min-w-0 flex-1 sm:flex sm:items-center sm:gap-4">
+          <div className="min-w-0 flex-1">
+            <div className="flex items-start justify-between gap-2">
+              <div className="min-w-0">
+                <p className="text-base font-bold leading-snug sm:text-lead">{it.name}</p>
+                {it.dishes.length > 0 && (
+                  <p className="truncate text-xs text-accent" title={it.dishes.join(", ")}>
+                    Sur la carte : {it.dishes.slice(0, 2).join(", ")}
+                    {it.dishes.length > 2 ? ` +${it.dishes.length - 2}` : ""}
+                  </p>
+                )}
+              </div>
+              <span className="sm:hidden">{heart}</span>
+            </div>
+            <div className="mt-1.5 sm:mt-3">{supplierLine}</div>
+            {it.suggested && !line && (
+              <p className="mt-1 text-xs text-warning" data-suggested={it.suggestedFrom ?? undefined}>
+                {it.suggestedFrom === "habitude" ? "D'habitude" : "Proposé"} :{" "}
+                {formatQuantity(it.suggested)} {it.packSize ? (it.packLabel ?? "colis") : it.unit}
+              </p>
+            )}
+          </div>
+          <div className="mt-2 flex items-center justify-between gap-3 sm:mt-0 sm:justify-end">
+            {price}
+            {control}
+            <span className="hidden sm:block">{heart}</span>
+          </div>
+        </div>
+      </div>
+    </li>
+  );
+});
+
 function SupplierDrawer({
   suppliers,
   counts,
