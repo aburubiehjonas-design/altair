@@ -189,6 +189,26 @@ describe("instantané Performance (faux Google)", () => {
       website: null,
     });
   });
+  it("relève 6 mois de recherches, reprend les mois déjà lus et relit toujours le dernier (v0.677)", async () => {
+    const first = await fetchInsights(
+      "tok",
+      "accounts/1/locations/10",
+      "2026-12-08",
+      new Date("2026-12-08T08:00:00Z"),
+      fake,
+    );
+    expect(first.keywordHistory?.map((m) => m.month)).toEqual([
+      "2026-06",
+      "2026-07",
+      "2026-08",
+      "2026-09",
+      "2026-10",
+      "2026-11",
+    ]);
+    const before = seen.filter((s) => s.includes("/searchkeywords/")).length;
+    await fetchInsights("tok", "accounts/1/locations/10", "2026-12-09", new Date("2026-12-09T08:00:00Z"), fake, first);
+    expect(seen.filter((s) => s.includes("/searchkeywords/")).length - before).toBe(1);
+  });
   it("refuse un nom d'établissement invalide", () => {
     expect(() => locationId("../../x")).toThrow();
   });

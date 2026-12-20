@@ -84,8 +84,14 @@ export interface GoogleInsights {
   months: MonthPerf[];
   keywords: GoogleKeyword[];
   keywordsMonth: string | null;
+  /**
+   * Recherches des 6 derniers mois complets (v0.677, suivi des mots-clés), 30 au plus par mois. Un mois complet ne change
+   * plus chez Google : il est relu une seule fois, puis repris de l'instantané précédent.
+   */
+  keywordHistory?: { month: string; keywords: GoogleKeyword[] }[];
   info: FicheInfo | null;
 }
+export const KEYWORD_HISTORY_MONTHS = 6;
 
 const num = (v: unknown) => (typeof v === "number" ? v : typeof v === "string" && /^\d+$/.test(v) ? Number(v) : 0);
 const arr = (v: unknown) => (Array.isArray(v) ? (v as Record<string, unknown>[]) : []);
@@ -187,6 +193,7 @@ export async function fetchSearchKeywords(
   locationName: string,
   month: string,
   f: GoogleFetcher = defaultFetcher(),
+  limit = 10,
 ): Promise<GoogleKeyword[]> {
   const [y, m] = month.split("-");
   const q = new URLSearchParams({
@@ -208,7 +215,7 @@ export async function fetchSearchKeywords(
     })
     .filter((k) => k.keyword)
     .sort((p, q2) => (q2.count ?? q2.below ?? 0) - (p.count ?? p.below ?? 0))
-    .slice(0, 10);
+    .slice(0, limit);
 }
 
 const READ_MASK =
@@ -289,6 +296,7 @@ export async function fetchInsights(
   today: string,
   now: Date,
   f: GoogleFetcher = defaultFetcher(),
+  prev: GoogleInsights | null = null,
 ): Promise<GoogleInsights> {
   const end = addDays(today, -1);
   const first = `${addMonths(today.slice(0, 7), -6)}-01`;
@@ -316,7 +324,9 @@ export async function fetchInsights(
   for (let m = first.slice(0, 7); m <= today.slice(0, 7); m = addMonths(m, 1))
     months.push(byMonth.get(m) ?? { month: m, ...emptyTotals() });
   const kwMonth = addMonths(today.slice(0, 7), -1);
-  const keywords = await fetchSearchKeywords(token, locationName, kwMonth, f).catch(() => [] as GoogleKeyword[]);
+  const keywordHistory = await keywordHistoryFor(token, locationName, kwMonth, prev, f);
+  const latest = keywordHistory.find((m) => m.month === kwMonth);
+  const keywords = (latest?.keywords ?? []).slice(0, 10);
   const info = await fetchFicheInfo(token, locationName, f).catch(logged("insights", null));
   if (info) info.links = await fetchProfileLinks(token, locationName, f).catch(logged("insights", []));
   return {
@@ -326,8 +336,37 @@ export async function fetchInsights(
     months,
     keywords,
     keywordsMonth: keywords.length ? kwMonth : null,
+    keywordHistory,
     info,
   };
+}
+
+/**
+ * Recherches mois par mois (v0.677) : les mois plus anciens déjà relus dans l'instantané précédent sont repris tels quels, les autres
+ * sont demandés à Google (6 appels la première fois, puis 1 seul : le dernier mois). Une erreur sur un mois le laisse absent : il sera
+ * redemandé à la prochaine lecture, sans bloquer les autres.
+ */
+async function keywordHistoryFor(
+  token: string,
+  locationName: string,
+  lastMonth: string,
+  prev: GoogleInsights | null,
+  f: GoogleFetcher,
+): Promise<{ month: string; keywords: GoogleKeyword[] }[]> {
+  const known = new Map((prev?.keywordHistory ?? []).map((m) => [m.month, m.keywords]));
+  const out: { month: string; keywords: GoogleKeyword[] }[] = [];
+  for (let n = KEYWORD_HISTORY_MONTHS - 1; n >= 0; n--) {
+    const month = addMonths(lastMonth, -n);
+    const have = known.get(month);
+    // Le dernier mois est relu à chaque fois : Google le complète encore quelques jours après sa fin.
+    if (have && month !== lastMonth) {
+      out.push({ month, keywords: have });
+      continue;
+    }
+    const got = await fetchSearchKeywords(token, locationName, month, f, 30).catch(() => null);
+    if (got) out.push({ month, keywords: got });
+  }
+  return out;
 }
 
 export const GBP_PLACE_ACTIONS = "https://mybusinessplaceactions.googleapis.com/v1";

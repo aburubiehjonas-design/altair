@@ -1,5 +1,11 @@
 # Feuille de route
 
+**20/12/2026 (v0.698)** : Marketing, E-réputation (lot 3 sur 4) : avis Facebook lus en direct, évolution des thèmes des avis, alerte immédiate sur un sujet sensible, thèmes dans le rapport du mois.
+
+**20/12/2026 (v0.697)** : Marketing, Présence (lot 2 sur 4) : Google et Facebook comparés à la fiche ALTAIR, alertes classées, notification du lundi, copie des infos entre établissements.
+
+**20/12/2026 (v0.696)** : Marketing, SEO local (lot 1 sur 4) : page Mots-clés, suivi des recherches Google sur 6 mois, score SEO local unique, mots-clés repris dans les actualités Google. Suivent : présence, e-réputation, réseaux.
+
 **20/12/2026 (v0.692)** : plus d’erreur dans les onglets ouverts pendant une mise en ligne : les boutons gardent leur nom d'une version à l'autre (clé stable), sinon la page se recharge seule une fois.
 
 **20/12/2026 (v0.691)** : Commander s'ouvre plus vite après le clic (premiers produits affichés d'abord).

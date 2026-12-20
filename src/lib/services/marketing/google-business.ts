@@ -373,7 +373,7 @@ export async function syncGoogleReviews(
       (insights.info && (insights.info.reviewUri === undefined || insights.info.links === undefined))
     ) {
       try {
-        insights = await fetchInsights(token, location, todayParis(now), now, f);
+        insights = await fetchInsights(token, location, todayParis(now), now, f, prevCfg.insights ?? null);
         insightsError = null;
       } catch (e) {
         insightsError = safeError(e);
