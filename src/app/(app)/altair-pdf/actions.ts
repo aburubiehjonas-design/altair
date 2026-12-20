@@ -9,7 +9,12 @@ import { PDF_MAX_FILE_BYTES } from "@/lib/pdf-engine/limits";
 import type { PdfToolResult } from "@/lib/pdf-engine/run";
 import type { PagePreview } from "@/lib/pdf-engine/preview";
 import { MarketingFileError } from "@/lib/services/marketing/marketing-files";
-import { previewStudioPages, runStudioTool, saveStudioResult } from "@/lib/services/marketing/altair-pdf";
+import {
+  eraseStudioFiles,
+  previewStudioPages,
+  runStudioTool,
+  saveStudioResult,
+} from "@/lib/services/marketing/altair-pdf";
 
 type Result<T> = ({ ok: true } & T) | { ok: false; message: string; reason?: PdfErrorReason | null };
 
@@ -107,6 +112,16 @@ export async function saveToFilesAction(input: {
     const id = await saveStudioResult(s.ctx, input);
     revalidatePath("/mes-fichiers");
     return { ok: true, id };
+  } catch (e) {
+    return fail(e);
+  }
+}
+
+/** « Effacer maintenant » : supprime du serveur tous les fichiers déposés et produits de l'utilisateur. */
+export async function eraseMyPdfFilesAction(): Promise<Result<{ effaces: number }>> {
+  const s = await requirePage("marketing.view");
+  try {
+    return { ok: true, ...(await eraseStudioFiles(s.ctx)) };
   } catch (e) {
     return fail(e);
   }

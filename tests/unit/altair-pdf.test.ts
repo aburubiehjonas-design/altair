@@ -318,6 +318,60 @@ describe("résultats gardés 30 minutes, pour leur seul propriétaire", () => {
   });
 });
 
+describe("nettoyage toutes les 5 minutes et « Effacer maintenant » (v0.676)", () => {
+  it("efface ce qui a expiré sans attendre un nouvel usage, et seulement les fichiers de l'utilisateur", async () => {
+    const { mkdtemp, writeFile, rm, utimes, readdir } = await import("node:fs/promises");
+    const { tmpdir } = await import("node:os");
+    const { join } = await import("node:path");
+    const dir = await mkdtemp(join(tmpdir(), "pdf-nettoyage-"));
+    const env = { r: process.env.ALTAIR_PDF_RESULTS_DIR, u: process.env.ALTAIR_UPLOAD_STAGING_DIR };
+    process.env.ALTAIR_PDF_RESULTS_DIR = dir;
+    process.env.ALTAIR_UPLOAD_STAGING_DIR = dir;
+    try {
+      const { storeResults, deleteOwnerResults } = await import("@/lib/pdf-engine/results");
+      const { startUpload, deleteOwnerUploads } = await import("@/lib/fichiers/upload-staging");
+      const { janitorPass, JANITOR_EVERY_MS } = await import("@/lib/pdf-engine/janitor");
+      expect(JANITOR_EVERY_MS).toBe(5 * 60 * 1000);
+      const src = join(dir, "a.pdf");
+      await writeFile(src, "%PDF-1.7 essai");
+      const moi = { organizationId: "org-1", userId: "user-1" };
+      const autre = { organizationId: "org-1", userId: "user-2" };
+      const res = join(dir, "altair-pdf-resultats");
+      const dep = join(dir, "altair-fichiers");
+      const one = (o: typeof moi) =>
+        storeResults(o, [{ name: "a.pdf", mime: "application/pdf", path: src, checks: [] }]);
+      // Passage du nettoyage : le résultat de 31 min et le dépôt de 61 min partent, les récents restent.
+      const vieux = (await one(moi)).token;
+      const recent = (await one(moi)).token;
+      const depVieux = (await startUpload(moi, { size: 10, fileName: "a.pdf" })).uploadId;
+      const depRecent = (await startUpload(moi, { size: 10, fileName: "b.pdf" })).uploadId;
+      const t31 = new Date(Date.now() - 31 * 60 * 1000);
+      const t61 = new Date(Date.now() - 61 * 60 * 1000);
+      await utimes(join(res, vieux), t31, t31);
+      await utimes(join(dep, depVieux), t61, t61);
+      await janitorPass();
+      expect(await readdir(res)).toEqual([recent]);
+      expect(await readdir(dep)).toEqual([depRecent]);
+      // « Effacer maintenant » : tout ce qui est à moi, rien de ce qui est à un autre.
+      const sienResultat = (await one(autre)).token;
+      const sienDepot = (await startUpload(autre, { size: 10, fileName: "c.pdf" })).uploadId;
+      expect(await deleteOwnerResults(moi)).toBe(1);
+      expect(await deleteOwnerUploads(moi)).toBe(1);
+      expect(await readdir(res)).toEqual([sienResultat]);
+      expect(await readdir(dep)).toEqual([sienDepot]);
+    } finally {
+      for (const [k, v] of [
+        ["ALTAIR_PDF_RESULTS_DIR", env.r],
+        ["ALTAIR_UPLOAD_STAGING_DIR", env.u],
+      ] as const) {
+        if (v === undefined) delete process.env[k];
+        else process.env[k] = v;
+      }
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+});
+
 describe("entrée du moteur : refus avant tout traitement", () => {
   it("outil inconnu, trop peu ou trop de fichiers, fichier vide ou de format inconnu", async () => {
     const { runPdfTool } = await import("@/lib/pdf-engine/run");

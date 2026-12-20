@@ -71,6 +71,7 @@ import type { FinanceReport } from "@/lib/pdf-engine/finance-check";
 import type { PdfInspection } from "@/lib/pdf-engine/inspect";
 import { frBytes } from "@/lib/pdf-engine/limits";
 import {
+  eraseMyPdfFilesAction,
   previewPdfPagesAction,
   putPdfChunkAction,
   runPdfToolAction,
@@ -344,9 +345,12 @@ export function Studio(props: {
       )}
       <p className="mt-6 text-xs text-muted">
         Traitement sur le serveur ALTAIR, sans service extérieur. Chaque fichier produit est contrôlé avant d&apos;être
-        proposé ; il est effacé au bout de 30 minutes. Fichiers de {frBytes(props.maxFileBytes)} au plus,{" "}
-        {props.maxFiles} à la fois.
+        proposé ; il est effacé au bout de 30 minutes (vérifié toutes les 5 minutes). Fichiers de{" "}
+        {frBytes(props.maxFileBytes)} au plus, {props.maxFiles} à la fois.
       </p>
+      <div className="mt-2">
+        <EraseNow />
+      </div>
     </div>
   );
 }
@@ -701,6 +705,16 @@ function ToolPanel({
             <p className="text-xs text-muted" role="status">
               Vous pouvez continuer à utiliser ALTAIR dans un autre onglet.
             </p>
+          )}
+          {!busy && (files.length > 0 || result) && (
+            <EraseNow
+              onErased={() => {
+                setFiles([]);
+                setResult(null);
+                setOrder(null);
+                setThumbs([]);
+              }}
+            />
           )}
         </Card>
       </div>
@@ -1296,5 +1310,32 @@ function CompareView({
         </>
       )}
     </Card>
+  );
+}
+
+/** « Effacer maintenant » : supprime tout de suite du serveur les fichiers déposés et produits de l'utilisateur. */
+function EraseNow({ onErased }: { onErased?: () => void }) {
+  const [state, setState] = useState<"idle" | "busy" | "done" | "error">("idle");
+  return (
+    <div className="flex items-center gap-2">
+      <Button
+        type="button"
+        variant="secondary"
+        size="sm"
+        disabled={state === "busy"}
+        data-pdf-erase
+        onClick={async () => {
+          setState("busy");
+          const r = await eraseMyPdfFilesAction();
+          setState(r.ok ? "done" : "error");
+          if (r.ok) onErased?.();
+        }}
+      >
+        <Trash2 className="h-4 w-4" aria-hidden /> Effacer maintenant
+      </Button>
+      <span className="text-xs text-muted" role="status">
+        {state === "done" ? "Vos fichiers sont effacés du serveur." : state === "error" ? "Échec : réessayez." : ""}
+      </span>
+    </div>
   );
 }
