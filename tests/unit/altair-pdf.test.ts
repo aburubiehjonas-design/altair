@@ -2,7 +2,10 @@
  * ALTAÏR PDF (v0.664) : règles pures du moteur documentaire (sans programme externe). Les outils eux-mêmes sont testés
  * sur les vrais moteurs dans tests/pdf-engine/ (`pnpm test:pdf`, tâche CI « moteur PDF »).
  */
+import { readFileSync } from "node:fs";
+import fontkit from "@pdf-lib/fontkit";
 import { zipSync } from "fflate";
+import { PDFDocument, StandardFonts } from "pdf-lib";
 import { describe, expect, it } from "vitest";
 import { TOOLS, TOOL_CATEGORIES, searchTools, toolById } from "@/lib/pdf-engine/catalog";
 import { lineDiff } from "@/lib/pdf-engine/diff";
@@ -26,8 +29,12 @@ import { parseBbox, parseTesseractTsv, redactionHits } from "@/lib/pdf-engine/to
 import { EDIT_LIMITS, parseEdits, shownSize, toPdfPoint } from "@/lib/pdf-engine/annotate";
 import { contentChecks, csvSeparator, detectOffice, isPlainText } from "@/lib/pdf-engine/office";
 import {
+  checkTextEdit,
+  docFonts,
   encodeWith,
   familyOf,
+  findDocFont,
+  fontVerdict,
   glyphChar,
   parseBboxWords,
   parsePdftohtmlXml,
@@ -490,6 +497,31 @@ describe("Modifier le texte : lignes, polices et encodage", () => {
     expect(glyphChar("bidule")).toBeNull();
     expect(familyOf("ABCDEF+PlayfairDisplay-BoldItalic")).toBe("Playfair Display");
     expect(familyOf("Arial,Bold")).toBe("Arial");
+  });
+  it("retrouve les polices du document (police embarquée en sous-ensemble et police standard WinAnsi)", async () => {
+    const doc = await PDFDocument.create();
+    doc.registerFontkit(fontkit);
+    const sub = await doc.embedFont(readFileSync("public/fonts/affichage/ardoise-bold.ttf"), { subset: true });
+    const helv = await doc.embedFont(StandardFonts.Helvetica);
+    const page = doc.addPage([400, 300]);
+    page.drawText("Prix 12,50", { x: 20, y: 200, size: 12, font: sub });
+    page.drawText("Café 3,00 €", { x: 20, y: 100, size: 12, font: helv });
+    const loaded = await PDFDocument.load(await doc.save());
+    const fonts = docFonts(loaded);
+    expect(fonts.length).toBe(2);
+    const embedded = fonts.find((f) => f.name !== "Helvetica")!;
+    expect(embedded.codes.bytes).toBe(2);
+    expect(encodeWith(embedded.codes, "Prix 12,50").missing).toEqual([]);
+    expect(encodeWith(embedded.codes, "Prix 13").missing).toEqual(["3"]);
+    expect(findDocFont(fonts, embedded.name, "Prix 12,50")).toBe(embedded);
+    const std = fonts.find((f) => f.name === "Helvetica")!;
+    expect(encodeWith(std.codes, "é€ 9").missing).toEqual([]);
+    expect(encodeWith(std.codes, "é").hex).toBe("E9");
+    const v = await fontVerdict("/tmp", fonts, embedded.name, "Prix 12,50", "Prix 10,50");
+    expect(v.verdict).toEqual({ mode: "meme", police: familyOf(embedded.name) });
+    expect(
+      await checkTextEdit({ name: "a.pdf", bytes: new Uint8Array() }, { font: "F", original: "x", text: "  " }),
+    ).toEqual({ mode: "meme", police: "F" });
   });
   it("une ligne corrigée est vérifiée comme les autres ajouts (couleur, police, cadre)", () => {
     const ok = {
