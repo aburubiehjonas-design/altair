@@ -1,11 +1,12 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Camera, MapPin, MessageSquareText } from "lucide-react";
+import { Camera, MapPin, MessageSquareText, QrCode } from "lucide-react";
 import { monthLabel } from "@/lib/reputation/trend";
 import { attributionLines } from "@/lib/marketing/monthly-report";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { marketingToday } from "@/lib/services/marketing/today";
+import { canStampCards } from "@/lib/services/marketing/loyalty-cards";
 import { todayParis } from "@/lib/web/scope";
 import { Alert, Badge, Card, CardTitle, EmptyState, PageHeader } from "@/components/ui/primitives";
 import { loadScope } from "../scope-data";
@@ -81,6 +82,12 @@ export default async function MarketingTodayPage({
               Ma fiche Google
             </Link>
           </>
+        )}
+        {canStampCards(s.ctx) && (
+          <Link href="/marketing-aujourdhui/carte" className={big} data-today-scan-card>
+            <QrCode aria-hidden className="h-6 w-6" />
+            Scanner une carte
+          </Link>
         )}
       </nav>
 
