@@ -24,4 +24,4 @@ ALTAIR - COMMANDE simplifie les achats de votre restaurant.
 • Inventaires et déclarations de pertes
 • Fiches techniques et coût de revient
 
-ALTAIR est gratuit, sans achat ni abonnement. Connectez-vous avec le compte ALTAIR de votre restaurant.
+Connectez-vous avec le compte ALTAIR de votre restaurant.

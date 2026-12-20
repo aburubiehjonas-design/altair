@@ -9,7 +9,7 @@ import { faqPage } from "@/lib/site/schema";
 export const metadata: Metadata = {
   title: "Questions fréquentes sur ALTAIR",
   description:
-    "ALTAIR est-il vraiment gratuit ? Quels modules sont ouverts ? Faut-il installer quelque chose ? Mes données sont-elles protégées ? Les réponses, sans détour.",
+    "Quels modules sont ouverts ? Faut-il installer quelque chose ? Mes données sont-elles protégées ? Les réponses, sans détour.",
   alternates: { canonical: "/decouvrir/faq" },
 };
 

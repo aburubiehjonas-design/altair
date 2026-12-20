@@ -73,7 +73,7 @@ export default async function ModulePage({ params }: Props) {
           </p>
           <div className="mt-9 flex flex-wrap justify-center gap-3" data-reveal style={delay(240)}>
             <Link href={signupOpen ? "/inscription" : "/login"} className="st-btn st-btn-red">
-              {signupOpen ? "Commencer gratuitement" : "Se connecter"}
+              {signupOpen ? "Créer mon compte" : "Se connecter"}
               <ArrowRight className="h-4 w-4" aria-hidden />
             </Link>
             <Link href="/decouvrir/demonstration" className="st-btn st-btn-white">
