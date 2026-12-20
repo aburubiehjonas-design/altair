@@ -150,14 +150,25 @@ export function normalizeProductName(s: string): string {
     .trim()}`;
 }
 
+// Mémoire des noms déjà reconnus (v0.666, page Commander) : ~900 produits passaient toutes les règles à chaque ouverture.
+// Fonction pure (même texte, même résultat) ; la mémoire se vide au-delà de 20 000 noms.
+const MATCHED = new Map<string, { icon: string; word: string } | null>();
 function matchRule(text: string | null | undefined): { icon: string; word: string } | null {
   if (!text) return null;
+  const hit = MATCHED.get(text);
+  if (hit !== undefined) return hit;
   const n = normalizeProductName(text).trim();
+  let found: { icon: string; word: string } | null = null;
   for (const [re, icon] of COMPILED) {
     const m = re.exec(n);
-    if (m) return { icon, word: m[2]! };
+    if (m) {
+      found = { icon, word: m[2]! };
+      break;
+    }
   }
-  return null;
+  if (MATCHED.size >= 20_000) MATCHED.clear();
+  MATCHED.set(text, found);
+  return found;
 }
 const match = (text: string | null | undefined) => matchRule(text)?.icon ?? null;
 
