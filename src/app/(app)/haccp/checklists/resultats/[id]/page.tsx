@@ -39,7 +39,7 @@ export default async function ChecklistResultPage({
       <PageHeader
         eyebrow="ALTAIR HACCP · Liste de contrôle"
         title={r.templateName}
-        description={`${row.establishmentName} · ${fmtDateTime(r.doneAt)} · par ${row.by}`}
+        meta={`${row.establishmentName} · ${fmtDateTime(r.doneAt)} · par ${row.by}`}
         actions={
           <>
             <PrintButton />

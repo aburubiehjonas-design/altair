@@ -11,14 +11,8 @@ export function ForgotForm() {
   if (state.done)
     return (
       <div role="status" className="space-y-3 text-sm" data-forgot-done>
-        <p>
-          Si cette adresse correspond à un compte ALTAIR, un e-mail avec un lien pour choisir un nouveau mot de passe
-          vient de partir (valable 1 heure).
-        </p>
-        <p className="text-muted">
-          Rien reçu après quelques minutes ? Vérifiez les indésirables, ou demandez à votre responsable un lien depuis
-          Administration › Membres.
-        </p>
+        <p>Si un compte existe avec cette adresse, un lien vient de partir (valable 1 heure).</p>
+        <p className="text-muted">Rien reçu ? Regardez les indésirables ou demandez un lien à votre responsable.</p>
         <Link href="/login" className="text-accent hover:underline">
           Retour à la connexion
         </Link>
@@ -26,24 +20,25 @@ export function ForgotForm() {
     );
   return (
     <form action={action} onSubmit={actionSubmit} className="space-y-4">
-      <p className="text-sm text-muted">
-        Indiquez l&apos;adresse e-mail de votre compte : vous recevrez un lien pour choisir un nouveau mot de passe.
-      </p>
+      <p className="text-center text-sm text-muted">Recevez un lien pour en choisir un nouveau.</p>
       <div>
-        <Label htmlFor="email" required>
-          Adresse e-mail
-        </Label>
-        <Input id="email" name="email" type="email" autoComplete="username" required />
+        <Label htmlFor="email">E-mail</Label>
+        <Input
+          id="email"
+          name="email"
+          type="email"
+          autoComplete="username"
+          enterKeyHint="send"
+          required
+          className="h-11"
+        />
       </div>
       {state.error && (
-        <p
-          role="alert"
-          className="rounded-tile border border-danger/25 bg-danger/8 px-4 py-3 text-sm font-medium text-danger"
-        >
+        <p role="alert" className="text-sm text-danger">
           {state.error}
         </p>
       )}
-      <Button type="submit" className="w-full" disabled={pending}>
+      <Button type="submit" className="h-11 w-full pointer-coarse:h-12" disabled={pending}>
         {pending ? "Envoi…" : "Recevoir le lien"}
       </Button>
       <p className="text-center text-sm">

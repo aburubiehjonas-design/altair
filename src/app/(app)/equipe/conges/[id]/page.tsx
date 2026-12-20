@@ -73,7 +73,7 @@ export default async function LeaveDetailPage({ params }: { params: Promise<{ id
       <PageHeader
         eyebrow="RH & Planning"
         title={row.employee.name}
-        description={`${row.employee.establishment} · ${row.employee.team} · compteurs au ${fr(today)} en ${unit.label.toLowerCase()} : ${unit.hint}.`}
+        meta={`${row.employee.establishment} · ${row.employee.team} · compteurs au ${fr(today)} en ${unit.label.toLowerCase()} : ${unit.hint}.`}
         actions={
           <Link href="/equipe/conges" className="text-sm text-muted hover:text-fg">
             Retour aux compteurs

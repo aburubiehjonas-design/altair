@@ -61,7 +61,7 @@ export default async function SosInspectorPage({
       <PageHeader
         eyebrow="S.O.S. contrôle"
         title={f.inspector.label}
-        description={`${f.establishment.name} · ${f.inspector.role} (description indicative, à valider par un professionnel)`}
+        meta={`${f.establishment.name} · ${f.inspector.role} (description indicative, à valider par un professionnel)`}
         actions={
           <Link href={`/conformite/sos?e=${f.establishment.id}`} className={buttonClass("secondary", "sm")}>
             Changer d&apos;organisme

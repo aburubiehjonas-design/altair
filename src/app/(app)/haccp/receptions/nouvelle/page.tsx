@@ -91,7 +91,7 @@ export default async function NewReceptionPage({
         <PageHeader
           eyebrow="ALTAIR HACCP"
           title="Corriger la réception"
-          description={`${c.supplierName} · ${r.establishmentName}. La version d'origine reste dans l'historique.`}
+          meta={`${c.supplierName} · ${r.establishmentName}. La version d'origine reste dans l'historique.`}
         />
         <ReceptionForm
           establishmentId={c.establishmentId}
