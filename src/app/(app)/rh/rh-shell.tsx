@@ -51,7 +51,7 @@ const TABS: {
   { key: "trames", href: "/rh/trames", label: "Trames de contrat" },
 ];
 
-/** Les groupes d'onglets (v0.431, audit R-04 ; « Contrats » v0.661, trames de l'établissement). */
+/** Les groupes d'onglets (v0.431, audit R-04 ; « Contrats » v0.663, trames de l'établissement). */
 const GROUPS: { key: string; label: string; keys: RhTab[] }[] = [
   { key: "faire", label: "À faire", keys: ["surveiller"] },
   { key: "mois", label: "Fin de mois", keys: ["fin", "transports", "presence", "bulletins", "acomptes"] },

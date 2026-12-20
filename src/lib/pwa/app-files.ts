@@ -34,7 +34,7 @@ export const APP_FILE_ROUTES: readonly RegExp[] = [
   /^\/moi\/document$/,
   /^\/mon-planning\/agenda$/,
   /^\/planning\/(export-mois|pdf)$/,
-  /^\/plateforme\/base-de-donnees\/cube\/export$/,
+  /^\/plateforme\/(base-de-donnees\/cube\/export|chiffres\/export)$/,
   /^\/pointeuse\/paie\/export$/,
   /^\/rapports\/(export\/[^/]+|fermeture\/pdf|pdf)$/,
   /^\/reputation\/lien\/carte-pdf$/,

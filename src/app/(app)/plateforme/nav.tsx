@@ -23,8 +23,15 @@ export function adminSections(baseAchats: boolean): Section[] {
       key: "clients",
       label: "Clients",
       icon: Building2,
-      hint: "Restaurants inscrits, fiche, assistance",
-      groups: [{ pages: [{ href: "/plateforme", label: "Clients" }] }],
+      hint: "Restaurants inscrits, fiche, assistance, chiffres clés",
+      groups: [
+        {
+          pages: [
+            { href: "/plateforme", label: "Clients" },
+            { href: "/plateforme/chiffres", label: "Chiffres clés" },
+          ],
+        },
+      ],
     },
     {
       key: "groupes",
