@@ -9,7 +9,7 @@ export const metadata: Metadata = {
   alternates: { canonical: "/cgu" },
 };
 
-/** CGU (v0.412, audit REG-003 ; v0.605 : éditeur seul interlocuteur, statut d'hébergeur, garantie du client, plafond) : alignées sur le service réel (aucune facturation aujourd'hui, compte actif tout de suite, export et suppression). v0.678 : plus de promesse de gratuité (demande du porteur du 20/12), § 4 Prix réécrit. */
+/** CGU (v0.412, audit REG-003 ; v0.605 : éditeur seul interlocuteur, statut d'hébergeur, garantie du client, plafond) : alignées sur le service réel (aucune facturation aujourd'hui, compte actif tout de suite, export et suppression). v0.689 : plus de promesse de gratuité (demande du porteur du 20/12), § 4 Prix réécrit. */
 export default function CguPage() {
   return (
     <LegalPage title="Conditions générales d'utilisation d'ALTAIR">

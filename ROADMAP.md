@@ -1,5 +1,7 @@
 # Feuille de route
 
+**20/12/2026 (v0.689)** : le site ne parle plus de gratuité ni de prix ; CGU § 4 Prix (rien n'est facturé aujourd'hui, un futur prix s'appliquerait à tous avec 30 jours de préavis) ; contact aburubiehaltair@gmail.com.
+
 **20/12/2026 (v0.686)** : site vitrine plus rapide sans rien changer à l'écran : feuille de style du site seule (196 → 70 Ko), menu sans le catalogue, moins de recalculs (accueil téléphone 88 → 93 en mesure alternée).
 
 **20/12/2026 (v0.685)** : inscription confirmée par e-mail : un nouveau restaurant ouvre le lien reçu (avec son mot de passe) avant d'utiliser ALTAIR.

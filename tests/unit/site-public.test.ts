@@ -227,7 +227,7 @@ describe("site public : promesses vérifiées (audit SV, v0.585)", () => {
     const text = SECURITY.find((s) => /sauvegard/i.test(s.title))!.text;
     expect(text).toContain("sept derniers jours");
   });
-  it("v0.678 : aucune promesse de gratuité ni aucun prix annoncé (demande du porteur du 20/12)", () => {
+  it("v0.689 : aucune promesse de gratuité ni aucun prix annoncé (demande du porteur du 20/12)", () => {
     // Ni « gratuit », ni « jamais payant », ni « 0 € » : ALTAIR pourra un jour devenir payant ; rien n'est facturé pour autant.
     const PROMISE =
       /gratuit|jamais payant|(?<!\d)(?<!\d )0(?:&nbsp;|\u00a0| )€|sans abonnement|sans rien payer|à vie\b/i;
@@ -296,7 +296,7 @@ describe("site public : mentions légales complètes (audit SV-09)", () => {
     const { EDITOR } = await import("@/lib/site/legal");
     const siren = Number(EDITOR.registration!.replace(/\D/g, "").slice(0, 9));
     expect(EDITOR.vatNumber).toBe(`FR${String((12 + 3 * (siren % 97)) % 97).padStart(2, "0")}${siren}`);
-    // Contact : la boîte d'ALTAIR choisie par Jonas le 20/12 (v0.678), jamais sa boîte personnelle.
+    // Contact : la boîte d'ALTAIR choisie par Jonas le 20/12 (v0.689), jamais sa boîte personnelle.
     expect(EDITOR.email).toBe("aburubiehaltair@gmail.com");
     expect(readFileSync("src/app/mentions-legales/page.tsx", "utf8")).toContain("e.vatNumber");
   });

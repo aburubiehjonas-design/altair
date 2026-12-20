@@ -68,7 +68,7 @@ export function siteGraph() {
         description:
           "Logiciel de gestion de restaurant : HACCP, planning, pointeuse, commandes fournisseurs, inventaires, fiches techniques et communication.",
         featureList: FEATURES,
-        // v0.678 : ni « gratuit » ni prix annoncé aux moteurs de recherche (demande du porteur du 20/12).
+        // v0.689 : ni « gratuit » ni prix annoncé aux moteurs de recherche (demande du porteur du 20/12).
         publisher: { "@id": ORG_ID() },
       },
     ],

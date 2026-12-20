@@ -53,7 +53,7 @@ describe("site public : référencement", () => {
       faqPage(GUIDES[0]!.faq),
     ]);
     expect(json).not.toMatch(/aggregateRating|"review"|userInteractionCount|ratingValue/);
-    // v0.678 : ni prix ni gratuité annoncés aux moteurs (demande du porteur du 20/12).
+    // v0.689 : ni prix ni gratuité annoncés aux moteurs (demande du porteur du 20/12).
     expect(json).not.toMatch(/"price"|isAccessibleForFree/);
     expect(json).toContain('"foundingDate":"2021"');
   });
