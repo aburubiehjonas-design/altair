@@ -366,11 +366,15 @@ jobs:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
+      # Semaine ISO (audit cyber CX-03) : la couche des paquets du système est refaite chaque semaine (correctifs).
+      - id: semaine
+        run: echo "v=$(date -u +%G-%V)" >> "$GITHUB_OUTPUT"
       - id: app_build
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: .
           target: app
+          build-args: APT_SEMAINE=${{ steps.semaine.outputs.v }}
           push: true
           tags: ${{ steps.names.outputs.app }}
           cache-from: type=gha

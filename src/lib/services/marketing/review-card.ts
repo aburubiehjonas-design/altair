@@ -23,6 +23,7 @@ import { requireEstablishment } from "@/lib/services/core/scope";
 import { establishmentConnection, googleReviewUri } from "@/lib/services/marketing/google-connection";
 import { reviewQrUrl } from "@/lib/services/marketing/review-platforms";
 import { DomainError } from "@/lib/errors";
+import { loadImageSafe } from "@/lib/images/safe-image";
 
 export class ReviewCardError extends DomainError {}
 const S = schema.reputationSettings;
@@ -178,8 +179,8 @@ async function pdfLogo(m: { data: Buffer; mime: string } | null): Promise<CardLo
   if (m.mime === "image/jpeg") return { bytes, kind: "jpg" };
   if (m.mime === "image/png") return { bytes, kind: "png" };
   // WebP : converti en PNG pour garder la transparence.
-  const { createCanvas, loadImage } = await import("@napi-rs/canvas");
-  const img = await loadImage(Buffer.from(bytes));
+  const { createCanvas } = await import("@napi-rs/canvas");
+  const img = await loadImageSafe(bytes);
   const c = createCanvas(img.width, img.height);
   c.getContext("2d").drawImage(img, 0, 0);
   return { bytes: new Uint8Array(await c.encode("png")), kind: "png" };

@@ -129,9 +129,9 @@ export async function submitMyPassAction(_p: FormState, f: FormData): Promise<Fo
   let read: ReturnType<typeof readPassText> = {};
   if (bytes[0] === 0x25 && bytes[1] === 0x50) {
     try {
-      const { getDocumentProxy, extractText } = await import("unpdf");
-      const { text } = await extractText(await getDocumentProxy(new Uint8Array(bytes)), { mergePages: true });
-      read = readPassText(Array.isArray(text) ? text.join(" ") : text);
+      // PDF lu dans un processus borné (audit cyber CX-08) : une « bombe » PDF ne peut plus arrêter le serveur.
+      const { readPdfSandboxed } = await import("@/lib/files/pdf-sandbox");
+      read = readPassText((await readPdfSandboxed(bytes, { merged: true })).merged ?? "");
     } catch {
       read = {};
     }

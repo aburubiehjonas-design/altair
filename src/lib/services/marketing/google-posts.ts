@@ -78,6 +78,7 @@ import {
   safeError,
   type GoogleEstConfig,
 } from "@/lib/services/marketing/google-connection";
+import { loadImageSafe } from "@/lib/images/safe-image";
 import { logged } from "@/lib/fallback";
 import { DomainError } from "@/lib/errors";
 
@@ -1393,8 +1394,8 @@ async function photoImage(
     .where(and(eq(M.id, mediaId), eq(M.organizationId, organizationId)));
   if (!m) return null;
   try {
-    const { loadImage, createCanvas } = await import("@napi-rs/canvas");
-    const img = await loadImage(m.data);
+    const { createCanvas } = await import("@napi-rs/canvas");
+    const img = await loadImageSafe(m.data);
     if (img.width < 250 || img.height < 250) return null; // Google refuse les images de moins de 250 px
     if (
       (m.mime === "image/jpeg" || m.mime === "image/png") &&

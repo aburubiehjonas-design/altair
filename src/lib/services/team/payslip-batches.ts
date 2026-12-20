@@ -43,16 +43,22 @@ export function previousMonth(today: string): string {
 /** Texte de chaque page (pdf.js via unpdf). Un PDF scanné rend des pages vides : elles seront « à classer ». */
 async function pageTexts(bytes: Uint8Array, count: number): Promise<string[]> {
   try {
-    const { getDocumentProxy, extractText } = await import("unpdf");
-    const pdf = await getDocumentProxy(new Uint8Array(bytes));
-    const { text } = await extractText(pdf, { mergePages: false });
-    return Array.from({ length: count }, (_, i) => (Array.isArray(text) ? (text[i] ?? "") : ""));
+    // PDF lu dans un processus borné (audit cyber CX-08).
+    const { readPdfSandboxed } = await import("@/lib/files/pdf-sandbox");
+    const { pages } = await readPdfSandboxed(bytes, { pages: true });
+    return Array.from({ length: count }, (_, i) => pages?.[i] ?? "");
   } catch {
     return Array.from({ length: count }, () => "");
   }
 }
 
 async function loadPdf(bytes: Uint8Array): Promise<PDFDocument> {
+  // Flux compressés bornés avant pdf-lib (audit cyber CX-08) : une « bombe » PDF ne peut plus arrêter le serveur.
+  const { pdfLibCanLoad } = await import("@/lib/files/pdf-sandbox");
+  if (!pdfLibCanLoad(bytes))
+    throw new PayslipBatchError(
+      "PDF trop lourd à ouvrir : demandez au cabinet de l'exporter de nouveau, ou déposez-le en plusieurs fois.",
+    );
   try {
     return await PDFDocument.load(bytes, { updateMetadata: false });
   } catch (e) {

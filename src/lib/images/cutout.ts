@@ -6,6 +6,7 @@
  */
 import { existsSync } from "node:fs";
 import path from "node:path";
+import { loadImageSafe } from "@/lib/images/safe-image";
 
 export const CUTOUT_SIZE = 320;
 const MEAN = [0.485, 0.456, 0.406],
@@ -86,9 +87,9 @@ async function model() {
  * pas de produit net (photo gardée telle quelle). Lève une erreur si le modèle est absent.
  */
 export async function removeBackground(bytes: Uint8Array): Promise<Uint8Array | null> {
-  const { createCanvas, loadImage } = await import("@napi-rs/canvas");
+  const { createCanvas } = await import("@napi-rs/canvas");
   const { ort, s } = await model();
-  const img = await loadImage(Buffer.from(bytes));
+  const img = await loadImageSafe(bytes);
   const size = CUTOUT_SIZE;
   const small = createCanvas(size, size),
     sx = small.getContext("2d");

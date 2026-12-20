@@ -183,20 +183,12 @@ export function parseClubSheet(lines: SheetLine[]): ClubSheet | null {
 /** Lit une fiche PDF du Club (première page). null si le fichier n'est pas lisible ou pas une fiche du Club. */
 export async function readClubSheet(bytes: Uint8Array): Promise<ClubSheet | null> {
   try {
-    const { getDocumentProxy } = await import("unpdf");
-    const pdf = await getDocumentProxy(new Uint8Array(bytes));
-    try {
-      const page = await pdf.getPage(1);
-      const c = await page.getTextContent();
-      const items: SheetItem[] = [];
-      for (const i of c.items as { str?: string; transform?: number[] }[]) {
-        if (!i.str || !i.transform) continue;
-        items.push({ s: i.str, x: Math.round(i.transform[4]!), y: Math.round(i.transform[5]!) });
-      }
-      return parseClubSheet(sheetLines(items));
-    } finally {
-      await pdf.destroy().catch(() => {});
-    }
+    // PDF lu dans un processus borné (audit cyber CX-08).
+    const { readPdfSandboxed } = await import("@/lib/files/pdf-sandbox");
+    const pdf = await readPdfSandboxed(bytes, { items: true, maxPages: 1 });
+    const items: SheetItem[] = [];
+    for (const i of pdf.items?.[0] ?? []) if (i.str) items.push({ s: i.str, x: i.x, y: i.y });
+    return parseClubSheet(sheetLines(items));
   } catch {
     return null;
   }
