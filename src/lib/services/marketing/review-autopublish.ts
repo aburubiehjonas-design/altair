@@ -712,7 +712,7 @@ export async function brokenPublishedReplies(ctx: AccessContext, establishmentId
     /** Correction en file : heure prévue de publication. */
     due: Date | null;
     /**
-     * Correction déjà tentée et arrêtée (v0.650.2) : refus de Google, avis introuvable, note changée, texte retenu…
+     * Correction déjà tentée et arrêtée (v0.654.1) : refus de Google, avis introuvable, note changée, texte retenu…
      * La raison est affichée ; la réponse n'est plus reproposée par « Tout corriger » (sinon elle revenait à chaque appui).
      */
     stuck: string | null;

@@ -358,7 +358,7 @@ describe("répondre à tous les anciens avis", () => {
     // Rien de plus à envoyer : un nouvel appui ne remet rien en file.
     await expect(correctPublishedReplies(A.ctx, est1, t)).rejects.toThrow(/Aucune réponse/);
   });
-  it("v0.650.2 : un échec passager reste « en cours » ; une correction refusée affiche sa raison et n'est plus reproposée", async () => {
+  it("v0.654.1 : un échec passager reste « en cours » ; une correction refusée affiche sa raison et n'est plus reproposée", async () => {
     // Suite du test précédent : 45 corrections en file. On simule ce que la publication a pu rencontrer chez Google.
     const rows = await db.select({ id: P.id }).from(P).where(eq(P.status, "scheduled")).orderBy(P.id);
     expect(rows.length).toBe(45);
