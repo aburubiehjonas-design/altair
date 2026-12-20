@@ -2,6 +2,9 @@
 
 ## V2 · Préparation du restaurant pilote
 
+- [x] v0.648 Achats, audit extrême du 20/12 lot 1 : avoirs partiels, avoir reçu noté par le restaurant, doublons d'avoir, numéro client figé sur le bon (attend la validation de Jonas).
+- [ ] Achats, audit extrême lots 2-3 : seuils de tolérance des écarts de prix, avoirs lus dans Pennylane, historique des prix (motif, type de prix, validateur), réception hors ligne (attendent le choix de Jonas).
+
 - [x] Audit de propreté du 20/12 (82/100), lot 1 « Ajouter sans conflit » (v0.644) : une fiche par version dans `versions/` (PR-03), documentation à jour et vérifiée par un test (PR-09). Suivent : lot 2 base rangée (v0.645), lot 4 serveur et GitHub (v0.646), lot 3 fichiers à taille humaine (v0.647, au feu de la coordination).
 - [x] Audit performance du 19/12, lot 4 (v0.643) : mesure réelle et mobile (PERF-14, 15, 16, 17 ; PERF-20 et restes K-675). À faire : publier une nouvelle version des applis iPhone pour PERF-16.
 - [x] Audit performance du 19/12, lot 3 (v0.642) : écrans lourds (PERF-07, 11, 12, 19, 22 ; restes K-648).
