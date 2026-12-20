@@ -7,6 +7,7 @@ import { requirePage } from "@/lib/auth/session";
 import { SELF_UPLOAD_CATEGORIES, fileCategoryLabel, myEmployee, myFiles } from "@/lib/services/team/employee-space";
 import { ActionForm } from "@/components/ui/action-form";
 import { EmptyState, Input, Label, Select } from "@/components/ui/primitives";
+import { PhoneFileInput } from "@/components/team/phone-file-input";
 import { myEstablishmentPostings } from "@/lib/services/compliance/compliance-postings";
 import { uploadMyFileAction } from "../actions";
 
@@ -129,7 +130,10 @@ export default async function MyDocuments() {
         className="mb-4 flex items-center justify-between rounded-2xl border border-border bg-surface px-4 py-3 text-sm font-semibold shadow-xs hover:bg-surface-2"
         data-transport-link
       >
-        Navigo et transport : déposer un justificatif <span aria-hidden>›</span>
+        Navigo et transport : déposer un justificatif{" "}
+        <span aria-hidden className="text-muted">
+          ›
+        </span>
       </Link>
       {toSign.length > 0 && (
         <section className="mb-5 rounded-2xl border border-wait-gold bg-wait-soft-3 px-4 py-3 shadow-xs" data-to-sign>
@@ -164,7 +168,7 @@ export default async function MyDocuments() {
       )}
       <Section
         title="Mon contrat"
-        empty="Aucun contrat déposé pour l'instant. Votre responsable l'ajoute sur votre fiche."
+        empty="Pas encore de contrat : votre responsable l'ajoute sur votre fiche."
         files={contracts}
         label={(f) => f.title}
       />
@@ -182,9 +186,21 @@ export default async function MyDocuments() {
       />
       {postings.length > 0 && (
         // v0.394 : affichage obligatoire, lisible aussi sur le téléphone du salarié.
-        <section className="mb-4 rounded-2xl border border-border bg-surface px-4 py-3 shadow-xs" data-my-postings>
-          <h2 className="text-body font-bold text-fg">Affichage du restaurant</h2>
-          <ul className="divide-y divide-border">
+        // v0.679 : la liste (une dizaine de textes) s'ouvre d'un toucher, pour ne pas allonger la page.
+        <details
+          className="group mb-4 rounded-2xl border border-border bg-surface px-4 py-3 shadow-xs"
+          data-my-postings
+        >
+          <summary className="flex cursor-pointer list-none items-center justify-between text-body font-bold text-fg">
+            Affichage du restaurant
+            <span className="text-sm font-semibold text-muted">
+              {postings.length}{" "}
+              <span aria-hidden className="inline-block transition-transform group-open:rotate-90">
+                ›
+              </span>
+            </span>
+          </summary>
+          <ul className="mt-1 divide-y divide-border">
             {postings.map((p) => (
               <li key={p.code} className="py-2.5">
                 <details>
@@ -205,7 +221,7 @@ export default async function MyDocuments() {
               </li>
             ))}
           </ul>
-        </section>
+        </details>
       )}
 
       <section className="mb-6" data-generate>
@@ -233,8 +249,7 @@ export default async function MyDocuments() {
       <section className="rounded-2xl border border-border bg-surface px-4 py-4 shadow-xs" data-depot>
         <h2 className="mb-1 text-body font-bold text-fg">Envoyer un document</h2>
         <p className="mb-3 text-xs text-muted">
-          Arrêt maladie, pièce d&apos;identité… : il arrive sur votre fiche et votre responsable est prévenu. PDF ou
-          photo, 5 Mo au plus.
+          Arrêt maladie, pièce d&apos;identité… Il arrive sur votre fiche, votre responsable est prévenu.
         </p>
         <ActionForm
           action={uploadMyFileAction}
@@ -264,13 +279,11 @@ export default async function MyDocuments() {
             <Label htmlFor="d-file" required>
               Fichier ou photo
             </Label>
-            <Input
+            <PhoneFileInput
               id="d-file"
               name="file"
-              type="file"
-              required
               accept="application/pdf,image/jpeg,image/png,image/webp"
-              className="pt-2"
+              hint="PDF ou photo, 5 Mo au plus"
             />
           </div>
         </ActionForm>

@@ -1,12 +1,14 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Camera, MapPin, MessageSquareText, QrCode } from "lucide-react";
+import { headers } from "next/headers";
+import { Camera, MapPin, Megaphone, MessageSquareText, QrCode } from "lucide-react";
 import { monthLabel } from "@/lib/reputation/trend";
 import { attributionLines } from "@/lib/marketing/monthly-report";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { marketingToday } from "@/lib/services/marketing/today";
 import { canStampCards } from "@/lib/services/marketing/loyalty-cards";
+import { storeAppFromUserAgent } from "@/lib/pwa/store-apps";
 import { todayParis } from "@/lib/web/scope";
 import { Alert, Badge, Card, CardTitle, EmptyState, PageHeader } from "@/components/ui/primitives";
 import { loadScope } from "../scope-data";
@@ -37,6 +39,8 @@ export default async function MarketingTodayPage({
   if (!est) return <EmptyState title="Aucun établissement accessible" />;
   const t = await marketingToday(s.ctx, est.id, todayParis());
   const manageSocial = hasPermission(s.ctx, "marketing.manage");
+  // Application MARKETING (v0.684.0, Jonas 20/12) : seulement les gestes rapides ; chiffres, publicité et campagnes sur le site.
+  const inApp = !!storeAppFromUserAgent((await headers()).get("user-agent"));
   const e = `e=${est.id}`;
   return (
     <>
@@ -64,24 +68,16 @@ export default async function MarketingTodayPage({
         </div>
       )}
 
-      <nav aria-label="Gestes rapides" className="mb-4 grid grid-cols-3 gap-2" data-today-actions>
+      <nav
+        aria-label="Gestes rapides"
+        className="mb-4 grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-5"
+        data-today-actions
+      >
         {t.social && manageSocial && (
           <Link href={`/instagram/programmer?${e}`} className={big}>
             <Camera aria-hidden className="h-6 w-6" />
             Publier une photo
           </Link>
-        )}
-        {t.reviews && (
-          <>
-            <Link href="/reputation?f=a_repondre" className={big}>
-              <MessageSquareText aria-hidden className="h-6 w-6" />
-              Avis
-            </Link>
-            <Link href="/reputation/fiche" className={big}>
-              <MapPin aria-hidden className="h-6 w-6" />
-              Ma fiche Google
-            </Link>
-          </>
         )}
         {canStampCards(s.ctx) && (
           <Link href="/marketing-aujourdhui/carte" className={big} data-today-scan-card>
@@ -89,123 +85,60 @@ export default async function MarketingTodayPage({
             Scanner une carte
           </Link>
         )}
+        {t.reviews && (
+          <Link href="/reputation?f=a_repondre" className={`${big} relative`} data-today-reply>
+            {t.toReviewCount > 0 && (
+              <span className="absolute right-2 top-2 grid h-5 min-w-5 place-items-center rounded-full bg-aube px-1 text-xs font-bold text-white">
+                {t.toReviewCount}
+              </span>
+            )}
+            <MessageSquareText aria-hidden className="h-6 w-6" />
+            Répondre aux avis
+          </Link>
+        )}
+        {t.reviews && hasPermission(s.ctx, "reviews.manage") && (
+          <Link href="/reputation/actualites/nouvelle" className={big}>
+            <Megaphone aria-hidden className="h-6 w-6" />
+            Actualité Google
+          </Link>
+        )}
+        {t.reviews && !inApp && (
+          <Link href="/reputation/fiche" className={big}>
+            <MapPin aria-hidden className="h-6 w-6" />
+            Ma fiche Google
+          </Link>
+        )}
       </nav>
 
-      {t.reviews && (
-        <>
-          <Card className="mb-4" data-today-review={t.toReviewCount}>
-            <CardTitle hint="Réponses retenues (avis 1-2 ★, sensibles, dans une autre langue) et avis 1-2 ★ du dernier mois sans réponse.">
-              {t.toReviewCount === 0 ? "Aucun avis à relire" : `${t.toReviewCount} avis à relire`}
-            </CardTitle>
-            {t.toReview.length > 0 && (
-              <ul className="divide-y divide-border">
-                {t.toReview.map((r) => (
-                  <li key={r.id}>
-                    <Link href={`/reputation/${r.id}`} className="flex min-h-11 items-center gap-2 py-2 text-sm">
-                      <Stars n={r.rating} />
-                      <span className="font-semibold">{r.author ?? "Client"}</span>
-                      <span className="min-w-0 flex-1 truncate text-muted">{r.text ?? "(sans texte)"}</span>
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </Card>
-
-          <div className="mb-4 grid grid-cols-2 gap-2 lg:grid-cols-4" data-today-figures>
-            <Card>
-              <p className="text-xs text-muted">Note Google</p>
-              <p className="num text-2xl font-semibold">{t.rating?.average?.replace(".", ",") ?? missing}</p>
-              <p className="text-xs text-muted">
-                {t.rating ? `${t.rating.count} avis lus par ALTAIR` : "Aucun avis Google lu"}
-              </p>
-            </Card>
-            <Card>
-              <p className="text-xs text-muted">Note sur 90 jours</p>
-              <p className="num text-2xl font-semibold">{t.rating90?.average?.replace(".", ",") ?? missing}</p>
-              <p className="text-xs text-muted">
-                {t.rating90 ? `${t.rating90.count} avis` : "Aucun avis sur 90 jours"}
-              </p>
-            </Card>
-            <Card>
-              <p className="text-xs text-muted">Avis cette semaine</p>
-              <p className="num text-2xl font-semibold">{t.newThisWeek}</p>
-              <p className="text-xs text-muted">7 derniers jours</p>
-            </Card>
-            <Card>
-              <p className="text-xs text-muted">Vues de la fiche</p>
-              <p className="num text-2xl font-semibold">
-                {t.views === null ? missing : t.views.toLocaleString("fr-FR")}
-              </p>
-              <p className="text-xs text-muted">
-                28 jours
-                {t.viewsTrend !== null ? ` · ${t.viewsTrend > 0 ? "+" : ""}${t.viewsTrend} % (28 j avant)` : ""}
-              </p>
-            </Card>
-          </div>
-        </>
-      )}
-
-      {t.trend && (
-        <Card
-          className="mb-4"
-          data-today-trend={t.trend.complete === null ? "inconnu" : t.trend.complete ? "complet" : "incomplet"}
-        >
-          <CardTitle hint="Avis Google par mois de dépôt, 6 derniers mois (le mois en cours n'est pas fini).">
-            Avis par mois
-          </CardTitle>
-          <ul className="mt-2 grid grid-cols-6 gap-1 text-center text-xs">
-            {t.trend.months.map((m) => (
-              <li key={m.month}>
-                <span className="block text-base font-semibold tabular-nums">{m.n}</span>
-                <span className="text-muted">{monthLabel(m.month).slice(0, 4)}</span>
+      {t.groups && (t.groups.next.length > 0 || t.groups.toValidate > 0) && (
+        <Card className="mb-4" data-today-groups={t.groups.next.length}>
+          <CardTitle>Groupes à venir</CardTitle>
+          <ul className="divide-y divide-border">
+            {t.groups.next.map((g) => (
+              <li key={g.id}>
+                <Link href={`/groupes/${g.id}`} className="flex min-h-11 items-center gap-2 py-2 text-sm">
+                  <span className="num w-20 shrink-0 font-semibold">
+                    {frDay(g.day)} {g.time.slice(0, 5)}
+                  </span>
+                  <span className="min-w-0 flex-1 truncate">
+                    {g.name} · {g.pax} couverts
+                  </span>
+                  {g.toValidate && <Badge tone="warning">À valider</Badge>}
+                </Link>
               </li>
             ))}
           </ul>
-          <p className="mt-3 text-sm text-muted">{t.trend.message}</p>
           <Link
-            href={`/marketing-aujourdhui/rapport?${e}`}
-            className="mt-2 inline-flex min-h-11 items-center text-sm font-medium underline lg:min-h-0"
+            href={`/groupes?${e}`}
+            className="mt-1 inline-flex min-h-11 items-center text-sm font-medium underline lg:min-h-0"
           >
-            Rapport du mois
+            Tous les groupes
           </Link>
         </Card>
       )}
 
-      <Link
-        href={`/marketing-aujourdhui/publicite?${e}`}
-        className="mb-4 flex min-h-11 items-center rounded-card border border-border bg-surface px-4 text-sm font-medium hover:bg-surface-2"
-        data-today-ads
-      >
-        Publicité : dépenses lues et budget prévu
-      </Link>
-      {scope.establishments.length > 1 && (
-        <Link
-          href="/marketing-aujourdhui/campagnes"
-          className="mb-4 flex min-h-11 items-center rounded-card border border-border bg-surface px-4 text-sm font-medium hover:bg-surface-2"
-          data-today-campaigns
-        >
-          Campagnes du groupe : écrire une fois, chaque établissement valide
-        </Link>
-      )}
-
-      {t.bookings && (
-        <Card className="mb-4" data-today-bookings={t.bookings.total}>
-          <CardTitle hint="30 derniers jours. Liens « Réserver » suivis : Réservations › Horaires.">
-            D&apos;où viennent les réservations
-          </CardTitle>
-          <ul className="mt-2 space-y-1 text-sm">
-            {attributionLines(t.bookings).map((l) => (
-              <li key={l} className="last:text-xs last:text-muted">
-                {l}
-              </li>
-            ))}
-          </ul>
-        </Card>
-      )}
-
       {t.social && (
-        <Card data-today-posts={t.posts.length}>
+        <Card className="mb-4" data-today-posts={t.posts.length}>
           <CardTitle hint="Instagram et Facebook, 14 prochains jours.">
             {t.toApprove > 0 ? `Publications · ${t.toApprove} à valider` : "Prochaines publications"}
           </CardTitle>
@@ -231,6 +164,128 @@ export default async function MarketingTodayPage({
             </ul>
           )}
         </Card>
+      )}
+
+      {inApp && (
+        <p className="mt-2 text-center text-xs text-muted" data-today-desktop>
+          Statistiques, fiche Google, campagnes et clients : sur ordinateur.
+        </p>
+      )}
+      {!inApp && (
+        <>
+          {t.reviews && (
+            <>
+              <Card className="mb-4" data-today-review={t.toReviewCount}>
+                <CardTitle hint="Réponses retenues (avis 1-2 ★, sensibles, dans une autre langue) et avis 1-2 ★ du dernier mois sans réponse.">
+                  {t.toReviewCount === 0 ? "Aucun avis à relire" : `${t.toReviewCount} avis à relire`}
+                </CardTitle>
+                {t.toReview.length > 0 && (
+                  <ul className="divide-y divide-border">
+                    {t.toReview.map((r) => (
+                      <li key={r.id}>
+                        <Link href={`/reputation/${r.id}`} className="flex min-h-11 items-center gap-2 py-2 text-sm">
+                          <Stars n={r.rating} />
+                          <span className="font-semibold">{r.author ?? "Client"}</span>
+                          <span className="min-w-0 flex-1 truncate text-muted">{r.text ?? "(sans texte)"}</span>
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </Card>
+
+              <div className="mb-4 grid grid-cols-2 gap-2 lg:grid-cols-4" data-today-figures>
+                <Card>
+                  <p className="text-xs text-muted">Note Google</p>
+                  <p className="num text-2xl font-semibold">{t.rating?.average?.replace(".", ",") ?? missing}</p>
+                  <p className="text-xs text-muted">
+                    {t.rating ? `${t.rating.count} avis lus par ALTAIR` : "Aucun avis Google lu"}
+                  </p>
+                </Card>
+                <Card>
+                  <p className="text-xs text-muted">Note sur 90 jours</p>
+                  <p className="num text-2xl font-semibold">{t.rating90?.average?.replace(".", ",") ?? missing}</p>
+                  <p className="text-xs text-muted">
+                    {t.rating90 ? `${t.rating90.count} avis` : "Aucun avis sur 90 jours"}
+                  </p>
+                </Card>
+                <Card>
+                  <p className="text-xs text-muted">Avis cette semaine</p>
+                  <p className="num text-2xl font-semibold">{t.newThisWeek}</p>
+                  <p className="text-xs text-muted">7 derniers jours</p>
+                </Card>
+                <Card>
+                  <p className="text-xs text-muted">Vues de la fiche</p>
+                  <p className="num text-2xl font-semibold">
+                    {t.views === null ? missing : t.views.toLocaleString("fr-FR")}
+                  </p>
+                  <p className="text-xs text-muted">
+                    28 jours
+                    {t.viewsTrend !== null ? ` · ${t.viewsTrend > 0 ? "+" : ""}${t.viewsTrend} % (28 j avant)` : ""}
+                  </p>
+                </Card>
+              </div>
+            </>
+          )}
+
+          {t.trend && (
+            <Card
+              className="mb-4"
+              data-today-trend={t.trend.complete === null ? "inconnu" : t.trend.complete ? "complet" : "incomplet"}
+            >
+              <CardTitle hint="Avis Google par mois de dépôt, 6 derniers mois (le mois en cours n'est pas fini).">
+                Avis par mois
+              </CardTitle>
+              <ul className="mt-2 grid grid-cols-6 gap-1 text-center text-xs">
+                {t.trend.months.map((m) => (
+                  <li key={m.month}>
+                    <span className="block text-base font-semibold tabular-nums">{m.n}</span>
+                    <span className="text-muted">{monthLabel(m.month).slice(0, 4)}</span>
+                  </li>
+                ))}
+              </ul>
+              <p className="mt-3 text-sm text-muted">{t.trend.message}</p>
+              <Link
+                href={`/marketing-aujourdhui/rapport?${e}`}
+                className="mt-2 inline-flex min-h-11 items-center text-sm font-medium underline lg:min-h-0"
+              >
+                Rapport du mois
+              </Link>
+            </Card>
+          )}
+
+          <Link
+            href={`/marketing-aujourdhui/publicite?${e}`}
+            className="mb-4 flex min-h-11 items-center rounded-card border border-border bg-surface px-4 text-sm font-medium hover:bg-surface-2"
+            data-today-ads
+          >
+            Publicité : dépenses lues et budget prévu
+          </Link>
+          {scope.establishments.length > 1 && (
+            <Link
+              href="/marketing-aujourdhui/campagnes"
+              className="mb-4 flex min-h-11 items-center rounded-card border border-border bg-surface px-4 text-sm font-medium hover:bg-surface-2"
+              data-today-campaigns
+            >
+              Campagnes du groupe : écrire une fois, chaque établissement valide
+            </Link>
+          )}
+
+          {t.bookings && (
+            <Card className="mb-4" data-today-bookings={t.bookings.total}>
+              <CardTitle hint="30 derniers jours. Liens « Réserver » suivis : Réservations › Horaires.">
+                D&apos;où viennent les réservations
+              </CardTitle>
+              <ul className="mt-2 space-y-1 text-sm">
+                {attributionLines(t.bookings).map((l) => (
+                  <li key={l} className="last:text-xs last:text-muted">
+                    {l}
+                  </li>
+                ))}
+              </ul>
+            </Card>
+          )}
+        </>
       )}
     </>
   );

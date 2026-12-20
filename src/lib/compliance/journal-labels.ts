@@ -511,7 +511,7 @@ const SUBJECT: Record<string, string> = {
   maintenance_issue: "Panne",
   maintenance_quote: "Devis de maintenance",
   marketing_file: "Fichier marketing",
-  pdf_studio: "ALTAÏR PDF",
+  pdf_studio: "AltairPDF",
   media: "Média",
   member: "Membre",
   membership: "Membre",
