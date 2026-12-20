@@ -17,7 +17,13 @@ RUN --mount=type=cache,id=pnpm,target=/pnpm/store pnpm install --frozen-lockfile
 
 FROM deps AS build
 COPY . .
-RUN pnpm build
+# Clé des actions serveur STABLE d'une version à l'autre (20/12/2026, « le site bug à chaque mise en ligne ») : sans elle,
+# Next.js en tire une au hasard à chaque construction et renomme TOUTES les actions (enregistrer, valider…) ; un onglet
+# ouvert avant la mise en ligne échouait alors au premier clic. Fournie par la CI en secret de construction (jamais
+# dans une couche de l'image ni dans les journaux) ; absente (construction locale), Next.js en tire une comme avant.
+RUN --mount=type=secret,id=actions_key \
+  if [ -s /run/secrets/actions_key ]; then export NEXT_SERVER_ACTIONS_ENCRYPTION_KEY="$(cat /run/secrets/actions_key)"; fi; \
+  pnpm build
 # Carte du code pour Admin ALTAIR › Développeurs (v0.485) : mesurée ici, jamais commitée.
 RUN node_modules/.bin/tsx scripts/code-map.ts /app/code-map.json
 # Modèle de détourage des photos (v0.239, U²-Netp, Apache-2.0) : téléchargé ici, empreinte vérifiée.

@@ -1,7 +1,8 @@
 "use client";
 import Link from "next/link";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { Button, buttonClass } from "@/components/ui/primitives";
+import { estErreurNouvelleVersion, rechargerSiNouvelleVersion } from "@/lib/web/nouvelle-version";
 
 /**
  * Erreur dans un module (audit du code C-25) : le reste d'ALTAIR reste utilisable, le menu reste affiché,
@@ -19,9 +20,21 @@ export function ModuleError({
   module: string;
   home: string;
 }) {
+  // Onglet resté ouvert pendant une mise en ligne : la page se recharge seule (une fois) au lieu d'afficher une erreur.
+  const [miseAJour, setMiseAJour] = useState(() => estErreurNouvelleVersion(error));
   useEffect(() => {
+    if (estErreurNouvelleVersion(error) && rechargerSiNouvelleVersion(error)) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- rechargement refusé (déjà fait il y a moins d'une minute, sessionStorage) : écran d'erreur habituel
+    setMiseAJour(false);
     console.error(`[${module}] erreur d'affichage`, error.digest ?? error.message);
   }, [error, module]);
+  if (miseAJour)
+    return (
+      <div className="mx-auto max-w-lg rounded-2xl border border-border p-6" role="status" data-mise-a-jour>
+        <h1 className="text-lg font-semibold">ALTAIR vient d&apos;être mis à jour</h1>
+        <p className="mt-2 text-sm text-muted">La page se recharge pour afficher la nouvelle version.</p>
+      </div>
+    );
   return (
     <div
       className="mx-auto max-w-lg rounded-2xl border border-danger/40 bg-danger/5 p-6"
