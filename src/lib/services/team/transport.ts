@@ -356,7 +356,15 @@ export async function addPass(
   const e = await loadEmployee(ctx, employeeId, dbx);
   const d = parsePass(input);
   return dbx.transaction(async (tx) => {
-    const f = file ? await storeFile(tx as unknown as DB, ctx, e.id, file, `${passKindLabel(d.kind)} ${frRange(d.coverStart, d.coverEnd)}`) : null;
+    const f = file
+      ? await storeFile(
+          tx as unknown as DB,
+          ctx,
+          e.id,
+          file,
+          `${passKindLabel(d.kind)} ${frRange(d.coverStart, d.coverEnd)}`,
+        )
+      : null;
     const verified = Boolean(input.verified);
     const [row] = await tx
       .insert(P)
@@ -383,7 +391,13 @@ export async function addPass(
       action: "transport.pass_add",
       entityType: "employee",
       entityId: e.id,
-      after: { passId: row!.id, ...d, review: verified ? "valide" : "a_verifier", fileId: f?.id ?? null, duplicateOf: f?.duplicateOf ?? null },
+      after: {
+        passId: row!.id,
+        ...d,
+        review: verified ? "valide" : "a_verifier",
+        fileId: f?.id ?? null,
+        duplicateOf: f?.duplicateOf ?? null,
+      },
     });
     return { id: row!.id, duplicateFile: Boolean(f?.duplicateOf) };
   });
@@ -461,7 +475,13 @@ export async function reviewPass(
       action: "transport.pass_validate",
       entityType: "employee",
       entityId: e.id,
-      before: { review: p.review, amount: p.amount, coverStart: p.coverStart, coverEnd: p.coverEnd, rate: p.employerRatePct },
+      before: {
+        review: p.review,
+        amount: p.amount,
+        coverStart: p.coverStart,
+        coverEnd: p.coverEnd,
+        rate: p.employerRatePct,
+      },
       after: { passId: p.id, review: "valide", ...merged },
     });
   });
@@ -485,7 +505,14 @@ export async function deletePass(ctx: AccessContext, passId: string, dbx: DB = d
       action: "transport.pass_delete",
       entityType: "employee",
       entityId: p.employeeId,
-      before: { passId: p.id, kind: p.kind, amount: p.amount, coverStart: p.coverStart, coverEnd: p.coverEnd, review: p.review },
+      before: {
+        passId: p.id,
+        kind: p.kind,
+        amount: p.amount,
+        coverStart: p.coverStart,
+        coverEnd: p.coverEnd,
+        review: p.review,
+      },
     });
   });
 }
@@ -577,17 +604,43 @@ export async function myTransport(ctx: AccessContext, today: string, dbx: DB = d
   const e = await me(ctx, dbx);
   const month = today.slice(0, 7);
   const [passes, requests, contracts] = await Promise.all([
-    dbx.select().from(P).where(and(eq(P.organizationId, ctx.organizationId), eq(P.employeeId, e.id))).orderBy(desc(P.coverStart)),
-    dbx.select().from(R).where(and(eq(R.organizationId, ctx.organizationId), eq(R.employeeId, e.id))).orderBy(desc(R.sentAt)),
     dbx
-      .select({ weeklyHours: schema.employeeContracts.weeklyHours, startDate: schema.employeeContracts.startDate, endDate: schema.employeeContracts.endDate })
+      .select()
+      .from(P)
+      .where(and(eq(P.organizationId, ctx.organizationId), eq(P.employeeId, e.id)))
+      .orderBy(desc(P.coverStart)),
+    dbx
+      .select()
+      .from(R)
+      .where(and(eq(R.organizationId, ctx.organizationId), eq(R.employeeId, e.id)))
+      .orderBy(desc(R.sentAt)),
+    dbx
+      .select({
+        weeklyHours: schema.employeeContracts.weeklyHours,
+        startDate: schema.employeeContracts.startDate,
+        endDate: schema.employeeContracts.endDate,
+      })
       .from(schema.employeeContracts)
-      .where(and(eq(schema.employeeContracts.organizationId, ctx.organizationId), eq(schema.employeeContracts.employeeId, e.id), lte(schema.employeeContracts.startDate, today)))
+      .where(
+        and(
+          eq(schema.employeeContracts.organizationId, ctx.organizationId),
+          eq(schema.employeeContracts.employeeId, e.id),
+          lte(schema.employeeContracts.startDate, today),
+        ),
+      )
       .orderBy(asc(schema.employeeContracts.startDate)),
   ]);
   const tp = passes.map((p) => toPass(p));
-  const optOut = requests.find((r) => r.answer === "sans_abonnement" && !passes.some((p) => p.createdAt > (r.answeredAt ?? r.sentAt)));
-  const state = employeeMonthState({ passes: tp, month, today, active: true, optedOutFrom: optOut ? monthFirst(optOut.month) : null });
+  const optOut = requests.find(
+    (r) => r.answer === "sans_abonnement" && !passes.some((p) => p.createdAt > (r.answeredAt ?? r.sentAt)),
+  );
+  const state = employeeMonthState({
+    passes: tp,
+    month,
+    today,
+    active: true,
+    optedOutFrom: optOut ? monthFirst(optOut.month) : null,
+  });
   const current = contracts.filter((c) => !c.endDate || c.endDate >= today).at(-1) ?? contracts.at(-1) ?? null;
   const perMonth = monthAmount(tp, month, weekMinutes(current?.weeklyHours ?? null)).employer.toFixed();
   const open = requests.find((r) => !r.answer) ?? null;
@@ -619,11 +672,18 @@ export async function submitMyPass(
   dbx: DB = defaultDb,
 ) {
   const e = await me(ctx, dbx);
-  if (e.archivedAt) throw new TransportError("Votre fiche n'est plus active : remettez le justificatif à votre responsable.");
+  if (e.archivedAt)
+    throw new TransportError("Votre fiche n'est plus active : remettez le justificatif à votre responsable.");
   const d = parsePass({ ...input, employerRatePct: "50" });
   const holderOk = holderMatches(extractedHolder ?? undefined, e.firstName, e.lastName || e.birthName || "");
   return dbx.transaction(async (tx) => {
-    const f = await storeFile(tx as unknown as DB, ctx, e.id, file, `${passKindLabel(d.kind)} ${frRange(d.coverStart, d.coverEnd)}`);
+    const f = await storeFile(
+      tx as unknown as DB,
+      ctx,
+      e.id,
+      file,
+      `${passKindLabel(d.kind)} ${frRange(d.coverStart, d.coverEnd)}`,
+    );
     // Le taux d'entreprise s'il y en a un : celui du dernier titre validé de ce salarié (jamais moins de 50 %).
     const [prev] = await tx
       .select({ rate: P.employerRatePct })
@@ -681,8 +741,19 @@ export async function declareNoPass(ctx: AccessContext, month: string, dbx: DB =
   await dbx.transaction(async (tx) => {
     await tx
       .insert(R)
-      .values({ organizationId: ctx.organizationId, employeeId: e.id, month, reason: "manquant", sentBy: null, answer: "sans_abonnement", answeredAt: new Date() })
-      .onConflictDoUpdate({ target: [R.employeeId, R.month], set: { answer: "sans_abonnement", answeredAt: new Date() } });
+      .values({
+        organizationId: ctx.organizationId,
+        employeeId: e.id,
+        month,
+        reason: "manquant",
+        sentBy: null,
+        answer: "sans_abonnement",
+        answeredAt: new Date(),
+      })
+      .onConflictDoUpdate({
+        target: [R.employeeId, R.month],
+        set: { answer: "sans_abonnement", answeredAt: new Date() },
+      });
     await writeAudit(tx, {
       organizationId: ctx.organizationId,
       userId: ctx.userId,
@@ -712,14 +783,32 @@ export async function transportForPayroll(
   if (!employees.length) return out;
   const ids = employees.map((e) => e.id);
   const [passes, requests] = await Promise.all([
-    dbx.select().from(P).where(and(eq(P.organizationId, organizationId), inArray(P.employeeId, ids))),
-    dbx.select().from(R).where(and(eq(R.organizationId, organizationId), inArray(R.employeeId, ids))).orderBy(desc(R.sentAt)),
+    dbx
+      .select()
+      .from(P)
+      .where(and(eq(P.organizationId, organizationId), inArray(P.employeeId, ids))),
+    dbx
+      .select()
+      .from(R)
+      .where(and(eq(R.organizationId, organizationId), inArray(R.employeeId, ids)))
+      .orderBy(desc(R.sentAt)),
   ]);
   for (const e of employees) {
     const mine = passes.filter((p) => p.employeeId === e.id);
     const tp = mine.map((p) => toPass(p));
-    const optOut = requests.find((r) => r.employeeId === e.id && r.answer === "sans_abonnement" && !mine.some((p) => p.createdAt > (r.answeredAt ?? r.sentAt)));
-    const state = employeeMonthState({ passes: tp, month, today, active: true, optedOutFrom: optOut ? monthFirst(optOut.month) : null });
+    const optOut = requests.find(
+      (r) =>
+        r.employeeId === e.id &&
+        r.answer === "sans_abonnement" &&
+        !mine.some((p) => p.createdAt > (r.answeredAt ?? r.sentAt)),
+    );
+    const state = employeeMonthState({
+      passes: tp,
+      month,
+      today,
+      active: true,
+      optedOutFrom: optOut ? monthFirst(optOut.month) : null,
+    });
     const text = payrollText(monthAmount(tp, month, weekMinutes(e.weeklyHours)), tp);
     out.set(e.id, { text, status: state.status });
   }
@@ -728,4 +817,3 @@ export async function transportForPayroll(
 
 const frRange = (a: string, b: string) =>
   `${a.slice(8, 10)}/${a.slice(5, 7)}/${a.slice(0, 4)} au ${b.slice(8, 10)}/${b.slice(5, 7)}/${b.slice(0, 4)}`;
-

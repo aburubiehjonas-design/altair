@@ -386,7 +386,8 @@ export function compareWithPrevious(
     if (/Sortie le/.test(n.values.mouvement ?? "")) continue;
     for (const f of fields) {
       const before = p.values[f.key] ?? EMPTY;
-      if (before && !(n.values[f.key] ?? EMPTY)) lost.push(`${n.name} : ${f.label.toLowerCase()} (le mois dernier : ${before})`);
+      if (before && !(n.values[f.key] ?? EMPTY))
+        lost.push(`${n.name} : ${f.label.toLowerCase()} (le mois dernier : ${before})`);
     }
     const a = hoursOf(p.values.heures),
       b = hoursOf(n.values.heures);

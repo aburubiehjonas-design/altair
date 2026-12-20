@@ -148,9 +148,7 @@ const overlaps = (a1: string, a2: string, b1: string, b2: string) => a1 <= b2 &&
  */
 export function monthsCovered(start: string, end: string): number {
   const [y1, m1, d1] = start.split("-").map(Number) as [number, number, number];
-  const [y2, m2, d2] = addDays(end, 1)
-    .split("-")
-    .map(Number) as [number, number, number];
+  const [y2, m2, d2] = addDays(end, 1).split("-").map(Number) as [number, number, number];
   let months = (y2 - y1) * 12 + (m2 - m1);
   if (d2 - d1 >= 15) months += 1;
   else if (d2 - d1 <= -15) months -= 1;
@@ -284,7 +282,8 @@ export function duplicates(passes: readonly TransportPass[]): PassIssue[] {
       const a = live[i]!,
         b = live[j]!;
       if (a.employeeId !== b.employeeId) continue;
-      if (a.fileHash && a.fileHash === b.fileHash) out.push({ passId: a.id, duplicateId: b.id, reason: "meme_fichier" });
+      if (a.fileHash && a.fileHash === b.fileHash)
+        out.push({ passId: a.id, duplicateId: b.id, reason: "meme_fichier" });
       else if (
         passKindPeriod(a.kind) === passKindPeriod(b.kind) &&
         passKindPeriod(a.kind) !== "semaine" &&
@@ -408,7 +407,9 @@ export function employeeMonthState(input: {
     return { status: "non_concerne", issues, needsUpload: false, coveredUntil };
 
   if (!validCovering.length) {
-    const before = live.filter((p) => p.review === "valide" && p.coverEnd < first).sort((a, b) => (a.coverEnd < b.coverEnd ? 1 : -1));
+    const before = live
+      .filter((p) => p.review === "valide" && p.coverEnd < first)
+      .sort((a, b) => (a.coverEnd < b.coverEnd ? 1 : -1));
     if (!before.length) return { status: "non_concerne", issues, needsUpload: false, coveredUntil };
     const prev = before[0]!;
     const long = passKindPeriod(prev.kind) === "annuel";
@@ -427,10 +428,14 @@ export function employeeMonthState(input: {
     };
   }
   // Titre long validé couvrant aujourd'hui : prévenir avant la fin s'il n'y a pas de suivant.
-  const current = validCovering.filter((p) => passKindPeriod(p.kind) === "annuel" && p.coverStart <= today && today <= p.coverEnd);
+  const current = validCovering.filter(
+    (p) => passKindPeriod(p.kind) === "annuel" && p.coverStart <= today && today <= p.coverEnd,
+  );
   for (const p of current) {
     const soon = addDays(today, EXPIRY_NOTICE_DAYS);
-    const hasNext = live.some((q) => q.id !== p.id && q.coverStart > p.coverEnd && q.coverStart <= addDays(p.coverEnd, 7));
+    const hasNext = live.some(
+      (q) => q.id !== p.id && q.coverStart > p.coverEnd && q.coverStart <= addDays(p.coverEnd, 7),
+    );
     if (p.coverEnd <= soon && !hasNext)
       return {
         status: "expire_bientot",
@@ -479,7 +484,8 @@ export function payrollText(m: MonthAmount, passes: readonly TransportPass[]): s
     const share = passKindPeriod(p.kind) === "annuel" ? ` (1/${monthsCovered(p.coverStart, p.coverEnd)} du titre)` : "";
     return `${passKindLabel(p.kind)}${share} ${euros(l.employer)}`;
   });
-  const prorata = m.factor !== "1" ? ` · temps partiel < mi-temps : ${pct(m.factor)} de la prise en charge (R3261-9)` : "";
+  const prorata =
+    m.factor !== "1" ? ` · temps partiel < mi-temps : ${pct(m.factor)} de la prise en charge (R3261-9)` : "";
   return `${parts.join(" + ")}${parts.length > 1 ? ` = ${euros(m.employer)}` : ""}${prorata}`;
 }
 const euros = (m: Money) => `${m.round().toFixed().replace(".", ",")} €`;
@@ -506,7 +512,9 @@ export function readPassText(text: string): {
   else if (/imagine\s*r/i.test(t)) out.kind = "imagine_r";
   else if (/navigo\s+mois|forfait\s+navigo\s+mois/i.test(t)) out.kind = "navigo_mois";
   else if (/v[ée]lib/i.test(t)) out.kind = "velo_public";
-  const amounts = [...t.matchAll(/(\d{1,4}(?:[ .]\d{3})*,\d{2})\s?(?:€|eur)/gi)].map((m) => m[1]!.replace(/[ .]/g, "").replace(",", "."));
+  const amounts = [...t.matchAll(/(\d{1,4}(?:[ .]\d{3})*,\d{2})\s?(?:€|eur)/gi)].map((m) =>
+    m[1]!.replace(/[ .]/g, "").replace(",", "."),
+  );
   if (amounts.length === 1 || (amounts.length > 1 && new Set(amounts).size === 1)) out.amount = amounts[0];
   const dates = [...t.matchAll(/\b(\d{2})\/(\d{2})\/(\d{4})\b/g)].map((m) => `${m[3]}-${m[2]}-${m[1]}`);
   const range = t.match(/du\s+(\d{2})\/(\d{2})\/(\d{4})\s+au\s+(\d{2})\/(\d{2})\/(\d{4})/i);

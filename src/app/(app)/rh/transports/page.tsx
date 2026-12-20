@@ -10,19 +10,14 @@ import { Badge, Card, EmptyState, Input, Label, Select, tableClass } from "@/com
 import { cn } from "@/components/ui/cn";
 import { loadScope } from "../../scope-data";
 import { RhShell, pickEstablishment } from "../rh-shell";
-import {
-  addPassAction,
-  deletePassAction,
-  refusePassAction,
-  sendRequestsAction,
-  validatePassAction,
-} from "./actions";
+import { addPassAction, deletePassAction, refusePassAction, sendRequestsAction, validatePassAction } from "./actions";
 
 export const metadata: Metadata = { title: "RH · Navigo et transports" };
 
 const MONTH = /^\d{4}-(0[1-9]|1[0-2])$/;
 const fr = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}`;
-const euros = (v: string | null) => (v === null ? "—" : `${v.replace(".", ",").replace(/\B(?=(\d{3})+(?!\d))/g, " ")} €`);
+const euros = (v: string | null) =>
+  v === null ? "—" : `${v.replace(".", ",").replace(/\B(?=(\d{3})+(?!\d))/g, " ")} €`;
 const TONE: Record<string, "success" | "warning" | "danger" | "info" | "neutral"> = {
   vert: "success",
   orange: "warning",
@@ -65,8 +60,9 @@ export default async function RhTransportsPage({
   const sel = board.rows.find((r) => r.employeeId === openId) ?? null;
   const q = (extra: Record<string, string | null>) => {
     const p = new URLSearchParams({ e: est.id, mois: month, ...(all ? { tout: "1" } : {}) });
-    for (const [k, v] of Object.entries(extra)) if (v === null) p.delete(k);
-    else p.set(k, v);
+    for (const [k, v] of Object.entries(extra))
+      if (v === null) p.delete(k);
+      else p.set(k, v);
     return `/rh/transports?${p.toString()}`;
   };
   const missing = board.totals.manquant + board.totals.expire;
@@ -92,11 +88,19 @@ export default async function RhTransportsPage({
       description="Abonnements des salariés, justificatifs et montant à mettre sur la paie. Rien n'est demandé deux fois."
     >
       <div className="mb-4 flex flex-wrap items-center gap-2" data-transport-month>
-        <Link href={q({ mois: addMonths(month, -1), salarie: null })} className={`${btn} border border-border`} aria-label="Mois précédent">
+        <Link
+          href={q({ mois: addMonths(month, -1), salarie: null })}
+          className={`${btn} border border-border`}
+          aria-label="Mois précédent"
+        >
           ◀
         </Link>
         <span className={`${btn} bg-accent text-white`}>{monthName(month)}</span>
-        <Link href={q({ mois: addMonths(month, 1), salarie: null })} className={`${btn} border border-border`} aria-label="Mois suivant">
+        <Link
+          href={q({ mois: addMonths(month, 1), salarie: null })}
+          className={`${btn} border border-border`}
+          aria-label="Mois suivant"
+        >
           ▶
         </Link>
         {board.sent && <Badge tone="info">Fin de mois déjà envoyée à la comptable</Badge>}
@@ -107,10 +111,15 @@ export default async function RhTransportsPage({
         {tile(missing, "Manquants ou expirés", missing ? "ko" : undefined)}
         {tile(board.totals.expire_bientot, "Expire bientôt", board.totals.expire_bientot ? "warn" : undefined)}
         {board.totals.a_regulariser > 0 && tile(board.totals.a_regulariser, "À régulariser", "ko")}
-        {board.payrollTotal != null && tile(euros(board.payrollTotal), `Sur la paie de ${monthName(month).split(" ")[0] ?? ""}`)}
+        {board.payrollTotal != null &&
+          tile(euros(board.payrollTotal), `Sur la paie de ${monthName(month).split(" ")[0] ?? ""}`)}
       </div>
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-        <Link href={all ? q({ tout: null }) : q({ tout: "1" })} className="text-sm text-muted hover:text-fg" data-transport-filter>
+        <Link
+          href={all ? q({ tout: null }) : q({ tout: "1" })}
+          className="text-sm text-muted hover:text-fg"
+          data-transport-filter
+        >
           {all ? "☐" : "☑"} Seulement ceux qui demandent une action ({actionCount})
         </Link>
         {canManage && (
@@ -123,7 +132,11 @@ export default async function RhTransportsPage({
                 className="space-y-0"
               />
             )}
-            <Link href={q({ salarie: "nouveau" }) + "#panneau"} className={`${btn} border border-border`} scroll={false}>
+            <Link
+              href={q({ salarie: "nouveau" }) + "#panneau"}
+              className={`${btn} border border-border`}
+              scroll={false}
+            >
               Ajouter un abonnement
             </Link>
           </div>
@@ -132,7 +145,9 @@ export default async function RhTransportsPage({
       <Card>
         {!shown.length ? (
           <p className="text-sm text-muted" data-transport-empty>
-            {all ? "Aucun salarié sous contrat ce mois-ci." : "Rien à faire ce mois-ci : tous les dossiers sont à jour."}
+            {all
+              ? "Aucun salarié sous contrat ce mois-ci."
+              : "Rien à faire ce mois-ci : tous les dossiers sont à jour."}
           </p>
         ) : (
           <div className="overflow-x-auto">
@@ -180,7 +195,9 @@ export default async function RhTransportsPage({
                       </td>
                       {board.sensitive && (
                         <td className="num whitespace-nowrap text-right">
-                          {live?.amount ? `${euros(live.amount.replace(/(\.\d\d)\d+$/, "$1"))} · ${live.rate?.replace(/\.00$/, "")} %` : "—"}
+                          {live?.amount
+                            ? `${euros(live.amount.replace(/(\.\d\d)\d+$/, "$1"))} · ${live.rate?.replace(/\.00$/, "")} %`
+                            : "—"}
                         </td>
                       )}
                       {board.sensitive && (
@@ -194,20 +211,23 @@ export default async function RhTransportsPage({
                       <td className="whitespace-nowrap">{r.coveredUntil ? fr(r.coveredUntil) : "—"}</td>
                       <td className="whitespace-nowrap text-right">
                         <span className="inline-flex gap-2">
-                          {canManage && (r.status === "manquant" || r.status === "expire" || r.status === "expire_bientot") && (
-                            <ActionForm
-                              action={sendRequestsAction}
-                              hidden={{ establishmentId: est.id, month, employeeId: r.employeeId }}
-                              submit="Relancer"
-                              className="space-y-0"
-                            />
-                          )}
+                          {canManage &&
+                            (r.status === "manquant" || r.status === "expire" || r.status === "expire_bientot") && (
+                              <ActionForm
+                                action={sendRequestsAction}
+                                hidden={{ establishmentId: est.id, month, employeeId: r.employeeId }}
+                                submit="Relancer"
+                                className="space-y-0"
+                              />
+                            )}
                           <Link
                             href={q({ salarie: r.employeeId }) + "#panneau"}
                             scroll={false}
                             className={cn(
                               btn,
-                              r.status === "a_verifier" ? "bg-accent text-white" : "border border-border bg-surface hover:bg-surface-2",
+                              r.status === "a_verifier"
+                                ? "bg-accent text-white"
+                                : "border border-border bg-surface hover:bg-surface-2",
                             )}
                           >
                             {r.status === "a_verifier" ? "Vérifier" : "Voir"}
@@ -250,9 +270,16 @@ export default async function RhTransportsPage({
                       <Badge tone={p.review === "valide" ? "success" : p.review === "refuse" ? "danger" : "warning"}>
                         {p.review === "valide" ? "Vérifié" : p.review === "refuse" ? "Refusé" : "À vérifier"}
                       </Badge>
-                      <span className="text-xs text-muted">{p.source === "salarie" ? "déposé par le salarié" : "saisi par la direction"}</span>
+                      <span className="text-xs text-muted">
+                        {p.source === "salarie" ? "déposé par le salarié" : "saisi par la direction"}
+                      </span>
                       {p.fileId && (
-                        <a href={`/fichiers/${p.fileId}`} target="_blank" rel="noreferrer" className="text-xs font-semibold underline">
+                        <a
+                          href={`/fichiers/${p.fileId}`}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="text-xs font-semibold underline"
+                        >
                           Voir le justificatif
                         </a>
                       )}
@@ -260,17 +287,37 @@ export default async function RhTransportsPage({
                     {p.refusalReason && <p className="mt-1 text-xs text-danger">Motif : {p.refusalReason}</p>}
                     {canManage && p.review === "a_verifier" && (
                       <div className="mt-3 grid gap-3 md:grid-cols-2">
-                        <ActionForm action={validatePassAction} hidden={{ passId: p.id }} submit="Valider" className="flex flex-wrap items-end gap-2">
+                        <ActionForm
+                          action={validatePassAction}
+                          hidden={{ passId: p.id }}
+                          submit="Valider"
+                          className="flex flex-wrap items-end gap-2"
+                        >
                           <div>
                             <Label htmlFor={`a-${p.id}`}>Prix</Label>
-                            <Input id={`a-${p.id}`} name="amount" defaultValue={p.amount?.replace(/(\.\d\d)\d+$/, "$1") ?? ""} className="w-24" />
+                            <Input
+                              id={`a-${p.id}`}
+                              name="amount"
+                              defaultValue={p.amount?.replace(/(\.\d\d)\d+$/, "$1") ?? ""}
+                              className="w-24"
+                            />
                           </div>
                           <div>
                             <Label htmlFor={`r-${p.id}`}>Taux %</Label>
-                            <Input id={`r-${p.id}`} name="rate" defaultValue={p.rate?.replace(/\.00$/, "") ?? "50"} className="w-16" />
+                            <Input
+                              id={`r-${p.id}`}
+                              name="rate"
+                              defaultValue={p.rate?.replace(/\.00$/, "") ?? "50"}
+                              className="w-16"
+                            />
                           </div>
                         </ActionForm>
-                        <ActionForm action={refusePassAction} hidden={{ passId: p.id }} submit="Refuser" className="flex flex-wrap items-end gap-2">
+                        <ActionForm
+                          action={refusePassAction}
+                          hidden={{ passId: p.id }}
+                          submit="Refuser"
+                          className="flex flex-wrap items-end gap-2"
+                        >
                           <div className="min-w-48 flex-1">
                             <Label htmlFor={`m-${p.id}`} required>
                               Motif (vu par le salarié)
@@ -296,7 +343,11 @@ export default async function RhTransportsPage({
         )}
 
         {canManage && (sel || openId === "nouveau") && (
-          <div id={sel ? undefined : "panneau"} className="mt-4 rounded-tile border border-border p-4" data-transport-add>
+          <div
+            id={sel ? undefined : "panneau"}
+            className="mt-4 rounded-tile border border-border p-4"
+            data-transport-add
+          >
             <p className="mb-3 font-semibold">Ajouter un abonnement{sel ? ` pour ${sel.name}` : ""}</p>
             <ActionForm action={addPassAction} submit="Enregistrer" reset className="grid gap-3 md:grid-cols-3">
               {sel ? (
@@ -361,9 +412,9 @@ export default async function RhTransportsPage({
         )}
       </Card>
       <p className="mt-3 text-xs text-muted" data-transport-rules>
-        Prise en charge minimale 50 % (art. L3261-2, R3261-1). Titre annuel payé par part mensuelle (R3261-4). Temps partiel sous le
-        mi-temps : au prorata (R3261-9). Exonération jusqu&apos;à 75 % en 2026. Un justificatif n&apos;est jamais validé
-        automatiquement.
+        Prise en charge minimale 50 % (art. L3261-2, R3261-1). Titre annuel payé par part mensuelle (R3261-4). Temps
+        partiel sous le mi-temps : au prorata (R3261-9). Exonération jusqu&apos;à 75 % en 2026. Un justificatif
+        n&apos;est jamais validé automatiquement.
       </p>
     </RhShell>
   );

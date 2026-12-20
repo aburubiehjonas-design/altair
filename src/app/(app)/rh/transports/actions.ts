@@ -17,7 +17,8 @@ async function run(fn: (ctx: Awaited<ReturnType<typeof requirePage>>["ctx"]) => 
     message = await fn(s.ctx);
   } catch (e) {
     if (e instanceof ZodError) return { status: "error", message: e.issues[0]?.message ?? "Saisie invalide." };
-    if (e instanceof TransportError || e instanceof PermissionDeniedError) return { status: "error", message: e.message };
+    if (e instanceof TransportError || e instanceof PermissionDeniedError)
+      return { status: "error", message: e.message };
     console.error("[rh/transports]", e);
     return { status: "error", message: "Erreur technique : rien n'a été enregistré." };
   }
@@ -41,7 +42,9 @@ export async function addPassAction(_p: FormState, f: FormData): Promise<FormSta
         employerRatePct: str(f, "rate") || "50",
         verified: f.get("verified") === "on",
       },
-      file instanceof File && file.size ? { fileName: file.name, bytes: new Uint8Array(await file.arrayBuffer()) } : null,
+      file instanceof File && file.size
+        ? { fileName: file.name, bytes: new Uint8Array(await file.arrayBuffer()) }
+        : null,
     );
     return r.duplicateFile ? "Enregistré. Attention : ce fichier avait déjà été déposé." : "Abonnement enregistré.";
   });
@@ -80,8 +83,16 @@ export async function deletePassAction(_p: FormState, f: FormData): Promise<Form
 export async function sendRequestsAction(_p: FormState, f: FormData): Promise<FormState> {
   return run(async (ctx) => {
     const one = str(f, "employeeId");
-    const r = await sendTransportRequests(ctx, str(f, "establishmentId"), str(f, "month"), todayParis(), one ? [one] : undefined);
+    const r = await sendTransportRequests(
+      ctx,
+      str(f, "establishmentId"),
+      str(f, "month"),
+      todayParis(),
+      one ? [one] : undefined,
+    );
     if (!r.sent) return r.skipped ? "Déjà demandé ce mois-ci : pas de nouvelle relance." : "Personne à relancer.";
-    return r.sent === 1 ? "Demande envoyée dans l'appli du salarié." : `${r.sent} demandes envoyées dans l'appli des salariés.`;
+    return r.sent === 1
+      ? "Demande envoyée dans l'appli du salarié."
+      : `${r.sent} demandes envoyées dans l'appli des salariés.`;
   });
 }

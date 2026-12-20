@@ -411,7 +411,9 @@ async function buildVariables(ctx: AccessContext, establishmentId: string, month
   const [prevSent] = await dbx
     .select({ snapshot: C.snapshot })
     .from(C)
-    .where(and(eq(C.organizationId, ctx.organizationId), eq(C.establishmentId, establishmentId), eq(C.month, prevMonth)))
+    .where(
+      and(eq(C.organizationId, ctx.organizationId), eq(C.establishmentId, establishmentId), eq(C.month, prevMonth)),
+    )
     .orderBy(desc(C.version))
     .limit(1);
   checks.push(

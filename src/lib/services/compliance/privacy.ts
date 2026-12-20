@@ -348,7 +348,10 @@ export const EMPLOYEE_EXPORT_TABLES: Record<
     included: true,
     file: "justificatifs_transport.csv (titres, périodes, prix, contrôle ; les justificatifs sont dans fichiers/)",
   },
-  employee_transport_requests: { included: true, file: "demandes_transport.csv (demandes de justificatif et réponses)" },
+  employee_transport_requests: {
+    included: true,
+    file: "demandes_transport.csv (demandes de justificatif et réponses)",
+  },
 };
 export const CUSTOMER_EXPORT_TABLES: Record<
   string,
@@ -924,7 +927,18 @@ export async function exportEmployeeData(
   entries.push(
     csvEntry(
       "justificatifs_transport.csv",
-      ["Titre", "Opérateur", "Prix (€)", "Du", "Au", "Prise en charge (%)", "Contrôle", "Motif du refus", "Déposé par", "Déposé le"],
+      [
+        "Titre",
+        "Opérateur",
+        "Prix (€)",
+        "Du",
+        "Au",
+        "Prise en charge (%)",
+        "Contrôle",
+        "Motif du refus",
+        "Déposé par",
+        "Déposé le",
+      ],
       passes.map((x) => [
         x.kind,
         x.operator,

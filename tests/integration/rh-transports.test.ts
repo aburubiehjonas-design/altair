@@ -21,7 +21,10 @@ import { db, pool, schema } from "@/lib/db/pool";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 // Données fictives uniquement. Le « PDF » est un en-tête minimal : seul le type de fichier compte ici.
-const pdf = (seed: string) => ({ fileName: `${seed}.pdf`, bytes: new TextEncoder().encode(`%PDF-1.4\n% ${seed}\n%%EOF`) });
+const pdf = (seed: string) => ({
+  fileName: `${seed}.pdf`,
+  bytes: new TextEncoder().encode(`%PDF-1.4\n% ${seed}\n%%EOF`),
+});
 let A: Awaited<ReturnType<typeof makeTenant>>, B: Awaited<ReturnType<typeof makeTenant>>;
 let est: string, lina: string, tom: string, sam: string, linaCtx: AccessContext;
 const contract = { kind: "cdi" as const, startDate: "2026-01-01", weeklyHours: "35", hourlyRateGross: "12.50" };
@@ -86,7 +89,9 @@ describe("Navigo et transports", () => {
     expect(b.rows.find((x) => x.employeeId === lina)!.status).toBe("a_verifier");
     expect(b.rows.find((x) => x.employeeId === lina)!.payroll).toBe("0.00");
     // Le manager ne peut pas valider sans team.manage ; un autre client ne voit rien.
-    await expect(reviewPass({ ...A.ctx, role: "viewer" }, r.id, { accept: true })).rejects.toThrow(PermissionDeniedError);
+    await expect(reviewPass({ ...A.ctx, role: "viewer" }, r.id, { accept: true })).rejects.toThrow(
+      PermissionDeniedError,
+    );
     await expect(reviewPass(B.ctx, r.id, { accept: true })).rejects.toThrow(TransportError);
     await expect(reviewPass(A.ctx, r.id, { accept: false, reason: " " })).rejects.toThrow(/motif/);
     await reviewPass(A.ctx, r.id, { accept: true });
@@ -107,7 +112,12 @@ describe("Navigo et transports", () => {
   });
 
   it("temps partiel sous le mi-temps : prorata R3261-9 ; doublon compté une fois", async () => {
-    await addPass(A.ctx, sam, { kind: "navigo_mois", amount: "90.80", coverStart: "2026-11-01", coverEnd: "2026-11-30", verified: true }, pdf("sam-11"));
+    await addPass(
+      A.ctx,
+      sam,
+      { kind: "navigo_mois", amount: "90.80", coverStart: "2026-11-01", coverEnd: "2026-11-30", verified: true },
+      pdf("sam-11"),
+    );
     const dup = await addPass(
       A.ctx,
       sam,
@@ -124,7 +134,18 @@ describe("Navigo et transports", () => {
 
   it("refus de saisies hors règles", async () => {
     await expect(
-      addPass(A.ctx, tom, { kind: "navigo_mois", amount: "90.80", coverStart: "2026-11-01", coverEnd: "2026-11-30", employerRatePct: "40" }, null),
+      addPass(
+        A.ctx,
+        tom,
+        {
+          kind: "navigo_mois",
+          amount: "90.80",
+          coverStart: "2026-11-01",
+          coverEnd: "2026-11-30",
+          employerRatePct: "40",
+        },
+        null,
+      ),
     ).rejects.toThrow(/50 %/);
     await expect(
       addPass(A.ctx, tom, { kind: "navigo_mois", amount: "0", coverStart: "2026-11-01", coverEnd: "2026-11-30" }, null),
@@ -141,7 +162,12 @@ describe("Navigo et transports", () => {
     let b = await transportBoard(A.ctx, est, "2026-11", "2026-12-02");
     expect(b.rows.find((x) => x.employeeId === lina)!.status).toBe("transmis");
     // Un Vélib' validé après l'envoi : rien n'est réécrit, la ligne passe « À régulariser ».
-    await addPass(A.ctx, lina, { kind: "velo_public", amount: "37.20", coverStart: "2026-11-01", coverEnd: "2027-10-31", verified: true }, null);
+    await addPass(
+      A.ctx,
+      lina,
+      { kind: "velo_public", amount: "37.20", coverStart: "2026-11-01", coverEnd: "2027-10-31", verified: true },
+      null,
+    );
     b = await transportBoard(A.ctx, est, "2026-11", "2026-12-02");
     expect(b.rows.find((x) => x.employeeId === lina)!.status).toBe("a_regulariser");
     const v2 = await monthCloseView(A.ctx, est, "2026-11");

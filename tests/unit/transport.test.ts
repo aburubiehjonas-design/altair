@@ -14,7 +14,9 @@ import {
   type TransportPass,
 } from "@/lib/team/transport";
 
-const pass = (p: Partial<TransportPass> & Pick<TransportPass, "kind" | "amount" | "coverStart" | "coverEnd">): TransportPass => ({
+const pass = (
+  p: Partial<TransportPass> & Pick<TransportPass, "kind" | "amount" | "coverStart" | "coverEnd">,
+): TransportPass => ({
   id: p.id ?? Math.random().toString(36).slice(2),
   employeeId: "e1",
   employerRatePct: "50",
@@ -36,7 +38,21 @@ describe("transport : part du titre dans le mois (R3261-4)", () => {
     expect(passCostForMonth(p, "2027-02").toFixed()).toBe("100.00");
     // Mars 2027 : quelques jours couverts mais les 12 parts sont déjà comptées.
     expect(passCostForMonth(p, "2027-03").toFixed()).toBe("0.00");
-    const total = ["2026-03", "2026-04", "2026-05", "2026-06", "2026-07", "2026-08", "2026-09", "2026-10", "2026-11", "2026-12", "2027-01", "2027-02", "2027-03"]
+    const total = [
+      "2026-03",
+      "2026-04",
+      "2026-05",
+      "2026-06",
+      "2026-07",
+      "2026-08",
+      "2026-09",
+      "2026-10",
+      "2026-11",
+      "2026-12",
+      "2027-01",
+      "2027-02",
+      "2027-03",
+    ]
       .map((m) => monthAmount([p], m, 35 * H).employer.toFixed())
       .reduce((s, v) => s + Number(v), 0);
     expect(total).toBe(600);
@@ -68,7 +84,13 @@ describe("transport : temps partiel (R3261-9)", () => {
 });
 
 describe("transport : montant du mois", () => {
-  const navigo = pass({ id: "a", kind: "navigo_mois", amount: "90.80", coverStart: "2026-12-01", coverEnd: "2026-12-31" });
+  const navigo = pass({
+    id: "a",
+    kind: "navigo_mois",
+    amount: "90.80",
+    coverStart: "2026-12-01",
+    coverEnd: "2026-12-31",
+  });
   it("50 % obligatoire, arrondi au centime", () => {
     const m = monthAmount([navigo], "2026-12", 39 * H);
     expect(m.employer.toFixed()).toBe("45.40");
@@ -99,11 +121,24 @@ describe("transport : montant du mois", () => {
   });
   it("même fichier déposé deux fois : doublon", () => {
     const a = { ...navigo, fileHash: "h1" },
-      b = pass({ id: "c", kind: "navigo_mois", amount: "90.80", coverStart: "2027-01-01", coverEnd: "2027-01-31", fileHash: "h1" });
+      b = pass({
+        id: "c",
+        kind: "navigo_mois",
+        amount: "90.80",
+        coverStart: "2027-01-01",
+        coverEnd: "2027-01-31",
+        fileHash: "h1",
+      });
     expect(duplicates([a, b])[0]?.reason).toBe("meme_fichier");
   });
   it("Navigo + vélo public sur le même mois : les deux sont pris en charge", () => {
-    const velo = pass({ id: "v", kind: "velo_public", amount: "37.20", coverStart: "2026-01-01", coverEnd: "2026-12-31" });
+    const velo = pass({
+      id: "v",
+      kind: "velo_public",
+      amount: "37.20",
+      coverStart: "2026-01-01",
+      coverEnd: "2026-12-31",
+    });
     const m = monthAmount([navigo, velo], "2026-12", 35 * H);
     // 45,40 + 37,20 / 12 × 50 % = 45,40 + 1,55
     expect(m.employer.toFixed()).toBe("46.95");
@@ -112,7 +147,13 @@ describe("transport : montant du mois", () => {
 });
 
 describe("transport : état du dossier", () => {
-  const annual = pass({ id: "y", kind: "navigo_annuel", amount: "1000", coverStart: "2026-01-01", coverEnd: "2026-12-31" });
+  const annual = pass({
+    id: "y",
+    kind: "navigo_annuel",
+    amount: "1000",
+    coverStart: "2026-01-01",
+    coverEnd: "2026-12-31",
+  });
   it("annuel valide : aucune relance mensuelle", () => {
     const s = employeeMonthState({ passes: [annual], month: "2026-06", today: "2026-06-10", active: true });
     expect(s.status).toBe("valide");
@@ -124,7 +165,14 @@ describe("transport : état du dossier", () => {
     expect(s.needsUpload).toBe(true);
   });
   it("annuel renouvelé : plus d'alerte", () => {
-    const next = pass({ id: "z", kind: "navigo_annuel", amount: "1010", coverStart: "2027-01-01", coverEnd: "2027-12-31", review: "a_verifier" });
+    const next = pass({
+      id: "z",
+      kind: "navigo_annuel",
+      amount: "1010",
+      coverStart: "2027-01-01",
+      coverEnd: "2027-12-31",
+      review: "a_verifier",
+    });
     const s = employeeMonthState({ passes: [annual, next], month: "2026-12", today: "2026-12-10", active: true });
     expect(s.status).toBe("valide");
   });
@@ -145,31 +193,74 @@ describe("transport : état du dossier", () => {
     expect(s.needsUpload).toBe(false);
   });
   it("justificatif déposé, pas encore vérifié : à vérifier", () => {
-    const p = pass({ kind: "navigo_mois", amount: "90.80", coverStart: "2026-12-01", coverEnd: "2026-12-31", review: "a_verifier" });
-    expect(employeeMonthState({ passes: [p], month: "2026-12", today: "2026-12-05", active: true }).status).toBe("a_verifier");
+    const p = pass({
+      kind: "navigo_mois",
+      amount: "90.80",
+      coverStart: "2026-12-01",
+      coverEnd: "2026-12-31",
+      review: "a_verifier",
+    });
+    expect(employeeMonthState({ passes: [p], month: "2026-12", today: "2026-12-05", active: true }).status).toBe(
+      "a_verifier",
+    );
   });
   it("jamais de titre, ou déclaré sans abonnement : non concerné", () => {
-    expect(employeeMonthState({ passes: [], month: "2026-12", today: "2026-12-05", active: true }).status).toBe("non_concerne");
+    expect(employeeMonthState({ passes: [], month: "2026-12", today: "2026-12-05", active: true }).status).toBe(
+      "non_concerne",
+    );
     const old = pass({ kind: "navigo_mois", amount: "90.80", coverStart: "2026-10-01", coverEnd: "2026-10-31" });
     expect(
-      employeeMonthState({ passes: [old], month: "2026-12", today: "2026-12-05", active: true, optedOutFrom: "2026-11-15" }).status,
+      employeeMonthState({
+        passes: [old],
+        month: "2026-12",
+        today: "2026-12-05",
+        active: true,
+        optedOutFrom: "2026-11-15",
+      }).status,
     ).toBe("non_concerne");
   });
 });
 
 describe("transport : saisie et lecture d'un justificatif", () => {
   it("refuse un taux sous 50 % et des dates incohérentes", () => {
-    expect(validatePassInput({ kind: "navigo_mois", amount: "90.80", coverStart: "2026-12-01", coverEnd: "2026-12-31", employerRatePct: "40" })).toContain(
-      "La prise en charge ne peut pas être inférieure à 50 % (art. R3261-1).",
-    );
-    expect(validatePassInput({ kind: "navigo_mois", amount: "90.80", coverStart: "2026-12-01", coverEnd: "2027-03-01", employerRatePct: "50" })).toContain(
-      "Un titre mensuel couvre un mois au plus.",
-    );
-    expect(validatePassInput({ kind: "navigo_annuel", amount: "1000", coverStart: "2026-01-01", coverEnd: "2026-12-31", employerRatePct: "50" })).toEqual([]);
+    expect(
+      validatePassInput({
+        kind: "navigo_mois",
+        amount: "90.80",
+        coverStart: "2026-12-01",
+        coverEnd: "2026-12-31",
+        employerRatePct: "40",
+      }),
+    ).toContain("La prise en charge ne peut pas être inférieure à 50 % (art. R3261-1).");
+    expect(
+      validatePassInput({
+        kind: "navigo_mois",
+        amount: "90.80",
+        coverStart: "2026-12-01",
+        coverEnd: "2027-03-01",
+        employerRatePct: "50",
+      }),
+    ).toContain("Un titre mensuel couvre un mois au plus.");
+    expect(
+      validatePassInput({
+        kind: "navigo_annuel",
+        amount: "1000",
+        coverStart: "2026-01-01",
+        coverEnd: "2026-12-31",
+        employerRatePct: "50",
+      }),
+    ).toEqual([]);
   });
   it("lit type, montant et période d'une attestation, sans rien valider", () => {
-    const r = readPassText("Attestation Navigo Annuel — Titulaire : Camille Martin né le 01/02/1990 du 01/01/2026 au 31/12/2026 Montant 1 000,00 €");
-    expect(r).toMatchObject({ kind: "navigo_annuel", amount: "1000.00", coverStart: "2026-01-01", coverEnd: "2026-12-31" });
+    const r = readPassText(
+      "Attestation Navigo Annuel — Titulaire : Camille Martin né le 01/02/1990 du 01/01/2026 au 31/12/2026 Montant 1 000,00 €",
+    );
+    expect(r).toMatchObject({
+      kind: "navigo_annuel",
+      amount: "1000.00",
+      coverStart: "2026-01-01",
+      coverEnd: "2026-12-31",
+    });
     expect(holderMatches(r.holder, "Camille", "Martin")).toBe(true);
     expect(holderMatches("Jean Dupont", "Camille", "Martin")).toBe(false);
     expect(holderMatches(undefined, "Camille", "Martin")).toBeNull();

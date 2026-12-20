@@ -122,7 +122,8 @@ export async function signWithMySignatureAction(_p: FormState, f: FormData): Pro
 export async function submitMyPassAction(_p: FormState, f: FormData): Promise<FormState> {
   const s = await requirePage("self.view");
   const file = f.get("file");
-  if (!(file instanceof File) || !file.size) return { status: "error", message: "Prenez une photo ou choisissez le PDF." };
+  if (!(file instanceof File) || !file.size)
+    return { status: "error", message: "Prenez une photo ou choisissez le PDF." };
   const bytes = new Uint8Array(await file.arrayBuffer());
   const v = (k: string) => String(f.get(k) ?? "").trim();
   let read: ReturnType<typeof readPassText> = {};
@@ -151,10 +152,14 @@ export async function submitMyPassAction(_p: FormState, f: FormData): Promise<Fo
     revalidatePath("/mon-planning/transport");
     revalidatePath("/mon-planning/documents");
     if (r.holderOk === false)
-      return { status: "success", message: "Envoyé. Le nom lu sur le document ne semble pas être le vôtre : votre responsable vérifiera." };
+      return {
+        status: "success",
+        message: "Envoyé. Le nom lu sur le document ne semble pas être le vôtre : votre responsable vérifiera.",
+      };
     return { status: "success", message: "Envoyé à votre responsable pour vérification." };
   } catch (e) {
-    if (e instanceof TransportError || e instanceof PermissionDeniedError) return { status: "error", message: e.message };
+    if (e instanceof TransportError || e instanceof PermissionDeniedError)
+      return { status: "error", message: e.message };
     console.error("[mon planning, transport]", e);
     return { status: "error", message: "Erreur technique : le justificatif n'a pas été envoyé." };
   }

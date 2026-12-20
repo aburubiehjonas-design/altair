@@ -35,7 +35,10 @@ export default async function MyTransport() {
     <>
       <h1 className="mb-4 text-h3 font-bold tracking-[-0.02em] text-fg">Mon transport</h1>
       {ask && (
-        <section className="mb-4 rounded-2xl border border-wait-gold bg-wait-soft-3 px-4 py-3 shadow-xs" data-transport-ask>
+        <section
+          className="mb-4 rounded-2xl border border-wait-gold bg-wait-soft-3 px-4 py-3 shadow-xs"
+          data-transport-ask
+        >
           <h2 className="text-body font-bold text-fg">
             {t.state.status === "expire_bientot"
               ? `Votre abonnement finit le ${t.state.coveredUntil ? fr(t.state.coveredUntil) : "bientôt"}`
@@ -51,7 +54,14 @@ export default async function MyTransport() {
             <Label htmlFor="p-file" required>
               Photo ou PDF
             </Label>
-            <Input id="p-file" name="file" type="file" accept="application/pdf,image/*" capture="environment" required />
+            <Input
+              id="p-file"
+              name="file"
+              type="file"
+              accept="application/pdf,image/*"
+              capture="environment"
+              required
+            />
           </div>
           <div>
             <Label htmlFor="p-kind" required>
@@ -80,12 +90,17 @@ export default async function MyTransport() {
             </div>
           </div>
           <p className="text-xs text-muted">
-            Un PDF d&apos;Île-de-France Mobilités est lu tout seul. Navigo annuel : l&apos;attestation de contrat se télécharge dans
-            votre espace personnel Île-de-France Mobilités.
+            Un PDF d&apos;Île-de-France Mobilités est lu tout seul. Navigo annuel : l&apos;attestation de contrat se
+            télécharge dans votre espace personnel Île-de-France Mobilités.
           </p>
         </ActionForm>
         {ask && (
-          <ActionForm action={declareNoPassAction} hidden={{ month }} submit="Je n'ai plus d'abonnement" className="mt-2 space-y-0" />
+          <ActionForm
+            action={declareNoPassAction}
+            hidden={{ month }}
+            submit="Je n'ai plus d'abonnement"
+            className="mt-2 space-y-0"
+          />
         )}
       </section>
       <section className={card} data-transport-mine>
@@ -105,7 +120,11 @@ export default async function MyTransport() {
                 </span>
                 <span
                   className={
-                    p.review === "valide" ? "font-semibold text-success" : p.review === "refuse" ? "font-semibold text-danger" : "text-warning"
+                    p.review === "valide"
+                      ? "font-semibold text-success"
+                      : p.review === "refuse"
+                        ? "font-semibold text-danger"
+                        : "text-warning"
                   }
                 >
                   {p.review === "valide" ? "Validé" : p.review === "refuse" ? "Refusé" : "En vérification"}
