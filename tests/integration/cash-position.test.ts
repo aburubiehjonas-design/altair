@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { db, pool } from "@/lib/db/pool";
+import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { createDefaultRules } from "@/lib/services/finance/bank";
 import { importSalesFile } from "@/lib/services/finance/sales";
@@ -12,6 +12,8 @@ import {
   treasuryAlerts,
 } from "@/lib/services/finance/cash-position";
 import { listAlerts } from "@/lib/services/core/alerts";
+import { setPayDecision } from "@/lib/services/finance/payables";
+import { and, eq } from "drizzle-orm";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import type { Fetcher } from "@/lib/pennylane/client";
 import { makeTenant, resetTestDatabase } from "./helpers";
@@ -257,6 +259,20 @@ describe("trésorerie automatique depuis Pennylane", () => {
     const p90 = await cashPosition(A.ctx, est, TODAY, 90);
     expect(p90.vat.map((v) => v.dueDate)).toEqual(["2026-12-19", "2027-01-19", "2027-02-19"]);
     expect(p90.vat[1]!.net).toBeNull();
+  });
+
+  it("facture mise « En attente » dans À payer : hors prévision, comme l'onglet « En attente » de Pennylane", async () => {
+    const R = schema.pennylaneRecords;
+    const [f80] = await db
+      .select({ id: R.id })
+      .from(R)
+      .where(and(eq(R.organizationId, A.ctx.organizationId), eq(R.number, "F-80")));
+    await setPayDecision(A.ctx, f80!.id, "hold", "En attente dans Pennylane");
+    const p = await cashPosition(A.ctx, est, TODAY, 30);
+    expect(p.due.map((d) => d.date)).not.toContain("2026-12-10");
+    await setPayDecision(A.ctx, f80!.id, "pay", null);
+    const back = await cashPosition(A.ctx, est, TODAY, 30);
+    expect(back.due.map((d) => [d.kind, d.date])).toContainEqual(["fournisseur", "2026-12-10"]);
   });
 
   it("déconnexion : toutes les données Pennylane disparaissent de la trésorerie", async () => {

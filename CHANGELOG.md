@@ -1,5 +1,11 @@
 # Journal des modifications
 
+## [0.643.1] — 20/12/2026 — Factures en attente, comme dans Pennylane
+
+### Corrigé (vraies données, demande de Jonas du 20/12 « Non compte pas en attente »)
+- **Finance › À payer** : « Bloquer / Ne pas payer » devient **« Mettre en attente » / « En attente »** (tuile « En attente »), « Débloquer » devient « Remettre à payer ». L'API Pennylane ne donne pas l'onglet « En attente » (seulement to_be_paid ou paid) : la direction met ces factures en attente en un clic dans ALTAIR.
+- **Trésorerie** : une facture fournisseur mise en attente à la main n'entre plus dans la prévision (elle était déjà hors du total bon à payer). Les écarts et doublons proposés automatiquement restent dans la prévision. Sans migration.
+
 ## [0.643.0] — 19/12/2026 — Mesure réelle et mobile (audit performance, lot 4)
 
 ### Amélioré (audit performance v0.610 du 19/12, lot 4 sur 4, carte de Jonas « Les 4 lots, un par un »)

@@ -17,6 +17,17 @@ export type ReleaseNote = {
 
 export const RELEASES = [
   {
+    version: "0.643.1",
+    date: "2026-12-20",
+    title: "Factures en attente, comme dans Pennylane",
+    highlights: [
+      {
+        text: "À payer : « Mettre en attente » sort une facture du total à payer et de la trésorerie prévue, comme l'onglet « En attente » de Pennylane.",
+        href: "/finance/a-payer",
+      },
+    ],
+  },
+  {
     version: "0.643.0",
     date: "2026-12-19",
     title: "Pointer même sans réseau",
