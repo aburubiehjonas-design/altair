@@ -276,7 +276,9 @@ export default async function ItemPricePage({ params }: { params: Promise<{ item
                                     {formatQuantity(p.contentQuantity)} {p.contentUnit}{" "}
                                     <span className="text-muted">
                                       ({SOURCE[p.source] ?? p.source}
-                                      {p.priceKind ? ` · ${PRICE_KIND_LABELS[p.priceKind as PriceKind] ?? p.priceKind}` : ""}
+                                      {p.priceKind
+                                        ? ` · ${PRICE_KIND_LABELS[p.priceKind as PriceKind] ?? p.priceKind}`
+                                        : ""}
                                       {p.reason ? ` · ${p.reason}` : ""})
                                     </span>
                                     {pct && !pct.isZero() && (

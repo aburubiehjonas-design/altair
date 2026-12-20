@@ -12,7 +12,9 @@ import {
 const expected: ExpectedLine[] = [
   { lineId: "l1", itemId: "i1", name: "Tomate grappe", quantity: "10", unit: "kg", unitPriceHt: "2.00" },
 ];
-const doc = (price: string): DocumentLine[] => [{ label: "Tomate grappe", quantity: "10", unit: "kg", unitPriceHt: price }];
+const doc = (price: string): DocumentLine[] => [
+  { label: "Tomate grappe", quantity: "10", unit: "kg", unitPriceHt: price },
+];
 
 describe("tolérance d'écart de prix", () => {
   it("sans tolérance, tout écart d'un centime est signalé", () => {

@@ -59,7 +59,11 @@ export interface MatchOptions {
 }
 
 /** L'écart de prix reste-t-il dans la tolérance (|écart| ≤ prix attendu × tolérance %) ? Tolérance nulle = jamais. */
-export function priceGapWithinTolerance(priceGap: D, expectedPrice: D, tolerancePct: string | null | undefined): boolean {
+export function priceGapWithinTolerance(
+  priceGap: D,
+  expectedPrice: D,
+  tolerancePct: string | null | undefined,
+): boolean {
   if (priceGap.isZero()) return true;
   if (!tolerancePct) return false;
   const tol = new D(tolerancePct);

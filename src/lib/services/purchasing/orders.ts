@@ -416,8 +416,9 @@ export async function sendOrder(
       );
   }
   // Envoi sans numéro client bloqué si l'établissement l'a choisi (audit Achats du 20/12/2026, lot 2) ; sinon avertissement seul.
-  const requireRef = (await purchaseControlForUnchecked(ctx, [o.establishmentId], dbx)).get(o.establishmentId)!
-    .requireCustomerRef;
+  const requireRef = (await purchaseControlForUnchecked(ctx, [o.establishmentId], dbx)).get(
+    o.establishmentId,
+  )!.requireCustomerRef;
   const year = today().slice(0, 4);
   for (let attempt = 0; attempt < 5; attempt++) {
     const [{ max }] = (await dbx

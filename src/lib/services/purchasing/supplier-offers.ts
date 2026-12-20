@@ -125,7 +125,6 @@ export const offerSchema = z.object({
 });
 export type OfferInput = z.input<typeof offerSchema>;
 
-
 const dup = (e: unknown) =>
   /supplier_offers_active_uq|duplicate key/.test(String(e) + String((e as { cause?: unknown }).cause ?? ""));
 const today = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(new Date());
