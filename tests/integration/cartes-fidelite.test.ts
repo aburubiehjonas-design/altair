@@ -133,7 +133,7 @@ describe("cartes de fidélité (v0.571)", () => {
     });
   });
 
-  it("v0.650.3 : l'accès Marketing (modifier) tamponne sans ouvrir les fiches clients ; la lecture seule ne tamponne pas", async () => {
+  it("v0.654.2 : l'accès Marketing (modifier) tamponne sans ouvrir les fiches clients ; la lecture seule ne tamponne pas", async () => {
     const c = await createCustomer(A.ctx, { lastName: "Durand", firstName: "Zoé", phone: "0698765432" });
     const card = await createCardForCustomer(A.ctx, { customerId: c.id, establishmentId: est });
     const marketing = {

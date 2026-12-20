@@ -378,7 +378,7 @@ export async function redeemReward(
 }
 
 /**
- * Remise sans contrôle de droit : seulement après celui de l'appelant (carte scannée par l'équipe Marketing, v0.650.3 :
+ * Remise sans contrôle de droit : seulement après celui de l'appelant (carte scannée par l'équipe Marketing, v0.654.2 :
  * `loyalty-cards.ts`, `canStampCards`). Le reste (établissement, programme actif, solde) est contrôlé ici.
  */
 export async function redeemRewardChecked(
@@ -438,7 +438,7 @@ export async function adjustLoyalty(ctx: AccessContext, input: AdjustmentInput, 
   return adjustLoyaltyChecked(ctx, input, today, dbx);
 }
 
-/** Ajustement sans contrôle de droit : seulement pour le tampon d'une carte, après `canStampCards` (v0.650.3). */
+/** Ajustement sans contrôle de droit : seulement pour le tampon d'une carte, après `canStampCards` (v0.654.2). */
 export async function adjustLoyaltyChecked(
   ctx: AccessContext,
   input: AdjustmentInput,

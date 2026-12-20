@@ -9,7 +9,7 @@ import { openLoyaltyCardAction } from "./actions";
 export const metadata: Metadata = { title: "Scanner une carte" };
 
 /**
- * Marketing › Aujourd'hui › Scanner une carte (v0.650.3, demande de Jonas du 20/12) : dans l'application MARKETING, le
+ * Marketing › Aujourd'hui › Scanner une carte (v0.654.2, demande de Jonas du 20/12) : dans l'application MARKETING, le
  * salarié qui a l'accès « Marketing » scanne la carte de fidélité du client pour la tamponner ou remettre la récompense.
  * Avant, le scan n'existait que dans Clients › Fidélité, réservé à l'accès « Clients ».
  */

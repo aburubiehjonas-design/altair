@@ -353,7 +353,7 @@ export async function markWallet(code: string, kind: "apple" | "google", now = n
 /* ───────────── Personnel : tampon et récompense ───────────── */
 
 /**
- * Tamponner une carte et remettre la récompense (v0.650.3, demande de Jonas du 20/12) : ceux qui gèrent les clients, et
+ * Tamponner une carte et remettre la récompense (v0.654.2, demande de Jonas du 20/12) : ceux qui gèrent les clients, et
  * l'équipe qui a l'accès Marketing (appli ALTAIR Marketing), sans lui ouvrir les fiches clients.
  */
 export function canStampCards(ctx: AccessContext): boolean {
