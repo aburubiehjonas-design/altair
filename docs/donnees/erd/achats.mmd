@@ -269,6 +269,41 @@ erDiagram
     uuid created_by FK
     timestamptz created_at
   }
+  price_list_inboxes {
+    uuid id PK
+    text token
+    uuid group_id FK
+    uuid establishment_id FK
+    uuid created_by FK
+    timestamptz created_at
+    timestamptz disabled_at
+  }
+  price_list_mail_results {
+    uuid id PK
+    uuid organization_id FK
+    uuid mail_id FK
+    uuid supplier_id FK
+    text status
+    integer applied
+    integer increases
+    jsonb pending
+    timestamptz reviewed_at
+    timestamptz created_at
+  }
+  price_list_mails {
+    uuid id PK
+    uuid inbox_id FK
+    text message_id
+    text from_address
+    text subject
+    timestamptz received_at
+    text file_name
+    text mime
+    bytea content
+    text status
+    text error
+    timestamptz created_at
+  }
   price_request_lines {
     uuid id PK
     uuid organization_id FK
@@ -816,12 +851,14 @@ erDiagram
   credit_requests ||--o{ purchase_invoices : "credit_request_id"
   credit_requests ||--o{ stock_losses : "credit_request_id"
   email_outbox ||--o{ supplier_payment_notices : "email_outbox_id"
+  establishment_groups ||--o{ price_list_inboxes : "group_id"
   establishments ||--o{ credit_requests : "establishment_id"
   establishments ||--o{ delivery_note_scans : "establishment_id"
   establishments ||--o{ express_counts : "establishment_id"
   establishments ||--o{ inventories : "establishment_id"
   establishments ||--o{ item_stock_settings : "establishment_id"
   establishments ||--o{ order_templates : "establishment_id"
+  establishments ||--o{ price_list_inboxes : "establishment_id"
   establishments ||--o{ price_requests : "establishment_id"
   establishments ||--o{ purchase_budgets : "establishment_id"
   establishments ||--o{ purchase_carts : "establishment_id"
@@ -857,6 +894,7 @@ erDiagram
   organizations ||--o{ platform_offer_hidden : "organization_id"
   organizations ||--o{ platform_supplier_assignments : "organization_id"
   organizations ||--o{ platform_supplier_hidden : "organization_id"
+  organizations ||--o{ price_list_mail_results : "organization_id"
   organizations ||--o{ price_request_lines : "organization_id"
   organizations ||--o{ price_request_offers : "organization_id"
   organizations ||--o{ price_request_suppliers : "organization_id"
@@ -899,6 +937,8 @@ erDiagram
   platform_catalog_suppliers ||--o{ platform_supplier_assignments : "supplier_id"
   platform_catalog_suppliers ||--o{ platform_supplier_hidden : "supplier_id"
   platform_catalog_suppliers ||--o{ suppliers : "platform_supplier_id"
+  price_list_inboxes ||--o{ price_list_mails : "inbox_id"
+  price_list_mails ||--o{ price_list_mail_results : "mail_id"
   price_request_lines ||--o{ price_request_offers : "line_id"
   price_request_suppliers ||--o{ price_request_offers : "request_supplier_id"
   price_requests ||--o{ price_request_lines : "request_id"
@@ -966,6 +1006,7 @@ erDiagram
   suppliers ||--o{ credit_requests : "supplier_id"
   suppliers ||--o{ order_templates : "organization_id, supplier_id"
   suppliers ||--o{ order_templates : "supplier_id"
+  suppliers ||--o{ price_list_mail_results : "supplier_id"
   suppliers ||--o{ price_request_suppliers : "organization_id, supplier_id"
   suppliers ||--o{ price_request_suppliers : "supplier_id"
   suppliers ||--o{ purchase_invoices : "organization_id, supplier_id"
@@ -1005,6 +1046,7 @@ erDiagram
   users ||--o{ platform_offer_hidden : "created_by"
   users ||--o{ platform_supplier_assignments : "created_by"
   users ||--o{ platform_supplier_hidden : "created_by"
+  users ||--o{ price_list_inboxes : "created_by"
   users ||--o{ price_requests : "created_by"
   users ||--o{ purchase_budgets : "updated_by"
   users ||--o{ purchase_carts : "updated_by"

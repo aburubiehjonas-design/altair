@@ -1,0 +1,757 @@
+/**
+ * Mercuriales reçues par e-mail (v0.694, demande de Jonas du 20/12/2026 : « un groupe a sa mercuriale et si à jour
+ * automatiquement ça se met pour le groupe d'établissements lié, avec sa propre adresse conçue pour ça (gmail) »).
+ *
+ * - Adresse : alias de la boîte Gmail d'ALTAIR (`price-list-inbox.ts` de lib/purchasing), une par groupe d'établissements
+ *   (créée par l'administration ALTAIR) ou par établissement (créée par le restaurant).
+ * - Lecture : la boîte est lue en IMAP, en lecture seule, avec le mot de passe d'application déjà enregistré pour l'envoi
+ *   (rien n'est déplacé, marqué ni supprimé dans Gmail). Un e-mail déjà traité est reconnu par son identifiant.
+ * - Application : pour chaque compte client visé, le fournisseur est reconnu (adresse de l'expéditeur, sinon nom dans le fichier),
+ *   la mercuriale passe par le même aperçu que l'import à la main, puis les lignes sûres sont appliquées (prix historisé, audité,
+ *   alertes de hausse habituelles). Le reste (produit non reconnu, prix illisible, écart de plus de 30 %) attend une vérification.
+ * - Jamais : aucun prix de vente modifié, aucune commande passée, aucune réponse au fournisseur.
+ */
+import { and, desc, eq, inArray, isNull } from "drizzle-orm";
+import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
+import type { PendingPriceLine } from "@/lib/db/schema/achats";
+import { withTenant, withoutTenant } from "@/lib/db/tenant";
+import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
+import { loadAccessContext } from "@/lib/services/core/access";
+import { requireEstablishment } from "@/lib/services/core/scope";
+import { writeAudit } from "@/lib/services/core/audit";
+import { dispatchNotification } from "@/lib/services/core/notification-center";
+import { platformInboxBox } from "@/lib/services/core/mail";
+import { assertPlatformAdmin } from "@/lib/services/platform/platform";
+import { applyPriceList, previewPriceList } from "@/lib/services/purchasing/price-import";
+import { extractPriceRows, readTable, type PriceListRow } from "@/lib/imports/price-list";
+import { priceRowsFromText, recognizeSupplier } from "@/lib/imports/price-list-text";
+import { ocrDocument, type OcrMime } from "@/lib/ocr/tesseract";
+import { todayParis } from "@/lib/web/scope";
+import { DomainError } from "@/lib/errors";
+import {
+  INBOX_LOOKBACK_DAYS,
+  attachmentKind,
+  autoDecision,
+  bareEmail,
+  inboxAddress,
+  newInboxToken,
+  pickPriceListAttachment,
+  supplierFromSender,
+  tokensFromRecipients,
+} from "@/lib/purchasing/price-list-inbox";
+
+export class PriceListInboxError extends DomainError {}
+
+/** E-mail lu dans la boîte (fourni par `imap-inbox.ts`, ou simulé dans les tests). */
+export interface InboxMessage {
+  messageId: string;
+  from: string | null;
+  subject: string | null;
+  date: Date;
+  recipients: string[];
+  attachments: { fileName: string; mime: string; size: number; content: Uint8Array }[];
+}
+export type InboxFetcher = (box: { user: string; pass: string }, since: Date) => Promise<InboxMessage[]>;
+
+type Inbox = typeof schema.priceListInboxes.$inferSelect;
+
+/* ───────────── Adresses ───────────── */
+
+/** Adresse de la boîte d'ALTAIR (null : boîte d'envoi d'ALTAIR non reliée, aucune adresse ne peut fonctionner). */
+async function boxAddress(): Promise<string | null> {
+  return (await platformInboxBox())?.user ?? null;
+}
+
+async function activeInbox(where: { groupId?: string; establishmentId?: string }, dbx: DB): Promise<Inbox | null> {
+  const I = schema.priceListInboxes;
+  const [row] = await dbx
+    .select()
+    .from(I)
+    .where(
+      and(
+        isNull(I.disabledAt),
+        where.groupId ? eq(I.groupId, where.groupId) : eq(I.establishmentId, where.establishmentId!),
+      ),
+    )
+    .limit(1);
+  return row ?? null;
+}
+
+export interface InboxView {
+  id: string;
+  token: string;
+  address: string | null;
+  createdAt: Date;
+  scope: "groupe" | "etablissement";
+  label: string;
+}
+
+async function viewOf(i: Inbox, label: string): Promise<InboxView> {
+  return {
+    id: i.id,
+    token: i.token,
+    address: inboxAddress(await boxAddress(), i.token),
+    createdAt: i.createdAt,
+    scope: i.groupId ? "groupe" : "etablissement",
+    label,
+  };
+}
+
+async function insertInbox(
+  dbx: DB,
+  values: { groupId?: string; establishmentId?: string; createdBy: string },
+  audit: { organizationId: string | null; entityType: string; entityId: string },
+) {
+  return dbx.transaction(async (tx) => {
+    const [row] = await tx
+      .insert(schema.priceListInboxes)
+      .values({ ...values, token: newInboxToken() })
+      .returning();
+    await writeAudit(tx, {
+      organizationId: audit.organizationId,
+      userId: values.createdBy,
+      action: "price_list_inbox.create",
+      entityType: audit.entityType,
+      entityId: audit.entityId,
+      after: { inboxId: row!.id },
+    });
+    return row!;
+  });
+}
+
+async function disableInbox(
+  dbx: DB,
+  inbox: Inbox,
+  userId: string,
+  audit: { organizationId: string | null; entityType: string; entityId: string },
+) {
+  await dbx.transaction(async (tx) => {
+    await tx
+      .update(schema.priceListInboxes)
+      .set({ disabledAt: new Date() })
+      .where(eq(schema.priceListInboxes.id, inbox.id));
+    await writeAudit(tx, {
+      organizationId: audit.organizationId,
+      userId,
+      action: "price_list_inbox.disable",
+      entityType: audit.entityType,
+      entityId: audit.entityId,
+      before: { inboxId: inbox.id },
+    });
+  });
+}
+
+/** Adresse d'un groupe (administration ALTAIR). Sans isolation : un groupe réunit des établissements de plusieurs comptes. */
+export const groupPriceListInbox = (adminUserId: string, groupId: string, dbx: DB = defaultDb) =>
+  withoutTenant(async () => {
+    await assertPlatformAdmin(adminUserId, dbx);
+    const i = await activeInbox({ groupId }, dbx);
+    return i ? viewOf(i, "groupe") : null;
+  });
+
+export const createGroupPriceListInbox = (adminUserId: string, groupId: string, dbx: DB = defaultDb) =>
+  withoutTenant(async () => {
+    await assertPlatformAdmin(adminUserId, dbx);
+    const [g] = await dbx
+      .select({ id: schema.establishmentGroups.id, name: schema.establishmentGroups.name })
+      .from(schema.establishmentGroups)
+      .where(eq(schema.establishmentGroups.id, groupId));
+    if (!g) throw new PriceListInboxError("Groupe introuvable.");
+    const existing = await activeInbox({ groupId }, dbx);
+    if (existing) return viewOf(existing, g.name);
+    const row = await insertInbox(
+      dbx,
+      { groupId, createdBy: adminUserId },
+      { organizationId: null, entityType: "establishment_group", entityId: groupId },
+    );
+    return viewOf(row, g.name);
+  });
+
+export const disableGroupPriceListInbox = (adminUserId: string, groupId: string, dbx: DB = defaultDb) =>
+  withoutTenant(async () => {
+    await assertPlatformAdmin(adminUserId, dbx);
+    const i = await activeInbox({ groupId }, dbx);
+    if (i)
+      await disableInbox(dbx, i, adminUserId, {
+        organizationId: null,
+        entityType: "establishment_group",
+        entityId: groupId,
+      });
+  });
+
+/**
+ * Adresses qui alimentent un établissement : la sienne et celles des groupes dont il fait partie.
+ * Les groupes sont des données de la plateforme (lecture sans isolation, limitée aux groupes de cet établissement).
+ */
+export async function establishmentPriceListInboxes(ctx: AccessContext, establishmentId: string, dbx: DB = defaultDb) {
+  assertPermission(ctx, "stock.view");
+  await requireEstablishment(ctx, establishmentId, dbx);
+  return withoutTenant(async () => {
+    const I = schema.priceListInboxes;
+    const own = await activeInbox({ establishmentId }, dbx);
+    const groups = await dbx
+      .select({ inbox: I, name: schema.establishmentGroups.name })
+      .from(schema.establishmentGroupEstablishments)
+      .innerJoin(
+        schema.establishmentGroups,
+        eq(schema.establishmentGroups.id, schema.establishmentGroupEstablishments.groupId),
+      )
+      .innerJoin(I, and(eq(I.groupId, schema.establishmentGroups.id), isNull(I.disabledAt)))
+      .where(eq(schema.establishmentGroupEstablishments.establishmentId, establishmentId));
+    return {
+      own: own ? await viewOf(own, "cet établissement") : null,
+      groups: await Promise.all(groups.map((g) => viewOf(g.inbox, g.name))),
+      boxReady: !!(await boxAddress()),
+    };
+  });
+}
+
+export async function createEstablishmentPriceListInbox(
+  ctx: AccessContext,
+  establishmentId: string,
+  dbx: DB = defaultDb,
+) {
+  assertPermission(ctx, "stock.manage");
+  await requireEstablishment(ctx, establishmentId, dbx);
+  return withoutTenant(async () => {
+    const existing = await activeInbox({ establishmentId }, dbx);
+    if (existing) return viewOf(existing, "cet établissement");
+    const row = await insertInbox(
+      dbx,
+      { establishmentId, createdBy: ctx.userId },
+      { organizationId: ctx.organizationId, entityType: "establishment", entityId: establishmentId },
+    );
+    return viewOf(row, "cet établissement");
+  });
+}
+
+export async function disableEstablishmentPriceListInbox(
+  ctx: AccessContext,
+  establishmentId: string,
+  dbx: DB = defaultDb,
+) {
+  assertPermission(ctx, "stock.manage");
+  await requireEstablishment(ctx, establishmentId, dbx);
+  await withoutTenant(async () => {
+    const i = await activeInbox({ establishmentId }, dbx);
+    if (i)
+      await disableInbox(dbx, i, ctx.userId, {
+        organizationId: ctx.organizationId,
+        entityType: "establishment",
+        entityId: establishmentId,
+      });
+  });
+}
+
+/* ───────────── Traitement d'un e-mail ───────────── */
+
+/** Comptes clients visés par une adresse : établissements du groupe (ou l'établissement), rangés par compte. */
+async function targetsOf(inbox: Inbox, dbx: DB): Promise<Map<string, string[]>> {
+  const E = schema.establishments;
+  const rows = inbox.groupId
+    ? await dbx
+        .select({ orgId: E.organizationId, id: E.id })
+        .from(schema.establishmentGroupEstablishments)
+        .innerJoin(E, eq(E.id, schema.establishmentGroupEstablishments.establishmentId))
+        .where(eq(schema.establishmentGroupEstablishments.groupId, inbox.groupId))
+    : await dbx.select({ orgId: E.organizationId, id: E.id }).from(E).where(eq(E.id, inbox.establishmentId!));
+  const out = new Map<string, string[]>();
+  for (const r of rows) out.set(r.orgId, [...(out.get(r.orgId) ?? []), r.id]);
+  return out;
+}
+
+/**
+ * Personne au nom de laquelle les prix sont appliqués dans un compte : qui a créé l'adresse s'il est membre, sinon un gérant du
+ * groupe, sinon un membre de la direction ; toujours quelqu'un qui a le droit de gérer les produits (stock.manage).
+ */
+async function actorIn(orgId: string, inbox: Inbox, dbx: DB): Promise<AccessContext | null> {
+  const managers = inbox.groupId
+    ? (
+        await dbx
+          .select({ userId: schema.establishmentGroupManagers.userId })
+          .from(schema.establishmentGroupManagers)
+          .where(eq(schema.establishmentGroupManagers.groupId, inbox.groupId))
+      ).map((r) => r.userId)
+    : [];
+  const members = (
+    await dbx
+      .select({ userId: schema.memberships.userId })
+      .from(schema.memberships)
+      .where(eq(schema.memberships.organizationId, orgId))
+      .orderBy(schema.memberships.createdAt)
+  ).map((m) => m.userId);
+  const order = [...new Set([...(inbox.createdBy ? [inbox.createdBy] : []), ...managers, ...members])];
+  for (const userId of order) {
+    const ctx = await loadAccessContext(userId, orgId, dbx);
+    if (ctx && hasPermission(ctx, "stock.manage")) return ctx;
+  }
+  return null;
+}
+
+const OCR_MIME: Record<string, OcrMime> = {
+  jpg: "image/jpeg",
+  jpeg: "image/jpeg",
+  png: "image/png",
+  webp: "image/webp",
+  pdf: "application/pdf",
+};
+function ocrMime(a: { fileName: string; mime: string }): OcrMime | null {
+  if (Object.values(OCR_MIME).includes(a.mime as OcrMime)) return a.mime as OcrMime;
+  return OCR_MIME[a.fileName.split(".").pop()?.toLowerCase() ?? ""] ?? null;
+}
+
+/** Lignes de la mercuriale et texte qui sert à reconnaître le fournisseur. */
+async function readPriceList(a: { fileName: string; mime: string; content: Uint8Array }) {
+  if (attachmentKind(a) === "scan") {
+    const mime = ocrMime(a);
+    if (!mime) return null;
+    const text = await ocrDocument(a.content, mime);
+    return { rows: priceRowsFromText(text).rows, text };
+  }
+  const table = readTable(a.fileName, a.content);
+  return {
+    rows: extractPriceRows(table).rows,
+    text: table
+      .slice(0, 40)
+      .map((r) => r.join(" "))
+      .join("\n"),
+  };
+}
+
+type OrgOutcome = {
+  organizationId: string;
+  status: "appliquee" | "a_verifier" | "fournisseur_inconnu" | "erreur";
+  supplierId: string | null;
+  applied: number;
+  increases: number;
+  pending: PendingPriceLine[];
+};
+
+async function applyInOrg(
+  orgId: string,
+  inbox: Inbox,
+  msg: InboxMessage,
+  file: { fileName: string; rows: PriceListRow[]; text: string },
+  effectiveDate: string,
+  dbx: DB,
+): Promise<OrgOutcome> {
+  const base = { organizationId: orgId, supplierId: null, applied: 0, increases: 0, pending: [] };
+  const ctx = await actorIn(orgId, inbox, dbx);
+  if (!ctx) return { ...base, status: "erreur" };
+  return withTenant(orgId, async () => {
+    const suppliers = await dbx
+      .select({
+        id: schema.suppliers.id,
+        name: schema.suppliers.name,
+        email: schema.suppliers.email,
+        orderEmail: schema.suppliers.orderEmail,
+      })
+      .from(schema.suppliers)
+      .where(
+        and(
+          eq(schema.suppliers.organizationId, orgId),
+          isNull(schema.suppliers.archivedAt),
+          isNull(schema.suppliers.deletedAt),
+        ),
+      );
+    const supplier =
+      supplierFromSender(suppliers, msg.from) ??
+      recognizeSupplier(suppliers, file.fileName, `${msg.subject ?? ""}\n${msg.from ?? ""}\n${file.text}`);
+    if (!supplier) return { ...base, status: "fournisseur_inconnu" as const };
+    const preview = await previewPriceList(ctx, supplier.id, file.rows, "unit", dbx);
+    const toApply: { itemId: string; priceHt: string; ref: string | null }[] = [];
+    const pending: PendingPriceLine[] = [];
+    for (const l of preview) {
+      const variation = l.variation?.toString() ?? null;
+      const d = autoDecision({ status: l.status, itemId: l.item?.id ?? null, newPrice: l.newPrice, variation });
+      if (d === "appliquer") {
+        // Prix inchangé : rien à écrire (l'historique ne garde que les changements).
+        if (l.status !== "identique") toApply.push({ itemId: l.item!.id, priceHt: l.newPrice!, ref: l.ref });
+      } else
+        pending.push({
+          line: l.line,
+          ref: l.ref,
+          name: l.name,
+          rawPrice: l.rawPrice,
+          itemId: l.item?.id ?? null,
+          itemName: l.item?.name ?? null,
+          newPrice: l.newPrice,
+          oldPrice: l.oldPrice,
+          variation,
+          reason: d,
+        });
+    }
+    let applied = 0,
+      increases = 0;
+    if (toApply.length) {
+      const r = await applyPriceList(
+        ctx,
+        supplier.id,
+        { fileName: `${file.fileName} (reçue par e-mail)`.slice(0, 200), effectiveDate, basis: "unit", lines: toApply },
+        dbx,
+      );
+      applied = r.applied;
+      increases = r.increases;
+    }
+    return {
+      organizationId: orgId,
+      supplierId: supplier.id,
+      status: pending.length ? ("a_verifier" as const) : ("appliquee" as const),
+      applied,
+      increases,
+      pending: pending.slice(0, 300),
+    };
+  });
+}
+
+/**
+ * Traite un e-mail reçu sur une adresse de mercuriales. Idempotent : un e-mail déjà enregistré pour cette adresse est ignoré.
+ * Renvoie null si aucune adresse active ne correspond, sinon le nombre de comptes mis à jour.
+ */
+export async function processPriceListMail(msg: InboxMessage, now = new Date(), dbx: DB = defaultDb) {
+  return withoutTenant(async () => {
+    // Sans isolation (ADR-180) : l'adresse d'un groupe alimente des établissements de plusieurs comptes clients.
+    const tokens = tokensFromRecipients(msg.recipients);
+    if (!tokens.length) return null;
+    const inboxes = await dbx
+      .select()
+      .from(schema.priceListInboxes)
+      .where(and(inArray(schema.priceListInboxes.token, tokens), isNull(schema.priceListInboxes.disabledAt)));
+    let accounts = 0;
+    for (const inbox of inboxes) {
+      const [dup] = await dbx
+        .select({ id: schema.priceListMails.id })
+        .from(schema.priceListMails)
+        .where(and(eq(schema.priceListMails.inboxId, inbox.id), eq(schema.priceListMails.messageId, msg.messageId)))
+        .limit(1);
+      if (dup) continue;
+      const att = pickPriceListAttachment(msg.attachments);
+      const header = {
+        inboxId: inbox.id,
+        messageId: msg.messageId.slice(0, 500),
+        fromAddress: bareEmail(msg.from),
+        subject: msg.subject?.slice(0, 300) ?? null,
+        receivedAt: msg.date,
+        fileName: att?.fileName.slice(0, 200) ?? null,
+        mime: att?.mime.slice(0, 120) ?? null,
+        content: att ? Buffer.from(att.content) : null,
+      };
+      if (!att) {
+        await dbx
+          .insert(schema.priceListMails)
+          .values({ ...header, status: "sans_piece" })
+          .onConflictDoNothing();
+        continue;
+      }
+      let file: Awaited<ReturnType<typeof readPriceList>> = null;
+      try {
+        file = await readPriceList(att);
+      } catch (e) {
+        console.error("[mercuriales e-mail] lecture", e);
+      }
+      if (!file || !file.rows.length) {
+        await dbx
+          .insert(schema.priceListMails)
+          .values({ ...header, status: "illisible" })
+          .onConflictDoNothing();
+        continue;
+      }
+      const [mail] = await dbx
+        .insert(schema.priceListMails)
+        .values({ ...header, status: "traite" })
+        .onConflictDoNothing()
+        .returning();
+      if (!mail) continue;
+      const effectiveDate = todayParis(msg.date < now ? msg.date : now);
+      for (const [orgId] of await targetsOf(inbox, dbx)) {
+        const [org] = await dbx
+          .select({ isDemo: schema.organizations.isDemo, suspendedAt: schema.organizations.suspendedAt })
+          .from(schema.organizations)
+          .where(eq(schema.organizations.id, orgId));
+        if (!org || org.suspendedAt) continue;
+        let out: OrgOutcome;
+        try {
+          out = await applyInOrg(orgId, inbox, msg, { fileName: att.fileName, ...file }, effectiveDate, dbx);
+        } catch (e) {
+          console.error("[mercuriales e-mail] application", orgId, e);
+          out = {
+            organizationId: orgId,
+            status: "erreur",
+            supplierId: null,
+            applied: 0,
+            increases: 0,
+            pending: [],
+          };
+        }
+        await saveOutcome(mail.id, inbox, out, msg, dbx);
+        if (out.applied) accounts++;
+      }
+    }
+    return { accounts };
+  });
+}
+
+async function saveOutcome(mailId: string, inbox: Inbox, out: OrgOutcome, msg: InboxMessage, dbx: DB) {
+  await withTenant(out.organizationId, () =>
+    dbx.transaction(async (tx) => {
+      const [row] = await tx
+        .insert(schema.priceListMailResults)
+        .values({
+          organizationId: out.organizationId,
+          mailId,
+          supplierId: out.supplierId,
+          status: out.status,
+          applied: out.applied,
+          increases: out.increases,
+          pending: out.pending,
+        })
+        .onConflictDoNothing()
+        .returning({ id: schema.priceListMailResults.id });
+      if (!row) return;
+      await writeAudit(tx, {
+        organizationId: out.organizationId,
+        userId: null,
+        action: "price_list.mail",
+        entityType: "supplier",
+        entityId: out.supplierId,
+        after: {
+          resultId: row.id,
+          inboxId: inbox.id,
+          from: bareEmail(msg.from),
+          status: out.status,
+          applied: out.applied,
+          increases: out.increases,
+          pending: out.pending.length,
+        },
+      });
+      // Les personnes qui gèrent les produits sont prévenues de ce qui reste à faire (rien si tout est appliqué sans hausse).
+      if (out.status === "appliquee" && !out.increases) return;
+      const recipients = (
+        await tx
+          .select({ userId: schema.memberships.userId })
+          .from(schema.memberships)
+          .where(eq(schema.memberships.organizationId, out.organizationId))
+      ).map((m) => m.userId);
+      const ctxs = await Promise.all(recipients.map((u) => loadAccessContext(u, out.organizationId, dbx)));
+      const who = ctxs.filter((c) => c && hasPermission(c, "stock.manage")).map((c) => c!.userId);
+      await dispatchNotification(tx, out.organizationId, who, {
+        category: "commandes",
+        kind: "mercuriale_recue",
+        title:
+          out.status === "fournisseur_inconnu"
+            ? "Mercuriale reçue d'un expéditeur inconnu"
+            : out.status === "erreur"
+              ? "Mercuriale reçue non appliquée"
+              : out.pending.length
+                ? `Mercuriale reçue : ${out.pending.length} ligne(s) à vérifier`
+                : `Mercuriale reçue : ${out.increases} hausse(s) de prix`,
+        body: `${bareEmail(msg.from) ?? "Expéditeur inconnu"}${msg.subject ? ` · ${msg.subject.slice(0, 120)}` : ""}`,
+        href: `/achats/mercuriales/recues#r-${row.id}`,
+      });
+    }),
+  );
+}
+
+/* ───────────── Passage planifié ───────────── */
+
+/** Lit la boîte d'ALTAIR et traite les mercuriales des derniers jours. Rien si la boîte n'est pas reliée ou sans adresse active. */
+export async function runPriceListInbox(now = new Date(), fetcher?: InboxFetcher, dbx: DB = defaultDb) {
+  const active = await withoutTenant(() =>
+    dbx
+      .select({ id: schema.priceListInboxes.id })
+      .from(schema.priceListInboxes)
+      .where(isNull(schema.priceListInboxes.disabledAt))
+      .limit(1),
+  );
+  if (!active.length) return { messages: 0, accounts: 0, skipped: "aucune adresse" as const };
+  const box = await platformInboxBox();
+  if (!box) return { messages: 0, accounts: 0, skipped: "boîte non reliée" as const };
+  const fetch = fetcher ?? (await import("@/lib/mail/imap-inbox")).fetchInboxMessages;
+  const since = new Date(now.getTime() - INBOX_LOOKBACK_DAYS * 86_400_000);
+  const list = await fetch(box, since);
+  let messages = 0,
+    accounts = 0;
+  for (const m of list) {
+    const r = await processPriceListMail(m, now, dbx).catch((e) => {
+      console.error("[mercuriales e-mail]", m.messageId, e);
+      return null;
+    });
+    if (r) {
+      messages++;
+      accounts += r.accounts;
+    }
+  }
+  return { messages, accounts, skipped: null };
+}
+
+/* ───────────── Écran du restaurant ───────────── */
+
+export async function receivedPriceLists(ctx: AccessContext, limit = 30, dbx: DB = defaultDb) {
+  assertPermission(ctx, "stock.view");
+  const R = schema.priceListMailResults,
+    M = schema.priceListMails;
+  const rows = await withoutTenant(() =>
+    // Sans isolation pour l'en-tête de l'e-mail (table de la plateforme) ; les résultats restent filtrés sur ce compte.
+    dbx
+      .select({
+        r: R,
+        fromAddress: M.fromAddress,
+        subject: M.subject,
+        receivedAt: M.receivedAt,
+        fileName: M.fileName,
+        supplierName: schema.suppliers.name,
+      })
+      .from(R)
+      .innerJoin(M, eq(M.id, R.mailId))
+      .leftJoin(schema.suppliers, eq(schema.suppliers.id, R.supplierId))
+      .where(eq(R.organizationId, ctx.organizationId))
+      .orderBy(desc(M.receivedAt))
+      .limit(limit),
+  );
+  return rows.map(({ r, ...mail }) => ({ ...r, ...mail }));
+}
+
+/** Pièce jointe d'une mercuriale reçue par ce compte (téléchargement). */
+export async function receivedPriceListFile(ctx: AccessContext, resultId: string, dbx: DB = defaultDb) {
+  assertPermission(ctx, "stock.view");
+  const R = schema.priceListMailResults,
+    M = schema.priceListMails;
+  const [row] = await withoutTenant(() =>
+    dbx
+      .select({ fileName: M.fileName, mime: M.mime, content: M.content })
+      .from(R)
+      .innerJoin(M, eq(M.id, R.mailId))
+      .where(and(eq(R.id, resultId), eq(R.organizationId, ctx.organizationId)))
+      .limit(1),
+  );
+  return row?.content
+    ? {
+        fileName: row.fileName ?? "mercuriale",
+        mime: row.mime ?? "application/octet-stream",
+        content: new Uint8Array(row.content),
+      }
+    : null;
+}
+
+async function loadResult(ctx: AccessContext, resultId: string, dbx: DB) {
+  const [r] = await dbx
+    .select()
+    .from(schema.priceListMailResults)
+    .where(
+      and(
+        eq(schema.priceListMailResults.id, resultId),
+        eq(schema.priceListMailResults.organizationId, ctx.organizationId),
+      ),
+    );
+  if (!r) throw new PriceListInboxError("Mercuriale introuvable.");
+  return r;
+}
+
+/**
+ * Applique des lignes restées à vérifier (produit reconnu et prix lu), cochées par la personne. Les autres lignes restent.
+ * Quand plus rien n'est à vérifier, la mercuriale passe « appliquée ».
+ */
+export async function applyPendingPriceLines(
+  ctx: AccessContext,
+  resultId: string,
+  lines: number[],
+  dbx: DB = defaultDb,
+) {
+  assertPermission(ctx, "stock.manage");
+  const r = await loadResult(ctx, resultId, dbx);
+  if (!r.supplierId)
+    throw new PriceListInboxError("Fournisseur inconnu : importez cette mercuriale depuis la fiche du fournisseur.");
+  const pick = new Set(lines);
+  const chosen = r.pending.filter((p) => pick.has(p.line) && p.itemId && p.newPrice);
+  if (!chosen.length) throw new PriceListInboxError("Aucune ligne applicable cochée.");
+  const res = await applyPriceList(
+    ctx,
+    r.supplierId,
+    {
+      fileName: "Mercuriale reçue par e-mail (vérifiée)",
+      effectiveDate: todayParis(),
+      basis: "unit",
+      lines: chosen.map((p) => ({ itemId: p.itemId!, priceHt: p.newPrice!, ref: p.ref })),
+    },
+    dbx,
+  );
+  const left = r.pending.filter((p) => !chosen.includes(p));
+  await dbx.transaction(async (tx) => {
+    await tx
+      .update(schema.priceListMailResults)
+      .set({
+        pending: left,
+        applied: r.applied + res.applied,
+        increases: r.increases + res.increases,
+        status: left.length ? "a_verifier" : "appliquee",
+        reviewedAt: left.length ? null : new Date(),
+      })
+      .where(eq(schema.priceListMailResults.id, r.id));
+    await writeAudit(tx, {
+      organizationId: ctx.organizationId,
+      userId: ctx.userId,
+      action: "price_list.mail_review",
+      entityType: "supplier",
+      entityId: r.supplierId,
+      after: { resultId: r.id, applied: res.applied, left: left.length },
+    });
+  });
+  return { applied: res.applied, left: left.length };
+}
+
+/** Lignes restantes laissées de côté (rien n'est appliqué) : la mercuriale ne s'affiche plus comme à vérifier. */
+export async function dismissPendingPriceLines(ctx: AccessContext, resultId: string, dbx: DB = defaultDb) {
+  assertPermission(ctx, "stock.manage");
+  const r = await loadResult(ctx, resultId, dbx);
+  await dbx.transaction(async (tx) => {
+    await tx
+      .update(schema.priceListMailResults)
+      .set({ reviewedAt: new Date() })
+      .where(eq(schema.priceListMailResults.id, r.id));
+    await writeAudit(tx, {
+      organizationId: ctx.organizationId,
+      userId: ctx.userId,
+      action: "price_list.mail_dismiss",
+      entityType: "supplier",
+      entityId: r.supplierId,
+      after: { resultId: r.id, left: r.pending.length },
+    });
+  });
+}
+
+/** Mercuriales reçues sur l'adresse d'un groupe (administration ALTAIR) : expéditeur, état, comptes mis à jour. */
+export const groupReceivedPriceLists = (adminUserId: string, groupId: string, dbx: DB = defaultDb) =>
+  withoutTenant(async () => {
+    await assertPlatformAdmin(adminUserId, dbx);
+    const M = schema.priceListMails,
+      I = schema.priceListInboxes;
+    const mails = await dbx
+      .select({ m: M })
+      .from(M)
+      .innerJoin(I, eq(I.id, M.inboxId))
+      .where(eq(I.groupId, groupId))
+      .orderBy(desc(M.receivedAt))
+      .limit(20);
+    const ids = mails.map((x) => x.m.id);
+    const results = ids.length
+      ? await dbx
+          .select({
+            mailId: schema.priceListMailResults.mailId,
+            status: schema.priceListMailResults.status,
+            applied: schema.priceListMailResults.applied,
+            org: schema.organizations.name,
+          })
+          .from(schema.priceListMailResults)
+          .innerJoin(schema.organizations, eq(schema.organizations.id, schema.priceListMailResults.organizationId))
+          .where(inArray(schema.priceListMailResults.mailId, ids))
+      : [];
+    return mails.map(({ m }) => ({
+      id: m.id,
+      fromAddress: m.fromAddress,
+      subject: m.subject,
+      receivedAt: m.receivedAt,
+      fileName: m.fileName,
+      status: m.status,
+      results: results.filter((r) => r.mailId === m.id),
+    }));
+  });

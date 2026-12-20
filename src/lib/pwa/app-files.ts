@@ -13,6 +13,7 @@ export const APP_FILE_ROUTES: readonly RegExp[] = [
   /^\/altair-pdf\/resultat$/,
   /^\/achats\/commandes\/[^/]+\/bon-de-livraison$/,
   /^\/achats\/mercuriales\/export$/,
+  /^\/achats\/mercuriales\/recues\/fichier\/[^/]+$/,
   /^\/administration\/(donnees|journal)\/export$/,
   /^\/boite-mail\/piece\/[^/]+$/,
   /^\/clients\/export$/,

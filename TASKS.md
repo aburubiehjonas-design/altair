@@ -9,6 +9,8 @@
 - [x] Audit complet des bugs du 20/12 (v0.677) : 3 568 pages, 1 214 envois de formulaires, 7 485 adresses piégées, cloisonnement gérant ; refus en erreur 500, dates UTC, dates impossibles, montants mal saisis corrigés ; robots dans `scripts/audit-bugs/` (restes K-686).
 - [x] v0.675 Achats, audit extrême du 20/12 lot 1 : avoirs partiels, avoir reçu noté par le restaurant, doublons d'avoir, numéro client figé sur le bon (attend la validation de Jonas).
 - [x] v0.678 Achats, audit extrême du 20/12 lot 2 « Prix justes » : tolérance d'écart de prix, envoi bloqué sans numéro client (option), nature et motif des prix, doublons de facture ; supprimer un produit (archivé, historique gardé) et unité sachet (demandes de Jonas du 20/12).
+- [x] v0.694 Mercuriales reçues par e-mail : adresse Gmail par groupe d'établissements ou par établissement, lecture IMAP en lecture seule, prix mis à jour pour tous les établissements du groupe, lignes douteuses à vérifier (ADR-374, K-692 ; attend le feu vert de Jonas).
+- [ ] Achats, audit extrême lot 3 « Pennylane et terrain » : avoirs lus dans Pennylane, un avoir réparti sur plusieurs demandes, réception hors réseau.
 - [x] v0.688 Achats, audit extrême du 20/12 lot 3 « Pennylane et terrain » : avoirs fournisseur lus dans Pennylane proposés sur la demande (pré-remplis, jamais notés seuls), total d'un avoir partagé entre plusieurs demandes affiché (K-690 ; réception hors réseau déjà en place).
 
 - [x] Audit de rachat du 20/12, lots C, D, E (v0.672-0.674) : marque en un seul fichier + `pnpm marque:renommer`, déménagement hors de Klencio préparé (`deploy/demenagement.sh`, procédure), garde-fous du dépôt public (restes K-683). À décider par Jonas : nom, serveur à acheter, réglage e-mail privé GitHub, adresse de contact éditeur.
