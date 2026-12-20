@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { writeFileSync, mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { strToU8, zipSync } from "fflate";
 import { BASE, pickFilter } from "../lib.mjs";
 
 /** Parcours e2e › Pilotage : tableau de bord, imports, charges, résultat, budget, prévisions, profil. Lancé par tests/e2e/smoke.mjs. */
@@ -57,8 +58,55 @@ export default async function parcours({ step, shot, loginAs, owner }) {
     await shot(p, "03-ventes");
   });
 
+  await step(
+    "propriétaire : export Excel « Synthèse » Cashpad rangé dans l'historique mensuel (v0.657.0)",
+    async () => {
+      const p = owner.page;
+      // Classeur minimal à la disposition des exports Cashpad (chiffres inventés) : bloc de titres, en-tête ligne 12.
+      const t = (r, v) => `<c r="${r}" t="inlineStr"><is><t>${v}</t></is></c>`;
+      const titles = [
+        "Chiffre d'affaire par date",
+        "Rapport",
+        "Restaurant",
+        "Regroupement : Par mois",
+        "Période",
+        "",
+        "",
+        "",
+        "TTC/HT : HT",
+      ]
+        .map((v, i) =>
+          v ? `<row r="${i + 1}">${t(`A${i + 1}`, v.replace("'", "&apos;"))}</row>` : `<row r="${i + 1}"/>`,
+        )
+        .join("");
+      const sheet = `<worksheet><sheetData>${titles}<row r="12">${t("A12", "Date")}${t("B12", "CA")}${t("C12", "Nb couverts")}${t("D12", "Nb tickets")}</row><row r="13"><c r="A13" s="1"><v>46023</v></c><c r="B13"><v>1234.5</v></c><c r="C13"><v>40</v></c><c r="D13"><v>50</v></c></row></sheetData></worksheet>`;
+      const xlsx = zipSync({
+        "xl/workbook.xml": strToU8(
+          '<workbook xmlns:r="r"><sheets><sheet name="CA" sheetId="1" r:id="rId1"/></sheets></workbook>',
+        ),
+        "xl/_rels/workbook.xml.rels": strToU8(
+          '<Relationships><Relationship Id="rId1" Target="worksheets/sheet1.xml"/></Relationships>',
+        ),
+        "xl/styles.xml": strToU8('<styleSheet><cellXfs><xf numFmtId="0"/><xf numFmtId="14"/></cellXfs></styleSheet>'),
+        "xl/worksheets/sheet1.xml": strToU8(sheet),
+      });
+      const file = path.join(mkdtempSync(path.join(tmpdir(), "altair-e2e-")), "synthese.xlsx");
+      writeFileSync(file, xlsx);
+      await p.goto(BASE + "/ventes");
+      await p.setInputFiles("#file", file);
+      await p.click("text=Vérifier et importer");
+      await p
+        .locator("[data-history-import]")
+        .getByText(/1 mois enregistré/)
+        .waitFor();
+      await p.getByRole("link", { name: "Voir l'historique mensuel" }).click();
+      await p.locator('[data-history-month="2026-01-01"] [data-figure="hist_revenue"]').waitFor();
+    },
+  );
+
   await step("propriétaire : fichier invalide rejeté avec numéros de ligne", async () => {
     const p = owner.page;
+    await p.goto(BASE + "/ventes");
     const file = path.join(mkdtempSync(path.join(tmpdir(), "altair-e2e-")), "ko.csv");
     writeFileSync(file, "date;reference;montant_ttc;taux_tva\n2026-02-30;X;abc;7\n");
     await p.setInputFiles("#file", file);
@@ -109,7 +157,9 @@ export default async function parcours({ step, shot, loginAs, owner }) {
     await p.locator('[data-connect-filter] [data-family="banque"]').click();
     await p.locator('[data-connector="bank_aggregator"]').getByText("Import des relevés bancaires").first().waitFor();
     await p.goto(BASE + "/administration");
-    await p.getByText("Holding Démo SAS").first().waitFor();
+    // Refonte Épure (v0.650) : une ligne repliable par société ; les listes de choix des formulaires (fermés) la
+    // citent aussi, d'où le repère de la ligne.
+    await p.locator('[data-company-edit-toggle="Holding Démo SAS"]').getByText("Holding Démo SAS").waitFor();
     // Audit Réglages lot 2 (v0.526) : les membres ont leur page « Équipe et accès », l'invitation derrière « + ».
     await p.goto(BASE + "/administration/membres");
     await p.locator("[data-invite-open]").click();

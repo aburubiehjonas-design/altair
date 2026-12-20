@@ -62,7 +62,7 @@ export default async function CreditRequestPage({
       <PageHeader
         eyebrow="ALTAIR Achats"
         title={`Demande d'avoir ${r.number}`}
-        description={`${supplier.name} · ${data.establishmentName} · du ${day(r.requestDate)}`}
+        meta={`${supplier.name} · ${data.establishmentName} · du ${day(r.requestDate)}`}
         actions={
           <div className="flex flex-wrap items-center gap-2">
             <Badge tone={creditTone[status]}>{CREDIT_STATUS_LABELS[status]}</Badge>

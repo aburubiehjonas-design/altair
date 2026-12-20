@@ -16,7 +16,7 @@ export default async function ModulePage({ params }: { params: Promise<{ slug: s
   if (isModuleStarted(m) && m.href !== `/modules/${m.slug}`) redirect(m.href);
   return (
     <>
-      <PageHeader eyebrow={`Module · Phase ${m.phase}`} title={m.label} description={m.summary} />
+      <PageHeader eyebrow={`Module · Phase ${m.phase}`} title={m.label} meta={m.summary} />
       <Card className="max-w-2xl">
         <div className="flex items-center gap-2">
           <Badge tone="neutral" title={MODULE_STATUS_HELP[m.status]}>

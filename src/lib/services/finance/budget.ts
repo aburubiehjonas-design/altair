@@ -23,6 +23,7 @@ import {
 import { addDaysIso, monthOf, sameYearsBack } from "@/lib/reports/period";
 import { getOperatingResult, loadOperatingInputs, operatingResultFromInputs } from "@/lib/services/steering/reporting";
 import { writeAudit } from "@/lib/services/core/audit";
+import { historyTotalsFor } from "@/lib/services/finance/sales-history";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { DomainError } from "@/lib/errors";
 
@@ -328,12 +329,20 @@ export function basisPeriod(month: string, basis: BudgetBasis): Period {
   return basis === "last_year" ? sameYearsBack(p, 1) : monthOf(addDaysIso(p.from, -1));
 }
 
-function baseFrom(r: OperatingResult, p: Period) {
+type HistoryTotal = { revenueHt: string | null; covers: number | null } | undefined;
+
+/**
+ * Base d'un mois. Sans vente enregistrée ce mois-là, le CA HT et les couverts viennent de l'historique mensuel importé
+ * des exports Cashpad (v0.657.0), s'il existe ; `revenueFrom` le dit à l'écran. Les charges restent celles d'ALTAIR.
+ */
+function baseFrom(r: OperatingResult, p: Period, hist?: HistoryTotal) {
   const cat = (c: "food" | "beverage" | "payroll") =>
     r.chargesByCategory.find((x) => x.category === c)?.amountHt ?? null;
+  const fromHistory = r.revenueHt.value === null && !!hist?.revenueHt;
   return {
-    revenueHt: r.revenueHt.value,
-    covers: r.covers.value,
+    revenueHt: fromHistory ? new D(hist!.revenueHt!).toFixed(2) : r.revenueHt.value,
+    revenueFrom: (fromHistory ? "historique" : "ventes") as "historique" | "ventes",
+    covers: r.covers.value ?? (fromHistory && hist!.covers !== null ? String(hist!.covers) : null),
     chargesHt: r.chargesHt.value,
     food: cat("food"),
     beverage: cat("beverage"),
@@ -389,7 +398,8 @@ export async function budgetFromHistory(
   const bp = basisPeriod(month, basis);
   const dayWindow: Period = { from: addDaysIso(target.from, -364), to: addDaysIso(target.to, -364) };
   const [r, rd] = await resultsFor(ctx, establishmentId, [bp, dayWindow], dbx);
-  const base = baseFrom(r!, bp);
+  const hist = await historyTotalsFor(ctx, establishmentId, [bp.from], dbx);
+  const base = baseFrom(r!, bp, hist.get(bp.from));
   // Un jour sans vente enregistrée (fermeture ou import manquant) n'a pas de base : jamais un objectif à 0.
   const byDay = new Map(
     rd!.dailyRevenueHt.filter((x) => !toDecimal(x.amountHt, "CA du jour").isZero()).map((x) => [x.date, x.amountHt]),
@@ -437,12 +447,22 @@ export async function applyBudgetFromHistory(
     : [input.month];
   const bases = months.map((mo) => basisPeriod(mo, input.basis));
   const results = await resultsFor(ctx, input.establishmentId, bases, dbx);
+  const hist = await historyTotalsFor(
+    ctx,
+    input.establishmentId,
+    bases.map((b) => b.from),
+    dbx,
+  );
   const t = schema.monthlyBudgets;
   const written: { month: string; values: Record<string, string | number> }[] = [];
   let skipped = 0;
   await dbx.transaction(async (tx) => {
     for (const [i, month] of months.entries()) {
-      const tg = targetsFromBase(baseFrom(results[i]!, bases[i]!), daysOf(monthOf(first(month))), growthPct);
+      const tg = targetsFromBase(
+        baseFrom(results[i]!, bases[i]!, hist.get(bases[i]!.from)),
+        daysOf(monthOf(first(month))),
+        growthPct,
+      );
       const values = Object.fromEntries(
         Object.entries({
           revenueHt: tg.revenueHt,

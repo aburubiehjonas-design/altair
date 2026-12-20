@@ -1,0 +1,102 @@
+/**
+ * ALTAÏR PDF : fichiers produits en attente de téléchargement (v0.664). Serveur seulement.
+ *
+ * Seuls les fichiers dont le contrôle qualité n'est pas en échec sont gardés. Ils vivent dans le dossier temporaire du
+ * serveur, au nom de l'organisation et de l'utilisateur, 30 minutes au plus, puis sont effacés : ALTAÏR ne conserve
+ * aucun document traité (sauf si l'utilisateur le range lui-même dans Mes fichiers). Aucun mot de passe n'y est écrit.
+ */
+import { createHash, randomBytes } from "node:crypto";
+import { copyFile, mkdir, readFile, readdir, rm, stat, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { RESULT_TTL_MS } from "./limits";
+import type { QcCheck } from "./qc";
+
+type Owner = { organizationId: string; userId: string };
+export interface StoredFile {
+  name: string;
+  mime: string;
+  size: number;
+  sha256: string;
+  checks: QcCheck[];
+}
+interface Meta extends Owner {
+  createdAt: number;
+  files: StoredFile[];
+}
+
+const TOKEN_RE = /^[A-Za-z0-9_-]{32}$/;
+const root = () => join(process.env.ALTAIR_PDF_RESULTS_DIR || tmpdir(), "altair-pdf-resultats");
+
+async function sweep(now = Date.now()) {
+  let names: string[] = [];
+  try {
+    names = await readdir(root());
+  } catch {
+    return;
+  }
+  await Promise.all(
+    names.map(async (n) => {
+      try {
+        if (now - (await stat(join(root(), n))).mtimeMs > RESULT_TTL_MS)
+          await rm(join(root(), n), { recursive: true, force: true });
+      } catch {
+        /* déjà effacé */
+      }
+    }),
+  );
+}
+
+/** Range les fichiers produits ; rend le jeton de téléchargement (aléatoire, 32 caractères). */
+export async function storeResults(
+  owner: Owner,
+  files: { name: string; mime: string; path: string; checks: QcCheck[] }[],
+): Promise<{ token: string; files: StoredFile[] }> {
+  await sweep();
+  const token = randomBytes(24).toString("base64url");
+  const dir = join(root(), token);
+  await mkdir(dir, { recursive: true, mode: 0o700 });
+  const stored: StoredFile[] = [];
+  for (const [i, f] of files.entries()) {
+    await copyFile(f.path, join(dir, String(i)));
+    const data = await readFile(join(dir, String(i)));
+    stored.push({
+      name: f.name,
+      mime: f.mime,
+      size: data.length,
+      sha256: createHash("sha256").update(data).digest("hex"),
+      checks: f.checks,
+    });
+  }
+  const meta: Meta = { ...owner, createdAt: Date.now(), files: stored };
+  await writeFile(join(dir, "meta.json"), JSON.stringify(meta), { mode: 0o600 });
+  return { token, files: stored };
+}
+
+/** Relit un fichier produit, pour son propriétaire seulement (organisation et utilisateur), avant expiration. */
+export async function readResult(
+  owner: Owner,
+  token: string,
+  index: number,
+): Promise<(StoredFile & { data: Buffer }) | null> {
+  if (!TOKEN_RE.test(token) || !Number.isInteger(index) || index < 0 || index > 999) return null;
+  const dir = join(root(), token);
+  let meta: Meta;
+  try {
+    meta = JSON.parse(await readFile(join(dir, "meta.json"), "utf8")) as Meta;
+  } catch {
+    return null;
+  }
+  if (meta.organizationId !== owner.organizationId || meta.userId !== owner.userId) return null;
+  if (Date.now() - meta.createdAt > RESULT_TTL_MS) {
+    await rm(dir, { recursive: true, force: true });
+    return null;
+  }
+  const f = meta.files[index];
+  if (!f) return null;
+  try {
+    return { ...f, data: await readFile(join(dir, String(index))) };
+  } catch {
+    return null;
+  }
+}

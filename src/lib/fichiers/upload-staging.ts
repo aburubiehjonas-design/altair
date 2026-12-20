@@ -56,11 +56,12 @@ async function metaOf(owner: Owner, id: string): Promise<Meta> {
 export async function startUpload(
   owner: Owner,
   input: { size: number; fileName: string },
+  /** Taille maximale acceptée (25 Mo par défaut ; ALTAÏR PDF accepte 100 Mo). */
+  maxBytes: number = MAX_FILE_BYTES,
 ): Promise<{ uploadId: string; chunks: number; chunkBytes: number }> {
   const size = Math.floor(Number(input.size));
   if (!Number.isFinite(size) || size <= 0) throw new FileUploadError("Choisissez un fichier.");
-  if (size > MAX_FILE_BYTES)
-    throw new FileUploadError(`Le fichier fait ${frSize(size)} : ${frSize(MAX_FILE_BYTES)} au plus.`);
+  if (size > maxBytes) throw new FileUploadError(`Le fichier fait ${frSize(size)} : ${frSize(maxBytes)} au plus.`);
   await sweep();
   const uploadId = randomUUID();
   const chunks = chunkCount(size);
@@ -87,8 +88,12 @@ export async function putChunk(owner: Owner, uploadId: string, index: number, by
   await writeFile(join(dirOf(uploadId), `${index}.part`), bytes);
 }
 
-/** Réassemble le fichier (tous les morceaux doivent être arrivés) puis efface le dépôt. */
-export async function takeUpload(owner: Owner, uploadId: string): Promise<{ bytes: Uint8Array; fileName: string }> {
+/** Réassemble le fichier (tous les morceaux doivent être arrivés) puis efface le dépôt (sauf `keep`). */
+export async function takeUpload(
+  owner: Owner,
+  uploadId: string,
+  opts: { keep?: boolean } = {},
+): Promise<{ bytes: Uint8Array; fileName: string }> {
   const meta = await metaOf(owner, uploadId);
   const parts: Buffer[] = [];
   try {
@@ -100,7 +105,7 @@ export async function takeUpload(owner: Owner, uploadId: string): Promise<{ byte
       }
     }
   } finally {
-    await rm(dirOf(uploadId), { recursive: true, force: true });
+    if (!opts.keep) await rm(dirOf(uploadId), { recursive: true, force: true });
   }
   const bytes = Buffer.concat(parts);
   if (bytes.length !== meta.size)

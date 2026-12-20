@@ -149,7 +149,7 @@ export const PERMISSION_GROUPS: PermissionGroup[] = [
       {
         code: "marketing.view",
         label: "Voir les campagnes",
-        modules: ["marketing", "mes-fichiers", "marketing-aujourdhui"],
+        modules: ["marketing", "mes-fichiers", "altair-pdf", "marketing-aujourdhui"],
       },
       { code: "marketing.manage", label: "Préparer et envoyer les campagnes", modules: ["marketing", "mes-fichiers"] },
       { code: "reviews.view", label: "Voir les avis clients", modules: ["reputation"] },

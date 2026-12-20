@@ -5,6 +5,7 @@
  * estimé : valeur du repas moins la participation payée, jamais négatif (estimation à valider par le gestionnaire de paie).
  * Droits : stock.manage pour saisir et annuler (la nourriture sort du stock), team.view pour le récapitulatif.
  */
+import { mealValueFor } from "@/lib/team/meal-value";
 import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, lte, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
@@ -119,7 +120,8 @@ async function mealValueOn(ctx: AccessContext, establishmentId: string, day: str
     )
     .orderBy(desc(P.effectiveFrom))
     .limit(1);
-  return p?.v ?? null;
+  // Audit RH 20/12 (lot 4) : au moins 1 minimum garanti par repas (HCR).
+  return mealValueFor(day, p?.v ?? null);
 }
 
 /** Enregistre un repas par bénéficiaire (un salarié = une ligne). */

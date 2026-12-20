@@ -54,7 +54,7 @@ export default async function OperationsPage({
       <PageHeader
         eyebrow="Finance"
         title="Opérations"
-        description={`${pluriel(list.total, "opération")} · entrées ${formatEUR(Money.of(list.inflow))} · sorties ${formatEUR(Money.of(list.outflow))}`}
+        meta={`${pluriel(list.total, "opération")} · entrées ${formatEUR(Money.of(list.inflow))} · sorties ${formatEUR(Money.of(list.outflow))}`}
       />
       <form
         method="get"

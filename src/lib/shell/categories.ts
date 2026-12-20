@@ -88,6 +88,7 @@ export const CATEGORIES: readonly CategoryDef[] = [
     modules: [
       "marketing-aujourdhui",
       "mes-fichiers",
+      "altair-pdf",
       "reservations-google",
       "groupes",
       "clientele",

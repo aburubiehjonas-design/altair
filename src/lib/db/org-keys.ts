@@ -19,6 +19,8 @@ export const ORG_KEYS: readonly (readonly [string, string, string])[] = [
   ["employee_skills", "employee_id", "employees"],
   ["employee_trainings", "employee_id", "employees"],
   ["employee_transport_allowances", "employee_id", "employees"],
+  ["employee_transport_passes", "employee_id", "employees"],
+  ["employee_transport_requests", "employee_id", "employees"],
   ["employees", "manager_id", "employees"],
   ["hour_bank_adjustments", "employee_id", "employees"],
   ["hygiene_rule_signatures", "employee_id", "employees"],

@@ -10,6 +10,7 @@
 
 /** Débuts d'adresse des pages qui renvoient un fichier (route.ts avec Content-Disposition) ; un test vérifie la liste. */
 export const APP_FILE_ROUTES: readonly RegExp[] = [
+  /^\/altair-pdf\/resultat$/,
   /^\/achats\/commandes\/[^/]+\/bon-de-livraison$/,
   /^\/achats\/mercuriales\/export$/,
   /^\/administration\/(donnees|journal)\/export$/,
@@ -19,7 +20,7 @@ export const APP_FILE_ROUTES: readonly RegExp[] = [
   /^\/devis\/[^/]+\/pdf$/,
   /^\/documents\/([^/]+\/fichier|export)$/,
   /^\/equipe\/[^/]+\/document$/,
-  /^\/equipe\/(conges\/export|importer\/modele|registre)$/,
+  /^\/equipe\/(conges\/export|importer\/modele|registre|employeur\/trame)$/,
   /^\/equipe\/signatures\/[^/]+$/,
   /^\/fichiers\/[^/]+$/,
   /^\/finance\/factures\/[^/]+\/fichier$/,
@@ -34,7 +35,7 @@ export const APP_FILE_ROUTES: readonly RegExp[] = [
   /^\/moi\/document$/,
   /^\/mon-planning\/agenda$/,
   /^\/planning\/(export-mois|pdf)$/,
-  /^\/plateforme\/(base-de-donnees\/cube\/export|contrats\/trame)$/,
+  /^\/plateforme\/(base-de-donnees\/cube\/export|chiffres\/export)$/,
   /^\/pointeuse\/paie\/export$/,
   /^\/rapports\/(export\/[^/]+|fermeture\/pdf|pdf)$/,
   /^\/reputation\/lien\/carte-pdf$/,

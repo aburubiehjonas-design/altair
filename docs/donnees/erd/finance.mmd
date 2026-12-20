@@ -425,6 +425,25 @@ erDiagram
     timestamptz created_at
     timestamptz updated_at
   }
+  sales_month_history {
+    uuid id PK
+    uuid organization_id FK
+    uuid establishment_id FK
+    date month
+    text kind
+    text category
+    text label
+    numeric_19_4_ quantity
+    numeric_19_4_ amount_ht
+    numeric_19_4_ vat
+    numeric_19_4_ amount_ttc
+    integer tickets
+    integer covers
+    text source
+    text file_name
+    uuid imported_by FK
+    timestamptz imported_at
+  }
   sales_payments {
     uuid id PK
     uuid organization_id FK
@@ -560,6 +579,7 @@ erDiagram
   establishments ||--o{ sales_challenges : "establishment_id"
   establishments ||--o{ sales_entries : "establishment_id"
   establishments ||--o{ sales_import_batches : "establishment_id"
+  establishments ||--o{ sales_month_history : "establishment_id"
   establishments ||--o{ sales_payments : "establishment_id"
   establishments ||--o{ sales_server_links : "establishment_id"
   establishments ||--o{ sales_service_periods : "establishment_id"
@@ -590,6 +610,7 @@ erDiagram
   organizations ||--o{ sales_family_rules : "organization_id"
   organizations ||--o{ sales_import_batches : "organization_id"
   organizations ||--o{ sales_import_profiles : "organization_id"
+  organizations ||--o{ sales_month_history : "organization_id"
   organizations ||--o{ sales_payments : "organization_id"
   organizations ||--o{ sales_product_recipe_history : "organization_id"
   organizations ||--o{ sales_product_recipes : "organization_id"
@@ -645,6 +666,7 @@ erDiagram
   users ||--o{ sales_import_batches : "imported_by"
   users ||--o{ sales_import_batches : "reverted_by"
   users ||--o{ sales_import_profiles : "created_by"
+  users ||--o{ sales_month_history : "imported_by"
   users ||--o{ sales_product_recipe_history : "created_by"
   users ||--o{ sales_product_recipes : "created_by"
   users ||--o{ sales_product_recipes : "updated_by"

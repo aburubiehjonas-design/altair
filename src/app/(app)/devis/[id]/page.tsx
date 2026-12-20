@@ -49,7 +49,7 @@ export default async function QuotePage({ params }: { params: Promise<{ id: stri
       <PageHeader
         eyebrow={`ALTAIR Commercial · ${q.establishment}`}
         title={`Devis ${q.number}`}
-        description={`${q.title} · ${eventKindLabel(q.eventKind)}${q.eventDate ? ` le ${frDay(q.eventDate)}` : ""}${q.eventTime ? ` à ${q.eventTime.replace(":", " h ")}` : ""}${q.guests ? ` · ${q.guests} personnes` : ""}`}
+        meta={`${q.title} · ${eventKindLabel(q.eventKind)}${q.eventDate ? ` le ${frDay(q.eventDate)}` : ""}${q.eventTime ? ` à ${q.eventTime.replace(":", " h ")}` : ""}${q.guests ? ` · ${q.guests} personnes` : ""}`}
         actions={
           <div className="flex flex-wrap gap-2">
             <a href={`/devis/${q.id}/pdf`} target="_blank" rel="noopener" className={btn}>

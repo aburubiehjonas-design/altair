@@ -4,7 +4,7 @@
  * demande du porteur. Les largeurs de texte sont mesurées avec les métriques des polices standard du PDF (Helvetica,
  * Times) ou des polices gratuites, identiques à l'aperçu et au PDF. Règles pures, sans base ni navigateur.
  */
-import { Encodings, Font, FontNames } from "@pdf-lib/standard-fonts";
+import { STANDARD_WIDTHS, WINANSI_CHARS } from "./standard-widths";
 import { CUSTOM_FONTS, FONT_CHARS, type CustomFontCode } from "./fonts";
 
 /* ──────────────── Impression : fond perdu et traits de coupe ──────────────── */
@@ -24,14 +24,14 @@ export const SLUG = MARK_OFFSET + MARK_LENGTH + 1;
 const STANDARD_FONTS = {
   moderne: {
     label: "Moderne",
-    regular: FontNames.Helvetica,
-    bold: FontNames.HelveticaBold,
+    regular: "helvetica",
+    bold: "helveticaBold",
     css: "Helvetica, Arial, 'Liberation Sans', sans-serif",
   },
   classique: {
     label: "Classique",
-    regular: FontNames.TimesRoman,
-    bold: FontNames.TimesRomanBold,
+    regular: "times",
+    bold: "timesBold",
     css: "'Times New Roman', Times, 'Liberation Serif', serif",
   },
 } as const;
@@ -72,16 +72,10 @@ export const cssWeight = (face: FontFace) =>
   face.bold && (!isCustom(face.family) || CUSTOM_FONTS[face.family].realBold) ? 700 : 400;
 
 const CHAR_INDEX = new Map([...FONT_CHARS].map((c, i) => [c, i]));
-const loaded = new Map<string, Font>();
-function fontOf(f: { family: keyof typeof STANDARD_FONTS; bold: boolean }): Font {
-  const name = f.bold ? STANDARD_FONTS[f.family].bold : STANDARD_FONTS[f.family].regular;
-  let font = loaded.get(name);
-  if (!font) {
-    font = Font.load(name);
-    loaded.set(name, font);
-  }
-  return font;
-}
+// Jeu WinAnsi des polices standard du PDF : position de chaque caractère dans les tables de chasses.
+const WINANSI_INDEX = new Map([...WINANSI_CHARS].map((c, i) => [c, i]));
+const widthsOf = (f: { family: keyof typeof STANDARD_FONTS; bold: boolean }): readonly number[] =>
+  STANDARD_WIDTHS[f.bold ? STANDARD_FONTS[f.family].bold : STANDARD_FONTS[f.family].regular];
 
 /**
  * Texte imprimable avec les polices standard du PDF (jeu WinAnsi : tout le français, €, œ, guillemets…).
@@ -90,8 +84,7 @@ function fontOf(f: { family: keyof typeof STANDARD_FONTS; bold: boolean }): Font
 export function printable(s: string): string {
   let out = "";
   for (const ch of s.replace(/[★☆]/g, "*").replace(/[  ]/g, " ")) {
-    const cp = ch.codePointAt(0)!;
-    if (ch === "\n" || Encodings.WinAnsi.canEncodeUnicodeCodePoint(cp)) out += ch;
+    if (ch === "\n" || WINANSI_INDEX.has(ch)) out += ch;
   }
   return out.replace(/[ \t]{2,}/g, " ");
 }
@@ -107,12 +100,11 @@ export function textWidth(text: string, size: number, face: FontFace): number {
     }
     return (cw / 1000) * size;
   }
-  const font = fontOf(face as { family: keyof typeof STANDARD_FONTS; bold: boolean });
+  const widths = widthsOf(face as { family: keyof typeof STANDARD_FONTS; bold: boolean });
   let w = 0;
   for (const ch of text) {
-    const cp = ch.codePointAt(0)!;
-    if (!Encodings.WinAnsi.canEncodeUnicodeCodePoint(cp)) continue;
-    w += Number(font.getWidthOfGlyph(Encodings.WinAnsi.encodeUnicodeCodePoint(cp).name) ?? 500);
+    const i = WINANSI_INDEX.get(ch);
+    if (i !== undefined) w += widths[i]!;
   }
   return (w / 1000) * size;
 }

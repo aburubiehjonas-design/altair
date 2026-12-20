@@ -64,7 +64,7 @@ export default async function LeadPage({ params }: { params: Promise<{ id: strin
       <PageHeader
         eyebrow="ALTAIR Commercial"
         title={l.title}
-        description={`${l.company ? `${l.company} · ` : ""}${l.contactName}${l.eventKind ? ` · ${eventKindLabel(l.eventKind)}` : ""}${l.eventDate ? ` le ${frDay(l.eventDate)}` : ""}${l.guests ? ` · ${l.guests} personnes` : ""}`}
+        meta={`${l.company ? `${l.company} · ` : ""}${l.contactName}${l.eventKind ? ` · ${eventKindLabel(l.eventKind)}` : ""}${l.eventDate ? ` le ${frDay(l.eventDate)}` : ""}${l.guests ? ` · ${l.guests} personnes` : ""}`}
         actions={
           manage && !closed ? (
             <Link

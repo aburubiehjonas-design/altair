@@ -5,7 +5,7 @@
 import type { ABSENCE_KIND_CODES } from "@/lib/db/value-lists";
 type AbsenceKindCode = (typeof ABSENCE_KIND_CODES)[number];
 import { allFor } from "@/lib/db/concurrency";
-import { and, asc, eq, gte, inArray, isNull, lte, ne, or, sql } from "drizzle-orm";
+import { and, asc, eq, gte, inArray, isNull, lte, ne, or, sql, type SQL } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
@@ -28,6 +28,7 @@ import {
   mondayOf,
   productivity,
   realWorkedMinutes,
+  dstWeekendDays,
   shiftMeals,
   span,
   toMinutes,
@@ -2587,32 +2588,74 @@ export async function cumulativeBalances(
   const out = new Map<string, { minutes: number; since: string } | null>();
   if (!ids.length) return out;
   const S = schema.shifts;
-  const [contracts, rows, absences] = await allFor(dbx, [
+  // Jours d'un week-end de changement d'heure : la durée réelle d'un shift validé y suit le temps écoulé (calcul en JS).
+  const dst = dstWeekendDays(yearStart, sunday);
+  // Heures murales "HH:MM" en minutes, comme toMinutes ; fin ≤ début = lendemain, comme span/workedMinutes.
+  const tm = (c: SQL) => sql`(substr(${c},1,2)::int*60+substr(${c},4,2)::int)`;
+  const wall = (a: SQL, b: SQL, brk: SQL) =>
+    sql`greatest(0, ${tm(b)} - ${tm(a)} + case when ${tm(b)} <= ${tm(a)} then 1440 else 0 end - ${brk})`;
+  const st = sql`start_time`,
+    en = sql`end_time`,
+    cs = sql`coalesce(actual_start, start_time)`,
+    ce = sql`coalesce(actual_end, end_time)`;
+  const hhmm = (c: SQL) => sql`${c} ~ '^[0-9]{2}:[0-9]{2}$'`;
+  // Lignes calculables en SQL à l'identique : heures bien formées et hors week-end de changement d'heure.
+  const regular = sql`(${hhmm(st)} and ${hhmm(en)} and (actual_start is null or ${hhmm(sql`actual_start`)})
+    and (actual_end is null or ${hhmm(sql`actual_end`)})${
+      dst.length
+        ? sql` and date not in (${sql.join(
+            dst.map((d) => sql`${d}::date`),
+            sql`, `,
+          )})`
+        : sql``
+    })`;
+  type Odd = {
+    employeeId: string;
+    date: string;
+    startTime: string;
+    endTime: string;
+    breakMinutes: number;
+    actualStart: string | null;
+    actualEnd: string | null;
+    actualBreakMinutes: number | null;
+    noShow: boolean;
+    validatedAt: Date | null;
+  };
+  const [contracts, shiftRows, absences] = await allFor(dbx, [
     () => dbx.select().from(schema.employeeContracts).where(inArray(schema.employeeContracts.employeeId, ids)),
-    // Une année de shifts : seules les colonnes du calcul (12 mois × 20 salariés ≈ 14 000 lignes par page).
-    () =>
-      dbx
-        .select({
-          employeeId: S.employeeId,
-          date: S.date,
-          startTime: S.startTime,
-          endTime: S.endTime,
-          breakMinutes: S.breakMinutes,
-          actualStart: S.actualStart,
-          actualEnd: S.actualEnd,
-          actualBreakMinutes: S.actualBreakMinutes,
-          noShow: S.noShow,
-          validatedAt: S.validatedAt,
-        })
-        .from(S)
-        .where(
-          and(
-            eq(S.organizationId, ctx.organizationId),
-            inArray(S.employeeId, ids),
-            gte(S.date, yearStart),
-            lte(S.date, sunday),
-          ),
-        ),
+    // Une année de shifts lue une fois et additionnée par salarié et par semaine dans la base (~1 000 lignes au lieu de
+    // ~14 000 par page) ; les rares lignes à part (changement d'heure, heure mal formée) reviennent telles quelles.
+    async () =>
+      (
+        await dbx.execute(sql`with r as materialized (
+          select employee_id, date, start_time, end_time, break_minutes, actual_start, actual_end, actual_break_minutes,
+            no_show, validated_at, ${regular} as reg
+          from ${S}
+          where organization_id = ${ctx.organizationId}
+            and employee_id in (${sql.join(
+              ids.map((i) => sql`${i}::uuid`),
+              sql`, `,
+            )})
+            and date >= ${yearStart}::date and date <= ${sunday}::date)
+        select employee_id as "employeeId", to_char(date_trunc('week', date)::date, 'YYYY-MM-DD') as "monday",
+          to_char(min(date), 'YYYY-MM-DD') as "first",
+          sum(case when validated_at is null then ${wall(st, en, sql`break_minutes`)} when no_show then 0
+            else ${wall(cs, ce, sql`coalesce(actual_break_minutes, break_minutes)`)} end)::int as "minutes",
+          null::json as "odd"
+        from r where reg group by 1, 2
+        union all
+        select employee_id, null, null, null, json_build_object('employeeId', employee_id, 'date', to_char(date, 'YYYY-MM-DD'),
+          'startTime', start_time, 'endTime', end_time, 'breakMinutes', break_minutes, 'actualStart', actual_start,
+          'actualEnd', actual_end, 'actualBreakMinutes', actual_break_minutes, 'noShow', no_show,
+          'validatedAt', validated_at)
+        from r where not reg`)
+      ).rows as {
+        employeeId: string;
+        monday: string | null;
+        first: string | null;
+        minutes: number | null;
+        odd: Odd | null;
+      }[],
     () =>
       dbx
         .select({
@@ -2631,31 +2674,42 @@ export async function cumulativeBalances(
           ),
         ),
   ]);
-  // Regroupés une fois par salarié puis par jour : une année d'historique ne fait plus parcourir toutes les lignes
-  // pour chaque salarié et chaque semaine (page Planning lente sur une base de 12 mois).
-  const byEmpDay = <T extends { employeeId: string | null; date: string }>(list: T[]) => {
-    const m = new Map<string, Map<string, T[]>>();
-    for (const x of list) {
-      if (!x.employeeId) continue;
-      let days = m.get(x.employeeId);
-      if (!days) m.set(x.employeeId, (days = new Map()));
-      const day = days.get(x.date);
-      if (day) day.push(x);
-      else days.set(x.date, [x]);
-    }
-    return m;
+  // Minutes faites par salarié et par lundi, et premier jour planifié de chaque salarié.
+  const doneBy = new Map<string, Map<string, number>>(),
+    firstShift = new Map<string, string>();
+  const addDone = (emp: string, m: string, minutes: number, day: string) => {
+    let w = doneBy.get(emp);
+    if (!w) doneBy.set(emp, (w = new Map()));
+    w.set(m, (w.get(m) ?? 0) + minutes);
+    const f = firstShift.get(emp);
+    if (!f || day < f) firstShift.set(emp, day);
   };
-  const rowsBy = byEmpDay(rows),
-    absencesBy = byEmpDay(absences);
+  for (const r of shiftRows) {
+    if (!r.odd) {
+      if (r.employeeId && r.monday && r.first) addDone(r.employeeId, r.monday, Number(r.minutes ?? 0), r.first);
+      continue;
+    }
+    const s = { ...r.odd, validatedAt: r.odd.validatedAt ? new Date(r.odd.validatedAt) : null };
+    addDone(s.employeeId, mondayOf(s.date), s.validatedAt ? (realWorkedMinutes(s) ?? 0) : workedMinutes(s), s.date);
+  }
+  const absencesBy = new Map<string, Map<string, typeof absences>>();
+  for (const a of absences) {
+    if (!a.employeeId) continue;
+    let days = absencesBy.get(a.employeeId);
+    if (!days) absencesBy.set(a.employeeId, (days = new Map()));
+    const day = days.get(a.date);
+    if (day) day.push(a);
+    else days.set(a.date, [a]);
+  }
   for (const id of ids) {
     const own = contracts.filter((c) => c.employeeId === id);
-    const myRows = rowsBy.get(id) ?? new Map<string, typeof rows>(),
+    const myDone = doneBy.get(id) ?? new Map<string, number>(),
       myAbs = absencesBy.get(id) ?? new Map<string, typeof absences>();
     let total = 0,
       since: string | null = null,
       unknown = false;
     // Le compteur démarre à la première semaine planifiée dans ALTAIR (shift ou absence) : avant, les heures ne sont pas connues.
-    const first = [...myRows.keys(), ...myAbs.keys()].sort()[0];
+    const first = [...(firstShift.has(id) ? [firstShift.get(id)!] : []), ...myAbs.keys()].sort()[0];
     if (!first) {
       out.set(id, null);
       continue;
@@ -2689,10 +2743,7 @@ export async function cumulativeBalances(
           ),
         ),
       );
-      const done = days
-        .flatMap((d) => myRows.get(d) ?? [])
-        .reduce((n, s) => n + (s.validatedAt ? (realWorkedMinutes(s) ?? 0) : workedMinutes(s)), 0);
-      total += done - due;
+      total += (myDone.get(m) ?? 0) - due;
     }
     out.set(id, unknown || !since ? null : { minutes: total, since });
   }
@@ -2794,4 +2845,180 @@ export async function suggestReplacements(ctx: AccessContext, shiftId: string, d
     absences,
   );
   return { shift: { id: shift.id, date: shift.date, team: shift.team }, suggestions };
+}
+
+/* ── Annuler / Rétablir sur la grille (audit RH du 20/12, lot 2, maquette validée par Jonas) ── */
+
+/**
+ * État complet d'un shift tel que la grille le garde pour « Annuler » : remettre cet état remet le shift exactement
+ * comme avant (horaires, salarié, note, couleur, repas, et validation avec ses heures réelles).
+ */
+export type ShiftState = {
+  id: string;
+  establishmentId: string;
+  employeeId: string | null;
+  team: string;
+  date: string;
+  startTime: string;
+  endTime: string;
+  breakMinutes: number;
+  tag: string | null;
+  note: string | null;
+  color: string | null;
+  meals: number;
+  noShow: boolean;
+  actualStart: string | null;
+  actualEnd: string | null;
+  actualBreakMinutes: number | null;
+  validatedAt: string | null;
+  validatedBy: string | null;
+};
+
+const stateCols = {
+  id: schema.shifts.id,
+  establishmentId: schema.shifts.establishmentId,
+  employeeId: schema.shifts.employeeId,
+  team: schema.shifts.team,
+  date: schema.shifts.date,
+  startTime: schema.shifts.startTime,
+  endTime: schema.shifts.endTime,
+  breakMinutes: schema.shifts.breakMinutes,
+  tag: schema.shifts.tag,
+  note: schema.shifts.note,
+  color: schema.shifts.color,
+  meals: schema.shifts.meals,
+  noShow: schema.shifts.noShow,
+  actualStart: schema.shifts.actualStart,
+  actualEnd: schema.shifts.actualEnd,
+  actualBreakMinutes: schema.shifts.actualBreakMinutes,
+  validatedAt: schema.shifts.validatedAt,
+  validatedBy: schema.shifts.validatedBy,
+};
+const toState = (r: Omit<ShiftState, "validatedAt"> & { validatedAt: Date | null }): ShiftState => ({
+  ...r,
+  validatedAt: r.validatedAt ? r.validatedAt.toISOString() : null,
+});
+
+/** Shifts d'un établissement sur une période (la semaine affichée), pour la mémoire « Annuler » de la grille. */
+export async function shiftStates(
+  ctx: AccessContext,
+  establishmentId: string,
+  from: string,
+  to: string,
+  dbx: DB = defaultDb,
+): Promise<ShiftState[]> {
+  assertPermission(ctx, "team.manage");
+  await requireEstablishment(ctx, establishmentId, dbx);
+  const S = schema.shifts;
+  const rows = await dbx
+    .select(stateCols)
+    .from(S)
+    .where(
+      and(
+        eq(S.organizationId, ctx.organizationId),
+        eq(S.establishmentId, establishmentId),
+        gte(S.date, from),
+        lte(S.date, to),
+      ),
+    );
+  return rows.map(toState);
+}
+
+const stateSchema = z.object({
+  id: z.string().uuid(),
+  establishmentId: z.string().uuid(),
+  employeeId: z.string().uuid().nullable(),
+  team: z.string().trim().min(1).max(40),
+  date: isoDate,
+  startTime: time,
+  endTime: time,
+  breakMinutes: z.number().int().min(0).max(240),
+  tag: z.string().max(30).nullable(),
+  note: z.string().max(300).nullable(),
+  color: z.string().nullable(),
+  meals: z.number().int().min(0).max(3),
+  noShow: z.boolean(),
+  actualStart: time.nullable(),
+  actualEnd: time.nullable(),
+  actualBreakMinutes: z.number().int().min(0).max(240).nullable(),
+  validatedAt: z.string().datetime({ offset: true }).nullable(),
+  validatedBy: z.string().uuid().nullable(),
+});
+
+/**
+ * Remet la grille dans un état mémorisé : `put` = shifts à remettre tels quels (recréés avec le même identifiant s'ils
+ * ont été supprimés), `remove` = shifts créés depuis, à retirer. Mêmes gardes qu'une saisie (droits, établissement,
+ * mois clos, salarié de l'établissement, fin de contrat) ; tout ou rien ; chaque shift touché est noté au journal.
+ */
+export async function restoreShifts(
+  ctx: AccessContext,
+  establishmentId: string,
+  input: { put: unknown[]; remove: string[] },
+  dbx: DB = defaultDb,
+) {
+  assertPermission(ctx, "team.manage");
+  await requireEstablishment(ctx, establishmentId, dbx);
+  if (input.put.length + input.remove.length > 400) throw new PlanningError("Trop de changements à annuler d'un coup.");
+  const put = input.put.map((p) => stateSchema.parse(p));
+  const remove = input.remove.filter(isUuid);
+  if (put.some((p) => p.establishmentId !== establishmentId))
+    throw new PlanningError("Ce changement concerne un autre établissement.");
+  if (put.some((p) => p.color !== null && !isShiftColor(p.color))) throw new PlanningError("Couleur inconnue.");
+  // Mêmes contrôles qu'un shift saisi (mois clos, salarié présent dans l'établissement, contrat terminé).
+  for (const p of put) await resolveShift(ctx, { ...p, meals: p.meals }, dbx);
+  const S = schema.shifts;
+  const ids = [...put.map((p) => p.id), ...remove];
+  const current = ids.length ? await dbx.select().from(S).where(inArray(S.id, ids)) : [];
+  if (current.some((c) => c.organizationId !== ctx.organizationId || c.establishmentId !== establishmentId))
+    throw new PlanningError("Shift introuvable.", { code: "introuvable" });
+  const byId = new Map(current.map((c) => [c.id, c]));
+  for (const id of remove) {
+    const c = byId.get(id);
+    if (c) await openPeriod(dbx, ctx, c.establishmentId, c.date);
+  }
+  return dbx.transaction(async (tx) => {
+    let changed = 0;
+    for (const id of remove) {
+      const before = byId.get(id);
+      if (!before) continue;
+      await tx.delete(S).where(and(eq(S.id, id), eq(S.organizationId, ctx.organizationId)));
+      await markChanged(tx, ctx, before.establishmentId, before.date);
+      await writeAudit(tx, {
+        organizationId: ctx.organizationId,
+        userId: ctx.userId,
+        action: "shift.undo",
+        entityType: "shift",
+        entityId: id,
+        before,
+      });
+      changed++;
+    }
+    for (const p of put) {
+      const before = byId.get(p.id) ?? null;
+      const values = { ...p, validatedAt: p.validatedAt ? new Date(p.validatedAt) : null };
+      const [row] = before
+        ? await tx
+            .update(S)
+            .set({ ...values, updatedAt: new Date() })
+            .where(and(eq(S.id, p.id), eq(S.organizationId, ctx.organizationId)))
+            .returning()
+        : await tx
+            .insert(S)
+            .values({ ...values, organizationId: ctx.organizationId, createdBy: ctx.userId })
+            .returning();
+      if (before) await markChanged(tx, ctx, before.establishmentId, before.date);
+      await markChanged(tx, ctx, p.establishmentId, p.date);
+      await writeAudit(tx, {
+        organizationId: ctx.organizationId,
+        userId: ctx.userId,
+        action: "shift.undo",
+        entityType: "shift",
+        entityId: p.id,
+        before,
+        after: row,
+      });
+      changed++;
+    }
+    return { changed };
+  });
 }

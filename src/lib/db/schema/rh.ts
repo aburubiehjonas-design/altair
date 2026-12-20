@@ -307,6 +307,98 @@ export const employeeTransportAllowances = pgTable(
   ],
 );
 
+/**
+ * Titres de transport public (audit RH du 20/12, Navigo et transports) : un abonnement avec son prix, sa période couverte,
+ * son justificatif et sa vérification. Le montant à mettre sur la paie est calculé (src/lib/team/transport.ts), jamais saisi.
+ * Un titre « a_verifier » ne compte pas ; seul un titre vérifié par une personne habilitée entre dans la paie.
+ */
+export const employeeTransportPasses = pgTable(
+  "employee_transport_passes",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    organizationId: uuid("organization_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    employeeId: uuid("employee_id")
+      .notNull()
+      .references(() => employees.id, { onDelete: "cascade" }),
+    kind: text("kind").notNull(),
+    operator: text("operator"),
+    /** Prix payé pour la période couverte (mois, semaine ou année), en euros. */
+    amount: money("amount").notNull(),
+    coverStart: date("cover_start", { mode: "string" }).notNull(),
+    coverEnd: date("cover_end", { mode: "string" }).notNull(),
+    /** Taux pris en charge par l'employeur (50 à 100 %). */
+    employerRatePct: numeric("employer_rate_pct", { precision: 5, scale: 2 }).notNull().default("50"),
+    fileId: uuid("file_id").references(() => employeeFiles.id, { onDelete: "set null" }),
+    /** a_verifier, valide, refuse */
+    review: text("review").notNull().default("a_verifier"),
+    reviewedBy: uuid("reviewed_by").references(() => users.id),
+    reviewedAt: timestamp("reviewed_at", { withTimezone: true }),
+    refusalReason: text("refusal_reason"),
+    /** salarie (déposé depuis son appli) ou direction */
+    source: text("source").notNull(),
+    createdBy: uuid("created_by")
+      .notNull()
+      .references(() => users.id),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    index("employee_transport_passes_emp_idx").on(t.employeeId, t.coverStart),
+    index("employee_transport_passes_org_idx").on(t.organizationId, t.coverEnd),
+    index("employee_transport_passes_file_idx").on(t.fileId),
+    index("employee_transport_passes_reviewed_by_idx").on(t.reviewedBy),
+    index("employee_transport_passes_created_by_idx").on(t.createdBy),
+    check(
+      "employee_transport_passes_kind_ck",
+      sql`${t.kind} IN ('navigo_mois', 'navigo_semaine', 'navigo_annuel', 'navigo_liberte', 'imagine_r', 'train_abonnement', 'transport_mois', 'transport_annuel', 'velo_public')`,
+    ),
+    check("employee_transport_passes_amount_ck", sql`${t.amount} > 0`),
+    check("employee_transport_passes_dates_ck", sql`${t.coverEnd} >= ${t.coverStart}`),
+    check("employee_transport_passes_rate_ck", sql`${t.employerRatePct} >= 50 AND ${t.employerRatePct} <= 100`),
+    check("employee_transport_passes_review_ck", sql`${t.review} IN ('a_verifier', 'valide', 'refuse')`),
+    check("employee_transport_passes_refusal_ck", sql`${t.review} <> 'refuse' OR ${t.refusalReason} IS NOT NULL`),
+    check("employee_transport_passes_source_ck", sql`${t.source} IN ('salarie', 'direction')`),
+  ],
+);
+
+/**
+ * Demandes de justificatif de transport envoyées au salarié (une par salarié et par mois au plus, jamais si un titre
+ * valable existe) et sa réponse « Je n'ai plus d'abonnement ». `sentBy` null : relance automatique.
+ */
+export const employeeTransportRequests = pgTable(
+  "employee_transport_requests",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    organizationId: uuid("organization_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    employeeId: uuid("employee_id")
+      .notNull()
+      .references(() => employees.id, { onDelete: "cascade" }),
+    /** Mois pour lequel le justificatif est demandé (AAAA-MM). */
+    month: text("month").notNull(),
+    /** manquant, expire_bientot, expire */
+    reason: text("reason").notNull(),
+    sentBy: uuid("sent_by").references(() => users.id),
+    sentAt: timestamp("sent_at", { withTimezone: true }).notNull().defaultNow(),
+    /** Réponse du salarié : depose (justificatif envoyé) ou sans_abonnement. */
+    answer: text("answer"),
+    answeredAt: timestamp("answered_at", { withTimezone: true }),
+  },
+  (t) => [
+    uniqueIndex("employee_transport_requests_month_uq").on(t.employeeId, t.month),
+    index("employee_transport_requests_org_idx").on(t.organizationId, t.month),
+    index("employee_transport_requests_sent_by_idx").on(t.sentBy),
+    check("employee_transport_requests_month_ck", sql`${t.month} ~ '^[0-9]{4}-(0[1-9]|1[0-2])$'`),
+    check("employee_transport_requests_reason_ck", sql`${t.reason} IN ('manquant', 'expire_bientot', 'expire')`),
+    check(
+      "employee_transport_requests_answer_ck",
+      sql`${t.answer} IS NULL OR ${t.answer} IN ('depose', 'sans_abonnement')`,
+    ),
+  ],
+);
+
 /** Shift planifié (lot 4, étape 2). Fin < début = le service finit après minuit. Sans salarié = shift à pourvoir. */
 export const shifts = pgTable(
   "shifts",
@@ -1231,9 +1323,8 @@ export const clockQrSettings = pgTable(
 );
 
 /**
- * Trames de contrats de l'avocat (v0.271) : un Word par poste de la liste HCR, zones à compléter en rouge.
- * Table de la plateforme (pas d'organisation) : déposées dans l'administration ALTAIR, utilisées par tous les
- * restaurants pour générer les CDI ; une trame déposée remplace la trame intégrée du poste (dossier `trames/cdi`).
+ * Ancienne table des trames partagées (Admin ALTAIR), plus lue depuis la v0.659 : retirée par une migration suivante
+ * (« deux-temps » : la v0.658 la lit encore pendant le déploiement).
  */
 export const platformContractTrames = pgTable(
   "platform_contract_trames",
@@ -1250,6 +1341,39 @@ export const platformContractTrames = pgTable(
     uploadedAt: timestamp("uploaded_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [uniqueIndex("platform_contract_trames_position_uq").on(t.position)],
+);
+
+/**
+ * Trames de contrats de l'établissement (v0.656, demande de Jonas du 20/12) : chaque établissement dépose ses propres
+ * trames Word (un CDI par poste de la liste HCR, zones à compléter en rouge). Rien n'est partagé entre établissements ni
+ * entre restaurants ; sans trame, le modèle de contrat d'ALTAIR est utilisé. Remplace les trames communes de
+ * l'administration ALTAIR (v0.271), retirées partout.
+ */
+export const establishmentContractTrames = pgTable(
+  "establishment_contract_trames",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    organizationId: uuid("organization_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    establishmentId: uuid("establishment_id")
+      .notNull()
+      .references(() => establishments.id, { onDelete: "cascade" }),
+    /** Poste de la liste ALTAIR (HCR_POSITIONS). */
+    position: text("position").notNull(),
+    /** Poste tel qu'écrit dans la trame (peut différer : « Chef hôtesse »). */
+    trameTitle: text("trame_title").notNull(),
+    classification: text("classification"),
+    fileName: text("file_name").notNull(),
+    docx: bytea("docx").notNull(),
+    uploadedBy: uuid("uploaded_by").references(() => users.id, { onDelete: "set null" }),
+    uploadedAt: timestamp("uploaded_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("establishment_contract_trames_uq").on(t.establishmentId, t.position),
+    index("establishment_contract_trames_org_idx").on(t.organizationId),
+    index("establishment_contract_trames_uploaded_by_idx").on(t.uploadedBy),
+  ],
 );
 
 /**

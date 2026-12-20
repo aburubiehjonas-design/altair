@@ -19,7 +19,7 @@ export default async function SignupPage() {
   // Marque liée à l'adresse IP qui ouvre la page (même lecture de l'adresse que lors de l'envoi du formulaire).
   const { ip } = await requestMeta();
   return (
-    <AuthShell subtitle="Créer le compte de mon restaurant" wide>
+    <AuthShell title="Créer un compte" subtitle="Gratuit, pour votre restaurant." wide>
       {avail.open ? (
         <SignupForm stamp={formStamp(requestNow().getTime(), ip)} />
       ) : (

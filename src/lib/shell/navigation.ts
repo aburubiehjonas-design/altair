@@ -55,6 +55,7 @@ export const MODULE_ENTRY: Record<string, readonly Permission[]> = {
   maintenance: ["maintenance.view"],
   marketing: ["marketing.view"],
   "mes-fichiers": ["marketing.view"],
+  "altair-pdf": ["marketing.view"],
   "marketing-aujourdhui": ["marketing.view"],
   studio: ["marketing.view"],
   "reseaux-sociaux": ["marketing.view"],

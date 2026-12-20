@@ -5,16 +5,16 @@ Fichier généré par `pnpm db:dictionnaire` (scripts/dictionnaire-donnees.ts) d
 `src/lib/db/schema/`. Colonnes « personnel » et « secret » : même classement qu'Admin ALTAIR › Base de données
 (jamais affichées en clair).
 
-306 tables, 4077 colonnes, 1101 clés étrangères, 1393 index, 571 contrôles, 146 déclencheurs.
+310 tables, 4130 colonnes, 1117 clés étrangères, 1411 index, 583 contrôles, 146 déclencheurs.
 
 | Domaine | Tables | Schéma des relations |
 |---|---|---|
 | [Comptes et sécurité](#securite) | 19 | [erd/securite.mmd](erd/securite.mmd) |
-| [Structure](#structure) | 19 | [erd/structure.mmd](erd/structure.mmd) |
-| [RH et planning](#rh) | 43 | [erd/rh.mmd](erd/rh.mmd) |
+| [Structure](#structure) | 20 | [erd/structure.mmd](erd/structure.mmd) |
+| [RH et planning](#rh) | 45 | [erd/rh.mmd](erd/rh.mmd) |
 | [HACCP et hygiène](#haccp) | 56 | [erd/haccp.mmd](erd/haccp.mmd) |
 | [Achats et stocks](#achats) | 57 | [erd/achats.mmd](erd/achats.mmd) |
-| [Finance et ventes](#finance) | 36 | [erd/finance.mmd](erd/finance.mmd) |
+| [Finance et ventes](#finance) | 37 | [erd/finance.mmd](erd/finance.mmd) |
 | [Clients et marketing](#clients) | 49 | [erd/clients.mmd](erd/clients.mmd) |
 | [Outils et automatisations](#outils) | 27 | [erd/outils.mmd](erd/outils.mmd) |
 
@@ -519,6 +519,7 @@ Organisations, sociétés, établissements, membres, réglages.
 | [companies](#t-companies) | — | 11 | RLS par organisation |
 | [company_holdings](#t-company_holdings) | Participations entre sociétés (ex. | 7 | RLS par organisation |
 | [dashboard_layouts](#t-dashboard_layouts) | Tableau de bord choisi par chaque membre (fonction de départ, blocs affichés et leur ordre). | 5 | RLS par organisation |
+| [establishment_contract_trames](#t-establishment_contract_trames) | Trames de contrats de l'établissement (v0.656, demande de Jonas du 20/12) : chaque établissement dépose ses propres trames Word (un CDI par poste de la liste HCR, zones à compléter en rouge). | 10 | RLS par organisation |
 | [establishment_fee_rules](#t-establishment_fee_rules) | Règle de commission d'une plateforme (Uber Eats, Deliveroo, TheFork…) ou de redevance de franchise : taux appliqué aux ventes de l'établissement (toutes, ou celles d'un canal et/ou d'un moyen de paiement), plus un for… | 16 | RLS par organisation |
 | [establishment_group_establishments](#t-establishment_group_establishments) | — | 3 | commune |
 | [establishment_group_managers](#t-establishment_group_managers) | — | 3 | commune |
@@ -621,6 +622,29 @@ Tableau de bord choisi par chaque membre (fonction de départ, blocs affichés e
 Clés étrangères : `organization_id` → organizations(id), suppression en cascade ; `user_id` → users(id), suppression en cascade.
 
 Index : `dashboard_layouts_organization_id_fk_idx` `btree (organization_id)` ; `dashboard_layouts_user_id_organization_id_pk` (clé primaire) `btree (user_id, organization_id)`.
+
+<a id="t-establishment_contract_trames"></a>
+
+### establishment_contract_trames
+
+Trames de contrats de l'établissement (v0.656, demande de Jonas du 20/12) : chaque établissement dépose ses propres trames Word (un CDI par poste de la liste HCR, zones à compléter en rouge).
+
+| Colonne | Type | Vide permis | Défaut | Classe |
+|---|---|---|---|---|
+| `id` | uuid | non | `gen_random_uuid()` |  |
+| `organization_id` | uuid | non |  |  |
+| `establishment_id` | uuid | non |  |  |
+| `position` | text | non |  |  |
+| `trame_title` | text | non |  |  |
+| `classification` | text | oui |  |  |
+| `file_name` | text | non |  |  |
+| `docx` | bytea | non |  |  |
+| `uploaded_by` | uuid | oui |  |  |
+| `uploaded_at` | timestamptz | non | `now()` |  |
+
+Clés étrangères : `establishment_id` → establishments(id), suppression en cascade ; `organization_id` → organizations(id), suppression en cascade ; `uploaded_by` → users(id), suppression mise à vide.
+
+Index : `establishment_contract_trames_org_idx` `btree (organization_id)` ; `establishment_contract_trames_pkey` (clé primaire) `btree (id)` ; `establishment_contract_trames_uploaded_by_idx` `btree (uploaded_by)` ; `establishment_contract_trames_uq` (unique) `btree (establishment_id, "position")`.
 
 <a id="t-establishment_fee_rules"></a>
 
@@ -1026,6 +1050,8 @@ Salariés, contrats, planning, pointage, paie (export).
 | [employee_skills](#t-employee_skills) | Niveau d'un salarié sur une compétence : 0 non formé, 1 en formation, 2 autonome, 3 confirmé, 4 référent (forme les autres). | 7 | RLS par organisation |
 | [employee_trainings](#t-employee_trainings) | Formation d'un salarié (prévue ou réalisée), avec échéance de recyclage et attestation (fichier du salarié). | 18 | RLS par organisation |
 | [employee_transport_allowances](#t-employee_transport_allowances) | Indemnités de transport mensuelles (v0.211) : abonnement transports publics, forfait mobilités durables, prime de transport… | 10 | RLS par organisation |
+| [employee_transport_passes](#t-employee_transport_passes) | Titres de transport public (audit RH du 20/12, Navigo et transports) : un abonnement avec son prix, sa période couverte, son justificatif et sa vérification. | 17 | RLS par organisation |
+| [employee_transport_requests](#t-employee_transport_requests) | Demandes de justificatif de transport envoyées au salarié (une par salarié et par mois au plus, jamais si un titre valable existe) et sa réponse « Je n'ai plus d'abonnement ». | 9 | RLS par organisation |
 | [employees](#t-employees) | Salarié (ou dirigeant) d'un établissement. | 42 | RLS par organisation |
 | [employer_signatures](#t-employer_signatures) | Signature de l'employeur tracée une fois à l'écran (PNG, 100 Ko au plus), apposée sur les documents RH générés (v0.101). | 10 | RLS par organisation |
 | [hour_bank_adjustments](#t-hour_bank_adjustments) | Bande d'heures : corrections et reports d'une année sur la suivante (v0.295, sous-menu RH). | 11 | RLS par organisation |
@@ -1048,7 +1074,7 @@ Salariés, contrats, planning, pointage, paie (export).
 | [planning_signature_requests](#t-planning_signature_requests) | Envois à signer (v0.272) : le responsable envoie une semaine terminée ou un mois entier à signer ; le salarié reçoit un e-mail et signe la période en une fois dans « Mon planning ». | 11 | RLS par organisation |
 | [planning_signatures](#t-planning_signatures) | Signature du planning de la semaine par le salarié (v0.267) : une par salarié et par semaine publiée. | 13 | RLS par organisation |
 | [planning_weeks](#t-planning_weeks) | Publication d'une semaine de planning par établissement (semaine = lundi). | 12 | RLS par organisation |
-| [platform_contract_trames](#t-platform_contract_trames) | Trames de contrats de l'avocat (v0.271) : un Word par poste de la liste HCR, zones à compléter en rouge. | 8 | commune |
+| [platform_contract_trames](#t-platform_contract_trames) | Ancienne table des trames partagées (Admin ALTAIR), plus lue depuis la v0.659 : retirée par une migration suivante (« deux-temps » : la v0.658 la lit encore pendant le déploiement). | 8 | commune |
 | [shift_templates](#t-shift_templates) | Shifts prédéfinis d'un établissement (Matin 10:00–15:00…) pour planifier en un clic ou par glisser-déposer. | 16 | RLS par organisation |
 | [shifts](#t-shifts) | Shift planifié (lot 4, étape 2). | 23 | RLS par organisation |
 | [signature_requests](#t-signature_requests) | Signature électronique simple d'un document RH par le salarié : lien personnel envoyé par e-mail (SHA-256 du jeton en base), code à usage unique envoyé à la même adresse, document figé à l'envoi (empreinte SHA-256), j… | 32 | RLS par organisation |
@@ -1497,6 +1523,62 @@ Clés étrangères : `created_by` → users(id), suppression aucune action ; `em
 Index : `employee_transport_allowances_created_by_fkx` `btree (created_by)` ; `employee_transport_allowances_emp_idx` `btree (employee_id, start_date)` ; `employee_transport_allowances_org_idx` `btree (organization_id, employee_id)` ; `employee_transport_allowances_pkey` (clé primaire) `btree (id)`.
 
 Contrôles : `employee_transport_allowances_amount_ck` `CHECK ((monthly_amount >= (0)::numeric))` ; `employee_transport_allowances_dates_ck` `CHECK (((end_date IS NULL) OR (end_date >= start_date)))` ; `employee_transport_allowances_kind_ck` `CHECK ((kind = ANY (ARRAY['transports_publics'::text, 'mobilites_durables'::text, 'prime_transport'::text, 'carburant'::text, 'autre'::text])))`.
+
+<a id="t-employee_transport_passes"></a>
+
+### employee_transport_passes
+
+Titres de transport public (audit RH du 20/12, Navigo et transports) : un abonnement avec son prix, sa période couverte, son justificatif et sa vérification.
+
+| Colonne | Type | Vide permis | Défaut | Classe |
+|---|---|---|---|---|
+| `id` | uuid | non | `gen_random_uuid()` |  |
+| `organization_id` | uuid | non |  |  |
+| `employee_id` | uuid | non |  |  |
+| `kind` | text | non |  |  |
+| `operator` | text | oui |  |  |
+| `amount` | numeric(19,4) | non |  |  |
+| `cover_start` | date | non |  |  |
+| `cover_end` | date | non |  |  |
+| `employer_rate_pct` | numeric(5,2) | non | `'50'::numeric` |  |
+| `file_id` | uuid | oui |  |  |
+| `review` | text | non | `'a_verifier'::text` |  |
+| `reviewed_by` | uuid | oui |  |  |
+| `reviewed_at` | timestamptz | oui |  |  |
+| `refusal_reason` | text | oui |  | personnel |
+| `source` | text | non |  |  |
+| `created_by` | uuid | non |  |  |
+| `created_at` | timestamptz | non | `now()` |  |
+
+Clés étrangères : `created_by` → users(id), suppression aucune action ; `employee_id` → employees(id), suppression en cascade ; `file_id` → employee_files(id), suppression mise à vide ; `organization_id` → organizations(id), suppression en cascade ; `organization_id, employee_id` → employees(organization_id, id), suppression en cascade ; `reviewed_by` → users(id), suppression aucune action.
+
+Index : `employee_transport_passes_created_by_idx` `btree (created_by)` ; `employee_transport_passes_emp_idx` `btree (employee_id, cover_start)` ; `employee_transport_passes_file_idx` `btree (file_id)` ; `employee_transport_passes_org_idx` `btree (organization_id, cover_end)` ; `employee_transport_passes_pkey` (clé primaire) `btree (id)` ; `employee_transport_passes_reviewed_by_idx` `btree (reviewed_by)`.
+
+Contrôles : `employee_transport_passes_amount_ck` `CHECK ((amount > (0)::numeric))` ; `employee_transport_passes_dates_ck` `CHECK ((cover_end >= cover_start))` ; `employee_transport_passes_kind_ck` `CHECK ((kind = ANY (ARRAY['navigo_mois'::text, 'navigo_semaine'::text, 'navigo_annuel'::text, 'navigo_liberte'::text, 'imagine_r'::text, 'train_abonnement'::text, 'transport_mois'::text, 'transport_annuel'::text, 'velo_public'::text])))` ; `employee_transport_passes_rate_ck` `CHECK (((employer_rate_pct >= (50)::numeric) AND (employer_rate_pct <= (100)::numeric)))` ; `employee_transport_passes_refusal_ck` `CHECK (((review <> 'refuse'::text) OR (refusal_reason IS NOT NULL)))` ; `employee_transport_passes_review_ck` `CHECK ((review = ANY (ARRAY['a_verifier'::text, 'valide'::text, 'refuse'::text])))` ; `employee_transport_passes_source_ck` `CHECK ((source = ANY (ARRAY['salarie'::text, 'direction'::text])))`.
+
+<a id="t-employee_transport_requests"></a>
+
+### employee_transport_requests
+
+Demandes de justificatif de transport envoyées au salarié (une par salarié et par mois au plus, jamais si un titre valable existe) et sa réponse « Je n'ai plus d'abonnement ».
+
+| Colonne | Type | Vide permis | Défaut | Classe |
+|---|---|---|---|---|
+| `id` | uuid | non | `gen_random_uuid()` |  |
+| `organization_id` | uuid | non |  |  |
+| `employee_id` | uuid | non |  |  |
+| `month` | text | non |  |  |
+| `reason` | text | non |  | personnel |
+| `sent_by` | uuid | oui |  |  |
+| `sent_at` | timestamptz | non | `now()` |  |
+| `answer` | text | oui |  |  |
+| `answered_at` | timestamptz | oui |  |  |
+
+Clés étrangères : `employee_id` → employees(id), suppression en cascade ; `organization_id` → organizations(id), suppression en cascade ; `organization_id, employee_id` → employees(organization_id, id), suppression en cascade ; `sent_by` → users(id), suppression aucune action.
+
+Index : `employee_transport_requests_month_uq` (unique) `btree (employee_id, month)` ; `employee_transport_requests_org_idx` `btree (organization_id, month)` ; `employee_transport_requests_pkey` (clé primaire) `btree (id)` ; `employee_transport_requests_sent_by_idx` `btree (sent_by)`.
+
+Contrôles : `employee_transport_requests_answer_ck` `CHECK (((answer IS NULL) OR (answer = ANY (ARRAY['depose'::text, 'sans_abonnement'::text]))))` ; `employee_transport_requests_month_ck` `CHECK ((month ~ '^[0-9]{4}-(0[1-9]\|1[0-2])$'::text))` ; `employee_transport_requests_reason_ck` `CHECK ((reason = ANY (ARRAY['manquant'::text, 'expire_bientot'::text, 'expire'::text])))`.
 
 <a id="t-employees"></a>
 
@@ -2096,7 +2178,7 @@ Index : `planning_weeks_organization_id_fk_idx` `btree (organization_id)` ; `pla
 
 ### platform_contract_trames
 
-Trames de contrats de l'avocat (v0.271) : un Word par poste de la liste HCR, zones à compléter en rouge.
+Ancienne table des trames partagées (Admin ALTAIR), plus lue depuis la v0.659 : retirée par une migration suivante (« deux-temps » : la v0.658 la lit encore pendant le déploiement).
 
 | Colonne | Type | Vide permis | Défaut | Classe |
 |---|---|---|---|---|
@@ -5724,6 +5806,7 @@ Ventes de la caisse, banque, Pennylane, budgets, bénéfice.
 | [sales_family_rules](#t-sales_family_rules) | Correspondance catégorie ou produit → famille ; clé normalisée (sans accents, casse et espaces repliés). | 8 | RLS par organisation |
 | [sales_import_batches](#t-sales_import_batches) | — | 17 | RLS par organisation |
 | [sales_import_profiles](#t-sales_import_profiles) | Profils d'import des fichiers de caisse (v0.136) : association colonnes du fichier → format ALTAIR v2, reconnue par la signature des en-têtes. | 11 | RLS par organisation |
+| [sales_month_history](#t-sales_month_history) | Historique mensuel des ventes (v0.657.0) : totaux du mois lus dans les exports Excel « Synthèse » du back-office Cashpad (CA, tickets, couverts ; TVA par taux ; ventes par catégorie et par produit ; encaissé par moyen… | 17 | RLS par organisation |
 | [sales_payments](#t-sales_payments) | Lignes de paiement d'un ticket (csv_altair_v2, K-104) : hors chiffre d'affaires, somme = TTC du ticket au centime. | 11 | RLS par organisation |
 | [sales_product_recipe_history](#t-sales_product_recipe_history) | Historique des correspondances Ventes ↔ fiches : association telle qu'elle était jusqu'au `valid_until` inclus, avant un changement appliqué « à partir de » la date suivante. | 9 | RLS par organisation |
 | [sales_product_recipes](#t-sales_product_recipes) | Correspondance produit vendu (libellé caisse normalisé) → fiche technique (FIN-STOCK-004, ADR-088). | 11 | RLS par organisation |
@@ -6505,6 +6588,38 @@ Index : `sales_import_profiles_created_by_fkx` `btree (created_by)` ; `sales_imp
 
 Contrôles : `sales_import_profiles_name_ck` `CHECK (((length(name) >= 1) AND (length(name) <= 80)))`.
 
+<a id="t-sales_month_history"></a>
+
+### sales_month_history
+
+Historique mensuel des ventes (v0.657.0) : totaux du mois lus dans les exports Excel « Synthèse » du back-office Cashpad (CA, tickets, couverts ; TVA par taux ; ventes par catégorie et par produit ; encaissé par moyen…
+
+| Colonne | Type | Vide permis | Défaut | Classe |
+|---|---|---|---|---|
+| `id` | uuid | non | `gen_random_uuid()` |  |
+| `organization_id` | uuid | non |  |  |
+| `establishment_id` | uuid | non |  |  |
+| `month` | date | non |  |  |
+| `kind` | text | non |  |  |
+| `category` | text | non | `''::text` |  |
+| `label` | text | non | `''::text` |  |
+| `quantity` | numeric(19,4) | oui |  |  |
+| `amount_ht` | numeric(19,4) | oui |  |  |
+| `vat` | numeric(19,4) | oui |  |  |
+| `amount_ttc` | numeric(19,4) | oui |  |  |
+| `tickets` | integer | oui |  |  |
+| `covers` | integer | oui |  |  |
+| `source` | text | non | `'cashpad_synthese'::text` |  |
+| `file_name` | text | non |  |  |
+| `imported_by` | uuid | oui |  |  |
+| `imported_at` | timestamptz | non | `now()` |  |
+
+Clés étrangères : `establishment_id` → establishments(id), suppression en cascade ; `imported_by` → users(id), suppression mise à vide ; `organization_id` → organizations(id), suppression en cascade.
+
+Index : `sales_month_history_imported_by_idx` `btree (imported_by)` ; `sales_month_history_org_idx` `btree (organization_id, month)` ; `sales_month_history_pkey` (clé primaire) `btree (id)` ; `sales_month_history_uq` (unique) `btree (establishment_id, month, kind, category, label)`.
+
+Contrôles : `sales_month_history_kind_ck` `CHECK ((kind = ANY (ARRAY['total'::text, 'vat'::text, 'category'::text, 'product'::text, 'payment'::text])))` ; `sales_month_history_month_ck` `CHECK ((EXTRACT(day FROM month) = (1)::numeric))`.
+
 <a id="t-sales_payments"></a>
 
 ### sales_payments
@@ -6758,7 +6873,7 @@ Réservations, clients, avis, réseaux, affichage, carte.
 | [loyalty_programs](#t-loyalty_programs) | Programme de fidélité d'un établissement (v0.109) : une récompense toutes les N visites honorées (réservations « arrivée » ou « terminée » à partir de la date de départ). | 11 | RLS par organisation |
 | [loyalty_wallet_registrations](#t-loyalty_wallet_registrations) | Téléphones où une carte de fidélité est dans Apple Wallet (service web Apple, audit Marketing MK-08, v0.584) : identifiant de la bibliothèque Wallet de l'appareil et jeton de notification, pour prévenir l'appareil à c… | 7 | RLS par organisation |
 | [marketing_campaigns](#t-marketing_campaigns) | Campagnes e-mail (lot marketing, étape 1) : envoyées uniquement aux clients ayant donné leur accord e-mail. | 14 | RLS par organisation |
-| [marketing_files](#t-marketing_files) | Mes fichiers (Marketing, v0.523) : menus, affiches et visuels d'événement finis (faits ailleurs, par exemple sur Canva), rangés pour être retrouvés et réimprimés. | 17 | RLS par organisation |
+| [marketing_files](#t-marketing_files) | Mes fichiers (Marketing, v0.523) : menus, affiches et visuels d'événement finis (faits ailleurs), rangés pour être retrouvés et réimprimés. | 17 | RLS par organisation |
 | [media_assets](#t-media_assets) | Photo de la médiathèque : plats, salle, équipe, ambiance. | 17 | RLS par organisation |
 | [partner_booking_imports](#t-partner_booking_imports) | Lectures des réservations des plateformes (TheFork, OpenTable, Réserver avec Google) : compteurs seulement, aucune donnée client. | 14 | RLS par organisation |
 | [quotes](#t-quotes) | Devis (lot 8, étape 1) : privatisations, groupes, séminaires, traiteur. | 40 | RLS par organisation |
@@ -7432,7 +7547,7 @@ Contrôles : `marketing_campaigns_status_ck` `CHECK ((status = ANY (ARRAY['broui
 
 ### marketing_files
 
-Mes fichiers (Marketing, v0.523) : menus, affiches et visuels d'événement finis (faits ailleurs, par exemple sur Canva), rangés pour être retrouvés et réimprimés.
+Mes fichiers (Marketing, v0.523) : menus, affiches et visuels d'événement finis (faits ailleurs), rangés pour être retrouvés et réimprimés.
 
 | Colonne | Type | Vide permis | Défaut | Classe |
 |---|---|---|---|---|

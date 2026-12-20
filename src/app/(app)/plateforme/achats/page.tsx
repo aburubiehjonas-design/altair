@@ -9,8 +9,7 @@ import { PURCHASE_UNITS } from "@/lib/services/purchasing/purchases";
 import { D } from "@/lib/finance";
 import { ActionForm } from "@/components/ui/action-form";
 import { PRODUCT_VAT_OPTIONS, vatLabel, vatOptionValue } from "@/lib/purchasing/product-vat";
-import { Badge, Card, CardTitle, EmptyState, Input, Label, PageHeader, Select } from "@/components/ui/primitives";
-import { PlatformTabs } from "../tabs";
+import { Badge, Card, CardTitle, EmptyState, Input, Label, Select } from "@/components/ui/primitives";
 import { SuppliersView } from "./suppliers-view";
 import { OfferEditor } from "./offer-editor";
 import { FamilySelect } from "@/components/ui/family-select";
@@ -302,8 +301,6 @@ export default async function PlatformPurchasingPage({
   );
   return (
     <>
-      <PageHeader title="Administration ALTAIR" />
-      <PlatformTabs active="achats" />
       <p className="mb-5 max-w-3xl text-sm text-muted">
         La base de départ de chaque nouvel abonné Achats : produits, fournisseurs et prix. Un ajout arrive chez tous les
         abonnés ; une modification aussi, tant que le restaurant n&apos;a pas changé ce champ ou ce prix ; une
