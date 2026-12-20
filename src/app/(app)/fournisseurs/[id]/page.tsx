@@ -27,7 +27,7 @@ import { SupplierForm } from "../supplier-form";
 import { supplierRatings } from "@/lib/services/purchasing/supplier-rating";
 import { SupplierScoreDetail } from "@/components/purchases/supplier-score";
 import { todayParis } from "@/lib/web/scope";
-import { archiveSupplierAction, archiveSupplierOffersAction } from "../../achats/actions";
+import { archiveSupplierAction, archiveSupplierOffersAction, deleteProductAction } from "../../achats/actions";
 import { ActionForm } from "@/components/ui/action-form";
 import { suppliersWithLogo } from "@/lib/services/purchasing/supplier-directory";
 import { SupplierAvatar } from "@/components/purchasing/supplier-avatar";
@@ -311,6 +311,7 @@ export default async function SupplierPage({
                     <th className="text-right">Contenu</th>
                     <th className="text-right">Prix normalisé</th>
                     <th>Date</th>
+                    {canManage && <th className="sr-only">Actions</th>}
                   </tr>
                 </thead>
                 <tbody>
@@ -337,6 +338,18 @@ export default async function SupplierPage({
                           )}
                         </td>
                         <td className="num text-xs">{offer.priceDate ? day(offer.priceDate) : "—"}</td>
+                        {canManage && (
+                          <td className="text-right" data-supplier-product-delete>
+                            <ActionForm
+                              action={deleteProductAction}
+                              submit="Supprimer"
+                              hidden={{ itemId: offer.itemId }}
+                              buttonClass="text-xs font-medium text-danger hover:underline"
+                              confirm={`Supprimer le produit « ${itemName} » chez tous les fournisseurs ? Il disparaît des mercuriales et de Commandes ; commandes, factures et historique des prix restent intacts, et il se réactive depuis sa fiche produit.`}
+                              className="space-y-0"
+                            />
+                          </td>
+                        )}
                       </tr>
                     );
                   })}

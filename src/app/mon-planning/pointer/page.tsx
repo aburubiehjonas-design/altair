@@ -9,7 +9,7 @@ export const dynamic = "force-dynamic";
 
 /**
  * Mon espace › Pointer (audit RH RHP-07, v0.598) : pointage au téléphone et QR code de la borne, dans l'application salarié.
- * v0.676 : sans pointage au téléphone activé et sans lien de QR code (?b=…&t=…), plus d'impasse « pas activé ici » :
+ * v0.679 : sans pointage au téléphone activé et sans lien de QR code (?b=…&t=…), plus d'impasse « pas activé ici » :
  * retour au planning (l'onglet est aussi masqué).
  */
 export default async function MySpacePunch({

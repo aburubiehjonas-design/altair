@@ -23,6 +23,7 @@ import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { myEmployee } from "@/lib/services/team/employee-space";
 import { DomainError } from "@/lib/errors";
+import { isCalendarDay } from "@/lib/format/date-heure";
 
 export class LeaveError extends DomainError {}
 const isUuid = (v: string) => z.string().uuid().safeParse(v).success;
@@ -355,7 +356,10 @@ export async function saveLeaveSettings(
 export const leaveAdjustmentSchema = z.object({
   employeeId: z.string().uuid("Salarié invalide"),
   counter: z.enum(ADJUSTMENT_COUNTERS.map((c) => c.code) as [string, ...string[]], { message: "Compteur invalide" }),
-  effectiveDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Date invalide"),
+  effectiveDate: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/, "Date invalide")
+    .refine(isCalendarDay, "Date invalide"),
   amount: z
     .string()
     .trim()

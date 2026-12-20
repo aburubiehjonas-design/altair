@@ -6,7 +6,12 @@ import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { listSuppliers, priceHistory, PURCHASE_UNITS } from "@/lib/services/purchasing/purchases";
 import { organizationPriceRises } from "@/lib/services/purchasing/price-rises";
-import { offerComparison, offerPriceHistory } from "@/lib/services/purchasing/supplier-offers";
+import {
+  offerComparison,
+  offerPriceHistory,
+  PRICE_KIND_LABELS,
+  type PriceKind,
+} from "@/lib/services/purchasing/supplier-offers";
 import { D, fmtThreshold, formatQuantity, formatUnitPrice } from "@/lib/finance";
 import { todayParis } from "@/lib/web/scope";
 import {
@@ -269,7 +274,13 @@ export default async function ItemPricePage({ params }: { params: Promise<{ item
                                   <li key={p.id}>
                                     {day(p.effectiveDate)} : {formatUnitPrice(p.priceHt)} /{" "}
                                     {formatQuantity(p.contentQuantity)} {p.contentUnit}{" "}
-                                    <span className="text-muted">({SOURCE[p.source] ?? p.source})</span>
+                                    <span className="text-muted">
+                                      ({SOURCE[p.source] ?? p.source}
+                                      {p.priceKind
+                                        ? ` · ${PRICE_KIND_LABELS[p.priceKind as PriceKind] ?? p.priceKind}`
+                                        : ""}
+                                      {p.reason ? ` · ${p.reason}` : ""})
+                                    </span>
                                     {pct && !pct.isZero() && (
                                       <span className={pct.gt(0) ? "ml-1 text-danger" : "ml-1 text-success"}>
                                         {pct.gt(0) ? "+" : "−"}

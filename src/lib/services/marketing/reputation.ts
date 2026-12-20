@@ -55,6 +55,7 @@ import {
 import { requireEstablishment, resolveEstablishmentScope } from "@/lib/services/core/scope";
 import { establishmentConnection, googleReviewUri } from "@/lib/services/marketing/google-connection";
 import { DomainError } from "@/lib/errors";
+import { isCalendarDay } from "@/lib/format/date-heure";
 
 export class ReviewError extends DomainError {}
 const V = schema.reviews;
@@ -74,7 +75,10 @@ export const reviewSchema = z.object({
   source: z.enum(REVIEW_SOURCES.map((s) => s.code) as [ReviewSource, ...ReviewSource[]], {
     message: "Plateforme invalide",
   }),
-  reviewedOn: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Date invalide"),
+  reviewedOn: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/, "Date invalide")
+    .refine(isCalendarDay, "Date invalide"),
   rating: z
     .union([z.number(), z.string()])
     .transform((v) => Number(v))

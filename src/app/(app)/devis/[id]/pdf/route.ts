@@ -1,7 +1,7 @@
 import { routeSession } from "@/lib/auth/session";
 import { logGeneratedDownload } from "@/lib/services/core/file-downloads";
 import { requestIp } from "@/lib/web/request-ip";
-import { hasPermission } from "@/lib/auth/permissions";
+import { PermissionDeniedError, hasPermission } from "@/lib/auth/permissions";
 import { QuoteError, quotePdf } from "@/lib/services/finance/quotes";
 
 export async function GET(req: Request, { params }: { params: Promise<{ id: string }> }) {
@@ -30,6 +30,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
     });
   } catch (e) {
     if (e instanceof QuoteError) return new Response("Devis introuvable", { status: 404 });
+    if (e instanceof PermissionDeniedError) return new Response("Accès refusé à cet établissement", { status: 403 });
     throw e;
   }
 }

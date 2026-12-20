@@ -1,0 +1,17 @@
+ALTER TABLE "purchase_control_settings" DROP CONSTRAINT "purchase_control_settings_ck";--> statement-breakpoint
+ALTER TABLE "purchase_control_settings" ADD COLUMN "price_tolerance_pct" numeric(5, 2);--> statement-breakpoint
+ALTER TABLE "purchase_control_settings" ADD COLUMN "require_customer_ref" boolean;--> statement-breakpoint
+ALTER TABLE "supplier_offer_prices" ADD COLUMN "price_kind" text;--> statement-breakpoint
+ALTER TABLE "supplier_offer_prices" ADD COLUMN "reason" text;--> statement-breakpoint
+ALTER TABLE "purchase_control_settings" ADD CONSTRAINT "purchase_control_settings_ck" CHECK (("purchase_control_settings"."rise_threshold_pct" IS NULL OR ("purchase_control_settings"."rise_threshold_pct" > 0 AND "purchase_control_settings"."rise_threshold_pct" <= 100)) AND ("purchase_control_settings"."rise_window_days" IS NULL OR "purchase_control_settings"."rise_window_days" BETWEEN 7 AND 365) AND ("purchase_control_settings"."reception_tolerance_pct" IS NULL OR ("purchase_control_settings"."reception_tolerance_pct" >= 0 AND "purchase_control_settings"."reception_tolerance_pct" <= 50)) AND ("purchase_control_settings"."price_tolerance_pct" IS NULL OR ("purchase_control_settings"."price_tolerance_pct" >= 0 AND "purchase_control_settings"."price_tolerance_pct" <= 20)));--> statement-breakpoint
+ALTER TABLE "supplier_offer_prices" ADD CONSTRAINT "supplier_offer_prices_kind_ck" CHECK ("supplier_offer_prices"."price_kind" IS NULL OR "supplier_offer_prices"."price_kind" IN ('tarif', 'promotion', 'negocie', 'correction'));--> statement-breakpoint
+ALTER TABLE "platform_catalog_items" DROP CONSTRAINT "platform_catalog_items_unit_ck";--> statement-breakpoint
+ALTER TABLE "platform_catalog_offers" DROP CONSTRAINT "platform_catalog_offers_content_unit_ck";--> statement-breakpoint
+ALTER TABLE "price_request_lines" DROP CONSTRAINT "price_request_lines_unit_ck";--> statement-breakpoint
+ALTER TABLE "purchase_items" DROP CONSTRAINT "purchase_items_unit_ck";--> statement-breakpoint
+ALTER TABLE "supplier_offer_prices" DROP CONSTRAINT "supplier_offer_prices_content_unit_ck";--> statement-breakpoint
+ALTER TABLE "platform_catalog_items" ADD CONSTRAINT "platform_catalog_items_unit_ck" CHECK ("platform_catalog_items"."unit" IN ('kg', 'g', 'L', 'cl', 'pièce', 'botte', 'carton', 'caisse', 'pack', 'colis', 'bouteille', 'fût', 'BIB', 'sachet', 'lot', 'heure', 'forfait'));--> statement-breakpoint
+ALTER TABLE "platform_catalog_offers" ADD CONSTRAINT "platform_catalog_offers_content_unit_ck" CHECK ("platform_catalog_offers"."content_unit" IN ('kg', 'g', 'L', 'cl', 'pièce', 'botte', 'carton', 'caisse', 'pack', 'colis', 'bouteille', 'fût', 'BIB', 'sachet', 'lot', 'heure', 'forfait'));--> statement-breakpoint
+ALTER TABLE "price_request_lines" ADD CONSTRAINT "price_request_lines_unit_ck" CHECK ("price_request_lines"."unit" IN ('kg', 'g', 'L', 'cl', 'pièce', 'botte', 'carton', 'caisse', 'pack', 'colis', 'bouteille', 'fût', 'BIB', 'sachet', 'lot', 'heure', 'forfait'));--> statement-breakpoint
+ALTER TABLE "purchase_items" ADD CONSTRAINT "purchase_items_unit_ck" CHECK ("purchase_items"."unit" IN ('kg', 'g', 'L', 'cl', 'pièce', 'botte', 'carton', 'caisse', 'pack', 'colis', 'bouteille', 'fût', 'BIB', 'sachet', 'lot', 'heure', 'forfait'));--> statement-breakpoint
+ALTER TABLE "supplier_offer_prices" ADD CONSTRAINT "supplier_offer_prices_content_unit_ck" CHECK ("supplier_offer_prices"."content_unit" IN ('kg', 'g', 'L', 'cl', 'pièce', 'botte', 'carton', 'caisse', 'pack', 'colis', 'bouteille', 'fût', 'BIB', 'sachet', 'lot', 'heure', 'forfait'));

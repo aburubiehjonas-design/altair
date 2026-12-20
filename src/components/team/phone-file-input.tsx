@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { Camera, FileCheck2 } from "lucide-react";
 
 /**
- * Choix d'un fichier dans Mon espace (v0.676 : Mon transport, Envoyer un document) : une grande zone à toucher au lieu du
+ * Choix d'un fichier dans Mon espace (v0.679 : Mon transport, Envoyer un document) : une grande zone à toucher au lieu du
  * bouton natif du téléphone, avec le nom du fichier choisi. Le champ reste un vrai `<input type="file">` du formulaire.
  */
 export function PhoneFileInput({

@@ -12,6 +12,7 @@ import { myCounters } from "@/lib/services/team/my-counters";
 import { daysLabel } from "@/lib/team/planning-notices";
 import { fmtDays, isNegative } from "@/lib/team/leave";
 import { signedHours } from "./heures/format";
+import { isCalendarDay } from "@/lib/format/date-heure";
 
 const PART: Record<string, string> = { matin: " (matin)", apres_midi: " (après-midi)", journee: "" };
 const navBtn =
@@ -29,7 +30,7 @@ export default async function MyPlanningApp({
   const s = await requirePage("self.view");
   const sp = await searchParams;
   const today = todayParis();
-  const date = sp.date && /^\d{4}-\d{2}-\d{2}$/.test(sp.date) ? sp.date : today;
+  const date = sp.date && isCalendarDay(sp.date) ? sp.date : today;
   const me = await myEmployee(s.ctx);
   if (!me) {
     return (
@@ -61,7 +62,7 @@ export default async function MyPlanningApp({
     // Audit RH R-15 : rien de publié ce mois → heures du contrat plutôt que « 0 h ».
     const pending = m.total === 0 && m.unpublished > 0 && m.contractMonth !== null;
     tiles.push({
-      // v0.676 : le mois en titre (« Heures décembre » était coupé sur iPhone), « heures » passe dessous.
+      // v0.679 : le mois en titre (« Heures décembre » était coupé sur iPhone), « heures » passe dessous.
       label: (() => {
         const mo = m.label.split(" ")[0] ?? "";
         return mo.charAt(0).toUpperCase() + mo.slice(1);
@@ -172,7 +173,7 @@ export default async function MyPlanningApp({
               const abs = w.absences.filter((a) => a.date === d);
               const isToday = d === today;
               const off = !shifts.length && !abs.length;
-              // v0.676 (« sans scroller ») : un jour sans shift tient sur une ligne fine, la semaine entière tient à l'écran.
+              // v0.679 (« sans scroller ») : un jour sans shift tient sur une ligne fine, la semaine entière tient à l'écran.
               const slim = !shifts.length && !w.notes[d];
               return (
                 <li
@@ -232,7 +233,7 @@ export default async function MyPlanningApp({
                     ))}
                     {shifts.map((x) => (
                       <div key={x.id}>
-                        {/* v0.676 : horaire, poste et durée sur une ligne (2 shifts par jour tiennent sans défiler). */}
+                        {/* v0.679 : horaire, poste et durée sur une ligne (2 shifts par jour tiennent sans défiler). */}
                         <p className="flex flex-wrap items-center gap-x-2 gap-y-0.5 leading-snug">
                           <span className="num text-body font-bold text-fg md:text-sm">
                             {x.startTime} – {x.endTime}

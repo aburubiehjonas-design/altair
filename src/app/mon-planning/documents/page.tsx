@@ -186,7 +186,7 @@ export default async function MyDocuments() {
       />
       {postings.length > 0 && (
         // v0.394 : affichage obligatoire, lisible aussi sur le téléphone du salarié.
-        // v0.676 : la liste (une dizaine de textes) s'ouvre d'un toucher, pour ne pas allonger la page.
+        // v0.679 : la liste (une dizaine de textes) s'ouvre d'un toucher, pour ne pas allonger la page.
         <details
           className="group mb-4 rounded-2xl border border-border bg-surface px-4 py-3 shadow-xs"
           data-my-postings

@@ -23,6 +23,7 @@ import {
 } from "@/lib/group/intercompany";
 import { writeAudit } from "@/lib/services/core/audit";
 import { DomainError } from "@/lib/errors";
+import { isCalendarDay } from "@/lib/format/date-heure";
 
 export class IntercompanyError extends DomainError {}
 const isUuid = (v: string) => z.string().uuid().safeParse(v).success;
@@ -56,7 +57,10 @@ export const flowSchema = z
     payeeCompanyId: z.string().uuid("Société bénéficiaire obligatoire"),
     kind: z.string().refine(isFlowKind, "Nature du flux obligatoire"),
     label: z.string().trim().min(2, "Libellé obligatoire").max(200),
-    flowDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Date invalide"),
+    flowDate: z
+      .string()
+      .regex(/^\d{4}-\d{2}-\d{2}$/, "Date invalide")
+      .refine(isCalendarDay, "Date invalide"),
     amountHt: amount("Montant"),
     vatAmount: z
       .string()

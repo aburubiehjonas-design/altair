@@ -3,7 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { CalendarPlus, Copy, FileDown, Pencil } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
-import { hasPermission } from "@/lib/auth/permissions";
+import { hasPermission, PermissionDeniedError } from "@/lib/auth/permissions";
 import { Money, formatEUR } from "@/lib/finance";
 import { eventKindLabel, quoteStatusLabel } from "@/lib/quotes/rules";
 import { QuoteError, getQuote } from "@/lib/services/finance/quotes";
@@ -37,7 +37,7 @@ export default async function QuotePage({ params }: { params: Promise<{ id: stri
   const { id } = await params;
   const today = todayParis();
   const q = await getQuote(s.ctx, id, today).catch((e) => {
-    if (e instanceof QuoteError) notFound();
+    if (e instanceof QuoteError || e instanceof PermissionDeniedError) notFound();
     throw e;
   });
   const manage = hasPermission(s.ctx, "quotes.manage");

@@ -29,6 +29,9 @@ export interface PurchaseControlRow {
   riseThresholdPct: string | null;
   riseWindowDays: number | null;
   receptionTolerancePct: string | null;
+  /** Audit Achats du 20/12/2026, lot 2 (absents des anciennes lignes = hériter). */
+  priceTolerancePct?: string | null;
+  requireCustomerRef?: boolean | null;
 }
 
 export interface PurchaseControl {
@@ -38,7 +41,17 @@ export interface PurchaseControl {
   riseWindowDays: number;
   /** Tolérance de réception en % ; null = tolérance 0 (tout écart est signalé, aucune valeur inventée). */
   receptionTolerancePct: string | null;
-  origin: { riseThresholdPct: ControlOrigin; riseWindowDays: ControlOrigin; receptionTolerancePct: ControlOrigin };
+  /** Tolérance d'écart de prix en % ; null = 0 (tout écart de prix est signalé). */
+  priceTolerancePct: string | null;
+  /** Envoi bloqué sans numéro client chez le fournisseur ; false par défaut (simple avertissement). */
+  requireCustomerRef: boolean;
+  origin: {
+    riseThresholdPct: ControlOrigin;
+    riseWindowDays: ControlOrigin;
+    receptionTolerancePct: ControlOrigin;
+    priceTolerancePct: ControlOrigin;
+    requireCustomerRef: ControlOrigin;
+  };
 }
 
 const clean = (v: string | null | undefined) =>
@@ -78,11 +91,26 @@ export function resolvePurchaseControl(
     null,
     "defaut",
   );
+  const [ptol, ptolO] = pick<string | null>(
+    clean(est?.priceTolerancePct),
+    clean(org?.priceTolerancePct),
+    null,
+    "defaut",
+  );
+  const [ref, refO] = pick<boolean>(est?.requireCustomerRef, org?.requireCustomerRef, false, "defaut");
   return {
     riseThresholdPct: pct,
     riseWindowDays: days,
     receptionTolerancePct: tol,
-    origin: { riseThresholdPct: pctO, riseWindowDays: daysO, receptionTolerancePct: tolO },
+    priceTolerancePct: ptol,
+    requireCustomerRef: ref,
+    origin: {
+      riseThresholdPct: pctO,
+      riseWindowDays: daysO,
+      receptionTolerancePct: tolO,
+      priceTolerancePct: ptolO,
+      requireCustomerRef: refO,
+    },
   };
 }
 

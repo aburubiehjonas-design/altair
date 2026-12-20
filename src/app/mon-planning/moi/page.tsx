@@ -33,7 +33,7 @@ export default async function MyProfilePage() {
   const p = await myProfile(s.ctx);
   const other = otherToolsHref(s.ctx);
   const password = (
-    // v0.676 (« moins de texte ») : le formulaire s'ouvre d'un toucher, au lieu de trois champs vides toujours affichés.
+    // v0.679 (« moins de texte ») : le formulaire s'ouvre d'un toucher, au lieu de trois champs vides toujours affichés.
     <details className={`${card} group`} id="mot-de-passe" data-password>
       <summary className="flex cursor-pointer list-none items-center justify-between text-body font-bold text-fg">
         Mot de passe
@@ -162,7 +162,7 @@ export default async function MyProfilePage() {
 
         <section className={card}>
           <h2 className="mb-1 text-body font-bold text-fg">Coordonnées</h2>
-          {/* v0.676 : les coordonnées se lisent d'abord ; le formulaire s'ouvre avec « Modifier ». */}
+          {/* v0.679 : les coordonnées se lisent d'abord ; le formulaire s'ouvre avec « Modifier ». */}
           <dl className="divide-y divide-border">
             <Row label="E-mail">{e.email}</Row>
             <Row label="Téléphone">{e.phone ? formatPhone(e.phone) : null}</Row>

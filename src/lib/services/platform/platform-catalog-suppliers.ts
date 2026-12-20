@@ -34,6 +34,7 @@ import {
 } from "@/lib/services/platform/platform-catalog-common";
 import { writeAudit } from "@/lib/services/core/audit";
 import { resolveFamily } from "@/lib/purchasing/families";
+import { isCalendarDay } from "@/lib/format/date-heure";
 
 const S = () => schema.platformCatalogSuppliers;
 const O = () => schema.platformCatalogOffers;
@@ -247,6 +248,7 @@ export const catalogOfferSchema = z
     priceDate: z
       .string()
       .regex(/^\d{4}-\d{2}-\d{2}$/)
+      .refine(isCalendarDay, "Date invalide")
       .optional()
       .nullable()
       .transform((v) => v || null),

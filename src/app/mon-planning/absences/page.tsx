@@ -130,7 +130,7 @@ export default async function MyAbsences() {
                   ))}
                 </Select>
               </div>
-              {/* v0.676 : min-w-0, sinon le champ date d'iOS sort de l'écran. */}
+              {/* v0.679 : min-w-0, sinon le champ date d'iOS sort de l'écran. */}
               <div className="min-w-0">
                 <Label htmlFor="ab-start" required>
                   Du

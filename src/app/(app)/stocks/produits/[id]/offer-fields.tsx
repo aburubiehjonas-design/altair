@@ -194,6 +194,22 @@ export function OfferFields({
           <input type="hidden" name="contentUnit" value={unit} />
         </>
       )}
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <div>
+          <Label htmlFor={id("kind")}>Nature du prix</Label>
+          <Select id={id("kind")} name="priceKind" defaultValue="">
+            <option value="">Non précisée</option>
+            <option value="tarif">Tarif</option>
+            <option value="promotion">Promotion</option>
+            <option value="negocie">Prix négocié</option>
+            <option value="correction">Correction</option>
+          </Select>
+        </div>
+        <div className="sm:col-span-1 lg:col-span-3">
+          <Label htmlFor={id("reason")}>Motif du changement</Label>
+          <Input id={id("reason")} name="priceReason" maxLength={200} placeholder="ex. hausse tarif janvier" />
+        </div>
+      </div>
       <p className="text-meta text-muted" data-offer-preview>
         {preview ?? (n ? "" : `Sans conditionnement, le produit se commande à l'unité (${unitWord}).`)}
         {preview && <> · c&apos;est ce prix qui part dans le panier et le bon de commande.</>}

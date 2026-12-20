@@ -38,14 +38,14 @@ export default async function MyPlanningAppLayout({ children }: { children: Reac
   const ctx = s?.ctx && !s.tablet ? s.ctx : null;
   const self = !!ctx && hasPermission(ctx, "self.view");
   const other = ctx ? otherToolsHref(ctx) : null;
-  // v0.676 (« plus rapide ») : les quatre lectures du cadre partent ensemble au lieu de l'une après l'autre.
+  // v0.679 (« plus rapide ») : les quatre lectures du cadre partent ensemble au lieu de l'une après l'autre.
   const [toSign, showPointer, hdrs, ownPassword] = await Promise.all([
     self
       ? mySignatures(ctx)
           .catch(logged("mon-planning", []))
           .then((xs) => xs.filter((x) => x.status === "en_attente" && x.expiresAt > new Date()).length)
       : 0,
-    // v0.676 (Jonas, 20/12 : « si pas activé pointer avec téléphone enlever la case ») : l'onglet « Pointer » n'apparaît que
+    // v0.679 (Jonas, 20/12 : « si pas activé pointer avec téléphone enlever la case ») : l'onglet « Pointer » n'apparaît que
     // si le pointage au téléphone est activé. Le QR code de la borne ouvre toujours /mon-planning/pointer avec son lien.
     self
       ? myPhoneClock(ctx).then(
