@@ -2,10 +2,12 @@
  * ALTAÏR PDF (v0.664) : règles pures du moteur documentaire (sans programme externe). Les outils eux-mêmes sont testés
  * sur les vrais moteurs dans tests/pdf-engine/ (`pnpm test:pdf`, tâche CI « moteur PDF »).
  */
-import { readFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import fontkit from "@pdf-lib/fontkit";
 import { zipSync } from "fflate";
-import { PDFDocument, StandardFonts } from "pdf-lib";
+import { PDFDocument, StandardFonts, degrees } from "pdf-lib";
 import { describe, expect, it } from "vitest";
 import { TOOLS, TOOL_CATEGORIES, searchTools, toolById } from "@/lib/pdf-engine/catalog";
 import { lineDiff } from "@/lib/pdf-engine/diff";
@@ -25,7 +27,8 @@ import { inkRatio, qcVerdict, samplePages } from "@/lib/pdf-engine/qc";
 import { signatureVerdict, type SignatureCheck } from "@/lib/pdf-engine/signature-verdict";
 import { isImageFormat, sniffFormat } from "@/lib/pdf-engine/sniff";
 import { frBytes } from "@/lib/pdf-engine/limits";
-import { parseBbox, parseTesseractTsv, redactionHits } from "@/lib/pdf-engine/tools";
+import { applyEdits, parseBbox, parseTesseractTsv, redactionHits } from "@/lib/pdf-engine/tools";
+import type { PreparedPdf } from "@/lib/pdf-engine/prepare";
 import { EDIT_LIMITS, parseEdits, shownSize, toPdfPoint } from "@/lib/pdf-engine/annotate";
 import { contentChecks, csvSeparator, detectOffice, isPlainText } from "@/lib/pdf-engine/office";
 import {
@@ -570,6 +573,67 @@ ${mid}
     expect(alignShift("g", 100, 140)).toBe(0);
     expect(alignShift("c", 100, 140)).toBe(-20);
     expect(alignShift("d", 100, 80)).toBe(20);
+  });
+  it("lettre absente du PDF : police de remplacement, lettres en cause nommées", async () => {
+    const doc = await PDFDocument.create();
+    doc.registerFontkit(fontkit);
+    const sub = await doc.embedFont(readFileSync("public/fonts/affichage/ardoise-bold.ttf"), { subset: true });
+    doc.addPage([300, 300]).drawText("Prix 12,50", { x: 20, y: 200, size: 12, font: sub });
+    const fonts = docFonts(await PDFDocument.load(await doc.save()));
+    const name = fonts[0]!.name;
+    const v = await fontVerdict("/tmp", fonts, name, "Prix 12,50", "Prix 13,50");
+    expect(v.verdict.mode).not.toBe("meme");
+    expect(v.verdict).toMatchObject({ manquantes: ["3"] });
+    expect(v.fallback!.file).toMatch(/\.(ttf|otf)$/);
+    const inconnue = await fontVerdict("/tmp", fonts, "XYZABC+Inconnue-BoldItalic", "a", "ab");
+    expect(inconnue.font).toBeNull();
+    expect(inconnue.verdict).toMatchObject({ mode: expect.stringMatching(/famille|proche/), manquantes: ["a", "b"] });
+  });
+  it("pose texte, surlignage, dessin, cadre et masque dans une copie (l'original reste intact)", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "pdf-ajouts-"));
+    try {
+      const doc = await PDFDocument.create();
+      doc.addPage([400, 300]);
+      const rot = doc.addPage([300, 400]);
+      rot.setRotation(degrees(90));
+      const src = join(dir, "a.pdf");
+      const bytes = await doc.save();
+      writeFileSync(src, bytes);
+      const p = { name: "a.pdf", path: src } as PreparedPdf;
+      const edits = parseEdits(
+        JSON.stringify([
+          { t: "texte", p: 1, x: 0.1, y: 0.1, s: 12, c: "bleu", v: "Bonjour\nligne 2" },
+          { t: "surligner", p: 1, x: 0.1, y: 0.3, w: 0.5, h: 0.05, c: "jaune" },
+          {
+            t: "dessin",
+            p: 2,
+            c: "rouge",
+            e: 1.5,
+            pts: [
+              [
+                [0.1, 0.1],
+                [0.2, 0.2],
+                [0.3, 0.1],
+              ],
+              [[0.5, 0.5]],
+            ],
+          },
+          { t: "forme", p: 2, x: 0.2, y: 0.2, w: 0.3, h: 0.3, c: "vert", e: 2 },
+          { t: "masquer", p: 1, x: 0.6, y: 0.6, w: 0.2, h: 0.1 },
+        ]),
+        2,
+      );
+      const { out, fontNotes } = await applyEdits(dir, p, edits);
+      expect(fontNotes).toEqual([]);
+      const got = await PDFDocument.load(readFileSync(out));
+      expect(got.getPageCount()).toBe(2);
+      expect(readFileSync(out).length).toBeGreaterThan(bytes.length);
+      expect(readFileSync(src)).toEqual(Buffer.from(bytes));
+      const bad = parseEdits(JSON.stringify([{ t: "texte", p: 1, x: 0.1, y: 0.1, s: 12, c: "noir", v: "漢字" }]), 2);
+      await expect(applyEdits(dir, p, bad)).rejects.toThrow(/caractère/);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
   it("une ligne corrigée est vérifiée comme les autres ajouts (couleur, police, cadre)", () => {
     const ok = {

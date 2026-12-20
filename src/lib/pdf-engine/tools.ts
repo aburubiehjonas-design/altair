@@ -436,7 +436,7 @@ async function modifier(dir: string, inputs: InputFile[], o: Opts): Promise<Tool
  * Pose les ajouts dans une copie du PDF (commun à l'outil et à l'aperçu exact) ; renvoie le fichier et les polices
  * de remplacement utilisées.
  */
-async function applyEdits(dir: string, p: PreparedPdf, edits: Edit[]): Promise<{ out: string; fontNotes: string[] }> {
+export async function applyEdits(dir: string, p: PreparedPdf, edits: Edit[]): Promise<{ out: string; fontNotes: string[] }> {
   const replaced = edits.filter((e): e is Extract<Edit, { t: "remplacer" }> => e.t === "remplacer");
   // Fond exact des pages, sans aucun texte : posé sous chaque ligne réécrite (jamais de rectangle blanc).
   const background = replaced.length ? await PDFDocument.load(await textFreeCopy(dir, p.path)) : null;
