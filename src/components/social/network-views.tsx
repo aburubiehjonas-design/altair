@@ -89,7 +89,7 @@ function monday(day: string) {
 }
 
 /** Établissement affiché (un seul à la fois) et sélecteur quand il y en a plusieurs. */
-async function oneEstablishment(s: Session, sp: SP, action: string) {
+export async function oneEstablishment(s: Session, sp: SP, action: string) {
   const scope = await loadScope(s.ctx, sp, { allowAll: false });
   const est = scope.establishments.find((e) => e.id === scope.selection) ?? scope.establishments[0]!;
   const filter =
@@ -107,7 +107,7 @@ async function oneEstablishment(s: Session, sp: SP, action: string) {
 }
 
 /** Bandeau quand rien n'est relié : un seul lien, vers Connexion. */
-function NotLinked({ network, state }: { network: SocialNetwork; state: string }) {
+export function NotLinked({ network, state }: { network: SocialNetwork; state: string }) {
   if (state === "connected") return null;
   return (
     <div className="mb-4" data-meta-awaiting>

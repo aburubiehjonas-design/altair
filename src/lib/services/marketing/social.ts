@@ -707,6 +707,21 @@ async function requireConnection(ctx: AccessContext, establishmentId: string, db
   if (!conn) throw new SocialError("Reliez d'abord Facebook et Instagram (onglet Connexion).");
   return conn;
 }
+/**
+ * Connexion Meta active de l'établissement pour les commentaires et la comparaison (v0.699,
+ * `social-engagement.ts`) : jeton de la page et nom du compte Instagram relié. null = rien de relié.
+ */
+export async function engagementConnection(
+  organizationId: string,
+  establishmentId: string,
+  dbx: DB,
+  fetcher?: MetaFetcher,
+): Promise<{ conn: MetaConnection; igUsername: string | null } | null> {
+  const conn = await activeConnection(organizationId, establishmentId, dbx, fetcher);
+  if (!conn) return null;
+  const row = await metaRow(organizationId, establishmentId, dbx);
+  return { conn, igUsername: (row?.publicConfig as MetaConfig | undefined)?.igUsername ?? null };
+}
 const metaMessage = (e: unknown) => {
   if (e instanceof MetaError) return new SocialError(e.message);
   return e;

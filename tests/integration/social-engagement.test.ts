@@ -1,0 +1,231 @@
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { and, eq } from "drizzle-orm";
+import { createHash } from "node:crypto";
+import { createCompany, createEstablishment } from "@/lib/services/account/structure";
+import { saveMetaConnection } from "@/lib/services/marketing/social";
+import {
+  copyPostToEstablishments,
+  copyTargets,
+  getCompetitorBenchmark,
+  getCompetitors,
+  listRecentComments,
+  replyToPostComment,
+  saveCompetitors,
+} from "@/lib/services/marketing/social-engagement";
+import type { MetaFetcher } from "@/lib/social/meta";
+import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
+import { db, pool, schema } from "@/lib/db/pool";
+import { makeTenant, resetTestDatabase } from "./helpers";
+
+// Données fictives ; transport Meta fictif (ALTAIR_META_TRANSPORT=mock), aucune requête réseau.
+let A: Awaited<ReturnType<typeof makeTenant>>, B: Awaited<ReturnType<typeof makeTenant>>;
+let est: string, est2: string, est3: string, post: string;
+const as = (role: AccessContext["role"]): AccessContext => ({ ...A.ctx, role });
+const NOW = new Date("2026-12-20T10:00:00Z");
+const TOKEN = "EAAB" + "x".repeat(60);
+const P = schema.socialPosts;
+
+async function photo(establishmentId: string | null) {
+  const data = Buffer.from(`jpeg-${establishmentId}-${Math.random()}`);
+  const [m] = await db
+    .insert(schema.mediaAssets)
+    .values({
+      organizationId: A.org.id,
+      establishmentId,
+      title: "Tartare",
+      source: "upload",
+      mime: "image/jpeg",
+      data,
+      size: data.length,
+      sha256: createHash("sha256").update(data).digest("hex"),
+    })
+    .returning({ id: schema.mediaAssets.id });
+  return m!.id;
+}
+
+beforeAll(async () => {
+  await resetTestDatabase();
+  A = await makeTenant("Réseaux 4");
+  B = await makeTenant("Autre");
+  const co = await createCompany(A.ctx, { legalName: "Réseaux SAS" });
+  est = (await createEstablishment(A.ctx, { companyId: co.id, name: "Le Soleil", city: "Paris", postalCode: "75011" }))
+    .id;
+  est2 = (await createEstablishment(A.ctx, { companyId: co.id, name: "La Lune", city: "Paris", postalCode: "75003" }))
+    .id;
+  est3 = (await createEstablishment(A.ctx, { companyId: co.id, name: "L'Étoile", city: "Lyon" })).id;
+  expect(await saveMetaConnection(A.ctx, est, TOKEN, "123456789")).toEqual({ ok: true, error: null });
+  const shared = await photo(null);
+  const [p] = await db
+    .insert(P)
+    .values({
+      organizationId: A.org.id,
+      establishmentId: est,
+      source: "manuel",
+      kind: "post",
+      mediaIds: [shared],
+      networks: ["instagram", "facebook"],
+      caption: "Ce soir au Soleil, tartare maison ! Paris 11e #LeSoleil #bistrot",
+      scheduledAt: new Date("2026-12-18T17:00:00Z"),
+      publishedAt: new Date("2026-12-18T17:00:05Z"),
+      status: "publie",
+      publicToken: "t".repeat(32),
+      external: { instagram: { id: "17900000000001" }, facebook: { id: "123456789_42", permalink: null } },
+    })
+    .returning({ id: P.id });
+  post = p!.id;
+});
+afterAll(async () => {
+  await pool.end();
+});
+
+describe("commentaires (v0.699)", () => {
+  it("lit les commentaires des publications récentes, repère ceux déjà répondus", async () => {
+    const ig = await listRecentComments(A.ctx, est, "instagram", NOW);
+    expect(ig!.error).toBeNull();
+    expect(ig!.posts).toHaveLength(1);
+    expect(ig!.posts[0]!.comments.map((c) => [c.author, c.answered])).toEqual([
+      ["julie.m", false],
+      ["marc_75", true],
+    ]);
+    expect(ig!.toAnswer).toBe(1);
+    const both = await listRecentComments(A.ctx, est, null, NOW);
+    expect(both!.posts.map((p) => p.network)).toEqual(["instagram", "facebook"]);
+    // Rien de relié : null ; publication de plus de 30 jours : ignorée.
+    expect(await listRecentComments(A.ctx, est2, null, NOW)).toBeNull();
+    expect((await listRecentComments(A.ctx, est, null, new Date("2027-02-01T10:00:00Z")))!.posts).toHaveLength(0);
+  });
+
+  it("répond à un commentaire de la publication (personne, audit) ; refuse un commentaire étranger et sans droit", async () => {
+    const ig = (await listRecentComments(A.ctx, est, "instagram", NOW))!.posts[0]!.comments[0]!;
+    const calls: string[] = [];
+    const spy: MetaFetcher = async (url, init) => {
+      calls.push(`${init.method} ${new URL(url).pathname}`);
+      const u = new URL(url);
+      if (init.method === "POST") return { status: 200, text: async () => JSON.stringify({ id: "178199" }) };
+      return {
+        status: 200,
+        text: async () =>
+          JSON.stringify({
+            data: [{ id: ig.id, text: ig.text, username: "julie.m", timestamp: ig.createdAt, path: u.pathname }],
+          }),
+      };
+    };
+    await expect(
+      replyToPostComment(as("viewer"), { postId: post, network: "instagram", commentId: ig.id, message: "Merci !" }),
+    ).rejects.toThrow(PermissionDeniedError);
+    await expect(
+      replyToPostComment(A.ctx, { postId: post, network: "instagram", commentId: "999", message: "Merci" }, db, spy),
+    ).rejects.toThrow(/Commentaire introuvable/);
+    await expect(
+      replyToPostComment(A.ctx, { postId: post, network: "instagram", commentId: ig.id, message: "  " }, db, spy),
+    ).rejects.toThrow(/vide/);
+    await expect(
+      replyToPostComment(B.ctx, { postId: post, network: "instagram", commentId: ig.id, message: "Merci" }),
+    ).rejects.toThrow(/introuvable/);
+    const id = await replyToPostComment(
+      A.ctx,
+      { postId: post, network: "instagram", commentId: ig.id, message: "Oui, ouverts dimanche midi !" },
+      db,
+      spy,
+    );
+    expect(id).toBe("178199");
+    expect(calls.at(-1)).toBe(`POST /v25.0/${ig.id}/replies`);
+    const audit = await db
+      .select()
+      .from(schema.auditLog)
+      .where(and(eq(schema.auditLog.organizationId, A.org.id), eq(schema.auditLog.action, "social.comment_reply")));
+    expect(audit).toHaveLength(1);
+  });
+});
+
+describe("recopier une publication (v0.699)", () => {
+  it("copie à valider dans chaque établissement, texte adapté, jamais deux fois", async () => {
+    expect((await copyTargets(A.ctx, est)).map((t) => t.name).sort()).toEqual(["L'Étoile", "La Lune"]);
+    const r = await copyPostToEstablishments(A.ctx, { postId: post, establishmentIds: [est2, est3] }, NOW);
+    expect(r).toMatchObject({ created: 2, skipped: 0 });
+    // Date passée : demain à la même heure, au plus tôt dans une heure.
+    expect(r.scheduledAt.toISOString()).toBe("2026-12-20T17:00:00.000Z");
+    const copies = await db
+      .select()
+      .from(P)
+      .where(eq(P.sourceKey, `copie:${post}`));
+    expect(copies.every((c) => c.status === "a_valider" && c.approvedBy === null)).toBe(true);
+    const lune = copies.find((c) => c.establishmentId === est2)!;
+    expect(lune.caption).toBe("Ce soir au Soleil, tartare maison ! Paris 3e #LaLune #bistrot");
+    expect(copies.find((c) => c.establishmentId === est3)!.caption).toMatch(/Lyon #LÉtoile/);
+    expect(await copyPostToEstablishments(A.ctx, { postId: post, establishmentIds: [est2] }, NOW)).toMatchObject({
+      created: 0,
+      skipped: 1,
+    });
+  });
+
+  it("refuse une photo propre à l'établissement, un autre compte, sans droit", async () => {
+    const own = await photo(est);
+    const [p] = await db
+      .insert(P)
+      .values({
+        organizationId: A.org.id,
+        establishmentId: est,
+        source: "manuel",
+        kind: "post",
+        mediaIds: [own],
+        networks: ["instagram"],
+        caption: "Photo du Soleil",
+        scheduledAt: new Date("2026-12-22T17:00:00Z"),
+        status: "planifie",
+        publicToken: "u".repeat(32),
+      })
+      .returning({ id: P.id });
+    await expect(copyPostToEstablishments(A.ctx, { postId: p!.id, establishmentIds: [est2] }, NOW)).rejects.toThrow(
+      /partagez-la/,
+    );
+    await expect(copyPostToEstablishments(A.ctx, { postId: post, establishmentIds: [] }, NOW)).rejects.toThrow(
+      /au moins un autre/,
+    );
+    await expect(copyPostToEstablishments(B.ctx, { postId: post, establishmentIds: [est2] }, NOW)).rejects.toThrow(
+      /introuvable/,
+    );
+    await expect(
+      copyPostToEstablishments(as("viewer"), { postId: post, establishmentIds: [est2] }, NOW),
+    ).rejects.toThrow(PermissionDeniedError);
+  });
+});
+
+describe("comparer son compte Instagram (v0.699)", () => {
+  it("enregistre 5 comptes au plus (sans @ ni le sien) et compare en direct", async () => {
+    await expect(saveCompetitors(A.ctx, est, "@bon, pas un nom!")).rejects.toThrow(/invalide/);
+    await expect(saveCompetitors(A.ctx, est, "a1 a2 a3 a4 a5 a6")).rejects.toThrow(/5 comptes/);
+    expect(
+      await saveCompetitors(A.ctx, est, "@Bistrot_Voisin, https://www.instagram.com/brasserie.coin/ altair_test"),
+    ).toEqual(["bistrot_voisin", "brasserie.coin"]);
+    expect(await getCompetitors(as("viewer"), est)).toEqual(["bistrot_voisin", "brasserie.coin"]);
+    await expect(saveCompetitors(as("viewer"), est, "x")).rejects.toThrow(PermissionDeniedError);
+    const b = (await getCompetitorBenchmark(A.ctx, est))!;
+    expect(b.error).toBeNull();
+    expect(b.own!.username).toBe("altair_test");
+    expect(b.others.map((o) => o.username)).toEqual(["bistrot_voisin", "brasserie.coin"]);
+    for (const o of [b.own!, ...b.others]) {
+      expect("error" in o).toBe(false);
+      if (!("error" in o)) expect(o.perWeek).toMatch(/^\d+,\d$/);
+    }
+    expect(b.findings.length).toBeGreaterThan(0);
+    // Un compte non professionnel : message lisible pour ce compte seulement.
+    const notPro: MetaFetcher = async (url) =>
+      /bistrot_voisin/.test(decodeURIComponent(url))
+        ? {
+            status: 400,
+            text: async () => JSON.stringify({ error: { code: 110, message: "Invalid user id" } }),
+          }
+        : {
+            status: 200,
+            text: async () =>
+              JSON.stringify({ business_discovery: { username: "x", followers_count: 10, media: { data: [] } } }),
+          };
+    const b2 = (await getCompetitorBenchmark(A.ctx, est, db, notPro))!;
+    expect(b2.others[0]).toMatchObject({
+      username: "bistrot_voisin",
+      error: expect.stringMatching(/non professionnel/),
+    });
+    expect(await getCompetitorBenchmark(A.ctx, est2)).toBeNull();
+  });
+});

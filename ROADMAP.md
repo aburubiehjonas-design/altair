@@ -1,5 +1,7 @@
 # Feuille de route
 
+**20/12/2026 (v0.699)** : Marketing, Réseaux (lot 4 sur 4) : commentaires Instagram et Facebook avec réponse depuis ALTAIR, publication recopiée vers les autres établissements (texte adapté, à valider), comparaison avec 5 comptes Instagram publics.
+
 **20/12/2026 (v0.698)** : Marketing, E-réputation (lot 3 sur 4) : avis Facebook lus en direct, évolution des thèmes des avis, alerte immédiate sur un sujet sensible, thèmes dans le rapport du mois.
 
 **20/12/2026 (v0.697)** : Marketing, Présence (lot 2 sur 4) : Google et Facebook comparés à la fiche ALTAIR, alertes classées, notification du lundi, copie des infos entre établissements.

@@ -1445,6 +1445,11 @@ export const socialSettings = pgTable(
     autoPhotos: boolean("auto_photos").notNull().default(false),
     photosPerWeek: integer("photos_per_week").notNull().default(3),
     photoTime: text("photo_time").notNull().default("12:00"),
+    /** Comptes Instagram comparés (v0.699) : 5 noms de comptes professionnels publics au plus, sans @. */
+    competitors: text("competitors")
+      .array()
+      .notNull()
+      .default(sql`'{}'::text[]`),
     updatedBy: uuid("updated_by").references(() => users.id, { onDelete: "set null" }),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },
