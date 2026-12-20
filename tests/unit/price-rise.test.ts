@@ -30,10 +30,14 @@ describe("Seuil de hausse unifié (FIN-PURCH-004)", () => {
       riseThresholdPct: "5",
       riseWindowDays: 90,
       receptionTolerancePct: null,
+      priceTolerancePct: null,
+      requireCustomerRef: false,
       origin: {
         riseThresholdPct: "cahier_des_charges",
         riseWindowDays: "cahier_des_charges",
         receptionTolerancePct: "defaut",
+        priceTolerancePct: "defaut",
+        requireCustomerRef: "defaut",
       },
     });
     const org = { riseThresholdPct: "20.00", riseWindowDays: null, receptionTolerancePct: "2.50" };
@@ -42,10 +46,14 @@ describe("Seuil de hausse unifié (FIN-PURCH-004)", () => {
       riseThresholdPct: "20",
       riseWindowDays: 30,
       receptionTolerancePct: "2.5",
+      priceTolerancePct: null,
+      requireCustomerRef: false,
       origin: {
         riseThresholdPct: "organisation",
         riseWindowDays: "etablissement",
         receptionTolerancePct: "organisation",
+        priceTolerancePct: "defaut",
+        requireCustomerRef: "defaut",
       },
     });
     expect(
@@ -54,6 +62,8 @@ describe("Seuil de hausse unifié (FIN-PURCH-004)", () => {
       riseThresholdPct: "etablissement",
       riseWindowDays: "cahier_des_charges",
       receptionTolerancePct: "etablissement",
+      priceTolerancePct: "defaut",
+      requireCustomerRef: "defaut",
     });
     expect(fmtThreshold("20")).toBe("20");
     expect(fmtThreshold("7.50")).toBe("7,5");

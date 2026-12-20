@@ -22,7 +22,7 @@ import { SupplierAvatar } from "@/components/purchasing/supplier-avatar";
 import { StatusTabs } from "@/components/purchasing/status-tabs";
 import { Badge, EmptyState, PageHeader, Select, buttonClass } from "@/components/ui/primitives";
 import { ActionForm } from "@/components/ui/action-form";
-import { archiveOfferAction, archiveSupplierOffersAction, setOfferHiddenAction } from "../actions";
+import { archiveOfferAction, archiveSupplierOffersAction, deleteProductAction, setOfferHiddenAction } from "../actions";
 import { MercurialeFiltersForm } from "./filters-form";
 import { offerHiddenRestaurants, platformPurchasingRole } from "@/lib/services/platform/platform-catalog";
 import { OfferHiddenRestaurants } from "@/components/purchasing/offer-hidden-restaurants";
@@ -503,6 +503,14 @@ export default async function MercurialesPage({
                                 hidden={{ id: r.offer.id }}
                                 buttonClass="text-xs font-medium text-danger hover:underline"
                                 confirm={`Supprimer « ${r.offer.label ?? r.itemName} » de la mercuriale de ${r.supplierName} ? Il ne sera plus proposé chez ce fournisseur dans Commandes ; les commandes passées restent intactes.`}
+                                className="space-y-0"
+                              />
+                              <ActionForm
+                                action={deleteProductAction}
+                                submit="Supprimer le produit"
+                                hidden={{ itemId: r.offer.itemId }}
+                                buttonClass="text-xs font-medium text-danger hover:underline"
+                                confirm={`Supprimer le produit « ${r.itemName} » chez tous les fournisseurs ? Il disparaît des mercuriales et de Commandes ; commandes, factures et historique des prix restent intacts, et il se réactive depuis sa fiche produit.`}
                                 className="space-y-0"
                               />
                             </div>

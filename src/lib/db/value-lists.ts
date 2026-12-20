@@ -24,6 +24,7 @@ export const PURCHASE_UNIT_CODES = [
   "bouteille",
   "fût",
   "BIB",
+  "sachet",
   "lot",
   "heure",
   "forfait",

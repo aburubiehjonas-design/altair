@@ -7,6 +7,7 @@ import { getOrder } from "@/lib/services/purchasing/orders";
 import { Money, formatEUR, formatQuantity, formatUnitPrice } from "@/lib/finance";
 import { PrintButton } from "../../order-forms";
 import { formatPhone } from "@/lib/contact";
+import { todayParis } from "@/lib/web/scope";
 
 export const metadata: Metadata = { title: "Bon de commande" };
 const day = (d: string | null) => (d ? d.split("-").reverse().join("/") : "—");
@@ -52,7 +53,7 @@ export default async function PrintOrderPage({ params }: { params: Promise<{ id:
           {supplier.phone && <p>{formatPhone(supplier.phone)}</p>}
         </div>
         <div className="text-right">
-          <p>Date de commande : {o.orderedAt ? day(o.orderedAt.toISOString().slice(0, 10)) : "—"}</p>
+          <p>Date de commande : {o.orderedAt ? day(todayParis(o.orderedAt)) : "—"}</p>
           <p className="font-medium">Livraison souhaitée : {day(o.expectedDate)}</p>
         </div>
       </section>

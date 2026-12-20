@@ -35,8 +35,12 @@ import { laborAlertThresholds } from "@/lib/services/team/payroll-cost";
 import { revenueForecast } from "@/lib/services/finance/forecast";
 import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
+import { isCalendarDay } from "@/lib/format/date-heure";
 
-const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Date invalide");
+const isoDate = z
+  .string()
+  .regex(/^\d{4}-\d{2}-\d{2}$/, "Date invalide")
+  .refine(isCalendarDay, "Date invalide");
 
 export async function planningCostStrip(
   ctx: AccessContext,
@@ -450,7 +454,7 @@ const objectiveNum = (label: string, re: RegExp, example: string) =>
     .refine((v) => v === null || (re.test(v) && new D(v).gt(0)), `${label} : nombre positif (ex. ${example})`);
 const objectivesSchema = z.object({
   maxCostPct: objectiveNum("Masse salariale max", /^\d{1,3}(\.\d{1,2})?$/, "25").refine(
-    (v) => v === null || new D(v).lte(100),
+    (v) => v === null || !/^\d{1,3}(\.\d{1,2})?$/.test(v) || new D(v).lte(100),
     "Masse salariale max : 100 % au plus",
   ),
   minProductivityHt: objectiveNum("Productivité minimale", /^\d{1,8}(\.\d{1,2})?$/, "60"),

@@ -53,6 +53,7 @@ import {
   type CreditReason,
 } from "@/lib/services/finance/credit-requests";
 import { equipmentRegister, listIssues, setIssueStatus } from "@/lib/services/compliance/maintenance";
+import { parisDate } from "@/lib/team/clock";
 
 type Rule = typeof schema.automationRules.$inferSelect;
 const T = schema.automationDrafts,
@@ -394,7 +395,7 @@ export function maintenanceRequestText(x: {
     `Équipement : ${e.name} · marque ${e.brand ?? MISSING} · modèle ${e.model ?? MISSING} · n° de série ${e.serialNumber ?? MISSING}`,
     `Sous garantie : ${warranty}`,
     x.issue
-      ? `Panne : ${x.issue.title} (${issueSeverityLabel(x.issue.severity)}), signalée le ${frDay(x.issue.reportedAt.toISOString().slice(0, 10))}`
+      ? `Panne : ${x.issue.title} (${issueSeverityLabel(x.issue.severity)}), signalée le ${frDay(parisDate(x.issue.reportedAt))}`
       : `Entretien prévu le ${frDay(x.nextDue ?? null)} : date dépassée.`,
     x.issue?.description ? `Description : ${x.issue.description}` : null,
     "",

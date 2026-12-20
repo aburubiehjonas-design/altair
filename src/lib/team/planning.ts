@@ -18,10 +18,26 @@ export function span(s: { startTime: string; endTime: string }) {
   if (b <= a) b += 1440;
   return { start: a, end: b };
 }
-export const workedMinutes = (s: { startTime: string; endTime: string; breakMinutes: number }) => {
+/**
+ * Minutes travaillées d'un shift. Quand sa date est connue, la nuit du changement d'heure compte le temps réellement
+ * écoulé (fin mars : 22:00–06:00 = 7 h ; fin octobre : 9 h), sans rien saisir (v0.677). Ailleurs : heures murales.
+ */
+export const workedMinutes = (s: { startTime: string; endTime: string; breakMinutes: number; date?: unknown }) => {
   const { start, end } = span(s);
+  if (typeof s.date === "string" && isDstWeekendDay(s.date))
+    return Math.max(0, elapsedSpanMinutes(s.date, s.startTime, s.endTime) - s.breakMinutes);
   return Math.max(0, end - start - s.breakMinutes);
 };
+/** Dernier dimanche de mars ou d'octobre (changement d'heure en France) ou sa veille (shift de nuit qui le traverse). */
+export function isDstWeekendDay(day: string): boolean {
+  if (!/^\d{4}-(03|10)-\d{2}$/.test(day)) return false;
+  const y = +day.slice(0, 4),
+    m = +day.slice(5, 7) - 1,
+    d = +day.slice(8, 10);
+  const last = new Date(Date.UTC(y, m + 1, 0));
+  const lastSunday = last.getUTCDate() - last.getUTCDay();
+  return d === lastSunday || d === lastSunday - 1;
+}
 /** Shift prédéfini avec ou sans coupure (v0.273) : heures travaillées des deux services, libellé « 10:00–14:30 / 18:30–23:00 ». */
 export const templateMinutes = (t: {
   startTime: string;

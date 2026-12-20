@@ -8,6 +8,7 @@ import { fmtMinutes, serviceDay } from "@/lib/team/clock";
 import { Card, EmptyState, PageHeader, tableClass } from "@/components/ui/primitives";
 import { loadScope } from "../../scope-data";
 import { EstablishmentPicker } from "@/components/ui/establishment-picker";
+import { isCalendarDay } from "@/lib/format/date-heure";
 
 export const metadata: Metadata = { title: "Pointeuse : semaine" };
 
@@ -37,7 +38,7 @@ export default async function ClockWeekPage({
   const sp = await searchParams;
   const scope = await loadScope(s.ctx, sp, { allowAll: false });
   const est = scope.establishments.find((e) => e.id === scope.selection) ?? scope.establishments[0];
-  const ref = typeof sp.d === "string" && /^\d{4}-\d{2}-\d{2}$/.test(sp.d) ? sp.d : serviceDay(new Date());
+  const ref = typeof sp.d === "string" && isCalendarDay(sp.d) ? sp.d : serviceDay(new Date());
   const monday = mondayOf(ref);
   const w = est ? await weekBoard(s.ctx, est.id, monday) : null;
   const q = (d: string) => `/pointeuse/semaine?e=${est?.id ?? ""}&d=${d}`;

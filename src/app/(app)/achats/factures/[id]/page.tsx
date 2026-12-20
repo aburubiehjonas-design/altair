@@ -74,6 +74,20 @@ export default async function InvoicePage({
             . Elle n&apos;est plus comptée dans les achats.
           </Alert>
         )}
+        {data.possibleDuplicates.length > 0 && (
+          <Alert tone="warning" title="Doublon possible" data-invoice-duplicates>
+            Même fournisseur, même montant TTC et date proche :{" "}
+            {data.possibleDuplicates.map((d, i) => (
+              <span key={d.id}>
+                {i > 0 && ", "}
+                <Link href={`/achats/factures/${d.id}`} className="text-accent hover:underline">
+                  n° {d.invoiceNumber} du {day(d.invoiceDate)}
+                </Link>
+              </span>
+            ))}
+            . Vérifiez qu&apos;il ne s&apos;agit pas de la même pièce saisie deux fois.
+          </Alert>
+        )}
         {data.printedGap && (
           <Alert
             tone="warning"

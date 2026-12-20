@@ -6,6 +6,7 @@
  * une réservation. Il ne suppose rien sur les champs réels des plateformes.
  */
 import { z } from "zod";
+import { isCalendarDay } from "@/lib/format/date-heure";
 
 export const BOOKING_PARTNERS = [
   { code: "thefork", label: "TheFork", provider: "thefork" },
@@ -24,6 +25,7 @@ export const PARTNER_STATES = ["confirmee", "en_attente", "annulee", "no_show"] 
 const isoDay = z
   .string()
   .regex(/^\d{4}-\d{2}-\d{2}$/, "Date AAAA-MM-JJ attendue")
+  .refine(isCalendarDay, "Date AAAA-MM-JJ attendue")
   .refine(
     (v) => !Number.isNaN(Date.parse(`${v}T00:00:00Z`)) && new Date(`${v}T00:00:00Z`).toISOString().slice(0, 10) === v,
     "Date inexistante",

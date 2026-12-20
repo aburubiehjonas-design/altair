@@ -9,6 +9,7 @@ export const COUNT_UNITS = [
   "bouteille",
   "fût",
   "BIB",
+  "sachet",
   "carton",
   "caisse",
   "pack",

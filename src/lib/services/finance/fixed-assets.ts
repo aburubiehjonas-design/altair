@@ -29,6 +29,7 @@ import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { assertPeriodOpen } from "@/lib/services/finance/period-guard";
 import { DomainError } from "@/lib/errors";
+import { isCalendarDay } from "@/lib/format/date-heure";
 
 export class AssetError extends DomainError {}
 const isUuid = (v: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
@@ -71,7 +72,10 @@ export const assetSchema = z.object({
   financing: z.enum(FINANCINGS.map((c) => c.code) as [Financing, ...Financing[]], {
     message: "Mode de financement invalide",
   }),
-  acquiredOn: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Date d'acquisition invalide"),
+  acquiredOn: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/, "Date d'acquisition invalide")
+    .refine(isCalendarDay, "Date d'acquisition invalide"),
   amountHt: optMoney("Coût HT"),
   usefulLifeMonths: z
     .union([

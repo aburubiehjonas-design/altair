@@ -16,6 +16,7 @@ import { stockLevels } from "@/lib/services/purchasing/products";
 import { getRotationSettings } from "@/lib/services/purchasing/theoretical-stock";
 import { allocateFifo } from "@/lib/services/haccp/stock-expiry-auto";
 import { DomainError } from "@/lib/errors";
+import { isCalendarDay } from "@/lib/format/date-heure";
 
 export class ExpiryError extends DomainError {}
 
@@ -32,7 +33,10 @@ export const CLOSE_REASONS = [
 export const expiryKindLabel = (k: string) => EXPIRY_KINDS.find((x) => x.code === k)?.label ?? k;
 
 const isUuid = (v: string) => z.string().uuid().safeParse(v).success;
-const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Date au format AAAA-MM-JJ");
+const isoDate = z
+  .string()
+  .regex(/^\d{4}-\d{2}-\d{2}$/, "Date au format AAAA-MM-JJ")
+  .refine(isCalendarDay, "Date au format AAAA-MM-JJ");
 const today = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(new Date());
 const daysBetween = (a: string, b: string) =>
   Math.round((Date.parse(`${b}T00:00:00Z`) - Date.parse(`${a}T00:00:00Z`)) / 86_400_000);

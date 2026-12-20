@@ -70,7 +70,14 @@ function MatchTable({ m, docLabel, expectedLabel }: { m: DocumentMatch; docLabel
                     "—"
                   )
                 ) : (
-                  formatUnitPrice(l.docUnitPrice)
+                  <>
+                    {formatUnitPrice(l.docUnitPrice)}
+                    {l.priceWithinTolerance && (
+                      <span className="block text-xs text-muted" data-price-within-tolerance>
+                        dans la tolérance
+                      </span>
+                    )}
+                  </>
                 )}
               </td>
               <td className="num text-right">

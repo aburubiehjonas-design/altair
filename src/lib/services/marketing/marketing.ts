@@ -30,6 +30,7 @@ import { requireEstablishment, resolveEstablishmentScope } from "@/lib/services/
 import { tagSegment } from "@/lib/customers/tags";
 import { loyaltyStatesFor } from "@/lib/services/marketing/loyalty";
 import { DomainError } from "@/lib/errors";
+import { parisDate } from "@/lib/team/clock";
 
 export class CampaignError extends DomainError {}
 const isUuid = (v: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
@@ -693,8 +694,8 @@ export async function campaignReturn(
   dbx: DB = defaultDb,
 ): Promise<Figure | null> {
   if (!hasPermission(ctx, "finance.view") || !c.sentAt || !c.results) return null;
-  const from = c.sentAt.toISOString().slice(0, 10);
-  const end = new Date(c.sentAt.getTime() + (RESULT_DAYS - 1) * 86_400_000).toISOString().slice(0, 10);
+  const from = parisDate(c.sentAt);
+  const end = new Date(Date.parse(`${from}T12:00:00Z`) + (RESULT_DAYS - 1) * 86_400_000).toISOString().slice(0, 10);
   const period = { from, to: end < today ? end : today < from ? from : today };
   const res = await getOperatingResult(ctx, [c.establishmentId], period, dbx);
   const o = {
