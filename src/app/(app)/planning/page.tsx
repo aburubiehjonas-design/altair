@@ -1,10 +1,11 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
-import { DAY_LABELS, shortDate } from "@/lib/team/planning";
 import { EmptyState, PageHeader, buttonClass } from "@/components/ui/primitives";
 import { PlanningGrid, PlanningToast } from "./grid";
 import { loadPlanningView } from "./view-data";
+import { shiftStates } from "@/lib/services/team/planning";
+import { DAY_LABELS, addDays, shortDate } from "@/lib/team/planning";
 import { PlanningToolbar } from "./planning-toolbar";
 import { WeekNotices } from "./week-notices";
 import { WeekTable } from "./week-table";
@@ -30,12 +31,15 @@ export default async function PlanningPage({
       </>
     );
   const { est, monday, vue, jour, w, canManage, base, employees, panel, tplView, favoriteAbsences } = v;
+  // Lot 2 (audit RH 20/12) : état des shifts de la semaine pour « Annuler » / « Rétablir » (gestionnaires seulement).
+  const undoState = canManage ? await shiftStates(s.ctx, est.id, monday, addDays(monday, 6)) : [];
   return (
     <PlanningGrid
       establishmentId={est.id}
       canManage={canManage}
       templates={tplView}
       favoriteAbsences={favoriteAbsences}
+      undoState={undoState}
       employees={employees}
       days={w.days.map((d, i) => ({ date: d, label: `${DAY_LABELS[i]} ${shortDate(d)}` }))}
       publishLabel={

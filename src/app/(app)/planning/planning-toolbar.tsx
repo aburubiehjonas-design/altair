@@ -5,7 +5,7 @@ import { addDays, isoWeekNumber, mondayOf, shiftColor } from "@/lib/team/plannin
 import { buttonClass } from "@/components/ui/primitives";
 import { cn } from "@/components/ui/cn";
 import { WeekActions, DuplicateWeekButton } from "./editors";
-import { EmployeeSearch, EstablishmentSelect, MoreMenu, WeekPicker, SelectionBar } from "./grid";
+import { EmployeeSearch, EstablishmentSelect, MoreMenu, WeekPicker, SelectionBar, UndoButtons } from "./grid";
 import type { PlanningView } from "./view-data";
 
 /** Barre du haut du planning : établissement, recherche, semaine, vues, actions. */
@@ -93,6 +93,7 @@ export function PlanningToolbar({ v }: { v: PlanningView }) {
           )}
         </div>
         <div className="ml-auto flex flex-wrap items-center gap-2 max-sm:ml-0 max-sm:w-full max-sm:flex-nowrap max-sm:[&>[data-week-actions]]:ml-auto">
+          <UndoButtons />
           {vue === "semaine" && <SelectionBar />}
           <StatsDockToggle title={`Heures, coûts et productivité · semaine ${isoWeekNumber(monday)}`} />
           <a

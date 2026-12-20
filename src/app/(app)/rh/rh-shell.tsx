@@ -21,7 +21,8 @@ export type RhTab =
   | "absences"
   | "masse"
   | "objectifs"
-  | "entretiens";
+  | "entretiens"
+  | "transports";
 const TABS: {
   key: RhTab;
   href: string;
@@ -40,6 +41,7 @@ const TABS: {
   { key: "duerp", href: "/rh/duerp", label: "DUERP", compliance: true },
   { key: "conges", href: "/rh/conges", label: "Congés payés" },
   { key: "bande", href: "/rh/bande-heures", label: "Bande d'heures" },
+  { key: "transports", href: "/rh/transports", label: "Navigo et transports" },
   { key: "acomptes", href: "/rh/acomptes", label: "Acomptes", sensitive: true },
   { key: "bulletins", href: "/rh/bulletins", label: "Bulletins de paie", sensitive: true },
   { key: "absences", href: "/rh/absences", label: "Absences" },
@@ -50,7 +52,7 @@ const TABS: {
 /** Les 5 groupes d'onglets (v0.431, audit R-04). */
 const GROUPS: { key: string; label: string; keys: RhTab[] }[] = [
   { key: "faire", label: "À faire", keys: ["surveiller"] },
-  { key: "mois", label: "Fin de mois", keys: ["fin", "presence", "bulletins", "acomptes"] },
+  { key: "mois", label: "Fin de mois", keys: ["fin", "transports", "presence", "bulletins", "acomptes"] },
   { key: "conges", label: "Congés et absences", keys: ["conges", "absences", "bande"] },
   { key: "controle", label: "Contrôle", keys: ["controle", "affichages", "duerp"] },
   { key: "masse", label: "Masse salariale", keys: ["masse", "objectifs"] },
