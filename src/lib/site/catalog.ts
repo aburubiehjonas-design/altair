@@ -542,7 +542,7 @@ export const APPS: { name: string; text: string; icon: string }[] = [
 ];
 
 // Métiers : fichier à part, lu tel quel par l'explorateur des métiers (composant client) sans le reste du catalogue.
-export { ROLES, type RoleGroup, type SiteRole } from "./roles";
+export { ROLES } from "./roles";
 
 export const FAQ: { q: string; a: string }[] = [
   {
