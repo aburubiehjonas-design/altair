@@ -447,7 +447,7 @@ const MODULE_LABELS: Record<string, string> = {
   "/stocks/inventaires": "Inventaire",
 };
 
-/** Barre flottante arrondie du module Achats : l'onglet actif sur fond clair, « Achats » au centre avec le logo, « Plus » à droite (UX-02). */
+/** Barre du module Achats, collée tout en bas de l'écran (sans vide sous elle, zone de sécurité de l'iPhone comprise, v0.680) : l'onglet actif sur fond clair, « Achats » au centre avec le logo, « Plus » à droite (UX-02). */
 function ModuleTabBar({ hrefs, path }: { hrefs: string[]; path: string }) {
   const current =
     activeTab(path, hrefs) ??
@@ -462,7 +462,7 @@ function ModuleTabBar({ hrefs, path }: { hrefs: string[]; path: string }) {
     <nav
       aria-label="Module Achats"
       data-module-tabbar
-      className="print:hidden fixed inset-x-2 bottom-[calc(env(safe-area-inset-bottom)+0.5rem)] z-30 mx-auto flex h-[4.5rem] max-w-2xl items-stretch gap-0.5 rounded-4xl border border-border bg-surface/95 p-1 max-[359px]:inset-x-1 max-[359px]:gap-0 max-[359px]:p-0.5 shadow-float sm:inset-x-3 sm:gap-1 sm:p-1.5 backdrop-blur-xl lg:hidden"
+      className="print:hidden fixed inset-x-0 bottom-0 z-30 flex h-[var(--tabbar-h)] items-stretch gap-0.5 border-t border-border bg-surface px-1 pb-[calc(env(safe-area-inset-bottom)+0.25rem)] pt-1 max-[359px]:gap-0 max-[359px]:px-0.5 sm:gap-1 sm:px-3 lg:hidden"
     >
       {hrefs.map((href) => {
         const active = href === current;
@@ -472,7 +472,7 @@ function ModuleTabBar({ hrefs, path }: { hrefs: string[]; path: string }) {
             key={href}
             href={href}
             aria-current={active ? "page" : undefined}
-            className={`flex min-w-0 flex-auto flex-col items-center justify-center gap-1 rounded-sheet text-xs font-semibold tracking-tighter max-[359px]:tracking-[-0.06em] sm:text-meta sm:tracking-tight touch-manipulation transition-colors ${active ? "bg-accent-soft text-accent" : "text-muted"}`}
+            className={`flex min-w-0 flex-auto flex-col items-center justify-center gap-1 rounded-xl text-xs font-semibold tracking-tighter max-[359px]:tracking-[-0.06em] sm:text-meta sm:tracking-tight touch-manipulation transition-colors ${active ? "bg-accent-soft text-accent" : "text-muted"}`}
           >
             {href === "/achats/accueil" ? (
               <AltairMark className="h-7 w-7 shrink-0" title="" />
@@ -485,7 +485,7 @@ function ModuleTabBar({ hrefs, path }: { hrefs: string[]; path: string }) {
       })}
       <label
         htmlFor="nav-toggle"
-        className="flex min-w-0 flex-auto cursor-pointer flex-col items-center justify-center gap-1 rounded-sheet text-xs font-semibold tracking-tighter text-muted sm:text-meta touch-manipulation"
+        className="flex min-w-0 flex-auto cursor-pointer flex-col items-center justify-center gap-1 rounded-xl text-xs font-semibold tracking-tighter text-muted sm:text-meta touch-manipulation"
         data-module-more
       >
         <Menu className="h-6 w-6 shrink-0" aria-hidden />
