@@ -23,6 +23,9 @@ const parisWhen = (d: Date) => {
   const today = f({ dateStyle: "short" }) === f({ dateStyle: "short" }, new Date());
   return `${today ? "aujourd'hui" : `le ${f({ day: "numeric", month: "long" })}`} vers ${f({ hour: "2-digit", minute: "2-digit" })}`;
 };
+/** Ordre d'affichage : à réécrire (avec raison), à envoyer, en file. */
+const rank = (b: { stuck: string | null; pending: boolean; after: string | null }) =>
+  b.stuck || !b.after ? 0 : b.pending ? 2 : 1;
 const area = "min-h-24 w-full rounded-btn border border-border px-3 py-2 text-base text-fg lg:text-sm";
 const EXAMPLE: Record<string, string> = {
   "5": "Merci beaucoup {prenom} pour votre avis ! Toute l'équipe de {etablissement} a hâte de vous revoir.",
@@ -114,6 +117,13 @@ export default async function ReplyRulesPage({
               <b className="text-lg">{prog.manual}</b> à réécrire sur Google
             </li>
           </ul>
+          {prog.queued === 0 && prog.toSend === 0 && prog.manual > 0 && (
+            <p className="mb-3 text-sm text-warning" data-correction-manual>
+              Plus rien ne part tout seul : {prog.manual === 1 ? "cette réponse n'a" : "ces réponses n'ont"} pas pu être
+              corrigée{prog.manual > 1 ? "s" : ""} automatiquement (raison sous chacune). Ouvrez l&apos;avis pour
+              réécrire la réponse.
+            </p>
+          )}
           {prog.queued > 0 && prog.toSend === 0 && (
             <p className="mb-3 text-sm text-success" data-correction-running>
               Correction en cours : rien à faire, cette page se met à jour au fil des envois et la carte disparaît quand
@@ -121,19 +131,29 @@ export default async function ReplyRulesPage({
             </p>
           )}
           <ul className="space-y-3">
-            {broken.slice(0, 5).map((b) => (
-              <li key={b.reviewId} className="space-y-1 text-sm" data-broken={b.reviewId}>
-                <p className="flex items-center gap-2">
-                  <Stars n={b.rating} /> <span className="font-semibold">{b.author ?? "Client"}</span>
-                  <Link href={`/reputation/${b.reviewId}`} className="text-accent underline">
-                    Ouvrir
-                  </Link>
-                  {b.pending && <span className="text-xs text-muted">en cours d&apos;envoi</span>}
-                </p>
-                <p className="text-muted line-through">{b.before.slice(0, 160)}</p>
-                <p>{b.after ? b.after.slice(0, 160) : "À corriger directement sur Google (réponse à réécrire)."}</p>
-              </li>
-            ))}
+            {[...broken]
+              // Celles qui demandent une action d'abord (raison affichée), puis celles à envoyer, puis celles en file.
+              .sort((a, b) => rank(a) - rank(b))
+              .slice(0, 5)
+              .map((b) => (
+                <li key={b.reviewId} className="space-y-1 text-sm" data-broken={b.reviewId}>
+                  <p className="flex items-center gap-2">
+                    <Stars n={b.rating} /> <span className="font-semibold">{b.author ?? "Client"}</span>
+                    <Link href={`/reputation/${b.reviewId}`} className="text-accent underline">
+                      Ouvrir
+                    </Link>
+                    {b.pending && <span className="text-xs text-muted">en cours d&apos;envoi</span>}
+                  </p>
+                  <p className="text-muted line-through">{b.before.slice(0, 160)}</p>
+                  {b.stuck ? (
+                    <p className="text-warning" data-correction-stuck>
+                      Non corrigée automatiquement : {b.stuck} Réponse à réécrire depuis l&apos;avis.
+                    </p>
+                  ) : (
+                    <p>{b.after ? b.after.slice(0, 160) : "À corriger directement sur Google (réponse à réécrire)."}</p>
+                  )}
+                </li>
+              ))}
           </ul>
           {manage && prog.toSend > 0 && ready && (
             <ActionForm

@@ -135,8 +135,10 @@ export function PageHeader({
   // Retour de Jonas (20/12) : rien d'utile ne disparaît. La phrase d'explication reste visible, en petit et discrète
   // (deux lignes au plus sur téléphone, entière à l'ordinateur et pour les lecteurs d'écran).
   return (
-    <div className="mb-4 flex flex-col gap-3 sm:mb-6 sm:flex-row sm:items-start sm:justify-between sm:gap-6">
-      <div className="min-w-0">
+    // Titre et actions sur une ligne quand il y a la place ; des actions larges (filtres, dates) passent dessous au lieu
+    // d'écraser le titre et sa phrase (v0.654).
+    <div className="mb-4 flex flex-wrap items-start justify-between gap-x-6 gap-y-3 sm:mb-6">
+      <div className="min-w-[min(100%,18rem)] flex-1">
         <h1 className="text-xl font-semibold leading-tight tracking-[-0.02em] text-fg sm:text-2xl">{title}</h1>
         {meta && <p className="mt-1 text-sm leading-snug text-muted">{meta}</p>}
         {description && (
@@ -145,7 +147,7 @@ export function PageHeader({
           </p>
         )}
       </div>
-      {actions && <div className="flex shrink-0 flex-wrap items-center gap-2">{actions}</div>}
+      {actions && <div className="flex max-w-full flex-wrap items-center gap-2">{actions}</div>}
     </div>
   );
 }
