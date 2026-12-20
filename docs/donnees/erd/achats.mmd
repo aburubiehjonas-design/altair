@@ -40,6 +40,22 @@ erDiagram
     uuid created_by FK
     timestamptz created_at
   }
+  credit_request_receipts {
+    uuid id PK
+    uuid organization_id FK
+    uuid request_id FK
+    uuid supplier_id FK
+    text credit_note_number
+    date credit_note_date
+    numeric_19_4_ amount_ht
+    uuid purchase_invoice_id FK
+    text note
+    uuid created_by FK
+    timestamptz created_at
+    timestamptz cancelled_at
+    uuid cancelled_by FK
+    text cancel_reason
+  }
   credit_requests {
     uuid id PK
     uuid organization_id FK
@@ -62,6 +78,7 @@ erDiagram
     timestamptz created_at
     timestamptz last_reminded_at
     integer reminder_count
+    timestamptz remainder_waived_at
   }
   delivery_note_scans {
     uuid id PK
@@ -515,6 +532,7 @@ erDiagram
     timestamptz delivery_due_alert_at
     timestamptz delivery_late_alert_at
     uuid__ email_outbox_ids
+    text sent_customer_ref
   }
   purchasing_weekly_digests {
     uuid id PK
@@ -790,6 +808,7 @@ erDiagram
   }
   credit_requests ||--o{ credit_request_lines : "request_id"
   credit_requests ||--o{ credit_request_photos : "request_id"
+  credit_requests ||--o{ credit_request_receipts : "request_id"
   credit_requests ||--o{ purchase_invoices : "credit_request_id"
   credit_requests ||--o{ stock_losses : "credit_request_id"
   email_outbox ||--o{ supplier_payment_notices : "email_outbox_id"
@@ -819,6 +838,7 @@ erDiagram
   organizations ||--o{ catalog_price_changes : "organization_id"
   organizations ||--o{ credit_request_lines : "organization_id"
   organizations ||--o{ credit_request_photos : "organization_id"
+  organizations ||--o{ credit_request_receipts : "organization_id"
   organizations ||--o{ credit_requests : "organization_id"
   organizations ||--o{ delivery_note_scans : "organization_id"
   organizations ||--o{ express_counts : "organization_id"
@@ -880,6 +900,7 @@ erDiagram
   price_requests ||--o{ price_request_lines : "request_id"
   price_requests ||--o{ price_request_suppliers : "request_id"
   price_requests ||--o{ purchase_orders : "price_request_id"
+  purchase_invoices ||--o{ credit_request_receipts : "purchase_invoice_id"
   purchase_invoices ||--o{ credit_requests : "invoice_id"
   purchase_invoices ||--o{ credit_requests : "organization_id, invoice_id"
   purchase_invoices ||--o{ purchase_invoice_lines : "invoice_id"
@@ -936,6 +957,7 @@ erDiagram
   supplier_offers ||--o{ supplier_offer_prices : "offer_id"
   suppliers ||--o{ catalog_price_changes : "organization_id, supplier_id"
   suppliers ||--o{ catalog_price_changes : "supplier_id"
+  suppliers ||--o{ credit_request_receipts : "supplier_id"
   suppliers ||--o{ credit_requests : "organization_id, supplier_id"
   suppliers ||--o{ credit_requests : "supplier_id"
   suppliers ||--o{ order_templates : "organization_id, supplier_id"
@@ -960,6 +982,8 @@ erDiagram
   suppliers ||--o{ supplier_payment_notices : "supplier_id"
   users ||--o{ catalog_price_changes : "created_by"
   users ||--o{ credit_request_photos : "created_by"
+  users ||--o{ credit_request_receipts : "cancelled_by"
+  users ||--o{ credit_request_receipts : "created_by"
   users ||--o{ credit_requests : "closed_by"
   users ||--o{ credit_requests : "created_by"
   users ||--o{ delivery_note_scans : "created_by"

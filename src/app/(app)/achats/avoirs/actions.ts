@@ -8,6 +8,12 @@ import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { FinancialInputError } from "@/lib/finance";
 import { emailCreditRequest } from "@/lib/services/finance/credit-auto";
 import {
+  CreditReceiptError,
+  cancelCreditReceipt,
+  recordCreditReceipt,
+  waiveCreditRemainder,
+} from "@/lib/services/finance/credit-receipts";
+import {
   CreditRequestError,
   addCreditPhoto,
   closeCreditRequest,
@@ -22,7 +28,12 @@ export type CreditState = { status: "idle" | "success" | "error"; message: strin
 function toError(e: unknown): CreditState {
   if (e instanceof ZodError)
     return { status: "error", message: [...new Set(e.issues.map((i) => i.message))].slice(0, 3).join(" · ") };
-  if (e instanceof CreditRequestError || e instanceof FinancialInputError || e instanceof PermissionDeniedError)
+  if (
+    e instanceof CreditRequestError ||
+    e instanceof CreditReceiptError ||
+    e instanceof FinancialInputError ||
+    e instanceof PermissionDeniedError
+  )
     return { status: "error", message: e.message };
   console.error("[demandes d'avoir]", e);
   return { status: "error", message: "Erreur technique : rien n'a été enregistré." };
@@ -103,4 +114,51 @@ export async function emailCreditAction(f: FormData): Promise<void> {
   }
   revalidatePath("/achats", "layout");
   redirect(`/achats/avoirs/${id}?ok=${ok}`);
+}
+
+/** Avoir reçu du fournisseur noté sur la demande (audit Achats du 20/12/2026, AV-01) : soldée seulement si tout est couvert. */
+export async function recordCreditReceiptAction(_p: CreditState, f: FormData): Promise<CreditState> {
+  const s = await requirePage("purchases.manage");
+  const id = str(f, "id");
+  let status: string;
+  try {
+    status = (
+      await recordCreditReceipt(s.ctx, id, {
+        creditNoteNumber: str(f, "number"),
+        creditNoteDate: str(f, "date"),
+        amountHt: str(f, "amount"),
+        note: str(f, "note"),
+      })
+    ).status;
+  } catch (e) {
+    return toError(e);
+  }
+  revalidatePath("/achats", "layout");
+  return {
+    status: "success",
+    message: status === "accepted" ? "Avoir noté : la demande est soldée." : "Avoir noté : il reste un montant à récupérer.",
+  };
+}
+
+export async function cancelCreditReceiptAction(_p: CreditState, f: FormData): Promise<CreditState> {
+  const s = await requirePage("purchases.manage");
+  try {
+    await cancelCreditReceipt(s.ctx, str(f, "receiptId"), str(f, "reason"));
+  } catch (e) {
+    return toError(e);
+  }
+  revalidatePath("/achats", "layout");
+  return { status: "success", message: "Avoir retiré." };
+}
+
+/** Le responsable accepte l'avoir partiel comme solde (le reste est abandonné, motif obligatoire). */
+export async function waiveCreditRemainderAction(_p: CreditState, f: FormData): Promise<CreditState> {
+  const s = await requirePage("purchases.manage");
+  try {
+    await waiveCreditRemainder(s.ctx, str(f, "id"), str(f, "reason"));
+  } catch (e) {
+    return toError(e);
+  }
+  revalidatePath("/achats", "layout");
+  return { status: "success", message: "Demande soldée avec l'avoir partiel." };
 }

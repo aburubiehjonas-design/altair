@@ -435,9 +435,11 @@ export async function sendOrder(
           .from(schema.purchaseOrderLines)
           .where(eq(schema.purchaseOrderLines.orderId, id))) as [{ k: number }];
         if (!k) throw new OrderError("Ajoutez au moins un produit avant d'envoyer la commande.");
+        // Numéro client de l'établissement figé sur le bon (audit Achats du 20/12/2026, NC-01) : "" = envoyé sans numéro.
+        const customerRef = (await customerRefFor(tx, ctx.organizationId, o.establishmentId, o.supplierId)) ?? "";
         await tx
           .update(schema.purchaseOrders)
-          .set({ status: "sent", number, orderedAt: new Date(), updatedAt: new Date() })
+          .set({ status: "sent", number, orderedAt: new Date(), sentCustomerRef: customerRef, updatedAt: new Date() })
           .where(eq(schema.purchaseOrders.id, id));
         await writeAudit(tx, {
           organizationId: ctx.organizationId,
@@ -446,7 +448,7 @@ export async function sendOrder(
           entityType: "purchase_order",
           entityId: id,
           before: { status: o.status },
-          after: { status: "sent", number },
+          after: { status: "sent", number, customerRef: customerRef || null },
         });
       });
       return number;
@@ -456,6 +458,19 @@ export async function sendOrder(
     }
   }
   throw new OrderError("Numérotation impossible, réessayez.");
+}
+
+/**
+ * Numéro client à imprimer sur un bon : celui figé à l'envoi pour un bon déjà parti (null si envoyé sans numéro), sinon celui
+ * de l'établissement aujourd'hui (brouillon, ou bon envoyé avant la v0.644 qui ne gardait pas le numéro). Jamais celui d'un
+ * autre établissement.
+ */
+export function orderCustomerRef(
+  o: { status: string; sentCustomerRef: string | null },
+  current: string | null,
+): string | null {
+  if (o.status !== "draft" && o.sentCustomerRef !== null) return o.sentCustomerRef || null;
+  return current;
 }
 
 /** Poste deviné d'après les familles des produits du bon (boissons → bar…), enregistré sur le bon. Sans contrôle de droits. */
@@ -1092,12 +1107,16 @@ export async function getOrder(ctx: AccessContext, id: string, dbx: DB = default
   const francoState =
     franco && o.status === "draft" && !o.groupId ? francoStatus(franco, await francoLinesOf(dbx, id)) : null;
   const belowMinimum = francoState ? !francoState.ok : false;
-  const customerRef = await customerRefFor(dbx, ctx.organizationId, o.establishmentId, o.supplierId);
+  const currentRef = await customerRefFor(dbx, ctx.organizationId, o.establishmentId, o.supplierId);
+  const customerRef = orderCustomerRef(o, currentRef);
   return {
     order: o,
     supplier: sup!,
     establishmentName: est?.name ?? "",
     customerRef,
+    /** Numéro de l'établissement changé depuis l'envoi : le bon garde celui qui a été transmis (affiché pour contrôle). */
+    customerRefChanged: o.sentCustomerRef !== null && o.status !== "draft" && (currentRef ?? "") !== o.sentCustomerRef,
+    currentCustomerRef: currentRef,
     lines,
     invoice: invoice ?? null,
     belowMinimum,
@@ -1569,7 +1588,9 @@ async function orderPdfBytes(
       ]),
     },
     // Numéro client de l'établissement qui commande (v0.296) ; absent = « À communiquer », jamais celui d'un autre établissement.
-    customerRef: (await customerRefFor(dbx, ctx.organizationId, o.establishmentId, s.id)) ?? "À communiquer",
+    // Bon déjà envoyé : le numéro figé à l'envoi (audit Achats du 20/12/2026, NC-01), pour se réimprimer à l'identique.
+    customerRef:
+      orderCustomerRef(o, await customerRefFor(dbx, ctx.organizationId, o.establishmentId, s.id)) ?? "À communiquer",
     lines: data.lines.map((l) => {
       const ref = refs.get(l.line.itemId) ?? l.supplierRef;
       const packs = l.line.packs && l.line.packSize && new D(l.line.packs).gt(0);
@@ -1765,7 +1786,7 @@ export async function receptionGaps(
         inArray(schema.purchaseOrders.establishmentId, scope),
         eq(schema.purchaseOrders.status, "received"),
         sql`${schema.purchaseOrders.receivedDate} >= ${since}`,
-        sql`NOT EXISTS (SELECT 1 FROM credit_requests cr WHERE cr.purchase_order_id = ${schema.purchaseOrders.id} AND cr.status IN ('open', 'sent', 'accepted'))`,
+        sql`NOT EXISTS (SELECT 1 FROM credit_requests cr WHERE cr.purchase_order_id = ${schema.purchaseOrders.id} AND cr.status IN ('open', 'sent', 'partial', 'accepted'))`,
       ),
     )
     .orderBy(desc(schema.purchaseOrders.receivedDate));

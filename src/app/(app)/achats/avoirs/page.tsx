@@ -7,6 +7,7 @@ import {
   CREDIT_STATUS_LABELS,
   listCreditRequests,
   pendingTotal,
+  remainingOf,
   type CreditStatus,
 } from "@/lib/services/finance/credit-requests";
 import { listSuppliers } from "@/lib/services/purchasing/purchases";
@@ -44,7 +45,7 @@ export default async function CreditRequestsPage({
       <PageHeader
         eyebrow="ALTAIR Achats"
         title="Demandes d'avoir"
-        description="Réclamez au fournisseur les produits manquants, abîmés ou mal facturés, suivez sa réponse et rattachez l'avoir reçu. Une demande ne change ni le stock ni les achats : seul l'avoir saisi compte."
+        description="Réclamez les produits manquants, abîmés ou mal facturés, puis notez chaque avoir reçu : la demande reste ouverte tant que tout n'est pas récupéré."
         actions={
           canManage && (
             <Link href="/achats/avoirs/nouvelle" className={buttonClass("primary", "sm") + " h-9"}>
@@ -55,9 +56,9 @@ export default async function CreditRequestsPage({
       />
       <div className="mb-6 grid gap-4 sm:grid-cols-2">
         <Card>
-          <p className="text-meta font-medium text-muted">En attente du fournisseur</p>
+          <p className="text-meta font-medium text-muted">Reste à récupérer</p>
           <p className="num mt-2.5 text-h2 font-bold leading-none tracking-[-0.035em] text-fg">{formatEUR(pending)}</p>
-          <p className="mt-2 text-xs text-muted">HT, demandes à envoyer ou envoyées</p>
+          <p className="mt-2 text-xs text-muted">HT, demandé moins les avoirs déjà reçus</p>
         </Card>
         <Card>
           <p className="text-meta font-medium text-muted">Demandes en cours</p>
@@ -125,7 +126,8 @@ export default async function CreditRequestsPage({
                   <th>Fournisseur</th>
                   <th>Commande</th>
                   <th className="text-right">Demandé HT</th>
-                  <th className="text-right">Avoir obtenu HT</th>
+                  <th className="text-right">Reçu HT</th>
+                  <th className="text-right">Reste HT</th>
                   <th>Statut</th>
                 </tr>
               </thead>
@@ -143,6 +145,9 @@ export default async function CreditRequestsPage({
                     <td className="text-muted">{orderNumber ?? ""}</td>
                     <td className="num text-right">{formatEUR(Money.of(r.totalHt))}</td>
                     <td className="num text-right">{r.creditedHt ? formatEUR(Money.of(r.creditedHt)) : ""}</td>
+                    <td className="num text-right">
+                      {remainingOf(r).isZero() ? "" : formatEUR(remainingOf(r))}
+                    </td>
                     <td>
                       <Badge tone={creditTone[r.status as CreditStatus]}>
                         {CREDIT_STATUS_LABELS[r.status as CreditStatus]}

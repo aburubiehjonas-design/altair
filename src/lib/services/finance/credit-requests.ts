@@ -1,6 +1,7 @@
 /**
  * Demandes d'avoir fournisseurs (lot 3 bis, étape 3).
- * Cycle : ouverte → envoyée → acceptée (avoir saisi et lié) ou refusée ; annulable tant qu'elle n'est pas soldée.
+ * Cycle : ouverte → envoyée → avoir partiel reçu → avoir reçu (couverte entièrement, ou reste abandonné par un responsable),
+ * ou refusée ; annulable tant qu'aucun avoir n'est arrivé. Les avoirs reçus sont suivis dans `credit-receipts.ts`.
  * Une demande n'a aucun effet comptable ni sur le stock : seul l'avoir saisi dans Achats compte.
  * Envoi : e-mail prérempli, ou depuis la boîte d'envoi du restaurant (v0.250, `credit-auto.ts`) ; création automatique à la réception avec écart.
  */
@@ -16,13 +17,15 @@ import { receptionControlUnchecked } from "@/lib/services/purchasing/orders";
 import { pennylaneInvoiceUnchecked } from "@/lib/services/purchasing/supplier-control";
 import { sniffMime } from "@/lib/services/team/employee-space";
 import { DomainError } from "@/lib/errors";
+import { creditReceiptsUnchecked } from "@/lib/services/finance/credit-receipts";
 
 export class CreditRequestError extends DomainError {}
 
-export type CreditStatus = "open" | "sent" | "accepted" | "refused" | "cancelled";
+export type CreditStatus = "open" | "sent" | "partial" | "accepted" | "refused" | "cancelled";
 export const CREDIT_STATUS_LABELS: Record<CreditStatus, string> = {
   open: "À envoyer",
   sent: "Envoyée",
+  partial: "Avoir partiel reçu",
   accepted: "Avoir reçu",
   refused: "Refusée",
   cancelled: "Annulée",
@@ -372,7 +375,8 @@ export async function closeCreditRequest(
   dbx: DB = defaultDb,
 ) {
   assertPermission(ctx, "purchases.manage");
-  const r = await mustLoad(ctx, id, dbx, ["open", "sent"]);
+  // Avoir partiel déjà reçu : le fournisseur peut refuser le reste, mais la demande ne s'annule plus (argent déjà reçu).
+  const r = await mustLoad(ctx, id, dbx, outcome === "refused" ? ["open", "sent", "partial"] : ["open", "sent"]);
   const why = reason.trim();
   if (why.length < 3)
     throw new CreditRequestError(
@@ -393,7 +397,7 @@ export async function closeCreditRequest(
         and(
           eq(schema.creditRequests.id, id),
           eq(schema.creditRequests.organizationId, ctx.organizationId),
-          inArray(schema.creditRequests.status, ["open", "sent"]),
+          inArray(schema.creditRequests.status, outcome === "refused" ? ["open", "sent", "partial"] : ["open", "sent"]),
         ),
       )
       .returning({ id: schema.creditRequests.id });
@@ -451,7 +455,7 @@ export async function listCreditRequests(
         eq(schema.creditRequests.organizationId, ctx.organizationId),
         inArray(schema.creditRequests.establishmentId, establishmentIds),
         opts.status === "ouvertes"
-          ? inArray(schema.creditRequests.status, ["open", "sent"])
+          ? inArray(schema.creditRequests.status, ["open", "sent", "partial"])
           : opts.status
             ? eq(schema.creditRequests.status, opts.status)
             : undefined,
@@ -459,7 +463,7 @@ export async function listCreditRequests(
       ),
     )
     .orderBy(
-      sql`case ${schema.creditRequests.status} when 'open' then 0 when 'sent' then 1 else 2 end`,
+      sql`case ${schema.creditRequests.status} when 'open' then 0 when 'partial' then 1 when 'sent' then 2 else 3 end`,
       desc(schema.creditRequests.requestDate),
       desc(schema.creditRequests.createdAt),
     );
@@ -468,17 +472,22 @@ export async function listCreditRequests(
   return rows.map((r) => ({
     ...r,
     waitingDays:
-      r.req.status === "sent" && r.req.sentAt
+      (r.req.status === "sent" || r.req.status === "partial") && r.req.sentAt
         ? Math.max(0, Math.round((t - Date.parse(parisDate(r.req.sentAt))) / 86_400_000))
         : null,
   }));
 }
 
-/** Montant HT des demandes non soldées (à envoyer ou envoyées). */
+/** Reste à récupérer d'une demande : montant demandé moins les avoirs déjà reçus, jamais négatif. */
+export function remainingOf(req: { status: string; totalHt: string; creditedHt: string | null }): Money {
+  if (req.status !== "open" && req.status !== "sent" && req.status !== "partial") return Money.zero();
+  const rest = Money.of(req.totalHt).sub(Money.of(req.creditedHt ?? "0"));
+  return rest.isNegative() ? Money.zero() : rest;
+}
+
+/** Montant HT encore à récupérer sur les demandes non soldées (à envoyer, envoyées, avoir partiel reçu). */
 export function pendingTotal(rows: Awaited<ReturnType<typeof listCreditRequests>>) {
-  return Money.sum(
-    rows.filter((r) => r.req.status === "open" || r.req.status === "sent").map((r) => Money.of(r.req.totalHt)),
-  );
+  return Money.sum(rows.map((r) => remainingOf(r.req)));
 }
 
 export async function getCreditRequest(ctx: AccessContext, id: string, dbx: DB = defaultDb) {
@@ -517,15 +526,7 @@ export async function getCreditRequest(ctx: AccessContext, id: string, dbx: DB =
         .from(schema.purchaseInvoices)
         .where(eq(schema.purchaseInvoices.id, r.invoiceId))
     : [];
-  const [creditNote] = await dbx
-    .select({
-      id: schema.purchaseInvoices.id,
-      number: schema.purchaseInvoices.invoiceNumber,
-      date: schema.purchaseInvoices.invoiceDate,
-      totalHt: schema.purchaseInvoices.totalHt,
-    })
-    .from(schema.purchaseInvoices)
-    .where(and(eq(schema.purchaseInvoices.creditRequestId, id), isNull(schema.purchaseInvoices.cancelledAt)));
+  const receipts = await creditReceiptsUnchecked(ctx.organizationId, id, r.supplierId, dbx);
   const removed = await dbx
     .select({
       id: schema.stockLosses.id,
@@ -536,6 +537,7 @@ export async function getCreditRequest(ctx: AccessContext, id: string, dbx: DB =
     .from(schema.stockLosses)
     .where(eq(schema.stockLosses.creditRequestId, id));
   const gap = r.creditedHt ? Money.of(r.creditedHt).sub(Money.of(r.totalHt)) : null;
+  const active = receipts.filter((x) => !x.cancelledAt);
   return {
     req: r,
     supplier: sup!,
@@ -543,7 +545,12 @@ export async function getCreditRequest(ctx: AccessContext, id: string, dbx: DB =
     lines,
     order: order ?? null,
     invoice: invoice ?? null,
-    creditNote: creditNote ?? null,
+    /** Avoirs reçus (annulés compris) ; le premier non annulé reste exposé seul pour les écrans d'avant les avoirs partiels. */
+    receipts,
+    creditNote: active[0]
+      ? { id: active[0].purchaseInvoiceId, number: active[0].number, date: active[0].date, totalHt: active[0].amountHt.toFixed() }
+      : null,
+    remainingHt: remainingOf(r),
     gap: gap && !gap.isZero() ? gap : null,
     removed,
   };
@@ -583,7 +590,7 @@ export async function addCreditPhoto(ctx: AccessContext, requestId: string, byte
   if (!mime || !mime.startsWith("image/"))
     throw new CreditRequestError("La photo doit être une image JPEG, PNG ou WebP.");
   return dbx.transaction(async (tx) => {
-    const r = await mustLoad(ctx, requestId, tx, ["open", "sent"]);
+    const r = await mustLoad(ctx, requestId, tx, ["open", "sent", "partial"]);
     await tx.execute(sql`SELECT id FROM credit_requests WHERE id = ${r.id} FOR UPDATE`);
     const [{ n }] = (await tx
       .select({ n: sql<number>`count(*)::int` })
@@ -628,7 +635,7 @@ export async function removeCreditPhoto(ctx: AccessContext, photoId: string, dbx
         ),
       );
     if (!p) throw new CreditRequestError("Photo introuvable.", { code: "introuvable" });
-    const r = await mustLoad(ctx, p.requestId, tx, ["open", "sent"]);
+    const r = await mustLoad(ctx, p.requestId, tx, ["open", "sent", "partial"]);
     await tx.delete(schema.creditRequestPhotos).where(eq(schema.creditRequestPhotos.id, p.id));
     await writeAudit(tx, {
       organizationId: ctx.organizationId,

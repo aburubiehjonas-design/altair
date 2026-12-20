@@ -1940,6 +1940,13 @@
       "when": 1797711871032,
       "tag": "0278_perf_mesures_reelles",
       "breakpoints": true
+    },
+    {
+      "idx": 277,
+      "version": "7",
+      "when": 1797770109352,
+      "tag": "0279_achats_avoirs_partiels",
+      "breakpoints": true
     }
   ]
 }
