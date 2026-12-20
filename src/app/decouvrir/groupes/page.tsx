@@ -112,7 +112,7 @@ export default async function GroupsPage() {
         <SectionHead
           eyebrow="Bientôt"
           title="La vue financière du groupe arrive."
-          lead="Nous préférons vous le dire clairement : ces indicateurs ne sont pas encore ouverts aux membres. Ils arriveront avec les modules Finance et Pilotage, sans rien payer."
+          lead="Nous préférons vous le dire clairement : ces indicateurs ne sont pas encore ouverts aux membres. Ils arriveront avec les modules Finance et Pilotage, dans le même compte."
         />
         <ul className="mx-auto mt-12 grid max-w-4xl gap-3 sm:grid-cols-2">
           {SOON.map(([t, d], i) => (

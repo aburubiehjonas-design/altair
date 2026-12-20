@@ -7,9 +7,15 @@ import { FileUploadError, putChunk, startUpload, takeUpload } from "@/lib/fichie
 import { PdfEngineError, type PdfErrorReason } from "@/lib/pdf-engine/exec";
 import { PDF_MAX_FILE_BYTES } from "@/lib/pdf-engine/limits";
 import type { PdfToolResult } from "@/lib/pdf-engine/run";
-import type { PagePreview } from "@/lib/pdf-engine/preview";
+import type { PagePreview, PageRender } from "@/lib/pdf-engine/preview";
 import { MarketingFileError } from "@/lib/services/marketing/marketing-files";
-import { previewStudioPages, runStudioTool, saveStudioResult } from "@/lib/services/marketing/altair-pdf";
+import {
+  eraseStudioFiles,
+  previewStudioPages,
+  renderStudioPage,
+  runStudioTool,
+  saveStudioResult,
+} from "@/lib/services/marketing/altair-pdf";
 
 type Result<T> = ({ ok: true } & T) | { ok: false; message: string; reason?: PdfErrorReason | null };
 
@@ -60,7 +66,11 @@ export async function putPdfChunkAction(f: FormData): Promise<Result<object>> {
 const runSchema = z.object({
   tool: z.string().regex(/^[a-z-]{2,40}$/),
   uploadIds: z.array(z.string()).min(1).max(50),
-  options: z.record(z.string(), z.string().max(2000)).default({}),
+  // Ajouts de l'outil « Modifier » : jusqu'à 400 000 caractères (vérifiés par parseEdits) ; autres réglages 2 000.
+  options: z
+    .record(z.string(), z.string().max(400_000))
+    .default({})
+    .refine((o) => Object.entries(o).every(([k, v]) => k === "modifs" || v.length <= 2000), "Réglage trop long."),
   /** Garder les fichiers déposés pour relancer (mot de passe oublié, autre réglage). */
   keep: z.boolean().default(true),
 });
@@ -107,6 +117,38 @@ export async function saveToFilesAction(input: {
     const id = await saveStudioResult(s.ctx, input);
     revalidatePath("/mes-fichiers");
     return { ok: true, id };
+  } catch (e) {
+    return fail(e);
+  }
+}
+
+/** « Effacer maintenant » : supprime du serveur tous les fichiers déposés et produits de l'utilisateur. */
+export async function eraseMyPdfFilesAction(): Promise<Result<{ effaces: number }>> {
+  const s = await requirePage("marketing.view");
+  try {
+    return { ok: true, ...(await eraseStudioFiles(s.ctx)) };
+  } catch (e) {
+    return fail(e);
+  }
+}
+
+/** Une page en grand pour l'outil « Modifier ». */
+export async function renderPdfPageAction(input: {
+  uploadId: string;
+  page: number;
+  password?: string;
+}): Promise<Result<{ render: PageRender }>> {
+  const s = await requirePage("marketing.view");
+  try {
+    const { bytes, fileName } = await takeUpload(owner(s), String(input.uploadId), { keep: true });
+    return {
+      ok: true,
+      render: await renderStudioPage(
+        s.ctx,
+        { name: fileName, bytes, password: input.password || null },
+        Number(input.page),
+      ),
+    };
   } catch (e) {
     return fail(e);
   }

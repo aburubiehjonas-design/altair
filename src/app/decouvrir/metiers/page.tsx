@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { RoleExplorer } from "@/components/site/explorers";
+import { roleModules } from "@/lib/site/explorer-data";
 import { FinalCta, PageHero } from "@/components/site/parts";
 import { ROLES } from "@/lib/site/catalog";
 import { siteSignupOpen } from "@/lib/site/signup";
@@ -25,7 +26,7 @@ export default async function RolesPage() {
         lead="ALTAIR n'est pas réservé à la direction. Chacun y trouve ce qui le concerne, et seulement cela."
       />
       <section className="st-wrap py-20 sm:py-28">
-        <RoleExplorer />
+        <RoleExplorer modules={roleModules()} />
       </section>
       {/* Version lisible sans script et par les moteurs de recherche : tous les métiers, en clair. */}
       <section className="border-t border-border bg-bg py-20 sm:py-28" aria-label="Tous les métiers">

@@ -94,7 +94,7 @@ export function StoreAppsPanel() {
           : "Les applications ALTAIR arrivent sur l'App Store et Google Play."}
       </p>
       <p className="mx-auto mt-3 max-w-2xl text-body leading-relaxed text-muted">
-        {STORE_APPS.length} applications gratuites, une par métier, en France. {storesSentence()}.
+        {STORE_APPS.length} applications, une par métier, en France. {storesSentence()}.
         {soon.length > 0 ? " Chaque module s'installe aussi depuis le navigateur, avec sa propre icône." : ""}
       </p>
       <StoreBadges className="mt-7" />

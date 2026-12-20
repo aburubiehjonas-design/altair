@@ -15,7 +15,7 @@ import { formStamp, registerRestaurant } from "@/lib/services/account/signup";
 import { setModulePacks } from "@/lib/services/account/module-packs";
 import { createSupplier } from "@/lib/services/purchasing/purchases";
 import { applyPriceList } from "@/lib/services/purchasing/price-import";
-import { makeTenant, resetTestDatabase } from "./helpers";
+import { connectPlatformMailbox, makeTenant, resetTestDatabase } from "./helpers";
 
 let ADMIN: Awaited<ReturnType<typeof makeTenant>>;
 let R1: Awaited<ReturnType<typeof makeTenant>>;
@@ -49,6 +49,7 @@ beforeAll(async () => {
     .update(schema.organizations)
     .set({ isTest: true, modulePacks: ["haccp"] })
     .where(eq(schema.organizations.id, ADMIN.org.id));
+  await connectPlatformMailbox(ADMIN.org.id);
   R1 = await makeTenant("Bistrot");
   BUYER = await makeTenant("Acheteur");
   await db

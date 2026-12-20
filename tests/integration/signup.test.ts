@@ -8,6 +8,7 @@ import {
   EXISTING_MESSAGE,
   SIGNUP_LIMITS,
   checkStamp,
+  confirmSignupEmail,
   formStamp,
   lookupSiretForSignup,
   registerRestaurant,
@@ -18,11 +19,11 @@ import { dismissGettingStarted, gettingStarted } from "@/lib/services/account/ge
 import { listEstablishments } from "@/lib/services/account/structure";
 import { createSupplier } from "@/lib/services/purchasing/purchases";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
-import { makeTenant, resetTestDatabase } from "./helpers";
+import { connectPlatformMailbox, makeTenant, resetTestDatabase } from "./helpers";
 
 /**
- * Inscription publique depuis v0.201 (décision du porteur du 05/12/2026) : compte créé et activé tout de suite,
- * sans e-mail de confirmation ni lien.
+ * Inscription publique depuis v0.685 (décision du porteur du 20/12/2026, qui annule celle du 05/12) : compte créé en attente,
+ * lien de confirmation envoyé par la boîte de la plateforme, connexion refusée tant que l'adresse n'est pas confirmée.
  */
 const PW = "MonRestaurant-2026";
 let ipN = 0;
@@ -54,6 +55,17 @@ const outboxTo = async (to: string) =>
       .where(eq(schema.emailOutbox.toEmail, to))
   )[0]!.n;
 
+/** Lien du dernier e-mail de confirmation envoyé à cette adresse (le jeton n'existe en clair que dans l'e-mail). */
+const linkToken = async (to: string) => {
+  const rows = await db
+    .select({ text: schema.emailOutbox.text, kind: schema.emailOutbox.kind })
+    .from(schema.emailOutbox)
+    .where(eq(schema.emailOutbox.toEmail, to))
+    .orderBy(sql`${schema.emailOutbox.createdAt} desc`);
+  const m = /\/inscription\/confirmer#jeton=([\w-]+)/.exec(rows.find((r) => r.kind === "inscription")?.text ?? "");
+  return m?.[1] ?? "";
+};
+
 let P: Awaited<ReturnType<typeof makeTenant>>;
 
 beforeAll(async () => {
@@ -65,7 +77,15 @@ afterAll(async () => {
 });
 
 describe("inscription : disponibilité", () => {
-  it("ouverte sans boîte d'envoi (plus d'e-mail de confirmation)", async () => {
+  it("fermée sans boîte d'envoi de la plateforme : aucun compte qui ne pourrait pas être confirmé", async () => {
+    expect(await signupAvailability()).toEqual({ open: false, reason: "mail" });
+    const r = await registerRestaurant(input("sansboite@test.local"), META, guard());
+    expect((r as { error: string }).error).toMatch(/e-mails de confirmation/);
+    expect(await db.select().from(schema.users).where(eq(schema.users.email, "sansboite@test.local"))).toHaveLength(0);
+  });
+
+  it("ouverte avec la boîte d'envoi de la plateforme", async () => {
+    await connectPlatformMailbox(P.org.id);
     expect(await signupAvailability()).toEqual({ open: true });
   });
 
@@ -79,11 +99,17 @@ describe("inscription : disponibilité", () => {
   });
 });
 
-describe("inscription : création et activation immédiate", () => {
+describe("inscription : création et confirmation de l'adresse e-mail", () => {
   let orgId = "";
-  it("crée une organisation isolée, la société, l'établissement, le compte propriétaire activé et l'audit ; aucun e-mail", async () => {
+  it("crée une organisation isolée, la société, l'établissement, le compte propriétaire EN ATTENTE, l'audit et le lien", async () => {
     const r = await registerRestaurant(input("  Camille@Test.local "), META, guard());
-    expect(r).toMatchObject({ ok: true, outcome: "created", email: "camille@test.local" });
+    expect(r).toMatchObject({
+      ok: true,
+      outcome: "created",
+      sent: true,
+      email: "camille@test.local",
+      mailOrganizationId: P.org.id,
+    });
     orgId = (r as { organizationId: string }).organizationId;
     const [org] = await db.select().from(schema.organizations).where(eq(schema.organizations.id, orgId));
     expect(org).toMatchObject({
@@ -98,7 +124,7 @@ describe("inscription : création et activation immédiate", () => {
     const [u] = await db.select().from(schema.users).where(eq(schema.users.email, "camille@test.local"));
     expect(u).toMatchObject({
       displayName: "Camille Durand",
-      emailVerificationPending: false,
+      emailVerificationPending: true,
       createdByOrganizationId: orgId,
     });
     const ms = await db.select().from(schema.memberships).where(eq(schema.memberships.userId, u!.id));
@@ -115,17 +141,41 @@ describe("inscription : création et activation immédiate", () => {
       .map((x) => x.a)
       .sort();
     expect(actions).toEqual(["auth.signup", "company.create", "establishment.create", "organization.create"]);
-    expect(await outboxTo("camille@test.local")).toBe(0);
-    expect(await db.select().from(schema.accountInvites).where(eq(schema.accountInvites.userId, u!.id))).toHaveLength(
-      0,
-    );
+    // Un seul e-mail, envoyé par la boîte de la plateforme, sans aucun texte saisi par le visiteur.
+    const mails = await db
+      .select()
+      .from(schema.emailOutbox)
+      .where(eq(schema.emailOutbox.toEmail, "camille@test.local"));
+    expect(mails).toHaveLength(1);
+    expect(mails[0]).toMatchObject({ organizationId: P.org.id, kind: "inscription" });
+    expect(mails[0]!.subject).toBe("ALTAIR : confirmez votre adresse e-mail");
+    expect(mails[0]!.text).not.toMatch(/Petit Zinc|Camille/);
+    expect(await linkToken("camille@test.local")).toMatch(/^[\w-]{40,}$/);
+    const inv = await db.select().from(schema.accountInvites).where(eq(schema.accountInvites.userId, u!.id));
+    expect(inv).toHaveLength(1);
+    expect(inv[0]).toMatchObject({ purpose: "verify", usedAt: null });
     // L'organisation de la plateforme ne voit rien de la nouvelle organisation.
     expect((await listEstablishments(P.ctx)).length).toBe(0);
   });
 
-  it("connexion possible tout de suite avec le mot de passe choisi", async () => {
+  it("connexion refusée tant que l'adresse n'est pas confirmée (dit seulement avec le bon mot de passe)", async () => {
+    expect(await login("camille@test.local", PW, META)).toEqual({ ok: false, reason: "unverified" });
+    expect(await login("camille@test.local", "MauvaisMotDePasse-1", META)).toMatchObject({
+      ok: false,
+      reason: "invalid",
+    });
+  });
+
+  it("confirmation : le lien seul ne suffit pas, le mot de passe choisi est demandé ; puis connexion possible", async () => {
+    const token = await linkToken("camille@test.local");
+    expect(await confirmSignupEmail(token, "MauvaisMotDePasse-1", META)).toEqual({ ok: false, reason: "password" });
+    expect(await confirmSignupEmail("jeton-invente", PW, META)).toEqual({ ok: false, reason: "invalid" });
+    expect(await confirmSignupEmail(token, PW, META)).toEqual({ ok: true, email: "camille@test.local" });
+    // Lien à usage unique.
+    expect(await confirmSignupEmail(token, PW, META)).toEqual({ ok: false, reason: "invalid" });
+    const [u] = await db.select().from(schema.users).where(eq(schema.users.email, "camille@test.local"));
+    expect(u!.emailVerificationPending).toBe(false);
     expect((await login("camille@test.local", PW, META)).ok).toBe(true);
-    expect((await login("camille@test.local", "MauvaisMotDePasse-1", META)).ok).toBe(false);
   });
 
   it("modules à choisir à la première connexion : le choix les enregistre et ferme l'écran", async () => {
@@ -294,7 +344,7 @@ describe("inscription : adresse déjà utilisée", () => {
     expect(await db.select().from(schema.memberships).where(eq(schema.memberships.userId, T.userId))).toHaveLength(1);
   });
 
-  it("inscription d'avant v0.201 jamais confirmée : reprise par la nouvelle et activée", async () => {
+  it("inscription jamais confirmée : reprise par la nouvelle, toujours à confirmer avec un nouveau lien", async () => {
     const [org] = await db
       .insert(schema.organizations)
       .values({ name: "Ancienne", slug: "ancienne-0001", createdVia: "inscription", requireMfa: true })
@@ -314,7 +364,7 @@ describe("inscription : adresse déjà utilisée", () => {
       .values({ userId: u!.id, organizationId: org!.id, role: "owner", allEstablishments: true });
     await db.insert(schema.companies).values({ organizationId: org!.id, legalName: "Ancienne" });
     const r = await registerRestaurant(input("ancien@test.local", { companyName: "Nouvelle" }), META, guard());
-    expect(r).toMatchObject({ ok: true, outcome: "created", organizationId: org!.id });
+    expect(r).toMatchObject({ ok: true, outcome: "created", sent: true, organizationId: org!.id });
     const [o] = await db.select().from(schema.organizations).where(eq(schema.organizations.id, org!.id));
     expect(o).toMatchObject({
       name: "Nouvelle",
@@ -322,17 +372,19 @@ describe("inscription : adresse déjà utilisée", () => {
       modulesChosenAt: null,
       requireMfa: false,
     });
-    expect((await login("ancien@test.local", PW, META)).ok).toBe(true);
+    expect(await login("ancien@test.local", PW, META)).toEqual({ ok: false, reason: "unverified" });
     expect((await login("ancien@test.local", "Ancien-2026", META)).ok).toBe(false);
+    expect(await confirmSignupEmail(await linkToken("ancien@test.local"), PW, META)).toMatchObject({ ok: true });
+    expect((await login("ancien@test.local", PW, META)).ok).toBe(true);
   });
 
-  it("compte d'avant v0.201 encore en attente : activé à sa première connexion réussie", async () => {
+  it("compte encore en attente : plus jamais activé par une simple connexion", async () => {
     const T = await makeTenant("Attente");
     await db.update(schema.users).set({ emailVerificationPending: true }).where(eq(schema.users.id, T.userId));
     const [u] = await db.select().from(schema.users).where(eq(schema.users.id, T.userId));
-    expect((await login(u!.email, "MotDePasseTest-123", META)).ok).toBe(true);
+    expect(await login(u!.email, "MotDePasseTest-123", META)).toEqual({ ok: false, reason: "unverified" });
     const [after] = await db.select().from(schema.users).where(eq(schema.users.id, T.userId));
-    expect(after!.emailVerificationPending).toBe(false);
+    expect(after!.emailVerificationPending).toBe(true);
   });
 });
 

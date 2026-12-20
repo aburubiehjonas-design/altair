@@ -3,7 +3,8 @@ import { Img } from "@/components/ui/img";
 import { SiteLink as Link } from "@/components/site/link";
 import { useEffect, useState } from "react";
 import { ArrowRight, Check } from "lucide-react";
-import { MODULES, ROLES, moduleBySlug, type RoleGroup } from "@/lib/site/catalog";
+import { ROLES, type RoleGroup } from "@/lib/site/roles";
+import type { ExplorerModule, RoleModule } from "@/lib/site/explorer-data";
 import { shotSrcSet } from "@/lib/site/shots";
 import { SiteIcon } from "./icons";
 
@@ -11,14 +12,15 @@ import { SiteIcon } from "./icons";
  * Explorateur de l'écosystème (accueil) : un onglet par module en service, la capture réelle change avec lui.
  * Défilement automatique doux, arrêté dès que le visiteur survole, touche ou choisit un onglet.
  */
-export function ModuleExplorer() {
+export function ModuleExplorer({ modules: MODULES }: { modules: readonly ExplorerModule[] }) {
   const [i, setI] = useState(0);
   const [auto, setAuto] = useState(true);
+  const count = MODULES.length;
   useEffect(() => {
     if (!auto || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    const t = setInterval(() => setI((v) => (v + 1) % MODULES.length), 5200);
+    const t = setInterval(() => setI((v) => (v + 1) % count), 5200);
     return () => clearInterval(t);
-  }, [auto]);
+  }, [auto, count]);
   const m = MODULES[i] ?? MODULES[0]!;
   return (
     <div onPointerEnter={() => setAuto(false)} onFocusCapture={() => setAuto(false)}>
@@ -140,7 +142,8 @@ export function ModuleExplorer() {
 const GROUPS: RoleGroup[] = ["Direction", "Salle et cuisine", "Gestion", "Groupe"];
 
 /** « Quel est votre métier ? » : la présentation s'adapte au métier choisi, avec les seules fonctions en service. */
-export function RoleExplorer({ compact = false }: { compact?: boolean }) {
+export function RoleExplorer({ compact = false, modules }: { compact?: boolean; modules: readonly RoleModule[] }) {
+  const moduleBySlug = (slug: string) => modules.find((m) => m.slug === slug);
   const [id, setId] = useState("patron");
   const role = ROLES.find((r) => r.id === id) ?? ROLES[0]!;
   return (

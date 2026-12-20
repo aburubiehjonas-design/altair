@@ -57,13 +57,18 @@ export function SiteMotion() {
 
     const tracked = Array.from(document.querySelectorAll<HTMLElement>("[data-progress]"));
     let frame = 0;
+    // v0.686 : la variable n'est réécrite que si elle change. Hors de l'écran elle reste à 0 ou 1 : plus aucune écriture,
+    // donc plus de recalcul de style pour ces éléments à chaque image du défilement.
+    const last = new Map<HTMLElement, string>();
     const update = () => {
       frame = 0;
       const vh = window.innerHeight;
       for (const el of tracked) {
         const r = el.getBoundingClientRect();
-        const p = Math.min(1, Math.max(0, (vh - r.top) / (vh * 0.9)));
-        el.style.setProperty("--sp", p.toFixed(3));
+        const p = Math.min(1, Math.max(0, (vh - r.top) / (vh * 0.9))).toFixed(3);
+        if (last.get(el) === p) continue;
+        last.set(el, p);
+        el.style.setProperty("--sp", p);
       }
     };
     const onScroll = () => {
