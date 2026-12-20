@@ -22,7 +22,7 @@ import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { connectPlatformMailbox, makeTenant, resetTestDatabase } from "./helpers";
 
 /**
- * Inscription publique depuis v0.677 (décision du porteur du 20/12/2026, qui annule celle du 05/12) : compte créé en attente,
+ * Inscription publique depuis v0.685 (décision du porteur du 20/12/2026, qui annule celle du 05/12) : compte créé en attente,
  * lien de confirmation envoyé par la boîte de la plateforme, connexion refusée tant que l'adresse n'est pas confirmée.
  */
 const PW = "MonRestaurant-2026";

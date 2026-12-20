@@ -13,6 +13,7 @@ import { HaccpError } from "@/lib/haccp/errors";
 import { sniffMime } from "@/lib/services/team/employee-space";
 import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
+import { isCalendarDay } from "@/lib/format/date-heure";
 
 const C = schema.labContracts,
   V = schema.labVisits,
@@ -143,7 +144,10 @@ export async function saveLabContract(
 
 export const labVisitSchema = z.object({
   establishmentId: z.string().uuid("Établissement obligatoire"),
-  visitOn: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Date du passage obligatoire"),
+  visitOn: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/, "Date du passage obligatoire")
+    .refine(isCalendarDay, "Date du passage obligatoire"),
   technicianName: optText(120),
   samples: optText(2000),
   result: z

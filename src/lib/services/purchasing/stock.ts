@@ -3,6 +3,7 @@
  * et consommation réelle entre deux inventaires validés. ALTAIR Menus : fiches techniques et coût matière.
  * Chaque fonction : permission, filtrage organization_id, contrôle d'établissement, audit pour toute écriture.
  */
+import { anyUuid } from "@/lib/db/uuid-list";
 import { and, asc, desc, eq, gt, inArray, isNull, lt, lte, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
@@ -19,6 +20,7 @@ import { requireEstablishment } from "@/lib/services/core/scope";
 import { listEstablishments } from "@/lib/services/account/structure";
 import { assertStockPeriodOpen } from "@/lib/services/finance/period-guard";
 import { DomainError } from "@/lib/errors";
+import { isCalendarDay } from "@/lib/format/date-heure";
 
 export class StockError extends DomainError {}
 export const parisToday = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(new Date());
@@ -27,7 +29,10 @@ export const frDate = (iso: string) => iso.split("-").reverse().join("/");
 const RECENT_PRICE_DAYS = 120;
 type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
 export const isUuid = (v: string) => z.string().uuid().safeParse(v).success;
-const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Date au format AAAA-MM-JJ");
+const isoDate = z
+  .string()
+  .regex(/^\d{4}-\d{2}-\d{2}$/, "Date au format AAAA-MM-JJ")
+  .refine(isCalendarDay, "Date au format AAAA-MM-JJ");
 export const qtyStr = z
   .string()
   .trim()
@@ -80,7 +85,7 @@ export async function lastPricesUnchecked(
         eq(schema.purchaseInvoices.kind, "invoice"),
         asOf ? lte(schema.purchaseInvoices.invoiceDate, asOf) : undefined,
         itemIds
-          ? inArray(schema.purchaseInvoiceLines.itemId, itemIds)
+          ? anyUuid(schema.purchaseInvoiceLines.itemId, itemIds)
           : sql`${schema.purchaseInvoiceLines.itemId} IS NOT NULL`,
       ),
     )
@@ -136,7 +141,7 @@ export async function lastPricesUnchecked(
   const since = addDays(asOf ?? parisToday(), -RECENT_PRICE_DAYS);
   const recent = await receptions([
     sql`${schema.purchaseOrders.receivedDate} >= ${since}::date`,
-    itemIds ? inArray(schema.purchaseOrderLines.itemId, itemIds) : undefined,
+    itemIds ? anyUuid(schema.purchaseOrderLines.itemId, itemIds) : undefined,
   ]);
   const found = new Set(recent.map((r) => r.itemId));
   // Articles encore sans prix récent : la liste demandée, ou tous les articles de l'organisation.
@@ -155,7 +160,7 @@ export async function lastPricesUnchecked(
         ...recent,
         ...(await receptions([
           sql`${schema.purchaseOrders.receivedDate} < ${since}::date`,
-          inArray(schema.purchaseOrderLines.itemId, older),
+          anyUuid(schema.purchaseOrderLines.itemId, older),
         ])),
       ]
     : recent;
@@ -188,7 +193,7 @@ export async function lastPricesUnchecked(
         eq(P.organizationId, ctx.organizationId),
         inArray(P.establishmentId, establishmentIds),
         asOf ? lte(P.invoiceDate, asOf) : undefined,
-        itemIds ? inArray(P.itemId, itemIds) : undefined,
+        itemIds ? anyUuid(P.itemId, itemIds) : undefined,
       ),
     )
     .orderBy(P.itemId, desc(P.invoiceDate), desc(P.lineIndex));
@@ -228,7 +233,7 @@ export async function lastPricesUnchecked(
       and(
         eq(schema.purchaseItems.organizationId, ctx.organizationId),
         sql`${schema.purchaseItems.catalogPriceHt} IS NOT NULL`,
-        itemIds ? inArray(schema.purchaseItems.id, itemIds) : undefined,
+        itemIds ? anyUuid(schema.purchaseItems.id, itemIds) : undefined,
       ),
     );
   // La fiche produit ne garde que le dernier prix catalogue : pour une date passée, on relit l'historique des changements.
@@ -291,7 +296,7 @@ async function catalogPricesAsOf(ctx: AccessContext, asOf: string, itemIds: stri
     .where(
       and(
         eq(schema.catalogPriceChanges.organizationId, ctx.organizationId),
-        inArray(schema.catalogPriceChanges.itemId, itemIds),
+        anyUuid(schema.catalogPriceChanges.itemId, itemIds),
       ),
     )
     .orderBy(asc(schema.catalogPriceChanges.effectiveDate), asc(schema.catalogPriceChanges.createdAt));

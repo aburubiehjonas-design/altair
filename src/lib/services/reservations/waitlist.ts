@@ -16,6 +16,7 @@ import { activeMailConfig, enqueueMail } from "@/lib/services/core/mail";
 import { availability, createReservation, ReservationError } from "@/lib/services/reservations/reservations";
 import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
+import { isCalendarDay } from "@/lib/format/date-heure";
 
 type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
 const isUuid = (v: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
@@ -24,7 +25,10 @@ const hhmm = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Heure invalide (HH:M
 export const waitlistSchema = z
   .object({
     establishmentId: z.string().uuid("Établissement obligatoire"),
-    day: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Date invalide"),
+    day: z
+      .string()
+      .regex(/^\d{4}-\d{2}-\d{2}$/, "Date invalide")
+      .refine(isCalendarDay, "Date invalide"),
     timeFrom: hhmm,
     timeTo: hhmm,
     covers: z.coerce.number().int().min(1, "Au moins 1 couvert").max(500, "500 couverts au plus"),

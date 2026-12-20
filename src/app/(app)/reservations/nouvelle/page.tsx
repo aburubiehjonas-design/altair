@@ -11,6 +11,7 @@ import { loadScope } from "../../scope-data";
 import { EstablishmentPicker } from "@/components/ui/establishment-picker";
 import { BookingForm } from "../booking-form";
 import { logged } from "@/lib/fallback";
+import { isCalendarDay } from "@/lib/format/date-heure";
 
 export const metadata: Metadata = { title: "Nouvelle réservation" };
 
@@ -25,7 +26,7 @@ export default async function NewReservationPage({
   const est = scope.establishments.find((e) => e.id === scope.selection) ?? scope.establishments[0];
   if (!est) return <EmptyState title="Aucun établissement accessible" />;
   const today = todayParis();
-  const day = typeof sp.d === "string" && /^\d{4}-\d{2}-\d{2}$/.test(sp.d) && sp.d >= today ? sp.d : today;
+  const day = typeof sp.d === "string" && isCalendarDay(sp.d) && sp.d >= today ? sp.d : today;
   const [services, mail] = await Promise.all([listServices(s.ctx, est.id), activeMailConfig(s.ctx.organizationId)]);
   // Réservation depuis une fiche client : coordonnées préremplies.
   const client =

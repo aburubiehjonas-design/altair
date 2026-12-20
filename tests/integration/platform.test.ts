@@ -229,7 +229,7 @@ describe("boîte d'envoi de la plateforme", () => {
       publicConfig: { address, senderName: "ALTAIR", appUrl: "https://altair.example" },
     });
 
-  it("sans boîte choisie : la console le dit ; l'inscription est fermée (lien de confirmation par e-mail depuis v0.677)", async () => {
+  it("sans boîte choisie : la console le dit ; l'inscription est fermée (lien de confirmation par e-mail depuis v0.685)", async () => {
     expect(await platformMailState(A.userId)).toMatchObject({ organizationId: null, usable: false });
     expect(await signupAvailability()).toEqual({ open: false, reason: "mail" });
     expect(await listPlatformMailboxes(A.userId)).toEqual([

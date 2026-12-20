@@ -36,6 +36,7 @@ import { aiConnection, aiMonthSpend, type AiBudgetConfig } from "@/lib/services/
 import { notify } from "@/lib/services/core/feedback";
 import { membersWithAccess } from "@/lib/services/marketing/reputation-policy";
 import { DomainError } from "@/lib/errors";
+import { parisDate } from "@/lib/team/clock";
 
 export class SupplierControlError extends DomainError {}
 /** Photo réduite dans le navigateur avant envoi (limite des formulaires : 5 Mo). */
@@ -900,7 +901,7 @@ export async function supplierGaps(
       out.push({
         ...base,
         source: "bon_de_livraison",
-        date: bl.scan!.createdAt.toISOString().slice(0, 10),
+        date: parisDate(bl.scan!.createdAt),
         summary: gapSummary(bl.match),
         gapCount: bl.match.gapCount,
         impactHt: bl.match.impactHt,

@@ -104,7 +104,7 @@ export async function markArchivesTaken() {
 }
 
 /**
- * Boîte d'envoi de la plateforme (Gmail relié, organisation choisie dans les réglages) : depuis v0.677, l'inscription publique
+ * Boîte d'envoi de la plateforme (Gmail relié, organisation choisie dans les réglages) : depuis v0.685, l'inscription publique
  * en a besoin pour envoyer le lien de confirmation (fermée sans elle).
  */
 export async function connectPlatformMailbox(organizationId: string) {

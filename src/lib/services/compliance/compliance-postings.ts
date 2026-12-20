@@ -41,6 +41,7 @@ import { myEmployee, sniffMime } from "@/lib/services/team/employee-space";
 import { ComplianceError } from "@/lib/services/compliance/compliance";
 import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
+import { parisDate } from "@/lib/team/clock";
 
 const P = schema.postingRecords;
 export const MAX_POSTING_PHOTO = 5 * 1024 * 1024;
@@ -538,7 +539,7 @@ export async function postingsPdf(
     title: p.model.title,
     lines: renderPostingBody(p.model, p.values),
     establishment: l.establishment.name,
-    updatedOn: p.record ? p.record.updatedAt.toISOString().slice(0, 10) : opts.today,
+    updatedOn: p.record ? parisDate(p.record.updatedAt) : opts.today,
     officialNote: p.model.officialModelWarning ? OFFICIAL_MODEL_NOTE : null,
     refs: p.model.legal?.refs.map((r) => r.label).filter((x) => !x.startsWith("service-public")) ?? [],
     qr: p.model.qr ?? [],

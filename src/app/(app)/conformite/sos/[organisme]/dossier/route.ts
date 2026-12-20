@@ -6,6 +6,7 @@ import { zipStream } from "@/lib/files/zip";
 import { ComplianceError } from "@/lib/services/compliance/compliance";
 import { sosDossier } from "@/lib/services/compliance/compliance-sos";
 import { todayParis } from "@/lib/web/scope";
+import { isCalendarDay } from "@/lib/format/date-heure";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const text = (body: string, status: number) =>
@@ -22,7 +23,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ organism
   const e = sp.get("e") ?? "",
     from = sp.get("from");
   if (!UUID.test(e)) return text("Établissement invalide.", 400);
-  if (from && !/^\d{4}-\d{2}-\d{2}$/.test(from)) return text("Date de début invalide.", 400);
+  if (from && !isCalendarDay(from)) return text("Date de début invalide.", 400);
   const today = todayParis();
   const ip = clientIpFrom(req.headers.get("x-forwarded-for")) ?? null;
   try {

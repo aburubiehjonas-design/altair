@@ -33,6 +33,7 @@ import { requireEstablishment } from "@/lib/services/core/scope";
 import { getPennylaneSettings } from "@/lib/services/finance/pennylane";
 import { listAccounts, listPlanItems, listRules } from "@/lib/services/finance/bank";
 import { DomainError } from "@/lib/errors";
+import { parisDate } from "@/lib/team/clock";
 
 export class CashError extends DomainError {}
 export const CASH_HORIZONS = [30, 60, 90] as const;
@@ -246,7 +247,7 @@ export async function cashPosition(
     warnings.push("Pennylane n'est pas connecté : connectez-le pour que la trésorerie se mette à jour toute seule.");
   else if (pl.lastSyncAt && pl.lastSyncAt.getTime() < Date.parse(`${today}T00:00:00Z`) - 3 * 86_400_000)
     warnings.push(
-      `Dernière lecture de Pennylane le ${frDay(pl.lastSyncAt.toISOString().slice(0, 10))} : les chiffres peuvent être en retard.`,
+      `Dernière lecture de Pennylane le ${frDay(parisDate(pl.lastSyncAt))} : les chiffres peuvent être en retard.`,
     );
 
   /* Solde */

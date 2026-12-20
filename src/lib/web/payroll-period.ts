@@ -1,3 +1,4 @@
+import { isCalendarDay } from "@/lib/format/date-heure";
 import { addDays, mondayOf } from "@/lib/team/planning";
 
 /**
@@ -27,13 +28,12 @@ export function payrollPeriodPresets(today: string) {
 
 export function payrollPeriod(sp: Record<string, string | string[] | undefined>, today: string) {
   const one = (k: string) => (typeof sp[k] === "string" ? (sp[k] as string) : "");
-  const iso = /^\d{4}-\d{2}-\d{2}$/;
   const presets = payrollPeriodPresets(today);
   const month = presets[2]!;
   const preset = presets.find((x) => x.key === one("p"));
   const period = preset
     ? { from: preset.from, to: preset.to }
-    : iso.test(one("from")) && iso.test(one("to")) && one("from") <= one("to")
+    : isCalendarDay(one("from")) && isCalendarDay(one("to")) && one("from") <= one("to")
       ? { from: one("from"), to: one("to") }
       : { from: month.from, to: month.to };
   return { period, presets };

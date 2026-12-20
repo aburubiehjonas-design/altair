@@ -10,6 +10,7 @@ import { Card, EmptyState, PageHeader } from "@/components/ui/primitives";
 import { loadScope } from "../../scope-data";
 import { CategorySelect } from "./category-select";
 import { pluriel } from "@/lib/format/pluriel";
+import { isCalendarDay } from "@/lib/format/date-heure";
 
 export const metadata: Metadata = { title: "Opérations bancaires" };
 const day = (iso: string) => iso.split("-").reverse().join("/");
@@ -30,8 +31,8 @@ export default async function OperationsPage({
     a: one(sp.a),
     c: one(sp.c),
     q: one(sp.q).slice(0, 60),
-    from: /^\d{4}-\d{2}-\d{2}$/.test(one(sp.from)) ? one(sp.from) : "",
-    to: /^\d{4}-\d{2}-\d{2}$/.test(one(sp.to)) ? one(sp.to) : "",
+    from: isCalendarDay(one(sp.from)) ? one(sp.from) : "",
+    to: isCalendarDay(one(sp.to)) ? one(sp.to) : "",
   };
   const page = Math.max(1, Number(sp.p) || 1);
   const [accounts, list] = await Promise.all([

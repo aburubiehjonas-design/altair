@@ -18,7 +18,7 @@ export default async function parcours({ browser, step, shot, owner, state }) {
   await step(
     "inscription publique d'un restaurant : lien de confirmation par e-mail, accueil des modules, textes juridiques",
     async () => {
-      // v0.677 (décision du porteur du 20/12/2026) : le compte attend la confirmation de l'adresse par le lien reçu par e-mail ;
+      // v0.685 (décision du porteur du 20/12/2026) : le compte attend la confirmation de l'adresse par le lien reçu par e-mail ;
       // le lien demande le mot de passe choisi, puis la personne arrive connectée sur son accueil.
       const sql = new pg.Client({ connectionString: process.env.DATABASE_URL });
       await sql.connect();

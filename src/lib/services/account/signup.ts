@@ -160,7 +160,7 @@ export const signupSchema = z.object({
 export type SignupAvailability = { open: true } | { open: false; reason: "closed" | "mail" | "config" };
 
 /**
- * Inscription possible ? Fermée par la plateforme, ou sans boîte d'envoi de la plateforme : depuis v0.677 (décision du porteur du
+ * Inscription possible ? Fermée par la plateforme, ou sans boîte d'envoi de la plateforme : depuis v0.685 (décision du porteur du
  * 20/12/2026, qui annule celle du 05/12), l'adresse e-mail est confirmée par un lien avant la première connexion. On ne crée
  * jamais un compte qui ne pourrait pas être confirmé.
  */
@@ -468,7 +468,7 @@ export const EXISTING_MESSAGE =
   "Un compte existe déjà avec cette adresse e-mail. Connectez-vous, ou utilisez « Mot de passe oublié ».";
 
 /**
- * Inscription d'un restaurant (v0.677, décision du porteur du 20/12/2026) : société, établissement et compte propriétaire créés
+ * Inscription d'un restaurant (v0.685, décision du porteur du 20/12/2026) : société, établissement et compte propriétaire créés
  * dans une transaction, compte EN ATTENTE ; un lien de confirmation (24 heures, usage unique) part par la boîte de la plateforme.
  * La connexion est refusée tant que l'adresse n'est pas confirmée. Une adresse déjà utilisée est refusée avec un message clair,
  * sauf une inscription jamais confirmée ni utilisée, reprise par la nouvelle. `outcome` sert aux tests et au journal.

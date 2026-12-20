@@ -31,11 +31,15 @@ import { requireEstablishment, resolveEstablishmentScope } from "@/lib/services/
 import { likePattern } from "@/lib/services/core/search";
 import { todayParis } from "@/lib/web/scope";
 import { DomainError } from "@/lib/errors";
+import { isCalendarDay } from "@/lib/format/date-heure";
 
 export class QuoteError extends DomainError {}
 type Meta = { ip: string | null; userAgent: string | null };
 const isUuid = (v: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
-const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Date invalide");
+const isoDate = z
+  .string()
+  .regex(/^\d{4}-\d{2}-\d{2}$/, "Date invalide")
+  .refine(isCalendarDay, "Date invalide");
 const opt = (max: number) =>
   z
     .string()

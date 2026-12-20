@@ -26,6 +26,7 @@ import {
 } from "../credit-forms";
 import { emailCreditAction, markCreditSentAction, removeCreditPhotoAction } from "../actions";
 import { creditTone } from "../ui";
+import { todayParis } from "@/lib/web/scope";
 
 export const metadata: Metadata = { title: "Demande d'avoir" };
 const day = (d: string | null) => (d ? d.split("-").reverse().join("/") : "—");
@@ -259,7 +260,7 @@ export default async function CreditRequestPage({
           <div className="space-y-3 text-sm">
             <p className="text-muted">
               Créée le {day(r.requestDate)}
-              {r.sentAt ? ` · envoyée le ${day(r.sentAt.toISOString().slice(0, 10))}` : ""}
+              {r.sentAt ? ` · envoyée le ${day(todayParis(r.sentAt))}` : ""}
               {!supplier.email && open ? " · aucun e-mail sur la fiche fournisseur" : ""}.
             </p>
             {receipts.length > 0 && (

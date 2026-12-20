@@ -37,7 +37,7 @@ const FIELDS = [
 ] as const;
 
 /**
- * Inscription (v0.677, décision du porteur du 20/12/2026) : le compte est créé en attente et un lien de confirmation part par
+ * Inscription (v0.685, décision du porteur du 20/12/2026) : le compte est créé en attente et un lien de confirmation part par
  * e-mail ; la personne se connecte après avoir confirmé son adresse. v0.348 : fiche remplie depuis le SIRET ; les modules se
  * choisissent à la première connexion.
  */

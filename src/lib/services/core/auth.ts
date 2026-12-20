@@ -405,7 +405,7 @@ export async function login(email: string, password: string, meta: Meta, dbx: DB
     return { ok: false, reason: lock ? "locked" : "invalid", ...(await slow()), ...(alert ? { alert } : {}) };
   }
   if (user.disabledAt) return { ok: false, reason: "disabled" };
-  // Inscription publique (v0.677, décision du porteur du 20/12/2026) : adresse e-mail à confirmer par le lien reçu avant la
+  // Inscription publique (v0.685, décision du porteur du 20/12/2026) : adresse e-mail à confirmer par le lien reçu avant la
   // première connexion. Dit seulement après le bon mot de passe : la réponse ne révèle rien à qui ne le connaît pas.
   if (user.emailVerificationPending) {
     await writeAudit(dbx, {
