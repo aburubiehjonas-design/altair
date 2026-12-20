@@ -253,7 +253,8 @@ describe("site public : promesses vérifiées (audit SV, v0.585)", () => {
     expect(hits).toEqual([]);
     const cgu = readFileSync("src/app/cgu/page.tsx", "utf8");
     expect(cgu).toContain("aucune facturation");
-    expect(cgu).toContain("accord exprès");
+    expect(cgu).toContain("y compris pour les\n          comptes déjà ouverts");
+    expect(cgu).toContain("exporter ses données et fermer son compte");
   });
   it("SV-06 : la politique de confidentialité nomme les cartes de fidélité Wallet", () => {
     const privacy = readFileSync("src/app/confidentialite/page.tsx", "utf8");

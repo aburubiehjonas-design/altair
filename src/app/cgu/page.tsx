@@ -46,9 +46,11 @@ export default function CguPage() {
         <h2>4. Prix</h2>
         <p>
           L&apos;utilisation d&apos;ALTAIR ne donne lieu aujourd&apos;hui à aucune facturation, et aucun moyen de
-          paiement n&apos;est demandé. L&apos;éditeur peut proposer à l&apos;avenir des offres ou des fonctions payantes
-          : elles seraient annoncées au client au moins 30 jours à l&apos;avance, avec leur prix, et ne
-          s&apos;appliqueraient qu&apos;après son accord exprès. Sans cet accord, aucune somme n&apos;est due.
+          paiement n&apos;est demandé. L&apos;éditeur peut rendre ALTAIR payant, en tout ou partie, y compris pour les
+          comptes déjà ouverts. Le prix et sa date d&apos;entrée en vigueur sont annoncés au client au moins 30 jours à
+          l&apos;avance. À partir de cette date, continuer à utiliser ALTAIR suppose d&apos;accepter ce prix et de le
+          payer. Le client qui ne l&apos;accepte pas peut, avant cette date, exporter ses données et fermer son compte
+          sans frais. Aucune somme n&apos;est due pour la période antérieure.
         </p>
       </section>
       <section>
