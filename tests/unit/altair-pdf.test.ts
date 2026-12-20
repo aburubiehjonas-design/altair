@@ -29,6 +29,8 @@ import { parseBbox, parseTesseractTsv, redactionHits } from "@/lib/pdf-engine/to
 import { EDIT_LIMITS, parseEdits, shownSize, toPdfPoint } from "@/lib/pdf-engine/annotate";
 import { contentChecks, csvSeparator, detectOffice, isPlainText } from "@/lib/pdf-engine/office";
 import {
+  alignLines,
+  alignShift,
   checkTextEdit,
   docFonts,
   encodeWith,
@@ -40,6 +42,7 @@ import {
   parsePdftohtmlXml,
   parseToUnicode,
   refineLines,
+  textWidth,
 } from "@/lib/pdf-engine/text-edit";
 
 const INVOICE = `FACTURE N° F-1
@@ -524,6 +527,15 @@ ${mid}
     expect(embedded.codes.bytes).toBe(2);
     expect(encodeWith(embedded.codes, "Prix 12,50").missing).toEqual([]);
     expect(encodeWith(embedded.codes, "Prix 13").missing).toEqual(["3"]);
+    // Chasses lues dans le PDF : la largeur du texte recodé est celle que pdf-lib a posée.
+    const w = textWidth(embedded, encodeWith(embedded.codes, "Prix 12,50").hex)!;
+    expect(w * 12).toBeCloseTo(sub.widthOfTextAtSize("Prix 12,50", 12), 1);
+    expect(
+      textWidth(
+        fonts.find((f) => f.name === "Helvetica")!,
+        "41",
+      ),
+    ).toBeNull();
     expect(findDocFont(fonts, embedded.name, "Prix 12,50")).toBe(embedded);
     const std = fonts.find((f) => f.name === "Helvetica")!;
     expect(encodeWith(std.codes, "é€ 9").missing).toEqual([]);
@@ -533,6 +545,31 @@ ${mid}
     expect(
       await checkTextEdit({ name: "a.pdf", bytes: new Uint8Array() }, { font: "F", original: "x", text: "  " }),
     ).toEqual({ mode: "meme", police: "F" });
+  });
+  it("déduit l'alignement des lignes voisines (gauche, centré, droite) et garde l'axe", () => {
+    const L = (x: number, y: number, w: number, text: string) => ({
+      x,
+      y,
+      w,
+      h: 0.02,
+      text,
+      font: "F",
+      size: 10,
+      color: "#000000",
+    });
+    const r = alignLines([
+      L(0.1, 0.1, 0.2, "Ricard"),
+      L(0.1, 0.12, 0.3, "Martini Blanc / Rouge"),
+      L(0.45, 0.1, 0.1, "French 75"),
+      L(0.4, 0.12, 0.2, "Gin, citron, Champagne"),
+      L(0.8, 0.1, 0.03, "8.5"),
+      L(0.79, 0.12, 0.04, "17.5"),
+      L(0.1, 0.6, 0.2, "Seule"),
+    ]);
+    expect(r.map((l) => l.align)).toEqual(["g", "g", "c", "c", "d", "d", "g"]);
+    expect(alignShift("g", 100, 140)).toBe(0);
+    expect(alignShift("c", 100, 140)).toBe(-20);
+    expect(alignShift("d", 100, 80)).toBe(20);
   });
   it("une ligne corrigée est vérifiée comme les autres ajouts (couleur, police, cadre)", () => {
     const ok = {

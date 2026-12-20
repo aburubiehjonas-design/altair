@@ -15,6 +15,7 @@ import {
   previewStudioPages,
   renderStudioPage,
   checkStudioTextEdit,
+  previewStudioTextEdits,
   runStudioTool,
   saveStudioResult,
 } from "@/lib/services/marketing/altair-pdf";
@@ -173,6 +174,30 @@ export async function renderPdfPageAction(input: {
         s.ctx,
         { name: fileName, bytes, password: input.password || null },
         Number(input.page),
+      ),
+    };
+  } catch (e) {
+    return fail(e);
+  }
+}
+
+/** « Modifier le texte » : la page avec ses lignes corrigées, rendue par le même code que l'enregistrement. */
+export async function previewTextEditsAction(input: {
+  uploadId: string;
+  password?: string;
+  page: number;
+  modifs: string;
+}): Promise<Result<{ image: string }>> {
+  const s = await requirePage("marketing.view");
+  try {
+    const { bytes, fileName } = await takeUpload(owner(s), String(input.uploadId), { keep: true });
+    return {
+      ok: true,
+      image: await previewStudioTextEdits(
+        s.ctx,
+        { name: fileName, bytes, password: input.password || null },
+        Number(input.page),
+        String(input.modifs),
       ),
     };
   } catch (e) {

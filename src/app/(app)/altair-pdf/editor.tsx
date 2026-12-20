@@ -72,6 +72,7 @@ export function PdfEditor({
   edits,
   setEdits,
   checkFont,
+  previewEdits,
 }: {
   pages: number;
   thumbs: string[];
@@ -80,6 +81,8 @@ export function PdfEditor({
   setEdits: (fn: (cur: Edit[]) => Edit[]) => void;
   /** Police qui écrira une ligne corrigée (demandée au serveur, montrée avant l'enregistrement). */
   checkFont: (line: TextLine, text: string) => Promise<FontVerdict | string>;
+  /** Page rendue par le serveur avec ses lignes corrigées : exactement ce qui sera enregistré. */
+  previewEdits: (page: number, modifs: string) => Promise<{ image: string } | { error: string }>;
 }) {
   const [page, setPage] = useState(1);
   const [renders, setRenders] = useState<Record<number, PageRender>>({});
@@ -99,6 +102,25 @@ export function PdfEditor({
   const box = useRef<HTMLDivElement>(null);
   const start = useRef<[number, number] | null>(null);
   const r = renders[page];
+  const [exact, setExact] = useState<Record<number, { key: string; image?: string; error?: string }>>({});
+  const fixes = edits.filter((e) => e.t === "remplacer" && e.p === page);
+  const fixKey = fixes.length ? JSON.stringify(fixes) : "";
+  const shot = exact[page];
+  const exactImage = fixKey && shot?.key === fixKey ? shot.image : undefined;
+
+  // Aperçu exact : la page est redessinée par le serveur (même code que l'enregistrement) après chaque correction.
+  // Une seule demande par état de la page ; la réponse n'est gardée que si la page n'a pas changé entre-temps.
+  const asked = useRef<Record<number, string>>({});
+  useEffect(() => {
+    if (!fixKey || asked.current[page] === fixKey) return;
+    const t = setTimeout(() => {
+      asked.current[page] = fixKey;
+      void previewEdits(page, fixKey).then((res) =>
+        setExact((c) => (asked.current[page] === fixKey ? { ...c, [page]: { key: fixKey, ...res } } : c)),
+      );
+    }, 350);
+    return () => clearTimeout(t);
+  }, [page, fixKey, previewEdits]);
 
   useEffect(() => {
     if (renders[page]) return;
@@ -201,6 +223,7 @@ export function PdfEditor({
           f: l.font,
           s: l.size,
           k: l.color,
+          a: l.align ?? "g",
         },
       ];
     });
@@ -306,6 +329,9 @@ export function PdfEditor({
         />
       )}
       <FontSummary edits={edits} verdicts={verdicts} />
+      {fixKey && shot?.key === fixKey && shot.error && (
+        <Alert tone="warning" title={`Aperçu exact indisponible : ${shot.error} Le PDF enregistré reste contrôlé.`} />
+      )}
       {mode === "signer" && <SignaturePad strokes={sig} setStrokes={setSig} />}
       {error && <Alert tone="danger" title={error} />}
 
@@ -338,94 +364,113 @@ export function PdfEditor({
               <LoaderCircle className="h-5 w-5 animate-spin" aria-label="Page en cours d'affichage" />
             </div>
           ) : (
-            <div className="max-h-[80vh] overflow-auto" data-pdf-scroll>
-              <div
-                ref={box}
-                className={`relative mx-auto touch-none select-none bg-white shadow-md ${zoom === 1 ? "w-full max-w-3xl" : ""}`}
-                style={{
-                  cursor: mode === "texte" ? "text" : "crosshair",
-                  width: zoom === 1 ? undefined : `${zoom * 48}rem`,
-                }}
-                onPointerDown={down}
-                onPointerMove={move}
-                onPointerUp={up}
-                data-pdf-page={page}
-              >
-                {/* eslint-disable-next-line @next/next/no-img-element -- page rendue par le serveur en data: URL */}
-                <img ref={img} src={r.image} alt={`Page ${page}`} className="block w-full" draggable={false} />
-                <svg
-                  className="pointer-events-none absolute inset-0 h-full w-full"
-                  viewBox={`0 0 ${r.widthPt} ${r.heightPt}`}
-                  aria-hidden
+            <div className="relative">
+              {fixKey && !exactImage && !(shot?.key === fixKey && shot.error) && (
+                <span
+                  className="absolute right-2 top-2 z-10 inline-flex items-center gap-1 rounded-btn bg-surface/90 px-2 py-1 text-xs text-muted shadow-sm"
+                  role="status"
                 >
-                  {shown.map(({ e, i }) => (
-                    <Shape
-                      key={i}
-                      e={e}
-                      w={r.widthPt}
-                      h={r.heightPt}
-                      hidden={
-                        i === typing ||
-                        (e.t === "remplacer" && fixing !== null && lineKey(e.p, e) === lineKey(page, fixing))
-                      }
-                      fill={e.t === "remplacer" ? fills[lineKey(e.p, e)] : undefined}
+                  <LoaderCircle className="h-3 w-3 animate-spin" aria-hidden /> Aperçu exact…
+                </span>
+              )}
+              <div className="max-h-[80vh] overflow-auto" data-pdf-scroll>
+                <div
+                  ref={box}
+                  className={`relative mx-auto touch-none select-none bg-white shadow-md ${zoom === 1 ? "w-full max-w-3xl" : ""}`}
+                  style={{
+                    cursor: mode === "texte" ? "text" : "crosshair",
+                    width: zoom === 1 ? undefined : `${zoom * 48}rem`,
+                  }}
+                  onPointerDown={down}
+                  onPointerMove={move}
+                  onPointerUp={up}
+                  data-pdf-page={page}
+                >
+                  {/* eslint-disable-next-line @next/next/no-img-element -- page rendue par le serveur en data: URL */}
+                  <img
+                    ref={img}
+                    src={exactImage ?? r.image}
+                    alt={`Page ${page}`}
+                    className="block w-full"
+                    draggable={false}
+                    data-pdf-exact={exactImage ? "" : undefined}
+                  />
+                  <svg
+                    className="pointer-events-none absolute inset-0 h-full w-full"
+                    viewBox={`0 0 ${r.widthPt} ${r.heightPt}`}
+                    aria-hidden
+                  >
+                    {shown.map(({ e, i }) => (
+                      <Shape
+                        key={i}
+                        e={e}
+                        w={r.widthPt}
+                        h={r.heightPt}
+                        hidden={
+                          i === typing ||
+                          (e.t === "remplacer" && !!exactImage) ||
+                          (e.t === "remplacer" && fixing !== null && lineKey(e.p, e) === lineKey(page, fixing))
+                        }
+                        fill={e.t === "remplacer" ? fills[lineKey(e.p, e)] : undefined}
+                      />
+                    ))}
+                  </svg>
+                  {mode === "corriger" &&
+                    r.lines.map((l) => {
+                      const k = lineKey(page, l);
+                      const fixed = fixedOn(l);
+                      return (
+                        <div key={k}>
+                          <button
+                            type="button"
+                            onPointerDown={(ev) => {
+                              ev.preventDefault();
+                              ev.stopPropagation();
+                              if (!fills[k] && img.current)
+                                setFills((c) => ({ ...c, [k]: sampleFill(img.current!, l) }));
+                              setFixing(l);
+                            }}
+                            aria-label={`Corriger « ${l.text} »`}
+                            data-pdf-line
+                            className={`absolute outline-1 outline-offset-1 hover:outline hover:outline-accent ${fixed && !exactImage ? "outline outline-accent/60" : "outline-dashed outline-transparent"}`}
+                            style={{
+                              left: `${l.x * 100}%`,
+                              top: `${l.y * 100}%`,
+                              width: `${l.w * 100}%`,
+                              height: `${l.h * 100}%`,
+                            }}
+                          />
+                        </div>
+                      );
+                    })}
+                  {fixing && (
+                    <LineBox
+                      line={fixing}
+                      value={fixedOn(fixing)?.v ?? fixing.text}
+                      scale={scale}
+                      pageW={r.widthPt}
+                      pageH={r.heightPt}
+                      fill={fills[lineKey(page, fixing)] ?? "#ffffff"}
+                      onDone={(v) => {
+                        fixLine(fixing, v);
+                        setFixing(null);
+                      }}
                     />
-                  ))}
-                </svg>
-                {mode === "corriger" &&
-                  r.lines.map((l) => {
-                    const k = lineKey(page, l);
-                    const fixed = fixedOn(l);
-                    return (
-                      <div key={k}>
-                        <button
-                          type="button"
-                          onPointerDown={(ev) => {
-                            ev.preventDefault();
-                            ev.stopPropagation();
-                            if (!fills[k] && img.current) setFills((c) => ({ ...c, [k]: sampleFill(img.current!, l) }));
-                            setFixing(l);
-                          }}
-                          aria-label={`Corriger « ${l.text} »`}
-                          data-pdf-line
-                          className={`absolute outline-1 outline-offset-1 hover:outline hover:outline-accent ${fixed ? "outline outline-accent/60" : "outline-dashed outline-transparent"}`}
-                          style={{
-                            left: `${l.x * 100}%`,
-                            top: `${l.y * 100}%`,
-                            width: `${l.w * 100}%`,
-                            height: `${l.h * 100}%`,
-                          }}
-                        />
-                      </div>
-                    );
-                  })}
-                {fixing && (
-                  <LineBox
-                    line={fixing}
-                    value={fixedOn(fixing)?.v ?? fixing.text}
-                    scale={scale}
-                    pageW={r.widthPt}
-                    pageH={r.heightPt}
-                    fill={fills[lineKey(page, fixing)] ?? "#ffffff"}
-                    onDone={(v) => {
-                      fixLine(fixing, v);
-                      setFixing(null);
-                    }}
-                  />
-                )}
-                {typing !== null && edits[typing]?.t === "texte" && edits[typing].p === page && (
-                  <TextBox
-                    edit={edits[typing] as Extract<Edit, { t: "texte" }>}
-                    scale={scale}
-                    onChange={(v) =>
-                      setEdits((cur) => cur.map((x, k) => (k === typing && x.t === "texte" ? { ...x, v } : x)))
-                    }
-                    onDone={() => {
-                      setEdits((cur) => cur.filter((x, k) => !(k === typing && x.t === "texte" && !x.v.trim())));
-                      setTyping(null);
-                    }}
-                  />
-                )}
+                  )}
+                  {typing !== null && edits[typing]?.t === "texte" && edits[typing].p === page && (
+                    <TextBox
+                      edit={edits[typing] as Extract<Edit, { t: "texte" }>}
+                      scale={scale}
+                      onChange={(v) =>
+                        setEdits((cur) => cur.map((x, k) => (k === typing && x.t === "texte" ? { ...x, v } : x)))
+                      }
+                      onDone={() => {
+                        setEdits((cur) => cur.filter((x, k) => !(k === typing && x.t === "texte" && !x.v.trim())));
+                        setTyping(null);
+                      }}
+                    />
+                  )}
+                </div>
               </div>
             </div>
           )}

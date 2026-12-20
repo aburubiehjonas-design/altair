@@ -76,6 +76,7 @@ import {
   previewPdfPagesAction,
   renderPdfPageAction,
   checkTextEditAction,
+  previewTextEditsAction,
   putPdfChunkAction,
   runPdfToolAction,
   saveToFilesAction,
@@ -576,6 +577,14 @@ function ToolPanel({
     },
     [firstUpload, opts.password],
   );
+  const previewEdits = useCallback(
+    async (page: number, modifs: string) => {
+      if (!firstUpload) return { error: "Rechargez le fichier." };
+      const r = await previewTextEditsAction({ uploadId: firstUpload, password: opts.password, page, modifs });
+      return r.ok ? { image: r.image } : { error: r.message };
+    },
+    [firstUpload, opts.password],
+  );
   // « Modifier » ouvre le PDF tout de suite : envoi + miniatures dès que le fichier est choisi.
   const opening = useRef(false);
   useEffect(() => {
@@ -773,6 +782,7 @@ function ToolPanel({
                 edits={edits}
                 setEdits={setEdits}
                 checkFont={checkFont}
+                previewEdits={previewEdits}
               />
             )}
             {tool.editor && !order && busy && (

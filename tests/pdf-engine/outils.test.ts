@@ -14,7 +14,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { TOOLS } from "@/lib/pdf-engine/catalog";
 import { readResult } from "@/lib/pdf-engine/results";
 import { runPdfTool, type PdfToolResult } from "@/lib/pdf-engine/run";
-import { TOOL_RUNNERS } from "@/lib/pdf-engine/tools";
+import { TOOL_RUNNERS, previewTextEdits } from "@/lib/pdf-engine/tools";
 import { sniffFormat } from "@/lib/pdf-engine/sniff";
 import { readTextLines } from "@/lib/pdf-engine/text-edit";
 import * as C from "./corpus";
@@ -276,6 +276,57 @@ describe("organiser", () => {
       expect(r2.notes.join(" ")).toMatch(/13,50.*(même famille|police proche).*3/);
       expect(diffRender(await out(r2), await menu("13,50", rotate))).toBeLessThan(0.0001);
     }
+  }, 120_000);
+  it("modifier le texte : une ligne centrée reste centrée, et l'aperçu exact montre la page corrigée", async () => {
+    const serif = readFileSync("/usr/share/fonts/truetype/dejavu/DejaVuSerif-Bold.ttf");
+    const menu = async (nom: string) => {
+      const doc = await PDFDocument.create();
+      doc.registerFontkit(fontkit);
+      const font = await doc.embedFont(serif, { subset: true });
+      const page = doc.addPage([842, 595]);
+      page.drawRectangle({ x: 0, y: 0, width: 842, height: 595, color: rgb(0.75, 0.88, 0.8) });
+      const centre = (s: string, y: number, size: number) =>
+        page.drawText(s, { x: 300 - font.widthOfTextAtSize(s, size) / 2, y, size, font });
+      centre(nom, 440, 12);
+      centre("Gin, citron, Champagne brut et sirop", 424, 9);
+      centre("Viola Venezia", 400, 12);
+      // Toutes les lettres des essais existent dans le sous-ensemble (« Maison » vient de cette ligne).
+      page.drawText("Maison 1234567890", { x: 600, y: 100, size: 12, font });
+      return doc.save();
+    };
+    const src = await menu("French 75");
+    const dir = mkdtempSync(join(tmpdir(), "pdf-centre-"));
+    let l;
+    try {
+      writeFileSync(join(dir, "a.pdf"), src);
+      l = (await readTextLines(dir, join(dir, "a.pdf"), 1)).find((x) => x.text === "French 75")!;
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+    expect(l.align).toBe("c");
+    const modifs = JSON.stringify([
+      {
+        t: "remplacer",
+        p: 1,
+        x: l.x,
+        y: l.y,
+        w: l.w,
+        h: l.h,
+        v: "French 75 Maison",
+        o: l.text,
+        f: l.font,
+        s: l.size,
+        k: l.color,
+        a: l.align,
+      },
+    ]);
+    const r = await run("modifier", [f("menu.pdf", src)], { modifs });
+    okish(r);
+    expect(diffRender(await out(r), await menu("French 75 Maison"))).toBeLessThan(0.0001);
+    // Aperçu exact : la page rendue par le même code que l'enregistrement.
+    const image = await previewTextEdits({ name: "menu.pdf", bytes: src }, 1, modifs);
+    expect(image).toMatch(/^data:image\/jpeg;base64,/);
+    expect(Buffer.from(image.split(",")[1]!, "base64").length).toBeGreaterThan(1000);
   }, 120_000);
   it("filigrane : texte ajouté, contenu conservé", async () => {
     const r = await run("filigrane", [f("a.pdf", txt)], { texte: "COPIE", opacite: "15" });

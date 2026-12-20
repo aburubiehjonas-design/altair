@@ -46,7 +46,11 @@ export interface TextLine {
   size: number;
   /** Couleur « #rrggbb ». */
   color: string;
+  /** Alignement déduit des lignes voisines : gauche, centré ou droite (une ligne plus longue garde son axe). */
+  align?: Align;
 }
+
+export type Align = "g" | "c" | "d";
 
 /** Poppler plafonne le zoom XML à 3 : positions à 1/3 de point, affinées ensuite par `pdftotext -bbox`. */
 const ZOOM = 3;
@@ -181,14 +185,41 @@ export async function readTextLines(dir: string, path: string, page: number): Pr
     cwd: dir,
     maxOutputBytes: 32 * 1024 * 1024,
   });
-  return b.code === 0
-    ? refineLines(
-        lines,
-        parseBboxWords(b.stdout.toString("utf8"), shown.width > shown.height),
-        shown.width,
-        shown.height,
-      )
-    : lines;
+  return alignLines(
+    b.code === 0
+      ? refineLines(
+          lines,
+          parseBboxWords(b.stdout.toString("utf8"), shown.width > shown.height),
+          shown.width,
+          shown.height,
+        )
+      : lines,
+  );
+}
+
+/**
+ * Alignement de chaque ligne, lu sur ses voisines du même bloc (au-dessus ou en dessous, qui la chevauchent) : bords
+ * gauches communs, centres communs ou bords droits communs (colonne de prix). Sans voisine, la ligne reste à gauche.
+ * Règle pure.
+ */
+export function alignLines(lines: TextLine[]): TextLine[] {
+  const TOL = 0.004;
+  return lines.map((l) => {
+    const n = { g: 0, c: 0, d: 0 };
+    for (const o of lines) {
+      if (o === l || Math.abs(o.y - l.y) > 4 * Math.max(l.h, o.h) || o.x >= l.x + l.w || o.x + o.w <= l.x) continue;
+      if (Math.abs(o.x - l.x) < TOL) n.g++;
+      if (Math.abs(o.x + o.w / 2 - (l.x + l.w / 2)) < TOL) n.c++;
+      if (Math.abs(o.x + o.w - (l.x + l.w)) < TOL) n.d++;
+    }
+    const align: Align = n.c > n.g && n.c >= n.d ? "c" : n.d > n.g ? "d" : "g";
+    return { ...l, align };
+  });
+}
+
+/** Décalage (en points) de la nouvelle ligne pour garder l'axe de l'ancienne : rien à gauche, moitié au centre. */
+export function alignShift(align: Align, oldWidth: number, newWidth: number): number {
+  return align === "c" ? (oldWidth - newWidth) / 2 : align === "d" ? oldWidth - newWidth : 0;
 }
 
 // ————————————————————————————————————————— encodage des polices —————————————————————————————————————————
@@ -395,6 +426,59 @@ export interface DocFont {
   serif: boolean;
   bold: boolean;
   italic: boolean;
+  /** Chasse de chaque code (millièmes de la taille), lue dans /W ou /Widths ; null si la police n'en donne pas. */
+  widths: { map: Map<number, number>; dflt: number } | null;
+}
+
+/** Largeur d'un texte déjà codé (hexadécimal), en fraction de la taille ; null si la police ne donne pas ses chasses. */
+export function textWidth(f: DocFont, hex: string): number | null {
+  if (!f.widths) return null;
+  const step = f.codes.bytes * 2;
+  let w = 0;
+  for (let i = 0; i + step <= hex.length; i += step)
+    w += f.widths.map.get(parseInt(hex.slice(i, i + step), 16)) ?? f.widths.dflt;
+  return w / 1000;
+}
+
+/** Chasses d'une police CID (/W : « c [w1 w2 …] » ou « c1 c2 w »), /DW par défaut. */
+function cidWidths(kid: PDFDict): { map: Map<number, number>; dflt: number } {
+  const map = new Map<number, number>();
+  const W = kid.lookup(PDFName.of("W"));
+  if (W instanceof PDFArray) {
+    let i = 0;
+    while (i < W.size() && map.size < 70000) {
+      const c1 = numOf(W.lookup(i));
+      const next = W.lookup(i + 1);
+      if (c1 === null) break;
+      if (next instanceof PDFArray) {
+        for (let j = 0; j < next.size(); j++) {
+          const v = numOf(next.lookup(j));
+          if (v !== null) map.set(c1 + j, v);
+        }
+        i += 2;
+      } else {
+        const c2 = numOf(next);
+        const v = numOf(W.lookup(i + 2));
+        if (c2 === null || v === null) break;
+        for (let c = c1; c <= c2 && c - c1 < 70000; c++) map.set(c, v);
+        i += 3;
+      }
+    }
+  }
+  return { map, dflt: numOf(kid.lookup(PDFName.of("DW"))) ?? 1000 };
+}
+
+/** Chasses d'une police simple (/FirstChar + /Widths) ; null pour une police standard sans tableau. */
+function simpleWidths(f: PDFDict, desc: PDFDict | null): { map: Map<number, number>; dflt: number } | null {
+  const arr = f.lookup(PDFName.of("Widths"));
+  if (!(arr instanceof PDFArray)) return null;
+  const first = numOf(f.lookup(PDFName.of("FirstChar"))) ?? 0;
+  const map = new Map<number, number>();
+  for (let i = 0; i < arr.size(); i++) {
+    const v = numOf(arr.lookup(i));
+    if (v !== null) map.set(first + i, v);
+  }
+  return { map, dflt: numOf(desc?.lookup(PDFName.of("MissingWidth"))) ?? 0 };
 }
 
 /** Toutes les polices du document qu'on sait réécrire (pages et formulaires XObject, sans doublon). */
@@ -435,10 +519,14 @@ function describeFont(f: PDFDict, ref: PDFRef): DocFont | null {
   if (!name) return null;
   let desc = f.lookup(PDFName.of("FontDescriptor"));
   const sub = f.lookup(PDFName.of("Subtype"));
+  let cid: PDFDict | null = null;
   if (sub instanceof PDFName && sub.asString() === "/Type0") {
     const kids = f.lookup(PDFName.of("DescendantFonts"));
     const kid = kids instanceof PDFArray ? kids.lookup(0) : undefined;
-    if (kid instanceof PDFDict) desc = kid.lookup(PDFName.of("FontDescriptor"));
+    if (kid instanceof PDFDict) {
+      cid = kid;
+      desc = kid.lookup(PDFName.of("FontDescriptor"));
+    }
   }
   let codes: FontCodes | null = null;
   const tu = f.lookup(PDFName.of("ToUnicode"));
@@ -469,6 +557,7 @@ function describeFont(f: PDFDict, ref: PDFRef): DocFont | null {
         : false,
     bold: weight >= 600 || /bold|black|heavy|semibold|demi/i.test(plain) || (flags & 0x40000) !== 0,
     italic: (flags & 64) !== 0 || /italic|oblique/i.test(plain),
+    widths: cid ? cidWidths(cid) : simpleWidths(f, d),
   };
 }
 
