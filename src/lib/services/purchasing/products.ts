@@ -737,61 +737,6 @@ async function purchaseMovementTotals(
 }
 
 /**
- * Lignes d'entrée achetées (factures hors commande et avoirs, réceptions) d'un ensemble d'établissements jusqu'à `toIncl`.
- * Même règle anti double comptage que le stock en continu : une facture issue d'une réception ne compte pas (la réception porte
- * les quantités). Les transferts ne sont jamais des achats. Ne vérifie aucun droit.
- */
-async function purchaseMovementRows(
-  ctx: AccessContext,
-  establishmentIds: string[],
-  toIncl: string,
-  dbx: DB,
-  sinceExcl?: string,
-) {
-  if (!establishmentIds.length) return { purchases: [], receptions: [] };
-  const purchases = await dbx
-    .select({
-      itemId: schema.purchaseInvoiceLines.itemId,
-      kind: schema.purchaseInvoices.kind,
-      quantity: schema.purchaseInvoiceLines.quantity,
-      date: schema.purchaseInvoices.invoiceDate,
-    })
-    .from(schema.purchaseInvoiceLines)
-    .innerJoin(schema.purchaseInvoices, eq(schema.purchaseInvoices.id, schema.purchaseInvoiceLines.invoiceId))
-    .where(
-      and(
-        eq(schema.purchaseInvoices.organizationId, ctx.organizationId),
-        inArray(schema.purchaseInvoices.establishmentId, establishmentIds),
-        isNull(schema.purchaseInvoices.cancelledAt),
-        lte(schema.purchaseInvoices.invoiceDate, toIncl),
-        sql`${schema.purchaseInvoiceLines.itemId} IS NOT NULL`,
-        sinceExcl ? sql`${schema.purchaseInvoices.invoiceDate} > ${sinceExcl}` : undefined,
-        // Une facture issue d'une réception ne compte pas deux fois : la réception porte déjà les quantités.
-        isNull(schema.purchaseInvoices.purchaseOrderId),
-      ),
-    );
-  const receptions = await dbx
-    .select({
-      itemId: schema.purchaseOrderLines.itemId,
-      kind: sql<string>`'invoice'`,
-      quantity: sql<string>`${schema.purchaseOrderLines.receivedQuantity}`,
-      date: sql<string>`${schema.purchaseOrders.receivedDate}`,
-    })
-    .from(schema.purchaseOrderLines)
-    .innerJoin(schema.purchaseOrders, eq(schema.purchaseOrders.id, schema.purchaseOrderLines.orderId))
-    .where(
-      and(
-        eq(schema.purchaseOrders.organizationId, ctx.organizationId),
-        inArray(schema.purchaseOrders.establishmentId, establishmentIds),
-        eq(schema.purchaseOrders.status, "received"),
-        lte(schema.purchaseOrders.receivedDate, toIncl),
-        sinceExcl ? sql`${schema.purchaseOrders.receivedDate} > ${sinceExcl}` : undefined,
-      ),
-    );
-  return { purchases, receptions };
-}
-
-/**
  * Quantités nettes achetées par produit dans ]sinceExcl ; toIncl] sur plusieurs établissements (Q12 de l'impact annuel,
  * FIN-PURCH-005) : factures hors commande − avoirs + réceptions, en unité de stock ; transferts exclus. `first` = date du
  * premier achat connu (toutes dates ≤ toIncl). Ne vérifie aucun droit.
@@ -803,18 +748,63 @@ export async function purchasedQuantitiesUnchecked(
   toIncl: string,
   dbx: DB = defaultDb,
 ) {
-  const { purchases, receptions } = await purchaseMovementRows(ctx, establishmentIds, toIncl, dbx);
   const quantity = new Map<string, D>(),
     first = new Map<string, string>();
+  if (!establishmentIds.length) return { quantity, first };
+  const I = schema.purchaseInvoices,
+    IL = schema.purchaseInvoiceLines,
+    O = schema.purchaseOrders,
+    OL = schema.purchaseOrderLines;
+  // Additionné par produit dans la base (sommes exactes en numeric) : tout l'historique d'achats n'est plus relu ligne à
+  // ligne à chaque page. Mêmes règles qu'avant : quantité vide ignorée, avoir en négatif, `first` hors avoirs.
+  const [purchases, receptions] = await allFor(dbx, [
+    () =>
+      dbx
+        .select({
+          itemId: IL.itemId,
+          first: sql<string | null>`(min(${I.invoiceDate}) filter (where ${I.kind} <> 'credit_note'))::text`,
+          quantity: sql<string | null>`(sum(case when ${I.kind} = 'credit_note' then -${IL.quantity} else ${IL.quantity} end)
+            filter (where ${I.invoiceDate} > ${sinceExcl}))::text`,
+        })
+        .from(IL)
+        .innerJoin(I, eq(I.id, IL.invoiceId))
+        .where(
+          and(
+            eq(I.organizationId, ctx.organizationId),
+            inArray(I.establishmentId, establishmentIds),
+            isNull(I.cancelledAt),
+            lte(I.invoiceDate, toIncl),
+            sql`${IL.itemId} IS NOT NULL`,
+            sql`${IL.quantity} IS NOT NULL`,
+            // Une facture issue d'une réception ne compte pas deux fois : la réception porte déjà les quantités.
+            isNull(I.purchaseOrderId),
+          ),
+        )
+        .groupBy(IL.itemId),
+    () =>
+      dbx
+        .select({
+          itemId: OL.itemId,
+          first: sql<string | null>`min(${O.receivedDate})::text`,
+          quantity: sql<string | null>`(sum(${OL.receivedQuantity}) filter (where ${O.receivedDate} > ${sinceExcl}))::text`,
+        })
+        .from(OL)
+        .innerJoin(O, eq(O.id, OL.orderId))
+        .where(
+          and(
+            eq(O.organizationId, ctx.organizationId),
+            inArray(O.establishmentId, establishmentIds),
+            eq(O.status, "received"),
+            lte(O.receivedDate, toIncl),
+            sql`${OL.receivedQuantity} IS NOT NULL`,
+          ),
+        )
+        .groupBy(OL.itemId),
+  ]);
   for (const p of [...purchases, ...receptions]) {
-    if (!p.itemId || p.quantity === null) continue;
-    if (p.kind !== "credit_note" && (!first.has(p.itemId) || first.get(p.itemId)! > p.date))
-      first.set(p.itemId, p.date);
-    if (p.date <= sinceExcl) continue;
-    quantity.set(
-      p.itemId,
-      (quantity.get(p.itemId) ?? new D(0)).plus(new D(p.quantity).times(p.kind === "credit_note" ? -1 : 1)),
-    );
+    if (!p.itemId) continue;
+    if (p.first && (!first.has(p.itemId) || first.get(p.itemId)! > p.first)) first.set(p.itemId, p.first);
+    if (p.quantity !== null) quantity.set(p.itemId, (quantity.get(p.itemId) ?? new D(0)).plus(new D(p.quantity)));
   }
   return { quantity, first };
 }
