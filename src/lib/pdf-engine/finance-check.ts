@@ -1,5 +1,5 @@
 /**
- * ALTAÏR PDF : vérification mathématique d'un document financier lu (facture, ticket, bon de livraison), v0.645.
+ * ALTAÏR PDF : vérification mathématique d'un document financier lu (facture, ticket, bon de livraison), v0.651.
  * Règle pure, sans base ni moteur : calcul exact en décimal (`toDecimal`, jamais de flottant JavaScript).
  *
  * Contrôles : quantité × prix unitaire = montant de ligne (remise en % comprise), somme des lignes = total HT, HT + TVA =
@@ -36,6 +36,9 @@ export interface FinanceReport {
 
 const CENT = toDecimal("0.01");
 const close = (a: D, b: D, tol = CENT) => a.minus(b).abs().lte(tol);
+
+/** Montant pour un message : 2 décimales, virgule française. */
+const fr = (d: D) => d.toFixed(2).replace(".", ",");
 
 /** Remplacements des confusions de lecture dans un nombre (O→0, I/l/|→1, S→5, B→8, Z→2). */
 const CONFUSABLES: Record<string, string> = {
@@ -219,7 +222,7 @@ export function checkFinancialText(text: string): FinanceReport {
         status: "a_verifier",
         line: n,
         source: src,
-        message: `Aucune combinaison quantité × prix ne donne ${amount.value.toFixed(2)} (ex. ${q} × ${pu.toFixed(2)} = ${q.times(pu).toDecimalPlaces(2).toFixed(2)})`,
+        message: `Aucune combinaison quantité × prix ne donne ${fr(amount.value)} (ex. ${String(q).replace(".", ",")} × ${fr(pu)} = ${fr(q.times(pu).toDecimalPlaces(2))})`,
       });
     }
   });
@@ -243,7 +246,7 @@ export function checkFinancialText(text: string): FinanceReport {
             status: "incoherent",
             line: htLine,
             source: rows[htLine - 1]!.trim(),
-            message: `Somme des lignes ${sum.toFixed(2)} ≠ total HT ${htV.toFixed(2)} (écart ${sum.minus(htV).toFixed(2)})`,
+            message: `Somme des lignes ${fr(sum)} ≠ total HT ${fr(htV)} (écart ${fr(sum.minus(htV))})`,
           },
     );
   }
@@ -253,13 +256,19 @@ export function checkFinancialText(text: string): FinanceReport {
     const expected = base.times(v.rate).dividedBy(100).toDecimalPlaces(2);
     findings.push(
       close(expected, v.amount, toDecimal("0.02"))
-        ? { kind: "tva", status: "ok", line: v.line, source: v.source, message: `TVA ${v.rate} % = base × taux` }
+        ? {
+            kind: "tva",
+            status: "ok",
+            line: v.line,
+            source: v.source,
+            message: `TVA ${String(v.rate).replace(".", ",")} % = base × taux`,
+          }
         : {
             kind: "tva",
             status: "incoherent",
             line: v.line,
             source: v.source,
-            message: `TVA ${v.rate} % lue ${v.amount.toFixed(2)}, calculée ${expected.toFixed(2)} sur ${base.toFixed(2)}`,
+            message: `TVA ${String(v.rate).replace(".", ",")} % lue ${fr(v.amount)}, calculée ${fr(expected)} sur ${fr(base)}`,
           },
     );
   }
@@ -276,7 +285,7 @@ export function checkFinancialText(text: string): FinanceReport {
             status: "incoherent",
             line: ttcLine,
             source: rows[ttcLine - 1]!.trim(),
-            message: `HT ${htV.toFixed(2)} + TVA ${vatSum.toFixed(2)} = ${expected.toFixed(2)}, TTC lu ${ttcV.toFixed(2)}`,
+            message: `HT ${fr(htV)} + TVA ${fr(vatSum)} = ${fr(expected)}, TTC lu ${fr(ttcV)}`,
           },
     );
   }

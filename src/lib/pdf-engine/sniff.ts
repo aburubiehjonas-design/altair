@@ -28,18 +28,5 @@ export function sniffFormat(b: Uint8Array): RealFormat {
   return "unknown";
 }
 
-const MIME_OF: Record<Exclude<RealFormat, "unknown">, string> = {
-  pdf: "application/pdf",
-  jpeg: "image/jpeg",
-  png: "image/png",
-  webp: "image/webp",
-  gif: "image/gif",
-  tiff: "image/tiff",
-  bmp: "image/bmp",
-  avif: "image/avif",
-  heic: "image/heic",
-  zip: "application/zip",
-};
-
 export const isImageFormat = (f: RealFormat) =>
   ["jpeg", "png", "webp", "gif", "tiff", "bmp", "avif", "heic"].includes(f);

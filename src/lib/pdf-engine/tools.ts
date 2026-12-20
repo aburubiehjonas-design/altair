@@ -1,5 +1,5 @@
 /**
- * ALTAÏR PDF : les outils (v0.645). Serveur seulement, appelés par `run.ts` dans un dossier de travail isolé.
+ * ALTAÏR PDF : les outils (v0.651). Serveur seulement, appelés par `run.ts` dans un dossier de travail isolé.
  *
  * Moteurs (tous libres, sans clé ni service extérieur, licences vérifiées dans INTEGRATION_REGISTRY.md) :
  * - qpdf (Apache-2.0) : fusion, découpe, extraction, ordre, rotation, chiffrement AES-256, déchiffrement, réparation,

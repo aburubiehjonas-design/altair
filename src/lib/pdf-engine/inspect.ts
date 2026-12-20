@@ -1,5 +1,5 @@
 /**
- * ALTAÏR PDF : analyse complète d'un PDF avant tout traitement (v0.645). Serveur seulement.
+ * ALTAÏR PDF : analyse complète d'un PDF avant tout traitement (v0.651). Serveur seulement.
  *
  * Moteurs : qpdf (structure, chiffrement, permissions, objets, pièces jointes, vérification), Poppler (`pdftotext` pour
  * savoir quelles pages ont du texte natif, `pdffonts` pour les polices incorporées ou non). Le résultat sert à choisir le

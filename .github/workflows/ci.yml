@@ -120,7 +120,7 @@ jobs:
       - run: pnpm exec vitest --merge-reports=.vitest-reports --coverage
       - run: node scripts/coverage-floor.mjs coverage/coverage-summary.json
 
-  # ALTAÏR PDF (v0.645) : chaque outil testé sur les vrais moteurs (qpdf, Poppler, Ghostscript, Tesseract), corpus
+  # ALTAÏR PDF (v0.651) : chaque outil testé sur les vrais moteurs (qpdf, Poppler, Ghostscript, Tesseract), corpus
   # synthétique (tests/pdf-engine/corpus.ts, aucun vrai document). Pas de base de données : tâche courte à part.
   moteur-pdf:
     name: moteur PDF

@@ -1,5 +1,5 @@
 /**
- * ALTAÏR PDF : catalogue des outils réellement disponibles (v0.645). Règle pure, partagée par la page et le serveur.
+ * ALTAÏR PDF : catalogue des outils réellement disponibles (v0.651). Règle pure, partagée par la page et le serveur.
  *
  * Seuls les outils construits, branchés et testés figurent ici : la page n'affiche jamais un bouton sans traitement réel
  * derrière (règle du porteur). Les fonctions prévues mais pas encore construites sont dans la matrice

@@ -11,7 +11,7 @@ import { Studio } from "./studio";
 export const metadata: Metadata = { title: "ALTAÏR PDF" };
 
 /**
- * Marketing › ALTAÏR PDF (v0.645) : studio documentaire. Tout se fait sur le serveur ALTAIR (aucun service extérieur,
+ * Marketing › ALTAÏR PDF (v0.651) : studio documentaire. Tout se fait sur le serveur ALTAIR (aucun service extérieur,
  * aucune clé payante) ; chaque fichier produit est contrôlé avant d'être proposé ; rien n'est gardé au-delà de 30 minutes,
  * sauf ce que l'utilisateur range lui-même dans Mes fichiers.
  */

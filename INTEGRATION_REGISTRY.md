@@ -133,6 +133,16 @@ Mise à jour le 30/11/2026 (v0.102) : aucun changement d'état (aucun compte, au
 ## Lecture locale des bons de livraison (v0.145, 30/11/2026)
 Aucune API externe : Tesseract 5 (paquets Debian `tesseract-ocr`, `tesseract-ocr-fra`, `tesseract-ocr-eng`) et Poppler (`poppler-utils`) sont installés dans l'image du serveur et appelés localement. Vérifié le 30/11/2026 sur Tesseract 5.3.4 : photo inclinée et bruitée d'un bon (4 lignes) lue exactement en moins d'une seconde, PDF texte et PDF scanné lus. Aucun coût, aucune donnée envoyée hors du serveur. Limites : écriture manuscrite et photos floues (K-184).
 
+## Moteur documentaire ALTAÏR PDF (v0.651, 20/12/2026)
+Aucune API externe, aucun service en ligne, aucune clé : programmes libres installés dans l'image du serveur et appelés
+localement, chacun dans un dossier temporaire effacé, borné par `prlimit` (3 Go, 300 s de calcul, 256 fichiers) et un
+délai de 5 minutes. Vérifié le 20/12/2026 (32 outils, `tests/pdf-engine/`) avec : qpdf 11.9 (Apache-2.0), Poppler 24.02
+(GPL-2/3, programmes séparés), Ghostscript 10.02 (AGPL-3, programme séparé non modifié, `-dSAFER`), Tesseract 5.3.4
+(Apache-2.0 ; fra, eng, ita, spa, deu, por, ara), pdf-lib 1.17 (MIT), node-forge (BSD-3/GPL-2 au choix), fflate (MIT).
+Écartés sans accord du porteur (payants) : Apryse, Nutrient (PSPDFKit), ABBYY FineReader Engine, Google Document AI,
+Azure Document Intelligence, AWS Textract. LibreOffice (MPL-2.0, conversions Word/Excel/PowerPoint) : non installé dans
+l'image (environ 400 Mo), décision du porteur attendue (K-676).
+
 ## Pour chaque futur connecteur, documenter
 API, conditions d'accès, permissions, authentification, coûts, limites, données accessibles, actions autorisées, fréquence de synchronisation,
 gestion d'erreurs, webhooks, déduplication, dernière synchronisation, statut, mode de secours.

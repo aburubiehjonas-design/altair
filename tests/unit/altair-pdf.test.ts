@@ -1,5 +1,5 @@
 /**
- * ALTAÏR PDF (v0.645) : règles pures du moteur documentaire (sans programme externe). Les outils eux-mêmes sont testés
+ * ALTAÏR PDF (v0.651) : règles pures du moteur documentaire (sans programme externe). Les outils eux-mêmes sont testés
  * sur les vrais moteurs dans tests/pdf-engine/ (`pnpm test:pdf`, tâche CI « moteur PDF »).
  */
 import { describe, expect, it } from "vitest";

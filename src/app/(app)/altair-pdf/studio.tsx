@@ -121,6 +121,9 @@ const Icon = ({ name, className = "h-5 w-5" }: { name: string; className?: strin
   return <C className={className} aria-hidden />;
 };
 
+/** Montant décimal du moteur (« 160.30 ») affiché à la française (« 160,30 € »), sans passer par un flottant. */
+const fr = (v: string | null | undefined) => (v ? `${v.replace(".", ",")} €` : "Donnée manquante");
+
 const FAV_KEY = "altair-pdf-favoris";
 const RECENT_KEY = "altair-pdf-recents";
 const listeners = new Set<() => void>();
@@ -810,7 +813,7 @@ function PageOrder({
             className={`group relative cursor-grab rounded-btn border bg-surface p-1 ${drag === i ? "opacity-50" : ""} border-border`}
           >
             {thumbs[p - 1] ? (
-              // eslint-disable-next-line @next/next/no-img-element
+              // eslint-disable-next-line @next/next/no-img-element -- vignette en data: URL produite par le serveur, pas d'optimisation possible
               <img
                 src={thumbs[p - 1]}
                 alt={`Page ${p}`}
@@ -1171,13 +1174,13 @@ function FactureView({ report }: { report: FinanceReport }) {
     <Card className="p-3" data-pdf-facture={report.verdict}>
       <div className="mb-2 flex flex-wrap gap-3 text-sm">
         <span>
-          HT <b className="num">{report.totals.ht ?? "Donnée manquante"}</b>
+          HT <b className="num">{fr(report.totals.ht)}</b>
         </span>
         <span>
-          TVA <b className="num">{report.totals.tva ?? "Donnée manquante"}</b>
+          TVA <b className="num">{fr(report.totals.tva)}</b>
         </span>
         <span>
-          TTC <b className="num">{report.totals.ttc ?? "Donnée manquante"}</b>
+          TTC <b className="num">{fr(report.totals.ttc)}</b>
         </span>
         <Badge tone={tone}>
           {report.verdict === "ok" ? "Cohérente" : report.verdict === "incoherent" ? "Incohérente" : "À vérifier"}

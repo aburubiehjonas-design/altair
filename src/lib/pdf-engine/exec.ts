@@ -62,7 +62,6 @@ export async function oneJobAtATime<T>(job: () => Promise<T>): Promise<T> {
 }
 
 /** Nombre de traitements en attente (affiché à l'utilisateur, jamais une progression inventée). */
-const waitingJobs = () => waiting.length + (busy ? 1 : 0);
 
 const PRLIMIT = ["/usr/bin/prlimit", "/bin/prlimit"].find((p) => existsSync(p)) ?? null;
 

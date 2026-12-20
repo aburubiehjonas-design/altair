@@ -33,7 +33,7 @@ CMD ["node_modules/.bin/tsx", "scripts/migrate.ts"]
 FROM ${NODE_IMAGE} AS app
 ENV NODE_ENV=production ALTAIR_ENV=production NEXT_TELEMETRY_DISABLED=1 PORT=3000 HOSTNAME=0.0.0.0
 # Lecture des bons de livraison sur le serveur (Tesseract, Poppler) et polices libres pour dessiner les images des réseaux sociaux (@napi-rs/canvas).
-# ALTAÏR PDF (v0.645, ADR-PDF) : qpdf (Apache-2.0) et Ghostscript (AGPL, programme séparé non modifié) en plus, langues
+# ALTAÏR PDF (v0.651, ADR-362) : qpdf (Apache-2.0) et Ghostscript (AGPL, programme séparé non modifié) en plus, langues
 # de lecture courantes en cuisine ; util-linux (prlimit) borne la mémoire et le temps de chaque traitement.
 RUN apt-get update \
  && apt-get install -y --no-install-recommends tesseract-ocr tesseract-ocr-fra tesseract-ocr-eng tesseract-ocr-ita tesseract-ocr-spa tesseract-ocr-deu tesseract-ocr-por tesseract-ocr-ara poppler-utils qpdf ghostscript util-linux fonts-liberation fonts-dejavu-core \

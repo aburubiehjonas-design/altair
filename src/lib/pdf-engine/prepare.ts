@@ -1,5 +1,5 @@
 /**
- * ALTAÏR PDF : préparation des fichiers d'entrée d'un traitement (v0.645). Serveur seulement.
+ * ALTAÏR PDF : préparation des fichiers d'entrée d'un traitement (v0.651). Serveur seulement.
  *
  * Chaque fichier est écrit dans le dossier de travail, son format réel vérifié (jamais d'après son nom), puis, pour un
  * PDF : analysé, et déchiffré dans une copie de travail si son mot de passe est fourni. Les restrictions d'un PDF

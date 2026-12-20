@@ -1,5 +1,5 @@
 /**
- * ALTAÏR PDF : vérification des signatures numériques d'un PDF (v0.645). Serveur seulement, sans service extérieur.
+ * ALTAÏR PDF : vérification des signatures numériques d'un PDF (v0.651). Serveur seulement, sans service extérieur.
  *
  * Pour chaque signature (dictionnaire avec /ByteRange et /Contents, PKCS#7 / CMS détaché) :
  * 1. couverture : la signature porte-t-elle sur tout le fichier, ou des modifications ont-elles été ajoutées après ?

@@ -1,5 +1,5 @@
 /**
- * ALTAÏR PDF : point d'entrée unique du moteur documentaire (v0.645). Serveur seulement.
+ * ALTAÏR PDF : point d'entrée unique du moteur documentaire (v0.651). Serveur seulement.
  *
  * Utilisable par tous les modules (Marketing, Achats, RH, HACCP, Finance) : chacun appelle `runPdfTool` avec son propre
  * contrôle de droits avant. Le moteur : vérifie l'outil et les fichiers, passe dans la file d'attente (un traitement

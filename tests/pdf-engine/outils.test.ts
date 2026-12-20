@@ -1,5 +1,5 @@
 /**
- * ALTAÏR PDF (v0.645) : un test par outil, sur un corpus synthétique (tests/pdf-engine/corpus.ts, aucun vrai document).
+ * ALTAÏR PDF (v0.651) : un test par outil, sur un corpus synthétique (tests/pdf-engine/corpus.ts, aucun vrai document).
  * Les moteurs (qpdf, Poppler, Ghostscript, Tesseract) sont de vrais programmes : ces tests tournent dans la tâche CI
  * « moteur PDF » qui les installe (`pnpm test:pdf`), pas dans les 5 morceaux de tests habituels.
  * Chaque test vérifie le fichier rendu lui-même (pages, texte, chiffrement), pas seulement le verdict du contrôle.
