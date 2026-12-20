@@ -1,14 +1,19 @@
 #!/usr/bin/env bash
 # Ménage des anciennes versions d'ALTAIR sur le serveur (accord du porteur du 30/11/2026 : « à chaque fois les 5 dernières »).
-#   prune-images.sh [nombre_a_garder]   (5 par défaut)
+#   prune-images.sh [versions_application] [versions_outils]   (5 et 2 par défaut)
+# Outils (migrations) : 2 suffisent, la version en cours et la précédente que le retour arrière automatique remet
+# (deploy.sh) ; chacune pèse 2,4 Go (audit de propreté du 20/12/2026, PR-05 : 12 Go → 5 Go). Une version plus ancienne
+# reste téléchargeable depuis ghcr.io si besoin.
 # Ne touche QU'aux images des deux dépôts ALTAIR (application et outils) lus dans /opt/altair/.env :
 # jamais aux volumes (base de données), jamais aux images d'un autre site, jamais à une image utilisée par un conteneur
 # (pas de suppression forcée), jamais aux images de la version en cours. N'affiche que des nombres et des tailles.
 set -uo pipefail
 [ -z "${DOCKER_HOST:-}" ] && [ -S "/run/user/$(id -u)/docker.sock" ] && export DOCKER_HOST="unix:///run/user/$(id -u)/docker.sock"
 cd "$(dirname "$(readlink -f "$0")")"
-KEEP="${1:-5}"
-[[ "$KEEP" =~ ^[0-9]+$ ]] && [ "$KEEP" -ge 2 ] || { echo "Nombre de versions à garder invalide (2 au minimum)"; exit 2; }
+KEEP_APP="${1:-5}"; KEEP_TOOLS="${2:-2}"
+for K in "$KEEP_APP" "$KEEP_TOOLS"; do
+  [[ "$K" =~ ^[0-9]+$ ]] && [ "$K" -ge 2 ] || { echo "Nombre de versions à garder invalide (2 au minimum)"; exit 2; }
+done
 
 current() { grep "^$1=" .env 2>/dev/null | cut -d= -f2- || true; }
 APP_CUR=$(current ALTAIR_IMAGE); TOOLS_CUR=$(current ALTAIR_TOOLS_IMAGE)
@@ -22,6 +27,7 @@ BEFORE=$(images_size)
 IN_USE=$(docker ps -a --format '{{.Image}}' | xargs -r docker image inspect --format '{{.Id}}' 2>/dev/null | sort -u)
 removed=0; kept=0
 for CUR in "$APP_CUR" "$TOOLS_CUR"; do
+  if [ "$CUR" = "$APP_CUR" ]; then KEEP="$KEEP_APP"; else KEEP="$KEEP_TOOLS"; fi
   REPO=$(repo_of "$CUR")
   [[ "$REPO" =~ ^ghcr\.io/[a-z0-9._/-]+$ ]] || { echo "Dépôt d'image inattendu : ignoré"; continue; }
   CUR_ID=$(docker image inspect --format '{{.Id}}' "$CUR" 2>/dev/null || true)
