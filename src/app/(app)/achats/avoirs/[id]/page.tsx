@@ -17,7 +17,13 @@ import {
 } from "@/lib/services/finance/credit-requests";
 import { Money, formatEUR, formatQuantity, formatUnitPrice } from "@/lib/finance";
 import { Alert, Badge, Button, Card, CardTitle, PageHeader, buttonClass, tableClass } from "@/components/ui/primitives";
-import { CloseCreditForm, CreditPhotoForm } from "../credit-forms";
+import {
+  CancelReceiptForm,
+  CloseCreditForm,
+  CreditPhotoForm,
+  CreditReceiptForm,
+  WaiveRemainderForm,
+} from "../credit-forms";
 import { emailCreditAction, markCreditSentAction, removeCreditPhotoAction } from "../actions";
 import { creditTone } from "../ui";
 
@@ -37,10 +43,13 @@ export default async function CreditRequestPage({
   const { ok } = await searchParams;
   const data = await getCreditRequest(s.ctx, id);
   if (!data) notFound();
-  const { req: r, supplier, lines, order, invoice, creditNote, gap } = data;
+  const { req: r, supplier, lines, order, invoice, receipts, remainingHt, gap } = data;
   const status = r.status as CreditStatus;
   const canManage = hasPermission(s.ctx, "purchases.manage");
-  const open = status === "open" || status === "sent";
+  const canApprove = hasPermission(s.ctx, "purchases.approve");
+  // Avoir partiel reçu (audit Achats du 20/12/2026, AV-01) : la demande reste ouverte tant que le reste n'est pas récupéré.
+  const open = status === "open" || status === "sent" || status === "partial";
+  const doubles = receipts.filter((x) => x.alsoOn.length);
   const photos = await listCreditPhotos(s.ctx, id);
   const mail = creditRequestEmailText(data, s.org.name);
   const priceGaps = lines.some(({ line: l }) => l.expectedUnitPriceHt && l.deliveredUnitPriceHt);
@@ -184,21 +193,40 @@ export default async function CreditRequestPage({
             <dd className="num text-right font-semibold">{formatEUR(Money.of(r.totalHt))}</dd>
             {r.creditedHt && (
               <>
-                <dt className="font-semibold">Avoir obtenu HT</dt>
+                <dt className="font-semibold">Avoirs reçus HT</dt>
                 <dd className="num text-right font-semibold">{formatEUR(Money.of(r.creditedHt))}</dd>
               </>
             )}
-            {gap && (
+            {open && r.creditedHt && !remainingHt.isZero() && (
               <>
-                <dt className="text-muted">Écart</dt>
-                <dd className={`num text-right ${gap.isNegative() ? "text-warning" : ""}`}>{formatEUR(gap)}</dd>
+                <dt className="font-semibold text-warning">Reste à récupérer HT</dt>
+                <dd className="num text-right font-semibold text-warning" data-credit-remaining>
+                  {formatEUR(remainingHt)}
+                </dd>
+              </>
+            )}
+            {gap && !gap.isNegative() && (
+              <>
+                <dt className="text-muted">Reçu au-delà de la demande</dt>
+                <dd className="num text-right text-warning">{formatEUR(gap)}</dd>
+              </>
+            )}
+            {gap && gap.isNegative() && !open && (
+              <>
+                <dt className="text-muted">Non récupéré</dt>
+                <dd className="num text-right text-warning">{formatEUR(gap.negate())}</dd>
               </>
             )}
           </dl>
           {r.comment && <p className="mt-3 text-sm text-muted">Commentaire : {r.comment}</p>}
           {r.closeReason && (
             <p className={`mt-3 text-sm ${status === "refused" ? "text-danger" : "text-muted"}`}>
-              {status === "refused" ? "Réponse du fournisseur" : "Annulée"} : {r.closeReason}
+              {status === "refused"
+                ? "Réponse du fournisseur"
+                : status === "accepted"
+                  ? "Soldée sans le reste"
+                  : "Annulée"}{" "}
+              : {r.closeReason}
             </p>
           )}
           {data.removed.length > 0 && (
@@ -222,8 +250,8 @@ export default async function CreditRequestPage({
             </p>
           )}
           <p className="mt-4 text-xs text-muted">
-            Une demande d&apos;avoir ne modifie ni le stock ni les achats. Seul l&apos;avoir saisi dans Achats réduit
-            les achats de la période.
+            Une demande d&apos;avoir est une réclamation préparée par ALTAIR, pas un avoir : seul l&apos;avoir émis par
+            le fournisseur compte comme argent récupéré. Pennylane reste la comptabilité officielle.
           </p>
         </Card>
         <Card>
@@ -234,18 +262,51 @@ export default async function CreditRequestPage({
               {r.sentAt ? ` · envoyée le ${day(r.sentAt.toISOString().slice(0, 10))}` : ""}
               {!supplier.email && open ? " · aucun e-mail sur la fiche fournisseur" : ""}.
             </p>
-            {creditNote && (
-              <p>
-                Avoir{" "}
-                {central ? (
-                  <Link href={`/achats/factures/${creditNote.id}`} className="font-medium text-accent hover:underline">
-                    {creditNote.number}
-                  </Link>
-                ) : (
-                  creditNote.number
-                )}{" "}
-                du {day(creditNote.date)} enregistré.
-              </p>
+            {receipts.length > 0 && (
+              <ul className="space-y-1.5" data-credit-receipts>
+                {receipts.map((x) => (
+                  <li key={x.id} className={x.cancelledAt ? "text-muted line-through" : ""}>
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span>
+                        Avoir{" "}
+                        {central && x.purchaseInvoiceId ? (
+                          <Link
+                            href={`/achats/factures/${x.purchaseInvoiceId}`}
+                            className="font-medium text-accent hover:underline"
+                          >
+                            n° {x.number}
+                          </Link>
+                        ) : (
+                          <b>n° {x.number}</b>
+                        )}{" "}
+                        du {day(x.date)} · <span className="num">{formatEUR(x.amountHt)}</span> HT
+                      </span>
+                      {!x.cancelledAt && open && canManage && !x.purchaseInvoiceId && (
+                        <CancelReceiptForm receiptId={x.id} />
+                      )}
+                    </div>
+                    {x.cancelledAt && <p className="text-xs no-underline">Retiré : {x.cancelReason}</p>}
+                  </li>
+                ))}
+              </ul>
+            )}
+            {doubles.length > 0 && (
+              <Alert tone="warning" title="Même numéro d'avoir sur une autre demande">
+                {doubles.map((x) => (
+                  <span key={x.id} className="block">
+                    Avoir n° {x.number} aussi noté sur{" "}
+                    {x.alsoOn.map((o, i) => (
+                      <span key={o.requestId}>
+                        {i ? ", " : ""}
+                        <Link href={`/achats/avoirs/${o.requestId}`} className="text-accent hover:underline">
+                          {o.number}
+                        </Link>
+                      </span>
+                    ))}
+                    . Vérifiez qu&apos;il n&apos;est pas compté deux fois.
+                  </span>
+                ))}
+              </Alert>
             )}
             {open && canManage && (
               <>
@@ -265,17 +326,22 @@ export default async function CreditRequestPage({
                     </Button>
                   </form>
                 )}
-                {central && (
-                  <div>
-                    <p className="mb-2 text-muted">
-                      Avoir reçu du fournisseur ? Saisissez-le : les lignes sont préremplies et la demande sera soldée.
-                    </p>
-                    <Link href={`/achats/factures/nouvelle?demande=${id}`} className={buttonClass("primary", "sm")}>
-                      Saisir l&apos;avoir reçu
+                <div className="border-t border-border pt-3">
+                  <p className="mb-2 font-medium">Avoir reçu du fournisseur ?</p>
+                  <CreditReceiptForm id={id} remaining={remainingHt.toFixed()} minDate={r.requestDate} />
+                  {central && (
+                    <Link
+                      href={`/achats/factures/nouvelle?demande=${id}`}
+                      className="mt-2 inline-block text-xs text-accent hover:underline"
+                    >
+                      Ou l&apos;enregistrer comme pièce d&apos;achat (lignes préremplies)
                     </Link>
-                  </div>
+                  )}
+                </div>
+                {status === "partial" && canApprove && (
+                  <WaiveRemainderForm id={id} remaining={formatEUR(remainingHt)} />
                 )}
-                <CloseCreditForm id={id} />
+                <CloseCreditForm id={id} partial={status === "partial"} />
               </>
             )}
             {!canManage && open && <p className="text-muted">Lecture seule.</p>}
