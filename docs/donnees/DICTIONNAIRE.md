@@ -6726,7 +6726,7 @@ Réservations, clients, avis, réseaux, affichage, carte.
 | [loyalty_programs](#t-loyalty_programs) | Programme de fidélité d'un établissement (v0.109) : une récompense toutes les N visites honorées (réservations « arrivée » ou « terminée » à partir de la date de départ). | 11 | RLS par organisation |
 | [loyalty_wallet_registrations](#t-loyalty_wallet_registrations) | Téléphones où une carte de fidélité est dans Apple Wallet (service web Apple, audit Marketing MK-08, v0.584) : identifiant de la bibliothèque Wallet de l'appareil et jeton de notification, pour prévenir l'appareil à c… | 7 | RLS par organisation |
 | [marketing_campaigns](#t-marketing_campaigns) | Campagnes e-mail (lot marketing, étape 1) : envoyées uniquement aux clients ayant donné leur accord e-mail. | 14 | RLS par organisation |
-| [marketing_files](#t-marketing_files) | Mes fichiers (Marketing, v0.523) : menus, affiches et visuels d'événement finis (faits ailleurs, par exemple sur Canva), rangés pour être retrouvés et réimprimés. | 17 | RLS par organisation |
+| [marketing_files](#t-marketing_files) | Mes fichiers (Marketing, v0.523) : menus, affiches et visuels d'événement finis (faits ailleurs), rangés pour être retrouvés et réimprimés. | 17 | RLS par organisation |
 | [media_assets](#t-media_assets) | Photo de la médiathèque : plats, salle, équipe, ambiance. | 17 | RLS par organisation |
 | [partner_booking_imports](#t-partner_booking_imports) | Lectures des réservations des plateformes (TheFork, OpenTable, Réserver avec Google) : compteurs seulement, aucune donnée client. | 14 | RLS par organisation |
 | [quotes](#t-quotes) | Devis (lot 8, étape 1) : privatisations, groupes, séminaires, traiteur. | 40 | RLS par organisation |
@@ -7400,7 +7400,7 @@ Contrôles : `marketing_campaigns_status_ck` `CHECK ((status = ANY (ARRAY['broui
 
 ### marketing_files
 
-Mes fichiers (Marketing, v0.523) : menus, affiches et visuels d'événement finis (faits ailleurs, par exemple sur Canva), rangés pour être retrouvés et réimprimés.
+Mes fichiers (Marketing, v0.523) : menus, affiches et visuels d'événement finis (faits ailleurs), rangés pour être retrouvés et réimprimés.
 
 | Colonne | Type | Vide permis | Défaut | Classe |
 |---|---|---|---|---|
