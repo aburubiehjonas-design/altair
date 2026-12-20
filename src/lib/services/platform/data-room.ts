@@ -1,0 +1,366 @@
+/**
+ * Chiffres clés pour un acquéreur ou un investisseur (lot A « rachat », v0.661) : Admin ALTAIR › Clients › Chiffres clés.
+ * Tout est calculé à l'affichage depuis la base, sans saisie ni valeur inventée :
+ * - comptes : organisations réelles (ni démonstration ni test interne), établissements, personnes rattachées ;
+ * - inscriptions par mois (y compris les comptes supprimés depuis : ils comptent dans la rétention) ;
+ * - activité : un compte (ou une personne) est « actif » sur une période s'il a fait au moins une action enregistrée
+ *   au journal d'audit, hors connexions, automatismes (source « systeme ») et assistance ALTAIR ;
+ * - rétention par cohorte mensuelle : part des comptes inscrits le mois M encore actifs le mois M+1, M+3, M+6
+ *   (null = mois pas encore atteint, affiché « Donnée manquante ») ;
+ * - usage par module sur 30 jours, d'après la famille de l'action (`employee.create` → RH & Planning).
+ * Traverse toutes les organisations : réservé au super-administrateur, lu hors cloisonnement (withoutTenant).
+ */
+import { sql } from "drizzle-orm";
+import { db as defaultDb, type DB } from "@/lib/db/pool";
+import { withoutTenant } from "@/lib/db/tenant";
+import { assertPlatformAdmin } from "@/lib/services/platform/platform";
+
+export const DATA_ROOM_MODULES = [
+  "HACCP",
+  "RH & Planning",
+  "Achats",
+  "Finance",
+  "Marketing",
+  "Maintenance",
+  "Autre",
+] as const;
+export type DataRoomModule = (typeof DATA_ROOM_MODULES)[number];
+
+/** Familles d'actions du journal (avant le premier point) par module. Une famille absente compte dans « Autre ». */
+const FAMILIES: Record<Exclude<DataRoomModule, "Autre">, readonly string[]> = {
+  HACCP: [
+    "haccp",
+    "haccp_corrective",
+    "haccp_day_settings",
+    "haccp_dossier",
+    "haccp_pms",
+    "temperature",
+    "temperature_sensor",
+    "thermometer",
+    "product_temp",
+    "product_temperature",
+    "cleaning",
+    "cleaning_task",
+    "cleaning_zone",
+    "cooling",
+    "cooling_method",
+    "oil_check",
+    "kitchen_label",
+    "trace",
+    "trace_label",
+    "allergen_page",
+    "reception_control",
+    "pest_contract",
+    "pest_doc",
+    "pest_visit",
+    "lab_contract",
+    "lab_doc",
+    "lab_visit",
+    "checklist",
+    "checklist_template",
+    "logbook",
+    "staff_meal",
+    "dish_quality",
+  ],
+  "RH & Planning": [
+    "employee",
+    "employer",
+    "planning",
+    "shift",
+    "shift_template",
+    "absence",
+    "absence_request",
+    "leave",
+    "clock",
+    "contract",
+    "payroll",
+    "payslip_batch",
+    "dpae",
+    "hour_bank",
+    "signature",
+    "transport",
+    "challenge",
+    "rh",
+  ],
+  Achats: [
+    "supplier",
+    "supplier_offer",
+    "supplier_payment_notice",
+    "purchase_budget",
+    "purchase_cart",
+    "purchase_family",
+    "purchase_invoice",
+    "purchase_item",
+    "purchase_order",
+    "purchase_order_group",
+    "purchase_settings",
+    "product",
+    "stock",
+    "stock_transfer",
+    "inventory",
+    "recipe",
+    "recipe_category",
+    "price_list",
+    "price_request",
+    "credit_request",
+    "loss",
+    "invoice_label",
+    "fee_rule",
+  ],
+  Finance: [
+    "pennylane",
+    "sales",
+    "sales_history",
+    "cashpad",
+    "bank",
+    "bank_account",
+    "bank_rule",
+    "bank_tx",
+    "budget",
+    "cash_count",
+    "cash_plan",
+    "cash_withdrawal",
+    "expense",
+    "forecast_event",
+    "investment",
+    "treasury_settings",
+    "period",
+    "intercompany",
+    "holding",
+    "express_count",
+    "waiter_closing",
+    "asset",
+    "report",
+  ],
+  Marketing: [
+    "review",
+    "review_platform",
+    "social",
+    "google",
+    "google_post",
+    "campaign",
+    "marketing",
+    "marketing_file",
+    "media",
+    "seo",
+    "ads",
+    "lead",
+    "loyalty",
+    "customer",
+    "reservation",
+    "reservation_exception",
+    "reservation_service",
+    "group_booking",
+    "group_campaign",
+    "waitlist",
+    "whatsapp",
+    "studio",
+    "floor_room",
+    "set_menu",
+  ],
+  Maintenance: [
+    "equipment",
+    "maintenance_intervention",
+    "maintenance_invoice",
+    "maintenance_issue",
+    "maintenance_quote",
+    "quote",
+  ],
+};
+const BY_FAMILY = new Map<string, DataRoomModule>(
+  Object.entries(FAMILIES).flatMap(([m, fams]) => fams.map((f) => [f, m as DataRoomModule] as const)),
+);
+
+/** Module d'une action du journal d'audit (`purchase_order.send` → Achats). */
+export function moduleOfAction(action: string): DataRoomModule {
+  return BY_FAMILY.get(action.split(".")[0] ?? "") ?? "Autre";
+}
+
+/** Familles qui ne disent rien de l'usage réel (connexions, plateforme, notifications) : hors activité. */
+export const NOT_ACTIVITY = ["auth", "session", "platform", "notification", "privacy", "user", "account"] as const;
+
+/** Taux de rétention d'une cohorte : null si aucun compte ou si le mois visé n'est pas encore commencé. */
+export function retentionRate(cohortSize: number, activeThen: number, reached: boolean): number | null {
+  if (!reached || cohortSize <= 0) return null;
+  return Math.round((activeThen / cohortSize) * 1000) / 10;
+}
+
+export const RETENTION_OFFSETS = [1, 3, 6] as const;
+
+/** Mois (AAAA-MM) décalé de n mois. */
+export function addMonths(month: string, n: number): string {
+  const [y, m] = month.split("-").map(Number) as [number, number];
+  const d = new Date(Date.UTC(y, m - 1 + n, 1));
+  return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}`;
+}
+
+export type DataRoom = {
+  generatedAt: Date;
+  accounts: { open: number; deleted: number; closing: number; establishments: number; people: number };
+  active: { orgs7: number; orgs30: number; people7: number; people30: number };
+  /** 12 dernières semaines (lundi, heure de Paris), de la plus ancienne à la plus récente. */
+  weekly: { week: string; orgs: number; people: number; actions: number }[];
+  /** Inscriptions par mois, 12 derniers mois. */
+  signups: { month: string; n: number }[];
+  /** Cohortes mensuelles (12 derniers mois) : taille et rétention à M+1, M+3, M+6. */
+  cohorts: { month: string; size: number; retention: (number | null)[] }[];
+  /** Usage par module sur 30 jours : comptes distincts et nombre d'actions. */
+  modules: { module: DataRoomModule; orgs: number; actions: number }[];
+};
+
+type Row = Record<string, unknown>;
+const rows = async (dbx: DB, q: ReturnType<typeof sql>) => (await dbx.execute(q)).rows as Row[];
+const n = (v: unknown) => Number(v ?? 0);
+
+export async function dataRoom(adminUserId: string, dbx: DB = defaultDb, now: Date = new Date()): Promise<DataRoom> {
+  await assertPlatformAdmin(adminUserId, dbx);
+  // Lecture de toutes les organisations : console du super-administrateur (voir l'en-tête).
+  return withoutTenant(async () => {
+    const real = sql`o.is_demo = false AND o.is_test = false`;
+    const excluded = sql.raw(NOT_ACTIVITY.map((f) => `'${f}'`).join(","));
+    // Actions qui comptent comme usage réel, pour les comptes réels.
+    const activity = sql`
+      SELECT l.organization_id AS org, l.user_id AS person, l.action, l.created_at AS at
+      FROM audit_log l JOIN organizations o ON o.id = l.organization_id
+      WHERE ${real} AND l.source NOT IN ('systeme', 'assistance')
+        AND split_part(l.action, '.', 1) NOT IN (${excluded})`;
+    const t = (d: number) => new Date(now.getTime() - d * 86_400_000);
+
+    const [acc] = await rows(
+      dbx,
+      sql`SELECT
+        count(*) FILTER (WHERE o.deleted_at IS NULL)::int AS open,
+        count(*) FILTER (WHERE o.deleted_at IS NOT NULL)::int AS deleted,
+        count(*) FILTER (WHERE o.deleted_at IS NULL AND o.closure_requested_at IS NOT NULL)::int AS closing,
+        (SELECT count(*)::int FROM establishments e JOIN organizations o2 ON o2.id = e.organization_id
+          WHERE o2.is_demo = false AND o2.is_test = false AND o2.deleted_at IS NULL) AS establishments,
+        (SELECT count(DISTINCT m.user_id)::int FROM memberships m JOIN organizations o3 ON o3.id = m.organization_id
+          WHERE o3.is_demo = false AND o3.is_test = false AND o3.deleted_at IS NULL) AS people
+      FROM organizations o WHERE ${real}`,
+    );
+    const [act] = await rows(
+      dbx,
+      sql`SELECT
+        count(DISTINCT org) FILTER (WHERE at > ${t(7)})::int AS orgs7,
+        count(DISTINCT org)::int AS orgs30,
+        count(DISTINCT person) FILTER (WHERE at > ${t(7)})::int AS people7,
+        count(DISTINCT person)::int AS people30
+      FROM (${activity} AND l.created_at > ${t(30)}) a`,
+    );
+    const weeklyRows = await rows(
+      dbx,
+      sql`SELECT to_char(date_trunc('week', at AT TIME ZONE 'Europe/Paris'), 'YYYY-MM-DD') AS week,
+        count(DISTINCT org)::int AS orgs, count(DISTINCT person)::int AS people, count(*)::int AS actions
+      FROM (${activity} AND l.created_at > ${t(7 * 13)}) a GROUP BY 1 ORDER BY 1`,
+    );
+    const signupRows = await rows(
+      dbx,
+      sql`SELECT to_char(date_trunc('month', o.created_at AT TIME ZONE 'Europe/Paris'), 'YYYY-MM') AS month,
+        count(*)::int AS n, array_agg(o.id::text) AS ids
+      FROM organizations o WHERE ${real} GROUP BY 1 ORDER BY 1`,
+    );
+    const monthlyActive = await rows(
+      dbx,
+      sql`SELECT DISTINCT to_char(date_trunc('month', at AT TIME ZONE 'Europe/Paris'), 'YYYY-MM') AS month, org::text AS org
+      FROM (${activity}) a`,
+    );
+    const moduleRows = await rows(
+      dbx,
+      sql`SELECT split_part(action, '.', 1) AS family, org::text AS org, count(*)::int AS actions
+      FROM (${activity} AND l.created_at > ${t(30)}) a GROUP BY 1, 2`,
+    );
+
+    // Semaines : les 12 dernières, une ligne même vide (0 = mesuré, aucune action).
+    const paris = (d: Date) => new Date(d.toLocaleString("en-US", { timeZone: "Europe/Paris" }));
+    const today = paris(now);
+    const monday = new Date(
+      Date.UTC(today.getFullYear(), today.getMonth(), today.getDate() - ((today.getDay() + 6) % 7)),
+    );
+    const byWeek = new Map(weeklyRows.map((r) => [String(r.week), r]));
+    const weekly = Array.from({ length: 12 }, (_, i) => {
+      const d = new Date(monday.getTime() - (11 - i) * 7 * 86_400_000);
+      const week = d.toISOString().slice(0, 10);
+      const r = byWeek.get(week);
+      return { week, orgs: n(r?.orgs), people: n(r?.people), actions: n(r?.actions) };
+    });
+
+    const thisMonth = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}`;
+    const months = Array.from({ length: 12 }, (_, i) => addMonths(thisMonth, i - 11));
+    const signupBy = new Map(signupRows.map((r) => [String(r.month), r]));
+    const activeBy = new Map<string, Set<string>>();
+    for (const r of monthlyActive) {
+      const s = activeBy.get(String(r.month)) ?? new Set<string>();
+      s.add(String(r.org));
+      activeBy.set(String(r.month), s);
+    }
+    const cohorts = months.map((month) => {
+      const ids = (signupBy.get(month)?.ids as string[] | undefined) ?? [];
+      return {
+        month,
+        size: ids.length,
+        retention: RETENTION_OFFSETS.map((k) => {
+          const target = addMonths(month, k);
+          const set = activeBy.get(target);
+          return retentionRate(ids.length, set ? ids.filter((id) => set.has(id)).length : 0, target <= thisMonth);
+        }),
+      };
+    });
+
+    const modAgg = new Map<DataRoomModule, { orgs: Set<string>; actions: number }>();
+    for (const r of moduleRows) {
+      const m = moduleOfAction(String(r.family));
+      const cur = modAgg.get(m) ?? { orgs: new Set<string>(), actions: 0 };
+      cur.orgs.add(String(r.org));
+      cur.actions += n(r.actions);
+      modAgg.set(m, cur);
+    }
+
+    return {
+      generatedAt: now,
+      accounts: {
+        open: n(acc?.open),
+        deleted: n(acc?.deleted),
+        closing: n(acc?.closing),
+        establishments: n(acc?.establishments),
+        people: n(acc?.people),
+      },
+      active: { orgs7: n(act?.orgs7), orgs30: n(act?.orgs30), people7: n(act?.people7), people30: n(act?.people30) },
+      weekly,
+      signups: months.map((month) => ({ month, n: n(signupBy.get(month)?.n) })),
+      cohorts,
+      modules: DATA_ROOM_MODULES.map((module) => ({
+        module,
+        orgs: modAgg.get(module)?.orgs.size ?? 0,
+        actions: modAgg.get(module)?.actions ?? 0,
+      })),
+    };
+  });
+}
+
+/** Les mêmes chiffres en CSV (séparateur « ; », Excel français), pour une salle des données. */
+export function dataRoomCsv(d: DataRoom): string {
+  const L: string[] = [];
+  const pct = (v: number | null) => (v === null ? "Donnée manquante" : String(v).replace(".", ","));
+  L.push(`Chiffres clés ALTAIR;généré le ${d.generatedAt.toISOString()}`);
+  L.push("");
+  L.push("Comptes;Valeur");
+  L.push(`Comptes ouverts;${d.accounts.open}`);
+  L.push(`Comptes supprimés;${d.accounts.deleted}`);
+  L.push(`Fermetures demandées;${d.accounts.closing}`);
+  L.push(`Établissements;${d.accounts.establishments}`);
+  L.push(`Personnes rattachées;${d.accounts.people}`);
+  L.push(`Comptes actifs 7 jours;${d.active.orgs7}`);
+  L.push(`Comptes actifs 30 jours;${d.active.orgs30}`);
+  L.push(`Personnes actives 7 jours;${d.active.people7}`);
+  L.push(`Personnes actives 30 jours;${d.active.people30}`);
+  L.push("");
+  L.push("Semaine (lundi);Comptes actifs;Personnes actives;Actions");
+  for (const w of d.weekly) L.push(`${w.week};${w.orgs};${w.people};${w.actions}`);
+  L.push("");
+  L.push(`Mois d'inscription;Comptes inscrits;${RETENTION_OFFSETS.map((k) => `Actifs à M+${k} (%)`).join(";")}`);
+  for (const c of d.cohorts) L.push(`${c.month};${c.size};${c.retention.map(pct).join(";")}`);
+  L.push("");
+  L.push("Module (30 jours);Comptes;Actions");
+  for (const m of d.modules) L.push(`${m.module};${m.orgs};${m.actions}`);
+  return L.join("\r\n") + "\r\n";
+}
