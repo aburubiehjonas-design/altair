@@ -2,7 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
-- [x] Audit extrême de performance du 20/12, lot 1 (v0.656) : compteurs d'heures et quantités achetées additionnés dans la base (résultats identiques), carte d'avis allégée, budget de poids des écrans en CI (restes K-676).
+- [x] Audit extrême de performance du 20/12, lot 1 (v0.656) : compteurs d'heures et quantités achetées additionnés dans la base (résultats identiques), carte d'avis allégée, budget de poids des écrans en CI (restes K-677).
 - [x] Audit de propreté du 20/12, lot 4 « Serveur et GitHub » (v0.646) : 2 images d'outils gardées au lieu de 5 (PR-05), étiquette de version posée à chaque mise en ligne (PR-06). Reste : suppression des vieilles branches et des brouillons après accord de Jonas.
 - [x] Audit de propreté du 20/12, lot 2 « Base rangée » (v0.645, migration 0279) : schéma en 7 domaines (PR-02), codes contrôlés (PR-08), 5 derniers instantanés gardés (PR-07).
 - [x] Audit de propreté du 20/12 (82/100), lot 1 « Ajouter sans conflit » (v0.644) : une fiche par version dans `versions/` (PR-03), documentation à jour et vérifiée par un test (PR-09). Suivent : lot 2 base rangée (v0.645), lot 4 serveur et GitHub (v0.646), lot 3 fichiers à taille humaine (v0.647, au feu de la coordination).

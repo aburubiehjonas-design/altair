@@ -518,7 +518,7 @@ export default async function Dashboard({
               <span aria-hidden className="h-1.5 w-1.5 rounded-full bg-aube" />
               {s.org.name} · <span className="normal-case tracking-normal text-muted">{longDay(today)}</span>
             </p>
-            <p className="mt-3 font-serif text-4xl leading-[1.05] text-fg sm:text-hero">
+            <p className="mt-3 text-2xl font-semibold leading-tight tracking-[-0.02em] text-fg sm:text-3xl">
               {greeting()}, {s.user.displayName.split(/\s+/)[0]}.
             </p>
             <h1 className="mt-2 text-lg font-semibold tracking-[-0.01em] text-fg/90">Centre de commande</h1>
