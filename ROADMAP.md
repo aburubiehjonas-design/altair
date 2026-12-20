@@ -1,5 +1,7 @@
 # Feuille de route
 
+**20/12/2026 (v0.689)** : plus d'erreur dans les onglets ouverts pendant une mise en ligne : les boutons gardent leur nom d'une version à l'autre (clé stable), sinon la page se recharge seule une fois.
+
 **20/12/2026 (v0.686)** : site vitrine plus rapide sans rien changer à l'écran : feuille de style du site seule (196 → 70 Ko), menu sans le catalogue, moins de recalculs (accueil téléphone 88 → 93 en mesure alternée).
 
 **20/12/2026 (v0.685)** : inscription confirmée par e-mail : un nouveau restaurant ouvre le lien reçu (avec son mot de passe) avant d'utiliser ALTAIR.

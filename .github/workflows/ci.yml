@@ -369,12 +369,26 @@ jobs:
       # Semaine ISO (audit cyber CX-03) : la couche des paquets du système est refaite chaque semaine (correctifs).
       - id: semaine
         run: echo "v=$(date -u +%G-%V)" >> "$GITHUB_OUTPUT"
+      # Clé des actions serveur stable d'une mise en ligne à l'autre (20/12/2026) : un onglet resté ouvert garde des boutons
+      # qui marchent (voir Dockerfile). Secret NEXT_SERVER_ACTIONS_ENCRYPTION_KEY s'il existe (32 octets en base64), sinon
+      # dérivée (HMAC-SHA256) de la clé SSH de déploiement, secrète et stable : aucun réglage à faire. Jamais affichée.
+      - id: actions_key
+        env:
+          FOURNIE: ${{ secrets.NEXT_SERVER_ACTIONS_ENCRYPTION_KEY }}
+          BASE: ${{ secrets.VPS_SSH_KEY }}
+        run: |
+          f="$RUNNER_TEMP/actions_key"; umask 077
+          if [ -n "$FOURNIE" ]; then printf '%s' "$FOURNIE" > "$f"
+          elif [ -n "$BASE" ]; then printf '%s' "$BASE" | openssl dgst -sha256 -hmac "altair-server-actions-v1" -binary | base64 -w0 > "$f"
+          else : > "$f"; echo "Clé des actions serveur absente : Next.js en tirera une au hasard" >&2; fi
+          echo "fichier=$f" >> "$GITHUB_OUTPUT"
       - id: app_build
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: .
           target: app
           build-args: APT_SEMAINE=${{ steps.semaine.outputs.v }}
+          secret-files: actions_key=${{ steps.actions_key.outputs.fichier }}
           push: true
           tags: ${{ steps.names.outputs.app }}
           cache-from: type=gha

@@ -1037,3 +1037,8 @@ Conséquences : ALTAIR n'envoie rien sur WhatsApp ; le compteur montre seulement
 - Vérifié : 5 892 classes des pages du site présentes dans la nouvelle feuille, 56 captures (28 pages × téléphone et ordinateur) identiques au pixel, navigation site → connexion → retour identique au pixel.
 - Écarté : `experimental.inlineCss` (toute la CSS dans chaque page de l'application) ; `content-visibility` sur les sections (ancres et `getBoundingClientRect` des animations à revoir, risque visuel).
 
+## ADR-373 — Clé des actions serveur stable d'une mise en ligne à l'autre (v0.689, 20/12/2026)
+- Contexte : chaque `next build` tirait une clé au hasard, sel des identifiants d'actions serveur : à chaque mise en ligne, les 827 actions changeaient de nom et tout onglet ouvert échouait au premier clic (« le site bug à chaque mise en ligne », Jonas 20/12).
+- Décision : `NEXT_SERVER_ACTIONS_ENCRYPTION_KEY` fixe, passée par la CI au build Docker en secret BuildKit. Secret dédié s'il existe, sinon HMAC-SHA256 de `VPS_SSH_KEY` (le dépôt public interdit de l'écrire en clair ; la session ne peut pas créer de secret GitHub). Filet côté navigateur : rechargement unique (garde 60 s) sur morceau de code disparu ou action inconnue.
+- Vérifié : deux constructions avec la même clé → 827/827 identifiants identiques ; sans clé → 0/827.
+- Écarté : `deploymentId` (la navigation recharge déjà à changement de construction) ; garder les fichiers de l'ancienne version sur le serveur (complexe, inutile avec le filet).
