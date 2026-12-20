@@ -100,7 +100,7 @@ export default async function ClockDayPage({
       <PageHeader
         eyebrow="RH & Planning"
         title="Pointeuse"
-        description={`${label.charAt(0).toUpperCase()}${label.slice(1)} : qui est là, les heures pointées et les écarts avec le planning. Un pointage entre minuit et 5 h compte pour la veille.`}
+        meta={`${label.charAt(0).toUpperCase()}${label.slice(1)} : qui est là, les heures pointées et les écarts avec le planning. Un pointage entre minuit et 5 h compte pour la veille.`}
         actions={
           <EstablishmentPicker action="/pointeuse" establishments={scope.establishments} selected={est?.id ?? ""} />
         }

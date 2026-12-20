@@ -81,20 +81,16 @@ export default async function TeamPage({
       <div className="mb-8 flex flex-wrap items-center justify-between gap-4">
         <h1 className="text-3xl font-bold leading-tight tracking-[-0.025em] text-fg sm:text-display">Équipe</h1>
         <div className="flex flex-wrap items-center gap-2 max-md:hidden">
-          <a href={registerHref} className={buttonClass("secondary", "md") + " rounded-full"}>
+          <a href={registerHref} className={buttonClass("secondary", "md")}>
             <Download className="h-4 w-4" aria-hidden /> Registre Unique du Personnel
           </a>
           {canManage && (
-            <Link
-              href="/equipe/importer"
-              className={buttonClass("secondary", "md") + " rounded-full"}
-              data-team-import-link
-            >
+            <Link href="/equipe/importer" className={buttonClass("secondary", "md")} data-team-import-link>
               <Upload className="h-4 w-4" aria-hidden /> Importer
             </Link>
           )}
           {canManage && (
-            <Link href="/equipe/nouveau" className={buttonClass("primary", "md") + " rounded-full"}>
+            <Link href="/equipe/nouveau" className={buttonClass("primary", "md")}>
               <Plus className="h-4 w-4" aria-hidden /> Ajouter un collaborateur
             </Link>
           )}
@@ -220,7 +216,10 @@ export default async function TeamPage({
       ) : (
         <>
           {/* Téléphone (UX-25) : une carte par salarié ; le tableau reste à l'ordinateur. */}
-          <ul className="space-y-2 md:hidden" data-team-cards>
+          <ul
+            className="divide-y divide-border overflow-hidden rounded-[var(--radius-card)] border border-border bg-surface md:hidden"
+            data-team-cards
+          >
             {rows.map(({ employee: e, establishmentName }) => {
               const r = roleOf(e.userId);
               const account = e.userId ? accounts.get(e.userId) : undefined;
@@ -228,11 +227,11 @@ export default async function TeamPage({
                 <li key={e.id}>
                   <Link
                     href={`/equipe/${e.id}`}
-                    className="flex items-center gap-3 rounded-2xl border border-border bg-surface p-3.5 shadow-xs touch-manipulation"
+                    className="flex items-center gap-3 px-4 py-3 touch-manipulation hover:bg-surface-2/60"
                   >
                     <span
                       aria-hidden
-                      className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-accent-soft font-display text-sm font-bold text-accent"
+                      className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-accent-soft text-meta font-semibold text-accent"
                     >
                       {initials(e.firstName, e.lastName)}
                     </span>
@@ -243,21 +242,8 @@ export default async function TeamPage({
                       </span>
                       <span className="block truncate text-meta text-muted">
                         {establishmentName}
-                        {e.team ? ` / ${e.team}` : ""}
-                      </span>
-                      <span className="mt-1 flex flex-wrap gap-1">
-                        {r ? (
-                          <Badge tone={LEAD_ROLES.includes(r) ? "accent" : "neutral"} className="text-xs font-medium">
-                            {ROLE_LABEL[r]}
-                          </Badge>
-                        ) : (
-                          <Badge className="text-xs font-medium">Sans accès</Badge>
-                        )}
-                        {account && (
-                          <Badge tone={account.accepted ? "success" : "info"} className="text-xs font-medium">
-                            {account.accepted ? "Invitation acceptée" : "Invitation envoyée"}
-                          </Badge>
-                        )}
+                        {e.team ? ` / ${e.team}` : ""} · {r ? ROLE_LABEL[r] : "Sans accès"}
+                        {account ? (account.accepted ? " · invitation acceptée" : " · invitation envoyée") : ""}
                       </span>
                     </span>
                   </Link>
@@ -362,11 +348,11 @@ export default async function TeamPage({
       )}
       {/* Téléphone : actions secondaires sous la liste, « Ajouter » flottant au-dessus de la barre du bas. */}
       <div className="mt-6 flex flex-wrap gap-2 md:hidden">
-        <a href={registerHref} className={buttonClass("secondary", "md") + " rounded-full"}>
+        <a href={registerHref} className={buttonClass("secondary", "md")}>
           <Download className="h-4 w-4" aria-hidden /> Registre unique du personnel
         </a>
         {canManage && (
-          <Link href="/equipe/importer" className={buttonClass("secondary", "md") + " rounded-full"}>
+          <Link href="/equipe/importer" className={buttonClass("secondary", "md")}>
             <Upload className="h-4 w-4" aria-hidden /> Importer
           </Link>
         )}

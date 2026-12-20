@@ -57,7 +57,7 @@ export async function CashView({
       <PageHeader
         eyebrow="Finance"
         title="Trésorerie"
-        description={`${p.establishment} · ${p.connected ? "lu automatiquement dans Pennylane" : "Pennylane non connecté"}${p.pennylane.lastSyncAt ? ` · dernière lecture le ${fr(p.pennylane.lastSyncAt.toISOString().slice(0, 10))}` : ""}`}
+        meta={`${p.establishment} · ${p.connected ? "lu automatiquement dans Pennylane" : "Pennylane non connecté"}${p.pennylane.lastSyncAt ? ` · dernière lecture le ${fr(p.pennylane.lastSyncAt.toISOString().slice(0, 10))}` : ""}`}
         actions={
           <div className="flex flex-wrap items-end gap-2">
             <EstablishmentPicker action="/banque" establishments={establishments} selected={est.id} />

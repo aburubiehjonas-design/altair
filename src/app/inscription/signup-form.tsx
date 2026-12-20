@@ -149,8 +149,9 @@ export function SignupForm({ stamp }: { stamp: string }) {
     </div>
   );
   const legend = (n: number, t: string) => (
-    <legend className="mb-1 text-xs font-semibold uppercase tracking-wider text-muted">
-      {n} · {t}
+    <legend className="mb-2 text-sm font-semibold text-fg">
+      <span className="mr-1.5 text-muted">{n}</span>
+      {t}
     </legend>
   );
 
@@ -165,7 +166,7 @@ export function SignupForm({ stamp }: { stamp: string }) {
 
       <fieldset data-signup-siret>
         {legend(1, "Votre SIRET")}
-        <Label htmlFor="siret">Numéro SIRET du restaurant (14 chiffres)</Label>
+        <Label htmlFor="siret">SIRET du restaurant</Label>
         <Input
           id="siret"
           name="siret"
@@ -173,14 +174,14 @@ export function SignupForm({ stamp }: { stamp: string }) {
           autoComplete="off"
           maxLength={20}
           placeholder="123 456 789 00012"
-          className="h-12! border-2! border-accent! text-lg! font-semibold tracking-[0.12em]"
+          className="h-12! text-lg! font-semibold tracking-[0.08em]"
         />
         <SiretAutofill
           inputId="siret"
           lookup={signupSiretAction}
           fill={FILL}
           onFacts={onFacts}
-          hint="Tapez votre SIRET : société, dirigeant, adresse, code APE et convention collective se remplissent tout seuls depuis l'annuaire public des entreprises. Pas de SIRET sous la main ? Remplissez les cases à la main."
+          hint="Société, dirigeant, adresse, code APE et convention collective se remplissent tout seuls depuis l'annuaire public des entreprises. Sans SIRET, remplissez les cases à la main."
           footnote="Relisez les cases remplies : tout reste modifiable. L'annuaire ne publie ni l'e-mail ni le téléphone de la société."
         />
       </fieldset>
@@ -195,7 +196,7 @@ export function SignupForm({ stamp }: { stamp: string }) {
           })}
           <details className="rounded-lg border border-border px-3 py-2 sm:col-span-2" data-signup-more>
             <summary className="cursor-pointer text-sm font-medium text-muted">
-              Autres informations de la société (facultatif, souvent remplies par le SIRET)
+              Plus d’informations (facultatif)
             </summary>
             <div className="mt-3 grid gap-3 sm:grid-cols-2">
               {field("legalForm", "Forme juridique", 40, { placeholder: "Ex. SAS" })}
@@ -252,20 +253,20 @@ export function SignupForm({ stamp }: { stamp: string }) {
       </fieldset>
 
       <fieldset className="space-y-3" data-signup-you>
-        {legend(4, "Vous (connexion)")}
+        {legend(4, "Votre accès")}
         <div className="grid gap-3 sm:grid-cols-2">
           {field("firstName", "Prénom", 60, { required: true, autoComplete: "given-name" })}
           {field("lastName", "Nom", 60, { required: true, autoComplete: "family-name" })}
         </div>
-        {field("email", "Adresse e-mail de connexion", 200, { required: true, type: "email", autoComplete: "email" })}
+        {field("email", "E-mail", 200, { required: true, type: "email", autoComplete: "email" })}
         <div className="grid gap-3 sm:grid-cols-2">
-          {field("password", "Mot de passe (12 caractères minimum)", 256, {
+          {field("password", "Mot de passe (12 caractères min.)", 256, {
             required: true,
             type: "password",
             autoComplete: "new-password",
             minLength: "12",
           })}
-          {field("confirm", "Confirmer le mot de passe", 256, {
+          {field("confirm", "Confirmation", 256, {
             required: true,
             type: "password",
             autoComplete: "new-password",
@@ -292,11 +293,11 @@ export function SignupForm({ stamp }: { stamp: string }) {
         </span>
       </label>
       {state.error && (
-        <p role="alert" className="rounded-lg border border-danger/40 bg-danger/5 px-3 py-2 text-sm text-danger">
+        <p role="alert" className="text-sm text-danger">
           {state.error}
         </p>
       )}
-      <Button type="submit" className="w-full" disabled={pending}>
+      <Button type="submit" className="h-11 w-full pointer-coarse:h-12" disabled={pending}>
         {pending ? "Création du compte…" : "Créer mon compte"}
       </Button>
       <p className="text-center text-xs text-muted">

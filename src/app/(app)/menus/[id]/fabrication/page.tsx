@@ -70,7 +70,7 @@ export default async function ProductionSheetPage({
         <PageHeader
           eyebrow="Fiche de fabrication"
           title={r.name}
-          description={`${course} · recette de base pour ${frDecimal(r.portions)} portion${base.gt(1) ? "s" : ""}`}
+          meta={`${course} · recette de base pour ${frDecimal(r.portions)} portion${base.gt(1) ? "s" : ""}`}
           actions={
             <div className="flex flex-wrap items-center gap-2">
               <PrintButton />

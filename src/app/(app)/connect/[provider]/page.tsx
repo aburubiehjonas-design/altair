@@ -70,7 +70,7 @@ export default async function ConnectorPage({
       <PageHeader
         eyebrow="ALTAIR Connect"
         title={def.name}
-        description={`${def.category} · ${VERIFICATION_LABEL[def.verification]}. Aucune connexion n'est simulée : l'état ci-dessous vient des derniers appels réels.`}
+        meta={`${def.category} · ${VERIFICATION_LABEL[def.verification]}. Aucune connexion n'est simulée : l'état ci-dessous vient des derniers appels réels.`}
         actions={
           <Link href="/connect" className={buttonClass("secondary", "sm")}>
             ← Tous les connecteurs

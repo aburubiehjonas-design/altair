@@ -57,7 +57,7 @@ export default async function CompareEstablishmentsPage({
       <PageHeader
         eyebrow="ALTAIR Achats"
         title="Comparer les établissements"
-        description={`${periodLabel(period)} · du meilleur au moins bon ratio matière.`}
+        meta={`${periodLabel(period)} · du meilleur au moins bon ratio matière.`}
         actions={
           <form action={toggleDigestAction}>
             <input type="hidden" name="on" value={digestOn ? "0" : "1"} />

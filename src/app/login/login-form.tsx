@@ -3,44 +3,57 @@ import Link from "next/link";
 import { useActionState } from "react";
 import { loginAction, type LoginState } from "./actions";
 import { Button, Input, Label } from "@/components/ui/primitives";
+import { PasswordInput } from "@/components/ui/password-input";
 
+/** Connexion (refonte du 20/12/2026) : deux champs de 44 px, « Oublié ? » à côté du libellé, l'erreur sous les champs. */
 export function LoginForm({ suite }: { suite?: string | null }) {
   const [state, action, pending] = useActionState<LoginState, FormData>(loginAction, { error: null, email: "" });
   return (
     <form action={action} className="space-y-4" noValidate>
       {suite && <input type="hidden" name="suite" value={suite} />}
       <div>
-        <Label htmlFor="email" required>
-          E-mail ou nom d&apos;utilisateur
-        </Label>
+        <Label htmlFor="email">E-mail ou identifiant</Label>
         <Input
           id="email"
           name="email"
           type="text"
           inputMode="email"
           autoCapitalize="none"
+          autoCorrect="off"
           spellCheck={false}
           autoComplete="username"
+          enterKeyHint="next"
           required
           defaultValue={state.email}
           aria-invalid={!!state.error}
+          aria-describedby={state.error ? "login-error" : undefined}
+          className="h-11"
         />
       </div>
       <div>
-        <Label htmlFor="password" required>
-          Mot de passe
-        </Label>
-        <Input
+        <div className="flex items-baseline justify-between">
+          <Label htmlFor="password">Mot de passe</Label>
+          <Link
+            href="/mot-de-passe-oublie"
+            className="text-meta font-medium text-accent hover:underline"
+            aria-label="Mot de passe oublié ?"
+            data-forgot-link
+          >
+            Oublié ?
+          </Link>
+        </div>
+        <PasswordInput
           id="password"
           name="password"
-          type="password"
           autoComplete="current-password"
+          enterKeyHint="go"
           required
           aria-invalid={!!state.error}
+          aria-describedby={state.error ? "login-error" : undefined}
         />
       </div>
       {state.error && (
-        <p role="alert" className="rounded-lg border border-danger/40 bg-danger/5 px-3 py-2 text-sm text-danger">
+        <p id="login-error" role="alert" className="text-sm text-danger">
           {state.error}
           {state.unverified && (
             <>
@@ -52,7 +65,7 @@ export function LoginForm({ suite }: { suite?: string | null }) {
           )}
         </p>
       )}
-      <Button type="submit" className="w-full" disabled={pending}>
+      <Button type="submit" className="h-11 w-full pointer-coarse:h-12" disabled={pending}>
         {pending ? "Connexion…" : "Se connecter"}
       </Button>
     </form>

@@ -41,7 +41,7 @@ export default async function OrderPage({
       <PageHeader
         eyebrow="ALTAIR Achats"
         title={o.number ? `Commande ${o.number}` : "Bon de commande (brouillon)"}
-        description={`${supplier.name} · ${data.establishmentName}${isCostCenter(o.costCenter) ? ` · ${COST_CENTER_LABELS[o.costCenter]}` : ""} · livraison souhaitée le ${day(o.expectedDate)}`}
+        meta={`${supplier.name} · ${data.establishmentName}${isCostCenter(o.costCenter) ? ` · ${COST_CENTER_LABELS[o.costCenter]}` : ""} · livraison souhaitée le ${day(o.expectedDate)}`}
         actions={
           <div className="flex flex-wrap items-center gap-2">
             <Badge

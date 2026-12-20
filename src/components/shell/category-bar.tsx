@@ -39,7 +39,7 @@ export function CategoryBar({ categories }: { categories: readonly NavCategory[]
   if (categories.length < 2) return null;
   const current = categories.find((c) => c.code === active) ?? null;
   const pill = (on: boolean) =>
-    `flex h-10 shrink-0 items-center gap-2 rounded-full px-3.5 font-display text-sm ${on ? "bg-surface font-semibold text-fg shadow-xs" : "font-medium text-muted hover:bg-surface/70 hover:text-fg"}`;
+    `flex h-9 shrink-0 items-center gap-1.5 rounded-lg px-3 text-sm ${on ? "bg-surface font-semibold text-fg ring-1 ring-border" : "font-medium text-muted hover:bg-surface/70 hover:text-fg"}`;
   return (
     <>
       <nav
@@ -47,9 +47,7 @@ export function CategoryBar({ categories }: { categories: readonly NavCategory[]
         className="hidden min-w-0 flex-1 items-center gap-1 overflow-x-auto [scrollbar-width:none] xl:flex"
       >
         <Link href="/" aria-current={home ? "page" : undefined} data-category="accueil" className={pill(home)}>
-          <span
-            className={`grid h-6 w-6 place-items-center rounded-full ${home ? "bg-surface-2 text-fg" : "text-fg/70"}`}
-          >
+          <span className={`grid h-5 w-5 place-items-center ${home ? "text-fg" : "text-fg/70"}`}>
             <LayoutDashboard className="h-3.5 w-3.5" aria-hidden />
           </span>
           Accueil
@@ -65,9 +63,7 @@ export function CategoryBar({ categories }: { categories: readonly NavCategory[]
               data-category={c.code}
               className={pill(on)}
             >
-              <span
-                className={`grid h-6 w-6 place-items-center rounded-full ${on ? "bg-[var(--tone-soft)] text-[var(--tone)]" : "text-[var(--tone)]"}`}
-              >
+              <span className="grid h-5 w-5 place-items-center text-[var(--tone)]">
                 <NavIcon name={c.icon} className="h-3.5 w-3.5" />
               </span>
               {c.label}
@@ -82,7 +78,7 @@ export function CategoryBar({ categories }: { categories: readonly NavCategory[]
           aria-haspopup="true"
           onClick={() => setOpen((v) => !v)}
           style={current ? toneStyle(current.code) : undefined}
-          className="flex h-11 min-w-0 max-w-full items-center gap-2 rounded-full bg-surface pl-2 pr-3 font-display text-body font-semibold text-fg shadow-xs"
+          className="flex h-11 min-w-0 max-w-full items-center gap-2 rounded-lg bg-surface pl-2 pr-3 text-body font-semibold text-fg ring-1 ring-border"
         >
           <span
             className={`grid h-7 w-7 shrink-0 place-items-center rounded-full ${current ? "bg-[var(--tone-soft)] text-[var(--tone)]" : "bg-surface-2 text-fg"}`}
@@ -102,7 +98,7 @@ export function CategoryBar({ categories }: { categories: readonly NavCategory[]
         {open && (
           <nav
             aria-label="Changer de module"
-            className="fixed inset-x-3 top-[calc(4rem+env(safe-area-inset-top))] z-50 max-h-[70dvh] overflow-y-auto rounded-3xl border border-border bg-surface p-2 shadow-float"
+            className="fixed inset-x-3 top-[calc(4rem+env(safe-area-inset-top))] z-50 max-h-[70dvh] overflow-y-auto rounded-2xl border border-border bg-surface p-2 shadow-float"
             data-module-sheet
           >
             <Link

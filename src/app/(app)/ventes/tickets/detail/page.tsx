@@ -32,7 +32,7 @@ export default async function TicketDetailPage({
       <PageHeader
         eyebrow="ALTAIR Ventes"
         title={`Ticket ${t.ticketRef}`}
-        description={`${fmtDay(t.businessDate)}${t.time ? ` à ${t.time}` : ""}${t.service ? ` · ${t.service}` : ""}${t.table ? ` · table ${t.table}` : ""}. Copie importée en lecture seule : le ticket officiel reste dans la caisse (Cashpad).`}
+        meta={`${fmtDay(t.businessDate)}${t.time ? ` à ${t.time}` : ""}${t.service ? ` · ${t.service}` : ""}${t.table ? ` · table ${t.table}` : ""}. Copie importée en lecture seule : le ticket officiel reste dans la caisse (Cashpad).`}
         actions={
           <Link
             href={`/ventes/tickets?${new URLSearchParams({ e: t.establishmentId, from: t.businessDate, to: t.businessDate })}`}
