@@ -1,0 +1,216 @@
+/**
+ * Présence (v0.697, Marketing lot 2) : infos exactes partout, alertes, recommandations classées, copie entre établissements.
+ *
+ * - Google : fiche lue en direct (API Business Information, déjà utilisée par Visible partout), comparée à la fiche ALTAIR.
+ * - Facebook : page reliée lue en direct (API Graph `/{page-id}`), mêmes comparaisons sauf l'adresse (non rendue par l'API).
+ * - Autres sites : état vérifié par une personne dans Référencement (aucune API, aucune aspiration).
+ * - Lundi à partir de 9 h : une notification par établissement relié s'il reste des informations importantes à corriger
+ *   (une seule par semaine ; jamais pour une organisation de démonstration).
+ * Droits : `marketing.view` (voir), `marketing.manage` (copier). Chaque écriture est auditée.
+ */
+import { and, eq, gte, inArray, isNotNull, like } from "drizzle-orm";
+import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
+import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
+import { requireEstablishment } from "@/lib/services/core/scope";
+import { writeAudit } from "@/lib/services/core/audit";
+import { loadAccessContext } from "@/lib/services/core/access";
+import { membersWith } from "@/lib/services/core/notification-center";
+import { notify } from "@/lib/services/core/feedback";
+import { percentFigure } from "@/lib/reports/closing";
+import { alertSummary, isCopyField, presenceReport, type CopyField } from "@/lib/seo/presence";
+import type { MetaFetcher } from "@/lib/social/meta";
+import { getVisibility } from "./visibility";
+import { getFacebookPage, getMetaStatus } from "./social";
+import { GOOGLE_LISTING_PROVIDER } from "./google-review-cleanup";
+import { SeoError } from "./seo";
+
+const META_PROVIDER = "meta";
+const safe = (e: unknown) => (e instanceof Error && e.message ? e.message.slice(0, 200) : "Lecture impossible.");
+
+/** Rapport de présence d'un établissement (Google et Facebook lus en direct). */
+export async function getPresence(
+  ctx: AccessContext,
+  establishmentId: string,
+  today: string,
+  origin: string | null,
+  dbx: DB = defaultDb,
+  metaFetcher?: MetaFetcher,
+) {
+  assertPermission(ctx, "marketing.view");
+  await requireEstablishment(ctx, establishmentId, dbx);
+  const v = await getVisibility(ctx, establishmentId, today, origin, dbx);
+  const meta = await getMetaStatus(ctx, establishmentId, dbx);
+  const fbLinked = meta.state === "connected" && !!meta.pageId;
+  let page: Awaited<ReturnType<typeof getFacebookPage>> = null,
+    fbError: string | null = null;
+  if (fbLinked)
+    try {
+      page = await getFacebookPage(ctx, establishmentId, dbx, metaFetcher);
+    } catch (e) {
+      fbError = safe(e);
+    }
+  const report = presenceReport({
+    reference: v.reference,
+    establishmentId,
+    google: {
+      linked: v.google.linked,
+      error: v.google.error,
+      fields: v.google.fields,
+      description: v.googleFiche?.description ?? null,
+      categories: v.googleFiche?.categories ?? 0,
+    },
+    facebook: {
+      linked: fbLinked,
+      error: fbError,
+      page: page ? { about: page.about, phone: page.phone, website: page.website, hours: page.hours } : null,
+    },
+    sites: v.sites.map((s) => ({ code: s.code, label: s.label, check: s.check, url: s.url })),
+  });
+  const [org] = await dbx
+    .select({ isDemo: schema.organizations.isDemo })
+    .from(schema.organizations)
+    .where(eq(schema.organizations.id, ctx.organizationId));
+  const earned = report.platforms.reduce((s, p) => s + p.earned, 0),
+    total = report.platforms.reduce((s, p) => s + p.total, 0);
+  const score = percentFigure("presence.score", "Infos exactes en ligne", earned, total, {
+    period: { from: today, to: today },
+    formula:
+      "points des contrôles réussis ÷ points de tous les contrôles × 100 (Google et Facebook lus en direct, autres sites vérifiés par l'équipe ; 3 points téléphone, adresse, horaires)",
+    status: "estimated",
+    reliability: "medium",
+    sources: [
+      "Fiche Google (API Business Information)",
+      "Page Facebook (API Graph)",
+      "Vérifications dans Référencement",
+    ],
+    isDemo: !!org?.isDemo,
+    missingReason: "Aucune plateforme reliée ni site vérifié.",
+  });
+  return { establishment: v.establishment, reference: v.reference, ...report, score };
+}
+
+/**
+ * Copie des champs de la fiche Référencement d'un établissement vers un autre (même organisation). Nom, adresse et
+ * téléphone ne se copient jamais. Rien n'est envoyé à Google ni à Facebook : chaque fiche s'enregistre sur sa page.
+ */
+export async function copyPresence(
+  ctx: AccessContext,
+  input: { from: string; to: string; fields: readonly string[] },
+  dbx: DB = defaultDb,
+) {
+  assertPermission(ctx, "marketing.manage");
+  if (input.from === input.to) throw new SeoError("Choisissez un autre établissement que celui-ci.");
+  const fields = [...new Set(input.fields)].filter(isCopyField) as CopyField[];
+  if (!fields.length) throw new SeoError("Cochez au moins une information à copier.");
+  await requireEstablishment(ctx, input.from, dbx);
+  await requireEstablishment(ctx, input.to, dbx);
+  const sp = schema.seoProfiles;
+  const read = async (id: string) =>
+    (
+      await dbx
+        .select()
+        .from(sp)
+        .where(and(eq(sp.organizationId, ctx.organizationId), eq(sp.establishmentId, id)))
+    )[0] ?? null;
+  const src = await read(input.from);
+  if (!src) throw new SeoError("La fiche Référencement de l'établissement source est vide.");
+  const values = Object.fromEntries(fields.map((f) => [f, src[f]])) as Partial<typeof src>;
+  const cur = await read(input.to);
+  const [row] = cur
+    ? await dbx
+        .update(sp)
+        .set({ ...values, updatedBy: ctx.userId, updatedAt: new Date() })
+        .where(eq(sp.id, cur.id))
+        .returning({ id: sp.id })
+    : await dbx
+        .insert(sp)
+        .values({ organizationId: ctx.organizationId, establishmentId: input.to, ...values, updatedBy: ctx.userId })
+        .returning({ id: sp.id });
+  await writeAudit(dbx, {
+    organizationId: ctx.organizationId,
+    userId: ctx.userId,
+    action: "seo.profile.copy",
+    entityType: "seo_profile",
+    entityId: row!.id,
+    after: { from: input.from, to: input.to, fields },
+  });
+  return fields;
+}
+
+const parisParts = (now: Date) => {
+  const p = new Intl.DateTimeFormat("en-GB", {
+    timeZone: "Europe/Paris",
+    weekday: "short",
+    hour: "2-digit",
+    hour12: false,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).formatToParts(now);
+  const g = (t: string) => p.find((x) => x.type === t)?.value ?? "";
+  return { weekday: g("weekday"), hour: Number(g("hour")), day: `${g("year")}-${g("month")}-${g("day")}` };
+};
+
+/**
+ * Alerte du lundi (à partir de 9 h, Paris) : pour chaque établissement relié à Google ou Facebook d'une organisation réelle,
+ * une notification « N informations à corriger en ligne » aux personnes qui gèrent le Marketing de cet établissement, si
+ * des alertes importantes (poids ≥ 2) restent. Une seule par établissement et par semaine (notification déjà créée dans
+ * les 20 dernières heures = rien). Lecture seule chez Google et Meta.
+ */
+export async function runPresenceAlerts(
+  now: Date,
+  dbx: DB = defaultDb,
+  metaFetcher?: MetaFetcher,
+): Promise<{ notified: number; checked: number }> {
+  const t = parisParts(now);
+  if (t.weekday !== "Mon" || t.hour < 9) return { notified: 0, checked: 0 };
+  const IC = schema.integrationConnections;
+  const rows = await dbx
+    .selectDistinct({ organizationId: IC.organizationId, establishmentId: IC.establishmentId })
+    .from(IC)
+    .innerJoin(schema.organizations, eq(schema.organizations.id, IC.organizationId))
+    .where(
+      and(
+        inArray(IC.provider, [GOOGLE_LISTING_PROVIDER, META_PROVIDER]),
+        isNotNull(IC.establishmentId),
+        eq(IC.status, "connected"),
+        eq(schema.organizations.isDemo, false),
+      ),
+    );
+  const since = new Date(now.getTime() - 20 * 3_600_000); // ce lundi (la tâche ne tourne que le lundi à partir de 9 h)
+  let notified = 0,
+    checked = 0;
+  for (const r of rows) {
+    const est = r.establishmentId!;
+    const href = `/referencement/presence?e=${est}`;
+    const N = schema.notifications;
+    const [already] = await dbx
+      .select({ id: N.id })
+      .from(N)
+      .where(
+        and(
+          eq(N.organizationId, r.organizationId),
+          eq(N.kind, "presence_a_corriger"),
+          like(N.href, `${href}%`),
+          gte(N.createdAt, since),
+        ),
+      )
+      .limit(1);
+    if (already) continue;
+    const to = await membersWith(dbx, r.organizationId, "marketing.manage", est);
+    if (!to.length) continue;
+    const ctx = await loadAccessContext(to[0]!, r.organizationId, dbx);
+    if (!ctx) continue;
+    try {
+      checked++;
+      const p = await getPresence(ctx, est, t.day, null, dbx, metaFetcher);
+      const s = alertSummary(p.issues);
+      if (!s) continue;
+      await notify(dbx, r.organizationId, to, { kind: "presence_a_corriger", title: s.title, body: s.body, href });
+      notified++;
+    } catch (e) {
+      console.error("[présence] alerte du lundi", est, e);
+    }
+  }
+  return { notified, checked };
+}

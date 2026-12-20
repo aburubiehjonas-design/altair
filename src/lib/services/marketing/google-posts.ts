@@ -16,6 +16,7 @@
  * Droits : `reviews.view` (voir), `reviews.manage` (régler, rédiger, valider, publier). Chaque écriture est auditée.
  */
 import { randomBytes } from "node:crypto";
+import { focusKeyword } from "@/lib/seo/keyword-plan";
 import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, lt, lte, ne, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
@@ -1130,7 +1131,15 @@ async function estInfo(
   // Recherches Google qui ont fait apparaître la fiche (relevées par la synchronisation des avis) : mots-clés locaux réels, jamais inventés.
   const ec = await establishmentConnection(organizationId, establishmentId, dbx).catch(logged("google-posts", null));
   const kws = ((ec?.publicConfig ?? {}) as GoogleEstConfig).insights?.keywords ?? [];
-  const keywords = [...kws].sort((a, b) => (b.count ?? b.below ?? 0) - (a.count ?? a.below ?? 0)).map((k) => k.keyword);
+  const found = [...kws].sort((a, b) => (b.count ?? b.below ?? 0) - (a.count ?? a.below ?? 0)).map((k) => k.keyword);
+  // Mot-clé choisi par le restaurant (v0.677, page Mots-clés) : un par actualité, à tour de rôle, avant les recherches réelles.
+  const SP = schema.seoProfiles;
+  const [prof] = await dbx
+    .select({ keywords: SP.keywords })
+    .from(SP)
+    .where(and(eq(SP.organizationId, organizationId), eq(SP.establishmentId, establishmentId)));
+  const focus = focusKeyword(prof?.keywords ?? [], found, Math.floor(now.getTime() / 86_400_000));
+  const keywords = focus ? [focus, ...found.filter((k) => k !== focus)] : found;
   return {
     name: e?.name ?? "notre établissement",
     city: e?.city ?? null,

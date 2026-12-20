@@ -5,7 +5,7 @@ Fichier généré par `pnpm db:dictionnaire` (scripts/dictionnaire-donnees.ts) d
 `src/lib/db/schema/`. Colonnes « personnel » et « secret » : même classement qu'Admin ALTAIR › Base de données
 (jamais affichées en clair).
 
-310 tables, 4134 colonnes, 1117 clés étrangères, 1411 index, 584 contrôles, 146 déclencheurs.
+313 tables, 4164 colonnes, 1124 clés étrangères, 1424 index, 589 contrôles, 146 déclencheurs.
 
 | Domaine | Tables | Schéma des relations |
 |---|---|---|
@@ -13,7 +13,7 @@ Fichier généré par `pnpm db:dictionnaire` (scripts/dictionnaire-donnees.ts) d
 | [Structure](#structure) | 20 | [erd/structure.mmd](erd/structure.mmd) |
 | [RH et planning](#rh) | 45 | [erd/rh.mmd](erd/rh.mmd) |
 | [HACCP et hygiène](#haccp) | 56 | [erd/haccp.mmd](erd/haccp.mmd) |
-| [Achats et stocks](#achats) | 57 | [erd/achats.mmd](erd/achats.mmd) |
+| [Achats et stocks](#achats) | 60 | [erd/achats.mmd](erd/achats.mmd) |
 | [Finance et ventes](#finance) | 37 | [erd/finance.mmd](erd/finance.mmd) |
 | [Clients et marketing](#clients) | 49 | [erd/clients.mmd](erd/clients.mmd) |
 | [Outils et automatisations](#outils) | 27 | [erd/outils.mmd](erd/outils.mmd) |
@@ -4191,6 +4191,9 @@ Fournisseurs, produits, commandes, réceptions, stocks, fiches techniques.
 | [platform_offer_hidden](#t-platform_offer_hidden) | Prix de la base masqué dans Commander pour certains restaurants (v0.262) : appliqué aussi aux restaurants qui reçoivent le prix plus tard. | 4 | RLS par organisation |
 | [platform_supplier_assignments](#t-platform_supplier_assignments) | Fournisseurs de la base Achats attribués à un compte en mode « seulement ceux cochés » (v0.230, Admin ALTAIR › fiche client). | 4 | RLS par organisation |
 | [platform_supplier_hidden](#t-platform_supplier_hidden) | Fournisseur de la base masqué pour certains restaurants (v0.288, demande du porteur du 08/12/2026) : sa fiche est archivée chez eux (historique gardé, plus proposé dans Commander) et ne leur revient pas tant qu'il res… | 4 | RLS par organisation |
+| [price_list_inboxes](#t-price_list_inboxes) | Adresse de réception des mercuriales (v0.694, demande de Jonas du 20/12/2026) : un alias de la boîte Gmail d'ALTAIR (« boite+m-<jeton>@gmail.com ») propre à un groupe d'établissements ou à un établissement. | 7 | commune |
+| [price_list_mail_results](#t-price_list_mail_results) | Ce qu'une mercuriale reçue a fait dans une organisation : prix appliqués, lignes à vérifier, ou fournisseur inconnu. | 10 | RLS par organisation |
+| [price_list_mails](#t-price_list_mails) | E-mail reçu sur une adresse de mercuriales : jamais traité deux fois (identifiant du message), pièce jointe gardée. | 12 | commune |
 | [price_request_lines](#t-price_request_lines) | Ligne demandée : quantité en colis si le produit a un conditionnement, sinon en unité de stock (comme un bon de commande). | 11 | RLS par organisation |
 | [price_request_offers](#t-price_request_offers) | Prix proposé par un fournisseur pour une ligne, HT par unité de stock ; null = ne peut pas fournir. | 7 | RLS par organisation |
 | [price_request_suppliers](#t-price_request_suppliers) | Fournisseur consulté : lien personnel (empreinte seule), réponse et origine (en ligne ou saisie par l'acheteur). | 11 | RLS par organisation |
@@ -4778,6 +4781,80 @@ Fournisseur de la base masqué pour certains restaurants (v0.288, demande du por
 Clés étrangères : `created_by` → users(id), suppression mise à vide ; `organization_id` → organizations(id), suppression en cascade ; `supplier_id` → platform_catalog_suppliers(id), suppression en cascade.
 
 Index : `platform_supplier_hidden_created_by_fkx` `btree (created_by)` ; `platform_supplier_hidden_org_idx` `btree (organization_id)` ; `platform_supplier_hidden_supplier_id_organization_id_pk` (clé primaire) `btree (supplier_id, organization_id)`.
+
+<a id="t-price_list_inboxes"></a>
+
+### price_list_inboxes
+
+Adresse de réception des mercuriales (v0.694, demande de Jonas du 20/12/2026) : un alias de la boîte Gmail d'ALTAIR (« boite+m-<jeton>@gmail.com ») propre à un groupe d'établissements ou à un établissement.
+
+| Colonne | Type | Vide permis | Défaut | Classe |
+|---|---|---|---|---|
+| `id` | uuid | non | `gen_random_uuid()` |  |
+| `token` | text | non |  | secret |
+| `group_id` | uuid | oui |  |  |
+| `establishment_id` | uuid | oui |  |  |
+| `created_by` | uuid | oui |  |  |
+| `created_at` | timestamptz | non | `now()` |  |
+| `disabled_at` | timestamptz | oui |  |  |
+
+Clés étrangères : `created_by` → users(id), suppression mise à vide ; `establishment_id` → establishments(id), suppression en cascade ; `group_id` → establishment_groups(id), suppression en cascade.
+
+Index : `price_list_inboxes_created_by_idx` `btree (created_by)` ; `price_list_inboxes_est_idx` `btree (establishment_id)` ; `price_list_inboxes_est_uq` (unique) `btree (establishment_id) WHERE ((disabled_at IS NULL) AND (establishment_id IS NOT NULL))` ; `price_list_inboxes_group_idx` `btree (group_id)` ; `price_list_inboxes_group_uq` (unique) `btree (group_id) WHERE ((disabled_at IS NULL) AND (group_id IS NOT NULL))` ; `price_list_inboxes_pkey` (clé primaire) `btree (id)` ; `price_list_inboxes_token_uq` (unique) `btree (token)`.
+
+Contrôles : `price_list_inboxes_target_ck` `CHECK (((group_id IS NULL) <> (establishment_id IS NULL)))` ; `price_list_inboxes_token_ck` `CHECK ((token ~ '^[a-z0-9]{8}$'::text))`.
+
+<a id="t-price_list_mail_results"></a>
+
+### price_list_mail_results
+
+Ce qu'une mercuriale reçue a fait dans une organisation : prix appliqués, lignes à vérifier, ou fournisseur inconnu.
+
+| Colonne | Type | Vide permis | Défaut | Classe |
+|---|---|---|---|---|
+| `id` | uuid | non | `gen_random_uuid()` |  |
+| `organization_id` | uuid | non |  |  |
+| `mail_id` | uuid | non |  |  |
+| `supplier_id` | uuid | oui |  |  |
+| `status` | text | non |  |  |
+| `applied` | integer | non | `0` |  |
+| `increases` | integer | non | `0` |  |
+| `pending` | jsonb | non | `'[]'::jsonb` |  |
+| `reviewed_at` | timestamptz | oui |  |  |
+| `created_at` | timestamptz | non | `now()` |  |
+
+Clés étrangères : `mail_id` → price_list_mails(id), suppression en cascade ; `organization_id` → organizations(id), suppression en cascade ; `supplier_id` → suppliers(id), suppression mise à vide.
+
+Index : `price_list_mail_results_org_idx` `btree (organization_id, created_at)` ; `price_list_mail_results_pkey` (clé primaire) `btree (id)` ; `price_list_mail_results_supplier_idx` `btree (supplier_id)` ; `price_list_mail_results_uq` (unique) `btree (mail_id, organization_id)`.
+
+Contrôles : `price_list_mail_results_counts_ck` `CHECK (((applied >= 0) AND (increases >= 0)))` ; `price_list_mail_results_status_ck` `CHECK ((status = ANY (ARRAY['appliquee'::text, 'a_verifier'::text, 'fournisseur_inconnu'::text, 'erreur'::text])))`.
+
+<a id="t-price_list_mails"></a>
+
+### price_list_mails
+
+E-mail reçu sur une adresse de mercuriales : jamais traité deux fois (identifiant du message), pièce jointe gardée.
+
+| Colonne | Type | Vide permis | Défaut | Classe |
+|---|---|---|---|---|
+| `id` | uuid | non | `gen_random_uuid()` |  |
+| `inbox_id` | uuid | non |  |  |
+| `message_id` | text | non |  |  |
+| `from_address` | text | oui |  | personnel |
+| `subject` | text | oui |  |  |
+| `received_at` | timestamptz | non |  |  |
+| `file_name` | text | oui |  |  |
+| `mime` | text | oui |  |  |
+| `content` | bytea | oui |  |  |
+| `status` | text | non |  |  |
+| `error` | text | oui |  |  |
+| `created_at` | timestamptz | non | `now()` |  |
+
+Clés étrangères : `inbox_id` → price_list_inboxes(id), suppression en cascade.
+
+Index : `price_list_mails_msg_uq` (unique) `btree (inbox_id, message_id)` ; `price_list_mails_pkey` (clé primaire) `btree (id)`.
+
+Contrôles : `price_list_mails_status_ck` `CHECK ((status = ANY (ARRAY['traite'::text, 'sans_piece'::text, 'illisible'::text, 'erreur'::text])))`.
 
 <a id="t-price_request_lines"></a>
 
@@ -6898,7 +6975,7 @@ Réservations, clients, avis, réseaux, affichage, carte.
 | [seo_listings](#t-seo_listings) | Présence sur un annuaire : vérifiée par une personne (aucune API d'annuaire n'est reliée). | 11 | RLS par organisation |
 | [seo_profiles](#t-seo_profiles) | Référencement (v0.112) : fiche publique d'un établissement, source unique des informations à reprendre partout (Google, Apple Plans, Bing, TheFork, Tripadvisor, réseaux, site, assistants IA). | 18 | RLS par organisation |
 | [social_posts](#t-social_posts) | — | 28 | RLS par organisation |
-| [social_settings](#t-social_settings) | Réglages de publication automatique d'un établissement : quelles sources génèrent des publications (menu du jour, événements et fermetures exceptionnelles, beaux avis), à quelle heure, sur quels réseaux, avec ou sans… | 21 | RLS par organisation |
+| [social_settings](#t-social_settings) | Réglages de publication automatique d'un établissement : quelles sources génèrent des publications (menu du jour, événements et fermetures exceptionnelles, beaux avis), à quelle heure, sur quels réseaux, avec ou sans… | 22 | RLS par organisation |
 | [social_video_parts](#t-social_video_parts) | — | 5 | RLS par organisation |
 | [social_videos](#t-social_videos) | Vidéos des reels (v0.637, audit Marketing lot 4) : envoyées par morceaux de 4 Mo (limite des envois du site), gardées dans la base le temps de la publication puis effacées (`purgedAt`) ; Meta lit la vidéo par son adre… | 14 | RLS par organisation |
 | [studio_brands](#t-studio_brands) | Charte graphique d'un établissement pour le Studio : couleurs, police, nom affiché, compte Instagram, contact, logo. | 15 | RLS par organisation |
@@ -8236,6 +8313,7 @@ Réglages de publication automatique d'un établissement : quelles sources gén�
 | `auto_photos` | boolean | non | `false` |  |
 | `photos_per_week` | integer | non | `3` |  |
 | `photo_time` | text | non | `'12:00'::text` | personnel |
+| `competitors` | text[] | non | `'{}'::text[]` |  |
 
 Clés étrangères : `establishment_id` → establishments(id), suppression en cascade ; `organization_id` → organizations(id), suppression en cascade ; `updated_by` → users(id), suppression mise à vide.
 

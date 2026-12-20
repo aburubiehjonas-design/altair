@@ -24,6 +24,7 @@ import {
   publishFacebook,
   publishInstagram,
   readPageInfo,
+  readPageRatings,
   updatePageInfo,
   verifyPage,
   type MetaFetcher,
@@ -373,6 +374,26 @@ describe("client Meta (requêtes simulées)", () => {
             },
           ],
     );
+    const recos = await readPageRatings(
+      conn,
+      reply(() => [
+        200,
+        {
+          data: [
+            { created_time: "2026-12-18T10:00:00+0000", recommendation_type: "positive", review_text: "Top !" },
+            { created_time: "2026-12-10T10:00:00+0000", recommendation_type: "negative" },
+            { created_time: "2019-01-01T10:00:00+0000", has_rating: true, rating: 4, review_text: "Ancien" },
+            { created_time: "", recommendation_type: "positive" },
+          ],
+        },
+      ]),
+    );
+    expect(calls.at(-1)!.url).toContain("/111/ratings?fields=created_time%2Crecommendation_type");
+    expect(recos).toEqual([
+      { createdAt: "2026-12-18T10:00:00+0000", type: "positive", rating: null, text: "Top !" },
+      { createdAt: "2026-12-10T10:00:00+0000", type: "negative", rating: null, text: null },
+      { createdAt: "2019-01-01T10:00:00+0000", type: null, rating: 4, text: "Ancien" },
+    ]);
     const info = await readPageInfo(conn, f);
     expect(info).toMatchObject({ about: "Bistrot", email: "a@b.fr", hours: { tue_1_open: "12:00" }, followers: 12 });
     await updatePageInfo(conn, { about: "Nouveau", hours: { tue_1_open: "12:00", tue_1_close: "14:30" } }, f);

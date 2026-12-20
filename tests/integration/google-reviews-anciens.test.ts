@@ -21,6 +21,7 @@ import {
   correctionProgress,
   correctPublishedReplies,
   editScheduledReply,
+  getAutopublish,
   oldReviewsPreview,
   oldReviewsState,
   publishDueReplies,
@@ -284,6 +285,32 @@ describe("répondre à tous les anciens avis", () => {
     expect(await syncGoogleReviews(A.ctx, est1, t, db, fake)).toMatchObject({ added: 1, scheduled: 1 });
     expect(await publishDueReplies(A.ctx.organizationId, t, db, fake)).toMatchObject({ published: 1 });
     expect(puts.at(-1)).toEqual({ name: id, comment: "Merci Léa pour vos 5 étoiles !" });
+  });
+
+  it("v0.698.0 : avis 1-2 ★ publiés tout seuls quand le porteur coche leur case ; sujet sensible toujours retenu", async () => {
+    const on = new Date("2026-12-12T09:00:00Z");
+    const lv = (oneOn: boolean) =>
+      Object.fromEntries(
+        ["1", "2", "3", "4", "5"].map((k) => [k, { enabled: k === "1" ? oneOn : false, delayMinutes: 0 }]),
+      );
+    await saveAutopublish(A.ctx, est1, { levels: lv(true), confirmation: AUTOPUBLISH_CONFIRMATION }, on);
+    expect((await getAutopublish(A.ctx, est1)).levels["1"].enabled).toBe(true);
+    const id = add(1, new Date("2026-12-12T09:01:00Z"), "Paul Déçu");
+    const bill = add(1, new Date("2026-12-12T09:01:30Z"), "Marc Fâché");
+    store.find((r) => r.reviewId === bill)!.comment = "Surfacturé sur l'addition, inadmissible";
+    const two = add(2, new Date("2026-12-12T09:01:40Z"), "Zoé Moyenne");
+    const t = new Date("2026-12-12T09:02:00Z");
+    await syncGoogleReviews(A.ctx, est1, t, db, fake);
+    expect(await publishDueReplies(A.ctx.organizationId, t, db, fake)).toMatchObject({ published: 1 });
+    expect(puts.at(-1)).toEqual({ name: id, comment: "Toutes nos excuses Paul." });
+    expect(puts.find((p) => p.name === bill)).toBeUndefined();
+    // 2 ★ non coché : préparé, retenu pour relecture.
+    expect(puts.find((p) => p.name === two)).toBeUndefined();
+    const v2 = (await db.select().from(schema.reviews).where(eq(schema.reviews.externalId, two)))[0]!;
+    expect((await db.select().from(P).where(eq(P.reviewId, v2.id)))[0]).toMatchObject({
+      status: "blocked",
+      lastError: expect.stringMatching(/1 ou 2 ★/),
+    });
   });
 
   it("v0.611.4 : aperçu avant envoi ; les avis anglais, sensibles et 1-2 ★ attendent une personne", async () => {

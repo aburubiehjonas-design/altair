@@ -1,7 +1,7 @@
 {
   "host": "https://altair.paris",
   "legacyHosts": ["altair.klencio.fr"],
-  "minAppVersion": null,
+  "minAppVersion": "0.592.0",
   "apps": [
     {
       "code": "haccp",
@@ -66,6 +66,7 @@
         "/referencement",
         "/instagram/statistiques",
         "/instagram/profil",
+        "/instagram/comparer",
         "/instagram/connexion",
         "/facebook/statistiques",
         "/facebook/page",

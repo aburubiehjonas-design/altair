@@ -59,12 +59,13 @@ export function ConfirmBox() {
       className="space-y-4 text-sm"
       onSubmit={(ev) => {
         ev.preventDefault();
-        start(async () => setResult((await confirmAction(token, password)).result));
+        // Adresse confirmée et connexion réussie : le serveur redirige vers l'accueil (pas de résultat à afficher).
+        start(async () => setResult((await confirmAction(token, password))?.result ?? null));
       }}
     >
       <p>
         Dernière étape : confirmez que cette adresse e-mail est bien la vôtre, avec le mot de passe choisi à
-        l&apos;inscription.
+        l&apos;inscription. Vous arriverez ensuite directement sur votre compte.
       </p>
       <div>
         <Label htmlFor="password" required>
@@ -93,7 +94,7 @@ export function ConfirmBox() {
         </p>
       )}
       <Button type="submit" className="w-full" disabled={pending || !password}>
-        {pending ? "Confirmation…" : "Confirmer mon adresse e-mail"}
+        {pending ? "Confirmation…" : "Confirmer et accéder à mon compte"}
       </Button>
       <p className="text-muted">
         Mot de passe oublié ?{" "}

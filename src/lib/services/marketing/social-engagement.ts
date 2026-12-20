@@ -1,0 +1,362 @@
+/**
+ * Réseaux sociaux, lot 4 du Marketing complet (v0.699, demande de Jonas du 20/12/2026) :
+ * - Commentaires : ceux des publications faites par ALTAIR ces 30 derniers jours, lus en direct chez Meta (rien n'est
+ *   enregistré), et réponse publique écrite par une personne (jamais automatique), auditée.
+ * - Recopier une publication vers d'autres établissements : copie « à valider » par chaque établissement, texte adapté
+ *   (nom, quartier), photos partagées seulement.
+ * - Comparer son compte Instagram à 5 comptes professionnels publics (Business Discovery, lecture seule).
+ */
+import { and, desc, eq, gte, inArray, isNull, ne } from "drizzle-orm";
+import { randomBytes } from "node:crypto";
+import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
+import { assertPermission, canAccessEstablishment, type AccessContext } from "@/lib/auth/permissions";
+import { requireEstablishment } from "@/lib/services/core/scope";
+import { logged } from "@/lib/fallback";
+import { writeAudit } from "@/lib/services/core/audit";
+import { SocialError, engagementConnection } from "@/lib/services/marketing/social";
+import {
+  COMMENT_MAX_CHARS,
+  MetaError,
+  discoverAccount,
+  instagramProfile,
+  listComments,
+  replyToComment,
+  type MetaFetcher,
+  type SocialComment,
+} from "@/lib/social/meta";
+import { captionProblems, isNetwork, type SocialNetwork } from "@/lib/social/rules";
+import { placeName } from "@/lib/google-posts/rules";
+import {
+  COMPETITORS_MAX,
+  accountStats,
+  adaptCaption,
+  compareAccounts,
+  parseUsernames,
+  type AccountStats,
+} from "@/lib/social/engagement";
+
+const P = schema.socialPosts,
+  S = schema.socialSettings,
+  M = schema.mediaAssets,
+  E = schema.establishments;
+const isUuid = (v: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
+const PUBLISHED = ["publie", "partiel"];
+/** Publications examinées pour les commentaires : 30 derniers jours, 10 au plus (une lecture Meta par réseau). */
+export const COMMENT_POSTS_DAYS = 30;
+export const COMMENT_POSTS_MAX = 10;
+
+const metaMessage = (e: unknown) => (e instanceof MetaError ? new SocialError(e.message) : e);
+const missingPermission = (e: unknown) => e instanceof MetaError && /Permission Meta manquante/.test(e.message);
+const RELINK =
+  "Meta n'a pas encore autorisé la lecture et la réponse aux commentaires : reliez de nouveau la page dans Réglages › Connexions et acceptez « commentaires ».";
+
+export type PostComments = {
+  postId: string;
+  network: SocialNetwork;
+  caption: string;
+  publishedAt: Date | null;
+  permalink: string | null;
+  comments: SocialComment[];
+};
+
+/** Commentaires des publications récentes d'un réseau (ou des deux), les plus récents d'abord. null = rien de relié. */
+export async function listRecentComments(
+  ctx: AccessContext,
+  establishmentId: string,
+  network: SocialNetwork | null,
+  now = new Date(),
+  dbx: DB = defaultDb,
+  fetcher?: MetaFetcher,
+) {
+  assertPermission(ctx, "marketing.view");
+  const e = await requireEstablishment(ctx, establishmentId, dbx);
+  const c = await engagementConnection(ctx.organizationId, e.id, dbx, fetcher);
+  if (!c) return null;
+  const since = new Date(now.getTime() - COMMENT_POSTS_DAYS * 86_400_000);
+  const posts = await dbx
+    .select({ id: P.id, caption: P.caption, kind: P.kind, external: P.external, publishedAt: P.publishedAt })
+    .from(P)
+    .where(
+      and(
+        eq(P.organizationId, ctx.organizationId),
+        eq(P.establishmentId, e.id),
+        inArray(P.status, PUBLISHED),
+        gte(P.publishedAt, since),
+        ne(P.kind, "story"),
+      ),
+    )
+    .orderBy(desc(P.publishedAt))
+    .limit(COMMENT_POSTS_MAX);
+  const out: PostComments[] = [];
+  let error: string | null = null;
+  for (const p of posts) {
+    for (const n of ["instagram", "facebook"] as const) {
+      if (network && network !== n) continue;
+      const ext = p.external[n];
+      if (!ext?.id || (n === "instagram" && !c.conn.igUserId)) continue;
+      try {
+        const comments = await listComments(c.conn, n, ext.id, c.igUsername, fetcher);
+        out.push({
+          postId: p.id,
+          network: n,
+          caption: p.caption,
+          publishedAt: p.publishedAt,
+          permalink: ext.permalink ?? null,
+          comments,
+        });
+      } catch (err) {
+        if (!(err instanceof MetaError)) throw err;
+        error = missingPermission(err) ? RELINK : err.message;
+        if (missingPermission(err)) return { posts: out, error, toAnswer: 0 };
+      }
+    }
+  }
+  return { posts: out, error, toAnswer: out.reduce((a, p) => a + p.comments.filter((x) => !x.answered).length, 0) };
+}
+
+/** Réponse publique à un commentaire d'une publication de l'établissement, écrite par la personne connectée. */
+export async function replyToPostComment(
+  ctx: AccessContext,
+  input: { postId: string; network: string; commentId: string; message: string },
+  dbx: DB = defaultDb,
+  fetcher?: MetaFetcher,
+) {
+  assertPermission(ctx, "marketing.manage");
+  if (!isUuid(input.postId)) throw new SocialError("Publication introuvable.", { code: "introuvable" });
+  if (!isNetwork(input.network)) throw new SocialError("Réseau inconnu.");
+  const network = input.network;
+  const message = input.message.trim();
+  if (!message) throw new SocialError("La réponse est vide.");
+  if (message.length > COMMENT_MAX_CHARS)
+    throw new SocialError(`Réponse trop longue (${COMMENT_MAX_CHARS} caractères au plus).`);
+  const [p] = await dbx
+    .select({ id: P.id, establishmentId: P.establishmentId, external: P.external, status: P.status })
+    .from(P)
+    .where(and(eq(P.id, input.postId), eq(P.organizationId, ctx.organizationId)));
+  if (!p || !PUBLISHED.includes(p.status) || !p.external[network]?.id)
+    throw new SocialError("Publication introuvable.", { code: "introuvable" });
+  await requireEstablishment(ctx, p.establishmentId, dbx);
+  const c = await engagementConnection(ctx.organizationId, p.establishmentId, dbx, fetcher);
+  if (!c) throw new SocialError("Reliez d'abord Facebook et Instagram (Réglages › Connexions).");
+  try {
+    // Le commentaire doit bien être sous cette publication (jamais une réponse ailleurs avec le jeton de la page).
+    const list = await listComments(c.conn, network, p.external[network]!.id, c.igUsername, fetcher);
+    const target = list.find((x) => x.id === input.commentId);
+    if (!target) throw new SocialError("Commentaire introuvable sous cette publication (supprimé ?).");
+    const id = await replyToComment(c.conn, network, target.id, message, fetcher);
+    await writeAudit(dbx, {
+      organizationId: ctx.organizationId,
+      userId: ctx.userId,
+      action: "social.comment_reply",
+      entityType: "social_post",
+      entityId: p.id,
+      after: { network, commentId: target.id, replyId: id, message },
+    });
+    return id;
+  } catch (err) {
+    if (missingPermission(err)) throw new SocialError(RELINK);
+    throw metaMessage(err);
+  }
+}
+
+/**
+ * Recopie une publication photo vers d'autres établissements : une copie « à valider » par établissement (jamais
+ * publiée sans sa validation), même date si elle est à venir, sinon demain à la même heure ; texte adapté (nom,
+ * quartier). Seules les photos partagées (sans établissement) se recopient. Une copie déjà faite n'est pas refaite.
+ */
+export async function copyPostToEstablishments(
+  ctx: AccessContext,
+  input: { postId: string; establishmentIds: string[] },
+  now = new Date(),
+  dbx: DB = defaultDb,
+) {
+  assertPermission(ctx, "marketing.manage");
+  if (!isUuid(input.postId)) throw new SocialError("Publication introuvable.", { code: "introuvable" });
+  const [p] = await dbx
+    .select()
+    .from(P)
+    .where(and(eq(P.id, input.postId), eq(P.organizationId, ctx.organizationId)));
+  if (!p || p.status === "annule") throw new SocialError("Publication introuvable.", { code: "introuvable" });
+  const src = await requireEstablishment(ctx, p.establishmentId, dbx);
+  if (!p.mediaIds.length || p.videoId || p.visualId)
+    throw new SocialError("Seule une publication faite avec des photos de la photothèque se recopie.");
+  const targets = [...new Set(input.establishmentIds)].filter((id) => isUuid(id) && id !== src.id);
+  if (!targets.length) throw new SocialError("Choisissez au moins un autre établissement.");
+  for (const t of targets)
+    if (!canAccessEstablishment(ctx, t))
+      throw new SocialError("Établissement non accessible.", { code: "introuvable" });
+  const shared = await dbx
+    .select({ id: M.id })
+    .from(M)
+    .where(
+      and(
+        eq(M.organizationId, ctx.organizationId),
+        inArray(M.id, p.mediaIds),
+        isNull(M.archivedAt),
+        isNull(M.establishmentId),
+      ),
+    );
+  if (shared.length !== p.mediaIds.length)
+    throw new SocialError(
+      "Une photo de cette publication appartient à cet établissement seulement : partagez-la dans la photothèque (« Tous les établissements ») avant de recopier.",
+    );
+  const ests = await dbx
+    .select({ id: E.id, name: E.name, city: E.city, postalCode: E.postalCode })
+    .from(E)
+    .where(and(eq(E.organizationId, ctx.organizationId), inArray(E.id, [src.id, ...targets])));
+  const byId = new Map(ests.map((x) => [x.id, x]));
+  const from = byId.get(src.id)!;
+  const day = 86_400_000;
+  let at = p.scheduledAt;
+  while (at.getTime() < now.getTime() + 3_600_000) at = new Date(at.getTime() + day);
+  const key = `copie:${p.id}`;
+  return dbx.transaction(async (tx) => {
+    const done = await tx
+      .select({ establishmentId: P.establishmentId })
+      .from(P)
+      .where(and(eq(P.organizationId, ctx.organizationId), eq(P.sourceKey, key), ne(P.status, "annule")));
+    const already = new Set(done.map((d) => d.establishmentId));
+    const created: string[] = [];
+    let skipped = 0;
+    for (const t of targets) {
+      const to = byId.get(t);
+      if (!to) throw new SocialError("Établissement introuvable.", { code: "introuvable" });
+      if (already.has(t)) {
+        skipped++;
+        continue;
+      }
+      const caption = adaptCaption(
+        p.caption,
+        { name: from.name, place: placeName(from.city, from.postalCode) },
+        { name: to.name, place: placeName(to.city, to.postalCode) },
+      );
+      const pb = captionProblems(caption, p.networks, p.kind as "post");
+      if (pb.length) throw new SocialError(`${to.name} : ${pb.join(" ")}`);
+      const [r] = await tx
+        .insert(P)
+        .values({
+          organizationId: ctx.organizationId,
+          establishmentId: t,
+          source: "manuel",
+          sourceKey: key,
+          kind: p.kind,
+          mediaIds: p.mediaIds,
+          networks: p.networks,
+          caption,
+          scheduledAt: at,
+          status: "a_valider",
+          publicToken: randomBytes(24).toString("base64url"),
+          createdBy: ctx.userId,
+        })
+        .returning({ id: P.id });
+      created.push(r!.id);
+      await writeAudit(tx, {
+        organizationId: ctx.organizationId,
+        userId: ctx.userId,
+        action: "social.post_copy",
+        entityType: "social_post",
+        entityId: r!.id,
+        after: { from: p.id, establishmentId: t, scheduledAt: at.toISOString() },
+      });
+    }
+    return { created: created.length, skipped, scheduledAt: at };
+  });
+}
+
+/** Comptes Instagram comparés de l'établissement (noms sans @). */
+export async function getCompetitors(ctx: AccessContext, establishmentId: string, dbx: DB = defaultDb) {
+  assertPermission(ctx, "marketing.view");
+  const e = await requireEstablishment(ctx, establishmentId, dbx);
+  const [r] = await dbx
+    .select({ competitors: S.competitors })
+    .from(S)
+    .where(and(eq(S.establishmentId, e.id), eq(S.organizationId, ctx.organizationId)));
+  return r?.competitors ?? [];
+}
+
+export async function saveCompetitors(ctx: AccessContext, establishmentId: string, raw: string, dbx: DB = defaultDb) {
+  assertPermission(ctx, "marketing.manage");
+  const e = await requireEstablishment(ctx, establishmentId, dbx);
+  const c = await engagementConnection(ctx.organizationId, e.id, dbx).catch(logged("comptes comparés", null));
+  const { ok, bad } = parseUsernames(raw, c?.igUsername ?? null);
+  if (bad.length) throw new SocialError(`Nom de compte Instagram invalide : ${bad.slice(0, 3).join(", ")}.`);
+  if (ok.length > COMPETITORS_MAX) throw new SocialError(`${COMPETITORS_MAX} comptes au plus.`);
+  await dbx.transaction(async (tx) => {
+    await tx
+      .insert(S)
+      .values({ establishmentId: e.id, organizationId: ctx.organizationId, competitors: ok, updatedBy: ctx.userId })
+      .onConflictDoUpdate({
+        target: S.establishmentId,
+        set: { competitors: ok, updatedBy: ctx.userId, updatedAt: new Date() },
+      });
+    await writeAudit(tx, {
+      organizationId: ctx.organizationId,
+      userId: ctx.userId,
+      action: "social.competitors_save",
+      entityType: "establishment",
+      entityId: e.id,
+      after: { competitors: ok },
+    });
+  });
+  return ok;
+}
+
+export type Benchmark = {
+  own: AccountStats | null;
+  others: (AccountStats | { username: string; error: string })[];
+  findings: string[];
+  error: string | null;
+};
+
+/** Comparaison en direct (lecture seule) : son compte et les comptes choisis. null = rien de relié. */
+export async function getCompetitorBenchmark(
+  ctx: AccessContext,
+  establishmentId: string,
+  dbx: DB = defaultDb,
+  fetcher?: MetaFetcher,
+): Promise<Benchmark | null> {
+  assertPermission(ctx, "marketing.view");
+  const e = await requireEstablishment(ctx, establishmentId, dbx);
+  const c = await engagementConnection(ctx.organizationId, e.id, dbx, fetcher);
+  if (!c) return null;
+  const names = await getCompetitors(ctx, e.id, dbx);
+  if (!c.conn.igUserId)
+    return { own: null, others: [], findings: [], error: "Aucun compte Instagram professionnel relié à la page." };
+  let own: AccountStats | null = null;
+  try {
+    const me = c.igUsername ?? (await instagramProfile(c.conn, fetcher)).username;
+    if (me) own = accountStats(await discoverAccount(c.conn, me, fetcher));
+  } catch (err) {
+    if (missingPermission(err))
+      return {
+        own: null,
+        others: [],
+        findings: [],
+        error: "Meta n'autorise pas encore la comparaison : reliez de nouveau la page dans Réglages › Connexions.",
+      };
+    if (!(err instanceof MetaError)) throw err;
+  }
+  const others: Benchmark["others"] = [];
+  for (const n of names) {
+    try {
+      others.push(accountStats(await discoverAccount(c.conn, n, fetcher)));
+    } catch (err) {
+      if (!(err instanceof MetaError)) throw err;
+      others.push({ username: n, error: err.message });
+    }
+  }
+  const ok = others.filter((o): o is AccountStats => !("error" in o));
+  return { own, others, findings: own ? compareAccounts(own, ok) : [], error: null };
+}
+
+/** Établissements vers lesquels recopier (accessibles, hors celui d'origine). */
+export async function copyTargets(ctx: AccessContext, establishmentId: string, dbx: DB = defaultDb) {
+  assertPermission(ctx, "marketing.manage");
+  await requireEstablishment(ctx, establishmentId, dbx);
+  const rows = await dbx
+    .select({ id: E.id, name: E.name })
+    .from(E)
+    .where(and(eq(E.organizationId, ctx.organizationId), ne(E.id, establishmentId)))
+    .orderBy(E.name);
+  return rows.filter((r) => canAccessEstablishment(ctx, r.id));
+}

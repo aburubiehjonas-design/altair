@@ -292,6 +292,21 @@ async function platformSender(): Promise<{ organizationId: string; cfg: MailConf
 }
 
 /**
+ * Boîte d'ALTAIR lue pour les mercuriales reçues par e-mail (v0.694) : la boîte d'envoi de la plateforme (même
+ * mot de passe d'application Google, qui ouvre aussi l'IMAP), seulement si elle appartient à l'exploitant. null sinon.
+ * Le mot de passe déchiffré ne sort jamais de cette lecture vers une page.
+ */
+export async function platformInboxBox(): Promise<{ user: string; pass: string } | null> {
+  const p = await platformSender();
+  if (!p) return null;
+  try {
+    return { user: p.cfg.address, pass: open(p.secretEnc) };
+  } catch {
+    return null;
+  }
+}
+
+/**
  * Boîte d'envoi des e-mails d'équipe : celle du restaurant si elle est active, sinon la boîte ALTAIR en secours (via « plateforme »),
  * sinon null. À ne pas utiliser pour un e-mail adressé à la boîte du restaurant elle-même (cfg.address) : utiliser activeMailConfig.
  */

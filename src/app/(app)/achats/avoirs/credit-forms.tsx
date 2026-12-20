@@ -547,42 +547,68 @@ const parisToday = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Pa
  * Noter un avoir reçu du fournisseur (audit Achats du 20/12/2026, AV-01) : numéro, date, montant HT. Le reste à récupérer est
  * proposé par défaut ; un montant plus petit laisse la demande ouverte (« Avoir partiel reçu »).
  */
-export function CreditReceiptForm({ id, remaining, minDate }: { id: string; remaining: string; minDate: string }) {
+export function CreditReceiptForm({
+  id,
+  remaining,
+  minDate,
+  prefill,
+}: {
+  id: string;
+  remaining: string;
+  minDate: string;
+  /** Avoir lu dans Pennylane (lot 3) : numéro, date et montant HT proposés, à confirmer d'un clic. */
+  prefill?: { key: string; number: string; date: string; amountHt: string | null };
+}) {
   const [s, a, p] = useActionState(recordCreditReceiptAction, idle);
   const aSubmit = useKeptSubmit(s, a);
+  const fid = prefill ? `${id}-${prefill.key}` : id;
   return (
-    <form action={a} onSubmit={aSubmit} className="grid grid-cols-2 gap-2" data-credit-receipt>
+    <form
+      action={a}
+      onSubmit={aSubmit}
+      className="grid grid-cols-2 gap-2"
+      data-credit-receipt={prefill ? "pennylane" : ""}
+    >
       <input type="hidden" name="id" value={id} />
+      {prefill && <input type="hidden" name="note" value="Lu dans Pennylane" />}
       <div className="col-span-2">
-        <Label htmlFor={`cr-n-${id}`}>N° de l&apos;avoir</Label>
-        <Input id={`cr-n-${id}`} name="number" required maxLength={60} className="h-10" autoComplete="off" />
+        <Label htmlFor={`cr-n-${fid}`}>N° de l&apos;avoir</Label>
+        <Input
+          id={`cr-n-${fid}`}
+          name="number"
+          required
+          maxLength={60}
+          className="h-10"
+          autoComplete="off"
+          defaultValue={prefill?.number}
+        />
       </div>
       <div>
-        <Label htmlFor={`cr-d-${id}`}>Date</Label>
+        <Label htmlFor={`cr-d-${fid}`}>Date</Label>
         <Input
-          id={`cr-d-${id}`}
+          id={`cr-d-${fid}`}
           name="date"
           type="date"
           required
           min={minDate}
           max={parisToday()}
-          defaultValue={parisToday()}
+          defaultValue={prefill?.date ?? parisToday()}
           className="h-10"
         />
       </div>
       <div>
-        <Label htmlFor={`cr-a-${id}`}>Montant HT</Label>
+        <Label htmlFor={`cr-a-${fid}`}>Montant HT</Label>
         <Input
-          id={`cr-a-${id}`}
+          id={`cr-a-${fid}`}
           name="amount"
           inputMode="decimal"
           required
-          defaultValue={fr(remaining)}
+          defaultValue={prefill ? (prefill.amountHt ? fr(prefill.amountHt) : "") : fr(remaining)}
           className="num h-10 text-right"
         />
       </div>
       <Button type="submit" size="sm" disabled={p} className="col-span-2 h-10">
-        Noter l&apos;avoir
+        {prefill ? "Noter cet avoir" : "Noter l'avoir"}
       </Button>
       {s.message && (
         <p className={`col-span-2 text-xs ${s.status === "error" ? "text-danger" : "text-success"}`} role="status">

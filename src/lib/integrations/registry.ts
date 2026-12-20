@@ -145,6 +145,27 @@ export const CONNECTORS: readonly ConnectorDef[] = [
     docsUrl: "https://developers.google.com/workspace/gmail/api/guides",
   },
   {
+    provider: "gmail_imap_mercuriales",
+    family: "email",
+    name: "Gmail (lecture IMAP des mercuriales reçues)",
+    category: "Google",
+    priority: 2,
+    phase: 6,
+    officialApi:
+      "IMAP imap.gmail.com:993 (TLS) sur la boîte d'envoi d'ALTAIR, ouverte en lecture seule (EXAMINE), avec le même mot de passe d'application que l'envoi SMTP ; seuls les e-mails adressés à un alias « +m-<jeton> » sont téléchargés.",
+    verification: "documented_unverified",
+    verificationNote:
+      "Lu le 20/12/2026 (support.google.com/mail/answer/7126229) : « IMAP access is always turned on in Gmail » pour les comptes personnels (options Activer/Désactiver retirées en janvier 2025) ; mot de passe d'application possible avec la validation en deux étapes, « non recommandé » par Google. Hôte et port (imap.gmail.com:993) non relus dans une page officielle : à confirmer par la première lecture réelle. Codé en v0.694, jamais appelé réellement (K-692).",
+    source: "https://support.google.com/mail/answer/7126229 (lu le 20/12/2026)",
+    checkedOn: "2026-12-20",
+    auth: "Mot de passe d'application de la boîte d'envoi d'ALTAIR (16 lettres), déjà chiffré AES-256-GCM dans ALTAIR",
+    dataScope:
+      "Lecture seule des e-mails adressés aux alias de mercuriales : expéditeur, objet, date et pièce jointe (PDF, photo, Excel, CSV). Rien n'est marqué lu, déplacé, supprimé ni envoyé.",
+    fallback: "Mercuriale importée à la main (Mercuriales › Importer)",
+    fallbackHref: "/achats/mercuriales/importer",
+    docsUrl: "https://support.google.com/mail/answer/7126229",
+  },
+  {
     provider: "google_calendar",
     family: "autres",
     accessRequired: true,
@@ -257,16 +278,16 @@ export const CONNECTORS: readonly ConnectorDef[] = [
     priority: 2,
     phase: 8,
     officialApi:
-      "Graph API v25.0 : connexion Facebook Login (www.facebook.com/v25.0/dialog/oauth, GET /oauth/access_token puis fb_exchange_token, GET /me/accounts pour les jetons de page), publication Instagram (POST /{ig-user-id}/media : image JPEG, carrousel is_carousel_item puis media_type CAROUSEL, media_type STORIES ; GET status_code ; POST /media_publish), Facebook (POST /{page-id}/photos, /feed attached_media, /photo_stories), page (GET et POST /{page-id} : about, phone, website, emails, hours), statistiques (Instagram /insights views, reach, likes, comments, shares, saved ; Facebook post_total_media_view_unique). Publicité en LECTURE (v0.639) : connexion à part, autorisation ads_read seule, GET /me/adaccounts et GET /{act_id}/insights (spend, impressions, clicks, reach, time_increment=1) ; jamais ads_management.",
+      "Graph API v25.0 : connexion Facebook Login (www.facebook.com/v25.0/dialog/oauth, GET /oauth/access_token puis fb_exchange_token, GET /me/accounts pour les jetons de page), publication Instagram (POST /{ig-user-id}/media : image JPEG, carrousel is_carousel_item puis media_type CAROUSEL, media_type STORIES ; GET status_code ; POST /media_publish), Facebook (POST /{page-id}/photos, /feed attached_media, /photo_stories), page (GET et POST /{page-id} : about, phone, website, emails, hours), statistiques (Instagram /insights views, reach, likes, comments, shares, saved ; Facebook post_total_media_view_unique). Publicité en LECTURE (v0.639) : connexion à part, autorisation ads_read seule, GET /me/adaccounts et GET /{act_id}/insights (spend, impressions, clicks, reach, time_increment=1) ; jamais ads_management. Avis de la page (v0.698) : GET /{page-id}/ratings (pages_read_user_content). Commentaires (v0.699) : GET /{ig-media-id}/comments et POST /{ig-comment-id}/replies (instagram_manage_comments), GET /{post-id}/comments et POST /{comment-id}/comments (pages_manage_engagement), réponses écrites par une personne. Comparaison (v0.699) : GET /{ig-user-id}?fields=business_discovery.username(x){followers_count,media_count,media{timestamp,like_count,comments_count}}.",
     verification: "documented_unverified",
     verificationNote:
       "Application Meta « ALTAIR » créée par le porteur le 14/12/2026 (cas d'usage Page + Instagram, URI de retour https://altair.paris/connect/oauth/meta/retour), identifiants dans les secrets GitHub. Accès standard sans examen pour ses propres pages (mode développement) ; les autres restaurants demandent l'accès avancé (examen de l'application, vérification d'entreprise). Aucun appel réel encore : à dater au premier jeton (K-207).",
     source:
-      "Documentation officielle relue le 14/12/2026 sur developers.facebook.com : Instagram Platform Content Publishing (100 publications / 24 h, JPEG seul, carrousel ≤ 10, stories), Facebook Login for Business, Pages API, Insights (dépréciation de post_impressions_unique en juin 2026), Graph API changelog (v25.0). Relue le 19/12/2026 : Marketing API › Authorization (« standard access to the ads_read … sufficient » pour son propre compte publicitaire ; accès avancé après examen pour les comptes d'autres entreprises).",
-    checkedOn: "2026-12-19",
+      "Documentation officielle relue le 14/12/2026 sur developers.facebook.com : Instagram Platform Content Publishing (100 publications / 24 h, JPEG seul, carrousel ≤ 10, stories), Facebook Login for Business, Pages API, Insights (dépréciation de post_impressions_unique en juin 2026), Graph API changelog (v25.0). Relue le 19/12/2026 : Marketing API › Authorization (« standard access to the ads_read … sufficient » pour son propre compte publicitaire ; accès avancé après examen pour les comptes d'autres entreprises). Relue le 20/12/2026 : Page Ratings / Recommendation, Instagram « Comment Moderation » (permissions instagram_basic, instagram_manage_comments, pages_read_engagement avec Facebook Login), IG User Business Discovery (instagram_basic, instagram_manage_insights, pages_read_engagement ; comptes réservés aux adultes non rendus ; la référence parle d'un jeton utilisateur, ALTAIR envoie le jeton de page : à vérifier au premier appel, K-696).",
+    checkedOn: "2026-12-20",
     auth: "Facebook Login (OAuth 2.0), jeton de page",
     dataScope:
-      "Publication de photos, carrousels et stories avec légende, informations de la page Facebook, profil Instagram en lecture, statistiques des publications.",
+      "Publication de photos, carrousels et stories avec légende, informations de la page Facebook, profil Instagram en lecture, statistiques des publications, avis Facebook en lecture, commentaires en lecture et réponses écrites par une personne, chiffres publics de 5 comptes Instagram professionnels choisis.",
     fallback: "Publication à la main depuis le téléphone, à partir de vos photos",
     fallbackHref: "/instagram/programmer",
     docsUrl: "https://developers.facebook.com/docs/instagram-platform/content-publishing",

@@ -52,7 +52,7 @@ export const MODULES: SiteModule[] = [
     soft: "var(--mod-haccp-soft)",
     icon: "ShieldCheck",
     tagline: "L'hygiène, sans classeur.",
-    seoTitle: "Logiciel HACCP gratuit : températures, traçabilité",
+    seoTitle: "Logiciel HACCP : températures, traçabilité",
     seoDescription:
       "Températures, réceptions, nettoyage et traçabilité sur la tablette de la cuisine : vert c'est fait, rouge c'est à faire. Dossier prêt le jour du contrôle.",
     title: "Votre plan de maîtrise sanitaire tient dans une tablette.",
@@ -158,9 +158,9 @@ export const MODULES: SiteModule[] = [
     soft: "var(--mod-rh-soft)",
     icon: "CalendarRange",
     tagline: "Votre équipe, d'un seul regard.",
-    seoTitle: "Planning et pointeuse restaurant gratuits",
+    seoTitle: "Planning et pointeuse restaurant",
     seoDescription:
-      "Planning de la semaine, pointeuse sur tablette, salariés, contrats et congés, export mensuel pour le comptable : la gestion d'équipe du restaurant, gratuite.",
+      "Planning de la semaine, pointeuse sur tablette, salariés, contrats et congés, export mensuel pour le comptable : la gestion d'équipe du restaurant.",
     title: "Le planning se construit à la main. Tout le reste suit.",
     intro:
       "Vous glissez les shifts dans la semaine, vous publiez, l'équipe signe. La pointeuse compare le prévu et le réel, et l'export du mois part chez votre comptable. ALTAIR ne fait pas la paie : il vous évite de la préparer deux fois.",
@@ -177,7 +177,7 @@ export const MODULES: SiteModule[] = [
     problems: [
       "Un planning refait chaque semaine sur un tableur.",
       "Des heures recopiées à la main pour le comptable.",
-      "Un abonnement de planning facturé par établissement, plus la pointeuse.",
+      "Un logiciel de planning d'un côté, la pointeuse de l'autre.",
     ],
     features: [
       {
@@ -240,9 +240,9 @@ export const MODULES: SiteModule[] = [
     soft: "var(--mod-achats-soft)",
     icon: "PackageSearch",
     tagline: "Commander. Recevoir. Compter.",
-    seoTitle: "Commandes, stocks et fiches techniques gratuits",
+    seoTitle: "Commandes, stocks et fiches techniques",
     seoDescription:
-      "Commandes fournisseurs par e-mail, réceptions contrôlées, inventaires chiffrés et fiches techniques au vrai coût, sur téléphone et tablette. Gratuit, à vie.",
+      "Commandes fournisseurs par e-mail, réceptions contrôlées, inventaires chiffrés et fiches techniques au vrai coût, sur téléphone et tablette.",
     title: "De la commande à l'inventaire, sans ressaisie.",
     intro:
       "Vous commandez depuis le catalogue de vos fournisseurs, le bon de commande part par e-mail, la livraison se contrôle sur tablette et l'inventaire se chiffre tout seul. Et parce qu'ALTAIR se construit pour l'entraide, la base de produits est commune à tous les membres.",
@@ -318,7 +318,7 @@ export const MODULES: SiteModule[] = [
     tagline: "Faites-vous voir. Faites-vous choisir.",
     seoTitle: "Avis Google, réseaux, newsletter et fidélité",
     seoDescription:
-      "Réponses aux avis Google, fiche Google, Instagram et Facebook, newsletter avec consentement et carte de fidélité Apple et Google Wallet, gratuits.",
+      "Réponses aux avis Google, fiche Google, Instagram et Facebook, newsletter avec consentement et carte de fidélité Apple et Google Wallet.",
     title: "Vos avis, votre fiche Google et vos clients, sans agence.",
     // Audit du site vitrine SV-05 (v0.585) : aligné sur le pack Marketing (src/lib/modules/packs.ts), newsletter v0.570 et
     // cartes de fidélité v0.571 comprises. Ma carte, Affichage et le Calendrier ne reviennent pas (décision du 16/12/2026).
@@ -382,7 +382,7 @@ export const MODULES: SiteModule[] = [
     tagline: "Votre argent, en clair. Avec Pennylane.",
     seoTitle: "Bénéfice et trésorerie du restaurant avec Pennylane",
     seoDescription:
-      "Bénéfice, factures rapprochées, À payer et trésorerie du restaurant, lus dans Pennylane qui reste votre comptabilité officielle. Gratuit, sans saisie.",
+      "Bénéfice, factures rapprochées, À payer et trésorerie du restaurant, lus dans Pennylane qui reste votre comptabilité officielle. Sans saisie.",
     title: "Ce que vous gagnez, ce que vous devez, en un coup d'œil.",
     intro:
       "Reliez votre compte Pennylane : vos factures fournisseurs sont rapprochées de vos commandes, ce qu'il faut payer est rangé par échéance, et votre bénéfice avant et après impôt s'affiche en clair. Pennylane reste votre comptabilité officielle.",
@@ -433,7 +433,7 @@ export const MODULES: SiteModule[] = [
     tagline: "Un restaurant ou plusieurs. La même interface.",
     seoTitle: "Multi-établissements pour groupes de restaurants",
     seoDescription:
-      "Plusieurs sociétés et restaurants dans un seul compte : rôles par module, accès par établissement, journal d'audit et vue d'ensemble du groupe. Gratuit.",
+      "Plusieurs sociétés et restaurants dans un seul compte : rôles par module, accès par établissement, journal d'audit et vue d'ensemble du groupe.",
     title: "Votre groupe, organisé comme il existe vraiment.",
     intro:
       "Sociétés, participations, établissements : ALTAIR reprend la structure de votre groupe. Chaque membre voit ses établissements, avec un rôle par module. Tout ce qui est modifié est écrit dans un journal.",
@@ -541,210 +541,17 @@ export const APPS: { name: string; text: string; icon: string }[] = [
   },
 ];
 
-export type RoleGroup = "Direction" | "Salle et cuisine" | "Gestion" | "Groupe";
-export interface SiteRole {
-  id: string;
-  label: string;
-  group: RoleGroup;
-  headline: string;
-  /** Ce que le métier fait concrètement dans ALTAIR, avec le module concerné. */
-  day: { module: ModuleSlug; text: string }[];
-}
-
-export const ROLES: SiteRole[] = [
-  {
-    id: "patron",
-    label: "Patron de restaurant",
-    group: "Direction",
-    headline: "Vous gardez la main sur tout, sans tout faire vous-même.",
-    day: [
-      {
-        module: "rh-planning",
-        text: "Vous publiez le planning de la semaine et suivez les heures réellement pointées.",
-      },
-      { module: "haccp", text: "Vous voyez d'un coup d'œil si les relevés du jour sont faits." },
-      { module: "achats", text: "Vous validez les commandes et gardez une trace de chaque livraison." },
-      { module: "marketing", text: "Vous répondez à vos avis Google et retrouvez vos menus dans Mes fichiers." },
-    ],
-  },
-  {
-    id: "gerant",
-    label: "Gérant",
-    group: "Direction",
-    headline: "Un seul outil à ouvrir le matin.",
-    day: [
-      { module: "haccp", text: "Les tâches d'hygiène en retard apparaissent en rouge." },
-      { module: "rh-planning", text: "Les absences, les congés et les contrats à surveiller sont listés pour vous." },
-      { module: "achats", text: "Les livraisons attendues et les demandes d'avoir sont au même endroit." },
-    ],
-  },
-  {
-    id: "dg",
-    label: "Directeur général",
-    group: "Direction",
-    headline: "La structure du groupe, et qui a accès à quoi.",
-    day: [
-      { module: "multi-etablissements", text: "Sociétés, participations et établissements dans un seul compte." },
-      { module: "multi-etablissements", text: "Un rôle par module et par établissement pour chaque membre." },
-      { module: "multi-etablissements", text: "Un journal d'audit de toutes les modifications." },
-    ],
-  },
-  {
-    id: "dex",
-    label: "Directeur d'exploitation",
-    group: "Direction",
-    headline: "Chaque site, de n'importe où.",
-    day: [
-      { module: "haccp", text: "Vous consultez l'HACCP du jour de chaque établissement." },
-      { module: "rh-planning", text: "Vous comparez le planning prévu et les heures pointées, site par site." },
-      { module: "achats", text: "Vous suivez commandes, réceptions et inventaires de chaque cuisine." },
-    ],
-  },
-  {
-    id: "directeur",
-    label: "Directeur de restaurant",
-    group: "Direction",
-    headline: "Votre semaine se prépare en quelques minutes.",
-    day: [
-      { module: "rh-planning", text: "Vous dupliquez la semaine type, ajustez et publiez." },
-      { module: "rh-planning", text: "L'émargement vous montre les retards et les écarts." },
-      { module: "marketing", text: "Vous programmez la publication de la semaine à partir d'une photo." },
-    ],
-  },
-  {
-    id: "rrh",
-    label: "Responsable des ressources humaines",
-    group: "Gestion",
-    headline: "Les dossiers du personnel, enfin rangés.",
-    day: [
-      { module: "rh-planning", text: "Fiche salarié, contrat, mutuelle, transport et documents au même endroit." },
-      { module: "rh-planning", text: "Contrats signés en ligne et registre unique du personnel à jour." },
-      { module: "rh-planning", text: "Congés, absences et acomptes suivis par compteur." },
-    ],
-  },
-  {
-    id: "manager",
-    label: "Manager",
-    group: "Salle et cuisine",
-    headline: "Vous savez qui est là, et ce qui reste à faire.",
-    day: [
-      { module: "rh-planning", text: "La pointeuse affiche les présents, les pauses et les retards." },
-      { module: "haccp", text: "Vous suivez les listes de contrôle du service." },
-      { module: "marketing", text: "Vous répondez aux avis de la semaine." },
-    ],
-  },
-  {
-    id: "serveur",
-    label: "Serveur",
-    group: "Salle et cuisine",
-    headline: "Votre planning dans la poche.",
-    day: [
-      { module: "rh-planning", text: "L'application Mon planning montre vos shifts, et seulement les vôtres." },
-      { module: "rh-planning", text: "Vous signez votre planning depuis votre téléphone." },
-      { module: "rh-planning", text: "Vous pointez sur la tablette : une photo, une signature." },
-    ],
-  },
-  {
-    id: "chef",
-    label: "Chef de cuisine",
-    group: "Salle et cuisine",
-    headline: "Votre cuisine tourne, vos chiffres aussi.",
-    day: [
-      { module: "achats", text: "Vous commandez depuis le catalogue de vos fournisseurs." },
-      { module: "achats", text: "Vos fiches techniques donnent le coût de chaque portion." },
-      { module: "haccp", text: "Les relevés et le nettoyage se suivent sur la tablette." },
-    ],
-  },
-  {
-    id: "second",
-    label: "Second de cuisine",
-    group: "Salle et cuisine",
-    headline: "Les contrôles du jour, sans rien oublier.",
-    day: [
-      { module: "haccp", text: "Relevés de température et températures produit en quelques secondes." },
-      { module: "achats", text: "Vous réceptionnez la livraison à partir de la commande." },
-      { module: "achats", text: "Vous comptez l'inventaire par zone." },
-    ],
-  },
-  {
-    id: "cuisinier",
-    label: "Cuisinier",
-    group: "Salle et cuisine",
-    headline: "La tablette vous dit quoi faire.",
-    day: [
-      { module: "haccp", text: "Traçabilité : une photo de l'étiquette à l'ouverture d'un produit." },
-      { module: "haccp", text: "Étiquettes de préparation avec la date limite." },
-      { module: "rh-planning", text: "Votre planning sur votre téléphone." },
-    ],
-  },
-  {
-    id: "plongeur",
-    label: "Plongeur",
-    group: "Salle et cuisine",
-    headline: "Simple, même sans avoir l'habitude.",
-    day: [
-      { module: "haccp", text: "Le plan de nettoyage du jour : vous cochez ce qui est fait." },
-      { module: "rh-planning", text: "Vous pointez sur la tablette, sans code à retenir." },
-      { module: "rh-planning", text: "Votre planning sur votre téléphone." },
-    ],
-  },
-  {
-    id: "daf",
-    label: "Responsable financier",
-    group: "Gestion",
-    headline: "Vos chiffres, rapprochés de Pennylane.",
-    day: [
-      { module: "finance", text: "Le bénéfice avant et après impôt, établissement par établissement." },
-      { module: "finance", text: "Chaque facture rapprochée de sa commande, et les échéances à venir." },
-      { module: "achats", text: "La valeur du stock à chaque inventaire." },
-    ],
-  },
-  {
-    id: "comptable",
-    label: "Comptable",
-    group: "Gestion",
-    headline: "L'export du mois, sans ressaisie.",
-    day: [
-      { module: "rh-planning", text: "Un export mensuel des heures, absences et variables, prêt pour la paie." },
-      { module: "finance", text: "Les factures fournisseurs déjà rapprochées des commandes." },
-      { module: "multi-etablissements", text: "Un accès limité à ce qui vous concerne." },
-    ],
-  },
-  {
-    id: "groupe",
-    label: "Responsable de groupe",
-    group: "Groupe",
-    headline: "Les mêmes procédures sur tous vos sites.",
-    day: [
-      {
-        module: "multi-etablissements",
-        text: "Vous créez un établissement et invitez son équipe en quelques minutes.",
-      },
-      { module: "haccp", text: "Le même plan d'hygiène, suivi site par site." },
-      { module: "achats", text: "Des fournisseurs et un catalogue réglés par établissement." },
-    ],
-  },
-  {
-    id: "franchise",
-    label: "Franchisé",
-    group: "Groupe",
-    headline: "Votre restaurant, vos données.",
-    day: [
-      { module: "multi-etablissements", text: "Votre organisation est isolée : personne d'autre ne voit vos données." },
-      { module: "haccp", text: "Un dossier d'hygiène toujours prêt pour un audit de l'enseigne." },
-      { module: "rh-planning", text: "Planning et pointeuse pour votre équipe." },
-    ],
-  },
-];
+// Métiers : fichier à part, lu tel quel par l'explorateur des métiers (composant client) sans le reste du catalogue.
+export { ROLES } from "./roles";
 
 export const FAQ: { q: string; a: string }[] = [
   {
-    q: "ALTAIR est-il vraiment gratuit ?",
-    a: "Oui. ALTAIR ne demande aucun abonnement, aucune carte bancaire, et ne sera jamais payant : c'est l'engagement de son créateur. Les modules ouverts aux membres sont inclus, ainsi que les mises à jour.",
+    q: "Pourquoi ALTAIR ?",
+    a: "ALTAIR a été imaginé par un restaurateur pour que chaque établissement, même le plus petit, ait au même endroit les outils qui sont d'habitude éparpillés entre plusieurs logiciels : hygiène, équipe, achats, communication et chiffres.",
   },
   {
-    q: "Où est le piège ?",
-    a: "Il n'y en a pas. ALTAIR a été imaginé par un restaurateur pour que chaque établissement, même le plus petit, ait accès aux outils que d'autres paient chaque mois. Les seuls frais possibles sont ceux de tiers : votre matériel (tablette, imprimante), vos impressions, et les logiciels que vous choisissez de garder, comme votre caisse ou votre comptabilité.",
+    q: "Que dois-je prévoir de mon côté ?",
+    a: "Votre matériel (tablette, téléphone, imprimante d'étiquettes), votre connexion Internet, et les logiciels que vous choisissez de garder, comme votre caisse ou votre comptabilité. ALTAIR ne touche aucune commission sur ces services.",
   },
   {
     q: "Quels modules sont disponibles aujourd'hui ?",
@@ -752,7 +559,7 @@ export const FAQ: { q: string; a: string }[] = [
   },
   {
     q: "Que veut dire « Bientôt » ?",
-    a: "Le module existe ou est en cours de finition, mais il n'est pas encore ouvert aux membres. ALTAIR est mis à jour chaque semaine : chaque nouveau module arrive dans votre compte, sans rien payer.",
+    a: "Le module existe ou est en cours de finition, mais il n'est pas encore ouvert aux membres. ALTAIR est mis à jour chaque semaine : chaque nouveau module arrive dans votre compte, sans rien réinstaller.",
   },
   {
     q: "Dois-je utiliser tous les modules ?",
@@ -764,7 +571,7 @@ export const FAQ: { q: string; a: string }[] = [
   },
   {
     q: "Les applications sont-elles sur l'App Store et Google Play ?",
-    a: `${storesSentence()}. Les applications ALTAIR (HACCP, Planning, Pointeuse, Commande et Marketing) sont gratuites, comme tout ALTAIR, pour iPhone, iPad et Android, en France. Les liens de chaque application sont sur l'accueil, partie Applications. Chaque module s'installe aussi depuis le navigateur, avec sa propre icône.`,
+    a: `${storesSentence()}. Les applications ALTAIR (HACCP, Planning, Pointeuse, Commande et Marketing) existent pour iPhone, iPad et Android, en France. Les liens de chaque application sont sur l'accueil, partie Applications. Chaque module s'installe aussi depuis le navigateur, avec sa propre icône.`,
   },
   {
     q: "ALTAIR remplace-t-il ma caisse ou mon logiciel comptable ?",

@@ -48,7 +48,7 @@ import { familyIcon, productIllustration } from "@/lib/purchasing/product-images
 import { D, Money, formatEUR, formatQuantity, formatUnitPrice } from "@/lib/finance";
 import { minutesBeforeCutoff, cutoffLabel } from "@/lib/purchasing/order-progress";
 import { francoAmount, francoLabel, francoStatus } from "@/lib/purchasing/franco";
-import { minimumAdvice } from "@/lib/purchasing/best-supplier";
+import { fasterAdvice, minimumAdvice, type SpeedSupplier } from "@/lib/purchasing/best-supplier";
 import type { CatalogItem as FullItem, CatalogOffer, CatalogSupplier } from "@/lib/services/purchasing/order-catalog";
 
 /** Ce que la page envoie au téléphone (v0.257) : seulement les champs affichés, pour alléger la page de ~900 produits. */
@@ -122,6 +122,12 @@ const proposedFor = (it: CatalogItem, supplierId: string) => {
     size = packOf(it, supplierId).size;
   return (size ? qty.div(size).ceil().clamp(1, 9999999) : qty).toString();
 };
+/** Même quantité (en unités de stock) chez un autre fournisseur, en ses colis, arrondie au colis supérieur (v0.695). */
+const amountAt = (it: CatalogItem, from: string, to: string, amount: string) => {
+  const qty = qtyOf(it, from, amount),
+    size = packOf(it, to).size;
+  return (size ? qty.div(size).ceil().clamp(1, 9999999) : qty).toString();
+};
 /** Quantité habituelle (colis de la fiche) ramenée aux colis du fournisseur, comme la quantité proposée. */
 const usualFor = (it: CatalogItem, supplierId: string) => {
   const qty = new D(it.usual!.quantity).times(it.packSize ?? "1"),
@@ -130,6 +136,8 @@ const usualFor = (it: CatalogItem, supplierId: string) => {
 };
 /** Produits par page (v0.257, demande du porteur) : 906 lignes d'un bloc rendaient le téléphone lent à chaque ajout. */
 const PAGE = 50;
+/** Produits du tout premier dessin de la page (v0.677). */
+const FIRST = 12;
 const packPrice = (size: string, unitPrice: string) => formatEUR(Money.of(new D(unitPrice).times(size)).round());
 
 export function CatalogShop({
@@ -141,7 +149,7 @@ export function CatalogShop({
   time,
   families,
   familyImages,
-  items,
+  itemsJson,
   suppliers,
 }: {
   establishmentId: string;
@@ -152,9 +160,11 @@ export function CatalogShop({
   time: string;
   families: string[];
   familyImages?: Readonly<Record<string, string>>;
-  items: CatalogItem[];
+  /** Produits en texte JSON (v0.677), champs vides omis (absents = null). */
+  itemsJson: string;
   suppliers: Supplier[];
 }) {
+  const items = useMemo(() => JSON.parse(itemsJson) as CatalogItem[], [itemsJson]);
   const storeKey = `altair.panier.${establishmentId}`;
   const sup = useMemo(() => new Map(suppliers.map((s) => [s.id, s])), [suppliers]);
   const byId = useMemo(() => new Map(items.map((i) => [i.itemId, i])), [items]);
@@ -434,6 +444,11 @@ export function CatalogShop({
   // « Tout afficher » par morceaux (v0.666) : les 50 premiers produits tout de suite, puis 150 de plus à chaque image, en
   // arrière-plan (transition) : 900 produits d'un coup bloquaient un téléphone lent ~1,4 s sans rien afficher.
   const [drawn, setDrawn] = useState(PAGE);
+  // Ouverture de Commander (v0.677) : le premier dessin ne fait que les 12 premiers produits (l'écran d'un téléphone en montre
+  // 5), la suite de la page arrive juste après, en arrière-plan. Avant : 50 lignes créées et mises en page avant le premier
+  // affichage, ~0,3 s de plus qu'une autre page sur un téléphone lent.
+  const [opened, setOpened] = useState(false);
+  useEffect(() => startTransition(() => setOpened(true)), []);
   if (useChanged(`${showAll}|${dq}|${df}|${onlySup}|${favOnly}`)) setDrawn(PAGE);
   useEffect(() => {
     if (!showAll || drawn >= shown.length) return;
@@ -471,7 +486,7 @@ export function CatalogShop({
           a.family.localeCompare(b.family, "fr"),
       );
     let skip = showAll ? 0 : (current - 1) * PAGE,
-      left = showAll ? drawn : PAGE;
+      left = Math.min(showAll ? drawn : PAGE, opened ? Infinity : FIRST);
     const out: typeof all = [];
     for (const sec of all) {
       if (left <= 0) break;
@@ -485,7 +500,7 @@ export function CatalogShop({
       out.push({ ...sec, items: part });
     }
     return out;
-  }, [shown, current, showAll, drawn, families]);
+  }, [shown, current, showAll, drawn, opened, families]);
 
   const groups = useMemo(() => {
     const m = new Map<string, { line: CartLine; it: CatalogItem; ht: Money }[]>();
@@ -555,6 +570,50 @@ export function CatalogShop({
     opts[sid] ?? { date: sup.get(sid)?.delivery ?? "", comment: "", showComment: false };
   const setOpt = (sid: string, patch: Partial<SupplierOpts>) =>
     setOpts((o) => ({ ...o, [sid]: { ...optOf(sid), ...patch } }));
+  // Plus rapide ailleurs (v0.695, Jonas 20/12) : même produit chez un fournisseur qui livre plus tôt, ou qui part
+  // tout de suite quand la commande actuelle attend son franco. Rien ne bouge sans clic ; le surcoût est affiché.
+  const faster = useMemo(() => {
+    const inCart = new Map(groups.map((g) => [g.s.id, g]));
+    const speed = new Map<string, SpeedSupplier>(
+      suppliers.map((x) => {
+        const g = inCart.get(x.id);
+        return [
+          x.id,
+          {
+            delivery: x.delivery,
+            chosen: g ? (opts[x.id]?.date ?? x.delivery) || null : null,
+            francoReached: g ? (g.fst?.ok ?? true) : !x.franco,
+            francoEur: x.franco?.unit === "eur" ? new D(x.franco.min) : null,
+            francoOther: !!x.franco && x.franco.unit !== "eur",
+          },
+        ];
+      }),
+    );
+    return fasterAdvice(
+      groups.flatMap((g) =>
+        g.lines.map((x) => ({
+          itemId: x.it.itemId,
+          name: x.it.name,
+          supplierId: g.s.id,
+          amountHt: new D(x.ht.toFixed()),
+          alternatives: x.it.offers
+            .filter((o) => o.supplierId !== g.s.id)
+            .flatMap((o) => {
+              const ht = lineHt(x.it, o.supplierId, amountAt(x.it, g.s.id, o.supplierId, x.line.amount));
+              return ht ? [{ supplierId: o.supplierId, amountHt: new D(ht.toFixed()) }] : [];
+            }),
+        })),
+      ),
+      speed,
+    );
+  }, [groups, suppliers, opts]);
+  const moveFaster = (m: (typeof faster)[number]) => {
+    const l = cart.find((x) => x.itemId === m.itemId && x.supplierId === m.from);
+    const it = byId.get(m.itemId);
+    if (l && it) setLine(m.itemId, m.to, amountAt(it, m.from, m.to, l.amount));
+  };
+  const extraLabel = (d: D) =>
+    d.gt(0) ? `+${formatEUR(Money.of(d))}` : d.lt(0) ? `−${formatEUR(Money.of(d.abs()))}` : "même prix";
   const badDate = groups.find((g) => {
     const d = optOf(g.s.id).date;
     return (
@@ -616,6 +675,21 @@ export function CatalogShop({
               <p className="rounded-2xl border border-dashed border-border bg-surface py-10 text-center text-sm text-muted">
                 Le panier est vide.
               </p>
+            )}
+            {faster.length > 0 && (
+              <div
+                className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-accent/30 bg-accent/5 p-3 text-sm"
+                data-cart-urgent
+              >
+                <span>
+                  Urgent ? {faster.length} produit{faster.length > 1 ? "s" : ""} peu{faster.length > 1 ? "vent" : "t"}{" "}
+                  arriver plus vite chez un autre fournisseur (
+                  {extraLabel(faster.reduce((t, m) => t.plus(m.extraHt), new D(0)))}).
+                </span>
+                <Button type="button" variant="secondary" onClick={() => faster.forEach(moveFaster)}>
+                  Tout passer au plus rapide
+                </Button>
+              </div>
             )}
             {groups.map((g) => {
               const progress = g.fst?.progress ?? null;
@@ -791,6 +865,35 @@ export function CatalogShop({
                             </button>
                           </li>
                         ))}
+                      </ul>
+                    </div>
+                  )}
+                  {faster.some((m) => m.from === g.s.id) && (
+                    <div className="mt-3 rounded-xl border border-accent/30 bg-accent/5 p-3 text-xs" data-faster-advice>
+                      <p className="mb-1.5 font-medium">
+                        {g.fst && !g.fst.ok
+                          ? "Franco non atteint : ces produits peuvent arriver plus vite ailleurs."
+                          : "Plus rapide ailleurs, si c'est urgent :"}
+                      </p>
+                      <ul className="space-y-1">
+                        {faster
+                          .filter((m) => m.from === g.s.id)
+                          .slice(0, 6)
+                          .map((m) => (
+                            <li key={m.itemId} className="flex items-center justify-between gap-2" data-faster-move>
+                              <span>
+                                {m.name} chez {sup.get(m.to)?.name} : livré {dayLabel(m.delivery)} (
+                                {extraLabel(m.extraHt)})
+                              </span>
+                              <button
+                                type="button"
+                                className="shrink-0 font-semibold text-accent"
+                                onClick={() => moveFaster(m)}
+                              >
+                                Passer chez {sup.get(m.to)?.name}
+                              </button>
+                            </li>
+                          ))}
                       </ul>
                     </div>
                   )}

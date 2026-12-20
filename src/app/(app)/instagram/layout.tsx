@@ -13,6 +13,8 @@ export default async function InstagramLayout({ children }: { children: ReactNod
           { href: "/instagram", label: "Publications", exact: true },
           { href: "/instagram/programmer", label: "Programmer" },
           { href: "/instagram/photos", label: "Mes photos" },
+          { href: "/instagram/commentaires", label: "Commentaires" },
+          { href: "/instagram/comparer", label: "Comparer" },
           { href: "/reseaux-sociaux/statistiques", label: "Statistiques" },
           { href: "/instagram/profil", label: "Profil" },
         ]}

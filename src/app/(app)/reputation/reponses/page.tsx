@@ -65,7 +65,7 @@ export default async function ReplyRulesPage({
   const ready = auto.googleConnected && !!auto.location && !isDemo;
   const levelOn = (k: string) => ready && !auto.pausedReason && auto.levels[k as "5"].enabled;
   const autoOn = LEVEL_KEYS.some(levelOn);
-  const manualOnly = (k: string) => (NEVER_AUTO_LEVELS as string[]).includes(k);
+  const negative = (k: string) => (NEVER_AUTO_LEVELS as string[]).includes(k);
   const tab = (on: boolean) =>
     `inline-flex h-10 shrink-0 items-center rounded-full border px-3 text-xs font-semibold lg:h-8 ${on ? "border-accent bg-accent-soft" : "border-border bg-surface hover:border-border-strong hover:bg-surface-2"}`;
   const text = (k: string) => p.effective.levels[Number(k) as 1].template ?? "";
@@ -199,25 +199,22 @@ export default async function ReplyRulesPage({
                     className={area}
                     placeholder={EXAMPLE[k]}
                   />
-                  {manualOnly(k) ? (
-                    <p className="mt-1 text-sm text-muted" data-auto-level={k} data-manual>
-                      Jamais publiée toute seule : ALTAIR la prépare et vous prévient.
-                    </p>
-                  ) : (
-                    <label
-                      className={`mt-1 flex min-h-11 items-center gap-3 text-sm ${ready ? "" : "opacity-60"}`}
-                      data-auto-level={k}
-                    >
-                      <input
-                        type="checkbox"
-                        name={`auto_${k}`}
-                        defaultChecked={levelOn(k)}
-                        disabled={!ready}
-                        className="h-6 w-6 shrink-0"
-                      />
-                      Publier toute seule, 1 h après l&apos;avis
-                    </label>
-                  )}
+                  <label
+                    className={`mt-1 flex min-h-11 items-center gap-3 text-sm ${ready ? "" : "opacity-60"}`}
+                    data-auto-level={k}
+                    data-negative={negative(k) || undefined}
+                  >
+                    <input
+                      type="checkbox"
+                      name={`auto_${k}`}
+                      defaultChecked={levelOn(k)}
+                      disabled={!ready}
+                      className="h-6 w-6 shrink-0"
+                    />
+                    {negative(k)
+                      ? "Publier toute seule aussi pour cette note, 1 h après l'avis (sinon ALTAIR la prépare et vous prévient)"
+                      : "Publier toute seule, 1 h après l'avis"}
+                  </label>
                   {auto.previews[k as "5"]?.hold.length ? (
                     <p className="mt-1 text-sm text-danger" data-hold={k}>
                       À corriger : {auto.previews[k as "5"].hold[0]}.

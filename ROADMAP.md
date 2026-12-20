@@ -1,6 +1,23 @@
 # Feuille de route
 
 **20/12/2026 (v0.700)** : chiffres complets : plats vendus reliés à leur fiche du même nom en un clic (marge par plat), caisse Cashpad pour RH & Planning et Achats aussi, charges sociales et vrais salaires des mois finis tirés de Pennylane. Reste le lot D (remises Cashpad) après la vraie clé.
+**20/12/2026 (v0.699)** : Marketing, Réseaux (lot 4 sur 4) : commentaires Instagram et Facebook avec réponse depuis ALTAIR, publication recopiée vers les autres établissements (texte adapté, à valider), comparaison avec 5 comptes Instagram publics.
+
+**20/12/2026 (v0.698)** : Marketing, E-réputation (lot 3 sur 4) : avis Facebook lus en direct, évolution des thèmes des avis, alerte immédiate sur un sujet sensible, thèmes dans le rapport du mois.
+
+**20/12/2026 (v0.697)** : Marketing, Présence (lot 2 sur 4) : Google et Facebook comparés à la fiche ALTAIR, alertes classées, notification du lundi, copie des infos entre établissements.
+
+**20/12/2026 (v0.696)** : Marketing, SEO local (lot 1 sur 4) : page Mots-clés, suivi des recherches Google sur 6 mois, score SEO local unique, mots-clés repris dans les actualités Google. Suivent : présence, e-réputation, réseaux.
+
+**20/12/2026 (v0.692)** : plus d’erreur dans les onglets ouverts pendant une mise en ligne : les boutons gardent leur nom d'une version à l'autre (clé stable), sinon la page se recharge seule une fois.
+
+**20/12/2026 (v0.691)** : Commander s'ouvre plus vite après le clic (premiers produits affichés d'abord).
+
+**20/12/2026 (v0.689)** : le site ne parle plus de gratuité ni de prix ; CGU § 4 Prix (rien n'est facturé aujourd'hui, un futur prix s'appliquerait à tous avec 30 jours de préavis) ; contact aburubiehaltair@gmail.com.
+
+**20/12/2026 (v0.686)** : site vitrine plus rapide sans rien changer à l'écran : feuille de style du site seule (196 → 70 Ko), menu sans le catalogue, moins de recalculs (accueil téléphone 88 → 93 en mesure alternée).
+
+**20/12/2026 (v0.685)** : inscription confirmée par e-mail : un nouveau restaurant ouvre le lien reçu (avec son mot de passe) avant d'utiliser ALTAIR.
 
 **20/12/2026 (v0.676)** : Commander ultra-rapide : la liste réagit 2 à 4 fois plus vite au doigt sur un téléphone lent, « Tout afficher » ne fige plus l'écran, catalogue préparé plus vite par le serveur.
 

@@ -176,6 +176,15 @@ export const CATEGORIES: readonly Category[] = [
     },
   },
   {
+    code: "presence",
+    label: "Infos à corriger en ligne",
+    description:
+      "Chaque lundi matin : téléphone, horaires, adresse ou site différents ou absents sur Google ou Facebook, sites à revérifier.",
+    kinds: ["presence_a_corriger"],
+    modules: ["reputation"],
+    channels: { in_app: on, email: on, push: off, sms: none },
+  },
+  {
     code: "maintenance",
     label: "Pannes et réparations",
     description: "Panne signalée, devis à valider, devis validé ou refusé, facture rattachée, panne réparée.",

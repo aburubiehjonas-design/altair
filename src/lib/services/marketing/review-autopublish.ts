@@ -84,12 +84,16 @@ const A = schema.reviewAutopublish,
 export { AUTOPUBLISH_CONFIRMATION, MAX_ATTEMPTS, RETRY_DELAYS_MIN, PUBLISH_HOURS };
 export const LEVEL_KEYS: LevelKey[] = ["5", "4", "3", "2", "1"];
 /**
- * Avis 1 et 2 ★ : jamais publiés sans relecture (v0.611.4, audit Marketing MKX-02). ALTAIR prépare la réponse, prévient,
- * et une personne la valide d'un geste (« J'ai relu : publier »).
+ * Avis 1 et 2 ★ : relus par une personne tant que le porteur n'a pas coché « Publier toute seule » pour cette note
+ * (v0.611.4, audit Marketing MKX-02 ; option ouverte en v0.698.0 à la demande de Jonas du 20/12/2026). Sans la case, ALTAIR
+ * prépare la réponse, prévient, et une personne la valide d'un geste (« J'ai relu : publier »). Avec la case, les mêmes
+ * garde-fous que pour les autres notes s'appliquent (sujet sensible, autre langue, marqueur, mot interdit : retenue).
  */
 export const NEVER_AUTO_LEVELS: LevelKey[] = ["2", "1"];
-export const NEVER_AUTO_REASON = "avis 1 ou 2 ★, toujours relu par une personne";
-const neverAuto = (rating: number) => NEVER_AUTO_LEVELS.includes(levelOf(rating));
+export const NEVER_AUTO_REASON = "avis 1 ou 2 ★, relu par une personne (publication toute seule non cochée)";
+/** Avis 1-2 ★ retenu pour relecture : sa note n'a pas la publication automatique activée. */
+export const heldNegative = (rating: number, levels: AutopublishLevels) =>
+  NEVER_AUTO_LEVELS.includes(levelOf(rating)) && !levels[levelOf(rating)].enabled;
 /** Délais par défaut (minutes) : le temps pour une personne de relire, plus long pour les avis négatifs. */
 export const DEFAULT_DELAYS: Record<LevelKey, number> = { "5": 60, "4": 120, "3": 720, "2": 1440, "1": 2880 };
 /**
@@ -152,7 +156,7 @@ const levelsOf = (r: { levels: AutopublishLevels } | null): AutopublishLevels =>
     )?.[k];
     if (!v) continue;
     out[k] = {
-      enabled: v.enabled === true && !NEVER_AUTO_LEVELS.includes(k),
+      enabled: v.enabled === true,
       delayMinutes:
         typeof v.delayMinutes === "number"
           ? v.delayMinutes
@@ -262,7 +266,6 @@ export async function saveAutopublish(
   const parsed = levelsSchema.safeParse(input.levels);
   if (!parsed.success) throw new AutopublishError(parsed.error.issues[0]?.message ?? "Réglages invalides.");
   const levels = parsed.data as AutopublishLevels;
-  for (const k of NEVER_AUTO_LEVELS) levels[k] = { ...levels[k], enabled: false };
   return dbx.transaction(async (tx) => {
     const before = await settingsRow(ctx.organizationId, establishmentId, tx);
     const old = levelsOf(before);
@@ -388,7 +391,7 @@ export async function scheduleAutoReplies(
   for (const r of reviews) {
     const lv = levels[levelOf(r.rating)];
     // Seulement les nouveaux avis (jamais l'historique), sans réponse, niveau activé. Avis 1-2 ★ : réponse préparée, à relire.
-    const manual = neverAuto(r.rating);
+    const manual = heldNegative(r.rating, levels);
     if ((!lv.enabled && !manual) || r.hasReply || r.createdAt.getTime() < from) continue;
     if (manual && !LEVEL_KEYS.some((k) => levels[k].enabled)) continue;
     const d = await draftFor(ctx.organizationId, establishmentId, r, tx, policy);
@@ -551,11 +554,12 @@ export async function replyToOldReviews(
   if (!rows.length) throw new AutopublishError("Aucun ancien avis sans réponse : tout est déjà répondu ou en cours.");
   return dbx.transaction(async (tx) => {
     const policy = (await reputationPolicyFor(ctx, [e.id], tx)).get(e.id)!;
+    const levels = levelsOf(await settingsRow(ctx.organizationId, e.id, tx));
     const out = { scheduled: 0, blocked: 0, words: new Set<string>(), until: now };
     let slot = 0;
     for (const r of rows) {
       const d = await draftFor(ctx.organizationId, e.id, r, tx, policy);
-      if (neverAuto(r.rating)) d.hold.unshift(NEVER_AUTO_REASON);
+      if (heldNegative(r.rating, levels)) d.hold.unshift(NEVER_AUTO_REASON);
       const blocked = isHeld(d);
       const when = new Date(now.getTime() + Math.floor(slot / BULK_PER_MINUTE) * 60_000);
       const values = {
@@ -636,6 +640,7 @@ export async function oldReviewsPreview(ctx: AccessContext, establishmentId: str
   const e = await requireEstablishment(ctx, establishmentId, dbx);
   const rows = await unansweredOld(ctx.organizationId, e.id, dbx);
   const policy = (await reputationPolicyFor(ctx, [e.id], dbx)).get(e.id)!;
+  const levels = levelsOf(await settingsRow(ctx.organizationId, e.id, dbx));
   const items: {
     reviewId: string;
     rating: number;
@@ -646,7 +651,7 @@ export async function oldReviewsPreview(ctx: AccessContext, establishmentId: str
   }[] = [];
   for (const r of rows.slice(0, OLD_PREVIEW_MAX)) {
     const d = await draftFor(ctx.organizationId, e.id, r, dbx, policy);
-    if (neverAuto(r.rating)) d.hold.unshift(NEVER_AUTO_REASON);
+    if (heldNegative(r.rating, levels)) d.hold.unshift(NEVER_AUTO_REASON);
     items.push({
       reviewId: r.id,
       rating: r.rating,
@@ -1149,8 +1154,8 @@ async function publishOne(
     .from(V)
     .where(and(eq(V.id, p.reviewId), eq(V.organizationId, p.organizationId)));
   if (!review) return null;
-  // Avis 1-2 ★ prévu avant la v0.611.4 : retenu, à relire (jamais publié seul).
-  if (levels && neverAuto(review.rating)) {
+  // Avis 1-2 ★ dont la note n'a pas « Publier toute seule » (ou prévu avant la v0.611.4) : retenu, à relire.
+  if (levels && heldNegative(review.rating, levels)) {
     await finish("blocked", { lastError: `À relire : ${NEVER_AUTO_REASON}.`, nextAttemptAt: null });
     return "blocked";
   }

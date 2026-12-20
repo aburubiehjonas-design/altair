@@ -454,7 +454,7 @@ describe("publication automatique", () => {
       { levels: LEVELS({ 5: 1, 3: 48, 1: 48 }), confirmation: "publier automatiquement" },
       ENABLED,
     );
-    expect(r.newlyEnabled.sort()).toEqual([3, 5]); // 1 ★ : jamais publiée seule (v0.611.4)
+    expect(r.newlyEnabled.sort()).toEqual([1, 3, 5]); // 1 ★ : coché par le porteur, publiée seule aussi (v0.698.0)
     // Désactiver ne demande aucune confirmation.
     await saveAutopublish(A.ctx, est2, { levels: LEVELS({}) }, ENABLED);
   });

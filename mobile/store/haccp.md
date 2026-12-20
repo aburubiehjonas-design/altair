@@ -27,4 +27,4 @@ ALTAIR - HACCP remplace les classeurs et les feuilles de relevés de votre cuisi
 
 L'application s'ouvre directement sur le HACCP de votre établissement. Une tablette liée au restaurant fonctionne sans code ni choix de salarié.
 
-ALTAIR est gratuit, sans achat ni abonnement. Connectez-vous avec le compte ALTAIR de votre restaurant.
+Connectez-vous avec le compte ALTAIR de votre restaurant.

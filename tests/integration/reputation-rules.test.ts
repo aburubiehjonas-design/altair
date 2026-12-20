@@ -264,6 +264,47 @@ describe("alerte immédiate 1 ★", () => {
   });
 });
 
+describe("alerte sujet sensible (v0.698)", () => {
+  it("un avis 3 ★ qui parle d'intoxication alerte tout de suite, une seule fois ; un 3 ★ ordinaire non", async () => {
+    const before = (await bell(u.director!, "avis_alerte")).length;
+    const r = await addReview(
+      ctxOf.manager!,
+      {
+        establishmentId: est1,
+        source: "tripadvisor",
+        reviewedOn: TODAY,
+        rating: 3,
+        author: "Paul Fictif",
+        text: "Bon accueil mais intoxication alimentaire le soir même.",
+      },
+      TODAY,
+    );
+    expect(r.ruleAction).toBe("demander_retour");
+    const after = await bell(u.director!, "avis_alerte");
+    expect(after).toHaveLength(before + 1);
+    expect(after.find((x) => x.href === `/reputation/${r.id}`)?.title).toMatch(/^Avis sensible \(.+\) : Brasserie$/);
+    const [row] = await db
+      .select({ a: schema.reviews.alertedAt })
+      .from(schema.reviews)
+      .where(eq(schema.reviews.id, r.id));
+    expect(row!.a).not.toBeNull();
+    await addReview(
+      ctxOf.manager!,
+      {
+        establishmentId: est1,
+        source: "google",
+        reviewedOn: TODAY,
+        rating: 3,
+        author: "Lou",
+        text: "Correct, sans plus.",
+      },
+      TODAY,
+    );
+    expect(await bell(u.director!, "avis_alerte")).toHaveLength(before + 1);
+    expect(await bell(u.manager!, "avis_alerte")).toHaveLength(0);
+  });
+});
+
 describe("transmission 2 ★", () => {
   it("responsable désigné : avis attribué et prévenu ; sinon les gérants ; avis ancien : règle notée seulement", async () => {
     await saveReputationPolicy(A.ctx, { establishmentId: est1, escalateTo: u.resp });

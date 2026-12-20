@@ -13,8 +13,10 @@ export default async function FacebookLayout({ children }: { children: ReactNode
           { href: "/facebook", label: "Publications", exact: true },
           { href: "/facebook/programmer", label: "Programmer" },
           { href: "/facebook/photos", label: "Mes photos" },
+          { href: "/facebook/commentaires", label: "Commentaires" },
           { href: "/reseaux-sociaux/statistiques", label: "Statistiques" },
           { href: "/facebook/page", label: "Ma page" },
+          { href: "/facebook/avis", label: "Avis" },
         ]}
       />
       {children}

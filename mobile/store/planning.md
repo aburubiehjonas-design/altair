@@ -24,4 +24,4 @@ ALTAIR - PLANNING organise les horaires de votre équipe.
 • Chaque salarié voit seulement son planning, ses absences et ses documents (contrat, fiches de paie)
 • Gérants de groupe : passez d'un restaurant à l'autre avec le bouton « Restaurant »
 
-ALTAIR est gratuit, sans achat ni abonnement. Connectez-vous avec le compte ALTAIR de votre restaurant.
+Connectez-vous avec le compte ALTAIR de votre restaurant.

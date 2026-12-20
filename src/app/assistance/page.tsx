@@ -62,7 +62,7 @@ export default function AssistancePage() {
             </li>
           ))}
         </ul>
-        <p>Toutes sont gratuites, sans achat intégré ni publicité. Elles fonctionnent sur iPhone, iPad et Android.</p>
+        <p>Sans achat intégré ni publicité. Elles fonctionnent sur iPhone, iPad et Android.</p>
         {/* Audit 60 métiers A-27 (v0.552) : nom du compte développeur affiché par les stores. */}
         <p data-store-publisher>
           Sur l&apos;App Store et Google Play, l&apos;éditeur affiché est « KLENCIO » et le vendeur AJM : c&apos;est le

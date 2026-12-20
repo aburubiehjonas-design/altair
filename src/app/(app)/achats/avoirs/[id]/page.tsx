@@ -44,7 +44,7 @@ export default async function CreditRequestPage({
   const { ok } = await searchParams;
   const data = await getCreditRequest(s.ctx, id);
   if (!data) notFound();
-  const { req: r, supplier, lines, order, invoice, receipts, remainingHt, gap } = data;
+  const { req: r, supplier, lines, order, invoice, receipts, remainingHt, gap, pennylaneCredits } = data;
   const status = r.status as CreditStatus;
   const canManage = hasPermission(s.ctx, "purchases.manage");
   const canApprove = hasPermission(s.ctx, "purchases.approve");
@@ -304,7 +304,12 @@ export default async function CreditRequestPage({
                         </Link>
                       </span>
                     ))}
-                    . Vérifiez qu&apos;il n&apos;est pas compté deux fois.
+                    . Total noté pour cet avoir :{" "}
+                    <span className="num font-medium">
+                      {formatEUR(x.amountHt.add(Money.sum(x.alsoOn.map((o) => o.amountHt))))} HT
+                    </span>
+                    . S&apos;il couvre plusieurs demandes, notez sur chacune sa part : le total ne doit pas dépasser le
+                    montant de l&apos;avoir.
                   </span>
                 ))}
               </Alert>
@@ -328,6 +333,25 @@ export default async function CreditRequestPage({
                   </form>
                 )}
                 <div className="border-t border-border pt-3">
+                  {pennylaneCredits.length > 0 && (
+                    <div className="mb-3 space-y-2" data-pennylane-credits>
+                      <p className="font-medium">Trouvé dans Pennylane</p>
+                      {pennylaneCredits.map((c) => (
+                        <div key={c.recordId} className="rounded-md border border-border p-2">
+                          <p className="mb-1 text-xs text-muted">
+                            Avoir n° {c.number} du {day(c.date)} · {formatEUR(Money.of(c.amountTtc))} TTC
+                            {c.amountHt === null && " · montant HT à saisir"}
+                          </p>
+                          <CreditReceiptForm
+                            id={id}
+                            remaining={remainingHt.toFixed()}
+                            minDate={r.requestDate}
+                            prefill={{ key: c.recordId, number: c.number, date: c.date, amountHt: c.amountHt }}
+                          />
+                        </div>
+                      ))}
+                    </div>
+                  )}
                   <p className="mb-2 font-medium">Avoir reçu du fournisseur ?</p>
                   <CreditReceiptForm id={id} remaining={remainingHt.toFixed()} minDate={r.requestDate} />
                   {central && (

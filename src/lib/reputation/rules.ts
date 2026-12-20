@@ -949,6 +949,38 @@ export function themeStats(reviews: { rating: number; text: string | null }[]) {
   return { analysed: withText.length, themes: rows };
 }
 
+/**
+ * Évolution par thème (v0.698, Marketing lot 3) : avis négatifs (1-2 ★) et positifs (4-5 ★) des 90 derniers jours
+ * comparés aux 90 jours d'avant. `trend` : « hausse » si les critiques augmentent d'au moins 2, « baisse » si elles
+ * diminuent d'au moins 2, sinon « stable ». Thèmes cités sur aucune des deux périodes exclus.
+ */
+export function themeTrend(
+  reviews: readonly { rating: number; text: string | null; reviewedOn: string }[],
+  today: string,
+) {
+  const from = addDays(today, -89),
+    prevFrom = addDays(today, -179);
+  const inP = (r: { reviewedOn: string }, a: string, b: string) => r.reviewedOn >= a && r.reviewedOn <= b;
+  const tagged = reviews.filter((r) => r.text?.trim()).map((r) => ({ ...r, t: themesOf(r.text) }));
+  return REVIEW_THEMES.map((th) => {
+    const hits = tagged.filter((r) => r.t.includes(th.code));
+    const now = hits.filter((r) => inP(r, from, today)),
+      before = hits.filter((r) => inP(r, prevFrom, addDays(from, -1)));
+    const neg = now.filter((r) => r.rating <= 2).length,
+      negBefore = before.filter((r) => r.rating <= 2).length;
+    const trend: "hausse" | "baisse" | "stable" =
+      neg - negBefore >= 2 ? "hausse" : negBefore - neg >= 2 ? "baisse" : "stable";
+    return {
+      code: th.code as ReviewTheme,
+      negative: neg,
+      negativeBefore: negBefore,
+      positive: now.filter((r) => r.rating >= 4).length,
+      positiveBefore: before.filter((r) => r.rating >= 4).length,
+      trend,
+    };
+  }).filter((x) => x.negative + x.negativeBefore + x.positive + x.positiveBefore > 0);
+}
+
 /** Périodes de l'analyse : 90 derniers jours, 12 derniers mois (alignés sur la courbe mensuelle), année en cours. */
 export const REPUTATION_PERIODS = [
   { code: "90j", label: "90 derniers jours" },

@@ -29,6 +29,7 @@ import {
   sourceLabel,
   themeStats,
   themesOf,
+  themeTrend,
   type Level,
   type ReplyAction,
   type ReputationPeriodCode,
@@ -42,6 +43,7 @@ import {
   ratingFigure,
   type FigureOpts,
 } from "@/lib/reports/closing";
+import { sensitiveTopics } from "@/lib/reputation/reply-safety";
 import { writeAudit } from "@/lib/services/core/audit";
 import { replyKeywords } from "@/lib/services/marketing/reply-keywords";
 import { notify } from "@/lib/services/core/feedback";
@@ -204,7 +206,20 @@ export async function applyReviewRules(
   const recent = rows.filter((r) => r.reviewedOn >= since && r.reviewedOn <= today);
   const toAlert = recent.filter((r) => out.actions.get(r.id) === "alerte");
   const toPass = recent.filter((r) => out.actions.get(r.id) === "transmettre");
-  if (!toAlert.length && !toPass.length) return out;
+  // Sujet sensible (v0.698) : un avis 1 à 3 ★ qui parle d'hygiène, d'intoxication, d'allergie, de facturation… alerte
+  // tout de suite, même si la règle de sa note ne le prévoit pas.
+  const lowIds = recent.filter((r) => r.rating <= 3 && out.actions.get(r.id) !== "alerte").map((r) => r.id);
+  const sensitive = lowIds.length
+    ? (
+        await tx
+          .select({ id: V.id, text: V.text })
+          .from(V)
+          .where(and(eq(V.organizationId, ctx.organizationId), inArray(V.id, lowIds), isNull(V.alertedAt)))
+      )
+        .map((x) => ({ id: x.id, topics: sensitiveTopics(x.text).map((t) => t.label) }))
+        .filter((x) => x.topics.length)
+    : [];
+  if (!toAlert.length && !toPass.length && !sensitive.length) return out;
   const [est] = await tx
     .select({ name: schema.establishments.name })
     .from(schema.establishments)
@@ -291,6 +306,45 @@ export async function applyReviewRules(
           if (sent) out.emailed++;
         }
       }
+    }
+  }
+
+  if (sensitive.length) {
+    const marked = await tx
+      .update(V)
+      .set({ alertedAt: new Date() })
+      .where(
+        and(
+          inArray(
+            V.id,
+            sensitive.map((x) => x.id),
+          ),
+          isNull(V.alertedAt),
+        ),
+      )
+      .returning({ id: V.id });
+    const hit = sensitive.filter((x) => marked.some((m) => m.id === x.id));
+    if (hit.length) {
+      const people = (await reviewRecipients(tx, ctx.organizationId, establishmentId, ALERT_ROLES)).filter(
+        (p) => p.id !== actorId,
+      );
+      const topics = [...new Set(hit.flatMap((x) => x.topics))];
+      await notify(
+        tx,
+        ctx.organizationId,
+        people.map((p) => p.id),
+        {
+          kind: "avis_alerte",
+          title:
+            hit.length === 1
+              ? `Avis sensible (${topics.join(", ")}) : ${estName}`
+              : `${hit.length} avis sensibles : ${estName}`,
+          body: `Sujet repéré dans le texte : ${topics.join(", ")}. Aucune réponse automatique n'est publiée : à lire et traiter vous-même.`,
+          href: hit.length === 1 ? `/reputation/${hit[0]!.id}` : listHref,
+        },
+      );
+      out.alerted += hit.length;
+      out.notified += people.length;
     }
   }
 
@@ -528,7 +582,8 @@ export async function listReviews(
   assertPermission(ctx, "reviews.view");
   const ests = await resolveEstablishmentScope(ctx, opts.selection, dbx);
   const isDemo = await orgIsDemo(ctx.organizationId, dbx);
-  if (!ests.length) return { rows: [], total: 0, stats: reviewStats([], today), themes: themeStats([]), isDemo };
+  if (!ests.length)
+    return { rows: [], total: 0, stats: reviewStats([], today), themes: themeStats([]), themeTrend: [], isDemo };
   const scope = and(eq(V.organizationId, ctx.organizationId), inArray(V.establishmentId, ests));
   const yearAgo = new Date(Date.parse(`${today}T12:00:00Z`) - 365 * 86_400_000).toISOString().slice(0, 10);
   const [light, yearTexts] = await Promise.all([
@@ -537,7 +592,7 @@ export async function listReviews(
       .from(V)
       .where(scope),
     dbx
-      .select({ rating: V.rating, text: V.text })
+      .select({ rating: V.rating, text: V.text, reviewedOn: V.reviewedOn })
       .from(V)
       .where(and(scope, sql`${V.reviewedOn} > ${yearAgo}`)),
   ]);
@@ -585,7 +640,7 @@ export async function listReviews(
     rows = enrich(list);
     total = count?.n ?? 0;
   }
-  return { rows, total, stats, themes: themeStats(yearTexts), isDemo };
+  return { rows, total, stats, themes: themeStats(yearTexts), themeTrend: themeTrend(yearTexts, today), isDemo };
 }
 
 export async function getReview(ctx: AccessContext, id: string, dbx: DB = defaultDb) {

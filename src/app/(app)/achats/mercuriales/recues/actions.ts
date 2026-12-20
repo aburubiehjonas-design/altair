@@ -1,0 +1,78 @@
+"use server";
+import { revalidatePath } from "next/cache";
+import { requirePage } from "@/lib/auth/session";
+import { PermissionDeniedError } from "@/lib/auth/permissions";
+import type { FormState } from "@/components/ui/action-form";
+import {
+  PriceListInboxError,
+  applyPendingPriceLines,
+  createEstablishmentPriceListInbox,
+  disableEstablishmentPriceListInbox,
+  dismissPendingPriceLines,
+} from "@/lib/services/purchasing/price-list-inbox";
+import { PriceImportError } from "@/lib/services/purchasing/price-import";
+import { DomainError } from "@/lib/errors";
+
+const str = (f: FormData, k: string) => String(f.get(k) ?? "");
+function fail(e: unknown): FormState {
+  if (e instanceof PermissionDeniedError) return { status: "error", message: "Accès refusé." };
+  if (e instanceof PriceListInboxError || e instanceof PriceImportError || e instanceof DomainError)
+    return { status: "error", message: e.message };
+  console.error("[mercuriales reçues]", e);
+  return { status: "error", message: "Erreur technique : rien n'a été modifié." };
+}
+const refresh = () => {
+  revalidatePath("/achats", "layout");
+  revalidatePath("/stocks/produits", "layout");
+};
+
+export async function createInboxAction(_p: FormState, f: FormData): Promise<FormState> {
+  const s = await requirePage("stock.manage");
+  try {
+    await createEstablishmentPriceListInbox(s.ctx, str(f, "establishmentId"));
+  } catch (e) {
+    return fail(e);
+  }
+  refresh();
+  return { status: "success", message: "Adresse créée : donnez-la à vos fournisseurs." };
+}
+
+export async function disableInboxAction(_p: FormState, f: FormData): Promise<FormState> {
+  const s = await requirePage("stock.manage");
+  try {
+    await disableEstablishmentPriceListInbox(s.ctx, str(f, "establishmentId"));
+  } catch (e) {
+    return fail(e);
+  }
+  refresh();
+  return { status: "success", message: "Adresse désactivée." };
+}
+
+export async function applyPendingAction(_p: FormState, f: FormData): Promise<FormState> {
+  const s = await requirePage("stock.manage");
+  const lines = f
+    .getAll("line")
+    .map((v) => Number(v))
+    .filter((n) => Number.isInteger(n));
+  try {
+    const r = await applyPendingPriceLines(s.ctx, str(f, "resultId"), lines);
+    refresh();
+    return {
+      status: "success",
+      message: `${r.applied} prix appliqué${r.applied > 1 ? "s" : ""}${r.left ? `, ${r.left} ligne(s) encore à vérifier` : ""}.`,
+    };
+  } catch (e) {
+    return fail(e);
+  }
+}
+
+export async function dismissPendingAction(_p: FormState, f: FormData): Promise<FormState> {
+  const s = await requirePage("stock.manage");
+  try {
+    await dismissPendingPriceLines(s.ctx, str(f, "resultId"));
+  } catch (e) {
+    return fail(e);
+  }
+  refresh();
+  return { status: "success", message: "Lignes laissées de côté : aucun prix changé." };
+}

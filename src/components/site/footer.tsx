@@ -16,7 +16,7 @@ export function SiteFooter({ signupOpen }: { signupOpen: boolean }) {
         PAGES.securite,
         PAGES.faq,
         { href: "/login", label: "Connexion" },
-        ...(signupOpen ? [{ href: "/inscription", label: "Inscription gratuite" }] : []),
+        ...(signupOpen ? [{ href: "/inscription", label: "Inscription" }] : []),
         { href: "/mentions-legales", label: "Mentions légales" },
         { href: "/cgu", label: "Conditions d'utilisation" },
         { href: "/confidentialite", label: "Confidentialité" },
@@ -32,7 +32,7 @@ export function SiteFooter({ signupOpen }: { signupOpen: boolean }) {
             <AltairWordmark />
           </Link>
           <p className="mt-5 max-w-xs font-display text-xl font-semibold leading-snug text-white">
-            Un seul écosystème. Une seule interface. Zéro abonnement.
+            Un seul écosystème. Une seule interface. Zéro papier.
           </p>
           <p className="mt-4 max-w-sm text-sm leading-relaxed text-white/60" data-brand-origin>
             {ALTAIR_ORIGIN}

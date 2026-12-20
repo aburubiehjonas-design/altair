@@ -65,12 +65,14 @@ import {
   publishInstagram,
   publishInstagramReel,
   readPageInfo,
+  readPageRatings,
   updatePageInfo,
   verifyPage,
   type MetaConnection,
   type MetaFetcher,
   type MetaPage,
   type PageHours,
+  type PageRecommendation,
 } from "@/lib/social/meta";
 import { photoSubject } from "@/lib/google-posts/rules";
 import { DAYS, DAY_LABELS, type Day, type WeekHours } from "@/lib/google/fiche-edit";
@@ -705,6 +707,21 @@ async function requireConnection(ctx: AccessContext, establishmentId: string, db
   if (!conn) throw new SocialError("Reliez d'abord Facebook et Instagram (onglet Connexion).");
   return conn;
 }
+/**
+ * Connexion Meta active de l'établissement pour les commentaires et la comparaison (v0.699,
+ * `social-engagement.ts`) : jeton de la page et nom du compte Instagram relié. null = rien de relié.
+ */
+export async function engagementConnection(
+  organizationId: string,
+  establishmentId: string,
+  dbx: DB,
+  fetcher?: MetaFetcher,
+): Promise<{ conn: MetaConnection; igUsername: string | null } | null> {
+  const conn = await activeConnection(organizationId, establishmentId, dbx, fetcher);
+  if (!conn) return null;
+  const row = await metaRow(organizationId, establishmentId, dbx);
+  return { conn, igUsername: (row?.publicConfig as MetaConfig | undefined)?.igUsername ?? null };
+}
 const metaMessage = (e: unknown) => {
   if (e instanceof MetaError) return new SocialError(e.message);
   return e;
@@ -747,6 +764,37 @@ export async function getFacebookPage(
     return await readPageInfo(conn, fetcher);
   } catch (err) {
     throw metaMessage(err);
+  }
+}
+
+/**
+ * Avis Facebook (v0.698, Marketing lot 3) : recommandations de la page reliée lues en direct, sans enregistrement ni
+ * réponse automatique. null = page non reliée. Une permission manquante (connexion faite avant la v0.698) donne un
+ * message « reliez de nouveau la page ».
+ */
+export async function getFacebookRecommendations(
+  ctx: AccessContext,
+  establishmentId: string,
+  dbx: DB = defaultDb,
+  fetcher?: MetaFetcher,
+) {
+  assertPermission(ctx, "reviews.view");
+  const e = await requireEstablishment(ctx, establishmentId, dbx);
+  const conn = await activeConnection(ctx.organizationId, e.id, dbx);
+  if (!conn) return null;
+  try {
+    const items = await readPageRatings(conn, fetcher);
+    return { items, error: null as string | null, pageId: conn.pageId };
+  } catch (err) {
+    if (!(err instanceof MetaError)) throw err;
+    const missing = /Permission Meta manquante/.test(err.message);
+    return {
+      items: [] as PageRecommendation[],
+      error: missing
+        ? "Facebook n'a pas encore autorisé la lecture des avis : reliez de nouveau la page dans Réglages › Connexions et acceptez « avis de la page »."
+        : err.message,
+      pageId: conn.pageId,
+    };
   }
 }
 
