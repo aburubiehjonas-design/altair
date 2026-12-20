@@ -2,7 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
-- [x] v0.685 Inscription confirmée par e-mail (demande de Jonas du 20/12, annule ADR-212) : compte en attente, lien par la boîte ALTAIR, connexion refusée avant confirmation, connexion directe après le lien (restes K-687). Attend la validation de Jonas.
+- [x] v0.685 Inscription confirmée par e-mail (demande de Jonas du 20/12, annule ADR-212) : compte en attente, lien par la boîte ALTAIR, connexion refusée avant confirmation, connexion directe après le lien (restes K-688). Attend la validation de Jonas.
 - [x] Audit complet des bugs du 20/12 (v0.677) : 3 568 pages, 1 214 envois de formulaires, 7 485 adresses piégées, cloisonnement gérant ; refus en erreur 500, dates UTC, dates impossibles, montants mal saisis corrigés ; robots dans `scripts/audit-bugs/` (restes K-686).
 - [x] v0.675 Achats, audit extrême du 20/12 lot 1 : avoirs partiels, avoir reçu noté par le restaurant, doublons d'avoir, numéro client figé sur le bon (attend la validation de Jonas).
 - [x] v0.678 Achats, audit extrême du 20/12 lot 2 « Prix justes » : tolérance d'écart de prix, envoi bloqué sans numéro client (option), nature et motif des prix, doublons de facture ; supprimer un produit (archivé, historique gardé) et unité sachet (demandes de Jonas du 20/12).
