@@ -311,7 +311,7 @@ export interface PennylaneCreditCandidate {
  * Avoirs du fournisseur trouvés dans Pennylane (audit Achats du 20/12/2026, lot 3) : factures fournisseurs de montant
  * négatif de l'établissement, au nom proche du fournisseur, datées du jour de la demande ou après (un avoir ne précède pas sa demande), dont le numéro
  * n'est noté sur aucune demande de ce fournisseur. Simple proposition : la personne choisit et confirme le montant.
- * Hypothèse documentée (K-686) : Pennylane renvoie un avoir fournisseur comme une facture de montant négatif.
+ * Hypothèse documentée (K-688) : Pennylane renvoie un avoir fournisseur comme une facture de montant négatif.
  */
 export async function pennylaneCreditCandidatesUnchecked(
   organizationId: string,
