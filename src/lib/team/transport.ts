@@ -537,13 +537,6 @@ export function holderMatches(holder: string | undefined, firstName: string, las
   return h.includes(n(firstName)) && h.includes(n(lastName));
 }
 
-/** Mois couverts d'un titre (pour « mois justifiés / mois manquants »). */
-export function coveredMonths(p: TransportPass): string[] {
-  const out: string[] = [];
-  for (let m = p.coverStart.slice(0, 7); m <= p.coverEnd.slice(0, 7); m = addMonths(m, 1)) out.push(m);
-  return out;
-}
-
 /**
  * État d'envoi : la colonne Transport envoyée à la comptable contient-elle le texte calculé aujourd'hui ? (La colonne peut
  * aussi contenir d'anciennes indemnités saisies, d'où « contient ».) Rien de calculé et rien d'envoyé : null.

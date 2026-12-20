@@ -27,7 +27,6 @@ import {
   monthLast,
   monthName,
   passKindLabel,
-  passKindPeriod,
   payrollText,
   validatePassInput,
   type EmployeeMonthState,
@@ -730,4 +729,3 @@ export async function transportForPayroll(
 const frRange = (a: string, b: string) =>
   `${a.slice(8, 10)}/${a.slice(5, 7)}/${a.slice(0, 4)} au ${b.slice(8, 10)}/${b.slice(5, 7)}/${b.slice(0, 4)}`;
 
-export { passKindPeriod };
