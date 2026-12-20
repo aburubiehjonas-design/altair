@@ -47,7 +47,7 @@ Le seed affiche une seule fois le mot de passe des comptes de démonstration (ou
 | `pnpm build` | build de production (`.next/standalone`) |
 | `pnpm test:coverage` | mêmes tests avec la couverture (`coverage/`) |
 | `pnpm test:e2e` | parcours de bout en bout sur un serveur lancé (`DEMO_PASSWORD=…`) ; un module : `E2E_ONLY=06-haccp` |
-| `pnpm db:generate` | nouvelle migration après une modification de `src/lib/db/schema.ts` |
+| `pnpm db:generate` | nouvelle migration après une modification de `src/lib/db/schema/<domaine>.ts` |
 | `pnpm code:map` | carte du code (`code-map.json`) affichée dans Admin ALTAIR › Développeurs |
 
 La CI (`.github/workflows/ci.yml`) lance tout cela à chaque pull request ; une fusion sur `main` construit l'image et

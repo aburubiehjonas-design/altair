@@ -43,7 +43,7 @@ const DOMAINE = new Map(Object.entries(DOMAINES).flatMap(([d, noms]) => noms.spl
 
 /** Fichiers à réécrire : code, tests, scripts et documentation suivis par git. Le schéma de la base appartient à son propre
  * chantier ; l'historique (CHANGELOG, DECISIONS, KNOWN_ISSUES) garde les chemins de l'époque. */
-const EXCLUS = new Set(["src/lib/db/schema.ts", "CHANGELOG.md", "DECISIONS.md", "KNOWN_ISSUES.md"]);
+const EXCLUS = new Set(["CHANGELOG.md", "DECISIONS.md", "KNOWN_ISSUES.md"]);
 const fichiers = () =>
   execFileSync("git", ["ls-files"], { encoding: "utf8" })
     .split("\n")

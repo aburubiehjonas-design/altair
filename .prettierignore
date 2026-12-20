@@ -7,8 +7,6 @@
 *.html
 *.sql
 drizzle/
-# Schéma de la base : appartient au chantier « Base de données », qui le formatera lui-même.
-src/lib/db/schema.ts
 public/
 mobile/build/
 mobile/**/android/

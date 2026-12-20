@@ -52,7 +52,7 @@ Source applicative : table `regulatory_obligations` (référentiel global de la 
 | SOC-DPAE | social | Déclaration préalable à l'embauche (DPAE) | à documenter | ALTAIR_MASTER_PLAN.md §15.3 l.719 et l.753 | à documenter | non vérifiée | à valider par un professionnel | non | {"requires": ["employees"]} ; contrôle RH `dpae` |
 | SOC-DUERP | social | Document unique d'évaluation des risques (DUERP) | à documenter | ALTAIR_MASTER_PLAN.md §15.4 l.771 | à documenter | non vérifiée | à valider par un professionnel | non | {"requires": ["employees"]} |
 | SOC-MINEURS | social | Emploi de salariés mineurs | à documenter | ALTAIR_MASTER_PLAN.md §15.4 l.770 | à documenter | non vérifiée | à valider par un professionnel | non | {"requires": ["minors"]} |
-| SOC-VISITE-INFO-PREVENTION | social | Suivi médical (visite d'information et de prévention) | à documenter | ALTAIR_MASTER_PLAN.md §15.4 l.774 ; src/lib/db/schema.ts (employees.medical_visit_date) | à documenter | non vérifiée | à valider par un professionnel | non | {"requires": ["employees"]} ; contrôle RH `medical_visit` |
+| SOC-VISITE-INFO-PREVENTION | social | Suivi médical (visite d'information et de prévention) | à documenter | ALTAIR_MASTER_PLAN.md §15.4 l.774 ; src/lib/db/schema/rh.ts (employees.medical_visit_date) | à documenter | non vérifiée | à valider par un professionnel | non | {"requires": ["employees"]} ; contrôle RH `medical_visit` |
 
 ## Historique
 

@@ -1944,8 +1944,15 @@
     {
       "idx": 277,
       "version": "7",
-      "when": 1797770109352,
-      "tag": "0279_achats_avoirs_partiels",
+      "when": 1797711931032,
+      "tag": "0279_base_rangee_codes",
+      "breakpoints": true
+    },
+    {
+      "idx": 278,
+      "version": "7",
+      "when": 1797772666150,
+      "tag": "0280_achats_avoirs_partiels",
       "breakpoints": true
     }
   ]

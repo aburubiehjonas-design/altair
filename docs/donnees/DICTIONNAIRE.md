@@ -2,10 +2,10 @@
 
 Fichier généré par `pnpm db:dictionnaire` (scripts/dictionnaire-donnees.ts) depuis une base migrée : ne pas le modifier
 à la main. Un test échoue s'il n'est plus à jour. Le rôle de chaque table vient du commentaire qui la précède dans
-`src/lib/db/schema.ts`. Colonnes « personnel » et « secret » : même classement qu'Admin ALTAIR › Base de données
+`src/lib/db/schema/`. Colonnes « personnel » et « secret » : même classement qu'Admin ALTAIR › Base de données
 (jamais affichées en clair).
 
-306 tables, 4077 colonnes, 1101 clés étrangères, 1393 index, 567 contrôles, 146 déclencheurs.
+306 tables, 4077 colonnes, 1101 clés étrangères, 1393 index, 571 contrôles, 146 déclencheurs.
 
 | Domaine | Tables | Schéma des relations |
 |---|---|---|
@@ -74,7 +74,7 @@ Contrôles : `account_invites_purpose_ck` `CHECK ((purpose = ANY (ARRAY['invite'
 
 ### audit_chain_checks
 
-Rôle non décrit dans schema.ts.
+Rôle non décrit dans le schéma.
 
 | Colonne | Type | Vide permis | Défaut | Classe |
 |---|---|---|---|---|
@@ -144,6 +144,8 @@ Tentatives de connexion par adresse IP (limitation de débit).
 | `created_at` | timestamptz | non | `now()` |  |
 
 Index : `auth_throttle_ip_idx` `btree (ip, kind, created_at)` ; `auth_throttle_pkey` (clé primaire) `btree (id)`.
+
+Contrôles : `auth_throttle_kind_ck` `CHECK ((kind ~ '^\S{1,80}$'::text))`.
 
 <a id="t-clock_pins"></a>
 
@@ -418,7 +420,7 @@ Déclencheurs : `sensitive_views_append_only`, `sensitive_views_no_truncate`.
 
 ### sessions
 
-Rôle non décrit dans schema.ts.
+Rôle non décrit dans le schéma.
 
 | Colonne | Type | Vide permis | Défaut | Classe |
 |---|---|---|---|---|
@@ -473,7 +475,7 @@ Contrôles : `tablet_devices_mode_ck` `CHECK ((mode = ANY (ARRAY['pointeuse'::te
 
 ### users
 
-Rôle non décrit dans schema.ts.
+Rôle non décrit dans le schéma.
 
 | Colonne | Type | Vide permis | Défaut | Classe |
 |---|---|---|---|---|
@@ -558,7 +560,7 @@ Contrôles : `client_measures_message_ck` `CHECK (((message IS NULL) OR (length(
 
 ### companies
 
-Rôle non décrit dans schema.ts.
+Rôle non décrit dans le schéma.
 
 | Colonne | Type | Vide permis | Défaut | Classe |
 |---|---|---|---|---|
@@ -655,7 +657,7 @@ Contrôles : `establishment_fee_rules_basis_ck` `CHECK ((basis = ANY (ARRAY['ttc
 
 ### establishment_group_establishments
 
-Rôle non décrit dans schema.ts.
+Rôle non décrit dans le schéma.
 
 | Colonne | Type | Vide permis | Défaut | Classe |
 |---|---|---|---|---|
@@ -671,7 +673,7 @@ Index : `establishment_group_establishments_est_idx` `btree (establishment_id)` 
 
 ### establishment_group_managers
 
-Rôle non décrit dans schema.ts.
+Rôle non décrit dans le schéma.
 
 | Colonne | Type | Vide permis | Défaut | Classe |
 |---|---|---|---|---|
@@ -740,7 +742,7 @@ Contrôles : `establishment_regulatory_profiles_counts_ck` `CHECK ((((seating_ca
 
 ### establishments
 
-Rôle non décrit dans schema.ts.
+Rôle non décrit dans le schéma.
 
 | Colonne | Type | Vide permis | Défaut | Classe |
 |---|---|---|---|---|
@@ -814,7 +816,7 @@ Contrôles : `intercompany_flows_amount_ck` `CHECK (((amount_ht > (0)::numeric) 
 
 ### membership_establishments
 
-Rôle non décrit dans schema.ts.
+Rôle non décrit dans le schéma.
 
 | Colonne | Type | Vide permis | Défaut | Classe |
 |---|---|---|---|---|
@@ -830,7 +832,7 @@ Index : `membership_establishments_establishment_id_fk_idx` `btree (establishmen
 
 ### memberships
 
-Rôle non décrit dans schema.ts.
+Rôle non décrit dans le schéma.
 
 | Colonne | Type | Vide permis | Défaut | Classe |
 |---|---|---|---|---|
@@ -946,11 +948,13 @@ Clés étrangères : `organization_id` → organizations(id), suppression en cas
 
 Index : `notifications_pkey` (clé primaire) `btree (id)` ; `notifications_user_id_fkx` `btree (user_id)` ; `notifications_user_idx` `btree (organization_id, user_id, read_at, created_at)`.
 
+Contrôles : `notifications_kind_ck` `CHECK ((kind ~ '^\S{1,80}$'::text))`.
+
 <a id="t-organizations"></a>
 
 ### organizations
 
-Rôle non décrit dans schema.ts.
+Rôle non décrit dans le schéma.
 
 | Colonne | Type | Vide permis | Défaut | Classe |
 |---|---|---|---|---|
@@ -2223,7 +2227,7 @@ Clés étrangères : `created_by` → users(id), suppression aucune action ; `em
 
 Index : `signature_requests_created_by_fkx` `btree (created_by)` ; `signature_requests_emp_idx` `btree (employee_id)` ; `signature_requests_establishment_id_fk_idx` `btree (establishment_id)` ; `signature_requests_file_id_fk_idx` `btree (file_id)` ; `signature_requests_organization_id_fk_idx` `btree (organization_id)` ; `signature_requests_pkey` (clé primaire) `btree (id)` ; `signature_requests_token_uq` (unique) `btree (token_hash)`.
 
-Contrôles : `signature_requests_status_ck` `CHECK ((status = ANY (ARRAY['en_attente'::text, 'signe'::text, 'refuse'::text, 'annule'::text])))`.
+Contrôles : `signature_requests_kind_ck` `CHECK ((kind ~ '^\S{1,80}$'::text))` ; `signature_requests_status_ck` `CHECK ((status = ANY (ARRAY['en_attente'::text, 'signe'::text, 'refuse'::text, 'annule'::text])))`.
 
 <a id="t-skills"></a>
 
@@ -2509,7 +2513,7 @@ Déclencheurs : `cleaning_records_cancel_only`, `cleaning_records_no_delete`, `c
 
 ### cleaning_tasks
 
-Rôle non décrit dans schema.ts.
+Rôle non décrit dans le schéma.
 
 | Colonne | Type | Vide permis | Défaut | Classe |
 |---|---|---|---|---|
@@ -3150,7 +3154,7 @@ Déclencheurs : `lab_contracts_normalize_contacts`.
 
 ### lab_documents
 
-Rôle non décrit dans schema.ts.
+Rôle non décrit dans le schéma.
 
 | Colonne | Type | Vide permis | Défaut | Classe |
 |---|---|---|---|---|
@@ -3181,7 +3185,7 @@ Déclencheurs : `lab_documents_guard`, `lab_documents_no_truncate`.
 
 ### lab_visits
 
-Rôle non décrit dans schema.ts.
+Rôle non décrit dans le schéma.
 
 | Colonne | Type | Vide permis | Défaut | Classe |
 |---|---|---|---|---|
@@ -3682,7 +3686,7 @@ Déclencheurs : `product_temperatures_guard`, `product_temperatures_no_delete`, 
 
 ### reception_control_lines
 
-Rôle non décrit dans schema.ts.
+Rôle non décrit dans le schéma.
 
 | Colonne | Type | Vide permis | Défaut | Classe |
 |---|---|---|---|---|
@@ -3881,7 +3885,7 @@ Déclencheurs : `task_completions_cancel_only`, `task_completions_no_delete`, `t
 
 ### task_definitions
 
-Rôle non décrit dans schema.ts.
+Rôle non décrit dans le schéma.
 
 | Colonne | Type | Vide permis | Défaut | Classe |
 |---|---|---|---|---|
@@ -4171,7 +4175,7 @@ Contrôles : `catalog_price_changes_price_ck` `CHECK (((new_price_ht >= (0)::num
 
 ### credit_request_lines
 
-Rôle non décrit dans schema.ts.
+Rôle non décrit dans le schéma.
 
 | Colonne | Type | Vide permis | Défaut | Classe |
 |---|---|---|---|---|
@@ -4372,7 +4376,7 @@ Déclencheurs : `inventories_frozen`, `inventories_no_delete_validated`, `invent
 
 ### inventory_lines
 
-Rôle non décrit dans schema.ts.
+Rôle non décrit dans le schéma.
 
 | Colonne | Type | Vide permis | Défaut | Classe |
 |---|---|---|---|---|
@@ -4441,7 +4445,7 @@ Contrôles : `item_stock_settings_ck` `CHECK ((((min_stock IS NULL) OR (min_stoc
 
 ### order_template_lines
 
-Rôle non décrit dans schema.ts.
+Rôle non décrit dans le schéma.
 
 | Colonne | Type | Vide permis | Défaut | Classe |
 |---|---|---|---|---|
@@ -4946,7 +4950,7 @@ Contrôles : `purchase_families_image_ck` `CHECK ((((image IS NULL) AND (image_m
 
 ### purchase_invoice_lines
 
-Rôle non décrit dans schema.ts.
+Rôle non décrit dans le schéma.
 
 | Colonne | Type | Vide permis | Défaut | Classe |
 |---|---|---|---|---|
@@ -4976,7 +4980,7 @@ Déclencheurs : `purchase_invoice_lines_no_truncate`, `purchase_lines_immutable`
 
 ### purchase_invoices
 
-Rôle non décrit dans schema.ts.
+Rôle non décrit dans le schéma.
 
 | Colonne | Type | Vide permis | Défaut | Classe |
 |---|---|---|---|---|
@@ -5015,7 +5019,7 @@ Déclencheurs : `purchase_invoice_amounts_immutable`, `purchase_invoices_no_trun
 
 ### purchase_items
 
-Rôle non décrit dans schema.ts.
+Rôle non décrit dans le schéma.
 
 | Colonne | Type | Vide permis | Défaut | Classe |
 |---|---|---|---|---|
@@ -5083,7 +5087,7 @@ Contrôles : `purchase_order_groups_status_ck` `CHECK ((status = ANY (ARRAY['dra
 
 ### purchase_order_lines
 
-Rôle non décrit dans schema.ts.
+Rôle non décrit dans le schéma.
 
 | Colonne | Type | Vide permis | Défaut | Classe |
 |---|---|---|---|---|
@@ -5218,7 +5222,7 @@ Index : `recipe_categories_key_uq` (unique) `btree (organization_id, key) WHERE 
 
 ### recipe_lines
 
-Rôle non décrit dans schema.ts.
+Rôle non décrit dans le schéma.
 
 | Colonne | Type | Vide permis | Défaut | Classe |
 |---|---|---|---|---|
@@ -5638,7 +5642,7 @@ Contrôles : `supplier_payment_notices_source_ck` `CHECK ((source = ANY (ARRAY['
 
 ### suppliers
 
-Rôle non décrit dans schema.ts.
+Rôle non décrit dans le schéma.
 
 | Colonne | Type | Vide permis | Défaut | Classe |
 |---|---|---|---|---|
@@ -5967,7 +5971,7 @@ Index : `context_sources_pkey` (clé primaire) `btree (source)`.
 
 ### expense_entries
 
-Rôle non décrit dans schema.ts.
+Rôle non décrit dans le schéma.
 
 | Colonne | Type | Vide permis | Défaut | Classe |
 |---|---|---|---|---|
@@ -6156,7 +6160,7 @@ Index : `pennylane_category_mappings_pkey` (clé primaire) `btree (id)` ; `penny
 
 ### pennylane_category_spreads
 
-Rôle non décrit dans schema.ts.
+Rôle non décrit dans le schéma.
 
 | Colonne | Type | Vide permis | Défaut | Classe |
 |---|---|---|---|---|
@@ -6361,7 +6365,7 @@ Contrôles : `sales_challenges_metric_ck` `CHECK ((metric = ANY (ARRAY['quantite
 
 ### sales_entries
 
-Rôle non décrit dans schema.ts.
+Rôle non décrit dans le schéma.
 
 | Colonne | Type | Vide permis | Défaut | Classe |
 |---|---|---|---|---|
@@ -6449,7 +6453,7 @@ Contrôles : `sales_family_rules_kind_ck` `CHECK ((match_kind = ANY (ARRAY['cate
 
 ### sales_import_batches
 
-Rôle non décrit dans schema.ts.
+Rôle non décrit dans le schéma.
 
 | Colonne | Type | Vide permis | Défaut | Classe |
 |---|---|---|---|---|
@@ -6808,7 +6812,7 @@ Contrôles : `ad_budgets_amount_ck` `CHECK ((monthly_budget > (0)::numeric))` ; 
 
 ### ad_spend_days
 
-Rôle non décrit dans schema.ts.
+Rôle non décrit dans le schéma.
 
 | Colonne | Type | Vide permis | Défaut | Classe |
 |---|---|---|---|---|
@@ -7188,7 +7192,7 @@ Contrôles : `group_bookings_origin_ck` `CHECK ((origin = ANY (ARRAY['compte'::t
 
 ### group_campaign_sites
 
-Rôle non décrit dans schema.ts.
+Rôle non décrit dans le schéma.
 
 | Colonne | Type | Vide permis | Défaut | Classe |
 |---|---|---|---|---|
@@ -8045,7 +8049,7 @@ Déclencheurs : `seo_profiles_normalize_contacts`.
 
 ### social_posts
 
-Rôle non décrit dans schema.ts.
+Rôle non décrit dans le schéma.
 
 | Colonne | Type | Vide permis | Défaut | Classe |
 |---|---|---|---|---|
@@ -8124,7 +8128,7 @@ Contrôles : `social_settings_days_ck` `CHECK (((closure_days_before >= 0) AND (
 
 ### social_video_parts
 
-Rôle non décrit dans schema.ts.
+Rôle non décrit dans le schéma.
 
 | Colonne | Type | Vide permis | Défaut | Classe |
 |---|---|---|---|---|
@@ -8517,7 +8521,7 @@ Index : `automation_pending_org_idx` `btree (organization_id)` ; `automation_pen
 
 ### automation_rules
 
-Rôle non décrit dans schema.ts.
+Rôle non décrit dans le schéma.
 
 | Colonne | Type | Vide permis | Défaut | Classe |
 |---|---|---|---|---|
@@ -8707,7 +8711,7 @@ Clés étrangères : `attachment_id` → email_attachments(id), suppression mise
 
 Index : `email_outbox_attachment_id_fk_idx` `btree (attachment_id)` ; `email_outbox_pending_idx` `btree (organization_id, status)` ; `email_outbox_pkey` (clé primaire) `btree (id)` ; `email_outbox_queue_idx` `btree (created_at) WHERE (status = 'en_attente'::text)`.
 
-Contrôles : `email_outbox_status_ck` `CHECK ((status = ANY (ARRAY['en_attente'::text, 'envoye'::text, 'echec'::text])))` ; `email_outbox_via_ck` `CHECK (((via IS NULL) OR (via = 'plateforme'::text)))`.
+Contrôles : `email_outbox_kind_ck` `CHECK ((kind ~ '^\S{1,80}$'::text))` ; `email_outbox_status_ck` `CHECK ((status = ANY (ARRAY['en_attente'::text, 'envoye'::text, 'echec'::text])))` ; `email_outbox_via_ck` `CHECK (((via IS NULL) OR (via = 'plateforme'::text)))`.
 
 <a id="t-feedback_comments"></a>
 
@@ -8829,7 +8833,7 @@ Index : `feedback_votes_feedback_id_user_id_pk` (clé primaire) `btree (feedback
 
 ### integration_connections
 
-Rôle non décrit dans schema.ts.
+Rôle non décrit dans le schéma.
 
 | Colonne | Type | Vide permis | Défaut | Classe |
 |---|---|---|---|---|

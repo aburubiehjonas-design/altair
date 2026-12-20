@@ -19,7 +19,7 @@ Navigateur / appli des stores ──HTTPS──▶ Nginx ──▶ Next.js (serv
    src/lib/services/            cas d'usage : assertPermission → organization_id → requireEstablishment → transaction → writeAudit
         │        └──▶ src/lib/<domaine>/   règles pures et testées (finance, haccp, purchasing, planning…)
         ▼
-   src/lib/db/                  Drizzle ORM (schema.ts), pool, RLS par organisation (tenant.ts) ──▶ PostgreSQL 16
+   src/lib/db/                  Drizzle ORM (schema/, un fichier par domaine), pool, RLS par organisation (tenant.ts) ──▶ PostgreSQL 16
    src/lib/integrations/ …      Pennylane, Google, Meta, WhatsApp, Gmail : registre des API vérifiées
    src/lib/scheduler.ts         tâches de fond (rappels, synchronisations, purges), lancé par src/instrumentation.ts
 ```
@@ -35,7 +35,7 @@ Navigateur / appli des stores ──HTTPS──▶ Nginx ──▶ Next.js (serv
 | `src/lib/services/<domaine>/` | services métier en 11 domaines (core, account, haccp, purchasing, team, finance, marketing, reservations, compliance, steering, platform) | Permission + organisation + établissement + journal |
 | `src/lib/finance/` | Moteur financier : `Money`, `toDecimal`, TVA, prorata, `Figure` | Jamais de flottant JavaScript |
 | `src/lib/react/` | Hooks partagés (`useStored`, `useChanged`, `useUrlToken`…) | Pas de `setState` en cascade dans un effet |
-| `src/lib/db/` | `schema.ts`, migrations dans `drizzle/` | Toute table avec `organization_id` passe par la RLS |
+| `src/lib/db/` | `schema/<domaine>.ts` (socle → achats → rh → finance → haccp → clients → outils, imports dans ce sens seulement), migrations dans `drizzle/` | Toute table avec `organization_id` passe par la RLS |
 | `src/lib/auth/` | Sessions, permissions, rôles par module, chiffrement des secrets | |
 | `src/lib/log.ts` | Journal serveur en une ligne JSON par message (production) | |
 | `tests/unit/`, `tests/integration/` | Vitest ; l'intégration tourne sur une vraie base | |

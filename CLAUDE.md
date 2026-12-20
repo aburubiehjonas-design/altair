@@ -15,7 +15,7 @@ Langue de travail avec le porteur du projet : **français**.
 - Aucun achat, envoi réel, déploiement public ou création de dépôt distant sans accord explicite du porteur.
 
 ## Commandes
-`pnpm typecheck` · `pnpm test` · `pnpm build` · `pnpm test:e2e` · `pnpm db:generate` (après modification de `src/lib/db/schema.ts`) · `pnpm db:migrate`
+`pnpm typecheck` · `pnpm test` · `pnpm build` · `pnpm test:e2e` · `pnpm db:generate` (après modification de `src/lib/db/schema/<domaine>.ts`) · `pnpm db:migrate`
 
 ## Finir un lot vite (v0.611.3)
 1. `pnpm prep` au début : PostgreSQL démarré, verrous réglés, bases de test, `.env.local` de test, dépendances (une commande, idempotente).
