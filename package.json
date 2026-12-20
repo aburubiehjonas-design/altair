@@ -1,6 +1,6 @@
 {
   "name": "altair",
-  "version": "0.655.0",
+  "version": "0.656.0",
   "private": true,
   "description": "ALTAIR Restaurant Operating System — Tout voir. Tout comprendre. Tout anticiper.",
   "engines": {
@@ -29,6 +29,7 @@
     "db:disable-2fa": "tsx scripts/disable-2fa.ts",
     "test:a11y": "node tests/e2e/a11y.mjs",
     "lint:dead": "knip --no-progress",
+    "budget:poids": "node scripts/budget-poids.mjs",
     "code:map": "tsx scripts/code-map.ts",
     "test:coverage": "vitest run --coverage",
     "format": "prettier --write .",
