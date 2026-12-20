@@ -3,6 +3,7 @@
  * pointé), chargé avec le coefficient versionné, ratio au CA HT importé, projection et jours au-dessus du seuil.
  * Lecture seule : aucune écriture, donc aucun audit. Le calcul est fait par le moteur pur `computePayrollTracking`.
  */
+import { mealValueFor } from "@/lib/team/meal-value";
 import { and, asc, eq, gte, inArray, isNotNull, lte, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
@@ -229,10 +230,14 @@ export async function getPayrollTracking(
     label: x.label,
     position: contractOn(x.employeeId, x.date)?.position ?? null,
   }));
+  // Audit RH 20/12 (lot 4) : au moins 1 minimum garanti par repas (HCR), même si la valeur saisie est ancienne.
   const mealValueOn = (day: string) =>
-    params
-      .filter((v) => v.effectiveFrom <= day && v.mealValue !== null)
-      .sort((x, y) => (x.effectiveFrom < y.effectiveFrom ? 1 : -1))[0]?.mealValue ?? null;
+    mealValueFor(
+      day,
+      params
+        .filter((v) => v.effectiveFrom <= day && v.mealValue !== null)
+        .sort((x, y) => (x.effectiveFrom < y.effectiveFrom ? 1 : -1))[0]?.mealValue ?? null,
+    );
   let unvaluedMeals = 0;
   for (const x of shifts) {
     if (!x.validatedAt || x.meals <= 0 || x.noShow || x.date < period.from || x.date > period.to) continue;

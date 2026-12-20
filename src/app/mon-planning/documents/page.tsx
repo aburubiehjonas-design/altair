@@ -124,6 +124,13 @@ export default async function MyDocuments() {
   return (
     <>
       <h1 className="mb-4 text-h3 font-bold tracking-[-0.02em] text-fg">Mes documents</h1>
+      <Link
+        href="/mon-planning/transport"
+        className="mb-4 flex items-center justify-between rounded-2xl border border-border bg-surface px-4 py-3 text-sm font-semibold shadow-xs hover:bg-surface-2"
+        data-transport-link
+      >
+        Navigo et transport : déposer un justificatif <span aria-hidden>›</span>
+      </Link>
       {toSign.length > 0 && (
         <section className="mb-5 rounded-2xl border border-wait-gold bg-wait-soft-3 px-4 py-3 shadow-xs" data-to-sign>
           <h2 className="text-body font-bold text-fg">

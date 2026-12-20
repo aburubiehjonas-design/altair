@@ -14,6 +14,7 @@ import { decimalHours } from "@/lib/team/payroll";
 import { SICKNESS_KINDS } from "@/lib/team/rh";
 import {
   absenceRanges,
+  compareWithPrevious,
   diffVariables,
   monthBounds,
   monthChecks,
@@ -24,9 +25,17 @@ import {
 import { payrollMonth } from "@/lib/services/team/payroll";
 import { fmtAmount, fmtCents, monthDeductions, pendingAdvanceCount } from "@/lib/services/team/payroll-deductions";
 import { transportLabel } from "@/lib/services/team/employee-file";
+import { transportForPayroll } from "@/lib/services/team/transport";
+import { todayParis } from "@/lib/web/scope";
 import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { DomainError } from "@/lib/errors";
+
+const previousMonthOf = (m: string) => {
+  const y = Number(m.slice(0, 4)),
+    mo = Number(m.slice(5, 7));
+  return mo === 1 ? `${y - 1}-12` : `${y}-${String(mo - 1).padStart(2, "0")}`;
+};
 
 export class MonthCloseError extends DomainError {}
 
@@ -255,6 +264,27 @@ async function buildVariables(ctx: AccessContext, establishmentId: string, month
         ])
       : [[], [], []];
 
+  // Navigo et transports (audit RH 20/12) : montant calculé à partir des seuls titres vérifiés, rattaché à l'établissement
+  // du salarié (un seul remboursement s'il travaille ailleurs).
+  const homeIds = staff.map((e) => e.id);
+  const passText = sensitive
+    ? await transportForPayroll(
+        ctx.organizationId,
+        homeIds.map((id) => ({
+          id,
+          weeklyHours:
+            byEmp(id)
+              .filter((c) => c.startDate <= last && (!c.endDate || c.endDate >= first))
+              .at(-1)?.weeklyHours ?? null,
+        })),
+        month,
+        todayParis(),
+        dbx,
+      )
+    : new Map<string, { text: string; status: string }>();
+  const transportMissing: { id: string; name: string }[] = [],
+    transportPending: { id: string; name: string }[] = [];
+
   const payroll = new Map(p.rows.map((r) => [r.employee.id, r]));
   const rows: VariableRow[] = [];
   const entriesWithoutDpae: { id: string; name: string }[] = [],
@@ -270,7 +300,8 @@ async function buildVariables(ctx: AccessContext, establishmentId: string, month
     const myBonuses = bonuses.filter((b) => b.employeeId === id);
     const myTransport = transports.filter((t) => t.employeeId === id);
     const myHealth = health.filter((h) => h.employeeId === id).at(-1);
-    const hasMoney = Boolean(d?.acompte || d?.saisie || myBonuses.length);
+    const myPass = passText.get(id);
+    const hasMoney = Boolean(d?.acompte || d?.saisie || myBonuses.length || myPass?.text);
     const current = own.filter((c) => c.startDate <= last && (!c.endDate || c.endDate >= first)).at(-1) ?? null;
     // Un salarié apparaît s'il a des heures ou absences, un mouvement, ou un montant à verser ce mois-ci.
     if (!r && !mv.entry && !mv.exit && !mv.amendments.length && !hasMoney) continue;
@@ -315,9 +346,12 @@ async function buildVariables(ctx: AccessContext, establishmentId: string, month
       primes: myBonuses.length
         ? `${fmtCents(myBonuses.reduce((t, b) => t + cents(b.amountGross), 0n))} (${myBonuses.map((b) => b.label).join(", ")})`
         : "",
-      transport: myTransport.length
-        ? myTransport.map((t) => `${transportLabel(t.kind)} ${fmtAmount(t.monthlyAmount)}`).join(" · ")
-        : "",
+      transport: [
+        myPass?.text ?? "",
+        ...myTransport.map((t) => `${transportLabel(t.kind)} ${fmtAmount(t.monthlyAmount)}`),
+      ]
+        .filter(Boolean)
+        .join(" · "),
       mutuelle:
         !sensitive || !current || current.kind === "extra"
           ? ""
@@ -328,6 +362,8 @@ async function buildVariables(ctx: AccessContext, establishmentId: string, month
               : `Adhésion${myHealth.employeeShare ? `, part salarié ${fmtAmount(myHealth.employeeShare)}` : ""}`,
     };
     rows.push({ employeeId: id, name, team, values });
+    if (myPass && (myPass.status === "manquant" || myPass.status === "expire")) transportMissing.push({ id, name });
+    if (myPass?.status === "a_verifier") transportPending.push({ id, name });
     if (mv.entry) {
       const root = own.find((c) => c.startDate === mv.entry && !c.amendsId);
       if (root && !root.dpaeStatus && !["stage", "dirigeant"].includes(root.kind))
@@ -366,7 +402,29 @@ async function buildVariables(ctx: AccessContext, establishmentId: string, month
     })),
     entriesWithoutDpae,
     exits,
+    transportMissing,
+    transportPending,
   });
+  // Lot 3 « paie sans oubli » (audit RH 20/12) : comparaison avec le mois précédent tel qu'envoyé à la comptable.
+  const prevMonth = previousMonthOf(month);
+  const C = schema.payrollMonthClosings;
+  const [prevSent] = await dbx
+    .select({ snapshot: C.snapshot })
+    .from(C)
+    .where(
+      and(eq(C.organizationId, ctx.organizationId), eq(C.establishmentId, establishmentId), eq(C.month, prevMonth)),
+    )
+    .orderBy(desc(C.version))
+    .limit(1);
+  checks.push(
+    ...compareWithPrevious(
+      establishmentId,
+      prevMonth,
+      prevSent ? (prevSent.snapshot as VariableRow[]) : null,
+      rows,
+      sensitive,
+    ),
+  );
   return { rows, checks, extras: { from: p.from, to: p.to, weeks: p.weeks, hourBank: p.hourBank } };
 }
 
@@ -489,4 +547,80 @@ export async function monthAlreadySent(
     .where(and(eq(C.organizationId, ctx.organizationId), eq(C.establishmentId, establishmentId), eq(C.month, month)))
     .limit(1);
   return !!row;
+}
+
+/**
+ * Suivi après l'envoi à la comptable (audit RH du 20/12, lot 3) : rien à saisir, tout vient de ce qu'ALTAIR sait déjà.
+ * - envoyé : dernière version marquée « envoyée » ;
+ * - ouvert par la comptable : premier téléchargement du fichier du mois par un membre au rôle Comptable, après l'envoi ;
+ * - bulletins : bulletins de paie du mois rangés dans le dossier des salariés de la version envoyée ;
+ * - verrouillé : mois verrouillé (RH › Fin de mois, ou clôture Finance).
+ */
+export async function monthFollowUp(ctx: AccessContext, establishmentId: string, month: string, dbx: DB = defaultDb) {
+  assertPayrollRead(ctx);
+  await requireEstablishment(ctx, establishmentId, dbx);
+  if (!MONTH_RE.test(month)) throw new MonthCloseError("Mois invalide.");
+  const C = schema.payrollMonthClosings;
+  const [last] = await dbx
+    .select({ version: C.version, sentAt: C.sentAt, snapshot: C.snapshot, by: schema.users.displayName })
+    .from(C)
+    .leftJoin(schema.users, eq(schema.users.id, C.sentBy))
+    .where(and(eq(C.organizationId, ctx.organizationId), eq(C.establishmentId, establishmentId), eq(C.month, month)))
+    .orderBy(desc(C.version))
+    .limit(1);
+  const P = schema.periodCloses;
+  const [lock] = await dbx
+    .select({ closedAt: P.closedAt })
+    .from(P)
+    .where(and(eq(P.organizationId, ctx.organizationId), eq(P.establishmentId, establishmentId), eq(P.month, month)));
+  if (!last) return { sent: null, opened: null, payslips: null, locked: lock ? { at: lock.closedAt } : null };
+  const F = schema.fileDownloads,
+    M = schema.memberships;
+  const [opened] = await dbx
+    .select({ at: F.createdAt, name: schema.users.displayName })
+    .from(F)
+    .innerJoin(M, and(eq(M.userId, F.userId), eq(M.organizationId, F.organizationId)))
+    .leftJoin(schema.users, eq(schema.users.id, F.userId))
+    .where(
+      and(
+        eq(F.organizationId, ctx.organizationId),
+        eq(M.role, "accountant"),
+        gte(F.createdAt, last.sentAt),
+        or(
+          eq(F.fileName, `altair-variables-paie-${month}.xlsx`),
+          eq(F.fileName, `altair-variables-paie-${month}-v${last.version}.xlsx`),
+        ),
+      ),
+    )
+    .orderBy(asc(F.createdAt))
+    .limit(1);
+  const people = (last.snapshot as VariableRow[]).map((r) => ({ id: r.employeeId, name: r.name }));
+  const E = schema.employeeFiles;
+  const filed = people.length
+    ? await dbx
+        .selectDistinct({ id: E.employeeId })
+        .from(E)
+        .where(
+          and(
+            eq(E.organizationId, ctx.organizationId),
+            eq(E.category, "bulletin"),
+            eq(E.period, month),
+            inArray(
+              E.employeeId,
+              people.map((p) => p.id),
+            ),
+          ),
+        )
+    : [];
+  const have = new Set(filed.map((f) => f.id));
+  return {
+    sent: { at: last.sentAt, version: last.version, by: last.by ?? "Utilisateur" },
+    opened: opened ? { at: opened.at, by: opened.name ?? "Comptable" } : null,
+    payslips: {
+      expected: people.length,
+      filed: people.filter((p) => have.has(p.id)).length,
+      missing: people.filter((p) => !have.has(p.id)).map((p) => p.name),
+    },
+    locked: lock ? { at: lock.closedAt } : null,
+  };
 }

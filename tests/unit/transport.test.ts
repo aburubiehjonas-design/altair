@@ -1,0 +1,271 @@
+import { describe, expect, it } from "vitest";
+import {
+  duplicates,
+  employeeMonthState,
+  holderMatches,
+  monthAmount,
+  monthsCovered,
+  partTimeFactor,
+  passCostForMonth,
+  payrollText,
+  readPassText,
+  ruleFor,
+  validatePassInput,
+  type TransportPass,
+} from "@/lib/team/transport";
+
+const pass = (
+  p: Partial<TransportPass> & Pick<TransportPass, "kind" | "amount" | "coverStart" | "coverEnd">,
+): TransportPass => ({
+  id: p.id ?? Math.random().toString(36).slice(2),
+  employeeId: "e1",
+  employerRatePct: "50",
+  review: "valide",
+  ...p,
+});
+const H = 60;
+
+describe("transport : part du titre dans le mois (R3261-4)", () => {
+  it("Navigo mois : tout le prix au mois validé", () => {
+    const p = pass({ kind: "navigo_mois", amount: "90.80", coverStart: "2026-12-01", coverEnd: "2026-12-31" });
+    expect(passCostForMonth(p, "2026-12").toFixed()).toBe("90.80");
+    expect(passCostForMonth(p, "2027-01").toFixed()).toBe("0.00");
+  });
+  it("titre annuel : 1/12 chaque mois sur la période d'utilisation (exemple Service-Public 1 200 € → 50 €)", () => {
+    const p = pass({ kind: "navigo_annuel", amount: "1200", coverStart: "2026-03-15", coverEnd: "2027-03-14" });
+    expect(monthsCovered(p.coverStart, p.coverEnd)).toBe(12);
+    expect(passCostForMonth(p, "2026-03").toFixed()).toBe("100.00");
+    expect(passCostForMonth(p, "2027-02").toFixed()).toBe("100.00");
+    // Mars 2027 : quelques jours couverts mais les 12 parts sont déjà comptées.
+    expect(passCostForMonth(p, "2027-03").toFixed()).toBe("0.00");
+    const total = [
+      "2026-03",
+      "2026-04",
+      "2026-05",
+      "2026-06",
+      "2026-07",
+      "2026-08",
+      "2026-09",
+      "2026-10",
+      "2026-11",
+      "2026-12",
+      "2027-01",
+      "2027-02",
+      "2027-03",
+    ]
+      .map((m) => monthAmount([p], m, 35 * H).employer.toFixed())
+      .reduce((s, v) => s + Number(v), 0);
+    expect(total).toBe(600);
+  });
+  it("Navigo semaine : rattaché au mois de son premier jour", () => {
+    const p = pass({ kind: "navigo_semaine", amount: "31.60", coverStart: "2026-12-28", coverEnd: "2027-01-03" });
+    expect(passCostForMonth(p, "2026-12").toFixed()).toBe("31.60");
+    expect(passCostForMonth(p, "2027-01").toFixed()).toBe("0.00");
+  });
+});
+
+describe("transport : temps partiel (R3261-9)", () => {
+  it("mi-temps ou plus = prise en charge d'un temps plein", () => {
+    expect(partTimeFactor(35 * H)).toBe("1");
+    expect(partTimeFactor(17.5 * H)).toBe("1");
+    expect(partTimeFactor(24 * H)).toBe("1");
+  });
+  it("en dessous du mi-temps : au prorata de la moitié (exemple Service-Public 7 h → 40 %)", () => {
+    expect(partTimeFactor(7 * H)).toBe("0.4");
+    const p = pass({ kind: "navigo_mois", amount: "90.80", coverStart: "2026-12-01", coverEnd: "2026-12-31" });
+    const m = monthAmount([p], "2026-12", 7 * H);
+    // 90,80 × 50 % × 40 % = 18,16 €
+    expect(m.employer.toFixed()).toBe("18.16");
+    expect(payrollText(m, [p])).toContain("40 %");
+  });
+  it("durée conventionnelle plus courte que la durée légale : la moitié de celle-ci", () => {
+    expect(partTimeFactor(16 * H, 32 * H)).toBe("1");
+  });
+});
+
+describe("transport : montant du mois", () => {
+  const navigo = pass({
+    id: "a",
+    kind: "navigo_mois",
+    amount: "90.80",
+    coverStart: "2026-12-01",
+    coverEnd: "2026-12-31",
+  });
+  it("50 % obligatoire, arrondi au centime", () => {
+    const m = monthAmount([navigo], "2026-12", 39 * H);
+    expect(m.employer.toFixed()).toBe("45.40");
+    expect(m.mandatory.toFixed()).toBe("45.40");
+    expect(m.extra.toFixed()).toBe("0.00");
+  });
+  it("prise en charge d'entreprise au-delà de 50 % : distinguée, plafond d'exonération 2026 à 75 %", () => {
+    const m = monthAmount([{ ...navigo, employerRatePct: "80" }], "2026-12", 35 * H);
+    expect(m.employer.toFixed()).toBe("72.64");
+    expect(m.mandatory.toFixed()).toBe("45.40");
+    expect(m.extra.toFixed()).toBe("27.24");
+    // 80 % − 75 % = 5 % de 90,80 = 4,54 €
+    expect(m.overExemption?.toFixed()).toBe("4.54");
+  });
+  it("plafond d'exonération non vérifié pour 2027 : null, jamais inventé", () => {
+    const p = pass({ kind: "navigo_mois", amount: "92", coverStart: "2027-01-01", coverEnd: "2027-01-31" });
+    expect(monthAmount([p], "2027-01", 35 * H).overExemption).toBeNull();
+    expect(ruleFor("2027-02-01").exemptMaxRatePct).toBeNull();
+  });
+  it("un titre à vérifier ou refusé ne compte jamais", () => {
+    expect(monthAmount([{ ...navigo, review: "a_verifier" }], "2026-12", 35 * H).employer.isZero()).toBe(true);
+    expect(monthAmount([{ ...navigo, review: "refuse" }], "2026-12", 35 * H).employer.isZero()).toBe(true);
+  });
+  it("double saisie du même mois : comptée une seule fois", () => {
+    const twice = [navigo, { ...navigo, id: "b" }];
+    expect(duplicates(twice)).toEqual([{ passId: "a", duplicateId: "b", reason: "meme_periode" }]);
+    expect(monthAmount(twice, "2026-12", 35 * H).employer.toFixed()).toBe("45.40");
+  });
+  it("même fichier déposé deux fois : doublon", () => {
+    const a = { ...navigo, fileHash: "h1" },
+      b = pass({
+        id: "c",
+        kind: "navigo_mois",
+        amount: "90.80",
+        coverStart: "2027-01-01",
+        coverEnd: "2027-01-31",
+        fileHash: "h1",
+      });
+    expect(duplicates([a, b])[0]?.reason).toBe("meme_fichier");
+  });
+  it("Navigo + vélo public sur le même mois : les deux sont pris en charge", () => {
+    const velo = pass({
+      id: "v",
+      kind: "velo_public",
+      amount: "37.20",
+      coverStart: "2026-01-01",
+      coverEnd: "2026-12-31",
+    });
+    const m = monthAmount([navigo, velo], "2026-12", 35 * H);
+    // 45,40 + 37,20 / 12 × 50 % = 45,40 + 1,55
+    expect(m.employer.toFixed()).toBe("46.95");
+    expect(payrollText(m, [navigo, velo])).toContain("= 46,95 €");
+  });
+});
+
+describe("transport : état du dossier", () => {
+  const annual = pass({
+    id: "y",
+    kind: "navigo_annuel",
+    amount: "1000",
+    coverStart: "2026-01-01",
+    coverEnd: "2026-12-31",
+  });
+  it("annuel valide : aucune relance mensuelle", () => {
+    const s = employeeMonthState({ passes: [annual], month: "2026-06", today: "2026-06-10", active: true });
+    expect(s.status).toBe("valide");
+    expect(s.needsUpload).toBe(false);
+  });
+  it("annuel qui finit dans moins de 30 jours sans suivant : expire bientôt, demande ciblée", () => {
+    const s = employeeMonthState({ passes: [annual], month: "2026-12", today: "2026-12-10", active: true });
+    expect(s.status).toBe("expire_bientot");
+    expect(s.needsUpload).toBe(true);
+  });
+  it("annuel renouvelé : plus d'alerte", () => {
+    const next = pass({
+      id: "z",
+      kind: "navigo_annuel",
+      amount: "1010",
+      coverStart: "2027-01-01",
+      coverEnd: "2027-12-31",
+      review: "a_verifier",
+    });
+    const s = employeeMonthState({ passes: [annual, next], month: "2026-12", today: "2026-12-10", active: true });
+    expect(s.status).toBe("valide");
+  });
+  it("annuel terminé : expiré le mois suivant", () => {
+    const s = employeeMonthState({ passes: [annual], month: "2027-01", today: "2027-01-05", active: true });
+    expect(s.status).toBe("expire");
+    expect(s.needsUpload).toBe(true);
+  });
+  it("Navigo mois : mois suivant sans justificatif = manquant", () => {
+    const dec = pass({ kind: "navigo_mois", amount: "90.80", coverStart: "2026-11-01", coverEnd: "2026-11-30" });
+    const s = employeeMonthState({ passes: [dec], month: "2026-12", today: "2026-12-05", active: true });
+    expect(s.status).toBe("manquant");
+    expect(s.issues[0]).toContain("décembre 2026");
+  });
+  it("mois futur : manquant mais pas encore de relance", () => {
+    const dec = pass({ kind: "navigo_mois", amount: "90.80", coverStart: "2026-12-01", coverEnd: "2026-12-31" });
+    const s = employeeMonthState({ passes: [dec], month: "2027-02", today: "2026-12-20", active: true });
+    expect(s.needsUpload).toBe(false);
+  });
+  it("justificatif déposé, pas encore vérifié : à vérifier", () => {
+    const p = pass({
+      kind: "navigo_mois",
+      amount: "90.80",
+      coverStart: "2026-12-01",
+      coverEnd: "2026-12-31",
+      review: "a_verifier",
+    });
+    expect(employeeMonthState({ passes: [p], month: "2026-12", today: "2026-12-05", active: true }).status).toBe(
+      "a_verifier",
+    );
+  });
+  it("jamais de titre, ou déclaré sans abonnement : non concerné", () => {
+    expect(employeeMonthState({ passes: [], month: "2026-12", today: "2026-12-05", active: true }).status).toBe(
+      "non_concerne",
+    );
+    const old = pass({ kind: "navigo_mois", amount: "90.80", coverStart: "2026-10-01", coverEnd: "2026-10-31" });
+    expect(
+      employeeMonthState({
+        passes: [old],
+        month: "2026-12",
+        today: "2026-12-05",
+        active: true,
+        optedOutFrom: "2026-11-15",
+      }).status,
+    ).toBe("non_concerne");
+  });
+});
+
+describe("transport : saisie et lecture d'un justificatif", () => {
+  it("refuse un taux sous 50 % et des dates incohérentes", () => {
+    expect(
+      validatePassInput({
+        kind: "navigo_mois",
+        amount: "90.80",
+        coverStart: "2026-12-01",
+        coverEnd: "2026-12-31",
+        employerRatePct: "40",
+      }),
+    ).toContain("La prise en charge ne peut pas être inférieure à 50 % (art. R3261-1).");
+    expect(
+      validatePassInput({
+        kind: "navigo_mois",
+        amount: "90.80",
+        coverStart: "2026-12-01",
+        coverEnd: "2027-03-01",
+        employerRatePct: "50",
+      }),
+    ).toContain("Un titre mensuel couvre un mois au plus.");
+    expect(
+      validatePassInput({
+        kind: "navigo_annuel",
+        amount: "1000",
+        coverStart: "2026-01-01",
+        coverEnd: "2026-12-31",
+        employerRatePct: "50",
+      }),
+    ).toEqual([]);
+  });
+  it("lit type, montant et période d'une attestation, sans rien valider", () => {
+    const r = readPassText(
+      "Attestation Navigo Annuel — Titulaire : Camille Martin né le 01/02/1990 du 01/01/2026 au 31/12/2026 Montant 1 000,00 €",
+    );
+    expect(r).toMatchObject({
+      kind: "navigo_annuel",
+      amount: "1000.00",
+      coverStart: "2026-01-01",
+      coverEnd: "2026-12-31",
+    });
+    expect(holderMatches(r.holder, "Camille", "Martin")).toBe(true);
+    expect(holderMatches("Jean Dupont", "Camille", "Martin")).toBe(false);
+    expect(holderMatches(undefined, "Camille", "Martin")).toBeNull();
+  });
+  it("plusieurs montants différents : aucun n'est proposé", () => {
+    expect(readPassText("Navigo mois 90,80 € remise 10,00 €").amount).toBeUndefined();
+  });
+});

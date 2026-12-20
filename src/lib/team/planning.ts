@@ -823,3 +823,25 @@ export function replacementCandidates(
       minutes: r.minutes,
     }));
 }
+
+/**
+ * Horaires tapés dans une case du planning (audit RH du 20/12, lot 2) : « 9h30-14h30 », « 9-14 », « 18h - 23h »,
+ * « 09:30 14:30 », « 11 à 15 ». Renvoie HH:MM ou null si illisible. 24h = minuit (00:00). Début = fin refusé.
+ */
+export function parseTypedHours(raw: string): { startTime: string; endTime: string } | null {
+  const m = raw
+    .trim()
+    .toLowerCase()
+    .match(/^(\d{1,2})(?:\s*[h:.]\s*(\d{2})?)?\s*(?:-|–|—|à|a|\/|\s)\s*(\d{1,2})(?:\s*[h:.]\s*(\d{2})?)?\s*h?$/);
+  if (!m) return null;
+  const one = (h: string, mm: string | undefined) => {
+    const hh = Number(h),
+      mi = Number(mm ?? "0");
+    if (hh > 24 || mi > 59 || (hh === 24 && mi > 0)) return null;
+    return `${String(hh % 24).padStart(2, "0")}:${String(mi).padStart(2, "0")}`;
+  };
+  const startTime = one(m[1]!, m[2]),
+    endTime = one(m[3]!, m[4]);
+  if (!startTime || !endTime || startTime === endTime) return null;
+  return { startTime, endTime };
+}

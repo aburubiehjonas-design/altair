@@ -2846,3 +2846,179 @@ export async function suggestReplacements(ctx: AccessContext, shiftId: string, d
   );
   return { shift: { id: shift.id, date: shift.date, team: shift.team }, suggestions };
 }
+
+/* ── Annuler / Rétablir sur la grille (audit RH du 20/12, lot 2, maquette validée par Jonas) ── */
+
+/**
+ * État complet d'un shift tel que la grille le garde pour « Annuler » : remettre cet état remet le shift exactement
+ * comme avant (horaires, salarié, note, couleur, repas, et validation avec ses heures réelles).
+ */
+export type ShiftState = {
+  id: string;
+  establishmentId: string;
+  employeeId: string | null;
+  team: string;
+  date: string;
+  startTime: string;
+  endTime: string;
+  breakMinutes: number;
+  tag: string | null;
+  note: string | null;
+  color: string | null;
+  meals: number;
+  noShow: boolean;
+  actualStart: string | null;
+  actualEnd: string | null;
+  actualBreakMinutes: number | null;
+  validatedAt: string | null;
+  validatedBy: string | null;
+};
+
+const stateCols = {
+  id: schema.shifts.id,
+  establishmentId: schema.shifts.establishmentId,
+  employeeId: schema.shifts.employeeId,
+  team: schema.shifts.team,
+  date: schema.shifts.date,
+  startTime: schema.shifts.startTime,
+  endTime: schema.shifts.endTime,
+  breakMinutes: schema.shifts.breakMinutes,
+  tag: schema.shifts.tag,
+  note: schema.shifts.note,
+  color: schema.shifts.color,
+  meals: schema.shifts.meals,
+  noShow: schema.shifts.noShow,
+  actualStart: schema.shifts.actualStart,
+  actualEnd: schema.shifts.actualEnd,
+  actualBreakMinutes: schema.shifts.actualBreakMinutes,
+  validatedAt: schema.shifts.validatedAt,
+  validatedBy: schema.shifts.validatedBy,
+};
+const toState = (r: Omit<ShiftState, "validatedAt"> & { validatedAt: Date | null }): ShiftState => ({
+  ...r,
+  validatedAt: r.validatedAt ? r.validatedAt.toISOString() : null,
+});
+
+/** Shifts d'un établissement sur une période (la semaine affichée), pour la mémoire « Annuler » de la grille. */
+export async function shiftStates(
+  ctx: AccessContext,
+  establishmentId: string,
+  from: string,
+  to: string,
+  dbx: DB = defaultDb,
+): Promise<ShiftState[]> {
+  assertPermission(ctx, "team.manage");
+  await requireEstablishment(ctx, establishmentId, dbx);
+  const S = schema.shifts;
+  const rows = await dbx
+    .select(stateCols)
+    .from(S)
+    .where(
+      and(
+        eq(S.organizationId, ctx.organizationId),
+        eq(S.establishmentId, establishmentId),
+        gte(S.date, from),
+        lte(S.date, to),
+      ),
+    );
+  return rows.map(toState);
+}
+
+const stateSchema = z.object({
+  id: z.string().uuid(),
+  establishmentId: z.string().uuid(),
+  employeeId: z.string().uuid().nullable(),
+  team: z.string().trim().min(1).max(40),
+  date: isoDate,
+  startTime: time,
+  endTime: time,
+  breakMinutes: z.number().int().min(0).max(240),
+  tag: z.string().max(30).nullable(),
+  note: z.string().max(300).nullable(),
+  color: z.string().nullable(),
+  meals: z.number().int().min(0).max(3),
+  noShow: z.boolean(),
+  actualStart: time.nullable(),
+  actualEnd: time.nullable(),
+  actualBreakMinutes: z.number().int().min(0).max(240).nullable(),
+  validatedAt: z.string().datetime({ offset: true }).nullable(),
+  validatedBy: z.string().uuid().nullable(),
+});
+
+/**
+ * Remet la grille dans un état mémorisé : `put` = shifts à remettre tels quels (recréés avec le même identifiant s'ils
+ * ont été supprimés), `remove` = shifts créés depuis, à retirer. Mêmes gardes qu'une saisie (droits, établissement,
+ * mois clos, salarié de l'établissement, fin de contrat) ; tout ou rien ; chaque shift touché est noté au journal.
+ */
+export async function restoreShifts(
+  ctx: AccessContext,
+  establishmentId: string,
+  input: { put: unknown[]; remove: string[] },
+  dbx: DB = defaultDb,
+) {
+  assertPermission(ctx, "team.manage");
+  await requireEstablishment(ctx, establishmentId, dbx);
+  if (input.put.length + input.remove.length > 400) throw new PlanningError("Trop de changements à annuler d'un coup.");
+  const put = input.put.map((p) => stateSchema.parse(p));
+  const remove = input.remove.filter(isUuid);
+  if (put.some((p) => p.establishmentId !== establishmentId))
+    throw new PlanningError("Ce changement concerne un autre établissement.");
+  if (put.some((p) => p.color !== null && !isShiftColor(p.color))) throw new PlanningError("Couleur inconnue.");
+  // Mêmes contrôles qu'un shift saisi (mois clos, salarié présent dans l'établissement, contrat terminé).
+  for (const p of put) await resolveShift(ctx, { ...p, meals: p.meals }, dbx);
+  const S = schema.shifts;
+  const ids = [...put.map((p) => p.id), ...remove];
+  const current = ids.length ? await dbx.select().from(S).where(inArray(S.id, ids)) : [];
+  if (current.some((c) => c.organizationId !== ctx.organizationId || c.establishmentId !== establishmentId))
+    throw new PlanningError("Shift introuvable.", { code: "introuvable" });
+  const byId = new Map(current.map((c) => [c.id, c]));
+  for (const id of remove) {
+    const c = byId.get(id);
+    if (c) await openPeriod(dbx, ctx, c.establishmentId, c.date);
+  }
+  return dbx.transaction(async (tx) => {
+    let changed = 0;
+    for (const id of remove) {
+      const before = byId.get(id);
+      if (!before) continue;
+      await tx.delete(S).where(and(eq(S.id, id), eq(S.organizationId, ctx.organizationId)));
+      await markChanged(tx, ctx, before.establishmentId, before.date);
+      await writeAudit(tx, {
+        organizationId: ctx.organizationId,
+        userId: ctx.userId,
+        action: "shift.undo",
+        entityType: "shift",
+        entityId: id,
+        before,
+      });
+      changed++;
+    }
+    for (const p of put) {
+      const before = byId.get(p.id) ?? null;
+      const values = { ...p, validatedAt: p.validatedAt ? new Date(p.validatedAt) : null };
+      const [row] = before
+        ? await tx
+            .update(S)
+            .set({ ...values, updatedAt: new Date() })
+            .where(and(eq(S.id, p.id), eq(S.organizationId, ctx.organizationId)))
+            .returning()
+        : await tx
+            .insert(S)
+            .values({ ...values, organizationId: ctx.organizationId, createdBy: ctx.userId })
+            .returning();
+      if (before) await markChanged(tx, ctx, before.establishmentId, before.date);
+      await markChanged(tx, ctx, p.establishmentId, p.date);
+      await writeAudit(tx, {
+        organizationId: ctx.organizationId,
+        userId: ctx.userId,
+        action: "shift.undo",
+        entityType: "shift",
+        entityId: p.id,
+        before,
+        after: row,
+      });
+      changed++;
+    }
+    return { changed };
+  });
+}
