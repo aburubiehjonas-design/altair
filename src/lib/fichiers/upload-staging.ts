@@ -20,7 +20,8 @@ const ID_RE = /^[0-9a-f-]{36}$/;
 const root = () => join(process.env.ALTAIR_UPLOAD_STAGING_DIR || tmpdir(), "altair-fichiers");
 const dirOf = (id: string) => join(root(), id);
 
-async function sweep(now = Date.now()) {
+/** Efface les dépôts de plus d'une heure (appelé aussi toutes les 5 minutes par le nettoyage d'ALTAÏR PDF). */
+export async function sweepUploads(now = Date.now()) {
   let names: string[] = [];
   try {
     names = await readdir(root());
@@ -62,7 +63,7 @@ export async function startUpload(
   const size = Math.floor(Number(input.size));
   if (!Number.isFinite(size) || size <= 0) throw new FileUploadError("Choisissez un fichier.");
   if (size > maxBytes) throw new FileUploadError(`Le fichier fait ${frSize(size)} : ${frSize(maxBytes)} au plus.`);
-  await sweep();
+  await sweepUploads();
   const uploadId = randomUUID();
   const chunks = chunkCount(size);
   await mkdir(dirOf(uploadId), { recursive: true });
@@ -111,4 +112,26 @@ export async function takeUpload(
   if (bytes.length !== meta.size)
     throw new FileUploadError("Envoi incomplet : vérifiez votre connexion et redéposez le fichier.");
   return { bytes: new Uint8Array(bytes.buffer, bytes.byteOffset, bytes.length), fileName: meta.fileName };
+}
+
+/** « Effacer maintenant » : supprime tous les dépôts en attente de cet utilisateur dans cette organisation. */
+export async function deleteOwnerUploads(owner: Owner): Promise<number> {
+  let names: string[] = [];
+  try {
+    names = await readdir(root());
+  } catch {
+    return 0;
+  }
+  let n = 0;
+  for (const id of names) {
+    if (!ID_RE.test(id)) continue;
+    try {
+      await metaOf(owner, id);
+    } catch {
+      continue;
+    }
+    await rm(dirOf(id), { recursive: true, force: true });
+    n++;
+  }
+  return n;
 }
