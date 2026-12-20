@@ -8,6 +8,7 @@ import type { FormState } from "@/components/ui/action-form";
 
 const refresh = (establishmentId: string) => {
   revalidatePath("/equipe/employeur");
+  revalidatePath("/rh/trames");
   revalidatePath(`/administration/etablissements/${establishmentId}`);
 };
 
