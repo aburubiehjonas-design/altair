@@ -6,6 +6,8 @@ import { siteSignupOpen } from "@/lib/site/signup";
 import { siteUrl } from "@/lib/site/url";
 import { JsonLd } from "@/components/site/json-ld";
 import { siteGraph } from "@/lib/site/schema";
+import { COMING_SOON, MODULES } from "@/lib/site/catalog";
+import "./site-tailwind.css";
 import "./site.css";
 
 /**
@@ -15,19 +17,19 @@ import "./site.css";
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl()),
   title: {
-    default: "ALTAIR, logiciel de restaurant gratuit : HACCP, planning, achats",
+    default: "ALTAIR, logiciel de restaurant tout-en-un : HACCP, planning, achats",
     template: "%s · ALTAIR",
   },
   description:
-    "HACCP, planning, pointeuse, achats, stocks, marketing et finances de votre restaurant dans un seul logiciel gratuit, sans abonnement, sur ordinateur, tablette et téléphone.",
+    "HACCP, planning, pointeuse, achats, stocks, marketing et finances de votre restaurant dans un seul logiciel, sur ordinateur, tablette et téléphone.",
   keywords: [
     "ALTAIR restaurant",
     "ALTAIR logiciel restaurant",
     "ALTAIR HACCP",
-    "logiciel restaurant gratuit",
+    "logiciel restaurant tout-en-un",
     "logiciel de gestion restaurant",
-    "logiciel HACCP gratuit",
-    "planning restaurant gratuit",
+    "logiciel HACCP restaurant",
+    "planning restaurant",
     "pointeuse restaurant",
     "gestion des stocks restaurant",
     "commandes fournisseurs",
@@ -43,9 +45,9 @@ export const metadata: Metadata = {
     locale: "fr_FR",
     siteName: "ALTAIR",
     url: "/",
-    title: "ALTAIR, logiciel de restaurant gratuit : HACCP, planning, achats",
+    title: "ALTAIR, logiciel de restaurant tout-en-un : HACCP, planning, achats",
     description:
-      "L'HACCP, le planning, la pointeuse, les achats et la communication de votre restaurant dans un seul logiciel gratuit.",
+      "L'HACCP, le planning, la pointeuse, les achats et la communication de votre restaurant dans un seul logiciel.",
     images: [{ url: "/site/haccp-og.jpg", width: 1200, height: 630, alt: "Le tableau de bord HACCP d'ALTAIR" }],
   },
   twitter: { card: "summary_large_image" },
@@ -62,7 +64,11 @@ export default async function SiteLayout({ children }: { children: React.ReactNo
       >
         Aller au contenu
       </a>
-      <SiteHeader signupOpen={signupOpen} />
+      <SiteHeader
+        signupOpen={signupOpen}
+        modules={MODULES.map(({ slug, name, color, icon, tagline }) => ({ slug, name, color, icon, tagline }))}
+        comingSoon={COMING_SOON.map(({ name }) => ({ name }))}
+      />
       <main id="contenu">{children}</main>
       <SiteFooter signupOpen={signupOpen} />
       <SiteMotion />

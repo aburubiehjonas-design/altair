@@ -13,7 +13,7 @@ import { qcVerdict } from "@/lib/pdf-engine/qc";
 import { deleteOwnerResults, readResult } from "@/lib/pdf-engine/results";
 import { deleteOwnerUploads } from "@/lib/fichiers/upload-staging";
 import { runPdfTool, type PdfToolResult } from "@/lib/pdf-engine/run";
-import { previewPages, type PagePreview } from "@/lib/pdf-engine/preview";
+import { previewPages, renderPage, type PagePreview, type PageRender } from "@/lib/pdf-engine/preview";
 import type { InputFile } from "@/lib/pdf-engine/prepare";
 import { writeAudit } from "@/lib/services/core/audit";
 import { addMarketingFile } from "./marketing-files";
@@ -50,6 +50,11 @@ export async function runStudioTool(
 export async function previewStudioPages(ctx: AccessContext, input: InputFile): Promise<PagePreview> {
   assertPermission(ctx, "marketing.view");
   return previewPages(input);
+}
+
+export async function renderStudioPage(ctx: AccessContext, input: InputFile, page: number): Promise<PageRender> {
+  assertPermission(ctx, "marketing.view");
+  return renderPage(input, page);
 }
 
 /** Lit un fichier produit (téléchargement) : propriétaire seulement, contrôle qualité non en échec. */

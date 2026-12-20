@@ -23,6 +23,7 @@ import { signatureVerdict, type SignatureCheck } from "@/lib/pdf-engine/signatur
 import { isImageFormat, sniffFormat } from "@/lib/pdf-engine/sniff";
 import { frBytes } from "@/lib/pdf-engine/limits";
 import { parseBbox, parseTesseractTsv, redactionHits } from "@/lib/pdf-engine/tools";
+import { EDIT_LIMITS, parseEdits, shownSize, toPdfPoint } from "@/lib/pdf-engine/annotate";
 import { contentChecks, csvSeparator, detectOffice, isPlainText } from "@/lib/pdf-engine/office";
 
 const INVOICE = `FACTURE N° F-1
@@ -369,6 +370,70 @@ describe("nettoyage toutes les 5 minutes et « Effacer maintenant » (v0.681)", 
       }
       await rm(dir, { recursive: true, force: true });
     }
+  });
+});
+
+describe("outil Modifier : ajouts vérifiés et position sur la page (v0.683)", () => {
+  it("accepte les 5 sortes d'ajouts et refuse tout le reste", () => {
+    const ok = [
+      { t: "texte", p: 1, x: 0.1, y: 0.1, s: 12, c: "noir", v: "Bon pour accord" },
+      { t: "surligner", p: 1, x: 0.1, y: 0.2, w: 0.3, h: 0.02, c: "jaune" },
+      { t: "forme", p: 2, x: 0.1, y: 0.2, w: 0.3, h: 0.1, c: "rouge", e: 2 },
+      { t: "masquer", p: 2, x: 0, y: 0, w: 1, h: 0.1 },
+      {
+        t: "dessin",
+        p: 1,
+        c: "bleu",
+        e: 1.5,
+        pts: [
+          [
+            [0.1, 0.1],
+            [0.2, 0.25],
+          ],
+        ],
+      },
+    ];
+    expect(parseEdits(JSON.stringify(ok), 2).map((e) => e.t)).toEqual([
+      "texte",
+      "surligner",
+      "forme",
+      "masquer",
+      "dessin",
+    ]);
+    const bad = (o: unknown, pages = 2) => expect(() => parseEdits(JSON.stringify(o), pages)).toThrow();
+    bad([]);
+    bad([{ ...ok[0], p: 3 }]);
+    bad([{ ...ok[0], c: "#ff0000" }]);
+    bad([{ ...ok[0], v: "   " }]);
+    bad([{ ...ok[0], s: 500 }]);
+    bad([{ ...ok[1], w: 2 }]);
+    bad([{ ...ok[2], e: 99 }]);
+    bad([{ t: "script", p: 1 }]);
+    bad([{ ...ok[4], pts: [[[0.1, 1.5]]] }]);
+    bad(Array.from({ length: EDIT_LIMITS.edits + 1 }, () => ok[3]));
+    expect(() => parseEdits("pas du json", 1)).toThrow(/illisibles/);
+  });
+  it("convertit le haut-gauche affiché en point PDF, rotation et zone visible comprises", () => {
+    const box = { x: 10, y: 20, width: 600, height: 800 };
+    expect(toPdfPoint(0, 0, box, 0)).toEqual({ x: 10, y: 820 });
+    expect(toPdfPoint(1, 1, box, 0)).toEqual({ x: 610, y: 20 });
+    // Page tournée d'un quart : le haut affiché est le bord gauche de la page.
+    expect(toPdfPoint(0, 0, box, 90)).toEqual({ x: 10, y: 20 });
+    expect(toPdfPoint(1, 0, box, 90)).toEqual({ x: 10, y: 820 });
+    expect(toPdfPoint(0, 0, box, 180)).toEqual({ x: 610, y: 20 });
+    expect(toPdfPoint(0, 0, box, 270)).toEqual({ x: 610, y: 820 });
+    expect(toPdfPoint(0, 0, box, -90)).toEqual({ x: 610, y: 820 });
+    expect(shownSize(box, 90)).toEqual({ w: 800, h: 600 });
+    expect(shownSize(box, 0)).toEqual({ w: 600, h: 800 });
+  });
+  it("lit la taille d'une page rendue en JPEG", async () => {
+    const { jpegSize } = await import("@/lib/pdf-engine/preview");
+    // En-tête minimal : SOI, APP0 vide, SOF0 (hauteur 1169, largeur 827).
+    const b = new Uint8Array([
+      0xff, 0xd8, 0xff, 0xe0, 0x00, 0x02, 0xff, 0xc0, 0x00, 0x11, 0x08, 0x04, 0x91, 0x03, 0x3b, 0x03,
+    ]);
+    expect(jpegSize(b)).toEqual({ width: 827, height: 1169 });
+    expect(() => jpegSize(new Uint8Array([0xff, 0xd8, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]))).toThrow();
   });
 });
 

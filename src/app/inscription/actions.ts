@@ -12,7 +12,7 @@ import { DirectoryError } from "@/lib/structure/company-directory";
 import type { SiretLookupResult } from "@/app/(app)/administration/siret-actions";
 import { deliverAfterResponse } from "@/lib/web/mail-after";
 
-export type SignupState = { done: boolean; error: string | null };
+export type SignupState = { done: boolean; error: string | null; email?: string };
 const FIELDS = [
   "companyName",
   "establishmentName",
@@ -37,8 +37,9 @@ const FIELDS = [
 ] as const;
 
 /**
- * Inscription (v0.201) : le compte est créé et activé tout de suite, puis la personne est connectée et arrive sur son accueil.
- * Aucun e-mail de confirmation. v0.348 : fiche remplie depuis le SIRET ; les modules se choisissent à la première connexion.
+ * Inscription (v0.685, décision du porteur du 20/12/2026) : le compte est créé en attente et un lien de confirmation part par
+ * e-mail ; la personne se connecte après avoir confirmé son adresse. v0.348 : fiche remplie depuis le SIRET ; les modules se
+ * choisissent à la première connexion.
  */
 export async function signupAction(_p: SignupState, f: FormData): Promise<SignupState> {
   const input: Record<string, unknown> = Object.fromEntries(
@@ -47,25 +48,18 @@ export async function signupAction(_p: SignupState, f: FormData): Promise<Signup
   if (String(f.get("confirm") ?? "") !== String(f.get("password") ?? ""))
     return { done: false, error: "Les deux mots de passe ne correspondent pas." };
   input.acceptTerms = f.get("acceptTerms") === "on";
-  let session: { token: string; expiresAt: Date; userId: string } | null = null;
   try {
-    const meta = await requestMeta();
-    const r = await registerRestaurant(input, meta, {
+    const r = await registerRestaurant(input, await requestMeta(), {
       stamp: String(f.get("stamp") ?? ""),
       honeypot: String(f.get("website") ?? ""),
     });
     if (!r.ok) return { done: false, error: r.error };
-    if (r.outcome !== "created" || !r.email) return { done: true, error: null };
-    const l = await login(r.email, String(f.get("password") ?? ""), meta);
-    if (l.ok === true) session = { token: l.token, expiresAt: l.expiresAt, userId: l.userId };
+    if (r.sent && r.mailOrganizationId) deliverAfterResponse(r.mailOrganizationId);
+    return { done: true, error: null, email: r.email };
   } catch (e) {
     console.error("[inscription]", e);
     return { done: false, error: "Erreur technique : réessayez dans un instant." };
   }
-  // Compte créé mais connexion impossible (limite de tentatives…) : la page invite à se connecter.
-  if (!session) return { done: true, error: null };
-  await setSessionCookie(session.token, session.expiresAt);
-  redirect("/");
 }
 
 /** SIRET tapé sur la page d'inscription : fiche de l'annuaire public (lecture seule, limitée par adresse IP). */
@@ -100,15 +94,26 @@ export async function resendAction(_p: ResendState, f: FormData): Promise<Resend
 
 export type ConfirmState = { result: "ok" | "invalid" | "password" | "throttled" | null };
 
-/** Confirmation : le jeton du lien et le mot de passe choisi à l'inscription. */
+/**
+ * Confirmation : le jeton du lien et le mot de passe choisi à l'inscription. Adresse confirmée : la personne est connectée tout
+ * de suite et arrive sur son accueil (choix des modules). Si la connexion échoue (organisation suspendue…), la page l'invite à
+ * se connecter.
+ */
 export async function confirmAction(token: string, password: string): Promise<ConfirmState> {
   if (typeof token !== "string" || !token || token.length > 256) return { result: "invalid" };
   if (typeof password !== "string" || password.length > 256) return { result: "password" };
+  let session: { token: string; expiresAt: Date } | null = null;
   try {
-    const r = await confirmSignupEmail(token, password, await requestMeta());
-    return { result: r.ok ? "ok" : r.reason };
+    const meta = await requestMeta();
+    const r = await confirmSignupEmail(token, password, meta);
+    if (!r.ok) return { result: r.reason };
+    const l = await login(r.email, password, meta);
+    if (l.ok === true) session = { token: l.token, expiresAt: l.expiresAt };
   } catch (e) {
     console.error("[inscription › confirmation]", e);
     return { result: "invalid" };
   }
+  if (!session) return { result: "ok" };
+  await setSessionCookie(session.token, session.expiresAt);
+  redirect("/");
 }

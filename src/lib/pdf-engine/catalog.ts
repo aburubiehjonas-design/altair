@@ -41,6 +41,8 @@ export interface ToolDef {
   keywords: string;
   /** La page montre les miniatures et permet le glisser-déposer des pages (ordre). */
   pageOrder?: boolean;
+  /** Éditeur sur la page (outil « Modifier ») : les ajouts sont posés à la souris ou au doigt. */
+  editor?: boolean;
 }
 
 const LANGS = [
@@ -59,6 +61,17 @@ const PDFN = { accepts: "pdf" as const, minFiles: 1, maxFiles: 50 };
 
 export const TOOLS: ToolDef[] = [
   // Organiser
+  {
+    id: "modifier",
+    category: "organiser",
+    label: "Modifier",
+    hint: "Écrire, surligner, dessiner, signer, masquer",
+    icon: "Pencil",
+    ...PDF1,
+    options: [],
+    keywords: "éditer editer annoter annotation écrire texte ajouter surligner signer signature dessiner remplir",
+    editor: true,
+  },
   {
     id: "fusionner",
     category: "organiser",

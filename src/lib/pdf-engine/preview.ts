@@ -43,3 +43,69 @@ export async function previewPages(f: InputFile): Promise<PagePreview> {
     }),
   );
 }
+
+export interface PageRender {
+  page: number;
+  pages: number;
+  /** Image JPEG de la page affichée (rotation comprise), 100 ppp. */
+  image: string;
+  /** Taille affichée en points (1 point = 1/72 de pouce). */
+  widthPt: number;
+  heightPt: number;
+}
+
+/** Une page en grand pour l'outil « Modifier » (v0.683) : rendu Poppler à 100 ppp, rien n'est gardé. */
+export async function renderPage(f: InputFile, page: number): Promise<PageRender> {
+  return oneJobAtATime(() =>
+    withWorkDir(async (dir) => {
+      const p = await preparePdf(dir, 0, f);
+      const n = Math.min(Math.max(1, Math.floor(page) || 1), p.info.pages);
+      const r = await runEngine(
+        "pdftoppm",
+        [
+          "-q",
+          "-f",
+          String(n),
+          "-l",
+          String(n),
+          "-r",
+          "100",
+          "-singlefile",
+          "-jpeg",
+          "-jpegopt",
+          "quality=80",
+          p.path,
+          join(dir, "page"),
+        ],
+        { cwd: dir },
+      );
+      if (r.code !== 0) throw new PdfEngineError("Cette page n'a pas pu être affichée.");
+      const data = await readFile(join(dir, "page.jpg"));
+      const { width, height } = jpegSize(data);
+      return {
+        page: n,
+        pages: p.info.pages,
+        image: `data:image/jpeg;base64,${data.toString("base64")}`,
+        widthPt: (width * 72) / 100,
+        heightPt: (height * 72) / 100,
+      };
+    }),
+  );
+}
+
+/** Largeur et hauteur d'un JPEG (en-tête SOF). Règle pure. */
+export function jpegSize(b: Uint8Array): { width: number; height: number } {
+  let i = 2;
+  while (i + 9 < b.length) {
+    if (b[i] !== 0xff) {
+      i++;
+      continue;
+    }
+    const m = b[i + 1]!;
+    const len = (b[i + 2]! << 8) | b[i + 3]!;
+    if (m >= 0xc0 && m <= 0xcf && m !== 0xc4 && m !== 0xc8 && m !== 0xcc)
+      return { height: (b[i + 5]! << 8) | b[i + 6]!, width: (b[i + 7]! << 8) | b[i + 8]! };
+    i += 2 + len;
+  }
+  throw new PdfEngineError("Cette page n'a pas pu être affichée.");
+}

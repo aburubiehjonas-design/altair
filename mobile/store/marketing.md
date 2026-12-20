@@ -25,4 +25,4 @@ ALTAIR - MARKETING aide votre restaurant à se faire connaître et à faire reve
 • Carte de fidélité : inscription par QR code, tampons en caisse, carte dans Apple Wallet et Google Wallet
 • Mes fichiers : vos menus, affiches et visuels rangés, prêts à réimprimer
 
-ALTAIR est gratuit, sans achat ni abonnement. Connectez-vous avec le compte ALTAIR de votre restaurant.
+Connectez-vous avec le compte ALTAIR de votre restaurant.
