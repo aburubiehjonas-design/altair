@@ -3,9 +3,9 @@ import { requirePage } from "@/lib/auth/session";
 import { isPlatformAdmin } from "@/lib/services/platform/platform";
 import { listTrames } from "@/lib/services/team/contract-trames";
 import { ActionForm } from "@/components/ui/action-form";
-import { Badge, Card, CardTitle, PageHeader, tableClass } from "@/components/ui/primitives";
+import { Badge, Card, CardTitle, tableClass } from "@/components/ui/primitives";
 import { deleteTrameAction, uploadTramesAction } from "./actions";
-import { PlatformTabs, dateTimeFr, iconButton } from "../tabs";
+import { dateTimeFr, iconButton } from "../tabs";
 import { platformMetadata } from "@/app/(app)/plateforme/metadata";
 
 export const generateMetadata = platformMetadata("Administration ALTAIR · Contrats");
@@ -22,8 +22,6 @@ export default async function PlatformContractsPage() {
   const done = rows.filter((r) => r.trame || r.builtIn).length;
   return (
     <>
-      <PageHeader title="Administration ALTAIR" />
-      <PlatformTabs active="contrats" />
       <div className="grid gap-6 lg:grid-cols-[1fr_340px]">
         <Card>
           <CardTitle>

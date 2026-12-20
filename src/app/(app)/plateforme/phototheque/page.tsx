@@ -2,8 +2,7 @@ import { notFound } from "next/navigation";
 import { requirePage } from "@/lib/auth/session";
 import { isPlatformAdmin } from "@/lib/services/platform/platform";
 import { listLibrary, listLibraryFolders, missingLibraryPhotos } from "@/lib/services/purchasing/product-photo-library";
-import { Card, CardTitle, PageHeader } from "@/components/ui/primitives";
-import { PlatformTabs } from "../tabs";
+import { Card, CardTitle } from "@/components/ui/primitives";
 import { LibraryManager } from "./manager";
 import { LibraryUploader } from "./uploader";
 import { platformMetadata } from "@/app/(app)/plateforme/metadata";
@@ -26,8 +25,6 @@ export default async function ProductPhotoLibraryPage() {
   ]);
   return (
     <>
-      <PageHeader title="Administration ALTAIR" />
-      <PlatformTabs active="phototheque" />
       <Card className="mb-6">
         <CardTitle hint="Chaque produit sans photo, dans chaque restaurant, prend ici la photo dont le nom correspond. Le restaurant peut la changer ; sa photo n'est jamais remplacée.">
           Photothèque produits · {photos.length} photo{photos.length > 1 ? "s" : ""}
