@@ -29,6 +29,7 @@
     "db:disable-2fa": "tsx scripts/disable-2fa.ts",
     "test:a11y": "node tests/e2e/a11y.mjs",
     "lint:dead": "knip --no-progress",
+    "budget:poids": "node scripts/budget-poids.mjs",
     "code:map": "tsx scripts/code-map.ts",
     "test:coverage": "vitest run --coverage",
     "format": "prettier --write .",
