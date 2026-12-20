@@ -19,7 +19,8 @@ import {
 import { ActionForm } from "@/components/ui/action-form";
 import { FigureCard } from "@/components/finance/figure";
 import { loadScope } from "../../scope-data";
-import { deleteMappingAction, ignoreProductAction, setMappingAction } from "./actions";
+import { deleteMappingAction, ignoreProductAction, linkByNameAction, setMappingAction } from "./actions";
+import { matchSoldProductsByName } from "@/lib/finance/sales-name-match";
 import { pluriel } from "@/lib/format/pluriel";
 import { SubmitOnChange } from "@/components/ui/submit-on-change";
 
@@ -57,6 +58,11 @@ export default async function MappingsPage({
   ]);
   const unmapped = sold.rows.filter((r) => r.state === "unmapped");
   const failed = sold.rows.filter((r) => r.state === "failed");
+  // Liaison par le nom (20/12/2026) : même nom en caisse et sur la fiche, une seule fiche possible.
+  const byName = matchSoldProductsByName(
+    unmapped,
+    recipes.map((r) => ({ id: r.recipe.id, name: r.recipe.name, course: r.recipe.course })),
+  );
   const recipeOptions = recipes
     .filter((r) => r.recipe.course !== "preparation")
     .concat(recipes.filter((r) => r.recipe.course === "preparation"))
@@ -249,58 +255,88 @@ export default async function MappingsPage({
           </EmptyState>
         </Card>
       ) : (
-        <Card>
-          <CardTitle hint="Triés par quantité vendue. « Hors stock » : supplément, service, carte cadeau… (compté comme couvert, sans consommation).">
-            Produits vendus sans fiche ({unmapped.length})
-          </CardTitle>
-          {!unmapped.length ? (
-            <p className="text-sm text-muted">Tous les produits vendus de la période ont une correspondance.</p>
-          ) : (
-            <div className="overflow-x-auto">
-              <table className={tableClass + " [&_th]:whitespace-nowrap"}>
-                <thead>
-                  <tr>
-                    <th>Produit vendu</th>
-                    <th>Code article</th>
-                    <th className="!text-right">Quantité</th>
-                    <th className="!text-right">Lignes</th>
-                    <th>Dernière vente</th>
-                    {sold.showAmounts && <th className="!text-right">CA HT</th>}
-                    {canMap && <th>Associer</th>}
-                  </tr>
-                </thead>
-                <tbody>
-                  {unmapped.map((r, i) => (
-                    <tr key={r.key} data-unmapped={r.label}>
-                      <td className="min-w-40 font-medium">{r.label}</td>
-                      <td className="text-muted">{r.code ?? "—"}</td>
-                      <td className="num text-right">{formatQuantity(r.quantity)}</td>
-                      <td className="num text-right text-muted">{r.lines}</td>
-                      <td className="text-muted">{day(r.lastSale)}</td>
-                      {sold.showAmounts && (
-                        <td className="num text-right">{r.amountHt ? formatEUR(r.amountHt) : "Donnée manquante"}</td>
-                      )}
-                      {canMap && (
-                        <td>
-                          {recipes.length ? (
-                            mappingForm(r.label, `u${i}`, undefined, r.code)
-                          ) : (
-                            <Link
-                              href="/menus/nouvelle"
-                              className="inline-flex items-center text-xs font-medium text-accent hover:underline"
-                            >
-                              Créer une fiche
-                            </Link>
-                          )}
-                        </td>
-                      )}
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+        <>
+          {byName.length > 0 && (
+            <Card className="mb-6" data-section="name-links">
+              <CardTitle hint="Même nom en caisse et sur la fiche technique. 1 portion par vente, ventes passées comprises.">
+                {pluriel(byName.length, "plat", "plats")} à relier à sa fiche du même nom
+              </CardTitle>
+              <ul className="mb-4 space-y-1 text-sm">
+                {byName.slice(0, 12).map((m) => (
+                  <li key={m.key}>
+                    {m.label} <span className="text-muted">→ fiche « {m.recipeName} »</span>
+                  </li>
+                ))}
+                {byName.length > 12 && <li className="text-muted">et {byName.length - 12} autres</li>}
+              </ul>
+              {canMap ? (
+                <ActionForm
+                  action={linkByNameAction}
+                  hidden={{ e: scope.selection, from: period.from, to: period.to }}
+                  submit={`Relier ${byName.length > 1 ? `les ${byName.length} plats` : "ce plat"}`}
+                  pending="Liaison…"
+                  className="space-y-0"
+                />
+              ) : (
+                <p className="text-xs text-muted">
+                  Un membre sans restriction d&apos;établissement peut les relier d&apos;un clic.
+                </p>
+              )}
+            </Card>
           )}
-        </Card>
+          <Card>
+            <CardTitle hint="Triés par quantité vendue. « Hors stock » : supplément, service, carte cadeau… (compté comme couvert, sans consommation).">
+              Produits vendus sans fiche ({unmapped.length})
+            </CardTitle>
+            {!unmapped.length ? (
+              <p className="text-sm text-muted">Tous les produits vendus de la période ont une correspondance.</p>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className={tableClass + " [&_th]:whitespace-nowrap"}>
+                  <thead>
+                    <tr>
+                      <th>Produit vendu</th>
+                      <th>Code article</th>
+                      <th className="!text-right">Quantité</th>
+                      <th className="!text-right">Lignes</th>
+                      <th>Dernière vente</th>
+                      {sold.showAmounts && <th className="!text-right">CA HT</th>}
+                      {canMap && <th>Associer</th>}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {unmapped.map((r, i) => (
+                      <tr key={r.key} data-unmapped={r.label}>
+                        <td className="min-w-40 font-medium">{r.label}</td>
+                        <td className="text-muted">{r.code ?? "—"}</td>
+                        <td className="num text-right">{formatQuantity(r.quantity)}</td>
+                        <td className="num text-right text-muted">{r.lines}</td>
+                        <td className="text-muted">{day(r.lastSale)}</td>
+                        {sold.showAmounts && (
+                          <td className="num text-right">{r.amountHt ? formatEUR(r.amountHt) : "Donnée manquante"}</td>
+                        )}
+                        {canMap && (
+                          <td>
+                            {recipes.length ? (
+                              mappingForm(r.label, `u${i}`, undefined, r.code)
+                            ) : (
+                              <Link
+                                href="/menus/nouvelle"
+                                className="inline-flex items-center text-xs font-medium text-accent hover:underline"
+                              >
+                                Créer une fiche
+                              </Link>
+                            )}
+                          </td>
+                        )}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </Card>
+        </>
       )}
 
       {failed.length > 0 && (

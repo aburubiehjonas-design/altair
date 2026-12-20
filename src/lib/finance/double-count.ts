@@ -171,7 +171,7 @@ export interface PayrollOverlap {
 
 /** Charge (ou échéance) saisie de la catégorie « salaires et cotisations ». */
 export const isPayrollCharge = (e: ExpenseInput) =>
-  (e.source === undefined || e.source === "expense") && e.category === "payroll";
+  (e.source === undefined || e.source === "expense" || e.source === "books_payroll") && e.category === "payroll";
 
 /**
  * L'estimation d'un établissement entre-t-elle dans le résultat, une fois retirés les jours remplacés par une charge saisie ?

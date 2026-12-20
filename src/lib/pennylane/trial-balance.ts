@@ -3,7 +3,14 @@
  * Vraies données (18/12/2026) : sans fichier de caisse, le chiffre d'affaires vient des comptes 70 saisis par le comptable.
  */
 import { MAX_PAGES, PAGE_SIZE, PennylaneError, pennylaneGet, type Fetcher } from "@/lib/pennylane/client";
-import { computeSig, parseTrialBalanceLine, type Period, type TrialBalanceLine } from "@/lib/finance";
+import {
+  computeSig,
+  parseTrialBalanceLine,
+  payrollAccounts,
+  type BooksPayrollMonth,
+  type Period,
+  type TrialBalanceLine,
+} from "@/lib/finance";
 
 /** Toutes les pages de la balance d'une période (pagination par curseur, seule documentée par Pennylane, lue le 15/12/2026). */
 export async function readTrialBalance(
@@ -85,16 +92,25 @@ export async function readBooksRevenue(
   token: string,
   months: readonly string[],
   fetcher?: Fetcher,
-): Promise<{ months: Record<string, string | null>; error: string | null }> {
+): Promise<{
+  months: Record<string, string | null>;
+  /** Salaires et charges du comptable (comptes 64) du même mois, lus dans la même balance (20/12/2026). */
+  payroll: Record<string, BooksPayrollMonth | null>;
+  error: string | null;
+}> {
   const out: Record<string, string | null> = {};
+  const payroll: Record<string, BooksPayrollMonth | null> = {};
+  const zero = (v: string) => /^-?0(\.0+)?$/.test(v);
   for (const m of months) {
     try {
       const { lines } = await readTrialBalance(token, { from: monthStart(m), to: monthEnd(m) }, fetcher);
       const ca = computeSig(lines).chiffreAffaires;
-      out[m] = ca && !/^-?0(\.0+)?$/.test(ca) ? ca : null;
+      out[m] = ca && !zero(ca) ? ca : null;
+      const p = payrollAccounts(lines);
+      payroll[m] = zero(p.total) ? null : p;
     } catch (e) {
-      return { months: out, error: e instanceof Error ? e.message : "Erreur de lecture de la balance." };
+      return { months: out, payroll, error: e instanceof Error ? e.message : "Erreur de lecture de la balance." };
     }
   }
-  return { months: out, error: null };
+  return { months: out, payroll, error: null };
 }

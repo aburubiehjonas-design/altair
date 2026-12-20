@@ -2,6 +2,8 @@
 
 ## V2 · Préparation du restaurant pilote
 
+- [x] Chiffres complets (v0.700, audit du 20/12) : marge par plat reliée par le nom, Cashpad pour tous les packs qui lisent les ventes, coefficient de charges et vrais salaires des mois finis depuis Pennylane (restes K-697).
+- [ ] Chiffres complets lot D : remises et formules Cashpad réparties sur les plats, après la première vraie clé Cashpad (K-671).
 - [x] Marketing lot 1 « SEO local » (v0.696) : plan de mots-clés, suivi 6 mois des recherches Google, score SEO local, mots-clés dans les actualités (attend la validation de Jonas).
 - [x] Marketing lot 2 « Présence » (v0.697) : Google et Facebook comparés, alertes classées, notification du lundi, copie entre établissements (attend la validation de Jonas).
 - [x] Marketing lot 3 « E-réputation » (v0.698) : avis Facebook, évolution des thèmes, alerte sujet sensible, rapport (attend la validation de Jonas ; reliez de nouveau Facebook).
@@ -10,7 +12,7 @@
 - [x] v0.692 Plus d'erreur dans les onglets ouverts pendant une mise en ligne (demande de Jonas du 20/12) : clé des actions serveur stable (ADR-373), rechargement automatique unique sinon (restes K-691).
 - [x] Site vitrine ultra-rapide (v0.686) : CSS propre au site (PERF-20, ADR-372), catalogue hors du JavaScript, recalculs de style réduits, 56 captures identiques au pixel (restes K-689).
 - [x] v0.695 Commander « Plus rapide ailleurs » : même produit chez un fournisseur qui livre plus tôt (ou qui part sans attendre un franco), bascule en un clic, bouton « Tout passer au plus rapide » (demande de Jonas du 20/12).
-- [x] v0.685 Inscription confirmée par e-mail (demande de Jonas du 20/12, annule ADR-212) : compte en attente, lien par la boîte ALTAIR, connexion refusée avant confirmation, connexion directe après le lien (restes K-688). Attend la validation de Jonas.
+- [x] v0.685 Inscription confirmée par e-mail (demande de Jonas du 20/12, annule ADR-212) : compte en attente, lien par la boîte ALTAIR, connexion refusée avant confirmation, connexion directe après le lien (restes K-697). Attend la validation de Jonas.
 - [x] Audit complet des bugs du 20/12 (v0.677) : 3 568 pages, 1 214 envois de formulaires, 7 485 adresses piégées, cloisonnement gérant ; refus en erreur 500, dates UTC, dates impossibles, montants mal saisis corrigés ; robots dans `scripts/audit-bugs/` (restes K-686).
 - [x] v0.675 Achats, audit extrême du 20/12 lot 1 : avoirs partiels, avoir reçu noté par le restaurant, doublons d'avoir, numéro client figé sur le bon (attend la validation de Jonas).
 - [x] v0.678 Achats, audit extrême du 20/12 lot 2 « Prix justes » : tolérance d'écart de prix, envoi bloqué sans numéro client (option), nature et motif des prix, doublons de facture ; supprimer un produit (archivé, historique gardé) et unité sachet (demandes de Jonas du 20/12).

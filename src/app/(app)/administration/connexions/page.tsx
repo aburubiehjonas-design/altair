@@ -14,7 +14,7 @@ import {
 } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
-import { moduleVisible, viewOf } from "@/lib/modules/packs";
+import { cashpadOffered, moduleVisible, viewOf } from "@/lib/modules/packs";
 import { getGoogleStatus } from "@/lib/services/marketing/google-business";
 import { getMetaStatus } from "@/lib/services/marketing/social";
 import { getMailSettings } from "@/lib/services/core/mail";
@@ -136,7 +136,8 @@ export default async function ConnectionsPage({
   const gmail = hasPermission(s.ctx, "team.view") && hasPermission(s.ctx, "connect.manage");
   const pennylane = moduleVisible("banque", view) && hasPermission(s.ctx, "bank.view");
   // Caisse Cashpad (v0.635.2) : un accès par établissement, saisi dans Ventes › Caisse Cashpad.
-  const cashpad = moduleVisible("ventes", view) && hasPermission(s.ctx, "sales.view");
+  // Proposée à tous les packs qui lisent les ventes (planning, achats, finance), pas seulement à la Finance (20/12/2026).
+  const cashpad = cashpadOffered(view) && hasPermission(s.ctx, "sales.view");
   const flash = (k: string) => (typeof sp[k] === "string" ? (sp[k] as string).slice(0, 300) : null);
 
   const ests = (await loadScope(s.ctx, sp, { allowAll: false })).establishments.map((e) => ({

@@ -3,8 +3,12 @@ import { revalidatePath } from "next/cache";
 import { requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import type { FormState } from "@/components/ui/action-form";
+import { loadScope } from "../../scope-data";
+import { addDays, type Period } from "@/lib/finance";
+import { todayParis } from "@/lib/web/scope";
 import {
   SalesRecipeError,
+  applyNameLinks,
   deleteProductMapping,
   ignoreProduct,
   parseMappingScope,
@@ -69,5 +73,20 @@ export async function deleteMappingAction(_p: FormState, f: FormData): Promise<F
   return run("suppression", async () => {
     await deleteProductMapping(s.ctx, str(f, "id"), undefined, parseMappingScope(str(f, "scope")));
     return "Correspondance supprimée.";
+  });
+}
+
+/** Relie d'un clic les produits vendus sans fiche à la fiche du même nom (même période et établissements que la page). */
+export async function linkByNameAction(_p: FormState, f: FormData): Promise<FormState> {
+  const s = await requirePage("recipes.manage");
+  return run("liaison par le nom", async () => {
+    const sp = { e: str(f, "e") || undefined, from: str(f, "from") || undefined, to: str(f, "to") || undefined };
+    const scope = await loadScope(s.ctx, sp);
+    const today = todayParis();
+    const period: Period = sp.from || sp.to ? scope.period : { from: addDays(today, -90), to: today };
+    const { linked } = await applyNameLinks(s.ctx, scope.establishmentIds, period);
+    return linked
+      ? `${linked} plat${linked > 1 ? "s" : ""} relié${linked > 1 ? "s" : ""} à sa fiche du même nom.`
+      : "Aucun plat à relier : rien n'a changé.";
   });
 }
