@@ -130,6 +130,8 @@ const usualFor = (it: CatalogItem, supplierId: string) => {
 };
 /** Produits par page (v0.257, demande du porteur) : 906 lignes d'un bloc rendaient le téléphone lent à chaque ajout. */
 const PAGE = 50;
+/** Produits du tout premier dessin de la page (v0.677). */
+const FIRST = 12;
 const packPrice = (size: string, unitPrice: string) => formatEUR(Money.of(new D(unitPrice).times(size)).round());
 
 export function CatalogShop({
@@ -141,7 +143,7 @@ export function CatalogShop({
   time,
   families,
   familyImages,
-  items,
+  itemsJson,
   suppliers,
 }: {
   establishmentId: string;
@@ -152,9 +154,11 @@ export function CatalogShop({
   time: string;
   families: string[];
   familyImages?: Readonly<Record<string, string>>;
-  items: CatalogItem[];
+  /** Produits en texte JSON (v0.677), champs vides omis (absents = null). */
+  itemsJson: string;
   suppliers: Supplier[];
 }) {
+  const items = useMemo(() => JSON.parse(itemsJson) as CatalogItem[], [itemsJson]);
   const storeKey = `altair.panier.${establishmentId}`;
   const sup = useMemo(() => new Map(suppliers.map((s) => [s.id, s])), [suppliers]);
   const byId = useMemo(() => new Map(items.map((i) => [i.itemId, i])), [items]);
@@ -434,6 +438,11 @@ export function CatalogShop({
   // « Tout afficher » par morceaux (v0.666) : les 50 premiers produits tout de suite, puis 150 de plus à chaque image, en
   // arrière-plan (transition) : 900 produits d'un coup bloquaient un téléphone lent ~1,4 s sans rien afficher.
   const [drawn, setDrawn] = useState(PAGE);
+  // Ouverture de Commander (v0.677) : le premier dessin ne fait que les 12 premiers produits (l'écran d'un téléphone en montre
+  // 5), la suite de la page arrive juste après, en arrière-plan. Avant : 50 lignes créées et mises en page avant le premier
+  // affichage, ~0,3 s de plus qu'une autre page sur un téléphone lent.
+  const [opened, setOpened] = useState(false);
+  useEffect(() => startTransition(() => setOpened(true)), []);
   if (useChanged(`${showAll}|${dq}|${df}|${onlySup}|${favOnly}`)) setDrawn(PAGE);
   useEffect(() => {
     if (!showAll || drawn >= shown.length) return;
@@ -471,7 +480,7 @@ export function CatalogShop({
           a.family.localeCompare(b.family, "fr"),
       );
     let skip = showAll ? 0 : (current - 1) * PAGE,
-      left = showAll ? drawn : PAGE;
+      left = Math.min(showAll ? drawn : PAGE, opened ? Infinity : FIRST);
     const out: typeof all = [];
     for (const sec of all) {
       if (left <= 0) break;
@@ -485,7 +494,7 @@ export function CatalogShop({
       out.push({ ...sec, items: part });
     }
     return out;
-  }, [shown, current, showAll, drawn, families]);
+  }, [shown, current, showAll, drawn, opened, families]);
 
   const groups = useMemo(() => {
     const m = new Map<string, { line: CartLine; it: CatalogItem; ht: Money }[]>();

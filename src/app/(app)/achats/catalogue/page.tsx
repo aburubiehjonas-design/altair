@@ -18,6 +18,8 @@ import { budgetViews } from "@/components/purchasing/budget-views";
 import type { CatalogItem } from "@/lib/services/purchasing/order-catalog";
 
 /** Seuls les champs affichés partent vers le téléphone (v0.257) : page bien plus légère avec ~900 produits. */
+// Envoyés en un seul texte JSON (v0.677), champs vides omis : le téléphone le lit d'un coup (JSON.parse natif) au lieu de
+// décoder ~900 objets valeur par valeur ; ouverture de Commander plus rapide.
 function toShopItem(it: CatalogItem): ShopItem {
   return {
     itemId: it.itemId,
@@ -116,7 +118,7 @@ export default async function CataloguePage({
           time={cat.time}
           families={families}
           familyImages={familyImages}
-          items={cat.items.map(toShopItem)}
+          itemsJson={JSON.stringify(cat.items.map(toShopItem), (_k, v: unknown) => (v === null ? undefined : v))}
           suppliers={cat.suppliers.map((x) => ({
             ...x,
             logo: logos.get(x.id) ?? null,
