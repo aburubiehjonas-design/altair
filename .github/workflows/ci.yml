@@ -454,6 +454,9 @@ jobs:
   # version en production, comparer deux versions, revenir à l'une d'elles. Job séparé : seul lui peut écrire dans le dépôt.
   etiquette:
     needs: deploy
+    # Sans cette condition, l'étiquette était sautée à chaque mise en ligne : quand main reprend les tests déjà passés sur
+    # la branche, e2e est « skipped » en amont, et un job dont un ancêtre est sauté est sauté aussi (audit de propreté PR-06).
+    if: ${{ !cancelled() && needs.deploy.result == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:

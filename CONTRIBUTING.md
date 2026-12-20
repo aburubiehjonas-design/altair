@@ -22,7 +22,9 @@ journal, secrets) sont dans [CLAUDE.md](CLAUDE.md) : elles s'appliquent à tout 
 - React : pas d'effet qui recopie un état dans un autre ; utilisez les hooks de `src/lib/react/`. Images : `Img`
   (`src/components/ui/img.tsx`). Une exception de lint porte toujours sa raison :
   `// eslint-disable-next-line règle -- pourquoi`.
-- Base : modifier `src/lib/db/schema.ts`, puis `pnpm db:generate`. Une table avec `organization_id` termine sa
+- Base : modifier le fichier du domaine dans `src/lib/db/schema/` (socle, achats, rh, finance, haccp, clients,
+  outils ; une table qui référence un domaine plus loin dans cet ordre va dans le fichier de ce domaine), puis
+  `pnpm db:generate`. Seuls les 5 derniers instantanés de `drizzle/meta/` sont gardés (l'historique reste dans Git). Une table avec `organization_id` termine sa
   migration par `SELECT altair_enable_tenant_rls();`. Un numéro de migration renuméroté reçoit un `when` croissant
   dans `drizzle/meta/_journal.json`, sinon la production l'ignore. Après une migration, `pnpm db:dictionnaire` (base
   locale migrée) met à jour `docs/donnees/` ; un test échoue s'il est en retard.
