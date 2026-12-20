@@ -303,6 +303,12 @@ export default async function BudgetPage({
                   ? `, ajustée au nombre de jours (× ${preview.targets.dayFactor.replace(".", ",")})`
                   : ""}
                 .
+                {preview.base.revenueFrom === "historique" && (
+                  <span className="block" data-budget-base-history>
+                    Sans vente enregistrée sur ce mois de base : chiffre d'affaires et couverts tirés de l'historique
+                    mensuel importé des exports Cashpad (Ventes › Historique mensuel).
+                  </span>
+                )}
               </p>
               <div className="overflow-x-auto">
                 <table className={tableClass}>

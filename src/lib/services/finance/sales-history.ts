@@ -137,3 +137,30 @@ export async function getSalesHistory(
     importedAt: r.importedAt,
   }));
 }
+
+/**
+ * Totaux mensuels importés pour des mois donnés (CA HT et couverts), à l'usage des services qui ont déjà vérifié leurs
+ * droits et l'établissement (budget calculé depuis l'historique). Seul un export en HT donne un CA HT : un export en
+ * TTC n'est pas converti (la TVA du mois n'est pas toujours connue).
+ */
+export async function historyTotalsFor(
+  ctx: AccessContext,
+  establishmentId: string,
+  months: string[],
+  dbx: DB = defaultDb,
+): Promise<Map<string, { revenueHt: string | null; covers: number | null }>> {
+  if (!months.length) return new Map();
+  const t = schema.salesMonthHistory;
+  const rows = await dbx
+    .select({ month: t.month, amountHt: t.amountHt, covers: t.covers })
+    .from(t)
+    .where(
+      and(
+        eq(t.organizationId, ctx.organizationId),
+        eq(t.establishmentId, establishmentId),
+        eq(t.kind, "total"),
+        inArray(t.month, months),
+      ),
+    );
+  return new Map(rows.map((r) => [r.month, { revenueHt: r.amountHt, covers: r.covers }]));
+}

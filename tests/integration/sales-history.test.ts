@@ -3,6 +3,7 @@ import { eq } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { getSalesHistory, importSalesHistory } from "@/lib/services/finance/sales-history";
+import { budgetFromHistory } from "@/lib/services/finance/budget";
 import type { CashpadSynthese, HistoryRow } from "@/lib/imports/cashpad-synthese";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
@@ -72,5 +73,13 @@ describe("historique mensuel des ventes", () => {
     await expect(
       importSalesHistory(B.ctx, { establishmentId: est, fileName: "x.xlsx", data: data([row({ amountHt: "1" })]) }),
     ).rejects.toThrow();
+  });
+
+  it("budget depuis l'historique : sans vente ce mois-là, la base vient de l'historique importé", async () => {
+    const p = await budgetFromHistory(A.ctx, est, "2027-01", "last_year", "10");
+    expect(p.base).toMatchObject({ revenueHt: "1010.00", covers: "40", revenueFrom: "historique" });
+    expect(p.targets.revenueHt).toBe("1111.00");
+    const none = await budgetFromHistory(A.ctx, est, "2027-03", "last_year", "10");
+    expect(none.base).toMatchObject({ revenueHt: null, revenueFrom: "ventes" });
   });
 });
