@@ -44,7 +44,7 @@ export function siteGraph() {
         url: `${base}/`,
         logo: { "@type": "ImageObject", url: `${base}/brand/icon-512.png`, width: 512, height: 512 },
         foundingDate: String(ALTAIR_SINCE),
-        description: "ALTAIR, logiciel gratuit de gestion de restaurant, idée originale d'un restaurateur.",
+        description: "ALTAIR, logiciel de gestion de restaurant, idée originale d'un restaurateur.",
       },
       {
         "@type": "WebSite",
@@ -63,13 +63,12 @@ export function siteGraph() {
         applicationSubCategory: "Logiciel de gestion de restaurant",
         operatingSystem: "Web, Android, iOS, Windows, macOS",
         inLanguage: "fr-FR",
-        isAccessibleForFree: true,
         url: `${base}/`,
         image: `${base}/site/haccp-d.webp`,
         description:
-          "Logiciel gratuit de gestion de restaurant : HACCP, planning, pointeuse, commandes fournisseurs, inventaires, fiches techniques et communication.",
+          "Logiciel de gestion de restaurant : HACCP, planning, pointeuse, commandes fournisseurs, inventaires, fiches techniques et communication.",
         featureList: FEATURES,
-        offers: { "@type": "Offer", price: "0", priceCurrency: "EUR", availability: "https://schema.org/InStock" },
+        // v0.689 : ni « gratuit » ni prix annoncé aux moteurs de recherche (demande du porteur du 20/12).
         publisher: { "@id": ORG_ID() },
       },
     ],

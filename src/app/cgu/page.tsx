@@ -5,21 +5,21 @@ import { EDITOR } from "@/lib/site/legal";
 export const metadata: Metadata = {
   title: "Conditions générales d'utilisation",
   description:
-    "Conditions d'utilisation d'ALTAIR, logiciel de restaurant gratuit : compte, données, disponibilité, responsabilité.",
+    "Conditions d'utilisation d'ALTAIR, logiciel de gestion de restaurant : compte, données, disponibilité, responsabilité.",
   alternates: { canonical: "/cgu" },
 };
 
-/** CGU (v0.412, audit REG-003 ; v0.605 : éditeur seul interlocuteur, statut d'hébergeur, garantie du client, plafond) : alignées sur le service réel (gratuit, compte actif tout de suite, export et suppression). */
+/** CGU (v0.412, audit REG-003 ; v0.605 : éditeur seul interlocuteur, statut d'hébergeur, garantie du client, plafond) : alignées sur le service réel (aucune facturation aujourd'hui, compte actif tout de suite, export et suppression). v0.689 : plus de promesse de gratuité (demande du porteur du 20/12), § 4 Prix réécrit. */
 export default function CguPage() {
   return (
     <LegalPage title="Conditions générales d'utilisation d'ALTAIR">
       <section>
         <h2>1. Objet</h2>
         <p>
-          ALTAIR est une plateforme d&apos;entraide entre restaurants : un outil en ligne gratuit, mis à disposition tel
-          quel, pour gérer un restaurant (hygiène, équipe et planning, pointage, achats et stocks, communication). Les
-          membres l&apos;utilisent en toute autonomie. Ces conditions s&apos;appliquent au restaurant qui crée un compte
-          (« le client ») et aux personnes qu&apos;il invite. Créer un compte ou utiliser ALTAIR vaut acceptation de ces
+          ALTAIR est une plateforme d&apos;entraide entre restaurants : un outil en ligne mis à disposition tel quel,
+          pour gérer un restaurant (hygiène, équipe et planning, pointage, achats et stocks, communication). Les membres
+          l&apos;utilisent en toute autonomie. Ces conditions s&apos;appliquent au restaurant qui crée un compte (« le
+          client ») et aux personnes qu&apos;il invite. Créer un compte ou utiliser ALTAIR vaut acceptation de ces
           conditions.
         </p>
       </section>
@@ -44,7 +44,14 @@ export default function CguPage() {
       </section>
       <section>
         <h2>4. Prix</h2>
-        <p>ALTAIR est gratuit : aucun abonnement, aucune option payante, aucune carte bancaire demandée.</p>
+        <p>
+          L&apos;utilisation d&apos;ALTAIR ne donne lieu aujourd&apos;hui à aucune facturation, et aucun moyen de
+          paiement n&apos;est demandé. L&apos;éditeur peut rendre ALTAIR payant, en tout ou partie, y compris pour les
+          comptes déjà ouverts. Le prix et sa date d&apos;entrée en vigueur sont annoncés au client au moins 30 jours à
+          l&apos;avance. À partir de cette date, continuer à utiliser ALTAIR suppose d&apos;accepter ce prix et de le
+          payer. Le client qui ne l&apos;accepte pas peut, avant cette date, exporter ses données et fermer son compte
+          sans frais. Aucune somme n&apos;est due pour la période antérieure.
+        </p>
       </section>
       <section>
         <h2>5. Compte</h2>
@@ -141,9 +148,9 @@ export default function CguPage() {
       <section>
         <h2>10. Disponibilité et sauvegardes</h2>
         <p>
-          ALTAIR est fourni gratuitement, tel quel. L&apos;éditeur fait de son mieux pour que le service fonctionne en
-          continu, sans garantie de disponibilité ni d&apos;absence d&apos;erreur. La base est sauvegardée chaque jour
-          et avant chaque mise à jour.
+          ALTAIR est fourni tel quel. L&apos;éditeur fait de son mieux pour que le service fonctionne en continu, sans
+          garantie de disponibilité ni d&apos;absence d&apos;erreur. La base est sauvegardée chaque jour et avant chaque
+          mise à jour.
         </p>
       </section>
       <section>
@@ -187,10 +194,10 @@ export default function CguPage() {
       <section>
         <h2>13. Propriété</h2>
         <p>
-          L&apos;éditeur accorde au client un droit d&apos;utiliser ALTAIR, gratuit, personnel et révocable, pour ses
-          établissements. Le logiciel, ses textes et son logo ne peuvent être copiés, revendus ni modifiés. Le client
-          reste propriétaire de ses contenus et autorise l&apos;éditeur à les héberger et à les afficher dans ALTAIR,
-          seulement pour faire fonctionner le service.
+          L&apos;éditeur accorde au client un droit d&apos;utiliser ALTAIR, personnel, non exclusif et révocable, pour
+          ses établissements. Le logiciel, ses textes et son logo ne peuvent être copiés, revendus ni modifiés. Le
+          client reste propriétaire de ses contenus et autorise l&apos;éditeur à les héberger et à les afficher dans
+          ALTAIR, seulement pour faire fonctionner le service.
         </p>
       </section>
       <section>
@@ -205,8 +212,8 @@ export default function CguPage() {
         <h2>15. Responsabilité</h2>
         <ul>
           <li>
-            Le service étant gratuit, l&apos;éditeur n&apos;est responsable que des dommages directs causés par sa faute
-            prouvée, dans la limite de 100 € au total par client.
+            Tant que le service n&apos;est pas facturé, l&apos;éditeur n&apos;est responsable que des dommages directs
+            causés par sa faute prouvée, dans la limite de 100 € au total par client.
           </li>
           <li>
             Il ne répond pas des pertes indirectes (chiffre d&apos;affaires, image, données), ni des décisions prises

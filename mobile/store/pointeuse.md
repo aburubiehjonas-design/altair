@@ -25,4 +25,4 @@ ALTAIR - POINTEUSE enregistre les arrivées et départs de votre équipe.
 
 Les photos et signatures sont conservées 31 jours.
 
-ALTAIR est gratuit, sans achat ni abonnement. Connectez-vous avec le compte ALTAIR de votre restaurant.
+Connectez-vous avec le compte ALTAIR de votre restaurant.

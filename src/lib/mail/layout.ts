@@ -7,7 +7,7 @@
 import { siteUrl } from "@/lib/site/url";
 
 export const BRAND_NAME = "ALTAIR";
-export const BRAND_TAGLINE = "Le logiciel gratuit pour les restaurants";
+export const BRAND_TAGLINE = "Le logiciel des restaurants";
 export const BRAND_COPYRIGHT = "© 2021 ALTAIR";
 export const LOGO_PATH = "/brand/altair-logo-email.png";
 

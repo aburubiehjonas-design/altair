@@ -174,9 +174,19 @@ export function PlanningStatsDock(p: DockProps) {
   const reel = mode === "reel";
   // Cases d'objectifs (v0.375) : le responsable tape ses montants directement dans la colonne de la semaine.
   const edit = !reel && p.canManage;
-  const goal = (field: GoalField, label: string, suffix: string, value: string | null, example: string) =>
+  // v0.690 (maquette de Jonas du 20/12, « plus simple et propre ») : l'objectif se lit « / 866h40 max » à côté de la valeur
+  // et se modifie d'un clic sur ce texte (plus de case toujours affichée).
+  const goal = (
+    field: GoalField,
+    label: string,
+    suffix: string,
+    value: string | null,
+    example: string,
+    shown?: string | null,
+  ) =>
     edit ? (
       <GoalInput
+        shown={shown ?? null}
         establishmentId={p.establishmentId}
         monday={p.monday}
         weekNumber={p.weekNumber}
@@ -248,10 +258,10 @@ export function PlanningStatsDock(p: DockProps) {
       {state === "ouvert" && (
         <>
           <div ref={body} className="overflow-x-auto">
-            <table className="w-full min-w-[1080px] table-fixed border-collapse text-xs" data-stats-table>
+            <table className="w-full min-w-[1160px] table-fixed border-collapse text-xs" data-stats-table>
               <thead>
                 <tr className="border-b border-border/60 text-xs text-muted">
-                  <th className="w-40 px-3 py-1 text-left font-medium sm:w-56">
+                  <th className="w-56 px-3 py-1 text-left font-medium sm:w-72">
                     <PeriodSwitch {...p} />
                   </th>
                   {s.days.map((d, i) => (
@@ -267,11 +277,17 @@ export function PlanningStatsDock(p: DockProps) {
               </thead>
               <tbody className="[&_td]:border-l [&_td]:border-border/60 [&_td]:px-2 [&_td]:py-1 [&_td]:text-center [&_tr]:border-b [&_tr]:border-border/60">
                 <tr data-row="ventes">
-                  <RowHead
-                    label={`${reel ? "Ventes réelles HT" : "Ventes HT"}${per}`}
-                    goal={!monthly && goal("weekSalesHt", "obj.", "€", p.objectives.weekSales, "35000")}
-                  >
+                  <RowHead label={`${reel ? "Ventes réelles (HT)" : "Ventes budgétées (HT)"}${per}`}>
                     <Flash v={w.budget?.value ?? ""}>{w.budget ? eur(w.budget.value) : <Missing />}</Flash>
+                    {!monthly &&
+                      goal(
+                        "weekSalesHt",
+                        "prévues",
+                        "€",
+                        p.objectives.weekSales,
+                        "35000",
+                        p.objectives.weekSales ? eur(p.objectives.weekSales) : null,
+                      )}
                   </RowHead>
                   {s.days.map((d) => (
                     <td key={d.date} className={cn(d.future && "text-muted/70")}>
@@ -290,20 +306,19 @@ export function PlanningStatsDock(p: DockProps) {
                   ))}
                 </tr>
                 <tr data-row="heures">
-                  <RowHead
-                    label={`${reel ? "Heures travaillées" : "Heures"}`}
-                    goal={goal(
+                  <RowHead label={`${reel ? "Heures travaillées" : "Heures planifiées"}`}>
+                    <Flash v={String(w.plannedMinutes)} className={tone(hoursOk(w))}>
+                      {fmtHours(w.plannedMinutes)}
+                    </Flash>
+                    {goal(
                       monthly ? "maxMonthlyHours" : "maxWeeklyHours",
                       "max",
                       "h",
                       maxH,
                       monthly ? "480" : "120",
+                      w.maxMinutes !== null ? fmtHours(w.maxMinutes) : null,
                     )}
-                  >
-                    <Flash v={String(w.plannedMinutes)} className={tone(hoursOk(w))}>
-                      {fmtHours(w.plannedMinutes)}
-                    </Flash>
-                    {w.maxMinutes !== null && (
+                    {!edit && w.maxMinutes !== null && (
                       <Sub
                         inline
                         title={
@@ -333,13 +348,18 @@ export function PlanningStatsDock(p: DockProps) {
                   ))}
                 </tr>
                 <tr data-row="productivite">
-                  <RowHead
-                    label={`${reel ? "Productivité réelle" : "Productivité"}`}
-                    goal={goal("minProductivityHt", "min", "€/h", p.objectives.minProductivity, "60")}
-                  >
+                  <RowHead label={`${reel ? "Productivité réelle" : "Productivité"}`}>
                     <Flash v={w.productivity ?? ""} className={tone(prodOk(w))}>
                       {w.productivity ? `${num(w.productivity)} €/h` : "—"}
                     </Flash>
+                    {goal(
+                      "minProductivityHt",
+                      "min.",
+                      "€/h",
+                      p.objectives.minProductivity,
+                      "60",
+                      p.objectives.minProductivity ? `${num(p.objectives.minProductivity)} €/h` : null,
+                    )}
                     {!edit && p.objectives.minProductivity && (
                       <Sub inline>/ {num(p.objectives.minProductivity)} €/h min.</Sub>
                     )}
@@ -353,19 +373,18 @@ export function PlanningStatsDock(p: DockProps) {
                   ))}
                 </tr>
                 <tr data-row="cout">
-                  <RowHead
-                    label={"Coût des shifts"}
-                    goal={goal(
+                  <RowHead label={"Coût estimé des shifts"}>
+                    <Flash v={w.cost ?? ""} className={tone(!maxC || !w.cost ? null : !w.overCost)}>
+                      {w.cost ? `${eur(w.cost)}${w.loaded ? "" : " brut"}` : w.plannedMinutes ? <Missing /> : "—"}
+                    </Flash>
+                    {goal(
                       monthly ? "maxMonthlyCost" : "maxWeeklyCost",
                       "max",
                       "€",
                       maxC,
                       monthly ? "36000" : "9000",
+                      maxC ? eur(maxC) : null,
                     )}
-                  >
-                    <Flash v={w.cost ?? ""} className={tone(!maxC || !w.cost ? null : !w.overCost)}>
-                      {w.cost ? `${eur(w.cost)}${w.loaded ? "" : " brut"}` : w.plannedMinutes ? <Missing /> : "—"}
-                    </Flash>
                     {!edit && maxC && <Sub inline>/ {eur(maxC)} max</Sub>}
                     {w.extraCost && <Pill>{eur(w.extraCost)} supp.</Pill>}
                   </RowHead>
@@ -388,10 +407,18 @@ export function PlanningStatsDock(p: DockProps) {
                   ))}
                 </tr>
                 <tr data-row="pourcentage">
-                  <RowHead label={"% des ventes"} goal={goal("maxCostPct", "max", "%", p.objectives.maxCostPct, "25")}>
+                  <RowHead label={"Coût des shifts en % des ventes"}>
                     <Flash v={w.costPct ?? ""} className={tone(pctOk(w))}>
                       {w.costPct ? `${num(w.costPct)} %` : "—"}
                     </Flash>
+                    {goal(
+                      "maxCostPct",
+                      "max",
+                      "%",
+                      p.objectives.maxCostPct,
+                      "25",
+                      p.objectives.maxCostPct ? `${num(p.objectives.maxCostPct)} %` : null,
+                    )}
                     {!edit && p.objectives.maxCostPct && <Sub inline>/ {num(p.objectives.maxCostPct)} % max</Sub>}
                   </RowHead>
                   {s.days.map((d) => (
@@ -432,16 +459,17 @@ export function PlanningStatsDock(p: DockProps) {
 }
 
 /** En-tête de ligne compact (v0.379) : libellé et case d'objectif sur la même ligne, valeur dessous, tout le panneau sans défilement. */
-function RowHead({ label, goal, children }: { label: string; goal?: ReactNode; children: ReactNode }) {
+/**
+ * En-tête de ligne (v0.690, maquette de Jonas du 20/12) : le libellé en entier, puis la valeur en gras, « / objectif » et la
+ * pastille « supp. » sur la même ligne. L'objectif se modifie d'un clic sur son texte.
+ */
+function RowHead({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <th scope="row" className="px-3 py-1 text-left align-middle font-normal">
-      <span className="flex items-center justify-between gap-1.5">
-        <span className="truncate text-xs text-muted" title={label}>
-          {label}
-        </span>
-        {goal}
+    <th scope="row" className="px-3 py-1.5 text-left align-middle font-normal">
+      <span className="block text-[0.6875rem] leading-tight text-muted">{label}</span>
+      <span className="mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-body font-bold leading-tight">
+        {children}
       </span>
-      <span className="flex flex-wrap items-baseline gap-x-1.5 text-sm font-bold leading-tight">{children}</span>
     </th>
   );
 }
@@ -449,15 +477,17 @@ const Sub = ({ children, title, inline }: { children: ReactNode; title?: string;
   <span
     title={title}
     className={cn(
-      inline ? "inline" : "block",
-      "text-xs font-normal text-muted underline decoration-dotted underline-offset-2",
+      inline ? "inline text-[0.6875rem]" : "block text-xs",
+      "font-normal text-muted underline decoration-dotted underline-offset-2",
     )}
   >
     {children}
   </span>
 );
 const Pill = ({ children }: { children: ReactNode }) => (
-  <span className="rounded-full bg-danger/10 px-2 py-px text-xs font-semibold text-danger">{children}</span>
+  <span className="whitespace-nowrap rounded-full bg-danger/10 px-2 py-px text-xs font-semibold text-danger">
+    {children}
+  </span>
 );
 const Missing = () => <span className="text-xs font-normal text-muted">Donnée manquante</span>;
 
@@ -647,7 +677,10 @@ function PeriodSwitch({ establishmentId, monday, weekNumber, period, month, canM
   );
 }
 
-/** Case d'objectif : le montant tapé s'enregistre à la sortie du champ (ou Entrée), en vigueur à partir de la semaine affichée. */
+/**
+ * Objectif modifiable sur place (v0.690) : « / 866h40 max » souligné en pointillés à côté de la valeur ; un clic ouvre une
+ * petite case, le montant s'enregistre à la sortie (ou Entrée), en vigueur à partir de la semaine affichée.
+ */
 function GoalInput({
   establishmentId,
   monday,
@@ -657,6 +690,7 @@ function GoalInput({
   suffix,
   value,
   example,
+  shown,
 }: {
   establishmentId: string;
   monday: string;
@@ -666,14 +700,18 @@ function GoalInput({
   suffix: string;
   value: string | null;
   example: string;
+  /** Objectif affiché (« 866h40 », « 9 000,00 € ») ; vide : « fixer un max ». */
+  shown: string | null;
 }) {
   const router = useRouter();
   const saved = value ? num(value) : "";
   const [v, setV] = useState(saved);
+  const [open, setOpen] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [pending, start] = useTransition();
   if (useChanged(saved)) setV(saved);
   const save = () => {
+    setOpen(false);
     if (v.trim() === saved || !v.trim()) {
       setV(saved);
       return;
@@ -691,40 +729,57 @@ function GoalInput({
   };
   const title =
     field === "weekSalesHt"
-      ? `Ventes prévues de la semaine ${weekNumber}, réparties sur les jours sans montant saisi`
-      : `Objectif en vigueur à partir de la semaine ${weekNumber} (les semaines passées gardent le leur)`;
+      ? `Ventes prévues de la semaine ${weekNumber}, réparties sur les jours sans montant saisi. Cliquer pour modifier.`
+      : field === "maxWeeklyHours" || field === "maxMonthlyHours"
+        ? `Le plus petit entre l'objectif d'heures et ventes ÷ productivité minimale ; en vigueur à partir de la semaine ${weekNumber}. Cliquer pour modifier.`
+        : `Objectif en vigueur à partir de la semaine ${weekNumber} (les semaines passées gardent le leur). Cliquer pour modifier.`;
   return (
-    <span className="shrink-0 text-xs font-normal text-muted" title={title}>
-      <label className="flex items-center gap-1">
-        <span>{label}</span>
-        <span className="relative">
-          <input
-            value={v}
-            onChange={(e) => setV(e.target.value)}
-            onBlur={save}
-            onKeyDown={(e) => {
-              if (e.key === "Enter") (e.target as HTMLInputElement).blur();
-              if (e.key === "Escape") {
-                setV(saved);
-                (e.target as HTMLInputElement).blur();
-              }
-            }}
-            inputMode="decimal"
-            placeholder={example}
-            disabled={pending}
-            data-goal={field}
-            aria-label={`${label} (${suffix})`}
-            className={cn(
-              "num h-6 w-[84px] rounded-md border border-border bg-surface pl-1.5 pr-7 text-xs font-semibold text-fg placeholder:font-normal placeholder:text-muted/60 focus:border-accent focus:outline-none",
-              pending && "opacity-60",
-              err && "border-danger",
-            )}
-          />
-          <span aria-hidden className="pointer-events-none absolute right-1.5 top-1/2 -translate-y-1/2 text-xs">
-            {suffix}
+    <span className="text-[0.6875rem] font-normal text-muted" data-goal-wrap={field}>
+      {open ? (
+        <label className="inline-flex items-center gap-1">
+          <span>{label}</span>
+          <span className="relative">
+            <input
+              autoFocus
+              value={v}
+              onChange={(e) => setV(e.target.value)}
+              onBlur={save}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") (e.target as HTMLInputElement).blur();
+                if (e.key === "Escape") {
+                  setV(saved);
+                  setOpen(false);
+                }
+              }}
+              inputMode="decimal"
+              placeholder={example}
+              disabled={pending}
+              data-goal={field}
+              aria-label={`${label} (${suffix})`}
+              className="num h-6 w-[84px] rounded-md border border-accent bg-surface pl-1.5 pr-7 text-xs font-semibold text-fg placeholder:font-normal placeholder:text-muted/60 focus:outline-none"
+            />
+            <span aria-hidden className="pointer-events-none absolute right-1.5 top-1/2 -translate-y-1/2 text-xs">
+              {suffix}
+            </span>
           </span>
-        </span>
-      </label>
+        </label>
+      ) : (
+        <button
+          type="button"
+          onClick={() => setOpen(true)}
+          title={title}
+          data-goal-edit={field}
+          className={cn(
+            "whitespace-nowrap underline decoration-dotted underline-offset-2 hover:text-accent",
+            pending && "opacity-60",
+            err && "text-danger",
+          )}
+        >
+          {shown
+            ? `/ ${shown} ${label}`
+            : `fixer ${label === "prévues" ? "les ventes" : `un ${label.replace(".", "")}`}`}
+        </button>
+      )}
       {err && (
         <span className="mt-0.5 block text-xs text-danger" role="alert">
           {err}
