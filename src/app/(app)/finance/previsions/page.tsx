@@ -33,6 +33,7 @@ import { todayParis } from "@/lib/web/scope";
 import { loadScope } from "../../scope-data";
 import { pluriel } from "@/lib/format/pluriel";
 import { SubmitOnChange } from "@/components/ui/submit-on-change";
+import { isCalendarDay } from "@/lib/format/date-heure";
 
 export const metadata: Metadata = { title: "Prévisions" };
 
@@ -99,9 +100,8 @@ export default async function PrevisionsPage({
   const sp = await searchParams;
   const scope = await loadScope(s.ctx, sp);
   const today = todayParis();
-  const validDay = (v: string) =>
-    /^\d{4}-\d{2}-\d{2}$/.test(v) && new Date(`${v}T00:00:00Z`).toISOString().slice(0, 10) === v;
-  const start = validDay(str(sp.d)) ? str(sp.d) : today;
+  // « 2026-13-45 » : toISOString() d'une date impossible levait une erreur serveur (audit des bugs du 20/12).
+  const start = isCalendarDay(str(sp.d)) ? str(sp.d) : today;
   const horizon = HORIZONS.find((h) => String(h) === str(sp.h)) ?? 14;
   const prevMonth = addDays(`${today.slice(0, 7)}-01`, -1).slice(0, 7);
   const month = /^\d{4}-(0[1-9]|1[0-2])$/.test(str(sp.m)) ? str(sp.m) : prevMonth;

@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { requirePage } from "@/lib/auth/session";
 import { activeMailConfig } from "@/lib/services/core/mail";
 import { ReservationError, getReservation, listServices } from "@/lib/services/reservations/reservations";
@@ -17,7 +18,7 @@ export default async function EditReservationPage({ params }: { params: Promise<
   try {
     g = await getReservation(s.ctx, id);
   } catch (e) {
-    if (e instanceof ReservationError) notFound();
+    if (e instanceof ReservationError || e instanceof PermissionDeniedError) notFound();
     throw e;
   }
   const r = g.reservation;

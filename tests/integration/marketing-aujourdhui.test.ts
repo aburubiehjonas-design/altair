@@ -73,7 +73,7 @@ describe("Marketing › Aujourd'hui", () => {
     await expect(marketingToday(B.ctx, est, TODAY, NOW)).rejects.toThrow(PermissionDeniedError);
   });
 
-  it("v0.676.1 : groupes du Club à valider et les trois prochains", async () => {
+  it("v0.684.0 : groupes du Club à valider et les trois prochains", async () => {
     const g = {
       day: "2026-12-24",
       time: "20:00",

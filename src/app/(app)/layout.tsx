@@ -307,7 +307,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         className="fixed inset-0 z-30 hidden bg-fg/40 backdrop-blur-[2px] peer-checked:block lg:hidden"
         aria-hidden
       />
-      {/* Colonne du contenu à pleine hauteur (v0.676.1) : sur téléphone, le fond du contenu s'arrêtait sous la dernière carte
+      {/* Colonne du contenu à pleine hauteur (v0.684.0) : sur téléphone, le fond du contenu s'arrêtait sous la dernière carte
           et laissait voir le gris du cadre en bas de l'écran. */}
       <div className="flex min-h-dvh min-w-0 flex-col">
         {/* Assistance de l'administrateur ALTAIR (connecté sur le compte du client) : toujours visible, « Quitter » ramène à la console. */}

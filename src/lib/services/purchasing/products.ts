@@ -38,11 +38,15 @@ import { transferMovementsUnchecked } from "@/lib/services/purchasing/stock-tran
 import { computeTheoreticalUnchecked, coverageFigure } from "@/lib/services/purchasing/sales-recipes";
 import { closeLotsForLossUnchecked, reopenLotsForLossUnchecked } from "@/lib/services/haccp/stock-expiry-auto";
 import { DomainError } from "@/lib/errors";
+import { isCalendarDay } from "@/lib/format/date-heure";
 
 export class ProductError extends DomainError {}
 
 const isUuid = (v: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
-const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Date invalide");
+const isoDate = z
+  .string()
+  .regex(/^\d{4}-\d{2}-\d{2}$/, "Date invalide")
+  .refine(isCalendarDay, "Date invalide");
 const optText = (max: number) =>
   z
     .string()
@@ -82,7 +86,8 @@ export const productSchema = z
     storageZone: optText(60),
     packLabel: optText(40),
     packSize: decimalStr("Contenance du conditionnement", 4).refine(
-      (v) => v === null || new D(v).gt(0),
+      // Format déjà refusé plus haut (Zod 4 passe quand même ici) : pas de nombre à comparer.
+      (v) => v === null || !/^\d{1,13}(\.\d{1,4})?$/.test(v) || new D(v).gt(0),
       "Contenance du conditionnement invalide",
     ),
     /** Contenance d'une unité achetée au compte (v0.327, ex. 1 bouteille = 75 cl). Absent = inchangé ; vide = retirée. */

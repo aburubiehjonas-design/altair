@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requirePage } from "@/lib/auth/session";
-import { hasPermission } from "@/lib/auth/permissions";
+import { hasPermission, PermissionDeniedError } from "@/lib/auth/permissions";
 import { ReservationError, getReservation } from "@/lib/services/reservations/reservations";
 import { canTransition, formatPhone, isActive, sourceLabel, statusLabel, statusTone } from "@/lib/reservations/rules";
 import { ActionForm } from "@/components/ui/action-form";
@@ -38,7 +38,7 @@ export default async function ReservationPage({ params }: { params: Promise<{ id
   try {
     g = await getReservation(s.ctx, id);
   } catch (e) {
-    if (e instanceof ReservationError) notFound();
+    if (e instanceof ReservationError || e instanceof PermissionDeniedError) notFound();
     throw e;
   }
   const r = g.reservation;

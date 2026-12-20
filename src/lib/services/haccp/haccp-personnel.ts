@@ -28,6 +28,7 @@ import { todayParis } from "@/lib/web/scope";
 import { MAX_FILE_BYTES, sniffMime } from "@/lib/services/team/employee-space";
 import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
+import { isCalendarDay } from "@/lib/format/date-heure";
 
 const isUuid = (v: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
 
@@ -142,7 +143,10 @@ const proofSchema = z.object({
     .optional()
     .nullable()
     .transform((v) => v || null),
-  doneOn: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Date de l'attestation obligatoire"),
+  doneOn: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/, "Date de l'attestation obligatoire")
+    .refine(isCalendarDay, "Date de l'attestation obligatoire"),
   /** Rappel de recyclage en années (0 = aucun) ou date choisie. */
   renewYears: z.coerce.number().int().min(0).max(10).default(0),
   renewOn: z

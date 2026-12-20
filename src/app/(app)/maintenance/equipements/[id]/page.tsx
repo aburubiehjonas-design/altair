@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requirePage } from "@/lib/auth/session";
-import { hasPermission } from "@/lib/auth/permissions";
+import { hasPermission, PermissionDeniedError } from "@/lib/auth/permissions";
 import { MaintenanceError, equipmentCard, listInterventions, listIssues } from "@/lib/services/compliance/maintenance";
 import { equipmentInvoices } from "@/lib/services/compliance/maintenance-repairs";
 import { INVOICE_SOURCES, costKindLabel } from "@/lib/maintenance/rules";
@@ -29,7 +29,7 @@ export default async function EquipmentPage({ params }: { params: Promise<{ id: 
   try {
     r = await equipmentCard(s.ctx, id);
   } catch (e) {
-    if (e instanceof MaintenanceError) notFound();
+    if (e instanceof MaintenanceError || e instanceof PermissionDeniedError) notFound();
     throw e;
   }
   const e = r.equipment;

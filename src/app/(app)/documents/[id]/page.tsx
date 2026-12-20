@@ -4,7 +4,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { FileDown } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
-import { hasPermission } from "@/lib/auth/permissions";
+import { hasPermission, PermissionDeniedError } from "@/lib/auth/permissions";
 import { Money, formatEUR } from "@/lib/finance";
 import { docCategoryLabel, dueLabel, noticeLabel, sensitivityLabel } from "@/lib/business-docs/rules";
 import { DocError, getDocument } from "@/lib/services/finance/business-docs";
@@ -33,7 +33,7 @@ export default async function DocumentPage({
   const sp = await searchParams;
   const today = todayParis();
   const d = await getDocument(s.ctx, id, today).catch((e) => {
-    if (e instanceof DocError) notFound();
+    if (e instanceof DocError || e instanceof PermissionDeniedError) notFound();
     throw e;
   });
   const manage = hasPermission(s.ctx, "documents.manage");

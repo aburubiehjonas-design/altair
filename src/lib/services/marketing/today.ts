@@ -132,7 +132,7 @@ export async function marketingToday(
   // D'où viennent les réservations (v0.636, estimation) : 30 derniers jours, droit Réservations.
   const bookings = await bookingAttribution(ctx, est.id, addDaysIso(today, -29), addDaysIso(today, 1), dbx);
 
-  // Groupes du Club (v0.676.1, Jonas 20/12 : « besoin du module Groupe dans marketing ») : à valider sous 48 h et les
+  // Groupes du Club (v0.684.0, Jonas 20/12 : « besoin du module Groupe dans marketing ») : à valider sous 48 h et les
   // trois prochains, droit Réservations.
   const g = hasPermission(ctx, "reservations.view") ? await listGroupBookings(ctx, est.id, today, dbx) : null;
   const groups = g

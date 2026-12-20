@@ -39,7 +39,7 @@ const NAMES: [string, string][] = [
 ];
 
 /**
- * Page du module MARKETING gardée pour l'ordinateur (v0.676.1, demande de Jonas du 20/12) : dans l'application, une page
+ * Page du module MARKETING gardée pour l'ordinateur (v0.684.0, demande de Jonas du 20/12) : dans l'application, une page
  * longue ou compliquée n'est pas ouverte. On dit où la trouver (son adresse sur le site), sans rien en retirer du site.
  */
 export default async function DesktopOnlyPage({

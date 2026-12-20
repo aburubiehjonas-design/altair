@@ -189,7 +189,7 @@ export default async function RhTransportsPage({
                           <span className="block text-xs text-muted">
                             {r.lastRequest.answer === "sans_abonnement"
                               ? "Le salarié a déclaré ne plus avoir d'abonnement"
-                              : `Demande envoyée le ${fr(r.lastRequest.sentAt.toISOString().slice(0, 10)).slice(0, 5)}`}
+                              : `Demande envoyée le ${fr(todayParis(r.lastRequest.sentAt)).slice(0, 5)}`}
                           </span>
                         )}
                       </td>

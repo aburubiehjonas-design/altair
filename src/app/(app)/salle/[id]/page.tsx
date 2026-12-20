@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requirePage } from "@/lib/auth/session";
-import { hasPermission } from "@/lib/auth/permissions";
+import { hasPermission, PermissionDeniedError } from "@/lib/auth/permissions";
 import { FloorError, establishmentTables, getRoom, listRooms } from "@/lib/services/reservations/floor-plan";
 import { shapeLabel } from "@/lib/floor/rules";
 import { ActionForm } from "@/components/ui/action-form";
@@ -22,7 +22,7 @@ export default async function RoomPage({ params }: { params: Promise<{ id: strin
   try {
     r = await getRoom(s.ctx, id);
   } catch (e) {
-    if (e instanceof FloorError) notFound();
+    if (e instanceof FloorError || e instanceof PermissionDeniedError) notFound();
     throw e;
   }
   const canManage = hasPermission(s.ctx, "floor.manage");

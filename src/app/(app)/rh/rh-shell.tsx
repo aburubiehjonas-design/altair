@@ -124,7 +124,7 @@ export async function RhShell({
               {ests.map((x) => (
                 <Link
                   key={x.id}
-                  href={`${TABS.find((t) => t.key === active)!.href}?e=${x.id}`}
+                  href={`${TABS.find((t) => t.key === active)?.href ?? "/rh"}?e=${x.id}`}
                   className={cn(
                     "rounded-full border px-3 py-1 text-xs font-semibold",
                     x.id === est.id ? "border-accent bg-accent text-white" : "border-border text-muted hover:text-fg",

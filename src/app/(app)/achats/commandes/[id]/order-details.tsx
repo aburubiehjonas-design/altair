@@ -226,7 +226,7 @@ export function OrderDetails({ v }: { v: OrderView }) {
               <div className="space-y-3">
                 <CardTitle>Suivi</CardTitle>
                 <p className="text-sm text-muted">
-                  Commande validée le {o.orderedAt ? day(o.orderedAt.toISOString().slice(0, 10)) : "—"}
+                  Commande validée le {o.orderedAt ? day(todayParis(o.orderedAt)) : "—"}
                   {mailState?.kind === "parti"
                     ? ` · bon PDF parti chez ${mailState.to}`
                     : mailState?.kind === "en_cours"

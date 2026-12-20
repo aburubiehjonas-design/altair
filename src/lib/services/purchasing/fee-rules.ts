@@ -14,6 +14,7 @@ import { estimateFees, saleMatchesRule, type FeeRule } from "@/lib/finance/fee-e
 import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { DomainError } from "@/lib/errors";
+import { isCalendarDay } from "@/lib/format/date-heure";
 
 export class FeeRuleError extends DomainError {}
 const F = schema.establishmentFeeRules;
@@ -64,7 +65,10 @@ export const feeRuleSchema = z
       .nullable()
       .transform((v) => (v ? v.replace(/[\s€ ]/g, "").replace(",", ".") : null))
       .refine((v) => v === null || /^\d{1,9}(\.\d{1,2})?$/.test(v), "Forfait mensuel invalide (ex. 350,00)"),
-    validFrom: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Date de début obligatoire"),
+    validFrom: z
+      .string()
+      .regex(/^\d{4}-\d{2}-\d{2}$/, "Date de début obligatoire")
+      .refine(isCalendarDay, "Date de début obligatoire"),
     validTo: z
       .string()
       .optional()

@@ -44,7 +44,7 @@ export default async function ReputationPage({
 }) {
   const s = await requirePage("reviews.view");
   const sp = await searchParams;
-  // Application MARKETING (v0.676.1, Jonas 20/12) : la liste des avis pour répondre ; chiffres et analyses sur ordinateur.
+  // Application MARKETING (v0.684.0, Jonas 20/12) : la liste des avis pour répondre ; chiffres et analyses sur ordinateur.
   const inApp = !!storeAppFromUserAgent((await headers()).get("user-agent"));
   const scope = await loadScope(s.ctx, sp, { allowAll: true });
   const today = todayParis();

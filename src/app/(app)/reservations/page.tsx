@@ -11,6 +11,7 @@ import { loadScope } from "../scope-data";
 import { EstablishmentPicker } from "@/components/ui/establishment-picker";
 import { QuickStatus } from "./quick-status";
 import { pluriel } from "@/lib/format/pluriel";
+import { isCalendarDay } from "@/lib/format/date-heure";
 
 export const metadata: Metadata = { title: "Réservations" };
 const fmt = (iso: string, o: Intl.DateTimeFormatOptions) =>
@@ -52,7 +53,7 @@ export default async function ReservationsPage({
   const scope = await loadScope(s.ctx, sp, { allowAll: false });
   const est = scope.establishments.find((e) => e.id === scope.selection) ?? scope.establishments[0];
   const today = todayParis();
-  const day = typeof sp.d === "string" && /^\d{4}-\d{2}-\d{2}$/.test(sp.d) ? sp.d : today;
+  const day = typeof sp.d === "string" && isCalendarDay(sp.d) ? sp.d : today;
   const view = sp.v === "semaine" ? "semaine" : "jour";
   const q = typeof sp.q === "string" ? sp.q.trim().slice(0, 60) : "";
   const canManage = hasPermission(s.ctx, "reservations.manage"),

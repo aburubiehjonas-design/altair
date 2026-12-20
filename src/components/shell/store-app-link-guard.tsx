@@ -6,7 +6,7 @@ import { STORE_APPS, desktopPageUrl, storeAppAllows, storeAppDesktopOnly } from 
  * Liens vers un autre module dans une application des stores (v0.539, audit du 17/12/2026, APP-04) : ils ouvraient
  * « Cette page appartient à un autre module ». Ils sont retirés de l'écran (bouton, carte) ou laissés en simple texte
  * dans une phrase, pour qu'aucun bouton ne mène à une impasse (règle « pas de bouton inutilisable »).
- * v0.676.1 : une page du module gardée pour l'ordinateur (`desktop`) disparaît des onglets et menus ; ailleurs, son lien
+ * v0.684.0 : une page du module gardée pour l'ordinateur (`desktop`) disparaît des onglets et menus ; ailleurs, son lien
  * ouvre « À faire sur ordinateur », qui donne son adresse.
  */
 export function StoreAppLinkGuard({ code }: { code: string }) {

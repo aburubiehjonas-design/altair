@@ -11,7 +11,7 @@ import { Card, CardTitle, EmptyState, PageHeader, tableClass } from "@/component
 import { loadScope } from "../../scope-data";
 import { EstablishmentPicker } from "@/components/ui/establishment-picker";
 import { FreshBadge } from "../ui";
-import { fmtDateTime } from "@/lib/format/date-heure";
+import { fmtDateTime, isCalendarDay } from "@/lib/format/date-heure";
 import { pluriel } from "@/lib/format/pluriel";
 
 export const metadata: Metadata = { title: "Suivi HACCP par jour" };
@@ -45,7 +45,7 @@ export default async function HaccpDailyPage({
   const sp = await searchParams;
   const scope = await loadScope(s.ctx, sp, { allowAll: false });
   const est = scope.establishments.find((e) => e.id === scope.selection) ?? scope.establishments[0];
-  const fin = typeof sp.fin === "string" && /^\d{4}-\d{2}-\d{2}$/.test(sp.fin) ? sp.fin : undefined;
+  const fin = typeof sp.fin === "string" && isCalendarDay(sp.fin) ? sp.fin : undefined;
   // État des enregistrements de chaque établissement (déplacé de l'accueil, H-01) : dernier enregistrement par registre.
   const all = scope.establishments.map((e) => e.id);
   const [grid, board, routines, traces] = est

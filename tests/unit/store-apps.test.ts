@@ -123,7 +123,7 @@ describe("Applications des stores (v0.333)", () => {
       for (const slug of pack.modules) {
         if (slug === "pointeuse") continue;
         const href = MODULES.find((m) => m.slug === slug)?.href;
-        // v0.676.1 : ou une page gardée pour l'ordinateur, qui ouvre « À faire sur ordinateur » (jamais une impasse).
+        // v0.684.0 : ou une page gardée pour l'ordinateur, qui ouvre « À faire sur ordinateur » (jamais une impasse).
         if (href)
           expect(storeAppAllows(a, href) || storeAppDesktopOnly(a, href), `${pack.code} ${slug} ${href}`).toBe(true);
       }
@@ -182,7 +182,7 @@ describe("Version des applications des stores (AP-07, v0.592)", () => {
   });
 });
 
-describe("MARKETING : gestes rapides dans l'appli, le reste sur ordinateur (v0.676.1)", () => {
+describe("MARKETING : gestes rapides dans l'appli, le reste sur ordinateur (v0.684.0)", () => {
   const app = STORE_APPS.find((a) => a.code === "marketing")!;
   it("les gestes rapides restent dans l'appli, Groupes compris", () => {
     for (const p of [

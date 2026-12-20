@@ -39,7 +39,7 @@ export default async function MarketingTodayPage({
   if (!est) return <EmptyState title="Aucun établissement accessible" />;
   const t = await marketingToday(s.ctx, est.id, todayParis());
   const manageSocial = hasPermission(s.ctx, "marketing.manage");
-  // Application MARKETING (v0.676.1, Jonas 20/12) : seulement les gestes rapides ; chiffres, publicité et campagnes sur le site.
+  // Application MARKETING (v0.684.0, Jonas 20/12) : seulement les gestes rapides ; chiffres, publicité et campagnes sur le site.
   const inApp = !!storeAppFromUserAgent((await headers()).get("user-agent"));
   const e = `e=${est.id}`;
   return (

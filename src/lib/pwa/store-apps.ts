@@ -24,7 +24,7 @@ export interface StoreAppDef {
   /** Débuts d'adresse des pages du module. */
   paths: readonly string[];
   /**
-   * Pages du module gardées pour l'ordinateur (v0.676.1, demande de Jonas du 20/12 : « les choses compliquées ou qui
+   * Pages du module gardées pour l'ordinateur (v0.684.0, demande de Jonas du 20/12 : « les choses compliquées ou qui
    * prennent du temps, c'est sur un PC ») : dans l'application, elles ouvrent « /sur-ordinateur », qui donne leur adresse.
    * Le site, lui, ne change pas.
    */
