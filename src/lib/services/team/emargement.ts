@@ -38,8 +38,12 @@ import { requireEstablishment } from "@/lib/services/core/scope";
 import { readPhotoMode } from "@/lib/services/team/clock";
 import { unvalidateShift, validateShift } from "@/lib/services/team/planning";
 import { DomainError } from "@/lib/errors";
+import { isCalendarDay } from "@/lib/format/date-heure";
 
-const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Date invalide");
+const isoDate = z
+  .string()
+  .regex(/^\d{4}-\d{2}-\d{2}$/, "Date invalide")
+  .refine(isCalendarDay, "Date invalide");
 const nameOf = (e: { firstName: string; lastName: string; birthName: string }) =>
   `${e.firstName} ${(e.lastName || e.birthName).toUpperCase()}`.trim();
 

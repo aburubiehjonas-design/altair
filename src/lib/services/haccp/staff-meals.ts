@@ -15,6 +15,7 @@ import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { getRecipe } from "@/lib/services/purchasing/recipes";
 import { DomainError, type DomainErrorOptions } from "@/lib/errors";
+import { isCalendarDay } from "@/lib/format/date-heure";
 
 export class StaffMealError extends DomainError {
   constructor(message: string, options?: DomainErrorOptions) {
@@ -48,7 +49,10 @@ export function mealBenefit(mealValue: string | null, paid: string): Money | nul
 export const staffMealSchema = z
   .object({
     establishmentId: z.string().uuid("Établissement obligatoire"),
-    mealDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Date au format AAAA-MM-JJ"),
+    mealDate: z
+      .string()
+      .regex(/^\d{4}-\d{2}-\d{2}$/, "Date au format AAAA-MM-JJ")
+      .refine(isCalendarDay, "Date au format AAAA-MM-JJ"),
     service: z
       .string()
       .optional()

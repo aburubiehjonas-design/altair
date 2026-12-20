@@ -111,7 +111,7 @@ export default async function RhAdvancesPage({
                     </td>
                     <td>{ml(d.monthFrom)}</td>
                     <td className="num text-right">{fmtAmount(d.amount)}</td>
-                    <td className="num">{frShort(d.createdAt.toISOString().slice(0, 10))}</td>
+                    <td className="num">{frShort(todayParis(d.createdAt))}</td>
                     <td data-status>
                       {d.status === "demande" ? (
                         <span className="font-semibold text-wait-mid">À traiter</span>

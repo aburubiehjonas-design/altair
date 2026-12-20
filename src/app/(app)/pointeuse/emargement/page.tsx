@@ -9,6 +9,7 @@ import { Alert, EmptyState, PageHeader } from "@/components/ui/primitives";
 import { loadScope } from "../../scope-data";
 import { EmargementTable } from "./table";
 import { pluriel } from "@/lib/format/pluriel";
+import { isCalendarDay } from "@/lib/format/date-heure";
 
 export const metadata: Metadata = { title: "Émargement" };
 
@@ -31,7 +32,7 @@ export default async function EmargementPage({
   const scope = await loadScope(s.ctx, sp, { allowAll: false });
   const est = scope.establishments.find((e) => e.id === scope.selection) ?? scope.establishments[0];
   const today = serviceDay(new Date());
-  const day = typeof sp.d === "string" && /^\d{4}-\d{2}-\d{2}$/.test(sp.d) ? sp.d : today;
+  const day = typeof sp.d === "string" && isCalendarDay(sp.d) ? sp.d : today;
   const q = typeof sp.q === "string" ? sp.q.trim().slice(0, 60) : "";
   const b = est ? await emargementDay(s.ctx, est.id, day) : null;
   const fold = (v: string) => v.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();

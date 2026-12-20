@@ -43,6 +43,7 @@ import {
 } from "@/lib/services/purchasing/orders";
 import { COST_CENTERS } from "@/lib/purchasing/cost-centers";
 import { writeAudit } from "@/lib/services/core/audit";
+import { isCalendarDay } from "@/lib/format/date-heure";
 
 export type CatalogPriceSource = "mercuriale" | "dernier_prix" | "catalogue";
 export interface CatalogOffer {
@@ -391,6 +392,7 @@ export const cartSchema = z.object({
         expectedDate: z
           .string()
           .regex(/^\d{4}-\d{2}-\d{2}$/, "Date de livraison invalide")
+          .refine(isCalendarDay, "Date de livraison invalide")
           .optional()
           .nullable(),
         comment: z.string().trim().max(500, "Commentaire : 500 caractères au plus").optional().nullable(),

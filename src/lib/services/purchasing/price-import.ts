@@ -16,6 +16,7 @@ import { recordOfferPriceUnchecked } from "@/lib/services/purchasing/supplier-of
 import { guessProductSheet } from "@/lib/purchasing/product-images";
 import { PURCHASE_UNITS } from "@/lib/services/purchasing/purchases";
 import { DomainError } from "@/lib/errors";
+import { isCalendarDay } from "@/lib/format/date-heure";
 
 export class PriceImportError extends DomainError {}
 
@@ -169,7 +170,10 @@ export async function previewPriceList(
 
 const applySchema = z.object({
   fileName: z.string().trim().max(200),
-  effectiveDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Date d'application invalide"),
+  effectiveDate: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/, "Date d'application invalide")
+    .refine(isCalendarDay, "Date d'application invalide"),
   /** Base des prix du fichier : par unité de stock (défaut) ou par colis (l'offre garde le prix du colis et son contenu). */
   basis: z.enum(["unit", "pack"]).default("unit"),
   lines: z

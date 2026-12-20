@@ -217,7 +217,7 @@ export default async function RecruitmentPage({
                           {c.firstName} {c.lastName}
                         </p>
                         <p className="text-xs text-muted">
-                          {sourceLabel(c.source)} · reçu le {frDate(c.createdAt.toISOString().slice(0, 10))}
+                          {sourceLabel(c.source)} · reçu le {frDate(todayParis(c.createdAt))}
                           {scope.establishments.length > 1 ? ` · ${c.establishmentName}` : ""}
                         </p>
                         {(c.phone || c.email) && (

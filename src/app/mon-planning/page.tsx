@@ -12,6 +12,7 @@ import { myCounters } from "@/lib/services/team/my-counters";
 import { daysLabel } from "@/lib/team/planning-notices";
 import { fmtDays, isNegative } from "@/lib/team/leave";
 import { signedHours } from "./heures/format";
+import { isCalendarDay } from "@/lib/format/date-heure";
 
 const PART: Record<string, string> = { matin: " (matin)", apres_midi: " (après-midi)", journee: "" };
 const navBtn =
@@ -29,7 +30,7 @@ export default async function MyPlanningApp({
   const s = await requirePage("self.view");
   const sp = await searchParams;
   const today = todayParis();
-  const date = sp.date && /^\d{4}-\d{2}-\d{2}$/.test(sp.date) ? sp.date : today;
+  const date = sp.date && isCalendarDay(sp.date) ? sp.date : today;
   const me = await myEmployee(s.ctx);
   if (!me) {
     return (
@@ -61,9 +62,13 @@ export default async function MyPlanningApp({
     // Audit RH R-15 : rien de publié ce mois → heures du contrat plutôt que « 0 h ».
     const pending = m.total === 0 && m.unpublished > 0 && m.contractMonth !== null;
     tiles.push({
-      label: `Heures ${m.label.split(" ")[0]}`,
+      // v0.679 : le mois en titre (« Heures décembre » était coupé sur iPhone), « heures » passe dessous.
+      label: (() => {
+        const mo = m.label.split(" ")[0] ?? "";
+        return mo.charAt(0).toUpperCase() + mo.slice(1);
+      })(),
       value: fmtHours(pending ? m.contractMonth! : m.total),
-      sub: pending ? "au contrat" : m.validated ? `dont ${fmtHours(m.validated)} validées` : "prévues",
+      sub: pending ? "heures au contrat" : m.validated ? `dont ${fmtHours(m.validated)} validées` : "heures prévues",
     });
   }
   if (counters?.bank)
@@ -84,7 +89,7 @@ export default async function MyPlanningApp({
   const thisWeek = monday === mondayOf(today);
   return (
     <>
-      <h1 className="mb-4 text-h3 font-bold tracking-[-0.02em] text-fg">Bonjour {w.firstName}</h1>
+      <h1 className="mb-3 text-h3 font-bold tracking-[-0.02em] text-fg">Bonjour {w.firstName}</h1>
       {/* v0.272 : périodes envoyées à signer par le responsable. */}
       {toSign.length > 0 && (
         <Link
@@ -103,7 +108,7 @@ export default async function MyPlanningApp({
         <Link
           href="/mon-planning/heures"
           className={cn(
-            "mb-4 grid gap-2",
+            "mb-3 grid gap-2",
             tiles.length === 3 ? "grid-cols-3" : tiles.length === 2 ? "grid-cols-2" : "grid-cols-1",
           )}
           data-my-counters
@@ -112,7 +117,7 @@ export default async function MyPlanningApp({
           {tiles.map((t) => (
             <span
               key={t.label}
-              className="min-w-0 rounded-2xl border border-border bg-surface px-3 py-2.5 shadow-xs hover:border-border-strong"
+              className="min-w-0 rounded-2xl border border-border bg-surface px-3 py-2 shadow-xs hover:border-border-strong"
             >
               <span className="block truncate text-xs font-medium text-muted">{t.label}</span>
               <span
@@ -128,7 +133,7 @@ export default async function MyPlanningApp({
           ))}
         </Link>
       )}
-      <div className="mb-4 flex items-center gap-2">
+      <div className="mb-3 flex items-center gap-2">
         <Link href={`/mon-planning?date=${addDays(monday, -7)}`} className={navBtn} aria-label="Semaine précédente">
           <ChevronLeft className="h-4 w-4" />
         </Link>
@@ -162,38 +167,53 @@ export default async function MyPlanningApp({
               </Alert>
             </div>
           )}
-          <ul className="space-y-2 md:grid md:grid-cols-7 md:gap-2 md:space-y-0" data-my-planning>
+          <ul className="space-y-1.5 md:grid md:grid-cols-7 md:gap-2 md:space-y-0" data-my-planning>
             {w.days.map((d, i) => {
               const shifts = w.shifts.filter((x) => x.date === d);
               const abs = w.absences.filter((a) => a.date === d);
               const isToday = d === today;
               const off = !shifts.length && !abs.length;
+              // v0.679 (« sans scroller ») : un jour sans shift tient sur une ligne fine, la semaine entière tient à l'écran.
+              const slim = !shifts.length && !w.notes[d];
               return (
                 <li
                   key={d}
                   className={cn(
-                    "flex gap-3 rounded-2xl border bg-surface px-3.5 py-3 shadow-xs md:min-h-52 md:flex-col md:gap-2 md:px-2.5",
+                    "flex items-center gap-3 rounded-xl border bg-surface px-3 shadow-xs md:min-h-52 md:flex-col md:items-stretch md:gap-2 md:px-2.5 md:py-3",
+                    slim ? "py-1.5" : "py-2",
                     isToday ? "border-accent ring-1 ring-accent/30" : "border-border",
                   )}
                   aria-current={isToday ? "date" : undefined}
                 >
-                  <div className="w-12 shrink-0 text-center md:w-auto md:text-left">
+                  <div
+                    className={cn(
+                      "w-10 shrink-0 text-center md:w-auto md:text-left",
+                      slim && "flex items-baseline justify-center gap-1 md:block",
+                    )}
+                  >
                     <p
                       className={cn(
-                        "text-xs font-semibold uppercase tracking-[0.08em]",
+                        "text-[0.6875rem] font-semibold uppercase leading-tight tracking-[0.08em]",
                         isToday ? "text-accent" : "text-muted",
                       )}
                     >
                       {DAY_LABELS[i]!.slice(0, 3)}
                     </p>
-                    <p className="num text-xl font-bold tracking-[-0.02em] text-fg">{d.slice(8, 10)}</p>
+                    <p
+                      className={cn(
+                        "num font-bold leading-tight tracking-[-0.02em] text-fg md:text-xl",
+                        slim ? "text-sm" : "text-lg",
+                      )}
+                    >
+                      {d.slice(8, 10)}
+                    </p>
                     {changed.has(d) && (
                       <Badge tone="warning" className="mt-0.5 px-1.5">
                         Modifié
                       </Badge>
                     )}
                   </div>
-                  <div className="min-w-0 flex-1 space-y-1.5 self-center md:self-stretch">
+                  <div className="min-w-0 flex-1 space-y-0.5 md:space-y-1 md:self-stretch">
                     {w.notes[d] && (
                       <p className="rounded-lg bg-warning/10 px-2.5 py-1.5 text-xs text-fg">
                         <Pin aria-hidden className="inline h-4 w-4 -mt-0.5 shrink-0" /> {w.notes[d]}
@@ -202,7 +222,10 @@ export default async function MyPlanningApp({
                     {abs.map((a) => (
                       <p
                         key={a.kind + a.part}
-                        className="text-sm font-medium text-fg md:break-words md:text-xs md:hyphens-auto"
+                        className={cn(
+                          "font-medium md:break-words md:text-xs md:hyphens-auto",
+                          slim ? "text-sm text-muted" : "text-sm text-fg",
+                        )}
                       >
                         {absenceLabel(a.kind)}
                         {PART[a.part]}
@@ -210,19 +233,26 @@ export default async function MyPlanningApp({
                     ))}
                     {shifts.map((x) => (
                       <div key={x.id}>
-                        <p className="num flex flex-wrap items-center gap-2 text-lead font-bold text-fg md:text-sm">
-                          {x.startTime} – {x.endTime}
-                          {x.tag && <Badge tone="accent">{x.tag}</Badge>}
+                        {/* v0.679 : horaire, poste et durée sur une ligne (2 shifts par jour tiennent sans défiler). */}
+                        <p className="flex flex-wrap items-center gap-x-2 gap-y-0.5 leading-snug">
+                          <span className="num text-body font-bold text-fg md:text-sm">
+                            {x.startTime} – {x.endTime}
+                          </span>
+                          {x.tag && (
+                            <Badge tone="accent" className="py-0">
+                              {x.tag}
+                            </Badge>
+                          )}
+                          <span className="text-xs text-muted">
+                            {x.team} · {fmtHours(x.minutes)}
+                            {x.breakMinutes ? ` · pause ${x.breakMinutes} min` : ""}
+                          </span>
                         </p>
                         {x.place && (
                           <p className="text-xs font-medium text-accent" data-loan>
                             En prêt : {x.place}
                           </p>
                         )}
-                        <p className="text-xs text-muted">
-                          {x.team} · {fmtHours(x.minutes)}
-                          {x.breakMinutes ? ` · pause ${x.breakMinutes} min` : ""}
-                        </p>
                         {x.note && <p className="text-xs text-muted">{x.note}</p>}
                         {x.validated && (
                           <p className="mt-0.5 flex items-center gap-1 text-xs text-success">

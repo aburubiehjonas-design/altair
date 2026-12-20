@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { requirePage } from "@/lib/auth/session";
 import { CHANNEL_LABELS, DATA_STATUS_LABEL, Money, TICKET_FLAG_LABEL, formatEUR } from "@/lib/finance";
 import { getTicket } from "@/lib/services/finance/sales-detail";
@@ -24,7 +25,11 @@ export default async function TicketDetailPage({
     day = one(sp.d),
     ref = one(sp.ref).slice(0, 120);
   if (!/^[0-9a-f-]{36}$/i.test(est)) notFound();
-  const r = await getTicket(s.ctx, est, day, ref);
+  // Ticket d'un établissement non autorisé : page introuvable, comme une fiche inconnue (plus d'erreur serveur).
+  const r = await getTicket(s.ctx, est, day, ref).catch((e) => {
+    if (e instanceof PermissionDeniedError) notFound();
+    throw e;
+  });
   if (!r) notFound();
   const t = r.ticket;
   return (

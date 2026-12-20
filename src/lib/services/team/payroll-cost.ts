@@ -31,6 +31,7 @@ import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { assertPeriodOpen } from "@/lib/services/finance/period-guard";
 import { DomainError } from "@/lib/errors";
+import { isCalendarDay } from "@/lib/format/date-heure";
 
 export class PayrollParametersError extends DomainError {}
 
@@ -456,7 +457,10 @@ const pctField = (label: string) =>
 export const payrollParametersSchema = z
   .object({
     establishmentId: z.string().uuid("Établissement obligatoire"),
-    effectiveFrom: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Date au format AAAA-MM-JJ"),
+    effectiveFrom: z
+      .string()
+      .regex(/^\d{4}-\d{2}-\d{2}$/, "Date au format AAAA-MM-JJ")
+      .refine(isCalendarDay, "Date au format AAAA-MM-JJ"),
     employerChargePct: pctField("Coefficient de charges patronales"),
     laborAlertPct: pctField("Seuil d'alerte"),
     sourceNote: z

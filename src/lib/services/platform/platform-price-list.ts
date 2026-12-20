@@ -32,6 +32,7 @@ import {
 import type { PriceBasis, PreviewLine } from "@/lib/services/purchasing/price-import";
 import { PURCHASE_UNITS } from "@/lib/services/purchasing/purchases";
 import { writeAudit } from "@/lib/services/core/audit";
+import { isCalendarDay } from "@/lib/format/date-heure";
 
 const I = () => schema.platformCatalogItems;
 const O = () => schema.platformCatalogOffers;
@@ -161,7 +162,10 @@ const price = z.string().regex(/^\d{1,13}(\.\d{1,6})?$/, "Prix invalide");
 const applySchema = z
   .object({
     fileName: z.string().trim().max(200),
-    effectiveDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Date d'application invalide"),
+    effectiveDate: z
+      .string()
+      .regex(/^\d{4}-\d{2}-\d{2}$/, "Date d'application invalide")
+      .refine(isCalendarDay, "Date d'application invalide"),
     basis: z.enum(["unit", "pack"]).default("unit"),
     lines: z
       .array(
