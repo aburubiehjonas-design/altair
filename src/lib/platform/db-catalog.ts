@@ -36,7 +36,7 @@ export const DB_DOMAINS: { key: DomainKey; label: string; hint: string; match: R
     hint: "Salariés, contrats, planning, pointage, paie (export)",
     match: [
       /^employee/,
-      /^(employer_signatures|shifts?|shift_|planning_|absence_requests|leave_|hour_bank|clock_|payroll_|payslip_|skills|job_openings|candidates|onboarding_|signature_requests|staff_meals|establishment_contract_trames)/,
+      /^(employer_signatures|shifts?|shift_|planning_|absence_requests|leave_|hour_bank|clock_|payroll_|payslip_|skills|job_openings|candidates|onboarding_|signature_requests|staff_meals|establishment_contract_trames|platform_contract_trames)/,
       /^hygiene_rule_signatures$/,
     ],
   },

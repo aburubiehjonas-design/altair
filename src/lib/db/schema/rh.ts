@@ -1323,6 +1323,27 @@ export const clockQrSettings = pgTable(
 );
 
 /**
+ * Ancienne table des trames partagées (Admin ALTAIR), plus lue depuis la v0.659 : retirée par une migration suivante
+ * (« deux-temps » : la v0.658 la lit encore pendant le déploiement).
+ */
+export const platformContractTrames = pgTable(
+  "platform_contract_trames",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    /** Poste de la liste ALTAIR (HCR_POSITIONS). */
+    position: text("position").notNull(),
+    /** Poste tel qu'écrit dans la trame (peut différer : « Chef hôtesse »). */
+    trameTitle: text("trame_title").notNull(),
+    classification: text("classification"),
+    fileName: text("file_name").notNull(),
+    docx: bytea("docx").notNull(),
+    uploadedBy: uuid("uploaded_by").references(() => users.id, { onDelete: "set null" }),
+    uploadedAt: timestamp("uploaded_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("platform_contract_trames_position_uq").on(t.position)],
+);
+
+/**
  * Trames de contrats de l'établissement (v0.656, demande de Jonas du 20/12) : chaque établissement dépose ses propres
  * trames Word (un CDI par poste de la liste HCR, zones à compléter en rouge). Rien n'est partagé entre établissements ni
  * entre restaurants ; sans trame, le modèle de contrat d'ALTAIR est utilisé. Remplace les trames communes de

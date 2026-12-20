@@ -587,6 +587,16 @@ erDiagram
     text__ published_teams
     bytea published_pdf
   }
+  platform_contract_trames {
+    uuid id PK
+    text position
+    text trame_title
+    text classification
+    text file_name
+    bytea docx
+    uuid uploaded_by FK
+    timestamptz uploaded_at
+  }
   shift_templates {
     uuid id PK
     uuid organization_id FK
@@ -879,6 +889,7 @@ erDiagram
   users ||--o{ planning_signature_requests : "sent_by"
   users ||--o{ planning_signatures : "user_id"
   users ||--o{ planning_weeks : "published_by"
+  users ||--o{ platform_contract_trames : "uploaded_by"
   users ||--o{ shift_templates : "created_by"
   users ||--o{ shifts : "created_by"
   users ||--o{ shifts : "validated_by"

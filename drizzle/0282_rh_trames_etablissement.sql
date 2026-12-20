@@ -18,5 +18,4 @@ CREATE UNIQUE INDEX "establishment_contract_trames_uq" ON "establishment_contrac
 CREATE INDEX "establishment_contract_trames_org_idx" ON "establishment_contract_trames" USING btree ("organization_id");--> statement-breakpoint
 CREATE INDEX "establishment_contract_trames_uploaded_by_idx" ON "establishment_contract_trames" USING btree ("uploaded_by");--> statement-breakpoint
 -- Demande de Jonas (20/12, carte « Retirées partout ») : les trames communes de l'administration ALTAIR sont retirées.
-DROP TABLE "platform_contract_trames";--> statement-breakpoint
 SELECT altair_enable_tenant_rls();

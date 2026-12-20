@@ -5,13 +5,13 @@ Fichier généré par `pnpm db:dictionnaire` (scripts/dictionnaire-donnees.ts) d
 `src/lib/db/schema/`. Colonnes « personnel » et « secret » : même classement qu'Admin ALTAIR › Base de données
 (jamais affichées en clair).
 
-308 tables, 4106 colonnes, 1110 clés étrangères, 1400 index, 582 contrôles, 146 déclencheurs.
+309 tables, 4114 colonnes, 1111 clés étrangères, 1403 index, 582 contrôles, 146 déclencheurs.
 
 | Domaine | Tables | Schéma des relations |
 |---|---|---|
 | [Comptes et sécurité](#securite) | 19 | [erd/securite.mmd](erd/securite.mmd) |
 | [Structure](#structure) | 20 | [erd/structure.mmd](erd/structure.mmd) |
-| [RH et planning](#rh) | 44 | [erd/rh.mmd](erd/rh.mmd) |
+| [RH et planning](#rh) | 45 | [erd/rh.mmd](erd/rh.mmd) |
 | [HACCP et hygiène](#haccp) | 56 | [erd/haccp.mmd](erd/haccp.mmd) |
 | [Achats et stocks](#achats) | 56 | [erd/achats.mmd](erd/achats.mmd) |
 | [Finance et ventes](#finance) | 37 | [erd/finance.mmd](erd/finance.mmd) |
@@ -1074,6 +1074,7 @@ Salariés, contrats, planning, pointage, paie (export).
 | [planning_signature_requests](#t-planning_signature_requests) | Envois à signer (v0.272) : le responsable envoie une semaine terminée ou un mois entier à signer ; le salarié reçoit un e-mail et signe la période en une fois dans « Mon planning ». | 11 | RLS par organisation |
 | [planning_signatures](#t-planning_signatures) | Signature du planning de la semaine par le salarié (v0.267) : une par salarié et par semaine publiée. | 13 | RLS par organisation |
 | [planning_weeks](#t-planning_weeks) | Publication d'une semaine de planning par établissement (semaine = lundi). | 12 | RLS par organisation |
+| [platform_contract_trames](#t-platform_contract_trames) | Ancienne table des trames partagées (Admin ALTAIR), plus lue depuis la v0.659 : retirée par une migration suivante (« deux-temps » : la v0.658 la lit encore pendant le déploiement). | 8 | commune |
 | [shift_templates](#t-shift_templates) | Shifts prédéfinis d'un établissement (Matin 10:00–15:00…) pour planifier en un clic ou par glisser-déposer. | 16 | RLS par organisation |
 | [shifts](#t-shifts) | Shift planifié (lot 4, étape 2). | 23 | RLS par organisation |
 | [signature_requests](#t-signature_requests) | Signature électronique simple d'un document RH par le salarié : lien personnel envoyé par e-mail (SHA-256 du jeton en base), code à usage unique envoyé à la même adresse, document figé à l'envoi (empreinte SHA-256), j… | 32 | RLS par organisation |
@@ -2172,6 +2173,27 @@ Publication d'une semaine de planning par établissement (semaine = lundi).
 Clés étrangères : `establishment_id` → establishments(id), suppression en cascade ; `organization_id` → organizations(id), suppression en cascade ; `published_by` → users(id), suppression aucune action.
 
 Index : `planning_weeks_organization_id_fk_idx` `btree (organization_id)` ; `planning_weeks_pkey` (clé primaire) `btree (id)` ; `planning_weeks_published_by_fkx` `btree (published_by)` ; `planning_weeks_uq` (unique) `btree (establishment_id, week_start)`.
+
+<a id="t-platform_contract_trames"></a>
+
+### platform_contract_trames
+
+Ancienne table des trames partagées (Admin ALTAIR), plus lue depuis la v0.659 : retirée par une migration suivante (« deux-temps » : la v0.658 la lit encore pendant le déploiement).
+
+| Colonne | Type | Vide permis | Défaut | Classe |
+|---|---|---|---|---|
+| `id` | uuid | non | `gen_random_uuid()` |  |
+| `position` | text | non |  |  |
+| `trame_title` | text | non |  |  |
+| `classification` | text | oui |  |  |
+| `file_name` | text | non |  |  |
+| `docx` | bytea | non |  |  |
+| `uploaded_by` | uuid | oui |  |  |
+| `uploaded_at` | timestamptz | non | `now()` |  |
+
+Clés étrangères : `uploaded_by` → users(id), suppression mise à vide.
+
+Index : `platform_contract_trames_pkey` (clé primaire) `btree (id)` ; `platform_contract_trames_position_uq` (unique) `btree ("position")` ; `platform_contract_trames_uploaded_by_fkx` `btree (uploaded_by)`.
 
 <a id="t-shift_templates"></a>
 
