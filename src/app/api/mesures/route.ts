@@ -1,4 +1,5 @@
 import { recordClientMeasures } from "@/lib/services/platform/client-measures";
+import { readLimitedText } from "@/lib/http/limited-body";
 import { requestIp } from "@/lib/web/request-ip";
 
 /**
@@ -6,12 +7,11 @@ import { requestIp } from "@/lib/web/request-ip";
  * Sans session (le site public mesure aussi) ; 16 Ko au plus, 30 mesures, 120 par minute et par adresse. Toujours 204.
  */
 export async function POST(req: Request) {
-  const len = Number(req.headers.get("content-length") ?? "0");
-  if (len > 16_384) return new Response(null, { status: 413 });
+  // Taille réellement lue, pas celle annoncée (envoi « chunked », audit cyber du 20/12/2026, CX-01).
+  const text = await readLimitedText(req, 16_384);
+  if (text === null) return new Response(null, { status: 413 });
   let body: unknown = null;
   try {
-    const text = await req.text();
-    if (text.length > 16_384) return new Response(null, { status: 413 });
     body = JSON.parse(text);
   } catch {
     return new Response(null, { status: 400 });

@@ -49,9 +49,16 @@ export function seal(plain: string): string {
   return writeFormat() === "v2" ? ["v2", keyId(k), ...body].join(".") : ["v1", ...body].join(".");
 }
 
+/**
+ * Audit cyber du 20/12/2026 (CX-02) : l'étiquette GCM doit faire 16 octets et le vecteur 12. Sans ce contrôle, Node accepte une
+ * étiquette tronquée (4 octets) : un secret falsifié en base aurait alors 1 chance sur 2³² d'être accepté au lieu de 2¹²⁸.
+ */
 function decrypt(k: Buffer, iv: string, tag: string, enc: string): string {
-  const d = createDecipheriv("aes-256-gcm", k, Buffer.from(iv, "base64url"));
-  d.setAuthTag(Buffer.from(tag, "base64url"));
+  const ivB = Buffer.from(iv, "base64url"),
+    tagB = Buffer.from(tag, "base64url");
+  if (ivB.length !== 12 || tagB.length !== 16) throw new Error("Secret chiffré illisible");
+  const d = createDecipheriv("aes-256-gcm", k, ivB, { authTagLength: 16 });
+  d.setAuthTag(tagB);
   return Buffer.concat([d.update(Buffer.from(enc, "base64url")), d.final()]).toString("utf8");
 }
 

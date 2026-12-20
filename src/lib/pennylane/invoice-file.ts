@@ -11,7 +11,6 @@ import { normalizeLabel } from "@/lib/finance/document-match";
 import { parseFrenchAmount } from "@/lib/maintenance/invoice-text";
 import { parseDeliveryNoteText } from "@/lib/ocr/delivery-note-text";
 import type { PennylaneLine } from "./client";
-import { logged } from "@/lib/fallback";
 
 export type FileSource = "facturx" | "pdf_texte" | "illisible" | "absent" | "erreur";
 export interface InvoiceFileRead {
@@ -174,33 +173,19 @@ export async function readInvoiceFile(
   const isPdf = bytes.length >= 5 && bytes[0] === 0x25 && bytes[1] === 0x50 && bytes[2] === 0x44 && bytes[3] === 0x46;
   if (!isPdf) return { source: "illisible", lines: [], deliveryFeeHt: null };
   try {
-    const { getDocumentProxy } = await import("unpdf");
-    const pdf = await getDocumentProxy(new Uint8Array(bytes));
-    try {
-      const attachments = (await pdf.getAttachments().catch(logged("invoice-file", null))) as Record<
-        string,
-        { filename?: string; content?: Uint8Array }
-      > | null;
-      for (const a of Object.values(attachments ?? {})) {
-        if (!a?.content || !/\.xml$/i.test(a.filename ?? "")) continue;
-        const fx = parseFacturXLines(new TextDecoder().decode(a.content));
-        if (fx && fx.lines.length) return { source: "facturx", ...fx };
-      }
-      let text = "";
-      for (let p = 1; p <= Math.min(pdf.numPages, MAX_PAGES); p++) {
-        const content = await (await pdf.getPage(p)).getTextContent();
-        for (const it of content.items as { str?: string; hasEOL?: boolean }[])
-          text += (it.str ?? "") + (it.hasEOL ? "\n" : " ");
-        text += "\n";
-      }
-      if (!/[a-z]{3}/i.test(text)) return { source: "illisible", lines: [], deliveryFeeHt: null };
-      const read = linesFromText(text, expectedNames);
-      return read.lines.length
-        ? { source: "pdf_texte", ...read }
-        : { source: "illisible", lines: [], deliveryFeeHt: read.deliveryFeeHt };
-    } finally {
-      await pdf.destroy().catch(() => {});
+    // PDF lu dans un processus borné (audit cyber CX-08) : une « bombe » PDF ne peut plus arrêter le serveur.
+    const { readPdfSandboxed, itemsText } = await import("@/lib/files/pdf-sandbox");
+    const pdf = await readPdfSandboxed(bytes, { attachments: true, items: true, maxPages: MAX_PAGES });
+    for (const a of pdf.attachments ?? []) {
+      const fx = parseFacturXLines(new TextDecoder().decode(a.content));
+      if (fx && fx.lines.length) return { source: "facturx", ...fx };
     }
+    const text = itemsText(pdf.items ?? []);
+    if (!/[a-z]{3}/i.test(text)) return { source: "illisible", lines: [], deliveryFeeHt: null };
+    const read = linesFromText(text, expectedNames);
+    return read.lines.length
+      ? { source: "pdf_texte", ...read }
+      : { source: "illisible", lines: [], deliveryFeeHt: read.deliveryFeeHt };
   } catch {
     return { source: "illisible", lines: [], deliveryFeeHt: null };
   }

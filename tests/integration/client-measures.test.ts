@@ -7,6 +7,8 @@ import {
   normalizeRoute,
   purgeOldClientMeasures,
   recordClientMeasures,
+  resetClientMeasureLimits,
+  CLIENT_MEASURE_GLOBAL_HOUR,
 } from "@/lib/services/platform/client-measures";
 import { resetTestDatabase } from "./helpers";
 
@@ -64,5 +66,22 @@ describe("envoi, rapport et purge", () => {
     expect(kept).toBe(120);
     await db.update(schema.clientMeasures).set({ createdAt: new Date(Date.now() - 31 * 86_400_000) });
     expect(await purgeOldClientMeasures()).toBe(126);
+  });
+
+  it("plafond global par heure, adresses confondues (audit cyber 20/12, CX-01)", async () => {
+    resetClientMeasureLimits();
+    const one = [{ metric: "FCP", path: "/", value: 500 }];
+    const t0 = new Date("2026-12-20T10:00:00Z");
+    // Plafond presque atteint depuis 400 adresses différentes (le compteur global ne dépend pas de la table des adresses).
+    let kept = 0;
+    const batch = Array.from({ length: 25 }, () => one[0]);
+    for (let i = 0; kept < CLIENT_MEASURE_GLOBAL_HOUR - 25; i++)
+      kept += await recordClientMeasures(batch, { userAgent: null, ip: `203.0.113.${i % 250}-${i}` }, t0);
+    expect(await recordClientMeasures(batch, { userAgent: null, ip: "198.51.100.200" }, t0)).toBe(25);
+    expect(await recordClientMeasures(batch, { userAgent: null, ip: "198.51.100.201" }, t0)).toBe(0);
+    // Une heure plus tard, le compteur repart.
+    const t1 = new Date(t0.getTime() + 3_600_000);
+    expect(await recordClientMeasures(one, { userAgent: null, ip: "198.51.100.202" }, t1)).toBe(1);
+    resetClientMeasureLimits();
   });
 });

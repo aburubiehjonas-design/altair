@@ -1,0 +1,107 @@
+/**
+ * Images décodées sur le serveur (audit cyber du 20/12/2026, CX-05) : une image minuscule sur le disque peut demander
+ * des gigaoctets une fois décodée. Mesuré sur la copie locale : un PNG de 246 Ko (45 000 × 45 000 pixels noirs) fait
+ * monter le serveur à 2,1 Go, au-dessus des 2 Go du conteneur de l'application, qui est alors arrêté pour tous les
+ * restaurants. Avant chaque décodage (@napi-rs/canvas `loadImage`), la taille est lue dans l'en-tête du fichier, sans
+ * rien décoder : PNG, JPEG et WebP seulement, 50 millions de pixels et 16 384 pixels de côté au plus (une photo de
+ * téléphone de 48 Mpx passe). Règle pure, sans dépendance.
+ */
+import type { PDFDocument, PDFImage } from "pdf-lib";
+
+export const MAX_IMAGE_PIXELS = 50_000_000;
+export const MAX_IMAGE_SIDE = 16_384;
+
+export type ImageHeader = { mime: "image/png" | "image/jpeg" | "image/webp"; width: number; height: number };
+
+/** Format et taille lus dans l'en-tête (PNG IHDR, JPEG SOFn, WebP VP8/VP8L/VP8X), sinon null. */
+export function readImageHeader(b: Uint8Array): ImageHeader | null {
+  const u16be = (i: number) => (b[i]! << 8) | b[i + 1]!;
+  const u32be = (i: number) => ((b[i]! << 24) >>> 0) + (b[i + 1]! << 16) + (b[i + 2]! << 8) + b[i + 3]!;
+  const ascii = (i: number, n: number) => String.fromCharCode(...b.subarray(i, i + n));
+  if (b.length >= 24 && b[0] === 0x89 && ascii(1, 3) === "PNG" && ascii(12, 4) === "IHDR")
+    return { mime: "image/png", width: u32be(16), height: u32be(20) };
+  if (b.length >= 30 && ascii(0, 4) === "RIFF" && ascii(8, 4) === "WEBP") {
+    const chunk = ascii(12, 4);
+    if (chunk === "VP8X")
+      return {
+        mime: "image/webp",
+        width: 1 + (b[24]! | (b[25]! << 8) | (b[26]! << 16)),
+        height: 1 + (b[27]! | (b[28]! << 8) | (b[29]! << 16)),
+      };
+    if (chunk === "VP8L") {
+      const v = (b[21]! | (b[22]! << 8) | (b[23]! << 16) | (b[24]! << 24)) >>> 0;
+      return { mime: "image/webp", width: (v & 0x3fff) + 1, height: ((v >>> 14) & 0x3fff) + 1 };
+    }
+    if (chunk === "VP8 ")
+      return {
+        mime: "image/webp",
+        width: (b[26]! | (b[27]! << 8)) & 0x3fff,
+        height: (b[28]! | (b[29]! << 8)) & 0x3fff,
+      };
+    return null;
+  }
+  if (b.length >= 4 && b[0] === 0xff && b[1] === 0xd8) {
+    let i = 2;
+    while (i + 9 < b.length) {
+      if (b[i] !== 0xff) return null;
+      const marker = b[i + 1]!;
+      // Octets de remplissage (0xFF répétés) entre deux segments.
+      if (marker === 0xff) {
+        i += 1;
+        continue;
+      }
+      if (marker >= 0xc0 && marker <= 0xcf && ![0xc4, 0xc8, 0xcc].includes(marker))
+        return { mime: "image/jpeg", width: u16be(i + 7), height: u16be(i + 5) };
+      i += 2 + u16be(i + 2);
+    }
+    return null;
+  }
+  return null;
+}
+
+/** Vrai si l'image peut être décodée sans risque : format reconnu, taille lue et sous les plafonds. */
+export function safeToDecode(b: Uint8Array): boolean {
+  const h = readImageHeader(b);
+  if (!h || h.width < 1 || h.height < 1) return false;
+  return h.width <= MAX_IMAGE_SIDE && h.height <= MAX_IMAGE_SIDE && h.width * h.height <= MAX_IMAGE_PIXELS;
+}
+
+export class UnsafeImageError extends Error {
+  constructor() {
+    super("Image trop grande ou illisible : 50 millions de pixels au plus (PNG, JPEG ou WebP).");
+  }
+}
+
+/** `loadImage` de @napi-rs/canvas, seulement pour une image sûre ; sinon UnsafeImageError (rien n'est décodé). */
+export async function loadImageSafe(b: Uint8Array) {
+  if (!safeToDecode(b)) throw new UnsafeImageError();
+  const { loadImage } = await import("@napi-rs/canvas");
+  return loadImage(Buffer.from(b.buffer, b.byteOffset, b.byteLength));
+}
+
+/**
+ * PDF (pdf-lib `embedPng`) : le PNG est entièrement décodé en JavaScript, sur le fil principal du serveur. Mesuré : un PNG
+ * de 109 Ko (30 000 × 30 000) bloque le serveur 107 s. Logos, tampons et signatures restent bien en dessous de
+ * 12 millions de pixels ; au-delà, l'image est refusée sans être décodée (le document se fait sans elle).
+ */
+export const MAX_PDF_PNG_PIXELS = 12_000_000;
+
+/** Vrai si ce PNG peut être intégré à un PDF sans risque (PNG reconnu, 12 Mpx et 16 384 px de côté au plus). */
+export function safePngForPdf(b: Uint8Array): boolean {
+  const h = readImageHeader(b);
+  return (
+    !!h &&
+    h.mime === "image/png" &&
+    h.width >= 1 &&
+    h.height >= 1 &&
+    h.width <= MAX_IMAGE_SIDE &&
+    h.height <= MAX_IMAGE_SIDE &&
+    h.width * h.height <= MAX_PDF_PNG_PIXELS
+  );
+}
+
+/** `doc.embedPng(bytes)` seulement pour un PNG sûr ; sinon UnsafeImageError (rien n'est décodé). */
+export async function embedPngSafe(doc: PDFDocument, b: Uint8Array): Promise<PDFImage> {
+  if (!safePngForPdf(b)) throw new UnsafeImageError();
+  return doc.embedPng(b);
+}
