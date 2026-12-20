@@ -11,7 +11,7 @@ import {
 import { getPurchaseControl } from "@/lib/services/purchasing/purchase-settings";
 import { loadScope } from "../../scope-data";
 import { ActionForm } from "@/components/ui/action-form";
-import { Card, CardTitle, Input, Label, PageHeader } from "@/components/ui/primitives";
+import { Card, CardTitle, Input, Label, PageHeader, Select } from "@/components/ui/primitives";
 import { savePurchaseControlAction } from "../actions";
 
 export const metadata: Metadata = { title: "Réglages Achats" };
@@ -35,6 +35,20 @@ function Effective({ c, testId }: { c: PurchaseControl; testId: string }) {
           {c.receptionTolerancePct === null ? "0 %" : `${fmtThreshold(c.receptionTolerancePct)} %`}
         </span>{" "}
         <span className="text-xs text-muted">({CONTROL_ORIGIN_LABEL[c.origin.receptionTolerancePct]})</span>
+      </li>
+      <li>
+        Tolérance d&apos;écart de prix :{" "}
+        <span className="num font-medium" data-price-tolerance>
+          {c.priceTolerancePct === null ? "0 %" : `${fmtThreshold(c.priceTolerancePct)} %`}
+        </span>{" "}
+        <span className="text-xs text-muted">({CONTROL_ORIGIN_LABEL[c.origin.priceTolerancePct]})</span>
+      </li>
+      <li>
+        Sans numéro client :{" "}
+        <span className="font-medium" data-require-customer-ref>
+          {c.requireCustomerRef ? "envoi bloqué" : "envoi possible, avec avertissement"}
+        </span>{" "}
+        <span className="text-xs text-muted">({CONTROL_ORIGIN_LABEL[c.origin.requireCustomerRef]})</span>
       </li>
     </ul>
   );
@@ -75,6 +89,28 @@ function Fields({ prefix, own, inherited }: { prefix: string; own: PurchaseContr
           defaultValue={v(own?.receptionTolerancePct)}
         />
       </div>
+      <div>
+        <Label htmlFor={`${prefix}-priceTolerancePct`}>Tolérance d&apos;écart de prix (%)</Label>
+        <Input
+          id={`${prefix}-priceTolerancePct`}
+          name="priceTolerancePct"
+          inputMode="decimal"
+          placeholder={inherited}
+          defaultValue={v(own?.priceTolerancePct)}
+        />
+      </div>
+      <div className="sm:col-span-2">
+        <Label htmlFor={`${prefix}-requireCustomerRef`}>Commande sans numéro client</Label>
+        <Select
+          id={`${prefix}-requireCustomerRef`}
+          name="requireCustomerRef"
+          defaultValue={own?.requireCustomerRef === true ? "oui" : own?.requireCustomerRef === false ? "non" : ""}
+        >
+          <option value="">{inherited}</option>
+          <option value="non">Envoyer quand même, avec un avertissement</option>
+          <option value="oui">Bloquer l&apos;envoi tant que le numéro manque</option>
+        </Select>
+      </div>
     </div>
   );
 }
@@ -104,7 +140,7 @@ export default async function PurchaseSettingsPage({
       <PageHeader
         eyebrow="ALTAIR Achats"
         title="Réglages Achats"
-        description={`Alertes de hausse, mercuriale, historique des prix et contrôle des réceptions, réglés pour chaque établissement. Par défaut (cahier des charges) : hausse de plus de ${DEFAULT_PRICE_RISE.pct} % sur ${DEFAULT_PRICE_RISE.windowDays} jours, tolérance de réception nulle (tout écart est signalé). Laissez un champ vide pour garder la valeur par défaut.`}
+        description={`Alertes de hausse, mercuriale, historique des prix et contrôle des réceptions, réglés pour chaque établissement. Par défaut (cahier des charges) : hausse de plus de ${DEFAULT_PRICE_RISE.pct} % sur ${DEFAULT_PRICE_RISE.windowDays} jours, tolérance de réception et d'écart de prix nulles (tout écart est signalé), envoi possible sans numéro client. Laissez un champ vide pour garder la valeur par défaut.`}
       />
       <div className="space-y-6">
         {org && (

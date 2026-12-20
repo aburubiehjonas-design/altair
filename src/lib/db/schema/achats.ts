@@ -1641,6 +1641,13 @@ export const purchaseControlSettings = pgTable(
     riseThresholdPct: numeric("rise_threshold_pct", { precision: 5, scale: 2 }),
     riseWindowDays: integer("rise_window_days"),
     receptionTolerancePct: numeric("reception_tolerance_pct", { precision: 5, scale: 2 }),
+    /**
+     * Tolérance d'écart de prix en % (audit Achats du 20/12/2026, lot 2) : un prix facturé ou livré qui s'écarte du prix
+     * commandé de moins de ce pourcentage n'est pas signalé (l'écart reste affiché). NULL = hériter ; défaut 0 (tout écart).
+     */
+    priceTolerancePct: numeric("price_tolerance_pct", { precision: 5, scale: 2 }),
+    /** Bloquer l'envoi d'une commande sans numéro client chez le fournisseur (lot 2). NULL = hériter ; défaut non. */
+    requireCustomerRef: boolean("require_customer_ref"),
     updatedBy: uuid("updated_by")
       .notNull()
       .references(() => users.id),
@@ -1655,7 +1662,7 @@ export const purchaseControlSettings = pgTable(
       .where(sql`${t.establishmentId} IS NOT NULL`),
     check(
       "purchase_control_settings_ck",
-      sql`(${t.riseThresholdPct} IS NULL OR (${t.riseThresholdPct} > 0 AND ${t.riseThresholdPct} <= 100)) AND (${t.riseWindowDays} IS NULL OR ${t.riseWindowDays} BETWEEN 7 AND 365) AND (${t.receptionTolerancePct} IS NULL OR (${t.receptionTolerancePct} >= 0 AND ${t.receptionTolerancePct} <= 50))`,
+      sql`(${t.riseThresholdPct} IS NULL OR (${t.riseThresholdPct} > 0 AND ${t.riseThresholdPct} <= 100)) AND (${t.riseWindowDays} IS NULL OR ${t.riseWindowDays} BETWEEN 7 AND 365) AND (${t.receptionTolerancePct} IS NULL OR (${t.receptionTolerancePct} >= 0 AND ${t.receptionTolerancePct} <= 50)) AND (${t.priceTolerancePct} IS NULL OR (${t.priceTolerancePct} >= 0 AND ${t.priceTolerancePct} <= 20))`,
     ),
   ],
 );
@@ -1903,10 +1910,18 @@ export const supplierOfferPrices = pgTable(
     contentUnit: text("content_unit").notNull().$type<(typeof PURCHASE_UNIT_CODES)[number]>(),
     effectiveDate: date("effective_date", { mode: "string" }).notNull(),
     source: text("source").notNull(),
+    /** Nature du prix (audit Achats du 20/12/2026, lot 2) : tarif, promotion, prix négocié ou correction. NULL = non précisé. */
+    priceKind: text("price_kind"),
+    /** Motif du changement saisi par la personne qui l'a fait (lot 2). */
+    reason: text("reason"),
     createdBy: uuid("created_by").references(() => users.id),
     createdAt: createdAt(),
   },
   (t) => [
+    check(
+      "supplier_offer_prices_kind_ck",
+      sql`${t.priceKind} IS NULL OR ${t.priceKind} IN ('tarif', 'promotion', 'negocie', 'correction')`,
+    ),
     index("supplier_offer_prices_offer_idx").on(t.offerId, t.effectiveDate),
     check("supplier_offer_prices_source_ck", sql`${t.source} IN ('manual', 'import', 'migration', 'demande_prix')`),
     check("supplier_offer_prices_price_ck", sql`${t.priceHt} >= 0 AND ${t.contentQuantity} > 0`),
