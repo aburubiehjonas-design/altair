@@ -1,5 +1,7 @@
 # Feuille de route
 
+**20/12/2026 (v0.681)** : Commander s'ouvre plus vite après le clic (premiers produits affichés d'abord).
+
 **20/12/2026 (v0.676)** : Commander ultra-rapide : la liste réagit 2 à 4 fois plus vite au doigt sur un téléphone lent, « Tout afficher » ne fige plus l'écran, catalogue préparé plus vite par le serveur.
 
 **20/12/2026 (v0.672-0.674)** : préparation à un rachat, lots C, D, E : nom de marque changeable en une commande, déménagement hors du serveur de Klencio préparé, garde-fous du dépôt public.
