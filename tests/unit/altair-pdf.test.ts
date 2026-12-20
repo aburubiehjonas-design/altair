@@ -23,6 +23,7 @@ import { signatureVerdict, type SignatureCheck } from "@/lib/pdf-engine/signatur
 import { isImageFormat, sniffFormat } from "@/lib/pdf-engine/sniff";
 import { frBytes } from "@/lib/pdf-engine/limits";
 import { parseBbox, parseTesseractTsv, redactionHits } from "@/lib/pdf-engine/tools";
+import { EDIT_LIMITS, parseEdits, shownSize, toPdfPoint } from "@/lib/pdf-engine/annotate";
 import { contentChecks, csvSeparator, detectOffice, isPlainText } from "@/lib/pdf-engine/office";
 
 const INVOICE = `FACTURE N° F-1
@@ -315,6 +316,124 @@ describe("résultats gardés 30 minutes, pour leur seul propriétaire", () => {
       else process.env.ALTAIR_PDF_RESULTS_DIR = before;
       await rm(dir, { recursive: true, force: true });
     }
+  });
+});
+
+describe("nettoyage toutes les 5 minutes et « Effacer maintenant » (v0.681)", () => {
+  it("efface ce qui a expiré sans attendre un nouvel usage, et seulement les fichiers de l'utilisateur", async () => {
+    const { mkdtemp, writeFile, rm, utimes, readdir } = await import("node:fs/promises");
+    const { tmpdir } = await import("node:os");
+    const { join } = await import("node:path");
+    const dir = await mkdtemp(join(tmpdir(), "pdf-nettoyage-"));
+    const env = { r: process.env.ALTAIR_PDF_RESULTS_DIR, u: process.env.ALTAIR_UPLOAD_STAGING_DIR };
+    process.env.ALTAIR_PDF_RESULTS_DIR = dir;
+    process.env.ALTAIR_UPLOAD_STAGING_DIR = dir;
+    try {
+      const { storeResults, deleteOwnerResults } = await import("@/lib/pdf-engine/results");
+      const { startUpload, deleteOwnerUploads } = await import("@/lib/fichiers/upload-staging");
+      const { janitorPass, JANITOR_EVERY_MS } = await import("@/lib/pdf-engine/janitor");
+      expect(JANITOR_EVERY_MS).toBe(5 * 60 * 1000);
+      const src = join(dir, "a.pdf");
+      await writeFile(src, "%PDF-1.7 essai");
+      const moi = { organizationId: "org-1", userId: "user-1" };
+      const autre = { organizationId: "org-1", userId: "user-2" };
+      const res = join(dir, "altair-pdf-resultats");
+      const dep = join(dir, "altair-fichiers");
+      const one = (o: typeof moi) =>
+        storeResults(o, [{ name: "a.pdf", mime: "application/pdf", path: src, checks: [] }]);
+      // Passage du nettoyage : le résultat de 31 min et le dépôt de 61 min partent, les récents restent.
+      const vieux = (await one(moi)).token;
+      const recent = (await one(moi)).token;
+      const depVieux = (await startUpload(moi, { size: 10, fileName: "a.pdf" })).uploadId;
+      const depRecent = (await startUpload(moi, { size: 10, fileName: "b.pdf" })).uploadId;
+      const t31 = new Date(Date.now() - 31 * 60 * 1000);
+      const t61 = new Date(Date.now() - 61 * 60 * 1000);
+      await utimes(join(res, vieux), t31, t31);
+      await utimes(join(dep, depVieux), t61, t61);
+      await janitorPass();
+      expect(await readdir(res)).toEqual([recent]);
+      expect(await readdir(dep)).toEqual([depRecent]);
+      // « Effacer maintenant » : tout ce qui est à moi, rien de ce qui est à un autre.
+      const sienResultat = (await one(autre)).token;
+      const sienDepot = (await startUpload(autre, { size: 10, fileName: "c.pdf" })).uploadId;
+      expect(await deleteOwnerResults(moi)).toBe(1);
+      expect(await deleteOwnerUploads(moi)).toBe(1);
+      expect(await readdir(res)).toEqual([sienResultat]);
+      expect(await readdir(dep)).toEqual([sienDepot]);
+    } finally {
+      for (const [k, v] of [
+        ["ALTAIR_PDF_RESULTS_DIR", env.r],
+        ["ALTAIR_UPLOAD_STAGING_DIR", env.u],
+      ] as const) {
+        if (v === undefined) delete process.env[k];
+        else process.env[k] = v;
+      }
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+});
+
+describe("outil Modifier : ajouts vérifiés et position sur la page (v0.683)", () => {
+  it("accepte les 5 sortes d'ajouts et refuse tout le reste", () => {
+    const ok = [
+      { t: "texte", p: 1, x: 0.1, y: 0.1, s: 12, c: "noir", v: "Bon pour accord" },
+      { t: "surligner", p: 1, x: 0.1, y: 0.2, w: 0.3, h: 0.02, c: "jaune" },
+      { t: "forme", p: 2, x: 0.1, y: 0.2, w: 0.3, h: 0.1, c: "rouge", e: 2 },
+      { t: "masquer", p: 2, x: 0, y: 0, w: 1, h: 0.1 },
+      {
+        t: "dessin",
+        p: 1,
+        c: "bleu",
+        e: 1.5,
+        pts: [
+          [
+            [0.1, 0.1],
+            [0.2, 0.25],
+          ],
+        ],
+      },
+    ];
+    expect(parseEdits(JSON.stringify(ok), 2).map((e) => e.t)).toEqual([
+      "texte",
+      "surligner",
+      "forme",
+      "masquer",
+      "dessin",
+    ]);
+    const bad = (o: unknown, pages = 2) => expect(() => parseEdits(JSON.stringify(o), pages)).toThrow();
+    bad([]);
+    bad([{ ...ok[0], p: 3 }]);
+    bad([{ ...ok[0], c: "#ff0000" }]);
+    bad([{ ...ok[0], v: "   " }]);
+    bad([{ ...ok[0], s: 500 }]);
+    bad([{ ...ok[1], w: 2 }]);
+    bad([{ ...ok[2], e: 99 }]);
+    bad([{ t: "script", p: 1 }]);
+    bad([{ ...ok[4], pts: [[[0.1, 1.5]]] }]);
+    bad(Array.from({ length: EDIT_LIMITS.edits + 1 }, () => ok[3]));
+    expect(() => parseEdits("pas du json", 1)).toThrow(/illisibles/);
+  });
+  it("convertit le haut-gauche affiché en point PDF, rotation et zone visible comprises", () => {
+    const box = { x: 10, y: 20, width: 600, height: 800 };
+    expect(toPdfPoint(0, 0, box, 0)).toEqual({ x: 10, y: 820 });
+    expect(toPdfPoint(1, 1, box, 0)).toEqual({ x: 610, y: 20 });
+    // Page tournée d'un quart : le haut affiché est le bord gauche de la page.
+    expect(toPdfPoint(0, 0, box, 90)).toEqual({ x: 10, y: 20 });
+    expect(toPdfPoint(1, 0, box, 90)).toEqual({ x: 10, y: 820 });
+    expect(toPdfPoint(0, 0, box, 180)).toEqual({ x: 610, y: 20 });
+    expect(toPdfPoint(0, 0, box, 270)).toEqual({ x: 610, y: 820 });
+    expect(toPdfPoint(0, 0, box, -90)).toEqual({ x: 610, y: 820 });
+    expect(shownSize(box, 90)).toEqual({ w: 800, h: 600 });
+    expect(shownSize(box, 0)).toEqual({ w: 600, h: 800 });
+  });
+  it("lit la taille d'une page rendue en JPEG", async () => {
+    const { jpegSize } = await import("@/lib/pdf-engine/preview");
+    // En-tête minimal : SOI, APP0 vide, SOF0 (hauteur 1169, largeur 827).
+    const b = new Uint8Array([
+      0xff, 0xd8, 0xff, 0xe0, 0x00, 0x02, 0xff, 0xc0, 0x00, 0x11, 0x08, 0x04, 0x91, 0x03, 0x3b, 0x03,
+    ]);
+    expect(jpegSize(b)).toEqual({ width: 827, height: 1169 });
+    expect(() => jpegSize(new Uint8Array([0xff, 0xd8, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]))).toThrow();
   });
 });
 

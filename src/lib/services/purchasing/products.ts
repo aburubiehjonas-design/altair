@@ -496,6 +496,51 @@ export async function setProductArchived(ctx: AccessContext, id: string, archive
   });
 }
 
+/**
+ * « Supprimer le produit » depuis Mercuriales ou la fiche fournisseur (demande de Jonas du 20/12/2026) : le produit et toutes
+ * ses offres sortent des listes et de Commandes, mais rien n'est effacé. Commandes, réceptions, factures, inventaires et
+ * historique des prix gardent leurs lignes ; « Réactiver » sur la fiche produit le fait revenir (offres à ressaisir).
+ */
+export async function deleteProduct(ctx: AccessContext, id: string, dbx: DB = defaultDb) {
+  assertPermission(ctx, "purchases.manage");
+  if (!isUuid(id)) throw new ProductError("Produit introuvable.", { code: "introuvable" });
+  return dbx.transaction(async (tx) => {
+    const now = new Date();
+    const [item] = await tx
+      .update(schema.purchaseItems)
+      .set({ archivedAt: now, updatedAt: now })
+      .where(
+        and(
+          eq(schema.purchaseItems.id, id),
+          eq(schema.purchaseItems.organizationId, ctx.organizationId),
+          isNull(schema.purchaseItems.archivedAt),
+        ),
+      )
+      .returning({ id: schema.purchaseItems.id, name: schema.purchaseItems.name });
+    if (!item) throw new ProductError("Produit introuvable ou déjà supprimé.", { code: "introuvable" });
+    const offers = await tx
+      .update(schema.supplierOffers)
+      .set({ archivedAt: now, updatedBy: ctx.userId, updatedAt: now })
+      .where(
+        and(
+          eq(schema.supplierOffers.itemId, id),
+          eq(schema.supplierOffers.organizationId, ctx.organizationId),
+          isNull(schema.supplierOffers.archivedAt),
+        ),
+      )
+      .returning({ id: schema.supplierOffers.id });
+    await writeAudit(tx, {
+      organizationId: ctx.organizationId,
+      userId: ctx.userId,
+      action: "product.delete",
+      entityType: "purchase_item",
+      entityId: id,
+      after: { name: item.name, offersArchived: offers.length },
+    });
+    return { name: item.name, offersArchived: offers.length };
+  });
+}
+
 export async function getProduct(ctx: AccessContext, id: string, dbx: DB = defaultDb) {
   assertPermission(ctx, "stock.view");
   if (!isUuid(id)) return null;

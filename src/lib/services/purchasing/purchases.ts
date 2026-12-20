@@ -6,7 +6,7 @@
 import type { PURCHASE_UNIT_CODES } from "@/lib/db/value-lists";
 type PurchaseUnit = (typeof PURCHASE_UNIT_CODES)[number];
 import { FRANCO_UNITS } from "@/lib/purchasing/franco";
-import { and, asc, desc, eq, gte, inArray, isNull, lte, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, isNull, lte, ne, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
@@ -65,6 +65,7 @@ export const PURCHASE_UNITS = [
   "bouteille",
   "fût",
   "BIB",
+  "sachet",
   "lot",
   "heure",
   "forfait",
@@ -953,7 +954,47 @@ export async function getInvoice(ctx: AccessContext, id: string, dbx: DB = defau
     )
     .orderBy(asc(schema.purchaseInvoiceLines.position));
   const printedGap = row.inv.printedTtc ? Money.of(row.inv.printedTtc).sub(Money.of(row.inv.totalTtc)) : null;
-  return { ...row, lines, printedGap: printedGap && !printedGap.isZero() ? printedGap.toFixed() : null };
+  const possibleDuplicates = row.inv.cancelledAt ? [] : await possibleDuplicateInvoicesUnchecked(ctx, row.inv, dbx);
+  return {
+    ...row,
+    lines,
+    printedGap: printedGap && !printedGap.isZero() ? printedGap.toFixed() : null,
+    possibleDuplicates,
+  };
+}
+
+/** Fenêtre de recherche des doublons de facture, en jours de part et d'autre de la date de la pièce. */
+export const DUPLICATE_WINDOW_DAYS = 7;
+
+/**
+ * Doublons possibles d'une pièce (audit Achats du 20/12/2026, lot 2) : même fournisseur, même type, même TTC, date à
+ * 7 jours près, numéro différent (le même numéro est déjà refusé). Avertissement seulement : rien n'est annulé ni bloqué.
+ */
+export async function possibleDuplicateInvoicesUnchecked(
+  ctx: AccessContext,
+  inv: Pick<
+    typeof schema.purchaseInvoices.$inferSelect,
+    "id" | "supplierId" | "kind" | "totalTtc" | "invoiceDate" | "establishmentId"
+  >,
+  dbx: DB,
+) {
+  const P = schema.purchaseInvoices;
+  return dbx
+    .select({ id: P.id, invoiceNumber: P.invoiceNumber, invoiceDate: P.invoiceDate, totalTtc: P.totalTtc })
+    .from(P)
+    .where(
+      and(
+        eq(P.organizationId, ctx.organizationId),
+        eq(P.supplierId, inv.supplierId),
+        eq(P.kind, inv.kind),
+        eq(P.totalTtc, inv.totalTtc),
+        ne(P.id, inv.id),
+        isNull(P.cancelledAt),
+        sql`${P.invoiceDate} BETWEEN ${inv.invoiceDate}::date - ${DUPLICATE_WINDOW_DAYS}::int AND ${inv.invoiceDate}::date + ${DUPLICATE_WINDOW_DAYS}::int`,
+      ),
+    )
+    .orderBy(asc(P.invoiceDate))
+    .limit(5);
 }
 
 /** Signe comptable : un avoir diminue les achats. */

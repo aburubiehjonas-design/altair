@@ -15,7 +15,18 @@
 import { readFile, writeFile, stat } from "node:fs/promises";
 import { basename, join } from "node:path";
 import { zipSync } from "fflate";
-import { PDFDocument, PDFName, PDFDict, PDFArray, StandardFonts, degrees, rgb, type PDFObject } from "pdf-lib";
+import {
+  LineCapStyle,
+  PDFDocument,
+  PDFName,
+  PDFDict,
+  PDFArray,
+  StandardFonts,
+  degrees,
+  rgb,
+  type PDFObject,
+} from "pdf-lib";
+import { EDIT_COLORS, parseEdits, shownSize, toPdfPoint } from "./annotate";
 import { checkFinancialText, type FinanceReport } from "./finance-check";
 import { PdfEngineError, qpdfArgFile, runEngine } from "./exec";
 import { inspectPdf, passwordArgs, type PdfInspection } from "./inspect";
@@ -353,6 +364,87 @@ async function filigrane(dir: string, inputs: InputFile[], o: Opts): Promise<Too
     outputs: [await pdfOut(dir, out, `${stem(p.name)}-filigrane.pdf`, p, { pages: p.info.pages, minRetention: 0.95 })],
     notes: [`« ${text} » à ${Math.round(opacity * 100)} % d'opacité sur chaque page.`],
     engines: ["pdf-lib"],
+  };
+}
+
+/** Outil « Modifier » (v0.683) : texte, surlignage, dessin, forme, signature dessinée et masque blanc, posés par-dessus. */
+async function modifier(dir: string, inputs: InputFile[], o: Opts): Promise<ToolRun> {
+  const p = await preparePdf(dir, 0, inputs[0]!);
+  requirePdfPermission(p, "modify");
+  const edits = parseEdits(o.modifs ?? "", p.info.pages);
+  const masks = edits.filter((e) => e.t === "masquer").length;
+  const out = await withPdfLib(dir, p, async (doc) => {
+    const font = await doc.embedFont(StandardFonts.Helvetica);
+    const pages = doc.getPages();
+    for (const e of edits) {
+      const page = pages[e.p - 1]!;
+      const box = page.getCropBox();
+      const rot = page.getRotation().angle;
+      const at = (fx: number, fy: number) => toPdfPoint(fx, fy, box, rot);
+      const rect = (b: { x: number; y: number; w: number; h: number }) => {
+        const a = at(b.x, b.y);
+        const c = at(b.x + b.w, b.y + b.h);
+        return {
+          x: Math.min(a.x, c.x),
+          y: Math.min(a.y, c.y),
+          width: Math.abs(c.x - a.x),
+          height: Math.abs(c.y - a.y),
+        };
+      };
+      if (e.t === "texte") {
+        const color = rgb(...EDIT_COLORS[e.c]);
+        const shown = shownSize(box, rot);
+        e.v.split("\n").forEach((line, i) => {
+          if (!line) return;
+          try {
+            font.encodeText(line);
+          } catch {
+            throw new PdfEngineError(
+              `« ${line.slice(0, 30)} » contient un caractère que la police ne sait pas écrire.`,
+            );
+          }
+          const base = at(e.x, Math.min(1, e.y + (e.s * 0.8 + i * e.s * 1.2) / shown.h));
+          page.drawText(line, { x: base.x, y: base.y, size: e.s, font, color, rotate: degrees(rot) });
+        });
+      } else if (e.t === "surligner") {
+        page.drawRectangle({ ...rect(e), color: rgb(...EDIT_COLORS[e.c]), opacity: 0.35 });
+      } else if (e.t === "masquer") {
+        page.drawRectangle({ ...rect(e), color: rgb(1, 1, 1) });
+      } else if (e.t === "forme") {
+        page.drawRectangle({ ...rect(e), borderColor: rgb(...EDIT_COLORS[e.c]), borderWidth: e.e });
+      } else {
+        const color = rgb(...EDIT_COLORS[e.c]);
+        for (const stroke of e.pts) {
+          const pts = stroke.map(([x, y]) => at(x, y));
+          if (pts.length === 1) page.drawCircle({ x: pts[0]!.x, y: pts[0]!.y, size: e.e / 2, color });
+          for (let i = 1; i < pts.length; i++)
+            page.drawLine({ start: pts[i - 1]!, end: pts[i]!, thickness: e.e, color, lineCap: LineCapStyle.Round });
+        }
+      }
+    }
+  });
+  const count = (t: string) => edits.filter((e) => e.t === t).length;
+  const parts = [
+    ["texte", "texte(s)"],
+    ["surligner", "surlignage(s)"],
+    ["dessin", "dessin(s) ou signature(s)"],
+    ["forme", "forme(s)"],
+    ["masquer", "masque(s)"],
+  ]
+    .map(([t, l]) => (count(t!) ? `${count(t!)} ${l}` : ""))
+    .filter(Boolean)
+    .join(", ");
+  return {
+    outputs: [await pdfOut(dir, out, `${stem(p.name)}-modifie.pdf`, p, { pages: p.info.pages, minRetention: 0.95 })],
+    notes: [
+      `Ajouté par-dessus le contenu : ${parts}.`,
+      ...(masks
+        ? [
+            "Le masque blanc cache le contenu à l'écran et à l'impression, mais le texte reste dessous : pour le supprimer vraiment, utilisez « Caviarder ».",
+          ]
+        : []),
+    ],
+    engines: ["pdf-lib", "qpdf"],
   };
 }
 
@@ -1546,6 +1638,7 @@ export const TOOL_RUNNERS: Record<string, (dir: string, inputs: InputFile[], o: 
   "pages-blanches": pagesBlanches,
   numeroter,
   filigrane,
+  modifier,
   recadrer,
   "extraire-images": extraireImages,
   "extraire-pieces-jointes": extrairePiecesJointes,

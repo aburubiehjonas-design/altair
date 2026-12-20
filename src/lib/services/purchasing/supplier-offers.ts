@@ -41,6 +41,16 @@ const dec = (label: string, scale: number) =>
     .transform((v) => v.replace(/[\s € ]/g, "").replace(",", "."))
     .refine((v) => new RegExp(`^\\d{1,13}(\\.\\d{1,${scale}})?$`).test(v), `${label} invalide (ex. 12,50)`);
 
+/** Nature d'un prix d'offre (lot 2 de l'audit Achats du 20/12/2026). */
+export const PRICE_KINDS = ["tarif", "promotion", "negocie", "correction"] as const;
+export type PriceKind = (typeof PRICE_KINDS)[number];
+export const PRICE_KIND_LABELS: Record<PriceKind, string> = {
+  tarif: "tarif",
+  promotion: "promotion",
+  negocie: "prix négocié",
+  correction: "correction",
+};
+
 export const offerSchema = z.object({
   id: z
     .string()
@@ -99,6 +109,19 @@ export const offerSchema = z.object({
       (v) => v === null || (/^\d{1,7}(\.\d{1,4})?$/.test(v) && new D(v).gt(0)),
       "Unités par colis : un nombre supérieur à 0 (ex. 20)",
     ),
+  /** Nature du nouveau prix (audit Achats du 20/12/2026, lot 2) ; vide = non précisé. */
+  priceKind: z
+    .union([z.enum(PRICE_KINDS), z.literal(""), z.null()])
+    .optional()
+    .transform((v) => v || null),
+  /** Motif du changement de prix (lot 2), gardé dans l'historique. */
+  priceReason: z
+    .string()
+    .trim()
+    .max(200, "Motif : 200 caractères au plus")
+    .optional()
+    .nullable()
+    .transform((v) => v || null),
 });
 export type OfferInput = z.input<typeof offerSchema>;
 
@@ -126,6 +149,7 @@ export async function recordOfferPriceUnchecked(
   offer: OfferRow,
   source: "manual" | "import",
   before?: Pick<OfferRow, "priceHt" | "contentQuantity" | "contentUnit"> | null,
+  note: { priceKind?: PriceKind | null; reason?: string | null } = {},
 ) {
   if (
     before &&
@@ -142,6 +166,8 @@ export async function recordOfferPriceUnchecked(
     contentUnit: offer.contentUnit,
     effectiveDate: offer.priceDate ?? today(),
     source,
+    priceKind: note.priceKind ?? null,
+    reason: note.reason ?? null,
     createdBy: ctx.userId,
   });
   return true;
@@ -481,7 +507,10 @@ export async function saveOffer(ctx: AccessContext, input: OfferInput, dbx: DB =
           .set({ ...values, source: "manual", updatedBy: ctx.userId, updatedAt: new Date() })
           .where(eq(schema.supplierOffers.id, data.id))
           .returning();
-        const changed = await recordOfferPriceUnchecked(tx, ctx, row!, "manual", before);
+        const changed = await recordOfferPriceUnchecked(tx, ctx, row!, "manual", before, {
+          priceKind: data.priceKind,
+          reason: data.priceReason,
+        });
         const catalog = changed ? await syncCatalogFromOfferUnchecked(tx, ctx, row!) : null;
         await writeAudit(tx, {
           organizationId: ctx.organizationId,
@@ -498,7 +527,10 @@ export async function saveOffer(ctx: AccessContext, input: OfferInput, dbx: DB =
         .insert(schema.supplierOffers)
         .values({ ...values, organizationId: ctx.organizationId, source: "manual", createdBy: ctx.userId })
         .returning();
-      await recordOfferPriceUnchecked(tx, ctx, row!, "manual");
+      await recordOfferPriceUnchecked(tx, ctx, row!, "manual", null, {
+        priceKind: data.priceKind,
+        reason: data.priceReason,
+      });
       await writeAudit(tx, {
         organizationId: ctx.organizationId,
         userId: ctx.userId,

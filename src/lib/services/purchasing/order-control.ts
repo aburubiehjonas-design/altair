@@ -101,7 +101,10 @@ const daysBetween = (from: string, to: string) =>
 /** Surfacturation ligne à ligne : somme des incidences positives seulement. */
 export function overchargedHt(m: DocumentMatch): Money {
   return Money.sum(
-    m.lines.map((l) => (l.impactHt && !l.impactHt.isNegative() && !l.impactHt.isZero() ? l.impactHt : Money.zero())),
+    // Ligne sans écart signalé (prix dans la tolérance réglée, lot 2 de l'audit du 20/12) : rien à réclamer.
+    m.lines.map((l) =>
+      l.gaps.length && l.impactHt && !l.impactHt.isNegative() && !l.impactHt.isZero() ? l.impactHt : Money.zero(),
+    ),
   );
 }
 

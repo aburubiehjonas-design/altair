@@ -16,6 +16,7 @@ import {
   type InvoiceInput,
 } from "@/lib/services/purchasing/purchases";
 import { PurchaseSettingsError, savePurchaseControl } from "@/lib/services/purchasing/purchase-settings";
+import { deleteProduct } from "@/lib/services/purchasing/products";
 import {
   SupplierOfferError,
   archiveOffer,
@@ -167,6 +168,8 @@ export async function savePurchaseControlAction(_p: FormState, f: FormData): Pro
       riseThresholdPct: String(f.get("riseThresholdPct") ?? ""),
       riseWindowDays: String(f.get("riseWindowDays") ?? ""),
       receptionTolerancePct: String(f.get("receptionTolerancePct") ?? ""),
+      priceTolerancePct: String(f.get("priceTolerancePct") ?? ""),
+      requireCustomerRef: String(f.get("requireCustomerRef") ?? ""),
     });
   } catch (e) {
     return formError(e, "seuils d'achat");
@@ -191,6 +194,9 @@ export async function saveOfferAction(_p: FormState, f: FormData): Promise<FormS
   try {
     const input: Record<string, string> = Object.fromEntries(keys.map((k) => [k, String(f.get(k) ?? "")]));
     if (f.has("packLabel")) input.packLabel = String(f.get("packLabel") ?? "");
+    // Nature et motif du prix (audit Achats du 20/12/2026, lot 2).
+    if (f.has("priceKind")) input.priceKind = String(f.get("priceKind") ?? "");
+    if (f.has("priceReason")) input.priceReason = String(f.get("priceReason") ?? "");
     // Fiche produit (v0.417) : prix à l'unité ou au colis, et unités par colis.
     if (f.has("priceMode")) {
       input.priceMode = String(f.get("priceMode"));
@@ -217,6 +223,24 @@ export async function archiveOfferAction(_p: FormState, f: FormData): Promise<Fo
   revalidatePath("/fournisseurs", "layout");
   revalidatePath("/stocks/produits", "layout");
   return { status: "success", message: "Offre archivée." };
+}
+
+/** Supprime un produit (archivé avec ses offres, historique gardé) depuis Mercuriales ou la fiche fournisseur (20/12/2026). */
+export async function deleteProductAction(_p: FormState, f: FormData): Promise<FormState> {
+  const s = await requirePage("purchases.manage");
+  let name = "";
+  try {
+    name = (await deleteProduct(s.ctx, String(f.get("itemId") ?? ""))).name;
+  } catch (e) {
+    return formError(e, "produits");
+  }
+  revalidatePath("/achats", "layout");
+  revalidatePath("/fournisseurs", "layout");
+  revalidatePath("/stocks/produits", "layout");
+  return {
+    status: "success",
+    message: `« ${name} » supprimé. Les commandes et l'historique des prix restent intacts.`,
+  };
 }
 
 /** Masque (ou réaffiche) une ligne de mercuriale dans Commandes (v0.222) : le même produit reste commandable chez un autre fournisseur. */
