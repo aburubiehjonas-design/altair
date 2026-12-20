@@ -18,7 +18,7 @@
 import { and, desc, eq, gte, inArray, isNull, lte, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
-import { Money, addDays, type DocumentMatch, type Period } from "@/lib/finance";
+import { Money, type DocumentMatch, type Period } from "@/lib/finance";
 import {
   deliveryNoteControlUnchecked,
   pennylaneInvoiceUnchecked,
