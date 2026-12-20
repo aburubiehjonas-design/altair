@@ -28,7 +28,8 @@ export class PdfEngineError extends DomainError {
 }
 
 /** Moteurs externes utilisés (paquets Debian de l'image du serveur). */
-export type Engine = "qpdf" | "pdftoppm" | "pdftotext" | "pdfinfo" | "pdffonts" | "pdfimages" | "gs" | "tesseract";
+export type Engine =
+  "qpdf" | "pdftoppm" | "pdftotext" | "pdfinfo" | "pdffonts" | "pdfimages" | "gs" | "tesseract" | "soffice";
 
 const ENGINE_NAME: Record<Engine, string> = {
   qpdf: "qpdf",
@@ -39,6 +40,7 @@ const ENGINE_NAME: Record<Engine, string> = {
   pdfimages: "Poppler",
   gs: "Ghostscript",
   tesseract: "Tesseract",
+  soffice: "LibreOffice",
 };
 
 let busy = false;
@@ -84,9 +86,12 @@ export function runEngine(
   const finalArgs = PRLIMIT
     ? [`--as=${TOOL_MAX_MEMORY_BYTES}`, `--cpu=${TOOL_MAX_CPU_SECONDS}`, `--nofile=256`, "--", engine, ...args]
     : args;
-  const options: ExecFileOptionsWithBufferEncoding = {
+  // `detached` passe tel quel à spawn (absent du type d'execFile).
+  const options: ExecFileOptionsWithBufferEncoding & { detached: boolean } = {
     cwd: opts.cwd,
-    timeout: opts.timeoutMs ?? TOOL_TIMEOUT_MS,
+    // Groupe de processus à part : au délai dépassé, tout le groupe est tué (LibreOffice lance un second processus
+    // qui survivrait à l'arrêt du premier).
+    detached: true,
     maxBuffer: opts.maxOutputBytes ?? 64 * 1024 * 1024,
     encoding: "buffer",
     killSignal: "SIGKILL",
@@ -116,6 +121,19 @@ export function runEngine(
         return reject(new PdfEngineError(`${ENGINE_NAME[engine]} a échoué.`));
       }
       resolve({ stdout: stdout as Buffer, stderr: errText, code: 0 });
+    });
+    const killGroup = () => {
+      try {
+        if (child.pid) process.kill(-child.pid, "SIGKILL");
+      } catch {
+        /* groupe déjà terminé */
+      }
+    };
+    const timer = setTimeout(killGroup, opts.timeoutMs ?? TOOL_TIMEOUT_MS);
+    child.on("exit", () => {
+      clearTimeout(timer);
+      // Un processus resté en arrière-plan dans le groupe (fils de LibreOffice) ne survit jamais au traitement.
+      killGroup();
     });
     if (opts.input) child.stdin?.end(opts.input);
     else child.stdin?.end();

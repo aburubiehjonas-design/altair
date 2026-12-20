@@ -298,3 +298,61 @@ describe("comparer", () => {
     expect(JSON.stringify(r.data)).toContain("2,55");
   });
 });
+
+describe("bureautique (LibreOffice)", () => {
+  const enc = (s: string) => new TextEncoder().encode(s);
+  const invoiceText = C.INVOICE_LINES.join("\n");
+  it("texte en PDF : mots et montants retrouvés", async () => {
+    const r = await run("office-vers-pdf", [f("facture.txt", enc(invoiceText))]);
+    okish(r);
+    const t = text(await out(r));
+    expect(t).toContain("169,12");
+    expect(t).toContain("Crème");
+  }, 60_000);
+  it("Word (docx) en PDF", async () => {
+    const docx = C.viaLibreOffice("f.txt", enc(invoiceText), "docx");
+    const r = await run("office-vers-pdf", [f("facture.docx", docx)]);
+    okish(r);
+    expect(text(await out(r))).toContain("Tomates");
+  }, 60_000);
+  it("CSV français (point-virgule) en PDF : chaque montant présent", async () => {
+    const csv = "Produit;Quantité;Prix\nTomates grappe;12;2,35\nBeurre doux;3;10,50\n";
+    const r = await run("office-vers-pdf", [f("prix.csv", enc(csv))]);
+    okish(r);
+    const t = text(await out(r));
+    expect(t).toContain("10,50");
+    expect(t).toContain("Beurre doux");
+  }, 60_000);
+  it("Excel (xlsx) en PDF", async () => {
+    const xlsx = C.viaLibreOffice("p.csv", enc("Produit;Prix\nHuile;38,00\n"), "xlsx", "CSV:59,34,76,1");
+    const r = await run("office-vers-pdf", [f("prix.xlsx", xlsx)]);
+    okish(r);
+    expect(text(await out(r))).toContain("38");
+  }, 60_000);
+  it("PowerPoint (pptx) en PDF : une page par diapositive", async () => {
+    const pptx = C.viaLibreOffice("a.pdf", txt, "pptx", "impress_pdf_import");
+    const r = await run("office-vers-pdf", [f("carte.pptx", pptx)]);
+    okish(r);
+    expect(await pages(await out(r))).toBe(3);
+  }, 60_000);
+  it("refuse un faux document (archive sans contenu Office)", async () => {
+    const { zipSync } = await import("fflate");
+    const fake = zipSync({ "a.txt": enc("bonjour") });
+    await expect(run("office-vers-pdf", [f("faux.docx", fake)])).rejects.toThrow(/format non reconnu/);
+  });
+  it("PDF en Word : texte modifiable retrouvé", async () => {
+    const r = await run("pdf-vers-word", [f("a.pdf", txt)]);
+    okish(r);
+    const b = await out(r);
+    expect(sniffFormat(b)).toBe("zip");
+    expect(r.files[0]!.name).toMatch(/\.docx$/);
+  }, 60_000);
+  it("PDF en PowerPoint : une diapositive par page", async () => {
+    const r = await run("pdf-vers-powerpoint", [f("a.pdf", txt)]);
+    okish(r);
+    expect(JSON.stringify(r.files[0]!.checks)).toContain("3 diapositive");
+  }, 60_000);
+  it("PDF scanné vers Word : refus expliqué (OCR d'abord)", async () => {
+    await expect(run("pdf-vers-word", [f("s.pdf", scan)])).rejects.toThrow(/scanné/);
+  });
+});

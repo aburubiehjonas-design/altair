@@ -30,12 +30,12 @@ import {
   FileOutput,
   FilePlus,
   FileStack,
+  Presentation,
   FileText,
-  FlipHorizontal,
+  FileType,
   FolderInput,
   GitCompare,
   Image as ImageIcon,
-  ImageDown,
   Images,
   KeyRound,
   Layers,
@@ -45,7 +45,6 @@ import {
   Lock,
   LockOpen,
   Minimize2,
-  PackageOpen,
   Paperclip,
   RotateCw,
   ScanText,
@@ -92,11 +91,11 @@ const ICONS: Record<string, LucideIcon> = {
   FileOutput,
   FilePlus,
   FileStack,
+  Presentation,
   FileText,
-  FlipHorizontal,
+  FileType,
   GitCompare,
   Image: ImageIcon,
-  ImageDown,
   Images,
   KeyRound,
   Layers,
@@ -105,7 +104,6 @@ const ICONS: Record<string, LucideIcon> = {
   Lock,
   LockOpen,
   Minimize2,
-  PackageOpen,
   Paperclip,
   RotateCw,
   ScanText,
@@ -353,12 +351,15 @@ export function Studio(props: {
   );
 }
 
+const OFFICE_ACCEPT = ".docx,.docm,.doc,.odt,.rtf,.txt,.md,.html,.htm,.xlsx,.xlsm,.xls,.ods,.csv,.pptx,.pptm,.ppt,.odp";
 const acceptOf = (t: ToolDef) =>
-  t.accepts === "pdf"
-    ? "application/pdf,.pdf"
-    : t.accepts === "image"
-      ? "image/jpeg,image/png,image/webp,image/gif,image/avif,image/bmp,.jpg,.jpeg,.png,.webp,.gif,.avif,.bmp"
-      : "application/pdf,.pdf,image/jpeg,image/png,image/webp,image/gif,image/avif,image/bmp";
+  t.accepts === "office"
+    ? OFFICE_ACCEPT
+    : t.accepts === "pdf"
+      ? "application/pdf,.pdf"
+      : t.accepts === "image"
+        ? "image/jpeg,image/png,image/webp,image/gif,image/avif,image/bmp,.jpg,.jpeg,.png,.webp,.gif,.avif,.bmp"
+        : "application/pdf,.pdf,image/jpeg,image/png,image/webp,image/gif,image/avif,image/bmp";
 
 function defaults(tool: ToolDef): Record<string, string> {
   const o: Record<string, string> = {};
@@ -576,11 +577,13 @@ function ToolPanel({
               </button>
             </p>
             <p className="mt-1 text-xs text-muted">
-              {tool.accepts === "pdf"
-                ? "PDF"
-                : tool.accepts === "image"
-                  ? "JPG, PNG, WebP, GIF, AVIF, BMP"
-                  : "PDF ou image"}{" "}
+              {tool.accepts === "office"
+                ? "Word, Excel, PowerPoint, OpenDocument, RTF, texte, CSV"
+                : tool.accepts === "pdf"
+                  ? "PDF"
+                  : tool.accepts === "image"
+                    ? "JPG, PNG, WebP, GIF, AVIF, BMP"
+                    : "PDF ou image"}{" "}
               · {frBytes(maxFileBytes)} au plus{tool.maxFiles > 1 ? ` · ${tool.maxFiles} fichiers` : ""}
             </p>
             <input

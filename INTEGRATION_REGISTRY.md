@@ -140,8 +140,8 @@ délai de 5 minutes. Vérifié le 20/12/2026 (29 outils, `tests/pdf-engine/`) av
 (GPL-2/3, programmes séparés), Ghostscript 10.02 (AGPL-3, programme séparé non modifié, `-dSAFER`), Tesseract 5.3.4
 (Apache-2.0 ; fra, eng, ita, spa, deu, por, ara), pdf-lib 1.17 (MIT), node-forge (BSD-3/GPL-2 au choix), fflate (MIT).
 Écartés sans accord du porteur (payants) : Apryse, Nutrient (PSPDFKit), ABBYY FineReader Engine, Google Document AI,
-Azure Document Intelligence, AWS Textract. LibreOffice (MPL-2.0, conversions Word/Excel/PowerPoint) : non installé dans
-l'image (environ 400 Mo), décision du porteur attendue (K-676).
+Azure Document Intelligence, AWS Textract. LibreOffice 24.2 (MPL-2.0, sans interface) : Word, Excel, PowerPoint, OpenDocument, RTF, texte et CSV ↔ PDF, installé en v0.655
+après accord du porteur (20/12/2026), vérifié le 20/12/2026 (`tests/pdf-engine/`), aucun appel réseau (liens externes désactivés).
 
 ## Pour chaque futur connecteur, documenter
 API, conditions d'accès, permissions, authentification, coûts, limites, données accessibles, actions autorisées, fréquence de synchronisation,

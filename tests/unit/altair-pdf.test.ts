@@ -2,6 +2,7 @@
  * ALTAÏR PDF (v0.651) : règles pures du moteur documentaire (sans programme externe). Les outils eux-mêmes sont testés
  * sur les vrais moteurs dans tests/pdf-engine/ (`pnpm test:pdf`, tâche CI « moteur PDF »).
  */
+import { zipSync } from "fflate";
 import { describe, expect, it } from "vitest";
 import { TOOLS, TOOL_CATEGORIES, searchTools, toolById } from "@/lib/pdf-engine/catalog";
 import { lineDiff } from "@/lib/pdf-engine/diff";
@@ -22,6 +23,7 @@ import { signatureVerdict, type SignatureCheck } from "@/lib/pdf-engine/signatur
 import { isImageFormat, sniffFormat } from "@/lib/pdf-engine/sniff";
 import { frBytes } from "@/lib/pdf-engine/limits";
 import { parseBbox, parseTesseractTsv, redactionHits } from "@/lib/pdf-engine/tools";
+import { contentChecks, csvSeparator, detectOffice, isPlainText } from "@/lib/pdf-engine/office";
 
 const INVOICE = `FACTURE N° F-1
 Date de facture : 12/12/2026
@@ -222,5 +224,53 @@ describe("format réel des fichiers (jamais l'extension)", () => {
   it("tailles en français", () => {
     expect(frBytes(1536)).toMatch(/Ko/);
     expect(frBytes(5 * 1024 * 1024)).toMatch(/Mo/);
+  });
+});
+
+describe("bureautique : format réel et contrôle (v0.655)", () => {
+  const enc = (s: string) => new TextEncoder().encode(s);
+  it("reconnaît Word, Excel, PowerPoint, OpenDocument d'après le contenu de l'archive", () => {
+    const word = zipSync({ "[Content_Types].xml": enc("<x/>"), "word/document.xml": enc("<w/>") });
+    const xl = zipSync({ "[Content_Types].xml": enc("<x/>"), "xl/workbook.xml": enc("<w/>") });
+    const ppt = zipSync({
+      "[Content_Types].xml": enc("<x/>"),
+      "ppt/slides/slide1.xml": enc("<s/>"),
+      "ppt/slides/slide2.xml": enc("<s/>"),
+    });
+    const odt = zipSync({ mimetype: enc("application/vnd.oasis.opendocument.text"), "content.xml": enc("<c/>") });
+    expect(detectOffice("x.bin", word)).toMatchObject({ family: "texte", ext: "docx", macros: false });
+    expect(detectOffice("x", xl)?.family).toBe("tableur");
+    expect(detectOffice("x", ppt)).toMatchObject({ family: "presentation", slides: 2 });
+    expect(detectOffice("x", odt)?.ext).toBe("odt");
+  });
+  it("signale les macros (jamais exécutées) et refuse une archive quelconque", () => {
+    const docm = zipSync({
+      "[Content_Types].xml": enc("<x/>"),
+      "word/document.xml": enc("<w/>"),
+      "word/vbaProject.bin": enc("x"),
+    });
+    expect(detectOffice("f.docx", docm)).toMatchObject({ ext: "docm", macros: true });
+    expect(detectOffice("f.docx", zipSync({ "a.txt": enc("a") }))).toBeNull();
+  });
+  it("ancien Office, RTF, texte, CSV ; binaire inconnu refusé", () => {
+    const ole = new Uint8Array([0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1, 0, 0]);
+    expect(detectOffice("a.xls", ole)?.family).toBe("tableur");
+    expect(detectOffice("a.bin", ole)).toBeNull();
+    expect(detectOffice("a.rtf", enc("{\\rtf1 bonjour}"))?.ext).toBe("rtf");
+    expect(detectOffice("a.csv", enc("a;b\n1;2"))?.family).toBe("tableur");
+    expect(detectOffice("a.txt", enc("Crème brûlée 6,50 €"))?.family).toBe("texte");
+    expect(detectOffice("a.txt", new Uint8Array([0x41, 0, 0x42]))).toBeNull();
+    expect(isPlainText(new Uint8Array([0xff, 0xfe, 0x41]))).toBe(false);
+  });
+  it("séparateur CSV : point-virgule, virgule ou tabulation", () => {
+    expect(csvSeparator("Produit;Prix\n")).toBe(";");
+    expect(csvSeparator("Produit,Prix,TVA\n")).toBe(",");
+    expect(csvSeparator("Produit\tPrix\n")).toBe("\t");
+  });
+  it("contrôle d'une conversion : mots et montants retrouvés, montant perdu = échec", () => {
+    expect(contentChecks("Tomates 28,20", "Tomates 28,20", 0.98).map((c) => c.status)).toEqual(["ok", "ok"]);
+    const lost = contentChecks("Tomates 28,20 Beurre 31,50", "Tomates 28,20 Beurre", 0.98);
+    expect(lost.find((c) => c.label === "Montants conservés")?.status).toBe("echec");
+    expect(contentChecks("", "x", 0.98)[0]!.status).toBe("attention");
   });
 });

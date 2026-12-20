@@ -32,6 +32,7 @@ import { prepareFile, preparePdf, requirePdfPermission, type InputFile, type Pre
 import { checkImage, checkPdf, listFiles, pageInk, qcVerdict, samplePages, type QcCheck } from "./qc";
 import { verifySignatures, type SignatureReport } from "./signatures";
 import { lineDiff, type DiffLine } from "./diff";
+import { OFFICE_RUNNERS } from "./office";
 import { isImageFormat, type RealFormat } from "./sniff";
 
 export interface Produced {
@@ -1517,6 +1518,7 @@ async function comparer(dir: string, inputs: InputFile[]): Promise<ToolRun> {
 }
 
 export const TOOL_RUNNERS: Record<string, (dir: string, inputs: InputFile[], o: Opts) => Promise<ToolRun>> = {
+  ...OFFICE_RUNNERS,
   fusionner,
   diviser,
   extraire,

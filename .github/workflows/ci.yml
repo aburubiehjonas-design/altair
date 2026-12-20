@@ -130,15 +130,16 @@ jobs:
     # Même système et mêmes versions de qpdf, Poppler, Ghostscript et Tesseract que l'image du serveur (Dockerfile, étape app) :
     # le runner Ubuntu porte d'autres versions (qpdf 12) que la production (Debian bookworm, qpdf 11).
     container: node:24-bookworm-slim@sha256:115c0283a4266dd3efe6c0cd3841738842d8fd66fb8b4fd2eebbaee2ff7d27b8
-    timeout-minutes: 10
+    timeout-minutes: 15
     env:
       ALTAIR_ENV: test
     steps:
       - name: Moteurs PDF (mêmes paquets que l'image du serveur)
         run: |
           apt-get update
-          apt-get install -y --no-install-recommends ca-certificates git tesseract-ocr tesseract-ocr-fra tesseract-ocr-eng poppler-utils qpdf ghostscript util-linux fonts-liberation fonts-dejavu-core
-          qpdf --version | head -1; gs --version; tesseract --version | head -1; pdftoppm -v 2>&1 | head -1
+          apt-get install -y --no-install-recommends ca-certificates git tesseract-ocr tesseract-ocr-fra tesseract-ocr-eng poppler-utils qpdf ghostscript util-linux fonts-liberation fonts-dejavu-core \
+            libreoffice-writer-nogui libreoffice-calc-nogui libreoffice-impress-nogui libreoffice-draw-nogui
+          soffice --version; qpdf --version | head -1; gs --version; tesseract --version | head -1; pdftoppm -v 2>&1 | head -1
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       - run: pnpm install --frozen-lockfile

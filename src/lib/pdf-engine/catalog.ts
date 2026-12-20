@@ -32,8 +32,8 @@ export interface ToolDef {
   /** Une ligne, quelques mots. */
   hint: string;
   icon: string;
-  /** Fichiers acceptés : PDF, images, ou les deux. */
-  accepts: "pdf" | "image" | "pdf-ou-image";
+  /** Fichiers acceptés : PDF, images, les deux, ou documents bureautiques (Word, Excel, PowerPoint…). */
+  accepts: "pdf" | "image" | "pdf-ou-image" | "office";
   minFiles: number;
   maxFiles: number;
   options: OptionSpec[];
@@ -293,6 +293,39 @@ export const TOOLS: ToolDef[] = [
     options: [],
     keywords: "txt texte extraire copier",
   },
+  {
+    id: "office-vers-pdf",
+    category: "convertir",
+    label: "Word, Excel, PowerPoint en PDF",
+    hint: "Aussi OpenDocument, RTF, texte, CSV",
+    icon: "FileOutput",
+    accepts: "office",
+    minFiles: 1,
+    maxFiles: 20,
+    options: [],
+    keywords: "word excel powerpoint docx xlsx pptx doc xls ppt odt ods odp rtf csv txt convertir pdf libreoffice",
+  },
+  {
+    id: "pdf-vers-word",
+    category: "convertir",
+    label: "PDF en Word",
+    hint: "Texte modifiable, mise en page approchée",
+    icon: "FileType",
+    ...PDF1,
+    options: [],
+    keywords: "word docx modifier éditable convertir",
+  },
+  {
+    id: "pdf-vers-powerpoint",
+    category: "convertir",
+    label: "PDF en PowerPoint",
+    hint: "Une diapositive par page",
+    icon: "Presentation",
+    ...PDF1,
+    options: [],
+    keywords: "powerpoint pptx diapositive présentation convertir",
+  },
+
   // Lire et vérifier
   {
     id: "ocr-pdf",

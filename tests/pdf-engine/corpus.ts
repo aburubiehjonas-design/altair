@@ -3,7 +3,7 @@
  * Texte avec accents et montants, scan (image seule), chiffré, abîmé, avec script, avec pièce jointe, signé.
  */
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import forge from "node-forge";
@@ -160,4 +160,31 @@ export async function signedPdf(tamper = false): Promise<Uint8Array> {
   return tamper
     ? new Uint8Array(Buffer.concat([out, Buffer.from("\n% ajout après signature\n")]))
     : new Uint8Array(out);
+}
+
+/** Convertit un fichier d'essai avec LibreOffice (corpus bureautique fabriqué, aucun vrai document). */
+export function viaLibreOffice(name: string, bytes: Uint8Array, to: string, infilter?: string): Uint8Array {
+  const dir = mkdtempSync(join(tmpdir(), "corpus-lo-"));
+  try {
+    writeFileSync(join(dir, name), bytes);
+    execFileSync(
+      "soffice",
+      [
+        "--headless",
+        "--norestore",
+        `-env:UserInstallation=file://${join(dir, "profil")}`,
+        ...(infilter ? [`--infilter=${infilter}`] : []),
+        "--convert-to",
+        to,
+        "--outdir",
+        join(dir, "out"),
+        join(dir, name),
+      ],
+      { stdio: "ignore", timeout: 120_000 },
+    );
+    const ext = to.split(":")[0]!;
+    return new Uint8Array(readFileSync(join(dir, "out", name.replace(/\.[^.]+$/, `.${ext}`))));
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 }

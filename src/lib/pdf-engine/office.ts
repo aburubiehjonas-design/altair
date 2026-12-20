@@ -1,0 +1,322 @@
+/**
+ * ALTAÏR PDF, lot 2 (v0.655) : conversions bureautiques avec LibreOffice (MPL-2.0, programme séparé, accord de Jonas
+ * du 20/12/2026). Serveur seulement.
+ *
+ * - Word, Excel, PowerPoint, OpenDocument, RTF, texte et CSV → PDF.
+ * - PDF → Word (texte modifiable, mise en page approchée) et PDF → PowerPoint (une diapositive par page).
+ *
+ * Sécurité : un profil LibreOffice neuf par traitement, dans le dossier de travail effacé à la fin, avec macros
+ * interdites, liens externes jamais mis à jour et références non fiables bloquées. Le format réel est lu dans le
+ * contenu (archive OOXML/ODF, fichier OLE, RTF, texte UTF-8), jamais dans l'extension seule.
+ * Contrôle de chaque conversion : PDF valide, pages, mots et montants retrouvés par rapport au texte de la source.
+ */
+import { mkdir, readFile, readdir, writeFile } from "node:fs/promises";
+import { basename, join } from "node:path";
+import { unzipSync } from "fflate";
+import { PdfEngineError, runEngine } from "./exec";
+import { putInput } from "./inspect";
+import { missingAmounts, normalizedWords, wordRetention } from "./parse";
+import { preparePdf, requirePdfPermission, type InputFile } from "./prepare";
+import { checkPdf, type QcCheck } from "./qc";
+import { PDF_MAX_FILE_BYTES, frBytes } from "./limits";
+
+export type OfficeFamily = "texte" | "tableur" | "presentation";
+export interface OfficeFormat {
+  family: OfficeFamily;
+  ext: string;
+  label: string;
+  /** Macros présentes dans le fichier (jamais exécutées). */
+  macros: boolean;
+  /** Nombre de diapositives (présentations OOXML/ODF), sinon null. */
+  slides: number | null;
+}
+
+const extOf = (name: string) => (/\.([a-z0-9]{1,5})$/i.exec(name)?.[1] ?? "").toLowerCase();
+
+/** Texte lisible : UTF-8 valide, sans octet nul. Règle pure. */
+export function isPlainText(b: Uint8Array): boolean {
+  if (!b.length || b.includes(0)) return false;
+  try {
+    new TextDecoder("utf-8", { fatal: true }).decode(b.subarray(0, Math.min(b.length, 256 * 1024)));
+    return true;
+  } catch {
+    // Coupure au milieu d'un caractère à la limite des 256 Ko : on retente un peu plus court.
+    try {
+      new TextDecoder("utf-8", { fatal: true }).decode(b.subarray(0, Math.min(b.length, 256 * 1024 - 3)));
+      return b.length > 256 * 1024 - 3;
+    } catch {
+      return false;
+    }
+  }
+}
+
+/** Format bureautique réel d'après le contenu (et l'extension pour départager). Règle pure. null = non pris en charge. */
+export function detectOffice(name: string, b: Uint8Array): OfficeFormat | null {
+  const ext = extOf(name);
+  // Archive ZIP : OOXML (docx, xlsx, pptx) ou OpenDocument (odt, ods, odp), lus d'après les noms des entrées.
+  if (b[0] === 0x50 && b[1] === 0x4b && b[2] === 0x03 && b[3] === 0x04) {
+    let names: string[] = [];
+    let mimetype = "";
+    try {
+      const files = unzipSync(b, {
+        filter: (f) => {
+          names.push(f.name);
+          return f.name === "mimetype" && f.originalSize < 200;
+        },
+      });
+      if (files.mimetype) mimetype = new TextDecoder().decode(files.mimetype);
+    } catch {
+      return null;
+    }
+    names = names.slice(0, 20_000);
+    const macros = names.some((n) => /vbaProject\.bin$|^Basic\//i.test(n));
+    const count = (re: RegExp) => names.filter((n) => re.test(n)).length;
+    if (mimetype.includes("opendocument.text"))
+      return { family: "texte", ext: "odt", label: "OpenDocument texte", macros, slides: null };
+    if (mimetype.includes("opendocument.spreadsheet"))
+      return { family: "tableur", ext: "ods", label: "OpenDocument tableur", macros, slides: null };
+    if (mimetype.includes("opendocument.presentation"))
+      return { family: "presentation", ext: "odp", label: "OpenDocument présentation", macros, slides: null };
+    if (!names.includes("[Content_Types].xml")) return null;
+    if (names.some((n) => n.startsWith("word/")))
+      return { family: "texte", ext: macros ? "docm" : "docx", label: "Word", macros, slides: null };
+    if (names.some((n) => n.startsWith("xl/")))
+      return { family: "tableur", ext: macros ? "xlsm" : "xlsx", label: "Excel", macros, slides: null };
+    if (names.some((n) => n.startsWith("ppt/")))
+      return {
+        family: "presentation",
+        ext: macros ? "pptm" : "pptx",
+        label: "PowerPoint",
+        macros,
+        slides: count(/^ppt\/slides\/slide\d+\.xml$/),
+      };
+    return null;
+  }
+  // Ancien format binaire Office (OLE) : doc, xls ou ppt, départagés par l'extension.
+  if ([0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1].every((v, i) => b[i] === v)) {
+    const family = { doc: "texte", xls: "tableur", ppt: "presentation" }[ext] as OfficeFamily | undefined;
+    if (!family) return null;
+    return { family, ext, label: `${ext.toUpperCase()} (ancien Office)`, macros: false, slides: null };
+  }
+  if (String.fromCharCode(...b.subarray(0, 5)) === "{\\rtf")
+    return { family: "texte", ext: "rtf", label: "RTF", macros: false, slides: null };
+  if (isPlainText(b)) {
+    if (ext === "csv") return { family: "tableur", ext: "csv", label: "CSV", macros: false, slides: null };
+    if (ext === "html" || ext === "htm")
+      return { family: "texte", ext: "html", label: "HTML", macros: false, slides: null };
+    if (ext === "md") return { family: "texte", ext: "txt", label: "Texte", macros: false, slides: null };
+    return { family: "texte", ext: "txt", label: "Texte", macros: false, slides: null };
+  }
+  return null;
+}
+
+/** Séparateur d'un CSV d'après sa première ligne (point-virgule en France). Règle pure. */
+export function csvSeparator(text: string): ";" | "," | "\t" {
+  const first = text.split(/\r?\n/, 1)[0] ?? "";
+  const n = (c: string) => first.split(c).length - 1;
+  const counts = { ";": n(";"), ",": n(","), "\t": n("\t") } as const;
+  if (counts["\t"] > counts[";"] && counts["\t"] > counts[","]) return "\t";
+  return counts[";"] >= counts[","] ? ";" : ",";
+}
+
+// Profil LibreOffice : macros interdites (niveau « très élevé », exécution désactivée), liens externes jamais mis à jour.
+const REGISTRY = `<?xml version="1.0" encoding="UTF-8"?>
+<oor:items xmlns:oor="http://openoffice.org/2001/registry" xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+<item oor:path="/org.openoffice.Office.Common/Security/Scripting"><prop oor:name="MacroSecurityLevel" oor:op="fuse"><value>3</value></prop></item>
+<item oor:path="/org.openoffice.Office.Common/Security/Scripting"><prop oor:name="DisableMacrosExecution" oor:op="fuse"><value>true</value></prop></item>
+<item oor:path="/org.openoffice.Office.Common/Security/Scripting"><prop oor:name="BlockUntrustedRefererLinks" oor:op="fuse"><value>true</value></prop></item>
+<item oor:path="/org.openoffice.Office.Writer/Content/Update"><prop oor:name="Link" oor:op="fuse"><value>2</value></prop></item>
+<item oor:path="/org.openoffice.Office.Calc/Content/Update"><prop oor:name="Link" oor:op="fuse"><value>2</value></prop></item>
+<item oor:path="/org.openoffice.Office.Common/Misc"><prop oor:name="UseOpenCL" oor:op="fuse"><value>false</value></prop></item>
+</oor:items>
+`;
+
+async function soffice(dir: string, args: string[], outDir: string): Promise<void> {
+  const profile = join(dir, "profil-lo");
+  await mkdir(join(profile, "user"), { recursive: true });
+  await writeFile(join(profile, "user", "registrymodifications.xcu"), REGISTRY);
+  await mkdir(outDir, { recursive: true });
+  const r = await runEngine(
+    "soffice",
+    [
+      "--headless",
+      "--norestore",
+      "--nolockcheck",
+      "--nodefault",
+      "--nologo",
+      `-env:UserInstallation=file://${profile}`,
+      ...args,
+      "--outdir",
+      outDir,
+    ],
+    { cwd: dir },
+  );
+  if (r.code !== 0) throw new PdfEngineError(`LibreOffice n'a pas pu convertir ce fichier (code ${r.code}).`);
+}
+
+async function onlyFile(outDir: string, ext: string): Promise<string> {
+  const files = (await readdir(outDir)).filter((f) => f.toLowerCase().endsWith(`.${ext}`));
+  if (!files.length) throw new PdfEngineError("LibreOffice n'a produit aucun fichier : document illisible ou protégé.");
+  return join(outDir, files[0]!);
+}
+
+async function pdfText(dir: string, file: string): Promise<string> {
+  const r = await runEngine("pdftotext", ["-q", "-enc", "UTF-8", file, "-"], {
+    cwd: dir,
+    maxOutputBytes: 128 * 1024 * 1024,
+  });
+  return r.stdout.toString("utf8");
+}
+
+async function pageCount(dir: string, file: string): Promise<number> {
+  const r = await runEngine("qpdf", ["--show-npages", file], { cwd: dir });
+  return r.code === 0 ? Number(r.stdout.toString().trim()) || 0 : 0;
+}
+
+const stem = (name: string) =>
+  basename(name)
+    .replace(/\.[^.]+$/, "")
+    .slice(0, 80) || "document";
+
+type Out = { name: string; path: string; mime: string; checks: QcCheck[] };
+type Run = { outputs: Out[]; notes: string[]; engines: string[]; data?: unknown };
+
+const MIME = {
+  pdf: "application/pdf",
+  docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+  pptx: "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+};
+
+/** Mots et montants de la source retrouvés dans le résultat : contrôle partagé par les conversions. Règle pure. */
+export function contentChecks(source: string, result: string, minRetention: number): QcCheck[] {
+  const checks: QcCheck[] = [];
+  if (!normalizedWords(source).length) {
+    checks.push({
+      label: "Texte conservé",
+      status: "attention",
+      detail: "La source ne contient pas de texte à comparer.",
+    });
+    return checks;
+  }
+  const ret = wordRetention(source, result);
+  checks.push({
+    label: "Texte conservé",
+    status: ret >= minRetention ? "ok" : ret >= minRetention - 0.1 ? "attention" : "echec",
+    detail: `${Math.floor(ret * 1000) / 10} % des mots retrouvés`.replace(".", ","),
+  });
+  const lost = missingAmounts(source, result);
+  checks.push(
+    lost.length
+      ? { label: "Montants conservés", status: "echec", detail: `Absents du résultat : ${lost.slice(0, 5).join(", ")}` }
+      : { label: "Montants conservés", status: "ok", detail: "" },
+  );
+  return checks;
+}
+
+async function officeVersPdf(dir: string, inputs: InputFile[]): Promise<Run> {
+  const outputs: Out[] = [];
+  const notes: string[] = [];
+  for (const [i, f] of inputs.entries()) {
+    if (f.bytes.length > PDF_MAX_FILE_BYTES)
+      throw new PdfEngineError(`${f.name} : ${frBytes(f.bytes.length)}, ${frBytes(PDF_MAX_FILE_BYTES)} au plus.`);
+    const fmt = detectOffice(f.name, f.bytes);
+    if (!fmt)
+      throw new PdfEngineError(
+        `${f.name} : format non reconnu d'après son contenu (Word, Excel, PowerPoint, OpenDocument, RTF, texte ou CSV).`,
+      );
+    if (fmt.macros) notes.push(`${f.name} contient des macros : elles n'ont pas été exécutées.`);
+    const src = await putInput(dir, `source-${i}.${fmt.ext}`, f.bytes);
+    const out = join(dir, `pdf-${i}`);
+    const infilter =
+      fmt.ext === "csv"
+        ? [`--infilter=CSV:${csvSeparator(new TextDecoder().decode(f.bytes.subarray(0, 4096))).charCodeAt(0)},34,76,1`]
+        : [];
+    await soffice(dir, [...infilter, "--convert-to", "pdf", src], out);
+    const pdf = await onlyFile(out, "pdf");
+    // Texte de la source, exporté par LibreOffice lui-même (texte brut ou CSV de toutes les feuilles).
+    let sourceText = "";
+    if (fmt.family === "texte") {
+      const t = join(dir, `texte-${i}`);
+      await soffice(dir, ["--convert-to", "txt:Text (encoded):UTF8", src], t);
+      sourceText = await readFile(await onlyFile(t, "txt"), "utf8");
+    } else if (fmt.family === "tableur") {
+      const t = join(dir, `csv-${i}`);
+      await soffice(
+        dir,
+        [
+          ...infilter,
+          "--convert-to",
+          "csv:Text - txt - csv (StarCalc):59,34,76,1,,0,false,true,false,false,false,-1",
+          src,
+        ],
+        t,
+      );
+      for (const c of (await readdir(t)).filter((x) => x.endsWith(".csv")))
+        sourceText += (await readFile(join(t, c), "utf8")).replace(/;/g, " ") + "\n";
+    }
+    const checks = await checkPdf(dir, pdf, { textMayChange: true });
+    const resultText = await pdfText(dir, pdf);
+    if (fmt.family === "presentation") {
+      const pages = await pageCount(dir, pdf);
+      if (fmt.slides !== null)
+        checks.push({
+          label: "Diapositives",
+          status: pages === fmt.slides ? "ok" : "echec",
+          detail: `${fmt.slides} diapositive(s), ${pages} page(s)`,
+        });
+      else
+        checks.push({
+          label: "Diapositives",
+          status: "attention",
+          detail: "Nombre de diapositives non lisible (ancien format).",
+        });
+    } else checks.push(...contentChecks(sourceText, resultText, 0.98));
+    outputs.push({ name: `${stem(f.name)}.pdf`, path: pdf, mime: MIME.pdf, checks });
+  }
+  notes.push(
+    "Polices absentes du serveur remplacées par des polices libres de même largeur (Liberation) : à vérifier sur le PDF.",
+  );
+  return { outputs, notes, engines: ["LibreOffice", "Poppler", "qpdf"] };
+}
+
+async function pdfVersOffice(dir: string, inputs: InputFile[], target: "docx" | "pptx"): Promise<Run> {
+  const p = await preparePdf(dir, 0, inputs[0]!);
+  requirePdfPermission(p, "copy");
+  if (!p.info.textPages.length)
+    throw new PdfEngineError("Ce PDF est scanné (aucun texte) : passez-le d'abord dans « Rendre un scan cherchable ».");
+  const out = join(dir, "office");
+  await soffice(
+    dir,
+    [`--infilter=${target === "docx" ? "writer_pdf_import" : "impress_pdf_import"}`, "--convert-to", target, p.path],
+    out,
+  );
+  const file = await onlyFile(out, target);
+  // Contrôle : le fichier produit est relu par LibreOffice et repassé en PDF, puis comparé à la source.
+  const back = join(dir, "relu");
+  await soffice(dir, ["--convert-to", "pdf", file], back);
+  const backPdf = await onlyFile(back, "pdf");
+  const checks: QcCheck[] = [{ label: "Fichier relu", status: "ok", detail: "Ouvert à nouveau par LibreOffice" }];
+  const backText = await pdfText(dir, backPdf);
+  const backPages = await pageCount(dir, backPdf);
+  checks.push({
+    label: target === "pptx" ? "Diapositives" : "Pages",
+    status: target === "pptx" ? (backPages === p.info.pages ? "ok" : "echec") : backPages ? "ok" : "echec",
+    detail: `${p.info.pages} page(s) dans le PDF, ${backPages} ${target === "pptx" ? "diapositive(s)" : "page(s)"} produites`,
+  });
+  checks.push(...contentChecks(p.textPages.join("\n"), backText, 0.95));
+  return {
+    outputs: [{ name: `${stem(p.name)}.${target}`, path: file, mime: MIME[target], checks }],
+    notes: [
+      target === "docx"
+        ? "Texte modifiable, mise en page approchée : chaque bloc du PDF devient un cadre de texte. Les tableaux ne sont pas reconstruits."
+        : "Une diapositive par page, textes et formes modifiables.",
+    ],
+    engines: ["LibreOffice", "Poppler", "qpdf"],
+  };
+}
+
+export const OFFICE_RUNNERS: Record<string, (dir: string, inputs: InputFile[]) => Promise<Run>> = {
+  "office-vers-pdf": officeVersPdf,
+  "pdf-vers-word": (dir, inputs) => pdfVersOffice(dir, inputs, "docx"),
+  "pdf-vers-powerpoint": (dir, inputs) => pdfVersOffice(dir, inputs, "pptx"),
+};

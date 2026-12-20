@@ -19,7 +19,7 @@
   "ignoreDependencies": [
     "tailwindcss"
   ],
-  "ignoreBinaries": [
+  "ignoreBinaries": ["soffice", 
     "qpdf",
     "pdftotext"
   ]
