@@ -5,13 +5,13 @@ Fichier généré par `pnpm db:dictionnaire` (scripts/dictionnaire-donnees.ts) d
 `src/lib/db/schema/`. Colonnes « personnel » et « secret » : même classement qu'Admin ALTAIR › Base de données
 (jamais affichées en clair).
 
-306 tables, 4078 colonnes, 1098 clés étrangères, 1389 index, 572 contrôles, 146 déclencheurs.
+308 tables, 4104 colonnes, 1108 clés étrangères, 1399 index, 582 contrôles, 146 déclencheurs.
 
 | Domaine | Tables | Schéma des relations |
 |---|---|---|
 | [Comptes et sécurité](#securite) | 19 | [erd/securite.mmd](erd/securite.mmd) |
 | [Structure](#structure) | 19 | [erd/structure.mmd](erd/structure.mmd) |
-| [RH et planning](#rh) | 43 | [erd/rh.mmd](erd/rh.mmd) |
+| [RH et planning](#rh) | 45 | [erd/rh.mmd](erd/rh.mmd) |
 | [HACCP et hygiène](#haccp) | 56 | [erd/haccp.mmd](erd/haccp.mmd) |
 | [Achats et stocks](#achats) | 56 | [erd/achats.mmd](erd/achats.mmd) |
 | [Finance et ventes](#finance) | 37 | [erd/finance.mmd](erd/finance.mmd) |
@@ -1026,6 +1026,8 @@ Salariés, contrats, planning, pointage, paie (export).
 | [employee_skills](#t-employee_skills) | Niveau d'un salarié sur une compétence : 0 non formé, 1 en formation, 2 autonome, 3 confirmé, 4 référent (forme les autres). | 7 | RLS par organisation |
 | [employee_trainings](#t-employee_trainings) | Formation d'un salarié (prévue ou réalisée), avec échéance de recyclage et attestation (fichier du salarié). | 18 | RLS par organisation |
 | [employee_transport_allowances](#t-employee_transport_allowances) | Indemnités de transport mensuelles (v0.211) : abonnement transports publics, forfait mobilités durables, prime de transport… | 10 | RLS par organisation |
+| [employee_transport_passes](#t-employee_transport_passes) | Titres de transport public (audit RH du 20/12, Navigo et transports) : un abonnement avec son prix, sa période couverte, son justificatif et sa vérification. | 17 | RLS par organisation |
+| [employee_transport_requests](#t-employee_transport_requests) | Demandes de justificatif de transport envoyées au salarié (une par salarié et par mois au plus, jamais si un titre valable existe) et sa réponse « Je n'ai plus d'abonnement ». | 9 | RLS par organisation |
 | [employees](#t-employees) | Salarié (ou dirigeant) d'un établissement. | 42 | RLS par organisation |
 | [employer_signatures](#t-employer_signatures) | Signature de l'employeur tracée une fois à l'écran (PNG, 100 Ko au plus), apposée sur les documents RH générés (v0.101). | 10 | RLS par organisation |
 | [hour_bank_adjustments](#t-hour_bank_adjustments) | Bande d'heures : corrections et reports d'une année sur la suivante (v0.295, sous-menu RH). | 11 | RLS par organisation |
@@ -1497,6 +1499,62 @@ Clés étrangères : `created_by` → users(id), suppression aucune action ; `em
 Index : `employee_transport_allowances_created_by_fkx` `btree (created_by)` ; `employee_transport_allowances_emp_idx` `btree (employee_id, start_date)` ; `employee_transport_allowances_org_idx` `btree (organization_id, employee_id)` ; `employee_transport_allowances_pkey` (clé primaire) `btree (id)`.
 
 Contrôles : `employee_transport_allowances_amount_ck` `CHECK ((monthly_amount >= (0)::numeric))` ; `employee_transport_allowances_dates_ck` `CHECK (((end_date IS NULL) OR (end_date >= start_date)))` ; `employee_transport_allowances_kind_ck` `CHECK ((kind = ANY (ARRAY['transports_publics'::text, 'mobilites_durables'::text, 'prime_transport'::text, 'carburant'::text, 'autre'::text])))`.
+
+<a id="t-employee_transport_passes"></a>
+
+### employee_transport_passes
+
+Titres de transport public (audit RH du 20/12, Navigo et transports) : un abonnement avec son prix, sa période couverte, son justificatif et sa vérification.
+
+| Colonne | Type | Vide permis | Défaut | Classe |
+|---|---|---|---|---|
+| `id` | uuid | non | `gen_random_uuid()` |  |
+| `organization_id` | uuid | non |  |  |
+| `employee_id` | uuid | non |  |  |
+| `kind` | text | non |  |  |
+| `operator` | text | oui |  |  |
+| `amount` | numeric(19,4) | non |  |  |
+| `cover_start` | date | non |  |  |
+| `cover_end` | date | non |  |  |
+| `employer_rate_pct` | numeric(5,2) | non | `'50'::numeric` |  |
+| `file_id` | uuid | oui |  |  |
+| `review` | text | non | `'a_verifier'::text` |  |
+| `reviewed_by` | uuid | oui |  |  |
+| `reviewed_at` | timestamptz | oui |  |  |
+| `refusal_reason` | text | oui |  | personnel |
+| `source` | text | non |  |  |
+| `created_by` | uuid | non |  |  |
+| `created_at` | timestamptz | non | `now()` |  |
+
+Clés étrangères : `created_by` → users(id), suppression aucune action ; `employee_id` → employees(id), suppression en cascade ; `file_id` → employee_files(id), suppression mise à vide ; `organization_id` → organizations(id), suppression en cascade ; `organization_id, employee_id` → employees(organization_id, id), suppression en cascade ; `reviewed_by` → users(id), suppression aucune action.
+
+Index : `employee_transport_passes_created_by_idx` `btree (created_by)` ; `employee_transport_passes_emp_idx` `btree (employee_id, cover_start)` ; `employee_transport_passes_file_idx` `btree (file_id)` ; `employee_transport_passes_org_idx` `btree (organization_id, cover_end)` ; `employee_transport_passes_pkey` (clé primaire) `btree (id)` ; `employee_transport_passes_reviewed_by_idx` `btree (reviewed_by)`.
+
+Contrôles : `employee_transport_passes_amount_ck` `CHECK ((amount > (0)::numeric))` ; `employee_transport_passes_dates_ck` `CHECK ((cover_end >= cover_start))` ; `employee_transport_passes_kind_ck` `CHECK ((kind = ANY (ARRAY['navigo_mois'::text, 'navigo_semaine'::text, 'navigo_annuel'::text, 'navigo_liberte'::text, 'imagine_r'::text, 'train_abonnement'::text, 'transport_mois'::text, 'transport_annuel'::text, 'velo_public'::text])))` ; `employee_transport_passes_rate_ck` `CHECK (((employer_rate_pct >= (50)::numeric) AND (employer_rate_pct <= (100)::numeric)))` ; `employee_transport_passes_refusal_ck` `CHECK (((review <> 'refuse'::text) OR (refusal_reason IS NOT NULL)))` ; `employee_transport_passes_review_ck` `CHECK ((review = ANY (ARRAY['a_verifier'::text, 'valide'::text, 'refuse'::text])))` ; `employee_transport_passes_source_ck` `CHECK ((source = ANY (ARRAY['salarie'::text, 'direction'::text])))`.
+
+<a id="t-employee_transport_requests"></a>
+
+### employee_transport_requests
+
+Demandes de justificatif de transport envoyées au salarié (une par salarié et par mois au plus, jamais si un titre valable existe) et sa réponse « Je n'ai plus d'abonnement ».
+
+| Colonne | Type | Vide permis | Défaut | Classe |
+|---|---|---|---|---|
+| `id` | uuid | non | `gen_random_uuid()` |  |
+| `organization_id` | uuid | non |  |  |
+| `employee_id` | uuid | non |  |  |
+| `month` | text | non |  |  |
+| `reason` | text | non |  | personnel |
+| `sent_by` | uuid | oui |  |  |
+| `sent_at` | timestamptz | non | `now()` |  |
+| `answer` | text | oui |  |  |
+| `answered_at` | timestamptz | oui |  |  |
+
+Clés étrangères : `employee_id` → employees(id), suppression en cascade ; `organization_id` → organizations(id), suppression en cascade ; `organization_id, employee_id` → employees(organization_id, id), suppression en cascade ; `sent_by` → users(id), suppression aucune action.
+
+Index : `employee_transport_requests_month_uq` (unique) `btree (employee_id, month)` ; `employee_transport_requests_org_idx` `btree (organization_id, month)` ; `employee_transport_requests_pkey` (clé primaire) `btree (id)` ; `employee_transport_requests_sent_by_idx` `btree (sent_by)`.
+
+Contrôles : `employee_transport_requests_answer_ck` `CHECK (((answer IS NULL) OR (answer = ANY (ARRAY['depose'::text, 'sans_abonnement'::text]))))` ; `employee_transport_requests_month_ck` `CHECK ((month ~ '^[0-9]{4}-(0[1-9]\|1[0-2])$'::text))` ; `employee_transport_requests_reason_ck` `CHECK ((reason = ANY (ARRAY['manquant'::text, 'expire_bientot'::text, 'expire'::text])))`.
 
 <a id="t-employees"></a>
 

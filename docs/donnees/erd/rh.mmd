@@ -245,6 +245,36 @@ erDiagram
     uuid created_by FK
     timestamptz created_at
   }
+  employee_transport_passes {
+    uuid id PK
+    uuid organization_id FK
+    uuid employee_id FK
+    text kind
+    text operator
+    numeric_19_4_ amount
+    date cover_start
+    date cover_end
+    numeric_5_2_ employer_rate_pct
+    uuid file_id FK
+    text review
+    uuid reviewed_by FK
+    timestamptz reviewed_at
+    text refusal_reason
+    text source
+    uuid created_by FK
+    timestamptz created_at
+  }
+  employee_transport_requests {
+    uuid id PK
+    uuid organization_id FK
+    uuid employee_id FK
+    text month
+    text reason
+    uuid sent_by FK
+    timestamptz sent_at
+    text answer
+    timestamptz answered_at
+  }
   employees {
     uuid id PK
     uuid organization_id FK
@@ -685,6 +715,7 @@ erDiagram
   employee_files |o--o{ employee_files : "duplicate_of_id"
   employee_files ||--o{ employee_reviews : "file_id"
   employee_files ||--o{ employee_trainings : "file_id"
+  employee_files ||--o{ employee_transport_passes : "file_id"
   employee_files ||--o{ signature_requests : "file_id"
   employees |o--o{ employees : "manager_id"
   employees |o--o{ employees : "organization_id, manager_id"
@@ -712,6 +743,10 @@ erDiagram
   employees ||--o{ employee_trainings : "organization_id, employee_id"
   employees ||--o{ employee_transport_allowances : "employee_id"
   employees ||--o{ employee_transport_allowances : "organization_id, employee_id"
+  employees ||--o{ employee_transport_passes : "employee_id"
+  employees ||--o{ employee_transport_passes : "organization_id, employee_id"
+  employees ||--o{ employee_transport_requests : "employee_id"
+  employees ||--o{ employee_transport_requests : "organization_id, employee_id"
   employees ||--o{ hour_bank_adjustments : "employee_id"
   employees ||--o{ hour_bank_adjustments : "organization_id, employee_id"
   employees ||--o{ hygiene_rule_signatures : "employee_id"
@@ -780,6 +815,8 @@ erDiagram
   organizations ||--o{ employee_skills : "organization_id"
   organizations ||--o{ employee_trainings : "organization_id"
   organizations ||--o{ employee_transport_allowances : "organization_id"
+  organizations ||--o{ employee_transport_passes : "organization_id"
+  organizations ||--o{ employee_transport_requests : "organization_id"
   organizations ||--o{ employees : "organization_id"
   organizations ||--o{ employer_signatures : "organization_id"
   organizations ||--o{ hour_bank_adjustments : "organization_id"
@@ -827,6 +864,9 @@ erDiagram
   users ||--o{ employee_skills : "assessed_by"
   users ||--o{ employee_trainings : "created_by"
   users ||--o{ employee_transport_allowances : "created_by"
+  users ||--o{ employee_transport_passes : "created_by"
+  users ||--o{ employee_transport_passes : "reviewed_by"
+  users ||--o{ employee_transport_requests : "sent_by"
   users ||--o{ employees : "user_id"
   users ||--o{ employer_signatures : "updated_by"
   users ||--o{ hour_bank_adjustments : "created_by"

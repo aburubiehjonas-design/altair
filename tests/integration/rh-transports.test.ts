@@ -1,0 +1,182 @@
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { and, eq } from "drizzle-orm";
+import { createCompany, createEstablishment } from "@/lib/services/account/structure";
+import { createEmployee } from "@/lib/services/team/team";
+import { acceptInvite, grantEmployeeAccess } from "@/lib/services/team/employee-space";
+import { loadAccessContext } from "@/lib/services/core/access";
+import {
+  TransportError,
+  addPass,
+  declareNoPass,
+  deletePass,
+  myTransport,
+  reviewPass,
+  sendTransportRequests,
+  submitMyPass,
+  transportBoard,
+} from "@/lib/services/team/transport";
+import { closeMonth, monthCloseView } from "@/lib/services/finance/month-close";
+import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
+import { db, pool, schema } from "@/lib/db/pool";
+import { makeTenant, resetTestDatabase } from "./helpers";
+
+// Données fictives uniquement. Le « PDF » est un en-tête minimal : seul le type de fichier compte ici.
+const pdf = (seed: string) => ({
+  fileName: `${seed}.pdf`,
+  bytes: new TextEncoder().encode(`%PDF-1.4\n% ${seed}\n%%EOF`),
+});
+let A: Awaited<ReturnType<typeof makeTenant>>, B: Awaited<ReturnType<typeof makeTenant>>;
+let est: string, lina: string, tom: string, sam: string, linaCtx: AccessContext;
+const contract = { kind: "cdi" as const, startDate: "2026-01-01", weeklyHours: "35", hourlyRateGross: "12.50" };
+
+beforeAll(async () => {
+  await resetTestDatabase();
+  A = await makeTenant("Transports");
+  B = await makeTenant("TransportsAutre");
+  const co = await createCompany(A.ctx, { legalName: "Transports SAS" });
+  est = (await createEstablishment(A.ctx, { companyId: co.id, name: "Brasserie Navigo" })).id;
+  const mk = async (firstName: string, weeklyHours = "35") =>
+    (
+      await createEmployee(A.ctx, {
+        establishmentId: est,
+        team: "Salle",
+        firstName,
+        birthName: "Fictif",
+        email: `${firstName.toLowerCase()}@exemple.test`,
+        contract: { ...contract, position: "Serveur", weeklyHours },
+      })
+    ).id;
+  lina = await mk("Lina");
+  tom = await mk("Tom");
+  sam = await mk("Sam", "7");
+  const g = await grantEmployeeAccess(A.ctx, lina);
+  const s = await acceptInvite(g.token!, "MotDePasse-Lina-1", { ip: "203.0.113.9", userAgent: "vitest" });
+  linaCtx = (await loadAccessContext(s.userId, A.org.id))!;
+});
+afterAll(async () => {
+  await pool.end();
+});
+
+describe("Navigo et transports", () => {
+  it("annuel déposé par la direction : 1/12 par mois, aucune relance tant qu'il est valable", async () => {
+    await addPass(
+      A.ctx,
+      tom,
+      { kind: "navigo_annuel", amount: "1000", coverStart: "2026-01-01", coverEnd: "2026-12-31", verified: true },
+      pdf("tom-annuel"),
+    );
+    const b = await transportBoard(A.ctx, est, "2026-06", "2026-06-10");
+    const t = b.rows.find((r) => r.employeeId === tom)!;
+    expect(t.status).toBe("valide");
+    expect(t.payroll).toBe("41.67");
+    expect(t.needsUpload).toBe(false);
+    // Décembre : finit dans moins de 30 jours → demande ciblée, une seule fois.
+    const dec = await transportBoard(A.ctx, est, "2026-12", "2026-12-10");
+    expect(dec.rows.find((r) => r.employeeId === tom)!.status).toBe("expire_bientot");
+    expect((await sendTransportRequests(A.ctx, est, "2026-12", "2026-12-10")).sent).toBe(1);
+    expect(await sendTransportRequests(A.ctx, est, "2026-12", "2026-12-10")).toEqual({ sent: 0, skipped: 1 });
+  });
+
+  it("le salarié dépose son Navigo mois : à vérifier, rien sur la paie avant validation", async () => {
+    const r = await submitMyPass(
+      linaCtx,
+      { kind: "navigo_mois", amount: "90,80", coverStart: "2026-11-01", coverEnd: "2026-11-30" },
+      pdf("lina-11"),
+      "Lina Fictif",
+    );
+    expect(r.holderOk).toBe(true);
+    let b = await transportBoard(A.ctx, est, "2026-11", "2026-11-15");
+    expect(b.rows.find((x) => x.employeeId === lina)!.status).toBe("a_verifier");
+    expect(b.rows.find((x) => x.employeeId === lina)!.payroll).toBe("0.00");
+    // Le manager ne peut pas valider sans team.manage ; un autre client ne voit rien.
+    await expect(reviewPass({ ...A.ctx, role: "viewer" }, r.id, { accept: true })).rejects.toThrow(
+      PermissionDeniedError,
+    );
+    await expect(reviewPass(B.ctx, r.id, { accept: true })).rejects.toThrow(TransportError);
+    await expect(reviewPass(A.ctx, r.id, { accept: false, reason: " " })).rejects.toThrow(/motif/);
+    await reviewPass(A.ctx, r.id, { accept: true });
+    b = await transportBoard(A.ctx, est, "2026-11", "2026-11-15");
+    expect(b.rows.find((x) => x.employeeId === lina)!.payroll).toBe("45.40");
+    const audit = await db
+      .select()
+      .from(schema.auditLog)
+      .where(and(eq(schema.auditLog.organizationId, A.org.id), eq(schema.auditLog.action, "transport.pass_validate")));
+    expect(audit).toHaveLength(1);
+    // Décembre sans justificatif : manquant, puis « Je n'ai plus d'abonnement » arrête les demandes.
+    const dec = await transportBoard(A.ctx, est, "2026-12", "2026-12-05");
+    expect(dec.rows.find((x) => x.employeeId === lina)!.status).toBe("manquant");
+    await declareNoPass(linaCtx, "2026-12");
+    const after = await transportBoard(A.ctx, est, "2026-12", "2026-12-05");
+    expect(after.rows.find((x) => x.employeeId === lina)!.status).toBe("non_concerne");
+    expect((await myTransport(linaCtx, "2026-12-05")).state.status).toBe("non_concerne");
+  });
+
+  it("temps partiel sous le mi-temps : prorata R3261-9 ; doublon compté une fois", async () => {
+    await addPass(
+      A.ctx,
+      sam,
+      { kind: "navigo_mois", amount: "90.80", coverStart: "2026-11-01", coverEnd: "2026-11-30", verified: true },
+      pdf("sam-11"),
+    );
+    const dup = await addPass(
+      A.ctx,
+      sam,
+      { kind: "navigo_mois", amount: "90.80", coverStart: "2026-11-01", coverEnd: "2026-11-30", verified: true },
+      pdf("sam-11"),
+    );
+    expect(dup.duplicateFile).toBe(true);
+    const b = await transportBoard(A.ctx, est, "2026-11", "2026-11-15");
+    const s = b.rows.find((x) => x.employeeId === sam)!;
+    expect(s.payroll).toBe("18.16");
+    expect(s.issues.join(" ")).toMatch(/deux fois/);
+    await deletePass(A.ctx, dup.id);
+  });
+
+  it("refus de saisies hors règles", async () => {
+    await expect(
+      addPass(
+        A.ctx,
+        tom,
+        {
+          kind: "navigo_mois",
+          amount: "90.80",
+          coverStart: "2026-11-01",
+          coverEnd: "2026-11-30",
+          employerRatePct: "40",
+        },
+        null,
+      ),
+    ).rejects.toThrow(/50 %/);
+    await expect(
+      addPass(A.ctx, tom, { kind: "navigo_mois", amount: "0", coverStart: "2026-11-01", coverEnd: "2026-11-30" }, null),
+    ).rejects.toThrow(TransportError);
+  });
+
+  it("fin de mois : colonne Transport calculée, puis « Transmis » ou « À régulariser »", async () => {
+    const v = await monthCloseView(A.ctx, est, "2026-11");
+    const linaRow = v.rows.find((r) => r.employeeId === lina);
+    // Lina n'a pas d'heures ce mois-ci : elle n'apparaît que par le montant de transport.
+    expect(linaRow?.values.transport).toBe("Navigo mois 45,40 €");
+    expect(v.rows.find((r) => r.employeeId === sam)?.values.transport).toContain("40 %");
+    await closeMonth(A.ctx, { establishmentId: est, month: "2026-11" });
+    let b = await transportBoard(A.ctx, est, "2026-11", "2026-12-02");
+    expect(b.rows.find((x) => x.employeeId === lina)!.status).toBe("transmis");
+    // Un Vélib' validé après l'envoi : rien n'est réécrit, la ligne passe « À régulariser ».
+    await addPass(
+      A.ctx,
+      lina,
+      { kind: "velo_public", amount: "37.20", coverStart: "2026-11-01", coverEnd: "2027-10-31", verified: true },
+      null,
+    );
+    b = await transportBoard(A.ctx, est, "2026-11", "2026-12-02");
+    expect(b.rows.find((x) => x.employeeId === lina)!.status).toBe("a_regulariser");
+    const v2 = await monthCloseView(A.ctx, est, "2026-11");
+    expect(v2.changes.some((c) => c.employeeId === lina && c.field === "transport")).toBe(true);
+  });
+
+  it("montants masqués sans données sensibles", async () => {
+    const b = await transportBoard({ ...A.ctx, role: "manager" }, est, "2026-11", "2026-11-15");
+    expect(b.sensitive).toBe(false);
+    expect(b.rows.every((r) => r.payroll === null && r.passes.every((p) => p.amount === null))).toBe(true);
+  });
+});

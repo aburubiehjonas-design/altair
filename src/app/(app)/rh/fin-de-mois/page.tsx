@@ -5,7 +5,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { requirePage } from "@/lib/auth/session";
 import { canReadPayroll, hasPermission } from "@/lib/auth/permissions";
-import { monthCloseView } from "@/lib/services/finance/month-close";
+import { monthCloseView, monthFollowUp } from "@/lib/services/finance/month-close";
 import { defaultCloseMonth, monthLabel, visibleFields } from "@/lib/team/month-close";
 import { todayParis } from "@/lib/web/scope";
 import { ActionForm } from "@/components/ui/action-form";
@@ -61,6 +61,9 @@ export default async function RhMonthClosePage({
   const v = await monthCloseView(s.ctx, est.id, month);
   // Audit RH v0.630 (RHA-P0-2) : verrou du mois, même sans le pack Finance.
   const lock = await rhMonthLock(s.ctx, est.id, month);
+  // Audit RH du 20/12 (lot 3, maquette validée par Jonas) : suivi après l'envoi, sans rien saisir.
+  const follow = await monthFollowUp(s.ctx, est.id, month);
+  const slips = follow.payslips;
   const canLock = canLockRhMonth(s.ctx);
   const monthOver = monthBounds(month).to < todayParis();
   const allFields = visibleFields(v.sensitive);
@@ -114,7 +117,7 @@ export default async function RhMonthClosePage({
             "rounded-full px-4 py-2 text-sm font-semibold",
             !last
               ? "bg-surface-2 text-muted"
-              : v.changes.length
+              : v.changes.length || (slips && slips.filed > 0 && slips.filed < slips.expected)
                 ? "bg-wait-soft-2 text-wait-ink"
                 : "bg-ok-soft text-ok",
           )}
@@ -124,7 +127,13 @@ export default async function RhMonthClosePage({
             ? `${monthLabel(month)} : pas encore envoyé`
             : v.changes.length
               ? `Envoyé le ${when(last.sentAt)} · ${pluriel(v.changes.length, "correction")} depuis`
-              : `Envoyé le ${when(last.sentAt)} par ${last.by} · à jour`}
+              : follow.locked
+                ? `${monthLabel(month)} : envoyé et verrouillé`
+                : slips && slips.expected > 0 && slips.filed === slips.expected
+                  ? `${monthLabel(month)} : tous les bulletins reçus`
+                  : slips && slips.filed > 0
+                    ? `${monthLabel(month)} : bulletins reçus ${slips.filed} sur ${slips.expected}`
+                    : `Envoyé le ${when(last.sentAt)} par ${last.by} · à jour`}
         </div>
       </div>
       {ready && toSend && (
@@ -336,6 +345,80 @@ export default async function RhMonthClosePage({
           3. Envoi
         </h2>
         <Card>
+          {follow.sent && (
+            <ol className="mb-4 grid gap-2.5 sm:grid-cols-2 lg:grid-cols-4" data-month-follow>
+              {[
+                {
+                  key: "envoye",
+                  done: true,
+                  mark: "✓",
+                  title: "Envoyé à la comptable",
+                  detail: `${when(follow.sent.at)} · version ${follow.sent.version} · par ${follow.sent.by}`,
+                },
+                {
+                  key: "ouvert",
+                  done: !!follow.opened,
+                  mark: follow.opened ? "✓" : "○",
+                  title: "Ouvert par la comptable",
+                  detail: follow.opened
+                    ? `${when(follow.opened.at)} · fichier Excel téléchargé`
+                    : "Pas encore : visible si elle télécharge le fichier depuis son accès ALTAIR",
+                },
+                {
+                  key: "bulletins",
+                  done: !!slips && slips.expected > 0 && slips.filed === slips.expected,
+                  partial: !!slips && slips.filed > 0 && slips.filed < slips.expected,
+                  mark: slips ? `${slips.filed}/${slips.expected}` : "○",
+                  title: "Bulletins déposés",
+                  detail: !slips?.missing.length
+                    ? "Tous dans le dossier des salariés"
+                    : `Manque : ${slips.missing.slice(0, 3).join(", ")}${slips.missing.length > 3 ? ` et ${slips.missing.length - 3} autre(s)` : ""}`,
+                  href: `/rh/bulletins?${q}`,
+                },
+                {
+                  key: "verrou",
+                  done: !!follow.locked,
+                  mark: follow.locked ? "✓" : "○",
+                  title: "Mois verrouillé",
+                  detail: follow.locked
+                    ? `Le ${when(follow.locked.at)}`
+                    : slips && slips.filed < slips.expected
+                      ? `À faire quand les ${slips.expected} bulletins sont là`
+                      : "À faire maintenant (bouton « Verrouiller le mois »)",
+                },
+              ].map((x) => (
+                <li
+                  key={x.key}
+                  data-follow-step={x.key}
+                  data-done={x.done || undefined}
+                  className="rounded-xl border border-border bg-surface px-3 py-2.5 text-sm"
+                >
+                  <div className="flex items-center gap-2">
+                    <span
+                      className={cn(
+                        "num inline-flex h-[22px] min-w-[26px] items-center justify-center rounded-full px-1.5 text-xs font-bold",
+                        x.done
+                          ? "bg-ok-soft text-ok"
+                          : "partial" in x && x.partial
+                            ? "bg-wait-soft-2 text-wait-ink"
+                            : "bg-surface-2 text-muted",
+                      )}
+                    >
+                      {x.mark}
+                    </span>
+                    {"href" in x && x.href ? (
+                      <Link href={x.href} className="font-semibold text-fg hover:underline">
+                        {x.title}
+                      </Link>
+                    ) : (
+                      <b className="font-semibold text-fg">{x.title}</b>
+                    )}
+                  </div>
+                  <p className="mt-1 text-xs text-muted">{x.detail}</p>
+                </li>
+              ))}
+            </ol>
+          )}
           {v.sensitive && canSend ? (
             <>
               <ActionForm

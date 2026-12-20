@@ -30,6 +30,7 @@ import {
   updateShift,
   validateDay,
   validateShift,
+  restoreShifts,
 } from "@/lib/services/team/planning";
 import { addDays, mondayOf } from "@/lib/team/planning";
 import { pluriel } from "@/lib/format/pluriel";
@@ -627,4 +628,27 @@ export async function replacementsDnd(
   } catch (e) {
     return { ok: false, message: toError(e).message ?? "Erreur" };
   }
+}
+
+/**
+ * « Annuler » / « Rétablir » de la grille (audit RH du 20/12, lot 2) : remet les shifts touchés par le dernier
+ * changement dans leur état d'avant (ou d'après), mêmes gardes qu'une saisie, noté au journal.
+ */
+export async function undoShiftsDnd(input: {
+  establishmentId: string;
+  put: unknown[];
+  remove: string[];
+  redo?: boolean;
+}): Promise<DndResult> {
+  const s = await requirePage("team.manage");
+  try {
+    await restoreShifts(s.ctx, String(input.establishmentId), {
+      put: Array.isArray(input.put) ? input.put : [],
+      remove: (Array.isArray(input.remove) ? input.remove : []).map(String),
+    });
+  } catch (e) {
+    return dndError(e);
+  }
+  revalidatePath("/planning");
+  return { ok: true, message: input.redo ? "Changement rétabli." : "Changement annulé." };
 }
