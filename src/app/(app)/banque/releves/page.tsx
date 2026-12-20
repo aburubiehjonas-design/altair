@@ -77,7 +77,7 @@ export default async function StatementsPage({
       <PageHeader
         eyebrow="Finance"
         title="Relevés importés"
-        description={`${t.establishment} · secours sans Pennylane : relevés importés à la main`}
+        meta={`${t.establishment} · secours sans Pennylane : relevés importés à la main`}
         actions={
           <div className="flex flex-wrap items-end gap-2">
             <EstablishmentPicker action="/banque/releves" establishments={scope.establishments} selected={est.id} />

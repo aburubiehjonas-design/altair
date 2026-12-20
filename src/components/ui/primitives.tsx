@@ -29,10 +29,7 @@ export function Button({
 export function Card({ className, ...props }: ComponentProps<"section">) {
   return (
     <section
-      className={cn(
-        "min-w-0 rounded-[var(--radius-card)] border border-border bg-surface p-4 shadow-xs sm:p-6",
-        className,
-      )}
+      className={cn("min-w-0 rounded-[var(--radius-card)] border border-border bg-surface p-4 sm:p-5", className)}
       {...props}
     />
   );
@@ -40,9 +37,9 @@ export function Card({ className, ...props }: ComponentProps<"section">) {
 
 export function CardTitle({ children, hint, action }: { children: ReactNode; hint?: ReactNode; action?: ReactNode }) {
   return (
-    <header className="mb-4 flex items-start justify-between gap-3">
+    <header className="mb-3 flex items-start justify-between gap-3">
       <div className="min-w-0">
-        <h2 className="text-body font-semibold leading-snug text-fg">{children}</h2>
+        <h2 className="text-body font-semibold leading-snug tracking-[-0.01em] text-fg">{children}</h2>
         {hint && <p className="mt-1 text-meta leading-snug text-muted">{hint}</p>}
       </div>
       {action}
@@ -116,52 +113,47 @@ export function FieldError({ id, message }: { id: string; message?: string | und
   ) : null;
 }
 
+/**
+ * En-tête de page (refonte du 20/12/2026, « moins de texte, moins de défilement ») : un titre court et ses actions sur la
+ * même ligne. Plus de surtitre (la catégorie active le dit déjà). `meta` : courte ligne de contexte toujours visible
+ * (restaurant, date, compteur). `description` texte : aide contextuelle derrière le bouton « i » à côté du titre ;
+ * une description composée (liens, valeurs) reste affichée comme `meta`.
+ */
 export function PageHeader({
   title,
   description,
+  meta,
   actions,
-  eyebrow,
 }: {
   title: string;
   description?: ReactNode;
+  meta?: ReactNode;
   actions?: ReactNode;
+  /** Ancien surtitre, plus affiché (gardé pour ne pas casser les appels). */
   eyebrow?: string;
 }) {
+  // Retour de Jonas (20/12) : rien d'utile ne disparaît. La phrase d'explication reste visible, en petit et discrète
+  // (deux lignes au plus sur téléphone, entière à l'ordinateur et pour les lecteurs d'écran).
   return (
-    // Téléphone (v0.365) : titre plus court à l'écran, sans surtitre, description sur deux lignes au plus (le reste reste lisible
-    // à l'ordinateur et pour les lecteurs d'écran) : on arrive plus vite au contenu.
-    <div className="mb-5 flex flex-col gap-3 sm:mb-7 sm:gap-5 2xl:flex-row 2xl:items-end 2xl:justify-between">
+    <div className="mb-4 flex flex-col gap-3 sm:mb-6 sm:flex-row sm:items-start sm:justify-between sm:gap-6">
       <div className="min-w-0">
-        {eyebrow && (
-          <p
-            data-page-eyebrow
-            className="mb-2 hidden items-start gap-2 text-xs font-semibold uppercase tracking-[0.16em] text-accent sm:flex"
-          >
-            <span aria-hidden className="mt-[5px] h-1.5 w-1.5 shrink-0 rounded-full bg-aube" />
-            {eyebrow}
-          </p>
-        )}
-        <h1 className="text-h3 font-bold leading-tight tracking-[-0.025em] text-fg sm:text-3xl">{title}</h1>
+        <h1 className="text-xl font-semibold leading-tight tracking-[-0.02em] text-fg sm:text-2xl">{title}</h1>
+        {meta && <p className="mt-1 text-sm leading-snug text-muted">{meta}</p>}
         {description && (
-          <p
-            data-page-desc
-            className="mt-1.5 line-clamp-2 max-w-3xl text-sm leading-relaxed text-muted sm:mt-2 sm:line-clamp-none sm:text-body"
-          >
+          <p data-page-desc className="mt-1 line-clamp-2 max-w-3xl text-sm leading-snug text-muted sm:line-clamp-none">
             {description}
           </p>
         )}
       </div>
-      {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
+      {actions && <div className="flex shrink-0 flex-wrap items-center gap-2">{actions}</div>}
     </div>
   );
 }
 
 export function EmptyState({ title, children, action }: { title: string; children?: ReactNode; action?: ReactNode }) {
   return (
-    <div className="flex flex-col items-center rounded-[var(--radius-card)] border border-dashed border-border-strong bg-surface/60 px-6 py-12 text-center">
-      <span aria-hidden className="mb-4 grid h-11 w-11 place-items-center rounded-2xl bg-accent-soft text-accent">
-        <Inbox className="h-5 w-5" />
-      </span>
+    <div className="flex flex-col items-center rounded-[var(--radius-card)] border border-dashed border-border-strong px-6 py-8 text-center">
+      <Inbox aria-hidden className="mb-3 h-5 w-5 text-muted" />
       <p className="text-body font-semibold text-fg">{title}</p>
       {children && <div className="mt-1.5 max-w-md text-sm leading-relaxed text-muted">{children}</div>}
       {action && <div className="mt-5">{action}</div>}

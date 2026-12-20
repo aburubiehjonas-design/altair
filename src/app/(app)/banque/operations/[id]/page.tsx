@@ -42,7 +42,7 @@ export default async function OperationPage({ params }: { params: Promise<{ id: 
       <PageHeader
         eyebrow="Finance"
         title={formatEUR(Money.of(t.amount))}
-        description={`${day(t.bookingDate)} · ${row.account}`}
+        meta={`${day(t.bookingDate)} · ${row.account}`}
         actions={
           <Link
             href={`/banque/operations?e=${t.establishmentId}`}

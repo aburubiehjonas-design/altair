@@ -37,7 +37,7 @@ export default async function MyServicePage({
       <PageHeader
         eyebrow="ALTAIR Service du jour"
         title="Mon service"
-        description={`${dateLabel.charAt(0).toUpperCase()}${dateLabel.slice(1)} : ce qui vous revient d'après le planning (tâches, caisse), sans papier. Chaque geste garde l'heure, votre nom et la photo si besoin.`}
+        meta={`${dateLabel.charAt(0).toUpperCase()}${dateLabel.slice(1)} : ce qui vous revient d'après le planning (tâches, caisse), sans papier. Chaque geste garde l'heure, votre nom et la photo si besoin.`}
         actions={
           <EstablishmentPicker action="/service" establishments={scope.establishments} selected={est?.id ?? ""} />
         }

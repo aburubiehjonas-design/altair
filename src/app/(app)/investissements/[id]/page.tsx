@@ -53,7 +53,7 @@ export default async function ScenarioPage({ params }: { params: Promise<{ id: s
       <PageHeader
         eyebrow="ALTAIR Investissements"
         title={r.name}
-        description={`${scenarioKindLabel(r.kind)}${g.establishmentName ? ` · ${g.establishmentName}` : ""} · emprunt sur ${r.loanYears} ans à ${fr(r.loanRatePct.replace(/\.?0+$/, ""), " %")}`}
+        meta={`${scenarioKindLabel(r.kind)}${g.establishmentName ? ` · ${g.establishmentName}` : ""} · emprunt sur ${r.loanYears} ans à ${fr(r.loanRatePct.replace(/\.?0+$/, ""), " %")}`}
         actions={
           manage ? (
             <div className="flex flex-wrap gap-2">

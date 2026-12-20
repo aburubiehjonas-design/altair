@@ -32,7 +32,7 @@ export default async function LiveServicePage({
       <PageHeader
         eyebrow="ALTAIR Réservations"
         title="Service en direct"
-        description={`${pluriel(live.totals.seated, "couvert installé")} · ${pluriel(live.totals.expected, "attendu")} aujourd'hui${live.totals.done ? ` · ${live.totals.done} déjà parti(s)` : ""}`}
+        meta={`${pluriel(live.totals.seated, "couvert installé")} · ${pluriel(live.totals.expected, "attendu")} aujourd'hui${live.totals.done ? ` · ${live.totals.done} déjà parti(s)` : ""}`}
         actions={
           <EstablishmentPicker action="/reservations/service" establishments={scope.establishments} selected={est.id} />
         }

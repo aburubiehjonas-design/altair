@@ -104,7 +104,7 @@ export default async function InvoicePage({
       <PageHeader
         eyebrow="Finance › Factures"
         title={r.thirdParty ?? "Fournisseur inconnu"}
-        description={`${r.number ? `N° ${r.number} · ` : ""}${day(r.date)} · ${eur(r.amount)} TTC`}
+        meta={`${r.number ? `N° ${r.number} · ` : ""}${day(r.date)} · ${eur(r.amount)} TTC`}
         actions={
           <Link href="/finance/factures" className={`${btn} inline-flex items-center gap-1.5`}>
             <ArrowLeft className="h-4 w-4" aria-hidden />

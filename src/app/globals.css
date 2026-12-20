@@ -8,16 +8,17 @@
 
 /* ── Thème clair ──────────────────────────────────────────────────────────────────────────────────────── */
 :root, :root[data-theme="light"] {
-  --bg: #f4f0e6;              /* ivoire du logo : cadre (menu, catégories) */
-  --canvas: #fbf9f4;          /* panneau de contenu, plus clair que le cadre */
+  /* Refonte du 20/12/2026 : gris neutres très légèrement bleutés, accordés au marine du logo (l'ivoire chaud est retiré). */
+  --bg: #f3f4f6;              /* cadre : menu, catégories */
+  --canvas: #fafbfc;          /* panneau de contenu */
   --surface: #ffffff;
-  --surface-2: #f2eee4;
-  --surface-3: #e8e3d6;
-  --border: #e5dfd0;
-  --border-strong: #cdc5b2;
-  --text: #13213f;            /* encre marine */
-  --text-muted: #566079;
-  --silver: #636b80;
+  --surface-2: #f2f4f7;
+  --surface-3: #e7eaef;
+  --border: #e3e6eb;
+  --border-strong: #cbd1da;
+  --text: #0f1c36;            /* encre marine */
+  --text-muted: #5a6377;
+  --silver: #687083;
   --accent: #0c3974;          /* bleu marine du logo : actions et liens */
   --accent-strong: #082a57;
   --accent-text: #0c3974;
@@ -35,11 +36,13 @@
   --field: #ffffff;
   --ring: #3a62a3;
   --ring-soft: rgb(12 57 116 / 0.15);
-  --elev-xs: 0 1px 2px rgb(19 33 63 / 0.04);
-  --elev-sm: 0 1px 2px rgb(19 33 63 / 0.04), 0 4px 14px -6px rgb(19 33 63 / 0.08);
-  --elev-md: 0 2px 4px rgb(19 33 63 / 0.04), 0 16px 32px -16px rgb(19 33 63 / 0.18);
-  --elev-lg: 0 4px 8px rgb(19 33 63 / 0.04), 0 32px 64px -28px rgb(19 33 63 / 0.28);
-  --elev-accent: 0 1px 0 rgb(255 255 255 / 0.14) inset, 0 6px 16px -8px rgb(12 57 116 / 0.55);
+  /* Ombres (refonte du 20/12/2026) : les surfaces posées sont plates (filet seul) ; l'ombre est réservée à ce qui flotte
+     (menus, fenêtres, tiroir). */
+  --elev-xs: none;
+  --elev-sm: none;
+  --elev-md: 0 1px 2px rgb(15 28 54 / 0.06), 0 8px 24px -12px rgb(15 28 54 / 0.18);
+  --elev-lg: 0 2px 4px rgb(15 28 54 / 0.05), 0 24px 48px -20px rgb(15 28 54 / 0.28);
+  --elev-accent: none;
   --side-bg: #0b2147;         /* fond des bandeaux « encre » (marine profond) */
   --side-border: var(--border);
   --ink-glow: rgb(222 58 58 / 0.32);
@@ -105,10 +108,15 @@
   --text-hero: 2.875rem;     /* 46 px : site public, horloge de borne */
   --text-hero-lg: 3.375rem;  /* 54 px : titre du site public */
   /* Rayons (UX-18) : en plus de ceux de Tailwind (xs 2, sm 4, md 6, lg 8, xl 12, 2xl 16, 3xl 24, 4xl 32). */
-  --radius-btn: 10px;        /* boutons, champs, pastilles carrées */
-  --radius-tile: 14px;       /* tuiles et lignes cliquables */
-  --radius-panel: 20px;
-  --radius-sheet: 26px;      /* grands panneaux, feuilles du téléphone */
+  /* Refonte du 20/12/2026 : rayons resserrés, une seule famille (8 / 10 / 12 / 16 / 20). */
+  --radius-btn: 8px;         /* boutons, champs, pastilles carrées */
+  --radius-tile: 10px;       /* tuiles et lignes cliquables */
+  --radius-panel: 12px;
+  --radius-sheet: 20px;      /* grands panneaux, feuilles du téléphone */
+  /* Rayons de Tailwind resserrés du même pas : les écrans qui écrivent rounded-2xl ou rounded-3xl suivent la refonte. */
+  --radius-2xl: 14px;
+  --radius-3xl: 16px;
+  --radius-4xl: 20px;
   /* Palette d'état (UX-18) : les nuances déjà utilisées par les écrans (feux du planning, présence, HACCP, météo…),
      nommées ici une fois pour toutes. Aucun écran n'écrit plus de couleur hexadécimale dans ses classes. */
   --color-ok: #1f6b3a;
@@ -195,11 +203,12 @@
   --background-color-danger: var(--danger-solid);
   --background-color-info: var(--info-solid);
   --font-sans: var(--font-inter), "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  --font-display: var(--font-outfit), var(--font-inter), ui-sans-serif, system-ui, sans-serif;
-  --font-serif: var(--font-outfit), var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  /* Une seule famille (refonte du 20/12/2026) : Inter partout ; « display » et « serif » restent des alias pour le code existant. */
+  --font-display: var(--font-inter), "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-serif: var(--font-inter), "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
   --font-mono: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, monospace;
-  --radius-card: 22px;
-  --radius-control: 12px;
+  --radius-card: 12px;
+  --radius-control: 8px;
   --shadow-xs: var(--elev-xs);
   --shadow-card: var(--elev-sm);
   --shadow-pop: var(--elev-md);
@@ -226,7 +235,7 @@ html, body { background: var(--bg); color: var(--text); }
 html:has(.site-smooth) { scroll-behavior: smooth; }
 html { scrollbar-color: var(--border-strong) transparent; }
 body { font-family: var(--font-sans); -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; text-rendering: optimizeLegibility; font-feature-settings: "tnum" 1, "cv11" 1, "ss01" 1; }
-h1, h2 { font-family: var(--font-display); letter-spacing: -0.02em; text-wrap: balance; }
+h1, h2 { font-family: var(--font-display); letter-spacing: -0.018em; text-wrap: balance; }
 ::selection { background: var(--accent-soft); }
 :focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; border-radius: 8px; }
 .num { font-variant-numeric: tabular-nums; }
@@ -285,11 +294,7 @@ button:not(:disabled), [role="button"], summary, label[for] { cursor: pointer; }
   /* « backwards » et non « both » : une fois l'animation finie, plus aucun contexte d'empilement ne retient les barres fixes et les menus de la page. */
   /* v0.232 : 160 ms au lieu de 360 ms, le site paraissait plus lent qu'il ne l'est. */
   .page-enter { animation: fade-in 160ms var(--ease-out-soft) backwards; }
-  /* Apparition en cascade des cartes d'une grille (au plus 6 crans, tout est affiché en moins de 0,3 s). */
-  .stagger > * { animation: fade-in 180ms var(--ease-out-soft) backwards; }
-  .stagger > :nth-child(2) { animation-delay: 20ms; } .stagger > :nth-child(3) { animation-delay: 40ms; }
-  .stagger > :nth-child(4) { animation-delay: 60ms; } .stagger > :nth-child(5) { animation-delay: 80ms; }
-  .stagger > :nth-child(n + 6) { animation-delay: 100ms; }
+  /* Cascade des cartes retirée (refonte du 20/12/2026) : le contenu arrive d'un bloc, sans effet. */
   .bar-grow { transform-origin: bottom; transform-box: fill-box; animation: grow-y 360ms var(--ease-out-soft) backwards; }
   details[open] > summary ~ * { animation: pop 180ms var(--ease-out-soft) backwards; }
   .skeleton { background: linear-gradient(90deg, var(--surface-2) 25%, var(--surface-3) 37%, var(--surface-2) 63%); background-size: 400% 100%; animation: shimmer 1.6s linear infinite; }
@@ -300,13 +305,12 @@ button:not(:disabled), [role="button"], summary, label[for] { cursor: pointer; }
 }
 .skeleton { background-color: var(--surface-2); border-radius: 8px; }
 
-/* Carte cliquable : léger soulèvement au survol. */
-.lift { transition: transform 220ms var(--ease-out-soft), box-shadow 220ms ease, border-color 160ms ease; }
-@media (hover: hover) { .lift:hover { transform: translateY(-2px); box-shadow: var(--elev-md); border-color: var(--border-strong); } }
+/* Carte cliquable (refonte du 20/12/2026) : au survol, le filet se renforce seulement ; plus de soulèvement ni d'ombre. */
+.lift { transition: border-color 140ms ease, background-color 140ms ease; }
+@media (hover: hover) { .lift:hover { border-color: var(--border-strong); } }
 
-/* Halo discret derrière les en-têtes de page et le site public. */
-.halo { background-image: radial-gradient(60% 120% at 12% 0%, var(--accent-soft), transparent 70%); }
-.grain-grid { background-image: linear-gradient(var(--border) 1px, transparent 1px), linear-gradient(90deg, var(--border) 1px, transparent 1px); background-size: 44px 44px; mask-image: radial-gradient(70% 60% at 50% 30%, black, transparent); }
+/* Halo et quadrillage décoratifs retirés (refonte du 20/12/2026, « pas de dégradés gratuits ») : classes gardées vides. */
+.halo, .grain-grid { background-image: none; }
 
 /* ── Menu latéral (design v4) : colonne ivoire 212 px (−20 % le 05/12/2026, demande du porteur), repliable en rail d'icônes (data-nav sur <html>) ─── */
 :root { --ease-out-soft: cubic-bezier(0.22, 1, 0.36, 1); --nav-w: 212px; --tabbar-h: calc(3.75rem + env(safe-area-inset-bottom)); }
@@ -469,3 +473,13 @@ a[data-hors-appli="texte"] { pointer-events: none; color: inherit; text-decorati
 
 /* Fil d'Ariane masqué dès le rendu serveur sur une page qui figure dans ses propres sous-pages (PERF-19, v0.642). */
 main:has([data-subnav-here]) [data-breadcrumbs] { display: none; }
+
+/*
+ * Refonte du 20/12/2026 — titres de groupe en minuscules : les petits libellés en CAPITALES espacées (« MES MODULES »,
+ * « QUAND VOUS AVEZ LE TEMPS ») passent en casse normale, demi-gras, sans interlettrage. Même règle dans l'application
+ * et dans les pages de compte ; le site public garde ses surtitres.
+ */
+:is(.app-grid, [data-tablet], [data-auth]) :is(h2, h3, h4, p, span, div, dt, th, legend, summary).uppercase[class*="tracking-"] {
+  text-transform: none;
+  letter-spacing: -0.005em;
+}

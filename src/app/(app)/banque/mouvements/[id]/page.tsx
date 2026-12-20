@@ -58,7 +58,7 @@ export default async function OperationPage({
       <PageHeader
         eyebrow="Finance › Opérations"
         title={t.label ?? "Opération"}
-        description={`${day(t.date)} · ${amount ? formatEUR(amount) : "Donnée manquante"}`}
+        meta={`${day(t.date)} · ${amount ? formatEUR(amount) : "Donnée manquante"}`}
         actions={
           <Link href="/banque/mouvements" className={`${btn} inline-flex items-center gap-1.5`}>
             <ArrowLeft className="h-4 w-4" aria-hidden />

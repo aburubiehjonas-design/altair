@@ -134,9 +134,10 @@ export const toneStyle = (code: CategoryTone) =>
 
 /** Ligne du menu (outils sous le logo et pages de la catégorie) : même dessin partout. */
 export const navRow = (active: boolean) =>
-  `nav-item group relative flex min-h-10 items-center gap-3 rounded-xl px-2 py-1 font-display text-sm ${active ? "bg-surface font-semibold text-fg shadow-xs" : "font-medium text-fg/80 hover:bg-surface/70 hover:text-fg"}`;
+  `nav-item group relative flex min-h-9 items-center gap-2.5 rounded-lg px-2.5 py-1 text-sm ${active ? "bg-surface font-semibold text-fg ring-1 ring-border" : "font-medium text-fg/75 hover:bg-surface/70 hover:text-fg"}`;
 /** Pastille du pictogramme : teinte de la catégorie. */
-export const iconTile = "grid h-8 w-8 shrink-0 place-items-center rounded-btn bg-[var(--tone-soft)] text-[var(--tone)]";
+/** Pictogramme du menu (refonte du 20/12/2026) : 16 px dans la teinte de la catégorie, sans pastille de fond. */
+export const iconTile = "grid h-5 w-5 shrink-0 place-items-center text-[var(--tone)]";
 const pill = "nav-extra grid h-5 min-w-5 place-items-center rounded-full bg-accent px-1 text-xs font-bold text-white";
 
 /**
@@ -169,7 +170,7 @@ export function Sidebar({
       aria-label="Navigation principale"
       className="flex h-full flex-col bg-bg pb-[env(safe-area-inset-bottom)] pt-[env(safe-area-inset-top)]"
     >
-      <div className="flex h-16 shrink-0 items-center px-4 lg:h-[72px]">
+      <div className="flex h-16 shrink-0 items-center px-4 lg:h-[60px]">
         <Link href="/" className="nav-item flex min-w-0 items-center rounded-lg" title="ALTAIR — accueil">
           <AltairWordmark />
         </Link>
@@ -178,7 +179,7 @@ export function Sidebar({
       <div className="mx-4 border-t border-border" />
       <div className="nav-scroll flex-1 overflow-y-auto px-3 pb-6 pt-3">
         <Link href="/" aria-current={home ? "page" : undefined} className={`${navRow(home)} mb-3`} data-nav-home>
-          <span className={`${iconTile} bg-surface-2 text-fg`}>
+          <span className={`${iconTile} text-fg`}>
             <NavIcon name="LayoutDashboard" />
           </span>
           <span className="nav-label flex-1 truncate">Accueil</span>

@@ -56,7 +56,7 @@ export default async function MemberAccessPage({ params }: { params: Promise<{ i
       <PageHeader
         eyebrow="Équipe et accès"
         title={m.name}
-        description={`${m.email} · ${m.all ? "Tous les établissements" : m.establishments.map((e) => e.name).join(", ") || "Aucun établissement"}. Les changements s'appliquent dès sa prochaine page.`}
+        meta={`${m.email} · ${m.all ? "Tous les établissements" : m.establishments.map((e) => e.name).join(", ") || "Aucun établissement"}. Les changements s'appliquent dès sa prochaine page.`}
       />
       <div className="mb-4 flex flex-wrap gap-1.5" data-member-summary>
         {roles ? (
