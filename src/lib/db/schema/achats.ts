@@ -24,7 +24,7 @@ import type { ExpressCountLine } from "../../purchasing/express-count";
 import { PURCHASE_UNIT_CODES, YIELD_UNIT_CODES, sqlInList } from "../value-lists";
 import { bytea, createdAt, money } from "./colonnes";
 import { dataStatusEnum } from "./commun";
-import { emailOutbox, establishments, organizations, users } from "./socle";
+import { emailOutbox, establishmentGroups, establishments, organizations, users } from "./socle";
 
 export const suppliers = pgTable(
   "suppliers",
@@ -2147,3 +2147,103 @@ export const purchasingWeeklyDigests = pgTable(
     check("purchasing_weekly_digests_recipients_ck", sql`${t.recipients} >= 0`),
   ],
 );
+
+/**
+ * Adresse de réception des mercuriales (v0.689 provisoire, demande de Jonas du 20/12/2026) : un alias de la boîte Gmail d'ALTAIR
+ * (« boite+m-<jeton>@gmail.com ») propre à un groupe d'établissements ou à un établissement. Une mercuriale envoyée à cette
+ * adresse met à jour les prix des établissements visés. Table de la plateforme (pas d'organization_id) : lue sans isolation.
+ */
+export const priceListInboxes = pgTable(
+  "price_list_inboxes",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    token: text("token").notNull(),
+    groupId: uuid("group_id").references(() => establishmentGroups.id, { onDelete: "cascade" }),
+    establishmentId: uuid("establishment_id").references(() => establishments.id, { onDelete: "cascade" }),
+    createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
+    createdAt: createdAt(),
+    disabledAt: timestamp("disabled_at", { withTimezone: true }),
+  },
+  (t) => [
+    uniqueIndex("price_list_inboxes_token_uq").on(t.token),
+    index("price_list_inboxes_created_by_idx").on(t.createdBy),
+    uniqueIndex("price_list_inboxes_group_uq")
+      .on(t.groupId)
+      .where(sql`${t.disabledAt} IS NULL AND ${t.groupId} IS NOT NULL`),
+    uniqueIndex("price_list_inboxes_est_uq")
+      .on(t.establishmentId)
+      .where(sql`${t.disabledAt} IS NULL AND ${t.establishmentId} IS NOT NULL`),
+    check("price_list_inboxes_target_ck", sql`(${t.groupId} IS NULL) <> (${t.establishmentId} IS NULL)`),
+    check("price_list_inboxes_token_ck", sql`${t.token} ~ '^[a-z0-9]{8}$'`),
+  ],
+);
+
+/** E-mail reçu sur une adresse de mercuriales : jamais traité deux fois (identifiant du message), pièce jointe gardée. */
+export const priceListMails = pgTable(
+  "price_list_mails",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    inboxId: uuid("inbox_id")
+      .notNull()
+      .references(() => priceListInboxes.id, { onDelete: "cascade" }),
+    messageId: text("message_id").notNull(),
+    fromAddress: text("from_address"),
+    subject: text("subject"),
+    receivedAt: timestamp("received_at", { withTimezone: true }).notNull(),
+    fileName: text("file_name"),
+    mime: text("mime"),
+    content: bytea("content"),
+    status: text("status").notNull(),
+    error: text("error"),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    uniqueIndex("price_list_mails_msg_uq").on(t.inboxId, t.messageId),
+    check("price_list_mails_status_ck", sql`${t.status} IN ('traite', 'sans_piece', 'illisible', 'erreur')`),
+  ],
+);
+
+/** Ce qu'une mercuriale reçue a fait dans une organisation : prix appliqués, lignes à vérifier, ou fournisseur inconnu. */
+export const priceListMailResults = pgTable(
+  "price_list_mail_results",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    organizationId: uuid("organization_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    mailId: uuid("mail_id")
+      .notNull()
+      .references(() => priceListMails.id, { onDelete: "cascade" }),
+    supplierId: uuid("supplier_id").references(() => suppliers.id, { onDelete: "set null" }),
+    status: text("status").notNull(),
+    applied: integer("applied").notNull().default(0),
+    increases: integer("increases").notNull().default(0),
+    /** Lignes non appliquées automatiquement (produit non reconnu, prix illisible, écart trop grand), telles que lues. */
+    pending: jsonb("pending").$type<PendingPriceLine[]>().notNull().default([]),
+    reviewedAt: timestamp("reviewed_at", { withTimezone: true }),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    uniqueIndex("price_list_mail_results_uq").on(t.mailId, t.organizationId),
+    index("price_list_mail_results_org_idx").on(t.organizationId, t.createdAt),
+    index("price_list_mail_results_supplier_idx").on(t.supplierId),
+    check(
+      "price_list_mail_results_status_ck",
+      sql`${t.status} IN ('appliquee', 'a_verifier', 'fournisseur_inconnu', 'erreur')`,
+    ),
+    check("price_list_mail_results_counts_ck", sql`${t.applied} >= 0 AND ${t.increases} >= 0`),
+  ],
+);
+
+export interface PendingPriceLine {
+  line: number;
+  ref: string | null;
+  name: string | null;
+  rawPrice: string;
+  itemId: string | null;
+  itemName: string | null;
+  newPrice: string | null;
+  oldPrice: string | null;
+  variation: string | null;
+  reason: "non_reconnu" | "prix_illisible" | "ecart" | "sans_colis" | "nouveau";
+}

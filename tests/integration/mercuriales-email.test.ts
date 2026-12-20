@@ -1,0 +1,194 @@
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { and, eq } from "drizzle-orm";
+import { db, pool, schema } from "@/lib/db/pool";
+import { createCompany, createEstablishment } from "@/lib/services/account/structure";
+import { createSupplier } from "@/lib/services/purchasing/purchases";
+import { createProduct } from "@/lib/services/purchasing/products";
+import {
+  applyPendingPriceLines,
+  createEstablishmentPriceListInbox,
+  dismissPendingPriceLines,
+  establishmentPriceListInboxes,
+  processPriceListMail,
+  receivedPriceListFile,
+  receivedPriceLists,
+  runPriceListInbox,
+  type InboxMessage,
+} from "@/lib/services/purchasing/price-list-inbox";
+import { PermissionDeniedError } from "@/lib/auth/permissions";
+import { makeTenant, resetTestDatabase } from "./helpers";
+
+type T = Awaited<ReturnType<typeof makeTenant>>;
+let A: T, B: T, C: T;
+let estA: string, estB: string, estC: string;
+let supA: string, supB: string;
+let saumonA: string, saumonB: string, barA: string;
+let groupToken: string;
+
+const enc = (s: string) => new TextEncoder().encode(s);
+const csv = (s: string) => ({ fileName: "mercuriale.csv", mime: "text/csv", size: s.length, content: enc(s) });
+let n = 0;
+const mail = (to: string, over: Partial<InboxMessage> = {}): InboxMessage => ({
+  messageId: `<m${++n}@martin-mer.fr>`,
+  from: "Pêcherie Martin <commandes@martin-mer.fr>",
+  subject: "Mercuriale semaine 52",
+  date: new Date("2026-12-21T07:00:00Z"),
+  recipients: [to],
+  attachments: [],
+  ...over,
+});
+
+async function offerPrice(orgId: string, itemId: string) {
+  const [o] = await db
+    .select({ p: schema.supplierOffers.priceHt })
+    .from(schema.supplierOffers)
+    .where(and(eq(schema.supplierOffers.organizationId, orgId), eq(schema.supplierOffers.itemId, itemId)));
+  return o?.p ?? null;
+}
+
+beforeAll(async () => {
+  await resetTestDatabase();
+  A = await makeTenant("MercuA");
+  B = await makeTenant("MercuB");
+  C = await makeTenant("MercuC");
+  for (const [t, set] of [
+    [A, (id: string) => (estA = id)],
+    [B, (id: string) => (estB = id)],
+    [C, (id: string) => (estC = id)],
+  ] as const) {
+    const co = await createCompany(t.ctx, { legalName: `${t.org.name} SAS` });
+    set((await createEstablishment(t.ctx, { companyId: co.id, name: `${t.org.name} Paris` })).id);
+  }
+  supA = (await createSupplier(A.ctx, { name: "Pêcherie Martin", email: "contact@martin-mer.fr" })).id;
+  supB = (await createSupplier(B.ctx, { name: "Pêcherie Martin" })).id;
+  saumonA = (
+    await createProduct(A.ctx, {
+      name: "Saumon",
+      unit: "kg",
+      category: "food",
+      defaultSupplierId: supA,
+      catalogPriceHt: "20,00",
+    })
+  ).id;
+  barA = (
+    await createProduct(A.ctx, {
+      name: "Bar de ligne",
+      unit: "kg",
+      category: "food",
+      defaultSupplierId: supA,
+      catalogPriceHt: "30,00",
+    })
+  ).id;
+  saumonB = (
+    await createProduct(B.ctx, {
+      name: "Saumon",
+      unit: "kg",
+      category: "food",
+      defaultSupplierId: supB,
+      catalogPriceHt: "19,00",
+    })
+  ).id;
+  // Groupe de la plateforme (A et B, deux comptes clients) avec son adresse de mercuriales.
+  const [g] = await db.insert(schema.establishmentGroups).values({ name: "Groupe Mer" }).returning();
+  await db.insert(schema.establishmentGroupEstablishments).values([
+    { groupId: g!.id, establishmentId: estA },
+    { groupId: g!.id, establishmentId: estB },
+  ]);
+  groupToken = "grpmer23";
+  await db.insert(schema.priceListInboxes).values({ groupId: g!.id, token: groupToken });
+});
+afterAll(async () => {
+  await pool.end();
+});
+
+describe("Mercuriales reçues par e-mail", () => {
+  it("met à jour les prix de chaque compte du groupe ; l'écart trop grand et l'inconnu restent à vérifier", async () => {
+    const m = mail(`altair+m-${groupToken}@gmail.com`, {
+      attachments: [
+        { fileName: "logo.png", mime: "image/png", size: 4000, content: new Uint8Array(4000) },
+        csv("Désignation;Prix HT\nSaumon;21,50\nBar de ligne;45,00\nTurbot;38,00\n"),
+      ],
+    });
+    const r = await processPriceListMail(m, new Date("2026-12-21T08:00:00Z"));
+    expect(r).toEqual({ accounts: 2 });
+    // A : fournisseur reconnu au domaine de son e-mail ; B : par le nom « Pêcherie Martin » dans l'expéditeur.
+    expect(await offerPrice(A.org.id, saumonA)).toBe("21.500000");
+    expect(await offerPrice(B.org.id, saumonB)).toBe("21.500000");
+    expect(await offerPrice(A.org.id, barA)).toBeNull();
+    const [ra] = await receivedPriceLists(A.ctx);
+    expect(ra).toMatchObject({ status: "a_verifier", applied: 1, supplierId: supA, fileName: "mercuriale.csv" });
+    expect(ra!.pending.map((p) => [p.name, p.reason])).toEqual([
+      ["Bar de ligne", "ecart"],
+      ["Turbot", "non_reconnu"],
+    ]);
+    const [rb] = await receivedPriceLists(B.ctx);
+    expect(rb).toMatchObject({ applied: 1, supplierId: supB });
+    // Le même e-mail relu au passage suivant n'est pas traité deux fois.
+    expect(await processPriceListMail(m)).toEqual({ accounts: 0 });
+    expect(await receivedPriceLists(A.ctx)).toHaveLength(1);
+    // Historique et audit : la mercuriale reçue est tracée.
+    const audits = await db
+      .select({ action: schema.auditLog.action })
+      .from(schema.auditLog)
+      .where(eq(schema.auditLog.organizationId, A.org.id));
+    expect(audits.map((x) => x.action)).toEqual(expect.arrayContaining(["price_list.apply", "price_list.mail"]));
+  });
+
+  it("isole les comptes : C ne voit rien, et la pièce jointe ne sort que pour le compte visé", async () => {
+    expect(await receivedPriceLists(C.ctx)).toEqual([]);
+    const [ra] = await receivedPriceLists(A.ctx);
+    expect((await receivedPriceListFile(A.ctx, ra!.id))?.fileName).toBe("mercuriale.csv");
+    expect(await receivedPriceListFile(C.ctx, ra!.id)).toBeNull();
+  });
+
+  it("applique une ligne vérifiée, puis laisse le reste de côté", async () => {
+    const [ra] = await receivedPriceLists(A.ctx);
+    const bar = ra!.pending.find((p) => p.name === "Bar de ligne")!;
+    await expect(applyPendingPriceLines({ ...A.ctx, role: "viewer" }, ra!.id, [bar.line])).rejects.toBeInstanceOf(
+      PermissionDeniedError,
+    );
+    expect(await applyPendingPriceLines(A.ctx, ra!.id, [bar.line])).toEqual({ applied: 1, left: 1 });
+    expect(await offerPrice(A.org.id, barA)).toBe("45.000000");
+    await dismissPendingPriceLines(A.ctx, ra!.id);
+    const [after] = await receivedPriceLists(A.ctx);
+    expect(after!.reviewedAt).not.toBeNull();
+    expect(after!.applied).toBe(2);
+  });
+
+  it("adresse d'un établissement : sans pièce jointe, illisible, fournisseur inconnu", async () => {
+    const v = await createEstablishmentPriceListInbox(C.ctx, estC);
+    expect(v.token).toMatch(/^[a-z0-9]{8}$/);
+    expect((await createEstablishmentPriceListInbox(C.ctx, estC)).id).toBe(v.id);
+    await expect(createEstablishmentPriceListInbox(C.ctx, estA)).rejects.toThrow();
+    const seen = await establishmentPriceListInboxes(C.ctx, estC);
+    expect(seen.own?.id).toBe(v.id);
+    expect(seen.groups).toEqual([]);
+    const to = `x+m-${v.token}@gmail.com`;
+    await processPriceListMail(mail(to));
+    await processPriceListMail(mail(to, { attachments: [csv("rien d'utile ici\n")] }));
+    await processPriceListMail(
+      mail(to, { from: "inconnu@exemple.fr", attachments: [csv("Désignation;Prix HT\nSaumon;20,00\n")] }),
+    );
+    const mails = await db
+      .select({ status: schema.priceListMails.status })
+      .from(schema.priceListMails)
+      .where(eq(schema.priceListMails.inboxId, v.id));
+    expect(mails.map((x) => x.status).sort()).toEqual(["illisible", "sans_piece", "traite"]);
+    const [rc] = await receivedPriceLists(C.ctx);
+    expect(rc).toMatchObject({ status: "fournisseur_inconnu", applied: 0 });
+    // Les établissements du groupe voient l'adresse du groupe.
+    expect((await establishmentPriceListInboxes(A.ctx, estA)).groups.map((g) => g.label)).toEqual(["Groupe Mer"]);
+  });
+
+  it("un alias inconnu ou désactivé n'est pas lu ; sans boîte reliée, le passage planifié ne fait rien", async () => {
+    expect(await processPriceListMail(mail("altair+m-zzzzzzzz@gmail.com"))).toEqual({ accounts: 0 });
+    expect(await processPriceListMail(mail("altair@gmail.com"))).toBeNull();
+    let called = false;
+    const r = await runPriceListInbox(new Date(), async () => {
+      called = true;
+      return [];
+    });
+    expect(r.skipped).toBe("boîte non reliée");
+    expect(called).toBe(false);
+  });
+});

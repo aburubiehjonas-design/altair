@@ -13,6 +13,11 @@ import {
   setEstablishmentInGroup,
   setGroupEstablishments,
 } from "@/lib/services/account/establishment-groups";
+import {
+  createGroupPriceListInbox,
+  disableGroupPriceListInbox,
+  PriceListInboxError,
+} from "@/lib/services/purchasing/price-list-inbox";
 import { deliverAfterResponse } from "@/lib/web/mail-after";
 import type { FormState } from "@/components/ui/action-form";
 import { adminCodeError } from "../admin-code";
@@ -164,4 +169,28 @@ export async function addEstablishmentToGroupAction(_p: FormState, f: FormData):
 }
 export async function removeEstablishmentFromGroupAction(_p: FormState, f: FormData): Promise<FormState> {
   return establishmentGroup(f, false);
+}
+
+/** Adresse de réception des mercuriales du groupe (v0.689 provisoire). */
+export async function createGroupPriceListInboxAction(_p: FormState, f: FormData): Promise<FormState> {
+  const a = await admin();
+  try {
+    await createGroupPriceListInbox(a.userId, str(f, "groupId"));
+  } catch (e) {
+    if (e instanceof PriceListInboxError) return { status: "error", message: e.message };
+    return fail(e);
+  }
+  refresh();
+  return { status: "success", message: "Adresse créée : donnez-la aux fournisseurs du groupe." };
+}
+
+export async function disableGroupPriceListInboxAction(_p: FormState, f: FormData): Promise<FormState> {
+  const a = await admin();
+  try {
+    await disableGroupPriceListInbox(a.userId, str(f, "groupId"));
+  } catch (e) {
+    return fail(e);
+  }
+  refresh();
+  return { status: "success", message: "Adresse désactivée : les mercuriales qui y arrivent ne sont plus lues." };
 }

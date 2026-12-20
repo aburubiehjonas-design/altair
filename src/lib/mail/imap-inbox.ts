@@ -1,0 +1,83 @@
+/**
+ * Lecture IMAP de la boîte Gmail d'ALTAIR pour les mercuriales reçues par e-mail (v0.689 provisoire).
+ *
+ * - Lecture seule : la boîte est ouverte en `readOnly` (EXAMINE) ; rien n'est marqué lu, déplacé ni supprimé.
+ * - Seuls les e-mails adressés à un alias « +m-<jeton> » sont téléchargés (en-têtes lus d'abord) ; les autres ne sont pas ouverts.
+ * - Identification : adresse et mot de passe d'application Google de la boîte d'envoi (le même mot de passe ouvre l'IMAP).
+ */
+import { ImapFlow } from "imapflow";
+import { simpleParser, type AddressObject } from "mailparser";
+import type { InboxMessage } from "@/lib/services/purchasing/price-list-inbox";
+import { INBOX_MAX_ATTACHMENT_BYTES, tokensFromRecipients } from "@/lib/purchasing/price-list-inbox";
+
+/** E-mails lus au plus par passage (une boîte de plateforme reçoit peu de mercuriales). */
+const MAX_MESSAGES = 60;
+/** Taille d'un e-mail téléchargé au plus (pièces jointes comprises). */
+const MAX_SOURCE_BYTES = 12 * 1024 * 1024;
+
+const addresses = (a: AddressObject | AddressObject[] | undefined): string[] =>
+  (Array.isArray(a) ? a : a ? [a] : []).flatMap((x) => x.value.map((v) => v.address ?? "")).filter(Boolean);
+
+export async function fetchInboxMessages(box: { user: string; pass: string }, since: Date): Promise<InboxMessage[]> {
+  const client = new ImapFlow({
+    host: "imap.gmail.com",
+    port: 993,
+    secure: true,
+    auth: { user: box.user, pass: box.pass },
+    logger: false,
+    socketTimeout: 60_000,
+  });
+  const out: InboxMessage[] = [];
+  await client.connect();
+  try {
+    const lock = await client.getMailboxLock("INBOX", { readOnly: true });
+    try {
+      const uids = (await client.search({ since }, { uid: true })) || [];
+      // En-têtes d'abord : on ne télécharge que les e-mails adressés à un alias de mercuriales.
+      const wanted: number[] = [];
+      for await (const m of client.fetch(
+        uids.slice(-400),
+        { uid: true, envelope: true, size: true, headers: ["delivered-to", "x-original-to"] },
+        { uid: true },
+      )) {
+        const env = m.envelope;
+        const rcpt = [
+          ...(env?.to ?? []).map((a) => a.address ?? ""),
+          ...(env?.cc ?? []).map((a) => a.address ?? ""),
+          m.headers?.toString() ?? "",
+        ];
+        if (tokensFromRecipients(rcpt).length && (m.size ?? 0) <= MAX_SOURCE_BYTES) wanted.push(m.uid);
+      }
+      for (const uid of wanted.slice(-MAX_MESSAGES)) {
+        const msg = await client.fetchOne(String(uid), { source: true }, { uid: true });
+        if (!msg || !msg.source) continue;
+        const p = await simpleParser(msg.source);
+        out.push({
+          messageId: p.messageId ?? `uid-${uid}`,
+          from: p.from?.text ?? null,
+          subject: p.subject ?? null,
+          date: p.date ?? new Date(),
+          recipients: [
+            ...addresses(p.to),
+            ...addresses(p.cc),
+            String(p.headers.get("delivered-to") ?? ""),
+            String(p.headers.get("x-original-to") ?? ""),
+          ],
+          attachments: p.attachments
+            .filter((a) => a.size <= INBOX_MAX_ATTACHMENT_BYTES)
+            .map((a) => ({
+              fileName: a.filename ?? "piece-jointe",
+              mime: a.contentType,
+              size: a.size,
+              content: new Uint8Array(a.content),
+            })),
+        });
+      }
+    } finally {
+      lock.release();
+    }
+  } finally {
+    await client.logout().catch(() => client.close());
+  }
+  return out;
+}

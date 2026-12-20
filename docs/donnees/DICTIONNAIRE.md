@@ -5,7 +5,7 @@ Fichier généré par `pnpm db:dictionnaire` (scripts/dictionnaire-donnees.ts) d
 `src/lib/db/schema/`. Colonnes « personnel » et « secret » : même classement qu'Admin ALTAIR › Base de données
 (jamais affichées en clair).
 
-310 tables, 4134 colonnes, 1117 clés étrangères, 1411 index, 584 contrôles, 146 déclencheurs.
+313 tables, 4163 colonnes, 1124 clés étrangères, 1422 index, 589 contrôles, 146 déclencheurs.
 
 | Domaine | Tables | Schéma des relations |
 |---|---|---|
@@ -17,6 +17,7 @@ Fichier généré par `pnpm db:dictionnaire` (scripts/dictionnaire-donnees.ts) d
 | [Finance et ventes](#finance) | 37 | [erd/finance.mmd](erd/finance.mmd) |
 | [Clients et marketing](#clients) | 49 | [erd/clients.mmd](erd/clients.mmd) |
 | [Outils et automatisations](#outils) | 27 | [erd/outils.mmd](erd/outils.mmd) |
+| [Autres](#autres) | 3 | [erd/autres.mmd](erd/autres.mmd) |
 
 <a id="securite"></a>
 
@@ -9165,3 +9166,87 @@ Clés étrangères : `created_by` → users(id), suppression aucune action ; `or
 Index : `mail_reply_templates_created_by_fkx` `btree (created_by)` ; `mail_reply_templates_org_idx` `btree (organization_id)` ; `mail_reply_templates_pkey` (clé primaire) `btree (id)`.
 
 Contrôles : `mail_reply_templates_category_ck` `CHECK ((category = ANY (ARRAY['facture'::text, 'devis'::text, 'attestation'::text, 'reservation'::text, 'commande'::text, 'autre'::text])))`.
+
+<a id="autres"></a>
+
+## Autres
+
+| Table | Rôle | Colonnes | Isolation |
+|---|---|---|---|
+| [price_list_inboxes](#t-price_list_inboxes) | Adresse de réception des mercuriales (v0.689 provisoire, demande de Jonas du 20/12/2026) : un alias de la boîte Gmail d'ALTAIR (« boite+m-<jeton>@gmail.com ») propre à un groupe d'établissements ou à un établissement. | 7 | commune |
+| [price_list_mail_results](#t-price_list_mail_results) | Ce qu'une mercuriale reçue a fait dans une organisation : prix appliqués, lignes à vérifier, ou fournisseur inconnu. | 10 | RLS par organisation |
+| [price_list_mails](#t-price_list_mails) | E-mail reçu sur une adresse de mercuriales : jamais traité deux fois (identifiant du message), pièce jointe gardée. | 12 | commune |
+
+<a id="t-price_list_inboxes"></a>
+
+### price_list_inboxes
+
+Adresse de réception des mercuriales (v0.689 provisoire, demande de Jonas du 20/12/2026) : un alias de la boîte Gmail d'ALTAIR (« boite+m-<jeton>@gmail.com ») propre à un groupe d'établissements ou à un établissement.
+
+| Colonne | Type | Vide permis | Défaut | Classe |
+|---|---|---|---|---|
+| `id` | uuid | non | `gen_random_uuid()` |  |
+| `token` | text | non |  | secret |
+| `group_id` | uuid | oui |  |  |
+| `establishment_id` | uuid | oui |  |  |
+| `created_by` | uuid | oui |  |  |
+| `created_at` | timestamptz | non | `now()` |  |
+| `disabled_at` | timestamptz | oui |  |  |
+
+Clés étrangères : `created_by` → users(id), suppression mise à vide ; `establishment_id` → establishments(id), suppression en cascade ; `group_id` → establishment_groups(id), suppression en cascade.
+
+Index : `price_list_inboxes_created_by_idx` `btree (created_by)` ; `price_list_inboxes_est_uq` (unique) `btree (establishment_id) WHERE ((disabled_at IS NULL) AND (establishment_id IS NOT NULL))` ; `price_list_inboxes_group_uq` (unique) `btree (group_id) WHERE ((disabled_at IS NULL) AND (group_id IS NOT NULL))` ; `price_list_inboxes_pkey` (clé primaire) `btree (id)` ; `price_list_inboxes_token_uq` (unique) `btree (token)`.
+
+Contrôles : `price_list_inboxes_target_ck` `CHECK (((group_id IS NULL) <> (establishment_id IS NULL)))` ; `price_list_inboxes_token_ck` `CHECK ((token ~ '^[a-z0-9]{8}$'::text))`.
+
+<a id="t-price_list_mail_results"></a>
+
+### price_list_mail_results
+
+Ce qu'une mercuriale reçue a fait dans une organisation : prix appliqués, lignes à vérifier, ou fournisseur inconnu.
+
+| Colonne | Type | Vide permis | Défaut | Classe |
+|---|---|---|---|---|
+| `id` | uuid | non | `gen_random_uuid()` |  |
+| `organization_id` | uuid | non |  |  |
+| `mail_id` | uuid | non |  |  |
+| `supplier_id` | uuid | oui |  |  |
+| `status` | text | non |  |  |
+| `applied` | integer | non | `0` |  |
+| `increases` | integer | non | `0` |  |
+| `pending` | jsonb | non | `'[]'::jsonb` |  |
+| `reviewed_at` | timestamptz | oui |  |  |
+| `created_at` | timestamptz | non | `now()` |  |
+
+Clés étrangères : `mail_id` → price_list_mails(id), suppression en cascade ; `organization_id` → organizations(id), suppression en cascade ; `supplier_id` → suppliers(id), suppression mise à vide.
+
+Index : `price_list_mail_results_org_idx` `btree (organization_id, created_at)` ; `price_list_mail_results_pkey` (clé primaire) `btree (id)` ; `price_list_mail_results_supplier_idx` `btree (supplier_id)` ; `price_list_mail_results_uq` (unique) `btree (mail_id, organization_id)`.
+
+Contrôles : `price_list_mail_results_counts_ck` `CHECK (((applied >= 0) AND (increases >= 0)))` ; `price_list_mail_results_status_ck` `CHECK ((status = ANY (ARRAY['appliquee'::text, 'a_verifier'::text, 'fournisseur_inconnu'::text, 'erreur'::text])))`.
+
+<a id="t-price_list_mails"></a>
+
+### price_list_mails
+
+E-mail reçu sur une adresse de mercuriales : jamais traité deux fois (identifiant du message), pièce jointe gardée.
+
+| Colonne | Type | Vide permis | Défaut | Classe |
+|---|---|---|---|---|
+| `id` | uuid | non | `gen_random_uuid()` |  |
+| `inbox_id` | uuid | non |  |  |
+| `message_id` | text | non |  |  |
+| `from_address` | text | oui |  | personnel |
+| `subject` | text | oui |  |  |
+| `received_at` | timestamptz | non |  |  |
+| `file_name` | text | oui |  |  |
+| `mime` | text | oui |  |  |
+| `content` | bytea | oui |  |  |
+| `status` | text | non |  |  |
+| `error` | text | oui |  |  |
+| `created_at` | timestamptz | non | `now()` |  |
+
+Clés étrangères : `inbox_id` → price_list_inboxes(id), suppression en cascade.
+
+Index : `price_list_mails_msg_uq` (unique) `btree (inbox_id, message_id)` ; `price_list_mails_pkey` (clé primaire) `btree (id)`.
+
+Contrôles : `price_list_mails_status_ck` `CHECK ((status = ANY (ARRAY['traite'::text, 'sans_piece'::text, 'illisible'::text, 'erreur'::text])))`.

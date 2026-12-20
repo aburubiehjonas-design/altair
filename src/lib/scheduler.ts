@@ -45,6 +45,7 @@ import { syncAdSpend } from "@/lib/services/marketing/ads";
 import { runMonthlyMarketingReports } from "@/lib/services/marketing/monthly-report";
 import { purgeSocialVideos } from "@/lib/services/marketing/social-video";
 import { runMailboxSyncs } from "@/lib/services/core/mailbox";
+import { runPriceListInbox } from "@/lib/services/purchasing/price-list-inbox";
 import { todayParis } from "@/lib/web/scope";
 import { noteSchedulerTick, pingHeartbeat } from "@/lib/services/platform/supervision";
 import { runDbGuard, runRegistryGuardCheck } from "@/lib/services/platform/db-guard";
@@ -424,6 +425,15 @@ export function schedulerSteps(now: Date): SchedulerStep[] {
       run: async () => {
         const mb = await runMailboxSyncs(now);
         if (mb.ok || mb.failed) info(`boîtes mail : ${mb.ok} lue(s), ${mb.failed} en échec`);
+      },
+    },
+    // Mercuriales reçues par e-mail (v0.689 provisoire) : boîte d'ALTAIR lue toutes les 15 minutes, prix mis à jour.
+    {
+      name: "mercuriales par e-mail",
+      module: "achats",
+      run: async () => {
+        const pl = await runPriceListInbox(now);
+        if (pl.messages) info(`mercuriales par e-mail : ${pl.messages} reçue(s), ${pl.accounts} compte(s) mis à jour`);
       },
     },
     {

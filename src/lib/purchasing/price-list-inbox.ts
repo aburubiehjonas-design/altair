@@ -1,0 +1,155 @@
+/**
+ * Mercuriales reçues par e-mail (v0.689 provisoire, demande de Jonas du 20/12/2026) : règles pures, sans base ni réseau.
+ *
+ * Chaque groupe d'établissements (ou établissement) a son adresse, un alias de la boîte Gmail d'ALTAIR :
+ * « <boite>+m-<jeton>@gmail.com ». Gmail livre tous les alias dans la même boîte ; ALTAIR retrouve le destinataire par le jeton.
+ */
+import { randomBytes } from "node:crypto";
+import { D } from "@/lib/finance";
+
+/** Préfixe de l'alias : « +m-<jeton> ». */
+export const INBOX_ALIAS_PREFIX = "m-";
+/** Jeton : 8 caractères minuscules et chiffres (environ 2,8 × 10¹² possibilités), impossible à deviner d'un autre restaurant. */
+export const INBOX_TOKEN_LENGTH = 8;
+const ALPHABET = "abcdefghijkmnpqrstuvwxyz23456789";
+
+/** Écart au-delà duquel un prix lu n'est pas appliqué seul (erreur de lecture probable) : il reste à vérifier. */
+export const AUTO_APPLY_MAX_VARIATION_PCT = "30";
+/** Jours relus dans la boîte à chaque passage (un e-mail déjà traité est reconnu par son identifiant). */
+export const INBOX_LOOKBACK_DAYS = 3;
+/** Taille maximale d'une pièce jointe lue (même limite que l'import à la main). */
+export const INBOX_MAX_ATTACHMENT_BYTES = 5 * 1024 * 1024;
+
+export function newInboxToken(): string {
+  const bytes = randomBytes(INBOX_TOKEN_LENGTH);
+  let out = "";
+  for (const b of bytes) out += ALPHABET[b % ALPHABET.length];
+  return out;
+}
+
+/** Adresse de réception : alias de la boîte d'ALTAIR (« boite+m-jeton@domaine »), ou null si la boîte est inconnue. */
+export function inboxAddress(boxAddress: string | null | undefined, token: string): string | null {
+  const m = /^([^@+\s]+)(?:\+[^@\s]*)?@([^@\s]+)$/.exec((boxAddress ?? "").trim());
+  if (!m) return null;
+  return `${m[1]}+${INBOX_ALIAS_PREFIX}${token}@${m[2]!.toLowerCase()}`;
+}
+
+/** Jetons trouvés dans les destinataires d'un e-mail (À, Cc, Delivered-To), sans doublon. */
+export function tokensFromRecipients(addresses: (string | null | undefined)[]): string[] {
+  const out = new Set<string>();
+  const re = new RegExp(`\\+${INBOX_ALIAS_PREFIX}([a-z0-9]{${INBOX_TOKEN_LENGTH}})@`, "gi");
+  for (const a of addresses) for (const m of (a ?? "").matchAll(re)) out.add(m[1]!.toLowerCase());
+  return [...out];
+}
+
+export type PriceListFileKind = "scan" | "table";
+export interface MailAttachment {
+  fileName: string;
+  mime: string;
+  size: number;
+}
+
+/** Type de mercuriale lisible : photo ou PDF (lecture du texte), ou tableau (Excel, CSV). null : pièce ignorée. */
+export function attachmentKind(a: Pick<MailAttachment, "fileName" | "mime">): PriceListFileKind | null {
+  const ext = a.fileName.split(".").pop()?.toLowerCase() ?? "";
+  const mime = a.mime.toLowerCase();
+  if (["pdf", "jpg", "jpeg", "png", "webp"].includes(ext) || /^(image\/(jpeg|png|webp)|application\/pdf)$/.test(mime))
+    return "scan";
+  if (["xlsx", "csv", "txt"].includes(ext)) return "table";
+  if (/spreadsheetml|text\/csv/.test(mime)) return "table";
+  return null;
+}
+
+/**
+ * Pièce jointe à lire : un tableau d'abord (plus fiable qu'une lecture de PDF), puis un PDF, puis une photo ; les petites images
+ * (logos, signatures de moins de 20 Ko) sont ignorées. null : aucune mercuriale dans l'e-mail.
+ */
+export function pickPriceListAttachment<T extends MailAttachment>(list: T[]): T | null {
+  const ok = list.filter(
+    (a) =>
+      a.size > 0 &&
+      a.size <= INBOX_MAX_ATTACHMENT_BYTES &&
+      attachmentKind(a) !== null &&
+      !(a.mime.startsWith("image/") && a.size < 20_000),
+  );
+  const rank = (a: T) =>
+    attachmentKind(a) === "table" ? 0 : /pdf/i.test(a.mime) || /\.pdf$/i.test(a.fileName) ? 1 : 2;
+  return ok.sort((x, y) => rank(x) - rank(y))[0] ?? null;
+}
+
+/** Adresse e-mail seule, en minuscules (« Pêcherie Martin <commandes@peche.fr> » → « commandes@peche.fr »). */
+export function bareEmail(s: string | null | undefined): string | null {
+  const m = /([^\s<>"]+@[^\s<>"]+)/.exec(s ?? "");
+  return m ? m[1]!.toLowerCase() : null;
+}
+
+/** Domaine d'une adresse, sauf les messageries grand public (un fournisseur sur gmail.com ne se reconnaît pas au domaine). */
+const PUBLIC_DOMAINS = new Set([
+  "gmail.com",
+  "googlemail.com",
+  "hotmail.com",
+  "hotmail.fr",
+  "outlook.com",
+  "outlook.fr",
+  "live.fr",
+  "yahoo.fr",
+  "yahoo.com",
+  "orange.fr",
+  "wanadoo.fr",
+  "free.fr",
+  "sfr.fr",
+  "laposte.net",
+  "icloud.com",
+]);
+export function companyDomain(email: string | null): string | null {
+  const d = email?.split("@")[1]?.toLowerCase() ?? null;
+  return d && !PUBLIC_DOMAINS.has(d) ? d : null;
+}
+
+/**
+ * Fournisseur d'après l'expéditeur : même adresse que la fiche (e-mail ou boîte des commandes), sinon même domaine d'entreprise
+ * s'il n'y a qu'un fournisseur sur ce domaine. null : à reconnaître autrement (nom dans le fichier).
+ */
+export function supplierFromSender<T extends { id: string; email: string | null; orderEmail: string | null }>(
+  suppliers: T[],
+  from: string | null,
+): T | null {
+  const addr = bareEmail(from);
+  if (!addr) return null;
+  const same = suppliers.filter((s) => [s.email, s.orderEmail].some((e) => bareEmail(e) === addr));
+  if (same.length === 1) return same[0]!;
+  if (same.length > 1) return null;
+  const dom = companyDomain(addr);
+  if (!dom) return null;
+  const byDomain = suppliers.filter((s) => [s.email, s.orderEmail].some((e) => companyDomain(bareEmail(e)) === dom));
+  return byDomain.length === 1 ? byDomain[0]! : null;
+}
+
+export type AutoDecision = "appliquer" | "non_reconnu" | "prix_illisible" | "ecart" | "sans_colis" | "nouveau";
+
+/**
+ * Ligne lue appliquée seule ? Oui si le produit est reconnu, le prix lisible et l'écart avec le dernier prix connu d'au plus
+ * AUTO_APPLY_MAX_VARIATION_PCT (une erreur de lecture ou de colis donne souvent ×10 ou ÷10). Un produit sans prix connu
+ * (premier prix) est appliqué. Le reste attend une vérification.
+ */
+export function autoDecision(l: {
+  status: string;
+  itemId: string | null;
+  newPrice: string | null;
+  variation: string | null;
+}): AutoDecision {
+  if (l.status === "non_reconnu" || !l.itemId) return "non_reconnu";
+  if (l.status === "prix_illisible" || !l.newPrice) return "prix_illisible";
+  if (l.status === "sans_colis") return "sans_colis";
+  if (l.status === "nouveau") return "appliquer";
+  if (l.variation !== null && new D(l.variation).abs().gt(AUTO_APPLY_MAX_VARIATION_PCT)) return "ecart";
+  return "appliquer";
+}
+
+export const PENDING_REASON_LABEL: Record<Exclude<AutoDecision, "appliquer">, string> = {
+  non_reconnu: "Produit non reconnu",
+  prix_illisible: "Prix illisible",
+  ecart: `Écart de plus de ${AUTO_APPLY_MAX_VARIATION_PCT} %`,
+  sans_colis: "Colis inconnu",
+  nouveau: "Nouveau produit",
+};
