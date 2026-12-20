@@ -12,6 +12,7 @@ import path from "node:path";
 import fontkit from "@pdf-lib/fontkit";
 import { MARK_LENGTH, MARK_OFFSET, SLUG, fontFile, type FontFace } from "@/lib/typo/rules";
 import { cardSheet, cardSize, hasVerso, layoutCard, type CardOp, type CardSide, type ReviewCard } from "./review-card";
+import { embedPngSafe } from "@/lib/images/safe-image";
 
 const PT = 72 / 25.4;
 const color = (hex: string) =>
@@ -56,7 +57,9 @@ export async function reviewCardPdf(card: ReviewCard, logo: CardLogo, o: CardPdf
     }
     return pf;
   };
-  const image = logo ? (logo.kind === "png" ? await doc.embedPng(logo.bytes) : await doc.embedJpg(logo.bytes)) : null;
+  const image = logo
+    ? await (logo.kind === "png" ? embedPngSafe(doc, logo.bytes) : doc.embedJpg(logo.bytes)).catch(() => null)
+    : null;
   const trim = cardSize(card);
   const sides: CardSide[] = hasVerso(card) ? ["recto", "verso"] : ["recto"];
   const sheet = o.sheet ? cardSheet(trim) : null;

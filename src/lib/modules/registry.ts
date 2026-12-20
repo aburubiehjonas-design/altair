@@ -539,7 +539,19 @@ export const MODULES: readonly ModuleDef[] = [
     href: "/mes-fichiers",
     specSection: 24,
     summary:
-      "Mes fichiers (v0.523, Marketing) : menus, affiches et visuels d'événement finis, faits ailleurs (Canva ou autre), déposés en PDF ou en image (25 Mo au plus) et rangés par établissement (menus, affiches, événements, autres), avec une date facultative ; recherche, ouverture pour imprimer, téléchargement, nom et rangement modifiables, retrait. Rien ne se dessine ni ne se modifie dans ALTAIR : Ma carte, Affichage et le Calendrier marketing ont été retirés (v0.523, demande du porteur).",
+      "Mes fichiers (v0.523, Marketing) : menus, affiches et visuels d'événement finis, faits ailleurs, déposés en PDF ou en image (25 Mo au plus) et rangés par établissement (menus, affiches, événements, autres), avec une date facultative ; recherche, ouverture pour imprimer, téléchargement, nom et rangement modifiables, retrait. Rien ne se dessine ni ne se modifie dans ALTAIR : Ma carte, Affichage et le Calendrier marketing ont été retirés (v0.523, demande du porteur).",
+  },
+  {
+    slug: "altair-pdf",
+    label: "ALTAÏR PDF",
+    group: "Croissance",
+    icon: "FileText",
+    phase: 8,
+    status: "in_development",
+    href: "/altair-pdf",
+    specSection: 24,
+    summary:
+      "ALTAÏR PDF (v0.664, Marketing) : studio documentaire sur le serveur ALTAIR, sans service extérieur ni clé payante. 32 outils réels (v0.665 : Word, Excel, PowerPoint ↔ PDF avec LibreOffice) : organiser (fusionner, diviser, extraire, supprimer, réorganiser par glisser-déposer, pivoter, pages blanches, numéros, filigrane, recadrer, images et pièces jointes), convertir (PDF en JPG/PNG/WebP/TIFF, images en PDF, PDF en texte), lire et vérifier (OCR Tesseract en 7 langues, scan rendu cherchable, vérification mathématique d'une facture), protéger (analyse, AES-256, déverrouillage avec mot de passe, assainissement, métadonnées, caviardage définitif, vérification des signatures), réparer, compresser, comparer deux PDF. Contrôle qualité automatique de chaque fichier produit ; un fichier en échec n'est jamais proposé. Moteur commun à tous les modules : src/lib/pdf-engine.",
   },
   {
     slug: "studio",

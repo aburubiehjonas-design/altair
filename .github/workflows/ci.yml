@@ -120,6 +120,31 @@ jobs:
       - run: pnpm exec vitest --merge-reports=.vitest-reports --coverage
       - run: node scripts/coverage-floor.mjs coverage/coverage-summary.json
 
+  # ALTAÏR PDF (v0.664) : chaque outil testé sur les vrais moteurs (qpdf, Poppler, Ghostscript, Tesseract), corpus
+  # synthétique (tests/pdf-engine/corpus.ts, aucun vrai document). Pas de base de données : tâche courte à part.
+  moteur-pdf:
+    name: moteur PDF
+    needs: deja-teste
+    if: ${{ !cancelled() && needs.deja-teste.outputs.ok != 'true' }}
+    runs-on: ubuntu-latest
+    # Même système et mêmes versions de qpdf, Poppler, Ghostscript et Tesseract que l'image du serveur (Dockerfile, étape app) :
+    # le runner Ubuntu porte d'autres versions (qpdf 12) que la production (Debian bookworm, qpdf 11).
+    container: node:24-bookworm-slim@sha256:115c0283a4266dd3efe6c0cd3841738842d8fd66fb8b4fd2eebbaee2ff7d27b8
+    timeout-minutes: 15
+    env:
+      ALTAIR_ENV: test
+    steps:
+      - name: Moteurs PDF (mêmes paquets que l'image du serveur)
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends ca-certificates git tesseract-ocr tesseract-ocr-fra tesseract-ocr-eng poppler-utils qpdf ghostscript util-linux fonts-liberation fonts-dejavu-core \
+            libreoffice-writer-nogui libreoffice-calc-nogui libreoffice-impress-nogui libreoffice-draw-nogui
+          soffice --version; qpdf --version | head -1; gs --version; tesseract --version | head -1; pdftoppm -v 2>&1 | head -1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm test:pdf
+
   # Typage, règles de code, construction (cache Next.js) et dépendances de production sans faille connue.
   checks:
     needs: deja-teste
@@ -166,16 +191,16 @@ jobs:
   # Depuis la v0.610.2, verify attend aussi les parcours e2e : un seul contrôle « verify » vert = TOUT est vert (contrôle
   # requis par la protection de main, fusion automatique possible). Sur main, vert aussi quand le même code a déjà tout passé sur sa branche (job « déjà testé ? »).
   verify:
-    needs: [deja-teste, tests, checks, coverage, e2e-parcours]
+    needs: [deja-teste, tests, checks, coverage, e2e-parcours, moteur-pdf]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
       - name: Résultat
         run: |
-          echo "tests: ${{ needs.tests.result }} · checks: ${{ needs.checks.result }} · couverture: ${{ needs.coverage.result }} · e2e: ${{ needs.e2e-parcours.result }} · déjà testé: ${{ needs.deja-teste.outputs.ok }}"
+          echo "tests: ${{ needs.tests.result }} · checks: ${{ needs.checks.result }} · couverture: ${{ needs.coverage.result }} · e2e: ${{ needs.e2e-parcours.result }} · moteur PDF: ${{ needs.moteur-pdf.result }} · déjà testé: ${{ needs.deja-teste.outputs.ok }}"
           if [ "${{ needs.deja-teste.result }}" = success ] && [ "${{ needs.deja-teste.outputs.ok }}" = true ]; then exit 0; fi
-          test "${{ needs.tests.result }}" = success && test "${{ needs.checks.result }}" = success && test "${{ needs.coverage.result }}" = success && test "${{ needs.e2e-parcours.result }}" = success
+          test "${{ needs.tests.result }}" = success && test "${{ needs.checks.result }}" = success && test "${{ needs.coverage.result }}" = success && test "${{ needs.e2e-parcours.result }}" = success && test "${{ needs.moteur-pdf.result }}" = success
 
   # Parcours de bout en bout (tests/e2e/smoke.mjs, un fichier par module dans tests/e2e/parcours/, tableau par module dans le résumé) sur l'application construite, base neuve et organisation de démonstration.
   # Bloquant depuis la v0.415 (TECH-002, ADR-280) : les images, donc la mise en ligne, attendent aussi ce job.
@@ -341,11 +366,15 @@ jobs:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
+      # Semaine ISO (audit cyber CX-03) : la couche des paquets du système est refaite chaque semaine (correctifs).
+      - id: semaine
+        run: echo "v=$(date -u +%G-%V)" >> "$GITHUB_OUTPUT"
       - id: app_build
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: .
           target: app
+          build-args: APT_SEMAINE=${{ steps.semaine.outputs.v }}
           push: true
           tags: ${{ steps.names.outputs.app }}
           cache-from: type=gha

@@ -61,17 +61,38 @@ const RANGE: Record<Exclude<ClientMetric, "error">, [number, number]> = {
   CLS: [0, 10],
 };
 
-/** Petite limite par adresse : 120 mesures par minute au plus (le reste est ignoré sans erreur). */
+/**
+ * Limites (audit cyber du 20/12/2026, CX-01) : 120 mesures par minute et par adresse, et 20 000 par heure pour tout le
+ * serveur, adresses confondues. Sans plafond global, des milliers d'adresses (ou un vidage de la table des adresses)
+ * remplissaient la base sans compte : 120 lignes par minute et par adresse, gardées 30 jours. Le reste est ignoré sans erreur.
+ */
+export const CLIENT_MEASURE_PER_IP_MINUTE = 120;
+export const CLIENT_MEASURE_GLOBAL_HOUR = 20_000;
 const perIp = new Map<string, { at: number; n: number }>();
+const global = { at: 0, n: 0 };
 function allowed(ip: string | null, n: number, now: number): number {
+  if (now - global.at >= 3_600_000) {
+    global.at = now;
+    global.n = 0;
+  }
+  // Table des adresses pleine : on repart de zéro, mais le plafond global, lui, n'est jamais remis à zéro avant l'heure.
+  if (perIp.size > 5000) perIp.clear();
   const k = ip ?? "?";
   const cur = perIp.get(k);
   const w = cur && now - cur.at < 60_000 ? cur : { at: now, n: 0 };
-  const room = Math.max(0, 120 - w.n);
-  w.n += Math.min(room, n);
+  const room = Math.max(0, Math.min(CLIENT_MEASURE_PER_IP_MINUTE - w.n, CLIENT_MEASURE_GLOBAL_HOUR - global.n));
+  const taken = Math.min(room, n);
+  w.n += taken;
+  global.n += taken;
   perIp.set(k, w);
-  if (perIp.size > 5000) perIp.clear();
   return room;
+}
+
+/** Pour les tests : remet les compteurs à zéro. */
+export function resetClientMeasureLimits() {
+  perIp.clear();
+  global.at = 0;
+  global.n = 0;
 }
 
 /** Range un envoi d'écran (au plus 30 mesures). Rend le nombre de mesures gardées. */

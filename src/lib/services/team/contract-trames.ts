@@ -34,11 +34,19 @@ function docxFiles(files: { name: string; bytes: Uint8Array }[]): { name: string
       if (f.bytes.length > MAX_ZIP) throw new TrameError("Archive trop lourde (5 Mo au plus).");
       let entries: Record<string, Uint8Array>;
       try {
+        // Audit cyber du 20/12/2026 (CX-06) : total décompressé plafonné, comme l'envoi direct de fichiers Word.
+        let total = 0;
         entries = unzipSync(f.bytes, {
-          filter: (e) =>
-            /\.docx$/i.test(e.name) && !/(^|\/)(~\$|\.|__MACOSX)/.test(e.name) && e.originalSize <= MAX_DOCX,
+          filter: (e) => {
+            if (!(/\.docx$/i.test(e.name) && !/(^|\/)(~\$|\.|__MACOSX)/.test(e.name) && e.originalSize <= MAX_DOCX))
+              return false;
+            total += e.originalSize;
+            if (total > 40_000_000) throw new TrameError("Archive trop lourde une fois ouverte (40 Mo au plus).");
+            return true;
+          },
         });
-      } catch {
+      } catch (e) {
+        if (e instanceof TrameError) throw e;
         throw new TrameError(`Archive illisible : ${f.name}.`);
       }
       for (const [name, bytes] of Object.entries(entries)) out.push({ name: name.split("/").pop()!, bytes });
