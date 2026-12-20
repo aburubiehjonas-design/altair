@@ -45,16 +45,17 @@ export function ScopeFilter({
     <form
       method="get"
       action={action}
-      className="flex flex-wrap items-end gap-2"
+      className="grid grid-cols-2 items-end gap-2 sm:flex sm:flex-wrap"
       aria-label="Filtrer la période et l'établissement"
     >
       <SubmitOnChange />
       {hidden && Object.entries(hidden).map(([k, v]) => <input key={k} type="hidden" name={k} value={v} />)}
-      <div>
+      {/* Téléphone (v0.676) : l'établissement sur toute la largeur, « Du » et « Au » côte à côte. */}
+      <div className="col-span-2 sm:col-auto">
         <label htmlFor="f-e" className="mb-1 block text-xs text-muted">
           Établissement
         </label>
-        <Select id="f-e" name="e" defaultValue={selected} className="h-9 min-w-48 text-meta">
+        <Select id="f-e" name="e" defaultValue={selected} className="h-9 w-full text-meta sm:w-auto sm:min-w-48">
           {allowAll && establishments.length > 1 && <option value="all">Tous les établissements (groupe)</option>}
           {establishments.map((e) => (
             <option key={e.id} value={e.id}>
@@ -67,16 +68,16 @@ export function ScopeFilter({
         <label htmlFor="f-from" className="mb-1 block text-xs text-muted">
           Du
         </label>
-        <Input id="f-from" type="date" name="from" defaultValue={from} className="h-9 text-meta" required />
+        <Input id="f-from" type="date" name="from" defaultValue={from} className="h-9 w-full text-meta" required />
       </div>
       <div>
         <label htmlFor="f-to" className="mb-1 block text-xs text-muted">
           Au
         </label>
-        <Input id="f-to" type="date" name="to" defaultValue={to} className="h-9 text-meta" required />
+        <Input id="f-to" type="date" name="to" defaultValue={to} className="h-9 w-full text-meta" required />
       </div>
       {compare && (
-        <div>
+        <div className="col-span-2 sm:col-auto">
           <label htmlFor="f-cmp" className="mb-1 block text-xs text-muted">
             Comparer avec
           </label>
@@ -92,7 +93,7 @@ export function ScopeFilter({
       <button type="submit" className={buttonClass("secondary", "sm") + " h-9"}>
         Appliquer
       </button>
-      <div className="flex basis-full flex-wrap items-center gap-1.5" data-period-chips>
+      <div className="col-span-2 flex basis-full flex-wrap items-center gap-1.5" data-period-chips>
         {periodChips(todayParis()).map((c) => {
           const on = c.from === from && c.to === to;
           return (

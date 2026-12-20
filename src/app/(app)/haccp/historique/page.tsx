@@ -57,19 +57,23 @@ export default async function HaccpHistoryPage({
           <Alert tone="warning" title={scope.error} />
         </div>
       )}
-      <nav aria-label="Module" className="mb-4 flex flex-wrap gap-2">
+      {/* Téléphone (v0.676) : les 7 registres sur une ligne qui défile, au lieu de 4 lignes de pastilles. */}
+      <nav
+        aria-label="Module"
+        className="-mx-4 mb-4 flex gap-2 overflow-x-auto px-4 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:px-0"
+      >
         {HISTORY_MODULES.map((x) => (
           <Link
             key={x.code}
             href={`/haccp/historique?${new URLSearchParams({ ...base, m: x.code })}`}
             aria-current={x.code === m ? "page" : undefined}
-            className={`inline-flex min-h-10 items-center rounded-full border px-4 text-sm font-medium ${x.code === m ? "border-accent bg-accent-soft text-fg" : "border-border text-muted hover:border-accent"}`}
+            className={`inline-flex min-h-10 shrink-0 items-center whitespace-nowrap rounded-full border px-4 text-sm font-medium ${x.code === m ? "border-accent bg-accent-soft text-fg" : "border-border text-muted hover:border-accent"}`}
           >
             {x.label}
           </Link>
         ))}
       </nav>
-      <form method="get" action="/haccp/historique" className="mb-4 flex flex-wrap items-end gap-2">
+      <form method="get" action="/haccp/historique" className="mb-4 flex items-end gap-2">
         <input type="hidden" name="e" value={scope.selection} />
         <input type="hidden" name="from" value={scope.period.from} />
         <input type="hidden" name="to" value={scope.period.to} />
@@ -93,22 +97,24 @@ export default async function HaccpHistoryPage({
         >
           Rechercher
         </button>
-        <a
-          href={`/haccp/historique/export?${new URLSearchParams({ ...base, m, ...(q ? { q } : {}) })}`}
-          className="inline-flex h-10 items-center gap-2 rounded-btn border border-border px-3 text-sm hover:border-border-strong hover:bg-surface-2 bg-surface shadow-xs font-semibold text-fg"
-        >
-          <Download className="h-4 w-4" aria-hidden />
-          Export Excel
-        </a>
       </form>
       <Card>
-        <p className="mb-3 text-xs text-muted">
-          {mod.label} · {pluriel(active.length, "enregistrement")}
-          {active.some((r) => r.conform === false)
-            ? ` · ${active.filter((r) => r.conform === false).length} non conforme(s)`
-            : ""}
-          {rows.length > active.length ? ` · ${pluriel(rows.length - active.length, "annulé")}` : ""}
-        </p>
+        <div className="mb-3 flex items-center justify-between gap-3">
+          <p className="text-xs text-muted">
+            {mod.label} · {pluriel(active.length, "enregistrement")}
+            {active.some((r) => r.conform === false)
+              ? ` · ${active.filter((r) => r.conform === false).length} non conforme(s)`
+              : ""}
+            {rows.length > active.length ? ` · ${pluriel(rows.length - active.length, "annulé")}` : ""}
+          </p>
+          <a
+            href={`/haccp/historique/export?${new URLSearchParams({ ...base, m, ...(q ? { q } : {}) })}`}
+            className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-btn border border-border bg-surface px-3 text-meta font-semibold text-fg hover:border-border-strong hover:bg-surface-2"
+          >
+            <Download className="h-4 w-4" aria-hidden />
+            Export Excel
+          </a>
+        </div>
         {!rows.length ? (
           <EmptyState title="Aucun résultat">
             {q ? (
@@ -123,51 +129,82 @@ export default async function HaccpHistoryPage({
             )}
           </EmptyState>
         ) : (
-          <div className="overflow-x-auto">
-            <table className={tableClass}>
-              <thead>
-                <tr>
-                  <th>Date et heure</th>
-                  <th>Élément</th>
-                  <th>Valeur</th>
-                  <th>Conformité</th>
-                  <th>Fait par</th>
-                </tr>
-              </thead>
-              <tbody>
-                {shown.map((r) => (
-                  <tr key={r.id} className={r.cancelledAt ? "opacity-50" : undefined}>
-                    <td className="num whitespace-nowrap">
-                      {fmtDateTime(r.at)}
-                      {scope.establishments.length > 1 && <p className="text-xs text-muted">{r.establishmentName}</p>}
-                    </td>
-                    <td>
-                      {r.item}
-                      {r.detail && <p className="text-xs text-muted">{r.detail}</p>}
-                    </td>
-                    <td className="num">{r.value || "—"}</td>
-                    <td>
-                      {r.conform === null ? (
-                        <span className="text-xs text-muted">—</span>
-                      ) : r.conform ? (
-                        <Badge tone="success">Conforme</Badge>
-                      ) : (
-                        <Badge tone="danger">Non conforme</Badge>
-                      )}
-                      {r.action && <p className="mt-1 max-w-64 text-xs text-muted">Action : {r.action}</p>}
-                      {r.comment && <p className="mt-1 max-w-64 text-xs text-muted">{r.comment}</p>}
-                      {r.cancelledAt && (
-                        <p className="mt-1 text-xs">
-                          <Badge>annulé</Badge> {r.cancelReason}
-                        </p>
-                      )}
-                    </td>
-                    <td className="text-xs">{r.by}</td>
+          <>
+            {/* Téléphone (v0.676) : une ligne par enregistrement au lieu d'un tableau où chaque nom passe sur 4 lignes. */}
+            <ul className="divide-y divide-border sm:hidden" data-history-list>
+              {shown.map((r) => (
+                <li key={r.id} className={`py-3 ${r.cancelledAt ? "opacity-50" : ""}`}>
+                  <div className="flex items-baseline justify-between gap-3">
+                    <p className="min-w-0 font-medium text-fg">{r.item}</p>
+                    <p className="num shrink-0 font-semibold text-fg">{r.value || "—"}</p>
+                  </div>
+                  {r.detail && <p className="text-xs text-muted">{r.detail}</p>}
+                  <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted">
+                    <span className="num">{fmtDateTime(r.at)}</span>
+                    {scope.establishments.length > 1 && <span>· {r.establishmentName}</span>}
+                    {r.by && <span>· {r.by}</span>}
+                    {r.conform === null ? null : r.conform ? (
+                      <Badge tone="success">Conforme</Badge>
+                    ) : (
+                      <Badge tone="danger">Non conforme</Badge>
+                    )}
+                  </p>
+                  {r.action && <p className="mt-1 text-xs text-muted">Action : {r.action}</p>}
+                  {r.comment && <p className="mt-1 text-xs text-muted">{r.comment}</p>}
+                  {r.cancelledAt && (
+                    <p className="mt-1 text-xs">
+                      <Badge>annulé</Badge> {r.cancelReason}
+                    </p>
+                  )}
+                </li>
+              ))}
+            </ul>
+            <div className="hidden overflow-x-auto sm:block">
+              <table className={tableClass}>
+                <thead>
+                  <tr>
+                    <th>Date et heure</th>
+                    <th>Élément</th>
+                    <th>Valeur</th>
+                    <th>Conformité</th>
+                    <th>Fait par</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                </thead>
+                <tbody>
+                  {shown.map((r) => (
+                    <tr key={r.id} className={r.cancelledAt ? "opacity-50" : undefined}>
+                      <td className="num whitespace-nowrap">
+                        {fmtDateTime(r.at)}
+                        {scope.establishments.length > 1 && <p className="text-xs text-muted">{r.establishmentName}</p>}
+                      </td>
+                      <td>
+                        {r.item}
+                        {r.detail && <p className="text-xs text-muted">{r.detail}</p>}
+                      </td>
+                      <td className="num">{r.value || "—"}</td>
+                      <td>
+                        {r.conform === null ? (
+                          <span className="text-xs text-muted">—</span>
+                        ) : r.conform ? (
+                          <Badge tone="success">Conforme</Badge>
+                        ) : (
+                          <Badge tone="danger">Non conforme</Badge>
+                        )}
+                        {r.action && <p className="mt-1 max-w-64 text-xs text-muted">Action : {r.action}</p>}
+                        {r.comment && <p className="mt-1 max-w-64 text-xs text-muted">{r.comment}</p>}
+                        {r.cancelledAt && (
+                          <p className="mt-1 text-xs">
+                            <Badge>annulé</Badge> {r.cancelReason}
+                          </p>
+                        )}
+                      </td>
+                      <td className="text-xs">{r.by}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </>
         )}
         <Pager
           className="mt-4"
