@@ -22,7 +22,8 @@ export type RhTab =
   | "masse"
   | "objectifs"
   | "entretiens"
-  | "transports";
+  | "transports"
+  | "trames";
 const TABS: {
   key: RhTab;
   href: string;
@@ -47,14 +48,16 @@ const TABS: {
   { key: "absences", href: "/rh/absences", label: "Absences" },
   { key: "masse", href: "/rh/masse-salariale", label: "Masse salariale", payroll: true },
   { key: "objectifs", href: "/rh/objectifs", label: "Objectifs" },
+  { key: "trames", href: "/rh/trames", label: "Trames de contrat" },
 ];
 
-/** Les 5 groupes d'onglets (v0.431, audit R-04). */
+/** Les groupes d'onglets (v0.431, audit R-04 ; « Contrats » v0.661, trames de l'établissement). */
 const GROUPS: { key: string; label: string; keys: RhTab[] }[] = [
   { key: "faire", label: "À faire", keys: ["surveiller"] },
   { key: "mois", label: "Fin de mois", keys: ["fin", "transports", "presence", "bulletins", "acomptes"] },
   { key: "conges", label: "Congés et absences", keys: ["conges", "absences", "bande"] },
   { key: "controle", label: "Contrôle", keys: ["controle", "affichages", "duerp"] },
+  { key: "contrats", label: "Contrats", keys: ["trames"] },
   { key: "masse", label: "Masse salariale", keys: ["masse", "objectifs"] },
 ];
 
