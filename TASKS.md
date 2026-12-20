@@ -2,7 +2,8 @@
 
 ## V2 · Préparation du restaurant pilote
 
-- [x] v0.689 Plus d'erreur dans les onglets ouverts pendant une mise en ligne (demande de Jonas du 20/12) : clé des actions serveur stable (ADR-373), rechargement automatique unique sinon (restes K-691).
+- [x] Site sans gratuité ni prix (v0.689, demande de Jonas du 20/12) : textes, FAQ, SEO, stores, CGU § 4 ; contact aburubiehaltair@gmail.com.
+- [x] v0.692 Plus d'erreur dans les onglets ouverts pendant une mise en ligne (demande de Jonas du 20/12) : clé des actions serveur stable (ADR-373), rechargement automatique unique sinon (restes K-691).
 - [x] Site vitrine ultra-rapide (v0.686) : CSS propre au site (PERF-20, ADR-372), catalogue hors du JavaScript, recalculs de style réduits, 56 captures identiques au pixel (restes K-689).
 - [x] v0.685 Inscription confirmée par e-mail (demande de Jonas du 20/12, annule ADR-212) : compte en attente, lien par la boîte ALTAIR, connexion refusée avant confirmation, connexion directe après le lien (restes K-688). Attend la validation de Jonas.
 - [x] Audit complet des bugs du 20/12 (v0.677) : 3 568 pages, 1 214 envois de formulaires, 7 485 adresses piégées, cloisonnement gérant ; refus en erreur 500, dates UTC, dates impossibles, montants mal saisis corrigés ; robots dans `scripts/audit-bugs/` (restes K-686).
