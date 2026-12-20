@@ -7,6 +7,7 @@ import {
   itemsText,
   pdfLibCanLoad,
   readPdfSandboxed,
+  readPdfsSandboxed,
 } from "@/lib/files/pdf-sandbox";
 
 /** PDF d'une page dont le flux de contenu se décompresse en `size` octets d'espaces (bombe de décompression). */
@@ -66,6 +67,19 @@ describe("lecture des PDF dans un processus borné (audit cyber 20/12, CX-08)", 
     await expect(readPdfSandboxed(bomb, { merged: true })).rejects.toBeInstanceOf(PdfSandboxError);
     expect(Date.now() - t).toBeLessThan(45_000);
     expect(process.memoryUsage().rss - before).toBeLessThan(300_000_000);
+  }, 60_000);
+
+  it("plusieurs PDF d'un coup : la bombe au milieu est illisible, les autres sont lus", async () => {
+    const one = async (t: string) => {
+      const d = await PDFDocument.create();
+      d.addPage().drawText(t, { x: 50, y: 700, font: await d.embedFont(StandardFonts.Helvetica) });
+      return d.save();
+    };
+    const r = await readPdfsSandboxed(
+      [await one("Premier"), new TextEncoder().encode("abîmé"), bombPdf(1_500_000_000), await one("Dernier")],
+      { merged: true },
+    );
+    expect(r.map((x) => x?.merged ?? null)).toEqual(["Premier", null, null, "Dernier"]);
   }, 60_000);
 
   it("un fichier qui n'est pas un PDF est refusé", async () => {

@@ -50,38 +50,51 @@ export type PdfSandboxOptions = {
   maxPages?: number;
 };
 
-// Code du processus enfant : lit le PDF sur l'entrée standard, écrit un JSON sur la sortie standard.
+// Code du processus enfant : lit des PDF sur l'entrée standard (4 octets de longueur puis le fichier, l'un après l'autre),
+// écrit une ligne JSON par PDF sur la sortie standard. Un PDF abîmé donne {"i":n,"err":1} ; un PDF qui dépasse les plafonds
+// tue le processus, et le parent relance la suite dans un nouveau processus.
 const CHILD = `
 const opts = JSON.parse(process.argv[1]);
 const chunks = [];
 for await (const c of process.stdin) chunks.push(c);
-const bytes = new Uint8Array(Buffer.concat(chunks));
+const all = Buffer.concat(chunks);
 const { getDocumentProxy, extractText } = await import("unpdf");
-const pdf = await getDocumentProxy(bytes);
-const out = { numPages: pdf.numPages };
-if (opts.attachments) {
-  out.attachments = [];
-  const att = await pdf.getAttachments().catch(() => null);
-  for (const a of Object.values(att ?? {})) {
-    if (!a || !a.content || !/\\.xml$/i.test(a.filename ?? "") || a.content.length > opts.maxAttachment) continue;
-    out.attachments.push({ filename: a.filename, content: Buffer.from(a.content).toString("base64") });
+async function readOne(bytes) {
+  const pdf = await getDocumentProxy(bytes);
+  const out = { numPages: pdf.numPages };
+  if (opts.attachments) {
+    out.attachments = [];
+    const att = await pdf.getAttachments().catch(() => null);
+    for (const a of Object.values(att ?? {})) {
+      if (!a || !a.content || !/\\.xml$/i.test(a.filename ?? "") || a.content.length > opts.maxAttachment) continue;
+      out.attachments.push({ filename: a.filename, content: Buffer.from(a.content).toString("base64") });
+    }
   }
-}
-if (opts.items) {
-  out.items = [];
-  for (let p = 1; p <= Math.min(pdf.numPages, opts.maxPages); p++) {
-    const c = await (await pdf.getPage(p)).getTextContent();
-    out.items.push(c.items.map((i) => ({
-      str: i.str ?? "", x: Math.round(i.transform?.[4] ?? 0), y: Math.round(i.transform?.[5] ?? 0), hasEOL: !!i.hasEOL,
-    })));
+  if (opts.items) {
+    out.items = [];
+    for (let p = 1; p <= Math.min(pdf.numPages, opts.maxPages); p++) {
+      const c = await (await pdf.getPage(p)).getTextContent();
+      out.items.push(c.items.map((i) => ({
+        str: i.str ?? "", x: Math.round(i.transform?.[4] ?? 0), y: Math.round(i.transform?.[5] ?? 0), hasEOL: !!i.hasEOL,
+      })));
+    }
   }
+  if (opts.merged) out.merged = String((await extractText(pdf, { mergePages: true })).text);
+  if (opts.pages) {
+    const t = (await extractText(pdf, { mergePages: false })).text;
+    out.pages = Array.isArray(t) ? t.map(String) : [String(t)];
+  }
+  await pdf.destroy().catch(() => {});
+  return out;
 }
-if (opts.merged) out.merged = String((await extractText(pdf, { mergePages: true })).text);
-if (opts.pages) {
-  const t = (await extractText(pdf, { mergePages: false })).text;
-  out.pages = Array.isArray(t) ? t.map(String) : [String(t)];
+for (let off = 0, i = 0; off + 4 <= all.length; i++) {
+  const n = all.readUInt32BE(off);
+  const bytes = new Uint8Array(all.subarray(off + 4, off + 4 + n));
+  off += 4 + n;
+  let line;
+  try { line = JSON.stringify({ i, ok: await readOne(bytes) }); } catch { line = JSON.stringify({ i, err: 1 }); }
+  process.stdout.write(line + "\\n");
 }
-process.stdout.write(JSON.stringify(out));
 process.exit(0);
 `;
 
@@ -101,10 +114,8 @@ function limit(): Promise<number | null> {
   memoryLimit ??= (async () => {
     if (!PRLIMIT) return null;
     for (const as of PDF_SANDBOX_MEMORY_STEPS) {
-      const ok = await run(new Uint8Array(PROBE_PDF), { ...DEFAULTS, items: true, maxPages: 1 }, as).then(
-        (r) => r.includes("ALTAIR"),
-        () => false,
-      );
+      const [r] = await runBatch([new Uint8Array(PROBE_PDF)], { ...DEFAULTS, items: true, maxPages: 1 }, as);
+      const ok = JSON.stringify(r ?? null).includes("ALTAIR");
       if (ok) return as;
     }
     return null;
@@ -136,7 +147,23 @@ async function slot(): Promise<() => void> {
   };
 }
 
-function run(bytes: Uint8Array, opts: Required<PdfSandboxOptions>, as: number | null): Promise<string> {
+type Raw = {
+  numPages?: unknown;
+  merged?: unknown;
+  pages?: unknown;
+  items?: unknown;
+  attachments?: { filename?: unknown; content?: unknown }[];
+};
+
+/**
+ * Un processus enfant pour une suite de PDF. Rend un résultat par PDF lu (null = illisible) ; s'arrête au premier PDF
+ * qui fait tomber le processus (plafond de mémoire ou de temps) et rend alors les résultats obtenus jusque-là.
+ */
+function runChild(
+  files: readonly Uint8Array[],
+  opts: Required<PdfSandboxOptions>,
+  as: number | null,
+): Promise<{ results: (Raw | null)[]; crashed: boolean }> {
   const node = process.execPath;
   // --disable-wasm-trap-handler : pdf.js charge du WebAssembly, qui sinon réserve des Go d'adresses et bute sur le plafond.
   const nodeArgs = [
@@ -147,68 +174,69 @@ function run(bytes: Uint8Array, opts: Required<PdfSandboxOptions>, as: number | 
     CHILD,
     JSON.stringify({ ...opts, maxAttachment: MAX_ATTACHMENT_BYTES }),
   ];
+  const cpu = PDF_SANDBOX_CPU_SECONDS + files.length;
   const [cmd, args] =
-    PRLIMIT && as
-      ? [PRLIMIT, [`--as=${as}`, `--cpu=${PDF_SANDBOX_CPU_SECONDS}`, "--", node, ...nodeArgs]]
-      : [node, nodeArgs];
-  return new Promise((resolve, reject) => {
+    PRLIMIT && as ? [PRLIMIT, [`--as=${as}`, `--cpu=${cpu}`, "--", node, ...nodeArgs]] : [node, nodeArgs];
+  return new Promise((resolve) => {
     // cwd du serveur : là où node_modules/unpdf est installé (/app dans l'image). Aucune variable héritée (pas de secret).
     const child = spawn(cmd, args, {
       cwd: process.cwd(),
       env: { PATH: process.env.PATH ?? "/usr/bin:/bin", NODE_ENV: "production" },
       stdio: ["pipe", "pipe", "ignore"],
     });
-    const out: Buffer[] = [];
+    const results: (Raw | null)[] = [];
+    let buf = "";
     let size = 0;
-    const timer = setTimeout(() => child.kill("SIGKILL"), PDF_SANDBOX_TIMEOUT_MS);
-    child.stdout.on("data", (c: Buffer) => {
+    const timer = setTimeout(() => child.kill("SIGKILL"), PDF_SANDBOX_TIMEOUT_MS + files.length * 1_000);
+    child.stdout.setEncoding("utf8");
+    child.stdout.on("data", (c: string) => {
       size += c.length;
-      if (size > 50_000_000) child.kill("SIGKILL");
-      else out.push(c);
+      if (size > 50_000_000 * Math.max(1, files.length)) return void child.kill("SIGKILL");
+      buf += c;
+      for (let nl = buf.indexOf("\n"); nl >= 0; nl = buf.indexOf("\n")) {
+        const line = buf.slice(0, nl);
+        buf = buf.slice(nl + 1);
+        try {
+          const j = JSON.parse(line) as { ok?: Raw };
+          results.push(j.ok ?? null);
+        } catch {
+          results.push(null);
+        }
+      }
     });
-    child.on("error", (e) => {
+    const done = (crashed: boolean) => {
       clearTimeout(timer);
-      reject(new PdfSandboxError(`Lecture du PDF impossible (${e.message}).`));
-    });
-    child.on("close", (code) => {
-      clearTimeout(timer);
-      if (code === 0) resolve(Buffer.concat(out).toString("utf8"));
-      else reject(new PdfSandboxError("PDF illisible ou trop lourd à lire."));
-    });
+      resolve({ results, crashed: crashed || results.length < files.length });
+    };
+    child.on("error", () => done(true));
+    child.on("close", (code) => done(code !== 0));
     child.stdin.on("error", () => {});
-    child.stdin.end(Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength));
+    for (const f of files) {
+      const len = Buffer.alloc(4);
+      len.writeUInt32BE(f.byteLength);
+      child.stdin.write(len);
+      child.stdin.write(Buffer.from(f.buffer, f.byteOffset, f.byteLength));
+    }
+    child.stdin.end();
   });
 }
 
-/** Lit un PDF dans le processus borné. Lève PdfSandboxError si le PDF est illisible, trop lourd ou trop long à lire. */
-export async function readPdfSandboxed(bytes: Uint8Array, options: PdfSandboxOptions = {}): Promise<PdfSandboxRead> {
-  const as = await limit();
-  const opts: Required<PdfSandboxOptions> = {
-    merged: !!options.merged,
-    pages: !!options.pages,
-    items: !!options.items,
-    attachments: !!options.attachments,
-    maxPages: Math.max(1, Math.min(options.maxPages ?? 20, 200)),
-  };
-  const release = await slot();
-  let raw: string;
-  try {
-    raw = await run(bytes, opts, as);
-  } finally {
-    release();
+/** Tous les PDF, en relançant un processus neuf après celui qui a fait tomber le précédent (marqué illisible). */
+async function runBatch(
+  files: readonly Uint8Array[],
+  opts: Required<PdfSandboxOptions>,
+  as: number | null,
+): Promise<(Raw | null)[]> {
+  const out: (Raw | null)[] = [];
+  while (out.length < files.length) {
+    const { results, crashed } = await runChild(files.slice(out.length), opts, as);
+    out.push(...results);
+    if (crashed && out.length < files.length) out.push(null);
   }
-  let j: {
-    numPages?: unknown;
-    merged?: unknown;
-    pages?: unknown;
-    items?: unknown;
-    attachments?: { filename?: unknown; content?: unknown }[];
-  };
-  try {
-    j = JSON.parse(raw);
-  } catch {
-    throw new PdfSandboxError("PDF illisible.");
-  }
+  return out;
+}
+
+function shape(j: Raw, opts: Required<PdfSandboxOptions>): PdfSandboxRead {
   return {
     numPages: typeof j.numPages === "number" ? j.numPages : 0,
     ...(opts.merged ? { merged: String(j.merged ?? "") } : {}),
@@ -223,6 +251,40 @@ export async function readPdfSandboxed(bytes: Uint8Array, options: PdfSandboxOpt
         }
       : {}),
   };
+}
+
+const fullOptions = (o: PdfSandboxOptions): Required<PdfSandboxOptions> => ({
+  merged: !!o.merged,
+  pages: !!o.pages,
+  items: !!o.items,
+  attachments: !!o.attachments,
+  maxPages: Math.max(1, Math.min(o.maxPages ?? 20, 200)),
+});
+
+/**
+ * Lit plusieurs PDF dans des processus bornés (un seul processus pour tous tant qu'aucun ne le fait tomber).
+ * null pour chaque PDF illisible, trop lourd ou trop long à lire. Ne lève que si le serveur est saturé de lectures.
+ */
+export async function readPdfsSandboxed(
+  files: readonly Uint8Array[],
+  options: PdfSandboxOptions = {},
+): Promise<(PdfSandboxRead | null)[]> {
+  if (!files.length) return [];
+  const as = await limit();
+  const opts = fullOptions(options);
+  const release = await slot();
+  try {
+    return (await runBatch(files, opts, as)).map((r) => (r ? shape(r, opts) : null));
+  } finally {
+    release();
+  }
+}
+
+/** Lit un PDF dans le processus borné. Lève PdfSandboxError si le PDF est illisible, trop lourd ou trop long à lire. */
+export async function readPdfSandboxed(bytes: Uint8Array, options: PdfSandboxOptions = {}): Promise<PdfSandboxRead> {
+  const [r] = await readPdfsSandboxed([bytes], options);
+  if (!r) throw new PdfSandboxError("PDF illisible ou trop lourd à lire.");
+  return r;
 }
 
 /** Texte d'une liste d'éléments : une ligne par élément marqué fin de ligne, une ligne vide entre deux pages. */
