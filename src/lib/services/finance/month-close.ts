@@ -546,3 +546,79 @@ export async function monthAlreadySent(
     .limit(1);
   return !!row;
 }
+
+/**
+ * Suivi après l'envoi à la comptable (audit RH du 20/12, lot 3) : rien à saisir, tout vient de ce qu'ALTAIR sait déjà.
+ * - envoyé : dernière version marquée « envoyée » ;
+ * - ouvert par la comptable : premier téléchargement du fichier du mois par un membre au rôle Comptable, après l'envoi ;
+ * - bulletins : bulletins de paie du mois rangés dans le dossier des salariés de la version envoyée ;
+ * - verrouillé : mois verrouillé (RH › Fin de mois, ou clôture Finance).
+ */
+export async function monthFollowUp(ctx: AccessContext, establishmentId: string, month: string, dbx: DB = defaultDb) {
+  assertPayrollRead(ctx);
+  await requireEstablishment(ctx, establishmentId, dbx);
+  if (!MONTH_RE.test(month)) throw new MonthCloseError("Mois invalide.");
+  const C = schema.payrollMonthClosings;
+  const [last] = await dbx
+    .select({ version: C.version, sentAt: C.sentAt, snapshot: C.snapshot, by: schema.users.displayName })
+    .from(C)
+    .leftJoin(schema.users, eq(schema.users.id, C.sentBy))
+    .where(and(eq(C.organizationId, ctx.organizationId), eq(C.establishmentId, establishmentId), eq(C.month, month)))
+    .orderBy(desc(C.version))
+    .limit(1);
+  const P = schema.periodCloses;
+  const [lock] = await dbx
+    .select({ closedAt: P.closedAt })
+    .from(P)
+    .where(and(eq(P.organizationId, ctx.organizationId), eq(P.establishmentId, establishmentId), eq(P.month, month)));
+  if (!last) return { sent: null, opened: null, payslips: null, locked: lock ? { at: lock.closedAt } : null };
+  const F = schema.fileDownloads,
+    M = schema.memberships;
+  const [opened] = await dbx
+    .select({ at: F.createdAt, name: schema.users.displayName })
+    .from(F)
+    .innerJoin(M, and(eq(M.userId, F.userId), eq(M.organizationId, F.organizationId)))
+    .leftJoin(schema.users, eq(schema.users.id, F.userId))
+    .where(
+      and(
+        eq(F.organizationId, ctx.organizationId),
+        eq(M.role, "accountant"),
+        gte(F.createdAt, last.sentAt),
+        or(
+          eq(F.fileName, `altair-variables-paie-${month}.xlsx`),
+          eq(F.fileName, `altair-variables-paie-${month}-v${last.version}.xlsx`),
+        ),
+      ),
+    )
+    .orderBy(asc(F.createdAt))
+    .limit(1);
+  const people = (last.snapshot as VariableRow[]).map((r) => ({ id: r.employeeId, name: r.name }));
+  const E = schema.employeeFiles;
+  const filed = people.length
+    ? await dbx
+        .selectDistinct({ id: E.employeeId })
+        .from(E)
+        .where(
+          and(
+            eq(E.organizationId, ctx.organizationId),
+            eq(E.category, "bulletin"),
+            eq(E.period, month),
+            inArray(
+              E.employeeId,
+              people.map((p) => p.id),
+            ),
+          ),
+        )
+    : [];
+  const have = new Set(filed.map((f) => f.id));
+  return {
+    sent: { at: last.sentAt, version: last.version, by: last.by ?? "Utilisateur" },
+    opened: opened ? { at: opened.at, by: opened.name ?? "Comptable" } : null,
+    payslips: {
+      expected: people.length,
+      filed: people.filter((p) => have.has(p.id)).length,
+      missing: people.filter((p) => !have.has(p.id)).map((p) => p.name),
+    },
+    locked: lock ? { at: lock.closedAt } : null,
+  };
+}

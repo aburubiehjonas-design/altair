@@ -6,7 +6,17 @@ import { createShift, setAbsence, validateShift } from "@/lib/services/team/plan
 import { createDeduction } from "@/lib/services/team/payroll-deductions";
 import { createPayrollBonus } from "@/lib/services/team/payroll-bonuses";
 import { addTransport } from "@/lib/services/team/employee-file";
-import { closeMonth, closingSnapshot, monthCloseView, monthVariables } from "@/lib/services/finance/month-close";
+import {
+  closeMonth,
+  closingSnapshot,
+  monthCloseView,
+  monthFollowUp,
+  monthVariables,
+} from "@/lib/services/finance/month-close";
+import { uploadEmployeeFile } from "@/lib/services/team/employee-space";
+import { logGeneratedDownload } from "@/lib/services/core/file-downloads";
+import { lockRhMonth } from "@/lib/services/team/rh-lock";
+import { createUser } from "@/lib/services/core/auth";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { db, pool, schema } from "@/lib/db/pool";
 import { makeTenant, resetTestDatabase } from "./helpers";
@@ -181,6 +191,51 @@ describe("RH › Fin de mois", () => {
     await expect(closingSnapshot({ ...A.ctx, role: "manager" }, est, "2026-11", 1)).rejects.toThrow(
       PermissionDeniedError,
     );
+  });
+
+  it("suivi après l'envoi : envoyé, ouvert par la comptable, bulletins déposés, verrouillé (lot 3)", async () => {
+    const f0 = await monthFollowUp(A.ctx, est, "2026-11");
+    expect(f0.sent?.version).toBeGreaterThanOrEqual(1);
+    expect(f0.opened).toBeNull();
+    expect(f0.payslips!.filed).toBe(0);
+    expect(f0.payslips!.expected).toBeGreaterThan(0);
+    // La comptable (rôle Comptable, son propre compte) télécharge le fichier du mois.
+    const accId = await createUser({
+      email: "compta-suivi@test.local",
+      displayName: "Cabinet fictif",
+      password: "MotDePasseTest-123",
+    });
+    await db.insert(schema.memberships).values({ userId: accId, organizationId: A.org.id, role: "accountant" });
+    const acc = { userId: accId, organizationId: A.org.id, role: "accountant" as const, establishmentIds: null };
+    await logGeneratedDownload(acc, {
+      permission: "clock.view",
+      source: "data_export",
+      fileName: "altair-variables-paie-2026-11.xlsx",
+      disposition: "attachment",
+      bytes: new Uint8Array([1, 2, 3]),
+    });
+    // Un bulletin déposé pour le premier salarié de la version envoyée.
+    const first = (await monthFollowUp(A.ctx, est, "2026-11")).payslips!.missing[0]!;
+    const sent = (await closingSnapshot(A.ctx, est, "2026-11", f0.sent!.version)).snapshot as {
+      employeeId: string;
+      name: string;
+    }[];
+    const who = sent.find((r) => r.name === first)!.employeeId;
+    await uploadEmployeeFile(A.ctx, who, {
+      category: "bulletin",
+      period: "2026-11",
+      fileName: "bulletin.pdf",
+      bytes: new TextEncoder().encode("%PDF-1.4\n% bulletin fictif\n%%EOF"),
+    });
+    const f1 = await monthFollowUp(A.ctx, est, "2026-11");
+    expect(f1.opened?.by).toBe("Cabinet fictif");
+    expect(f1.payslips!.filed).toBe(1);
+    expect(f1.payslips!.missing).not.toContain(first);
+    expect(f1.locked).toBeNull();
+    await lockRhMonth(A.ctx, { establishmentId: est, month: "2026-11", today: "2026-12-20" });
+    expect((await monthFollowUp(A.ctx, est, "2026-11")).locked).not.toBeNull();
+    // Mois jamais envoyé : rien de suivi.
+    expect(await monthFollowUp(A.ctx, est, "2025-03")).toMatchObject({ sent: null, opened: null, payslips: null });
   });
 
   it("mois suivant : comparé à novembre tel qu'envoyé (lot 3, paie sans oubli)", async () => {
