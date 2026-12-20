@@ -1,0 +1,79 @@
+/**
+ * ALTAÏR PDF (Marketing, v0.645) : service du studio documentaire. Le moteur (`src/lib/pdf-engine`) est commun à tous les
+ * modules ; ce service ajoute les droits Marketing, le journal et le rangement dans Mes fichiers.
+ *
+ * Droits : `marketing.view` pour utiliser les outils (les fichiers traités sont ceux que l'utilisateur dépose lui-même),
+ * `marketing.manage` pour ranger un résultat dans Mes fichiers (établissement vérifié). Chaque traitement est journalisé
+ * (outil, nombre de fichiers, verdict du contrôle qualité), jamais le contenu, les noms de fichiers ni les mots de passe.
+ */
+import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
+import { db as defaultDb, type DB } from "@/lib/db/pool";
+import { PdfEngineError } from "@/lib/pdf-engine/exec";
+import { qcVerdict } from "@/lib/pdf-engine/qc";
+import { readResult } from "@/lib/pdf-engine/results";
+import { runPdfTool, type PdfToolResult } from "@/lib/pdf-engine/run";
+import { previewPages, type PagePreview } from "@/lib/pdf-engine/preview";
+import type { InputFile } from "@/lib/pdf-engine/prepare";
+import { writeAudit } from "@/lib/services/core/audit";
+import { addMarketingFile } from "./marketing-files";
+
+const owner = (ctx: AccessContext) => ({ organizationId: ctx.organizationId, userId: ctx.userId });
+
+export async function runStudioTool(
+  ctx: AccessContext,
+  tool: string,
+  inputs: InputFile[],
+  options: Record<string, string>,
+  dbx: DB = defaultDb,
+): Promise<PdfToolResult> {
+  assertPermission(ctx, "marketing.view");
+  const r = await runPdfTool(owner(ctx), tool, inputs, options);
+  await writeAudit(dbx, {
+    organizationId: ctx.organizationId,
+    userId: ctx.userId,
+    action: "pdf_studio.run",
+    entityType: "pdf_studio",
+    after: {
+      outil: tool,
+      fichiers: inputs.length,
+      produits: r.files.length,
+      refuses: r.rejected.length,
+      verdict: r.verdict,
+      moteurs: r.engines,
+      dureeMs: r.durationMs,
+    },
+  });
+  return r;
+}
+
+export async function previewStudioPages(ctx: AccessContext, input: InputFile): Promise<PagePreview> {
+  assertPermission(ctx, "marketing.view");
+  return previewPages(input);
+}
+
+/** Lit un fichier produit (téléchargement) : propriétaire seulement, contrôle qualité non en échec. */
+export async function readStudioResult(ctx: AccessContext, token: string, index: number) {
+  assertPermission(ctx, "marketing.view");
+  const f = await readResult(owner(ctx), token, index);
+  if (!f || qcVerdict(f.checks) === "echec") return null;
+  return f;
+}
+
+const KIND_OF_MIME = new Set(["application/pdf", "image/jpeg", "image/png", "image/webp"]);
+
+/** Range un fichier produit dans Mes fichiers (nouvelle entrée ; l'original déposé n'est jamais remplacé). */
+export async function saveStudioResult(
+  ctx: AccessContext,
+  input: { token: string; index: number; establishmentId: string; kind: string },
+  dbx: DB = defaultDb,
+): Promise<string> {
+  assertPermission(ctx, "marketing.manage");
+  const f = await readStudioResult(ctx, input.token, input.index);
+  if (!f) throw new PdfEngineError("Fichier expiré (30 minutes) : relancez le traitement.");
+  if (!KIND_OF_MIME.has(f.mime)) throw new PdfEngineError("Mes fichiers range les PDF et les images JPG, PNG ou WebP.");
+  return addMarketingFile(
+    ctx,
+    { establishmentId: input.establishmentId, kind: input.kind, fileName: f.name, bytes: new Uint8Array(f.data) },
+    dbx,
+  );
+}

@@ -14,6 +14,7 @@
     "lint": "eslint . --max-warnings 0",
     "test": "vitest run",
     "test:touche": "vitest run --changed origin/main",
+    "test:pdf": "vitest run --config vitest.pdf.config.mts",
     "prep": "bash scripts/prep-dev.sh",
     "renumeroter": "node scripts/renumeroter.mjs",
     "test:unit": "vitest run tests/unit",

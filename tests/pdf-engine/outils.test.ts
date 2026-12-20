@@ -1,0 +1,325 @@
+/**
+ * ALTAÏR PDF (v0.645) : un test par outil, sur un corpus synthétique (tests/pdf-engine/corpus.ts, aucun vrai document).
+ * Les moteurs (qpdf, Poppler, Ghostscript, Tesseract) sont de vrais programmes : ces tests tournent dans la tâche CI
+ * « moteur PDF » qui les installe (`pnpm test:pdf`), pas dans les 5 morceaux de tests habituels.
+ * Chaque test vérifie le fichier rendu lui-même (pages, texte, chiffrement), pas seulement le verdict du contrôle.
+ */
+import { execFileSync } from "node:child_process";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { PDFDocument } from "pdf-lib";
+import { beforeAll, describe, expect, it } from "vitest";
+import { TOOLS } from "@/lib/pdf-engine/catalog";
+import { readResult } from "@/lib/pdf-engine/results";
+import { runPdfTool, type PdfToolResult } from "@/lib/pdf-engine/run";
+import { TOOL_RUNNERS } from "@/lib/pdf-engine/tools";
+import { sniffFormat } from "@/lib/pdf-engine/sniff";
+import * as C from "./corpus";
+
+const owner = { organizationId: "org-essai", userId: "user-essai" };
+const f = (name: string, bytes: Uint8Array) => ({ name, bytes });
+const run = (tool: string, inputs: { name: string; bytes: Uint8Array }[], o: Record<string, string> = {}) =>
+  runPdfTool(owner, tool, inputs, o);
+
+async function out(r: PdfToolResult, i = 0): Promise<Buffer> {
+  expect(r.token).toBeTruthy();
+  const got = await readResult(owner, r.token!, i);
+  expect(got).not.toBeNull();
+  return got!.data;
+}
+const pages = async (b: Uint8Array) => (await PDFDocument.load(b, { ignoreEncryption: true })).getPageCount();
+function text(b: Uint8Array, password?: string): string {
+  const dir = mkdtempSync(join(tmpdir(), "pdf-essai-"));
+  try {
+    writeFileSync(join(dir, "a.pdf"), b);
+    const pw = password ? ["-upw", password] : [];
+    return execFileSync("pdftotext", [...pw, "-layout", join(dir, "a.pdf"), "-"], { encoding: "utf8" });
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+const isEncrypted = (b: Uint8Array) => Buffer.from(b).includes("/Encrypt");
+const okish = (r: PdfToolResult) => expect(r.verdict).not.toBe("echec");
+
+let txt: Uint8Array, scan: Uint8Array, enc: Uint8Array, restricted: Uint8Array, active: Uint8Array;
+beforeAll(async () => {
+  txt = await C.textPdf(3);
+  scan = await C.scannedPdf();
+  enc = C.encrypted(txt, "ouverture1", "proprio123");
+  restricted = C.encrypted(txt, "", "proprio123", ["--modify=none", "--extract=n"]);
+  active = await C.activePdf();
+}, 60_000);
+
+describe("catalogue", () => {
+  it("chaque outil affiché a son traitement réel, et chaque traitement est dans le catalogue", () => {
+    for (const t of TOOLS) expect(TOOL_RUNNERS[t.id], t.id).toBeTypeOf("function");
+    for (const id of Object.keys(TOOL_RUNNERS))
+      expect(
+        TOOLS.some((t) => t.id === id),
+        id,
+      ).toBe(true);
+  });
+  it("refuse un outil inconnu et un nombre de fichiers hors limites", async () => {
+    await expect(run("inexistant", [f("a.pdf", txt)])).rejects.toThrow(/inconnu/);
+    await expect(run("fusionner", [f("a.pdf", txt)])).rejects.toThrow(/au moins 2/);
+  });
+  it("refuse un faux PDF (contenu réel vérifié, pas l'extension)", async () => {
+    await expect(
+      run("analyser", [f("faux.pdf", new TextEncoder().encode("bonjour, je ne suis pas un PDF"))]),
+    ).rejects.toThrow();
+  });
+  it("un résultat n'est relu que par son propriétaire", async () => {
+    const r = await run("extraire", [f("a.pdf", txt)], { pages: "1" });
+    expect(await readResult({ organizationId: "autre", userId: owner.userId }, r.token!, 0)).toBeNull();
+    expect(await readResult({ organizationId: owner.organizationId, userId: "autre" }, r.token!, 0)).toBeNull();
+    expect(await readResult(owner, "x".repeat(32), 0)).toBeNull();
+  });
+});
+
+describe("organiser", () => {
+  it("fusionner : toutes les pages, dans l'ordre", async () => {
+    const r = await run("fusionner", [f("a.pdf", txt), f("b.pdf", scan)]);
+    okish(r);
+    expect(await pages(await out(r))).toBe(4);
+  });
+  it("diviser : un fichier par page (+ un ZIP de l'ensemble)", async () => {
+    const r = await run("diviser", [f("a.pdf", txt)], { taille: "1" });
+    okish(r);
+    expect(r.files.length).toBe(4);
+    expect(r.files.at(-1)!.mime).toBe("application/zip");
+    for (let i = 0; i < 3; i++) expect(await pages(await out(r, i))).toBe(1);
+  });
+  it("extraire : seulement les pages demandées", async () => {
+    const r = await run("extraire", [f("a.pdf", txt)], { pages: "1,3" });
+    okish(r);
+    expect(await pages(await out(r))).toBe(2);
+  });
+  it("supprimer : la page retirée disparaît, refuse de tout supprimer", async () => {
+    const r = await run("supprimer", [f("a.pdf", txt)], { pages: "2" });
+    okish(r);
+    expect(await pages(await out(r))).toBe(2);
+    await expect(run("supprimer", [f("a.pdf", txt)], { pages: "1-fin" })).rejects.toThrow();
+  });
+  it("organiser : réordonner et dupliquer", async () => {
+    const r = await run("organiser", [f("a.pdf", txt)], { ordre: "3,1,1,2" });
+    okish(r);
+    expect(await pages(await out(r))).toBe(4);
+  });
+  it("pivoter : angle appliqué", async () => {
+    const r = await run("pivoter", [f("a.pdf", txt)], { angle: "90", pages: "" });
+    okish(r);
+    const doc = await PDFDocument.load(await out(r));
+    expect(doc.getPage(0).getRotation().angle).toBe(90);
+  });
+  it("pages blanches : ajoutées sans toucher au texte", async () => {
+    const r = await run("pages-blanches", [f("a.pdf", txt)], { pages: "1" });
+    okish(r);
+    expect(await pages(await out(r))).toBe(4);
+  });
+  it("numéroter : numéros visibles dans le texte", async () => {
+    const r = await run("numeroter", [f("a.pdf", txt)], {});
+    okish(r);
+    expect(text(await out(r))).toMatch(/\b3\b/);
+  });
+  it("filigrane : texte ajouté, contenu conservé", async () => {
+    const r = await run("filigrane", [f("a.pdf", txt)], { texte: "COPIE", opacite: "15" });
+    okish(r);
+    const b = await out(r);
+    expect(await pages(b)).toBe(3);
+    expect(text(b)).toContain("Tomates");
+    expect(text(b).replace(/\s/g, "")).toMatch(/COPIE|EPICO/); // texte en diagonale : lu à l'envers par pdftotext
+  });
+  it("recadrer : pages plus petites", async () => {
+    const r = await run("recadrer", [f("a.pdf", txt)], { marge: "10" });
+    okish(r);
+    const before = (await PDFDocument.load(txt)).getPage(0).getSize().width;
+    const doc = await PDFDocument.load(await out(r));
+    const box = doc.getPage(0).getCropBox();
+    expect(box.width).toBeLessThan(before);
+  });
+  it("extraire les images d'un scan", async () => {
+    const r = await run("extraire-images", [f("s.pdf", scan)]);
+    okish(r);
+    expect(r.files.length).toBeGreaterThanOrEqual(1);
+    expect(sniffFormat(await out(r))).not.toBe("unknown");
+  });
+  it("extraire les pièces jointes", async () => {
+    const r = await run("extraire-pieces-jointes", [f("j.pdf", active)]);
+    okish(r);
+    expect(r.files.length).toBe(1);
+  });
+});
+
+describe("convertir", () => {
+  it("PDF vers WebP : une image par page demandée (+ un ZIP)", async () => {
+    const r = await run("pdf-vers-image", [f("a.pdf", txt)], { format: "webp", dpi: "96", pages: "1-2" });
+    okish(r);
+    expect(r.files.filter((x) => x.mime === "image/webp").length).toBe(2);
+    expect(sniffFormat(await out(r))).toBe("webp");
+  });
+  it("PDF vers TIFF", async () => {
+    const r = await run("pdf-vers-image", [f("a.pdf", txt)], { format: "tiff", dpi: "96", pages: "1" });
+    okish(r);
+    expect(sniffFormat(await out(r))).toBe("tiff");
+  });
+  it("images vers PDF", async () => {
+    const r = await run("images-vers-pdf", [f("i.png", await C.textImage(["Bonjour"]))], {});
+    okish(r);
+    expect(await pages(await out(r))).toBe(1);
+  });
+  it("PDF vers texte : montants intacts", async () => {
+    const r = await run("pdf-vers-texte", [f("a.pdf", txt)]);
+    okish(r);
+    const t = (await out(r)).toString("utf8");
+    expect(t).toContain("169,12");
+  });
+});
+
+describe("lire et vérifier (OCR)", () => {
+  it("OCR texte : lit le scan synthétique", async () => {
+    const r = await run("ocr-texte", [f("s.pdf", scan)], { lang: "fra" });
+    okish(r);
+    const t = (await out(r)).toString("utf8");
+    expect(t).toMatch(/Tomates/);
+    expect(t).toMatch(/169,12/);
+  }, 60_000);
+  it("OCR PDF : couche de texte cherchable ajoutée, image d'origine gardée", async () => {
+    const r = await run("ocr-pdf", [f("s.pdf", scan)], { lang: "fra" });
+    okish(r);
+    const b = await out(r);
+    expect(await pages(b)).toBe(1);
+    expect(text(b)).toMatch(/Tomates/);
+  }, 60_000);
+  it("vérifier une facture : calculs relus, aucune incohérence sur la facture juste", async () => {
+    const r = await run("verifier-facture", [f("s.pdf", scan)], { lang: "fra" });
+    const report = (r.data as { report: { verdict: string; findings: { status: string }[] } }).report;
+    expect(report.findings.length).toBeGreaterThan(0);
+    expect(report.findings.filter((x) => x.status === "incoherent")).toEqual([]);
+  }, 60_000);
+});
+
+describe("protéger", () => {
+  it("analyser : repère le mot de passe d'ouverture sans le deviner", async () => {
+    const r = await run("analyser", [f("e.pdf", enc)], {});
+    const d = r.data as { info: { passwordKind: string; locked: boolean } };
+    expect(d.info.passwordKind).toBe("ouverture");
+    expect(d.info.locked).toBe(true);
+  });
+  it("analyser : avec le bon mot de passe, lit le document", async () => {
+    const r = await run("analyser", [f("e.pdf", enc)], { password: "ouverture1" });
+    const d = r.data as { info: { pages: number; encryption: { bits: number } | null } };
+    expect(d.info.pages).toBe(3);
+    expect(d.info.encryption?.bits).toBeGreaterThan(0);
+  });
+  it("protéger : chiffré AES-256, s'ouvre avec le mot de passe", async () => {
+    const r = await run("proteger", [f("a.pdf", txt)], { ouverture: "motdepasse1" });
+    okish(r);
+    const b = await out(r);
+    expect(isEncrypted(b)).toBe(true);
+    expect(text(b, "motdepasse1")).toContain("Tomates");
+  });
+  it("déverrouiller : refuse un mauvais mot de passe, ne cherche jamais à le retrouver", async () => {
+    await expect(run("deverrouiller", [f("e.pdf", enc)], { password: "faux" })).rejects.toMatchObject({
+      reason: "mot_de_passe",
+    });
+  });
+  it("déverrouiller : avec le mot de passe valide, plus de chiffrement", async () => {
+    const r = await run("deverrouiller", [f("e.pdf", enc)], { password: "ouverture1" });
+    okish(r);
+    expect(isEncrypted(await out(r))).toBe(false);
+  });
+  it("respecte les restrictions du propriétaire sans son mot de passe", async () => {
+    await expect(run("numeroter", [f("r.pdf", restricted)], {})).rejects.toMatchObject({ reason: "restriction" });
+  });
+  it("changer le mot de passe", async () => {
+    const r = await run("changer-mot-de-passe", [f("e.pdf", enc)], { password: "proprio123", ouverture: "nouveau123" });
+    okish(r);
+    expect(text(await out(r), "nouveau123")).toContain("Tomates");
+  });
+  it("assainir : scripts, actions automatiques et pièces jointes retirés", async () => {
+    const r = await run("assainir", [f("j.pdf", active)], {});
+    okish(r);
+    const b = await out(r);
+    const s = Buffer.from(b).toString("latin1");
+    expect(s).not.toMatch(/\/JavaScript|\/OpenAction|\/EmbeddedFile/);
+  });
+  it("métadonnées retirées", async () => {
+    const r = await run("metadonnees", [f("a.pdf", txt)]);
+    okish(r);
+    const doc = await PDFDocument.load(await out(r));
+    expect(doc.getAuthor() ?? "").toBe("");
+    expect(doc.getTitle() ?? "").toBe("");
+  });
+  it("caviarder : les termes ont disparu du texte, définitivement", async () => {
+    const r = await run("caviarder", [f("a.pdf", txt)], { termes: "Tomates grappe;169,12" });
+    okish(r);
+    const t = text(await out(r));
+    expect(t).not.toContain("Tomates");
+    expect(t).not.toContain("169,12");
+  }, 60_000);
+  it("signatures : intacte → valide ; modifiée après signature → détectée", async () => {
+    const ok = await run("signatures", [f("s.pdf", await C.signedPdf())]);
+    const s1 = (ok.data as { report: { signatures: { coversWholeDocument: boolean; digestOk: boolean }[] } }).report
+      .signatures[0]!;
+    expect(s1.coversWholeDocument).toBe(true);
+    expect(s1.digestOk).toBe(true);
+    const bad = await run("signatures", [f("s.pdf", await C.signedPdf(true))]);
+    const s2 = (bad.data as { report: { signatures: { coversWholeDocument: boolean }[] } }).report.signatures[0]!;
+    expect(s2.coversWholeDocument).toBe(false);
+  });
+});
+
+describe("réparer et alléger", () => {
+  it("réparer un PDF abîmé : pages récupérées, contrôle honnête", async () => {
+    const r = await run("reparer", [f("d.pdf", C.damaged(txt))]);
+    expect(r.files.length + r.rejected.length).toBeGreaterThan(0);
+    if (r.files.length) expect(await pages(await out(r))).toBeGreaterThan(0);
+  });
+  it("compresser sans perte : jamais un fichier plus lourd", async () => {
+    const r = await run("compresser", [f("s.pdf", scan)], { niveau: "sans-perte" });
+    if (r.files.length) expect((await out(r)).length).toBeLessThan(scan.length);
+    else expect(r.notes.join(" ")).toMatch(/pas|déjà|aucun/i);
+  });
+  it("compresser équilibré : texte et montants conservés", async () => {
+    const r = await run("compresser", [f("a.pdf", txt)], { niveau: "equilibre" });
+    okish(r);
+    if (r.files.length) expect(text(await out(r))).toContain("169,12");
+  });
+});
+
+describe("comparer", () => {
+  it("repère le prix modifié", async () => {
+    const b = await C.textPdf(
+      3,
+      C.INVOICE_LINES.map((l) => l.replace("2,35", "2,55")),
+    );
+    const r = await run("comparer", [f("a.pdf", txt), f("b.pdf", b)]);
+    expect(JSON.stringify(r.data)).toContain("2,55");
+  });
+});
+
+describe("images", () => {
+  it("convertir en AVIF redimensionné", async () => {
+    const r = await run("image-convertir", [f("i.png", await C.textImage(["Photo"]))], {
+      format: "avif",
+      qualite: "70",
+      largeur: "300",
+    });
+    okish(r);
+    expect(sniffFormat(await out(r))).toBe("avif");
+  });
+  it("pivoter une image", async () => {
+    const r = await run("image-transformer", [f("i.png", await C.textImage(["Photo"]))], { action: "90" });
+    okish(r);
+    expect(r.files.length).toBe(1);
+  });
+  it("photo produit mercuriale : WebP 800×800", async () => {
+    const r = await run("image-produit", [f("i.png", await C.textImage(["Photo"]))], { detourer: "0" });
+    okish(r);
+    const b = await out(r);
+    expect(sniffFormat(b)).toBe("webp");
+    // En-tête VP8X/VP8 : largeur et hauteur vérifiées par le contrôle qualité ; ici le contrôle a bien vu 800×800.
+    expect(JSON.stringify(r.files[0]!.checks)).toContain("800");
+  });
+});

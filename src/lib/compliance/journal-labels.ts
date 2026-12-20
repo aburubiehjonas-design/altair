@@ -190,6 +190,7 @@ export const JOURNAL_MODULES: { code: JournalModule; label: string; prefixes: re
       "seo",
       "studio",
       "marketing_file",
+      "pdf_studio",
       "media",
       "whatsapp",
       "feedback",
@@ -494,6 +495,7 @@ const SUBJECT: Record<string, string> = {
   maintenance_issue: "Panne",
   maintenance_quote: "Devis de maintenance",
   marketing_file: "Fichier marketing",
+  pdf_studio: "ALTAÏR PDF",
   media: "Média",
   member: "Membre",
   membership: "Membre",
@@ -584,6 +586,7 @@ const SUBJECT: Record<string, string> = {
 
 /** Ce qui a été fait, d'après le dernier mot du code d'action. */
 const VERB: Record<string, string> = {
+  run: "traitement",
   accept: "acceptation",
   add: "ajout",
   adjust: "ajustement",

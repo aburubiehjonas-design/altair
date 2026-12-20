@@ -1,0 +1,73 @@
+/**
+ * ALTAÏR PDF : point d'entrée unique du moteur documentaire (v0.645). Serveur seulement.
+ *
+ * Utilisable par tous les modules (Marketing, Achats, RH, HACCP, Finance) : chacun appelle `runPdfTool` avec son propre
+ * contrôle de droits avant. Le moteur : vérifie l'outil et les fichiers, passe dans la file d'attente (un traitement
+ * lourd à la fois), travaille dans un dossier isolé effacé à la fin, contrôle chaque fichier produit et ne garde au
+ * téléchargement que ceux qui passent le contrôle. Un fichier en échec n'est jamais proposé : son problème est expliqué.
+ */
+import { toolById } from "./catalog";
+import { PdfEngineError, oneJobAtATime, withWorkDir } from "./exec";
+import { PDF_MAX_FILES, PDF_MAX_TOTAL_BYTES, frBytes } from "./limits";
+import type { InputFile } from "./prepare";
+import { qcVerdict, type CheckStatus, type QcCheck } from "./qc";
+import { storeResults, type StoredFile } from "./results";
+import { TOOL_RUNNERS } from "./tools";
+
+export interface PdfToolResult {
+  tool: string;
+  verdict: CheckStatus;
+  token: string | null;
+  files: (StoredFile & { index: number })[];
+  /** Fichiers produits mais refusés par le contrôle qualité (jamais téléchargeables). */
+  rejected: { name: string; checks: QcCheck[] }[];
+  notes: string[];
+  data: unknown;
+  engines: string[];
+  durationMs: number;
+}
+
+export async function runPdfTool(
+  owner: { organizationId: string; userId: string },
+  toolId: string,
+  inputs: InputFile[],
+  options: Record<string, string>,
+): Promise<PdfToolResult> {
+  const tool = toolById(toolId);
+  const runner = TOOL_RUNNERS[toolId];
+  if (!tool || !runner) throw new PdfEngineError("Outil inconnu.");
+  if (inputs.length < tool.minFiles)
+    throw new PdfEngineError(
+      tool.minFiles > 1 ? `Choisissez au moins ${tool.minFiles} fichiers.` : "Choisissez un fichier.",
+    );
+  if (inputs.length > Math.min(tool.maxFiles, PDF_MAX_FILES))
+    throw new PdfEngineError(`${Math.min(tool.maxFiles, PDF_MAX_FILES)} fichier(s) au plus pour cet outil.`);
+  const total = inputs.reduce((s, f) => s + f.bytes.length, 0);
+  if (total > PDF_MAX_TOTAL_BYTES)
+    throw new PdfEngineError(`${frBytes(total)} au total, ${frBytes(PDF_MAX_TOTAL_BYTES)} au plus.`);
+  // Le mot de passe saisi vaut pour le premier document (outils à un seul PDF) ; il n'est jamais écrit ni journalisé.
+  if (options.password && inputs[0]) inputs[0] = { ...inputs[0], password: options.password };
+  const started = Date.now();
+  return oneJobAtATime(() =>
+    withWorkDir(async (dir) => {
+      const run = await runner(dir, inputs, options);
+      const kept = run.outputs.filter((o) => qcVerdict(o.checks) !== "echec");
+      const rejected = run.outputs
+        .filter((o) => qcVerdict(o.checks) === "echec")
+        .map((o) => ({ name: o.name, checks: o.checks }));
+      const stored = kept.length ? await storeResults(owner, kept) : null;
+      const all = [...kept.flatMap((o) => o.checks), ...rejected.flatMap((r) => r.checks)];
+      return {
+        tool: toolId,
+        verdict: rejected.length ? "echec" : qcVerdict(all),
+        token: stored?.token ?? null,
+        files: (stored?.files ?? []).map((f, index) => ({ ...f, index })),
+        rejected,
+        notes: run.notes,
+        data: run.data ?? null,
+        engines: [...new Set(run.engines)],
+        durationMs: Date.now() - started,
+      };
+    }),
+  );
+}
