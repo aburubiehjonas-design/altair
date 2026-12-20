@@ -41,7 +41,8 @@ for (const f of manifests) {
     for (const [seg, files] of Object.entries(m.entryJSFiles))
       if (!/\/(error|not-found|global-error)$/.test(seg)) for (const x of files) js.add(x);
     const css = new Set();
-    for (const files of Object.values(m.entryCSSFiles)) for (const x of files) css.add(typeof x === "string" ? x : x.path);
+    for (const files of Object.values(m.entryCSSFiles))
+      for (const x of files) css.add(typeof x === "string" ? x : x.path);
     rows.push({
       route,
       js: [...js].reduce((n, x) => n + size(x), 0),
@@ -55,6 +56,9 @@ const median = rows[rows.length >> 1].js;
 const over = rows.filter((r) => r.js > BUDGET_JS || r.css > BUDGET_CSS);
 console.log(`${rows.length} écrans, JavaScript médian ${ko(median)} (budget ${ko(BUDGET_MEDIAN_JS)}), le plus lourd :`);
 for (const r of rows.slice(0, 5)) console.log(`  ${ko(r.js).padStart(7)} JS ${ko(r.css).padStart(6)} CSS  ${r.route}`);
-for (const r of over) console.error(`HORS BUDGET ${r.route} : ${ko(r.js)} JS (max ${ko(BUDGET_JS)}), ${ko(r.css)} CSS (max ${ko(BUDGET_CSS)})`);
+for (const r of over)
+  console.error(
+    `HORS BUDGET ${r.route} : ${ko(r.js)} JS (max ${ko(BUDGET_JS)}), ${ko(r.css)} CSS (max ${ko(BUDGET_CSS)})`,
+  );
 if (median > BUDGET_MEDIAN_JS) console.error(`HORS BUDGET médiane : ${ko(median)} (max ${ko(BUDGET_MEDIAN_JS)})`);
 if (over.length || median > BUDGET_MEDIAN_JS) process.exit(1);

@@ -763,7 +763,9 @@ export async function purchasedQuantitiesUnchecked(
         .select({
           itemId: IL.itemId,
           first: sql<string | null>`(min(${I.invoiceDate}) filter (where ${I.kind} <> 'credit_note'))::text`,
-          quantity: sql<string | null>`(sum(case when ${I.kind} = 'credit_note' then -${IL.quantity} else ${IL.quantity} end)
+          quantity: sql<
+            string | null
+          >`(sum(case when ${I.kind} = 'credit_note' then -${IL.quantity} else ${IL.quantity} end)
             filter (where ${I.invoiceDate} > ${sinceExcl}))::text`,
         })
         .from(IL)
@@ -786,7 +788,9 @@ export async function purchasedQuantitiesUnchecked(
         .select({
           itemId: OL.itemId,
           first: sql<string | null>`min(${O.receivedDate})::text`,
-          quantity: sql<string | null>`(sum(${OL.receivedQuantity}) filter (where ${O.receivedDate} > ${sinceExcl}))::text`,
+          quantity: sql<
+            string | null
+          >`(sum(${OL.receivedQuantity}) filter (where ${O.receivedDate} > ${sinceExcl}))::text`,
         })
         .from(OL)
         .innerJoin(O, eq(O.id, OL.orderId))

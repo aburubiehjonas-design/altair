@@ -6,7 +6,8 @@ import { STANDARD_WIDTHS, WINANSI_CHARS } from "@/lib/typo/standard-widths";
 describe("chasses des polices standard", () => {
   it("même jeu de caractères que WinAnsi", () => {
     let all = "";
-    for (let cp = 0; cp <= 0x10ffff; cp++) if (Encodings.WinAnsi.canEncodeUnicodeCodePoint(cp)) all += String.fromCodePoint(cp);
+    for (let cp = 0; cp <= 0x10ffff; cp++)
+      if (Encodings.WinAnsi.canEncodeUnicodeCodePoint(cp)) all += String.fromCodePoint(cp);
     expect(WINANSI_CHARS).toBe(all);
   });
   it("mêmes chasses que @pdf-lib/standard-fonts", () => {

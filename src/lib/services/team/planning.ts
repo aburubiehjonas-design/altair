@@ -2602,7 +2602,12 @@ export async function cumulativeBalances(
   // Lignes calculables en SQL à l'identique : heures bien formées et hors week-end de changement d'heure.
   const regular = sql`(${hhmm(st)} and ${hhmm(en)} and (actual_start is null or ${hhmm(sql`actual_start`)})
     and (actual_end is null or ${hhmm(sql`actual_end`)})${
-      dst.length ? sql` and date not in (${sql.join(dst.map((d) => sql`${d}::date`), sql`, `)})` : sql``
+      dst.length
+        ? sql` and date not in (${sql.join(
+            dst.map((d) => sql`${d}::date`),
+            sql`, `,
+          )})`
+        : sql``
     })`;
   type Odd = {
     employeeId: string;
@@ -2627,7 +2632,10 @@ export async function cumulativeBalances(
             no_show, validated_at, ${regular} as reg
           from ${S}
           where organization_id = ${ctx.organizationId}
-            and employee_id in (${sql.join(ids.map((i) => sql`${i}::uuid`), sql`, `)})
+            and employee_id in (${sql.join(
+              ids.map((i) => sql`${i}::uuid`),
+              sql`, `,
+            )})
             and date >= ${yearStart}::date and date <= ${sunday}::date)
         select employee_id as "employeeId", to_char(date_trunc('week', date)::date, 'YYYY-MM-DD') as "monday",
           to_char(min(date), 'YYYY-MM-DD') as "first",
@@ -2641,7 +2649,13 @@ export async function cumulativeBalances(
           'actualEnd', actual_end, 'actualBreakMinutes', actual_break_minutes, 'noShow', no_show,
           'validatedAt', validated_at)
         from r where not reg`)
-      ).rows as { employeeId: string; monday: string | null; first: string | null; minutes: number | null; odd: Odd | null }[],
+      ).rows as {
+        employeeId: string;
+        monday: string | null;
+        first: string | null;
+        minutes: number | null;
+        odd: Odd | null;
+      }[],
     () =>
       dbx
         .select({

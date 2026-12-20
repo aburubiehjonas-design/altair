@@ -25,7 +25,15 @@ type Row = {
 const AUTUMN: Row[] = [
   { date: "2026-10-20", startTime: "09:00", endTime: "17:00", breakMinutes: 30 }, // 450
   { date: "2026-10-21", startTime: "20:00", endTime: "02:00" }, // 360 (finit le lendemain)
-  { date: "2026-10-22", startTime: "09:00", endTime: "17:00", actualStart: "09:15", actualEnd: "18:00", actualBreakMinutes: 45, validated: true }, // 480
+  {
+    date: "2026-10-22",
+    startTime: "09:00",
+    endTime: "17:00",
+    actualStart: "09:15",
+    actualEnd: "18:00",
+    actualBreakMinutes: 45,
+    validated: true,
+  }, // 480
   { date: "2026-10-23", startTime: "09:00", endTime: "17:00", noShow: true, validated: true }, // 0
   { date: "2026-10-24", startTime: "20:00", endTime: "04:00", validated: true }, // 540 : nuit du passage à l'heure d'hiver
   { date: "2026-10-25", startTime: "01:00", endTime: "05:00", validated: true }, // 300 : dimanche du passage
@@ -99,7 +107,12 @@ afterAll(async () => {
 
 describe("compteurs d'heures du planning", () => {
   it("jours à part : veille et jour de chaque changement d'heure", () => {
-    expect(dstWeekendDays("2026-01-01", "2026-12-31")).toEqual(["2026-03-28", "2026-03-29", "2026-10-24", "2026-10-25"]);
+    expect(dstWeekendDays("2026-01-01", "2026-12-31")).toEqual([
+      "2026-03-28",
+      "2026-03-29",
+      "2026-10-24",
+      "2026-10-25",
+    ]);
     expect(dstWeekendDays("2026-04-01", "2026-10-24")).toEqual(["2026-10-24"]);
   });
 
