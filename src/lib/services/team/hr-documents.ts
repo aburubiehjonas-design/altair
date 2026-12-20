@@ -2,7 +2,7 @@
  * Documents RH générés (lot 4, étape 4) : contrat, avenant, attestation employeur, certificat de travail.
  * Générés à la demande depuis la fiche salarié, sans saisie supplémentaire ; génération tracée dans l'audit.
  */
-import { and, desc, eq, gte, isNull, lte, ne } from "drizzle-orm";
+import { and, desc, eq, gte, lte, ne } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
