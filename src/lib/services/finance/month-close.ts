@@ -14,6 +14,7 @@ import { decimalHours } from "@/lib/team/payroll";
 import { SICKNESS_KINDS } from "@/lib/team/rh";
 import {
   absenceRanges,
+  compareWithPrevious,
   diffVariables,
   monthBounds,
   monthChecks,
@@ -29,6 +30,12 @@ import { todayParis } from "@/lib/web/scope";
 import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { DomainError } from "@/lib/errors";
+
+const previousMonthOf = (m: string) => {
+  const y = Number(m.slice(0, 4)),
+    mo = Number(m.slice(5, 7));
+  return mo === 1 ? `${y - 1}-12` : `${y}-${String(mo - 1).padStart(2, "0")}`;
+};
 
 export class MonthCloseError extends DomainError {}
 
@@ -398,6 +405,24 @@ async function buildVariables(ctx: AccessContext, establishmentId: string, month
     transportMissing,
     transportPending,
   });
+  // Lot 3 « paie sans oubli » (audit RH 20/12) : comparaison avec le mois précédent tel qu'envoyé à la comptable.
+  const prevMonth = previousMonthOf(month);
+  const C = schema.payrollMonthClosings;
+  const [prevSent] = await dbx
+    .select({ snapshot: C.snapshot })
+    .from(C)
+    .where(and(eq(C.organizationId, ctx.organizationId), eq(C.establishmentId, establishmentId), eq(C.month, prevMonth)))
+    .orderBy(desc(C.version))
+    .limit(1);
+  checks.push(
+    ...compareWithPrevious(
+      establishmentId,
+      prevMonth,
+      prevSent ? (prevSent.snapshot as VariableRow[]) : null,
+      rows,
+      sensitive,
+    ),
+  );
   return { rows, checks, extras: { from: p.from, to: p.to, weeks: p.weeks, hourBank: p.hourBank } };
 }
 

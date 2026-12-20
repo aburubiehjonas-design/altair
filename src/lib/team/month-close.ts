@@ -328,3 +328,98 @@ export function defaultCloseMonth(today: string): string {
   if (Number(today.slice(8, 10)) <= 10) d.setUTCMonth(d.getUTCMonth() - 1);
   return d.toISOString().slice(0, 7);
 }
+
+/**
+ * Audit RH du 20/12 (lot 3 « paie sans oubli ») : variables qui reviennent chaque mois. Présentes le mois précédent et
+ * absentes ce mois-ci pour un salarié toujours là, elles sont le plus souvent un oubli (justificatif, mutuelle, saisie).
+ */
+export const RECURRING_FIELDS = ["transport", "mutuelle", "saisie"] as const satisfies readonly VariableKey[];
+
+/** « 151,67 » → 151.67 ; vide ou illisible → null. Sert seulement à repérer un écart, jamais à un calcul de paie. */
+const hoursOf = (s: string | undefined) => {
+  if (!s) return null;
+  const n = Number(s.replace(",", "."));
+  return Number.isFinite(n) ? n : null;
+};
+
+/**
+ * Comparaison avec le mois précédent tel qu'il a été envoyé à la comptable (dernière version). Rien de bloquant :
+ * orange quand une variable habituelle disparaît ou qu'un salarié du mois dernier n'a plus de ligne sans sortie connue,
+ * bleu quand les heures changent fortement (au moins 40 % et 20 h) ou que le mois précédent n'a jamais été envoyé.
+ * `sensitive` false : les montants réservés ne sont ni comparés ni cités.
+ */
+export function compareWithPrevious(
+  establishmentId: string,
+  previousMonth: string,
+  prev: readonly VariableRow[] | null,
+  now: readonly VariableRow[],
+  sensitive: boolean,
+): MonthCheck[] {
+  const e = `?e=${establishmentId}`;
+  if (!prev)
+    return now.length
+      ? [
+          {
+            key: "mois-precedent-absent",
+            severity: "bleu",
+            title: "Pas de comparaison avec le mois précédent",
+            detail: `${monthLabel(previousMonth)} n'a pas été envoyé à la comptable depuis ALTAIR`,
+            href: `/rh/fin-de-mois${e}&mois=${previousMonth}`,
+            action: "Voir le mois",
+          },
+        ]
+      : [];
+  const out: MonthCheck[] = [];
+  const nowBy = new Map(now.map((r) => [r.employeeId, r]));
+  const fields = VARIABLE_FIELDS.filter(
+    (f) => (RECURRING_FIELDS as readonly string[]).includes(f.key) && (sensitive || !("sensitive" in f && f.sensitive)),
+  );
+  const lost: string[] = [];
+  const gone: { name: string }[] = [];
+  const swings: string[] = [];
+  for (const p of prev) {
+    const n = nowBy.get(p.employeeId);
+    if (!n) {
+      if (!/Sortie le/.test(p.values.mouvement ?? "")) gone.push({ name: p.name });
+      continue;
+    }
+    if (/Sortie le/.test(n.values.mouvement ?? "")) continue;
+    for (const f of fields) {
+      const before = p.values[f.key] ?? EMPTY;
+      if (before && !(n.values[f.key] ?? EMPTY)) lost.push(`${n.name} : ${f.label.toLowerCase()} (le mois dernier : ${before})`);
+    }
+    const a = hoursOf(p.values.heures),
+      b = hoursOf(n.values.heures);
+    if (a !== null && b !== null && a > 0 && Math.abs(b - a) >= 20 && Math.abs(b - a) / a >= 0.4)
+      swings.push(`${n.name} (${p.values.heures} h → ${n.values.heures} h)`);
+  }
+  const list = (l: string[]) => l.slice(0, 6).join(" ; ") + (l.length > 6 ? ` et ${l.length - 6} autre(s)` : "");
+  if (lost.length)
+    out.push({
+      key: "variable-disparue",
+      severity: "orange",
+      title: "Variable habituelle absente ce mois-ci",
+      detail: list(lost),
+      href: `/rh/fin-de-mois${e}&mois=${previousMonth}`,
+      action: "Mois précédent",
+    });
+  if (gone.length)
+    out.push({
+      key: "salarie-disparu",
+      severity: "orange",
+      title: "Salarié du mois dernier sans ligne",
+      detail: `${names(gone)} : ni heures ni variable ce mois-ci, et aucune sortie enregistrée`,
+      href: `/equipe${e}`,
+      action: "Équipe",
+    });
+  if (swings.length)
+    out.push({
+      key: "heures-ecart",
+      severity: "bleu",
+      title: "Heures très différentes du mois dernier",
+      detail: list(swings),
+      href: `/pointeuse/emargement${e}`,
+      action: "Vérifier",
+    });
+  return out;
+}

@@ -139,7 +139,7 @@ describe("RH › Fin de mois", () => {
     const m = v.rows.find((r) => r.employeeId === max)!.values;
     expect(m.mouvement).toBe("Sortie le 20/11");
     expect(m.absences).toBe("Maladie 1 j (le 12/11)");
-    expect(v.checks.map((c) => c.key)).toEqual(["planning", "dpae", "arrets", "sorties"]);
+    expect(v.checks.map((c) => c.key)).toEqual(["planning", "dpae", "arrets", "sorties", "mois-precedent-absent"]);
     expect(v.checks.find((c) => c.key === "dpae")!.detail).toContain("Zoé");
     expect(v.versions).toEqual([]);
     expect(v.changes).toEqual([]);
@@ -181,6 +181,15 @@ describe("RH › Fin de mois", () => {
     await expect(closingSnapshot({ ...A.ctx, role: "manager" }, est, "2026-11", 1)).rejects.toThrow(
       PermissionDeniedError,
     );
+  });
+
+  it("mois suivant : comparé à novembre tel qu'envoyé (lot 3, paie sans oubli)", async () => {
+    const d = await monthCloseView(A.ctx, est, "2026-12");
+    const keys = d.checks.map((c) => c.key);
+    expect(keys).not.toContain("mois-precedent-absent");
+    const gone = d.checks.find((c) => c.key === "salarie-disparu");
+    // Max est sorti le 20/11 : il n'est pas signalé ; les autres, sans ligne en décembre, le sont.
+    if (gone) expect(gone.detail).not.toContain("Max");
   });
 
   it("mois sans rien : envoi refusé avec un message clair", async () => {

@@ -36,6 +36,10 @@ export const RELEASES = [
         text: "Fin de mois : la colonne Transport reprend les titres validés (« Navigo mois 45,40 € ») et signale ce qui manque ou reste à vérifier avant l'envoi à la comptable.",
         href: "/rh/fin-de-mois",
       },
+      {
+        text: "Fin de mois : ALTAIR compare avec le mois précédent envoyé et signale un transport, une mutuelle ou une saisie qui disparaît, un salarié sans ligne et sans sortie, ou des heures très différentes.",
+        href: "/rh/fin-de-mois",
+      },
     ],
   },
   {
