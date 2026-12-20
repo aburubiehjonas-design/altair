@@ -893,6 +893,20 @@ export interface TheoreticalStock {
 }
 
 /**
+ * Lectures indépendantes (v0.666) : ensemble sur le pool, l'une après l'autre dans une transaction (un seul client ; pg
+ * déconseille deux requêtes à la fois sur le même client).
+ */
+async function together<T extends readonly unknown[]>(
+  dbx: DB,
+  tasks: { readonly [K in keyof T]: () => Promise<T[K]> },
+): Promise<T> {
+  if (dbx === defaultDb) return (await Promise.all(tasks.map((t) => t()))) as unknown as T;
+  const out: unknown[] = [];
+  for (const t of tasks) out.push(await t());
+  return out as unknown as T;
+}
+
+/**
  * Stock en continu d'un établissement à une date (incluse) :
  * quantité du dernier inventaire validé (0 pour un produit non compté) + achats nets (factures − avoirs liés au produit,
  * datés après l'inventaire) + transferts reçus − transferts envoyés − pertes non annulées datées après l'inventaire.
@@ -906,43 +920,35 @@ export async function stockLevels(
   assertPermission(ctx, "stock.view");
   await requireEstablishment(ctx, establishmentId, dbx);
   const asOf = opts.asOf ?? today();
-  const items = await dbx
-    .select()
-    .from(schema.purchaseItems)
-    .where(
-      and(
-        eq(schema.purchaseItems.organizationId, ctx.organizationId),
-        opts.includeArchived ? undefined : isNull(schema.purchaseItems.archivedAt),
-      ),
-    )
-    .orderBy(asc(sql`lower(${schema.purchaseItems.name})`));
-  if (!items.length) return [];
-  const [inv] = await dbx
-    .select()
-    .from(schema.inventories)
-    .where(
-      and(
-        eq(schema.inventories.organizationId, ctx.organizationId),
-        eq(schema.inventories.establishmentId, establishmentId),
-        eq(schema.inventories.status, "validated"),
-        lte(schema.inventories.countDate, asOf),
-      ),
-    )
-    .orderBy(desc(schema.inventories.countDate))
-    .limit(1);
-  const counted = new Map<string, D>(),
-    countedCost = new Map<string, string | null>();
-  if (inv)
-    for (const l of await dbx
-      .select()
-      .from(schema.inventoryLines)
-      .where(eq(schema.inventoryLines.inventoryId, inv.id))) {
-      counted.set(l.itemId, new D(l.quantity));
-      countedCost.set(l.itemId, l.unitCost);
-    }
-  const settings = new Map(
-    (
-      await dbx
+  // Rapidité (v0.666) : les lectures indépendantes partent ensemble (avant : dix allers-retours l'un après l'autre).
+  const [items, [inv], settingRows, method, basis] = await together(dbx, [
+    () =>
+      dbx
+        .select()
+        .from(schema.purchaseItems)
+        .where(
+          and(
+            eq(schema.purchaseItems.organizationId, ctx.organizationId),
+            opts.includeArchived ? undefined : isNull(schema.purchaseItems.archivedAt),
+          ),
+        )
+        .orderBy(asc(sql`lower(${schema.purchaseItems.name})`)),
+    () =>
+      dbx
+        .select()
+        .from(schema.inventories)
+        .where(
+          and(
+            eq(schema.inventories.organizationId, ctx.organizationId),
+            eq(schema.inventories.establishmentId, establishmentId),
+            eq(schema.inventories.status, "validated"),
+            lte(schema.inventories.countDate, asOf),
+          ),
+        )
+        .orderBy(desc(schema.inventories.countDate))
+        .limit(1),
+    () =>
+      dbx
         .select()
         .from(schema.itemStockSettings)
         .where(
@@ -950,28 +956,38 @@ export async function stockLevels(
             eq(schema.itemStockSettings.organizationId, ctx.organizationId),
             eq(schema.itemStockSettings.establishmentId, establishmentId),
           ),
-        )
-    ).map((s) => [s.itemId, s]),
-  );
-  const prices = await lastPricesUnchecked(
-    ctx,
-    [establishmentId],
-    asOf,
-    items.map((i) => i.id),
-    dbx,
-  );
-  const method = await getValuationMethod(ctx, dbx);
-  const lots =
-    method === "dernier_prix"
-      ? new Map()
-      : await stockLotsUnchecked(ctx, establishmentId, inv?.countDate ?? null, asOf, undefined, dbx);
-  const { purchased, lost, last, lossReasons, lastInflow, transferIn, transferOut } = await stockMovementsUnchecked(
-    ctx,
-    establishmentId,
-    inv?.countDate ?? null,
-    asOf,
-    dbx,
-  );
+        ),
+    () => getValuationMethod(ctx, dbx),
+    () => stockLevelBasisUnchecked(ctx, establishmentId, dbx),
+  ] as const);
+  if (!items.length) return [];
+  const settings = new Map(settingRows.map((s) => [s.itemId, s]));
+  const [invLines, prices, lots, movements] = await together(dbx, [
+    () =>
+      inv
+        ? dbx.select().from(schema.inventoryLines).where(eq(schema.inventoryLines.inventoryId, inv.id))
+        : Promise.resolve([]),
+    () =>
+      lastPricesUnchecked(
+        ctx,
+        [establishmentId],
+        asOf,
+        items.map((i) => i.id),
+        dbx,
+      ),
+    () =>
+      method === "dernier_prix"
+        ? Promise.resolve(new Map())
+        : stockLotsUnchecked(ctx, establishmentId, inv?.countDate ?? null, asOf, undefined, dbx),
+    () => stockMovementsUnchecked(ctx, establishmentId, inv?.countDate ?? null, asOf, dbx),
+  ] as const);
+  const counted = new Map<string, D>(),
+    countedCost = new Map<string, string | null>();
+  for (const l of invLines) {
+    counted.set(l.itemId, new D(l.quantity));
+    countedCost.set(l.itemId, l.unitCost);
+  }
+  const { purchased, lost, last, lossReasons, lastInflow, transferIn, transferOut } = movements;
   const bump = (m: Map<string, string>, k: string, d: string) => {
     if (!m.has(k) || m.get(k)! < d) m.set(k, d);
   };
@@ -980,7 +996,6 @@ export async function stockLevels(
       bump(last, id, inv.countDate);
       bump(lastInflow, id, inv.countDate);
     }
-  const basis = await stockLevelBasisUnchecked(ctx, establishmentId, dbx);
   const theo =
     opts.theoretical || basis === "theorique"
       ? await theoreticalSinceInventory(ctx, establishmentId, inv?.countDate ?? null, asOf, dbx)
