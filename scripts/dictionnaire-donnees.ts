@@ -1,7 +1,7 @@
 /**
  * Dictionnaire des données généré depuis la base (audit d'architecture ARC-05, v0.622).
  *
- * Lit une base migrée (catalogue PostgreSQL) et le commentaire de chaque table dans `src/lib/db/schema.ts`, puis écrit :
+ * Lit une base migrée (catalogue PostgreSQL) et le commentaire de chaque table dans `src/lib/db/schema/`, puis écrit :
  * - `docs/donnees/DICTIONNAIRE.md` : une section par domaine (mêmes domaines qu'Admin ALTAIR › Base de données),
  *   une fiche par table (rôle, isolation, colonnes, clés, index, contrôles, déclencheurs) ;
  * - `docs/donnees/erd/<domaine>.mmd` : schéma des relations du domaine (Mermaid), lisible dans GitHub.
@@ -10,7 +10,7 @@
  * régénère sur la base de test et échoue si les fichiers du dépôt ne sont plus à jour.
  * Rien d'aléatoire ni de daté dans la sortie : deux exécutions sur le même schéma donnent les mêmes fichiers.
  */
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { DB_DOMAINS, classifyColumn, domainLabel, domainOf, type DomainKey } from "../src/lib/platform/db-catalog";
 
@@ -31,7 +31,7 @@ const ON_DELETE: Record<string, string> = {
   d: "valeur par défaut",
 };
 
-/** Première phrase du commentaire JSDoc qui précède chaque `pgTable("nom")` de schema.ts. */
+/** Première phrase du commentaire JSDoc qui précède chaque `pgTable("nom")` du schéma (src/lib/db/schema/). */
 export function tableRoles(schemaSource: string): Map<string, string> {
   const roles = new Map<string, string>();
   const re = /\/\*\*((?:(?!\*\/)[\s\S])*?)\*\/\s*export const \w+ = pgTable\(\s*"(\w+)"/g;
@@ -111,7 +111,7 @@ export async function buildDictionary(q: Query, schemaSource: string): Promise<M
     "",
     "Fichier généré par `pnpm db:dictionnaire` (scripts/dictionnaire-donnees.ts) depuis une base migrée : ne pas le modifier",
     "à la main. Un test échoue s'il n'est plus à jour. Le rôle de chaque table vient du commentaire qui la précède dans",
-    "`src/lib/db/schema.ts`. Colonnes « personnel » et « secret » : même classement qu'Admin ALTAIR › Base de données",
+    "`src/lib/db/schema/`. Colonnes « personnel » et « secret » : même classement qu'Admin ALTAIR › Base de données",
     "(jamais affichées en clair).",
     "",
     `${tables.length} tables, ${columns.length} colonnes, ${fks.length} clés étrangères, ${idx.length} index, ` +
@@ -151,7 +151,7 @@ export async function buildDictionary(q: Query, schemaSource: string): Promise<M
         "",
         `### ${t.name}`,
         "",
-        roles.get(t.name) ?? "Rôle non décrit dans schema.ts.",
+        roles.get(t.name) ?? "Rôle non décrit dans le schéma.",
         "",
       );
       md.push("| Colonne | Type | Vide permis | Défaut | Classe |", "|---|---|---|---|---|");
@@ -232,7 +232,14 @@ export async function buildDictionary(q: Query, schemaSource: string): Promise<M
 export const DICTIONARY_DIR = "docs/donnees";
 
 /** Lecture de schema.ts relative à la racine du dépôt. */
-export const readSchemaSource = (root = process.cwd()) => readFileSync(path.join(root, "src/lib/db/schema.ts"), "utf8");
+export const readSchemaSource = (root = process.cwd()) => {
+  const dir = path.join(root, "src/lib/db/schema");
+  return readdirSync(dir)
+    .filter((f) => f.endsWith(".ts"))
+    .sort()
+    .map((f) => readFileSync(path.join(dir, f), "utf8"))
+    .join("\n");
+};
 
 async function main() {
   const { default: pg } = await import("pg");

@@ -15,15 +15,15 @@ Langue de travail avec le porteur du projet : **français**.
 - Aucun achat, envoi réel, déploiement public ou création de dépôt distant sans accord explicite du porteur.
 
 ## Commandes
-`pnpm typecheck` · `pnpm test` · `pnpm build` · `pnpm test:e2e` · `pnpm db:generate` (après modification de `src/lib/db/schema.ts`) · `pnpm db:migrate`
+`pnpm typecheck` · `pnpm test` · `pnpm build` · `pnpm test:e2e` · `pnpm db:generate` (après modification de `src/lib/db/schema/<domaine>.ts`) · `pnpm db:migrate`
 
 ## Finir un lot vite (v0.611.3)
 1. `pnpm prep` au début : PostgreSQL démarré, verrous réglés, bases de test, `.env.local` de test, dépendances (une commande, idempotente).
 2. Pendant le travail : `pnpm test:touche` (seulement les tests liés aux fichiers modifiés depuis `origin/main`) + `pnpm typecheck`. Pas la suite complète en local : la CI la lance (5 morceaux de tests + 4 morceaux e2e, ~6 min).
-3. Numéro de la file attribué : `pnpm renumeroter <provisoire> <attribué>` (package.json, releases.ts, CHANGELOG, suivi). Migrations : `when` du journal toujours croissant.
+3. Numéro de la file attribué : `pnpm renumeroter <provisoire> <attribué>` (package.json, fiche `versions/`, suivi). Migrations : `when` du journal toujours croissant.
 4. Mettre la branche à jour avec `main` juste avant de fusionner (même contenu = pas de tests refaits sur main, en ligne ~8 min), puis activer la fusion automatique en squash : GitHub fusionne dès que `verify` (qui inclut les e2e) est vert. Ne pas lancer de workflow_dispatch en plus du passage pull_request.
 5. Jusqu'à 6 lots prêts par mise en ligne (règle de Jonas du 19/12) ; un lot avec migration part seul.
 
 ## Fin de session
 Mettre à jour ROADMAP.md, TASKS.md, CHANGELOG.md, KNOWN_ISSUES.md (et DECISIONS.md si décision technique).
-À chaque nouvelle version : `package.json`, `CHANGELOG.md` et une note en langage simple dans `src/lib/releases.ts` (page « Nouveautés » ; un test l'impose).
+À chaque nouvelle version : `package.json` et une fiche `versions/<version>.md` (note en langage simple pour la page « Nouveautés » + détail technique, format dans `versions/README.md` ; un test l'impose). `CHANGELOG.md` et `src/lib/releases/archive.ts` sont figés à la v0.643.1 : ne plus y écrire.

@@ -1,15 +1,7 @@
 # Journal des modifications
 
-## [0.644.0] — 20/12/2026 — Navigo et transports, sans oubli (audit RH v0.643, lot 1)
-
-### Ajouté (brief de Jonas du 20/12, §16-18 « particulièrement importante »)
-- **RH › Navigo et transports** (`/rh/transports`, onglet « Fin de mois ») : un tableau par mois et par établissement (titre, période, prix, part employeur, justificatif, statut Valide / À vérifier / Manquant / Expire bientôt / Expiré / Transmis / À régulariser / Non concerné), filtre « seulement ceux qui demandent une action », ajout par la direction avec justificatif, validation (avec corrections), refus avec motif obligatoire, suppression. Montants visibles seulement avec le droit `team.sensitive`.
-- **Moteur** `src/lib/team/transport.ts` (règles datées et sourcées, vérifiées le 20/12/2026 sur Légifrance et Service-Public F37900) : 50 % minimum (R3261-1), annuel au 1/12 sur sa période (R3261-4), temps partiel < mi-temps au prorata de la moitié (R3261-9), exonération 75 % en 2026, 2027 inconnue (« Donnée manquante »). Seuls les titres validés comptent ; doublons (même fichier ou même période) écartés. Absences : rien n'est déduit (aucun texte public).
-- **Relances** : « Relancer » envoie une notification au salarié (manquant, expire bientôt, expiré), une seule fois par salarié et par mois.
-- **Appli salarié › Mon transport** (`/mon-planning/transport`, depuis Documents) : dépôt photo ou PDF (préremplissage depuis le texte du PDF), « Je n'ai plus d'abonnement », historique et montant remboursé du mois ; la direction est prévenue.
-- **Fin de mois** : colonne Transport issue des titres validés (« Navigo mois 45,40 € », « (1/12 du titre) »), contrôles « justificatif à vérifier » et « justificatif manquant » ; après envoi à la comptable, statut « Transmis », et « À régulariser » si un titre change ensuite.
-- **Fin de mois comparée au mois précédent** (lot 3, `compareWithPrevious`) : d'après la dernière version envoyée du mois précédent, contrôle orange « Variable habituelle absente ce mois-ci » (transport, mutuelle, saisie sur salaire, avec la valeur du mois dernier), orange « Salarié du mois dernier sans ligne » (sans sortie enregistrée), bleu « Heures très différentes du mois dernier » (écart ≥ 40 % et ≥ 20 h), bleu si le mois précédent n'a jamais été envoyé. Rien de bloquant ; montants réservés jamais cités sans `team.sensitive`.
-- Données : migration `0279_rh_transports` (tables `employee_transport_passes`, `employee_transport_requests`, RLS, clés « même restaurant »), export RGPD du salarié (`justificatifs_transport.csv`, `demandes_transport.csv`), catégorie de fichier « transport » (confidentielle). Les indemnités mensuelles existantes sont gardées telles quelles.
+Depuis la v0.644 (20/12/2026), le détail de chaque version est dans sa fiche [`versions/<version>.md`](versions/README.md),
+section « Détail technique ». Ce fichier garde les versions jusqu'à la v0.643.1 et ne reçoit plus rien.
 
 ## [0.643.1] — 20/12/2026 — Factures en attente, comme dans Pennylane
 
