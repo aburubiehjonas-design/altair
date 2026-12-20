@@ -9,7 +9,7 @@ import { shotSrcSet } from "@/lib/site/shots";
 
 /**
  * `eager` : capture chargée tout de suite (haut de page). `priority` (par défaut = `eager`) : demandée en priorité
- * haute, avant la police et la feuille de style. v0.663 : l'accueil la retire, sa capture étant sous le titre (élément le
+ * haute, avant la police et la feuille de style. v0.677 : l'accueil la retire, sa capture étant sous le titre (élément le
  * plus grand de l'écran) et hors de l'écran du téléphone ; elle reste prioritaire sur les pages module, où c'est elle.
  */
 export function Browser({

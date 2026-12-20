@@ -57,7 +57,7 @@ export function SiteMotion() {
 
     const tracked = Array.from(document.querySelectorAll<HTMLElement>("[data-progress]"));
     let frame = 0;
-    // v0.663 : la variable n'est réécrite que si elle change. Hors de l'écran elle reste à 0 ou 1 : plus aucune écriture,
+    // v0.677 : la variable n'est réécrite que si elle change. Hors de l'écran elle reste à 0 ou 1 : plus aucune écriture,
     // donc plus de recalcul de style pour ces éléments à chaque image du défilement.
     const last = new Map<HTMLElement, string>();
     const update = () => {

@@ -1,6 +1,6 @@
 # Feuille de route
 
-**20/12/2026 (v0.663)** : site vitrine plus rapide sans rien changer à l'écran : feuille de style du site seule (196 → 70 Ko), menu sans le catalogue, moins de recalculs (accueil téléphone 88 → 93 en mesure alternée).
+**20/12/2026 (v0.677)** : site vitrine plus rapide sans rien changer à l'écran : feuille de style du site seule (196 → 70 Ko), menu sans le catalogue, moins de recalculs (accueil téléphone 88 → 93 en mesure alternée).
 
 **20/12/2026 (v0.656)** : audit extrême de performance, lot 1 : planning et achats plus rapides aux heures de pointe (rush ×2 sur 3 ans : clics > 2 s ~29 % → 8-23 %), carte d'avis 3 fois plus légère, budget de poids des écrans en CI.
 

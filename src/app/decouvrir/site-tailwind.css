@@ -1,5 +1,5 @@
 /*
- * Feuille du site public (optimisation du site vitrine, v0.663) : les mêmes jetons, la même base et les mêmes utilitaires
+ * Feuille du site public (optimisation du site vitrine, v0.677) : les mêmes jetons, la même base et les mêmes utilitaires
  * que globals.css, mais générés seulement à partir des fichiers du site. Avant, chaque visiteur téléchargeait et analysait
  * les 196 Ko de CSS de toute l'application ; ici ≈ 70 Ko, règle pour règle identiques à celles du site.
  * La mise en page racine n'importe plus globals.css : chaque espace de l'application l'importe dans sa propre mise en page

@@ -3,7 +3,7 @@ import { dirname, join, relative, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 
 /**
- * Optimisation du site vitrine (v0.663) : le site public ne télécharge plus les 196 Ko de CSS de toute l'application.
+ * Optimisation du site vitrine (v0.677) : le site public ne télécharge plus les 196 Ko de CSS de toute l'application.
  * La mise en page racine n'importe plus globals.css ; chaque espace de l'application l'importe dans sa propre mise en
  * page, et /decouvrir charge site-tailwind.css (mêmes règles, générées seulement depuis les fichiers du site).
  */

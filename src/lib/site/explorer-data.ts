@@ -2,7 +2,7 @@ import { MODULES, type SiteModule } from "./catalog";
 
 /**
  * Ce que les explorateurs montrent d'un module. Les données viennent de la page (composant serveur) : le catalogue
- * complet (textes SEO, FAQ, sécurité…) ne part plus dans le JavaScript du navigateur (optimisation du site vitrine, v0.663).
+ * complet (textes SEO, FAQ, sécurité…) ne part plus dans le JavaScript du navigateur (optimisation du site vitrine, v0.677).
  */
 export type ExplorerModule = Pick<SiteModule, "slug" | "name" | "color" | "soft" | "icon" | "tagline" | "intro"> & {
   features: SiteModule["features"];
