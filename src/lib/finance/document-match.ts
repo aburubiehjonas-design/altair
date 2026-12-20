@@ -49,6 +49,22 @@ export interface MatchedLine {
   /** Pour « a_verifier » : pourquoi la ligne n'a pas pu être comparée entièrement. */
   note: string | null;
   score: number;
+  /** Écart de prix non nul mais dans la tolérance réglée (audit Achats du 20/12/2026, lot 2) : affiché, non signalé. */
+  priceWithinTolerance: boolean;
+}
+
+/** Options de comparaison : tolérance d'écart de prix en % du prix attendu (null ou absent = 0, tout écart compte). */
+export interface MatchOptions {
+  priceTolerancePct?: string | null;
+}
+
+/** L'écart de prix reste-t-il dans la tolérance (|écart| ≤ prix attendu × tolérance %) ? Tolérance nulle = jamais. */
+export function priceGapWithinTolerance(priceGap: D, expectedPrice: D, tolerancePct: string | null | undefined): boolean {
+  if (priceGap.isZero()) return true;
+  if (!tolerancePct) return false;
+  const tol = new D(tolerancePct);
+  if (tol.lte(0)) return false;
+  return priceGap.abs().lte(expectedPrice.abs().times(tol).div(100));
 }
 
 const STOP = new Set([
@@ -270,8 +286,14 @@ const dec = (v: string | null | undefined) => {
 };
 
 /** Compare une ligne attendue à la ligne du document qui lui correspond (ou à rien). */
-export function compareLine(e: ExpectedLine | null, d: DocumentLine | null, s = 0): MatchedLine {
+export function compareLine(
+  e: ExpectedLine | null,
+  d: DocumentLine | null,
+  s = 0,
+  opts: MatchOptions = {},
+): MatchedLine {
   const base = {
+    priceWithinTolerance: false,
     expected: e,
     doc: d,
     docQuantity: null,
@@ -317,7 +339,9 @@ export function compareLine(e: ExpectedLine | null, d: DocumentLine | null, s = 
   const priceGap =
     price === null ? null : price.toDecimalPlaces(2, D.ROUND_HALF_UP).minus(expP.toDecimalPlaces(2, D.ROUND_HALF_UP));
   if (quantityGap !== null && !quantityGap.isZero()) gaps.push(docQ!.isZero() ? "manquant" : "quantite");
-  if (priceGap !== null && !priceGap.isZero()) gaps.push("prix");
+  const tolerated =
+    priceGap !== null && !priceGap.isZero() && priceGapWithinTolerance(priceGap, expP, opts.priceTolerancePct);
+  if (priceGap !== null && !priceGap.isZero() && !tolerated) gaps.push("prix");
   if (price === null && (lineHt !== null || unitPrice !== null)) notes.push("prix non comparable");
   if (notes.length) gaps.push("a_verifier");
   const impactHt =
@@ -335,6 +359,7 @@ export function compareLine(e: ExpectedLine | null, d: DocumentLine | null, s = 
     impactHt,
     gaps,
     note: notes.join(" ; ") || null,
+    priceWithinTolerance: tolerated,
   };
 }
 
@@ -342,7 +367,11 @@ export function compareLine(e: ExpectedLine | null, d: DocumentLine | null, s = 
  * Rapproche les lignes du document des lignes attendues (meilleure ressemblance d'abord, une ligne au plus de chaque côté).
  * Renvoie les lignes attendues dans leur ordre, puis les lignes du document en plus.
  */
-export function matchDocument(expected: readonly ExpectedLine[], doc: readonly DocumentLine[]) {
+export function matchDocument(
+  expected: readonly ExpectedLine[],
+  doc: readonly DocumentLine[],
+  opts: MatchOptions = {},
+) {
   const pairs: { i: number; j: number; s: number }[] = [];
   expected.forEach((e, i) =>
     doc.forEach((d, j) => {
@@ -360,10 +389,10 @@ export function matchDocument(expected: readonly ExpectedLine[], doc: readonly D
     }
   const lines = expected.map((e, i) => {
     const m = ei.get(i);
-    return compareLine(e, m ? doc[m.j]! : null, m?.s ?? 0);
+    return compareLine(e, m ? doc[m.j]! : null, m?.s ?? 0, opts);
   });
   doc.forEach((d, j) => {
-    if (!used.has(j)) lines.push(compareLine(null, d));
+    if (!used.has(j)) lines.push(compareLine(null, d, 0, opts));
   });
   const withGaps = lines.filter((l) => l.gaps.length);
   return {

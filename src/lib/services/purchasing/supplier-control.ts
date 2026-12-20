@@ -23,6 +23,7 @@ import {
   type DocumentLine,
   type DocumentMatch,
   type ExpectedLine,
+  type MatchOptions,
 } from "@/lib/finance";
 import { AiProviderError, readDeliveryNote, type DeliveryNoteMime, type DeliveryNoteRead } from "@/lib/ai/provider";
 import { OcrError, ocrDocument } from "@/lib/ocr/tesseract";
@@ -30,6 +31,7 @@ import { resolveItemContent } from "@/lib/finance/stock";
 import { parseDeliveryNoteText } from "@/lib/ocr/delivery-note-text";
 import { referencesToLearn, type Learned } from "@/lib/stock/reference-learning";
 import { writeAudit } from "@/lib/services/core/audit";
+import { purchaseControlForUnchecked } from "@/lib/services/purchasing/purchase-settings";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { sniffMime } from "@/lib/services/team/employee-space";
 import { aiConnection, aiMonthSpend, type AiBudgetConfig } from "@/lib/services/steering/ai-budget";
@@ -71,9 +73,11 @@ async function expectedLines(
   basis: "commande" | "facture",
   dbx: DB,
   pre?: ExpectedPrefetch,
-): Promise<ExpectedLine[]> {
+): Promise<ExpectedLine[] & { opts: MatchOptions }> {
   const data = pre ?? (await prefetchExpected(ctx, [o], dbx));
-  return buildExpected(o, basis, data);
+  return Object.assign(buildExpected(o, basis, data), {
+    opts: { priceTolerancePct: data.priceTolerance.get(o.establishmentId) ?? null },
+  });
 }
 
 /**
@@ -93,10 +97,12 @@ export interface ExpectedPrefetch {
   }[];
   aliases: { itemId: string | null; label: string }[];
   offers: { itemId: string; supplierId: string; ref: string | null; label: string | null }[];
+  /** Tolérance d'écart de prix par établissement (audit Achats du 20/12/2026, lot 2) ; null = 0 %. */
+  priceTolerance: Map<string, string | null>;
 }
 
 async function prefetchExpected(ctx: AccessContext, orders: readonly Order[], dbx: DB): Promise<ExpectedPrefetch> {
-  if (!orders.length) return { lines: [], aliases: [], offers: [] };
+  if (!orders.length) return { lines: [], aliases: [], offers: [], priceTolerance: new Map() };
   const L = schema.purchaseOrderLines,
     I = schema.purchaseItems;
   const lines = await dbx
@@ -154,7 +160,10 @@ async function prefetchExpected(ctx: AccessContext, orders: readonly Order[], db
           ),
       ])
     : [[], []];
-  return { lines, aliases, offers };
+  const estIds = [...new Set(orders.map((o) => o.establishmentId))];
+  const control = await purchaseControlForUnchecked(ctx, estIds, dbx);
+  const priceTolerance = new Map(estIds.map((id) => [id, control.get(id)?.priceTolerancePct ?? null]));
+  return { lines, aliases, offers, priceTolerance };
 }
 
 function buildExpected(o: Order, basis: "commande" | "facture", data: ExpectedPrefetch): ExpectedLine[] {
@@ -526,7 +535,7 @@ export async function deliveryNoteControlUnchecked(
   if (!scan) return { scan: null, match: null, prefill: null };
   if (scan.status !== "lu" || !scan.extracted) return { scan, match: null, prefill: null };
   const expected = await expectedLines(ctx, o, "commande", dbx, pre?.expected);
-  const match = matchDocument(expected, scan.extracted.lines as DocumentLine[]);
+  const match = matchDocument(expected, scan.extracted.lines as DocumentLine[], expected.opts);
   // Préremplissage de la réception : quantité et prix lus, ligne par ligne (0 pour un manquant).
   const prefill: Record<string, { quantity: string; unitPriceHt: string | null }> = {};
   for (const l of match.lines) {
@@ -604,7 +613,7 @@ export async function prefetchPennylaneInvoices(
     records: [],
     numbers: new Map(),
     suppliers: new Map(),
-    expected: { lines: [], aliases: [], offers: [] },
+    expected: { lines: [], aliases: [], offers: [], priceTolerance: new Map() },
   };
   if (!orders.length) return empty;
   const R = schema.pennylaneRecords,
@@ -764,7 +773,7 @@ export async function pennylaneInvoiceUnchecked(ctx: AccessContext, o: Order, db
     );
     let best: { r: Rec; score: number; dist: number } | null = null;
     for (const r of candidates) {
-      const m = r.lines?.length ? matchDocument(expected, r.lines) : null;
+      const m = r.lines?.length ? matchDocument(expected, r.lines, expected.opts) : null;
       const score = m ? m.lines.filter((l) => l.expected && l.doc).length : -1;
       const dist = Math.abs(Date.parse(r.date ?? ref) - Date.parse(ref));
       if (!best || score > best.score || (score === best.score && dist < best.dist)) best = { r, score, dist };
@@ -786,7 +795,7 @@ export async function pennylaneInvoiceUnchecked(ctx: AccessContext, o: Order, db
   return {
     state: "compare" as PennylaneInvoiceState,
     invoice,
-    match: matchDocument(expected, chosen.r.lines),
+    match: matchDocument(expected, chosen.r.lines, expected.opts),
     how: chosen.how,
   };
 }

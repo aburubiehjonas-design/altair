@@ -415,6 +415,9 @@ export async function sendOrder(
         `Budget ${COST_CENTER_LABELS[over.costCenter].toLowerCase()} de la semaine dépassé de ${formatEUR(over.over)} (${formatEUR(over.spent.add(over.total))} pour ${formatEUR(over.budget)}) : la commande doit être validée par un responsable.`,
       );
   }
+  // Envoi sans numéro client bloqué si l'établissement l'a choisi (audit Achats du 20/12/2026, lot 2) ; sinon avertissement seul.
+  const requireRef = (await purchaseControlForUnchecked(ctx, [o.establishmentId], dbx)).get(o.establishmentId)!
+    .requireCustomerRef;
   const year = today().slice(0, 4);
   for (let attempt = 0; attempt < 5; attempt++) {
     const [{ max }] = (await dbx
@@ -437,6 +440,11 @@ export async function sendOrder(
         if (!k) throw new OrderError("Ajoutez au moins un produit avant d'envoyer la commande.");
         // Numéro client de l'établissement figé sur le bon (audit Achats du 20/12/2026, NC-01) : "" = envoyé sans numéro.
         const customerRef = (await customerRefFor(tx, ctx.organizationId, o.establishmentId, o.supplierId)) ?? "";
+        if (requireRef && !customerRef)
+          throw new OrderError(
+            "Numéro client manquant chez ce fournisseur : ajoutez-le sur la fiche du fournisseur avant d'envoyer la commande.",
+            { code: "refus" },
+          );
         await tx
           .update(schema.purchaseOrders)
           .set({ status: "sent", number, orderedAt: new Date(), sentCustomerRef: customerRef, updatedAt: new Date() })

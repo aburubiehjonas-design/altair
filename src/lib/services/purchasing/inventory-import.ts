@@ -103,6 +103,8 @@ export function stockUnitOf(raw: string | null): string | null {
     packs: "pack",
     bib: "BIB",
     bibs: "BIB",
+    sachet: "sachet",
+    sachets: "sachet",
   };
   const v = map[u] ?? null;
   return v && (PURCHASE_UNITS_FOR_IMPORT as readonly string[]).includes(v) ? v : null;
