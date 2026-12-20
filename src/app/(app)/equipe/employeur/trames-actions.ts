@@ -1,20 +1,20 @@
 "use server";
-import { notFound } from "next/navigation";
 import { revalidatePath } from "next/cache";
-import { requestMeta, requirePage } from "@/lib/auth/session";
-import { PlatformAccessError } from "@/lib/services/platform/platform";
+import { requirePage } from "@/lib/auth/session";
+import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { deleteTrame, uploadTrames } from "@/lib/services/team/contract-trames";
 import { TrameError } from "@/lib/team/contract-trames";
 import type { FormState } from "@/components/ui/action-form";
 
-async function who() {
-  const s = await requirePage();
-  return { userId: s.user.id, meta: { ip: (await requestMeta()).ip } };
-}
+const refresh = (establishmentId: string) => {
+  revalidatePath("/equipe/employeur");
+  revalidatePath(`/administration/etablissements/${establishmentId}`);
+};
 
-/** Dépôt des trames de l'avocat : un zip ou un ou plusieurs .docx ; chaque fichier est contrôlé avant d'être gardé. */
+/** Trames de l'établissement (v0.656) : un zip ou un ou plusieurs .docx, chaque fichier contrôlé avant d'être gardé. */
 export async function uploadTramesAction(_p: FormState, f: FormData): Promise<FormState> {
-  const a = await who();
+  const s = await requirePage("team.manage");
+  const establishmentId = String(f.get("establishmentId") ?? "");
   const files = await Promise.all(
     f
       .getAll("files")
@@ -23,30 +23,31 @@ export async function uploadTramesAction(_p: FormState, f: FormData): Promise<Fo
   );
   if (!files.length) return { status: "error", message: "Choisissez le zip des trames ou des fichiers Word (.docx)." };
   try {
-    const r = await uploadTrames(a.userId, files, a.meta);
-    revalidatePath("/plateforme/contrats");
+    const r = await uploadTrames(s.ctx, establishmentId, files);
+    refresh(establishmentId);
     const ok = `${r.saved.length} trame${r.saved.length > 1 ? "s" : ""} enregistrée${r.saved.length > 1 ? "s" : ""}.`;
     const ko = r.rejected.length
       ? ` Refusé : ${r.rejected.map((x) => `${x.fileName} (${x.reason})`).join(" ; ")}.`
       : "";
     return { status: r.saved.length ? "success" : "error", message: `${ok}${ko}`.slice(0, 1500) };
   } catch (e) {
-    if (e instanceof PlatformAccessError) notFound();
     if (e instanceof TrameError) return { status: "error", message: e.message };
+    if (e instanceof PermissionDeniedError) return { status: "error", message: e.message };
     console.error("[trames]", e);
     return { status: "error", message: "Erreur technique : rien n'a été enregistré." };
   }
 }
 
 export async function deleteTrameAction(_p: FormState, f: FormData): Promise<FormState> {
-  const a = await who();
+  const s = await requirePage("team.manage");
+  const establishmentId = String(f.get("establishmentId") ?? "");
   try {
-    await deleteTrame(a.userId, String(f.get("position") ?? ""), a.meta);
+    await deleteTrame(s.ctx, establishmentId, String(f.get("position") ?? ""));
   } catch (e) {
-    if (e instanceof PlatformAccessError) notFound();
+    if (e instanceof PermissionDeniedError) return { status: "error", message: e.message };
     console.error("[trames]", e);
     return { status: "error", message: "Erreur technique : rien n'a été modifié." };
   }
-  revalidatePath("/plateforme/contrats");
-  return { status: "success", message: "Trame retirée : ce poste reprend le modèle ALTAIR." };
+  refresh(establishmentId);
+  return { status: "success", message: "Trame retirée : ce poste reprend le modèle de contrat ALTAIR." };
 }

@@ -41,8 +41,6 @@ COPY --from=build --chown=node:node /app/.next/standalone ./
 COPY --from=build --chown=node:node /app/.next/static ./.next/static
 COPY --from=build --chown=node:node /app/public ./public
 COPY --from=build --chown=node:node /app/models ./models
-# Trames de contrats de l'avocat intégrées (v0.271, ADR-237).
-COPY --from=build --chown=node:node /app/trames ./trames
 COPY --from=build --chown=node:node /app/code-map.json ./code-map.json
 # Fiches de version de la page Nouveautés (v0.644, audit de propreté PR-03), lues au démarrage du serveur.
 COPY --from=build --chown=node:node /app/versions ./versions
