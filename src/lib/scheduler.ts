@@ -43,6 +43,7 @@ import { runGoogleReviews } from "@/lib/services/marketing/google-business";
 import { runGooglePosts } from "@/lib/services/marketing/google-posts";
 import { syncAdSpend } from "@/lib/services/marketing/ads";
 import { runMonthlyMarketingReports } from "@/lib/services/marketing/monthly-report";
+import { runPresenceAlerts } from "@/lib/services/marketing/presence";
 import { purgeSocialVideos } from "@/lib/services/marketing/social-video";
 import { runMailboxSyncs } from "@/lib/services/core/mailbox";
 import { todayParis } from "@/lib/web/scope";
@@ -508,6 +509,15 @@ export function schedulerSteps(now: Date): SchedulerStep[] {
         const wd = await runWeeklyPurchasingDigest(now, publicAppUrl());
         if (wd.organizations)
           info(`résumé achats du lundi : ${wd.recipients} destinataire(s), ${wd.organizations} organisation(s)`);
+      },
+    },
+    // Présence (v0.692) : le lundi à partir de 9 h, infos à corriger sur Google ou Facebook (une notification par établissement et par semaine).
+    {
+      name: "présence en ligne du lundi",
+      module: "marketing-aujourdhui",
+      run: async () => {
+        const r = await runPresenceAlerts(now);
+        if (r.checked) info(`présence en ligne : ${r.checked} établissement(s) relu(s), ${r.notified} alerte(s)`);
       },
     },
     // Résumé HACCP du lundi (H-14) : à partir du lundi 8 h, une fois par organisation et par semaine, aux responsables HACCP.

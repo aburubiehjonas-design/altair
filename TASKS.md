@@ -3,7 +3,7 @@
 ## V2 · Préparation du restaurant pilote
 
 - [x] Marketing lot 1 « SEO local » (v0.691) : plan de mots-clés, suivi 6 mois des recherches Google, score SEO local, mots-clés dans les actualités (attend la validation de Jonas).
-- [ ] Marketing lot 2 « Présence » : alertes infos manquantes ou différentes (Google, Facebook), copie entre établissements, recommandations.
+- [x] Marketing lot 2 « Présence » (v0.692) : Google et Facebook comparés, alertes classées, notification du lundi, copie entre établissements (attend la validation de Jonas).
 - [ ] Marketing lot 3 « E-réputation » : avis Facebook, thèmes des avis, alerte sujet sensible, rapport.
 - [ ] Marketing lot 4 « Réseaux » : réponses aux commentaires, publication multi-établissements, benchmark Instagram.
 - [x] Audit complet des bugs du 20/12 (v0.677) : 3 568 pages, 1 214 envois de formulaires, 7 485 adresses piégées, cloisonnement gérant ; refus en erreur 500, dates UTC, dates impossibles, montants mal saisis corrigés ; robots dans `scripts/audit-bugs/` (restes K-686).

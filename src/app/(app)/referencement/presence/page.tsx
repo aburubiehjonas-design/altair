@@ -1,0 +1,200 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { headers } from "next/headers";
+import { CheckCircle2, CircleAlert, ExternalLink } from "lucide-react";
+import { requirePage } from "@/lib/auth/session";
+import { hasPermission } from "@/lib/auth/permissions";
+import { todayParis } from "@/lib/web/scope";
+import { publicOrigin } from "@/lib/http/public-origin";
+import { getPresence } from "@/lib/services/marketing/presence";
+import { COPY_FIELDS, ISSUE_LABELS, PLATFORM_LABELS } from "@/lib/seo/presence";
+import { FigureCard } from "@/components/finance/figure";
+import { ActionForm } from "@/components/ui/action-form";
+import { Badge, Card, CardTitle, EmptyState, Label, PageHeader, Select } from "@/components/ui/primitives";
+import { loadScope } from "../../scope-data";
+import { copyPresenceAction } from "./actions";
+
+export const metadata: Metadata = { title: "Présence" };
+const btn =
+  "inline-flex h-11 items-center justify-center rounded-btn px-3 text-sm font-semibold disabled:opacity-50 lg:h-9";
+const TONE = { manquant: "warning", different: "danger", a_verifier: "info" } as const;
+
+export default async function PresencePage({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
+  const s = await requirePage("marketing.view");
+  const sp = await searchParams;
+  const scope = await loadScope(s.ctx, sp, { allowAll: false });
+  const est = scope.establishments.find((e) => e.id === scope.selection);
+  if (!est)
+    return (
+      <>
+        <PageHeader eyebrow="Marketing · Google" title="Présence" />
+        <EmptyState title="Aucun établissement accessible" />
+      </>
+    );
+  const h = await headers();
+  const p = await getPresence(s.ctx, est.id, todayParis(), publicOrigin(h));
+  const manage = hasPermission(s.ctx, "marketing.manage");
+  const others = scope.establishments.filter((e) => e.id !== est.id);
+  return (
+    <>
+      <PageHeader
+        eyebrow="Marketing · Google"
+        title="Présence"
+        meta={`${est.name} · vos infos exactes partout. Google et Facebook sont relus en direct et comparés à votre fiche ALTAIR ; les autres sites n'ouvrent pas leurs données aux restaurants, leur état vient de vos vérifications dans Référencement. Chaque lundi matin, ALTAIR vous prévient s'il reste une information importante à corriger.`}
+      />
+      {scope.establishments.length > 1 && (
+        <nav aria-label="Établissement" className="mb-4 flex flex-wrap gap-2">
+          {scope.establishments.map((e) => (
+            <Link
+              key={e.id}
+              href={`/referencement/presence?e=${e.id}`}
+              className={`inline-flex min-h-11 items-center rounded-full border px-3 py-1.5 text-sm lg:min-h-0 ${e.id === est.id ? "border-accent bg-accent-soft font-medium text-accent" : "border-border bg-surface hover:border-border-strong"}`}
+            >
+              {e.name}
+            </Link>
+          ))}
+        </nav>
+      )}
+
+      <div className="mb-6 grid grid-cols-1 items-start gap-4 lg:grid-cols-[280px_1fr]">
+        <FigureCard figure={p.score} emphasis />
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3" data-platforms>
+          {p.platforms.map((pl) => (
+            <Card key={pl.platform} data-platform={pl.platform}>
+              <CardTitle hint={pl.linked ? `${pl.earned} / ${pl.total} points` : undefined}>
+                {PLATFORM_LABELS[pl.platform]}
+              </CardTitle>
+              {!pl.linked ? (
+                <p className="text-sm text-muted">
+                  {pl.platform === "sites" ? (
+                    <>
+                      Aucun site vérifié.{" "}
+                      <Link href={`/referencement?e=${est.id}#sites`} className="text-accent hover:underline">
+                        Cocher vos sites
+                      </Link>
+                    </>
+                  ) : (
+                    <>
+                      Pas relié.{" "}
+                      <Link href="/administration/connexions" className="text-accent hover:underline">
+                        Relier
+                      </Link>
+                    </>
+                  )}
+                </p>
+              ) : pl.issues.length === 0 ? (
+                <p className="flex items-center gap-1 text-sm text-success">
+                  <CheckCircle2 className="h-4 w-4" aria-hidden /> Tout est exact
+                </p>
+              ) : (
+                <p className="text-sm text-warning">{pl.issues.length} point{pl.issues.length > 1 ? "s" : ""} à corriger</p>
+              )}
+            </Card>
+          ))}
+        </div>
+      </div>
+
+      <Card className="mb-6" data-presence-issues>
+        <CardTitle hint={p.issues.length ? "les plus importantes d'abord" : undefined}>
+          Recommandations et alertes
+        </CardTitle>
+        {p.issues.length === 0 ? (
+          <p className="text-sm text-success">
+            Rien à corriger. Pensez à revérifier vos sites après chaque changement d&apos;horaires ou de téléphone.
+          </p>
+        ) : (
+          <ul className="space-y-3">
+            {p.issues.map((x) => (
+              <li key={x.code} data-issue={x.code} className="flex items-start gap-2 text-sm">
+                <CircleAlert
+                  className={`mt-0.5 h-4 w-4 shrink-0 ${x.weight === 3 ? "text-danger" : "text-warning"}`}
+                  aria-hidden
+                />
+                <span className="min-w-0">
+                  <b>{x.label}</b> <Badge tone={TONE[x.kind]}>{ISSUE_LABELS[x.kind]}</Badge>
+                  <span className="block text-muted">{x.advice}</span>
+                  {x.external ? (
+                    <a
+                      href={x.href}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 text-accent hover:underline"
+                    >
+                      Ouvrir le site <ExternalLink className="h-3 w-3" aria-hidden />
+                    </a>
+                  ) : (
+                    <Link href={x.href} className="text-accent hover:underline">
+                      Corriger
+                    </Link>
+                  )}
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </Card>
+
+      {manage && others.length > 0 && (
+        <Card className="mb-6" data-copy>
+          <CardTitle>Reprendre les infos d&apos;un autre établissement</CardTitle>
+          <p className="mb-3 text-sm text-muted">
+            Copie dans la fiche Référencement de {est.name} les informations cochées. Le nom, l&apos;adresse et le
+            téléphone ne se copient jamais. Rien n&apos;est envoyé à Google ni à Facebook : enregistrez ensuite chaque
+            fiche sur sa page.
+          </p>
+          <ActionForm
+            action={copyPresenceAction}
+            hidden={{ to: est.id }}
+            submit="Copier dans cet établissement"
+            confirm={`Remplacer les informations cochées de ${est.name} ?`}
+            buttonClass={`${btn} bg-accent text-white shadow-accent hover:bg-accent-strong`}
+          >
+            <div className="mb-3 max-w-sm">
+              <Label htmlFor="copy-from">Copier depuis</Label>
+              <Select id="copy-from" name="from" defaultValue={others[0]!.id}>
+                {others.map((e) => (
+                  <option key={e.id} value={e.id}>
+                    {e.name}
+                  </option>
+                ))}
+              </Select>
+            </div>
+            <fieldset className="mb-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
+              <legend className="sr-only">Informations à copier</legend>
+              {Object.entries(COPY_FIELDS).map(([code, label]) => (
+                <label key={code} className="flex min-h-11 items-center gap-2 text-sm lg:min-h-0">
+                  <input
+                    type="checkbox"
+                    name="fields"
+                    value={code}
+                    defaultChecked={code !== "website"}
+                    className="h-4 w-4"
+                  />
+                  {label}
+                </label>
+              ))}
+            </fieldset>
+          </ActionForm>
+        </Card>
+      )}
+
+      <Card>
+        <CardTitle>Les autres plateformes</CardTitle>
+        <p className="text-sm text-muted">
+          Apple Plans, Bing, Tripadvisor, TheFork et les annuaires n&apos;ouvrent aucune API aux restaurants : personne
+          ne peut y écrire automatiquement sans passer par un revendeur payant. Bing reprend votre fiche Google depuis
+          son espace (« Importer depuis Google »). Pour les autres, ALTAIR vous donne une fiche texte à copier et suit
+          ce que vous avez vérifié, dans{" "}
+          <Link href={`/referencement?e=${est.id}#sites`} className="text-accent hover:underline">
+            Référencement
+          </Link>
+          .
+        </p>
+      </Card>
+    </>
+  );
+}
