@@ -122,8 +122,8 @@ describe("HX-09 : alertes sanitaires", () => {
   it("sources d'écart ajoutées au registre et à la contrainte de base", () => {
     const codes = CORRECTIVE_SOURCES.map((s) => s.code as string);
     expect(codes).toEqual(expect.arrayContaining(["rappel_fournisseur", "tiac"]));
-    const schemaTs = readFileSync("src/lib/db/schema.ts", "utf8");
-    const ck = /haccp_corrective_actions_source_ck", sql`\$\{t\.source\} IN \(([^)]*)\)/.exec(schemaTs)![1]!;
+    const schemaTs = readFileSync("src/lib/db/schema/haccp.ts", "utf8");
+    const ck = /haccp_corrective_actions_source_ck",\s*sql`\$\{t\.source\} IN \(([^)]*)\)/.exec(schemaTs)![1]!;
     for (const c of codes) expect(ck).toContain(`'${c}'`);
     const mig = readFileSync("drizzle/0267_haccp_methode_crises.sql", "utf8");
     expect(mig).toContain("'rappel_fournisseur', 'tiac'");
