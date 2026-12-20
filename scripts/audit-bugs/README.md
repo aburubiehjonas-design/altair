@@ -1,4 +1,4 @@
-# Robots de l'audit des bugs (v0.676)
+# Robots de l'audit des bugs (v0.677)
 
 Contre l'application lancée en local sur la base de démonstration (`pnpm build && pnpm start`, comme la CI e2e),
 jamais contre la production. Les résultats vont dans `$AUDIT_DIR` (par défaut `/tmp/audit-bugs`).

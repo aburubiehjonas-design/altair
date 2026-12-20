@@ -20,7 +20,7 @@ export function span(s: { startTime: string; endTime: string }) {
 }
 /**
  * Minutes travaillées d'un shift. Quand sa date est connue, la nuit du changement d'heure compte le temps réellement
- * écoulé (fin mars : 22:00–06:00 = 7 h ; fin octobre : 9 h), sans rien saisir (v0.676). Ailleurs : heures murales.
+ * écoulé (fin mars : 22:00–06:00 = 7 h ; fin octobre : 9 h), sans rien saisir (v0.677). Ailleurs : heures murales.
  */
 export const workedMinutes = (s: { startTime: string; endTime: string; breakMinutes: number; date?: unknown }) => {
   const { start, end } = span(s);
