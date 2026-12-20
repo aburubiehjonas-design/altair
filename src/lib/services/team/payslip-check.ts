@@ -25,35 +25,39 @@ export const MAX_CHECKED_PAYSLIPS = 120;
  * séparés par un espace (une colonne de montants ne se colle pas au libellé). Un scan rend un texte vide.
  */
 export async function pdfLines(bytes: Uint8Array): Promise<string> {
-  try {
-    const { getDocumentProxy } = await import("unpdf");
-    const pdf = await getDocumentProxy(new Uint8Array(bytes));
-    const out: string[] = [];
-    for (let p = 1; p <= Math.min(pdf.numPages, 6); p++) {
-      const page = await pdf.getPage(p);
-      const content = await page.getTextContent();
-      const rows: { y: number; parts: { x: number; s: string }[] }[] = [];
-      for (const it of content.items as { str?: string; transform?: number[] }[]) {
-        if (!it.str?.trim() || !it.transform) continue;
-        const x = it.transform[4]!,
-          y = it.transform[5]!;
-        const row = rows.find((r) => Math.abs(r.y - y) <= 2);
-        if (row) row.parts.push({ x, s: it.str });
-        else rows.push({ y, parts: [{ x, s: it.str }] });
-      }
-      rows.sort((a, b) => b.y - a.y);
-      for (const r of rows)
-        out.push(
-          r.parts
-            .sort((a, b) => a.x - b.x)
-            .map((q) => q.s.trim())
-            .join(" "),
-        );
+  return (await pdfLinesMany([bytes]))[0] ?? "";
+}
+
+/**
+ * Texte de plusieurs bulletins, lus dans des processus bornés (audit cyber CX-08) : un PDF piégé ne fait plus tomber le
+ * serveur, il est seulement « illisible ». Un seul processus pour tout le mois tant qu'aucun PDF ne le fait tomber.
+ */
+export async function pdfLinesMany(files: readonly Uint8Array[]): Promise<string[]> {
+  const { readPdfsSandboxed } = await import("@/lib/files/pdf-sandbox");
+  const read = await readPdfsSandboxed(files, { items: true, maxPages: 6 }).catch(() => files.map(() => null));
+  return read.map((r) => (r ? visualLines(r.items ?? []) : ""));
+}
+
+function visualLines(pages: readonly { str: string; x: number; y: number }[][]): string {
+  const out: string[] = [];
+  for (const items of pages) {
+    const rows: { y: number; parts: { x: number; s: string }[] }[] = [];
+    for (const it of items) {
+      if (!it.str.trim()) continue;
+      const row = rows.find((r) => Math.abs(r.y - it.y) <= 2);
+      if (row) row.parts.push({ x: it.x, s: it.str });
+      else rows.push({ y: it.y, parts: [{ x: it.x, s: it.str }] });
     }
-    return out.join("\n");
-  } catch {
-    return "";
+    rows.sort((a, b) => b.y - a.y);
+    for (const r of rows)
+      out.push(
+        r.parts
+          .sort((a, b) => a.x - b.x)
+          .map((q) => q.s.trim())
+          .join(" "),
+      );
   }
+  return out.join("\n");
 }
 
 export type PayslipCheckRow = {
@@ -114,6 +118,11 @@ export async function payslipControl(ctx: AccessContext, establishmentId: string
   if (latest.size > MAX_CHECKED_PAYSLIPS)
     throw new PayslipCheckError(`Plus de ${MAX_CHECKED_PAYSLIPS} bulletins ce mois : contrôle trop long.`);
   const rows: PayslipCheckRow[] = [];
+  const toRead = sent.map((r) => latest.get(r.employeeId)).filter((f) => f?.mime === "application/pdf");
+  const texts = new Map<string, string>();
+  (await pdfLinesMany(toRead.map((f) => new Uint8Array(openFileData(f!.data))))).forEach((t, i) =>
+    texts.set(toRead[i]!.id, t),
+  );
   const byId = new Map(sent.map((r) => [r.employeeId, r]));
   for (const r of sent) {
     const f = latest.get(r.employeeId);
@@ -128,7 +137,7 @@ export async function payslipControl(ctx: AccessContext, establishmentId: string
       });
       continue;
     }
-    const text = f.mime === "application/pdf" ? await pdfLines(new Uint8Array(openFileData(f.data))) : "";
+    const text = texts.get(f.id) ?? "";
     const c = comparePayslip(readPayslip(text), r.values);
     rows.push({ employeeId: r.employeeId, name: r.name, fileId: f.id, fileName: f.fileName, ...c });
   }

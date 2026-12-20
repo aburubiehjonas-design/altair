@@ -96,8 +96,18 @@ export interface ParsedTrame {
 function openDocx(bytes: Uint8Array): Record<string, Uint8Array> {
   let files: Record<string, Uint8Array>;
   try {
-    files = unzipSync(bytes, { filter: (f) => f.originalSize <= 5_000_000 });
-  } catch {
+    // Audit cyber du 20/12/2026 (CX-06) : total décompressé plafonné (des centaines de parties de 5 Mo = des Go).
+    let total = 0;
+    files = unzipSync(bytes, {
+      filter: (f) => {
+        if (f.originalSize > 5_000_000) return false;
+        total += f.originalSize;
+        if (total > 40_000_000) throw new TrameError("Fichier Word trop volumineux une fois ouvert.");
+        return true;
+      },
+    });
+  } catch (e) {
+    if (e instanceof TrameError) throw e;
     throw new TrameError("Fichier Word illisible.");
   }
   if (!files["word/document.xml"]) throw new TrameError("Ce fichier n'est pas un document Word (.docx).");

@@ -257,8 +257,9 @@ export async function checkImage(
   ];
   if (expect.format === "tiff") return checks; // décodé par Poppler lui-même, pas par le décodeur d'images.
   try {
-    const { loadImage } = await import("@napi-rs/canvas");
-    const img = await loadImage(bytes);
+    // En-tête lu avant décodage (audit cyber CX-05) : une image géante est « illisible » sans être ouverte.
+    const { loadImageSafe } = await import("@/lib/images/safe-image");
+    const img = await loadImageSafe(new Uint8Array(bytes));
     const okDims = (!expect.width || img.width === expect.width) && (!expect.height || img.height === expect.height);
     checks.push({
       label: "Image lisible",

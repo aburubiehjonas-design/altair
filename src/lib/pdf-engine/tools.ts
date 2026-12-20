@@ -34,6 +34,8 @@ import { verifySignatures, type SignatureReport } from "./signatures";
 import { lineDiff, type DiffLine } from "./diff";
 import { OFFICE_RUNNERS } from "./office";
 import { isImageFormat, type RealFormat } from "./sniff";
+import { loadImageSafe, readImageHeader } from "@/lib/images/safe-image";
+import { pdfLibCanLoad } from "@/lib/files/pdf-sandbox";
 
 export interface Produced {
   name: string;
@@ -248,8 +250,14 @@ async function withPdfLib(
   edit: (doc: PDFDocument) => Promise<void> | void,
 ): Promise<string> {
   let doc: PDFDocument;
+  const bytes = await readFile(p.path);
+  // Flux compressés bornés avant pdf-lib (audit cyber CX-08) : une « bombe » PDF ne gonfle plus la mémoire du serveur.
+  if (!pdfLibCanLoad(bytes))
+    throw new PdfEngineError(
+      "Ce PDF est trop lourd à ouvrir dans l'éditeur : essayez d'abord « Compresser » ou « Réparer ».",
+    );
   try {
-    doc = await PDFDocument.load(await readFile(p.path), { updateMetadata: false });
+    doc = await PDFDocument.load(bytes, { updateMetadata: false });
   } catch {
     throw new PdfEngineError("Ce PDF a une structure que l'éditeur ne sait pas lire : essayez d'abord « Réparer ».");
   }
@@ -443,7 +451,9 @@ async function pdfVersImage(dir: string, inputs: InputFile[], o: Opts): Promise<
     let path = `${prefix}.${ext}`;
     if (r.code !== 0) throw new PdfEngineError(`La page ${pg} n'a pas pu être rendue.`);
     if (format === "webp" && loadImage && createCanvas) {
-      const img = await loadImage(await readFile(path));
+      const img = await loadImageSafe(await readFile(path)).catch(() => {
+        throw new PdfEngineError(`La page ${pg} est trop grande pour être convertie : baissez la résolution.`);
+      });
       const c = createCanvas(img.width, img.height);
       c.getContext("2d").drawImage(img, 0, 0);
       path = `${prefix}.webp`;
@@ -477,6 +487,13 @@ async function decodeImage(bytes: Uint8Array, name: string, format: RealFormat) 
   if (format === "tiff")
     throw new PdfEngineError(
       `${name} : les images TIFF ne sont pas encore lues en entrée (elles sont produites depuis un PDF).`,
+    );
+  // En-tête lu avant décodage (audit cyber CX-05) : une image « bombe » est refusée sans être ouverte.
+  const head = readImageHeader(bytes);
+  if (!head) throw new PdfEngineError(`${name} : image illisible.`);
+  if (head.width > IMAGE_MAX_SIDE || head.height > IMAGE_MAX_SIDE || head.width * head.height > IMAGE_MAX_PIXELS)
+    throw new PdfEngineError(
+      `${name} : ${head.width} × ${head.height} px, trop grande (${IMAGE_MAX_SIDE} px de côté au plus).`,
     );
   const { loadImage } = await import("@napi-rs/canvas");
   let img;
@@ -1184,7 +1201,7 @@ async function caviarder(dir: string, inputs: InputFile[], o: Opts): Promise<Too
       ],
       engines: ["Poppler"],
     };
-  const { loadImage, createCanvas } = await import("@napi-rs/canvas");
+  const { createCanvas } = await import("@napi-rs/canvas");
   const DPI = 200;
   const out = await withPdfLib(dir, p, async (doc) => {
     for (const t of targets) {
@@ -1194,7 +1211,9 @@ async function caviarder(dir: string, inputs: InputFile[], o: Opts): Promise<Too
         ["-q", "-r", String(DPI), "-png", "-f", String(t.i + 1), "-l", String(t.i + 1), "-singlefile", p.path, prefix],
         { cwd: dir },
       );
-      const img = await loadImage(await readFile(`${prefix}.png`));
+      const img = await loadImageSafe(await readFile(`${prefix}.png`)).catch(() => {
+        throw new PdfEngineError(`La page ${t.i + 1} est trop grande pour être traitée.`);
+      });
       const c = createCanvas(img.width, img.height);
       const ctx = c.getContext("2d");
       ctx.drawImage(img, 0, 0);
@@ -1441,7 +1460,6 @@ async function comparer(dir: string, inputs: InputFile[]): Promise<ToolRun> {
   const changed = diff.filter((d) => d.op !== "same");
   // Différence visuelle page par page (rendu basse définition, part de pixels qui changent).
   const visual: { page: number; ratio: number | null }[] = [];
-  const { loadImage } = await import("@napi-rs/canvas");
   const n = Math.min(a.info.pages, b.info.pages, 60);
   for (let pg = 1; pg <= n; pg++) {
     const pa = join(dir, `va-${pg}`),
@@ -1458,8 +1476,8 @@ async function comparer(dir: string, inputs: InputFile[]): Promise<ToolRun> {
     );
     try {
       const [ia, ib] = await Promise.all([
-        loadImage(await readFile(`${pa}.png`)),
-        loadImage(await readFile(`${pb}.png`)),
+        loadImageSafe(await readFile(`${pa}.png`)),
+        loadImageSafe(await readFile(`${pb}.png`)),
       ]);
       if (ia.width !== ib.width || ia.height !== ib.height) {
         visual.push({ page: pg, ratio: 1 });

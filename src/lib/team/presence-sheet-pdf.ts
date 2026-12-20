@@ -8,6 +8,7 @@ import { createHash } from "node:crypto";
 import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFImage, type PDFPage, type RGB } from "pdf-lib";
 import { cleaner, fit } from "./planning-month-pdf";
 import { absenceLabel, fmtHours } from "./planning";
+import { embedPngSafe } from "@/lib/images/safe-image";
 
 type Proof = "emarge" | "pointe" | "valide" | "absent" | "manquant" | "a_venir" | "absence" | "aucun";
 export interface PresencePdfDay {
@@ -117,7 +118,7 @@ export async function renderPresenceSheetPdf(p: PresencePdfInput): Promise<Uint8
     const key = createHash("sha1").update(png).digest("hex");
     let img = byContent.get(key);
     if (!img) {
-      img = doc.embedPng(png).catch(() => null); // image illisible : texte seul
+      img = embedPngSafe(doc, png).catch(() => null); // image illisible : texte seul
       byContent.set(key, img);
     }
     return img;

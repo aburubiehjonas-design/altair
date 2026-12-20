@@ -5,10 +5,12 @@
  * fichier est renvoyé tel quel, sinon un texte vide.
  */
 import { execFile } from "node:child_process";
+import { existsSync } from "node:fs";
 import { mkdtemp, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { logged } from "@/lib/fallback";
+import { safeToDecode } from "@/lib/images/safe-image";
 
 export class OcrError extends Error {}
 export type OcrMime = "image/jpeg" | "image/png" | "image/webp" | "application/pdf";
@@ -41,22 +43,46 @@ export async function oneAtATime<T>(job: () => Promise<T>): Promise<T> {
   }
 }
 
+/**
+ * Audit cyber du 20/12/2026 (CX-07) : Tesseract et Poppler lisent des fichiers envoyés par les utilisateurs. Chaque
+ * lecture tourne avec un plafond de mémoire (1 Go) et de processeur (60 s) quand `prlimit` est présent, et sans les
+ * variables du serveur : un fichier piégé qui ferait dérailler un de ces programmes ne verrait ni la clé de
+ * chiffrement, ni l'adresse de la base, ni aucun secret.
+ */
+const PRLIMIT = ["/usr/bin/prlimit", "/bin/prlimit"].find((p) => existsSync(p)) ?? null;
+export const OCR_MAX_MEMORY_BYTES = 1024 * 1024 * 1024;
+export const OCR_MAX_CPU_SECONDS = 60;
+export function ocrChildEnv(env: Record<string, string | undefined> = process.env): NodeJS.ProcessEnv {
+  return {
+    NODE_ENV: (env.NODE_ENV ?? "production") as NodeJS.ProcessEnv["NODE_ENV"],
+    PATH: env.PATH ?? "/usr/local/bin:/usr/bin:/bin",
+    LANG: "C.UTF-8",
+    OMP_THREAD_LIMIT: "1",
+    ...(env.TESSDATA_PREFIX ? { TESSDATA_PREFIX: env.TESSDATA_PREFIX } : {}),
+  };
+}
+
 function run(cmd: string, args: string[], input?: Buffer): Promise<string> {
+  const [bin, argv] = PRLIMIT
+    ? [PRLIMIT, [`--as=${OCR_MAX_MEMORY_BYTES}`, `--cpu=${OCR_MAX_CPU_SECONDS}`, "--", cmd, ...args]]
+    : [cmd, args];
   return new Promise((resolve, reject) => {
     const child = execFile(
-      cmd,
-      args,
+      bin,
+      argv,
       {
         timeout: TIMEOUT_MS,
         maxBuffer: 16 * 1024 * 1024,
         encoding: "utf8",
-        env: { ...process.env, OMP_THREAD_LIMIT: "1" },
+        killSignal: "SIGKILL",
+        env: ocrChildEnv(),
       },
       (err, stdout) => {
         if (err) {
-          const code = (err as NodeJS.ErrnoException).code;
+          const code = (err as NodeJS.ErrnoException).code as unknown;
+          // Programme absent : ENOENT en direct, code 127 derrière prlimit (« failed to execute »).
           reject(
-            code === "ENOENT"
+            code === "ENOENT" || code === 127
               ? new OcrError("Lecture locale indisponible : Tesseract n'est pas installé sur ce serveur.")
               : new OcrError("La lecture du document a échoué : reprenez une photo plus nette."),
           );
@@ -90,14 +116,29 @@ async function ocrNow(bytes: Uint8Array, mime: OcrMime): Promise<string> {
       mime === "application/pdf" ? "pdf" : mime === "image/png" ? "png" : mime === "image/webp" ? "webp" : "jpg";
     const src = join(dir, `doc.${ext}`);
     await writeFile(src, bytes);
-    if (mime !== "application/pdf") return await tesseract(src);
+    // Image trop grande une fois décodée (une photo de 246 Ko peut faire 45 000 × 45 000 pixels) : refusée sans lecture.
+    if (mime !== "application/pdf") {
+      if (!safeToDecode(bytes)) throw new OcrError("Image trop grande pour être lue : reprenez une photo du bon.");
+      return await tesseract(src);
+    }
     // PDF produit par un logiciel : le texte est déjà dedans, mise en page conservée.
     const text = await run("pdftotext", ["-layout", "-l", String(OCR_MAX_PAGES), src, "-"]).catch(
       logged("tesseract", ""),
     );
     if (/[a-z]{3}.*\d/i.test(text)) return text;
-    // PDF scanné : pages en images (200 dpi), puis OCR.
-    await run("pdftoppm", ["-r", "200", "-png", "-f", "1", "-l", String(OCR_MAX_PAGES), src, join(dir, "page")]);
+    // PDF scanné : pages en images (2 400 pixels pour le grand côté, soit ~200 dpi pour un A4), puis OCR. Taille bornée
+    // quelle que soit la page déclarée par le PDF (une page de 5 m de côté à 200 dpi = 40 000 × 40 000 pixels).
+    await run("pdftoppm", [
+      "-scale-to",
+      "2400",
+      "-png",
+      "-f",
+      "1",
+      "-l",
+      String(OCR_MAX_PAGES),
+      src,
+      join(dir, "page"),
+    ]);
     const pages = (await readdir(dir)).filter((f) => f.startsWith("page") && f.endsWith(".png")).sort();
     let out = "";
     for (const p of pages) out += `${await tesseract(join(dir, p))}\n`;
