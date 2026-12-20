@@ -4,6 +4,7 @@ import { db, pool, schema } from "@/lib/db/pool";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { marketingToday } from "@/lib/services/marketing/today";
+import { applyClubGroups } from "@/lib/services/marketing/group-bookings";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 let A: Awaited<ReturnType<typeof makeTenant>>, B: Awaited<ReturnType<typeof makeTenant>>, est: string;
@@ -70,5 +71,44 @@ describe("Marketing › Aujourd'hui", () => {
 
   it("droits et isolation", async () => {
     await expect(marketingToday(B.ctx, est, TODAY, NOW)).rejects.toThrow(PermissionDeniedError);
+  });
+
+  it("v0.676.1 : groupes du Club à valider et les trois prochains", async () => {
+    const g = {
+      day: "2026-12-24",
+      time: "20:00",
+      service: "diner" as const,
+      state: "confirmee" as const,
+      toValidate: false,
+      pax: 18,
+      freePax: 0,
+      agency: "Agence Exemple",
+      groupName: "Anniversaire",
+      menu: "Menu",
+      pricePerPax: "30.00",
+      totalTtc: "540.00",
+    };
+    await applyClubGroups(
+      A.ctx,
+      est,
+      {
+        groups: [
+          { ...g, externalRef: "T-1", toValidate: true },
+          { ...g, externalRef: "T-2", day: "2026-12-26" },
+          { ...g, externalRef: "T-3", day: "2026-12-10" },
+        ],
+      },
+      "compte",
+      NOW,
+    );
+    const t = await marketingToday(A.ctx, est, TODAY, NOW);
+    expect(t.groups).toMatchObject({ toValidate: 1 });
+    expect(t.groups!.next.map((x) => [x.day, x.pax, x.toValidate])).toEqual([
+      ["2026-12-24", 18, true],
+      ["2026-12-26", 18, false],
+    ]);
+    expect(t.alerts.some((a) => a.text === "1 groupe à valider sous 48 h." && a.href.startsWith("/groupes"))).toBe(
+      true,
+    );
   });
 });

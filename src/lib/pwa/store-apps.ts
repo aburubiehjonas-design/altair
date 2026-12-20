@@ -23,6 +23,12 @@ export interface StoreAppDef {
   startUrl: string;
   /** Débuts d'adresse des pages du module. */
   paths: readonly string[];
+  /**
+   * Pages du module gardées pour l'ordinateur (v0.676.1, demande de Jonas du 20/12 : « les choses compliquées ou qui
+   * prennent du temps, c'est sur un PC ») : dans l'application, elles ouvrent « /sur-ordinateur », qui donne leur adresse.
+   * Le site, lui, ne change pas.
+   */
+  desktop?: readonly string[];
   color: string;
   soft: string;
   /** Raison de l'accès à l'appareil photo, montrée par l'iPhone (obligatoire pour Apple). */
@@ -76,8 +82,18 @@ const under = (path: string, prefix: string) => path === prefix || path.startsWi
 /** La page appartient-elle à l'application (son module ou une page commune) ? « / » n'en fait pas partie. */
 export function storeAppAllows(app: StoreAppDef, path: string): boolean {
   const p = path.split(/[?#]/)[0] || "/";
+  if (storeAppDesktopOnly(app, p)) return false;
   return app.paths.some((x) => under(p, x)) || STORE_COMMON_PATHS.some((x) => under(p, x));
 }
+
+/** Page du module à faire sur ordinateur (liste `desktop`) : l'application montre son adresse au lieu de l'ouvrir. */
+export function storeAppDesktopOnly(app: Pick<StoreAppDef, "desktop">, path: string): boolean {
+  const p = path.split(/[?#]/)[0] || "/";
+  return (app.desktop ?? []).some((x) => under(p, x));
+}
+
+/** Adresse de la page « À faire sur ordinateur » pour une page donnée. */
+export const desktopPageUrl = (path: string) => `/sur-ordinateur?${new URLSearchParams({ page: path })}`;
 
 /**
  * Adresse vers laquelle renvoyer une page demandée dans l'application, ou null si elle y est permise. L'accueil « / » ouvre
@@ -88,6 +104,7 @@ export function storeAppRedirect(app: StoreAppDef, path: string): string | null 
   const p = path.split(/[?#]/)[0] || "/";
   // Fichiers (logo, icônes, polices, images de /brand ou /media…) : jamais redirigés.
   if (/\.[a-z0-9]+$/i.test(p) || p.startsWith("/_next/")) return null;
+  if (storeAppDesktopOnly(app, p)) return desktopPageUrl(path);
   if (storeAppAllows(app, path)) return null;
   return p === "/" ? app.startUrl : "/hors-application";
 }
