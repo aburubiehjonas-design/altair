@@ -8,13 +8,15 @@ import { execFileSync } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { PDFDocument, degrees } from "pdf-lib";
+import fontkit from "@pdf-lib/fontkit";
+import { PDFDocument, degrees, rgb } from "pdf-lib";
 import { beforeAll, describe, expect, it } from "vitest";
 import { TOOLS } from "@/lib/pdf-engine/catalog";
 import { readResult } from "@/lib/pdf-engine/results";
 import { runPdfTool, type PdfToolResult } from "@/lib/pdf-engine/run";
 import { TOOL_RUNNERS } from "@/lib/pdf-engine/tools";
 import { sniffFormat } from "@/lib/pdf-engine/sniff";
+import { readTextLines } from "@/lib/pdf-engine/text-edit";
 import * as C from "./corpus";
 
 const owner = { organizationId: "org-essai", userId: "user-essai" };
@@ -29,6 +31,36 @@ async function out(r: PdfToolResult, i = 0): Promise<Buffer> {
   return got!.data;
 }
 const pages = async (b: Uint8Array) => (await PDFDocument.load(b, { ignoreEncryption: true })).getPageCount();
+/** Écart moyen (0 à 1) entre les rendus de deux PDF d'une page, à 50 ppp. */
+function diffRender(a: Uint8Array, b: Uint8Array): number {
+  const dir = mkdtempSync(join(tmpdir(), "pdf-diff-"));
+  try {
+    const px = (name: string, bytes: Uint8Array) => {
+      writeFileSync(join(dir, `${name}.pdf`), bytes);
+      execFileSync("pdftoppm", [
+        "-r",
+        "50",
+        "-f",
+        "1",
+        "-l",
+        "1",
+        "-singlefile",
+        join(dir, `${name}.pdf`),
+        join(dir, name),
+      ]);
+      const ppm = readFileSync(join(dir, `${name}.ppm`));
+      const head = /^P6\s+\d+\s+\d+\s+255\s/.exec(ppm.subarray(0, 40).toString("latin1"))!;
+      return ppm.subarray(head[0].length);
+    };
+    const [x, y] = [px("a", a), px("b", b)];
+    expect(x.length).toBe(y.length);
+    let sum = 0;
+    for (let i = 0; i < x.length; i++) sum += Math.abs(x[i]! - y[i]!);
+    return sum / x.length / 255;
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
 function text(b: Uint8Array, password?: string): string {
   const dir = mkdtempSync(join(tmpdir(), "pdf-essai-"));
   try {
@@ -190,6 +222,61 @@ describe("organiser", () => {
       }),
     ).rejects.toThrow(/police/);
   }, 60_000);
+  it("modifier le texte : ligne réécrite dans la police du PDF, au même endroit, sur le fond d'origine", async () => {
+    const serif = readFileSync("/usr/share/fonts/truetype/dejavu/DejaVuSerif-Bold.ttf");
+    // Menu : fond crème, cadre vert, police TrueType embarquée en sous-ensemble (comme un export de logiciel de design).
+    const menu = async (prix: string, rotate = 0) => {
+      const doc = await PDFDocument.create();
+      doc.registerFontkit(fontkit);
+      const font = await doc.embedFont(serif, { subset: true });
+      // Paysage affiché 842 × 595. Avec /Rotate 90, la page est rangée en portrait et son contenu tourné d'autant.
+      const page = rotate ? doc.addPage([595, 842]) : doc.addPage([842, 595]);
+      if (rotate) page.setRotation(degrees(90));
+      const at = (x: number, y: number) => (rotate ? { x: 595 - y, y: x } : { x, y });
+      const box = (x: number, y: number, w: number, h: number) =>
+        rotate ? { x: 595 - y - h, y: x, width: h, height: w } : { x, y, width: w, height: h };
+      const write = (s: string, x: number, y: number, size: number, color = rgb(0, 0, 0)) =>
+        page.drawText(s, { ...at(x, y), size, font, color, rotate: degrees(rotate) });
+      page.drawRectangle({ ...box(0, 0, 842, 595), color: rgb(0.99, 0.97, 0.88) });
+      page.drawRectangle({ ...box(40, 300, 300, 200), color: rgb(0.75, 0.88, 0.8) });
+      write("COCKTAILS", 60, 470, 18, rgb(0.2, 0.5, 0.4));
+      write(`Espresso Martini ${prix}`, 60, 440, 11, rgb(0.1, 0.1, 0.1));
+      write("Ricard 6,00", 400, 440, 11);
+      return doc.save();
+    };
+    const lineOf = async (b: Uint8Array, start: string) => {
+      const dir = mkdtempSync(join(tmpdir(), "pdf-lignes-"));
+      try {
+        writeFileSync(join(dir, "a.pdf"), b);
+        return (await readTextLines(dir, join(dir, "a.pdf"), 1)).find((l) => l.text.startsWith(start))!;
+      } finally {
+        rmSync(dir, { recursive: true, force: true });
+      }
+    };
+    for (const rotate of [0, 90]) {
+      const src = await menu("12,50", rotate);
+      const l = await lineOf(src, "Espresso");
+      expect(l).toBeTruthy();
+      expect(l.size).toBeCloseTo(11, 1);
+      const edit = (v: string) =>
+        JSON.stringify([
+          { t: "remplacer", p: 1, x: l.x, y: l.y, w: l.w, h: l.h, v, o: l.text, f: l.font, s: l.size, k: l.color },
+        ]);
+      // Toutes les lettres sont dans la police du PDF : même police, rendu identique au menu refait à la main.
+      const r = await run("modifier", [f("menu.pdf", src)], { modifs: edit("Espresso Martini 12,00") });
+      okish(r);
+      expect(r.notes.join(" ")).toMatch(/fond exact/);
+      expect(r.notes.join(" ")).not.toMatch(/police proche|même famille/);
+      const got = await out(r);
+      expect(text(got)).toContain("12,00");
+      expect(diffRender(got, await menu("12,00", rotate))).toBeLessThan(0.0001);
+      // Un « 3 » absent du sous-ensemble : la police complète du même nom installée sur le serveur, dite dans la note.
+      const r2 = await run("modifier", [f("menu.pdf", src)], { modifs: edit("Espresso Martini 13,50") });
+      okish(r2);
+      expect(r2.notes.join(" ")).toMatch(/13,50.*(même famille|police proche).*3/);
+      expect(diffRender(await out(r2), await menu("13,50", rotate))).toBeLessThan(0.0001);
+    }
+  }, 120_000);
   it("filigrane : texte ajouté, contenu conservé", async () => {
     const r = await run("filigrane", [f("a.pdf", txt)], { texte: "COPIE", opacite: "15" });
     okish(r);

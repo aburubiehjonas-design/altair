@@ -8,11 +8,13 @@ import { PdfEngineError, type PdfErrorReason } from "@/lib/pdf-engine/exec";
 import { PDF_MAX_FILE_BYTES } from "@/lib/pdf-engine/limits";
 import type { PdfToolResult } from "@/lib/pdf-engine/run";
 import type { PagePreview, PageRender } from "@/lib/pdf-engine/preview";
+import type { FontVerdict } from "@/lib/pdf-engine/text-edit";
 import { MarketingFileError } from "@/lib/services/marketing/marketing-files";
 import {
   eraseStudioFiles,
   previewStudioPages,
   renderStudioPage,
+  checkStudioTextEdit,
   runStudioTool,
   saveStudioResult,
 } from "@/lib/services/marketing/altair-pdf";
@@ -100,6 +102,30 @@ export async function previewPdfPagesAction(input: {
     return {
       ok: true,
       preview: await previewStudioPages(s.ctx, { name: fileName, bytes, password: input.password || null }),
+    };
+  } catch (e) {
+    return fail(e);
+  }
+}
+
+/** « Modifier le texte » : la police qui écrira la ligne corrigée, montrée avant l'enregistrement. */
+export async function checkTextEditAction(input: {
+  uploadId: string;
+  password?: string;
+  font: string;
+  original: string;
+  text: string;
+}): Promise<Result<{ verdict: FontVerdict }>> {
+  const s = await requirePage("marketing.view");
+  try {
+    const { bytes, fileName } = await takeUpload(owner(s), String(input.uploadId), { keep: true });
+    return {
+      ok: true,
+      verdict: await checkStudioTextEdit(
+        s.ctx,
+        { name: fileName, bytes, password: input.password || null },
+        { font: String(input.font), original: String(input.original), text: String(input.text) },
+      ),
     };
   } catch (e) {
     return fail(e);

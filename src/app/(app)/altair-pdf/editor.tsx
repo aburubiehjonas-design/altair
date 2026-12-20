@@ -14,6 +14,7 @@ import {
   PenLine,
   Signature,
   Square,
+  TextCursorInput,
   Trash2,
   Type,
   Undo2,
@@ -21,10 +22,12 @@ import {
 import { Alert, Button } from "@/components/ui/primitives";
 import type { Edit, EditColor } from "@/lib/pdf-engine/annotate";
 import type { PageRender } from "@/lib/pdf-engine/preview";
+import type { FontVerdict, TextLine } from "@/lib/pdf-engine/text-edit";
 
-type Mode = "texte" | "surligner" | "dessin" | "forme" | "signer" | "masquer";
+type Mode = "corriger" | "texte" | "surligner" | "dessin" | "forme" | "signer" | "masquer";
 const MODES: { mode: Mode; label: string; Icon: typeof Type }[] = [
-  { mode: "texte", label: "Texte", Icon: Type },
+  { mode: "corriger", label: "Modifier le texte", Icon: TextCursorInput },
+  { mode: "texte", label: "Ajouter du texte", Icon: Type },
   { mode: "surligner", label: "Surligner", Icon: Highlighter },
   { mode: "dessin", label: "Dessiner", Icon: PenLine },
   { mode: "forme", label: "Forme", Icon: Square },
@@ -40,6 +43,8 @@ const CSS: Record<EditColor, string> = {
   jaune: "#ffd91a",
 };
 const HINT: Record<Mode, string> = {
+  corriger:
+    "Touchez une ligne du PDF pour la corriger : elle est réécrite à la même place, dans la police du document, sur le fond d'origine.",
   texte: "Touchez la page pour écrire.",
   surligner: "Glissez sur la ligne à surligner.",
   dessin: "Dessinez sur la page.",
@@ -49,8 +54,14 @@ const HINT: Record<Mode, string> = {
 };
 
 export const editLabel = (e: Edit) =>
-  ({ texte: "Texte", surligner: "Surlignage", dessin: "Dessin", forme: "Cadre", masquer: "Masque" })[e.t] +
-  `, page ${e.p}`;
+  ({
+    texte: "Texte",
+    surligner: "Surlignage",
+    dessin: "Dessin",
+    forme: "Cadre",
+    masquer: "Masque",
+    remplacer: "Texte corrigé",
+  })[e.t] + `, page ${e.p}`;
 
 export function PdfEditor({
   pages,
@@ -58,17 +69,24 @@ export function PdfEditor({
   loadPage,
   edits,
   setEdits,
+  checkFont,
 }: {
   pages: number;
   thumbs: string[];
   loadPage: (page: number) => Promise<PageRender | string>;
   edits: Edit[];
   setEdits: (fn: (cur: Edit[]) => Edit[]) => void;
+  /** Police qui écrira une ligne corrigée (demandée au serveur, montrée avant l'enregistrement). */
+  checkFont: (line: TextLine, text: string) => Promise<FontVerdict | string>;
 }) {
   const [page, setPage] = useState(1);
   const [renders, setRenders] = useState<Record<number, PageRender>>({});
   const [error, setError] = useState<string | null>(null);
-  const [mode, setMode] = useState<Mode>("texte");
+  const [mode, setMode] = useState<Mode>("corriger");
+  const [fixing, setFixing] = useState<TextLine | null>(null);
+  const [verdicts, setVerdicts] = useState<Record<string, FontVerdict | string>>({});
+  const [fills, setFills] = useState<Record<string, string>>({});
+  const img = useRef<HTMLImageElement>(null);
   const [color, setColor] = useState<EditColor>("noir");
   const [size, setSize] = useState(12);
   const [draft, setDraft] = useState<Edit | null>(null);
@@ -113,7 +131,7 @@ export function PdfEditor({
   });
 
   const down = (e: RPointerEvent) => {
-    if (!r) return;
+    if (!r || mode === "corriger") return;
     const p = at(e);
     if (mode === "texte") {
       // Sans cela, le clic qui suit retire le focus de la zone de texte à peine ouverte (et elle se referme vide).
@@ -158,6 +176,39 @@ export function PdfEditor({
     if (draft) setEdits((cur) => [...cur, draft]);
     setDraft(null);
   };
+
+  /** Ligne corrigée : ajoutée, mise à jour, ou retirée si le texte redevient celui d'origine. */
+  const fixLine = (l: TextLine, v: string) => {
+    const k = lineKey(page, l);
+    const text = v.replace(/\s+/g, " ").trim();
+    setEdits((cur) => {
+      const rest = cur.filter((x) => !(x.t === "remplacer" && lineKey(x.p, x) === k));
+      if (text === l.text) return rest;
+      return [
+        ...rest,
+        {
+          t: "remplacer",
+          p: page,
+          x: l.x,
+          y: l.y,
+          w: l.w,
+          h: l.h,
+          v: text,
+          o: l.text,
+          f: l.font,
+          s: l.size,
+          k: l.color,
+        },
+      ];
+    });
+    if (text === l.text) return;
+    setVerdicts((c) => ({ ...c, [k]: "…" }));
+    void checkFont(l, text).then((v) => setVerdicts((c) => ({ ...c, [k]: v })));
+  };
+  const fixedOn = (l: TextLine) =>
+    edits.find(
+      (x): x is Extract<Edit, { t: "remplacer" }> => x.t === "remplacer" && lineKey(x.p, x) === lineKey(page, l),
+    );
 
   const scale = r ? px / r.widthPt : 1;
   const shown = [...edits.map((e, i) => ({ e, i })), ...(draft ? [{ e: draft, i: -1 }] : [])].filter(
@@ -223,6 +274,13 @@ export function PdfEditor({
         </button>
       </div>
       <p className="text-sm text-muted">{HINT[mode]}</p>
+      {mode === "corriger" && r && !r.lines.length && (
+        <Alert
+          tone="warning"
+          title="Aucune ligne de texte sur cette page : c'est sans doute une image (scan). Passez d'abord par « Rendre un scan cherchable », ou ajoutez du texte par-dessus."
+        />
+      )}
+      <FontSummary edits={edits} verdicts={verdicts} />
       {mode === "signer" && <SignaturePad strokes={sig} setStrokes={setSig} />}
       {error && <Alert tone="danger" title={error} />}
 
@@ -265,16 +323,67 @@ export function PdfEditor({
               data-pdf-page={page}
             >
               {/* eslint-disable-next-line @next/next/no-img-element -- page rendue par le serveur en data: URL */}
-              <img src={r.image} alt={`Page ${page}`} className="block w-full" draggable={false} />
+              <img ref={img} src={r.image} alt={`Page ${page}`} className="block w-full" draggable={false} />
               <svg
                 className="pointer-events-none absolute inset-0 h-full w-full"
                 viewBox={`0 0 ${r.widthPt} ${r.heightPt}`}
                 aria-hidden
               >
                 {shown.map(({ e, i }) => (
-                  <Shape key={i} e={e} w={r.widthPt} h={r.heightPt} hidden={i === typing} />
+                  <Shape
+                    key={i}
+                    e={e}
+                    w={r.widthPt}
+                    h={r.heightPt}
+                    hidden={
+                      i === typing ||
+                      (e.t === "remplacer" && fixing !== null && lineKey(e.p, e) === lineKey(page, fixing))
+                    }
+                    fill={e.t === "remplacer" ? fills[lineKey(e.p, e)] : undefined}
+                  />
                 ))}
               </svg>
+              {mode === "corriger" &&
+                r.lines.map((l) => {
+                  const k = lineKey(page, l);
+                  const fixed = fixedOn(l);
+                  return (
+                    <div key={k}>
+                      <button
+                        type="button"
+                        onPointerDown={(ev) => {
+                          ev.preventDefault();
+                          ev.stopPropagation();
+                          if (!fills[k] && img.current) setFills((c) => ({ ...c, [k]: sampleFill(img.current!, l) }));
+                          setFixing(l);
+                        }}
+                        aria-label={`Corriger « ${l.text} »`}
+                        data-pdf-line
+                        className={`absolute outline-1 outline-offset-1 hover:outline hover:outline-accent ${fixed ? "outline outline-accent/60" : "outline-dashed outline-transparent"}`}
+                        style={{
+                          left: `${l.x * 100}%`,
+                          top: `${l.y * 100}%`,
+                          width: `${l.w * 100}%`,
+                          height: `${l.h * 100}%`,
+                        }}
+                      />
+                    </div>
+                  );
+                })}
+              {fixing && (
+                <LineBox
+                  line={fixing}
+                  value={fixedOn(fixing)?.v ?? fixing.text}
+                  scale={scale}
+                  pageW={r.widthPt}
+                  pageH={r.heightPt}
+                  fill={fills[lineKey(page, fixing)] ?? "#ffffff"}
+                  onDone={(v) => {
+                    fixLine(fixing, v);
+                    setFixing(null);
+                  }}
+                />
+              )}
               {typing !== null && edits[typing]?.t === "texte" && edits[typing].p === page && (
                 <TextBox
                   edit={edits[typing] as Extract<Edit, { t: "texte" }>}
@@ -323,7 +432,25 @@ export function PdfEditor({
   );
 }
 
-function Shape({ e, w, h, hidden }: { e: Edit; w: number; h: number; hidden?: boolean }) {
+function Shape({ e, w, h, hidden, fill }: { e: Edit; w: number; h: number; hidden?: boolean; fill?: string }) {
+  if (e.t === "remplacer")
+    return hidden ? null : (
+      <g>
+        <rect x={e.x * w - 0.6} y={e.y * h - 0.6} width={e.w * w + 1.2} height={e.h * h + 1.2} fill={fill ?? "#fff"} />
+        <text
+          x={e.x * w}
+          y={e.y * h + e.h * h * 0.78}
+          fontSize={e.s}
+          fill={e.k}
+          fontFamily={cssFont(e.f)}
+          fontWeight={/bold|black|heavy|semibold/i.test(e.f) ? 700 : 400}
+          fontStyle={/italic|oblique/i.test(e.f) ? "italic" : "normal"}
+          style={{ whiteSpace: "pre" }}
+        >
+          {e.v}
+        </text>
+      </g>
+    );
   if (e.t === "texte")
     return hidden ? null : (
       <text
@@ -449,5 +576,120 @@ function SignaturePad({
         <Trash2 className="h-4 w-4" aria-hidden /> Effacer
       </Button>
     </div>
+  );
+}
+
+const lineKey = (p: number, l: { x: number; y: number }) => `${p}:${l.x.toFixed(4)}:${l.y.toFixed(4)}`;
+
+/** Famille CSS la plus proche pour l'aperçu (le PDF, lui, garde la vraie police). */
+function cssFont(name: string): string {
+  const fam = name
+    .replace(/^[A-Z]{6}\+/, "")
+    .split("-")[0]!
+    .replace(/([a-z])([A-Z])/g, "$1 $2");
+  const serif =
+    /serif|times|garamond|georgia|playfair|lora|baskerville|didot|bodoni|roman/i.test(name) && !/sans/i.test(name);
+  return `"${fam}", ${serif ? "Georgia, 'Times New Roman', serif" : "Helvetica, Arial, sans-serif"}`;
+}
+
+/** Couleur du fond juste à gauche de la ligne, lue sur l'image de la page (aperçu seulement). */
+function sampleFill(img: HTMLImageElement, l: TextLine): string {
+  try {
+    const c = document.createElement("canvas");
+    c.width = img.naturalWidth;
+    c.height = img.naturalHeight;
+    const g = c.getContext("2d", { willReadFrequently: true });
+    if (!g) return "#ffffff";
+    g.drawImage(img, 0, 0);
+    const x = Math.max(0, Math.floor(l.x * c.width) - 3);
+    const y = Math.min(c.height - 1, Math.floor((l.y + l.h / 2) * c.height));
+    const [r, gr, b] = g.getImageData(x, y, 1, 1).data;
+    return `rgb(${r}, ${gr}, ${b})`;
+  } catch {
+    return "#ffffff";
+  }
+}
+
+/** Zone de saisie posée sur la ligne à corriger, à sa taille et dans sa couleur. Entrée valide, Échap annule. */
+function LineBox({
+  line,
+  value,
+  scale,
+  pageW,
+  pageH,
+  fill,
+  onDone,
+}: {
+  line: TextLine;
+  value: string;
+  scale: number;
+  pageW: number;
+  pageH: number;
+  fill: string;
+  onDone: (v: string) => void;
+}) {
+  const [v, setV] = useState(value);
+  const done = useRef(false);
+  const finish = (text: string) => {
+    if (done.current) return;
+    done.current = true;
+    onDone(text);
+  };
+  return (
+    <input
+      autoFocus
+      value={v}
+      onChange={(e) => setV(e.target.value.slice(0, 500))}
+      onBlur={() => finish(v)}
+      onPointerDown={(e) => e.stopPropagation()}
+      onKeyDown={(e) => {
+        if (e.key === "Enter") finish(v);
+        if (e.key === "Escape") finish(value);
+      }}
+      aria-label="Texte de la ligne"
+      data-pdf-linebox
+      className="absolute border-0 p-0 outline outline-2 outline-accent"
+      style={{
+        left: `${line.x * 100}%`,
+        top: `${line.y * 100}%`,
+        minWidth: `${line.w * 100}%`,
+        width: `${Math.max(line.w * pageW, v.length * line.size * 0.55) * scale + 8}px`,
+        height: `${line.h * pageH * scale}px`,
+        fontSize: `${line.size * scale}px`,
+        lineHeight: 1,
+        color: line.color,
+        background: fill,
+        fontFamily: cssFont(line.font),
+        fontWeight: /bold|black|heavy|semibold/i.test(line.font) ? 700 : 400,
+        fontStyle: /italic|oblique/i.test(line.font) ? "italic" : "normal",
+      }}
+    />
+  );
+}
+
+/** Une ligne par correction qui ne sera pas dans la police exacte du PDF : dit avant d'enregistrer, jamais après. */
+function FontSummary({ edits, verdicts }: { edits: Edit[]; verdicts: Record<string, FontVerdict | string> }) {
+  const items = edits
+    .filter((e): e is Extract<Edit, { t: "remplacer" }> => e.t === "remplacer")
+    .map((e) => ({ e, v: verdicts[lineKey(e.p, e)] }))
+    .filter(({ v }) => v && (typeof v === "string" ? v !== "…" : v.mode !== "meme"));
+  if (!items.length) return null;
+  return (
+    <Alert tone="warning" title="Police à vérifier avant d'enregistrer">
+      <ul className="mt-1 space-y-0.5 text-sm">
+        {items.map(({ e, v }) => (
+          <li key={lineKey(e.p, e)}>
+            « {e.v.slice(0, 40)} » :{" "}
+            {typeof v === "string"
+              ? v
+              : `${v!.mode === "famille" ? "même famille, version complète" : "police proche"} ${v!.police}${
+                  v!.mode !== "meme" && v!.manquantes.length
+                    ? ` (lettre${v!.manquantes.length > 1 ? "s" : ""} absente${v!.manquantes.length > 1 ? "s" : ""} du PDF : ${v!.manquantes.join(" ")})`
+                    : ""
+                }`}
+          </li>
+        ))}
+      </ul>
+    </Alert>
   );
 }

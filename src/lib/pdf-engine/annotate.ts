@@ -23,7 +23,9 @@ export type Edit =
   | ({ t: "surligner"; p: number; c: EditColor } & Box)
   | ({ t: "forme"; p: number; c: EditColor; e: number } & Box)
   | ({ t: "masquer"; p: number } & Box)
-  | { t: "dessin"; p: number; c: EditColor; e: number; pts: [number, number][][] };
+  | { t: "dessin"; p: number; c: EditColor; e: number; pts: [number, number][][] }
+  /** Ligne déjà écrite dans le PDF, réécrite dans sa police (`f` = police, `o` = texte d'origine, `k` = couleur). */
+  | ({ t: "remplacer"; p: number; v: string; o: string; f: string; s: number; k: string } & Box);
 
 export const EDIT_LIMITS = { edits: 500, points: 20000, text: 500, json: 400_000 } as const;
 
@@ -86,6 +88,16 @@ export function parseEdits(json: string, pages: number): Edit[] {
         }
         if (points > EDIT_LIMITS.points) throw new PdfEngineError("Dessin trop détaillé : simplifiez-le.");
         out.push({ t: "dessin", p, c: o.c, e: o.e as number, pts: strokes });
+        break;
+      }
+      case "remplacer": {
+        const v = typeof o.v === "string" ? o.v.replace(/\s+/g, " ").trim().slice(0, EDIT_LIMITS.text) : null;
+        const orig = typeof o.o === "string" ? o.o.slice(0, 2000) : "";
+        const font = typeof o.f === "string" ? o.f.slice(0, 200) : "";
+        if (v === null || !orig || !font || !fracBox(o) || !num(o.s, 2, 300)) throw bad();
+        if (typeof o.k !== "string" || !/^#[0-9a-f]{6}$/i.test(o.k)) throw bad();
+        const box = { x: o.x as number, y: o.y as number, w: o.w as number, h: o.h as number };
+        out.push({ t: "remplacer", p, v, o: orig, f: font, s: o.s as number, k: o.k.toLowerCase(), ...box });
         break;
       }
       default:

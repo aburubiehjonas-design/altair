@@ -65,11 +65,12 @@ export const TOOLS: ToolDef[] = [
     id: "modifier",
     category: "organiser",
     label: "Modifier",
-    hint: "Écrire, surligner, dessiner, signer, masquer",
+    hint: "Corriger le texte, écrire, surligner, signer",
     icon: "Pencil",
     ...PDF1,
     options: [],
-    keywords: "éditer editer annoter annotation écrire texte ajouter surligner signer signature dessiner remplir",
+    keywords:
+      "éditer editer annoter annotation écrire texte ajouter surligner signer signature dessiner remplir corriger modifier remplacer prix police",
     editor: true,
   },
   {

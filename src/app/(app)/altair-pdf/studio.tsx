@@ -75,6 +75,7 @@ import {
   eraseMyPdfFilesAction,
   previewPdfPagesAction,
   renderPdfPageAction,
+  checkTextEditAction,
   putPdfChunkAction,
   runPdfToolAction,
   saveToFilesAction,
@@ -255,8 +256,8 @@ export function Studio(props: {
   const recentTools = recents.map(byId).filter((t): t is ToolDef => !!t && !favs.includes(t.id));
   const essentials = ESSENTIALS.map((e) => ({ ...e, tool: e.tool ? byId(e.tool) : undefined }));
 
-  const card = (t: ToolDef) => (
-    <li key={t.id} className="relative">
+  const card = (t: ToolDef, cls = "") => (
+    <li key={t.id} className={`relative ${cls}`}>
       <button
         type="button"
         onClick={() => open(t.id)}
@@ -364,18 +365,23 @@ export function Studio(props: {
             <p className="py-10 text-center text-sm text-muted">Aucun outil ne correspond.</p>
           ) : (
             <ul className="grid gap-2 sm:grid-cols-2 xl:grid-cols-4" data-pdf-tools>
-              {found.map(card)}
+              {found.map((t) => card(t))}
             </ul>
           )
         ) : (
-          <div className="grid gap-x-6 gap-y-8 lg:grid-cols-2" data-pdf-tools>
-            {props.categories.map((c) => {
+          // Colonnes qui se remplissent de haut en bas, familles à la suite : aucune case vide au milieu (Jonas, 20/12).
+          <div className="gap-3 sm:columns-2 xl:columns-4" data-pdf-tools>
+            {props.categories.map((c, i) => {
               const list = props.tools.filter((t) => t.category === c.code);
               if (!list.length) return null;
               return (
                 <div key={c.code} id={`famille-${c.code}`} className="scroll-mt-24" data-pdf-category={c.code}>
-                  <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted">{c.label}</h3>
-                  <ul className="grid gap-2 sm:grid-cols-2">{list.map(card)}</ul>
+                  <h3
+                    className={`mb-2 break-after-avoid text-xs font-semibold uppercase tracking-wide text-muted ${i ? "mt-5" : ""}`}
+                  >
+                    {c.label}
+                  </h3>
+                  <ul>{list.map((t) => card(t, "mb-2 break-inside-avoid"))}</ul>
                 </div>
               );
             })}
@@ -397,7 +403,7 @@ export function Studio(props: {
 
 /** Outils de base affichés en grand, dans l'ordre de Jonas : un outil, ou une famille entière (Convertir). */
 const ESSENTIALS: { label: string; hint: string; icon: string; tool?: string; family?: ToolCategory }[] = [
-  { label: "Modifier", hint: "Écrire, surligner, signer", icon: "Pencil", tool: "modifier" },
+  { label: "Modifier", hint: "Corriger le texte, écrire, signer", icon: "Pencil", tool: "modifier" },
   { label: "Fusionner", hint: "Plusieurs PDF en un seul", icon: "Combine", tool: "fusionner" },
   { label: "Diviser", hint: "Un PDF en plusieurs", icon: "Scissors", tool: "diviser" },
   { label: "Compresser", hint: "Plus léger, même lecture", icon: "Minimize2", tool: "compresser" },
@@ -553,6 +559,20 @@ function ToolPanel({
       if (!firstUpload) return "Rechargez le fichier.";
       const r = await renderPdfPageAction({ uploadId: firstUpload, page, password: opts.password });
       return r.ok ? r.render : r.message;
+    },
+    [firstUpload, opts.password],
+  );
+  const checkFont = useCallback(
+    async (line: { font: string; text: string }, text: string) => {
+      if (!firstUpload) return "Rechargez le fichier.";
+      const r = await checkTextEditAction({
+        uploadId: firstUpload,
+        password: opts.password,
+        font: line.font,
+        original: line.text,
+        text,
+      });
+      return r.ok ? r.verdict : r.message;
     },
     [firstUpload, opts.password],
   );
@@ -746,7 +766,14 @@ function ToolPanel({
               </Button>
             )}
             {tool.editor && order && (
-              <PdfEditor pages={order.length} thumbs={thumbs} loadPage={loadPage} edits={edits} setEdits={setEdits} />
+              <PdfEditor
+                pages={order.length}
+                thumbs={thumbs}
+                loadPage={loadPage}
+                edits={edits}
+                setEdits={setEdits}
+                checkFont={checkFont}
+              />
             )}
             {tool.editor && !order && busy && (
               <p className="flex items-center gap-2 text-sm text-muted" role="status">
@@ -791,7 +818,8 @@ function ToolPanel({
                           <li key={i} className="flex items-center gap-2 px-3 py-1.5">
                             <span className="min-w-0 flex-1 truncate">
                               {editLabel(e)}
-                              {e.t === "texte" && e.v ? ` · ${e.v}` : ""}
+                              {(e.t === "texte" || e.t === "remplacer") && e.v ? ` · ${e.v}` : ""}
+                              {e.t === "remplacer" && !e.v ? " · ligne effacée" : ""}
                             </span>
                             <button
                               type="button"

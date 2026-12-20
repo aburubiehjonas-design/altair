@@ -25,6 +25,15 @@ import { frBytes } from "@/lib/pdf-engine/limits";
 import { parseBbox, parseTesseractTsv, redactionHits } from "@/lib/pdf-engine/tools";
 import { EDIT_LIMITS, parseEdits, shownSize, toPdfPoint } from "@/lib/pdf-engine/annotate";
 import { contentChecks, csvSeparator, detectOffice, isPlainText } from "@/lib/pdf-engine/office";
+import {
+  encodeWith,
+  familyOf,
+  glyphChar,
+  parseBboxWords,
+  parsePdftohtmlXml,
+  parseToUnicode,
+  refineLines,
+} from "@/lib/pdf-engine/text-edit";
 
 const INVOICE = `FACTURE N° F-1
 Date de facture : 12/12/2026
@@ -434,6 +443,72 @@ describe("outil Modifier : ajouts vérifiés et position sur la page (v0.683)", 
     ]);
     expect(jpegSize(b)).toEqual({ width: 827, height: 1169 });
     expect(() => jpegSize(new Uint8Array([0xff, 0xd8, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]))).toThrow();
+  });
+});
+
+describe("Modifier le texte : lignes, polices et encodage", () => {
+  const xml = `<page number="1" position="absolute" top="0" left="0" height="1785" width="2526">
+	<fontspec id="0" size="33" family="ABCDEF+PlayfairDisplay-Bold" color="#191919"/>
+<text top="434" left="180" width="430" height="39" font="0"><b>Espresso &amp; Martini 12,50</b></text>
+<text top="900" left="180" width="0" height="39" font="0">vertical</text>
+</page>`;
+  it("lit les lignes de pdftohtml (texte, police, taille, couleur) et ignore le texte vertical", () => {
+    const r = parsePdftohtmlXml(xml);
+    expect(r.width).toBe(842);
+    expect(r.lines).toHaveLength(1);
+    const l = r.lines[0]!;
+    expect(l.text).toBe("Espresso & Martini 12,50");
+    expect(l.font).toBe("ABCDEF+PlayfairDisplay-Bold");
+    expect(l.size).toBe(11);
+    expect(l.color).toBe("#191919");
+    expect(l.x).toBeCloseTo(60 / 842, 4);
+  });
+  it("affine le cadre avec les mots de pdftotext, même sur une page tournée", () => {
+    const { lines } = parsePdftohtmlXml(xml);
+    const bbox = `<page width="595.000000" height="842.000000">
+<word xMin="60.000000" yMin="144.671387" xMax="114.785156" yMax="157.594238">Espresso</word>
+<word xMin="168.979492" yMin="144.671387" xMax="203.424316" yMax="157.594238">12,50</word>
+<word xMin="400" yMin="10" xMax="420" yMax="20">ailleurs</word></page>`;
+    const [l] = refineLines(lines, parseBboxWords(bbox, true));
+    expect(l!.y * 595).toBeCloseTo(144.671387, 3);
+    expect((l!.x + l!.w) * 842).toBeCloseTo(203.424316, 3);
+  });
+  it("lit une table ToUnicode à l'envers (bfchar, bfrange, tableau) et refuse les ligatures", () => {
+    const codes = parseToUnicode(`1 begincodespacerange <0000> <FFFF> endcodespacerange
+2 beginbfchar <0003> <0020> <0024> <00E9> endbfchar
+2 beginbfrange <0010> <0012> <0041> <0020> <0021> [<0031> <0032>] endbfrange
+1 beginbfchar <0030> <00660069> endbfchar`);
+    expect(codes.bytes).toBe(2);
+    expect(encodeWith(codes, "AB C é12")).toEqual({ hex: "0010001100030012000300240020" + "0021", missing: [] });
+    expect(encodeWith(codes, "fi3").missing).toEqual(["f", "i", "3"]);
+  });
+  it("noms de glyphes et familles de police", () => {
+    expect(glyphChar("eacute")).toBe("é");
+    expect(glyphChar("Ccedilla")).toBe("Ç");
+    expect(glyphChar("uni20AC")).toBe("€");
+    expect(glyphChar("zero")).toBe("0");
+    expect(glyphChar("bidule")).toBeNull();
+    expect(familyOf("ABCDEF+PlayfairDisplay-BoldItalic")).toBe("Playfair Display");
+    expect(familyOf("Arial,Bold")).toBe("Arial");
+  });
+  it("une ligne corrigée est vérifiée comme les autres ajouts (couleur, police, cadre)", () => {
+    const ok = {
+      t: "remplacer",
+      p: 1,
+      x: 0.1,
+      y: 0.2,
+      w: 0.3,
+      h: 0.02,
+      v: " 13,50 ",
+      o: "12,50",
+      f: "F",
+      s: 11,
+      k: "#ABCDEF",
+    };
+    expect(parseEdits(JSON.stringify([ok]), 1)[0]).toMatchObject({ v: "13,50", k: "#abcdef" });
+    expect(parseEdits(JSON.stringify([{ ...ok, v: "" }]), 1)[0]).toMatchObject({ v: "" });
+    for (const bad of [{ k: "red" }, { o: "" }, { f: "" }, { w: 0 }, { s: 1 }])
+      expect(() => parseEdits(JSON.stringify([{ ...ok, ...bad }]), 1)).toThrow();
   });
 });
 

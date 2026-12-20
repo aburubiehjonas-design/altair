@@ -15,6 +15,7 @@ import { deleteOwnerUploads } from "@/lib/fichiers/upload-staging";
 import { runPdfTool, type PdfToolResult } from "@/lib/pdf-engine/run";
 import { previewPages, renderPage, type PagePreview, type PageRender } from "@/lib/pdf-engine/preview";
 import type { InputFile } from "@/lib/pdf-engine/prepare";
+import { checkTextEdit, type FontVerdict } from "@/lib/pdf-engine/text-edit";
 import { writeAudit } from "@/lib/services/core/audit";
 import { addMarketingFile } from "./marketing-files";
 
@@ -55,6 +56,16 @@ export async function previewStudioPages(ctx: AccessContext, input: InputFile): 
 export async function renderStudioPage(ctx: AccessContext, input: InputFile, page: number): Promise<PageRender> {
   assertPermission(ctx, "marketing.view");
   return renderPage(input, page);
+}
+
+/** « Modifier le texte » : police qui sera utilisée pour cette ligne, dite avant l'enregistrement. */
+export async function checkStudioTextEdit(
+  ctx: AccessContext,
+  input: InputFile,
+  line: { font: string; original: string; text: string },
+): Promise<FontVerdict> {
+  assertPermission(ctx, "marketing.view");
+  return checkTextEdit(input, line);
 }
 
 /** Lit un fichier produit (téléchargement) : propriétaire seulement, contrôle qualité non en échec. */

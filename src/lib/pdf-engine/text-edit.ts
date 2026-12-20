@@ -1,0 +1,555 @@
+/**
+ * AltairPDF, « Modifier le texte » : corriger une ligne déjà écrite dans le PDF, dans sa propre police.
+ *
+ * - Les lignes et leurs polices sont lues par Poppler (`pdftohtml -xml`), leurs cadres affinés au centième de point par
+ *   `pdftotext -bbox` (mots). Le texte du document est une donnée, jamais une instruction.
+ * - La nouvelle ligne est écrite avec la police embarquée du PDF elle-même (même objet police, même encodage) quand
+ *   toutes ses lettres y sont ; sinon avec la police complète du même nom installée sur le serveur ; sinon avec la plus
+ *   proche (empattements, graisse, italique). Le cas est connu et montré AVANT l'enregistrement (`checkReplacement`).
+ * - L'ancienne ligne est recouverte par le fond exact de la page, sans son texte : Ghostscript produit une copie de la
+ *   page sans aucun texte (`-dFILTERTEXT`), posée en vectoriel et découpée au cadre de la ligne. Aucun rectangle blanc,
+ *   le fond coloré, les images et les ornements restent tels quels. L'ancien texte reste dans le fichier sous ce fond
+ *   (comme un masque) : la note du résultat le dit ; « Caviarder » le supprime vraiment.
+ */
+import { existsSync } from "node:fs";
+import { readFile } from "node:fs/promises";
+import { join } from "node:path";
+import {
+  PDFArray,
+  PDFDict,
+  PDFDocument,
+  PDFName,
+  PDFNumber,
+  PDFRawStream,
+  PDFRef,
+  PDFStream,
+  decodePDFRawStream,
+  type PDFObject,
+} from "pdf-lib";
+import { PdfEngineError, oneJobAtATime, runEngine, withWorkDir } from "./exec";
+import { preparePdf, type InputFile } from "./prepare";
+import { pdfLibCanLoad } from "@/lib/files/pdf-sandbox";
+
+// ————————————————————————————————————————— lignes de la page —————————————————————————————————————————
+
+/** Une ligne de texte de la page affichée. Positions en fractions de la page (0 à 1, origine en haut à gauche). */
+export interface TextLine {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  /** Texte tel que Poppler le lit. */
+  text: string;
+  /** Nom complet de la police dans le PDF (BaseFont, préfixe de sous-ensemble compris). */
+  font: string;
+  /** Taille en points. */
+  size: number;
+  /** Couleur « #rrggbb ». */
+  color: string;
+}
+
+/** Poppler plafonne le zoom XML à 3 : positions à 1/3 de point, affinées ensuite par `pdftotext -bbox`. */
+const ZOOM = 3;
+const LINES_MAX = 2000;
+
+const ENTITIES: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'" };
+const unescapeXml = (s: string) =>
+  s
+    .replace(/<[^>]*>/g, "")
+    .replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, (m, e: string) =>
+      e[0] === "#"
+        ? String.fromCodePoint(e[1] === "x" || e[1] === "X" ? parseInt(e.slice(2), 16) : parseInt(e.slice(1), 10))
+        : (ENTITIES[e] ?? m),
+    );
+
+/** Lit la sortie `pdftohtml -xml -zoom 3` d'une page. Règle pure. */
+export function parsePdftohtmlXml(xml: string): { width: number; height: number; lines: TextLine[] } {
+  const page = /<page\b[^>]*\bheight="([\d.]+)"[^>]*\bwidth="([\d.]+)"/.exec(xml);
+  if (!page) return { width: 0, height: 0, lines: [] };
+  const height = Number(page[1]),
+    width = Number(page[2]);
+  const specs = new Map<string, { size: number; family: string; color: string }>();
+  for (const m of xml.matchAll(/<fontspec\b([^>]*)\/>/g)) {
+    const a = attrs(m[1]!);
+    if (a.id)
+      specs.set(a.id, { size: Number(a.size), family: unescapeXml(a.family ?? ""), color: a.color ?? "#000000" });
+  }
+  const lines: TextLine[] = [];
+  for (const m of xml.matchAll(/<text\b([^>]*)>([\s\S]*?)<\/text>/g)) {
+    const a = attrs(m[1]!);
+    const spec = specs.get(a.font ?? "");
+    const text = unescapeXml(m[2]!).replace(/\s+/g, " ").trim();
+    const [top, left, w, h] = [a.top, a.left, a.width, a.height].map(Number) as [number, number, number, number];
+    if (!spec || !text || !(w > 0) || !(h > 0) || !width || !height) continue;
+    lines.push({
+      x: left / width,
+      y: top / height,
+      w: w / width,
+      h: h / height,
+      text,
+      font: spec.family,
+      size: Math.round((spec.size / ZOOM) * 10) / 10,
+      color: /^#[0-9a-f]{6}$/i.test(spec.color) ? spec.color.toLowerCase() : "#000000",
+    });
+    if (lines.length >= LINES_MAX) break;
+  }
+  return { width: width / ZOOM, height: height / ZOOM, lines };
+}
+
+function attrs(s: string): Record<string, string> {
+  const o: Record<string, string> = {};
+  for (const m of s.matchAll(/(\w+)="([^"]*)"/g)) o[m[1]!] = m[2]!;
+  return o;
+}
+
+type Word = { x0: number; y0: number; x1: number; y1: number };
+
+/** Mots de `pdftotext -bbox` (points, flottants) en fractions de la page. Règle pure. */
+export function parseBboxWords(html: string, landscape: boolean): Word[] {
+  const page = /<page\b[^>]*\bwidth="([\d.]+)"[^>]*\bheight="([\d.]+)"/.exec(html);
+  if (!page) return [];
+  let [W, H] = [Number(page[1]), Number(page[2])];
+  if (!W || !H) return [];
+  // Page tournée (/Rotate 90 ou 270) : pdftotext donne la taille non tournée mais les mots dans la page affichée.
+  if (W > H !== landscape) [W, H] = [H, W];
+  const out: Word[] = [];
+  for (const m of html.matchAll(/<word\b([^>]*)>/g)) {
+    const a = attrs(m[1]!);
+    out.push({ x0: Number(a.xMin) / W, y0: Number(a.yMin) / H, x1: Number(a.xMax) / W, y1: Number(a.yMax) / H });
+  }
+  return out;
+}
+
+/** Affine le cadre de chaque ligne avec les mots qu'il contient (même ligne de base, même étendue). Règle pure. */
+export function refineLines(lines: TextLine[], words: Word[]): TextLine[] {
+  return lines.map((l) => {
+    const tol = l.h * 0.35;
+    const inside = words.filter((w) => {
+      const cx = (w.x0 + w.x1) / 2;
+      return Math.abs(w.y0 - l.y) < tol && Math.abs(w.y1 - (l.y + l.h)) < tol && cx > l.x && cx < l.x + l.w;
+    });
+    if (!inside.length) return l;
+    const x = Math.min(...inside.map((w) => w.x0)),
+      y = Math.min(...inside.map((w) => w.y0));
+    return {
+      ...l,
+      x,
+      y,
+      w: Math.max(...inside.map((w) => w.x1)) - x,
+      h: Math.max(...inside.map((w) => w.y1)) - y,
+    };
+  });
+}
+
+/** Lignes de texte d'une page (Poppler). `path` = PDF déjà déchiffré par `preparePdf`. */
+export async function readTextLines(dir: string, path: string, page: number): Promise<TextLine[]> {
+  const pg = ["-f", String(page), "-l", String(page)];
+  const r = await runEngine(
+    "pdftohtml",
+    ["-xml", "-i", "-stdout", "-q", "-fontfullname", "-zoom", String(ZOOM), ...pg, path],
+    { cwd: dir, maxOutputBytes: 32 * 1024 * 1024 },
+  );
+  if (r.code !== 0) return [];
+  const shown = parsePdftohtmlXml(r.stdout.toString("utf8"));
+  const lines = shown.lines;
+  const b = await runEngine("pdftotext", ["-q", "-bbox", ...pg, path, "-"], {
+    cwd: dir,
+    maxOutputBytes: 32 * 1024 * 1024,
+  });
+  return b.code === 0
+    ? refineLines(lines, parseBboxWords(b.stdout.toString("utf8"), shown.width > shown.height))
+    : lines;
+}
+
+// ————————————————————————————————————————— encodage des polices —————————————————————————————————————————
+
+/** Codes d'une police : caractère Unicode → code (octets en hexadécimal) ; `bytes` = longueur d'un code. */
+export interface FontCodes {
+  bytes: number;
+  map: Map<string, string>;
+}
+
+const hexToStr = (h: string) => {
+  let s = "";
+  for (let i = 0; i + 4 <= h.length; i += 4) s += String.fromCharCode(parseInt(h.slice(i, i + 4), 16));
+  if (h.length % 4 === 2) s += String.fromCharCode(parseInt(h.slice(-2), 16));
+  return s;
+};
+const pad = (n: number, bytes: number) =>
+  n
+    .toString(16)
+    .padStart(bytes * 2, "0")
+    .toUpperCase();
+
+/** Lit une table ToUnicode (bfchar, bfrange, codespacerange) à l'envers : lettre → code. Règle pure. */
+export function parseToUnicode(cmap: string): FontCodes {
+  const map = new Map<string, string>();
+  let bytes = 0;
+  const cs = /begincodespacerange([\s\S]*?)endcodespacerange/.exec(cmap);
+  if (cs) {
+    const m = /<([0-9a-f]+)>/i.exec(cs[1]!);
+    if (m) bytes = m[1]!.length / 2;
+  }
+  const put = (code: string, uni: string) => {
+    if ([...uni].length !== 1) return; // ligatures : jamais réutilisées pour une seule lettre
+    if (!bytes) bytes = code.length / 2;
+    if (!map.has(uni)) map.set(uni, code.toUpperCase());
+  };
+  for (const block of cmap.matchAll(/beginbfchar([\s\S]*?)endbfchar/g))
+    for (const m of block[1]!.matchAll(/<([0-9a-f]+)>\s*<([0-9a-f]*)>/gi)) put(m[1]!, hexToStr(m[2]!));
+  for (const block of cmap.matchAll(/beginbfrange([\s\S]*?)endbfrange/g)) {
+    for (const m of block[1]!.matchAll(/<([0-9a-f]+)>\s*<([0-9a-f]+)>\s*(<[0-9a-f]*>|\[[^\]]*\])/gi)) {
+      const lo = parseInt(m[1]!, 16),
+        hi = parseInt(m[2]!, 16),
+        n = m[1]!.length / 2;
+      if (hi < lo || hi - lo > 0xffff) continue;
+      if (m[3]!.startsWith("[")) {
+        const dst = [...m[3]!.matchAll(/<([0-9a-f]*)>/gi)].map((d) => d[1]!);
+        dst.forEach((d, i) => lo + i <= hi && put(pad(lo + i, n), hexToStr(d)));
+      } else {
+        const start = hexToStr(m[3]!.slice(1, -1));
+        const base = start.charCodeAt(start.length - 1);
+        for (let c = lo; c <= hi; c++) put(pad(c, n), start.slice(0, -1) + String.fromCharCode(base + c - lo));
+      }
+    }
+  }
+  return { bytes: bytes || 1, map };
+}
+
+/** Windows-1252 (WinAnsiEncoding) pour 0x80-0x9F ; le reste = Latin-1. */
+const CP1252_HIGH = "€\u0081‚ƒ„…†‡ˆ‰Š‹Œ\u008dŽ\u008f\u0090‘’“”•–—˜™š›œ\u009džŸ";
+const winAnsi = (c: number) => (c >= 0x80 && c <= 0x9f ? CP1252_HIGH[c - 0x80]! : String.fromCharCode(c));
+
+const GLYPHS: Record<string, string> = {
+  space: " ",
+  exclam: "!",
+  quotedbl: '"',
+  numbersign: "#",
+  dollar: "$",
+  percent: "%",
+  ampersand: "&",
+  quotesingle: "'",
+  quoteright: "’",
+  quoteleft: "‘",
+  parenleft: "(",
+  parenright: ")",
+  asterisk: "*",
+  plus: "+",
+  comma: ",",
+  hyphen: "-",
+  period: ".",
+  slash: "/",
+  colon: ":",
+  semicolon: ";",
+  less: "<",
+  equal: "=",
+  greater: ">",
+  question: "?",
+  at: "@",
+  bracketleft: "[",
+  backslash: "\\",
+  bracketright: "]",
+  underscore: "_",
+  zero: "0",
+  one: "1",
+  two: "2",
+  three: "3",
+  four: "4",
+  five: "5",
+  six: "6",
+  seven: "7",
+  eight: "8",
+  nine: "9",
+  Euro: "€",
+  euro: "€",
+  endash: "–",
+  emdash: "—",
+  bullet: "•",
+  ellipsis: "…",
+  quotedblleft: "“",
+  quotedblright: "”",
+  guillemotleft: "«",
+  guillemotright: "»",
+  degree: "°",
+  periodcentered: "·",
+  oe: "œ",
+  OE: "Œ",
+  ae: "æ",
+  AE: "Æ",
+  germandbls: "ß",
+  trademark: "™",
+  copyright: "©",
+  registered: "®",
+  section: "§",
+};
+const ACCENTS: Record<string, string> = {
+  acute: "\u0301",
+  grave: "\u0300",
+  circumflex: "\u0302",
+  dieresis: "\u0308",
+  cedilla: "\u0327",
+  tilde: "\u0303",
+  ring: "\u030a",
+};
+
+/** Nom de glyphe PostScript → lettre (« eacute » → « é », « uni00E9 » → « é »). Règle pure. */
+export function glyphChar(name: string): string | null {
+  if (GLYPHS[name]) return GLYPHS[name]!;
+  if (/^[A-Za-z]$/.test(name)) return name;
+  const uni = /^uni([0-9A-F]{4})$/.exec(name) ?? /^u([0-9A-F]{4,6})$/.exec(name);
+  if (uni) return String.fromCodePoint(parseInt(uni[1]!, 16));
+  const acc = /^([A-Za-z])(acute|grave|circumflex|dieresis|cedilla|tilde|ring)$/.exec(name);
+  if (acc) return (acc[1]! + ACCENTS[acc[2]!]!).normalize("NFC");
+  return null;
+}
+
+/** Codes d'une police simple sans ToUnicode : WinAnsi + /Differences, seulement les codes ayant une largeur. */
+function simpleCodes(font: PDFDict): FontCodes {
+  const map = new Map<string, string>();
+  const first = numOf(font.lookup(PDFName.of("FirstChar"))) ?? 0;
+  const widths = font.lookup(PDFName.of("Widths"));
+  const has = (c: number) => {
+    if (!(widths instanceof PDFArray)) return true;
+    const w = numOf(widths.lookup(c - first));
+    return w !== null && w > 0;
+  };
+  const byCode = new Map<number, string>();
+  const enc = font.lookup(PDFName.of("Encoding"));
+  const encName = enc instanceof PDFName ? enc.asString() : null;
+  if (encName !== "/MacRomanEncoding") for (let c = 32; c < 256; c++) byCode.set(c, winAnsi(c));
+  if (enc instanceof PDFDict) {
+    const diff = enc.lookup(PDFName.of("Differences"));
+    if (diff instanceof PDFArray) {
+      let code = 0;
+      for (let i = 0; i < diff.size(); i++) {
+        const v = diff.lookup(i);
+        if (v instanceof PDFNumber) code = v.asNumber();
+        else if (v instanceof PDFName) {
+          const ch = glyphChar(v.asString().slice(1));
+          if (ch) byCode.set(code, ch);
+          code++;
+        }
+      }
+    }
+  }
+  for (const [code, ch] of byCode) if (has(code) && !map.has(ch)) map.set(ch, pad(code, 1));
+  return { bytes: 1, map };
+}
+
+const numOf = (v: PDFObject | undefined): number | null => (v instanceof PDFNumber ? v.asNumber() : null);
+
+/** Code un texte avec une police ; renvoie les lettres absentes (rien n'est jamais remplacé en silence). */
+export function encodeWith(codes: FontCodes, text: string): { hex: string; missing: string[] } {
+  let hex = "";
+  const missing: string[] = [];
+  for (const ch of text.normalize("NFC")) {
+    const c = codes.map.get(ch) ?? (ch === "\u00a0" ? codes.map.get(" ") : undefined);
+    if (c === undefined) {
+      if (!missing.includes(ch)) missing.push(ch);
+    } else hex += c;
+  }
+  return { hex, missing };
+}
+
+// ————————————————————————————————————————— polices du document —————————————————————————————————————————
+
+export interface DocFont {
+  /** BaseFont complet (« ABCDEF+PlayfairDisplay-Bold »). */
+  name: string;
+  ref: PDFRef;
+  codes: FontCodes;
+  /** Hauteur au-dessus de la ligne de base, en fraction de la taille (FontDescriptor /Ascent). */
+  ascent: number;
+  /** Profondeur sous la ligne de base (positive), en fraction de la taille (FontDescriptor /Descent). */
+  descent: number;
+  serif: boolean;
+  bold: boolean;
+  italic: boolean;
+}
+
+/** Toutes les polices du document qu'on sait réécrire (pages et formulaires XObject, sans doublon). */
+export function docFonts(doc: PDFDocument): DocFont[] {
+  const out: DocFont[] = [];
+  const seenRes = new Set<PDFObject>();
+  const seenFont = new Set<string>();
+  const ctx = doc.context;
+  const walk = (res: PDFObject | undefined, depth: number) => {
+    if (!(res instanceof PDFDict) || seenRes.has(res) || depth > 8) return;
+    seenRes.add(res);
+    const fd = res.lookup(PDFName.of("Font"));
+    if (fd instanceof PDFDict)
+      for (const [, raw] of fd.entries()) {
+        const ref = raw instanceof PDFRef ? raw : ctx.register(raw);
+        if (seenFont.has(ref.toString())) continue;
+        seenFont.add(ref.toString());
+        const f = ctx.lookup(ref);
+        if (f instanceof PDFDict) {
+          const df = describeFont(f, ref);
+          if (df) out.push(df);
+        }
+      }
+    const xo = res.lookup(PDFName.of("XObject"));
+    if (xo instanceof PDFDict)
+      for (const [, raw] of xo.entries()) {
+        const x = ctx.lookup(raw);
+        if (x instanceof PDFStream) walk(x.dict.lookup(PDFName.of("Resources")), depth + 1);
+      }
+  };
+  for (const page of doc.getPages()) walk(page.node.Resources(), 0);
+  return out;
+}
+
+function describeFont(f: PDFDict, ref: PDFRef): DocFont | null {
+  const base = f.lookup(PDFName.of("BaseFont"));
+  const name = base instanceof PDFName ? base.decodeText() : "";
+  if (!name) return null;
+  let desc = f.lookup(PDFName.of("FontDescriptor"));
+  const sub = f.lookup(PDFName.of("Subtype"));
+  if (sub instanceof PDFName && sub.asString() === "/Type0") {
+    const kids = f.lookup(PDFName.of("DescendantFonts"));
+    const kid = kids instanceof PDFArray ? kids.lookup(0) : undefined;
+    if (kid instanceof PDFDict) desc = kid.lookup(PDFName.of("FontDescriptor"));
+  }
+  let codes: FontCodes | null = null;
+  const tu = f.lookup(PDFName.of("ToUnicode"));
+  if (tu instanceof PDFRawStream) {
+    try {
+      codes = parseToUnicode(Buffer.from(decodePDFRawStream(tu).decode()).toString("latin1"));
+    } catch {
+      codes = null;
+    }
+  }
+  if (!codes && !(sub instanceof PDFName && sub.asString() === "/Type0")) codes = simpleCodes(f);
+  if (!codes || !codes.map.size) return null;
+  const d = desc instanceof PDFDict ? desc : null;
+  const flags = numOf(d?.lookup(PDFName.of("Flags"))) ?? 0;
+  const weight = numOf(d?.lookup(PDFName.of("FontWeight"))) ?? 0;
+  const asc = numOf(d?.lookup(PDFName.of("Ascent")));
+  const desc_ = numOf(d?.lookup(PDFName.of("Descent")));
+  const plain = name.replace(/^[A-Z]{6}\+/, "");
+  return {
+    name,
+    ref,
+    codes,
+    ascent: asc && asc > 300 && asc < 1300 ? asc / 1000 : 0.8,
+    descent: desc_ && desc_ < 0 && desc_ > -700 ? -desc_ / 1000 : 0.2,
+    serif:
+      (flags & 2) !== 0 || /serif|times|garamond|georgia|playfair|lora|baskerville|didot|bodoni/i.test(plain)
+        ? !/sans/i.test(plain)
+        : false,
+    bold: weight >= 600 || /bold|black|heavy|semibold|demi/i.test(plain) || (flags & 0x40000) !== 0,
+    italic: (flags & 64) !== 0 || /italic|oblique/i.test(plain),
+  };
+}
+
+/** La police du document portant ce nom et capable d'écrire le texte d'origine de la ligne. */
+export function findDocFont(fonts: DocFont[], name: string, original: string): DocFont | null {
+  const same = fonts.filter((f) => f.name === name);
+  return same.find((f) => !encodeWith(f.codes, original.replace(/\s+/g, "")).missing.length) ?? same[0] ?? null;
+}
+
+// ————————————————————————————————————————— police de remplacement —————————————————————————————————————————
+
+const LIBERATION = "/usr/share/fonts/truetype/liberation";
+
+/** « ABCDEF+PlayfairDisplay-BoldItalic » → « Playfair Display ». Règle pure. */
+export function familyOf(name: string): string {
+  const plain = name.replace(/^[A-Z]{6}\+/, "").replace(/,.*$/, "");
+  const fam = plain.split("-")[0]!.replace(/(MT|PS|Std|Pro)$/, "");
+  return fam.replace(/([a-z])([A-Z])/g, "$1 $2").trim();
+}
+
+/** Police complète installée sur le serveur : même famille si possible, sinon la plus proche. */
+export async function fallbackFont(
+  dir: string,
+  f: Pick<DocFont, "name" | "serif" | "bold" | "italic">,
+): Promise<{ file: string; label: string; sameFamily: boolean }> {
+  const family = familyOf(f.name);
+  const style = f.bold && f.italic ? "Bold Italic" : f.bold ? "Bold" : f.italic ? "Italic" : "Regular";
+  const r = await runEngine("fc-match", ["-f", "%{family[0]}\t%{file}", `${family}:style=${style}`], {
+    cwd: dir,
+  }).catch(() => null);
+  if (r && r.code === 0) {
+    const [fam, file] = r.stdout.toString("utf8").split("\t");
+    const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, "");
+    if (fam && file && norm(fam) === norm(family) && /\.(ttf|otf)$/i.test(file) && existsSync(file))
+      return { file, label: `${fam} (installée sur le serveur)`, sameFamily: true };
+  }
+  const kind = f.serif ? "Serif" : "Sans";
+  const suffix = f.bold && f.italic ? "BoldItalic" : f.bold ? "Bold" : f.italic ? "Italic" : "Regular";
+  return { file: join(LIBERATION, `Liberation${kind}-${suffix}.ttf`), label: `Liberation ${kind}`, sameFamily: false };
+}
+
+export type FontVerdict =
+  { mode: "meme"; police: string } | { mode: "famille" | "proche"; police: string; manquantes: string[] };
+
+/** Comment cette ligne sera réécrite : même police du PDF, même famille installée, ou police proche. */
+export async function fontVerdict(dir: string, fonts: DocFont[], name: string, original: string, text: string) {
+  const f = findDocFont(fonts, name, original);
+  const label = familyOf(name) || name;
+  if (f) {
+    const { missing } = encodeWith(f.codes, text);
+    if (!missing.length) return { verdict: { mode: "meme", police: label } as FontVerdict, font: f, fallback: null };
+  }
+  const missing = f ? encodeWith(f.codes, text).missing : [...new Set(text)];
+  const fb = await fallbackFont(
+    dir,
+    f ?? { name, serif: false, bold: /bold/i.test(name), italic: /italic/i.test(name) },
+  );
+  return {
+    verdict: { mode: fb.sameFamily ? "famille" : "proche", police: fb.label, manquantes: missing } as FontVerdict,
+    font: f,
+    fallback: fb,
+  };
+}
+
+/** Copie du PDF sans aucun texte (fond, images, ornements intacts) : sert à recouvrir les lignes réécrites. */
+export async function textFreeCopy(dir: string, path: string): Promise<Uint8Array> {
+  const out = join(dir, "sans-texte.pdf");
+  const r = await runEngine(
+    "gs",
+    [
+      "-q",
+      "-dNOPAUSE",
+      "-dBATCH",
+      "-dSAFER",
+      "-sDEVICE=pdfwrite",
+      "-dFILTERTEXT",
+      "-dAutoRotatePages=/None",
+      "-dPassThroughJPEGImages=true",
+      "-dPassThroughJPXImages=true",
+      "-dDownsampleColorImages=false",
+      "-dDownsampleGrayImages=false",
+      "-dDownsampleMonoImages=false",
+      `-sOutputFile=${out}`,
+      path,
+    ],
+    { cwd: dir },
+  );
+  if (r.code !== 0)
+    throw new PdfEngineError("Le fond de la page n'a pas pu être préparé : essayez d'abord « Réparer ».");
+  return readFile(out);
+}
+
+/** Vérification avant l'enregistrement : quelle police écrira cette ligne (rien n'est modifié). */
+export async function checkTextEdit(
+  f: InputFile,
+  line: { font: string; original: string; text: string },
+): Promise<FontVerdict> {
+  const text = line.text.replace(/\s+/g, " ").trim().slice(0, 500);
+  if (!text) return { mode: "meme", police: familyOf(line.font) || line.font };
+  return oneJobAtATime(() =>
+    withWorkDir(async (dir) => {
+      const p = await preparePdf(dir, 0, f);
+      const bytes = await readFile(p.path);
+      if (!pdfLibCanLoad(bytes)) throw new PdfEngineError("Ce PDF est trop lourd à ouvrir dans l'éditeur.");
+      const doc = await PDFDocument.load(bytes, { updateMetadata: false }).catch(() => {
+        throw new PdfEngineError(
+          "Ce PDF a une structure que l'éditeur ne sait pas lire : essayez d'abord « Réparer ».",
+        );
+      });
+      return (await fontVerdict(dir, docFonts(doc), line.font.slice(0, 200), line.original.slice(0, 2000), text))
+        .verdict;
+    }),
+  );
+}
