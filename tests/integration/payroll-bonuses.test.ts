@@ -65,11 +65,12 @@ afterAll(async () => {
 });
 
 describe("FIN-PAYROLL-014 : primes et repas dans la masse salariale", () => {
-  it("repas validés non valorisés tant que la valeur du repas manque, puis valorisés et chargés", async () => {
+  it("repas validés valorisés au minimum garanti tant que l'établissement n'a pas de valeur, puis à sa valeur", async () => {
+    // Audit RH 20/12 (lot 4) : sans valeur saisie, 1 MG par repas (4,35 € au 01/06/2026) : 2 × 4,35 × 0,4 = 3,48.
     const t0 = await getPayrollTracking(A.ctx, est, week, today);
-    expect(t0.actualLoaded.value).toBe("129.36"); // 7 h × 12 × 1,1 (congés payés, FIN-06) × 1,4
-    expect(t0.extras.value).toBeNull();
-    expect(t0.warnings.join(" ")).toMatch(/2 repas validé\(s\) non valorisé\(s\)/);
+    expect(t0.actualLoaded.value).toBe("132.84"); // 7 h × 12 × 1,1 (congés payés, FIN-06) × 1,4 = 129,36 + 3,48
+    expect(t0.extras.value).toBe("3.48");
+    expect(t0.warnings.join(" ")).not.toMatch(/non valorisé/);
     await savePayrollParameters(A.ctx, { establishmentId: est, effectiveFrom: "2026-01-01", mealValue: "4,50" });
     const t = await getPayrollTracking(A.ctx, est, week, today);
     // Repas : 2 × 4,50 = 9 ; seules les cotisations patronales comptent (9 × 0,4 = 3,60, FIN-06). Ajoutés au prévu et au

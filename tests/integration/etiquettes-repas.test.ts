@@ -347,8 +347,8 @@ describe("repas du personnel", () => {
     const byName = Object.fromEntries(recap.people.map((p) => [p.name, p]));
     expect(byName["Eva Exemple"]!.meals).toBe(2);
     expect(byName["Eva Exemple"]!.paid.toFixed()).toBe("3.02");
-    expect(byName["Eva Exemple"]!.benefit.toFixed()).toBe("5.48"); // 4,25 + (4,25 − 3,02)
-    expect(byName["Max Fictif"]!.benefit.toFixed()).toBe("4.25"); // 4,25 + max(0 ; 4,25 − 5,00)
+    expect(byName["Eva Exemple"]!.benefit.toFixed()).toBe("5.76"); // valeur saisie 4,25 < MG du 01/12/2026 (4,39) : 4,39 + (4,39 − 3,02)
+    expect(byName["Max Fictif"]!.benefit.toFixed()).toBe("4.39"); // 4,39 + max(0 ; 4,39 − 5,00)
     expect(byName["Stagiaire école (hors équipe)"]!.benefit.toFixed()).toBe("0.00");
     expect(recap.totals.meals).toBe(5);
     expect(recap.totals.cost.toFixed()).toBe("15.10");
