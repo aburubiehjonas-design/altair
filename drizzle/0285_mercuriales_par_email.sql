@@ -56,4 +56,6 @@ CREATE INDEX "price_list_mail_results_org_idx" ON "price_list_mail_results" USIN
 CREATE UNIQUE INDEX "price_list_mails_msg_uq" ON "price_list_mails" USING btree ("inbox_id","message_id");--> statement-breakpoint
 CREATE INDEX "price_list_inboxes_created_by_idx" ON "price_list_inboxes" USING btree ("created_by");--> statement-breakpoint
 CREATE INDEX "price_list_mail_results_supplier_idx" ON "price_list_mail_results" USING btree ("supplier_id");--> statement-breakpoint
+CREATE INDEX "price_list_inboxes_group_idx" ON "price_list_inboxes" USING btree ("group_id");--> statement-breakpoint
+CREATE INDEX "price_list_inboxes_est_idx" ON "price_list_inboxes" USING btree ("establishment_id");--> statement-breakpoint
 SELECT altair_enable_tenant_rls();

@@ -2167,6 +2167,8 @@ export const priceListInboxes = pgTable(
   (t) => [
     uniqueIndex("price_list_inboxes_token_uq").on(t.token),
     index("price_list_inboxes_created_by_idx").on(t.createdBy),
+    index("price_list_inboxes_group_idx").on(t.groupId),
+    index("price_list_inboxes_est_idx").on(t.establishmentId),
     uniqueIndex("price_list_inboxes_group_uq")
       .on(t.groupId)
       .where(sql`${t.disabledAt} IS NULL AND ${t.groupId} IS NOT NULL`),

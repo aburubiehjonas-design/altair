@@ -5,7 +5,7 @@ Fichier généré par `pnpm db:dictionnaire` (scripts/dictionnaire-donnees.ts) d
 `src/lib/db/schema/`. Colonnes « personnel » et « secret » : même classement qu'Admin ALTAIR › Base de données
 (jamais affichées en clair).
 
-313 tables, 4163 colonnes, 1124 clés étrangères, 1422 index, 589 contrôles, 146 déclencheurs.
+313 tables, 4163 colonnes, 1124 clés étrangères, 1424 index, 589 contrôles, 146 déclencheurs.
 
 | Domaine | Tables | Schéma des relations |
 |---|---|---|
@@ -9195,7 +9195,7 @@ Adresse de réception des mercuriales (v0.689 provisoire, demande de Jonas du 20
 
 Clés étrangères : `created_by` → users(id), suppression mise à vide ; `establishment_id` → establishments(id), suppression en cascade ; `group_id` → establishment_groups(id), suppression en cascade.
 
-Index : `price_list_inboxes_created_by_idx` `btree (created_by)` ; `price_list_inboxes_est_uq` (unique) `btree (establishment_id) WHERE ((disabled_at IS NULL) AND (establishment_id IS NOT NULL))` ; `price_list_inboxes_group_uq` (unique) `btree (group_id) WHERE ((disabled_at IS NULL) AND (group_id IS NOT NULL))` ; `price_list_inboxes_pkey` (clé primaire) `btree (id)` ; `price_list_inboxes_token_uq` (unique) `btree (token)`.
+Index : `price_list_inboxes_created_by_idx` `btree (created_by)` ; `price_list_inboxes_est_idx` `btree (establishment_id)` ; `price_list_inboxes_est_uq` (unique) `btree (establishment_id) WHERE ((disabled_at IS NULL) AND (establishment_id IS NOT NULL))` ; `price_list_inboxes_group_idx` `btree (group_id)` ; `price_list_inboxes_group_uq` (unique) `btree (group_id) WHERE ((disabled_at IS NULL) AND (group_id IS NOT NULL))` ; `price_list_inboxes_pkey` (clé primaire) `btree (id)` ; `price_list_inboxes_token_uq` (unique) `btree (token)`.
 
 Contrôles : `price_list_inboxes_target_ck` `CHECK (((group_id IS NULL) <> (establishment_id IS NULL)))` ; `price_list_inboxes_token_ck` `CHECK ((token ~ '^[a-z0-9]{8}$'::text))`.
 
