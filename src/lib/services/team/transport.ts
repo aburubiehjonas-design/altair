@@ -38,6 +38,7 @@ import {
 import { toDecimal } from "@/lib/finance";
 import { contractKindLabel } from "@/lib/team/hr";
 import { DomainError } from "@/lib/errors";
+import { isCalendarDay } from "@/lib/format/date-heure";
 
 export class TransportError extends DomainError {}
 
@@ -74,8 +75,14 @@ export const passInput = z.object({
     .trim()
     .transform((v) => v.replace(/\s/g, "").replace(",", "."))
     .pipe(z.string().regex(/^\d{1,5}(\.\d{1,2})?$/, "Prix invalide.")),
-  coverStart: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Date de début invalide."),
-  coverEnd: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Date de fin invalide."),
+  coverStart: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/, "Date de début invalide.")
+    .refine(isCalendarDay, "Date de début invalide."),
+  coverEnd: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/, "Date de fin invalide.")
+    .refine(isCalendarDay, "Date de fin invalide."),
   employerRatePct: z
     .string()
     .trim()

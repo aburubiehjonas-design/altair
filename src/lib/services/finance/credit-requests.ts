@@ -16,6 +16,7 @@ import { receptionControlUnchecked } from "@/lib/services/purchasing/orders";
 import { pennylaneInvoiceUnchecked } from "@/lib/services/purchasing/supplier-control";
 import { sniffMime } from "@/lib/services/team/employee-space";
 import { DomainError } from "@/lib/errors";
+import { isCalendarDay } from "@/lib/format/date-heure";
 
 export class CreditRequestError extends DomainError {}
 
@@ -85,7 +86,10 @@ function priceGapLine(raw: unknown): unknown {
 export const creditRequestSchema = z.object({
   establishmentId: z.string().uuid("Établissement obligatoire"),
   supplierId: z.string().uuid("Fournisseur obligatoire"),
-  requestDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Date invalide"),
+  requestDate: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/, "Date invalide")
+    .refine(isCalendarDay, "Date invalide"),
   purchaseOrderId: optUuid("Commande invalide"),
   invoiceId: optUuid("Facture invalide"),
   comment: z

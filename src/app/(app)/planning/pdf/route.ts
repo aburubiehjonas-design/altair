@@ -3,6 +3,7 @@ import { logGeneratedDownload } from "@/lib/services/core/file-downloads";
 import { requestIp } from "@/lib/web/request-ip";
 import { PermissionDeniedError, hasPermission } from "@/lib/auth/permissions";
 import { publishedPlanningPdf, weekPlanningPdf } from "@/lib/services/team/planning";
+import { isCalendarDay } from "@/lib/format/date-heure";
 
 /** Planning de la semaine en PDF (A4 paysage), toutes équipes ou une seule (?equipe=) ; ?publie=1 : le PDF archivé à la dernière publication. */
 export async function GET(req: Request) {
@@ -13,7 +14,7 @@ export async function GET(req: Request) {
   const est = q.get("e") ?? "",
     week = q.get("semaine") ?? "",
     team = q.get("equipe") || null;
-  if (!/^[0-9a-f-]{36}$/i.test(est) || !/^\d{4}-\d{2}-\d{2}$/.test(week))
+  if (!/^[0-9a-f-]{36}$/i.test(est) || !isCalendarDay(week))
     return new Response("Paramètres invalides", { status: 400 });
   try {
     const pdf = q.get("publie")

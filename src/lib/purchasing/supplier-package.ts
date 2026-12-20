@@ -16,6 +16,7 @@ import { strFromU8, strToU8, unzipSync, zipSync } from "fflate";
 import { z } from "zod";
 import { xlsxDoc } from "@/lib/reports/xlsx";
 import { WEEKDAYS } from "./order-day";
+import { isCalendarDay } from "@/lib/format/date-heure";
 
 export const PACKAGE_FORMAT = "altair-fournisseurs";
 export const PACKAGE_VERSION = 1;
@@ -106,6 +107,7 @@ const offerSchema = z.object({
   priceDate: z
     .string()
     .regex(/^\d{4}-\d{2}-\d{2}$/)
+    .refine(isCalendarDay, "Date invalide")
     .nullable(),
   hidden: z.boolean(),
   packLabel: txt(60),

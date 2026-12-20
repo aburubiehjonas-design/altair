@@ -22,10 +22,14 @@ import { listRecipes } from "@/lib/services/purchasing/recipes";
 import { computeTheoreticalUnchecked } from "@/lib/services/purchasing/sales-recipes";
 import { requireEstablishment, resolveEstablishmentScope } from "@/lib/services/core/scope";
 import { DomainError } from "@/lib/errors";
+import { isCalendarDay } from "@/lib/format/date-heure";
 
 export class SetMenuError extends DomainError {}
 const isUuid = (v: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
-const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Date invalide");
+const isoDate = z
+  .string()
+  .regex(/^\d{4}-\d{2}-\d{2}$/, "Date invalide")
+  .refine(isCalendarDay, "Date invalide");
 const optDate = isoDate
   .optional()
   .nullable()

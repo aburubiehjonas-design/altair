@@ -43,6 +43,7 @@ import { COST_CENTERS, COST_CENTER_LABELS, guessCostCenter } from "@/lib/purchas
 import { approvalCheckUnchecked } from "@/lib/services/purchasing/purchase-budgets";
 import { dispatchNotification, membersWith } from "@/lib/services/core/notification-center";
 import { DomainError } from "@/lib/errors";
+import { isCalendarDay } from "@/lib/format/date-heure";
 
 export class OrderError extends DomainError {}
 /** La commande dépasse le budget de la semaine de son poste et la personne n'a pas le droit de valider (v0.401). */
@@ -58,7 +59,10 @@ export const ORDER_STATUS_LABELS: Record<OrderStatus, string> = {
 };
 
 const isUuid = (v: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
-const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Date invalide");
+const isoDate = z
+  .string()
+  .regex(/^\d{4}-\d{2}-\d{2}$/, "Date invalide")
+  .refine(isCalendarDay, "Date invalide");
 type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
 const today = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(new Date());
 const num = (label: string, scale: number) =>

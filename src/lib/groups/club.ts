@@ -7,6 +7,7 @@
  */
 import { z } from "zod";
 import { Money, toDecimal } from "@/lib/finance";
+import { isCalendarDay } from "@/lib/format/date-heure";
 
 export const GROUP_SOURCE_LABEL = "Club des restaurants";
 
@@ -25,7 +26,10 @@ const hhmm = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Heure invalide");
 export const clubGroupSchema = z.object({
   /** Référence stable chez le Club (jamais deux groupes ALTAIR pour une même référence). */
   externalRef: z.string().trim().min(1).max(120),
-  day: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Date invalide"),
+  day: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/, "Date invalide")
+    .refine(isCalendarDay, "Date invalide"),
   time: hhmm,
   service: z.enum(GROUP_SERVICE_CODES),
   state: z.enum(GROUP_STATE_CODES),
@@ -65,6 +69,7 @@ export const clubGroupSchema = z.object({
   sourceUpdatedOn: z
     .string()
     .regex(/^\d{4}-\d{2}-\d{2}$/)
+    .refine(isCalendarDay, "Date invalide")
     .nullable()
     .default(null),
   /** Motif annoncé par le Club pour une modification (« AJOUT CAFÉ, MAJ TARIF »). */

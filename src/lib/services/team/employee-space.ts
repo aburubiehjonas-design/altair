@@ -44,6 +44,7 @@ import {
   type AccessPart,
 } from "@/lib/team/access-parts";
 import { DomainError } from "@/lib/errors";
+import { isCalendarDay } from "@/lib/format/date-heure";
 
 const frDay = (d: string) => d.split("-").reverse().join("/");
 /** « Congé payé du 02/12 au 05/12 », « Repos hebdomadaire le 03/12 (matin) ». */
@@ -53,7 +54,10 @@ export const describeRequest = (r: { kind: string; startDate: string; endDate: s
 export class SpaceError extends DomainError {}
 
 const isUuid = (v: string) => z.string().uuid().safeParse(v).success;
-const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Date au format AAAA-MM-JJ");
+const isoDate = z
+  .string()
+  .regex(/^\d{4}-\d{2}-\d{2}$/, "Date au format AAAA-MM-JJ")
+  .refine(isCalendarDay, "Date au format AAAA-MM-JJ");
 export const todayParis = () => new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Paris" });
 export const INVITE_DAYS = 7;
 

@@ -12,6 +12,7 @@ import { myCounters } from "@/lib/services/team/my-counters";
 import { daysLabel } from "@/lib/team/planning-notices";
 import { fmtDays, isNegative } from "@/lib/team/leave";
 import { signedHours } from "./heures/format";
+import { isCalendarDay } from "@/lib/format/date-heure";
 
 const PART: Record<string, string> = { matin: " (matin)", apres_midi: " (après-midi)", journee: "" };
 const navBtn =
@@ -29,7 +30,7 @@ export default async function MyPlanningApp({
   const s = await requirePage("self.view");
   const sp = await searchParams;
   const today = todayParis();
-  const date = sp.date && /^\d{4}-\d{2}-\d{2}$/.test(sp.date) ? sp.date : today;
+  const date = sp.date && isCalendarDay(sp.date) ? sp.date : today;
   const me = await myEmployee(s.ctx);
   if (!me) {
     return (

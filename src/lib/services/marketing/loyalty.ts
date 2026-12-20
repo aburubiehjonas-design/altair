@@ -21,9 +21,13 @@ import { writeAudit } from "@/lib/services/core/audit";
 import { loadCustomer } from "@/lib/services/reservations/customers";
 import { requireEstablishment, resolveEstablishmentScope } from "@/lib/services/core/scope";
 import { DomainError } from "@/lib/errors";
+import { isCalendarDay } from "@/lib/format/date-heure";
 
 export class LoyaltyError extends DomainError {}
-const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Date de départ invalide");
+const isoDate = z
+  .string()
+  .regex(/^\d{4}-\d{2}-\d{2}$/, "Date de départ invalide")
+  .refine(isCalendarDay, "Date de départ invalide");
 
 export const programSchema = z.object({
   establishmentId: z.string().uuid("Établissement obligatoire"),

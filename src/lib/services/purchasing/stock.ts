@@ -19,6 +19,7 @@ import { requireEstablishment } from "@/lib/services/core/scope";
 import { listEstablishments } from "@/lib/services/account/structure";
 import { assertStockPeriodOpen } from "@/lib/services/finance/period-guard";
 import { DomainError } from "@/lib/errors";
+import { isCalendarDay } from "@/lib/format/date-heure";
 
 export class StockError extends DomainError {}
 export const parisToday = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(new Date());
@@ -27,7 +28,10 @@ export const frDate = (iso: string) => iso.split("-").reverse().join("/");
 const RECENT_PRICE_DAYS = 120;
 type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
 export const isUuid = (v: string) => z.string().uuid().safeParse(v).success;
-const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Date au format AAAA-MM-JJ");
+const isoDate = z
+  .string()
+  .regex(/^\d{4}-\d{2}-\d{2}$/, "Date au format AAAA-MM-JJ")
+  .refine(isCalendarDay, "Date au format AAAA-MM-JJ");
 export const qtyStr = z
   .string()
   .trim()

@@ -42,6 +42,7 @@ import { writeAudit } from "@/lib/services/core/audit";
 import { offerFreedPlace } from "@/lib/services/reservations/waitlist-offer";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { DomainError } from "@/lib/errors";
+import { isCalendarDay } from "@/lib/format/date-heure";
 
 export class ReservationError extends DomainError {}
 /** Morceau de téléphone recherché : « 06 12 » → « 612 » (les numéros français sont enregistrés en +33…). */
@@ -56,7 +57,10 @@ function phoneFragment(term: string): string | null {
 type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
 const isUuid = (v: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
 const hhmm = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Heure invalide (HH:MM)");
-const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Date invalide");
+const isoDate = z
+  .string()
+  .regex(/^\d{4}-\d{2}-\d{2}$/, "Date invalide")
+  .refine(isCalendarDay, "Date invalide");
 const optText = (max: number) =>
   z
     .string()

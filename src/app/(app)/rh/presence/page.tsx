@@ -25,6 +25,7 @@ import { cn } from "@/components/ui/cn";
 import { loadScope } from "../../scope-data";
 import { RhShell, pickEstablishment } from "../rh-shell";
 import { pluriel } from "@/lib/format/pluriel";
+import { isCalendarDay } from "@/lib/format/date-heure";
 
 export const metadata: Metadata = { title: "RH · Feuille de présence" };
 
@@ -86,7 +87,7 @@ export default async function RhPresencePage({
   if (!est) return <EmptyState title="Aucun établissement" />;
   const today = todayParis();
   const view: PresenceView = isPresenceView(sp.vue) ? sp.vue : "mois";
-  const anchor = typeof sp.d === "string" && /^\d{4}-\d{2}-\d{2}$/.test(sp.d) ? sp.d : today;
+  const anchor = typeof sp.d === "string" && isCalendarDay(sp.d) ? sp.d : today;
   const sheet = await presenceSheet(s.ctx, est.id, view, anchor);
   const href = (v: PresenceView, d: string) => `/rh/presence?e=${est.id}&vue=${v}&d=${d}`;
   const label = presencePeriodLabel(view, sheet.start, sheet.end);

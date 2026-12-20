@@ -138,7 +138,7 @@ export default async function OnboardingPage({
                         </p>
                         <p className={`text-xs ${late ? "text-danger" : "text-muted"}`}>
                           {i.doneAt
-                            ? `${i.doneHow === "auto" ? "Constaté par ALTAIR" : "Fait"} le ${frDate(i.doneAt.toISOString().slice(0, 10))}`
+                            ? `${i.doneHow === "auto" ? "Constaté par ALTAIR" : "Fait"} le ${frDate(todayParis(i.doneAt))}`
                             : `${late ? "En retard, prévu" : "Prévu"} le ${frDate(i.dueOn)}`}
                           {!i.doneAt && i.autoCheck ? ` · ${autoLabel(i.autoCheck)}` : ""}
                         </p>

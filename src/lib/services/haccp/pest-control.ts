@@ -17,6 +17,7 @@ import { dispatchNotification, membersWith } from "@/lib/services/core/notificat
 import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { sniffMime } from "@/lib/services/team/employee-space";
+import { isCalendarDay } from "@/lib/format/date-heure";
 
 const C = schema.pestControlContracts,
   V = schema.pestControlVisits,
@@ -375,7 +376,10 @@ export type PestDoc = { id: string; mime: string; name: string | null };
 
 export const visitSchema = z.object({
   establishmentId: z.string().uuid("Établissement obligatoire"),
-  visitOn: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Date du passage obligatoire"),
+  visitOn: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/, "Date du passage obligatoire")
+    .refine(isCalendarDay, "Date du passage obligatoire"),
   kind: z.enum(["contrat", "curatif"]).default("contrat"),
   technicianName: optText(120),
   activity: z

@@ -3,7 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { FilePlus2 } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
-import { hasPermission } from "@/lib/auth/permissions";
+import { hasPermission, PermissionDeniedError } from "@/lib/auth/permissions";
 import { DATA_STATUS_LABEL, Money, formatEUR } from "@/lib/finance";
 import { eventKindLabel, quoteStatusLabel } from "@/lib/quotes/rules";
 import {
@@ -48,7 +48,7 @@ export default async function LeadPage({ params }: { params: Promise<{ id: strin
   const { id } = await params;
   const today = todayParis();
   const g = await getLead(s.ctx, id, today).catch((e) => {
-    if (e instanceof LeadError) notFound();
+    if (e instanceof LeadError || e instanceof PermissionDeniedError) notFound();
     throw e;
   });
   const l = g.lead;

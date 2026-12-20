@@ -18,6 +18,7 @@ import { myEmployee, uploadEmployeeFile } from "@/lib/services/team/employee-spa
 import { signatureFileCategory } from "@/lib/services/team/signatures";
 import { syncTeamsFromContracts } from "@/lib/services/team/team";
 import { DomainError } from "@/lib/errors";
+import { isCalendarDay } from "@/lib/format/date-heure";
 
 export class EmployeeFileError extends DomainError {}
 
@@ -535,7 +536,7 @@ const optIso = z
   .optional()
   .nullable()
   .transform((v) => v || null)
-  .refine((v) => v === null || isoDate.test(v), "Date invalide");
+  .refine((v) => v === null || isCalendarDay(v), "Date invalide");
 
 export const coverageSchema = z
   .object({
@@ -559,7 +560,10 @@ export const coverageSchema = z
       .optional()
       .nullable()
       .transform((v) => v || null),
-    startDate: z.string().regex(isoDate, "Date de début obligatoire"),
+    startDate: z
+      .string()
+      .regex(isoDate, "Date de début obligatoire")
+      .refine(isCalendarDay, "Date de début obligatoire"),
     endDate: optIso,
     note: z
       .string()
@@ -702,7 +706,10 @@ export const transportSchema = z
       .string()
       .transform((v) => v.replace(/[\s€]/g, "").replace(",", "."))
       .refine((v) => /^\d{1,6}(\.\d{1,2})?$/.test(v), "Montant mensuel invalide"),
-    startDate: z.string().regex(isoDate, "Date de début obligatoire"),
+    startDate: z
+      .string()
+      .regex(isoDate, "Date de début obligatoire")
+      .refine(isCalendarDay, "Date de début obligatoire"),
     endDate: optIso,
   })
   .superRefine((d, c) => {
