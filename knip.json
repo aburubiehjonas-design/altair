@@ -21,6 +21,7 @@
   ],
   "ignoreBinaries": ["soffice", 
     "qpdf",
-    "pdftotext"
+    "pdftotext",
+    "pdftoppm"
   ]
 }
