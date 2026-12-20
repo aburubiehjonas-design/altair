@@ -8,6 +8,7 @@ import { existsSync } from "node:fs";
 import { layoutVisual, parseContent, type Brand, type StudioFormat, type StudioTemplate } from "@/lib/studio/rules";
 import { canvasMeasure, paint, type StudioImages } from "@/lib/studio/paint";
 import { imageLooksWhole } from "@/lib/social/rules";
+import { loadImageSafe } from "@/lib/images/safe-image";
 
 type CanvasModule = typeof import("@napi-rs/canvas");
 let mod: CanvasModule | null | undefined;
@@ -80,7 +81,7 @@ export async function renderVisualPng(input: RenderInput): Promise<Buffer | null
   const load = async (b: Buffer | null) => {
     if (!b || !imageLooksWhole(b)) return null;
     try {
-      return await m.loadImage(b);
+      return await loadImageSafe(b);
     } catch {
       return null;
     }

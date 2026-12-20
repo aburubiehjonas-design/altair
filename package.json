@@ -2,6 +2,7 @@
   "name": "altair",
   "version": "0.677.0",
   "private": true,
+  "license": "UNLICENSED",
   "description": "ALTAIR Restaurant Operating System — Tout voir. Tout comprendre. Tout anticiper.",
   "engines": {
     "node": ">=24"
@@ -14,6 +15,7 @@
     "lint": "eslint . --max-warnings 0",
     "test": "vitest run",
     "test:touche": "vitest run --changed origin/main",
+    "test:pdf": "vitest run --config vitest.pdf.config.mts",
     "prep": "bash scripts/prep-dev.sh",
     "renumeroter": "node scripts/renumeroter.mjs",
     "test:unit": "vitest run tests/unit",
@@ -30,6 +32,8 @@
     "test:a11y": "node tests/e2e/a11y.mjs",
     "lint:dead": "knip --no-progress",
     "budget:poids": "node scripts/budget-poids.mjs",
+    "licences": "node scripts/licences.mjs",
+    "marque:renommer": "node scripts/renommer-marque.mjs",
     "code:map": "tsx scripts/code-map.ts",
     "test:coverage": "vitest run --coverage",
     "format": "prettier --write .",

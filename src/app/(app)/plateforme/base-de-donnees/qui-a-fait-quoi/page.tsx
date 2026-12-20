@@ -2,8 +2,8 @@ import { notFound } from "next/navigation";
 import { requirePage } from "@/lib/auth/session";
 import { isPlatformAdmin } from "@/lib/services/platform/platform";
 import { dbActivity } from "@/lib/services/platform/db-explorer";
-import { Badge, Card, CardTitle, Input, PageHeader, Select, buttonClass, tableClass } from "@/components/ui/primitives";
-import { PlatformTabs, dateTimeFr } from "../../tabs";
+import { Badge, Card, CardTitle, Input, Select, buttonClass, tableClass } from "@/components/ui/primitives";
+import { dateTimeFr } from "../../tabs";
 import { READ_ONLY_NOTE } from "../format";
 import { pluriel } from "@/lib/format/pluriel";
 import { platformMetadata } from "@/app/(app)/plateforme/metadata";
@@ -23,8 +23,6 @@ export default async function DatabaseActivityPage({
   const d = await dbActivity(s.user.id, { org: sp.org, q: sp.q, limit: 150 });
   return (
     <>
-      <PageHeader title="Administration ALTAIR" />
-      <PlatformTabs active="bdd-journal" />
       <p className="mb-4 text-sm text-muted">{READ_ONLY_NOTE}</p>
       <Card data-db-activity>
         <CardTitle

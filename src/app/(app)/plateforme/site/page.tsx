@@ -4,9 +4,9 @@ import { isPlatformAdmin, listPlatformMailboxes, platformMailState } from "@/lib
 import { getPlatformSettings } from "@/lib/services/platform/platform-settings";
 import { overall, systemChecks, type CheckStatus } from "@/lib/services/platform/supervision";
 import { ActionForm } from "@/components/ui/action-form";
-import { Alert, Badge, Card, CardTitle, Label, PageHeader, Select, tableClass } from "@/components/ui/primitives";
+import { Alert, Badge, Card, CardTitle, Label, Select } from "@/components/ui/primitives";
 import { setPlatformMailAction, setSignupOpenAction } from "../actions";
-import { PlatformTabs, dateTimeFr as dateTime } from "../tabs";
+import { dateTimeFr as dateTime } from "../tabs";
 import { platformMetadata } from "@/app/(app)/plateforme/metadata";
 
 export const generateMetadata = platformMetadata("Administration ALTAIR · Site");
@@ -18,6 +18,13 @@ const CHECK_TONE: Record<CheckStatus, "success" | "warning" | "danger" | "neutra
   panne: "danger",
   inconnu: "neutral",
 };
+const DOT: Record<CheckStatus, string> = {
+  ok: "bg-success",
+  attention: "bg-warning",
+  panne: "bg-danger",
+  inconnu: "bg-border-strong",
+};
+const RANK: Record<CheckStatus, number> = { panne: 0, attention: 1, inconnu: 2, ok: 3 };
 const CHECK_LABEL: Record<CheckStatus, string> = {
   ok: "OK",
   attention: "À surveiller",
@@ -39,118 +46,128 @@ export default async function PlatformSitePage() {
   const selectable = boxes.filter((b) => b.active);
   return (
     <>
-      <PageHeader title="Administration ALTAIR" />
-      <PlatformTabs active="site" />
-      <div className="grid gap-6">
+      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_380px]">
         <Card data-supervision>
-          <CardTitle action={<Badge tone={CHECK_TONE[health]}>{CHECK_LABEL[health]}</Badge>}>Supervision</CardTitle>
-          <div className="overflow-x-auto">
-            <table className={tableClass}>
-              <caption className="sr-only">État des contrôles techniques d&apos;ALTAIR</caption>
-              <thead>
-                <tr>
-                  <th scope="col">Contrôle</th>
-                  <th scope="col">État</th>
-                  <th scope="col">Détail</th>
-                </tr>
-              </thead>
-              <tbody>
-                {checks.map((c) => (
-                  <tr key={c.code}>
-                    <td>{c.label}</td>
-                    <td>
-                      <Badge tone={CHECK_TONE[c.status]}>{CHECK_LABEL[c.status]}</Badge>
-                    </td>
-                    <td className="text-xs text-muted">{c.detail}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </Card>
-        <Card>
-          <CardTitle hint={settings.updatedAt ? `Dernière modification : ${dateTime(settings.updatedAt)}` : undefined}>
-            Inscriptions
+          <CardTitle
+            hint="Contrôles techniques d'ALTAIR, relus à chaque affichage."
+            action={<Badge tone={CHECK_TONE[health]}>{CHECK_LABEL[health]}</Badge>}
+          >
+            Santé du site
           </CardTitle>
-          <p className="mb-3 text-sm">
-            {settings.signupOpen ? <Badge tone="success">Ouvertes</Badge> : <Badge tone="warning">Fermées</Badge>}
-          </p>
-          {settings.signupOpen && !mail.usable && (
-            <p className="mb-3 text-sm text-warning">
-              Aucune boîte d&apos;envoi utilisable : inscription indisponible.
+          <ul className="divide-y divide-border">
+            {/* À regarder d'abord : pannes, puis points à surveiller, puis le reste (ordre d'origine gardé). */}
+            {[...checks]
+              .sort((x, y) => RANK[x.status] - RANK[y.status])
+              .map((c) => (
+                <li key={c.code} className="flex items-start gap-3 py-2.5 first:pt-0 last:pb-0">
+                  <span className={`mt-1.5 h-2.5 w-2.5 shrink-0 rounded-full ${DOT[c.status]}`} aria-hidden />
+                  <span className="min-w-0 flex-1">
+                    <span className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+                      <span className="text-sm font-medium text-fg">{c.label}</span>
+                      <Badge tone={CHECK_TONE[c.status]}>{CHECK_LABEL[c.status]}</Badge>
+                    </span>
+                    <span className="block text-xs text-muted">{c.detail}</span>
+                  </span>
+                </li>
+              ))}
+          </ul>
+        </Card>
+        <div className="grid gap-6">
+          <Card>
+            <CardTitle
+              hint={settings.updatedAt ? `Dernière modification : ${dateTime(settings.updatedAt)}` : undefined}
+              action={
+                settings.signupOpen ? <Badge tone="success">Ouvertes</Badge> : <Badge tone="warning">Fermées</Badge>
+              }
+            >
+              Inscriptions
+            </CardTitle>
+            <p className="mb-3 text-sm text-muted">
+              {settings.signupOpen
+                ? "De nouveaux restaurants peuvent créer leur compte."
+                : "La page d'inscription l'indique aux visiteurs."}
             </p>
-          )}
-          <ActionForm
-            action={setSignupOpenAction}
-            hidden={{ open: settings.signupOpen ? "0" : "1" }}
-            submit={settings.signupOpen ? "Fermer les inscriptions" : "Ouvrir les inscriptions"}
-            pending="Enregistrement…"
-            confirm={
-              settings.signupOpen
-                ? "Fermer les inscriptions de nouveaux restaurants ?"
-                : "Ouvrir les inscriptions à tous les restaurants ?"
-            }
-          />
-        </Card>
-        <Card>
-          <CardTitle hint="E-mails envoyés par ALTAIR (mot de passe oublié…).">Boîte d&apos;envoi</CardTitle>
-          <div className="mb-3">
-            {mail.usable && mail.isTest ? (
-              <Alert tone="success" title={`${mail.address ?? "Boîte"} · ${mail.name ?? ""}`} />
-            ) : mail.usable ? (
-              <Alert tone="warning" title={`${mail.name ?? "Boîte choisie"} : pas une organisation de test`} />
-            ) : (
-              <Alert tone="danger" title="Aucune boîte utilisable">
-                Connectez le Gmail de votre société de test (Équipe › E-mails et signature), puis choisissez-la ici.
-              </Alert>
+            {settings.signupOpen && !mail.usable && (
+              <p className="mb-3 text-sm text-warning">
+                Aucune boîte d&apos;envoi utilisable : inscription indisponible.
+              </p>
             )}
-          </div>
-          {boxes.length === 0 ? (
-            <p className="text-sm text-muted">Aucune organisation de test.</p>
-          ) : (
-            <>
-              <ul className="mb-3 divide-y divide-border text-sm">
-                {boxes.map((b) => (
-                  <li key={b.organizationId} className="flex flex-wrap items-center justify-between gap-2 py-2">
-                    <span>
-                      <span className="font-medium">{b.name}</span> ·{" "}
-                      <span className="text-muted">{b.address || "Aucune adresse Gmail enregistrée"}</span>
-                    </span>
-                    <span className="flex items-center gap-2">
-                      {mail.organizationId === b.organizationId && <Badge tone="info">Choisie</Badge>}
-                      {b.active ? <Badge tone="success">Connectée</Badge> : <Badge tone="warning">Non connectée</Badge>}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-              <ActionForm
-                action={setPlatformMailAction}
-                submit="Enregistrer"
-                pending="Enregistrement…"
-                confirm="Changer la boîte d'envoi ?"
-              >
-                <Label htmlFor="pf-mail">Boîte</Label>
-                <Select
-                  id="pf-mail"
-                  name="organizationId"
-                  defaultValue={
-                    settings.mailOrganizationId &&
-                    selectable.some((b) => b.organizationId === settings.mailOrganizationId)
-                      ? settings.mailOrganizationId
-                      : ""
-                  }
-                >
-                  <option value="">Aucune</option>
-                  {selectable.map((b) => (
-                    <option key={b.organizationId} value={b.organizationId}>
-                      {b.name} · {b.address}
-                    </option>
+            <ActionForm
+              action={setSignupOpenAction}
+              hidden={{ open: settings.signupOpen ? "0" : "1" }}
+              submit={settings.signupOpen ? "Fermer les inscriptions" : "Ouvrir les inscriptions"}
+              pending="Enregistrement…"
+              confirm={
+                settings.signupOpen
+                  ? "Fermer les inscriptions de nouveaux restaurants ?"
+                  : "Ouvrir les inscriptions à tous les restaurants ?"
+              }
+            />
+          </Card>
+          <Card>
+            <CardTitle hint="E-mails envoyés par ALTAIR (mot de passe oublié…).">Boîte d&apos;envoi</CardTitle>
+            <div className="mb-3">
+              {mail.usable && mail.isTest ? (
+                <Alert tone="success" title={`${mail.address ?? "Boîte"} · ${mail.name ?? ""}`} />
+              ) : mail.usable ? (
+                <Alert tone="warning" title={`${mail.name ?? "Boîte choisie"} : pas une organisation de test`} />
+              ) : (
+                <Alert tone="danger" title="Aucune boîte utilisable">
+                  Connectez le Gmail de votre société de test (Équipe › E-mails et signature), puis choisissez-la ici.
+                </Alert>
+              )}
+            </div>
+            {boxes.length === 0 ? (
+              <p className="text-sm text-muted">Aucune organisation de test.</p>
+            ) : (
+              <>
+                <ul className="mb-3 divide-y divide-border text-sm">
+                  {boxes.map((b) => (
+                    <li key={b.organizationId} className="flex flex-wrap items-center justify-between gap-2 py-2">
+                      <span>
+                        <span className="font-medium">{b.name}</span> ·{" "}
+                        <span className="text-muted">{b.address || "Aucune adresse Gmail enregistrée"}</span>
+                      </span>
+                      <span className="flex items-center gap-2">
+                        {mail.organizationId === b.organizationId && <Badge tone="info">Choisie</Badge>}
+                        {b.active ? (
+                          <Badge tone="success">Connectée</Badge>
+                        ) : (
+                          <Badge tone="warning">Non connectée</Badge>
+                        )}
+                      </span>
+                    </li>
                   ))}
-                </Select>
-              </ActionForm>
-            </>
-          )}
-        </Card>
+                </ul>
+                <ActionForm
+                  action={setPlatformMailAction}
+                  submit="Enregistrer"
+                  pending="Enregistrement…"
+                  confirm="Changer la boîte d'envoi ?"
+                >
+                  <Label htmlFor="pf-mail">Boîte</Label>
+                  <Select
+                    id="pf-mail"
+                    name="organizationId"
+                    defaultValue={
+                      settings.mailOrganizationId &&
+                      selectable.some((b) => b.organizationId === settings.mailOrganizationId)
+                        ? settings.mailOrganizationId
+                        : ""
+                    }
+                  >
+                    <option value="">Aucune</option>
+                    {selectable.map((b) => (
+                      <option key={b.organizationId} value={b.organizationId}>
+                        {b.name} · {b.address}
+                      </option>
+                    ))}
+                  </Select>
+                </ActionForm>
+              </>
+            )}
+          </Card>
+        </div>
       </div>
     </>
   );

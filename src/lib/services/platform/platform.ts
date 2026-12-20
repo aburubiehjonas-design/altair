@@ -113,6 +113,8 @@ export type PlatformOrganization = {
   createdAt: Date;
   createdVia: string | null;
   suspendedAt: Date | null;
+  /** Suppression demandée (effacement 30 jours plus tard, AA-03) : sert au filtre « Suppression prévue » de la liste. */
+  closureRequestedAt: Date | null;
   establishments: number;
   activeMembers: number;
   lastLoginAt: Date | null;
@@ -146,6 +148,7 @@ async function listPlatformOrganizationsUnscoped(
       createdAt: o.createdAt,
       createdVia: o.createdVia,
       suspendedAt: o.suspendedAt,
+      closureRequestedAt: o.closureRequestedAt,
       modulePacks: o.modulePacks,
     })
     .from(o)
@@ -200,6 +203,7 @@ async function listPlatformOrganizationsUnscoped(
       createdAt: x.createdAt,
       createdVia: x.createdVia,
       suspendedAt: x.suspendedAt,
+      closureRequestedAt: x.closureRequestedAt,
       establishments: estBy.get(x.id)?.n ?? 0,
       cities: estBy.get(x.id)?.cities ?? [],
       groups: estBy.get(x.id)?.groups ?? [],

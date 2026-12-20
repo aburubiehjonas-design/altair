@@ -1,6 +1,13 @@
 # Feuille de route
 
 **20/12/2026 (v0.677)** : site vitrine plus rapide sans rien changer à l'écran : feuille de style du site seule (196 → 70 Ko), menu sans le catalogue, moins de recalculs (accueil téléphone 88 → 93 en mesure alternée).
+**20/12/2026 (v0.672-0.674)** : préparation à un rachat, lots C, D, E : nom de marque changeable en une commande, déménagement hors du serveur de Klencio préparé, garde-fous du dépôt public.
+
+**20/12/2026 (v0.671)** : audit cyber extrême : un fichier piégé (photo, PDF, Excel, Word) ne peut plus ralentir ni arrêter ALTAIR ; aucune fuite entre restaurants sur ~89 000 requêtes d'attaque.
+
+**20/12/2026 (v0.661-0.662)** : préparation à un rachat, lots A et B : chiffres clés pour un acquéreur (Admin ALTAIR › Clients › Chiffres clés), licence propriétaire AJM et contrôle des licences des dépendances en CI.
+
+**20/12/2026 (v0.660)** : audit extrême de performance, lot 2 : page Réceptions deux fois plus légère (téléphone : affichage 0,70 → 0,51 s).
 
 **20/12/2026 (v0.656)** : audit extrême de performance, lot 1 : planning et achats plus rapides aux heures de pointe (rush ×2 sur 3 ans : clics > 2 s ~29 % → 8-23 %), carte d'avis 3 fois plus légère, budget de poids des écrans en CI.
 

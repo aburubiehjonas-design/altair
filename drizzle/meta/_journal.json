@@ -1961,6 +1961,20 @@
       "when": 1797712051032,
       "tag": "0281_historique_ventes_mois",
       "breakpoints": true
+    },
+    {
+      "idx": 280,
+      "version": "7",
+      "when": 1797712111032,
+      "tag": "0282_rh_trames_etablissement",
+      "breakpoints": true
+    },
+    {
+      "idx": 281,
+      "version": "7",
+      "when": 1797786119954,
+      "tag": "0283_achats_avoirs_partiels",
+      "breakpoints": true
     }
   ]
 }

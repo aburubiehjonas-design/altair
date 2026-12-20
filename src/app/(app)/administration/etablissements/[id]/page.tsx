@@ -9,6 +9,7 @@ import { contractMentionsMissing } from "@/lib/team/documents";
 import { EmployerForm } from "@/app/(app)/equipe/employeur/employer-form";
 import { EmployerSignatory } from "@/components/team/employer-signatory";
 import { DpaeLoginCard } from "@/components/team/dpae-login-card";
+import { ContractTramesCard } from "@/components/team/contract-trames-card";
 import { getDpaeLogin } from "@/lib/services/team/dpae-login";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { establishmentIdentityMissing, idccLabel, isValidSiret } from "@/lib/structure/identifiers";
@@ -175,6 +176,9 @@ export default async function EstablishmentPage({
             {...splitName(employer.representativeName)}
           />
         </Card>
+      )}
+      {tab === "employeur" && employer && canTeam && (
+        <ContractTramesCard ctx={s.ctx} establishmentId={e.id} className="mt-6 max-w-3xl" />
       )}
       {tab === "signature" && signatory && (
         <Card className="max-w-3xl" id="signataire">

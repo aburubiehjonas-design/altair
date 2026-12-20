@@ -1,11 +1,12 @@
 import { imageLooksWhole } from "@/lib/social/rules";
+import { loadImageSafe } from "@/lib/images/safe-image";
 
 /** Miniature WebP d'une image (`width` px de large au plus) ; null pour un PDF ou une image illisible. */
 export async function makeThumbnail(data: Uint8Array, mime: string, width: number): Promise<Buffer | null> {
   if (!mime.startsWith("image/") || !imageLooksWhole(data)) return null;
   try {
-    const { loadImage, createCanvas } = await import("@napi-rs/canvas");
-    const img = await loadImage(Buffer.from(data));
+    const { createCanvas } = await import("@napi-rs/canvas");
+    const img = await loadImageSafe(data);
     const k = Math.min(1, width / img.width);
     const c = createCanvas(Math.max(1, Math.round(img.width * k)), Math.max(1, Math.round(img.height * k)));
     c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);

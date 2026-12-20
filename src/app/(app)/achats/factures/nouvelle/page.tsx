@@ -47,7 +47,7 @@ export default async function NewInvoicePage({
   }
   if (typeof sp.demande === "string") {
     const r = await getCreditRequest(s.ctx, sp.demande);
-    if (r && (r.req.status === "open" || r.req.status === "sent")) {
+    if (r && (r.req.status === "open" || r.req.status === "sent" || r.req.status === "partial")) {
       wanted = r.req.supplierId;
       estDefault = r.req.establishmentId;
       prefill = {

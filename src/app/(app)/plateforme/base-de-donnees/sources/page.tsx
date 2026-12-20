@@ -2,8 +2,8 @@ import { notFound } from "next/navigation";
 import { requirePage } from "@/lib/auth/session";
 import { isPlatformAdmin } from "@/lib/services/platform/platform";
 import { dbSources } from "@/lib/services/platform/db-explorer";
-import { Badge, Card, CardTitle, EmptyState, PageHeader, tableClass } from "@/components/ui/primitives";
-import { PlatformTabs, dateTimeFr } from "../../tabs";
+import { Badge, Card, CardTitle, EmptyState, tableClass } from "@/components/ui/primitives";
+import { dateTimeFr } from "../../tabs";
 import { READ_ONLY_NOTE, num } from "../format";
 import { pluriel } from "@/lib/format/pluriel";
 import { platformMetadata } from "@/app/(app)/plateforme/metadata";
@@ -33,8 +33,6 @@ export default async function DatabaseSourcesPage() {
   const total = d.channels.reduce((a, c) => a + c.n, 0);
   return (
     <>
-      <PageHeader title="Administration ALTAIR" />
-      <PlatformTabs active="bdd-sources" />
       <p className="mb-4 text-sm text-muted">{READ_ONLY_NOTE}</p>
       <div className="grid gap-6" data-db-sources>
         <Card>

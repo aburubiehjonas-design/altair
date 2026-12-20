@@ -28,6 +28,7 @@ import { assertStockPeriodOpen } from "@/lib/services/finance/period-guard";
 import { DeliveryDaysError, toggleDeliveryDay } from "@/lib/purchasing/order-day";
 import { resolveSupplierFamily, supplierFamilyOptions } from "@/lib/purchasing/supplier-families";
 import { DomainError } from "@/lib/errors";
+import { refreshCreditSettlementUnchecked } from "@/lib/services/finance/credit-receipts";
 
 export class PurchaseError extends DomainError {}
 
@@ -687,7 +688,7 @@ export async function createInvoice(ctx: AccessContext, input: InvoiceInput, dbx
           eq(schema.creditRequests.organizationId, ctx.organizationId),
         ),
       );
-    if (!cr || (cr.status !== "open" && cr.status !== "sent"))
+    if (!cr || (cr.status !== "open" && cr.status !== "sent" && cr.status !== "partial"))
       throw new PurchaseError("La demande d'avoir est introuvable ou déjà soldée.", { code: "introuvable" });
     if (data.kind !== "credit_note") throw new PurchaseError("Seul un avoir peut solder une demande d'avoir.");
     if (cr.establishmentId !== data.establishmentId || cr.supplierId !== data.supplierId)
@@ -737,33 +738,44 @@ export async function createInvoice(ctx: AccessContext, input: InvoiceInput, dbx
         })
         .returning();
       if (data.creditRequestId) {
-        // Statut revérifié dans l'UPDATE : la demande a pu être annulée ou soldée depuis le contrôle ci-dessus.
-        const accepted = await tx
-          .update(schema.creditRequests)
-          .set({
-            status: "accepted",
-            creditedHt: totals.ht.toFixed(),
-            closedAt: new Date(),
-            closedBy: ctx.userId,
-            updatedAt: new Date(),
-          })
-          .where(
-            and(
-              eq(schema.creditRequests.id, data.creditRequestId),
-              eq(schema.creditRequests.organizationId, ctx.organizationId),
-              inArray(schema.creditRequests.status, ["open", "sent"]),
-            ),
-          )
-          .returning({ id: schema.creditRequests.id });
-        if (!accepted.length)
+        // Audit Achats du 20/12/2026 (AV-01) : l'avoir s'ajoute aux avoirs reçus de la demande ; elle n'est soldée que s'ils
+        // couvrent tout le montant demandé, sinon elle reste « Avoir partiel reçu » avec le reste à récupérer.
+        // Statut revérifié sous verrou : la demande a pu être soldée, refusée ou annulée depuis le contrôle ci-dessus.
+        const locked = await tx.execute(
+          sql`SELECT status FROM credit_requests WHERE id = ${data.creditRequestId} FOR UPDATE`,
+        );
+        const st = (locked.rows as { status: string }[])[0]?.status;
+        if (st !== "open" && st !== "sent" && st !== "partial")
           throw new PurchaseError("La demande d'avoir vient d'être soldée ou annulée : rechargez la page.");
+        await tx.insert(schema.creditRequestReceipts).values({
+          organizationId: ctx.organizationId,
+          requestId: data.creditRequestId,
+          supplierId: data.supplierId,
+          creditNoteNumber: data.invoiceNumber,
+          creditNoteDate: data.invoiceDate,
+          amountHt: totals.ht.toFixed(),
+          purchaseInvoiceId: inv!.id,
+          createdBy: ctx.userId,
+        });
+        const settled = await refreshCreditSettlementUnchecked(
+          tx,
+          ctx.organizationId,
+          data.creditRequestId,
+          ctx.userId,
+        );
+        if (!settled) throw new PurchaseError("La demande d'avoir vient d'être soldée ou annulée : rechargez la page.");
         await writeAudit(tx, {
           organizationId: ctx.organizationId,
           userId: ctx.userId,
           action: "credit_request.accept",
           entityType: "credit_request",
           entityId: data.creditRequestId,
-          after: { status: "accepted", creditNoteId: inv!.id, creditedHt: totals.ht.toFixed() },
+          after: {
+            status: settled.status,
+            creditNoteId: inv!.id,
+            creditedHt: settled.receivedHt.toFixed(),
+            remainingHt: settled.remainingHt.toFixed(),
+          },
         });
       }
       const lines = [];
@@ -795,8 +807,8 @@ export async function createInvoice(ctx: AccessContext, input: InvoiceInput, dbx
       return inv!;
     });
   } catch (e) {
-    if (/purchase_invoices_credit_request_uq/.test(String(e) + String((e as { cause?: unknown }).cause ?? "")))
-      throw new PurchaseError("Cette demande d'avoir est déjà soldée par un avoir.");
+    if (/credit_request_receipts_number_uq/.test(String(e) + String((e as { cause?: unknown }).cause ?? "")))
+      throw new PurchaseError(`L'avoir n° ${data.invoiceNumber} est déjà noté sur cette demande.`);
     if (/purchase_invoices_order_uq/.test(String(e) + String((e as { cause?: unknown }).cause ?? "")))
       throw new PurchaseError("Cette commande a déjà une facture enregistrée.");
     if (uniqueViolation(e))
@@ -841,18 +853,29 @@ export async function cancelInvoice(ctx: AccessContext, input: { id: string; rea
       .set({ cancelledAt: new Date(), cancelledBy: ctx.userId, cancellationReason: reason.slice(0, 300) })
       .where(eq(schema.purchaseInvoices.id, input.id));
     if (before.creditRequestId) {
-      // L'avoir annulé ne solde plus la demande : elle redevient « envoyée ».
+      // L'avoir annulé ne compte plus dans les avoirs reçus : la demande redevient partielle ou envoyée.
       await tx
-        .update(schema.creditRequests)
-        .set({ status: "sent", creditedHt: null, closedAt: null, closedBy: null, updatedAt: new Date() })
-        .where(and(eq(schema.creditRequests.id, before.creditRequestId), eq(schema.creditRequests.status, "accepted")));
+        .update(schema.creditRequestReceipts)
+        .set({ cancelledAt: new Date(), cancelledBy: ctx.userId, cancelReason: reason.slice(0, 300) })
+        .where(
+          and(
+            eq(schema.creditRequestReceipts.purchaseInvoiceId, before.id),
+            isNull(schema.creditRequestReceipts.cancelledAt),
+          ),
+        );
+      const settled = await refreshCreditSettlementUnchecked(
+        tx,
+        ctx.organizationId,
+        before.creditRequestId,
+        ctx.userId,
+      );
       await writeAudit(tx, {
         organizationId: ctx.organizationId,
         userId: ctx.userId,
         action: "credit_request.reopen",
         entityType: "credit_request",
         entityId: before.creditRequestId,
-        after: { status: "sent", reason: "avoir annulé" },
+        after: { status: settled?.status ?? null, reason: "avoir annulé" },
       });
     }
     await writeAudit(tx, {

@@ -1,5 +1,7 @@
-/** Adresse officielle d'ALTAIR depuis le 12/12/2026 (v0.342). */
-export const OFFICIAL_URL = "https://altair.paris";
+import { BRAND_URL } from "@/lib/brand";
+
+/** Adresse officielle d'ALTAIR depuis le 12/12/2026 (v0.342), tirée de src/lib/brand.ts. */
+export const OFFICIAL_URL = BRAND_URL;
 const FALLBACK = OFFICIAL_URL;
 
 /**

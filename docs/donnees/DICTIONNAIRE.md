@@ -5,15 +5,15 @@ Fichier généré par `pnpm db:dictionnaire` (scripts/dictionnaire-donnees.ts) d
 `src/lib/db/schema/`. Colonnes « personnel » et « secret » : même classement qu'Admin ALTAIR › Base de données
 (jamais affichées en clair).
 
-308 tables, 4104 colonnes, 1108 clés étrangères, 1399 index, 582 contrôles, 146 déclencheurs.
+310 tables, 4130 colonnes, 1117 clés étrangères, 1411 index, 583 contrôles, 146 déclencheurs.
 
 | Domaine | Tables | Schéma des relations |
 |---|---|---|
 | [Comptes et sécurité](#securite) | 19 | [erd/securite.mmd](erd/securite.mmd) |
-| [Structure](#structure) | 19 | [erd/structure.mmd](erd/structure.mmd) |
+| [Structure](#structure) | 20 | [erd/structure.mmd](erd/structure.mmd) |
 | [RH et planning](#rh) | 45 | [erd/rh.mmd](erd/rh.mmd) |
 | [HACCP et hygiène](#haccp) | 56 | [erd/haccp.mmd](erd/haccp.mmd) |
-| [Achats et stocks](#achats) | 56 | [erd/achats.mmd](erd/achats.mmd) |
+| [Achats et stocks](#achats) | 57 | [erd/achats.mmd](erd/achats.mmd) |
 | [Finance et ventes](#finance) | 37 | [erd/finance.mmd](erd/finance.mmd) |
 | [Clients et marketing](#clients) | 49 | [erd/clients.mmd](erd/clients.mmd) |
 | [Outils et automatisations](#outils) | 27 | [erd/outils.mmd](erd/outils.mmd) |
@@ -519,6 +519,7 @@ Organisations, sociétés, établissements, membres, réglages.
 | [companies](#t-companies) | — | 11 | RLS par organisation |
 | [company_holdings](#t-company_holdings) | Participations entre sociétés (ex. | 7 | RLS par organisation |
 | [dashboard_layouts](#t-dashboard_layouts) | Tableau de bord choisi par chaque membre (fonction de départ, blocs affichés et leur ordre). | 5 | RLS par organisation |
+| [establishment_contract_trames](#t-establishment_contract_trames) | Trames de contrats de l'établissement (v0.656, demande de Jonas du 20/12) : chaque établissement dépose ses propres trames Word (un CDI par poste de la liste HCR, zones à compléter en rouge). | 10 | RLS par organisation |
 | [establishment_fee_rules](#t-establishment_fee_rules) | Règle de commission d'une plateforme (Uber Eats, Deliveroo, TheFork…) ou de redevance de franchise : taux appliqué aux ventes de l'établissement (toutes, ou celles d'un canal et/ou d'un moyen de paiement), plus un for… | 16 | RLS par organisation |
 | [establishment_group_establishments](#t-establishment_group_establishments) | — | 3 | commune |
 | [establishment_group_managers](#t-establishment_group_managers) | — | 3 | commune |
@@ -621,6 +622,29 @@ Tableau de bord choisi par chaque membre (fonction de départ, blocs affichés e
 Clés étrangères : `organization_id` → organizations(id), suppression en cascade ; `user_id` → users(id), suppression en cascade.
 
 Index : `dashboard_layouts_organization_id_fk_idx` `btree (organization_id)` ; `dashboard_layouts_user_id_organization_id_pk` (clé primaire) `btree (user_id, organization_id)`.
+
+<a id="t-establishment_contract_trames"></a>
+
+### establishment_contract_trames
+
+Trames de contrats de l'établissement (v0.656, demande de Jonas du 20/12) : chaque établissement dépose ses propres trames Word (un CDI par poste de la liste HCR, zones à compléter en rouge).
+
+| Colonne | Type | Vide permis | Défaut | Classe |
+|---|---|---|---|---|
+| `id` | uuid | non | `gen_random_uuid()` |  |
+| `organization_id` | uuid | non |  |  |
+| `establishment_id` | uuid | non |  |  |
+| `position` | text | non |  |  |
+| `trame_title` | text | non |  |  |
+| `classification` | text | oui |  |  |
+| `file_name` | text | non |  |  |
+| `docx` | bytea | non |  |  |
+| `uploaded_by` | uuid | oui |  |  |
+| `uploaded_at` | timestamptz | non | `now()` |  |
+
+Clés étrangères : `establishment_id` → establishments(id), suppression en cascade ; `organization_id` → organizations(id), suppression en cascade ; `uploaded_by` → users(id), suppression mise à vide.
+
+Index : `establishment_contract_trames_org_idx` `btree (organization_id)` ; `establishment_contract_trames_pkey` (clé primaire) `btree (id)` ; `establishment_contract_trames_uploaded_by_idx` `btree (uploaded_by)` ; `establishment_contract_trames_uq` (unique) `btree (establishment_id, "position")`.
 
 <a id="t-establishment_fee_rules"></a>
 
@@ -1050,7 +1074,7 @@ Salariés, contrats, planning, pointage, paie (export).
 | [planning_signature_requests](#t-planning_signature_requests) | Envois à signer (v0.272) : le responsable envoie une semaine terminée ou un mois entier à signer ; le salarié reçoit un e-mail et signe la période en une fois dans « Mon planning ». | 11 | RLS par organisation |
 | [planning_signatures](#t-planning_signatures) | Signature du planning de la semaine par le salarié (v0.267) : une par salarié et par semaine publiée. | 13 | RLS par organisation |
 | [planning_weeks](#t-planning_weeks) | Publication d'une semaine de planning par établissement (semaine = lundi). | 12 | RLS par organisation |
-| [platform_contract_trames](#t-platform_contract_trames) | Trames de contrats de l'avocat (v0.271) : un Word par poste de la liste HCR, zones à compléter en rouge. | 8 | commune |
+| [platform_contract_trames](#t-platform_contract_trames) | Ancienne table des trames partagées (Admin ALTAIR), plus lue depuis la v0.659 : retirée par une migration suivante (« deux-temps » : la v0.658 la lit encore pendant le déploiement). | 8 | commune |
 | [shift_templates](#t-shift_templates) | Shifts prédéfinis d'un établissement (Matin 10:00–15:00…) pour planifier en un clic ou par glisser-déposer. | 16 | RLS par organisation |
 | [shifts](#t-shifts) | Shift planifié (lot 4, étape 2). | 23 | RLS par organisation |
 | [signature_requests](#t-signature_requests) | Signature électronique simple d'un document RH par le salarié : lien personnel envoyé par e-mail (SHA-256 du jeton en base), code à usage unique envoyé à la même adresse, document figé à l'envoi (empreinte SHA-256), j… | 32 | RLS par organisation |
@@ -2154,7 +2178,7 @@ Index : `planning_weeks_organization_id_fk_idx` `btree (organization_id)` ; `pla
 
 ### platform_contract_trames
 
-Trames de contrats de l'avocat (v0.271) : un Word par poste de la liste HCR, zones à compléter en rouge.
+Ancienne table des trames partagées (Admin ALTAIR), plus lue depuis la v0.659 : retirée par une migration suivante (« deux-temps » : la v0.658 la lit encore pendant le déploiement).
 
 | Colonne | Type | Vide permis | Défaut | Classe |
 |---|---|---|---|---|
@@ -4148,7 +4172,8 @@ Fournisseurs, produits, commandes, réceptions, stocks, fiches techniques.
 | [catalog_price_changes](#t-catalog_price_changes) | Historique des changements de prix catalogue (import d'une mercuriale ou saisie) : alimente les alertes de hausse. | 11 | RLS par organisation |
 | [credit_request_lines](#t-credit_request_lines) | — | 16 | RLS par organisation |
 | [credit_request_photos](#t-credit_request_photos) | Photos jointes à une demande d'avoir (produit abîmé, colis ouvert, étiquette) : 4 au maximum, 5 Mo chacune. | 8 | RLS par organisation |
-| [credit_requests](#t-credit_requests) | Demande d'avoir au fournisseur : ouverte → envoyée → acceptée (avoir saisi et lié) ou refusée ; annulable tant qu'elle n'est pas soldée. | 21 | RLS par organisation |
+| [credit_request_receipts](#t-credit_request_receipts) | Avoirs reçus du fournisseur pour une demande d'avoir (audit Achats du 20/12/2026, AV-01) : saisis par le restaurant (numéro, date, montant HT) ou créés quand l'administration ALTAIR enregistre l'avoir comme pièce d'ac… | 14 | RLS par organisation |
+| [credit_requests](#t-credit_requests) | Demande d'avoir au fournisseur : ouverte → envoyée → acceptée (avoir saisi et lié) ou refusée ; annulable tant qu'elle n'est pas soldée. | 22 | RLS par organisation |
 | [delivery_note_scans](#t-delivery_note_scans) | Photo (ou PDF) d'un bon de livraison, lue automatiquement par le service d'IA de l'organisation (clé Anthropic) : lignes extraites conservées telles que lues ; la comparaison avec la commande est recalculée à chaque a… | 13 | RLS par organisation |
 | [express_counts](#t-express_counts) | Inventaire express de la semaine (lot 3 de l'audit Achats, A-21) : les 20 produits qui pèsent le plus, comptés en quelques minutes et comparés au stock attendu. | 8 | RLS par organisation |
 | [inventories](#t-inventories) | Inventaire physique daté d'un établissement. | 11 | RLS par organisation |
@@ -4182,7 +4207,7 @@ Fournisseurs, produits, commandes, réceptions, stocks, fiches techniques.
 | [purchase_items](#t-purchase_items) | — | 27 | RLS par organisation |
 | [purchase_order_groups](#t-purchase_order_groups) | Commande groupée (v0.166) : une seule commande chez un fournisseur pour plusieurs établissements, répartie en un bon par établissement (lignes, réception, facture et stock propres à chacun). | 11 | RLS par organisation |
 | [purchase_order_lines](#t-purchase_order_lines) | — | 16 | RLS par organisation |
-| [purchase_orders](#t-purchase_orders) | Bon de commande fournisseur : brouillon → envoyée → confirmée → reçue (ou annulée). | 43 | RLS par organisation |
+| [purchase_orders](#t-purchase_orders) | Bon de commande fournisseur : brouillon → envoyée → confirmée → reçue (ou annulée). | 44 | RLS par organisation |
 | [purchasing_weekly_digests](#t-purchasing_weekly_digests) | Résumé Achats du lundi (lot 6, 13/12/2026) : une ligne par organisation et par semaine écoulée (lundi), pour n'envoyer qu'une fois. | 5 | RLS par organisation |
 | [recipe_categories](#t-recipe_categories) | Catégories des fiches techniques (v0.221) : Entrées, Pizzas, Sauces et condiments… avec une icône. | 8 | RLS par organisation |
 | [recipe_lines](#t-recipe_lines) | — | 10 | RLS par organisation |
@@ -4284,6 +4309,35 @@ Index : `credit_request_photos_created_by_fkx` `btree (created_by)` ; `credit_re
 
 Contrôles : `credit_request_photos_mime_ck` `CHECK ((mime = ANY (ARRAY['image/jpeg'::text, 'image/png'::text, 'image/webp'::text])))` ; `credit_request_photos_size_ck` `CHECK ((size <= 5242880))`.
 
+<a id="t-credit_request_receipts"></a>
+
+### credit_request_receipts
+
+Avoirs reçus du fournisseur pour une demande d'avoir (audit Achats du 20/12/2026, AV-01) : saisis par le restaurant (numéro, date, montant HT) ou créés quand l'administration ALTAIR enregistre l'avoir comme pièce d'ac…
+
+| Colonne | Type | Vide permis | Défaut | Classe |
+|---|---|---|---|---|
+| `id` | uuid | non | `gen_random_uuid()` |  |
+| `organization_id` | uuid | non |  |  |
+| `request_id` | uuid | non |  |  |
+| `supplier_id` | uuid | non |  |  |
+| `credit_note_number` | text | non |  |  |
+| `credit_note_date` | date | non |  |  |
+| `amount_ht` | numeric(19,4) | non |  |  |
+| `purchase_invoice_id` | uuid | oui |  |  |
+| `note` | text | oui |  | personnel |
+| `created_by` | uuid | non |  |  |
+| `created_at` | timestamptz | non | `now()` |  |
+| `cancelled_at` | timestamptz | oui |  |  |
+| `cancelled_by` | uuid | oui |  |  |
+| `cancel_reason` | text | oui |  | personnel |
+
+Clés étrangères : `cancelled_by` → users(id), suppression aucune action ; `created_by` → users(id), suppression aucune action ; `organization_id` → organizations(id), suppression en cascade ; `purchase_invoice_id` → purchase_invoices(id), suppression refusée ; `request_id` → credit_requests(id), suppression en cascade ; `supplier_id` → suppliers(id), suppression refusée.
+
+Index : `credit_request_receipts_cancelled_by_idx` `btree (cancelled_by)` ; `credit_request_receipts_created_by_idx` `btree (created_by)` ; `credit_request_receipts_invoice_uq` (unique) `btree (purchase_invoice_id)` ; `credit_request_receipts_number_uq` (unique) `btree (request_id, lower(credit_note_number)) WHERE (cancelled_at IS NULL)` ; `credit_request_receipts_org_idx` `btree (organization_id)` ; `credit_request_receipts_pkey` (clé primaire) `btree (id)` ; `credit_request_receipts_req_idx` `btree (request_id)` ; `credit_request_receipts_supplier_idx` `btree (supplier_id, credit_note_number)`.
+
+Contrôles : `credit_request_receipts_amount_ck` `CHECK ((amount_ht > (0)::numeric))`.
+
 <a id="t-credit_requests"></a>
 
 ### credit_requests
@@ -4313,12 +4367,13 @@ Demande d'avoir au fournisseur : ouverte → envoyée → acceptée (avoir saisi
 | `created_at` | timestamptz | non | `now()` |  |
 | `last_reminded_at` | timestamptz | oui |  |  |
 | `reminder_count` | integer | non | `0` |  |
+| `remainder_waived_at` | timestamptz | oui |  |  |
 
 Clés étrangères : `closed_by` → users(id), suppression aucune action ; `created_by` → users(id), suppression aucune action ; `establishment_id` → establishments(id), suppression refusée ; `invoice_id` → purchase_invoices(id), suppression refusée ; `organization_id` → organizations(id), suppression en cascade ; `organization_id, invoice_id` → purchase_invoices(organization_id, id), suppression aucune action ; `organization_id, purchase_order_id` → purchase_orders(organization_id, id), suppression aucune action ; `organization_id, supplier_id` → suppliers(organization_id, id), suppression aucune action ; `purchase_order_id` → purchase_orders(id), suppression refusée ; `supplier_id` → suppliers(id), suppression refusée.
 
 Index : `credit_requests_closed_by_fkx` `btree (closed_by)` ; `credit_requests_created_by_fkx` `btree (created_by)` ; `credit_requests_est_idx` `btree (organization_id, establishment_id, status)` ; `credit_requests_establishment_id_fk_idx` `btree (establishment_id)` ; `credit_requests_invoice_id_fk_idx` `btree (invoice_id)` ; `credit_requests_number_uq` (unique) `btree (organization_id, number)` ; `credit_requests_pkey` (clé primaire) `btree (id)` ; `credit_requests_purchase_order_id_fk_idx` `btree (purchase_order_id)` ; `credit_requests_supplier_id_fk_idx` `btree (supplier_id)`.
 
-Contrôles : `credit_requests_status_ck` `CHECK ((status = ANY (ARRAY['open'::text, 'sent'::text, 'accepted'::text, 'refused'::text, 'cancelled'::text])))` ; `credit_requests_total_ck` `CHECK ((total_ht > (0)::numeric))`.
+Contrôles : `credit_requests_status_ck` `CHECK ((status = ANY (ARRAY['open'::text, 'sent'::text, 'partial'::text, 'accepted'::text, 'refused'::text, 'cancelled'::text])))` ; `credit_requests_total_ck` `CHECK ((total_ht > (0)::numeric))`.
 
 Déclencheurs : `credit_requests_guard`, `credit_requests_no_delete`, `credit_requests_no_truncate`.
 
@@ -5036,7 +5091,7 @@ Rôle non décrit dans le schéma.
 
 Clés étrangères : `cancelled_by` → users(id), suppression aucune action ; `created_by` → users(id), suppression aucune action ; `credit_request_id` → credit_requests(id), suppression refusée ; `establishment_id` → establishments(id), suppression refusée ; `organization_id` → organizations(id), suppression en cascade ; `organization_id, purchase_order_id` → purchase_orders(organization_id, id), suppression aucune action ; `organization_id, supplier_id` → suppliers(organization_id, id), suppression aucune action ; `purchase_order_id` → purchase_orders(id), suppression refusée ; `supplier_id` → suppliers(id), suppression refusée.
 
-Index : `purchase_invoices_cancelled_by_fkx` `btree (cancelled_by)` ; `purchase_invoices_created_by_fkx` `btree (created_by)` ; `purchase_invoices_credit_request_id_fk_idx` `btree (credit_request_id)` ; `purchase_invoices_credit_request_uq` (unique) `btree (credit_request_id) WHERE ((cancelled_at IS NULL) AND (credit_request_id IS NOT NULL))` ; `purchase_invoices_establishment_id_fk_idx` `btree (establishment_id)` ; `purchase_invoices_number_uq` (unique) `btree (organization_id, supplier_id, kind, lower(invoice_number)) WHERE (cancelled_at IS NULL)` ; `purchase_invoices_order_uq` (unique) `btree (purchase_order_id) WHERE ((cancelled_at IS NULL) AND (kind = 'invoice'::text) AND (purchase_order_id IS NOT NULL))` ; `purchase_invoices_org_id_uq` (unique) `btree (organization_id, id)` ; `purchase_invoices_period_idx` `btree (organization_id, establishment_id, invoice_date)` ; `purchase_invoices_pkey` (clé primaire) `btree (id)` ; `purchase_invoices_purchase_order_id_fk_idx` `btree (purchase_order_id)` ; `purchase_invoices_supplier_id_fk_idx` `btree (supplier_id)`.
+Index : `purchase_invoices_cancelled_by_fkx` `btree (cancelled_by)` ; `purchase_invoices_created_by_fkx` `btree (created_by)` ; `purchase_invoices_credit_request_id_fk_idx` `btree (credit_request_id)` ; `purchase_invoices_credit_request_idx` `btree (credit_request_id) WHERE (credit_request_id IS NOT NULL)` ; `purchase_invoices_establishment_id_fk_idx` `btree (establishment_id)` ; `purchase_invoices_number_uq` (unique) `btree (organization_id, supplier_id, kind, lower(invoice_number)) WHERE (cancelled_at IS NULL)` ; `purchase_invoices_order_uq` (unique) `btree (purchase_order_id) WHERE ((cancelled_at IS NULL) AND (kind = 'invoice'::text) AND (purchase_order_id IS NOT NULL))` ; `purchase_invoices_org_id_uq` (unique) `btree (organization_id, id)` ; `purchase_invoices_period_idx` `btree (organization_id, establishment_id, invoice_date)` ; `purchase_invoices_pkey` (clé primaire) `btree (id)` ; `purchase_invoices_purchase_order_id_fk_idx` `btree (purchase_order_id)` ; `purchase_invoices_supplier_id_fk_idx` `btree (supplier_id)`.
 
 Contrôles : `purchase_invoices_due_ck` `CHECK (((due_date IS NULL) OR (due_date >= invoice_date)))` ; `purchase_invoices_kind_ck` `CHECK ((kind = ANY (ARRAY['invoice'::text, 'credit_note'::text])))` ; `purchase_invoices_ttc_ck` `CHECK ((total_ttc = (total_ht + total_vat)))`.
 
@@ -5194,6 +5249,7 @@ Bon de commande fournisseur : brouillon → envoyée → confirmée → reçue (
 | `delivery_due_alert_at` | timestamptz | oui |  |  |
 | `delivery_late_alert_at` | timestamptz | oui |  |  |
 | `email_outbox_ids` | uuid[] | oui |  | personnel |
+| `sent_customer_ref` | text | oui |  |  |
 
 Clés étrangères : `approval_requested_by` → users(id), suppression aucune action ; `approved_by` → users(id), suppression aucune action ; `backorder_of_id` → purchase_orders(id), suppression aucune action ; `created_by` → users(id), suppression aucune action ; `establishment_id` → establishments(id), suppression refusée ; `group_id` → purchase_order_groups(id), suppression refusée ; `organization_id` → organizations(id), suppression en cascade ; `organization_id, backorder_of_id` → purchase_orders(organization_id, id), suppression aucune action ; `organization_id, supplier_id` → suppliers(organization_id, id), suppression aucune action ; `price_request_id` → price_requests(id), suppression refusée ; `received_by` → users(id), suppression aucune action ; `rejected_by` → users(id), suppression aucune action ; `supplier_gaps_ack_by` → users(id), suppression aucune action ; `supplier_id` → suppliers(id), suppression refusée ; `template_id` → order_templates(id), suppression aucune action.
 
@@ -6817,7 +6873,7 @@ Réservations, clients, avis, réseaux, affichage, carte.
 | [loyalty_programs](#t-loyalty_programs) | Programme de fidélité d'un établissement (v0.109) : une récompense toutes les N visites honorées (réservations « arrivée » ou « terminée » à partir de la date de départ). | 11 | RLS par organisation |
 | [loyalty_wallet_registrations](#t-loyalty_wallet_registrations) | Téléphones où une carte de fidélité est dans Apple Wallet (service web Apple, audit Marketing MK-08, v0.584) : identifiant de la bibliothèque Wallet de l'appareil et jeton de notification, pour prévenir l'appareil à c… | 7 | RLS par organisation |
 | [marketing_campaigns](#t-marketing_campaigns) | Campagnes e-mail (lot marketing, étape 1) : envoyées uniquement aux clients ayant donné leur accord e-mail. | 14 | RLS par organisation |
-| [marketing_files](#t-marketing_files) | Mes fichiers (Marketing, v0.523) : menus, affiches et visuels d'événement finis (faits ailleurs, par exemple sur Canva), rangés pour être retrouvés et réimprimés. | 17 | RLS par organisation |
+| [marketing_files](#t-marketing_files) | Mes fichiers (Marketing, v0.523) : menus, affiches et visuels d'événement finis (faits ailleurs), rangés pour être retrouvés et réimprimés. | 17 | RLS par organisation |
 | [media_assets](#t-media_assets) | Photo de la médiathèque : plats, salle, équipe, ambiance. | 17 | RLS par organisation |
 | [partner_booking_imports](#t-partner_booking_imports) | Lectures des réservations des plateformes (TheFork, OpenTable, Réserver avec Google) : compteurs seulement, aucune donnée client. | 14 | RLS par organisation |
 | [quotes](#t-quotes) | Devis (lot 8, étape 1) : privatisations, groupes, séminaires, traiteur. | 40 | RLS par organisation |
@@ -7491,7 +7547,7 @@ Contrôles : `marketing_campaigns_status_ck` `CHECK ((status = ANY (ARRAY['broui
 
 ### marketing_files
 
-Mes fichiers (Marketing, v0.523) : menus, affiches et visuels d'événement finis (faits ailleurs, par exemple sur Canva), rangés pour être retrouvés et réimprimés.
+Mes fichiers (Marketing, v0.523) : menus, affiches et visuels d'événement finis (faits ailleurs), rangés pour être retrouvés et réimprimés.
 
 | Colonne | Type | Vide permis | Défaut | Classe |
 |---|---|---|---|---|

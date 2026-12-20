@@ -1,0 +1,113 @@
+"use server";
+import { revalidatePath } from "next/cache";
+import { z } from "zod";
+import { requirePage } from "@/lib/auth/session";
+import { PermissionDeniedError } from "@/lib/auth/permissions";
+import { FileUploadError, putChunk, startUpload, takeUpload } from "@/lib/fichiers/upload-staging";
+import { PdfEngineError, type PdfErrorReason } from "@/lib/pdf-engine/exec";
+import { PDF_MAX_FILE_BYTES } from "@/lib/pdf-engine/limits";
+import type { PdfToolResult } from "@/lib/pdf-engine/run";
+import type { PagePreview } from "@/lib/pdf-engine/preview";
+import { MarketingFileError } from "@/lib/services/marketing/marketing-files";
+import { previewStudioPages, runStudioTool, saveStudioResult } from "@/lib/services/marketing/altair-pdf";
+
+type Result<T> = ({ ok: true } & T) | { ok: false; message: string; reason?: PdfErrorReason | null };
+
+/** Message lisible ; jamais le contenu, les options ni les mots de passe dans le journal du serveur. */
+function fail(e: unknown): { ok: false; message: string; reason?: PdfErrorReason | null } {
+  if (e instanceof PdfEngineError) return { ok: false, message: e.message, reason: e.reason };
+  if (e instanceof FileUploadError || e instanceof MarketingFileError || e instanceof PermissionDeniedError)
+    return { ok: false, message: e.message };
+  if (e instanceof z.ZodError) return { ok: false, message: e.issues[0]?.message ?? "Données invalides." };
+  console.error("[altair-pdf]", e instanceof Error ? e.name : "erreur");
+  return { ok: false, message: "Erreur technique : réessayez." };
+}
+
+const owner = (s: Awaited<ReturnType<typeof requirePage>>) => ({
+  organizationId: s.ctx.organizationId,
+  userId: s.ctx.userId,
+});
+
+export async function startPdfUploadAction(input: {
+  size: number;
+  fileName: string;
+}): Promise<Result<{ uploadId: string; chunks: number; chunkBytes: number }>> {
+  const s = await requirePage("marketing.view");
+  try {
+    return { ok: true, ...(await startUpload(owner(s), input, PDF_MAX_FILE_BYTES)) };
+  } catch (e) {
+    return fail(e);
+  }
+}
+
+export async function putPdfChunkAction(f: FormData): Promise<Result<object>> {
+  const s = await requirePage("marketing.view");
+  try {
+    const chunk = f.get("chunk");
+    if (!(chunk instanceof Blob)) throw new FileUploadError("Morceau manquant : redéposez le fichier.");
+    await putChunk(
+      owner(s),
+      String(f.get("uploadId") ?? ""),
+      Number(f.get("index")),
+      new Uint8Array(await chunk.arrayBuffer()),
+    );
+    return { ok: true };
+  } catch (e) {
+    return fail(e);
+  }
+}
+
+const runSchema = z.object({
+  tool: z.string().regex(/^[a-z-]{2,40}$/),
+  uploadIds: z.array(z.string()).min(1).max(50),
+  options: z.record(z.string(), z.string().max(2000)).default({}),
+  /** Garder les fichiers déposés pour relancer (mot de passe oublié, autre réglage). */
+  keep: z.boolean().default(true),
+});
+
+export async function runPdfToolAction(input: z.input<typeof runSchema>): Promise<Result<{ result: PdfToolResult }>> {
+  const s = await requirePage("marketing.view");
+  try {
+    const v = runSchema.parse(input);
+    const inputs = [];
+    for (const id of v.uploadIds) {
+      const { bytes, fileName } = await takeUpload(owner(s), id, { keep: v.keep });
+      inputs.push({ name: fileName, bytes });
+    }
+    return { ok: true, result: await runStudioTool(s.ctx, v.tool, inputs, v.options) };
+  } catch (e) {
+    return fail(e);
+  }
+}
+
+export async function previewPdfPagesAction(input: {
+  uploadId: string;
+  password?: string;
+}): Promise<Result<{ preview: PagePreview }>> {
+  const s = await requirePage("marketing.view");
+  try {
+    const { bytes, fileName } = await takeUpload(owner(s), String(input.uploadId), { keep: true });
+    return {
+      ok: true,
+      preview: await previewStudioPages(s.ctx, { name: fileName, bytes, password: input.password || null }),
+    };
+  } catch (e) {
+    return fail(e);
+  }
+}
+
+export async function saveToFilesAction(input: {
+  token: string;
+  index: number;
+  establishmentId: string;
+  kind: string;
+}): Promise<Result<{ id: string }>> {
+  const s = await requirePage("marketing.manage");
+  try {
+    const id = await saveStudioResult(s.ctx, input);
+    revalidatePath("/mes-fichiers");
+    return { ok: true, id };
+  } catch (e) {
+    return fail(e);
+  }
+}

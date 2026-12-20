@@ -15,10 +15,10 @@
  * - avoirs en attente : demandes à envoyer ou envoyées depuis plus de `PENDING_CREDIT_DAYS` jours (toutes dates) ;
  * - argent récupéré : avoirs obtenus (demandes acceptées) soldés dans la période.
  */
-import { and, desc, eq, gte, inArray, lte, sql } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, isNull, lte, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
-import { Money, addDays, type DocumentMatch, type Period } from "@/lib/finance";
+import { Money, type DocumentMatch, type Period } from "@/lib/finance";
 import {
   deliveryNoteControlUnchecked,
   pennylaneInvoiceUnchecked,
@@ -240,9 +240,12 @@ export async function orderControlBoard(
     const cr = {
       requestedHt: Money.sum(c.map((x) => Money.of(x.totalHt))),
       creditedHt: Money.sum(
-        c.filter((x) => x.status === "accepted" && x.creditedHt).map((x) => Money.of(x.creditedHt!)),
+        c
+          .filter((x) => (x.status === "accepted" || x.status === "partial") && x.creditedHt)
+          .map((x) => Money.of(x.creditedHt!)),
       ),
-      open: c.filter((x) => x.status === "open" || x.status === "sent").length,
+      // Avoir partiel reçu : le litige reste ouvert tant que le reste n'est pas récupéré ou abandonné.
+      open: c.filter((x) => x.status === "open" || x.status === "sent" || x.status === "partial").length,
     };
     const blc = await deliveryNoteControlUnchecked(ctx, o, dbx, { scans, expected: pre.expected });
     const bl: OrderControlRow["bl"] = {
@@ -352,7 +355,11 @@ export async function pendingCredits(
     .sort((a, b) => b.days - a.days);
 }
 
-/** Avoirs obtenus (demandes acceptées) soldés dans la période : l'argent récupéré grâce au contrôle. */
+/**
+ * Argent récupéré dans la période : avoirs reçus du fournisseur (datés de la période, non annulés), y compris les avoirs
+ * partiels (audit Achats du 20/12/2026, AV-04). Chaque avoir compte une fois, à sa date : jamais le montant demandé,
+ * jamais deux fois le même avoir.
+ */
 export async function recoveredCredits(
   ctx: AccessContext,
   establishmentIds: string[],
@@ -362,24 +369,22 @@ export async function recoveredCredits(
   assertPermission(ctx, "purchases.view");
   const scope = establishmentIds.filter((id) => ctx.establishmentIds === null || ctx.establishmentIds.includes(id));
   if (!scope.length) return { total: Money.zero(), count: 0 };
-  const C = schema.creditRequests;
-  // Bornes au jour de Paris : du début du premier jour à la fin du dernier (marge d'un jour, refiltrée en date de Paris).
+  const C = schema.creditRequests,
+    R = schema.creditRequestReceipts;
   const rows = await dbx
-    .select({ creditedHt: C.creditedHt, closedAt: C.closedAt })
-    .from(C)
+    .select({ amountHt: R.amountHt, requestId: R.requestId })
+    .from(R)
+    .innerJoin(C, eq(C.id, R.requestId))
     .where(
       and(
-        eq(C.organizationId, ctx.organizationId),
+        eq(R.organizationId, ctx.organizationId),
         inArray(C.establishmentId, scope),
-        eq(C.status, "accepted"),
-        gte(C.closedAt, new Date(`${addDays(period.from, -1)}T00:00:00Z`)),
-        lte(C.closedAt, new Date(`${addDays(period.to, 1)}T23:59:59Z`)),
+        isNull(R.cancelledAt),
+        gte(R.creditNoteDate, period.from),
+        lte(R.creditNoteDate, period.to),
       ),
     );
-  const inPeriod = rows.filter(
-    (r) => r.closedAt && r.creditedHt && parisDate(r.closedAt) >= period.from && parisDate(r.closedAt) <= period.to,
-  );
-  return { total: Money.sum(inPeriod.map((r) => Money.of(r.creditedHt!))), count: inPeriod.length };
+  return { total: Money.sum(rows.map((r) => Money.of(r.amountHt))), count: new Set(rows.map((r) => r.requestId)).size };
 }
 
 /** Totaux de la page : à récupérer (écarts sans demande ni traitement), demandé, nombre de commandes par statut. */

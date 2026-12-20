@@ -121,6 +121,7 @@ export const JOURNAL_MODULES: { code: JournalModule; label: string; prefixes: re
       "price_request",
       "price_list",
       "credit_request",
+      "credit_receipt",
       "product",
       "stock",
       "stock_transfer",
@@ -157,6 +158,7 @@ export const JOURNAL_MODULES: { code: JournalModule; label: string; prefixes: re
       "posting",
       "challenge",
       "transport",
+      "contract_trame",
     ],
   },
   { code: "pointeuse", label: "Pointeuse", prefixes: ["clock"] },
@@ -191,6 +193,7 @@ export const JOURNAL_MODULES: { code: JournalModule; label: string; prefixes: re
       "seo",
       "studio",
       "marketing_file",
+      "pdf_studio",
       "media",
       "whatsapp",
       "feedback",
@@ -254,6 +257,8 @@ export function moduleLabel(code: JournalModule): string {
 
 /** Libellés exacts : actions fréquentes ou dont le sens ne se déduit pas des mots du code. */
 const EXACT: Record<string, string> = {
+  "contract_trame.upload": "Trame de contrat déposée",
+  "contract_trame.delete": "Trame de contrat retirée",
   "transport.pass_add": "Navigo et transports : justificatif ajouté",
   "transport.pass_validate": "Navigo et transports : justificatif validé",
   "transport.pass_refuse": "Navigo et transports : justificatif refusé",
@@ -453,6 +458,7 @@ const SUBJECT: Record<string, string> = {
   cooling: "Refroidissement",
   cooling_method: "Méthode de refroidissement",
   credit_request: "Demande d'avoir",
+  credit_receipt: "Avoir reçu",
   customer: "Client",
   dashboard: "Tableau de bord",
   dish_quality: "Qualité des plats",
@@ -504,6 +510,7 @@ const SUBJECT: Record<string, string> = {
   maintenance_issue: "Panne",
   maintenance_quote: "Devis de maintenance",
   marketing_file: "Fichier marketing",
+  pdf_studio: "ALTAÏR PDF",
   media: "Média",
   member: "Membre",
   membership: "Membre",
@@ -594,6 +601,7 @@ const SUBJECT: Record<string, string> = {
 
 /** Ce qui a été fait, d'après le dernier mot du code d'action. */
 const VERB: Record<string, string> = {
+  run: "traitement",
   accept: "acceptation",
   add: "ajout",
   adjust: "ajustement",

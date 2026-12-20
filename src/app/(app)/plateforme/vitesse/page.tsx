@@ -2,8 +2,8 @@ import { notFound } from "next/navigation";
 import { requirePage } from "@/lib/auth/session";
 import { isPlatformAdmin } from "@/lib/services/platform/platform";
 import { GOOD_P75, clientMeasuresReport, type ClientMeasureRow } from "@/lib/services/platform/client-measures";
-import { Badge, Card, CardTitle, EmptyState, PageHeader, tableClass } from "@/components/ui/primitives";
-import { PlatformTabs, dateTimeFr } from "../tabs";
+import { Badge, Card, CardTitle, EmptyState, tableClass } from "@/components/ui/primitives";
+import { dateTimeFr } from "../tabs";
 import { platformMetadata } from "@/app/(app)/plateforme/metadata";
 
 export const generateMetadata = platformMetadata("Administration ALTAIR · Vitesse réelle");
@@ -40,8 +40,6 @@ export default async function PlatformSpeedPage() {
   const total = r.totals.reduce((n, t) => n + t.n, 0);
   return (
     <>
-      <PageHeader title="Administration ALTAIR" />
-      <PlatformTabs active="vitesse" />
       <div className="grid gap-6" data-vitesse>
         <Card>
           <CardTitle

@@ -6,6 +6,7 @@ import { NoZoom } from "@/components/shell/no-zoom";
 import { ConfirmHost } from "@/components/ui/confirm-dialog";
 import { ToastHost } from "@/components/ui/toast";
 import { VitalsReporter } from "@/components/pwa/vitals-reporter";
+import { BRAND } from "@/lib/brand";
 
 // Typographies libres (SIL Open Font License), servies par l'application elle-même (aucun appel à un tiers à l'affichage).
 const inter = Inter({ subsets: ["latin"], display: "swap", variable: "--font-inter" });
@@ -15,12 +16,12 @@ const inter = Inter({ subsets: ["latin"], display: "swap", variable: "--font-int
 // en page, et le site public (/decouvrir) charge sa feuille allégée (decouvrir/site-tailwind.css). Voir tests/unit/site-css.test.ts.
 
 export const metadata: Metadata = {
-  title: { default: "ALTAIR — Gestion du restaurant", template: "%s · ALTAIR" },
-  description: "Tout voir. Tout comprendre. Tout anticiper.",
-  applicationName: "ALTAIR",
+  title: { default: `${BRAND.name} — ${BRAND.title}`, template: `%s · ${BRAND.name}` },
+  description: BRAND.tagline,
+  applicationName: BRAND.name,
   manifest: "/manifest.webmanifest",
   // Installation sur l'écran d'accueil (iPhone : Safari > Partager > « Sur l'écran d'accueil »).
-  appleWebApp: { capable: true, title: "ALTAIR", statusBarStyle: "default" },
+  appleWebApp: { capable: true, title: BRAND.name, statusBarStyle: "default" },
   icons: {
     icon: [
       { url: "/brand/icon-192.png?v=5", sizes: "192x192", type: "image/png" },
