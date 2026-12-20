@@ -70,6 +70,7 @@ describe("console de la plateforme : accès", () => {
     expect(Object.keys(list[0]!).sort()).toEqual([
       "activeMembers",
       "cities",
+      "closureRequestedAt",
       "createdAt",
       "createdVia",
       "emailVerified",

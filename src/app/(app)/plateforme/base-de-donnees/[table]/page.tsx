@@ -5,8 +5,8 @@ import { requirePage } from "@/lib/auth/session";
 import { isPlatformAdmin } from "@/lib/services/platform/platform";
 import { DbExplorerError, dbTable } from "@/lib/services/platform/db-explorer";
 import { domainLabel } from "@/lib/platform/db-catalog";
-import { Badge, Card, CardTitle, PageHeader, tableClass } from "@/components/ui/primitives";
-import { PlatformTabs, dateTimeFr } from "../../tabs";
+import { Badge, Card, CardTitle, tableClass } from "@/components/ui/primitives";
+import { dateTimeFr } from "../../tabs";
 import { READ_ONLY_NOTE, bytes, num } from "../format";
 import { pluriel } from "@/lib/format/pluriel";
 import { platformMetadata } from "@/app/(app)/plateforme/metadata";
@@ -38,8 +38,6 @@ export default async function DatabaseTablePage({ params }: { params: Promise<{ 
 
   return (
     <>
-      <PageHeader title="Administration ALTAIR" />
-      <PlatformTabs active="bdd" />
       <Link
         href="/plateforme/base-de-donnees#tables"
         className="mb-3 inline-flex items-center gap-1.5 text-sm text-accent hover:underline"

@@ -1,56 +1,25 @@
 /**
- * Trames de contrats de l'avocat (v0.271) : les 21 CDI du porteur sont intégrées à ALTAIR (dossier `trames/cdi`, ADR-237) ;
- * une trame déposée dans l'administration ALTAIR (super-administrateur ou pôle RH & Planning) remplace celle du poste.
- * Remplissage automatique des CDI depuis la fiche salarié.
+ * Trames de contrats de l'établissement (v0.656, demande de Jonas du 20/12) : chaque établissement dépose ses propres
+ * trames Word (un CDI par poste de la liste HCR, zones à compléter en rouge) ; rien n'est partagé, ni entre
+ * établissements, ni entre restaurants. Sans trame, le CDI suit le modèle de contrat d'ALTAIR. Les trames communes de
+ * l'administration ALTAIR et les 21 trames intégrées (v0.271) sont retirées partout (carte « Retirées partout »).
+ *
+ * Dépôt, retrait et téléchargement : `team.manage` sur l'établissement, chaque écriture tracée.
  */
-import { readFileSync, readdirSync } from "node:fs";
-import path from "node:path";
-import { asc, eq } from "drizzle-orm";
+import { and, asc, eq } from "drizzle-orm";
 import { unzipSync } from "fflate";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
-import { withoutTenant } from "@/lib/db/tenant";
 import { HCR_POSITIONS } from "@/lib/team/hr";
 import { TrameError, parseTrame } from "@/lib/team/contract-trames";
-import { assertPlatformAdmin } from "@/lib/services/platform/platform";
+import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
+import { requireEstablishment } from "@/lib/services/core/scope";
 import { writeAudit } from "@/lib/services/core/audit";
 
-type Meta = { ip: string | null };
+const T = schema.establishmentContractTrames;
 
-/** Trames intégrées, lues une fois : poste de la liste → { intitulé de la trame, fichier, octets }. */
-let builtIn: Map<string, { trameTitle: string; fileName: string; bytes: Uint8Array }> | null = null;
-export function builtInTrames() {
-  if (builtIn) return builtIn;
-  const map = new Map<string, { trameTitle: string; fileName: string; bytes: Uint8Array }>();
-  const dir = path.join(/* turbopackIgnore: true */ process.cwd(), "trames", "cdi");
-  let names: string[] = [];
-  try {
-    names = readdirSync(dir)
-      .filter((n) => /\.docx$/i.test(n))
-      .sort();
-  } catch {
-    names = [];
-  }
-  for (const name of names) {
-    const bytes = new Uint8Array(readFileSync(path.join(dir, name)));
-    try {
-      const t = parseTrame(bytes);
-      if (t.position && !t.unknown.length && !map.has(t.position))
-        map.set(t.position, { trameTitle: t.trameTitle, fileName: name, bytes });
-      else console.error(`[trames] trame intégrée ignorée : ${name}`);
-    } catch (e) {
-      console.error(`[trames] trame intégrée illisible : ${name}`, e);
-    }
-  }
-  builtIn = map;
-  return map;
-}
 const MAX_ZIP = 5_000_000,
   MAX_DOCX = 3_000_000,
   MAX_FILES = 60;
-
-async function assertTrameManager(userId: string, dbx: DB) {
-  await assertPlatformAdmin(userId, dbx);
-}
 
 export interface TrameUploadResult {
   saved: { position: string; fileName: string; note: string | null }[];
@@ -91,13 +60,15 @@ function docxFiles(files: { name: string; bytes: Uint8Array }[]): { name: string
   return out;
 }
 
-async function uploadTramesUnscoped(
-  userId: string,
+/** Dépôt d'un zip ou de fichiers Word : chaque trame est contrôlée, puis remplace celle du même poste dans l'établissement. */
+export async function uploadTrames(
+  ctx: AccessContext,
+  establishmentId: string,
   files: { name: string; bytes: Uint8Array }[],
-  meta: Meta = { ip: null },
   dbx: DB = defaultDb,
 ): Promise<TrameUploadResult> {
-  await assertTrameManager(userId, dbx);
+  assertPermission(ctx, "team.manage");
+  await requireEstablishment(ctx, establishmentId, dbx);
   const result: TrameUploadResult = { saved: [], rejected: [] };
   const seen = new Set<string>();
   for (const f of docxFiles(files).sort((a, b) => a.name.localeCompare(b.name))) {
@@ -110,26 +81,29 @@ async function uploadTramesUnscoped(
       seen.add(t.position);
       await dbx.transaction(async (tx) => {
         const values = {
+          organizationId: ctx.organizationId,
+          establishmentId,
           position: t.position!,
           trameTitle: t.trameTitle,
           classification: t.classification,
           fileName: f.name.slice(0, 200),
           docx: Buffer.from(f.bytes),
-          uploadedBy: userId,
+          uploadedBy: ctx.userId,
           uploadedAt: new Date(),
         };
-        await tx
-          .insert(schema.platformContractTrames)
+        const [row] = await tx
+          .insert(T)
           .values(values)
-          .onConflictDoUpdate({ target: schema.platformContractTrames.position, set: values });
+          .onConflictDoUpdate({ target: [T.establishmentId, T.position], set: values })
+          .returning({ id: T.id });
         await writeAudit(tx, {
-          organizationId: null,
-          userId,
-          action: "platform.contract_trame_upload",
-          entityType: "platform_contract_trame",
-          entityId: t.position!,
-          after: { fileName: f.name, trameTitle: t.trameTitle, classification: t.classification },
-          ip: meta.ip,
+          organizationId: ctx.organizationId,
+          userId: ctx.userId,
+          action: "contract_trame.upload",
+          entityType: "contract_trame",
+          entityId: row!.id,
+          establishmentId,
+          after: { position: t.position, fileName: f.name, trameTitle: t.trameTitle, classification: t.classification },
         });
       });
       result.saved.push({
@@ -156,81 +130,83 @@ async function uploadTramesUnscoped(
   return result;
 }
 
-async function deleteTrameUnscoped(userId: string, position: string, meta: Meta = { ip: null }, dbx: DB = defaultDb) {
-  await assertTrameManager(userId, dbx);
+/** Retire la trame d'un poste : ce poste reprend le modèle de contrat d'ALTAIR. */
+export async function deleteTrame(ctx: AccessContext, establishmentId: string, position: string, dbx: DB = defaultDb) {
+  assertPermission(ctx, "team.manage");
+  await requireEstablishment(ctx, establishmentId, dbx);
   await dbx.transaction(async (tx) => {
-    // Retire la trame déposée : le poste reprend la trame intégrée (ou le modèle ALTAIR).
     const del = await tx
-      .delete(schema.platformContractTrames)
-      .where(eq(schema.platformContractTrames.position, position))
-      .returning({ id: schema.platformContractTrames.id });
+      .delete(T)
+      .where(
+        and(eq(T.organizationId, ctx.organizationId), eq(T.establishmentId, establishmentId), eq(T.position, position)),
+      )
+      .returning({ id: T.id });
     if (del.length)
       await writeAudit(tx, {
-        organizationId: null,
-        userId,
-        action: "platform.contract_trame_delete",
-        entityType: "platform_contract_trame",
-        entityId: position,
-        ip: meta.ip,
+        organizationId: ctx.organizationId,
+        userId: ctx.userId,
+        action: "contract_trame.delete",
+        entityType: "contract_trame",
+        entityId: del[0]!.id,
+        establishmentId,
+        before: { position },
       });
   });
 }
 
-/** Les 21 postes de la liste, avec la trame déposée pour chacun (ou rien). */
-async function listTramesUnscoped(userId: string, dbx: DB = defaultDb) {
-  await assertTrameManager(userId, dbx);
+/** Les 21 postes de la liste, avec la trame déposée par l'établissement pour chacun (ou rien). */
+export async function listTrames(ctx: AccessContext, establishmentId: string, dbx: DB = defaultDb) {
+  assertPermission(ctx, "team.view");
+  await requireEstablishment(ctx, establishmentId, dbx);
   const rows = await dbx
     .select({
-      position: schema.platformContractTrames.position,
-      trameTitle: schema.platformContractTrames.trameTitle,
-      classification: schema.platformContractTrames.classification,
-      fileName: schema.platformContractTrames.fileName,
-      uploadedAt: schema.platformContractTrames.uploadedAt,
+      position: T.position,
+      trameTitle: T.trameTitle,
+      classification: T.classification,
+      fileName: T.fileName,
+      uploadedAt: T.uploadedAt,
     })
-    .from(schema.platformContractTrames)
-    .orderBy(asc(schema.platformContractTrames.position));
+    .from(T)
+    .where(and(eq(T.organizationId, ctx.organizationId), eq(T.establishmentId, establishmentId)))
+    .orderBy(asc(T.position));
   const by = new Map(rows.map((r) => [r.position, r]));
-  const base = builtInTrames();
-  return HCR_POSITIONS.map((p, i) => {
-    const b = base.get(p.label);
-    return {
-      number: i + 1,
-      pole: p.pole,
-      position: p.label,
-      expected: `${p.category === "agent_maitrise" ? "Agent de maîtrise" : "Employé"} – Niveau ${p.level} – Échelon ${p.step}`,
-      trame: by.get(p.label) ?? null,
-      builtIn: b ? { fileName: b.fileName, trameTitle: b.trameTitle } : null,
-    };
-  });
+  return HCR_POSITIONS.map((p, i) => ({
+    number: i + 1,
+    pole: p.pole,
+    position: p.label,
+    expected: `${p.category === "agent_maitrise" ? "Agent de maîtrise" : "Employé"} – Niveau ${p.level} – Échelon ${p.step}`,
+    trame: by.get(p.label) ?? null,
+  }));
 }
 
-async function downloadTrameUnscoped(userId: string, position: string, dbx: DB = defaultDb) {
-  await assertTrameManager(userId, dbx);
+/** Fichier Word déposé pour un poste (pour le relire ou le corriger). */
+export async function downloadTrame(
+  ctx: AccessContext,
+  establishmentId: string,
+  position: string,
+  dbx: DB = defaultDb,
+) {
+  assertPermission(ctx, "team.manage");
+  await requireEstablishment(ctx, establishmentId, dbx);
   const [r] = await dbx
-    .select({ fileName: schema.platformContractTrames.fileName, docx: schema.platformContractTrames.docx })
-    .from(schema.platformContractTrames)
-    .where(eq(schema.platformContractTrames.position, position));
-  if (r) return { fileName: r.fileName, bytes: new Uint8Array(r.docx) };
-  const b = builtInTrames().get(position);
-  return b ? { fileName: b.fileName, bytes: b.bytes } : null;
+    .select({ fileName: T.fileName, docx: T.docx })
+    .from(T)
+    .where(
+      and(eq(T.organizationId, ctx.organizationId), eq(T.establishmentId, establishmentId), eq(T.position, position)),
+    );
+  return r ? { fileName: r.fileName, bytes: new Uint8Array(r.docx) } : null;
 }
 
-/** Trame du poste d'un contrat : celle déposée dans l'administration, sinon la trame intégrée. */
-export async function trameForPosition(position: string, dbx: DB = defaultDb) {
+/** Trame du poste d'un contrat, dans l'établissement du salarié ; rien = modèle de contrat d'ALTAIR. */
+export async function trameForPosition(
+  organizationId: string,
+  establishmentId: string,
+  position: string,
+  dbx: DB = defaultDb,
+) {
   const [r] = await dbx
-    .select({ trameTitle: schema.platformContractTrames.trameTitle, docx: schema.platformContractTrames.docx })
-    .from(schema.platformContractTrames)
-    .where(eq(schema.platformContractTrames.position, position));
-  if (r) return { trameTitle: r.trameTitle, bytes: new Uint8Array(r.docx) };
-  const b = builtInTrames().get(position);
-  return b ? { trameTitle: b.trameTitle, bytes: b.bytes } : null;
+    .select({ trameTitle: T.trameTitle, docx: T.docx })
+    .from(T)
+    .where(and(eq(T.organizationId, organizationId), eq(T.establishmentId, establishmentId), eq(T.position, position)));
+  return r ? { trameTitle: r.trameTitle, bytes: new Uint8Array(r.docx) } : null;
 }
-
-export const uploadTrames = (...a: Parameters<typeof uploadTramesUnscoped>) =>
-  withoutTenant(() => uploadTramesUnscoped(...a));
-export const deleteTrame = (...a: Parameters<typeof deleteTrameUnscoped>) =>
-  withoutTenant(() => deleteTrameUnscoped(...a));
-export const listTrames = (...a: Parameters<typeof listTramesUnscoped>) =>
-  withoutTenant(() => listTramesUnscoped(...a));
-export const downloadTrame = (...a: Parameters<typeof downloadTrameUnscoped>) =>
-  withoutTenant(() => downloadTrameUnscoped(...a));

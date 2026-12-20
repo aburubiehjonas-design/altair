@@ -1323,9 +1323,8 @@ export const clockQrSettings = pgTable(
 );
 
 /**
- * Trames de contrats de l'avocat (v0.271) : un Word par poste de la liste HCR, zones à compléter en rouge.
- * Table de la plateforme (pas d'organisation) : déposées dans l'administration ALTAIR, utilisées par tous les
- * restaurants pour générer les CDI ; une trame déposée remplace la trame intégrée du poste (dossier `trames/cdi`).
+ * Ancienne table des trames partagées (Admin ALTAIR), plus lue depuis la v0.659 : retirée par une migration suivante
+ * (« deux-temps » : la v0.658 la lit encore pendant le déploiement).
  */
 export const platformContractTrames = pgTable(
   "platform_contract_trames",
@@ -1342,6 +1341,39 @@ export const platformContractTrames = pgTable(
     uploadedAt: timestamp("uploaded_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [uniqueIndex("platform_contract_trames_position_uq").on(t.position)],
+);
+
+/**
+ * Trames de contrats de l'établissement (v0.656, demande de Jonas du 20/12) : chaque établissement dépose ses propres
+ * trames Word (un CDI par poste de la liste HCR, zones à compléter en rouge). Rien n'est partagé entre établissements ni
+ * entre restaurants ; sans trame, le modèle de contrat d'ALTAIR est utilisé. Remplace les trames communes de
+ * l'administration ALTAIR (v0.271), retirées partout.
+ */
+export const establishmentContractTrames = pgTable(
+  "establishment_contract_trames",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    organizationId: uuid("organization_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    establishmentId: uuid("establishment_id")
+      .notNull()
+      .references(() => establishments.id, { onDelete: "cascade" }),
+    /** Poste de la liste ALTAIR (HCR_POSITIONS). */
+    position: text("position").notNull(),
+    /** Poste tel qu'écrit dans la trame (peut différer : « Chef hôtesse »). */
+    trameTitle: text("trame_title").notNull(),
+    classification: text("classification"),
+    fileName: text("file_name").notNull(),
+    docx: bytea("docx").notNull(),
+    uploadedBy: uuid("uploaded_by").references(() => users.id, { onDelete: "set null" }),
+    uploadedAt: timestamp("uploaded_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("establishment_contract_trames_uq").on(t.establishmentId, t.position),
+    index("establishment_contract_trames_org_idx").on(t.organizationId),
+    index("establishment_contract_trames_uploaded_by_idx").on(t.uploadedBy),
+  ],
 );
 
 /**
