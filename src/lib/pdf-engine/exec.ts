@@ -38,7 +38,8 @@ export type Engine =
   | "pdftohtml"
   | "gs"
   | "tesseract"
-  | "soffice";
+  | "soffice"
+  | "fc-match";
 
 const ENGINE_NAME: Record<Engine, string> = {
   qpdf: "qpdf",
@@ -51,6 +52,7 @@ const ENGINE_NAME: Record<Engine, string> = {
   gs: "Ghostscript",
   tesseract: "Tesseract",
   soffice: "LibreOffice",
+  "fc-match": "fontconfig",
 };
 
 let busy = false;

@@ -2,7 +2,12 @@
  * ALTAÏR PDF (v0.664) : règles pures du moteur documentaire (sans programme externe). Les outils eux-mêmes sont testés
  * sur les vrais moteurs dans tests/pdf-engine/ (`pnpm test:pdf`, tâche CI « moteur PDF »).
  */
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import fontkit from "@pdf-lib/fontkit";
 import { zipSync } from "fflate";
+import { PDFDocument, StandardFonts, degrees } from "pdf-lib";
 import { describe, expect, it } from "vitest";
 import { TOOLS, TOOL_CATEGORIES, searchTools, toolById } from "@/lib/pdf-engine/catalog";
 import { lineDiff } from "@/lib/pdf-engine/diff";
@@ -22,9 +27,26 @@ import { inkRatio, qcVerdict, samplePages } from "@/lib/pdf-engine/qc";
 import { signatureVerdict, type SignatureCheck } from "@/lib/pdf-engine/signature-verdict";
 import { isImageFormat, sniffFormat } from "@/lib/pdf-engine/sniff";
 import { frBytes } from "@/lib/pdf-engine/limits";
-import { parseBbox, parseTesseractTsv, redactionHits } from "@/lib/pdf-engine/tools";
+import { applyEdits, parseBbox, parseTesseractTsv, redactionHits } from "@/lib/pdf-engine/tools";
+import type { PreparedPdf } from "@/lib/pdf-engine/prepare";
 import { EDIT_LIMITS, parseEdits, shownSize, toPdfPoint } from "@/lib/pdf-engine/annotate";
 import { contentChecks, csvSeparator, detectOffice, isPlainText } from "@/lib/pdf-engine/office";
+import {
+  alignLines,
+  alignShift,
+  checkTextEdit,
+  docFonts,
+  encodeWith,
+  familyOf,
+  findDocFont,
+  fontVerdict,
+  glyphChar,
+  parseBboxWords,
+  parsePdftohtmlXml,
+  parseToUnicode,
+  refineLines,
+  textWidth,
+} from "@/lib/pdf-engine/text-edit";
 
 const INVOICE = `FACTURE N° F-1
 Date de facture : 12/12/2026
@@ -434,6 +456,203 @@ describe("outil Modifier : ajouts vérifiés et position sur la page (v0.683)", 
     ]);
     expect(jpegSize(b)).toEqual({ width: 827, height: 1169 });
     expect(() => jpegSize(new Uint8Array([0xff, 0xd8, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]))).toThrow();
+  });
+});
+
+describe("Modifier le texte : lignes, polices et encodage", () => {
+  const xml = `<page number="1" position="absolute" top="0" left="0" height="1785" width="2526">
+	<fontspec id="0" size="33" family="ABCDEF+PlayfairDisplay-Bold" color="#191919"/>
+<text top="434" left="180" width="430" height="39" font="0"><b>Espresso &amp; Martini 12,50</b></text>
+<text top="900" left="180" width="0" height="39" font="0">vertical</text>
+</page>`;
+  it("lit les lignes de pdftohtml (texte, police, taille, couleur) et ignore le texte vertical", () => {
+    const r = parsePdftohtmlXml(xml);
+    expect(r.width).toBe(842);
+    expect(r.lines).toHaveLength(1);
+    const l = r.lines[0]!;
+    expect(l.text).toBe("Espresso & Martini 12,50");
+    expect(l.font).toBe("ABCDEF+PlayfairDisplay-Bold");
+    expect(l.size).toBe(11);
+    expect(l.color).toBe("#191919");
+    expect(l.x).toBeCloseTo(60 / 842, 4);
+  });
+  it("affine le cadre avec les mots de pdftotext, même sur une page tournée, et coupe aux grands espaces", () => {
+    const { lines } = parsePdftohtmlXml(xml);
+    const words = (mid: string) => `<page width="595.000000" height="842.000000">
+<word xMin="60.000000" yMin="144.671387" xMax="114.785156" yMax="157.594238">Espresso</word>
+${mid}
+<word xMin="168.979492" yMin="144.671387" xMax="203.424316" yMax="157.594238">12,50</word>
+<word xMin="400" yMin="10" xMax="420" yMax="20">ailleurs</word></page>`;
+    const one = refineLines(
+      lines,
+      parseBboxWords(words(`<word xMin="118.6" yMin="144.671387" xMax="165.1" yMax="157.594238">Martini</word>`), true),
+      842,
+      595,
+    );
+    expect(one).toHaveLength(1);
+    expect(one[0]!.y * 595).toBeCloseTo(144.671387, 3);
+    expect((one[0]!.x + one[0]!.w) * 842).toBeCloseTo(203.424316, 3);
+    // Sans « Martini », 54 points vides entre les deux mots (une icône, par exemple) : deux morceaux corrigeables.
+    const two = refineLines(lines, parseBboxWords(words(""), true), 842, 595);
+    expect(two.map((l) => l.text)).toEqual(["Espresso", "12,50"]);
+    expect(two[1]!.x * 842).toBeCloseTo(168.979492, 3);
+  });
+  it("lit une table ToUnicode à l'envers (bfchar, bfrange, tableau) et refuse les ligatures", () => {
+    const codes = parseToUnicode(`1 begincodespacerange <0000> <FFFF> endcodespacerange
+2 beginbfchar <0003> <0020> <0024> <00E9> endbfchar
+2 beginbfrange <0010> <0012> <0041> <0020> <0021> [<0031> <0032>] endbfrange
+1 beginbfchar <0030> <00660069> endbfchar`);
+    expect(codes.bytes).toBe(2);
+    expect(encodeWith(codes, "AB C é12")).toEqual({ hex: "0010001100030012000300240020" + "0021", missing: [] });
+    expect(encodeWith(codes, "fi3").missing).toEqual(["f", "i", "3"]);
+  });
+  it("noms de glyphes et familles de police", () => {
+    expect(glyphChar("eacute")).toBe("é");
+    expect(glyphChar("Ccedilla")).toBe("Ç");
+    expect(glyphChar("uni20AC")).toBe("€");
+    expect(glyphChar("zero")).toBe("0");
+    expect(glyphChar("bidule")).toBeNull();
+    expect(familyOf("ABCDEF+PlayfairDisplay-BoldItalic")).toBe("Playfair Display");
+    expect(familyOf("Arial,Bold")).toBe("Arial");
+  });
+  it("retrouve les polices du document (police embarquée en sous-ensemble et police standard WinAnsi)", async () => {
+    const doc = await PDFDocument.create();
+    doc.registerFontkit(fontkit);
+    const sub = await doc.embedFont(readFileSync("public/fonts/affichage/ardoise-bold.ttf"), { subset: true });
+    const helv = await doc.embedFont(StandardFonts.Helvetica);
+    const page = doc.addPage([400, 300]);
+    page.drawText("Prix 12,50", { x: 20, y: 200, size: 12, font: sub });
+    page.drawText("Café 3,00 €", { x: 20, y: 100, size: 12, font: helv });
+    const loaded = await PDFDocument.load(await doc.save());
+    const fonts = docFonts(loaded);
+    expect(fonts.length).toBe(2);
+    const embedded = fonts.find((f) => f.name !== "Helvetica")!;
+    expect(embedded.codes.bytes).toBe(2);
+    expect(encodeWith(embedded.codes, "Prix 12,50").missing).toEqual([]);
+    expect(encodeWith(embedded.codes, "Prix 13").missing).toEqual(["3"]);
+    // Chasses lues dans le PDF : la largeur du texte recodé est celle que pdf-lib a posée.
+    const w = textWidth(embedded, encodeWith(embedded.codes, "Prix 12,50").hex)!;
+    expect(w * 12).toBeCloseTo(sub.widthOfTextAtSize("Prix 12,50", 12), 1);
+    expect(
+      textWidth(
+        fonts.find((f) => f.name === "Helvetica")!,
+        "41",
+      ),
+    ).toBeNull();
+    expect(findDocFont(fonts, embedded.name, "Prix 12,50")).toBe(embedded);
+    const std = fonts.find((f) => f.name === "Helvetica")!;
+    expect(encodeWith(std.codes, "é€ 9").missing).toEqual([]);
+    expect(encodeWith(std.codes, "é").hex).toBe("E9");
+    const v = await fontVerdict("/tmp", fonts, embedded.name, "Prix 12,50", "Prix 10,50");
+    expect(v.verdict).toEqual({ mode: "meme", police: familyOf(embedded.name) });
+    expect(
+      await checkTextEdit({ name: "a.pdf", bytes: new Uint8Array() }, { font: "F", original: "x", text: "  " }),
+    ).toEqual({ mode: "meme", police: "F" });
+  });
+  it("déduit l'alignement des lignes voisines (gauche, centré, droite) et garde l'axe", () => {
+    const L = (x: number, y: number, w: number, text: string) => ({
+      x,
+      y,
+      w,
+      h: 0.02,
+      text,
+      font: "F",
+      size: 10,
+      color: "#000000",
+    });
+    const r = alignLines([
+      L(0.1, 0.1, 0.2, "Ricard"),
+      L(0.1, 0.12, 0.3, "Martini Blanc / Rouge"),
+      L(0.45, 0.1, 0.1, "French 75"),
+      L(0.4, 0.12, 0.2, "Gin, citron, Champagne"),
+      L(0.8, 0.1, 0.03, "8.5"),
+      L(0.79, 0.12, 0.04, "17.5"),
+      L(0.1, 0.6, 0.2, "Seule"),
+    ]);
+    expect(r.map((l) => l.align)).toEqual(["g", "g", "c", "c", "d", "d", "g"]);
+    expect(alignShift("g", 100, 140)).toBe(0);
+    expect(alignShift("c", 100, 140)).toBe(-20);
+    expect(alignShift("d", 100, 80)).toBe(20);
+  });
+  it("lettre absente du PDF : police de remplacement, lettres en cause nommées", async () => {
+    const doc = await PDFDocument.create();
+    doc.registerFontkit(fontkit);
+    const sub = await doc.embedFont(readFileSync("public/fonts/affichage/ardoise-bold.ttf"), { subset: true });
+    doc.addPage([300, 300]).drawText("Prix 12,50", { x: 20, y: 200, size: 12, font: sub });
+    const fonts = docFonts(await PDFDocument.load(await doc.save()));
+    const name = fonts[0]!.name;
+    const v = await fontVerdict("/tmp", fonts, name, "Prix 12,50", "Prix 13,50");
+    expect(v.verdict.mode).not.toBe("meme");
+    expect(v.verdict).toMatchObject({ manquantes: ["3"] });
+    expect(v.fallback!.file).toMatch(/\.(ttf|otf)$/);
+    const inconnue = await fontVerdict("/tmp", fonts, "XYZABC+Inconnue-BoldItalic", "a", "ab");
+    expect(inconnue.font).toBeNull();
+    expect(inconnue.verdict).toMatchObject({ mode: expect.stringMatching(/famille|proche/), manquantes: ["a", "b"] });
+  });
+  it("pose texte, surlignage, dessin, cadre et masque dans une copie (l'original reste intact)", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "pdf-ajouts-"));
+    try {
+      const doc = await PDFDocument.create();
+      doc.addPage([400, 300]);
+      const rot = doc.addPage([300, 400]);
+      rot.setRotation(degrees(90));
+      const src = join(dir, "a.pdf");
+      const bytes = await doc.save();
+      writeFileSync(src, bytes);
+      const p = { name: "a.pdf", path: src } as PreparedPdf;
+      const edits = parseEdits(
+        JSON.stringify([
+          { t: "texte", p: 1, x: 0.1, y: 0.1, s: 12, c: "bleu", v: "Bonjour\nligne 2" },
+          { t: "surligner", p: 1, x: 0.1, y: 0.3, w: 0.5, h: 0.05, c: "jaune" },
+          {
+            t: "dessin",
+            p: 2,
+            c: "rouge",
+            e: 1.5,
+            pts: [
+              [
+                [0.1, 0.1],
+                [0.2, 0.2],
+                [0.3, 0.1],
+              ],
+              [[0.5, 0.5]],
+            ],
+          },
+          { t: "forme", p: 2, x: 0.2, y: 0.2, w: 0.3, h: 0.3, c: "vert", e: 2 },
+          { t: "masquer", p: 1, x: 0.6, y: 0.6, w: 0.2, h: 0.1 },
+        ]),
+        2,
+      );
+      const { out, fontNotes } = await applyEdits(dir, p, edits);
+      expect(fontNotes).toEqual([]);
+      const got = await PDFDocument.load(readFileSync(out));
+      expect(got.getPageCount()).toBe(2);
+      expect(readFileSync(out).length).toBeGreaterThan(bytes.length);
+      expect(readFileSync(src)).toEqual(Buffer.from(bytes));
+      const bad = parseEdits(JSON.stringify([{ t: "texte", p: 1, x: 0.1, y: 0.1, s: 12, c: "noir", v: "漢字" }]), 2);
+      await expect(applyEdits(dir, p, bad)).rejects.toThrow(/caractère/);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+  it("une ligne corrigée est vérifiée comme les autres ajouts (couleur, police, cadre)", () => {
+    const ok = {
+      t: "remplacer",
+      p: 1,
+      x: 0.1,
+      y: 0.2,
+      w: 0.3,
+      h: 0.02,
+      v: " 13,50 ",
+      o: "12,50",
+      f: "F",
+      s: 11,
+      k: "#ABCDEF",
+    };
+    expect(parseEdits(JSON.stringify([ok]), 1)[0]).toMatchObject({ v: "13,50", k: "#abcdef" });
+    expect(parseEdits(JSON.stringify([{ ...ok, v: "" }]), 1)[0]).toMatchObject({ v: "" });
+    for (const bad of [{ k: "red" }, { o: "" }, { f: "" }, { w: 0 }, { s: 1 }])
+      expect(() => parseEdits(JSON.stringify([{ ...ok, ...bad }]), 1)).toThrow();
   });
 });
 
