@@ -91,7 +91,9 @@ export default async function PresencePage({
                   <CheckCircle2 className="h-4 w-4" aria-hidden /> Tout est exact
                 </p>
               ) : (
-                <p className="text-sm text-warning">{pl.issues.length} point{pl.issues.length > 1 ? "s" : ""} à corriger</p>
+                <p className="text-sm text-warning">
+                  {pl.issues.length} point{pl.issues.length > 1 ? "s" : ""} à corriger
+                </p>
               )}
             </Card>
           ))}
