@@ -81,7 +81,7 @@ export async function marketingMonthlyReport(
       .select({ n: sql<number>`count(*)::int` })
       .from(V)
       .where(and(scope, eq(V.source, "google"), isNotNull(V.externalId)));
-    // Thèmes et sujets sensibles du mois (v0.693) : repérés par mots-clés dans le texte, indicatifs.
+    // Thèmes et sujets sensibles du mois (v0.698) : repérés par mots-clés dans le texte, indicatifs.
     const texts = await dbx
       .select({ rating: V.rating, text: V.text })
       .from(V)

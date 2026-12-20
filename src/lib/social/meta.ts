@@ -36,7 +36,7 @@ export const META_SCOPES = [
   "instagram_basic",
   "instagram_content_publish",
   "instagram_manage_insights",
-  // v0.693 : recommandations (avis) de la page Facebook, en lecture.
+  // v0.698 : recommandations (avis) de la page Facebook, en lecture.
   "pages_read_user_content",
 ] as const;
 

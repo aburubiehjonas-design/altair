@@ -85,7 +85,7 @@ export { AUTOPUBLISH_CONFIRMATION, MAX_ATTEMPTS, RETRY_DELAYS_MIN, PUBLISH_HOURS
 export const LEVEL_KEYS: LevelKey[] = ["5", "4", "3", "2", "1"];
 /**
  * Avis 1 et 2 ★ : relus par une personne tant que le porteur n'a pas coché « Publier toute seule » pour cette note
- * (v0.611.4, audit Marketing MKX-02 ; option ouverte en v0.693.0 à la demande de Jonas du 20/12/2026). Sans la case, ALTAIR
+ * (v0.611.4, audit Marketing MKX-02 ; option ouverte en v0.698.0 à la demande de Jonas du 20/12/2026). Sans la case, ALTAIR
  * prépare la réponse, prévient, et une personne la valide d'un geste (« J'ai relu : publier »). Avec la case, les mêmes
  * garde-fous que pour les autres notes s'appliquent (sujet sensible, autre langue, marqueur, mot interdit : retenue).
  */

@@ -39,7 +39,7 @@ export interface MonthlyReport {
     low: number;
     /** null : Google pas relié, on ne sait pas si tous les avis sont lus. */
     complete: boolean | null;
-    /** Thèmes les plus cités du mois (v0.693) et avis 1 à 3 ★ à sujet sensible ; absents des anciens rapports. */
+    /** Thèmes les plus cités du mois (v0.698) et avis 1 à 3 ★ à sujet sensible ; absents des anciens rapports. */
     themes?: { label: string; positive: number; negative: number }[];
     sensitive?: number;
   } | null;

@@ -59,7 +59,7 @@ afterAll(async () => {
   await pool.end();
 });
 
-describe("Présence (v0.692)", () => {
+describe("Présence (v0.697)", () => {
   it("sans Google ni Facebook relié : plateformes « pas relié », aucune note inventée", async () => {
     const p = await getPresence(A.ctx, one, TODAY, null);
     expect(p.platforms.map((x) => [x.platform, x.linked])).toEqual([

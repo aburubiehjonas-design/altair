@@ -264,7 +264,7 @@ describe("alerte immédiate 1 ★", () => {
   });
 });
 
-describe("alerte sujet sensible (v0.693)", () => {
+describe("alerte sujet sensible (v0.698)", () => {
   it("un avis 3 ★ qui parle d'intoxication alerte tout de suite, une seule fois ; un 3 ★ ordinaire non", async () => {
     const before = (await bell(u.director!, "avis_alerte")).length;
     const r = await addReview(

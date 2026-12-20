@@ -206,7 +206,7 @@ export async function applyReviewRules(
   const recent = rows.filter((r) => r.reviewedOn >= since && r.reviewedOn <= today);
   const toAlert = recent.filter((r) => out.actions.get(r.id) === "alerte");
   const toPass = recent.filter((r) => out.actions.get(r.id) === "transmettre");
-  // Sujet sensible (v0.693) : un avis 1 à 3 ★ qui parle d'hygiène, d'intoxication, d'allergie, de facturation… alerte
+  // Sujet sensible (v0.698) : un avis 1 à 3 ★ qui parle d'hygiène, d'intoxication, d'allergie, de facturation… alerte
   // tout de suite, même si la règle de sa note ne le prévoit pas.
   const lowIds = recent.filter((r) => r.rating <= 3 && out.actions.get(r.id) !== "alerte").map((r) => r.id);
   const sensitive = lowIds.length

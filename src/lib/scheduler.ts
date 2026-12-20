@@ -511,7 +511,7 @@ export function schedulerSteps(now: Date): SchedulerStep[] {
           info(`résumé achats du lundi : ${wd.recipients} destinataire(s), ${wd.organizations} organisation(s)`);
       },
     },
-    // Présence (v0.692) : le lundi à partir de 9 h, infos à corriger sur Google ou Facebook (une notification par établissement et par semaine).
+    // Présence (v0.697) : le lundi à partir de 9 h, infos à corriger sur Google ou Facebook (une notification par établissement et par semaine).
     {
       name: "présence en ligne du lundi",
       module: "marketing-aujourdhui",

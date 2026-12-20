@@ -287,7 +287,7 @@ describe("répondre à tous les anciens avis", () => {
     expect(puts.at(-1)).toEqual({ name: id, comment: "Merci Léa pour vos 5 étoiles !" });
   });
 
-  it("v0.693.0 : avis 1-2 ★ publiés tout seuls quand le porteur coche leur case ; sujet sensible toujours retenu", async () => {
+  it("v0.698.0 : avis 1-2 ★ publiés tout seuls quand le porteur coche leur case ; sujet sensible toujours retenu", async () => {
     const on = new Date("2026-12-12T09:00:00Z");
     const lv = (oneOn: boolean) =>
       Object.fromEntries(

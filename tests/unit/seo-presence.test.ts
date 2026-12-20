@@ -40,7 +40,7 @@ const base: PresenceInput = {
   ],
 };
 
-describe("présence en ligne (v0.692)", () => {
+describe("présence en ligne (v0.697)", () => {
   const r = presenceReport(base);
   const g = r.platforms.find((p) => p.platform === "google")!;
   const fb = r.platforms.find((p) => p.platform === "facebook")!;

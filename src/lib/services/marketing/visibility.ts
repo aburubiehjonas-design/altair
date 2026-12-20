@@ -164,7 +164,7 @@ export async function getVisibility(
     tasks: tasks.map((t) => ({ ...t, done: done.includes(t.code) })),
     keywordsMonth: insights?.keywordsMonth ?? null,
     hasKeywords: !!insights?.keywords.length,
-    /** Description et nombre de catégories de la fiche Google lue en direct (v0.692, page Présence). */
+    /** Description et nombre de catégories de la fiche Google lue en direct (v0.697, page Présence). */
     googleFiche: gf ? { description: gf.description || null, categories: gf.categories.length } : null,
   };
 }

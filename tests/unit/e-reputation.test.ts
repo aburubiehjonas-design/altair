@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { themeTrend } from "@/lib/reputation/rules";
 import { reportLines, type MonthlyReport } from "@/lib/marketing/monthly-report";
 
-describe("évolution des thèmes (v0.693)", () => {
+describe("évolution des thèmes (v0.698)", () => {
   const r = (reviewedOn: string, rating: number, text: string) => ({ reviewedOn, rating, text });
   it("compare les critiques des 90 derniers jours aux 90 d'avant", () => {
     const t = themeTrend(
@@ -27,7 +27,7 @@ describe("évolution des thèmes (v0.693)", () => {
   });
 });
 
-describe("rapport du mois : thèmes et sujets sensibles (v0.693)", () => {
+describe("rapport du mois : thèmes et sujets sensibles (v0.698)", () => {
   const base: MonthlyReport = {
     establishment: "Le Jour",
     month: "2026-11",

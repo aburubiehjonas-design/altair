@@ -753,8 +753,8 @@ export async function getFacebookPage(
 }
 
 /**
- * Avis Facebook (v0.693, Marketing lot 3) : recommandations de la page reliée lues en direct, sans enregistrement ni
- * réponse automatique. null = page non reliée. Une permission manquante (connexion faite avant la v0.693) donne un
+ * Avis Facebook (v0.698, Marketing lot 3) : recommandations de la page reliée lues en direct, sans enregistrement ni
+ * réponse automatique. null = page non reliée. Une permission manquante (connexion faite avant la v0.698) donne un
  * message « reliez de nouveau la page ».
  */
 export async function getFacebookRecommendations(

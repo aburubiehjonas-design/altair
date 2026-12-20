@@ -997,7 +997,7 @@ export async function NetworkConnection({
 }
 
 /**
- * Avis Facebook (v0.693) : recommandations de la page reliée, lues en direct. Facebook ne donne plus d'étoiles
+ * Avis Facebook (v0.698) : recommandations de la page reliée, lues en direct. Facebook ne donne plus d'étoiles
  * (recommande ou ne recommande pas) : rien n'est converti en note, rien n'entre dans la moyenne des avis.
  */
 export async function FacebookReviewsView({ s, sp }: { s: Session; sp: SP }) {

@@ -1,5 +1,5 @@
 /**
- * Présence (v0.692, Marketing lot 2) : infos exactes partout, alertes, recommandations classées, copie entre établissements.
+ * Présence (v0.697, Marketing lot 2) : infos exactes partout, alertes, recommandations classées, copie entre établissements.
  *
  * - Google : fiche lue en direct (API Business Information, déjà utilisée par Visible partout), comparée à la fiche ALTAIR.
  * - Facebook : page reliée lue en direct (API Graph `/{page-id}`), mêmes comparaisons sauf l'adresse (non rendue par l'API).

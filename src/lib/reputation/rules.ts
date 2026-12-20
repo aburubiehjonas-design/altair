@@ -950,7 +950,7 @@ export function themeStats(reviews: { rating: number; text: string | null }[]) {
 }
 
 /**
- * Évolution par thème (v0.693, Marketing lot 3) : avis négatifs (1-2 ★) et positifs (4-5 ★) des 90 derniers jours
+ * Évolution par thème (v0.698, Marketing lot 3) : avis négatifs (1-2 ★) et positifs (4-5 ★) des 90 derniers jours
  * comparés aux 90 jours d'avant. `trend` : « hausse » si les critiques augmentent d'au moins 2, « baisse » si elles
  * diminuent d'au moins 2, sinon « stable ». Thèmes cités sur aucune des deux périodes exclus.
  */

@@ -1,5 +1,5 @@
 /**
- * Présence (v0.692, Marketing lot 2) : vos infos exactes partout, en règles pures.
+ * Présence (v0.697, Marketing lot 2) : vos infos exactes partout, en règles pures.
  *
  * Seules Google (API Business Information) et Facebook (API Graph, page reliée) se lisent automatiquement ; les autres
  * sites n'ouvrent aucune API aux restaurants (vérifié le 13/12/2026, INTEGRATION_REGISTRY.md) : leur état vient de la
