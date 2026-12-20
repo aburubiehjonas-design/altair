@@ -10,6 +10,7 @@ import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { writeAudit } from "@/lib/services/core/audit";
 import { establishmentIdentityMissing } from "@/lib/structure/identifiers";
 import { PENNYLANE_PROVIDER } from "@/lib/services/finance/pennylane";
+import { parisDate } from "@/lib/team/clock";
 
 export type StartStep = {
   key: string;
@@ -43,7 +44,7 @@ export async function gettingStarted(
   if (!o || o.isDemo || o.createdVia !== "inscription" || o.dismissed)
     return { show: false, steps: [], done: 0, total: 0 };
   const e = schema.establishments;
-  const today = new Date().toISOString().slice(0, 10);
+  const today = parisDate(new Date());
   const [
     ests,
     employer,

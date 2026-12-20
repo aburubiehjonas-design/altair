@@ -17,6 +17,7 @@ import { alertDetail, lotKey, RECALL_STEPS, TIAC_STEPS } from "@/lib/haccp/alert
 import { openCorrectiveActionTx } from "@/lib/services/haccp/haccp-corrective";
 import { searchLot } from "@/lib/services/haccp/haccp-lot-search";
 import { HaccpError } from "@/lib/haccp/errors";
+import { isCalendarDay } from "@/lib/format/date-heure";
 
 const DAY = 86_400_000;
 const parisDay = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(d);
@@ -97,7 +98,10 @@ export async function startSupplierRecall(
 
 const tiacSchema = z.object({
   establishmentId: z.string().uuid("Établissement invalide"),
-  mealDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Date du repas invalide"),
+  mealDate: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/, "Date du repas invalide")
+    .refine(isCalendarDay, "Date du repas invalide"),
   dishes: z.string().trim().min(2, "Indiquez les plats servis ou suspectés").max(300),
   sickCount: z
     .union([z.string(), z.number()])

@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { requirePage } from "@/lib/auth/session";
 import { HaccpError } from "@/lib/haccp/errors";
 import { getChecklistTemplate } from "@/lib/services/haccp/haccp-routines";
@@ -15,7 +16,7 @@ export default async function FillChecklistPage({ params }: { params: Promise<{ 
   try {
     t = await getChecklistTemplate(s.ctx, id);
   } catch (e) {
-    if (e instanceof HaccpError) notFound();
+    if (e instanceof HaccpError || e instanceof PermissionDeniedError) notFound();
     throw e;
   }
   if (t.archivedAt) notFound();

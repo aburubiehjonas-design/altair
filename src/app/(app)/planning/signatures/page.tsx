@@ -16,10 +16,11 @@ import { EmptyState, PageHeader } from "@/components/ui/primitives";
 import { cn } from "@/components/ui/cn";
 import { loadScope } from "../../scope-data";
 import { sendForSignatureAction, setSignatureAutoAction } from "./actions";
+import { isCalendarDay } from "@/lib/format/date-heure";
 
 export const metadata: Metadata = { title: "Envoyer à signer" };
 
-const isDate = (v: unknown): v is string => typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v);
+const isDate = (v: unknown): v is string => typeof v === "string" && isCalendarDay(v);
 const at = (d: Date) => d.toLocaleString("fr-FR", { timeZone: "Europe/Paris", dateStyle: "short", timeStyle: "short" });
 const pill = "inline-block rounded-full px-2 py-0.5 text-xs font-semibold";
 function StateBadge({ st, reason }: { st: SignatureState; reason: string | null }) {

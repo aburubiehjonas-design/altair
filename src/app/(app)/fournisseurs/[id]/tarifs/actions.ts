@@ -20,6 +20,7 @@ import { priceRowsFromText, recognizeSupplier } from "@/lib/imports/price-list-t
 import { listSuppliers } from "@/lib/services/purchasing/purchases";
 import { OcrError, ocrDocument, type OcrMime } from "@/lib/ocr/tesseract";
 import { pluriel } from "@/lib/format/pluriel";
+import { isCalendarDay } from "@/lib/format/date-heure";
 
 /** Photo ou PDF de mercuriale (audit ACHATS-001) : lu sur le serveur par l'OCR locale, sans service payant. */
 const SCAN_MIME: Record<string, OcrMime> = {
@@ -106,7 +107,7 @@ export async function previewPriceListAction(_p: PriceImportState, f: FormData):
   const mime = scanMime(file);
   // Une photo est réduite dans le navigateur avant l'envoi (2 000 px) : 5 Mo suffisent.
   if (file.size > MAX_PRICE_LIST_BYTES) return { status: "error", message: "Fichier trop volumineux (5 Mo maximum)." };
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(effectiveDate)) return { status: "error", message: "Date d'application invalide." };
+  if (!isCalendarDay(effectiveDate)) return { status: "error", message: "Date d'application invalide." };
   try {
     const bytes = new Uint8Array(await file.arrayBuffer());
     const text = mime ? await ocrDocument(bytes, mime) : null;
