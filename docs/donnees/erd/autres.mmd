@@ -1,26 +1,12 @@
 erDiagram
-  ad_budgets {
-    uuid organization_id FK
-    uuid establishment_id FK
-    text platform
-    numeric_12_2_ monthly_budget
-    uuid updated_by FK
-    timestamptz updated_at
+  platform_contract_trames {
+    uuid id PK
+    text position
+    text trame_title
+    text classification
+    text file_name
+    bytea docx
+    uuid uploaded_by FK
+    timestamptz uploaded_at
   }
-  ad_spend_days {
-    uuid organization_id FK
-    uuid establishment_id FK
-    text platform
-    date day
-    numeric_12_2_ spend
-    text currency
-    integer impressions
-    integer clicks
-    integer reach
-    timestamptz read_at
-  }
-  establishments ||--o{ ad_budgets : "establishment_id"
-  establishments ||--o{ ad_spend_days : "establishment_id"
-  organizations ||--o{ ad_budgets : "organization_id"
-  organizations ||--o{ ad_spend_days : "organization_id"
-  users ||--o{ ad_budgets : "updated_by"
+  users ||--o{ platform_contract_trames : "uploaded_by"

@@ -49,7 +49,6 @@ export function adminSections(baseAchats: boolean): Section[] {
         {
           pages: [
             { href: "/plateforme/phototheque", label: "Photothèque produits" },
-            { href: "/plateforme/contrats", label: "Trames de contrat" },
             ...(baseAchats ? [{ href: "/plateforme/achats", label: "Base Achats" }] : []),
           ],
         },

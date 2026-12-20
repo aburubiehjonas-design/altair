@@ -2,6 +2,8 @@
 
 **20/12/2026 (v0.661-0.662)** : préparation à un rachat, lots A et B : chiffres clés pour un acquéreur (Admin ALTAIR › Clients › Chiffres clés), licence propriétaire AJM et contrôle des licences des dépendances en CI.
 
+**20/12/2026 (v0.660)** : audit extrême de performance, lot 2 : page Réceptions deux fois plus légère (téléphone : affichage 0,70 → 0,51 s).
+
 **20/12/2026 (v0.656)** : audit extrême de performance, lot 1 : planning et achats plus rapides aux heures de pointe (rush ×2 sur 3 ans : clics > 2 s ~29 % → 8-23 %), carte d'avis 3 fois plus légère, budget de poids des écrans en CI.
 
 **19/12/2026 (v0.643)** : performance, lot 4 sur 4 : vitesse réelle mesurée chez les utilisateurs (Admin ALTAIR › Vitesse réelle), pointage du téléphone sans réseau, appli iPhone prête pour le hors ligne.
