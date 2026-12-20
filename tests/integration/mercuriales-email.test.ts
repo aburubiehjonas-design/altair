@@ -7,6 +7,11 @@ import { createProduct } from "@/lib/services/purchasing/products";
 import {
   applyPendingPriceLines,
   createEstablishmentPriceListInbox,
+  createGroupPriceListInbox,
+  disableEstablishmentPriceListInbox,
+  disableGroupPriceListInbox,
+  groupPriceListInbox,
+  groupReceivedPriceLists,
   dismissPendingPriceLines,
   establishmentPriceListInboxes,
   processPriceListMail,
@@ -190,5 +195,32 @@ describe("Mercuriales reçues par e-mail", () => {
     });
     expect(r.skipped).toBe("boîte non reliée");
     expect(called).toBe(false);
+  });
+
+  it("administration : adresse d'un groupe créée une seule fois, mails du groupe, désactivation ; refusée hors admin", async () => {
+    await db.update(schema.users).set({ platformAdmin: true }).where(eq(schema.users.id, C.userId));
+    const [mer] = await db
+      .select({ id: schema.establishmentGroups.id })
+      .from(schema.establishmentGroups)
+      .where(eq(schema.establishmentGroups.name, "Groupe Mer"));
+    expect((await groupPriceListInbox(C.userId, mer!.id))?.token).toBe(groupToken);
+    const mails = await groupReceivedPriceLists(C.userId, mer!.id);
+    expect(mails.length).toBeGreaterThan(0);
+    await expect(groupPriceListInbox(A.userId, mer!.id)).rejects.toThrow();
+
+    const [g] = await db.insert(schema.establishmentGroups).values({ name: "Groupe Terre" }).returning();
+    await db.insert(schema.establishmentGroupEstablishments).values({ groupId: g!.id, establishmentId: estC });
+    expect(await groupPriceListInbox(C.userId, g!.id)).toBeNull();
+    const first = await createGroupPriceListInbox(C.userId, g!.id);
+    const again = await createGroupPriceListInbox(C.userId, g!.id);
+    expect(again.token).toBe(first.token);
+    expect((await establishmentPriceListInboxes(C.ctx, estC)).groups).toHaveLength(1);
+    await disableGroupPriceListInbox(C.userId, g!.id);
+    expect(await groupPriceListInbox(C.userId, g!.id)).toBeNull();
+
+    await createEstablishmentPriceListInbox(C.ctx, estC);
+    expect((await establishmentPriceListInboxes(C.ctx, estC)).own).not.toBeNull();
+    await disableEstablishmentPriceListInbox(C.ctx, estC);
+    expect((await establishmentPriceListInboxes(C.ctx, estC)).own).toBeNull();
   });
 });
