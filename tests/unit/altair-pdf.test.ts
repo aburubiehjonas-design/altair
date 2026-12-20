@@ -1,0 +1,369 @@
+/**
+ * ALTAÏR PDF (v0.664) : règles pures du moteur documentaire (sans programme externe). Les outils eux-mêmes sont testés
+ * sur les vrais moteurs dans tests/pdf-engine/ (`pnpm test:pdf`, tâche CI « moteur PDF »).
+ */
+import { zipSync } from "fflate";
+import { describe, expect, it } from "vitest";
+import { TOOLS, TOOL_CATEGORIES, searchTools, toolById } from "@/lib/pdf-engine/catalog";
+import { lineDiff } from "@/lib/pdf-engine/diff";
+import { checkFinancialText, confusableNumber } from "@/lib/pdf-engine/finance-check";
+import {
+  amountsIn,
+  missingAmounts,
+  parseCheckOutput,
+  parsePageRanges,
+  parsePdfFonts,
+  scanActiveContent,
+  hasActiveContent,
+  splitPages,
+  wordRetention,
+} from "@/lib/pdf-engine/parse";
+import { inkRatio, qcVerdict, samplePages } from "@/lib/pdf-engine/qc";
+import { signatureVerdict, type SignatureCheck } from "@/lib/pdf-engine/signature-verdict";
+import { isImageFormat, sniffFormat } from "@/lib/pdf-engine/sniff";
+import { frBytes } from "@/lib/pdf-engine/limits";
+import { parseBbox, parseTesseractTsv, redactionHits } from "@/lib/pdf-engine/tools";
+import { contentChecks, csvSeparator, detectOffice, isPlainText } from "@/lib/pdf-engine/office";
+
+const INVOICE = `FACTURE N° F-1
+Date de facture : 12/12/2026
+Échéance : 11/01/2027
+Tomates grappe 12 2,35 28,20
+Crème entière 6 4,10 24,60
+Total HT 52,80
+TVA 5,5% 52,80 2,90
+Total TTC 55,70 €`;
+
+describe("catalogue des outils", () => {
+  it("identifiants uniques, catégorie connue, options cohérentes", () => {
+    const ids = TOOLS.map((t) => t.id);
+    expect(new Set(ids).size).toBe(ids.length);
+    const cats = new Set(TOOL_CATEGORIES.map((c) => c.code));
+    for (const t of TOOLS) {
+      expect(cats.has(t.category), t.id).toBe(true);
+      expect(t.minFiles).toBeGreaterThanOrEqual(1);
+      expect(t.maxFiles).toBeGreaterThanOrEqual(t.minFiles);
+    }
+  });
+  it("recherche sans accents ni casse", () => {
+    expect(searchTools("fusion").map((t) => t.id)).toContain("fusionner");
+    expect(searchTools("MOT DE PASSE").length).toBeGreaterThan(0);
+    expect(searchTools("ocr").map((t) => t.id)).toContain("ocr-pdf");
+    expect(toolById("nope")).toBeNull();
+  });
+});
+
+describe("lecture des sorties des moteurs", () => {
+  it("pdffonts : polices, incorporées ou non", () => {
+    const out = `name                                 type              encoding         emb sub uni object ID
+------------------------------------ ----------------- ---------------- --- --- --- ---------
+ABCDEF+Helvetica                     Type 1C           WinAnsi          yes yes no       5  0
+Times-Roman                          Type 1            Standard         no  no  no       7  0
+`;
+    expect(parsePdfFonts(out)).toEqual([
+      { name: "Helvetica", type: "Type 1C", embedded: true, subset: true },
+      { name: "Times-Roman", type: "Type 1", embedded: false, subset: false },
+    ]);
+  });
+  it("qpdf --check : le message normal n'est pas un avertissement", () => {
+    expect(
+      parseCheckOutput(
+        0,
+        "No syntax or stream encoding errors found; the file may still contain\nerrors that qpdf cannot detect",
+      ).state,
+    ).toBe("saine");
+    expect(parseCheckOutput(3, "WARNING: file is damaged").state).toBe("avertissements");
+    expect(parseCheckOutput(2, "error: invalid xref").state).toBe("abimee");
+  });
+  it("contenu actif repéré (scripts, lancement, pièces jointes)", () => {
+    const a = scanActiveContent('{"/OpenAction": 1, "/JS": "app.alert(1)", "/EmbeddedFiles": 2, "/Type": "/Sig"}');
+    expect(hasActiveContent(a)).toBe(true);
+    expect(hasActiveContent(scanActiveContent('{"/Type": "/Page"}'))).toBe(false);
+  });
+  it("pages séparées par saut de page", () => {
+    expect(splitPages("a\fb", 3)).toEqual(["a", "b", ""]);
+  });
+  it("plages de pages françaises", () => {
+    expect(parsePageRanges("1-3, 5, 8-fin", 9)).toEqual({ pages: [1, 2, 3, 5, 8, 9] });
+    expect("error" in parsePageRanges("12", 3)).toBe(true);
+    expect("error" in parsePageRanges("abc", 3)).toBe(true);
+  });
+  it("Tesseract TSV : texte par ligne, confiance par mot", () => {
+    const tsv = [
+      "level\tpage_num\tblock_num\tpar_num\tline_num\tword_num\tleft\ttop\twidth\theight\tconf\ttext",
+      "5\t1\t1\t1\t1\t1\t0\t0\t10\t10\t96\tTotal",
+      "5\t1\t1\t1\t1\t2\t0\t0\t10\t10\t41\t1O,50",
+      "5\t1\t1\t1\t2\t1\t0\t0\t10\t10\t90\tMerci",
+    ].join("\n");
+    const r = parseTesseractTsv(tsv, 1);
+    expect(r.text.split("\n")).toEqual(["Total 1O,50", "Merci"]);
+    expect(r.words.find((w) => w.text === "1O,50")?.conf).toBe(41);
+  });
+  it("positions des mots (pdftotext -bbox) et termes à caviarder", () => {
+    const html = `<page width="595" height="842"><word xMin="10" yMin="20" xMax="50" yMax="30">Tomates</word><word xMin="55" yMin="20" xMax="90" yMax="30">grappe</word><word xMin="95" yMin="20" xMax="120" yMax="30">&amp;</word></page>`;
+    const [p] = parseBbox(html);
+    expect(p!.words.map((w) => w.text)).toEqual(["Tomates", "grappe", "&"]);
+    expect(redactionHits(p!.words, ["tomates GRAPPE"]).sort()).toEqual([0, 1]);
+    expect(redactionHits(p!.words, ["poireaux"])).toEqual([]);
+  });
+});
+
+describe("contrôle qualité", () => {
+  const pgm = (w: number, h: number, fill: (i: number) => number) => {
+    const head = new TextEncoder().encode(`P5\n${w} ${h}\n255\n`);
+    const px = new Uint8Array(w * h).map((_, i) => fill(i));
+    return new Uint8Array([...head, ...px]);
+  };
+  it("page blanche vs page encrée", () => {
+    expect(inkRatio(pgm(10, 10, () => 255))).toBe(0);
+    expect(inkRatio(pgm(10, 10, (i) => (i < 10 ? 0 : 255)))).toBeCloseTo(0.1);
+    expect(inkRatio(new Uint8Array([1, 2, 3]))).toBeNull();
+  });
+  it("mots et montants conservés", () => {
+    expect(wordRetention("Tomates grappe 28,20", "Tomates grappe 28,20")).toBe(1);
+    expect(wordRetention("Tomates grappe 28,20", "Tomates")).toBeLessThan(0.98);
+    expect(amountsIn("Total 169,12 € et 8,82")).toEqual(expect.arrayContaining(["169,12", "8,82"]));
+    expect(missingAmounts("Total 169,12", "Total 169,21")).toEqual(["169,12"]);
+  });
+  it("verdict : un échec l'emporte, puis une attention", () => {
+    expect(qcVerdict([{ label: "a", status: "ok", detail: "" }])).toBe("ok");
+    expect(
+      qcVerdict([
+        { label: "a", status: "attention", detail: "" },
+        { label: "b", status: "echec", detail: "" },
+      ]),
+    ).toBe("echec");
+  });
+  it("échantillon de pages : première et dernière toujours, au plus 40", () => {
+    const s = samplePages(5000);
+    expect(s.length).toBeLessThanOrEqual(40);
+    expect(s[0]).toBe(1);
+    expect(s.at(-1)).toBe(5000);
+    expect(samplePages(3)).toEqual([1, 2, 3]);
+  });
+});
+
+describe("vérification des montants d'une facture lue", () => {
+  it("facture juste : tout est cohérent", () => {
+    const r = checkFinancialText(INVOICE);
+    expect(r.verdict).toBe("ok");
+    expect(r.totals).toMatchObject({ ht: "52.80", tva: "2.90", ttc: "55.70" });
+    expect(r.currencies).toEqual(["EUR"]);
+  });
+  it("ligne fausse, total HT incohérent, échéance avant la facture : signalés, jamais corrigés en silence", () => {
+    const bad = INVOICE.replace("28,20", "29,20").replace("Échéance : 11/01/2027", "Échéance : 01/12/2026");
+    const r = checkFinancialText(bad);
+    const by = (k: string) => r.findings.filter((x) => x.kind === k).map((x) => x.status);
+    expect(by("ligne")).toContain("a_verifier");
+    expect(by("total_ht")).toEqual(["incoherent"]);
+    expect(by("date")).toEqual(["incoherent"]);
+    expect(r.verdict).toBe("incoherent");
+    // La valeur lue reste celle du document : aucune ligne réécrite.
+    expect(r.findings.find((x) => x.kind === "ligne" && x.status !== "ok")?.source).toContain("29,20");
+  });
+  it("confusions de lecture 0/O, 1/I, 5/S, 8/B : proposées, pas appliquées", () => {
+    expect(confusableNumber("1O,50")).toBe("10,50");
+    expect(confusableNumber("2S,8B")).toBe("25,88");
+    expect(confusableNumber("Total")).toBeNull();
+    expect(confusableNumber("12")).toBeNull();
+    const r = checkFinancialText(INVOICE.replace("4,10", "4,1O"));
+    const c = r.findings.find((x) => x.kind === "caractere");
+    expect(c?.status).toBe("a_verifier");
+    expect(c?.suggestion).toBe("4,10");
+  });
+  it("plusieurs devises signalées", () => {
+    expect(checkFinancialText(INVOICE + "\nTotal 12,00 USD").currencies.length).toBe(2);
+  });
+});
+
+describe("comparaison", () => {
+  it("lignes ajoutées et retirées, avec la page", () => {
+    const d = lineDiff(["Tomates 2,35\nBeurre 10,50"], ["Tomates 2,55\nBeurre 10,50"]);
+    expect(d.filter((x) => x.op === "del").map((x) => x.text)).toEqual(["Tomates 2,35"]);
+    expect(d.filter((x) => x.op === "add").map((x) => x.text)).toEqual(["Tomates 2,55"]);
+    expect(d.find((x) => x.op === "same")?.text).toBe("Beurre 10,50");
+  });
+});
+
+describe("signatures : verdict lisible", () => {
+  const base: SignatureCheck = {
+    index: 0,
+    signer: "Essai",
+    issuer: "Essai",
+    signedAt: null,
+    subFilter: "adbe.pkcs7.detached",
+    coversWholeDocument: true,
+    bytesAfter: 0,
+    digestOk: true,
+    signatureOk: true,
+    certificate: null,
+    problem: null,
+  };
+  it("intacte, modifiée après, altérée", () => {
+    expect(signatureVerdict(base).status).toBe("valide");
+    expect(signatureVerdict({ ...base, coversWholeDocument: false, bytesAfter: 26 }).status).toBe("modifie");
+    expect(signatureVerdict({ ...base, digestOk: false }).status).toBe("invalide");
+    expect(signatureVerdict({ ...base, signatureOk: null, problem: "Format non pris en charge" }).status).toBe(
+      "inconnu",
+    );
+  });
+});
+
+describe("format réel des fichiers (jamais l'extension)", () => {
+  const b = (...x: number[]) => new Uint8Array([...x, ...new Array(16).fill(0)]);
+  it("reconnaît PDF, JPEG, PNG, WebP, ZIP", () => {
+    expect(sniffFormat(new TextEncoder().encode("%PDF-1.7\n"))).toBe("pdf");
+    expect(sniffFormat(b(0xff, 0xd8, 0xff))).toBe("jpeg");
+    expect(sniffFormat(b(0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a))).toBe("png");
+    expect(sniffFormat(new TextEncoder().encode("RIFF\0\0\0\0WEBPVP8 "))).toBe("webp");
+    expect(sniffFormat(b(0x50, 0x4b, 0x03, 0x04))).toBe("zip");
+    expect(sniffFormat(new TextEncoder().encode("<html>"))).toBe("unknown");
+    expect(isImageFormat("png")).toBe(true);
+    expect(isImageFormat("pdf")).toBe(false);
+  });
+  it("tailles en français", () => {
+    expect(frBytes(1536)).toMatch(/Ko/);
+    expect(frBytes(5 * 1024 * 1024)).toMatch(/Mo/);
+  });
+});
+
+describe("bureautique : format réel et contrôle (v0.665)", () => {
+  const enc = (s: string) => new TextEncoder().encode(s);
+  it("reconnaît Word, Excel, PowerPoint, OpenDocument d'après le contenu de l'archive", () => {
+    const word = zipSync({ "[Content_Types].xml": enc("<x/>"), "word/document.xml": enc("<w/>") });
+    const xl = zipSync({ "[Content_Types].xml": enc("<x/>"), "xl/workbook.xml": enc("<w/>") });
+    const ppt = zipSync({
+      "[Content_Types].xml": enc("<x/>"),
+      "ppt/slides/slide1.xml": enc("<s/>"),
+      "ppt/slides/slide2.xml": enc("<s/>"),
+    });
+    const odt = zipSync({ mimetype: enc("application/vnd.oasis.opendocument.text"), "content.xml": enc("<c/>") });
+    expect(detectOffice("x.bin", word)).toMatchObject({ family: "texte", ext: "docx", macros: false });
+    expect(detectOffice("x", xl)?.family).toBe("tableur");
+    expect(detectOffice("x", ppt)).toMatchObject({ family: "presentation", slides: 2 });
+    expect(detectOffice("x", odt)?.ext).toBe("odt");
+  });
+  it("signale les macros (jamais exécutées) et refuse une archive quelconque", () => {
+    const docm = zipSync({
+      "[Content_Types].xml": enc("<x/>"),
+      "word/document.xml": enc("<w/>"),
+      "word/vbaProject.bin": enc("x"),
+    });
+    expect(detectOffice("f.docx", docm)).toMatchObject({ ext: "docm", macros: true });
+    expect(detectOffice("f.docx", zipSync({ "a.txt": enc("a") }))).toBeNull();
+  });
+  it("ancien Office, RTF, texte, CSV ; binaire inconnu refusé", () => {
+    const ole = new Uint8Array([0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1, 0, 0]);
+    expect(detectOffice("a.xls", ole)?.family).toBe("tableur");
+    expect(detectOffice("a.bin", ole)).toBeNull();
+    expect(detectOffice("a.rtf", enc("{\\rtf1 bonjour}"))?.ext).toBe("rtf");
+    expect(detectOffice("a.csv", enc("a;b\n1;2"))?.family).toBe("tableur");
+    expect(detectOffice("a.txt", enc("Crème brûlée 6,50 €"))?.family).toBe("texte");
+    expect(detectOffice("a.txt", new Uint8Array([0x41, 0, 0x42]))).toBeNull();
+    expect(isPlainText(new Uint8Array([0xff, 0xfe, 0x41]))).toBe(false);
+  });
+  it("séparateur CSV : point-virgule, virgule ou tabulation", () => {
+    expect(csvSeparator("Produit;Prix\n")).toBe(";");
+    expect(csvSeparator("Produit,Prix,TVA\n")).toBe(",");
+    expect(csvSeparator("Produit\tPrix\n")).toBe("\t");
+  });
+  it("contrôle d'une conversion : mots et montants retrouvés, montant perdu = échec", () => {
+    expect(contentChecks("Tomates 28,20", "Tomates 28,20", 0.98).map((c) => c.status)).toEqual(["ok", "ok"]);
+    const lost = contentChecks("Tomates 28,20 Beurre 31,50", "Tomates 28,20 Beurre", 0.98);
+    expect(lost.find((c) => c.label === "Montants conservés")?.status).toBe("echec");
+    expect(contentChecks("", "x", 0.98)[0]!.status).toBe("attention");
+  });
+});
+
+describe("résultats gardés 30 minutes, pour leur seul propriétaire", () => {
+  it("rangement, relecture, refus d'un autre utilisateur, jeton invalide, expiration", async () => {
+    const { mkdtemp, writeFile, rm, utimes, readdir } = await import("node:fs/promises");
+    const { tmpdir } = await import("node:os");
+    const { join } = await import("node:path");
+    const dir = await mkdtemp(join(tmpdir(), "pdf-resultats-"));
+    const before = process.env.ALTAIR_PDF_RESULTS_DIR;
+    process.env.ALTAIR_PDF_RESULTS_DIR = dir;
+    try {
+      const { storeResults, readResult } = await import("@/lib/pdf-engine/results");
+      const src = join(dir, "a.pdf");
+      await writeFile(src, "%PDF-1.7 essai");
+      const owner = { organizationId: "org-1", userId: "user-1" };
+      const { token, files } = await storeResults(owner, [
+        {
+          name: "a.pdf",
+          mime: "application/pdf",
+          path: src,
+          checks: [{ label: "Format réel", status: "ok", detail: "PDF" }],
+        },
+      ]);
+      expect(token).toMatch(/^[A-Za-z0-9_-]{32}$/);
+      expect(files[0]).toMatchObject({ name: "a.pdf", size: 14 });
+      expect(files[0]!.sha256).toHaveLength(64);
+      expect((await readResult(owner, token, 0))?.data.toString()).toBe("%PDF-1.7 essai");
+      expect(await readResult({ ...owner, userId: "user-2" }, token, 0)).toBeNull();
+      expect(await readResult({ ...owner, organizationId: "org-2" }, token, 0)).toBeNull();
+      expect(await readResult(owner, token, 1)).toBeNull();
+      expect(await readResult(owner, "../../etc/passwd", 0)).toBeNull();
+      expect(await readResult(owner, token, -1)).toBeNull();
+      // Un dossier de plus de 30 minutes est effacé au rangement suivant.
+      const old = new Date(Date.now() - 31 * 60 * 1000);
+      await utimes(join(dir, "altair-pdf-resultats", token), old, old);
+      await storeResults(owner, [{ name: "b.pdf", mime: "application/pdf", path: src, checks: [] }]);
+      expect((await readdir(join(dir, "altair-pdf-resultats"))).includes(token)).toBe(false);
+    } finally {
+      if (before === undefined) delete process.env.ALTAIR_PDF_RESULTS_DIR;
+      else process.env.ALTAIR_PDF_RESULTS_DIR = before;
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+});
+
+describe("entrée du moteur : refus avant tout traitement", () => {
+  it("outil inconnu, trop peu ou trop de fichiers, fichier vide ou de format inconnu", async () => {
+    const { runPdfTool } = await import("@/lib/pdf-engine/run");
+    const { prepareFile } = await import("@/lib/pdf-engine/prepare");
+    const { withWorkDir } = await import("@/lib/pdf-engine/exec");
+    const owner = { organizationId: "o", userId: "u" };
+    const pdf = { name: "a.pdf", bytes: new TextEncoder().encode("%PDF-1.7\n") };
+    await expect(runPdfTool(owner, "inexistant", [pdf], {})).rejects.toThrow(/inconnu/);
+    await expect(runPdfTool(owner, "fusionner", [pdf], {})).rejects.toThrow(/au moins 2/);
+    await expect(runPdfTool(owner, "analyser", [], {})).rejects.toThrow(/Choisissez un fichier/);
+    await expect(runPdfTool(owner, "comparer", [pdf, pdf, pdf], {})).rejects.toThrow(/au plus/);
+    await withWorkDir(async (dir) => {
+      await expect(prepareFile(dir, 0, { name: "vide.pdf", bytes: new Uint8Array() })).rejects.toThrow(/vide/);
+      await expect(
+        prepareFile(dir, 0, { name: "x.pdf", bytes: new TextEncoder().encode("ceci n'est pas un pdf du tout") }),
+      ).rejects.toThrow(/format non reconnu/);
+      const ok = await prepareFile(dir, 1, pdf);
+      expect(ok).toMatchObject({ format: "pdf", size: 9 });
+    });
+  });
+});
+
+describe("contrôle d'une image produite et fichier de mots de passe", () => {
+  it("image : format réel, lisible, dimensions ; fichier absent ou faux = échec", async () => {
+    const { createCanvas } = await import("@napi-rs/canvas");
+    const { checkImage } = await import("@/lib/pdf-engine/qc");
+    const { withWorkDir, qpdfArgFile } = await import("@/lib/pdf-engine/exec");
+    const { writeFile, stat, readFile } = await import("node:fs/promises");
+    const { join } = await import("node:path");
+    await withWorkDir(async (dir) => {
+      const png = join(dir, "a.png");
+      await writeFile(png, await createCanvas(40, 20).encode("png"));
+      expect((await checkImage(png, { format: "png", width: 40, height: 20 })).map((c) => c.status)).toEqual([
+        "ok",
+        "ok",
+        "ok",
+      ]);
+      expect((await checkImage(png, { format: "png", width: 41 })).at(-1)!.status).toBe("echec");
+      expect((await checkImage(png, { format: "jpeg" }))[0]!.status).toBe("echec");
+      expect((await checkImage(join(dir, "absent.png"), { format: "png" }))[0]!.status).toBe("echec");
+      // Mot de passe : jamais sur la ligne de commande, fichier lisible par le seul serveur, retours à la ligne refusés.
+      const arg = await qpdfArgFile(dir, ["--password=secret"]);
+      expect(arg.startsWith("@")).toBe(true);
+      expect((await stat(arg.slice(1))).mode & 0o777).toBe(0o600);
+      expect(await readFile(arg.slice(1), "utf8")).toBe("--password=secret\n");
+      await expect(qpdfArgFile(dir, ["--password=a\nb"])).rejects.toThrow(/retours à la ligne/);
+    });
+  });
+});

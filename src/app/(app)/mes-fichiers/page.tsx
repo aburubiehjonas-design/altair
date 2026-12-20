@@ -21,7 +21,7 @@ const small =
   "inline-flex h-11 items-center gap-1.5 rounded-btn border border-border bg-surface px-3 text-sm font-semibold shadow-xs hover:border-border-strong hover:bg-surface-2 lg:h-9";
 
 /**
- * Mes fichiers (Marketing, v0.523) : menus, affiches et visuels d'événement finis (faits ailleurs, par exemple sur Canva),
+ * Mes fichiers (Marketing, v0.523) : menus, affiches et visuels d'événement finis (faits ailleurs),
  * rangés au même endroit pour les réimprimer. Rien ne se modifie ici : on dépose, on retrouve, on ouvre, on télécharge.
  */
 export default async function MesFichiersPage({

@@ -18,5 +18,9 @@
   "ignoreExportsUsedInFile": true,
   "ignoreDependencies": [
     "tailwindcss"
+  ],
+  "ignoreBinaries": ["soffice", 
+    "qpdf",
+    "pdftotext"
   ]
 }

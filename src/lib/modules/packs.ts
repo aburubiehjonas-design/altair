@@ -90,6 +90,7 @@ export const PACKS: readonly PackDef[] = [
     modules: [
       "marketing-aujourdhui",
       "mes-fichiers",
+      "altair-pdf",
       "reputation",
       "instagram",
       "facebook",
