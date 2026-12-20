@@ -82,7 +82,9 @@ async function inkOf(dir: string, p: PreparedPdf): Promise<(number | null)[]> {
 async function qpdfOk(dir: string, args: string[], what: string) {
   const r = await runEngine("qpdf", args, { cwd: dir });
   if (r.code !== 0 && r.code !== 3)
-    throw new PdfEngineError(`${what} : qpdf a échoué (${r.stderr.split("\n")[0]?.slice(0, 160)}).`);
+    throw new PdfEngineError(
+      `${what} : qpdf a échoué (code ${r.code}${r.stderr.trim() ? `, ${r.stderr.trim().split("\n")[0]!.slice(0, 160)}` : ""}).`,
+    );
 }
 
 async function pdfOut(
