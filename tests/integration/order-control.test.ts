@@ -7,6 +7,7 @@ import { createProduct } from "@/lib/services/purchasing/products";
 import { createOrder, getOrder, receiveOrder, saveOrderDraft, sendOrder } from "@/lib/services/purchasing/orders";
 import { createCreditRequest, markCreditRequestSent } from "@/lib/services/finance/credit-requests";
 import { remindCreditRequest } from "@/lib/services/finance/credit-auto";
+import { recordCreditReceipt } from "@/lib/services/finance/credit-receipts";
 import { saveMailSettings } from "@/lib/services/core/mail";
 import {
   boardTotals,
@@ -189,10 +190,8 @@ describe("Contrôle des commandes : commande, bon de livraison, facture Pennylan
     // Le délai repart de la relance.
     expect(await pendingCredits(A.ctx, [est], TODAY)).toEqual([]);
 
-    await db
-      .update(schema.creditRequests)
-      .set({ status: "accepted", creditedHt: "10.00", closedAt: new Date() })
-      .where(eq(schema.creditRequests.id, cr.id));
+    // Avoir reçu noté par le restaurant (audit Achats du 20/12/2026, AV-01) : il solde la demande de 10 € et compte une fois.
+    await recordCreditReceipt(A.ctx, cr.id, { creditNoteNumber: "AV-10", creditNoteDate: TODAY, amountHt: "10" });
     const rec = await recoveredCredits(V.ctx, [est], period);
     expect([rec.total.toFixed(), rec.count]).toEqual(["10.00", 1]);
     const r1 = (await orderControlBoard(A.ctx, [est], period)).rows.find((r) => r.orderId === po1)!;

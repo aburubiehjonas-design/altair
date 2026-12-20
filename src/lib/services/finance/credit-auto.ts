@@ -6,7 +6,7 @@
  *
  * Les montants viennent de `suggestionsFromOrder` (règles FIN-PURCH-007 déjà en place : jamais deux fois le même écart).
  */
-import { and, desc, eq, ne } from "drizzle-orm";
+import { and, desc, eq, inArray, ne } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { writeAudit } from "@/lib/services/core/audit";
@@ -21,6 +21,7 @@ import {
   suggestionsFromOrder,
 } from "@/lib/services/finance/credit-requests";
 import { logged } from "@/lib/fallback";
+import { Money, formatEUR } from "@/lib/finance";
 
 const parisToday = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(new Date());
 export const AUTO_CREDIT_COMMENT = "Créée automatiquement à la réception : écarts entre la livraison et la commande.";
@@ -207,7 +208,8 @@ export async function remindCreditRequest(
   const r = await getCreditRequest(ctx, id, dbx);
   if (!r) throw new CreditRequestError("Demande d'avoir introuvable.", { code: "introuvable" });
   if (r.req.status === "open") return emailCreditRequest(ctx, id, orgName, dbx);
-  if (r.req.status !== "sent") throw new CreditRequestError("Cette demande est déjà soldée ou annulée.");
+  if (r.req.status !== "sent" && r.req.status !== "partial")
+    throw new CreditRequestError("Cette demande est déjà soldée ou annulée.");
   const to = orderMailboxes({ orderEmail: r.supplier.email ? null : r.supplier.orderEmail, email: r.supplier.email });
   if (!to.length) return { emailed: false, reason: "sans_adresse" };
   const cfg = await teamMailConfig(ctx.organizationId, dbx); // AC-06 : boîte ALTAIR en secours, comme les commandes
@@ -216,7 +218,13 @@ export async function remindCreditRequest(
   const since = (r.req.lastRemindedAt ?? r.req.sentAt ?? r.req.createdAt).toLocaleDateString("fr-FR", {
     timeZone: "Europe/Paris",
   });
-  const text = `Bonjour,\n\nSauf erreur, nous n'avons pas encore reçu de réponse à notre demande d'avoir ${r.req.number} du ${since}. Merci de nous faire parvenir l'avoir.\n\n${mail.body.replace(/^Bonjour,\n\n/, "")}\n${cfg.senderName || r.establishmentName}`;
+  // Avoir partiel reçu (audit Achats du 20/12/2026, AV-03) : la relance réclame le reste, avec les avoirs déjà reçus.
+  const got = r.receipts.filter((x) => !x.cancelledAt);
+  const opening =
+    r.req.status === "partial"
+      ? `Merci pour ${got.length > 1 ? "les avoirs" : "l'avoir"} ${got.map((x) => `n° ${x.number}`).join(", ")} (${formatEUR(Money.sum(got.map((x) => x.amountHt)))} HT). Sauf erreur, il reste ${formatEUR(r.remainingHt)} HT à régulariser sur notre demande d'avoir ${r.req.number} du ${since}. Merci de nous faire parvenir l'avoir complémentaire.`
+      : `Sauf erreur, nous n'avons pas encore reçu de réponse à notre demande d'avoir ${r.req.number} du ${since}. Merci de nous faire parvenir l'avoir.`;
+  const text = `Bonjour,\n\n${opening}\n\n${mail.body.replace(/^Bonjour,\n\n/, "")}\n${cfg.senderName || r.establishmentName}`;
   return dbx.transaction(async (tx) => {
     const sent: string[] = [];
     for (const addr of to)
@@ -237,7 +245,7 @@ export async function remindCreditRequest(
         and(
           eq(schema.creditRequests.id, id),
           eq(schema.creditRequests.organizationId, ctx.organizationId),
-          eq(schema.creditRequests.status, "sent"),
+          inArray(schema.creditRequests.status, ["sent", "partial"]),
         ),
       )
       .returning({ id: schema.creditRequests.id });

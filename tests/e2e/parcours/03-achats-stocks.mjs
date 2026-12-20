@@ -234,7 +234,8 @@ export default async function parcours({ step, shot, owner, state }) {
       assert.equal(crRes.status, 200);
       assert.match(crRes.type, /^image\//);
       await shot(p, "16b-demande-avoir-photo");
-      await p.click("text=Saisir l'avoir reçu");
+      // v0.648 : le restaurant note l'avoir sur la demande ; l'administration peut encore l'enregistrer comme pièce d'achat.
+      await p.click("text=Ou l'enregistrer comme pièce d'achat");
       await p.getByText(/Avoir de la demande DA-/).waitFor();
       await p.fill("#i-num", `AV-E2E-${Date.now()}`);
       await p.getByRole("button", { name: /Enregistrer l.avoir/ }).click();
