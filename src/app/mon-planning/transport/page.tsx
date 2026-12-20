@@ -6,12 +6,15 @@ import { PASS_KINDS, monthLast, monthName } from "@/lib/team/transport";
 import { todayParis } from "@/lib/web/scope";
 import { ActionForm } from "@/components/ui/action-form";
 import { EmptyState, Input, Label, Select } from "@/components/ui/primitives";
+import { PhoneFileInput } from "@/components/team/phone-file-input";
 import { declareNoPassAction, submitMyPassAction } from "../actions";
 
 export const metadata = { title: "Mon transport" };
 
 const fr = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}`;
 const euros = (v: string) => `${v.replace(".", ",")} €`;
+/** Sur iPhone, un champ date a une largeur minimale native : sans ceci, « Au » sort de l'écran. */
+const dateField = "w-full min-w-0 appearance-none text-left [&::-webkit-date-and-time-value]:text-left";
 
 /**
  * Mon espace › Mon transport (audit RH 20/12, maquette validée) : ce que l'employeur rembourse, ce qui manque, et le dépôt
@@ -54,14 +57,7 @@ export default async function MyTransport() {
             <Label htmlFor="p-file" required>
               Photo ou PDF
             </Label>
-            <Input
-              id="p-file"
-              name="file"
-              type="file"
-              accept="application/pdf,image/*"
-              capture="environment"
-              required
-            />
+            <PhoneFileInput id="p-file" name="file" hint="Carte, reçu ou attestation" />
           </div>
           <div>
             <Label htmlFor="p-kind" required>
@@ -75,23 +71,23 @@ export default async function MyTransport() {
               ))}
             </Select>
           </div>
-          <div className="grid grid-cols-3 gap-2">
-            <div>
-              <Label htmlFor="p-amount">Prix (€)</Label>
-              <Input id="p-amount" name="amount" inputMode="decimal" placeholder="90,80" />
-            </div>
-            <div>
+          <div>
+            <Label htmlFor="p-amount">Prix payé (€)</Label>
+            <Input id="p-amount" name="amount" inputMode="decimal" placeholder="90,80" />
+          </div>
+          <div className="grid grid-cols-2 gap-2">
+            <div className="min-w-0">
               <Label htmlFor="p-start">Du</Label>
-              <Input id="p-start" name="coverStart" type="date" defaultValue={`${month}-01`} />
+              <Input id="p-start" name="coverStart" type="date" defaultValue={`${month}-01`} className={dateField} />
             </div>
-            <div>
+            <div className="min-w-0">
               <Label htmlFor="p-end">Au</Label>
-              <Input id="p-end" name="coverEnd" type="date" defaultValue={monthLast(month)} />
+              <Input id="p-end" name="coverEnd" type="date" defaultValue={monthLast(month)} className={dateField} />
             </div>
           </div>
-          <p className="text-xs text-muted">
-            Un PDF d&apos;Île-de-France Mobilités est lu tout seul. Navigo annuel : l&apos;attestation de contrat se
-            télécharge dans votre espace personnel Île-de-France Mobilités.
+          <p className="rounded-xl bg-surface-2 px-3 py-2 text-xs text-muted">
+            Un PDF d&apos;Île-de-France Mobilités est lu tout seul (prix et dates). Navigo annuel : l&apos;attestation
+            est dans votre espace Île-de-France Mobilités.
           </p>
         </ActionForm>
         {ask && (
@@ -139,11 +135,15 @@ export default async function MyTransport() {
           </p>
         )}
       </section>
-      <p className="text-xs text-muted">
-        <Link href="/mon-planning/documents" className="underline">
-          Mes documents
-        </Link>
-      </p>
+      <Link
+        href="/mon-planning/documents"
+        className="flex items-center justify-between rounded-2xl border border-border bg-surface px-4 py-3 text-sm font-semibold text-fg shadow-xs hover:border-border-strong"
+      >
+        Mes documents
+        <span aria-hidden className="text-muted">
+          ›
+        </span>
+      </Link>
     </>
   );
 }
