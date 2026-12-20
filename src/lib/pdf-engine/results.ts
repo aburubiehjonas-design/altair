@@ -28,7 +28,8 @@ interface Meta extends Owner {
 const TOKEN_RE = /^[A-Za-z0-9_-]{32}$/;
 const root = () => join(process.env.ALTAIR_PDF_RESULTS_DIR || tmpdir(), "altair-pdf-resultats");
 
-async function sweep(now = Date.now()) {
+/** Efface les résultats de plus de 30 minutes (appelé aussi toutes les 5 minutes par `janitor.ts`). */
+export async function sweepResults(now = Date.now()) {
   let names: string[] = [];
   try {
     names = await readdir(root());
@@ -52,7 +53,7 @@ export async function storeResults(
   owner: Owner,
   files: { name: string; mime: string; path: string; checks: QcCheck[] }[],
 ): Promise<{ token: string; files: StoredFile[] }> {
-  await sweep();
+  await sweepResults();
   const token = randomBytes(24).toString("base64url");
   const dir = join(root(), token);
   await mkdir(dir, { recursive: true, mode: 0o700 });
@@ -99,4 +100,27 @@ export async function readResult(
   } catch {
     return null;
   }
+}
+
+/** « Effacer maintenant » : supprime tous les fichiers produits de cet utilisateur dans cette organisation. */
+export async function deleteOwnerResults(owner: Owner): Promise<number> {
+  let names: string[] = [];
+  try {
+    names = await readdir(root());
+  } catch {
+    return 0;
+  }
+  let n = 0;
+  for (const name of names) {
+    if (!TOKEN_RE.test(name)) continue;
+    try {
+      const meta = JSON.parse(await readFile(join(root(), name, "meta.json"), "utf8")) as Meta;
+      if (meta.organizationId !== owner.organizationId || meta.userId !== owner.userId) continue;
+    } catch {
+      continue;
+    }
+    await rm(join(root(), name), { recursive: true, force: true });
+    n++;
+  }
+  return n;
 }

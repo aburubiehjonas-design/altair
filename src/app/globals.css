@@ -317,7 +317,7 @@ button:not(:disabled), [role="button"], summary, label[for] { cursor: pointer; }
 .nav-rail-only { display: none; }
 /* Barre flottante du module Achats (v0.257) : posée 0,5 rem au-dessus de la zone du geste iPhone, 4,5 rem de haut.
    Tout ce qui se colle en bas (« Voir mon panier », barres d'action) doit passer AU-DESSUS : --tabbar-h vaut alors son bord haut. */
-@media (max-width: 1023px) { :root:has([data-module-tabbar]) { --tabbar-h: calc(5rem + env(safe-area-inset-bottom)); } }
+@media (max-width: 1023px) { :root:has([data-module-tabbar]) { --tabbar-h: calc(4.25rem + env(safe-area-inset-bottom)); } }
 @media (min-width: 1024px) {
   :root { --tabbar-h: 0px; }
   :root[data-nav="rail"] { --nav-w: 72px; }
@@ -482,4 +482,15 @@ main:has([data-subnav-here]) [data-breadcrumbs] { display: none; }
 :is(.app-grid, [data-tablet], [data-auth]) :is(h2, h3, h4, p, span, div, dt, th, legend, summary).uppercase[class*="tracking-"] {
   text-transform: none;
   letter-spacing: -0.005em;
+}
+
+/* Applis téléphone (v0.680) : quand le bouton « Page ▾ » du groupe est affiché, il sert de titre ; le titre de l'en-tête
+   Achats (même mot) et sa flèche retour (déjà dans la barre du bas) ne sont plus répétés à l'écran, le titre reste lu par
+   les lecteurs d'écran. */
+@media (max-width: 1023px) {
+  :root:has([data-subnav-picker]:not(.hidden)) [data-module-header] > h1 {
+    position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap;
+  }
+  :root:has([data-subnav-picker]:not(.hidden)) [data-module-header] > a[aria-label="Retour"] { display: none; }
+  :root:has([data-subnav-picker]:not(.hidden)) [data-module-header] > div { order: 0; }
 }

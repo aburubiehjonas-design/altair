@@ -68,7 +68,7 @@ export async function PunchScreen({
       <PageHeader
         eyebrow="Mon espace"
         title="Pointer"
-        description="Votre arrivée, vos pauses et votre départ, depuis votre téléphone. L'heure enregistrée est celle du serveur ALTAIR."
+        description="Arrivée, pauses et départ. L'heure enregistrée est celle d'ALTAIR, pas du téléphone."
       />
       <div className="max-w-md space-y-4 has-[>.border-dashed]:max-w-none">
         {!spots.length && (

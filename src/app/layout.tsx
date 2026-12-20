@@ -7,11 +7,13 @@ import { ConfirmHost } from "@/components/ui/confirm-dialog";
 import { ToastHost } from "@/components/ui/toast";
 import { VitalsReporter } from "@/components/pwa/vitals-reporter";
 import { BRAND } from "@/lib/brand";
-import "./globals.css";
 
 // Typographies libres (SIL Open Font License), servies par l'application elle-même (aucun appel à un tiers à l'affichage).
 const inter = Inter({ subsets: ["latin"], display: "swap", variable: "--font-inter" });
 // Une seule famille (refonte du 20/12/2026) : Inter pour les titres, le texte et les chiffres tabulaires ; le mot « ALTAIR » reste dessiné par le logo.
+
+// La CSS de l'application (globals.css) n'est plus importée ici (optimisation du site vitrine, v0.686) : chaque espace l'importe dans sa propre mise
+// en page, et le site public (/decouvrir) charge sa feuille allégée (decouvrir/site-tailwind.css). Voir tests/unit/site-css.test.ts.
 
 export const metadata: Metadata = {
   title: { default: `${BRAND.name} — ${BRAND.title}`, template: `%s · ${BRAND.name}` },

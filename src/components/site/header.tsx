@@ -5,9 +5,12 @@ import { useEffect, useRef, useState } from "react";
 import { useChanged } from "@/lib/react/use-changed";
 import { ArrowRight, ChevronDown, Menu, X } from "lucide-react";
 import { AltairWordmark } from "@/components/brand/logo";
-import { COMING_SOON, MODULES } from "@/lib/site/catalog";
-import { GUIDE_LINKS, PAGES, SITE_HOME } from "@/lib/site/nav";
+import type { SiteModule } from "@/lib/site/catalog";
+import { GUIDE_LINKS, PAGES, SITE_HOME } from "@/lib/site/nav-links";
 import { SiteIcon } from "./icons";
+
+/** Ce que le menu montre d'un module : le catalogue complet reste sur le serveur (il pesait 40 Ko dans chaque page). */
+export type HeaderModule = Pick<SiteModule, "slug" | "name" | "color" | "icon" | "tagline">;
 
 type MenuId = "ecosysteme" | "solutions" | "comparer";
 const MENUS: { id: MenuId; label: string }[] = [
@@ -20,7 +23,15 @@ const MENUS: { id: MenuId; label: string }[] = [
  * En-tête du site public : barre de verre fixe et « mega menu » de l'écosystème. Clavier : Échap referme, les panneaux
  * sont de vrais liens. Téléphone et tablette : tiroir plein écran. `signupOpen` vient du serveur (inscription ouverte ou non).
  */
-export function SiteHeader({ signupOpen }: { signupOpen: boolean }) {
+export function SiteHeader({
+  signupOpen,
+  modules: MODULES,
+  comingSoon: COMING_SOON,
+}: {
+  signupOpen: boolean;
+  modules: readonly HeaderModule[];
+  comingSoon: readonly { name: string }[];
+}) {
   const pathname = usePathname();
   const [open, setOpen] = useState<MenuId | null>(null);
   const [drawer, setDrawer] = useState(false);

@@ -27,10 +27,13 @@ export function Breadcrumbs({ categories }: { categories: readonly NavCategory[]
     ...(entry.children?.length ? [entry.children] : []),
     ...levels.map((l) => l.items),
   ];
+  // Parent tiré du choix de page (« Page ▾ ») : au téléphone, ce bouton le montre déjà juste en dessous (v0.680).
+  let fromPicker = false;
   for (const items of subs) {
     const hit = items.find((i) => subPageActive(path, i));
     if (!hit || bare(hit.href) === bare(crumbs.at(-1)!.href)) continue;
     crumbs.push({ href: hit.href, label: hit.label });
+    fromPicker = levels.some((l) => l.items === items);
   }
   // Page de la navigation elle-même : la colonne (ou le bouton « Page ▾ ») dit déjà où l'on est.
   if (crumbs.some((c) => bare(c.href) === path) || [entry.href, ...entry.also].some((h) => bare(h) === path))
@@ -40,7 +43,7 @@ export function Breadcrumbs({ categories }: { categories: readonly NavCategory[]
     <nav aria-label="Fil d'Ariane" className="mb-3 print:hidden" data-breadcrumbs>
       <Link
         href={parent.href}
-        className="inline-flex min-h-11 items-center gap-1 text-sm font-medium text-muted hover:text-fg sm:hidden"
+        className={`inline-flex min-h-11 items-center gap-1 text-sm font-medium text-muted hover:text-fg sm:hidden ${fromPicker ? "max-lg:hidden" : ""}`}
       >
         <ChevronLeft className="h-4 w-4" aria-hidden />
         {parent.label}
