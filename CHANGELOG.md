@@ -1,5 +1,8 @@
 # Journal des modifications
 
+Depuis la v0.644 (20/12/2026), le détail de chaque version est dans sa fiche [`versions/<version>.md`](versions/README.md),
+section « Détail technique ». Ce fichier garde les versions jusqu'à la v0.643.1 et ne reçoit plus rien.
+
 ## [0.643.1] — 20/12/2026 — Factures en attente, comme dans Pennylane
 
 ### Corrigé (vraies données, demande de Jonas du 20/12 « Non compte pas en attente »)
