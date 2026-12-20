@@ -156,6 +156,7 @@ export const JOURNAL_MODULES: { code: JournalModule; label: string; prefixes: re
       "dpae",
       "posting",
       "challenge",
+      "transport",
     ],
   },
   { code: "pointeuse", label: "Pointeuse", prefixes: ["clock"] },
@@ -252,6 +253,13 @@ export function moduleLabel(code: JournalModule): string {
 
 /** Libellés exacts : actions fréquentes ou dont le sens ne se déduit pas des mots du code. */
 const EXACT: Record<string, string> = {
+  "transport.pass_add": "Navigo et transports : justificatif ajouté",
+  "transport.pass_validate": "Navigo et transports : justificatif validé",
+  "transport.pass_refuse": "Navigo et transports : justificatif refusé",
+  "transport.pass_delete": "Navigo et transports : justificatif supprimé",
+  "transport.request": "Navigo et transports : justificatif demandé au salarié",
+  "transport.self_submit": "Navigo et transports : justificatif déposé par le salarié",
+  "transport.no_pass": "Navigo et transports : le salarié n'a plus d'abonnement",
   "auth.login": "Connexion",
   "auth.new_device": "Connexion depuis un nouvel appareil",
   "auth.device_learned": "Appareil reconnu",

@@ -43,7 +43,9 @@ export async function GET(req: Request) {
   );
   const fileName = `altair-variables-paie-${month}${version ? `-v${version}` : ""}.xlsx`;
   await logGeneratedDownload(s.ctx, {
-    permission: "clock.manage",
+    // Le rôle Comptable lit la paie (clock.view + données sensibles) sans gérer la pointeuse : son téléchargement est
+    // journalisé sous clock.view (avant le 20/12/2026, il échouait sur clock.manage).
+    permission: hasPermission(s.ctx, "clock.manage") ? "clock.manage" : "clock.view",
     source: "data_export",
     fileName,
     disposition: "attachment",
