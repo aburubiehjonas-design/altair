@@ -38,6 +38,9 @@ export const META_SCOPES = [
   "instagram_manage_insights",
   // v0.698 : recommandations (avis) de la page Facebook, en lecture.
   "pages_read_user_content",
+  // v0.699 : réponses aux commentaires des publications (Instagram et Facebook), envoyées par une personne.
+  "instagram_manage_comments",
+  "pages_manage_engagement",
 ] as const;
 
 export class MetaError extends Error {
@@ -486,6 +489,133 @@ export async function facebookStats(
   return cleanStats(raw);
 }
 
+/* ──────────────── Commentaires (v0.699) ──────────────── */
+
+export type SocialComment = {
+  id: string;
+  network: "instagram" | "facebook";
+  author: string | null;
+  text: string;
+  createdAt: string;
+  /** La page ou le compte a déjà répondu sous ce commentaire. */
+  answered: boolean;
+};
+export const COMMENT_MAX_CHARS = 2200;
+const commentId = (v: unknown): v is string => typeof v === "string" && /^[\d_]{3,60}$/.test(v);
+
+/**
+ * Commentaires d'une publication, 50 au plus, en lecture directe (rien n'est enregistré).
+ * Instagram : `GET /{ig-media-id}/comments` (id, text, username, timestamp, replies{username}), permissions
+ * instagram_basic, instagram_manage_comments, pages_read_engagement (guide « Comment Moderation » relu le 20/12/2026).
+ * Facebook : `GET /{post-id}/comments` (id, message, from, created_time, comments{from}), jeton de la page.
+ */
+export async function listComments(
+  c: MetaConnection,
+  network: "instagram" | "facebook",
+  mediaId: string,
+  ownName: string | null,
+  fetcher: MetaFetcher = defaultFetcher(),
+): Promise<SocialComment[]> {
+  if (!commentId(mediaId)) throw new MetaError("Publication inconnue chez Meta.");
+  const ig = network === "instagram";
+  const b = await call(fetcher, c.token, "GET", `/${mediaId}/comments`, {
+    fields: ig
+      ? "id,text,username,timestamp,replies.limit(20){username}"
+      : "id,message,from,created_time,comments.limit(20){from}",
+    limit: "50",
+  });
+  const data = Array.isArray(b.data) ? (b.data as Record<string, unknown>[]) : [];
+  const out: SocialComment[] = [];
+  for (const r of data) {
+    if (!commentId(r.id)) continue;
+    const text = str(ig ? r.text : r.message, COMMENT_MAX_CHARS);
+    const at = typeof (ig ? r.timestamp : r.created_time) === "string" ? String(ig ? r.timestamp : r.created_time) : "";
+    if (!text || !/^\d{4}-\d{2}-\d{2}/.test(at)) continue;
+    const sub = ((ig ? r.replies : r.comments) as { data?: unknown } | undefined)?.data;
+    const replies = Array.isArray(sub) ? (sub as Record<string, unknown>[]) : [];
+    const answered = replies.some((x) =>
+      ig
+        ? !!ownName && typeof x.username === "string" && x.username.toLowerCase() === ownName.toLowerCase()
+        : (x.from as { id?: unknown } | undefined)?.id === c.pageId,
+    );
+    const from = ig ? str(r.username, 60) : str((r.from as { name?: unknown } | undefined)?.name, 120);
+    out.push({ id: r.id, network, author: from, text, createdAt: at, answered });
+  }
+  return out;
+}
+
+/**
+ * Réponse publique à un commentaire, toujours écrite ou validée par une personne. Instagram : `POST /{ig-comment-id}/replies`
+ * (message) ; Facebook : `POST /{comment-id}/comments` (message, permission pages_manage_engagement).
+ */
+export async function replyToComment(
+  c: MetaConnection,
+  network: "instagram" | "facebook",
+  id: string,
+  message: string,
+  fetcher: MetaFetcher = defaultFetcher(),
+): Promise<string> {
+  if (!commentId(id)) throw new MetaError("Commentaire inconnu chez Meta.");
+  const b = await call(fetcher, c.token, "POST", network === "instagram" ? `/${id}/replies` : `/${id}/comments`, {
+    message,
+  });
+  if (!commentId(b.id)) throw new MetaError("Réponse Meta inattendue (réponse au commentaire).", true);
+  return b.id;
+}
+
+/* ──────────────── Comparaison de comptes Instagram (v0.699) ──────────────── */
+
+export type DiscoveredAccount = {
+  username: string;
+  followers: number | null;
+  posts: number | null;
+  /** Dernières publications publiques (12 au plus) : date, j'aime, commentaires. */
+  media: { at: string; likes: number | null; comments: number | null }[];
+};
+const INSTAGRAM_USERNAME = /^[a-z0-9._]{1,30}$/;
+
+/**
+ * Compte Instagram professionnel public d'un autre établissement, par Business Discovery :
+ * `GET /{ig-user-id}?fields=business_discovery.username(x){followers_count,media_count,media.limit(12){timestamp,like_count,comments_count}}`
+ * (permissions instagram_basic, instagram_manage_insights, pages_read_engagement ; référence relue le 20/12/2026).
+ * Un compte personnel, privé ou réservé aux adultes n'est pas rendu par Meta : erreur lisible.
+ */
+export async function discoverAccount(
+  c: MetaConnection,
+  username: string,
+  fetcher: MetaFetcher = defaultFetcher(),
+): Promise<DiscoveredAccount> {
+  if (!c.igUserId) throw new MetaError("Aucun compte Instagram professionnel relié à la page Facebook.");
+  const u = username.trim().replace(/^@/, "").toLowerCase();
+  if (!INSTAGRAM_USERNAME.test(u)) throw new MetaError(`Nom de compte Instagram invalide : ${username}.`);
+  let b: Record<string, unknown>;
+  try {
+    b = await call(fetcher, c.token, "GET", `/${c.igUserId}`, {
+      fields: `business_discovery.username(${u}){username,followers_count,media_count,media.limit(12){timestamp,like_count,comments_count}}`,
+    });
+  } catch (e) {
+    if (e instanceof MetaError && /\(#?110|Invalid user|Cannot find User|not a business/i.test(e.message))
+      throw new MetaError(
+        `@${u} : compte introuvable ou non professionnel (Meta ne montre que les comptes pros publics).`,
+      );
+    throw e;
+  }
+  const d = (b.business_discovery ?? {}) as Record<string, unknown>;
+  const int = (v: unknown) => (typeof v === "number" && Number.isSafeInteger(v) && v >= 0 ? v : null);
+  const media = Array.isArray((d.media as { data?: unknown } | undefined)?.data)
+    ? ((d.media as { data: Record<string, unknown>[] }).data ?? [])
+    : [];
+  return {
+    username: str(d.username, 30) ?? u,
+    followers: int(d.followers_count),
+    posts: int(d.media_count),
+    media: media
+      .filter((m) => typeof m.timestamp === "string" && /^\d{4}-\d{2}-\d{2}/.test(m.timestamp))
+      .slice(0, 12)
+      .map((m) => ({ at: String(m.timestamp), likes: int(m.like_count), comments: int(m.comments_count) })),
+  };
+}
+
 /* ──────────────── Profil et page ──────────────── */
 
 export type InstagramProfile = {
@@ -736,6 +866,58 @@ function mockResponse(method: string, url: URL, body: URLSearchParams): { status
         link: "https://www.facebook.com/100200300",
       },
     };
+  if (method === "GET" && fields.startsWith("business_discovery")) {
+    const u = /username\(([a-z0-9._]+)\)/.exec(fields)?.[1] ?? "concurrent";
+    const n = [...u].reduce((a, ch) => a + ch.charCodeAt(0), 0);
+    return {
+      status: 200,
+      body: {
+        business_discovery: {
+          username: u,
+          followers_count: 500 + (n % 50) * 40,
+          media_count: 40 + (n % 30),
+          media: {
+            data: Array.from({ length: 12 }, (_, i) => ({
+              timestamp: new Date(Date.UTC(2026, 11, 19) - i * (2 + (n % 3)) * 86_400_000).toISOString(),
+              like_count: 10 + ((n + i * 7) % 40),
+              comments_count: (n + i) % 6,
+            })),
+          },
+        },
+      },
+    };
+  }
+  if (method === "GET" && /\/comments$/.test(p)) {
+    const ig = fields.startsWith("id,text");
+    const base = Date.UTC(2026, 11, 19, 18);
+    const rows = [
+      { a: "julie.m", t: "Superbe ! Vous êtes ouverts dimanche midi ?", r: false },
+      { a: "marc_75", t: "Le meilleur tartare du quartier 👌", r: true },
+    ];
+    return {
+      status: 200,
+      body: {
+        data: rows.map((x, i) =>
+          ig
+            ? {
+                id: `1780${p.replace(/\D/g, "").slice(-6)}${i}`,
+                text: x.t,
+                username: x.a,
+                timestamp: new Date(base - i * 3_600_000).toISOString(),
+                replies: { data: x.r ? [{ username: "altair_test" }] : [] },
+              }
+            : {
+                id: `${p.split("/")[1]}_${i + 1}`,
+                message: x.t,
+                from: { name: x.a, id: "9" },
+                created_time: new Date(base - i * 3_600_000).toISOString(),
+                comments: { data: x.r ? [{ from: { id: "100200300" } }] : [] },
+              },
+        ),
+      },
+    };
+  }
+  if (method === "POST" && /\/(replies|comments)$/.test(p)) return { status: 200, body: { id: `1781${++mockSeq}` } };
   if (method === "GET" && fields === "status_code") return { status: 200, body: { status_code: "FINISHED" } };
   if (method === "POST" && /^\/\d+$/.test(p)) return { status: 200, body: { success: true } };
   if (method === "POST" && /\/media$/.test(p)) return { status: 200, body: { id: String(++mockSeq) } };

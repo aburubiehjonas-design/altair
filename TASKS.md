@@ -5,7 +5,7 @@
 - [x] Marketing lot 1 « SEO local » (v0.696) : plan de mots-clés, suivi 6 mois des recherches Google, score SEO local, mots-clés dans les actualités (attend la validation de Jonas).
 - [x] Marketing lot 2 « Présence » (v0.697) : Google et Facebook comparés, alertes classées, notification du lundi, copie entre établissements (attend la validation de Jonas).
 - [x] Marketing lot 3 « E-réputation » (v0.698) : avis Facebook, évolution des thèmes, alerte sujet sensible, rapport (attend la validation de Jonas ; reliez de nouveau Facebook).
-- [ ] Marketing lot 4 « Réseaux » : réponses aux commentaires, publication multi-établissements, benchmark Instagram.
+- [x] Marketing lot 4 « Réseaux » (v0.699, migration 0286) : réponses aux commentaires, recopie multi-établissements, comparaison Instagram (reliez de nouveau Facebook).
 - [x] Site sans gratuité ni prix (v0.689, demande de Jonas du 20/12) : textes, FAQ, SEO, stores, CGU § 4 ; contact aburubiehaltair@gmail.com.
 - [x] v0.692 Plus d'erreur dans les onglets ouverts pendant une mise en ligne (demande de Jonas du 20/12) : clé des actions serveur stable (ADR-373), rechargement automatique unique sinon (restes K-691).
 - [x] Site vitrine ultra-rapide (v0.686) : CSS propre au site (PERF-20, ADR-372), catalogue hors du JavaScript, recalculs de style réduits, 56 captures identiques au pixel (restes K-689).

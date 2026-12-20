@@ -1,0 +1,238 @@
+/**
+ * Réseaux sociaux, lot 4 du Marketing complet (v0.699) : Commentaires (Instagram et Facebook) et Comparer (Instagram).
+ */
+import Link from "next/link";
+import { hasPermission } from "@/lib/auth/permissions";
+import type { requirePage } from "@/lib/auth/session";
+import { requestNow } from "@/lib/request-now";
+import { parisDay, parisTime, type SocialNetwork } from "@/lib/social/rules";
+import { getMetaStatus } from "@/lib/services/marketing/social";
+import {
+  COMMENT_POSTS_DAYS,
+  getCompetitorBenchmark,
+  getCompetitors,
+  listRecentComments,
+} from "@/lib/services/marketing/social-engagement";
+import { COMPETITORS_MAX } from "@/lib/social/engagement";
+import { ActionForm } from "@/components/ui/action-form";
+import { Alert, Badge, Card, CardTitle, EmptyState, Label, PageHeader, tableClass } from "@/components/ui/primitives";
+import { NotLinked, oneEstablishment } from "@/components/social/network-views";
+import { replyCommentAction, saveCompetitorsAction } from "@/app/(app)/reseaux-sociaux/engagement-actions";
+
+type Session = Awaited<ReturnType<typeof requirePage>>;
+type SP = Record<string, string | string[] | undefined>;
+const LABEL: Record<SocialNetwork, string> = { instagram: "Instagram", facebook: "Facebook" };
+const area = "min-h-20 w-full rounded-btn border border-border px-3 py-2 text-fg shadow-xs text-base lg:text-sm";
+const dash = "—";
+const fmt = (n: number | null) => (n === null ? dash : new Intl.NumberFormat("fr-FR").format(n));
+const when = (iso: string) => {
+  const d = new Date(iso);
+  return `${parisDay(d).split("-").reverse().join("/")} ${parisTime(d)}`;
+};
+
+export async function NetworkComments({ s, network, sp }: { s: Session; network: SocialNetwork; sp: SP }) {
+  const { est, filter } = await oneEstablishment(s, sp, `/${network}/commentaires`);
+  const meta = await getMetaStatus(s.ctx, est.id);
+  const r = await listRecentComments(s.ctx, est.id, network, requestNow());
+  const manage = hasPermission(s.ctx, "marketing.manage");
+  const showAll = sp.tous === "1";
+  return (
+    <>
+      <PageHeader
+        eyebrow={`Marketing · ${LABEL[network]}`}
+        title="Commentaires"
+        description={`Les commentaires de vos publications des ${COMMENT_POSTS_DAYS} derniers jours, lus en direct. Vous répondez d'ici : la réponse part tout de suite, à votre nom de page, jamais toute seule.`}
+        actions={filter}
+      />
+      <NotLinked network={network} state={meta.state} />
+      {r?.error && (
+        <div className="mb-4">
+          <Alert tone="warning" title={r.error} />
+        </div>
+      )}
+      {r && (
+        <div className="mb-4 flex flex-wrap items-center gap-3 text-sm" data-comments-summary>
+          <Badge tone={r.toAnswer ? "warning" : "success"}>
+            {r.toAnswer ? `${r.toAnswer} sans réponse` : "Tout est répondu"}
+          </Badge>
+          <Link href={`/${network}/commentaires${showAll ? "" : "?tous=1"}`} className="text-accent underline">
+            {showAll ? "Seulement ceux sans réponse" : "Voir aussi ceux déjà répondus"}
+          </Link>
+        </div>
+      )}
+      {r && r.posts.every((p) => p.comments.length === 0) && !r.error && (
+        <EmptyState title="Aucun commentaire récent">
+          Rien sous vos publications {LABEL[network]} faites par ALTAIR ces {COMMENT_POSTS_DAYS} derniers jours.
+        </EmptyState>
+      )}
+      <div className="grid gap-4">
+        {r?.posts
+          .filter((p) => p.comments.some((c) => showAll || !c.answered))
+          .map((p) => (
+            <Card key={`${p.postId}-${p.network}`} data-comment-post={p.postId}>
+              <CardTitle
+                hint={
+                  p.publishedAt ? `publiée le ${parisDay(p.publishedAt).split("-").reverse().join("/")}` : undefined
+                }
+              >
+                {p.caption.slice(0, 80) || "Publication"}
+                {p.caption.length > 80 ? "…" : ""}
+              </CardTitle>
+              <ul className="divide-y divide-border">
+                {p.comments
+                  .filter((c) => showAll || !c.answered)
+                  .map((c) => (
+                    <li key={c.id} className="py-3 text-sm" data-comment={c.id}>
+                      <p className="flex flex-wrap items-center gap-2">
+                        <span className="font-semibold">{c.author ?? "Client"}</span>
+                        <span className="text-xs text-muted">{when(c.createdAt)}</span>
+                        {c.answered && <Badge tone="success">Répondu</Badge>}
+                      </p>
+                      <p className="mt-1 whitespace-pre-line">{c.text}</p>
+                      {manage && !c.answered && (
+                        <ActionForm
+                          action={replyCommentAction}
+                          hidden={{ postId: p.postId, network: p.network, commentId: c.id }}
+                          submit="Répondre"
+                          pending="Envoi…"
+                          reset
+                          className="mt-2 grid gap-2"
+                        >
+                          <label htmlFor={`m-${c.id}`} className="sr-only">
+                            Votre réponse à {c.author ?? "ce client"}
+                          </label>
+                          <textarea
+                            id={`m-${c.id}`}
+                            name="message"
+                            required
+                            maxLength={2200}
+                            className={area}
+                            placeholder={c.author ? `Merci @${c.author} …` : "Votre réponse…"}
+                          />
+                        </ActionForm>
+                      )}
+                    </li>
+                  ))}
+              </ul>
+              {p.permalink && (
+                <a
+                  href={p.permalink}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="mt-2 inline-flex min-h-11 items-center text-sm text-accent hover:underline lg:min-h-0"
+                >
+                  Voir sur {LABEL[p.network]}
+                </a>
+              )}
+            </Card>
+          ))}
+      </div>
+    </>
+  );
+}
+
+export async function InstagramCompare({ s, sp }: { s: Session; sp: SP }) {
+  const { est, filter } = await oneEstablishment(s, sp, "/instagram/comparer");
+  const meta = await getMetaStatus(s.ctx, est.id);
+  const names = await getCompetitors(s.ctx, est.id);
+  const b = names.length ? await getCompetitorBenchmark(s.ctx, est.id) : null;
+  const manage = hasPermission(s.ctx, "marketing.manage");
+  const rows = b ? [...(b.own ? [{ ...b.own, mine: true }] : []), ...b.others.map((o) => ({ ...o, mine: false }))] : [];
+  return (
+    <>
+      <PageHeader
+        eyebrow="Marketing · Instagram"
+        title="Comparer"
+        description={`Votre compte Instagram face à ${COMPETITORS_MAX} comptes professionnels publics au plus (restaurants voisins, concurrents, modèles) : abonnés, rythme de publication, réactions. Lecture seule, chiffres donnés par Instagram.`}
+        actions={filter}
+      />
+      <NotLinked network="instagram" state={meta.state} />
+      {b?.error && (
+        <div className="mb-4">
+          <Alert tone="warning" title={b.error} />
+        </div>
+      )}
+      {b && b.findings.length > 0 && (
+        <Card className="mb-4" data-compare-findings>
+          <CardTitle>Ce qu&apos;on remarque</CardTitle>
+          <ul className="list-disc space-y-1 pl-5 text-sm">
+            {b.findings.map((f) => (
+              <li key={f}>{f}</li>
+            ))}
+          </ul>
+        </Card>
+      )}
+      {rows.length > 0 && (
+        <Card className="mb-4" data-compare-table>
+          <div className="overflow-x-auto" role="region" aria-label="Comptes comparés" tabIndex={0}>
+            <table className={tableClass}>
+              <thead>
+                <tr>
+                  <th>Compte</th>
+                  <th className="text-right">Abonnés</th>
+                  <th className="text-right">Publications / semaine</th>
+                  <th className="text-right">J&apos;aime moyens</th>
+                  <th className="text-right">Commentaires moyens</th>
+                  <th className="text-right">Réactions / 1 000 abonnés</th>
+                </tr>
+              </thead>
+              <tbody>
+                {rows.map((r) =>
+                  "error" in r ? (
+                    <tr key={r.username}>
+                      <td>@{r.username}</td>
+                      <td colSpan={5} className="text-sm text-muted">
+                        {r.error}
+                      </td>
+                    </tr>
+                  ) : (
+                    <tr key={r.username} className={r.mine ? "font-semibold" : undefined}>
+                      <td>
+                        @{r.username}
+                        {r.mine ? " (vous)" : ""}
+                      </td>
+                      <td className="num text-right">{fmt(r.followers)}</td>
+                      <td className="num text-right">{r.perWeek ?? dash}</td>
+                      <td className="num text-right">{fmt(r.avgLikes)}</td>
+                      <td className="num text-right">{fmt(r.avgComments)}</td>
+                      <td className="num text-right">{fmt(r.engagementPerThousand)}</td>
+                    </tr>
+                  ),
+                )}
+              </tbody>
+            </table>
+          </div>
+          <p className="mt-2 text-xs text-muted">
+            Moyennes sur les 12 dernières publications de chaque compte. « — » : Instagram ne donne pas ce chiffre.
+          </p>
+        </Card>
+      )}
+      <Card data-compare-form>
+        <CardTitle hint={`${COMPETITORS_MAX} au plus`}>Comptes à comparer</CardTitle>
+        {manage ? (
+          <ActionForm
+            action={saveCompetitorsAction}
+            hidden={{ establishmentId: est.id }}
+            submit="Enregistrer"
+            className="grid gap-2"
+          >
+            <Label htmlFor="competitors">Noms de comptes Instagram, séparés par des virgules</Label>
+            <textarea
+              id="competitors"
+              name="competitors"
+              defaultValue={names.map((n) => `@${n}`).join(", ")}
+              className={area}
+              placeholder="@bistrot_voisin, @brasserie_du_coin"
+            />
+            <p className="text-xs text-muted">
+              Seuls les comptes professionnels (entreprise ou créateur) publics se comparent : Instagram ne montre rien
+              d&apos;un compte personnel ou privé.
+            </p>
+          </ActionForm>
+        ) : (
+          <p className="text-sm">{names.length ? names.map((n) => `@${n}`).join(", ") : "Aucun compte choisi."}</p>
+        )}
+      </Card>
+    </>
+  );
+}

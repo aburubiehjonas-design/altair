@@ -1,0 +1,159 @@
+import { describe, expect, it } from "vitest";
+import { accountStats, adaptCaption, compareAccounts, parseUsernames } from "@/lib/social/engagement";
+import { META_SCOPES, discoverAccount, listComments, replyToComment, type MetaFetcher } from "@/lib/social/meta";
+
+const conn = { token: "t", pageId: "100200300", igUserId: "17841400000000001" };
+const reply =
+  (body: unknown, status = 200): MetaFetcher =>
+  async () => ({
+    status,
+    text: async () => JSON.stringify(body),
+  });
+
+describe("adaptCaption", () => {
+  it("remplace le nom, le quartier et le mot-dièse exact, rien d'autre", () => {
+    expect(
+      adaptCaption(
+        "Le Soleil vous attend à Paris 11e ! #LeSoleil #paris11 Soleil d'hiver",
+        { name: "Le Soleil", place: "Paris 11e" },
+        { name: "La Lune", place: "Paris 3e" },
+      ),
+    ).toBe("La Lune vous attend à Paris 3e ! #LaLune #paris11 Soleil d'hiver");
+    // Même quartier ou quartier inconnu : inchangé.
+    expect(adaptCaption("À Paris 11e", { name: "A", place: "Paris 11e" }, { name: "B", place: null })).toBe(
+      "À Paris 11e",
+    );
+  });
+});
+
+describe("accountStats / compareAccounts", () => {
+  const acc = (username: string, followers: number | null, step: number, likes: number) => ({
+    username,
+    followers,
+    posts: 10,
+    media: Array.from({ length: 5 }, (_, i) => ({
+      at: new Date(Date.UTC(2026, 11, 20) - i * step * 86_400_000).toISOString(),
+      likes,
+      comments: 2,
+    })),
+  });
+  it("moyennes entières, rythme au dixième, réactions pour 1 000 abonnés", () => {
+    expect(accountStats(acc("moi", 1000, 7, 30))).toMatchObject({
+      avgLikes: 30,
+      avgComments: 2,
+      perWeek: "1,0",
+      engagementPerThousand: 32,
+    });
+    expect(accountStats(acc("vite", 500, 2, 40)).perWeek).toBe("3,5");
+    expect(accountStats({ username: "vide", followers: null, posts: null, media: [] })).toMatchObject({
+      avgLikes: null,
+      perWeek: null,
+      engagementPerThousand: null,
+    });
+  });
+  it("phrases : abonnés, rythme, réactions", () => {
+    const me = accountStats(acc("moi", 1000, 7, 30));
+    const f = compareAccounts(me, [accountStats(acc("vite", 2000, 2, 200)), accountStats(acc("lent", 300, 14, 5))]);
+    expect(f[0]).toBe("1 compte a plus d'abonnés que vous.");
+    expect(f[1]).toMatch(/^@vite publie plus souvent que vous \(3,5 par semaine contre 1,0\)/);
+    expect(f[2]).toMatch(/^@vite fait réagir davantage \(101 interactions/);
+  });
+  it("noms de comptes : @, lien, majuscules, doublons, le sien, invalides", () => {
+    expect(parseUsernames("@A_b, https://instagram.com/c.d/ a_b moi  x!y", "moi")).toEqual({
+      ok: ["a_b", "c.d"],
+      bad: ["x!y"],
+    });
+  });
+});
+
+describe("Meta : commentaires et Business Discovery", () => {
+  it("autorisations demandées", () => {
+    expect(META_SCOPES).toContain("instagram_manage_comments");
+    expect(META_SCOPES).toContain("pages_manage_engagement");
+  });
+  it("commentaires Instagram et Facebook lus, réponse de la page repérée, lignes invalides ignorées", async () => {
+    const ig = await listComments(
+      conn,
+      "instagram",
+      "1790001",
+      "Mon_Resto",
+      reply({
+        data: [
+          {
+            id: "1781",
+            text: "Top",
+            username: "ana",
+            timestamp: "2026-12-19T10:00:00+0000",
+            replies: { data: [{ username: "mon_resto" }] },
+          },
+          { id: "1782", text: "", username: "bob", timestamp: "2026-12-19T10:00:00+0000" },
+          { id: "x", text: "pirate", timestamp: "2026-12-19T10:00:00+0000" },
+        ],
+      }),
+    );
+    expect(ig).toEqual([
+      {
+        id: "1781",
+        network: "instagram",
+        author: "ana",
+        text: "Top",
+        createdAt: "2026-12-19T10:00:00+0000",
+        answered: true,
+      },
+    ]);
+    const fb = await listComments(
+      conn,
+      "facebook",
+      "100200300_5",
+      null,
+      reply({
+        data: [
+          {
+            id: "5_1",
+            message: "Bravo",
+            from: { name: "Léa" },
+            created_time: "2026-12-19T10:00:00+0000",
+            comments: { data: [{ from: { id: "999" } }] },
+          },
+        ],
+      }),
+    );
+    expect(fb[0]).toMatchObject({ author: "Léa", answered: false });
+    await expect(listComments(conn, "instagram", "../me", null, reply({}))).rejects.toThrow(/inconnue/);
+  });
+  it("réponse : chemin selon le réseau", async () => {
+    const seen: string[] = [];
+    const f: MetaFetcher = async (url, init) => {
+      seen.push(`${init.method} ${new URL(url).pathname} ${init.body}`);
+      return { status: 200, text: async () => JSON.stringify({ id: "17812" }) };
+    };
+    expect(await replyToComment(conn, "instagram", "1781", "Merci !", f)).toBe("17812");
+    await replyToComment(conn, "facebook", "5_1", "Merci", f);
+    expect(seen).toEqual(["POST /v25.0/1781/replies message=Merci+%21", "POST /v25.0/5_1/comments message=Merci"]);
+  });
+  it("Business Discovery : chiffres, nom invalide, compte non professionnel", async () => {
+    const a = await discoverAccount(
+      conn,
+      "@Voisin",
+      reply({
+        business_discovery: {
+          username: "voisin",
+          followers_count: 800,
+          media_count: 50,
+          media: { data: [{ timestamp: "2026-12-18T10:00:00+0000", like_count: 12, comments_count: 1 }] },
+        },
+      }),
+    );
+    expect(a).toEqual({
+      username: "voisin",
+      followers: 800,
+      posts: 50,
+      media: [{ at: "2026-12-18T10:00:00+0000", likes: 12, comments: 1 }],
+    });
+    await expect(discoverAccount(conn, "a b", reply({}))).rejects.toThrow(/invalide/);
+    await expect(
+      discoverAccount(conn, "perso", reply({ error: { code: 110, message: "Invalid user id" } }, 400)),
+    ).rejects.toThrow(/non professionnel/);
+    await expect(discoverAccount({ ...conn, igUserId: null }, "x", reply({}))).rejects.toThrow(/Aucun compte/);
+  });
+});

@@ -19,6 +19,8 @@ import { todayParis } from "@/lib/web/scope";
 import { ActionForm } from "@/components/ui/action-form";
 import { Alert, Badge, Card, CardTitle, Input, Label, PageHeader } from "@/components/ui/primitives";
 import { approvePostAction, cancelPostAction, retryPostAction, updatePostAction } from "../actions";
+import { copyPostAction } from "../engagement-actions";
+import { copyTargets } from "@/lib/services/marketing/social-engagement";
 import { ImageRenderer } from "../image-renderer";
 
 export const metadata: Metadata = { title: "Publication" };
@@ -47,6 +49,9 @@ export default async function PostPage({ params }: { params: Promise<{ id: strin
   const pending =
     editable && !p.hasImage ? (await postsNeedingImage(s.ctx, [p.establishmentId])).filter((x) => x.id === p.id) : [];
   const today = todayParis();
+  // Recopier (v0.699) : publication photo, vers les autres établissements accessibles.
+  const copyable = manage && p.status !== "annule" && p.kind !== "reel" && !p.visualId && p.mediaIds.length > 0;
+  const targets = copyable ? await copyTargets(s.ctx, p.establishmentId) : [];
   return (
     <>
       <PageHeader
@@ -194,6 +199,24 @@ export default async function PostPage({ params }: { params: Promise<{ id: strin
           )}
         </Card>
       </div>
+      {targets.length > 0 && (
+        <Card className="mt-4" data-copy-post>
+          <CardTitle hint="une copie à valider par établissement">Recopier vers d&apos;autres établissements</CardTitle>
+          <ActionForm action={copyPostAction} hidden={{ postId: p.id }} submit="Recopier" pending="Copie…">
+            <fieldset className="grid gap-2">
+              <legend className="mb-1.5 text-sm text-muted">
+                Le nom et le quartier sont remplacés par ceux de chaque établissement. Photos partagées seulement.
+              </legend>
+              {targets.map((t) => (
+                <label key={t.id} className="flex min-h-11 items-center gap-3 text-sm lg:min-h-0">
+                  <input type="checkbox" name="establishmentId" value={t.id} className="h-5 w-5 shrink-0" />
+                  {t.name}
+                </label>
+              ))}
+            </fieldset>
+          </ActionForm>
+        </Card>
+      )}
     </>
   );
 }

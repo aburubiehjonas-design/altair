@@ -1,0 +1,130 @@
+/**
+ * Réseaux sociaux, lot 4 du Marketing complet (v0.699) : règles pures, sans base de données ni appel à Meta.
+ * - `adaptCaption` : texte d'une publication recopiée vers un autre établissement (nom et quartier remplacés).
+ * - `accountStats` / `compareAccounts` : comparaison de comptes Instagram publics (Business Discovery), en entiers.
+ */
+import type { DiscoveredAccount } from "@/lib/social/meta";
+
+const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+/** Mot entier, casse ignorée (lettres accentuées comprises). */
+function wordRe(s: string) {
+  return new RegExp(`(^|[^\\p{L}\\p{N}])${escape(s)}(?=$|[^\\p{L}\\p{N}])`, "giu");
+}
+
+export type Place = { name: string; place: string | null };
+
+/**
+ * Texte recopié : le nom de l'établissement d'origine devient celui de la cible, son quartier ou sa ville devient
+ * celui de la cible (quand les deux sont connus et différents), y compris dans un mot-dièse simple (#Paris11 n'est
+ * pas touché : seul « #NomExact » l'est). Rien d'autre n'est modifié : le texte reste à valider par la cible.
+ */
+export function adaptCaption(caption: string, from: Place, to: Place): string {
+  let out = caption;
+  const swap = (a: string | null, b: string | null) => {
+    if (!a || !b || a.trim().toLowerCase() === b.trim().toLowerCase()) return;
+    out = out.replace(wordRe(a.trim()), (_m, pre: string) => `${pre}${b.trim()}`);
+    const tagA = `#${a.replace(/[^\p{L}\p{N}]/gu, "")}`,
+      tagB = `#${b.replace(/[^\p{L}\p{N}]/gu, "")}`;
+    if (tagA.length > 1 && tagB.length > 1) out = out.replace(wordRe(tagA), (_m, pre: string) => `${pre}${tagB}`);
+  };
+  swap(from.name, to.name);
+  swap(from.place, to.place);
+  return out;
+}
+
+export type AccountStats = {
+  username: string;
+  followers: number | null;
+  posts: number | null;
+  /** Moyennes arrondies sur les dernières publications (null sans publication lue). */
+  avgLikes: number | null;
+  avgComments: number | null;
+  /** Publications par semaine sur la période couverte par les dernières publications, au dixième (texte « 2,5 »). */
+  perWeek: string | null;
+  /** Interactions moyennes pour 1 000 abonnés (entier), null sans abonnés connus. */
+  engagementPerThousand: number | null;
+  lastPostAt: string | null;
+};
+
+const avg = (xs: number[]) => (xs.length ? Math.round(xs.reduce((a, b) => a + b, 0) / xs.length) : null);
+
+export function accountStats(a: DiscoveredAccount): AccountStats {
+  const likes = a.media.map((m) => m.likes).filter((v): v is number => v !== null);
+  const comments = a.media.map((m) => m.comments).filter((v): v is number => v !== null);
+  const avgLikes = avg(likes),
+    avgComments = avg(comments);
+  const times = a.media
+    .map((m) => Date.parse(m.at))
+    .filter(Number.isFinite)
+    .sort((x, y) => y - x);
+  let perWeek: string | null = null;
+  if (times.length >= 2) {
+    const days = Math.max(1, Math.round((times[0]! - times.at(-1)!) / 86_400_000));
+    // Dixièmes en entiers : (n - 1) intervalles sur `days` jours, ramenés à 7 jours.
+    const tenths = Math.round(((times.length - 1) * 70) / days);
+    perWeek = `${Math.floor(tenths / 10)},${tenths % 10}`;
+  }
+  const inter = avgLikes === null && avgComments === null ? null : (avgLikes ?? 0) + (avgComments ?? 0);
+  return {
+    username: a.username,
+    followers: a.followers,
+    posts: a.posts,
+    avgLikes,
+    avgComments,
+    perWeek,
+    engagementPerThousand: inter !== null && a.followers ? Math.round((inter * 1000) / a.followers) : null,
+    lastPostAt: times.length ? new Date(times[0]!).toISOString() : null,
+  };
+}
+
+/**
+ * Ce que montre la comparaison, en phrases simples : où le compte de l'établissement se place face aux autres
+ * (abonnés, rythme de publication, interactions pour 1 000 abonnés). Aucune phrase quand une donnée manque.
+ */
+export function compareAccounts(own: AccountStats, others: AccountStats[]): string[] {
+  const out: string[] = [];
+  const known = others.filter((o) => o.followers !== null);
+  if (own.followers !== null && known.length) {
+    const ahead = known.filter((o) => o.followers! > own.followers!).length;
+    out.push(
+      ahead === 0
+        ? "Vous avez le plus d'abonnés des comptes comparés."
+        : `${ahead} compte${ahead > 1 ? "s ont" : " a"} plus d'abonnés que vous.`,
+    );
+  }
+  const tenths = (s: string | null) => (s === null ? null : Number(s.replace(",", "")));
+  const mine = tenths(own.perWeek);
+  const faster = others.filter((o) => mine !== null && tenths(o.perWeek) !== null && tenths(o.perWeek)! > mine);
+  if (mine !== null && faster.length)
+    out.push(
+      `${faster.map((o) => `@${o.username}`).join(", ")} publie${faster.length > 1 ? "nt" : ""} plus souvent que vous (${faster[0]!.perWeek} par semaine contre ${own.perWeek}).`,
+    );
+  const best = others
+    .filter((o) => o.engagementPerThousand !== null)
+    .sort((a, b) => b.engagementPerThousand! - a.engagementPerThousand!)[0];
+  if (best && own.engagementPerThousand !== null && best.engagementPerThousand! > own.engagementPerThousand)
+    out.push(
+      `@${best.username} fait réagir davantage (${best.engagementPerThousand} interactions pour 1 000 abonnés, vous ${own.engagementPerThousand}) : regardez ses dernières publications.`,
+    );
+  return out;
+}
+
+/** Noms de comptes saisis (séparés par virgules, espaces ou retours) : sans @, minuscules, uniques, 5 au plus. */
+export function parseUsernames(raw: string, own: string | null): { ok: string[]; bad: string[] } {
+  const ok: string[] = [],
+    bad: string[] = [];
+  for (const t of raw.split(/[\s,;]+/)) {
+    const u = t
+      .trim()
+      .replace(/^https?:\/\/(www\.)?instagram\.com\//i, "")
+      .replace(/^@/, "")
+      .replace(/\/.*$/, "")
+      .toLowerCase();
+    if (!u) continue;
+    if (!/^[a-z0-9._]{1,30}$/.test(u)) bad.push(t.trim());
+    else if (u !== own?.toLowerCase() && !ok.includes(u)) ok.push(u);
+  }
+  return { ok, bad };
+}
+export const COMPETITORS_MAX = 5;
