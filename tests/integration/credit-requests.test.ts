@@ -189,36 +189,47 @@ describe("Demande d'avoir depuis une réception", () => {
         },
       ],
     });
+    // Audit Achats du 20/12/2026 (AV-01) : 6,60 € reçus sur 7,50 € demandés = avoir partiel, la demande reste ouverte.
     const after = (await getCreditRequest(A.ctx, id))!;
-    expect([after.req.status, after.req.creditedHt, after.gap?.toFixed(), after.creditNote?.number]).toEqual([
-      "accepted",
+    expect([after.req.status, after.req.creditedHt, after.remainingHt.toFixed(), after.creditNote?.number]).toEqual([
+      "partial",
       "6.6000",
-      "-0.90",
+      "0.90",
       "AV-1",
     ]);
+    expect(pendingTotal(await listCreditRequests(A.ctx, [est], { status: "ouvertes" })).toFixed()).toBe("0.90");
     expect(await level(lait)).toBe("22"); // l'avoir d'une livraison réceptionnée ne recompte pas le stock
-    await expect(
-      createInvoice(A.ctx, {
-        establishmentId: est,
-        supplierId: sup,
-        kind: "credit_note",
-        invoiceNumber: "AV-2",
-        invoiceDate: "2026-11-25",
-        creditRequestId: id,
-        lines: [
-          {
-            label: "Lait entier",
-            category: "food",
-            quantity: "1",
-            unit: "L",
-            unitPriceHt: "1",
-            vatRate: "5,5",
-            trackPrice: false,
-          },
-        ],
-      }),
-    ).rejects.toThrow(/soldée/);
+    // Avoir complémentaire : la demande est soldée seulement maintenant.
+    const cn2 = await createInvoice(A.ctx, {
+      establishmentId: est,
+      supplierId: sup,
+      kind: "credit_note",
+      invoiceNumber: "AV-2",
+      invoiceDate: "2026-11-26",
+      creditRequestId: id,
+      lines: [
+        {
+          label: "Lait entier",
+          category: "food",
+          quantity: "18",
+          unit: "L",
+          unitPriceHt: "0.05",
+          vatRate: "5,5",
+          trackPrice: false,
+        },
+      ],
+    });
+    const done = (await getCreditRequest(A.ctx, id))!;
+    expect([done.req.status, done.req.creditedHt, done.remainingHt.toFixed(), done.receipts.length]).toEqual([
+      "accepted",
+      "7.5000",
+      "0.00",
+      2,
+    ]);
+    // Annuler un des deux avoirs rouvre la demande en partiel, jamais en « reçu ».
     await cancelInvoice(A.ctx, { id: cn.id, reason: "Erreur de saisie" });
+    expect((await getCreditRequest(A.ctx, id))!.req.status).toBe("partial");
+    await cancelInvoice(A.ctx, { id: cn2.id, reason: "Erreur de saisie" });
     expect((await getCreditRequest(A.ctx, id))!.req.status).toBe("sent");
     expect(pendingTotal(await listCreditRequests(A.ctx, [est], { status: "ouvertes" })).toFixed()).toBe("7.50");
   });

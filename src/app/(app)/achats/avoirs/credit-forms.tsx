@@ -4,7 +4,15 @@ import { useActionState, useMemo, useState } from "react";
 import { useChanged } from "@/lib/react/use-changed";
 import { useRevokeDropped } from "@/lib/react/use-object-urls";
 import { Plus, Trash2 } from "lucide-react";
-import { addCreditPhotoAction, closeCreditRequestAction, createCreditRequestAction, type CreditState } from "./actions";
+import {
+  addCreditPhotoAction,
+  cancelCreditReceiptAction,
+  closeCreditRequestAction,
+  createCreditRequestAction,
+  recordCreditReceiptAction,
+  waiveCreditRemainderAction,
+  type CreditState,
+} from "./actions";
 import { shrinkPhoto } from "@/lib/web/shrink-photo";
 import { Alert, Button, Input, Label, Select } from "@/components/ui/primitives";
 import { Stepper } from "@/components/ui/stepper";
@@ -431,7 +439,7 @@ export function CreditRequestForm({
   );
 }
 
-export function CloseCreditForm({ id }: { id: string }) {
+export function CloseCreditForm({ id, partial = false }: { id: string; partial?: boolean }) {
   const [s, a, p] = useActionState(closeCreditRequestAction, idle);
   const aSubmit = useKeptSubmit(s, a);
   const [mode, setMode] = useState<"refused" | "cancelled" | null>(null);
@@ -439,11 +447,13 @@ export function CloseCreditForm({ id }: { id: string }) {
     return (
       <div className="flex flex-wrap gap-2">
         <Button type="button" variant="ghost" size="sm" onClick={() => setMode("refused")}>
-          Le fournisseur refuse
+          {partial ? "Le fournisseur refuse le reste" : "Le fournisseur refuse"}
         </Button>
-        <Button type="button" variant="ghost" size="sm" onClick={() => setMode("cancelled")}>
-          Annuler la demande
-        </Button>
+        {!partial && (
+          <Button type="button" variant="ghost" size="sm" onClick={() => setMode("cancelled")}>
+            Annuler la demande
+          </Button>
+        )}
       </div>
     );
   return (
@@ -527,6 +537,116 @@ export function CreditPhotoForm({ id }: { id: string }) {
       <div aria-live="polite">
         {s.message && <Alert tone={s.status === "success" ? "success" : "danger"} title={s.message} />}
       </div>
+    </form>
+  );
+}
+
+const parisToday = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(new Date());
+
+/**
+ * Noter un avoir reçu du fournisseur (audit Achats du 20/12/2026, AV-01) : numéro, date, montant HT. Le reste à récupérer est
+ * proposé par défaut ; un montant plus petit laisse la demande ouverte (« Avoir partiel reçu »).
+ */
+export function CreditReceiptForm({ id, remaining, minDate }: { id: string; remaining: string; minDate: string }) {
+  const [s, a, p] = useActionState(recordCreditReceiptAction, idle);
+  const aSubmit = useKeptSubmit(s, a);
+  return (
+    <form action={a} onSubmit={aSubmit} className="grid grid-cols-2 gap-2" data-credit-receipt>
+      <input type="hidden" name="id" value={id} />
+      <div className="col-span-2">
+        <Label htmlFor={`cr-n-${id}`}>N° de l&apos;avoir</Label>
+        <Input id={`cr-n-${id}`} name="number" required maxLength={60} className="h-10" autoComplete="off" />
+      </div>
+      <div>
+        <Label htmlFor={`cr-d-${id}`}>Date</Label>
+        <Input
+          id={`cr-d-${id}`}
+          name="date"
+          type="date"
+          required
+          min={minDate}
+          max={parisToday()}
+          defaultValue={parisToday()}
+          className="h-10"
+        />
+      </div>
+      <div>
+        <Label htmlFor={`cr-a-${id}`}>Montant HT</Label>
+        <Input
+          id={`cr-a-${id}`}
+          name="amount"
+          inputMode="decimal"
+          required
+          defaultValue={fr(remaining)}
+          className="num h-10 text-right"
+        />
+      </div>
+      <Button type="submit" size="sm" disabled={p} className="col-span-2 h-10">
+        Noter l&apos;avoir
+      </Button>
+      {s.message && (
+        <p className={`col-span-2 text-xs ${s.status === "error" ? "text-danger" : "text-success"}`} role="status">
+          {s.message}
+        </p>
+      )}
+    </form>
+  );
+}
+
+/** Retirer un avoir noté par erreur (motif obligatoire, l'avoir reste visible barré dans l'historique). */
+export function CancelReceiptForm({ receiptId }: { receiptId: string }) {
+  const [s, a, p] = useActionState(cancelCreditReceiptAction, idle);
+  const aSubmit = useKeptSubmit(s, a);
+  const [open, setOpen] = useState(false);
+  if (!open)
+    return (
+      <button type="button" className="text-xs text-muted hover:text-danger" onClick={() => setOpen(true)}>
+        Retirer
+      </button>
+    );
+  return (
+    <form action={a} onSubmit={aSubmit} className="flex flex-wrap items-center gap-2">
+      <input type="hidden" name="receiptId" value={receiptId} />
+      <Input name="reason" aria-label="Motif" placeholder="Motif" required minLength={3} className="h-8 w-44 text-xs" />
+      <Button type="submit" variant="secondary" size="sm" disabled={p}>
+        Retirer
+      </Button>
+      {s.status === "error" && <span className="text-xs text-danger">{s.message}</span>}
+    </form>
+  );
+}
+
+/** Accepter l'avoir partiel comme solde : décision d'un responsable, avec un motif. */
+export function WaiveRemainderForm({ id, remaining }: { id: string; remaining: string }) {
+  const [s, a, p] = useActionState(waiveCreditRemainderAction, idle);
+  const aSubmit = useKeptSubmit(s, a);
+  const [open, setOpen] = useState(false);
+  if (!open)
+    return (
+      <Button type="button" variant="ghost" size="sm" onClick={() => setOpen(true)}>
+        Solder sans le reste ({remaining})
+      </Button>
+    );
+  return (
+    <form action={a} onSubmit={aSubmit} className="flex flex-wrap items-center gap-2">
+      <input type="hidden" name="id" value={id} />
+      <Input
+        name="reason"
+        aria-label="Pourquoi le reste n'est plus réclamé"
+        placeholder="Pourquoi le reste n'est plus réclamé"
+        required
+        minLength={3}
+        className="h-9 w-64 text-sm"
+      />
+      <Button type="submit" variant="secondary" size="sm" disabled={p}>
+        Solder la demande
+      </Button>
+      <Button type="button" variant="ghost" size="sm" onClick={() => setOpen(false)}>
+        Retour
+      </Button>
+      {s.message && (
+        <span className={`text-xs ${s.status === "error" ? "text-danger" : "text-success"}`}>{s.message}</span>
+      )}
     </form>
   );
 }
