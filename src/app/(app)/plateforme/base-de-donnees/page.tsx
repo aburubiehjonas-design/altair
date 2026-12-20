@@ -4,16 +4,18 @@ import { requirePage } from "@/lib/auth/session";
 import { isPlatformAdmin } from "@/lib/services/platform/platform";
 import { dbOverview } from "@/lib/services/platform/db-explorer";
 import { DB_DOMAINS, domainLabel } from "@/lib/platform/db-catalog";
-import { Badge, Card, CardTitle, Input, PageHeader, Select, buttonClass, tableClass } from "@/components/ui/primitives";
-import { PlatformTabs } from "../tabs";
+import { Badge, Card, CardTitle, Input, Select, buttonClass, tableClass } from "@/components/ui/primitives";
 import { READ_ONLY_NOTE, bytes, num } from "./format";
 import { pluriel } from "@/lib/format/pluriel";
+import { Pager } from "@/components/ui/pager";
 import { platformMetadata } from "@/app/(app)/plateforme/metadata";
 
 export const generateMetadata = platformMetadata("Administration ALTAIR · Base de données");
 export const dynamic = "force-dynamic";
 
-type Sp = { domaine?: string; perso?: string; q?: string; tri?: string };
+type Sp = { domaine?: string; perso?: string; q?: string; tri?: string; page?: string };
+
+const TABLES_PER_PAGE = 50;
 
 /**
  * Admin ALTAIR › Base de données (lot 4 du chantier Base de données, v0.491) : vue d'ensemble, carte des domaines et liste
@@ -34,11 +36,20 @@ export default async function DatabasePage({ searchParams }: { searchParams: Pro
     .sort((a, b) =>
       tri === "nom" ? a.name.localeCompare(b.name) : tri === "lignes" ? b.rows - a.rows : b.bytes - a.bytes,
     );
+  // Plus de 250 tables : 50 par page (refonte v0.660), les filtres sont gardés d'une page à l'autre.
+  const pages = Math.max(1, Math.ceil(list.length / TABLES_PER_PAGE));
+  const page = Math.min(pages, Math.max(1, Number.parseInt(sp.page ?? "1", 10) || 1));
+  const shown = list.slice((page - 1) * TABLES_PER_PAGE, page * TABLES_PER_PAGE);
+  const pageHref = (n: number) => {
+    const u = new URLSearchParams();
+    for (const k of ["domaine", "perso", "q", "tri"] as const) if (sp[k]) u.set(k, sp[k]!);
+    if (n > 1) u.set("page", String(n));
+    const str = u.toString();
+    return `/plateforme/base-de-donnees${str ? `?${str}` : ""}#tables`;
+  };
 
   return (
     <>
-      <PageHeader title="Administration ALTAIR" />
-      <PlatformTabs active="bdd" />
       <p className="mb-4 text-sm text-muted" data-readonly-note>
         {READ_ONLY_NOTE}
       </p>
@@ -134,7 +145,10 @@ export default async function DatabasePage({ searchParams }: { searchParams: Pro
             <button className={buttonClass("secondary", "sm")} type="submit">
               Filtrer
             </button>
-            <span className="ml-auto text-meta text-muted">{pluriel(num(list.length), "table")}</span>
+            <span className="ml-auto text-meta text-muted">
+              {pluriel(num(list.length), "table")}
+              {pages > 1 ? ` · page ${page} sur ${pages}` : ""}
+            </span>
           </form>
           <div className="overflow-x-auto">
             <table className={tableClass}>
@@ -160,7 +174,7 @@ export default async function DatabasePage({ searchParams }: { searchParams: Pro
                 </tr>
               </thead>
               <tbody>
-                {list.map((t) => (
+                {shown.map((t) => (
                   <tr key={t.name}>
                     <td>
                       <Link
@@ -203,6 +217,7 @@ export default async function DatabasePage({ searchParams }: { searchParams: Pro
               </tbody>
             </table>
           </div>
+          <Pager page={page} pages={pages} href={pageHref} label="Pages des tables" className="mt-4" />
         </Card>
       </div>
     </>

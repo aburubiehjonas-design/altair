@@ -4,8 +4,8 @@ import { requirePage } from "@/lib/auth/session";
 import { isPlatformAdmin } from "@/lib/services/platform/platform";
 import { loadCodeMap, repoUrl, type CodeMeasures } from "@/lib/platform/code-map";
 import { QUALITY_AXES, QUALITY_EVALUATIONS, QUALITY_NEXT, qualityScore } from "@/lib/platform/quality";
-import { Alert, Badge, Card, CardTitle, PageHeader, tableClass } from "@/components/ui/primitives";
-import { PlatformTabs, dateTimeFr } from "../tabs";
+import { Alert, Badge, Card, CardTitle, tableClass } from "@/components/ui/primitives";
+import { dateTimeFr } from "../tabs";
 import { platformMetadata } from "@/app/(app)/plateforme/metadata";
 
 export const generateMetadata = platformMetadata("Administration ALTAIR · Développeurs");
@@ -55,8 +55,6 @@ export default async function PlatformDevelopersPage() {
 
   return (
     <>
-      <PageHeader title="Administration ALTAIR" />
-      <PlatformTabs active="developpeurs" />
       <div className="grid gap-6" data-developers>
         <Card>
           <CardTitle hint="Les documents à lire, dans l'ordre, avant de toucher au code.">Par où commencer</CardTitle>

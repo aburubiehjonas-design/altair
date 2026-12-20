@@ -4,8 +4,8 @@ import { requirePage } from "@/lib/auth/session";
 import { isPlatformAdmin } from "@/lib/services/platform/platform";
 import { RLS_EXEMPT, dbHealth, dbViews } from "@/lib/services/platform/db-explorer";
 import { dbGuardOverview } from "@/lib/services/platform/db-guard";
-import { Card, CardTitle, PageHeader, tableClass } from "@/components/ui/primitives";
-import { PlatformTabs, dateTimeFr } from "../../tabs";
+import { Card, CardTitle, tableClass } from "@/components/ui/primitives";
+import { dateTimeFr } from "../../tabs";
 import { READ_ONLY_NOTE, bytes, num } from "../format";
 import { platformMetadata } from "@/app/(app)/plateforme/metadata";
 
@@ -29,8 +29,6 @@ export default async function DatabaseHealthPage() {
   const ok = h.rules.filter((r) => r.tone === "ok").length;
   return (
     <>
-      <PageHeader title="Administration ALTAIR" />
-      <PlatformTabs active="bdd-sante" />
       <p className="mb-4 text-sm text-muted">{READ_ONLY_NOTE}</p>
       <div className="grid gap-6" data-db-health>
         <Card>

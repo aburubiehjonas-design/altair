@@ -11,8 +11,7 @@ import {
   formatMeasure,
   runCube,
 } from "@/lib/services/platform/db-cube";
-import { Card, CardTitle, EmptyState, PageHeader, Select, buttonClass, tableClass } from "@/components/ui/primitives";
-import { PlatformTabs } from "../../tabs";
+import { Card, CardTitle, EmptyState, Select, buttonClass, tableClass } from "@/components/ui/primitives";
 import { READ_ONLY_NOTE } from "../format";
 import { platformMetadata } from "@/app/(app)/plateforme/metadata";
 
@@ -49,8 +48,6 @@ export default async function DatabaseCubePage({ searchParams }: { searchParams:
 
   return (
     <>
-      <PageHeader title="Administration ALTAIR" />
-      <PlatformTabs active="bdd-cube" />
       <p className="mb-4 text-sm text-muted">{READ_ONLY_NOTE}</p>
       <div className="grid gap-6" data-db-cube>
         <Card>
