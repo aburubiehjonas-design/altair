@@ -37,9 +37,13 @@ ENV NODE_ENV=production ALTAIR_ENV=production NEXT_TELEMETRY_DISABLED=1 PORT=300
 # (Dependabot, une fois par mois). `apt-get upgrade` applique en plus les correctifs du système de l'image de base.
 ARG APT_SEMAINE=local
 # Lecture des bons de livraison sur le serveur (Tesseract, Poppler) et polices libres pour dessiner les images des réseaux sociaux (@napi-rs/canvas).
+# ALTAÏR PDF (v0.664, ADR-362) : qpdf (Apache-2.0) et Ghostscript (AGPL, programme séparé non modifié) en plus, langues
+# de lecture courantes en cuisine ; util-linux (prlimit) borne la mémoire et le temps de chaque traitement.
+# v0.665 : LibreOffice sans interface (MPL-2.0, accord de Jonas du 20/12/2026) pour Word, Excel, PowerPoint ↔ PDF.
 RUN echo "correctifs ${APT_SEMAINE}" && apt-get update \
  && apt-get -y upgrade \
- && apt-get install -y --no-install-recommends tesseract-ocr tesseract-ocr-fra tesseract-ocr-eng poppler-utils fonts-liberation fonts-dejavu-core \
+ && apt-get install -y --no-install-recommends tesseract-ocr tesseract-ocr-fra tesseract-ocr-eng tesseract-ocr-ita tesseract-ocr-spa tesseract-ocr-deu tesseract-ocr-por tesseract-ocr-ara poppler-utils qpdf ghostscript util-linux fonts-liberation fonts-dejavu-core \
+    libreoffice-writer-nogui libreoffice-calc-nogui libreoffice-impress-nogui libreoffice-draw-nogui \
  && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
 COPY --from=build --chown=node:node /app/.next/standalone ./

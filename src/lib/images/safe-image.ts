@@ -11,9 +11,13 @@ import type { PDFDocument, PDFImage } from "pdf-lib";
 export const MAX_IMAGE_PIXELS = 50_000_000;
 export const MAX_IMAGE_SIDE = 16_384;
 
-export type ImageHeader = { mime: "image/png" | "image/jpeg" | "image/webp"; width: number; height: number };
+export type ImageHeader = {
+  mime: "image/png" | "image/jpeg" | "image/webp" | "image/gif" | "image/bmp" | "image/avif";
+  width: number;
+  height: number;
+};
 
-/** Format et taille lus dans l'en-tête (PNG IHDR, JPEG SOFn, WebP VP8/VP8L/VP8X), sinon null. */
+/** Format et taille lus dans l'en-tête (PNG IHDR, JPEG SOFn, WebP VP8/VP8L/VP8X, GIF, BMP, AVIF ispe), sinon null. */
 export function readImageHeader(b: Uint8Array): ImageHeader | null {
   const u16be = (i: number) => (b[i]! << 8) | b[i + 1]!;
   const u32be = (i: number) => ((b[i]! << 24) >>> 0) + (b[i + 1]! << 16) + (b[i + 2]! << 8) + b[i + 3]!;
@@ -39,6 +43,24 @@ export function readImageHeader(b: Uint8Array): ImageHeader | null {
         height: (b[28]! | (b[29]! << 8)) & 0x3fff,
       };
     return null;
+  }
+  if (b.length >= 10 && (ascii(0, 6) === "GIF87a" || ascii(0, 6) === "GIF89a"))
+    return { mime: "image/gif", width: b[6]! | (b[7]! << 8), height: b[8]! | (b[9]! << 8) };
+  if (b.length >= 26 && ascii(0, 2) === "BM") {
+    const i32 = (i: number) => b[i]! | (b[i + 1]! << 8) | (b[i + 2]! << 16) | (b[i + 3]! << 24);
+    return { mime: "image/bmp", width: Math.abs(i32(18)), height: Math.abs(i32(22)) };
+  }
+  if (b.length >= 12 && ascii(4, 4) === "ftyp" && /avi[fs]/.test(ascii(8, Math.min(32, b.length - 8)))) {
+    // Plus grande taille annoncée par les boîtes « ispe » (image entière, vignettes, tuiles d'une grille).
+    let width = 0,
+      height = 0;
+    const end = Math.min(b.length - 16, 65_536);
+    for (let i = 4; i < end; i++)
+      if (b[i] === 0x69 && ascii(i, 4) === "ispe") {
+        width = Math.max(width, u32be(i + 8));
+        height = Math.max(height, u32be(i + 12));
+      }
+    return width && height ? { mime: "image/avif", width, height } : null;
   }
   if (b.length >= 4 && b[0] === 0xff && b[1] === 0xd8) {
     let i = 2;
@@ -68,7 +90,7 @@ export function safeToDecode(b: Uint8Array): boolean {
 
 export class UnsafeImageError extends Error {
   constructor() {
-    super("Image trop grande ou illisible : 50 millions de pixels au plus (PNG, JPEG ou WebP).");
+    super("Image trop grande ou illisible : 50 millions de pixels au plus (PNG, JPEG, WebP, GIF, BMP ou AVIF).");
   }
 }
 
