@@ -3,6 +3,8 @@
  * d'années d'expérience sur le terrain. Seules les mentions de marque (©, pages publiques, connexion, textes juridiques)
  * utilisent 2021 ; les vraies dates des données (versions, documents, contrats, comptabilité) ne changent pas.
  */
-export const ALTAIR_SINCE = 2021;
-export const ALTAIR_COPYRIGHT = `© ${ALTAIR_SINCE} ALTAIR`;
+import { BRAND } from "@/lib/brand";
+
+export const ALTAIR_SINCE = BRAND.since;
+export const ALTAIR_COPYRIGHT = `© ${ALTAIR_SINCE} ${BRAND.name}`;
 export const ALTAIR_ORIGIN = `Idée originale de Jonas, depuis ${ALTAIR_SINCE}, conçue au fil d'années d'expérience sur le terrain.`;
