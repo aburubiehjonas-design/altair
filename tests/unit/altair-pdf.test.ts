@@ -224,3 +224,96 @@ describe("format réel des fichiers (jamais l'extension)", () => {
     expect(frBytes(5 * 1024 * 1024)).toMatch(/Mo/);
   });
 });
+
+describe("résultats gardés 30 minutes, pour leur seul propriétaire", () => {
+  it("rangement, relecture, refus d'un autre utilisateur, jeton invalide, expiration", async () => {
+    const { mkdtemp, writeFile, rm, utimes, readdir } = await import("node:fs/promises");
+    const { tmpdir } = await import("node:os");
+    const { join } = await import("node:path");
+    const dir = await mkdtemp(join(tmpdir(), "pdf-resultats-"));
+    const before = process.env.ALTAIR_PDF_RESULTS_DIR;
+    process.env.ALTAIR_PDF_RESULTS_DIR = dir;
+    try {
+      const { storeResults, readResult } = await import("@/lib/pdf-engine/results");
+      const src = join(dir, "a.pdf");
+      await writeFile(src, "%PDF-1.7 essai");
+      const owner = { organizationId: "org-1", userId: "user-1" };
+      const { token, files } = await storeResults(owner, [
+        {
+          name: "a.pdf",
+          mime: "application/pdf",
+          path: src,
+          checks: [{ label: "Format réel", status: "ok", detail: "PDF" }],
+        },
+      ]);
+      expect(token).toMatch(/^[A-Za-z0-9_-]{32}$/);
+      expect(files[0]).toMatchObject({ name: "a.pdf", size: 14 });
+      expect(files[0]!.sha256).toHaveLength(64);
+      expect((await readResult(owner, token, 0))?.data.toString()).toBe("%PDF-1.7 essai");
+      expect(await readResult({ ...owner, userId: "user-2" }, token, 0)).toBeNull();
+      expect(await readResult({ ...owner, organizationId: "org-2" }, token, 0)).toBeNull();
+      expect(await readResult(owner, token, 1)).toBeNull();
+      expect(await readResult(owner, "../../etc/passwd", 0)).toBeNull();
+      expect(await readResult(owner, token, -1)).toBeNull();
+      // Un dossier de plus de 30 minutes est effacé au rangement suivant.
+      const old = new Date(Date.now() - 31 * 60 * 1000);
+      await utimes(join(dir, "altair-pdf-resultats", token), old, old);
+      await storeResults(owner, [{ name: "b.pdf", mime: "application/pdf", path: src, checks: [] }]);
+      expect((await readdir(join(dir, "altair-pdf-resultats"))).includes(token)).toBe(false);
+    } finally {
+      if (before === undefined) delete process.env.ALTAIR_PDF_RESULTS_DIR;
+      else process.env.ALTAIR_PDF_RESULTS_DIR = before;
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+});
+
+describe("entrée du moteur : refus avant tout traitement", () => {
+  it("outil inconnu, trop peu ou trop de fichiers, fichier vide ou de format inconnu", async () => {
+    const { runPdfTool } = await import("@/lib/pdf-engine/run");
+    const { prepareFile } = await import("@/lib/pdf-engine/prepare");
+    const { withWorkDir } = await import("@/lib/pdf-engine/exec");
+    const owner = { organizationId: "o", userId: "u" };
+    const pdf = { name: "a.pdf", bytes: new TextEncoder().encode("%PDF-1.7\n") };
+    await expect(runPdfTool(owner, "inexistant", [pdf], {})).rejects.toThrow(/inconnu/);
+    await expect(runPdfTool(owner, "fusionner", [pdf], {})).rejects.toThrow(/au moins 2/);
+    await expect(runPdfTool(owner, "analyser", [], {})).rejects.toThrow(/Choisissez un fichier/);
+    await expect(runPdfTool(owner, "comparer", [pdf, pdf, pdf], {})).rejects.toThrow(/au plus/);
+    await withWorkDir(async (dir) => {
+      await expect(prepareFile(dir, 0, { name: "vide.pdf", bytes: new Uint8Array() })).rejects.toThrow(/vide/);
+      await expect(
+        prepareFile(dir, 0, { name: "x.pdf", bytes: new TextEncoder().encode("ceci n'est pas un pdf du tout") }),
+      ).rejects.toThrow(/format non reconnu/);
+      const ok = await prepareFile(dir, 1, pdf);
+      expect(ok).toMatchObject({ format: "pdf", size: 9 });
+    });
+  });
+});
+
+describe("contrôle d'une image produite et fichier de mots de passe", () => {
+  it("image : format réel, lisible, dimensions ; fichier absent ou faux = échec", async () => {
+    const { createCanvas } = await import("@napi-rs/canvas");
+    const { checkImage } = await import("@/lib/pdf-engine/qc");
+    const { withWorkDir, qpdfArgFile } = await import("@/lib/pdf-engine/exec");
+    const { writeFile, stat, readFile } = await import("node:fs/promises");
+    const { join } = await import("node:path");
+    await withWorkDir(async (dir) => {
+      const png = join(dir, "a.png");
+      await writeFile(png, await createCanvas(40, 20).encode("png"));
+      expect((await checkImage(png, { format: "png", width: 40, height: 20 })).map((c) => c.status)).toEqual([
+        "ok",
+        "ok",
+        "ok",
+      ]);
+      expect((await checkImage(png, { format: "png", width: 41 })).at(-1)!.status).toBe("echec");
+      expect((await checkImage(png, { format: "jpeg" }))[0]!.status).toBe("echec");
+      expect((await checkImage(join(dir, "absent.png"), { format: "png" }))[0]!.status).toBe("echec");
+      // Mot de passe : jamais sur la ligne de commande, fichier lisible par le seul serveur, retours à la ligne refusés.
+      const arg = await qpdfArgFile(dir, ["--password=secret"]);
+      expect(arg.startsWith("@")).toBe(true);
+      expect((await stat(arg.slice(1))).mode & 0o777).toBe(0o600);
+      expect(await readFile(arg.slice(1), "utf8")).toBe("--password=secret\n");
+      await expect(qpdfArgFile(dir, ["--password=a\nb"])).rejects.toThrow(/retours à la ligne/);
+    });
+  });
+});
