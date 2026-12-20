@@ -18,11 +18,10 @@ export default async function MembersPage({
   const removed = (await searchParams).supprime === "1";
   const [members, ests] = await Promise.all([listMembers(s.ctx), listEstablishments(s.ctx)]);
   return (
-    <>
+    <div className="max-w-3xl">
       <PageHeader
-        eyebrow="Réglages"
         title="Équipe et accès"
-        description="Qui peut se connecter à ALTAIR, à quels modules et à quels restaurants."
+        description="Qui peut se connecter à ALTAIR, à quels modules et à quels restaurants. Les droits changent dès la prochaine page de la personne."
       />
       {removed && (
         <div className="mb-4">
@@ -30,9 +29,7 @@ export default async function MembersPage({
         </div>
       )}
       <Card data-members>
-        <CardTitle hint="Les droits changent dès la prochaine page de la personne.">
-          {members.length === 1 ? "1 membre" : `${members.length} membres`}
-        </CardTitle>
+        <CardTitle>{members.length === 1 ? "1 membre" : `${members.length} membres`}</CardTitle>
         <MembersCard
           members={members}
           packs={normalizePacks(s.org.modulePacks)}
@@ -41,6 +38,6 @@ export default async function MembersPage({
           restricted={s.ctx.establishmentIds !== null}
         />
       </Card>
-    </>
+    </div>
   );
 }

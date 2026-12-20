@@ -205,21 +205,21 @@ export default async function PurchasingHome({
   return (
     <div className="space-y-6" data-purchasing-home>
       <header>
-        <p className="text-body text-muted">{today()}</p>
-        <h1 className="mt-1 text-h1 font-bold leading-tight tracking-tight sm:text-display">Bonjour.</h1>
+        <h1 className="text-xl font-semibold leading-tight tracking-[-0.02em] sm:text-2xl">Achats</h1>
+        <p className="mt-1 text-sm text-muted">{today()}</p>
       </header>
       {start && (
         <section
           aria-label="Démarrer"
-          className="rounded-2xl border border-accent/40 bg-accent-soft p-4"
+          className="rounded-2xl border border-border bg-surface p-4"
           data-purchasing-start
         >
-          <h2 className="text-lg font-bold">Démarrer</h2>
+          <h2 className="text-body font-semibold">Démarrer</h2>
           <ol className="mt-3 space-y-2">
             {start.map((st, i) => (
               <li
                 key={st.title}
-                className="flex flex-wrap items-center gap-3 rounded-xl bg-surface px-3 py-2.5"
+                className="flex flex-wrap items-center gap-3 rounded-xl px-1 py-1.5"
                 data-start-step={i + 1}
                 data-done={st.done || undefined}
               >
@@ -236,7 +236,7 @@ export default async function PurchasingHome({
                     <Link
                       key={l.href}
                       href={l.href}
-                      className="rounded-full bg-fg px-3 py-1.5 text-sm font-semibold text-bg touch-manipulation"
+                      className="rounded-btn bg-accent px-3 py-1.5 text-sm font-semibold text-white touch-manipulation"
                     >
                       {l.label}
                     </Link>
@@ -248,7 +248,7 @@ export default async function PurchasingHome({
       )}
       {now.length > 0 && (
         <section aria-label="À faire maintenant" className="space-y-2" data-home-now>
-          <h2 className="text-lg font-bold">À faire maintenant</h2>
+          <h2 className="text-body font-semibold">À faire maintenant</h2>
           {now.map((t) => (
             <div
               key={t.key}
@@ -281,7 +281,7 @@ export default async function PurchasingHome({
       )}
       {toApprove.length > 0 && (
         <section aria-label="À valider" className="space-y-2" data-home-approvals>
-          <h2 className="text-lg font-bold">
+          <h2 className="text-body font-semibold">
             À valider <span className="num text-muted">{toApprove.length}</span>
           </h2>
           {toApprove.map((a) => (
@@ -342,16 +342,16 @@ export default async function PurchasingHome({
           <Link
             key={t.href}
             href={t.href}
-            className="lift flex min-h-40 flex-col justify-between rounded-2xl border border-border bg-surface p-4 shadow-xs touch-manipulation"
+            className="lift flex min-h-28 flex-col justify-between gap-3 rounded-2xl border border-border bg-surface p-4 touch-manipulation"
             data-home-tile={t.title}
           >
             <span className="flex items-start justify-between">
-              <t.icon className="h-6 w-6 text-accent" aria-hidden />
+              <t.icon className="h-5 w-5 text-[var(--mod-achats)]" aria-hidden />
               <ChevronRight className="h-4 w-4 text-muted" aria-hidden />
             </span>
             <span>
-              <span className="block text-lg font-semibold">{t.title}</span>
-              {t.value && <span className="num block text-4xl font-semibold leading-tight">{t.value}</span>}
+              <span className="block text-body font-semibold">{t.title}</span>
+              {t.value && <span className="num block text-2xl font-semibold leading-tight">{t.value}</span>}
               <span className={`block text-xs ${t.alert ? "font-semibold text-danger" : "text-muted"}`}>{t.hint}</span>
             </span>
           </Link>

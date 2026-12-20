@@ -287,7 +287,7 @@ export default async function parcours({ browser, step, shot, owner, state }) {
       // Module Achats autonome (v0.196, écrans refaits en v0.203) : accueil à tuiles, onglets du bas du module, catalogue avec panier par fournisseur.
       await p.goto(BASE + "/achats/accueil");
       await p.locator("[data-purchasing-home]").waitFor();
-      await p.getByRole("heading", { name: "Bonjour." }).waitFor();
+      await p.getByRole("heading", { name: "Achats", level: 1 }).waitFor();
       // iPad en portrait : barre unique (B1), Achats allumé.
       await p
         .getByRole("navigation", { name: "Raccourcis" })
