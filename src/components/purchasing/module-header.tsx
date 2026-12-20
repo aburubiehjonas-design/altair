@@ -32,7 +32,7 @@ export function ModuleHeader({
           <ArrowLeft className="h-6 w-6" aria-hidden />
         </Link>
       )}
-      <h1 className="min-w-[min(100%,9rem)] flex-1 truncate text-2xl font-bold leading-tight tracking-tight sm:text-3xl">
+      <h1 className="min-w-[min(100%,9rem)] flex-1 truncate text-xl font-semibold leading-tight tracking-[-0.02em] sm:text-2xl">
         {title}
       </h1>
       {children && <div className="order-last flex max-w-full items-center gap-2 sm:order-none">{children}</div>}

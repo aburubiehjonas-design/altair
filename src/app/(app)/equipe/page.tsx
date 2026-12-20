@@ -78,8 +78,8 @@ export default async function TeamPage({
   const registerHref = `/equipe/registre${scope.selection !== "all" ? `?e=${scope.selection}` : ""}`;
   return (
     <>
-      <div className="mb-8 flex flex-wrap items-center justify-between gap-4">
-        <h1 className="text-3xl font-bold leading-tight tracking-[-0.025em] text-fg sm:text-display">Équipe</h1>
+      <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
+        <h1 className="text-xl font-semibold leading-tight tracking-[-0.02em] text-fg sm:text-2xl">Équipe</h1>
         <div className="flex flex-wrap items-center gap-2 max-md:hidden">
           <a href={registerHref} className={buttonClass("secondary", "md")}>
             <Download className="h-4 w-4" aria-hidden /> Registre Unique du Personnel

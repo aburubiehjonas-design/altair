@@ -64,10 +64,10 @@ export default async function PlatformClientPage({ params }: { params: Promise<{
         <ArrowLeft className="h-4 w-4" aria-hidden />
         Clients
       </Link>
-      <div className="mb-7 flex flex-wrap items-center justify-between gap-4">
+      <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
         <div className="min-w-0">
           <div className="flex items-center gap-2">
-            <h1 className="text-h2 font-bold leading-tight tracking-[-0.025em] text-fg sm:text-3xl">{c.name}</h1>
+            <h1 className="text-xl font-semibold leading-tight tracking-[-0.02em] text-fg sm:text-2xl">{c.name}</h1>
             {
               <details className="group relative">
                 <summary
