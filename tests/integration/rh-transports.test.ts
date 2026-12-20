@@ -11,6 +11,7 @@ import {
   deletePass,
   myTransport,
   reviewPass,
+  runTransportReminders,
   sendTransportRequests,
   submitMyPass,
   transportBoard,
@@ -178,5 +179,29 @@ describe("Navigo et transports", () => {
     const b = await transportBoard({ ...A.ctx, role: "manager" }, est, "2026-11", "2026-11-15");
     expect(b.sensitive).toBe(false);
     expect(b.rows.every((r) => r.payroll === null && r.passes.every((p) => p.amount === null))).toBe(true);
+  });
+
+  it("relance automatique : seulement les titres utiles, une fois par mois, jamais la nuit", async () => {
+    // 3 janvier : un mensuel manquant n'est pas encore dû ; l'annuel de Tom est terminé mais attend aussi le 5.
+    expect(await runTransportReminders(new Date("2027-01-03T09:00:00Z"), 10, db, { force: true })).toEqual({
+      sent: 0,
+      establishments: 1,
+    });
+    expect(await runTransportReminders(new Date("2027-01-06T21:30:00Z"), 22, db, { force: true })).toEqual({
+      sent: 0,
+      establishments: 0,
+    });
+    const r = await runTransportReminders(new Date("2027-01-06T09:00:00Z"), 10, db, { force: true });
+    expect(r.sent).toBe(2);
+    const rows = await db
+      .select()
+      .from(schema.employeeTransportRequests)
+      .where(eq(schema.employeeTransportRequests.month, "2027-01"));
+    expect(rows.map((x) => x.employeeId).sort()).toEqual([sam, tom].sort());
+    expect(rows.every((x) => x.sentBy === null)).toBe(true);
+    // Lina a répondu « Je n'ai plus d'abonnement » : rien. Deuxième passe : aucun doublon.
+    expect((await runTransportReminders(new Date("2027-01-07T09:00:00Z"), 10, db, { force: true })).sent).toBe(0);
+    // Même jour sans force : la passe est déjà faite.
+    expect((await runTransportReminders(new Date("2027-01-07T10:00:00Z"), 11)).sent).toBe(0);
   });
 });
