@@ -5,6 +5,7 @@ import { createCompany, createEstablishment } from "@/lib/services/account/struc
 import { createCustomer } from "@/lib/services/reservations/customers";
 import { customerLoyalty, saveProgram } from "@/lib/services/marketing/loyalty";
 import {
+  canStampCards,
   cardKpis,
   createCardForCustomer,
   ensureSignupCode,
@@ -130,5 +131,21 @@ describe("cartes de fidélité (v0.571)", () => {
     ).toEqual({
       card: null,
     });
+  });
+
+  it("v0.650.3 : l'accès Marketing (modifier) tamponne sans ouvrir les fiches clients ; la lecture seule ne tamponne pas", async () => {
+    const c = await createCustomer(A.ctx, { lastName: "Durand", firstName: "Zoé", phone: "0698765432" });
+    const card = await createCardForCustomer(A.ctx, { customerId: c.id, establishmentId: est });
+    const marketing = {
+      ...A.ctx,
+      role: "module" as const,
+      permissions: new Set(["marketing.view", "marketing.manage"] as const),
+    } as unknown as typeof A.ctx;
+    const reader = { ...marketing, permissions: new Set(["marketing.view"] as const) } as unknown as typeof A.ctx;
+    expect(canStampCards(marketing)).toBe(true);
+    expect(canStampCards(reader)).toBe(false);
+    expect(await stampCard(marketing, card, TODAY)).toMatchObject({ progress: 1 });
+    await expect(stampCard(reader, card, TODAY)).rejects.toThrow();
+    await expect(createCustomer(marketing, { lastName: "Interdit", phone: "0611111111" })).rejects.toThrow();
   });
 });

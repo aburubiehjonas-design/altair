@@ -3,8 +3,7 @@ import { notFound } from "next/navigation";
 import QRCode from "qrcode";
 import { Gift } from "lucide-react";
 import { currentSession } from "@/lib/auth/session";
-import { hasPermission } from "@/lib/auth/permissions";
-import { formatCode, publicCard } from "@/lib/services/marketing/loyalty-cards";
+import { canStampCards, formatCode, publicCard } from "@/lib/services/marketing/loyalty-cards";
 import { appleWalletConfig, googleWalletConfig } from "@/lib/wallet/config";
 import { todayParis } from "@/lib/web/scope";
 import { ActionForm } from "@/components/ui/action-form";
@@ -35,8 +34,7 @@ export default async function CardPage({
   // Vraie réponse 404 pour un numéro inconnu (audit sécurité N-10) : message dans not-found.tsx.
   if (!card) notFound();
   const s = card ? await currentSession().catch(logged("carte/[code]", null)) : null;
-  const staff =
-    !!card && !!s?.ctx && s.ctx.organizationId === card.organizationId && hasPermission(s.ctx, "customers.manage");
+  const staff = !!card && !!s?.ctx && s.ctx.organizationId === card.organizationId && canStampCards(s.ctx);
   const qr = card ? await QRCode.toString(card.url, { type: "svg", margin: 1 }) : null;
   const apple = !!appleWalletConfig(),
     google = !!googleWalletConfig();

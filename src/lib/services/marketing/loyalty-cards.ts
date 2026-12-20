@@ -9,15 +9,15 @@ import { and, eq, gte, inArray, isNull, lt, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { withoutTenant } from "@/lib/db/tenant";
-import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
+import { assertPermission, hasPermission, PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
 import { normalizePhone } from "@/lib/reservations/rules";
 import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import {
   LoyaltyError,
-  adjustLoyalty,
+  adjustLoyaltyChecked,
   customerCounts,
-  redeemReward,
+  redeemRewardChecked,
   type Program,
 } from "@/lib/services/marketing/loyalty";
 import { VISIT_STATUSES } from "@/lib/loyalty/rules";
@@ -352,8 +352,16 @@ export async function markWallet(code: string, kind: "apple" | "google", now = n
 
 /* ───────────── Personnel : tampon et récompense ───────────── */
 
+/**
+ * Tamponner une carte et remettre la récompense (v0.650.3, demande de Jonas du 20/12) : ceux qui gèrent les clients, et
+ * l'équipe qui a l'accès Marketing (appli ALTAIR Marketing), sans lui ouvrir les fiches clients.
+ */
+export function canStampCards(ctx: AccessContext): boolean {
+  return hasPermission(ctx, "customers.manage") || hasPermission(ctx, "marketing.manage");
+}
+
 async function staffCard(ctx: AccessContext, code: string, dbx: DB) {
-  assertPermission(ctx, "customers.manage");
+  if (!canStampCards(ctx)) throw new PermissionDeniedError("customers.manage");
   const r = await loadCard(code, dbx);
   if (!r || r.card.organizationId !== ctx.organizationId) throw new LoyaltyError("Carte inconnue dans ce restaurant.");
   await requireEstablishment(ctx, r.card.establishmentId, dbx);
@@ -414,7 +422,7 @@ export async function stampCard(
       )
       .returning({ id: lc.id });
     if (!claimed.length) throw tooSoon();
-    return adjustLoyalty(
+    return adjustLoyaltyChecked(
       ctx,
       { establishmentId: r.card.establishmentId, customerId: r.card.customerId, visits: 1, reason: "Tampon (carte)" },
       today,
@@ -430,7 +438,7 @@ export async function stampCard(
 /** Remise de la récompense depuis la carte. */
 export async function redeemCard(ctx: AccessContext, code: string, today: string, dbx: DB = defaultDb) {
   const r = await staffCard(ctx, code, dbx);
-  const { remaining } = await redeemReward(
+  const { remaining } = await redeemRewardChecked(
     ctx,
     { establishmentId: r.card.establishmentId, customerId: r.card.customerId },
     today,

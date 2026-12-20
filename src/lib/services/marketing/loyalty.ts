@@ -374,6 +374,19 @@ export async function redeemReward(
   dbx: DB = defaultDb,
 ) {
   assertPermission(ctx, "customers.manage");
+  return redeemRewardChecked(ctx, input, today, dbx);
+}
+
+/**
+ * Remise sans contrôle de droit : seulement après celui de l'appelant (carte scannée par l'équipe Marketing, v0.650.3 :
+ * `loyalty-cards.ts`, `canStampCards`). Le reste (établissement, programme actif, solde) est contrôlé ici.
+ */
+export async function redeemRewardChecked(
+  ctx: AccessContext,
+  input: { establishmentId: string; customerId: string },
+  today: string,
+  dbx: DB = defaultDb,
+) {
   const v = z
     .object({
       establishmentId: z.string().uuid("Établissement obligatoire"),
@@ -422,6 +435,16 @@ export async function redeemReward(
 /** Ajustement manuel motivé ; le solde ne peut pas devenir négatif. */
 export async function adjustLoyalty(ctx: AccessContext, input: AdjustmentInput, today: string, dbx: DB = defaultDb) {
   assertPermission(ctx, "customers.manage");
+  return adjustLoyaltyChecked(ctx, input, today, dbx);
+}
+
+/** Ajustement sans contrôle de droit : seulement pour le tampon d'une carte, après `canStampCards` (v0.650.3). */
+export async function adjustLoyaltyChecked(
+  ctx: AccessContext,
+  input: AdjustmentInput,
+  today: string,
+  dbx: DB = defaultDb,
+) {
   const v = adjustmentSchema.parse(input);
   return dbx.transaction(async (t) => {
     const tx = t;
