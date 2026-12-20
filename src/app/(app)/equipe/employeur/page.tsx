@@ -3,6 +3,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { hasPermission } from "@/lib/auth/permissions";
 import { requirePage } from "@/lib/auth/session";
+import { ContractTramesCard } from "@/components/team/contract-trames-card";
 import { employerSignatureInfo, getEmployer } from "@/lib/services/team/hr-documents";
 import { EmployerSignatory } from "@/components/team/employer-signatory";
 import { DpaeLoginCard } from "@/components/team/dpae-login-card";
@@ -102,6 +103,7 @@ export default async function EmployerPage({
           defaultNom={nom.join(" ") || null}
         />
       </Card>
+      <ContractTramesCard ctx={s.ctx} establishmentId={est.id} className="mt-6 max-w-3xl" />
     </>
   );
 }

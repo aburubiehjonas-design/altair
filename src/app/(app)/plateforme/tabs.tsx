@@ -6,7 +6,6 @@ type Tab =
   | "groupes"
   | "site"
   | "achats"
-  | "contrats"
   | "phototheque"
   | "developpeurs"
   | "securite"
@@ -27,7 +26,6 @@ const GROUPS: { key: Group; label: string; pages: [Tab, string, string][] }[] = 
     label: "Contenus partagés",
     pages: [
       ["phototheque", "/plateforme/phototheque", "Photothèque produits"],
-      ["contrats", "/plateforme/contrats", "Trames de contrat"],
       ...(BASE_ACHATS_ACTIVE ? [["achats", "/plateforme/achats", "Base Achats"] as [Tab, string, string]] : []),
     ],
   },

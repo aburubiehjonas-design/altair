@@ -29,7 +29,7 @@ const nextConfig: NextConfig = {
       "./node_modules/onnxruntime-node/bin/napi-v6/linux/x64/onnxruntime_binding.node",
     ],
   },
-  // Audit du code C-05 (v0.467) : rien du dépôt hors du code compilé dans le serveur autonome. public/, models/, trames/ et le journal
+  // Audit du code C-05 (v0.467) : rien du dépôt hors du code compilé dans le serveur autonome. public/, models/ et le journal
   // des migrations sont copiés à part par le Dockerfile ; le reste (instantanés des migrations, docs, tests…) n'a rien à faire en production.
   outputFileTracingExcludes: {
     "/**": [
@@ -44,7 +44,6 @@ const nextConfig: NextConfig = {
       "./deploy/**",
       "./scripts/**",
       "./src/**",
-      "./trames/**",
       "./public/**",
       "./*.md",
     ],
