@@ -157,6 +157,7 @@ export const JOURNAL_MODULES: { code: JournalModule; label: string; prefixes: re
       "posting",
       "challenge",
       "transport",
+      "contract_trame",
     ],
   },
   { code: "pointeuse", label: "Pointeuse", prefixes: ["clock"] },
@@ -203,6 +204,7 @@ export const JOURNAL_MODULES: { code: JournalModule; label: string; prefixes: re
     prefixes: [
       "sales",
       "pennylane",
+      "sales_history",
       "cashpad",
       "bank",
       "bank_account",
@@ -253,6 +255,8 @@ export function moduleLabel(code: JournalModule): string {
 
 /** Libellés exacts : actions fréquentes ou dont le sens ne se déduit pas des mots du code. */
 const EXACT: Record<string, string> = {
+  "contract_trame.upload": "Trame de contrat déposée",
+  "contract_trame.delete": "Trame de contrat retirée",
   "transport.pass_add": "Navigo et transports : justificatif ajouté",
   "transport.pass_validate": "Navigo et transports : justificatif validé",
   "transport.pass_refuse": "Navigo et transports : justificatif refusé",
@@ -432,6 +436,7 @@ const SUBJECT: Record<string, string> = {
   campaign: "Campagne",
   group_campaign: "Campagne du groupe",
   cashpad: "Caisse Cashpad",
+  sales_history: "Historique mensuel des ventes",
   cash_count: "Comptage de caisse",
   cash_plan: "Plan de trésorerie",
   cash_withdrawal: "Retrait d'espèces",

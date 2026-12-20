@@ -8,7 +8,7 @@
  * faite après l'envoi ne réécrit rien, elle apparaît comme une correction à transmettre.
  */
 import { createHash } from "node:crypto";
-import { and, asc, desc, eq, gte, inArray, lte } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, isNull, lte } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
@@ -38,6 +38,7 @@ import {
 import { toDecimal } from "@/lib/finance";
 import { contractKindLabel } from "@/lib/team/hr";
 import { DomainError } from "@/lib/errors";
+import { todayParis } from "@/lib/web/scope";
 
 export class TransportError extends DomainError {}
 
@@ -522,7 +523,7 @@ export async function deletePass(ctx: AccessContext, passId: string, dbx: DB = d
 /**
  * Envoie une demande de justificatif aux salariés qui en ont besoin pour `month` (manquant, expiré, expire bientôt), une
  * seule fois par salarié et par mois, jamais si un titre valable existe. `employeeIds` limite l'envoi (bouton « Relancer »).
- * `ctx.userId` null : relance automatique du planificateur.
+ * `opts.auto` : relance automatique du planificateur (personne n'est noté comme expéditeur).
  */
 export async function sendTransportRequests(
   ctx: AccessContext,
@@ -531,13 +532,16 @@ export async function sendTransportRequests(
   today: string,
   employeeIds?: string[],
   dbx: DB = defaultDb,
+  opts: { auto?: boolean; reasons?: readonly ("manquant" | "expire" | "expire_bientot")[] } = {},
 ) {
   assertPermission(ctx, "team.manage");
   const board = await transportBoard(ctx, establishmentId, month, today, dbx);
+  const reasons = opts.reasons ?? (["manquant", "expire", "expire_bientot"] as const);
+  const actor = opts.auto ? null : ctx.userId;
   const targets = board.rows.filter(
     (r) =>
       r.needsUpload &&
-      (r.status === "manquant" || r.status === "expire" || r.status === "expire_bientot") &&
+      (reasons as readonly string[]).includes(r.status) &&
       (!employeeIds || employeeIds.includes(r.employeeId)),
   );
   let sent = 0,
@@ -551,7 +555,7 @@ export async function sendTransportRequests(
           employeeId: t.employeeId,
           month,
           reason: t.status as "manquant" | "expire" | "expire_bientot",
-          sentBy: ctx.userId,
+          sentBy: actor,
         })
         .onConflictDoNothing()
         .returning({ id: R.id });
@@ -574,11 +578,11 @@ export async function sendTransportRequests(
         });
       await writeAudit(tx, {
         organizationId: ctx.organizationId,
-        userId: ctx.userId,
+        userId: actor,
         action: "transport.request",
         entityType: "employee",
         entityId: t.employeeId,
-        after: { month, reason: t.status, auto: !ctx.userId },
+        after: { month, reason: t.status, auto: Boolean(opts.auto) },
       });
       return true;
     });
@@ -586,6 +590,72 @@ export async function sendTransportRequests(
     else skipped++;
   }
   return { sent, skipped };
+}
+
+/** Jour du mois à partir duquel un justificatif mensuel manquant est demandé seul (le Navigo du mois s'achète au début du mois). */
+export const AUTO_REQUEST_FROM_DAY = 5;
+
+/**
+ * Relance automatique (v0.656) : une fois par jour entre 9 h et 20 h (heure de Paris), chaque établissement dont au moins
+ * un salarié a déjà eu un titre validé reçoit la même demande ciblée que le bouton « Relancer » : justificatif du mois
+ * manquant (à partir du 5), abonnement annuel terminé (à partir du 5) ou qui finit dans 30 jours (tous les jours). Une
+ * seule demande par salarié et par mois (clé unique), jamais si un titre valable existe ou si le salarié a répondu « Je
+ * n'ai plus d'abonnement ». Organisations de démonstration exclues.
+ */
+let lastRunDay: string | null = null;
+export async function runTransportReminders(
+  now: Date,
+  parisHourNow: number,
+  dbx: DB = defaultDb,
+  opts: { force?: boolean } = {},
+) {
+  if (parisHourNow < 9 || parisHourNow >= 20) return { sent: 0, establishments: 0 };
+  const today = todayParis(now);
+  // Une passe par jour suffit (le planificateur tourne toutes les minutes) ; un redémarrage relance sans doublon (clé unique).
+  if (lastRunDay === today && !opts.force) return { sent: 0, establishments: 0 };
+  lastRunDay = today;
+  const month = today.slice(0, 7);
+  const reasons =
+    Number(today.slice(8, 10)) >= AUTO_REQUEST_FROM_DAY
+      ? (["manquant", "expire", "expire_bientot"] as const)
+      : (["expire_bientot"] as const);
+  const E = schema.employees,
+    O = schema.organizations,
+    M = schema.memberships;
+  const places = await dbx
+    .selectDistinct({ organizationId: E.organizationId, establishmentId: E.establishmentId })
+    .from(P)
+    .innerJoin(E, eq(E.id, P.employeeId))
+    .innerJoin(O, eq(O.id, P.organizationId))
+    .where(and(eq(P.review, "valide"), eq(O.isDemo, false), isNull(E.archivedAt)));
+  let sent = 0,
+    establishments = 0;
+  for (const p of places) {
+    // Contexte du propriétaire pour lire le tableau (droits complets) ; la demande, elle, est notée « automatique ».
+    const [owner] = await dbx
+      .select({ userId: M.userId })
+      .from(M)
+      .where(and(eq(M.organizationId, p.organizationId), eq(M.role, "owner")))
+      .limit(1);
+    if (!owner) continue;
+    const ctx: AccessContext = {
+      userId: owner.userId,
+      organizationId: p.organizationId,
+      role: "owner",
+      establishmentIds: null,
+    };
+    try {
+      const r = await sendTransportRequests(ctx, p.establishmentId, month, today, undefined, dbx, {
+        auto: true,
+        reasons,
+      });
+      sent += r.sent;
+      establishments++;
+    } catch (e) {
+      console.error("[transport:relance-auto]", e);
+    }
+  }
+  return { sent, establishments };
 }
 
 /* ------------------------------------------------------------------ Côté salarié */

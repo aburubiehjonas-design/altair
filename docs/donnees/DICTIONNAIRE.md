@@ -5,16 +5,16 @@ Fichier généré par `pnpm db:dictionnaire` (scripts/dictionnaire-donnees.ts) d
 `src/lib/db/schema/`. Colonnes « personnel » et « secret » : même classement qu'Admin ALTAIR › Base de données
 (jamais affichées en clair).
 
-307 tables, 4087 colonnes, 1105 clés étrangères, 1395 index, 580 contrôles, 146 déclencheurs.
+309 tables, 4114 colonnes, 1111 clés étrangères, 1403 index, 582 contrôles, 146 déclencheurs.
 
 | Domaine | Tables | Schéma des relations |
 |---|---|---|
 | [Comptes et sécurité](#securite) | 19 | [erd/securite.mmd](erd/securite.mmd) |
-| [Structure](#structure) | 19 | [erd/structure.mmd](erd/structure.mmd) |
+| [Structure](#structure) | 20 | [erd/structure.mmd](erd/structure.mmd) |
 | [RH et planning](#rh) | 45 | [erd/rh.mmd](erd/rh.mmd) |
 | [HACCP et hygiène](#haccp) | 56 | [erd/haccp.mmd](erd/haccp.mmd) |
 | [Achats et stocks](#achats) | 56 | [erd/achats.mmd](erd/achats.mmd) |
-| [Finance et ventes](#finance) | 36 | [erd/finance.mmd](erd/finance.mmd) |
+| [Finance et ventes](#finance) | 37 | [erd/finance.mmd](erd/finance.mmd) |
 | [Clients et marketing](#clients) | 49 | [erd/clients.mmd](erd/clients.mmd) |
 | [Outils et automatisations](#outils) | 27 | [erd/outils.mmd](erd/outils.mmd) |
 
@@ -519,6 +519,7 @@ Organisations, sociétés, établissements, membres, réglages.
 | [companies](#t-companies) | — | 11 | RLS par organisation |
 | [company_holdings](#t-company_holdings) | Participations entre sociétés (ex. | 7 | RLS par organisation |
 | [dashboard_layouts](#t-dashboard_layouts) | Tableau de bord choisi par chaque membre (fonction de départ, blocs affichés et leur ordre). | 5 | RLS par organisation |
+| [establishment_contract_trames](#t-establishment_contract_trames) | Trames de contrats de l'établissement (v0.656, demande de Jonas du 20/12) : chaque établissement dépose ses propres trames Word (un CDI par poste de la liste HCR, zones à compléter en rouge). | 10 | RLS par organisation |
 | [establishment_fee_rules](#t-establishment_fee_rules) | Règle de commission d'une plateforme (Uber Eats, Deliveroo, TheFork…) ou de redevance de franchise : taux appliqué aux ventes de l'établissement (toutes, ou celles d'un canal et/ou d'un moyen de paiement), plus un for… | 16 | RLS par organisation |
 | [establishment_group_establishments](#t-establishment_group_establishments) | — | 3 | commune |
 | [establishment_group_managers](#t-establishment_group_managers) | — | 3 | commune |
@@ -621,6 +622,29 @@ Tableau de bord choisi par chaque membre (fonction de départ, blocs affichés e
 Clés étrangères : `organization_id` → organizations(id), suppression en cascade ; `user_id` → users(id), suppression en cascade.
 
 Index : `dashboard_layouts_organization_id_fk_idx` `btree (organization_id)` ; `dashboard_layouts_user_id_organization_id_pk` (clé primaire) `btree (user_id, organization_id)`.
+
+<a id="t-establishment_contract_trames"></a>
+
+### establishment_contract_trames
+
+Trames de contrats de l'établissement (v0.656, demande de Jonas du 20/12) : chaque établissement dépose ses propres trames Word (un CDI par poste de la liste HCR, zones à compléter en rouge).
+
+| Colonne | Type | Vide permis | Défaut | Classe |
+|---|---|---|---|---|
+| `id` | uuid | non | `gen_random_uuid()` |  |
+| `organization_id` | uuid | non |  |  |
+| `establishment_id` | uuid | non |  |  |
+| `position` | text | non |  |  |
+| `trame_title` | text | non |  |  |
+| `classification` | text | oui |  |  |
+| `file_name` | text | non |  |  |
+| `docx` | bytea | non |  |  |
+| `uploaded_by` | uuid | oui |  |  |
+| `uploaded_at` | timestamptz | non | `now()` |  |
+
+Clés étrangères : `establishment_id` → establishments(id), suppression en cascade ; `organization_id` → organizations(id), suppression en cascade ; `uploaded_by` → users(id), suppression mise à vide.
+
+Index : `establishment_contract_trames_org_idx` `btree (organization_id)` ; `establishment_contract_trames_pkey` (clé primaire) `btree (id)` ; `establishment_contract_trames_uploaded_by_idx` `btree (uploaded_by)` ; `establishment_contract_trames_uq` (unique) `btree (establishment_id, "position")`.
 
 <a id="t-establishment_fee_rules"></a>
 
@@ -1050,7 +1074,7 @@ Salariés, contrats, planning, pointage, paie (export).
 | [planning_signature_requests](#t-planning_signature_requests) | Envois à signer (v0.272) : le responsable envoie une semaine terminée ou un mois entier à signer ; le salarié reçoit un e-mail et signe la période en une fois dans « Mon planning ». | 11 | RLS par organisation |
 | [planning_signatures](#t-planning_signatures) | Signature du planning de la semaine par le salarié (v0.267) : une par salarié et par semaine publiée. | 13 | RLS par organisation |
 | [planning_weeks](#t-planning_weeks) | Publication d'une semaine de planning par établissement (semaine = lundi). | 12 | RLS par organisation |
-| [platform_contract_trames](#t-platform_contract_trames) | Trames de contrats de l'avocat (v0.271) : un Word par poste de la liste HCR, zones à compléter en rouge. | 8 | commune |
+| [platform_contract_trames](#t-platform_contract_trames) | Ancienne table des trames partagées (Admin ALTAIR), plus lue depuis la v0.659 : retirée par une migration suivante (« deux-temps » : la v0.658 la lit encore pendant le déploiement). | 8 | commune |
 | [shift_templates](#t-shift_templates) | Shifts prédéfinis d'un établissement (Matin 10:00–15:00…) pour planifier en un clic ou par glisser-déposer. | 16 | RLS par organisation |
 | [shifts](#t-shifts) | Shift planifié (lot 4, étape 2). | 23 | RLS par organisation |
 | [signature_requests](#t-signature_requests) | Signature électronique simple d'un document RH par le salarié : lien personnel envoyé par e-mail (SHA-256 du jeton en base), code à usage unique envoyé à la même adresse, document figé à l'envoi (empreinte SHA-256), j… | 32 | RLS par organisation |
@@ -2154,7 +2178,7 @@ Index : `planning_weeks_organization_id_fk_idx` `btree (organization_id)` ; `pla
 
 ### platform_contract_trames
 
-Trames de contrats de l'avocat (v0.271) : un Word par poste de la liste HCR, zones à compléter en rouge.
+Ancienne table des trames partagées (Admin ALTAIR), plus lue depuis la v0.659 : retirée par une migration suivante (« deux-temps » : la v0.658 la lit encore pendant le déploiement).
 
 | Colonne | Type | Vide permis | Défaut | Classe |
 |---|---|---|---|---|
@@ -5750,6 +5774,7 @@ Ventes de la caisse, banque, Pennylane, budgets, bénéfice.
 | [sales_family_rules](#t-sales_family_rules) | Correspondance catégorie ou produit → famille ; clé normalisée (sans accents, casse et espaces repliés). | 8 | RLS par organisation |
 | [sales_import_batches](#t-sales_import_batches) | — | 17 | RLS par organisation |
 | [sales_import_profiles](#t-sales_import_profiles) | Profils d'import des fichiers de caisse (v0.136) : association colonnes du fichier → format ALTAIR v2, reconnue par la signature des en-têtes. | 11 | RLS par organisation |
+| [sales_month_history](#t-sales_month_history) | Historique mensuel des ventes (v0.657.0) : totaux du mois lus dans les exports Excel « Synthèse » du back-office Cashpad (CA, tickets, couverts ; TVA par taux ; ventes par catégorie et par produit ; encaissé par moyen… | 17 | RLS par organisation |
 | [sales_payments](#t-sales_payments) | Lignes de paiement d'un ticket (csv_altair_v2, K-104) : hors chiffre d'affaires, somme = TTC du ticket au centime. | 11 | RLS par organisation |
 | [sales_product_recipe_history](#t-sales_product_recipe_history) | Historique des correspondances Ventes ↔ fiches : association telle qu'elle était jusqu'au `valid_until` inclus, avant un changement appliqué « à partir de » la date suivante. | 9 | RLS par organisation |
 | [sales_product_recipes](#t-sales_product_recipes) | Correspondance produit vendu (libellé caisse normalisé) → fiche technique (FIN-STOCK-004, ADR-088). | 11 | RLS par organisation |
@@ -6530,6 +6555,38 @@ Clés étrangères : `created_by` → users(id), suppression aucune action ; `or
 Index : `sales_import_profiles_created_by_fkx` `btree (created_by)` ; `sales_import_profiles_pkey` (clé primaire) `btree (id)` ; `sales_import_profiles_sig_uq` (unique) `btree (organization_id, header_signature)`.
 
 Contrôles : `sales_import_profiles_name_ck` `CHECK (((length(name) >= 1) AND (length(name) <= 80)))`.
+
+<a id="t-sales_month_history"></a>
+
+### sales_month_history
+
+Historique mensuel des ventes (v0.657.0) : totaux du mois lus dans les exports Excel « Synthèse » du back-office Cashpad (CA, tickets, couverts ; TVA par taux ; ventes par catégorie et par produit ; encaissé par moyen…
+
+| Colonne | Type | Vide permis | Défaut | Classe |
+|---|---|---|---|---|
+| `id` | uuid | non | `gen_random_uuid()` |  |
+| `organization_id` | uuid | non |  |  |
+| `establishment_id` | uuid | non |  |  |
+| `month` | date | non |  |  |
+| `kind` | text | non |  |  |
+| `category` | text | non | `''::text` |  |
+| `label` | text | non | `''::text` |  |
+| `quantity` | numeric(19,4) | oui |  |  |
+| `amount_ht` | numeric(19,4) | oui |  |  |
+| `vat` | numeric(19,4) | oui |  |  |
+| `amount_ttc` | numeric(19,4) | oui |  |  |
+| `tickets` | integer | oui |  |  |
+| `covers` | integer | oui |  |  |
+| `source` | text | non | `'cashpad_synthese'::text` |  |
+| `file_name` | text | non |  |  |
+| `imported_by` | uuid | oui |  |  |
+| `imported_at` | timestamptz | non | `now()` |  |
+
+Clés étrangères : `establishment_id` → establishments(id), suppression en cascade ; `imported_by` → users(id), suppression mise à vide ; `organization_id` → organizations(id), suppression en cascade.
+
+Index : `sales_month_history_imported_by_idx` `btree (imported_by)` ; `sales_month_history_org_idx` `btree (organization_id, month)` ; `sales_month_history_pkey` (clé primaire) `btree (id)` ; `sales_month_history_uq` (unique) `btree (establishment_id, month, kind, category, label)`.
+
+Contrôles : `sales_month_history_kind_ck` `CHECK ((kind = ANY (ARRAY['total'::text, 'vat'::text, 'category'::text, 'product'::text, 'payment'::text])))` ; `sales_month_history_month_ck` `CHECK ((EXTRACT(day FROM month) = (1)::numeric))`.
 
 <a id="t-sales_payments"></a>
 
