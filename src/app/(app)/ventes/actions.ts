@@ -1,4 +1,6 @@
 "use server";
+import { salesXlsxToCsv } from "@/lib/imports/sales-xlsx";
+import { PriceListError } from "@/lib/imports/price-list";
 import { revalidatePath } from "next/cache";
 import { requirePage } from "@/lib/auth/session";
 import { SalesError, revertImport } from "@/lib/services/finance/sales";
@@ -67,22 +69,39 @@ export async function importSalesAction(_prev: ImportState, form: FormData): Pro
   const rawFormat = String(form.get("format") ?? "auto");
   const format = rawFormat === "v1" || rawFormat === "v2" ? rawFormat : "auto";
   if (!(file instanceof File) || file.size === 0)
-    return { status: "error", message: "Sélectionnez un fichier CSV.", errors: [], warnings: [] };
+    return { status: "error", message: "Sélectionnez un fichier Excel ou CSV.", errors: [], warnings: [] };
   if (file.size > MAX_IMPORT_BYTES)
     return { status: "error", message: "Fichier trop volumineux (5 Mo maximum).", errors: [], warnings: [] };
-  if (!/\.(csv|txt)$/i.test(file.name))
+  if (/\.xls$/i.test(file.name))
     return {
       status: "error",
-      message: "Format attendu : .csv (depuis Excel : « Enregistrer sous… CSV UTF-8 »).",
+      message: "Ancien format Excel (.xls) : ouvrez le fichier dans Excel et enregistrez-le en .xlsx ou en .csv.",
+      errors: [],
+      warnings: [],
+    };
+  if (!/\.(csv|txt|xlsx)$/i.test(file.name))
+    return {
+      status: "error",
+      message: "Format attendu : Excel (.xlsx) ou CSV (.csv).",
       errors: [],
       warnings: [],
     };
   const bytes = Buffer.from(await file.arrayBuffer());
   let content: string;
-  try {
-    content = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
-  } catch {
-    content = new TextDecoder("windows-1252").decode(bytes); // exports Excel français historiques
+  if (/\.xlsx$/i.test(file.name)) {
+    // v0.650.1 : un classeur Excel est ramené à un CSV puis suit le même chemin qu'un fichier CSV.
+    try {
+      content = salesXlsxToCsv(bytes);
+    } catch (e) {
+      if (e instanceof PriceListError) return { status: "error", message: e.message, errors: [], warnings: [] };
+      throw e;
+    }
+  } else {
+    try {
+      content = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+    } catch {
+      content = new TextDecoder("windows-1252").decode(bytes); // exports Excel français historiques
+    }
   }
   try {
     const today = todayParis();

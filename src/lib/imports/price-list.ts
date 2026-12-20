@@ -107,7 +107,7 @@ export function readXlsx(bytes: Uint8Array): string[][] {
 }
 
 /** Toutes les feuilles d'un .xlsx, dans l'ordre du classeur, avec leur nom (export en plusieurs onglets, v0.216). */
-export function readXlsxSheets(bytes: Uint8Array): { name: string; rows: string[][] }[] {
+export function readXlsxSheets(bytes: Uint8Array, opts: XlsxReadOptions = {}): { name: string; rows: string[][] }[] {
   let files: Record<string, Uint8Array>;
   try {
     files = unzipSync(bytes, {
@@ -136,16 +136,98 @@ export function readXlsxSheets(bytes: Uint8Array): { name: string; rows: string[
   const shared = [...(read("xl/sharedStrings.xml") ?? "").matchAll(/<si>([\s\S]*?)<\/si>/g)].map((m) =>
     texts(m[1] ?? ""),
   );
+  const styles = opts.typed ? cellStyles(read("xl/styles.xml") ?? "") : null;
   const out: { name: string; rows: string[][] }[] = [];
   for (const sh of sheets) {
     const sheet = sh.path ? read(sh.path) : null;
-    if (sheet) out.push({ name: sh.name, rows: sheetRows(sheet, shared) });
+    if (sheet) out.push({ name: sh.name, rows: sheetRows(sheet, shared, styles) });
   }
   if (!out.length) throw new PriceListError("Fichier Excel sans feuille lisible.");
   return out;
 }
 
-function sheetRows(sheet: string, shared: string[]): string[][] {
+/**
+ * Lecture « typée » (import des ventes en Excel, v0.650.1) : une date Excel (nombre de jours depuis le 30/12/1899, dans une
+ * cellule au format date) devient « JJ/MM/AAAA » (avec « HH:MM:SS » si elle a une heure), une heure seule « HH:MM:SS »,
+ * et un nombre garde au plus 15 chiffres significatifs, comme Excel l'affiche (0.1 + 0.2 enregistré 0.30000000000000004
+ * redevient 0.3). Sans cette option, valeurs brutes comme avant.
+ */
+export interface XlsxReadOptions {
+  typed?: boolean;
+}
+type CellKind = "date" | "time" | "datetime" | null;
+const BUILTIN_DATE: Record<number, CellKind> = {
+  14: "date",
+  15: "date",
+  16: "date",
+  17: "date",
+  18: "time",
+  19: "time",
+  20: "time",
+  21: "time",
+  22: "datetime",
+  27: "date",
+  28: "date",
+  29: "date",
+  30: "date",
+  31: "date",
+  32: "time",
+  33: "time",
+  34: "time",
+  35: "time",
+  36: "date",
+  45: "time",
+  46: "time",
+  47: "time",
+  50: "date",
+  51: "date",
+  52: "date",
+  53: "date",
+  54: "date",
+  55: "date",
+  56: "date",
+  57: "date",
+  58: "date",
+};
+function kindOfFormat(code: string): CellKind {
+  // Textes entre guillemets, caractères échappés et blocs [$€-409], [Red]… ne comptent pas.
+  const c = code.replace(/"[^"]*"|\\.|\[[^\]]*\]/g, "").toLowerCase();
+  const time = /[hs]/.test(c);
+  if (/[dy]/.test(c)) return time ? "datetime" : "date";
+  return time ? "time" : null;
+}
+function cellStyles(xml: string): CellKind[] {
+  const custom = new Map<number, string>();
+  for (const m of xml.matchAll(/<numFmt\b([^>]*)\/?>/g)) {
+    const id = Number(attr(m[1] ?? "", "numFmtId"));
+    custom.set(id, unescapeXml(attr(m[1] ?? "", "formatCode") ?? ""));
+  }
+  const xfs = /<cellXfs\b[^>]*>([\s\S]*?)<\/cellXfs>/.exec(xml)?.[1] ?? "";
+  return [...xfs.matchAll(/<xf\b([^>]*)\/?>/g)].map((m) => {
+    const id = Number(attr(m[1] ?? "", "numFmtId") ?? 0);
+    return custom.has(id) ? kindOfFormat(custom.get(id)!) : (BUILTIN_DATE[id] ?? null);
+  });
+}
+const pad = (n: number) => String(n).padStart(2, "0");
+/** Nombre de jours Excel (système 1900) → texte, sans flottant dans le résultat : calcul en secondes entières. */
+function excelSerial(v: string, kind: Exclude<CellKind, null>): string {
+  const n = Number(v);
+  if (!Number.isFinite(n) || n < 0) return v;
+  const secs = Math.round(n * 86400);
+  const days = Math.floor(secs / 86400),
+    rest = secs - days * 86400;
+  const time = `${pad(Math.floor(rest / 3600))}:${pad(Math.floor((rest % 3600) / 60))}:${pad(rest % 60)}`;
+  if (kind === "time") return time;
+  const d = new Date(Date.UTC(1899, 11, 30) + days * 86400000);
+  const date = `${pad(d.getUTCDate())}/${pad(d.getUTCMonth() + 1)}/${d.getUTCFullYear()}`;
+  return kind === "datetime" || rest ? `${date} ${time}` : date;
+}
+function tidyNumber(v: string): string {
+  if (!/^[+-]?(\d+\.?\d*|\.\d+)(e[+-]?\d+)?$/i.test(v)) return v;
+  return new D(v).toSignificantDigits(15).toFixed();
+}
+
+function sheetRows(sheet: string, shared: string[], styles: CellKind[] | null = null): string[][] {
   const out: string[][] = [];
   for (const rm of sheet.matchAll(/<row\b([^>]*)>([\s\S]*?)<\/row>/g)) {
     const r = Number(attr(rm[1] ?? "", "r") ?? out.length + 1);
@@ -160,6 +242,10 @@ function sheetRows(sheet: string, shared: string[]): string[][] {
       if (t === "s") value = v !== undefined ? (shared[Number(v)] ?? "") : "";
       else if (t === "inlineStr") value = texts(body);
       else if (v !== undefined) value = unescapeXml(v);
+      if (styles && v !== undefined && (t === null || t === "n")) {
+        const kind = styles[Number(attr(a, "s") ?? 0)] ?? null;
+        value = kind ? excelSerial(value, kind) : tidyNumber(value);
+      }
       cells[ref ? colIndex(ref) : cells.length] = value;
     }
     while (out.length < r - 1) out.push([]);

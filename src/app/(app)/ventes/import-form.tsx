@@ -34,13 +34,13 @@ export function ImportForm({
         </div>
         <div>
           <Label htmlFor="file" required>
-            Fichier CSV (5 Mo max.)
+            Fichier Excel ou CSV (5 Mo max.)
           </Label>
           <Input
             id="file"
             name="file"
             type="file"
-            accept=".csv,text/csv,.txt"
+            accept=".xlsx,.csv,text/csv,.txt,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
             required
             onChange={(e) => checkFileSize(e.currentTarget)}
             className="cursor-pointer border-dashed border-border-strong py-1.5 text-meta text-muted hover:border-accent file:mr-3 file:cursor-pointer file:rounded-lg file:border-0 file:bg-surface-2 file:px-3 file:py-1 file:text-xs file:font-semibold file:text-fg"
