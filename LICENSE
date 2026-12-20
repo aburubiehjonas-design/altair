@@ -1,0 +1,19 @@
+ALTAIR, logiciel de gestion de restaurant
+Copyright (c) 2021-2026 AJM SAS, éditeur d'ALTAIR. Tous droits réservés.
+
+Ce dépôt est consultable publiquement, mais le code n'est PAS sous licence libre ni open source.
+La consultation publique ne donne aucun droit d'utilisation.
+
+Sauf accord écrit préalable d'AJM SAS, il est interdit de copier, reproduire, modifier, adapter,
+traduire, distribuer, publier, héberger, vendre, louer, sous-licencier ou exploiter de toute autre
+manière tout ou partie de ce code, de sa documentation, de ses schémas de données, de ses textes,
+de ses images ou de ses marques, y compris pour entraîner ou alimenter un système d'intelligence
+artificielle.
+
+Les composants tiers restent sous leur propre licence : voir THIRD_PARTY_LICENSES.md.
+
+ALTAIR proprietary software. Copyright (c) 2021-2026 AJM SAS. All rights reserved.
+Public visibility of this repository grants no licence of any kind. No use, copy, modification,
+distribution or AI training is permitted without prior written permission from AJM SAS.
+
+Contact : voir les mentions légales sur https://altair.paris

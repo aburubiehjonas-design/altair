@@ -2,6 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
+- [x] Audit de rachat du 20/12 (45/100), lots A et B (v0.661, v0.662) : chiffres clés pour un acquéreur dans Admin ALTAIR (comptes, actifs, rétention, usage par module, CSV) ; licence propriétaire AJM, notice des licences tierces, contrôle des licences et SBOM en CI (restes K-679). À décider par Jonas : nom, modèle économique, dépôt privé, cession des droits à AJM.
 - [x] Audit extrême de performance du 20/12, lot 1 (v0.656) : compteurs d'heures et quantités achetées additionnés dans la base (résultats identiques), carte d'avis allégée, budget de poids des écrans en CI (restes K-678).
 - [x] Audit de propreté du 20/12, lot 4 « Serveur et GitHub » (v0.646) : 2 images d'outils gardées au lieu de 5 (PR-05), étiquette de version posée à chaque mise en ligne (PR-06). Reste : suppression des vieilles branches et des brouillons après accord de Jonas.
 - [x] Audit de propreté du 20/12, lot 2 « Base rangée » (v0.645, migration 0279) : schéma en 7 domaines (PR-02), codes contrôlés (PR-08), 5 derniers instantanés gardés (PR-07).
