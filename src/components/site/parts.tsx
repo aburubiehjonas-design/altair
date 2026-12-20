@@ -7,7 +7,22 @@ import { shotSrcSet } from "@/lib/site/shots";
 
 /** Briques du site public : cadres d'appareils (captures réelles), en-têtes de section, appel final. */
 
-export function Browser({ shot, eager = false, className = "" }: { shot: Shot; eager?: boolean; className?: string }) {
+/**
+ * `eager` : capture chargée tout de suite (haut de page). `priority` (par défaut = `eager`) : demandée en priorité
+ * haute, avant la police et la feuille de style. v0.686 : l'accueil la retire, sa capture étant sous le titre (élément le
+ * plus grand de l'écran) et hors de l'écran du téléphone ; elle reste prioritaire sur les pages module, où c'est elle.
+ */
+export function Browser({
+  shot,
+  eager = false,
+  priority = eager,
+  className = "",
+}: {
+  shot: Shot;
+  eager?: boolean;
+  priority?: boolean;
+  className?: string;
+}) {
   return (
     <figure className={`st-browser ${className}`}>
       <div className="st-browser-bar" aria-hidden>
@@ -24,7 +39,7 @@ export function Browser({ shot, eager = false, className = "" }: { shot: Shot; e
         width={1600}
         height={1000}
         loading={eager ? "eager" : "lazy"}
-        fetchPriority={eager ? "high" : undefined}
+        fetchPriority={eager && priority ? "high" : undefined}
         decoding="async"
       />
     </figure>
@@ -73,16 +88,18 @@ export function DeviceTrio({
   tablet,
   phone,
   eager = false,
+  priority = eager,
 }: {
   desktop: Shot;
   tablet?: Shot;
   phone: Shot;
   eager?: boolean;
+  priority?: boolean;
 }) {
   return (
     <div className="st-stage relative mx-auto max-w-[1080px]" data-progress>
       <div className="st-stage-inner relative">
-        <Browser shot={desktop} eager={eager} />
+        <Browser shot={desktop} eager={eager} priority={priority} />
         {tablet && (
           <div className="st-float-a absolute -bottom-10 -left-3 hidden w-[36%] sm:block lg:-left-14">
             <Tablet shot={tablet} />

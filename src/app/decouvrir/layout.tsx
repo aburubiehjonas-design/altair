@@ -6,6 +6,8 @@ import { siteSignupOpen } from "@/lib/site/signup";
 import { siteUrl } from "@/lib/site/url";
 import { JsonLd } from "@/components/site/json-ld";
 import { siteGraph } from "@/lib/site/schema";
+import { COMING_SOON, MODULES } from "@/lib/site/catalog";
+import "./site-tailwind.css";
 import "./site.css";
 
 /**
@@ -62,7 +64,11 @@ export default async function SiteLayout({ children }: { children: React.ReactNo
       >
         Aller au contenu
       </a>
-      <SiteHeader signupOpen={signupOpen} />
+      <SiteHeader
+        signupOpen={signupOpen}
+        modules={MODULES.map(({ slug, name, color, icon, tagline }) => ({ slug, name, color, icon, tagline }))}
+        comingSoon={COMING_SOON.map(({ name }) => ({ name }))}
+      />
       <main id="contenu">{children}</main>
       <SiteFooter signupOpen={signupOpen} />
       <SiteMotion />
