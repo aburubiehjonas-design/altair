@@ -44,6 +44,8 @@ COPY --from=build --chown=node:node /app/models ./models
 # Trames de contrats de l'avocat intégrées (v0.271, ADR-237).
 COPY --from=build --chown=node:node /app/trames ./trames
 COPY --from=build --chown=node:node /app/code-map.json ./code-map.json
+# Fiches de version de la page Nouveautés (v0.644, audit de propreté PR-03), lues au démarrage du serveur.
+COPY --from=build --chown=node:node /app/versions ./versions
 # Journal des migrations : la sonde de santé vérifie que toutes sont appliquées en base (ADR-185).
 COPY --from=build --chown=node:node /app/drizzle/meta/_journal.json ./drizzle/meta/_journal.json
 # Plusieurs copies du serveur sur le même port (ALTAIR_APP_WORKERS, défaut 2 ; 1 = server.js seul).

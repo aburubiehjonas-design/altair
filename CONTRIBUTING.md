@@ -55,8 +55,7 @@ Une nouvelle version met à jour, dans le même commit :
 | Fichier | Quoi |
 |---|---|
 | `package.json` | `version` |
-| `CHANGELOG.md` | Entrée `[x.y.z]` détaillée |
-| `src/lib/releases.ts` | Note en langage simple pour la page « Nouveautés » (un test vérifie qu'elle correspond) |
+| `versions/<x.y.z>.md` | Fiche de la version : note en langage simple pour la page « Nouveautés » et détail technique (format : [versions/README.md](versions/README.md) ; un test vérifie qu'elle se lit et correspond à `package.json`). `CHANGELOG.md` et `src/lib/releases/archive.ts` sont figés à la v0.643.1 |
 | `DECISIONS.md` | Un ADR si un choix technique est fait |
 | `KNOWN_ISSUES.md` | Les limites qui restent (identifiants K-…) |
 | `ROADMAP.md`, `TASKS.md` | L'avancement |

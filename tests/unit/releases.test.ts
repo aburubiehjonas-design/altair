@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { RELEASES, formatReleaseDate } from "@/lib/releases";
+import { RELEASES, formatReleaseDate, loadVersionFiles } from "@/lib/releases";
+import { ARCHIVED_RELEASES } from "@/lib/releases/archive";
 
 const pkg = JSON.parse(readFileSync("package.json", "utf8")) as { version: string };
 const changelog = readFileSync("CHANGELOG.md", "utf8");
@@ -15,8 +16,21 @@ describe("page Nouveautés", () => {
   it("la version publiée (package.json) est la première note", () => {
     expect(RELEASES[0]?.version).toBe(pkg.version);
   });
-  it("chaque note existe aussi dans CHANGELOG.md", () => {
-    for (const r of RELEASES) expect(changelog).toContain(`## [${r.version}]`);
+  it("chaque version figée existe aussi dans CHANGELOG.md", () => {
+    for (const r of ARCHIVED_RELEASES) expect(changelog).toContain(`## [${r.version}]`);
+  });
+  it("chaque fiche de versions/ se lit, porte son nom et suit les versions figées", () => {
+    const files = loadVersionFiles();
+    const archived = new Set<string>(ARCHIVED_RELEASES.map((r) => r.version));
+    for (const f of files) {
+      expect(archived.has(f.note.version), `${f.note.version} déjà dans archive.ts`).toBe(false);
+      expect(cmp(f.note.version, ARCHIVED_RELEASES[0]!.version)).toBeGreaterThan(0);
+    }
+    expect(RELEASES.length).toBe(files.length + ARCHIVED_RELEASES.length);
+  });
+  it("les versions figées ne bougent plus (nouvelles versions : versions/<version>.md)", () => {
+    expect(ARCHIVED_RELEASES[0]!.version).toBe("0.643.1");
+    expect(/^## \[([^\]]+)\]/m.exec(changelog)?.[1]).toBe("0.643.1");
   });
   it("versions uniques, de la plus récente à la plus ancienne, dates valides", () => {
     for (let i = 1; i < RELEASES.length; i++)
