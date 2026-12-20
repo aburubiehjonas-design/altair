@@ -241,6 +241,64 @@ describe("Avoirs reçus (AV-01 à AV-04)", () => {
     await recordCreditReceipt(A.ctx, b, { creditNoteNumber: "AV 500", creditNoteDate: "2026-11-29", amountHt: "5" });
     const d = (await getCreditRequest(A.ctx, b))!;
     expect(d.receipts[0]!.alsoOn.map((x) => x.requestId)).toEqual([a]);
+    expect(d.receipts[0]!.alsoOn[0]!.amountHt.toFixed()).toBe("5.00");
+  });
+
+  it("lot 3 : avoir du fournisseur trouvé dans Pennylane, proposé puis noté d'un clic, plus proposé ensuite", async () => {
+    const id = await newRequest();
+    const base = {
+      organizationId: A.ctx.organizationId,
+      establishmentId: est,
+      kind: "supplier_invoice",
+      paymentStatus: "unknown",
+    };
+    await db.insert(schema.pennylaneRecords).values([
+      {
+        ...base,
+        externalId: "pl-av1",
+        number: "AV-PL-1",
+        thirdParty: "MAREE DUPONT",
+        date: "2026-11-25",
+        amount: "-31.65",
+        tax: "-1.65",
+      },
+      // Facture (montant positif), autre fournisseur, avoir daté avant la demande : jamais proposés.
+      {
+        ...base,
+        externalId: "pl-f1",
+        number: "F-PL-1",
+        thirdParty: "MAREE DUPONT",
+        date: "2026-11-25",
+        amount: "120.00",
+      },
+      {
+        ...base,
+        externalId: "pl-av2",
+        number: "AV-PL-2",
+        thirdParty: "BOUCHERIE MARTIN",
+        date: "2026-11-25",
+        amount: "-10.00",
+      },
+      {
+        ...base,
+        externalId: "pl-av3",
+        number: "AV-PL-3",
+        thirdParty: "MAREE DUPONT",
+        date: "2026-11-01",
+        amount: "-8.00",
+      },
+    ]);
+    const d = (await getCreditRequest(A.ctx, id))!;
+    expect(d.pennylaneCredits.map((c) => [c.number, c.amountTtc, c.amountHt])).toEqual([["AV-PL-1", "31.65", "30.00"]]);
+    // Rien n'est noté sans clic : la demande n'a encore aucun avoir.
+    expect(d.receipts).toHaveLength(0);
+    const c = d.pennylaneCredits[0]!;
+    await recordCreditReceipt(A.ctx, id, { creditNoteNumber: c.number, creditNoteDate: c.date, amountHt: c.amountHt! });
+    const after = (await getCreditRequest(A.ctx, id))!;
+    expect(after.req.status).toBe("accepted");
+    expect(after.pennylaneCredits).toEqual([]);
+    const other = (await getCreditRequest(A.ctx, await newRequest()))!;
+    expect(other.pennylaneCredits).toEqual([]);
   });
 
   it("contrôles : date future, montant nul, autre organisation, lecture seule", async () => {

@@ -18,7 +18,7 @@ import { and, asc, eq, inArray, isNull, ne, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
-import { D, Money } from "@/lib/finance";
+import { D, Money, labelSimilarity, normalizeLabel } from "@/lib/finance";
 import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { creditNoteKey, settleCredit, type Settlement } from "@/lib/purchasing/credit-settlement";
@@ -249,7 +249,7 @@ export interface CreditReceiptView {
   cancelledAt: Date | null;
   cancelReason: string | null;
   /** Autres demandes de ce fournisseur où le même numéro d'avoir est noté (doublon possible). */
-  alsoOn: { requestId: string; number: string }[];
+  alsoOn: { requestId: string; number: string; amountHt: Money }[];
 }
 
 /** Avoirs reçus d'une demande (annulés compris, pour l'historique), avec les doublons possibles chez le même fournisseur. */
@@ -266,7 +266,7 @@ export async function creditReceiptsUnchecked(
     .orderBy(asc(R().creditNoteDate), asc(R().createdAt));
   if (!rows.length) return [];
   const others = await dbx
-    .select({ requestId: R().requestId, number: C().number, noteNumber: R().creditNoteNumber })
+    .select({ requestId: R().requestId, number: C().number, noteNumber: R().creditNoteNumber, amountHt: R().amountHt })
     .from(R())
     .innerJoin(C(), eq(C().id, R().requestId))
     .where(
@@ -291,6 +291,88 @@ export async function creditReceiptsUnchecked(
       ? []
       : others
           .filter((o) => creditNoteKey(o.noteNumber) === creditNoteKey(x.creditNoteNumber))
-          .map((o) => ({ requestId: o.requestId, number: o.number })),
+          .map((o) => ({ requestId: o.requestId, number: o.number, amountHt: Money.of(o.amountHt) })),
   }));
+}
+
+/** Avoir fournisseur lu dans Pennylane, proposé pour une demande (jamais noté sans clic). */
+export interface PennylaneCreditCandidate {
+  recordId: string;
+  number: string;
+  date: string;
+  /** Montant TTC de l'avoir, positif. */
+  amountTtc: string;
+  /** HT = TTC − TVA si Pennylane donne la TVA ; null sinon (à saisir). */
+  amountHt: string | null;
+  thirdParty: string | null;
+}
+
+/**
+ * Avoirs du fournisseur trouvés dans Pennylane (audit Achats du 20/12/2026, lot 3) : factures fournisseurs de montant
+ * négatif de l'établissement, au nom proche du fournisseur, datées du jour de la demande ou après (un avoir ne précède pas sa demande), dont le numéro
+ * n'est noté sur aucune demande de ce fournisseur. Simple proposition : la personne choisit et confirme le montant.
+ * Hypothèse documentée (K-690) : Pennylane renvoie un avoir fournisseur comme une facture de montant négatif.
+ */
+export async function pennylaneCreditCandidatesUnchecked(
+  organizationId: string,
+  req: { establishmentId: string; supplierId: string; supplierName: string; requestDate: string },
+  dbx: DB = defaultDb,
+): Promise<PennylaneCreditCandidate[]> {
+  const R = schema.pennylaneRecords;
+  const rows = await dbx
+    .select({
+      id: R.id,
+      number: R.number,
+      date: R.date,
+      amount: R.amount,
+      tax: R.tax,
+      thirdParty: R.thirdParty,
+      label: R.label,
+    })
+    .from(R)
+    .where(
+      and(
+        eq(R.organizationId, organizationId),
+        eq(R.establishmentId, req.establishmentId),
+        eq(R.kind, "supplier_invoice"),
+        sql`${R.amount} < 0`,
+        sql`${R.date} >= ${req.requestDate}`,
+      ),
+    )
+    .orderBy(asc(R.date))
+    .limit(200);
+  if (!rows.length) return [];
+  const used = await dbx
+    .select({ n: schema.creditRequestReceipts.creditNoteNumber })
+    .from(schema.creditRequestReceipts)
+    .where(
+      and(
+        eq(schema.creditRequestReceipts.organizationId, organizationId),
+        eq(schema.creditRequestReceipts.supplierId, req.supplierId),
+        isNull(schema.creditRequestReceipts.cancelledAt),
+      ),
+    );
+  const usedKeys = new Set(used.map((u) => creditNoteKey(u.n)));
+  const name = normalizeLabel(req.supplierName);
+  return rows
+    .filter((r) => r.number && r.date && r.amount)
+    .filter((r) =>
+      r.thirdParty
+        ? labelSimilarity(req.supplierName, r.thirdParty) >= 0.6
+        : !!r.label && normalizeLabel(r.label).includes(name),
+    )
+    .filter((r) => !usedKeys.has(creditNoteKey(r.number!)))
+    .slice(0, 5)
+    .map((r) => {
+      const ttc = new D(r.amount!).abs();
+      const ht = r.tax !== null ? ttc.minus(new D(r.tax).abs()) : null;
+      return {
+        recordId: r.id,
+        number: r.number!,
+        date: r.date!,
+        amountTtc: ttc.toFixed(2),
+        amountHt: ht && ht.gt(0) ? ht.toFixed(2) : null,
+        thirdParty: r.thirdParty,
+      };
+    });
 }
