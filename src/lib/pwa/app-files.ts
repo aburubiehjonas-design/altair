@@ -10,6 +10,7 @@
 
 /** Débuts d'adresse des pages qui renvoient un fichier (route.ts avec Content-Disposition) ; un test vérifie la liste. */
 export const APP_FILE_ROUTES: readonly RegExp[] = [
+  /^\/altair-pdf\/resultat$/,
   /^\/achats\/commandes\/[^/]+\/bon-de-livraison$/,
   /^\/achats\/mercuriales\/export$/,
   /^\/administration\/(donnees|journal)\/export$/,

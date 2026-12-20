@@ -1,0 +1,1300 @@
+"use client";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type DragEvent,
+  type ReactNode,
+} from "react";
+import {
+  ArrowDown,
+  ArrowLeftRight,
+  ArrowUp,
+  BadgeCheck,
+  Calculator,
+  ChevronLeft,
+  CircleCheck,
+  CircleX,
+  Combine,
+  Copy,
+  Crop,
+  Download,
+  Eraser,
+  ExternalLink,
+  EyeOff,
+  FileImage,
+  FileMinus,
+  FileOutput,
+  FilePlus,
+  FileStack,
+  Presentation,
+  FileText,
+  FileType,
+  FolderInput,
+  GitCompare,
+  Image as ImageIcon,
+  Images,
+  KeyRound,
+  Layers,
+  LayoutGrid,
+  ListOrdered,
+  LoaderCircle,
+  Lock,
+  LockOpen,
+  Minimize2,
+  Paperclip,
+  RotateCw,
+  ScanText,
+  Scissors,
+  Search,
+  ShieldCheck,
+  ShieldQuestion,
+  Stamp,
+  Star,
+  TextSearch,
+  Trash2,
+  TriangleAlert,
+  Upload,
+  Wrench,
+  X,
+  type LucideIcon,
+} from "lucide-react";
+import { Alert, Badge, Button, Card, Input, Label, Select, buttonClass } from "@/components/ui/primitives";
+import { searchTools, type OptionSpec, type ToolCategory, type ToolDef } from "@/lib/pdf-engine/catalog";
+import type { PdfToolResult } from "@/lib/pdf-engine/run";
+import type { CheckStatus, QcCheck } from "@/lib/pdf-engine/qc";
+import { signatureVerdict, type SignatureCheck } from "@/lib/pdf-engine/signature-verdict";
+import type { FinanceReport } from "@/lib/pdf-engine/finance-check";
+import type { PdfInspection } from "@/lib/pdf-engine/inspect";
+import { frBytes } from "@/lib/pdf-engine/limits";
+import {
+  previewPdfPagesAction,
+  putPdfChunkAction,
+  runPdfToolAction,
+  saveToFilesAction,
+  startPdfUploadAction,
+} from "./actions";
+
+const ICONS: Record<string, LucideIcon> = {
+  ArrowLeftRight,
+  BadgeCheck,
+  Calculator,
+  Combine,
+  Crop,
+  Eraser,
+  EyeOff,
+  FileImage,
+  FileMinus,
+  FileOutput,
+  FilePlus,
+  FileStack,
+  Presentation,
+  FileText,
+  FileType,
+  GitCompare,
+  Image: ImageIcon,
+  Images,
+  KeyRound,
+  Layers,
+  LayoutGrid,
+  ListOrdered,
+  Lock,
+  LockOpen,
+  Minimize2,
+  Paperclip,
+  RotateCw,
+  ScanText,
+  Scissors,
+  ShieldCheck,
+  ShieldQuestion,
+  Stamp,
+  TextSearch,
+  Wrench,
+};
+const Icon = ({ name, className = "h-5 w-5" }: { name: string; className?: string }) => {
+  const C = ICONS[name] ?? FileText;
+  return <C className={className} aria-hidden />;
+};
+
+/** Montant décimal du moteur (« 160.30 ») affiché à la française (« 160,30 € »), sans passer par un flottant. */
+const fr = (v: string | null | undefined) => (v ? `${v.replace(".", ",")} €` : "Donnée manquante");
+
+const FAV_KEY = "altair-pdf-favoris";
+const RECENT_KEY = "altair-pdf-recents";
+const listeners = new Set<() => void>();
+const cache = new Map<string, { raw: string | null; list: string[] }>();
+const EMPTY: string[] = [];
+/** Liste locale (favoris, récents) lue dans le navigateur ; même tableau tant que rien ne change. */
+const readList = (k: string): string[] => {
+  let raw: string | null = null;
+  try {
+    raw = localStorage.getItem(k);
+  } catch {
+    return EMPTY;
+  }
+  const hit = cache.get(k);
+  if (hit && hit.raw === raw) return hit.list;
+  let list: string[] = EMPTY;
+  try {
+    const v = JSON.parse(raw ?? "[]");
+    if (Array.isArray(v)) list = v.filter((x) => typeof x === "string").slice(0, 12);
+  } catch {
+    list = EMPTY;
+  }
+  cache.set(k, { raw, list });
+  return list;
+};
+const writeList = (k: string, list: string[]) => {
+  try {
+    localStorage.setItem(k, JSON.stringify(list));
+  } catch {
+    /* stockage plein ou refusé : la liste reste en l'état */
+  }
+  listeners.forEach((l) => l());
+};
+const subscribeLists = (l: () => void) => {
+  listeners.add(l);
+  window.addEventListener("storage", l);
+  return () => {
+    listeners.delete(l);
+    window.removeEventListener("storage", l);
+  };
+};
+const useLocalList = (k: string) =>
+  useSyncExternalStore(
+    subscribeLists,
+    () => readList(k),
+    () => EMPTY,
+  );
+
+type Picked = { id: string; file: File; uploadId: string | null };
+type Filter = "tous" | "favoris" | ToolCategory;
+
+const STATUS_ICON: Record<CheckStatus, ReactNode> = {
+  ok: <CircleCheck className="h-4 w-4 text-success" aria-label="Contrôle réussi" />,
+  attention: <TriangleAlert className="h-4 w-4 text-warning" aria-label="À vérifier" />,
+  echec: <CircleX className="h-4 w-4 text-danger" aria-label="Échec" />,
+};
+
+export function Studio(props: {
+  tools: ToolDef[];
+  categories: { code: ToolCategory; label: string; icon: string }[];
+  initialTool: string | null;
+  maxFileBytes: number;
+  maxFiles: number;
+  canSave: boolean;
+  establishments: { id: string; name: string }[];
+  defaultEstablishment: string | null;
+  kinds: { code: string; label: string }[];
+}) {
+  const [toolId, setToolId] = useState<string | null>(props.initialTool);
+  const [filter, setFilter] = useState<Filter>("tous");
+  const [q, setQ] = useState("");
+  const favs = useLocalList(FAV_KEY);
+  const recents = useLocalList(RECENT_KEY);
+  const search = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const typing = (e.target as HTMLElement | null)?.closest("input, textarea, select");
+      if (e.key === "/" && !typing) {
+        e.preventDefault();
+        setToolId(null);
+        setTimeout(() => search.current?.focus(), 0);
+      }
+      if (e.key === "Escape" && !typing) setToolId(null);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+
+  const toggleFav = (id: string) => {
+    const next = favs.includes(id) ? favs.filter((f) => f !== id) : [id, ...favs].slice(0, 12);
+    writeList(FAV_KEY, next);
+  };
+  const open = (id: string) => {
+    const next = [id, ...recents.filter((r) => r !== id)].slice(0, 6);
+    writeList(RECENT_KEY, next);
+    setToolId(id);
+    window.history.replaceState(null, "", `/altair-pdf?outil=${id}`);
+    window.scrollTo({ top: 0 });
+  };
+  const back = () => {
+    setToolId(null);
+    window.history.replaceState(null, "", "/altair-pdf");
+  };
+
+  const tool = props.tools.find((t) => t.id === toolId) ?? null;
+  if (tool)
+    return (
+      <ToolPanel
+        key={tool.id}
+        tool={tool}
+        onBack={back}
+        maxFileBytes={props.maxFileBytes}
+        canSave={props.canSave}
+        establishments={props.establishments}
+        defaultEstablishment={props.defaultEstablishment}
+        kinds={props.kinds}
+        fav={favs.includes(tool.id)}
+        onFav={() => toggleFav(tool.id)}
+      />
+    );
+
+  const found = q.trim() ? searchTools(q) : props.tools;
+  const shown = found.filter((t) =>
+    filter === "tous" ? true : filter === "favoris" ? favs.includes(t.id) : t.category === filter,
+  );
+  const recentTools = recents.map((id) => props.tools.find((t) => t.id === id)).filter((t): t is ToolDef => !!t);
+
+  return (
+    <div data-pdf-studio>
+      <div className="mb-4 flex flex-col gap-3 lg:flex-row lg:items-center">
+        <div className="relative lg:w-80">
+          <Search
+            className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted"
+            aria-hidden
+          />
+          <Input
+            ref={search}
+            type="search"
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+            placeholder="Chercher un outil (touche /)"
+            aria-label="Chercher un outil"
+            className="pl-9"
+            data-pdf-search
+          />
+        </div>
+        <nav className="flex flex-wrap gap-1.5" aria-label="Catégories d'outils">
+          {(
+            [
+              { code: "tous", label: "Tous", icon: "" },
+              { code: "favoris", label: "Favoris", icon: "" },
+              ...props.categories,
+            ] as { code: Filter; label: string; icon: string }[]
+          ).map((c) => (
+            <button
+              key={c.code}
+              type="button"
+              onClick={() => setFilter(c.code)}
+              aria-pressed={filter === c.code}
+              data-pdf-category={c.code}
+              className={`inline-flex h-11 items-center gap-1.5 rounded-full border px-3 text-sm lg:h-9 ${filter === c.code ? "border-accent bg-accent text-white" : "border-border bg-surface hover:bg-surface-2"}`}
+            >
+              {c.code === "favoris" && <Star className="h-3.5 w-3.5" aria-hidden />}
+              {c.label}
+            </button>
+          ))}
+        </nav>
+      </div>
+
+      {!q && filter === "tous" && recentTools.length > 0 && (
+        <div className="mb-4 flex flex-wrap items-center gap-2 text-sm">
+          <span className="text-muted">Récents</span>
+          {recentTools.map((t) => (
+            <button
+              key={t.id}
+              type="button"
+              onClick={() => open(t.id)}
+              className="inline-flex h-11 items-center gap-1.5 rounded-btn border border-border bg-surface px-3 hover:bg-surface-2 lg:h-8"
+            >
+              <Icon name={t.icon} className="h-4 w-4 text-accent" />
+              {t.label}
+            </button>
+          ))}
+        </div>
+      )}
+
+      {shown.length === 0 ? (
+        <p className="py-10 text-center text-sm text-muted">
+          {filter === "favoris" ? "Aucun favori : touchez l'étoile d'un outil." : "Aucun outil ne correspond."}
+        </p>
+      ) : (
+        <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5" data-pdf-tools>
+          {shown.map((t) => (
+            <li key={t.id} className="relative">
+              <button
+                type="button"
+                onClick={() => open(t.id)}
+                data-pdf-tool={t.id}
+                className="flex h-full w-full flex-col items-start gap-2 rounded-card border border-border bg-surface p-3 text-left shadow-xs transition hover:border-border-strong hover:bg-surface-2"
+              >
+                <span className="grid h-9 w-9 place-items-center rounded-btn bg-accent-soft text-accent">
+                  <Icon name={t.icon} />
+                </span>
+                <span className="text-sm font-semibold leading-tight">{t.label}</span>
+                <span className="text-xs leading-snug text-muted">{t.hint}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => toggleFav(t.id)}
+                aria-pressed={favs.includes(t.id)}
+                aria-label={favs.includes(t.id) ? `Retirer ${t.label} des favoris` : `Ajouter ${t.label} aux favoris`}
+                className="absolute right-1 top-1 grid h-11 w-11 place-items-center rounded-full text-muted hover:text-warning lg:h-8 lg:w-8"
+              >
+                <Star className={`h-4 w-4 ${favs.includes(t.id) ? "fill-warning text-warning" : ""}`} aria-hidden />
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      <p className="mt-6 text-xs text-muted">
+        Traitement sur le serveur ALTAIR, sans service extérieur. Chaque fichier produit est contrôlé avant d&apos;être
+        proposé ; il est effacé au bout de 30 minutes. Fichiers de {frBytes(props.maxFileBytes)} au plus,{" "}
+        {props.maxFiles} à la fois.
+      </p>
+    </div>
+  );
+}
+
+const OFFICE_ACCEPT = ".docx,.docm,.doc,.odt,.rtf,.txt,.md,.html,.htm,.xlsx,.xlsm,.xls,.ods,.csv,.pptx,.pptm,.ppt,.odp";
+const acceptOf = (t: ToolDef) =>
+  t.accepts === "office"
+    ? OFFICE_ACCEPT
+    : t.accepts === "pdf"
+      ? "application/pdf,.pdf"
+      : t.accepts === "image"
+        ? "image/jpeg,image/png,image/webp,image/gif,image/avif,image/bmp,.jpg,.jpeg,.png,.webp,.gif,.avif,.bmp"
+        : "application/pdf,.pdf,image/jpeg,image/png,image/webp,image/gif,image/avif,image/bmp";
+
+function defaults(tool: ToolDef): Record<string, string> {
+  const o: Record<string, string> = {};
+  for (const s of tool.options) {
+    if (s.type === "select") o[s.key] = s.default;
+    else if (s.type === "number") o[s.key] = String(s.default);
+    else if (s.type === "checkbox") o[s.key] = s.default ? "1" : "0";
+    else if (s.type === "text") o[s.key] = s.default ?? "";
+    else o[s.key] = "";
+  }
+  return o;
+}
+
+function ToolPanel({
+  tool,
+  onBack,
+  maxFileBytes,
+  canSave,
+  establishments,
+  defaultEstablishment,
+  kinds,
+  fav,
+  onFav,
+}: {
+  tool: ToolDef;
+  onBack: () => void;
+  maxFileBytes: number;
+  canSave: boolean;
+  establishments: { id: string; name: string }[];
+  defaultEstablishment: string | null;
+  kinds: { code: string; label: string }[];
+  fav: boolean;
+  onFav: () => void;
+}) {
+  const [files, setFiles] = useState<Picked[]>([]);
+  const [opts, setOpts] = useState<Record<string, string>>(() => defaults(tool));
+  const [needPassword, setNeedPassword] = useState(false);
+  const [step, setStep] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [result, setResult] = useState<PdfToolResult | null>(null);
+  const [over, setOver] = useState(false);
+  const [order, setOrder] = useState<number[] | null>(null);
+  const [thumbs, setThumbs] = useState<string[]>([]);
+  const input = useRef<HTMLInputElement>(null);
+  const busy = step !== null;
+
+  const addFiles = (list: FileList | File[]) => {
+    const arr = [...list];
+    const room = tool.maxFiles - files.length;
+    const tooBig = arr.filter((f) => f.size > maxFileBytes);
+    setError(
+      tooBig.length
+        ? `${tooBig.map((f) => f.name).join(", ")} : ${frBytes(maxFileBytes)} au plus.`
+        : arr.length > room
+          ? `${tool.maxFiles} fichier(s) au plus pour cet outil.`
+          : null,
+    );
+    const ok = arr.filter((f) => f.size <= maxFileBytes).slice(0, Math.max(0, room));
+    setFiles((cur) => [
+      ...cur,
+      ...ok.map((file) => ({ id: `${file.name}-${file.size}-${Math.random()}`, file, uploadId: null })),
+    ]);
+    setResult(null);
+    setOrder(null);
+    setThumbs([]);
+  };
+  const onDrop = (e: DragEvent) => {
+    e.preventDefault();
+    setOver(false);
+    if (e.dataTransfer.files.length) addFiles(e.dataTransfer.files);
+  };
+
+  /** Envoie chaque fichier en morceaux de 3 Mo (une seule fois : il est gardé pour relancer). Progression réelle. */
+  const upload = useCallback(async (): Promise<string[] | null> => {
+    const ids: string[] = [];
+    const total = files.reduce((s, f) => s + (f.uploadId ? 0 : f.file.size), 0) || 1;
+    let sent = 0;
+    const next = [...files];
+    for (const [n, p] of next.entries()) {
+      if (p.uploadId) {
+        ids.push(p.uploadId);
+        continue;
+      }
+      const start = await startPdfUploadAction({ size: p.file.size, fileName: p.file.name });
+      if (!start.ok) {
+        setError(`${p.file.name} : ${start.message}`);
+        return null;
+      }
+      for (let i = 0; i < start.chunks; i++) {
+        const part = new FormData();
+        part.set("uploadId", start.uploadId);
+        part.set("index", String(i));
+        const a = i * start.chunkBytes,
+          b = Math.min(p.file.size, (i + 1) * start.chunkBytes);
+        part.set("chunk", p.file.slice(a, b), "part");
+        const r = await putPdfChunkAction(part);
+        if (!r.ok) {
+          setError(`${p.file.name} : ${r.message}`);
+          return null;
+        }
+        sent += b - a;
+        setStep(`Envoi ${Math.round((sent / total) * 100)} %`);
+      }
+      next[n] = { ...p, uploadId: start.uploadId };
+      ids.push(start.uploadId);
+    }
+    setFiles(next);
+    return ids;
+  }, [files]);
+
+  const loadThumbs = async () => {
+    setError(null);
+    setStep("Envoi…");
+    try {
+      const ids = await upload();
+      if (!ids) return;
+      setStep("Miniatures…");
+      const r = await previewPdfPagesAction({ uploadId: ids[0]!, password: opts.password });
+      if (!r.ok) {
+        if (r.reason === "mot_de_passe") setNeedPassword(true);
+        setError(r.message);
+        return;
+      }
+      setThumbs(r.preview.thumbs);
+      setOrder(Array.from({ length: r.preview.pages }, (_, i) => i + 1));
+    } catch {
+      setError("L'envoi a été interrompu : vérifiez votre connexion et réessayez.");
+    } finally {
+      setStep(null);
+    }
+  };
+
+  const run = async () => {
+    if (busy) return;
+    if (files.length < tool.minFiles) {
+      setError(tool.minFiles > 1 ? `Choisissez au moins ${tool.minFiles} fichiers.` : "Choisissez un fichier.");
+      return;
+    }
+    setError(null);
+    setResult(null);
+    setStep("Envoi…");
+    try {
+      const ids = await upload();
+      if (!ids) return;
+      setStep("Traitement sur le serveur…");
+      const options = { ...opts };
+      if (tool.pageOrder && order) options.ordre = order.join(",");
+      const r = await runPdfToolAction({ tool: tool.id, uploadIds: ids, options });
+      if (!r.ok) {
+        if (r.reason === "mot_de_passe") setNeedPassword(true);
+        setError(r.message);
+        return;
+      }
+      setResult(r.result);
+    } catch {
+      setError("Le traitement a été interrompu : vérifiez votre connexion et réessayez.");
+    } finally {
+      setStep(null);
+    }
+  };
+
+  const move = (i: number, d: -1 | 1) =>
+    setFiles((cur) => {
+      const n = [...cur];
+      const j = i + d;
+      if (j < 0 || j >= n.length) return cur;
+      [n[i], n[j]] = [n[j]!, n[i]!];
+      return n;
+    });
+
+  const hasPasswordOpt = tool.options.some((o) => o.key === "password");
+
+  return (
+    <div data-pdf-panel={tool.id}>
+      <div className="mb-4 flex items-center gap-2">
+        <button type="button" onClick={onBack} className={buttonClass("ghost", "sm")} data-pdf-back>
+          <ChevronLeft className="h-4 w-4" aria-hidden /> Tous les outils
+        </button>
+        <span className="grid h-9 w-9 place-items-center rounded-btn bg-accent-soft text-accent">
+          <Icon name={tool.icon} />
+        </span>
+        <h2 className="text-lg font-semibold">{tool.label}</h2>
+        <button
+          type="button"
+          onClick={onFav}
+          aria-pressed={fav}
+          aria-label={fav ? "Retirer des favoris" : "Ajouter aux favoris"}
+          className="grid h-11 w-11 place-items-center rounded-full text-muted hover:text-warning lg:h-8 lg:w-8"
+        >
+          <Star className={`h-4 w-4 ${fav ? "fill-warning text-warning" : ""}`} aria-hidden />
+        </button>
+      </div>
+
+      <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_20rem]">
+        <div className="min-w-0 space-y-4">
+          <div
+            onDragOver={(e) => {
+              e.preventDefault();
+              setOver(true);
+            }}
+            onDragLeave={() => setOver(false)}
+            onDrop={onDrop}
+            className={`rounded-card border-2 border-dashed p-6 text-center transition ${over ? "border-accent bg-accent-soft" : "border-border bg-surface"}`}
+            data-pdf-drop
+          >
+            <Upload className="mx-auto mb-2 h-6 w-6 text-muted" aria-hidden />
+            <p className="text-sm">
+              {tool.maxFiles > 1 ? "Déposez vos fichiers ici" : "Déposez votre fichier ici"} ou{" "}
+              <button
+                type="button"
+                className="font-semibold text-accent underline"
+                onClick={() => input.current?.click()}
+              >
+                choisissez
+              </button>
+            </p>
+            <p className="mt-1 text-xs text-muted">
+              {tool.accepts === "office"
+                ? "Word, Excel, PowerPoint, OpenDocument, RTF, texte, CSV"
+                : tool.accepts === "pdf"
+                  ? "PDF"
+                  : tool.accepts === "image"
+                    ? "JPG, PNG, WebP, GIF, AVIF, BMP"
+                    : "PDF ou image"}{" "}
+              · {frBytes(maxFileBytes)} au plus{tool.maxFiles > 1 ? ` · ${tool.maxFiles} fichiers` : ""}
+            </p>
+            <input
+              ref={input}
+              type="file"
+              className="sr-only"
+              accept={acceptOf(tool)}
+              multiple={tool.maxFiles > 1}
+              onChange={(e) => {
+                if (e.target.files) addFiles(e.target.files);
+                e.target.value = "";
+              }}
+              data-pdf-input
+              aria-label="Choisir des fichiers"
+            />
+          </div>
+
+          {files.length > 0 && (
+            <ul className="divide-y divide-border rounded-card border border-border bg-surface" data-pdf-files>
+              {files.map((p, i) => (
+                <li key={p.id} className="flex items-center gap-2 px-3 py-2 text-sm">
+                  <FileText className="h-4 w-4 shrink-0 text-muted" aria-hidden />
+                  <span className="min-w-0 flex-1 truncate">{p.file.name}</span>
+                  <span className="num text-xs text-muted">{frBytes(p.file.size)}</span>
+                  {files.length > 1 && (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => move(i, -1)}
+                        disabled={i === 0}
+                        aria-label="Monter"
+                        className="grid h-11 w-11 place-items-center rounded-btn hover:bg-surface-2 disabled:opacity-30 lg:h-8 lg:w-8"
+                      >
+                        <ArrowUp className="h-4 w-4" aria-hidden />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => move(i, 1)}
+                        disabled={i === files.length - 1}
+                        aria-label="Descendre"
+                        className="grid h-11 w-11 place-items-center rounded-btn hover:bg-surface-2 disabled:opacity-30 lg:h-8 lg:w-8"
+                      >
+                        <ArrowDown className="h-4 w-4" aria-hidden />
+                      </button>
+                    </>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setFiles((cur) => cur.filter((x) => x.id !== p.id));
+                      setResult(null);
+                      setOrder(null);
+                      setThumbs([]);
+                    }}
+                    aria-label={`Retirer ${p.file.name}`}
+                    className="grid h-11 w-11 place-items-center rounded-btn text-muted hover:bg-surface-2 hover:text-danger lg:h-8 lg:w-8"
+                  >
+                    <X className="h-4 w-4" aria-hidden />
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+
+          {tool.pageOrder && files.length > 0 && (
+            <PageOrder thumbs={thumbs} order={order} setOrder={setOrder} onLoad={loadThumbs} busy={busy} />
+          )}
+
+          {error && <Alert tone="danger" title={error} />}
+          {result && (
+            <ResultView
+              result={result}
+              canSave={canSave}
+              establishments={establishments}
+              defaultEstablishment={defaultEstablishment}
+              kinds={kinds}
+            />
+          )}
+        </div>
+
+        <Card className="h-fit space-y-3" data-pdf-options>
+          {tool.options
+            .filter((o) => !(tool.pageOrder && o.key === "ordre" && order))
+            .map((o) => (
+              <OptionField
+                key={o.key}
+                spec={o}
+                value={opts[o.key] ?? ""}
+                onChange={(v) => setOpts((c) => ({ ...c, [o.key]: v }))}
+              />
+            ))}
+          {needPassword && !hasPasswordOpt && (
+            <OptionField
+              spec={{ key: "password", label: "Mot de passe du document", type: "password" }}
+              value={opts.password ?? ""}
+              onChange={(v) => setOpts((c) => ({ ...c, password: v }))}
+            />
+          )}
+          <Button
+            type="button"
+            onClick={run}
+            disabled={busy || files.length < tool.minFiles}
+            className="w-full"
+            data-pdf-run
+          >
+            {busy ? (
+              <>
+                <LoaderCircle className="h-4 w-4 animate-spin" aria-hidden /> {step}
+              </>
+            ) : (
+              tool.label
+            )}
+          </Button>
+          {busy && step?.startsWith("Traitement") && (
+            <p className="text-xs text-muted" role="status">
+              Vous pouvez continuer à utiliser ALTAIR dans un autre onglet.
+            </p>
+          )}
+        </Card>
+      </div>
+    </div>
+  );
+}
+
+function OptionField({ spec, value, onChange }: { spec: OptionSpec; value: string; onChange: (v: string) => void }) {
+  const id = `opt-${spec.key}`;
+  if (spec.type === "checkbox")
+    return (
+      <label className="flex min-h-11 items-center gap-2 text-sm lg:min-h-0">
+        <input
+          type="checkbox"
+          checked={value === "1"}
+          onChange={(e) => onChange(e.target.checked ? "1" : "0")}
+          className="h-4 w-4"
+        />
+        {spec.label}
+      </label>
+    );
+  return (
+    <div>
+      <Label htmlFor={id}>{spec.label}</Label>
+      {spec.type === "select" ? (
+        <Select id={id} value={value} onChange={(e) => onChange(e.target.value)}>
+          {spec.choices.map((c) => (
+            <option key={c.value} value={c.value}>
+              {c.label}
+            </option>
+          ))}
+        </Select>
+      ) : spec.type === "number" ? (
+        <div className="flex items-center gap-2">
+          <Input
+            id={id}
+            type="number"
+            inputMode="numeric"
+            min={spec.min}
+            max={spec.max}
+            value={value}
+            onChange={(e) => onChange(e.target.value)}
+          />
+          {spec.unit && <span className="text-sm text-muted">{spec.unit}</span>}
+        </div>
+      ) : spec.type === "password" ? (
+        <Input
+          id={id}
+          type="password"
+          autoComplete="off"
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+          data-pdf-password={spec.key}
+        />
+      ) : (
+        <Input
+          id={id}
+          type="text"
+          value={value}
+          maxLength={spec.type === "text" ? (spec.max ?? 200) : 200}
+          placeholder={spec.type === "pages" ? "1-3, 5, 8-fin" : spec.placeholder}
+          onChange={(e) => onChange(e.target.value)}
+        />
+      )}
+    </div>
+  );
+}
+
+/** Ordre des pages par glisser-déposer : miniatures réelles, dupliquer, retirer. */
+function PageOrder({
+  thumbs,
+  order,
+  setOrder,
+  onLoad,
+  busy,
+}: {
+  thumbs: string[];
+  order: number[] | null;
+  setOrder: (o: number[]) => void;
+  onLoad: () => void;
+  busy: boolean;
+}) {
+  const [drag, setDrag] = useState<number | null>(null);
+  if (!order)
+    return (
+      <Button type="button" variant="secondary" onClick={onLoad} disabled={busy} data-pdf-thumbs>
+        <LayoutGrid className="h-4 w-4" aria-hidden /> Afficher les pages
+      </Button>
+    );
+  const moveTo = (from: number, to: number) => {
+    if (from === to) return;
+    const n = [...order];
+    const [x] = n.splice(from, 1);
+    n.splice(to, 0, x!);
+    setOrder(n);
+  };
+  return (
+    <div>
+      <p className="mb-2 text-xs text-muted">
+        Glissez les pages pour changer l&apos;ordre ({order.length} page{order.length > 1 ? "s" : ""}).
+      </p>
+      <ol className="grid grid-cols-3 gap-2 sm:grid-cols-5 lg:grid-cols-6" data-pdf-pages>
+        {order.map((p, i) => (
+          <li
+            key={`${p}-${i}`}
+            draggable
+            onDragStart={() => setDrag(i)}
+            onDragOver={(e) => e.preventDefault()}
+            onDrop={() => {
+              if (drag !== null) moveTo(drag, i);
+              setDrag(null);
+            }}
+            className={`group relative cursor-grab rounded-btn border bg-surface p-1 ${drag === i ? "opacity-50" : ""} border-border`}
+          >
+            {thumbs[p - 1] ? (
+              // eslint-disable-next-line @next/next/no-img-element -- vignette en data: URL produite par le serveur, pas d'optimisation possible
+              <img
+                src={thumbs[p - 1]}
+                alt={`Page ${p}`}
+                className="mx-auto h-28 w-auto object-contain"
+                draggable={false}
+              />
+            ) : (
+              <div className="grid h-28 place-items-center text-xs text-muted">Page {p}</div>
+            )}
+            <div className="mt-1 flex items-center justify-between text-xs">
+              <span className="num">{p}</span>
+              <span className="flex gap-0.5">
+                <button
+                  type="button"
+                  aria-label={`Avancer la page ${p}`}
+                  onClick={() => moveTo(i, Math.max(0, i - 1))}
+                  className="grid h-8 w-8 place-items-center rounded hover:bg-surface-2"
+                >
+                  <ArrowUp className="h-3.5 w-3.5 -rotate-90" aria-hidden />
+                </button>
+                <button
+                  type="button"
+                  aria-label={`Dupliquer la page ${p}`}
+                  onClick={() => {
+                    const n = [...order];
+                    n.splice(i + 1, 0, p);
+                    setOrder(n);
+                  }}
+                  className="grid h-8 w-8 place-items-center rounded hover:bg-surface-2"
+                >
+                  <Copy className="h-3.5 w-3.5" aria-hidden />
+                </button>
+                <button
+                  type="button"
+                  aria-label={`Retirer la page ${p}`}
+                  disabled={order.length <= 1}
+                  onClick={() => setOrder(order.filter((_, k) => k !== i))}
+                  className="grid h-8 w-8 place-items-center rounded hover:bg-surface-2 hover:text-danger disabled:opacity-30"
+                >
+                  <Trash2 className="h-3.5 w-3.5" aria-hidden />
+                </button>
+              </span>
+            </div>
+          </li>
+        ))}
+      </ol>
+    </div>
+  );
+}
+
+const VERDICT: Record<CheckStatus, { tone: "success" | "warning" | "danger"; label: string }> = {
+  ok: { tone: "success", label: "Contrôle qualité réussi" },
+  attention: { tone: "warning", label: "Prêt, avec des points à vérifier" },
+  echec: { tone: "danger", label: "Un fichier n'a pas passé le contrôle : il n'est pas proposé" },
+};
+
+function Checks({ checks }: { checks: QcCheck[] }) {
+  return (
+    <ul className="mt-2 space-y-1 text-xs" data-pdf-checks>
+      {checks.map((c, i) => (
+        <li key={i} className="flex items-start gap-1.5">
+          {STATUS_ICON[c.status]}
+          <span>
+            <span className="font-medium">{c.label}</span>
+            {c.detail ? <span className="text-muted"> · {c.detail}</span> : null}
+          </span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function ResultView({
+  result,
+  canSave,
+  establishments,
+  defaultEstablishment,
+  kinds,
+}: {
+  result: PdfToolResult;
+  canSave: boolean;
+  establishments: { id: string; name: string }[];
+  defaultEstablishment: string | null;
+  kinds: { code: string; label: string }[];
+}) {
+  const v = VERDICT[result.verdict];
+  const hasFiles = result.files.length > 0 || result.rejected.length > 0;
+  return (
+    <div className="space-y-3" data-pdf-result={result.verdict}>
+      {hasFiles && <Alert tone={v.tone} title={v.label} />}
+      {result.notes.length > 0 && (
+        <ul className="space-y-1 text-sm text-muted">
+          {result.notes.map((n, i) => (
+            <li key={i}>{n}</li>
+          ))}
+        </ul>
+      )}
+      {result.files.map((f) => (
+        <Card key={f.index} className="p-3" data-pdf-file>
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="min-w-0 flex-1 truncate text-sm font-semibold">{f.name}</span>
+            <span className="num text-xs text-muted">{frBytes(f.size)}</span>
+            <a
+              href={`/altair-pdf/resultat?t=${result.token}&i=${f.index}`}
+              className={buttonClass("primary", "sm")}
+              data-pdf-download
+            >
+              <Download className="h-4 w-4" aria-hidden /> Télécharger
+            </a>
+            {/^(application\/pdf|image\/)/.test(f.mime) && (
+              <a
+                href={`/altair-pdf/resultat?t=${result.token}&i=${f.index}&voir=1`}
+                target="_blank"
+                rel="noopener"
+                className={buttonClass("secondary", "sm")}
+              >
+                <ExternalLink className="h-4 w-4" aria-hidden /> Ouvrir
+              </a>
+            )}
+            {canSave && result.token && /^(application\/pdf|image\/(jpeg|png|webp))$/.test(f.mime) && (
+              <SaveToFiles
+                token={result.token}
+                index={f.index}
+                establishments={establishments}
+                defaultEstablishment={defaultEstablishment}
+                kinds={kinds}
+              />
+            )}
+          </div>
+          <Checks checks={f.checks} />
+        </Card>
+      ))}
+      {result.rejected.map((r, i) => (
+        <Card key={`r${i}`} className="border-danger/40 p-3" data-pdf-rejected>
+          <p className="text-sm font-semibold text-danger">{r.name} : non proposé</p>
+          <Checks checks={r.checks} />
+        </Card>
+      ))}
+      <DataView data={result.data} />
+      <p className="text-xs text-muted">
+        {result.engines.join(" · ")} ·{" "}
+        {Math.max(1, Math.round(result.durationMs / 100) / 10)
+          .toString()
+          .replace(".", ",")}{" "}
+        s
+      </p>
+    </div>
+  );
+}
+
+function SaveToFiles({
+  token,
+  index,
+  establishments,
+  defaultEstablishment,
+  kinds,
+}: {
+  token: string;
+  index: number;
+  establishments: { id: string; name: string }[];
+  defaultEstablishment: string | null;
+  kinds: { code: string; label: string }[];
+}) {
+  const [openForm, setOpenForm] = useState(false);
+  const [est, setEst] = useState(defaultEstablishment ?? establishments[0]?.id ?? "");
+  const [kind, setKind] = useState(kinds[0]?.code ?? "autre");
+  const [state, setState] = useState<string | null>(null);
+  if (!establishments.length) return null;
+  if (!openForm)
+    return (
+      <button type="button" onClick={() => setOpenForm(true)} className={buttonClass("secondary", "sm")} data-pdf-save>
+        <FolderInput className="h-4 w-4" aria-hidden /> Mes fichiers
+      </button>
+    );
+  return (
+    <div className="flex w-full flex-wrap items-center gap-2 pt-2">
+      {establishments.length > 1 && (
+        <Select aria-label="Établissement" value={est} onChange={(e) => setEst(e.target.value)} className="w-auto">
+          {establishments.map((e) => (
+            <option key={e.id} value={e.id}>
+              {e.name}
+            </option>
+          ))}
+        </Select>
+      )}
+      <Select aria-label="Rangement" value={kind} onChange={(e) => setKind(e.target.value)} className="w-auto">
+        {kinds.map((k) => (
+          <option key={k.code} value={k.code}>
+            {k.label}
+          </option>
+        ))}
+      </Select>
+      <Button
+        type="button"
+        size="sm"
+        disabled={state === "…" || state === "Rangé"}
+        onClick={async () => {
+          setState("…");
+          const r = await saveToFilesAction({ token, index, establishmentId: est, kind });
+          setState(r.ok ? "Rangé" : r.message);
+        }}
+      >
+        Ranger
+      </Button>
+      {state && state !== "…" && (
+        <span className={`text-xs ${state === "Rangé" ? "text-success" : "text-danger"}`}>{state}</span>
+      )}
+    </div>
+  );
+}
+
+const yes = (b: boolean) => (b ? "Oui" : "Non");
+
+function DataView({ data }: { data: unknown }) {
+  const d = data as { kind?: string } | null;
+  if (!d?.kind) return null;
+  if (d.kind === "analyse")
+    return (
+      <AnalyseView
+        data={d as unknown as { info: PdfInspection; signatures: { signatures: SignatureCheck[] } | null }}
+      />
+    );
+  if (d.kind === "signatures")
+    return <SignaturesView sigs={(d as unknown as { report: { signatures: SignatureCheck[] } }).report.signatures} />;
+  if (d.kind === "facture") return <FactureView report={(d as unknown as { report: FinanceReport }).report} />;
+  if (d.kind === "ocr")
+    return <OcrView data={d as unknown as { text: string; doubtful: { text: string; conf: number }[] }} />;
+  if (d.kind === "comparaison")
+    return (
+      <CompareView
+        data={
+          d as unknown as {
+            diff: { op: string; page: number; text: string }[];
+            money: { op: string; page: number; text: string }[];
+            visual: { page: number; ratio: number | null }[];
+          }
+        }
+      />
+    );
+  return null;
+}
+
+function Row({ k, v }: { k: string; v: ReactNode }) {
+  return (
+    <div className="flex justify-between gap-3 border-b border-border py-1.5 text-sm last:border-0">
+      <span className="text-muted">{k}</span>
+      <span className="text-right font-medium">{v}</span>
+    </div>
+  );
+}
+
+function AnalyseView({ data }: { data: { info: PdfInspection; signatures: { signatures: SignatureCheck[] } | null } }) {
+  const i = data.info;
+  if (i.locked) return <Alert tone="warning" title="Mot de passe d'ouverture : indiquez-le pour analyser le reste." />;
+  const a = i.active;
+  const active = [
+    a.javascript && "scripts",
+    a.openAction && "action à l'ouverture",
+    a.launch && "lancement de programme",
+    a.embeddedFiles && "pièces jointes",
+    a.xfa && "formulaire XFA",
+    a.richMedia && "multimédia",
+    a.submitForm && "envoi de formulaire",
+  ].filter(Boolean);
+  const notEmbedded = i.fonts.filter((f) => !f.embedded);
+  return (
+    <Card className="p-3" data-pdf-analyse>
+      <Row k="Pages" v={i.pages} />
+      <Row k="Version PDF" v={i.pdfVersion ?? "Donnée manquante"} />
+      <Row
+        k="Protection"
+        v={
+          i.passwordKind === "ouverture"
+            ? "Mot de passe d'ouverture"
+            : i.passwordKind === "restrictions"
+              ? "Restrictions (mot de passe propriétaire)"
+              : "Aucune"
+        }
+      />
+      {i.encryption && (
+        <Row k="Chiffrement" v={`${i.encryption.method} ${i.encryption.bits} bits (R${i.encryption.revision})`} />
+      )}
+      {i.encryption && (
+        <Row
+          k="Droits"
+          v={`Impression ${yes(i.permissions.print)} · Copie ${yes(i.permissions.copy)} · Modification ${yes(i.permissions.modify)} · Annotations ${yes(i.permissions.annotate)} · Formulaires ${yes(i.permissions.forms)} · Assemblage ${yes(i.permissions.assemble)}`}
+        />
+      )}
+      <Row
+        k="Pages avec texte"
+        v={`${i.textPages.length} sur ${i.pages}${i.textPages.length < i.pages ? " (le reste est scanné : OCR utile)" : ""}`}
+      />
+      <Row k="Images" v={i.imagesCount} />
+      <Row
+        k="Polices"
+        v={`${i.fonts.length}${
+          notEmbedded.length
+            ? ` · non incorporées : ${notEmbedded
+                .map((f) => f.name)
+                .slice(0, 5)
+                .join(", ")}`
+            : " · toutes incorporées"
+        }`}
+      />
+      <Row k="Champs de formulaire" v={i.formFields} />
+      <Row k="Signets" v={i.outlines} />
+      <Row k="Pièces jointes" v={i.attachments.length ? i.attachments.slice(0, 5).join(", ") : "Aucune"} />
+      <Row k="Contenu actif" v={active.length ? <Badge tone="warning">{active.join(", ")}</Badge> : "Aucun"} />
+      <Row
+        k="Structure"
+        v={
+          i.structure === "saine" ? (
+            "Saine"
+          ) : i.structure === "avertissements" ? (
+            "Avertissements (réparable)"
+          ) : (
+            <Badge tone="danger">Abîmée : utilisez Réparer</Badge>
+          )
+        }
+      />
+      <Row k="Signatures numériques" v={a.signatures || "Aucune"} />
+      {data.signatures && <SignaturesView sigs={data.signatures.signatures} />}
+    </Card>
+  );
+}
+
+function SignaturesView({ sigs }: { sigs: SignatureCheck[] }) {
+  if (!sigs.length) return null;
+  return (
+    <div className="space-y-2" data-pdf-signatures>
+      {sigs.map((s) => {
+        const v = signatureVerdict(s);
+        return (
+          <Card key={s.index} className="p-3">
+            <Badge tone={v.status === "valide" ? "success" : v.status === "inconnu" ? "neutral" : "danger"}>
+              {v.label}
+            </Badge>
+            <Row k="Signataire" v={s.signer ?? "Donnée manquante"} />
+            <Row
+              k="Émetteur du certificat"
+              v={`${s.issuer ?? "Donnée manquante"}${s.certificate?.selfSigned ? " (auto-signé)" : ""}`}
+            />
+            <Row k="Signé le" v={s.signedAt?.replace("T", " à ") ?? "Donnée manquante"} />
+            {s.certificate && (
+              <Row k="Certificat valable" v={`du ${s.certificate.validFrom} au ${s.certificate.validTo}`} />
+            )}
+            <Row k="Confiance (liste européenne)" v="Non vérifiée" />
+          </Card>
+        );
+      })}
+    </div>
+  );
+}
+
+function FactureView({ report }: { report: FinanceReport }) {
+  const tone = report.verdict === "ok" ? "success" : report.verdict === "incoherent" ? "danger" : "warning";
+  return (
+    <Card className="p-3" data-pdf-facture={report.verdict}>
+      <div className="mb-2 flex flex-wrap gap-3 text-sm">
+        <span>
+          HT <b className="num">{fr(report.totals.ht)}</b>
+        </span>
+        <span>
+          TVA <b className="num">{fr(report.totals.tva)}</b>
+        </span>
+        <span>
+          TTC <b className="num">{fr(report.totals.ttc)}</b>
+        </span>
+        <Badge tone={tone}>
+          {report.verdict === "ok" ? "Cohérente" : report.verdict === "incoherent" ? "Incohérente" : "À vérifier"}
+        </Badge>
+      </div>
+      <ul className="space-y-1 text-xs">
+        {report.findings
+          .filter((f) => f.status !== "ok" || f.kind !== "ligne")
+          .map((f, i) => (
+            <li key={i} className="flex items-start gap-1.5">
+              {STATUS_ICON[f.status === "ok" ? "ok" : f.status === "incoherent" ? "echec" : "attention"]}
+              <span>
+                <span className="font-medium">{f.message}</span>
+                {f.line ? (
+                  <span className="text-muted">
+                    {" "}
+                    · ligne {f.line} : « {f.source} »
+                  </span>
+                ) : null}
+                {f.suggestion ? <span className="text-muted"> · lecture possible : {f.suggestion}</span> : null}
+              </span>
+            </li>
+          ))}
+      </ul>
+      <p className="mt-2 text-xs text-muted">
+        {report.lines.length} ligne(s) d&apos;article vérifiée(s) par le calcul.
+      </p>
+    </Card>
+  );
+}
+
+function OcrView({ data }: { data: { text: string; doubtful: { text: string; conf: number }[] } }) {
+  const doubt = useMemo(() => new Set(data.doubtful.map((w) => w.text)), [data.doubtful]);
+  const parts = data.text.replace(/\f/g, "\n").split(/(\s+)/);
+  return (
+    <Card className="p-3" data-pdf-ocr>
+      <p className="mb-2 text-xs text-muted">Mots surlignés : lecture incertaine, à relire ({data.doubtful.length}).</p>
+      <pre className="max-h-96 overflow-auto whitespace-pre-wrap text-sm">
+        {parts.slice(0, 20000).map((p, i) =>
+          doubt.has(p) ? (
+            <mark key={i} className="rounded bg-warning/20 px-0.5">
+              {p}
+            </mark>
+          ) : (
+            p
+          ),
+        )}
+      </pre>
+    </Card>
+  );
+}
+
+function CompareView({
+  data,
+}: {
+  data: {
+    diff: { op: string; page: number; text: string }[];
+    money: { op: string; page: number; text: string }[];
+    visual: { page: number; ratio: number | null }[];
+  };
+}) {
+  const [i, setI] = useState(0);
+  const changed = data.visual.filter((v) => v.ratio === null || v.ratio > 0.001);
+  return (
+    <Card className="space-y-3 p-3" data-pdf-compare>
+      <div className="flex flex-wrap gap-2 text-sm">
+        <Badge tone="success">+{data.diff.filter((d) => d.op === "add").length}</Badge>
+        <Badge tone="danger">−{data.diff.filter((d) => d.op === "del").length}</Badge>
+        <Badge tone={data.money.length ? "warning" : "neutral"}>{data.money.length} ligne(s) avec montant changé</Badge>
+        <span className="text-muted">
+          Pages qui changent à l&apos;œil : {changed.length ? changed.map((v) => v.page).join(", ") : "aucune"}
+        </span>
+      </div>
+      {data.diff.length > 0 && (
+        <>
+          <div className="flex items-center gap-2 text-xs">
+            <button
+              type="button"
+              className={buttonClass("secondary", "sm")}
+              onClick={() => setI(Math.max(0, i - 1))}
+              disabled={i === 0}
+            >
+              Précédente
+            </button>
+            <span className="num">
+              {i + 1} / {data.diff.length}
+            </span>
+            <button
+              type="button"
+              className={buttonClass("secondary", "sm")}
+              onClick={() => setI(Math.min(data.diff.length - 1, i + 1))}
+              disabled={i >= data.diff.length - 1}
+            >
+              Suivante
+            </button>
+          </div>
+          <ul className="max-h-96 space-y-0.5 overflow-auto font-mono text-xs">
+            {data.diff.map((d, k) => (
+              <li
+                key={k}
+                ref={(el) => {
+                  if (k === i && el) el.scrollIntoView({ block: "nearest" });
+                }}
+                className={`rounded px-1 ${d.op === "add" ? "bg-success/10 text-success" : "bg-danger/10 text-danger"} ${k === i ? "ring-2 ring-accent" : ""}`}
+              >
+                {d.op === "add" ? "+" : "−"} p.{d.page} {d.text}
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+    </Card>
+  );
+}
