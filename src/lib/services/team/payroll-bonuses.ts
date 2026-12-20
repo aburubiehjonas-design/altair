@@ -12,13 +12,17 @@ import { assertPeriod, type Period } from "@/lib/finance";
 import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { DomainError } from "@/lib/errors";
+import { isCalendarDay } from "@/lib/format/date-heure";
 
 export class PayrollBonusError extends DomainError {}
 
 export const payrollBonusSchema = z.object({
   establishmentId: z.string().uuid("Établissement obligatoire"),
   employeeId: z.string().uuid("Salarié obligatoire"),
-  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Date au format AAAA-MM-JJ"),
+  date: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/, "Date au format AAAA-MM-JJ")
+    .refine(isCalendarDay, "Date au format AAAA-MM-JJ"),
   label: z
     .string()
     .trim()

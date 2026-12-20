@@ -376,6 +376,8 @@ erDiagram
     numeric_5_2_ reception_tolerance_pct
     uuid updated_by FK
     timestamptz updated_at
+    numeric_5_2_ price_tolerance_pct
+    boolean require_customer_ref
   }
   purchase_families {
     uuid id PK
@@ -720,6 +722,8 @@ erDiagram
     text source
     uuid created_by FK
     timestamptz created_at
+    text price_kind
+    text reason
   }
   supplier_offers {
     uuid id PK

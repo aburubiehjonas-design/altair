@@ -18,6 +18,7 @@ import { PENNYLANE_PROVIDER } from "@/lib/services/finance/pennylane";
 import { MAIL_PROVIDER } from "@/lib/services/core/mail";
 import { ESTABLISHMENT_KINDS } from "@/lib/compliance/rules";
 import { DomainError } from "@/lib/errors";
+import { parisDate } from "@/lib/team/clock";
 
 export class SetupGuideError extends DomainError {}
 
@@ -88,7 +89,7 @@ export async function setupGuide(ctx: AccessContext, dbx: DB = defaultDb): Promi
   const e = schema.establishments,
     c = schema.integrationConnections,
     x = schema.expenseEntries;
-  const today = new Date().toISOString().slice(0, 10);
+  const today = parisDate(new Date());
   const [orgRow] = await dbx
     .select({ skipped: schema.organizations.onboardingSkipped })
     .from(schema.organizations)

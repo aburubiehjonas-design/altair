@@ -20,6 +20,7 @@ import { loadScope } from "../scope-data";
 import { CancelForm } from "../haccp/cancel-form";
 import { EstablishmentPicker } from "@/components/ui/establishment-picker";
 import { applyPlanningAction, approveEventAction, cancelEventAction, manualEventAction } from "./actions";
+import { isCalendarDay } from "@/lib/format/date-heure";
 
 export const metadata: Metadata = { title: "Pointeuse" };
 
@@ -40,7 +41,7 @@ export default async function ClockDayPage({
   const scope = await loadScope(s.ctx, sp, { allowAll: false });
   const est = scope.establishments.find((e) => e.id === scope.selection) ?? scope.establishments[0];
   const today = serviceDay(new Date());
-  const raw = typeof sp.d === "string" && /^\d{4}-\d{2}-\d{2}$/.test(sp.d) ? sp.d : today;
+  const raw = typeof sp.d === "string" && isCalendarDay(sp.d) ? sp.d : today;
   const day = raw > today ? today : raw;
   const canManage = hasPermission(s.ctx, "clock.manage");
   const b = est ? await dayBoard(s.ctx, est.id, day) : null;

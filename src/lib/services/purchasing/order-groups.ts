@@ -23,6 +23,7 @@ import {
   sendOrder,
 } from "@/lib/services/purchasing/orders";
 import { requireEstablishment } from "@/lib/services/core/scope";
+import { isCalendarDay } from "@/lib/format/date-heure";
 
 const G = schema.purchaseOrderGroups,
   O = schema.purchaseOrders,
@@ -34,7 +35,10 @@ export const GROUP_STATUS: Record<string, string> = { draft: "Brouillon", sent: 
 
 export const orderGroupSchema = z.object({
   supplierId: z.string().uuid("Fournisseur obligatoire"),
-  expectedDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Date de livraison invalide"),
+  expectedDate: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/, "Date de livraison invalide")
+    .refine(isCalendarDay, "Date de livraison invalide"),
   comment: z
     .string()
     .trim()

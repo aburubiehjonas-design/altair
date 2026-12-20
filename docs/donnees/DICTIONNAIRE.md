@@ -5,7 +5,7 @@ Fichier généré par `pnpm db:dictionnaire` (scripts/dictionnaire-donnees.ts) d
 `src/lib/db/schema/`. Colonnes « personnel » et « secret » : même classement qu'Admin ALTAIR › Base de données
 (jamais affichées en clair).
 
-310 tables, 4130 colonnes, 1117 clés étrangères, 1411 index, 583 contrôles, 146 déclencheurs.
+310 tables, 4134 colonnes, 1117 clés étrangères, 1411 index, 584 contrôles, 146 déclencheurs.
 
 | Domaine | Tables | Schéma des relations |
 |---|---|---|
@@ -4200,7 +4200,7 @@ Fournisseurs, produits, commandes, réceptions, stocks, fiches techniques.
 | [product_photos](#t-product_photos) | Photos de produits trouvées sur Wikipédia (v0.234) : gardées en base, une fois pour toutes, au lieu d'être retéléchargées après chaque mise en ligne. | 8 | commune |
 | [purchase_budgets](#t-purchase_budgets) | Budget d'achat de la semaine par poste et par établissement (v0.401), HT. | 8 | RLS par organisation |
 | [purchase_carts](#t-purchase_carts) | Panier partagé (lot 2 Achats, A-16) : un panier par établissement, commencé sur la tablette, fini sur le téléphone. | 7 | RLS par organisation |
-| [purchase_control_settings](#t-purchase_control_settings) | Seuils d'achat : seuil de hausse, fenêtre de mesure et tolérance de réception. | 8 | RLS par organisation |
+| [purchase_control_settings](#t-purchase_control_settings) | Seuils d'achat : seuil de hausse, fenêtre de mesure et tolérance de réception. | 10 | RLS par organisation |
 | [purchase_families](#t-purchase_families) | Catégories (familles) de produits propres à chaque restaurant (v0.356, demande du porteur du 12/12/2026) : ordre des pastilles, icône choisie ou image importée (déjà ramenée à la taille d'une icône par le navigateur). | 10 | RLS par organisation |
 | [purchase_invoice_lines](#t-purchase_invoice_lines) | — | 13 | RLS par organisation |
 | [purchase_invoices](#t-purchase_invoices) | — | 22 | RLS par organisation |
@@ -4221,7 +4221,7 @@ Fournisseurs, produits, commandes, réceptions, stocks, fiches techniques.
 | [stock_transfers](#t-stock_transfers) | Transfert de stock entre deux établissements de la même organisation : figé, annulable avec motif (FIN-STOCK-008). | 13 | RLS par organisation |
 | [supplier_customer_refs](#t-supplier_customer_refs) | Numéro client d'un établissement chez un fournisseur (v0.296, demande du porteur du 09/12/2026 : fournisseurs communs, mais « chaque établissement a son propre numéro client »). | 6 | RLS par organisation |
 | [supplier_logos](#t-supplier_logos) | Logo d'un fournisseur (v0.196), à part de sa fiche pour ne pas alourdir les listes : déposé par le restaurant (PNG, JPEG ou WebP, 300 Ko au plus). | 5 | RLS par organisation |
-| [supplier_offer_prices](#t-supplier_offer_prices) | Historique des prix d'une offre fournisseur (K-120) : une ligne par prix ou contenu connu (création, modification à la main, mercuriale importée ; reprise de l'existant à la migration). | 10 | RLS par organisation |
+| [supplier_offer_prices](#t-supplier_offer_prices) | Historique des prix d'une offre fournisseur (K-120) : une ligne par prix ou contenu connu (création, modification à la main, mercuriale importée ; reprise de l'existant à la migration). | 12 | RLS par organisation |
 | [supplier_offers](#t-supplier_offers) | Offre d'un fournisseur pour un produit : prix HT par unité d'offre et contenu (ex. | 20 | RLS par organisation |
 | [supplier_payment_notice_settings](#t-supplier_payment_notice_settings) | Avis de paiement aux fournisseurs (v0.492, Jonas 16/12/2026) : interrupteur général du restaurant. | 6 | RLS par organisation |
 | [supplier_payment_notices](#t-supplier_payment_notices) | Journal des avis de paiement : une ligne par facture payée vue par ALTAIR (jamais deux : index unique par pièce), avec l'e-mail parti ou la raison pour laquelle rien n'est parti. | 17 | RLS par organisation |
@@ -4597,7 +4597,7 @@ Clés étrangères : `updated_by` → users(id), suppression mise à vide.
 
 Index : `platform_catalog_items_pkey` (clé primaire) `btree (id)` ; `platform_catalog_items_updated_by_fkx` `btree (updated_by)` ; `platform_catalog_name_unit_uq` (unique) `btree (lower(name), unit) WHERE (archived_at IS NULL)`.
 
-Contrôles : `platform_catalog_items_unit_ck` `CHECK ((unit = ANY (ARRAY['kg'::text, 'g'::text, 'L'::text, 'cl'::text, 'pièce'::text, 'botte'::text, 'carton'::text, 'caisse'::text, 'pack'::text, 'colis'::text, 'bouteille'::text, 'fût'::text, 'BIB'::text, 'lot'::text, 'heure'::text, 'forfait'::text])))` ; `platform_catalog_pack_ck` `CHECK (((pack_size IS NULL) OR (pack_size > (0)::numeric)))` ; `platform_catalog_vat_ck` `CHECK (((vat_rate IS NULL) OR (vat_rate = ANY (ARRAY[(0)::numeric, 0.055, 0.10, 0.20]))))`.
+Contrôles : `platform_catalog_items_unit_ck` `CHECK ((unit = ANY (ARRAY['kg'::text, 'g'::text, 'L'::text, 'cl'::text, 'pièce'::text, 'botte'::text, 'carton'::text, 'caisse'::text, 'pack'::text, 'colis'::text, 'bouteille'::text, 'fût'::text, 'BIB'::text, 'sachet'::text, 'lot'::text, 'heure'::text, 'forfait'::text])))` ; `platform_catalog_pack_ck` `CHECK (((pack_size IS NULL) OR (pack_size > (0)::numeric)))` ; `platform_catalog_vat_ck` `CHECK (((vat_rate IS NULL) OR (vat_rate = ANY (ARRAY[(0)::numeric, 0.055, 0.10, 0.20]))))`.
 
 <a id="t-platform_catalog_offers"></a>
 
@@ -4629,7 +4629,7 @@ Clés étrangères : `item_id` → platform_catalog_items(id), suppression en ca
 
 Index : `platform_catalog_offers_pkey` (clé primaire) `btree (id)` ; `platform_catalog_offers_updated_by_fkx` `btree (updated_by)` ; `platform_offers_active_uq` (unique) `btree (supplier_id, item_id, lower(COALESCE(supplier_ref, ''::text))) WHERE (archived_at IS NULL)` ; `platform_offers_item_idx` `btree (item_id)` ; `platform_offers_supplier_idx` `btree (supplier_id)`.
 
-Contrôles : `platform_catalog_offers_content_unit_ck` `CHECK ((content_unit = ANY (ARRAY['kg'::text, 'g'::text, 'L'::text, 'cl'::text, 'pièce'::text, 'botte'::text, 'carton'::text, 'caisse'::text, 'pack'::text, 'colis'::text, 'bouteille'::text, 'fût'::text, 'BIB'::text, 'lot'::text, 'heure'::text, 'forfait'::text])))` ; `platform_offers_net_ck` `CHECK ((((net_quantity IS NULL) AND (net_unit IS NULL)) OR ((net_quantity > (0)::numeric) AND (net_unit = ANY (ARRAY['L'::text, 'cl'::text, 'kg'::text, 'g'::text])))))` ; `platform_offers_price_ck` `CHECK (((price_ht >= (0)::numeric) AND (content_quantity > (0)::numeric)))`.
+Contrôles : `platform_catalog_offers_content_unit_ck` `CHECK ((content_unit = ANY (ARRAY['kg'::text, 'g'::text, 'L'::text, 'cl'::text, 'pièce'::text, 'botte'::text, 'carton'::text, 'caisse'::text, 'pack'::text, 'colis'::text, 'bouteille'::text, 'fût'::text, 'BIB'::text, 'sachet'::text, 'lot'::text, 'heure'::text, 'forfait'::text])))` ; `platform_offers_net_ck` `CHECK ((((net_quantity IS NULL) AND (net_unit IS NULL)) OR ((net_quantity > (0)::numeric) AND (net_unit = ANY (ARRAY['L'::text, 'cl'::text, 'kg'::text, 'g'::text])))))` ; `platform_offers_price_ck` `CHECK (((price_ht >= (0)::numeric) AND (content_quantity > (0)::numeric)))`.
 
 <a id="t-platform_catalog_suppliers"></a>
 
@@ -4803,7 +4803,7 @@ Clés étrangères : `item_id` → purchase_items(id), suppression refusée ; `o
 
 Index : `price_request_lines_item_id_fk_idx` `btree (item_id)` ; `price_request_lines_item_uq` (unique) `btree (request_id, item_id)` ; `price_request_lines_organization_id_fk_idx` `btree (organization_id)` ; `price_request_lines_pkey` (clé primaire) `btree (id)`.
 
-Contrôles : `price_request_lines_amount_ck` `CHECK ((amount > (0)::numeric))` ; `price_request_lines_unit_ck` `CHECK ((unit = ANY (ARRAY['kg'::text, 'g'::text, 'L'::text, 'cl'::text, 'pièce'::text, 'botte'::text, 'carton'::text, 'caisse'::text, 'pack'::text, 'colis'::text, 'bouteille'::text, 'fût'::text, 'BIB'::text, 'lot'::text, 'heure'::text, 'forfait'::text])))`.
+Contrôles : `price_request_lines_amount_ck` `CHECK ((amount > (0)::numeric))` ; `price_request_lines_unit_ck` `CHECK ((unit = ANY (ARRAY['kg'::text, 'g'::text, 'L'::text, 'cl'::text, 'pièce'::text, 'botte'::text, 'carton'::text, 'caisse'::text, 'pack'::text, 'colis'::text, 'bouteille'::text, 'fût'::text, 'BIB'::text, 'sachet'::text, 'lot'::text, 'heure'::text, 'forfait'::text])))`.
 
 <a id="t-price_request_offers"></a>
 
@@ -4996,12 +4996,14 @@ Seuils d'achat : seuil de hausse, fenêtre de mesure et tolérance de réception
 | `reception_tolerance_pct` | numeric(5,2) | oui |  |  |
 | `updated_by` | uuid | non |  |  |
 | `updated_at` | timestamptz | non | `now()` |  |
+| `price_tolerance_pct` | numeric(5,2) | oui |  |  |
+| `require_customer_ref` | boolean | oui |  |  |
 
 Clés étrangères : `establishment_id` → establishments(id), suppression en cascade ; `organization_id` → organizations(id), suppression en cascade ; `updated_by` → users(id), suppression aucune action.
 
 Index : `purchase_control_settings_est_uq` (unique) `btree (establishment_id) WHERE (establishment_id IS NOT NULL)` ; `purchase_control_settings_establishment_id_fk_idx` `btree (establishment_id)` ; `purchase_control_settings_org_uq` (unique) `btree (organization_id) WHERE (establishment_id IS NULL)` ; `purchase_control_settings_organization_id_fk_idx` `btree (organization_id)` ; `purchase_control_settings_pkey` (clé primaire) `btree (id)` ; `purchase_control_settings_updated_by_fkx` `btree (updated_by)`.
 
-Contrôles : `purchase_control_settings_ck` `CHECK ((((rise_threshold_pct IS NULL) OR ((rise_threshold_pct > (0)::numeric) AND (rise_threshold_pct <= (100)::numeric))) AND ((rise_window_days IS NULL) OR ((rise_window_days >= 7) AND (rise_window_days <= 365))) AND ((reception_tolerance_pct IS NULL) OR ((reception_tolerance_pct >= (0)::numeric) AND (reception_tolerance_pct <= (50)::numeric)))))`.
+Contrôles : `purchase_control_settings_ck` `CHECK ((((rise_threshold_pct IS NULL) OR ((rise_threshold_pct > (0)::numeric) AND (rise_threshold_pct <= (100)::numeric))) AND ((rise_window_days IS NULL) OR ((rise_window_days >= 7) AND (rise_window_days <= 365))) AND ((reception_tolerance_pct IS NULL) OR ((reception_tolerance_pct >= (0)::numeric) AND (reception_tolerance_pct <= (50)::numeric))) AND ((price_tolerance_pct IS NULL) OR ((price_tolerance_pct >= (0)::numeric) AND (price_tolerance_pct <= (20)::numeric)))))`.
 
 <a id="t-purchase_families"></a>
 
@@ -5137,7 +5139,7 @@ Clés étrangères : `allergens_verified_by` → users(id), suppression mise à 
 
 Index : `purchase_items_allergens_verified_by_fkx` `btree (allergens_verified_by)` ; `purchase_items_default_supplier_id_fk_idx` `btree (default_supplier_id)` ; `purchase_items_org_barcode_uq` (unique) `btree (organization_id, barcode) WHERE (barcode IS NOT NULL)` ; `purchase_items_org_id_uq` (unique) `btree (organization_id, id)` ; `purchase_items_org_name_unit_uq` (unique) `btree (organization_id, lower(name), unit)` ; `purchase_items_pkey` (clé primaire) `btree (id)` ; `purchase_items_platform_idx` `btree (platform_item_id)`.
 
-Contrôles : `purchase_items_catalog_ck` `CHECK (((catalog_price_ht IS NULL) OR (catalog_price_ht >= (0)::numeric)))` ; `purchase_items_net_ck` `CHECK ((((net_quantity IS NULL) AND (net_unit IS NULL)) OR ((net_quantity > (0)::numeric) AND (net_unit = ANY (ARRAY['L'::text, 'cl'::text, 'ml'::text, 'kg'::text, 'g'::text])))))` ; `purchase_items_opened_life_ck` `CHECK (((opened_shelf_life_days IS NULL) OR ((opened_shelf_life_days >= 1) AND (opened_shelf_life_days <= 60))))` ; `purchase_items_pack_ck` `CHECK (((pack_size IS NULL) OR (pack_size > (0)::numeric)))` ; `purchase_items_unit_ck` `CHECK ((unit = ANY (ARRAY['kg'::text, 'g'::text, 'L'::text, 'cl'::text, 'pièce'::text, 'botte'::text, 'carton'::text, 'caisse'::text, 'pack'::text, 'colis'::text, 'bouteille'::text, 'fût'::text, 'BIB'::text, 'lot'::text, 'heure'::text, 'forfait'::text])))` ; `purchase_items_vat_ck` `CHECK (((vat_rate IS NULL) OR (vat_rate = ANY (ARRAY[(0)::numeric, 0.055, 0.10, 0.20]))))`.
+Contrôles : `purchase_items_catalog_ck` `CHECK (((catalog_price_ht IS NULL) OR (catalog_price_ht >= (0)::numeric)))` ; `purchase_items_net_ck` `CHECK ((((net_quantity IS NULL) AND (net_unit IS NULL)) OR ((net_quantity > (0)::numeric) AND (net_unit = ANY (ARRAY['L'::text, 'cl'::text, 'ml'::text, 'kg'::text, 'g'::text])))))` ; `purchase_items_opened_life_ck` `CHECK (((opened_shelf_life_days IS NULL) OR ((opened_shelf_life_days >= 1) AND (opened_shelf_life_days <= 60))))` ; `purchase_items_pack_ck` `CHECK (((pack_size IS NULL) OR (pack_size > (0)::numeric)))` ; `purchase_items_unit_ck` `CHECK ((unit = ANY (ARRAY['kg'::text, 'g'::text, 'L'::text, 'cl'::text, 'pièce'::text, 'botte'::text, 'carton'::text, 'caisse'::text, 'pack'::text, 'colis'::text, 'bouteille'::text, 'fût'::text, 'BIB'::text, 'sachet'::text, 'lot'::text, 'heure'::text, 'forfait'::text])))` ; `purchase_items_vat_ck` `CHECK (((vat_rate IS NULL) OR (vat_rate = ANY (ARRAY[(0)::numeric, 0.055, 0.10, 0.20]))))`.
 
 <a id="t-purchase_order_groups"></a>
 
@@ -5627,12 +5629,14 @@ Historique des prix d'une offre fournisseur (K-120) : une ligne par prix ou cont
 | `source` | text | non |  |  |
 | `created_by` | uuid | oui |  |  |
 | `created_at` | timestamptz | non | `now()` |  |
+| `price_kind` | text | oui |  |  |
+| `reason` | text | oui |  | personnel |
 
 Clés étrangères : `created_by` → users(id), suppression aucune action ; `offer_id` → supplier_offers(id), suppression en cascade ; `organization_id` → organizations(id), suppression en cascade.
 
 Index : `supplier_offer_prices_created_by_fkx` `btree (created_by)` ; `supplier_offer_prices_offer_idx` `btree (offer_id, effective_date)` ; `supplier_offer_prices_organization_id_fk_idx` `btree (organization_id)` ; `supplier_offer_prices_pkey` (clé primaire) `btree (id)`.
 
-Contrôles : `supplier_offer_prices_content_unit_ck` `CHECK ((content_unit = ANY (ARRAY['kg'::text, 'g'::text, 'L'::text, 'cl'::text, 'pièce'::text, 'botte'::text, 'carton'::text, 'caisse'::text, 'pack'::text, 'colis'::text, 'bouteille'::text, 'fût'::text, 'BIB'::text, 'lot'::text, 'heure'::text, 'forfait'::text])))` ; `supplier_offer_prices_price_ck` `CHECK (((price_ht >= (0)::numeric) AND (content_quantity > (0)::numeric)))` ; `supplier_offer_prices_source_ck` `CHECK ((source = ANY (ARRAY['manual'::text, 'import'::text, 'migration'::text, 'demande_prix'::text])))`.
+Contrôles : `supplier_offer_prices_content_unit_ck` `CHECK ((content_unit = ANY (ARRAY['kg'::text, 'g'::text, 'L'::text, 'cl'::text, 'pièce'::text, 'botte'::text, 'carton'::text, 'caisse'::text, 'pack'::text, 'colis'::text, 'bouteille'::text, 'fût'::text, 'BIB'::text, 'sachet'::text, 'lot'::text, 'heure'::text, 'forfait'::text])))` ; `supplier_offer_prices_kind_ck` `CHECK (((price_kind IS NULL) OR (price_kind = ANY (ARRAY['tarif'::text, 'promotion'::text, 'negocie'::text, 'correction'::text]))))` ; `supplier_offer_prices_price_ck` `CHECK (((price_ht >= (0)::numeric) AND (content_quantity > (0)::numeric)))` ; `supplier_offer_prices_source_ck` `CHECK ((source = ANY (ARRAY['manual'::text, 'import'::text, 'migration'::text, 'demande_prix'::text])))`.
 
 <a id="t-supplier_offers"></a>
 

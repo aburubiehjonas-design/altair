@@ -24,6 +24,7 @@ import { sniffMime } from "@/lib/services/team/employee-space";
 import { writeAudit } from "@/lib/services/core/audit";
 import { dispatchNotification, membersWith } from "@/lib/services/core/notification-center";
 import { requireEstablishment } from "@/lib/services/core/scope";
+import { isCalendarDay } from "@/lib/format/date-heure";
 
 export { MaintenanceError };
 const isUuid = (v: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
@@ -457,7 +458,10 @@ export const interventionSchema = z.object({
     .nullable()
     .transform((v) => v || null)
     .refine((v) => v === null || isUuid(v), "Panne invalide"),
-  performedOn: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Date de l'intervention obligatoire"),
+  performedOn: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/, "Date de l'intervention obligatoire")
+    .refine(isCalendarDay, "Date de l'intervention obligatoire"),
   kind: z.enum(INTERVENTION_KINDS.map((x) => x.code) as [InterventionKind, ...InterventionKind[]], {
     message: "Type invalide",
   }),

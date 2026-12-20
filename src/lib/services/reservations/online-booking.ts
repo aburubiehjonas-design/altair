@@ -26,6 +26,7 @@ import { notify } from "@/lib/services/core/feedback";
 import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { DomainError } from "@/lib/errors";
+import { isCalendarDay } from "@/lib/format/date-heure";
 
 export const ONLINE_IP_LIMIT = 5;
 const ONLINE_IP_WINDOW_MINUTES = 60;
@@ -264,7 +265,10 @@ export async function publicTimes(token: string, day: string, covers: number, no
 }
 
 export const publicBookingSchema = z.object({
-  day: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Date invalide"),
+  day: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/, "Date invalide")
+    .refine(isCalendarDay, "Date invalide"),
   time: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Choisissez une heure"),
   covers: z.coerce.number().int().min(1, "Nombre de personnes invalide"),
   name: z.string().trim().min(2, "Votre nom").max(80),
@@ -465,6 +469,7 @@ export const publicGroupSchema = z
     eventDate: z
       .string()
       .regex(/^\d{4}-\d{2}-\d{2}$/, "Date invalide")
+      .refine(isCalendarDay, "Date invalide")
       .optional()
       .nullable()
       .or(z.literal(""))

@@ -1,5 +1,5 @@
 import { routeSession } from "@/lib/auth/session";
-import { hasPermission } from "@/lib/auth/permissions";
+import { PermissionDeniedError, hasPermission } from "@/lib/auth/permissions";
 import { ReviewCardError, exportReviewCardPdf } from "@/lib/services/marketing/review-card";
 import { publicOrigin } from "@/lib/http/public-origin";
 
@@ -12,6 +12,9 @@ export async function GET(req: Request) {
   if (!s?.ctx) return new Response("Non authentifié", { status: 401 });
   if (!hasPermission(s.ctx, "reviews.view")) return new Response("Accès refusé", { status: 403 });
   const q = new URL(req.url).searchParams;
+  // Identifiant mal formé : refus clair, plus une requête en base qui échoue en erreur serveur (audit des bugs du 20/12).
+  if (!/^[0-9a-f-]{36}$/i.test(q.get("establishmentId") ?? ""))
+    return new Response("Établissement inconnu", { status: 400 });
   try {
     const { bytes, fileName } = await exportReviewCardPdf(
       s.ctx,
@@ -30,6 +33,7 @@ export async function GET(req: Request) {
     });
   } catch (e) {
     if (e instanceof ReviewCardError) return new Response(e.message, { status: 400 });
+    if (e instanceof PermissionDeniedError) return new Response("Accès refusé à cet établissement", { status: 403 });
     throw e;
   }
 }

@@ -43,6 +43,7 @@ import { COST_CENTERS, COST_CENTER_LABELS, guessCostCenter } from "@/lib/purchas
 import { approvalCheckUnchecked } from "@/lib/services/purchasing/purchase-budgets";
 import { dispatchNotification, membersWith } from "@/lib/services/core/notification-center";
 import { DomainError } from "@/lib/errors";
+import { isCalendarDay } from "@/lib/format/date-heure";
 
 export class OrderError extends DomainError {}
 /** La commande dépasse le budget de la semaine de son poste et la personne n'a pas le droit de valider (v0.401). */
@@ -58,7 +59,10 @@ export const ORDER_STATUS_LABELS: Record<OrderStatus, string> = {
 };
 
 const isUuid = (v: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
-const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Date invalide");
+const isoDate = z
+  .string()
+  .regex(/^\d{4}-\d{2}-\d{2}$/, "Date invalide")
+  .refine(isCalendarDay, "Date invalide");
 type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
 const today = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(new Date());
 const num = (label: string, scale: number) =>
@@ -415,6 +419,10 @@ export async function sendOrder(
         `Budget ${COST_CENTER_LABELS[over.costCenter].toLowerCase()} de la semaine dépassé de ${formatEUR(over.over)} (${formatEUR(over.spent.add(over.total))} pour ${formatEUR(over.budget)}) : la commande doit être validée par un responsable.`,
       );
   }
+  // Envoi sans numéro client bloqué si l'établissement l'a choisi (audit Achats du 20/12/2026, lot 2) ; sinon avertissement seul.
+  const requireRef = (await purchaseControlForUnchecked(ctx, [o.establishmentId], dbx)).get(
+    o.establishmentId,
+  )!.requireCustomerRef;
   const year = today().slice(0, 4);
   for (let attempt = 0; attempt < 5; attempt++) {
     const [{ max }] = (await dbx
@@ -437,6 +445,11 @@ export async function sendOrder(
         if (!k) throw new OrderError("Ajoutez au moins un produit avant d'envoyer la commande.");
         // Numéro client de l'établissement figé sur le bon (audit Achats du 20/12/2026, NC-01) : "" = envoyé sans numéro.
         const customerRef = (await customerRefFor(tx, ctx.organizationId, o.establishmentId, o.supplierId)) ?? "";
+        if (requireRef && !customerRef)
+          throw new OrderError(
+            "Numéro client manquant chez ce fournisseur : ajoutez-le sur la fiche du fournisseur avant d'envoyer la commande.",
+            { code: "refus" },
+          );
         await tx
           .update(schema.purchaseOrders)
           .set({ status: "sent", number, orderedAt: new Date(), sentCustomerRef: customerRef, updatedAt: new Date() })

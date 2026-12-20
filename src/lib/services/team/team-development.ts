@@ -38,6 +38,8 @@ import { requireEstablishment } from "@/lib/services/core/scope";
 import { createEmployee, listEmployees } from "@/lib/services/team/team";
 import { uploadEmployeeFile } from "@/lib/services/team/employee-space";
 import { DomainError } from "@/lib/errors";
+import { parisDate } from "@/lib/team/clock";
+import { isCalendarDay } from "@/lib/format/date-heure";
 
 export class TalentError extends DomainError {}
 type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
@@ -58,7 +60,10 @@ const optDate = z
   .nullable()
   .transform((v) => v || null)
   .refine((v) => v === null || /^\d{4}-\d{2}-\d{2}$/.test(v), "Date invalide");
-const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Date au format AAAA-MM-JJ");
+const isoDate = z
+  .string()
+  .regex(/^\d{4}-\d{2}-\d{2}$/, "Date au format AAAA-MM-JJ")
+  .refine(isCalendarDay, "Date au format AAAA-MM-JJ");
 const optDecimal = (label: string) =>
   z
     .string()
@@ -804,7 +809,7 @@ export async function listOnboardings(
       const its = byEmp.get(s.employee.id)!;
       const lastDone =
         its
-          .map((x) => x.doneAt?.toISOString().slice(0, 10) ?? "")
+          .map((x) => (x.doneAt ? parisDate(x.doneAt) : ""))
           .sort()
           .at(-1) ?? "";
       return {

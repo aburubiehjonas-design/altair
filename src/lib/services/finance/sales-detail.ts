@@ -17,6 +17,7 @@ import { servicePeriodsForMetrics } from "@/lib/services/finance/sales-settings"
 import { getOrganization } from "@/lib/services/account/structure";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { lastSalesImport } from "@/lib/services/steering/reporting";
+import { isCalendarDay } from "@/lib/format/date-heure";
 
 /**
  * Ventes détaillées (FIN-SALES-006 à 009) : lecture seule des ventes importées, par ticket, produit, service, heure,
@@ -133,7 +134,7 @@ export async function getTicket(
   dbx: DB = defaultDb,
 ) {
   await guard(ctx, [establishmentId], dbx);
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(businessDate) || !ticketRef.trim()) return null;
+  if (!isCalendarDay(businessDate) || !ticketRef.trim()) return null;
   const day: Period = { from: businessDate, to: businessDate };
   const [sales, payments, servicePeriods, org] = await Promise.all([
     listSales(ctx, [establishmentId], day, dbx),

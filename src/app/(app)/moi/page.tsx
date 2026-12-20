@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { storeAppFromUserAgent } from "@/lib/pwa/store-apps";
 import { requirePage } from "@/lib/auth/session";
 import { TeamPlanningScreen } from "@/components/team/my-space/team-planning-screen";
+import { isCalendarDay } from "@/lib/format/date-heure";
 
 export const metadata: Metadata = { title: "Mon planning" };
 
@@ -20,7 +21,7 @@ export default async function MyPlanning({
   const sp = await searchParams;
   if (!storeAppFromUserAgent((await headers()).get("user-agent"))) {
     const q = new URLSearchParams(Object.entries(sp).filter((e): e is [string, string] => typeof e[1] === "string"));
-    const date = sp.date && /^\d{4}-\d{2}-\d{2}$/.test(sp.date) ? `?date=${sp.date}` : "";
+    const date = sp.date && isCalendarDay(sp.date) ? `?date=${sp.date}` : "";
     redirect(sp.vue === "jour" || sp.vue === "semaine" ? `/mon-planning/equipe?${q}` : `/mon-planning${date}`);
   }
   return <TeamPlanningScreen sp={sp} base="/moi" profileHref="/mon-planning/moi" />;
