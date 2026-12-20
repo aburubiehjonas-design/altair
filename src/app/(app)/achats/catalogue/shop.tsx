@@ -48,7 +48,7 @@ import { familyIcon, productIllustration } from "@/lib/purchasing/product-images
 import { D, Money, formatEUR, formatQuantity, formatUnitPrice } from "@/lib/finance";
 import { minutesBeforeCutoff, cutoffLabel } from "@/lib/purchasing/order-progress";
 import { francoAmount, francoLabel, francoStatus } from "@/lib/purchasing/franco";
-import { minimumAdvice } from "@/lib/purchasing/best-supplier";
+import { fasterAdvice, minimumAdvice, type SpeedSupplier } from "@/lib/purchasing/best-supplier";
 import type { CatalogItem as FullItem, CatalogOffer, CatalogSupplier } from "@/lib/services/purchasing/order-catalog";
 
 /** Ce que la page envoie au téléphone (v0.257) : seulement les champs affichés, pour alléger la page de ~900 produits. */
@@ -120,6 +120,12 @@ const proposedFor = (it: CatalogItem, supplierId: string) => {
   if (!it.suggested) return "1";
   const qty = new D(it.suggested).times(it.packSize ?? "1"),
     size = packOf(it, supplierId).size;
+  return (size ? qty.div(size).ceil().clamp(1, 9999999) : qty).toString();
+};
+/** Même quantité (en unités de stock) chez un autre fournisseur, en ses colis, arrondie au colis supérieur (v0.695). */
+const amountAt = (it: CatalogItem, from: string, to: string, amount: string) => {
+  const qty = qtyOf(it, from, amount),
+    size = packOf(it, to).size;
   return (size ? qty.div(size).ceil().clamp(1, 9999999) : qty).toString();
 };
 /** Quantité habituelle (colis de la fiche) ramenée aux colis du fournisseur, comme la quantité proposée. */
@@ -564,6 +570,50 @@ export function CatalogShop({
     opts[sid] ?? { date: sup.get(sid)?.delivery ?? "", comment: "", showComment: false };
   const setOpt = (sid: string, patch: Partial<SupplierOpts>) =>
     setOpts((o) => ({ ...o, [sid]: { ...optOf(sid), ...patch } }));
+  // Plus rapide ailleurs (v0.695, Jonas 20/12) : même produit chez un fournisseur qui livre plus tôt, ou qui part
+  // tout de suite quand la commande actuelle attend son franco. Rien ne bouge sans clic ; le surcoût est affiché.
+  const faster = useMemo(() => {
+    const inCart = new Map(groups.map((g) => [g.s.id, g]));
+    const speed = new Map<string, SpeedSupplier>(
+      suppliers.map((x) => {
+        const g = inCart.get(x.id);
+        return [
+          x.id,
+          {
+            delivery: x.delivery,
+            chosen: g ? (opts[x.id]?.date ?? x.delivery) || null : null,
+            francoReached: g ? (g.fst?.ok ?? true) : !x.franco,
+            francoEur: x.franco?.unit === "eur" ? new D(x.franco.min) : null,
+            francoOther: !!x.franco && x.franco.unit !== "eur",
+          },
+        ];
+      }),
+    );
+    return fasterAdvice(
+      groups.flatMap((g) =>
+        g.lines.map((x) => ({
+          itemId: x.it.itemId,
+          name: x.it.name,
+          supplierId: g.s.id,
+          amountHt: new D(x.ht.toFixed()),
+          alternatives: x.it.offers
+            .filter((o) => o.supplierId !== g.s.id)
+            .flatMap((o) => {
+              const ht = lineHt(x.it, o.supplierId, amountAt(x.it, g.s.id, o.supplierId, x.line.amount));
+              return ht ? [{ supplierId: o.supplierId, amountHt: new D(ht.toFixed()) }] : [];
+            }),
+        })),
+      ),
+      speed,
+    );
+  }, [groups, suppliers, opts]);
+  const moveFaster = (m: (typeof faster)[number]) => {
+    const l = cart.find((x) => x.itemId === m.itemId && x.supplierId === m.from);
+    const it = byId.get(m.itemId);
+    if (l && it) setLine(m.itemId, m.to, amountAt(it, m.from, m.to, l.amount));
+  };
+  const extraLabel = (d: D) =>
+    d.gt(0) ? `+${formatEUR(Money.of(d))}` : d.lt(0) ? `−${formatEUR(Money.of(d.abs()))}` : "même prix";
   const badDate = groups.find((g) => {
     const d = optOf(g.s.id).date;
     return (
@@ -625,6 +675,21 @@ export function CatalogShop({
               <p className="rounded-2xl border border-dashed border-border bg-surface py-10 text-center text-sm text-muted">
                 Le panier est vide.
               </p>
+            )}
+            {faster.length > 0 && (
+              <div
+                className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-accent/30 bg-accent/5 p-3 text-sm"
+                data-cart-urgent
+              >
+                <span>
+                  Urgent ? {faster.length} produit{faster.length > 1 ? "s" : ""} peu{faster.length > 1 ? "vent" : "t"}{" "}
+                  arriver plus vite chez un autre fournisseur (
+                  {extraLabel(faster.reduce((t, m) => t.plus(m.extraHt), new D(0)))}).
+                </span>
+                <Button type="button" variant="secondary" onClick={() => faster.forEach(moveFaster)}>
+                  Tout passer au plus rapide
+                </Button>
+              </div>
             )}
             {groups.map((g) => {
               const progress = g.fst?.progress ?? null;
@@ -800,6 +865,35 @@ export function CatalogShop({
                             </button>
                           </li>
                         ))}
+                      </ul>
+                    </div>
+                  )}
+                  {faster.some((m) => m.from === g.s.id) && (
+                    <div className="mt-3 rounded-xl border border-accent/30 bg-accent/5 p-3 text-xs" data-faster-advice>
+                      <p className="mb-1.5 font-medium">
+                        {g.fst && !g.fst.ok
+                          ? "Franco non atteint : ces produits peuvent arriver plus vite ailleurs."
+                          : "Plus rapide ailleurs, si c'est urgent :"}
+                      </p>
+                      <ul className="space-y-1">
+                        {faster
+                          .filter((m) => m.from === g.s.id)
+                          .slice(0, 6)
+                          .map((m) => (
+                            <li key={m.itemId} className="flex items-center justify-between gap-2" data-faster-move>
+                              <span>
+                                {m.name} chez {sup.get(m.to)?.name} : livré {dayLabel(m.delivery)} (
+                                {extraLabel(m.extraHt)})
+                              </span>
+                              <button
+                                type="button"
+                                className="shrink-0 font-semibold text-accent"
+                                onClick={() => moveFaster(m)}
+                              >
+                                Passer chez {sup.get(m.to)?.name}
+                              </button>
+                            </li>
+                          ))}
                       </ul>
                     </div>
                   )}
