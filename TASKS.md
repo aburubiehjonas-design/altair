@@ -2,7 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
-- [x] v0.648 Achats, audit extrême du 20/12 lot 1 : avoirs partiels, avoir reçu noté par le restaurant, doublons d'avoir, numéro client figé sur le bon (attend la validation de Jonas).
+- [x] v0.652 Achats, audit extrême du 20/12 lot 1 : avoirs partiels, avoir reçu noté par le restaurant, doublons d'avoir, numéro client figé sur le bon (attend la validation de Jonas).
 - [ ] Achats, audit extrême lots 2-3 : seuils de tolérance des écarts de prix, avoirs lus dans Pennylane, historique des prix (motif, type de prix, validateur), réception hors ligne (attendent le choix de Jonas).
 
 - [x] Audit de propreté du 20/12, lot 4 « Serveur et GitHub » (v0.646) : 2 images d'outils gardées au lieu de 5 (PR-05), étiquette de version posée à chaque mise en ligne (PR-06). Reste : suppression des vieilles branches et des brouillons après accord de Jonas.
