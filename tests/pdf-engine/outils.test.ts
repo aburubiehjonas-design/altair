@@ -8,7 +8,7 @@ import { execFileSync } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { PDFDocument } from "pdf-lib";
+import { PDFDocument, degrees } from "pdf-lib";
 import { beforeAll, describe, expect, it } from "vitest";
 import { TOOLS } from "@/lib/pdf-engine/catalog";
 import { readResult } from "@/lib/pdf-engine/results";
@@ -124,6 +124,72 @@ describe("organiser", () => {
     okish(r);
     expect(text(await out(r))).toMatch(/\b3\b/);
   });
+  it("modifier : texte, surlignage, dessin, forme et masque posés, au bon endroit même sur une page tournée", async () => {
+    const doc = await PDFDocument.load(txt);
+    doc.getPage(0).setRotation(degrees(90));
+    const turned = await doc.save();
+    const modifs = JSON.stringify([
+      { t: "texte", p: 1, x: 0.05, y: 0.9, s: 10, c: "bleu", v: "Bon pour accord\nJonas Été" },
+      { t: "surligner", p: 1, x: 0.1, y: 0.3, w: 0.4, h: 0.03, c: "jaune" },
+      { t: "forme", p: 1, x: 0.1, y: 0.4, w: 0.3, h: 0.1, c: "rouge", e: 2 },
+      { t: "masquer", p: 1, x: 0.6, y: 0.94, w: 0.3, h: 0.03 },
+      {
+        t: "dessin",
+        p: 1,
+        c: "noir",
+        e: 1.5,
+        pts: [
+          [
+            [0.2, 0.7],
+            [0.3, 0.75],
+            [0.4, 0.7],
+          ],
+          [[0.5, 0.5]],
+        ],
+      },
+    ]);
+    for (const src of [txt, turned]) {
+      const r = await run("modifier", [f("a.pdf", src)], { modifs });
+      okish(r);
+      expect(r.notes.join(" ")).toMatch(/Caviarder/);
+      const b = await out(r);
+      const t = text(b);
+      for (const word of ["Bon", "pour", "accord", "Jonas", "Été"]) expect(t).toContain(word);
+      // Rendu réel de la page (rotation appliquée) : l'encre bleue du texte ajouté est en bas à gauche.
+      const dir = mkdtempSync(join(tmpdir(), "pdf-rendu-"));
+      try {
+        writeFileSync(join(dir, "a.pdf"), b);
+        execFileSync("pdftoppm", ["-r", "40", "-f", "1", "-l", "1", "-singlefile", join(dir, "a.pdf"), join(dir, "p")]);
+        const ppm = readFileSync(join(dir, "p.ppm"));
+        const head = /^P6\s+(\d+)\s+(\d+)\s+255\s/.exec(ppm.subarray(0, 40).toString("latin1"))!;
+        const [W, H, off] = [Number(head[1]), Number(head[2]), head[0].length];
+        let n = 0,
+          sx = 0,
+          sy = 0;
+        for (let y = 0; y < H; y++)
+          for (let x = 0; x < W; x++) {
+            const i = off + (y * W + x) * 3;
+            const [r, g, bl] = [ppm[i]!, ppm[i + 1]!, ppm[i + 2]!];
+            if (bl > 80 && bl - r > 50 && bl - g > 25) {
+              n++;
+              sx += x;
+              sy += y;
+            }
+          }
+        expect(n).toBeGreaterThan(5);
+        expect(sx / n / W).toBeLessThan(0.25);
+        expect(sy / n / H).toBeGreaterThan(0.85);
+      } finally {
+        rmSync(dir, { recursive: true, force: true });
+      }
+    }
+    await expect(run("modifier", [f("a.pdf", txt)], { modifs: "[]" })).rejects.toThrow(/Ajoutez/);
+    await expect(
+      run("modifier", [f("a.pdf", txt)], {
+        modifs: JSON.stringify([{ t: "texte", p: 1, x: 0, y: 0, s: 12, c: "noir", v: "東京" }]),
+      }),
+    ).rejects.toThrow(/police/);
+  }, 60_000);
   it("filigrane : texte ajouté, contenu conservé", async () => {
     const r = await run("filigrane", [f("a.pdf", txt)], { texte: "COPIE", opacite: "15" });
     okish(r);

@@ -1,3 +1,5 @@
+import { headers } from "next/headers";
+import { storeAppFromUserAgent } from "@/lib/pwa/store-apps";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { FilterChips } from "@/components/ui/filter-chips";
@@ -42,6 +44,8 @@ export default async function ReputationPage({
 }) {
   const s = await requirePage("reviews.view");
   const sp = await searchParams;
+  // Application MARKETING (v0.684.0, Jonas 20/12) : la liste des avis pour répondre ; chiffres et analyses sur ordinateur.
+  const inApp = !!storeAppFromUserAgent((await headers()).get("user-agent"));
   const scope = await loadScope(s.ctx, sp, { allowAll: true });
   const today = todayParis();
   const filter = REVIEW_FILTERS.find((f) => f === sp.f) ?? "tous";
@@ -83,53 +87,59 @@ export default async function ReputationPage({
         eyebrow="Marketing · Google"
         title="Avis"
         actions={
-          <Link
-            href="/reputation/reponses"
-            className="inline-flex h-11 items-center lg:h-10 rounded-btn border border-border bg-surface px-3 text-sm font-semibold hover:border-border-strong hover:bg-surface-2"
-            data-reply-rules-link
-          >
-            Réponses automatiques
-          </Link>
+          inApp ? undefined : (
+            <Link
+              href="/reputation/reponses"
+              className="inline-flex h-11 items-center lg:h-10 rounded-btn border border-border bg-surface px-3 text-sm font-semibold hover:border-border-strong hover:bg-surface-2"
+              data-reply-rules-link
+            >
+              Réponses automatiques
+            </Link>
+          )
         }
       />
-      <div className="mb-6 grid grid-cols-2 gap-4 lg:grid-cols-4" data-review-figures>
-        <FigureCard figure={figs.average} compact />
-        <div className="flex flex-col gap-1.5">
-          <FigureCard figure={figs.average90} compact />
-          {trend !== null && (
-            <p className={`px-1 text-xs ${trend >= 0 ? "text-success" : "text-danger"}`}>
-              {`${trend >= 0 ? "+" : "−"}${(Math.abs(trend) / 10).toFixed(1).replace(".", ",")} par rapport aux 90 jours d'avant`}
-            </p>
-          )}
-        </div>
-        <FigureCard figure={figs.responseRate} compact />
-        <FigureCard figure={figs.lateNegative} compact />
-      </div>
+      {!inApp && (
+        <>
+          <div className="mb-6 grid grid-cols-2 gap-4 lg:grid-cols-4" data-review-figures>
+            <FigureCard figure={figs.average} compact />
+            <div className="flex flex-col gap-1.5">
+              <FigureCard figure={figs.average90} compact />
+              {trend !== null && (
+                <p className={`px-1 text-xs ${trend >= 0 ? "text-success" : "text-danger"}`}>
+                  {`${trend >= 0 ? "+" : "−"}${(Math.abs(trend) / 10).toFixed(1).replace(".", ",")} par rapport aux 90 jours d'avant`}
+                </p>
+              )}
+            </div>
+            <FigureCard figure={figs.responseRate} compact />
+            <FigureCard figure={figs.lateNegative} compact />
+          </div>
 
-      <div className="mb-6 grid items-start gap-6 xl:grid-cols-[1fr_380px]">
-        <MonthlyRatingCard monthly={monthly} />
-        <Card data-distribution>
-          <CardTitle>Répartition</CardTitle>
-          <ul className="space-y-1.5">
-            {[...stats.distribution].reverse().map((d) => (
-              <li key={d.stars} className="flex items-center gap-2 text-xs">
-                <span className="w-8">{d.stars} ★</span>
-                <span className="h-2 flex-1 overflow-hidden rounded-full bg-surface-3">
-                  <span
-                    className="block h-full rounded-full bg-warning"
-                    style={{ width: `${(d.count / max) * 100}%` }}
-                  />
-                </span>
-                <span className="num w-8 text-right">{d.count}</span>
-              </li>
-            ))}
-          </ul>
-        </Card>
-      </div>
+          <div className="mb-6 grid items-start gap-6 xl:grid-cols-[1fr_380px]">
+            <MonthlyRatingCard monthly={monthly} />
+            <Card data-distribution>
+              <CardTitle>Répartition</CardTitle>
+              <ul className="space-y-1.5">
+                {[...stats.distribution].reverse().map((d) => (
+                  <li key={d.stars} className="flex items-center gap-2 text-xs">
+                    <span className="w-8">{d.stars} ★</span>
+                    <span className="h-2 flex-1 overflow-hidden rounded-full bg-surface-3">
+                      <span
+                        className="block h-full rounded-full bg-warning"
+                        style={{ width: `${(d.count / max) * 100}%` }}
+                      />
+                    </span>
+                    <span className="num w-8 text-right">{d.count}</span>
+                  </li>
+                ))}
+              </ul>
+            </Card>
+          </div>
+        </>
+      )}
 
       <div className="grid gap-6 xl:grid-cols-[1fr_380px]">
         <div className="min-w-0">
-          {old && old.ready && !old.demo && (old.unanswered > 0 || old.pending > 0) && (
+          {!inApp && old && old.ready && !old.demo && (old.unanswered > 0 || old.pending > 0) && (
             <Card className="mb-4" data-old-reviews>
               <div className="flex flex-wrap items-center gap-3">
                 <div className="min-w-0 flex-1">
@@ -269,56 +279,58 @@ export default async function ReputationPage({
             }
           />
         </div>
-        <div className="min-w-0 space-y-6">
-          <Card data-themes>
-            <CardTitle hint="Repérés par mots-clés dans le texte des avis des 12 derniers mois : indicatif, à vérifier en lisant les avis.">
-              Ce dont parlent vos clients
-            </CardTitle>
-            {themes.themes.length === 0 ? (
-              <p className="text-sm text-muted">
-                {themes.analysed
-                  ? "Aucun thème reconnu dans le texte des avis."
-                  : "Donnée manquante : aucun avis avec texte sur 12 mois."}
-              </p>
-            ) : (
-              <ul className="space-y-2">
-                {themes.themes.map((t) => (
-                  <li key={t.code}>
-                    <Link
-                      href={link("tous", t.code)}
-                      className="-mx-2 flex min-h-11 items-center gap-2 rounded-lg px-2 py-1.5 lg:min-h-0 text-sm hover:bg-surface-2"
-                      data-theme={t.code}
-                      aria-current={theme === t.code ? "page" : undefined}
-                    >
-                      <span className="min-w-0 flex-1">{t.label}</span>
-                      <span className="num text-xs text-muted">{t.count} avis</span>
-                      {/* Positif au-dessus du négatif, alignés (demande du porteur, 18/12/2026). */}
-                      <span className="flex w-24 shrink-0 flex-col items-end gap-1" data-theme-split>
-                        {t.positive > 0 && (
-                          <Badge tone="success">
-                            {t.positive} positif{t.positive > 1 ? "s" : ""}
-                          </Badge>
-                        )}
-                        {t.negative > 0 && (
-                          <Badge tone="danger">
-                            {t.negative} négatif{t.negative > 1 ? "s" : ""}
-                          </Badge>
-                        )}
-                      </span>
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            )}
-            {themes.analysed > 0 && (
-              <p className="mt-2 text-xs text-muted">
-                {themes.analysed} avis avec texte analysés. Les thèmes les plus critiqués sont en haut.
-              </p>
-            )}
-          </Card>
-        </div>
+        {!inApp && (
+          <div className="min-w-0 space-y-6">
+            <Card data-themes>
+              <CardTitle hint="Repérés par mots-clés dans le texte des avis des 12 derniers mois : indicatif, à vérifier en lisant les avis.">
+                Ce dont parlent vos clients
+              </CardTitle>
+              {themes.themes.length === 0 ? (
+                <p className="text-sm text-muted">
+                  {themes.analysed
+                    ? "Aucun thème reconnu dans le texte des avis."
+                    : "Donnée manquante : aucun avis avec texte sur 12 mois."}
+                </p>
+              ) : (
+                <ul className="space-y-2">
+                  {themes.themes.map((t) => (
+                    <li key={t.code}>
+                      <Link
+                        href={link("tous", t.code)}
+                        className="-mx-2 flex min-h-11 items-center gap-2 rounded-lg px-2 py-1.5 lg:min-h-0 text-sm hover:bg-surface-2"
+                        data-theme={t.code}
+                        aria-current={theme === t.code ? "page" : undefined}
+                      >
+                        <span className="min-w-0 flex-1">{t.label}</span>
+                        <span className="num text-xs text-muted">{t.count} avis</span>
+                        {/* Positif au-dessus du négatif, alignés (demande du porteur, 18/12/2026). */}
+                        <span className="flex w-24 shrink-0 flex-col items-end gap-1" data-theme-split>
+                          {t.positive > 0 && (
+                            <Badge tone="success">
+                              {t.positive} positif{t.positive > 1 ? "s" : ""}
+                            </Badge>
+                          )}
+                          {t.negative > 0 && (
+                            <Badge tone="danger">
+                              {t.negative} négatif{t.negative > 1 ? "s" : ""}
+                            </Badge>
+                          )}
+                        </span>
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {themes.analysed > 0 && (
+                <p className="mt-2 text-xs text-muted">
+                  {themes.analysed} avis avec texte analysés. Les thèmes les plus critiqués sont en haut.
+                </p>
+              )}
+            </Card>
+          </div>
+        )}
       </div>
-      {cmp && <ComparisonCard cmp={cmp} />}
+      {!inApp && cmp && <ComparisonCard cmp={cmp} />}
     </>
   );
 }

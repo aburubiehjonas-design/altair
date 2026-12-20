@@ -16,7 +16,7 @@ import {
   updateCatalogSupplier,
 } from "@/lib/services/platform/platform-catalog";
 import { formStamp, registerRestaurant } from "@/lib/services/account/signup";
-import { makeTenant, resetTestDatabase } from "./helpers";
+import { connectPlatformMailbox, makeTenant, resetTestDatabase } from "./helpers";
 
 // Données fictives uniquement (jamais de vrais fournisseurs ni de vrais prix dans le dépôt).
 let ADMIN: Awaited<ReturnType<typeof makeTenant>>;
@@ -48,6 +48,7 @@ beforeAll(async () => {
   await resetTestDatabase();
   ADMIN = await makeTenant("Altair");
   await db.update(schema.users).set({ platformAdmin: true }).where(eq(schema.users.id, ADMIN.userId));
+  await connectPlatformMailbox(ADMIN.org.id);
   await db
     .update(schema.organizations)
     .set({ isTest: true, modulePacks: ["haccp"] })
@@ -187,6 +188,7 @@ describe("base Achats commune : fournisseurs et prix partagés (v0.227)", () => 
       { ip, userAgent: "vitest" },
       { stamp: formStamp(Date.now() - 10_000, ip), honeypot: "" },
     );
+    expect(r).toMatchObject({ ok: true, outcome: "created" });
     const orgId = (r as { organizationId: string }).organizationId;
     expect(await suppliersOf(orgId)).toEqual([]);
     expect(await offersOf(orgId)).toEqual([]);

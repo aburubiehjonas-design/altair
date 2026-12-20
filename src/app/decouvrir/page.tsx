@@ -6,6 +6,7 @@ import { WhenVisible } from "@/components/site/when-visible";
 import { StoreAppsPanel, StoreBadges } from "@/components/site/stores";
 import { storesSentence } from "@/lib/site/stores";
 import { ModuleExplorer, RoleExplorer } from "@/components/site/explorers";
+import { explorerModules, roleModules } from "@/lib/site/explorer-data";
 import { SiteIcon } from "@/components/site/icons";
 import { Captured, DeviceTrio, FinalCta, SectionHead, delay } from "@/components/site/parts";
 import { ControlCenter, EcosystemOrbit, FaqList, ZeroForever } from "@/components/site/scenes";
@@ -79,7 +80,13 @@ export default async function SiteHome() {
           <EcosystemOrbit />
         </div>
         <div className="st-wrap mt-14 pb-24 sm:pb-32">
-          <DeviceTrio desktop={haccp.shots.desktop} tablet={MODULES[1]?.shots.tablet} phone={haccp.shots.phone} eager />
+          <DeviceTrio
+            desktop={haccp.shots.desktop}
+            tablet={MODULES[1]?.shots.tablet}
+            phone={haccp.shots.phone}
+            eager
+            priority={false}
+          />
         </div>
       </section>
       <div className="bg-canvas pt-6">
@@ -144,7 +151,7 @@ export default async function SiteHome() {
             lead="Chaque module est un vrai logiciel, avec son tableau de bord et son application. Ils partagent vos établissements, votre équipe et vos produits."
           />
           <div className="mt-12" data-reveal>
-            <ModuleExplorer />
+            <ModuleExplorer modules={explorerModules()} />
           </div>
           <div className="mt-16 rounded-sheet border border-dashed border-border-strong p-6 sm:p-8" data-reveal>
             <div className="flex flex-wrap items-center justify-between gap-3">
@@ -193,7 +200,7 @@ export default async function SiteHome() {
             lead="Choisissez-le : ALTAIR vous montre ce qu'il change dans votre journée."
           />
           <div className="mt-14" data-reveal>
-            <RoleExplorer compact />
+            <RoleExplorer compact modules={roleModules()} />
           </div>
         </div>
       </section>

@@ -8,7 +8,7 @@ import { PageHeader } from "@/components/ui/primitives";
 import { loadScope } from "../scope-data";
 import { Studio } from "./studio";
 
-export const metadata: Metadata = { title: "ALTAÏR PDF" };
+export const metadata: Metadata = { title: "AltairPDF" };
 
 /**
  * Marketing › ALTAÏR PDF (v0.664) : studio documentaire. Tout se fait sur le serveur ALTAIR (aucun service extérieur,
@@ -26,7 +26,7 @@ export default async function AltairPdfPage({
   const tool = typeof sp.outil === "string" && TOOLS.some((t) => t.id === sp.outil) ? sp.outil : null;
   return (
     <>
-      <PageHeader eyebrow="Marketing · ALTAÏR PDF" title="ALTAÏR PDF" />
+      <PageHeader eyebrow="Marketing · AltairPDF" title="AltairPDF" />
       <Studio
         tools={TOOLS}
         categories={TOOL_CATEGORIES}

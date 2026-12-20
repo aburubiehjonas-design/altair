@@ -66,6 +66,7 @@ const PUBLIC_SURFACE: Record<string, string> = {
   "fidelite/[code]/actions.ts": "carte de fidélité : code aléatoire, jamais la carte d'une fiche existante (N-01)",
   "fidelite/[code]/page.tsx": "carte de fidélité : code aléatoire, jamais la carte d'une fiche existante (N-01)",
   "hors-application/page.tsx": "site public, aucune donnée de restaurant hors fiche publiée",
+  "sur-ordinateur/page.tsx": "site public, aucune donnée de restaurant hors fiche publiée",
   "inscription/actions.ts": "connexion, inscription ou lien signé à usage unique",
   "inscription/confirmer/page.tsx": "connexion, inscription ou lien signé à usage unique",
   "inscription/renvoyer/page.tsx": "connexion, inscription ou lien signé à usage unique",

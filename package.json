@@ -33,7 +33,6 @@
     "lint:dead": "knip --no-progress",
     "budget:poids": "node scripts/budget-poids.mjs",
     "licences": "node scripts/licences.mjs",
-    "marque:renommer": "node scripts/renommer-marque.mjs",
     "code:map": "tsx scripts/code-map.ts",
     "test:coverage": "vitest run --coverage",
     "format": "prettier --write .",
