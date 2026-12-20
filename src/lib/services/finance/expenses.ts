@@ -30,8 +30,12 @@ import { requireEstablishment } from "@/lib/services/core/scope";
 import type { AltairPurchaseDoc } from "@/lib/pennylane/categories";
 import { assertPeriodOpen } from "@/lib/services/finance/period-guard";
 import { DomainError, NotFoundError } from "@/lib/errors";
+import { isCalendarDay } from "@/lib/format/date-heure";
 
-const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Date au format AAAA-MM-JJ");
+const isoDate = z
+  .string()
+  .regex(/^\d{4}-\d{2}-\d{2}$/, "Date au format AAAA-MM-JJ")
+  .refine(isCalendarDay, "Date au format AAAA-MM-JJ");
 const decimalStr = z
   .string()
   .trim()

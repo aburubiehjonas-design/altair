@@ -18,6 +18,7 @@ import { createInventory, saveInventoryCounts } from "@/lib/services/purchasing/
 import { createProduct } from "@/lib/services/purchasing/products";
 import { PURCHASE_UNITS as PURCHASE_UNITS_FOR_IMPORT } from "@/lib/services/purchasing/purchases";
 import { DomainError } from "@/lib/errors";
+import { isCalendarDay } from "@/lib/format/date-heure";
 
 export class InventoryImportError extends DomainError {}
 
@@ -259,7 +260,10 @@ const qty = z
   .refine((v) => /^\d{1,13}(\.\d{1,4})?$/.test(v), "Quantité invalide");
 export const applyImportSchema = z.object({
   establishmentId: z.string().uuid("Établissement obligatoire"),
-  countDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Date invalide"),
+  countDate: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/, "Date invalide")
+    .refine(isCalendarDay, "Date invalide"),
   fileName: z.string().trim().max(200).default(""),
   lines: z
     .array(

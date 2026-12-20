@@ -26,10 +26,14 @@ import { addDays } from "@/lib/reservations/rules";
 import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { DomainError } from "@/lib/errors";
+import { isCalendarDay } from "@/lib/format/date-heure";
 
 export class BankError extends DomainError {}
 const isUuid = (v: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
-const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Date invalide");
+const isoDate = z
+  .string()
+  .regex(/^\d{4}-\d{2}-\d{2}$/, "Date invalide")
+  .refine(isCalendarDay, "Date invalide");
 /** Montant saisi : « 1 234,56 », « -850 » ; renvoie une chaîne décimale. */
 const amountStr = (signed: boolean) =>
   z
@@ -858,7 +862,11 @@ export const planSchema = z
     label: z.string().trim().min(2, "Libellé obligatoire").max(120),
     category: z.string().refine(isBankCategory, "Catégorie invalide"),
     direction: z.enum(["in", "out"]),
-    amount: amountStr(false).refine((v) => !Money.of(v).isZero(), "Montant obligatoire"),
+    // Zod 4 passe aussi ce contrôle quand le format est déjà refusé : sans garde, « abc » levait une erreur serveur.
+    amount: amountStr(false).refine(
+      (v) => !/^\d{1,13}(\.\d{1,2})?$/.test(v) || !Money.of(v).isZero(),
+      "Montant obligatoire",
+    ),
     startDate: isoDate,
     recurrence: z.enum(["once", "weekly", "monthly", "quarterly"]),
     endDate: isoDate

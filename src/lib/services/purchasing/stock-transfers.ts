@@ -16,6 +16,7 @@ import { getValuationMethod } from "@/lib/services/purchasing/valuation";
 import { transferValuesByCategoryUnchecked } from "@/lib/services/purchasing/stock-transfer-moves";
 import { assertStockPeriodOpen } from "@/lib/services/finance/period-guard";
 import { DomainError } from "@/lib/errors";
+import { isCalendarDay } from "@/lib/format/date-heure";
 
 export class StockTransferError extends DomainError {}
 
@@ -67,7 +68,10 @@ async function assertAfterValidatedInventories(
 export const transferSchema = z.object({
   fromEstablishmentId: z.string().uuid("Établissement de départ obligatoire"),
   toEstablishmentId: z.string().uuid("Établissement d'arrivée obligatoire"),
-  transferDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Date invalide"),
+  transferDate: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/, "Date invalide")
+    .refine(isCalendarDay, "Date invalide"),
   comment: z
     .string()
     .trim()

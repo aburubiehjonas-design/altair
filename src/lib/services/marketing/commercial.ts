@@ -29,12 +29,16 @@ import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment, resolveEstablishmentScope } from "@/lib/services/core/scope";
 import { likePattern } from "@/lib/services/core/search";
 import { DomainError } from "@/lib/errors";
+import { isCalendarDay } from "@/lib/format/date-heure";
 
 export class LeadError extends DomainError {}
 type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
 
 const isUuid = (v: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
-const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Date invalide");
+const isoDate = z
+  .string()
+  .regex(/^\d{4}-\d{2}-\d{2}$/, "Date invalide")
+  .refine(isCalendarDay, "Date invalide");
 const opt = (max: number) =>
   z
     .string()

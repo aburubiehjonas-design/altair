@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requirePage } from "@/lib/auth/session";
-import { hasPermission } from "@/lib/auth/permissions";
+import { hasPermission, PermissionDeniedError } from "@/lib/auth/permissions";
 import { LeaveError, leaveDetail } from "@/lib/services/team/leave";
 import {
   ADJUSTMENT_COUNTERS,
@@ -60,7 +60,7 @@ export default async function LeaveDetailPage({ params }: { params: Promise<{ id
   try {
     d = await leaveDetail(s.ctx, id);
   } catch (e) {
-    if (e instanceof LeaveError) notFound();
+    if (e instanceof LeaveError || e instanceof PermissionDeniedError) notFound();
     throw e;
   }
   const { row, leaves, adjustments, today } = d;

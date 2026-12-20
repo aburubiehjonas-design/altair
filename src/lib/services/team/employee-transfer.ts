@@ -23,9 +23,13 @@ import { requireEstablishment } from "@/lib/services/core/scope";
 import { assertEmployeePeriodOpen } from "@/lib/services/finance/period-guard";
 import { TeamError, endContract } from "@/lib/services/team/team";
 import { todayParis } from "@/lib/web/scope";
+import { isCalendarDay } from "@/lib/format/date-heure";
 
 const isUuid = (v: string) => z.string().uuid().safeParse(v).success;
-const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Date au format AAAA-MM-JJ");
+const isoDate = z
+  .string()
+  .regex(/^\d{4}-\d{2}-\d{2}$/, "Date au format AAAA-MM-JJ")
+  .refine(isCalendarDay, "Date au format AAAA-MM-JJ");
 
 export type TransferTarget = {
   id: string;

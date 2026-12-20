@@ -34,13 +34,17 @@ import { listEstablishments } from "@/lib/services/account/structure";
 import { MAX_ZIP_BYTES } from "@/lib/services/finance/business-docs";
 import { todayParis } from "@/lib/web/scope";
 import { DomainError } from "@/lib/errors";
+import { isCalendarDay } from "@/lib/format/date-heure";
 
 export class PrivacyError extends DomainError {}
 /** Export individuel au-delà du plafond (K-133) : rien n'est préparé ni tracé. */
 export class PrivacyExportTooLargeError extends PrivacyError {}
 
 const isUuid = (v: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
-const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Date invalide");
+const isoDate = z
+  .string()
+  .regex(/^\d{4}-\d{2}-\d{2}$/, "Date invalide")
+  .refine(isCalendarDay, "Date invalide");
 const optDate = isoDate
   .optional()
   .nullable()

@@ -21,15 +21,15 @@ import { requireEstablishment } from "@/lib/services/core/scope";
 import { dispatchNotification, membersWith } from "@/lib/services/core/notification-center";
 import { loadAccessContext } from "@/lib/services/core/access";
 import { DomainError } from "@/lib/errors";
+import { isCalendarDay } from "@/lib/format/date-heure";
 
 export class PlanningSignatureError extends DomainError {}
-const isoDate = /^\d{4}-\d{2}-\d{2}$/;
 export type SignPeriod = "semaine" | "mois";
 type Meta = { ip?: string | null; userAgent?: string | null };
 
 /** Bornes d'une période : la semaine du lundi de `anyDate`, ou le mois de `anyDate`. */
 export function periodBounds(period: SignPeriod, anyDate: string): { start: string; end: string } {
-  if (!isoDate.test(anyDate)) throw new PlanningSignatureError("Date invalide.");
+  if (!isCalendarDay(anyDate)) throw new PlanningSignatureError("Date invalide.");
   if (period === "semaine") {
     const start = mondayOf(anyDate);
     return { start, end: addDays(start, 6) };
@@ -577,7 +577,7 @@ export async function weekSignatures(
   assertPermission(ctx, "team.view");
   await requireEstablishment(ctx, establishmentId, dbx);
   const out = new Map<string, SignatureState>();
-  if (!isoDate.test(monday)) return out;
+  if (!isCalendarDay(monday)) return out;
   const { start, end } = periodBounds("semaine", monday);
   const people = await periodEmployees(ctx, establishmentId, start, end, dbx);
   const { from, to } = coveringRange(start, end);
@@ -906,7 +906,7 @@ export async function setSignatureAuto(
   assertPermission(ctx, "team.manage");
   await requireEstablishment(ctx, establishmentId, dbx);
   const mode: SignatureAuto = modeIn === "" || modeIn === "aucun" ? null : asPeriod(modeIn);
-  if (!isoDate.test(today)) throw new PlanningSignatureError("Date invalide.");
+  if (!isCalendarDay(today)) throw new PlanningSignatureError("Date invalide.");
   const before = await signatureAutoSetting(ctx, establishmentId, dbx);
   await dbx.transaction(async (tx) => {
     await tx

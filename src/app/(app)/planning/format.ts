@@ -1,7 +1,8 @@
 /** Petits formats du planning (sortis de page.tsx, audit d'architecture ARC-03, v0.621). */
 import { fmtHours } from "@/lib/team/planning";
+import { isCalendarDay } from "@/lib/format/date-heure";
 
-export const isDate = (v: unknown): v is string => typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v);
+export const isDate = (v: unknown): v is string => typeof v === "string" && isCalendarDay(v);
 /** 07:00 → 7h00, comme sur un planning papier. */
 export const hm = (t: string) => `${Number(t.slice(0, 2))}h${t.slice(3, 5)}`;
 export const signed = (m: number) => `${m > 0 ? "+" : m < 0 ? "-" : ""}${fmtHours(Math.abs(m))}`;

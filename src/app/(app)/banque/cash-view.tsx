@@ -13,6 +13,7 @@ import { EstablishmentPicker } from "@/components/ui/establishment-picker";
 import { cashSettingsAction } from "./actions";
 import { TreasuryChart } from "./chart";
 import { pluriel } from "@/lib/format/pluriel";
+import { todayParis } from "@/lib/web/scope";
 
 const day = (iso: string) =>
   new Intl.DateTimeFormat("fr-FR", { timeZone: "UTC", weekday: "short", day: "numeric", month: "short" }).format(
@@ -57,7 +58,7 @@ export async function CashView({
       <PageHeader
         eyebrow="Finance"
         title="Trésorerie"
-        meta={`${p.establishment} · ${p.connected ? "lu automatiquement dans Pennylane" : "Pennylane non connecté"}${p.pennylane.lastSyncAt ? ` · dernière lecture le ${fr(p.pennylane.lastSyncAt.toISOString().slice(0, 10))}` : ""}`}
+        meta={`${p.establishment} · ${p.connected ? "lu automatiquement dans Pennylane" : "Pennylane non connecté"}${p.pennylane.lastSyncAt ? ` · dernière lecture le ${fr(todayParis(p.pennylane.lastSyncAt))}` : ""}`}
         actions={
           <div className="flex flex-wrap items-end gap-2">
             <EstablishmentPicker action="/banque" establishments={establishments} selected={est.id} />
