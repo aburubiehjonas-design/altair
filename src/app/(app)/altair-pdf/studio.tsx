@@ -46,6 +46,7 @@ import {
   LockOpen,
   Minimize2,
   Paperclip,
+  Pencil,
   RotateCw,
   ScanText,
   Scissors,
@@ -73,11 +74,14 @@ import { frBytes } from "@/lib/pdf-engine/limits";
 import {
   eraseMyPdfFilesAction,
   previewPdfPagesAction,
+  renderPdfPageAction,
   putPdfChunkAction,
   runPdfToolAction,
   saveToFilesAction,
   startPdfUploadAction,
 } from "./actions";
+import { PdfEditor, editLabel } from "./editor";
+import type { Edit } from "@/lib/pdf-engine/annotate";
 
 const ICONS: Record<string, LucideIcon> = {
   ArrowLeftRight,
@@ -106,6 +110,7 @@ const ICONS: Record<string, LucideIcon> = {
   LockOpen,
   Minimize2,
   Paperclip,
+  Pencil,
   RotateCw,
   ScanText,
   Scissors,
@@ -293,7 +298,7 @@ export function Studio(props: {
     <div data-pdf-studio className="space-y-8">
       {/* Les outils de base d'abord, en grand (maquette validée par Jonas le 20/12). */}
       <section aria-label="Outils de base">
-        <ul className="grid grid-cols-2 gap-3 md:grid-cols-4" data-pdf-essentials>
+        <ul className="grid grid-cols-2 gap-3 md:grid-cols-5" data-pdf-essentials>
           {essentials.map((e) => (
             <li key={e.label}>
               <button
@@ -392,6 +397,7 @@ export function Studio(props: {
 
 /** Outils de base affichés en grand, dans l'ordre de Jonas : un outil, ou une famille entière (Convertir). */
 const ESSENTIALS: { label: string; hint: string; icon: string; tool?: string; family?: ToolCategory }[] = [
+  { label: "Modifier", hint: "Écrire, surligner, signer", icon: "Pencil", tool: "modifier" },
   { label: "Fusionner", hint: "Plusieurs PDF en un seul", icon: "Combine", tool: "fusionner" },
   { label: "Diviser", hint: "Un PDF en plusieurs", icon: "Scissors", tool: "diviser" },
   { label: "Compresser", hint: "Plus léger, même lecture", icon: "Minimize2", tool: "compresser" },
@@ -450,6 +456,7 @@ function ToolPanel({
   const [over, setOver] = useState(false);
   const [order, setOrder] = useState<number[] | null>(null);
   const [thumbs, setThumbs] = useState<string[]>([]);
+  const [edits, setEdits] = useState<Edit[]>([]);
   const input = useRef<HTMLInputElement>(null);
   const busy = step !== null;
 
@@ -472,6 +479,7 @@ function ToolPanel({
     setResult(null);
     setOrder(null);
     setThumbs([]);
+    setEdits([]);
   };
   const onDrop = (e: DragEvent) => {
     e.preventDefault();
@@ -539,6 +547,23 @@ function ToolPanel({
     }
   };
 
+  const firstUpload = files[0]?.uploadId ?? null;
+  const loadPage = useCallback(
+    async (page: number) => {
+      if (!firstUpload) return "Rechargez le fichier.";
+      const r = await renderPdfPageAction({ uploadId: firstUpload, page, password: opts.password });
+      return r.ok ? r.render : r.message;
+    },
+    [firstUpload, opts.password],
+  );
+  // « Modifier » ouvre le PDF tout de suite : envoi + miniatures dès que le fichier est choisi.
+  const opening = useRef(false);
+  useEffect(() => {
+    if (!tool.editor || files.length !== 1 || order || busy || error || opening.current) return;
+    opening.current = true;
+    void loadThumbs().finally(() => (opening.current = false));
+  });
+
   const run = async () => {
     if (busy) return;
     if (files.length < tool.minFiles) {
@@ -554,6 +579,7 @@ function ToolPanel({
       setStep("Traitement sur le serveur…");
       const options = { ...opts };
       if (tool.pageOrder && order) options.ordre = order.join(",");
+      if (tool.editor) options.modifs = JSON.stringify(edits);
       const r = await runPdfToolAction({ tool: tool.id, uploadIds: ids, options });
       if (!r.ok) {
         if (r.reason === "mot_de_passe") setNeedPassword(true);
@@ -702,6 +728,7 @@ function ToolPanel({
                         setResult(null);
                         setOrder(null);
                         setThumbs([]);
+                        setEdits([]);
                       }}
                       aria-label={`Retirer ${p.file.name}`}
                       className="grid h-11 w-11 place-items-center rounded-btn text-muted hover:bg-surface-2 hover:text-danger lg:h-8 lg:w-8"
@@ -718,7 +745,15 @@ function ToolPanel({
                 <Upload className="h-4 w-4" aria-hidden /> Ajouter {tool.maxFiles > 1 ? "des fichiers" : "un fichier"}
               </Button>
             )}
-            {(tool.pageOrder || (tool.accepts === "pdf" && files.length === 1)) && (
+            {tool.editor && order && (
+              <PdfEditor pages={order.length} thumbs={thumbs} loadPage={loadPage} edits={edits} setEdits={setEdits} />
+            )}
+            {tool.editor && !order && busy && (
+              <p className="flex items-center gap-2 text-sm text-muted" role="status">
+                <LoaderCircle className="h-4 w-4 animate-spin" aria-hidden /> Ouverture du PDF…
+              </p>
+            )}
+            {!tool.editor && (tool.pageOrder || (tool.accepts === "pdf" && files.length === 1)) && (
               <PageOrder
                 thumbs={thumbs}
                 order={order}
@@ -743,6 +778,35 @@ function ToolPanel({
           <aside className="border-t border-border p-5 lg:border-l lg:border-t-0" data-pdf-options>
             <div className="flex flex-col gap-4 lg:sticky lg:top-24 lg:min-h-[28rem]">
               <div className="flex-1 space-y-3">
+                {tool.editor && (
+                  <div data-pdf-edits>
+                    <p className="mb-2 text-sm font-semibold">Ajouts ({edits.length})</p>
+                    {edits.length === 0 ? (
+                      <p className="text-sm text-muted">
+                        Rien pour l&apos;instant : choisissez un outil au-dessus de la page.
+                      </p>
+                    ) : (
+                      <ul className="max-h-72 divide-y divide-border overflow-auto rounded-card border border-border text-sm">
+                        {edits.map((e, i) => (
+                          <li key={i} className="flex items-center gap-2 px-3 py-1.5">
+                            <span className="min-w-0 flex-1 truncate">
+                              {editLabel(e)}
+                              {e.t === "texte" && e.v ? ` · ${e.v}` : ""}
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => setEdits((c) => c.filter((_, j) => j !== i))}
+                              aria-label={`Retirer ${editLabel(e)}`}
+                              className="grid h-11 w-11 place-items-center rounded-btn text-muted hover:bg-surface-2 hover:text-danger lg:h-7 lg:w-7"
+                            >
+                              <X className="h-4 w-4" aria-hidden />
+                            </button>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </div>
+                )}
                 {tool.options
                   .filter((o) => !(tool.pageOrder && o.key === "ordre" && order))
                   .map((o) => (
@@ -765,7 +829,11 @@ function ToolPanel({
                 <Button
                   type="button"
                   onClick={run}
-                  disabled={busy || files.length < tool.minFiles}
+                  disabled={
+                    busy ||
+                    files.length < tool.minFiles ||
+                    (tool.editor && !edits.some((e) => e.t !== "texte" || e.v.trim()))
+                  }
                   className="h-12 w-full text-base"
                   data-pdf-run
                 >
@@ -773,6 +841,8 @@ function ToolPanel({
                     <>
                       <LoaderCircle className="h-4 w-4 animate-spin" aria-hidden /> {step}
                     </>
+                  ) : tool.editor ? (
+                    "Enregistrer le PDF"
                   ) : (
                     tool.label
                   )}
