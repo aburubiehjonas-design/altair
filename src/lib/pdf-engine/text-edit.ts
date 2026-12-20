@@ -102,7 +102,7 @@ function attrs(s: string): Record<string, string> {
   return o;
 }
 
-type Word = { x0: number; y0: number; x1: number; y1: number };
+type Word = { x0: number; y0: number; x1: number; y1: number; t: string };
 
 /** Mots de `pdftotext -bbox` (points, flottants) en fractions de la page. Règle pure. */
 export function parseBboxWords(html: string, landscape: boolean): Word[] {
@@ -113,32 +113,57 @@ export function parseBboxWords(html: string, landscape: boolean): Word[] {
   // Page tournée (/Rotate 90 ou 270) : pdftotext donne la taille non tournée mais les mots dans la page affichée.
   if (W > H !== landscape) [W, H] = [H, W];
   const out: Word[] = [];
-  for (const m of html.matchAll(/<word\b([^>]*)>/g)) {
+  for (const m of html.matchAll(/<word\b([^>]*)>([\s\S]*?)<\/word>/g)) {
     const a = attrs(m[1]!);
-    out.push({ x0: Number(a.xMin) / W, y0: Number(a.yMin) / H, x1: Number(a.xMax) / W, y1: Number(a.yMax) / H });
+    out.push({
+      x0: Number(a.xMin) / W,
+      y0: Number(a.yMin) / H,
+      x1: Number(a.xMax) / W,
+      y1: Number(a.yMax) / H,
+      t: unescapeXml(m[2]!),
+    });
   }
   return out;
 }
 
-/** Affine le cadre de chaque ligne avec les mots qu'il contient (même ligne de base, même étendue). Règle pure. */
-export function refineLines(lines: TextLine[], words: Word[]): TextLine[] {
-  return lines.map((l) => {
-    const tol = l.h * 0.35;
-    const inside = words.filter((w) => {
-      const cx = (w.x0 + w.x1) / 2;
-      return Math.abs(w.y0 - l.y) < tol && Math.abs(w.y1 - (l.y + l.h)) < tol && cx > l.x && cx < l.x + l.w;
-    });
-    if (!inside.length) return l;
-    const x = Math.min(...inside.map((w) => w.x0)),
-      y = Math.min(...inside.map((w) => w.y0));
-    return {
-      ...l,
-      x,
-      y,
-      w: Math.max(...inside.map((w) => w.x1)) - x,
-      h: Math.max(...inside.map((w) => w.y1)) - y,
-    };
+/**
+ * Affine le cadre de chaque ligne avec les mots qu'il contient (même ligne de base, même étendue), et la coupe là où
+ * les mots sont très espacés (un prix, puis une icône, puis un autre prix) : chaque morceau se corrige à sa place.
+ * `pageW`/`pageH` = taille affichée en points. Règle pure.
+ */
+export function refineLines(lines: TextLine[], words: Word[], pageW: number, pageH: number): TextLine[] {
+  // Un même morceau lu deux fois (texte doublé par le logiciel d'origine) n'est proposé qu'une fois.
+  const seen = new Set<string>();
+  return lines.flatMap(split).filter((l) => {
+    const k = `${l.x.toFixed(4)}:${l.y.toFixed(4)}`;
+    if (seen.has(k)) return false;
+    seen.add(k);
+    return true;
   });
+  function split(l: TextLine): TextLine[] {
+    const tol = l.h * 0.35;
+    const inside = words
+      .filter((w) => {
+        const cx = (w.x0 + w.x1) / 2;
+        return Math.abs(w.y0 - l.y) < tol && Math.abs(w.y1 - (l.y + l.h)) < tol && cx > l.x && cx < l.x + l.w;
+      })
+      .sort((a, b) => a.x0 - b.x0);
+    if (!inside.length) return [l];
+    const groups: Word[][] = [[inside[0]!]];
+    for (const w of inside.slice(1)) {
+      const prev = groups.at(-1)!.at(-1)!;
+      const gap = (w.x0 - prev.x1) * pageW;
+      if (gap > 0.6 * (w.y1 - w.y0) * pageH) groups.push([w]);
+      else groups.at(-1)!.push(w);
+    }
+    const box = (g: Word[]) => {
+      const x = Math.min(...g.map((w) => w.x0)),
+        y = Math.min(...g.map((w) => w.y0));
+      return { x, y, w: Math.max(...g.map((w) => w.x1)) - x, h: Math.max(...g.map((w) => w.y1)) - y };
+    };
+    if (groups.length === 1) return [{ ...l, ...box(inside) }];
+    return groups.map((g) => ({ ...l, ...box(g), text: g.map((w) => w.t).join(" ") }));
+  }
 }
 
 /** Lignes de texte d'une page (Poppler). `path` = PDF déjà déchiffré par `preparePdf`. */
@@ -157,7 +182,12 @@ export async function readTextLines(dir: string, path: string, page: number): Pr
     maxOutputBytes: 32 * 1024 * 1024,
   });
   return b.code === 0
-    ? refineLines(lines, parseBboxWords(b.stdout.toString("utf8"), shown.width > shown.height))
+    ? refineLines(
+        lines,
+        parseBboxWords(b.stdout.toString("utf8"), shown.width > shown.height),
+        shown.width,
+        shown.height,
+      )
     : lines;
 }
 
@@ -442,10 +472,20 @@ function describeFont(f: PDFDict, ref: PDFRef): DocFont | null {
   };
 }
 
-/** La police du document portant ce nom et capable d'écrire le texte d'origine de la ligne. */
-export function findDocFont(fonts: DocFont[], name: string, original: string): DocFont | null {
+/**
+ * La police du document portant ce nom : d'abord celle qui sait écrire le nouveau texte (un export peut ranger un
+ * sous-ensemble différent de la même police sur chaque page), puis celle qui écrit le texte d'origine.
+ */
+export function findDocFont(fonts: DocFont[], name: string, original: string, text = ""): DocFont | null {
   const same = fonts.filter((f) => f.name === name);
-  return same.find((f) => !encodeWith(f.codes, original.replace(/\s+/g, "")).missing.length) ?? same[0] ?? null;
+  const fits = (f: DocFont, t: string) => !encodeWith(f.codes, t).missing.length;
+  return (
+    (text ? same.find((f) => fits(f, text) && fits(f, original)) : undefined) ??
+    (text ? same.find((f) => fits(f, text)) : undefined) ??
+    same.find((f) => fits(f, original)) ??
+    same[0] ??
+    null
+  );
 }
 
 // ————————————————————————————————————————— police de remplacement —————————————————————————————————————————
@@ -485,7 +525,7 @@ export type FontVerdict =
 
 /** Comment cette ligne sera réécrite : même police du PDF, même famille installée, ou police proche. */
 export async function fontVerdict(dir: string, fonts: DocFont[], name: string, original: string, text: string) {
-  const f = findDocFont(fonts, name, original);
+  const f = findDocFont(fonts, name, original, text);
   const label = familyOf(name) || name;
   if (f) {
     const { missing } = encodeWith(f.codes, text);

@@ -470,15 +470,26 @@ describe("Modifier le texte : lignes, polices et encodage", () => {
     expect(l.color).toBe("#191919");
     expect(l.x).toBeCloseTo(60 / 842, 4);
   });
-  it("affine le cadre avec les mots de pdftotext, même sur une page tournée", () => {
+  it("affine le cadre avec les mots de pdftotext, même sur une page tournée, et coupe aux grands espaces", () => {
     const { lines } = parsePdftohtmlXml(xml);
-    const bbox = `<page width="595.000000" height="842.000000">
+    const words = (mid: string) => `<page width="595.000000" height="842.000000">
 <word xMin="60.000000" yMin="144.671387" xMax="114.785156" yMax="157.594238">Espresso</word>
+${mid}
 <word xMin="168.979492" yMin="144.671387" xMax="203.424316" yMax="157.594238">12,50</word>
 <word xMin="400" yMin="10" xMax="420" yMax="20">ailleurs</word></page>`;
-    const [l] = refineLines(lines, parseBboxWords(bbox, true));
-    expect(l!.y * 595).toBeCloseTo(144.671387, 3);
-    expect((l!.x + l!.w) * 842).toBeCloseTo(203.424316, 3);
+    const one = refineLines(
+      lines,
+      parseBboxWords(words(`<word xMin="118.6" yMin="144.671387" xMax="165.1" yMax="157.594238">Martini</word>`), true),
+      842,
+      595,
+    );
+    expect(one).toHaveLength(1);
+    expect(one[0]!.y * 595).toBeCloseTo(144.671387, 3);
+    expect((one[0]!.x + one[0]!.w) * 842).toBeCloseTo(203.424316, 3);
+    // Sans « Martini », 54 points vides entre les deux mots (une icône, par exemple) : deux morceaux corrigeables.
+    const two = refineLines(lines, parseBboxWords(words(""), true), 842, 595);
+    expect(two.map((l) => l.text)).toEqual(["Espresso", "12,50"]);
+    expect(two[1]!.x * 842).toBeCloseTo(168.979492, 3);
   });
   it("lit une table ToUnicode à l'envers (bfchar, bfrange, tableau) et refuse les ligatures", () => {
     const codes = parseToUnicode(`1 begincodespacerange <0000> <FFFF> endcodespacerange

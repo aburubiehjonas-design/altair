@@ -18,6 +18,8 @@ import {
   Trash2,
   Type,
   Undo2,
+  ZoomIn,
+  ZoomOut,
 } from "lucide-react";
 import { Alert, Button } from "@/components/ui/primitives";
 import type { Edit, EditColor } from "@/lib/pdf-engine/annotate";
@@ -84,6 +86,7 @@ export function PdfEditor({
   const [error, setError] = useState<string | null>(null);
   const [mode, setMode] = useState<Mode>("corriger");
   const [fixing, setFixing] = useState<TextLine | null>(null);
+  const [zoom, setZoom] = useState(1);
   const [verdicts, setVerdicts] = useState<Record<string, FontVerdict | string>>({});
   const [fills, setFills] = useState<Record<string, string>>({});
   const img = useRef<HTMLImageElement>(null);
@@ -263,12 +266,34 @@ export function PdfEditor({
             </select>
           </label>
         )}
+        <span className="ml-auto flex items-center">
+          <button
+            type="button"
+            onClick={() => setZoom((z) => ZOOMS[Math.max(0, ZOOMS.indexOf(z) - 1)]!)}
+            disabled={zoom === ZOOMS[0]}
+            aria-label="Réduire la page"
+            className="grid h-11 w-11 place-items-center rounded-btn hover:bg-surface-2 disabled:opacity-30 lg:h-9 lg:w-9"
+          >
+            <ZoomOut className="h-4 w-4" aria-hidden />
+          </button>
+          <span className="num w-12 text-center text-sm text-muted">{Math.round(zoom * 100)} %</span>
+          <button
+            type="button"
+            onClick={() => setZoom((z) => ZOOMS[Math.min(ZOOMS.length - 1, ZOOMS.indexOf(z) + 1)]!)}
+            disabled={zoom === ZOOMS.at(-1)}
+            aria-label="Agrandir la page"
+            data-pdf-zoom
+            className="grid h-11 w-11 place-items-center rounded-btn hover:bg-surface-2 disabled:opacity-30 lg:h-9 lg:w-9"
+          >
+            <ZoomIn className="h-4 w-4" aria-hidden />
+          </button>
+        </span>
         <button
           type="button"
           onClick={() => setEdits((cur) => cur.slice(0, -1))}
           disabled={!edits.length}
           aria-label="Annuler le dernier ajout"
-          className="ml-auto grid h-11 w-11 place-items-center rounded-btn hover:bg-surface-2 disabled:opacity-30 lg:h-9 lg:w-9"
+          className=" grid h-11 w-11 place-items-center rounded-btn hover:bg-surface-2 disabled:opacity-30 lg:h-9 lg:w-9"
         >
           <Undo2 className="h-4 w-4" aria-hidden />
         </button>
@@ -313,90 +338,95 @@ export function PdfEditor({
               <LoaderCircle className="h-5 w-5 animate-spin" aria-label="Page en cours d'affichage" />
             </div>
           ) : (
-            <div
-              ref={box}
-              className="relative mx-auto w-full max-w-3xl touch-none select-none bg-white shadow-md"
-              style={{ cursor: mode === "texte" ? "text" : "crosshair" }}
-              onPointerDown={down}
-              onPointerMove={move}
-              onPointerUp={up}
-              data-pdf-page={page}
-            >
-              {/* eslint-disable-next-line @next/next/no-img-element -- page rendue par le serveur en data: URL */}
-              <img ref={img} src={r.image} alt={`Page ${page}`} className="block w-full" draggable={false} />
-              <svg
-                className="pointer-events-none absolute inset-0 h-full w-full"
-                viewBox={`0 0 ${r.widthPt} ${r.heightPt}`}
-                aria-hidden
+            <div className="max-h-[80vh] overflow-auto" data-pdf-scroll>
+              <div
+                ref={box}
+                className={`relative mx-auto touch-none select-none bg-white shadow-md ${zoom === 1 ? "w-full max-w-3xl" : ""}`}
+                style={{
+                  cursor: mode === "texte" ? "text" : "crosshair",
+                  width: zoom === 1 ? undefined : `${zoom * 48}rem`,
+                }}
+                onPointerDown={down}
+                onPointerMove={move}
+                onPointerUp={up}
+                data-pdf-page={page}
               >
-                {shown.map(({ e, i }) => (
-                  <Shape
-                    key={i}
-                    e={e}
-                    w={r.widthPt}
-                    h={r.heightPt}
-                    hidden={
-                      i === typing ||
-                      (e.t === "remplacer" && fixing !== null && lineKey(e.p, e) === lineKey(page, fixing))
-                    }
-                    fill={e.t === "remplacer" ? fills[lineKey(e.p, e)] : undefined}
+                {/* eslint-disable-next-line @next/next/no-img-element -- page rendue par le serveur en data: URL */}
+                <img ref={img} src={r.image} alt={`Page ${page}`} className="block w-full" draggable={false} />
+                <svg
+                  className="pointer-events-none absolute inset-0 h-full w-full"
+                  viewBox={`0 0 ${r.widthPt} ${r.heightPt}`}
+                  aria-hidden
+                >
+                  {shown.map(({ e, i }) => (
+                    <Shape
+                      key={i}
+                      e={e}
+                      w={r.widthPt}
+                      h={r.heightPt}
+                      hidden={
+                        i === typing ||
+                        (e.t === "remplacer" && fixing !== null && lineKey(e.p, e) === lineKey(page, fixing))
+                      }
+                      fill={e.t === "remplacer" ? fills[lineKey(e.p, e)] : undefined}
+                    />
+                  ))}
+                </svg>
+                {mode === "corriger" &&
+                  r.lines.map((l) => {
+                    const k = lineKey(page, l);
+                    const fixed = fixedOn(l);
+                    return (
+                      <div key={k}>
+                        <button
+                          type="button"
+                          onPointerDown={(ev) => {
+                            ev.preventDefault();
+                            ev.stopPropagation();
+                            if (!fills[k] && img.current) setFills((c) => ({ ...c, [k]: sampleFill(img.current!, l) }));
+                            setFixing(l);
+                          }}
+                          aria-label={`Corriger « ${l.text} »`}
+                          data-pdf-line
+                          className={`absolute outline-1 outline-offset-1 hover:outline hover:outline-accent ${fixed ? "outline outline-accent/60" : "outline-dashed outline-transparent"}`}
+                          style={{
+                            left: `${l.x * 100}%`,
+                            top: `${l.y * 100}%`,
+                            width: `${l.w * 100}%`,
+                            height: `${l.h * 100}%`,
+                          }}
+                        />
+                      </div>
+                    );
+                  })}
+                {fixing && (
+                  <LineBox
+                    line={fixing}
+                    value={fixedOn(fixing)?.v ?? fixing.text}
+                    scale={scale}
+                    pageW={r.widthPt}
+                    pageH={r.heightPt}
+                    fill={fills[lineKey(page, fixing)] ?? "#ffffff"}
+                    onDone={(v) => {
+                      fixLine(fixing, v);
+                      setFixing(null);
+                    }}
                   />
-                ))}
-              </svg>
-              {mode === "corriger" &&
-                r.lines.map((l) => {
-                  const k = lineKey(page, l);
-                  const fixed = fixedOn(l);
-                  return (
-                    <div key={k}>
-                      <button
-                        type="button"
-                        onPointerDown={(ev) => {
-                          ev.preventDefault();
-                          ev.stopPropagation();
-                          if (!fills[k] && img.current) setFills((c) => ({ ...c, [k]: sampleFill(img.current!, l) }));
-                          setFixing(l);
-                        }}
-                        aria-label={`Corriger « ${l.text} »`}
-                        data-pdf-line
-                        className={`absolute outline-1 outline-offset-1 hover:outline hover:outline-accent ${fixed ? "outline outline-accent/60" : "outline-dashed outline-transparent"}`}
-                        style={{
-                          left: `${l.x * 100}%`,
-                          top: `${l.y * 100}%`,
-                          width: `${l.w * 100}%`,
-                          height: `${l.h * 100}%`,
-                        }}
-                      />
-                    </div>
-                  );
-                })}
-              {fixing && (
-                <LineBox
-                  line={fixing}
-                  value={fixedOn(fixing)?.v ?? fixing.text}
-                  scale={scale}
-                  pageW={r.widthPt}
-                  pageH={r.heightPt}
-                  fill={fills[lineKey(page, fixing)] ?? "#ffffff"}
-                  onDone={(v) => {
-                    fixLine(fixing, v);
-                    setFixing(null);
-                  }}
-                />
-              )}
-              {typing !== null && edits[typing]?.t === "texte" && edits[typing].p === page && (
-                <TextBox
-                  edit={edits[typing] as Extract<Edit, { t: "texte" }>}
-                  scale={scale}
-                  onChange={(v) =>
-                    setEdits((cur) => cur.map((x, k) => (k === typing && x.t === "texte" ? { ...x, v } : x)))
-                  }
-                  onDone={() => {
-                    setEdits((cur) => cur.filter((x, k) => !(k === typing && x.t === "texte" && !x.v.trim())));
-                    setTyping(null);
-                  }}
-                />
-              )}
+                )}
+                {typing !== null && edits[typing]?.t === "texte" && edits[typing].p === page && (
+                  <TextBox
+                    edit={edits[typing] as Extract<Edit, { t: "texte" }>}
+                    scale={scale}
+                    onChange={(v) =>
+                      setEdits((cur) => cur.map((x, k) => (k === typing && x.t === "texte" ? { ...x, v } : x)))
+                    }
+                    onDone={() => {
+                      setEdits((cur) => cur.filter((x, k) => !(k === typing && x.t === "texte" && !x.v.trim())));
+                      setTyping(null);
+                    }}
+                  />
+                )}
+              </div>
             </div>
           )}
           {pages > 1 && (
@@ -578,6 +608,8 @@ function SignaturePad({
     </div>
   );
 }
+
+const ZOOMS = [1, 1.5, 2, 3];
 
 const lineKey = (p: number, l: { x: number; y: number }) => `${p}:${l.x.toFixed(4)}:${l.y.toFixed(4)}`;
 
