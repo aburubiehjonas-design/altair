@@ -1,6 +1,6 @@
 {
   "name": "altair",
-  "version": "0.680.0",
+  "version": "0.681.0",
   "private": true,
   "license": "UNLICENSED",
   "description": "ALTAIR Restaurant Operating System — Tout voir. Tout comprendre. Tout anticiper.",
@@ -33,7 +33,6 @@
     "lint:dead": "knip --no-progress",
     "budget:poids": "node scripts/budget-poids.mjs",
     "licences": "node scripts/licences.mjs",
-    "marque:renommer": "node scripts/renommer-marque.mjs",
     "code:map": "tsx scripts/code-map.ts",
     "test:coverage": "vitest run --coverage",
     "format": "prettier --write .",
