@@ -78,6 +78,7 @@ import { renderVisualPng } from "@/lib/social/render";
 import { writeAudit } from "@/lib/services/core/audit";
 import { notify } from "@/lib/services/core/feedback";
 import { membersWithAccess } from "@/lib/services/marketing/reputation-policy";
+import { loadImageSafe } from "@/lib/images/safe-image";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { postWarningsUnchecked } from "@/lib/services/marketing/social-insights";
 import { DomainError } from "@/lib/errors";
@@ -1349,8 +1350,8 @@ export async function readPostImage(ctx: AccessContext, id: string, dbx: DB = de
 export async function toJpeg(data: Buffer, mime: string): Promise<Buffer | null> {
   if (!imageLooksWhole(data)) return null;
   try {
-    const { loadImage, createCanvas } = await import("@napi-rs/canvas");
-    const img = await loadImage(data);
+    const { createCanvas } = await import("@napi-rs/canvas");
+    const img = await loadImageSafe(data);
     if (mime === "image/jpeg" && img.width <= 1440 && data.length <= MAX_POST_IMAGE_BYTES) return data;
     const k = Math.min(1, 1440 / img.width);
     const c = createCanvas(Math.round(img.width * k), Math.round(img.height * k));

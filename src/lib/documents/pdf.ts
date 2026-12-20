@@ -4,6 +4,7 @@
  * Aucun fichier de police embarqué : les caractères hors WinAnsi sont remplacés.
  */
 import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFPage } from "pdf-lib";
+import { embedPngSafe } from "@/lib/images/safe-image";
 
 export type Block =
   | { kind: "title"; text: string }
@@ -250,7 +251,8 @@ export async function renderPdf(blocks: Block[], meta: PdfMeta): Promise<Uint8Ar
           o?: Offset,
         ) => {
           if (!png) return;
-          const img = await doc.embedPng(png);
+          const img = await embedPngSafe(doc, png).catch(() => null);
+          if (!img) return;
           const scale = Math.min(150 / img.width, 50 / img.height, 1);
           const { dx, dy } = off(o);
           page.drawImage(img, {
@@ -270,7 +272,10 @@ export async function renderPdf(blocks: Block[], meta: PdfMeta): Promise<Uint8Ar
           o?: Offset,
         ) => {
           if (!s) return;
-          const img = s.mime === "image/jpeg" ? await doc.embedJpg(s.bytes) : await doc.embedPng(s.bytes);
+          const img = await (s.mime === "image/jpeg" ? doc.embedJpg(s.bytes) : embedPngSafe(doc, s.bytes)).catch(
+            () => null,
+          );
+          if (!img) return;
           const scale = Math.min(110 / img.width, 60 / img.height, 1);
           const { dx, dy } = off(o);
           page.drawImage(img, {

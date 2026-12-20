@@ -32,11 +32,16 @@ CMD ["node_modules/.bin/tsx", "scripts/migrate.ts"]
 
 FROM ${NODE_IMAGE} AS app
 ENV NODE_ENV=production ALTAIR_ENV=production NEXT_TELEMETRY_DISABLED=1 PORT=3000 HOSTNAME=0.0.0.0
+# Correctifs de sécurité du système (audit cyber du 20/12/2026, CX-03) : la couche apt est gardée en cache par la CI ; sans
+# cette valeur qui change chaque semaine (fournie par la CI), Tesseract et Poppler n'étaient mis à jour qu'avec l'image de base
+# (Dependabot, une fois par mois). `apt-get upgrade` applique en plus les correctifs du système de l'image de base.
+ARG APT_SEMAINE=local
 # Lecture des bons de livraison sur le serveur (Tesseract, Poppler) et polices libres pour dessiner les images des réseaux sociaux (@napi-rs/canvas).
 # ALTAÏR PDF (v0.664, ADR-362) : qpdf (Apache-2.0) et Ghostscript (AGPL, programme séparé non modifié) en plus, langues
 # de lecture courantes en cuisine ; util-linux (prlimit) borne la mémoire et le temps de chaque traitement.
 # v0.665 : LibreOffice sans interface (MPL-2.0, accord de Jonas du 20/12/2026) pour Word, Excel, PowerPoint ↔ PDF.
-RUN apt-get update \
+RUN echo "correctifs ${APT_SEMAINE}" && apt-get update \
+ && apt-get -y upgrade \
  && apt-get install -y --no-install-recommends tesseract-ocr tesseract-ocr-fra tesseract-ocr-eng tesseract-ocr-ita tesseract-ocr-spa tesseract-ocr-deu tesseract-ocr-por tesseract-ocr-ara poppler-utils qpdf ghostscript util-linux fonts-liberation fonts-dejavu-core \
     libreoffice-writer-nogui libreoffice-calc-nogui libreoffice-impress-nogui libreoffice-draw-nogui \
  && rm -rf /var/lib/apt/lists/*

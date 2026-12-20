@@ -1,5 +1,7 @@
 # Feuille de route
 
+**20/12/2026 (v0.671)** : audit cyber extrême : un fichier piégé (photo, PDF, Excel, Word) ne peut plus ralentir ni arrêter ALTAIR ; aucune fuite entre restaurants sur ~89 000 requêtes d'attaque.
+
 **20/12/2026 (v0.661-0.662)** : préparation à un rachat, lots A et B : chiffres clés pour un acquéreur (Admin ALTAIR › Clients › Chiffres clés), licence propriétaire AJM et contrôle des licences des dépendances en CI.
 
 **20/12/2026 (v0.660)** : audit extrême de performance, lot 2 : page Réceptions deux fois plus légère (téléphone : affichage 0,70 → 0,51 s).

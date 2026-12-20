@@ -106,14 +106,33 @@ export function readXlsx(bytes: Uint8Array): string[][] {
   return first.rows;
 }
 
+/**
+ * Plafonds de décompression d'un .xlsx (audit cyber du 20/12/2026, CX-06) : un fichier de 1 Mo peut contenir 1 Go de
+ * XML (mesuré : 1,2 Go de mémoire et 3,5 s de serveur bloqué pour un seul envoi ; 5 Mo autorisés = 5 Go, au-dessus des
+ * 2 Go du conteneur). fflate n'écrit jamais plus que la taille annoncée dans l'archive : la limite porte sur elle.
+ * Un vrai classeur de 5 Mo reste bien en dessous (le XML d'une feuille se comprime environ 10 fois).
+ */
+export const XLSX_MAX_ENTRY_BYTES = 80_000_000;
+export const XLSX_MAX_TOTAL_BYTES = 160_000_000;
+
+class XlsxTooBigError extends Error {}
+
 /** Toutes les feuilles d'un .xlsx, dans l'ordre du classeur, avec leur nom (export en plusieurs onglets, v0.216). */
 export function readXlsxSheets(bytes: Uint8Array, opts: XlsxReadOptions = {}): { name: string; rows: string[][] }[] {
   let files: Record<string, Uint8Array>;
   try {
+    let total = 0;
     files = unzipSync(bytes, {
-      filter: (f) => (f.name.startsWith("xl/") && f.name.endsWith(".xml")) || f.name.endsWith(".rels"),
+      filter: (f) => {
+        if (!((f.name.startsWith("xl/") && f.name.endsWith(".xml")) || f.name.endsWith(".rels"))) return false;
+        total += f.originalSize;
+        if (f.originalSize > XLSX_MAX_ENTRY_BYTES || total > XLSX_MAX_TOTAL_BYTES) throw new XlsxTooBigError();
+        return true;
+      },
     });
-  } catch {
+  } catch (e) {
+    if (e instanceof XlsxTooBigError)
+      throw new PriceListError("Fichier Excel trop volumineux une fois ouvert : enregistrez-le en CSV ou découpez-le.");
     throw new PriceListError("Fichier Excel illisible (archive .xlsx invalide).");
   }
   const read = (p: string) => (files[p] ? strFromU8(files[p]) : null);

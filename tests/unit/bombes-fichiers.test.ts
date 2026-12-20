@@ -1,0 +1,138 @@
+import { describe, expect, it } from "vitest";
+import { deflateSync } from "node:zlib";
+import { zipSync } from "fflate";
+import { PDFDocument } from "pdf-lib";
+import {
+  MAX_IMAGE_PIXELS,
+  embedPngSafe,
+  readImageHeader,
+  safePngForPdf,
+  safeToDecode,
+  UnsafeImageError,
+} from "@/lib/images/safe-image";
+import { makeThumbnail } from "@/lib/files/thumb";
+import { readXlsxSheets, XLSX_MAX_ENTRY_BYTES } from "@/lib/imports/price-list";
+
+/**
+ * Audit cyber du 20/12/2026 (CX-05, CX-06) : « bombes » de fichiers. Une image ou une archive minuscule qui demande des
+ * gigaoctets une fois ouverte arrêtait le conteneur de l'application (2 Go) pour tous les restaurants. Mesures sur la copie
+ * locale : PNG de 246 Ko (45 000 × 45 000) → 2,1 Go ; .xlsx de 1 Mo → 1,2 Go et 3,5 s bloquées ; PNG de 109 Ko dans un PDF
+ * → 107 s bloquées. Ici, aucune image n'est décodée : seul l'en-tête est lu.
+ */
+
+const crc = (b: Buffer) => {
+  let c = ~0;
+  for (const x of b) {
+    c ^= x;
+    for (let k = 0; k < 8; k++) c = (c >>> 1) ^ (0xedb88320 & -(c & 1));
+  }
+  return ~c >>> 0;
+};
+const chunk = (type: string, data: Buffer) => {
+  const t = Buffer.from(type, "ascii");
+  const len = Buffer.alloc(4);
+  len.writeUInt32BE(data.length);
+  const c = Buffer.alloc(4);
+  c.writeUInt32BE(crc(Buffer.concat([t, data])));
+  return Buffer.concat([len, t, data, c]);
+};
+/** PNG noir et blanc (1 bit) de w × h, très petit sur le disque. Seules quelques lignes sont écrites : l'en-tête suffit. */
+function png(w: number, h: number, rows = h): Buffer {
+  const ihdr = Buffer.alloc(13);
+  ihdr.writeUInt32BE(w, 0);
+  ihdr.writeUInt32BE(h, 4);
+  ihdr.set([1, 0, 0, 0, 0], 8);
+  const line = Buffer.alloc(1 + Math.ceil(w / 8));
+  const raw = Buffer.concat(Array.from({ length: Math.min(rows, h) }, () => line));
+  return Buffer.concat([
+    Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+    chunk("IHDR", ihdr),
+    chunk("IDAT", deflateSync(raw)),
+    chunk("IEND", Buffer.alloc(0)),
+  ]);
+}
+function jpegHeader(w: number, h: number): Buffer {
+  // SOI, APP0 (longueur 16), SOF0 (largeur/hauteur), EOI : assez pour lire la taille.
+  const app0 = Buffer.from([0xff, 0xe0, 0x00, 0x10, ...Buffer.from("JFIF\0"), 1, 1, 0, 0, 1, 0, 1, 0, 0]);
+  const sof = Buffer.from([
+    0xff,
+    0xc0,
+    0x00,
+    0x11,
+    8,
+    h >> 8,
+    h & 255,
+    w >> 8,
+    w & 255,
+    3,
+    1,
+    0x22,
+    0,
+    2,
+    0x11,
+    1,
+    3,
+    0x11,
+    1,
+  ]);
+  return Buffer.concat([Buffer.from([0xff, 0xd8]), app0, sof, Buffer.from([0xff, 0xd9])]);
+}
+
+describe("bombes d'images (CX-05)", () => {
+  it("lit la taille dans l'en-tête sans décoder", () => {
+    expect(readImageHeader(png(640, 480))).toEqual({ mime: "image/png", width: 640, height: 480 });
+    expect(readImageHeader(jpegHeader(4032, 3024))).toEqual({ mime: "image/jpeg", width: 4032, height: 3024 });
+    expect(readImageHeader(Buffer.from("<svg xmlns='http://www.w3.org/2000/svg'/>"))).toBeNull();
+  });
+
+  it("une photo de téléphone passe, une image géante est refusée", () => {
+    expect(safeToDecode(jpegHeader(8064, 6048))).toBe(true); // 48 Mpx
+    expect(safeToDecode(png(45_000, 45_000, 2))).toBe(false);
+    expect(safeToDecode(png(20_000, 10))).toBe(false); // côté > 16 384
+    expect(safeToDecode(jpegHeader(9000, 9000))).toBe(false); // 81 Mpx
+    expect(9000 * 9000).toBeGreaterThan(MAX_IMAGE_PIXELS);
+    expect(safeToDecode(Buffer.from("pas une image"))).toBe(false);
+  });
+
+  it("miniature : une image géante ne passe jamais par le décodeur", async () => {
+    const t = Date.now();
+    expect(await makeThumbnail(png(45_000, 45_000, 2), "image/png", 200)).toBeNull();
+    expect(Date.now() - t).toBeLessThan(2000);
+  });
+
+  it("PDF : un PNG de plus de 12 Mpx n'est pas intégré (pdf-lib le décoderait en entier)", async () => {
+    expect(safePngForPdf(png(400, 120))).toBe(true);
+    expect(safePngForPdf(png(30_000, 30_000, 2))).toBe(false);
+    const doc = await PDFDocument.create();
+    await expect(embedPngSafe(doc, png(30_000, 30_000, 2))).rejects.toBeInstanceOf(UnsafeImageError);
+    const ok = await embedPngSafe(doc, png(40, 20));
+    expect(ok.width).toBe(40);
+  });
+});
+
+describe("bombes d'archives Excel (CX-06)", () => {
+  /** .xlsx dont une feuille annonce plus que le plafond (taille réécrite dans l'archive : rien n'est réellement gros). */
+  function xlsxDeclaring(size: number): Uint8Array {
+    const z = Buffer.from(
+      zipSync({
+        "xl/workbook.xml": new TextEncoder().encode(
+          '<workbook><sheets><sheet name="a" r:id="rId1"/></sheets></workbook>',
+        ),
+        "xl/worksheets/sheet1.xml": new TextEncoder().encode("<worksheet><sheetData/></worksheet>"),
+      }),
+    );
+    // Taille non compressée du 2e fichier, dans son en-tête local et dans le répertoire central.
+    let seen = 0;
+    for (let i = 0; i + 4 < z.length; i++) {
+      const sig = z.readUInt32LE(i);
+      if (sig === 0x04034b50 && seen++ === 1) z.writeUInt32LE(size, i + 22);
+      if (sig === 0x02014b50 && z.toString("latin1", i + 46, i + 46 + z.readUInt16LE(i + 28)).endsWith("sheet1.xml"))
+        z.writeUInt32LE(size, i + 24);
+    }
+    return new Uint8Array(z);
+  }
+
+  it("refuse une feuille qui annonce plus que le plafond, sans la décompresser", () => {
+    expect(() => readXlsxSheets(xlsxDeclaring(XLSX_MAX_ENTRY_BYTES + 1))).toThrow(/trop volumineux/);
+  });
+});

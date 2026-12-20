@@ -6,6 +6,7 @@
  */
 import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFPage, type RGB } from "pdf-lib";
 import { payRule } from "./absence-rules";
+import { embedPngSafe } from "@/lib/images/safe-image";
 
 /** Style d'une case : travail, repos, hors contrat, ou un type d'absence (code de `ABSENCE_KINDS`). */
 export type CellStyle = "work" | "rest" | "off" | string;
@@ -294,7 +295,7 @@ export async function renderMonthPlanningPdf(p: MonthGridInput): Promise<Uint8Ar
   for (const r of allRows)
     if (r.signature?.png) {
       try {
-        sigImages.set(r, await doc.embedPng(r.signature.png));
+        sigImages.set(r, await embedPngSafe(doc, r.signature.png));
       } catch {
         /* image illisible : texte seul */
       }

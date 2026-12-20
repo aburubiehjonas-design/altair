@@ -46,6 +46,9 @@ Rapport : https://claude.ai/artifact/8QtR9zX1LgNvioMbgMvrq5. Trois lots livrés 
 Choix assumés du porteur, à connaître pour un contrôle : pas de double authentification pour les restaurants, inscription sans confirmation par e-mail, dépôt GitHub public (le code, les scripts de déploiement et ce document sont lisibles ; aucun secret ni aucune donnée réelle dedans, vérifié sur tout l'historique avec gitleaks et trufflehog), assistance « Se connecter » du fondateur (2 h, bandeau, journal), mot de passe de « Mon planning » fixé par le responsable.
 Merci de ne pas lancer d'attaque qui pourrait abîmer les données ou la disponibilité du site en production : une copie locale se monte avec `scripts/seed-demo.ts`.
 
+## 3 bis. Audit cyber extrême du 20/12/2026 (v0.671, ADR-367)
+Attaques sur copie locale uniquement. Isolation : toutes les actions serveur et routes `[id]` rejouées depuis un autre restaurant sans effet. Fichiers déposés : images vérifiées par leur en-tête avant décodage, décompression plafonnée, PDF lus dans un processus séparé borné en mémoire, processeur et durée, sans variables d'environnement ; OCR sans secret transmis. Conteneurs sans privilège noyau (`cap_drop: ALL`), paquets système mis à jour chaque semaine à la construction.
+
 ## Base de données : cloisonnement et garde de nuit (v0.497, ADR-308)
 - Chaque table qui porte `organization_id` est cloisonnée par restaurant dans PostgreSQL (sécurité par ligne, politique `tenant_isolation`, rôle `altair_tenant`, ADR-180).
 - Mesure du 17/12/2026 : 260 tables cloisonnées sur 293. Les 33 autres sont des tables de la plateforme (catalogue Achats, météo, réglages), de connexion (`users`, `sessions`, `memberships`, `known_devices`…) ou de liaison sans `organization_id` (`membership_establishments`, `logbook_reads`, `establishment_group_*`, `feedback_votes`), toujours lues par des services filtrés.
