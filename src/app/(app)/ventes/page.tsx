@@ -40,6 +40,9 @@ export default async function SalesPage({
             <a href="/ventes/caisse" className={buttonClass("primary", "sm")}>
               Caisse Cashpad
             </a>
+            <a href="/ventes/historique" className={buttonClass("secondary", "sm")}>
+              Historique mensuel
+            </a>
             <a href="/ventes/analyse" className={buttonClass("secondary", "sm")}>
               Ventes détaillées
             </a>
@@ -54,7 +57,7 @@ export default async function SalesPage({
       />
       <div className="grid items-start gap-6 xl:grid-cols-[1.3fr_1fr]">
         <Card>
-          <CardTitle hint="Format ALTAIR ou export de votre caisse tel quel (colonnes associées une seule fois). Import tout-ou-rien : une seule ligne invalide bloque le fichier entier.">
+          <CardTitle hint="Fichier Excel ou CSV : format ALTAIR ou export de votre caisse tel quel (colonnes associées une seule fois). Les exports « Synthèse » de Cashpad (par mois) vont dans l'historique mensuel. Import tout-ou-rien : une seule ligne invalide bloque le fichier entier.">
             Nouvel import
           </CardTitle>
           {!scope.establishments.length ? (

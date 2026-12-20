@@ -204,6 +204,7 @@ export const JOURNAL_MODULES: { code: JournalModule; label: string; prefixes: re
     prefixes: [
       "sales",
       "pennylane",
+      "sales_history",
       "cashpad",
       "bank",
       "bank_account",
@@ -435,6 +436,7 @@ const SUBJECT: Record<string, string> = {
   campaign: "Campagne",
   group_campaign: "Campagne du groupe",
   cashpad: "Caisse Cashpad",
+  sales_history: "Historique mensuel des ventes",
   cash_count: "Comptage de caisse",
   cash_plan: "Plan de trésorerie",
   cash_withdrawal: "Retrait d'espèces",
