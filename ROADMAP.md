@@ -1,5 +1,7 @@
 # Feuille de route
 
+**20/12/2026 (v0.667-0.669)** : préparation à un rachat, lots C, D, E : nom de marque changeable en une commande, déménagement hors du serveur de Klencio préparé, garde-fous du dépôt public.
+
 **20/12/2026 (v0.661-0.662)** : préparation à un rachat, lots A et B : chiffres clés pour un acquéreur (Admin ALTAIR › Clients › Chiffres clés), licence propriétaire AJM et contrôle des licences des dépendances en CI.
 
 **20/12/2026 (v0.660)** : audit extrême de performance, lot 2 : page Réceptions deux fois plus légère (téléphone : affichage 0,70 → 0,51 s).
