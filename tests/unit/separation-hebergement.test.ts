@@ -1,4 +1,4 @@
-// Lot D « rachat » (v0.668) : déménagement d'ALTAIR sur un serveur à lui, préparé (rien n'est déménagé).
+// Lot D « rachat » (v0.673) : déménagement d'ALTAIR sur un serveur à lui, préparé (rien n'est déménagé).
 import { execFileSync } from "node:child_process";
 import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";

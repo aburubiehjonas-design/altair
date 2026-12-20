@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Changer le nom affiché d'ALTAIR (lot C « rachat », v0.667). Voir l'en-tête de src/lib/brand.ts.
+// Changer le nom affiché d'ALTAIR (lot C « rachat », v0.672). Voir l'en-tête de src/lib/brand.ts.
 //
 //   pnpm marque:renommer NOUVEAU              liste les fichiers et le nombre de mentions, sans rien modifier
 //   pnpm marque:renommer NOUVEAU --appliquer  remplace le mot « ALTAIR » / « ALTAÏR » par NOUVEAU

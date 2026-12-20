@@ -1,4 +1,4 @@
-// Lot C « rachat » (v0.667) : nom de marque en un seul endroit et renommage outillé.
+// Lot C « rachat » (v0.672) : nom de marque en un seul endroit et renommage outillé.
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 // @ts-expect-error script Node en JavaScript, sans types

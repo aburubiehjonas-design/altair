@@ -1,5 +1,5 @@
 /**
- * Identité de la marque en un seul endroit (lot C « rachat », v0.667) : nom, adresse officielle, phrase, éditeur et
+ * Identité de la marque en un seul endroit (lot C « rachat », v0.672) : nom, adresse officielle, phrase, éditeur et
  * fichiers du logo. Les écrans centraux (titres des pages, adresse du site, copyright) lisent ces valeurs.
  *
  * Changer de nom (marque « ALTAIR » déjà déposée pour des logiciels par d'autres sociétés, audit de rachat du 20/12) :

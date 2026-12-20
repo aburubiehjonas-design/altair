@@ -1,4 +1,4 @@
-// Lot E « rachat » (v0.669) : le dépôt GitHub est public. Garde-fous sur ce qu'il ne doit jamais contenir.
+// Lot E « rachat » (v0.674) : le dépôt GitHub est public. Garde-fous sur ce qu'il ne doit jamais contenir.
 import { createHash } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Déménager ALTAIR sur un serveur à lui (lot D « rachat », v0.668), procédure : docs/exploitation/SEPARATION_HEBERGEMENT.md.
+# Déménager ALTAIR sur un serveur à lui (lot D « rachat », v0.673), procédure : docs/exploitation/SEPARATION_HEBERGEMENT.md.
 # Ne touche à rien hors d'ALTAIR (ni Nginx, ni fichiers, ni base de Klencio) et ne modifie jamais la base : lecture seule.
 #
 #   ./demenagement.sh inventaire [fichier.tsv]   nombre exact de lignes de chaque table + migrations, base ALTAIR de CE serveur
