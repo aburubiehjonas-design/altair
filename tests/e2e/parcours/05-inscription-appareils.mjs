@@ -1,17 +1,45 @@
 import { devices } from "playwright";
 import assert from "node:assert/strict";
 import pg from "pg";
+import { createCipheriv, randomBytes } from "node:crypto";
 import { BASE, PW, pickBrasserie, setCentralPurchasing } from "../lib.mjs";
+
+/** Secret scellé comme src/lib/auth/secret-box.ts (format v1, clé ALTAIR_ENCRYPTION_KEY de la CI) : la boîte e2e se lit. */
+function sealV1(plain) {
+  const iv = randomBytes(12);
+  const c = createCipheriv("aes-256-gcm", Buffer.from(process.env.ALTAIR_ENCRYPTION_KEY ?? "", "hex"), iv);
+  const enc = Buffer.concat([c.update(plain, "utf8"), c.final()]);
+  return ["v1", iv.toString("base64url"), c.getAuthTag().toString("base64url"), enc.toString("base64url")].join(".");
+}
 
 /** Parcours e2e › Inscription et appareils : téléphone, ordinateur, tablette, Achats et HACCP appairés. Lancé par tests/e2e/smoke.mjs. */
 export default async function parcours({ browser, step, shot, owner, state }) {
   let e2eSupplier = state.e2eSupplier;
   await step(
-    "inscription publique d'un restaurant : compte créé et activé tout de suite, accueil des modules, textes juridiques",
+    "inscription publique d'un restaurant : lien de confirmation par e-mail, accueil des modules, textes juridiques",
     async () => {
-      // Depuis v0.201 (décision du porteur) : aucun e-mail de confirmation ni lien ; la personne arrive connectée sur son accueil.
+      // v0.677 (décision du porteur du 20/12/2026) : le compte attend la confirmation de l'adresse par le lien reçu par e-mail ;
+      // le lien demande le mot de passe choisi, puis la personne arrive connectée sur son accueil.
       const sql = new pg.Client({ connectionString: process.env.DATABASE_URL });
       await sql.connect();
+      // Boîte d'envoi de la plateforme le temps de ce parcours (CI : ALTAIR_MAIL_TRANSPORT=log, rien ne part), retirée à la fin
+      // pour que les autres parcours restent sans boîte de secours.
+      const before = (await sql.query("SELECT mail_organization_id FROM platform_settings WHERE id = 1")).rows[0];
+      const box = (
+        await sql.query(
+          "INSERT INTO organizations (name, slug, is_test) VALUES ('Plateforme e2e', $1, true) RETURNING id",
+          [`plateforme-e2e-${Date.now()}`],
+        )
+      ).rows[0].id;
+      await sql.query(
+        `INSERT INTO integration_connections (organization_id, provider, status, secret_enc, public_config)
+         VALUES ($1, 'gmail', 'connected', $2, $3)`,
+        [
+          box,
+          sealV1("e2e-mot-de-passe-application"),
+          JSON.stringify({ address: "plateforme.e2e@exemple.test", senderName: "ALTAIR", appUrl: BASE }),
+        ],
+      );
       const ctx = await browser.newContext({
         viewport: { width: 1280, height: 900 },
         locale: "fr-FR",
@@ -19,7 +47,9 @@ export default async function parcours({ browser, step, shot, owner, state }) {
       });
       try {
         await sql.query(
-          "INSERT INTO platform_settings (id, signup_open) VALUES (1, true) ON CONFLICT (id) DO UPDATE SET signup_open = true",
+          `INSERT INTO platform_settings (id, signup_open, mail_organization_id) VALUES (1, true, $1)
+           ON CONFLICT (id) DO UPDATE SET signup_open = true, mail_organization_id = $1`,
+          [box],
         );
         const email = `inscription.${Date.now()}@exemple.test`;
         const p = await ctx.newPage();
@@ -42,12 +72,33 @@ export default async function parcours({ browser, step, shot, owner, state }) {
         // Temps de saisie minimum (3 secondes) : un formulaire validé plus vite est refusé.
         await p.waitForTimeout(3200);
         await p.getByRole("button", { name: /Créer mon compte/ }).click();
+        await p.locator("[data-signup-done]").waitFor();
+        assert.ok(await p.getByText(email).count(), "adresse rappelée");
+        await shot(p, "29e-inscription-verifiez-boite");
+        const [pending] = (await sql.query("SELECT email_verification_pending FROM users WHERE email = $1", [email]))
+          .rows;
+        assert.equal(pending.email_verification_pending, true, "compte en attente de confirmation");
+        // Connexion refusée avant la confirmation, avec le lien « Recevoir un nouveau lien ».
+        await p.goto(BASE + "/login");
+        await p.fill("#email", email);
+        await p.fill("#password", "InscriptionE2E-2026");
+        await p.click("button[type=submit]");
+        await p.getByText(/pas encore confirmée/).waitFor();
+        await p.getByRole("link", { name: "Recevoir un nouveau lien" }).waitFor();
+        const mails = (
+          await sql.query("SELECT kind, text FROM email_outbox WHERE to_email = $1 ORDER BY created_at", [email])
+        ).rows;
+        assert.equal(mails.length, 1, "un seul e-mail : le lien de confirmation");
+        assert.equal(mails[0].kind, "inscription");
+        const link = /https?:\/\/\S+\/inscription\/confirmer#jeton=[\w-]+/.exec(mails[0].text)?.[0];
+        assert.ok(link, "lien de confirmation dans l'e-mail");
+        await p.goto(link.replace(/^https?:\/\/[^/]+/, BASE));
+        await p.fill("#password", "InscriptionE2E-2026");
+        await shot(p, "29f-inscription-confirmer");
+        await p.getByRole("button", { name: "Confirmer et accéder à mon compte" }).click();
         await p.waitForURL((u) => u.pathname === "/");
-        const row = (await sql.query("SELECT count(*)::int AS n FROM email_outbox WHERE to_email = $1", [email]))
-          .rows[0];
-        assert.equal(row.n, 0, "aucun e-mail de confirmation");
         const [u] = (await sql.query("SELECT email_verification_pending FROM users WHERE email = $1", [email])).rows;
-        assert.equal(u.email_verification_pending, false, "compte activé");
+        assert.equal(u.email_verification_pending, false, "adresse confirmée");
         await p.goto(BASE + "/login/verification");
         assert.ok(!p.url().includes("/login/verification"), "l'étape de code n'existe plus");
         await p.goto(BASE + "/");
@@ -82,6 +133,12 @@ export default async function parcours({ browser, step, shot, owner, state }) {
           assert.ok(await p.locator('a[href="/mentions-legales"]').count(), `${path} : lien vers les mentions légales`);
         }
       } finally {
+        await sql.query("UPDATE platform_settings SET mail_organization_id = $1 WHERE id = 1", [
+          before?.mail_organization_id ?? null,
+        ]);
+        await sql.query("DELETE FROM integration_connections WHERE organization_id = $1", [box]);
+        await sql.query("DELETE FROM email_outbox WHERE organization_id = $1", [box]).catch(() => {});
+        await sql.query("DELETE FROM organizations WHERE id = $1", [box]).catch(() => {});
         await sql.end();
         await ctx.close();
       }

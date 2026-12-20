@@ -6,6 +6,7 @@ import { drizzle } from "drizzle-orm/node-postgres";
 import { migrate } from "drizzle-orm/node-postgres/migrator";
 import { pool, db, schema } from "@/lib/db/pool";
 import { createUser } from "@/lib/services/core/auth";
+import { seal } from "@/lib/auth/secret-box";
 import type { AccessContext, Role } from "@/lib/auth/permissions";
 
 /** Empreinte des migrations : si elle change (autre branche, nouvelle migration), la base est reconstruite. */
@@ -100,4 +101,22 @@ export async function markArchivesTaken() {
   await db.execute(
     sql`INSERT INTO file_downloads (organization_id, source, file_name, disposition) SELECT id, 'organization_export', 'test.zip', 'zip' FROM organizations`,
   );
+}
+
+/**
+ * Boîte d'envoi de la plateforme (Gmail relié, organisation choisie dans les réglages) : depuis v0.677, l'inscription publique
+ * en a besoin pour envoyer le lien de confirmation (fermée sans elle).
+ */
+export async function connectPlatformMailbox(organizationId: string) {
+  await db.insert(schema.integrationConnections).values({
+    organizationId,
+    provider: "gmail",
+    status: "connected",
+    secretEnc: seal("abcdabcdabcdabcd"),
+    publicConfig: { address: "altair.plateforme@example.com", senderName: "ALTAIR", appUrl: "https://altair.example" },
+  });
+  await db
+    .insert(schema.platformSettings)
+    .values({ id: 1, mailOrganizationId: organizationId })
+    .onConflictDoUpdate({ target: schema.platformSettings.id, set: { mailOrganizationId: organizationId } });
 }

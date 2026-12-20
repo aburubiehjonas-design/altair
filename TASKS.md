@@ -2,6 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
+- [x] v0.677 Inscription confirmée par e-mail (demande de Jonas du 20/12, annule ADR-212) : compte en attente, lien par la boîte ALTAIR, connexion refusée avant confirmation, connexion directe après le lien (restes K-686). Attend la validation de Jonas.
 - [x] v0.675 Achats, audit extrême du 20/12 lot 1 : avoirs partiels, avoir reçu noté par le restaurant, doublons d'avoir, numéro client figé sur le bon (attend la validation de Jonas).
 - [ ] Achats, audit extrême lots 2-3 : seuils de tolérance des écarts de prix, avoirs lus dans Pennylane, historique des prix (motif, type de prix, validateur), réception hors ligne (attendent le choix de Jonas).
 
