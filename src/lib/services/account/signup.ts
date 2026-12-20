@@ -160,14 +160,16 @@ export const signupSchema = z.object({
 export type SignupAvailability = { open: true } | { open: false; reason: "closed" | "mail" | "config" };
 
 /**
- * Inscription possible ? Seulement fermée par la plateforme : depuis v0.201 (décision du porteur), le compte est créé et activé
- * tout de suite, sans e-mail de confirmation, donc sans boîte d'envoi nécessaire.
+ * Inscription possible ? Fermée par la plateforme, ou sans boîte d'envoi de la plateforme : depuis v0.685 (décision du porteur du
+ * 20/12/2026, qui annule celle du 05/12), l'adresse e-mail est confirmée par un lien avant la première connexion. On ne crée
+ * jamais un compte qui ne pourrait pas être confirmé.
  */
 export async function signupAvailability(dbx: DB = defaultDb): Promise<SignupAvailability> {
   // Sans clé de chiffrement valide, le jeton anti-robot ne peut pas être scellé : on le dit clairement (v0.412, BUG-004).
   if (!encryptionAvailable()) return { open: false, reason: "config" };
   const settings = await getPlatformSettings(dbx);
-  return settings.signupOpen ? { open: true } : { open: false, reason: "closed" };
+  if (!settings.signupOpen) return { open: false, reason: "closed" };
+  return (await platformMail(dbx)) ? { open: true } : { open: false, reason: "mail" };
 }
 
 export const UNAVAILABLE_MESSAGE = {
@@ -261,7 +263,15 @@ export function checkStamp(stamp: string, now = Date.now(), ip: string | null = 
 }
 
 export type SignupResult =
-  | { ok: true; outcome: "created" | "ignored"; sent: boolean; organizationId?: string; email?: string }
+  | {
+      ok: true;
+      outcome: "created" | "ignored";
+      sent: boolean;
+      organizationId?: string;
+      email?: string;
+      /** Boîte de la plateforme qui envoie le lien : la page déclenche l'envoi juste après la réponse. */
+      mailOrganizationId?: string;
+    }
   | { ok: false; error: string; outcome?: "existing" };
 
 async function userByEmail(dbx: DB | Tx, email: string) {
@@ -380,13 +390,15 @@ const establishmentFrom = (v: Submission["v"]) => ({
 });
 
 /**
- * Adresse déjà inscrite. Une inscription d'avant v0.201 jamais confirmée ni utilisée (seul membre de son organisation) est remplacée
- * par la nouvelle et activée ; sinon l'inscription est refusée (la personne se connecte ou réinitialise son mot de passe).
+ * Adresse déjà inscrite. Une inscription jamais confirmée ni utilisée (seul membre de son organisation) est remplacée par la
+ * nouvelle (mot de passe, nom, société, restaurant) et un nouveau lien part : une inscription faite au nom de quelqu'un d'autre
+ * ne lui confisque pas son adresse. Sinon l'inscription est refusée (la personne se connecte ou réinitialise son mot de passe).
  */
 async function handleExisting(
   user: typeof schema.users.$inferSelect,
   meta: Meta,
   sub: Submission,
+  mail: PlatformBox,
   dbx: DB,
 ): Promise<SignupResult> {
   if (user.disabledAt || !user.emailVerificationPending || user.lastLoginAt)
@@ -405,7 +417,7 @@ async function handleExisting(
       .set({
         passwordHash: sub.passwordHash,
         displayName: `${v.firstName} ${v.lastName}`,
-        emailVerificationPending: false,
+        emailVerificationPending: true,
         failedLoginCount: 0,
         lockedUntil: null,
       })
@@ -433,21 +445,33 @@ async function handleExisting(
       entityId: user.id,
       ip: meta.ip,
       before: { displayName: user.displayName, companyName: home.name },
-      after: { displayName: `${v.firstName} ${v.lastName}`, companyName: v.companyName, activated: true },
+      after: { displayName: `${v.firstName} ${v.lastName}`, companyName: v.companyName, activated: false },
     });
-    return { ok: true as const, outcome: "created" as const, sent: false, organizationId: home.id, email: user.email };
+    if (!(await issueVerification(tx, user, home.id, mail, meta.ip))) throw new MailRefused();
+    return {
+      ok: true as const,
+      outcome: "created" as const,
+      sent: true,
+      organizationId: home.id,
+      email: user.email,
+      mailOrganizationId: mail.organizationId,
+    };
   });
 }
+
+type PlatformBox = { organizationId: string; cfg: MailConfig };
+/** Lien non mis en file (limite atteinte, boîte refusée) : la transaction est annulée, aucun compte inconfirmable n'est créé. */
+class MailRefused extends Error {}
 
 /** Adresse déjà inscrite : la personne se connecte ou réinitialise son mot de passe. */
 export const EXISTING_MESSAGE =
   "Un compte existe déjà avec cette adresse e-mail. Connectez-vous, ou utilisez « Mot de passe oublié ».";
 
 /**
- * Inscription d'un restaurant (v0.201, décision du porteur du 05/12/2026) : société, établissement et compte propriétaire créés
- * ET activés immédiatement, sans e-mail de confirmation ni lien ; la page connecte ensuite la personne. Une adresse déjà utilisée
- * est refusée avec un message clair, sauf une inscription d'avant v0.201 jamais confirmée ni utilisée, reprise par la nouvelle.
- * `outcome` sert aux tests et au journal.
+ * Inscription d'un restaurant (v0.685, décision du porteur du 20/12/2026) : société, établissement et compte propriétaire créés
+ * dans une transaction, compte EN ATTENTE ; un lien de confirmation (24 heures, usage unique) part par la boîte de la plateforme.
+ * La connexion est refusée tant que l'adresse n'est pas confirmée. Une adresse déjà utilisée est refusée avec un message clair,
+ * sauf une inscription jamais confirmée ni utilisée, reprise par la nouvelle. `outcome` sert aux tests et au journal.
  */
 export async function registerRestaurant(
   input: Record<string, unknown>,
@@ -475,9 +499,28 @@ export async function registerRestaurant(
   const policy = validatePasswordPolicy(v.password);
   if (policy) return { ok: false, error: policy };
   await recordFailure(meta.ip, "signup", dbx);
+  const mail = await platformMail(dbx);
+  if (!mail) return { ok: false, error: UNAVAILABLE_MESSAGE.mail };
+  if (await platformQuotaReached(dbx, mail.organizationId, meta.ip))
+    return { ok: false, error: UNAVAILABLE_MESSAGE.busy };
   const passwordHash = await hashPassword(v.password);
+  try {
+    return await createOrReplace(v, passwordHash, meta, mail, dbx);
+  } catch (e) {
+    if (e instanceof MailRefused) return { ok: false, error: UNAVAILABLE_MESSAGE.busy };
+    throw e;
+  }
+}
+
+async function createOrReplace(
+  v: Submission["v"],
+  passwordHash: string,
+  meta: Meta,
+  mail: PlatformBox,
+  dbx: DB,
+): Promise<SignupResult> {
   const existing = await userByEmail(dbx, v.email);
-  if (existing) return handleExisting(existing, meta, { v, passwordHash }, dbx);
+  if (existing) return handleExisting(existing, meta, { v, passwordHash }, mail, dbx);
 
   const displayName = `${v.firstName} ${v.lastName}`;
   try {
@@ -508,7 +551,7 @@ export async function registerRestaurant(
         email: v.email,
         displayName,
         passwordHash,
-        emailVerificationPending: false,
+        emailVerificationPending: true,
         createdByOrganizationId: organizationId,
       });
       await tx
@@ -549,16 +592,25 @@ export async function registerRestaurant(
         action: "auth.signup",
         entityType: "user",
         entityId: user!.id,
-        after: { role: "owner", activated: true },
+        after: { role: "owner", activated: false, confirmation: "lien envoyé par e-mail" },
       });
       // Achats (v0.336) : départ vide, plus aucune copie de la Base Achats ALTAIR.
-      return { ok: true as const, outcome: "created" as const, sent: false, organizationId, email: user!.email };
+      if (!(await issueVerification(tx, { id: user!.id, email: user!.email }, organizationId, mail, meta.ip)))
+        throw new MailRefused();
+      return {
+        ok: true as const,
+        outcome: "created" as const,
+        sent: true,
+        organizationId,
+        email: user!.email,
+        mailOrganizationId: mail.organizationId,
+      };
     });
   } catch (e) {
     // Deux inscriptions simultanées avec la même adresse : la seconde est traitée comme une adresse déjà inscrite.
     if ((e as { code?: string }).code === "23505" || (e as { cause?: { code?: string } }).cause?.code === "23505") {
       const u = await userByEmail(dbx, v.email);
-      if (u) return handleExisting(u, meta, { v, passwordHash }, dbx);
+      if (u) return handleExisting(u, meta, { v, passwordHash }, mail, dbx);
     }
     throw e;
   }
@@ -570,7 +622,6 @@ export async function resendVerification(
   meta: Meta,
   dbx: DB = defaultDb,
 ): Promise<{ ok: true; sent: boolean; mailOrganizationId?: string } | { ok: false; error: string }> {
-  // Liens des inscriptions d'avant v0.201 encore en attente (une connexion les active aussi désormais).
   const mail = await platformMail(dbx);
   if (!mail) return { ok: false, error: UNAVAILABLE_MESSAGE.mail };
   if (
