@@ -136,7 +136,8 @@ export async function recordCreditReceiptAction(_p: CreditState, f: FormData): P
   revalidatePath("/achats", "layout");
   return {
     status: "success",
-    message: status === "accepted" ? "Avoir noté : la demande est soldée." : "Avoir noté : il reste un montant à récupérer.",
+    message:
+      status === "accepted" ? "Avoir noté : la demande est soldée." : "Avoir noté : il reste un montant à récupérer.",
   };
 }
 

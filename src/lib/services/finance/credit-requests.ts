@@ -548,7 +548,12 @@ export async function getCreditRequest(ctx: AccessContext, id: string, dbx: DB =
     /** Avoirs reçus (annulés compris) ; le premier non annulé reste exposé seul pour les écrans d'avant les avoirs partiels. */
     receipts,
     creditNote: active[0]
-      ? { id: active[0].purchaseInvoiceId, number: active[0].number, date: active[0].date, totalHt: active[0].amountHt.toFixed() }
+      ? {
+          id: active[0].purchaseInvoiceId,
+          number: active[0].number,
+          date: active[0].date,
+          totalHt: active[0].amountHt.toFixed(),
+        }
       : null,
     remainingHt: remainingOf(r),
     gap: gap && !gap.isZero() ? gap : null,

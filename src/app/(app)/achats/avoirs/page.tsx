@@ -145,9 +145,7 @@ export default async function CreditRequestsPage({
                     <td className="text-muted">{orderNumber ?? ""}</td>
                     <td className="num text-right">{formatEUR(Money.of(r.totalHt))}</td>
                     <td className="num text-right">{r.creditedHt ? formatEUR(Money.of(r.creditedHt)) : ""}</td>
-                    <td className="num text-right">
-                      {remainingOf(r).isZero() ? "" : formatEUR(remainingOf(r))}
-                    </td>
+                    <td className="num text-right">{remainingOf(r).isZero() ? "" : formatEUR(remainingOf(r))}</td>
                     <td>
                       <Badge tone={creditTone[r.status as CreditStatus]}>
                         {CREDIT_STATUS_LABELS[r.status as CreditStatus]}

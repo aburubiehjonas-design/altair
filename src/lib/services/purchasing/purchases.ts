@@ -863,7 +863,12 @@ export async function cancelInvoice(ctx: AccessContext, input: { id: string; rea
             isNull(schema.creditRequestReceipts.cancelledAt),
           ),
         );
-      const settled = await refreshCreditSettlementUnchecked(tx, ctx.organizationId, before.creditRequestId, ctx.userId);
+      const settled = await refreshCreditSettlementUnchecked(
+        tx,
+        ctx.organizationId,
+        before.creditRequestId,
+        ctx.userId,
+      );
       await writeAudit(tx, {
         organizationId: ctx.organizationId,
         userId: ctx.userId,

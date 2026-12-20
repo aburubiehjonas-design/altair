@@ -250,8 +250,8 @@ export default async function CreditRequestPage({
             </p>
           )}
           <p className="mt-4 text-xs text-muted">
-            Une demande d&apos;avoir est une réclamation préparée par ALTAIR, pas un avoir : seul l&apos;avoir émis par le
-            fournisseur compte comme argent récupéré. Pennylane reste la comptabilité officielle.
+            Une demande d&apos;avoir est une réclamation préparée par ALTAIR, pas un avoir : seul l&apos;avoir émis par
+            le fournisseur compte comme argent récupéré. Pennylane reste la comptabilité officielle.
           </p>
         </Card>
         <Card>

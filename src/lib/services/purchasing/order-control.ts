@@ -240,7 +240,9 @@ export async function orderControlBoard(
     const cr = {
       requestedHt: Money.sum(c.map((x) => Money.of(x.totalHt))),
       creditedHt: Money.sum(
-        c.filter((x) => (x.status === "accepted" || x.status === "partial") && x.creditedHt).map((x) => Money.of(x.creditedHt!)),
+        c
+          .filter((x) => (x.status === "accepted" || x.status === "partial") && x.creditedHt)
+          .map((x) => Money.of(x.creditedHt!)),
       ),
       // Avoir partiel reçu : le litige reste ouvert tant que le reste n'est pas récupéré ou abandonné.
       open: c.filter((x) => x.status === "open" || x.status === "sent" || x.status === "partial").length,

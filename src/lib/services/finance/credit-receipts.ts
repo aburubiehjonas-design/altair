@@ -220,8 +220,7 @@ export async function waiveCreditRemainder(ctx: AccessContext, requestId: string
     const r = await loadRequest(ctx, requestId, tx);
     await tx.execute(sql`SELECT id FROM credit_requests WHERE id = ${r.id} FOR UPDATE`);
     const [cur] = await tx.select().from(C()).where(eq(C().id, r.id));
-    if (cur?.status !== "partial")
-      throw new CreditReceiptError("Seul un avoir partiel peut être accepté comme solde.");
+    if (cur?.status !== "partial") throw new CreditReceiptError("Seul un avoir partiel peut être accepté comme solde.");
     const remaining = Money.of(cur.totalHt).sub(Money.of(cur.creditedHt ?? "0"));
     await tx
       .update(C())

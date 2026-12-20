@@ -161,8 +161,8 @@ export function OrderNotices({ v }: { v: OrderView }) {
       {status === "draft" && canManage && manager && !data.customerRef && (
         <div className="mb-4" data-order-no-customer-ref>
           <Alert tone="info" title={`Numéro client manquant chez ${supplier.name} pour ${data.establishmentName}.`}>
-            Vous pouvez envoyer quand même : le bon indiquera « Code client : À communiquer », jamais le numéro d&apos;un
-            autre établissement. Ajoutez-le sur la{" "}
+            Vous pouvez envoyer quand même : le bon indiquera « Code client : À communiquer », jamais le numéro
+            d&apos;un autre établissement. Ajoutez-le sur la{" "}
             <Link href={`/fournisseurs/${supplier.id}`} className="text-accent hover:underline">
               fiche du fournisseur
             </Link>
@@ -173,8 +173,9 @@ export function OrderNotices({ v }: { v: OrderView }) {
       {data.customerRefChanged && (
         <div className="mb-4" data-order-customer-ref-changed>
           <Alert tone="warning" title="Numéro client changé depuis l'envoi">
-            Ce bon est parti avec le numéro « {data.customerRef ?? "À communiquer"} » ; celui de {data.establishmentName}{" "}
-            est aujourd&apos;hui « {data.currentCustomerRef ?? "aucun"} ». Vérifiez la facture du fournisseur.
+            Ce bon est parti avec le numéro « {data.customerRef ?? "À communiquer"} » ; celui de{" "}
+            {data.establishmentName} est aujourd&apos;hui « {data.currentCustomerRef ?? "aucun"} ». Vérifiez la facture
+            du fournisseur.
           </Alert>
         </div>
       )}

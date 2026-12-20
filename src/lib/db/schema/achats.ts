@@ -569,7 +569,9 @@ export const purchaseInvoices = pgTable(
       .on(t.organizationId, t.supplierId, t.kind, sql`lower(${t.invoiceNumber})`)
       .where(sql`${t.cancelledAt} IS NULL`),
     // Avoir partiel (audit Achats du 20/12/2026, AV-01) : plusieurs avoirs peuvent solder une même demande, l'un après l'autre.
-    index("purchase_invoices_credit_request_idx").on(t.creditRequestId).where(sql`${t.creditRequestId} IS NOT NULL`),
+    index("purchase_invoices_credit_request_idx")
+      .on(t.creditRequestId)
+      .where(sql`${t.creditRequestId} IS NOT NULL`),
     uniqueIndex("purchase_invoices_order_uq")
       .on(t.purchaseOrderId)
       .where(sql`${t.cancelledAt} IS NULL AND ${t.kind} = 'invoice' AND ${t.purchaseOrderId} IS NOT NULL`),
@@ -1344,7 +1346,10 @@ export const creditRequests = pgTable(
   (t) => [
     index("credit_requests_est_idx").on(t.organizationId, t.establishmentId, t.status),
     uniqueIndex("credit_requests_number_uq").on(t.organizationId, t.number),
-    check("credit_requests_status_ck", sql`${t.status} IN ('open', 'sent', 'partial', 'accepted', 'refused', 'cancelled')`),
+    check(
+      "credit_requests_status_ck",
+      sql`${t.status} IN ('open', 'sent', 'partial', 'accepted', 'refused', 'cancelled')`,
+    ),
     check("credit_requests_total_ck", sql`${t.totalHt} > 0`),
   ],
 );

@@ -8,7 +8,14 @@ import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { createSupplier } from "@/lib/services/purchasing/purchases";
 import { createProduct } from "@/lib/services/purchasing/products";
-import { createOrder, getOrder, orderPdf, receiveOrder, saveOrderDraft, sendOrder } from "@/lib/services/purchasing/orders";
+import {
+  createOrder,
+  getOrder,
+  orderPdf,
+  receiveOrder,
+  saveOrderDraft,
+  sendOrder,
+} from "@/lib/services/purchasing/orders";
 import { setSupplierCustomerRefs } from "@/lib/services/purchasing/supplier-customer-refs";
 import {
   closeCreditRequest,
@@ -18,11 +25,7 @@ import {
   markCreditRequestSent,
   pendingTotal,
 } from "@/lib/services/finance/credit-requests";
-import {
-  cancelCreditReceipt,
-  recordCreditReceipt,
-  waiveCreditRemainder,
-} from "@/lib/services/finance/credit-receipts";
+import { cancelCreditReceipt, recordCreditReceipt, waiveCreditRemainder } from "@/lib/services/finance/credit-receipts";
 import { recoveredCredits } from "@/lib/services/purchasing/order-control";
 import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
 import { makeTenant, resetTestDatabase } from "./helpers";
@@ -54,7 +57,10 @@ beforeAll(async () => {
     { establishmentId: est2, customerRef: "CLI-LYON" },
   ]);
   po = (await createOrder(A.ctx, { establishmentId: est, supplierId: sup, expectedDate: "2026-11-20" })).id;
-  await saveOrderDraft(A.ctx, po, { expectedDate: "2026-11-20", lines: [{ itemId: saumon, amount: "20", unitPriceHt: "12" }] });
+  await saveOrderDraft(A.ctx, po, {
+    expectedDate: "2026-11-20",
+    lines: [{ itemId: saumon, amount: "20", unitPriceHt: "12" }],
+  });
   await sendOrder(A.ctx, po);
   const o = (await getOrder(A.ctx, po))!;
   // Exemple du cahier des charges : 20 kg acceptés, 12,00 € convenus, 13,50 € facturés = 30,00 € HT à contester.
@@ -113,7 +119,10 @@ describe("Numéro client figé sur le bon envoyé (NC-01)", () => {
   it("un bon envoyé sans numéro le reste (« À communiquer »), même si un numéro est saisi après", async () => {
     await setSupplierCustomerRefs(A.ctx, sup, [{ establishmentId: est2, customerRef: "" }]);
     const id = (await createOrder(A.ctx, { establishmentId: est2, supplierId: sup, expectedDate: "2026-11-20" })).id;
-    await saveOrderDraft(A.ctx, id, { expectedDate: "2026-11-20", lines: [{ itemId: saumon, amount: "1", unitPriceHt: "12" }] });
+    await saveOrderDraft(A.ctx, id, {
+      expectedDate: "2026-11-20",
+      lines: [{ itemId: saumon, amount: "1", unitPriceHt: "12" }],
+    });
     expect((await getOrder(A.ctx, id))!.customerRef).toBeNull();
     await sendOrder(A.ctx, id);
     await setSupplierCustomerRefs(A.ctx, sup, [{ establishmentId: est2, customerRef: "CLI-LYON" }]);
