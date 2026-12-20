@@ -172,7 +172,6 @@ const useLocalList = (k: string) =>
   );
 
 type Picked = { id: string; file: File; uploadId: string | null };
-type Filter = "tous" | "favoris" | ToolCategory;
 
 const STATUS_ICON: Record<CheckStatus, ReactNode> = {
   ok: <CircleCheck className="h-4 w-4 text-success" aria-label="Contrôle réussi" />,
@@ -192,7 +191,6 @@ export function Studio(props: {
   kinds: { code: string; label: string }[];
 }) {
   const [toolId, setToolId] = useState<string | null>(props.initialTool);
-  const [filter, setFilter] = useState<Filter>("tous");
   const [q, setQ] = useState("");
   const favs = useLocalList(FAV_KEY);
   const recents = useLocalList(RECENT_KEY);
@@ -245,115 +243,160 @@ export function Studio(props: {
       />
     );
 
-  const found = q.trim() ? searchTools(q) : props.tools;
-  const shown = found.filter((t) =>
-    filter === "tous" ? true : filter === "favoris" ? favs.includes(t.id) : t.category === filter,
+  const query = q.trim();
+  const found = query ? searchTools(q) : props.tools;
+  const byId = (id: string) => props.tools.find((t) => t.id === id);
+  const favTools = favs.map(byId).filter((t): t is ToolDef => !!t);
+  const recentTools = recents.map(byId).filter((t): t is ToolDef => !!t && !favs.includes(t.id));
+  const essentials = ESSENTIALS.map((e) => ({ ...e, tool: e.tool ? byId(e.tool) : undefined }));
+
+  const card = (t: ToolDef) => (
+    <li key={t.id} className="relative">
+      <button
+        type="button"
+        onClick={() => open(t.id)}
+        data-pdf-tool={t.id}
+        className="flex h-full min-h-14 w-full items-center gap-3 rounded-card border border-border bg-surface py-2.5 pl-3 pr-12 text-left transition hover:border-border-strong hover:bg-surface-2"
+      >
+        <span className="grid h-8 w-8 shrink-0 place-items-center rounded-btn bg-accent-soft text-accent">
+          <Icon name={t.icon} />
+        </span>
+        <span className="min-w-0">
+          <span className="block text-sm font-semibold leading-tight">{t.label}</span>
+          <span className="block truncate text-xs text-muted">{t.hint}</span>
+        </span>
+      </button>
+      <button
+        type="button"
+        onClick={() => toggleFav(t.id)}
+        aria-pressed={favs.includes(t.id)}
+        aria-label={favs.includes(t.id) ? `Retirer ${t.label} des favoris` : `Ajouter ${t.label} aux favoris`}
+        className="absolute right-1 top-1/2 grid h-11 w-11 -translate-y-1/2 place-items-center rounded-full text-muted hover:text-warning lg:h-8 lg:w-8"
+      >
+        <Star className={`h-4 w-4 ${favs.includes(t.id) ? "fill-warning text-warning" : ""}`} aria-hidden />
+      </button>
+    </li>
   );
-  const recentTools = recents.map((id) => props.tools.find((t) => t.id === id)).filter((t): t is ToolDef => !!t);
+  const chip = (t: ToolDef) => (
+    <button
+      key={t.id}
+      type="button"
+      onClick={() => open(t.id)}
+      className="inline-flex h-11 items-center gap-1.5 rounded-btn border border-border bg-surface px-3 hover:bg-surface-2 lg:h-8"
+    >
+      <Icon name={t.icon} className="h-4 w-4 text-accent" />
+      {t.label}
+    </button>
+  );
 
   return (
-    <div data-pdf-studio>
-      <div className="mb-4 flex flex-col gap-3 lg:flex-row lg:items-center">
-        <div className="relative lg:w-80">
-          <Search
-            className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted"
-            aria-hidden
-          />
-          <Input
-            ref={search}
-            type="search"
-            value={q}
-            onChange={(e) => setQ(e.target.value)}
-            placeholder="Chercher un outil (touche /)"
-            aria-label="Chercher un outil"
-            className="pl-9"
-            data-pdf-search
-          />
-        </div>
-        <nav className="flex flex-wrap gap-1.5" aria-label="Catégories d'outils">
-          {(
-            [
-              { code: "tous", label: "Tous", icon: "" },
-              { code: "favoris", label: "Favoris", icon: "" },
-              ...props.categories,
-            ] as { code: Filter; label: string; icon: string }[]
-          ).map((c) => (
-            <button
-              key={c.code}
-              type="button"
-              onClick={() => setFilter(c.code)}
-              aria-pressed={filter === c.code}
-              data-pdf-category={c.code}
-              className={`inline-flex h-11 items-center gap-1.5 rounded-full border px-3 text-sm lg:h-9 ${filter === c.code ? "border-accent bg-accent text-white" : "border-border bg-surface hover:bg-surface-2"}`}
-            >
-              {c.code === "favoris" && <Star className="h-3.5 w-3.5" aria-hidden />}
-              {c.label}
-            </button>
-          ))}
-        </nav>
-      </div>
-
-      {!q && filter === "tous" && recentTools.length > 0 && (
-        <div className="mb-4 flex flex-wrap items-center gap-2 text-sm">
-          <span className="text-muted">Récents</span>
-          {recentTools.map((t) => (
-            <button
-              key={t.id}
-              type="button"
-              onClick={() => open(t.id)}
-              className="inline-flex h-11 items-center gap-1.5 rounded-btn border border-border bg-surface px-3 hover:bg-surface-2 lg:h-8"
-            >
-              <Icon name={t.icon} className="h-4 w-4 text-accent" />
-              {t.label}
-            </button>
-          ))}
-        </div>
-      )}
-
-      {shown.length === 0 ? (
-        <p className="py-10 text-center text-sm text-muted">
-          {filter === "favoris" ? "Aucun favori : touchez l'étoile d'un outil." : "Aucun outil ne correspond."}
-        </p>
-      ) : (
-        <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5" data-pdf-tools>
-          {shown.map((t) => (
-            <li key={t.id} className="relative">
+    <div data-pdf-studio className="space-y-8">
+      {/* Les outils de base d'abord, en grand (maquette validée par Jonas le 20/12). */}
+      <section aria-label="Outils de base">
+        <ul className="grid grid-cols-2 gap-3 md:grid-cols-4" data-pdf-essentials>
+          {essentials.map((e) => (
+            <li key={e.label}>
               <button
                 type="button"
-                onClick={() => open(t.id)}
-                data-pdf-tool={t.id}
-                className="flex h-full w-full flex-col items-start gap-2 rounded-card border border-border bg-surface p-3 text-left shadow-xs transition hover:border-border-strong hover:bg-surface-2"
+                onClick={() => {
+                  if (e.tool) open(e.tool.id);
+                  else document.getElementById(`famille-${e.family}`)?.scrollIntoView({ behavior: "smooth" });
+                }}
+                className="flex h-full w-full flex-col items-start gap-3 rounded-card border border-border bg-surface p-5 text-left shadow-xs transition hover:border-border-strong hover:bg-surface-2"
               >
-                <span className="grid h-9 w-9 place-items-center rounded-btn bg-accent-soft text-accent">
-                  <Icon name={t.icon} />
+                <span className="grid h-12 w-12 place-items-center rounded-btn bg-accent text-white">
+                  <Icon name={e.icon} className="h-6 w-6" />
                 </span>
-                <span className="text-sm font-semibold leading-tight">{t.label}</span>
-                <span className="text-xs leading-snug text-muted">{t.hint}</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => toggleFav(t.id)}
-                aria-pressed={favs.includes(t.id)}
-                aria-label={favs.includes(t.id) ? `Retirer ${t.label} des favoris` : `Ajouter ${t.label} aux favoris`}
-                className="absolute right-1 top-1 grid h-11 w-11 place-items-center rounded-full text-muted hover:text-warning lg:h-8 lg:w-8"
-              >
-                <Star className={`h-4 w-4 ${favs.includes(t.id) ? "fill-warning text-warning" : ""}`} aria-hidden />
+                <span className="text-base font-semibold">{e.label}</span>
+                <span className="text-sm text-muted">{e.hint}</span>
               </button>
             </li>
           ))}
         </ul>
-      )}
-      <p className="mt-6 text-xs text-muted">
-        Traitement sur le serveur ALTAIR, sans service extérieur. Chaque fichier produit est contrôlé avant d&apos;être
-        proposé ; il est effacé au bout de 30 minutes (vérifié toutes les 5 minutes). Fichiers de{" "}
-        {frBytes(props.maxFileBytes)} au plus, {props.maxFiles} à la fois.
-      </p>
-      <div className="mt-2">
+        {(favTools.length > 0 || recentTools.length > 0) && (
+          <div className="mt-3 flex flex-wrap items-center gap-2 text-sm">
+            {favTools.length > 0 && (
+              <>
+                <Star className="h-4 w-4 fill-warning text-warning" aria-hidden />
+                <span className="text-muted">Favoris</span>
+                {favTools.map(chip)}
+              </>
+            )}
+            {recentTools.length > 0 && (
+              <>
+                <span className="ml-1 text-muted">Récents</span>
+                {recentTools.map(chip)}
+              </>
+            )}
+          </div>
+        )}
+      </section>
+
+      <section aria-label="Tous les outils">
+        <div className="mb-4 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+          <h2 className="text-lg font-semibold">
+            Tous les outils <span className="num text-muted">· {props.tools.length}</span>
+          </h2>
+          <div className="relative lg:w-80">
+            <Search
+              className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted"
+              aria-hidden
+            />
+            <Input
+              ref={search}
+              type="search"
+              value={q}
+              onChange={(e) => setQ(e.target.value)}
+              placeholder="Chercher un outil (touche /)"
+              aria-label="Chercher un outil"
+              className="pl-9"
+              data-pdf-search
+            />
+          </div>
+        </div>
+        {query ? (
+          found.length === 0 ? (
+            <p className="py-10 text-center text-sm text-muted">Aucun outil ne correspond.</p>
+          ) : (
+            <ul className="grid gap-2 sm:grid-cols-2 xl:grid-cols-4" data-pdf-tools>
+              {found.map(card)}
+            </ul>
+          )
+        ) : (
+          <div className="grid gap-x-6 gap-y-8 lg:grid-cols-2" data-pdf-tools>
+            {props.categories.map((c) => {
+              const list = props.tools.filter((t) => t.category === c.code);
+              if (!list.length) return null;
+              return (
+                <div key={c.code} id={`famille-${c.code}`} className="scroll-mt-24" data-pdf-category={c.code}>
+                  <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted">{c.label}</h3>
+                  <ul className="grid gap-2 sm:grid-cols-2">{list.map(card)}</ul>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </section>
+
+      <div className="space-y-2">
+        <p className="text-xs text-muted">
+          Traitement sur le serveur ALTAIR, sans service extérieur. Chaque fichier produit est contrôlé avant
+          d&apos;être proposé ; il est effacé au bout de 30 minutes (vérifié toutes les 5 minutes). Fichiers de{" "}
+          {frBytes(props.maxFileBytes)} au plus, {props.maxFiles} à la fois.
+        </p>
         <EraseNow />
       </div>
     </div>
   );
 }
+
+/** Outils de base affichés en grand, dans l'ordre de Jonas : un outil, ou une famille entière (Convertir). */
+const ESSENTIALS: { label: string; hint: string; icon: string; tool?: string; family?: ToolCategory }[] = [
+  { label: "Fusionner", hint: "Plusieurs PDF en un seul", icon: "Combine", tool: "fusionner" },
+  { label: "Diviser", hint: "Un PDF en plusieurs", icon: "Scissors", tool: "diviser" },
+  { label: "Compresser", hint: "Plus léger, même lecture", icon: "Minimize2", tool: "compresser" },
+  { label: "Convertir", hint: "Word, Excel, PowerPoint, images ⇄ PDF", icon: "ArrowLeftRight", family: "convertir" },
+];
 
 const OFFICE_ACCEPT = ".docx,.docm,.doc,.odt,.rtf,.txt,.md,.html,.htm,.xlsx,.xlsm,.xls,.ods,.csv,.pptx,.pptm,.ppt,.odp";
 const acceptOf = (t: ToolDef) =>
@@ -536,191 +579,235 @@ function ToolPanel({
 
   const hasPasswordOpt = tool.options.some((o) => o.key === "password");
 
+  const dropProps = {
+    onDragOver: (e: DragEvent) => {
+      e.preventDefault();
+      setOver(true);
+    },
+    onDragLeave: () => setOver(false),
+    onDrop,
+  };
+  const kindLabel = ACCEPTS_LABEL[tool.accepts];
+
+  // Écran d'un outil (maquette validée par Jonas le 20/12) : d'abord un seul gros bouton pour choisir le fichier, puis
+  // les fichiers et les pages au centre, les réglages à droite et le gros bouton en bas.
   return (
-    <div data-pdf-panel={tool.id}>
-      <div className="mb-4 flex items-center gap-2">
+    <div data-pdf-panel={tool.id} className="overflow-hidden rounded-card border border-border bg-surface">
+      <div className="flex flex-wrap items-center gap-2 border-b border-border px-3 py-2">
         <button type="button" onClick={onBack} className={buttonClass("ghost", "sm")} data-pdf-back>
-          <ChevronLeft className="h-4 w-4" aria-hidden /> Tous les outils
+          <ChevronLeft className="h-4 w-4" aria-hidden /> Outils
         </button>
-        <span className="grid h-9 w-9 place-items-center rounded-btn bg-accent-soft text-accent">
+        <span className="grid h-8 w-8 place-items-center rounded-btn bg-accent-soft text-accent">
           <Icon name={tool.icon} />
         </span>
-        <h2 className="text-lg font-semibold">{tool.label}</h2>
+        <h2 className="font-semibold">{tool.label}</h2>
+        {files.length > 0 && (
+          <span className="min-w-0 truncate text-sm text-muted">
+            {files.length === 1
+              ? `${files[0]!.file.name} · ${frBytes(files[0]!.file.size)}`
+              : `${files.length} fichiers · ${frBytes(files.reduce((n, f) => n + f.file.size, 0))}`}
+          </span>
+        )}
         <button
           type="button"
           onClick={onFav}
           aria-pressed={fav}
           aria-label={fav ? "Retirer des favoris" : "Ajouter aux favoris"}
-          className="grid h-11 w-11 place-items-center rounded-full text-muted hover:text-warning lg:h-8 lg:w-8"
+          className="ml-auto grid h-11 w-11 place-items-center rounded-full text-muted hover:text-warning lg:h-8 lg:w-8"
         >
           <Star className={`h-4 w-4 ${fav ? "fill-warning text-warning" : ""}`} aria-hidden />
         </button>
       </div>
+      <input
+        ref={input}
+        type="file"
+        className="sr-only"
+        accept={acceptOf(tool)}
+        multiple={tool.maxFiles > 1}
+        onChange={(e) => {
+          if (e.target.files) addFiles(e.target.files);
+          e.target.value = "";
+        }}
+        data-pdf-input
+        aria-label="Choisir des fichiers"
+      />
 
-      <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_20rem]">
-        <div className="min-w-0 space-y-4">
+      {files.length === 0 ? (
+        <div
+          {...dropProps}
+          className={`grid min-h-[26rem] place-items-center p-8 text-center transition ${over ? "bg-accent-soft" : "bg-surface-2"}`}
+          data-pdf-drop
+        >
+          <div>
+            <span className="mx-auto mb-4 grid h-14 w-14 place-items-center rounded-btn bg-accent text-white">
+              <Icon name={tool.icon} className="h-7 w-7" />
+            </span>
+            <p className="mb-1 text-2xl font-semibold">{tool.label}</p>
+            <p className="mb-6 text-muted">{tool.hint}</p>
+            <Button type="button" className="h-14 px-8 text-base" onClick={() => input.current?.click()}>
+              <Upload className="h-5 w-5" aria-hidden />{" "}
+              {tool.maxFiles > 1 ? "Choisir les fichiers" : "Choisir le fichier"}
+            </Button>
+            <p className="mt-3 text-sm text-muted">
+              ou glissez-{tool.maxFiles > 1 ? "les" : "le"} ici · {kindLabel} · {frBytes(maxFileBytes)} au plus
+              {tool.maxFiles > 1 ? ` · ${tool.maxFiles} fichiers` : ""}
+            </p>
+            {error && (
+              <div className="mx-auto mt-4 max-w-md text-left">
+                <Alert tone="danger" title={error} />
+              </div>
+            )}
+          </div>
+        </div>
+      ) : (
+        <div className="grid lg:grid-cols-[minmax(0,1fr)_22rem]">
           <div
-            onDragOver={(e) => {
-              e.preventDefault();
-              setOver(true);
-            }}
-            onDragLeave={() => setOver(false)}
-            onDrop={onDrop}
-            className={`rounded-card border-2 border-dashed p-6 text-center transition ${over ? "border-accent bg-accent-soft" : "border-border bg-surface"}`}
+            {...dropProps}
+            className={`min-w-0 space-y-4 p-4 transition lg:p-6 ${over ? "bg-accent-soft" : "bg-surface-2"}`}
             data-pdf-drop
           >
-            <Upload className="mx-auto mb-2 h-6 w-6 text-muted" aria-hidden />
-            <p className="text-sm">
-              {tool.maxFiles > 1 ? "Déposez vos fichiers ici" : "Déposez votre fichier ici"} ou{" "}
-              <button
-                type="button"
-                className="font-semibold text-accent underline"
-                onClick={() => input.current?.click()}
-              >
-                choisissez
-              </button>
-            </p>
-            <p className="mt-1 text-xs text-muted">
-              {tool.accepts === "office"
-                ? "Word, Excel, PowerPoint, OpenDocument, RTF, texte, CSV"
-                : tool.accepts === "pdf"
-                  ? "PDF"
-                  : tool.accepts === "image"
-                    ? "JPG, PNG, WebP, GIF, AVIF, BMP"
-                    : "PDF ou image"}{" "}
-              · {frBytes(maxFileBytes)} au plus{tool.maxFiles > 1 ? ` · ${tool.maxFiles} fichiers` : ""}
-            </p>
-            <input
-              ref={input}
-              type="file"
-              className="sr-only"
-              accept={acceptOf(tool)}
-              multiple={tool.maxFiles > 1}
-              onChange={(e) => {
-                if (e.target.files) addFiles(e.target.files);
-                e.target.value = "";
-              }}
-              data-pdf-input
-              aria-label="Choisir des fichiers"
-            />
+            {files.length > 0 && (
+              <ul className="divide-y divide-border rounded-card border border-border bg-surface" data-pdf-files>
+                {files.map((p, i) => (
+                  <li key={p.id} className="flex items-center gap-2 px-3 py-2 text-sm">
+                    <FileText className="h-4 w-4 shrink-0 text-muted" aria-hidden />
+                    <span className="min-w-0 flex-1 truncate">{p.file.name}</span>
+                    <span className="num text-xs text-muted">{frBytes(p.file.size)}</span>
+                    {files.length > 1 && (
+                      <>
+                        <button
+                          type="button"
+                          onClick={() => move(i, -1)}
+                          disabled={i === 0}
+                          aria-label="Monter"
+                          className="grid h-11 w-11 place-items-center rounded-btn hover:bg-surface-2 disabled:opacity-30 lg:h-8 lg:w-8"
+                        >
+                          <ArrowUp className="h-4 w-4" aria-hidden />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => move(i, 1)}
+                          disabled={i === files.length - 1}
+                          aria-label="Descendre"
+                          className="grid h-11 w-11 place-items-center rounded-btn hover:bg-surface-2 disabled:opacity-30 lg:h-8 lg:w-8"
+                        >
+                          <ArrowDown className="h-4 w-4" aria-hidden />
+                        </button>
+                      </>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setFiles((cur) => cur.filter((x) => x.id !== p.id));
+                        setResult(null);
+                        setOrder(null);
+                        setThumbs([]);
+                      }}
+                      aria-label={`Retirer ${p.file.name}`}
+                      className="grid h-11 w-11 place-items-center rounded-btn text-muted hover:bg-surface-2 hover:text-danger lg:h-8 lg:w-8"
+                    >
+                      <X className="h-4 w-4" aria-hidden />
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+
+            {files.length < tool.maxFiles && (
+              <Button type="button" variant="secondary" size="sm" onClick={() => input.current?.click()}>
+                <Upload className="h-4 w-4" aria-hidden /> Ajouter {tool.maxFiles > 1 ? "des fichiers" : "un fichier"}
+              </Button>
+            )}
+            {(tool.pageOrder || (tool.accepts === "pdf" && files.length === 1)) && (
+              <PageOrder
+                thumbs={thumbs}
+                order={order}
+                setOrder={setOrder}
+                onLoad={loadThumbs}
+                busy={busy}
+                readOnly={!tool.pageOrder}
+              />
+            )}
+            {error && <Alert tone="danger" title={error} />}
+            {result && (
+              <ResultView
+                result={result}
+                canSave={canSave}
+                establishments={establishments}
+                defaultEstablishment={defaultEstablishment}
+                kinds={kinds}
+              />
+            )}
           </div>
 
-          {files.length > 0 && (
-            <ul className="divide-y divide-border rounded-card border border-border bg-surface" data-pdf-files>
-              {files.map((p, i) => (
-                <li key={p.id} className="flex items-center gap-2 px-3 py-2 text-sm">
-                  <FileText className="h-4 w-4 shrink-0 text-muted" aria-hidden />
-                  <span className="min-w-0 flex-1 truncate">{p.file.name}</span>
-                  <span className="num text-xs text-muted">{frBytes(p.file.size)}</span>
-                  {files.length > 1 && (
+          <aside className="border-t border-border p-5 lg:border-l lg:border-t-0" data-pdf-options>
+            <div className="flex flex-col gap-4 lg:sticky lg:top-24 lg:min-h-[28rem]">
+              <div className="flex-1 space-y-3">
+                {tool.options
+                  .filter((o) => !(tool.pageOrder && o.key === "ordre" && order))
+                  .map((o) => (
+                    <OptionField
+                      key={o.key}
+                      spec={o}
+                      value={opts[o.key] ?? ""}
+                      onChange={(v) => setOpts((c) => ({ ...c, [o.key]: v }))}
+                    />
+                  ))}
+                {needPassword && !hasPasswordOpt && (
+                  <OptionField
+                    spec={{ key: "password", label: "Mot de passe du document", type: "password" }}
+                    value={opts.password ?? ""}
+                    onChange={(v) => setOpts((c) => ({ ...c, password: v }))}
+                  />
+                )}
+              </div>
+              <div className="space-y-2">
+                <Button
+                  type="button"
+                  onClick={run}
+                  disabled={busy || files.length < tool.minFiles}
+                  className="h-12 w-full text-base"
+                  data-pdf-run
+                >
+                  {busy ? (
                     <>
-                      <button
-                        type="button"
-                        onClick={() => move(i, -1)}
-                        disabled={i === 0}
-                        aria-label="Monter"
-                        className="grid h-11 w-11 place-items-center rounded-btn hover:bg-surface-2 disabled:opacity-30 lg:h-8 lg:w-8"
-                      >
-                        <ArrowUp className="h-4 w-4" aria-hidden />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => move(i, 1)}
-                        disabled={i === files.length - 1}
-                        aria-label="Descendre"
-                        className="grid h-11 w-11 place-items-center rounded-btn hover:bg-surface-2 disabled:opacity-30 lg:h-8 lg:w-8"
-                      >
-                        <ArrowDown className="h-4 w-4" aria-hidden />
-                      </button>
+                      <LoaderCircle className="h-4 w-4 animate-spin" aria-hidden /> {step}
                     </>
+                  ) : (
+                    tool.label
                   )}
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setFiles((cur) => cur.filter((x) => x.id !== p.id));
+                </Button>
+                {busy && step?.startsWith("Traitement") && (
+                  <p className="text-xs text-muted" role="status">
+                    Vous pouvez continuer à utiliser ALTAIR dans un autre onglet.
+                  </p>
+                )}
+                {!busy && (files.length > 0 || result) && (
+                  <EraseNow
+                    onErased={() => {
+                      setFiles([]);
                       setResult(null);
                       setOrder(null);
                       setThumbs([]);
                     }}
-                    aria-label={`Retirer ${p.file.name}`}
-                    className="grid h-11 w-11 place-items-center rounded-btn text-muted hover:bg-surface-2 hover:text-danger lg:h-8 lg:w-8"
-                  >
-                    <X className="h-4 w-4" aria-hidden />
-                  </button>
-                </li>
-              ))}
-            </ul>
-          )}
-
-          {tool.pageOrder && files.length > 0 && (
-            <PageOrder thumbs={thumbs} order={order} setOrder={setOrder} onLoad={loadThumbs} busy={busy} />
-          )}
-
-          {error && <Alert tone="danger" title={error} />}
-          {result && (
-            <ResultView
-              result={result}
-              canSave={canSave}
-              establishments={establishments}
-              defaultEstablishment={defaultEstablishment}
-              kinds={kinds}
-            />
-          )}
+                  />
+                )}
+                <p className="text-center text-xs text-muted">L&apos;original est gardé tel quel.</p>
+              </div>
+            </div>
+          </aside>
         </div>
-
-        <Card className="h-fit space-y-3" data-pdf-options>
-          {tool.options
-            .filter((o) => !(tool.pageOrder && o.key === "ordre" && order))
-            .map((o) => (
-              <OptionField
-                key={o.key}
-                spec={o}
-                value={opts[o.key] ?? ""}
-                onChange={(v) => setOpts((c) => ({ ...c, [o.key]: v }))}
-              />
-            ))}
-          {needPassword && !hasPasswordOpt && (
-            <OptionField
-              spec={{ key: "password", label: "Mot de passe du document", type: "password" }}
-              value={opts.password ?? ""}
-              onChange={(v) => setOpts((c) => ({ ...c, password: v }))}
-            />
-          )}
-          <Button
-            type="button"
-            onClick={run}
-            disabled={busy || files.length < tool.minFiles}
-            className="w-full"
-            data-pdf-run
-          >
-            {busy ? (
-              <>
-                <LoaderCircle className="h-4 w-4 animate-spin" aria-hidden /> {step}
-              </>
-            ) : (
-              tool.label
-            )}
-          </Button>
-          {busy && step?.startsWith("Traitement") && (
-            <p className="text-xs text-muted" role="status">
-              Vous pouvez continuer à utiliser ALTAIR dans un autre onglet.
-            </p>
-          )}
-          {!busy && (files.length > 0 || result) && (
-            <EraseNow
-              onErased={() => {
-                setFiles([]);
-                setResult(null);
-                setOrder(null);
-                setThumbs([]);
-              }}
-            />
-          )}
-        </Card>
-      </div>
+      )}
     </div>
   );
 }
+
+const ACCEPTS_LABEL: Record<ToolDef["accepts"], string> = {
+  office: "Word, Excel, PowerPoint, OpenDocument, RTF, texte, CSV",
+  pdf: "PDF",
+  image: "JPG, PNG, WebP, GIF, AVIF, BMP",
+  "pdf-ou-image": "PDF ou image",
+};
 
 function OptionField({ spec, value, onChange }: { spec: OptionSpec; value: string; onChange: (v: string) => void }) {
   const id = `opt-${spec.key}`;
@@ -790,12 +877,15 @@ function PageOrder({
   setOrder,
   onLoad,
   busy,
+  readOnly = false,
 }: {
   thumbs: string[];
   order: number[] | null;
   setOrder: (o: number[]) => void;
   onLoad: () => void;
   busy: boolean;
+  /** Aperçu seul (outils qui ne changent pas l'ordre des pages). */
+  readOnly?: boolean;
 }) {
   const [drag, setDrag] = useState<number | null>(null);
   if (!order)
@@ -803,6 +893,22 @@ function PageOrder({
       <Button type="button" variant="secondary" onClick={onLoad} disabled={busy} data-pdf-thumbs>
         <LayoutGrid className="h-4 w-4" aria-hidden /> Afficher les pages
       </Button>
+    );
+  if (readOnly)
+    return (
+      <ol className="grid grid-cols-3 gap-3 sm:grid-cols-5 xl:grid-cols-6" data-pdf-pages>
+        {order.map((p) => (
+          <li key={p} className="rounded-btn border border-border bg-surface p-1 text-center text-xs">
+            {thumbs[p - 1] ? (
+              // eslint-disable-next-line @next/next/no-img-element -- vignette en data: URL produite par le serveur, pas d'optimisation possible
+              <img src={thumbs[p - 1]} alt={`Page ${p}`} className="mx-auto h-36 w-auto object-contain" />
+            ) : (
+              <div className="grid h-36 place-items-center text-muted">Page {p}</div>
+            )}
+            <span className="num">{p}</span>
+          </li>
+        ))}
+      </ol>
     );
   const moveTo = (from: number, to: number) => {
     if (from === to) return;
@@ -888,7 +994,7 @@ const VERDICT: Record<CheckStatus, { tone: "success" | "warning" | "danger"; lab
 };
 
 function Checks({ checks }: { checks: QcCheck[] }) {
-  return (
+  const list = (
     <ul className="mt-2 space-y-1 text-xs" data-pdf-checks>
       {checks.map((c, i) => (
         <li key={i} className="flex items-start gap-1.5">
@@ -901,6 +1007,17 @@ function Checks({ checks }: { checks: QcCheck[] }) {
       ))}
     </ul>
   );
+  // Tout est vert : les contrôles restent consultables d'un clic, sans allonger la page.
+  if (checks.length > 1 && checks.every((c) => c.status === "ok"))
+    return (
+      <details className="mt-1 text-xs">
+        <summary className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 text-success lg:min-h-0">
+          {STATUS_ICON.ok} {checks.length} contrôles réussis
+        </summary>
+        {list}
+      </details>
+    );
+  return list;
 }
 
 function ResultView({
