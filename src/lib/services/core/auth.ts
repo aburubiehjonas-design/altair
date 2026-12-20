@@ -405,18 +405,18 @@ export async function login(email: string, password: string, meta: Meta, dbx: DB
     return { ok: false, reason: lock ? "locked" : "invalid", ...(await slow()), ...(alert ? { alert } : {}) };
   }
   if (user.disabledAt) return { ok: false, reason: "disabled" };
-  // Inscription publique : plus de confirmation d'adresse depuis v0.201 (décision du porteur). Un compte d'avant encore en attente
-  // est activé à sa première connexion réussie.
+  // Inscription publique (v0.685, décision du porteur du 20/12/2026) : adresse e-mail à confirmer par le lien reçu avant la
+  // première connexion. Dit seulement après le bon mot de passe : la réponse ne révèle rien à qui ne le connaît pas.
   if (user.emailVerificationPending) {
-    await dbx.update(schema.users).set({ emailVerificationPending: false }).where(eq(schema.users.id, user.id));
     await writeAudit(dbx, {
       organizationId: null,
       userId: user.id,
-      action: "auth.email_verification_skipped",
+      action: "auth.unverified",
       entityType: "user",
       entityId: user.id,
       ip: meta.ip,
     });
+    return { ok: false, reason: "unverified" };
   }
   // Organisation(s) suspendue(s) par la plateforme : connexion refusée avec un message explicatif (dit après le bon mot de passe).
   if (await blockedBySuspension(user.id, dbx)) {

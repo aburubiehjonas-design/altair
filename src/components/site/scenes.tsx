@@ -1,5 +1,5 @@
 import { SiteLink as Link } from "@/components/site/link";
-import { ArrowRight, ChevronDown } from "lucide-react";
+import { ChevronDown } from "lucide-react";
 import { AltairMark } from "@/components/brand/logo";
 import { COMING_SOON, MODULES } from "@/lib/site/catalog";
 import { SiteIcon } from "./icons";
@@ -41,86 +41,6 @@ export function EcosystemOrbit() {
         ))}
       </div>
     </div>
-  );
-}
-
-/** Le zéro géant : la gratuité à vie, et ce qu'elle ne couvre pas (frais de tiers). */
-export function ZeroForever({ full = false }: { full?: boolean }) {
-  return (
-    <section className="ink st-night py-24 sm:py-36" aria-labelledby="zero-title">
-      <div aria-hidden className="st-aurora" />
-      <div aria-hidden className="st-stars" />
-      <div aria-hidden className="st-gridlines" />
-      <div className="st-wrap text-center">
-        <p className="st-eyebrow" data-reveal>
-          Notre modèle
-        </p>
-        <p className="st-zero mt-6" data-reveal="scale" aria-hidden>
-          0&nbsp;€
-        </p>
-        <h2 id="zero-title" className="sr-only">
-          ALTAIR coûte 0 €, à vie
-        </h2>
-        <div
-          className="mx-auto mt-8 max-w-xl space-y-1 font-display text-[clamp(1.4rem,3.4vw,2.4rem)] font-bold tracking-[-0.03em]"
-          data-reveal
-        >
-          <p>
-            <span className="st-strike" style={delay(200)}>
-              Pas pendant 7 jours.
-            </span>
-          </p>
-          <p>
-            <span className="st-strike" style={delay(600)}>
-              Pas pendant 30 jours.
-            </span>
-          </p>
-          <p>
-            <span className="st-strike" style={delay(1000)}>
-              Pas pendant un an.
-            </span>
-          </p>
-          <p className="pt-3 text-[clamp(2.4rem,7vw,5rem)] font-extrabold leading-none tracking-[-0.05em]">
-            <span className="st-grad">À VIE.</span>
-          </p>
-        </div>
-        <ul className="mx-auto mt-14 grid max-w-4xl gap-4 text-left sm:grid-cols-3">
-          {[
-            [
-              "Aucun abonnement",
-              "Pas de formule, pas de palier, pas de période d'essai. Les modules ouverts aux membres sont inclus.",
-            ],
-            [
-              "Aucune carte bancaire",
-              "Vous créez votre compte et vous commencez. ALTAIR ne vous demandera jamais de moyen de paiement.",
-            ],
-            [
-              "Aucun coût caché",
-              "Pas de prix par utilisateur, par établissement ou par tablette. Les mises à jour sont incluses.",
-            ],
-          ].map(([t, d], i) => (
-            <li key={t} className="st-glass st-spot rounded-3xl p-6" data-reveal style={delay(i * 120)}>
-              <p className="font-display text-lg font-semibold">{t}</p>
-              <p className="mt-2 text-sm leading-relaxed text-white/65">{d}</p>
-            </li>
-          ))}
-        </ul>
-        <div className="mx-auto mt-6 max-w-4xl rounded-3xl border border-white/12 p-6 text-left" data-reveal>
-          <p className="font-display text-base font-semibold">Ce qui peut rester à votre charge, chez d&apos;autres</p>
-          <p className="mt-2 text-sm leading-relaxed text-white/65">
-            Votre matériel (tablette, téléphone, imprimante d&apos;étiquettes), vos impressions chez l&apos;imprimeur,
-            votre connexion Internet, et les logiciels que vous choisissez de garder, comme votre caisse ou votre
-            logiciel comptable. ALTAIR ne touche aucune commission sur ces services.
-          </p>
-        </div>
-        {!full && (
-          <Link href="/decouvrir/pourquoi" className="st-link mt-10 !text-white">
-            Pourquoi ALTAIR est gratuit
-            <ArrowRight className="h-4 w-4" aria-hidden />
-          </Link>
-        )}
-      </div>
-    </section>
   );
 }
 

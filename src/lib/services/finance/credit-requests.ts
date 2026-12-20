@@ -18,7 +18,7 @@ import { pennylaneInvoiceUnchecked } from "@/lib/services/purchasing/supplier-co
 import { sniffMime } from "@/lib/services/team/employee-space";
 import { DomainError } from "@/lib/errors";
 import { isCalendarDay } from "@/lib/format/date-heure";
-import { creditReceiptsUnchecked } from "@/lib/services/finance/credit-receipts";
+import { creditReceiptsUnchecked, pennylaneCreditCandidatesUnchecked } from "@/lib/services/finance/credit-receipts";
 
 export class CreditRequestError extends DomainError {}
 
@@ -542,6 +542,19 @@ export async function getCreditRequest(ctx: AccessContext, id: string, dbx: DB =
     .where(eq(schema.stockLosses.creditRequestId, id));
   const gap = r.creditedHt ? Money.of(r.creditedHt).sub(Money.of(r.totalHt)) : null;
   const active = receipts.filter((x) => !x.cancelledAt);
+  // Lot 3 de l'audit Achats du 20/12 : avoirs du fournisseur déjà dans Pennylane, proposés (jamais notés sans clic).
+  const pennylaneCredits = ["open", "sent", "partial"].includes(r.status)
+    ? await pennylaneCreditCandidatesUnchecked(
+        ctx.organizationId,
+        {
+          establishmentId: r.establishmentId,
+          supplierId: r.supplierId,
+          supplierName: sup!.name,
+          requestDate: r.requestDate,
+        },
+        dbx,
+      )
+    : [];
   return {
     req: r,
     supplier: sup!,
@@ -551,6 +564,7 @@ export async function getCreditRequest(ctx: AccessContext, id: string, dbx: DB =
     invoice: invoice ?? null,
     /** Avoirs reçus (annulés compris) ; le premier non annulé reste exposé seul pour les écrans d'avant les avoirs partiels. */
     receipts,
+    pennylaneCredits,
     creditNote: active[0]
       ? {
           id: active[0].purchaseInvoiceId,

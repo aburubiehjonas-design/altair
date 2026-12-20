@@ -1,6 +1,6 @@
 {
-  "id": "a01810c5-58fa-4615-b2aa-6aa9e6d79e27",
-  "prevId": "a8dfdd76-d272-4d1c-abf6-cdf51a994a84",
+  "id": "41a91488-9b43-4272-8b77-b873e91a871e",
+  "prevId": "0f28d510-c0da-468c-8e81-abbd8c8d96db",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -5613,6 +5613,308 @@
       },
       "isRLSEnabled": false
     },
+    "public.credit_request_receipts": {
+      "name": "credit_request_receipts",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "organization_id": {
+          "name": "organization_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "request_id": {
+          "name": "request_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "supplier_id": {
+          "name": "supplier_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "credit_note_number": {
+          "name": "credit_note_number",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "credit_note_date": {
+          "name": "credit_note_date",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "amount_ht": {
+          "name": "amount_ht",
+          "type": "numeric(19, 4)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "purchase_invoice_id": {
+          "name": "purchase_invoice_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "note": {
+          "name": "note",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_by": {
+          "name": "created_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "cancelled_at": {
+          "name": "cancelled_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "cancelled_by": {
+          "name": "cancelled_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "cancel_reason": {
+          "name": "cancel_reason",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "credit_request_receipts_req_idx": {
+          "name": "credit_request_receipts_req_idx",
+          "columns": [
+            {
+              "expression": "request_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "credit_request_receipts_org_idx": {
+          "name": "credit_request_receipts_org_idx",
+          "columns": [
+            {
+              "expression": "organization_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "credit_request_receipts_supplier_idx": {
+          "name": "credit_request_receipts_supplier_idx",
+          "columns": [
+            {
+              "expression": "supplier_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "credit_note_number",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "credit_request_receipts_created_by_idx": {
+          "name": "credit_request_receipts_created_by_idx",
+          "columns": [
+            {
+              "expression": "created_by",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "credit_request_receipts_cancelled_by_idx": {
+          "name": "credit_request_receipts_cancelled_by_idx",
+          "columns": [
+            {
+              "expression": "cancelled_by",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "credit_request_receipts_invoice_uq": {
+          "name": "credit_request_receipts_invoice_uq",
+          "columns": [
+            {
+              "expression": "purchase_invoice_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "credit_request_receipts_number_uq": {
+          "name": "credit_request_receipts_number_uq",
+          "columns": [
+            {
+              "expression": "request_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "lower(\"credit_note_number\")",
+              "asc": true,
+              "isExpression": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"credit_request_receipts\".\"cancelled_at\" IS NULL",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "credit_request_receipts_organization_id_organizations_id_fk": {
+          "name": "credit_request_receipts_organization_id_organizations_id_fk",
+          "tableFrom": "credit_request_receipts",
+          "tableTo": "organizations",
+          "columnsFrom": [
+            "organization_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "credit_request_receipts_request_id_credit_requests_id_fk": {
+          "name": "credit_request_receipts_request_id_credit_requests_id_fk",
+          "tableFrom": "credit_request_receipts",
+          "tableTo": "credit_requests",
+          "columnsFrom": [
+            "request_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "credit_request_receipts_supplier_id_suppliers_id_fk": {
+          "name": "credit_request_receipts_supplier_id_suppliers_id_fk",
+          "tableFrom": "credit_request_receipts",
+          "tableTo": "suppliers",
+          "columnsFrom": [
+            "supplier_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "credit_request_receipts_purchase_invoice_id_purchase_invoices_id_fk": {
+          "name": "credit_request_receipts_purchase_invoice_id_purchase_invoices_id_fk",
+          "tableFrom": "credit_request_receipts",
+          "tableTo": "purchase_invoices",
+          "columnsFrom": [
+            "purchase_invoice_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "credit_request_receipts_created_by_users_id_fk": {
+          "name": "credit_request_receipts_created_by_users_id_fk",
+          "tableFrom": "credit_request_receipts",
+          "tableTo": "users",
+          "columnsFrom": [
+            "created_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "credit_request_receipts_cancelled_by_users_id_fk": {
+          "name": "credit_request_receipts_cancelled_by_users_id_fk",
+          "tableFrom": "credit_request_receipts",
+          "tableTo": "users",
+          "columnsFrom": [
+            "cancelled_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "credit_request_receipts_amount_ck": {
+          "name": "credit_request_receipts_amount_ck",
+          "value": "\"credit_request_receipts\".\"amount_ht\" > 0"
+        }
+      },
+      "isRLSEnabled": false
+    },
     "public.credit_requests": {
       "name": "credit_requests",
       "schema": "",
@@ -5725,6 +6027,12 @@
         "close_reason": {
           "name": "close_reason",
           "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "remainder_waived_at": {
+          "name": "remainder_waived_at",
+          "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": false
         },
@@ -5898,7 +6206,7 @@
       "checkConstraints": {
         "credit_requests_status_ck": {
           "name": "credit_requests_status_ck",
-          "value": "\"credit_requests\".\"status\" IN ('open', 'sent', 'accepted', 'refused', 'cancelled')"
+          "value": "\"credit_requests\".\"status\" IN ('open', 'sent', 'partial', 'accepted', 'refused', 'cancelled')"
         },
         "credit_requests_total_ck": {
           "name": "credit_requests_total_ck",
@@ -7339,7 +7647,7 @@
         },
         "platform_catalog_items_unit_ck": {
           "name": "platform_catalog_items_unit_ck",
-          "value": "\"platform_catalog_items\".\"unit\" IN ('kg', 'g', 'L', 'cl', 'pièce', 'botte', 'carton', 'caisse', 'pack', 'colis', 'bouteille', 'fût', 'BIB', 'lot', 'heure', 'forfait')"
+          "value": "\"platform_catalog_items\".\"unit\" IN ('kg', 'g', 'L', 'cl', 'pi\u00e8ce', 'botte', 'carton', 'caisse', 'pack', 'colis', 'bouteille', 'f\u00fbt', 'BIB', 'sachet', 'lot', 'heure', 'forfait')"
         }
       },
       "isRLSEnabled": false
@@ -7570,7 +7878,7 @@
         },
         "platform_catalog_offers_content_unit_ck": {
           "name": "platform_catalog_offers_content_unit_ck",
-          "value": "\"platform_catalog_offers\".\"content_unit\" IN ('kg', 'g', 'L', 'cl', 'pièce', 'botte', 'carton', 'caisse', 'pack', 'colis', 'bouteille', 'fût', 'BIB', 'lot', 'heure', 'forfait')"
+          "value": "\"platform_catalog_offers\".\"content_unit\" IN ('kg', 'g', 'L', 'cl', 'pi\u00e8ce', 'botte', 'carton', 'caisse', 'pack', 'colis', 'bouteille', 'f\u00fbt', 'BIB', 'sachet', 'lot', 'heure', 'forfait')"
         }
       },
       "isRLSEnabled": false
@@ -8367,6 +8675,518 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
+    "public.price_list_inboxes": {
+      "name": "price_list_inboxes",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "token": {
+          "name": "token",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "group_id": {
+          "name": "group_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "establishment_id": {
+          "name": "establishment_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_by": {
+          "name": "created_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "disabled_at": {
+          "name": "disabled_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "price_list_inboxes_token_uq": {
+          "name": "price_list_inboxes_token_uq",
+          "columns": [
+            {
+              "expression": "token",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "price_list_inboxes_created_by_idx": {
+          "name": "price_list_inboxes_created_by_idx",
+          "columns": [
+            {
+              "expression": "created_by",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "price_list_inboxes_group_idx": {
+          "name": "price_list_inboxes_group_idx",
+          "columns": [
+            {
+              "expression": "group_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "price_list_inboxes_est_idx": {
+          "name": "price_list_inboxes_est_idx",
+          "columns": [
+            {
+              "expression": "establishment_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "price_list_inboxes_group_uq": {
+          "name": "price_list_inboxes_group_uq",
+          "columns": [
+            {
+              "expression": "group_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"price_list_inboxes\".\"disabled_at\" IS NULL AND \"price_list_inboxes\".\"group_id\" IS NOT NULL",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "price_list_inboxes_est_uq": {
+          "name": "price_list_inboxes_est_uq",
+          "columns": [
+            {
+              "expression": "establishment_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"price_list_inboxes\".\"disabled_at\" IS NULL AND \"price_list_inboxes\".\"establishment_id\" IS NOT NULL",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "price_list_inboxes_group_id_establishment_groups_id_fk": {
+          "name": "price_list_inboxes_group_id_establishment_groups_id_fk",
+          "tableFrom": "price_list_inboxes",
+          "tableTo": "establishment_groups",
+          "columnsFrom": [
+            "group_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "price_list_inboxes_establishment_id_establishments_id_fk": {
+          "name": "price_list_inboxes_establishment_id_establishments_id_fk",
+          "tableFrom": "price_list_inboxes",
+          "tableTo": "establishments",
+          "columnsFrom": [
+            "establishment_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "price_list_inboxes_created_by_users_id_fk": {
+          "name": "price_list_inboxes_created_by_users_id_fk",
+          "tableFrom": "price_list_inboxes",
+          "tableTo": "users",
+          "columnsFrom": [
+            "created_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "price_list_inboxes_target_ck": {
+          "name": "price_list_inboxes_target_ck",
+          "value": "(\"price_list_inboxes\".\"group_id\" IS NULL) <> (\"price_list_inboxes\".\"establishment_id\" IS NULL)"
+        },
+        "price_list_inboxes_token_ck": {
+          "name": "price_list_inboxes_token_ck",
+          "value": "\"price_list_inboxes\".\"token\" ~ '^[a-z0-9]{8}$'"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.price_list_mail_results": {
+      "name": "price_list_mail_results",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "organization_id": {
+          "name": "organization_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "mail_id": {
+          "name": "mail_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "supplier_id": {
+          "name": "supplier_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "applied": {
+          "name": "applied",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "increases": {
+          "name": "increases",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "pending": {
+          "name": "pending",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'[]'::jsonb"
+        },
+        "reviewed_at": {
+          "name": "reviewed_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "price_list_mail_results_uq": {
+          "name": "price_list_mail_results_uq",
+          "columns": [
+            {
+              "expression": "mail_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "organization_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "price_list_mail_results_org_idx": {
+          "name": "price_list_mail_results_org_idx",
+          "columns": [
+            {
+              "expression": "organization_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "price_list_mail_results_supplier_idx": {
+          "name": "price_list_mail_results_supplier_idx",
+          "columns": [
+            {
+              "expression": "supplier_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "price_list_mail_results_organization_id_organizations_id_fk": {
+          "name": "price_list_mail_results_organization_id_organizations_id_fk",
+          "tableFrom": "price_list_mail_results",
+          "tableTo": "organizations",
+          "columnsFrom": [
+            "organization_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "price_list_mail_results_mail_id_price_list_mails_id_fk": {
+          "name": "price_list_mail_results_mail_id_price_list_mails_id_fk",
+          "tableFrom": "price_list_mail_results",
+          "tableTo": "price_list_mails",
+          "columnsFrom": [
+            "mail_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "price_list_mail_results_supplier_id_suppliers_id_fk": {
+          "name": "price_list_mail_results_supplier_id_suppliers_id_fk",
+          "tableFrom": "price_list_mail_results",
+          "tableTo": "suppliers",
+          "columnsFrom": [
+            "supplier_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "price_list_mail_results_status_ck": {
+          "name": "price_list_mail_results_status_ck",
+          "value": "\"price_list_mail_results\".\"status\" IN ('appliquee', 'a_verifier', 'fournisseur_inconnu', 'erreur')"
+        },
+        "price_list_mail_results_counts_ck": {
+          "name": "price_list_mail_results_counts_ck",
+          "value": "\"price_list_mail_results\".\"applied\" >= 0 AND \"price_list_mail_results\".\"increases\" >= 0"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.price_list_mails": {
+      "name": "price_list_mails",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "inbox_id": {
+          "name": "inbox_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "message_id": {
+          "name": "message_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "from_address": {
+          "name": "from_address",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "subject": {
+          "name": "subject",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "received_at": {
+          "name": "received_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "file_name": {
+          "name": "file_name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "mime": {
+          "name": "mime",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "content": {
+          "name": "content",
+          "type": "bytea",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "error": {
+          "name": "error",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "price_list_mails_msg_uq": {
+          "name": "price_list_mails_msg_uq",
+          "columns": [
+            {
+              "expression": "inbox_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "message_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "price_list_mails_inbox_id_price_list_inboxes_id_fk": {
+          "name": "price_list_mails_inbox_id_price_list_inboxes_id_fk",
+          "tableFrom": "price_list_mails",
+          "tableTo": "price_list_inboxes",
+          "columnsFrom": [
+            "inbox_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "price_list_mails_status_ck": {
+          "name": "price_list_mails_status_ck",
+          "value": "\"price_list_mails\".\"status\" IN ('traite', 'sans_piece', 'illisible', 'erreur')"
+        }
+      },
+      "isRLSEnabled": false
+    },
     "public.price_request_lines": {
       "name": "price_request_lines",
       "schema": "",
@@ -8514,7 +9334,7 @@
         },
         "price_request_lines_unit_ck": {
           "name": "price_request_lines_unit_ck",
-          "value": "\"price_request_lines\".\"unit\" IN ('kg', 'g', 'L', 'cl', 'pièce', 'botte', 'carton', 'caisse', 'pack', 'colis', 'bouteille', 'fût', 'BIB', 'lot', 'heure', 'forfait')"
+          "value": "\"price_request_lines\".\"unit\" IN ('kg', 'g', 'L', 'cl', 'pi\u00e8ce', 'botte', 'carton', 'caisse', 'pack', 'colis', 'bouteille', 'f\u00fbt', 'BIB', 'sachet', 'lot', 'heure', 'forfait')"
         }
       },
       "isRLSEnabled": false
@@ -9532,6 +10352,18 @@
           "primaryKey": false,
           "notNull": false
         },
+        "price_tolerance_pct": {
+          "name": "price_tolerance_pct",
+          "type": "numeric(5, 2)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "require_customer_ref": {
+          "name": "require_customer_ref",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": false
+        },
         "updated_by": {
           "name": "updated_by",
           "type": "uuid",
@@ -9627,7 +10459,7 @@
       "checkConstraints": {
         "purchase_control_settings_ck": {
           "name": "purchase_control_settings_ck",
-          "value": "(\"purchase_control_settings\".\"rise_threshold_pct\" IS NULL OR (\"purchase_control_settings\".\"rise_threshold_pct\" > 0 AND \"purchase_control_settings\".\"rise_threshold_pct\" <= 100)) AND (\"purchase_control_settings\".\"rise_window_days\" IS NULL OR \"purchase_control_settings\".\"rise_window_days\" BETWEEN 7 AND 365) AND (\"purchase_control_settings\".\"reception_tolerance_pct\" IS NULL OR (\"purchase_control_settings\".\"reception_tolerance_pct\" >= 0 AND \"purchase_control_settings\".\"reception_tolerance_pct\" <= 50))"
+          "value": "(\"purchase_control_settings\".\"rise_threshold_pct\" IS NULL OR (\"purchase_control_settings\".\"rise_threshold_pct\" > 0 AND \"purchase_control_settings\".\"rise_threshold_pct\" <= 100)) AND (\"purchase_control_settings\".\"rise_window_days\" IS NULL OR \"purchase_control_settings\".\"rise_window_days\" BETWEEN 7 AND 365) AND (\"purchase_control_settings\".\"reception_tolerance_pct\" IS NULL OR (\"purchase_control_settings\".\"reception_tolerance_pct\" >= 0 AND \"purchase_control_settings\".\"reception_tolerance_pct\" <= 50)) AND (\"purchase_control_settings\".\"price_tolerance_pct\" IS NULL OR (\"purchase_control_settings\".\"price_tolerance_pct\" >= 0 AND \"purchase_control_settings\".\"price_tolerance_pct\" <= 20))"
         }
       },
       "isRLSEnabled": false
@@ -10148,8 +10980,8 @@
           "method": "btree",
           "with": {}
         },
-        "purchase_invoices_credit_request_uq": {
-          "name": "purchase_invoices_credit_request_uq",
+        "purchase_invoices_credit_request_idx": {
+          "name": "purchase_invoices_credit_request_idx",
           "columns": [
             {
               "expression": "credit_request_id",
@@ -10158,8 +10990,8 @@
               "nulls": "last"
             }
           ],
-          "isUnique": true,
-          "where": "\"purchase_invoices\".\"cancelled_at\" IS NULL AND \"purchase_invoices\".\"credit_request_id\" IS NOT NULL",
+          "isUnique": false,
+          "where": "\"purchase_invoices\".\"credit_request_id\" IS NOT NULL",
           "concurrently": false,
           "method": "btree",
           "with": {}
@@ -10610,7 +11442,7 @@
         },
         "purchase_items_unit_ck": {
           "name": "purchase_items_unit_ck",
-          "value": "\"purchase_items\".\"unit\" IN ('kg', 'g', 'L', 'cl', 'pièce', 'botte', 'carton', 'caisse', 'pack', 'colis', 'bouteille', 'fût', 'BIB', 'lot', 'heure', 'forfait')"
+          "value": "\"purchase_items\".\"unit\" IN ('kg', 'g', 'L', 'cl', 'pi\u00e8ce', 'botte', 'carton', 'caisse', 'pack', 'colis', 'bouteille', 'f\u00fbt', 'BIB', 'sachet', 'lot', 'heure', 'forfait')"
         }
       },
       "isRLSEnabled": false
@@ -11129,6 +11961,12 @@
         "email_outbox_ids": {
           "name": "email_outbox_ids",
           "type": "uuid[]",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "sent_customer_ref": {
+          "name": "sent_customer_ref",
+          "type": "text",
           "primaryKey": false,
           "notNull": false
         },
@@ -12132,7 +12970,7 @@
         },
         "recipe_versions_yield_unit_ck": {
           "name": "recipe_versions_yield_unit_ck",
-          "value": "\"recipe_versions\".\"yield_unit\" IS NULL OR \"recipe_versions\".\"yield_unit\" IN ('kg', 'g', 'L', 'cl', 'pièce')"
+          "value": "\"recipe_versions\".\"yield_unit\" IS NULL OR \"recipe_versions\".\"yield_unit\" IN ('kg', 'g', 'L', 'cl', 'pi\u00e8ce')"
         }
       },
       "isRLSEnabled": false
@@ -12400,7 +13238,7 @@
         },
         "recipes_yield_unit_ck": {
           "name": "recipes_yield_unit_ck",
-          "value": "\"recipes\".\"yield_unit\" IS NULL OR \"recipes\".\"yield_unit\" IN ('kg', 'g', 'L', 'cl', 'pièce')"
+          "value": "\"recipes\".\"yield_unit\" IS NULL OR \"recipes\".\"yield_unit\" IN ('kg', 'g', 'L', 'cl', 'pi\u00e8ce')"
         }
       },
       "isRLSEnabled": false
@@ -13960,6 +14798,18 @@
           "primaryKey": false,
           "notNull": true
         },
+        "price_kind": {
+          "name": "price_kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "reason": {
+          "name": "reason",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
         "created_by": {
           "name": "created_by",
           "type": "uuid",
@@ -14042,6 +14892,10 @@
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {
+        "supplier_offer_prices_kind_ck": {
+          "name": "supplier_offer_prices_kind_ck",
+          "value": "\"supplier_offer_prices\".\"price_kind\" IS NULL OR \"supplier_offer_prices\".\"price_kind\" IN ('tarif', 'promotion', 'negocie', 'correction')"
+        },
         "supplier_offer_prices_source_ck": {
           "name": "supplier_offer_prices_source_ck",
           "value": "\"supplier_offer_prices\".\"source\" IN ('manual', 'import', 'migration', 'demande_prix')"
@@ -14052,7 +14906,7 @@
         },
         "supplier_offer_prices_content_unit_ck": {
           "name": "supplier_offer_prices_content_unit_ck",
-          "value": "\"supplier_offer_prices\".\"content_unit\" IN ('kg', 'g', 'L', 'cl', 'pièce', 'botte', 'carton', 'caisse', 'pack', 'colis', 'bouteille', 'fût', 'BIB', 'lot', 'heure', 'forfait')"
+          "value": "\"supplier_offer_prices\".\"content_unit\" IN ('kg', 'g', 'L', 'cl', 'pi\u00e8ce', 'botte', 'carton', 'caisse', 'pack', 'colis', 'bouteille', 'f\u00fbt', 'BIB', 'sachet', 'lot', 'heure', 'forfait')"
         }
       },
       "isRLSEnabled": false
@@ -14367,7 +15221,7 @@
         },
         "supplier_offers_unit_ck": {
           "name": "supplier_offers_unit_ck",
-          "value": "\"supplier_offers\".\"content_unit\" IN ('kg', 'g', 'L', 'cl', 'pièce', 'botte', 'carton', 'caisse', 'pack', 'colis', 'bouteille', 'fût', 'BIB', 'lot', 'heure', 'forfait')"
+          "value": "\"supplier_offers\".\"content_unit\" IN ('kg', 'g', 'L', 'cl', 'pi\u00e8ce', 'botte', 'carton', 'caisse', 'pack', 'colis', 'bouteille', 'f\u00fbt', 'BIB', 'lot', 'heure', 'forfait')"
         },
         "supplier_offers_source_ck": {
           "name": "supplier_offers_source_ck",
@@ -19100,6 +19954,173 @@
           "value": "\"employer_signatures\".\"stamp\" IS NULL OR (octet_length(\"employer_signatures\".\"stamp\") <= 307200 AND \"employer_signatures\".\"stamp_mime\" IN ('image/png', 'image/jpeg'))"
         }
       },
+      "isRLSEnabled": false
+    },
+    "public.establishment_contract_trames": {
+      "name": "establishment_contract_trames",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "organization_id": {
+          "name": "organization_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "establishment_id": {
+          "name": "establishment_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "position": {
+          "name": "position",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "trame_title": {
+          "name": "trame_title",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "classification": {
+          "name": "classification",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "file_name": {
+          "name": "file_name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "docx": {
+          "name": "docx",
+          "type": "bytea",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "uploaded_by": {
+          "name": "uploaded_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "uploaded_at": {
+          "name": "uploaded_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "establishment_contract_trames_uq": {
+          "name": "establishment_contract_trames_uq",
+          "columns": [
+            {
+              "expression": "establishment_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "position",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "establishment_contract_trames_org_idx": {
+          "name": "establishment_contract_trames_org_idx",
+          "columns": [
+            {
+              "expression": "organization_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "establishment_contract_trames_uploaded_by_idx": {
+          "name": "establishment_contract_trames_uploaded_by_idx",
+          "columns": [
+            {
+              "expression": "uploaded_by",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "establishment_contract_trames_organization_id_organizations_id_fk": {
+          "name": "establishment_contract_trames_organization_id_organizations_id_fk",
+          "tableFrom": "establishment_contract_trames",
+          "tableTo": "organizations",
+          "columnsFrom": [
+            "organization_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "establishment_contract_trames_establishment_id_establishments_id_fk": {
+          "name": "establishment_contract_trames_establishment_id_establishments_id_fk",
+          "tableFrom": "establishment_contract_trames",
+          "tableTo": "establishments",
+          "columnsFrom": [
+            "establishment_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "establishment_contract_trames_uploaded_by_users_id_fk": {
+          "name": "establishment_contract_trames_uploaded_by_users_id_fk",
+          "tableFrom": "establishment_contract_trames",
+          "tableTo": "users",
+          "columnsFrom": [
+            "uploaded_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
       "isRLSEnabled": false
     },
     "public.hour_bank_adjustments": {
@@ -29236,6 +30257,251 @@
         "sales_import_profiles_name_ck": {
           "name": "sales_import_profiles_name_ck",
           "value": "length(\"sales_import_profiles\".\"name\") BETWEEN 1 AND 80"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.sales_month_history": {
+      "name": "sales_month_history",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "organization_id": {
+          "name": "organization_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "establishment_id": {
+          "name": "establishment_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "month": {
+          "name": "month",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "kind": {
+          "name": "kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "category": {
+          "name": "category",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "''"
+        },
+        "label": {
+          "name": "label",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "''"
+        },
+        "quantity": {
+          "name": "quantity",
+          "type": "numeric(19, 4)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "amount_ht": {
+          "name": "amount_ht",
+          "type": "numeric(19, 4)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "vat": {
+          "name": "vat",
+          "type": "numeric(19, 4)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "amount_ttc": {
+          "name": "amount_ttc",
+          "type": "numeric(19, 4)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "tickets": {
+          "name": "tickets",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "covers": {
+          "name": "covers",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "source": {
+          "name": "source",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'cashpad_synthese'"
+        },
+        "file_name": {
+          "name": "file_name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "imported_by": {
+          "name": "imported_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "imported_at": {
+          "name": "imported_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "sales_month_history_uq": {
+          "name": "sales_month_history_uq",
+          "columns": [
+            {
+              "expression": "establishment_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "month",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "kind",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "category",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "label",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "sales_month_history_org_idx": {
+          "name": "sales_month_history_org_idx",
+          "columns": [
+            {
+              "expression": "organization_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "month",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "sales_month_history_imported_by_idx": {
+          "name": "sales_month_history_imported_by_idx",
+          "columns": [
+            {
+              "expression": "imported_by",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "sales_month_history_organization_id_organizations_id_fk": {
+          "name": "sales_month_history_organization_id_organizations_id_fk",
+          "tableFrom": "sales_month_history",
+          "tableTo": "organizations",
+          "columnsFrom": [
+            "organization_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "sales_month_history_establishment_id_establishments_id_fk": {
+          "name": "sales_month_history_establishment_id_establishments_id_fk",
+          "tableFrom": "sales_month_history",
+          "tableTo": "establishments",
+          "columnsFrom": [
+            "establishment_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "sales_month_history_imported_by_users_id_fk": {
+          "name": "sales_month_history_imported_by_users_id_fk",
+          "tableFrom": "sales_month_history",
+          "tableTo": "users",
+          "columnsFrom": [
+            "imported_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "sales_month_history_month_ck": {
+          "name": "sales_month_history_month_ck",
+          "value": "extract(day from \"sales_month_history\".\"month\") = 1"
+        },
+        "sales_month_history_kind_ck": {
+          "name": "sales_month_history_kind_ck",
+          "value": "\"sales_month_history\".\"kind\" IN ('total', 'vat', 'category', 'product', 'payment')"
         }
       },
       "isRLSEnabled": false
@@ -51073,7 +52339,7 @@
       "checkConstraints": {
         "seo_profiles_price_ck": {
           "name": "seo_profiles_price_ck",
-          "value": "\"seo_profiles\".\"price_range\" IS NULL OR \"seo_profiles\".\"price_range\" IN ('€', '€€', '€€€', '€€€€')"
+          "value": "\"seo_profiles\".\"price_range\" IS NULL OR \"seo_profiles\".\"price_range\" IN ('\u20ac', '\u20ac\u20ac', '\u20ac\u20ac\u20ac', '\u20ac\u20ac\u20ac\u20ac')"
         }
       },
       "isRLSEnabled": false

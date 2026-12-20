@@ -60,6 +60,13 @@ const nextConfig: NextConfig = {
       ]),
       // Comparateur, calculateur et pages « alternative à » retirés (v0.605, demande du porteur : aucun nom de
       // concurrent sur le site) : les anciennes adresses déjà connues de Google ouvrent l'accueil du site.
+      // v0.678 : plus de promesse de gratuité sur le site (demande du porteur du 20/12) ; l'ancienne page « Solutions »
+      // déjà connue de Google ouvre la nouvelle.
+      {
+        source: "/decouvrir/solutions/logiciel-restaurant-gratuit",
+        destination: "/decouvrir/solutions/logiciel-restaurant",
+        permanent: true,
+      },
       ...["/decouvrir/comparateur", "/decouvrir/calculateur", "/decouvrir/alternatives"].flatMap((p) => [
         { source: p, destination: "/decouvrir", permanent: true },
         { source: `${p}/:path*`, destination: "/decouvrir", permanent: true },

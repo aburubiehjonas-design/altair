@@ -1,3 +1,4 @@
+import "../globals.css";
 import Link from "next/link";
 import { closureDate } from "@/lib/services/account/account-closure";
 import { Bell, FlaskConical, LifeBuoy, LogOut } from "lucide-react";

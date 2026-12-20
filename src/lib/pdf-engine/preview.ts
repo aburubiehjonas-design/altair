@@ -7,6 +7,7 @@ import { join } from "node:path";
 import { PdfEngineError, oneJobAtATime, runEngine, withWorkDir } from "./exec";
 import { RENDER_MAX_PAGES } from "./limits";
 import { preparePdf, type InputFile } from "./prepare";
+import { readTextLines, type TextLine } from "./text-edit";
 
 export interface PagePreview {
   pages: number;
@@ -52,6 +53,8 @@ export interface PageRender {
   /** Taille affichée en points (1 point = 1/72 de pouce). */
   widthPt: number;
   heightPt: number;
+  /** Lignes de texte déjà écrites (« Modifier le texte »), lues par Poppler. */
+  lines: TextLine[];
 }
 
 /** Une page en grand pour l'outil « Modifier » (v0.683) : rendu Poppler à 100 ppp, rien n'est gardé. */
@@ -82,12 +85,14 @@ export async function renderPage(f: InputFile, page: number): Promise<PageRender
       if (r.code !== 0) throw new PdfEngineError("Cette page n'a pas pu être affichée.");
       const data = await readFile(join(dir, "page.jpg"));
       const { width, height } = jpegSize(data);
+      const lines = await readTextLines(dir, p.path, n);
       return {
         page: n,
         pages: p.info.pages,
         image: `data:image/jpeg;base64,${data.toString("base64")}`,
         widthPt: (width * 72) / 100,
         heightPt: (height * 72) / 100,
+        lines,
       };
     }),
   );

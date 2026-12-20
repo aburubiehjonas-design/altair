@@ -177,6 +177,14 @@ export default async function MercurialesPage({
                   >
                     Nouveau produit
                   </Link>
+                  {/* v0.694 : mercuriales envoyées par les fournisseurs à l'adresse ALTAIR du restaurant ou du groupe. */}
+                  <Link
+                    href="/achats/mercuriales/recues"
+                    className={buttonClass("secondary", "sm") + " h-10"}
+                    data-mercuriales-recues-link
+                  >
+                    Reçues par e-mail
+                  </Link>
                   {/* v0.353 : un ZIP d'images, chacune posée sur le produit qui porte son nom. */}
                   <Link
                     href="/achats/mercuriales/photos"

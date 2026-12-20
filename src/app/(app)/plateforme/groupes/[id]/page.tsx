@@ -6,7 +6,11 @@ import { isPlatformAdmin } from "@/lib/services/platform/platform";
 import { listEstablishmentGroups, listGroupableClients } from "@/lib/services/account/establishment-groups";
 import { ActionForm } from "@/components/ui/action-form";
 import { Badge, Card, CardTitle, EmptyState, Input, Label } from "@/components/ui/primitives";
+import { groupPriceListInbox, groupReceivedPriceLists } from "@/lib/services/purchasing/price-list-inbox";
+import { PriceListInboxAddress } from "@/components/purchasing/price-list-inbox-address";
 import {
+  createGroupPriceListInboxAction,
+  disableGroupPriceListInboxAction,
   addGroupManagerAction,
   deleteGroupAction,
   removeGroupManagerAction,
@@ -33,6 +37,10 @@ export default async function GroupPage({ params }: { params: Promise<{ id: stri
   const [groups, clients] = await Promise.all([listEstablishmentGroups(s.user.id), listGroupableClients(s.user.id)]);
   const g = groups.find((x) => x.id === id);
   if (!g) notFound();
+  const [inbox, received] = await Promise.all([
+    groupPriceListInbox(s.user.id, g.id),
+    groupReceivedPriceLists(s.user.id, g.id),
+  ]);
   const inGroup = new Set(g.establishments.map((e) => e.id));
   // Établissement déjà dans un autre groupe : signalé (il peut appartenir à plusieurs groupes).
   const elsewhere = new Map<string, string[]>();
@@ -133,6 +141,68 @@ export default async function GroupPage({ params }: { params: Promise<{ id: stri
           )}
         </Card>
         <div className="space-y-6">
+          <Card data-groupe-mercuriales>
+            <CardTitle hint="Les fournisseurs envoient leur mercuriale à cette adresse : les prix de tous les établissements du groupe se mettent à jour.">
+              Mercuriales par e-mail
+            </CardTitle>
+            {inbox ? (
+              <div className="space-y-3">
+                <PriceListInboxAddress address={inbox.address} />
+                <p className="text-xs text-muted">
+                  Photo, PDF ou Excel en pièce jointe. Le fournisseur est reconnu par son adresse e-mail (fiche
+                  fournisseur) ou son nom dans le fichier. Les lignes douteuses restent à vérifier dans chaque compte.
+                </p>
+                {received.length > 0 && (
+                  <ul className="divide-y divide-border text-sm" data-groupe-mercuriales-recues>
+                    {received.slice(0, 8).map((m) => (
+                      <li key={m.id} className="py-2">
+                        <p className="font-medium">{m.fromAddress ?? "Expéditeur inconnu"}</p>
+                        <p className="text-xs text-muted">
+                          {dateTimeFr(m.receivedAt)} · {m.fileName ?? "sans pièce jointe"} ·{" "}
+                          {m.status === "traite"
+                            ? m.results
+                                .map(
+                                  (r) =>
+                                    `${r.org} : ${
+                                      r.status === "fournisseur_inconnu"
+                                        ? "fournisseur inconnu"
+                                        : r.status === "erreur"
+                                          ? "non appliquée"
+                                          : `${pluriel(r.applied, "prix", "prix")}${r.status === "a_verifier" ? ", à vérifier" : ""}`
+                                    }`,
+                                )
+                                .join(" · ") || "aucun compte"
+                            : m.status === "sans_piece"
+                              ? "aucune mercuriale jointe"
+                              : "illisible"}
+                        </p>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                <ActionForm
+                  action={disableGroupPriceListInboxAction}
+                  hidden={{ groupId: g.id }}
+                  submit="Désactiver l'adresse"
+                  pending="…"
+                  buttonClass={iconButton}
+                  confirm="Désactiver cette adresse ? Les mercuriales qui y arrivent ne seront plus lues. Les prix déjà mis à jour restent."
+                />
+              </div>
+            ) : (
+              <ActionForm
+                action={createGroupPriceListInboxAction}
+                hidden={{ groupId: g.id }}
+                submit="Créer l'adresse du groupe"
+                pending="Création…"
+              >
+                <p className="text-sm text-muted">
+                  Une adresse Gmail propre à ce groupe, à donner aux fournisseurs qui changent leurs prix chaque semaine
+                  (poisson, viande, fruits et légumes).
+                </p>
+              </ActionForm>
+            )}
+          </Card>
           <Card>
             <CardTitle hint="Un seul identifiant pour tous les établissements du groupe, en Administrateur.">
               Gérants

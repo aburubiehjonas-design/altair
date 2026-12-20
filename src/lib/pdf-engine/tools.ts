@@ -15,9 +15,23 @@
 import { readFile, writeFile, stat } from "node:fs/promises";
 import { basename, join } from "node:path";
 import { zipSync } from "fflate";
+import fontkit from "@pdf-lib/fontkit";
 import {
   LineCapStyle,
   PDFDocument,
+  PDFHexString,
+  beginText,
+  clip,
+  endPath,
+  endText,
+  popGraphicsState,
+  pushGraphicsState,
+  rectangle,
+  setCharacterSpacing,
+  setFillingRgbColor,
+  setFontAndSize,
+  setTextMatrix,
+  showText,
   PDFName,
   PDFDict,
   PDFArray,
@@ -26,9 +40,10 @@ import {
   rgb,
   type PDFObject,
 } from "pdf-lib";
-import { EDIT_COLORS, parseEdits, shownSize, toPdfPoint } from "./annotate";
+import { EDIT_COLORS, parseEdits, shownSize, toPdfPoint, type Edit } from "./annotate";
+import { alignShift, docFonts, encodeWith, fontVerdict, textFreeCopy, textWidth, type FontVerdict } from "./text-edit";
 import { checkFinancialText, type FinanceReport } from "./finance-check";
-import { PdfEngineError, qpdfArgFile, runEngine } from "./exec";
+import { PdfEngineError, oneJobAtATime, qpdfArgFile, runEngine, withWorkDir } from "./exec";
 import { inspectPdf, passwordArgs, type PdfInspection } from "./inspect";
 import {
   IMAGE_MAX_PIXELS,
@@ -367,15 +382,77 @@ async function filigrane(dir: string, inputs: InputFile[], o: Opts): Promise<Too
   };
 }
 
+/** Police de remplacement, dite au résultat comme elle l'a été avant l'enregistrement. */
+function fontNote(text: string, v: FontVerdict): string {
+  const what = `« ${text.slice(0, 40)}${text.length > 40 ? "…" : ""} »`;
+  if (v.mode === "meme") return `${what} : même police que le PDF (${v.police}).`;
+  const letters = v.manquantes.length ? ` (lettre(s) absente(s) du PDF : ${v.manquantes.join(" ")})` : "";
+  return v.mode === "famille"
+    ? `${what} : même famille de police, version complète ${v.police}${letters}.`
+    : `${what} : police proche ${v.police}${letters}.`;
+}
+
 /** Outil « Modifier » (v0.683) : texte, surlignage, dessin, forme, signature dessinée et masque blanc, posés par-dessus. */
 async function modifier(dir: string, inputs: InputFile[], o: Opts): Promise<ToolRun> {
   const p = await preparePdf(dir, 0, inputs[0]!);
   requirePdfPermission(p, "modify");
   const edits = parseEdits(o.modifs ?? "", p.info.pages);
   const masks = edits.filter((e) => e.t === "masquer").length;
+  const replaced = edits.filter((e) => e.t === "remplacer").length;
+  const { out, fontNotes } = await applyEdits(dir, p, edits);
+  const count = (t: string) => edits.filter((e) => e.t === t).length;
+  const parts = [
+    ["texte", "texte(s)"],
+    ["surligner", "surlignage(s)"],
+    ["dessin", "dessin(s) ou signature(s)"],
+    ["forme", "forme(s)"],
+    ["masquer", "masque(s)"],
+    ["remplacer", "ligne(s) de texte réécrite(s)"],
+  ]
+    .map(([t, l]) => (count(t!) ? `${count(t!)} ${l}` : ""))
+    .filter(Boolean)
+    .join(", ");
+  return {
+    outputs: [await pdfOut(dir, out, `${stem(p.name)}-modifie.pdf`, p, { pages: p.info.pages, minRetention: 0.95 })],
+    notes: [
+      `Ajouté par-dessus le contenu : ${parts}.`,
+      ...fontNotes,
+      ...(replaced
+        ? [
+            "Chaque ligne réécrite repose sur le fond exact de la page ; l'ancien texte reste dessous, invisible (« Caviarder » le supprime vraiment).",
+          ]
+        : []),
+      ...(masks
+        ? [
+            "Le masque blanc cache le contenu à l'écran et à l'impression, mais le texte reste dessous : pour le supprimer vraiment, utilisez « Caviarder ».",
+          ]
+        : []),
+    ],
+    engines: replaced ? ["pdf-lib", "Ghostscript", "Poppler", "qpdf"] : ["pdf-lib", "qpdf"],
+  };
+}
+
+/**
+ * Pose les ajouts dans une copie du PDF (commun à l'outil et à l'aperçu exact) ; renvoie le fichier et les polices
+ * de remplacement utilisées.
+ */
+export async function applyEdits(
+  dir: string,
+  p: PreparedPdf,
+  edits: Edit[],
+): Promise<{ out: string; fontNotes: string[] }> {
+  const replaced = edits.filter((e): e is Extract<Edit, { t: "remplacer" }> => e.t === "remplacer");
+  // Fond exact des pages, sans aucun texte : posé sous chaque ligne réécrite (jamais de rectangle blanc).
+  const background = replaced.length ? await PDFDocument.load(await textFreeCopy(dir, p.path)) : null;
+  const fontNotes: string[] = [];
   const out = await withPdfLib(dir, p, async (doc) => {
+    doc.registerFontkit(fontkit);
     const font = await doc.embedFont(StandardFonts.Helvetica);
     const pages = doc.getPages();
+    const fonts = replaced.length ? docFonts(doc) : [];
+    const fallbacks = new Map<string, Awaited<ReturnType<typeof doc.embedFont>>>();
+    const bgPages = new Map<number, Awaited<ReturnType<typeof doc.embedPage>>>();
+    let fontKey = 0;
     for (const e of edits) {
       const page = pages[e.p - 1]!;
       const box = page.getCropBox();
@@ -391,7 +468,83 @@ async function modifier(dir: string, inputs: InputFile[], o: Opts): Promise<Tool
           height: Math.abs(c.y - a.y),
         };
       };
-      if (e.t === "texte") {
+      if (e.t === "remplacer") {
+        // 1. L'ancienne ligne est recouverte par le fond exact de la page (copie sans texte), découpé au cadre de la ligne.
+        let bg = bgPages.get(e.p);
+        if (!bg) {
+          const src = background!.getPage(e.p - 1);
+          bg = await doc.embedPage(src);
+          bgPages.set(e.p, bg);
+        }
+        const mb = page.getMediaBox();
+        const pad = 0.6 / Math.max(shownSize(box, rot).h, 1);
+        const r = rect({ x: e.x, y: Math.max(0, e.y - pad), w: e.w, h: Math.min(1, e.h + 2 * pad) });
+        page.pushOperators(pushGraphicsState(), rectangle(r.x - 0.6, r.y, r.width + 1.2, r.height), clip(), endPath());
+        // Ghostscript peut ranger la page tournée « à plat » : on la pose alors avec la même rotation que la page.
+        const turn = (((rot - background!.getPage(e.p - 1).getRotation().angle) % 360) + 360) % 360;
+        const flat = turn === 90 || turn === 270 ? { w: mb.height, h: mb.width } : { w: mb.width, h: mb.height };
+        const anchor = {
+          0: { x: mb.x, y: mb.y },
+          90: { x: mb.x + mb.width, y: mb.y },
+          180: { x: mb.x + mb.width, y: mb.y + mb.height },
+          270: { x: mb.x, y: mb.y + mb.height },
+        }[turn as 0 | 90 | 180 | 270];
+        page.drawPage(bg, { ...anchor, width: flat.w, height: flat.h, rotate: degrees(turn) });
+        page.pushOperators(popGraphicsState());
+        if (!e.v) continue;
+        // 2. La nouvelle ligne, sur la même ligne de base, dans la police du PDF si toutes ses lettres y sont.
+        const { verdict, font: docFont, fallback } = await fontVerdict(dir, fonts, e.f, e.o, e.v);
+        // Taille et ligne de base tirées du cadre exact lu par Poppler (hauteur = ascendante + descendante de la police).
+        const shown = shownSize(box, rot);
+        const span = docFont ? docFont.ascent + docFont.descent : 0;
+        const size = span > 0.5 ? Math.round(((e.h * shown.h) / span) * 100) / 100 : e.s;
+        const same = verdict.mode === "meme" && docFont ? encodeWith(docFont.codes, e.v).hex : null;
+        let ff: Awaited<ReturnType<typeof doc.embedFont>> | null = null;
+        if (same === null) {
+          ff = fallbacks.get(fallback!.file) ?? null;
+          if (!ff) {
+            ff = await doc.embedFont(await readFile(fallback!.file), { subset: true });
+            fallbacks.set(fallback!.file, ff);
+          }
+        }
+        // Largeur exacte de la nouvelle ligne (chasses de la police) : une ligne centrée ou à droite garde son axe.
+        const oldW = e.w * shown.w;
+        const em = same !== null ? textWidth(docFont!, same) : null;
+        const newW = ff
+          ? ff.widthOfTextAtSize(e.v, size)
+          : em !== null
+            ? em * size
+            : (oldW * e.v.length) / Math.max(1, e.o.length);
+        const left = Math.min(
+          Math.max(0, e.x + alignShift(e.a, oldW, newW) / shown.w),
+          Math.max(0, 1 - newW / shown.w),
+        );
+        const base = at(
+          e.a === "g" ? e.x : left,
+          Math.min(1, docFont && span > 0.5 ? e.y + (e.h * docFont.ascent) / span : e.y + (e.s * 0.8) / shown.h),
+        );
+        const [cr, cg, cb] = [1, 3, 5].map((i) => parseInt(e.k.slice(i, i + 2), 16) / 255) as [number, number, number];
+        if (same !== null && docFont) {
+          const key = `AltT${fontKey++}`;
+          page.node.setFontDictionary(PDFName.of(key), docFont.ref);
+          const a = (rot * Math.PI) / 180;
+          const [cos, sin] = [Math.round(Math.cos(a)), Math.round(Math.sin(a))];
+          page.pushOperators(
+            pushGraphicsState(),
+            setFillingRgbColor(cr, cg, cb),
+            beginText(),
+            setFontAndSize(key, size),
+            setCharacterSpacing(0),
+            setTextMatrix(cos, sin, -sin, cos, base.x, base.y),
+            showText(PDFHexString.of(same)),
+            endText(),
+            popGraphicsState(),
+          );
+        } else {
+          page.drawText(e.v, { x: base.x, y: base.y, size, font: ff!, color: rgb(cr, cg, cb), rotate: degrees(rot) });
+          fontNotes.push(fontNote(e.v, verdict));
+        }
+      } else if (e.t === "texte") {
         const color = rgb(...EDIT_COLORS[e.c]);
         const shown = shownSize(box, rot);
         e.v.split("\n").forEach((line, i) => {
@@ -423,29 +576,38 @@ async function modifier(dir: string, inputs: InputFile[], o: Opts): Promise<Tool
       }
     }
   });
-  const count = (t: string) => edits.filter((e) => e.t === t).length;
-  const parts = [
-    ["texte", "texte(s)"],
-    ["surligner", "surlignage(s)"],
-    ["dessin", "dessin(s) ou signature(s)"],
-    ["forme", "forme(s)"],
-    ["masquer", "masque(s)"],
-  ]
-    .map(([t, l]) => (count(t!) ? `${count(t!)} ${l}` : ""))
-    .filter(Boolean)
-    .join(", ");
-  return {
-    outputs: [await pdfOut(dir, out, `${stem(p.name)}-modifie.pdf`, p, { pages: p.info.pages, minRetention: 0.95 })],
-    notes: [
-      `Ajouté par-dessus le contenu : ${parts}.`,
-      ...(masks
-        ? [
-            "Le masque blanc cache le contenu à l'écran et à l'impression, mais le texte reste dessous : pour le supprimer vraiment, utilisez « Caviarder ».",
-          ]
-        : []),
-    ],
-    engines: ["pdf-lib", "qpdf"],
-  };
+  return { out, fontNotes };
+}
+
+/**
+ * Aperçu exact de « Modifier le texte » : la page seule, avec ses lignes corrigées posées par le même code que
+ * l'enregistrement, rendue par Poppler à 100 ppp (même taille que la page affichée). Rien n'est gardé.
+ */
+export async function previewTextEdits(f: InputFile, page: number, modifs: string): Promise<string> {
+  return oneJobAtATime(() =>
+    withWorkDir(async (dir) => {
+      const src = await preparePdf(dir, 0, f);
+      requirePdfPermission(src, "modify");
+      const n = Math.min(Math.max(1, Math.floor(page) || 1), src.info.pages);
+      const edits = parseEdits(modifs, src.info.pages).filter((e) => e.t === "remplacer" && e.p === n);
+      if (!edits.length) throw new PdfEngineError("Aucune ligne corrigée sur cette page.");
+      const single = join(dir, "page-seule.pdf");
+      await qpdfOk(dir, [src.path, "--pages", ".", String(n), "--", single], "Aperçu");
+      const p = await preparePdf(dir, 1, { name: src.name, bytes: await readFile(single) });
+      const { out } = await applyEdits(
+        dir,
+        p,
+        edits.map((e) => ({ ...e, p: 1 })),
+      );
+      const r = await runEngine(
+        "pdftoppm",
+        ["-q", "-r", "100", "-singlefile", "-jpeg", "-jpegopt", "quality=80", out, join(dir, "apercu")],
+        { cwd: dir },
+      );
+      if (r.code !== 0) throw new PdfEngineError("L'aperçu n'a pas pu être affiché.");
+      return `data:image/jpeg;base64,${(await readFile(join(dir, "apercu.jpg"))).toString("base64")}`;
+    }),
+  );
 }
 
 async function recadrer(dir: string, inputs: InputFile[], o: Opts): Promise<ToolRun> {

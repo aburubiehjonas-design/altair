@@ -1,6 +1,6 @@
 /**
  * Pages « Solutions » du site public (v0.341, référencement) : une page par besoin que les restaurateurs tapent dans
- * Google (« logiciel HACCP restaurant », « pointeuse restaurant », « planning restaurant gratuit »…).
+ * Google (« logiciel HACCP restaurant », « pointeuse restaurant », « planning restaurant »…).
  *
  * RÈGLES : chaque phrase décrit une fonction déjà décrite dans `catalog.ts` (vérifiée dans l'application) ou un repère
  * réglementaire général dont la référence est citée. Aucun chiffre d'utilisateurs, aucun avis client, aucun nom de
@@ -25,21 +25,21 @@ export interface Guide {
 
 export const GUIDES: Guide[] = [
   {
-    slug: "logiciel-restaurant-gratuit",
-    label: "Logiciel de restaurant gratuit",
+    slug: "logiciel-restaurant",
+    label: "Logiciel de restaurant tout-en-un",
     module: "haccp",
-    metaTitle: "Logiciel de restaurant gratuit : HACCP, planning, achats",
+    metaTitle: "Logiciel de restaurant tout-en-un : HACCP, planning",
     metaDescription:
-      "Logiciel de restaurant gratuit, sans abonnement ni carte bancaire : HACCP, planning, pointeuse, commandes, inventaires, fiches techniques, avis Google.",
-    eyebrow: "Logiciel de restaurant gratuit",
-    h1: "Un logiciel de restaurant complet. Gratuit, pour toujours.",
-    lead: "ALTAIR réunit l'hygiène, l'équipe, les achats et la communication de votre restaurant dans un seul logiciel, sur ordinateur, tablette et téléphone. Sans abonnement, sans carte bancaire, sans engagement.",
+      "Logiciel de restaurant tout-en-un : HACCP, planning, pointeuse, commandes, inventaires, fiches techniques et avis Google, sur ordinateur, tablette et téléphone.",
+    eyebrow: "Logiciel de restaurant tout-en-un",
+    h1: "Un logiciel de restaurant complet. Un seul système.",
+    lead: "ALTAIR réunit l'hygiène, l'équipe, les achats et la communication de votre restaurant dans un seul logiciel, sur ordinateur, tablette et téléphone. Sans engagement.",
     sections: [
       {
-        h2: "Pourquoi un logiciel de restaurant gratuit ?",
+        h2: "Pourquoi un logiciel de restaurant tout-en-un ?",
         paragraphs: [
-          "Un restaurant paie souvent un logiciel pour l'HACCP, un autre pour le planning, un supplément pour la pointeuse, un autre encore pour les commandes et les stocks. Chaque abonnement est facturé chaque mois, souvent par établissement.",
-          "ALTAIR a été imaginé par un restaurateur pour que chaque établissement, même le plus petit, ait accès à ces outils sans payer. ALTAIR ne sera jamais payant : les modules ouverts aux membres et toutes les mises à jour sont inclus.",
+          "Un restaurant jongle souvent entre un logiciel pour l'HACCP, un autre pour le planning, un troisième pour la pointeuse, un autre encore pour les commandes et les stocks. Autant d'outils, d'accès et de façons de faire à apprendre.",
+          "ALTAIR a été imaginé par un restaurateur pour que chaque établissement, même le plus petit, ait ces outils au même endroit, avec les mêmes gestes partout. Les modules ouverts aux membres et les mises à jour arrivent dans le même compte.",
         ],
       },
       {
@@ -71,8 +71,8 @@ export const GUIDES: Guide[] = [
     ],
     faq: [
       {
-        q: "Existe-t-il vraiment un logiciel de restaurant gratuit et complet ?",
-        a: "Oui : ALTAIR est gratuit, sans abonnement ni carte bancaire, et réunit HACCP, planning, pointeuse, commandes fournisseurs, inventaires, fiches techniques et avis Google. Il ne sera jamais payant.",
+        q: "Existe-t-il un logiciel de restaurant vraiment complet ?",
+        a: "Oui : ALTAIR réunit HACCP, planning, pointeuse, commandes fournisseurs, inventaires, fiches techniques et avis Google dans un seul compte, sur ordinateur, tablette et téléphone.",
       },
       {
         q: "Puis-je n'utiliser qu'un seul module ?",
@@ -80,20 +80,20 @@ export const GUIDES: Guide[] = [
       },
       {
         q: "ALTAIR convient-il à un petit restaurant ?",
-        a: "Oui. ALTAIR a justement été pensé pour les établissements qui ne peuvent pas payer plusieurs abonnements. Il convient aussi aux groupes de plusieurs restaurants.",
+        a: "Oui. ALTAIR a justement été pensé pour les petits établissements qui n'ont pas le temps de jongler entre plusieurs logiciels. Il convient aussi aux groupes de plusieurs restaurants.",
       },
     ],
   },
   {
     slug: "logiciel-haccp-restaurant",
-    label: "Logiciel HACCP gratuit",
+    label: "Logiciel HACCP",
     module: "haccp",
-    metaTitle: "Logiciel HACCP gratuit pour restaurant, sur tablette",
+    metaTitle: "Logiciel HACCP pour restaurant, sur tablette",
     metaDescription:
-      "HACCP gratuit sur tablette : températures, refroidissement, réceptions, nettoyage, traçabilité par photo et dossier prêt pour le contrôle sanitaire.",
+      "HACCP sur tablette : températures, refroidissement, réceptions, nettoyage, traçabilité par photo et dossier prêt pour le contrôle sanitaire.",
     eyebrow: "Logiciel HACCP pour restaurant",
     h1: "Votre plan de maîtrise sanitaire, sans classeur.",
-    lead: "Le module HACCP d'ALTAIR remplace les classeurs de la cuisine par une tablette : chaque relevé prend quelques secondes, tout est horodaté, et le jour du contrôle le dossier est déjà prêt. Gratuitement.",
+    lead: "Le module HACCP d'ALTAIR remplace les classeurs de la cuisine par une tablette : chaque relevé prend quelques secondes, tout est horodaté, et le jour du contrôle le dossier est déjà prêt.",
     sections: [
       {
         h2: "Ce que la réglementation vous demande",
@@ -135,8 +135,8 @@ export const GUIDES: Guide[] = [
         a: "Non : la réglementation impose de tenir et de pouvoir présenter vos enregistrements, pas d'utiliser un logiciel. Un logiciel évite les oublis, horodate chaque relevé et rend le dossier consultable en quelques secondes.",
       },
       {
-        q: "Le module HACCP d'ALTAIR est-il vraiment gratuit ?",
-        a: "Oui, sans abonnement, sans limite d'utilisateurs et sans carte bancaire.",
+        q: "Combien de personnes peuvent remplir l'HACCP ?",
+        a: "Toute l'équipe, sans limite d'utilisateurs : sur la tablette de la cuisine, chacun touche son prénom avant de remplir.",
       },
       {
         q: "Faut-il une tablette particulière ?",
@@ -146,14 +146,14 @@ export const GUIDES: Guide[] = [
   },
   {
     slug: "planning-restaurant",
-    label: "Planning restaurant gratuit",
+    label: "Planning restaurant",
     module: "rh-planning",
-    metaTitle: "Planning restaurant gratuit : semaine, signature, export",
+    metaTitle: "Planning restaurant : semaine, signature, export",
     metaDescription:
-      "Planning de restaurant gratuit : semaine par glisser-déposer, repères HCR, publication et signature sur téléphone, export mensuel pour le comptable.",
+      "Planning de restaurant : semaine par glisser-déposer, repères HCR, publication et signature sur téléphone, export mensuel pour le comptable.",
     eyebrow: "Planning restaurant",
     h1: "Le planning de la semaine, en quelques minutes.",
-    lead: "Vous glissez les shifts dans la grille, vous publiez, chaque salarié consulte et signe son planning sur son téléphone. En fin de mois, l'export part chez votre comptable. Sans tableur, sans abonnement.",
+    lead: "Vous glissez les shifts dans la grille, vous publiez, chaque salarié consulte et signe son planning sur son téléphone. En fin de mois, l'export part chez votre comptable. Sans tableur.",
     sections: [
       {
         h2: "Une grille faite pour la restauration",
@@ -181,8 +181,8 @@ export const GUIDES: Guide[] = [
     ],
     faq: [
       {
-        q: "Le planning est-il gratuit pour tous mes salariés ?",
-        a: "Oui, sans limite de salariés et sans supplément par établissement.",
+        q: "Y a-t-il une limite de salariés ?",
+        a: "Non, sans limite de salariés ni d'établissements.",
       },
       {
         q: "Mes salariés doivent-ils installer une application ?",
@@ -198,11 +198,11 @@ export const GUIDES: Guide[] = [
     slug: "pointeuse-restaurant",
     label: "Pointeuse restaurant",
     module: "rh-planning",
-    metaTitle: "Pointeuse restaurant gratuite sur tablette",
+    metaTitle: "Pointeuse restaurant sur tablette",
     metaDescription:
-      "Pointeuse gratuite sur la tablette du restaurant, sans code à retenir : chaque pointage garde l'heure et une signature (photo au choix), comparés au planning.",
+      "Pointeuse sur la tablette du restaurant, sans code à retenir : chaque pointage garde l'heure et une signature (photo au choix), comparés au planning.",
     eyebrow: "Pointeuse pour restaurant",
-    h1: "Une pointeuse sur tablette. Sans badge, sans abonnement.",
+    h1: "Une pointeuse sur tablette. Sans badge, sans code.",
     lead: "La tablette de l'établissement devient une borne de pointage : une signature, une photo si vous le souhaitez, l'heure est enregistrée. ALTAIR compare aussitôt les heures pointées au planning.",
     sections: [
       {
@@ -231,11 +231,11 @@ export const GUIDES: Guide[] = [
     faq: [
       {
         q: "Faut-il acheter une pointeuse ?",
-        a: "Non. Une tablette avec un navigateur suffit : la pointeuse ALTAIR s'y installe comme une application, gratuitement.",
+        a: "Non. Une tablette avec un navigateur suffit : la pointeuse ALTAIR s'y installe comme une application.",
       },
       {
-        q: "Y a-t-il un coût par salarié ?",
-        a: "Non. Contrairement à beaucoup de pointeuses facturées par salarié, celle d'ALTAIR est gratuite, quel que soit le nombre de personnes.",
+        q: "Faut-il un badge par salarié ?",
+        a: "Non. Toute l'équipe pointe sur la même tablette, sans badge ni code à retenir.",
       },
       { q: "Combien de temps les photos sont-elles gardées ?", a: "Trente et un jours, puis elles sont effacées." },
     ],
@@ -244,9 +244,9 @@ export const GUIDES: Guide[] = [
     slug: "commande-fournisseurs-restaurant",
     label: "Commandes fournisseurs",
     module: "achats",
-    metaTitle: "Commandes fournisseurs du restaurant, gratuites",
+    metaTitle: "Commandes fournisseurs du restaurant, sur téléphone",
     metaDescription:
-      "Commandes fournisseurs gratuites sur téléphone ou tablette : franco, bon de commande PDF par e-mail, réception contrôlée, avoirs et inventaire chiffré.",
+      "Commandes fournisseurs sur téléphone ou tablette : franco, bon de commande PDF par e-mail, réception contrôlée, avoirs et inventaire chiffré.",
     eyebrow: "Commandes fournisseurs",
     h1: "Commander. Recevoir. Compter. Sans ressaisie.",
     lead: "Vous commandez depuis le catalogue de vos fournisseurs, le bon de commande part par e-mail, la livraison se contrôle sur tablette et l'inventaire se chiffre tout seul.",
@@ -285,8 +285,8 @@ export const GUIDES: Guide[] = [
         a: "Oui, depuis le téléphone, la tablette ou l'ordinateur. Le module Achats s'installe aussi comme une application.",
       },
       {
-        q: "Le module Achats est-il payant ?",
-        a: "Non, il est gratuit comme tout ALTAIR, sans limite de fournisseurs ni de commandes.",
+        q: "Y a-t-il une limite de fournisseurs ou de commandes ?",
+        a: "Non, sans limite de fournisseurs ni de commandes.",
       },
     ],
   },
@@ -294,9 +294,9 @@ export const GUIDES: Guide[] = [
     slug: "fiches-techniques-restaurant",
     label: "Fiches techniques et coût matière",
     module: "achats",
-    metaTitle: "Fiches techniques gratuites : coût et allergènes",
+    metaTitle: "Fiches techniques : coût par portion et allergènes",
     metaDescription:
-      "Fiches techniques gratuites : coût par portion calculé sur vos vrais prix d'achat, allergènes, photo du dressage, grammes, litres et centilitres.",
+      "Fiches techniques : coût par portion calculé sur vos vrais prix d'achat, allergènes, photo du dressage, grammes, litres et centilitres.",
     eyebrow: "Fiches techniques",
     h1: "Le vrai coût de chaque assiette.",
     lead: "Composez un plat à partir de vos produits : ALTAIR calcule le coût par portion avec vos prix d'achat, réunit les allergènes et garde la photo du dressage.",
@@ -321,7 +321,7 @@ export const GUIDES: Guide[] = [
       },
     ],
     faq: [
-      { q: "Les fiches techniques sont-elles gratuites ?", a: "Oui, comme tout ALTAIR, sans limite de fiches." },
+      { q: "Y a-t-il une limite de fiches techniques ?", a: "Non, sans limite de fiches." },
       {
         q: "Le coût se met-il à jour quand les prix changent ?",
         a: "Le coût par portion s'appuie sur les prix d'achat de vos produits dans ALTAIR.",
