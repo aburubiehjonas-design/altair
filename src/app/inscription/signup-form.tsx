@@ -6,7 +6,7 @@ import { Button, Input, Label } from "@/components/ui/primitives";
 import { useKeptSubmit } from "@/components/ui/kept-submit";
 import { SiretAutofill } from "@/components/structure/siret-autofill";
 import type { CompanyFacts } from "@/lib/structure/company-facts";
-import { SIGNUP_DONE } from "./texts";
+import { SIGNUP_DONE, SIGNUP_NOT_RECEIVED } from "./texts";
 
 /** Champs remplis par l'annuaire public : identifiant HTML = nom du champ envoyé. */
 const FILL = {
@@ -71,11 +71,24 @@ export function SignupForm({ stamp }: { stamp: string }) {
   if (state.done)
     return (
       <div role="status" className="space-y-3 text-sm" data-signup-done>
-        <p className="font-medium text-fg">Merci ! Votre restaurant est inscrit.</p>
-        <p>{SIGNUP_DONE}</p>
-        <Link href="/login" className="text-accent hover:underline">
-          Aller à la connexion
-        </Link>
+        <p className="font-medium text-fg">Dernière étape : confirmez votre adresse e-mail.</p>
+        <p>
+          {state.email ? (
+            <>
+              Un e-mail vient de partir à <strong className="break-all">{state.email}</strong>.{" "}
+            </>
+          ) : null}
+          {SIGNUP_DONE}
+        </p>
+        <p className="text-muted">{SIGNUP_NOT_RECEIVED}</p>
+        <div className="flex flex-wrap gap-4">
+          <Link href="/inscription/renvoyer" className="text-accent hover:underline">
+            Recevoir un nouveau lien
+          </Link>
+          <Link href="/login" className="text-accent hover:underline">
+            Aller à la connexion
+          </Link>
+        </div>
       </div>
     );
 

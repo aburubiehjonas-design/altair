@@ -229,9 +229,9 @@ describe("boîte d'envoi de la plateforme", () => {
       publicConfig: { address, senderName: "ALTAIR", appUrl: "https://altair.example" },
     });
 
-  it("sans boîte choisie : la console le dit ; l'inscription reste ouverte (plus d'e-mail de confirmation depuis v0.201)", async () => {
+  it("sans boîte choisie : la console le dit ; l'inscription est fermée (lien de confirmation par e-mail depuis v0.685)", async () => {
     expect(await platformMailState(A.userId)).toMatchObject({ organizationId: null, usable: false });
-    expect(await signupAvailability()).toEqual({ open: true });
+    expect(await signupAvailability()).toEqual({ open: false, reason: "mail" });
     expect(await listPlatformMailboxes(A.userId)).toEqual([
       expect.objectContaining({ organizationId: A.org.id, active: false, address: "" }),
     ]);
@@ -281,9 +281,9 @@ describe("boîte d'envoi de la plateforme", () => {
       after: { mailOrganizationId: A.org.id },
     });
 
-    // Retrait : l'inscription reste ouverte.
+    // Retrait : l'inscription se ferme (aucun compte qui ne pourrait pas être confirmé).
     await setPlatformMailOrganization(A.userId, null);
-    expect(await signupAvailability()).toEqual({ open: true });
+    expect(await signupAvailability()).toEqual({ open: false, reason: "mail" });
     await setPlatformMailOrganization(A.userId, A.org.id);
   });
 });

@@ -10,9 +10,10 @@ import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { db as defaultDb, type DB } from "@/lib/db/pool";
 import { PdfEngineError } from "@/lib/pdf-engine/exec";
 import { qcVerdict } from "@/lib/pdf-engine/qc";
-import { readResult } from "@/lib/pdf-engine/results";
+import { deleteOwnerResults, readResult } from "@/lib/pdf-engine/results";
+import { deleteOwnerUploads } from "@/lib/fichiers/upload-staging";
 import { runPdfTool, type PdfToolResult } from "@/lib/pdf-engine/run";
-import { previewPages, type PagePreview } from "@/lib/pdf-engine/preview";
+import { previewPages, renderPage, type PagePreview, type PageRender } from "@/lib/pdf-engine/preview";
 import type { InputFile } from "@/lib/pdf-engine/prepare";
 import { writeAudit } from "@/lib/services/core/audit";
 import { addMarketingFile } from "./marketing-files";
@@ -51,6 +52,11 @@ export async function previewStudioPages(ctx: AccessContext, input: InputFile): 
   return previewPages(input);
 }
 
+export async function renderStudioPage(ctx: AccessContext, input: InputFile, page: number): Promise<PageRender> {
+  assertPermission(ctx, "marketing.view");
+  return renderPage(input, page);
+}
+
 /** Lit un fichier produit (téléchargement) : propriétaire seulement, contrôle qualité non en échec. */
 export async function readStudioResult(ctx: AccessContext, token: string, index: number) {
   assertPermission(ctx, "marketing.view");
@@ -76,4 +82,18 @@ export async function saveStudioResult(
     { establishmentId: input.establishmentId, kind: input.kind, fileName: f.name, bytes: new Uint8Array(f.data) },
     dbx,
   );
+}
+
+/** « Effacer maintenant » : tous les fichiers déposés et produits de l'utilisateur sont supprimés du serveur. */
+export async function eraseStudioFiles(ctx: AccessContext, dbx: DB = defaultDb): Promise<{ effaces: number }> {
+  assertPermission(ctx, "marketing.view");
+  const [produits, deposes] = await Promise.all([deleteOwnerResults(owner(ctx)), deleteOwnerUploads(owner(ctx))]);
+  await writeAudit(dbx, {
+    organizationId: ctx.organizationId,
+    userId: ctx.userId,
+    action: "pdf_studio.effacer",
+    entityType: "pdf_studio",
+    after: { produits, deposes },
+  });
+  return { effaces: produits + deposes };
 }

@@ -2,6 +2,8 @@
 
 **20/12/2026 (v0.686)** : site vitrine plus rapide sans rien changer à l'écran : feuille de style du site seule (196 → 70 Ko), menu sans le catalogue, moins de recalculs (accueil téléphone 88 → 93 en mesure alternée).
 
+**20/12/2026 (v0.685)** : inscription confirmée par e-mail : un nouveau restaurant ouvre le lien reçu (avec son mot de passe) avant d'utiliser ALTAIR.
+
 **20/12/2026 (v0.676)** : Commander ultra-rapide : la liste réagit 2 à 4 fois plus vite au doigt sur un téléphone lent, « Tout afficher » ne fige plus l'écran, catalogue préparé plus vite par le serveur.
 
 **20/12/2026 (v0.672-0.674)** : préparation à un rachat, lots C, D, E : nom de marque changeable en une commande, déménagement hors du serveur de Klencio préparé, garde-fous du dépôt public.
