@@ -176,6 +176,7 @@ export function classifyColumn(table: string, column: string, dataType?: string)
 
 /** Colonnes numériques au nom « argent » qui n'en sont pas (pourcentages, heures, jours, coût d'API en dollars). */
 export const NOT_EUROS = [
+  "purchase_control_settings.price_tolerance_pct",
   "suppliers.delivery_fee_percent",
   "planning_weeks.hours_budget",
   "ai_messages.cost_usd",

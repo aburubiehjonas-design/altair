@@ -20,6 +20,8 @@ const rowOf = (r: typeof schema.purchaseControlSettings.$inferSelect | undefined
         riseThresholdPct: r.riseThresholdPct,
         riseWindowDays: r.riseWindowDays,
         receptionTolerancePct: r.receptionTolerancePct,
+        priceTolerancePct: r.priceTolerancePct,
+        requireCustomerRef: r.requireCustomerRef,
       }
     : null;
 
@@ -98,6 +100,12 @@ export const purchaseControlSchema = z.object({
     .transform((v) => (v === null ? null : Number.parseInt(v, 10)))
     .refine((v) => v === null || (v >= 7 && v <= 365), "Fenêtre : entre 7 et 365 jours"),
   receptionTolerancePct: pctField("Tolérance de réception", 50, true),
+  priceTolerancePct: pctField("Tolérance d'écart de prix", 20, true),
+  /** Case à cocher : « oui » bloque, « non » n'avertit que, vide = hériter. */
+  requireCustomerRef: z
+    .union([z.string(), z.boolean(), z.null()])
+    .optional()
+    .transform((v) => (v === true || v === "oui" ? true : v === false || v === "non" ? false : null)),
 });
 export type PurchaseControlInput = z.input<typeof purchaseControlSchema>;
 
@@ -120,6 +128,8 @@ export async function savePurchaseControl(ctx: AccessContext, input: PurchaseCon
       riseThresholdPct: data.riseThresholdPct,
       riseWindowDays: data.riseWindowDays,
       receptionTolerancePct: data.receptionTolerancePct,
+      priceTolerancePct: data.priceTolerancePct,
+      requireCustomerRef: data.requireCustomerRef,
       updatedBy: ctx.userId,
       updatedAt: new Date(),
     };

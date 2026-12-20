@@ -4,7 +4,8 @@
 
 - [x] Audit complet des bugs du 20/12 (v0.677) : 3 568 pages, 1 214 envois de formulaires, 7 485 adresses piégées, cloisonnement gérant ; refus en erreur 500, dates UTC, dates impossibles, montants mal saisis corrigés ; robots dans `scripts/audit-bugs/` (restes K-686).
 - [x] v0.675 Achats, audit extrême du 20/12 lot 1 : avoirs partiels, avoir reçu noté par le restaurant, doublons d'avoir, numéro client figé sur le bon (attend la validation de Jonas).
-- [ ] Achats, audit extrême lots 2-3 : seuils de tolérance des écarts de prix, avoirs lus dans Pennylane, historique des prix (motif, type de prix, validateur), réception hors ligne (attendent le choix de Jonas).
+- [x] v0.678 Achats, audit extrême du 20/12 lot 2 « Prix justes » : tolérance d'écart de prix, envoi bloqué sans numéro client (option), nature et motif des prix, doublons de facture ; supprimer un produit (archivé, historique gardé) et unité sachet (demandes de Jonas du 20/12).
+- [ ] Achats, audit extrême lot 3 « Pennylane et terrain » : avoirs lus dans Pennylane, un avoir réparti sur plusieurs demandes, réception hors réseau.
 
 - [x] Audit de rachat du 20/12, lots C, D, E (v0.672-0.674) : marque en un seul fichier + `pnpm marque:renommer`, déménagement hors de Klencio préparé (`deploy/demenagement.sh`, procédure), garde-fous du dépôt public (restes K-683). À décider par Jonas : nom, serveur à acheter, réglage e-mail privé GitHub, adresse de contact éditeur.
 - [x] Audit cyber extrême du 20/12 (v0.671) : 0 fuite entre restaurants sur ~89 000 requêtes d'attaque locales ; fichiers piégés (images, PDF, Excel, Word, OCR) bornés, GCM strict, mesures plafonnées, image Docker mise à jour chaque semaine, aucun privilège noyau (restes K-683).
