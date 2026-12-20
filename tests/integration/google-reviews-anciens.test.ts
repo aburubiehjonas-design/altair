@@ -25,6 +25,7 @@ import {
   oldReviewsState,
   publishDueReplies,
   replyToOldReviews,
+  REVIEW_GONE,
   saveAutopublish,
 } from "@/lib/services/marketing/review-autopublish";
 import { makeTenant, resetTestDatabase } from "./helpers";
@@ -387,5 +388,41 @@ describe("répondre à tous les anciens avis", () => {
     await expect(correctPublishedReplies(A.ctx, est1, new Date("2026-12-14T09:00:00Z"))).rejects.toThrow(
       /Aucune réponse/,
     );
+  });
+
+  it("v0.654.3 : avis supprimé chez Google (404 alors que la fiche répond) : la réponse sort de la liste à corriger", async () => {
+    const gid = add(5, new Date("2026-05-20T10:00:00Z"), "Zoé Partie", "Bonjour @[Prénom], merci !");
+    store.find((r) => r.reviewId === gid)!.updateTime = "2026-12-14T09:50:00Z";
+    const t = new Date("2026-12-14T10:00:00Z");
+    await syncGoogleReviews(A.ctx, est1, t, db, fake);
+    const [v] = await db
+      .select({ id: schema.reviews.id })
+      .from(schema.reviews)
+      .where(eq(schema.reviews.externalId, gid));
+    // Situation de production avant la v0.654.3 : correction arrêtée sur l'ancien message du 404.
+    expect(await correctPublishedReplies(A.ctx, est1, t)).toMatchObject({ scheduled: 1 });
+    await db
+      .update(P)
+      .set({
+        status: "failed",
+        lastError: "Établissement introuvable chez Google ou fiche non vérifiée.",
+        nextAttemptAt: null,
+      })
+      .where(eq(P.reviewId, v!.id));
+    const mine = () => brokenPublishedReplies(A.ctx, est1).then((l) => l.find((b) => b.reviewId === v!.id));
+    // L'ancien 404 redevient « à envoyer » : un appui de plus fait le tri.
+    expect(await mine()).toMatchObject({ stuck: null, pending: false });
+    expect(await correctPublishedReplies(A.ctx, est1, t)).toMatchObject({ scheduled: 1 });
+    // L'avis a été supprimé chez Google entre-temps.
+    store.splice(
+      store.findIndex((r) => r.reviewId === gid),
+      1,
+    );
+    for (let i = 0; i < 4; i++)
+      await publishDueReplies(A.ctx.organizationId, new Date(t.getTime() + i * 60_000), db, fake);
+    const [pub] = await db.select().from(P).where(eq(P.reviewId, v!.id));
+    expect(pub).toMatchObject({ status: "skipped", lastError: REVIEW_GONE, nextAttemptAt: null });
+    expect(puts.some((x) => x.name === gid)).toBe(false);
+    expect(await mine()).toBeUndefined();
   });
 });
