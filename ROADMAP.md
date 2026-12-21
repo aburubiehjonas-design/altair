@@ -1,6 +1,6 @@
 # Feuille de route
 
-**21/12/2026 (v0.715)** : Achats 100/100 : un panier n'est jamais envoyé deux fois au fournisseur, pages réservées sans données envoyées, Théorique / réel et Prix depuis Pennylane allégés pour 900 produits, plus de page d'erreur pour un gérant, accessibilité sans défaut.
+**21/12/2026 (v0.740)** : Achats 100/100 : un panier n'est jamais envoyé deux fois au fournisseur, pages réservées sans données envoyées, Théorique / réel et Prix depuis Pennylane allégés pour 900 produits, plus de page d'erreur pour un gérant, accessibilité sans défaut.
 
 **21/12/2026 (v0.737)** : Marketing 100/100, lot 2 : Référencement 4 fois plus court sur téléphone (fiche publique et annuaires repliés), réservations lisibles avec le numéro du client qui s'appelle d'un toucher.
 
