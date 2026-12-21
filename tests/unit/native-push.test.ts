@@ -69,7 +69,7 @@ describe("notifications des applications des stores (v0.414)", () => {
     process.env.ALTAIR_APNS_KEY_ID = "court";
     expect(nativePushReady().ios).toBe(false);
     process.env = env;
-    // Lot 4 des applis (v0.780) : clé collée telle quelle, ou seulement son milieu (base64 sans les lignes BEGIN/END).
+    // Lot 4 des applis (v0.781) : clé collée telle quelle, ou seulement son milieu (base64 sans les lignes BEGIN/END).
     const middle = ec
       .split("\n")
       .filter((l) => l && !l.startsWith("-----"))

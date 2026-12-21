@@ -73,7 +73,7 @@ function fcmAccount(): ServiceAccount | null {
   }
 }
 /**
- * Clé .p8 d'Apple lue sous les formes rencontrées dans un secret (lot 4 des applis, v0.780) : fichier .p8 en base64 (forme
+ * Clé .p8 d'Apple lue sous les formes rencontrées dans un secret (lot 4 des applis, v0.781) : fichier .p8 en base64 (forme
  * prévue), fichier .p8 collé tel quel, ou seulement les lignes du milieu du fichier (déjà du base64 : décodées, elles ne
  * contiennent pas « PRIVATE KEY », et le serveur répondait « clé absente » alors que le secret était bien posé). Retenue
  * seulement si c'est une vraie clé privée de courbe elliptique (celle d'Apple).
