@@ -67,7 +67,9 @@ export default async function EmployerPage({
             </Select>
           </div>
           <SubmitOnChange />
-          <button className={buttonClass("secondary", "sm") + " h-9"}>Afficher</button>
+          <button data-soc-fallback className={buttonClass("secondary", "sm") + " h-9"}>
+            Afficher
+          </button>
         </form>
       )}
       <Card className="max-w-3xl">

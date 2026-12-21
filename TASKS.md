@@ -2,6 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
+- [x] 6 tours d'audit vitesse du 21/12 soir (v0.783) : pages lourdes, préchargements du menu, décalages, habitudes de Commander ; restes dans K-710.
 - [x] Tables vides des modules retirés enlevées de la base (v0.780, migration 0293 seule, accord de Jonas) : 13 tables, une table non vide reste (K-775).
 - [x] Audit base de données, code, vitesse et serveur (v0.779) : vitesse de la base dans Admin › Santé, journaux du serveur bornés, outils de charge réparés, code mort retiré. Reste : retrait des 17 tables des modules retirés (accord de Jonas, K-775).
 - [x] Achats, 4 tours d'audit avec corrections (v0.778) : ratio matière juste avec un inventaire incomplet, avoir trop grand confirmé, brouillon de commande allégé, finitions téléphone (K-760).

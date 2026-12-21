@@ -490,6 +490,14 @@ a[data-hors-appli="texte"] { pointer-events: none; color: inherit; text-decorati
 
 /* Fil d'Ariane masqué dès le rendu serveur sur une page qui figure dans ses propres sous-pages (PERF-19, v0.642). */
 main:has([data-subnav-here]) [data-breadcrumbs] { display: none; }
+/* Audit vitesse du 21/12 : au téléphone, « ‹ page parente » masqué dès le rendu serveur quand le choix de page la montre déjà. */
+@media (max-width: 1023.98px) {
+  main:has([data-subnav-active]) [data-crumb-phone]:not([data-keep]) { display: none; }
+}
+/* Bouton « Appliquer » des filtres qui s'appliquent seuls (SubmitOnChange) : seulement sans JavaScript. */
+@media (scripting: enabled) {
+  [data-soc-fallback] { display: none; }
+}
 
 /*
  * Refonte du 20/12/2026 — titres de groupe en minuscules : les petits libellés en CAPITALES espacées (« MES MODULES »,

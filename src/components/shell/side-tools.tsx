@@ -42,6 +42,7 @@ export function SideTools({
       )}
       {platformAdmin && (
         <Link
+          prefetch={false}
           href="/plateforme"
           aria-current={on("/plateforme") ? "page" : undefined}
           title="Administration ALTAIR"

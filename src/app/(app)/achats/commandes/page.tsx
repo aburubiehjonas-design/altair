@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ChevronRight, Clock, Mail, Plus, Search } from "lucide-react";
+import { Plus, Search } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { COST_CENTER_LABELS, isCostCenter } from "@/lib/purchasing/cost-centers";
@@ -8,13 +8,12 @@ import { ORDER_STATUS_LABELS, listOrders, orderCounts, type OrderStatus } from "
 import { listOrderTemplates } from "@/lib/services/purchasing/order-templates";
 import { suppliersWithLogo } from "@/lib/services/purchasing/supplier-directory";
 import { Money, formatEUR } from "@/lib/finance";
-import { SupplierAvatar } from "@/components/purchasing/supplier-avatar";
 import { StatusTabs } from "@/components/purchasing/status-tabs";
-import { Badge, EmptyState, PageHeader, Select, buttonClass } from "@/components/ui/primitives";
+import { EmptyState, PageHeader, Select, buttonClass } from "@/components/ui/primitives";
 import { orderMailStates } from "@/lib/services/purchasing/order-mail";
 import { ORDER_MAIL_LABELS, ORDER_MAIL_TONES, needsTransmission } from "@/lib/purchasing/order-mail-state";
-import { cn } from "@/components/ui/cn";
 import { loadScope } from "../../scope-data";
+import { OrderHistory } from "./order-history";
 
 export const metadata: Metadata = { title: "Commandes" };
 const tone: Record<OrderStatus, "neutral" | "warning" | "info" | "success" | "danger"> = {
@@ -186,103 +185,67 @@ export default async function OrdersPage({
         />
       ) : (
         <div className="space-y-6" data-order-history>
-          {[...groups].map(([d, list]) => (
-            <section key={d} aria-label={heading(d, today)} data-order-day={d}>
-              <h2 className="mb-2 text-sm font-semibold text-muted">{heading(d, today)}</h2>
-              <ul className="overflow-hidden rounded-2xl border border-border bg-surface shadow-xs">
-                {list.map(({ order: o, supplierName, establishmentName, late, invoiceId, lineCount }) => {
-                  const st = o.status as OrderStatus;
-                  const mail = mails.get(o.id) ?? null;
-                  const transmit = st === "sent" && needsTransmission(mail) ? mail : null;
-                  return (
-                    <li key={o.id} className="border-b border-border last:border-0">
-                      <Link
-                        href={`/achats/commandes/${o.id}`}
-                        className="grid grid-cols-[auto_1fr_auto] items-center gap-3 px-4 py-3.5 hover:bg-surface-2 sm:grid-cols-[auto_1.6fr_1fr_auto_auto_auto] touch-manipulation"
-                        data-order-row={st}
-                      >
-                        <SupplierAvatar id={o.supplierId} name={supplierName} logo={logos.get(o.supplierId) ?? null} />
-                        <div className="min-w-0">
-                          <p className="truncate font-semibold">{supplierName}</p>
-                          <p className="truncate text-xs text-muted">
-                            {[
-                              o.number ?? (o.approvalRequestedAt ? "À valider" : "Brouillon"),
-                              isCostCenter(o.costCenter) ? COST_CENTER_LABELS[o.costCenter] : null,
-                              `${lineCount} référence${lineCount > 1 ? "s" : ""}`,
-                              scope.establishments.length > 1 ? establishmentName : null,
-                            ]
-                              .filter(Boolean)
-                              .join(" · ")}
-                            {transmit && (
-                              <span className="font-semibold text-warning sm:hidden" data-order-transmit>
-                                {" "}
-                                · {ORDER_MAIL_LABELS[transmit.kind]}
-                              </span>
-                            )}
-                            {mail?.kind === "parti" && (
-                              <Mail className="ml-1 inline h-3 w-3" aria-label={`envoyée par e-mail à ${mail.to}`} />
-                            )}
-                          </p>
-                        </div>
-                        <div className="hidden sm:block">
-                          {st === "received" ? (
-                            <span className="text-sm">Livrée le {short(String(o.receivedDate))}</span>
-                          ) : st === "cancelled" ? (
-                            <span className="text-sm text-muted">—</span>
-                          ) : (
-                            <span
-                              className={cn(
-                                "inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium",
-                                late ? "bg-danger/10 text-danger" : "bg-success/10 text-success",
-                              )}
-                            >
-                              <Clock className="h-3.5 w-3.5" aria-hidden />
-                              {late ? "En retard, prévue le" : "Prévue le"} {short(o.expectedDate)}
-                            </span>
-                          )}
-                        </div>
-                        <div className="hidden sm:block">
-                          <Badge
-                            tone={
-                              transmit
-                                ? ORDER_MAIL_TONES[transmit.kind]
-                                : late || (st === "draft" && o.approvalRequestedAt)
-                                  ? late
-                                    ? "danger"
-                                    : "warning"
-                                  : tone[st]
-                            }
-                          >
-                            {transmit
-                              ? ORDER_MAIL_LABELS[transmit.kind]
-                              : late
-                                ? "En retard"
-                                : st === "draft" && o.approvalRequestedAt
-                                  ? "À valider"
-                                  : STATUS_LABEL[st]}
-                          </Badge>
-                          {st === "received" && !invoiceId && (
-                            <p className="mt-0.5 text-xs text-warning">facture à saisir</p>
-                          )}
-                        </div>
-                        <div className="text-right">
-                          <p className="num font-semibold">
-                            {/* Bon vide (ouvert sans produit) : « Vide » plutôt qu'un 0,00 € qui ressemble à un montant (ACH100-04). */}
-                            {lineCount === 0 && st === "draft"
-                              ? "Vide"
-                              : formatEUR(Money.of(st === "received" && o.receivedHt ? o.receivedHt : o.totalHt))}
-                          </p>
-                          <p className="text-xs text-muted sm:hidden">{late ? "En retard" : STATUS_LABEL[st]}</p>
-                          <p className="hidden text-xs text-muted sm:block">HT</p>
-                        </div>
-                        <ChevronRight className="hidden h-4 w-4 text-muted sm:block" aria-hidden />
-                      </Link>
-                    </li>
-                  );
-                })}
-              </ul>
-            </section>
-          ))}
+          <OrderHistory
+            groups={[...groups].map(([d, list]) => ({
+              day: d,
+              label: heading(d, today),
+              rows: list.map(({ order: o, supplierName, establishmentName, late, invoiceId, lineCount }) => {
+                const st = o.status as OrderStatus;
+                const mail = mails.get(o.id) ?? null;
+                const transmit = st === "sent" && needsTransmission(mail) ? mail : null;
+                return {
+                  id: o.id,
+                  status: st,
+                  supplierId: o.supplierId,
+                  supplierName,
+                  logo: logos.get(o.supplierId) ?? null,
+                  sub: [
+                    o.number ?? (o.approvalRequestedAt ? "À valider" : "Brouillon"),
+                    isCostCenter(o.costCenter) ? COST_CENTER_LABELS[o.costCenter] : null,
+                    `${lineCount} référence${lineCount > 1 ? "s" : ""}`,
+                    scope.establishments.length > 1 ? establishmentName : null,
+                  ]
+                    .filter(Boolean)
+                    .join(" · "),
+                  transmit: transmit ? ORDER_MAIL_LABELS[transmit.kind] : null,
+                  mailTo: mail?.kind === "parti" ? mail.to : null,
+                  when:
+                    st === "received"
+                      ? { kind: "received" as const, text: `Livrée le ${short(String(o.receivedDate))}`, late: false }
+                      : st === "cancelled"
+                        ? { kind: "cancelled" as const, text: "", late: false }
+                        : {
+                            kind: "planned" as const,
+                            text: `${late ? "En retard, prévue le" : "Prévue le"} ${short(o.expectedDate)}`,
+                            late,
+                          },
+                  badge: {
+                    tone: transmit
+                      ? ORDER_MAIL_TONES[transmit.kind]
+                      : late || (st === "draft" && o.approvalRequestedAt)
+                        ? late
+                          ? ("danger" as const)
+                          : ("warning" as const)
+                        : tone[st],
+                    label: transmit
+                      ? ORDER_MAIL_LABELS[transmit.kind]
+                      : late
+                        ? "En retard"
+                        : st === "draft" && o.approvalRequestedAt
+                          ? "À valider"
+                          : STATUS_LABEL[st],
+                  },
+                  invoiceMissing: st === "received" && !invoiceId,
+                  // Bon vide (ouvert sans produit) : « Vide » plutôt qu'un 0,00 € qui ressemble à un montant (ACH100-04).
+                  amount:
+                    lineCount === 0 && st === "draft"
+                      ? "Vide"
+                      : formatEUR(Money.of(st === "received" && o.receivedHt ? o.receivedHt : o.totalHt)),
+                  phoneStatus: late ? "En retard" : STATUS_LABEL[st],
+                };
+              }),
+            }))}
+          />
           {truncated && (
             <p className="text-center">
               <Link

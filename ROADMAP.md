@@ -1,5 +1,6 @@
 # Feuille de route
 
+**21/12/2026 (v0.783)** : 6 tours d'audit vitesse avec correction : pages lourdes allégées (contrôle, réceptions, commandes, présence), menu sans préchargement, décalages d'affichage 55 → 9 pages, habitudes de Commander en SQL (K-710).
 **21/12/2026 (v0.780)** : base allégée de 13 tables vides des modules retirés, sans effacer aucune donnée (K-775).
 
 **21/12/2026 (v0.779)** : audit base de données, code, vitesse et serveur : vitesse de la base visible dans Admin › Base de données › Santé, journaux du serveur bornés, outils du test de charge réparés, code mort retiré ; 17 tables des modules retirés à supprimer avec l'accord de Jonas (K-775).

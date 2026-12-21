@@ -89,6 +89,7 @@ export default async function PayrollPage({
             </div>
             <SubmitOnChange />
             <button
+              data-soc-fallback
               type="submit"
               className="h-10 rounded-btn border border-border px-4 text-sm bg-surface font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2"
             >

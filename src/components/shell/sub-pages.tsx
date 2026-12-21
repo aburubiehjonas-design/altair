@@ -125,6 +125,7 @@ export function SubPagesList({
           return (
             <li key={i.href}>
               <Link
+                prefetch={false}
                 href={i.href}
                 aria-current={active && !all[depth + 1] ? "page" : active ? "true" : undefined}
                 className={subRow(active)}

@@ -145,6 +145,7 @@ export default async function RhPayrollPage({
           </div>
           <SubmitOnChange />
           <button
+            data-soc-fallback
             type="submit"
             className="h-10 rounded-btn border border-border bg-surface px-3 text-sm font-semibold shadow-xs hover:bg-surface-2"
           >

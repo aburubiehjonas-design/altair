@@ -13,6 +13,7 @@ import {
   useContext,
   useEffect,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
   useTransition,
@@ -28,6 +29,7 @@ import type { ReplacementSuggestion } from "@/lib/team/replacement";
 import { pageZoom } from "@/lib/web/page-zoom";
 import { ABSENCE_KINDS, ABSENCE_PARTS, FREQUENT_ABSENCE_KINDS, SHIFT_TAGS, parseTypedHours } from "@/lib/team/planning";
 import type { ShiftState } from "@/lib/services/team/planning";
+import { type PackedShiftState, unpackShiftStates } from "@/lib/team/shift-state-pack";
 import {
   dropTemplateDnd,
   moveAbsenceDnd,
@@ -113,14 +115,15 @@ export function PlanningGrid({
   employees: Person[];
   days: Day[];
   publishLabel: string | null;
-  /** État des shifts de la semaine (gestionnaires seulement), pour « Annuler ». */
-  undoState?: ShiftState[];
+  /** État des shifts de la semaine (gestionnaires seulement), pour « Annuler », en forme compacte (shift-state-pack). */
+  undoState?: PackedShiftState[];
   children: ReactNode;
 }) {
   const [creating, setCreating] = useState<CellInfo | null>(null);
   const [copied, setCopied] = useState<string | null>(null);
   const [typing, setTyping] = useState<string | null>(null);
-  const history = useHistory(establishmentId, undoState, canManage);
+  const undoFull = useMemo(() => unpackShiftStates(establishmentId, undoState), [establishmentId, undoState]);
+  const history = useHistory(establishmentId, undoFull, canManage);
   const [selecting, setSel] = useState(false);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const toggle = (id: string) =>

@@ -1,0 +1,107 @@
+"use client";
+/**
+ * Historique des commandes groupé par jour (audit vitesse du 21/12). Même rendu qu'avant, mais la page n'envoie que les
+ * données de chaque ligne (déjà mises en forme côté serveur) et le HTML ne contient que les 25 premières lignes ;
+ * les autres arrivent juste après l'ouverture (useStaged).
+ */
+import Link from "next/link";
+import { ChevronRight, Clock, Mail } from "lucide-react";
+import { SupplierAvatar } from "@/components/purchasing/supplier-avatar";
+import { Badge } from "@/components/ui/primitives";
+import { cn } from "@/components/ui/cn";
+import { useStaged } from "@/components/ui/use-staged";
+
+type Tone = "neutral" | "warning" | "info" | "success" | "danger";
+
+export interface OrderRowView {
+  id: string;
+  status: string;
+  supplierId: string;
+  supplierName: string;
+  logo: number | null;
+  sub: string;
+  /** « À transmettre » / « E-mail non parti » (téléphone), sinon null. */
+  transmit: string | null;
+  mailTo: string | null;
+  when: { kind: "received" | "cancelled" | "planned"; text: string; late: boolean };
+  badge: { tone: Tone; label: string };
+  invoiceMissing: boolean;
+  amount: string;
+  phoneStatus: string;
+}
+
+export function OrderHistory({ groups }: { groups: { day: string; label: string; rows: OrderRowView[] }[] }) {
+  const total = groups.reduce((a, g) => a + g.rows.length, 0);
+  const n = useStaged(total, 25, 100);
+  let left = n;
+  const shown: typeof groups = [];
+  for (const g of groups) {
+    if (left <= 0) break;
+    shown.push(g.rows.length <= left ? g : { ...g, rows: g.rows.slice(0, left) });
+    left -= g.rows.length;
+  }
+  return (
+    <>
+      {shown.map((g) => (
+        <section key={g.day} aria-label={g.label} data-order-day={g.day}>
+          <h2 className="mb-2 text-sm font-semibold text-muted">{g.label}</h2>
+          <ul className="overflow-hidden rounded-2xl border border-border bg-surface shadow-xs">
+            {g.rows.map((r) => (
+              <li key={r.id} className="border-b border-border last:border-0">
+                <Link
+                  href={`/achats/commandes/${r.id}`}
+                  className="grid grid-cols-[auto_1fr_auto] items-center gap-3 px-4 py-3.5 hover:bg-surface-2 sm:grid-cols-[auto_1.6fr_1fr_auto_auto_auto] touch-manipulation"
+                  data-order-row={r.status}
+                >
+                  <SupplierAvatar id={r.supplierId} name={r.supplierName} logo={r.logo} />
+                  <div className="min-w-0">
+                    <p className="truncate font-semibold">{r.supplierName}</p>
+                    <p className="truncate text-xs text-muted">
+                      {r.sub}
+                      {r.transmit && (
+                        <span className="font-semibold text-warning sm:hidden" data-order-transmit>
+                          {" "}
+                          · {r.transmit}
+                        </span>
+                      )}
+                      {r.mailTo !== null && (
+                        <Mail className="ml-1 inline h-3 w-3" aria-label={`envoyée par e-mail à ${r.mailTo}`} />
+                      )}
+                    </p>
+                  </div>
+                  <div className="hidden sm:block">
+                    {r.when.kind === "received" ? (
+                      <span className="text-sm">{r.when.text}</span>
+                    ) : r.when.kind === "cancelled" ? (
+                      <span className="text-sm text-muted">—</span>
+                    ) : (
+                      <span
+                        className={cn(
+                          "inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium",
+                          r.when.late ? "bg-danger/10 text-danger" : "bg-success/10 text-success",
+                        )}
+                      >
+                        <Clock className="h-3.5 w-3.5" aria-hidden />
+                        {r.when.text}
+                      </span>
+                    )}
+                  </div>
+                  <div className="hidden sm:block">
+                    <Badge tone={r.badge.tone}>{r.badge.label}</Badge>
+                    {r.invoiceMissing && <p className="mt-0.5 text-xs text-warning">facture à saisir</p>}
+                  </div>
+                  <div className="text-right">
+                    <p className="num font-semibold">{r.amount}</p>
+                    <p className="text-xs text-muted sm:hidden">{r.phoneStatus}</p>
+                    <p className="hidden text-xs text-muted sm:block">HT</p>
+                  </div>
+                  <ChevronRight className="hidden h-4 w-4 text-muted sm:block" aria-hidden />
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ))}
+    </>
+  );
+}

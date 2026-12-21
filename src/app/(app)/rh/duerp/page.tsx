@@ -162,7 +162,9 @@ export default async function DuerpPage({
                 </Select>
               </div>
               <SubmitOnChange />
-              <button className={buttonClass("secondary", "sm") + " h-9"}>Afficher</button>
+              <button data-soc-fallback className={buttonClass("secondary", "sm") + " h-9"}>
+                Afficher
+              </button>
             </form>
           ) : undefined
         }
