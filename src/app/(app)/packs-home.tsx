@@ -245,7 +245,12 @@ export function PacksHome({
             </Link>
           ))}
       </div>
-      <div className="mt-2.5 grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-5" data-packs-home>
+      {/* Audit design D-17 (v0.740) : à partir de la tablette, les modules se partagent toute la largeur sur une ligne
+          (3, 4 ou 5 tuiles), sans case vide au bout. */}
+      <div
+        className="mt-2.5 grid grid-cols-2 gap-2.5 sm:grid-cols-3 md:grid-cols-[repeat(auto-fit,minmax(9rem,1fr))]"
+        data-packs-home
+      >
         {mine.map((p) => {
           const I = PACK_ICON[p.code];
           // Restaurants (v0.235) : sans les écrans réservés à l'administration ALTAIR (tableau de bord Achats, stock, factures).
@@ -262,7 +267,7 @@ export function PacksHome({
               >
                 <I className="h-4 w-4" />
               </span>
-              <span className="min-w-0 flex-1 truncate">{p.label}</span>
+              <span className="line-clamp-2 min-w-0 flex-1 leading-snug">{p.label}</span>
               {n > 0 && (
                 <span className="num text-xs font-medium text-muted" aria-label={plural(n, "tâche")}>
                   {n}

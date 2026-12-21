@@ -61,7 +61,8 @@ export default async function RhWatchPage({
       watchCount={items.length}
       description="Tout ce qui demande une action, calculé seul depuis les fiches, contrats et planning."
     >
-      <div className="mb-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      {/* Audit design D-13 (v0.740) : 2 chiffres par ligne au téléphone au lieu d'un grand cadre par nombre. */}
+      <div className="mb-5 grid grid-cols-2 gap-3 xl:grid-cols-4">
         {kpi(String(kpis.inContract), "salariés en contrat", "contrat")}
         {kpi(`+${kpis.entries} / −${kpis.exits}`, `entrées / sorties en ${month}`, "mouvements")}
         {kpi(kpis.absenteeism ?? "Donnée manquante", "absentéisme du mois (AM, AT)", "absenteisme")}

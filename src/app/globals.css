@@ -540,3 +540,11 @@ main:has([data-subnav-here]) [data-breadcrumbs] { display: none; }
 [data-role-scope]:has(option[value="viewer"]:checked) [data-role-summary-for="viewer"],
 [data-role-scope]:has(option[value="staff"]:checked) [data-role-summary-for="staff"],
 [data-role-scope]:has(option[value="cuisine"]:checked) [data-role-summary-for="cuisine"] { display: block; }
+
+/* Audit design D-06 (v0.740) : longues listes au téléphone, 20 lignes puis « Afficher les N suivantes » (PhoneMore). */
+@media (max-width: 639.98px) {
+  [data-phone-more="closed"] ul > li:nth-child(n + 21),
+  [data-phone-more="closed"] tbody > tr:nth-child(n + 21) {
+    display: none;
+  }
+}
