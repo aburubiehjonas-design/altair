@@ -1,5 +1,7 @@
 # Feuille de route
 
+**21/12/2026 (v0.760)** : second nettoyage des modules retirés (moteur interne, ~28 400 lignes, assistant IA, plan de salle, devis, simulations de rachat…), aucune table supprimée, pas de migration (K-734).
+
 **21/12/2026 (v0.757)** : audit 100/100 HACCP, Finance et pages communes, lot 4 : la recherche trouve les pages du menu, les factures d'achat, les équipements HACCP et les lots ; « Mes modules » montre vos modules et leurs pages.
 **21/12/2026 (v0.756)** : Marketing 100/100, lot 3 : Réglages › Connexions à jour pour Google et Meta (appels réels constatés), anciens identifiants WhatsApp effacés (migration 0288).
 
