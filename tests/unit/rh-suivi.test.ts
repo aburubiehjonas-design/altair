@@ -159,3 +159,30 @@ describe("absentéisme", () => {
     expect(absenteeismRate(3, 0)).toBeNull();
   });
 });
+
+describe("audit RH 21/12 · visite médicale (RH-01)", () => {
+  const opts = { sensitive: true, yearEndBank: false };
+  it("sans visite enregistrée : à convoquer pendant 3 mois, puis en retard (rouge) au lieu de disparaître", () => {
+    const e = (hiredOn: string) => emp({ hiredOn, medicalVisitDate: null, medicalVisitNextDue: null });
+    const early = watchItems([e("2026-11-01")], "2026-12-21", opts);
+    expect(early.find((i) => i.key === "visites")).toBeTruthy();
+    expect(early.find((i) => i.key === "visites-retard")).toBeUndefined();
+    const late = watchItems([e("2026-06-04")], "2026-12-21", opts);
+    expect(late.find((i) => i.key === "visites")).toBeUndefined();
+    expect(late.find((i) => i.key === "visites-retard")).toMatchObject({ severity: "rouge" });
+  });
+  it("prochaine visite dépassée : en retard ; visite faite : rien", () => {
+    const past = watchItems(
+      [emp({ medicalVisitDate: "2021-01-01", medicalVisitNextDue: "2026-12-01" })],
+      "2026-12-21",
+      opts,
+    );
+    expect(past.find((i) => i.key === "visites-retard")).toBeTruthy();
+    const ok = watchItems(
+      [emp({ hiredOn: "2020-01-01", medicalVisitDate: "2025-01-01", medicalVisitNextDue: null })],
+      "2026-12-21",
+      opts,
+    );
+    expect(ok.some((i) => i.key.startsWith("visites"))).toBe(false);
+  });
+});
