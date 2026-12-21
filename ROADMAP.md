@@ -1,6 +1,6 @@
 # Feuille de route
 
-**21/12/2026 (v0.733)** : audit sécurité complet (code, base, dépendances, historique, robots d'attaque en local) : mercuriales par e-mail acceptées seulement d'un expéditeur prouvé, secrets des comptes cachés au rôle de cloisonnement (K-644 fermé), en-tête interne retiré. Reste K-703.
+**21/12/2026 (v0.750)** : audit sécurité complet (code, base, dépendances, historique, robots d'attaque en local) : mercuriales par e-mail acceptées seulement d'un expéditeur prouvé, secrets des comptes cachés au rôle de cloisonnement (K-644 fermé), en-tête interne retiré. Reste K-703.
 
 **21/12/2026 (v0.731)** : audit rôles et réglages : plus d'escalade de droits par la gestion des membres, rôle Achats qui arrive sur Achats, rôles lisibles module par module (comparaison des rôles, Mes accès), gérant de groupe verrouillé.
 
