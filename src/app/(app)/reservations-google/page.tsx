@@ -10,6 +10,8 @@ import { getOnlineSettings } from "@/lib/services/reservations/online-booking";
 import { getGoogleButton } from "@/lib/services/marketing/google-booking-button";
 import { bookingClients, upcomingReservations, UPCOMING_DAYS } from "@/lib/services/reservations/reservations-google";
 import { sourceLabel, statusLabel } from "@/lib/reservations/rules";
+import { formatPhone } from "@/lib/contact";
+import { pluriel } from "@/lib/format/pluriel";
 import { ActionForm } from "@/components/ui/action-form";
 import { Alert, Badge, Card, EmptyState, Input, Label, PageHeader } from "@/components/ui/primitives";
 import { loadScope } from "../scope-data";
@@ -297,8 +299,8 @@ export default async function ReservationsGooglePage({
             {clients ? (
               <>
                 <p className="text-sm">
-                  <b className="num">{clients.total}</b> client(s) ont réservé, dont{" "}
-                  <b className="num">{clients.recent}</b> nouveau(x) ces 30 derniers jours.
+                  <b className="num">{pluriel(clients.total, "client")}</b> {clients.total >= 2 ? "ont" : "a"} réservé,
+                  dont <b className="num">{pluriel(clients.recent, "nouveau", "nouveaux")}</b> ces 30 derniers jours.
                 </p>
                 <p className="mt-1 text-xs text-muted">
                   Nom, téléphone, e-mail et historique sont gardés à chaque réservation. Les nouvelles ne partent
@@ -368,7 +370,7 @@ export default async function ReservationsGooglePage({
                       </span>
                       <span className="min-w-0 flex-1">
                         <span className="font-medium">{r.name}</span> · {r.covers} pers.
-                        {r.phone ? <span className="text-muted"> · {r.phone}</span> : null}
+                        {r.phone ? <span className="text-muted"> · {formatPhone(r.phone)}</span> : null}
                         {r.request && <span className="block text-xs text-muted">{r.request}</span>}
                       </span>
                       {r.source === "google" ? (

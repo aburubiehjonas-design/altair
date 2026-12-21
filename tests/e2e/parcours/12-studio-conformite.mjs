@@ -54,7 +54,12 @@ export default async function parcours({ step, shot, loginAs }) {
       assert.equal(await g.page.locator('input[name="autoEvents"], input[name="autoReviews"]').count(), 0);
       await g.page.goto(BASE + "/facebook/statistiques");
       await g.page.waitForURL(/\/reseaux-sociaux\/statistiques/);
-      await g.page.locator("[data-social-figures]").getByText("Donnée manquante").first().waitFor();
+      // Audit Marketing MKA-02 (v0.705) : sans publication ni chiffre lu, un seul encadré au lieu des tuiles vides.
+      await g.page
+        .locator("[data-social-empty]")
+        .or(g.page.locator("[data-social-figures]").getByText("Donnée manquante").first())
+        .first()
+        .waitFor();
       await g.ctx.close();
     },
   );

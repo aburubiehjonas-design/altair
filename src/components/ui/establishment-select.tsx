@@ -47,7 +47,7 @@ export function EstablishmentSelect({
       {/* Audit total v0.700 AX-07 (v0.702) : en-tête sur « Tous les restaurants » et page qui n'en montre qu'un : la phrase
           (affichée par globals.css seulement dans ce cas) dit lequel commande ici. */}
       <span className="one-at-a-time ml-2 hidden text-xs text-muted" data-one-at-a-time>
-        Un restaurant à la fois ici
+        Cette page montre un seul restaurant
       </span>
       <noscript>
         <button

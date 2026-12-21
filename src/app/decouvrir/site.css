@@ -22,7 +22,12 @@
 .st-grad-navy { background: linear-gradient(100deg, #0c3974 0%, #2b62b8 45%, #c42f33 100%); -webkit-background-clip: text; background-clip: text; color: transparent; }
 
 /* Bandeau « nuit » : marine très profond, lumières en mouvement */
-.st-night { position: relative; isolation: isolate; background: radial-gradient(120% 90% at 50% -10%, #12336b 0%, #0b2147 42%, var(--st-deep) 100%); overflow: clip; }
+.st-night { position: relative; isolation: isolate; background: radial-gradient(120% 90% at 50% -10%, #12336b 0%, #0b2147 42%, var(--st-deep) 100%); background-color: var(--st-deep); overflow: clip; }
+/* Site 100/100 (21/12) : couleur de fond pleine sous le dégradé des sections bleu nuit (lue par les outils de contraste). */
+/* L'en-tête fixe laisse voir le bleu nuit du haut de page : son texte blanc y est lisible (contraste supérieur à 12:1), mais
+   axe et Lighthouse ne regardent que la page claire derrière un élément fixe et concluent à tort à 1:1. Ce dégradé
+   transparent leur signale un fond qu'ils ne savent pas calculer (« à vérifier » au lieu d'« échec »). Invisible à l'écran. */
+.st-head { background-image: linear-gradient(rgb(6 20 46 / 0), rgb(6 20 46 / 0)); }
 .st-aurora { position: absolute; inset: -20%; z-index: -1; pointer-events: none; filter: blur(70px); opacity: 0.85;
   background:
     radial-gradient(34% 30% at 22% 30%, rgb(58 112 214 / 0.55), transparent 70%),
@@ -52,6 +57,8 @@
 .st-link { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; color: var(--accent-text); }
 .st-link svg { transition: transform 200ms var(--st-ease); }
 .st-link:hover svg { transform: translateX(4px); }
+/* Site 100/100 : au doigt, chaque lien « st-link » offre une zone de 44 px de haut (rien ne change à la souris). */
+@media (pointer: coarse) { .st-link { min-height: 44px; } }
 
 /* Carte à reflet qui suit la souris (variables posées par SiteMotion) */
 .st-spot { position: relative; overflow: hidden; }

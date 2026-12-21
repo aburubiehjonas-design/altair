@@ -41,6 +41,22 @@ const MONTHS_FR = [
   "décembre",
 ];
 export const monthLabel = (m: string) => MONTHS_FR[Number(m.slice(5, 7)) - 1] ?? m;
+const MONTHS_SHORT = [
+  "janv.",
+  "févr.",
+  "mars",
+  "avr.",
+  "mai",
+  "juin",
+  "juil.",
+  "août",
+  "sept.",
+  "oct.",
+  "nov.",
+  "déc.",
+];
+/** Mois abrégé à la française (« oct. », « déc. »), pour les colonnes étroites. */
+export const monthShort = (m: string) => MONTHS_SHORT[Number(m.slice(5, 7)) - 1] ?? m;
 
 /** Les `count` derniers mois jusqu'au mois de `today` (inclus), les mois sans avis à 0 (un vrai zéro : aucun avis lu ce mois-là). */
 export function lastMonths(today: string, rows: readonly MonthCount[], count = 6): MonthCount[] {

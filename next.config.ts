@@ -68,7 +68,7 @@ const nextConfig: NextConfig = {
         destination: "/decouvrir/solutions/logiciel-restaurant",
         permanent: true,
       },
-      // Modules masqués retirés du code (v0.732, demande du porteur du 21/12) : les anciennes adresses ouvrent l'accueil.
+      // Modules masqués retirés du code (v0.739, demande du porteur du 21/12) : les anciennes adresses ouvrent l'accueil.
       ...removedRedirects("/?masque=1"),
       ...["/decouvrir/comparateur", "/decouvrir/calculateur", "/decouvrir/alternatives"].flatMap((p) => [
         { source: p, destination: "/decouvrir", permanent: true },

@@ -146,6 +146,12 @@ export interface PayrollTracking {
   /** Heures de la période en minutes (v0.386) : planifiées, et réelles (validées ou pointées) jusqu'à aujourd'hui. */
   plannedMinutes: number;
   actualMinutes: number;
+  /**
+   * Productivité réelle (audit RH 21/12, RH-03) : CA HT et minutes réelles des seuls jours complets, qui ont des ventes,
+   * des heures réelles et aucune heure planifiée restée sans validation ni pointage. Sinon le CA de toute la période était
+   * divisé par quelques heures pointées (26 770 € par heure dans la démonstration).
+   */
+  productivityBase: { salesHt: string | null; minutes: number; days: number };
   draftMinutes: number;
   hasCoefficient: boolean;
   warnings: string[];
@@ -628,6 +634,16 @@ export function computePayrollTracking(input: PayrollTrackingInput): PayrollTrac
     daysOverThreshold: days.filter((d) => d.overThreshold).map((d) => d.date),
     plannedMinutes: P.minutes,
     actualMinutes: A.minutes,
+    productivityBase: (() => {
+      const full = days.filter(
+        (d) => d.salesHt !== null && d.actual !== null && d.actual.minutes > 0 && d.unconfirmedMinutes === 0,
+      );
+      return {
+        salesHt: full.length ? sumOf(full.map((d) => d.salesHt)) : null,
+        minutes: full.reduce((t, d) => t + d.actual!.minutes, 0),
+        days: full.length,
+      };
+    })(),
     draftMinutes,
     hasCoefficient,
     warnings,
