@@ -1,12 +1,4 @@
-/**
- * Actions préparées par ALTAIR Intelligence (v0.100, niveau 2) : textes produits par modèle, sans service d'IA,
- * à partir des chiffres calculés par ALTAIR. Une personne relit, corrige et valide ; rien ne part tout seul.
- */
-import { z } from "zod";
-import { D, Money, toDecimal, type DecimalInput } from "@/lib/finance";
 
-export type AiActionKind = "negotiation_email" | "price_change";
-export type AiActionStatus = "pending" | "sent" | "applied" | "done_manual" | "discarded";
 
 export type NegotiationReason = "hausse" | "offre";
 
@@ -73,29 +65,3 @@ export function negotiationEmail(i: NegotiationInput): { subject: string; text: 
       : `${i.itemName} : demande de proposition tarifaire`;
   return { subject: subject.slice(0, 200), text: lines.join("\n") };
 }
-
-export const validateActionSchema = z.object({
-  to: z.string().trim().toLowerCase().email("Adresse e-mail du fournisseur invalide").max(200),
-  subject: z.string().trim().min(3, "Objet trop court").max(200),
-  text: z.string().trim().min(20, "Texte trop court").max(8000),
-});
-export const discardActionSchema = z.object({
-  reason: z.string().trim().min(3, "Indiquez pourquoi l'action est écartée").max(500),
-});
-
-/**
- * Prix de vente TTC proposé à partir d'un prix moyen HT cible : HT × (1 + TVA), arrondi aux 10 centimes supérieurs
- * (convention d'affichage de carte retenue par ALTAIR, modifiable avant validation).
- */
-export function proposedPriceTtc(priceHt: DecimalInput, vatRate: DecimalInput): Money {
-  const ttc = toDecimal(priceHt, "prix HT").times(toDecimal(vatRate, "TVA").plus(1));
-  return Money.of(ttc.times(10).toDecimalPlaces(0, D.ROUND_CEIL).div(10));
-}
-
-export const priceChangeSchema = z.object({
-  priceTtc: z
-    .string()
-    .trim()
-    .transform((v) => v.replace(/[\s €]/g, "").replace(",", "."))
-    .refine((v) => /^\d{1,5}(\.\d{1,2})?$/.test(v) && !/^0+(\.0+)?$/.test(v), "Prix TTC invalide (ex. 18,50)"),
-});

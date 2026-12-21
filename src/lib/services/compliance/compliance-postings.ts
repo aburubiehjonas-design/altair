@@ -37,14 +37,13 @@ import { allergenLabel } from "@/lib/recipes/allergens";
 import { Money, formatEUR } from "@/lib/finance";
 import { soldMenuUnchecked } from "@/lib/services/purchasing/recipes";
 import { renderPosters, type PosterInput } from "@/lib/compliance/posting-pdf";
-import { myEmployee, sniffMime } from "@/lib/services/team/employee-space";
+import { myEmployee } from "@/lib/services/team/employee-space";
 import { ComplianceError } from "@/lib/services/compliance/compliance";
 import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { parisDate } from "@/lib/team/clock";
 
 const P = schema.postingRecords;
-export const MAX_POSTING_PHOTO = 5 * 1024 * 1024;
 
 function modelOrThrow(code: string): PostingModel {
   const m = postingByCode(code);
@@ -420,103 +419,6 @@ export async function markPostingsPosted(
     }
   });
   return targets.length;
-}
-
-async function loadRecord(ctx: AccessContext, establishmentId: string, code: string, dbx: DB) {
-  const m = modelOrThrow(code);
-  const est = await requireEstablishment(ctx, establishmentId, dbx);
-  const [r] = await dbx
-    .select({ id: P.id, values: P.values, photoMime: P.photoMime, validatedAt: P.validatedAt })
-    .from(P)
-    .where(and(eq(P.organizationId, ctx.organizationId), eq(P.establishmentId, est.id), eq(P.code, m.code)));
-  if (!r) throw new ComplianceError("Préparez d'abord l'affiche (champs et emplacement).");
-  return { m, est, r };
-}
-
-/** Photo justificative de l'installation (remplace la précédente). Retire la validation. */
-export async function setPostingPhoto(
-  ctx: AccessContext,
-  establishmentId: string,
-  code: string,
-  bytes: Uint8Array,
-  dbx: DB = defaultDb,
-) {
-  assertPermission(ctx, "compliance.manage");
-  const { m, r } = await loadRecord(ctx, establishmentId, code, dbx);
-  if (!bytes.length) throw new ComplianceError("Photo vide.");
-  if (bytes.length > MAX_POSTING_PHOTO) throw new ComplianceError("Photo trop lourde : 5 Mo au maximum.");
-  const mime = sniffMime(bytes);
-  if (!mime || mime === "application/pdf") throw new ComplianceError("Photo au format JPEG, PNG ou WebP seulement.");
-  await dbx.transaction(async (tx) => {
-    await tx
-      .update(P)
-      .set({
-        photo: Buffer.from(bytes),
-        photoMime: mime,
-        photoSize: bytes.length,
-        validatedAt: null,
-        validatedBy: null,
-        validatedByName: null,
-        updatedBy: ctx.userId,
-        updatedAt: new Date(),
-      })
-      .where(and(eq(P.id, r.id), eq(P.organizationId, ctx.organizationId)));
-    await writeAudit(tx, {
-      organizationId: ctx.organizationId,
-      userId: ctx.userId,
-      action: "posting.photo",
-      entityType: "posting_record",
-      entityId: r.id,
-      before: { hadPhoto: !!r.photoMime },
-      after: { code: m.code, mime, size: bytes.length },
-    });
-  });
-}
-
-export async function readPostingPhoto(ctx: AccessContext, establishmentId: string, code: string, dbx: DB = defaultDb) {
-  assertPermission(ctx, "compliance.view");
-  const m = modelOrThrow(code);
-  const est = await requireEstablishment(ctx, establishmentId, dbx);
-  const [r] = await dbx
-    .select({ photo: P.photo, mime: P.photoMime })
-    .from(P)
-    .where(and(eq(P.organizationId, ctx.organizationId), eq(P.establishmentId, est.id), eq(P.code, m.code)));
-  return r?.photo && r.mime ? { bytes: new Uint8Array(r.photo), mime: r.mime } : null;
-}
-
-/** Validation par le responsable : exige une photo de l'installation. */
-export async function validatePosting(
-  ctx: AccessContext,
-  establishmentId: string,
-  code: string,
-  authorName: string,
-  dbx: DB = defaultDb,
-) {
-  assertPermission(ctx, "compliance.manage");
-  const { m, r } = await loadRecord(ctx, establishmentId, code, dbx);
-  if (!r.photoMime) throw new ComplianceError("Ajoutez d'abord la photo de l'affiche installée.");
-  const current = (await listPostings(ctx, establishmentId, dbx)).postings.find((p) => p.model.code === m.code)!.values;
-  const missing = missingFields(m, current).map((f) => f.label);
-  if (missing.length) throw new ComplianceError(`Champs à compléter avant validation : ${missing.join(", ")}.`);
-  await dbx.transaction(async (tx) => {
-    await tx
-      .update(P)
-      .set({
-        validatedAt: new Date(),
-        validatedBy: ctx.userId,
-        validatedByName: (authorName || "Responsable").slice(0, 120),
-      })
-      .where(and(eq(P.id, r.id), eq(P.organizationId, ctx.organizationId)));
-    await writeAudit(tx, {
-      organizationId: ctx.organizationId,
-      userId: ctx.userId,
-      action: "posting.validate",
-      entityType: "posting_record",
-      entityId: r.id,
-      before: { validated: !!r.validatedAt },
-      after: { code: m.code, validated: true },
-    });
-  });
 }
 
 /** PDF d'une affiche, ou de toutes (« Télécharger tous mes affichages »), au format A4 ou A3. */

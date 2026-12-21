@@ -7,7 +7,7 @@
  * Arrêt d'urgence : tout s'arrête (signalements, brouillons, rapports programmés).
  * Droits : `automations.manage` (propriétaire, administrateur, direction).
  */
-import { and, desc, eq, gte, inArray, isNotNull, isNull, lte, ne, or, sql } from "drizzle-orm";
+import { and, eq, gte, inArray, isNotNull, isNull, lte, ne, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, canAccessEstablishment, hasPermission, type AccessContext } from "@/lib/auth/permissions";
@@ -36,7 +36,7 @@ import {
 } from "@/lib/automations/rules";
 import { computedSituations } from "@/lib/services/steering/automation-triggers";
 import { IMMEDIATE_WINDOW_DAYS, reviewAlertsEnabled, sourceLabel as reviewSourceLabel } from "@/lib/reputation/rules";
-import { countPendingDrafts, prepareDrafts, previewDrafts } from "@/lib/services/steering/automation-drafts";
+import { prepareDrafts } from "@/lib/services/steering/automation-drafts";
 import { listAlerts } from "@/lib/services/core/alerts";
 import { dueFollowUps } from "@/lib/services/marketing/commercial";
 import { loadAccessContext } from "@/lib/services/core/access";
@@ -56,9 +56,8 @@ import {
 import { isoWeekday } from "@/lib/ops/rules";
 import { parisHHMM } from "@/lib/team/clock";
 
-export { AutomationError } from "@/lib/automations/errors";
+;
 import { AutomationError } from "@/lib/automations/errors";
-const isUuid = (v: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
 const R = schema.automationRules;
 
 export const ruleSchema = z
@@ -170,17 +169,6 @@ async function checkInput(ctx: AccessContext, v: z.output<typeof ruleSchema>, db
   return ids;
 }
 
-async function load(ctx: AccessContext, id: string, dbx: DB) {
-  if (!isUuid(id)) throw new AutomationError("Règle introuvable.", { code: "introuvable" });
-  const [r] = await dbx
-    .select()
-    .from(R)
-    .where(and(eq(R.id, id), eq(R.organizationId, ctx.organizationId)));
-  if (!r) throw new AutomationError("Règle introuvable.", { code: "introuvable" });
-  if (r.establishmentId) await requireEstablishment(ctx, r.establishmentId, dbx);
-  return r;
-}
-
 export async function createRule(ctx: AccessContext, input: RuleInput, dbx: DB = defaultDb) {
   assertPermission(ctx, "automations.manage");
   const v = ruleSchema.parse(input);
@@ -199,67 +187,6 @@ export async function createRule(ctx: AccessContext, input: RuleInput, dbx: DB =
       after: r,
     });
     return r!;
-  });
-}
-
-export async function updateRule(ctx: AccessContext, id: string, input: RuleInput, dbx: DB = defaultDb) {
-  assertPermission(ctx, "automations.manage");
-  const before = await load(ctx, id, dbx);
-  const v = ruleSchema.parse(input);
-  const recipientIds = await checkInput(ctx, v, dbx);
-  return dbx.transaction(async (tx) => {
-    // Règle « préparer un brouillon » modifiée par une autre personne : elle en devient l'auteur et la règle tourne désormais
-    // avec SES droits (établissements compris). Sinon, une personne limitée à un établissement pourrait faire préparer des
-    // brouillons ailleurs en empruntant les droits plus larges du créateur (aucune élévation).
-    const owner = isDraftAction(v.action) && before.createdBy !== ctx.userId ? { createdBy: ctx.userId } : {};
-    const [r] = await tx
-      .update(R)
-      .set({ ...v, recipientIds, ...owner, updatedAt: new Date() })
-      .where(eq(R.id, id))
-      .returning();
-    await writeAudit(tx, {
-      organizationId: ctx.organizationId,
-      userId: ctx.userId,
-      action: "automation.update",
-      entityType: "automation_rule",
-      entityId: id,
-      before,
-      after: r,
-    });
-    return r!;
-  });
-}
-
-export async function setRuleEnabled(ctx: AccessContext, id: string, enabled: boolean, dbx: DB = defaultDb) {
-  assertPermission(ctx, "automations.manage");
-  const before = await load(ctx, id, dbx);
-  await dbx.transaction(async (tx) => {
-    await tx.update(R).set({ enabled, updatedAt: new Date() }).where(eq(R.id, id));
-    await writeAudit(tx, {
-      organizationId: ctx.organizationId,
-      userId: ctx.userId,
-      action: enabled ? "automation.enable" : "automation.disable",
-      entityType: "automation_rule",
-      entityId: id,
-      before: { enabled: before.enabled },
-      after: { enabled },
-    });
-  });
-}
-
-export async function deleteRule(ctx: AccessContext, id: string, dbx: DB = defaultDb) {
-  assertPermission(ctx, "automations.manage");
-  const before = await load(ctx, id, dbx);
-  await dbx.transaction(async (tx) => {
-    await tx.delete(R).where(eq(R.id, id));
-    await writeAudit(tx, {
-      organizationId: ctx.organizationId,
-      userId: ctx.userId,
-      action: "automation.delete",
-      entityType: "automation_rule",
-      entityId: id,
-      before,
-    });
   });
 }
 
@@ -303,54 +230,6 @@ export async function automationState(organizationId: string, dbx: DB = defaultD
     .from(schema.automationSettings)
     .where(eq(schema.automationSettings.organizationId, organizationId));
   return s ?? { organizationId, paused: false, pausedReason: null, pausedBy: null, pausedAt: null };
-}
-
-/** Règles, état de l'arrêt d'urgence et derniers déclenchements. */
-export async function automationsOverview(ctx: AccessContext, dbx: DB = defaultDb) {
-  assertPermission(ctx, "automations.manage");
-  const rules = (
-    await dbx
-      .select({ r: R, est: schema.establishments.name })
-      .from(R)
-      .leftJoin(schema.establishments, eq(schema.establishments.id, R.establishmentId))
-      .where(eq(R.organizationId, ctx.organizationId))
-      .orderBy(desc(R.createdAt))
-  ).filter((x) => !x.r.establishmentId || canAccessEstablishment(ctx, x.r.establishmentId));
-  // Accès limité à certains établissements : seulement les déclenchements des règles de ces établissements,
-  // et pour les règles sans établissement, seulement les siens (ceux des autres peuvent viser d'autres établissements).
-  const visibleRuns =
-    ctx.establishmentIds === null
-      ? undefined
-      : or(
-          ctx.establishmentIds.length ? inArray(R.establishmentId, [...ctx.establishmentIds]) : sql`false`,
-          and(isNull(R.establishmentId), eq(schema.automationRuns.userId, ctx.userId)),
-        );
-  const runs = await dbx
-    .select({ run: schema.automationRuns, rule: R.name, who: schema.users.displayName })
-    .from(schema.automationRuns)
-    .innerJoin(R, eq(R.id, schema.automationRuns.ruleId))
-    .innerJoin(schema.users, eq(schema.users.id, schema.automationRuns.userId))
-    .where(and(eq(schema.automationRuns.organizationId, ctx.organizationId), visibleRuns))
-    .orderBy(desc(schema.automationRuns.createdAt))
-    .limit(50);
-  const [counts] = await dbx
-    .select({ n: sql<number>`count(*)::int` })
-    .from(schema.automationRuns)
-    .innerJoin(R, eq(R.id, schema.automationRuns.ruleId))
-    .where(
-      and(
-        eq(schema.automationRuns.organizationId, ctx.organizationId),
-        sql`${schema.automationRuns.createdAt} > now() - interval '7 days'`,
-        visibleRuns,
-      ),
-    );
-  return {
-    rules: rules.map((x) => ({ ...x.r, establishmentName: x.est })),
-    runs,
-    last7Days: Number(counts?.n ?? 0),
-    state: await automationState(ctx.organizationId, dbx),
-    pendingDrafts: await countPendingDrafts(ctx, dbx),
-  };
 }
 
 /** Situations visibles par une personne, pour un type donné, sur les établissements de la règle. */
@@ -511,62 +390,6 @@ async function situationsFor(
     detail: a.detail,
     href: a.href,
   }));
-}
-
-/** Ce qu'une règle signalerait maintenant (sans rien envoyer) : pour vérifier une règle avant de compter dessus. */
-export async function previewRule(
-  ctx: AccessContext,
-  id: string,
-  today: string,
-  dbx: DB = defaultDb,
-  now: Date = new Date(),
-) {
-  assertPermission(ctx, "automations.manage");
-  const rule = await load(ctx, id, dbx);
-  const out: { name: string; items: Situation[]; notes?: string[] }[] = [];
-  if (isDraftAction(rule.action)) {
-    // Règle qui prépare : ce qui serait préparé (rien n'est écrit), avec les droits du créateur limités à ceux qui regardent.
-    const p = await previewDrafts(ctx, rule, today, now, dbx);
-    return [
-      {
-        name: "Brouillons qui seraient préparés",
-        dryRun: true,
-        notes: p.note ? [p.note] : [],
-        items: p.items.map((x): Situation => ({
-          kind: x.kind,
-          severity: "warning",
-          title: x.title,
-          detail: x.summary,
-          href: "/automatisations/brouillons",
-        })),
-      },
-    ];
-  }
-  for (const uid of rule.recipientIds) {
-    const person = await loadAccessContext(uid, ctx.organizationId, dbx);
-    const [u] = await dbx.select({ name: schema.users.displayName }).from(schema.users).where(eq(schema.users.id, uid));
-    if (!person || !u) continue;
-    // L'aperçu est lu par l'auteur de la règle : on ne lui montre que ce qui touche ses propres établissements.
-    const seen: AccessContext =
-      ctx.establishmentIds === null
-        ? person
-        : {
-            ...person,
-            establishmentIds:
-              person.establishmentIds === null
-                ? [...ctx.establishmentIds]
-                : person.establishmentIds.filter((e) => ctx.establishmentIds!.includes(e)),
-          };
-    const notes: string[] = [];
-    out.push({
-      name: u.name,
-      items: (await situationsFor(seen, rule, today, dbx, now, notes)).filter(
-        (s) => matches(rule, s) && keywordMatches((rule.conditions ?? {}) as RuleConditions, s),
-      ),
-      notes,
-    });
-  }
-  return out;
 }
 
 /**
@@ -845,153 +668,4 @@ async function queueForApproval(
       });
     return added;
   });
-}
-
-const AP = schema.automationApprovals;
-
-/** Situations en attente de validation (et historique récent) de la personne connectée. */
-export async function listApprovals(ctx: AccessContext, dbx: DB = defaultDb) {
-  const rows = await dbx
-    .select({ a: AP, rule: R.name, trigger: R.trigger, recipients: R.recipientIds })
-    .from(AP)
-    .innerJoin(R, eq(R.id, AP.ruleId))
-    .where(and(eq(AP.organizationId, ctx.organizationId), eq(AP.approverId, ctx.userId)))
-    .orderBy(desc(AP.createdAt))
-    .limit(200);
-  return {
-    pending: rows.filter((r) => r.a.status === "pending"),
-    done: rows.filter((r) => r.a.status !== "pending").slice(0, 30),
-  };
-}
-
-/**
- * Validation ou refus (motif obligatoire) par la personne désignée. Validée : chaque destinataire est prévenu si la situation
- * existe encore et qu'il peut la voir (recalcul avec ses droits) ; jamais pendant l'arrêt d'urgence.
- */
-export async function decideApproval(
-  ctx: AccessContext,
-  id: string,
-  decision: "approve" | "reject",
-  reason: string | null,
-  today: string,
-  dbx: DB = defaultDb,
-  now: Date = new Date(),
-) {
-  if (!isUuid(id)) throw new AutomationError("Situation introuvable.", { code: "introuvable" });
-  const [row] = await dbx
-    .select({ a: AP, rule: R })
-    .from(AP)
-    .innerJoin(R, eq(R.id, AP.ruleId))
-    .where(and(eq(AP.id, id), eq(AP.organizationId, ctx.organizationId)));
-  if (!row || row.a.approverId !== ctx.userId)
-    throw new AutomationError("Situation introuvable.", { code: "introuvable" });
-  if (row.a.status !== "pending") throw new AutomationError("Cette situation a déjà été traitée.");
-  const why = reason?.trim() || null;
-  if (decision === "reject") {
-    if (!why || why.length < 3) throw new AutomationError("Indiquez en quelques mots pourquoi vous refusez.");
-    await dbx.transaction(async (tx) => {
-      const done = await tx
-        .update(AP)
-        .set({ status: "rejected", reason: why.slice(0, 300), decidedBy: ctx.userId, decidedAt: now })
-        .where(and(eq(AP.id, id), eq(AP.status, "pending")))
-        .returning({ id: AP.id });
-      if (!done.length) throw new AutomationError("Cette situation a déjà été traitée.");
-      await writeAudit(tx, {
-        organizationId: ctx.organizationId,
-        userId: ctx.userId,
-        action: "automation.reject",
-        entityType: "automation_approval",
-        entityId: id,
-        after: { rule: row.rule.id, itemKey: row.a.itemKey, reason: why },
-      });
-    });
-    return { delivered: 0 };
-  }
-  if ((await automationState(ctx.organizationId, dbx)).paused)
-    throw new AutomationError("Arrêt d'urgence en cours : rien n'est envoyé. Reprenez les automatisations d'abord.");
-  // Situation recalculée pour chaque destinataire, avec SES droits (personne ne reçoit ce qu'il ne pourrait pas voir).
-  const deliveries: { uid: string; s: Situation }[] = [];
-  for (const uid of row.rule.recipientIds) {
-    const person = await loadAccessContext(uid, ctx.organizationId, dbx);
-    if (!person) continue;
-    const s = (await situationsFor(person, row.rule, today, dbx, now)).find(
-      (x) => matches(row.rule, x) && situationKey(x) === row.a.itemKey,
-    );
-    if (s) deliveries.push({ uid, s });
-  }
-  return dbx.transaction(async (tx) => {
-    const [st] = await tx
-      .select({ paused: schema.automationSettings.paused })
-      .from(schema.automationSettings)
-      .where(eq(schema.automationSettings.organizationId, ctx.organizationId))
-      .for("share");
-    if (st?.paused) throw new AutomationError("Arrêt d'urgence en cours : rien n'est envoyé.");
-    const done = await tx
-      .update(AP)
-      .set({
-        status: "approved",
-        reason: why?.slice(0, 300) ?? null,
-        decidedBy: ctx.userId,
-        decidedAt: now,
-        delivered: deliveries.length,
-      })
-      .where(and(eq(AP.id, id), eq(AP.status, "pending")))
-      .returning({ id: AP.id });
-    if (!done.length) throw new AutomationError("Cette situation a déjà été traitée.");
-    for (const d of deliveries) {
-      await tx
-        .insert(schema.automationRuns)
-        .values({
-          organizationId: ctx.organizationId,
-          ruleId: row.rule.id,
-          userId: d.uid,
-          day: today,
-          itemKey: row.a.itemKey,
-          title: d.s.title.slice(0, 200),
-          href: d.s.href,
-          emailed: false,
-        })
-        .onConflictDoNothing();
-      await dispatchNotification(tx, ctx.organizationId, [d.uid], {
-        category: "automatisations",
-        kind: "automatisation",
-        title: d.s.title,
-        body: `${row.rule.name} · ${d.s.detail}`,
-        href: d.s.href,
-      });
-    }
-    await writeAudit(tx, {
-      organizationId: ctx.organizationId,
-      userId: ctx.userId,
-      action: "automation.approve",
-      entityType: "automation_approval",
-      entityId: id,
-      after: {
-        rule: row.rule.id,
-        itemKey: row.a.itemKey,
-        delivered: deliveries.length,
-        recipients: row.rule.recipientIds.length,
-      },
-    });
-    return { delivered: deliveries.length };
-  });
-}
-
-/** Passe du planificateur sur toutes les organisations qui ont au moins une règle active. */
-export async function runAllAutomations(today: string, parisHour: number, dbx: DB = defaultDb, now: Date = new Date()) {
-  const orgs = await dbx.selectDistinct({ id: R.organizationId }).from(R).where(eq(R.enabled, true));
-  let notified = 0,
-    emailed = 0,
-    drafts = 0;
-  for (const o of orgs) {
-    try {
-      const r = await runAutomations(o.id, today, parisHour, dbx, now);
-      notified += r.notified;
-      emailed += r.emailed;
-      drafts += r.drafts;
-    } catch (e) {
-      console.error("[automatisations]", o.id, e);
-    }
-  }
-  return { notified, emailed, drafts };
 }

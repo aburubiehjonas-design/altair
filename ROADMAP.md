@@ -1,5 +1,7 @@
 # Feuille de route
 
+**21/12/2026 (v0.760)** : second nettoyage des modules retirés (moteur interne, ~28 400 lignes, assistant IA, plan de salle, devis, simulations de rachat…), aucune table supprimée, pas de migration (K-734).
+
 **21/12/2026 (v0.747)** : modules masqués retirés du code à la demande de Jonas (copie complète sur la branche archive/modules-masques-v0705, données gardées).
 
 **21/12/2026 (v0.746)** : Achats 100/100 : un panier n'est jamais envoyé deux fois au fournisseur, pages réservées sans données envoyées, Théorique / réel et Prix depuis Pennylane allégés pour 900 produits, plus de page d'erreur pour un gérant, accessibilité sans défaut.

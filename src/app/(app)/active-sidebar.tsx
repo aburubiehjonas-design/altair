@@ -8,7 +8,6 @@ export function ActiveSidebar(props: {
   categories: NavCategory[];
   tools?: ReactNode;
   account?: ReactNode;
-  drafts?: number;
 }) {
   return <Sidebar activePath={usePathname()} {...props} />;
 }

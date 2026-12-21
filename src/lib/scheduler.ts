@@ -5,8 +5,6 @@ import { runSupplierPaymentNotices } from "@/lib/services/purchasing/supplier-pa
 import { runPlanningNotices } from "@/lib/services/team/planning-notices";
 import { runMissedClockAlerts } from "@/lib/services/team/missed-clock";
 import { deliverPendingPush, purgeOldDeliveries } from "@/lib/services/core/notification-center";
-import { runAllAutomations } from "@/lib/services/steering/automations";
-import { expireStaleDrafts } from "@/lib/services/steering/automation-drafts";
 import { runPlanningSignatureAuto } from "@/lib/services/team/planning-signatures";
 import { runOrderTemplates } from "@/lib/services/purchasing/order-templates";
 import { runDeliveryAlerts } from "@/lib/services/purchasing/delivery-alerts";
@@ -213,16 +211,6 @@ export function schedulerSteps(now: Date): SchedulerStep[] {
         if (r.sent) info(`écarts HACCP : ${r.sent} relance(s), ${r.establishments} établissement(s)`);
       },
     },
-    {
-      name: "automatisations",
-      run: async () => {
-        const a = await runAllAutomations(todayParis(now), parisHour(now), undefined, now);
-        if (a.notified || a.drafts)
-          info(
-            `automatisations : ${a.notified} situation(s) signalée(s), ${a.drafts} brouillon(s) préparé(s), ${a.emailed} e-mail(s)`,
-          );
-      },
-    },
     // Avis Google : boucle à part, toutes les minutes (googleReviewsTick, v0.303).
     {
       name: "actualités Google",
@@ -232,14 +220,6 @@ export function schedulerSteps(now: Date): SchedulerStep[] {
           info(
             `actualités Google : ${gp.generated} préparée(s), ${gp.published} publiée(s), ${gp.failed} en échec, ${gp.expired} expirée(s)`,
           );
-      },
-    },
-    // Brouillons en attente depuis plus de 14 jours : « expiré » (tourne aussi pendant l'arrêt d'urgence).
-    {
-      name: "brouillons expirés",
-      run: async () => {
-        const xp = await expireStaleDrafts(now);
-        if (xp) info(`brouillons expirés : ${xp}`);
       },
     },
     // Groupes du Club des restaurants : compte du restaurant relu toutes les 15 minutes (nouveaux, modifiés, annulés).

@@ -4,7 +4,7 @@
  * en une transaction et archive les éléments retirés (une table n'est jamais supprimée, pour garder l'historique des réservations).
  * Le numéro de table est libre mais unique dans l'établissement (toutes salles confondues).
  */
-import { and, asc, eq, inArray, isNull, sql } from "drizzle-orm";
+import { and, eq, inArray, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
@@ -106,53 +106,6 @@ async function loadRoom(ctx: AccessContext, id: string, dbx: DB) {
   return r;
 }
 
-const activeItems = (roomIds: string[], dbx: DB) =>
-  roomIds.length
-    ? dbx
-        .select()
-        .from(schema.floorItems)
-        .where(and(inArray(schema.floorItems.roomId, roomIds), isNull(schema.floorItems.archivedAt)))
-        .orderBy(asc(schema.floorItems.createdAt))
-    : Promise.resolve([]);
-
-/** Salles d'un établissement, avec leur capacité (tables, couverts). */
-export async function listRooms(
-  ctx: AccessContext,
-  establishmentId: string,
-  opts: { includeArchived?: boolean } = {},
-  dbx: DB = defaultDb,
-) {
-  assertPermission(ctx, "floor.view");
-  await requireEstablishment(ctx, establishmentId, dbx);
-  const r = schema.floorRooms;
-  const rooms = await dbx
-    .select()
-    .from(r)
-    .where(
-      and(
-        eq(r.organizationId, ctx.organizationId),
-        eq(r.establishmentId, establishmentId),
-        opts.includeArchived ? undefined : isNull(r.archivedAt),
-      ),
-    )
-    .orderBy(asc(r.sortOrder), asc(r.createdAt));
-  const items = await activeItems(
-    rooms.map((x) => x.id),
-    dbx,
-  );
-  return rooms.map((room) => {
-    const own = items.filter((i) => i.roomId === room.id);
-    return { room, items: own, ...capacity(own) };
-  });
-}
-
-export async function getRoom(ctx: AccessContext, id: string, dbx: DB = defaultDb) {
-  assertPermission(ctx, "floor.view");
-  const room = await loadRoom(ctx, id, dbx);
-  const items = await activeItems([room.id], dbx);
-  return { room, items, ...capacity(items) };
-}
-
 export async function createRoom(ctx: AccessContext, input: z.input<typeof roomSchema>, dbx: DB = defaultDb) {
   assertPermission(ctx, "floor.manage");
   const d = roomSchema.parse(input);
@@ -184,64 +137,6 @@ export async function createRoom(ctx: AccessContext, input: z.input<typeof roomS
     });
     return row!;
   });
-}
-
-/** Copie une salle et sa structure ; les tables copiées reçoivent de nouveaux numéros libres. */
-export async function duplicateRoom(ctx: AccessContext, id: string, dbx: DB = defaultDb) {
-  assertPermission(ctx, "floor.manage");
-  const src = await getRoom(ctx, id, dbx);
-  const taken = (
-    await dbx
-      .select({ label: schema.floorItems.label })
-      .from(schema.floorItems)
-      .where(
-        and(
-          eq(schema.floorItems.establishmentId, src.room.establishmentId),
-          eq(schema.floorItems.kind, "table"),
-          isNull(schema.floorItems.archivedAt),
-        ),
-      )
-  ).map((x) => x.label!.toLowerCase());
-  const used = new Set(taken);
-  let n = 1;
-  const fresh = () => {
-    while (used.has(String(n))) n++;
-    used.add(String(n));
-    return String(n);
-  };
-  const copy = await createRoom(
-    ctx,
-    {
-      establishmentId: src.room.establishmentId,
-      name: `${src.room.name} (copie)`.slice(0, 60),
-      widthCm: src.room.widthCm,
-      heightCm: src.room.heightCm,
-    },
-    dbx,
-  );
-  return saveLayout(
-    ctx,
-    copy.id,
-    {
-      version: copy.version,
-      name: copy.name,
-      widthCm: copy.widthCm,
-      heightCm: copy.heightCm,
-      items: src.items.map((i) => ({
-        kind: i.kind as FloorKind,
-        shape: i.shape as TableShape | null,
-        label: i.kind === "table" ? fresh() : i.label,
-        seats: i.seats,
-        x: i.x,
-        y: i.y,
-        w: i.w,
-        h: i.h,
-        rotation: i.rotation,
-        color: i.color,
-      })),
-    },
-    dbx,
-  );
 }
 
 /**
@@ -406,100 +301,4 @@ export async function saveLayout(ctx: AccessContext, roomId: string, input: Layo
         throw new FloorError("Numéro de table déjà utilisé dans cet établissement.");
       throw e;
     });
-}
-
-export async function setRoomArchived(ctx: AccessContext, id: string, archived: boolean, dbx: DB = defaultDb) {
-  assertPermission(ctx, "floor.manage");
-  const room = await loadRoom(ctx, id, dbx);
-  // Les tables d'une salle archivée sont archivées avec elle et ne reviennent pas à la réactivation (leurs numéros ont pu être repris).
-  await dbx.transaction(async (tx) => {
-    const now = new Date();
-    await tx
-      .update(schema.floorRooms)
-      .set({ archivedAt: archived ? now : null, version: room.version + 1, updatedAt: now })
-      .where(eq(schema.floorRooms.id, room.id));
-    if (archived)
-      await tx
-        .update(schema.floorItems)
-        .set({ archivedAt: now })
-        .where(and(eq(schema.floorItems.roomId, room.id), isNull(schema.floorItems.archivedAt)));
-    await writeAudit(tx, {
-      organizationId: ctx.organizationId,
-      userId: ctx.userId,
-      action: archived ? "floor_room.archive" : "floor_room.restore",
-      entityType: "floor_room",
-      entityId: room.id,
-    });
-  });
-}
-
-/**
- * Suppression définitive d'une salle (plan de salle) et de tous ses éléments.
- * Refusée si une réservation, même passée, a utilisé l'une de ses tables : l'historique des réservations
- * doit rester rattaché à sa table. Dans ce cas, la salle peut être archivée.
- */
-export async function deleteRoom(ctx: AccessContext, id: string, dbx: DB = defaultDb) {
-  assertPermission(ctx, "floor.manage");
-  const room = await loadRoom(ctx, id, dbx);
-  return dbx.transaction(async (tx) => {
-    await tx.execute(sql`SELECT id FROM floor_rooms WHERE id = ${room.id} FOR UPDATE`);
-    const items = await tx
-      .select({ id: schema.floorItems.id })
-      .from(schema.floorItems)
-      .where(and(eq(schema.floorItems.roomId, room.id), eq(schema.floorItems.organizationId, ctx.organizationId)));
-    const itemIds = items.map((i) => i.id);
-    if (itemIds.length) {
-      const used = await tx
-        .select({ n: sql<number>`count(*)::int` })
-        .from(schema.reservationTables)
-        .where(inArray(schema.reservationTables.tableId, itemIds));
-      if ((used[0]?.n ?? 0) > 0)
-        throw new FloorError(
-          "Des réservations ont déjà utilisé les tables de cette salle : elle ne peut pas être supprimée, pour garder leur historique. Archivez-la à la place.",
-        );
-      await tx
-        .delete(schema.floorItems)
-        .where(and(eq(schema.floorItems.roomId, room.id), eq(schema.floorItems.organizationId, ctx.organizationId)));
-    }
-    await tx
-      .delete(schema.floorRooms)
-      .where(and(eq(schema.floorRooms.id, room.id), eq(schema.floorRooms.organizationId, ctx.organizationId)));
-    await writeAudit(tx, {
-      organizationId: ctx.organizationId,
-      userId: ctx.userId,
-      action: "floor_room.delete",
-      entityType: "floor_room",
-      entityId: room.id,
-      before: { name: room.name, establishmentId: room.establishmentId, items: itemIds.length },
-    });
-    return { items: itemIds.length };
-  });
-}
-
-/** Tables actives d'un établissement (pour les réservations). */
-export async function establishmentTables(ctx: AccessContext, establishmentId: string, dbx: DB = defaultDb) {
-  assertPermission(ctx, "floor.view");
-  await requireEstablishment(ctx, establishmentId, dbx);
-  const t = schema.floorItems;
-  return dbx
-    .select({
-      id: t.id,
-      label: t.label,
-      seats: t.seats,
-      shape: t.shape,
-      roomId: t.roomId,
-      room: schema.floorRooms.name,
-    })
-    .from(t)
-    .innerJoin(schema.floorRooms, eq(schema.floorRooms.id, t.roomId))
-    .where(
-      and(
-        eq(t.organizationId, ctx.organizationId),
-        eq(t.establishmentId, establishmentId),
-        eq(t.kind, "table"),
-        isNull(t.archivedAt),
-        isNull(schema.floorRooms.archivedAt),
-      ),
-    )
-    .orderBy(asc(schema.floorRooms.sortOrder), sql`length(${t.label})`, asc(t.label));
 }

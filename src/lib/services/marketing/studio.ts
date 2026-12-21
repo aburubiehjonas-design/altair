@@ -3,25 +3,11 @@
  * Droits : `marketing.view` (voir), `marketing.manage` (créer, modifier, supprimer, régler la charte).
  * Le dessin et l'export PNG se font dans le navigateur : ALTAIR ne publie rien et n'appelle aucun service externe.
  */
-import { and, desc, eq, gte, inArray, isNotNull, isNull, or, sql } from "drizzle-orm";
-import { z } from "zod";
+import { and, desc, eq, gte, isNotNull, isNull, or, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
-import {
-  DEFAULT_BRAND_COLORS,
-  isFont,
-  isFormat,
-  isHexColor,
-  isTemplate,
-  parseContent,
-  visualTitle,
-  type Brand,
-  type StudioFormat,
-  type StudioTemplate,
-} from "@/lib/studio/rules";
+import { isFormat, isTemplate, parseContent, visualTitle, type StudioFormat, type StudioTemplate } from "@/lib/studio/rules";
 import { sourceLabel } from "@/lib/reputation/rules";
-import { isPosterFont } from "@/lib/typo/rules";
-import { posterFontOf, type BrandKit } from "@/lib/charte/rules";
 import { Money } from "@/lib/finance/money";
 import { writeAudit } from "@/lib/services/core/audit";
 import { sniffMime } from "@/lib/services/team/employee-space";
@@ -43,132 +29,6 @@ function checkImage(bytes: Uint8Array, what: string) {
   if (!mime || !mime.startsWith("image/"))
     throw new StudioError(`${what[0]!.toUpperCase()}${what.slice(1)} doit être une image JPEG, PNG ou WebP.`);
   return mime;
-}
-
-/* ──────────────── Charte graphique ──────────────── */
-
-const opt = (max: number) =>
-  z
-    .string()
-    .trim()
-    .max(max, `Texte trop long (${max} caractères au plus)`)
-    .optional()
-    .nullable()
-    .transform((v) => v || null);
-export const brandSchema = z.object({
-  displayName: opt(60),
-  handle: opt(40)
-    .transform((v) => (v ? v.replace(/^@+/, "") : null))
-    .refine(
-      (v) => v === null || /^[A-Za-z0-9._]{1,30}$/.test(v),
-      "Compte Instagram invalide (lettres, chiffres, point et tiret bas)",
-    ),
-  contact: opt(80),
-  background: z.string().trim().toLowerCase().refine(isHexColor, "Couleur de fond invalide"),
-  primary: z.string().trim().toLowerCase().refine(isHexColor, "Couleur principale invalide"),
-  text: z.string().trim().toLowerCase().refine(isHexColor, "Couleur du texte invalide"),
-  font: z.string().refine(isFont, "Police invalide"),
-  /** v0.405 : polices des affiches (textes, titre) ; absentes = déduites de `font`. */
-  posterFont: z
-    .string()
-    .optional()
-    .nullable()
-    .transform((v) => v || null)
-    .refine((v) => v === null || isPosterFont(v), "Police invalide"),
-  posterFontTitre: z
-    .string()
-    .optional()
-    .nullable()
-    .transform((v) => v || null)
-    .refine((v) => v === null || isPosterFont(v), "Police du titre invalide"),
-});
-export type BrandInput = z.input<typeof brandSchema>;
-
-/** Charte de l'établissement ; valeurs par défaut tant qu'elle n'a pas été réglée. */
-export async function getBrand(
-  ctx: AccessContext,
-  establishmentId: string,
-  dbx: DB = defaultDb,
-): Promise<Brand & { configured: boolean; establishmentName: string; displayName: string | null; kit: BrandKit }> {
-  assertPermission(ctx, "marketing.view");
-  const e = await requireEstablishment(ctx, establishmentId, dbx);
-  const [b] = await dbx
-    .select({
-      displayName: B.displayName,
-      handle: B.handle,
-      contact: B.contact,
-      background: B.background,
-      primary: B.primary,
-      text: B.text,
-      font: B.font,
-      logoMime: B.logoMime,
-      posterFont: B.posterFont,
-      posterFontTitre: B.posterFontTitre,
-    })
-    .from(B)
-    .where(and(eq(B.establishmentId, e.id), eq(B.organizationId, ctx.organizationId)));
-  const contactDefault = [e.addressLine, e.city].filter(Boolean).join(", ") || null;
-  const brand = {
-    name: b?.displayName ?? e.name,
-    handle: b?.handle ?? null,
-    contact: b ? b.contact : contactDefault,
-    background: b?.background ?? DEFAULT_BRAND_COLORS.background,
-    primary: b?.primary ?? DEFAULT_BRAND_COLORS.primary,
-    text: b?.text ?? DEFAULT_BRAND_COLORS.text,
-    font: b && isFont(b.font) ? b.font : ("classique" as const),
-    hasLogo: !!b?.logoMime,
-  };
-  const posterFont = posterFontOf(brand.font, b?.posterFont);
-  const titre = b?.posterFontTitre && isPosterFont(b.posterFontTitre) ? b.posterFontTitre : null;
-  return {
-    ...brand,
-    configured: !!b,
-    establishmentName: e.name,
-    displayName: b?.displayName ?? null,
-    kit: {
-      configured: !!b,
-      background: brand.background,
-      primary: brand.primary,
-      text: brand.text,
-      posterFont,
-      posterFontTitre: titre,
-      hasLogo: brand.hasLogo,
-    },
-  };
-}
-
-/** Enregistre la charte. `logo` : nouvelle image, « remove » pour la retirer, absent pour la garder. */
-export async function saveBrand(
-  ctx: AccessContext,
-  establishmentId: string,
-  input: BrandInput,
-  logo?: Uint8Array | "remove",
-  dbx: DB = defaultDb,
-) {
-  assertPermission(ctx, "marketing.manage");
-  const e = await requireEstablishment(ctx, establishmentId, dbx);
-  const v = brandSchema.parse(input);
-  const logoSet =
-    logo === "remove"
-      ? { logo: null, logoMime: null }
-      : logo
-        ? { logo: Buffer.from(logo), logoMime: checkImage(logo, "une image de logo") }
-        : {};
-  const values = { ...v, font: v.font as string, ...logoSet, updatedBy: ctx.userId, updatedAt: new Date() };
-  await dbx.transaction(async (tx) => {
-    await tx
-      .insert(B)
-      .values({ establishmentId: e.id, organizationId: ctx.organizationId, ...values })
-      .onConflictDoUpdate({ target: B.establishmentId, set: values });
-    await writeAudit(tx, {
-      organizationId: ctx.organizationId,
-      userId: ctx.userId,
-      action: "studio.brand_save",
-      entityType: "establishment",
-      entityId: e.id,
-      after: { ...v, logo: logo === "remove" ? "retiré" : logo ? "remplacé" : "inchangé" },
-    });
-  });
 }
 
 export async function readStudioLogo(ctx: AccessContext, establishmentId: string, dbx: DB = defaultDb) {
@@ -197,19 +57,6 @@ const visualCols = {
   createdAt: V.createdAt,
   updatedAt: V.updatedAt,
 };
-
-export async function listVisuals(ctx: AccessContext, establishmentIds: string[], dbx: DB = defaultDb) {
-  assertPermission(ctx, "marketing.view");
-  if (!establishmentIds.length) return [];
-  for (const id of establishmentIds) await requireEstablishment(ctx, id, dbx);
-  return dbx
-    .select({ ...visualCols, establishmentName: schema.establishments.name })
-    .from(V)
-    .innerJoin(schema.establishments, eq(schema.establishments.id, V.establishmentId))
-    .where(and(eq(V.organizationId, ctx.organizationId), inArray(V.establishmentId, establishmentIds)))
-    .orderBy(desc(V.updatedAt))
-    .limit(200);
-}
 
 export async function getVisual(ctx: AccessContext, id: string, dbx: DB = defaultDb) {
   assertPermission(ctx, "marketing.view");
@@ -316,62 +163,6 @@ export async function saveVisual(ctx: AccessContext, input: VisualInput, dbx: DB
       after: { template, format, title, photo: !!photo.photo },
     });
     return r!.id;
-  });
-}
-
-/** Copie d'un visuel (même contenu et photo) pour repartir d'un modèle déjà réglé, par exemple le menu de la veille. */
-export async function duplicateVisual(ctx: AccessContext, id: string, dbx: DB = defaultDb): Promise<string> {
-  assertPermission(ctx, "marketing.manage");
-  const src = await getVisual(ctx, id, dbx);
-  return dbx.transaction(async (tx) => {
-    const [r] = await tx
-      .insert(V)
-      .select(
-        tx
-          .select({
-            id: sql`gen_random_uuid()`.as("id"),
-            organizationId: V.organizationId,
-            establishmentId: V.establishmentId,
-            template: V.template,
-            format: V.format,
-            title: sql`left(${V.title} || ' (copie)', 120)`.as("title"),
-            content: V.content,
-            caption: V.caption,
-            photoMime: V.photoMime,
-            photo: V.photo,
-            createdBy: sql`${ctx.userId}::uuid`.as("created_by"),
-            createdAt: sql`now()`.as("created_at"),
-            updatedAt: sql`now()`.as("updated_at"),
-          })
-          .from(V)
-          .where(and(eq(V.id, src.id), eq(V.organizationId, ctx.organizationId))),
-      )
-      .returning({ id: V.id });
-    await writeAudit(tx, {
-      organizationId: ctx.organizationId,
-      userId: ctx.userId,
-      action: "studio.visual_duplicate",
-      entityType: "studio_visual",
-      entityId: r!.id,
-      after: { from: src.id },
-    });
-    return r!.id;
-  });
-}
-
-export async function deleteVisual(ctx: AccessContext, id: string, dbx: DB = defaultDb) {
-  assertPermission(ctx, "marketing.manage");
-  const before = await getVisual(ctx, id, dbx);
-  await dbx.transaction(async (tx) => {
-    await tx.delete(V).where(and(eq(V.id, before.id), eq(V.organizationId, ctx.organizationId)));
-    await writeAudit(tx, {
-      organizationId: ctx.organizationId,
-      userId: ctx.userId,
-      action: "studio.visual_delete",
-      entityType: "studio_visual",
-      entityId: before.id,
-      before: { title: before.title, template: before.template },
-    });
   });
 }
 

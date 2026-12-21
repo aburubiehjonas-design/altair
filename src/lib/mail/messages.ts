@@ -293,22 +293,6 @@ export function groupRequestedMail(o: {
   };
 }
 
-export function reservationReminderMail(o: {
-  name: string;
-  restaurant: string;
-  address: string | null;
-  day: string;
-  time: string;
-  covers: number;
-  sender: string;
-  manageLink?: string | null;
-}) {
-  return {
-    subject: `Rappel : votre table demain à ${o.time.replace(":", " h ")} au ${o.restaurant}`,
-    text: `Bonjour ${o.name},\n\nNous vous attendons demain, ${frDate(o.day)}, à ${o.time.replace(":", " h ")} pour ${o.covers} personne${o.covers > 1 ? "s" : ""}${o.address ? `, ${o.address}` : ""}.\n\n${o.manageLink ? `${hindrance(o.manageLink, "")}\nLa table pourra ainsi profiter à d'autres clients.` : "Un empêchement ? Répondez simplement à cet e-mail pour modifier ou annuler : la table pourra profiter à d'autres clients."}\n\nÀ demain,${sign(o.sender)}`,
-  };
-}
-
 export function reservationChangedMail(o: {
   name: string;
   restaurant: string;
@@ -352,22 +336,6 @@ export function waitlistOfferMail(o: {
   };
 }
 
-export function quoteMail(o: {
-  clientName: string;
-  title: string;
-  number: string;
-  total: string;
-  validUntil: string;
-  organization: string;
-  link: string;
-  sender: string;
-}) {
-  return {
-    subject: `Votre devis ${o.number} : ${o.title}`,
-    text: `Bonjour ${o.clientName},\n\nMerci pour votre demande. Voici notre devis ${o.number} pour « ${o.title} », d'un montant de ${o.total} TTC, valable jusqu'au ${frDate(o.validUntil)}.\n\nConsultez-le, téléchargez-le en PDF et donnez votre accord en ligne avec ce lien :\n${o.link}\n\nNous restons à votre disposition pour l'ajuster.${sign(o.sender)}`,
-  };
-}
-
 /** Demande de prix à un fournisseur (v0.165) : lien personnel pour répondre en ligne, ligne par ligne. */
 export function priceRequestMail(o: {
   supplier: string;
@@ -383,21 +351,6 @@ export function priceRequestMail(o: {
   return {
     subject: `Demande de prix ${o.number} : ${o.organization}`,
     text: `Bonjour ${o.supplier},\n\nNous préparons une commande de ${o.lines} produit${o.lines > 1 ? "s" : ""}${o.neededBy ? ` pour une livraison le ${frDate(o.neededBy)}` : ""}. Pourriez-vous nous indiquer vos meilleurs prix HT avant le ${frDate(o.replyBy)} ?${o.note ? `\n\n${o.note}` : ""}\n\nLa liste et le formulaire de réponse (deux minutes, sans compte à créer) :\n${o.link}\n\nMerci d'avance.${sign(o.sender)}`,
-  };
-}
-
-export function quoteAnsweredMail(o: {
-  number: string;
-  title: string;
-  client: string;
-  accepted: boolean;
-  note: string | null;
-  link: string;
-  sender: string;
-}) {
-  return {
-    subject: o.accepted ? `Devis ${o.number} accepté par ${o.client}` : `Devis ${o.number} refusé par ${o.client}`,
-    text: `Bonjour,\n\n${o.client} a ${o.accepted ? "accepté" : "refusé"} en ligne le devis ${o.number} (« ${o.title} »).${o.note ? `\nMessage : « ${o.note} »` : ""}\n\nLe devis dans ALTAIR : ${o.link}${sign(o.sender)}`,
   };
 }
 
