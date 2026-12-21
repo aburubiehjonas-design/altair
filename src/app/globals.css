@@ -110,12 +110,14 @@
   /* Rayons (UX-18) : en plus de ceux de Tailwind (xs 2, sm 4, md 6, lg 8, xl 12, 2xl 16, 3xl 24, 4xl 32). */
   /* Refonte du 20/12/2026 : rayons resserrés, une seule famille (8 / 10 / 12 / 16 / 20). */
   --radius-btn: 8px;         /* boutons, champs, pastilles carrées */
-  --radius-tile: 10px;       /* tuiles et lignes cliquables */
+  --radius-tile: 12px;       /* tuiles et lignes cliquables (12 depuis v0.719, audit design D-08) */
   --radius-panel: 12px;
   --radius-sheet: 20px;      /* grands panneaux, feuilles du téléphone */
   /* Rayons de Tailwind resserrés du même pas : les écrans qui écrivent rounded-2xl ou rounded-3xl suivent la refonte. */
-  --radius-2xl: 14px;
-  --radius-3xl: 16px;
+  /* Audit design D-08 (v0.719) : 11 arrondis mesurés → 4 (8 champ et bouton, 12 carte et tuile, 20 feuille, rond). */
+  --radius-md: 8px;
+  --radius-2xl: 12px;
+  --radius-3xl: 12px;
   --radius-4xl: 20px;
   /* Palette d'état (UX-18) : les nuances déjà utilisées par les écrans (feux du planning, présence, HACCP, météo…),
      nommées ici une fois pour toutes. Aucun écran n'écrit plus de couleur hexadécimale dans ses classes. */
