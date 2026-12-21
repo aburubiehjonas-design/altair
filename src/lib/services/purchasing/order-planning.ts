@@ -24,6 +24,7 @@ import { requireEstablishment } from "@/lib/services/core/scope";
 import { stockLevels, type StockRow } from "@/lib/services/purchasing/products";
 import { computeTheoreticalUnchecked } from "@/lib/services/purchasing/sales-recipes";
 import { createOrder, saveOrderDraft, OrderError } from "@/lib/services/purchasing/orders";
+import { unpricedNote } from "@/lib/purchasing/unpriced-note";
 
 /** Fenêtre de ventes qui sert de base à la prévision de consommation. */
 export const ORDER_FORECAST_WINDOW_DAYS = 28;
@@ -292,7 +293,9 @@ export async function prepareOrderFromPlan(
         establishmentId,
         supplierId,
         expectedDate,
-        comment: "Préparée depuis « Commandes du jour » (quantités proposées par ALTAIR, à vérifier).",
+        comment: `Préparée depuis « Commandes du jour » (quantités proposées par ALTAIR, à vérifier).${unpricedNote(
+          p.lines.filter((l) => l.need.packs && l.unitPriceHt === null).map((l) => l.name),
+        )}`,
       },
       t,
     );

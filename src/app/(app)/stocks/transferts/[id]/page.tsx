@@ -1,3 +1,4 @@
+import { requireCentralPurchasingPage } from "@/lib/purchasing/central-guard";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -18,6 +19,8 @@ export default async function TransferPage({
   params: Promise<{ id: string }>;
   searchParams: Promise<{ cree?: string }>;
 }) {
+  // La garde du layout ne suffit pas : Next.js rend la page en parallèle et enverrait ses données avant la redirection.
+  await requireCentralPurchasingPage();
   const s = await requirePage("stock.view");
   const { id } = await params;
   const { cree } = await searchParams;

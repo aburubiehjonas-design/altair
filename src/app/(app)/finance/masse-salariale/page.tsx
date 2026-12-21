@@ -6,15 +6,19 @@ import { getPayrollParameters } from "@/lib/services/team/payroll-cost";
 import { getPayrollTracking, PayrollTrackingError } from "@/lib/services/team/payroll-tracking";
 import { listPayrollBonuses } from "@/lib/services/team/payroll-bonuses";
 import { listEmployees } from "@/lib/services/team/team";
-import { Alert, Input, PageHeader, Select } from "@/components/ui/primitives";
+import { getOperatingResult } from "@/lib/services/steering/reporting";
+import { Alert, Card, CardTitle, Input, PageHeader, Select, tableClass } from "@/components/ui/primitives";
+import { FigureCard, formatFigure } from "@/components/finance/figure";
 import { PayrollTrackingView } from "@/components/finance/payroll-tracking-view";
 import { PayrollSettings } from "@/components/finance/payroll-settings";
+import type { Figure } from "@/lib/finance";
 import { todayParis } from "@/lib/web/scope";
 import { payrollPeriod } from "@/lib/web/payroll-period";
 import { loadScope } from "../../scope-data";
 import { SubmitOnChange } from "@/components/ui/submit-on-change";
 
 export const metadata: Metadata = { title: "Masse salariale" };
+const fig = (f: Figure | undefined) => (!f || f.value === null ? "Donnée manquante" : formatFigure(f));
 
 export default async function PayrollSettingsPage({
   searchParams,
@@ -22,8 +26,15 @@ export default async function PayrollSettingsPage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const s = await requirePage("finance.view");
-  const scope = await loadScope(s.ctx, await searchParams, { allowAll: false });
-  const est = scope.establishments.find((e) => e.id === scope.selection) ?? null;
+  // Audit 100/100 C-10 : « Tous les établissements » comme sur les autres pages Finance (vue d'ensemble ;
+  // le détail et le coefficient restent par établissement).
+  // Par défaut un établissement (détail jour par jour) ; « Tous » seulement quand on le choisit.
+  const sp0 = await searchParams;
+  const scope = await loadScope(s.ctx, sp0, { allowAll: sp0.e === "all" });
+  const all = scope.selection === "all" && scope.establishments.length > 1;
+  const est = all
+    ? null
+    : (scope.establishments.find((e) => e.id === scope.selection) ?? scope.establishments[0] ?? null);
   const canEdit = hasPermission(s.ctx, "budget.manage");
   const today = todayParis();
   const sp = await searchParams;
@@ -47,6 +58,29 @@ export default async function PayrollSettingsPage({
       ])
     : ([[], null, [], []] as const);
   const t = typeof tr === "string" ? null : tr;
+  // Audit 100/100 C-04 : les salaires et cotisations lus dans les charges (saisies ou Pennylane), le même chiffre
+  // que Mon argent et Résultat, s'affichent même sans coefficient ; aucun taux n'est jamais inventé.
+  const books = scope.establishmentIds.length
+    ? await getOperatingResult(s.ctx, est ? [est.id] : scope.establishmentIds, period).catch((e: unknown) => {
+        console.error("[masse salariale] charges illisibles", e);
+        return null;
+      })
+    : null;
+  const noCoefficient = est !== null && !versions.some((v) => v.employerChargePct !== null);
+  const overview = all
+    ? await Promise.all(
+        scope.establishments.map(async (e) => {
+          const [tr, params] = await Promise.all([
+            getPayrollTracking(s.ctx, e.id, period, today).catch((err: unknown) => {
+              if (err instanceof PayrollTrackingError) return null;
+              throw err;
+            }),
+            getPayrollParameters(s.ctx, e.id),
+          ]);
+          return { e, tr, coef: params.some((v) => v.employerChargePct !== null) };
+        }),
+      )
+    : [];
 
   return (
     <>
@@ -65,7 +99,8 @@ export default async function PayrollSettingsPage({
               <label htmlFor="ms-e" className="mb-1 block text-xs text-muted">
                 Établissement
               </label>
-              <Select id="ms-e" name="e" defaultValue={scope.selection} className="h-9 min-w-48 text-meta">
+              <Select id="ms-e" name="e" defaultValue={all ? "all" : est?.id} className="h-9 min-w-48 text-meta">
+                {scope.establishments.length > 1 && <option value="all">Tous les établissements</option>}
                 {scope.establishments.map((e) => (
                   <option key={e.id} value={e.id}>
                     {e.name}
@@ -95,7 +130,71 @@ export default async function PayrollSettingsPage({
           </form>
         }
       />
-      {!est ? (
+      {books && (
+        <section aria-label="Salaires et cotisations comptabilisés" className="mb-4" data-payroll-books>
+          <div className="grid items-start gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <FigureCard figure={books.payrollChargesHt} />
+            <FigureCard figure={books.laborCostRatio} lowerIsBetter />
+          </div>
+          <p className="mt-2 text-xs text-muted">
+            Charges « salaires et cotisations » de la période, saisies ou lues dans Pennylane : le même chiffre que Mon
+            argent et Résultat. Le suivi ci-dessous part, lui, des heures du planning et de la pointeuse.
+          </p>
+        </section>
+      )}
+      {noCoefficient && (
+        <div className="mb-4" data-missing-coefficient>
+          <Alert tone="warning" title="Il manque le taux de charges patronales de cet établissement">
+            Sans lui, les montants « chargés » restent en « Donnée manquante » (le brut, lui, s&apos;affiche). Demandez
+            le taux à votre expert-comptable ou cabinet de paie, puis renseignez-le une fois{" "}
+            {canEdit ? (
+              <a href="#ms-coef" className="text-accent hover:underline">
+                dans « Nouvelle version », en bas de page
+              </a>
+            ) : (
+              "(rôle direction)"
+            )}
+            . ALTAIR ne propose aucun taux par défaut.
+          </Alert>
+        </div>
+      )}
+      {all ? (
+        <Card className="min-w-0 overflow-x-auto" data-payroll-overview>
+          <CardTitle hint="Estimation par les heures : planning et pointeuse × taux horaire × (1 + charges patronales). Choisissez un établissement pour le détail jour par jour et le taux de charges.">
+            Par établissement
+          </CardTitle>
+          <table className={tableClass}>
+            <thead>
+              <tr>
+                <th>Établissement</th>
+                <th className="text-right">Prévu chargé</th>
+                <th className="text-right">Réel chargé</th>
+                <th className="text-right">CA HT</th>
+                <th className="text-right">Réel / CA</th>
+              </tr>
+            </thead>
+            <tbody>
+              {overview.map(({ e, tr, coef }) => (
+                <tr key={e.id}>
+                  <td>
+                    <Link
+                      href={`/finance/masse-salariale?e=${e.id}&from=${period.from}&to=${period.to}`}
+                      className="font-medium text-accent hover:underline"
+                    >
+                      {e.name}
+                    </Link>
+                    {!coef && <span className="block text-xs text-warning">taux de charges à renseigner</span>}
+                  </td>
+                  <td className="num text-right">{fig(tr?.plannedLoaded)}</td>
+                  <td className="num text-right">{fig(tr?.actualLoaded)}</td>
+                  <td className="num text-right">{fig(tr?.salesHt)}</td>
+                  <td className="num text-right">{fig(tr?.ratioActual)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </Card>
+      ) : !est ? (
         <Alert tone="info" title="Aucun établissement accessible." />
       ) : (
         <>
