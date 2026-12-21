@@ -2,6 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
+- [x] Audit applis v0.705, lot 2 tests réels (v0.743) : AP2-01, AP2-02, css-what 8.1.0 (mobile/lock).
 - [x] Audit applis v0.705, lot 1 plus d'impasse (v0.741) : AP2-06, 07, 08, 09, 10, 12, 13, 16, 17, 19 (reste K-733 : lots 2 à 4).
 - [x] Audit Marketing 100/100 du 21/12, lot 1 (v0.734) : MKA-01, 02, 04 à 06, 08, 11 à 14. Restent lot 2 (téléphone), lot 3 (connexions à jour, migration) et lot 4 (essais réels avec Jonas).
 - [x] Audit rôles et réglages du 21/12 (v0.731, RO-01 à RO-10) : pas d'escalade par la gestion des membres, rôle Achats sur l'accueil Achats, rôles lisibles module par module, comparaison des rôles, Mes accès, gérant de groupe verrouillé (attend la validation de Jonas).

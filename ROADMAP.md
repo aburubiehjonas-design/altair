@@ -1,5 +1,7 @@
 # Feuille de route
 
+**21/12/2026 (v0.743)** : audit des 5 applis v0.705, lot 2 « tests réels » : test Android stabilisé (fenêtre du téléphone de test fermée), chaque appli ouverte dans un iPhone simulé, alertes Dependabot de l'outil des icônes fermées.
+
 **21/12/2026 (v0.741)** : audit des 5 applis v0.705, lot 1 « plus d'impasse » : la mauvaise appli dit laquelle est la vôtre, attestation expliquée avant de cliquer, notification d'essai, borne et barre Commande corrigées.
 **21/12/2026 (v0.737)** : Marketing 100/100, lot 2 : Référencement 4 fois plus court sur téléphone (fiche publique et annuaires repliés), réservations lisibles avec le numéro du client qui s'appelle d'un toucher.
 
