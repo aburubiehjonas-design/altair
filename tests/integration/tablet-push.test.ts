@@ -40,7 +40,10 @@ describe("notifications de la tablette HACCP appairée", () => {
     await pairTablet(t.code, new Date(Date.now() - 60_000));
     const u = await tabletServiceUser(t.id);
     expect(u).toBeTruthy();
-    await saveNativePushSubscription({ ...A.ctx, userId: u! }, { platform: "android", token: token("a"), app: "haccp" });
+    await saveNativePushSubscription(
+      { ...A.ctx, userId: u! },
+      { platform: "android", token: token("a"), app: "haccp" },
+    );
 
     expect(await pushToHaccpTablets(db, A.org.id, other, { title: "Autre cuisine" })).toBe(0);
     expect(await pushToHaccpTablets(db, A.org.id, est, { title: "Frigo : 9 °C hors plage", href: "/haccp" })).toBe(1);
