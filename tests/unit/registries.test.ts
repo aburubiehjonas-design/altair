@@ -113,7 +113,7 @@ describe("registre des intégrations", () => {
 });
 
 describe("Menu", () => {
-  it("modules retirés du code (v0.707) absents du registre ; « Marketing » revenu en « Newsletter » (v0.447)", () => {
+  it("modules retirés du code (v0.732) absents du registre ; « Marketing » revenu en « Newsletter » (v0.447)", () => {
     const shown = visibleModules().map((m) => m.slug);
     for (const slug of ["intelligence", "taches", "configuration", "reservations", "studio", "conformite"])
       expect(MODULES.map((m) => m.slug)).not.toContain(slug);

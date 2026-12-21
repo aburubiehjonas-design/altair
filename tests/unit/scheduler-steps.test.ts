@@ -61,7 +61,7 @@ describe("planificateur : modules masqués", () => {
     const { run, paused } = activeSchedulerSteps(schedulerSteps(new Date()));
     const names = run.map((s) => s.name);
     // v0.449 : Instagram et Facebook sont dans le menu Marketing, la publication tourne.
-    // v0.707 : les tâches des modules retirés du code (réservations, challenges, ALTAIR Mail, rapports) n'existent plus.
+    // v0.732 : les tâches des modules retirés du code (réservations, challenges, ALTAIR Mail, rapports) n'existent plus.
     for (const gone of [
       "réservations des plateformes",
       "rappels de réservation",

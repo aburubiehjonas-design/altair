@@ -1,5 +1,5 @@
 /**
- * Modules retirés du code (v0.707, demande du porteur du 21/12/2026 : « enlève même ») : ils étaient masqués pour tous
+ * Modules retirés du code (v0.732, demande du porteur du 21/12/2026 : « enlève même ») : ils étaient masqués pour tous
  * depuis le 05/12/2026. Leurs pages n'existent plus ; une copie complète reste sur la branche
  * `archive/modules-masques-v0705`. Les données en base sont gardées (aucune table supprimée).
  * Les anciennes adresses (favoris, liens des Nouveautés) ouvrent l'accueil (`next.config.ts`) et ne sont jamais

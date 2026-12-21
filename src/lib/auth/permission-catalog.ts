@@ -216,3 +216,9 @@ export function visiblePermissionGroups(isOpen: (slug: string) => boolean): {
   );
   return { groups, hidden: PERMISSION_GROUPS.flatMap((g) => g.items.filter((i) => !shown(i)).map((i) => i.code)) };
 }
+
+/** Droits sensibles ajoutés à la main (audit rôles RO-04) : nommés dans la liste des membres, pas seulement comptés. */
+export const sensitiveAdded = (added: readonly string[]): string[] =>
+  PERMISSION_GROUPS.flatMap((g) => g.items)
+    .filter((i) => i.sensitive && added.includes(i.code))
+    .map((i) => i.label);
