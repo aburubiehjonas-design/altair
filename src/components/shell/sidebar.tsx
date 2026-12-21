@@ -252,7 +252,7 @@ export function Sidebar({
                       <span className={iconTile}>
                         <NavIcon name={e.icon} />
                       </span>
-                      {/* Audit design D-23 (v0.737) : libellé sur deux lignes au lieu d'être coupé (« Fournisseurs et p… »). */}
+                      {/* Audit design D-23 (v0.752) : libellé sur deux lignes au lieu d'être coupé (« Fournisseurs et p… »). */}
                       <span className={`nav-label line-clamp-2 flex-1 leading-snug ${e.phase ? "text-muted" : ""}`}>
                         {e.label}
                       </span>

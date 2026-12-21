@@ -3,7 +3,7 @@
 import { useState } from "react";
 
 /**
- * Longue liste au téléphone (audit design D-06, v0.740) : sous 640 px, seules les 20 premières lignes s'affichent, puis un
+ * Longue liste au téléphone (audit design D-06, v0.755) : sous 640 px, seules les 20 premières lignes s'affichent, puis un
  * bouton « Afficher les N suivantes » montre le reste. Rien n'est retiré : à partir de 640 px tout est visible et le bouton
  * disparaît. Les lignes visées sont les enfants directs d'une liste (<li>) ou d'un corps de tableau (<tr>) placés dans le
  * bloc. Règles dans globals.css ([data-phone-more]).

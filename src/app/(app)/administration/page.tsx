@@ -77,7 +77,7 @@ export default async function AdminPage({
               </span>
               {needs.length > 0 && (
                 <span className="block whitespace-normal text-wait-deep">
-                  {/* Audit design D-16 (v0.741) : au téléphone, une ligne ; la liste complète reste sur la fiche du
+                  {/* Audit design D-16 (v0.756) : au téléphone, une ligne ; la liste complète reste sur la fiche du
                       restaurant (un toucher) et sur ordinateur. */}
                   <span className="sm:hidden">Contrats : {pluriel(needs.length, "information")} à compléter</span>
                   <span className="max-sm:hidden">Pour remplir les contrats, il manque : {needs.join(", ")}.</span>

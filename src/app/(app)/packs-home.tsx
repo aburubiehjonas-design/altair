@@ -84,7 +84,7 @@ export function PacksHome({
   /** Briefing du service (audit UX, F1) : équipe et livraisons du jour, en tête. */
   briefing?: React.ReactNode;
 }) {
-  // Audit design D-01 (v0.737) : même ordre que les onglets du haut et le menu (HACCP, RH, Achats, Finance, Marketing).
+  // Audit design D-01 (v0.752) : même ordre que les onglets du haut et le menu (HACCP, RH, Achats, Finance, Marketing).
   const mine = PACKS.filter((p) => packs.includes(p.code)).sort(
     (a, b) => NAV_ORDER.indexOf(a.code) - NAV_ORDER.indexOf(b.code),
   );
@@ -245,7 +245,7 @@ export function PacksHome({
             </Link>
           ))}
       </div>
-      {/* Audit design D-17 (v0.740) : à partir de la tablette, les modules se partagent toute la largeur sur une ligne
+      {/* Audit design D-17 (v0.755) : à partir de la tablette, les modules se partagent toute la largeur sur une ligne
           (3, 4 ou 5 tuiles), sans case vide au bout. */}
       <div
         className="mt-2.5 grid grid-cols-2 gap-2.5 sm:grid-cols-3 md:grid-cols-[repeat(auto-fit,minmax(9rem,1fr))]"

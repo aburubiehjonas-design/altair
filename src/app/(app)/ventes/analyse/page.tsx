@@ -90,7 +90,7 @@ function GroupTable({
           Donnée manquante : {g.coverage.warnings[0] ?? "information absente des ventes importées."}
         </p>
       ) : (
-        // Audit design (v0.741) : un tableau qui défile de côté est atteignable au clavier (axe scrollable-region-focusable).
+        // Audit design (v0.756) : un tableau qui défile de côté est atteignable au clavier (axe scrollable-region-focusable).
         <div className="overflow-x-auto" tabIndex={0} role="region" aria-label={title}>
           <table className={`${tableClass} [&_th.text-right]:text-right [&_td]:whitespace-nowrap`}>
             <thead>
