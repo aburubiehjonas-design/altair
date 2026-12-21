@@ -149,7 +149,17 @@ describe("RH › Fin de mois", () => {
     const m = v.rows.find((r) => r.employeeId === max)!.values;
     expect(m.mouvement).toBe("Sortie le 20/11");
     expect(m.absences).toBe("Maladie 1 j (le 12/11)");
-    expect(v.checks.map((c) => c.key)).toEqual(["planning", "dpae", "arrets", "sorties", "mois-precedent-absent"]);
+    expect(v.checks.map((c) => c.key)).toEqual([
+      "planning",
+      "sans-activite",
+      "dpae",
+      "arrets",
+      "sorties",
+      "mois-precedent-absent",
+    ]);
+    // Audit RH 21/12 (RH-04) : Zoé, sous contrat sans aucune heure ni absence, garde sa ligne (0 h) et elle est signalée.
+    expect(v.rows.find((r) => r.employeeId === zoe)!.values.heures).toBe("0");
+    expect(v.checks.find((c) => c.key === "sans-activite")!.detail).toContain("Zoé");
     expect(v.checks.find((c) => c.key === "dpae")!.detail).toContain("Zoé");
     expect(v.versions).toEqual([]);
     expect(v.changes).toEqual([]);
@@ -158,7 +168,11 @@ describe("RH › Fin de mois", () => {
   it("envoi enregistré en version, corrections montrées ensuite, nouvel envoi = version 2", async () => {
     const v1 = await closeMonth(A.ctx, { establishmentId: est, month: "2026-11", note: "Envoyé par e-mail" });
     expect(v1.version).toBe(1);
-    expect(v1.openChecks).toEqual(["Heures non confirmées", "Entrée sans DPAE enregistrée"]);
+    expect(v1.openChecks).toEqual([
+      "Heures non confirmées",
+      "Sous contrat, sans heure ni absence",
+      "Entrée sans DPAE enregistrée",
+    ]);
     const [audit] = await db
       .select()
       .from(schema.auditLog)
