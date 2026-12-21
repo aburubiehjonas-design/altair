@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { sitePageMeta } from "@/lib/site/social";
 import { FinalCta, PageHero } from "@/components/site/parts";
 import { FaqList } from "@/components/site/scenes";
 import { FAQ } from "@/lib/site/catalog";
@@ -6,12 +7,12 @@ import { siteSignupOpen } from "@/lib/site/signup";
 import { JsonLd } from "@/components/site/json-ld";
 import { faqPage } from "@/lib/site/schema";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = sitePageMeta({
   title: "Questions fréquentes sur ALTAIR",
   description:
     "Quels modules sont ouverts ? Faut-il installer quelque chose ? Mes données sont-elles protégées ? Les réponses, sans détour.",
-  alternates: { canonical: "/decouvrir/faq" },
-};
+  path: "/decouvrir/faq",
+});
 
 export default async function FaqPage() {
   const signupOpen = await siteSignupOpen();

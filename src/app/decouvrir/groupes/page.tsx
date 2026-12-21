@@ -1,4 +1,6 @@
 import type { Metadata } from "next";
+import { sitePageMeta } from "@/lib/site/social";
+import { shotOg } from "@/lib/site/shots";
 import { SiteLink as Link } from "@/components/site/link";
 import { ArrowRight } from "lucide-react";
 import { AdaptiveShot, Captured, FinalCta, SectionHead, delay } from "@/components/site/parts";
@@ -6,12 +8,16 @@ import { ControlCenter } from "@/components/site/scenes";
 import { moduleBySlug } from "@/lib/site/catalog";
 import { siteSignupOpen } from "@/lib/site/signup";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = sitePageMeta({
   title: "ALTAIR pour les groupes de restauration",
   description:
     "Plusieurs sociétés et établissements dans un seul compte : rôles par module, accès par site, journal d'audit, HACCP, planning et achats suivis site par site.",
-  alternates: { canonical: "/decouvrir/groupes" },
-};
+  path: "/decouvrir/groupes",
+  image: shotOg(
+    "/site/administration-d.webp",
+    "Mes restaurants dans ALTAIR : établissements, sociétés et participations",
+  ),
+});
 
 const TODAY: [string, string][] = [
   [

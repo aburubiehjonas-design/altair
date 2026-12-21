@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { sitePageMeta } from "@/lib/site/social";
 import { shotOg } from "@/lib/site/shots";
 import { notFound } from "next/navigation";
 import { ArrowRight, Check } from "lucide-react";
@@ -20,18 +21,13 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const g = guideBySlug((await params).slug);
   if (!g) return {};
   const m = moduleBySlug(g.module)!;
-  return {
+  return sitePageMeta({
     title: g.metaTitle,
     description: g.metaDescription,
-    alternates: { canonical: guidePath(g.slug) },
-    openGraph: {
-      type: "article",
-      title: `${g.metaTitle} · ALTAIR`,
-      description: g.metaDescription,
-      url: guidePath(g.slug),
-      images: [shotOg(m.shots.desktop.src, m.shots.desktop.alt)],
-    },
-  };
+    path: guidePath(g.slug),
+    type: "article",
+    image: shotOg(m.shots.desktop.src, m.shots.desktop.alt),
+  });
 }
 
 /** Page « Solution » (v0.341) : un besoin précis, expliqué en clair, relié au module qui y répond. */

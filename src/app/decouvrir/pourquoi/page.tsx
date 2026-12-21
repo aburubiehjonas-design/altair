@@ -1,16 +1,17 @@
 import type { Metadata } from "next";
+import { sitePageMeta } from "@/lib/site/social";
 import { SiteLink as Link } from "@/components/site/link";
 import { ArrowRight } from "lucide-react";
 import { ALTAIR_ORIGIN } from "@/components/brand/origin";
 import { FinalCta, PageHero, SectionHead, delay } from "@/components/site/parts";
 import { siteSignupOpen } from "@/lib/site/signup";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = sitePageMeta({
   title: "Pourquoi ALTAIR, créé par un restaurateur",
   description:
     "ALTAIR a été créé par un restaurateur pour que chaque restaurant, même le plus petit, ait au même endroit les outils d'un établissement bien tenu.",
-  alternates: { canonical: "/decouvrir/pourquoi" },
-};
+  path: "/decouvrir/pourquoi",
+});
 
 const BELIEFS: [string, string][] = [
   [

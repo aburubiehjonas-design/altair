@@ -13,7 +13,7 @@ const fromNext = createRequire(createRequire(import.meta.url).resolve("next/pack
 const sharp = fromNext("sharp");
 
 const DIR = "public/site";
-const WIDTHS = { d: [640, 960], t: [480, 800], m: [280] };
+const WIDTHS = { d: [640, 960, 1280], t: [480, 800], m: [280] };
 
 for (const f of readdirSync(DIR)) {
   const m = /^(.+)-(d|t|m)\.webp$/.exec(f);
