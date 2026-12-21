@@ -2,6 +2,8 @@
 
 ## V2 · Préparation du restaurant pilote
 
+- [x] Faire connaître ALTAIR (v0.759, migration 0289) : 9 conseils pratiques sourcés sur le site, Admin › « Faire connaître ALTAIR » (actions Google, recherches visées, réseaux d'ALTAIR, calendrier de publications, campagnes Google Ads à importer), « sans paiement » sur le site (attend la validation de Jonas).
+- [ ] Faire connaître ALTAIR : créer les comptes TikTok, Instagram, Facebook, LinkedIn, YouTube d'ALTAIR et les enregistrer dans l'admin ; recoller les mots-clés des stores (Jonas, K-760).
 - [x] Audit 100/100 HACCP/Finance, lot 4 (v0.757) : C-12 recherche (pages, factures, HACCP, lots), C-13 Mes modules, C-15 et C-16 vérifiés.
 - [x] Audit applis v0.705, lot 2 tests réels (v0.748) : AP2-01, AP2-02, css-what 8.1.0 (mobile/lock).
 - [x] Modules masqués retirés du code (v0.747, AX-09 de l'audit total) ; copie sur `archive/modules-masques-v0705`.
