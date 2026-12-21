@@ -2,6 +2,10 @@
 
 ## V2 · Préparation du restaurant pilote
 
+- [x] Pages communes 100/100, tour 6 (v0.787) : notifications identiques regroupées sur la journée.
+- [x] Pages communes 100/100, tour 5 (v0.786) : recherche (description, astuce clavier, lien Aide), FAQ de l'Aide avec flèche.
+- [x] Audit HACCP + pages communes 100/100, tour 4 (v0.785) : nuisibles (2 487 → 1 964 px), équipements (2 045 → 1 271 px), personnel, sondes repliés au téléphone.
+- [x] Audit HACCP + pages communes 100/100, tour 3 (v0.784) : plan de nettoyage (3 798 → 2 639 px) et sondes repliés au téléphone.
 - [x] 6 tours d'audit vitesse du 21/12 soir (v0.783) : pages lourdes, préchargements du menu, décalages, habitudes de Commander ; restes dans K-710.
 - [x] Tables vides des modules retirés enlevées de la base (v0.780, migration 0293 seule, accord de Jonas) : 13 tables, une table non vide reste (K-775).
 - [x] Audit base de données, code, vitesse et serveur (v0.779) : vitesse de la base dans Admin › Santé, journaux du serveur bornés, outils de charge réparés, code mort retiré. Reste : retrait des 17 tables des modules retirés (accord de Jonas, K-775).

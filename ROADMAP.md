@@ -1,5 +1,13 @@
 # Feuille de route
 
+**21/12/2026 (v0.787)** : pages communes 100/100, tour 6 : notifications identiques regroupées sur la journée.
+
+**21/12/2026 (v0.786)** : pages communes 100/100, tour 5 : recherche et aide plus claires au téléphone.
+
+**21/12/2026 (v0.785)** : HACCP et pages communes 100/100, tour 4 : personnel, sondes et nuisibles plus courts au téléphone.
+
+**21/12/2026 (v0.784)** : HACCP et pages communes 100/100, tour 3 : plan de nettoyage et sondes plus courts au téléphone.
+
 **21/12/2026 (v0.783)** : 6 tours d'audit vitesse avec correction : pages lourdes allégées (contrôle, réceptions, commandes, présence), menu sans préchargement, décalages d'affichage 55 → 9 pages, habitudes de Commander en SQL (K-710).
 **21/12/2026 (v0.780)** : base allégée de 13 tables vides des modules retirés, sans effacer aucune donnée (K-775).
 

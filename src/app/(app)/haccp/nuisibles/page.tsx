@@ -1,4 +1,5 @@
 import { Img } from "@/components/ui/img";
+import { PhoneFold } from "@/components/ui/phone-fold";
 import type { Metadata } from "next";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
@@ -205,107 +206,109 @@ export default async function PestPage({
           </div>
           <div className="space-y-4 xl:self-start">
             {canRecord && (
-              <Card>
-                <CardTitle>Noter un passage</CardTitle>
-                <ActionForm
-                  action={recordVisitAction}
-                  hidden={{ establishmentId: est.id }}
-                  submit="Enregistrer le passage"
-                  reset
-                >
-                  <div className="grid grid-cols-2 gap-2">
-                    <div>
-                      <Label htmlFor="pv-day" required>
-                        Date
-                      </Label>
-                      <Input
-                        id="pv-day"
-                        name="visitOn"
-                        type="date"
-                        required
-                        defaultValue={todayParis()}
-                        max={todayParis()}
-                      />
-                    </div>
-                    <div>
-                      <Label htmlFor="pv-kind">Type</Label>
-                      <Select id="pv-kind" name="kind">
-                        <option value="contrat">Passage du contrat</option>
-                        <option value="curatif">Intervention ponctuelle</option>
-                      </Select>
-                    </div>
-                  </div>
-                  <div>
-                    <Label htmlFor="pv-tech">Technicien</Label>
-                    <Input id="pv-tech" name="technicianName" maxLength={120} />
-                  </div>
-                  <div>
-                    <Label htmlFor="pv-doc">Bon de passage (photo ou PDF)</Label>
-                    <Input
-                      id="pv-doc"
-                      name="doc"
-                      type="file"
-                      multiple
-                      accept="image/jpeg,image/png,image/webp,application/pdf"
-                      className="h-auto py-2"
-                    />
-                    <p className="mt-1 text-xs text-muted">
-                      Facultatif, 5 Mo en tout ; vous pourrez en ajouter d&apos;autres sur le passage.
-                    </p>
-                  </div>
-                  <label className="flex items-start gap-2 rounded-xl border border-border bg-surface-2/60 p-3 text-sm text-fg">
-                    <input type="checkbox" name="signLink" value="1" defaultChecked className="mt-1" />{" "}
-                    <span>
-                      Le technicien complète son constat et signe sur un lien (téléphone ou tablette). Sinon, remplissez
-                      ci-dessous.
-                    </span>
-                  </label>
-                  <details>
-                    <summary className="cursor-pointer text-meta font-medium text-muted hover:text-fg">
-                      Constat (si vous le saisissez vous-même)
-                    </summary>
-                    <div className="mt-2 space-y-2">
+              <PhoneFold label="Noter le passage du prestataire">
+                <Card>
+                  <CardTitle>Noter un passage</CardTitle>
+                  <ActionForm
+                    action={recordVisitAction}
+                    hidden={{ establishmentId: est.id }}
+                    submit="Enregistrer le passage"
+                    reset
+                  >
+                    <div className="grid grid-cols-2 gap-2">
                       <div>
-                        <Label htmlFor="pv-act">Activité constatée</Label>
-                        <Select id="pv-act" name="activity" defaultValue="">
-                          <option value="">Le technicien la renseignera</option>
-                          {ACTIVITIES.map((a) => (
-                            <option key={a.code} value={a.code}>
-                              {a.label}
-                            </option>
-                          ))}
+                        <Label htmlFor="pv-day" required>
+                          Date
+                        </Label>
+                        <Input
+                          id="pv-day"
+                          name="visitOn"
+                          type="date"
+                          required
+                          defaultValue={todayParis()}
+                          max={todayParis()}
+                        />
+                      </div>
+                      <div>
+                        <Label htmlFor="pv-kind">Type</Label>
+                        <Select id="pv-kind" name="kind">
+                          <option value="contrat">Passage du contrat</option>
+                          <option value="curatif">Intervention ponctuelle</option>
                         </Select>
                       </div>
-                      <fieldset>
-                        <legend className="text-meta font-medium text-fg">Nuisibles</legend>
-                        <div className="mt-1.5 grid grid-cols-2 gap-1.5 text-sm text-fg">
-                          {PESTS.map((p) => (
-                            <label key={p.code} className="flex items-center gap-2">
-                              <input type="checkbox" name="pests" value={p.code} /> {p.label}
-                            </label>
-                          ))}
-                        </div>
-                      </fieldset>
-                      <div>
-                        <Label htmlFor="pv-f">Constat</Label>
-                        <textarea id="pv-f" name="findings" maxLength={2000} rows={2} className={area} />
-                      </div>
-                      <div>
-                        <Label htmlFor="pv-a">Mesures prises</Label>
-                        <textarea id="pv-a" name="actions" maxLength={2000} rows={2} className={area} />
-                      </div>
-                      <div>
-                        <Label htmlFor="pv-r">Recommandations</Label>
-                        <textarea id="pv-r" name="recommendations" maxLength={2000} rows={2} className={area} />
-                      </div>
-                      <div>
-                        <Label htmlFor="pv-p">Produits utilisés</Label>
-                        <Input id="pv-p" name="products" maxLength={1000} />
-                      </div>
                     </div>
-                  </details>
-                </ActionForm>
-              </Card>
+                    <div>
+                      <Label htmlFor="pv-tech">Technicien</Label>
+                      <Input id="pv-tech" name="technicianName" maxLength={120} />
+                    </div>
+                    <div>
+                      <Label htmlFor="pv-doc">Bon de passage (photo ou PDF)</Label>
+                      <Input
+                        id="pv-doc"
+                        name="doc"
+                        type="file"
+                        multiple
+                        accept="image/jpeg,image/png,image/webp,application/pdf"
+                        className="h-auto py-2"
+                      />
+                      <p className="mt-1 text-xs text-muted">
+                        Facultatif, 5 Mo en tout ; vous pourrez en ajouter d&apos;autres sur le passage.
+                      </p>
+                    </div>
+                    <label className="flex items-start gap-2 rounded-xl border border-border bg-surface-2/60 p-3 text-sm text-fg">
+                      <input type="checkbox" name="signLink" value="1" defaultChecked className="mt-1" />{" "}
+                      <span>
+                        Le technicien complète son constat et signe sur un lien (téléphone ou tablette). Sinon,
+                        remplissez ci-dessous.
+                      </span>
+                    </label>
+                    <details>
+                      <summary className="cursor-pointer text-meta font-medium text-muted hover:text-fg">
+                        Constat (si vous le saisissez vous-même)
+                      </summary>
+                      <div className="mt-2 space-y-2">
+                        <div>
+                          <Label htmlFor="pv-act">Activité constatée</Label>
+                          <Select id="pv-act" name="activity" defaultValue="">
+                            <option value="">Le technicien la renseignera</option>
+                            {ACTIVITIES.map((a) => (
+                              <option key={a.code} value={a.code}>
+                                {a.label}
+                              </option>
+                            ))}
+                          </Select>
+                        </div>
+                        <fieldset>
+                          <legend className="text-meta font-medium text-fg">Nuisibles</legend>
+                          <div className="mt-1.5 grid grid-cols-2 gap-1.5 text-sm text-fg">
+                            {PESTS.map((p) => (
+                              <label key={p.code} className="flex items-center gap-2">
+                                <input type="checkbox" name="pests" value={p.code} /> {p.label}
+                              </label>
+                            ))}
+                          </div>
+                        </fieldset>
+                        <div>
+                          <Label htmlFor="pv-f">Constat</Label>
+                          <textarea id="pv-f" name="findings" maxLength={2000} rows={2} className={area} />
+                        </div>
+                        <div>
+                          <Label htmlFor="pv-a">Mesures prises</Label>
+                          <textarea id="pv-a" name="actions" maxLength={2000} rows={2} className={area} />
+                        </div>
+                        <div>
+                          <Label htmlFor="pv-r">Recommandations</Label>
+                          <textarea id="pv-r" name="recommendations" maxLength={2000} rows={2} className={area} />
+                        </div>
+                        <div>
+                          <Label htmlFor="pv-p">Produits utilisés</Label>
+                          <Input id="pv-p" name="products" maxLength={1000} />
+                        </div>
+                      </div>
+                    </details>
+                  </ActionForm>
+                </Card>
+              </PhoneFold>
             )}
             <Card>
               <CardTitle>Contrat du prestataire</CardTitle>

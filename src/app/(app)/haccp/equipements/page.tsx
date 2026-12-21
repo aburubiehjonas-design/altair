@@ -1,4 +1,5 @@
 import { COLD_CONTENT_HINT } from "@/lib/haccp/rules";
+import { PhoneFold } from "@/components/ui/phone-fold";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
@@ -45,6 +46,9 @@ export default async function EquipmentPage({
   }));
   const v = (x: string | null) => (x ?? "").replace(/\.0$/, "").replace(".", ",");
   const k0 = EQUIPMENT_KINDS[0]!;
+  // Tour 4 HACCP 100/100 (v0.785) : au téléphone, la liste d'abord et le formulaire d'ajout replié dessous ; il reste
+  // ouvert en premier pour une modification ou tant qu'aucun équipement n'existe.
+  const addFirst = Boolean(editing) || !list.length;
   return (
     <>
       <PageHeader
@@ -162,74 +166,86 @@ export default async function EquipmentPage({
             )}
           </Card>
           {canManage && (
-            <Card className="order-first xl:order-none xl:self-start">
-              <CardTitle
-                action={
-                  editing ? (
-                    <Link href={`/haccp/equipements?e=${est.id}`} className="text-xs text-muted hover:text-fg">
-                      Annuler
-                    </Link>
-                  ) : undefined
-                }
-              >
-                {editing ? `Modifier « ${editing.name} »` : "Ajouter un équipement"}
-              </CardTitle>
-              <EquipmentForm
-                key={editing?.id ?? "new"}
-                establishmentId={est.id}
-                kinds={EQUIPMENT_KINDS}
-                foods={foods}
-                initial={
-                  editing
-                    ? {
-                        id: editing.id,
-                        name: editing.name,
-                        kind: editing.kind,
-                        location: editing.location ?? "",
-                        tempTracked: editing.tempTracked,
-                        tempMin: v(editing.tempMin),
-                        tempMax: v(editing.tempMax),
-                        readingsPerDay: editing.readingsPerDay,
-                        foodCategory: editing.foodCategory ?? "",
-                      }
-                    : {
-                        name: "",
-                        kind: k0.code,
-                        location: "",
-                        tempTracked: true,
-                        tempMin: v(k0.min),
-                        tempMax: v(k0.max),
-                        readingsPerDay: 2,
-                        foodCategory: "",
-                      }
-                }
-              />
-              <p className="mt-4 text-xs text-muted">
-                Plages proposées = repères à adapter. L&apos;arrêté du 21 décembre 2009 fixe une température maximale
-                par denrée, pas par appareil : réglez la plage sur la denrée la plus sensible stockée. Cellule : 63 → 10
-                °C en 2 h, obligatoire en restauration collective, recommandé sinon.
-              </p>
-              {editing && history.length > 0 && (
-                <div className="mt-4" data-testid="equipment-threshold-history">
-                  <p className="text-sm font-semibold">Changements de plage</p>
-                  <ul className="mt-1 space-y-1 text-xs text-muted">
-                    {history.map(({ change: h, by }) => (
-                      <li key={h.id}>
-                        {h.createdAt.toLocaleString("fr-FR", {
-                          timeZone: "Europe/Paris",
-                          dateStyle: "short",
-                          timeStyle: "short",
-                        })}{" "}
-                        · {formatRange(h.oldMin, h.oldMax)} → {formatRange(h.newMin, h.newMax)} · {h.reason} ({by})
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              )}
-            </Card>
+            <FoldUnless open={addFirst}>
+              <Card className={addFirst ? "order-first xl:order-none xl:self-start" : "xl:self-start"}>
+                <CardTitle
+                  action={
+                    editing ? (
+                      <Link href={`/haccp/equipements?e=${est.id}`} className="text-xs text-muted hover:text-fg">
+                        Annuler
+                      </Link>
+                    ) : undefined
+                  }
+                >
+                  {editing ? `Modifier « ${editing.name} »` : "Ajouter un équipement"}
+                </CardTitle>
+                <EquipmentForm
+                  key={editing?.id ?? "new"}
+                  establishmentId={est.id}
+                  kinds={EQUIPMENT_KINDS}
+                  foods={foods}
+                  initial={
+                    editing
+                      ? {
+                          id: editing.id,
+                          name: editing.name,
+                          kind: editing.kind,
+                          location: editing.location ?? "",
+                          tempTracked: editing.tempTracked,
+                          tempMin: v(editing.tempMin),
+                          tempMax: v(editing.tempMax),
+                          readingsPerDay: editing.readingsPerDay,
+                          foodCategory: editing.foodCategory ?? "",
+                        }
+                      : {
+                          name: "",
+                          kind: k0.code,
+                          location: "",
+                          tempTracked: true,
+                          tempMin: v(k0.min),
+                          tempMax: v(k0.max),
+                          readingsPerDay: 2,
+                          foodCategory: "",
+                        }
+                  }
+                />
+                <p className="mt-4 text-xs text-muted">
+                  Plages proposées = repères à adapter. L&apos;arrêté du 21 décembre 2009 fixe une température maximale
+                  par denrée, pas par appareil : réglez la plage sur la denrée la plus sensible stockée. Cellule : 63 →
+                  10 °C en 2 h, obligatoire en restauration collective, recommandé sinon.
+                </p>
+                {editing && history.length > 0 && (
+                  <div className="mt-4" data-testid="equipment-threshold-history">
+                    <p className="text-sm font-semibold">Changements de plage</p>
+                    <ul className="mt-1 space-y-1 text-xs text-muted">
+                      {history.map(({ change: h, by }) => (
+                        <li key={h.id}>
+                          {h.createdAt.toLocaleString("fr-FR", {
+                            timeZone: "Europe/Paris",
+                            dateStyle: "short",
+                            timeStyle: "short",
+                          })}{" "}
+                          · {formatRange(h.oldMin, h.oldMax)} → {formatRange(h.newMin, h.newMax)} · {h.reason} ({by})
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+              </Card>
+            </FoldUnless>
           )}
         </div>
       )}
     </>
+  );
+}
+
+function FoldUnless({ open, children }: { open: boolean; children: React.ReactNode }) {
+  return open ? (
+    <>{children}</>
+  ) : (
+    <PhoneFold label="Nouveau frigo, four ou plaque" className="xl:self-start">
+      {children}
+    </PhoneFold>
   );
 }

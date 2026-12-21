@@ -36,7 +36,7 @@ export default async function SearchPage({
       <PageHeader
         eyebrow="ALTAIR"
         title="Recherche"
-        description="Une page, un nom, un produit, une facture, un frigo ou un lot : ALTAIR cherche partout où votre rôle a accès. Astuce : Ctrl K ouvre la recherche depuis n'importe quelle page."
+        description="Une page, un nom, un produit, une facture, un frigo ou un lot : ALTAIR cherche partout où votre rôle a accès."
       />
       <form method="get" action="/recherche" role="search" className="mb-6 flex gap-2">
         <label htmlFor="search-q" className="sr-only">
@@ -61,11 +61,26 @@ export default async function SearchPage({
           Rechercher
         </button>
       </form>
+      {/* Tour 5 pages communes (v0.786) : l'astuce clavier seulement là où il y a un clavier, la description tient en
+          entier au téléphone. */}
+      <p className="-mt-4 mb-6 hidden text-xs text-muted lg:block">
+        Astuce : Ctrl K (ou ⌘ K) ouvre la recherche depuis n&apos;importe quelle page.
+      </p>
       {q.length < 2 ? (
-        <p className="text-sm text-muted">Tapez au moins 2 caractères.</p>
+        <p className="text-sm text-muted">
+          Tapez au moins 2 caractères, ou ouvrez un module depuis la page{" "}
+          <Link href="/aide" className="font-medium text-accent underline underline-offset-2">
+            Aide
+          </Link>
+          .
+        </p>
       ) : total === 0 ? (
         <EmptyState title={`Aucun résultat pour « ${q} »`}>
-          Vérifiez l&apos;orthographe ou essayez une partie du nom.
+          Vérifiez l&apos;orthographe ou essayez une partie du nom. Vous pouvez aussi ouvrir un module depuis la page{" "}
+          <Link href="/aide" className="font-medium text-accent underline underline-offset-2">
+            Aide
+          </Link>
+          .
         </EmptyState>
       ) : (
         <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3" data-search-results>
