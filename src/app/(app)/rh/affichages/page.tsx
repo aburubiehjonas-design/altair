@@ -17,6 +17,7 @@ import { Badge, Card, EmptyState, Input, Label } from "@/components/ui/primitive
 import { loadScope } from "../../scope-data";
 import { RhShell, pickEstablishment } from "../rh-shell";
 import { fillRhPostingsAction, markRhPostedAction, saveRhPostingAction } from "./actions";
+import { PhoneFold } from "@/components/ui/phone-fold";
 import { PhoneMore } from "@/components/ui/phone-more";
 
 export const metadata: Metadata = { title: "RH · Affichage obligatoire" };
@@ -138,23 +139,25 @@ export default async function RhAffichagesPage({
         <Card className="mb-5 border-warning/40" data-affichages-fill>
           <h2 className="text-lead font-semibold">À compléter ({toFill.length})</h2>
           <p className="mb-3 text-xs text-muted">Introuvable automatiquement. Le reste est rempli tout seul.</p>
-          <ActionForm
-            action={fillRhPostingsAction}
-            hidden={{ establishmentId: est.id }}
-            submit="Enregistrer"
-            className="space-y-3"
-          >
-            {toFill.map(({ p, f }) => (
-              <FieldInput
-                key={`${p.model.code}-${f.key}`}
-                code={p.model.code}
-                f={f}
-                value=""
-                name={`p__${p.model.code}__${f.key}`}
-                label={`${p.model.title} · ${f.label}`}
-              />
-            ))}
-          </ActionForm>
+          <PhoneFold label="Remplir les informations à compléter">
+            <ActionForm
+              action={fillRhPostingsAction}
+              hidden={{ establishmentId: est.id }}
+              submit="Enregistrer"
+              className="space-y-3"
+            >
+              {toFill.map(({ p, f }) => (
+                <FieldInput
+                  key={`${p.model.code}-${f.key}`}
+                  code={p.model.code}
+                  f={f}
+                  value=""
+                  name={`p__${p.model.code}__${f.key}`}
+                  label={`${p.model.title} · ${f.label}`}
+                />
+              ))}
+            </ActionForm>
+          </PhoneFold>
         </Card>
       )}
       {groups.map((g) => (
