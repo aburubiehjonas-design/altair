@@ -2,6 +2,8 @@
  * Suivi des abonnements payés (v0.167, FIN-SUBS-001 à 003, src/lib/finance/subscriptions.ts) : lu automatiquement dans les
  * factures d'achat (dont celles venues de Pennylane) et les charges, sans saisie. Lecture seule : « finance.view », puis
  * « purchases.view » pour les factures et « expenses.view » pour les charges ; filtrage par organisation et établissements.
+ * Audit 100/100 C-07 : loyer, assurances, salaires et impôts ne sont pas des abonnements : ils sortent du total
+ * et s'affichent à part (« fixed »), pour que le total montre les vrais abonnements (logiciels, téléphone, location).
  */
 import { and, eq, gte, inArray, isNull, lte, ne } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
@@ -17,6 +19,9 @@ import {
 import { normalizeLabelKey } from "@/lib/finance/sales-metrics";
 import { requireEstablishment } from "@/lib/services/core/scope";
 
+/** Catégories de charges fixes qui ne sont pas des abonnements (C-07). */
+export const NOT_SUBSCRIPTION_CATEGORIES: ReadonlySet<string> = new Set(["rent", "insurance", "payroll", "taxes"]);
+
 export async function subscriptionsOverview(
   ctx: AccessContext,
   establishmentIds: string[],
@@ -27,7 +32,7 @@ export async function subscriptionsOverview(
   for (const id of establishmentIds) await requireEstablishment(ctx, id, dbx);
   const sources = { invoices: hasPermission(ctx, "purchases.view"), expenses: hasPermission(ctx, "expenses.view") };
   if (!establishmentIds.length || (!sources.invoices && !sources.expenses))
-    return { list: [], totals: subscriptionTotals([]), sources };
+    return { list: [], totals: subscriptionTotals([]), fixed: [], fixedTotals: subscriptionTotals([]), sources };
   const since = addMonthsClamped(today, -LOOKBACK_MONTHS);
   const payments: Payment[] = [];
   const declared: DeclaredCharge[] = [];
@@ -136,6 +141,9 @@ export async function subscriptionsOverview(
           establishmentId: r.establishmentId,
         });
   }
-  const list = detectSubscriptions(payments, declared, today);
-  return { list, totals: subscriptionTotals(list), sources };
+  const all = detectSubscriptions(payments, declared, today);
+  const isFixed = (x: (typeof all)[number]) => !!x.category && NOT_SUBSCRIPTION_CATEGORIES.has(x.category);
+  const list = all.filter((x) => !isFixed(x));
+  const fixed = all.filter(isFixed);
+  return { list, totals: subscriptionTotals(list), fixed, fixedTotals: subscriptionTotals(fixed), sources };
 }

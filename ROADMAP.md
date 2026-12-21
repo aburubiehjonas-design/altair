@@ -1,5 +1,7 @@
 # Feuille de route
 
+**21/12/2026 (v0.739)** : audit 100/100 HACCP, Finance et pages communes, lot 3 : salaires et cotisations lus dans les charges sur Masse salariale (même chiffre que Mon argent), taux de charges demandé une fois, « Tous les établissements » ; abonnements sans loyer ni assurance ; prévisions « 12 jours sur 14 » ; fréquence exacte des charges fixes.
+
 **21/12/2026 (v0.737)** : Marketing 100/100, lot 2 : Référencement 4 fois plus court sur téléphone (fiche publique et annuaires repliés), réservations lisibles avec le numéro du client qui s'appelle d'un toucher.
 
 **21/12/2026 (v0.738)** : audit 100/100, lot 2 « chiffres du mois honnêtes » : alerte quand les achats du mois sont sans doute incomplets (Mon argent, Bénéfice), mois incomplet exclu du meilleur et du moins bon, même bénéfice au centime sur toutes les pages, coût nourriture sur le CA nourriture dans Budget, comparaisons « × n » partout.
