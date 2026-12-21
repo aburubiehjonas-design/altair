@@ -1,5 +1,7 @@
 # Feuille de route
 
+**21/12/2026 (v0.777)** : audit des 5 applis, tour 1 sur 4 (v0.761) : borne POINTEUSE avec bandeau de mise à jour et démarrage sans réseau, Nettoyage HACCP sans réseau, test Android qui attend la fin d'une mise en ligne, deux points d'accessibilité. 5 applis iPhone 0.761 en examen chez Apple.
+
 **21/12/2026 (v0.761)** : audit des 5 applis v0.705, lot 3 « nouvelle version » préparée : fichiers ouverts par-dessus l'appli, taille du texte de l'iPhone, liens altair.paris qui ouvrent l'appli et mots de passe, démarrage sans réseau ; publication sur les stores avec le go de Jonas.
 
 **21/12/2026 (v0.760)** : second nettoyage des modules retirés (moteur interne, ~28 400 lignes, assistant IA, plan de salle, devis, simulations de rachat…), aucune table supprimée, pas de migration (K-734).

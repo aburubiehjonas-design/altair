@@ -14,6 +14,8 @@ import { QrScanner } from "@/components/scan/qr-scanner";
 import { DeviceLogout } from "@/components/shell/device-logout";
 import { headers } from "next/headers";
 import { storeAppFromUserAgent, storeAppPairingMode } from "@/lib/pwa/store-apps";
+import { StoreAppUpdate } from "@/components/shell/store-app-update";
+import { StoreAppFiles } from "@/components/shell/store-app-files";
 
 export const metadata: Metadata = { title: "Tablette de l'établissement" };
 
@@ -108,6 +110,10 @@ export default async function TabletPage({
       className="mx-auto min-h-dvh max-w-[1600px] px-3 pb-[calc(env(safe-area-inset-bottom)+0.75rem)] pt-[calc(env(safe-area-inset-top)+0.75rem)]"
       data-tablet="pointeuse"
     >
+      {/* R1-01 (audit applis tour 1, v0.777) : la borne de l'appli POINTEUSE vit ici, hors de la mise en page des
+          modules : elle voit aussi « Mettez à jour » et enregistre la copie hors ligne (démarrage sans réseau). */}
+      {storeApp && <StoreAppUpdate />}
+      {storeApp && <StoreAppFiles />}
       <TabletHeader
         title={TABLET_MODE_LABEL.pointeuse}
         name={t.device.name}
