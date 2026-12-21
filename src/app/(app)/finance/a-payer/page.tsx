@@ -214,7 +214,7 @@ export default async function PayablesPage({
                 </Select>
                 <button
                   type="submit"
-                  className="h-9 rounded-btn border border-border bg-surface px-3 text-sm font-semibold shadow-xs hover:bg-surface-2"
+                  className="h-10 rounded-btn border border-border bg-surface px-3 text-sm font-semibold shadow-xs hover:bg-surface-2"
                 >
                   Voir
                 </button>
@@ -222,7 +222,7 @@ export default async function PayablesPage({
             )}
             <Link
               href="/finance/a-payer/fournisseurs-prevenus"
-              className="inline-flex h-9 items-center rounded-btn border border-border bg-surface px-3 text-sm font-semibold shadow-xs hover:bg-surface-2"
+              className="inline-flex h-10 items-center rounded-btn border border-border bg-surface px-3 text-sm font-semibold shadow-xs hover:bg-surface-2"
             >
               Fournisseurs prévenus
             </Link>
@@ -230,7 +230,7 @@ export default async function PayablesPage({
               href={PENNYLANE_APP}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex h-9 items-center rounded-btn bg-accent px-4 text-sm font-semibold text-white shadow-accent hover:bg-accent-strong"
+              className="inline-flex h-10 items-center rounded-btn bg-accent px-4 text-sm font-semibold text-white shadow-accent hover:bg-accent-strong"
             >
               Payer dans Pennylane
             </a>
@@ -272,7 +272,7 @@ export default async function PayablesPage({
       </div>
       {credits.length > 0 && (
         <section className="mb-5" data-section="supplier-credits">
-          <h2 className="mb-2 text-sm font-semibold text-fg">Avoirs à déduire · {formatEUR(creditTotal)}</h2>
+          <h2 className="mb-2 text-lead font-semibold text-fg">Avoirs à déduire · {formatEUR(creditTotal)}</h2>
           <ul className="rounded-[var(--radius-card)] border border-border bg-surface px-4">
             {credits.slice(0, showAll ? credits.length : ROWS_PER_BUCKET).map((c) => (
               <li

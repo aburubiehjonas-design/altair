@@ -278,7 +278,7 @@ export default async function SuppliersPage({
                               "Coordonnées à compléter"}
                           </span>
                         </p>
-                        <p className="num text-xs text-fg/80" data-supplier-terms>
+                        <p className="num text-xs text-muted" data-supplier-terms>
                           {rhythm(x.leadTimeDays, x.orderCutoff)} · {franco}
                         </p>
                         <div className="flex items-center justify-between gap-2">
@@ -441,7 +441,7 @@ export default async function SuppliersPage({
                       <tr className="bg-surface-2">
                         <td
                           colSpan={4 + WEEKDAYS.length}
-                          className="px-4 py-1.5 text-xs font-semibold uppercase tracking-wider text-fg/80"
+                          className="px-4 py-1.5 text-xs font-semibold uppercase tracking-wider text-muted"
                         >
                           <span className="flex justify-between">
                             <span>{fam.label}</span>

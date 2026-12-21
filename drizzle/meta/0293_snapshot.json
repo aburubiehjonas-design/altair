@@ -1,6 +1,6 @@
 {
-  "id": "d2f97919-fb2b-414f-8b8f-22d4f0c3665f",
-  "prevId": "887a7538-4c39-44e9-a4b3-fd6867339fc7",
+  "id": "652bb051-57ea-4d98-a1ee-892ada32a2ab",
+  "prevId": "445d4c49-1bd7-4f93-a06c-6333b230fc03",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -4181,6 +4181,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "promotion": {
+          "name": "promotion",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
         "updated_at": {
           "name": "updated_at",
           "type": "timestamp with time zone",
@@ -5297,6 +5303,121 @@
           "value": "\"catalog_price_changes\".\"new_price_ht\" >= 0 AND (\"catalog_price_changes\".\"old_price_ht\" IS NULL OR \"catalog_price_changes\".\"old_price_ht\" >= 0)"
         }
       },
+      "isRLSEnabled": false
+    },
+    "public.ciqual_foods": {
+      "name": "ciqual_foods",
+      "schema": "",
+      "columns": {
+        "code": {
+          "name": "code",
+          "type": "integer",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "subgroup": {
+          "name": "subgroup",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "kcal": {
+          "name": "kcal",
+          "type": "numeric(10, 3)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "protein": {
+          "name": "protein",
+          "type": "numeric(10, 3)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "carbs": {
+          "name": "carbs",
+          "type": "numeric(10, 3)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "sugars": {
+          "name": "sugars",
+          "type": "numeric(10, 3)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "fat": {
+          "name": "fat",
+          "type": "numeric(10, 3)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "saturated_fat": {
+          "name": "saturated_fat",
+          "type": "numeric(10, 3)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "fibre": {
+          "name": "fibre",
+          "type": "numeric(10, 3)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "salt": {
+          "name": "salt",
+          "type": "numeric(10, 3)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "below_threshold": {
+          "name": "below_threshold",
+          "type": "text[]",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{}'::text[]"
+        },
+        "version": {
+          "name": "version",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "fetched_at": {
+          "name": "fetched_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "ciqual_foods_name_idx": {
+          "name": "ciqual_foods_name_idx",
+          "columns": [
+            {
+              "expression": "lower(\"name\")",
+              "asc": true,
+              "isExpression": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
       "isRLSEnabled": false
     },
     "public.credit_request_lines": {
@@ -11288,6 +11409,24 @@
           "primaryKey": false,
           "notNull": false
         },
+        "ciqual_code": {
+          "name": "ciqual_code",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "ciqual_source": {
+          "name": "ciqual_source",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "ciqual_for_name": {
+          "name": "ciqual_for_name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -11420,6 +11559,10 @@
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {
+        "purchase_items_ciqual_source_ck": {
+          "name": "purchase_items_ciqual_source_ck",
+          "value": "\"purchase_items\".\"ciqual_source\" IS NULL OR \"purchase_items\".\"ciqual_source\" IN ('auto', 'choisi', 'aucun')"
+        },
         "purchase_items_opened_life_ck": {
           "name": "purchase_items_opened_life_ck",
           "value": "\"purchase_items\".\"opened_shelf_life_days\" IS NULL OR \"purchase_items\".\"opened_shelf_life_days\" BETWEEN 1 AND 60"
@@ -26890,6 +27033,130 @@
       },
       "isRLSEnabled": false
     },
+    "public.nearby_events": {
+      "name": "nearby_events",
+      "schema": "",
+      "columns": {
+        "place": {
+          "name": "place",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "event_id": {
+          "name": "event_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "title": {
+          "name": "title",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "starts_at": {
+          "name": "starts_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "ends_at": {
+          "name": "ends_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "venue": {
+          "name": "venue",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "distance_m": {
+          "name": "distance_m",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "url": {
+          "name": "url",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "tags": {
+          "name": "tags",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "price_type": {
+          "name": "price_type",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "fetched_at": {
+          "name": "fetched_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "nearby_events_place_start_idx": {
+          "name": "nearby_events_place_start_idx",
+          "columns": [
+            {
+              "expression": "place",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "starts_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "nearby_events_place_weather_places_place_fk": {
+          "name": "nearby_events_place_weather_places_place_fk",
+          "tableFrom": "nearby_events",
+          "tableTo": "weather_places",
+          "columnsFrom": [
+            "place"
+          ],
+          "columnsTo": [
+            "place"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "nearby_events_place_event_id_pk": {
+          "name": "nearby_events_place_event_id_pk",
+          "columns": [
+            "place",
+            "event_id"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
     "public.pennylane_category_mappings": {
       "name": "pennylane_category_mappings",
       "schema": "",
@@ -30081,6 +30348,81 @@
       },
       "isRLSEnabled": false
     },
+    "public.school_holiday_periods": {
+      "name": "school_holiday_periods",
+      "schema": "",
+      "columns": {
+        "zone": {
+          "name": "zone",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "label": {
+          "name": "label",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "from_day": {
+          "name": "from_day",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "to_day": {
+          "name": "to_day",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "school_year": {
+          "name": "school_year",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "end_estimated": {
+          "name": "end_estimated",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "fetched_at": {
+          "name": "fetched_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {
+        "school_holiday_periods_zone_label_from_day_pk": {
+          "name": "school_holiday_periods_zone_label_from_day_pk",
+          "columns": [
+            "zone",
+            "label",
+            "from_day"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "school_holiday_periods_zone_ck": {
+          "name": "school_holiday_periods_zone_ck",
+          "value": "\"school_holiday_periods\".\"zone\" IN ('A', 'B', 'C')"
+        },
+        "school_holiday_periods_dates_ck": {
+          "name": "school_holiday_periods_dates_ck",
+          "value": "\"school_holiday_periods\".\"to_day\" >= \"school_holiday_periods\".\"from_day\""
+        }
+      },
+      "isRLSEnabled": false
+    },
     "public.treasury_settings": {
       "name": "treasury_settings",
       "schema": "",
@@ -30377,6 +30719,95 @@
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.alimconfiance_inspections": {
+      "name": "alimconfiance_inspections",
+      "schema": "",
+      "columns": {
+        "inspection_number": {
+          "name": "inspection_number",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "siret": {
+          "name": "siret",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "inspected_on": {
+          "name": "inspected_on",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "level": {
+          "name": "level",
+          "type": "smallint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "level_label": {
+          "name": "level_label",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "published_name": {
+          "name": "published_name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "published_address": {
+          "name": "published_address",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "fetched_at": {
+          "name": "fetched_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "alimconfiance_siret_idx": {
+          "name": "alimconfiance_siret_idx",
+          "columns": [
+            {
+              "expression": "siret",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "inspected_on",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "alimconfiance_level_ck": {
+          "name": "alimconfiance_level_ck",
+          "value": "\"alimconfiance_inspections\".\"level\" BETWEEN 1 AND 4"
+        }
+      },
       "isRLSEnabled": false
     },
     "public.allergen_pages": {

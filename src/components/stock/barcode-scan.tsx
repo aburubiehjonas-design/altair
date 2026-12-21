@@ -150,7 +150,7 @@ export function BarcodeScan({
           type="button"
           onClick={() => setOpen(false)}
           aria-label="Fermer"
-          className="grid h-9 w-9 place-items-center rounded-btn text-muted hover:bg-surface-3 hover:text-fg"
+          className="grid h-10 w-9 place-items-center rounded-btn text-muted hover:bg-surface-3 hover:text-fg"
         >
           <X className="h-4 w-4" />
         </button>

@@ -1,4 +1,14 @@
 erDiagram
+  alimconfiance_inspections {
+    text inspection_number PK
+    text siret
+    date inspected_on
+    smallint level
+    text level_label
+    text published_name
+    text published_address
+    timestamptz fetched_at
+  }
   allergen_pages {
     uuid id PK
     uuid organization_id FK

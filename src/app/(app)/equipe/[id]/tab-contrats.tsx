@@ -261,7 +261,7 @@ export async function ContratsTab({
                         <p className="flex items-center gap-3">
                           <span
                             aria-hidden
-                            className="grid h-9 w-9 place-items-center rounded-btn bg-surface-2 text-muted"
+                            className="grid h-10 w-9 place-items-center rounded-btn bg-surface-2 text-muted"
                           >
                             <FileText className="h-4 w-4" />
                           </span>

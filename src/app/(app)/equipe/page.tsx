@@ -131,7 +131,7 @@ export default async function TeamPage({
           </div>
         }
       >
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-[1.6fr_repeat(4,minmax(0,1fr))]">
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-[1.6fr_repeat(4,minmax(0,1fr))]">
           <div>
             <label htmlFor="t-e" className="sr-only">
               Établissement

@@ -225,6 +225,7 @@ erDiagram
     uuid updated_by FK
     text vapid_public_key
     text vapid_private_enc
+    jsonb promotion
   }
   companies ||--o{ company_holdings : "child_company_id"
   companies ||--o{ company_holdings : "parent_company_id"

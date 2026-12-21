@@ -12,7 +12,7 @@ import { D, Money, type Reliability } from "@/lib/finance";
 import { foodCostFigures, type FoodCostRow, type FoodCostSales } from "@/lib/stock/food-cost";
 import { totalsByZone } from "@/lib/stock/storage-zones";
 import { getInventory } from "@/lib/services/purchasing/stock";
-import { theoreticalGap } from "@/lib/services/purchasing/theoretical-stock";
+import { theoreticalGap, uncountedCloseWarning } from "@/lib/services/purchasing/theoretical-stock";
 
 const SOURCE_LABEL: Record<string, string> = {
   csv_altair_v1: "Fichier de ventes importé (format ALTAIR v1)",
@@ -69,16 +69,19 @@ export async function foodCostReport(ctx: AccessContext, openingId: string, clos
   const zoneTotals = (lines: NonNullable<typeof closingInv>["lines"]) =>
     totalsByZone(lines.map((l) => ({ zone: l.zone, value: l.line.value })));
 
-  const rows: FoodCostRow[] = gap.rows.map((r) => ({
-    category: r.item.category,
-    covered: r.covered,
-    values: {
-      opening: valued(r.opening, r.unitCost),
-      purchased: valued(r.purchased, r.unitCost),
-      closing: valued(r.closing, r.unitCost),
-      ...r.values,
-    },
-  }));
+  // Produits comptés au début mais pas à la fin : stock final inconnu, exclus des deux côtés (comme dans l'écart théorique).
+  const rows: FoodCostRow[] = gap.rows
+    .filter((r) => !r.uncountedAtClose)
+    .map((r) => ({
+      category: r.item.category,
+      covered: r.covered,
+      values: {
+        opening: valued(r.opening, r.unitCost),
+        purchased: valued(r.purchased, r.unitCost),
+        closing: valued(r.closing, r.unitCost),
+        ...r.values,
+      },
+    }));
   const canSeeSales = hasPermission(ctx, "sales.view");
   const sales = canSeeSales ? await salesForPeriodUnchecked(ctx, est, gap.period.from, gap.period.to, dbx) : null;
   const stockReliability: Reliability =
@@ -91,6 +94,8 @@ export async function foodCostReport(ctx: AccessContext, openingId: string, clos
     stockReliability,
     theoreticalMissing: gap.figures.theoretical.value === null,
     isDemo: gap.figures.actual.isDemo,
+    extraStockWarnings: uncountedCloseWarning(gap.uncountedAtClose, gap.closing.countDate),
+    closingIncomplete: gap.closingIncomplete,
   });
   // Produits qui expliquent l'écart : plus gros écarts inexpliqués valorisés (positifs = surconsommation).
   const topGaps = gap.rows

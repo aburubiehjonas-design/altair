@@ -17,6 +17,8 @@ import { Badge, Card, EmptyState, Input, Label } from "@/components/ui/primitive
 import { loadScope } from "../../scope-data";
 import { RhShell, pickEstablishment } from "../rh-shell";
 import { fillRhPostingsAction, markRhPostedAction, saveRhPostingAction } from "./actions";
+import { PhoneFold } from "@/components/ui/phone-fold";
+import { PhoneMore } from "@/components/ui/phone-more";
 
 export const metadata: Metadata = { title: "RH · Affichage obligatoire" };
 const small =
@@ -135,117 +137,126 @@ export default async function RhAffichagesPage({
       </Card>
       {manage && toFill.length > 0 && (
         <Card className="mb-5 border-warning/40" data-affichages-fill>
-          <h2 className="text-base font-semibold">À compléter ({toFill.length})</h2>
+          <h2 className="text-lead font-semibold">À compléter ({toFill.length})</h2>
           <p className="mb-3 text-xs text-muted">Introuvable automatiquement. Le reste est rempli tout seul.</p>
-          <ActionForm
-            action={fillRhPostingsAction}
-            hidden={{ establishmentId: est.id }}
-            submit="Enregistrer"
-            className="space-y-3"
-          >
-            {toFill.map(({ p, f }) => (
-              <FieldInput
-                key={`${p.model.code}-${f.key}`}
-                code={p.model.code}
-                f={f}
-                value=""
-                name={`p__${p.model.code}__${f.key}`}
-                label={`${p.model.title} · ${f.label}`}
-              />
-            ))}
-          </ActionForm>
+          <PhoneFold label="Remplir les informations à compléter">
+            <ActionForm
+              action={fillRhPostingsAction}
+              hidden={{ establishmentId: est.id }}
+              submit="Enregistrer"
+              className="space-y-3"
+            >
+              {toFill.map(({ p, f }) => (
+                <FieldInput
+                  key={`${p.model.code}-${f.key}`}
+                  code={p.model.code}
+                  f={f}
+                  value=""
+                  name={`p__${p.model.code}__${f.key}`}
+                  label={`${p.model.title} · ${f.label}`}
+                />
+              ))}
+            </ActionForm>
+          </PhoneFold>
         </Card>
       )}
       {groups.map((g) => (
         <Card key={g.title} className="mb-5">
-          <h2 className="mb-1 text-sm font-semibold text-muted">{g.title}</h2>
-          <ul className="divide-y divide-border">
-            {g.rows.map((p) => {
-              const legal = p.model.legal;
-              return (
-                <li
-                  key={p.model.code}
-                  className={`py-3 text-sm ${p.applies ? "" : "bg-surface-2/60"}`}
-                  data-posting={p.model.code}
-                  data-state={p.state}
-                >
-                  <div className="flex flex-wrap items-start gap-2">
-                    <div className="min-w-0 flex-1">
-                      <p className="font-medium">{p.model.title}</p>
-                      {p.applies ? (
-                        <p className="mt-0.5 line-clamp-1 text-xs text-muted">
-                          {renderPostingBody(p.model, p.values).join(" · ")}
-                        </p>
-                      ) : (
-                        <p className="mt-0.5 text-xs text-muted">À partir de {legal?.minHeadcount} salariés.</p>
+          <h2 className="mb-1 text-lead font-semibold text-muted">{g.title}</h2>
+          <PhoneMore count={g.rows.length} step={10}>
+            <ul className="divide-y divide-border">
+              {g.rows.map((p) => {
+                const legal = p.model.legal;
+                return (
+                  <li
+                    key={p.model.code}
+                    className={`py-3 text-sm ${p.applies ? "" : "bg-surface-2/60"}`}
+                    data-posting={p.model.code}
+                    data-state={p.state}
+                  >
+                    <div className="flex flex-wrap items-start gap-2">
+                      <div className="min-w-0 flex-1 max-sm:basis-full">
+                        <p className="font-medium">{p.model.title}</p>
+                        {p.applies ? (
+                          <p className="mt-0.5 line-clamp-1 text-xs text-muted">
+                            {renderPostingBody(p.model, p.values).join(" · ")}
+                          </p>
+                        ) : (
+                          <p className="mt-0.5 text-xs text-muted">À partir de {legal?.minHeadcount} salariés.</p>
+                        )}
+                      </div>
+                      {legal && <Badge tone="neutral">{LEGAL_MEDIUM_LABEL[legal.medium]}</Badge>}
+                      <Badge tone={POSTING_STATE_TONE[p.state]}>{POSTING_STATE_LABEL[p.state]}</Badge>
+                      {p.applies &&
+                        (p.record?.installedOn ? (
+                          <Badge tone="success">
+                            Au mur depuis le {p.record.installedOn.split("-").reverse().join("/")}
+                          </Badge>
+                        ) : (
+                          <Badge tone="warning">À afficher</Badge>
+                        ))}
+                      {p.applies && (
+                        <a
+                          href={pdf(`&code=${p.model.code}&format=A4`)}
+                          target="_blank"
+                          rel="noopener"
+                          className={small}
+                        >
+                          Imprimer
+                        </a>
                       )}
                     </div>
-                    {legal && <Badge tone="neutral">{LEGAL_MEDIUM_LABEL[legal.medium]}</Badge>}
-                    <Badge tone={POSTING_STATE_TONE[p.state]}>{POSTING_STATE_LABEL[p.state]}</Badge>
-                    {p.applies &&
-                      (p.record?.installedOn ? (
-                        <Badge tone="success">
-                          Au mur depuis le {p.record.installedOn.split("-").reverse().join("/")}
-                        </Badge>
-                      ) : (
-                        <Badge tone="warning">À afficher</Badge>
-                      ))}
-                    {p.applies && (
-                      <a href={pdf(`&code=${p.model.code}&format=A4`)} target="_blank" rel="noopener" className={small}>
-                        Imprimer
-                      </a>
-                    )}
-                  </div>
-                  {p.applies && legal?.check && <p className="mt-1 text-xs text-warning">{legal.check}</p>}
-                  {p.applies && legal && (
-                    <details className="mt-1">
-                      <summary className="cursor-pointer text-xs font-semibold text-accent">
-                        {manage && p.model.fields.length ? "Sources et modifier" : "Sources"}
-                      </summary>
-                      <p className="mt-1 text-xs text-muted" data-sources>
-                        {LEGAL_LEVEL_LABEL[legal.level]} ·{" "}
-                        {legal.refs.map((r, i) => (
-                          <span key={r.url + i}>
-                            {i > 0 && " · "}
-                            <a href={r.url} target="_blank" rel="noopener" className="underline">
-                              {r.label}
-                            </a>
-                          </span>
-                        ))}
-                      </p>
-                      {manage && p.model.fields.length > 0 && (
-                        <ActionForm
-                          action={saveRhPostingAction}
-                          hidden={{ establishmentId: est.id, code: p.model.code }}
-                          submit="Enregistrer"
-                          className="mt-2 space-y-2 rounded-xl border border-border bg-surface-2/60 p-4"
-                          buttonClass={small}
-                        >
-                          {p.model.officialModelWarning && (
-                            <p className="text-xs text-warning">{OFFICIAL_MODEL_NOTE}</p>
-                          )}
-                          <p className="text-xs text-muted">Un champ vide reprend la valeur trouvée par ALTAIR.</p>
-                          {p.model.fields.map((f) => (
-                            <FieldInput key={f.key} code={p.model.code} f={f} value={p.values[f.key] ?? ""} />
+                    {p.applies && legal?.check && <p className="mt-1 text-xs text-warning">{legal.check}</p>}
+                    {p.applies && legal && (
+                      <details className="mt-1">
+                        <summary className="cursor-pointer text-xs font-semibold text-accent">
+                          {manage && p.model.fields.length ? "Sources et modifier" : "Sources"}
+                        </summary>
+                        <p className="mt-1 text-xs text-muted" data-sources>
+                          {LEGAL_LEVEL_LABEL[legal.level]} ·{" "}
+                          {legal.refs.map((r, i) => (
+                            <span key={r.url + i}>
+                              {i > 0 && " · "}
+                              <a href={r.url} target="_blank" rel="noopener" className="underline">
+                                {r.label}
+                              </a>
+                            </span>
                           ))}
-                          <div>
-                            <Label htmlFor={`${p.model.code}-loc`}>Emplacement</Label>
-                            <Input
-                              id={`${p.model.code}-loc`}
-                              name="location"
-                              maxLength={200}
-                              defaultValue={p.record?.location ?? ""}
-                              placeholder="Vestiaire, salle de pause…"
-                            />
-                          </div>
-                        </ActionForm>
-                      )}
-                    </details>
-                  )}
-                </li>
-              );
-            })}
-          </ul>
+                        </p>
+                        {manage && p.model.fields.length > 0 && (
+                          <ActionForm
+                            action={saveRhPostingAction}
+                            hidden={{ establishmentId: est.id, code: p.model.code }}
+                            submit="Enregistrer"
+                            className="mt-2 space-y-2 rounded-xl border border-border bg-surface-2/60 p-4"
+                            buttonClass={small}
+                          >
+                            {p.model.officialModelWarning && (
+                              <p className="text-xs text-warning">{OFFICIAL_MODEL_NOTE}</p>
+                            )}
+                            <p className="text-xs text-muted">Un champ vide reprend la valeur trouvée par ALTAIR.</p>
+                            {p.model.fields.map((f) => (
+                              <FieldInput key={f.key} code={p.model.code} f={f} value={p.values[f.key] ?? ""} />
+                            ))}
+                            <div>
+                              <Label htmlFor={`${p.model.code}-loc`}>Emplacement</Label>
+                              <Input
+                                id={`${p.model.code}-loc`}
+                                name="location"
+                                maxLength={200}
+                                defaultValue={p.record?.location ?? ""}
+                                placeholder="Vestiaire, salle de pause…"
+                              />
+                            </div>
+                          </ActionForm>
+                        )}
+                      </details>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+          </PhoneMore>
         </Card>
       ))}
       <p className="mt-6 text-xs text-muted">

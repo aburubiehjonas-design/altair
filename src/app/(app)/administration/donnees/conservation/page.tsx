@@ -10,7 +10,7 @@ import { pluriel } from "@/lib/format/pluriel";
 
 export const metadata: Metadata = { title: "Durées de conservation" };
 const day = (d: Date) => d.toLocaleDateString("fr-FR", { timeZone: "Europe/Paris" });
-const field = "h-9 w-full rounded-btn border border-border bg-field px-3 text-sm text-fg shadow-xs sm:w-72";
+const field = "h-10 w-full rounded-btn border border-border bg-field px-3 text-sm text-fg shadow-xs sm:w-72";
 
 /**
  * Durées de conservation des données personnelles (v0.489, lot 3 Base de données) : chaque règle, son préavis, ses
@@ -60,7 +60,7 @@ export default async function RetentionPage() {
                 <span className="text-muted">Rien à effacer prochainement.</span>
               )}
             </div>
-            <p className="text-sm text-fg/90">{r.effect}</p>
+            <p className="text-sm text-fg">{r.effect}</p>
             <p className="mt-1 text-xs text-muted">
               Source : {r.source}.
               {r.lastRunAt

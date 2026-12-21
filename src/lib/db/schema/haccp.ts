@@ -2194,3 +2194,28 @@ export const thermometerChecks = pgTable(
     ),
   ],
 );
+
+/**
+ * Contrôles sanitaires officiels publiés par Alim'confiance (ministère de l'Agriculture, Licence Ouverte, v0.764) :
+ * relus chaque semaine pour le SIRET de chaque établissement. Le jeu de données ne garde que les 12 derniers mois :
+ * une ligne lue reste ici (historique du restaurant). Données publiques, aucune colonne organization_id : la page
+ * HACCP ne lit que le SIRET de l'établissement affiché.
+ */
+export const alimconfianceInspections = pgTable(
+  "alimconfiance_inspections",
+  {
+    inspectionNumber: text("inspection_number").primaryKey(),
+    siret: text("siret").notNull(),
+    inspectedOn: date("inspected_on", { mode: "string" }).notNull(),
+    /** 1 très satisfaisant, 2 satisfaisant, 3 à améliorer, 4 à corriger de manière urgente. */
+    level: smallint("level").notNull(),
+    levelLabel: text("level_label").notNull(),
+    publishedName: text("published_name"),
+    publishedAddress: text("published_address"),
+    fetchedAt: timestamp("fetched_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index("alimconfiance_siret_idx").on(t.siret, t.inspectedOn),
+    check("alimconfiance_level_ck", sql`${t.level} BETWEEN 1 AND 4`),
+  ],
+);

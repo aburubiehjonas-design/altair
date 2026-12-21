@@ -572,7 +572,7 @@ export function RecipeForm({
                   <button
                     type="button"
                     onClick={() => setLines((ls) => ls.filter((x) => x.key !== l.key))}
-                    className="grid h-9 w-9 place-items-center justify-self-end rounded-btn text-muted hover:bg-danger/8 hover:text-danger"
+                    className="grid h-10 w-9 place-items-center justify-self-end rounded-btn text-muted hover:bg-danger/8 hover:text-danger"
                     aria-label={`Retirer l'ingrédient ${i + 1}`}
                   >
                     <Trash2 className="h-4 w-4" />

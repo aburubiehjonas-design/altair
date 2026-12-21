@@ -21,7 +21,7 @@ const day = (iso: string) =>
   );
 const fr = (iso: string) => iso.split("-").reverse().join("/");
 const eur = (v: string) => formatEUR(Money.of(v));
-const sel = "h-11 w-full rounded-btn border border-border px-3 text-sm text-fg lg:h-9";
+const sel = "h-11 w-full rounded-btn border border-border px-3 text-sm text-fg lg:h-10";
 const KIND: Record<DueItem["kind"], { label: string; tone: "neutral" | "info" | "warning" | "success" }> = {
   fournisseur: { label: "Fournisseur", tone: "neutral" },
   client: { label: "Client", tone: "success" },
@@ -51,7 +51,7 @@ export async function CashView({
   const p = await cashPosition(ctx, est.id, today, horizon);
   const alerts = cashAlertsOf(p, est.id);
   const pill = (on: boolean) =>
-    `inline-flex h-11 items-center rounded-btn border px-3 text-sm lg:h-9 ${on ? "border-accent/40 bg-accent-soft font-semibold text-accent" : "border-border bg-surface font-medium text-muted hover:border-border-strong hover:bg-surface-2 hover:text-fg"}`;
+    `inline-flex h-11 items-center rounded-btn border px-3 text-sm lg:h-10 ${on ? "border-accent/40 bg-accent-soft font-semibold text-accent" : "border-border bg-surface font-medium text-muted hover:border-border-strong hover:bg-surface-2 hover:text-fg"}`;
 
   return (
     <>
@@ -109,18 +109,18 @@ export async function CashView({
         ))}
       </div>
 
-      <div className="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
-        <FigureCard figure={p.figures.balance} emphasis />
-        <FigureCard figure={p.figures.end} />
-        <FigureCard figure={p.figures.low} />
-        <FigureCard figure={p.figures.payables} />
-        <FigureCard figure={p.figures.receivables} />
-        <FigureCard figure={p.figures.vat} />
+      <div className="mb-6 grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-3">
+        <FigureCard compact figure={p.figures.balance} emphasis />
+        <FigureCard compact figure={p.figures.end} />
+        <FigureCard compact figure={p.figures.low} />
+        <FigureCard compact figure={p.figures.payables} />
+        <FigureCard compact figure={p.figures.receivables} />
+        <FigureCard compact figure={p.figures.vat} />
       </div>
 
       {p.series.length > 0 && (
         <Card className="mb-6">
-          <h2 className="mb-1 text-body font-semibold text-fg">Solde prévu sur {horizon} jours</h2>
+          <h2 className="mb-1 text-lead font-semibold text-fg">Solde prévu sur {horizon} jours</h2>
           <p className="mb-3 text-xs text-muted">
             Prévision, pas un résultat comptable : solde actuel + factures à payer et à encaisser à leur échéance + flux
             prévus + TVA estimée{p.salesTotal ? ` + ${eur(p.salesTotal)} d'encaissements de ventes estimés` : ""}.{" "}
@@ -132,7 +132,7 @@ export async function CashView({
 
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
         <Card className="min-w-0">
-          <h2 className="mb-2 text-body font-semibold text-fg">
+          <h2 className="mb-2 text-lead font-semibold text-fg">
             Échéancier <span className="text-sm font-normal text-muted">({p.due.length})</span>
           </h2>
           {p.due.length ? (
@@ -169,7 +169,7 @@ export async function CashView({
         </Card>
 
         <Card className="min-w-0">
-          <h2 className="mb-2 text-body font-semibold text-fg">Comptes</h2>
+          <h2 className="mb-2 text-lead font-semibold text-fg">Comptes</h2>
           {p.accounts.length ? (
             <ul className="divide-y divide-border text-sm">
               {p.accounts.map((a, k) => (
@@ -193,7 +193,7 @@ export async function CashView({
             </p>
           )}
 
-          <h2 className="mb-2 mt-5 text-body font-semibold text-fg">TVA estimée</h2>
+          <h2 className="mb-2 mt-5 text-lead font-semibold text-fg">TVA estimée</h2>
           {p.vat.length ? (
             <ul className="divide-y divide-border text-sm">
               {p.vat.map((v) => (
@@ -226,7 +226,7 @@ export async function CashView({
         </Card>
 
         <Card className="min-w-0 xl:col-span-2">
-          <h2 className="mb-1 text-body font-semibold text-fg">Transactions Pennylane des 90 derniers jours</h2>
+          <h2 className="mb-1 text-lead font-semibold text-fg">Transactions Pennylane des 90 derniers jours</h2>
           <p className="mb-2 text-xs text-muted">
             {pluriel(p.txStats.total, "transaction")} · {pluriel(p.txStats.classified, "classée")} automatiquement ·{" "}
             {pluriel(p.txStats.matched, "rapprochée")} d&apos;une facture ou d&apos;une journée de ventes. Classement :
@@ -305,7 +305,7 @@ export async function CashView({
 
         {manage && (
           <Card className="min-w-0">
-            <h2 className="mb-1 text-body font-semibold text-fg">Réglages</h2>
+            <h2 className="mb-1 text-lead font-semibold text-fg">Réglages</h2>
             <p className="mb-3 text-xs text-muted">
               Seule information à donner une fois : le régime de TVA et son jour d&apos;échéance dépendent de votre
               dossier, ALTAIR ne les devine pas. Demandez-les à votre expert-comptable.

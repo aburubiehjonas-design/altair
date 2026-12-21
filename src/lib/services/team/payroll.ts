@@ -9,7 +9,7 @@ import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPayrollRead, canAccessEstablishment, type AccessContext } from "@/lib/auth/permissions";
 import { ABSENCE_KINDS, addDays } from "@/lib/team/planning";
 import { chooseDayMinutes, dayNightMinutes } from "@/lib/team/day-hours";
-import { publicHolidayOn } from "@/lib/forecast/calendar";
+import { departmentOf, publicHolidayOn } from "@/lib/forecast/calendar";
 import { serviceDay } from "@/lib/team/clock";
 import {
   EMPTY_SPLIT,
@@ -82,7 +82,9 @@ export type PayrollRow = {
 /** Tableau de préparation de paie d'un mois (« AAAA-MM ») pour un établissement. */
 export async function payrollMonth(ctx: AccessContext, establishmentId: string, month: string, dbx: DB = defaultDb) {
   assertPayrollRead(ctx);
-  await requireEstablishment(ctx, establishmentId, dbx);
+  const estRow = await requireEstablishment(ctx, establishmentId, dbx);
+  // v0.764 : Vendredi saint et 26 décembre fériés en Alsace-Moselle (département du code postal).
+  const department = departmentOf(estRow.postalCode);
   if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) throw new PayrollError("Mois invalide.");
   const mondays = mondaysOfMonth(month);
   // Semaines entières rattachées au mois (lundi dans le mois) : du premier lundi au dimanche suivant le dernier.
@@ -303,7 +305,7 @@ export async function payrollMonth(ctx: AccessContext, establishmentId: string, 
           }
           if (worked > 0) {
             row.nightMin += dayNightMinutes(mine, ev, h);
-            const holiday = publicHolidayOn(day);
+            const holiday = publicHolidayOn(day, department);
             if (holiday) row.holidays.push({ date: day, label: holiday, minutes: worked });
           }
           week += worked;

@@ -17,6 +17,7 @@ export function DayView({ v }: { v: PlanningView }) {
     jour,
     Groups,
     Weather,
+    Events,
     w,
     canManage,
     shownTeams,
@@ -89,6 +90,7 @@ export function DayView({ v }: { v: PlanningView }) {
         action={
           <span className="flex items-center gap-2">
             <Groups date={jour} />
+            <Events date={jour} />
             <Weather date={jour} className="text-meta" />
           </span>
         }

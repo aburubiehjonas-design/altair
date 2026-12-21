@@ -955,6 +955,59 @@ export const weatherDays = pgTable(
   ],
 );
 
+/**
+ * Vacances scolaires publiées par l'Éducation nationale (v0.764, API data.education.gouv.fr « fr-en-calendrier-scolaire »,
+ * Licence Ouverte 2.0) : relues chaque semaine pour les années absentes de la table intégrée (src/lib/forecast/calendar.ts).
+ * Bornes en jours de Paris, inclusives (premier et dernier jour sans classe). `endEstimated` : seule la date de début
+ * est publiée (« Début des vacances d'été ») ; la fin affichée est alors le 31 août, signalée comme estimation.
+ * Données publiques communes, aucune colonne organization_id.
+ */
+export const schoolHolidayPeriods = pgTable(
+  "school_holiday_periods",
+  {
+    zone: text("zone").notNull(),
+    label: text("label").notNull(),
+    fromDay: date("from_day", { mode: "string" }).notNull(),
+    toDay: date("to_day", { mode: "string" }).notNull(),
+    schoolYear: text("school_year").notNull(),
+    endEstimated: boolean("end_estimated").notNull().default(false),
+    fetchedAt: timestamp("fetched_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.zone, t.label, t.fromDay] }),
+    check("school_holiday_periods_zone_ck", sql`${t.zone} IN ('A', 'B', 'C')`),
+    check("school_holiday_periods_dates_ck", sql`${t.toDay} >= ${t.fromDay}`),
+  ],
+);
+
+/**
+ * Événements publics autour d'un établissement (v0.764) : « Que faire à Paris ? » (Ville de Paris, ODbL), à moins de
+ * 1 km du lieu météo de l'établissement, pour les 21 jours à venir. Affichés sous le jour du planning, jamais saisis.
+ * Données publiques communes (par lieu arrondi, comme la météo), aucune colonne organization_id.
+ */
+export const nearbyEvents = pgTable(
+  "nearby_events",
+  {
+    place: text("place")
+      .notNull()
+      .references(() => weatherPlaces.place, { onDelete: "cascade" }),
+    eventId: text("event_id").notNull(),
+    title: text("title").notNull(),
+    startsAt: timestamp("starts_at", { withTimezone: true }).notNull(),
+    endsAt: timestamp("ends_at", { withTimezone: true }).notNull(),
+    venue: text("venue"),
+    distanceM: integer("distance_m").notNull(),
+    url: text("url"),
+    tags: text("tags"),
+    priceType: text("price_type"),
+    fetchedAt: timestamp("fetched_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.place, t.eventId] }),
+    index("nearby_events_place_start_idx").on(t.place, t.startsAt),
+  ],
+);
+
 /** Dernière lecture de chaque source publique (une ligne par source). */
 export const contextSources = pgTable("context_sources", {
   source: text("source").primaryKey(),

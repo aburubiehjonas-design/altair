@@ -31,6 +31,25 @@ export const PAGE_WORDS: Record<string, readonly string[]> = {
   "/haccp/tracabilite": ["lot", "étiquette", "traçabilité", "dlc"],
   "/haccp/nettoyage": ["ménage", "plan de nettoyage"],
   "/haccp/receptions": ["livraison", "réception"],
+  "/haccp/etiquettes": ["dlc", "étiquette", "étiqueteuse", "imprimante"],
+  "/haccp/temperatures-produit": ["température", "plat", "remise en température", "cuisson"],
+  "/haccp/refroidissement": ["cellule", "refroidir"],
+  "/haccp/huiles": ["friteuse", "huile", "friture"],
+  "/haccp/rappels": ["rappel conso", "rappelconso", "rappel produit"],
+  "/haccp/pms": ["pms", "plan de maîtrise sanitaire"],
+  "/haccp/personnel": ["formation", "hygiène", "visite médicale"],
+  "/haccp/nuisibles": ["rat", "souris", "cafard", "dératisation", "désinsectisation"],
+  "/haccp/laboratoire": ["analyse", "prélèvement", "labo"],
+  "/haccp/historique": ["registre", "historique"],
+  "/rh/bulletins": ["bulletin", "fiche de paie", "paie", "salaire"],
+  "/rh/acomptes": ["acompte", "avance"],
+  "/rh/conges": ["congés payés", "vacances"],
+  "/rh/absences": ["absence", "maladie", "arrêt"],
+  "/rh/presence": ["présence", "émargement", "signature"],
+  "/rh/controle": ["urssaf", "inspection du travail"],
+  "/rh/transports": ["navigo", "transport"],
+  "/rh/trames": ["contrat", "cdi", "cdd", "extra"],
+  "/rh/duerp": ["duerp", "risques"],
 };
 
 /**
@@ -47,8 +66,53 @@ export const MODULE_PAGES: Record<string, readonly { href: string; label: string
     { href: "/haccp/receptions", label: "Contrôles à réception", permission: "haccp.view" },
     { href: "/haccp/actions-correctives", label: "Actions correctives", permission: "haccp.view" },
     { href: "/haccp/dossier", label: "Dossier HACCP", permission: "haccp.view" },
+    { href: "/haccp/etiquettes", label: "Étiquettes DLC", permission: "haccp.view" },
+    { href: "/haccp/temperatures-produit", label: "Températures produit", permission: "haccp.view" },
+    { href: "/haccp/refroidissement", label: "Refroidissement rapide", permission: "haccp.view" },
+    { href: "/haccp/decongelation", label: "Décongélation", permission: "haccp.view" },
+    { href: "/haccp/huiles", label: "Huiles de friture", permission: "haccp.view" },
+    { href: "/haccp/checklists", label: "Listes de contrôle", permission: "haccp.view" },
+    { href: "/haccp/rappels", label: "Rappels de produits", permission: "haccp.view" },
+    { href: "/haccp/pms", label: "Plan de maîtrise sanitaire", permission: "haccp.view" },
+    { href: "/haccp/personnel", label: "Personnel et hygiène", permission: "haccp.view" },
+    { href: "/haccp/nuisibles", label: "Nuisibles", permission: "haccp.view" },
+    { href: "/haccp/laboratoire", label: "Prélèvements laboratoire", permission: "haccp.view" },
+    { href: "/haccp/visite-blanche", label: "Visite blanche", permission: "haccp.view" },
+    { href: "/haccp/historique", label: "Historique HACCP", permission: "haccp.view" },
+    { href: "/haccp/sondes", label: "Sondes de température", permission: "haccp.view" },
+  ],
+  // Onglets RH (sous-menu de la page RH) : même droit que le `requirePage` de chaque onglet (audit pages communes, tour 2).
+  "/rh": [
+    { href: "/rh/bulletins", label: "Bulletins de paie", permission: "team.sensitive" },
+    { href: "/rh/acomptes", label: "Acomptes", permission: "team.sensitive" },
+    { href: "/rh/conges", label: "Congés payés", permission: "team.view" },
+    { href: "/rh/absences", label: "Absences", permission: "team.view" },
+    { href: "/rh/presence", label: "Feuille de présence", permission: "team.view" },
+    { href: "/rh/controle", label: "Contrôle URSSAF", permission: "team.view" },
+    { href: "/rh/affichages", label: "Affichage obligatoire", permission: "team.view" },
+    { href: "/rh/bande-heures", label: "Bande d'heures", permission: "team.view" },
+    { href: "/rh/transports", label: "Navigo et transports", permission: "team.view" },
+    { href: "/rh/trames", label: "Trames de contrat", permission: "team.view" },
+    { href: "/rh/objectifs", label: "Objectifs", permission: "team.view" },
+    { href: "/rh/entretiens", label: "Entretiens professionnels", permission: "team.manage" },
+    { href: "/rh/duerp", label: "DUERP", permission: "compliance.view" },
   ],
 };
+
+/** Une lettre de trop, de moins, changée ou deux lettres inversées (« frgo », « planing ») : mots de 4 lettres et plus. */
+export function nearWord(a: string, b: string): boolean {
+  if (a === b) return true;
+  if (a.length < 4 || b.length < 4 || Math.abs(a.length - b.length) > 1) return false;
+  let i = 0;
+  while (i < a.length && i < b.length && a[i] === b[i]) i++;
+  const rest = (x: string, n: number) => x.slice(i + n);
+  return (
+    rest(a, 1) === rest(b, 1) ||
+    rest(a, 1) === rest(b, 0) ||
+    rest(a, 0) === rest(b, 1) ||
+    (a[i] === b[i + 1] && a[i + 1] === b[i] && rest(a, 2) === rest(b, 2))
+  );
+}
 
 export function searchPages(
   categories: readonly NavCategory[],
@@ -60,13 +124,19 @@ export function searchPages(
   if (q.length < 2) return null;
   const seen = new Set<string>();
   const items: SearchGroup["items"] = [];
+  const near: SearchGroup["items"] = [];
   const consider = (href: string, label: string, where: string) => {
     const path = href.split("?")[0]!;
     if (seen.has(path)) return;
     const words = [label, ...(PAGE_WORDS[path] ?? [])].map(searchKey);
-    if (!words.some((w) => w.includes(q) || (q.length >= 4 && q.includes(w) && w.length >= 4))) return;
+    const exact = words.some((w) => w.includes(q) || (q.length >= 4 && q.includes(w) && w.length >= 4));
+    // Faute de frappe : chaque mot de 4 lettres et plus de la recherche doit ressembler à un mot de la page.
+    const long = q.split(" ").filter((x) => x.length >= 4);
+    const tokens = words.flatMap((w) => w.split(" "));
+    const typo = !exact && long.length > 0 && long.every((x) => tokens.some((t) => t.includes(x) || nearWord(x, t)));
+    if (!exact && !typo) return;
     seen.add(path);
-    items.push({ id: `page:${path}`, title: label, detail: where, href });
+    (exact ? items : near).push({ id: `page:${path}`, title: label, detail: where, href });
   };
   for (const c of categories)
     for (const e of c.entries) {
@@ -75,5 +145,6 @@ export function searchPages(
       for (const ch of e.children ?? []) consider(ch.href, ch.label, under);
       for (const sub of MODULE_PAGES[e.href] ?? []) if (can(sub.permission)) consider(sub.href, sub.label, under);
     }
-  return items.length ? { key: "pages", label: "Pages", items: items.slice(0, limit) } : null;
+  const all = [...items, ...near];
+  return all.length ? { key: "pages", label: "Pages", items: all.slice(0, limit) } : null;
 }

@@ -65,21 +65,28 @@ async function upsertObs(
 
 export async function syncInsee(fetchImpl: Fetch, dbx: DB, now: Date) {
   let n = 0;
+  // Une série en échec n'empêche pas de garder les autres (hôtels, SMIC, minimum garanti) ; l'erreur est signalée après.
+  const errors: string[] = [];
   for (const [series, def] of Object.entries(INSEE_SERIES)) {
-    const res = await fetchImpl(`${INSEE_BASE}/${def.idbank}`, {
-      headers: { ...UA, Accept: "application/xml" },
-      signal: AbortSignal.timeout(20_000),
-    });
-    if (!res.ok) throw new Error(`INSEE ${def.idbank} : HTTP ${res.status}`);
-    const obs = parseInseeSdmx(await res.text());
-    if (!obs.length) throw new Error(`INSEE ${def.idbank} : aucune observation mensuelle lue`);
-    await upsertObs(
-      dbx,
-      obs.map((o) => ({ source: "insee", series, period: o.period, value: o.value })),
-      now,
-    );
-    n += obs.length;
+    try {
+      const res = await fetchImpl(`${INSEE_BASE}/${def.idbank}`, {
+        headers: { ...UA, Accept: "application/xml" },
+        signal: AbortSignal.timeout(20_000),
+      });
+      if (!res.ok) throw new Error(`INSEE ${def.idbank} : HTTP ${res.status}`);
+      const obs = parseInseeSdmx(await res.text());
+      if (!obs.length) throw new Error(`INSEE ${def.idbank} : aucune observation mensuelle lue`);
+      await upsertObs(
+        dbx,
+        obs.map((o) => ({ source: "insee", series, period: o.period, value: o.value })),
+        now,
+      );
+      n += obs.length;
+    } catch (e) {
+      errors.push(e instanceof Error ? e.message : String(e));
+    }
   }
+  if (errors.length) throw new Error(errors.join(" ; "));
   return n;
 }
 

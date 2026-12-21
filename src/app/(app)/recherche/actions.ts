@@ -7,6 +7,8 @@ import { openSearchGroups } from "@/lib/search/visible";
 import { globalSearch, type SearchGroup } from "@/lib/services/core/search";
 import { isPlanningOnly } from "@/lib/team/access-parts";
 import { todayParis } from "@/lib/web/scope";
+import { searchPages } from "@/lib/search/pages";
+import { menuCategories } from "../menu-categories";
 
 /**
  * Recherche rapide (Ctrl K, UX-05) : mêmes droits que la page /recherche (« dashboard.view », organisation et
@@ -15,6 +17,12 @@ import { todayParis } from "@/lib/web/scope";
 export async function quickSearchAction(raw: string): Promise<SearchGroup[]> {
   const s = await currentSession();
   if (!s?.ctx || !s.org || s.tablet || isPlanningOnly(s.ctx) || !hasPermission(s.ctx, "dashboard.view")) return [];
-  const { groups } = await globalSearch(s.ctx, typeof raw === "string" ? raw : "", todayParis());
-  return openSearchGroups(groups, viewOf(s.org), isCentralPurchasing(s.user));
+  const ctx = s.ctx;
+  const { q, groups } = await globalSearch(ctx, typeof raw === "string" ? raw : "", todayParis());
+  // Tour 2 (pages communes 100/100) : comme /recherche, les pages qui ne sont pas dans la colonne du menu (onglets RH,
+  // écrans HACCP) et les mots courants (« fiche de paie », « frigo ») ; la fenêtre retire celles qu'elle montre déjà.
+  const pages = searchPages(menuCategories({ ...s, ctx, org: s.org }), q, (permission) =>
+    hasPermission(ctx, permission as Parameters<typeof hasPermission>[1]),
+  );
+  return openSearchGroups(pages ? [pages, ...groups] : groups, viewOf(s.org), isCentralPurchasing(s.user));
 }

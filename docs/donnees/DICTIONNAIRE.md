@@ -5,16 +5,16 @@ Fichier généré par `pnpm db:dictionnaire` (scripts/dictionnaire-donnees.ts) d
 `src/lib/db/schema/`. Colonnes « personnel » et « secret » : même classement qu'Admin ALTAIR › Base de données
 (jamais affichées en clair).
 
-300 tables, 3990 colonnes, 1079 clés étrangères, 1363 index, 563 contrôles, 135 déclencheurs.
+304 tables, 4034 colonnes, 1080 clés étrangères, 1370 index, 567 contrôles, 135 déclencheurs.
 
 | Domaine | Tables | Schéma des relations |
 |---|---|---|
 | [Comptes et sécurité](#securite) | 19 | [erd/securite.mmd](erd/securite.mmd) |
 | [Structure](#structure) | 19 | [erd/structure.mmd](erd/structure.mmd) |
 | [RH et planning](#rh) | 44 | [erd/rh.mmd](erd/rh.mmd) |
-| [HACCP et hygiène](#haccp) | 54 | [erd/haccp.mmd](erd/haccp.mmd) |
-| [Achats et stocks](#achats) | 60 | [erd/achats.mmd](erd/achats.mmd) |
-| [Finance et ventes](#finance) | 32 | [erd/finance.mmd](erd/finance.mmd) |
+| [HACCP et hygiène](#haccp) | 55 | [erd/haccp.mmd](erd/haccp.mmd) |
+| [Achats et stocks](#achats) | 61 | [erd/achats.mmd](erd/achats.mmd) |
+| [Finance et ventes](#finance) | 34 | [erd/finance.mmd](erd/finance.mmd) |
 | [Clients et marketing](#clients) | 49 | [erd/clients.mmd](erd/clients.mmd) |
 | [Outils et automatisations](#outils) | 23 | [erd/outils.mmd](erd/outils.mmd) |
 
@@ -34,17 +34,17 @@ Connexions, appareils, journal « qui a fait quoi », conservation.
 | [db_guard_runs](#t-db_guard_runs) | Garde de la base (lot 6 Base de données, v0.497, ADR-308) : une ligne par contrôle de nuit. | 8 | commune |
 | [db_table_stats](#t-db_table_stats) | Taille et lignes de chaque table, une mesure par jour (croissance sur 7 et 30 jours). | 6 | commune |
 | [file_downloads](#t-file_downloads) | Journal des téléchargements de fichiers sensibles (confidentiel, restreint) et des exports : qui, quand, quel fichier. | 11 | RLS par organisation |
-| [known_devices](#t-known_devices) | Appareils déjà connus d'un compte (alerte de connexion depuis un nouvel appareil, ADR-181). | 8 | commune |
-| [mfa_challenges](#t-mfa_challenges) | Étape de double authentification entre le mot de passe et la session (jeton haché, 5 minutes). | 7 | commune |
+| [known_devices](#t-known_devices) | Appareils déjà connus d'un compte (alerte de connexion depuis un nouvel appareil, ADR-181). | 8 | RLS par organisation |
+| [mfa_challenges](#t-mfa_challenges) | Étape de double authentification entre le mot de passe et la session (jeton haché, 5 minutes). | 7 | RLS par organisation |
 | [privacy_requests](#t-privacy_requests) | Registre des demandes RGPD (accès, rectification, effacement, opposition). | 18 | RLS par organisation |
 | [push_subscriptions](#t-push_subscriptions) | Appareils activés pour les notifications push (Web Push) : un par navigateur et par personne. | 9 | RLS par organisation |
-| [recovery_codes](#t-recovery_codes) | Codes de secours à usage unique (empreinte SHA-256 seulement). | 5 | commune |
+| [recovery_codes](#t-recovery_codes) | Codes de secours à usage unique (empreinte SHA-256 seulement). | 5 | RLS par organisation |
 | [retention_holds](#t-retention_holds) | Durées de conservation (lot 3 Base de données, ADR-290) : fiche gardée au-delà de sa durée, avec le motif écrit par un responsable (litige en cours…). | 7 | RLS par organisation |
 | [retention_states](#t-retention_states) | Suivi d'une règle de conservation par organisation : premier et dernier préavis (30 jours au moins avant tout effacement), dernier passage et nombre de fiches traitées. | 9 | RLS par organisation |
 | [sensitive_views](#t-sensitive_views) | Journal des consultations sensibles (P0 §24, ADR-182) : qui a ouvert une page de finances, de banque, de salaires ou de documents confidentiels, et quand. | 6 | RLS par organisation |
 | [sessions](#t-sessions) | — | 8 | organization_id, sans RLS |
 | [tablet_devices](#t-tablet_devices) | Tablettes de l'établissement (v0.154) : borne de pointage ou tablette HACCP appairée depuis l'administration, sans compte de gérant ouvert dessus. | 19 | RLS par organisation |
-| [users](#t-users) | — | 21 | commune |
+| [users](#t-users) | — | 21 | RLS par organisation |
 
 <a id="t-account_invites"></a>
 
@@ -526,14 +526,14 @@ Organisations, sociétés, établissements, membres, réglages.
 | [establishment_groups](#t-establishment_groups) | Groupe d'établissements (v0.343, Admin ALTAIR) : l'administrateur réunit des établissements, même de comptes clients différents, et donne à leurs gérants un seul identifiant qui les ouvre tous (rôle Directeur, limité… | 4 | commune |
 | [establishment_regulatory_profiles](#t-establishment_regulatory_profiles) | Profil réglementaire saisi par l'établissement (tous les champs facultatifs ; booléen null = non renseigné). | 21 | RLS par organisation |
 | [establishments](#t-establishments) | — | 24 | RLS par organisation |
-| [membership_establishments](#t-membership_establishments) | — | 3 | commune |
-| [memberships](#t-memberships) | — | 9 | organization_id, sans RLS |
+| [membership_establishments](#t-membership_establishments) | — | 3 | RLS par organisation |
+| [memberships](#t-memberships) | — | 9 | RLS par organisation |
 | [notification_deliveries](#t-notification_deliveries) | Historique des envois du centre de notifications, canal par canal (cloche, e-mail, push, SMS), et file des push à envoyer. | 18 | RLS par organisation |
 | [notification_preferences](#t-notification_preferences) | Préférences par personne, par sujet et par canal (seuls les choix différents du réglage par défaut sont utiles). | 6 | RLS par organisation |
 | [notification_templates](#t-notification_templates) | Modèles personnalisés par l'organisation (un par sujet et par canal) ; sans ligne : modèle par défaut. | 7 | RLS par organisation |
 | [notifications](#t-notifications) | Notifications dans l'application (cloche de l'en-tête) ; lues quand la personne ouvre la page des notifications. | 9 | RLS par organisation |
-| [organizations](#t-organizations) | — | 18 | commune |
-| [platform_settings](#t-platform_settings) | Réglages de la plateforme (une seule ligne, id = 1), communs à toutes les organisations. | 7 | commune |
+| [organizations](#t-organizations) | — | 18 | RLS par organisation |
+| [platform_settings](#t-platform_settings) | Réglages de la plateforme (une seule ligne, id = 1), communs à toutes les organisations. | 8 | commune |
 
 <a id="t-client_measures"></a>
 
@@ -986,6 +986,7 @@ Réglages de la plateforme (une seule ligne, id = 1), communs à toutes les orga
 | `updated_by` | uuid | oui |  |  |
 | `vapid_public_key` | text | oui |  |  |
 | `vapid_private_enc` | text | oui |  | secret |
+| `promotion` | jsonb | oui |  |  |
 
 Clés étrangères : `mail_organization_id` → organizations(id), suppression mise à vide ; `updated_by` → users(id), suppression mise à vide.
 
@@ -2321,6 +2322,7 @@ Relevés, nettoyage, étiquettes, sondes, contrôles, maintenance.
 
 | Table | Rôle | Colonnes | Isolation |
 |---|---|---|---|
+| [alimconfiance_inspections](#t-alimconfiance_inspections) | Contrôles sanitaires officiels publiés par Alim'confiance (ministère de l'Agriculture, Licence Ouverte, v0.764) : relus chaque semaine pour le SIRET de chaque établissement. | 8 | commune |
 | [allergen_pages](#t-allergen_pages) | Page publique des allergènes (v0.172) : une adresse par établissement, imprimée en QR pour les clients ; désactivable. | 9 | RLS par organisation |
 | [checklist_run_photos](#t-checklist_run_photos) | Photo de preuve d'un point de liste de contrôle (v0.127) : jamais modifiée ni supprimée. | 8 | RLS par organisation |
 | [checklist_runs](#t-checklist_runs) | Liste de contrôle remplie : réponses figées (libellé du point, oui / non / non évalué, commentaire). | 19 | RLS par organisation |
@@ -2375,6 +2377,27 @@ Relevés, nettoyage, étiquettes, sondes, contrôles, maintenance.
 | [thermometer_checks](#t-thermometer_checks) | Vérification d'un thermomètre dans l'eau glacée (v0.399) : valeur lue, écart à 0 °C, conforme si \|écart\| ≤ 1 °C. | 16 | RLS par organisation |
 | [trace_label_photos](#t-trace_label_photos) | Photos d'une étiquette de traçabilité (v0.249) : autant que voulu, ajoutées à tout moment. | 11 | RLS par organisation |
 | [trace_labels](#t-trace_labels) | Traçabilité : photo de l'étiquette d'un produit (lot, DLC, marque) et informations relevées. | 23 | RLS par organisation |
+
+<a id="t-alimconfiance_inspections"></a>
+
+### alimconfiance_inspections
+
+Contrôles sanitaires officiels publiés par Alim'confiance (ministère de l'Agriculture, Licence Ouverte, v0.764) : relus chaque semaine pour le SIRET de chaque établissement.
+
+| Colonne | Type | Vide permis | Défaut | Classe |
+|---|---|---|---|---|
+| `inspection_number` | text | non |  |  |
+| `siret` | text | non |  |  |
+| `inspected_on` | date | non |  |  |
+| `level` | smallint | non |  |  |
+| `level_label` | text | non |  |  |
+| `published_name` | text | oui |  |  |
+| `published_address` | text | oui |  | personnel |
+| `fetched_at` | timestamptz | non | `now()` |  |
+
+Index : `alimconfiance_inspections_pkey` (clé primaire) `btree (inspection_number)` ; `alimconfiance_siret_idx` `btree (siret, inspected_on)`.
+
+Contrôles : `alimconfiance_level_ck` `CHECK (((level >= 1) AND (level <= 4)))`.
 
 <a id="t-allergen_pages"></a>
 
@@ -4065,6 +4088,7 @@ Fournisseurs, produits, commandes, réceptions, stocks, fiches techniques.
 | Table | Rôle | Colonnes | Isolation |
 |---|---|---|---|
 | [catalog_price_changes](#t-catalog_price_changes) | Historique des changements de prix catalogue (import d'une mercuriale ou saisie) : alimente les alertes de hausse. | 11 | RLS par organisation |
+| [ciqual_foods](#t-ciqual_foods) | Table de composition nutritionnelle Ciqual (Anses, Licence Ouverte, v0.764) : valeurs pour 100 g, téléchargée par le planificateur depuis ciqual.anses.fr (une fois par version publiée). | 14 | commune |
 | [credit_request_lines](#t-credit_request_lines) | — | 16 | RLS par organisation |
 | [credit_request_photos](#t-credit_request_photos) | Photos jointes à une demande d'avoir (produit abîmé, colis ouvert, étiquette) : 4 au maximum, 5 Mo chacune. | 8 | RLS par organisation |
 | [credit_request_receipts](#t-credit_request_receipts) | Avoirs reçus du fournisseur pour une demande d'avoir (audit Achats du 20/12/2026, AV-01) : saisis par le restaurant (numéro, date, montant HT) ou créés quand l'administration ALTAIR enregistre l'avoir comme pièce d'ac… | 14 | RLS par organisation |
@@ -4086,9 +4110,9 @@ Fournisseurs, produits, commandes, réceptions, stocks, fiches techniques.
 | [platform_offer_hidden](#t-platform_offer_hidden) | Prix de la base masqué dans Commander pour certains restaurants (v0.262) : appliqué aussi aux restaurants qui reçoivent le prix plus tard. | 4 | RLS par organisation |
 | [platform_supplier_assignments](#t-platform_supplier_assignments) | Fournisseurs de la base Achats attribués à un compte en mode « seulement ceux cochés » (v0.230, Admin ALTAIR › fiche client). | 4 | RLS par organisation |
 | [platform_supplier_hidden](#t-platform_supplier_hidden) | Fournisseur de la base masqué pour certains restaurants (v0.288, demande du porteur du 08/12/2026) : sa fiche est archivée chez eux (historique gardé, plus proposé dans Commander) et ne leur revient pas tant qu'il res… | 4 | RLS par organisation |
-| [price_list_inboxes](#t-price_list_inboxes) | Adresse de réception des mercuriales (v0.694, demande de Jonas du 20/12/2026) : un alias de la boîte Gmail d'ALTAIR (« boite+m-<jeton>@gmail.com ») propre à un groupe d'établissements ou à un établissement. | 7 | commune |
+| [price_list_inboxes](#t-price_list_inboxes) | Adresse de réception des mercuriales (v0.694, demande de Jonas du 20/12/2026) : un alias de la boîte Gmail d'ALTAIR (« boite+m-<jeton>@gmail.com ») propre à un groupe d'établissements ou à un établissement. | 7 | RLS par organisation |
 | [price_list_mail_results](#t-price_list_mail_results) | Ce qu'une mercuriale reçue a fait dans une organisation : prix appliqués, lignes à vérifier, ou fournisseur inconnu. | 10 | RLS par organisation |
-| [price_list_mails](#t-price_list_mails) | E-mail reçu sur une adresse de mercuriales : jamais traité deux fois (identifiant du message), pièce jointe gardée. | 12 | commune |
+| [price_list_mails](#t-price_list_mails) | E-mail reçu sur une adresse de mercuriales : jamais traité deux fois (identifiant du message), pièce jointe gardée. | 12 | RLS par organisation |
 | [price_request_lines](#t-price_request_lines) | Ligne demandée : quantité en colis si le produit a un conditionnement, sinon en unité de stock (comme un bon de commande). | 11 | RLS par organisation |
 | [price_request_offers](#t-price_request_offers) | Prix proposé par un fournisseur pour une ligne, HT par unité de stock ; null = ne peut pas fournir. | 7 | RLS par organisation |
 | [price_request_suppliers](#t-price_request_suppliers) | Fournisseur consulté : lien personnel (empreinte seule), réponse et origine (en ligne ou saisie par l'acheteur). | 11 | RLS par organisation |
@@ -4102,7 +4126,7 @@ Fournisseurs, produits, commandes, réceptions, stocks, fiches techniques.
 | [purchase_families](#t-purchase_families) | Catégories (familles) de produits propres à chaque restaurant (v0.356, demande du porteur du 12/12/2026) : ordre des pastilles, icône choisie ou image importée (déjà ramenée à la taille d'une icône par le navigateur). | 10 | RLS par organisation |
 | [purchase_invoice_lines](#t-purchase_invoice_lines) | — | 13 | RLS par organisation |
 | [purchase_invoices](#t-purchase_invoices) | — | 22 | RLS par organisation |
-| [purchase_items](#t-purchase_items) | — | 27 | RLS par organisation |
+| [purchase_items](#t-purchase_items) | — | 30 | RLS par organisation |
 | [purchase_order_groups](#t-purchase_order_groups) | Commande groupée (v0.166) : une seule commande chez un fournisseur pour plusieurs établissements, répartie en un bon par établissement (lignes, réception, facture et stock propres à chacun). | 11 | RLS par organisation |
 | [purchase_order_lines](#t-purchase_order_lines) | — | 16 | RLS par organisation |
 | [purchase_orders](#t-purchase_orders) | Bon de commande fournisseur : brouillon → envoyée → confirmée → reçue (ou annulée). | 44 | RLS par organisation |
@@ -4150,6 +4174,31 @@ Clés étrangères : `created_by` → users(id), suppression aucune action ; `it
 Index : `catalog_price_changes_created_by_fkx` `btree (created_by)` ; `catalog_price_changes_item_id_fk_idx` `btree (item_id)` ; `catalog_price_changes_org_idx` `btree (organization_id, effective_date)` ; `catalog_price_changes_pkey` (clé primaire) `btree (id)` ; `catalog_price_changes_supplier_id_fk_idx` `btree (supplier_id)`.
 
 Contrôles : `catalog_price_changes_price_ck` `CHECK (((new_price_ht >= (0)::numeric) AND ((old_price_ht IS NULL) OR (old_price_ht >= (0)::numeric))))` ; `catalog_price_changes_source_ck` `CHECK ((source = ANY (ARRAY['import'::text, 'manual'::text])))`.
+
+<a id="t-ciqual_foods"></a>
+
+### ciqual_foods
+
+Table de composition nutritionnelle Ciqual (Anses, Licence Ouverte, v0.764) : valeurs pour 100 g, téléchargée par le planificateur depuis ciqual.anses.fr (une fois par version publiée).
+
+| Colonne | Type | Vide permis | Défaut | Classe |
+|---|---|---|---|---|
+| `code` | integer | non |  |  |
+| `name` | text | non |  | personnel |
+| `subgroup` | text | oui |  |  |
+| `kcal` | numeric(10,3) | oui |  |  |
+| `protein` | numeric(10,3) | oui |  |  |
+| `carbs` | numeric(10,3) | oui |  |  |
+| `sugars` | numeric(10,3) | oui |  |  |
+| `fat` | numeric(10,3) | oui |  |  |
+| `saturated_fat` | numeric(10,3) | oui |  |  |
+| `fibre` | numeric(10,3) | oui |  |  |
+| `salt` | numeric(10,3) | oui |  |  |
+| `below_threshold` | text[] | non | `'{}'::text[]` |  |
+| `version` | text | non |  |  |
+| `fetched_at` | timestamptz | non | `now()` |  |
+
+Index : `ciqual_foods_name_idx` `btree (lower(name))` ; `ciqual_foods_pkey` (clé primaire) `btree (code)`.
 
 <a id="t-credit_request_lines"></a>
 
@@ -5106,12 +5155,15 @@ Rôle non décrit dans le schéma.
 | `net_quantity` | numeric(19,4) | oui |  |  |
 | `net_unit` | text | oui |  |  |
 | `thawed_shelf_life_days` | smallint | oui |  |  |
+| `ciqual_code` | integer | oui |  |  |
+| `ciqual_source` | text | oui |  |  |
+| `ciqual_for_name` | text | oui |  |  |
 
 Clés étrangères : `allergens_verified_by` → users(id), suppression mise à vide ; `default_supplier_id` → suppliers(id), suppression mise à vide ; `organization_id` → organizations(id), suppression en cascade ; `organization_id, default_supplier_id` → suppliers(organization_id, id), suppression aucune action ; `platform_item_id` → platform_catalog_items(id), suppression mise à vide.
 
 Index : `purchase_items_allergens_verified_by_fkx` `btree (allergens_verified_by)` ; `purchase_items_default_supplier_id_fk_idx` `btree (default_supplier_id)` ; `purchase_items_org_barcode_uq` (unique) `btree (organization_id, barcode) WHERE (barcode IS NOT NULL)` ; `purchase_items_org_id_uq` (unique) `btree (organization_id, id)` ; `purchase_items_org_name_unit_uq` (unique) `btree (organization_id, lower(name), unit)` ; `purchase_items_pkey` (clé primaire) `btree (id)` ; `purchase_items_platform_idx` `btree (platform_item_id)`.
 
-Contrôles : `purchase_items_catalog_ck` `CHECK (((catalog_price_ht IS NULL) OR (catalog_price_ht >= (0)::numeric)))` ; `purchase_items_net_ck` `CHECK ((((net_quantity IS NULL) AND (net_unit IS NULL)) OR ((net_quantity > (0)::numeric) AND (net_unit = ANY (ARRAY['L'::text, 'cl'::text, 'ml'::text, 'kg'::text, 'g'::text])))))` ; `purchase_items_opened_life_ck` `CHECK (((opened_shelf_life_days IS NULL) OR ((opened_shelf_life_days >= 1) AND (opened_shelf_life_days <= 60))))` ; `purchase_items_pack_ck` `CHECK (((pack_size IS NULL) OR (pack_size > (0)::numeric)))` ; `purchase_items_unit_ck` `CHECK ((unit = ANY (ARRAY['kg'::text, 'g'::text, 'L'::text, 'cl'::text, 'pièce'::text, 'botte'::text, 'carton'::text, 'caisse'::text, 'pack'::text, 'colis'::text, 'bouteille'::text, 'fût'::text, 'BIB'::text, 'sachet'::text, 'lot'::text, 'heure'::text, 'forfait'::text])))` ; `purchase_items_vat_ck` `CHECK (((vat_rate IS NULL) OR (vat_rate = ANY (ARRAY[(0)::numeric, 0.055, 0.10, 0.20]))))`.
+Contrôles : `purchase_items_catalog_ck` `CHECK (((catalog_price_ht IS NULL) OR (catalog_price_ht >= (0)::numeric)))` ; `purchase_items_ciqual_source_ck` `CHECK (((ciqual_source IS NULL) OR (ciqual_source = ANY (ARRAY['auto'::text, 'choisi'::text, 'aucun'::text]))))` ; `purchase_items_net_ck` `CHECK ((((net_quantity IS NULL) AND (net_unit IS NULL)) OR ((net_quantity > (0)::numeric) AND (net_unit = ANY (ARRAY['L'::text, 'cl'::text, 'ml'::text, 'kg'::text, 'g'::text])))))` ; `purchase_items_opened_life_ck` `CHECK (((opened_shelf_life_days IS NULL) OR ((opened_shelf_life_days >= 1) AND (opened_shelf_life_days <= 60))))` ; `purchase_items_pack_ck` `CHECK (((pack_size IS NULL) OR (pack_size > (0)::numeric)))` ; `purchase_items_unit_ck` `CHECK ((unit = ANY (ARRAY['kg'::text, 'g'::text, 'L'::text, 'cl'::text, 'pièce'::text, 'botte'::text, 'carton'::text, 'caisse'::text, 'pack'::text, 'colis'::text, 'bouteille'::text, 'fût'::text, 'BIB'::text, 'sachet'::text, 'lot'::text, 'heure'::text, 'forfait'::text])))` ; `purchase_items_vat_ck` `CHECK (((vat_rate IS NULL) OR (vat_rate = ANY (ARRAY[(0)::numeric, 0.055, 0.10, 0.20]))))`.
 
 <a id="t-purchase_order_groups"></a>
 
@@ -5766,6 +5818,7 @@ Ventes de la caisse, banque, Pennylane, budgets, bénéfice.
 | [fixed_assets](#t-fixed_assets) | Registre des immobilisations et contrats de crédit-bail ou de location financière (v0.162). | 22 | RLS par organisation |
 | [forecast_events](#t-forecast_events) | Événements pris en compte dans les prévisions (v0.166, FIN-FORECAST-005) : salon, concert, match, travaux, ou période de vacances corrigée à la main. | 10 | RLS par organisation |
 | [monthly_budgets](#t-monthly_budgets) | Budget mensuel par établissement : objectifs saisis par la direction (jamais un chiffre réalisé). | 13 | RLS par organisation |
+| [nearby_events](#t-nearby_events) | Événements publics autour d'un établissement (v0.764) : « Que faire à Paris ? | 11 | commune |
 | [pennylane_category_mappings](#t-pennylane_category_mappings) | Correspondance catégorie Pennylane → poste ALTAIR (v0.139, FIN-PENNY-001) par organisation. | 7 | RLS par organisation |
 | [pennylane_category_spreads](#t-pennylane_category_spreads) | — | 7 | RLS par organisation |
 | [pennylane_item_prices](#t-pennylane_item_prices) | Prix d'achat lus sur les lignes des factures fournisseurs Pennylane (recalculés à chaque synchronisation) : une ligne reliée à un article, quantité et prix HT ramenés à l'unité de stock. | 13 | RLS par organisation |
@@ -5784,6 +5837,7 @@ Ventes de la caisse, banque, Pennylane, budgets, bénéfice.
 | [sales_product_recipes](#t-sales_product_recipes) | Correspondance produit vendu (libellé caisse normalisé) → fiche technique (FIN-STOCK-004, ADR-088). | 11 | RLS par organisation |
 | [sales_server_links](#t-sales_server_links) | Serveurs de caisse reliés aux salariés (FIN-SALES-010) : association choisie par la direction pour un nom de serveur (clé normalisée) dans un établissement. | 9 | RLS par organisation |
 | [sales_service_periods](#t-sales_service_periods) | Horaires de service par établissement (ex. | 9 | RLS par organisation |
+| [school_holiday_periods](#t-school_holiday_periods) | Vacances scolaires publiées par l'Éducation nationale (v0.764, API data.education.gouv.fr « fr-en-calendrier-scolaire », Licence Ouverte 2.0) : relues chaque semaine pour les années absentes de la table intégrée (src/… | 7 | commune |
 | [treasury_settings](#t-treasury_settings) | Réglages de trésorerie par établissement (v0.144) : régime de TVA et jour d'échéance (à confirmer avec l'expert-comptable, ALTAIR n'invente aucune date légale), seuil d'alerte du solde lu dans Pennylane. | 8 | RLS par organisation |
 | [weather_days](#t-weather_days) | Météo d'un jour en un lieu (v0.446) : `prevision` (MET Norway) tant que la journée observée n'est pas publiée, puis `observe` (Météo-France, station la plus proche). | 8 | commune |
 | [weather_places](#t-weather_places) | Météo du planning (v0.446) : un lieu par position d'établissement (4 décimales, partagé par les établissements voisins, aucune donnée de restaurant). | 12 | commune |
@@ -6086,6 +6140,30 @@ Clés étrangères : `establishment_id` → establishments(id), suppression en c
 Index : `monthly_budgets_est_month_uq` (unique) `btree (establishment_id, month)` ; `monthly_budgets_org_idx` `btree (organization_id, month)` ; `monthly_budgets_pkey` (clé primaire) `btree (id)` ; `monthly_budgets_updated_by_fkx` `btree (updated_by)`.
 
 Contrôles : `monthly_budgets_month_ck` `CHECK ((EXTRACT(day FROM month) = (1)::numeric))` ; `monthly_budgets_values_ck` `CHECK ((((revenue_ht IS NULL) OR (revenue_ht >= (0)::numeric)) AND ((charges_ht IS NULL) OR (charges_ht >= (0)::numeric)) AND ((covers IS NULL) OR (covers >= 0)) AND ((food_cost_pct IS NULL) OR ((food_cost_pct >= (0)::numeric) AND (food_cost_pct <= (100)::numeric))) AND ((beverage_cost_pct IS NULL) OR ((beverage_cost_pct >= (0)::numeric) AND (beverage_cost_pct <= (100)::numeric))) AND ((labor_cost_pct IS NULL) OR ((labor_cost_pct >= (0)::numeric) AND (labor_cost_pct <= (100)::numeric)))))`.
+
+<a id="t-nearby_events"></a>
+
+### nearby_events
+
+Événements publics autour d'un établissement (v0.764) : « Que faire à Paris ?
+
+| Colonne | Type | Vide permis | Défaut | Classe |
+|---|---|---|---|---|
+| `place` | text | non |  |  |
+| `event_id` | text | non |  |  |
+| `title` | text | non |  |  |
+| `starts_at` | timestamptz | non |  |  |
+| `ends_at` | timestamptz | non |  |  |
+| `venue` | text | oui |  |  |
+| `distance_m` | integer | non |  |  |
+| `url` | text | oui |  |  |
+| `tags` | text | oui |  |  |
+| `price_type` | text | oui |  |  |
+| `fetched_at` | timestamptz | non | `now()` |  |
+
+Clés étrangères : `place` → weather_places(place), suppression en cascade.
+
+Index : `nearby_events_place_event_id_pk` (clé primaire) `btree (place, event_id)` ; `nearby_events_place_start_idx` `btree (place, starts_at)`.
 
 <a id="t-pennylane_category_mappings"></a>
 
@@ -6578,6 +6656,26 @@ Clés étrangères : `created_by` → users(id), suppression aucune action ; `es
 Index : `sales_service_periods_created_by_fkx` `btree (created_by)` ; `sales_service_periods_name_uq` (unique) `btree (establishment_id, lower(name))` ; `sales_service_periods_organization_id_fk_idx` `btree (organization_id)` ; `sales_service_periods_pkey` (clé primaire) `btree (id)`.
 
 Contrôles : `sales_service_periods_time_ck` `CHECK (((start_time ~ '^([01][0-9]\|2[0-3]):[0-5][0-9]$'::text) AND (end_time ~ '^([01][0-9]\|2[0-3]):[0-5][0-9]$'::text) AND (start_time <> end_time)))`.
+
+<a id="t-school_holiday_periods"></a>
+
+### school_holiday_periods
+
+Vacances scolaires publiées par l'Éducation nationale (v0.764, API data.education.gouv.fr « fr-en-calendrier-scolaire », Licence Ouverte 2.0) : relues chaque semaine pour les années absentes de la table intégrée (src/…
+
+| Colonne | Type | Vide permis | Défaut | Classe |
+|---|---|---|---|---|
+| `zone` | text | non |  |  |
+| `label` | text | non |  |  |
+| `from_day` | date | non |  |  |
+| `to_day` | date | non |  |  |
+| `school_year` | text | non |  |  |
+| `end_estimated` | boolean | non | `false` |  |
+| `fetched_at` | timestamptz | non | `now()` |  |
+
+Index : `school_holiday_periods_zone_label_from_day_pk` (clé primaire) `btree (zone, label, from_day)`.
+
+Contrôles : `school_holiday_periods_dates_ck` `CHECK ((to_day >= from_day))` ; `school_holiday_periods_zone_ck` `CHECK ((zone = ANY (ARRAY['A'::text, 'B'::text, 'C'::text])))`.
 
 <a id="t-treasury_settings"></a>
 
@@ -8229,7 +8327,7 @@ Mail, automatisations, intelligence, intégrations, documents.
 | [feedback_items](#t-feedback_items) | Idées, problèmes et questions envoyés depuis n'importe quel écran. | 22 | RLS par organisation |
 | [feedback_pulses](#t-feedback_pulses) | Micro-question après usage (« Cela vous a fait gagner du temps ? | 8 | RLS par organisation |
 | [feedback_testers](#t-feedback_testers) | Programme « Testeurs ALTAIR » : personnes volontaires pour essayer les nouveautés avant tout le monde et donner leur avis. | 3 | RLS par organisation |
-| [feedback_votes](#t-feedback_votes) | Une voix par personne et par idée. | 3 | commune |
+| [feedback_votes](#t-feedback_votes) | Une voix par personne et par idée. | 3 | RLS par organisation |
 | [integration_connections](#t-integration_connections) | — | 14 | RLS par organisation |
 | [integration_sync_runs](#t-integration_sync_runs) | Historique des synchronisations d'un connecteur (ALTAIR Connect) : une ligne par lecture, manuelle ou automatique. | 11 | RLS par organisation |
 | [mail_accounts](#t-mail_accounts) | Boîte mail reliée (Gmail par OAuth, lecture seule ; Outlook à venir). | 15 | RLS par organisation |
