@@ -75,7 +75,7 @@ export const MODULES: SiteModule[] = [
     problems: [
       "Des classeurs papier que personne ne remplit à l'heure.",
       "Un contrôle sanitaire préparé dans l'urgence.",
-      "Une application HACCP payée chaque mois, par établissement.",
+      "Une application HACCP de plus, séparée du planning et des achats.",
     ],
     features: [
       {
@@ -133,7 +133,7 @@ export const MODULES: SiteModule[] = [
       },
       {
         title: "Une équipe qui change",
-        text: "Extras, saisonniers, nouveaux commis : l'écran montre ce qu'il reste à faire et signale tout écart. Vous ajoutez autant de personnes que vous voulez, sans limite ni supplément.",
+        text: "Extras, saisonniers, nouveaux commis : l'écran montre ce qu'il reste à faire et signale tout écart. Chaque nouvelle personne a son accès en quelques secondes.",
       },
       {
         title: "Un contrôle à l'improviste",
@@ -171,7 +171,7 @@ export const MODULES: SiteModule[] = [
       extra: [
         shot("pointeuse", "d", "Pointeuse : heures prévues, pointées et écarts"),
         shot("equipe", "d", "Équipe : collaborateurs, rôles et rattachements"),
-        shot("rh", "d", "RH à surveiller : contrats, congés, bande d'heures"),
+        shot("rh", "d", "RH à faire : contrats, congés, bande d'heures"),
       ],
     },
     problems: [
@@ -325,7 +325,7 @@ export const MODULES: SiteModule[] = [
     intro:
       "Vos avis Google se suivent et se répondent au même endroit, votre fiche et vos actualités Google se gèrent depuis ALTAIR, vos clients reçoivent votre newsletter et leur carte de fidélité, et vos menus et affiches finis restent rangés.",
     shots: {
-      desktop: shot("reputation", "d", "Réputation : note moyenne, avis à traiter et répartition"),
+      desktop: shot("reputation", "d", "Avis : note moyenne, avis à traiter et répartition"),
       tablet: shot("reputation", "t", "Avis clients dans ALTAIR sur tablette"),
       phone: shot("reputation", "m", "Avis clients dans ALTAIR sur téléphone"),
       extra: [],
@@ -441,10 +441,10 @@ export const MODULES: SiteModule[] = [
       desktop: shot(
         "administration",
         "d",
-        "Structure et administration dans ALTAIR : sociétés, participations et établissements",
+        "Mes restaurants dans ALTAIR : établissements, sociétés et participations",
       ),
       tablet: shot("equipe", "t", "Équipe par établissement dans ALTAIR sur tablette"),
-      phone: shot("administration", "m", "Structure du groupe dans ALTAIR sur téléphone"),
+      phone: shot("administration", "m", "Restaurants et sociétés du groupe dans ALTAIR sur téléphone"),
       extra: [shot("equipe", "d", "Collaborateurs et rattachements par établissement")],
     },
     problems: [

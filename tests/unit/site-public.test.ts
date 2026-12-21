@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import { APPS, COMING_SOON, FAQ, MODULES, ROLES, SECURITY, moduleBySlug } from "@/lib/site/catalog";
 import { ALL_SITE_PATHS } from "@/lib/site/nav";
 import { formatEuros } from "@/lib/site/format";
+import { PHONE_TWINS, phoneVariant } from "@/lib/site/shots";
 import { PACKS } from "@/lib/modules/packs";
 
 const walk = (dir: string): string[] =>
@@ -230,7 +231,7 @@ describe("site public : promesses vérifiées (audit SV, v0.585)", () => {
   it("v0.689 : aucune promesse de gratuité ni aucun prix annoncé (demande du porteur du 20/12)", () => {
     // Ni « gratuit », ni « jamais payant », ni « 0 € » : ALTAIR pourra un jour devenir payant ; rien n'est facturé pour autant.
     const PROMISE =
-      /gratuit|jamais payant|(?<!\d)(?<!\d )0(?:&nbsp;|\u00a0| )€|sans abonnement|sans rien payer|à vie\b/i;
+      /gratuit|jamais payant|payée? chaque mois|sans limite ni supplément|(?<!\d)(?<!\d )0(?:&nbsp;|\u00a0| )€|sans abonnement|sans rien payer|à vie\b/i;
     const files = [
       ...SITE_FILES.filter((f) => /\.(tsx?|md)$/.test(f)),
       "src/app/llms.txt/route.ts",
@@ -299,5 +300,18 @@ describe("site public : mentions légales complètes (audit SV-09)", () => {
     // Contact : la boîte d'ALTAIR choisie par Jonas le 20/12 (v0.689), jamais sa boîte personnelle.
     expect(EDITOR.email).toBe("aburubiehaltair@gmail.com");
     expect(readFileSync("src/app/mentions-legales/page.tsx", "utf8")).toContain("e.vatNumber");
+  });
+});
+
+// Site 100/100 (21/12) : sur téléphone, une capture d'ordinateur réduite à 360 px est illisible ; sa jumelle téléphone la remplace.
+describe("site public : captures lisibles sur téléphone", () => {
+  it("chaque jumelle téléphone déclarée existe et seules les captures d'ordinateur en ont une", () => {
+    for (const n of PHONE_TWINS) {
+      expect(existsSync(join("public/site", `${n}-m.webp`)), n).toBe(true);
+      expect(existsSync(join("public/site", `${n}-d.webp`)), n).toBe(true);
+    }
+    expect(phoneVariant("/site/haccp_releves-d.webp")).toBe("/site/haccp_releves-m.webp");
+    expect(phoneVariant("/site/finance_benefice-d.webp")).toBeUndefined();
+    expect(phoneVariant("/site/haccp-m.webp")).toBeUndefined();
   });
 });
