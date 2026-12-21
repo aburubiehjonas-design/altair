@@ -187,6 +187,26 @@ if (wantAndroid && app.location)
         ),
   );
 
+// Liens d'applis (AP2-03, audit applis v0.705, lot 3) : un lien altair.paris vers une page du module ouvre l'appli
+// installée au lieu du navigateur, une fois le site vérifié par Android (/.well-known/assetlinks.json). Seulement les pages
+// du module de l'appli, pour qu'un lien ne propose pas les cinq applis.
+if (wantAndroid)
+  edit("android/app/src/main/AndroidManifest.xml", (s) => {
+    if (s.includes("android:autoVerify")) return s;
+    const data = app.paths.map((p) => `\n                <data android:pathPrefix="${xml(p)}" />`).join("");
+    const filter = `
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" />
+                <data android:host="${xml(host)}" />${data}
+            </intent-filter>`;
+    const at = s.indexOf("</intent-filter>");
+    if (at < 0) throw new Error("AndroidManifest.xml inattendu : aucun intent-filter");
+    return s.slice(0, at + "</intent-filter>".length) + filter + s.slice(at + "</intent-filter>".length);
+  });
+
 if (wantAndroid) {
   // Audit cyber v0.610 (CY-12) : pas de sauvegarde Android de l'appli (Google Drive, transfert vers un nouveau téléphone) :
   // le témoin de session de la vue web ne doit pas suivre une sauvegarde ou être restauré sur un autre appareil.
@@ -280,10 +300,7 @@ if (wantIos) {
       .replace(/MARKETING_VERSION = [^;]+;/g, `MARKETING_VERSION = ${version};`)
       .replace(/CURRENT_PROJECT_VERSION = [^;]+;/g, `CURRENT_PROJECT_VERSION = ${build};`)
       // Droit « aps-environment » (notifications) : fichier d'autorisations rattaché à la cible App.
-      .replace(
-        /(CURRENT_PROJECT_VERSION = [^;]+;)/g,
-        push && pushIos ? "$1\n\t\t\t\tCODE_SIGN_ENTITLEMENTS = App/App.entitlements;" : "$1",
-      ),
+      .replace(/(CURRENT_PROJECT_VERSION = [^;]+;)/g, "$1\n\t\t\t\tCODE_SIGN_ENTITLEMENTS = App/App.entitlements;"),
   );
 }
 
@@ -305,19 +322,33 @@ class AltairBridgeViewController: CAPBridgeViewController {
   });
 }
 
-if (push && pushIos) {
+if (wantIos)
+  // Autorisations de l'appli iPhone : domaines associés (AP2-03, lot 3 : liens universels « applinks » et mots de passe
+  // du trousseau « webcredentials » pour altair.paris, vérifiés par /.well-known/apple-app-site-association), et
+  // notifications (« aps-environment ») quand elles sont activées.
   writeFileSync(
     path.join(dir, "ios/App/App/App.entitlements"),
     `<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+\t<key>com.apple.developer.associated-domains</key>
+\t<array>
+\t\t<string>applinks:${xml(host)}</string>
+\t\t<string>webcredentials:${xml(host)}</string>
+\t</array>${
+      push && pushIos
+        ? `
 \t<key>aps-environment</key>
-\t<string>production</string>
+\t<string>production</string>`
+        : ""
+    }
 </dict>
 </plist>
 `,
   );
+
+if (push && pushIos) {
   // Le jeton de l'iPhone est transmis au module de notifications (documentation de @capacitor/push-notifications).
   edit("ios/App/App/AppDelegate.swift", (s) => {
     if (s.includes("capacitorDidRegisterForRemoteNotifications")) return s;

@@ -8,6 +8,10 @@ import { describe, expect, it } from "vitest";
  * être relue puis ajoutée ici avec la raison qui la rend sûre ; sinon elle doit appeler une garde de session.
  */
 const PUBLIC_SURFACE: Record<string, string> = {
+  ".well-known/apple-app-site-association/route.ts":
+    "liens des applis iPhone (AP2-03) : identifiants publics des applis et chemins des modules, sans base",
+  ".well-known/assetlinks.json/route.ts":
+    "liens des applis Android (AP2-03) : identifiants publics des applis et empreinte publique du certificat, sans base",
   "allergenes/[jeton]/page.tsx": "lien partagé par le restaurant (jeton)",
   "api/achats/bon-de-commande/[token]/route.ts": "fichier ou manifeste à jeton aléatoire",
   "api/campagne/lien/[jeton]/[n]/route.ts": "newsletter : jeton haché par destinataire, compteurs plafonnés (N-12)",
