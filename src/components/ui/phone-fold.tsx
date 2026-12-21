@@ -1,0 +1,19 @@
+/**
+ * Bloc replié au téléphone seulement (audit total v0.700 AX-15, v0.703) : les longues pages Finance montrent d'abord les
+ * chiffres clés ; le détail s'ouvre d'un toucher. Rien n'est retiré : à partir de 640 px (navigateurs qui savent styler
+ * le contenu d'un <details>), le bloc est toujours ouvert et son bouton disparaît. Ailleurs, il reste un <details>
+ * ordinaire. Règles dans globals.css (.phone-fold).
+ */
+export function PhoneFold({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <details className="phone-fold group" data-phone-fold>
+      <summary className="phone-fold-summary flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 rounded-btn border border-border bg-surface px-4 text-sm font-semibold text-fg">
+        {label}
+        <span aria-hidden className="text-muted transition-transform group-open:rotate-180">
+          ▾
+        </span>
+      </summary>
+      <div className="mt-4 space-y-4">{children}</div>
+    </details>
+  );
+}

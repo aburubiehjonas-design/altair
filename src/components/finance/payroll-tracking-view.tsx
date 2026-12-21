@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Alert, Card, CardTitle, tableClass } from "@/components/ui/primitives";
+import { PhoneFold } from "@/components/ui/phone-fold";
 import { FigureCard } from "@/components/finance/figure";
 import { Money, formatEUR, fmtPayrollHours, type Amounts } from "@/lib/finance";
 import type { getPayrollTracking } from "@/lib/services/team/payroll-tracking";
@@ -111,104 +112,108 @@ export function PayrollTrackingView({
           pourrait révéler un salaire).
         </p>
       ) : (
-        <>
-          <Card className="mt-6 overflow-x-auto" data-section="payroll-days">
-            <CardTitle hint="Chargé (brut si le coefficient manque). Réel : heures validées, sinon pointées. « Non confirmé » : heures planifiées d'un jour passé sans validation ni pointage.">
-              Jour par jour
-            </CardTitle>
-            {!t.days.some((d) => d.planned.minutes > 0 || d.planned.gross !== null || d.actual || d.salesHt) ? (
-              <p className="text-sm text-muted">Aucune heure ni vente sur la période.</p>
-            ) : (
-              <table className={`${tableClass} min-w-[860px]`}>
-                <thead>
-                  <tr>
-                    <th>Jour</th>
-                    <th className="text-right">Heures prévues</th>
-                    <th className="text-right">Prévu</th>
-                    <th className="text-right">Heures réelles</th>
-                    <th className="text-right">Réel</th>
-                    <th className="text-right">CA HT</th>
-                    <th className="text-right">% CA réel</th>
-                    <th className="text-right">% CA prévu</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {t.days
-                    .filter((d) => d.planned.minutes > 0 || d.planned.gross !== null || d.actual || d.salesHt)
-                    .map((d) => (
-                      <tr key={d.date} data-day={d.date} className={d.overThreshold ? "bg-warning/10" : undefined}>
-                        <td>
-                          {dayLabel(d.date)}
-                          {!d.past && <span className="ml-1 text-xs text-muted">à venir</span>}
-                        </td>
-                        <td className="num text-right">
-                          {d.planned.minutes ? fmtPayrollHours(d.planned.minutes) : "—"}
-                        </td>
-                        <td className="num text-right">
-                          {d.planned.minutes || d.planned.gross !== null ? amt(d.planned) : "—"}
-                        </td>
-                        <td className="num text-right">
-                          {d.actual ? (
-                            fmtPayrollHours(d.actual.minutes)
-                          ) : d.past && d.planned.minutes ? (
-                            <span className="text-warning">Non confirmé</span>
-                          ) : (
-                            "—"
-                          )}
-                          {d.actual && d.unconfirmedMinutes > 0 && (
-                            <span className="block text-xs text-warning">
-                              {fmtPayrollHours(d.unconfirmedMinutes)} non confirmées
-                            </span>
-                          )}
-                        </td>
-                        <td className="num text-right">{d.past ? amt(d.actual) : "—"}</td>
-                        <td className="num text-right">
-                          {d.salesHt ? (
-                            eur(d.salesHt)
-                          ) : (
-                            <span className="text-muted">{t.canSales ? "Donnée manquante" : "Non visible"}</span>
-                          )}
-                        </td>
-                        <td className={`num text-right ${d.overThreshold ? "font-semibold text-warning" : ""}`}>
-                          {pctOrDash(d.ratioActual)}
-                        </td>
-                        <td className="num text-right">{pctOrDash(d.ratioPlanned)}</td>
-                      </tr>
-                    ))}
-                </tbody>
-              </table>
-            )}
-          </Card>
-          <div className="mt-6 grid gap-6 lg:grid-cols-2">
-            <Card className="overflow-x-auto" data-section="payroll-positions">
-              <CardTitle hint="Poste du contrat en vigueur le jour travaillé. Part : réel du poste ÷ réel total.">
-                Par poste
+        <div className="mt-6">
+          <PhoneFold label="Détail par jour, poste, équipe et semaine">
+            <Card className="overflow-x-auto" data-section="payroll-days">
+              <CardTitle hint="Chargé (brut si le coefficient manque). Réel : heures validées, sinon pointées. « Non confirmé » : heures planifiées d'un jour passé sans validation ni pointage.">
+                Jour par jour
               </CardTitle>
-              <GroupTable
-                rows={t.positions.map((g) => ({ label: g.key, ...g }))}
-                head="Poste"
-                share={t.actualLoaded.value ?? t.actualGross.value}
-              />
+              {!t.days.some((d) => d.planned.minutes > 0 || d.planned.gross !== null || d.actual || d.salesHt) ? (
+                <p className="text-sm text-muted">Aucune heure ni vente sur la période.</p>
+              ) : (
+                <table className={`${tableClass} min-w-[860px]`}>
+                  <thead>
+                    <tr>
+                      <th>Jour</th>
+                      <th className="text-right">Heures prévues</th>
+                      <th className="text-right">Prévu</th>
+                      <th className="text-right">Heures réelles</th>
+                      <th className="text-right">Réel</th>
+                      <th className="text-right">CA HT</th>
+                      <th className="text-right">% CA réel</th>
+                      <th className="text-right">% CA prévu</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {t.days
+                      .filter((d) => d.planned.minutes > 0 || d.planned.gross !== null || d.actual || d.salesHt)
+                      .map((d) => (
+                        <tr key={d.date} data-day={d.date} className={d.overThreshold ? "bg-warning/10" : undefined}>
+                          <td>
+                            {dayLabel(d.date)}
+                            {!d.past && <span className="ml-1 text-xs text-muted">à venir</span>}
+                          </td>
+                          <td className="num text-right">
+                            {d.planned.minutes ? fmtPayrollHours(d.planned.minutes) : "—"}
+                          </td>
+                          <td className="num text-right">
+                            {d.planned.minutes || d.planned.gross !== null ? amt(d.planned) : "—"}
+                          </td>
+                          <td className="num text-right">
+                            {d.actual ? (
+                              fmtPayrollHours(d.actual.minutes)
+                            ) : d.past && d.planned.minutes ? (
+                              <span className="text-warning">Non confirmé</span>
+                            ) : (
+                              "—"
+                            )}
+                            {d.actual && d.unconfirmedMinutes > 0 && (
+                              <span className="block text-xs text-warning">
+                                {fmtPayrollHours(d.unconfirmedMinutes)} non confirmées
+                              </span>
+                            )}
+                          </td>
+                          <td className="num text-right">{d.past ? amt(d.actual) : "—"}</td>
+                          <td className="num text-right">
+                            {d.salesHt ? (
+                              eur(d.salesHt)
+                            ) : (
+                              <span className="text-muted">{t.canSales ? "Donnée manquante" : "Non visible"}</span>
+                            )}
+                          </td>
+                          <td className={`num text-right ${d.overThreshold ? "font-semibold text-warning" : ""}`}>
+                            {pctOrDash(d.ratioActual)}
+                          </td>
+                          <td className="num text-right">{pctOrDash(d.ratioPlanned)}</td>
+                        </tr>
+                      ))}
+                  </tbody>
+                </table>
+              )}
             </Card>
-            <Card className="overflow-x-auto" data-section="payroll-teams">
-              <CardTitle hint="Équipe du shift ; un pointage sans shift prend l'équipe de la fiche salarié.">
-                Par équipe
-              </CardTitle>
-              <GroupTable rows={t.teams.map((g) => ({ label: g.key, ...g }))} head="Équipe" />
-            </Card>
-            <Card className="overflow-x-auto" data-section="payroll-weeks">
-              <CardTitle hint="« Prévu à date » : prévu limité aux jours où le réel est connu.">Par semaine</CardTitle>
-              <GroupTable
-                rows={t.weeks.map((g) => ({
-                  label: `${frDate(g.from).slice(0, 5)} → ${frDate(g.to).slice(0, 5)}`,
-                  ...g,
-                }))}
-                head="Semaine"
-                sales
-              />
-            </Card>
-          </div>
-        </>
+            <div className="grid gap-6 lg:grid-cols-2">
+              <Card className="overflow-x-auto" data-section="payroll-positions">
+                <CardTitle hint="Poste du contrat en vigueur le jour travaillé. Part : réel du poste ÷ réel total.">
+                  Par poste
+                </CardTitle>
+                <GroupTable
+                  rows={t.positions.map((g) => ({ label: g.key, ...g }))}
+                  head="Poste"
+                  share={t.actualLoaded.value ?? t.actualGross.value}
+                />
+              </Card>
+              <Card className="overflow-x-auto" data-section="payroll-teams">
+                <CardTitle hint="Équipe du shift ; un pointage sans shift prend l'équipe de la fiche salarié.">
+                  Par équipe
+                </CardTitle>
+                <GroupTable rows={t.teams.map((g) => ({ label: g.key, ...g }))} head="Équipe" />
+              </Card>
+              <Card className="overflow-x-auto" data-section="payroll-weeks">
+                <CardTitle hint="« Prévu à date » : prévu limité aux jours où le réel est connu.">
+                  Par semaine
+                </CardTitle>
+                <GroupTable
+                  rows={t.weeks.map((g) => ({
+                    label: `${frDate(g.from).slice(0, 5)} → ${frDate(g.to).slice(0, 5)}`,
+                    ...g,
+                  }))}
+                  head="Semaine"
+                  sales
+                />
+              </Card>
+            </div>
+          </PhoneFold>
+        </div>
       )}
     </div>
   );

@@ -95,6 +95,9 @@ describe("animations en pause hors de l'écran (site.css)", () => {
     const paused = new Set(rest![1]!.split(",").map((c) => c.trim()));
     const animated = [...css.matchAll(/(\.st-[a-z-]+) \{ animation: st-/g)].map((m) => m[1]!);
     expect(animated.length).toBeGreaterThan(5);
-    expect(animated.filter((c) => !paused.has(c))).toEqual([]);
+    // Audit total v0.700 AX-11 (v0.703) : .st-tab-in est un fondu unique (0,5 s), pas une boucle ; en pause hors écran,
+    // il figeait le texte de l'onglet à opacité 0 (grand vide au téléphone). Il doit au contraire rester hors de la liste.
+    expect(animated.filter((c) => !paused.has(c) && c !== ".st-tab-in")).toEqual([]);
+    expect(paused.has(".st-tab-in")).toBe(false);
   });
 });
