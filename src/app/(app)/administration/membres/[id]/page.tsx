@@ -5,7 +5,12 @@ import { ROLE_LABEL } from "@/lib/auth/permissions";
 import { describeModuleRoles } from "@/lib/auth/module-roles";
 import { visiblePermissionGroups } from "@/lib/auth/permission-catalog";
 import { moduleVisible, normalizePacks, viewOf } from "@/lib/modules/packs";
-import { getMemberAccess, listMembers } from "@/lib/services/account/members";
+import {
+  getMemberAccess,
+  grantableModuleLevelsFor,
+  grantableRolesFor,
+  listMembers,
+} from "@/lib/services/account/members";
 import { listEstablishments } from "@/lib/services/account/structure";
 import { ActionForm } from "@/components/ui/action-form";
 import { Badge, Card, CardTitle, PageHeader } from "@/components/ui/primitives";
@@ -56,7 +61,7 @@ export default async function MemberAccessPage({ params }: { params: Promise<{ i
       <PageHeader
         eyebrow="Équipe et accès"
         title={m.name}
-        meta={`${m.email} · ${m.all ? "Tous les établissements" : m.establishments.map((e) => e.name).join(", ") || "Aucun établissement"}. Les changements s'appliquent dès sa prochaine page.`}
+        meta={`${m.email} · ${m.all ? "Tous les établissements" : m.establishments.map((e) => e.name).join(", ") || "Aucun établissement"}. Changer son rôle ou ses établissements la déconnecte ; le réglage fin s'applique dès sa prochaine page.`}
       />
       <div className="mb-4 flex flex-wrap gap-1.5" data-member-summary>
         {roles ? (
@@ -96,6 +101,8 @@ export default async function MemberAccessPage({ params }: { params: Promise<{ i
               selected={m.establishments.map((e) => e.id)}
               isOwner={isOwner}
               restricted={restricted}
+              allowedRoles={grantableRolesFor(s.ctx)}
+              allowedLevels={grantableModuleLevelsFor(s.ctx)}
             />
           </ActionForm>
           <div className="mt-4 flex flex-wrap gap-3 border-t border-border pt-4">
