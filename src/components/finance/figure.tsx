@@ -281,7 +281,16 @@ export function MissingFigureCard({ label, reason, href }: { label: string; reas
 }
 
 /** Valeur d'une Figure en ligne (tableaux) : « Donnée manquante » si absente, formule et avertissements au survol. */
-export function FigureInline({ figure, prefix = "" }: { figure: Figure; prefix?: string }) {
+export function FigureInline({
+  figure,
+  prefix = "",
+  estimate = true,
+}: {
+  figure: Figure;
+  prefix?: string;
+  /** `false` pour un simple comptage (nombre d'avis…), qui n'est pas une estimation. */
+  estimate?: boolean;
+}) {
   const title = [figure.formula, ...figure.warnings].join(" · ");
   if (figure.value === null)
     return (
@@ -293,7 +302,7 @@ export function FigureInline({ figure, prefix = "" }: { figure: Figure; prefix?:
     <span className="num" title={title} data-figure={figure.key}>
       {prefix}
       {formatFigure(figure)}
-      <span className="ml-1 text-xs text-muted">estim.</span>
+      {estimate && <span className="ml-1 text-xs text-muted">estim.</span>}
     </span>
   );
 }

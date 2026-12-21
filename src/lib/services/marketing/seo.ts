@@ -350,7 +350,7 @@ export async function getSeo(
     .select({ isDemo: schema.organizations.isDemo })
     .from(schema.organizations)
     .where(eq(schema.organizations.id, ctx.organizationId));
-  const score = percentFigure("seo.score", "Score de visibilité", sc.earned, sc.total, {
+  const score = percentFigure("seo.score", "Fiche complète", sc.earned, sc.total, {
     period: { from: today, to: today },
     formula: "points des critères remplis ÷ points de tous les critères × 100 (critères pondérés de 1 à 3)",
     status: "estimated",
@@ -365,7 +365,7 @@ export async function getSeo(
     ],
     isDemo: !!org?.isDemo,
     warnings: [
-      "Contrôle de complétude de la fiche : ce n'est pas une position dans Google (Search Console et Google Business Profile ne sont pas reliés).",
+      "Contrôle de complétude de la fiche : ce n'est pas une position dans Google. Elle compte pour 40 points du score SEO local (page Mots-clés).",
     ],
   });
   return {
