@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
 import QRCode from "qrcode";
 import { requirePage } from "@/lib/auth/session";
-import { ROLE_LABEL } from "@/lib/auth/permissions";
+import { ROLE_LABEL, ROLE_PERMISSIONS } from "@/lib/auth/permissions";
+import { MODULE_ACCESS_LABEL, moduleAccessOf } from "@/lib/auth/module-roles";
+import { normalizePacks } from "@/lib/modules/packs";
 import { encryptionAvailable } from "@/lib/auth/secret-box";
 import { getSecurityStatus, pendingTotp } from "@/lib/services/account/account";
 import { Alert, Badge, PageHeader } from "@/components/ui/primitives";
@@ -68,6 +70,10 @@ export default async function ProfilePage({
   const console_ = s.org.isTest && s.user.platformAdmin;
   const canStructure = !console_ && hasPermission(s.ctx, "structure.view");
   const ests = canStructure ? await listEstablishments(s.ctx) : [];
+  const myModules = moduleAccessOf(
+    s.ctx.permissions ?? new Set(ROLE_PERMISSIONS[s.ctx.role]),
+    normalizePacks(s.org.modulePacks),
+  ).filter((m) => m.level !== "aucun");
   const initials =
     st.displayName
       .split(/\s+/)
@@ -116,9 +122,33 @@ export default async function ProfilePage({
             <p className="truncate text-lg font-semibold leading-tight text-fg">{st.displayName}</p>
             <p className="truncate text-sm text-muted">{st.email}</p>
             <p className="mt-1.5 flex flex-wrap items-center gap-1.5">
-              <Badge tone="accent">{ROLE_LABEL[s.ctx.role]}</Badge>
+              {s.ctx.role !== "module" && <Badge tone="accent">{ROLE_LABEL[s.ctx.role]}</Badge>}
               <Badge>{s.org.name}</Badge>
               {s.user.platformAdmin && <Badge tone="info">Administrateur ALTAIR</Badge>}
+            </p>
+            {/* Audit rôles RO-09 (21/12) : chacun voit ce que son accès lui ouvre, module par module. */}
+            <p className="mt-1.5 flex flex-wrap items-center gap-1.5 text-xs text-muted" data-my-access>
+              {s.ctx.role === "owner" ? (
+                <span>Tous les droits, sur tous les établissements.</span>
+              ) : (
+                <>
+                  <span>Mes accès :</span>
+                  {myModules.length ? (
+                    myModules.map((m) => (
+                      <Badge key={m.code} tone={m.tone}>
+                        {m.label} · {MODULE_ACCESS_LABEL[m.level].toLowerCase()}
+                      </Badge>
+                    ))
+                  ) : (
+                    <span>aucun module</span>
+                  )}
+                  <span>
+                    {s.ctx.establishmentIds === null
+                      ? "· tous les établissements"
+                      : `· ${pluriel(s.ctx.establishmentIds.length, "établissement")}`}
+                  </span>
+                </>
+              )}
             </p>
           </div>
         </section>
