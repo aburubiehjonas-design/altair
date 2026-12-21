@@ -305,7 +305,7 @@ const under = (path: string, prefix: string) =>
 export function pathHidden(path: string, view: ModuleView): boolean {
   if (!path || path === "/") return false;
   if (ALWAYS_OPEN.some((p) => under(path, p))) return false;
-  if (pathRemoved(path)) return true; // module retiré du code (v0.739)
+  if (pathRemoved(path)) return true; // module retiré du code (v0.742)
   if (under(path, CASHPAD_PATH)) return !cashpadOffered(view);
   let best: { len: number; visible: boolean } | null = null;
   for (const m of MODULES) {

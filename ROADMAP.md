@@ -1,6 +1,6 @@
 # Feuille de route
 
-**21/12/2026 (v0.739)** : modules masqués retirés du code à la demande de Jonas (copie complète sur la branche archive/modules-masques-v0705, données gardées).
+**21/12/2026 (v0.742)** : modules masqués retirés du code à la demande de Jonas (copie complète sur la branche archive/modules-masques-v0705, données gardées).
 
 **21/12/2026 (v0.737)** : Marketing 100/100, lot 2 : Référencement 4 fois plus court sur téléphone (fiche publique et annuaires repliés), réservations lisibles avec le numéro du client qui s'appelle d'un toucher.
 

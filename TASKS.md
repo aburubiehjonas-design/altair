@@ -2,7 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
-- [x] Modules masqués retirés du code (v0.739, AX-09 de l'audit total) ; copie sur `archive/modules-masques-v0705`.
+- [x] Modules masqués retirés du code (v0.742, AX-09 de l'audit total) ; copie sur `archive/modules-masques-v0705`.
 - [x] Audit Marketing 100/100 du 21/12, lot 1 (v0.734) : MKA-01, 02, 04 à 06, 08, 11 à 14. Restent lot 2 (téléphone), lot 3 (connexions à jour, migration) et lot 4 (essais réels avec Jonas).
 - [x] Audit Marketing 100/100 du 21/12, lot 1 (v0.734) : MKA-01, 02, 04 à 06, 08, 11 à 14. Lot 2 (v0.737) : MKA-10 Référencement replié sur téléphone, réservations. Restent lot 3 (connexions à jour, migration) et lot 4 (essais réels avec Jonas).
 - [x] Audit rôles et réglages du 21/12 (v0.731, RO-01 à RO-10) : pas d'escalade par la gestion des membres, rôle Achats sur l'accueil Achats, rôles lisibles module par module, comparaison des rôles, Mes accès, gérant de groupe verrouillé (attend la validation de Jonas).

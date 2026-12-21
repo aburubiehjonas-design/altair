@@ -44,7 +44,7 @@ export default async function Dashboard({
   if (!s0.org.modulesChosenAt && hasPermission(s0.ctx, "structure.manage")) {
     return <ModuleChooser firstName={s0.user.displayName.split(" ")[0] ?? ""} summary={await chooserSummary(s0.ctx)} />;
   }
-  // Accueil des modules choisis (le centre de commande Finance et Pilotage a été retiré, v0.739).
+  // Accueil des modules choisis (le centre de commande Finance et Pilotage a été retiré, v0.742).
   const sp = await searchParams;
   // « Bien démarrer avec ALTAIR » retiré du site (demande du porteur, 05/12/2026).
   // Accueil « À faire » (v0.448) : les tâches des modules cochés, rangées par importance.
