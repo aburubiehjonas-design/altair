@@ -43,12 +43,36 @@ describe("secrets des comptes cachés au rôle de cloisonnement", () => {
     expect(rows.length).toBe(Object.keys(userColumns).length + USER_SECRET_COLUMNS.length);
   });
 
-  it("les fonctions SECURITY DEFINER ne sont pas appelables sous le rôle de cloisonnement (sauf déclencheur)", async () => {
+  it("les fonctions SECURITY DEFINER ne sont pas appelables sous le rôle de cloisonnement (sauf déclencheur et garde RLS)", async () => {
     const { rows } = await pool.query<{ f: string }>(`
       SELECT p.proname AS f FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
        WHERE n.nspname = 'public' AND p.prosecdef AND p.prorettype <> 'trigger'::regtype
          AND has_function_privilege('altair_tenant', p.oid, 'EXECUTE')`);
-    expect(rows.map((r) => r.f)).toEqual([]);
+    // altair_tenant_member (migration 0291) : seule réponse oui/non « ce compte est membre de l'organisation liée ».
+    expect(rows.map((r) => r.f)).toEqual(["altair_tenant_member"]);
+  });
+
+  it("sous une organisation, les comptes et appartenances d'un autre restaurant sont invisibles (tour 1, K-703)", async () => {
+    await withTenant(A.ctx.organizationId, async () => {
+      const others = await db.select(userColumns).from(schema.users).where(eq(schema.users.id, B.ctx.userId));
+      expect(others).toEqual([]);
+      const all = await db.select({ id: schema.users.id }).from(schema.users);
+      expect(all.map((r) => r.id)).toContain(A.ctx.userId);
+      expect(all.map((r) => r.id)).not.toContain(B.ctx.userId);
+      const m = await db
+        .select({ org: schema.memberships.organizationId })
+        .from(schema.memberships)
+        .where(eq(schema.memberships.organizationId, B.ctx.organizationId));
+      expect(m).toEqual([]);
+      // Écrire une appartenance dans un autre restaurant est refusé.
+      await expect(
+        db.insert(schema.memberships).values({
+          organizationId: B.ctx.organizationId,
+          userId: A.ctx.userId,
+          role: "viewer",
+        } as never),
+      ).rejects.toMatchObject({ cause: { code: "42501" } });
+    });
   });
 
   it("une requête sous une organisation ne lit l'empreinte d'aucun compte, ni le sien ni celui d'un autre restaurant", async () => {

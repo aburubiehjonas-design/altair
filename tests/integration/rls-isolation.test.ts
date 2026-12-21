@@ -13,7 +13,7 @@ import { makeTenant, resetTestDatabase } from "./helpers";
  */
 let A: Awaited<ReturnType<typeof makeTenant>>, B: Awaited<ReturnType<typeof makeTenant>>;
 let estA: string, estB: string;
-/** Tables communes à toutes les organisations, volontairement hors RLS (voir la migration 0121). */
+/** Tables sans la politique tenant_isolation (migration 0121) ; memberships a ses propres politiques depuis la 0291. */
 const SHARED = ["memberships", "sessions", "account_invites"];
 
 beforeAll(async () => {
@@ -191,11 +191,15 @@ describe("isolation des restaurants dans la base (RLS)", () => {
     expect(currentTenant()).toBeNull();
   });
 
-  it("tables communes : la liste des organisations d'un compte reste lisible sous isolation", async () => {
+  it("appartenances : celles d'un autre restaurant sont invisibles, celles de ses propres membres restent lisibles (migration 0291)", async () => {
     const m = await withTenant(A.org.id, () =>
       db.select().from(schema.memberships).where(eq(schema.memberships.organizationId, B.org.id)),
     );
-    expect(m.length).toBe(1);
+    expect(m.length).toBe(0);
+    const mine = await withTenant(A.org.id, () =>
+      db.select().from(schema.memberships).where(eq(schema.memberships.userId, A.ctx.userId)),
+    );
+    expect(mine.length).toBe(1);
   });
 
   it("interrupteur d'urgence ALTAIR_RLS=off : aucune isolation", async () => {
