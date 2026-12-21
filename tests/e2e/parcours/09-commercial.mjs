@@ -313,7 +313,11 @@ export default async function parcours({ browser, step, shot, loginAs }) {
       // chiffres Google vides (« Donnée manquante »), seulement l'encadré qui invite à la relier.
       await p.goto(BASE + "/reputation/fiche");
       await p.locator("[data-fiche-waiting]").waitFor();
-      assert.equal(await p.locator("[data-figure='google.fiche.views']").count(), 0, "pas de chiffres Google sans fiche reliée");
+      assert.equal(
+        await p.locator("[data-figure='google.fiche.views']").count(),
+        0,
+        "pas de chiffres Google sans fiche reliée",
+      );
       await p.locator("[data-fiche-month] [data-value]").waitFor();
       await p.locator("[data-fiche-counter]").waitFor();
       const ficheOverflow = await p.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
