@@ -350,6 +350,15 @@ describe("site public : vitesse et finitions (audit SV, v0.586)", () => {
     expect(ex).toContain("lg:flex-nowrap lg:overflow-x-auto");
     expect(ex).not.toContain("sm:flex-nowrap");
   });
+
+  it("site 100/100 (tour 3) : au doigt, boutons, onglets et liens du pied de page font au moins 44 px", () => {
+    expect(readFileSync("src/app/decouvrir/site.css", "utf8")).toMatch(
+      /\.site :is\(button, \[role=tab\], \.st-btn-sm\) \{ min-height: 44px; \}/,
+    );
+    const footer = readFileSync("src/components/site/footer.tsx", "utf8");
+    expect(footer).toContain("pointer-coarse:min-h-11");
+    expect(readFileSync("src/components/site/header.tsx", "utf8")).toContain("h-11 w-11");
+  });
 });
 
 describe("site public : mentions légales complètes (audit SV-09)", () => {
