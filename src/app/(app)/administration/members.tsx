@@ -1,11 +1,14 @@
 import Link from "next/link";
-import { ROLE_LABEL, type Role } from "@/lib/auth/permissions";
+import { ROLE_LABEL, ROLE_PERMISSIONS, type Role } from "@/lib/auth/permissions";
 import { GRANTABLE_ROLES } from "@/lib/services/account/members";
+import { sensitiveAdded } from "@/lib/auth/permission-catalog";
 import {
   MODULE_ROLES,
   MODULE_ROLE_LEVELS,
   MODULE_ROLE_LEVEL_LABEL,
+  MODULE_ACCESS_LABEL,
   describeModuleRoles,
+  moduleAccessOf,
   type ModuleRoles,
 } from "@/lib/auth/module-roles";
 import type { PackCode } from "@/lib/modules/packs";
@@ -33,6 +36,7 @@ export type Member = {
   shared: boolean;
   hidden: boolean;
   moduleRoles: ModuleRoles | null;
+  viaGroup: boolean;
 };
 const small =
   "inline-flex h-10 items-center justify-center rounded-btn border border-border bg-surface px-4 text-sm font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2 disabled:cursor-not-allowed disabled:opacity-50";
@@ -55,32 +59,54 @@ function ModuleRolesField({
   roles,
   role,
   isOwner,
+  allowedRoles,
+  allowedLevels,
 }: {
   prefix: string;
   packs: readonly PackCode[];
   roles: ModuleRoles;
   role: Role | null;
   isOwner: boolean;
+  allowedRoles?: readonly Role[];
+  allowedLevels?: Record<string, readonly string[]>;
 }) {
   const defs = MODULE_ROLES.filter((d) => packs.includes(d.code));
-  const full = GRANTABLE_ROLES.filter((r) => r !== "admin" || isOwner);
+  // Audit rôles RO-01 (21/12) : seuls les rôles qui ne dépassent pas les droits de l'appelant sont proposés (le serveur refuse les autres).
+  const full = allowedRoles ?? GRANTABLE_ROLES.filter((r) => r !== "admin" || isOwner);
   return (
-    <div className="space-y-3" data-module-roles>
-      <fieldset>
+    <div className="space-y-3" data-module-roles data-role-scope>
+      {/* Audit rôles RO-03 (21/12) : avec un rôle complet, on montre ce qu'il donne module par module (les cartes « Aucun »
+          faisaient croire à un accès nul) ; les cartes reviennent quand on choisit « Aucun : rôles par module ». CSS : globals.css. */}
+      {full.map((r) => (
+        <div
+          key={r}
+          data-role-summary-for={r}
+          className="rounded-lg border border-accent/30 bg-accent/5 p-3 text-xs text-fg"
+        >
+          <p>
+            Rôle complet : <strong>{ROLE_LABEL[r]}</strong>. Ce qu&apos;il donne, module par module :
+          </p>
+          <ul className="mt-2 grid gap-1.5 sm:grid-cols-2" data-role-modules>
+            {moduleAccessOf(new Set(ROLE_PERMISSIONS[r]), packs).map((m) => (
+              <li key={m.code} className="flex items-center gap-2" data-role-module={m.code}>
+                <span aria-hidden className={`h-2.5 w-2.5 shrink-0 rounded-full ${DOT[m.tone]}`} />
+                <span className="font-semibold">{m.label}</span>
+                <span className={m.level === "aucun" ? "text-muted" : ""}>{MODULE_ACCESS_LABEL[m.level]}</span>
+              </li>
+            ))}
+          </ul>
+          <p className="mt-2 text-muted">
+            Pour choisir module par module, mettez « Aucun : rôles par module » dans Rôle complet, plus bas.
+          </p>
+        </div>
+      ))}
+      <fieldset data-module-cards>
         <legend className="text-meta font-medium text-fg/90">Rôles (un ou plusieurs)</legend>
         <p className="mb-2 text-xs text-muted">
           La personne ne voit que ses modules. « Aucun » : le module n&apos;apparaît pas pour elle.
         </p>
-        {role !== null && (
-          // Audit total v0.700 AX-06 (v0.702) : avec un rôle complet, les cartes « Aucun » allumées faisaient croire à
-          // un accès nul ; on dit ce qui compte vraiment.
-          <p className="mb-2 rounded-lg border border-accent/30 bg-accent/5 p-2 text-xs text-fg" data-full-role-note>
-            Rôle complet actuel : <strong>{ROLE_LABEL[role]}</strong>. Il donne déjà ses accès sur tous les modules ;
-            les choix par module ci-dessous ne comptent que si vous retirez le rôle complet.
-          </p>
-        )}
         {/* Audit Réglages RG-03 (16/12/2026) : une carte par module et 3 gros choix, lisibles sur téléphone (avant : tableau plus large que l'écran). */}
-        <div className={`grid gap-2 lg:grid-cols-2 ${role !== null ? "opacity-60" : ""}`}>
+        <div className="grid gap-2 lg:grid-cols-2">
           {defs.map((d) => (
             <div
               key={d.code}
@@ -95,23 +121,33 @@ function ModuleRolesField({
               </p>
               <p className="mb-2 ml-[18px] text-xs text-muted">{d.hint}</p>
               <div className="grid grid-cols-3 gap-1.5">
-                {MODULE_ROLE_LEVELS.map((l) => (
-                  <label
-                    key={l}
-                    htmlFor={`${prefix}-${d.code}-${l}`}
-                    className="flex min-h-11 cursor-pointer items-center justify-center rounded-btn border border-border bg-surface-2/60 px-2 py-1.5 text-center text-xs font-semibold leading-tight text-fg has-[:checked]:border-accent has-[:checked]:bg-accent has-[:checked]:text-white has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-accent"
-                  >
-                    <input
-                      type="radio"
-                      name={`mr_${d.code}`}
-                      value={l}
-                      defaultChecked={(roles[d.code] ?? "aucun") === l}
-                      id={`${prefix}-${d.code}-${l}`}
-                      className="sr-only"
-                    />
-                    {MODULE_ROLE_LEVEL_LABEL[l]}
-                  </label>
-                ))}
+                {MODULE_ROLE_LEVELS.map((l) => {
+                  // Audit rôles RO-01 : un niveau qui dépasse les droits de l'appelant est grisé (le serveur le refuserait).
+                  const off =
+                    l !== "aucun" &&
+                    !!allowedLevels &&
+                    !(allowedLevels[d.code] ?? []).includes(l) &&
+                    (roles[d.code] ?? "aucun") !== l;
+                  return (
+                    <label
+                      key={l}
+                      htmlFor={`${prefix}-${d.code}-${l}`}
+                      title={off ? "Vous n'avez pas vous-même ces droits" : undefined}
+                      className="flex min-h-11 cursor-pointer has-[:disabled]:cursor-not-allowed has-[:disabled]:opacity-40 items-center justify-center rounded-btn border border-border bg-surface-2/60 px-2 py-1.5 text-center text-xs font-semibold leading-tight text-fg has-[:checked]:border-accent has-[:checked]:bg-accent has-[:checked]:text-white has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-accent"
+                    >
+                      <input
+                        type="radio"
+                        name={`mr_${d.code}`}
+                        value={l}
+                        defaultChecked={(roles[d.code] ?? "aucun") === l}
+                        id={`${prefix}-${d.code}-${l}`}
+                        disabled={off}
+                        className="sr-only"
+                      />
+                      {MODULE_ROLE_LEVEL_LABEL[l]}
+                    </label>
+                  );
+                })}
               </div>
             </div>
           ))}
@@ -149,6 +185,8 @@ export function RoleScope({
   selected = [],
   isOwner,
   restricted,
+  allowedRoles,
+  allowedLevels,
 }: {
   prefix: string;
   ests: Est[];
@@ -159,6 +197,8 @@ export function RoleScope({
   selected?: string[];
   isOwner: boolean;
   restricted: boolean;
+  allowedRoles?: readonly Role[];
+  allowedLevels?: Record<string, readonly string[]>;
 }) {
   const allChecked = all && !restricted;
   return (
@@ -169,6 +209,8 @@ export function RoleScope({
         roles={moduleRoles}
         role={role === "module" ? null : role}
         isOwner={isOwner}
+        allowedRoles={allowedRoles}
+        allowedLevels={allowedLevels}
       />
       <fieldset className="space-y-2 text-sm">
         <legend className="mb-1.5 text-meta font-medium text-fg/90">Établissements</legend>
@@ -229,12 +271,16 @@ export function MembersCard({
   packs,
   isOwner,
   restricted,
+  allowedRoles,
+  allowedLevels,
 }: {
   members: Member[];
   ests: Est[];
   packs: readonly PackCode[];
   isOwner: boolean;
   restricted: boolean;
+  allowedRoles?: readonly Role[];
+  allowedLevels?: Record<string, readonly string[]>;
 }) {
   return (
     <div className="space-y-4">
@@ -258,6 +304,17 @@ export function MembersCard({
                   <Badge tone="warning">
                     réglage fin{m.permissionsAdded.length ? ` +${m.permissionsAdded.length}` : ""}
                     {m.permissionsRemoved.length ? ` −${m.permissionsRemoved.length}` : ""}
+                  </Badge>
+                )}
+                {!m.moduleRoles &&
+                  sensitiveAdded(m.permissionsAdded).map((l) => (
+                    <Badge key={l} tone="danger" className="max-sm:whitespace-normal" data-sensitive-added>
+                      + {l}
+                    </Badge>
+                  ))}
+                {m.viaGroup && (
+                  <Badge tone="info" data-via-group>
+                    gérant du groupe, réglé par l&apos;équipe ALTAIR
                   </Badge>
                 )}
                 {m.hidden && <Badge tone="neutral">compte d&apos;une autre organisation</Badge>}
@@ -313,7 +370,15 @@ export function MembersCard({
                 <Input id="inv-email" name="email" type="email" required autoComplete="off" />
               </div>
             </div>
-            <RoleScope prefix="inv" ests={ests} packs={packs} isOwner={isOwner} restricted={restricted} />
+            <RoleScope
+              prefix="inv"
+              ests={ests}
+              packs={packs}
+              isOwner={isOwner}
+              restricted={restricted}
+              allowedRoles={allowedRoles}
+              allowedLevels={allowedLevels}
+            />
             {/* RG-17 : un salarié a son accès depuis sa fiche Équipe (planning, bulletins, absences). */}
             <p className="text-xs text-muted">
               Pour un salarié, ouvrez plutôt son accès depuis sa fiche :{" "}
@@ -326,5 +391,70 @@ export function MembersCard({
         </div>
       </details>
     </div>
+  );
+}
+
+/**
+ * Rangs des rôles (audit rôles RO-10, 21/12/2026) : un tableau replié qui dit, pour chaque rôle complet, ce qu'il ouvre
+ * dans chaque module du compte, et s'il gère les membres ou les restaurants. Calculé depuis les droits réels du rôle.
+ */
+export function RolesComparison({ packs }: { packs: readonly PackCode[] }) {
+  const roles: Role[] = ["owner", ...GRANTABLE_ROLES];
+  const cols = MODULE_ROLES.filter((d) => packs.includes(d.code));
+  const short: Record<string, string> = {
+    aucun: "—",
+    en_partie: "En partie",
+    lecture: "Lecture",
+    modification_partielle: "Modif. en partie",
+    modification: "Modification",
+  };
+  return (
+    <details
+      className="rounded-[var(--radius-card)] border border-border bg-surface p-4 shadow-xs sm:p-5"
+      data-roles-compare
+    >
+      <summary className="cursor-pointer text-body font-semibold text-fg">Comparer les rôles</summary>
+      <p className="mt-2 text-xs text-muted">
+        Du plus large au plus étroit. « Modif. en partie » : le rôle modifie une partie du module seulement (par exemple
+        le Responsable gère l&apos;équipe sans voir les données sensibles).
+      </p>
+      <div className="mt-3 overflow-x-auto">
+        <table className="w-full min-w-[34rem] text-left text-xs">
+          <thead>
+            <tr className="border-b border-border text-muted">
+              <th className="py-2 pr-3 font-medium">Rôle</th>
+              {cols.map((c) => (
+                <th key={c.code} className="py-2 pr-3 font-medium">
+                  {c.label}
+                </th>
+              ))}
+              <th className="py-2 pr-3 font-medium">Membres</th>
+              <th className="py-2 font-medium">Restaurants</th>
+            </tr>
+          </thead>
+          <tbody>
+            {roles.map((r) => {
+              const perms = new Set<string>(ROLE_PERMISSIONS[r]);
+              return (
+                <tr key={r} className="border-b border-border last:border-0" data-role-row={r}>
+                  <th scope="row" className="py-2 pr-3 font-semibold text-fg">
+                    {ROLE_LABEL[r]}
+                  </th>
+                  {moduleAccessOf(perms, packs).map((m) => (
+                    <td key={m.code} className={`py-2 pr-3 ${m.level === "aucun" ? "text-muted" : "text-fg"}`}>
+                      {short[m.level]}
+                    </td>
+                  ))}
+                  <td className="py-2 pr-3">{perms.has("members.manage") ? "Gère" : "—"}</td>
+                  <td className="py-2">
+                    {perms.has("structure.manage") ? "Modifie" : perms.has("structure.view") ? "Voit" : "—"}
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+    </details>
   );
 }

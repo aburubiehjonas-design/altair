@@ -2,7 +2,8 @@
 
 ## V2 · Préparation du restaurant pilote
 
-- [x] Audit 100/100 HACCP/Finance, lot 1 (v0.726) : C-01 jours ouverts, C-11 phrase du sélecteur, C-14 RappelConso ; lots 2-4 à suivre (K-726).
+- [x] Audit rôles et réglages du 21/12 (v0.731, RO-01 à RO-10) : pas d'escalade par la gestion des membres, rôle Achats sur l'accueil Achats, rôles lisibles module par module, comparaison des rôles, Mes accès, gérant de groupe verrouillé (attend la validation de Jonas).
+- [x] Audit 100/100 HACCP/Finance, lot 1 (v0.732) : C-01 jours ouverts, C-11 phrase du sélecteur, C-14 RappelConso ; lots 2-4 à suivre (K-726).
 - [x] Accueil du site raccourci (v0.706, AX-12 de l'audit total).
 - [x] Audit total v0.700, lot 5 socle (v0.705) : AX-16, AX-17, AX-21, décision AX-18 (ADR-375) ; AX-19/AX-20 renvoyés aux chantiers sécurité et propreté (K-701).
 - [x] Audit total v0.700, lot 4 démo riche (v0.704) : AX-04, achats de démonstration (fournisseurs, produits, commandes).
