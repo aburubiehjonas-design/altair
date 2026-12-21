@@ -54,7 +54,7 @@ export async function testNotificationAction(_p: FormState): Promise<FormState> 
     const parts = [
       r.inApp && "cloche",
       r.email && "e-mail (en file)",
-      r.push && `push (${r.push} appareil${r.push > 1 ? "s" : ""})`,
+      r.push && `notification sur ${r.push} appareil${r.push > 1 ? "s" : ""} (arrive dans la minute)`,
       r.sms && "SMS simulé",
     ].filter(Boolean);
     return `Essai envoyé : ${parts.join(", ") || "aucun canal actif"}.`;

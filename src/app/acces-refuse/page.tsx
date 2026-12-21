@@ -6,7 +6,9 @@ import { currentSession, PLANNING_APP } from "@/lib/auth/session";
 import { permissionLabel } from "@/lib/auth/permission-catalog";
 import { PERMISSIONS, hasPermission } from "@/lib/auth/permissions";
 import { accessAdmins } from "@/lib/services/account/members";
-import { storeAppFromUserAgent } from "@/lib/pwa/store-apps";
+import { storeAppFromUserAgent, storeAppsForAccess } from "@/lib/pwa/store-apps";
+import { myEmployee } from "@/lib/services/team/employee-space";
+import { AppNotIncluded } from "@/components/shell/app-not-included";
 import { InstalledAppField } from "@/components/shell/installed-app-field";
 import { logoutAction } from "../login/actions";
 import { logged } from "@/lib/fallback";
@@ -24,8 +26,23 @@ export default async function Forbidden({ searchParams }: { searchParams: Promis
   const s = await currentSession().catch(logged("acces-refuse", null));
   const admins = s?.ctx ? await accessAdmins(s.ctx).catch(logged("acces-refuse", [])) : [];
   const who = admins.length ? admins.join(", ") : "le propriétaire ou un administrateur de votre organisation";
-  const storeApp = storeAppFromUserAgent((await headers()).get("user-agent"));
+  const ua = (await headers()).get("user-agent");
+  const storeApp = storeAppFromUserAgent(ua);
   const ownPlanning = !!s?.ctx && !s.tablet && hasPermission(s.ctx, "self.view");
+  // AP2-09 (v0.741) : dans une application des stores qui ne fait pas partie de l'accès du compte, on dit laquelle est la
+  // sienne (avec son lien) au lieu du nom d'un droit.
+  if (storeApp && s?.ctx && !s.tablet) {
+    const ctx = s.ctx;
+    const employee = ownPlanning ? !!(await myEmployee(ctx).catch(logged("acces-refuse", null))) : false;
+    const mine = storeAppsForAccess((p) => hasPermission(ctx, p), employee);
+    if (!mine.some((a) => a.code === storeApp.code)) {
+      return (
+        <main className="grid min-h-dvh place-items-center px-4 pb-[env(safe-area-inset-bottom)] pt-[env(safe-area-inset-top)]">
+          <AppNotIncluded app={storeApp} mine={mine} ua={ua} account={s.user} who={who} />
+        </main>
+      );
+    }
+  }
   return (
     <main className="grid min-h-dvh place-items-center px-4 pb-[env(safe-area-inset-bottom)] pt-[env(safe-area-inset-top)] text-center">
       <div className="w-full max-w-md">
