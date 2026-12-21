@@ -381,6 +381,8 @@
 - [ ] Rapprocher un export Cashpad réel et des pièces Pennylane pilote, puis valider le parcours anti-impayés.
 - [ ] Ajouter preuve de règlement, clôture financière et relance, puis brouillons et validation du Flash.
 
+## Terminé (21/12/2026, v0.775 « Mise en place d'un nouveau restaurant »)
+- [x] Audit des 4 parcours d'un nouveau membre (inscription et accueil, Achats, RH et Planning, HACCP) et corrections (carte « Mise en place », préréglages en un clic, retards HACCP, étape prix).
 ## Terminé (21/12/2026, v0.773-0.774 « Sécurité, 2 tours »)
 - [x] Tour 2 : RLS sur 9 tables annexes (mercuriales reçues, restaurants, appareils, codes…), robots rejoués.
 - [x] Comptes et appartenances cloisonnés entre restaurants (RLS `users`/`memberships`), allergies chiffrées (`sealedText`).

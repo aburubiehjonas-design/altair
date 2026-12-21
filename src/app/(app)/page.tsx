@@ -13,6 +13,9 @@ import { homeTodo } from "@/lib/services/steering/home-todo";
 import { parseTimeChoice } from "@/lib/home/todo";
 import { ModuleChooser } from "./module-chooser";
 import { chooserSummary } from "@/lib/services/account/module-packs";
+import { homeSetup } from "@/lib/services/steering/home-setup";
+import { setupNeeded } from "@/lib/home/setup";
+import { SetupCard } from "@/components/home/setup-card";
 /** « mardi 1 décembre 2026 » à partir d'une date ISO (affichage seul). */
 const longDay = (iso: string) =>
   new Date(`${iso}T12:00:00Z`).toLocaleDateString("fr-FR", {
@@ -48,10 +51,14 @@ export default async function Dashboard({
   const sp = await searchParams;
   // « Bien démarrer avec ALTAIR » retiré du site (demande du porteur, 05/12/2026).
   // Accueil « À faire » (v0.448) : les tâches des modules cochés, rangées par importance.
-  const [todo, briefing] = await Promise.all([
+  // « Mise en place » (audit nouveau membre, 21/12/2026) : tant que l'essentiel des modules n'est pas paramétré, une carte
+  // en tête de l'accueil remplace « Rien à faire, tout est à jour ».
+  const [todo, briefing, setup] = await Promise.all([
     homeTodo(s0.ctx, view.packs),
     serviceBriefing(s0.ctx, view.packs).catch(() => ({})),
+    homeSetup(s0.ctx, view.packs).catch(() => null),
   ]);
+  const showSetup = !!setup && setupNeeded(setup.steps);
   return (
     <PacksHome
       ctx={s0.ctx}
@@ -64,6 +71,11 @@ export default async function Dashboard({
       manageOpen={sp.modules === "1"}
       central={isCentralPurchasing(s0.user)}
       briefing={<ServiceBriefingCard b={briefing} />}
+      setup={
+        showSetup ? (
+          <SetupCard steps={setup.steps} establishmentName={setup.multi ? setup.establishmentName : null} />
+        ) : null
+      }
     />
   );
 }

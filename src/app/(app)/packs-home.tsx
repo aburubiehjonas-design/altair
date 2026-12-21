@@ -71,6 +71,7 @@ export function PacksHome({
   manageOpen = false,
   central = true,
   briefing = null,
+  setup = null,
 }: {
   ctx: AccessContext;
   firstName: string;
@@ -83,6 +84,8 @@ export function PacksHome({
   central?: boolean;
   /** Briefing du service (audit UX, F1) : équipe et livraisons du jour, en tête. */
   briefing?: React.ReactNode;
+  /** Carte « Mise en place » d'un compte neuf (src/lib/home/setup.ts) ; null quand l'essentiel est paramétré. */
+  setup?: React.ReactNode;
 }) {
   // Audit design D-01 (v0.751) : même ordre que les onglets du haut et le menu (HACCP, RH, Achats, Finance, Marketing).
   const mine = PACKS.filter((p) => packs.includes(p.code)).sort(
@@ -138,7 +141,8 @@ export function PacksHome({
           </nav>
         )}
       </div>
-      {briefing}
+      {setup}
+      {!setup && briefing}
       {hiddenNotice && (
         <div className="mb-6">
           <Alert tone="info" title="Cette page n'est pas disponible pour l'instant.">
@@ -148,21 +152,23 @@ export function PacksHome({
       )}
 
       {todo.tasks.length === 0 ? (
-        <div className="flex items-center gap-4 rounded-2xl bg-ok-soft px-5 py-4 text-ok-ink" data-home-todo-empty>
-          <span aria-hidden className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-ok text-white">
-            <Check className="h-5 w-5" strokeWidth={3} />
-          </span>
-          <div>
-            <p className="text-lg font-semibold">Rien à faire</p>
-            {/* Tour 2 (pages communes 100/100) : un compte en lecture seule ne reçoit pas les tâches de l'équipe ;
+        setup ? null : (
+          <div className="flex items-center gap-4 rounded-2xl bg-ok-soft px-5 py-4 text-ok-ink" data-home-todo-empty>
+            <span aria-hidden className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-ok text-white">
+              <Check className="h-5 w-5" strokeWidth={3} />
+            </span>
+            <div>
+              <p className="text-lg font-semibold">Rien à faire</p>
+              {/* Tour 2 (pages communes 100/100) : un compte en lecture seule ne reçoit pas les tâches de l'équipe ;
                 « tout est à jour » aurait pu être faux (HACCP en retard). */}
-            <p className="text-sm">
-              {ctx.role === "viewer"
-                ? "Votre accès est en lecture seule : les tâches de l'équipe ne s'affichent pas ici."
-                : "Tout est à jour dans vos modules."}
-            </p>
+              <p className="text-sm">
+                {ctx.role === "viewer"
+                  ? "Votre accès est en lecture seule : les tâches de l'équipe ne s'affichent pas ici."
+                  : "Tout est à jour dans vos modules."}
+              </p>
+            </div>
           </div>
-        </div>
+        )
       ) : (
         <div className="space-y-5" data-home-todo>
           {LEVELS.map((l) => {

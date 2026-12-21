@@ -1,5 +1,6 @@
 # Feuille de route
 
+**21/12/2026 (v0.775)** : audit « nouveau membre autonome » (inscription, Achats, RH et Planning, HACCP) : carte « Mise en place » sur l'accueil d'un compte neuf, frigos et horaires courants en un clic, plus de retards HACCP avant la création, prix tapé à la main reconnu (K-735).
 **21/12/2026 (v0.773-0.774)** : sécurité, 2 tours d'audit : comptes, appartenances, restaurants, mercuriales reçues et appareils cloisonnés entre restaurants dans la base, allergies des clients chiffrées. Reste K-773.
 
 **21/12/2026 (v0.766)** : HACCP et pages communes 100/100, tour 2 : la recherche trouve les onglets RH et tous les écrans HACCP malgré une faute de frappe, notifications identiques regroupées, suivi HACCP plus clair.
