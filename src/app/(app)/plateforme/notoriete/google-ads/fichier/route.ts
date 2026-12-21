@@ -13,7 +13,7 @@ export async function GET(req: Request) {
   return new Response(`\uFEFF${adsEditorCsv(budget)}`, {
     headers: {
       "Content-Type": "text/csv; charset=utf-8",
-      "Content-Disposition": `attachment; filename="altair-campagnes-google-ads-${budget / 100}-euros-par-jour.csv"`,
+      "Content-Disposition": `attachment; filename="altair-campagnes-google-ads-${budget / 100}-euros-par-jour-en-tout.csv"`,
       "Cache-Control": "no-store",
     },
   });

@@ -27,7 +27,7 @@ afterAll(async () => {
 describe("Faire connaître ALTAIR (administration)", () => {
   it("un membre qui n'est pas administrateur ALTAIR ne peut rien enregistrer", async () => {
     await expect(saveSocials(R.userId, { instagram: "instagram.com/x" })).rejects.toBeInstanceOf(PlatformAccessError);
-    await expect(setActionDone(R.userId, "conseils", true)).rejects.toBeInstanceOf(PlatformAccessError);
+    await expect(setActionDone(R.userId, "partenaires", true)).rejects.toBeInstanceOf(PlatformAccessError);
     expect(await readPromotion()).toEqual({ socials: {}, done: {} });
   });
 
@@ -53,13 +53,14 @@ describe("Faire connaître ALTAIR (administration)", () => {
   });
 
   it("coche et décoche une action, sans toucher aux comptes ; refuse une action inconnue ou déjà faite", async () => {
-    await setActionDone(A.userId, "conseils", true, { ip: null }, db, "2026-12-21");
-    expect((await readPromotion()).done).toEqual({ conseils: "2026-12-21" });
-    await setActionDone(A.userId, "conseils", false);
+    await setActionDone(A.userId, "partenaires", true, { ip: null }, db, "2026-12-21");
+    expect((await readPromotion()).done).toEqual({ partenaires: "2026-12-21" });
+    await setActionDone(A.userId, "partenaires", false);
     const p = await readPromotion();
     expect(p.done).toEqual({});
     expect(p.socials.instagram).toBe("https://instagram.com/altair.paris");
     await expect(setActionDone(A.userId, "inconnue", true)).rejects.toBeInstanceOf(PlatformActionError);
     await expect(setActionDone(A.userId, "search-console", true)).rejects.toBeInstanceOf(PlatformActionError);
+    await expect(setActionDone(A.userId, "reseaux-relies", true)).rejects.toBeInstanceOf(PlatformActionError);
   });
 });

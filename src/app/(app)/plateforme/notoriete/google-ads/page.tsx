@@ -14,6 +14,7 @@ import {
   NEGATIVE_KEYWORDS,
   SITELINKS,
   monthlyCapCents,
+  perCampaignCents,
 } from "@/lib/platform/promotion-kit";
 
 export const generateMetadata = platformMetadata("Administration ALTAIR · Google Ads");
@@ -53,16 +54,16 @@ export default async function NotorieteAdsPage() {
             {DAILY_BUDGETS_CENTS.map((b) => (
               <li key={b} className="flex items-center justify-between gap-3 rounded-lg border border-border p-3">
                 <span>
-                  <span className="block text-sm font-semibold text-fg">{formatEuros(b)} par jour et par campagne</span>
+                  <span className="block text-sm font-semibold text-fg">{formatEuros(b)} par jour en tout</span>
                   <span className="block text-xs text-muted">
-                    Au plus {formatEuros(monthlyCapCents(b) * CAMPAIGNS.length)} par mois pour les {CAMPAIGNS.length}{" "}
-                    campagnes
+                    {formatEuros(perCampaignCents(b))} par campagne · au plus{" "}
+                    {formatEuros(monthlyCapCents(perCampaignCents(b)) * CAMPAIGNS.length)} par mois
                   </span>
                 </span>
                 <a
                   href={`/plateforme/notoriete/google-ads/fichier?budget=${b}`}
                   download
-                  className={buttonClass("secondary", "sm")}
+                  className={`${buttonClass("secondary", "sm")} h-11 shrink-0 lg:h-9`}
                   aria-label={`Télécharger les campagnes à ${formatEuros(b)} par jour`}
                 >
                   <Download className="h-4 w-4" aria-hidden />

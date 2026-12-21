@@ -51,11 +51,15 @@ export default async function NotorieteReseauxPage() {
         </Card>
 
         <Card data-promo-profiles>
-          <CardTitle
-            hint={`Même nom partout pour qu'on retienne ALTAIR : ${HANDLE}. Textes prêts à coller dans chaque profil.`}
-          >
+          <CardTitle hint="Même nom partout, pour que tout le monde retienne ALTAIR. Textes prêts à coller dans chaque profil.">
             Profils à créer
           </CardTitle>
+          <div className="mb-3 flex items-center justify-between gap-2 rounded-lg border border-border p-3">
+            <span className="text-sm">
+              Nom du compte partout : <span className="font-semibold text-fg">{HANDLE}</span>
+            </span>
+            <CopyButton text={HANDLE} label="Copier le nom" />
+          </div>
           <ul className="divide-y divide-border">
             {NETWORKS.map((n) => {
               const linked = promo.socials[n.key];

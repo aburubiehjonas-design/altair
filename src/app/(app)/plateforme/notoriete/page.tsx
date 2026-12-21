@@ -7,12 +7,14 @@ import { readPromotion } from "@/lib/services/platform/promotion";
 import { ActionForm } from "@/components/ui/action-form";
 import { Alert, Badge, Card, CardTitle } from "@/components/ui/primitives";
 import { platformMetadata } from "@/app/(app)/plateforme/metadata";
-import { ALL_SITE_PATHS } from "@/lib/site/nav";
-import { CONSEILS } from "@/lib/site/conseils";
+import { ALL_SITE_PATHS, GUIDE_LINKS, PAGES } from "@/lib/site/nav";
+import { CONSEILS, conseilPath } from "@/lib/site/conseils";
+import { CopyButton } from "@/components/ui/copy-button";
 import {
   GBP_NOTE,
   GOOGLE_ACTIONS,
   KEYWORDS,
+  STORE_KEYWORDS,
   SEGMENT_LABEL,
   googleSearchUrl,
   type Segment,
@@ -25,13 +27,24 @@ export const dynamic = "force-dynamic";
 const SC = "https://search.google.com/search-console";
 const dayFr = (iso: string) => iso.split("-").reverse().join("/");
 
+/** Nom lisible de la page du site qui répond à une recherche. */
+const PAGE_LABEL: Record<string, string> = {
+  "/decouvrir": "Accueil du site",
+  ...Object.fromEntries(GUIDE_LINKS.map((g) => [g.href, g.label])),
+  ...Object.fromEntries(CONSEILS.map((c) => [conseilPath(c.slug), c.label])),
+  [PAGES.conseils.href]: PAGES.conseils.label,
+};
+
 /** Faire connaître ALTAIR › Google : où trouver les chiffres, actions à mener, recherches visées (administrateur seul). */
 export default async function NotorieteGooglePage() {
   const s = await requirePage();
   if (!(await isPlatformAdmin(s.user.id))) notFound();
   const promo = await readPromotion();
   const segments = Object.keys(SEGMENT_LABEL) as Segment[];
-  const todo = GOOGLE_ACTIONS.filter((a) => !a.doneOn && !promo.done[a.id]).length;
+  const hasSocials = Object.keys(promo.socials).length > 0;
+  const doneOf = (a: (typeof GOOGLE_ACTIONS)[number]) =>
+    a.doneOn ?? (a.auto === "socials" ? (hasSocials ? "auto" : undefined) : promo.done[a.id]);
+  const todo = GOOGLE_ACTIONS.filter((a) => !doneOf(a)).length;
   return (
     <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_380px]">
       <div className="grid gap-6">
@@ -46,13 +59,15 @@ export default async function NotorieteGooglePage() {
           </CardTitle>
           <ul className="divide-y divide-border">
             {GOOGLE_ACTIONS.map((a) => {
-              const doneOn = a.doneOn ?? promo.done[a.id];
+              const doneOn = doneOf(a);
               return (
                 <li key={a.id} className="flex flex-wrap items-start gap-3 py-3 first:pt-0 last:pb-0">
                   <span className="min-w-0 flex-1">
                     <span className="flex flex-wrap items-center gap-2">
                       <span className="text-sm font-semibold text-fg">{a.title}</span>
-                      {doneOn ? (
+                      {doneOn === "auto" ? (
+                        <Badge tone="success">Fait</Badge>
+                      ) : doneOn ? (
                         <Badge tone="success">Fait le {dayFr(doneOn)}</Badge>
                       ) : (
                         <Badge tone="neutral">À faire</Badge>
@@ -71,8 +86,9 @@ export default async function NotorieteGooglePage() {
                       </a>
                     )}
                   </span>
-                  {!a.doneOn && (
+                  {!a.doneOn && !a.auto && (
                     <ActionForm
+                      buttonClass="inline-flex h-11 items-center rounded-lg border border-border px-3 text-sm font-medium text-fg hover:border-accent lg:h-9"
                       action={setActionDoneAction}
                       hidden={{ id: a.id, done: promo.done[a.id] ? "0" : "1" }}
                       submit={promo.done[a.id] ? "Remettre à faire" : "Marquer fait"}
@@ -100,7 +116,10 @@ export default async function NotorieteGooglePage() {
                   </h3>
                   <ul className="divide-y divide-border rounded-lg border border-border">
                     {list.map((k) => (
-                      <li key={k.query} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2">
+                      <li
+                        key={k.query}
+                        className="flex flex-wrap items-center justify-between gap-x-3 gap-y-0 px-3 py-2"
+                      >
                         <span className="text-sm font-medium text-fg">« {k.query} »</span>
                         <span className="flex items-center gap-3 text-sm">
                           <Link
@@ -108,7 +127,7 @@ export default async function NotorieteGooglePage() {
                             target="_blank"
                             className="inline-flex min-h-11 items-center text-muted hover:text-fg lg:min-h-0"
                           >
-                            Page ALTAIR
+                            {PAGE_LABEL[k.page] ?? k.page}
                           </Link>
                           <a
                             href={googleSearchUrl(k.query)}
@@ -184,9 +203,30 @@ export default async function NotorieteGooglePage() {
             Voir les conseils sur le site
           </Link>
         </Card>
+        <Card data-promo-stores>
+          <CardTitle hint="À recoller dans App Store Connect, champ « Mots-clés » de chaque application (100 caractères au plus).">
+            Mots-clés des applications
+          </CardTitle>
+          <ul className="grid gap-2">
+            {STORE_KEYWORDS.map((k) => (
+              <li key={k.app} className="rounded-lg bg-surface-2 p-3">
+                <span className="flex items-center justify-between gap-2">
+                  <span className="text-sm font-semibold text-fg">{k.app}</span>
+                  <CopyButton text={k.keywords} label="Copier" />
+                </span>
+                <span className="mt-1 block text-xs text-muted [overflow-wrap:anywhere]">{k.keywords}</span>
+              </li>
+            ))}
+          </ul>
+        </Card>
         <Alert tone="info" title="Pas de fiche Google pour ALTAIR">
           {GBP_NOTE.text}{" "}
-          <a href={GBP_NOTE.source} target="_blank" rel="noopener" className="underline">
+          <a
+            href={GBP_NOTE.source}
+            target="_blank"
+            rel="noopener"
+            className="inline-flex min-h-11 items-center underline lg:min-h-0"
+          >
             Règle de Google
           </a>
         </Alert>

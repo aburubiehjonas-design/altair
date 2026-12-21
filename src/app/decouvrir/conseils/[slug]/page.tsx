@@ -139,7 +139,7 @@ export default async function ConseilPage({ params }: Props) {
               {c.sources.map((s) => (
                 <li key={s.label}>
                   {s.url ? (
-                    <a href={s.url} rel="noopener nofollow" target="_blank" className="underline">
+                    <a href={s.url} rel="noopener nofollow" target="_blank" className="inline-block py-1.5 underline">
                       {s.label}
                     </a>
                   ) : (

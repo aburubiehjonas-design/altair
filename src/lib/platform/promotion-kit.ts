@@ -73,6 +73,8 @@ export type PromoAction = {
   href?: string;
   /** Faite une fois pour toutes (vérifiée le 21/12/2026) : affichée cochée, sans case. */
   doneOn?: string;
+  /** Cochée toute seule dès qu'un compte d'ALTAIR est enregistré dans « Réseaux sociaux ». */
+  auto?: "socials";
 };
 
 export const GOOGLE_ACTIONS: PromoAction[] = [
@@ -83,12 +85,6 @@ export const GOOGLE_ACTIONS: PromoAction[] = [
       "Propriété altair.paris vérifiée, plan du site lu, changement d'adresse depuis l'ancienne adresse confirmé.",
     href: "https://search.google.com/search-console?resource_id=sc-domain%3Aaltair.paris",
     doneOn: "2026-12-12",
-  },
-  {
-    id: "conseils",
-    title: "Conseils pratiques publiés sur le site",
-    detail: `${CONSEILS.length} articles sourcés (températures, traçabilité, plan de maîtrise sanitaire, durée du travail, coût matière…) en plus des ${GUIDES.length} pages Solutions.`,
-    href: "/decouvrir/conseils",
   },
   {
     id: "sitemap-renvoi",
@@ -105,6 +101,7 @@ export const GOOGLE_ACTIONS: PromoAction[] = [
   },
   {
     id: "reseaux-relies",
+    auto: "socials",
     title: "Relier les réseaux d'ALTAIR au site",
     detail:
       "Enregistrez les adresses des comptes ALTAIR dans « Réseaux sociaux » : elles s'affichent en bas du site et sont annoncées à Google, qui relie ainsi la marque à ses comptes.",
@@ -120,6 +117,35 @@ export const GOOGLE_ACTIONS: PromoAction[] = [
     title: "Obtenir des liens vers altair.paris",
     detail:
       "Écoles hôtelières, associations de restaurateurs, chambres de commerce, presse spécialisée : un lien depuis un site reconnu fait plus monter ALTAIR que n'importe quel réglage.",
+  },
+];
+
+/** Mots-clés Apple des cinq applications (100 caractères au plus), identiques aux fiches `mobile/store/*.md` (testé). */
+export const STORE_KEYWORDS: { app: string; file: string; keywords: string }[] = [
+  {
+    app: "ALTAIR - HACCP",
+    file: "haccp",
+    keywords: "haccp,hygiène,restaurant,température,nettoyage,traçabilité,DLC,cuisine,PMS,brasserie,snack,étiquette",
+  },
+  {
+    app: "ALTAIR - PLANNING",
+    file: "planning",
+    keywords: "planning,horaires,restaurant,équipe,salariés,services,congés,absences,HCR,brasserie,snack,roulement",
+  },
+  {
+    app: "ALTAIR - POINTEUSE",
+    file: "pointeuse",
+    keywords: "pointeuse,pointage,badgeuse,restaurant,émargement,présence,heures,salariés,brasserie,snack,HCR",
+  },
+  {
+    app: "ALTAIR - COMMANDE",
+    file: "commande",
+    keywords: "commande,fournisseurs,restaurant,achats,inventaire,stock,réception,fiche technique,brasserie,avoir",
+  },
+  {
+    app: "ALTAIR - MARKETING",
+    file: "marketing",
+    keywords: "restaurant,marketing,avis,google,instagram,facebook,newsletter,fidélité,wallet,brasserie,snack",
   },
 ];
 
@@ -566,8 +592,11 @@ export const SITELINKS: { text: string; url: string }[] = [
 /** Accroches (25 caractères au plus). */
 export const CALLOUTS = ["Sans paiement", "Ouvert à tous", "Créé par un restaurateur", "Tablette et téléphone"];
 
-/** Budgets quotidiens proposés, en centimes. */
-export const DAILY_BUDGETS_CENTS = [500, 1000, 2000, 3000] as const;
+/** Budgets quotidiens proposés pour l'ensemble des campagnes, en centimes (partagés à parts égales entre elles). */
+export const DAILY_BUDGETS_CENTS = [1000, 2000, 4000, 8000] as const;
+
+/** Part de chaque campagne (centimes entiers, arrondie au centime inférieur : jamais plus que le total choisi). */
+export const perCampaignCents = (totalDailyCents: number) => Math.floor(totalDailyCents / CAMPAIGNS.length);
 
 /**
  * Plafond mensuel facturé par Google pour un budget quotidien moyen : 30,4 fois le budget quotidien
@@ -576,7 +605,8 @@ export const DAILY_BUDGETS_CENTS = [500, 1000, 2000, 3000] as const;
 export const monthlyCapCents = (dailyCents: number) => Math.round((dailyCents * 304) / 10);
 
 /** Fichier CSV des campagnes pour Google Ads Editor (Compte › Importer › Depuis un fichier). */
-export function adsEditorCsv(dailyBudgetCents: number): string {
+export function adsEditorCsv(totalDailyCents: number): string {
+  const dailyBudgetCents = perCampaignCents(totalDailyCents);
   const H = 15;
   const D = 4;
   const header = [

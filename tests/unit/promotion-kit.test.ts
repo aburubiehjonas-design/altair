@@ -12,6 +12,8 @@ import {
   SITELINKS,
   adsEditorCsv,
   monthlyCapCents,
+  perCampaignCents,
+  STORE_KEYWORDS,
 } from "@/lib/platform/promotion-kit";
 import { normalizeSocialUrl } from "@/lib/services/platform/promotion";
 import { ALL_SITE_PATHS } from "@/lib/site/nav";
@@ -68,6 +70,20 @@ describe("Faire connaître ALTAIR : kit de communication", () => {
     expect(new Set(KEYWORDS.map((k) => k.query)).size).toBe(KEYWORDS.length);
   });
 
+  it("les mots-clés des applications sont ceux des fiches des stores, 100 caractères au plus", () => {
+    for (const k of STORE_KEYWORDS) {
+      expect(len(k.keywords), k.app).toBeLessThanOrEqual(100);
+      expect(readFileSync(`mobile/store/${k.file}.md`, "utf8")).toContain(
+        `| Mots-clés Apple (100 max.) | ${k.keywords} |`,
+      );
+    }
+  });
+
+  it("le budget total est partagé entre les campagnes, sans jamais dépasser le total choisi", () => {
+    for (const b of DAILY_BUDGETS_CENTS) expect(perCampaignCents(b) * CAMPAIGNS.length).toBeLessThanOrEqual(b);
+    expect(perCampaignCents(1000)).toBe(250);
+  });
+
   it("plafond mensuel de Google : 30,4 fois le budget quotidien, en centimes entiers", () => {
     expect(monthlyCapCents(500)).toBe(15200);
     expect(monthlyCapCents(1000)).toBe(30400);
@@ -75,7 +91,7 @@ describe("Faire connaître ALTAIR : kit de communication", () => {
   });
 
   it("le fichier pour Google Ads Editor contient chaque campagne, mot-clé et annonce", () => {
-    const csv = adsEditorCsv(1000);
+    const csv = adsEditorCsv(4000);
     const lines = csv.trim().split("\r\n");
     expect(lines[0]).toMatch(/^Campaign,Campaign Type,Budget,/);
     expect(lines[0]).toContain("Headline 15");
@@ -86,7 +102,7 @@ describe("Faire connaître ALTAIR : kit de communication", () => {
     const ads = lines.filter((l) => l.includes("Responsive search ad"));
     expect(ads).toHaveLength(CAMPAIGNS.reduce((n, c) => n + c.adGroups.length, 0));
     expect(csv).toContain('"altair engineering"'.replace(/"/g, ""));
-    expect(adsEditorCsv(500)).toContain(",5.00,");
+    expect(adsEditorCsv(1000)).toContain(",2.50,");
   });
 });
 

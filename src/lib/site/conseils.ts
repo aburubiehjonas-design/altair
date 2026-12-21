@@ -169,7 +169,7 @@ export const CONSEILS: Conseil[] = [
     sources: [
       { label: "Règlement (CE) n° 178/2002, article 18" },
       {
-        label: "Ministère de l'Agriculture, note de service DGAL/SDSSA/N2005-8205 sur la traçabilité",
+        label: "Ministère de l'Agriculture, note de service DGAL/SDSSA/N2005-8205 du 17 août 2005 sur la traçabilité",
         url: "https://info.agriculture.gouv.fr/boagri/instruction-N2005-8205/telechargement",
       },
       {
@@ -408,7 +408,7 @@ export const CONSEILS: Conseil[] = [
       },
     ],
     sources: [
-      { label: "Code du travail, article L3123-11 (temps partiel, délai de prévenance)" },
+      { label: "Code du travail, articles L3123-11 et L3123-31 (temps partiel, délai de prévenance)" },
       { label: "Convention collective nationale des hôtels, cafés, restaurants (IDCC 1979)" },
     ],
     checkedOn: "2026-12-21",
@@ -529,7 +529,7 @@ export const CONSEILS: Conseil[] = [
       {
         h2: "1. La déclaration préalable à l'embauche (DPAE)",
         paragraphs: [
-          "Elle se fait auprès de l'Urssaf avant que le salarié commence, au plus tôt dans les huit jours qui précèdent l'embauche (article L1221-10 du Code du travail). Elle est obligatoire pour tous les contrats, extras compris.",
+          "Elle se fait auprès de l'Urssaf avant que le salarié commence, au plus tôt dans les huit jours qui précèdent l'embauche (articles L1221-10 et R1221-5 du Code du travail). Elle est obligatoire pour tous les contrats, extras compris.",
         ],
       },
       {
@@ -560,7 +560,7 @@ export const CONSEILS: Conseil[] = [
       },
     ],
     sources: [
-      { label: "Code du travail, article L1221-10 (déclaration préalable à l'embauche)" },
+      { label: "Code du travail, articles L1221-10 et R1221-5 (déclaration préalable à l'embauche)" },
       { label: "Code du travail, articles L1221-13 et D1221-23 (registre unique du personnel)" },
     ],
     checkedOn: "2026-12-21",

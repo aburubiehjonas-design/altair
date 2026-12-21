@@ -101,7 +101,7 @@ export async function setActionDone(
   dbx: DB = defaultDb,
   today: string = new Date().toISOString().slice(0, 10),
 ) {
-  if (!GOOGLE_ACTIONS.some((a) => a.id === actionId && !a.doneOn)) {
+  if (!GOOGLE_ACTIONS.some((a) => a.id === actionId && !a.doneOn && !a.auto)) {
     throw new PlatformActionError("Action inconnue.");
   }
   return withoutTenant(() =>
