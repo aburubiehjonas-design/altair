@@ -62,9 +62,11 @@ export default async function NotificationsPage() {
                       className={`min-w-0 text-sm text-fg max-sm:line-clamp-2 sm:truncate ${unread ? "font-semibold" : "font-medium"}`}
                     >
                       {n.title}
+                      {/* Tour 6 (v0.787) : au téléphone, le titre est coupé à 2 lignes et la pastille l'était avec lui ;
+                          la ligne « N fois depuis » dit déjà le nombre. */}
                       {count > 1 && (
                         <span
-                          className="ml-1.5 rounded-full bg-surface-2 px-1.5 text-xs font-semibold text-muted"
+                          className="ml-1.5 rounded-full bg-surface-2 px-1.5 text-xs font-semibold text-muted max-sm:hidden"
                           data-notif-count
                         >
                           × {count}

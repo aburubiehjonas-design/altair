@@ -42,6 +42,7 @@ export function RecentPagesStrip() {
         {list.map((p) => (
           <li key={p.href}>
             <Link
+              prefetch={false}
               href={p.href}
               className="flex min-h-12 items-center gap-2.5 rounded-xl border border-border bg-surface px-3 py-2 text-meta font-semibold text-fg hover:border-accent"
             >
@@ -77,6 +78,7 @@ export function SidebarRecentPages({ fallback }: { fallback: ReactNode }) {
         {list.map((p) => (
           <li key={p.href}>
             <Link
+              prefetch={false}
               href={p.href}
               title={p.group !== p.label ? `${p.group} · ${p.label}` : p.label}
               className="nav-item group relative flex min-h-9 items-center gap-2.5 rounded-lg px-2.5 py-1 text-sm font-medium text-muted hover:bg-surface/70 hover:text-fg"

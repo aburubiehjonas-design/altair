@@ -42,8 +42,12 @@ export function Breadcrumbs({ categories }: { categories: readonly NavCategory[]
   return (
     <nav aria-label="Fil d'Ariane" className="mb-3 print:hidden" data-breadcrumbs>
       <Link
+        prefetch={false}
         href={parent.href}
         className={`inline-flex min-h-11 items-center gap-1 text-sm font-medium text-muted hover:text-fg sm:hidden ${fromPicker ? "max-lg:hidden" : ""}`}
+        data-crumb-phone
+        // Sous-pages inscrites et parent qui n'en vient pas : le lien reste visible malgré data-subnav-active (globals.css).
+        data-keep={levels.length && !fromPicker ? "" : undefined}
       >
         <ChevronLeft className="h-4 w-4" aria-hidden />
         {parent.label}
@@ -52,7 +56,7 @@ export function Breadcrumbs({ categories }: { categories: readonly NavCategory[]
         {crumbs.map((c, i) => (
           <li key={`${c.href}-${i}`} className="flex items-center gap-1">
             {i > 0 && <ChevronRight className="h-3.5 w-3.5 shrink-0" aria-hidden />}
-            <Link href={c.href} className="rounded px-0.5 py-1 hover:text-fg hover:underline">
+            <Link prefetch={false} href={c.href} className="rounded px-0.5 py-1 hover:text-fg hover:underline">
               {c.label}
             </Link>
           </li>

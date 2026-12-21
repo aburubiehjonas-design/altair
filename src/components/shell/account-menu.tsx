@@ -74,11 +74,11 @@ export function AccountMenu({
           </div>
           {pagesOpen && (
             <div className="pt-1">
-              <Link role="menuitem" href="/profil" className={row}>
+              <Link prefetch={false} role="menuitem" href="/profil" className={row}>
                 <UserRound className="h-4 w-4 text-muted" aria-hidden />
                 Mon compte
               </Link>
-              <Link role="menuitem" href="/aide" className={row}>
+              <Link prefetch={false} role="menuitem" href="/aide" className={row}>
                 <CircleHelp className="h-4 w-4 text-muted" aria-hidden />
                 Aide
               </Link>

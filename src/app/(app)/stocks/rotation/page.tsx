@@ -80,7 +80,9 @@ export default async function RotationPage({
           </Select>
         </div>
         <SubmitOnChange />
-        <button className={buttonClass("secondary", "sm") + " h-10"}>Afficher</button>
+        <button data-soc-fallback className={buttonClass("secondary", "sm") + " h-10"}>
+          Afficher
+        </button>
       </form>
       {r.warnings.map((w) => (
         <Alert key={w} tone="info" title={w} />

@@ -78,6 +78,7 @@ export default async function PlanningProposalPage({
                 </Select>
                 <SubmitOnChange />
                 <button
+                  data-soc-fallback
                   type="submit"
                   className="h-10 rounded-btn px-3 text-sm text-fg border border-border bg-surface font-semibold shadow-xs hover:border-border-strong hover:bg-surface-2"
                 >

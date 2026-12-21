@@ -108,7 +108,7 @@ export default async function RhMonthClosePage({
             <Input id="fm-mois" name="mois" type="month" defaultValue={month} className="w-auto" />
           </div>
           <SubmitOnChange />
-          <button type="submit" className={buttonClass("secondary", "md")}>
+          <button data-soc-fallback type="submit" className={buttonClass("secondary", "md")}>
             Afficher
           </button>
         </form>

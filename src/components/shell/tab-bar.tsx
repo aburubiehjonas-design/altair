@@ -310,6 +310,7 @@ export function TabBar({
         const active = t.match();
         return (
           <Link
+            prefetch={false}
             key={t.href}
             href={t.href}
             aria-current={active ? "page" : undefined}
@@ -372,6 +373,7 @@ function UnifiedTabBar({
     const on = t.code === active;
     return (
       <Link
+        prefetch={false}
         key={t.code}
         href={t.href}
         aria-current={on ? "page" : undefined}
@@ -408,6 +410,7 @@ function UnifiedTabBar({
               {actions.map((a) => (
                 <li key={a.href}>
                   <Link
+                    prefetch={false}
                     href={a.href}
                     onClick={() => setOpenAt(null)}
                     className="flex min-h-12 items-center gap-3 py-2 text-body font-medium text-fg"
@@ -486,6 +489,7 @@ function ModuleTabBar({ hrefs, path, more }: { hrefs: string[]; path: string; mo
         const Icon = TAB_DEFS[href]!.icon;
         return (
           <Link
+            prefetch={false}
             key={href}
             href={href}
             aria-current={active ? "page" : undefined}
