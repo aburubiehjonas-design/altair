@@ -8,6 +8,7 @@ import Link from "next/link";
 import { ChevronRight, Clock, Mail, Truck } from "lucide-react";
 import type { ReceptionState } from "@/lib/services/purchasing/order-catalog";
 import { SupplierAvatar } from "@/components/purchasing/supplier-avatar";
+import { useStaged } from "@/components/ui/use-staged";
 
 export interface ReceptionView {
   id: string;
@@ -44,11 +45,21 @@ export function ReceptionLists({
   days: { day: string; label: string; orders: ReceptionView[] }[];
   multi: boolean;
 }) {
+  const rows = days.flatMap((d) => d.orders.map((o) => ({ o, day: d.day })));
+  // Audit vitesse 21/12 : 24 bons dans le HTML (les deux mises en page), le reste juste après l'ouverture.
+  const n = useStaged(rows.length, 24, 120);
+  let left = n;
+  const shownDays = [];
+  for (const d of days) {
+    if (left <= 0) break;
+    shownDays.push(d.orders.length <= left ? d : { ...d, orders: d.orders.slice(0, left) });
+    left -= d.orders.length;
+  }
   return (
     <>
-      <ReceptionTable rows={days.flatMap((d) => d.orders.map((o) => ({ o, day: d.day })))} multi={multi} />
+      <ReceptionTable rows={n < rows.length ? rows.slice(0, n) : rows} multi={multi} />
       <div className="space-y-6 lg:hidden">
-        {days.map((d) => (
+        {shownDays.map((d) => (
           <section key={d.day} aria-label={d.label} data-reception-day={d.day}>
             <h2 className="mb-3 text-body font-medium text-muted">{d.label}</h2>
             <ul className="space-y-3">

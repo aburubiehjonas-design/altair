@@ -126,11 +126,18 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     );
   }
   const limited = !hasPermission(s.ctx, "dashboard.view");
-  const [notes, seen, me, layout] = await Promise.all([
+  // Audit vitesse du 21/12 : les lectures de l'en-tête partent ensemble (avant, le bouton « Restaurant » et le sélecteur
+  // de société attendaient la fin des quatre premières, soit trois allers-retours de base au lieu d'un).
+  const [notes, seen, me, layout, restaurants, switchGroups] = await Promise.all([
     unreadNotificationCount(s.ctx),
     seenRelease(s.ctx.userId),
     hasPermission(s.ctx, "self.view") ? requestMyEmployee(s.ctx) : null,
     limited ? null : requestDashboardLayout(s.ctx),
+    // Un seul choix du restaurant (UX-10, lot 2c) : le bouton « Restaurant » est aussi dans l'en-tête du site.
+    restaurantChoices(s),
+    // Sélecteur sous le logo : ses sociétés ; équipe ALTAIR (v0.307), aussi les restaurants clients (tous pour le
+    // super-administrateur, ceux confiés pour un pôle), y compris pendant une assistance pour passer de l'un à l'autre.
+    organizationSwitchGroups(s),
   ]);
   // Menu et onglets calculés depuis les droits réels (MET-001/002, UX-004) : aucun lien vers « Accès refusé ».
   const nav = navigationFor(s.ctx, {
@@ -176,11 +183,6 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     ? (storeAppTabs(storeApp.code, (p) => hasPermission(s.ctx, p), !!me) ??
       nav.tabs.filter((h) => storeAppAllows(storeApp, h)))
     : nav.tabs;
-  // Un seul choix du restaurant (UX-10, lot 2c) : le bouton « Restaurant » est aussi dans l'en-tête du site.
-  const restaurants = await restaurantChoices(s);
-  // Sélecteur sous le logo : ses sociétés ; équipe ALTAIR (v0.307), aussi les restaurants clients (tous pour le
-  // super-administrateur, ceux confiés pour un pôle), y compris pendant une assistance pour passer de l'un à l'autre.
-  const switchGroups = await organizationSwitchGroups(s);
   const tools = (
     <SideTools
       search={nav.search}

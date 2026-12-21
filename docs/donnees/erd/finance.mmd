@@ -54,24 +54,6 @@ erDiagram
     text row_hash
     timestamptz created_at
   }
-  cash_counts {
-    uuid id PK
-    uuid organization_id FK
-    uuid establishment_id FK
-    date business_day
-    text kind
-    jsonb denominations
-    numeric_19_2_ counted_total
-    text comment
-    bytea photo
-    text photo_mime
-    uuid counted_by FK
-    timestamptz counted_at
-    timestamptz cancelled_at
-    uuid cancelled_by FK
-    text cancel_reason
-    timestamptz created_at
-  }
   cash_plan_items {
     uuid id PK
     uuid organization_id FK
@@ -84,23 +66,6 @@ erDiagram
     date end_date
     timestamptz archived_at
     uuid created_by FK
-    timestamptz created_at
-  }
-  cash_withdrawals {
-    uuid id PK
-    uuid organization_id FK
-    uuid establishment_id FK
-    date business_day
-    text kind
-    numeric_19_2_ amount
-    text label
-    bytea photo
-    text photo_mime
-    uuid recorded_by FK
-    timestamptz recorded_at
-    timestamptz cancelled_at
-    uuid cancelled_by FK
-    text cancel_reason
     timestamptz created_at
   }
   context_observations {
@@ -180,31 +145,6 @@ erDiagram
     text note
     uuid created_by FK
     timestamptz created_at
-  }
-  investment_scenarios {
-    uuid id PK
-    uuid organization_id FK
-    uuid establishment_id FK
-    text name
-    text kind
-    text status
-    numeric_19_4_ price
-    numeric_19_4_ fees
-    numeric_19_4_ works
-    numeric_19_4_ working_capital
-    numeric_19_4_ equity
-    numeric_6_3_ loan_rate_pct
-    integer loan_years
-    numeric_19_4_ revenue_ht
-    numeric_19_4_ ebe
-    numeric_19_4_ adjustments
-    numeric_19_4_ owner_pay
-    numeric_19_4_ maintenance_capex
-    text notes
-    uuid created_by FK
-    uuid updated_by FK
-    timestamptz created_at
-    timestamptz updated_at
   }
   monthly_budgets {
     uuid id PK
@@ -338,24 +278,6 @@ erDiagram
     jsonb indicators
     text audience
     jsonb send_condition
-  }
-  sales_challenges {
-    uuid id PK
-    uuid organization_id FK
-    uuid establishment_id FK
-    text name
-    text preset
-    text metric
-    jsonb keywords
-    jsonb categories
-    date from_day
-    date to_day
-    jsonb rewards
-    numeric_14_3_ target_value
-    jsonb results
-    timestamptz closed_at
-    uuid created_by FK
-    timestamptz created_at
   }
   sales_entries {
     uuid id PK
@@ -535,24 +457,6 @@ erDiagram
     uuid updated_by FK
     timestamptz updated_at
   }
-  waiter_closings {
-    uuid id PK
-    uuid organization_id FK
-    uuid establishment_id FK
-    date business_day
-    text waiter_label
-    text waiter_key
-    numeric_19_2_ groupe
-    numeric_19_2_ cb
-    numeric_19_2_ especes
-    numeric_19_2_ autre
-    uuid recorded_by FK
-    timestamptz recorded_at
-    timestamptz cancelled_at
-    uuid cancelled_by FK
-    text cancel_reason
-    timestamptz created_at
-  }
   weather_days {
     text place FK
     date day
@@ -585,20 +489,16 @@ erDiagram
   employees ||--o{ sales_server_links : "organization_id, employee_id"
   establishments ||--o{ bank_accounts : "establishment_id"
   establishments ||--o{ bank_transactions : "establishment_id"
-  establishments ||--o{ cash_counts : "establishment_id"
   establishments ||--o{ cash_plan_items : "establishment_id"
-  establishments ||--o{ cash_withdrawals : "establishment_id"
   establishments ||--o{ expense_entries : "establishment_id"
   establishments ||--o{ fixed_assets : "establishment_id"
   establishments ||--o{ forecast_events : "establishment_id"
-  establishments ||--o{ investment_scenarios : "establishment_id"
   establishments ||--o{ monthly_budgets : "establishment_id"
   establishments ||--o{ pennylane_item_prices : "establishment_id"
   establishments ||--o{ pennylane_match_decisions : "establishment_id"
   establishments ||--o{ pennylane_records : "establishment_id"
   establishments ||--o{ period_closes : "establishment_id"
   establishments ||--o{ report_schedules : "establishment_id"
-  establishments ||--o{ sales_challenges : "establishment_id"
   establishments ||--o{ sales_entries : "establishment_id"
   establishments ||--o{ sales_import_batches : "establishment_id"
   establishments ||--o{ sales_month_history : "establishment_id"
@@ -606,18 +506,14 @@ erDiagram
   establishments ||--o{ sales_server_links : "establishment_id"
   establishments ||--o{ sales_service_periods : "establishment_id"
   establishments ||--o{ treasury_settings : "establishment_id"
-  establishments ||--o{ waiter_closings : "establishment_id"
   organizations ||--o{ bank_accounts : "organization_id"
   organizations ||--o{ bank_imports : "organization_id"
   organizations ||--o{ bank_rules : "organization_id"
   organizations ||--o{ bank_transactions : "organization_id"
-  organizations ||--o{ cash_counts : "organization_id"
   organizations ||--o{ cash_plan_items : "organization_id"
-  organizations ||--o{ cash_withdrawals : "organization_id"
   organizations ||--o{ expense_entries : "organization_id"
   organizations ||--o{ fixed_assets : "organization_id"
   organizations ||--o{ forecast_events : "organization_id"
-  organizations ||--o{ investment_scenarios : "organization_id"
   organizations ||--o{ monthly_budgets : "organization_id"
   organizations ||--o{ pennylane_category_mappings : "organization_id"
   organizations ||--o{ pennylane_category_spreads : "organization_id"
@@ -626,7 +522,6 @@ erDiagram
   organizations ||--o{ pennylane_records : "organization_id"
   organizations ||--o{ period_closes : "organization_id"
   organizations ||--o{ report_schedules : "organization_id"
-  organizations ||--o{ sales_challenges : "organization_id"
   organizations ||--o{ sales_entries : "organization_id"
   organizations ||--o{ sales_families : "organization_id"
   organizations ||--o{ sales_family_rules : "organization_id"
@@ -639,7 +534,6 @@ erDiagram
   organizations ||--o{ sales_server_links : "organization_id"
   organizations ||--o{ sales_service_periods : "organization_id"
   organizations ||--o{ treasury_settings : "organization_id"
-  organizations ||--o{ waiter_closings : "organization_id"
   pennylane_records ||--o{ fixed_assets : "pennylane_record_id"
   pennylane_records ||--o{ pennylane_item_prices : "record_id"
   pennylane_records ||--o{ pennylane_match_decisions : "pennylane_record_id"
@@ -663,18 +557,12 @@ erDiagram
   users ||--o{ bank_accounts : "created_by"
   users ||--o{ bank_imports : "created_by"
   users ||--o{ bank_rules : "created_by"
-  users ||--o{ cash_counts : "cancelled_by"
-  users ||--o{ cash_counts : "counted_by"
   users ||--o{ cash_plan_items : "created_by"
-  users ||--o{ cash_withdrawals : "cancelled_by"
-  users ||--o{ cash_withdrawals : "recorded_by"
   users ||--o{ expense_entries : "created_by"
   users ||--o{ expense_entries : "deleted_by"
   users ||--o{ expense_entries : "double_count_decided_by"
   users ||--o{ fixed_assets : "created_by"
   users ||--o{ forecast_events : "created_by"
-  users ||--o{ investment_scenarios : "created_by"
-  users ||--o{ investment_scenarios : "updated_by"
   users ||--o{ monthly_budgets : "updated_by"
   users ||--o{ pennylane_category_mappings : "updated_by"
   users ||--o{ pennylane_category_spreads : "updated_by"
@@ -682,7 +570,6 @@ erDiagram
   users ||--o{ pennylane_records : "pay_decision_by"
   users ||--o{ period_closes : "closed_by"
   users ||--o{ report_schedules : "created_by"
-  users ||--o{ sales_challenges : "created_by"
   users ||--o{ sales_families : "created_by"
   users ||--o{ sales_family_rules : "created_by"
   users ||--o{ sales_import_batches : "imported_by"
@@ -695,7 +582,5 @@ erDiagram
   users ||--o{ sales_server_links : "created_by"
   users ||--o{ sales_service_periods : "created_by"
   users ||--o{ treasury_settings : "updated_by"
-  users ||--o{ waiter_closings : "cancelled_by"
-  users ||--o{ waiter_closings : "recorded_by"
   weather_places ||--o{ nearby_events : "place"
   weather_places ||--o{ weather_days : "place"

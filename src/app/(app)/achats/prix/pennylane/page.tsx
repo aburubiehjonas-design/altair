@@ -101,7 +101,9 @@ export default async function PennylanePricesPage({
             </Select>
           </div>
           <SubmitOnChange />
-          <button className={buttonClass("secondary", "sm")}>Afficher</button>
+          <button data-soc-fallback className={buttonClass("secondary", "sm")}>
+            Afficher
+          </button>
         </form>
       )}
       {!review ? (
