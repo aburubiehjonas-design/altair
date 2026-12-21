@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { headers } from "next/headers";
 import { Camera, MapPin, Megaphone, MessageSquareText, QrCode } from "lucide-react";
-import { monthLabel } from "@/lib/reputation/trend";
+import { monthShort } from "@/lib/reputation/trend";
 import { attributionLines } from "@/lib/marketing/monthly-report";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
@@ -240,7 +240,7 @@ export default async function MarketingTodayPage({
                 {t.trend.months.map((m) => (
                   <li key={m.month}>
                     <span className="block text-base font-semibold tabular-nums">{m.n}</span>
-                    <span className="text-muted">{monthLabel(m.month).slice(0, 4)}</span>
+                    <span className="text-muted">{monthShort(m.month)}</span>
                   </li>
                 ))}
               </ul>

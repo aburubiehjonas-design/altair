@@ -84,7 +84,7 @@ export function PacksHome({
   /** Briefing du service (audit UX, F1) : équipe et livraisons du jour, en tête. */
   briefing?: React.ReactNode;
 }) {
-  // Audit design D-01 (v0.718) : même ordre que les onglets du haut et le menu (HACCP, RH, Achats, Finance, Marketing).
+  // Audit design D-01 (v0.735) : même ordre que les onglets du haut et le menu (HACCP, RH, Achats, Finance, Marketing).
   const mine = PACKS.filter((p) => packs.includes(p.code)).sort(
     (a, b) => NAV_ORDER.indexOf(a.code) - NAV_ORDER.indexOf(b.code),
   );

@@ -39,7 +39,7 @@ export function CategoryBar({ categories }: { categories: readonly NavCategory[]
   if (categories.length < 2) return null;
   const current = categories.find((c) => c.code === active) ?? null;
   const pill = (on: boolean) =>
-    // Audit design D-05 (v0.720) : l'onglet ouvert porte le marine de la marque (texte et trait de 2 px dessous).
+    // Audit design D-05 (v0.737) : l'onglet ouvert porte le marine de la marque (texte et trait de 2 px dessous).
     `relative flex h-9 shrink-0 items-center gap-1.5 rounded-lg px-3 text-sm ${on ? "bg-surface font-semibold text-accent ring-1 ring-border after:absolute after:inset-x-3 after:-bottom-px after:h-0.5 after:rounded-full after:bg-accent" : "font-medium text-muted hover:bg-surface/70 hover:text-fg"}`;
   return (
     <>

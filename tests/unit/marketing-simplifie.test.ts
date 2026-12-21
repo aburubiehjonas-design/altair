@@ -100,7 +100,8 @@ describe("Réglages : connexions et réglages des modules au même endroit", () 
 
 describe("Réponses automatiques aux avis faciles à retrouver (v0.608)", () => {
   it("onglet du sous-menu Google et bouton de la page Avis vers la page des réponses", () => {
-    const google = readFileSync("src/components/google/google-sub-nav.tsx", "utf8");
+    // Groupe « Avis » du sous-menu Google depuis l'audit Marketing MKA-05 (21/12/2026).
+    const google = readFileSync("src/components/google/google-pages.ts", "utf8");
     expect(google).toContain('{ href: "/reputation/reponses", label: "Réponses automatiques" }');
     const avis = readFileSync("src/app/(app)/reputation/page.tsx", "utf8");
     expect(avis).toContain("data-reply-rules-link");
