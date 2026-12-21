@@ -50,6 +50,8 @@ const PUBLIC_SURFACE: Record<string, string> = {
   "controle/page.tsx": "accès contrôleur : lien à jeton, durée limitée, lecture seule",
   "controle/pms/route.ts": "accès contrôleur : lien à jeton, durée limitée, lecture seule",
   "controle/rh/route.ts": "accès contrôleur : lien à jeton, durée limitée, lecture seule",
+  "decouvrir/conseils/[slug]/page.tsx": "site public, aucune donnée de restaurant hors fiche publiée",
+  "decouvrir/conseils/page.tsx": "site public, aucune donnée de restaurant hors fiche publiée",
   "decouvrir/demonstration/page.tsx": "site public, aucune donnée de restaurant hors fiche publiée",
   "decouvrir/ecosysteme/page.tsx": "site public, aucune donnée de restaurant hors fiche publiée",
   "decouvrir/faq/page.tsx": "site public, aucune donnée de restaurant hors fiche publiée",

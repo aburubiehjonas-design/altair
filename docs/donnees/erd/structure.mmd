@@ -245,6 +245,7 @@ erDiagram
     uuid updated_by FK
     text vapid_public_key
     text vapid_private_enc
+    jsonb promotion
   }
   bank_transactions ||--o{ intercompany_flows : "bank_transaction_id"
   companies ||--o{ company_holdings : "child_company_id"
