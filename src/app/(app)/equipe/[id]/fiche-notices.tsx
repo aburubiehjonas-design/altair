@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { Money, formatEUR } from "@/lib/finance";
 import { Alert } from "@/components/ui/primitives";
 import { pluriel } from "@/lib/format/pluriel";
@@ -62,20 +61,6 @@ export function FicheNotices({ v }: { v: EmployeeView }) {
             </div>
           );
         })()}
-      {sp.embauche && (
-        <div className="mb-4" data-hired>
-          <Alert
-            tone="success"
-            title={`Fiche salarié créée et parcours d'intégration démarré (${Number(sp.embauche) || 0} étapes).`}
-          >
-            Saisissez maintenant le contrat et la DPAE ; l&apos;intégration se suit dans{" "}
-            <Link href="/equipe/integration" className="text-accent hover:underline">
-              Équipe › Intégration
-            </Link>
-            .
-          </Alert>
-        </div>
-      )}
     </>
   );
 }

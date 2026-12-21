@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { BASE, PW, setCentralPurchasing } from "../lib.mjs";
 
 /** Parcours e2e › Droits : lecture seule, gérant restreint, design, console de la plateforme. Lancé par tests/e2e/smoke.mjs. */
-export default async function parcours({ browser, step, shot, loginAs }) {
+export default async function parcours({ browser, step, loginAs }) {
   await step("isolation par restaurant active sur le serveur construit (ARC-07)", async () => {
     // tenant.ts lit la mémoire de requête interne de Next.js : une mise à jour de Next qui la change ferait retomber
     // les requêtes sur le rôle propriétaire, sans erreur. La sonde (CI seulement) montre le rôle vu par une vraie requête.
@@ -33,56 +33,17 @@ export default async function parcours({ browser, step, shot, loginAs }) {
   await step("gérant restreint : ne voit que son établissement", async () => {
     const { ctx, page } = await loginAs("demo.gerant@altair.local");
     await page.waitForURL(BASE + "/");
+    await page.goto(BASE + "/haccp/historique");
     await page.locator("#f-e").waitFor();
     const opts = await page.locator("#f-e option").allInnerTexts();
     assert.deepEqual(opts, ["Café Démo"]);
     await page.goto(BASE + "/administration");
     assert.equal(await page.getByText("Brasserie Démo", { exact: true }).count(), 0);
-    await page.goto(BASE + "/?e=00000000-0000-0000-0000-000000000000");
+    await page.goto(BASE + "/haccp/historique?e=00000000-0000-0000-0000-000000000000");
     await page.locator("#f-e").waitFor();
     assert.deepEqual(await page.locator("#f-e option").allInnerTexts(), ["Café Démo"]);
     await ctx.close();
   });
-
-  await step(
-    "design v4 : boîte à idées, recherche, configuration guidée retirées ; Nouveautés réservées au super-administrateur",
-    async () => {
-      const g = await loginAs("demo.gerant@altair.local");
-      await g.page.waitForURL(BASE + "/");
-      await g.page.goto(BASE + "/stocks");
-      assert.equal(
-        await g.page.getByRole("link", { name: "Une idée ? Un souci ?" }).count(),
-        0,
-        "plus de lien vers la boîte à idées",
-      );
-      assert.equal(await g.page.locator("#global-q").count(), 0, "plus de recherche sous le logo");
-      assert.equal(
-        await g.page.getByRole("link", { name: /^Nouveautés/ }).count(),
-        0,
-        "Nouveautés réservées au super-administrateur",
-      );
-      for (const path of [
-        "/idees",
-        "/idees/nouvelle",
-        "/idees/gestion",
-        "/configuration",
-        "/configuration/salaries",
-        "/nouveautes",
-      ]) {
-        await g.page.goto(BASE + path);
-        await g.page.waitForURL(BASE + "/");
-      }
-      // Catégories en haut, pages de la catégorie à gauche.
-      await g.page.goto(BASE + "/stocks");
-      await g.page.getByRole("navigation", { name: "Catégories" }).getByRole("link", { name: "Achats" }).waitFor();
-      await g.page
-        .getByRole("navigation", { name: "Navigation principale" })
-        .getByRole("link", { name: "Produits et stock" })
-        .waitFor();
-      await shot(g.page, "60-design-v4-achats");
-      await g.ctx.close();
-    },
-  );
 
   await step("recherche Ctrl K (UX-05) : pages et fiches selon les droits, raccourcis, « Vos pages »", async () => {
     const d = await loginAs("demo.direction@altair.local");

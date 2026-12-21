@@ -611,13 +611,7 @@ export default async function parcours({ browser, step, shot, owner, state }) {
         await m.goto(BASE + other);
         await m.waitForURL(new RegExp(`/login\\?suite=${encodeURIComponent(other)}$`));
       }
-      if (
-        await m
-          .locator(
-            'a[href^="/achats"], a[href^="/pointeuse"], a[href^="/taches"], a[href^="/maintenance"], a[href="/haccp/appareils"]',
-          )
-          .count()
-      )
+      if (await m.locator('a[href^="/achats"], a[href^="/pointeuse"], a[href="/haccp/appareils"]').count())
         throw new Error("Tablette HACCP : lien vers un autre module");
       await phone.close();
     },

@@ -33,18 +33,6 @@ export interface Recommendation {
   proposal?: { kind: "price_change"; matchKey: string };
 }
 
-export const RECO_DOMAIN_LABEL: Record<RecoDomain, string> = {
-  achats: "Achats",
-  carte: "Carte et prix",
-  ventes: "Ventes",
-  budget: "Objectifs du mois",
-};
-export const RECO_SEVERITY_LABEL: Record<RecoSeverity, string> = {
-  urgent: "Urgent",
-  important: "Important",
-  conseil: "Conseil",
-};
-
 /** Mention portée par toutes les recommandations chiffrées. */
 export const RECO_DISCLAIMER =
   "Estimation de gestion calculée par ALTAIR, pas un résultat comptable (Pennylane reste la comptabilité officielle).";

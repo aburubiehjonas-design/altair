@@ -47,7 +47,6 @@ export const CANDIDATE_STAGES = [
 ] as const;
 export type CandidateStage = (typeof CANDIDATE_STAGES)[number]["code"];
 export const OPEN_STAGES = CANDIDATE_STAGES.filter((s) => s.open).map((s) => s.code) as CandidateStage[];
-export const stageLabel = (c: string) => CANDIDATE_STAGES.find((s) => s.code === c)?.label ?? c;
 export const isOpenStage = (c: string) => (OPEN_STAGES as string[]).includes(c);
 
 export const CANDIDATE_SOURCES = [
@@ -60,13 +59,6 @@ export const CANDIDATE_SOURCES = [
   { code: "ecole", label: "École hôtelière" },
   { code: "autre", label: "Autre" },
 ] as const;
-export const sourceLabel = (c: string) => CANDIDATE_SOURCES.find((s) => s.code === c)?.label ?? c;
-
-export const OPENING_STATUSES = [
-  { code: "ouvert", label: "Ouvert" },
-  { code: "pourvu", label: "Pourvu" },
-  { code: "ferme", label: "Fermé" },
-] as const;
 
 /**
  * Conservation des candidatures non retenues : 2 ans après le dernier contact, sauf accord du candidat pour plus longtemps.
@@ -74,8 +66,6 @@ export const OPENING_STATUSES = [
  * (délibération n° 2023-005 du 12 janvier 2023). Vérifié le 01/12/2026.
  */
 export const CANDIDATE_RETENTION_MONTHS = 24;
-export const CANDIDATE_RETENTION_SOURCE =
-  "CNIL, référentiel « recrutement » (délibération n° 2023-005) : 2 ans après le dernier contact. Vérifié le 01/12/2026, à faire valider.";
 
 /** Une candidature non retenue (ou abandonnée) dont le dernier contact dépasse la durée de conservation. */
 export function candidateExpired(c: { stage: string; lastContactAt: Date | string }, today: string): boolean {
@@ -181,9 +171,6 @@ export const TRAINING_CATEGORIES = [
   { code: "langues", label: "Langues", validityMonths: null },
   { code: "autre", label: "Autre", validityMonths: null },
 ] as const;
-export const trainingCategoryLabel = (c: string) => TRAINING_CATEGORIES.find((x) => x.code === c)?.label ?? c;
-export const TRAINING_VALIDITY_SOURCE =
-  "SST : INRS (24 mois) ; permis d'exploitation : C. santé publ. L3332-1-1 (10 ans). Vérifié le 01/12/2026, à faire valider.";
 
 /** Échéance proposée pour une formation réalisée (null si aucune règle connue pour la catégorie). */
 export function suggestedValidUntil(category: string, doneOn: string | null): string | null {
@@ -201,14 +188,6 @@ export function trainingState(t: { status: string; validUntil: string | null }, 
   if (t.validUntil < today) return "expiree";
   return daysBetween(today, t.validUntil) <= TRAINING_WARN_DAYS ? "a_renouveler" : "a_jour";
 }
-export const TRAINING_STATE_LABEL: Record<TrainingState, string> = {
-  prevue: "Prévue",
-  a_jour: "À jour",
-  a_renouveler: "À renouveler bientôt",
-  expiree: "Expirée",
-  sans_echeance: "Sans échéance",
-  annulee: "Annulée",
-};
 
 /**
  * Une formation est « remplacée » par une plus récente de même catégorie et même intitulé pour le même salarié :
@@ -323,17 +302,6 @@ export function reviewsDue(
   }
   return out;
 }
-
-/* ── Compétences ───────────────────────────────────────────────────────── */
-
-export const SKILL_LEVELS = [
-  { level: 0, label: "Non formé", short: "–" },
-  { level: 1, label: "En formation", short: "1" },
-  { level: 2, label: "Autonome", short: "2" },
-  { level: 3, label: "Confirmé", short: "3" },
-  { level: 4, label: "Référent (forme les autres)", short: "4" },
-] as const;
-export const skillLevelLabel = (n: number) => SKILL_LEVELS.find((l) => l.level === n)?.label ?? String(n);
 
 /** Référentiel proposé à la première ouverture (modifiable). */
 export const DEFAULT_SKILLS: readonly { team: string; name: string }[] = [

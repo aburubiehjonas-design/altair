@@ -22,5 +22,8 @@ export function mobilePackage(push) {
     version: "0.0.0",
     dependencies: { ...deps.dependencies, ...(push ? deps.notifications : {}) },
     devDependencies: deps.devDependencies,
+    // AP2 (alertes Dependabot du 21/12/2026, v0.733) : css-what < 8.1.0 tiré par @capacitor/assets → node-html-parser 5.4.2
+    // → css-select 4.3.0. Outil de construction des icônes seulement (rien n'est embarqué dans les applis).
+    overrides: deps.overrides,
   };
 }

@@ -102,17 +102,6 @@ async function loadTask(ctx: AccessContext, id: string, dbx: DB) {
   return t;
 }
 
-/** Personnes qui ont accès à l'établissement (pour désigner une tâche). */
-export async function assignableUsers(ctx: AccessContext, dbx: DB = defaultDb) {
-  assertPermission(ctx, "tasks.manage");
-  return dbx
-    .select({ id: schema.users.id, name: schema.users.displayName })
-    .from(schema.memberships)
-    .innerJoin(schema.users, eq(schema.users.id, schema.memberships.userId))
-    .where(eq(schema.memberships.organizationId, ctx.organizationId))
-    .orderBy(asc(schema.users.displayName));
-}
-
 export async function saveTask(
   ctx: AccessContext,
   id: string | null,

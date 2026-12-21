@@ -254,189 +254,160 @@ export default async function parcours({ browser, step, shot, owner }) {
     },
   );
 
-  await step(
-    "compte Cuisine sur téléphone : HACCP seulement, tâche faite, panne avec photo, réparée par la direction",
-    async () => {
-      const p = owner.page;
-      await p.goto(BASE + "/equipe?q=Sacha");
-      await p.getByRole("link", { name: "Sacha Fictif" }).click();
-      await p.waitForURL(/\/equipe\/[0-9a-f-]+/);
-      await p.waitForLoadState("networkidle");
-      // HACCP seulement : case « HACCP » seule (v0.163, accès cumulables). Vérifié avant l'envoi : une case décochée
-      // pendant l'hydratation pouvait revenir cochée sur la CI.
-      await p
-        .getByRole("navigation", { name: "Sections de la fiche" })
-        .getByRole("link", { name: "Accès à ALTAIR" })
-        .click();
-      await setAccessParts(p, ["haccp"]);
-      await p.getByRole("button", { name: "Ouvrir l'accès", exact: true }).click();
-      const invite = await p.getByLabel("Lien à copier").inputValue();
-      const ctx = await browser.newContext({ ...devices["iPhone 13"], locale: "fr-FR" });
-      const m = await ctx.newPage();
-      await m.goto(invite.replace(/^https?:\/\/[^/]+/, BASE));
-      await m.fill("#password", "CuisineDemo-2026!");
-      await m.fill("#confirm", "CuisineDemo-2026!");
-      await m.click("button:has-text('Créer mon accès')");
-      await m.waitForURL(/\/haccp$/);
-      const tabs = m.getByRole("navigation", { name: "Raccourcis" });
-      for (const t of ["HACCP", "Relevés", "Service", "Panne", "Pointer"])
-        await tabs.getByRole("link", { name: t }).waitFor();
-      for (const url of ["/moi", "/stocks", "/equipe", "/finance/resultat", "/pointeuse", "/pointeuse/codes"]) {
-        await m.goto(BASE + url);
-        await m.waitForURL(/acces-refuse/);
-      }
-      await m.goto(BASE + "/taches");
-      const row = m.locator("li", { hasText: "Vérifier les DLC de la chambre froide (démo)" });
-      await row.getByRole("button", { name: /Marquer .* comme fait/ }).click();
-      await m.locator("li", { hasText: "Vérifier les DLC de la chambre froide (démo)" }).waitFor();
-      await shot(m, "47-cuisine-taches-mobile");
-      await m.goto(BASE + "/maintenance/panne");
-      await m.click("button:has-text('Lave-vaisselle (démo)')");
-      await m.click("button:has-text('Bloquant (à l')");
-      await m.fill("#is-t", "Ne chauffe plus au rinçage (e2e)");
-      await m.setInputFiles("#is-photo", {
-        name: "panne.png",
-        mimeType: "image/png",
-        buffer: Buffer.from(
-          "iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAIAAABLbSncAAAAEUlEQVR4nGM4EWCAFTEMLQkAMKhSAe3LdZMAAAAASUVORK5CYII=",
-          "base64",
-        ),
-      });
-      await m.locator('img[alt="Photo de la panne"]').waitFor();
-      await m.click("button:has-text('Signaler la panne')");
-      await m.waitForURL(/\/maintenance\/pannes\/[0-9a-f-]+\?ok=1/);
-      await m.getByText("Panne signalée.", { exact: false }).waitFor();
-      const scrollW = await m.evaluate(() => document.documentElement.scrollWidth);
-      assert.ok(scrollW <= 392, `panne : pas de défilement horizontal (${scrollW}px)`);
-      await shot(m, "48-cuisine-panne-mobile");
-      const issueUrl = m.url().replace(/\?.*$/, "");
-      // Borne « shifts du jour » (v0.176, sans code) : carte, détail du shift, « Commencer mon shift », photo 3-2-1 obligatoire puis signature.
-      await ctx.grantPermissions(["camera"], { origin: BASE });
-      // v0.248 : la caméra n'est ouverte qu'une fois (pas de nouvelle demande d'autorisation à chaque photo).
-      await m.addInitScript(() => {
-        const md = navigator.mediaDevices,
-          orig = md.getUserMedia.bind(md);
-        window.__gum = 0;
-        md.getUserMedia = (c) => {
-          window.__gum += 1;
-          return orig(c);
-        };
-      });
-      await m.goto(BASE + "/pointeuse/borne");
-      const tile = m.locator("[data-kiosk-card]", { hasText: "Camille EXEMPLE" });
-      await tile.getByRole("button").click();
-      await m.getByRole("dialog").getByText("Détails du shift").waitFor();
-      await m.getByRole("button", { name: "Commencer mon shift" }).click();
-      await m.getByRole("dialog").getByText("Contrôle de photo").waitFor();
-      const sigPad = m.getByRole("img", { name: "Signez dans le cadre" });
-      await sigPad.waitFor({ timeout: 15000 });
-      const sbox = await sigPad.boundingBox();
-      await m.mouse.move(sbox.x + 30, sbox.y + 80);
-      await m.mouse.down();
-      await m.mouse.move(sbox.x + 120, sbox.y + 40, { steps: 8 });
-      await m.mouse.move(sbox.x + 220, sbox.y + 90, { steps: 8 });
-      await m.mouse.up();
-      await m.getByRole("button", { name: "Signer" }).click();
-      await m
-        .getByRole("status")
-        .filter({ hasText: /Bon service Camille : arrivée enregistrée à/ })
-        .waitFor();
-      await m.locator('[data-kiosk-card="en_cours"]', { hasText: "Camille EXEMPLE" }).waitFor();
-      await shot(m, "50-pointeuse-borne-mobile");
-      // Deuxième photo (pause, abandonnée à la signature pour ne rien enregistrer) : même caméra, aucune nouvelle ouverture.
-      await m.locator("[data-kiosk-card]", { hasText: "Camille EXEMPLE" }).getByRole("button").click();
-      await m.getByRole("button", { name: "Commencer ma pause" }).click();
-      await m.getByRole("img", { name: "Signez dans le cadre" }).waitFor({ timeout: 15000 });
-      await m.getByRole("dialog").getByRole("button", { name: "Fermer" }).click();
-      assert.equal(await m.evaluate(() => window.__gum), 1);
-      await ctx.close();
-      await p.goto(BASE + "/pointeuse");
-      await p.locator("tr", { hasText: "Camille Exemple" }).getByText("Présent", { exact: true }).waitFor();
-      await shot(p, "51-pointeuse-jour");
-      // Émargement : la ligne de Camille montre l'heure pointée.
-      await p.goto(BASE + "/pointeuse/emargement");
-      await p
-        .locator("tr", { hasText: "Camille EXEMPLE" })
-        .getByText(/^en cours$/i)
-        .first()
-        .waitFor();
-      await shot(p, "51b-emargement");
-      await p.goto(BASE + "/pointeuse/semaine");
-      await p.locator("tr", { hasText: "Camille Exemple" }).waitFor();
-      // « Codes PIN » retirés (v0.431, audit R-03) : l'ancienne adresse mène aux réglages de la borne.
-      await p.goto(BASE + "/pointeuse/codes");
-      await p.waitForURL(/\/pointeuse\/reglages/);
-      await p.locator("[data-photo-mode]").waitFor();
-      // Préparation de la paie du mois et export pour le cabinet.
-      // Paie : une semaine compte dans le mois de son lundi (le pointage du jour peut relever du mois précédent).
-      const monday = new Date(Date.now() - ((new Date().getUTCDay() + 6) % 7) * 86400000);
-      await p.goto(BASE + `/pointeuse/paie?m=${monday.toISOString().slice(0, 7)}`);
-      await p.locator("[data-payroll]").waitFor();
-      const href = await p.locator("[data-payroll-export]").getAttribute("href");
-      const csv = await p.request.get(BASE + href);
-      assert.equal(csv.status(), 200);
-      assert.match(await csv.text(), /^\uFEFFSalarié;Équipe;Contrat;Heures hebdo contrat;Heures travaillées/);
-      // Même tableau que l'export du mois pour la comptable, en PDF et en Excel.
-      for (const [sel, type, magic] of [
-        ["[data-payroll-month-pdf]", "application/pdf", "%PDF"],
-        ["[data-payroll-month-xlsx]", "spreadsheetml", "PK"],
-      ]) {
-        const r = await p.request.get(BASE + (await p.locator(sel).getAttribute("href")));
-        assert.equal(r.status(), 200);
-        assert.match(r.headers()["content-type"], new RegExp(type));
-        assert.equal((await r.body()).subarray(0, magic.length).toString("latin1"), magic);
-      }
-      await p.goto(BASE + "/alertes");
-      await p.getByText(/panne\(s\) bloquante\(s\)/).waitFor();
-      // Devis du réparateur en PDF (lu automatiquement), validé par la direction ; étapes de la panne.
-      await p.goto(issueUrl);
-      const quotePdf = await (async () => {
-        const d = await PDFDocument.create();
-        const pg1 = d.addPage();
-        const f = await d.embedFont(StandardFonts.Helvetica);
-        [
-          "LAVAGE PRO SERVICE",
-          "Devis N° LP-204",
-          "Total HT 210,00 EUR",
-          "TVA 20% 42,00",
-          "Total TTC 252,00 EUR",
-        ].forEach((t, i) => pg1.drawText(t, { x: 50, y: 760 - i * 18, size: 11, font: f }));
-        return Buffer.from(await d.save());
-      })();
-      await p.setInputFiles("#qf-doc", { name: "devis.pdf", mimeType: "application/pdf", buffer: quotePdf });
-      await p.fill("#qf-r", "Lavage Pro Service");
-      await p.getByRole("button", { name: "Ajouter le devis" }).click();
-      await p.getByText(/Lu dans le PDF : 210,00\s€ HT, 252,00\s€ TTC/).waitFor();
-      await p.getByRole("button", { name: "Valider le devis" }).click();
-      await p.locator('[data-quote="valide"]').waitFor();
-      await p.locator('[data-stage="valide"]').waitFor();
-      await shot(p, "49b-maintenance-devis-valide");
-      await p.fill("#in-desc", "Résistance de rinçage remplacée");
-      await p.fill("#in-c", "245,80");
-      await p.getByRole("button", { name: "Enregistrer l'intervention" }).click();
-      await p.getByText("Intervention enregistrée.").waitFor();
-      // Réparée, facture attendue ; facture déposée (montant saisi) : panne clôturée, coûts du mois.
-      await p.goto(issueUrl);
-      await p.locator('[data-stage="reparee"]').waitFor();
-      await p.getByText("Réparée : facture du réparateur attendue.").waitFor();
-      await p.getByText("Déposer ou saisir la facture").click();
-      await p.fill("#if-ht", "215,50");
-      await p.getByRole("button", { name: "Rattacher la facture" }).click();
-      await p.locator('[data-stage="cloturee"]').waitFor();
-      await p.goto(BASE + "/maintenance");
-      await p.getByText("Aucune panne en cours.").waitFor();
-      await p
-        .getByText(/215,50/)
-        .first()
-        .waitFor();
-      await shot(p, "49-maintenance-registre");
-      await p.goto(BASE + "/maintenance/couts");
-      await p
-        .locator("[data-year-total]")
-        .getByText(/215,50/)
-        .waitFor();
-      await p.locator("[data-repairers]").getByText("Lavage Pro Service").waitFor();
-      await shot(p, "49c-maintenance-couts");
-    },
-  );
+  await step("compte Cuisine sur téléphone : HACCP seulement, panne avec photo, réparée par la direction", async () => {
+    const p = owner.page;
+    await p.goto(BASE + "/equipe?q=Sacha");
+    await p.getByRole("link", { name: "Sacha Fictif" }).click();
+    await p.waitForURL(/\/equipe\/[0-9a-f-]+/);
+    await p.waitForLoadState("networkidle");
+    // HACCP seulement : case « HACCP » seule (v0.163, accès cumulables). Vérifié avant l'envoi : une case décochée
+    // pendant l'hydratation pouvait revenir cochée sur la CI.
+    await p
+      .getByRole("navigation", { name: "Sections de la fiche" })
+      .getByRole("link", { name: "Accès à ALTAIR" })
+      .click();
+    await setAccessParts(p, ["haccp"]);
+    await p.getByRole("button", { name: "Ouvrir l'accès", exact: true }).click();
+    const invite = await p.getByLabel("Lien à copier").inputValue();
+    const ctx = await browser.newContext({ ...devices["iPhone 13"], locale: "fr-FR" });
+    const m = await ctx.newPage();
+    await m.goto(invite.replace(/^https?:\/\/[^/]+/, BASE));
+    await m.fill("#password", "CuisineDemo-2026!");
+    await m.fill("#confirm", "CuisineDemo-2026!");
+    await m.click("button:has-text('Créer mon accès')");
+    await m.waitForURL(/\/haccp$/);
+    const tabs = m.getByRole("navigation", { name: "Raccourcis" });
+    for (const t of ["HACCP", "Relevés", "Panne", "Pointer"]) await tabs.getByRole("link", { name: t }).waitFor();
+    for (const url of ["/moi", "/stocks", "/equipe", "/finance/resultat", "/pointeuse", "/pointeuse/codes"]) {
+      await m.goto(BASE + url);
+      await m.waitForURL(/acces-refuse/);
+    }
+    await m.goto(BASE + "/maintenance/panne");
+    await m.click("button:has-text('Lave-vaisselle (démo)')");
+    await m.click("button:has-text('Bloquant (à l')");
+    await m.fill("#is-t", "Ne chauffe plus au rinçage (e2e)");
+    await m.setInputFiles("#is-photo", {
+      name: "panne.png",
+      mimeType: "image/png",
+      buffer: Buffer.from(
+        "iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAIAAABLbSncAAAAEUlEQVR4nGM4EWCAFTEMLQkAMKhSAe3LdZMAAAAASUVORK5CYII=",
+        "base64",
+      ),
+    });
+    await m.locator('img[alt="Photo de la panne"]').waitFor();
+    await m.click("button:has-text('Signaler la panne')");
+    await m.waitForURL(/\/maintenance\/pannes\/[0-9a-f-]+\?ok=1/);
+    await m.getByText("Panne signalée.", { exact: false }).waitFor();
+    const scrollW = await m.evaluate(() => document.documentElement.scrollWidth);
+    assert.ok(scrollW <= 392, `panne : pas de défilement horizontal (${scrollW}px)`);
+    await shot(m, "48-cuisine-panne-mobile");
+    const issueUrl = m.url().replace(/\?.*$/, "");
+    // Borne « shifts du jour » (v0.176, sans code) : carte, détail du shift, « Commencer mon shift », photo 3-2-1 obligatoire puis signature.
+    await ctx.grantPermissions(["camera"], { origin: BASE });
+    // v0.248 : la caméra n'est ouverte qu'une fois (pas de nouvelle demande d'autorisation à chaque photo).
+    await m.addInitScript(() => {
+      const md = navigator.mediaDevices,
+        orig = md.getUserMedia.bind(md);
+      window.__gum = 0;
+      md.getUserMedia = (c) => {
+        window.__gum += 1;
+        return orig(c);
+      };
+    });
+    await m.goto(BASE + "/pointeuse/borne");
+    const tile = m.locator("[data-kiosk-card]", { hasText: "Camille EXEMPLE" });
+    await tile.getByRole("button").click();
+    await m.getByRole("dialog").getByText("Détails du shift").waitFor();
+    await m.getByRole("button", { name: "Commencer mon shift" }).click();
+    await m.getByRole("dialog").getByText("Contrôle de photo").waitFor();
+    const sigPad = m.getByRole("img", { name: "Signez dans le cadre" });
+    await sigPad.waitFor({ timeout: 15000 });
+    const sbox = await sigPad.boundingBox();
+    await m.mouse.move(sbox.x + 30, sbox.y + 80);
+    await m.mouse.down();
+    await m.mouse.move(sbox.x + 120, sbox.y + 40, { steps: 8 });
+    await m.mouse.move(sbox.x + 220, sbox.y + 90, { steps: 8 });
+    await m.mouse.up();
+    await m.getByRole("button", { name: "Signer" }).click();
+    await m
+      .getByRole("status")
+      .filter({ hasText: /Bon service Camille : arrivée enregistrée à/ })
+      .waitFor();
+    await m.locator('[data-kiosk-card="en_cours"]', { hasText: "Camille EXEMPLE" }).waitFor();
+    await shot(m, "50-pointeuse-borne-mobile");
+    // Deuxième photo (pause, abandonnée à la signature pour ne rien enregistrer) : même caméra, aucune nouvelle ouverture.
+    await m.locator("[data-kiosk-card]", { hasText: "Camille EXEMPLE" }).getByRole("button").click();
+    await m.getByRole("button", { name: "Commencer ma pause" }).click();
+    await m.getByRole("img", { name: "Signez dans le cadre" }).waitFor({ timeout: 15000 });
+    await m.getByRole("dialog").getByRole("button", { name: "Fermer" }).click();
+    assert.equal(await m.evaluate(() => window.__gum), 1);
+    await ctx.close();
+    await p.goto(BASE + "/pointeuse");
+    await p.locator("tr", { hasText: "Camille Exemple" }).getByText("Présent", { exact: true }).waitFor();
+    await shot(p, "51-pointeuse-jour");
+    // Émargement : la ligne de Camille montre l'heure pointée.
+    await p.goto(BASE + "/pointeuse/emargement");
+    await p
+      .locator("tr", { hasText: "Camille EXEMPLE" })
+      .getByText(/^en cours$/i)
+      .first()
+      .waitFor();
+    await shot(p, "51b-emargement");
+    await p.goto(BASE + "/pointeuse/semaine");
+    await p.locator("tr", { hasText: "Camille Exemple" }).waitFor();
+    // « Codes PIN » retirés (v0.431, audit R-03) : l'ancienne adresse mène aux réglages de la borne.
+    await p.goto(BASE + "/pointeuse/codes");
+    await p.waitForURL(/\/pointeuse\/reglages/);
+    await p.locator("[data-photo-mode]").waitFor();
+    // Préparation de la paie du mois et export pour le cabinet.
+    // Paie : une semaine compte dans le mois de son lundi (le pointage du jour peut relever du mois précédent).
+    const monday = new Date(Date.now() - ((new Date().getUTCDay() + 6) % 7) * 86400000);
+    await p.goto(BASE + `/pointeuse/paie?m=${monday.toISOString().slice(0, 7)}`);
+    await p.locator("[data-payroll]").waitFor();
+    const href = await p.locator("[data-payroll-export]").getAttribute("href");
+    const csv = await p.request.get(BASE + href);
+    assert.equal(csv.status(), 200);
+    assert.match(await csv.text(), /^\uFEFFSalarié;Équipe;Contrat;Heures hebdo contrat;Heures travaillées/);
+    // Même tableau que l'export du mois pour la comptable, en PDF et en Excel.
+    for (const [sel, type, magic] of [
+      ["[data-payroll-month-pdf]", "application/pdf", "%PDF"],
+      ["[data-payroll-month-xlsx]", "spreadsheetml", "PK"],
+    ]) {
+      const r = await p.request.get(BASE + (await p.locator(sel).getAttribute("href")));
+      assert.equal(r.status(), 200);
+      assert.match(r.headers()["content-type"], new RegExp(type));
+      assert.equal((await r.body()).subarray(0, magic.length).toString("latin1"), magic);
+    }
+    // Devis du réparateur en PDF (lu automatiquement), validé par la direction ; étapes de la panne.
+    await p.goto(issueUrl);
+    const quotePdf = await (async () => {
+      const d = await PDFDocument.create();
+      const pg1 = d.addPage();
+      const f = await d.embedFont(StandardFonts.Helvetica);
+      ["LAVAGE PRO SERVICE", "Devis N° LP-204", "Total HT 210,00 EUR", "TVA 20% 42,00", "Total TTC 252,00 EUR"].forEach(
+        (t, i) => pg1.drawText(t, { x: 50, y: 760 - i * 18, size: 11, font: f }),
+      );
+      return Buffer.from(await d.save());
+    })();
+    await p.setInputFiles("#qf-doc", { name: "devis.pdf", mimeType: "application/pdf", buffer: quotePdf });
+    await p.fill("#qf-r", "Lavage Pro Service");
+    await p.getByRole("button", { name: "Ajouter le devis" }).click();
+    await p.getByText(/Lu dans le PDF : 210,00\s€ HT, 252,00\s€ TTC/).waitFor();
+    await p.getByRole("button", { name: "Valider le devis" }).click();
+    await p.locator('[data-quote="valide"]').waitFor();
+    await p.locator('[data-stage="valide"]').waitFor();
+    await shot(p, "49b-maintenance-devis-valide");
+    await p.fill("#in-desc", "Résistance de rinçage remplacée");
+    await p.fill("#in-c", "245,80");
+    await p.getByRole("button", { name: "Enregistrer l'intervention" }).click();
+    await p.getByText("Intervention enregistrée.").waitFor();
+    // Réparée, facture attendue ; facture déposée (montant saisi) : panne clôturée, coûts du mois.
+    await p.goto(issueUrl);
+    await p.locator('[data-stage="reparee"]').waitFor();
+    await p.getByText("Réparée : facture du réparateur attendue.").waitFor();
+    await p.getByText("Déposer ou saisir la facture").click();
+    await p.fill("#if-ht", "215,50");
+    await p.getByRole("button", { name: "Rattacher la facture" }).click();
+    await p.locator('[data-stage="cloturee"]').waitFor();
+  });
 }

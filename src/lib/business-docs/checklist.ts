@@ -258,22 +258,6 @@ export const checklistSlot = (code: string) => CHECKLIST_SLOTS.find((s) => s.cod
 export const UPLOAD_SLOTS = CHECKLIST_SLOTS.filter((s) => !s.generated);
 
 export type SlotState = "a_fournir" | "fourni" | "bientot" | "echu" | "sans_fichier" | "genere";
-export const SLOT_STATE_LABEL: Record<SlotState, string> = {
-  a_fournir: "À fournir",
-  fourni: "Fourni",
-  bientot: "Échéance proche",
-  echu: "Échu",
-  sans_fichier: "Fichier manquant",
-  genere: "Dans ALTAIR",
-};
-export const SLOT_STATE_TONE: Record<SlotState, "neutral" | "success" | "warning" | "danger" | "info"> = {
-  a_fournir: "neutral",
-  fourni: "success",
-  bientot: "warning",
-  echu: "danger",
-  sans_fichier: "warning",
-  genere: "info",
-};
 
 /** État d'une ligne d'après son document en cours (échéance au jour, présence du fichier). */
 export function slotState(

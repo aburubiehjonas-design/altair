@@ -32,7 +32,6 @@ export const TASK_CATEGORIES = [
   { code: "autre", label: "Autre" },
 ] as const;
 export type TaskCategory = (typeof TASK_CATEGORIES)[number]["code"];
-export const taskCategoryLabel = (c: string) => TASK_CATEGORIES.find((x) => x.code === c)?.label ?? c;
 
 export function isoWeekday(iso: string): number {
   const d = new Date(`${iso}T12:00:00Z`).getUTCDay();

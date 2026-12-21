@@ -4,7 +4,7 @@ import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { shelfLifeSettings } from "@/lib/services/haccp/kitchen-labels";
 import { Card, CardTitle, EmptyState, PageHeader } from "@/components/ui/primitives";
-import { ShelfRow } from "./shelf-row";
+import { ShelfList } from "./shelf-row";
 
 export const metadata: Metadata = { title: "Durées de conservation" };
 const fold = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
@@ -62,19 +62,11 @@ export default async function ShelfLifePage({
           {!recipes.length ? (
             <EmptyState title="Aucune fiche technique">Créez vos fiches dans Menus.</EmptyState>
           ) : (
-            <ul className="divide-y divide-border">
-              {recipes.map((r) => (
-                <ShelfRow
-                  key={r.id}
-                  target="recipe"
-                  id={r.id}
-                  name={r.name}
-                  days={r.shelfLifeDays}
-                  storageNote={r.storageNote}
-                  canManage={canManage}
-                />
-              ))}
-            </ul>
+            <ShelfList
+              target="recipe"
+              rows={recipes.map((r) => [r.id, r.name, r.shelfLifeDays, r.storageNote])}
+              canManage={canManage}
+            />
           )}
         </Card>
         <Card className="min-w-0">
@@ -86,18 +78,11 @@ export default async function ShelfLifePage({
           {!items.length ? (
             <EmptyState title="Aucun produit">Les produits viennent de vos factures d&apos;achat.</EmptyState>
           ) : (
-            <ul className="divide-y divide-border">
-              {items.map((i) => (
-                <ShelfRow
-                  key={i.id}
-                  target="item"
-                  id={i.id}
-                  name={i.name}
-                  days={i.openedShelfLifeDays}
-                  canManage={canManage}
-                />
-              ))}
-            </ul>
+            <ShelfList
+              target="item"
+              rows={items.map((i) => [i.id, i.name, i.openedShelfLifeDays])}
+              canManage={canManage}
+            />
           )}
           <p className="mt-3 text-xs leading-relaxed text-muted">
             La date après ouverture n&apos;est jamais imprimée au-delà de la date d&apos;origine (DLC ou DDM) indiquée à
@@ -114,20 +99,13 @@ export default async function ShelfLifePage({
           {!items.length ? (
             <EmptyState title="Aucun produit">Les produits viennent de vos factures d&apos;achat.</EmptyState>
           ) : (
-            <ul className="divide-y divide-border">
-              {[...items]
+            <ShelfList
+              target="thaw"
+              rows={[...items]
                 .sort((a, b) => Number(!!b.thawedShelfLifeDays) - Number(!!a.thawedShelfLifeDays))
-                .map((i) => (
-                  <ShelfRow
-                    key={i.id}
-                    target="thaw"
-                    id={i.id}
-                    name={i.name}
-                    days={i.thawedShelfLifeDays}
-                    canManage={canManage}
-                  />
-                ))}
-            </ul>
+                .map((i) => [i.id, i.name, i.thawedShelfLifeDays])}
+              canManage={canManage}
+            />
           )}
           <p className="mt-3 text-xs leading-relaxed text-muted">
             Décongélation au froid (0 à +4 °C), jamais à température ambiante ; un produit décongelé ne se recongèle

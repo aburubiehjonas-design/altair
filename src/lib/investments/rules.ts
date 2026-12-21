@@ -13,7 +13,6 @@ export const SCENARIO_KINDS = [
   { code: "ouverture", label: "Ouverture d'un nouvel établissement" },
   { code: "autre", label: "Autre projet" },
 ] as const;
-export const scenarioKindLabel = (c: string) => SCENARIO_KINDS.find((k) => k.code === c)?.label ?? c;
 
 export const SCENARIO_STATUSES = [
   { code: "etude", label: "À l'étude" },
@@ -21,7 +20,6 @@ export const SCENARIO_STATUSES = [
   { code: "abandonne", label: "Abandonné" },
   { code: "realise", label: "Réalisé" },
 ] as const;
-export const scenarioStatusLabel = (c: string) => SCENARIO_STATUSES.find((k) => k.code === c)?.label ?? c;
 
 /** Repère usuel des banques pour la couverture du service de la dette (à confirmer avec la banque). */
 export const DSCR_COMFORT = "1.25";
@@ -42,13 +40,6 @@ export interface ScenarioInput {
 }
 
 export type Verdict = "sans_emprunt" | "insuffisant" | "juste" | "confortable" | "inconnu";
-export const VERDICT_LABEL: Record<Verdict, string> = {
-  sans_emprunt: "Pas d'emprunt",
-  insuffisant: "Ne couvre pas les échéances",
-  juste: "Juste",
-  confortable: "Confortable",
-  inconnu: "EBE manquant",
-};
 
 const m = (v: string | null | undefined) => Money.of(v && v.trim() ? v : "0");
 const pct = (num: D, den: D) => (den.isZero() ? null : num.div(den).mul(100).toDecimalPlaces(1).toFixed(1));
@@ -170,4 +161,3 @@ export function simulate(i: ScenarioInput) {
     schedule,
   };
 }
-export type Simulation = ReturnType<typeof simulate>;

@@ -175,7 +175,6 @@ export type DraftAction = Exclude<ActionCode, "notify">;
 export type DraftKind = "purchase_order" | "credit_request" | "maintenance_request";
 export const isAction = (c: string): c is ActionCode => ACTIONS.some((a) => a.code === c);
 export const isDraftAction = (c: string): c is DraftAction => c !== "notify" && isAction(c);
-export const actionCardLabel = (c: string) => ACTIONS.find((a) => a.code === c)?.card ?? c;
 
 /** Droit nécessaire pour créer une règle qui prépare ce brouillon, et pour le valider ou l'écarter. */
 export const ACTION_PERMISSION = {
@@ -192,12 +191,6 @@ export const DRAFT_KIND_LABEL: Record<DraftKind, string> = {
   purchase_order: "Bon de commande",
   credit_request: "Demande d'avoir",
   maintenance_request: "Demande d'intervention",
-};
-export const DRAFT_STATUS_LABEL: Record<string, string> = {
-  pending: "À valider",
-  validated: "Validé",
-  discarded: "Écarté",
-  expired: "Expiré",
 };
 export const actionKind = (a: DraftAction): DraftKind => ACTIONS.find((x) => x.code === a)!.kind as DraftKind;
 

@@ -160,17 +160,6 @@ export function tableFit(
   return free.reduce((a, t) => a + (t.seats ?? 0), 0) >= covers ? "assembler" : "aucune";
 }
 
-/* ───────── Liste d'attente (v0.162) ───────── */
-
-export const WAITLIST_STATUSES = [
-  { code: "en_attente", label: "En attente", tone: "info" },
-  { code: "proposee", label: "Place proposée", tone: "warning" },
-  { code: "convertie", label: "Réservation faite", tone: "success" },
-  { code: "annulee", label: "Retirée", tone: "neutral" },
-] as const;
-export const waitlistLabel = (s: string) => WAITLIST_STATUSES.find((x) => x.code === s)?.label ?? s;
-export const waitlistTone = (s: string) => WAITLIST_STATUSES.find((x) => x.code === s)?.tone ?? "neutral";
-
 /**
  * Première personne de la liste d'attente à qui proposer une place libérée : même jour, heure libérée dans sa plage,
  * pas plus de couverts que ceux libérés. Ordre d'inscription (premier arrivé, premier servi).

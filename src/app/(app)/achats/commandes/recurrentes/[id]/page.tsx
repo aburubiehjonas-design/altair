@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { OTHER, OtherEstablishment, unlessOtherEstablishment } from "@/components/purchasing/other-establishment";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { getOrderTemplate, templateItemOptions } from "@/lib/services/purchasing/order-templates";
@@ -21,7 +22,16 @@ export default async function OrderTemplatePage({
   const s = await requirePage("purchases.manage");
   const { id } = await params;
   const sp = await searchParams;
-  const t = await getOrderTemplate(s.ctx, id);
+  const loaded = await unlessOtherEstablishment(getOrderTemplate(s.ctx, id));
+  if (loaded === OTHER)
+    return (
+      <OtherEstablishment
+        what="modèle de commande"
+        back="/achats/commandes/recurrentes"
+        backLabel="Commandes récurrentes"
+      />
+    );
+  const t = loaded;
   if (!t) notFound();
   const scope = await loadScope(s.ctx, sp, { allowAll: true });
   const suppliers = (await listSuppliers(s.ctx))

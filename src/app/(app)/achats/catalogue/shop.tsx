@@ -186,6 +186,18 @@ export function CatalogShop({
   const [opts, setOpts] = useState<Record<string, SupplierOpts>>({});
   const favKey = `altair.favoris.${establishmentId}`;
   const [email, setEmail] = useState(true);
+  // Identifiant d'envoi du panier (ACH100-05) : le même tant que l'envoi n'a pas réussi, pour qu'un renvoi après une coupure
+  // réseau ne crée pas une seconde commande ; un nouveau après chaque panier parti.
+  const submission = useRef<string | null>(null);
+  // Contenu du panier modifié : c'est un autre envoi (le précédent, s'il est parti, n'est pas celui-ci). Le contenu, pas l'objet :
+  // la relecture du panier partagé redonne les mêmes lignes dans un nouveau tableau.
+  const cartKey = cart
+    .map((l) => `${l.itemId}:${l.supplierId}:${l.amount}`)
+    .sort()
+    .join("|");
+  useEffect(() => {
+    submission.current = null;
+  }, [cartKey]);
   const [s, action, pending] = useActionState<CartState, FormData>(submitCartAction, {
     status: "idle",
     message: null,
@@ -530,6 +542,10 @@ export function CatalogShop({
   const total = Money.sum(groups.map((g) => g.ht));
   // Poste (v0.401) : deviné tout seul d'après les produits du panier (boissons → bar, entretien → entretien…), modifiable d'un geste.
   const [posteChoice, setPosteChoice] = useState<CostCenter | null>(null);
+  // Panier parti : le prochain envoi est un nouveau panier (nouvel identifiant), remis à zéro hors rendu.
+  useEffect(() => {
+    if (s.status === "success") submission.current = null;
+  }, [s]);
   if (useChanged(s) && s.status === "success") {
     setCart(keepLines);
     setPosteChoice(null);
@@ -643,7 +659,15 @@ export function CatalogShop({
     );
     fd.set(
       "payload",
-      JSON.stringify({ establishmentId, lines, send, email, costCenter: poste, suppliers: supplierOpts }),
+      JSON.stringify({
+        establishmentId,
+        lines,
+        send,
+        email,
+        costCenter: poste,
+        suppliers: supplierOpts,
+        submissionId: (submission.current ??= newSubmissionId()),
+      }),
     );
     action(fd);
   };
@@ -1960,4 +1984,14 @@ function CartDone({ s, kept }: { s: CartState; kept: string[] }) {
       </div>
     </div>
   );
+}
+
+/** Identifiant d'envoi (ACH100-05) : crypto.randomUUID n'existe qu'en contexte sécurisé, d'où le repli sur getRandomValues. */
+function newSubmissionId(): string {
+  if (typeof crypto.randomUUID === "function") return crypto.randomUUID();
+  const b = crypto.getRandomValues(new Uint8Array(16));
+  b[6] = (b[6]! & 0x0f) | 0x40;
+  b[8] = (b[8]! & 0x3f) | 0x80;
+  const h = [...b].map((x) => x.toString(16).padStart(2, "0")).join("");
+  return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`;
 }

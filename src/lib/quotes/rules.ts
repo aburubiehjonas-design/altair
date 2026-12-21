@@ -17,13 +17,6 @@ export type QuoteStatus = (typeof QUOTE_STATUSES)[number]["code"];
 export const quoteStatusLabel = (s: string, expired = false) =>
   expired ? "Expiré" : (QUOTE_STATUSES.find((x) => x.code === s)?.label ?? s);
 
-export const QUOTE_VAT_RATES = [
-  { value: "10", label: "10 % (repas, boissons sans alcool)" },
-  { value: "20", label: "20 % (alcool, location de salle, animation)" },
-  { value: "5.5", label: "5,5 %" },
-  { value: "0", label: "0 %" },
-] as const;
-
 export const EVENT_KINDS = [
   { code: "privatisation", label: "Privatisation" },
   { code: "groupe", label: "Repas de groupe" },

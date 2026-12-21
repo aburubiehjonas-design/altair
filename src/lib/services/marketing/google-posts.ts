@@ -256,7 +256,7 @@ export function publishReadiness(s: GoogleAccessState): {
       ready: false,
       code: "stop",
       text: "Arrêt d'urgence des automatisations actif : rien n'est publié tant qu'il dure.",
-      href: "/automatisations",
+      href: null,
     };
   if (!s.googleConfigured)
     return {
