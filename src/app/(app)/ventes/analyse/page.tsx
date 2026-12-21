@@ -313,7 +313,7 @@ export default async function SalesDetailPage({
         extra={{ tri: sort }}
       >
         <div>
-          <label htmlFor="d-cmp" className="mb-1.5 block text-meta font-medium text-fg/90">
+          <label htmlFor="d-cmp" className="mb-1.5 block text-meta font-medium text-fg">
             Comparer à
           </label>
           <select
@@ -550,7 +550,7 @@ export default async function SalesDetailPage({
                   <tbody>
                     {d.heatmap.byWeekday.map((w) => (
                       <tr key={w.weekday}>
-                        <td className="whitespace-nowrap pr-3 font-medium text-fg/90">{w.label}</td>
+                        <td className="whitespace-nowrap pr-3 font-medium text-fg">{w.label}</td>
                         {d.heatmap.hours.map((h) => {
                           const c = d.heatmap.cells.find((x) => x.weekday === w.weekday && x.hour === h)!;
                           const a = heat(c.averageHt.value);

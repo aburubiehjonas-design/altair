@@ -277,7 +277,7 @@ export default async function PestPage({
                         </Select>
                       </div>
                       <fieldset>
-                        <legend className="text-meta font-medium text-fg/90">Nuisibles</legend>
+                        <legend className="text-meta font-medium text-fg">Nuisibles</legend>
                         <div className="mt-1.5 grid grid-cols-2 gap-1.5 text-sm text-fg">
                           {PESTS.map((p) => (
                             <label key={p.code} className="flex items-center gap-2">

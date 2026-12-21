@@ -113,14 +113,14 @@ export default async function ClockDayPage({
           <div className="flex flex-wrap items-center gap-2 text-sm">
             <Link
               href={q(shiftDay(day, -1))}
-              className="inline-flex h-9 items-center rounded-btn border border-border px-3 bg-surface font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2"
+              className="inline-flex h-10 items-center rounded-btn border border-border px-3 bg-surface font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2"
             >
               ← Veille
             </Link>
             {day !== today && (
               <Link
                 href={q(today)}
-                className="inline-flex h-9 items-center rounded-btn border border-border px-3 bg-surface font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2"
+                className="inline-flex h-10 items-center rounded-btn border border-border px-3 bg-surface font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2"
               >
                 Aujourd&apos;hui
               </Link>
@@ -128,14 +128,14 @@ export default async function ClockDayPage({
             {day < today && (
               <Link
                 href={q(shiftDay(day, 1))}
-                className="inline-flex h-9 items-center rounded-btn border border-border px-3 bg-surface font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2"
+                className="inline-flex h-10 items-center rounded-btn border border-border px-3 bg-surface font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2"
               >
                 Lendemain →
               </Link>
             )}
             <Link
               href={`/pointeuse/borne?e=${est.id}`}
-              className="ml-auto inline-flex h-9 shrink-0 items-center rounded-btn bg-accent px-3 font-semibold text-white shadow-accent hover:bg-accent-strong"
+              className="ml-auto inline-flex h-10 shrink-0 items-center rounded-btn bg-accent px-3 font-semibold text-white shadow-accent hover:bg-accent-strong"
             >
               Ouvrir la borne
             </Link>

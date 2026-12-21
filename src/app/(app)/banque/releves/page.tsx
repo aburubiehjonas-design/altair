@@ -213,7 +213,7 @@ export default async function StatementsPage({
                       hidden={{ invoiceId: i.id, paidAt: today }}
                       submit="Payée"
                       className="space-y-1"
-                      buttonClass="h-9 rounded-btn border border-border bg-surface font-semibold shadow-xs hover:border-border-strong hover:bg-surface-2 px-3 text-xs"
+                      buttonClass="h-10 rounded-btn border border-border bg-surface font-semibold shadow-xs hover:border-border-strong hover:bg-surface-2 px-3 text-xs"
                     />
                   )}
                 </li>

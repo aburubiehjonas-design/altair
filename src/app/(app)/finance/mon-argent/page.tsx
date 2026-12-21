@@ -465,7 +465,7 @@ export default async function MyMoneyPage({
                 </div>
                 <button
                   type="submit"
-                  className="h-9 rounded-btn border border-border bg-surface px-3 text-sm font-semibold shadow-xs hover:border-border-strong hover:bg-surface-2"
+                  className="h-10 rounded-btn border border-border bg-surface px-3 text-sm font-semibold shadow-xs hover:border-border-strong hover:bg-surface-2"
                 >
                   Voir
                 </button>

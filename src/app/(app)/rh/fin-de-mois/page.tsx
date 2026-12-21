@@ -102,7 +102,7 @@ export default async function RhMonthClosePage({
         <form method="get" action="/rh/fin-de-mois" className="flex items-end gap-2">
           <input type="hidden" name="e" value={est.id} />
           <div>
-            <label htmlFor="fm-mois" className="mb-1.5 block text-meta font-medium text-fg/90">
+            <label htmlFor="fm-mois" className="mb-1.5 block text-meta font-medium text-fg">
               Mois
             </label>
             <Input id="fm-mois" name="mois" type="month" defaultValue={month} className="w-auto" />

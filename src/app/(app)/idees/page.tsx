@@ -168,7 +168,7 @@ export default async function IdeasPage({
                     )}
                   </div>
                   {it.statusNote && (
-                    <p className="mt-2 line-clamp-2 text-sm leading-relaxed text-fg/80">{it.statusNote}</p>
+                    <p className="mt-2 line-clamp-2 text-sm leading-relaxed text-muted">{it.statusNote}</p>
                   )}
                 </div>
               </Card>

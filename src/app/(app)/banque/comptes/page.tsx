@@ -137,7 +137,7 @@ export default async function AccountsPage({
           {accounts.map((a) => (
             <Card key={a.account.id}>
               <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
-                <h2 className="text-body font-semibold text-fg">
+                <h2 className="text-lead font-semibold text-fg">
                   {a.account.name}
                   {a.account.archivedAt && <span className="ml-2 text-xs font-normal text-muted">(archivé)</span>}
                 </h2>

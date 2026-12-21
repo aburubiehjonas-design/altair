@@ -65,7 +65,7 @@ export function StatsDockToggle({ title }: { title: string }) {
       title={title}
       data-stats-toggle
       className={cn(
-        "inline-flex h-9 min-w-9 items-center justify-center gap-1.5 rounded-btn border border-border bg-surface px-2 text-meta font-semibold text-fg shadow-xs hover:bg-surface-2",
+        "inline-flex h-10 min-w-9 items-center justify-center gap-1.5 rounded-btn border border-border bg-surface px-2 text-meta font-semibold text-fg shadow-xs hover:bg-surface-2",
         open && "border-accent bg-accent-soft text-accent",
       )}
     >

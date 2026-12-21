@@ -79,7 +79,7 @@ export function SidebarRecentPages({ fallback }: { fallback: ReactNode }) {
             <Link
               href={p.href}
               title={p.group !== p.label ? `${p.group} · ${p.label}` : p.label}
-              className="nav-item group relative flex min-h-9 items-center gap-2.5 rounded-lg px-2.5 py-1 text-sm font-medium text-fg/75 hover:bg-surface/70 hover:text-fg"
+              className="nav-item group relative flex min-h-9 items-center gap-2.5 rounded-lg px-2.5 py-1 text-sm font-medium text-muted hover:bg-surface/70 hover:text-fg"
             >
               <Clock3 aria-hidden className="h-4 w-4 shrink-0 text-muted" />
               <span className="nav-label min-w-0 flex-1">

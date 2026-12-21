@@ -72,7 +72,7 @@ export default async function NouveautesPage({ searchParams }: { searchParams: P
                         <h3 className="text-sm font-semibold text-fg">{r.title}</h3>
                         <span className="ml-auto text-xs text-muted">{formatReleaseDate(r.date)}</span>
                       </div>
-                      <ul className="list-disc space-y-1.5 pl-5 text-sm text-fg/90">
+                      <ul className="list-disc space-y-1.5 pl-5 text-sm text-fg">
                         {r.highlights.map((h) => (
                           <li key={h.text}>
                             {h.text}
@@ -90,7 +90,7 @@ export default async function NouveautesPage({ searchParams }: { searchParams: P
                       {r.fixes?.length ? (
                         <>
                           <p className="mt-3 text-xs font-semibold uppercase tracking-wider text-muted">Corrections</p>
-                          <ul className="mt-1 list-disc space-y-1 pl-5 text-sm text-fg/80">
+                          <ul className="mt-1 list-disc space-y-1 pl-5 text-sm text-muted">
                             {r.fixes.map((f) => (
                               <li key={f}>{f}</li>
                             ))}

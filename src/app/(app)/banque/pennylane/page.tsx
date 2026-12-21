@@ -337,7 +337,7 @@ export default async function PennylanePage({
                     hidden={{ invoiceId: r.altair.id, paidAt: today }}
                     submit="Marquer payée dans ALTAIR"
                     className="space-y-1"
-                    buttonClass="h-9 rounded-btn border border-border bg-surface font-semibold shadow-xs hover:border-border-strong hover:bg-surface-2 px-3 text-xs"
+                    buttonClass="h-10 rounded-btn border border-border bg-surface font-semibold shadow-xs hover:border-border-strong hover:bg-surface-2 px-3 text-xs"
                   />
                 )}
               </li>

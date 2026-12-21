@@ -175,7 +175,7 @@ export function AdminNav({ baseAchats }: { baseAchats: boolean }) {
                       "inline-flex h-9 shrink-0 items-center rounded-full px-3 text-sm touch-manipulation",
                       on
                         ? "bg-accent-soft font-semibold text-accent"
-                        : "font-medium text-fg/75 hover:bg-surface-2 hover:text-fg",
+                        : "font-medium text-muted hover:bg-surface-2 hover:text-fg",
                     )}
                   >
                     {p.label}

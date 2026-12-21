@@ -78,7 +78,7 @@ export default async function RoadmapPage() {
                               </>
                             ) : null}
                           </p>
-                          {it.statusNote && <p className="mt-1 line-clamp-3 text-sm text-fg/80">{it.statusNote}</p>}
+                          {it.statusNote && <p className="mt-1 line-clamp-3 text-sm text-muted">{it.statusNote}</p>}
                         </div>
                       </Card>
                     </li>

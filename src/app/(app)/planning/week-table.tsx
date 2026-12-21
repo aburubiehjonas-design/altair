@@ -32,7 +32,7 @@ export function WeekTable({ v }: { v: PlanningView }) {
                 />
               </th>
               {w.days.map((d, i) => (
-                <th key={d} className="border-l border-border/60 px-2 py-2 text-center font-medium text-fg/80">
+                <th key={d} className="border-l border-border/60 px-2 py-2 text-center font-medium text-muted">
                   <Link
                     href={`${base}&semaine=${monday}&vue=jour&jour=${d}`}
                     title={`Voir le ${DAY_LABELS[i]!.toLowerCase()} ${shortDate(d)} · ${fmtHours(dayMinutes(d))} planifiées`}

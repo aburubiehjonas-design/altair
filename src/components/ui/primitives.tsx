@@ -85,7 +85,7 @@ export function Badge({
 
 export function Label({ children, htmlFor, required }: { children: ReactNode; htmlFor: string; required?: boolean }) {
   return (
-    <label htmlFor={htmlFor} className="mb-1.5 block text-meta font-medium text-fg/90">
+    <label htmlFor={htmlFor} className="mb-1.5 block text-meta font-medium text-fg">
       {children}
       {required && (
         <span className="text-danger" aria-hidden>

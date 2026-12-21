@@ -133,7 +133,7 @@ export function QuoteClientView() {
           {!refusing ? (
             <form action={act} onSubmit={actSubmit} className="space-y-3">
               <input type="hidden" name="decision" value="accept" />
-              <h2 className="text-body font-semibold text-fg">Donner votre accord</h2>
+              <h2 className="text-lead font-semibold text-fg">Donner votre accord</h2>
               <div>
                 <Label htmlFor="ans-name" required>
                   Vos prénom et nom
@@ -159,7 +159,7 @@ export function QuoteClientView() {
           ) : (
             <form action={act} onSubmit={actSubmit} className="space-y-3">
               <input type="hidden" name="decision" value="refuse" />
-              <h2 className="text-body font-semibold text-fg">Ne pas donner suite</h2>
+              <h2 className="text-lead font-semibold text-fg">Ne pas donner suite</h2>
               <div>
                 <Label htmlFor="ans-note">Un mot pour le restaurant (facultatif)</Label>
                 <Input id="ans-note" name="note" maxLength={500} placeholder="Ex. date changée, budget" />

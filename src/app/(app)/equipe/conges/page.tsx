@@ -102,7 +102,7 @@ export default async function LeaveCountersPage({
       />
       <form method="get" action="/equipe/conges" className="mb-4 flex flex-wrap items-end gap-2" role="search">
         <div>
-          <label htmlFor="l-e" className="mb-1.5 block text-meta font-medium text-fg/90">
+          <label htmlFor="l-e" className="mb-1.5 block text-meta font-medium text-fg">
             Établissement
           </label>
           <select
@@ -120,7 +120,7 @@ export default async function LeaveCountersPage({
           </select>
         </div>
         <div>
-          <label htmlFor="l-c" className="mb-1.5 block text-meta font-medium text-fg/90">
+          <label htmlFor="l-c" className="mb-1.5 block text-meta font-medium text-fg">
             Contrats
           </label>
           <select
@@ -137,7 +137,7 @@ export default async function LeaveCountersPage({
           </select>
         </div>
         <div className="min-w-48 flex-1">
-          <label htmlFor="l-q" className="mb-1.5 block text-meta font-medium text-fg/90">
+          <label htmlFor="l-q" className="mb-1.5 block text-meta font-medium text-fg">
             Rechercher
           </label>
           <Input id="l-q" name="q" defaultValue={q} placeholder="Nom, équipe…" className="w-full" />

@@ -81,7 +81,7 @@ export default async function MailSettingsPage() {
         actions={
           <Link
             href="/equipe"
-            className="inline-flex h-9 items-center justify-center rounded-btn border border-border bg-surface px-3 text-meta font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2"
+            className="inline-flex h-10 items-center justify-center rounded-btn border border-border bg-surface px-3 text-meta font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2"
           >
             Retour à l&apos;équipe
           </Link>
@@ -176,7 +176,7 @@ export default async function MailSettingsPage() {
                     submit="Envoyer un e-mail de test"
                     pending="Envoi…"
                     className="space-y-2"
-                    buttonClass="h-9 rounded-btn border border-border px-3 text-sm bg-surface font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2"
+                    buttonClass="h-10 rounded-btn border border-border px-3 text-sm bg-surface font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2"
                   />
                   <ActionForm
                     action={disconnectMailAction}
@@ -184,7 +184,7 @@ export default async function MailSettingsPage() {
                     pending="…"
                     className="space-y-2"
                     confirm="Arrêter l'envoi d'e-mails et effacer le mot de passe enregistré ?"
-                    buttonClass="h-9 rounded-btn border border-border bg-surface px-3 text-sm font-semibold text-danger shadow-xs hover:border-danger"
+                    buttonClass="h-10 rounded-btn border border-border bg-surface px-3 text-sm font-semibold text-danger shadow-xs hover:border-danger"
                   />
                 </div>
               )}

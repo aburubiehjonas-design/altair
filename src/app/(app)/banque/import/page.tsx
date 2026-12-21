@@ -104,7 +104,7 @@ export default async function ImportPage({
                         submit="Supprimer ce relevé"
                         confirm={`Supprimer le relevé « ${i.fileName} » et ses ${pluriel(i.operations, "opération")} ?`}
                         className="space-y-0!"
-                        buttonClass="inline-flex h-9 items-center rounded-btn border border-danger/25 px-3 text-xs font-semibold text-danger hover:bg-danger/8 disabled:opacity-50"
+                        buttonClass="inline-flex h-10 items-center rounded-btn border border-danger/25 px-3 text-xs font-semibold text-danger hover:bg-danger/8 disabled:opacity-50"
                       />
                     )}
                   </li>

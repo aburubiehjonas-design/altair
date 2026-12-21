@@ -37,14 +37,14 @@ export async function DevicesPanel({
   const now = new Date();
   const devices = (await listTablets(ctx, now)).filter((t) => t.mode === mode && t.establishmentId === establishmentId);
   const btn =
-    "h-9 rounded-btn border border-border bg-surface px-3 text-xs font-semibold shadow-xs disabled:opacity-50";
+    "h-10 rounded-btn border border-border bg-surface px-3 text-xs font-semibold shadow-xs disabled:opacity-50";
   return (
     <>
       <div className="max-w-xl">
         <Card>
           <CardTitle>Ajouter un appareil</CardTitle>
           <PairingForm action={addDeviceAction} hidden={{ establishmentId, mode }} submit="Créer le code d'appairage">
-            <label className="block text-meta font-medium text-fg/90">
+            <label className="block text-meta font-medium text-fg">
               Nom
               <input
                 name="name"

@@ -111,7 +111,7 @@ export default async function SensorsPage({
           <div className="flex flex-wrap gap-2">
             <a
               href={`/haccp/temperatures/export?e=${est.id}`}
-              className="inline-flex h-9 items-center gap-2 rounded-btn border border-border bg-surface px-3 text-sm font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2"
+              className="inline-flex h-10 items-center gap-2 rounded-btn border border-border bg-surface px-3 text-sm font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2"
             >
               <Download className="h-4 w-4" aria-hidden />
               Exporter les relevés (CSV)
@@ -119,14 +119,14 @@ export default async function SensorsPage({
             {!s.tablet && (
               <Link
                 href={`/haccp/dossier?e=${est.id}`}
-                className="inline-flex h-9 items-center gap-2 rounded-btn border border-border bg-surface px-3 text-sm font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2"
+                className="inline-flex h-10 items-center gap-2 rounded-btn border border-border bg-surface px-3 text-sm font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2"
               >
                 Dossier HACCP en PDF
               </Link>
             )}
             <Link
               href="/notifications/preferences"
-              className="inline-flex h-9 items-center gap-2 rounded-btn border border-border bg-surface px-3 text-sm font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2"
+              className="inline-flex h-10 items-center gap-2 rounded-btn border border-border bg-surface px-3 text-sm font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2"
             >
               <BellRing className="h-4 w-4" aria-hidden />
               Choisir où recevoir les alertes

@@ -279,7 +279,7 @@ export function PdfEditor({
             <select
               value={size}
               onChange={(e) => setSize(Number(e.target.value))}
-              className="h-9 rounded-btn border border-border bg-surface px-1 text-fg"
+              className="h-10 rounded-btn border border-border bg-surface px-1 text-fg"
             >
               {[8, 10, 12, 14, 18, 24, 32].map((s) => (
                 <option key={s} value={s}>

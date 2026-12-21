@@ -68,7 +68,7 @@ export function CampaignFields({
         )}
       </div>
       <fieldset>
-        <legend className="mb-2 text-meta font-medium text-fg/90">
+        <legend className="mb-2 text-meta font-medium text-fg">
           Destinataires{" "}
           <span className="text-xs font-normal text-muted">
             (uniquement les clients qui ont donné leur accord e-mail)

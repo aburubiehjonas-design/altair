@@ -62,7 +62,7 @@ export default async function PlanPage({
                       hidden={{ id: p.id }}
                       submit="Retirer"
                       className="space-y-1 [&>button]:mb-0 [&>div:not(:empty)]:mt-2"
-                      buttonClass="h-9 rounded-btn border border-border bg-surface font-semibold shadow-xs hover:border-danger hover:bg-surface-2 px-3 text-xs"
+                      buttonClass="h-10 rounded-btn border border-border bg-surface font-semibold shadow-xs hover:border-danger hover:bg-surface-2 px-3 text-xs"
                     />
                   )}
                 </li>

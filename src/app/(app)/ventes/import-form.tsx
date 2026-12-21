@@ -134,7 +134,7 @@ export function ImportForm({
 
 /** Étape d'association des colonnes d'un export de caisse inconnu (une seule fois par format, ensuite automatique). */
 function MappingFields({ step }: { step: MappingStep }) {
-  const sel = "h-9 w-full rounded-btn border border-border px-3 text-meta text-fg";
+  const sel = "h-10 w-full rounded-btn border border-border px-3 text-meta text-fg";
   return (
     <fieldset className="space-y-4 rounded-2xl border border-accent/40 p-4" data-testid="mapping-step">
       <legend className="px-1.5 text-body font-semibold text-fg">Associer les colonnes de « {step.fileName} »</legend>
@@ -146,7 +146,7 @@ function MappingFields({ step }: { step: MappingStep }) {
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
         {MAPPING_TARGETS.map((t) => (
           <div key={t.key}>
-            <label htmlFor={`map_${t.key}`} className="mb-1.5 block text-meta font-medium text-fg/90">
+            <label htmlFor={`map_${t.key}`} className="mb-1.5 block text-meta font-medium text-fg">
               {t.label}
               {t.hint && <span className="block text-xs font-normal text-muted">{t.hint}</span>}
             </label>
@@ -168,7 +168,7 @@ function MappingFields({ step }: { step: MappingStep }) {
       </div>
       <div className="grid gap-3 sm:grid-cols-3">
         <div>
-          <label htmlFor="montant_mode" className="mb-1.5 block text-meta font-medium text-fg/90">
+          <label htmlFor="montant_mode" className="mb-1.5 block text-meta font-medium text-fg">
             Le montant est…
           </label>
           <select id="montant_mode" name="montant_mode" defaultValue={step.suggestion.amountMode} className={sel}>
@@ -177,7 +177,7 @@ function MappingFields({ step }: { step: MappingStep }) {
           </select>
         </div>
         <div>
-          <label htmlFor="tva_unique" className="mb-1.5 block text-meta font-medium text-fg/90">
+          <label htmlFor="tva_unique" className="mb-1.5 block text-meta font-medium text-fg">
             Sans colonne TVA : taux unique
           </label>
           <select id="tva_unique" name="tva_unique" defaultValue={step.suggestion.fixedVatRate ?? ""} className={sel}>
@@ -190,7 +190,7 @@ function MappingFields({ step }: { step: MappingStep }) {
           </select>
         </div>
         <div>
-          <label htmlFor="profile_name" className="mb-1.5 block text-meta font-medium text-fg/90">
+          <label htmlFor="profile_name" className="mb-1.5 block text-meta font-medium text-fg">
             Nom du profil
           </label>
           <input id="profile_name" name="profile_name" maxLength={80} defaultValue="Export de caisse" className={sel} />

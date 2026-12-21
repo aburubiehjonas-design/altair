@@ -210,13 +210,13 @@ export function FigureCard({
             D&apos;où vient ce chiffre ?
           </summary>
           <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1.5 rounded-lg bg-surface-2 p-3 text-xs leading-snug">
-            <dt className="font-semibold text-fg/80">Statut</dt>
+            <dt className="font-semibold text-muted">Statut</dt>
             <dd>
               {DATA_STATUS_LABEL[figure.status]} · fiabilité {RELIABILITY_LABEL[figure.reliability]}
             </dd>
             {figure.warnings.length > 0 && (
               <>
-                <dt className="font-semibold text-fg/80">À savoir</dt>
+                <dt className="font-semibold text-muted">À savoir</dt>
                 <dd>
                   <ul className="list-disc pl-4">
                     {figure.warnings.map((w) => (
@@ -226,19 +226,19 @@ export function FigureCard({
                 </dd>
               </>
             )}
-            <dt className="font-semibold text-fg/80">Formule</dt>
+            <dt className="font-semibold text-muted">Formule</dt>
             <dd>{figure.formula}</dd>
-            <dt className="font-semibold text-fg/80">Sources</dt>
+            <dt className="font-semibold text-muted">Sources</dt>
             <dd>{figure.sources.join(" ; ")}</dd>
-            <dt className="font-semibold text-fg/80">Période</dt>
+            <dt className="font-semibold text-muted">Période</dt>
             <dd>
               {fmtDay(figure.period.from)} → {fmtDay(figure.period.to)}
             </dd>
-            <dt className="font-semibold text-fg/80">Dernier import</dt>
+            <dt className="font-semibold text-muted">Dernier import</dt>
             <dd>{fmtDate(figure.lastSyncAt)}</dd>
-            <dt className="font-semibold text-fg/80">Calculé le</dt>
+            <dt className="font-semibold text-muted">Calculé le</dt>
             <dd>{fmtDate(figure.computedAt)}</dd>
-            <dt className="font-semibold text-fg/80">Validation</dt>
+            <dt className="font-semibold text-muted">Validation</dt>
             <dd>
               {figure.validation === "validated"
                 ? "Validé"
@@ -246,7 +246,7 @@ export function FigureCard({
                   ? "Non validé"
                   : "Sans objet"}
             </dd>
-            <dt className="font-semibold text-fg/80">Justificatifs</dt>
+            <dt className="font-semibold text-muted">Justificatifs</dt>
             <dd>{figure.evidence.length ? `${pluriel(figure.evidence.length, "pièce")}` : "aucun"}</dd>
           </dl>
         </details>

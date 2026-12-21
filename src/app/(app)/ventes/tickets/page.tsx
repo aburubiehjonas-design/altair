@@ -90,7 +90,7 @@ export default async function TicketsPage({
         options={detail.options}
       >
         <div>
-          <label htmlFor="t-q" className="mb-1.5 block text-meta font-medium text-fg/90">
+          <label htmlFor="t-q" className="mb-1.5 block text-meta font-medium text-fg">
             Rechercher
           </label>
           <input
@@ -103,7 +103,7 @@ export default async function TicketsPage({
           />
         </div>
         <div>
-          <label htmlFor="t-signal" className="mb-1.5 block text-meta font-medium text-fg/90">
+          <label htmlFor="t-signal" className="mb-1.5 block text-meta font-medium text-fg">
             À vérifier
           </label>
           <select
@@ -121,7 +121,7 @@ export default async function TicketsPage({
           </select>
         </div>
         <div>
-          <label htmlFor="t-tri" className="mb-1.5 block text-meta font-medium text-fg/90">
+          <label htmlFor="t-tri" className="mb-1.5 block text-meta font-medium text-fg">
             Tri
           </label>
           <select

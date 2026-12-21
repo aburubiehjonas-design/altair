@@ -202,7 +202,7 @@ export default async function ConnectorPage({
                           <select
                             name="enabled"
                             defaultValue={c.autoSync ? "1" : "0"}
-                            className="ml-2 h-9 rounded-btn border border-border px-3 text-sm text-fg"
+                            className="ml-2 h-10 rounded-btn border border-border px-3 text-sm text-fg"
                           >
                             <option value="0">Désactivée</option>
                             <option value="1">Activée</option>
@@ -213,7 +213,7 @@ export default async function ConnectorPage({
                           <select
                             name="intervalHours"
                             defaultValue={String(c.syncIntervalHours)}
-                            className="ml-2 h-9 rounded-btn border border-border px-3 text-sm text-fg"
+                            className="ml-2 h-10 rounded-btn border border-border px-3 text-sm text-fg"
                           >
                             {[...new Set([...INTERVALS, c.syncIntervalHours])]
                               .sort((a, b) => a - b)

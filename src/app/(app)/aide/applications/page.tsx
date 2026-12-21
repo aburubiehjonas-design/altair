@@ -109,7 +109,7 @@ export default async function AppsPage() {
                       className="h-14 w-14 shrink-0 rounded-2xl shadow-pop"
                     />
                     <div className="min-w-0">
-                      <h2 className="text-body font-semibold leading-snug text-fg">ALTAIR {a.shortName}</h2>
+                      <h2 className="text-lead font-semibold leading-snug text-fg">ALTAIR {a.shortName}</h2>
                       {u && <p className="mt-0.5 text-meta text-muted">{u.pour}</p>}
                     </div>
                   </div>
