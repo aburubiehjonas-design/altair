@@ -515,3 +515,12 @@ main:has([data-subnav-here]) [data-breadcrumbs] { display: none; }
     .phone-fold > div { margin-top: 0; }
   }
 }
+
+/* Audit design D-05 (v0.720) : signature de la marque. Fine bande en haut de l'application et des pages de compte, aux
+   couleurs du logo : marine, filet blanc, rouge (aplats, pas de dégradé). Le rouge reste sinon réservé à l'urgent. */
+.brand-stripe { position: relative; }
+.brand-stripe::before {
+  content: ""; position: absolute; inset: 0 0 auto 0; height: 3px; pointer-events: none;
+  background: linear-gradient(90deg, var(--color-accent, #0c3974) 0 78%, #fff 78% 79%, #c42f33 79% 100%);
+}
+@media print { .brand-stripe::before { display: none; } }
