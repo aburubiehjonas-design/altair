@@ -234,3 +234,34 @@ describe("pointage du téléphone sans réseau (PERF-17, v0.643)", () => {
     );
   });
 });
+
+describe("salarié prêté : pointage par téléphone dans le restaurant du renfort (audit RH du 21/12, RH-19)", () => {
+  const DAY = new Date("2026-11-30T10:05:00+01:00");
+  it("un shift ce jour-là dans l'autre restaurant ouvre son pointage par téléphone, pas les autres jours", async () => {
+    await setPhoneSettings(A.ctx, est2, { phoneEnabled: true, lat: null, lng: null, radiusM: null, autoApply: false });
+    await expect(
+      punchPhone(_leoCtx, { establishmentId: est2, kind: "in", position: null }, DAY, db, SIG),
+    ).rejects.toThrow(/aucune fiche/);
+    await createShift(A.ctx, {
+      establishmentId: est2,
+      employeeId: leo,
+      date: "2026-11-30",
+      startTime: "10:00",
+      endTime: "15:00",
+    });
+    const spots = await myPhoneClock(_leoCtx, DAY);
+    expect(spots.map((x) => [x.establishmentName, x.loan])).toEqual([
+      ["Bistrot Appli", false],
+      ["Annexe Appli", true],
+    ]);
+    const r = await punchPhone(_leoCtx, { establishmentId: est2, kind: "in", position: null }, DAY, db, SIG);
+    const [ev] = await db.select().from(schema.clockEvents).where(eq(schema.clockEvents.id, r.id));
+    expect(ev).toMatchObject({ establishmentId: est2, employeeId: leo, source: "telephone" });
+    // Deux jours plus tard, pas de shift dans l'annexe : plus de pointage par téléphone là-bas.
+    const next = new Date("2026-12-02T10:05:00+01:00");
+    expect((await myPhoneClock(_leoCtx, next)).map((x) => x.establishmentName)).toEqual(["Bistrot Appli"]);
+    await expect(
+      punchPhone(_leoCtx, { establishmentId: est2, kind: "in", position: null }, next, db, SIG),
+    ).rejects.toThrow(/aucune fiche/);
+  });
+});

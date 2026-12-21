@@ -12,7 +12,7 @@ import { workPermitPending } from "@/lib/team/work-permits";
 import { allFor } from "@/lib/db/concurrency";
 import { isActiveOn } from "@/lib/team/hr";
 import { addDays, mondayOf, workedMinutes } from "@/lib/team/planning";
-import { computeCp, type LeaveUnit } from "@/lib/team/leave";
+import { computeCp, sickReturnOf, type LeaveUnit } from "@/lib/team/leave";
 import {
   SICKNESS_KINDS,
   absenteeismRate,
@@ -245,6 +245,7 @@ export async function rhWatch(
       pendingSignatures: pendingSigs.filter((s) => s.employeeId === e.id).length,
       cpPrevBalance: cp.eligible ? cp.balancePrev : null,
       bankYearEnd: b ? b.projected - (b.reportedOut ?? 0) : null,
+      sickReturn: cp.eligible ? sickReturnOf(ownAbs, today) : null,
     });
   }
   // Upcoming contracts (embauche à venir) : DPAE à faire avant le premier jour.
