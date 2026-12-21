@@ -19,6 +19,8 @@ export default async function MySpaceTeam({
         sp={{ ...sp, vue: sp.vue === "jour" ? "jour" : "semaine" }}
         base="/mon-planning/equipe"
         profileHref="/mon-planning/moi"
+        title="L'équipe"
+        description="Le planning publié de votre équipe, au jour ou à la semaine."
       />
       <p className="mt-6 text-sm">
         <Link href="/mon-planning/equipe/annuaire" className="font-medium text-accent" data-team-directory-link>
