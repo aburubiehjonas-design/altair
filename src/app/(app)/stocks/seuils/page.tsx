@@ -1,3 +1,4 @@
+import { requireCentralPurchasingPage } from "@/lib/purchasing/central-guard";
 import type { Metadata } from "next";
 import { requirePage } from "@/lib/auth/session";
 import { stockLevels } from "@/lib/services/purchasing/products";
@@ -17,6 +18,8 @@ export default async function SettingsPage({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
+  // La garde du layout ne suffit pas : Next.js rend la page en parallèle et enverrait ses données avant la redirection.
+  await requireCentralPurchasingPage();
   const s = await requirePage("stock.manage");
   const sp = await searchParams;
   const scope = await loadScope(s.ctx, sp, { allowAll: false });

@@ -25,6 +25,7 @@ import {
   dishProfits,
   staffMinutesByHour,
   sumProfitLines,
+  alignOnWhole,
   type DishInput,
   type CorporateTaxSettings,
   type EffectiveTaxRate,
@@ -422,8 +423,8 @@ export async function getProfitBreakdown(
     previous: prevRates ? prevRates[i]! : null,
   }));
 
-  const lineFor = (inp: OperatingInputs, p: Period, which: "current" | "previous"): ProfitLine =>
-    sumProfitLines(
+  const lineFor = (inp: OperatingInputs, p: Period, which: "current" | "previous"): ProfitLine => {
+    const sum = sumProfitLines(
       groups.map((g, i) =>
         profitLineFromResult(
           operatingResultFromInputs(inp, p, g.establishmentIds, withDetail),
@@ -431,6 +432,13 @@ export async function getProfitBreakdown(
         ),
       ),
     );
+    if (groups.length < 2) return sum;
+    const all = groups.flatMap((g) => g.establishmentIds);
+    return alignOnWhole(
+      sum,
+      profitLineFromResult(operatingResultFromInputs(inp, p, all, false), taxes[0]![which] ?? taxes[0]!.current),
+    );
+  };
 
   const rows: ProfitRow[] = buckets.map((b, i) => ({
     ...b,

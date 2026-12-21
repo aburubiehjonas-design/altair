@@ -26,6 +26,13 @@ export async function submitCartAction(_p: CartState, f: FormData): Promise<Cart
   try {
     const results = await submitCart(s.ctx, payload, s.org.name);
     revalidatePath("/achats", "layout");
+    // Même panier reçu deux fois (réseau coupé, double appui) : rien n'est reparti (ACH100-05).
+    if (results.length && results.every((r) => r.alreadySubmitted))
+      return {
+        status: "success",
+        results,
+        message: "Ce panier était déjà parti : rien n'a été renvoyé au fournisseur.",
+      };
     const n = results.length,
       w = results.filter((r) => r.pendingApproval).length,
       // Audit Achats AC-01 (18/12/2026) : « envoyée » seulement si l'e-mail est parti en file chez le fournisseur ;

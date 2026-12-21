@@ -3,6 +3,7 @@ import { isCentralPurchasing } from "@/lib/purchasing/central";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { OTHER, OtherEstablishment, unlessOtherEstablishment } from "@/components/purchasing/other-establishment";
 import { Mail } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
@@ -42,7 +43,11 @@ export default async function CreditRequestPage({
   const central = isCentralPurchasing(s.user);
   const { id } = await params;
   const { ok } = await searchParams;
-  const data = await getCreditRequest(s.ctx, id);
+  const loaded = await unlessOtherEstablishment(getCreditRequest(s.ctx, id));
+  // Demande d'un autre établissement : page expliquée, plus d'erreur technique (ACH100-07).
+  if (loaded === OTHER)
+    return <OtherEstablishment what="demande d'avoir" back="/achats/avoirs" backLabel="Demandes d'avoir" />;
+  const data = loaded;
   if (!data) notFound();
   const { req: r, supplier, lines, order, invoice, receipts, remainingHt, gap, pennylaneCredits } = data;
   const status = r.status as CreditStatus;

@@ -163,7 +163,7 @@ export function OrderNotices({ v }: { v: OrderView }) {
           <Alert tone="info" title={`Numéro client manquant chez ${supplier.name} pour ${data.establishmentName}.`}>
             Vous pouvez envoyer quand même : le bon indiquera « Code client : À communiquer », jamais le numéro
             d&apos;un autre établissement. Ajoutez-le sur la{" "}
-            <Link href={`/fournisseurs/${supplier.id}`} className="text-accent hover:underline">
+            <Link href={`/fournisseurs/${supplier.id}`} className="text-accent underline">
               fiche du fournisseur
             </Link>
             .
