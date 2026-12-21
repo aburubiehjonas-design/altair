@@ -377,7 +377,8 @@
 - [ ] Rapprocher un export Cashpad réel et des pièces Pennylane pilote, puis valider le parcours anti-impayés.
 - [ ] Ajouter preuve de règlement, clôture financière et relance, puis brouillons et validation du Flash.
 
-## Terminé (21/12/2026, v0.771 « Sécurité, tour 1 »)
+## Terminé (21/12/2026, v0.771-0.772 « Sécurité, 2 tours »)
+- [x] Tour 2 : RLS sur 9 tables annexes (mercuriales reçues, restaurants, appareils, codes…), robots rejoués.
 - [x] Comptes et appartenances cloisonnés entre restaurants (RLS `users`/`memberships`), allergies chiffrées (`sealedText`).
 - [ ] Restes K-771 : RLS `sessions`/`account_invites`, ClamAV et relecture serveur (accès root).
 
