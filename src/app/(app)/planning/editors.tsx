@@ -395,7 +395,7 @@ export function DayNoteForm({ c, date, text }: { c: Ctx; date: string; text: str
       <button
         type="submit"
         disabled={p}
-        className="rounded px-1 text-xs text-muted opacity-0 hover:text-fg focus:opacity-100 group-focus-within/note:opacity-100"
+        className="hidden rounded px-1 text-xs text-muted hover:text-fg group-focus-within/note:block"
         aria-label="Enregistrer la note"
       >
         OK
