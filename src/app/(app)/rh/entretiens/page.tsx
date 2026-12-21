@@ -76,7 +76,7 @@ export default async function RhInterviewsPage({
 
       {planned.length > 0 && (
         <section className="mb-6" data-planned>
-          <h2 className="mb-2 text-sm font-semibold">Planifiés</h2>
+          <h2 className="mb-2 text-lead font-semibold">Planifiés</h2>
           <ul className="space-y-2">
             {planned.map((p) => (
               <li

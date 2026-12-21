@@ -201,7 +201,7 @@ export function RenewalForm({
       hidden={{ establishmentId, trainingId }}
       submit="OK"
       className="flex flex-wrap items-end gap-2 space-y-0"
-      buttonClass="inline-flex h-9 items-center rounded-btn border border-border bg-surface px-3 text-xs font-semibold hover:bg-surface-2"
+      buttonClass="inline-flex h-10 items-center rounded-btn border border-border bg-surface px-3 text-xs font-semibold hover:bg-surface-2"
     >
       <Input
         name="validUntil"

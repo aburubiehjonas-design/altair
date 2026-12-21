@@ -21,6 +21,7 @@ import { Alert, Card, CardTitle, Input, PageHeader, tableClass } from "@/compone
 import { FigureCard } from "@/components/finance/figure";
 import { ScopeFilter } from "@/components/shell/period-filter";
 import { loadScope } from "../../scope-data";
+import { PhoneFold } from "@/components/ui/phone-fold";
 
 export const metadata: Metadata = { title: "Mon argent" };
 
@@ -428,7 +429,7 @@ export default async function MyMoneyPage({
                   href={q({ maille: g.code })}
                   role="tab"
                   aria-selected={g.code === granularity}
-                  className={`rounded-full border px-3.5 py-1.5 text-sm ${g.code === granularity ? "border-accent/40 bg-accent-soft font-semibold text-accent" : "border-border bg-surface font-medium text-muted hover:border-border-strong hover:bg-surface-2 hover:text-fg"}`}
+                  className={`inline-flex h-11 shrink-0 items-center gap-1.5 rounded-full border px-3.5 text-sm touch-manipulation lg:h-8 ${g.code === granularity ? "border-accent/40 bg-accent-soft font-semibold text-accent" : "border-border bg-surface font-medium text-muted hover:bg-surface-2 hover:text-fg"}`}
                 >
                   {g.label}
                 </Link>
@@ -465,7 +466,7 @@ export default async function MyMoneyPage({
                 </div>
                 <button
                   type="submit"
-                  className="h-9 rounded-btn border border-border bg-surface px-3 text-sm font-semibold shadow-xs hover:border-border-strong hover:bg-surface-2"
+                  className="h-10 rounded-btn border border-border bg-surface px-3 text-sm font-semibold shadow-xs hover:border-border-strong hover:bg-surface-2"
                 >
                   Voir
                 </button>
@@ -475,87 +476,92 @@ export default async function MyMoneyPage({
           {data.breakdownError && <Alert tone="warning" title={data.breakdownError} />}
           {b && (
             // Téléphone (audit Finance F-20) : une ligne par jour, CA et bénéfice ; le détail en touchant.
-            <div className="sm:hidden">
-              <p className="flex justify-between gap-3 border-b border-border pb-1.5 text-xs font-medium text-muted">
-                <span>{unit}</span>
-                <span className="ml-auto">CA HT</span>
-                <span className="w-[7.5rem] text-right">Bénéfice avant impôt</span>
-              </p>
-              <ul className="divide-y divide-border sm:hidden" data-section="money-list">
-                {(b.hourly
-                  ? [
-                      ...b.hourly.current.rows.map((r) => ({
-                        key: `h${r.hour}`,
-                        label: r.label as React.ReactNode,
-                        line: r.line,
-                        prev: b.hourly!.previous?.rows.find((x) => x.hour === r.hour)?.line,
-                        losses: undefined as string | null | undefined,
-                      })),
-                      {
-                        key: "jour",
-                        label: "Journée" as React.ReactNode,
-                        line: b.rows[0]!.line,
-                        prev: b.rows[0]!.compare?.line,
-                        losses: undefined,
-                      },
-                    ]
-                  : [
-                      ...b.rows.map((r) => ({
-                        key: r.key,
-                        label: r.label as React.ReactNode,
-                        line: r.line,
-                        prev: r.compare?.line,
-                        losses: withLosses ? lossesBetween(data!, r.period.from, r.period.to) : undefined,
-                      })),
-                      {
-                        key: "total",
-                        label: "Total" as React.ReactNode,
-                        line: totalLine(b.total.line, cur),
-                        prev: b.total.compare?.line,
-                        losses: withLosses ? lossesBetween(data, b.period.from, b.period.to) : undefined,
-                      },
-                    ]
-                ).map((r) => (
-                  <li key={r.key} data-bucket-phone={r.key}>
-                    <details className="group py-2.5">
-                      <summary
-                        className={`flex cursor-pointer list-none items-start justify-between gap-3 text-sm ${r.key === "total" || r.key === "jour" ? "font-semibold" : ""}`}
-                      >
-                        <span className="min-w-0">{r.label}</span>
-                        <span className="num shrink-0 text-right">
-                          <Amount f={r.line.revenueHt} />
-                          <Delta cur={r.line.revenueHt} prev={r.prev?.revenueHt} />
-                        </span>
-                        <span className="num w-[7.5rem] shrink-0 text-right">
-                          <Amount f={r.line.profitBeforeTax} revenue={r.line.revenueHt} strong />
-                        </span>
-                      </summary>
-                      <dl className="mt-2 grid grid-cols-2 gap-x-3 gap-y-1 rounded-lg bg-surface-2 p-2.5 text-xs">
-                        <dt className="text-muted">Masse salariale</dt>
-                        <dd className="num text-right">
-                          <Amount f={r.line.payroll} average={!!avg?.payroll && r.line.payroll.value === avg.payroll} />
-                        </dd>
-                        <dt className="text-muted">Coût d&apos;achat</dt>
-                        <dd className="num text-right">
-                          <Amount
-                            f={r.line.costOfGoods}
-                            average={!!avg?.cogs && r.line.costOfGoods.value === avg.cogs}
-                          />
-                        </dd>
-                        {r.losses !== undefined && (
-                          <>
-                            <dt className="text-muted">Pertes</dt>
-                            <dd className="num text-right">
-                              {r.losses === null ? "—" : formatEUR(Money.of(r.losses))}
-                            </dd>
-                          </>
-                        )}
-                      </dl>
-                    </details>
-                  </li>
-                ))}
-              </ul>
-            </div>
+            <PhoneFold label="Voir le détail ligne par ligne">
+              <div className="sm:hidden">
+                <p className="flex justify-between gap-3 border-b border-border pb-1.5 text-xs font-medium text-muted">
+                  <span>{unit}</span>
+                  <span className="ml-auto">CA HT</span>
+                  <span className="w-[7.5rem] text-right">Bénéfice avant impôt</span>
+                </p>
+                <ul className="divide-y divide-border sm:hidden" data-section="money-list">
+                  {(b.hourly
+                    ? [
+                        ...b.hourly.current.rows.map((r) => ({
+                          key: `h${r.hour}`,
+                          label: r.label as React.ReactNode,
+                          line: r.line,
+                          prev: b.hourly!.previous?.rows.find((x) => x.hour === r.hour)?.line,
+                          losses: undefined as string | null | undefined,
+                        })),
+                        {
+                          key: "jour",
+                          label: "Journée" as React.ReactNode,
+                          line: b.rows[0]!.line,
+                          prev: b.rows[0]!.compare?.line,
+                          losses: undefined,
+                        },
+                      ]
+                    : [
+                        ...b.rows.map((r) => ({
+                          key: r.key,
+                          label: r.label as React.ReactNode,
+                          line: r.line,
+                          prev: r.compare?.line,
+                          losses: withLosses ? lossesBetween(data!, r.period.from, r.period.to) : undefined,
+                        })),
+                        {
+                          key: "total",
+                          label: "Total" as React.ReactNode,
+                          line: totalLine(b.total.line, cur),
+                          prev: b.total.compare?.line,
+                          losses: withLosses ? lossesBetween(data, b.period.from, b.period.to) : undefined,
+                        },
+                      ]
+                  ).map((r) => (
+                    <li key={r.key} data-bucket-phone={r.key}>
+                      <details className="group py-2.5">
+                        <summary
+                          className={`flex cursor-pointer list-none items-start justify-between gap-3 text-sm ${r.key === "total" || r.key === "jour" ? "font-semibold" : ""}`}
+                        >
+                          <span className="min-w-0">{r.label}</span>
+                          <span className="num shrink-0 text-right">
+                            <Amount f={r.line.revenueHt} />
+                            <Delta cur={r.line.revenueHt} prev={r.prev?.revenueHt} />
+                          </span>
+                          <span className="num w-[7.5rem] shrink-0 text-right">
+                            <Amount f={r.line.profitBeforeTax} revenue={r.line.revenueHt} strong />
+                          </span>
+                        </summary>
+                        <dl className="mt-2 grid grid-cols-2 gap-x-3 gap-y-1 rounded-lg bg-surface-2 p-2.5 text-xs">
+                          <dt className="text-muted">Masse salariale</dt>
+                          <dd className="num text-right">
+                            <Amount
+                              f={r.line.payroll}
+                              average={!!avg?.payroll && r.line.payroll.value === avg.payroll}
+                            />
+                          </dd>
+                          <dt className="text-muted">Coût d&apos;achat</dt>
+                          <dd className="num text-right">
+                            <Amount
+                              f={r.line.costOfGoods}
+                              average={!!avg?.cogs && r.line.costOfGoods.value === avg.cogs}
+                            />
+                          </dd>
+                          {r.losses !== undefined && (
+                            <>
+                              <dt className="text-muted">Pertes</dt>
+                              <dd className="num text-right">
+                                {r.losses === null ? "—" : formatEUR(Money.of(r.losses))}
+                              </dd>
+                            </>
+                          )}
+                        </dl>
+                      </details>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            </PhoneFold>
           )}
           {b && (
             <div className="hidden overflow-x-auto sm:block">

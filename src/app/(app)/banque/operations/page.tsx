@@ -50,7 +50,7 @@ export default async function OperationsPage({
   ]);
   const qs = (o: Record<string, string>) =>
     `/banque/operations?${new URLSearchParams({ e: est.id, ...Object.fromEntries(Object.entries({ ...f, ...o }).filter(([, v]) => v)) })}`;
-  const field = "h-11 rounded-btn border border-border px-3 text-sm text-fg lg:h-9";
+  const field = "h-11 rounded-btn border border-border px-3 text-sm text-fg lg:h-10";
   return (
     <>
       <PageHeader
@@ -101,7 +101,7 @@ export default async function OperationsPage({
         </label>
         <button
           type="submit"
-          className="col-span-2 h-11 rounded-btn border border-border bg-surface font-semibold shadow-xs hover:border-border-strong hover:bg-surface-2 px-4 text-sm sm:col-span-1 lg:h-9"
+          className="col-span-2 h-11 rounded-btn border border-border bg-surface font-semibold shadow-xs hover:border-border-strong hover:bg-surface-2 px-4 text-sm sm:col-span-1 lg:h-10"
         >
           Filtrer
         </button>
@@ -126,7 +126,8 @@ export default async function OperationsPage({
                         {t.invoice ? (
                           <>
                             {" "}
-                            · <Link2 className="inline h-3 w-3" aria-hidden /> {t.invoice.supplier} {t.invoice.number}
+                            · <Link2 className="inline h-3.5 w-3.5" aria-hidden /> {t.invoice.supplier}{" "}
+                            {t.invoice.number}
                           </>
                         ) : (
                           ""

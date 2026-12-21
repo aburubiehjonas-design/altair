@@ -99,7 +99,7 @@ export function AccesSection({ v }: { v: EmployeeView }) {
                       action={accessKindAction}
                       hidden={{ employeeId: e.id }}
                       submit="Enregistrer les accès"
-                      buttonClass="inline-flex h-9 items-center rounded-btn border border-border px-4 text-sm bg-surface font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2"
+                      buttonClass="inline-flex h-10 items-center rounded-btn border border-border px-4 text-sm bg-surface font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2"
                       className="min-w-0 flex-1"
                     >
                       <AccessPartsFields defaults={access.parts} origin={origin} hidden={hiddenParts} />
@@ -111,7 +111,7 @@ export function AccesSection({ v }: { v: EmployeeView }) {
                       hidden={{ employeeId: e.id }}
                       submit="Changer le mot de passe"
                       reset
-                      buttonClass="inline-flex h-9 items-center rounded-btn border border-border px-4 text-sm bg-surface font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2"
+                      buttonClass="inline-flex h-10 items-center rounded-btn border border-border px-4 text-sm bg-surface font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2"
                       className="min-w-0 flex-1"
                     >
                       <PasswordField
@@ -126,7 +126,7 @@ export function AccesSection({ v }: { v: EmployeeView }) {
                       hidden={{ employeeId: e.id }}
                       submit="Retirer l'accès"
                       confirm="Retirer l'accès de ce salarié ? Il ne pourra plus se connecter."
-                      buttonClass="inline-flex h-9 items-center rounded-btn border border-border bg-surface px-4 text-sm font-semibold text-fg shadow-xs hover:border-danger hover:text-danger"
+                      buttonClass="inline-flex h-10 items-center rounded-btn border border-border bg-surface px-4 text-sm font-semibold text-fg shadow-xs hover:border-danger hover:text-danger"
                     />
                   )}
                 </div>

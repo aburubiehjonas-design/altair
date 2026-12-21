@@ -7,6 +7,7 @@ import { dishesToComplete } from "@/lib/haccp/allergens";
 import { Alert, EmptyState, PageHeader } from "@/components/ui/primitives";
 import { TeamAllergens } from "./team-allergens";
 import { pluriel } from "@/lib/format/pluriel";
+import { loadScope } from "../../scope-data";
 
 export const metadata: Metadata = { title: "Allergènes" };
 
@@ -23,9 +24,15 @@ const fmt = (d: Date) =>
  * Allergènes pour l'équipe (v0.383) : un client demande « il y a du gluten ? », le serveur ou le cuisinier
  * touche l'allergène sur la tablette et lit la réponse plat par plat. Données des fiches techniques, jamais saisies ici.
  */
-export default async function HaccpAllergensPage() {
+export default async function HaccpAllergensPage({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
   const s = await requirePage("haccp.view");
-  const { dishes, updatedAt } = await haccpAllergens(s.ctx);
+  const scope = await loadScope(s.ctx, await searchParams, { allowAll: false });
+  const est = scope.establishments.find((e) => e.id === scope.selection) ?? scope.establishments[0];
+  const { dishes, updatedAt } = await haccpAllergens(s.ctx, est?.id);
   const toComplete = dishesToComplete(dishes);
   const canFix = !s.tablet && hasPermission(s.ctx, "recipes.manage");
   return (
@@ -78,8 +85,8 @@ export default async function HaccpAllergensPage() {
             }))}
           />
           <p className="text-xs text-muted">
-            Depuis les fiches techniques{updatedAt ? `, mises à jour le ${fmt(updatedAt)}` : ""}. En cas de doute, ne
-            rien garantir.
+            {scope.establishments.length > 1 && est ? `Carte de ${est.name}. ` : ""}Depuis les fiches techniques
+            {updatedAt ? `, mises à jour le ${fmt(updatedAt)}` : ""}. En cas de doute, ne rien garantir.
           </p>
         </div>
       )}

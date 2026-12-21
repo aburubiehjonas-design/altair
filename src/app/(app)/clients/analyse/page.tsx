@@ -114,7 +114,7 @@ export default async function CustomerAnalysisPage({
                     </span>
                     {c.reachable ? (
                       <Badge tone="success">
-                        <Mail className="mr-0.5 inline h-3 w-3" aria-hidden />
+                        <Mail className="mr-0.5 inline h-3.5 w-3.5" aria-hidden />
                         joignable
                       </Badge>
                     ) : (

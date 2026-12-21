@@ -48,7 +48,7 @@ export function CategoryBar({ categories }: { categories: readonly NavCategory[]
         className="hidden min-w-0 flex-1 items-center gap-1 overflow-x-auto [scrollbar-width:none] xl:flex"
       >
         <Link href="/" aria-current={home ? "page" : undefined} data-category="accueil" className={pill(home)}>
-          <span className={`grid h-5 w-5 place-items-center ${home ? "text-fg" : "text-fg/70"}`}>
+          <span className={`grid h-5 w-5 place-items-center ${home ? "text-fg" : "text-muted"}`}>
             <LayoutDashboard className="h-3.5 w-3.5" aria-hidden />
           </span>
           Accueil

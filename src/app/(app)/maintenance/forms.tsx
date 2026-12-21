@@ -58,7 +58,7 @@ export function IssueForm({
       <input type="hidden" name="equipmentId" value={eq} />
       <input type="hidden" name="severity" value={sev} />
       <fieldset className="min-w-0">
-        <legend className="mb-1.5 text-meta font-medium text-fg/90">Équipement</legend>
+        <legend className="mb-1.5 text-meta font-medium text-fg">Équipement</legend>
         <div className="grid grid-cols-2 gap-2">
           {equipment.map((e) => (
             <button
@@ -75,7 +75,7 @@ export function IssueForm({
         </div>
       </fieldset>
       <fieldset className="min-w-0">
-        <legend className="mb-1.5 text-meta font-medium text-fg/90">Gravité</legend>
+        <legend className="mb-1.5 text-meta font-medium text-fg">Gravité</legend>
         <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
           {severities.map((x) => (
             <button

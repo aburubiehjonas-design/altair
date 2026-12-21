@@ -35,13 +35,13 @@ export default async function AbsenceRequests() {
           <div className="flex flex-wrap items-center gap-2">
             <Link
               href="/equipe/conges"
-              className="inline-flex h-9 items-center justify-center rounded-btn border border-border bg-surface px-3 text-meta font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2"
+              className="inline-flex h-10 items-center justify-center rounded-btn border border-border bg-surface px-3 text-meta font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2"
             >
               Compteurs de congés
             </Link>
             <Link
               href="/equipe"
-              className="inline-flex h-9 items-center justify-center rounded-btn border border-border bg-surface px-3 text-meta font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2"
+              className="inline-flex h-10 items-center justify-center rounded-btn border border-border bg-surface px-3 text-meta font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2"
             >
               Retour à l&apos;équipe
             </Link>
@@ -79,7 +79,7 @@ export default async function AbsenceRequests() {
                     hidden={{ id: r.id, decision: "refuse" }}
                     submit="Refuser"
                     className="flex flex-wrap items-start gap-2 space-y-0"
-                    buttonClass="inline-flex h-9 items-center rounded-btn border border-border bg-surface px-4 text-sm font-semibold text-fg shadow-xs hover:border-danger hover:text-danger"
+                    buttonClass="inline-flex h-10 items-center rounded-btn border border-border bg-surface px-4 text-sm font-semibold text-fg shadow-xs hover:border-danger hover:text-danger"
                   >
                     <label htmlFor={`note-${r.id}`} className="sr-only">
                       Motif du refus

@@ -117,7 +117,7 @@ export default async function NotorieteReseauxPage() {
                     </div>
                     <p className="text-xs text-muted">{p.format}</p>
                     <p className="text-sm font-semibold text-fg">{p.hook}</p>
-                    <p className="flex-1 text-sm text-fg/85">{p.caption}</p>
+                    <p className="flex-1 text-sm text-fg">{p.caption}</p>
                     <p className="text-xs text-muted">{p.hashtags}</p>
                     <div className="flex justify-end">
                       <CopyButton text={postText(p)} label="Copier" />

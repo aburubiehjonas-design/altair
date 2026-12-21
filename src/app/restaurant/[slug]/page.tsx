@@ -105,7 +105,7 @@ export default async function RestaurantPage({ params }: Props) {
 
       <section className="mt-8 grid grid-cols-1 gap-4 sm:grid-cols-2">
         <div className="rounded-[var(--radius-card)] border border-border bg-surface p-4 shadow-xs">
-          <h2 className="text-sm font-semibold">Horaires</h2>
+          <h2 className="text-lead font-semibold">Horaires</h2>
           {hasHours ? (
             <table className="mt-2 w-full text-sm" data-hours>
               <tbody>
