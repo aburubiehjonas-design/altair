@@ -6,7 +6,7 @@ import type { StoreAppDef } from "@/lib/pwa/store-apps";
 import { logoutAction } from "@/app/login/actions";
 
 /**
- * « Cette appli n'est pas dans votre accès » (AP2-07 et AP2-09, audit applis v0.705, v0.737). Un compte qui ouvre une
+ * « Cette appli n'est pas dans votre accès » (AP2-07 et AP2-09, audit applis v0.705, v0.738). Un compte qui ouvre une
  * application des stores sans le module correspondant voyait « Accès refusé » avec le nom d'un droit (« Il faut l'accès
  * … »), ou, dans PLANNING sans fiche salarié, « aucune fiche salarié » sur chaque onglet. On dit en clair quelle
  * application est la sienne, avec son lien App Store ou Google Play, et on garde la déconnexion pour changer de compte.
