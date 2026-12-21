@@ -5,7 +5,7 @@ Fichier généré par `pnpm db:dictionnaire` (scripts/dictionnaire-donnees.ts) d
 `src/lib/db/schema/`. Colonnes « personnel » et « secret » : même classement qu'Admin ALTAIR › Base de données
 (jamais affichées en clair).
 
-313 tables, 4164 colonnes, 1124 clés étrangères, 1424 index, 589 contrôles, 146 déclencheurs.
+313 tables, 4165 colonnes, 1124 clés étrangères, 1424 index, 589 contrôles, 146 déclencheurs.
 
 | Domaine | Tables | Schéma des relations |
 |---|---|---|
@@ -534,7 +534,7 @@ Organisations, sociétés, établissements, membres, réglages.
 | [notification_templates](#t-notification_templates) | Modèles personnalisés par l'organisation (un par sujet et par canal) ; sans ligne : modèle par défaut. | 7 | RLS par organisation |
 | [notifications](#t-notifications) | Notifications dans l'application (cloche de l'en-tête) ; lues quand la personne ouvre la page des notifications. | 9 | RLS par organisation |
 | [organizations](#t-organizations) | — | 18 | commune |
-| [platform_settings](#t-platform_settings) | Réglages de la plateforme (une seule ligne, id = 1), communs à toutes les organisations. | 7 | commune |
+| [platform_settings](#t-platform_settings) | Réglages de la plateforme (une seule ligne, id = 1), communs à toutes les organisations. | 8 | commune |
 
 <a id="t-client_measures"></a>
 
@@ -1020,6 +1020,7 @@ Réglages de la plateforme (une seule ligne, id = 1), communs à toutes les orga
 | `updated_by` | uuid | oui |  |  |
 | `vapid_public_key` | text | oui |  |  |
 | `vapid_private_enc` | text | oui |  | secret |
+| `promotion` | jsonb | oui |  |  |
 
 Clés étrangères : `mail_organization_id` → organizations(id), suppression mise à vide ; `updated_by` → users(id), suppression mise à vide.
 

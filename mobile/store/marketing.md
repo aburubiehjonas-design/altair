@@ -7,7 +7,7 @@ Textes à copier dans Google Play Console et App Store Connect (français).
 | Nom (30 caractères max.) | ALTAIR - MARKETING |
 | Sous-titre Apple (30 max.) | Avis, réseaux et fidélité |
 | Description courte Google (80 max.) | Avis Google, Instagram, Facebook, newsletter et carte de fidélité. |
-| Mots-clés Apple (100 max.) | restaurant,marketing,avis,google,instagram,facebook,newsletter,fidélité,wallet |
+| Mots-clés Apple (100 max.) | restaurant,marketing,avis,google,instagram,facebook,newsletter,fidélité,wallet,brasserie,snack |
 | Catégorie | Apple : Business · Google : Business |
 | Prix | Gratuit, sans achat intégré ni publicité |
 | Politique de confidentialité | https://altair.paris/confidentialite |
