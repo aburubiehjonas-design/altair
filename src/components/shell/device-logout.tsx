@@ -45,7 +45,7 @@ export function DeviceLogout({
         type="button"
         onClick={() => ref.current?.showModal()}
         data-device-logout
-        className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-full border border-border bg-surface px-3 text-xs font-semibold text-fg/80 touch-manipulation hover:text-fg"
+        className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-full border border-border bg-surface px-3 text-xs font-semibold text-muted touch-manipulation hover:text-fg"
       >
         <LogOut className="h-4 w-4" aria-hidden />
         <span>Déconnexion</span>
@@ -74,7 +74,7 @@ export function DeviceLogout({
             <X className="h-5 w-5" aria-hidden />
           </button>
         </div>
-        <p className="px-6 pt-3 text-sm text-fg/80">
+        <p className="px-6 pt-3 text-sm text-muted">
           L&apos;appareil quitte {moduleLabel}. Pour le reconnecter, un responsable crée un nouveau code ou QR code dans{" "}
           <span className="font-medium">Tablettes et téléphones</span>. Vous pourrez aussi vous connecter avec votre
           propre compte.

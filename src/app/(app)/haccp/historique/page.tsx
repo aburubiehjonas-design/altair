@@ -103,13 +103,13 @@ export default async function HaccpHistoryPage({
           <p className="text-xs text-muted">
             {mod.label} · {pluriel(active.length, "enregistrement")}
             {active.some((r) => r.conform === false)
-              ? ` · ${active.filter((r) => r.conform === false).length} non conforme(s)`
+              ? ` · ${pluriel(active.filter((r) => r.conform === false).length, "non conforme", "non conformes")}`
               : ""}
             {rows.length > active.length ? ` · ${pluriel(rows.length - active.length, "annulé")}` : ""}
           </p>
           <a
             href={`/haccp/historique/export?${new URLSearchParams({ ...base, m, ...(q ? { q } : {}) })}`}
-            className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-btn border border-border bg-surface px-3 text-meta font-semibold text-fg hover:border-border-strong hover:bg-surface-2"
+            className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-btn border border-border bg-surface px-3 text-meta font-semibold text-fg hover:border-border-strong hover:bg-surface-2"
           >
             <Download className="h-4 w-4" aria-hidden />
             Export Excel

@@ -189,7 +189,7 @@ export function SelectionBar() {
         type="button"
         onClick={() => g.setSelecting(true)}
         data-select-shifts
-        className="h-9 rounded-btn border border-border bg-surface px-3 text-meta font-medium text-fg shadow-xs hover:bg-surface-2"
+        className="h-10 rounded-btn border border-border bg-surface px-3 text-meta font-medium text-fg shadow-xs hover:bg-surface-2"
       >
         Sélectionner
       </button>
@@ -1193,7 +1193,7 @@ function NewAbsenceForm({ cell, onDone }: { cell: CellInfo; onDone: () => void }
             <span id="na-kind-l" className="text-meta font-medium text-fg">
               Type d&apos;absence
             </span>
-            <span className="text-meta text-fg/80">{longDate(cell.date, true)}</span>
+            <span className="text-meta text-muted">{longDate(cell.date, true)}</span>
           </div>
           <button
             type="button"
@@ -1966,7 +1966,7 @@ export function EmployeeSearch() {
         onChange={(e) => setQ(e.target.value)}
         placeholder="Chercher un salarié"
         aria-label="Chercher un salarié"
-        className="h-9 w-56 max-sm:w-auto max-sm:min-w-0 max-sm:flex-1 rounded-btn border border-border bg-surface px-3 text-meta text-fg placeholder:text-muted focus:border-accent focus:outline-none"
+        className="h-10 w-56 max-sm:w-auto max-sm:min-w-0 max-sm:flex-1 rounded-btn border border-border bg-surface px-3 text-meta text-fg placeholder:text-muted focus:border-accent focus:outline-none"
       />
       {norm && <style>{`[data-employee-name]:not([data-employee-name*="${norm}"]){display:none}`}</style>}
     </>
@@ -1989,7 +1989,7 @@ export function EstablishmentSelect({
       aria-label="Établissement"
       value={value}
       onChange={(e) => router.push(hrefFor[e.target.value]!)}
-      className="h-9 max-w-[220px] rounded-btn border border-border bg-surface px-2 text-meta font-medium text-fg focus:border-accent focus:outline-none"
+      className="h-10 max-w-[220px] rounded-btn border border-border bg-surface px-2 text-meta font-medium text-fg focus:border-accent focus:outline-none"
     >
       {options.map((o) => (
         <option key={o.id} value={o.id}>
@@ -2015,7 +2015,7 @@ export function MoreMenu({ children }: { children: ReactNode }) {
       <summary
         aria-label="Autres actions"
         title="Autres actions"
-        className="grid h-9 w-9 cursor-pointer list-none place-items-center rounded-btn border border-border bg-surface text-fg shadow-xs hover:bg-surface-2 [&::-webkit-details-marker]:hidden"
+        className="grid h-10 w-9 cursor-pointer list-none place-items-center rounded-btn border border-border bg-surface text-fg shadow-xs hover:bg-surface-2 [&::-webkit-details-marker]:hidden"
       >
         <span aria-hidden className="text-base leading-none">
           ⋯
@@ -2072,7 +2072,7 @@ export function WeekPicker({
             i.focus();
           }
         }}
-        className="num flex h-9 items-center justify-center whitespace-nowrap rounded-btn border border-border bg-surface px-3 text-meta font-medium shadow-xs hover:bg-surface-2 max-sm:w-full"
+        className="num flex h-10 items-center justify-center whitespace-nowrap rounded-btn border border-border bg-surface px-3 text-meta font-medium shadow-xs hover:bg-surface-2 max-sm:w-full"
       >
         {label}
       </button>
@@ -2279,7 +2279,7 @@ export function UndoButtons() {
   const g = useGrid();
   if (!g.canManage) return null;
   const cls =
-    "inline-flex h-9 items-center gap-1.5 rounded-btn border border-border bg-surface px-3 text-meta font-medium text-fg shadow-xs hover:bg-surface-2 disabled:cursor-not-allowed disabled:opacity-50";
+    "inline-flex h-10 items-center gap-1.5 rounded-btn border border-border bg-surface px-3 text-meta font-medium text-fg shadow-xs hover:bg-surface-2 disabled:cursor-not-allowed disabled:opacity-50";
   return (
     <>
       <button

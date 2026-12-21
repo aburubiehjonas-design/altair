@@ -1,16 +1,17 @@
 import type { Metadata } from "next";
+import { sitePageMeta } from "@/lib/site/social";
 import { RoleExplorer } from "@/components/site/explorers";
 import { roleModules } from "@/lib/site/explorer-data";
 import { FinalCta, PageHero } from "@/components/site/parts";
 import { ROLES } from "@/lib/site/catalog";
 import { siteSignupOpen } from "@/lib/site/signup";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = sitePageMeta({
   title: "ALTAIR pour chaque métier de la restauration",
   description:
     "Patron, gérant, directeur d'exploitation, chef de cuisine, serveur, plongeur, comptable, franchisé : ce qu'ALTAIR change dans la journée de chaque métier.",
-  alternates: { canonical: "/decouvrir/metiers" },
-};
+  path: "/decouvrir/metiers",
+});
 
 export default async function RolesPage() {
   const signupOpen = await siteSignupOpen();

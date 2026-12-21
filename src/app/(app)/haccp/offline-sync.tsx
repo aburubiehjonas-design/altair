@@ -25,6 +25,21 @@ const store = () => {
     return null;
   }
 };
+/** R2-01 (tour 2, v0.776) : envoyé quand des saisies gardées sans réseau sont parties (les formulaires effacent alors
+ * leur message « Pas de réseau : … gardé sur l'appareil », qui restait affiché à côté de « envoyée »). */
+export const OFFLINE_SENT_EVENT = "altair:haccp-hors-ligne-envoye";
+export function useOfflineSent(fn: () => void) {
+  const ref = useRef(fn);
+  useEffect(() => {
+    ref.current = fn;
+  });
+  useEffect(() => {
+    const on = () => ref.current();
+    window.addEventListener(OFFLINE_SENT_EVENT, on);
+    return () => window.removeEventListener(OFFLINE_SENT_EVENT, on);
+  }, []);
+}
+
 export const isOffline = () => typeof navigator !== "undefined" && navigator.onLine === false;
 
 /** Garde une saisie sur l'appareil ; false si le stockage est indisponible (saisie à refaire au retour du réseau). */
@@ -86,7 +101,10 @@ export function HaccpOfflineSync() {
         );
         if (r.ok) sent++;
       }
-      if (sent) setNote(`${pluriel(sent, "saisie faite sans réseau envoyée", "saisies faites sans réseau envoyées")}.`);
+      if (sent) {
+        setNote(`${pluriel(sent, "saisie faite sans réseau envoyée", "saisies faites sans réseau envoyées")}.`);
+        window.dispatchEvent(new Event(OFFLINE_SENT_EVENT));
+      }
     } finally {
       busy.current = false;
       setQueue(readActions(store()));

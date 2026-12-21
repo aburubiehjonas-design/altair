@@ -61,7 +61,7 @@ export function SetupImportForm({
           name="mode"
           value="preview"
           disabled={pending}
-          className="inline-flex h-9 items-center justify-center rounded-btn border border-border bg-surface px-4 text-sm font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2 disabled:cursor-not-allowed disabled:opacity-50 disabled:shadow-none"
+          className="inline-flex h-10 items-center justify-center rounded-btn border border-border bg-surface px-4 text-sm font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2 disabled:cursor-not-allowed disabled:opacity-50 disabled:shadow-none"
         >
           {pending ? "Lecture…" : "Voir l'aperçu"}
         </button>
@@ -70,7 +70,7 @@ export function SetupImportForm({
           name="mode"
           value="import"
           disabled={pending || !r || !r.dryRun || (counts?.error ?? 0) > 0 || (counts?.new ?? 0) === 0}
-          className="inline-flex h-9 items-center justify-center rounded-btn bg-accent px-4 text-sm font-semibold text-white shadow-accent hover:bg-accent-strong disabled:cursor-not-allowed disabled:opacity-50 disabled:shadow-none"
+          className="inline-flex h-10 items-center justify-center rounded-btn bg-accent px-4 text-sm font-semibold text-white shadow-accent hover:bg-accent-strong disabled:cursor-not-allowed disabled:opacity-50 disabled:shadow-none"
         >
           {pending ? "Import…" : `Importer${counts?.new ? ` ${pluriel(counts.new, "ligne")}` : ""}`}
         </button>

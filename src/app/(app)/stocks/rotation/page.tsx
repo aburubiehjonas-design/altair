@@ -68,7 +68,7 @@ export default async function RotationPage({
       {header}
       <form method="get" className="mb-6 flex flex-wrap items-end gap-2">
         <div>
-          <label htmlFor="r-e" className="mb-1.5 block text-meta font-medium text-fg/90">
+          <label htmlFor="r-e" className="mb-1.5 block text-meta font-medium text-fg">
             Établissement
           </label>
           <Select id="r-e" name="e" defaultValue={est} className="h-10 text-sm">
@@ -121,7 +121,7 @@ export default async function RotationPage({
             className="flex flex-wrap items-end gap-3 space-y-0"
           >
             <div>
-              <label htmlFor="r-over" className="mb-1.5 block text-meta font-medium text-fg/90">
+              <label htmlFor="r-over" className="mb-1.5 block text-meta font-medium text-fg">
                 Seuil de surstock (jours de couverture)
               </label>
               <input
@@ -134,7 +134,7 @@ export default async function RotationPage({
               />
             </div>
             <div>
-              <label htmlFor="r-look" className="mb-1.5 block text-meta font-medium text-fg/90">
+              <label htmlFor="r-look" className="mb-1.5 block text-meta font-medium text-fg">
                 Fenêtre de consommation (jours)
               </label>
               <input

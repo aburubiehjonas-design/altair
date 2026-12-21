@@ -114,9 +114,9 @@ export default async function RhPayrollPage({
               key={x.key}
               href={`${base}&p=${x.key}`}
               className={cn(
-                "rounded-full border px-3 py-1 font-semibold",
+                "inline-flex h-11 shrink-0 items-center gap-1.5 rounded-full border px-3.5 text-sm touch-manipulation lg:h-8 font-semibold",
                 x.from === period.from && x.to === period.to
-                  ? "border-accent bg-accent text-white"
+                  ? "border-accent/40 bg-accent-soft font-semibold text-accent"
                   : "border-border hover:border-accent",
               )}
             >
@@ -147,7 +147,7 @@ export default async function RhPayrollPage({
           <button
             data-soc-fallback
             type="submit"
-            className="h-9 rounded-btn border border-border bg-surface px-3 text-sm font-semibold shadow-xs hover:bg-surface-2"
+            className="h-10 rounded-btn border border-border bg-surface px-3 text-sm font-semibold shadow-xs hover:bg-surface-2"
           >
             Afficher
           </button>
@@ -159,22 +159,23 @@ export default async function RhPayrollPage({
         <>
           <section
             aria-label="L'essentiel"
-            className="grid items-start gap-4 sm:grid-cols-2 xl:grid-cols-4"
+            className="grid items-start grid-cols-2 gap-3 sm:gap-4 sm:grid-cols-2 xl:grid-cols-4"
             data-section="rh-payroll-key"
           >
             <FigureCard
+              compact
               figure={data.current.actualLoaded}
               previous={data.previous.actualLoaded}
               lowerIsBetter
               emphasis
             />
-            <FigureCard figure={data.current.ratioActual} previous={data.previous.ratioActual} lowerIsBetter />
+            <FigureCard compact figure={data.current.ratioActual} previous={data.previous.ratioActual} lowerIsBetter />
             {data.bookedN && data.bookedN1 ? (
-              <FigureCard figure={data.bookedN} previous={data.bookedN1} lowerIsBetter />
+              <FigureCard compact figure={data.bookedN} previous={data.bookedN1} lowerIsBetter />
             ) : (
-              <FigureCard figure={data.current.plannedLoaded} />
+              <FigureCard compact figure={data.current.plannedLoaded} />
             )}
-            <FigureCard figure={data.current.projection} />
+            <FigureCard compact figure={data.current.projection} />
           </section>
 
           <div className="mt-6 grid items-start gap-6 xl:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">

@@ -70,7 +70,7 @@ export default async function CreditRequestsPage({
         <form method="get" className="mb-4 flex flex-wrap items-end gap-2" aria-label="Filtrer les demandes">
           {scope.establishments.length > 1 && (
             <div>
-              <label htmlFor="a-e" className="mb-1.5 block text-meta font-medium text-fg/90">
+              <label htmlFor="a-e" className="mb-1.5 block text-meta font-medium text-fg">
                 Établissement
               </label>
               <Select id="a-e" name="e" defaultValue={scope.selection} className="h-9 text-meta">
@@ -84,7 +84,7 @@ export default async function CreditRequestsPage({
             </div>
           )}
           <div>
-            <label htmlFor="a-s" className="mb-1.5 block text-meta font-medium text-fg/90">
+            <label htmlFor="a-s" className="mb-1.5 block text-meta font-medium text-fg">
               Statut
             </label>
             <Select id="a-s" name="statut" defaultValue={status} className="h-9 text-meta">
@@ -98,7 +98,7 @@ export default async function CreditRequestsPage({
             </Select>
           </div>
           <div>
-            <label htmlFor="a-f" className="mb-1.5 block text-meta font-medium text-fg/90">
+            <label htmlFor="a-f" className="mb-1.5 block text-meta font-medium text-fg">
               Fournisseur
             </label>
             <Select id="a-f" name="fournisseur" defaultValue={supplierId} className="h-9 text-meta">
@@ -135,14 +135,18 @@ export default async function CreditRequestsPage({
                 {rows.map(({ req: r, supplierName, establishmentName, orderNumber, waitingDays }) => (
                   <tr key={r.id}>
                     <td>
-                      <Link href={`/achats/avoirs/${r.id}`} className="font-medium text-accent hover:underline">
+                      {/* Audit Achats 21/12 (4 tours) : numéros sur une ligne (« DA- / 2026- / 0001 » sur tablette). */}
+                      <Link
+                        href={`/achats/avoirs/${r.id}`}
+                        className="whitespace-nowrap font-medium text-accent hover:underline"
+                      >
                         {r.number}
                       </Link>
                       {scope.establishments.length > 1 && <p className="text-xs text-muted">{establishmentName}</p>}
                     </td>
                     <td className="num">{day(r.requestDate)}</td>
                     <td>{supplierName}</td>
-                    <td className="text-muted">{orderNumber ?? ""}</td>
+                    <td className="whitespace-nowrap text-muted">{orderNumber ?? ""}</td>
                     <td className="num text-right">{formatEUR(Money.of(r.totalHt))}</td>
                     <td className="num text-right">{r.creditedHt ? formatEUR(Money.of(r.creditedHt)) : ""}</td>
                     <td className="num text-right">{remainingOf(r).isZero() ? "" : formatEUR(remainingOf(r))}</td>

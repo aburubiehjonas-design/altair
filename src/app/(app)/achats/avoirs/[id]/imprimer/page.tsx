@@ -44,7 +44,7 @@ export default async function PrintCreditRequestPage({ params }: { params: Promi
       </header>
       <section className="mt-4 grid grid-cols-2 gap-6">
         <div>
-          <p className="text-xs uppercase tracking-wider text-gray-500">Fournisseur</p>
+          <p className="text-xs uppercase tracking-wider text-gray-600">Fournisseur</p>
           <p className="font-medium">{supplier.name}</p>
           {supplier.contactName && <p>{supplier.contactName}</p>}
           {supplier.addressLine && <p>{supplier.addressLine}</p>}
@@ -72,7 +72,7 @@ export default async function PrintCreditRequestPage({ params }: { params: Promi
       </section>
       <table className="mt-6 w-full border-collapse">
         <thead>
-          <tr className="border-b border-gray-400 text-left text-xs uppercase tracking-wider text-gray-500">
+          <tr className="border-b border-gray-400 text-left text-xs uppercase tracking-wider text-gray-600">
             <th className="py-2">Produit</th>
             <th>Motif</th>
             <th className="text-right">Quantité</th>
@@ -91,8 +91,8 @@ export default async function PrintCreditRequestPage({ params }: { params: Promi
             <tr key={l.id} className="border-b border-gray-200">
               <td className="py-1.5">
                 {l.label}
-                {supplierRef && <span className="text-gray-500"> · réf. {supplierRef}</span>}
-                {l.note && <p className="text-xs text-gray-500">{l.note}</p>}
+                {supplierRef && <span className="text-gray-600"> · réf. {supplierRef}</span>}
+                {l.note && <p className="text-xs text-gray-600">{l.note}</p>}
               </td>
               <td>{creditReasonLabel(l.reason)}</td>
               <td className="text-right">
@@ -125,7 +125,7 @@ export default async function PrintCreditRequestPage({ params }: { params: Promi
       )}
       {photos.length > 0 && (
         <section className="mt-6 break-inside-avoid">
-          <p className="mb-2 text-xs uppercase tracking-wider text-gray-500">Photos ({photos.length})</p>
+          <p className="mb-2 text-xs uppercase tracking-wider text-gray-600">Photos ({photos.length})</p>
           <div className="grid grid-cols-2 gap-3">
             {photos.map((p, i) => (
               <Img
@@ -138,7 +138,7 @@ export default async function PrintCreditRequestPage({ params }: { params: Promi
           </div>
         </section>
       )}
-      <p className="mt-8 text-xs text-gray-500">
+      <p className="mt-8 text-xs text-gray-600">
         Merci de nous adresser l&apos;avoir correspondant en rappelant la référence {r.number}.
       </p>
     </div>

@@ -97,6 +97,9 @@
 @theme {
   --text-meta: 0.8125rem;
   --text-meta--line-height: calc(18 / 13);
+  /* Libellés des onglets du bas (R3-01, v0.776) : 12 px fixes, comme une barre d'onglets iOS, même avec un grand texte
+     réglé dans l'iPhone (le reste de la page suit la taille du texte). */
+  --text-tab: 12px;
   /* Échelle des textes plus grands (UX-18, lot 3) : plus aucune taille écrite en dur (text-[15px]) dans les écrans.
      Sans hauteur de ligne propre : comme avant, la ligne hérite du parent. */
   --text-body: 0.9375rem;    /* 15 px : texte courant des listes et cartes */
@@ -553,6 +556,10 @@ main:has([data-subnav-here]) [data-breadcrumbs] { display: none; }
 @media (max-width: 639.98px) {
   [data-phone-more="closed"] ul > li:nth-child(n + 21),
   [data-phone-more="closed"] tbody > tr:nth-child(n + 21) {
+    display: none;
+  }
+  [data-phone-more="closed"][data-step="10"] ul > li:nth-child(n + 11),
+  [data-phone-more="closed"][data-step="10"] tbody > tr:nth-child(n + 11) {
     display: none;
   }
 }

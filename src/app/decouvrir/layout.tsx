@@ -5,6 +5,7 @@ import { SiteMotion } from "@/components/site/motion";
 import { siteSignupOpen } from "@/lib/site/signup";
 import { publicSocials } from "@/lib/services/platform/promotion";
 import { siteUrl } from "@/lib/site/url";
+import { DEFAULT_OG_IMAGE } from "@/lib/site/social";
 import { JsonLd } from "@/components/site/json-ld";
 import { siteGraph } from "@/lib/site/schema";
 import { COMING_SOON, MODULES } from "@/lib/site/catalog";
@@ -41,16 +42,8 @@ export const metadata: Metadata = {
   // Balise de vérification Google Search Console fournie par le porteur (10/12/2026). Valeur publique, pas un secret.
   verification: { google: "Olm8kMPRwORjKMYzd2WNXpEaLp2RrclNl-7MdP4WDTQ" },
   // Pas de « canonical » ici : chaque page déclare la sienne (une valeur héritée « / » ferait ignorer les sous-pages).
-  openGraph: {
-    type: "website",
-    locale: "fr_FR",
-    siteName: "ALTAIR",
-    url: "/",
-    title: "ALTAIR, logiciel de restaurant tout-en-un : HACCP, planning, achats",
-    description:
-      "L'HACCP, le planning, la pointeuse, les achats et la communication de votre restaurant dans un seul logiciel.",
-    images: [{ url: "/site/haccp-og.jpg", width: 1200, height: 630, alt: "Le tableau de bord HACCP d'ALTAIR" }],
-  },
+  // Aperçu de partage par défaut ; chaque page déclare le sien avec `sitePageMeta` (src/lib/site/social.ts).
+  openGraph: { type: "website", locale: "fr_FR", siteName: "ALTAIR", images: [DEFAULT_OG_IMAGE] },
   twitter: { card: "summary_large_image" },
 };
 

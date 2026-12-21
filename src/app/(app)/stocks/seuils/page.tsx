@@ -51,7 +51,7 @@ export default async function SettingsPage({
             className="flex flex-wrap items-end gap-3 space-y-0"
           >
             <div>
-              <label htmlFor="t-basis" className="mb-1.5 block text-meta font-medium text-fg/90">
+              <label htmlFor="t-basis" className="mb-1.5 block text-meta font-medium text-fg">
                 Stock de référence
               </label>
               <Select id="t-basis" name="levelBasis" defaultValue={prefs.levelBasis} className="h-10 text-sm">
@@ -70,7 +70,7 @@ export default async function SettingsPage({
       <Card>
         <form method="get" className="mb-4 flex flex-wrap items-end gap-2">
           <div>
-            <label htmlFor="t-e" className="mb-1.5 block text-meta font-medium text-fg/90">
+            <label htmlFor="t-e" className="mb-1.5 block text-meta font-medium text-fg">
               Établissement
             </label>
             <Select id="t-e" name="e" defaultValue={est} className="h-10 text-sm">
@@ -82,7 +82,7 @@ export default async function SettingsPage({
             </Select>
           </div>
           <div>
-            <label htmlFor="t-f" className="mb-1.5 block text-meta font-medium text-fg/90">
+            <label htmlFor="t-f" className="mb-1.5 block text-meta font-medium text-fg">
               Famille
             </label>
             <Select id="t-f" name="famille" defaultValue={fam} className="h-10 text-sm">

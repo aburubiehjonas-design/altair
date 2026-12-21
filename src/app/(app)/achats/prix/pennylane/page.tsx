@@ -89,7 +89,7 @@ export default async function PennylanePricesPage({
       {scope.establishments.length > 1 && (
         <form className="mb-4 flex items-end gap-2">
           <div>
-            <label htmlFor="pp-e" className="mb-1.5 block text-meta font-medium text-fg/90">
+            <label htmlFor="pp-e" className="mb-1.5 block text-meta font-medium text-fg">
               Établissement
             </label>
             <Select id="pp-e" name="e" defaultValue={est ?? undefined} className="h-9 text-meta">

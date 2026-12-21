@@ -103,7 +103,7 @@ export function PlanningToolbar({ v }: { v: PlanningView }) {
             aria-label="Imprimer"
             title={`Imprimer${teamFilter ? ` (${teamFilter})` : ""}`}
             data-print
-            className="hidden h-9 min-w-9 items-center justify-center gap-1.5 px-2 sm:inline-flex rounded-btn border border-border bg-surface text-meta font-semibold text-fg shadow-xs hover:bg-surface-2"
+            className="hidden h-10 min-w-9 items-center justify-center gap-1.5 px-2 sm:inline-flex rounded-btn border border-border bg-surface text-meta font-semibold text-fg shadow-xs hover:bg-surface-2"
           >
             <Printer className="h-4 w-4" aria-hidden />
             <span className="hidden 2xl:inline">Imprimer</span>
@@ -221,7 +221,7 @@ export function PlanningToolbar({ v }: { v: PlanningView }) {
           {w.alerts.length > 0 && (
             <a
               href="#alertes"
-              className="inline-flex h-9 items-center gap-1.5 rounded-btn border border-danger/25 bg-danger/8 px-3 text-meta font-semibold text-danger hover:bg-danger/12 print:hidden"
+              className="inline-flex h-10 items-center gap-1.5 rounded-btn border border-danger/25 bg-danger/8 px-3 text-meta font-semibold text-danger hover:bg-danger/12 print:hidden"
               data-week-alerts
               title="Voir les alertes de la semaine (repos, durées…) : elles ne bloquent pas la publication"
             >
@@ -233,7 +233,7 @@ export function PlanningToolbar({ v }: { v: PlanningView }) {
           {canManage && (
             <Link
               href={`/planning/signatures?e=${est.id}&periode=semaine&debut=${monday}`}
-              className="hidden h-9 items-center sm:inline-flex gap-1.5 rounded-btn border border-border bg-surface px-3 text-meta font-semibold text-fg shadow-xs hover:bg-surface-2 print:hidden"
+              className="hidden h-10 items-center sm:inline-flex gap-1.5 rounded-btn border border-border bg-surface px-3 text-meta font-semibold text-fg shadow-xs hover:bg-surface-2 print:hidden"
               data-send-signature
             >
               <PenLine className="h-4 w-4" aria-hidden />

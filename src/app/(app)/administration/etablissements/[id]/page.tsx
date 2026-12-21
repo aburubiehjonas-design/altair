@@ -198,7 +198,7 @@ export default async function EstablishmentPage({
           </p>
           <Link
             href={`/administration/etablissements/${e.id}/supprimer`}
-            className="inline-flex h-9 items-center rounded-btn border border-danger/25 px-3 text-meta font-semibold text-danger hover:bg-danger/8"
+            className="inline-flex h-10 items-center rounded-btn border border-danger/25 px-3 text-meta font-semibold text-danger hover:bg-danger/8"
             data-delete-establishment={e.name}
           >
             Supprimer cet établissement…

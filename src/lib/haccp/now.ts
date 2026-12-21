@@ -68,9 +68,38 @@ export function taskState(dueBy: string | null, nowHHMM: string, soon = SOON_MIN
   return d - n <= soon ? "maintenant" : "plus_tard";
 }
 
-export type NowEquipment = { id: string; name: string; kind: string; perDay: number; todayCount: number };
-export type NowCleaning = { id: string; name: string; zone: string; dueBy: string | null; method: string | null };
-export type NowChecklist = { id: string; name: string; dueBy: string | null; doneToday: boolean };
+/**
+ * `since` (audit nouveau membre, 21/12/2026) : heure de création HH:MM quand l'élément a été créé aujourd'hui, sinon absent.
+ * Une heure limite déjà passée au moment de la création n'est pas due ce jour-là : un frigo ou un plan de nettoyage ajouté
+ * à 20 h n'est plus « en retard » pour la tournée de 11 h ni le nettoyage de 15 h.
+ */
+export type NowEquipment = {
+  id: string;
+  name: string;
+  kind: string;
+  perDay: number;
+  todayCount: number;
+  since?: string | null;
+};
+export type NowCleaning = {
+  id: string;
+  name: string;
+  zone: string;
+  dueBy: string | null;
+  method: string | null;
+  since?: string | null;
+};
+export type NowChecklist = {
+  id: string;
+  name: string;
+  dueBy: string | null;
+  doneToday: boolean;
+  since?: string | null;
+};
+
+/** Vrai si l'heure limite était déjà passée quand l'élément a été créé aujourd'hui. */
+export const dueBeforeCreation = (dueBy: string | null, since: string | null | undefined) =>
+  !!since && !!dueBy && toMinutes(dueBy) <= toMinutes(since);
 export type NowInput = {
   nowHHMM: string;
   query: string;
@@ -110,10 +139,12 @@ export function buildNowList(i: NowInput): NowTask[] {
   const out: NowTask[] = [];
   const slots = new Map<string, NowEquipment[]>();
   for (const e of i.equipment) {
-    readingSlots(i.readingTimes, e.perDay).forEach((t, k) => {
-      if (e.todayCount > k) return;
-      slots.set(t, [...(slots.get(t) ?? []), e]);
-    });
+    readingSlots(i.readingTimes, e.perDay)
+      .filter((t) => !dueBeforeCreation(t, e.since))
+      .forEach((t, k) => {
+        if (e.todayCount > k) return;
+        slots.set(t, [...(slots.get(t) ?? []), e]);
+      });
   }
   for (const [t, list] of slots) {
     out.push({
@@ -131,6 +162,7 @@ export function buildNowList(i: NowInput): NowTask[] {
     });
   }
   for (const c of i.cleaning) {
+    if (dueBeforeCreation(effectiveDueBy(c.dueBy, c.name, i.defaultDueBy), c.since)) continue;
     out.push({
       key: `nettoyage:${c.id}`,
       kind: "nettoyage",
@@ -146,6 +178,7 @@ export function buildNowList(i: NowInput): NowTask[] {
   for (const l of i.checklists) {
     if (l.doneToday) continue;
     const due = effectiveDueBy(l.dueBy, l.name, i.defaultDueBy);
+    if (dueBeforeCreation(due, l.since)) continue;
     out.push({
       key: `liste:${l.id}`,
       kind: "liste",

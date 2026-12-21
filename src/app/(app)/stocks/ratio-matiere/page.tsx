@@ -46,7 +46,7 @@ export default async function FoodCostPage({
     <form method="get" className="mb-6 flex flex-wrap items-end gap-2" aria-label="Choisir la période">
       {scope.establishments.length > 1 && (
         <div>
-          <label htmlFor="r-e" className="mb-1.5 block text-meta font-medium text-fg/90">
+          <label htmlFor="r-e" className="mb-1.5 block text-meta font-medium text-fg">
             Établissement
           </label>
           <Select id="r-e" name="e" defaultValue={est} className="h-11 text-meta lg:h-9">
@@ -60,7 +60,7 @@ export default async function FoodCostPage({
       )}
       {scope.establishments.length <= 1 && <input type="hidden" name="e" value={est} />}
       <div>
-        <label htmlFor="r-a" className="mb-1.5 block text-meta font-medium text-fg/90">
+        <label htmlFor="r-a" className="mb-1.5 block text-meta font-medium text-fg">
           Inventaire de début
         </label>
         <Select id="r-a" name="debut" defaultValue={opening?.id} className="h-11 text-meta lg:h-9">
@@ -73,7 +73,7 @@ export default async function FoodCostPage({
         </Select>
       </div>
       <div>
-        <label htmlFor="r-b" className="mb-1.5 block text-meta font-medium text-fg/90">
+        <label htmlFor="r-b" className="mb-1.5 block text-meta font-medium text-fg">
           Inventaire de fin
         </label>
         <Select id="r-b" name="fin" defaultValue={closing?.id} className="h-11 text-meta lg:h-9">

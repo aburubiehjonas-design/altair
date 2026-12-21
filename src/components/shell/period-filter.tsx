@@ -102,7 +102,7 @@ export function ScopeFilter({
               key={c.code}
               href={chipHref(c.from, c.to)}
               aria-current={on ? "true" : undefined}
-              className={`inline-flex min-h-8 items-center rounded-full border px-3 text-xs font-medium pointer-coarse:min-h-11 ${on ? "border-accent bg-accent text-white" : "border-border bg-surface text-fg hover:border-accent"}`}
+              className={`inline-flex h-11 shrink-0 items-center rounded-full border px-3.5 text-sm font-medium touch-manipulation lg:h-8 ${on ? "border-accent/40 bg-accent-soft font-semibold text-accent" : "border-border bg-surface text-fg hover:border-accent"}`}
             >
               {c.label}
             </Link>

@@ -92,7 +92,7 @@ export function NavHereMarker({ items }: { items: readonly SubPage[] }) {
 }
 
 const subRow = (active: boolean) =>
-  `flex min-h-9 items-center gap-2 rounded-lg py-1 pl-3 pr-2 font-display text-meta ${active ? "bg-surface font-semibold text-fg shadow-xs" : "font-medium text-fg/70 hover:bg-surface/70 hover:text-fg"}`;
+  `flex min-h-9 items-center gap-2 rounded-lg py-1 pl-3 pr-2 font-display text-meta ${active ? "bg-surface font-semibold text-fg shadow-xs" : "font-medium text-muted hover:bg-surface/70 hover:text-fg"}`;
 
 /** Liste des sous-pages sous l'entrée active de la colonne (ordinateur) ; les niveaux suivants s'ouvrent sous la sous-page active. */
 export function SubPagesList({

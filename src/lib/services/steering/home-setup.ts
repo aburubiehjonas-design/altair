@@ -1,0 +1,122 @@
+/**
+ * « Mise en place » de l'accueil (audit « nouveau membre autonome », 21/12/2026) : lit ce qui est déjà enregistré dans le
+ * premier établissement du compte, module par module, seulement là où la personne peut paramétrer. Lecture seule : chaque
+ * étape se coche d'après les enregistrements eux-mêmes. Une source illisible est sautée sans bloquer l'accueil.
+ */
+import { and, eq, isNotNull, isNull, sql } from "drizzle-orm";
+import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
+import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
+import type { PackCode } from "@/lib/modules/packs";
+import { requireEstablishment } from "@/lib/services/core/scope";
+import { listEstablishments } from "@/lib/services/account/structure";
+import { haccpStarterFacts } from "@/lib/services/haccp/haccp-starter";
+import { getEmployer } from "@/lib/services/team/hr-documents";
+import { contractMentionsMissing } from "@/lib/team/documents";
+import { listSuppliers } from "@/lib/services/purchasing/purchases";
+import { supplierReferenceCounts } from "@/lib/services/purchasing/supplier-directory";
+import { orderCounts } from "@/lib/services/purchasing/orders";
+import { setupSteps, type SetupFacts, type SetupStep } from "@/lib/home/setup";
+
+async function safe<T>(label: string, fn: () => Promise<T>): Promise<T | null> {
+  try {
+    return await fn();
+  } catch (e) {
+    console.error(`[accueil-mise-en-place] ${label}`, e);
+    return null;
+  }
+}
+
+/** Salariés non archivés, horaires types et shifts posés dans l'établissement (comptes seulement). */
+async function teamCounts(ctx: AccessContext, establishmentId: string, dbx: DB) {
+  await requireEstablishment(ctx, establishmentId, dbx);
+  const org = ctx.organizationId;
+  const n = sql<number>`count(*)::int`;
+  const EM = schema.employees,
+    ST = schema.shiftTemplates,
+    SH = schema.shifts;
+  const [[e], [t], s] = await Promise.all([
+    dbx
+      .select({ n })
+      .from(EM)
+      .where(and(eq(EM.organizationId, org), eq(EM.establishmentId, establishmentId), isNull(EM.archivedAt))),
+    dbx
+      .select({ n })
+      .from(ST)
+      .where(and(eq(ST.organizationId, org), eq(ST.establishmentId, establishmentId))),
+    // Un seul shift suffit : on s'arrête au premier.
+    dbx
+      .select({ id: SH.id })
+      .from(SH)
+      .where(and(eq(SH.organizationId, org), eq(SH.establishmentId, establishmentId)))
+      .limit(1),
+  ]);
+  return { employees: Number(e?.n ?? 0), shiftTemplates: Number(t?.n ?? 0), shifts: s.length };
+}
+
+/**
+ * Produits avec un prix catalogue (saisi à la main sur la fiche produit, sans mercuriale) : ils se commandent déjà, donc
+ * l'étape « prix » est faite (avant, seule une mercuriale importée la cochait).
+ */
+export async function catalogPricedCount(ctx: AccessContext, dbx: DB = defaultDb): Promise<number> {
+  assertPermission(ctx, "purchases.view");
+  const I = schema.purchaseItems;
+  const [r] = await dbx
+    .select({ n: sql<number>`count(*)::int` })
+    .from(I)
+    .where(and(eq(I.organizationId, ctx.organizationId), isNull(I.archivedAt), isNotNull(I.catalogPriceHt)));
+  return Number(r?.n ?? 0);
+}
+
+export type HomeSetup = { establishmentId: string; establishmentName: string; multi: boolean; steps: SetupStep[] };
+
+export async function homeSetup(
+  ctx: AccessContext,
+  packs: readonly PackCode[],
+  dbx: DB = defaultDb,
+): Promise<HomeSetup | null> {
+  const ests = await listEstablishments(ctx);
+  const first = ests[0]?.e;
+  if (!first) return null;
+  const id = first.id;
+  const can = (p: Parameters<typeof hasPermission>[1]) => hasPermission(ctx, p);
+  const [haccp, rh, achats] = await Promise.all([
+    packs.includes("haccp") && can("haccp.manage")
+      ? safe("haccp", () => haccpStarterFacts(ctx, id, dbx))
+      : Promise.resolve(null),
+    packs.includes("rh") && can("team.manage")
+      ? safe("rh", async () => {
+          const [counts, employer] = await Promise.all([
+            teamCounts(ctx, id, dbx),
+            can("structure.manage")
+              ? getEmployer(ctx, id, dbx)
+                  .then((x) => contractMentionsMissing(x.employer))
+                  .catch(() => [] as string[])
+              : Promise.resolve([] as string[]),
+          ]);
+          return { ...counts, employerMissing: employer };
+        })
+      : Promise.resolve(null),
+    packs.includes("achats") && can("purchases.manage")
+      ? safe("achats", async () => {
+          const [sups, refs, counts, priced] = await Promise.all([
+            listSuppliers(ctx, {}, dbx),
+            supplierReferenceCounts(ctx, dbx),
+            orderCounts(ctx, [id], dbx),
+            catalogPricedCount(ctx, dbx),
+          ]);
+          return {
+            suppliers: sups.length,
+            prices: [...refs.values()].reduce((a, r) => a + r.refs, 0) + priced,
+            ordersSent: counts.sent + counts.confirmed + counts.received,
+          };
+        })
+      : Promise.resolve(null),
+  ]);
+  const facts: SetupFacts = { haccp, rh, achats };
+  return {
+    establishmentId: id,
+    establishmentName: first.name,
+    multi: ests.length > 1,
+    steps: setupSteps(packs, facts, id),
+  };
+}

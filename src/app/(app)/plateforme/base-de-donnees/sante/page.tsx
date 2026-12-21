@@ -4,6 +4,7 @@ import { requirePage } from "@/lib/auth/session";
 import { isPlatformAdmin } from "@/lib/services/platform/platform";
 import { RLS_EXEMPT, dbHealth, dbViews } from "@/lib/services/platform/db-explorer";
 import { dbGuardOverview } from "@/lib/services/platform/db-guard";
+import { dbSpeed, type SlowQuery } from "@/lib/services/platform/db-speed";
 import { Card, CardTitle, tableClass } from "@/components/ui/primitives";
 import { dateTimeFr } from "../../tabs";
 import { READ_ONLY_NOTE, bytes, num } from "../format";
@@ -23,7 +24,12 @@ const ICON = {
 export default async function DatabaseHealthPage() {
   const s = await requirePage();
   if (!(await isPlatformAdmin(s.user.id))) notFound();
-  const [h, views, guard] = await Promise.all([dbHealth(s.user.id), dbViews(s.user.id), dbGuardOverview(s.user.id)]);
+  const [h, views, guard, speed] = await Promise.all([
+    dbHealth(s.user.id),
+    dbViews(s.user.id),
+    dbGuardOverview(s.user.id),
+    dbSpeed(s.user.id),
+  ]);
   const lastRun = guard.runs[0];
   const delta = (n: number | null) => (n === null ? "—" : `${n >= 0 ? "+" : "−"}${bytes(Math.abs(n))}`);
   const ok = h.rules.filter((r) => r.tone === "ok").length;
@@ -139,6 +145,73 @@ export default async function DatabaseHealthPage() {
             </>
           ) : null}
         </Card>
+        <Card data-db-speed>
+          <CardTitle hint="Statistiques de PostgreSQL depuis son dernier démarrage, aucune donnée lue. Un index jamais utilisé ralentit chaque écriture sans accélérer aucune lecture ; une grosse table relue en entier manque souvent d'un index.">
+            Vitesse de la base
+          </CardTitle>
+          <p className="text-sm text-muted">
+            {speed.statsSince ? `Comptage depuis le ${dateTimeFr(speed.statsSince)}` : "Comptage non disponible"} ·
+            lectures servies par la mémoire :{" "}
+            {speed.cacheHitPct === null ? "Donnée manquante" : `${speed.cacheHitPct.toLocaleString("fr-FR")} %`}
+          </p>
+          <h3 className="mt-4 mb-1 text-sm font-semibold text-fg">Requêtes les plus coûteuses</h3>
+          {speed.statements ? (
+            <>
+              <QueryTable caption="Requêtes au temps total le plus long" list={speed.statements.byTotal} />
+              <h3 className="mt-4 mb-1 text-sm font-semibold text-fg">Requêtes les plus lentes en moyenne</h3>
+              <QueryTable caption="Requêtes au temps moyen le plus long" list={speed.statements.byMean} />
+            </>
+          ) : (
+            <p className="text-sm text-muted" data-db-statements-off>
+              Mesure des requêtes pas encore active sur ce serveur (elle démarre avec la base après la mise à jour qui
+              l&apos;ajoute).
+            </p>
+          )}
+          <h3 className="mt-4 mb-1 text-sm font-semibold text-fg">
+            Index jamais utilisés ({num(speed.unusedIndexes.length)})
+          </h3>
+          {speed.unusedIndexes.length ? (
+            <p className="break-all font-mono text-xs text-muted" data-db-unused-indexes>
+              {speed.unusedIndexes
+                .slice(0, 20)
+                .map((i) => `${i.index} (${bytes(i.bytes)})`)
+                .join(", ")}
+              {speed.unusedIndexes.length > 20 ? "…" : ""}
+            </p>
+          ) : (
+            <p className="text-sm text-muted">Aucun.</p>
+          )}
+          <p className="mt-1 text-xs text-muted">
+            À juger sur plusieurs semaines : un index des clôtures de mois ou des contrôles ne sert qu&apos;à ces
+            moments.
+          </p>
+          <h3 className="mt-4 mb-1 text-sm font-semibold text-fg">Grosses tables relues en entier</h3>
+          {speed.seqScans.length ? (
+            <ul className="list-disc pl-5 text-sm" data-db-seq-scans>
+              {speed.seqScans.map((t) => (
+                <li key={t.table}>
+                  <span className="font-mono text-xs">{t.table}</span> · {num(t.seqScans)} lectures complètes ·{" "}
+                  {num(t.liveRows)} lignes
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="text-sm text-muted">Aucune.</p>
+          )}
+          <h3 className="mt-4 mb-1 text-sm font-semibold text-fg">Lignes mortes en attente de nettoyage</h3>
+          {speed.deadRows.length ? (
+            <ul className="list-disc pl-5 text-sm" data-db-dead-rows>
+              {speed.deadRows.map((t) => (
+                <li key={t.table}>
+                  <span className="font-mono text-xs">{t.table}</span> · {num(t.dead)} mortes pour {num(t.live)}{" "}
+                  vivantes · dernier nettoyage {t.lastVacuum ? dateTimeFr(t.lastVacuum) : "jamais"}
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="text-sm text-muted">Aucune table en retard de nettoyage.</p>
+          )}
+        </Card>
         <Card>
           <CardTitle hint="Chaque ouverture d'une fiche de table est inscrite au journal de la plateforme (une fois par heure et par table).">
             Consultations de la base
@@ -169,5 +242,40 @@ export default async function DatabaseHealthPage() {
         </Card>
       </div>
     </>
+  );
+}
+
+function QueryTable({ caption, list }: { caption: string; list: SlowQuery[] }) {
+  if (!list.length) return <p className="text-sm text-muted">Aucune requête mesurée pour l&apos;instant.</p>;
+  return (
+    <div className="overflow-x-auto">
+      <table className={tableClass} data-db-statements>
+        <caption className="sr-only">{caption}</caption>
+        <thead>
+          <tr>
+            <th scope="col">Requête (sans valeurs)</th>
+            <th scope="col" className="text-right">
+              Appels
+            </th>
+            <th scope="col" className="text-right">
+              Moyenne
+            </th>
+            <th scope="col" className="text-right">
+              Total
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          {list.map((q, i) => (
+            <tr key={i}>
+              <td className="max-w-[48ch] break-all font-mono text-xs">{q.query}</td>
+              <td className="text-right tabular-nums">{num(q.calls)}</td>
+              <td className="text-right tabular-nums">{`${q.meanMs.toLocaleString("fr-FR")} ms`}</td>
+              <td className="text-right tabular-nums">{`${num(Math.round(q.totalMs / 1000))} s`}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
   );
 }

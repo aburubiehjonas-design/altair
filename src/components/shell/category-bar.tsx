@@ -54,7 +54,7 @@ export function CategoryBar({ categories }: { categories: readonly NavCategory[]
           data-category="accueil"
           className={pill(home)}
         >
-          <span className={`grid h-5 w-5 place-items-center ${home ? "text-fg" : "text-fg/70"}`}>
+          <span className={`grid h-5 w-5 place-items-center ${home ? "text-fg" : "text-muted"}`}>
             <LayoutDashboard className="h-3.5 w-3.5" aria-hidden />
           </span>
           Accueil

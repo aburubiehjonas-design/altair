@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { sitePageMeta } from "@/lib/site/social";
 import { ArrowRight } from "lucide-react";
 import { SiteLink as Link } from "@/components/site/link";
 import { JsonLd } from "@/components/site/json-ld";
@@ -8,12 +9,12 @@ import { CONSEILS, CONSEILS_HOME, conseilPath } from "@/lib/site/conseils";
 import { breadcrumb } from "@/lib/site/schema";
 import { siteSignupOpen } from "@/lib/site/signup";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = sitePageMeta({
   title: "Conseils pratiques pour restaurateurs",
   description:
     "Températures, traçabilité, plan de maîtrise sanitaire, durée du travail HCR, coût matière, commandes : des réponses claires et sourcées pour votre restaurant.",
-  alternates: { canonical: CONSEILS_HOME },
-};
+  path: CONSEILS_HOME,
+});
 
 /** Index des conseils pratiques (référencement, 21/12/2026) : un article par question que se pose un restaurateur. */
 export default async function ConseilsPage() {

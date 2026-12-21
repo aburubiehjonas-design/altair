@@ -11,7 +11,7 @@ Fiche relevée dans le code le 19/12/2026 (v0.622, audit d'architecture ARC-05).
 
 ## Services
 
-`src/lib/services/finance/sales-detail.ts`, `src/lib/services/finance/sales-import-profiles.ts`, `src/lib/services/finance/sales-settings.ts`, `src/lib/services/finance/sales.ts`, `src/lib/services/steering/reporting.ts`, `src/lib/services/steering/reports.ts`
+`src/lib/services/finance/sales-detail.ts`, `src/lib/services/finance/sales-import-profiles.ts`, `src/lib/services/finance/sales-settings.ts`, `src/lib/services/finance/sales.ts`, `src/lib/services/steering/reporting.ts`
 
 ## Tables
 

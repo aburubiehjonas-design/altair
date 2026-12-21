@@ -312,9 +312,9 @@ export default async function SalesPage({
                             pending="Annulation…"
                             className="mt-2"
                             confirm={`Retirer les ${pluriel(b.rowCount, "ligne")} de « ${b.fileName} » d'ALTAIR ? Cashpad n'est pas modifié ; le fichier pourra être réimporté.`}
-                            buttonClass="inline-flex h-9 items-center justify-center rounded-btn border border-danger/40 bg-surface px-3 text-xs font-semibold text-danger shadow-xs hover:border-danger hover:bg-danger/8"
+                            buttonClass="inline-flex h-10 items-center justify-center rounded-btn border border-danger/40 bg-surface px-3 text-xs font-semibold text-danger shadow-xs hover:border-danger hover:bg-danger/8"
                           >
-                            <label htmlFor={`rv-${b.id}`} className="mb-1.5 block text-meta font-medium text-fg/90">
+                            <label htmlFor={`rv-${b.id}`} className="mb-1.5 block text-meta font-medium text-fg">
                               Motif (gardé au journal)
                             </label>
                             <input
@@ -324,7 +324,7 @@ export default async function SalesPage({
                               minLength={3}
                               maxLength={300}
                               placeholder="Ex. mauvais établissement"
-                              className="h-9 w-full min-w-44 rounded-btn border border-border bg-field px-3 text-sm text-fg shadow-xs"
+                              className="h-10 w-full min-w-44 rounded-btn border border-border bg-field px-3 text-sm text-fg shadow-xs"
                             />
                           </ActionForm>
                         </details>

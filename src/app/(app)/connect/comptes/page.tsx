@@ -64,7 +64,7 @@ export default async function AccountsPage({
             <Card className="p-4" data-account={i.key} data-state={i.state}>
               <div className="flex flex-wrap items-start justify-between gap-2">
                 <div className="min-w-0">
-                  <h2 className="text-body font-semibold text-fg">{i.name}</h2>
+                  <h2 className="text-lead font-semibold text-fg">{i.name}</h2>
                   <p className="mt-0.5 text-sm text-muted">{i.how}</p>
                 </div>
                 <Badge tone={ACCOUNT_STATE_TONE[i.state]}>{ACCOUNT_STATE_LABEL[i.state]}</Badge>

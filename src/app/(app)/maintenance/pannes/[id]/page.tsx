@@ -260,9 +260,7 @@ export default async function IssuePage({
               </p>
               {suggestions.length > 0 && (
                 <div className="mb-4" data-suggestions>
-                  <p className="mb-1.5 text-meta font-medium text-fg/90">
-                    Factures Pennylane qui pourraient correspondre
-                  </p>
+                  <p className="mb-1.5 text-meta font-medium text-fg">Factures Pennylane qui pourraient correspondre</p>
                   <ul className="divide-y divide-border text-sm">
                     {suggestions.map((x) => (
                       <li key={x.id} className="flex flex-wrap items-center justify-between gap-2 py-2">

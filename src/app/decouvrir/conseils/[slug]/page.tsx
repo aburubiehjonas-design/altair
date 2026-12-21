@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { sitePageMeta } from "@/lib/site/social";
 import { notFound } from "next/navigation";
 import { ArrowRight, Check } from "lucide-react";
 import { shotOg } from "@/lib/site/shots";
@@ -20,18 +21,13 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const c = conseilBySlug((await params).slug);
   if (!c) return {};
   const m = moduleBySlug(c.module)!;
-  return {
+  return sitePageMeta({
     title: c.metaTitle,
     description: c.metaDescription,
-    alternates: { canonical: conseilPath(c.slug) },
-    openGraph: {
-      type: "article",
-      title: `${c.metaTitle} · ALTAIR`,
-      description: c.metaDescription,
-      url: conseilPath(c.slug),
-      images: [shotOg(m.shots.desktop.src, m.shots.desktop.alt)],
-    },
-  };
+    path: conseilPath(c.slug),
+    type: "article",
+    image: shotOg(m.shots.desktop.src, m.shots.desktop.alt),
+  });
 }
 
 const MONTHS = [

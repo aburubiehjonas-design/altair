@@ -37,7 +37,7 @@ export function RecentPagesStrip() {
   if (!list.length) return null;
   return (
     <section aria-label="Vos pages" className="mt-8" data-recent-pages>
-      <h2 className="text-xs font-bold uppercase tracking-[0.08em] text-muted">Vos pages</h2>
+      <h2 className="text-lead font-semibold text-fg">Vos pages</h2>
       <ul className="mt-2.5 grid grid-cols-2 gap-2.5 lg:grid-cols-4">
         {list.map((p) => (
           <li key={p.href}>
@@ -81,7 +81,7 @@ export function SidebarRecentPages({ fallback }: { fallback: ReactNode }) {
               prefetch={false}
               href={p.href}
               title={p.group !== p.label ? `${p.group} · ${p.label}` : p.label}
-              className="nav-item group relative flex min-h-9 items-center gap-2.5 rounded-lg px-2.5 py-1 text-sm font-medium text-fg/75 hover:bg-surface/70 hover:text-fg"
+              className="nav-item group relative flex min-h-9 items-center gap-2.5 rounded-lg px-2.5 py-1 text-sm font-medium text-muted hover:bg-surface/70 hover:text-fg"
             >
               <Clock3 aria-hidden className="h-4 w-4 shrink-0 text-muted" />
               <span className="nav-label min-w-0 flex-1">

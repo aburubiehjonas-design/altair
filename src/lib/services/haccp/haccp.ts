@@ -35,6 +35,7 @@ import { openCorrectiveActionTx } from "@/lib/services/haccp/haccp-corrective";
 import { dispatchNotification, membersWith } from "@/lib/services/core/notification-center";
 
 import { HaccpError } from "@/lib/haccp/errors";
+import { pluriel } from "@/lib/format/pluriel";
 export { HaccpError };
 
 const isUuid = (v: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
@@ -476,7 +477,7 @@ export async function recordTemperatures(
       await dispatchNotification(tx, ctx.organizationId, who, {
         category: "hygiene",
         kind: "releve_saisi_en_retard",
-        title: `${late.length} relevé(s) saisi(s) en retard`,
+        title: `${pluriel(late.length, "relevé saisi")} en retard`,
         body: `${byId.get(first.equipmentId)?.name ?? "Équipement"} : ${lateEntryText(first.readAt, first.createdAt) ?? ""}`,
         href: `/haccp/temperatures?e=${data.establishmentId}`,
       });

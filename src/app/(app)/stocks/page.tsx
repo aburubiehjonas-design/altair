@@ -176,7 +176,7 @@ export default async function StockPage({
           aria-label="Filtrer le stock"
         >
           <div>
-            <label htmlFor="s-e" className="mb-1.5 block text-meta font-medium text-fg/90">
+            <label htmlFor="s-e" className="mb-1.5 block text-meta font-medium text-fg">
               Établissement
             </label>
             <Select id="s-e" name="e" defaultValue={est} className="h-9 text-meta">
@@ -188,13 +188,13 @@ export default async function StockPage({
             </Select>
           </div>
           <div>
-            <label htmlFor="s-q" className="mb-1.5 block text-meta font-medium text-fg/90">
+            <label htmlFor="s-q" className="mb-1.5 block text-meta font-medium text-fg">
               Rechercher
             </label>
             <Input id="s-q" name="q" defaultValue={one("q")} className="h-9 text-meta" placeholder="Nom ou référence" />
           </div>
           <div>
-            <label htmlFor="s-f" className="mb-1.5 block text-meta font-medium text-fg/90">
+            <label htmlFor="s-f" className="mb-1.5 block text-meta font-medium text-fg">
               Famille
             </label>
             <Select id="s-f" name="famille" defaultValue={fam} className="h-9 text-meta">
@@ -205,7 +205,7 @@ export default async function StockPage({
             </Select>
           </div>
           <div>
-            <label htmlFor="s-z" className="mb-1.5 block text-meta font-medium text-fg/90">
+            <label htmlFor="s-z" className="mb-1.5 block text-meta font-medium text-fg">
               Zone
             </label>
             <Select id="s-z" name="zone" defaultValue={zone} className="h-9 text-meta">
@@ -216,7 +216,7 @@ export default async function StockPage({
             </Select>
           </div>
           <div>
-            <label htmlFor="s-v" className="mb-1.5 block text-meta font-medium text-fg/90">
+            <label htmlFor="s-v" className="mb-1.5 block text-meta font-medium text-fg">
               Afficher
             </label>
             <Select id="s-v" name="vue" defaultValue={view} className="h-9 text-meta">

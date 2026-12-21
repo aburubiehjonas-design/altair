@@ -329,7 +329,15 @@ async function computeNow(
     readSettings(dbx, establishmentId),
     openOnDay(dbx, establishmentId, today),
     dbx
-      .select({ id: E.id, name: E.name, kind: E.kind, perDay: E.readingsPerDay })
+      .select({
+        id: E.id,
+        name: E.name,
+        kind: E.kind,
+        perDay: E.readingsPerDay,
+        since: sql<
+          string | null
+        >`case when (${E.createdAt} AT TIME ZONE 'Europe/Paris')::date = ${today}::date then to_char(${E.createdAt} AT TIME ZONE 'Europe/Paris', 'HH24:MI') end`,
+      })
       .from(E)
       .where(
         and(
@@ -360,6 +368,9 @@ async function computeNow(
         freq: T.frequency,
         dueBy: T.dueBy,
         method: T.method,
+        since: sql<
+          string | null
+        >`case when (${T.createdAt} AT TIME ZONE 'Europe/Paris')::date = ${today}::date then to_char(${T.createdAt} AT TIME ZONE 'Europe/Paris', 'HH24:MI') end`,
         lastAt: sql<
           string | null
         >`(select to_char(max(c.done_at AT TIME ZONE 'Europe/Paris'), 'YYYY-MM-DD HH24:MI') from ${C} c where c.task_id = ${T.id} and c.cancelled_at is null)`,
@@ -381,6 +392,9 @@ async function computeNow(
         id: CT.id,
         name: CT.name,
         dueBy: CT.dueBy,
+        since: sql<
+          string | null
+        >`case when (${CT.createdAt} AT TIME ZONE 'Europe/Paris')::date = ${today}::date then to_char(${CT.createdAt} AT TIME ZONE 'Europe/Paris', 'HH24:MI') end`,
         done: sql<number>`(select count(*)::int from ${CR} r where r.template_id = "checklist_templates"."id" and r.cancelled_at is null and (r.done_at AT TIME ZONE 'Europe/Paris')::date = ${today}::date)`,
       })
       .from(CT)
@@ -432,8 +446,14 @@ async function computeNow(
     equipment: equip.map((e) => ({ ...e, todayCount: count.get(e.id) ?? 0 })),
     cleaning: tasks
       .filter((t) => cleaningDueNow(t.freq, t.lastAt, today, nowHHMM, Number(evening?.n ?? 0) > 0))
-      .map((t) => ({ id: t.id, name: t.name, zone: t.zone, dueBy: t.dueBy, method: t.method })),
-    checklists: templates.map((t) => ({ id: t.id, name: t.name, dueBy: t.dueBy, doneToday: Number(t.done) > 0 })),
+      .map((t) => ({ id: t.id, name: t.name, zone: t.zone, dueBy: t.dueBy, method: t.method, since: t.since })),
+    checklists: templates.map((t) => ({
+      id: t.id,
+      name: t.name,
+      dueBy: t.dueBy,
+      doneToday: Number(t.done) > 0,
+      since: t.since,
+    })),
     deliveries: { expected: Number(deliv?.n ?? 0), controlled: Number(ctrl?.n ?? 0) },
   });
   // H-23 : ce qui est déjà fait aujourd'hui (écran « Tout est fait »).

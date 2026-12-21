@@ -3,6 +3,7 @@
  * Montants : NUMERIC(19,4), jamais de flottants. Toute table métier porte `organization_id` (isolation RLS).
  */
 import { sql } from "drizzle-orm";
+import { sealedText } from "../sealed-text";
 import {
   pgTable,
   uuid,
@@ -208,7 +209,8 @@ export const customers = pgTable(
     phone: text("phone"),
     email: text("email"),
     notes: text("notes"),
-    allergies: text("allergies"),
+    /** Donnée de santé : chiffrée au repos (sealedText, audit sécurité tour 1). */
+    allergies: sealedText("allergies"),
     /** Préférences (table, vin, place au calme…). */
     preferences: text("preferences"),
     /** Anniversaire (l'année peut être inconnue : on garde la date saisie). */

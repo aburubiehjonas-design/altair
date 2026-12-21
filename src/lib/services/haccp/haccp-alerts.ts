@@ -18,6 +18,7 @@ import { openCorrectiveActionTx } from "@/lib/services/haccp/haccp-corrective";
 import { searchLot } from "@/lib/services/haccp/haccp-lot-search";
 import { HaccpError } from "@/lib/haccp/errors";
 import { isCalendarDay } from "@/lib/format/date-heure";
+import { pluriel } from "@/lib/format/pluriel";
 
 const DAY = 86_400_000;
 const parisDay = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(d);
@@ -77,7 +78,7 @@ export async function startSupplierRecall(
       const preps = s.preparations.map((p) => `${p.productLabel} (${p.lotNumber})`).join(", ");
       const lines = [
         `${data.product}, lot ${data.lot}${data.supplier ? `, fournisseur ${data.supplier}` : ""}${data.reason ? ` : ${data.reason}` : ""}.`,
-        `Trouvé ici : ${s.receptions} livraison(s), ${s.labels} étiquette(s), ${s.lots} lot(s) en stock, ${s.preparations.length} préparation(s)${preps ? ` : ${preps}`.slice(0, 300) : ""}.`,
+        `Trouvé ici : ${pluriel(s.receptions, "livraison")}, ${pluriel(s.labels, "étiquette")}, ${pluriel(s.lots, "lot")} en stock, ${pluriel(s.preparations.length, "préparation")}${preps ? ` : ${preps}`.slice(0, 300) : ""}.`,
       ];
       const actionId = await openCorrectiveActionTx(tx, {
         organizationId: ctx.organizationId,
@@ -153,7 +154,7 @@ export async function startTiacSuspicion(
   const productions = labels.filter((l) => l.kind === "production");
   const lines = [
     `Repas du ${frDay(data.mealDate)} : ${data.dishes}.`,
-    `${data.sickCount === null ? "Nombre de malades non renseigné" : `${data.sickCount} malade(s) signalé(s)`}${data.symptoms ? `, symptômes : ${data.symptoms}` : ""}.`,
+    `${data.sickCount === null ? "Nombre de malades non renseigné" : `${pluriel(data.sickCount, "malade signalé")}`}${data.symptoms ? `, symptômes : ${data.symptoms}` : ""}.`,
     witnesses.length
       ? `Plats témoins : ${witnesses.map((w) => `${w.productLabel} (${w.lotNumber})`).join(", ")}.`.slice(0, 300)
       : "Aucun plat témoin étiqueté dans ALTAIR pour ces jours.",

@@ -80,7 +80,7 @@ export default async function PlanningProposalPage({
                 <button
                   data-soc-fallback
                   type="submit"
-                  className="h-9 rounded-btn px-3 text-sm text-fg border border-border bg-surface font-semibold shadow-xs hover:border-border-strong hover:bg-surface-2"
+                  className="h-10 rounded-btn px-3 text-sm text-fg border border-border bg-surface font-semibold shadow-xs hover:border-border-strong hover:bg-surface-2"
                 >
                   Afficher
                 </button>

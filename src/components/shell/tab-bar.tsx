@@ -298,7 +298,9 @@ export function TabBar({
       : [];
   });
   const item =
-    "flex min-w-0 flex-1 flex-col items-center justify-center gap-0.5 text-xs font-semibold touch-manipulation";
+    // R3-01 (tour 3, v0.776) : libellés des onglets à taille fixe, comme les barres d'onglets d'iOS : avec un grand texte
+    // réglé sur le téléphone, « Historique » était coupé (la page, elle, suit la taille du texte).
+    "flex min-w-0 flex-1 flex-col items-center justify-center gap-0.5 text-tab font-semibold touch-manipulation";
   return (
     <nav
       aria-label="Raccourcis"
@@ -366,7 +368,7 @@ function UnifiedTabBar({
     return () => window.removeEventListener("keydown", onKey);
   }, [open]);
   const item =
-    "flex min-w-0 flex-1 flex-col items-center justify-center gap-0.5 text-xs font-semibold touch-manipulation";
+    "flex min-w-0 flex-1 flex-col items-center justify-center gap-0.5 text-tab font-semibold touch-manipulation";
   const link = (t: ModuleBarTab) => {
     const on = t.code === active;
     return (
@@ -491,7 +493,7 @@ function ModuleTabBar({ hrefs, path, more }: { hrefs: string[]; path: string; mo
             key={href}
             href={href}
             aria-current={active ? "page" : undefined}
-            className={`flex min-w-0 flex-auto flex-col items-center justify-center gap-1 rounded-xl text-xs font-semibold tracking-tighter max-[359px]:tracking-[-0.06em] sm:text-meta sm:tracking-tight touch-manipulation transition-colors ${active ? "bg-accent-soft text-accent" : "text-muted"}`}
+            className={`flex min-w-0 flex-auto flex-col items-center justify-center gap-1 rounded-xl text-tab font-semibold tracking-tighter max-[359px]:tracking-[-0.06em] sm:text-meta sm:tracking-tight touch-manipulation transition-colors ${active ? "bg-accent-soft text-accent" : "text-muted"}`}
           >
             {href === "/achats/accueil" ? (
               <AltairMark className="h-7 w-7 shrink-0" title="" />
@@ -505,7 +507,7 @@ function ModuleTabBar({ hrefs, path, more }: { hrefs: string[]; path: string; mo
       {more && (
         <label
           htmlFor="nav-toggle"
-          className="flex min-w-0 flex-auto cursor-pointer flex-col items-center justify-center gap-1 rounded-xl text-xs font-semibold tracking-tighter text-muted sm:text-meta touch-manipulation"
+          className="flex min-w-0 flex-auto cursor-pointer flex-col items-center justify-center gap-1 rounded-xl text-tab font-semibold tracking-tighter text-muted sm:text-meta touch-manipulation"
           data-module-more
         >
           <Menu className="h-6 w-6 shrink-0" aria-hidden />

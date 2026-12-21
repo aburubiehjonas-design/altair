@@ -34,6 +34,7 @@ Les nuances des feux et pastilles (planning, présence, HACCP, contrôle, mété
 |---|---|---|
 | `text-xs` | 12 px | légendes, badges (plancher : rien en dessous) |
 | `text-meta` | 13 px | métadonnées, libellés de champ |
+| `text-tab` | 12 px fixes | libellés des onglets du bas (ne grossit pas avec la taille du texte de l'iPhone) |
 | `text-sm` | 14 px | texte des formulaires et tableaux |
 | `text-body` | 15 px | texte courant des listes et cartes |
 | `text-base` / `text-lead` | 16 / 17 px | titre de carte, chiffre secondaire |

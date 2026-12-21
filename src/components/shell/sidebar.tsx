@@ -134,7 +134,7 @@ export const toneStyle = (code: CategoryTone) =>
 
 /** Ligne du menu (outils sous le logo et pages de la catégorie) : même dessin partout. */
 export const navRow = (active: boolean) =>
-  `nav-item group relative flex min-h-9 items-center gap-2.5 rounded-lg px-2.5 py-1 text-sm ${active ? "bg-surface font-semibold text-fg ring-1 ring-border" : "font-medium text-fg/75 hover:bg-surface/70 hover:text-fg"}`;
+  `nav-item group relative flex min-h-9 items-center gap-2.5 rounded-lg px-2.5 py-1 text-sm ${active ? "bg-surface font-semibold text-fg ring-1 ring-border" : "font-medium text-muted hover:bg-surface/70 hover:text-fg"}`;
 /** Pastille du pictogramme : teinte de la catégorie. */
 /** Pictogramme du menu (refonte du 20/12/2026) : 16 px dans la teinte de la catégorie, sans pastille de fond. */
 export const iconTile = "grid h-5 w-5 shrink-0 place-items-center text-[var(--tone)]";
@@ -234,7 +234,11 @@ export function Sidebar({
             </p>
             <ul className="space-y-0.5">
               {c.entries.map((e, i) => {
-                const heading = e.section && e.section !== c.entries[i - 1]?.section;
+                // Audit Achats du 21/12 (4 tours) : pas de sous-titre qui répète le titre du module (« Achats » puis « Achats », K-699).
+                const heading =
+                  e.section &&
+                  e.section !== c.entries[i - 1]?.section &&
+                  e.section.toLocaleLowerCase("fr") !== c.label.toLocaleLowerCase("fr");
                 const active = current?.href === e.href && current.category === c.code;
                 return (
                   <li key={e.href}>

@@ -101,7 +101,7 @@ function ModuleRolesField({
         </div>
       ))}
       <fieldset data-module-cards>
-        <legend className="text-meta font-medium text-fg/90">Rôles (un ou plusieurs)</legend>
+        <legend className="text-meta font-medium text-fg">Rôles (un ou plusieurs)</legend>
         <p className="mb-2 text-xs text-muted">
           La personne ne voit que ses modules. « Aucun » : le module n&apos;apparaît pas pour elle.
         </p>
@@ -213,7 +213,7 @@ export function RoleScope({
         allowedLevels={allowedLevels}
       />
       <fieldset className="space-y-2 text-sm">
-        <legend className="mb-1.5 text-meta font-medium text-fg/90">Établissements</legend>
+        <legend className="mb-1.5 text-meta font-medium text-fg">Établissements</legend>
         {restricted ? (
           <>
             <input type="hidden" name="scope" value="restreint" />
