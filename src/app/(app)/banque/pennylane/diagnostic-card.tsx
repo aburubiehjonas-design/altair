@@ -52,7 +52,7 @@ export function DiagnosticCard({
             submit={diagnostic ? "Vérifier à nouveau" : "Vérifier"}
             pending="Vérification…"
             className="space-y-1"
-            buttonClass="h-11 rounded-btn border border-border bg-surface px-4 text-sm font-semibold shadow-xs hover:bg-surface-2 lg:h-9"
+            buttonClass="h-11 rounded-btn border border-border bg-surface px-4 text-sm font-semibold shadow-xs hover:bg-surface-2 lg:h-10"
           />
         )}
       </div>

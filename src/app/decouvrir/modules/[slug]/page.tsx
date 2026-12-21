@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { shotOg } from "@/lib/site/shots";
+import { sitePageMeta } from "@/lib/site/social";
 import { SiteLink as Link } from "@/components/site/link";
 import { notFound } from "next/navigation";
 import { ArrowRight, Check, X } from "lucide-react";
@@ -9,6 +10,7 @@ import { MODULES, moduleBySlug } from "@/lib/site/catalog";
 import { siteSignupOpen } from "@/lib/site/signup";
 import { JsonLd } from "@/components/site/json-ld";
 import { GUIDES, guidePath } from "@/lib/site/guides";
+import { CONSEILS, conseilPath } from "@/lib/site/conseils";
 import { APP_ID, breadcrumb } from "@/lib/site/schema";
 import { siteUrl } from "@/lib/site/url";
 
@@ -17,16 +19,12 @@ type Props = { params: Promise<{ slug: string }> };
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const m = moduleBySlug((await params).slug);
   if (!m) return {};
-  return {
+  return sitePageMeta({
     title: m.seoTitle,
     description: m.seoDescription,
-    alternates: { canonical: `/decouvrir/modules/${m.slug}` },
-    openGraph: {
-      title: `${m.name} · ALTAIR`,
-      description: m.seoDescription,
-      images: [shotOg(m.shots.desktop.src, m.shots.desktop.alt)],
-    },
-  };
+    path: `/decouvrir/modules/${m.slug}`,
+    image: shotOg(m.shots.desktop.src, m.shots.desktop.alt),
+  });
 }
 
 /** Page produit d'un module en service : présentation, captures réelles, fonctions, cas concrets. */
@@ -35,7 +33,18 @@ export default async function ModulePage({ params }: Props) {
   if (!m) notFound();
   const signupOpen = await siteSignupOpen();
   const others = MODULES.filter((x) => x.slug !== m.slug);
-  const guides = GUIDES.filter((g) => g.module === m.slug);
+  const guides = [
+    ...GUIDES.filter((g) => g.module === m.slug).map((g) => ({
+      slug: g.slug,
+      label: g.label,
+      href: guidePath(g.slug),
+    })),
+    ...CONSEILS.filter((c) => c.module === m.slug).map((c) => ({
+      slug: c.slug,
+      label: c.label,
+      href: conseilPath(c.slug),
+    })),
+  ];
   const path = `/decouvrir/modules/${m.slug}`;
   const feature = {
     "@context": "https://schema.org",
@@ -221,7 +230,7 @@ export default async function ModulePage({ params }: Props) {
             {guides.map((g) => (
               <li key={g.slug}>
                 <Link
-                  href={guidePath(g.slug)}
+                  href={g.href}
                   className="st-link rounded-full border border-border bg-surface px-5 py-3 font-semibold shadow-xs"
                 >
                   {g.label}

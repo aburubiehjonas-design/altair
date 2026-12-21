@@ -136,7 +136,7 @@ export default async function SalesSettingsPage({
           )}
           {canFamilies && (
             <ActionForm action={saveFamilyAction} submit="Ajouter la famille" reset className="mt-4">
-              <label htmlFor="fam-new" className="mb-1.5 block text-meta font-medium text-fg/90">
+              <label htmlFor="fam-new" className="mb-1.5 block text-meta font-medium text-fg">
                 Nouvelle famille
               </label>
               <input id="fam-new" name="name" maxLength={60} required placeholder="Ex. Vins" className={input} />
@@ -188,7 +188,7 @@ export default async function SalesSettingsPage({
             <ActionForm action={setRuleAction} submit="Enregistrer la correspondance" reset className="mt-4">
               <div className="grid gap-2 sm:grid-cols-3">
                 <div>
-                  <label htmlFor="r-kind" className="mb-1.5 block text-meta font-medium text-fg/90">
+                  <label htmlFor="r-kind" className="mb-1.5 block text-meta font-medium text-fg">
                     Type
                   </label>
                   <select id="r-kind" name="kind" className={input}>
@@ -197,13 +197,13 @@ export default async function SalesSettingsPage({
                   </select>
                 </div>
                 <div>
-                  <label htmlFor="r-label" className="mb-1.5 block text-meta font-medium text-fg/90">
+                  <label htmlFor="r-label" className="mb-1.5 block text-meta font-medium text-fg">
                     Libellé
                   </label>
                   <input id="r-label" name="label" list="r-labels" required maxLength={120} className={input} />
                 </div>
                 <div>
-                  <label htmlFor="r-fam" className="mb-1.5 block text-meta font-medium text-fg/90">
+                  <label htmlFor="r-fam" className="mb-1.5 block text-meta font-medium text-fg">
                     Famille
                   </label>
                   <select id="r-fam" name="familyId" required className={input}>
@@ -317,7 +317,7 @@ export default async function SalesSettingsPage({
                     buttonClass={small}
                   >
                     <div>
-                      <label htmlFor={`sv-n-${e.id}`} className="mb-1.5 block text-meta font-medium text-fg/90">
+                      <label htmlFor={`sv-n-${e.id}`} className="mb-1.5 block text-meta font-medium text-fg">
                         Service
                       </label>
                       <input
@@ -330,13 +330,13 @@ export default async function SalesSettingsPage({
                       />
                     </div>
                     <div>
-                      <label htmlFor={`sv-s-${e.id}`} className="mb-1.5 block text-meta font-medium text-fg/90">
+                      <label htmlFor={`sv-s-${e.id}`} className="mb-1.5 block text-meta font-medium text-fg">
                         Début
                       </label>
                       <input id={`sv-s-${e.id}`} name="start" type="time" required className={`${input} w-28`} />
                     </div>
                     <div>
-                      <label htmlFor={`sv-e-${e.id}`} className="mb-1.5 block text-meta font-medium text-fg/90">
+                      <label htmlFor={`sv-e-${e.id}`} className="mb-1.5 block text-meta font-medium text-fg">
                         Fin
                       </label>
                       <input id={`sv-e-${e.id}`} name="end" type="time" required className={`${input} w-28`} />

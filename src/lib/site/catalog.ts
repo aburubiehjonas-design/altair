@@ -284,8 +284,8 @@ export const MODULES: SiteModule[] = [
       },
       { title: "Commandes récurrentes", text: "La commande du mardi se prépare seule ; vous n'avez qu'à vérifier." },
       {
-        title: "Base Achats commune",
-        text: "Produits, références et conditions de livraison partagés entre les membres : chaque nouveau restaurant démarre avec un catalogue déjà rempli.",
+        title: "Votre catalogue importé",
+        text: "Vos fournisseurs, produits, références et jours de livraison s'importent depuis un fichier : pas de ressaisie, et le catalogue reste propre à votre restaurant.",
       },
     ],
     useCases: [
@@ -551,7 +551,7 @@ export const FAQ: { q: string; a: string }[] = [
   },
   {
     q: "Quels modules sont disponibles aujourd'hui ?",
-    a: "HACCP, RH & Planning (planning, pointeuse, équipe, congés, contrats), Achats (commandes, réceptions, inventaires, fiches techniques) Marketing (avis et fiche Google, Instagram et Facebook, Mes fichiers, newsletter) et Finance (factures Pennylane reliées aux commandes, ce qu'il faut payer, trésorerie et bénéfice, avec votre compte Pennylane), avec la gestion de plusieurs sociétés et établissements. Les autres modules portent la mention « Bientôt ».",
+    a: "HACCP, RH & Planning (planning, pointeuse, équipe, congés, contrats), Achats (commandes, réceptions, inventaires, fiches techniques), Marketing (avis et fiche Google, Instagram et Facebook, Mes fichiers, newsletter) et Finance (factures Pennylane reliées aux commandes, ce qu'il faut payer, trésorerie et bénéfice, avec votre compte Pennylane), avec la gestion de plusieurs sociétés et établissements. Les autres modules portent la mention « Bientôt ».",
   },
   {
     q: "Que veut dire « Bientôt » ?",

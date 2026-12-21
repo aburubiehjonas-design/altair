@@ -13,7 +13,7 @@ import { GooglePhotoUpload } from "./upload";
 export const metadata: Metadata = { title: "Mes photos pour Google" };
 export const dynamic = "force-dynamic";
 const small =
-  "inline-flex h-9 items-center rounded-btn border border-border bg-surface px-3 text-xs font-semibold hover:bg-surface-2";
+  "inline-flex h-10 items-center rounded-btn border border-border bg-surface px-3 text-xs font-semibold hover:bg-surface-2";
 const fmt = new Intl.DateTimeFormat("fr-FR", {
   day: "numeric",
   month: "long",

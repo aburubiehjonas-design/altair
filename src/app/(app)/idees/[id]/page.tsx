@@ -86,7 +86,7 @@ export default async function IdeaPage({
                   </span>
                 </div>
                 {it.body ? (
-                  <p className="mt-3 whitespace-pre-line text-sm text-fg/90">{it.body}</p>
+                  <p className="mt-3 whitespace-pre-line text-sm text-fg">{it.body}</p>
                 ) : (
                   <p className="mt-3 text-sm text-muted">Pas de détails.</p>
                 )}
@@ -103,7 +103,7 @@ export default async function IdeaPage({
             </div>
             <div className="mt-5 rounded-xl border border-border bg-surface-2/60 px-4 py-3 text-sm">
               <span className="font-semibold text-fg">{st.label} :</span>{" "}
-              <span className="text-fg/85">{it.statusNote ?? st.promise}</span>
+              <span className="text-fg">{it.statusNote ?? st.promise}</span>
               {it.status === "livree" && it.releaseVersion && (
                 <>
                   {" "}
@@ -141,7 +141,7 @@ export default async function IdeaPage({
                       {" · "}
                       {frDateTime(c.createdAt)}
                     </p>
-                    {c.body && <p className="mt-1 whitespace-pre-line text-fg/90">{c.body}</p>}
+                    {c.body && <p className="mt-1 whitespace-pre-line text-fg">{c.body}</p>}
                   </li>
                 ))}
               </ol>

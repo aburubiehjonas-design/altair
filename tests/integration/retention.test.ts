@@ -199,6 +199,7 @@ describe("durées de conservation", () => {
       applied: 0,
       technical: 0,
       auditIps: 0,
+      healthSealed: 0,
     });
     await q(`INSERT INTO auth_throttle (ip, kind, created_at) VALUES ('192.0.2.1', 'login', $1)`, [ago(2)]);
     const r = await runRetention(NOW, { hour: 3 });

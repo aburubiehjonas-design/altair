@@ -16,7 +16,6 @@ import {
   jsonb,
   uniqueIndex,
   index,
-  primaryKey,
   check,
   type AnyPgColumn,
 } from "drizzle-orm/pg-core";
@@ -1903,55 +1902,6 @@ export const duerpVersions = pgTable(
   ],
 );
 
-/** Cahier de liaison entre services : message horodaté, équipe visée facultative, photo facultative, suivi « à traiter ». */
-export const logbookEntries = pgTable(
-  "logbook_entries",
-  {
-    id: uuid("id").primaryKey().defaultRandom(),
-    organizationId: uuid("organization_id")
-      .notNull()
-      .references(() => organizations.id, { onDelete: "cascade" }),
-    establishmentId: uuid("establishment_id")
-      .notNull()
-      .references(() => establishments.id, { onDelete: "restrict" }),
-    /** info, a_traiter, client, livraison, equipe */
-    category: text("category").notNull().default("info"),
-    /** Équipe visée (null = tout le monde). */
-    team: text("team"),
-    body: text("body").notNull(),
-    important: boolean("important").notNull().default(false),
-    photo: bytea("photo"),
-    photoMime: text("photo_mime"),
-    authorId: uuid("author_id")
-      .notNull()
-      .references(() => users.id),
-    createdAt: createdAt(),
-    /** Pour un message « à traiter » : qui l'a traité, quand, comment. */
-    doneAt: timestamp("done_at", { withTimezone: true }),
-    doneBy: uuid("done_by").references(() => users.id),
-    doneNote: text("done_note"),
-  },
-  (t) => [
-    index("logbook_entries_est_idx").on(t.organizationId, t.establishmentId, t.createdAt),
-    check("logbook_entries_category_ck", sql`${t.category} IN ('info', 'a_traiter', 'client', 'livraison', 'equipe')`),
-  ],
-);
-
-/** Lecture d'un message du cahier de liaison (« lu par »). */
-export const logbookReads = pgTable(
-  "logbook_reads",
-  {
-    entryId: uuid("entry_id")
-      .notNull()
-      .references(() => logbookEntries.id, { onDelete: "cascade" }),
-    userId: uuid("user_id")
-      .notNull()
-      .references(() => users.id, { onDelete: "cascade" }),
-    readAt: timestamp("read_at", { withTimezone: true }).notNull().defaultNow(),
-  },
-  (t) => [primaryKey({ columns: [t.entryId, t.userId] })],
-);
-
 /** Registre des incidents (hors panne d'équipement, suivie en Maintenance) : client, accident, casse, vol, sécurité, hygiène… */
 export const incidents = pgTable(
   "incidents",
@@ -2242,5 +2192,30 @@ export const thermometerChecks = pgTable(
       "thermometer_checks_action_value_ck",
       sql`${t.action} IS NULL OR ${t.action} IN ('retire', 'recale', 'remplace')`,
     ),
+  ],
+);
+
+/**
+ * Contrôles sanitaires officiels publiés par Alim'confiance (ministère de l'Agriculture, Licence Ouverte, v0.764) :
+ * relus chaque semaine pour le SIRET de chaque établissement. Le jeu de données ne garde que les 12 derniers mois :
+ * une ligne lue reste ici (historique du restaurant). Données publiques, aucune colonne organization_id : la page
+ * HACCP ne lit que le SIRET de l'établissement affiché.
+ */
+export const alimconfianceInspections = pgTable(
+  "alimconfiance_inspections",
+  {
+    inspectionNumber: text("inspection_number").primaryKey(),
+    siret: text("siret").notNull(),
+    inspectedOn: date("inspected_on", { mode: "string" }).notNull(),
+    /** 1 très satisfaisant, 2 satisfaisant, 3 à améliorer, 4 à corriger de manière urgente. */
+    level: smallint("level").notNull(),
+    levelLabel: text("level_label").notNull(),
+    publishedName: text("published_name"),
+    publishedAddress: text("published_address"),
+    fetchedAt: timestamp("fetched_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index("alimconfiance_siret_idx").on(t.siret, t.inspectedOn),
+    check("alimconfiance_level_ck", sql`${t.level} BETWEEN 1 AND 4`),
   ],
 );

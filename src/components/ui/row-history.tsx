@@ -34,7 +34,7 @@ export async function RowHistory({
     <p className={`text-xs text-muted ${className ?? ""}`} data-row-history={entityType}>
       {h.first ? (
         <>
-          Créé par <span className="font-medium text-fg/80">{h.first.who}</span> le {day(h.first.at)}
+          Créé par <span className="font-medium text-muted">{h.first.who}</span> le {day(h.first.at)}
         </>
       ) : (
         <>Création antérieure au journal</>
@@ -42,7 +42,7 @@ export async function RowHistory({
       {h.last && h.events > 1 && (
         <>
           {" "}
-          · modifié par <span className="font-medium text-fg/80">{h.last.who}</span> le {day(h.last.at)}
+          · modifié par <span className="font-medium text-muted">{h.last.who}</span> le {day(h.last.at)}
         </>
       )}
       {" · "}

@@ -30,13 +30,6 @@ import {
 
 export const SALES_CHANNELS = ["sur_place", "emporter", "livraison", "click_collect", "autre"] as const;
 export type SalesChannel = (typeof SALES_CHANNELS)[number];
-export const SALES_CHANNEL_LABEL: Record<SalesChannel, string> = {
-  sur_place: "Sur place",
-  emporter: "À emporter",
-  livraison: "Livraison",
-  click_collect: "Click and collect",
-  autre: "Autre",
-};
 
 /** Colonnes propres au format v2. Seule `type_ligne` déclenche la détection automatique du v2 (`sales-format.ts`). */
 export const V2_ONLY_COLUMNS = [

@@ -315,7 +315,7 @@ describe("HX-09 : alertes sanitaires", () => {
       .where(eq(schema.haccpCorrectiveActions.id, r.actionId));
     expect(row).toMatchObject({ source: "tiac", establishmentId: est });
     expect(row!.detail).toContain("L-TEMOIN-1");
-    expect(row!.detail).toContain("4 malade(s)");
+    expect(row!.detail).toContain("4 malades signalés");
     const again = await startTiacSuspicion(cook, { establishmentId: est, mealDate: meal, dishes: "Blanquette" });
     expect(again.actionId).toBe(r.actionId);
     await expect(

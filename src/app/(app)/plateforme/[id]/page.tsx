@@ -187,7 +187,7 @@ export default async function PlatformClientPage({ params }: { params: Promise<{
                               href={`tel:${e.contactPhone}`}
                               className="inline-flex items-center gap-1 text-accent hover:underline"
                             >
-                              <Phone className="h-3 w-3" aria-hidden />
+                              <Phone className="h-3.5 w-3.5" aria-hidden />
                               {formatPhone(e.contactPhone)}
                             </a>
                           )}
@@ -196,7 +196,7 @@ export default async function PlatformClientPage({ params }: { params: Promise<{
                               href={`mailto:${e.contactEmail}`}
                               className="inline-flex items-center gap-1 text-accent hover:underline"
                             >
-                              <Mail className="h-3 w-3" aria-hidden />
+                              <Mail className="h-3.5 w-3.5" aria-hidden />
                               {e.contactEmail}
                             </a>
                           )}

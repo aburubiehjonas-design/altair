@@ -233,7 +233,7 @@ describe("Correspondances produits vendus → fiches (FIN-STOCK-004)", () => {
 });
 
 describe("Écart théorique / réel (FIN-STOCK-006)", () => {
-  it("entre deux inventaires en CUMP : écart valorisé au centime, produit non compté = 0 avec avertissement", async () => {
+  it("entre deux inventaires en CUMP : écart valorisé au centime, produit non recompté à la fin exclu des totaux avec avertissement", async () => {
     await createInvoice(A.ctx, {
       establishmentId: est,
       supplierId: sup,
@@ -275,14 +275,21 @@ describe("Écart théorique / réel (FIN-STOCK-006)", () => {
       b.values.unexplained!.toFixed(),
       b.reliability,
     ]).toEqual(["0", "8", "0.5", "6.5", "52.00", "low"]);
-    expect(b.warnings).toContain("Non compté le 15/11/2026, compté comme 0.");
+    expect(b.warnings).toContain("Non compté le 15/11/2026 : stock final inconnu, produit exclu des totaux.");
+    expect(b.uncountedAtClose).toBe(true);
+    // Audit Achats du 21/12/2026 (4 tours) : le beurre, compté au début mais laissé vide à la fin (vide = non compté),
+    // n'entre plus dans les totaux ; avant, compté comme 0, tout son stock devenait de la consommation (60,19 €).
     expect(g.figures.unexplained).toMatchObject({
-      value: "60.19",
+      value: "8.19",
       unit: "EUR",
       status: "estimated",
       reliability: "low",
     });
-    expect(g.figures.lost.value).toBe("4.00");
+    expect(g.figures.actual.value).toBe("12.60");
+    expect(g.figures.actual.warnings.join(" ")).toContain(
+      "1 produit(s) compté(s) à l'inventaire de début mais laissé(s) vide(s) le 15/11/2026",
+    );
+    expect(g.figures.lost.value).toBe("0.00");
     expect(g.rows[0]!.item.id).toBe(beurre); // tri par écart valorisé
     expect(g.rotation.figure.unit).toBe("count");
   });

@@ -49,7 +49,7 @@ const RESULT = {
 const when = (x: Date) =>
   x.toLocaleString("fr-FR", { timeZone: "Europe/Paris", dateStyle: "short", timeStyle: "short" });
 const small =
-  "h-11 rounded-btn border border-border bg-surface px-3 text-sm font-semibold shadow-xs hover:bg-surface-2 lg:h-9";
+  "h-11 rounded-btn border border-border bg-surface px-3 text-sm font-semibold shadow-xs hover:bg-surface-2 lg:h-10";
 
 /**
  * Ventes › Caisse (v0.635.2, demande du porteur du 19/12/2026) : la caisse Cashpad de chaque établissement reliée à ALTAIR.

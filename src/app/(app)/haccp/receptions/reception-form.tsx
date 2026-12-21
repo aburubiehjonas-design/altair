@@ -587,7 +587,7 @@ export function ReceptionForm({
           })}
 
           <section className="space-y-3">
-            <h2 className="text-body font-semibold text-fg">
+            <h2 className="text-lead font-semibold text-fg">
               Contrôles complémentaires <span className="font-normal text-muted">(facultatif)</span>
             </h2>
             {extras.map((e) => {

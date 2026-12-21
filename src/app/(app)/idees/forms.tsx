@@ -83,7 +83,7 @@ export function SubmitForm({
       <input type="hidden" name="kind" value={kind} />
       <input type="hidden" name="pagePath" value={pagePath ?? ""} />
       <fieldset className="min-w-0">
-        <legend className="mb-1.5 text-meta font-medium text-fg/90">C&apos;est…</legend>
+        <legend className="mb-1.5 text-meta font-medium text-fg">C&apos;est…</legend>
         <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
           {kinds.map((k) => (
             <button
@@ -396,7 +396,7 @@ export function DeleteIdeaForm({
         className={
           compact
             ? "text-xs text-danger underline-offset-2 hover:underline disabled:opacity-50"
-            : "inline-flex h-9 items-center justify-center rounded-btn border border-danger/40 bg-surface px-4 text-sm font-semibold text-danger shadow-xs hover:bg-danger/8 disabled:cursor-not-allowed disabled:opacity-50 disabled:shadow-none"
+            : "inline-flex h-10 items-center justify-center rounded-btn border border-danger/40 bg-surface px-4 text-sm font-semibold text-danger shadow-xs hover:bg-danger/8 disabled:cursor-not-allowed disabled:opacity-50 disabled:shadow-none"
         }
       >
         {pending ? "Suppression…" : "Supprimer l'idée"}

@@ -124,12 +124,31 @@ export interface GapRow {
   daysOfStock: D | null;
   reliability: Reliability;
   warnings: string[];
+  /**
+   * Compté à l'inventaire initial mais laissé vide à l'inventaire final (vide = non compté, 0 = absent) : stock final
+   * inconnu. Exclu des totaux (audit Achats du 21/12/2026, 4 tours) : compté comme 0, un inventaire partiel validé
+   * transformait tout le stock non recompté en consommation (ratio matière faux de plusieurs milliers d'euros).
+   */
+  uncountedAtClose: boolean;
 }
 
 /**
  * Écart théorique / réel entre deux inventaires validés du même établissement, par produit, valorisé au coût unitaire figé
  * de l'inventaire final (méthode de l'organisation). Totaux en Figures EUR « estimées ».
  */
+/** Avertissement des produits comptés au début mais pas à la fin (exclus des totaux, vide = non compté). */
+export function uncountedCloseWarning(n: number, closingDate: string): string[] {
+  return n
+    ? [
+        `${n} produit(s) compté(s) à l'inventaire de début mais laissé(s) vide(s) le ${day(closingDate)} : stock final inconnu, exclu(s) du total. Comptez-les (0 s'ils sont épuisés) pour un chiffre complet.`,
+      ]
+    : [];
+}
+
+/** Inventaire de fin partiel : plus de la moitié des produits comptés au début laissés vides à la fin. */
+export const isClosingIncomplete = (uncounted: number, countedAtOpening: number) =>
+  countedAtOpening > 0 && uncounted * 2 > countedAtOpening;
+
 export async function theoreticalGap(ctx: AccessContext, openingId: string, closingId: string, dbx: DB = defaultDb) {
   assertPermission(ctx, "stock.view");
   // Mêmes préconditions et contrôles que la consommation réelle (inventaires validés, même établissement, A < B, périmètre).
@@ -197,7 +216,12 @@ export async function theoreticalGap(ctx: AccessContext, openingId: string, clos
       const theoretical = t.byItem === null ? null : covered ? (t.byItem.get(item.id) ?? new D(0)) : new D(0);
       const warnings: string[] = [];
       if (!al) warnings.push(`Non compté le ${day(a.inv.countDate)}, compté comme 0.`);
-      if (!bl) warnings.push(`Non compté le ${day(b.inv.countDate)}, compté comme 0.`);
+      if (!bl)
+        warnings.push(
+          al
+            ? `Non compté le ${day(b.inv.countDate)} : stock final inconnu, produit exclu des totaux.`
+            : `Non compté le ${day(b.inv.countDate)}, compté comme 0.`,
+        );
       if (!covered) warnings.push("Non couvert par les fiches : théorique 0, tout l'écart reste inexpliqué.");
       if (
         covered &&
@@ -237,6 +261,7 @@ export async function theoreticalGap(ctx: AccessContext, openingId: string, clos
         daysOfStock: turn.daysOfStock,
         reliability,
         warnings,
+        uncountedAtClose: !!al && !bl,
       };
     })
     .sort(
@@ -246,7 +271,7 @@ export async function theoreticalGap(ctx: AccessContext, openingId: string, clos
     );
 
   const sum = (pick: (r: GapRow) => Money | null, filter: (r: GapRow) => boolean = () => true) => {
-    const xs = rows.filter(filter).map(pick);
+    const xs = rows.filter((r) => !r.uncountedAtClose && filter(r)).map(pick);
     const valued = xs.filter((x): x is Money => x !== null);
     // Aucune ligne, ou aucune ligne valorisée : « Donnée manquante », jamais 0 (CLAUDE.md).
     return {
@@ -264,7 +289,14 @@ export async function theoreticalGap(ctx: AccessContext, openingId: string, clos
     "Pertes déclarées",
     "Ventes × fiches techniques",
   ];
-  const unvaluedWarn = (u: number) => (u ? [`${u} ligne(s) non valorisée(s) (coût inconnu) exclue(s) du total.`] : []);
+  const uncounted = rows.filter((r) => r.uncountedAtClose).length;
+  // Plus de la moitié des produits du début non recomptés : l'inventaire de fin est partiel, aucun total n'est fiable.
+  const closingIncomplete = isClosingIncomplete(uncounted, aLines.size);
+  const uncountedWarn = uncountedCloseWarning(uncounted, b.inv.countDate);
+  const unvaluedWarn = (u: number) => [
+    ...uncountedWarn,
+    ...(u ? [`${u} ligne(s) non valorisée(s) (coût inconnu) exclue(s) du total.`] : []),
+  ];
   const actualT = sum((r) => r.values.actual),
     lostT = sum((r) => r.values.lost);
   const theoT = sum(
@@ -290,7 +322,7 @@ export async function theoreticalGap(ctx: AccessContext, openingId: string, clos
     actual: eurFigure(
       "gap.actual",
       "Consommation réelle valorisée",
-      actualT.total,
+      closingIncomplete ? null : actualT.total,
       period,
       `Σ (stock initial + entrées − stock final) × coût unitaire (${label}, figé à l'inventaire final)`,
       sources,
@@ -301,7 +333,7 @@ export async function theoreticalGap(ctx: AccessContext, openingId: string, clos
     theoretical: eurFigure(
       "gap.theoretical",
       "Consommation théorique valorisée",
-      theoMissing ? null : theoT.total,
+      theoMissing || closingIncomplete ? null : theoT.total,
       period,
       "Σ ventes × fiches (produits couverts) × coût unitaire",
       sources,
@@ -312,7 +344,7 @@ export async function theoreticalGap(ctx: AccessContext, openingId: string, clos
     lost: eurFigure(
       "gap.lost",
       "Pertes déclarées valorisées",
-      lostT.total,
+      closingIncomplete ? null : lostT.total,
       period,
       "Σ pertes non annulées × coût unitaire",
       sources,
@@ -323,7 +355,7 @@ export async function theoreticalGap(ctx: AccessContext, openingId: string, clos
     unexplained: eurFigure(
       "gap.unexplained",
       "Écart inexpliqué",
-      unexMissing ? null : unexT.total,
+      unexMissing || closingIncomplete ? null : unexT.total,
       period,
       "Σ (réel − pertes − théorique) × coût unitaire, produits couverts par les fiches",
       sources,
@@ -372,6 +404,8 @@ export async function theoreticalGap(ctx: AccessContext, openingId: string, clos
     periodDays,
     rows,
     figures,
+    closingIncomplete,
+    uncountedAtClose: uncounted,
     rotation: { ...valueTurn, figure: rotationFigure },
     theoretical: t,
   };

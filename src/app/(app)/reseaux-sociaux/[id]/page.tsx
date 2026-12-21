@@ -152,7 +152,7 @@ export default async function PostPage({ params }: { params: Promise<{ id: strin
           {editable ? (
             <ActionForm action={updatePostAction} hidden={{ id: p.id }} submit="Enregistrer">
               <fieldset>
-                <legend className="mb-1.5 text-meta font-medium text-fg/90">Réseaux</legend>
+                <legend className="mb-1.5 text-meta font-medium text-fg">Réseaux</legend>
                 <div className="flex flex-wrap gap-4">
                   {SOCIAL_NETWORKS.map((n) => (
                     <label key={n.code} className="flex items-center gap-2 text-sm">

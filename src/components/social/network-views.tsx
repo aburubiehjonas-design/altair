@@ -435,7 +435,7 @@ export async function NetworkSchedule({ s, network, sp }: { s: Session; network:
           )}
           <Card>
             <fieldset className="mb-3">
-              <legend className="mb-1.5 text-meta font-medium text-fg/90">Réseaux</legend>
+              <legend className="mb-1.5 text-meta font-medium text-fg">Réseaux</legend>
               <div className="flex flex-wrap gap-4">
                 {SOCIAL_NETWORKS.map((n) => (
                   <label key={n.code} className="flex items-center gap-2 text-sm">
@@ -853,7 +853,7 @@ export async function FacebookPageView({ s, sp }: { s: Session; sp: SP }) {
                   <Input id="website" name="website" defaultValue={page.website ?? ""} placeholder="https://" />
                 </div>
                 <fieldset>
-                  <legend className="mb-1.5 text-meta font-medium text-fg/90">
+                  <legend className="mb-1.5 text-meta font-medium text-fg">
                     Horaires (ex. 12:00-14:30 19:00-22:30, vide = fermé)
                   </legend>
                   <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">

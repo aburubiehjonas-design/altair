@@ -3,7 +3,7 @@
 //  - rythme : 1 = plein service normal, 2 = rush ×2…
 //  - salariés actifs : nombre de téléphones « Mon espace » ouverts en même temps par restaurant (18 au plus)
 //  - vague : « vague » = tous les salariés ouvrent Mon planning dans la même minute (planning publié)
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { execSync } from "node:child_process";
 const [DUR = 120, SPEED = 1, STAFF = 6] = process.argv.slice(2, 5).map(Number);
 const WAVE = process.argv[5] === "vague";
@@ -11,8 +11,17 @@ const PORT = process.env.PORT ?? "3000";
 const HOST = `http://127.0.0.1:${PORT}`;
 const R = JSON.parse(readFileSync(new URL("./restaurants.json", import.meta.url)));
 const A = JSON.parse(readFileSync(new URL("./actions.json", import.meta.url)));
-const PHOTO = readFileSync("/tmp/kiosk.jpg").toString("base64"),
-  SIGN = readFileSync("/tmp/sign.png").toString("base64");
+// Photo de pointage et signature : /tmp/kiosk.jpg et /tmp/sign.png s'ils existent (poids réaliste), sinon de petites
+// images valides intégrées (le test ne s'arrête plus faute de fichier).
+const fileOr = (path, fallback) => (existsSync(path) ? readFileSync(path).toString("base64") : fallback);
+const PHOTO = fileOr(
+    "/tmp/kiosk.jpg",
+    "/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAoHBwgHBgoICAgLCgoLDhgQDg0NDh0VFhEYIx8lJCIfIiEmKzcvJik0KSEiMEExNDk7Pj4+JS5ESUM8SDc9Pjv/2wBDAQoLCw4NDhwQEBw7KCIoOzs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozv/wAARCAAIAAgDASIAAhEBAxEB/8QAHwAAAQUBAQEBAQEAAAAAAAAAAAECAwQFBgcICQoL/8QAtRAAAgEDAwIEAwUFBAQAAAF9AQIDAAQRBRIhMUEGE1FhByJxFDKBkaEII0KxwRVS0fAkM2JyggkKFhcYGRolJicoKSo0NTY3ODk6Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uHi4+Tl5ufo6erx8vP09fb3+Pn6/8QAHwEAAwEBAQEBAQEBAQAAAAAAAAECAwQFBgcICQoL/8QAtREAAgECBAQDBAcFBAQAAQJ3AAECAxEEBSExBhJBUQdhcRMiMoEIFEKRobHBCSMzUvAVYnLRChYkNOEl8RcYGRomJygpKjU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6goOEhYaHiImKkpOUlZaXmJmaoqOkpaanqKmqsrO0tba3uLm6wsPExcbHyMnK0tPU1dbX2Nna4uPk5ebn6Onq8vP09fb3+Pn6/9oADAMBAAIRAxEAPwDrKKKK4TqP/9k=",
+  ),
+  SIGN = fileOr(
+    "/tmp/sign.png",
+    "iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAYAAADED76LAAAAFUlEQVR4nGNkYGD4z4AHMOGTHD4KAAxTAQ8VzYiVAAAAAElFTkSuQmCC",
+  );
 const stats = new Map();
 const errs = new Map();
 const sizes = new Map();
@@ -160,16 +169,16 @@ async function chefAchats(r) {
       );
     await hit(
       "chef › suivi",
-      pick(["/achats/commandes", "/achats/receptions", "/achats/accueil", "/achats/commandes/du-jour"]),
+      pick(["/achats/commandes", "/achats/receptions", "/achats/commandes/du-jour"]),
       r.chefToken,
     );
     await think(20);
   }
 }
-// Directeur : accueil, finance, achats, RH, HACCP.
+// Directeur : accueil, finance, achats, RH, HACCP (21/12 : « /finance », « /stocks » et « /achats/accueil » retirés, ce
+// sont des redirections, comptées à tort comme erreurs).
 const DIR_PAGES = [
   "/",
-  "/finance",
   "/finance/mon-argent",
   "/finance/benefice",
   "/finance/factures",
@@ -182,7 +191,6 @@ const DIR_PAGES = [
   "/haccp/suivi",
   "/haccp/historique",
   "/equipe",
-  "/stocks",
 ].filter((p) => !(process.env.NOFIN && p.startsWith("/finance")));
 async function director(r) {
   await stagger(10);

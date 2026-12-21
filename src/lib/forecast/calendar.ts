@@ -170,10 +170,31 @@ export function easterSunday(year: number): string {
   return `${year}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
 }
 
-/** Les 11 jours fériés légaux de métropole (Code du travail, art. L3133-1). */
-export function publicHolidays(year: number): { date: string; label: string }[] {
+/** Départements d'Alsace-Moselle : deux jours fériés de plus (Code du travail, art. L3134-13). */
+const ALSACE_MOSELLE = new Set(["57", "67", "68"]);
+/** Département d'un code postal français (« 75 », « 2A »…) ; null si illisible. */
+export function departmentOf(postalCode: string | null | undefined): string | null {
+  const cp = (postalCode ?? "").replace(/\s/g, "");
+  if (!/^\d{5}$/.test(cp)) return null;
+  if (cp.startsWith("20")) return Number(cp) < 20200 ? "2A" : "2B";
+  return cp.startsWith("97") || cp.startsWith("98") ? cp.slice(0, 3) : cp.slice(0, 2);
+}
+
+/**
+ * Les 11 jours fériés légaux de métropole (Code du travail, art. L3133-1), plus le Vendredi saint et le 26 décembre en
+ * Alsace-Moselle (v0.764, art. L3134-13). Calcul recoupé le 21/12/2026 avec l'API officielle calendrier.api.gouv.fr
+ * (jours-feries/metropole et alsace-moselle, 2024 à 2031, test unitaire). Outre-mer : jours propres non gérés (K-760).
+ */
+export function publicHolidays(year: number, department?: string | null): { date: string; label: string }[] {
   const easter = easterSunday(year);
+  const alsace = department && ALSACE_MOSELLE.has(department);
   return [
+    ...(alsace
+      ? [
+          { date: plus(easter, -2), label: "Vendredi saint" },
+          { date: `${year}-12-26`, label: "Saint-Étienne" },
+        ]
+      : []),
     { date: `${year}-01-01`, label: "Jour de l'an" },
     { date: plus(easter, 1), label: "Lundi de Pâques" },
     { date: `${year}-05-01`, label: "Fête du Travail" },
@@ -239,17 +260,59 @@ export function notableDatesOn(date: string): string[] {
   return notableCache.get(y)!.get(date) ?? [];
 }
 
-const holidayCache = new Map<number, Map<string, string>>();
-export function publicHolidayOn(date: string): string | null {
+const holidayCache = new Map<string, Map<string, string>>();
+/** Jour férié d'une date ; `department` (« 67 »…) ajoute ceux d'Alsace-Moselle. */
+export function publicHolidayOn(date: string, department?: string | null): string | null {
   const y = Number(date.slice(0, 4));
-  if (!holidayCache.has(y)) holidayCache.set(y, new Map(publicHolidays(y).map((h) => [h.date, h.label])));
-  return holidayCache.get(y)!.get(date) ?? null;
+  const key = `${y}|${department && ALSACE_MOSELLE.has(department) ? "am" : ""}`;
+  if (!holidayCache.has(key))
+    holidayCache.set(key, new Map(publicHolidays(y, department).map((h) => [h.date, h.label])));
+  return holidayCache.get(key)!.get(date) ?? null;
 }
 
-/** Vacances scolaires d'une zone à une date : libellé, null si jour de classe, undefined si hors de la table (inconnu). */
+/**
+ * Vacances publiées par l'API officielle (v0.764), chargées depuis la base par le serveur (school_holiday_periods) :
+ * prennent le relais au-delà de la table intégrée, sans saisie. Une année scolaire n'est « connue » que si les quatre
+ * périodes de l'année (Toussaint, Noël, hiver, printemps) sont publiées pour la zone.
+ */
+export interface PublishedSchoolHoliday {
+  zone: SchoolZone;
+  label: string;
+  from: string;
+  to: string;
+  schoolYear: string;
+  endEstimated: boolean;
+}
+let published: readonly PublishedSchoolHoliday[] = [];
+let knownYears = new Set<string>();
+export function setPublishedSchoolHolidays(list: readonly PublishedSchoolHoliday[]): void {
+  published = list;
+  const need = ["Vacances de la Toussaint", "Vacances de Noël", "Vacances d'hiver", "Vacances de printemps"];
+  const by = new Map<string, Set<string>>();
+  for (const p of list) {
+    const k = `${p.zone}|${p.schoolYear}`;
+    if (!by.has(k)) by.set(k, new Set());
+    by.get(k)!.add(p.label);
+  }
+  knownYears = new Set([...by.entries()].filter(([, l]) => need.every((n) => l.has(n))).map(([k]) => k));
+}
+export function publishedSchoolHolidays(): readonly PublishedSchoolHoliday[] {
+  return published;
+}
+
+/** Année scolaire d'une date (« 2028-2029 » du 1er septembre 2028 au 31 août 2029). */
+const schoolYearOf = (date: string) => {
+  const y = Number(date.slice(0, 4));
+  return date.slice(5) >= "09-01" ? `${y}-${y + 1}` : `${y - 1}-${y}`;
+};
+
+/** Vacances scolaires d'une zone à une date : libellé, null si jour de classe, undefined si inconnu (zone ou année). */
 export function schoolHolidayOn(date: string, zone: SchoolZone): string | null | undefined {
-  if (date < SCHOOL_CALENDAR_RANGE.from || date > SCHOOL_CALENDAR_RANGE.to) return undefined;
-  return SCHOOL_HOLIDAYS.find((h) => h.zones.includes(zone) && date >= h.from && date <= h.to)?.label ?? null;
+  if (date >= SCHOOL_CALENDAR_RANGE.from && date <= SCHOOL_CALENDAR_RANGE.to)
+    return SCHOOL_HOLIDAYS.find((h) => h.zones.includes(zone) && date >= h.from && date <= h.to)?.label ?? null;
+  const p = published.find((h) => h.zone === zone && date >= h.from && date <= h.to);
+  if (p) return p.endEstimated ? `${p.label} (fin estimée)` : p.label;
+  return knownYears.has(`${zone}|${schoolYearOf(date)}`) ? null : undefined;
 }
 
 /** Événement saisi par l'organisation (salon, concert, travaux, match…) avec un effet attendu facultatif. */

@@ -51,7 +51,7 @@ import {
   type MonthGridRow,
 } from "@/lib/team/planning-month-pdf";
 import { fmtCents, monthDeductions } from "@/lib/services/team/payroll-deductions";
-import { publicHolidayOn } from "@/lib/forecast/calendar";
+import { departmentOf, publicHolidayOn } from "@/lib/forecast/calendar";
 import { writeAudit } from "@/lib/services/core/audit";
 import { clearNotices, employeeWeek, loadWeek, saveNotice, sendWeekNotice } from "@/lib/services/team/planning-notices";
 import { changedDays } from "@/lib/team/planning-notices";
@@ -2323,9 +2323,10 @@ export async function monthPlanningData(
   const last = `${month}-${String(dayCount).padStart(2, "0")}`;
   const days = Array.from({ length: dayCount }, (_, i) => addDays(first, i));
   const [est] = await dbx
-    .select({ name: schema.establishments.name })
+    .select({ name: schema.establishments.name, postalCode: schema.establishments.postalCode })
     .from(schema.establishments)
     .where(eq(schema.establishments.id, establishmentId));
+  const department = departmentOf(est?.postalCode);
   const shifts = await dbx
     .select()
     .from(schema.shifts)
@@ -2521,7 +2522,7 @@ export async function monthPlanningData(
       day: Number(d.slice(8)),
       weekday: "DLMMJVS"[new Date(`${d}T12:00:00Z`).getUTCDay()]!,
       weekend: [0, 6].includes(new Date(`${d}T12:00:00Z`).getUTCDay()),
-      holiday: publicHolidayOn(d),
+      holiday: publicHolidayOn(d, department),
     })),
     groups,
     totalHours: fmtHours(total),

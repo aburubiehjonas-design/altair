@@ -59,6 +59,11 @@
 .st-link:hover svg { transform: translateX(4px); }
 /* Site 100/100 : au doigt, chaque lien « st-link » offre une zone de 44 px de haut (rien ne change à la souris). */
 @media (pointer: coarse) { .st-link { min-height: 44px; } }
+/* Tour 3 (site 100/100) : au doigt, tout bouton du site (démonstration, petits boutons, onglets) fait au moins 44 px. */
+@media (pointer: coarse) {
+  .site :is(button, [role=tab], .st-btn-sm) { min-height: 44px; }
+  .site button:not([class*=px-]) { min-width: 44px; }
+}
 
 /* Carte à reflet qui suit la souris (variables posées par SiteMotion) */
 .st-spot { position: relative; overflow: hidden; }

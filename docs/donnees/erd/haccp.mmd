@@ -1,4 +1,14 @@
 erDiagram
+  alimconfiance_inspections {
+    text inspection_number PK
+    text siret
+    date inspected_on
+    smallint level
+    text level_label
+    text published_name
+    text published_address
+    timestamptz fetched_at
+  }
   allergen_pages {
     uuid id PK
     uuid organization_id FK
@@ -457,27 +467,6 @@ erDiagram
     text cancel_reason
     timestamptz created_at
     text result_correction_reason
-  }
-  logbook_entries {
-    uuid id PK
-    uuid organization_id FK
-    uuid establishment_id FK
-    text category
-    text team
-    text body
-    boolean important
-    bytea photo
-    text photo_mime
-    uuid author_id FK
-    timestamptz created_at
-    timestamptz done_at
-    uuid done_by FK
-    text done_note
-  }
-  logbook_reads {
-    uuid entry_id FK
-    uuid user_id FK
-    timestamptz read_at
   }
   maintenance_interventions {
     uuid id PK
@@ -1015,7 +1004,6 @@ erDiagram
   establishments ||--o{ lab_contracts : "establishment_id"
   establishments ||--o{ lab_documents : "establishment_id"
   establishments ||--o{ lab_visits : "establishment_id"
-  establishments ||--o{ logbook_entries : "establishment_id"
   establishments ||--o{ maintenance_interventions : "establishment_id"
   establishments ||--o{ maintenance_invoices : "establishment_id"
   establishments ||--o{ maintenance_issues : "establishment_id"
@@ -1041,7 +1029,6 @@ erDiagram
   lab_contracts ||--o{ lab_documents : "contract_id"
   lab_contracts ||--o{ lab_visits : "contract_id"
   lab_visits ||--o{ lab_documents : "visit_id"
-  logbook_entries ||--o{ logbook_reads : "entry_id"
   maintenance_issues ||--o{ maintenance_interventions : "issue_id"
   maintenance_issues ||--o{ maintenance_invoices : "issue_id"
   maintenance_issues ||--o{ maintenance_quotes : "issue_id"
@@ -1076,7 +1063,6 @@ erDiagram
   organizations ||--o{ lab_contracts : "organization_id"
   organizations ||--o{ lab_documents : "organization_id"
   organizations ||--o{ lab_visits : "organization_id"
-  organizations ||--o{ logbook_entries : "organization_id"
   organizations ||--o{ maintenance_interventions : "organization_id"
   organizations ||--o{ maintenance_invoices : "organization_id"
   organizations ||--o{ maintenance_issues : "organization_id"
@@ -1159,9 +1145,6 @@ erDiagram
   users ||--o{ lab_documents : "removed_by"
   users ||--o{ lab_visits : "cancelled_by"
   users ||--o{ lab_visits : "recorded_by"
-  users ||--o{ logbook_entries : "author_id"
-  users ||--o{ logbook_entries : "done_by"
-  users ||--o{ logbook_reads : "user_id"
   users ||--o{ maintenance_interventions : "cancelled_by"
   users ||--o{ maintenance_interventions : "recorded_by"
   users ||--o{ maintenance_invoices : "cancelled_by"

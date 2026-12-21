@@ -1218,20 +1218,21 @@ export const CONNECTORS: readonly ConnectorDef[] = [
   {
     provider: "insee_bdm_public",
     family: "autres",
-    name: "Hôtels à Paris (INSEE)",
+    name: "INSEE : hôtels à Paris, SMIC et minimum garanti",
     category: "Données publiques",
     priority: 3,
     phase: 2,
     officialApi:
-      "Service web SDMX de la BDM : https://api.insee.fr/series/BDM/V1/data/SERIES_BDM/{idbank}, accès ouvert, 30 appels par minute et par IP.",
+      "Service web SDMX de la BDM : https://api.insee.fr/series/BDM/V1/data/SERIES_BDM/{idbank}, accès ouvert sans clé, 30 appels par minute et par IP, Licence Ouverte 2.0 (mentions légales INSEE). Séries 010599005 (occupation des hôtels à Paris), 000822484 (SMIC brut horaire), 000822483 (minimum garanti).",
     verification: "documented_unverified",
     verificationNote:
-      "Fiche data.gouv.fr « API Séries chronologiques » lue le 01/12/2026 (accès ouvert, limite) ; série « Taux d'occupation dans l'hôtellerie - Paris » (idbank 010599005) relevée sur le plan du site INSEE le même jour, fréquence mensuelle non confirmée. Page de documentation INSEE inaccessible depuis le conteneur, aucun appel réel. Lecture automatique une fois par jour depuis la production (v0.143).",
+      "Appel réel le 21/12/2026 depuis un navigateur (le conteneur de développement est bloqué par le proxy) : 010599005 = 87,1 % en octobre 2026 (mise à jour du 11/12/2026, environ deux mois de décalage) ; 000822484 = 12,51 € depuis décembre 2026 ; 000822483 = 4,39 € depuis décembre 2026, identiques aux taux d'ALTAIR. Lecture automatique une fois par jour depuis la production (v0.143, plus mise en pause depuis la v0.764) ; un écart SMIC ou minimum garanti remonte à la supervision. Premier passage en production à surveiller.",
     source:
-      "data.gouv.fr/dataservices/api-series-chronologiques et insee.fr/fr/plan-du-site/famille-bdm/113990189 (lus le 01/12/2026) ; aucun appel réel",
-    checkedOn: "2026-12-01",
+      "api.insee.fr/series/BDM (appels réels du 21/12/2026) et mentions légales d'insee.fr (Licence Ouverte 2.0), lues le 21/12/2026",
+    checkedOn: "2026-12-21",
     auth: "Aucune (accès ouvert)",
-    dataScope: "Lecture : taux d'occupation mensuel des hôtels à Paris.",
+    dataScope:
+      "Lecture : taux d'occupation mensuel des hôtels à Paris (pied du planning), SMIC horaire brut et minimum garanti (recoupement des taux légaux).",
     fallback: null,
     fallbackHref: null,
     docsUrl: "https://www.insee.fr/fr/information/2862759",
@@ -1265,18 +1266,80 @@ export const CONNECTORS: readonly ConnectorDef[] = [
     priority: 3,
     phase: 5,
     officialApi:
-      "Jeu de données « Calendrier scolaire » du ministère de l'Éducation nationale (data.education.gouv.fr, fr-en-calendrier-scolaire, API Opendatasoft, sans clé) ; jours fériés : Code du travail L3133-1 (calculés, aucune API).",
+      "Jeu de données « Calendrier scolaire » du ministère de l'Éducation nationale (data.education.gouv.fr, fr-en-calendrier-scolaire, API Opendatasoft Explore v2.1, sans clé, Licence Ouverte 2.0) ; jours fériés : Code du travail L3133-1 et L3134-13 (Alsace-Moselle), recoupés avec calendrier.api.gouv.fr.",
     verification: "documented_unverified",
     verificationNote:
-      "Aucun appel : data.education.gouv.fr et calendrier.api.gouv.fr refusés par le proxy du conteneur de développement le 01/12/2026. Le 07/12/2026, data.education.gouv.fr toujours injoignable depuis le conteneur (connexion refusée). Les périodes 2024-2025 à 2027-2028 (arrêté du 21/07/2026, JO du 23/07/2026) des zones A, B, C sont recopiées dans ALTAIR (src/lib/forecast/calendar.ts) d'après les arrêtés publiés ; à recouper avec education.gouv.fr avant chaque rentrée (K-289). Jours fériés calculés (Pâques par l'algorithme de Meeus), sans source externe.",
-    source: "Arrêtés du calendrier scolaire (education.gouv.fr), recopiés le 01/12/2026 ; aucun appel réel",
-    checkedOn: "2026-12-07",
+      "Appels réels le 21/12/2026 depuis un navigateur : années 2025-2026 à 2027-2028 complètes pour A, B, C ; 2028-2029 partielle. Conventions relevées : fin = jour de reprise, pont de l'Ascension = le jeudi, été publié par sa seule date de début (fin estimée au 31 août et signalée). La conversion redonne exactement la table intégrée 2026-2028 (test). Jours fériés de calendrier.api.gouv.fr identiques au calcul d'ALTAIR de 2024 à 2031, Alsace-Moselle comprise (Vendredi saint, 26 décembre). Lecture automatique une fois par semaine depuis la production (v0.764) ; la table intégrée reste pour les années déjà recopiées.",
+    source:
+      "data.education.gouv.fr/explore/dataset/fr-en-calendrier-scolaire et calendrier.api.gouv.fr/jours-feries (appels réels du 21/12/2026)",
+    checkedOn: "2026-12-21",
     auth: "Aucune (données publiques ouvertes)",
     dataScope:
-      "Lecture : périodes de vacances par zone, jours fériés de métropole (prévisions, planning proposé, en-tête du planning).",
+      "Lecture : périodes de vacances par zone, jours fériés de métropole et d'Alsace-Moselle (prévisions, planning proposé, en-tête du planning, paie).",
     fallback: "Événements saisis dans Prévisions (une période peut y être ajoutée ou corrigée)",
     fallbackHref: "/finance/previsions",
-    docsUrl: "https://www.education.gouv.fr/calendrier-scolaire-100148",
+    docsUrl: "https://data.education.gouv.fr/explore/dataset/fr-en-calendrier-scolaire/",
+  },
+  {
+    provider: "alimconfiance_public",
+    family: "autres",
+    name: "Contrôles sanitaires officiels (Alim'confiance)",
+    category: "Données publiques",
+    priority: 2,
+    phase: 5,
+    officialApi:
+      "Jeu de données « export_alimconfiance » du ministère de l'Agriculture (dgal.opendatasoft.com, API Opendatasoft Explore v2.1, sans clé, Licence Ouverte), filtré par SIRET.",
+    verification: "documented_unverified",
+    verificationNote:
+      "Appel réel le 21/12/2026 depuis un navigateur : 70 557 contrôles publiés sur 12 mois glissants (22/12/2025 au 18/12/2026), filtre siret exact, niveaux 1 Très satisfaisant, 2 Satisfaisant, 3 À améliorer, 4 À corriger de manière urgente. Lecture automatique une fois par semaine par SIRET depuis la production (v0.764), affichée dans HACCP › Contrôles officiels ; premier passage en production à surveiller.",
+    source: "dgal.opendatasoft.com/explore/dataset/export_alimconfiance (appel réel du 21/12/2026)",
+    checkedOn: "2026-12-21",
+    auth: "Aucune (données publiques ouvertes)",
+    dataScope: "Lecture : date et niveau d'hygiène des contrôles officiels publiés pour le SIRET de l'établissement.",
+    fallback: null,
+    fallbackHref: null,
+    docsUrl: "https://alim-confiance.gouv.fr/",
+  },
+  {
+    provider: "ciqual_public",
+    family: "autres",
+    name: "Valeurs nutritionnelles (table Ciqual de l'Anses)",
+    category: "Données publiques",
+    priority: 3,
+    phase: 5,
+    officialApi:
+      "Table de composition nutritionnelle Ciqual 2025 de l'Anses (fichier xlsx publié sur ciqual.anses.fr, sans clé, Licence Ouverte, mention obligatoire « Anses. 2025. Table de composition nutritionnelle des aliments Ciqual »).",
+    verification: "documented_unverified",
+    verificationNote:
+      "Fichier Table_Ciqual_2025_FR_2025_11_03.xlsx téléchargé le 21/12/2026 depuis un navigateur : 3 484 aliments, colonnes relevées (énergie UE 1169, protéines, glucides, sucres, lipides, AG saturés, fibres, sel ; « < x », « traces », « - »). Téléchargé une fois par version depuis la production (v0.764), rapproché automatiquement des produits du catalogue ; le restaurant peut choisir un autre aliment (Fiches techniques).",
+    source: "ciqual.anses.fr (fichier téléchargé le 21/12/2026)",
+    checkedOn: "2026-12-21",
+    auth: "Aucune (données publiques ouvertes)",
+    dataScope:
+      "Lecture : valeurs nutritionnelles pour 100 g des aliments génériques (calcul par portion des fiches techniques).",
+    fallback: "Choix de l'aliment Ciqual à la main sur la fiche technique",
+    fallbackHref: "/menus",
+    docsUrl: "https://ciqual.anses.fr/",
+  },
+  {
+    provider: "que_faire_a_paris_public",
+    family: "autres",
+    name: "Événements à proximité (Que faire à Paris ?)",
+    category: "Données publiques",
+    priority: 3,
+    phase: 5,
+    officialApi:
+      "Jeu de données « Que faire à Paris ? » de la Ville de Paris (opendata.paris.fr, API Opendatasoft Explore v2.1, sans clé, licence ODbL), filtre within_distance sur 1 km.",
+    verification: "documented_unverified",
+    verificationNote:
+      "Appel réel le 21/12/2026 depuis un navigateur : 2 114 événements, filtre géographique accepté. Heures ambiguës : seul le jour est affiché. Paris seulement ; OpenAgenda (France entière) demande une clé, non branché (K-761). Lecture automatique toutes les 12 h depuis la production (v0.764).",
+    source: "opendata.paris.fr/explore/dataset/que-faire-a-paris- (appel réel du 21/12/2026)",
+    checkedOn: "2026-12-21",
+    auth: "Aucune (données publiques ouvertes)",
+    dataScope: "Lecture : événements ponctuels à moins de 1 km de l'établissement, sur 3 semaines (planning).",
+    fallback: null,
+    fallbackHref: null,
+    docsUrl: "https://opendata.paris.fr/explore/dataset/que-faire-a-paris-/",
   },
 ];
 

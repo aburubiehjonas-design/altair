@@ -25,9 +25,9 @@ function scene(w: number, h: number, seed: number) {
   const img = g.getImageData(0, 0, w, h);
   for (let i = 0; i < img.data.length; i += 4) {
     const n = (r() - 0.5) * 28;
-    img.data[i] += n;
-    img.data[i + 1] += n;
-    img.data[i + 2] += n;
+    img.data[i] = img.data[i]! + n;
+    img.data[i + 1] = img.data[i + 1]! + n;
+    img.data[i + 2] = img.data[i + 2]! + n;
   }
   g.putImageData(img, 0, 0);
   return c;

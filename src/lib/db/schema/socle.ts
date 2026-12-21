@@ -1041,6 +1041,14 @@ export const platformSettings = pgTable(
     /** Clés VAPID des notifications push (créées par ALTAIR au premier besoin ; clé privée chiffrée AES-256-GCM). */
     vapidPublicKey: text("vapid_public_key"),
     vapidPrivateEnc: text("vapid_private_enc"),
+    /**
+     * « Faire connaître ALTAIR » (21/12/2026) : adresses des comptes d'ALTAIR sur les réseaux (affichées en bas du site
+     * et annoncées à Google), actions de communication cochées par le porteur.
+     */
+    promotion: jsonb("promotion").$type<{
+      socials?: Partial<Record<"tiktok" | "instagram" | "facebook" | "linkedin" | "youtube", string>>;
+      done?: Record<string, string>;
+    }>(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
     updatedBy: uuid("updated_by").references(() => users.id, { onDelete: "set null" }),
   },

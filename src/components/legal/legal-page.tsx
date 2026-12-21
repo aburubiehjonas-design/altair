@@ -22,7 +22,7 @@ export async function LegalPage({ title, children }: { title: string; children: 
       <p className="mb-6 text-xs text-muted" data-legal-version>
         Version du {LEGAL_VERSION_LABEL}
       </p>
-      <div className="space-y-6 text-sm leading-relaxed text-fg [&_h2]:mb-2 [&_h2]:text-base [&_h2]:font-semibold [&_li]:ml-5 [&_li]:list-disc [&_p]:text-fg/90">
+      <div className="space-y-6 text-sm leading-relaxed text-fg [&_h2]:mb-2 [&_h2]:text-base [&_h2]:font-semibold [&_li]:ml-5 [&_li]:list-disc [&_p]:text-fg">
         {children}
       </div>
       <p className="mt-10 flex flex-wrap gap-4 border-t border-border pt-4 text-xs text-muted">
