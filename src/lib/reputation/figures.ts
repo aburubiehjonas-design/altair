@@ -32,7 +32,7 @@ export function reviewFigures(stats: Stats, today: string, isDemo: boolean) {
   const p90 = { from: addDays(today, -89), to: today };
   const replied = stats.count - stats.unanswered;
   return {
-    average: averageFigure("reviews.average", "Note moyenne (sur 5)", stats.average, {
+    average: averageFigure("reviews.average", "Note moyenne, tous sites (sur 5)", stats.average, {
       ...all,
       formula: "Somme des notes ÷ nombre d'avis, toutes plateformes",
     }),

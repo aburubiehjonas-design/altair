@@ -21,7 +21,7 @@ const fr = (v: string) => v.replace(".", ",");
 
 /**
  * Courbe de la note moyenne mois par mois (SVG rendu serveur, axe fixe de 1 à 5). Un mois sans avis coupe le tracé et porte
- * « — » : jamais 0. Les nombres ne servent qu'au dessin ; un tableau accessible reprend les valeurs.
+ * « — » sous le nom du mois (hors de l'axe des notes) : jamais 0. Les nombres ne servent qu'au dessin ; un tableau accessible reprend les valeurs.
  */
 export function RatingChart({ points }: { points: { month: string; count: number; figure: Figure }[] }) {
   if (!points.length) return null;
@@ -50,7 +50,7 @@ export function RatingChart({ points }: { points: { month: string; count: number
   return (
     <figure className="max-sm:overflow-x-auto">
       <svg
-        viewBox={`0 0 ${W} ${H + 20}`}
+        viewBox={`0 0 ${W} ${H + 36}`}
         className="h-auto w-full overflow-visible pr-4 max-sm:min-w-[640px]"
         role="img"
         aria-label="Note moyenne mois par mois, sur 5"
@@ -75,7 +75,7 @@ export function RatingChart({ points }: { points: { month: string; count: number
         ))}
         {points.map((p, i) =>
           p.figure.value === null ? (
-            <text key={p.month} x={x(i)} y={y(3) + 4} textAnchor="middle" fontSize="12" fill="var(--text-muted)">
+            <text key={p.month} x={x(i)} y={H + 31} textAnchor="middle" fontSize="12" fill="var(--text-muted)">
               <title>{title(p)}</title>—
             </text>
           ) : (

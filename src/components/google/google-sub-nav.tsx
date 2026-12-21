@@ -1,28 +1,28 @@
 import { SubNav } from "@/components/shell/sub-nav";
+import { RegisterSubPages } from "@/components/shell/sub-pages";
+import { GoogleSubGroups } from "./google-sub-groups";
+import { AVIS_PAGES, GOOGLE_PAGES, REFERENCEMENT_PAGES } from "./google-pages";
 
 /**
  * Sous-menu « Google » du module Marketing (v0.280). Simplifié en v0.569 (demande du porteur, 18/12/2026) : « Mes notes
  * partout » et « Visible partout » retirés, l'analyse des notes rejoint « Avis », les réponses aux avis et la connexion
- * Google passent dans Réglages (Modules, Connexions). v0.608 (demande du porteur du 19/12/2026, « je n'ai plus la partie où
- * je pouvais mettre mes réponses avis et mettre automatique ») : onglet « Réponses automatiques » vers cette page de Réglages.
- * v0.697 : onglet « Présence » (infos exactes sur Google, Facebook et les autres sites, alertes, copie entre établissements).
- * v0.677 : onglet « Mots-clés » (plan de mots-clés local, suivi des recherches Google, score SEO local).
+ * Google passent dans Réglages (Modules, Connexions). v0.608 : onglet « Réponses automatiques ». v0.677 : « Mots-clés ».
+ * v0.697 : « Présence ».
+ *
+ * Audit Marketing du 21/12/2026 (MKA-05) : 9 entrées à plat devenaient illisibles. La colonne montre 5 entrées ; « Avis »
+ * ouvre Réponses automatiques et Lien et QR code, « Référencement » ouvre Mots-clés et Présence (second niveau). Au
+ * téléphone, le bouton « Page ▾ » garde la liste complète. Aucune page n'est retirée.
  */
 export function GoogleSubNav() {
   return (
-    <SubNav
-      label="Sections Google"
-      items={[
-        { href: "/reputation/fiche", label: "Ma fiche" },
-        { href: "/reputation", label: "Avis", exact: true },
-        { href: "/reputation/reponses", label: "Réponses automatiques" },
-        { href: "/reputation/lien", label: "Lien et QR code" },
-        { href: "/reputation/actualites", label: "Actualités Google" },
-        { href: "/reputation/photos", label: "Mes photos" },
-        { href: "/referencement", label: "Référencement", exact: true },
-        { href: "/referencement/mots-cles", label: "Mots-clés" },
-        { href: "/referencement/presence", label: "Présence" },
-      ]}
-    />
+    <>
+      <SubNav
+        label="Sections Google"
+        items={[GOOGLE_PAGES[0]!, ...AVIS_PAGES, ...GOOGLE_PAGES.slice(2, 4), ...REFERENCEMENT_PAGES]}
+        register={false}
+      />
+      <RegisterSubPages label="Sections Google" items={GOOGLE_PAGES} />
+      <GoogleSubGroups />
+    </>
   );
 }
