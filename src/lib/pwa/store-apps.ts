@@ -11,6 +11,7 @@
  * Liste unique : `store-apps.json`, lue aussi par le générateur des applications natives. Règles pures, sans base.
  */
 import data from "./store-apps.json";
+import type { Permission } from "@/lib/auth/permissions";
 
 export interface StoreAppDef {
   code: string;
@@ -127,4 +128,21 @@ export function storeAppPairingMode(
     default:
       return null;
   }
+}
+
+/**
+ * Applications des stores qu'un compte peut vraiment utiliser (AP2-07/AP2-09, audit applis v0.705, v0.741) : sert à dire
+ * « La vôtre : ALTAIR - X » quand on ouvre une application qui ne fait pas partie de son accès, au lieu d'un « Accès
+ * refusé » avec le nom d'un droit. PLANNING compte seulement pour un responsable (voir l'équipe) ou pour un salarié dont le
+ * compte est relié à sa fiche. Règle pure : `can` répond pour un droit, `employee` dit si une fiche salarié est reliée.
+ */
+export function storeAppsForAccess(can: (permission: Permission) => boolean, employee: boolean): StoreAppDef[] {
+  const allowed: Record<string, boolean> = {
+    haccp: can("haccp.view"),
+    planning: can("team.view") || (employee && can("self.view")),
+    pointeuse: can("clock.view") || can("clock.kiosk"),
+    commande: can("purchases.view"),
+    marketing: can("marketing.view"),
+  };
+  return STORE_APPS.filter((a) => allowed[a.code]);
 }
