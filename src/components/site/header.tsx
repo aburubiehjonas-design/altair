@@ -37,6 +37,10 @@ export function SiteHeader({
   const [drawer, setDrawer] = useState(false);
   const [scrolled, setScrolled] = useState(false);
   const closeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // Menu trop large pour la place restante (texte agrandi, page traduite, autre police) : le bouton ☰ prend le relais,
+  // au lieu de laisser les liens passer sous « Connexion ».
+  const navRef = useRef<HTMLElement>(null);
+  const [cramped, setCramped] = useState(false);
 
   // Changement de page : menus refermés.
   if (useChanged(pathname)) {
@@ -58,6 +62,21 @@ export function SiteHeader({
       window.removeEventListener("keydown", onKey);
       window.removeEventListener("scroll", onScroll);
     };
+  }, []);
+  useEffect(() => {
+    const nav = navRef.current;
+    if (!nav) return;
+    const measure = () => {
+      // Largeur nulle : barre masquée par la taille d'écran, le bouton ☰ est déjà là.
+      if (nav.clientWidth === 0) return;
+      const tooWide = nav.scrollWidth > nav.clientWidth + 1;
+      setCramped(tooWide);
+      if (tooWide) setOpen(null);
+    };
+    const observer = new ResizeObserver(measure);
+    observer.observe(nav);
+    for (const item of nav.children) observer.observe(item);
+    return () => observer.disconnect();
   }, []);
   useEffect(() => {
     document.body.style.overflow = drawer ? "hidden" : "";
@@ -87,9 +106,11 @@ export function SiteHeader({
         <Link href={SITE_HOME} aria-label="ALTAIR, accueil du site" className="shrink-0">
           <AltairWordmark />
         </Link>
+        {/* La barre reste mesurable quand elle est trop large : masquée (`invisible`), jamais retirée. */}
         <nav
+          ref={navRef}
           aria-label="Navigation principale"
-          className="ml-2 hidden min-w-0 items-center gap-0 whitespace-nowrap xl:flex"
+          className={`ml-2 hidden min-w-0 flex-1 items-center gap-0 overflow-x-clip whitespace-nowrap xl:flex ${cramped ? "invisible" : ""}`}
         >
           {MENUS.map((m) => (
             <button
@@ -100,7 +121,7 @@ export function SiteHeader({
               onMouseEnter={() => hoverOpen(m.id)}
               onFocus={() => hoverOpen(m.id)}
               onClick={() => setOpen(open === m.id ? null : m.id)}
-              className={`inline-flex h-10 items-center gap-1 rounded-full px-2.5 text-sm font-medium transition-colors ${open === m.id ? "bg-white/10 text-white" : "text-white/80 hover:bg-white/8 hover:text-white"}`}
+              className={`inline-flex h-10 shrink-0 items-center gap-1 rounded-full px-2.5 text-sm font-medium transition-colors ${open === m.id ? "bg-white/10 text-white" : "text-white/80 hover:bg-white/8 hover:text-white"}`}
             >
               {m.label}
               <ChevronDown
@@ -117,7 +138,7 @@ export function SiteHeader({
               href={p.href}
               onMouseEnter={hoverClose}
               aria-current={pathname === p.href ? "page" : undefined}
-              className="inline-flex h-10 items-center rounded-full px-2.5 text-sm font-medium text-white/80 transition-colors hover:bg-white/8 hover:text-white aria-[current=page]:text-white"
+              className="inline-flex h-10 shrink-0 items-center rounded-full px-2.5 text-sm font-medium text-white/80 transition-colors hover:bg-white/8 hover:text-white aria-[current=page]:text-white"
             >
               {p.label}
             </Link>
@@ -142,7 +163,7 @@ export function SiteHeader({
             aria-label={drawer ? "Fermer le menu" : "Ouvrir le menu"}
             aria-expanded={drawer}
             onClick={() => setDrawer(!drawer)}
-            className="grid h-10 w-10 place-items-center rounded-full text-white hover:bg-white/10 xl:hidden"
+            className={`grid h-10 w-10 place-items-center rounded-full text-white hover:bg-white/10 ${cramped ? "" : "xl:hidden"}`}
           >
             {drawer ? <X className="h-5 w-5" aria-hidden /> : <Menu className="h-5 w-5" aria-hidden />}
           </button>
@@ -221,7 +242,9 @@ export function SiteHeader({
 
       {/* Tiroir (téléphone, tablette) */}
       {drawer && (
-        <div className="st-menu-in fixed inset-x-0 bottom-0 top-16 overflow-y-auto overscroll-contain bg-night-2 xl:hidden">
+        <div
+          className={`st-menu-in fixed inset-x-0 bottom-0 top-16 overflow-y-auto overscroll-contain bg-night-2 ${cramped ? "" : "xl:hidden"}`}
+        >
           <nav aria-label="Menu" className="st-wrap flex flex-col gap-7 py-7">
             <DrawerGroup
               title="Écosystème"
