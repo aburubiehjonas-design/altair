@@ -39,7 +39,8 @@ export function CardTitle({ children, hint, action }: { children: ReactNode; hin
   return (
     <header className="mb-3 flex items-start justify-between gap-3">
       <div className="min-w-0">
-        <h2 className="text-body font-semibold leading-snug tracking-[-0.01em] text-fg">{children}</h2>
+        {/* Audit design D-03 (v0.752) : titre de carte à 17 px, au-dessus du texte courant (15 px) qu'il annonce. */}
+        <h2 className="text-lead font-semibold leading-snug tracking-[-0.01em] text-fg">{children}</h2>
         {hint && <p className="mt-1 text-meta leading-snug text-muted">{hint}</p>}
       </div>
       {action}

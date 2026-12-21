@@ -48,6 +48,26 @@ beforeAll(async () => {
   });
   await createLead(A.ctx, { establishmentId: est, title: "Séminaire équipe", contactName: "Paul Marinier" });
   await createCustomer(B.ctx, { lastName: "Marinier", firstName: "Secret" });
+  // Audit 100/100 C-12 : un congélateur de chaque organisation.
+  const coB = await createCompany(B.ctx, { legalName: "Autre SAS" });
+  const estB = (await createEstablishment(B.ctx, { companyId: coB.id, name: "Ailleurs" })).id;
+  await db.insert(schema.equipment).values([
+    {
+      organizationId: A.org.id,
+      establishmentId: est,
+      name: "Grand froid",
+      kind: "congelateur",
+      location: "Réserve",
+      createdBy: A.ctx.userId,
+    },
+    {
+      organizationId: B.org.id,
+      establishmentId: estB,
+      name: "Congélateur voisin",
+      kind: "congelateur",
+      createdBy: B.ctx.userId,
+    },
+  ]);
 });
 afterAll(async () => {
   await pool.end();
@@ -71,6 +91,18 @@ describe("recherche globale", () => {
       detail: "05/12/2026 à 20:00 · 4 couvert(s)",
     });
     expect(r.groups.find((g) => g.key === "clients")!.items.map((i) => i.title)).toEqual(["Lou Marinier"]);
+  });
+
+  it("C-12 : équipements HACCP par type sans accent, numéro de lot ; jamais l'autre organisation", async () => {
+    const r = await globalSearch(A.ctx, "congelateur", TODAY);
+    expect(r.groups.find((g) => g.key === "haccp")!.items.map((i) => [i.title, i.detail])).toEqual([
+      ["Grand froid", "Congélateur · Réserve · Le Phare"],
+    ]);
+    expect(r.groups.some((g) => g.key === "lots")).toBe(false);
+    expect((await globalSearch(A.ctx, "LOT-2412", TODAY)).groups.find((g) => g.key === "lots")!.items[0]!.href).toBe(
+      "/haccp/tracabilite/lot?q=LOT-2412",
+    );
+    expect((await globalSearch(B.ctx, "grand froid", TODAY)).groups.some((g) => g.key === "haccp")).toBe(false);
   });
 
   it("moins de 2 caractères : rien ; jokers SQL échappés", async () => {

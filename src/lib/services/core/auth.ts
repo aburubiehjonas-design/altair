@@ -3,6 +3,8 @@ import { storeAppFromUserAgent } from "@/lib/pwa/store-apps";
 import { createHash, randomBytes } from "node:crypto";
 import { and, eq, gt, inArray, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
+import { withoutTenant } from "@/lib/db/tenant";
+import { userColumns } from "@/lib/db/user-columns";
 import { writeAudit } from "@/lib/services/core/audit";
 import { blockedBySuspension } from "@/lib/services/platform/platform";
 import { mfaAvailableFor } from "@/lib/auth/permissions";
@@ -325,15 +327,18 @@ export async function login(email: string, password: string, meta: Meta, dbx: DB
   const normalized = email.trim().toLowerCase();
   const key = accountKey(normalized, meta.ip);
   // Identifiant : l'e-mail, ou le nom d'utilisateur choisi dans Mon compte (v0.303). Un nom d'utilisateur ne contient jamais « @ ».
-  const [user] = await dbx
-    .select()
-    .from(schema.users)
-    .where(
-      normalized.includes("@")
-        ? sql`lower(${schema.users.email}) = ${normalized}`
-        : sql`lower(${schema.users.username}) = ${normalized}`,
-    )
-    .limit(1);
+  // Empreinte du mot de passe : lisible seulement sous le rôle propriétaire (K-644), la connexion n'a pas d'organisation liée.
+  const [user] = await withoutTenant(() =>
+    dbx
+      .select()
+      .from(schema.users)
+      .where(
+        normalized.includes("@")
+          ? sql`lower(${schema.users.email}) = ${normalized}`
+          : sql`lower(${schema.users.username}) = ${normalized}`,
+      )
+      .limit(1),
+  );
   // Wi-Fi partagé du restaurant (AP-05, audit applis v0.571) : quand l'adresse IP est bloquée par les échecs d'autres
   // personnes, un appareil déjà utilisé par ce compte (témoin « appareil ») passe encore ; un inconnu reste bloqué.
   if (throttled && !(user && (await isKnownDevice(user.id, meta.deviceToken, dbx))))
@@ -459,7 +464,7 @@ export async function login(email: string, password: string, meta: Meta, dbx: DB
 
 export async function getSession(token: string, dbx: DB = defaultDb) {
   const [row] = await dbx
-    .select({ session: schema.sessions, user: schema.users })
+    .select({ session: schema.sessions, user: userColumns })
     .from(schema.sessions)
     .innerJoin(schema.users, eq(schema.users.id, schema.sessions.userId))
     .where(and(eq(schema.sessions.id, hashToken(token)), gt(schema.sessions.expiresAt, new Date())))
@@ -565,7 +570,7 @@ export async function insertUser(
         ? { emailVerificationPending: input.emailVerificationPending }
         : {}),
     })
-    .returning();
+    .returning(userColumns);
   return u!;
 }
 
