@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { searchKey, searchPages } from "@/lib/search/pages";
+import { nearWord, searchKey, searchPages } from "@/lib/search/pages";
 import type { NavCategory } from "@/lib/shell/categories";
 
 const cats = [
@@ -64,5 +64,27 @@ describe("Recherche des pages du menu (audit 100/100 C-12)", () => {
       ),
     ).toEqual(["/haccp/releves", "/haccp/equipements"]);
     expect(searchPages(cats, "x")).toBeNull();
+  });
+  it("tour 2 : une faute de frappe trouve quand même, après les résultats exacts", () => {
+    expect(nearWord("frgo", "frigo")).toBe(true);
+    expect(nearWord("planing", "planning")).toBe(true);
+    expect(nearWord("plannnning", "planning")).toBe(false);
+    expect(nearWord("ofri", "frigo")).toBe(false);
+    expect(searchPages(cats, "planing")?.items[0]?.href).toBe("/planning");
+    expect(searchPages(cats, "chrages")?.items[0]?.href).toBe("/finance/charges-fixes");
+  });
+  it("tour 2 : onglets RH avec le droit de leur page (bulletins : données sensibles)", () => {
+    const rh = [
+      {
+        code: "rh",
+        label: "RH & Planning",
+        icon: "x",
+        href: "/rh",
+        entries: [{ href: "/rh", label: "RH", icon: "x", also: [] }],
+      },
+    ] as unknown as NavCategory[];
+    expect(searchPages(rh, "bulletin", (p) => p === "team.view")).toBeNull();
+    expect(searchPages(rh, "fiche de paie", (p) => p === "team.sensitive")?.items[0]?.href).toBe("/rh/bulletins");
+    expect(searchPages(rh, "navigo", (p) => p === "team.view")?.items[0]?.href).toBe("/rh/transports");
   });
 });
