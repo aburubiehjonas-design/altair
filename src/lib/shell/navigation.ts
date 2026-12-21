@@ -255,6 +255,9 @@ export function landingFor(
   const open = (href: string) => !opts.view || !pathHidden(href, opts.view);
   if (can("dashboard.view")) return "/";
   if (isPlanningOnly(ctx)) return "/mon-planning";
+  // Audit rôles RO-02 (21/12) : le rôle complet « Achats » arrivait sur un « Mon espace » vide (aucune fiche salarié) alors
+  // que son métier est le module Achats : il arrive sur l'accueil Achats.
+  if (ctx.role === "purchasing" && can("purchases.view") && open("/achats/accueil")) return "/achats/accueil";
   // Audit UX v0.625 (A1) : un compte qui gère l'équipe sans tableau de bord (rôle « RH et planning ») arrive sur Équipe,
   // jamais sur un espace salarié vide quand il n'a pas de fiche à son nom.
   if (can("self.view") && !can("team.view") && open("/moi")) return "/moi";
