@@ -306,7 +306,7 @@ export const CONSEILS: Conseil[] = [
     h1: "Durée du travail en restauration : les règles HCR.",
     lead: "Faire un planning de restaurant, c'est d'abord respecter les maximums et les repos de la convention collective des hôtels, cafés, restaurants. Voici les repères essentiels.",
     altair:
-      "Le planning d'ALTAIR compte les heures de chaque salarié pendant que vous le faites et vous alerte quand une journée ou une semaine dépasse les règles.",
+      "Le planning d'ALTAIR compte les heures de chaque salarié pendant que vous le faites et signale les journées trop longues et les repos trop courts. Il informe, il ne bloque pas.",
     sections: [
       {
         h2: "Durée maximale par jour",
@@ -423,7 +423,7 @@ export const CONSEILS: Conseil[] = [
     h1: "Le coût matière d'un plat, calculé pas à pas.",
     lead: "Savoir ce que coûte vraiment chaque assiette, c'est la base pour fixer un prix de vente juste. Voici la formule, le coefficient et un exemple complet.",
     altair:
-      "Les fiches techniques d'ALTAIR calculent le coût de chaque portion avec les prix de vos fournisseurs, et le mettent à jour quand un prix change.",
+      "Les fiches techniques d'ALTAIR calculent le coût de chaque portion à partir des prix de vos produits, avec les allergènes et la photo du dressage.",
     sections: [
       {
         h2: "Les deux formules",

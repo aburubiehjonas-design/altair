@@ -77,7 +77,11 @@ export default async function ConseilPage({ params }: Props) {
 
       <article className="st-wrap py-20 sm:py-28">
         <div className="mx-auto max-w-3xl space-y-14">
-          <p className="text-sm text-muted">
+          <Link href={CONSEILS_HOME} className="st-link text-sm font-semibold">
+            <ArrowRight className="h-4 w-4 rotate-180" aria-hidden />
+            Tous les conseils pratiques
+          </Link>
+          <p className="!mt-4 text-sm text-muted">
             Sources relues le {dayFr(c.checkedOn)}. Ces repères informent : ils ne remplacent ni les textes officiels ni
             l&apos;avis d&apos;un professionnel.
           </p>

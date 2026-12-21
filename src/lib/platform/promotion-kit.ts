@@ -7,8 +7,8 @@
  * les textes ni dans les mots-clés (porteur, 18/12) ; « Ouvert à tous, sans paiement » autorisé partout (porteur, carte du 21/12), jamais de promesse pour toujours (CGU) ; aucun avis, aucune note,
  * aucun nombre de membres inventé. Les limites de longueur des plateformes sont vérifiées par un test.
  */
-import { CONSEILS, conseilPath } from "@/lib/site/conseils";
-import { GUIDES, guidePath } from "@/lib/site/guides";
+import { conseilPath } from "@/lib/site/conseils";
+import { guidePath } from "@/lib/site/guides";
 
 export const SITE = "https://altair.paris";
 
@@ -259,7 +259,7 @@ export const POSTS: Post[] = [
     week: 1,
     day: "Vendredi",
     networks: ["tiktok", "instagram"],
-    format: "Vidéo face caméra 30 s : l'histoire d'ALTAIR",
+    format: "Vidéo face caméra 30 s, filmée par toi : l'histoire d'ALTAIR",
     hook: "J'en avais marre de payer cinq logiciels pour faire tourner mon resto.",
     caption:
       "Alors j'ai imaginé ALTAIR : l'hygiène, l'équipe et les achats au même endroit. Une idée de restaurateur, depuis 2021. Aujourd'hui, chaque restaurant de France peut devenir membre, sans paiement.",
@@ -271,9 +271,9 @@ export const POSTS: Post[] = [
     day: "Lundi",
     networks: ["tiktok", "instagram", "facebook"],
     format: "Vidéo 25 s : le planning de la semaine fait en direct, en accéléré",
-    hook: "Le planning de ta brasserie en 4 minutes. Chrono.",
+    hook: "Le planning de ta brasserie, fini avant le service.",
     caption:
-      "Glisser-déposer, heures comptées toutes seules, alerte quand une journée dépasse les règles HCR, et chaque salarié reçoit son planning sur son téléphone.",
+      "Glisser-déposer, heures comptées toutes seules, repères HCR signalés (durée du jour, repos), et chaque salarié reçoit son planning sur son téléphone.",
     hashtags: "#planning #brasserie #restaurant #managerrestaurant #hcr",
     link: `${SITE}${guidePath("planning-restaurant")}`,
   },
@@ -293,7 +293,7 @@ export const POSTS: Post[] = [
     day: "Vendredi",
     networks: ["tiktok", "instagram"],
     format: "Vidéo 15 s : pointage sur tablette, photo + signature",
-    hook: "Pointer en 3 secondes. Sans badge. Sans code.",
+    hook: "Pointer en un geste. Sans badge. Sans code.",
     caption:
       "La pointeuse d'ALTAIR tient sur une tablette à l'entrée : une photo, une signature, et les heures arrivent dans le planning et dans l'export du comptable.",
     hashtags: "#pointeuse #restaurant #equipe #fastfood #snack",
@@ -435,10 +435,10 @@ export const CAMPAIGNS: Campaign[] = [
           { text: "logiciel planning hcr", match: "Phrase" },
         ],
         headlines: [
-          "Le planning en 4 minutes",
+          "Planning glisser-déposer",
           "Planning de restaurant",
           "Heures comptées toutes seules",
-          "Alerte règles HCR",
+          "Repères HCR signalés",
           "Planning sur le téléphone",
           "ALTAIR pour votre équipe",
           "Créé par un restaurateur",
@@ -461,7 +461,7 @@ export const CAMPAIGNS: Campaign[] = [
         headlines: [
           "Pointeuse sur tablette",
           "Photo et signature",
-          "Pointer en 3 secondes",
+          "Pointage en un geste",
           "Heures reliées au planning",
           "ALTAIR, pointeuse resto",
           "Créé par un restaurateur",
@@ -512,15 +512,15 @@ export const CAMPAIGNS: Campaign[] = [
         ],
         headlines: [
           "Fiches techniques en ligne",
-          "Coût matière automatique",
-          "Prix suivis à la facture",
+          "Coût matière calculé",
+          "Coût par portion",
           "Le vrai coût de l'assiette",
           "ALTAIR pour vos recettes",
           "Créé par un restaurateur",
           "Ouvert à tous, sans paiement",
         ],
         descriptions: [
-          "Le coût de chaque portion suit les prix de vos fournisseurs, sans recalcul à la main.",
+          "Le coût de chaque portion est calculé à partir des prix de vos produits, sans calculette.",
           ...COMMON_DESCRIPTIONS,
         ],
       },
