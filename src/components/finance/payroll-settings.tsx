@@ -63,7 +63,7 @@ export function PayrollSettings({
       </div>
 
       {canBonus && (
-        <PhoneFold label="Primes de la période" className="max-sm:mt-6">
+        <PhoneFold label="Voir et saisir les primes" className="max-sm:mt-6">
           <Card className="mt-6" data-section="payroll-bonuses">
             <CardTitle hint="Saisie de secours tant que la paie n'est pas importée : chaque prime s'ajoute au prévu et au réel de son jour, chargée avec le coefficient en vigueur. Les repas pris sur place sont valorisés tout seuls (repas validés au planning × valeur du repas des paramètres).">
               Primes de la période
@@ -261,7 +261,7 @@ export function PayrollSettings({
       </Card>
 
       {canEdit ? (
-        <PhoneFold label="Nouvelle version des paramètres" className="max-sm:mt-6">
+        <PhoneFold label="Changer les paramètres de paie" className="max-sm:mt-6">
           <Card className="mt-6" data-section="payroll-form">
             <CardTitle hint="Taux fourni par votre expert-comptable ou votre cabinet de paie. ALTAIR ne propose aucun taux par défaut. La même date d'effet remplace la version existante.">
               Nouvelle version
