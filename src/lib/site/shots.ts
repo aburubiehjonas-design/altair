@@ -17,3 +17,30 @@ export function shotSrcSet(src: string): string | undefined {
 export function shotOg(src: string, alt: string) {
   return { url: src.replace(/-d\.webp$/, "-og.jpg"), width: 1200, height: 630, alt };
 }
+
+/**
+ * Captures d'ordinateur qui ont leur jumelle téléphone dans public/site (« <nom>-m.webp ») : le site les montre sur
+ * téléphone à la place de la capture réduite (site 100/100). Un test vérifie que chaque fichier existe.
+ */
+export const PHONE_TWINS = [
+  "achats_catalogue",
+  "administration",
+  "equipe",
+  "finance",
+  "haccp",
+  "haccp_nettoyage",
+  "haccp_releves",
+  "haccp_tracabilite",
+  "planning",
+  "pointeuse",
+  "reputation",
+  "rh",
+  "stocks_inventaires",
+] as const;
+
+/** /site/<nom>-m.webp pour une capture /site/<nom>-d.webp qui a sa jumelle téléphone ; undefined sinon. */
+export function phoneVariant(src: string): string | undefined {
+  const m = /^\/site\/(.+)-d\.webp$/.exec(src);
+  const name = m?.[1];
+  return name && (PHONE_TWINS as readonly string[]).includes(name) ? `/site/${name}-m.webp` : undefined;
+}

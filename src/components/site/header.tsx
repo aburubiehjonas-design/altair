@@ -77,7 +77,7 @@ export function SiteHeader({
   const solid = scrolled || open !== null || drawer;
 
   return (
-    <header className="ink fixed inset-x-0 top-0 z-50" onMouseLeave={hoverClose}>
+    <header className="st-head ink fixed inset-x-0 top-0 z-50" onMouseLeave={hoverClose}>
       {/* Le flou est porté par un calque à part : posé sur l'en-tête, il enfermerait le tiroir « fixed » dans ses 64 px. */}
       <div
         aria-hidden
