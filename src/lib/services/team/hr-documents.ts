@@ -671,6 +671,28 @@ export async function generateOwnDocument(
   return generate(ctx, me.id, kind, contractId, dbx, options);
 }
 
+/**
+ * AP2-08 (audit applis v0.705, v0.723) : l'attestation employeur peut-elle être générée tout de suite ? Avant, « Générer »
+ * ouvrait une page de texte brut (erreur 422) qui accusait la fiche du salarié alors qu'il manquait souvent le SIRET ou le
+ * représentant de l'établissement. Renvoie null si tout est prêt, sinon la raison en clair, montrée à côté du bouton grisé.
+ */
+export async function ownAttestationBlocker(ctx: AccessContext, dbx: DB = defaultDb): Promise<string | null> {
+  assertPermission(ctx, "self.view");
+  const [me] = await dbx
+    .select({ id: schema.employees.id })
+    .from(schema.employees)
+    .where(and(eq(schema.employees.organizationId, ctx.organizationId), eq(schema.employees.userId, ctx.userId)))
+    .orderBy(desc(schema.employees.createdAt))
+    .limit(1);
+  if (!me) return "Votre compte n'est relié à aucune fiche salarié.";
+  const { employer, person, chains } = await load(ctx, me.id, dbx);
+  const missing = missingFor("attestation", employer, person, null);
+  if (missing.length)
+    return `Votre responsable doit d'abord compléter les informations de l'établissement : ${missing.join(" ; ")}.`;
+  if (!chains[0]) return "Aucun contrat n'est encore enregistré sur votre fiche : votre responsable doit l'ajouter.";
+  return null;
+}
+
 const isoDay = /^\d{4}-\d{2}-\d{2}$/;
 
 async function generate(

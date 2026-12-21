@@ -110,11 +110,13 @@ export default async function AppLayout({ children }: { children: React.ReactNod
             <KeepAwake />
             <NavProgress />
           </Suspense>
+          {/* AP2-13 (v0.723) : la tablette ou la borne appairée dans une appli des stores voit aussi « Mettez à jour ». */}
+          <StoreAppUpdate />
           <StoreAppFiles />
           {needPerson ? <HaccpWhoGate people={people} back={back} /> : children}
         </main>
         {s.tablet.device.mode === "achats" ? (
-          <TabBar tabs={[]} purchasing={{ inventory: true, recipes: true }} />
+          <TabBar tabs={[]} purchasing={{ inventory: true, recipes: true, tablet: true }} />
         ) : (
           <TabletTabs />
         )}

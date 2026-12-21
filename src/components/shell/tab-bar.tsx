@@ -103,15 +103,19 @@ const TAB_DEFS: Record<string, { label: string; icon: LucideIcon }> = {
  * Commandes · Réceptions · Menu (au centre, accueil du module) · Inventaires · Fiches (techniques).
  */
 const PURCHASING_PREFIXES = ["/achats", "/fournisseurs", "/stocks", "/menus"];
-export type PurchasingTabsOptions = { inventory: boolean; recipes?: boolean };
+/** `tablet` : appareil appairé, sans menu « Plus » (toutes les pages restent dans la barre). */
+export type PurchasingTabsOptions = { inventory: boolean; recipes?: boolean; tablet?: boolean };
 export function purchasingTabs(path: string, opts: PurchasingTabsOptions | null): string[] | null {
   if (!opts || !PURCHASING_PREFIXES.some((p) => path === p || path.startsWith(`${p}/`))) return null;
+  // AP2-16 (audit applis v0.705, v0.723) : sur téléphone, cinq cases au plus avec « Plus » (six étaient trop serrées) ;
+  // les fiches techniques passent alors dans « Plus » (menu Achats). La tablette appairée, sans menu, les garde en bas.
+  const recipes = opts.recipes && (opts.tablet || !opts.inventory);
   return [
     "/achats/catalogue",
     "/achats/receptions",
     "/achats/accueil",
     ...(opts.inventory ? ["/stocks/inventaires"] : []),
-    ...(opts.recipes ? ["/menus"] : []),
+    ...(recipes ? ["/menus"] : []),
   ];
 }
 
@@ -258,7 +262,7 @@ export function TabBar({
   const path = usePathname();
   if (home !== null) return <UnifiedTabBar path={path} categories={categories} home={home} actions={actions} />;
   const moduleHrefs = purchasingTabs(path, purchasing);
-  if (moduleHrefs) return <ModuleTabBar hrefs={moduleHrefs} path={path} />;
+  if (moduleHrefs) return <ModuleTabBar hrefs={moduleHrefs} path={path} more={!purchasing?.tablet} />;
   const cat = categoryOfPath(path, categories);
   const marketing =
     cat === "marketing" ? (categories.find((c) => c.code === "marketing")?.entries.slice(0, 4) ?? null) : null;
@@ -448,7 +452,7 @@ const MODULE_LABELS: Record<string, string> = {
 };
 
 /** Barre du module Achats, collée tout en bas de l'écran (sans vide sous elle, zone de sécurité de l'iPhone comprise, v0.680) : l'onglet actif sur fond clair, « Achats » au centre avec le logo, « Plus » à droite (UX-02). */
-function ModuleTabBar({ hrefs, path }: { hrefs: string[]; path: string }) {
+function ModuleTabBar({ hrefs, path, more }: { hrefs: string[]; path: string; more: boolean }) {
   const current =
     activeTab(path, hrefs) ??
     (path.startsWith("/achats/commandes")
@@ -483,14 +487,16 @@ function ModuleTabBar({ hrefs, path }: { hrefs: string[]; path: string }) {
           </Link>
         );
       })}
-      <label
-        htmlFor="nav-toggle"
-        className="flex min-w-0 flex-auto cursor-pointer flex-col items-center justify-center gap-1 rounded-xl text-xs font-semibold tracking-tighter text-muted sm:text-meta touch-manipulation"
-        data-module-more
-      >
-        <Menu className="h-6 w-6 shrink-0" aria-hidden />
-        <span className="max-w-full truncate sm:px-0.5">Plus</span>
-      </label>
+      {more && (
+        <label
+          htmlFor="nav-toggle"
+          className="flex min-w-0 flex-auto cursor-pointer flex-col items-center justify-center gap-1 rounded-xl text-xs font-semibold tracking-tighter text-muted sm:text-meta touch-manipulation"
+          data-module-more
+        >
+          <Menu className="h-6 w-6 shrink-0" aria-hidden />
+          <span className="max-w-full truncate sm:px-0.5">Plus</span>
+        </label>
+      )}
     </nav>
   );
 }

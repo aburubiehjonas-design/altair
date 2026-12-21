@@ -10,6 +10,8 @@ import { EmptyState, Input, Label, Select } from "@/components/ui/primitives";
 import { PhoneFileInput } from "@/components/team/phone-file-input";
 import { myEstablishmentPostings } from "@/lib/services/compliance/compliance-postings";
 import { uploadMyFileAction } from "../actions";
+import { ownAttestationBlocker } from "@/lib/services/team/hr-documents";
+import { logged } from "@/lib/fallback";
 
 export const metadata = { title: "Mes documents" };
 
@@ -34,7 +36,7 @@ const monthLabel = (p: string | null) => {
 };
 const day = (d: Date) => d.toLocaleDateString("fr-FR", { timeZone: "Europe/Paris" });
 const btn =
-  "grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-border bg-surface text-fg shadow-xs hover:border-border-strong hover:bg-surface-2";
+  "grid h-11 w-11 shrink-0 place-items-center rounded-xl border border-border bg-surface text-fg shadow-xs hover:border-border-strong hover:bg-surface-2";
 
 type File = Awaited<ReturnType<typeof myFiles>>[number];
 
@@ -107,18 +109,20 @@ export default async function MyDocuments() {
         Demandez à votre responsable d&apos;ouvrir votre accès depuis votre fiche.
       </EmptyState>
     );
-  const [files, signatures, profile, postings] = await Promise.all([
+  const [files, signatures, profile, postings, blocker] = await Promise.all([
     myFiles(s.ctx),
     mySignatures(s.ctx),
     myProfile(s.ctx),
     myEstablishmentPostings(s.ctx),
+    // AP2-08 (v0.723) : raison en clair si l'attestation ne peut pas encore être générée (bouton grisé).
+    ownAttestationBlocker(s.ctx).catch(logged("mes-documents", null)),
   ]);
   // v0.276 (Mon espace) : documents à signer et attestations à générer, repris de l'Espace salarié.
   const toSign = signatures.filter((x) => x.status === "en_attente" && x.expiresAt > new Date());
   const lastContract = profile?.contracts[0];
   const left = !profile?.current && !!lastContract?.endDate && lastContract.endDate <= todayParis();
   const gen =
-    "inline-flex h-9 shrink-0 items-center rounded-btn border border-border bg-surface px-3 text-meta font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2";
+    "inline-flex h-11 shrink-0 items-center rounded-btn border border-border bg-surface px-3 text-meta font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2";
   const contracts = files.filter((f) => f.category === "contrat");
   const payslips = files.filter((f) => f.category === "bulletin");
   const others = files.filter((f) => f.category !== "contrat" && f.category !== "bulletin");
@@ -229,11 +233,23 @@ export default async function MyDocuments() {
         <ul className="divide-y divide-border rounded-2xl border border-border bg-surface px-4 shadow-xs">
           <li className="flex items-center gap-3 py-3">
             <span className="flex-1 text-sm font-semibold text-fg">
-              Attestation employeur <span className="block text-xs font-normal text-muted">Datée du jour</span>
+              Attestation employeur{" "}
+              <span
+                className="block text-xs font-normal text-muted"
+                data-attestation-blocker={blocker ? "" : undefined}
+              >
+                {blocker ?? "Datée du jour"}
+              </span>
             </span>
-            <a href="/moi/document?type=attestation" target="_blank" rel="noopener" className={gen}>
-              Générer
-            </a>
+            {blocker ? (
+              <span aria-disabled="true" className={gen + " cursor-not-allowed opacity-50"}>
+                Générer
+              </span>
+            ) : (
+              <a href="/moi/document?type=attestation" target="_blank" rel="noopener" className={gen}>
+                Générer
+              </a>
+            )}
           </li>
           {left && (
             <li className="flex items-center gap-3 py-3">

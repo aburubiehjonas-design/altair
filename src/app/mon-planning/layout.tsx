@@ -21,7 +21,10 @@ import { AppPushBridge } from "@/components/shell/app-push";
 import { StoreAppUpdate } from "@/components/shell/store-app-update";
 import { PullToRefresh } from "@/components/shell/pull-to-refresh";
 import { headers } from "next/headers";
-import { storeAppFromUserAgent } from "@/lib/pwa/store-apps";
+import { storeAppFromUserAgent, storeAppsForAccess } from "@/lib/pwa/store-apps";
+import { myEmployee } from "@/lib/services/team/employee-space";
+import { accessAdmins } from "@/lib/services/account/members";
+import { AppNotIncluded } from "@/components/shell/app-not-included";
 import { logged } from "@/lib/fallback";
 
 /**
@@ -59,13 +62,29 @@ export default async function MyPlanningAppLayout({ children }: { children: Reac
     ctx && s ? mustChangePassword(s.user.id).catch(logged("mon-planning", false)) : false,
   ]);
   // Notifications dans l'appli PLANNING (AP-04, audit applis v0.571) : le pont n'était monté que dans les pages ALTAIR.
-  const storeApp = storeAppFromUserAgent(hdrs.get("user-agent"));
+  const ua = hdrs.get("user-agent");
+  const storeApp = storeAppFromUserAgent(ua);
+  // AP2-07 (v0.723) : un compte sans fiche salarié ni équipe (ex. « Lecture seule ») voyait dans l'appli PLANNING « aucune
+  // fiche salarié » sur chaque onglet. On lui dit que cette appli n'est pas dans son accès et laquelle est la sienne.
+  if (storeApp?.code === "planning" && ctx && s && !hasPermission(ctx, "team.view")) {
+    const employee = self ? !!(await myEmployee(ctx).catch(logged("mon-planning", null))) : false;
+    const mine = storeAppsForAccess((p) => hasPermission(ctx, p), employee);
+    if (!mine.some((a) => a.code === "planning")) {
+      const admins = await accessAdmins(ctx).catch(logged("mon-planning", []));
+      const who = admins.length ? admins.join(", ") : "le propriétaire ou un administrateur de votre organisation";
+      return (
+        <main className="grid min-h-dvh place-items-center bg-canvas px-4 pb-[env(safe-area-inset-bottom)] pt-[env(safe-area-inset-top)]">
+          <AppNotIncluded app={storeApp} mine={mine} ua={ua} account={s.user} who={who} />
+        </main>
+      );
+    }
+  }
   const logout = (
     <form action={logoutAction}>
       <InstalledAppField />
       <button
         type="submit"
-        className="inline-flex h-9 items-center gap-1.5 rounded-btn px-2.5 text-xs font-medium text-muted hover:bg-surface hover:text-fg"
+        className="inline-flex h-11 items-center gap-1.5 rounded-btn px-3 text-xs font-medium text-muted hover:bg-surface hover:text-fg"
         aria-label="Se déconnecter"
       >
         <LogOut className="h-4 w-4" aria-hidden />

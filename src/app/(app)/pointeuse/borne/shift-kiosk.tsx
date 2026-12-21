@@ -407,7 +407,10 @@ export function ShiftKiosk({
               ))}
             </ul>
           ) : (
-            <p className="p-2 text-sm text-muted">Tout le monde attendu est arrivé.</p>
+            // AP2-12 (v0.723) : sans aucun shift prévu aujourd'hui, « tout le monde est arrivé » laissait croire à un service.
+            <p className="p-2 text-sm text-muted">
+              {planned.length ? "Tout le monde attendu est arrivé." : "Personne n'est prévu aujourd'hui."}
+            </p>
           )}
         </section>
         <div className="flex items-center gap-2">

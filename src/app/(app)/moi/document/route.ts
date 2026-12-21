@@ -24,12 +24,21 @@ export async function GET(req: Request) {
     });
   } catch (e) {
     if (e instanceof PermissionDeniedError) return new Response("Accès refusé", { status: 403 });
-    if (e instanceof HrDocumentError)
-      return new Response(`${e.message} Demandez à votre responsable de compléter votre fiche.`, {
-        status: 422,
-        headers: { "Content-Type": "text/plain; charset=utf-8" },
-      });
+    // AP2-08 (v0.723) : une petite page lisible (ouverte dans le navigateur du téléphone) au lieu d'un texte brut, sans
+    // accuser la fiche du salarié quand il manque une information de l'établissement.
+    if (e instanceof HrDocumentError) return problemPage(e.message);
     console.error("[mes documents]", e);
     return new Response("Erreur technique", { status: 500 });
   }
+}
+
+const escape = (t: string) =>
+  t.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
+
+function problemPage(message: string) {
+  const html = `<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Document pas encore disponible</title><style>body{font-family:system-ui,sans-serif;background:#f7f6f2;color:#1c2430;margin:0;display:grid;min-height:100dvh;place-items:center;padding:24px}main{max-width:28rem;background:#fff;border:1px solid #e4e1d8;border-radius:16px;padding:24px}h1{font-size:1.15rem;margin:0 0 8px}p{line-height:1.5;color:#4a5260;margin:0 0 16px}a{display:inline-block;min-height:44px;line-height:44px;padding:0 16px;border-radius:12px;background:#1f2d4d;color:#fff;text-decoration:none;font-weight:600}</style></head><body><main><h1>Ce document n'est pas encore disponible</h1><p>${escape(message)}</p><p>Votre responsable peut compléter ces informations ; réessayez ensuite.</p><a href="/mon-planning/documents">Retour à mes documents</a></main></body></html>`;
+  return new Response(html, {
+    status: 422,
+    headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" },
+  });
 }

@@ -142,15 +142,17 @@ export function RoundForm({
           <Row key={r.id} r={r} hidden={!visible(r)} canManage={canManage} />
         ))}
       </ul>
-      <div className="sticky bottom-[calc(var(--tabbar-h)+0.5rem)] z-10 space-y-2 lg:bottom-4">
-        <div aria-live="polite">
+      {/* Audit applis AP2-06 (v0.723) : les messages collés en bas reposent sur un fond plein ; le texte des cartes ne passe
+          plus au travers (les fonds teintés d'Alert sont transparents à 92 %). */}
+      <div className="sticky bottom-[calc(var(--tabbar-h)+0.5rem)] z-10 space-y-2 lg:bottom-4" data-round-sticky>
+        <div aria-live="polite" className="rounded-tile bg-surface empty:hidden">
           {offline.notice && <Alert tone={offline.notice.tone} title={offline.notice.text} />}
           {!offline.notice && s.message && (
             <Alert tone={s.status === "success" ? "success" : "danger"} title={s.message} />
           )}
         </div>
         {offline.pending > 0 && (
-          <div className="flex flex-wrap items-center justify-between gap-2 rounded-tile border border-warning/25 bg-warning/8 px-4 py-3 text-sm text-fg">
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-tile border border-warning/25 bg-[color-mix(in_srgb,var(--warning)_8%,var(--surface))] px-4 py-3 text-sm text-fg shadow-card">
             <span>
               {pluriel(offline.pending, "relevé gardé")} sur cet appareil, en attente de réseau.
               {offline.failed ? ` ${offline.failed}` : ""}

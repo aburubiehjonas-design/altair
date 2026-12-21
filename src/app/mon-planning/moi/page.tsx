@@ -12,6 +12,7 @@ import { myMissingFields } from "@/lib/services/account/onboarding";
 import { CompleteMyFile } from "./complete-file";
 import { formatPhone } from "@/lib/contact";
 import { logged } from "@/lib/fallback";
+import { testNotificationAction } from "@/app/(app)/notifications/actions";
 
 export const metadata = { title: "Moi" };
 const day = (d: string | null | undefined) => (d ? d.split("-").reverse().join("/") : null);
@@ -224,6 +225,15 @@ export default async function MyProfilePage() {
               <Row label="Dernière visite">{day(e.medicalVisitDate)}</Row>
               <Row label="Suivi renforcé">{e.reinforcedMedical ? "Oui" : "Non"}</Row>
             </dl>
+          </section>
+          {/* AP2-10 (audit applis v0.705, v0.723) : vérifier soi-même que les notifications arrivent sur ce téléphone. */}
+          <section className={card} data-test-notification>
+            <h2 className="mb-1 text-body font-bold text-fg">Notifications</h2>
+            <p className="mb-3 text-xs text-muted">
+              Envoyez-vous un essai : il arrive dans la cloche et, si vous les avez acceptées, sur ce téléphone dans la
+              minute.
+            </p>
+            <ActionForm action={testNotificationAction} submit="M'envoyer une notification d'essai" pending="Envoi…" />
           </section>
           {password}
           {other && (
