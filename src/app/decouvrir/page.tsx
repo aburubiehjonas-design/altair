@@ -1,8 +1,6 @@
 import type { Metadata } from "next";
 import { SiteLink as Link } from "@/components/site/link";
 import { ArrowRight, HeartHandshake, MonitorSmartphone, PlayCircle, RefreshCw, ShieldCheck } from "lucide-react";
-import { DemoSandboxLazy } from "@/components/site/demo-lazy";
-import { WhenVisible } from "@/components/site/when-visible";
 import { StoreAppsPanel, StoreBadges } from "@/components/site/stores";
 import { storesSentence } from "@/lib/site/stores";
 import { ModuleExplorer, RoleExplorer } from "@/components/site/explorers";
@@ -93,7 +91,7 @@ export default async function SiteHome() {
       </div>
 
       {/* 2. Philosophie */}
-      <section className="st-wrap py-24 sm:py-36">
+      <section className="st-wrap py-16 sm:py-24">
         <p className="mx-auto max-w-5xl text-center font-display text-[clamp(1.9rem,5vw,4rem)] font-extrabold leading-[1.05] tracking-[-0.04em]">
           <span data-reveal className="block">
             Un seul écosystème.
@@ -138,7 +136,7 @@ export default async function SiteHome() {
       </section>
 
       {/* 3. L'écosystème, module par module */}
-      <section id="ecosysteme" className="scroll-mt-20 border-y border-border bg-bg py-24 sm:py-32">
+      <section id="ecosysteme" className="scroll-mt-20 border-y border-border bg-bg py-16 sm:py-20">
         <div className="st-wrap">
           <SectionHead
             eyebrow="L'écosystème"
@@ -149,10 +147,10 @@ export default async function SiteHome() {
             }
             lead="Chaque module est un vrai logiciel, avec son tableau de bord et son application. Ils partagent vos établissements, votre équipe et vos produits."
           />
-          <div className="mt-12" data-reveal>
+          <div className="mt-10" data-reveal>
             <ModuleExplorer modules={explorerModules()} />
           </div>
-          <div className="mt-16 rounded-sheet border border-dashed border-border-strong p-6 sm:p-8" data-reveal>
+          <div className="mt-10 rounded-sheet border border-dashed border-border-strong p-6 sm:p-8" data-reveal>
             <div className="flex flex-wrap items-center justify-between gap-3">
               <p className="font-display text-xl font-bold tracking-[-0.02em]">
                 Et ce n&apos;est que le début <span className="st-soon ml-1 align-middle">Bientôt</span>
@@ -177,7 +175,7 @@ export default async function SiteHome() {
       </section>
 
       {/* 6. Les applications */}
-      <section className="st-wrap py-24 sm:py-32">
+      <section className="st-wrap py-16 sm:py-20">
         <SectionHead
           eyebrow="Les applications"
           title="Une icône par métier, sur chaque écran."
@@ -188,21 +186,21 @@ export default async function SiteHome() {
       </section>
 
       {/* 7. Par métier */}
-      <section className="border-y border-border bg-bg py-24 sm:py-32">
+      <section className="border-y border-border bg-bg py-16 sm:py-20">
         <div className="st-wrap">
           <SectionHead
             eyebrow="Pour chaque métier"
             title="Quel est votre métier ?"
             lead="Choisissez-le : ALTAIR vous montre ce qu'il change dans votre journée."
           />
-          <div className="mt-14" data-reveal>
+          <div className="mt-10" data-reveal>
             <RoleExplorer compact modules={roleModules()} />
           </div>
         </div>
       </section>
 
       {/* 8. Groupes */}
-      <section className="ink st-night py-24 sm:py-32">
+      <section className="ink st-night py-16 sm:py-20">
         <div aria-hidden className="st-aurora" />
         <div aria-hidden className="st-stars" />
         <div className="st-wrap">
@@ -215,7 +213,7 @@ export default async function SiteHome() {
             }
             lead="Plusieurs sociétés, plusieurs établissements, une seule connexion. Chaque site garde ses tablettes, son équipe et ses fournisseurs ; vous gardez la vue d'ensemble."
           />
-          <div className="mt-12">
+          <div className="mt-10">
             <ControlCenter />
           </div>
           <div className="mt-8 text-center">
@@ -227,29 +225,31 @@ export default async function SiteHome() {
         </div>
       </section>
 
-      {/* 9. Démonstration */}
-      <section className="st-wrap py-24 sm:py-32">
+      {/* 9. Démonstration. Audit total v0.700 AX-12 (v0.706, accord de Jonas le 21/12 « raccourcir l'accueil du site ») :
+          le bac à sable complet vit sur /decouvrir/demonstration ; l'accueil garde l'invitation et le bouton. */}
+      <section className="st-wrap py-16 sm:py-20">
         <SectionHead
           eyebrow="La démonstration"
           title="N'écoutez pas. Essayez."
           lead="Relevez une température, posez un shift, passez une commande. Sans compte, avec des données fictives."
         />
-        <div className="mt-14" data-reveal="scale">
-          <WhenVisible minHeight={720}>
-            <DemoSandboxLazy />
-          </WhenVisible>
+        <div className="mt-8 text-center">
+          <Link href="/decouvrir/demonstration" className="st-btn st-btn-navy" data-home-demo>
+            Essayer la démonstration
+            <ArrowRight className="h-4 w-4" aria-hidden />
+          </Link>
         </div>
       </section>
 
       {/* 10. Confiance */}
-      <section className="border-y border-border bg-bg py-24 sm:py-32">
+      <section className="border-y border-border bg-bg py-16 sm:py-20">
         <div className="st-wrap">
           <SectionHead
             eyebrow="Confiance"
             title="Vos données restent les vôtres."
             lead="Ce qui suit décrit ce qui est réellement en place. Aucune certification n'est revendiquée."
           />
-          <ul className="mt-14 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <ul className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             {SECURITY.slice(0, 4).map((s, i) => (
               <li key={s.title} className="st-card st-spot p-6" data-reveal style={delay(i * 90)}>
                 <span className="grid h-11 w-11 place-items-center rounded-2xl bg-accent-soft text-accent">
@@ -271,9 +271,9 @@ export default async function SiteHome() {
       </section>
 
       {/* 11. Questions */}
-      <section className="st-wrap py-24 sm:py-32">
+      <section className="st-wrap py-16 sm:py-20">
         <SectionHead eyebrow="Questions fréquentes" title="Les questions que l'on nous pose." />
-        <div className="mt-12" data-reveal>
+        <div className="mt-10" data-reveal>
           <FaqList items={FAQ.slice(0, 5)} />
         </div>
         <div className="mt-8 flex flex-wrap justify-center gap-x-8 gap-y-3">
