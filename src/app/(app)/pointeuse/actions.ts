@@ -14,7 +14,6 @@ import {
   punch,
   punchOffline,
   punchQr,
-  setPhoneSettings,
   setPhotoMode,
   setQrEnabled,
   kioskPhotoNeeded,
@@ -23,7 +22,6 @@ import { headers } from "next/headers";
 import { EmargementError, kioskBoard, reopenEmargement, validateEmargement } from "@/lib/services/team/emargement";
 import QRCode from "qrcode";
 import { CLOCK_KIND_LABEL, type ClockKind } from "@/lib/team/clock";
-import { parseCoordinate } from "@/lib/team/geofence";
 import type { FormState } from "@/components/ui/action-form";
 import { publicOrigin } from "@/lib/http/public-origin";
 import { pluriel } from "@/lib/format/pluriel";
@@ -235,27 +233,6 @@ export async function qrPunchAction(_p: FormState, f: FormData): Promise<FormSta
   } catch (e) {
     return { status: "error", message: errorMessage(e, "qr") };
   }
-}
-
-/* Pointage par téléphone et report automatique */
-export async function setPhoneSettingsAction(_p: FormState, f: FormData): Promise<FormState> {
-  const latRaw = str(f, "lat").trim(),
-    lngRaw = str(f, "lng").trim();
-  const lat = latRaw ? parseCoordinate(latRaw, "lat") : null,
-    lng = lngRaw ? parseCoordinate(lngRaw, "lng") : null;
-  if ((latRaw && lat === null) || (lngRaw && lng === null))
-    return { status: "error", message: "Coordonnées invalides : degrés décimaux, par exemple 48.856600 et 2.352200." };
-  const radius = str(f, "radiusM").trim();
-  return run("clock.manage", "telephone", async (ctx) => {
-    await setPhoneSettings(ctx, str(f, "establishmentId"), {
-      phoneEnabled: str(f, "phoneEnabled") === "1",
-      lat,
-      lng,
-      radiusM: radius ? Number(radius) : null,
-      autoApply: str(f, "autoApply") === "1",
-    });
-    return "Réglages enregistrés.";
-  });
 }
 
 /* Émargement (v0.176) : validation des heures réelles, en lot. */

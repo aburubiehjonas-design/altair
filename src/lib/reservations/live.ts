@@ -7,18 +7,6 @@
  * - libre : rien jusqu'à la fin de la journée.
  */
 export type TableState = "libre" | "reservee" | "attendue" | "retard" | "occupee";
-export const TABLE_STATES: {
-  code: TableState;
-  label: string;
-  tone: "neutral" | "accent" | "success" | "warning" | "danger";
-}[] = [
-  { code: "libre", label: "Libre", tone: "neutral" },
-  { code: "reservee", label: "Réservée plus tard", tone: "accent" },
-  { code: "attendue", label: "Attendue", tone: "warning" },
-  { code: "retard", label: "En retard", tone: "danger" },
-  { code: "occupee", label: "Occupée", tone: "success" },
-];
-export const tableStateLabel = (s: TableState) => TABLE_STATES.find((x) => x.code === s)!.label;
 
 /** Réservation posée sur une table (seulement les statuts actifs). */
 export type LiveBooking = { id: string; status: string; startsAt: Date; endsAt: Date; arrivedAt: Date | null };

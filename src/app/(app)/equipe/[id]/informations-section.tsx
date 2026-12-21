@@ -4,7 +4,6 @@ import { Card, CardTitle } from "@/components/ui/primitives";
 import { IdCard, Smartphone } from "lucide-react";
 import { EmployeeForm } from "../employee-form";
 import { employeeWorkPermits } from "@/lib/team/work-permits";
-import { DevelopmentCard } from "@/components/team/development-card";
 import { formatPhone } from "@/lib/contact";
 import { day, GENDER, Row } from "./fiche-format";
 import type { EmployeeView } from "./view-data";
@@ -191,7 +190,6 @@ export function InformationsSection({ v }: { v: EmployeeView }) {
                 </Row>
               </dl>
             </Card>
-            <DevelopmentCard employeeId={e.id} />
           </div>
         ))}
     </>

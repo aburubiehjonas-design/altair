@@ -1615,26 +1615,6 @@ export async function renderPendingImages(
   return n;
 }
 
-/** Tuile de l'accueil : publications des 7 prochains jours et publications à valider. */
-export async function socialTile(
-  ctx: AccessContext,
-  establishmentIds: string[],
-  now = new Date(),
-  dbx: DB = defaultDb,
-) {
-  assertPermission(ctx, "marketing.view");
-  const today = parisDay(now);
-  const rows = (await listPosts(ctx, establishmentIds, today, addDaysIso(today, 6), dbx)).filter(
-    (p) => p.scheduledAt.getTime() >= now.getTime() && ["a_valider", "planifie"].includes(p.status),
-  );
-  const next = rows.find((p) => p.status === "planifie") ?? null;
-  return {
-    upcoming: rows.length,
-    toApprove: await pendingApprovalCount(ctx, establishmentIds, dbx),
-    next: next ? { day: next.day, time: next.time, title: next.visualTitle } : null,
-  };
-}
-
 /* ──────────────── Statistiques ──────────────── */
 
 export async function socialStats(

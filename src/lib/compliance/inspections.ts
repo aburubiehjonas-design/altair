@@ -341,11 +341,3 @@ export const inspectorByCode = (code: string) => INSPECTORS.find((i) => i.code =
 /** Rubriques volontairement vides tant qu'un professionnel ne les a pas documentées (aucun texte inventé). */
 export const TO_DOCUMENT =
   "À documenter et à valider par un professionnel : ALTAIR n'affiche aucun délai, droit ou sanction non vérifié.";
-
-/** Bonnes pratiques proposées par ALTAIR (organisationnelles, pas juridiques). */
-export const SOS_GOOD_PRACTICES = [
-  "Notez l'identité, le service et l'heure d'arrivée du ou des contrôleurs, et l'objet annoncé du contrôle.",
-  "Remettez les pièces demandées depuis ce dossier : ALTAIR garde la liste de ce qui a été préparé (journal d'audit).",
-  "Prévenez votre conseil (expert-comptable, avocat, responsable qualité) si vous avez un doute.",
-  "Ne remettez que les pièces demandées : le dossier ALTAIR se limite aux rubriques liées à l'organisme choisi.",
-];

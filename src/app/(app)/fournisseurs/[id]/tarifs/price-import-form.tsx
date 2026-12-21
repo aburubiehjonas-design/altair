@@ -42,7 +42,6 @@ const statusOf = (
 });
 const applicable = (r: PreviewRow) => r.itemId !== null && r.newPrice !== null;
 
-/** `alertsLink` : faux sur une tablette Achats, qui ne quitte pas son module (v0.213). */
 /** `baseSupplierId` (v0.238) : la mercuriale met à jour la Base Achats ALTAIR (fournisseur de la base) et tous les restaurants. */
 /** `accounts` (v0.302) : établissements abonnés ; ceux cochés reçoivent leurs propres prix, aucun = prix de la base pour tous. */
 /** `suppliers` (v0.4xx, Mercuriales › Importer) : choix du fournisseur dans le formulaire, « Reconnaître tout seul » par défaut. */
@@ -50,7 +49,6 @@ export function PriceImportForm({
   supplierId,
   today,
   thresholdPct,
-  alertsLink = true,
   baseSupplierId = null,
   accounts = [],
   usedBy = [],
@@ -59,7 +57,6 @@ export function PriceImportForm({
   supplierId: string;
   today: string;
   thresholdPct: string;
-  alertsLink?: boolean;
   baseSupplierId?: string | null;
   accounts?: { id: string; name: string }[];
   usedBy?: string[];
@@ -157,7 +154,6 @@ export function PriceImportForm({
           baseSupplierId={baseSupplierId}
           state={s}
           thresholdPct={thresholdPct}
-          alertsLink={alertsLink}
         />
       )}
     </div>
@@ -259,13 +255,11 @@ function Preview({
   baseSupplierId,
   state,
   thresholdPct,
-  alertsLink,
 }: {
   supplierId: string;
   baseSupplierId: string | null;
   state: Extract<PriceImportState, { status: "preview" }>;
   thresholdPct: string;
-  alertsLink: boolean;
 }) {
   const STATUS = statusOf(thresholdPct);
   const t = pctLabel(thresholdPct);
@@ -315,16 +309,7 @@ function Preview({
       return n;
     });
 
-  if (r.status === "success")
-    return (
-      <Alert tone="success" title={r.message!}>
-        {alertsLink && !baseSupplierId && (
-          <a href="/alertes" className="mt-2 inline-block text-sm underline">
-            Voir les alertes
-          </a>
-        )}
-      </Alert>
-    );
+  if (r.status === "success") return <Alert tone="success" title={r.message!}></Alert>;
   return (
     <form action={a} onSubmit={aSubmit} className="space-y-3">
       <input type="hidden" name="supplierId" value={supplierId} />

@@ -17,7 +17,6 @@ export const STUDIO_TEMPLATES = [
 ] as const;
 export type StudioTemplate = (typeof STUDIO_TEMPLATES)[number]["code"];
 export const isTemplate = (c: unknown): c is StudioTemplate => STUDIO_TEMPLATES.some((t) => t.code === c);
-export const templateLabel = (c: string) => STUDIO_TEMPLATES.find((t) => t.code === c)?.label ?? c;
 
 /** Tailles recommandées par Instagram et Facebook (pixels). */
 export const STUDIO_FORMATS = [

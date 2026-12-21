@@ -1,5 +1,7 @@
 # Feuille de route
 
+**21/12/2026 (v0.747)** : modules masqués retirés du code à la demande de Jonas (copie complète sur la branche archive/modules-masques-v0705, données gardées).
+
 **21/12/2026 (v0.746)** : Achats 100/100 : un panier n'est jamais envoyé deux fois au fournisseur, pages réservées sans données envoyées, Théorique / réel et Prix depuis Pennylane allégés pour 900 produits, plus de page d'erreur pour un gérant, accessibilité sans défaut.
 
 **21/12/2026 (v0.741)** : audit des 5 applis v0.705, lot 1 « plus d'impasse » : la mauvaise appli dit laquelle est la vôtre, attestation expliquée avant de cliquer, notification d'essai, borne et barre Commande corrigées.
@@ -400,7 +402,6 @@ Menu Réglages en 6 entrées, page « Réglages des modules », Mes restaurants 
 
 ## Audit Réglages, lot 1 (v0.522)
 Gérant limité : ses sociétés seulement ; Réglages visible sur tablette ; rôles en gros boutons au téléphone ; barre du bas Réglages ; droits et notifications des seuls modules ouverts. Suite : lot 2 (vrai menu Réglages) et lot 3 (journal lisible), chacun avec le feu vert de Jonas.
-
 
 ## « Tout le HACCP » clair et visuel (v0.520)
 Cartes avec icônes, recherche par mot du métier, vues par partie et « À reprendre », pastilles de la visite blanche. Suite possible : les pages de « Tout le HACCP » dans la recherche Ctrl K (composant du fil UX).

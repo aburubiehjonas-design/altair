@@ -70,10 +70,8 @@ describe("Packs de modules et côté Finance/Pilotage masqué (v0.194)", () => {
   it("réactiver Finance et Pilotage rend visibles leurs modules, rien d'autre", () => {
     const view = viewFor(["rh"], { "finance-pilotage": true, "autres-modules": false, "outils-secondaires": false });
     expect(moduleVisible("accueil", view)).toBe(true);
-    expect(moduleVisible("groupe", view)).toBe(true);
     // Depuis la v0.445, la Finance est un module à choisir : réactiver le pilotage ne l'ouvre pas.
     expect(moduleVisible("benefice", view)).toBe(false);
-    expect(moduleVisible("reservations", view)).toBe(false);
     expect(moduleVisible("haccp", view)).toBe(false);
   });
 
@@ -81,8 +79,7 @@ describe("Packs de modules et côté Finance/Pilotage masqué (v0.194)", () => {
     const view = viewFor(["finance"], hidden);
     for (const slug of ["benefice", "finance", "ventes", "banque", "comptabilite", "clotures", "pre-bilan"])
       expect(moduleVisible(slug, view), slug).toBe(true);
-    for (const slug of ["accueil", "groupe", "rapports", "investissements", "haccp", "achats"])
-      expect(moduleVisible(slug, view), slug).toBe(false);
+    for (const slug of ["accueil", "haccp", "achats"]) expect(moduleVisible(slug, view), slug).toBe(false);
     expect(pathHidden("/finance", view)).toBe(false);
     expect(pathHidden("/finance/benefice", view)).toBe(false);
     expect(pathHidden("/banque/pennylane", view)).toBe(false);
@@ -108,7 +105,12 @@ describe("Packs de modules et côté Finance/Pilotage masqué (v0.194)", () => {
       expect(pathHidden(p, view), p).toBe(false);
     for (const p of ["/connect", "/documents", "/conformite", "/automatisations", "/maintenance"])
       expect(pathHidden(p, view), p).toBe(true);
-    expect(pathHidden("/documents", viewFor(["achats"], { ...hidden, "outils-secondaires": true }))).toBe(false);
+    // v0.747 : un module retiré du code reste fermé même quand son côté est réaffiché ; ses adresses gardées suivent leur côté.
+    const all = viewFor(["achats"], { "finance-pilotage": true, "autres-modules": true, "outils-secondaires": true });
+    for (const p of ["/documents", "/reservations/1", "/studio", "/service", "/maintenance"])
+      expect(pathHidden(p, all), p).toBe(true);
+    expect(pathHidden("/connect", all)).toBe(false);
+    expect(pathHidden("/service-du-jour", all)).toBe(false);
     const rh = viewFor(["rh"], hidden);
     expect(pathHidden("/moi", rh)).toBe(false);
     expect(pathHidden("/moi/pointer", rh)).toBe(false);
@@ -125,7 +127,7 @@ describe("Packs de modules et côté Finance/Pilotage masqué (v0.194)", () => {
       expect(pathHidden(p, rh), p).toBe(true);
     expect(pathHidden("/pointeuse/telephone", rh)).toBe(true);
     expect(pathHidden("/pointeuse", rh)).toBe(false);
-    expect(pathHidden("/equipe/formations", viewFor(["rh"], { ...hidden, "outils-secondaires": true }))).toBe(false);
+    expect(pathHidden("/equipe/formations", viewFor(["rh"], { ...hidden, "outils-secondaires": true }))).toBe(true);
   });
 
   it("menu, onglets et espace personnel ne proposent aucun chemin masqué, pour tout rôle et toute combinaison", () => {

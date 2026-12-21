@@ -16,8 +16,6 @@ export interface Course {
   label: string;
   choices: CourseChoice[];
 }
-
-export const COURSE_PRESETS = ["Entrée", "Plat", "Dessert", "Fromage", "Mise en bouche", "Boisson"] as const;
 export const MAX_COURSES = 8;
 export const MAX_CHOICES = 12;
 

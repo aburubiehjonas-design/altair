@@ -143,24 +143,6 @@ async function loadOpening(ctx: AccessContext, id: string, dbx: Conn) {
   return o;
 }
 
-export async function setOpeningStatus(
-  ctx: AccessContext,
-  id: string,
-  status: "ouvert" | "pourvu" | "ferme",
-  dbx: DB = defaultDb,
-) {
-  assertPermission(ctx, "team.manage");
-  if (!["ouvert", "pourvu", "ferme"].includes(status)) throw new TalentError("Statut inconnu.");
-  const o = await loadOpening(ctx, id, dbx);
-  await dbx.transaction(async (tx) => {
-    await tx
-      .update(schema.jobOpenings)
-      .set({ status, closedAt: status === "ouvert" ? null : new Date(), updatedAt: new Date() })
-      .where(eq(schema.jobOpenings.id, o.id));
-    await audit(tx, ctx, "job_opening.status", "job_opening", o.id, { status }, { status: o.status });
-  });
-}
-
 export async function listOpenings(ctx: AccessContext, establishmentIds: string[], dbx: DB = defaultDb) {
   assertPermission(ctx, "team.view");
   if (!establishmentIds.length) return [];
@@ -250,58 +232,6 @@ async function loadCandidate(ctx: AccessContext, id: string, dbx: Conn) {
   if (!c) throw new TalentError("Candidat introuvable.", { code: "introuvable" });
   await requireEstablishment(ctx, c.establishmentId, dbx as DB);
   return c;
-}
-
-export const candidateUpdateSchema = z.object({
-  notes: optText(4000),
-  rating: z
-    .union([z.number(), z.string()])
-    .optional()
-    .nullable()
-    .transform((v) => (v === "" || v === null || v === undefined ? null : Number(v)))
-    .refine((v) => v === null || (Number.isInteger(v) && v >= 1 && v <= 5), "Note de 1 à 5"),
-  /** Date et heure locales de Paris « AAAA-MM-JJTHH:MM ». */
-  interviewAt: z
-    .string()
-    .optional()
-    .nullable()
-    .transform((v) => v || null)
-    .refine((v) => v === null || /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(v), "Date d'entretien invalide"),
-  email: candidateSchema.shape.email,
-  phone: candidateSchema.shape.phone,
-});
-
-/** Heure locale de Paris → instant (Date). */
-function parisToDate(local: string): Date {
-  const guess = new Date(`${local}:00Z`);
-  const parisAsUtc = new Date(guess.toLocaleString("sv-SE", { timeZone: "Europe/Paris" }).replace(" ", "T") + "Z");
-  return new Date(guess.getTime() - (parisAsUtc.getTime() - guess.getTime()));
-}
-
-export async function updateCandidate(
-  ctx: AccessContext,
-  id: string,
-  input: z.input<typeof candidateUpdateSchema>,
-  dbx: DB = defaultDb,
-) {
-  assertPermission(ctx, "team.manage");
-  const c = await loadCandidate(ctx, id, dbx);
-  const d = candidateUpdateSchema.parse(input);
-  await dbx.transaction(async (tx) => {
-    await tx
-      .update(schema.candidates)
-      .set({
-        notes: d.notes,
-        rating: d.rating,
-        interviewAt: d.interviewAt ? parisToDate(d.interviewAt) : null,
-        email: d.email,
-        phone: d.phone,
-        lastContactAt: new Date(),
-        updatedAt: new Date(),
-      })
-      .where(eq(schema.candidates.id, c.id));
-    await audit(tx, ctx, "candidate.update", "candidate", c.id, { rating: d.rating, interviewAt: d.interviewAt });
-  });
 }
 
 /** Change l'étape (sauf « embauché » : voir hireCandidate). Un refus garde son motif. */
@@ -593,12 +523,6 @@ export async function archiveOnboardingStep(ctx: AccessContext, id: string, dbx:
     if (!row) throw new TalentError("Étape introuvable.", { code: "introuvable" });
     await audit(tx, ctx, "onboarding_step.archive", "onboarding_step", id, { label: row.label });
   });
-}
-
-/** Enregistre le modèle proposé tel quel (pour pouvoir ensuite le modifier). */
-export async function saveDefaultSteps(ctx: AccessContext, dbx: DB = defaultDb) {
-  assertPermission(ctx, "team.manage");
-  return dbx.transaction(async (tx) => (await ensureSteps(ctx, tx)).length);
 }
 
 async function startOnboardingTx(ctx: AccessContext, tx: Conn, emp: { id: string; team: string }, startDate: string) {
@@ -947,19 +871,6 @@ export async function completeTraining(
       .set({ status: "realisee", doneOn, validUntil: until, updatedAt: new Date() })
       .where(eq(schema.employeeTrainings.id, t.id));
     await audit(tx, ctx, "training.complete", "employee_training", t.id, { doneOn, validUntil: until });
-  });
-}
-
-export async function cancelTraining(ctx: AccessContext, id: string, dbx: DB = defaultDb) {
-  assertPermission(ctx, "team.manage");
-  const t = await loadTraining(ctx, id, dbx);
-  if (t.status === "annulee") return;
-  await dbx.transaction(async (tx) => {
-    await tx
-      .update(schema.employeeTrainings)
-      .set({ status: "annulee", updatedAt: new Date() })
-      .where(eq(schema.employeeTrainings.id, t.id));
-    await audit(tx, ctx, "training.cancel", "employee_training", t.id, { title: t.title }, { status: t.status });
   });
 }
 
@@ -1473,26 +1384,6 @@ export async function addSkill(ctx: AccessContext, input: z.input<typeof skillSc
   });
 }
 
-export async function archiveSkill(ctx: AccessContext, id: string, dbx: DB = defaultDb) {
-  assertPermission(ctx, "team.manage");
-  if (!isUuid(id)) throw new TalentError("Compétence introuvable.", { code: "introuvable" });
-  await dbx.transaction(async (tx) => {
-    const [row] = await tx
-      .update(schema.skills)
-      .set({ archivedAt: new Date() })
-      .where(
-        and(
-          eq(schema.skills.id, id),
-          eq(schema.skills.organizationId, ctx.organizationId),
-          isNull(schema.skills.archivedAt),
-        ),
-      )
-      .returning();
-    if (!row) throw new TalentError("Compétence introuvable.", { code: "introuvable" });
-    await audit(tx, ctx, "skill.archive", "skill", id, { name: row.name });
-  });
-}
-
 /** Niveau d'un salarié (0 à 4) ; null efface l'évaluation. */
 export async function setSkillLevel(
   ctx: AccessContext,
@@ -1684,49 +1575,5 @@ export async function teamDevelopmentTile(
     trainingsExpired: tr.summary.expired,
     trainingsSoon: tr.summary.soon,
     reviewsLate: rv ? rv.late : null,
-  };
-}
-
-/* ═══════════════════════ Résumé sur la fiche salarié ═══════════════════════ */
-
-/** Parcours d'un salarié pour sa fiche : intégration, formations, prochain entretien (team.manage), compétences évaluées. */
-export async function employeeDevelopment(
-  ctx: AccessContext,
-  employeeId: string,
-  today = todayParis(),
-  dbx: DB = defaultDb,
-) {
-  assertPermission(ctx, "team.view");
-  const e = await loadEmployee(ctx, employeeId, dbx);
-  const i = schema.onboardingItems;
-  const [items, tr, skills] = await Promise.all([
-    dbx
-      .select({ dueOn: i.dueOn, doneAt: i.doneAt })
-      .from(i)
-      .where(and(eq(i.organizationId, ctx.organizationId), eq(i.employeeId, e.id))),
-    listTrainings(ctx, [e.establishmentId], today, { employeeId: e.id, includeExited: true }, dbx),
-    dbx
-      .select({ level: schema.employeeSkills.level, name: schema.skills.name })
-      .from(schema.employeeSkills)
-      .innerJoin(schema.skills, eq(schema.skills.id, schema.employeeSkills.skillId))
-      .where(
-        and(
-          eq(schema.employeeSkills.organizationId, ctx.organizationId),
-          eq(schema.employeeSkills.employeeId, e.id),
-          isNull(schema.skills.archivedAt),
-        ),
-      ),
-  ]);
-  let nextReview: { kind: ReviewKind; dueOn: string; late: boolean; planned: boolean } | null = null;
-  if (hasPermission(ctx, "team.manage") && !e.archivedAt) {
-    const b = await reviewBoard(ctx, [e.establishmentId], today, dbx);
-    const d = b.rows.find((r) => r.employee.id === e.id)?.due.sort((a, b2) => a.dueOn.localeCompare(b2.dueOn))[0];
-    nextReview = d ? { kind: d.kind, dueOn: d.dueOn, late: d.late, planned: !!d.planned } : null;
-  }
-  return {
-    onboarding: items.length ? onboardingProgress(items, today) : null,
-    trainings: tr.rows.filter((t) => t.status !== "annulee").slice(0, 6),
-    nextReview,
-    skills: skills.filter((s) => s.level >= 2).map((s) => s.name),
   };
 }
