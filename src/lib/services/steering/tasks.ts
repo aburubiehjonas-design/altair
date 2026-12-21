@@ -20,7 +20,6 @@ import {
 import type { Period } from "@/lib/finance";
 import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
-import { proofPhoto } from "@/lib/services/haccp/photo-proof";
 import { isCalendarDay } from "@/lib/format/date-heure";
 
 export { TaskError };
@@ -177,24 +176,6 @@ export async function saveTask(
   });
 }
 
-export async function setTaskArchived(ctx: AccessContext, id: string, archived: boolean, dbx: DB = defaultDb) {
-  assertPermission(ctx, "tasks.manage");
-  const t = await loadTask(ctx, id, dbx);
-  await dbx.transaction(async (tx) => {
-    await tx
-      .update(schema.taskDefinitions)
-      .set({ archivedAt: archived ? new Date() : null })
-      .where(eq(schema.taskDefinitions.id, t.id));
-    await writeAudit(tx, {
-      organizationId: ctx.organizationId,
-      userId: ctx.userId,
-      action: archived ? "task.archive" : "task.restore",
-      entityType: "task_definition",
-      entityId: t.id,
-    });
-  });
-}
-
 export async function listTasks(
   ctx: AccessContext,
   establishmentId: string,
@@ -264,88 +245,6 @@ export async function dayTasks(
     };
   });
   return { day: iso, tasks, done: tasks.filter((t) => t.completion).length, late: tasks.filter((t) => t.late).length };
-}
-
-/** Coche une tâche pour aujourd'hui (jamais pour un autre jour : pas d'antidatage). */
-export async function completeTask(
-  ctx: AccessContext,
-  input: { taskId: string; comment?: string | null; photo?: Uint8Array | null },
-  now: Date = new Date(),
-  dbx: DB = defaultDb,
-) {
-  assertPermission(ctx, "tasks.do");
-  const t = await loadTask(ctx, input.taskId, dbx);
-  if (t.archivedAt) throw new TaskError("Cette tâche est archivée.");
-  const day = parisDay(now);
-  if (!taskOccursOn({ ...t, weekdays: t.weekdays ?? null }, day))
-    throw new TaskError("Cette tâche n'est pas prévue aujourd'hui.");
-  const comment = input.comment?.trim().slice(0, 500) || null;
-  const p = proofPhoto(input.photo);
-  if (t.photoRequired && !p) throw new TaskError(`« ${t.title} » : photo de preuve obligatoire.`);
-  try {
-    return await dbx.transaction(async (tx) => {
-      const [row] = await tx
-        .insert(schema.taskCompletions)
-        .values({
-          organizationId: ctx.organizationId,
-          establishmentId: t.establishmentId,
-          taskId: t.id,
-          occurrence: day,
-          doneAt: now,
-          doneBy: ctx.userId,
-          comment,
-          photo: p?.data ?? null,
-          photoMime: p?.mime ?? null,
-        })
-        .returning({
-          id: schema.taskCompletions.id,
-          taskId: schema.taskCompletions.taskId,
-          occurrence: schema.taskCompletions.occurrence,
-          doneAt: schema.taskCompletions.doneAt,
-        });
-      await writeAudit(tx, {
-        organizationId: ctx.organizationId,
-        userId: ctx.userId,
-        action: "task.complete",
-        entityType: "task_completion",
-        entityId: row!.id,
-        after: { ...row, comment, photo: !!p },
-      });
-      return row!;
-    });
-  } catch (e) {
-    if (String((e as { code?: string }).code ?? (e as { cause?: { code?: string } }).cause?.code) === "23505")
-      throw new TaskError("Cette tâche est déjà cochée aujourd'hui.");
-    throw e;
-  }
-}
-
-export async function cancelCompletion(ctx: AccessContext, id: string, reason: string, dbx: DB = defaultDb) {
-  assertPermission(ctx, "tasks.manage");
-  const why = reason.trim();
-  if (why.length < 3) throw new TaskError("Indiquez le motif de l'annulation.");
-  if (!isUuid(id)) throw new TaskError("Enregistrement introuvable.", { code: "introuvable" });
-  const [c] = await dbx
-    .select()
-    .from(schema.taskCompletions)
-    .where(and(eq(schema.taskCompletions.id, id), eq(schema.taskCompletions.organizationId, ctx.organizationId)));
-  if (!c) throw new TaskError("Enregistrement introuvable.", { code: "introuvable" });
-  await requireEstablishment(ctx, c.establishmentId, dbx);
-  if (c.cancelledAt) throw new TaskError("Déjà annulé.");
-  await dbx.transaction(async (tx) => {
-    await tx
-      .update(schema.taskCompletions)
-      .set({ cancelledAt: new Date(), cancelledBy: ctx.userId, cancelReason: why.slice(0, 300) })
-      .where(eq(schema.taskCompletions.id, id));
-    await writeAudit(tx, {
-      organizationId: ctx.organizationId,
-      userId: ctx.userId,
-      action: "task_completion.cancel",
-      entityType: "task_completion",
-      entityId: id,
-      after: { cancelReason: why },
-    });
-  });
 }
 
 export async function listCompletions(
@@ -426,17 +325,4 @@ export async function taskStats(
     week: { expected, done },
     tasks: all.length,
   };
-}
-
-export async function readTaskPhoto(ctx: AccessContext, completionId: string, dbx: DB = defaultDb) {
-  assertPermission(ctx, "tasks.view");
-  if (!isUuid(completionId)) throw new TaskError("Photo introuvable.", { code: "introuvable" });
-  const c = schema.taskCompletions;
-  const [r] = await dbx
-    .select({ establishmentId: c.establishmentId, photo: c.photo, mime: c.photoMime })
-    .from(c)
-    .where(and(eq(c.id, completionId), eq(c.organizationId, ctx.organizationId)));
-  if (!r || !r.photo || !r.mime) throw new TaskError("Photo introuvable.", { code: "introuvable" });
-  await requireEstablishment(ctx, r.establishmentId, dbx);
-  return { data: r.photo, mime: r.mime };
 }

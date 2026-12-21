@@ -7,7 +7,6 @@ import { requestPath, requirePage } from "@/lib/auth/session";
 import { ROLE_LABEL, hasPermission } from "@/lib/auth/permissions";
 import { storeAppTabs } from "@/lib/pwa/store-tabs";
 import { unreadNotificationCount } from "@/lib/services/core/feedback";
-import { countPendingDrafts } from "@/lib/services/steering/automation-drafts";
 import { CURRENT_RELEASE } from "@/lib/releases";
 import { TabBar } from "@/components/shell/tab-bar";
 import { ActiveSidebar } from "./active-sidebar";
@@ -124,11 +123,9 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     );
   }
   const limited = !hasPermission(s.ctx, "dashboard.view");
-  // Pastille « brouillons à valider » (K-144) : comptage filtré par droits et établissements, 0 sans droit.
-  const [notes, seen, drafts, me, layout] = await Promise.all([
+  const [notes, seen, me, layout] = await Promise.all([
     unreadNotificationCount(s.ctx),
     seenRelease(s.ctx.userId),
-    limited ? 0 : countPendingDrafts(s.ctx),
     hasPermission(s.ctx, "self.view") ? requestMyEmployee(s.ctx) : null,
     limited ? null : requestDashboardLayout(s.ctx),
   ]);
@@ -303,7 +300,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       </a>
       <input type="checkbox" id="nav-toggle" className="peer sr-only" aria-label="Afficher le menu de navigation" />
       <aside className="print:hidden fixed inset-y-0 left-0 z-40 w-[min(300px,88vw)] -translate-x-full overflow-hidden bg-bg transition-transform peer-checked:shadow-float duration-300 ease-soft peer-checked:translate-x-0 lg:sticky lg:top-0 lg:h-dvh lg:w-auto lg:translate-x-0 lg:shadow-none">
-        <ActiveSidebar categories={categories} tools={tools} drafts={drafts} account={drawerAccount} />
+        <ActiveSidebar categories={categories} tools={tools} account={drawerAccount} />
       </aside>
       <label
         htmlFor="nav-toggle"

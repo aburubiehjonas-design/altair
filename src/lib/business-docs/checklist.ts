@@ -27,9 +27,6 @@ export interface ChecklistGroup {
   slots: ChecklistSlot[];
 }
 
-export const CHECKLIST_DISCLAIMER =
-  "Liste de pièces courantes d'un restaurant-brasserie, reprise du cahier des charges d'ALTAIR : ni officielle ni exhaustive, à valider par un professionnel. Selon votre activité, certaines lignes ne vous concernent pas.";
-
 export const CHECKLIST: ChecklistGroup[] = [
   {
     code: "societe",
@@ -254,19 +251,3 @@ export const CHECKLIST: ChecklistGroup[] = [
 
 export const CHECKLIST_SLOTS: ChecklistSlot[] = CHECKLIST.flatMap((g) => g.slots);
 export const checklistSlot = (code: string) => CHECKLIST_SLOTS.find((s) => s.code === code) ?? null;
-/** Lignes qui reçoivent un fichier (hors pièces produites par ALTAIR). */
-export const UPLOAD_SLOTS = CHECKLIST_SLOTS.filter((s) => !s.generated);
-
-export type SlotState = "a_fournir" | "fourni" | "bientot" | "echu" | "sans_fichier" | "genere";
-
-/** État d'une ligne d'après son document en cours (échéance au jour, présence du fichier). */
-export function slotState(
-  slot: ChecklistSlot,
-  doc: { hasFile: boolean; due: "expired" | "soon" | "ok" | "none" } | null,
-): SlotState {
-  if (slot.generated) return "genere";
-  if (!doc) return "a_fournir";
-  if (doc.due === "expired") return "echu";
-  if (!doc.hasFile) return "sans_fichier";
-  return doc.due === "soon" ? "bientot" : "fourni";
-}

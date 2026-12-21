@@ -33,22 +33,6 @@ export function daysBetween(from: string, to: string): number {
 }
 export const frDate = (iso: string | null | undefined) => (iso ? iso.split("-").reverse().join("/") : "");
 
-/* ── Recrutement ───────────────────────────────────────────────────────── */
-
-export const CANDIDATE_STAGES = [
-  { code: "nouveau", label: "Nouvelle candidature", open: true },
-  { code: "preselection", label: "Présélection", open: true },
-  { code: "entretien", label: "Entretien", open: true },
-  { code: "essai", label: "Essai en situation", open: true },
-  { code: "offre", label: "Proposition faite", open: true },
-  { code: "embauche", label: "Embauché", open: false },
-  { code: "refuse", label: "Non retenu", open: false },
-  { code: "desiste", label: "A renoncé", open: false },
-] as const;
-export type CandidateStage = (typeof CANDIDATE_STAGES)[number]["code"];
-export const OPEN_STAGES = CANDIDATE_STAGES.filter((s) => s.open).map((s) => s.code) as CandidateStage[];
-export const isOpenStage = (c: string) => (OPEN_STAGES as string[]).includes(c);
-
 export const CANDIDATE_SOURCES = [
   { code: "indeed", label: "Indeed" },
   { code: "france_travail", label: "France Travail" },
@@ -59,124 +43,6 @@ export const CANDIDATE_SOURCES = [
   { code: "ecole", label: "École hôtelière" },
   { code: "autre", label: "Autre" },
 ] as const;
-
-/**
- * Conservation des candidatures non retenues : 2 ans après le dernier contact, sauf accord du candidat pour plus longtemps.
- * Source : CNIL, référentiel relatif aux traitements de données personnelles mis en œuvre aux fins de gestion du recrutement
- * (délibération n° 2023-005 du 12 janvier 2023). Vérifié le 01/12/2026.
- */
-export const CANDIDATE_RETENTION_MONTHS = 24;
-
-/** Une candidature non retenue (ou abandonnée) dont le dernier contact dépasse la durée de conservation. */
-export function candidateExpired(c: { stage: string; lastContactAt: Date | string }, today: string): boolean {
-  if (c.stage === "embauche") return false;
-  const last =
-    typeof c.lastContactAt === "string" ? c.lastContactAt.slice(0, 10) : c.lastContactAt.toISOString().slice(0, 10);
-  return addMonths(last, CANDIDATE_RETENTION_MONTHS) <= today;
-}
-
-/** Pipeline : nombre de candidats par étape, délai moyen d'embauche (jours entre candidature et embauche). */
-export function pipelineStats(rows: readonly { stage: string; createdAt: Date; stageChangedAt: Date }[]) {
-  const byStage = Object.fromEntries(CANDIDATE_STAGES.map((s) => [s.code, 0])) as Record<CandidateStage, number>;
-  for (const r of rows) if (r.stage in byStage) byStage[r.stage as CandidateStage]++;
-  const hires = rows.filter((r) => r.stage === "embauche");
-  const delays = hires.map((r) =>
-    Math.max(0, Math.round((r.stageChangedAt.getTime() - r.createdAt.getTime()) / 86_400_000)),
-  );
-  return {
-    byStage,
-    open: rows.filter((r) => isOpenStage(r.stage)).length,
-    hired: hires.length,
-    /** null = aucune embauche : « Donnée manquante », jamais 0. */
-    averageDaysToHire: delays.length ? Math.round(delays.reduce((a, b) => a + b, 0) / delays.length) : null,
-  };
-}
-
-/* ── Intégration ───────────────────────────────────────────────────────── */
-
-/** Contrôles automatiques : ALTAIR coche l'étape tout seul quand la donnée existe déjà dans un autre module. */
-export const AUTO_CHECKS = [
-  { code: "dpae", label: "DPAE enregistrée sur le contrat" },
-  { code: "contrat_signe", label: "Contrat signé (signature électronique ou contrat déposé)" },
-  { code: "compte", label: "Espace salarié ouvert (compte ALTAIR relié)" },
-  // Ancien code PIN (retiré, RHP-11 v0.598) : gardé pour les listes d'intégration déjà faites avec cette étape.
-  { code: "code_pin", label: "Code de pointage créé (ancienne étape)" },
-  { code: "visite", label: "Visite d'information et de prévention renseignée" },
-  { code: "formation_hygiene", label: "Formation hygiène alimentaire enregistrée" },
-] as const;
-export type AutoCheck = (typeof AUTO_CHECKS)[number]["code"];
-export const isAutoCheck = (v: unknown): v is AutoCheck => AUTO_CHECKS.some((a) => a.code === v);
-
-/**
- * Étapes proposées tant que l'organisation n'a pas fait son propre modèle. Délais repères :
- * DPAE avant l'embauche (C. trav. L1221-10) ; visite d'information et de prévention dans les 3 mois (R4624-10) ;
- * entretien de fin de période d'essai : pratique conseillée, pas une obligation.
- */
-export const DEFAULT_ONBOARDING: readonly {
-  label: string;
-  dayOffset: number;
-  team: string | null;
-  autoCheck: AutoCheck | null;
-}[] = [
-  { label: "DPAE déclarée avant l'arrivée", dayOffset: -1, team: null, autoCheck: "dpae" },
-  { label: "Contrat de travail signé", dayOffset: 0, team: null, autoCheck: "contrat_signe" },
-  { label: "Espace salarié ouvert (planning, bulletins, demandes)", dayOffset: 0, team: null, autoCheck: "compte" },
-  { label: "Tenue, casier et clés remis", dayOffset: 0, team: null, autoCheck: null },
-  { label: "Visite des locaux, présentation à l'équipe", dayOffset: 0, team: null, autoCheck: null },
-  { label: "Règles d'hygiène, plan de nettoyage et HACCP expliqués", dayOffset: 1, team: null, autoCheck: null },
-  { label: "Consignes de sécurité et d'évacuation, extincteurs", dayOffset: 1, team: null, autoCheck: null },
-  { label: "Carte, allergènes et fiches techniques présentés", dayOffset: 3, team: null, autoCheck: null },
-  { label: "Point d'étonnement après une semaine", dayOffset: 7, team: null, autoCheck: null },
-  {
-    label: "Visite d'information et de prévention (médecine du travail)",
-    dayOffset: 90,
-    team: null,
-    autoCheck: "visite",
-  },
-  { label: "Entretien de fin de période d'essai", dayOffset: 45, team: null, autoCheck: null },
-];
-
-export type OnboardingProgress = { total: number; done: number; late: number; nextDue: string | null };
-export function onboardingProgress(
-  items: readonly { dueOn: string; doneAt: Date | null }[],
-  today: string,
-): OnboardingProgress {
-  const open = items.filter((i) => !i.doneAt);
-  return {
-    total: items.length,
-    done: items.length - open.length,
-    late: open.filter((i) => i.dueOn < today).length,
-    nextDue: open.map((i) => i.dueOn).sort()[0] ?? null,
-  };
-}
-
-/* ── Formations ────────────────────────────────────────────────────────── */
-
-/**
- * Catégories et durée de validité proposée (mois) quand une règle publique existe. Sans règle connue : aucune échéance
- * proposée (null), le restaurateur la saisit s'il le souhaite.
- * - SST : maintien et actualisation des compétences tous les 24 mois (INRS, document de référence SST).
- * - Permis d'exploitation (licence) : valable 10 ans (C. santé publ. L3332-1-1).
- * - Hygiène alimentaire (décret 2011-731) : aucune durée de validité fixée par le texte.
- * Vérifié le 01/12/2026, à faire valider.
- */
-export const TRAINING_CATEGORIES = [
-  { code: "hygiene", label: "Hygiène alimentaire (HACCP)", validityMonths: null },
-  { code: "allergenes", label: "Allergènes", validityMonths: null },
-  { code: "sst", label: "Sauveteur secouriste du travail (SST)", validityMonths: 24 },
-  { code: "incendie", label: "Sécurité incendie, évacuation", validityMonths: null },
-  { code: "permis_exploitation", label: "Permis d'exploitation (licence)", validityMonths: 120 },
-  { code: "metier", label: "Métier (cuisine, service, bar, vin)", validityMonths: null },
-  { code: "management", label: "Management", validityMonths: null },
-  { code: "langues", label: "Langues", validityMonths: null },
-  { code: "autre", label: "Autre", validityMonths: null },
-] as const;
-
-/** Échéance proposée pour une formation réalisée (null si aucune règle connue pour la catégorie). */
-export function suggestedValidUntil(category: string, doneOn: string | null): string | null {
-  const months = TRAINING_CATEGORIES.find((c) => c.code === category)?.validityMonths ?? null;
-  return months && doneOn ? addMonths(doneOn, months) : null;
-}
 
 export type TrainingState = "prevue" | "a_jour" | "a_renouveler" | "expiree" | "sans_echeance" | "annulee";
 /** Seuil d'alerte avant l'échéance (jours). */
@@ -301,31 +167,4 @@ export function reviewsDue(
     });
   }
   return out;
-}
-
-/** Référentiel proposé à la première ouverture (modifiable). */
-export const DEFAULT_SKILLS: readonly { team: string; name: string }[] = [
-  { team: "Salle", name: "Accueil et placement" },
-  { team: "Salle", name: "Prise de commande, conseil des plats" },
-  { team: "Salle", name: "Service à l'assiette" },
-  { team: "Salle", name: "Vins et accords" },
-  { team: "Salle", name: "Bar et cocktails" },
-  { team: "Salle", name: "Encaissement et clôture de caisse" },
-  { team: "Cuisine", name: "Garde-manger, entrées froides" },
-  { team: "Cuisine", name: "Poste chaud" },
-  { team: "Cuisine", name: "Pâtisserie, desserts" },
-  { team: "Cuisine", name: "Réception des marchandises et traçabilité" },
-  { team: "Cuisine", name: "Plonge et nettoyage" },
-  { team: "Cuisine", name: "Allergènes et fiches techniques" },
-];
-
-/** Niveau minimum pour tenir un poste seul. */
-export const AUTONOMOUS_LEVEL = 2;
-/** En dessous de 2 personnes autonomes, une absence suffit à bloquer le poste. */
-export const MIN_COVERAGE = 2;
-
-/** Couverture d'une compétence : personnes autonomes ou plus ; « fragile » si moins de MIN_COVERAGE. */
-export function skillCoverage(levels: readonly number[]) {
-  const autonomous = levels.filter((l) => l >= AUTONOMOUS_LEVEL).length;
-  return { autonomous, referents: levels.filter((l) => l >= 4).length, fragile: autonomous < MIN_COVERAGE };
 }

@@ -12,17 +12,6 @@ export const TASK_FREQUENCIES: readonly { code: TaskFrequency; label: string }[]
   { code: "once", label: "Une seule fois" },
 ];
 
-/** 1 = lundi … 7 = dimanche (ISO). */
-export const WEEKDAYS = [
-  { n: 1, short: "Lun", label: "lundi" },
-  { n: 2, short: "Mar", label: "mardi" },
-  { n: 3, short: "Mer", label: "mercredi" },
-  { n: 4, short: "Jeu", label: "jeudi" },
-  { n: 5, short: "Ven", label: "vendredi" },
-  { n: 6, short: "Sam", label: "samedi" },
-  { n: 7, short: "Dim", label: "dimanche" },
-] as const;
-
 export const TASK_CATEGORIES = [
   { code: "cuisine", label: "Cuisine" },
   { code: "salle", label: "Salle et bar" },
@@ -63,29 +52,6 @@ export function taskOccursOn(t: TaskRule, iso: string): boolean {
       return t.onceDate === iso;
     default:
       return false;
-  }
-}
-
-export function describeTaskRule(
-  t: Pick<TaskRule, "frequency" | "weekdays" | "monthDay" | "onceDate">,
-  dueTime?: string | null,
-): string {
-  const at = dueTime ? ` avant ${dueTime.replace(":", " h ")}` : "";
-  switch (t.frequency) {
-    case "daily":
-      return `Tous les jours${at}`;
-    case "weekly":
-      return `Chaque ${(t.weekdays ?? [])
-        .slice()
-        .sort()
-        .map((n) => WEEKDAYS[n - 1]?.label)
-        .join(", ")}${at}`;
-    case "monthly":
-      return `Le ${t.monthDay === 1 ? "1er" : t.monthDay} de chaque mois${at}`;
-    case "once":
-      return `Le ${t.onceDate?.split("-").reverse().join("/")}${at}`;
-    default:
-      return t.frequency;
   }
 }
 

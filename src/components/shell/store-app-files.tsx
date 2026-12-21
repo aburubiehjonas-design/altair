@@ -6,6 +6,45 @@ import { isAppFileRoute } from "@/lib/pwa/app-files";
 /** Dans une application des stores ? (identité « AltairApp/<code> » ajoutée par l'application native) */
 export const inStoreApp = () => typeof navigator !== "undefined" && /\bAltairApp\//.test(navigator.userAgent);
 
+interface BrowserPlugin {
+  open(o: { url: string; presentationStyle?: "fullscreen" | "popover" }): Promise<void>;
+}
+/** Module « Browser » de l'application native (@capacitor/browser), s'il est présent. */
+function inAppBrowser(): BrowserPlugin | null {
+  const cap = (
+    window as unknown as {
+      Capacitor?: {
+        isNativePlatform?: () => boolean;
+        isPluginAvailable?: (n: string) => boolean;
+        Plugins?: Record<string, unknown>;
+        registerPlugin?: (n: string) => unknown;
+      };
+    }
+  ).Capacitor;
+  if (!cap?.isNativePlatform?.() || !cap.isPluginAvailable?.("Browser")) return null;
+  return ((cap.Plugins?.Browser ?? cap.registerPlugin?.("Browser")) as BrowserPlugin | undefined) ?? null;
+}
+
+interface AppPlugin {
+  addListener(e: "appUrlOpen", fn: (d: { url: string }) => void): Promise<{ remove: () => Promise<void> }>;
+}
+/** Écoute les liens altair.paris qui ouvrent l'appli (module « App » de l'application native), s'il est là. */
+async function appUrlListener(fn: (url: string) => void): Promise<{ remove: () => Promise<void> } | null> {
+  const cap = (
+    window as unknown as {
+      Capacitor?: {
+        isNativePlatform?: () => boolean;
+        isPluginAvailable?: (n: string) => boolean;
+        Plugins?: Record<string, unknown>;
+        registerPlugin?: (n: string) => unknown;
+      };
+    }
+  ).Capacitor;
+  if (!cap?.isNativePlatform?.() || !cap.isPluginAvailable?.("App")) return null;
+  const app = (cap.Plugins?.App ?? cap.registerPlugin?.("App")) as AppPlugin | undefined;
+  return app ? app.addListener("appUrlOpen", (d) => fn(d.url)).catch(() => null) : null;
+}
+
 /** Lien interne vers un fichier, ou une page ouverte en « nouvel onglet » (qui partirait dans Safari sans la session). */
 function fileHref(a: HTMLAnchorElement): string | null {
   const raw = a.getAttribute("href");
@@ -33,7 +72,15 @@ export async function openAppFile(href: string, opts: { newTab?: boolean } = {})
   }
   const r = await appFileLinkAction(href).catch(() => ({ error: "Réseau indisponible : réessayez." }));
   if ("url" in r) {
-    window.location.href = r.url;
+    // AP2-04 (audit applis v0.705, lot 3) : avec le module « Browser » (nouvelle version des applis du lot 3), le fichier s'ouvre
+    // dans une fenêtre du navigateur par-dessus l'appli (Safari intégré, onglet Chrome) : on le lit, l'enregistre ou le
+    // partage, puis « OK » ramène dans l'appli. Les applis plus anciennes l'ouvrent dans le navigateur du téléphone.
+    const browser = inAppBrowser();
+    if (browser)
+      await browser.open({ url: r.url, presentationStyle: "fullscreen" }).catch(() => {
+        window.location.href = r.url;
+      });
+    else window.location.href = r.url;
     return null;
   }
   return r.error;
@@ -48,6 +95,8 @@ export function StoreAppFiles() {
   const [msg, setMsg] = useState<{ text: string; error: boolean } | null>(null);
   useEffect(() => {
     if (!inStoreApp()) return;
+    // AP2-05 (lot 3) : service worker dans toutes les applis, pour rouvrir sans réseau les pages d'arrivée (public/sw.js).
+    if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js", { scope: "/" }).catch(() => {});
     const go = (path: string) => {
       setMsg({ text: "Ouverture du fichier…", error: false });
       void openAppFile(path).then((err) => {
@@ -93,9 +142,21 @@ export function StoreAppFiles() {
     };
     document.addEventListener("click", onClick, true);
     document.addEventListener("submit", onSubmit, true);
+    // AP2-03 (lot 3) : un lien altair.paris ouvert depuis un e-mail ou un message lance l'appli ; le module « App » le
+    // signale ici, et la page demandée s'ouvre (même site seulement).
+    const opened = appUrlListener((url) => {
+      try {
+        const u = new URL(url);
+        if (u.host === window.location.host && `${u.pathname}${u.search}` !== `${location.pathname}${location.search}`)
+          window.location.assign(u.href);
+      } catch {
+        /* adresse illisible : on reste sur la page */
+      }
+    });
     return () => {
       document.removeEventListener("click", onClick, true);
       document.removeEventListener("submit", onSubmit, true);
+      void opened.then((h) => h?.remove());
     };
   }, []);
   if (!msg) return null;

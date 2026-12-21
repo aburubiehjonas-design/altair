@@ -8,8 +8,14 @@ const MY_CACHE = "altair-mon-planning-v2";
 // Inventaire en cours sans réseau (audit Achats du 18/12/2026, AC-08, v0.589) : la page d'un inventaire (quantités et
 // produits, aucune donnée personnelle) est gardée comme Mon planning, pour se recharger dans une cave ou une chambre froide.
 const INVENTORY = /^\/stocks\/inventaires\/[0-9a-f-]{36}$/;
-const inMyApp = (u) => u.pathname === "/mon-planning" || u.pathname.startsWith("/mon-planning/") || INVENTORY.test(u.pathname);
-const keptOffline = (u) => u.pathname === "/mon-planning" || INVENTORY.test(u.pathname);
+// Démarrage sans réseau des applis des stores (AP2-05, audit applis v0.705, lot 3) : les pages d'arrivée de HACCP (accueil
+// et relevés), COMMANDE (accueil et commander) et de la borne POINTEUSE sont gardées comme Mon planning. Sans réseau, l'appli
+// rouvre la dernière copie au lieu de « Pas de connexion », et la saisie part dans la file d'attente de la page (relevés,
+// panier, pointages), envoyée au retour du réseau. Aucune donnée personnelle (pas de fiche, de document ni de salaire).
+const MODULE_PAGES = new Set(["/haccp", "/haccp/releves", "/achats/accueil", "/achats/catalogue", "/pointeuse/borne"]);
+const inMyApp = (u) =>
+  u.pathname === "/mon-planning" || u.pathname.startsWith("/mon-planning/") || INVENTORY.test(u.pathname) || MODULE_PAGES.has(u.pathname);
+const keptOffline = (u) => u.pathname === "/mon-planning" || INVENTORY.test(u.pathname) || MODULE_PAGES.has(u.pathname);
 self.addEventListener("install", () => self.skipWaiting());
 // Ménage (audit APP-08) : les anciens caches ALTAIR sont effacés, et les fichiers de l'application gardés pour Mon planning
 // sont limités aux plus récents (chaque mise en ligne en ajoute de nouveaux).
@@ -73,10 +79,10 @@ self.addEventListener("fetch", (event) => {
         return res;
       } catch {
         const c = await caches.open(MY_CACHE);
-        const inv = INVENTORY.test(url.pathname);
-        return (await c.match(req, { ignoreSearch: false })) || (!inv && (await c.match("/mon-planning"))) || new Response(
+        const inv = INVENTORY.test(url.pathname) || MODULE_PAGES.has(url.pathname);
+        return (await c.match(req, { ignoreSearch: false })) || (MODULE_PAGES.has(url.pathname) && (await c.match(req, { ignoreSearch: true }))) || (!inv && (await c.match("/mon-planning"))) || new Response(
           inv
-            ? "<!doctype html><meta charset=utf-8><meta name=viewport content='width=device-width'><title>Hors connexion</title><body style='font-family:system-ui;padding:24px'><h1>Hors connexion</h1><p>Ouvrez une fois cet inventaire avec du réseau : il restera ouvrable ensuite, même sans connexion.</p></body>"
+            ? "<!doctype html><meta charset=utf-8><meta name=viewport content='width=device-width'><title>Hors connexion</title><body style='font-family:system-ui;padding:24px'><h1>Hors connexion</h1><p>Ouvrez une fois cette page avec du réseau : elle restera ouvrable ensuite, même sans connexion.</p></body>"
             : "<!doctype html><meta charset=utf-8><meta name=viewport content='width=device-width'><title>Hors connexion</title><body style='font-family:system-ui;padding:24px'><h1>Hors connexion</h1><p>Ouvrez une fois Mon planning avec du réseau : il restera lisible ensuite, même sans connexion.</p></body>",
           { status: 503, headers: { "Content-Type": "text/html; charset=utf-8" } });
       }
