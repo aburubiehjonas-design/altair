@@ -22,7 +22,7 @@ const REACT_RULES = [
 
 /** Classe Tailwind écrite en dur : text-[15px], rounded-[10px], rounded-t-[14px], bg-[#1F6B3A]… */
 const HARDCODED = String.raw`/(^|[\s:"'\`])(text|rounded(-[a-z]{1,2})?)-\[\d+(\.\d+)?px\]|-\[#[0-9a-fA-F]{3,8}\]/`;
-/** Encre principale pâlie (text-fg/70…/90), refusée dans l'application depuis l'audit design v0.705 (lot 2, v0.764) : on écrit
+/** Encre principale pâlie (text-fg/70…/90), refusée dans l'application depuis l'audit design v0.705 (lot 2, v0.763) : on écrit
  * text-fg ou text-muted. Le site public garde ses effets de titre (fil du site vitrine). */
 const INK = String.raw`/(^|[\s:"'\`])text-fg\/\d+/`;
 const INK_MESSAGE =
@@ -67,7 +67,7 @@ export default defineConfig([
       ],
     },
   },
-  // Audit design v0.705 lot 2 (v0.764) : dans l'application, mêmes règles plus le refus de l'encre pâlie (text-fg/NN).
+  // Audit design v0.705 lot 2 (v0.763) : dans l'application, mêmes règles plus le refus de l'encre pâlie (text-fg/NN).
   {
     files: ["src/**/*.tsx"],
     ignores: ["src/app/decouvrir/**", "src/components/site/**"],
