@@ -181,16 +181,51 @@ describe("À faire maintenant (v0.383)", () => {
       organizationId: A.ctx.organizationId,
       establishmentId: est,
       employeeId: emp!.id,
+      date: "2026-12-22",
+      startTime: "09:00",
+      endTime: "15:00",
+      team: "Cuisine",
+      createdBy: A.userId,
+    });
+    // Lundi 21/12 : la semaine est planifiée (mardi), personne lundi et rien n'a été fait ce jour-là.
+    const monday = new Date("2026-12-21T19:00:00Z");
+    const n = await haccpNow(A.ctx, est, monday);
+    expect(n.open).toBe(false);
+    expect(n.late).toBe(0);
+    expect((await runHaccpLateAlerts(monday)).sent).toBe(0);
+  });
+
+  it("C-01 : un jour où l'on a travaillé n'est jamais « fermé », une semaine pas encore planifiée est ouverte", async () => {
+    const [emp] = await db.select().from(schema.employees).where(eq(schema.employees.establishmentId, est)).limit(1);
+    await db.insert(schema.shifts).values({
+      organizationId: A.ctx.organizationId,
+      establishmentId: est,
+      employeeId: emp!.id,
       date: "2026-12-15",
       startTime: "09:00",
       endTime: "15:00",
       team: "Cuisine",
       createdBy: A.userId,
     });
-    const n = await haccpNow(A.ctx, est, at("20:00"));
-    expect(n.open).toBe(false);
-    expect(n.late).toBe(0);
-    expect((await runHaccpLateAlerts(at("20:00"))).sent).toBe(0);
+    // Lundi 14/12 : créneau le mardi 15 seulement, mais des relevés et un nettoyage ont été faits le 14.
+    expect(await openOnDay(db, est, "2026-12-14")).toBe(true);
+    // Mercredi 16/12 : même semaine, ni créneau ni activité.
+    expect(await openOnDay(db, est, "2026-12-16")).toBe(false);
+    // Un pointage le 16 le rouvre.
+    await db.insert(schema.clockEvents).values({
+      organizationId: A.ctx.organizationId,
+      establishmentId: est,
+      employeeId: emp!.id,
+      kind: "in",
+      at: new Date("2026-12-16T08:00:00Z"),
+      day: "2026-12-16",
+      source: "manuel",
+      status: "ok",
+      createdBy: A.userId,
+    });
+    expect(await openOnDay(db, est, "2026-12-16")).toBe(true);
+    // Semaine du 28/12 : aucun créneau, planning pas encore fait = ouvert.
+    expect(await openOnDay(db, est, "2026-12-30")).toBe(true);
   });
 
   it("jours de fermeture réglés et « On est ouvert » (H-06)", async () => {
