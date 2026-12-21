@@ -127,7 +127,7 @@ export default async function SocialIdeasPage({
             horodatées (2 h avant), sinon 11 h. Recalculé à chaque affichage.
           </p>
           <p className="mt-2 text-sm">
-            <Link href={`/reseaux-sociaux/reglages?e=${est.id}`} className="text-accent hover:underline">
+            <Link href={`/reseaux-sociaux/reglages?e=${est.id}`} className="text-accent underline underline-offset-2">
               Automatique et connexion
             </Link>
           </p>

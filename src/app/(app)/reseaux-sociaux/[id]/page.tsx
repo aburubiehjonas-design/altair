@@ -135,7 +135,7 @@ export default async function PostPage({ params }: { params: Promise<{ id: strin
                       href={x.permalink}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="text-accent hover:underline"
+                      className="text-accent underline underline-offset-2"
                     >
                       voir la publication
                     </a>
