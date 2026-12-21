@@ -9,7 +9,7 @@ export function IconChip({ children }: { children: ReactNode }) {
   return (
     <span
       aria-hidden
-      className="grid h-9 w-9 shrink-0 place-items-center rounded-btn bg-[var(--mod-rh-soft)] text-[var(--mod-rh)] [&_svg]:h-4 [&_svg]:w-4"
+      className="grid h-10 w-9 shrink-0 place-items-center rounded-btn bg-[var(--mod-rh-soft)] text-[var(--mod-rh)] [&_svg]:h-4 [&_svg]:w-4"
     >
       {children}
     </span>

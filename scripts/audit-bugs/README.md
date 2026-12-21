@@ -12,6 +12,7 @@ node scripts/audit-bugs/crawl.mjs direction $AUDIT_DIR/out-direction.json 1440  
 node scripts/audit-bugs/crawl.mjs gerant $AUDIT_DIR/out-gerant.json 1440
 node scripts/audit-bugs/crawl.mjs direction $AUDIT_DIR/out-mobile.json 390       # téléphone
 node scripts/audit-bugs/isolation.mjs gerant $AUDIT_DIR/out-direction.json "Brasserie Démo"   # cloisonnement
+ISO_EMAIL=… ISO_PASSWORD=… node scripts/audit-bugs/isolation.mjs attaquant $AUDIT_DIR/out-direction.json "Brasserie Démo"  # autre restaurant
 node scripts/audit-bugs/qfuzz.mjs                                                 # paramètres d'adresse piégés
 node scripts/audit-bugs/fuzz.mjs direction $AUDIT_DIR/out-direction.json $AUDIT_DIR/fuzz.json weird  # formulaires (écrit en base)
 ```

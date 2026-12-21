@@ -11,6 +11,7 @@ import { PrintButton } from "@/components/ui/print-button";
 import { cancelChecklistAction } from "../../../actions";
 import { CancelForm } from "../../../cancel-form";
 import { fmtDateTime } from "@/lib/format/date-heure";
+import { pluriel } from "@/lib/format/pluriel";
 
 export const metadata: Metadata = { title: "Résultat de liste de contrôle" };
 const LABEL = { oui: "Oui", non: "Non", na: "Non évalué" } as const;
@@ -64,7 +65,8 @@ export default async function ChecklistResultPage({
       <Card>
         <p className="mb-3 text-sm">
           <span className="text-success">{r.yesCount} oui</span> ·{" "}
-          <span className={r.noCount ? "text-danger" : ""}>{r.noCount} non</span> · {r.naCount} non évalué(s)
+          <span className={r.noCount ? "text-danger" : ""}>{r.noCount} non</span> ·{" "}
+          {pluriel(r.naCount, "non évalué", "non évalués")}
         </p>
         <ol className="divide-y divide-border/60">
           {r.answers.map((a, i) => (

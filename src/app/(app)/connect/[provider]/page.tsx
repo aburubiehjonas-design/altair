@@ -43,7 +43,7 @@ const when = (x: Date | null) =>
       })
     : "—";
 const smallBase =
-  "h-11 rounded-btn border border-border bg-surface px-3 text-sm font-semibold shadow-xs hover:bg-surface-2 disabled:cursor-not-allowed disabled:opacity-50 lg:h-9 lg:text-meta";
+  "h-11 rounded-btn border border-border bg-surface px-3 text-sm font-semibold shadow-xs hover:bg-surface-2 disabled:cursor-not-allowed disabled:opacity-50 lg:h-10 lg:text-meta";
 const small = `${smallBase} hover:border-border-strong`;
 const INTERVALS = [1, 3, 6, 12, 24, 48, 168];
 const num = (v: unknown) => (typeof v === "string" && /^\d{1,7}$/.test(v) ? Number(v) : null);
@@ -202,7 +202,7 @@ export default async function ConnectorPage({
                           <select
                             name="enabled"
                             defaultValue={c.autoSync ? "1" : "0"}
-                            className="ml-2 h-9 rounded-btn border border-border px-3 text-sm text-fg"
+                            className="ml-2 h-10 rounded-btn border border-border px-3 text-sm text-fg"
                           >
                             <option value="0">Désactivée</option>
                             <option value="1">Activée</option>
@@ -213,7 +213,7 @@ export default async function ConnectorPage({
                           <select
                             name="intervalHours"
                             defaultValue={String(c.syncIntervalHours)}
-                            className="ml-2 h-9 rounded-btn border border-border px-3 text-sm text-fg"
+                            className="ml-2 h-10 rounded-btn border border-border px-3 text-sm text-fg"
                           >
                             {[...new Set([...INTERVALS, c.syncIntervalHours])]
                               .sort((a, b) => a - b)

@@ -75,7 +75,11 @@ export function OrderDetails({ v }: { v: OrderView }) {
                           </p>
                         )}
                       </td>
-                      <td className="num text-right">{formatUnitPrice(l.line.unitPriceHt)}</td>
+                      <td className="num text-right">
+                        {formatUnitPrice(l.line.unitPriceHt)}
+                        {/* Audit Achats 21/12 (4 tours) : unité du prix, sinon « 4,14 € » se lit comme le prix du colis commandé. */}
+                        {l.unit && <span className="text-xs text-muted"> / {l.unit}</span>}
+                      </td>
                       <td className="num text-right">{formatEUR(Money.of(l.line.lineHt))}</td>
                       {status === "received" && (
                         <>

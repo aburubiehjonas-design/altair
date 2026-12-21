@@ -13,7 +13,7 @@ import {
 import { type D as Dec } from "@/lib/finance";
 import { D } from "@/lib/finance";
 import { orderVat } from "@/lib/purchasing/product-vat";
-import { type CatalogRow } from "../order-forms";
+import { type CatalogRow, type OtherItem } from "../order-forms";
 import { deliveryNoteControl, pennylaneInvoiceControl } from "@/lib/services/purchasing/supplier-control";
 import { creditRequestsFor } from "@/lib/services/finance/credit-requests";
 import { orderMailStates } from "@/lib/services/purchasing/order-mail";
@@ -38,7 +38,7 @@ export async function loadOrderView(
   const status = o.status as OrderStatus;
   const canManage = hasPermission(s.ctx, "purchases.manage");
   let catalog: CatalogRow[] = [],
-    others: CatalogRow[] = [];
+    others: OtherItem[] = [];
   if (status === "draft" && canManage) {
     const cat = await orderCatalog(s.ctx, id);
     catalog = cat.map((c) => ({
@@ -59,6 +59,8 @@ export async function loadOrderView(
       priceHint: priceHint(c.price, c.unit),
       suggested: c.suggested?.toString() ?? null,
     }));
+    // Audit Achats 21/12 (4 tours) : ~900 produits « à ajouter » envoyés en lignes courtes (516 → ~200 Ko la page du
+    // brouillon) ; la ligne complète est refaite dans le navigateur au moment d'ajouter (otherRow, order-forms).
     others = (
       await otherOrderableItems(
         s.ctx,
@@ -66,29 +68,18 @@ export async function loadOrderView(
         undefined,
         o.supplierId,
       )
-    ).map((i) => ({
-      itemId: i.id,
-      name: i.name,
-      unit: i.unit,
-      netQuantity: i.netQuantity,
-      netUnit: i.netUnit,
-      family: null,
-      supplierRef: null,
-      packLabel: i.packLabel,
-      packSize: i.packSize,
-      stock: null,
-      incoming: "0",
-      status: "inconnu",
-      price: i.price,
-      priceSource: i.priceSource,
-      priceHint:
-        i.priceSource === "offre"
-          ? `Prix de l'offre ${supplier.name}${i.priceDate ? ` du ${frDate(i.priceDate)}` : ""}, par ${i.unit}`
-          : i.priceSource
-            ? "Prix catalogue de la fiche produit"
-            : null,
-      suggested: null,
-    }));
+    ).map((i): OtherItem => [
+      i.id,
+      i.name,
+      i.unit,
+      i.netQuantity,
+      i.netUnit,
+      i.packLabel,
+      i.packSize,
+      i.price,
+      i.priceSource,
+      i.priceSource === "offre" ? (i.priceDate ? frDate(i.priceDate) : "") : null,
+    ]);
   }
   const boxes = orderMailboxes(supplier);
   const mail = boxes.length && o.number ? orderEmailText(data, s.org.name) : null;

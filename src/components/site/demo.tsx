@@ -159,7 +159,7 @@ function HaccpDemo() {
                       disabled={isSaved}
                       aria-label={`Baisser la température : ${e.name}`}
                       onClick={() => setTemps({ ...temps, [e.id]: t - 5 })}
-                      className="grid h-10 w-10 place-items-center rounded-full border border-border-strong disabled:opacity-40"
+                      className="grid h-11 w-11 place-items-center rounded-full border border-border-strong disabled:opacity-40"
                     >
                       <Minus className="h-4 w-4" aria-hidden />
                     </button>
@@ -169,7 +169,7 @@ function HaccpDemo() {
                       disabled={isSaved}
                       aria-label={`Monter la température : ${e.name}`}
                       onClick={() => setTemps({ ...temps, [e.id]: t + 5 })}
-                      className="grid h-10 w-10 place-items-center rounded-full border border-border-strong disabled:opacity-40"
+                      className="grid h-11 w-11 place-items-center rounded-full border border-border-strong disabled:opacity-40"
                     >
                       <Plus className="h-4 w-4" aria-hidden />
                     </button>

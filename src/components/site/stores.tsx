@@ -124,6 +124,7 @@ export function StoreAppsPanel() {
                     target="_blank"
                     rel="noopener"
                     className="st-link text-sm"
+                    aria-label={`ALTAIR ${a.shortName} sur ${s.name} (nouvel onglet)`}
                     data-store-app={`${s.id}:${a.code}`}
                   >
                     {s.name}

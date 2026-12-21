@@ -119,7 +119,7 @@ export default async function ProductionSheetPage({
         </header>
 
         <section className="mb-6">
-          <h2 className="mb-2 text-sm font-semibold uppercase tracking-wider">Ingrédients</h2>
+          <h2 className="mb-2 text-lead font-semibold">Ingrédients</h2>
           {!rows.length ? (
             <p className="text-sm text-muted">Aucun ingrédient.</p>
           ) : (
@@ -165,7 +165,7 @@ export default async function ProductionSheetPage({
 
         {r.steps.length > 0 && (
           <section className="mb-6">
-            <h2 className="mb-2 text-sm font-semibold uppercase tracking-wider">Étapes</h2>
+            <h2 className="mb-2 text-lead font-semibold">Étapes</h2>
             <ol className="space-y-2">
               {r.steps.map((st, i) => (
                 <li key={i} className="flex gap-3 text-body">
@@ -180,7 +180,7 @@ export default async function ProductionSheetPage({
         )}
 
         <section className="mb-6">
-          <h2 className="mb-2 text-sm font-semibold uppercase tracking-wider">Allergènes</h2>
+          <h2 className="mb-2 text-lead font-semibold">Allergènes</h2>
           {!allergens.contains.length && !allergens.traces.length ? (
             <p className="text-sm">Aucun allergène déclaré.</p>
           ) : (
@@ -201,7 +201,7 @@ export default async function ProductionSheetPage({
 
         {r.method && (
           <section>
-            <h2 className="mb-2 text-sm font-semibold uppercase tracking-wider">Notes, dressage, conservation</h2>
+            <h2 className="mb-2 text-lead font-semibold">Notes, dressage, conservation</h2>
             <p className="whitespace-pre-line text-body">{r.method}</p>
           </section>
         )}

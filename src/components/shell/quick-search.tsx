@@ -99,7 +99,8 @@ export function QuickSearch({ categories, userId }: { categories: NavCategory[];
     }));
     if (found.q === q)
       for (const g of found.groups)
-        for (const it of g.items)
+        for (const it of g.items) {
+          if (g.key === "pages" && out.some((r) => r.href.split("?")[0] === it.href.split("?")[0])) continue;
           out.push({
             id: `${g.key}-${it.id}`,
             href: it.href,
@@ -108,6 +109,7 @@ export function QuickSearch({ categories, userId }: { categories: NavCategory[];
             section: g.label,
             kind: "result",
           });
+        }
     if (q.length >= 2)
       out.push({
         id: "all",

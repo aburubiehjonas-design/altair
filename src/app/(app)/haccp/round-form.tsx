@@ -105,7 +105,7 @@ export function RoundForm({
   const [zone, setZone] = useState<string | null>(null);
   const visible = (r: RoundRow) => zone === null || (zone === "" ? !r.location?.trim() : r.location?.trim() === zone);
   return (
-    <form onSubmit={onSubmit} className="space-y-3" key={round}>
+    <form onSubmit={onSubmit} className="space-y-3 [&_button]:scroll-mb-40 [&_input]:scroll-mb-40" key={round}>
       <input type="hidden" name="establishmentId" value={establishmentId} />
       <datalist id="haccp-actions">
         {CORRECTIVE_ACTIONS.map((a) => (

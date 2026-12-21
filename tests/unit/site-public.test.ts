@@ -56,7 +56,9 @@ describe("site public : contenu", () => {
         ? "src/app/decouvrir/modules/[slug]"
         : p.includes("/solutions/")
           ? "src/app/decouvrir/solutions/[slug]"
-          : join("src/app", p);
+          : p.includes("/conseils/")
+            ? "src/app/decouvrir/conseils/[slug]"
+            : join("src/app", p);
       expect(existsSync(join(dir, "page.tsx")), p).toBe(true);
     }
   });
@@ -298,11 +300,12 @@ describe("site public : vitesse et finitions (audit SV, v0.586)", () => {
     ];
     let n = 0;
     for (const f of pages.filter((x) => existsSync(x))) {
-      const src = readFileSync(f, "utf8");
-      const meta = /export const metadata[^=]*= \{([\s\S]*?)\n\};/.exec(src)?.[1];
+      const meta = /export const metadata: Metadata = sitePageMeta\(\{([\s\S]*?)\n\}\);/.exec(
+        readFileSync(f, "utf8"),
+      )?.[1];
       if (!meta) continue;
-      const abs = /title: \{ absolute: "([^"]+)" \}/.exec(meta)?.[1];
-      const title = abs ?? `${/title:\s*"([^"]+)"/.exec(meta)?.[1]} · ALTAIR`;
+      const raw = /title:\s*"([^"]+)"/.exec(meta)?.[1] ?? "";
+      const title = /absolute: true/.test(meta) ? raw : `${raw} · ALTAIR`;
       const description = /description:\s*"([^"]+)"/.exec(meta)?.[1] ?? "";
       expect(title.length, `${f} : ${title}`).toBeLessThanOrEqual(65);
       expect(description.length, `${f} : ${description}`).toBeGreaterThan(80);
@@ -310,6 +313,53 @@ describe("site public : vitesse et finitions (audit SV, v0.586)", () => {
       n++;
     }
     expect(n).toBeGreaterThanOrEqual(8);
+  });
+
+  it("site 100/100 (tour 1) : chaque page a son propre aperçu de partage (titre, adresse, nom du site)", async () => {
+    const { sitePageMeta } = await import("@/lib/site/social");
+    const m = sitePageMeta({ title: "FAQ", description: "d", path: "/decouvrir/faq" });
+    expect(m.openGraph).toMatchObject({
+      url: "/decouvrir/faq",
+      title: "FAQ · ALTAIR",
+      siteName: "ALTAIR",
+      locale: "fr_FR",
+    });
+    expect(m.twitter).toMatchObject({ title: "FAQ · ALTAIR" });
+    expect(sitePageMeta({ title: "A", description: "d", path: "/", absolute: true }).openGraph).toMatchObject({
+      title: "A",
+    });
+    // Toute page du site passe par sitePageMeta : sinon Next.js reprend l'aperçu de l'accueil (ou perd le nom du site).
+    const walkPages = (d: string): string[] =>
+      readdirSync(d).flatMap((f) => {
+        const p = join(d, f);
+        return statSync(p).isDirectory() ? walkPages(p) : f === "page.tsx" ? [p] : [];
+      });
+    for (const f of walkPages("src/app/decouvrir")) expect(readFileSync(f, "utf8"), f).toContain("sitePageMeta(");
+  });
+
+  it("site 100/100 (tour 2) : pas de promesse fausse sur le catalogue Achats ni sur la vue financière du groupe", () => {
+    // Depuis le 11/12, chaque restaurant gère ses propres fournisseurs : un nouveau compte démarre vide (import possible).
+    expect(SITE_TEXT).not.toMatch(/catalogue déjà rempli|Base Achats commune/);
+    // Le module Finance montre déjà le bénéfice du groupe : il n'est plus « à venir ».
+    expect(SITE_TEXT).not.toContain("La vue financière du groupe arrive");
+    expect(SITE_TEXT).not.toContain("Chiffre d'affaires consolidé");
+    expect(FAQ.find((f) => f.q.startsWith("Quels modules"))!.a).toContain("fiches techniques), Marketing");
+  });
+
+  it("site 100/100 (tour 3) : les 6 onglets de modules de l'accueil restent tous visibles sur tablette", () => {
+    // À 820 px, une seule ligne défilante cachait « Multi-établissements » : on passe à la ligne jusqu'à 1024 px.
+    const ex = readFileSync("src/components/site/explorers.tsx", "utf8");
+    expect(ex).toContain("lg:flex-nowrap lg:overflow-x-auto");
+    expect(ex).not.toContain("sm:flex-nowrap");
+  });
+
+  it("site 100/100 (tour 3) : au doigt, boutons, onglets et liens du pied de page font au moins 44 px", () => {
+    expect(readFileSync("src/app/decouvrir/site.css", "utf8")).toMatch(
+      /\.site :is\(button, \[role=tab\], \.st-btn-sm\) \{ min-height: 44px; \}/,
+    );
+    const footer = readFileSync("src/components/site/footer.tsx", "utf8");
+    expect(footer).toContain("pointer-coarse:min-h-11");
+    expect(readFileSync("src/components/site/header.tsx", "utf8")).toContain("h-11 w-11");
   });
 });
 

@@ -10,6 +10,7 @@ import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { addDays, type Period } from "@/lib/finance";
 import { adjustForecast, type AdjustedForecast } from "@/lib/forecast/adjust";
 import { schoolZoneOf, type CalendarEvent, type SchoolZone } from "@/lib/forecast/calendar";
+import { ensureSchoolCalendar } from "@/lib/services/steering/public-data";
 import { dailyActuals, revenueForecast } from "@/lib/services/finance/forecast";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { writeAudit } from "@/lib/services/core/audit";
@@ -162,6 +163,8 @@ export async function establishmentZones(
   establishmentIds: string[],
   dbx: DB = defaultDb,
 ): Promise<Record<string, SchoolZone | null>> {
+  // v0.764 : vacances publiées par l'API officielle au-delà de la table intégrée (lues avant chaque calcul de prévision).
+  await ensureSchoolCalendar(dbx);
   const out: Record<string, SchoolZone | null> = {};
   for (const id of establishmentIds) out[id] = schoolZoneOf((await requireEstablishment(ctx, id, dbx)).postalCode);
   return out;

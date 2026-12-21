@@ -126,6 +126,10 @@ export function foodCostFigures(input: {
   stockReliability: Reliability;
   theoreticalMissing: boolean;
   isDemo: boolean;
+  /** Avertissements du stock à montrer sur chaque chiffre (produits non recomptés exclus, etc.). */
+  extraStockWarnings?: readonly string[];
+  /** Inventaire de fin partiel (plus de la moitié des produits non recomptés) : chiffres du stock « Donnée manquante ». */
+  closingIncomplete?: boolean;
 }) {
   const { period, periodDays, isDemo } = input;
   const groups = foodCostByGroup(input.rows);
@@ -139,9 +143,11 @@ export function foodCostFigures(input: {
       n: xs.reduce((n, s) => n + s.n, 0),
     };
   };
-  const actual = merge((g) => g.actual),
-    theoretical = merge((g) => g.theoretical),
-    lost = merge((g) => g.lost);
+  const gone: Sum = { value: null, unvalued: 0, n: 0 };
+  const merged = (pick: (g: GroupLine) => Sum) => (input.closingIncomplete ? gone : merge(pick));
+  const actual = merged((g) => g.actual),
+    theoretical = merged((g) => g.theoretical),
+    lost = merged((g) => g.lost);
   const food = groups.find((g) => g.group === "solide_alimentaire")!,
     drinks = groups.find((g) => g.group === "liquide")!;
   const stockSources = [
@@ -149,7 +155,11 @@ export function foodCostFigures(input: {
     "Réceptions et factures d'achat",
     "Pertes déclarées",
   ];
-  const unvaluedWarn = (s: Sum) => (s.unvalued ? [`${s.unvalued} produit(s) sans coût connu exclu(s) du total.`] : []);
+  const extra = input.extraStockWarnings ?? [];
+  const unvaluedWarn = (s: Sum) => [
+    ...extra,
+    ...(s.unvalued ? [`${s.unvalued} produit(s) sans coût connu exclu(s) du total.`] : []),
+  ];
 
   const salesWarnings: string[] = [];
   let salesReliability: Reliability = "high";
@@ -204,7 +214,7 @@ export function foodCostFigures(input: {
     food: fig(
       "foodcost.food",
       "Dont alimentaire",
-      food.actual.value?.toFixed() ?? null,
+      input.closingIncomplete ? null : (food.actual.value?.toFixed() ?? null),
       "EUR",
       period,
       "Σ solide alimentaire (stock initial + entrées − stock final) × coût unitaire",
@@ -216,7 +226,7 @@ export function foodCostFigures(input: {
     drinks: fig(
       "foodcost.drinks",
       "Dont boissons",
-      drinks.actual.value?.toFixed() ?? null,
+      input.closingIncomplete ? null : (drinks.actual.value?.toFixed() ?? null),
       "EUR",
       period,
       "Σ liquide (stock initial + entrées − stock final) × coût unitaire",
@@ -247,7 +257,7 @@ export function foodCostFigures(input: {
       ratioSources,
       rel,
       isDemo,
-      [...noSalesRight, ...salesWarnings],
+      [...noSalesRight, ...extra, ...salesWarnings],
     ),
     theoreticalRatio: fig(
       "foodcost.ratio_theoretical",

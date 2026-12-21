@@ -20,6 +20,27 @@ export default async function parcours({ browser, step, shot, loginAs }) {
     }
   });
 
+  await step("site public : texte agrandi ou page traduite, le menu ☰ remplace la barre trop large", async () => {
+    // Signalé le 21/12 sur PC : les liens du menu passaient sous « Connexion » dès que le texte prenait plus de place.
+    const ctx = await browser.newContext({ viewport: { width: 1366, height: 800 } });
+    const p = await ctx.newPage();
+    await p.goto(BASE + "/decouvrir");
+    const burger = p.getByRole("button", { name: "Ouvrir le menu" });
+    const nav = p.locator('header nav[aria-label="Navigation principale"]');
+    assert.equal(await burger.isVisible(), false, "le bouton ☰ ne doit pas s'afficher quand la barre tient");
+    await p.waitForLoadState("networkidle");
+    await p.evaluate(() => {
+      for (const e of document.querySelectorAll('header nav[aria-label="Navigation principale"] > a')) {
+        e.append(" (texte plus long)");
+      }
+    });
+    await burger.waitFor({ state: "visible" });
+    assert.equal(await nav.isVisible(), false, "la barre trop large doit laisser la place au bouton ☰");
+    await burger.click();
+    await p.getByRole("navigation", { name: "Menu", exact: true }).waitFor({ state: "visible" });
+    await ctx.close();
+  });
+
   await step("redirection vers /login sans session", async () => {
     const ctx = await browser.newContext();
     const p = await ctx.newPage();

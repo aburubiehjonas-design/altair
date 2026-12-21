@@ -4,7 +4,7 @@ import { requirePage } from "@/lib/auth/session";
 import { rhWatch } from "@/lib/services/team/rh-overview";
 import { fmtHours } from "@/lib/team/planning";
 import { todayParis } from "@/lib/web/scope";
-import { EmptyState } from "@/components/ui/primitives";
+import { EmptyState, buttonClass } from "@/components/ui/primitives";
 import { cn } from "@/components/ui/cn";
 import { loadScope } from "../scope-data";
 import { RhShell, pickEstablishment } from "./rh-shell";
@@ -68,7 +68,24 @@ export default async function RhWatchPage({
         {kpi(kpis.absenteeism ?? "Donnée manquante", "absentéisme du mois (AM, AT)", "absenteisme")}
         {kpi(fmtHours(kpis.plannedWeekMinutes), "planifiées cette semaine", "heures")}
       </div>
-      {!items.length ? (
+      {!items.length && kpis.inContract === 0 ? (
+        // Audit « nouveau membre autonome » (21/12/2026) : sans salarié, « Rien à surveiller » laissait croire que tout allait.
+        <div className="rounded-tile border border-accent/30 bg-surface p-5" data-watch-start>
+          <p className="text-body font-semibold">Aucun salarié en contrat pour l&apos;instant</p>
+          <p className="mt-1 text-sm text-muted">
+            Ajoutez votre équipe : 8 champs par salarié, il complète le reste lui-même. Les alertes (visites médicales,
+            fins de contrat, DPAE…) apparaîtront ici toutes seules.
+          </p>
+          <div className="mt-3 flex flex-wrap gap-2">
+            <Link href={`/equipe/nouveau?e=${est.id}`} className={buttonClass("primary")}>
+              Ajouter un salarié
+            </Link>
+            <Link href="/equipe/importer" className={buttonClass("secondary")}>
+              Importer un fichier
+            </Link>
+          </div>
+        </div>
+      ) : !items.length ? (
         <p className="rounded-tile border border-border bg-surface p-5 text-sm text-muted" data-watch-empty>
           Rien à surveiller aujourd&apos;hui.
         </p>

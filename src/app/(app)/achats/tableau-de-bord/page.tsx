@@ -248,7 +248,10 @@ function Bars({ rows, hrefFor, empty }: { rows: Breakdown[]; hrefFor?: (r: Break
         <li key={r.key}>
           <div className="flex items-baseline justify-between gap-3 text-sm">
             {hrefFor ? (
-              <Link href={hrefFor(r)} className="min-w-0 truncate font-medium hover:text-accent">
+              <Link
+                href={hrefFor(r)}
+                className="min-w-0 truncate font-medium hover:text-accent pointer-coarse:-my-3 pointer-coarse:py-3"
+              >
                 {r.label}
               </Link>
             ) : (

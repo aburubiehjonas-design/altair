@@ -134,6 +134,51 @@ export type CatalogRow = {
   suggested: string | null;
 };
 
+/**
+ * Produit hors catalogue du fournisseur, en ligne courte (audit Achats 21/12, 4 tours) : [id, nom, unité, contenance,
+ * unité de contenance, libellé du colis, taille du colis, prix, source du prix, date de l'offre (JJ/MM/AAAA, "" sans date)].
+ */
+export type OtherItem = [
+  itemId: string,
+  name: string,
+  unit: string,
+  netQuantity: string | null,
+  netUnit: string | null,
+  packLabel: string | null,
+  packSize: string | null,
+  price: string | null,
+  priceSource: string | null,
+  offerDate: string | null,
+];
+
+/** Ligne complète d'un produit hors catalogue (même texte d'aide qu'avant, K-122). */
+export function otherRow(o: OtherItem, supplierName: string): CatalogRow {
+  const [itemId, name, unit, netQuantity, netUnit, packLabel, packSize, price, priceSource, offerDate] = o;
+  return {
+    itemId,
+    name,
+    unit,
+    netQuantity,
+    netUnit,
+    family: null,
+    supplierRef: null,
+    packLabel,
+    packSize,
+    stock: null,
+    incoming: "0",
+    status: "inconnu",
+    price,
+    priceSource,
+    priceHint:
+      priceSource === "offre"
+        ? `Prix de l'offre ${supplierName}${offerDate ? ` du ${offerDate}` : ""}, par ${unit}`
+        : priceSource
+          ? "Prix catalogue de la fiche produit"
+          : null,
+    suggested: null,
+  };
+}
+
 export function OrderEditor({
   orderId,
   catalog,
@@ -147,19 +192,27 @@ export function OrderEditor({
   today?: string;
   orderId: string;
   catalog: CatalogRow[];
-  others: CatalogRow[];
+  others: OtherItem[];
   /** Bon d'une commande groupée (v0.166) : frais répartis sur le groupe, envoi depuis la commande groupée. */
   group?: { href: string; number: string | null } | null;
   initial: { expectedDate: string; comment: string; lines: { itemId: string; amount: string; unitPriceHt: string }[] };
-  supplier: { franco: Franco | null; cutoff: string | null; fee: DeliveryFeeRule; email?: string | null };
+  supplier: {
+    name: string;
+    franco: Franco | null;
+    cutoff: string | null;
+    fee: DeliveryFeeRule;
+    email?: string | null;
+  };
 }) {
   const [s, a, p] = useActionState(saveOrderAction, idle);
   const aSubmit = useKeptSubmit(s, a);
   const [head, setHead] = useState({ expectedDate: initial.expectedDate, comment: initial.comment });
   const startRows = useMemo(() => {
-    const extra = others.filter((o) => initial.lines.some((l) => l.itemId === o.itemId));
+    const extra = others
+      .filter((o) => initial.lines.some((l) => l.itemId === o[0]))
+      .map((o) => otherRow(o, supplier.name));
     return [...catalog, ...extra];
-  }, [catalog, others, initial.lines]);
+  }, [catalog, others, initial.lines, supplier.name]);
   const [rows, setRows] = useState<CatalogRow[]>(startRows);
   const [values, setValues] = useState<Record<string, { amount: string; price: string }>>(() =>
     Object.fromEntries([
@@ -170,6 +223,7 @@ export function OrderEditor({
   const [q, setQ] = useState("");
   const [onlyFilled, setOnlyFilled] = useState(false);
   const [toAdd, setToAdd] = useState("");
+  const [showOthers, setShowOthers] = useState(false);
   const set = (id: string, patch: Partial<{ amount: string; price: string }>) =>
     setValues((v) => ({ ...v, [id]: { ...(v[id] ?? { amount: "", price: "" }), ...patch } }));
 
@@ -236,8 +290,9 @@ export function OrderEditor({
       return n;
     });
   const addOther = () => {
-    const o = others.find((x) => x.itemId === toAdd);
-    if (!o || rows.some((r) => r.itemId === o.itemId)) return;
+    const found = others.find((x) => x[0] === toAdd);
+    if (!found || rows.some((r) => r.itemId === found[0])) return;
+    const o = otherRow(found, supplier.name);
     setRows((rs) => [...rs, o]);
     set(o.itemId, { amount: "", price: o.price ? fmtQ(o.price) : "" });
     setToAdd("");
@@ -414,15 +469,25 @@ export function OrderEditor({
         <div className="flex flex-wrap items-end gap-2">
           <div>
             <Label htmlFor="e-add">Ajouter un autre produit</Label>
-            <Select id="e-add" value={toAdd} onChange={(e) => setToAdd(e.target.value)} className="h-9 w-64 text-meta">
+            {/* Options dessinées au premier contact (900 produits : ~65 Ko de HTML en moins à l'ouverture). */}
+            <Select
+              id="e-add"
+              value={toAdd}
+              onChange={(e) => setToAdd(e.target.value)}
+              onFocus={() => setShowOthers(true)}
+              onPointerDown={() => setShowOthers(true)}
+              onKeyDown={() => setShowOthers(true)}
+              className="h-9 w-64 text-meta"
+            >
               <option value="">Choisir…</option>
-              {others
-                .filter((o) => !rows.some((r) => r.itemId === o.itemId))
-                .map((o) => (
-                  <option key={o.itemId} value={o.itemId}>
-                    {o.name}
-                  </option>
-                ))}
+              {showOthers &&
+                others
+                  .filter((o) => !rows.some((r) => r.itemId === o[0]))
+                  .map((o) => (
+                    <option key={o[0]} value={o[0]}>
+                      {o[1]}
+                    </option>
+                  ))}
             </Select>
           </div>
           <Button type="button" variant="secondary" size="sm" onClick={addOther} disabled={!toAdd}>

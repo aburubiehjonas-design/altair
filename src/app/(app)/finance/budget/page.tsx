@@ -135,7 +135,7 @@ export default async function BudgetPage({
             <SubmitOnChange />
             <button
               type="submit"
-              className="h-9 rounded-btn border border-border bg-surface font-semibold shadow-xs hover:border-border-strong hover:bg-surface-2 px-3 text-sm"
+              className="h-10 rounded-btn border border-border bg-surface font-semibold shadow-xs hover:border-border-strong hover:bg-surface-2 px-3 text-sm"
             >
               Afficher
             </button>
@@ -285,7 +285,7 @@ export default async function BudgetPage({
             </div>
             <button
               type="submit"
-              className="h-9 rounded-btn border border-border bg-surface font-semibold shadow-xs hover:border-border-strong hover:bg-surface-2 px-3 text-sm"
+              className="h-10 rounded-btn border border-border bg-surface font-semibold shadow-xs hover:border-border-strong hover:bg-surface-2 px-3 text-sm"
             >
               Calculer
             </button>

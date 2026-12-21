@@ -2,7 +2,14 @@
 
 ## V2 · Préparation du restaurant pilote
 
-- [x] Audit base de données, code, vitesse et serveur (v0.773) : vitesse de la base dans Admin › Santé, journaux du serveur bornés, outils de charge réparés, code mort retiré. Reste : retrait des 17 tables des modules retirés (accord de Jonas, K-735).
+- [x] Audit base de données, code, vitesse et serveur (v0.779) : vitesse de la base dans Admin › Santé, journaux du serveur bornés, outils de charge réparés, code mort retiré. Reste : retrait des 17 tables des modules retirés (accord de Jonas, K-775).
+- [x] Achats, 4 tours d'audit avec corrections (v0.778) : ratio matière juste avec un inventaire incomplet, avoir trop grand confirmé, brouillon de commande allégé, finitions téléphone (K-760).
+- [x] Site vitrine 4 tours (v0.777) : partage par page, 3 textes faux corrigés, onglets tablette, 44 px au doigt. Reste : HTTP/2 Nginx (root), liste « Bientôt » à revoir avec Jonas.
+- [x] Audit applis, 4 tours (v0.776) : R1-01 à R4-02, AP2-11. Reste avec Jonas : notification réelle, AP2-14, AP2-18, empreinte Google Play (K-733).
+- [x] Audit HACCP + pages communes 100/100, tour 2 (v0.766) : recherche (onglets RH, écrans HACCP, fautes de frappe, Ctrl K), notifications regroupées, suivi HACCP « — », accueil lecture seule.
+- [x] Audit HACCP + pages communes 100/100, tour 1 (v0.765) : page Aide (404), allergènes par établissement (K-580), pluriels HACCP, textes des rappels.
+- [x] Faire connaître ALTAIR (v0.763, migration 0289) : 9 conseils pratiques sourcés sur le site, Admin › « Faire connaître ALTAIR » (actions Google, recherches visées, réseaux d'ALTAIR, calendrier de publications, campagnes Google Ads à importer), « sans paiement » sur le site (go de Jonas le 21/12).
+- [ ] Faire connaître ALTAIR : créer les comptes TikTok, Instagram, Facebook, LinkedIn, YouTube d'ALTAIR et les enregistrer dans l'admin ; recoller les mots-clés des stores (Jonas, K-760).
 - [x] Audit applis v0.705, lot 3 code (v0.761) : AP2-03, 04, 05, 15. Reste : publier les 5 applis (go de Jonas), AP2-11, AP2-14, empreinte Google Play (K-733).
 - [x] Second nettoyage des modules retirés (v0.760) : moteur interne, tests et démo des modules retirés en v0.747 (K-734).
 - [x] Audit 100/100 HACCP/Finance, lot 4 (v0.757) : C-12 recherche (pages, factures, HACCP, lots), C-13 Mes modules, C-15 et C-16 vérifiés.
@@ -14,7 +21,7 @@
 - [x] Audit applis v0.705, lot 1 plus d'impasse (v0.741) : AP2-06, 07, 08, 09, 10, 12, 13, 16, 17, 19 (reste K-733 : lots 2 à 4).
 - [x] Audit 100/100 HACCP/Finance, lot 2 (v0.743) : C-02 achats incomplets, C-03 coût nourriture, C-05 centime, C-06 comparaisons.
 - [x] Audit 100/100 HACCP/Finance, lot 3 (v0.744) : C-04 salaires lus dans les charges + taux demandé une fois, C-07 abonnements sans loyer/assurance, C-08 fréquence des charges fixes, C-09 prévisions partielles, C-10 « Tous » sur Masse salariale.
-- [x] Audit rôles et réglages du 21/12 (v0.731, RO-01 à RO-10) : pas d'escalade par la gestion des membres, rôle Achats sur l'accueil Achats, rôles lisibles module par module, comparaison des rôles, Mes accès, gérant de groupe verrouillé (attend la validation de Jonas).
+- [x] Audit rôles et réglages du 21/12 (v0.731, RO-01 à RO-10) : pas d'escalade par la gestion des membres, rôle Achats sur l'accueil Achats, rôles lisibles module par module, comparaison des rôles, Mes accès, gérant de groupe verrouillé (go de Jonas le 21/12).
 - [x] Site vitrine 100/100 (v0.732) : captures au design Épure, captures téléphone, contrastes, zones de toucher, titres Google.
 - [ ] HTTP/2 sur le bloc Nginx d'ALTAIR (accord de Jonas attendu, gain de vitesse du site).
 - [x] Audit 100/100 HACCP/Finance, lot 1 (v0.736) : C-01 jours ouverts, C-11 phrase du sélecteur, C-14 RappelConso ; lots 2-4 à suivre (K-726).
@@ -26,8 +33,8 @@
 - [x] Audit total v0.700, lot 1 chiffres (v0.701) : AX-01 Charges fixes au jour près sur le mois en cours, AX-03 salaires et cotisations à côté du coût du personnel, « taux).. » (reste K-698).
 - [x] Chiffres complets (v0.700, audit du 20/12) : marge par plat reliée par le nom, Cashpad pour tous les packs qui lisent les ventes, coefficient de charges et vrais salaires des mois finis depuis Pennylane (restes K-697).
 - [ ] Chiffres complets lot D : remises et formules Cashpad réparties sur les plats, après la première vraie clé Cashpad (K-671).
-- [x] Marketing lot 1 « SEO local » (v0.696) : plan de mots-clés, suivi 6 mois des recherches Google, score SEO local, mots-clés dans les actualités (attend la validation de Jonas).
-- [x] Marketing lot 2 « Présence » (v0.697) : Google et Facebook comparés, alertes classées, notification du lundi, copie entre établissements (attend la validation de Jonas).
+- [x] Marketing lot 1 « SEO local » (v0.696) : plan de mots-clés, suivi 6 mois des recherches Google, score SEO local, mots-clés dans les actualités (go de Jonas le 21/12).
+- [x] Marketing lot 2 « Présence » (v0.697) : Google et Facebook comparés, alertes classées, notification du lundi, copie entre établissements (go de Jonas le 21/12).
 - [x] Marketing lot 3 « E-réputation » (v0.698) : avis Facebook, évolution des thèmes, alerte sujet sensible, rapport (attend la validation de Jonas ; reliez de nouveau Facebook).
 - [x] Marketing lot 4 « Réseaux » (v0.699, migration 0286) : réponses aux commentaires, recopie multi-établissements, comparaison Instagram (reliez de nouveau Facebook).
 - [x] Site sans gratuité ni prix (v0.689, demande de Jonas du 20/12) : textes, FAQ, SEO, stores, CGU § 4 ; contact aburubiehaltair@gmail.com.
@@ -36,7 +43,7 @@
 - [x] v0.695 Commander « Plus rapide ailleurs » : même produit chez un fournisseur qui livre plus tôt (ou qui part sans attendre un franco), bascule en un clic, bouton « Tout passer au plus rapide » (demande de Jonas du 20/12).
 - [x] v0.685 Inscription confirmée par e-mail (demande de Jonas du 20/12, annule ADR-212) : compte en attente, lien par la boîte ALTAIR, connexion refusée avant confirmation, connexion directe après le lien (restes K-697). Attend la validation de Jonas.
 - [x] Audit complet des bugs du 20/12 (v0.677) : 3 568 pages, 1 214 envois de formulaires, 7 485 adresses piégées, cloisonnement gérant ; refus en erreur 500, dates UTC, dates impossibles, montants mal saisis corrigés ; robots dans `scripts/audit-bugs/` (restes K-686).
-- [x] v0.675 Achats, audit extrême du 20/12 lot 1 : avoirs partiels, avoir reçu noté par le restaurant, doublons d'avoir, numéro client figé sur le bon (attend la validation de Jonas).
+- [x] v0.675 Achats, audit extrême du 20/12 lot 1 : avoirs partiels, avoir reçu noté par le restaurant, doublons d'avoir, numéro client figé sur le bon (go de Jonas le 21/12).
 - [x] v0.678 Achats, audit extrême du 20/12 lot 2 « Prix justes » : tolérance d'écart de prix, envoi bloqué sans numéro client (option), nature et motif des prix, doublons de facture ; supprimer un produit (archivé, historique gardé) et unité sachet (demandes de Jonas du 20/12).
 - [x] v0.694 Mercuriales reçues par e-mail : adresse Gmail par groupe d'établissements ou par établissement, lecture IMAP en lecture seule, prix mis à jour pour tous les établissements du groupe, lignes douteuses à vérifier (ADR-374, K-692 ; attend le feu vert de Jonas).
 - [ ] Achats, audit extrême lot 3 « Pennylane et terrain » : avoirs lus dans Pennylane, un avoir réparti sur plusieurs demandes, réception hors réseau.
@@ -378,9 +385,16 @@
 - [ ] Rapprocher un export Cashpad réel et des pièces Pennylane pilote, puis valider le parcours anti-impayés.
 - [ ] Ajouter preuve de règlement, clôture financière et relance, puis brouillons et validation du Flash.
 
+## Terminé (21/12/2026, v0.775 « Mise en place d'un nouveau restaurant »)
+- [x] Audit des 4 parcours d'un nouveau membre (inscription et accueil, Achats, RH et Planning, HACCP) et corrections (carte « Mise en place », préréglages en un clic, retards HACCP, étape prix).
+## Terminé (21/12/2026, v0.773-0.774 « Sécurité, 2 tours »)
+- [x] Tour 2 : RLS sur 9 tables annexes (mercuriales reçues, restaurants, appareils, codes…), robots rejoués.
+- [x] Comptes et appartenances cloisonnés entre restaurants (RLS `users`/`memberships`), allergies chiffrées (`sealedText`).
+- [ ] Restes K-773 : RLS `sessions`/`account_invites`, ClamAV et relecture serveur (accès root).
+
 ## Terminé (21/12/2026, v0.750 « Sécurité renforcée »)
 - [x] Audit sécurité complet : SEC-01 mercuriales par e-mail (expéditeur prouvé), SEC-02 K-644 (secrets des comptes), SEC-03 fonction SECURITY DEFINER, SEC-04 `x-middleware-rewrite`, SEC-05 type des pièces jointes.
-- [ ] Restes K-703 : ClamAV (accord de Jonas), chiffrement des allergies avant de rouvrir Clientèle, relecture serveur depuis le PC de Jonas.
+- [x] Restes K-703 repris en v0.773 (voir K-773).
 
 ## Terminé (18/12/2026, v0.566 « Site vitrine plus rapide »)
 - [x] Intro animée retirée, apparitions sans attente du script, effets allégés sur téléphone, capture du haut sans priorité haute.

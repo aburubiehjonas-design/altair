@@ -74,3 +74,36 @@ export function stepOpen(s: StarterStep, facts: StarterFacts, canManage: boolean
   if (s.key === "releve") return facts.equipment > 0;
   return !s.manager || canManage;
 }
+
+/**
+ * Équipements courants d'un restaurant (audit « nouveau membre autonome », 21/12/2026) : ajoutés en un clic sur un compte
+ * neuf, avec la plage de repère du type (EQUIPMENT_KINDS) et 2 relevés par jour. Tout se renomme ou se règle ensuite.
+ * `checked` : coché d'avance (presque tous les restaurants en ont).
+ */
+export const STARTER_EQUIPMENT: readonly {
+  code: string;
+  name: string;
+  kind: "refrigerateur" | "congelateur" | "chambre_positive" | "chambre_negative" | "saladette" | "vitrine";
+  location: string;
+  checked: boolean;
+}[] = [
+  { code: "frigo-cuisine", name: "Frigo cuisine", kind: "refrigerateur", location: "Cuisine", checked: true },
+  { code: "congelateur", name: "Congélateur", kind: "congelateur", location: "Cuisine", checked: true },
+  { code: "frigo-bar", name: "Frigo bar", kind: "refrigerateur", location: "Bar", checked: false },
+  { code: "saladette", name: "Saladette", kind: "saladette", location: "Cuisine", checked: false },
+  {
+    code: "chambre-positive",
+    name: "Chambre froide positive",
+    kind: "chambre_positive",
+    location: "Réserve",
+    checked: false,
+  },
+  {
+    code: "chambre-negative",
+    name: "Chambre froide négative",
+    kind: "chambre_negative",
+    location: "Réserve",
+    checked: false,
+  },
+  { code: "vitrine", name: "Vitrine réfrigérée", kind: "vitrine", location: "Salle", checked: false },
+];

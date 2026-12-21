@@ -26,7 +26,7 @@ export function SuggestionButton({
       <button
         type="submit"
         disabled={p}
-        className="rounded-lg border border-border bg-surface px-2 py-1 text-xs font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2 disabled:opacity-50"
+        className="inline-flex h-8 items-center rounded-btn border border-border bg-surface px-3 text-xs font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2 disabled:opacity-50"
       >
         Garder
       </button>
