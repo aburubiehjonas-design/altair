@@ -1681,6 +1681,7 @@ export async function grantEmployeeAccessBulk(
 
 /** Retire l'accès : membre « Employé » supprimé de l'organisation, sessions fermées. Un responsable garde son rôle (à gérer dans l'administration). */
 export async function revokeEmployeeAccess(ctx: AccessContext, employeeId: string, dbx: DB = defaultDb) {
+  assertNotAssistance((m) => new SpaceError(m));
   assertPermission(ctx, "team.manage");
   const e = await loadEmployeeFor(ctx, employeeId, dbx);
   if (!e.userId) throw new SpaceError("Ce salarié n'a pas d'accès.");

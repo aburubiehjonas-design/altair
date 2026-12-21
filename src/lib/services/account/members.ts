@@ -15,6 +15,7 @@ import {
   ROLE_LABEL,
   ROLE_PERMISSIONS,
   assertPermission,
+  effectivePermissions,
   hasPermission,
   memberSubject,
   type AccessContext,
@@ -24,6 +25,7 @@ import {
 import { encryptionAvailable } from "@/lib/auth/secret-box";
 import { findProfile, profilePermissions } from "@/lib/auth/job-profiles";
 import {
+  MODULE_ROLES,
   describeModuleRoles,
   moduleRolesOf,
   normalizeModuleRoles,
@@ -103,6 +105,35 @@ function assertCanHandle(ctx: AccessContext, role: Role) {
     throw new MemberError("Seul le propriétaire peut gérer un administrateur.");
 }
 
+/**
+ * Pas d'escalade (audit rôles 21/12, RO-01) : on ne donne, ne modifie ni ne supprime un accès plus large que le sien.
+ * Le propriétaire et l'administrateur ont tous les droits : la règle ne change rien pour eux. Elle vise un membre à qui le
+ * propriétaire a ajouté « Gérer les membres » sans lui donner tout le reste (il ne crée pas un Directeur, même pour un second compte).
+ */
+const BEYOND_OWN_RIGHTS =
+  "Cet accès donne des droits que vous n'avez pas vous-même : demandez au propriétaire du compte.";
+export const withinOwnRights = (ctx: AccessContext, perms: Iterable<string>) => {
+  for (const p of perms) if (!hasPermission(ctx, p as Permission)) return false;
+  return true;
+};
+function assertWithinOwnRights(ctx: AccessContext, perms: Iterable<string>) {
+  if (!withinOwnRights(ctx, perms)) throw new MemberError(BEYOND_OWN_RIGHTS);
+}
+/** Rôles complets que cet appelant peut donner : l'administrateur reste au propriétaire, et jamais plus que ses propres droits. */
+export const grantableRolesFor = (ctx: AccessContext): Role[] =>
+  GRANTABLE_ROLES.filter((r) => (r !== "admin" || ctx.role === "owner") && withinOwnRights(ctx, ROLE_PERMISSIONS[r]));
+/** Niveaux par module que cet appelant peut donner (les autres sont grisés : il n'a pas lui-même ces droits). */
+export const grantableModuleLevelsFor = (ctx: AccessContext): Record<string, ("lecture" | "modification")[]> =>
+  Object.fromEntries(
+    MODULE_ROLES.map((d) => [
+      d.code,
+      (["lecture", "modification"] as const).filter((l) => withinOwnRights(ctx, l === "lecture" ? d.read : d.edit)),
+    ]),
+  );
+/** Droits que donne le rôle choisi dans le formulaire (rôle complet ou rôles par module). */
+const grantedBy = (d: { role: Role | "module"; moduleRoles?: Record<string, string> }): readonly string[] =>
+  d.role === "module" ? moduleGrants(d) : ROLE_PERMISSIONS[d.role];
+
 /** Un administrateur limité à certains établissements ne donne pas « tous les établissements » et reste dans son périmètre. */
 async function checkScope(ctx: AccessContext, d: z.infer<typeof memberSchema>, dbx: DB) {
   if (d.allEstablishments && ctx.establishmentIds !== null)
@@ -178,11 +209,13 @@ export async function listMembers(ctx: AccessContext, dbx: DB = defaultDb) {
       disabledAt: u.disabledAt,
       mfaAt: u.totpEnabledAt,
       createdBy: u.createdByOrganizationId,
+      viaGroup: m.viaGroup,
     })
     .from(m)
     .innerJoin(u, eq(u.id, m.userId))
     .where(eq(m.organizationId, ctx.organizationId))
-    .orderBy(asc(u.displayName));
+    // Audit rôles RO-07 : le propriétaire en tête de liste, puis par nom.
+    .orderBy(sql`${m.role} <> 'owner'`, asc(u.displayName));
   const ids = rows.map((r) => r.id);
   const scopes = ids.length
     ? await dbx
@@ -240,16 +273,23 @@ export async function listMembers(ctx: AccessContext, dbx: DB = defaultDb) {
       /** Rôles par module (v0.251) : niveau de chaque module, sinon null. */
       moduleRoles: r.role === "module" ? moduleRolesOf(r) : null,
       editable:
+        // Audit rôles RO-08 : l'accès d'un gérant de groupe est réglé par Admin ALTAIR (groupe d'établissements) ;
+        // modifié ici, il serait remis tel quel à la prochaine mise à jour du groupe.
+        !r.viaGroup &&
         r.userId !== ctx.userId &&
         r.role !== "owner" &&
         (r.role !== "admin" || ctx.role === "owner") &&
+        withinOwnRights(
+          ctx,
+          effectivePermissions(r.role as Role, r.permissionsAdded ?? [], r.permissionsRemoved ?? []),
+        ) &&
         withinCallerScope(
           ctx,
           r.all,
           establishments.map((e) => e.id),
         ),
       /** Seul le propriétaire ajoute ou retire des accès à une personne (jamais à un autre propriétaire ni à lui-même). */
-      customizable: ctx.role === "owner" && r.userId !== ctx.userId && r.role !== "owner",
+      customizable: ctx.role === "owner" && !r.viaGroup && r.userId !== ctx.userId && r.role !== "owner",
     };
   });
 }
@@ -332,6 +372,7 @@ export async function inviteMember(
   assertPermission(ctx, "members.manage");
   const d = inviteSchema.parse(input);
   assertCanHandle(ctx, d.role);
+  assertWithinOwnRights(ctx, grantedBy(d));
   const ests = await checkScope(ctx, d, dbx);
   return dbx.transaction(async (tx) => {
     // Verrou sur le compte : deux organisations ne le reprennent pas en même temps.
@@ -414,7 +455,15 @@ async function loadMember(ctx: AccessContext, membershipId: string, dbx: DB) {
     .where(and(eq(schema.memberships.id, membershipId), eq(schema.memberships.organizationId, ctx.organizationId)));
   if (!m) throw new MemberError("Membre introuvable.", { code: "introuvable" });
   if (m.m.userId === ctx.userId) throw new MemberError("Vous ne pouvez pas modifier votre propre accès.");
+  if (m.m.viaGroup)
+    throw new MemberError(
+      "Cet accès vient d'un groupe d'établissements : il se règle avec l'équipe ALTAIR, qui l'a ouvert à votre demande.",
+    );
   assertCanHandle(ctx, m.m.role as Role);
+  assertWithinOwnRights(
+    ctx,
+    effectivePermissions(m.m.role as Role, m.m.permissionsAdded ?? [], m.m.permissionsRemoved ?? []),
+  );
   if (ctx.establishmentIds !== null) {
     // Appelant limité à certains établissements : il ne gère pas un membre qui voit plus que lui.
     const own = await dbx
@@ -444,6 +493,7 @@ export async function updateMember(
   const before = await loadMember(ctx, membershipId, dbx);
   const d = memberSchema.parse(input);
   assertCanHandle(ctx, d.role);
+  assertWithinOwnRights(ctx, grantedBy(d));
   const ests = await checkScope(ctx, d, dbx);
   await dbx.transaction(async (tx) => {
     const prev = await tx
@@ -554,6 +604,8 @@ export async function memberResetLink(ctx: AccessContext, membershipId: string, 
 
 /** Retire l'accès à l'organisation : appartenance supprimée, liens d'invitation annulés, sessions fermées. Le compte et l'historique restent. */
 export async function removeMember(ctx: AccessContext, membershipId: string, dbx: DB = defaultDb) {
+  // Audit rôles RO-05 : comme inviter ou modifier, supprimer un membre n'est pas un geste d'assistance de l'équipe ALTAIR.
+  assertNotAssistance((m) => new MemberError(m));
   assertPermission(ctx, "members.manage");
   const m = await loadMember(ctx, membershipId, dbx);
   await dbx.transaction(async (tx) => {
