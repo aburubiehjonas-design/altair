@@ -167,7 +167,11 @@ export default async function RestaurantPage({ params }: Props) {
       )}
 
       <p className="mt-10 flex items-center gap-2 text-xs text-muted">
-        <AltairMark className="h-4 w-4" /> Page tenue à jour par le restaurant avec ALTAIR.
+        <AltairMark className="h-4 w-4" /> Page tenue à jour par le restaurant avec{" "}
+        <a href="/decouvrir" className="font-semibold text-fg hover:underline" data-propulse>
+          ALTAIR, le système des restaurants
+        </a>
+        .
       </p>
     </main>
   );

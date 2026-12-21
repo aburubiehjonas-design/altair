@@ -5,10 +5,20 @@ import { StoreBadges } from "@/components/site/stores";
 import { GUIDE_LINKS, MODULE_LINKS, PAGES, SITE_HOME } from "@/lib/site/nav";
 
 /** Pied de page du site public : plan complet, mentions de marque (© 2021, origine) (jamais le numéro de version). */
-export function SiteFooter({ signupOpen }: { signupOpen: boolean }) {
+export function SiteFooter({
+  signupOpen,
+  socials = [],
+}: {
+  signupOpen: boolean;
+  /** Comptes d'ALTAIR sur les réseaux (Admin ALTAIR › Faire connaître ALTAIR), absents tant qu'aucun n'est saisi. */
+  socials?: { key: string; label: string; url: string }[];
+}) {
   const cols: { title: string; links: { href: string; label: string }[] }[] = [
     { title: "Écosystème", links: [...MODULE_LINKS, PAGES.ecosysteme] },
-    { title: "Solutions", links: [...GUIDE_LINKS, PAGES.metiers, PAGES.groupes, PAGES.demonstration] },
+    {
+      title: "Solutions",
+      links: [...GUIDE_LINKS, PAGES.metiers, PAGES.groupes, PAGES.demonstration, PAGES.conseils],
+    },
     {
       title: "ALTAIR",
       links: [
@@ -38,6 +48,22 @@ export function SiteFooter({ signupOpen }: { signupOpen: boolean }) {
             {ALTAIR_ORIGIN}
           </p>
           <StoreBadges tone="dark" className="mt-6 !justify-start" />
+          {socials.length > 0 && (
+            <ul aria-label="ALTAIR sur les réseaux" className="mt-6 flex flex-wrap gap-2">
+              {socials.map((n) => (
+                <li key={n.key}>
+                  <a
+                    href={n.url}
+                    rel="me noopener"
+                    target="_blank"
+                    className="inline-flex min-h-11 items-center rounded-full border border-white/20 px-4 text-sm font-semibold text-white/85 hover:border-white/50 hover:text-white"
+                  >
+                    {n.label}
+                  </a>
+                </li>
+              ))}
+            </ul>
+          )}
         </div>
         <nav aria-label="Pied de page" className="grid grid-cols-2 gap-8 sm:grid-cols-4">
           {cols.map((c) => (
@@ -60,9 +86,7 @@ export function SiteFooter({ signupOpen }: { signupOpen: boolean }) {
         </nav>
       </div>
       <div className="border-t border-white/10">
-        <p className="st-wrap py-5 text-xs text-white/50">
-          {ALTAIR_COPYRIGHT} · Les marques citées dans les comparaisons appartiennent à leurs propriétaires.
-        </p>
+        <p className="st-wrap py-5 text-xs text-white/50">{ALTAIR_COPYRIGHT}</p>
       </div>
     </footer>
   );

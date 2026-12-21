@@ -1,0 +1,65 @@
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { and, eq } from "drizzle-orm";
+import { db, pool, schema } from "@/lib/db/pool";
+import { PlatformAccessError, PlatformActionError } from "@/lib/services/platform/platform";
+import {
+  publicSocials,
+  readPromotion,
+  resetPublicSocialsCache,
+  saveSocials,
+  setActionDone,
+} from "@/lib/services/platform/promotion";
+import { makeTenant, resetTestDatabase } from "./helpers";
+
+let A: Awaited<ReturnType<typeof makeTenant>>;
+let R: Awaited<ReturnType<typeof makeTenant>>;
+
+beforeAll(async () => {
+  await resetTestDatabase();
+  A = await makeTenant("TEST");
+  await db.update(schema.users).set({ platformAdmin: true }).where(eq(schema.users.id, A.userId));
+  R = await makeTenant("Restaurant");
+});
+afterAll(async () => {
+  await pool.end();
+});
+
+describe("Faire connaître ALTAIR (administration)", () => {
+  it("un membre qui n'est pas administrateur ALTAIR ne peut rien enregistrer", async () => {
+    await expect(saveSocials(R.userId, { instagram: "instagram.com/x" })).rejects.toBeInstanceOf(PlatformAccessError);
+    await expect(setActionDone(R.userId, "conseils", true)).rejects.toBeInstanceOf(PlatformAccessError);
+    expect(await readPromotion()).toEqual({ socials: {}, done: {} });
+  });
+
+  it("enregistre les comptes, les montre au site et journalise", async () => {
+    await saveSocials(A.userId, { instagram: "instagram.com/altair.paris", tiktok: "" }, { ip: "203.0.113.9" });
+    expect((await readPromotion()).socials).toEqual({ instagram: "https://instagram.com/altair.paris" });
+    resetPublicSocialsCache();
+    expect(await publicSocials()).toEqual([
+      { key: "instagram", label: "Instagram", url: "https://instagram.com/altair.paris" },
+    ]);
+    const audit = await db
+      .select()
+      .from(schema.auditLog)
+      .where(and(eq(schema.auditLog.action, "platform.promotion_socials"), eq(schema.auditLog.userId, A.userId)));
+    expect(audit).toHaveLength(1);
+  });
+
+  it("une adresse refusée n'écrit rien, pas même les autres", async () => {
+    await expect(
+      saveSocials(A.userId, { instagram: "instagram.com/autre", facebook: "https://evil.example/x" }),
+    ).rejects.toBeInstanceOf(PlatformActionError);
+    expect((await readPromotion()).socials.instagram).toBe("https://instagram.com/altair.paris");
+  });
+
+  it("coche et décoche une action, sans toucher aux comptes ; refuse une action inconnue ou déjà faite", async () => {
+    await setActionDone(A.userId, "conseils", true, { ip: null }, db, "2026-12-21");
+    expect((await readPromotion()).done).toEqual({ conseils: "2026-12-21" });
+    await setActionDone(A.userId, "conseils", false);
+    const p = await readPromotion();
+    expect(p.done).toEqual({});
+    expect(p.socials.instagram).toBe("https://instagram.com/altair.paris");
+    await expect(setActionDone(A.userId, "inconnue", true)).rejects.toBeInstanceOf(PlatformActionError);
+    await expect(setActionDone(A.userId, "search-console", true)).rejects.toBeInstanceOf(PlatformActionError);
+  });
+});

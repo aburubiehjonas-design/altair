@@ -32,7 +32,8 @@ export const FEATURES = [
 ];
 
 /** Organisation, site et logiciel : posés sur toutes les pages publiques. */
-export function siteGraph() {
+/** `sameAs` : adresses des comptes d'ALTAIR sur les réseaux (Admin ALTAIR), pour que Google relie la marque à ses comptes. */
+export function siteGraph(sameAs: string[] = []) {
   const base = siteUrl();
   return {
     "@context": "https://schema.org",
@@ -45,6 +46,7 @@ export function siteGraph() {
         logo: { "@type": "ImageObject", url: `${base}/brand/icon-512.png`, width: 512, height: 512 },
         foundingDate: String(ALTAIR_SINCE),
         description: "ALTAIR, logiciel de gestion de restaurant, idée originale d'un restaurateur.",
+        ...(sameAs.length > 0 ? { sameAs } : {}),
       },
       {
         "@type": "WebSite",
@@ -100,5 +102,20 @@ export function faqPage(items: { q: string; a: string }[]) {
       name: f.q,
       acceptedAnswer: { "@type": "Answer", text: f.a },
     })),
+  };
+}
+
+/** Article de conseil (21/12/2026) : auteur et éditeur = l'organisation ALTAIR, jamais une personne. */
+export function article(a: { headline: string; description: string; path: string; dateModified: string }) {
+  return {
+    "@context": "https://schema.org",
+    "@type": "Article",
+    headline: a.headline,
+    description: a.description,
+    mainEntityOfPage: `${siteUrl()}${a.path}`,
+    dateModified: a.dateModified,
+    author: { "@id": ORG_ID() },
+    publisher: { "@id": ORG_ID() },
+    inLanguage: "fr-FR",
   };
 }

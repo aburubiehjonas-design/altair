@@ -1,0 +1,47 @@
+import { describe, expect, it } from "vitest";
+import { readFileSync } from "node:fs";
+import { MODULES } from "@/lib/site/catalog";
+import { CONSEILS, conseilPath } from "@/lib/site/conseils";
+import { GUIDES } from "@/lib/site/guides";
+import { ALL_SITE_PATHS } from "@/lib/site/nav";
+import sitemap from "@/app/sitemap";
+
+// Conseils pratiques (référencement, 21/12/2026) : des articles sourcés, reliés à un module en service.
+describe("site public : conseils pratiques", () => {
+  it("chaque article a un titre et une description uniques, lisibles dans un résultat Google", () => {
+    const titles = [...CONSEILS.map((c) => c.metaTitle), ...GUIDES.map((g) => g.metaTitle)];
+    expect(new Set(titles).size).toBe(titles.length);
+    for (const c of CONSEILS) {
+      expect(`${c.metaTitle} · ALTAIR`.length, c.metaTitle).toBeLessThanOrEqual(65);
+      expect(c.metaDescription.length, c.slug).toBeGreaterThan(80);
+      expect(c.metaDescription.length, c.slug).toBeLessThanOrEqual(160);
+      expect(c.slug).toMatch(/^[a-z0-9-]+$/);
+      expect(MODULES.some((m) => m.slug === c.module)).toBe(true);
+      expect(c.sections.length).toBeGreaterThanOrEqual(2);
+      expect(c.faq.length).toBeGreaterThanOrEqual(2);
+    }
+  });
+
+  it("chaque article cite ses sources et la date de leur relecture", () => {
+    for (const c of CONSEILS) {
+      expect(c.sources.length, c.slug).toBeGreaterThanOrEqual(1);
+      expect(c.checkedOn).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+      for (const s of c.sources) if (s.url) expect(s.url).toMatch(/^https:\/\//);
+    }
+  });
+
+  it("chaque article est au plan du site, une seule fois", () => {
+    const urls = sitemap().map((e) => e.url);
+    for (const c of CONSEILS) {
+      expect(ALL_SITE_PATHS.filter((p) => p === conseilPath(c.slug))).toHaveLength(1);
+      expect(urls.some((u) => u.endsWith(conseilPath(c.slug)))).toBe(true);
+    }
+    expect(ALL_SITE_PATHS).toContain("/decouvrir/conseils");
+  });
+
+  it("aucun nom de logiciel concurrent, aucun restaurant, aucune promesse de prix", () => {
+    const text = readFileSync("src/lib/site/conseils.ts", "utf8");
+    expect(text).not.toMatch(/\b(Combo|Skello|Traqfood|Yokitup|Yukitop|Choco|BackResto)\b/i);
+    expect(text).not.toMatch(/Soleil d'Or|gratuit|sans abonnement/i);
+  });
+});
