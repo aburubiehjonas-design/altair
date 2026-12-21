@@ -524,3 +524,11 @@ main:has([data-subnav-here]) [data-breadcrumbs] { display: none; }
   background: linear-gradient(90deg, var(--color-accent, #0c3974) 0 78%, #fff 78% 79%, #c42f33 79% 100%);
 }
 @media print { .brand-stripe::before { display: none; } }
+
+/* Audit design D-06 (v0.721) : longues listes au téléphone, 20 lignes puis « Afficher les N suivantes » (PhoneMore). */
+@media (max-width: 639.98px) {
+  [data-phone-more="closed"] ul > li:nth-child(n + 21),
+  [data-phone-more="closed"] tbody > tr:nth-child(n + 21) {
+    display: none;
+  }
+}

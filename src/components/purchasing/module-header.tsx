@@ -4,7 +4,7 @@ import { ArrowLeft, Plus, Search } from "lucide-react";
 
 /**
  * En-tête des écrans du module Achats sur tablette et téléphone (v0.203) : flèche retour, grand titre, puis à droite la loupe
- * et le bouton « + » foncé. Aucune phrase d'aide (écrans minimalistes, demande du porteur).
+ * et le bouton « + » foncé avec son libellé. Aucune phrase d'aide (écrans minimalistes, demande du porteur).
  */
 export function ModuleHeader({
   title,
@@ -50,11 +50,11 @@ export function ModuleHeader({
       {addHref && (
         <Link
           href={addHref}
-          aria-label={addLabel}
-          title={addLabel}
-          className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-accent text-white shadow-float touch-manipulation"
+          // Audit design D-22 (v0.721) : le bouton dit ce qu'il fait (« + Nouvelle fiche ») au lieu d'un « + » seul.
+          className="inline-flex h-12 shrink-0 items-center gap-1.5 rounded-btn bg-accent px-4 text-sm font-semibold text-white shadow-float touch-manipulation"
         >
-          <Plus className="h-6 w-6" aria-hidden />
+          <Plus className="h-5 w-5" aria-hidden />
+          {addLabel}
         </Link>
       )}
     </header>
