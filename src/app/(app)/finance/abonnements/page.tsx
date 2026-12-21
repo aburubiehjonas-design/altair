@@ -26,13 +26,17 @@ export default async function SubscriptionsPage({
   const sp = await searchParams;
   const scope = await loadScope(s.ctx, sp);
   const today = todayParis();
-  const { list, totals, sources } = await subscriptionsOverview(s.ctx, scope.establishmentIds, today);
+  const { list, totals, fixed, fixedTotals, sources } = await subscriptionsOverview(
+    s.ctx,
+    scope.establishmentIds,
+    today,
+  );
   return (
     <>
       <PageHeader
         eyebrow="ALTAIR Finance"
         title="Abonnements"
-        description="Logiciels, téléphone, location de matériel, assurances, loyers… : tout ce que vous payez à intervalle régulier, repéré automatiquement dans les factures d'achat (Pennylane compris) et les charges des 26 derniers mois. Rien à saisir. Coûts estimés, la comptabilité officielle reste Pennylane."
+        description="Logiciels, téléphone, location de matériel… : tout ce que vous payez à intervalle régulier, repéré automatiquement dans les factures d'achat (Pennylane compris) et les charges des 26 derniers mois. Rien à saisir. Le loyer, les assurances, les salaires et les impôts sont listés à part, hors du total. Coûts estimés, la comptabilité officielle reste Pennylane."
         actions={
           scope.establishments.length > 1 ? (
             <form method="get" action="/finance/abonnements" className="flex items-end gap-2">
@@ -108,65 +112,24 @@ export default async function SubscriptionsPage({
           pour que les factures arrivent seules.
         </EmptyState>
       ) : (
-        <Card className="min-w-0 overflow-x-auto p-0">
-          <table className={tableClass}>
-            <thead>
-              <tr>
-                <th>Abonnement</th>
-                <th>Fréquence</th>
-                <th className="text-right">Dernier paiement HT</th>
-                <th className="text-right">Par mois HT</th>
-                <th className="text-right">Par an HT</th>
-                <th>Prochaine échéance</th>
-                <th>Statut</th>
-              </tr>
-            </thead>
-            <tbody>
-              {list.map((x) => (
-                <tr key={x.key} data-subscription={x.label}>
-                  <td>
-                    <span className="font-medium">{x.label}</span>
-                    <span className="block text-xs text-muted">
-                      {ORIGIN[x.origin]}
-                      {x.category
-                        ? ` · ${EXPENSE_CATEGORIES.find((c) => c.code === x.category)?.label ?? x.category}`
-                        : ""}
-                      {x.origin !== "declare" ? ` · ${pluriel(x.occurrences, "paiement")}` : ""}
-                    </span>
-                  </td>
-                  <td>{SUBSCRIPTION_FREQUENCIES.find((f) => f.code === x.frequency)?.label}</td>
-                  <td className="num text-right">
-                    {eur(x.lastHt)}
-                    <span className="block text-xs text-muted">le {fr(x.lastDate)}</span>
-                  </td>
-                  <td className="num text-right font-medium">{eur(x.monthlyHt)}</td>
-                  <td className="num text-right">{eur(x.yearlyHt)}</td>
-                  <td>
-                    {fr(x.nextDate)}
-                    {subscriptionDueSoon(x, today) && (
-                      <span className="block text-xs text-accent">dans moins de 7 jours</span>
-                    )}
-                  </td>
-                  <td className="space-y-1">
-                    {x.status === "a_verifier" ? (
-                      <>
-                        <Badge tone="warning">À vérifier</Badge>
-                        <span className="block text-xs text-muted">aucun paiement depuis le {fr(x.lastDate)}</span>
-                      </>
-                    ) : (
-                      <Badge tone="success">Actif</Badge>
-                    )}
-                    {x.increasePct && (
-                      <span className="block text-xs text-danger" data-increase>
-                        Hausse de {x.increasePct.replace(".", ",")} % (avant : {eur(x.previousHt!)})
-                      </span>
-                    )}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </Card>
+        <SubscriptionTable list={list} today={today} />
+      )}
+      {fixed.length > 0 && (
+        <section className="mt-8" data-fixed-charges aria-labelledby="ab-fixes">
+          <h2 id="ab-fixes" className="text-h3 font-semibold">
+            Loyer, assurances et autres charges fixes
+          </h2>
+          <p className="mb-3 text-sm text-muted">
+            Payés eux aussi chaque mois ou chaque année, mais ce ne sont pas des abonnements : ils ne sont pas dans le
+            total du haut. {fixedTotals.count ? `Ensemble : ${eur(fixedTotals.monthlyHt)} HT par mois.` : ""} Leur
+            détail est dans{" "}
+            <Link href="/finance/charges-fixes" className="text-accent hover:underline">
+              Charges fixes
+            </Link>
+            .
+          </p>
+          <SubscriptionTable list={fixed} today={today} first="Charge" />
+        </section>
       )}
       <p className="mt-4 text-xs text-muted">
         Règle de repérage : paiements espacés d&apos;environ un mois (26 à 35 jours), un trimestre ou un an, montant HT
@@ -174,5 +137,69 @@ export default async function SubscriptionsPage({
         arrêté, oublié ou facture manquante).
       </p>
     </>
+  );
+}
+
+type Row = Awaited<ReturnType<typeof subscriptionsOverview>>["list"][number];
+
+function SubscriptionTable({ list, today, first = "Abonnement" }: { list: Row[]; today: string; first?: string }) {
+  return (
+    <Card className="min-w-0 overflow-x-auto p-0">
+      <table className={tableClass}>
+        <thead>
+          <tr>
+            <th>{first}</th>
+            <th>Fréquence</th>
+            <th className="text-right">Dernier paiement HT</th>
+            <th className="text-right">Par mois HT</th>
+            <th className="text-right">Par an HT</th>
+            <th>Prochaine échéance</th>
+            <th>Statut</th>
+          </tr>
+        </thead>
+        <tbody>
+          {list.map((x) => (
+            <tr key={x.key} data-subscription={x.label}>
+              <td>
+                <span className="font-medium">{x.label}</span>
+                <span className="block text-xs text-muted">
+                  {ORIGIN[x.origin]}
+                  {x.category ? ` · ${EXPENSE_CATEGORIES.find((c) => c.code === x.category)?.label ?? x.category}` : ""}
+                  {x.origin !== "declare" ? ` · ${pluriel(x.occurrences, "paiement")}` : ""}
+                </span>
+              </td>
+              <td>{SUBSCRIPTION_FREQUENCIES.find((f) => f.code === x.frequency)?.label}</td>
+              <td className="num text-right">
+                {eur(x.lastHt)}
+                <span className="block text-xs text-muted">le {fr(x.lastDate)}</span>
+              </td>
+              <td className="num text-right font-medium">{eur(x.monthlyHt)}</td>
+              <td className="num text-right">{eur(x.yearlyHt)}</td>
+              <td>
+                {fr(x.nextDate)}
+                {subscriptionDueSoon(x, today) && (
+                  <span className="block text-xs text-accent">dans moins de 7 jours</span>
+                )}
+              </td>
+              <td className="space-y-1">
+                {x.status === "a_verifier" ? (
+                  <>
+                    <Badge tone="warning">À vérifier</Badge>
+                    <span className="block text-xs text-muted">aucun paiement depuis le {fr(x.lastDate)}</span>
+                  </>
+                ) : (
+                  <Badge tone="success">Actif</Badge>
+                )}
+                {x.increasePct && (
+                  <span className="block text-xs text-danger" data-increase>
+                    Hausse de {x.increasePct.replace(".", ",")} % (avant : {eur(x.previousHt!)})
+                  </span>
+                )}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </Card>
   );
 }

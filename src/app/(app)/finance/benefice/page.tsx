@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { evolutionText } from "@/lib/finance/compare";
+import { purchasesGap } from "@/lib/finance/purchases-check";
 import type { Metadata } from "next";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
@@ -56,13 +58,11 @@ function Delta({ cur, prev }: { cur: Figure; prev: Figure | undefined }) {
     <span className={`text-xs ${tone}`}>
       {m.isNegative() ? "" : "+"}
       {formatEUR(m)}
-      {d.pct !== null && (
-        <>
-          {" "}
-          ({m.isNegative() ? "" : "+"}
-          {d.pct.replace(".", ",")} %)
-        </>
-      )}
+      {/* C-06 (audit 21/12) : même écriture que Mon argent (« × 4,1 » au-delà de +200 %), rien sur une base en perte. */}
+      {d.pct !== null &&
+        prev.value !== null &&
+        !Money.of(prev.value).isNegative() &&
+        !Money.of(prev.value).isZero() && <> ({evolutionText(d.pct)})</>}
     </span>
   );
 }
@@ -215,6 +215,15 @@ export default async function ProfitPage({
     `/finance/benefice?${new URLSearchParams({ e: scope.selection, from: scope.period.from, to: scope.period.to, maille: granularity, cmp: compare, ...(hourDate ? { jour: hourDate } : {}), ...over })}`;
   const cmpLabel = PROFIT_COMPARE_MODES.find((m) => m.code === compare)!;
   const t = data?.total;
+  // C-02 (audit 21/12) : achats bien plus bas que sur la période comparée = factures pas encore arrivées.
+  const abs = (v: string | null) => (v ? v.replace(/^-/, "") : null);
+  const gap =
+    t && t.compare
+      ? purchasesGap(
+          { purchasesHt: abs(t.line.costOfGoods.value), revenueHt: t.line.revenueHt.value },
+          { purchasesHt: abs(t.compare.line.costOfGoods.value), revenueHt: t.compare.line.revenueHt.value },
+        )
+      : null;
 
   return (
     <>
@@ -324,6 +333,15 @@ export default async function ProfitPage({
             />
           </div>
 
+          {gap && (
+            <div className="mt-6" data-purchases-gap>
+              <Alert tone="warning" title="Achats sans doute incomplets : le bénéfice est trop beau">
+                Marchandises à {gap.currentPct.replace(".", ",")} % du CA, contre {gap.usualPct.replace(".", ",")} % sur
+                la période comparée. Des factures d&apos;achat ne sont pas encore arrivées. Avec la part habituelle, il
+                manquerait environ {formatEUR(Money.of(gap.missingHt))} HT (estimation).
+              </Alert>
+            </div>
+          )}
           {explained.length > 0 && (
             <Card className="mt-6" data-section="profit-explained">
               <CardTitle>En bref</CardTitle>
