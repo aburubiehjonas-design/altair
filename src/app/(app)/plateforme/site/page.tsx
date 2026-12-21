@@ -5,7 +5,12 @@ import { getPlatformSettings } from "@/lib/services/platform/platform-settings";
 import { overall, systemChecks, type CheckStatus } from "@/lib/services/platform/supervision";
 import { ActionForm } from "@/components/ui/action-form";
 import { Alert, Badge, Card, CardTitle, Label, Select } from "@/components/ui/primitives";
-import { setPlatformMailAction, setSignupOpenAction } from "../actions";
+import { LAUNCH_MONTHS, LAUNCH_PLACES, TRIAL_MONTHS, placesLeft } from "@/lib/billing/pricing";
+import { paymentReady } from "@/lib/billing/stripe-client";
+import { countRealAccounts } from "@/lib/services/billing/offer";
+import { membersWithoutOffer } from "@/lib/services/billing/billing-run";
+import { pluriel } from "@/lib/format/pluriel";
+import { openOfferAction, setPlatformMailAction, setSignupOpenAction } from "../actions";
 import { dateTimeFr as dateTime } from "../tabs";
 import { platformMetadata } from "@/app/(app)/plateforme/metadata";
 
@@ -36,11 +41,13 @@ const CHECK_LABEL: Record<CheckStatus, string> = {
 export default async function PlatformSitePage() {
   const s = await requirePage();
   if (!(await isPlatformAdmin(s.user.id))) notFound();
-  const [settings, boxes, mail, checks] = await Promise.all([
+  const [settings, boxes, mail, checks, accounts, waiting] = await Promise.all([
     getPlatformSettings(),
     listPlatformMailboxes(s.user.id),
     platformMailState(s.user.id),
     systemChecks(s.user.id),
+    countRealAccounts(),
+    membersWithoutOffer(s.user.id),
   ]);
   const health = overall(checks);
   const selectable = boxes.filter((b) => b.active);
@@ -103,6 +110,42 @@ export default async function PlatformSitePage() {
                   : "Ouvrir les inscriptions à tous les restaurants ?"
               }
             />
+          </Card>
+          <Card data-offre-payante>
+            <CardTitle
+              hint={`${pluriel(accounts, "compte")} aujourd'hui. Le site affiche ce nombre de places, jamais un autre.`}
+              action={
+                <Badge tone="accent">
+                  {placesLeft(accounts)} place{placesLeft(accounts) > 1 ? "s" : ""} sur {LAUNCH_PLACES}
+                </Badge>
+              }
+            >
+              Offre payante
+            </CardTitle>
+            <p className="mb-3 text-sm text-muted">
+              {paymentReady()
+                ? "Paiement ouvert : un compte sans abonnement à la fin de sa période gratuite perd l'accès."
+                : "Paiement pas encore branché (clés Stripe absentes du serveur) : personne n'est coupé et aucun rappel ne part."}
+            </p>
+            {waiting.length > 0 ? (
+              <>
+                <p className="mb-3 text-sm">
+                  {pluriel(waiting.length, "membre")} déjà inscrit{waiting.length > 1 ? "s" : ""} avant l&apos;offre :{" "}
+                  {waiting.map((w) => w.name).join(", ")}.
+                </p>
+                <ActionForm
+                  action={openOfferAction}
+                  submit="Leur donner l'offre de lancement"
+                  pending="Enregistrement…"
+                  confirm={`Donner ${LAUNCH_MONTHS} mois gratuits à partir d'aujourd'hui à ${pluriel(waiting.length, "membre")} et leur envoyer un e-mail d'information ?`}
+                />
+              </>
+            ) : (
+              <p className="text-sm text-muted">
+                Tous les membres ont leur offre. Après les {LAUNCH_PLACES} premiers, un nouveau membre a {TRIAL_MONTHS}{" "}
+                mois d&apos;essai.
+              </p>
+            )}
           </Card>
           <Card>
             <CardTitle hint="E-mails envoyés par ALTAIR (mot de passe oublié…).">Boîte d&apos;envoi</CardTitle>

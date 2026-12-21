@@ -132,7 +132,7 @@ export function SiteHeader({
           ))}
           {/* « FAQ » n'est plus dans la barre (v0.512) : avec elle, le menu tenait à 22 px de « Connexion » et le passait dessous
               selon le rendu des polices. Elle reste dans le tiroir et le pied de page. */}
-          {[PAGES.demonstration, PAGES.securite, PAGES.pourquoi].map((p) => (
+          {[PAGES.demonstration, PAGES.tarifs, PAGES.pourquoi].map((p) => (
             <Link
               key={p.href}
               href={p.href}
@@ -226,8 +226,8 @@ export function SiteHeader({
                     ))}
                   </ul>
                   <p className="mt-5 text-meta leading-relaxed text-white/55">
-                    ALTAIR est mis à jour chaque semaine. Chaque nouveau module arrive dans le compte des membres, sans
-                    rien payer.
+                    ALTAIR est mis à jour chaque semaine. Chaque nouveauté arrive dans votre compte, sans rien
+                    réinstaller.
                   </p>
                 </div>
               </div>
@@ -254,7 +254,7 @@ export function SiteHeader({
               ]}
             />
             <DrawerGroup title="Solutions" links={[...GUIDE_LINKS, PAGES.metiers, PAGES.groupes, PAGES.pourquoi]} />
-            <DrawerGroup title="Essayer" links={[PAGES.demonstration]} />
+            <DrawerGroup title="Essayer" links={[PAGES.demonstration, PAGES.tarifs]} />
             <DrawerGroup title="En savoir plus" links={[PAGES.conseils, PAGES.securite, PAGES.faq]} />
             <div className="grid gap-3 pb-10 pt-2">
               <Link href={cta.href} className="st-btn st-btn-red">

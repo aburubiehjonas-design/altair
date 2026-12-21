@@ -1,5 +1,7 @@
 # Feuille de route
 
+**22/12/2026 (v0.781)** : offre payante prête : 6 mois gratuits aux 10 premiers membres avec les vraies places restantes, 2 mois d'essai ensuite, tarifs sur le site, page Abonnement (carte ou prélèvement, factures, résiliation), nouvelles conditions d'utilisation. Reste K-781.
+
 **21/12/2026 (v0.780)** : base allégée de 13 tables vides des modules retirés, sans effacer aucune donnée (K-775).
 
 **21/12/2026 (v0.779)** : audit base de données, code, vitesse et serveur : vitesse de la base visible dans Admin › Base de données › Santé, journaux du serveur bornés, outils du test de charge réparés, code mort retiré ; 17 tables des modules retirés à supprimer avec l'accord de Jonas (K-775).

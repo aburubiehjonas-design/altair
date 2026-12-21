@@ -37,6 +37,12 @@ describe("RG-09 : menu Réglages en entrées claires", () => {
     expect(categoryOfPath("/profil", cats)).toBe("reglages");
   });
 
+  it("Abonnement : visible seulement pour le propriétaire du compte (jamais par défaut)", () => {
+    const hrefs = (billing: boolean) => reglagesEntries({ members: true, journal: true, billing }).map((e) => e.href);
+    expect(hrefs(true)).toContain("/administration/abonnement");
+    expect(hrefs(false)).not.toContain("/administration/abonnement");
+  });
+
   it("chaque entrée mène à une page qui existe", () => {
     for (const e of reglagesEntries({ members: true, journal: true }))
       expect(existsSync(`src/app/(app)${e.href}/page.tsx`), e.href).toBe(true);

@@ -124,6 +124,8 @@ export type PlatformOrganization = {
   hasPlatformAdmin: boolean;
   /** Adresse du premier propriétaire (contact du client). */
   ownerEmail: string | null;
+  /** Offre payante : null pour un compte pas encore passé dessus. */
+  billing: { offer: "lancement" | "essai"; freeUntil: Date; status: string | null } | null;
   /** Modules du client (packs). */
   modulePacks: string[];
   /** Villes des établissements, sans doublon (AD-10). */
@@ -191,6 +193,12 @@ async function listPlatformOrganizationsUnscoped(
     .innerJoin(u, eq(u.id, m.userId))
     .where(inArray(m.organizationId, ids))
     .groupBy(m.organizationId);
+  const b = schema.billingAccounts;
+  const billing = await dbx
+    .select({ org: b.organizationId, offer: b.offer, freeUntil: b.freeUntil, status: b.status })
+    .from(b)
+    .where(inArray(b.organizationId, ids));
+  const billBy = new Map(billing.map(({ org, ...x }) => [org, x]));
   const estBy = new Map(est.map((x) => [x.org, x]));
   const memBy = new Map(members.map((x) => [x.org, x]));
   return orgs.map((x) => {
@@ -212,6 +220,7 @@ async function listPlatformOrganizationsUnscoped(
       emailVerified: x.createdVia === "inscription" ? (mm ? mm.owners > 0 && mm.ownersPending === 0 : false) : null,
       hasPlatformAdmin: (mm?.admins ?? 0) > 0,
       ownerEmail: mm?.ownerEmail ?? null,
+      billing: billBy.get(x.id) ?? null,
     };
   });
 }

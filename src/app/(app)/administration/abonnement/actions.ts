@@ -1,0 +1,86 @@
+"use server";
+import { redirect } from "next/navigation";
+import { revalidatePath } from "next/cache";
+import { requirePage } from "@/lib/auth/session";
+import { PermissionDeniedError } from "@/lib/auth/permissions";
+import { DomainError } from "@/lib/errors";
+import { siteUrl } from "@/lib/site/url";
+import { isPackCode } from "@/lib/modules/packs";
+import {
+  cancelSubscription,
+  changeSubscription,
+  openBillingPortal,
+  resumeSubscription,
+  startCheckout,
+} from "@/lib/services/billing/subscription";
+import type { FormState } from "@/components/ui/action-form";
+
+const PATH = "/administration/abonnement";
+
+const fail = (e: unknown): FormState => {
+  if (e instanceof PermissionDeniedError)
+    return { status: "error", message: "Seul le propriétaire du compte gère l'abonnement." };
+  if (e instanceof DomainError) return { status: "error", message: e.message };
+  console.error("[abonnement]", e);
+  return { status: "error", message: "Erreur technique : rien n'a changé." };
+};
+
+const choice = (f: FormData) => ({
+  packs: f.getAll("packs").map(String).filter(isPackCode),
+  commitment: f.get("commitment") === "1",
+});
+
+export async function checkoutAction(_p: FormState, f: FormData): Promise<FormState> {
+  const s = await requirePage("structure.manage");
+  let url: string;
+  try {
+    url = (await startCheckout(s.ctx, choice(f), siteUrl())).url;
+  } catch (e) {
+    return fail(e);
+  }
+  redirect(url);
+}
+
+export async function changeAction(_p: FormState, f: FormData): Promise<FormState> {
+  const s = await requirePage("structure.manage");
+  try {
+    await changeSubscription(s.ctx, choice(f));
+  } catch (e) {
+    return fail(e);
+  }
+  revalidatePath("/", "layout");
+  return { status: "success", message: "Abonnement modifié. L'écart du mois en cours sera sur la prochaine facture." };
+}
+
+export async function cancelAction(_p: FormState, _f: FormData): Promise<FormState> {
+  const s = await requirePage("structure.manage");
+  try {
+    await cancelSubscription(s.ctx);
+  } catch (e) {
+    return fail(e);
+  }
+  revalidatePath(PATH);
+  return { status: "success", message: "Résiliation enregistrée. Votre accès reste ouvert jusqu'à la date indiquée." };
+}
+
+export async function resumeAction(_p: FormState, _f: FormData): Promise<FormState> {
+  const s = await requirePage("structure.manage");
+  try {
+    await resumeSubscription(s.ctx);
+  } catch (e) {
+    return fail(e);
+  }
+  revalidatePath(PATH);
+  return { status: "success", message: "Résiliation annulée : votre abonnement continue." };
+}
+
+export async function portalAction(_p: FormState, _f: FormData): Promise<FormState> {
+  const s = await requirePage("structure.manage");
+  let url: string;
+  try {
+    url = (await openBillingPortal(s.ctx, siteUrl())).url;
+  } catch (e) {
+    return fail(e);
+  }
+  redirect(url);
+}

@@ -169,7 +169,14 @@ export function CompanyEditForm({ company }: { company: CompanyValues & { id: st
   );
 }
 
-export function EstablishmentForm({ companies }: { companies: { id: string; legalName: string }[] }) {
+export function EstablishmentForm({
+  companies,
+  billed = false,
+}: {
+  companies: { id: string; legalName: string }[];
+  /** Abonnement en cours : l'établissement ajouté sera facturé, on le dit avant. */
+  billed?: boolean;
+}) {
   const [s, a, p] = useActionState(createEstablishmentAction, init);
   const aSubmit = useKeptSubmit(s, a);
   if (!companies.length) return <p className="text-sm text-muted">Créez d&apos;abord une société.</p>;
@@ -228,6 +235,11 @@ export function EstablishmentForm({ companies }: { companies: { id: string; lega
           <Input id="e-city" name="city" />
         </div>
       </div>
+      {billed && (
+        <p className="text-meta text-muted" data-etablissement-facture>
+          Votre abonnement compte un établissement de plus, au prorata sur la prochaine facture.
+        </p>
+      )}
       <Button type="submit" size="sm" className="h-10! px-4! text-sm! max-sm:w-full" disabled={p}>
         Créer l&apos;établissement
       </Button>

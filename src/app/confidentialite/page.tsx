@@ -88,6 +88,11 @@ export default function PrivacyPage() {
             le restaurant relie.
           </li>
           <li>
+            <strong>Paiement de l&apos;abonnement</strong> : Stripe (Irlande) reçoit le nom, l&apos;e-mail et
+            l&apos;adresse de facturation du membre, et recueille lui-même sa carte ou son IBAN. ALTAIR ne voit et ne
+            garde aucun numéro de carte ni IBAN de paiement. Stripe garde aussi les données que la loi lui impose.
+          </li>
+          <li>
             <strong>Services reliés par le restaurant</strong>, seulement s&apos;il le fait : Pennylane (lecture, et les
             écritures que le restaurant demande lui-même : facture, catégorie, paiement, selon les droits de son jeton),
             Google (fiche d&apos;établissement), Meta (Instagram, Facebook), et un assistant d&apos;IA si le restaurant
@@ -153,6 +158,7 @@ export default function PrivacyPage() {
             Session de connexion : 12 heures dans un navigateur ; dans les applications ALTAIR, 30 jours prolongés à
             l&apos;usage, 90 jours au plus après la connexion. Tentatives de connexion refusées : environ 1 jour.
           </li>
+          <li>Factures d&apos;abonnement : 10 ans (Code de commerce, art. L123-22).</li>
           <li>Copies des e-mails envoyés par ALTAIR : 12 mois.</li>
           <li>
             Photos et signatures de pointage : 31 jours. Photos d&apos;étiquettes HACCP : 6 mois (le texte reste).

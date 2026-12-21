@@ -18,6 +18,9 @@ import { Badge, Card, EmptyState, tableClass } from "@/components/ui/primitives"
 import { FilterChips } from "@/components/ui/filter-chips";
 import { Pager } from "@/components/ui/pager";
 import { pluriel } from "@/lib/format/pluriel";
+import { LAUNCH_PLACES, OFFER_LABEL, placesLeft } from "@/lib/billing/pricing";
+import { isLive } from "@/lib/billing/state";
+import { countRealAccounts } from "@/lib/services/billing/offer";
 import { AssistButton } from "./assist-button";
 import { dateFr, dateTimeFr, iconButton } from "./tabs";
 import { platformMetadata } from "@/app/(app)/plateforme/metadata";
@@ -51,12 +54,13 @@ export default async function PlatformPage({
   const sp = await searchParams;
   const q = (sp.q ?? "").trim().toLowerCase();
   const filter = parseClientFilter(sp.filtre);
-  const [all, settings, health] = await Promise.all([
+  const [all, settings, health, accounts] = await Promise.all([
     listPlatformOrganizations(s.user.id),
     getPlatformSettings(),
     systemChecks(s.user.id)
       .then(overall)
       .catch((): CheckStatus => "inconnu"),
+    countRealAccounts(),
   ]);
   // Recherche par nom, e-mail du propriétaire, ville ou groupe (AD-10), puis filtre.
   const searched = q
@@ -100,11 +104,26 @@ export default async function PlatformPage({
       value: settings.signupOpen ? <Badge tone="success">Ouvertes</Badge> : <Badge tone="warning">Fermées</Badge>,
       href: "/plateforme/site",
     },
+    {
+      label: "Places de lancement",
+      value: `${placesLeft(accounts)} sur ${LAUNCH_PLACES}`,
+      hint: "le nombre affiché sur le site",
+      href: "/plateforme/site",
+    },
   ];
   const canAssist = (o: Org) => !o.suspendedAt && !o.hasPlatformAdmin;
   const modules = (o: Org) => o.modulePacks.filter(isPackCode).map((p) => PACK_LABEL[p]);
+  const offer = (o: Org) =>
+    !o.billing
+      ? null
+      : isLive(o.billing.status)
+        ? o.billing.status === "past_due"
+          ? "Paiement refusé"
+          : "Abonné"
+        : `${OFFER_LABEL[o.billing.offer]} jusqu'au ${dateFr(o.billing.freeUntil)}`;
   const badges = (o: Org) => (
     <>
+      {offer(o) && <Badge tone={o.billing?.status === "past_due" ? "danger" : "accent"}>{offer(o)}</Badge>}
       {o.kind !== "production" && (
         <Badge tone={o.kind === "test" ? "info" : "demo"}>{o.kind === "test" ? "ALTAIR" : "Démo"}</Badge>
       )}
@@ -132,7 +151,7 @@ export default async function PlatformPage({
   return (
     <>
       <section aria-label="ALTAIR en chiffres" className="mb-6" data-founder-summary>
-        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
           {stats.map((x) => {
             const body = (
               <>

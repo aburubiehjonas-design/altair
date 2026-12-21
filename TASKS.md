@@ -2,6 +2,8 @@
 
 ## V2 · Préparation du restaurant pilote
 
+- [x] Offre payante (v0.781, migration 0294 seule) : places de lancement réelles, essai, tarifs, abonnement, factures, coupure, site et CGU (ADR-380).
+- [ ] Offre payante : compte Stripe d'AJM, essai avec les clés de test, relecture des CGU, date d'ouverture (Jonas, K-781).
 - [x] Tables vides des modules retirés enlevées de la base (v0.780, migration 0293 seule, accord de Jonas) : 13 tables, une table non vide reste (K-775).
 - [x] Audit base de données, code, vitesse et serveur (v0.779) : vitesse de la base dans Admin › Santé, journaux du serveur bornés, outils de charge réparés, code mort retiré. Reste : retrait des 17 tables des modules retirés (accord de Jonas, K-775).
 - [x] Achats, 4 tours d'audit avec corrections (v0.778) : ratio matière juste avec un inventaire incomplet, avoir trop grand confirmé, brouillon de commande allégé, finitions téléphone (K-760).

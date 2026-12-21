@@ -17,6 +17,9 @@ import { assertNotAssistance } from "@/lib/services/core/assistance-guard";
 import { assertCanDeleteStructure } from "@/lib/services/account/structure-deletion-rights";
 import { assertRecentExport } from "@/lib/services/account/export-archive-gate";
 import { eraseOrganization } from "@/lib/services/platform/platform-admin";
+import { billingAccount } from "@/lib/services/billing/offer";
+import { endSubscriptionForErasure } from "@/lib/services/billing/subscription";
+import { isLive } from "@/lib/billing/state";
 import { DomainError } from "@/lib/errors";
 
 /** Délai entre la demande et l'effacement (annulable). */
@@ -39,6 +42,22 @@ async function guard(ctx: AccessContext, dbx: DB) {
   return org;
 }
 
+/** Un abonnement se résilie d'abord : il doit être terminé quand les données s'effacent. */
+async function assertNoSubscriptionLeft(organizationId: string, dbx: DB, now: Date) {
+  const billing = await billingAccount(organizationId, dbx);
+  if (!billing || !isLive(billing.status)) return;
+  if (!billing.cancelAt)
+    throw new AccountClosureError(
+      "Résiliez d'abord votre abonnement dans Réglages › Abonnement, puis fermez le compte.",
+    );
+  if (billing.cancelAt > closureDate(now)) {
+    const from = new Date(billing.cancelAt.getTime() - CLOSURE_DAYS * 86_400_000);
+    throw new AccountClosureError(
+      `Votre engagement se termine le ${billing.cancelAt.toLocaleDateString("fr-FR", { timeZone: "Europe/Paris" })} : la fermeture se demande à partir du ${from.toLocaleDateString("fr-FR", { timeZone: "Europe/Paris" })}.`,
+    );
+  }
+}
+
 /** Programme la fermeture dans 30 jours. Exige l'archive téléchargée (7 jours) et le nom du compte retapé. */
 export async function requestAccountClosure(
   ctx: AccessContext,
@@ -55,6 +74,7 @@ export async function requestAccountClosure(
     );
   if (input.confirmName.trim() !== org.name.trim())
     throw new AccountClosureError(`Pour confirmer, retapez exactement le nom du compte : « ${org.name} ».`);
+  await assertNoSubscriptionLeft(org.id, dbx, now);
   await assertRecentExport(org.id, dbx);
   await dbx.transaction(async (tx) => {
     await tx
@@ -117,6 +137,7 @@ export async function runAccountClosures(
       failed = 0;
     for (const { id } of due) {
       try {
+        await endSubscriptionForErasure(id, dbx);
         await dbx.transaction(async (tx) => {
           const [org] = await tx
             .select()

@@ -4,7 +4,7 @@
  * réseaux, calendrier de publications prêt à copier, campagnes Google Ads complètes (exportables pour Google Ads Editor).
  *
  * RÈGLES : on parle de « membres », jamais de « clients » (porteur, 21/12) ; aucun nom de logiciel concurrent, ni dans
- * les textes ni dans les mots-clés (porteur, 18/12) ; « Ouvert à tous, sans paiement » autorisé partout (porteur, carte du 21/12), jamais de promesse pour toujours (CGU) ; aucun avis, aucune note,
+ * les textes ni dans les mots-clés (porteur, 18/12) ; « Ouvert à tous, sans engagement » (offre payante du 21/12, remplace « sans paiement »), jamais de promesse pour toujours (CGU) ; aucun avis, aucune note,
  * aucun nombre de membres inventé. Les limites de longueur des plateformes sont vérifiées par un test.
  */
 import { conseilPath } from "@/lib/site/conseils";
@@ -176,7 +176,7 @@ export const NETWORKS: {
     createUrl: "https://www.tiktok.com/signup",
     host: /^https:\/\/(www\.)?tiktok\.com\/@[\w.]+\/?$/,
     bioMax: 80,
-    bio: "Le système des restos. Hygiène, planning, achats. Ouvert à tous, sans paiement",
+    bio: "Le système des restos. Hygiène, planning, achats. Ouvert à tous, sans engagement",
     tip: "Vidéos verticales de 15 à 45 secondes, filmées en cuisine : un geste, un avant/après, un chiffre.",
   },
   {
@@ -185,7 +185,7 @@ export const NETWORKS: {
     createUrl: "https://www.instagram.com/accounts/emailsignup/",
     host: /^https:\/\/(www\.)?instagram\.com\/[\w.]+\/?$/,
     bioMax: 150,
-    bio: "ALTAIR, le système des restaurateurs 🦅\nHACCP · planning · pointeuse · commandes fournisseurs\nOuvert à tous, sans paiement. Rejoins les membres 👇",
+    bio: "ALTAIR, le système des restaurateurs 🦅\nHACCP · planning · pointeuse · commandes fournisseurs\nOuvert à tous, sans engagement. Rejoins les membres 👇",
     tip: "Carrousels « la règle expliquée » tirés des conseils du site, et Reels repris de TikTok.",
   },
   {
@@ -194,7 +194,7 @@ export const NETWORKS: {
     createUrl: "https://www.facebook.com/pages/create",
     host: /^https:\/\/(www\.)?facebook\.com\/[\w.\-]+\/?$/,
     bioMax: 255,
-    bio: "ALTAIR réunit l'hygiène, l'équipe et les achats d'un restaurant dans un seul système, sur ordinateur, tablette et téléphone. Imaginé par un restaurateur, ouvert à tous les restaurants de France, sans paiement : rapide, brasserie, traditionnel, groupe.",
+    bio: "ALTAIR réunit l'hygiène, l'équipe et les achats d'un restaurant dans un seul système, sur ordinateur, tablette et téléphone. Imaginé par un restaurateur, ouvert à tous les restaurants de France, sans engagement : rapide, brasserie, traditionnel, groupe.",
     tip: "Partager chaque conseil du site dans les groupes de restaurateurs, avec une vraie question pour lancer la discussion.",
   },
   {
@@ -203,7 +203,7 @@ export const NETWORKS: {
     createUrl: "https://www.linkedin.com/company/setup/new/",
     host: /^https:\/\/(www\.)?linkedin\.com\/company\/[\w\-]+\/?$/,
     bioMax: 120,
-    bio: "Le système des restaurants : hygiène, équipe, achats. Créé par un restaurateur. Ouvert à tous, sans paiement.",
+    bio: "Le système des restaurants : hygiène, équipe, achats. Créé par un restaurateur. Ouvert à tous, sans engagement.",
     tip: "Pour les directeurs de groupes et les écoles hôtelières : coulisses, nouveautés, chiffres du métier.",
   },
   {
@@ -262,7 +262,7 @@ export const POSTS: Post[] = [
     format: "Vidéo face caméra 30 s, filmée par toi : l'histoire d'ALTAIR",
     hook: "J'en avais marre de payer cinq logiciels pour faire tourner mon resto.",
     caption:
-      "Alors j'ai imaginé ALTAIR : l'hygiène, l'équipe et les achats au même endroit. Une idée de restaurateur, depuis 2021. Aujourd'hui, chaque restaurant de France peut devenir membre, sans paiement.",
+      "Alors j'ai imaginé ALTAIR : l'hygiène, l'équipe et les achats au même endroit. Une idée de restaurateur, depuis 2021. Aujourd'hui, chaque restaurant de France peut devenir membre, sans engagement.",
     hashtags: "#restaurateur #entrepreneur #restaurant #brasserie #fastfood",
     link: `${SITE}/decouvrir/pourquoi`,
   },
@@ -361,7 +361,7 @@ export const POSTS: Post[] = [
     format: "Vidéo 30 s : tour rapide des modules, musique rythmée",
     hook: "Un seul système pour tout le restaurant.",
     caption:
-      "HACCP, planning, pointeuse, commandes, inventaires, fiches techniques, avis Google : ALTAIR réunit tout, sur ordinateur, tablette et téléphone. Restauration rapide, brasserie, restaurant ou groupe : ouvert à tous, sans paiement.",
+      "HACCP, planning, pointeuse, commandes, inventaires, fiches techniques, avis Google : ALTAIR réunit tout, sur ordinateur, tablette et téléphone. Restauration rapide, brasserie, restaurant ou groupe : ouvert à tous, sans engagement.",
     hashtags: "#restaurant #logiciel #brasserie #fastfood #restaurateur",
     link: `${SITE}/decouvrir`,
   },
@@ -382,7 +382,7 @@ export type AdGroup = {
 export type Campaign = { name: string; goal: string; adGroups: AdGroup[] };
 
 const COMMON_DESCRIPTIONS = [
-  "Ouvert à tous les restaurants, sans paiement. Ordinateur, tablette et téléphone.",
+  "Ouvert à tous les restaurants, sans engagement. Ordinateur, tablette et téléphone.",
   "Restauration rapide, brasserie, restaurant ou groupe : un seul système pour tout gérer.",
 ];
 
@@ -411,7 +411,7 @@ export const CAMPAIGNS: Campaign[] = [
           "ALTAIR, l'HACCP simplifié",
           "Créé par un restaurateur",
           "Nettoyage et réceptions",
-          "Ouvert à tous, sans paiement",
+          "Ouvert à tous, sans engagement",
         ],
         descriptions: [
           "Températures, nettoyage, réceptions, traçabilité : tout est daté et signé sur tablette.",
@@ -442,7 +442,7 @@ export const CAMPAIGNS: Campaign[] = [
           "Planning sur le téléphone",
           "ALTAIR pour votre équipe",
           "Créé par un restaurateur",
-          "Ouvert à tous, sans paiement",
+          "Ouvert à tous, sans engagement",
         ],
         descriptions: [
           "Glisser-déposer, heures et repos vérifiés, export clair pour le comptable en fin de mois.",
@@ -465,7 +465,7 @@ export const CAMPAIGNS: Campaign[] = [
           "Heures reliées au planning",
           "ALTAIR, pointeuse resto",
           "Créé par un restaurateur",
-          "Ouvert à tous, sans paiement",
+          "Ouvert à tous, sans engagement",
         ],
         descriptions: [
           "Une tablette à l'entrée, une photo, une signature : les heures arrivent dans le planning.",
@@ -495,7 +495,7 @@ export const CAMPAIGNS: Campaign[] = [
           "Inventaires chiffrés",
           "ALTAIR pour vos achats",
           "Créé par un restaurateur",
-          "Ouvert à tous, sans paiement",
+          "Ouvert à tous, sans engagement",
         ],
         descriptions: [
           "Commandez, recevez, contrôlez : la livraison est comparée au bon de commande sur tablette.",
@@ -517,7 +517,7 @@ export const CAMPAIGNS: Campaign[] = [
           "Le vrai coût de l'assiette",
           "ALTAIR pour vos recettes",
           "Créé par un restaurateur",
-          "Ouvert à tous, sans paiement",
+          "Ouvert à tous, sans engagement",
         ],
         descriptions: [
           "Le coût de chaque portion est calculé à partir des prix de vos produits, sans calculette.",
@@ -549,7 +549,7 @@ export const CAMPAIGNS: Campaign[] = [
           "Devenez membre d'ALTAIR",
           "Créé par un restaurateur",
           "Ordinateur, tablette, mobile",
-          "Sans paiement",
+          "Sans engagement",
         ],
         descriptions: [
           "HACCP, planning, pointeuse, commandes, inventaires, fiches techniques et avis Google.",
@@ -590,7 +590,7 @@ export const SITELINKS: { text: string; url: string }[] = [
 ];
 
 /** Accroches (25 caractères au plus). */
-export const CALLOUTS = ["Sans paiement", "Ouvert à tous", "Créé par un restaurateur", "Tablette et téléphone"];
+export const CALLOUTS = ["Sans engagement", "Ouvert à tous", "Créé par un restaurateur", "Tablette et téléphone"];
 
 /** Budgets quotidiens proposés pour l'ensemble des campagnes, en centimes (partagés à parts égales entre elles). */
 export const DAILY_BUDGETS_CENTS = [1000, 2000, 4000, 8000] as const;

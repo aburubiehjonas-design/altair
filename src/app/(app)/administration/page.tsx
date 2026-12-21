@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { pluriel } from "@/lib/format/pluriel";
 import Link from "next/link";
 import { Building2, Plus, Store } from "lucide-react";
-import { requirePage } from "@/lib/auth/session";
+import { currentBilling, requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { listCompanies, listEstablishments } from "@/lib/services/account/structure";
 import { getEmployer } from "@/lib/services/team/hr-documents";
@@ -23,6 +23,7 @@ export default async function AdminPage({
   const deleted = (await searchParams).supprime;
   const [{ companies, holdings }, ests] = await Promise.all([listCompanies(s.ctx), listEstablishments(s.ctx)]);
   const canManage = hasPermission(s.ctx, "structure.manage");
+  const billing = await currentBilling();
   // Suppression (ADR-133, structure-deletion-rights.ts) : propriétaire avec accès complet, ou super-administrateur de la plateforme dans une organisation de test.
   // Depuis la v0.156, la dernière société et le dernier établissement peuvent aussi être supprimés (le compte reste, sans établissement) ;
   // l'écran de confirmation le signale.
@@ -110,7 +111,10 @@ export default async function AdminPage({
         })}
         {canManage && (
           <SettingsDisclosure icon={Plus} tone="reglages" label="Nouvel établissement" data-add="establishment">
-            <EstablishmentForm companies={companies} />
+            <EstablishmentForm
+              companies={companies}
+              billed={billing?.kind === "abonne" || billing?.kind === "impaye"}
+            />
           </SettingsDisclosure>
         )}
       </SettingsGroup>

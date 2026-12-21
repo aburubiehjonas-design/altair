@@ -5,12 +5,12 @@ Fichier généré par `pnpm db:dictionnaire` (scripts/dictionnaire-donnees.ts) d
 `src/lib/db/schema/`. Colonnes « personnel » et « secret » : même classement qu'Admin ALTAIR › Base de données
 (jamais affichées en clair).
 
-304 tables, 4034 colonnes, 1080 clés étrangères, 1370 index, 567 contrôles, 135 déclencheurs.
+305 tables, 4050 colonnes, 1081 clés étrangères, 1373 index, 568 contrôles, 135 déclencheurs.
 
 | Domaine | Tables | Schéma des relations |
 |---|---|---|
 | [Comptes et sécurité](#securite) | 19 | [erd/securite.mmd](erd/securite.mmd) |
-| [Structure](#structure) | 19 | [erd/structure.mmd](erd/structure.mmd) |
+| [Structure](#structure) | 20 | [erd/structure.mmd](erd/structure.mmd) |
 | [RH et planning](#rh) | 44 | [erd/rh.mmd](erd/rh.mmd) |
 | [HACCP et hygiène](#haccp) | 55 | [erd/haccp.mmd](erd/haccp.mmd) |
 | [Achats et stocks](#achats) | 61 | [erd/achats.mmd](erd/achats.mmd) |
@@ -515,6 +515,7 @@ Organisations, sociétés, établissements, membres, réglages.
 
 | Table | Rôle | Colonnes | Isolation |
 |---|---|---|---|
+| [billing_accounts](#t-billing_accounts) | Offre et abonnement d'un compte (offre payante, 21/12/2026) : une ligne par organisation. | 16 | RLS par organisation |
 | [client_measures](#t-client_measures) | Mesures des vrais utilisateurs (audit performance PERF-15, v0.643) : Core Web Vitals (LCP, INP, CLS, FCP, TTFB) et erreurs du navigateur ou des applis, envoyées par les écrans eux-mêmes (aucun service extérieur). | 8 | commune |
 | [companies](#t-companies) | — | 11 | RLS par organisation |
 | [company_holdings](#t-company_holdings) | Participations entre sociétés (ex. | 7 | RLS par organisation |
@@ -534,6 +535,37 @@ Organisations, sociétés, établissements, membres, réglages.
 | [notifications](#t-notifications) | Notifications dans l'application (cloche de l'en-tête) ; lues quand la personne ouvre la page des notifications. | 9 | RLS par organisation |
 | [organizations](#t-organizations) | — | 18 | RLS par organisation |
 | [platform_settings](#t-platform_settings) | Réglages de la plateforme (une seule ligne, id = 1), communs à toutes les organisations. | 8 | commune |
+
+<a id="t-billing_accounts"></a>
+
+### billing_accounts
+
+Offre et abonnement d'un compte (offre payante, 21/12/2026) : une ligne par organisation.
+
+| Colonne | Type | Vide permis | Défaut | Classe |
+|---|---|---|---|---|
+| `organization_id` | uuid | non |  |  |
+| `offer` | text | non |  |  |
+| `free_until` | timestamptz | non |  |  |
+| `stripe_customer_id` | text | oui |  |  |
+| `stripe_subscription_id` | text | oui |  |  |
+| `checkout_session_id` | text | oui |  |  |
+| `status` | text | oui |  |  |
+| `packs` | jsonb | oui |  |  |
+| `establishments` | integer | oui |  |  |
+| `commitment_started_at` | timestamptz | oui |  |  |
+| `current_period_end` | timestamptz | oui |  |  |
+| `cancel_at` | timestamptz | oui |  |  |
+| `past_due_since` | timestamptz | oui |  |  |
+| `reminders` | jsonb | non | `'{}'::jsonb` |  |
+| `created_at` | timestamptz | non | `now()` |  |
+| `updated_at` | timestamptz | non | `now()` |  |
+
+Clés étrangères : `organization_id` → organizations(id), suppression en cascade.
+
+Index : `billing_accounts_pkey` (clé primaire) `btree (organization_id)` ; `billing_accounts_stripe_customer_id_unique` (unique) `btree (stripe_customer_id)` ; `billing_accounts_stripe_subscription_id_unique` (unique) `btree (stripe_subscription_id)`.
+
+Contrôles : `billing_accounts_offer_ck` `CHECK ((offer = ANY (ARRAY['lancement'::text, 'essai'::text])))`.
 
 <a id="t-client_measures"></a>
 

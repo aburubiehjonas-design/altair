@@ -69,6 +69,7 @@ describe("console de la plateforme : accès", () => {
     const list = await listPlatformOrganizations(A.userId);
     expect(Object.keys(list[0]!).sort()).toEqual([
       "activeMembers",
+      "billing",
       "cities",
       "closureRequestedAt",
       "createdAt",

@@ -1055,6 +1055,45 @@ export const platformSettings = pgTable(
   (t) => [check("platform_settings_single_ck", sql`${t.id} = 1`)],
 );
 
+/**
+ * Offre et abonnement d'un compte (offre payante, 21/12/2026) : une ligne par organisation. Aucune donnée de carte ni
+ * d'IBAN : elles restent chez le prestataire de paiement (Stripe), seuls ses identifiants sont gardés ici.
+ */
+export const billingAccounts = pgTable(
+  "billing_accounts",
+  {
+    organizationId: uuid("organization_id")
+      .primaryKey()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    /** « lancement » (10 premiers membres) ou « essai ». */
+    offer: text("offer").$type<"lancement" | "essai">().notNull(),
+    /** Fin de la période gratuite. */
+    freeUntil: timestamp("free_until", { withTimezone: true }).notNull(),
+    stripeCustomerId: text("stripe_customer_id").unique(),
+    stripeSubscriptionId: text("stripe_subscription_id").unique(),
+    /** Page de paiement ouverte et pas encore terminée. */
+    checkoutSessionId: text("checkout_session_id"),
+    /** Statut de l'abonnement chez Stripe (trialing, active, past_due, unpaid, canceled…) ; vide : jamais abonné. */
+    status: text("status"),
+    packs: jsonb("packs").$type<string[]>(),
+    establishments: integer("establishments"),
+    /** Début de l'engagement d'un an (premier paiement) ; vide : sans engagement. */
+    commitmentStartedAt: timestamp("commitment_started_at", { withTimezone: true }),
+    currentPeriodEnd: timestamp("current_period_end", { withTimezone: true }),
+    /** Fin programmée de l'abonnement (résiliation demandée). */
+    cancelAt: timestamp("cancel_at", { withTimezone: true }),
+    pastDueSince: timestamp("past_due_since", { withTimezone: true }),
+    /** Rappels déjà envoyés : clé du rappel → date d'envoi. */
+    reminders: jsonb("reminders")
+      .$type<Record<string, string>>()
+      .notNull()
+      .default(sql`'{}'::jsonb`),
+    createdAt: createdAt(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [check("billing_accounts_offer_ck", sql`${t.offer} IN ('lancement', 'essai')`)],
+);
+
 /** Profil réglementaire saisi par l'établissement (tous les champs facultatifs ; booléen null = non renseigné). */
 export const establishmentRegulatoryProfiles = pgTable(
   "establishment_regulatory_profiles",

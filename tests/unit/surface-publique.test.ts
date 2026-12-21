@@ -26,6 +26,8 @@ const PUBLIC_SURFACE: Record<string, string> = {
   "api/social/image/[token]/route.ts": "fichier ou manifeste à jeton aléatoire",
   "api/social/video/[token]/route.ts":
     "vidéo lue par Meta (v0.637) : jeton aléatoire, servie seulement si prête et liée à une publication programmée ou publiée",
+  "api/stripe/webhook/route.ts":
+    "événements de Stripe : refusés sans signature valide (secret du serveur, 5 minutes) ; le contenu ne sert qu'à relire l'abonnement chez Stripe",
   "api/wallet/apple/[code]/route.ts":
     "carte de fidélité : code aléatoire, jamais la carte d'une fiche existante (N-01)",
   "api/wallet/google/[code]/route.ts":
@@ -61,6 +63,8 @@ const PUBLIC_SURFACE: Record<string, string> = {
   "decouvrir/page.tsx": "site public, aucune donnée de restaurant hors fiche publiée",
   "decouvrir/pourquoi/page.tsx": "site public, aucune donnée de restaurant hors fiche publiée",
   "decouvrir/securite/page.tsx": "site public, aucune donnée de restaurant hors fiche publiée",
+  "decouvrir/tarifs/page.tsx":
+    "site public : prix et nombre de places de lancement restantes (demande du porteur du 21/12)",
   "decouvrir/solutions/[slug]/page.tsx": "site public, aucune donnée de restaurant hors fiche publiée",
   "demande-de-prix/actions.ts": "document envoyé à un tiers : jeton aléatoire",
   "demande-de-prix/page.tsx": "document envoyé à un tiers : jeton aléatoire",

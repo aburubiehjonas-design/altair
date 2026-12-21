@@ -1,4 +1,5 @@
 import { FAQ, MODULES } from "@/lib/site/catalog";
+import { PRICING_FAQ } from "@/lib/site/pricing-faq";
 import { GUIDES, guidePath } from "@/lib/site/guides";
 import { CONSEILS, conseilPath } from "@/lib/site/conseils";
 import { PAGES } from "@/lib/site/nav";
@@ -33,7 +34,7 @@ export function GET() {
     ...Object.values(PAGES).map((p) => `- [${p.label}](${base}${p.href}): ${p.hint}`),
     "",
     "## Questions fréquentes",
-    ...FAQ.map((f) => `- ${f.q} ${f.a}`),
+    ...[...PRICING_FAQ, ...FAQ].map((f) => `- ${f.q} ${f.a}`),
     "",
   ];
   return new Response(lines.join("\n"), { headers: { "Content-Type": "text/plain; charset=utf-8" } });

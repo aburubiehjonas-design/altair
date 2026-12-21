@@ -29,6 +29,8 @@ import { verifiedPath } from "./trusted-path";
 import { isSensitive, recordSensitiveView } from "@/lib/services/compliance/sensitive-views";
 import { assistanceAdmin, type PlatformAccess } from "@/lib/services/platform/platform";
 import { markAssistanceRequest } from "@/lib/web/request-meta";
+import { accountBillingState } from "@/lib/services/billing/offer";
+import { openWhenCut, type BillingState } from "@/lib/billing/state";
 import { todayParis } from "@/lib/web/scope";
 
 const PROD = process.env.NODE_ENV === "production";
@@ -269,6 +271,8 @@ async function tabletAsSession() {
 export async function routeSession() {
   const s = await currentSession();
   if (!s) return null;
+  // Accès arrêté : ni téléchargement ni export, sauf ceux qui rendent ses données au membre.
+  if ((await accessCut(s)) && !openWhenCut(await requestPath())) return null;
   if (
     s.ctx &&
     s.org &&
@@ -277,6 +281,20 @@ export async function routeSession() {
   )
     return null;
   return s;
+}
+
+/**
+ * Offre de ce compte (mémoïsée par requête) : période gratuite, abonnement, impayé ou accès arrêté ; null si non concerné.
+ */
+export const currentBilling = cache(async (): Promise<BillingState | null> => {
+  const s = await currentSession();
+  return s?.org ? accountBillingState(s.org) : null;
+});
+
+/** Période gratuite finie sans abonnement, ou impayé trop ancien. L'équipe ALTAIR en assistance garde l'accès pour aider. */
+async function accessCut(s: { assistance: unknown; user: { platformAdmin: boolean } }): Promise<boolean> {
+  if (s.assistance || s.user.platformAdmin) return false;
+  return (await currentBilling())?.kind === "coupe";
 }
 
 /** Garde de page : connexion obligatoire, organisation active, permission éventuelle. */
@@ -326,6 +344,15 @@ export async function requirePage(permission?: Permission, opts?: { horsLigne?: 
       const app = storeAppFromUserAgent((await headers()).get("user-agent"));
       redirect(app?.code === "pointeuse" ? PHONE_PUNCH : PLANNING_APP);
     }
+  }
+  if (await accessCut(s)) {
+    // S'abonner ne se propose que sur le site, à la personne qui décide (jamais dans une application des stores).
+    const canSubscribe =
+      !s.tablet &&
+      hasPermission(s.ctx, "structure.manage") &&
+      !storeAppFromUserAgent((await headers()).get("user-agent"));
+    if (!canSubscribe) redirect("/acces-arrete");
+    if (!openWhenCut(await requestPath())) redirect("/administration/abonnement");
   }
   // Module masqué (pack non choisi, ou côté Finance et Pilotage coupé) : retour à l'accueil, jamais une page à moitié vide.
   if (!s.tablet && pathHidden(await requestPath(), viewOf(s.org))) redirect("/?masque=1");

@@ -3,7 +3,8 @@ import Link from "next/link";
 import { closureDate } from "@/lib/services/account/account-closure";
 import { Bell, FlaskConical, LifeBuoy, LogOut } from "lucide-react";
 import { AssistanceTimeLeft } from "@/components/shell/assistance-time-left";
-import { requestPath, requirePage } from "@/lib/auth/session";
+import { BillingBanner } from "@/components/shell/billing-banner";
+import { currentBilling, requestPath, requirePage } from "@/lib/auth/session";
 import { ROLE_LABEL, hasPermission } from "@/lib/auth/permissions";
 import { storeAppTabs } from "@/lib/pwa/store-tabs";
 import { unreadNotificationCount } from "@/lib/services/core/feedback";
@@ -126,11 +127,12 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     );
   }
   const limited = !hasPermission(s.ctx, "dashboard.view");
-  const [notes, seen, me, layout] = await Promise.all([
+  const [notes, seen, me, layout, billing] = await Promise.all([
     unreadNotificationCount(s.ctx),
     seenRelease(s.ctx.userId),
     hasPermission(s.ctx, "self.view") ? requestMyEmployee(s.ctx) : null,
     limited ? null : requestDashboardLayout(s.ctx),
+    currentBilling(),
   ]);
   // Menu et onglets calculés depuis les droits réels (MET-001/002, UX-004) : aucun lien vers « Accès refusé ».
   const nav = navigationFor(s.ctx, {
@@ -157,6 +159,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         members: hasPermission(s.ctx, "members.manage"),
         journal: hasPermission(s.ctx, "audit.view"),
         console: platformConsole,
+        billing: !!billing && hasPermission(s.ctx, "structure.manage"),
       },
     },
   );
@@ -351,6 +354,8 @@ export default async function AppLayout({ children }: { children: React.ReactNod
             </span>
           </div>
         )}
+        {/* Offre payante : fin proche de la période gratuite ou paiement refusé. Jamais dans une application des stores. */}
+        {!storeApp && s.ctx.role === "owner" && billing && <BillingBanner state={billing} />}
         {s.org.isDemo && (
           <div
             role="status"

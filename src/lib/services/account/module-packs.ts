@@ -3,6 +3,7 @@ import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { PACK_CODES, isPackCode, normalizePacks, type PackCode } from "@/lib/modules/packs";
 import { writeAudit } from "@/lib/services/core/audit";
+import { isLive } from "@/lib/billing/state";
 import { DomainError } from "@/lib/errors";
 
 export class ModulePacksError extends DomainError {}
@@ -27,6 +28,13 @@ export async function setModulePacks(
   if (!next.length || packs.some((p) => !isPackCode(p)))
     throw new ModulePacksError("Choisissez au moins un module : HACCP, RH & Planning, Achats, Marketing ou Finance.");
   return dbx.transaction(async (tx) => {
+    // Abonnement en cours : changer de modules change le prix, donc seulement depuis la page Abonnement.
+    const [billing] = await tx
+      .select({ status: schema.billingAccounts.status })
+      .from(schema.billingAccounts)
+      .where(eq(schema.billingAccounts.organizationId, ctx.organizationId));
+    if (isLive(billing?.status))
+      throw new ModulePacksError("Vos modules se changent dans Réglages › Abonnement, avec le nouveau prix affiché.");
     const [before] = await tx
       .select({ p: schema.organizations.modulePacks })
       .from(schema.organizations)

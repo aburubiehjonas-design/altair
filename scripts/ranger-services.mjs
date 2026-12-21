@@ -18,6 +18,7 @@ export const DOMAINES = {
   core: "assistance-guard audit audit-chain scope access auth notification-center mail file-downloads sync-journal search alerts alerts-common alerts-operations alerts-supply feedback",
   account:
     "account account-closure accounts-setup company-autofill company-deletion connect establishment-comparison establishment-deletion establishment-groups export-archive-gate getting-started google-account login-devices members module-packs onboarding organization-export password-reset security-alerts session-organization setup setup-autofill setup-guide signup structure structure-deletion-rights tablets",
+  billing: "billing-run offer subscription",
   haccp:
     "allergen-matrix haccp haccp-access haccp-alerts haccp-archive haccp-completeness haccp-cooling haccp-corrective haccp-daily haccp-dossier haccp-group haccp-history haccp-inspector-share haccp-lot-search haccp-now haccp-period-summary haccp-opened haccp-personnel haccp-pms haccp-routines haccp-seal haccp-sensors haccp-starter haccp-thermometers haccp-trace haccp-visite-blanche haccp-weekly kitchen-labels lab-sampling pest-control photo-proof product-recalls reception-haccp staff-meals stock-expiry stock-expiry-auto",
   purchasing:

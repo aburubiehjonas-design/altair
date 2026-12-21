@@ -57,6 +57,7 @@ export const PAGES = {
     label: "Démonstration",
     hint: "Essayez ALTAIR sans créer de compte",
   },
+  tarifs: { href: "/decouvrir/tarifs", label: "Tarifs", hint: "Un module ou tous, sans engagement" },
   securite: { href: "/decouvrir/securite", label: "Sécurité", hint: "Ce qui protège vos données" },
   pourquoi: { href: "/decouvrir/pourquoi", label: "Pourquoi ALTAIR ?", hint: "Créé par un restaurateur, pour tous" },
   faq: { href: "/decouvrir/faq", label: "FAQ", hint: "Les questions que l'on nous pose" },

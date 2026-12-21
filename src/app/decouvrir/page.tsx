@@ -11,6 +11,8 @@ import { Captured, DeviceTrio, FinalCta, SectionHead, delay } from "@/components
 import { ControlCenter, EcosystemOrbit, FaqList } from "@/components/site/scenes";
 import { COMING_SOON, FAQ, MODULES, SECURITY } from "@/lib/site/catalog";
 import { siteSignupOpen } from "@/lib/site/signup";
+import { siteLaunchPlaces } from "@/lib/site/launch";
+import { LaunchPlaces, PriceCards } from "@/components/site/pricing";
 
 export const metadata: Metadata = sitePageMeta({
   title: "ALTAIR, logiciel de restaurant tout-en-un : HACCP, planning",
@@ -22,7 +24,7 @@ export const metadata: Metadata = sitePageMeta({
 
 /** Accueil du site public (affiché sur « / » pour un visiteur sans session, cf. src/proxy.ts). */
 export default async function SiteHome() {
-  const signupOpen = await siteSignupOpen();
+  const [signupOpen, places] = await Promise.all([siteSignupOpen(), siteLaunchPlaces()]);
   const start = signupOpen
     ? { href: "/inscription", label: "Créer mon compte" }
     : { href: "/login", label: "Se connecter" };
@@ -144,7 +146,7 @@ export default async function SiteHome() {
             eyebrow="L'écosystème"
             title={
               <>
-                Tout ce dont vous avez besoin. <span className="st-grad-navy">Rien à payer.</span>
+                Tout ce dont vous avez besoin. <span className="st-grad-navy">Sans engagement.</span>
               </>
             }
             lead="Chaque module est un vrai logiciel, avec son tableau de bord et son application. Ils partagent vos établissements, votre équipe et vos produits."
@@ -176,14 +178,35 @@ export default async function SiteHome() {
         </div>
       </section>
 
+      {/* 4. Tarifs et offre de lancement (décision du porteur du 21/12/2026) */}
+      <section id="tarifs" className="st-wrap scroll-mt-20 py-16 sm:py-20" data-home-tarifs>
+        <SectionHead
+          eyebrow="Tarifs"
+          title="Un prix simple."
+          lead="Un module ou tous, par établissement et par mois, sans engagement."
+        />
+        <div className="mt-10">
+          <LaunchPlaces places={places} />
+        </div>
+        <div className="mt-4">
+          <PriceCards signupOpen={signupOpen} />
+        </div>
+        <div className="mt-8 text-center">
+          <Link href="/decouvrir/tarifs" className="st-link">
+            Toutes les questions sur le prix
+            <ArrowRight className="h-4 w-4" aria-hidden />
+          </Link>
+        </div>
+      </section>
+
       {/* 6. Les applications */}
-      <section className="st-wrap py-16 sm:py-20">
+      <section className="st-wrap border-t border-border py-16 sm:py-20">
         <SectionHead
           eyebrow="Les applications"
           title="Une icône par métier, sur chaque écran."
           lead="Chaque module s'installe comme une application sur le téléphone ou la tablette. La tablette de la cuisine s'ouvre sur l'HACCP, celle de l'entrée sur la pointeuse."
         />
-        <p className="mt-6 text-center text-sm text-muted">Incluses pour tous les membres.</p>
+        <p className="mt-6 text-center text-sm text-muted">Incluses avec chaque module.</p>
         <StoreAppsPanel />
       </section>
 

@@ -33,7 +33,7 @@ describe("Faire connaître ALTAIR : kit de communication", () => {
       ...CALLOUTS,
     ].join("\n");
     expect(published).not.toMatch(/\bclients?\b/i);
-    expect(published).toMatch(/sans paiement/);
+    expect(published).toMatch(/sans engagement/);
   });
 
   it("chaque biographie tient dans la limite de son réseau", () => {

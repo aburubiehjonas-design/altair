@@ -30,6 +30,8 @@ const NO_PERMISSION: Record<string, string> = {
   "haccp-access.ts": "compte technique d'une tablette déjà appairée par un responsable (tablettes.ts vérifie le droit)",
   "waitlist-offer.ts":
     "appelée seulement dans la transaction d'une annulation déjà gardée (reservations.ts, ou lien client à jeton de reservation-self-service.ts)",
+  "offer.ts":
+    "offre donnée par ALTAIR à la confirmation de l'adresse (compte pas encore connecté) ou par la passe du fondateur, déjà gardée",
   "login-devices.ts": "appareils de connexion de l'utilisateur connecté lui-même",
   "delivery-alerts.ts": "tâche planifiée du serveur (livraisons du jour et en retard), aucune personne derrière",
   "missed-clock.ts": "tâche planifiée du serveur (rappel de pointage), aucune personne derrière",

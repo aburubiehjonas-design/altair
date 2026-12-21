@@ -1,4 +1,22 @@
 erDiagram
+  billing_accounts {
+    uuid organization_id PK
+    text offer
+    timestamptz free_until
+    text stripe_customer_id
+    text stripe_subscription_id
+    text checkout_session_id
+    text status
+    jsonb packs
+    integer establishments
+    timestamptz commitment_started_at
+    timestamptz current_period_end
+    timestamptz cancel_at
+    timestamptz past_due_since
+    jsonb reminders
+    timestamptz created_at
+    timestamptz updated_at
+  }
   client_measures {
     uuid id PK
     timestamptz created_at
@@ -241,6 +259,7 @@ erDiagram
   establishments ||--o{ membership_establishments : "establishment_id"
   memberships ||--o{ membership_establishments : "membership_id"
   notifications ||--o{ notification_deliveries : "notification_id"
+  organizations ||--o{ billing_accounts : "organization_id"
   organizations ||--o{ companies : "organization_id"
   organizations ||--o{ company_holdings : "organization_id"
   organizations ||--o{ dashboard_layouts : "organization_id"
