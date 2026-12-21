@@ -1,8 +1,12 @@
 # Feuille de route
 
-**21/12/2026 (v0.783)** : HACCP et pages communes 100/100, tour 4 : personnel, sondes et nuisibles plus courts au téléphone.
+**21/12/2026 (v0.787)** : pages communes 100/100, tour 6 : notifications identiques regroupées sur la journée.
 
-**21/12/2026 (v0.782)** : HACCP et pages communes 100/100, tour 3 : plan de nettoyage et sondes plus courts au téléphone.
+**21/12/2026 (v0.786)** : pages communes 100/100, tour 5 : recherche et aide plus claires au téléphone.
+
+**21/12/2026 (v0.785)** : HACCP et pages communes 100/100, tour 4 : personnel, sondes et nuisibles plus courts au téléphone.
+
+**21/12/2026 (v0.784)** : HACCP et pages communes 100/100, tour 3 : plan de nettoyage et sondes plus courts au téléphone.
 
 **21/12/2026 (v0.779)** : audit base de données, code, vitesse et serveur : vitesse de la base visible dans Admin › Base de données › Santé, journaux du serveur bornés, outils du test de charge réparés, code mort retiré ; 17 tables des modules retirés à supprimer avec l'accord de Jonas (K-775).
 **21/12/2026 (v0.778)** : Achats, 4 tours d'audit avec corrections : un inventaire de fin incomplet ne fausse plus le ratio matière, un avoir plus grand que la demande se confirme, brouillon de commande 2 fois plus léger, numéros et liens plus lisibles au doigt.

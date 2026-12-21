@@ -2,8 +2,10 @@
 
 ## V2 · Préparation du restaurant pilote
 
-- [x] Audit HACCP + pages communes 100/100, tour 4 (v0.783) : nuisibles (2 487 → 1 964 px), personnel, sondes repliés au téléphone.
-- [x] Audit HACCP + pages communes 100/100, tour 3 (v0.782) : plan de nettoyage (3 798 → 2 639 px) et sondes repliés au téléphone.
+- [x] Pages communes 100/100, tour 6 (v0.787) : notifications identiques regroupées sur la journée.
+- [x] Pages communes 100/100, tour 5 (v0.786) : recherche (description, astuce clavier, lien Aide), FAQ de l'Aide avec flèche.
+- [x] Audit HACCP + pages communes 100/100, tour 4 (v0.785) : nuisibles (2 487 → 1 964 px), équipements (2 045 → 1 271 px), personnel, sondes repliés au téléphone.
+- [x] Audit HACCP + pages communes 100/100, tour 3 (v0.784) : plan de nettoyage (3 798 → 2 639 px) et sondes repliés au téléphone.
 - [x] Audit base de données, code, vitesse et serveur (v0.779) : vitesse de la base dans Admin › Santé, journaux du serveur bornés, outils de charge réparés, code mort retiré. Reste : retrait des 17 tables des modules retirés (accord de Jonas, K-775).
 - [x] Achats, 4 tours d'audit avec corrections (v0.778) : ratio matière juste avec un inventaire incomplet, avoir trop grand confirmé, brouillon de commande allégé, finitions téléphone (K-760).
 - [x] Site vitrine 4 tours (v0.777) : partage par page, 3 textes faux corrigés, onglets tablette, 44 px au doigt. Reste : HTTP/2 Nginx (root), liste « Bientôt » à revoir avec Jonas.
