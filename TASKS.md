@@ -2,6 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
+- [x] Audit applis, 4 tours (v0.776) : R1-01 à R4-02, AP2-11. Reste avec Jonas : notification réelle, AP2-14, AP2-18, empreinte Google Play (K-733).
 - [x] Audit HACCP + pages communes 100/100, tour 2 (v0.766) : recherche (onglets RH, écrans HACCP, fautes de frappe, Ctrl K), notifications regroupées, suivi HACCP « — », accueil lecture seule.
 - [x] Audit HACCP + pages communes 100/100, tour 1 (v0.765) : page Aide (404), allergènes par établissement (K-580), pluriels HACCP, textes des rappels.
 - [x] Faire connaître ALTAIR (v0.763, migration 0289) : 9 conseils pratiques sourcés sur le site, Admin › « Faire connaître ALTAIR » (actions Google, recherches visées, réseaux d'ALTAIR, calendrier de publications, campagnes Google Ads à importer), « sans paiement » sur le site (go de Jonas le 21/12).

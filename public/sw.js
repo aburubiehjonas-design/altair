@@ -12,7 +12,7 @@ const INVENTORY = /^\/stocks\/inventaires\/[0-9a-f-]{36}$/;
 // et relevés), COMMANDE (accueil et commander) et de la borne POINTEUSE sont gardées comme Mon planning. Sans réseau, l'appli
 // rouvre la dernière copie au lieu de « Pas de connexion », et la saisie part dans la file d'attente de la page (relevés,
 // panier, pointages), envoyée au retour du réseau. Aucune donnée personnelle (pas de fiche, de document ni de salaire).
-const MODULE_PAGES = new Set(["/haccp", "/haccp/releves", "/achats/accueil", "/achats/catalogue", "/pointeuse/borne"]);
+const MODULE_PAGES = new Set(["/haccp", "/haccp/releves", "/haccp/nettoyage", "/achats/accueil", "/achats/catalogue", "/pointeuse/borne", "/tablette"]);
 const inMyApp = (u) =>
   u.pathname === "/mon-planning" || u.pathname.startsWith("/mon-planning/") || INVENTORY.test(u.pathname) || MODULE_PAGES.has(u.pathname);
 const keptOffline = (u) => u.pathname === "/mon-planning" || INVENTORY.test(u.pathname) || MODULE_PAGES.has(u.pathname);

@@ -1,5 +1,7 @@
 # Feuille de route
 
+**21/12/2026 (v0.776)** : audit des 5 applis, 4 tours avec corrections (v0.761) : borne POINTEUSE avec bandeau de mise à jour et démarrage sans réseau, Nettoyage HACCP sans réseau, alertes de sonde sur la tablette HACCP appairée (AP2-11), message hors ligne effacé après envoi, onglets lisibles en grand texte, photo de pointage dans l'appli, test Android qui attend la fin d'une mise en ligne, points d'accessibilité. 5 applis iPhone 0.761 en examen chez Apple.
+
 **21/12/2026 (v0.775)** : audit « nouveau membre autonome » (inscription, Achats, RH et Planning, HACCP) : carte « Mise en place » sur l'accueil d'un compte neuf, frigos et horaires courants en un clic, plus de retards HACCP avant la création, prix tapé à la main reconnu (K-735).
 **21/12/2026 (v0.773-0.774)** : sécurité, 2 tours d'audit : comptes, appartenances, restaurants, mercuriales reçues et appareils cloisonnés entre restaurants dans la base, allergies des clients chiffrées. Reste K-773.
 

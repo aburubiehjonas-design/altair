@@ -116,7 +116,8 @@ export default async function MyAbsences() {
             buttonClass="inline-flex h-11 w-full items-center justify-center rounded-xl bg-accent px-4 text-sm font-semibold text-white shadow-accent hover:bg-accent-strong disabled:opacity-50"
           >
             <div className="grid grid-cols-2 gap-3">
-              <div>
+              {/* R2-03 (v0.776) : type et durée sur toute la largeur du téléphone (« Toute la journée » était coupé). */}
+              <div className="col-span-2 sm:col-span-1">
                 <Label htmlFor="ab-kind" required>
                   Type
                 </Label>
@@ -128,7 +129,7 @@ export default async function MyAbsences() {
                   ))}
                 </Select>
               </div>
-              <div>
+              <div className="col-span-2 sm:col-span-1">
                 <Label htmlFor="ab-part">Durée</Label>
                 <Select id="ab-part" name="part" defaultValue="journee">
                   {ABSENCE_PARTS.map((k) => (

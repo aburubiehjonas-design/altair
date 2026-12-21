@@ -7,7 +7,7 @@ import { Alert } from "@/components/ui/primitives";
 import type { FormState } from "@/components/ui/action-form";
 import { useKeptSubmit } from "@/components/ui/kept-submit";
 import { checklistFromForm } from "@/lib/haccp/offline-actions";
-import { isOffline, keepOffline } from "../offline-sync";
+import { isOffline, keepOffline, useOfflineSent } from "../offline-sync";
 
 const idle: FormState = { status: "idle", message: null };
 type A = "oui" | "non" | "na";
@@ -34,6 +34,7 @@ export function ChecklistFillForm({
   const [s, action, pending] = useActionState(submitChecklistAction, idle);
   const keptSubmit = useKeptSubmit(s, action);
   const [offlineMsg, setOfflineMsg] = useState<string | null>(null);
+  useOfflineSent(() => setOfflineMsg(null));
   // H-12 : sans réseau, la liste est gardée sur l'appareil avec l'heure réelle (sans les photos), envoyée au retour du réseau.
   const actionSubmit = (e: React.FormEvent<HTMLFormElement>) => {
     if (!isOffline()) return keptSubmit(e);

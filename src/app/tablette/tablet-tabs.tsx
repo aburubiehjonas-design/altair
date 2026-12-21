@@ -29,7 +29,7 @@ export function TabletTabs() {
               href={t.href}
               aria-current={active === t.href ? "page" : undefined}
               className={cn(
-                "flex h-16 flex-col items-center justify-center gap-1 text-xs font-medium touch-manipulation",
+                "flex h-16 flex-col items-center justify-center gap-1 text-tab font-medium touch-manipulation",
                 active === t.href ? "text-accent" : "text-muted hover:text-fg",
               )}
             >

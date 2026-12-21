@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import { BellRing, X } from "lucide-react";
 import { saveNativePushAction } from "@/app/(app)/notifications/actions";
+import { saveTabletPushAction } from "@/app/tablette/actions";
 import { safeNotificationHref } from "@/lib/notify/notification-href";
 
 /**
@@ -53,7 +54,11 @@ export async function activateNativePush(): Promise<string> {
   return "Ce téléphone recevra les notifications.";
 }
 
-export function AppPushBridge() {
+/**
+ * `tablette` (AP2-11, v0.776) : tablette ou téléphone HACCP appairé, sans compte : le jeton est rangé sous l'appareil et
+ * reçoit les alertes de sonde de son établissement (texte de la proposition adapté).
+ */
+export function AppPushBridge({ tablette = false }: { tablette?: boolean } = {}) {
   const [ask, setAsk] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
   const ref = useRef<ReturnType<typeof plugin>>(null);
@@ -66,7 +71,7 @@ export function AppPushBridge() {
       p.push.addListener("registration", (t) => {
         const token = (t as { value?: string }).value;
         if (token)
-          void saveNativePushAction({ platform: p.platform, token }).then((r) => {
+          void (tablette ? saveTabletPushAction : saveNativePushAction)({ platform: p.platform, token }).then((r) => {
             if (r.status === "error") setMsg(r.message);
           });
       }),
@@ -93,7 +98,7 @@ export function AppPushBridge() {
     return () => {
       for (const h of handles) void h.then((x) => x.remove()).catch(() => undefined);
     };
-  }, []);
+  }, [tablette]);
 
   const later = () => {
     try {
@@ -126,10 +131,13 @@ export function AppPushBridge() {
       <div className="flex-1">
         {ask ? (
           <>
-            <p className="font-semibold">Recevoir les alertes sur ce téléphone ?</p>
+            <p className="font-semibold">
+              {tablette ? "Recevoir les alertes HACCP sur cet appareil ?" : "Recevoir les alertes sur ce téléphone ?"}
+            </p>
             <p className="mt-0.5 text-muted">
-              Par exemple un relevé HACCP en retard ou votre planning modifié, même application fermée. Vous choisissez
-              les sujets dans Notifications.
+              {tablette
+                ? "Une chambre froide ou un frigo hors plage (sonde connectée) s'affiche ici, même application fermée."
+                : "Par exemple un relevé HACCP en retard ou votre planning modifié, même application fermée. Vous choisissez les sujets dans Notifications."}
             </p>
             <div className="mt-2 flex gap-2">
               <button

@@ -462,6 +462,28 @@ export async function loadTabletSession(
   };
 }
 
+/** Compte technique de l'appareil appairé (créé au besoin) : porte ses jetons de notification (AP2-11, v0.776). */
+export async function tabletServiceUser(deviceId: string, dbx: DB = defaultDb): Promise<string | null> {
+  if (!isUuid(deviceId)) return null;
+  const [d] = await withoutTenant(() =>
+    dbx
+      .select({
+        id: schema.tabletDevices.id,
+        name: schema.tabletDevices.name,
+        mode: schema.tabletDevices.mode,
+        organizationId: schema.tabletDevices.organizationId,
+        serviceUserId: schema.tabletDevices.serviceUserId,
+        revokedAt: schema.tabletDevices.revokedAt,
+      })
+      .from(schema.tabletDevices)
+      .where(eq(schema.tabletDevices.id, deviceId)),
+  );
+  if (!d || d.revokedAt) return null;
+  if (d.serviceUserId) return d.serviceUserId;
+  const label = `${TABLET_MODE_LABEL[d.mode as TabletMode]} · ${d.name}`;
+  return withoutTenant(() => ensureDeviceUser({ ...d, serviceUserId: null, label }, dbx));
+}
+
 /** Durée pendant laquelle la personne choisie sur la tablette HACCP signe les relevés, prolongée à chaque page (A-08). */
 export const HACCP_PERSON_MINUTES = 30;
 const shortName = (first: string, last: string) => `${first.trim()} ${last.trim().charAt(0).toUpperCase()}.`.trim();
