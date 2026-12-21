@@ -1,5 +1,9 @@
 # Feuille de route
 
+**21/12/2026 (v0.750)** : audit sécurité complet (code, base, dépendances, historique, robots d'attaque en local) : mercuriales par e-mail acceptées seulement d'un expéditeur prouvé, secrets des comptes cachés au rôle de cloisonnement (K-644 fermé), en-tête interne retiré. Reste K-703.
+
+**21/12/2026 (v0.731)** : audit rôles et réglages : plus d'escalade de droits par la gestion des membres, rôle Achats qui arrive sur Achats, rôles lisibles module par module (comparaison des rôles, Mes accès), gérant de groupe verrouillé.
+
 **21/12/2026 (v0.748)** : audit des 5 applis v0.705, lot 2 « tests réels » : test Android stabilisé (fenêtre du téléphone de test fermée), chaque appli ouverte dans un iPhone simulé, alertes Dependabot de l'outil des icônes fermées.
 **21/12/2026 (v0.747)** : modules masqués retirés du code à la demande de Jonas (copie complète sur la branche archive/modules-masques-v0705, données gardées).
 

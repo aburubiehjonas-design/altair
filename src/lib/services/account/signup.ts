@@ -21,6 +21,8 @@ import { createHash, randomBytes } from "node:crypto";
 import { and, eq, gt, inArray, isNull, lt, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
+import { userColumns } from "@/lib/db/user-columns";
+import { withoutTenant } from "@/lib/db/tenant";
 import { encryptionAvailable, open, seal } from "@/lib/auth/secret-box";
 import { signupVerifyMail } from "@/lib/mail/messages";
 import { PACK_CODES } from "@/lib/modules/packs";
@@ -276,7 +278,7 @@ export type SignupResult =
 
 async function userByEmail(dbx: DB | Tx, email: string) {
   const [u] = await dbx
-    .select()
+    .select(userColumns)
     .from(schema.users)
     .where(sql`lower(${schema.users.email}) = ${email}`)
     .limit(1);
@@ -395,7 +397,7 @@ const establishmentFrom = (v: Submission["v"]) => ({
  * ne lui confisque pas son adresse. Sinon l'inscription est refusée (la personne se connecte ou réinitialise son mot de passe).
  */
 async function handleExisting(
-  user: typeof schema.users.$inferSelect,
+  user: Omit<typeof schema.users.$inferSelect, "passwordHash" | "totpSecretEnc">,
   meta: Meta,
   sub: Submission,
   mail: PlatformBox,
@@ -653,12 +655,15 @@ export async function resendVerification(
 
 async function loadVerify(token: string, dbx: DB | Tx) {
   if (!token || token.length > 256) return null;
-  const [r] = await dbx
-    .select({ inv: schema.accountInvites, user: schema.users })
-    .from(schema.accountInvites)
-    .innerJoin(schema.users, eq(schema.users.id, schema.accountInvites.userId))
-    .where(eq(schema.accountInvites.tokenHash, hashToken(token)))
-    .limit(1);
+  // Page publique (aucune organisation liée) ; l'empreinte du mot de passe se lit sous le rôle propriétaire (K-644).
+  const [r] = await withoutTenant(() =>
+    dbx
+      .select({ inv: schema.accountInvites, user: schema.users })
+      .from(schema.accountInvites)
+      .innerJoin(schema.users, eq(schema.users.id, schema.accountInvites.userId))
+      .where(eq(schema.accountInvites.tokenHash, hashToken(token)))
+      .limit(1),
+  );
   if (!r || r.inv.purpose !== "verify" || r.inv.usedAt || r.inv.expiresAt < new Date() || r.user.disabledAt)
     return null;
   return r;

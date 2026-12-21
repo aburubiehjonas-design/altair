@@ -17,6 +17,7 @@
 import { randomBytes } from "node:crypto";
 import { and, asc, eq, gt, isNull, ne, or, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
+import { userColumns } from "@/lib/db/user-columns";
 import { passwordResetMail } from "@/lib/mail/messages";
 import { writeAudit } from "@/lib/services/core/audit";
 import {
@@ -183,7 +184,7 @@ export async function requestPasswordReset(
   const normalized = email.trim().toLowerCase().slice(0, 200);
   const [user] = normalized
     ? await dbx
-        .select()
+        .select(userColumns)
         .from(schema.users)
         .where(sql`lower(${schema.users.email}) = ${normalized}`)
         .limit(1)
@@ -342,7 +343,7 @@ async function platformResetMailbox(
 async function loadReset(token: string, dbx: DB) {
   if (!token || token.length > 256) return null;
   const [r] = await dbx
-    .select({ inv: schema.accountInvites, user: schema.users })
+    .select({ inv: schema.accountInvites, user: userColumns })
     .from(schema.accountInvites)
     .innerJoin(schema.users, eq(schema.users.id, schema.accountInvites.userId))
     .where(eq(schema.accountInvites.tokenHash, hashToken(token)))

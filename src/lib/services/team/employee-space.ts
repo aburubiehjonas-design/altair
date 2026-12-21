@@ -12,6 +12,7 @@ import { createHash, randomBytes } from "node:crypto";
 import { and, asc, desc, eq, gte, inArray, isNull, lte, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
+import { userColumns } from "@/lib/db/user-columns";
 import {
   PermissionDeniedError,
   assertPermission,
@@ -1322,7 +1323,7 @@ export async function grantEmployeeAccess(
   return dbx.transaction(async (tx) => {
     // Verrou sur le compte : deux organisations ne le reprennent pas en même temps.
     let [u] = await tx
-      .select()
+      .select(userColumns)
       .from(schema.users)
       .where(sql`lower(${schema.users.email}) = ${email}`)
       .limit(1)
@@ -1525,7 +1526,7 @@ export async function setEmployeePassword(
     if (!isAccessKind(m.role))
       throw new SpaceError("Ce compte a un rôle de responsable : il change son mot de passe lui-même.");
     assertCanGive(ctx, effectivePermissions(m.role, m.permissionsAdded, m.permissionsRemoved));
-    const [u] = await tx.select().from(schema.users).where(eq(schema.users.id, e.userId!)).for("update");
+    const [u] = await tx.select(userColumns).from(schema.users).where(eq(schema.users.id, e.userId!)).for("update");
     const foreign = await hasMembershipOutside(tx, e.userId!, ctx.organizationId);
     if (!u || !canSetPassword(u, ctx.organizationId, foreign))
       throw new SpaceError(
@@ -1782,7 +1783,7 @@ export async function acceptInvite(
     .limit(1);
   if (!inv || !(await inviteUsable(dbx, inv)))
     throw new SpaceError("Ce lien n'est plus valable. Demandez-en un nouveau à votre responsable.");
-  const [u] = await dbx.select().from(schema.users).where(eq(schema.users.id, inv.userId));
+  const [u] = await dbx.select(userColumns).from(schema.users).where(eq(schema.users.id, inv.userId));
   if (!u || u.disabledAt || u.lastLoginAt)
     throw new SpaceError("Ce lien n'est plus valable. Demandez-en un nouveau à votre responsable.");
   // Le compte a rejoint une autre organisation depuis l'invitation : ce lien ne peut plus fixer son mot de passe.

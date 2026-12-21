@@ -12,7 +12,43 @@ const path = require("node:path");
 const n = Math.max(1, Math.min(8, Number.parseInt(process.env.ALTAIR_APP_WORKERS ?? "2", 10) || 1));
 const heapMb = Number.parseInt(process.env.ALTAIR_APP_WORKER_HEAP_MB ?? "", 10);
 
-if (n === 1 || !cluster.isPrimary) {
+/**
+ * En-têtes internes de Next.js retirés de chaque réponse (CY-13 / K-701, audit sécurité du 21/12/2026) :
+ * « x-middleware-rewrite » dévoile le chemin interne réécrit par le proxy (src/proxy.ts) ; le navigateur n'en a pas besoin
+ * (le routeur de l'application lit « x-nextjs-rewritten-path »). Retiré ici, avant tout relais (Nginx, Caddy, appli native).
+ */
+const INTERNAL_HEADERS = new Set(["x-middleware-rewrite"]);
+function stripInternalHeaders(http) {
+  const proto = http.ServerResponse.prototype;
+  const setHeader = proto.setHeader;
+  proto.setHeader = function (name, value) {
+    if (typeof name === "string" && INTERNAL_HEADERS.has(name.toLowerCase())) return this;
+    return setHeader.call(this, name, value);
+  };
+  const writeHead = proto.writeHead;
+  proto.writeHead = function (statusCode, ...rest) {
+    for (const h of INTERNAL_HEADERS) if (this.hasHeader(h)) this.removeHeader(h);
+    const last = rest[rest.length - 1];
+    if (last && typeof last === "object" && !Array.isArray(last)) {
+      for (const k of Object.keys(last)) if (INTERNAL_HEADERS.has(k.toLowerCase())) delete last[k];
+    } else if (Array.isArray(last)) {
+      const kept = [];
+      // Forme plate [nom, valeur, nom, valeur…] ou liste de paires.
+      if (last.length && !Array.isArray(last[0])) {
+        for (let i = 0; i < last.length; i += 2)
+          if (!INTERNAL_HEADERS.has(String(last[i]).toLowerCase())) kept.push(last[i], last[i + 1]);
+      } else for (const pair of last) if (!INTERNAL_HEADERS.has(String(pair[0]).toLowerCase())) kept.push(pair);
+      rest[rest.length - 1] = kept;
+    }
+    return writeHead.call(this, statusCode, ...rest);
+  };
+}
+module.exports = { stripInternalHeaders, INTERNAL_HEADERS };
+
+if (require.main !== module) {
+  // Chargé par un test : rien ne démarre.
+} else if (n === 1 || !cluster.isPrimary) {
+  stripInternalHeaders(require("node:http"));
   require(path.join(__dirname, "server.js"));
 } else {
   if (heapMb > 0) cluster.setupPrimary({ execArgv: [...process.execArgv, `--max-old-space-size=${heapMb}`] });

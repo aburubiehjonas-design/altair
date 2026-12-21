@@ -46,6 +46,8 @@ export class PriceListInboxError extends DomainError {}
 export interface InboxMessage {
   messageId: string;
   from: string | null;
+  /** Expéditeur prouvé par Gmail (`senderAuthenticated`) ; absent ou false : aucun prix ne s'applique seul. */
+  senderVerified?: boolean;
   subject: string | null;
   date: Date;
   recipients: string[];
@@ -354,16 +356,25 @@ async function applyInOrg(
           isNull(schema.suppliers.deletedAt),
         ),
       );
+    const bySender = supplierFromSender(suppliers, msg.from);
     const supplier =
-      supplierFromSender(suppliers, msg.from) ??
-      recognizeSupplier(suppliers, file.fileName, `${msg.subject ?? ""}\n${msg.from ?? ""}\n${file.text}`);
+      bySender ?? recognizeSupplier(suppliers, file.fileName, `${msg.subject ?? ""}\n${msg.from ?? ""}\n${file.text}`);
+    // Application seule réservée à l'adresse (ou au domaine d'entreprise) d'un fournisseur de la fiche, prouvée par Gmail :
+    // un nom dans l'objet ou un « De » tapé à la main ne suffisent pas (audit sécurité du 21/12/2026).
+    const trusted = !!bySender && msg.senderVerified === true;
     if (!supplier) return { ...base, status: "fournisseur_inconnu" as const };
     const preview = await previewPriceList(ctx, supplier.id, file.rows, "unit", dbx);
     const toApply: { itemId: string; priceHt: string; ref: string | null }[] = [];
     const pending: PendingPriceLine[] = [];
     for (const l of preview) {
       const variation = l.variation?.toString() ?? null;
-      const d = autoDecision({ status: l.status, itemId: l.item?.id ?? null, newPrice: l.newPrice, variation });
+      const d = autoDecision({
+        status: l.status,
+        itemId: l.item?.id ?? null,
+        newPrice: l.newPrice,
+        variation,
+        trusted,
+      });
       if (d === "appliquer") {
         // Prix inchangé : rien à écrire (l'historique ne garde que les changements).
         if (l.status !== "identique") toApply.push({ itemId: l.item!.id, priceHt: l.newPrice!, ref: l.ref });
