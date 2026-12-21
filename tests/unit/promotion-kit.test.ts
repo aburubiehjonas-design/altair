@@ -20,12 +20,10 @@ import { ALL_SITE_PATHS } from "@/lib/site/nav";
 
 const len = (s: string) => [...s].length;
 const KIT = readFileSync("src/lib/platform/promotion-kit.ts", "utf8");
-const COMPETITORS =
-  /\b(Combo|Skello|Traqfood|Yokitup|Yukitop|Choco|BackResto|Snapshift|Agendrix|Planday|Epack|Octopus|Inpulse|Melba|Malou|Lightspeed|Zelty|Kelio|artichaut)\b/i;
 
 describe("Faire connaître ALTAIR : kit de communication", () => {
-  it("respecte les décisions du porteur : membres, aucun concurrent, aucune promesse « à vie »", () => {
-    expect(KIT).not.toMatch(COMPETITORS);
+  it("respecte les décisions du porteur : membres, aucune promesse « à vie »", () => {
+    // Aucun nom de concurrent : vérifié pour tout le dépôt par tests/unit/depot-public.test.ts.
     expect(KIT).not.toMatch(/gratuit|jamais payant|à vie\b/i);
     // Les restaurants sont des « membres » d'ALTAIR (porteur, 21/12) : jamais « client » dans les textes publiés.
     const published = [

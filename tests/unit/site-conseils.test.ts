@@ -39,9 +39,9 @@ describe("site public : conseils pratiques", () => {
     expect(ALL_SITE_PATHS).toContain("/decouvrir/conseils");
   });
 
-  it("aucun nom de logiciel concurrent, aucun restaurant, aucune promesse de prix", () => {
+  it("aucun restaurant, aucune promesse de prix", () => {
     const text = readFileSync("src/lib/site/conseils.ts", "utf8");
-    expect(text).not.toMatch(/\b(Combo|Skello|Traqfood|Yokitup|Yukitop|Choco|BackResto)\b/i);
+    // Aucun nom de concurrent : vérifié pour tout le dépôt par tests/unit/depot-public.test.ts.
     expect(text).not.toMatch(/Soleil d'Or|gratuit|sans abonnement/i);
   });
 });
