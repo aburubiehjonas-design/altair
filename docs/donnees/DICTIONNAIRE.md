@@ -44,7 +44,7 @@ Connexions, appareils, journal « qui a fait quoi », conservation.
 | [sensitive_views](#t-sensitive_views) | Journal des consultations sensibles (P0 §24, ADR-182) : qui a ouvert une page de finances, de banque, de salaires ou de documents confidentiels, et quand. | 6 | RLS par organisation |
 | [sessions](#t-sessions) | — | 8 | organization_id, sans RLS |
 | [tablet_devices](#t-tablet_devices) | Tablettes de l'établissement (v0.154) : borne de pointage ou tablette HACCP appairée depuis l'administration, sans compte de gérant ouvert dessus. | 19 | RLS par organisation |
-| [users](#t-users) | — | 21 | commune |
+| [users](#t-users) | — | 21 | RLS par organisation |
 
 <a id="t-account_invites"></a>
 
@@ -528,7 +528,7 @@ Organisations, sociétés, établissements, membres, réglages.
 | [establishments](#t-establishments) | — | 24 | RLS par organisation |
 | [intercompany_flows](#t-intercompany_flows) | Flux entre sociétés liées (v0.160) : refacturations, management fees, loyers, prêts, comptes courants, dividendes… « payeuse » = société qui paie ou supporte la charge ; « bénéficiaire » = celle qui reçoit. | 18 | RLS par organisation |
 | [membership_establishments](#t-membership_establishments) | — | 3 | commune |
-| [memberships](#t-memberships) | — | 9 | organization_id, sans RLS |
+| [memberships](#t-memberships) | — | 9 | RLS par organisation |
 | [notification_deliveries](#t-notification_deliveries) | Historique des envois du centre de notifications, canal par canal (cloche, e-mail, push, SMS), et file des push à envoyer. | 18 | RLS par organisation |
 | [notification_preferences](#t-notification_preferences) | Préférences par personne, par sujet et par canal (seuls les choix différents du réglage par défaut sont utiles). | 6 | RLS par organisation |
 | [notification_templates](#t-notification_templates) | Modèles personnalisés par l'organisation (un par sujet et par canal) ; sans ligne : modèle par défaut. | 7 | RLS par organisation |

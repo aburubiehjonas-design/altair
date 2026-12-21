@@ -1,5 +1,7 @@
 # Feuille de route
 
+**21/12/2026 (v0.771)** : sécurité tour 1 : comptes et appartenances cloisonnés entre restaurants dans la base, allergies des clients chiffrées. Reste K-771.
+
 **21/12/2026 (v0.761)** : audit des 5 applis v0.705, lot 3 « nouvelle version » préparée : fichiers ouverts par-dessus l'appli, taille du texte de l'iPhone, liens altair.paris qui ouvrent l'appli et mots de passe, démarrage sans réseau ; publication sur les stores avec le go de Jonas.
 
 **21/12/2026 (v0.760)** : second nettoyage des modules retirés (moteur interne, ~28 400 lignes, assistant IA, plan de salle, devis, simulations de rachat…), aucune table supprimée, pas de migration (K-734).

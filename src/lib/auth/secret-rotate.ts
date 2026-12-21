@@ -5,6 +5,7 @@
  */
 import type { Pool } from "pg";
 import { needsReseal, open, seal } from "./secret-box";
+import { SEALED_TEXT_COLUMNS, isSealedText } from "@/lib/db/sealed-text";
 import { FILE_SEAL_MAGIC, isSealedFile } from "@/lib/team/file-crypt";
 
 export interface RotationReport {
@@ -19,6 +20,9 @@ export async function resealAll(pool: Pool, opts: { dryRun?: boolean } = {}): Pr
        JOIN information_schema.columns k ON k.table_schema = c.table_schema AND k.table_name = c.table_name AND k.column_name = 'id'
      WHERE c.table_schema = 'public' AND c.data_type = 'text' AND c.column_name LIKE '%\\_enc' ORDER BY 1, 2`,
   );
+  // Textes scellés sans suffixe _enc (données de santé, sealedText) : rechiffrés aussi, et scellés s'ils sont encore en clair.
+  const plainOk = new Set(SEALED_TEXT_COLUMNS.map((x) => `${x.table}.${x.column}`));
+  for (const x of SEALED_TEXT_COLUMNS) cols.push({ t: x.table, c: x.column });
   const report: RotationReport = { columns: cols.map((x) => `${x.t}.${x.c}`), resealed: 0, failed: [] };
   const q = (s: string) => `"${s.replaceAll('"', '""')}"`;
   for (const { t, c } of cols) {
@@ -26,10 +30,11 @@ export async function resealAll(pool: Pool, opts: { dryRun?: boolean } = {}): Pr
       `SELECT id::text AS id, ${q(c)} AS v FROM ${q(t)} WHERE ${q(c)} IS NOT NULL`,
     );
     for (const r of rows) {
-      if (!needsReseal(r.v)) continue;
+      const plain = plainOk.has(`${t}.${c}`) && !isSealedText(r.v);
+      if (!plain && !needsReseal(r.v)) continue;
       let next: string;
       try {
-        next = seal(open(r.v));
+        next = plain ? seal(r.v) : seal(open(r.v));
       } catch {
         report.failed.push({ table: t, column: c, id: r.id });
         continue;
