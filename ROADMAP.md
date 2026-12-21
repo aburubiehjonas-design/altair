@@ -1,5 +1,6 @@
 # Feuille de route
 
+**21/12/2026 (v0.731)** : audit rôles et réglages : plus d'escalade de droits par la gestion des membres, rôle Achats qui arrive sur Achats, rôles lisibles module par module (comparaison des rôles, Mes accès), gérant de groupe verrouillé.
 **21/12/2026 (v0.706)** : accueil du site raccourci d'environ 15 % (sections resserrées, démonstration sur sa page), accord de Jonas.
 
 **21/12/2026 (v0.705)** : audit total v0.700, lot 5 « socle » : Pennylane expliqué en trois étapes, test Android relancé une fois, finitions d'accessibilité, décision sur le cloisonnement forcé (ADR-375). Les 5 lots de l'audit sont faits.

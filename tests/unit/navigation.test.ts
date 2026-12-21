@@ -171,6 +171,11 @@ describe("Menu et onglets calculés depuis les droits (MET-001, MET-002, UX-004)
     expect(landingFor(ctxOf("staff"), { hasEmployee: false })).toBe("/moi");
   });
 
+  it("rôle complet « Achats » : arrive sur l'accueil Achats, jamais sur un espace salarié vide (audit rôles RO-02)", () => {
+    for (const hasEmployee of [true, false])
+      expect(landingFor(ctxOf("purchasing"), { hasEmployee })).toBe("/achats/accueil");
+  });
+
   it("compte Cuisine sans la borne : au moins trois onglets", () => {
     const perms = new Set(
       profilePermissions({ code: "x", label: "x", role: "cuisine", add: [], remove: ["clock.kiosk"], hint: "" }),
