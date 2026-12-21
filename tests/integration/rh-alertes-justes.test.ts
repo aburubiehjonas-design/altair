@@ -1,0 +1,70 @@
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { createCompany, createEstablishment } from "@/lib/services/account/structure";
+import { createEmployee } from "@/lib/services/team/team";
+import { createShift } from "@/lib/services/team/planning";
+import { rhWatch } from "@/lib/services/team/rh-overview";
+import { serviceDay } from "@/lib/team/clock";
+import { addDays, mondayOf } from "@/lib/team/planning";
+import { pool } from "@/lib/db/pool";
+import { makeTenant, resetTestDatabase } from "./helpers";
+
+// Audit RH du 21/12, lot 2 « alertes justes » (RH-01, RH-08). Données fictives uniquement.
+let A: Awaited<ReturnType<typeof makeTenant>>;
+let est: string;
+const today = serviceDay(new Date());
+const monday = mondayOf(today);
+
+beforeAll(async () => {
+  await resetTestDatabase();
+  A = await makeTenant("AlertesJustes");
+  const co = await createCompany(A.ctx, { legalName: "Alertes justes SAS" });
+  est = (await createEstablishment(A.ctx, { companyId: co.id, name: "Bistrot Alertes" })).id;
+  const sam = (
+    await createEmployee(A.ctx, {
+      establishmentId: est,
+      team: "Cuisine",
+      firstName: "Sam",
+      birthName: "Fictif",
+      contract: {
+        kind: "cdi",
+        startDate: addDays(today, -200),
+        position: "Cuisinier",
+        weeklyHours: "35",
+        hourlyRateGross: "12",
+      },
+    })
+  ).id;
+  // Cette semaine : fermeture à 23 h puis ouverture à 9 h 30 le lendemain (10 h 30 de repos).
+  const d1 = monday,
+    d2 = addDays(monday, 1);
+  await createShift(A.ctx, { establishmentId: est, employeeId: sam, date: d1, startTime: "18:00", endTime: "23:00" });
+  await createShift(A.ctx, { establishmentId: est, employeeId: sam, date: d2, startTime: "09:30", endTime: "14:00" });
+  // Un jour passé du mois, prévu mais ni validé ni pointé.
+  const past = addDays(today, -1);
+  if (past.slice(0, 7) === today.slice(0, 7) && past !== d1 && past !== d2)
+    await createShift(A.ctx, {
+      establishmentId: est,
+      employeeId: sam,
+      date: past,
+      startTime: "10:00",
+      endTime: "15:00",
+    });
+});
+afterAll(async () => {
+  await pool.end();
+});
+
+describe("audit RH 21/12 · RH › À faire reprend ce qui compte", () => {
+  it("visite médicale en retard, alertes du planning et heures à confirmer", async () => {
+    const { items } = await rhWatch(A.ctx, est, today);
+    const keys = items.map((i) => i.key);
+    expect(keys).toContain("visites-retard");
+    expect(keys).toContain("planning-alertes");
+    expect(items.find((i) => i.key === "planning-alertes")!.href).toContain(`semaine=${monday}`);
+    const past = addDays(today, -1);
+    if (past.slice(0, 7) === today.slice(0, 7) && past !== monday && past !== addDays(monday, 1))
+      expect(keys).toContain("heures-a-confirmer");
+    // Rouge d'abord.
+    expect(items[0]!.severity).toBe("rouge");
+  });
+});
