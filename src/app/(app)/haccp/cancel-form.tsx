@@ -19,11 +19,16 @@ export function CancelForm({
   const aSubmit = useKeptSubmit(s, a);
   if (s.status === "success") return <p className="text-xs text-success">{s.message}</p>;
   return (
-    <details className="text-left">
+    <details className="relative text-left">
       <summary className="inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-end text-xs text-muted hover:text-danger">
         {label}
       </summary>
-      <form action={a} onSubmit={aSubmit} className="mt-2 flex min-w-56 flex-col gap-2">
+      <form
+        action={a}
+        onSubmit={aSubmit}
+        className="absolute right-0 z-20 mt-2 flex w-64 max-w-[calc(100vw-2rem)] flex-col gap-2 rounded-xl border border-border bg-surface p-3 shadow-lg"
+      >
+        {/* R3-02 (tour 3, v0.779) : formulaire ouvert sous le bouton, aligné à droite (il sortait de l'écran du téléphone). */}
         <input type="hidden" name="id" value={id} />
         <input
           name="reason"
