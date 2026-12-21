@@ -438,11 +438,7 @@ export const MODULES: SiteModule[] = [
     intro:
       "Sociétés, participations, établissements : ALTAIR reprend la structure de votre groupe. Chaque membre voit ses établissements, avec un rôle par module. Tout ce qui est modifié est écrit dans un journal.",
     shots: {
-      desktop: shot(
-        "administration",
-        "d",
-        "Mes restaurants dans ALTAIR : établissements, sociétés et participations",
-      ),
+      desktop: shot("administration", "d", "Mes restaurants dans ALTAIR : établissements, sociétés et participations"),
       tablet: shot("equipe", "t", "Équipe par établissement dans ALTAIR sur tablette"),
       phone: shot("administration", "m", "Restaurants et sociétés du groupe dans ALTAIR sur téléphone"),
       extra: [shot("equipe", "d", "Collaborateurs et rattachements par établissement")],
