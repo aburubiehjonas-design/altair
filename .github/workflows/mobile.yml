@@ -135,7 +135,16 @@ jobs:
         shell: bash
         run: >-
           xcodebuild -project App.xcodeproj -scheme App -configuration Debug -sdk iphonesimulator
-          -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build | tail -n 40
+          -destination 'generic/platform=iOS Simulator' -derivedDataPath "$RUNNER_TEMP/dd" CODE_SIGNING_ALLOWED=NO build | tail -n 40
+      # AP2-02 (audit applis v0.705, v0.733) : l'application démarre vraiment dans un iPhone simulé, pas seulement compilée.
+      - name: Lancer dans le simulateur iPhone
+        run: tests/mobile/simulateur-ios.sh ${{ matrix.app }} "$RUNNER_TEMP/dd/Build/Products/Debug-iphonesimulator/App.app"
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: simulateur-${{ matrix.app }}
+          path: ${{ runner.temp }}/simulateur-${{ matrix.app }}
+          retention-days: 7
 
   # Notifications sur le téléphone (v0.414) : même génération avec le module de notifications, pour vérifier qu'il compile
   # et que l'archive iPhone garde le droit aps-environment. Configuration Firebase factice : rien n'est envoyé.

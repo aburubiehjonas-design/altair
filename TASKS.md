@@ -2,6 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
+- [x] Audit applis v0.705, lot 2 tests réels (v0.748) : AP2-01, AP2-02, css-what 8.1.0 (mobile/lock).
 - [x] Modules masqués retirés du code (v0.747, AX-09 de l'audit total) ; copie sur `archive/modules-masques-v0705`.
 - [x] Achats 100/100 (v0.746, audit du 21/12) : panier jamais envoyé deux fois, pages réservées sans données, Théorique / réel et Prix Pennylane allégés, 4 pages d'erreur du gérant rattrapées, accessibilité (restes K-715).
 - [x] Audit complet de la vitesse du 21/12 (v0.745) : Durées de conservation 2,7 Mo → 290 Ko ; restes notés dans K-710 (Achats › Prix Pennylane laissé au chantier Achats).

@@ -1,5 +1,6 @@
 # Feuille de route
 
+**21/12/2026 (v0.748)** : audit des 5 applis v0.705, lot 2 « tests réels » : test Android stabilisé (fenêtre du téléphone de test fermée), chaque appli ouverte dans un iPhone simulé, alertes Dependabot de l'outil des icônes fermées.
 **21/12/2026 (v0.747)** : modules masqués retirés du code à la demande de Jonas (copie complète sur la branche archive/modules-masques-v0705, données gardées).
 
 **21/12/2026 (v0.746)** : Achats 100/100 : un panier n'est jamais envoyé deux fois au fournisseur, pages réservées sans données envoyées, Théorique / réel et Prix depuis Pennylane allégés pour 900 produits, plus de page d'erreur pour un gérant, accessibilité sans défaut.

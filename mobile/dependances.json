@@ -14,5 +14,8 @@
     "@capacitor/cli": "9.2.0",
     "@capacitor/assets": "4.0.0",
     "sharp": "0.35.6"
+  },
+  "overrides": {
+    "css-what": "8.1.0"
   }
 }
