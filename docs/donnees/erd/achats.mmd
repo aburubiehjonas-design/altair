@@ -12,6 +12,22 @@ erDiagram
     uuid created_by FK
     timestamptz created_at
   }
+  ciqual_foods {
+    integer code PK
+    text name
+    text subgroup
+    numeric_10_3_ kcal
+    numeric_10_3_ protein
+    numeric_10_3_ carbs
+    numeric_10_3_ sugars
+    numeric_10_3_ fat
+    numeric_10_3_ saturated_fat
+    numeric_10_3_ fibre
+    numeric_10_3_ salt
+    text__ below_threshold
+    text version
+    timestamptz fetched_at
+  }
   credit_request_lines {
     uuid id PK
     uuid organization_id FK
@@ -493,6 +509,9 @@ erDiagram
     numeric_19_4_ net_quantity
     text net_unit
     smallint thawed_shelf_life_days
+    integer ciqual_code
+    text ciqual_source
+    text ciqual_for_name
   }
   purchase_order_groups {
     uuid id PK

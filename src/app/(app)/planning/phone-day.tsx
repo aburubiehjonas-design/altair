@@ -8,7 +8,7 @@ import type { PlanningView } from "./view-data";
 import { StaffStrip } from "./staff-strip";
 
 export function PhoneDay({ v }: { v: PlanningView }) {
-  const { monday, jour, Groups, Weather, w, canManage, shownTeams, base, allShifts, dayMinutes } = v;
+  const { monday, jour, Groups, Weather, Events, w, canManage, shownTeams, base, allShifts, dayMinutes } = v;
   const dayShifts = allShifts.filter((x) => x.date === jour);
   const here = `${base}&semaine=${monday}&vue=jour&jour=${jour}`;
   const tap = "flex min-h-11 items-center rounded-xl border px-3 text-sm font-semibold";
@@ -36,6 +36,7 @@ export function PhoneDay({ v }: { v: PlanningView }) {
         </span>
         <span className="flex items-center gap-2">
           <Groups date={jour} />
+          <Events date={jour} />
           <Weather date={jour} className="text-meta" />
         </span>
       </p>

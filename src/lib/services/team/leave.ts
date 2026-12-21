@@ -14,6 +14,8 @@ import {
   computeCp,
   computeRc,
   periodStartOf,
+  sickReturnOf,
+  type SickReturn,
   type CpCounters,
   type LeaveUnit,
   type RcCounters,
@@ -56,6 +58,8 @@ export interface LeaveRow {
   cp: CpCounters;
   rc: RcCounters;
   settings: LeaveSettings;
+  /** Reprise après un arrêt maladie ou accident depuis un mois au plus : information due au salarié (RH-11). */
+  sickReturn: SickReturn | null;
 }
 
 async function settingsFor(ctx: AccessContext, establishmentIds: string[], dbx: DB) {
@@ -192,6 +196,7 @@ async function computeFor(
         overtimeAsRest: st.overtimeAsRest,
         today,
       }),
+      sickReturn: sickReturnOf(abs, today),
     };
   });
 }
@@ -278,7 +283,7 @@ export async function myLeaveBalance(ctx: AccessContext, opts: { today?: string 
   const me = await myEmployee(ctx, dbx);
   if (!me) return null;
   const [row] = await computeFor(ctx, [me], opts.today ?? todayParis(), dbx);
-  return row ? { cp: row.cp, rc: row.rc, settings: row.settings } : null;
+  return row ? { cp: row.cp, rc: row.rc, settings: row.settings, sickReturn: row.sickReturn } : null;
 }
 
 /** Soldes de plusieurs salariés (ex. pour afficher le solde à côté des demandes d'absence). */

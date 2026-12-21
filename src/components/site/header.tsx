@@ -212,7 +212,7 @@ export function SiteHeader({
               </div>
             )}
             {open === "solutions" && (
-              <MenuCards items={[...GUIDE_LINKS, PAGES.metiers, PAGES.groupes, PAGES.pourquoi]} />
+              <MenuCards items={[...GUIDE_LINKS, PAGES.metiers, PAGES.groupes, PAGES.conseils, PAGES.pourquoi]} />
             )}
             {open === "comparer" && <MenuCards items={[PAGES.demonstration]} />}
           </div>
@@ -232,7 +232,7 @@ export function SiteHeader({
             />
             <DrawerGroup title="Solutions" links={[...GUIDE_LINKS, PAGES.metiers, PAGES.groupes, PAGES.pourquoi]} />
             <DrawerGroup title="Essayer" links={[PAGES.demonstration]} />
-            <DrawerGroup title="En savoir plus" links={[PAGES.securite, PAGES.faq]} />
+            <DrawerGroup title="En savoir plus" links={[PAGES.conseils, PAGES.securite, PAGES.faq]} />
             <div className="grid gap-3 pb-10 pt-2">
               <Link href={cta.href} className="st-btn st-btn-red">
                 {cta.label}

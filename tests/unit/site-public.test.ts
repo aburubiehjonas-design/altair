@@ -56,7 +56,9 @@ describe("site public : contenu", () => {
         ? "src/app/decouvrir/modules/[slug]"
         : p.includes("/solutions/")
           ? "src/app/decouvrir/solutions/[slug]"
-          : join("src/app", p);
+          : p.includes("/conseils/")
+            ? "src/app/decouvrir/conseils/[slug]"
+            : join("src/app", p);
       expect(existsSync(join(dir, "page.tsx")), p).toBe(true);
     }
   });

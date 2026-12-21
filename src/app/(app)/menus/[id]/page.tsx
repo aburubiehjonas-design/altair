@@ -34,11 +34,22 @@ import { RecipePhoto } from "../recipe-photo";
 import { listRecipeCategories } from "@/lib/services/purchasing/recipe-categories";
 import { effectiveRecipeCategory } from "@/lib/recipes/categories";
 import { pluriel } from "@/lib/format/pluriel";
+import { recipeNutritionFor, searchCiqual } from "@/lib/services/purchasing/recipe-nutrition";
+import { NutritionCard } from "./nutrition-card";
 
 export const metadata: Metadata = { title: "Fiche technique" };
 const day = (d: string) => d.split("-").reverse().join("/");
 const pct = (d: { toString(): string }) => `${d.toString().replace(".", ",")} %`;
 const unitLabel = (u: string, q: string) => (u === PORTION_UNIT ? (new D(q).gt(1) ? "portions" : "portion") : u);
+
+/** Premier mot utile d'un nom de produit (« Beurre doux 250g » → « beurre ») pour proposer des aliments Ciqual. */
+function firstFoodWord(name: string) {
+  const w = name
+    .toLowerCase()
+    .split(/[^a-zà-ÿœ]+/)
+    .find((x) => x.length >= 3 && !["les", "des", "pour", "avec"].includes(x));
+  return w ?? name;
+}
 
 export default async function RecipePage({
   params,
@@ -54,12 +65,22 @@ export default async function RecipePage({
   if (!data) notFound();
   const { recipe: r, lines, cost, shares, allergens, usedBy } = data;
   const canManage = hasPermission(s.ctx, "recipes.manage");
-  const [opts, versions, photos, categories] = await Promise.all([
+  // v0.764 : valeurs nutritionnelles (Ciqual) ; choix de l'aliment d'un ingrédient par ?ciqual=<produit>&q=<texte>.
+  const canChooseFood = hasPermission(s.ctx, "stock.manage");
+  const choosing = canChooseFood && typeof sp.ciqual === "string" ? sp.ciqual : null;
+  const foodQuery = typeof sp.q === "string" ? sp.q.slice(0, 80) : "";
+  const [opts, versions, photos, categories, nutrition, foodResults] = await Promise.all([
     canManage ? recipeFormOptions(s.ctx) : null,
     recipeVersionHistory(s.ctx, r.id),
     recipePhotos(s.ctx, [r.id]),
     listRecipeCategories(s.ctx),
+    recipeNutritionFor(s.ctx, r.id).catch(() => null), // carte d'appoint : jamais bloquante
+    choosing && foodQuery ? searchCiqual(s.ctx, foodQuery) : Promise.resolve([]),
   ]);
+  // « Changer » sans texte : propositions d'après le nom du produit, tout de suite.
+  const choosingName = choosing ? nutrition?.ingredients.find((i) => i.itemId === choosing)?.name : undefined;
+  const foodChoices =
+    choosing && !foodQuery && choosingName ? await searchCiqual(s.ctx, firstFoodWord(choosingName)) : foodResults;
   const category = effectiveRecipeCategory(r, categories).category;
   const photoId = photos.get(r.id) ?? null;
   const margin = r.targetMarginPct ?? DEFAULT_TARGET_MARGIN_PCT;
@@ -288,6 +309,16 @@ export default async function RecipePage({
               </div>
             )}
           </Card>
+          {nutrition && (
+            <NutritionCard
+              recipeId={r.id}
+              data={nutrition}
+              canChoose={canChooseFood}
+              choosing={choosing}
+              results={foodChoices}
+              query={foodQuery}
+            />
+          )}
           {usedBy.length > 0 && (
             <Card>
               <CardTitle>Utilisée dans</CardTitle>

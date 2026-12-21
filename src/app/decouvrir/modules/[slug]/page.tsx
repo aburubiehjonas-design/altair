@@ -10,6 +10,7 @@ import { MODULES, moduleBySlug } from "@/lib/site/catalog";
 import { siteSignupOpen } from "@/lib/site/signup";
 import { JsonLd } from "@/components/site/json-ld";
 import { GUIDES, guidePath } from "@/lib/site/guides";
+import { CONSEILS, conseilPath } from "@/lib/site/conseils";
 import { APP_ID, breadcrumb } from "@/lib/site/schema";
 import { siteUrl } from "@/lib/site/url";
 
@@ -32,7 +33,18 @@ export default async function ModulePage({ params }: Props) {
   if (!m) notFound();
   const signupOpen = await siteSignupOpen();
   const others = MODULES.filter((x) => x.slug !== m.slug);
-  const guides = GUIDES.filter((g) => g.module === m.slug);
+  const guides = [
+    ...GUIDES.filter((g) => g.module === m.slug).map((g) => ({
+      slug: g.slug,
+      label: g.label,
+      href: guidePath(g.slug),
+    })),
+    ...CONSEILS.filter((c) => c.module === m.slug).map((c) => ({
+      slug: c.slug,
+      label: c.label,
+      href: conseilPath(c.slug),
+    })),
+  ];
   const path = `/decouvrir/modules/${m.slug}`;
   const feature = {
     "@context": "https://schema.org",
@@ -218,7 +230,7 @@ export default async function ModulePage({ params }: Props) {
             {guides.map((g) => (
               <li key={g.slug}>
                 <Link
-                  href={guidePath(g.slug)}
+                  href={g.href}
                   className="st-link rounded-full border border-border bg-surface px-5 py-3 font-semibold shadow-xs"
                 >
                   {g.label}
