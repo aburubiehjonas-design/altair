@@ -45,7 +45,7 @@ export const DB_DOMAINS: { key: DomainKey; label: string; hint: string; match: R
     label: "HACCP et hygiène",
     hint: "Relevés, nettoyage, étiquettes, sondes, contrôles, maintenance",
     match: [
-      /^(lab_|haccp_|temperature_|thermometer_|cleaning_|checklist_|cooling_|oil_checks|trace_label|kitchen_labels|product_temperature|product_recalls|pest_control_|reception_control|allergen_|dish_quality|incidents|logbook_|duerp_|equipment|maintenance_|regulatory_|compliance_|inspection_shares|register_entries|posting_records|task_)/,
+      /^(lab_|haccp_|temperature_|thermometer_|cleaning_|checklist_|cooling_|oil_checks|trace_label|kitchen_labels|product_temperature|product_recalls|alimconfiance_|pest_control_|reception_control|allergen_|dish_quality|incidents|logbook_|duerp_|equipment|maintenance_|regulatory_|compliance_|inspection_shares|register_entries|posting_records|task_)/,
     ],
   },
   {
@@ -53,7 +53,7 @@ export const DB_DOMAINS: { key: DomainKey; label: string; hint: string; match: R
     label: "Achats et stocks",
     hint: "Fournisseurs, produits, commandes, réceptions, stocks, fiches techniques",
     match: [
-      /^(suppliers?|supplier_|purchase_|purchasing_|order_template|credit_request|delivery_note|price_request|price_list_|catalog_|platform_catalog|platform_offer|platform_supplier|platform_family|product_photo|item_stock|stock_|inventor|express_count|recipe|set_menus|invoice_label)/,
+      /^(suppliers?|supplier_|purchase_|purchasing_|order_template|credit_request|delivery_note|price_request|price_list_|catalog_|platform_catalog|platform_offer|platform_supplier|platform_family|product_photo|item_stock|stock_|inventor|express_count|recipe|set_menus|invoice_label|ciqual_)/,
     ],
   },
   {
@@ -61,7 +61,7 @@ export const DB_DOMAINS: { key: DomainKey; label: string; hint: string; match: R
     label: "Finance et ventes",
     hint: "Ventes de la caisse, banque, Pennylane, budgets, bénéfice",
     match: [
-      /^(sales_|bank_|pennylane_|cash_|monthly_budgets|purchase_budgets|period_closes|expense_entries|fixed_assets|investment_|treasury_|waiter_closings|forecast_|weather_|context_|report_schedules)/,
+      /^(sales_|bank_|pennylane_|cash_|monthly_budgets|purchase_budgets|period_closes|expense_entries|fixed_assets|investment_|treasury_|waiter_closings|forecast_|weather_|context_|school_holiday|nearby_events|report_schedules)/,
     ],
   },
   {

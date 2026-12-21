@@ -156,6 +156,7 @@ export async function syncCiqual(fetchImpl: Fetch, dbx: DB) {
           salt: sql`excluded.salt`,
           belowThreshold: sql`excluded.below_threshold`,
           version: sql`excluded.version`,
+          fetchedAt: sql`now()`,
         },
       });
   }

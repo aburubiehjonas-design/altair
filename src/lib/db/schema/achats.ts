@@ -732,6 +732,8 @@ export const ciqualFoods = pgTable(
       .notNull()
       .default(sql`'{}'::text[]`),
     version: text("version").notNull(),
+    /** Dernière écriture de la ligne (téléchargement de la table). */
+    fetchedAt: timestamp("fetched_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [index("ciqual_foods_name_idx").on(sql`lower(${t.name})`)],
 );

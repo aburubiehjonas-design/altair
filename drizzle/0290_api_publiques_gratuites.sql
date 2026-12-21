@@ -13,7 +13,8 @@ CREATE TABLE "ciqual_foods" (
 	"fibre" numeric(10, 3),
 	"salt" numeric(10, 3),
 	"below_threshold" text[] DEFAULT '{}'::text[] NOT NULL,
-	"version" text NOT NULL
+	"version" text NOT NULL,
+	"fetched_at" timestamp with time zone DEFAULT now() NOT NULL
 );
 --> statement-breakpoint
 CREATE TABLE "nearby_events" (
