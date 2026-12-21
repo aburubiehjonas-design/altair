@@ -26,10 +26,15 @@ export async function TeamPlanningScreen({
   sp,
   base,
   profileHref,
+  title,
+  description,
 }: {
   sp: Record<string, string | undefined>;
   base: string;
   profileHref: string;
+  /** Titre de la page (audit RH du 21/12, RH-13 : « L'équipe » ne doit pas s'ouvrir sur « Bonjour … »). */
+  title?: string;
+  description?: string;
 }) {
   const s = await requirePage("self.view");
   // Compte « Mon planning seulement » : son planning, pas celui des collègues (comme avant à /moi).
@@ -61,8 +66,8 @@ export async function TeamPlanningScreen({
     <>
       <PageHeader
         eyebrow="Mon espace"
-        title={`Bonjour ${me.firstName}`}
-        description="Votre planning publié par votre responsable."
+        title={title ?? `Bonjour ${me.firstName}`}
+        description={description ?? "Votre planning publié par votre responsable."}
       />
       {toSign > 0 && (
         <div className="mb-4">

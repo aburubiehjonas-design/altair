@@ -94,6 +94,12 @@ export default async function MyHoursPage({
               <dt>Prévues</dt>
               <dd className="num font-semibold">{fmtHours(m.planned)}</dd>
             </div>
+            {m.clocked > 0 && (
+              <div className="flex justify-between py-1.5" data-my-clocked>
+                <dt>Pointées, semaine pas encore publiée</dt>
+                <dd className="num font-semibold">{fmtHours(m.clocked)}</dd>
+              </div>
+            )}
             <div className="flex justify-between py-1.5">
               <dt>Jours travaillés</dt>
               <dd className="num font-semibold">{m.workedDays}</dd>
@@ -114,8 +120,8 @@ export default async function MyHoursPage({
           {m.unpublished > 0 && (
             <p className="mt-2 text-xs text-muted">
               {m.unpublished === 1
-                ? "1 semaine pas encore publiée, non comptée."
-                : `${m.unpublished} semaines pas encore publiées, non comptées.`}
+                ? "1 semaine pas encore publiée : seules les heures déjà pointées ou validées y sont comptées."
+                : `${m.unpublished} semaines pas encore publiées : seules les heures déjà pointées ou validées y sont comptées.`}
             </p>
           )}
           <h2 className="mb-1 mt-4 text-sm font-bold text-fg">Semaine par semaine</h2>
@@ -132,14 +138,15 @@ export default async function MyHoursPage({
                       du {shortDate(w.monday)} au {shortDate(addDays(w.monday, 6))}
                     </span>
                   </span>
-                  {w.published ? (
+                  {w.published || w.minutes > 0 ? (
                     <span className="num font-semibold">
                       {fmtHours(w.minutes)}
-                      {w.contract !== null && (
+                      {w.published && w.contract !== null && (
                         <span className={cn("ml-2 text-xs", diffTone(w.minutes - w.contract))}>
                           {signedHours(w.minutes - w.contract)}
                         </span>
                       )}
+                      {!w.published && <span className="ml-2 text-xs font-normal text-muted">pointées</span>}
                     </span>
                   ) : (
                     <span className="text-xs text-muted">Pas encore publiée</span>
