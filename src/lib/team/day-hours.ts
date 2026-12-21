@@ -7,7 +7,7 @@
  *    est publiée pour la masse salariale (`"published"`) ; une semaine en brouillon n'est pas comptée (heures signalées).
  * Fonction pure : aucune lecture en base, aucun montant.
  */
-import { buildSessions, plannedMinutes, workedMinutes, type ClockKind } from "./clock";
+import { buildSessions, parisHHMM, plannedMinutes, workedMinutes, type ClockKind } from "./clock";
 import { realWorkedMinutes } from "./planning";
 
 export type HoursMethod = "validated" | "clock" | "planning";
@@ -75,4 +75,53 @@ export function chooseDayMinutes(
     out.draftMinutes = planned;
   }
   return out;
+}
+
+/**
+ * Heures de nuit (audit RH du 21/12, RH-02) : période de nuit de la convention HCR, de 22 h à 7 h. Le fichier de la comptable
+ * les donne pour les contreparties du travail de nuit (repos, majoration éventuelle) ; c'est le cabinet qui décide si le
+ * salarié est « travailleur de nuit ». La place de la pause dans le service n'est pas connue : les minutes de nuit sont
+ * plafonnées aux minutes travaillées du jour.
+ */
+export const NIGHT_FROM = 22 * 60;
+export const NIGHT_TO = 7 * 60;
+const hm = (t: string) => {
+  const [h, m] = t.split(":").map(Number);
+  return (h ?? 0) * 60 + (m ?? 0);
+};
+/** Minutes entre 22 h et 7 h d'un service « HH:MM » → « HH:MM » (fin avant le début : le lendemain). */
+export function nightMinutesBetween(start: string, end: string): number {
+  const s = hm(start);
+  let e = hm(end);
+  if (e <= s) e += 1440;
+  const wins: [number, number][] = [
+    [0, NIGHT_TO],
+    [NIGHT_FROM, 1440 + NIGHT_TO],
+    [1440 + NIGHT_FROM, 2880],
+  ];
+  return wins.reduce((t, [a, b]) => t + Math.max(0, Math.min(e, b) - Math.max(s, a)), 0);
+}
+
+/** Minutes de nuit d'une journée, selon la méthode retenue par `chooseDayMinutes` (mêmes heures que la paie). */
+export function dayNightMinutes(
+  shifts: readonly DayShift[],
+  events: readonly DayClockEvent[],
+  hours: Pick<DayHours, "minutes" | "method">,
+): number {
+  if (!hours.method || hours.minutes <= 0) return 0;
+  let night = 0;
+  const ofShift = (s: DayShift, real: boolean) =>
+    s.noShow
+      ? 0
+      : nightMinutesBetween(
+          real ? (s.actualStart ?? s.startTime) : s.startTime,
+          real ? (s.actualEnd ?? s.endTime) : s.endTime,
+        );
+  if (hours.method === "validated") night = shifts.reduce((t, s) => t + ofShift(s, true), 0);
+  else if (hours.method === "clock") {
+    const ok = events.filter((e) => e.status === "ok").map((e) => ({ kind: e.kind as ClockKind, at: e.at }));
+    for (const x of buildSessions(ok).sessions)
+      if (x.end) night += Math.min(x.workedMinutes ?? 0, nightMinutesBetween(parisHHMM(x.start), parisHHMM(x.end)));
+  } else night = shifts.reduce((t, s) => t + ofShift(s, Boolean(s.validatedAt)), 0);
+  return Math.min(night, hours.minutes);
 }
