@@ -309,10 +309,11 @@ export default async function parcours({ browser, step, shot, loginAs }) {
       const pdf = await p.request.get(BASE + (await p.locator("[data-card-pdf]").getAttribute("href")));
       assert.equal(pdf.status(), 200);
       assert.equal(pdf.headers()["content-type"], "application/pdf");
-      // v0.293 : Ma fiche Google, chiffres de la fiche « Donnée manquante » sans accès Google, avis du mois et compteur affichés.
+      // v0.293 : Ma fiche Google, avis du mois et compteur affichés. v0.715 : fiche non reliée = pas de rangée de
+      // chiffres Google vides (« Donnée manquante »), seulement l'encadré qui invite à la relier.
       await p.goto(BASE + "/reputation/fiche");
       await p.locator("[data-fiche-waiting]").waitFor();
-      await p.locator("[data-figure='google.fiche.views']", { hasText: "Donnée manquante" }).waitFor();
+      assert.equal(await p.locator("[data-figure='google.fiche.views']").count(), 0, "pas de chiffres Google sans fiche reliée");
       await p.locator("[data-fiche-month] [data-value]").waitFor();
       await p.locator("[data-fiche-counter]").waitFor();
       const ficheOverflow = await p.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
