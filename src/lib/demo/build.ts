@@ -1,6 +1,6 @@
 /**
  * Contenu de l'organisation de DÉMONSTRATION (`is_demo = true`) : sociétés, établissements, ventes, charges, équipe,
- * HACCP, salle, réservations, banque, devis, avis, achats… Données 100 % fictives, générées de façon déterministe (graine fixe).
+ * HACCP, réservations, banque, avis, achats… Données 100 % fictives, générées de façon déterministe (graine fixe).
  * Les ventes passent par le vrai parcours d'import CSV ; les charges par le vrai service.
  * Utilisé uniquement par scripts/seed-demo.ts (poste local, CI), dans une organisation de démonstration isolée : jamais dans une organisation réelle.
  */
@@ -15,7 +15,6 @@ import { createCleaningPreset, saveChecklistTemplate } from "@/lib/services/hacc
 import { recordTrace, startProductTemperature } from "@/lib/services/haccp/haccp-trace";
 import { saveTask } from "@/lib/services/steering/tasks";
 import { saveEquipmentDetails } from "@/lib/services/compliance/maintenance";
-import { createRoom, establishmentTables, saveLayout } from "@/lib/services/reservations/floor-plan";
 import {
   createDefaultServices,
   createReservation,
@@ -27,16 +26,13 @@ import { createShift, setAbsence } from "@/lib/services/team/planning";
 import { mondayOf } from "@/lib/team/planning";
 import type { AccessContext } from "@/lib/auth/permissions";
 import { createDefaultRules, importStatement, saveAccount, savePlanItem } from "@/lib/services/finance/bank";
-import { createQuote, sendQuote } from "@/lib/services/finance/quotes";
-import { addActivity, attachQuote, createLead } from "@/lib/services/marketing/commercial";
-import { createScenario } from "@/lib/services/finance/investments";
-import { createRule } from "@/lib/services/steering/automations";
 import { addReview, saveReply, saveSettings } from "@/lib/services/marketing/reputation";
 import { createGooglePost, saveGooglePostSettings } from "@/lib/services/marketing/google-posts";
 import { parisInstant } from "@/lib/social/rules";
 import { createCampaign } from "@/lib/services/marketing/marketing";
 import { addManualEvent } from "@/lib/services/team/clock";
 import { serviceDay } from "@/lib/team/clock";
+import { seedDemoTeamHistory, type DemoScheduled } from "@/lib/demo/team-history";
 import { addDocument } from "@/lib/services/finance/business-docs";
 import { saveBudget } from "@/lib/services/finance/budget";
 import { createInvoice, createSupplier } from "@/lib/services/purchasing/purchases";
@@ -277,6 +273,29 @@ export async function populateDemoOrganization(
       hours: "8",
       rate: "12,40",
     },
+    // Lot 5 de l'audit RH du 21/12 : une brigade plus réaliste (un sous-chef, un employé polyvalent embauché récemment).
+    {
+      est: brasserie,
+      team: "Cuisine",
+      firstName: "Yanis",
+      birthName: "Démo",
+      position: "Sous-chef",
+      kind: "cdi",
+      level: "IV",
+      hours: "39",
+      rate: "15,10",
+    },
+    {
+      est: brasserie,
+      team: "Cuisine",
+      firstName: "Maël",
+      birthName: "Essai",
+      position: "Employé polyvalent",
+      kind: "cdi",
+      level: "I",
+      hours: "35",
+      rate: "12,40",
+    },
     {
       est: cafe,
       team: "Salle",
@@ -290,14 +309,20 @@ export async function populateDemoOrganization(
     },
   ] as const;
   const monday = mondayOf(today);
+  const scheduled: DemoScheduled[] = [];
+  const demoClockDays: string[] = [];
   for (const p of staff) {
-    const start = addDays(today, -200);
+    // Embauches échelonnées : Maël il y a 45 jours (visite d'information et DPAE encore dans les 3 mois), Yanis il y a 4 mois.
+    const start = addDays(today, p.firstName === "Maël" ? -45 : p.firstName === "Yanis" ? -120 : -200);
     const emp = await createEmployee(ctx, {
       establishmentId: p.est.id,
       team: p.team,
       firstName: p.firstName,
       birthName: p.birthName,
-      email: `${p.firstName.toLowerCase()}.demo@exemple.invalid`,
+      email: `${p.firstName
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "")
+        .toLowerCase()}.demo@exemple.invalid`,
       contract: {
         kind: p.kind,
         startDate: p.kind === "extra" ? addDays(today, -3) : start,
@@ -311,10 +336,12 @@ export async function populateDemoOrganization(
       },
     });
     if (p.kind !== "cdi") continue;
-    // Planning fictif de la semaine : du mardi au samedi, repos dimanche et lundi.
+    scheduled.push({ id: emp.id, establishmentId: p.est.id, team: p.team, firstName: p.firstName });
+    // Planning fictif de la semaine : du mardi au samedi, repos dimanche et lundi ; coupure l'après-midi, amplitude
+    // sous 13 h (audit RH du 21/12, lot 5 : la démo ne doit pas montrer une alerte par jour et par salarié).
     for (let i = 1; i <= 5; i++) {
       const evening =
-        p.team === "Salle" ? { startTime: "11:00", endTime: "15:00" } : { startTime: "09:30", endTime: "14:30" };
+        p.team === "Salle" ? { startTime: "11:00", endTime: "15:00" } : { startTime: "10:00", endTime: "14:30" };
       await createShift(ctx, {
         establishmentId: p.est.id,
         employeeId: emp.id,
@@ -327,7 +354,7 @@ export async function populateDemoOrganization(
         employeeId: emp.id,
         date: addDays(monday, i),
         startTime: "18:30",
-        endTime: "23:00",
+        endTime: p.team === "Salle" ? "23:00" : "22:30",
         tag: "Fermeture",
       });
     }
@@ -337,6 +364,7 @@ export async function populateDemoOrganization(
     const service = serviceDay(new Date());
     const yesterday = addDays(service < today ? service : today, -1);
     if (p.firstName === "Camille") {
+      demoClockDays.push(yesterday);
       for (const [kind, time] of [
         ["in", "09:34"],
         ["break_start", "12:00"],
@@ -355,6 +383,8 @@ export async function populateDemoOrganization(
     await setAbsence(ctx, { employeeId: emp.id, date: monday, kind: "repos_hebdo" });
     await setAbsence(ctx, { employeeId: emp.id, date: addDays(monday, 6), kind: "repos_hebdo" });
   }
+  // Trois semaines passées publiées, validées puis pointées (src/lib/demo/team-history.ts).
+  await seedDemoTeamHistory(ctx, scheduled, monday, [...demoClockDays, today]);
 
   // HACCP fictif : équipements de la brasserie et une tournée de relevés conforme.
   const eqs = [
@@ -411,57 +441,9 @@ export async function populateDemoOrganization(
     serviceEveryMonths: "6",
     servicePartner: "Plonge Service (démo)",
   });
-  // Plan de salle de démonstration : salle de 14 × 9 m avec bar, entrée, fenêtres et tables des trois formes.
-  const salle = await createRoom(ctx, {
-    establishmentId: brasserie.id,
-    name: "Salle (démo)",
-    widthCm: 1400,
-    heightCm: 900,
-  });
-  const T = (
-    label: string,
-    shape: "round" | "square" | "rect",
-    seats: number,
-    x: number,
-    y: number,
-    w = shape === "rect" ? 140 : shape === "round" ? 90 : 75,
-    h = shape === "rect" ? 80 : w,
-  ) => ({ kind: "table" as const, shape, label, seats, x, y, w, h, rotation: 0 });
-  await saveLayout(ctx, salle.id, {
-    version: salle.version,
-    name: salle.name,
-    widthCm: 1400,
-    heightCm: 900,
-    items: [
-      { kind: "bar", label: "Bar", x: 1150, y: 120, w: 400, h: 70, rotation: 0 },
-      { kind: "door", x: 700, y: 893, w: 120, h: 15, rotation: 0 },
-      { kind: "window", x: 350, y: 5, w: 300, h: 10, rotation: 0 },
-      { kind: "window", x: 5, y: 450, w: 300, h: 10, rotation: 90 },
-      { kind: "pillar", x: 700, y: 450, w: 40, h: 40, rotation: 0 },
-      { kind: "plant", x: 560, y: 830, w: 50, h: 50, rotation: 0 },
-      { kind: "zone", label: "Côté fenêtre", color: "#10b981", x: 330, y: 450, w: 560, h: 820, rotation: 0 },
-      T("1", "square", 2, 180, 180),
-      T("2", "square", 2, 180, 360),
-      T("3", "square", 2, 180, 540),
-      T("4", "round", 4, 450, 220),
-      T("5", "round", 4, 450, 470),
-      T("6", "rect", 6, 450, 720, 180, 80),
-      T("10", "rect", 4, 950, 360),
-      T("11", "rect", 4, 950, 560),
-      T("12", "round", 6, 1200, 650, 120),
-    ],
-  });
   // Réservations de démonstration : services Midi et Soir, quelques tables réservées aujourd'hui et demain (clients fictifs).
   await createDefaultServices(ctx, brasserie.id, { serviceCapacity: 60 });
-  const tbl = Object.fromEntries((await establishmentTables(ctx, brasserie.id)).map((t) => [t.label, t.id]));
-  const R = (
-    day: string,
-    time: string,
-    covers: number,
-    name: string,
-    table: string | null,
-    extra: Record<string, unknown> = {},
-  ) =>
+  const R = (day: string, time: string, covers: number, name: string, extra: Record<string, unknown> = {}) =>
     createReservation(ctx, {
       establishmentId: brasserie.id,
       day,
@@ -469,20 +451,19 @@ export async function populateDemoOrganization(
       covers,
       name: `${name} (démo)`,
       phone: null,
-      tableIds: table ? [tbl[table]!] : [],
       force: true,
       ...extra,
     });
   // Fiches clients de démonstration (numéros fictifs 06 00 00 00 9x) : un habitué VIP avec allergie, venu deux fois.
   for (const ago of [21, 7]) {
-    const past = await R(addDays(today, -ago), "12:30", 2, "Lefèvre", "1", {
+    const past = await R(addDays(today, -ago), "12:30", 2, "Lefèvre", {
       source: "telephone",
       phone: "0600000091",
     });
     await setReservationStatus(ctx, past.reservation.id, "arrivee");
     await setReservationStatus(ctx, past.reservation.id, "terminee");
   }
-  const lefevre = await R(today, "12:00", 2, "Lefèvre", "1", {
+  const lefevre = await R(today, "12:00", 2, "Lefèvre", {
     source: "telephone",
     phone: "0600000091",
     firstName: "Claire",
@@ -504,8 +485,8 @@ export async function populateDemoOrganization(
     email: "lefevre.demo@example.com",
     notes: "Fiche saisie depuis un e-mail (doublon de démonstration)",
   });
-  await R(today, "12:30", 4, "Moreau", "4", { source: "site", request: "Chaise haute" });
-  const garnier = await R(today, "20:00", 6, "Garnier", "6", {
+  await R(today, "12:30", 4, "Moreau", { source: "site", request: "Chaise haute" });
+  const garnier = await R(today, "20:00", 6, "Garnier", {
     source: "thefork",
     request: "Anniversaire",
     phone: "0600000092",
@@ -519,8 +500,8 @@ export async function populateDemoOrganization(
     });
     await setConsent(ctx, garnier.reservation.customerId, { email: true, sms: false, source: "ecrit" });
   }
-  await R(today, "20:30", 2, "Roux", null, { status: "en_attente", source: "email" });
-  await R(addDays(today, 1), "19:30", 5, "Fournier", "12", { source: "telephone" });
+  await R(today, "20:30", 2, "Roux", { status: "en_attente", source: "email" });
+  await R(addDays(today, 1), "19:30", 5, "Fournier", { source: "telephone" });
   // Banque de démonstration : compte ouvert il y a 70 jours, relevé fictif (remises carte, URSSAF, loyer, salaires, énergie), flux prévus.
   const bank = await saveAccount(ctx, null, {
     establishmentId: brasserie.id,
@@ -598,92 +579,6 @@ export async function populateDemoOrganization(
     amount: "11500",
     startDate: nextMonthDay(24),
     recurrence: "monthly",
-  });
-  // Devis fictif envoyé (aucun e-mail : la boîte d'envoi n'est pas configurée dans la démo).
-  const demoQuote = await createQuote(
-    ctx,
-    {
-      establishmentId: brasserie.id,
-      title: "Repas de fin d'année (démo)",
-      eventKind: "seminaire",
-      eventDate: addDays(today, 20),
-      eventTime: "20:00",
-      guests: 30,
-      clientName: "Paul Martin (démo)",
-      clientCompany: "Société Exemple (démo)",
-      clientEmail: "devis.demo@example.com",
-      validUntil: addDays(today, 14),
-      depositPercent: "30",
-      lines: [
-        {
-          label: "Menu de fête (démo)",
-          description: "Entrée, plat, dessert",
-          quantity: "30",
-          unitPriceTtc: "48",
-          vatRate: "10",
-        },
-        { label: "Forfait vins (démo)", quantity: "30", unitPriceTtc: "15", vatRate: "20" },
-      ],
-    },
-    today,
-  );
-  await sendQuote(ctx, demoQuote.id, "http://localhost", { email: false });
-  // Demandes commerciales fictives : l'une liée au devis envoyé, l'autre à relancer (en retard).
-  const demoLead = await createLead(ctx, {
-    establishmentId: brasserie.id,
-    title: "Repas de fin d'année (démo)",
-    eventKind: "seminaire",
-    eventDate: addDays(today, 20),
-    guests: 30,
-    budgetTtc: "2000",
-    contactName: "Paul Martin (démo)",
-    company: "Société Exemple (démo)",
-    email: "devis.demo@example.com",
-    source: "telephone",
-    nextActionOn: addDays(today, 3),
-    nextAction: "Appeler pour la réponse au devis",
-  });
-  await attachQuote(ctx, demoLead.id, demoQuote.id);
-  const demoLead2 = await createLead(ctx, {
-    establishmentId: brasserie.id,
-    title: "Anniversaire 40 ans (démo)",
-    eventKind: "privatisation",
-    eventDate: addDays(today, 45),
-    guests: 60,
-    budgetTtc: "4500",
-    contactName: "Sarah Durand (démo)",
-    source: "site",
-  });
-  await addActivity(ctx, demoLead2.id, {
-    kind: "appel",
-    text: "Souhaite privatiser la salle du haut, compare avec un autre lieu (démo).",
-    nextActionOn: addDays(today, -1),
-    nextAction: "Envoyer la proposition de menu",
-  });
-  // Simulation de rachat fictive (chiffres d'exemple, aucune affaire réelle).
-  await createScenario(ctx, {
-    name: "Rachat d'un bistrot voisin (démo)",
-    kind: "rachat_fonds",
-    price: "320000",
-    fees: "28000",
-    works: "45000",
-    workingCapital: "12000",
-    equity: "90000",
-    loanRatePct: "4.2",
-    loanYears: 7,
-    revenueHt: "680000",
-    ebe: "118000",
-    adjustments: "15000",
-    ownerPay: "42000",
-    maintenanceCapex: "6000",
-    notes: "Chiffres d'exemple pour la démonstration.",
-  });
-  // Règle d'automatisation fictive (cloche seulement ; aucun e-mail n'est jamais envoyé depuis la démonstration).
-  await createRule(ctx, {
-    name: "Ruptures et produits sous le minimum (démo)",
-    trigger: "stock",
-    minSeverity: "warning",
-    recipientIds: [ctx.userId],
   });
   // Avis clients fictifs (aucun lien avec une plateforme réelle).
   const demoReviews = [

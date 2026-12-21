@@ -12,6 +12,7 @@ import { listEmployees } from "@/lib/services/team/team";
 import { resolveEstablishmentScope } from "@/lib/services/core/scope";
 import { normalizeBarcode } from "@/lib/stock/barcode";
 import { Money } from "@/lib/finance";
+import { equipmentKindLabel } from "@/lib/haccp/rules";
 
 export const SEARCH_LIMIT = 6;
 export type SearchGroup = {
@@ -20,6 +21,24 @@ export type SearchGroup = {
   items: { id: string; title: string; detail: string; href: string }[];
 };
 
+/** Accents et casse ignorés (« congelateur » trouve « Congélateur »). */
+const normalize = (v: string) =>
+  v
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase();
+/** Mots du type d'équipement HACCP (colonne `kind`) pour chercher « congélateur » ou « frigo ». */
+const HACCP_KIND_WORDS: readonly (readonly [string, string])[] = [
+  ["réfrigérateur", "refrigerateur"],
+  ["frigo", "refrigerateur"],
+  ["chambre froide positive", "chambre_positive"],
+  ["congélateur", "congelateur"],
+  ["chambre froide négative", "chambre_negative"],
+  ["vitrine", "vitrine"],
+  ["saladette", "saladette"],
+  ["cellule de refroidissement", "cellule"],
+  ["maintien au chaud", "maintien_chaud"],
+];
 const frDate = (iso: string) => iso.split("-").reverse().join("/");
 /** Motif ILIKE sûr : %, _ et \ sont échappés. */
 export const likePattern = (term: string) => `%${term.replace(/[%_\\]/g, (x) => `\\${x}`)}%`;
@@ -282,6 +301,103 @@ export async function globalSearch(
           })),
         })),
     );
+  }
+
+  if (can("purchases.view")) {
+    // Audit 100/100 C-12 : factures d'achat par numéro ou par fournisseur, les plus récentes d'abord.
+    const P = schema.purchaseInvoices,
+      S = schema.suppliers;
+    tasks.push(
+      dbx
+        .select({ id: P.id, number: P.invoiceNumber, date: P.invoiceDate, ttc: P.totalTtc, supplier: S.name })
+        .from(P)
+        .innerJoin(S, eq(S.id, P.supplierId))
+        .where(
+          and(
+            eq(P.organizationId, org),
+            estIn(P.establishmentId),
+            isNull(P.cancelledAt),
+            or(ilike(P.invoiceNumber, like), ilike(S.name, like)),
+          ),
+        )
+        .orderBy(desc(P.invoiceDate))
+        .limit(SEARCH_LIMIT)
+        .then((rows) => ({
+          key: "factures",
+          label: "Factures d'achat",
+          items: rows.map((x) => ({
+            id: x.id,
+            title: `Facture ${x.number}`,
+            detail: [
+              x.supplier,
+              frDate(String(x.date)),
+              x.ttc ? `${Money.of(x.ttc).toFixed().replace(".", ",")} € TTC` : "",
+            ]
+              .filter(Boolean)
+              .join(" · "),
+            href: `/achats/factures/${x.id}`,
+          })),
+        })),
+    );
+  }
+
+  if (can("haccp.view")) {
+    // Audit 100/100 C-12 : équipements HACCP (frigo, congélateur…) par nom, type ou emplacement ; un numéro (avec un
+    // chiffre) propose aussi la recherche de lot de la traçabilité.
+    const E = schema.equipment;
+    const kindLike = HACCP_KIND_WORDS.filter(([w]) => normalize(w).includes(normalize(q))).map(([, code]) => code);
+    tasks.push(
+      dbx
+        .select({
+          id: E.id,
+          estId: E.establishmentId,
+          name: E.name,
+          kind: E.kind,
+          location: E.location,
+          est: schema.establishments.name,
+        })
+        .from(E)
+        .innerJoin(schema.establishments, eq(schema.establishments.id, E.establishmentId))
+        .where(
+          and(
+            eq(E.organizationId, org),
+            estIn(E.establishmentId),
+            isNull(E.archivedAt),
+            or(
+              ilike(E.name, like),
+              ilike(E.location, like),
+              ...(kindLike.length ? [inArray(E.kind, kindLike as (typeof E.kind._.data)[])] : []),
+            ),
+          ),
+        )
+        .orderBy(asc(E.name))
+        .limit(SEARCH_LIMIT)
+        .then((rows) => ({
+          key: "haccp",
+          label: "HACCP : équipements",
+          items: rows.map((x) => ({
+            id: x.id,
+            title: x.name,
+            detail: [equipmentKindLabel(x.kind), x.location, x.est].filter(Boolean).join(" · "),
+            href: `/haccp/equipements?e=${x.estId}`,
+          })),
+        })),
+    );
+    if (/\d/.test(q))
+      tasks.push(
+        Promise.resolve({
+          key: "lots",
+          label: "HACCP : traçabilité",
+          items: [
+            {
+              id: `lot:${q}`,
+              title: `Chercher le lot « ${q} »`,
+              detail: "Réceptions, étiquettes et préparations qui portent ce numéro ou ce produit",
+              href: `/haccp/tracabilite/lot?${new URLSearchParams({ q })}`,
+            },
+          ],
+        }),
+      );
   }
 
   const groups = (await Promise.all(tasks)).filter((g): g is SearchGroup => !!g && g.items.length > 0);

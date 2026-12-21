@@ -60,10 +60,6 @@ export type Brand = {
   hasLogo: boolean;
 };
 export const DEFAULT_BRAND_COLORS = { background: "#1f2a24", primary: "#d9a441", text: "#fbf7ee" } as const;
-
-/* ──────────────── Couleurs ──────────────── */
-
-export const isHexColor = (v: unknown): v is string => typeof v === "string" && /^#[0-9a-f]{6}$/i.test(v);
 const channels = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255);
 /** Luminance relative (WCAG 2.1). */
 export function luminance(hex: string): number {
@@ -168,32 +164,6 @@ export function parseContent(template: StudioTemplate, raw: unknown): StudioCont
   return { template, data } as StudioContent;
 }
 
-export function emptyContent(template: StudioTemplate): StudioContent {
-  switch (template) {
-    case "menu_du_jour":
-      return {
-        template,
-        data: {
-          heading: "Menu du jour",
-          date: null,
-          items: [
-            { label: "Entrée", name: null, description: null, price: null },
-            { label: "Plat", name: null, description: null, price: null },
-            { label: "Dessert", name: null, description: null, price: null },
-          ],
-          offers: [],
-          note: null,
-        },
-      };
-    case "plat":
-      return { template, data: { name: null, description: null, price: null, badge: "Suggestion du chef" } };
-    case "evenement":
-      return { template, data: { title: null, when: null, description: null, cta: "Réservez votre table" } };
-    case "avis":
-      return { template, data: { text: null, author: null, rating: 5, source: "Google" } };
-  }
-}
-
 /** Ce qu'il manque pour publier : un visuel incomplet ne s'exporte pas (jamais de « 0 » ni de texte inventé). */
 export function missingFields(c: StudioContent, hasPhoto: boolean): string[] {
   const m: string[] = [];
@@ -251,67 +221,6 @@ export function shortAuthor(a: string | null | undefined): string | null {
   return `${parts[0]} ${parts[parts.length - 1]![0]!.toUpperCase()}.`;
 }
 
-const tag = (s: string) =>
-  `#${s
-    .normalize("NFD")
-    .replace(/[̀-ͯ]/g, "")
-    .replace(/[^A-Za-z0-9]/g, "")}`;
-
-/** Légende proposée pour la publication (modifiable) ; brouillon pour le futur module Réseaux sociaux. */
-export function suggestCaption(c: StudioContent, brand: Pick<Brand, "name" | "handle" | "contact">): string {
-  const city = tag(brand.name);
-  const end = [brand.contact, brand.handle ? `@${brand.handle.replace(/^@/, "")}` : null].filter(Boolean).join(" · ");
-  const body = (() => {
-    switch (c.template) {
-      case "menu_du_jour": {
-        const lines = c.data.items
-          .filter((i) => i.name)
-          .map((i) => `${i.label ? `${i.label} : ` : ""}${i.name}${i.price ? ` (${formatPrice(i.price)})` : ""}`);
-        const offers = c.data.offers
-          .filter((o) => o.label && o.price)
-          .map((o) => `${o.label} : ${formatPrice(o.price)}`);
-        return [
-          `${c.data.heading ?? "Menu du jour"}${c.data.date ? `, ${c.data.date}` : ""} 🍽️`,
-          "",
-          ...lines,
-          ...(offers.length ? ["", ...offers] : []),
-          c.data.note ? `\n${c.data.note}` : "",
-          "",
-          `${city} #menudujour #restaurant`,
-        ].join("\n");
-      }
-      case "plat":
-        return [
-          `${c.data.badge ? `${c.data.badge} : ` : ""}${c.data.name ?? ""}${c.data.price ? ` (${formatPrice(c.data.price)})` : ""}`,
-          c.data.description ?? "",
-          "",
-          `${city} #faitmaison #restaurant`,
-        ]
-          .filter((x, i) => i !== 1 || x)
-          .join("\n");
-      case "evenement":
-        return [
-          `📅 ${c.data.title ?? ""}`,
-          c.data.when ?? "",
-          "",
-          c.data.description ?? "",
-          c.data.cta ? `\n${c.data.cta}` : "",
-          "",
-          `${city} #evenement #restaurant`,
-        ].join("\n");
-      case "avis":
-        return [
-          `Merci${c.data.author ? ` ${shortAuthor(c.data.author)}` : ""} pour ce bel avis ${"⭐".repeat(c.data.rating)}`,
-          "",
-          c.data.text ? `« ${c.data.text} »` : "",
-          "",
-          `${city} #avisclient #merci`,
-        ].join("\n");
-    }
-  })();
-  return `${body.replace(/\n{3,}/g, "\n\n").trim()}${end ? `\n\n${end}` : ""}`.slice(0, 2200);
-}
-
 /* ──────────────── Mise en page ──────────────── */
 
 export type DrawOp =
@@ -352,8 +261,6 @@ export type DrawOp =
 
 /** Largeur d'un texte dans une police CSS donnée (fournie par le canvas, ou approchée dans les tests). */
 export type Measure = (text: string, font: string) => number;
-export const approxMeasure: Measure = (text, font) =>
-  text.length * Number(/(\d+(?:\.\d+)?)px/.exec(font)?.[1] ?? 16) * 0.52;
 
 export const fontCss = (family: string, size: number, opts: { weight?: number; italic?: boolean } = {}) =>
   `${opts.italic ? "italic " : ""}${opts.weight ?? 400} ${Math.round(size)}px ${family}`;
@@ -819,20 +726,4 @@ export function layoutVisual({ content, format, brand, hasPhoto, measure }: Layo
     }
   }
   return { width: W, height: H, ops, overflow };
-}
-
-/** Nom du fichier PNG exporté : « menu-du-jour-carre-2026-11-29.png ». */
-export function exportFileName(c: StudioContent, format: StudioFormat, day: string): string {
-  const base =
-    visualTitle(c)
-      .replace(/œ/g, "oe")
-      .replace(/Œ/g, "OE")
-      .replace(/æ/g, "ae")
-      .normalize("NFD")
-      .replace(/[̀-ͯ]/g, "")
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, "-")
-      .replace(/^-|-$/g, "")
-      .slice(0, 50) || "visuel";
-  return `${base}-${format}-${day}.png`;
 }

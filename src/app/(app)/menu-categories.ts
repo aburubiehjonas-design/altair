@@ -1,0 +1,41 @@
+import "server-only";
+import { hasPermission } from "@/lib/auth/permissions";
+import type { requirePage } from "@/lib/auth/session";
+import { MODULES, isModuleStarted } from "@/lib/modules/registry";
+import { viewOf } from "@/lib/modules/packs";
+import { isCentralPurchasing } from "@/lib/purchasing/central";
+import { categoriesFor, type NavCategory } from "@/lib/shell/categories";
+import { navigationFor } from "@/lib/shell/navigation";
+
+/**
+ * Catégories du menu d'un compte, calculées comme dans le layout (droits, packs, centrale d'achat, console ALTAIR) :
+ * utilisées par la recherche et « Mes modules » (audit 100/100 C-12, C-13) pour ne jamais proposer une page refusée.
+ */
+export function menuCategories(s: Awaited<ReturnType<typeof requirePage>>): NavCategory[] {
+  const central = isCentralPurchasing(s.user);
+  const nav = navigationFor(s.ctx, {
+    hasEmployee: false,
+    preset: null,
+    view: viewOf(s.org),
+    centralPurchasing: central,
+  });
+  const platformConsole = s.org.isTest && s.user.platformAdmin;
+  return categoriesFor(
+    nav.personal,
+    nav.modules,
+    (slug) => {
+      const m = MODULES.find((x) => x.slug === slug);
+      return !m || isModuleStarted(m);
+    },
+    {
+      centralPurchasing: central,
+      platformConsole,
+      purchasingManage: hasPermission(s.ctx, "purchases.manage"),
+      reglages: {
+        members: hasPermission(s.ctx, "members.manage"),
+        journal: hasPermission(s.ctx, "audit.view"),
+        console: platformConsole,
+      },
+    },
+  );
+}

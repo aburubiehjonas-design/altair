@@ -2,7 +2,6 @@ import Link from "next/link";
 import type { Metadata } from "next";
 import { requirePage } from "@/lib/auth/session";
 import {
-  isModuleStarted,
   visibleModules,
   MODULE_STATUSES,
   MODULE_STATUS_HELP,
@@ -11,6 +10,20 @@ import {
 } from "@/lib/modules/registry";
 import { Badge, Card, PageHeader } from "@/components/ui/primitives";
 import { moduleVisible, viewOf } from "@/lib/modules/packs";
+import { menuCategories } from "../menu-categories";
+import { MODULE_PAGES } from "@/lib/search/pages";
+import type { NavCategory } from "@/lib/shell/categories";
+import { hasPermission, type Permission } from "@/lib/auth/permissions";
+
+/** Pages d'un module en une ligne (« et 2 autres » au-delà de 6) ; le HACCP, une seule entrée, montre ses écrans. */
+function pagesOf(c: NavCategory, can: (permission: string) => boolean) {
+  const labels = [
+    ...c.entries.filter((e) => e.label !== c.label).map((e) => e.label),
+    ...c.entries.flatMap((e) => (MODULE_PAGES[e.href] ?? []).filter((x) => can(x.permission)).map((x) => x.label)),
+  ];
+  const more = labels.length - 6;
+  return labels.slice(0, 6).join(" · ") + (more > 0 ? ` · et ${more} ${more > 1 ? "autres" : "autre"}` : "");
+}
 
 export const metadata: Metadata = { title: "État des modules" };
 
@@ -35,26 +48,28 @@ export default async function ModulesPage() {
   );
   // Audit total v0.700 AX-02 (v0.702) : les statuts de développement (« Développée », « Testée », phases, §) sont
   // internes ; un restaurant voit seulement ses modules, ouverts ou pas encore disponibles. L'admin ALTAIR garde tout.
-  if (!s0.user.platformAdmin)
+  // Audit 100/100 C-13 : « Mes modules » = les modules du menu (HACCP, RH & Planning, Achats…), pas les 40 sous-pages
+  // du registre ; chaque module liste ses pages, toutes ouvrables par ce compte.
+  if (!s0.user.platformAdmin) {
+    const mine = menuCategories(s0).filter((c) => c.code !== "reglages" && c.code !== "espace");
     return (
       <>
         <PageHeader title="Mes modules" meta="Les modules de votre abonnement. Touchez un module pour l'ouvrir." />
-        <Card>
-          <ul className="divide-y divide-border" data-modules-client>
-            {list.map((m) => (
-              <li key={m.slug} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 py-3">
-                <Link href={m.href} className="font-medium text-fg hover:text-accent">
-                  {m.label}
+        <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3" data-modules-client>
+          {mine.map((c) => (
+            <li key={c.code}>
+              <Card className="h-full">
+                <Link href={c.href} className="text-h3 font-semibold text-fg hover:text-accent">
+                  {c.label}
                 </Link>
-                <Badge tone={isModuleStarted(m) ? "success" : "neutral"}>
-                  {isModuleStarted(m) ? "Ouvert" : "Pas encore disponible"}
-                </Badge>
-              </li>
-            ))}
-          </ul>
-        </Card>
+                <p className="mt-1 text-xs text-muted">{pagesOf(c, (p) => hasPermission(s0.ctx, p as Permission))}</p>
+              </Card>
+            </li>
+          ))}
+        </ul>
       </>
     );
+  }
   return (
     <>
       <PageHeader

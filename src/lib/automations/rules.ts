@@ -113,17 +113,6 @@ export const TRIGGERS = [
 ] as const satisfies readonly { code: string; label: string; source: string; group: TriggerGroup; once: boolean }[];
 export type TriggerCode = (typeof TRIGGERS)[number]["code"];
 
-export const TRIGGER_GROUPS: { code: TriggerGroup; label: string }[] = [
-  { code: "alerte", label: "Situations à surveiller (signalées chaque jour tant qu'elles durent)" },
-  { code: "commercial", label: "Commercial (signalé chaque jour tant que la relance est due)" },
-  {
-    code: "finance",
-    label: "Finances (signalées chaque jour tant qu'elles durent ; écart de stock : une fois par inventaire)",
-  },
-  { code: "evenement", label: "Événements (signalés une seule fois)" },
-  { code: "pointage", label: "Pointage (signalé une seule fois)" },
-];
-
 const triggerOf = (c: string) => TRIGGERS.find((t) => t.code === c);
 /** Événement : signalé une seule fois par personne et par règle (pas chaque jour comme une situation qui dure). */
 export const isEventTrigger = (c: string) => triggerOf(c)?.source === "evenement";
@@ -200,9 +189,6 @@ export function isActionAllowed(action: string, trigger: string): boolean {
   if (!a || !isTrigger(trigger)) return false;
   return a.triggers === null || (a.triggers as readonly string[]).includes(trigger);
 }
-
-/** Un brouillon en attente depuis plus de ce délai passe « expiré » (jamais supprimé). */
-export const DRAFT_EXPIRY_DAYS = 14;
 
 /* ───────── Seuils (paramètres) ───────── */
 

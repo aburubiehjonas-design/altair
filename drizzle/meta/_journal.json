@@ -2003,6 +2003,13 @@
       "when": 1797803639996,
       "tag": "0287_comptes_secrets_caches",
       "breakpoints": true
+    },
+    {
+      "idx": 286,
+      "version": "7",
+      "when": 1797869160599,
+      "tag": "0288_whatsapp_identifiants_effaces",
+      "breakpoints": true
     }
   ]
 }

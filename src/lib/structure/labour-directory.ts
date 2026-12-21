@@ -132,6 +132,3 @@ export function findOccupationalHealth(
     fetcher,
   );
 }
-
-/** Pour les tests : vide la mémoire des réponses. */
-export const clearLabourDirectoryCache = () => cache.clear();

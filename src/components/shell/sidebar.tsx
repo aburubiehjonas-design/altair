@@ -64,7 +64,6 @@ import { activeEntry, categoryOfPath, type CategoryTone, type NavCategory } from
 import { NavCollapse } from "./nav-collapse";
 import { SubPagesList, useSubPageLevels } from "./sub-pages";
 import { SidebarRecentPages } from "./recent-pages";
-import { pluriel } from "@/lib/format/pluriel";
 
 export const NAV_ICONS: Record<string, LucideIcon> = {
   Bell,
@@ -139,26 +138,22 @@ export const navRow = (active: boolean) =>
 /** Pastille du pictogramme : teinte de la catégorie. */
 /** Pictogramme du menu (refonte du 20/12/2026) : 16 px dans la teinte de la catégorie, sans pastille de fond. */
 export const iconTile = "grid h-5 w-5 shrink-0 place-items-center text-[var(--tone)]";
-const pill = "nav-extra grid h-5 min-w-5 place-items-center rounded-full bg-accent px-1 text-xs font-bold text-white";
 
 /**
  * Colonne de gauche (design v4) : le logo, juste dessous les outils (organisation, recherche, idée, notifications,
  * nouveautés, démonstration…), puis les pages de la catégorie active (téléphone : toutes les catégories, dans le tiroir),
  * enfin le compte. `categories` vient de `categoriesFor` (droits réels, offres et interrupteurs déjà appliqués).
- * `drafts` : brouillons d'automatisation à valider (K-144) ; l'entrée « Automatisations » mène alors aux brouillons, avec une pastille.
  */
 export function Sidebar({
   activePath,
   categories,
   tools,
   account,
-  drafts = 0,
 }: {
   activePath: string;
   categories: readonly NavCategory[];
   tools?: ReactNode;
   account?: ReactNode;
-  drafts?: number;
 }) {
   const current = activeEntry(activePath, categories);
   // Accueil (UX-04, audit UX v0.462) : aucune catégorie de module n'est « active » ; la colonne liste les modules.
@@ -230,7 +225,6 @@ export function Sidebar({
               {c.entries.map((e, i) => {
                 const heading = e.section && e.section !== c.entries[i - 1]?.section;
                 const active = current?.href === e.href && current.category === c.code;
-                const draftBadge = e.slug === "automatisations" && drafts > 0;
                 return (
                   <li key={e.href}>
                     {heading && (
@@ -242,7 +236,7 @@ export function Sidebar({
                       </p>
                     )}
                     <Link
-                      href={draftBadge ? "/automatisations/brouillons" : e.href}
+                      href={e.href}
                       aria-current={
                         active ? (dynamicSub || (e.children?.length ?? 0) > 1 ? "true" : "page") : undefined
                       }
@@ -259,15 +253,6 @@ export function Sidebar({
                       {e.phase && (
                         <span className="nav-extra text-xs font-medium text-muted" title={`Prévu en phase ${e.phase}`}>
                           P{e.phase}
-                        </span>
-                      )}
-                      {draftBadge && (
-                        <span
-                          className={pill}
-                          aria-label={`${pluriel(drafts, "brouillon")} à valider`}
-                          title={`${pluriel(drafts, "brouillon")} à valider`}
-                        >
-                          {drafts > 99 ? "99+" : drafts}
                         </span>
                       )}
                     </Link>

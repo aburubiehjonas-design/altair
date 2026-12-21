@@ -42,50 +42,8 @@ export interface FloorItemDraft {
   color?: string | null;
 }
 
-/** Taille par défaut d'un nouvel élément. */
-export function defaultItem(kind: FloorKind, shape: TableShape = "round"): Omit<FloorItemDraft, "x" | "y" | "label"> {
-  switch (kind) {
-    case "table":
-      if (shape === "rect") return { kind, shape, seats: 4, w: 140, h: 80, rotation: 0 };
-      return {
-        kind,
-        shape,
-        seats: shape === "round" ? 4 : 2,
-        w: shape === "round" ? 90 : 75,
-        h: shape === "round" ? 90 : 75,
-        rotation: 0,
-      };
-    case "wall":
-      return { kind, w: 300, h: 15, rotation: 0 };
-    case "bar":
-      return { kind, w: 400, h: 70, rotation: 0 };
-    case "door":
-      return { kind, w: 90, h: 15, rotation: 0 };
-    case "window":
-      return { kind, w: 150, h: 10, rotation: 0 };
-    case "pillar":
-      return { kind, w: 40, h: 40, rotation: 0 };
-    case "plant":
-      return { kind, w: 50, h: 50, rotation: 0 };
-    case "zone":
-      return { kind, w: 400, h: 300, rotation: 0, color: ZONE_COLORS[0] };
-    case "text":
-      return { kind, w: 200, h: 40, rotation: 0 };
-  }
-}
-
 /** Normalise un angle en degrés entiers 0–359. */
 export const normRotation = (deg: number) => ((Math.round(deg) % 360) + 360) % 360;
-
-/** Aimantation sur une grille (5 cm par défaut). */
-export const snap = (v: number, step = 5) => Math.round(v / step) * step;
-
-/** Numéro de table libre, proposé à l'ajout : le plus petit entier non utilisé. */
-export function nextTableLabel(used: Iterable<string | null | undefined>): string {
-  const taken = new Set([...used].filter(Boolean).map((l) => String(l).trim().toLowerCase()));
-  for (let n = 1; n < 10_000; n++) if (!taken.has(String(n))) return String(n);
-  return "";
-}
 
 /** Numéros de table en double dans une liste (comparaison sans tenir compte des majuscules ni des espaces autour). */
 export function duplicateLabels(items: Pick<FloorItemDraft, "kind" | "label">[]): string[] {
@@ -115,31 +73,3 @@ export function capacity(items: { kind: string; seats?: number | null }[]): { ta
 /** Un élément est dans la salle si son centre est à l'intérieur. */
 export const insideRoom = (i: Pick<FloorItemDraft, "x" | "y">, room: { widthCm: number; heightCm: number }) =>
   i.x >= 0 && i.y >= 0 && i.x <= room.widthCm && i.y <= room.heightCm;
-
-/** Rectangle englobant d'un élément tourné (pour savoir s'il dépasse de la salle). */
-export function boundingBox(i: Pick<FloorItemDraft, "x" | "y" | "w" | "h" | "rotation" | "kind" | "shape">) {
-  if (i.kind === "table" && i.shape === "round")
-    return { minX: i.x - i.w / 2, maxX: i.x + i.w / 2, minY: i.y - i.h / 2, maxY: i.y + i.h / 2 };
-  const r = (i.rotation * Math.PI) / 180,
-    c = Math.abs(Math.cos(r)),
-    s = Math.abs(Math.sin(r));
-  const hw = (i.w * c + i.h * s) / 2,
-    hh = (i.w * s + i.h * c) / 2;
-  return { minX: i.x - hw, maxX: i.x + hw, minY: i.y - hh, maxY: i.y + hh };
-}
-
-/** Tables qui se chevauchent (rectangles englobants), signalées dans l'éditeur sans bloquer l'enregistrement. */
-export function overlappingTables(items: (FloorItemDraft & { key: string })[]): Set<string> {
-  const tables = items.filter((i) => i.kind === "table").map((i) => ({ key: i.key, b: boundingBox(i) }));
-  const out = new Set<string>();
-  for (let a = 0; a < tables.length; a++)
-    for (let b = a + 1; b < tables.length; b++) {
-      const A = tables[a]!.b,
-        B = tables[b]!.b;
-      if (A.minX < B.maxX - 1 && B.minX < A.maxX - 1 && A.minY < B.maxY - 1 && B.minY < A.maxY - 1) {
-        out.add(tables[a]!.key);
-        out.add(tables[b]!.key);
-      }
-    }
-  return out;
-}
