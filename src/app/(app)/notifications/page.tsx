@@ -58,7 +58,9 @@ export default async function NotificationsPage() {
                 />
                 <div className="min-w-0 flex-1">
                   <div className="flex items-baseline justify-between gap-3">
-                    <p className={`min-w-0 truncate text-sm text-fg ${unread ? "font-semibold" : "font-medium"}`}>
+                    <p
+                      className={`min-w-0 text-sm text-fg max-sm:line-clamp-2 sm:truncate ${unread ? "font-semibold" : "font-medium"}`}
+                    >
                       {n.title}
                       {count > 1 && (
                         <span
