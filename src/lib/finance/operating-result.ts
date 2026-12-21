@@ -127,6 +127,12 @@ export interface OperatingResult {
   foodCostRatio: Figure;
   beverageCostRatio: Figure;
   laborCostRatio: Figure;
+  /**
+   * Audit v0.700 AX-03 (v0.701) : montant HT de la catégorie « salaires et cotisations » (charges saisies ou lues dans
+   * Pennylane, masse salariale estimée injectée comprise). C'est le montant derrière « Coût du personnel » : affiché à
+   * côté pour qu'un pourcentage ne voisine jamais une masse salariale « Donnée manquante » sans dire d'où il vient.
+   */
+  payrollChargesHt: Figure;
   primeCostRatio: Figure;
   chargesByCategory: { category: ExpenseCategory; label: string; amountHt: string; entries: number }[];
   dailyRevenueHt: { date: string; amountHt: string }[];
@@ -604,6 +610,24 @@ export function computeOperatingResult(input: OperatingResultInput): OperatingRe
     foodCostRatio: mkRatio("food_cost", "Coût nourriture", "food", cat("food")),
     beverageCostRatio: mkRatio("beverage_cost", "Coût boissons", "beverage", cat("beverage")),
     laborCostRatio: mkRatio("labor_cost", "Coût du personnel", "payroll", cat("payroll")),
+    payrollChargesHt: {
+      ...base,
+      key: "payroll_charges_ht",
+      label: "Salaires et cotisations (charges)",
+      value: byCat.has("payroll") ? cat("payroll").toFixed() : null,
+      unit: "EUR",
+      status: byCat.has("payroll") ? expenseStatus : "missing",
+      reliability: byCat.has("payroll") ? capPay("medium") : "none",
+      formula: payrollUsed
+        ? "Σ charges « salaires et cotisations » HT proratisées, masse salariale chargée estimée injectée comprise"
+        : "Σ charges « salaires et cotisations » HT proratisées (saisies dans ALTAIR ou lues dans Pennylane)",
+      sources: expenseSources,
+      validation: "not_validated",
+      evidence: [],
+      warnings: byCat.has("payroll")
+        ? []
+        : ["Donnée manquante : aucune charge « salaires et cotisations » sur la période."],
+    },
     primeCostRatio: mkRatio("prime_cost", "Coûts principaux", "prime", primeCost),
     chargesByCategory: [...byCat.entries()].map(([category, v]) => ({
       category,

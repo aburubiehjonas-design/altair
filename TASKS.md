@@ -2,6 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
+- [x] Audit total v0.700, lot 1 chiffres (v0.701) : AX-01 Charges fixes au jour près sur le mois en cours, AX-03 salaires et cotisations à côté du coût du personnel, « taux).. » (reste K-698).
 - [x] Chiffres complets (v0.700, audit du 20/12) : marge par plat reliée par le nom, Cashpad pour tous les packs qui lisent les ventes, coefficient de charges et vrais salaires des mois finis depuis Pennylane (restes K-697).
 - [ ] Chiffres complets lot D : remises et formules Cashpad réparties sur les plats, après la première vraie clé Cashpad (K-671).
 - [x] Marketing lot 1 « SEO local » (v0.696) : plan de mots-clés, suivi 6 mois des recherches Google, score SEO local, mots-clés dans les actualités (attend la validation de Jonas).

@@ -177,19 +177,28 @@ export default async function ResultPage({
       </section>
 
       <section className="mt-6" aria-label="Masse salariale estimée" data-section="payroll">
-        <div className="grid items-start gap-4 sm:grid-cols-3">
+        <div className="grid items-start gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <FigureCard figure={r.payrollGross} />
           <FigureCard figure={r.payrollLoaded} />
+          <FigureCard figure={r.payrollChargesHt} />
           <FigureCard figure={r.laborCostRatio} />
         </div>
+        {r.payrollLoaded.value === null && r.payrollChargesHt.value !== null && (
+          <p className="mt-2 text-xs text-muted" data-payroll-source="charges">
+            Pas de masse salariale estimée par les heures sur la période (aucun planning ni pointage valorisé) : le coût
+            du personnel ({r.laborCostRatio.value ? `${r.laborCostRatio.value.replace(".", ",")} %` : "—"} du CA) est
+            calculé sur les charges « salaires et cotisations » ({formatEUR(Money.of(r.payrollChargesHt.value))}),
+            saisies ou lues dans Pennylane.
+          </p>
+        )}
         <div className="mt-4">
           <Alert
             tone={payrollInjected && r.payrollMethod.detail.every((d) => d.reliability !== "low") ? "info" : "warning"}
             title="Méthode de la masse salariale"
           >
             <p className="mb-2 text-xs">
-              {r.payrollMethod.label}. Estimation de gestion : ne remplace ni les bulletins de paie (cabinet de paie /
-              expert-comptable) ni la comptabilité Pennylane.
+              {r.payrollMethod.label.replace(/\.$/, "")}. Estimation de gestion : ne remplace ni les bulletins de paie
+              (cabinet de paie / expert-comptable) ni la comptabilité Pennylane.
             </p>
             <ul className="list-disc space-y-2 pl-4">
               {r.payrollMethod.detail.map((d) => (

@@ -52,7 +52,12 @@ export default async function FixedChargesPage({
   const sp = await searchParams;
   const scope = await loadScope(s.ctx, sp);
   const month = parseMonth(one(sp.mois)) ?? todayParis().slice(0, 7);
-  const period = monthPeriod(month);
+  const fullMonth = monthPeriod(month);
+  const today = todayParis();
+  // Audit v0.700 AX-01 (v0.701) : le mois en cours s'arrête à aujourd'hui, charges proratisées au jour comme sur
+  // Résultat et Bénéfice. Avant, les charges du mois entier face au CA à date donnaient un autre résultat.
+  const inProgress = fullMonth.from <= today && today < fullMonth.to;
+  const period = inProgress ? { from: fullMonth.from, to: today } : fullMonth;
   const data = await fixedChargesOfMonth(s.ctx, scope.establishmentIds, period);
   const r = data.result;
   const canCreate = hasPermission(s.ctx, "expenses.create");
@@ -61,7 +66,7 @@ export default async function FixedChargesPage({
   const href = (m: string) => `/finance/charges-fixes?mois=${m}${e !== "all" ? `&e=${e}` : ""}`;
   const days = new Map(r.dailyRevenueHt.map((d) => [d.date, d.amountHt] as const));
   const allDays: string[] = [];
-  for (let d = period.from; d <= period.to;) {
+  for (let d = fullMonth.from; d <= fullMonth.to;) {
     allDays.push(d);
     const n = new Date(`${d}T12:00:00Z`);
     n.setUTCDate(n.getUTCDate() + 1);
@@ -71,7 +76,6 @@ export default async function FixedChargesPage({
   const shown = data.rows.filter((x) => x.amountHt !== null || x.category === "rent" || x.category === "energy");
   const pennyCats = new Set<string>(data.pennylaneCategories);
   const manualCats = new Set<string>(data.manual.map((m) => m.category));
-  const today = todayParis();
   return (
     <>
       <PageHeader
@@ -123,6 +127,12 @@ export default async function FixedChargesPage({
         <FigureCard figure={r.operatingResult} emphasis compact />
       </section>
       <p className="mt-2 text-xs text-muted">
+        {inProgress && (
+          <span className="block font-medium" data-month-to-date>
+            Mois en cours : du 1er au {Number(today.slice(8, 10))} {monthLabel(month).split(" ")[0]}, charges comptées
+            au jour près (mêmes chiffres que Résultat et Bénéfice).
+          </span>
+        )}
         Estimation de gestion (chiffre d&apos;affaires − achats, salaires et charges du mois), jamais un résultat
         comptable : Pennylane et l&apos;expert-comptable font foi.{" "}
         <Link href={`/finance/mon-argent?maille=day${e !== "all" ? `&e=${e}` : ""}`} className="underline">
