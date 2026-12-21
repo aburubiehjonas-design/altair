@@ -8,6 +8,7 @@ import { mfaAvailableFor } from "@/lib/auth/permissions";
 import { randomBytes } from "node:crypto";
 import { and, eq, gt, isNull, lt, ne, or, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
+import { withoutTenant } from "@/lib/db/tenant";
 import { open, seal } from "@/lib/auth/secret-box";
 import { generateTotpSecret, otpauthUri, verifyTotp } from "@/lib/auth/totp";
 import { writeAudit } from "@/lib/services/core/audit";
@@ -30,7 +31,9 @@ export const RECOVERY_CODE_COUNT = 10;
 export class AccountError extends DomainError {}
 
 async function loadUser(userId: string, dbx: DB) {
-  const [u] = await dbx.select().from(schema.users).where(eq(schema.users.id, userId)).limit(1);
+  // Propre compte de la personne connectée, secrets compris (vérification du mot de passe et du code) : sous le rôle
+  // propriétaire, car altair_tenant ne lit plus password_hash ni totp_secret_enc (K-644).
+  const [u] = await withoutTenant(() => dbx.select().from(schema.users).where(eq(schema.users.id, userId)).limit(1));
   if (!u || u.disabledAt) throw new AccountError("Compte introuvable ou désactivé.", { code: "introuvable" });
   return u;
 }
