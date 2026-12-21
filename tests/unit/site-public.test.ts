@@ -302,7 +302,7 @@ describe("site public : mentions légales complètes (audit SV-09)", () => {
   });
 });
 
-describe("CGU v0.730 : propriété et retours des membres", () => {
+describe("CGU v0.732 : propriété et retours des membres", () => {
   it("garde les articles de protection, numérotés de 1 à 22 dans l'ordre", () => {
     const cgu = readFileSync("src/app/cgu/page.tsx", "utf8");
     const nums = [...cgu.matchAll(/<h2>(\d+)\. /g)].map((m) => Number(m[1]));
