@@ -240,7 +240,7 @@ export default async function QualitePage({
             <Card>
               <CardTitle hint="30 derniers jours, les plats les moins réguliers d'abord">Régularité par plat</CardTitle>
               {!stats.length ? (
-                <EmptyState title="Aucun contrôle sur 30 jours">Donnée manquante.</EmptyState>
+                <EmptyState title="Aucun contrôle sur 30 jours">Rien pour l&apos;instant.</EmptyState>
               ) : (
                 <div className="overflow-x-auto">
                   <table className={tableClass} data-testid="dish-stats">
@@ -287,7 +287,7 @@ export default async function QualitePage({
             <Card>
               <CardTitle hint="30 derniers jours">Derniers contrôles</CardTitle>
               {!checks.length ? (
-                <EmptyState title="Aucun contrôle">Donnée manquante.</EmptyState>
+                <EmptyState title="Aucun contrôle">Rien pour l&apos;instant.</EmptyState>
               ) : (
                 <ul className="divide-y divide-border text-sm" data-testid="dish-checks">
                   {checks.slice(0, 100).map((c) => {

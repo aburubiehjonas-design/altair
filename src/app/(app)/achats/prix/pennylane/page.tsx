@@ -263,7 +263,7 @@ export default async function PennylanePricesPage({
             </CardTitle>
             {!review.latest.length ? (
               <p className="text-sm text-muted">
-                Donnée manquante : aucune ligne de facture n&apos;est encore reliée à un article.
+                Rien pour l&apos;instant : aucune ligne de facture n&apos;est encore reliée à un article.
               </p>
             ) : (
               <div className="overflow-x-auto">
