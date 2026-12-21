@@ -40,7 +40,7 @@ export default async function PrintOrderPage({ params }: { params: Promise<{ id:
       </header>
       <section className="mt-4 grid grid-cols-2 gap-6">
         <div>
-          <p className="text-xs uppercase tracking-wider text-gray-500">Fournisseur</p>
+          <p className="text-xs uppercase tracking-wider text-gray-600">Fournisseur</p>
           <p className="font-medium">{supplier.name}</p>
           {supplier.contactName && <p>{supplier.contactName}</p>}
           {supplier.addressLine && <p>{supplier.addressLine}</p>}
@@ -59,7 +59,7 @@ export default async function PrintOrderPage({ params }: { params: Promise<{ id:
       </section>
       <table className="mt-6 w-full border-collapse">
         <thead>
-          <tr className="border-b border-gray-400 text-left text-xs uppercase tracking-wider text-gray-500">
+          <tr className="border-b border-gray-400 text-left text-xs uppercase tracking-wider text-gray-600">
             <th className="py-2">Réf.</th>
             <th>Produit</th>
             <th className="text-right">Quantité</th>
@@ -98,7 +98,7 @@ export default async function PrintOrderPage({ params }: { params: Promise<{ id:
           <span className="font-medium">Commentaire :</span> {o.comment}
         </p>
       )}
-      <p className="mt-8 text-xs text-gray-500">
+      <p className="mt-8 text-xs text-gray-600">
         Prix indicatifs selon nos derniers tarifs connus ; la facture du fournisseur fait foi.
       </p>
     </div>

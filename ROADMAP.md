@@ -1,5 +1,6 @@
 # Feuille de route
 
+**21/12/2026 (v0.778)** : Achats, 4 tours d'audit avec corrections : un inventaire de fin incomplet ne fausse plus le ratio matière, un avoir plus grand que la demande se confirme, brouillon de commande 2 fois plus léger, numéros et liens plus lisibles au doigt.
 **21/12/2026 (v0.777)** : site vitrine vérifié en 4 tours (mesures, textes contre le logiciel, rendu tablette/téléphone, re-mesure) : aperçu de partage propre à chaque page, catalogue Achats et vue groupe décrits tels qu'ils sont, cibles de 44 px au doigt ; axe 0 violation, Lighthouse accessibilité/bonnes pratiques/SEO 100. Reste HTTP/2 (accès root).
 
 **21/12/2026 (v0.776)** : audit des 5 applis, 4 tours avec corrections (v0.761) : borne POINTEUSE avec bandeau de mise à jour et démarrage sans réseau, Nettoyage HACCP sans réseau, alertes de sonde sur la tablette HACCP appairée (AP2-11), message hors ligne effacé après envoi, onglets lisibles en grand texte, photo de pointage dans l'appli, test Android qui attend la fin d'une mise en ligne, points d'accessibilité. 5 applis iPhone 0.761 en examen chez Apple.
