@@ -2,6 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
+- [x] Audit rôles et réglages du 21/12 (v0.731, RO-01 à RO-10) : pas d'escalade par la gestion des membres, rôle Achats sur l'accueil Achats, rôles lisibles module par module, comparaison des rôles, Mes accès, gérant de groupe verrouillé (attend la validation de Jonas).
 - [x] Site vitrine 100/100 (v0.708) : captures au design Épure, captures téléphone, contrastes, zones de toucher, titres Google.
 - [ ] HTTP/2 sur le bloc Nginx d'ALTAIR (accord de Jonas attendu, gain de vitesse du site).
 - [x] Accueil du site raccourci (v0.706, AX-12 de l'audit total).
