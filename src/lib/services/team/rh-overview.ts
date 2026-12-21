@@ -95,6 +95,9 @@ export interface RhKpis {
 }
 
 /** Onglet « À surveiller » : alertes du jour et chiffres clés du mois. */
+/** Voir rhWatch : la promesse est attendue plus loin, son échec y remonte. */
+const handledByAwaitBelow = () => {};
+
 export async function rhWatch(
   ctx: AccessContext,
   establishmentId: string,
@@ -108,7 +111,9 @@ export async function rhWatch(
   // au lieu d'attendre la fin de tout le calcul ; l'erreur éventuelle remonte au même endroit qu'avant (await plus bas).
   // Dans une transaction (une seule connexion), tout reste lu à la suite, comme allFor.
   const early = isTransaction(dbx) ? null : planningAndHoursItems(ctx, establishmentId, today, dbx);
-  early?.catch(() => undefined);
+  // Pas d'échec avalé (ARC-11) : ce gestionnaire évite seulement « rejet non géré » pendant l'attente ; le même
+  // échec est relancé par l'await de `early` plus bas.
+  early?.catch(handledByAwaitBelow);
   const { emps, ids, contracts } = await baseData(ctx, establishmentId, dbx);
   const monthStart = `${today.slice(0, 7)}-01`,
     monthEnd = monthEndOf(today.slice(0, 7)),
