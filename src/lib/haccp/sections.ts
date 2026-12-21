@@ -104,6 +104,12 @@ export const HACCP_REGISTER_GROUPS = [
     subtitle: "Ce que vous montrez le jour d'une inspection.",
     items: [
       {
+        href: "/haccp/controle-officiel",
+        label: "Contrôles officiels",
+        hint: "Résultats publiés par Alim'confiance pour votre SIRET, lus automatiquement.",
+        keywords: "alim'confiance alimconfiance inspection ddpp dgal smiley niveau hygiène résultat officiel",
+      },
+      {
         href: "/haccp/visite-blanche",
         label: "Visite blanche",
         hint: "Votre niveau estimé, comme un inspecteur, et quoi reprendre en premier.",

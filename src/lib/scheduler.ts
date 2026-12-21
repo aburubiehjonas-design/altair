@@ -25,6 +25,7 @@ import { runClockAutoApply } from "@/lib/services/team/clock";
 import { runAutoSyncs } from "@/lib/services/account/connect";
 import { CHANGES_EVERY_MS, runPennylaneChanges } from "@/lib/services/finance/pennylane-changes";
 import { runContextSync } from "@/lib/services/steering/context-data";
+import { legalRatesCheck, runPublicDataSync } from "@/lib/services/steering/public-data";
 import { runWeatherSync } from "@/lib/services/steering/weather";
 import { runRecallWatch } from "@/lib/services/haccp/product-recalls";
 import { runAuditChainChecks } from "@/lib/services/core/audit-chain";
@@ -298,13 +299,27 @@ export function schedulerSteps(now: Date): SchedulerStep[] {
       },
     },
     // Données publiques (v0.143) : météo de Paris et occupation des hôtels (INSEE), au plus une fois par jour.
+    // v0.764 : plus suspendue avec le module Bénéfice (SMIC, minimum garanti et hôtels servent au planning et aux contrats).
     {
       name: "données publiques",
-      module: "benefice",
       run: async () => {
         const cx = await runContextSync(now, { hour: parisHour(now) });
         if (cx.insee !== null || cx.meteo !== null)
           info(`données publiques : INSEE ${cx.insee ?? "—"}, Météo-France ${cx.meteo ?? "—"}`);
+        // v0.764 : une revalorisation du SMIC ou du MG publiée par l'INSEE et absente d'ALTAIR fait échouer l'étape,
+        // donc la supervision prévient le porteur (les grilles datées sont dans src/lib/team/minimum-wage.ts et meal-value.ts).
+        if (typeof cx.insee === "number") {
+          const rc = await legalRatesCheck();
+          const bad = [
+            ...rc.smic.mismatches.map(
+              (m) => `SMIC ${m.period.slice(0, 7)} : INSEE ${m.insee} €, ALTAIR ${m.altair ?? "—"} €`,
+            ),
+            ...rc.mg.mismatches.map(
+              (m) => `MG ${m.period.slice(0, 7)} : INSEE ${m.insee} €, ALTAIR ${m.altair ?? "—"} €`,
+            ),
+          ];
+          if (bad.length) throw new Error(`taux légaux à mettre à jour : ${bad.slice(0, 4).join(" ; ")}`);
+        }
       },
     },
     // Météo du planning (v0.446) : position des établissements, prévisions MET Norway, observations Météo-France.
@@ -315,6 +330,17 @@ export function schedulerSteps(now: Date): SchedulerStep[] {
         if (w.located || w.forecasts || w.observed || w.errors.length)
           info(
             `météo du planning : ${w.located} adresse(s), ${w.forecasts} jour(s) prévus, ${w.observed} jour(s) observés${w.errors.length ? `, erreurs : ${w.errors.join(" ; ")}` : ""}`,
+          );
+      },
+    },
+    // API publiques gratuites (v0.764) : calendrier scolaire, Ciqual, Alim'confiance, événements à proximité (Paris).
+    {
+      name: "API publiques",
+      run: async () => {
+        const p = await runPublicDataSync(now, { hour: parisHour(now) });
+        if (p.school !== null || p.ciqual !== null || p.matched || p.sirets || p.events || p.errors.length)
+          info(
+            `API publiques : vacances ${p.school ?? "—"}, Ciqual ${p.ciqual ?? "—"}, ${p.matched} produit(s) rapproché(s), ${p.sirets} SIRET relu(s) (${p.inspections} contrôle(s)), ${p.events} événement(s)${p.errors.length ? `, erreurs : ${p.errors.join(" ; ")}` : ""}`,
           );
       },
     },

@@ -464,10 +464,22 @@ export const purchaseItems = pgTable(
     updatedAt: timestamp("updated_at", { withTimezone: true }),
     /** Produit venu de la base Achats commune (v0.226) : suit ses mises à jour tant que le restaurant ne l'a pas modifié. */
     platformItemId: uuid("platform_item_id").references(() => platformCatalogItems.id, { onDelete: "set null" }),
+    /**
+     * Aliment Ciqual (v0.764) pour les valeurs nutritionnelles des fiches : trouvé automatiquement d'après le nom
+     * (`ciqualSource` = auto) ou choisi par le restaurant (= choisi, jamais remplacé). Null = aucun aliment reconnu.
+     * `ciqualForName` : nom du produit lors de la recherche automatique (un nom modifié relance la recherche).
+     */
+    ciqualCode: integer("ciqual_code"),
+    ciqualSource: text("ciqual_source"),
+    ciqualForName: text("ciqual_for_name"),
     createdAt: createdAt(),
   },
   (t) => [
     index("purchase_items_platform_idx").on(t.platformItemId),
+    check(
+      "purchase_items_ciqual_source_ck",
+      sql`${t.ciqualSource} IS NULL OR ${t.ciqualSource} IN ('auto', 'choisi', 'aucun')`,
+    ),
     check(
       "purchase_items_opened_life_ck",
       sql`${t.openedShelfLifeDays} IS NULL OR ${t.openedShelfLifeDays} BETWEEN 1 AND 60`,
@@ -692,6 +704,35 @@ export const recipeCategories = pgTable(
       .on(t.organizationId, t.key)
       .where(sql`${t.key} IS NOT NULL`),
   ],
+);
+
+/**
+ * Table de composition nutritionnelle Ciqual (Anses, Licence Ouverte, v0.764) : valeurs pour 100 g, téléchargée par le
+ * planificateur depuis ciqual.anses.fr (une fois par version publiée). Null = valeur absente de la table (« - ») ;
+ * les valeurs « < x » et « traces » sont gardées à part (`belowThreshold`) et comptées 0, signalé à l'affichage.
+ * Données publiques communes, aucune colonne organization_id.
+ */
+export const ciqualFoods = pgTable(
+  "ciqual_foods",
+  {
+    code: integer("code").primaryKey(),
+    name: text("name").notNull(),
+    subgroup: text("subgroup"),
+    kcal: numeric("kcal", { precision: 10, scale: 3 }),
+    protein: numeric("protein", { precision: 10, scale: 3 }),
+    carbs: numeric("carbs", { precision: 10, scale: 3 }),
+    sugars: numeric("sugars", { precision: 10, scale: 3 }),
+    fat: numeric("fat", { precision: 10, scale: 3 }),
+    saturatedFat: numeric("saturated_fat", { precision: 10, scale: 3 }),
+    fibre: numeric("fibre", { precision: 10, scale: 3 }),
+    salt: numeric("salt", { precision: 10, scale: 3 }),
+    belowThreshold: text("below_threshold")
+      .array()
+      .notNull()
+      .default(sql`'{}'::text[]`),
+    version: text("version").notNull(),
+  },
+  (t) => [index("ciqual_foods_name_idx").on(sql`lower(${t.name})`)],
 );
 
 /** Fiche technique : recette d'un plat ou d'une boisson vendue. */
