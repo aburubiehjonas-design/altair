@@ -1,6 +1,6 @@
 "use client";
 import { Img } from "@/components/ui/img";
-import { useActionState, useMemo, useState } from "react";
+import { useActionState, useMemo, useState, type FormEvent } from "react";
 import { useChanged } from "@/lib/react/use-changed";
 import { useRevokeDropped } from "@/lib/react/use-object-urls";
 import { Plus, Trash2 } from "lucide-react";
@@ -562,10 +562,24 @@ export function CreditReceiptForm({
   const [s, a, p] = useActionState(recordCreditReceiptAction, idle);
   const aSubmit = useKeptSubmit(s, a);
   const fid = prefill ? `${id}-${prefill.key}` : id;
+  // Audit Achats 21/12 (4 tours) : un montant au-delà de ce qui reste demandé (500 au lieu de 5,00) gonflait « l'argent
+  // récupéré » sans un mot. Il reste possible (un avoir peut couvrir plus), mais demande un second appui.
+  const [over, setOver] = useState<string | null>(null);
+  const onSubmit = (e: FormEvent<HTMLFormElement>) => {
+    const raw = norm(String(new FormData(e.currentTarget).get("amount") ?? ""));
+    const big = /^\d{1,13}(\.\d{1,2})?$/.test(raw) && new D(remaining).gt(0) && new D(raw).gt(remaining);
+    if (big && over !== raw) {
+      e.preventDefault();
+      setOver(raw);
+      return;
+    }
+    setOver(null);
+    aSubmit(e);
+  };
   return (
     <form
       action={a}
-      onSubmit={aSubmit}
+      onSubmit={onSubmit}
       className="grid grid-cols-2 gap-2"
       data-credit-receipt={prefill ? "pennylane" : ""}
     >
@@ -607,8 +621,14 @@ export function CreditReceiptForm({
           className="num h-10 text-right"
         />
       </div>
+      {over && (
+        <p className="col-span-2 text-xs text-warning" role="status" data-credit-over>
+          {formatEUR(Money.of(over))} dépasse ce qui reste demandé ({formatEUR(Money.of(remaining))}). Vérifiez le
+          montant de l&apos;avoir, puis appuyez à nouveau pour le noter.
+        </p>
+      )}
       <Button type="submit" size="sm" disabled={p} className="col-span-2 h-10">
-        {prefill ? "Noter cet avoir" : "Noter l'avoir"}
+        {over ? `Noter ${formatEUR(Money.of(over))}` : prefill ? "Noter cet avoir" : "Noter l'avoir"}
       </Button>
       {s.message && (
         <p className={`col-span-2 text-xs ${s.status === "error" ? "text-danger" : "text-success"}`} role="status">

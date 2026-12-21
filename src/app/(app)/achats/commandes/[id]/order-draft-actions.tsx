@@ -44,6 +44,7 @@ export function OrderDraftActions({ v }: { v: OrderView }) {
             catalog={catalog}
             others={others}
             supplier={{
+              name: supplier.name,
               franco: o.groupId ? null : data.franco,
               cutoff: supplier.orderCutoff,
               fee: feeRule(supplier),

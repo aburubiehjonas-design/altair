@@ -135,14 +135,18 @@ export default async function CreditRequestsPage({
                 {rows.map(({ req: r, supplierName, establishmentName, orderNumber, waitingDays }) => (
                   <tr key={r.id}>
                     <td>
-                      <Link href={`/achats/avoirs/${r.id}`} className="font-medium text-accent hover:underline">
+                      {/* Audit Achats 21/12 (4 tours) : numéros sur une ligne (« DA- / 2026- / 0001 » sur tablette). */}
+                      <Link
+                        href={`/achats/avoirs/${r.id}`}
+                        className="whitespace-nowrap font-medium text-accent hover:underline"
+                      >
                         {r.number}
                       </Link>
                       {scope.establishments.length > 1 && <p className="text-xs text-muted">{establishmentName}</p>}
                     </td>
                     <td className="num">{day(r.requestDate)}</td>
                     <td>{supplierName}</td>
-                    <td className="text-muted">{orderNumber ?? ""}</td>
+                    <td className="whitespace-nowrap text-muted">{orderNumber ?? ""}</td>
                     <td className="num text-right">{formatEUR(Money.of(r.totalHt))}</td>
                     <td className="num text-right">{r.creditedHt ? formatEUR(Money.of(r.creditedHt)) : ""}</td>
                     <td className="num text-right">{remainingOf(r).isZero() ? "" : formatEUR(remainingOf(r))}</td>

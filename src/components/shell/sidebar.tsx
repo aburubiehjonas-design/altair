@@ -223,7 +223,11 @@ export function Sidebar({
             </p>
             <ul className="space-y-0.5">
               {c.entries.map((e, i) => {
-                const heading = e.section && e.section !== c.entries[i - 1]?.section;
+                // Audit Achats du 21/12 (4 tours) : pas de sous-titre qui répète le titre du module (« Achats » puis « Achats », K-699).
+                const heading =
+                  e.section &&
+                  e.section !== c.entries[i - 1]?.section &&
+                  e.section.toLocaleLowerCase("fr") !== c.label.toLocaleLowerCase("fr");
                 const active = current?.href === e.href && current.category === c.code;
                 return (
                   <li key={e.href}>
