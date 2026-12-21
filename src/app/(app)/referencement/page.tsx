@@ -160,7 +160,16 @@ export default async function SeoPage({
       )}
 
       <div className="mb-6 grid grid-cols-1 items-start gap-4 lg:grid-cols-[280px_1fr]">
-        <FigureCard figure={g.score} emphasis />
+        <div className="space-y-2">
+          <FigureCard figure={g.score} emphasis />
+          <p className="px-1 text-sm text-muted">
+            Compte pour 40 points de votre{" "}
+            <Link href={`/referencement/mots-cles?e=${est.id}`} className="text-accent hover:underline">
+              score SEO local
+            </Link>
+            .
+          </p>
+        </div>
         <Card data-seo-checks>
           <CardTitle hint={`${pluriel(g.checks.length - todo.length, "critère rempli")} sur ${g.checks.length}`}>
             À faire pour être mieux trouvé
@@ -560,12 +569,11 @@ export default async function SeoPage({
           </nav>
         )}
         <p className="mt-3 text-xs text-muted">
-          Lecture automatique de la fiche Google et des positions : en attente de l&apos;accès Google Business Profile
-          et Search Console (voir{" "}
-          <Link href="/connect" className="text-accent hover:underline">
-            Intégrations
+          La fiche Google reliée est relue automatiquement (Réglages ›{" "}
+          <Link href="/administration/connexions" className="text-accent hover:underline">
+            Connexions
           </Link>
-          ).
+          ). Les positions dans Google ne sont pas lues : Search Console n&apos;est pas relié.
         </p>
       </Card>
     </>

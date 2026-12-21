@@ -1,6 +1,8 @@
 # Feuille de route
 
-**21/12/2026 (v0.733)** : audit complet de la vitesse (21/12) : la page HACCP Durées de conservation passe de 2,7 Mo à 290 Ko (premier affichage 1,08 → 0,41 s sur téléphone lent), contenu identique.
+**21/12/2026 (v0.735)** : audit complet de la vitesse (21/12) : la page HACCP Durées de conservation passe de 2,7 Mo à 290 Ko (premier affichage 1,08 → 0,41 s sur téléphone lent), contenu identique.
+
+**21/12/2026 (v0.734)** : Marketing 100/100, lot 1 : menu Google en 5 entrées, un seul score SEO local, plus de pages remplies de « Donnée manquante » sans compte relié, lecture seule sans bouton inutile, libellés et pluriels justes.
 
 **21/12/2026 (v0.732)** : site vitrine 100/100 : captures refaites au design actuel, captures téléphone lisibles, contrastes et zones de toucher ; HTTP/2 attend l'accord de Jonas.
 

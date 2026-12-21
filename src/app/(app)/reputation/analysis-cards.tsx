@@ -7,7 +7,7 @@ import { RatingChart } from "./rating-chart";
 const frDay = (iso: string) => iso.split("-").reverse().join("/");
 
 /** Cellule : la Figure, ou « Donnée manquante » avec son motif. */
-function Cell({ f, suffix = "" }: { f: Figure; suffix?: string }) {
+function Cell({ f, suffix = "", estimate = true }: { f: Figure; suffix?: string; estimate?: boolean }) {
   if (f.value === null)
     return (
       <span className="text-xs text-muted" data-figure={f.key} title={f.warnings.join(" · ")}>
@@ -16,7 +16,7 @@ function Cell({ f, suffix = "" }: { f: Figure; suffix?: string }) {
     );
   return (
     <>
-      <FigureInline figure={f} />
+      <FigureInline figure={f} estimate={estimate} />
       {suffix}
     </>
   );
@@ -44,7 +44,7 @@ export function ComparisonCard({ cmp }: { cmp: Awaited<ReturnType<typeof reputat
   return (
     <Card className="mt-6" data-comparison>
       <CardTitle
-        hint={`Du ${frDay(cmp.period.from)} au ${frDay(cmp.period.to)}. Délai : date d'enregistrement de la réponse dans ALTAIR (K-153).`}
+        hint={`Du ${frDay(cmp.period.from)} au ${frDay(cmp.period.to)}. Délai : compté depuis l'enregistrement de la réponse dans ALTAIR.`}
       >
         Comparatif entre établissements
       </CardTitle>
@@ -73,7 +73,7 @@ export function ComparisonCard({ cmp }: { cmp: Awaited<ReturnType<typeof reputat
                   <Cell f={r.average} suffix=" / 5" />
                 </td>
                 <td>
-                  <Cell f={r.count} />
+                  <Cell f={r.count} estimate={false} />
                 </td>
                 <td>
                   <Cell f={r.responseRate} />
@@ -104,7 +104,7 @@ export function ComparisonCard({ cmp }: { cmp: Awaited<ReturnType<typeof reputat
               <div>
                 <dt className="text-xs text-muted">Avis</dt>
                 <dd>
-                  <Cell f={r.count} />
+                  <Cell f={r.count} estimate={false} />
                 </dd>
               </div>
               <div>
