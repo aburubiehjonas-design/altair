@@ -459,6 +459,25 @@ export function sumProfitLines(lines: readonly ProfitLine[]): ProfitLine {
   return out;
 }
 
+/**
+ * C-05 (audit 100/100, 21/12) : la somme de plusieurs sociétés arrondie société par société pouvait différer d'un centime
+ * du même total calculé d'un bloc (Mon argent, Résultat, Charges fixes). Les montants hors impôt reprennent le calcul
+ * d'un bloc ; l'impôt reste la somme société par société (chaque société a son taux) et l'après-impôt en découle.
+ */
+export function alignOnWhole(sum: ProfitLine, whole: ProfitLine): ProfitLine {
+  const out = { ...sum };
+  for (const k of ["revenueHt", "costOfGoods", "payroll", "otherCharges", "profitBeforeTax"] as const) {
+    if (sum[k].value !== null && whole[k].value !== null) out[k] = { ...sum[k], value: whole[k].value };
+  }
+  const before = money(out.profitBeforeTax),
+    tax = money(out.tax);
+  if (before && tax) out.profitAfterTax = { ...sum.profitAfterTax, value: before.round().sub(tax).toFixed() };
+  const after = money(out.profitAfterTax),
+    rev = money(out.revenueHt);
+  out.netMargin = { ...sum.netMargin, value: after && rev ? pctOf(after, rev) : sum.netMargin.value };
+  return out;
+}
+
 /** Écart entre deux montants pour l'affichage d'une comparaison (null si l'un manque). */
 export function profitDelta(cur: Figure, prev: Figure): { amount: string; pct: string | null } | null {
   if (cur.value === null || prev.value === null) return null;
