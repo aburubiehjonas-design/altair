@@ -1,5 +1,7 @@
 # Feuille de route
 
+**21/12/2026 (v0.757)** : audit 100/100 HACCP, Finance et pages communes, lot 4 (partie 1) : la recherche trouve les pages du menu, les factures d'achat, les équipements HACCP et les lots.
+
 **21/12/2026 (v0.741)** : audit des 5 applis v0.705, lot 1 « plus d'impasse » : la mauvaise appli dit laquelle est la vôtre, attestation expliquée avant de cliquer, notification d'essai, borne et barre Commande corrigées.
 **21/12/2026 (v0.744)** : audit 100/100 HACCP, Finance et pages communes, lot 3 : salaires et cotisations lus dans les charges sur Masse salariale (même chiffre que Mon argent), taux de charges demandé une fois, « Tous les établissements » ; abonnements sans loyer ni assurance ; prévisions « 12 jours sur 14 » ; fréquence exacte des charges fixes.
 

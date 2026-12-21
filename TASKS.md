@@ -2,6 +2,8 @@
 
 ## V2 · Préparation du restaurant pilote
 
+- [x] Audit 100/100 HACCP/Finance, lot 4 partie 1 (v0.757) : C-12 recherche (pages, factures, HACCP, lots), C-15 vérifié.
+- [ ] Audit 100/100 HACCP/Finance, lot 4 partie 2 : C-13 Mes modules (5 modules), C-16 WhatsApp dans « Vos pages », après le retrait des modules masqués (PR #706).
 - [x] Audit applis v0.705, lot 1 plus d'impasse (v0.741) : AP2-06, 07, 08, 09, 10, 12, 13, 16, 17, 19 (reste K-733 : lots 2 à 4).
 - [x] Audit Marketing 100/100 du 21/12, lot 1 (v0.734) : MKA-01, 02, 04 à 06, 08, 11 à 14. Restent lot 2 (téléphone), lot 3 (connexions à jour, migration) et lot 4 (essais réels avec Jonas).
 - [x] Audit Marketing 100/100 du 21/12, lot 1 (v0.734) : MKA-01, 02, 04 à 06, 08, 11 à 14. Lot 2 (v0.737) : MKA-10 Référencement replié sur téléphone, réservations. Restent lot 3 (connexions à jour, migration) et lot 4 (essais réels avec Jonas).

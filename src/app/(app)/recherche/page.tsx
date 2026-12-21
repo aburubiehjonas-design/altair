@@ -6,11 +6,16 @@ import { todayParis } from "@/lib/web/scope";
 import { viewOf } from "@/lib/modules/packs";
 import { isCentralPurchasing } from "@/lib/purchasing/central";
 import { openSearchGroups } from "@/lib/search/visible";
+import { searchPages } from "@/lib/search/pages";
+import { hasPermission } from "@/lib/auth/permissions";
+import { navigationFor } from "@/lib/shell/navigation";
+import { categoriesFor } from "@/lib/shell/categories";
+import { MODULES, isModuleStarted } from "@/lib/modules/registry";
 import { Card, CardTitle, EmptyState, PageHeader } from "@/components/ui/primitives";
 
 export const metadata: Metadata = { title: "Recherche" };
 
-/** Recherche globale (clients, équipe, fournisseurs, produits, fiches, réservations, devis, demandes, documents) selon les droits. */
+/** Recherche globale (pages du menu, clients, équipe, factures, HACCP, fournisseurs, produits, fiches, réservations, devis, demandes, documents) selon les droits. */
 export default async function SearchPage({
   searchParams,
 }: {
@@ -21,14 +26,45 @@ export default async function SearchPage({
   const raw = typeof sp.q === "string" ? sp.q : "";
   const found = await globalSearch(s.ctx, raw, todayParis());
   const q = found.q;
-  const groups = openSearchGroups(found.groups, viewOf(s.org), isCentralPurchasing(s.user));
+  // Audit 100/100 C-12 : les pages du menu de ce compte d'abord (même calcul que le menu : aucune page refusée).
+  const central = isCentralPurchasing(s.user);
+  const nav = navigationFor(s.ctx, {
+    hasEmployee: false,
+    preset: null,
+    view: viewOf(s.org),
+    centralPurchasing: central,
+  });
+  const console_ = s.org.isTest && s.user.platformAdmin;
+  const pages = searchPages(
+    categoriesFor(
+      nav.personal,
+      nav.modules,
+      (slug) => {
+        const m = MODULES.find((x) => x.slug === slug);
+        return !m || isModuleStarted(m);
+      },
+      {
+        centralPurchasing: central,
+        platformConsole: console_,
+        purchasingManage: hasPermission(s.ctx, "purchases.manage"),
+        reglages: {
+          members: hasPermission(s.ctx, "members.manage"),
+          journal: hasPermission(s.ctx, "audit.view"),
+          console: console_,
+        },
+      },
+    ),
+    found.q,
+    (permission) => hasPermission(s.ctx, permission as Parameters<typeof hasPermission>[1]),
+  );
+  const groups = openSearchGroups(pages ? [pages, ...found.groups] : found.groups, viewOf(s.org), central);
   const total = groups.reduce((a, g) => a + g.items.length, 0);
   return (
     <>
       <PageHeader
         eyebrow="ALTAIR"
         title="Recherche"
-        description="Un nom, un produit, une fiche : ALTAIR cherche partout où votre rôle a accès. Astuce : Ctrl K ouvre la recherche depuis n'importe quelle page."
+        description="Une page, un nom, un produit, une facture, un frigo ou un lot : ALTAIR cherche partout où votre rôle a accès. Astuce : Ctrl K ouvre la recherche depuis n'importe quelle page."
       />
       <form method="get" action="/recherche" role="search" className="mb-6 flex gap-2">
         <label htmlFor="search-q" className="sr-only">
