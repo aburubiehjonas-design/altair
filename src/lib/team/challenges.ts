@@ -23,39 +23,6 @@ export const CHALLENGE_METRICS = [
   { code: "ca_heure", label: "CA HT par heure travaillée", unit: "EUR" },
 ] as const;
 export type ChallengeMetric = (typeof CHALLENGE_METRICS)[number]["code"];
-export const isChallengeMetric = (v: string): v is ChallengeMetric => CHALLENGE_METRICS.some((m) => m.code === v);
-
-/** Modèles proposés (mots-clés et familles modifiables à la création). */
-export const CHALLENGE_PRESETS = [
-  { code: "doubles", label: "Challenge des doubles", metric: "quantite", keywords: ["double"], categories: [] },
-  { code: "desserts", label: "Challenge des desserts", metric: "quantite", keywords: [], categories: ["dessert"] },
-  {
-    code: "aperitifs",
-    label: "Challenge des apéritifs",
-    metric: "quantite",
-    keywords: ["apéritif", "aperitif", "spritz", "kir", "pastis", "cocktail", "coupe de champagne"],
-    categories: ["apéritif", "aperitif"],
-  },
-  {
-    code: "digestifs",
-    label: "Challenge des digestifs",
-    metric: "quantite",
-    keywords: ["digestif", "cognac", "armagnac", "calvados", "limoncello", "get 27", "poire williams", "whisky"],
-    categories: ["digestif"],
-  },
-  {
-    code: "vins",
-    label: "Challenge des vins",
-    metric: "ca_ht",
-    keywords: ["vin", "verre de", "bouteille", "magnum", "pichet"],
-    categories: ["vin"],
-  },
-  { code: "ca", label: "Meilleur vendeur (CA)", metric: "ca_ht", keywords: [], categories: [] },
-  { code: "ca_heure", label: "Meilleur CA par heure", metric: "ca_heure", keywords: [], categories: [] },
-  { code: "perso", label: "Challenge personnalisé", metric: "quantite", keywords: [], categories: [] },
-] as const;
-export type ChallengePreset = (typeof CHALLENGE_PRESETS)[number]["code"];
-export const isChallengePreset = (v: string): v is ChallengePreset => CHALLENGE_PRESETS.some((p) => p.code === v);
 
 /**
  * Ligne de vente, ou groupe de lignes agrégé en base : `lines` lignes au total dont `withoutQuantity` sans quantité,

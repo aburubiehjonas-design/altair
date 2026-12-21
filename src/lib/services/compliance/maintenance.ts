@@ -554,64 +554,6 @@ export async function listInterventions(
     .limit(1000);
 }
 
-export async function cancelIntervention(ctx: AccessContext, id: string, reason: string, dbx: DB = defaultDb) {
-  assertPermission(ctx, "maintenance.manage");
-  const why = reason.trim();
-  if (why.length < 3) throw new MaintenanceError("Indiquez le motif de l'annulation.");
-  if (!isUuid(id)) throw new MaintenanceError("Intervention introuvable.", { code: "introuvable" });
-  const [r] = await dbx
-    .select()
-    .from(schema.maintenanceInterventions)
-    .where(
-      and(
-        eq(schema.maintenanceInterventions.id, id),
-        eq(schema.maintenanceInterventions.organizationId, ctx.organizationId),
-      ),
-    );
-  if (!r) throw new MaintenanceError("Intervention introuvable.", { code: "introuvable" });
-  await requireEstablishment(ctx, r.establishmentId, dbx);
-  if (r.cancelledAt) throw new MaintenanceError("Déjà annulée.");
-  await dbx.transaction(async (tx) => {
-    await tx
-      .update(schema.maintenanceInterventions)
-      .set({ cancelledAt: new Date(), cancelledBy: ctx.userId, cancelReason: why.slice(0, 300) })
-      .where(eq(schema.maintenanceInterventions.id, id));
-    await writeAudit(tx, {
-      organizationId: ctx.organizationId,
-      userId: ctx.userId,
-      action: "maintenance_intervention.cancel",
-      entityType: "maintenance_intervention",
-      entityId: id,
-      before: r,
-      after: { cancelReason: why },
-    });
-  });
-}
-
-/** Coût HT des factures de maintenance et des interventions sans facture sur une période (somme SQL exacte), null si rien n'est chiffré (« Donnée manquante »). */
-export async function maintenanceCost(
-  ctx: AccessContext,
-  establishmentId: string,
-  from: string,
-  to: string,
-  dbx: DB = defaultDb,
-) {
-  assertPermission(ctx, "maintenance.view");
-  await requireEstablishment(ctx, establishmentId, dbx);
-  const r = (
-    await dbx.execute<{ total: string | null; priced: number; count: number }>(sql`
-    SELECT sum(cost)::text AS total, count(cost)::int AS priced, count(*)::int AS count FROM (
-      SELECT cost_ht AS cost FROM maintenance_interventions iv
-      WHERE organization_id = ${ctx.organizationId} AND establishment_id = ${establishmentId} AND cancelled_at IS NULL AND performed_on BETWEEN ${from}::date AND ${to}::date
-        AND (issue_id IS NULL OR NOT EXISTS (SELECT 1 FROM maintenance_invoices mi WHERE mi.issue_id = iv.issue_id AND mi.cancelled_at IS NULL))
-      UNION ALL
-      SELECT amount_ht FROM maintenance_invoices
-      WHERE organization_id = ${ctx.organizationId} AND establishment_id = ${establishmentId} AND cancelled_at IS NULL AND invoice_date BETWEEN ${from}::date AND ${to}::date
-    ) c`)
-  ).rows[0];
-  return { totalHt: r?.total ?? null, priced: Number(r?.priced ?? 0), count: Number(r?.count ?? 0) };
-}
-
 /** Synthèse pour le tableau de bord et les alertes. */
 export async function maintenanceStats(
   ctx: AccessContext,
