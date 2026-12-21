@@ -381,9 +381,14 @@
 - [ ] Rapprocher un export Cashpad réel et des pièces Pennylane pilote, puis valider le parcours anti-impayés.
 - [ ] Ajouter preuve de règlement, clôture financière et relance, puis brouillons et validation du Flash.
 
+## Terminé (21/12/2026, v0.773-0.774 « Sécurité, 2 tours »)
+- [x] Tour 2 : RLS sur 9 tables annexes (mercuriales reçues, restaurants, appareils, codes…), robots rejoués.
+- [x] Comptes et appartenances cloisonnés entre restaurants (RLS `users`/`memberships`), allergies chiffrées (`sealedText`).
+- [ ] Restes K-773 : RLS `sessions`/`account_invites`, ClamAV et relecture serveur (accès root).
+
 ## Terminé (21/12/2026, v0.750 « Sécurité renforcée »)
 - [x] Audit sécurité complet : SEC-01 mercuriales par e-mail (expéditeur prouvé), SEC-02 K-644 (secrets des comptes), SEC-03 fonction SECURITY DEFINER, SEC-04 `x-middleware-rewrite`, SEC-05 type des pièces jointes.
-- [ ] Restes K-703 : ClamAV (accord de Jonas), chiffrement des allergies avant de rouvrir Clientèle, relecture serveur depuis le PC de Jonas.
+- [x] Restes K-703 repris en v0.773 (voir K-773).
 
 ## Terminé (18/12/2026, v0.566 « Site vitrine plus rapide »)
 - [x] Intro animée retirée, apparitions sans attente du script, effets allégés sur téléphone, capture du haut sans priorité haute.
