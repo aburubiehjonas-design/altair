@@ -100,8 +100,8 @@ describe("Menu et onglets calculés depuis les droits (MET-001, MET-002, UX-004)
       "/",
       "/finance/resultat",
       "/banque",
-      "/alertes",
-      "/rapports",
+      "/stocks",
+      "/stocks/inventaires",
     ]);
     expect(navigationFor(ctxOf("owner"), { hasEmployee: false, preset: "cuisine" }).tabs).toEqual([
       "/",
@@ -113,8 +113,8 @@ describe("Menu et onglets calculés depuis les droits (MET-001, MET-002, UX-004)
     expect(navigationFor(ctxOf("staff"), { hasEmployee: true }).tabs).toEqual([
       "/moi",
       "/moi/pointer",
-      "/service",
       "/moi/profil",
+      "/haccp",
     ]);
   });
 

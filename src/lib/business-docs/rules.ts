@@ -10,12 +10,6 @@ export const SENSITIVITY = ["normal", "confidentiel", "restreint"] as const;
 export type Sensitivity = (typeof SENSITIVITY)[number];
 export const isSensitivity = (s: string): s is Sensitivity => (SENSITIVITY as readonly string[]).includes(s);
 export const sensitivityRank = (s: string) => Math.max(0, SENSITIVITY.indexOf(s as Sensitivity));
-const SENSITIVITY_LABEL: Record<Sensitivity, string> = {
-  normal: "Normal",
-  confidentiel: "Confidentiel",
-  restreint: "Accès restreint",
-};
-export const sensitivityLabel = (s: string) => (isSensitivity(s) ? SENSITIVITY_LABEL[s] : s);
 
 export const DOC_CATEGORIES = [
   {

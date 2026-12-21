@@ -198,15 +198,6 @@ export const ITEM_STATE_LABEL: Record<ItemState, string> = {
   non_applicable_declare: "Non applicable (déclaré par l'établissement)",
   justificatif_archive: "Justificatif archivé",
 };
-export const ITEM_STATE_TONE: Record<ItemState, "neutral" | "success" | "warning" | "danger" | "info"> = {
-  non_verifiable: "neutral",
-  verifie: "success",
-  echeance_proche: "warning",
-  echu: "danger",
-  non_applicable_declare: "info",
-  justificatif_archive: "neutral",
-  en_cours: "info",
-};
 
 /**
  * État d'un élément. `doc` est la version COURANTE du justificatif (chaîne replacedById suivie) ; un document archivé sans
@@ -250,13 +241,6 @@ export const READINESS_COLOR_LABEL: Record<ReadinessColor, string> = {
   rouge: "Manquant ou non satisfait",
   gris: "Non applicable (déclaré)",
   bleu: "En cours de traitement",
-};
-export const READINESS_COLOR_TONE: Record<ReadinessColor, "success" | "warning" | "danger" | "neutral" | "info"> = {
-  vert: "success",
-  orange: "warning",
-  rouge: "danger",
-  gris: "neutral",
-  bleu: "info",
 };
 
 /** Points par couleur, en demi-points (entiers, aucun flottant) : vert 2, orange 1, rouge et bleu 0 ; gris est retiré du total. */

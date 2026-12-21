@@ -162,6 +162,7 @@ export default async function AllergenMatrixPage({
               <div
                 className="h-36 w-36 rounded-xl border border-border bg-white p-2"
                 dangerouslySetInnerHTML={{ __html: qr }}
+                role="img"
                 aria-label="QR code de la page allergènes"
               />
               <div className="min-w-0 space-y-2 text-sm">

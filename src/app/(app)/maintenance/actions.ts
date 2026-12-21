@@ -6,10 +6,8 @@ import { requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import {
   MaintenanceError,
-  cancelIntervention,
   recordIntervention,
   reportIssue,
-  saveEquipmentDetails,
   setIssueStatus,
 } from "@/lib/services/compliance/maintenance";
 import { addQuote, attachInvoice, decideQuote, detachInvoice } from "@/lib/services/compliance/maintenance-repairs";
@@ -95,28 +93,6 @@ export async function recordInterventionAction(_p: FormState, f: FormData): Prom
     return r.nextDueOn
       ? `Intervention enregistrée. Prochain entretien le ${r.nextDueOn.split("-").reverse().join("/")}.`
       : "Intervention enregistrée.";
-  });
-}
-export async function cancelInterventionAction(_p: FormState, f: FormData): Promise<FormState> {
-  return run("maintenance.manage", async (ctx) => {
-    await cancelIntervention(ctx, str(f, "id"), str(f, "reason"));
-    return "Intervention annulée (reste visible avec le motif).";
-  });
-}
-export async function saveDetailsAction(_p: FormState, f: FormData): Promise<FormState> {
-  return run("maintenance.manage", async (ctx) => {
-    await saveEquipmentDetails(ctx, str(f, "id"), {
-      brand: str(f, "brand"),
-      model: str(f, "model"),
-      serialNumber: str(f, "serialNumber"),
-      installedOn: str(f, "installedOn"),
-      warrantyUntil: str(f, "warrantyUntil"),
-      servicePartner: str(f, "servicePartner"),
-      servicePhone: str(f, "servicePhone"),
-      serviceEveryMonths: str(f, "serviceEveryMonths"),
-      purchasePriceHt: str(f, "purchasePriceHt"),
-    });
-    return "Fiche enregistrée.";
   });
 }
 

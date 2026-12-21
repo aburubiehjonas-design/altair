@@ -1,4 +1,3 @@
-import { runDueSchedules } from "@/lib/services/steering/reports";
 import { purgeOldTracePhotos } from "@/lib/services/haccp/haccp-trace";
 import { purgeOldClientMeasures } from "@/lib/services/platform/client-measures";
 import { deliverAllPending } from "@/lib/services/core/mail";
@@ -7,15 +6,12 @@ import { runPlanningNotices } from "@/lib/services/team/planning-notices";
 import { runMissedClockAlerts } from "@/lib/services/team/missed-clock";
 import { deliverPendingPush, purgeOldDeliveries } from "@/lib/services/core/notification-center";
 import { runAllAutomations } from "@/lib/services/steering/automations";
-import { runChallengeClosing } from "@/lib/services/team/challenges";
 import { expireStaleDrafts } from "@/lib/services/steering/automation-drafts";
-import { runReservationReminders } from "@/lib/services/reservations/reservations";
 import { runPlanningSignatureAuto } from "@/lib/services/team/planning-signatures";
 import { runOrderTemplates } from "@/lib/services/purchasing/order-templates";
 import { runDeliveryAlerts } from "@/lib/services/purchasing/delivery-alerts";
 import { runWeeklyPurchasingDigest } from "@/lib/services/account/establishment-comparison";
 import { runWeeklyHaccpDigest } from "@/lib/services/haccp/haccp-weekly";
-import { runPartnerBookingSyncs } from "@/lib/services/reservations/partner-bookings";
 import { runClubSyncs } from "@/lib/services/marketing/group-bookings";
 import { purgeUnverifiedSignups } from "@/lib/services/account/signup";
 import { runAccountClosures } from "@/lib/services/account/account-closure";
@@ -45,7 +41,6 @@ import { syncAdSpend } from "@/lib/services/marketing/ads";
 import { runMonthlyMarketingReports } from "@/lib/services/marketing/monthly-report";
 import { runPresenceAlerts } from "@/lib/services/marketing/presence";
 import { purgeSocialVideos } from "@/lib/services/marketing/social-video";
-import { runMailboxSyncs } from "@/lib/services/core/mailbox";
 import { runPriceListInbox } from "@/lib/services/purchasing/price-list-inbox";
 import { todayParis } from "@/lib/web/scope";
 import { noteSchedulerTick, pingHeartbeat } from "@/lib/services/platform/supervision";
@@ -239,31 +234,12 @@ export function schedulerSteps(now: Date): SchedulerStep[] {
           );
       },
     },
-    // Challenges des serveurs terminés (v0.167) : classement figé et résultat notifié, une fois.
-    {
-      name: "challenges",
-      module: "challenges",
-      run: async () => {
-        const ch = await runChallengeClosing(todayParis(now));
-        if (ch.closed) info(`challenges clôturés : ${ch.closed}`);
-      },
-    },
     // Brouillons en attente depuis plus de 14 jours : « expiré » (tourne aussi pendant l'arrêt d'urgence).
     {
       name: "brouillons expirés",
       run: async () => {
         const xp = await expireStaleDrafts(now);
         if (xp) info(`brouillons expirés : ${xp}`);
-      },
-    },
-    // Réservations des plateformes reliées (TheFork, OpenTable, Google) versées dans l'agenda avant les rappels.
-    {
-      name: "réservations des plateformes",
-      module: "reservations",
-      run: async () => {
-        const pb = await runPartnerBookingSyncs(now);
-        if (pb.changed)
-          info(`réservations des plateformes : ${pb.changed} création(s), modification(s) ou annulation(s)`);
       },
     },
     // Groupes du Club des restaurants : compte du restaurant relu toutes les 15 minutes (nouveaux, modifiés, annulés).
@@ -276,14 +252,6 @@ export function schedulerSteps(now: Date): SchedulerStep[] {
           info(
             `groupes du Club : ${gc.changed} création(s), modification(s) ou annulation(s), ${gc.accounts} compte(s)`,
           );
-      },
-    },
-    {
-      name: "rappels de réservation",
-      module: "reservations",
-      run: async () => {
-        const rr = await runReservationReminders(todayParis(now), parisHour(now));
-        if (rr.sent) info(`rappels de réservation : ${rr.sent}`);
       },
     },
     // Commandes du jour (v0.171) : à partir de 7 h, une fois par jour et par établissement.
@@ -417,15 +385,6 @@ export function schedulerSteps(now: Date): SchedulerStep[] {
       run: async () => {
         const pc = await runPestReminders(now);
         if (pc.opened) info(`nuisibles : ${pc.opened} rappel(s) ouvert(s)`);
-      },
-    },
-    // ALTAIR Mail (v0.160) : boîtes Gmail reliées lues toutes les 30 minutes.
-    {
-      name: "boîtes mail",
-      module: "gmail",
-      run: async () => {
-        const mb = await runMailboxSyncs(now);
-        if (mb.ok || mb.failed) info(`boîtes mail : ${mb.ok} lue(s), ${mb.failed} en échec`);
       },
     },
     // Mercuriales reçues par e-mail (v0.694) : boîte d'ALTAIR lue toutes les 15 minutes, prix mis à jour.
@@ -617,18 +576,6 @@ export function schedulerSteps(now: Date): SchedulerStep[] {
           info(
             `heures pointées reportées dans le planning : ${ca.applied} shift(s), ${ca.establishments} établissement(s)`,
           );
-      },
-    },
-    // Heure minimale 05:00 imposée par la contrainte report_schedules_time_ck ; les envois existants partent à 07:00 (défaut).
-    {
-      name: "rapports programmés",
-      module: "rapports",
-      run: async () => {
-        const r = await runDueSchedules(todayParis(now), publicAppUrl(), undefined, {
-          hhmm: parisHHMM(now),
-          isoWeekday: parisIsoWeekday(now),
-        });
-        if (r.sent || r.skipped) info(`rapports envoyés : ${r.sent}, ignorés : ${r.skipped}`);
       },
     },
   ];

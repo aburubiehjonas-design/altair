@@ -16,7 +16,7 @@ import { ActionForm } from "@/components/ui/action-form";
 import { Alert, Badge, Card, EmptyState, Input, Label, PageHeader } from "@/components/ui/primitives";
 import { loadScope } from "../scope-data";
 import { EstablishmentPicker } from "@/components/ui/establishment-picker";
-import { ServiceForm } from "../reservations/horaires/service-form";
+import { ServiceForm } from "./service-form";
 import { confirmAction, googleButtonAction, openPageAction, servicesAction } from "./actions";
 
 export const metadata: Metadata = { title: "Réservations" };
@@ -368,9 +368,19 @@ export default async function ReservationsGooglePage({
                       <span className="num w-16 shrink-0 whitespace-nowrap font-semibold">
                         {r.time.replace(":", " h ")}
                       </span>
-                      <span className="min-w-0 flex-1">
+                      <span className="min-w-0 flex-1 basis-52">
                         <span className="font-medium">{r.name}</span> · {r.covers} pers.
-                        {r.phone ? <span className="text-muted"> · {formatPhone(r.phone)}</span> : null}
+                        {r.phone ? (
+                          <span className="text-muted">
+                            {" · "}
+                            <a
+                              href={`tel:${r.phone.replace(/[^+\d]/g, "")}`}
+                              className="whitespace-nowrap underline-offset-2 hover:underline"
+                            >
+                              {formatPhone(r.phone)}
+                            </a>
+                          </span>
+                        ) : null}
                         {r.request && <span className="block text-xs text-muted">{r.request}</span>}
                       </span>
                       {r.source === "google" ? (
@@ -379,7 +389,7 @@ export default async function ReservationsGooglePage({
                         <Badge>{sourceLabel(r.source)}</Badge>
                       )}
                       {r.status === "en_attente" && canManage ? (
-                        <span className="flex gap-1.5">
+                        <span className="flex w-full gap-1.5 sm:w-auto">
                           <ActionForm
                             action={confirmAction}
                             hidden={{ id: r.id, status: "confirmee" }}

@@ -110,9 +110,18 @@ export function explainProfit(input: {
       });
   }
 
-  // Meilleure et moins bonne tranche.
-  const rows = (input.rows ?? []).filter(
-    (r) => r.line.profitAfterTax.value !== null && val(r.line.revenueHt) !== null && !val(r.line.revenueHt)!.isZero(),
+  // Meilleure et moins bonne tranche. C-02 (audit 21/12) : une tranche incomplète (mois en cours, semaine entamée) ne
+  // concourt pas : ses achats et charges ne sont pas tous arrivés. Tolérance de 3 jours pour février.
+  const span = (r: ProfitRow) =>
+    Math.round((Date.parse(`${r.period.to}T00:00:00Z`) - Date.parse(`${r.period.from}T00:00:00Z`)) / 86_400_000) + 1;
+  const all = input.rows ?? [];
+  const longest = all.reduce((m, r) => Math.max(m, span(r)), 0);
+  const rows = all.filter(
+    (r) =>
+      span(r) >= longest - 3 &&
+      r.line.profitAfterTax.value !== null &&
+      val(r.line.revenueHt) !== null &&
+      !val(r.line.revenueHt)!.isZero(),
   );
   if (rows.length >= 2) {
     const sorted = [...rows].sort((a, b) =>

@@ -12,14 +12,6 @@
  */
 import type { MailCategory } from "./classify";
 
-export const REPLY_FIELDS = [
-  { key: "prenom", label: "Prénom de l'expéditeur (ou « Madame, Monsieur »)" },
-  { key: "expediteur", label: "Nom de l'expéditeur" },
-  { key: "objet", label: "Objet de l'e-mail reçu" },
-  { key: "etablissement", label: "Nom de l'établissement" },
-  { key: "signature", label: "Signature de la boîte d'envoi" },
-] as const;
-
 export const REPLY_PRESETS: readonly {
   code: string;
   name: string;

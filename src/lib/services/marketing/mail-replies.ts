@@ -42,13 +42,6 @@ export const templateSchema = z.object({
     .transform((v) => (v === undefined || v === null ? true : typeof v === "boolean" ? v : v === "on" || v === "true")),
 });
 
-/* ──────────── Modèles ──────────── */
-
-export async function listReplyTemplates(ctx: AccessContext, dbx: DB = defaultDb) {
-  assertPermission(ctx, "mail.view");
-  return dbx.select().from(T).where(eq(T.organizationId, ctx.organizationId)).orderBy(asc(T.createdAt));
-}
-
 export async function createReplyTemplate(
   ctx: AccessContext,
   input: z.input<typeof templateSchema>,
@@ -81,60 +74,6 @@ export async function createReplyTemplateFromPreset(ctx: AccessContext, code: st
     { name: p.name, category: p.category, keyword: p.keyword, subject: p.subject, body: p.body, active: true },
     dbx,
   );
-}
-
-async function loadTemplate(ctx: AccessContext, id: string, dbx: DB) {
-  if (!isUuid(id)) throw new MailReplyError("Modèle introuvable.", { code: "introuvable" });
-  const [t] = await dbx
-    .select()
-    .from(T)
-    .where(and(eq(T.id, id), eq(T.organizationId, ctx.organizationId)));
-  if (!t) throw new MailReplyError("Modèle introuvable.", { code: "introuvable" });
-  return t;
-}
-
-export async function updateReplyTemplate(
-  ctx: AccessContext,
-  id: string,
-  input: z.input<typeof templateSchema>,
-  dbx: DB = defaultDb,
-) {
-  assertPermission(ctx, "mail.manage");
-  const before = await loadTemplate(ctx, id, dbx);
-  const v = templateSchema.parse(input);
-  return dbx.transaction(async (tx) => {
-    const [t] = await tx
-      .update(T)
-      .set({ ...v, updatedAt: new Date() })
-      .where(eq(T.id, id))
-      .returning();
-    await writeAudit(tx, {
-      organizationId: ctx.organizationId,
-      userId: ctx.userId,
-      action: "mail.reply_template_update",
-      entityType: "mail_reply_template",
-      entityId: id,
-      before,
-      after: t,
-    });
-    return t!;
-  });
-}
-
-export async function deleteReplyTemplate(ctx: AccessContext, id: string, dbx: DB = defaultDb) {
-  assertPermission(ctx, "mail.manage");
-  const before = await loadTemplate(ctx, id, dbx);
-  await dbx.transaction(async (tx) => {
-    await tx.delete(T).where(eq(T.id, id));
-    await writeAudit(tx, {
-      organizationId: ctx.organizationId,
-      userId: ctx.userId,
-      action: "mail.reply_template_delete",
-      entityType: "mail_reply_template",
-      entityId: id,
-      before,
-    });
-  });
 }
 
 /* ──────────── Brouillons ──────────── */

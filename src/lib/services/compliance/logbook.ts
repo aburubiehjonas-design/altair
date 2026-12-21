@@ -190,16 +190,3 @@ export async function markLogbookDone(ctx: AccessContext, id: string, note: stri
     });
   });
 }
-
-export async function readLogbookPhoto(ctx: AccessContext, id: string, dbx: DB = defaultDb) {
-  assertPermission(ctx, "logbook.use");
-  if (!isUuid(id)) throw new LogbookError("Photo introuvable.", { code: "introuvable" });
-  const l = schema.logbookEntries;
-  const [r] = await dbx
-    .select({ establishmentId: l.establishmentId, photo: l.photo, mime: l.photoMime })
-    .from(l)
-    .where(and(eq(l.id, id), eq(l.organizationId, ctx.organizationId)));
-  if (!r || !r.photo || !r.mime) throw new LogbookError("Photo introuvable.", { code: "introuvable" });
-  await requireEstablishment(ctx, r.establishmentId, dbx);
-  return { data: r.photo, mime: r.mime };
-}

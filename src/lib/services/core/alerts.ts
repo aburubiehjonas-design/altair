@@ -32,7 +32,7 @@ import {
 } from "./alerts-supply";
 import { type AlertItem, type AlertScope } from "./alerts-common";
 
-export { CREDIT_WAIT_ALERT_DAYS, type AlertItem, type AlertKind } from "./alerts-common";
+export { type AlertItem } from "./alerts-common";
 
 export async function listAlerts(
   ctx: AccessContext,

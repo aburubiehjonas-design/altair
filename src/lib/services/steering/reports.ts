@@ -600,11 +600,6 @@ export const canScheduleGroupSummary = (ctx: AccessContext) =>
 const canManageSchedule = (ctx: AccessContext, kind: string | null | undefined) =>
   kind === "groupe" ? canScheduleGroupSummary(ctx) : hasPermission(ctx, "reports.manage");
 export type ReportKind = (typeof REPORT_KINDS)[number]["code"];
-export const FREQUENCIES = [
-  { code: "monthly", label: "Chaque mois (le 1er, mois écoulé)" },
-  { code: "weekly", label: "Chaque lundi (semaine écoulée)" },
-  { code: "daily", label: "Chaque jour choisi (journée de la veille)" },
-] as const;
 export const WEEKDAYS = [
   { n: 1, label: "Lundi", short: "lun." },
   { n: 2, label: "Mardi", short: "mar." },

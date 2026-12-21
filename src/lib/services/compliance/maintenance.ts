@@ -238,15 +238,6 @@ function costSummary(
   };
 }
 
-/** Fiche d'un équipement avec son état de maintenance. */
-export async function equipmentCard(ctx: AccessContext, id: string, now: Date = new Date(), dbx: DB = defaultDb) {
-  assertPermission(ctx, "maintenance.view");
-  const e = await loadEquipment(ctx, id, dbx);
-  const r = (await equipmentRegister(ctx, e.establishmentId, now, dbx)).find((x) => x.equipment.id === id);
-  if (!r) throw new MaintenanceError("Équipement introuvable.", { code: "introuvable" });
-  return r;
-}
-
 /* ──────────────── Pannes ──────────────── */
 
 export const issueSchema = z.object({

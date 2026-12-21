@@ -53,8 +53,9 @@ export default function MentionsLegalesPage() {
       <section>
         <h2>Propriété</h2>
         <p>
-          Le logo, les textes et le logiciel ALTAIR appartiennent à l&apos;éditeur. Les données saisies par un
-          restaurant restent les siennes.
+          ALTAIR (logiciel, code, nom, logo, textes et design) appartient à la société {e.name}. Toute reproduction ou
+          utilisation sans son accord écrit est interdite (Code de la propriété intellectuelle, art. L122-4 et L335-2).
+          Les données saisies par un restaurant restent les siennes.
         </p>
       </section>
       <section>

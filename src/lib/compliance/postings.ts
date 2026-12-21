@@ -16,10 +16,6 @@
 import { EQUAL_PAY_ARTICLES, LEGIFRANCE } from "./legal-texts";
 
 export type PostingAudience = "salaries" | "clients";
-export const AUDIENCE_LABEL: Record<PostingAudience, string> = {
-  salaries: "Destinées aux salariés",
-  clients: "Destinées aux clients",
-};
 
 /**
  * Sources de remplissage automatique : données déjà saisies dans ALTAIR, annuaires publics (inspection du travail, santé au

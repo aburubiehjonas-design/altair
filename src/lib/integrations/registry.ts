@@ -141,7 +141,7 @@ export const CONNECTORS: readonly ConnectorDef[] = [
     dataScope:
       "Lecture seule : e-mails reçus (expéditeur, objet, texte, date) et pièces jointes PDF ou photo des factures, devis et attestations. Rien n'est modifié, supprimé ni envoyé dans Gmail.",
     fallback: "Facture déposée en PDF (Maintenance, Documents) ou lue dans Pennylane",
-    fallbackHref: "/documents",
+    fallbackHref: "/finance/factures",
     docsUrl: "https://developers.google.com/workspace/gmail/api/guides",
   },
   {
@@ -326,10 +326,10 @@ export const CONNECTORS: readonly ConnectorDef[] = [
       "Android : Firebase Cloud Messaging HTTP v1 (POST fcm.googleapis.com/v1/projects/{projet}/messages:send, jeton OAuth 2.0 d'un compte de service, scope firebase.messaging ; 404 UNREGISTERED = jeton périmé). iPhone : APNs (HTTP/2 api.push.apple.com/3/device/{jeton}, en-têtes authorization bearer (jeton ES256 de la clé .p8), apns-topic = identifiant de l'application, apns-push-type alert ; 410 ou BadDeviceToken/Unregistered = jeton périmé). Gratuits.",
     verification: "documented_unverified",
     verificationNote:
-      "Écrit en v0.414 (APP-003 de l'audit du 13/12/2026) d'après la documentation relue le 13/12/2026. Aucun envoi réel : le porteur doit créer le projet Firebase (gratuit) et la clé APNs (compte Apple AJM), puis les mettre dans les secrets GitHub ; les applications doivent être republiées avec « notifications : oui ».",
+      "Écrit en v0.414 (APP-003 de l'audit du 13/12/2026) d'après la documentation relue le 13/12/2026. Revu le 21/12/2026 (audit applis AP2-10/AP2-19) : le compte de service Firebase et la clé APNs sont dans les secrets du déploiement (journal du déploiement du 21/12, valeurs masquées), et les 5 applications 0.592 publiées le 20/12 demandent l'autorisation des notifications. Aucun envoi réel constaté sur un vrai téléphone à cette date : bouton « M'envoyer une notification d'essai » (Mon espace › Moi et Notifications › Préférences, v0.741) pour le premier essai du porteur (K-733).",
     source:
-      "developer.apple.com « Sending notification requests to APNs » ; firebase.google.com/docs/cloud-messaging/error-codes ; README de @capacitor/push-notifications 9.0.2 (lus le 13/12/2026).",
-    checkedOn: "2026-12-13",
+      "developer.apple.com « Sending notification requests to APNs » ; firebase.google.com/docs/cloud-messaging/error-codes ; README de @capacitor/push-notifications 9.0.2 (lus le 13/12/2026) ; journal du déploiement GitHub Actions du 21/12/2026.",
+    checkedOn: "2026-12-21",
     auth: "Compte de service Firebase (JSON) et clé APNs .p8, en secrets GitHub puis .env du serveur (jamais dans le dépôt)",
     dataScope:
       "Envoi seulement : titre, texte court et lien de la page ; jeton de l'appareil gardé dans les appareils de la personne.",
@@ -436,7 +436,7 @@ export const CONNECTORS: readonly ConnectorDef[] = [
     auth: "Inconnue",
     dataScope: "Souhaité : réservations (création, modification, annulation), nombre de couverts, client.",
     fallback: "Fichier CSV pivot ALTAIR (Réservations › Plateformes)",
-    fallbackHref: "/reservations/plateformes",
+    fallbackHref: "/reservations-google",
     docsUrl: null,
   },
   {
@@ -456,7 +456,7 @@ export const CONNECTORS: readonly ConnectorDef[] = [
     auth: "Inconnue",
     dataScope: "Souhaité : réservations et clients.",
     fallback: "Fichier CSV pivot ALTAIR (Réservations › Plateformes)",
-    fallbackHref: "/reservations/plateformes",
+    fallbackHref: "/reservations-google",
     docsUrl: "https://dev.opentable.com",
   },
   {
@@ -478,7 +478,7 @@ export const CONNECTORS: readonly ConnectorDef[] = [
     auth: "Inconnue",
     dataScope: "Souhaité : réservations prises dans Google Maps et la recherche.",
     fallback: "Fichier CSV pivot ALTAIR (Réservations › Plateformes)",
-    fallbackHref: "/reservations/plateformes",
+    fallbackHref: "/reservations-google",
     docsUrl: "https://developers.google.com/actions-center/verticals/reservations/e2e/overview",
   },
   {
@@ -615,7 +615,7 @@ export const CONNECTORS: readonly ConnectorDef[] = [
     auth: "Clé API Anthropic collée dans ALTAIR, chiffrée AES-256-GCM",
     dataScope: "Questions posées et chiffres lus par les outils (droits de la personne).",
     fallback: "Écrans et rapports d'ALTAIR",
-    fallbackHref: "/intelligence/reglages",
+    fallbackHref: null,
     docsUrl: "https://platform.claude.com/docs",
   },
   {
@@ -904,7 +904,7 @@ export const CONNECTORS: readonly ConnectorDef[] = [
     auth: "—",
     dataScope: "Souhaité : partage des pièces et des rapports avec le cabinet.",
     fallback: "Exports et rapports PDF à transmettre soi-même",
-    fallbackHref: "/rapports",
+    fallbackHref: "/finance/comptable",
     docsUrl: null,
   },
   {
@@ -1002,7 +1002,7 @@ export const CONNECTORS: readonly ConnectorDef[] = [
     dataScope: "Souhaité : réservations, couverts, clients.",
     fallback:
       "Bouton « Réserver » d'Instagram, Google ou du site dirigé vers votre page Zenchef (lien seulement : les réservations restent chez Zenchef)",
-    fallbackHref: "/reservations/horaires",
+    fallbackHref: "/reservations-google",
     docsUrl: null,
   },
   {
@@ -1171,7 +1171,7 @@ export const CONNECTORS: readonly ConnectorDef[] = [
     auth: "Lien public avec jeton",
     dataScope: "Réservations et demandes de groupe en ligne.",
     fallback: "Page de réservation en ligne ALTAIR (opérationnelle)",
-    fallbackHref: "/reservations/horaires",
+    fallbackHref: "/reservations-google",
     docsUrl: null,
   },
   {

@@ -1,5 +1,21 @@
 # Feuille de route
 
+**21/12/2026 (v0.748)** : audit des 5 applis v0.705, lot 2 « tests réels » : test Android stabilisé (fenêtre du téléphone de test fermée), chaque appli ouverte dans un iPhone simulé, alertes Dependabot de l'outil des icônes fermées.
+**21/12/2026 (v0.747)** : modules masqués retirés du code à la demande de Jonas (copie complète sur la branche archive/modules-masques-v0705, données gardées).
+
+**21/12/2026 (v0.746)** : Achats 100/100 : un panier n'est jamais envoyé deux fois au fournisseur, pages réservées sans données envoyées, Théorique / réel et Prix depuis Pennylane allégés pour 900 produits, plus de page d'erreur pour un gérant, accessibilité sans défaut.
+
+**21/12/2026 (v0.741)** : audit des 5 applis v0.705, lot 1 « plus d'impasse » : la mauvaise appli dit laquelle est la vôtre, attestation expliquée avant de cliquer, notification d'essai, borne et barre Commande corrigées.
+
+**21/12/2026 (v0.745)** : audit complet de la vitesse (21/12) : la page HACCP Durées de conservation passe de 2,7 Mo à 290 Ko (premier affichage 1,08 → 0,41 s sur téléphone lent), contenu identique.
+
+
+**21/12/2026 (v0.741)** : audit des 5 applis v0.705, lot 1 « plus d'impasse » : la mauvaise appli dit laquelle est la vôtre, attestation expliquée avant de cliquer, notification d'essai, borne et barre Commande corrigées.
+**21/12/2026 (v0.744)** : audit 100/100 HACCP, Finance et pages communes, lot 3 : salaires et cotisations lus dans les charges sur Masse salariale (même chiffre que Mon argent), taux de charges demandé une fois, « Tous les établissements » ; abonnements sans loyer ni assurance ; prévisions « 12 jours sur 14 » ; fréquence exacte des charges fixes.
+
+**21/12/2026 (v0.737)** : Marketing 100/100, lot 2 : Référencement 4 fois plus court sur téléphone (fiche publique et annuaires repliés), réservations lisibles avec le numéro du client qui s'appelle d'un toucher.
+
+**21/12/2026 (v0.743)** : audit 100/100, lot 2 « chiffres du mois honnêtes » : alerte quand les achats du mois sont sans doute incomplets (Mon argent, Bénéfice), mois incomplet exclu du meilleur et du moins bon, même bénéfice au centime sur toutes les pages, coût nourriture sur le CA nourriture dans Budget, comparaisons « × n » partout.
 **21/12/2026 (v0.734)** : Marketing 100/100, lot 1 : menu Google en 5 entrées, un seul score SEO local, plus de pages remplies de « Donnée manquante » sans compte relié, lecture seule sans bouton inutile, libellés et pluriels justes.
 
 **21/12/2026 (v0.732)** : site vitrine 100/100 : captures refaites au design actuel, captures téléphone lisibles, contrastes et zones de toucher ; HTTP/2 attend l'accord de Jonas.
@@ -387,7 +403,6 @@ Menu Réglages en 6 entrées, page « Réglages des modules », Mes restaurants 
 
 ## Audit Réglages, lot 1 (v0.522)
 Gérant limité : ses sociétés seulement ; Réglages visible sur tablette ; rôles en gros boutons au téléphone ; barre du bas Réglages ; droits et notifications des seuls modules ouverts. Suite : lot 2 (vrai menu Réglages) et lot 3 (journal lisible), chacun avec le feu vert de Jonas.
-
 
 ## « Tout le HACCP » clair et visuel (v0.520)
 Cartes avec icônes, recherche par mot du métier, vues par partie et « À reprendre », pastilles de la visite blanche. Suite possible : les pages de « Tout le HACCP » dans la recherche Ctrl K (composant du fil UX).

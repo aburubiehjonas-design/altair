@@ -18,6 +18,7 @@ import {
   tableClass,
 } from "@/components/ui/primitives";
 import { loadScope } from "../../../scope-data";
+import { ItemSelect, ItemsProvider } from "./item-select";
 import { createItemAction, linkLabelAction } from "./actions";
 import { pluriel } from "@/lib/format/pluriel";
 import { SubmitOnChange } from "@/components/ui/submit-on-change";
@@ -135,126 +136,109 @@ export default async function PennylanePricesPage({
                 ignorés).
               </p>
             ) : (
-              <div className="overflow-x-auto">
-                <table className={tableClass}>
-                  <thead>
-                    <tr>
-                      <th>Libellé de la facture</th>
-                      <th>Dernière facture</th>
-                      <th>Article</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {review.toConfirm.map((r) => (
-                      <tr key={r.key} data-confirm-row>
-                        <td>
-                          <span className="font-medium">{r.label}</span>
-                          <br />
-                          <span className="text-xs text-muted">
-                            {r.supplier ?? "Fournisseur inconnu"}
-                            {r.occurrences > 1 ? ` · ${r.occurrences} lignes` : ""}
-                          </span>
-                        </td>
-                        <td className="text-xs whitespace-nowrap">
-                          {day(r.lastDate)}
-                          <br />
-                          <span className="num">
-                            {num(r.quantity)} {r.unit ?? ""} ·{" "}
-                            {r.unitPriceHt
-                              ? `${num(r.unitPriceHt)} € HT`
-                              : r.lineHt
-                                ? `${num(r.lineHt)} € HT la ligne`
-                                : "prix illisible"}
-                          </span>
-                        </td>
-                        <td className="min-w-[20rem]">
-                          {canEdit ? (
-                            <>
-                              <form action={linkLabelAction} className="flex flex-wrap items-center gap-2">
-                                <input type="hidden" name="establishmentId" value={est!} />
-                                <input type="hidden" name="supplier" value={r.supplier ?? ""} />
-                                <input type="hidden" name="label" value={r.label} />
-                                <Select
-                                  name="itemId"
-                                  defaultValue={r.suggestions[0]?.itemId ?? ""}
-                                  aria-label={`Article pour ${r.label}`}
-                                  className="h-9 max-w-[16rem] text-meta"
-                                  required
-                                >
-                                  <option value="" disabled>
-                                    Choisir un article…
-                                  </option>
-                                  {r.suggestions.length > 0 && (
-                                    <optgroup label="Suggestions">
-                                      {r.suggestions.map((x) => (
-                                        <option key={x.itemId} value={x.itemId}>
-                                          {x.name} ({x.unit}) · {Math.round(x.score * 100)} %
-                                        </option>
-                                      ))}
-                                    </optgroup>
-                                  )}
-                                  <optgroup label="Tous les articles">
-                                    {review.items.map((i) => (
-                                      <option key={i.id} value={i.id}>
-                                        {i.name} ({i.unit})
-                                      </option>
-                                    ))}
-                                  </optgroup>
-                                  <option value="ignore">Pas un produit stocké (ignorer)</option>
-                                </Select>
-                                <button className={buttonClass("primary", "sm")}>Relier</button>
-                              </form>
-                              <details className="mt-2 text-xs">
-                                <summary className="cursor-pointer text-accent">Créer l&apos;article</summary>
-                                <form action={createItemAction} className="mt-2 flex flex-wrap items-center gap-2">
+              <ItemsProvider items={review.items}>
+                <div className="overflow-x-auto">
+                  <table className={tableClass}>
+                    <thead>
+                      <tr>
+                        <th>Libellé de la facture</th>
+                        <th>Dernière facture</th>
+                        <th>Article</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {review.toConfirm.map((r) => (
+                        <tr key={r.key} data-confirm-row>
+                          <td>
+                            <span className="font-medium">{r.label}</span>
+                            <br />
+                            <span className="text-xs text-muted">
+                              {r.supplier ?? "Fournisseur inconnu"}
+                              {r.occurrences > 1 ? ` · ${r.occurrences} lignes` : ""}
+                            </span>
+                          </td>
+                          <td className="text-xs whitespace-nowrap">
+                            {day(r.lastDate)}
+                            <br />
+                            <span className="num">
+                              {num(r.quantity)} {r.unit ?? ""} ·{" "}
+                              {r.unitPriceHt
+                                ? `${num(r.unitPriceHt)} € HT`
+                                : r.lineHt
+                                  ? `${num(r.lineHt)} € HT la ligne`
+                                  : "prix illisible"}
+                            </span>
+                          </td>
+                          <td className="min-w-[20rem]">
+                            {canEdit ? (
+                              <>
+                                <form action={linkLabelAction} className="flex flex-wrap items-center gap-2">
                                   <input type="hidden" name="establishmentId" value={est!} />
                                   <input type="hidden" name="supplier" value={r.supplier ?? ""} />
                                   <input type="hidden" name="label" value={r.label} />
-                                  <Input
-                                    name="name"
-                                    defaultValue={suggestName(r.label)}
-                                    aria-label="Nom de l'article"
-                                    className="h-9 w-48 text-meta"
-                                    required
-                                    minLength={2}
-                                    maxLength={120}
+                                  <ItemSelect
+                                    label={r.label}
+                                    suggestions={r.suggestions.map((x) => ({
+                                      itemId: x.itemId,
+                                      name: x.name,
+                                      unit: x.unit,
+                                      pct: Math.round(x.score * 100),
+                                    }))}
                                   />
-                                  <Select
-                                    name="unit"
-                                    defaultValue={guessUnit(r.unit)}
-                                    aria-label="Unité de stock"
-                                    className="h-9 text-meta"
-                                  >
-                                    {PURCHASE_UNITS.map((u) => (
-                                      <option key={u} value={u}>
-                                        {u}
-                                      </option>
-                                    ))}
-                                  </Select>
-                                  <Select
-                                    name="category"
-                                    defaultValue="food"
-                                    aria-label="Catégorie"
-                                    className="h-9 text-meta"
-                                  >
-                                    <option value="food">Alimentaire</option>
-                                    <option value="beverage">Boisson</option>
-                                  </Select>
-                                  <button className={buttonClass("secondary", "sm")}>Créer et relier</button>
+                                  <button className={buttonClass("primary", "sm")}>Relier</button>
                                 </form>
-                              </details>
-                            </>
-                          ) : (
-                            <span className="text-xs text-muted">
-                              {r.suggestions[0] ? `Suggestion : ${r.suggestions[0].name}` : "Aucune suggestion"}
-                            </span>
-                          )}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+                                <details className="mt-2 text-xs">
+                                  <summary className="cursor-pointer text-accent">Créer l&apos;article</summary>
+                                  <form action={createItemAction} className="mt-2 flex flex-wrap items-center gap-2">
+                                    <input type="hidden" name="establishmentId" value={est!} />
+                                    <input type="hidden" name="supplier" value={r.supplier ?? ""} />
+                                    <input type="hidden" name="label" value={r.label} />
+                                    <Input
+                                      name="name"
+                                      defaultValue={suggestName(r.label)}
+                                      aria-label="Nom de l'article"
+                                      className="h-9 w-48 text-meta"
+                                      required
+                                      minLength={2}
+                                      maxLength={120}
+                                    />
+                                    <Select
+                                      name="unit"
+                                      defaultValue={guessUnit(r.unit)}
+                                      aria-label="Unité de stock"
+                                      className="h-9 text-meta"
+                                    >
+                                      {PURCHASE_UNITS.map((u) => (
+                                        <option key={u} value={u}>
+                                          {u}
+                                        </option>
+                                      ))}
+                                    </Select>
+                                    <Select
+                                      name="category"
+                                      defaultValue="food"
+                                      aria-label="Catégorie"
+                                      className="h-9 text-meta"
+                                    >
+                                      <option value="food">Alimentaire</option>
+                                      <option value="beverage">Boisson</option>
+                                    </Select>
+                                    <button className={buttonClass("secondary", "sm")}>Créer et relier</button>
+                                  </form>
+                                </details>
+                              </>
+                            ) : (
+                              <span className="text-xs text-muted">
+                                {r.suggestions[0] ? `Suggestion : ${r.suggestions[0].name}` : "Aucune suggestion"}
+                              </span>
+                            )}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </ItemsProvider>
             )}
           </Card>
           <Card>

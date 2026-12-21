@@ -25,6 +25,7 @@ import { getOperatingResult, loadOperatingInputs, operatingResultFromInputs } fr
 import { writeAudit } from "@/lib/services/core/audit";
 import { historyTotalsFor } from "@/lib/services/finance/sales-history";
 import { requireEstablishment } from "@/lib/services/core/scope";
+import { revenueSplit } from "@/lib/services/team/my-money";
 import { DomainError } from "@/lib/errors";
 
 export class BudgetError extends DomainError {}
@@ -227,7 +228,26 @@ export async function budgetVsActual(
   const current = elapsed > 0 && elapsed < daysInMonth;
   // Mois en cours : réalisé sur les jours écoulés, comme l'objectif au prorata ; sinon les charges mensuelles
   // (loyer, salaires) compteraient en entier face à un chiffre d'affaires partiel.
-  const r = await getOperatingResult(ctx, establishmentIds, current ? { from: period.from, to: today } : period, dbx);
+  const actualPeriod = current ? { from: period.from, to: today } : period;
+  const [r, split] = await Promise.all([
+    getOperatingResult(ctx, establishmentIds, actualPeriod, dbx),
+    revenueSplit(ctx, establishmentIds, actualPeriod, dbx),
+  ]);
+  // C-03 (audit 21/12) : même base que Mon argent. Coût nourriture en % du CA nourriture, boissons en % du CA boissons,
+  // quand la caisse range les ventes ; sinon le CA total, comme avant.
+  const onSide = (f: Figure, category: "food" | "beverage", sideHt: string | null, base: string): Figure => {
+    const amount = r.chargesByCategory.find((c) => c.category === category)?.amountHt;
+    if (!split || !sideHt || amount === undefined || f.value === null) return f;
+    const den = toDecimal(sideHt, base);
+    if (den.isZero()) return f;
+    return {
+      ...f,
+      value: toDecimal(amount, category).div(den).times(100).toDecimalPlaces(2, D.ROUND_HALF_UP).toFixed(2),
+      formula: `${f.label} HT ÷ ${base} HT × 100`,
+    };
+  };
+  const foodRatio = onSide(r.foodCostRatio, "food", split?.foodHt ?? null, "CA nourriture");
+  const drinkRatio = onSide(r.beverageCostRatio, "beverage", split?.drinksHt ?? null, "CA boissons");
 
   // Un objectif manquant sur un établissement rend le cumul incomparable au réalisé de tous : pas d'objectif affiché.
   const complete = rows.length > 0 && rows.length === establishmentIds.length;
@@ -299,8 +319,8 @@ export async function budgetVsActual(
     volume("revenueHt", "Chiffre d'affaires HT", "EUR", r.revenueHt, false),
     volume("covers", "Couverts", "count", r.covers, false),
     volume("chargesHt", "Charges d'exploitation HT", "EUR", r.chargesHt, true),
-    ratio("foodCostPct", "Coût nourriture", r.foodCostRatio),
-    ratio("beverageCostPct", "Coût boissons", r.beverageCostRatio),
+    ratio("foodCostPct", "Coût nourriture", foodRatio),
+    ratio("beverageCostPct", "Coût boissons", drinkRatio),
     ratio("laborCostPct", "Coût du personnel", r.laborCostRatio),
   ];
   return {

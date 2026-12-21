@@ -2,6 +2,7 @@ import { Img } from "@/components/ui/img";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { OTHER, OtherEstablishment, unlessOtherEstablishment } from "@/components/purchasing/other-establishment";
 import { requirePage } from "@/lib/auth/session";
 import { creditReasonLabel, getCreditRequest, listCreditPhotos } from "@/lib/services/finance/credit-requests";
 import { Money, formatEUR, formatQuantity, formatUnitPrice } from "@/lib/finance";
@@ -13,7 +14,10 @@ const day = (d: string | null) => (d ? d.split("-").reverse().join("/") : "—")
 export default async function PrintCreditRequestPage({ params }: { params: Promise<{ id: string }> }) {
   const s = await requirePage("purchases.view");
   const { id } = await params;
-  const data = await getCreditRequest(s.ctx, id);
+  const loaded = await unlessOtherEstablishment(getCreditRequest(s.ctx, id));
+  if (loaded === OTHER)
+    return <OtherEstablishment what="demande d'avoir" back="/achats/avoirs" backLabel="Demandes d'avoir" />;
+  const data = loaded;
   if (!data) notFound();
   const { req: r, supplier, lines, order, invoice } = data;
   const priceGaps = lines.some(({ line: l }) => l.expectedUnitPriceHt && l.deliveredUnitPriceHt);
