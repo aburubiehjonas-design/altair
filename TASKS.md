@@ -2,8 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
-- [x] Audit 100/100 HACCP/Finance, lot 4 partie 1 (v0.757) : C-12 recherche (pages, factures, HACCP, lots), C-15 vérifié.
-- [ ] Audit 100/100 HACCP/Finance, lot 4 partie 2 : C-13 Mes modules (5 modules), C-16 WhatsApp dans « Vos pages », après le retrait des modules masqués (PR #706).
+- [x] Audit 100/100 HACCP/Finance, lot 4 (v0.757) : C-12 recherche (pages, factures, HACCP, lots), C-13 Mes modules, C-15 et C-16 vérifiés.
 - [x] Audit applis v0.705, lot 2 tests réels (v0.748) : AP2-01, AP2-02, css-what 8.1.0 (mobile/lock).
 - [x] Modules masqués retirés du code (v0.747, AX-09 de l'audit total) ; copie sur `archive/modules-masques-v0705`.
 - [x] Achats 100/100 (v0.746, audit du 21/12) : panier jamais envoyé deux fois, pages réservées sans données, Théorique / réel et Prix Pennylane allégés, 4 pages d'erreur du gérant rattrapées, accessibilité (restes K-715).

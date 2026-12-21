@@ -1,6 +1,6 @@
 # Feuille de route
 
-**21/12/2026 (v0.757)** : audit 100/100 HACCP, Finance et pages communes, lot 4 (partie 1) : la recherche trouve les pages du menu, les factures d'achat, les équipements HACCP et les lots.
+**21/12/2026 (v0.757)** : audit 100/100 HACCP, Finance et pages communes, lot 4 : la recherche trouve les pages du menu, les factures d'achat, les équipements HACCP et les lots ; « Mes modules » montre vos modules et leurs pages.
 **21/12/2026 (v0.748)** : audit des 5 applis v0.705, lot 2 « tests réels » : test Android stabilisé (fenêtre du téléphone de test fermée), chaque appli ouverte dans un iPhone simulé, alertes Dependabot de l'outil des icônes fermées.
 **21/12/2026 (v0.747)** : modules masqués retirés du code à la demande de Jonas (copie complète sur la branche archive/modules-masques-v0705, données gardées).
 

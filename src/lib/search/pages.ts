@@ -70,10 +70,10 @@ export function searchPages(
   };
   for (const c of categories)
     for (const e of c.entries) {
+      const under = e.label === c.label ? c.label : `${c.label} › ${e.label}`;
       consider(e.href, e.label, c.label);
-      for (const ch of e.children ?? []) consider(ch.href, ch.label, `${c.label} › ${e.label}`);
-      for (const sub of MODULE_PAGES[e.href] ?? [])
-        if (can(sub.permission)) consider(sub.href, sub.label, `${c.label} › ${e.label}`);
+      for (const ch of e.children ?? []) consider(ch.href, ch.label, under);
+      for (const sub of MODULE_PAGES[e.href] ?? []) if (can(sub.permission)) consider(sub.href, sub.label, under);
     }
   return items.length ? { key: "pages", label: "Pages", items: items.slice(0, limit) } : null;
 }

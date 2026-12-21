@@ -7,10 +7,8 @@ import { viewOf } from "@/lib/modules/packs";
 import { isCentralPurchasing } from "@/lib/purchasing/central";
 import { openSearchGroups } from "@/lib/search/visible";
 import { searchPages } from "@/lib/search/pages";
+import { menuCategories } from "../menu-categories";
 import { hasPermission } from "@/lib/auth/permissions";
-import { navigationFor } from "@/lib/shell/navigation";
-import { categoriesFor } from "@/lib/shell/categories";
-import { MODULES, isModuleStarted } from "@/lib/modules/registry";
 import { Card, CardTitle, EmptyState, PageHeader } from "@/components/ui/primitives";
 
 export const metadata: Metadata = { title: "Recherche" };
@@ -28,34 +26,8 @@ export default async function SearchPage({
   const q = found.q;
   // Audit 100/100 C-12 : les pages du menu de ce compte d'abord (même calcul que le menu : aucune page refusée).
   const central = isCentralPurchasing(s.user);
-  const nav = navigationFor(s.ctx, {
-    hasEmployee: false,
-    preset: null,
-    view: viewOf(s.org),
-    centralPurchasing: central,
-  });
-  const console_ = s.org.isTest && s.user.platformAdmin;
-  const pages = searchPages(
-    categoriesFor(
-      nav.personal,
-      nav.modules,
-      (slug) => {
-        const m = MODULES.find((x) => x.slug === slug);
-        return !m || isModuleStarted(m);
-      },
-      {
-        centralPurchasing: central,
-        platformConsole: console_,
-        purchasingManage: hasPermission(s.ctx, "purchases.manage"),
-        reglages: {
-          members: hasPermission(s.ctx, "members.manage"),
-          journal: hasPermission(s.ctx, "audit.view"),
-          console: console_,
-        },
-      },
-    ),
-    found.q,
-    (permission) => hasPermission(s.ctx, permission as Parameters<typeof hasPermission>[1]),
+  const pages = searchPages(menuCategories(s), found.q, (permission) =>
+    hasPermission(s.ctx, permission as Parameters<typeof hasPermission>[1]),
   );
   const groups = openSearchGroups(pages ? [pages, ...found.groups] : found.groups, viewOf(s.org), central);
   const total = groups.reduce((a, g) => a + g.items.length, 0);
