@@ -234,7 +234,7 @@ export function CleaningForm({ establishmentId, zones }: { establishmentId: stri
         aria-label="Commentaire"
         className="h-12 w-full rounded-xl border border-border px-3 text-sm text-fg"
       />
-      {/* AP2-06 (v0.736) : message sur fond plein, le texte des cartes ne passe plus au travers. */}
+      {/* AP2-06 (v0.737) : message sur fond plein, le texte des cartes ne passe plus au travers. */}
       <div className="sticky bottom-[calc(var(--tabbar-h)+0.5rem)] z-10 space-y-2 lg:bottom-4">
         <div aria-live="polite" className="rounded-tile bg-surface empty:hidden">
           {offlineMsg ? (

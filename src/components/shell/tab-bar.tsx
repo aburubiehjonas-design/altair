@@ -107,7 +107,7 @@ const PURCHASING_PREFIXES = ["/achats", "/fournisseurs", "/stocks", "/menus"];
 export type PurchasingTabsOptions = { inventory: boolean; recipes?: boolean; tablet?: boolean };
 export function purchasingTabs(path: string, opts: PurchasingTabsOptions | null): string[] | null {
   if (!opts || !PURCHASING_PREFIXES.some((p) => path === p || path.startsWith(`${p}/`))) return null;
-  // AP2-16 (audit applis v0.705, v0.736) : sur téléphone, cinq cases au plus avec « Plus » (six étaient trop serrées) ;
+  // AP2-16 (audit applis v0.705, v0.737) : sur téléphone, cinq cases au plus avec « Plus » (six étaient trop serrées) ;
   // les fiches techniques passent alors dans « Plus » (menu Achats). La tablette appairée, sans menu, les garde en bas.
   const recipes = opts.recipes && (opts.tablet || !opts.inventory);
   return [

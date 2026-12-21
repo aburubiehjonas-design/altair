@@ -114,7 +114,7 @@ export default async function MyDocuments() {
     mySignatures(s.ctx),
     myProfile(s.ctx),
     myEstablishmentPostings(s.ctx),
-    // AP2-08 (v0.736) : raison en clair si l'attestation ne peut pas encore être générée (bouton grisé).
+    // AP2-08 (v0.737) : raison en clair si l'attestation ne peut pas encore être générée (bouton grisé).
     ownAttestationBlocker(s.ctx).catch(logged("mes-documents", null)),
   ]);
   // v0.276 (Mon espace) : documents à signer et attestations à générer, repris de l'Espace salarié.

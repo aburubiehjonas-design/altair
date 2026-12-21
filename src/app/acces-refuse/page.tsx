@@ -29,7 +29,7 @@ export default async function Forbidden({ searchParams }: { searchParams: Promis
   const ua = (await headers()).get("user-agent");
   const storeApp = storeAppFromUserAgent(ua);
   const ownPlanning = !!s?.ctx && !s.tablet && hasPermission(s.ctx, "self.view");
-  // AP2-09 (v0.736) : dans une application des stores qui ne fait pas partie de l'accès du compte, on dit laquelle est la
+  // AP2-09 (v0.737) : dans une application des stores qui ne fait pas partie de l'accès du compte, on dit laquelle est la
   // sienne (avec son lien) au lieu du nom d'un droit.
   if (storeApp && s?.ctx && !s.tablet) {
     const ctx = s.ctx;
