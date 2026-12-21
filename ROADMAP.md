@@ -1,5 +1,7 @@
 # Feuille de route
 
+**21/12/2026 (v0.737)** : Marketing 100/100, lot 2 : Référencement 4 fois plus court sur téléphone (fiche publique et annuaires repliés), réservations lisibles avec le numéro du client qui s'appelle d'un toucher.
+
 **21/12/2026 (v0.734)** : Marketing 100/100, lot 1 : menu Google en 5 entrées, un seul score SEO local, plus de pages remplies de « Donnée manquante » sans compte relié, lecture seule sans bouton inutile, libellés et pluriels justes.
 
 **21/12/2026 (v0.732)** : site vitrine 100/100 : captures refaites au design actuel, captures téléphone lisibles, contrastes et zones de toucher ; HTTP/2 attend l'accord de Jonas.
