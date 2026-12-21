@@ -19,7 +19,6 @@ import {
   setFamilyRule,
 } from "@/lib/services/finance/sales-settings";
 import { getSalesMetrics } from "@/lib/services/steering/reporting";
-import { exportCsv } from "@/lib/services/steering/reports";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
@@ -360,18 +359,6 @@ describe("getSalesMetrics de bout en bout (v2)", () => {
     expect(acc.byServer.rows).toEqual([]);
   });
 
-  it("export CSV : colonnes historiques inchangées, colonnes v2 en fin ; export des paiements", async () => {
-    const v = await exportCsv(A.ctx, "ventes", est, nov);
-    const header = v.body.replace(/^﻿/, "").split("\r\n")[0] ?? v.body.replace(/^﻿/, "").split("\n")[0]!;
-    expect(
-      header.startsWith(
-        "Date;Établissement;Ticket;Catégorie;HT;Taux TVA;TVA;TTC;Couverts;Paiement;Statut;Format;Ligne;Heure;Service;Produit",
-      ),
-    ).toBe(true);
-    expect(v.body).toContain("Verre de vin");
-    const p = await exportCsv(A.ctx, "ventes_paiements", est, nov);
-    expect(p.body).toContain("T-100;CB;30,00");
-  });
 });
 
 describe("Calculs en base (TEC-001) : mêmes chiffres que le calcul ligne à ligne", () => {

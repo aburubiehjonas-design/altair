@@ -2,6 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
+- [x] Audit base de données, code, vitesse et serveur (v0.773) : vitesse de la base dans Admin › Santé, journaux du serveur bornés, outils de charge réparés, code mort retiré. Reste : retrait des 17 tables des modules retirés (accord de Jonas, K-735).
 - [x] Audit applis v0.705, lot 3 code (v0.761) : AP2-03, 04, 05, 15. Reste : publier les 5 applis (go de Jonas), AP2-11, AP2-14, empreinte Google Play (K-733).
 - [x] Second nettoyage des modules retirés (v0.760) : moteur interne, tests et démo des modules retirés en v0.747 (K-734).
 - [x] Audit 100/100 HACCP/Finance, lot 4 (v0.757) : C-12 recherche (pages, factures, HACCP, lots), C-13 Mes modules, C-15 et C-16 vérifiés.

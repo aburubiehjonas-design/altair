@@ -23,7 +23,6 @@ import {
   reportCorrectiveAction,
   runHaccpAutomation,
 } from "@/lib/services/haccp/haccp-corrective";
-import { todayServicePlan } from "@/lib/services/haccp/haccp-service-plan";
 import { searchLot } from "@/lib/services/haccp/haccp-lot-search";
 import { recordTrace } from "@/lib/services/haccp/haccp-trace";
 import { openedProductsWatch, openedStatus } from "@/lib/services/haccp/haccp-opened";
@@ -334,47 +333,6 @@ describe("détection automatique (planificateur)", () => {
 });
 
 describe("nettoyage réparti d'après le planning", () => {
-  it("les postes dus vont aux personnes de cuisine présentes ; « mes postes » pour le compte relié", async () => {
-    const z2 = (await saveZone(A.ctx, null, { establishmentId: est2, name: "Plonge" })).id;
-    await saveCleaningTask(A.ctx, null, { zoneId: z2, name: "Bacs", frequency: "jour" });
-    await saveCleaningTask(A.ctx, null, { zoneId: z2, name: "Sols", frequency: "jour" });
-    const [emp] = await db.select().from(schema.employees).where(eq(schema.employees.establishmentId, est2));
-    await db.update(schema.employees).set({ userId: A.userId }).where(eq(schema.employees.id, emp!.id));
-    const other = (
-      await createEmployee(A.ctx, {
-        establishmentId: est2,
-        team: "Cuisine",
-        firstName: "Noé",
-        birthName: "Fictif",
-        contract: {
-          kind: "cdi",
-          startDate: "2026-01-01",
-          position: "Commis",
-          weeklyHours: "35",
-          hourlyRateGross: "13",
-        },
-      })
-    ).id;
-    await createShift(A.ctx, {
-      establishmentId: est2,
-      employeeId: emp!.id,
-      date: "2026-11-30",
-      startTime: "09:00",
-      endTime: "15:00",
-    });
-    await createShift(A.ctx, {
-      establishmentId: est2,
-      employeeId: other,
-      date: "2026-11-30",
-      startTime: "10:00",
-      endTime: "16:00",
-    });
-    const plan = await todayServicePlan(A.ctx, est2, T0);
-    expect(plan.people).toHaveLength(2);
-    expect(plan.cleaning).toHaveLength(2);
-    expect(new Set(plan.cleaning.map((c) => c.assignee?.employeeId)).size).toBe(2);
-    expect(plan.mine).toHaveLength(1);
-  });
 });
 
 describe("traçabilité reliée au stock", () => {
