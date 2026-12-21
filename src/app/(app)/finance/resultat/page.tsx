@@ -427,7 +427,7 @@ export default async function ResultPage({
       )}
       <Card className="mt-6">
         <CardTitle hint="Montants HT proratisés à la période sélectionnée.">Détail par catégorie</CardTitle>
-        <PhoneFold label="Voir le détail par catégorie">
+        <PhoneFold label="Voir le tableau des catégories">
           <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Tableau (défilement horizontal)">
             <table className={tableClass}>
               <thead>
