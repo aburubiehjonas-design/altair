@@ -1,3 +1,4 @@
+import { storeAppFromUserAgent } from "@/lib/pwa/store-apps";
 import type { Metadata, Viewport } from "next";
 import { cookies, headers } from "next/headers";
 import { Inter } from "next/font/google";
@@ -63,7 +64,9 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   const h = await headers();
   const nonce = h.get("x-nonce") ?? undefined;
   const locked = await zoomLocked();
-  const iosApp = /\bAltairApp\//.test(h.get("user-agent") ?? "") && /iPhone|iPad|iPod/.test(h.get("user-agent") ?? "");
+  const ua = h.get("user-agent") ?? "";
+  // Applis iPhone des stores seulement (le zoom, lui, reste réglé par le témoin de tablette appairée, WEB-06).
+  const iosApp = !!storeAppFromUserAgent(ua) && /iPhone|iPad|iPod/.test(ua);
   return (
     <html lang="fr" data-theme="light" suppressHydrationWarning>
       <head>
