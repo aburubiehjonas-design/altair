@@ -9,7 +9,7 @@ export const metadata: Metadata = {
   alternates: { canonical: "/cgu" },
 };
 
-/** CGU (v0.412, audit REG-003 ; v0.605 : éditeur seul interlocuteur, statut d'hébergeur, garantie du client, plafond) : alignées sur le service réel (aucune facturation aujourd'hui, compte actif tout de suite, export et suppression). v0.689 : plus de promesse de gratuité (demande du porteur du 20/12), § 4 Prix réécrit. */
+/** CGU (v0.412, audit REG-003 ; v0.605 : éditeur seul interlocuteur, statut d'hébergeur, garantie du client, plafond) : alignées sur le service réel (aucune facturation aujourd'hui, compte actif tout de suite, export et suppression). v0.689 : plus de promesse de gratuité (demande du porteur du 20/12), § 4 Prix réécrit. v0.730 : propriété renforcée, retours des membres, usages interdits, confidentialité, marque, manquements, accord complet, tribunal (art. 13 à 22), documents RH, RGPD, force majeure. */
 export default function CguPage() {
   return (
     <LegalPage title="Conditions générales d'utilisation d'ALTAIR">
@@ -81,6 +81,12 @@ export default function CguPage() {
             Les documents générés (contrats, registres, affiches, bons de commande…) sont des modèles : le client les
             vérifie avant de les signer, de les afficher ou de les envoyer.
           </li>
+          <li data-cgu-documents-rh>
+            En particulier, les contrats de travail, DPAE, registres et relevés HACCP, plannings, exports pour la paie
+            et documents de fin de contrat sont préparés à partir des saisies du client. Il en vérifie
+            l&apos;exactitude, et reste seul responsable de leur contenu, de leur signature, de leur envoi et de leurs
+            conséquences.
+          </li>
           <li>
             ALTAIR ne donne aucun conseil juridique, comptable, social, fiscal ou sanitaire. Les calculs automatiques et
             suggestions (y compris par intelligence artificielle) sont indicatifs et peuvent contenir des erreurs.
@@ -119,6 +125,11 @@ export default function CguPage() {
             exemple de la pointeuse).
           </li>
           <li>Ne pas tenter d&apos;accéder aux données d&apos;un autre restaurant ni de perturber le service.</li>
+          <li>Saisir des informations exactes et à jour : l&apos;éditeur ne vérifie pas les saisies.</li>
+          <li>
+            Répondre des actes de toutes les personnes qu&apos;il invite (salariés, gérants, comptable…) comme de ses
+            propres actes.
+          </li>
           <li>
             Garder ses propres copies des documents importants, grâce aux exports d&apos;ALTAIR : l&apos;éditeur ne
             répond pas de la perte de données.
@@ -150,7 +161,8 @@ export default function CguPage() {
         <p>
           ALTAIR est fourni tel quel. L&apos;éditeur fait de son mieux pour que le service fonctionne en continu, sans
           garantie de disponibilité ni d&apos;absence d&apos;erreur. La base est sauvegardée chaque jour et avant chaque
-          mise à jour.
+          mise à jour. Les sauvegardes servent à remettre le service en marche. Elles ne remplacent pas les exports du
+          client.
         </p>
       </section>
       <section>
@@ -165,6 +177,11 @@ export default function CguPage() {
             politique de confidentialité
           </a>
           , acceptés à l&apos;inscription. Le client reste responsable des données qu&apos;il y met.
+        </p>
+        <p data-cgu-rgpd>
+          Pour les données personnelles mises dans ALTAIR (salariés, clients du restaurant), le client est responsable
+          du traitement et {EDITOR.name} est son sous-traitant, au sens de l&apos;article 28 du RGPD. Le client informe
+          les personnes concernées et répond à leurs demandes, avec l&apos;aide des outils d&apos;ALTAIR.
         </p>
         {/* Assistance (audit admin AD-15, v0.528) : texte validé par le porteur avant la mise en ligne. */}
         <p data-cgu-assistance>
@@ -186,22 +203,89 @@ export default function CguPage() {
           Le client peut arrêter à tout moment, sans frais. Il télécharge ses données depuis ALTAIR (exports des
           registres, plannings, relevés…), puis demande la fermeture de son compte. Ses données sont alors supprimées
           dans les 30 jours, sauf celles que la loi impose de garder. L&apos;éditeur peut suspendre un compte utilisé
-          contre ces conditions, après avoir prévenu le client sauf urgence. Il peut modifier ou arrêter tout ou partie
-          du service à tout moment ; il s&apos;efforce alors de prévenir les membres pour qu&apos;ils exportent leurs
-          données.
+          contre ces conditions, après avoir prévenu le client sauf urgence. Il peut suspendre un compte sans préavis en
+          cas de contenu manifestement illicite, d&apos;atteinte à la sécurité ou de manquement aux articles 13 à 17, et
+          le fermer si le manquement continue. Il peut modifier ou arrêter tout ou partie du service à tout moment ; il
+          s&apos;efforce alors de prévenir les membres pour qu&apos;ils exportent leurs données.
         </p>
       </section>
-      <section>
+      <section data-cgu-propriete>
         <h2>13. Propriété</h2>
         <p>
-          L&apos;éditeur accorde au client un droit d&apos;utiliser ALTAIR, personnel, non exclusif et révocable, pour
-          ses établissements. Le logiciel, ses textes et son logo ne peuvent être copiés, revendus ni modifiés. Le
-          client reste propriétaire de ses contenus et autorise l&apos;éditeur à les héberger et à les afficher dans
-          ALTAIR, seulement pour faire fonctionner le service.
+          ALTAIR (le logiciel, son code, ses bases de données, ses textes, ses modèles de documents, son design, son nom
+          et son logo) appartient à la société {EDITOR.name} et reste sa propriété. Utiliser ALTAIR donne seulement au
+          client un droit d&apos;utilisation personnel, non exclusif, non transférable et révocable, pour ses propres
+          établissements et pendant la durée d&apos;utilisation. Aucun droit de propriété, aucune licence sur le code et
+          aucun droit sur la marque ne sont transmis au client. Cela vaut quels que soient la durée d&apos;utilisation,
+          les demandes faites ou les fonctions créées à partir de ses retours. Le client ne peut pas copier, modifier,
+          adapter, revendre, louer ou décompiler ALTAIR, ni en créer une version dérivée, sauf dans les cas où la loi
+          l&apos;autorise. Le client reste propriétaire de ses contenus. Il autorise l&apos;éditeur à les héberger et à
+          les afficher dans ALTAIR, seulement pour faire fonctionner le service.
+        </p>
+      </section>
+      <section data-cgu-retours>
+        <h2>14. Suggestions et retours</h2>
+        <p>
+          Les idées, suggestions, demandes de fonctions, remarques et signalements qu&apos;un membre envoie à
+          l&apos;éditeur, par n&apos;importe quel moyen (e-mail, téléphone, message, réunion, document), sont des
+          retours d&apos;utilisateur, donnés librement et sans contrepartie. L&apos;éditeur est libre de les utiliser ou
+          non, de les modifier et de les intégrer à ALTAIR pour tous les membres, sans obligation, sans rémunération et
+          sans citer leur auteur. Pour cela, le membre accorde à l&apos;éditeur, sans contrepartie, de façon
+          irrévocable, pour le monde entier et pour toute la durée des droits, le droit de reproduire, modifier,
+          adapter, intégrer et exploiter ses retours.
+        </p>
+        <p>
+          Un retour, même mis en œuvre, ne donne à son auteur aucun droit sur ALTAIR, sur les fonctions qui en découlent
+          ni sur la marque. Il ne crée aucune commande, aucun contrat de développement et aucune exclusivité. Tout cela
+          s&apos;applique même si le membre a par ailleurs un autre contrat avec l&apos;éditeur, ses dirigeants ou une
+          société liée, sauf écrit signé par l&apos;éditeur qui dise le contraire.
+        </p>
+      </section>
+      <section data-cgu-usages-interdits>
+        <h2>15. Usages interdits</h2>
+        <p>Sauf accord écrit de {EDITOR.name}, il est interdit :</p>
+        <ul>
+          <li>
+            d&apos;extraire, d&apos;aspirer, de copier en masse ou de réutiliser les données, bases, catalogues, modèles
+            et textes d&apos;ALTAIR (robots, scripts, captures en série). Seuls sont permis les exports prévus pour ses
+            propres données ;
+          </li>
+          <li>
+            de décompiler ALTAIR ou de chercher à reconstituer son code, son architecture ou ses calculs, sauf dans les
+            limites de l&apos;article L122-6-1 du Code de la propriété intellectuelle ;
+          </li>
+          <li>
+            d&apos;utiliser ALTAIR (écrans, textes, fonctions, code, y compris le dépôt de code public) pour concevoir,
+            entraîner, développer ou vendre un logiciel ou un service semblable ou concurrent, ou pour aider un tiers à
+            le faire ;
+          </li>
+          <li>
+            de donner accès à ALTAIR à une personne extérieure aux établissements du client, et de prêter, louer,
+            revendre ou partager son accès ;
+          </li>
+          <li>de contourner les sécurités ou les contrôles d&apos;accès, ou de tester la sécurité d&apos;ALTAIR.</li>
+        </ul>
+        <p>Ces interdictions valent pendant l&apos;utilisation et après.</p>
+      </section>
+      <section data-cgu-confidentialite>
+        <h2>16. Confidentialité</h2>
+        <p>
+          Ce qui n&apos;est pas public dans ALTAIR (écrans réservés aux membres, fonctions en préparation, documents,
+          échanges avec l&apos;équipe ALTAIR) est confidentiel. Le client ne le communique à aucun tiers et ne s&apos;en
+          sert que pour utiliser ALTAIR. Cette obligation dure pendant l&apos;utilisation et 5 ans après la fermeture du
+          compte. Elle ne vise ni ce qui est déjà public, ni les données du client.
+        </p>
+      </section>
+      <section data-cgu-marque>
+        <h2>17. Marque et nom</h2>
+        <p>
+          Le nom ALTAIR, son logo et son nom de domaine sont des signes de {EDITOR.name}. Sans accord écrit de{" "}
+          {EDITOR.name}, le client ne peut ni les utiliser, ni déposer ou utiliser une marque, un nom de société, un nom
+          de domaine ou un compte de réseau social identique ou proche.
         </p>
       </section>
       <section>
-        <h2>14. Indépendance</h2>
+        <h2>18. Indépendance</h2>
         <p>
           L&apos;utilisation d&apos;ALTAIR ne crée aucune association, mandat, partenariat ni lien de travail entre
           l&apos;éditeur et le client ou ses salariés. L&apos;éditeur n&apos;est jamais employeur, commerçant ni vendeur
@@ -209,7 +293,7 @@ export default function CguPage() {
         </p>
       </section>
       <section>
-        <h2>15. Responsabilité</h2>
+        <h2>19. Responsabilité</h2>
         <ul>
           <li>
             Tant que le service n&apos;est pas facturé, l&apos;éditeur n&apos;est responsable que des dommages directs
@@ -222,6 +306,11 @@ export default function CguPage() {
             les mesures de sécurité prises, ni des cas de force majeure.
           </li>
           <li>
+            Est un cas de force majeure, au sens de l&apos;article 1218 du Code civil, tout événement hors du contrôle
+            de l&apos;éditeur : panne de l&apos;hébergeur ou du réseau, cyberattaque, catastrophe, décision
+            administrative…
+          </li>
+          <li>
             Toute réclamation doit être adressée d&apos;abord par écrit à l&apos;éditeur, et toute action en justice
             engagée dans un délai d&apos;un an après le fait qui la cause.
           </li>
@@ -231,13 +320,38 @@ export default function CguPage() {
           </li>
         </ul>
       </section>
-      <section>
-        <h2>16. Modifications et droit applicable</h2>
+      <section data-cgu-manquements>
+        <h2>20. Manquements</h2>
+        <p>
+          En cas de manquement aux articles 13 à 17, {EDITOR.name} peut suspendre l&apos;accès tout de suite, puis
+          fermer le compte après avoir permis au client de s&apos;expliquer. {EDITOR.name} peut aussi demander des
+          dommages et intérêts et agir en contrefaçon (Code de la propriété intellectuelle, art. L335-2 et L335-3) ou en
+          concurrence déloyale. Le client rembourse les frais raisonnables engagés par {EDITOR.name} pour faire
+          constater et arrêter le manquement.
+        </p>
+      </section>
+      <section data-cgu-accord-complet>
+        <h2>21. Accord complet et preuve</h2>
+        <p>
+          Ces conditions, la politique de confidentialité et le contrat de sous-traitance forment tout l&apos;accord
+          entre {EDITOR.name} et le client sur ALTAIR. Aucun échange, demande, réunion, message ni promesse orale ne les
+          modifie. Aucun ne crée non plus d&apos;engagement de développement, de cession de droits ou
+          d&apos;association, sauf écrit signé par le président de {EDITOR.name} qui vise expressément ces conditions.
+          Les journaux d&apos;ALTAIR (connexions, actions, acceptation des conditions) font preuve, sauf preuve
+          contraire. Le client ne peut pas transférer son compte ni ces conditions à un tiers sans accord écrit de{" "}
+          {EDITOR.name}.
+        </p>
+      </section>
+      <section data-cgu-tribunal>
+        <h2>22. Modifications, droit applicable et tribunal</h2>
         <p>
           Une modification importante de ces conditions est annoncée dans ALTAIR au moins 30 jours avant. Le droit
-          français s&apos;applique. En cas de litige, les parties cherchent d&apos;abord un accord amiable ; à défaut,
-          les tribunaux du ressort du siège de l&apos;éditeur sont compétents. Si une clause est jugée non valable, les
-          autres restent applicables. Ne pas faire valoir une clause un jour ne vaut pas renonciation à celle-ci.
+          français s&apos;applique. En cas de litige, les parties cherchent d&apos;abord un accord amiable. À défaut, le
+          litige entre commerçants est porté devant le tribunal de commerce de Bobigny, y compris en référé et s&apos;il
+          y a plusieurs défendeurs, sauf pour les litiges que la loi réserve à un autre tribunal (par exemple la
+          propriété intellectuelle, réservée au tribunal judiciaire de Paris). Les articles 13 à 17 et 19 à 21 restent
+          applicables après la fermeture du compte. Si une clause est jugée non valable, les autres restent applicables.
+          Ne pas faire valoir une clause un jour ne vaut pas renonciation à celle-ci.
         </p>
       </section>
     </LegalPage>

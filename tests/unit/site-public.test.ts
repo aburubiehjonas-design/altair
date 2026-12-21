@@ -301,3 +301,26 @@ describe("site public : mentions légales complètes (audit SV-09)", () => {
     expect(readFileSync("src/app/mentions-legales/page.tsx", "utf8")).toContain("e.vatNumber");
   });
 });
+
+describe("CGU v0.730 : propriété et retours des membres", () => {
+  it("garde les articles de protection, numérotés de 1 à 22 dans l'ordre", () => {
+    const cgu = readFileSync("src/app/cgu/page.tsx", "utf8");
+    const nums = [...cgu.matchAll(/<h2>(\d+)\. /g)].map((m) => Number(m[1]));
+    expect(nums).toEqual(Array.from({ length: 22 }, (_, i) => i + 1));
+    for (const marker of [
+      "data-cgu-propriete",
+      "data-cgu-retours",
+      "data-cgu-usages-interdits",
+      "data-cgu-confidentialite",
+      "data-cgu-marque",
+      "data-cgu-manquements",
+      "data-cgu-accord-complet",
+      "data-cgu-tribunal",
+      "data-cgu-rgpd",
+      "data-cgu-documents-rh",
+    ])
+      expect(cgu).toContain(marker);
+    expect(cgu).toContain("ne donne à son auteur aucun droit sur ALTAIR");
+    expect(readFileSync("src/app/assistance/page.tsx", "utf8")).toContain("article 14 des CGU");
+  });
+});
