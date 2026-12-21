@@ -385,7 +385,7 @@ Comparaison Onrush (v0.171, 01/12/2026) : coût des formules entrée-plat-desser
 8. Budgets mensuels et comparaison N-1 dans le moteur financier ; remises/annulations/avoirs. Charges fixes récurrentes proratisées faites (parcours de mise en route, 29/11/2026).
 9. Réservations des plateformes (v0.128) : connecteur TheFork, OpenTable, Réserver avec Google prêt ; obtenir l'accès partenaire TheFork en priorité, puis écrire l'adaptateur réel (K-214).
 
-## Faire connaître ALTAIR (v0.759, 21/12)
+## Faire connaître ALTAIR (v0.763, 21/12)
 Demande de Jonas : que toute la France connaisse ALTAIR (restauration rapide, brasseries, restaurants, hygiène, fournisseurs). Fait : 9 conseils pratiques sourcés (site), onglet Admin « Faire connaître ALTAIR » (Google, réseaux, Google Ads prêt à importer), comptes d'ALTAIR en pied de page et `sameAs`. Suite : comptes réseaux créés par Jonas, une nouvelle série de conseils par mois, liens depuis des sites reconnus, Google Ads le jour où Jonas décide de payer (K-760).
 
 ## Audit Finance du 18/12 (v0.599 à v0.601)
