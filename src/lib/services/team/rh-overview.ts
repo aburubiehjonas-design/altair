@@ -9,7 +9,7 @@ import { assertPermission, canReadPayroll, hasPermission, type AccessContext } f
 import { getWeek } from "@/lib/services/team/planning";
 import { payrollMonth } from "@/lib/services/team/payroll";
 import { workPermitPending } from "@/lib/team/work-permits";
-import { allFor } from "@/lib/db/concurrency";
+import { allFor, isTransaction } from "@/lib/db/concurrency";
 import { isActiveOn } from "@/lib/team/hr";
 import { addDays, mondayOf, workedMinutes } from "@/lib/team/planning";
 import { computeCp, sickReturnOf, type LeaveUnit } from "@/lib/team/leave";
@@ -104,6 +104,11 @@ export async function rhWatch(
   assertPermission(ctx, "team.view");
   await requireEstablishment(ctx, establishmentId, dbx);
   const sensitive = hasPermission(ctx, "team.sensitive");
+  // Audit vitesse du 21/12 : alertes du planning et heures du mois lues en même temps que le reste (indépendantes),
+  // au lieu d'attendre la fin de tout le calcul ; l'erreur éventuelle remonte au même endroit qu'avant (await plus bas).
+  // Dans une transaction (une seule connexion), tout reste lu à la suite, comme allFor.
+  const early = isTransaction(dbx) ? null : planningAndHoursItems(ctx, establishmentId, today, dbx);
+  early?.catch(() => undefined);
   const { emps, ids, contracts } = await baseData(ctx, establishmentId, dbx);
   const monthStart = `${today.slice(0, 7)}-01`,
     monthEnd = monthEndOf(today.slice(0, 7)),
@@ -275,7 +280,7 @@ export async function rhWatch(
   const items = watchItems(list, today, { sensitive, yearEndBank: bankOn && hourBankYearEndAlert(today) });
   // Audit RH du 21/12 (RH-08) : « À faire » disait « Rien à surveiller » pendant que le planning avait des alertes légales
   // et que la fin de mois montrait des heures non confirmées. Elles sont reprises ici ; rien n'est bloqué.
-  items.push(...(await planningAndHoursItems(ctx, establishmentId, today, dbx)));
+  items.push(...(await (early ?? planningAndHoursItems(ctx, establishmentId, today, dbx))));
   sortWatchItems(items);
   return {
     items,
@@ -298,7 +303,11 @@ async function planningAndHoursItems(
 ): Promise<WatchItem[]> {
   const out: WatchItem[] = [];
   const e = `?e=${establishmentId}`;
-  const week = await getWeek(ctx, establishmentId, today, dbx);
+  // Semaine et mois lus ensemble (la fiche de paie du mois n'est lue que si l'on peut la voir, comme avant).
+  const [week, p] = await allFor(dbx, [
+    () => getWeek(ctx, establishmentId, today, dbx),
+    () => (canReadPayroll(ctx) ? payrollMonth(ctx, establishmentId, today.slice(0, 7), dbx) : Promise.resolve(null)),
+  ] as const);
   const danger = week.alerts.filter((a) => a.level === "danger").length;
   if (week.alerts.length)
     out.push({
@@ -309,8 +318,7 @@ async function planningAndHoursItems(
       href: `/planning${e}&semaine=${mondayOf(today)}`,
       action: "Planning",
     });
-  if (!canReadPayroll(ctx)) return out;
-  const p = await payrollMonth(ctx, establishmentId, today.slice(0, 7), dbx);
+  if (!p) return out;
   const unconfirmed = p.rows.filter((r) => r.days.plannedPast > 0);
   const days = unconfirmed.reduce((t, r) => t + r.days.plannedPast, 0);
   if (days)

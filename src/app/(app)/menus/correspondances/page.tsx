@@ -216,7 +216,9 @@ export default async function MappingsPage({
           />
         </div>
         <SubmitOnChange />
-        <button className={buttonClass("secondary", "sm") + " h-9"}>Afficher</button>
+        <button data-soc-fallback className={buttonClass("secondary", "sm") + " h-9"}>
+          Afficher
+        </button>
       </form>
 
       <div className="mb-6 grid gap-4 sm:grid-cols-3">

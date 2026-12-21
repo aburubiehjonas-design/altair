@@ -93,7 +93,9 @@ export default async function SettingsPage({
             </Select>
           </div>
           <SubmitOnChange />
-          <button className={buttonClass("secondary", "sm") + " h-10"}>Afficher</button>
+          <button data-soc-fallback className={buttonClass("secondary", "sm") + " h-10"}>
+            Afficher
+          </button>
         </form>
         <CardTitle hint="Laissez vide pour ne pas suivre de seuil.">
           {shown.length} produit{shown.length > 1 ? "s" : ""}

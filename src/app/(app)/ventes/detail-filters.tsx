@@ -158,7 +158,7 @@ export function DetailFilterForm({
       {children}
       {extra && Object.entries(extra).map(([k, v]) => <input key={k} type="hidden" name={k} value={v} />)}
       <SubmitOnChange />
-      <button type="submit" className={buttonClass("secondary", "sm") + " h-10 max-sm:col-span-2"}>
+      <button data-soc-fallback type="submit" className={buttonClass("secondary", "sm") + " h-10 max-sm:col-span-2"}>
         Appliquer
       </button>
     </form>
