@@ -290,7 +290,8 @@ async function buildVariables(ctx: AccessContext, establishmentId: string, month
   const entriesWithoutDpae: { id: string; name: string }[] = [],
     exits: { id: string; name: string; date: string }[] = [];
   const withoutContract: { id: string; name: string }[] = [],
-    withoutHours: { id: string; name: string }[] = [];
+    withoutHours: { id: string; name: string }[] = [],
+    idle: { id: string; name: string }[] = [];
   for (const id of ids) {
     const emp = staff.find((e) => e.id === id);
     const r = payroll.get(id);
@@ -303,8 +304,12 @@ async function buildVariables(ctx: AccessContext, establishmentId: string, month
     const myPass = passText.get(id);
     const hasMoney = Boolean(d?.acompte || d?.saisie || myBonuses.length || myPass?.text);
     const current = own.filter((c) => c.startDate <= last && (!c.endDate || c.endDate >= first)).at(-1) ?? null;
-    // Un salarié apparaît s'il a des heures ou absences, un mouvement, ou un montant à verser ce mois-ci.
-    if (!r && !mv.entry && !mv.exit && !mv.amendments.length && !hasMoney) continue;
+    // Un salarié apparaît s'il a des heures ou absences, un mouvement, un montant à verser, ou un contrat en cours dans le
+    // mois (audit RH 21/12, RH-04 : un salarié sous contrat sans aucune heure ni absence est payé quand même ; il garde sa
+    // ligne et il est signalé, au lieu de disparaître du fichier).
+    const underContract = Boolean(current && current.kind !== "dirigeant");
+    if (!r && !mv.entry && !mv.exit && !mv.amendments.length && !hasMoney && !underContract) continue;
+    if (!r && underContract && emp && !emp.archivedAt) idle.push({ id, name: fullName(emp) });
     const name = r?.employee.name ?? (emp ? fullName(emp) : "Salarié");
     const team = r?.employee.team ?? emp?.team ?? "";
     const absences = r
@@ -328,7 +333,16 @@ async function buildVariables(ctx: AccessContext, establishmentId: string, month
         ? `${contractKindLabel(current.kind)}${current.weeklyHours ? ` ${current.weeklyHours.replace(/\.00$/, "").replace(".", ",")} h` : ""}`
         : "",
       mouvement,
-      heures: r ? hh(r.workedMin) : "",
+      // RH-05 : en cours de mois, la part encore à venir (planning) est dite à côté du total.
+      heures: r
+        ? r.upcomingMin > 0 && r.upcomingMin < r.workedMin
+          ? `${hh(r.workedMin)} (dont ${hh(r.upcomingMin)} à venir)`
+          : r.upcomingMin > 0
+            ? `${hh(r.workedMin)} (à venir)`
+            : hh(r.workedMin)
+        : underContract
+          ? "0"
+          : "",
       comp10: r ? hh(r.split.comp10) : "",
       comp25: r ? hh(r.split.comp25) : "",
       // RHP-01 (v0.596) : colonnes Sup. = au-delà de la durée du contrat ; la part prévue au contrat (déjà dans le salaire
@@ -338,6 +352,9 @@ async function buildVariables(ctx: AccessContext, establishmentId: string, month
       sup20: r ? hh(r.split.ot20 - r.contractOt.ot20) : "",
       sup50: r ? hh(r.split.ot50 - r.contractOt.ot50) : "",
       repos: r?.restMin ? hh(r.restMin) : "",
+      // RH-02 : heures de 22 h à 7 h et jours fériés travaillés (compensation HCR, 1er mai payé double) pour le cabinet.
+      nuit: r?.nightMin ? hh(r.nightMin) : "",
+      feries: r?.holidays.length ? r.holidays.map((x) => `${fr(x.date)} ${x.label} ${hh(x.minutes)}`).join(" · ") : "",
       repas: r?.meals ? String(r.meals) : "",
       absences,
       injustifiees: r?.noShows ? String(r.noShows) : "",
@@ -387,7 +404,8 @@ async function buildVariables(ctx: AccessContext, establishmentId: string, month
     extrasDays,
     overtimeYear,
     establishmentId,
-    plannedOnly: p.rows.map((r) => ({ name: r.employee.name, days: r.days.planned })),
+    plannedOnly: p.rows.map((r) => ({ name: r.employee.name, days: r.days.plannedPast })),
+    idle,
     pendingClock: p.rows.reduce((t, r) => t + r.pendingClock, 0),
     incompleteClock: p.rows.map((r) => ({ name: r.employee.name, days: r.incompleteDays })),
     noShows: p.rows.map((r) => ({ name: r.employee.name, count: r.noShows })),
