@@ -343,6 +343,13 @@ describe("site public : vitesse et finitions (audit SV, v0.586)", () => {
     expect(SITE_TEXT).not.toContain("Chiffre d'affaires consolidé");
     expect(FAQ.find((f) => f.q.startsWith("Quels modules"))!.a).toContain("fiches techniques), Marketing");
   });
+
+  it("site 100/100 (tour 3) : les 6 onglets de modules de l'accueil restent tous visibles sur tablette", () => {
+    // À 820 px, une seule ligne défilante cachait « Multi-établissements » : on passe à la ligne jusqu'à 1024 px.
+    const ex = readFileSync("src/components/site/explorers.tsx", "utf8");
+    expect(ex).toContain("lg:flex-nowrap lg:overflow-x-auto");
+    expect(ex).not.toContain("sm:flex-nowrap");
+  });
 });
 
 describe("site public : mentions légales complètes (audit SV-09)", () => {
