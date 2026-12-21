@@ -36,7 +36,7 @@ export function AuthShell({
         className={`mx-auto flex w-full flex-1 flex-col justify-center py-10 ${wide ? "max-w-md" : "max-w-[22rem]"}`}
       >
         <Link href="/decouvrir" aria-label="ALTAIR, accueil du site" className="mx-auto w-fit rounded-xl">
-          {/* Audit design D-19 (v0.737) : logo complet (aigle et nom), plus lisible que l'aigle seul. */}
+          {/* Audit design D-19 (v0.738) : logo complet (aigle et nom), plus lisible que l'aigle seul. */}
           <AltairWordmark className="scale-125" />
         </Link>
         <h1 className="mt-6 text-center text-2xl font-semibold tracking-[-0.02em] text-fg">{heading}</h1>

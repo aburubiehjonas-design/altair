@@ -61,7 +61,7 @@ export function RecentPagesStrip() {
 }
 
 /**
- * Audit design D-01 (v0.735) : sur ordinateur, hors module (accueil, notifications…), les onglets du haut listent déjà les
+ * Audit design D-01 (v0.736) : sur ordinateur, hors module (accueil, notifications…), les onglets du haut listent déjà les
  * modules ; la colonne de gauche montre à la place « Vos pages » (les 6 dernières ouvertes). Tant qu'aucune page n'a été
  * ouverte sur l'appareil, `fallback` (la liste des modules) reste affiché : la colonne n'est jamais vide.
  */

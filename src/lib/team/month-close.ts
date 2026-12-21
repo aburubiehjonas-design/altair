@@ -20,6 +20,9 @@ export const VARIABLE_FIELDS = [
   { key: "sup50", label: "Sup. au-delà du contrat +50 %" },
   // RH-02 (v0.542) : réglage « heures sup converties en repos » : ces heures ne sont pas dans les colonnes Sup. payées.
   { key: "repos", label: "Sup. converties en repos" },
+  // Audit RH 21/12 (RH-02) : contreparties du travail de nuit et des jours fériés travaillés, décidées par le cabinet.
+  { key: "nuit", label: "Heures de nuit (22 h - 7 h)" },
+  { key: "feries", label: "Jours fériés travaillés" },
   { key: "repas", label: "Repas" },
   { key: "absences", label: "Absences" },
   { key: "injustifiees", label: "Absences injustifiées" },
@@ -112,6 +115,8 @@ export type CheckInput = {
   noShows: { name: string; count: number }[];
   withoutContract: { id: string; name: string }[];
   withoutHours: { id: string; name: string }[];
+  /** Sous contrat dans le mois, sans aucune heure ni absence (RH-04) : la ligne est gardée, à vérifier. */
+  idle?: { id: string; name: string }[];
   pendingAdvances: number;
   sickness: { name: string; days: number }[];
   entriesWithoutDpae: { id: string; name: string }[];
@@ -194,6 +199,15 @@ export function monthChecks(i: CheckInput): MonthCheck[] {
       detail: `${names(i.withoutHours)} : heures par semaine non renseignées, heures complémentaires et supplémentaires non calculées`,
       href: i.withoutHours.length === 1 ? `/equipe/${i.withoutHours[0]!.id}?onglet=contrats` : "/equipe",
       action: "Contrat",
+    });
+  if (i.idle?.length)
+    out.push({
+      key: "sans-activite",
+      severity: "orange",
+      title: "Sous contrat, sans heure ni absence",
+      detail: `${names(i.idle)} : rien au planning, aucun pointage ni absence ce mois-ci ; la ligne part quand même à la comptable`,
+      href: i.idle.length === 1 ? `/equipe/${i.idle[0]!.id}` : "/planning",
+      action: i.idle.length === 1 ? "Fiche" : "Planning",
     });
   if (i.pendingAdvances > 0)
     out.push({

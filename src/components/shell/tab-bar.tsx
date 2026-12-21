@@ -216,7 +216,7 @@ const LAST_MODULE_KEY = "altair:dernier-module";
 const MODULE_SHORT: Record<string, string> = { rh: "Planning", clients: "Salle", marketing: "Marketing" };
 export type ModuleBarTab = { href: string; label: string; iconName: string; code: string };
 /**
- * `last` (audit design D-14, v0.735) : module ouvert en dernier. Sur une page hors module (Réglages, Notifications, Accueil),
+ * `last` (audit design D-14, v0.736) : module ouvert en dernier. Sur une page hors module (Réglages, Notifications, Accueil),
  * la dernière case garde ce module au lieu de revenir au module par défaut : la barre ne change plus sous le doigt.
  */
 export function moduleBar(

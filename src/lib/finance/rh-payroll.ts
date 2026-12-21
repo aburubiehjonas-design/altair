@@ -113,6 +113,8 @@ export interface YearSide {
   salesHt: string | null;
   ratioActual: string | null;
   booked: string | null;
+  /** RH-03 : CA et minutes des seuls jours complets (ventes + heures réelles, rien de non confirmé). */
+  productivityBase?: { salesHt: string | null; minutes: number };
 }
 
 const pctOf = (num: D, den: D) => num.div(den).times(100).toDecimalPlaces(2, D.ROUND_HALF_UP).toFixed(2);
@@ -122,6 +124,12 @@ export function productivity(salesHt: string | null, minutes: number): string | 
   if (salesHt === null || minutes <= 0) return null;
   return new D(salesHt).div(new D(minutes).div(60)).toDecimalPlaces(2, D.ROUND_HALF_UP).toFixed(2);
 }
+
+/** Productivité d'une période : sur les jours complets si on les connaît (RH-03), sinon CA ÷ heures réelles. */
+const productivityOf = (y: YearSide) =>
+  y.productivityBase
+    ? productivity(y.productivityBase.salesHt, y.productivityBase.minutes)
+    : productivity(y.salesHt, y.actualMinutes);
 
 /** Tableau N / N-1 du patron : coût chargé, brut, paie déclarée, heures, CA, ratio, productivité. */
 export function compareYears(n: YearSide, n1: YearSide): YearCompareRow[] {
@@ -153,14 +161,7 @@ export function compareYears(n: YearSide, n1: YearSide): YearCompareRow[] {
     row("hours", "Heures réelles", "minutes", minutes(n.actualMinutes), minutes(n1.actualMinutes), true),
     row("sales", "Chiffre d'affaires HT", "EUR", n.salesHt, n1.salesHt, false),
     row("ratio", "Masse salariale / CA", "percent", n.ratioActual, n1.ratioActual, true),
-    row(
-      "productivity",
-      "Productivité (CA HT par heure)",
-      "EUR_per_hour",
-      productivity(n.salesHt, n.actualMinutes),
-      productivity(n1.salesHt, n1.actualMinutes),
-      false,
-    ),
+    row("productivity", "Productivité (CA HT par heure)", "EUR_per_hour", productivityOf(n), productivityOf(n1), false),
   ];
 }
 
