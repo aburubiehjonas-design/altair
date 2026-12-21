@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import { APPS, COMING_SOON, FAQ, MODULES, ROLES, SECURITY, moduleBySlug } from "@/lib/site/catalog";
 import { ALL_SITE_PATHS } from "@/lib/site/nav";
 import { formatEuros } from "@/lib/site/format";
+import { PHONE_TWINS, phoneVariant } from "@/lib/site/shots";
 import { PACKS } from "@/lib/modules/packs";
 
 const walk = (dir: string): string[] =>
@@ -230,7 +231,7 @@ describe("site public : promesses vérifiées (audit SV, v0.585)", () => {
   it("v0.689 : aucune promesse de gratuité ni aucun prix annoncé (demande du porteur du 20/12)", () => {
     // Ni « gratuit », ni « jamais payant », ni « 0 € » : ALTAIR pourra un jour devenir payant ; rien n'est facturé pour autant.
     const PROMISE =
-      /gratuit|jamais payant|(?<!\d)(?<!\d )0(?:&nbsp;|\u00a0| )€|sans abonnement|sans rien payer|à vie\b/i;
+      /gratuit|jamais payant|payée? chaque mois|sans limite ni supplément|(?<!\d)(?<!\d )0(?:&nbsp;|\u00a0| )€|sans abonnement|sans rien payer|à vie\b/i;
     const files = [
       ...SITE_FILES.filter((f) => /\.(tsx?|md)$/.test(f)),
       "src/app/llms.txt/route.ts",
@@ -289,6 +290,27 @@ describe("site public : vitesse et finitions (audit SV, v0.586)", () => {
       expect(description.length, description).toBeLessThanOrEqual(160);
     }
   });
+
+  it("site 100/100 : l'accueil et chaque page fixe du site tiennent aussi dans un résultat Google", () => {
+    const pages = [
+      "src/app/decouvrir/page.tsx",
+      ...readdirSync("src/app/decouvrir").map((d) => join("src/app/decouvrir", d, "page.tsx")),
+    ];
+    let n = 0;
+    for (const f of pages.filter((x) => existsSync(x))) {
+      const src = readFileSync(f, "utf8");
+      const meta = /export const metadata[^=]*= \{([\s\S]*?)\n\};/.exec(src)?.[1];
+      if (!meta) continue;
+      const abs = /title: \{ absolute: "([^"]+)" \}/.exec(meta)?.[1];
+      const title = abs ?? `${/title:\s*"([^"]+)"/.exec(meta)?.[1]} · ALTAIR`;
+      const description = /description:\s*"([^"]+)"/.exec(meta)?.[1] ?? "";
+      expect(title.length, `${f} : ${title}`).toBeLessThanOrEqual(65);
+      expect(description.length, `${f} : ${description}`).toBeGreaterThan(80);
+      expect(description.length, `${f} : ${description}`).toBeLessThanOrEqual(160);
+      n++;
+    }
+    expect(n).toBeGreaterThanOrEqual(8);
+  });
 });
 
 describe("site public : mentions légales complètes (audit SV-09)", () => {
@@ -299,5 +321,41 @@ describe("site public : mentions légales complètes (audit SV-09)", () => {
     // Contact : la boîte d'ALTAIR choisie par Jonas le 20/12 (v0.689), jamais sa boîte personnelle.
     expect(EDITOR.email).toBe("aburubiehaltair@gmail.com");
     expect(readFileSync("src/app/mentions-legales/page.tsx", "utf8")).toContain("e.vatNumber");
+  });
+});
+
+describe("CGU v0.742 : propriété et retours des membres", () => {
+  it("garde les articles de protection, numérotés de 1 à 22 dans l'ordre", () => {
+    const cgu = readFileSync("src/app/cgu/page.tsx", "utf8");
+    const nums = [...cgu.matchAll(/<h2>(\d+)\. /g)].map((m) => Number(m[1]));
+    expect(nums).toEqual(Array.from({ length: 22 }, (_, i) => i + 1));
+    for (const marker of [
+      "data-cgu-propriete",
+      "data-cgu-retours",
+      "data-cgu-usages-interdits",
+      "data-cgu-confidentialite",
+      "data-cgu-marque",
+      "data-cgu-manquements",
+      "data-cgu-accord-complet",
+      "data-cgu-tribunal",
+      "data-cgu-rgpd",
+      "data-cgu-documents-rh",
+    ])
+      expect(cgu).toContain(marker);
+    expect(cgu).toContain("ne donne à son auteur aucun droit sur ALTAIR");
+    expect(readFileSync("src/app/assistance/page.tsx", "utf8")).toContain("article 14 des CGU");
+  });
+});
+
+// Site 100/100 (21/12) : sur téléphone, une capture d'ordinateur réduite à 360 px est illisible ; sa jumelle téléphone la remplace.
+describe("site public : captures lisibles sur téléphone", () => {
+  it("chaque jumelle téléphone déclarée existe et seules les captures d'ordinateur en ont une", () => {
+    for (const n of PHONE_TWINS) {
+      expect(existsSync(join("public/site", `${n}-m.webp`)), n).toBe(true);
+      expect(existsSync(join("public/site", `${n}-d.webp`)), n).toBe(true);
+    }
+    expect(phoneVariant("/site/haccp_releves-d.webp")).toBe("/site/haccp_releves-m.webp");
+    expect(phoneVariant("/site/finance_benefice-d.webp")).toBeUndefined();
+    expect(phoneVariant("/site/haccp-m.webp")).toBeUndefined();
   });
 });

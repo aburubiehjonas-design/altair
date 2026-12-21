@@ -29,6 +29,7 @@ import { getMetaStatus } from "@/lib/services/marketing/social";
 import { publicOrigin } from "@/lib/http/public-origin";
 import { getGoogleAttributes, getGoogleFicheEdit } from "@/lib/services/marketing/google-fiche-edit";
 import { formatPhone } from "@/lib/contact";
+import { PhoneFold } from "@/components/ui/phone-fold";
 import { pluriel } from "@/lib/format/pluriel";
 
 export const metadata: Metadata = { title: "Référencement" };
@@ -160,7 +161,16 @@ export default async function SeoPage({
       )}
 
       <div className="mb-6 grid grid-cols-1 items-start gap-4 lg:grid-cols-[280px_1fr]">
-        <FigureCard figure={g.score} emphasis />
+        <div className="space-y-2">
+          <FigureCard figure={g.score} emphasis />
+          <p className="px-1 text-sm text-muted">
+            Compte pour 40 points de votre{" "}
+            <Link href={`/referencement/mots-cles?e=${est.id}`} className="text-accent hover:underline">
+              score SEO local
+            </Link>
+            .
+          </p>
+        </div>
         <Card data-seo-checks>
           <CardTitle hint={`${pluriel(g.checks.length - todo.length, "critère rempli")} sur ${g.checks.length}`}>
             À faire pour être mieux trouvé
@@ -204,370 +214,382 @@ export default async function SeoPage({
         </Card>
       </div>
 
-      <div className="grid grid-cols-1 gap-6">
-        <div className="min-w-0 space-y-6">
-          <Card id="fiche">
-            <CardTitle
-              hint={
-                gf
-                  ? "Reprise de votre fiche Google : ce que vous enregistrez ici change aussi sur Google"
-                  : "Nom et adresse : Administration › Établissements"
-              }
-            >
-              Fiche publique
-            </CardTitle>
-            {gg.linked && gg.error && (
-              <div className="mb-3">
-                <Alert tone="warning" title={`Fiche Google illisible pour le moment : ${gg.error}`} />
-              </div>
-            )}
-            {gf ? (
-              <div className="mb-3 text-sm" data-google-fiche>
-                <p>
-                  <b>{gf.title ?? i.name}</b> · {gf.address ?? "adresse non renseignée sur Google"}
-                </p>
-                {gf.categories.length > 0 && (
-                  <p className="mt-1 text-xs text-muted">Catégories Google : {gf.categories.join(", ")}</p>
-                )}
-                {gf.pendingEdits && (
-                  <p className="mt-1 text-xs text-warning">
-                    Google contrôle encore une modification : elle apparaîtra sur la fiche après son contrôle.
-                  </p>
-                )}
-              </div>
-            ) : (
-              <p className="mb-3 text-sm">
-                <b>{i.name}</b> ·{" "}
-                {[i.addressLine, [i.postalCode, i.city].filter(Boolean).join(" ")].filter(Boolean).join(", ") ||
-                  "adresse à compléter"}
-              </p>
-            )}
-            {!gf && (
-              <div className="mb-4 rounded-xl border border-border bg-surface-2/60 p-3 text-xs">
-                <p className="mb-1 font-medium">Horaires repris des services de réservation</p>
-                {i.hours.length ? (
-                  <ul className="grid grid-cols-1 gap-0.5 sm:grid-cols-2">
-                    {hoursText(i.hours).map((l) => (
-                      <li key={l} className="first-letter:uppercase">
-                        {l}
-                      </li>
-                    ))}
-                  </ul>
-                ) : (
-                  <p className="text-muted">Aucun service actif : créez vos services dans Réservations › Horaires.</p>
-                )}
-                <p className="mt-1 text-muted">
-                  Réservation en ligne : {i.bookingUrl ? "active, lien ajouté automatiquement" : "non active"}
-                </p>
-              </div>
-            )}
-            {manage && gf && (
-              <GoogleSections
-                fiche={gf}
-                establishmentId={est.id}
-                attributes={ga}
-                facebook={fbLinked ? { pageName: meta?.pageName ?? null } : null}
-              />
-            )}
-            {manage ? (
-              <ActionForm
-                action={saveSeoAction}
-                hidden={{ establishmentId: est.id, ...(gf ? { googleOwned: "1" } : {}) }}
-                submit={gf ? "Enregistrer dans ALTAIR (sans toucher Google)" : "Enregistrer la fiche"}
-                buttonClass={`${btn} w-full bg-accent text-white shadow-accent hover:bg-accent-strong sm:w-auto`}
+      <PhoneFold label="Fiche publique : description, liens, mots-clés">
+        <div className="grid grid-cols-1 gap-6">
+          <div className="min-w-0 space-y-6">
+            <Card id="fiche">
+              <CardTitle
+                hint={
+                  gf
+                    ? "Reprise de votre fiche Google : ce que vous enregistrez ici change aussi sur Google"
+                    : "Nom et adresse : Administration › Établissements"
+                }
               >
-                {!gf && (
-                  <div>
-                    <Label htmlFor="s-desc">Description</Label>
-                    <textarea
-                      id="s-desc"
-                      name="description"
-                      maxLength={DESCRIPTION_MAX}
-                      defaultValue={p?.description ?? g.suggestions.description ?? ""}
-                      className={`${area} min-h-32`}
-                    />
-                    {g.suggestions.description && (
-                      <p className="mt-1 text-xs text-warning">
-                        Description proposée par ALTAIR à partir de votre fiche : relisez-la et personnalisez-la avant
-                        d&apos;enregistrer.
-                      </p>
-                    )}
-                  </div>
-                )}
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                  <div>
-                    <Label htmlFor="s-cui">Cuisines (séparées par des virgules)</Label>
-                    <Input
-                      id="s-cui"
-                      name="cuisines"
-                      defaultValue={p?.cuisines.join(", ") ?? ""}
-                      placeholder="Ex. française, bistronomique"
-                    />
-                  </div>
-                  <div>
-                    <Label htmlFor="s-price">Gamme de prix</Label>
-                    <Select id="s-price" name="priceRange" defaultValue={p?.priceRange ?? ""}>
-                      <option value="">—</option>
-                      {PRICE_RANGES.map((r) => (
-                        <option key={r} value={r}>
-                          {r}
-                        </option>
-                      ))}
-                    </Select>
-                  </div>
-                  {!gf && (
-                    <div>
-                      <Label htmlFor="s-phone">Téléphone public</Label>
-                      <Input id="s-phone" name="phone" type="tel" defaultValue={formatPhone(p?.phone)} />
-                    </div>
-                  )}
-                  <div>
-                    <Label htmlFor="s-email">E-mail public</Label>
-                    <Input id="s-email" name="email" type="email" defaultValue={p?.email ?? ""} />
-                  </div>
-                  {!gf && (
-                    <div>
-                      <Label htmlFor="s-web">Site internet</Label>
-                      <Input
-                        id="s-web"
-                        name="website"
-                        type="url"
-                        defaultValue={p?.website ?? ""}
-                        placeholder="https://"
-                      />
-                    </div>
-                  )}
-                  <div>
-                    <Label htmlFor="s-menu">Lien de la carte</Label>
-                    <Input
-                      id="s-menu"
-                      name="menuUrl"
-                      type="url"
-                      defaultValue={p?.menuUrl ?? ""}
-                      placeholder="https://"
-                    />
-                  </div>
-                  {LINK_KEYS.map((l) => (
-                    <div key={l.code}>
-                      <Label htmlFor={`s-l-${l.code}`}>{l.label}</Label>
-                      <Input
-                        id={`s-l-${l.code}`}
-                        name={`link_${l.code}`}
-                        type="url"
-                        defaultValue={p?.links[l.code] ?? ""}
-                        placeholder="https://"
-                      />
-                    </div>
-                  ))}
+                Fiche publique
+              </CardTitle>
+              {gg.linked && gg.error && (
+                <div className="mb-3">
+                  <Alert tone="warning" title={`Fiche Google illisible pour le moment : ${gg.error}`} />
                 </div>
-                <div>
-                  <Label htmlFor="s-kw">Mots-clés visés</Label>
-                  <textarea
-                    id="s-kw"
-                    name="keywords"
-                    defaultValue={keywords.join(", ")}
-                    className={`${area} min-h-16`}
-                  />
-                  <p className="mt-1 text-xs text-muted">
-                    {p?.keywords.length
-                      ? `Suggestions : ${g.suggestions.keywords.slice(0, 6).join(", ") || "aucune nouvelle"}.`
-                      : "Proposés à partir de la ville et des cuisines : gardez ceux qui vous ressemblent."}{" "}
-                    Utilisez-les dans la description et vos publications, sans les répéter à l&apos;excès.
+              )}
+              {gf ? (
+                <div className="mb-3 text-sm" data-google-fiche>
+                  <p>
+                    <b>{gf.title ?? i.name}</b> · {gf.address ?? "adresse non renseignée sur Google"}
+                  </p>
+                  {gf.categories.length > 0 && (
+                    <p className="mt-1 text-xs text-muted">Catégories Google : {gf.categories.join(", ")}</p>
+                  )}
+                  {gf.pendingEdits && (
+                    <p className="mt-1 text-xs text-warning">
+                      Google contrôle encore une modification : elle apparaîtra sur la fiche après son contrôle.
+                    </p>
+                  )}
+                </div>
+              ) : (
+                <p className="mb-3 text-sm">
+                  <b>{i.name}</b> ·{" "}
+                  {[i.addressLine, [i.postalCode, i.city].filter(Boolean).join(" ")].filter(Boolean).join(", ") ||
+                    "adresse à compléter"}
+                </p>
+              )}
+              {!gf && (
+                <div className="mb-4 rounded-xl border border-border bg-surface-2/60 p-3 text-xs">
+                  <p className="mb-1 font-medium">Horaires repris des services de réservation</p>
+                  {i.hours.length ? (
+                    <ul className="grid grid-cols-1 gap-0.5 sm:grid-cols-2">
+                      {hoursText(i.hours).map((l) => (
+                        <li key={l} className="first-letter:uppercase">
+                          {l}
+                        </li>
+                      ))}
+                    </ul>
+                  ) : (
+                    <p className="text-muted">Aucun service actif : créez vos services dans Réservations › Horaires.</p>
+                  )}
+                  <p className="mt-1 text-muted">
+                    Réservation en ligne : {i.bookingUrl ? "active, lien ajouté automatiquement" : "non active"}
                   </p>
                 </div>
-              </ActionForm>
-            ) : (
-              <p className="whitespace-pre-line text-sm">{p?.description ?? "Description non renseignée."}</p>
-            )}
-          </Card>
-        </div>
-      </div>
-
-      <Card className="mt-6 min-w-0" data-directories id="sites">
-        <CardTitle
-          hint={`${g.directories.length} sites · ${pluriel(count("inscrit"), "inscrit")} · ${count("a_faire")} à faire · ${count("a_mettre_a_jour")} à mettre à jour`}
-        >
-          Où inscrire le restaurant
-        </CardTitle>
-        <p className="mb-3 text-xs text-muted">
-          État suivi automatiquement : un site est « détecté » dès qu&apos;un autre module le prouve (lien enregistré,
-          bouton Réserver, avis reçus, compte relié) et passe « à mettre à jour » dès que le nom, l&apos;adresse, le
-          téléphone ou le site changent. Les informations à coller sont reprises de votre fiche : rien à ressaisir.
-          Contenu vérifié le 01/12/2026.
-        </p>
-        <nav aria-label="Catégorie" className="mb-2 flex flex-wrap gap-2">
-          {[{ code: "", label: "Toutes" }, ...DIRECTORY_CATEGORIES].map((c) => (
-            <Link
-              key={c.code || "all"}
-              href={href({ cat: c.code, p: 1 })}
-              className={`inline-flex min-h-11 items-center rounded-full border px-3 py-1.5 text-sm lg:min-h-0 ${cat === c.code ? "border-accent bg-accent-soft font-medium text-accent" : "border-border bg-surface hover:border-border-strong"}`}
-            >
-              {c.label}
-            </Link>
-          ))}
-        </nav>
-        <nav aria-label="État" className="mb-4 flex flex-wrap gap-2">
-          {STATUS_FILTERS.map((f) => (
-            <Link
-              key={f.code || "all"}
-              href={href({ statut: f.code, p: 1 })}
-              className={`inline-flex min-h-11 items-center rounded-full border px-3 py-1 text-xs lg:min-h-0 ${statut === f.code ? "border-accent bg-accent-soft font-medium text-accent" : "border-border bg-surface hover:border-border-strong text-muted"}`}
-            >
-              {f.label}
-            </Link>
-          ))}
-        </nav>
-        {pg.items.length === 0 ? (
-          <p className="text-sm text-muted">Aucun site dans ce filtre.</p>
-        ) : (
-          <ul className="space-y-3">
-            {pg.items.map(({ def: d, row: l, detection, state, url }) => {
-              const st = STATE_LABELS[state],
-                cost = COSTS[d.cost];
-              return (
-                <li
-                  key={d.code}
-                  className="rounded-xl border border-border bg-surface-2/60 p-4"
-                  data-directory={d.code}
-                  data-state={state}
+              )}
+              {manage && gf && (
+                <GoogleSections
+                  fiche={gf}
+                  establishmentId={est.id}
+                  attributes={ga}
+                  facebook={fbLinked ? { pageName: meta?.pageName ?? null } : null}
+                />
+              )}
+              {manage ? (
+                <ActionForm
+                  action={saveSeoAction}
+                  hidden={{ establishmentId: est.id, ...(gf ? { googleOwned: "1" } : {}) }}
+                  submit={gf ? "Enregistrer dans ALTAIR (sans toucher Google)" : "Enregistrer la fiche"}
+                  buttonClass={`${btn} w-full bg-accent text-white shadow-accent hover:bg-accent-strong sm:w-auto`}
                 >
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <a
-                      href={url ?? d.url}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="flex min-h-11 items-center gap-1 text-sm font-medium hover:text-accent lg:min-h-0"
-                    >
-                      {d.label}
-                      <ExternalLink className="h-3.5 w-3.5" aria-hidden />
-                    </a>
-                    <span className="flex flex-wrap gap-1.5">
-                      <Badge tone={cost.tone} title={d.costNote}>
-                        {cost.label}
-                      </Badge>
-                      <Badge tone={st.tone}>{st.label}</Badge>
-                    </span>
-                  </div>
-                  <p className="mt-1 text-xs text-muted">{d.why}</p>
-                  {l && l.status !== "absent" && (
-                    <p className="mt-1 text-xs text-muted">
-                      Vérifié le {stamp(l.checkedAt)}
-                      {l.stale ? " · nom, adresse, téléphone ou site ont changé depuis" : ""}
-                    </p>
-                  )}
-                  {!l && detection && (
-                    <p className="mt-1 text-xs text-muted">Détecté automatiquement : {detection.evidence}.</p>
-                  )}
-                  <details className="mt-2 text-sm">
-                    <summary className="cursor-pointer text-accent">Comment s&apos;inscrire et infos à copier</summary>
-                    <p className="mt-2 text-xs">
-                      <b>Coût :</b> {d.costNote}
-                    </p>
-                    <ol className="mt-2 list-decimal space-y-1 pl-5 text-xs">
-                      {d.steps.map((x) => (
-                        <li key={x}>{x}</li>
-                      ))}
-                    </ol>
-                    <p className="mt-2 text-xs">
-                      <a href={d.url} target="_blank" rel="noopener noreferrer" className="text-accent hover:underline">
-                        Lien officiel : {d.url}
-                      </a>
-                    </p>
-                    <dl className="mt-2 space-y-1.5 rounded-xl border border-border bg-surface p-3 text-xs">
-                      {d.fields.map((f) => {
-                        const v = fieldValue(f, i);
-                        return (
-                          <div key={f} className="flex items-start justify-between gap-2">
-                            <div className="min-w-0">
-                              <dt className="font-medium">{FIELD_LABELS[f]}</dt>
-                              <dd className={`whitespace-pre-line break-words ${v ? "" : "text-warning"}`}>
-                                {v ?? "Donnée manquante"}
-                              </dd>
-                            </div>
-                            {v && <CopyButton text={v} />}
-                          </div>
-                        );
-                      })}
-                    </dl>
-                    <p className="mt-2 text-xs text-muted">Synchronisation : {d.api.note}</p>
-                  </details>
-                  {manage && (
-                    <div className="mt-2 flex flex-wrap gap-2">
-                      <ActionForm
-                        action={markListingAction}
-                        hidden={{ establishmentId: est.id, directory: d.code, status: "en_ligne", url: url ?? "" }}
-                        submit={state === "a_mettre_a_jour" ? "Corrigé" : "Inscrit et à jour"}
-                        buttonClass={`${btn} border border-border bg-surface shadow-xs hover:border-border-strong hover:bg-surface-2`}
+                  {!gf && (
+                    <div>
+                      <Label htmlFor="s-desc">Description</Label>
+                      <textarea
+                        id="s-desc"
+                        name="description"
+                        maxLength={DESCRIPTION_MAX}
+                        defaultValue={p?.description ?? g.suggestions.description ?? ""}
+                        className={`${area} min-h-32`}
                       />
-                      {state !== "a_faire" && state !== "non_concerne" && (
-                        <ActionForm
-                          action={markListingAction}
-                          hidden={{ establishmentId: est.id, directory: d.code, status: "absent" }}
-                          submit="Pas inscrit"
-                          buttonClass={`${btn} border border-border bg-surface shadow-xs hover:border-border-strong hover:bg-surface-2 text-muted`}
-                        />
-                      )}
-                      {state !== "non_concerne" ? (
-                        <ActionForm
-                          action={markListingAction}
-                          hidden={{ establishmentId: est.id, directory: d.code, status: "non_concerne" }}
-                          submit="Non concerné"
-                          buttonClass={`${btn} border border-border bg-surface shadow-xs hover:border-border-strong hover:bg-surface-2 text-muted`}
-                        />
-                      ) : (
-                        <ActionForm
-                          action={markListingAction}
-                          hidden={{ establishmentId: est.id, directory: d.code, status: "absent" }}
-                          submit="Remettre à faire"
-                          buttonClass={`${btn} border border-border bg-surface shadow-xs hover:border-border-strong hover:bg-surface-2 text-muted`}
-                        />
+                      {g.suggestions.description && (
+                        <p className="mt-1 text-xs text-warning">
+                          Description proposée par ALTAIR à partir de votre fiche : relisez-la et personnalisez-la avant
+                          d&apos;enregistrer.
+                        </p>
                       )}
                     </div>
                   )}
-                </li>
-              );
-            })}
-          </ul>
-        )}
-        {pg.pages > 1 && (
-          <nav aria-label="Pages" className="mt-4 flex flex-wrap items-center gap-2" data-pagination>
-            {pg.current > 1 && (
-              <Link
-                href={href({ p: pg.current - 1 })}
-                className="rounded-btn border border-border bg-surface px-3 py-1.5 text-sm font-medium shadow-xs hover:border-border-strong hover:bg-surface-2"
-              >
-                Précédente
-              </Link>
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    <div>
+                      <Label htmlFor="s-cui">Cuisines (séparées par des virgules)</Label>
+                      <Input
+                        id="s-cui"
+                        name="cuisines"
+                        defaultValue={p?.cuisines.join(", ") ?? ""}
+                        placeholder="Ex. française, bistronomique"
+                      />
+                    </div>
+                    <div>
+                      <Label htmlFor="s-price">Gamme de prix</Label>
+                      <Select id="s-price" name="priceRange" defaultValue={p?.priceRange ?? ""}>
+                        <option value="">—</option>
+                        {PRICE_RANGES.map((r) => (
+                          <option key={r} value={r}>
+                            {r}
+                          </option>
+                        ))}
+                      </Select>
+                    </div>
+                    {!gf && (
+                      <div>
+                        <Label htmlFor="s-phone">Téléphone public</Label>
+                        <Input id="s-phone" name="phone" type="tel" defaultValue={formatPhone(p?.phone)} />
+                      </div>
+                    )}
+                    <div>
+                      <Label htmlFor="s-email">E-mail public</Label>
+                      <Input id="s-email" name="email" type="email" defaultValue={p?.email ?? ""} />
+                    </div>
+                    {!gf && (
+                      <div>
+                        <Label htmlFor="s-web">Site internet</Label>
+                        <Input
+                          id="s-web"
+                          name="website"
+                          type="url"
+                          defaultValue={p?.website ?? ""}
+                          placeholder="https://"
+                        />
+                      </div>
+                    )}
+                    <div>
+                      <Label htmlFor="s-menu">Lien de la carte</Label>
+                      <Input
+                        id="s-menu"
+                        name="menuUrl"
+                        type="url"
+                        defaultValue={p?.menuUrl ?? ""}
+                        placeholder="https://"
+                      />
+                    </div>
+                    {LINK_KEYS.map((l) => (
+                      <div key={l.code}>
+                        <Label htmlFor={`s-l-${l.code}`}>{l.label}</Label>
+                        <Input
+                          id={`s-l-${l.code}`}
+                          name={`link_${l.code}`}
+                          type="url"
+                          defaultValue={p?.links[l.code] ?? ""}
+                          placeholder="https://"
+                        />
+                      </div>
+                    ))}
+                  </div>
+                  <div>
+                    <Label htmlFor="s-kw">Mots-clés visés</Label>
+                    <textarea
+                      id="s-kw"
+                      name="keywords"
+                      defaultValue={keywords.join(", ")}
+                      className={`${area} min-h-16`}
+                    />
+                    <p className="mt-1 text-xs text-muted">
+                      {p?.keywords.length
+                        ? `Suggestions : ${g.suggestions.keywords.slice(0, 6).join(", ") || "aucune nouvelle"}.`
+                        : "Proposés à partir de la ville et des cuisines : gardez ceux qui vous ressemblent."}{" "}
+                      Utilisez-les dans la description et vos publications, sans les répéter à l&apos;excès.
+                    </p>
+                  </div>
+                </ActionForm>
+              ) : (
+                <p className="whitespace-pre-line text-sm">{p?.description ?? "Description non renseignée."}</p>
+              )}
+            </Card>
+          </div>
+        </div>
+      </PhoneFold>
+
+      <div className="mt-6">
+        <PhoneFold label={`Où inscrire le restaurant (${g.directories.length} sites)`}>
+          <Card className="min-w-0" data-directories id="sites">
+            <CardTitle
+              hint={`${g.directories.length} sites · ${pluriel(count("inscrit"), "inscrit")} · ${count("a_faire")} à faire · ${count("a_mettre_a_jour")} à mettre à jour`}
+            >
+              Où inscrire le restaurant
+            </CardTitle>
+            <p className="mb-3 text-xs text-muted">
+              État suivi automatiquement : un site est « détecté » dès qu&apos;un autre module le prouve (lien
+              enregistré, bouton Réserver, avis reçus, compte relié) et passe « à mettre à jour » dès que le nom,
+              l&apos;adresse, le téléphone ou le site changent. Les informations à coller sont reprises de votre fiche :
+              rien à ressaisir. Contenu vérifié le 01/12/2026.
+            </p>
+            <nav aria-label="Catégorie" className="mb-2 flex flex-wrap gap-2">
+              {[{ code: "", label: "Toutes" }, ...DIRECTORY_CATEGORIES].map((c) => (
+                <Link
+                  key={c.code || "all"}
+                  href={href({ cat: c.code, p: 1 })}
+                  className={`inline-flex min-h-11 items-center rounded-full border px-3 py-1.5 text-sm lg:min-h-0 ${cat === c.code ? "border-accent bg-accent-soft font-medium text-accent" : "border-border bg-surface hover:border-border-strong"}`}
+                >
+                  {c.label}
+                </Link>
+              ))}
+            </nav>
+            <nav aria-label="État" className="mb-4 flex flex-wrap gap-2">
+              {STATUS_FILTERS.map((f) => (
+                <Link
+                  key={f.code || "all"}
+                  href={href({ statut: f.code, p: 1 })}
+                  className={`inline-flex min-h-11 items-center rounded-full border px-3 py-1 text-xs lg:min-h-0 ${statut === f.code ? "border-accent bg-accent-soft font-medium text-accent" : "border-border bg-surface hover:border-border-strong text-muted"}`}
+                >
+                  {f.label}
+                </Link>
+              ))}
+            </nav>
+            {pg.items.length === 0 ? (
+              <p className="text-sm text-muted">Aucun site dans ce filtre.</p>
+            ) : (
+              <ul className="space-y-3">
+                {pg.items.map(({ def: d, row: l, detection, state, url }) => {
+                  const st = STATE_LABELS[state],
+                    cost = COSTS[d.cost];
+                  return (
+                    <li
+                      key={d.code}
+                      className="rounded-xl border border-border bg-surface-2/60 p-4"
+                      data-directory={d.code}
+                      data-state={state}
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <a
+                          href={url ?? d.url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="flex min-h-11 items-center gap-1 text-sm font-medium hover:text-accent lg:min-h-0"
+                        >
+                          {d.label}
+                          <ExternalLink className="h-3.5 w-3.5" aria-hidden />
+                        </a>
+                        <span className="flex flex-wrap gap-1.5">
+                          <Badge tone={cost.tone} title={d.costNote}>
+                            {cost.label}
+                          </Badge>
+                          <Badge tone={st.tone}>{st.label}</Badge>
+                        </span>
+                      </div>
+                      <p className="mt-1 text-xs text-muted">{d.why}</p>
+                      {l && l.status !== "absent" && (
+                        <p className="mt-1 text-xs text-muted">
+                          Vérifié le {stamp(l.checkedAt)}
+                          {l.stale ? " · nom, adresse, téléphone ou site ont changé depuis" : ""}
+                        </p>
+                      )}
+                      {!l && detection && (
+                        <p className="mt-1 text-xs text-muted">Détecté automatiquement : {detection.evidence}.</p>
+                      )}
+                      <details className="mt-2 text-sm">
+                        <summary className="cursor-pointer text-accent">
+                          Comment s&apos;inscrire et infos à copier
+                        </summary>
+                        <p className="mt-2 text-xs">
+                          <b>Coût :</b> {d.costNote}
+                        </p>
+                        <ol className="mt-2 list-decimal space-y-1 pl-5 text-xs">
+                          {d.steps.map((x) => (
+                            <li key={x}>{x}</li>
+                          ))}
+                        </ol>
+                        <p className="mt-2 text-xs">
+                          <a
+                            href={d.url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="text-accent hover:underline"
+                          >
+                            Lien officiel : {d.url}
+                          </a>
+                        </p>
+                        <dl className="mt-2 space-y-1.5 rounded-xl border border-border bg-surface p-3 text-xs">
+                          {d.fields.map((f) => {
+                            const v = fieldValue(f, i);
+                            return (
+                              <div key={f} className="flex items-start justify-between gap-2">
+                                <div className="min-w-0">
+                                  <dt className="font-medium">{FIELD_LABELS[f]}</dt>
+                                  <dd className={`whitespace-pre-line break-words ${v ? "" : "text-warning"}`}>
+                                    {v ?? "Donnée manquante"}
+                                  </dd>
+                                </div>
+                                {v && <CopyButton text={v} />}
+                              </div>
+                            );
+                          })}
+                        </dl>
+                        <p className="mt-2 text-xs text-muted">Synchronisation : {d.api.note}</p>
+                      </details>
+                      {manage && (
+                        <div className="mt-2 flex flex-wrap gap-2">
+                          <ActionForm
+                            action={markListingAction}
+                            hidden={{ establishmentId: est.id, directory: d.code, status: "en_ligne", url: url ?? "" }}
+                            submit={state === "a_mettre_a_jour" ? "Corrigé" : "Inscrit et à jour"}
+                            buttonClass={`${btn} border border-border bg-surface shadow-xs hover:border-border-strong hover:bg-surface-2`}
+                          />
+                          {state !== "a_faire" && state !== "non_concerne" && (
+                            <ActionForm
+                              action={markListingAction}
+                              hidden={{ establishmentId: est.id, directory: d.code, status: "absent" }}
+                              submit="Pas inscrit"
+                              buttonClass={`${btn} border border-border bg-surface shadow-xs hover:border-border-strong hover:bg-surface-2 text-muted`}
+                            />
+                          )}
+                          {state !== "non_concerne" ? (
+                            <ActionForm
+                              action={markListingAction}
+                              hidden={{ establishmentId: est.id, directory: d.code, status: "non_concerne" }}
+                              submit="Non concerné"
+                              buttonClass={`${btn} border border-border bg-surface shadow-xs hover:border-border-strong hover:bg-surface-2 text-muted`}
+                            />
+                          ) : (
+                            <ActionForm
+                              action={markListingAction}
+                              hidden={{ establishmentId: est.id, directory: d.code, status: "absent" }}
+                              submit="Remettre à faire"
+                              buttonClass={`${btn} border border-border bg-surface shadow-xs hover:border-border-strong hover:bg-surface-2 text-muted`}
+                            />
+                          )}
+                        </div>
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
             )}
-            {Array.from({ length: pg.pages }, (_, k) => k + 1).map((n) => (
-              <Link
-                key={n}
-                href={href({ p: n })}
-                aria-current={n === pg.current ? "page" : undefined}
-                className={`inline-flex min-h-11 min-w-11 items-center justify-center rounded-btn border px-3 py-1.5 text-sm lg:min-h-0 lg:min-w-0 ${n === pg.current ? "border-accent bg-accent-soft font-medium text-accent" : "border-border bg-surface hover:border-border-strong"}`}
-              >
-                {n}
-              </Link>
-            ))}
-            {pg.current < pg.pages && (
-              <Link
-                href={href({ p: pg.current + 1 })}
-                className="rounded-btn border border-border bg-surface px-3 py-1.5 text-sm font-medium shadow-xs hover:border-border-strong hover:bg-surface-2"
-              >
-                Suivante
-              </Link>
+            {pg.pages > 1 && (
+              <nav aria-label="Pages" className="mt-4 flex flex-wrap items-center gap-2" data-pagination>
+                {pg.current > 1 && (
+                  <Link
+                    href={href({ p: pg.current - 1 })}
+                    className="rounded-btn border border-border bg-surface px-3 py-1.5 text-sm font-medium shadow-xs hover:border-border-strong hover:bg-surface-2"
+                  >
+                    Précédente
+                  </Link>
+                )}
+                {Array.from({ length: pg.pages }, (_, k) => k + 1).map((n) => (
+                  <Link
+                    key={n}
+                    href={href({ p: n })}
+                    aria-current={n === pg.current ? "page" : undefined}
+                    className={`inline-flex min-h-11 min-w-11 items-center justify-center rounded-btn border px-3 py-1.5 text-sm lg:min-h-0 lg:min-w-0 ${n === pg.current ? "border-accent bg-accent-soft font-medium text-accent" : "border-border bg-surface hover:border-border-strong"}`}
+                  >
+                    {n}
+                  </Link>
+                ))}
+                {pg.current < pg.pages && (
+                  <Link
+                    href={href({ p: pg.current + 1 })}
+                    className="rounded-btn border border-border bg-surface px-3 py-1.5 text-sm font-medium shadow-xs hover:border-border-strong hover:bg-surface-2"
+                  >
+                    Suivante
+                  </Link>
+                )}
+              </nav>
             )}
-          </nav>
-        )}
-        <p className="mt-3 text-xs text-muted">
-          Lecture automatique de la fiche Google et des positions : en attente de l&apos;accès Google Business Profile
-          et Search Console (voir{" "}
-          <Link href="/connect" className="text-accent hover:underline">
-            Intégrations
-          </Link>
-          ).
-        </p>
-      </Card>
+            <p className="mt-3 text-xs text-muted">
+              La fiche Google reliée est relue automatiquement (Réglages ›{" "}
+              <Link href="/administration/connexions" className="text-accent hover:underline">
+                Connexions
+              </Link>
+              ). Les positions dans Google ne sont pas lues : Search Console n&apos;est pas relié.
+            </p>
+          </Card>
+        </PhoneFold>
+      </div>
     </>
   );
 }
