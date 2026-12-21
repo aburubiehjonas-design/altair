@@ -182,6 +182,3 @@ export function conditionMet<L extends CustomizableLine>(
   const c = new D(raw).comparedTo(cond.value);
   return { met: cond.op === "lt" ? c < 0 : c > 0, value: raw };
 }
-
-export const conditionLabel = (c: SendCondition) =>
-  `${REPORT_INDICATORS.find((i) => i.key === c.indicator)?.label ?? c.indicator} ${c.op === "lt" ? "sous" : "au-dessus de"} ${c.value.replace(".", ",")}`;

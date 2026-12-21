@@ -429,7 +429,7 @@ jobs:
       - name: Copier la configuration de déploiement
         run: |
           scp -i ~/.ssh/deploy_key -o StrictHostKeyChecking=yes \
-            deploy/docker-compose.prod.yml deploy/docker-compose.shared.yml deploy/Caddyfile deploy/Caddyfile.edge deploy/deploy.sh deploy/backup.sh deploy/check-coexistence.sh deploy/uninstall-shared.sh deploy/render-check.js deploy/diag-public.pem deploy/prune-images.sh deploy/restore-test.sh deploy/demenagement.sh deploy/watchdog.sh deploy/worker.sh deploy/backup-public.pem \
+            deploy/docker-compose.prod.yml deploy/docker-compose.shared.yml deploy/Caddyfile deploy/Caddyfile.edge deploy/deploy.sh deploy/backup.sh deploy/check-coexistence.sh deploy/uninstall-shared.sh deploy/render-check.js deploy/diag-public.pem deploy/prune-images.sh deploy/restore-test.sh deploy/demenagement.sh deploy/watchdog.sh deploy/worker.sh deploy/backup-public.pem deploy/activer-http2.sh \
             "altair@${{ secrets.VPS_HOST }}:/opt/altair/"
       - name: Déployer
         env:

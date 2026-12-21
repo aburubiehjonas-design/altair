@@ -74,9 +74,6 @@ export function defaultItem(kind: FloorKind, shape: TableShape = "round"): Omit<
   }
 }
 
-export const kindLabel = (k: string) => FLOOR_KINDS.find((x) => x.code === k)?.label ?? k;
-export const shapeLabel = (s: string | null | undefined) => TABLE_SHAPES.find((x) => x.code === s)?.label ?? "";
-
 /** Normalise un angle en degrés entiers 0–359. */
 export const normRotation = (deg: number) => ((Math.round(deg) % 360) + 360) % 360;
 
@@ -118,20 +115,6 @@ export function capacity(items: { kind: string; seats?: number | null }[]): { ta
 /** Un élément est dans la salle si son centre est à l'intérieur. */
 export const insideRoom = (i: Pick<FloorItemDraft, "x" | "y">, room: { widthCm: number; heightCm: number }) =>
   i.x >= 0 && i.y >= 0 && i.x <= room.widthCm && i.y <= room.heightCm;
-
-/** Ordre d'affichage : zones en dessous, puis structure, puis tables, puis textes. */
-const LAYER: Record<FloorKind, number> = {
-  zone: 0,
-  wall: 1,
-  window: 1,
-  door: 1,
-  bar: 1,
-  pillar: 1,
-  plant: 1,
-  table: 2,
-  text: 3,
-};
-export const layerOf = (k: FloorKind) => LAYER[k] ?? 1;
 
 /** Rectangle englobant d'un élément tourné (pour savoir s'il dépasse de la salle). */
 export function boundingBox(i: Pick<FloorItemDraft, "x" | "y" | "w" | "h" | "rotation" | "kind" | "shape">) {

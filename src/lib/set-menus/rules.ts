@@ -63,13 +63,6 @@ export function availability(m: Pick<MenuLike, "active" | "availableFrom" | "ava
   if (m.availableFrom && day < m.availableFrom) return "a_venir";
   return "en_cours";
 }
-export const AVAILABILITY_LABEL: Record<Availability, string> = {
-  permanent: "Toute l'année",
-  en_cours: "En cours",
-  a_venir: "À venir",
-  termine: "Terminé",
-  inactif: "Désactivé",
-};
 
 export interface Request {
   eventDate: string | null;

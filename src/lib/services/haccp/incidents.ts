@@ -197,16 +197,3 @@ export async function closeIncident(ctx: AccessContext, id: string, followUp: st
     });
   });
 }
-
-export async function readIncidentPhoto(ctx: AccessContext, id: string, dbx: DB = defaultDb) {
-  assertPermission(ctx, "maintenance.view");
-  if (!isUuid(id)) throw new IncidentError("Photo introuvable.", { code: "introuvable" });
-  const i = schema.incidents;
-  const [r] = await dbx
-    .select({ establishmentId: i.establishmentId, photo: i.photo, mime: i.photoMime })
-    .from(i)
-    .where(and(eq(i.id, id), eq(i.organizationId, ctx.organizationId)));
-  if (!r || !r.photo || !r.mime) throw new IncidentError("Photo introuvable.", { code: "introuvable" });
-  await requireEstablishment(ctx, r.establishmentId, dbx);
-  return { data: r.photo, mime: r.mime };
-}

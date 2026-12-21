@@ -30,7 +30,6 @@ export const FLOW_KINDS = [
 ] as const;
 export type FlowKind = (typeof FLOW_KINDS)[number]["code"];
 export const isFlowKind = (v: unknown): v is FlowKind => FLOW_KINDS.some((k) => k.code === v);
-export const flowKindLabel = (c: string) => FLOW_KINDS.find((k) => k.code === c)?.label ?? c;
 
 export const ELIMINATION_NOTE =
   "Élimination indicative des opérations internes au groupe, à valider par l'expert-comptable : ALTAIR ne produit pas de comptes consolidés.";

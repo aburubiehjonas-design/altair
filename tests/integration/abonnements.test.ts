@@ -80,7 +80,6 @@ describe("Abonnements payés (FIN-SUBS-001 à 003)", () => {
   it("repérés dans les factures et les charges ; fournisseur aux montants variables exclu ; totaux", async () => {
     const r = await subscriptionsOverview(A.ctx, [est], TODAY);
     expect(r.list.map((x) => [x.label, x.origin, x.frequency, x.monthlyHt])).toEqual([
-      ["Loyer", "declare", "monthly", "2500.00"],
       ["Logiciel Resa", "facture", "monthly", "49.00"],
       ["Opérateur", "charge", "monthly", "35.00"],
     ]);
@@ -89,7 +88,10 @@ describe("Abonnements payés (FIN-SUBS-001 à 003)", () => {
       nextDate: "2026-12-03",
       status: "actif",
     });
-    expect(r.totals).toMatchObject({ count: 3, monthlyHt: "2584.00", yearlyHt: "31008.00", increases: 1 });
+    // C-07 : le loyer n'est pas un abonnement, il est listé à part et hors du total.
+    expect(r.totals).toMatchObject({ count: 2, monthlyHt: "84.00", yearlyHt: "1008.00", increases: 1 });
+    expect(r.fixed.map((x) => [x.label, x.origin, x.monthlyHt])).toEqual([["Loyer", "declare", "2500.00"]]);
+    expect(r.fixedTotals).toMatchObject({ count: 1, monthlyHt: "2500.00" });
   });
 
   it("droits : sans « finance.view » refusé ; autre organisation refusée ; établissement limité", async () => {
@@ -100,6 +102,6 @@ describe("Abonnements payés (FIN-SUBS-001 à 003)", () => {
     await expect(
       subscriptionsOverview({ ...A.ctx, role: "manager", establishmentIds: [] }, [est], TODAY),
     ).rejects.toThrow();
-    expect((await subscriptionsOverview({ ...A.ctx, role: "manager" }, [est], TODAY)).list).toHaveLength(3);
+    expect((await subscriptionsOverview({ ...A.ctx, role: "manager" }, [est], TODAY)).list).toHaveLength(2);
   });
 });

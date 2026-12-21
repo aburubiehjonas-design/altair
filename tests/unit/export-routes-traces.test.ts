@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-// TRA-005 : les exports HACCP et l'agenda des échéances (.ics) sont inscrits au journal des fichiers générés avant remise.
+// TRA-005 : les exports HACCP sont inscrits au journal des fichiers générés avant remise.
 const logged = vi.fn();
 vi.mock("@/lib/auth/session", () => ({
   routeSession: async () => ({ ctx: { role: "manager", organizationId: "org", userId: "u", establishmentIds: null } }),
@@ -20,7 +20,6 @@ vi.mock("@/lib/services/haccp/haccp", () => ({
   getReceptionControl: async () => null,
   decisionLabel: () => "",
 }));
-vi.mock("@/lib/services/finance/admin-calendar", () => ({ adminCalendar: async () => ({ deadlines: [] }) }));
 
 describe("exports tracés (TRA-005)", () => {
   beforeEach(() => {
@@ -38,20 +37,5 @@ describe("exports tracés (TRA-005)", () => {
       disposition: "attachment",
     });
     expect(res.headers.get("Content-Disposition")).toContain(logged.mock.calls[0]![1].fileName);
-  });
-
-  it("échéances en .ics", async () => {
-    const { GET } = await import("@/app/(app)/conformite/calendrier/ics/route");
-    const res = await GET(
-      new Request("http://localhost/conformite/calendrier/ics", { headers: { "x-forwarded-for": "198.51.100.4" } }),
-    );
-    expect(res.status).toBe(200);
-    expect(logged.mock.calls[0]![1]).toMatchObject({
-      permission: "compliance.view",
-      source: "data_export",
-      fileName: "altair-echeances.ics",
-      ip: "198.51.100.4",
-    });
-    expect(await res.text()).toBe(logged.mock.calls[0]![1].bytes);
   });
 });

@@ -386,6 +386,11 @@ export const cartSchema = z.object({
   /** Poste qui commande (v0.401) : cuisine, bar, salle ou entretien. */
   costCenter: z.enum(COST_CENTERS, { message: "Choisissez le poste : cuisine, bar, salle ou entretien." }).optional(),
   email: z.boolean().default(true),
+  /**
+   * Identifiant d'envoi du panier, tiré par l'appareil (audit Achats du 21/12/2026, ACH100-05) : un même panier renvoyé (réseau
+   * coupé après l'envoi, double appui, page rechargée) ne crée ni n'envoie une seconde commande au fournisseur.
+   */
+  submissionId: z.string().uuid().optional(),
   /** Par fournisseur (v0.208) : date de livraison choisie au panier et commentaire du bon. */
   suppliers: z
     .record(
@@ -418,6 +423,79 @@ export interface CartResult {
   error?: string;
   /** Dépasse le budget de la semaine du poste : en attente de validation, pas encore partie chez le fournisseur (v0.401). */
   pendingApproval?: string;
+  /** Panier déjà reçu avec ce même identifiant d'envoi : rien n'a été recréé ni renvoyé (ACH100-05). */
+  alreadySubmitted?: boolean;
+}
+
+/** Panier déjà reçu (ACH100-05) : commandes créées par le premier envoi. */
+class CartAlreadySubmitted extends Error {
+  constructor(readonly orderIds: string[]) {
+    super("Panier déjà envoyé");
+  }
+}
+
+/** Envoi de panier déjà enregistré avec cet identifiant (journal d'audit du même établissement, 7 derniers jours). */
+async function previousCartOrders(
+  dbx: DB,
+  organizationId: string,
+  establishmentId: string,
+  submissionId: string,
+): Promise<string[] | null> {
+  const A = schema.auditLog;
+  const [row] = await dbx
+    .select({ after: A.after })
+    .from(A)
+    .where(
+      and(
+        eq(A.organizationId, organizationId),
+        eq(A.entityType, "establishment"),
+        eq(A.entityId, establishmentId),
+        eq(A.action, "purchase_order.cart"),
+        sql`${A.createdAt} > now() - interval '7 days'`,
+        sql`${A.after}->>'submissionId' = ${submissionId}`,
+      ),
+    )
+    .limit(1);
+  if (!row) return null;
+  const ids = (row.after as { orderIds?: unknown } | null)?.orderIds;
+  return Array.isArray(ids) ? ids.filter((x): x is string => typeof x === "string") : [];
+}
+
+/** Résultat d'un panier déjà reçu, relu depuis ses commandes (aucun envoi, aucun e-mail). */
+async function alreadySubmittedResults(ctx: AccessContext, orderIds: string[], dbx: DB): Promise<CartResult[]> {
+  if (!orderIds.length) return [];
+  const O = schema.purchaseOrders;
+  const rows = await dbx
+    .select({
+      id: O.id,
+      supplierId: O.supplierId,
+      number: O.number,
+      expectedDate: O.expectedDate,
+      totalHt: O.totalHt,
+      emailedTo: O.emailedTo,
+      approvalRequestedAt: O.approvalRequestedAt,
+      supplierName: schema.suppliers.name,
+      supplierPhone: schema.suppliers.phone,
+    })
+    .from(O)
+    .innerJoin(schema.suppliers, eq(schema.suppliers.id, O.supplierId))
+    .where(and(eq(O.organizationId, ctx.organizationId), inArray(O.id, orderIds)));
+  return rows.map((r) => ({
+    orderId: r.id,
+    supplierId: r.supplierId,
+    supplierName: r.supplierName,
+    number: r.number,
+    expectedDate: r.expectedDate,
+    totalHt: r.totalHt,
+    mail: r.number
+      ? r.emailedTo
+        ? { emailed: true as const, to: r.emailedTo }
+        : { emailed: false as const, reason: "erreur" as const }
+      : null,
+    supplierPhone: r.supplierPhone,
+    alreadySubmitted: true,
+    ...(r.approvalRequestedAt && !r.number ? { pendingApproval: "En attente de validation (budget dépassé)." } : {}),
+  }));
 }
 
 /**
@@ -433,6 +511,11 @@ export async function submitCart(
 ): Promise<CartResult[]> {
   assertPermission(ctx, "purchases.manage");
   const data = cartSchema.parse(input);
+  if (data.submissionId) {
+    await requireEstablishment(ctx, data.establishmentId, dbx);
+    const prev = await previousCartOrders(dbx, ctx.organizationId, data.establishmentId, data.submissionId);
+    if (prev) return alreadySubmittedResults(ctx, prev, dbx);
+  }
   const key = (l: { itemId: string; supplierId: string }) => `${l.itemId}:${l.supplierId}`;
   if (new Set(data.lines.map(key)).size !== data.lines.length)
     throw new OrderError("Un produit apparaît deux fois chez le même fournisseur.");
@@ -461,50 +544,70 @@ export async function submitCart(
     groups.set(l.supplierId, g);
   }
   const today = todayParis(now);
-  const created = await dbx.transaction(async (tx) => {
-    const t = tx;
-    const out: { id: string; supplierId: string; expectedDate: string }[] = [];
-    for (const [sid, lines] of groups) {
-      const s = sups.get(sid);
-      if (!s) throw new OrderError("Fournisseur introuvable ou archivé.", { code: "introuvable" });
-      const opt = data.suppliers?.[sid];
-      if (opt?.expectedDate && opt.expectedDate < today)
-        throw new OrderError(`${s.name} : la date de livraison est passée.`);
-      // v0.260 : jamais une date que le fournisseur ne peut pas tenir (jours de livraison, délai, heure limite).
-      const rhythm = { deliveryDays: s.deliveryDays, cutoff: s.cutoff, leadTimeDays: s.leadTimeDays };
-      if (opt?.expectedDate && !isDeliverable(opt.expectedDate, today, hhmmParis(now), rhythm)) {
-        const first = earliestDelivery(today, hhmmParis(now), rhythm);
-        throw new OrderError(
-          `${s.name} ne peut pas livrer le ${frDay(opt.expectedDate)}${first ? ` : première livraison possible le ${frDay(first)}` : ""}.`,
+  let created: { id: string; supplierId: string; expectedDate: string }[];
+  try {
+    created = await createCartOrders();
+  } catch (e) {
+    if (e instanceof CartAlreadySubmitted) return alreadySubmittedResults(ctx, e.orderIds, dbx);
+    throw e;
+  }
+  async function createCartOrders() {
+    return dbx.transaction(async (tx) => {
+      const t = tx;
+      // Deux envois simultanés du même panier : le second attend le premier, puis le trouve dans le journal (ACH100-05).
+      if (data.submissionId) {
+        await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`altair:cart:${data.submissionId}`}))`);
+        const prev = await previousCartOrders(t, ctx.organizationId, data.establishmentId, data.submissionId);
+        if (prev) throw new CartAlreadySubmitted(prev);
+      }
+      const out: { id: string; supplierId: string; expectedDate: string }[] = [];
+      for (const [sid, lines] of groups) {
+        const s = sups.get(sid);
+        if (!s) throw new OrderError("Fournisseur introuvable ou archivé.", { code: "introuvable" });
+        const opt = data.suppliers?.[sid];
+        if (opt?.expectedDate && opt.expectedDate < today)
+          throw new OrderError(`${s.name} : la date de livraison est passée.`);
+        // v0.260 : jamais une date que le fournisseur ne peut pas tenir (jours de livraison, délai, heure limite).
+        const rhythm = { deliveryDays: s.deliveryDays, cutoff: s.cutoff, leadTimeDays: s.leadTimeDays };
+        if (opt?.expectedDate && !isDeliverable(opt.expectedDate, today, hhmmParis(now), rhythm)) {
+          const first = earliestDelivery(today, hhmmParis(now), rhythm);
+          throw new OrderError(
+            `${s.name} ne peut pas livrer le ${frDay(opt.expectedDate)}${first ? ` : première livraison possible le ${frDay(first)}` : ""}.`,
+          );
+        }
+        const expectedDate = opt?.expectedDate || s.delivery || dayAdd(today, Math.max(1, s.leadTimeDays ?? 1));
+        const o = await createOrder(
+          ctx,
+          { establishmentId: data.establishmentId, supplierId: sid, expectedDate, costCenter: data.costCenter ?? null },
+          t,
         );
+        await saveOrderDraft(ctx, o.id, { expectedDate, comment: opt?.comment || null, lines }, t);
+        // Franco : tout ou rien, aucune commande n'est créée si l'une de celles à envoyer est sous le minimum.
+        if (data.send) {
+          const [d] = await tx
+            .select({ ht: schema.purchaseOrders.linesHt })
+            .from(schema.purchaseOrders)
+            .where(eq(schema.purchaseOrders.id, o.id));
+          await assertFranco(t, sid, d!.ht, o.id);
+        }
+        out.push({ id: o.id, supplierId: sid, expectedDate });
       }
-      const expectedDate = opt?.expectedDate || s.delivery || dayAdd(today, Math.max(1, s.leadTimeDays ?? 1));
-      const o = await createOrder(
-        ctx,
-        { establishmentId: data.establishmentId, supplierId: sid, expectedDate, costCenter: data.costCenter ?? null },
-        t,
-      );
-      await saveOrderDraft(ctx, o.id, { expectedDate, comment: opt?.comment || null, lines }, t);
-      // Franco : tout ou rien, aucune commande n'est créée si l'une de celles à envoyer est sous le minimum.
-      if (data.send) {
-        const [d] = await tx
-          .select({ ht: schema.purchaseOrders.linesHt })
-          .from(schema.purchaseOrders)
-          .where(eq(schema.purchaseOrders.id, o.id));
-        await assertFranco(t, sid, d!.ht, o.id);
-      }
-      out.push({ id: o.id, supplierId: sid, expectedDate });
-    }
-    await writeAudit(tx, {
-      organizationId: ctx.organizationId,
-      userId: ctx.userId,
-      action: "purchase_order.cart",
-      entityType: "establishment",
-      entityId: data.establishmentId,
-      after: { orders: out.length, lines: data.lines.length, send: data.send },
+      await writeAudit(tx, {
+        organizationId: ctx.organizationId,
+        userId: ctx.userId,
+        action: "purchase_order.cart",
+        entityType: "establishment",
+        entityId: data.establishmentId,
+        after: {
+          orders: out.length,
+          lines: data.lines.length,
+          send: data.send,
+          ...(data.submissionId ? { submissionId: data.submissionId, orderIds: out.map((o) => o.id) } : {}),
+        },
+      });
+      return out;
     });
-    return out;
-  });
+  }
   const results: CartResult[] = [];
   for (const c of created) {
     let number: string | null = null,

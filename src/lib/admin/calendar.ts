@@ -10,13 +10,6 @@ import { vatPeriods, type VatRegime } from "@/lib/bank/cash-rules";
 import { addDays, addMonthsClamped } from "@/lib/finance/recurrence";
 
 export type DeadlineKind = "tva" | "social" | "impot_societes" | "cfe" | "liasse";
-export const DEADLINE_KIND_LABEL: Record<DeadlineKind, string> = {
-  tva: "TVA",
-  social: "URSSAF et DSN",
-  impot_societes: "Impôt sur les sociétés",
-  cfe: "CFE",
-  liasse: "Comptes annuels",
-};
 
 export interface Deadline {
   date: string;

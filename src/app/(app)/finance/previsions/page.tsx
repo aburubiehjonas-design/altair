@@ -197,7 +197,29 @@ export default async function PrevisionsPage({
           Chiffre d&apos;affaires prévu, du {fmtDay(forecast.period.from)} au {fmtDay(forecast.period.to)}
         </CardTitle>
         <div className="mb-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          <FigureCard figure={forecast.total} emphasis />
+          {forecast.total.value === null && forecast.knownTotal !== null ? (
+            // Audit 100/100 C-09 : la période n'est pas entièrement prévisible ; on montre ce qui l'est,
+            // en le disant, et on nomme les jours sans base, au lieu d'un « Donnée manquante » qui cache 12 jours sur 14.
+            <article
+              className="rounded-[var(--radius-card)] border border-border bg-surface p-5 shadow-xs"
+              data-forecast-partial
+            >
+              <h3 className="text-xs font-medium text-muted">CA prévu sur la période (HT)</h3>
+              <p className="num mt-2 text-h2 font-bold leading-none tracking-[-0.035em]">
+                {forecast.knownDays} jours sur {forecast.days.length} : {eur(forecast.knownTotal)}
+              </p>
+              <p className="mt-2 text-xs text-warning">
+                Sans base pour prévoir :{" "}
+                {forecast.days
+                  .filter((d) => d.revenue.value === null)
+                  .map((d) => `${d.weekday} ${fmtDay(d.date)}`)
+                  .join(", ")}{" "}
+                (historique de l&apos;an dernier insuffisant). Le total de la période reste incomplet.
+              </p>
+            </article>
+          ) : (
+            <FigureCard figure={forecast.total} emphasis />
+          )}
           <article
             className="rounded-[var(--radius-card)] border border-border bg-surface p-5 shadow-xs"
             data-forecast-range
@@ -211,11 +233,6 @@ export default async function PrevisionsPage({
               )}
             </p>
             <p className="mt-2 text-xs text-muted">Somme des bornes de chaque jour : hypothèse prudente.</p>
-            {forecast.total.value === null && forecast.knownTotal !== null && (
-              <p className="mt-1 text-xs text-warning">
-                Sur les {pluriel(forecast.knownDays, "jour")} prévisibles seulement : {eur(forecast.knownTotal)}.
-              </p>
-            )}
           </article>
           <article className="rounded-[var(--radius-card)] border border-border bg-surface p-5 shadow-xs">
             <h3 className="text-xs font-medium text-muted">Couverts déjà réservés</h3>
@@ -223,10 +240,7 @@ export default async function PrevisionsPage({
               {forecast.reservedCovers.toLocaleString("fr-FR")}
             </p>
             <p className="mt-2 text-xs text-muted">
-              Réservations en attente ou confirmées ; annulations et non-venues exclues.{" "}
-              <Link className="text-accent hover:underline" href="/reservations">
-                Réservations
-              </Link>
+              Réservations en attente ou confirmées ; annulations et non-venues exclues.
             </p>
           </article>
         </div>

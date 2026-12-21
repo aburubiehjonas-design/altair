@@ -16,7 +16,7 @@ import { ActionForm } from "@/components/ui/action-form";
 import { Alert, Badge, Card, EmptyState, Input, Label, PageHeader } from "@/components/ui/primitives";
 import { loadScope } from "../scope-data";
 import { EstablishmentPicker } from "@/components/ui/establishment-picker";
-import { ServiceForm } from "../reservations/horaires/service-form";
+import { ServiceForm } from "./service-form";
 import { confirmAction, googleButtonAction, openPageAction, servicesAction } from "./actions";
 
 export const metadata: Metadata = { title: "Réservations" };

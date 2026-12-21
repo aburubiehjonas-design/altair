@@ -1,3 +1,4 @@
+import { requireCentralPurchasingPage } from "@/lib/purchasing/central-guard";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
@@ -11,6 +12,8 @@ import { TransferForm } from "../transfer-form";
 export const metadata: Metadata = { title: "Nouveau transfert" };
 
 export default async function NewTransferPage() {
+  // La garde du layout ne suffit pas : Next.js rend la page en parallèle et enverrait ses données avant la redirection.
+  await requireCentralPurchasingPage();
   const s = await requirePage("stock.manage");
   const [ests, items] = await Promise.all([listEstablishments(s.ctx), listItems(s.ctx)]);
   return (

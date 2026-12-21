@@ -267,7 +267,10 @@ export default async function OrdersPage({
                         </div>
                         <div className="text-right">
                           <p className="num font-semibold">
-                            {formatEUR(Money.of(st === "received" && o.receivedHt ? o.receivedHt : o.totalHt))}
+                            {/* Bon vide (ouvert sans produit) : « Vide » plutôt qu'un 0,00 € qui ressemble à un montant (ACH100-04). */}
+                            {lineCount === 0 && st === "draft"
+                              ? "Vide"
+                              : formatEUR(Money.of(st === "received" && o.receivedHt ? o.receivedHt : o.totalHt))}
                           </p>
                           <p className="text-xs text-muted sm:hidden">{late ? "En retard" : STATUS_LABEL[st]}</p>
                           <p className="hidden text-xs text-muted sm:block">HT</p>

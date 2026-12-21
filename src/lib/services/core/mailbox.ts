@@ -14,7 +14,7 @@
  * - Utilise l'application Google d'ALTAIR (GOOGLE_OAUTH_CLIENT_ID/SECRET) et la même adresse de retour que la connexion Google.
  */
 import { createHash, randomBytes } from "node:crypto";
-import { and, desc, eq, inArray, isNull, lte, or, sql, count } from "drizzle-orm";
+import { and, desc, eq, inArray, isNull, lte, sql, count } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
@@ -60,8 +60,6 @@ const A = schema.mailAccounts,
   Dc = schema.mailDocuments;
 
 export class MailboxError extends DomainError {}
-
-export const GMAIL_FLOW_COOKIE = "altair_gmail_oauth";
 export const MAILBOX_SCOPES = ["openid", "email", GMAIL_SCOPE] as const;
 /** Première lecture : les 30 derniers jours. Ensuite : depuis le plus récent e-mail lu, avec une heure de marge. */
 export const FIRST_SYNC_DAYS = 30;
@@ -790,18 +788,6 @@ export async function listMailAccounts(ctx: AccessContext, dbx: DB = defaultDb) 
   }));
 }
 
-/** Lire une boîte tout de suite (bouton). */
-export async function syncMailAccountNow(
-  ctx: AccessContext,
-  id: string,
-  dbx: DB = defaultDb,
-  opts: { http?: HttpFetcher; gmail?: GmailFetcher; now?: Date; env?: NodeJS.ProcessEnv } = {},
-) {
-  assertPermission(ctx, "mail.manage");
-  const a = await loadAccount(ctx, id, dbx);
-  return syncMailAccount(a.id, { dbx, ...opts });
-}
-
 /** Déconnexion : accès révoqué chez Google (au mieux), puis boîte, e-mails et pièces lus effacés d'ALTAIR. */
 export async function disconnectMailAccount(
   ctx: AccessContext,
@@ -982,12 +968,6 @@ async function loadDoc(ctx: AccessContext, id: string, dbx: DB | Tx) {
   if (d.doc.establishmentId && ctx.establishmentIds !== null && !ctx.establishmentIds.includes(d.doc.establishmentId))
     throw new MailboxError("Pièce introuvable.", { code: "introuvable" });
   return d.doc;
-}
-
-export async function readMailDocumentFile(ctx: AccessContext, id: string, dbx: DB = defaultDb) {
-  assertPermission(ctx, "mail.view");
-  const d = await loadDoc(ctx, id, dbx);
-  return { data: d.data, mime: d.mime, name: d.fileName };
 }
 
 const amount = z
@@ -1192,30 +1172,4 @@ export async function attachMailDocumentToIssue(
     });
   });
   return row;
-}
-
-/** Pannes qui attendent une facture (choix proposé à côté d'une facture reçue). */
-export async function issuesAwaitingInvoice(ctx: AccessContext, dbx: DB = defaultDb) {
-  if (!ctx.establishmentIds || ctx.establishmentIds.length) {
-    const P = schema.maintenanceIssues;
-    const rows = await dbx
-      .select({ id: P.id, title: P.title, establishmentId: P.establishmentId, equipment: schema.equipment.name })
-      .from(P)
-      .innerJoin(schema.equipment, eq(schema.equipment.id, P.equipmentId))
-      .where(
-        and(
-          eq(P.organizationId, ctx.organizationId),
-          ctx.establishmentIds ? inArray(P.establishmentId, [...ctx.establishmentIds]) : undefined,
-          sql`NOT EXISTS (SELECT 1 FROM maintenance_invoices mi WHERE mi.issue_id = ${P.id} AND mi.cancelled_at IS NULL)`,
-          or(
-            sql`${P.status} <> 'resolu'`,
-            sql`EXISTS (SELECT 1 FROM maintenance_quotes q WHERE q.issue_id = ${P.id} AND q.status = 'valide')`,
-          ),
-        ),
-      )
-      .orderBy(desc(P.createdAt))
-      .limit(100);
-    return rows;
-  }
-  return [];
 }

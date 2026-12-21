@@ -130,7 +130,6 @@ export default async function SupplierPage({
             supplierId={sup.id}
             today={todayParis()}
             thresholdPct={await priceListThreshold(s.ctx)}
-            alertsLink={!s.tablet}
             baseSupplierId={baseId}
             accounts={acc.accounts}
             usedBy={acc.usedBy}

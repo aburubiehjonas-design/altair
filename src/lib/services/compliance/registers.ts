@@ -472,39 +472,3 @@ export async function registersSummary(
   }
   return out;
 }
-
-/** Salariés de l'établissement (EPI) et fournisseurs de l'organisation (vigilance), pour les formulaires. */
-export async function registerChoices(ctx: AccessContext, establishmentId: string, dbx: DB = defaultDb) {
-  assertPermission(ctx, "compliance.view");
-  await requireEstablishment(ctx, establishmentId, dbx);
-  const e = schema.employees,
-    s = schema.suppliers,
-    bd = schema.businessDocuments;
-  const employees = await dbx
-    .select({ id: e.id, name: sql<string>`${e.firstName} || ' ' || ${e.lastName}`, team: e.team })
-    .from(e)
-    .where(and(eq(e.organizationId, ctx.organizationId), eq(e.establishmentId, establishmentId), isNull(e.archivedAt)))
-    .orderBy(e.lastName, e.firstName);
-  const suppliers = await dbx
-    .select({ id: s.id, name: s.name })
-    .from(s)
-    .where(and(eq(s.organizationId, ctx.organizationId), isNull(s.archivedAt)))
-    .orderBy(s.name);
-  const documents = hasPermission(ctx, "documents.view")
-    ? (
-        await dbx
-          .select({ id: bd.id, title: bd.title, sensitivity: bd.sensitivity })
-          .from(bd)
-          .where(
-            and(
-              eq(bd.organizationId, ctx.organizationId),
-              eq(bd.establishmentId, establishmentId),
-              isNull(bd.archivedAt),
-            ),
-          )
-          .orderBy(desc(bd.createdAt))
-          .limit(300)
-      ).filter((d) => canReadSensitivity(ctx, d.sensitivity))
-    : [];
-  return { employees, suppliers, documents };
-}

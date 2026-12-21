@@ -11,7 +11,6 @@ export const MAIL_CATEGORIES = [
   { code: "autre", label: "Autres" },
 ] as const;
 export type MailCategory = (typeof MAIL_CATEGORIES)[number]["code"];
-export const mailCategoryLabel = (c: string) => MAIL_CATEGORIES.find((x) => x.code === c)?.label ?? c;
 
 export const DOC_KINDS = [
   { code: "facture", label: "Facture" },
@@ -20,14 +19,6 @@ export const DOC_KINDS = [
   { code: "autre", label: "Autre pièce" },
 ] as const;
 export type MailDocKind = (typeof DOC_KINDS)[number]["code"];
-export const docKindLabel = (c: string) => DOC_KINDS.find((x) => x.code === c)?.label ?? c;
-
-export const DOC_STATUSES: Record<string, string> = {
-  a_verifier: "À vérifier",
-  verifiee: "Vérifiée",
-  classee: "Classée",
-  ignoree: "Ignorée",
-};
 
 /** Sans accents, en minuscules ; « _ », « . » et « - » remplacés par des espaces (noms de fichiers). */
 const norm = (s: string | null | undefined) =>

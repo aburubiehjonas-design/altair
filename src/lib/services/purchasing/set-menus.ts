@@ -307,11 +307,6 @@ export async function setMenuCosting(ctx: AccessContext, id: string, today: stri
     : null;
 }
 
-export async function getSetMenu(ctx: AccessContext, id: string, dbx: DB = defaultDb) {
-  assertPermission(ctx, "quotes.view");
-  return load(ctx, id, dbx);
-}
-
 const summary = (m: SetMenu) => ({
   id: m.id,
   name: m.name,
