@@ -138,7 +138,7 @@ export default async function StaffMealsPage({
                   Récapitulatif de {monthLabel(month)}
                 </CardTitle>
                 {!recap.people.length ? (
-                  <EmptyState title="Aucun repas saisi ce mois-ci">Donnée manquante.</EmptyState>
+                  <EmptyState title="Aucun repas saisi ce mois-ci">Rien pour l&apos;instant.</EmptyState>
                 ) : (
                   <>
                     <div className="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
@@ -248,7 +248,7 @@ export default async function StaffMealsPage({
               <Card>
                 <CardTitle hint={`${rows.length} ligne${rows.length > 1 ? "s" : ""}`}>Repas saisis</CardTitle>
                 {!rows.length ? (
-                  <EmptyState title="Aucun repas">Donnée manquante.</EmptyState>
+                  <EmptyState title="Aucun repas">Rien pour l&apos;instant.</EmptyState>
                 ) : (
                   <ul className="divide-y divide-border">
                     {rows.map((r) => (

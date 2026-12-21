@@ -76,7 +76,7 @@ export default async function OilsPage({
           <Card>
             <CardTitle hint="60 derniers jours">Historique</CardTitle>
             {!rows.length ? (
-              <EmptyState title="Aucun contrôle d'huile">Donnée manquante.</EmptyState>
+              <EmptyState title="Aucun contrôle d'huile">Rien pour l&apos;instant.</EmptyState>
             ) : (
               <div className="overflow-x-auto">
                 <table className={tableClass}>

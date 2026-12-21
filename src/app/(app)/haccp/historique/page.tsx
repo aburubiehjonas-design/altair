@@ -125,7 +125,7 @@ export default async function HaccpHistoryPage({
                 </Link>
               </>
             ) : (
-              "Donnée manquante : aucun enregistrement sur la période."
+              "Rien pour l'instant : aucun enregistrement sur la période."
             )}
           </EmptyState>
         ) : (

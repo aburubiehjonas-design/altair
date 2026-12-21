@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { ChevronLeft, ChevronRight, Square, SquareCheck } from "lucide-react";
 import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
@@ -93,7 +94,7 @@ export default async function RhTransportsPage({
           className={`${btn} border border-border`}
           aria-label="Mois précédent"
         >
-          ◀
+          <ChevronLeft className="h-4 w-4" aria-hidden />
         </Link>
         <span className={`${btn} bg-accent text-white`}>{monthName(month)}</span>
         <Link
@@ -101,7 +102,7 @@ export default async function RhTransportsPage({
           className={`${btn} border border-border`}
           aria-label="Mois suivant"
         >
-          ▶
+          <ChevronRight className="h-4 w-4" aria-hidden />
         </Link>
         {board.sent && <Badge tone="info">Fin de mois déjà envoyée à la comptable</Badge>}
       </div>
@@ -117,10 +118,16 @@ export default async function RhTransportsPage({
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <Link
           href={all ? q({ tout: null }) : q({ tout: "1" })}
-          className="text-sm text-muted hover:text-fg"
+          className="inline-flex min-h-11 items-center gap-1.5 text-sm text-muted hover:text-fg"
           data-transport-filter
         >
-          {all ? "☐" : "☑"} Seulement ceux qui demandent une action ({actionCount})
+          {/* Audit design D-26 (v0.741) : icônes de la bibliothèque au lieu des caractères ☐/☑ et ◀/▶. */}
+          {all ? (
+            <Square className="h-4 w-4" aria-hidden />
+          ) : (
+            <SquareCheck className="h-4 w-4 text-accent" aria-hidden />
+          )}
+          Seulement ceux qui demandent une action ({actionCount})
         </Link>
         {canManage && (
           <div className="flex flex-wrap gap-2">
