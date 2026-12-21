@@ -38,7 +38,7 @@ export function SiteFooter({
     <footer className="ink st-night border-t border-white/10">
       <div className="st-wrap grid gap-12 py-16 lg:grid-cols-[1.2fr_2fr]">
         <div>
-          <Link href={SITE_HOME} aria-label="ALTAIR, accueil du site" className="inline-block">
+          <Link href={SITE_HOME} aria-label="ALTAIR, accueil du site" className="inline-flex min-h-11 items-center">
             <AltairWordmark />
           </Link>
           <p className="mt-5 max-w-xs font-display text-xl font-semibold leading-snug text-white">
@@ -74,7 +74,7 @@ export function SiteFooter({
                   <li key={l.href}>
                     <Link
                       href={l.href}
-                      className="inline-flex min-h-9 items-center text-sm text-white/75 hover:text-white"
+                      className="inline-flex min-h-9 items-center pointer-coarse:min-h-11 text-sm text-white/75 hover:text-white"
                     >
                       {l.label}
                     </Link>

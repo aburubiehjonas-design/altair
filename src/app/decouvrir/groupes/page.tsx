@@ -1,4 +1,6 @@
 import type { Metadata } from "next";
+import { sitePageMeta } from "@/lib/site/social";
+import { shotOg } from "@/lib/site/shots";
 import { SiteLink as Link } from "@/components/site/link";
 import { ArrowRight } from "lucide-react";
 import { AdaptiveShot, Captured, FinalCta, SectionHead, delay } from "@/components/site/parts";
@@ -6,12 +8,16 @@ import { ControlCenter } from "@/components/site/scenes";
 import { moduleBySlug } from "@/lib/site/catalog";
 import { siteSignupOpen } from "@/lib/site/signup";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = sitePageMeta({
   title: "ALTAIR pour les groupes de restauration",
   description:
     "Plusieurs sociétés et établissements dans un seul compte : rôles par module, accès par site, journal d'audit, HACCP, planning et achats suivis site par site.",
-  alternates: { canonical: "/decouvrir/groupes" },
-};
+  path: "/decouvrir/groupes",
+  image: shotOg(
+    "/site/administration-d.webp",
+    "Mes restaurants dans ALTAIR : établissements, sociétés et participations",
+  ),
+});
 
 const TODAY: [string, string][] = [
   [
@@ -27,21 +33,25 @@ const TODAY: [string, string][] = [
     "Le même plan d'hygiène sur tous les sites, et l'HACCP du jour de chacun consultable à tout moment.",
   ],
   ["Contrôle opérationnel", "Commandes, réceptions, demandes d'avoir et inventaires suivis cuisine par cuisine."],
-  ["Traçabilité et historique", "Les enregistrements d'hygiène sont horodatés, signés et ne se réécrivent pas."],
+  [
+    "Traçabilité et journal d'audit",
+    "Les relevés d'hygiène sont horodatés, signés et ne se réécrivent pas ; chaque modification est consignée : qui, quoi, quand.",
+  ],
   [
     "Gestion des permissions",
     "Un rôle par module, en lecture ou en modification, limité si besoin à certains établissements.",
   ],
-  ["Journal d'audit", "Chaque modification est consignée : qui, quoi, quand."],
+  [
+    "Chiffre d'affaires et bénéfice du groupe",
+    "Avec le module Finance et votre compte Pennylane : tout le groupe ou un seul établissement, comparé à l'an dernier.",
+  ],
   [
     "Structure juridique",
     "Sociétés, participations et établissements, tels qu'ils existent réellement dans votre groupe.",
   ],
 ];
 const SOON: [string, string][] = [
-  ["Chiffre d'affaires consolidé", "avec le module Finance et la liaison à votre caisse."],
-  ["Masse salariale et ratios", "calculés à partir du planning et de votre comptabilité."],
-  ["Comparaison des performances", "les mêmes indicateurs pour tous vos établissements."],
+  ["Comparaison des établissements", "les mêmes indicateurs côte à côte, site par site."],
   ["Alertes et tableaux de bord de groupe", "avec le module Pilotage."],
 ];
 
@@ -111,8 +121,8 @@ export default async function GroupsPage() {
       <section className="st-wrap py-24 sm:py-32">
         <SectionHead
           eyebrow="Bientôt"
-          title="La vue financière du groupe arrive."
-          lead="Nous préférons vous le dire clairement : ces indicateurs ne sont pas encore ouverts aux membres. Ils arriveront avec les modules Finance et Pilotage, dans le même compte."
+          title="Ce qui arrive ensuite."
+          lead="Nous préférons vous le dire clairement : ces deux vues ne sont pas encore ouvertes aux membres. Elles arriveront avec le module Pilotage, dans le même compte."
         />
         <ul className="mx-auto mt-12 grid max-w-4xl gap-3 sm:grid-cols-2">
           {SOON.map(([t, d], i) => (

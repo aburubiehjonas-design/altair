@@ -38,3 +38,8 @@ services:
     # Démarré après l'application (le port 127.0.0.1:${ALTAIR_PORT} est libéré par l'ancienne version à la 1re bascule).
     depends_on: [app]
     networks: [internal]
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"

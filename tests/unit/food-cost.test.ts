@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { Money } from "@/lib/finance";
 import { DEFAULT_STORAGE_ZONES, NO_ZONE, totalsByZone, zoneOf, zoneOptions } from "@/lib/stock/storage-zones";
 import { foodCostFigures, ratioPct, type FoodCostRow } from "@/lib/stock/food-cost";
+import { isClosingIncomplete, uncountedCloseWarning } from "@/lib/services/purchasing/theoretical-stock";
 
 const P = { from: "2026-11-01", to: "2026-11-30" };
 const m = (v: string | null) => (v === null ? null : Money.of(v));
@@ -82,5 +83,32 @@ describe("Ratio matière", () => {
     expect(f.actualRatio).toMatchObject({ value: null, status: "missing" });
     expect(f.gapPts.value).toBeNull();
     expect(f.actualRatio.warnings.join(" ")).toMatch(/Cashpad/);
+  });
+  it("inventaire de fin partiel (audit Achats 21/12, 4 tours) : avertissement, et « Donnée manquante » au-delà de la moitié", () => {
+    expect(isClosingIncomplete(1, 2)).toBe(false);
+    expect(isClosingIncomplete(2, 3)).toBe(true);
+    expect(isClosingIncomplete(900, 901)).toBe(true);
+    expect(isClosingIncomplete(0, 0)).toBe(false);
+    expect(uncountedCloseWarning(0, "2026-12-06")).toEqual([]);
+    const warn = uncountedCloseWarning(900, "2026-12-06");
+    expect(warn[0]).toMatch(/^900 produit\(s\) compté\(s\) .* le 06\/12\/2026 : stock final inconnu/);
+    const base = {
+      rows: [row("food", "5.50", "4")],
+      sales: { amountHt: Money.of("37530.45"), daysWithSales: 6, sources: ["Caisse"], lastSyncAt: null },
+      period: P,
+      periodDays: 6,
+      stockReliability: "low" as const,
+      theoreticalMissing: false,
+      isDemo: false,
+      extraStockWarnings: warn,
+    };
+    const partial = foodCostFigures({ ...base, closingIncomplete: true });
+    expect(partial.actual).toMatchObject({ value: null, status: "missing" });
+    expect(partial.food.value).toBeNull();
+    expect(partial.actualRatio.value).toBeNull();
+    expect(partial.actual.warnings).toContain(warn[0]);
+    const some = foodCostFigures({ ...base, closingIncomplete: false });
+    expect(some.actual.value).toBe("5.50");
+    expect(some.actualRatio.warnings).toContain(warn[0]);
   });
 });

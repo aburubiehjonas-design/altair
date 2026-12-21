@@ -34,17 +34,17 @@ Connexions, appareils, journal « qui a fait quoi », conservation.
 | [db_guard_runs](#t-db_guard_runs) | Garde de la base (lot 6 Base de données, v0.497, ADR-308) : une ligne par contrôle de nuit. | 8 | commune |
 | [db_table_stats](#t-db_table_stats) | Taille et lignes de chaque table, une mesure par jour (croissance sur 7 et 30 jours). | 6 | commune |
 | [file_downloads](#t-file_downloads) | Journal des téléchargements de fichiers sensibles (confidentiel, restreint) et des exports : qui, quand, quel fichier. | 11 | RLS par organisation |
-| [known_devices](#t-known_devices) | Appareils déjà connus d'un compte (alerte de connexion depuis un nouvel appareil, ADR-181). | 8 | commune |
-| [mfa_challenges](#t-mfa_challenges) | Étape de double authentification entre le mot de passe et la session (jeton haché, 5 minutes). | 7 | commune |
+| [known_devices](#t-known_devices) | Appareils déjà connus d'un compte (alerte de connexion depuis un nouvel appareil, ADR-181). | 8 | RLS par organisation |
+| [mfa_challenges](#t-mfa_challenges) | Étape de double authentification entre le mot de passe et la session (jeton haché, 5 minutes). | 7 | RLS par organisation |
 | [privacy_requests](#t-privacy_requests) | Registre des demandes RGPD (accès, rectification, effacement, opposition). | 18 | RLS par organisation |
 | [push_subscriptions](#t-push_subscriptions) | Appareils activés pour les notifications push (Web Push) : un par navigateur et par personne. | 9 | RLS par organisation |
-| [recovery_codes](#t-recovery_codes) | Codes de secours à usage unique (empreinte SHA-256 seulement). | 5 | commune |
+| [recovery_codes](#t-recovery_codes) | Codes de secours à usage unique (empreinte SHA-256 seulement). | 5 | RLS par organisation |
 | [retention_holds](#t-retention_holds) | Durées de conservation (lot 3 Base de données, ADR-290) : fiche gardée au-delà de sa durée, avec le motif écrit par un responsable (litige en cours…). | 7 | RLS par organisation |
 | [retention_states](#t-retention_states) | Suivi d'une règle de conservation par organisation : premier et dernier préavis (30 jours au moins avant tout effacement), dernier passage et nombre de fiches traitées. | 9 | RLS par organisation |
 | [sensitive_views](#t-sensitive_views) | Journal des consultations sensibles (P0 §24, ADR-182) : qui a ouvert une page de finances, de banque, de salaires ou de documents confidentiels, et quand. | 6 | RLS par organisation |
 | [sessions](#t-sessions) | — | 8 | organization_id, sans RLS |
 | [tablet_devices](#t-tablet_devices) | Tablettes de l'établissement (v0.154) : borne de pointage ou tablette HACCP appairée depuis l'administration, sans compte de gérant ouvert dessus. | 19 | RLS par organisation |
-| [users](#t-users) | — | 21 | commune |
+| [users](#t-users) | — | 21 | RLS par organisation |
 
 <a id="t-account_invites"></a>
 
@@ -527,13 +527,13 @@ Organisations, sociétés, établissements, membres, réglages.
 | [establishment_regulatory_profiles](#t-establishment_regulatory_profiles) | Profil réglementaire saisi par l'établissement (tous les champs facultatifs ; booléen null = non renseigné). | 21 | RLS par organisation |
 | [establishments](#t-establishments) | — | 24 | RLS par organisation |
 | [intercompany_flows](#t-intercompany_flows) | Flux entre sociétés liées (v0.160) : refacturations, management fees, loyers, prêts, comptes courants, dividendes… « payeuse » = société qui paie ou supporte la charge ; « bénéficiaire » = celle qui reçoit. | 18 | RLS par organisation |
-| [membership_establishments](#t-membership_establishments) | — | 3 | commune |
-| [memberships](#t-memberships) | — | 9 | organization_id, sans RLS |
+| [membership_establishments](#t-membership_establishments) | — | 3 | RLS par organisation |
+| [memberships](#t-memberships) | — | 9 | RLS par organisation |
 | [notification_deliveries](#t-notification_deliveries) | Historique des envois du centre de notifications, canal par canal (cloche, e-mail, push, SMS), et file des push à envoyer. | 18 | RLS par organisation |
 | [notification_preferences](#t-notification_preferences) | Préférences par personne, par sujet et par canal (seuls les choix différents du réglage par défaut sont utiles). | 6 | RLS par organisation |
 | [notification_templates](#t-notification_templates) | Modèles personnalisés par l'organisation (un par sujet et par canal) ; sans ligne : modèle par défaut. | 7 | RLS par organisation |
 | [notifications](#t-notifications) | Notifications dans l'application (cloche de l'en-tête) ; lues quand la personne ouvre la page des notifications. | 9 | RLS par organisation |
-| [organizations](#t-organizations) | — | 18 | commune |
+| [organizations](#t-organizations) | — | 18 | RLS par organisation |
 | [platform_settings](#t-platform_settings) | Réglages de la plateforme (une seule ligne, id = 1), communs à toutes les organisations. | 8 | commune |
 
 <a id="t-client_measures"></a>
@@ -2410,7 +2410,7 @@ Relevés, nettoyage, étiquettes, sondes, contrôles, maintenance.
 | [lab_documents](#t-lab_documents) | — | 14 | RLS par organisation |
 | [lab_visits](#t-lab_visits) | — | 15 | RLS par organisation |
 | [logbook_entries](#t-logbook_entries) | Cahier de liaison entre services : message horodaté, équipe visée facultative, photo facultative, suivi « à traiter ». | 14 | RLS par organisation |
-| [logbook_reads](#t-logbook_reads) | Lecture d'un message du cahier de liaison (« lu par »). | 3 | commune |
+| [logbook_reads](#t-logbook_reads) | Lecture d'un message du cahier de liaison (« lu par »). | 3 | RLS par organisation |
 | [maintenance_interventions](#t-maintenance_interventions) | Interventions (entretien, réparation, contrôle réglementaire) : coût HT en décimal, prochaine échéance. | 17 | RLS par organisation |
 | [maintenance_invoices](#t-maintenance_invoices) | Factures de réparation et d'entretien (v0.158), rattachées à une panne ou à un équipement : lues dans Pennylane (rapprochement automatique par réparateur et montant), déposées en PDF (lu automatiquement) ou saisies. | 25 | RLS par organisation |
 | [maintenance_issues](#t-maintenance_issues) | Pannes signalées : statut ouvert → en_cours → resolu ; photo facultative. | 16 | RLS par organisation |
@@ -4215,9 +4215,9 @@ Fournisseurs, produits, commandes, réceptions, stocks, fiches techniques.
 | [platform_offer_hidden](#t-platform_offer_hidden) | Prix de la base masqué dans Commander pour certains restaurants (v0.262) : appliqué aussi aux restaurants qui reçoivent le prix plus tard. | 4 | RLS par organisation |
 | [platform_supplier_assignments](#t-platform_supplier_assignments) | Fournisseurs de la base Achats attribués à un compte en mode « seulement ceux cochés » (v0.230, Admin ALTAIR › fiche client). | 4 | RLS par organisation |
 | [platform_supplier_hidden](#t-platform_supplier_hidden) | Fournisseur de la base masqué pour certains restaurants (v0.288, demande du porteur du 08/12/2026) : sa fiche est archivée chez eux (historique gardé, plus proposé dans Commander) et ne leur revient pas tant qu'il res… | 4 | RLS par organisation |
-| [price_list_inboxes](#t-price_list_inboxes) | Adresse de réception des mercuriales (v0.694, demande de Jonas du 20/12/2026) : un alias de la boîte Gmail d'ALTAIR (« boite+m-<jeton>@gmail.com ») propre à un groupe d'établissements ou à un établissement. | 7 | commune |
+| [price_list_inboxes](#t-price_list_inboxes) | Adresse de réception des mercuriales (v0.694, demande de Jonas du 20/12/2026) : un alias de la boîte Gmail d'ALTAIR (« boite+m-<jeton>@gmail.com ») propre à un groupe d'établissements ou à un établissement. | 7 | RLS par organisation |
 | [price_list_mail_results](#t-price_list_mail_results) | Ce qu'une mercuriale reçue a fait dans une organisation : prix appliqués, lignes à vérifier, ou fournisseur inconnu. | 10 | RLS par organisation |
-| [price_list_mails](#t-price_list_mails) | E-mail reçu sur une adresse de mercuriales : jamais traité deux fois (identifiant du message), pièce jointe gardée. | 12 | commune |
+| [price_list_mails](#t-price_list_mails) | E-mail reçu sur une adresse de mercuriales : jamais traité deux fois (identifiant du message), pièce jointe gardée. | 12 | RLS par organisation |
 | [price_request_lines](#t-price_request_lines) | Ligne demandée : quantité en colis si le produit a un conditionnement, sinon en unité de stock (comme un bon de commande). | 11 | RLS par organisation |
 | [price_request_offers](#t-price_request_offers) | Prix proposé par un fournisseur pour une ligne, HT par unité de stock ; null = ne peut pas fournir. | 7 | RLS par organisation |
 | [price_request_suppliers](#t-price_request_suppliers) | Fournisseur consulté : lien personnel (empreinte seule), réponse et origine (en ligne ou saisie par l'acheteur). | 11 | RLS par organisation |
@@ -8606,7 +8606,7 @@ Mail, automatisations, intelligence, intégrations, documents.
 | [feedback_items](#t-feedback_items) | Idées, problèmes et questions envoyés depuis n'importe quel écran. | 22 | RLS par organisation |
 | [feedback_pulses](#t-feedback_pulses) | Micro-question après usage (« Cela vous a fait gagner du temps ? | 8 | RLS par organisation |
 | [feedback_testers](#t-feedback_testers) | Programme « Testeurs ALTAIR » : personnes volontaires pour essayer les nouveautés avant tout le monde et donner leur avis. | 3 | RLS par organisation |
-| [feedback_votes](#t-feedback_votes) | Une voix par personne et par idée. | 3 | commune |
+| [feedback_votes](#t-feedback_votes) | Une voix par personne et par idée. | 3 | RLS par organisation |
 | [integration_connections](#t-integration_connections) | — | 14 | RLS par organisation |
 | [integration_sync_runs](#t-integration_sync_runs) | Historique des synchronisations d'un connecteur (ALTAIR Connect) : une ligne par lecture, manuelle ou automatique. | 11 | RLS par organisation |
 | [mail_accounts](#t-mail_accounts) | Boîte mail reliée (Gmail par OAuth, lecture seule ; Outlook à venir). | 15 | RLS par organisation |

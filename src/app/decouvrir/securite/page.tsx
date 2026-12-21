@@ -1,15 +1,16 @@
 import type { Metadata } from "next";
+import { sitePageMeta } from "@/lib/site/social";
 import { SiteIcon } from "@/components/site/icons";
 import { FinalCta, PageHero, delay } from "@/components/site/parts";
 import { SECURITY } from "@/lib/site/catalog";
 import { siteSignupOpen } from "@/lib/site/signup";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = sitePageMeta({
   title: "Sécurité, confidentialité et fiabilité d'ALTAIR",
   description:
     "Données cloisonnées, mots de passe hachés, rôles par module, journal d'audit, sauvegardes chaque nuit : ce qui protège réellement vos données dans ALTAIR.",
-  alternates: { canonical: "/decouvrir/securite" },
-};
+  path: "/decouvrir/securite",
+});
 
 export default async function SecurityPage() {
   const signupOpen = await siteSignupOpen();
