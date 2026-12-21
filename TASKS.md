@@ -7,6 +7,7 @@
 - [x] Achats, 4 tours d'audit avec corrections (v0.778) : ratio matière juste avec un inventaire incomplet, avoir trop grand confirmé, brouillon de commande allégé, finitions téléphone (K-760).
 - [x] Site vitrine 4 tours (v0.777) : partage par page, 3 textes faux corrigés, onglets tablette, 44 px au doigt. Reste : HTTP/2 Nginx (root), liste « Bientôt » à revoir avec Jonas.
 - [x] Audit applis, 4 tours (v0.776) : R1-01 à R4-02, AP2-11. Reste avec Jonas : notification réelle, AP2-14, AP2-18, empreinte Google Play (K-733).
+- [x] Notifications iPhone : clé Apple lue sous toutes ses formes (v0.781). Reste : essai réel de Jonas après mise en ligne.
 - [x] Audit HACCP + pages communes 100/100, tour 2 (v0.766) : recherche (onglets RH, écrans HACCP, fautes de frappe, Ctrl K), notifications regroupées, suivi HACCP « — », accueil lecture seule.
 - [x] Audit HACCP + pages communes 100/100, tour 1 (v0.765) : page Aide (404), allergènes par établissement (K-580), pluriels HACCP, textes des rappels.
 - [x] Faire connaître ALTAIR (v0.763, migration 0289) : 9 conseils pratiques sourcés sur le site, Admin › « Faire connaître ALTAIR » (actions Google, recherches visées, réseaux d'ALTAIR, calendrier de publications, campagnes Google Ads à importer), « sans paiement » sur le site (go de Jonas le 21/12).

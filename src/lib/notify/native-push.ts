@@ -72,13 +72,36 @@ function fcmAccount(): ServiceAccount | null {
     return null;
   }
 }
+/**
+ * Clé .p8 d'Apple lue sous les formes rencontrées dans un secret (lot 4 des applis, v0.781) : fichier .p8 en base64 (forme
+ * prévue), fichier .p8 collé tel quel, ou seulement les lignes du milieu du fichier (déjà du base64 : décodées, elles ne
+ * contiennent pas « PRIVATE KEY », et le serveur répondait « clé absente » alors que le secret était bien posé). Retenue
+ * seulement si c'est une vraie clé privée de courbe elliptique (celle d'Apple).
+ */
+export function readApnsP8(value: string | undefined): string | null {
+  const raw = (value ?? "").trim();
+  if (!raw) return null;
+  const body = raw.replace(/\\n/g, "\n");
+  const decoded = fromB64(body) ?? "";
+  const pem = (b64: string) => `-----BEGIN PRIVATE KEY-----\n${b64.replace(/\s+/g, "")}\n-----END PRIVATE KEY-----\n`;
+  const candidates = [decoded, body, fromB64(decoded) ?? ""].filter((c) => c.includes("PRIVATE KEY"));
+  if (/^[A-Za-z0-9+/=\s]+$/.test(body)) candidates.push(pem(body));
+  for (const c of candidates) {
+    try {
+      const k = createPrivateKey(c);
+      if (k.asymmetricKeyType === "ec") return k.export({ type: "pkcs8", format: "pem" }).toString();
+    } catch {
+      /* forme suivante */
+    }
+  }
+  return null;
+}
+
 function apnsKey(): { p8: string; keyId: string; teamId: string } | null {
-  const p8 = fromB64(process.env.ALTAIR_APNS_KEY_P8);
+  const p8 = readApnsP8(process.env.ALTAIR_APNS_KEY_P8);
   const keyId = (process.env.ALTAIR_APNS_KEY_ID ?? "").trim(),
     teamId = (process.env.ALTAIR_APNS_TEAM_ID ?? "").trim();
-  return p8?.includes("PRIVATE KEY") && /^[A-Z0-9]{10}$/.test(keyId) && /^[A-Z0-9]{10}$/.test(teamId)
-    ? { p8, keyId, teamId }
-    : null;
+  return p8 && /^[A-Z0-9]{10}$/.test(keyId) && /^[A-Z0-9]{10}$/.test(teamId) ? { p8, keyId, teamId } : null;
 }
 
 /** Plateformes dont les clés d'envoi sont présentes sur ce serveur. */
