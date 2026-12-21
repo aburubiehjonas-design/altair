@@ -23,6 +23,7 @@ import { loadScope } from "../../scope-data";
 import { archiveSensorAction, createSensorAction, rotateSensorAction, simulateSensorAction } from "../auto-actions";
 import { EstablishmentPicker } from "@/components/ui/establishment-picker";
 import { fmtDateTime } from "@/lib/format/date-heure";
+import { pluriel } from "@/lib/format/pluriel";
 
 export const metadata: Metadata = { title: "Sondes de température" };
 
@@ -141,7 +142,7 @@ export default async function SensorsPage({
           <div className="grid grid-cols-1 gap-6 xl:grid-cols-[1.6fr_1fr]">
             <Card className="xl:self-start">
               <CardTitle hint={est.name}>
-                {sensors.filter((x) => !x.sensor.archivedAt).length} sonde(s) active(s)
+                {pluriel(sensors.filter((x) => !x.sensor.archivedAt).length, "sonde active")}
               </CardTitle>
               {!sensors.length ? (
                 <EmptyState title="Aucune sonde">

@@ -154,7 +154,13 @@ export function PacksHome({
           </span>
           <div>
             <p className="text-lg font-semibold">Rien à faire</p>
-            <p className="text-sm">Tout est à jour dans vos modules.</p>
+            {/* Tour 2 (pages communes 100/100) : un compte en lecture seule ne reçoit pas les tâches de l'équipe ;
+                « tout est à jour » aurait pu être faux (HACCP en retard). */}
+            <p className="text-sm">
+              {ctx.role === "viewer"
+                ? "Votre accès est en lecture seule : les tâches de l'équipe ne s'affichent pas ici."
+                : "Tout est à jour dans vos modules."}
+            </p>
           </div>
         </div>
       ) : (

@@ -14,7 +14,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
     priority:
       p === SITE_HOME
         ? 1
-        : p.includes("/modules/") || p.includes("/solutions/") || p.includes("/alternatives/")
+        : p.includes("/modules/") || p.includes("/solutions/") || p.includes("/conseils/")
           ? 0.8
           : 0.6,
   }));

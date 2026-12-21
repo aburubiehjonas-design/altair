@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Building2, Globe, Images, Network, Wrench, type LucideIcon } from "lucide-react";
+import { Building2, Globe, Images, Megaphone, Network, Wrench, type LucideIcon } from "lucide-react";
 import { cn } from "@/components/ui/cn";
 
 type Page = { href: string; label: string };
@@ -14,7 +14,7 @@ type Section = {
 };
 
 /**
- * Les cinq onglets de l'administration (audit admin AD-17) et leurs pages. Technique est rangé en deux familles
+ * Les six onglets de l'administration (audit admin AD-17) et leurs pages. Technique est rangé en deux familles
  * (Code et surveillance · Base de données) au lieu de huit pastilles à la suite.
  */
 export function adminSections(baseAchats: boolean): Section[] {
@@ -60,6 +60,21 @@ export function adminSections(baseAchats: boolean): Section[] {
       icon: Globe,
       hint: "Santé, inscriptions, boîte d'envoi",
       groups: [{ pages: [{ href: "/plateforme/site", label: "Site" }] }],
+    },
+    {
+      key: "notoriete",
+      label: "Faire connaître ALTAIR",
+      icon: Megaphone,
+      hint: "Google, réseaux sociaux et publicité d'ALTAIR",
+      groups: [
+        {
+          pages: [
+            { href: "/plateforme/notoriete", label: "Google" },
+            { href: "/plateforme/notoriete/reseaux", label: "Réseaux sociaux" },
+            { href: "/plateforme/notoriete/google-ads", label: "Google Ads" },
+          ],
+        },
+      ],
     },
     {
       key: "technique",

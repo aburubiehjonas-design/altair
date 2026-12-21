@@ -18,6 +18,7 @@ import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { sniffMime } from "@/lib/services/team/employee-space";
 import { isCalendarDay } from "@/lib/format/date-heure";
+import { pluriel } from "@/lib/format/pluriel";
 
 const C = schema.pestControlContracts,
   V = schema.pestControlVisits,
@@ -740,7 +741,7 @@ export async function runPestReminders(now = new Date(), dbx: DB = defaultDb) {
       items.push({
         key: `nuisibles_retard:${c.id}:${month}`,
         title: `Passage nuisibles en retard (prévu vers le ${due.split("-").reverse().join("/")})`,
-        detail: `Contrat ${c.providerName} : ${c.visitsPerYear} passage(s) par an. Appelez le prestataire, puis notez le passage dans ALTAIR (Nuisibles).`,
+        detail: `Contrat ${c.providerName} : ${pluriel(c.visitsPerYear, "passage")} par an. Appelez le prestataire, puis notez le passage dans ALTAIR (Nuisibles).`,
       });
     if (c.endsOn && c.endsOn < today)
       items.push({
