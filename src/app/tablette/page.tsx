@@ -159,7 +159,7 @@ function TabletHeader({
     <header className="mb-3 flex items-center gap-3">
       <AltairMark className="h-9 w-9 shrink-0" />
       <div className="min-w-0 flex-1">
-        <p className="text-sm font-semibold">{title}</p>
+        <h1 className="text-sm font-semibold">{title}</h1>
         <p className="truncate text-xs text-muted">
           {establishment} · {name}
         </p>

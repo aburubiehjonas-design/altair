@@ -35,6 +35,8 @@ export const APP_FILE_ROUTES: readonly RegExp[] = [
   /^\/planning\/(export-mois|pdf)$/,
   /^\/plateforme\/(base-de-donnees\/cube\/export|chiffres\/export)$/,
   /^\/pointeuse\/paie\/export$/,
+  // R4-01 (tour 4, v0.780) : photo de pointage ouverte depuis Pointeuse et Émargement (lien « nouvel onglet »).
+  /^\/pointeuse\/photo\/[^/]+$/,
   /^\/reputation\/lien\/carte-pdf$/,
   /^\/rh\/acomptes\/[^/]+\/attestation$/,
   /^\/rh\/(affichages\/pdf|controle\/dossier|duerp\/pdf|fin-de-mois\/variables|presence\/pdf)$/,
