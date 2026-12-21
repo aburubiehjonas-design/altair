@@ -37,6 +37,7 @@ import { parisInstant } from "@/lib/social/rules";
 import { createCampaign } from "@/lib/services/marketing/marketing";
 import { addManualEvent } from "@/lib/services/team/clock";
 import { serviceDay } from "@/lib/team/clock";
+import { seedDemoTeamHistory, type DemoScheduled } from "@/lib/demo/team-history";
 import { addDocument } from "@/lib/services/finance/business-docs";
 import { saveBudget } from "@/lib/services/finance/budget";
 import { createInvoice, createSupplier } from "@/lib/services/purchasing/purchases";
@@ -277,6 +278,29 @@ export async function populateDemoOrganization(
       hours: "8",
       rate: "12,40",
     },
+    // Lot 5 de l'audit RH du 21/12 : une brigade plus réaliste (un sous-chef, un employé polyvalent embauché récemment).
+    {
+      est: brasserie,
+      team: "Cuisine",
+      firstName: "Yanis",
+      birthName: "Démo",
+      position: "Sous-chef",
+      kind: "cdi",
+      level: "IV",
+      hours: "39",
+      rate: "15,10",
+    },
+    {
+      est: brasserie,
+      team: "Cuisine",
+      firstName: "Maël",
+      birthName: "Essai",
+      position: "Employé polyvalent",
+      kind: "cdi",
+      level: "I",
+      hours: "35",
+      rate: "12,40",
+    },
     {
       est: cafe,
       team: "Salle",
@@ -290,14 +314,20 @@ export async function populateDemoOrganization(
     },
   ] as const;
   const monday = mondayOf(today);
+  const scheduled: DemoScheduled[] = [];
+  const demoClockDays: string[] = [];
   for (const p of staff) {
-    const start = addDays(today, -200);
+    // Embauches échelonnées : Maël il y a 45 jours (visite d'information et DPAE encore dans les 3 mois), Yanis il y a 4 mois.
+    const start = addDays(today, p.firstName === "Maël" ? -45 : p.firstName === "Yanis" ? -120 : -200);
     const emp = await createEmployee(ctx, {
       establishmentId: p.est.id,
       team: p.team,
       firstName: p.firstName,
       birthName: p.birthName,
-      email: `${p.firstName.toLowerCase()}.demo@exemple.invalid`,
+      email: `${p.firstName
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "")
+        .toLowerCase()}.demo@exemple.invalid`,
       contract: {
         kind: p.kind,
         startDate: p.kind === "extra" ? addDays(today, -3) : start,
@@ -311,10 +341,12 @@ export async function populateDemoOrganization(
       },
     });
     if (p.kind !== "cdi") continue;
-    // Planning fictif de la semaine : du mardi au samedi, repos dimanche et lundi.
+    scheduled.push({ id: emp.id, establishmentId: p.est.id, team: p.team, firstName: p.firstName });
+    // Planning fictif de la semaine : du mardi au samedi, repos dimanche et lundi ; coupure l'après-midi, amplitude
+    // sous 13 h (audit RH du 21/12, lot 5 : la démo ne doit pas montrer une alerte par jour et par salarié).
     for (let i = 1; i <= 5; i++) {
       const evening =
-        p.team === "Salle" ? { startTime: "11:00", endTime: "15:00" } : { startTime: "09:30", endTime: "14:30" };
+        p.team === "Salle" ? { startTime: "11:00", endTime: "15:00" } : { startTime: "10:00", endTime: "14:30" };
       await createShift(ctx, {
         establishmentId: p.est.id,
         employeeId: emp.id,
@@ -327,7 +359,7 @@ export async function populateDemoOrganization(
         employeeId: emp.id,
         date: addDays(monday, i),
         startTime: "18:30",
-        endTime: "23:00",
+        endTime: p.team === "Salle" ? "23:00" : "22:30",
         tag: "Fermeture",
       });
     }
@@ -337,6 +369,7 @@ export async function populateDemoOrganization(
     const service = serviceDay(new Date());
     const yesterday = addDays(service < today ? service : today, -1);
     if (p.firstName === "Camille") {
+      demoClockDays.push(yesterday);
       for (const [kind, time] of [
         ["in", "09:34"],
         ["break_start", "12:00"],
@@ -355,6 +388,8 @@ export async function populateDemoOrganization(
     await setAbsence(ctx, { employeeId: emp.id, date: monday, kind: "repos_hebdo" });
     await setAbsence(ctx, { employeeId: emp.id, date: addDays(monday, 6), kind: "repos_hebdo" });
   }
+  // Trois semaines passées publiées, validées puis pointées (src/lib/demo/team-history.ts).
+  await seedDemoTeamHistory(ctx, scheduled, monday, [...demoClockDays, today]);
 
   // HACCP fictif : équipements de la brasserie et une tournée de relevés conforme.
   const eqs = [
