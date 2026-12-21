@@ -222,7 +222,7 @@ export function lossTotalOf(
 }
 
 /** CA HT nourriture et boissons d'après la catégorie des lignes de caisse (interne : droits vérifiés par l'appelant). */
-async function revenueSplit(
+export async function revenueSplit(
   ctx: AccessContext,
   establishmentIds: string[],
   p: Period,
