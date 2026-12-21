@@ -214,7 +214,9 @@ export default async function NotorieteGooglePage() {
                   <span className="text-sm font-semibold text-fg">{k.app}</span>
                   <CopyButton text={k.keywords} label="Copier" />
                 </span>
-                <span className="mt-1 block text-xs text-muted [overflow-wrap:anywhere]">{k.keywords}</span>
+                <span className="mt-1 block text-xs text-muted [overflow-wrap:anywhere]">
+                  {k.keywords.replaceAll(",", ",\u200b")}
+                </span>
               </li>
             ))}
           </ul>

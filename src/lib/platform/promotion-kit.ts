@@ -110,7 +110,7 @@ export const GOOGLE_ACTIONS: PromoAction[] = [
     id: "stores",
     title: "Mots-clés dans les fiches App Store et Google Play",
     detail:
-      "Les fiches des applications sont des pages que Google affiche aussi : leurs textes reprennent les mots que les restaurateurs tapent (HACCP, planning, pointeuse, commandes).",
+      "Les fiches des applications sont des pages que Google affiche aussi. Recollez les mots-clés ci-contre dans App Store Connect (champ « Mots-clés » de chaque application), puis cochez.",
   },
   {
     id: "partenaires",
