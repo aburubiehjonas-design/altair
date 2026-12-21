@@ -335,7 +335,7 @@ export async function NetworkHome({ s, network, sp }: { s: Session; network: Soc
         {posts.length === 0 && <p className="mt-3 text-sm text-muted">Rien cette semaine.</p>}
       </Card>
       <p className="mt-3 text-xs">
-        <Link href="/reseaux-sociaux/idees" className="text-accent hover:underline">
+        <Link href="/reseaux-sociaux/idees" className="text-accent underline underline-offset-2">
           Idées et meilleurs horaires
         </Link>
       </p>
@@ -427,7 +427,7 @@ export async function NetworkSchedule({ s, network, sp }: { s: Session; network:
                 ))}
               </ul>
               <p className="mt-2 text-xs">
-                <Link href={`${base(network)}/photos`} className="text-accent hover:underline">
+                <Link href={`${base(network)}/photos`} className="text-accent underline underline-offset-2">
                   Ajouter des photos
                 </Link>
               </p>
@@ -583,7 +583,7 @@ export async function NetworkPhotos({ s, network, sp }: { s: Session; network: S
       )}
       {manage && (
         <p className="mt-3 text-xs">
-          <Link href="/reputation/photos" className="text-accent hover:underline">
+          <Link href="/reputation/photos" className="text-accent underline underline-offset-2">
             Renommer ou retirer une photo
           </Link>
         </p>
