@@ -542,8 +542,11 @@ export function CatalogShop({
   const total = Money.sum(groups.map((g) => g.ht));
   // Poste (v0.401) : deviné tout seul d'après les produits du panier (boissons → bar, entretien → entretien…), modifiable d'un geste.
   const [posteChoice, setPosteChoice] = useState<CostCenter | null>(null);
+  // Panier parti : le prochain envoi est un nouveau panier (nouvel identifiant), remis à zéro hors rendu.
+  useEffect(() => {
+    if (s.status === "success") submission.current = null;
+  }, [s]);
   if (useChanged(s) && s.status === "success") {
-    submission.current = null;
     setCart(keepLines);
     setPosteChoice(null);
   }
