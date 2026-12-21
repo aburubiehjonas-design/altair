@@ -10,7 +10,7 @@ export default async function parcours({ step, shot, loginAs, owner }) {
   await step("propriétaire : accueil avec bandeau DÉMO, sans lien vers un module « à venir »", async () => {
     await owner.page.waitForURL(BASE + "/");
     await owner.page.getByText("ENVIRONNEMENT DE DÉMONSTRATION").waitFor();
-    // v0.742 : le centre de commande du pilotage est retiré ; l'accueil est celui des modules choisis.
+    // v0.747 : le centre de commande du pilotage est retiré ; l'accueil est celui des modules choisis.
     assert.equal(
       await owner.page.locator('main a[href^="/modules/"]').count(),
       0,

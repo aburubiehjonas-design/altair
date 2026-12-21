@@ -1,6 +1,6 @@
 # Feuille de route
 
-**21/12/2026 (v0.742)** : modules masqués retirés du code à la demande de Jonas (copie complète sur la branche archive/modules-masques-v0705, données gardées).
+**21/12/2026 (v0.747)** : modules masqués retirés du code à la demande de Jonas (copie complète sur la branche archive/modules-masques-v0705, données gardées).
 
 **21/12/2026 (v0.741)** : audit des 5 applis v0.705, lot 1 « plus d'impasse » : la mauvaise appli dit laquelle est la vôtre, attestation expliquée avant de cliquer, notification d'essai, borne et barre Commande corrigées.
 

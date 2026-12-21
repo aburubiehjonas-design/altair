@@ -105,7 +105,7 @@ describe("Packs de modules et côté Finance/Pilotage masqué (v0.194)", () => {
       expect(pathHidden(p, view), p).toBe(false);
     for (const p of ["/connect", "/documents", "/conformite", "/automatisations", "/maintenance"])
       expect(pathHidden(p, view), p).toBe(true);
-    // v0.742 : un module retiré du code reste fermé même quand son côté est réaffiché ; ses adresses gardées suivent leur côté.
+    // v0.747 : un module retiré du code reste fermé même quand son côté est réaffiché ; ses adresses gardées suivent leur côté.
     const all = viewFor(["achats"], { "finance-pilotage": true, "autres-modules": true, "outils-secondaires": true });
     for (const p of ["/documents", "/reservations/1", "/studio", "/service", "/maintenance"])
       expect(pathHidden(p, all), p).toBe(true);
