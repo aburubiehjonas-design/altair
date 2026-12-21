@@ -539,7 +539,7 @@ export async function sendTransportRequests(
   today: string,
   employeeIds?: string[],
   dbx: DB = defaultDb,
-  opts: { auto?: boolean; reasons?: readonly ("manquant" | "expire" | "expire_bientot")[] } = {},
+  opts: { auto?: boolean; reasons?: readonly ("manquant" | "expire" | "expire_bientot")[]; now?: Date } = {},
 ) {
   assertPermission(ctx, "team.manage");
   const board = await transportBoard(ctx, establishmentId, month, today, dbx);
@@ -563,6 +563,8 @@ export async function sendTransportRequests(
           month,
           reason: t.status as "manquant" | "expire" | "expire_bientot",
           sentBy: actor,
+          // Passe automatique : l'heure du planificateur, base du délai de la seconde relance.
+          ...(opts.now ? { sentAt: opts.now } : {}),
         })
         .onConflictDoNothing()
         .returning({ id: R.id });
@@ -599,6 +601,92 @@ export async function sendTransportRequests(
   return { sent, skipped };
 }
 
+/** Délai avant la seconde relance automatique d'une demande restée sans réponse (audit RH du 21/12, RH-15). */
+export const SECOND_REMINDER_AFTER_DAYS = 7;
+
+/**
+ * Seconde relance (audit RH du 21/12, RH-15) : une demande du mois envoyée il y a au moins 7 jours, sans réponse du
+ * salarié, alors qu'aucun titre valable n'est arrivé depuis, est rappelée une seule fois. Pas de nouvelle demande (une
+ * seule par salarié et par mois) : un rappel dans son espace, noté au journal (`transport.request_again`), qui empêche
+ * un troisième envoi.
+ */
+export async function sendTransportSecondReminders(
+  ctx: AccessContext,
+  establishmentId: string,
+  month: string,
+  today: string,
+  now: Date,
+  dbx: DB = defaultDb,
+) {
+  assertPermission(ctx, "team.manage");
+  const board = await transportBoard(ctx, establishmentId, month, today, dbx);
+  const missing = board.rows.filter((r) => r.needsUpload).map((r) => r.employeeId);
+  if (!missing.length) return { sent: 0 };
+  const limit = new Date(now.getTime() - SECOND_REMINDER_AFTER_DAYS * 86_400_000);
+  const old = await dbx
+    .select({ employeeId: R.employeeId })
+    .from(R)
+    .where(
+      and(
+        eq(R.organizationId, ctx.organizationId),
+        eq(R.month, month),
+        inArray(R.employeeId, missing),
+        isNull(R.answer),
+        lte(R.sentAt, limit),
+      ),
+    );
+  if (!old.length) return { sent: 0 };
+  const A = schema.auditLog;
+  const already = new Set(
+    (
+      await dbx
+        .select({ entityId: A.entityId, after: A.after })
+        .from(A)
+        .where(
+          and(
+            eq(A.organizationId, ctx.organizationId),
+            eq(A.action, "transport.request_again"),
+            inArray(
+              A.entityId,
+              old.map((o) => o.employeeId),
+            ),
+          ),
+        )
+    )
+      .filter((a) => (a.after as { month?: string } | null)?.month === month)
+      .map((a) => a.entityId),
+  );
+  let sent = 0;
+  for (const o of old) {
+    if (already.has(o.employeeId)) continue;
+    await dbx.transaction(async (tx) => {
+      const [e] = await tx
+        .select({ userId: schema.employees.userId })
+        .from(schema.employees)
+        .where(eq(schema.employees.id, o.employeeId));
+      if (e?.userId)
+        await dispatchNotification(tx, ctx.organizationId, [e.userId], {
+          category: "documents_rh",
+          kind: "justificatif_transport",
+          title: `Rappel : justificatif de transport pour ${monthName(month)}`,
+          body: "Il manque toujours. Déposez-le en photo ou en PDF pour être remboursé sur votre paie.",
+          href: "/mon-planning/transport",
+          email: false,
+        });
+      await writeAudit(tx, {
+        organizationId: ctx.organizationId,
+        userId: null,
+        action: "transport.request_again",
+        entityType: "employee",
+        entityId: o.employeeId,
+        after: { month, auto: true },
+      });
+    });
+    sent++;
+  }
+  return { sent };
+}
+
 /** Jour du mois à partir duquel un justificatif mensuel manquant est demandé seul (le Navigo du mois s'achète au début du mois). */
 export const AUTO_REQUEST_FROM_DAY = 5;
 
@@ -607,7 +695,8 @@ export const AUTO_REQUEST_FROM_DAY = 5;
  * un salarié a déjà eu un titre validé reçoit la même demande ciblée que le bouton « Relancer » : justificatif du mois
  * manquant (à partir du 5), abonnement annuel terminé (à partir du 5) ou qui finit dans 30 jours (tous les jours). Une
  * seule demande par salarié et par mois (clé unique), jamais si un titre valable existe ou si le salarié a répondu « Je
- * n'ai plus d'abonnement ». Organisations de démonstration exclues.
+ * n'ai plus d'abonnement ». Organisations de démonstration exclues. Audit RH du 21/12 : une demande restée sans réponse
+ * 7 jours est rappelée une seule fois (`sendTransportSecondReminders`).
  */
 let lastRunDay: string | null = null;
 export async function runTransportReminders(
@@ -655,8 +744,10 @@ export async function runTransportReminders(
       const r = await sendTransportRequests(ctx, p.establishmentId, month, today, undefined, dbx, {
         auto: true,
         reasons,
+        now,
       });
-      sent += r.sent;
+      const again = await sendTransportSecondReminders(ctx, p.establishmentId, month, today, now, dbx);
+      sent += r.sent + again.sent;
       establishments++;
     } catch (e) {
       console.error("[transport:relance-auto]", e);
