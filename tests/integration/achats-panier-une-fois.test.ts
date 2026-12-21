@@ -68,10 +68,7 @@ describe("Panier envoyé une seule fois (ACH100-05)", () => {
   it("deux envois simultanés du même panier : une seule commande", async () => {
     const id = "0a9b8c7d-6e5f-4a3b-8c1d-2e3f4a5b6c7d";
     const before = (await ordersOf()).length;
-    const [a, b] = await Promise.all([
-      submitCart(A.ctx, cart(id), "Panier"),
-      submitCart(A.ctx, cart(id), "Panier"),
-    ]);
+    const [a, b] = await Promise.all([submitCart(A.ctx, cart(id), "Panier"), submitCart(A.ctx, cart(id), "Panier")]);
     expect((await ordersOf()).length).toBe(before + 1);
     expect(a[0]!.orderId).toBe(b[0]!.orderId);
   });
