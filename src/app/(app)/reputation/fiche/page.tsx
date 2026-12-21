@@ -78,6 +78,8 @@ export default async function GoogleFichePage({
   const est = scope.establishments.find((e) => e.id === scope.selection) ?? scope.establishments[0]!;
   const today = todayParis();
   const f = await getGoogleFiche(s.ctx, est.id, today);
+  // Fiche non reliée : seules la note et les avis (déjà dans ALTAIR) s'affichent, pas une rangée de « Donnée manquante » (MKA-02).
+  const linked = !!f.location;
   const rating = f.rating;
   const c = f.counter;
   const maxMonth = Math.max(1, ...f.months.map((m) => m.maps + m.search));
@@ -137,9 +139,7 @@ export default async function GoogleFichePage({
             <p className="mt-1 text-sm font-semibold text-muted">Donnée manquante</p>
           )}
         </div>
-        {f.kpis.map((k) => (
-          <Kpi key={k.figure.key} k={k} />
-        ))}
+        {linked && f.kpis.map((k) => <Kpi key={k.figure.key} k={k} />)}
       </section>
 
       <div className="mb-4 grid gap-4 lg:grid-cols-2">
@@ -223,84 +223,86 @@ export default async function GoogleFichePage({
         </Card>
       </div>
 
-      <div className="mb-4 grid gap-4 lg:grid-cols-2">
-        <Card data-fiche-months>
-          <CardTitle hint="Vues de la fiche par mois : sur Google Maps et dans la recherche Google.">
-            Vues par mois
-          </CardTitle>
-          {!f.months.length ? (
-            <p className="text-sm text-muted">Donnée manquante : {f.missingReason}</p>
-          ) : (
-            <>
-              <div className="flex h-40 items-end gap-2">
-                {f.months.map((x) => (
-                  <div
-                    key={x.month}
-                    className="flex flex-1 flex-col items-center gap-1"
-                    title={`${mLong(x.month)} : ${x.maps} sur Maps, ${x.search} en recherche`}
-                  >
-                    <div className="flex w-full max-w-10 flex-col justify-end" style={{ height: "8rem" }}>
-                      <div
-                        className="w-full rounded-t bg-accent/45"
-                        style={{ height: `${(x.search / maxMonth) * 100}%` }}
-                      />
-                      <div className="w-full bg-accent" style={{ height: `${(x.maps / maxMonth) * 100}%` }} />
+      {linked && (
+        <div className="mb-4 grid gap-4 lg:grid-cols-2">
+          <Card data-fiche-months>
+            <CardTitle hint="Vues de la fiche par mois : sur Google Maps et dans la recherche Google.">
+              Vues par mois
+            </CardTitle>
+            {!f.months.length ? (
+              <p className="text-sm text-muted">Donnée manquante : {f.missingReason}</p>
+            ) : (
+              <>
+                <div className="flex h-40 items-end gap-2">
+                  {f.months.map((x) => (
+                    <div
+                      key={x.month}
+                      className="flex flex-1 flex-col items-center gap-1"
+                      title={`${mLong(x.month)} : ${x.maps} sur Maps, ${x.search} en recherche`}
+                    >
+                      <div className="flex w-full max-w-10 flex-col justify-end" style={{ height: "8rem" }}>
+                        <div
+                          className="w-full rounded-t bg-accent/45"
+                          style={{ height: `${(x.search / maxMonth) * 100}%` }}
+                        />
+                        <div className="w-full bg-accent" style={{ height: `${(x.maps / maxMonth) * 100}%` }} />
+                      </div>
+                      <span className="text-xs text-muted">{mLabel(x.month)}</span>
                     </div>
-                    <span className="text-xs text-muted">{mLabel(x.month)}</span>
-                  </div>
-                ))}
-              </div>
-              <p className="mt-2 flex gap-4 text-xs text-muted">
-                <span>
-                  <span className="mr-1 inline-block h-2.5 w-2.5 rounded-sm bg-accent align-middle" />
-                  Google Maps
-                </span>
-                <span>
-                  <span className="mr-1 inline-block h-2.5 w-2.5 rounded-sm bg-accent/45 align-middle" />
-                  Recherche Google
-                </span>
-                <span>Mois en cours : jusqu&apos;à hier.</span>
-              </p>
-            </>
-          )}
-        </Card>
-        <Card data-fiche-keywords>
-          <CardTitle
-            hint={
-              f.keywordsMonth
-                ? `Recherches de ${mLong(f.keywordsMonth)} qui ont affiché votre fiche. Google masque le chiffre exact sous un seuil (« moins de … »).`
-                : "Recherches du mois dernier qui ont affiché votre fiche."
-            }
-          >
-            Ce que les gens tapent
-          </CardTitle>
-          {!f.keywords.length ? (
-            <p className="text-sm text-muted">
-              Donnée manquante :{" "}
-              {f.insights ? "Google n'a pas renvoyé de recherches pour le mois dernier." : f.missingReason}
-            </p>
-          ) : (
-            <ul className="space-y-2">
-              {f.keywords.map((k) => (
-                <li key={k.keyword} className="grid grid-cols-[1fr_auto] items-center gap-3 text-sm">
-                  <div>
-                    <p className="truncate">{k.keyword}</p>
-                    <div className="mt-1 h-1.5 rounded-full bg-surface-2">
-                      <div
-                        className="h-1.5 rounded-full bg-accent"
-                        style={{ width: `${((k.count ?? k.below ?? 0) / maxKw) * 100}%` }}
-                      />
-                    </div>
-                  </div>
-                  <span className="num text-xs font-semibold">
-                    {k.count !== null ? k.count.toLocaleString("fr-FR") : `moins de ${k.below}`}
+                  ))}
+                </div>
+                <p className="mt-2 flex gap-4 text-xs text-muted">
+                  <span>
+                    <span className="mr-1 inline-block h-2.5 w-2.5 rounded-sm bg-accent align-middle" />
+                    Google Maps
                   </span>
-                </li>
-              ))}
-            </ul>
-          )}
-        </Card>
-      </div>
+                  <span>
+                    <span className="mr-1 inline-block h-2.5 w-2.5 rounded-sm bg-accent/45 align-middle" />
+                    Recherche Google
+                  </span>
+                  <span>Mois en cours : jusqu&apos;à hier.</span>
+                </p>
+              </>
+            )}
+          </Card>
+          <Card data-fiche-keywords>
+            <CardTitle
+              hint={
+                f.keywordsMonth
+                  ? `Recherches de ${mLong(f.keywordsMonth)} qui ont affiché votre fiche. Google masque le chiffre exact sous un seuil (« moins de … »).`
+                  : "Recherches du mois dernier qui ont affiché votre fiche."
+              }
+            >
+              Ce que les gens tapent
+            </CardTitle>
+            {!f.keywords.length ? (
+              <p className="text-sm text-muted">
+                Donnée manquante :{" "}
+                {f.insights ? "Google n'a pas renvoyé de recherches pour le mois dernier." : f.missingReason}
+              </p>
+            ) : (
+              <ul className="space-y-2">
+                {f.keywords.map((k) => (
+                  <li key={k.keyword} className="grid grid-cols-[1fr_auto] items-center gap-3 text-sm">
+                    <div>
+                      <p className="truncate">{k.keyword}</p>
+                      <div className="mt-1 h-1.5 rounded-full bg-surface-2">
+                        <div
+                          className="h-1.5 rounded-full bg-accent"
+                          style={{ width: `${((k.count ?? k.below ?? 0) / maxKw) * 100}%` }}
+                        />
+                      </div>
+                    </div>
+                    <span className="num text-xs font-semibold">
+                      {k.count !== null ? k.count.toLocaleString("fr-FR") : `moins de ${k.below}`}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Card>
+        </div>
+      )}
 
       <div className="grid gap-4 lg:grid-cols-3">
         <Card data-fiche-stars>
@@ -325,64 +327,68 @@ export default async function GoogleFichePage({
             </ul>
           )}
         </Card>
-        <Card data-fiche-info>
-          <CardTitle hint="Telle que Google l'affiche.">Ma fiche</CardTitle>
-          {!f.info ? (
-            <p className="text-sm text-muted">Donnée manquante : {f.missingReason}</p>
-          ) : (
-            <dl className="space-y-2 text-sm">
-              {(
-                [
-                  ["Nom", f.info.title],
-                  ["Catégories", f.info.categories.join(", ") || null],
-                  ["Adresse", f.info.address],
-                  ["Téléphone", f.info.phone],
-                  ["Site", f.info.website],
-                  ["Horaires", f.info.hours],
-                ] as const
-              ).map(([k, v]) => (
-                <div key={k} className="grid grid-cols-[6.5rem_1fr] gap-2">
-                  <dt className="text-muted">{k}</dt>
-                  <dd className={v ? "" : "text-muted"}>{v ?? "Non renseigné"}</dd>
-                </div>
-              ))}
-            </dl>
-          )}
-        </Card>
-        <Card data-fiche-todo>
-          <CardTitle hint="Une fiche complète remonte plus souvent dans Google Maps.">
-            {f.completeness.pct === null ? "Fiche complète" : `Fiche complète à ${f.completeness.pct} %`}
-          </CardTitle>
-          {f.completeness.pct === null ? (
-            <p className="text-sm text-muted">Donnée manquante : {f.missingReason}</p>
-          ) : !f.completeness.todo.length ? (
-            <p className="text-sm font-semibold text-success">Rien à compléter.</p>
-          ) : (
-            <ul className="space-y-1.5 text-sm">
-              {f.completeness.todo.map((t) => (
-                <li key={t.label} className="flex gap-2">
-                  <span aria-hidden className="text-danger">
-                    ○
-                  </span>
-                  {t.label}
-                </li>
-              ))}
-              {f.completeness.done.map((t) => (
-                <li key={t.label} className="flex gap-2 text-muted">
-                  <Check aria-hidden className="mt-0.5 h-4 w-4 shrink-0 text-success" />
-                  {t.label}
-                </li>
-              ))}
-            </ul>
-          )}
-          <p className="mt-3 text-xs text-muted">
-            À compléter dans Google Business Profile ; voir aussi le{" "}
-            <Link href="/referencement" className="underline">
-              Référencement
-            </Link>
-            .
-          </p>
-        </Card>
+        {linked && (
+          <>
+            <Card data-fiche-info>
+              <CardTitle hint="Telle que Google l'affiche.">Ma fiche</CardTitle>
+              {!f.info ? (
+                <p className="text-sm text-muted">Donnée manquante : {f.missingReason}</p>
+              ) : (
+                <dl className="space-y-2 text-sm">
+                  {(
+                    [
+                      ["Nom", f.info.title],
+                      ["Catégories", f.info.categories.join(", ") || null],
+                      ["Adresse", f.info.address],
+                      ["Téléphone", f.info.phone],
+                      ["Site", f.info.website],
+                      ["Horaires", f.info.hours],
+                    ] as const
+                  ).map(([k, v]) => (
+                    <div key={k} className="grid grid-cols-[6.5rem_1fr] gap-2">
+                      <dt className="text-muted">{k}</dt>
+                      <dd className={v ? "" : "text-muted"}>{v ?? "Non renseigné"}</dd>
+                    </div>
+                  ))}
+                </dl>
+              )}
+            </Card>
+            <Card data-fiche-todo>
+              <CardTitle hint="Une fiche complète remonte plus souvent dans Google Maps.">
+                {f.completeness.pct === null ? "Fiche complète" : `Fiche complète à ${f.completeness.pct} %`}
+              </CardTitle>
+              {f.completeness.pct === null ? (
+                <p className="text-sm text-muted">Donnée manquante : {f.missingReason}</p>
+              ) : !f.completeness.todo.length ? (
+                <p className="text-sm font-semibold text-success">Rien à compléter.</p>
+              ) : (
+                <ul className="space-y-1.5 text-sm">
+                  {f.completeness.todo.map((t) => (
+                    <li key={t.label} className="flex gap-2">
+                      <span aria-hidden className="text-danger">
+                        ○
+                      </span>
+                      {t.label}
+                    </li>
+                  ))}
+                  {f.completeness.done.map((t) => (
+                    <li key={t.label} className="flex gap-2 text-muted">
+                      <Check aria-hidden className="mt-0.5 h-4 w-4 shrink-0 text-success" />
+                      {t.label}
+                    </li>
+                  ))}
+                </ul>
+              )}
+              <p className="mt-3 text-xs text-muted">
+                À compléter dans Google Business Profile ; voir aussi le{" "}
+                <Link href="/referencement" className="underline">
+                  Référencement
+                </Link>
+                .
+              </p>
+            </Card>
+          </>
+        )}
       </div>
     </>
   );
