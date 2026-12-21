@@ -173,12 +173,7 @@ export default async function MyDocuments() {
           </ul>
         </section>
       )}
-      <Section
-        title="Mon contrat"
-        empty={contractEmpty}
-        files={contracts}
-        label={(f) => f.title}
-      />
+      <Section title="Mon contrat" empty={contractEmpty} files={contracts} label={(f) => f.title} />
       <Section
         title="Mes fiches de paie"
         empty="Aucune fiche de paie pour l'instant."

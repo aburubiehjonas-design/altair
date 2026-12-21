@@ -68,7 +68,9 @@ export default async function MyPlanningApp({
         return mo.charAt(0).toUpperCase() + mo.slice(1);
       })(),
       value: fmtHours(pending ? m.contractMonth! : m.total),
-      sub: pending ? "heures au contrat" : m.validated
+      sub: pending
+        ? "heures au contrat"
+        : m.validated
           ? `dont ${fmtHours(m.validated)} validées`
           : m.clocked && !m.planned
             ? "heures pointées"
