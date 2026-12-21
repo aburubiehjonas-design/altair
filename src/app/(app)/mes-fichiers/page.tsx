@@ -16,9 +16,9 @@ import { UploadForm } from "./upload-form";
 export const metadata: Metadata = { title: "Mes fichiers" };
 
 const frDate = (d: string) => d.split("-").reverse().join("/");
-const chip = "inline-flex h-11 lg:h-9 items-center gap-1.5 rounded-full border px-3 text-sm";
+const chip = "inline-flex h-11 lg:h-8 items-center gap-1.5 rounded-full border px-3 text-sm";
 const small =
-  "inline-flex h-11 items-center gap-1.5 rounded-btn border border-border bg-surface px-3 text-sm font-semibold shadow-xs hover:border-border-strong hover:bg-surface-2 lg:h-9";
+  "inline-flex h-11 items-center gap-1.5 rounded-btn border border-border bg-surface px-3 text-sm font-semibold shadow-xs hover:border-border-strong hover:bg-surface-2 lg:h-10";
 
 /**
  * Mes fichiers (Marketing, v0.523) : menus, affiches et visuels d'événement finis (faits ailleurs),
@@ -178,7 +178,7 @@ export default async function MesFichiersPage({
                         submit="Retirer"
                         pending="…"
                         confirm={`Retirer « ${f.title} » de Mes fichiers ?`}
-                        buttonClass="inline-flex h-11 items-center rounded-btn border border-border bg-surface px-3 text-sm font-semibold text-danger hover:bg-surface-2 lg:h-9"
+                        buttonClass="inline-flex h-11 items-center rounded-btn border border-border bg-surface px-3 text-sm font-semibold text-danger hover:bg-surface-2 lg:h-10"
                       />
                     </div>
                   </details>

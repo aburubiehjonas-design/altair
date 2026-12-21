@@ -1,5 +1,6 @@
 /** Plan du site public (v0.310) : une seule source pour le menu, le pied de page, le plan du site et les tests de liens. */
 import { MODULES } from "./catalog";
+import { CONSEILS, conseilPath } from "./conseils";
 
 export { SITE_HOME, GUIDE_LINKS, PAGES, type NavLink } from "./nav-links";
 import { SITE_HOME, GUIDE_LINKS, PAGES, type NavLink } from "./nav-links";
@@ -16,4 +17,5 @@ export const ALL_SITE_PATHS: string[] = [
   ...Object.values(PAGES).map((p) => p.href),
   ...MODULE_LINKS.map((m) => m.href),
   ...GUIDE_LINKS.map((g) => g.href),
+  ...CONSEILS.map((c) => conseilPath(c.slug)),
 ];

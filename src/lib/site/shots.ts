@@ -2,7 +2,7 @@
  * Captures du site public en plusieurs largeurs (audit du site vitrine SV-07, v0.586) : le navigateur choisit la plus
  * petite qui suffit à l'écran. Les fichiers réduits sont produits par `node scripts/site-variantes.mjs`.
  */
-export const SHOT_WIDTHS = { d: [640, 960], t: [480, 800], m: [280] } as const;
+export const SHOT_WIDTHS = { d: [640, 960, 1280], t: [480, 800], m: [280] } as const;
 const FULL = { d: 1600, t: 1200, m: 560 } as const;
 
 /** « srcset » d'une capture /site/<nom>-<d|t|m>.webp ; undefined pour toute autre image. */

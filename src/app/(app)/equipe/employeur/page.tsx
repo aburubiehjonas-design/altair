@@ -46,7 +46,7 @@ export default async function EmployerPage({
         actions={
           <Link
             href="/equipe"
-            className="inline-flex h-9 items-center justify-center rounded-btn border border-border bg-surface px-3 text-meta font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2"
+            className="inline-flex h-10 items-center justify-center rounded-btn border border-border bg-surface px-3 text-meta font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2"
           >
             Retour à l&apos;équipe
           </Link>
@@ -55,7 +55,7 @@ export default async function EmployerPage({
       {scope.establishments.length > 1 && (
         <form method="get" className="mb-4 flex items-end gap-2">
           <div>
-            <label htmlFor="em-e" className="mb-1.5 block text-meta font-medium text-fg/90">
+            <label htmlFor="em-e" className="mb-1.5 block text-meta font-medium text-fg">
               Établissement
             </label>
             <Select id="em-e" name="e" defaultValue={est.id} className="h-9 text-meta">

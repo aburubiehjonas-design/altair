@@ -70,7 +70,7 @@ export default async function CreditRequestsPage({
         <form method="get" className="mb-4 flex flex-wrap items-end gap-2" aria-label="Filtrer les demandes">
           {scope.establishments.length > 1 && (
             <div>
-              <label htmlFor="a-e" className="mb-1.5 block text-meta font-medium text-fg/90">
+              <label htmlFor="a-e" className="mb-1.5 block text-meta font-medium text-fg">
                 Établissement
               </label>
               <Select id="a-e" name="e" defaultValue={scope.selection} className="h-9 text-meta">
@@ -84,7 +84,7 @@ export default async function CreditRequestsPage({
             </div>
           )}
           <div>
-            <label htmlFor="a-s" className="mb-1.5 block text-meta font-medium text-fg/90">
+            <label htmlFor="a-s" className="mb-1.5 block text-meta font-medium text-fg">
               Statut
             </label>
             <Select id="a-s" name="statut" defaultValue={status} className="h-9 text-meta">
@@ -98,7 +98,7 @@ export default async function CreditRequestsPage({
             </Select>
           </div>
           <div>
-            <label htmlFor="a-f" className="mb-1.5 block text-meta font-medium text-fg/90">
+            <label htmlFor="a-f" className="mb-1.5 block text-meta font-medium text-fg">
               Fournisseur
             </label>
             <Select id="a-f" name="fournisseur" defaultValue={supplierId} className="h-9 text-meta">

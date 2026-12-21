@@ -8,7 +8,7 @@ import { shrinkPhoto } from "@/lib/web/shrink-photo";
 import { setItemPhotoAction } from "./photo-actions";
 
 const small =
-  "inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-btn border border-border bg-surface px-3 text-meta font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2 disabled:cursor-not-allowed disabled:opacity-50";
+  "inline-flex h-10 cursor-pointer items-center gap-1.5 rounded-btn border border-border bg-surface px-3 text-meta font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2 disabled:cursor-not-allowed disabled:opacity-50";
 
 /** Photo du produit : automatique par défaut, ou celle du restaurant (prise au téléphone, réduite avant l'envoi). */
 export function ProductPhoto({

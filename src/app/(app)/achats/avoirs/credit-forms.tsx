@@ -320,7 +320,7 @@ export function CreditRequestForm({
                 type="button"
                 aria-label={`Retirer la ligne ${i + 1}`}
                 onClick={() => setLines((ls) => ls.filter((x) => x.key !== l.key))}
-                className="col-span-2 flex h-9 items-center justify-center gap-1 rounded-btn text-xs text-muted hover:bg-surface-2 hover:text-danger lg:col-span-1 lg:w-9"
+                className="col-span-2 flex h-10 items-center justify-center gap-1 rounded-btn text-xs text-muted hover:bg-surface-2 hover:text-danger lg:col-span-1 lg:w-9"
               >
                 <Trash2 className="h-4 w-4" aria-hidden />
                 <span className="lg:hidden">Retirer la ligne</span>

@@ -221,7 +221,7 @@ export default async function StocksPage({
               <form method="get" className="mb-4 flex flex-wrap items-end gap-2">
                 {scope.selection !== "all" && <input type="hidden" name="e" value={scope.selection} />}
                 <div>
-                  <label htmlFor="c-a" className="mb-1.5 block text-meta font-medium text-fg/90">
+                  <label htmlFor="c-a" className="mb-1.5 block text-meta font-medium text-fg">
                     Inventaire initial
                   </label>
                   <Select id="c-a" name="debut" defaultValue={a} className="h-9 text-meta">
@@ -233,7 +233,7 @@ export default async function StocksPage({
                   </Select>
                 </div>
                 <div>
-                  <label htmlFor="c-b" className="mb-1.5 block text-meta font-medium text-fg/90">
+                  <label htmlFor="c-b" className="mb-1.5 block text-meta font-medium text-fg">
                     Inventaire final
                   </label>
                   <Select id="c-b" name="fin" defaultValue={b} className="h-9 text-meta">

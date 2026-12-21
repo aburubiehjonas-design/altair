@@ -77,7 +77,7 @@ export default async function CloseAccountPage() {
               action={requestClosureAction}
               submit={`Fermer dans ${CLOSURE_DAYS} jours`}
               pending="Enregistrement…"
-              buttonClass="inline-flex h-9 items-center justify-center rounded-btn bg-danger px-4 text-sm font-semibold text-white shadow-xs hover:brightness-110 disabled:opacity-50"
+              buttonClass="inline-flex h-10 items-center justify-center rounded-btn bg-danger px-4 text-sm font-semibold text-white shadow-xs hover:brightness-110 disabled:opacity-50"
               confirm={`Fermer le compte « ${s.org.name} » ? Toutes les données seront effacées dans ${CLOSURE_DAYS} jours.`}
             >
               <div>

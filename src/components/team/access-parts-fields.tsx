@@ -25,7 +25,7 @@ export function AccessPartsFields({
   const offered = parts.filter((p) => (OFFERED_PARTS as readonly AccessPart[]).includes(p));
   return (
     <fieldset className="w-full text-sm" data-access-parts>
-      <legend className="mb-2 text-meta font-medium text-fg/90">
+      <legend className="mb-2 text-meta font-medium text-fg">
         {legend}{" "}
         <span className="font-normal text-muted">
           (cochez un ou plusieurs modules : le salarié ne voit que ceux-là)

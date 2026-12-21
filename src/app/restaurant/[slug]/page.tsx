@@ -105,7 +105,7 @@ export default async function RestaurantPage({ params }: Props) {
 
       <section className="mt-8 grid grid-cols-1 gap-4 sm:grid-cols-2">
         <div className="rounded-[var(--radius-card)] border border-border bg-surface p-4 shadow-xs">
-          <h2 className="text-sm font-semibold">Horaires</h2>
+          <h2 className="text-lead font-semibold">Horaires</h2>
           {hasHours ? (
             <table className="mt-2 w-full text-sm" data-hours>
               <tbody>
@@ -167,7 +167,11 @@ export default async function RestaurantPage({ params }: Props) {
       )}
 
       <p className="mt-10 flex items-center gap-2 text-xs text-muted">
-        <AltairMark className="h-4 w-4" /> Page tenue à jour par le restaurant avec ALTAIR.
+        <AltairMark className="h-4 w-4" /> Page tenue à jour par le restaurant avec{" "}
+        <a href="/decouvrir" className="font-semibold text-fg hover:underline" data-propulse>
+          ALTAIR, le système des restaurants
+        </a>
+        .
       </p>
     </main>
   );

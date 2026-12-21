@@ -375,7 +375,7 @@ export default async function ReservationsGooglePage({
                             {" · "}
                             <a
                               href={`tel:${r.phone.replace(/[^+\d]/g, "")}`}
-                              className="whitespace-nowrap underline-offset-2 hover:underline"
+                              className="whitespace-nowrap text-accent underline underline-offset-2"
                             >
                               {formatPhone(r.phone)}
                             </a>

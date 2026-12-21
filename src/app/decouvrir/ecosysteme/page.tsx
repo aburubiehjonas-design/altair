@@ -1,5 +1,6 @@
 import { Img } from "@/components/ui/img";
 import type { Metadata } from "next";
+import { sitePageMeta } from "@/lib/site/social";
 import { SiteLink as Link } from "@/components/site/link";
 import { ArrowRight } from "lucide-react";
 import { SiteIcon } from "@/components/site/icons";
@@ -7,12 +8,12 @@ import { AdaptiveShot, Captured, FinalCta, PageHero, SectionHead, delay } from "
 import { APPS, COMING_SOON, MODULES } from "@/lib/site/catalog";
 import { siteSignupOpen } from "@/lib/site/signup";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = sitePageMeta({
   title: "L'écosystème ALTAIR : tous les modules",
   description:
     "HACCP, RH & Planning, Achats, Marketing, Finance, multi-établissements : tous les modules ouverts aux membres d'ALTAIR, et ceux qui arrivent bientôt.",
-  alternates: { canonical: "/decouvrir/ecosysteme" },
-};
+  path: "/decouvrir/ecosysteme",
+});
 
 export default async function EcosystemPage() {
   const signupOpen = await siteSignupOpen();

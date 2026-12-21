@@ -18,7 +18,7 @@ export function ImportForm({
   const actionSubmit = useKeptSubmit(s, action);
   return (
     <form action={action} onSubmit={actionSubmit} className="space-y-4">
-      <label className="block text-meta font-medium text-fg/90">
+      <label className="block text-meta font-medium text-fg">
         Compte
         <select
           name="accountId"
@@ -33,7 +33,7 @@ export function ImportForm({
           ))}
         </select>
       </label>
-      <label className="block text-meta font-medium text-fg/90">
+      <label className="block text-meta font-medium text-fg">
         Relevé (CSV ou OFX)
         <input
           type="file"

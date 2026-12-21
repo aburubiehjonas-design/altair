@@ -113,14 +113,14 @@ export default async function ClockDayPage({
           <div className="flex flex-wrap items-center gap-2 text-sm">
             <Link
               href={q(shiftDay(day, -1))}
-              className="inline-flex h-9 items-center rounded-btn border border-border px-3 bg-surface font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2"
+              className="inline-flex h-10 items-center rounded-btn border border-border px-3 bg-surface font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2"
             >
               ← Veille
             </Link>
             {day !== today && (
               <Link
                 href={q(today)}
-                className="inline-flex h-9 items-center rounded-btn border border-border px-3 bg-surface font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2"
+                className="inline-flex h-10 items-center rounded-btn border border-border px-3 bg-surface font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2"
               >
                 Aujourd&apos;hui
               </Link>
@@ -128,14 +128,14 @@ export default async function ClockDayPage({
             {day < today && (
               <Link
                 href={q(shiftDay(day, 1))}
-                className="inline-flex h-9 items-center rounded-btn border border-border px-3 bg-surface font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2"
+                className="inline-flex h-10 items-center rounded-btn border border-border px-3 bg-surface font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2"
               >
                 Lendemain →
               </Link>
             )}
             <Link
               href={`/pointeuse/borne?e=${est.id}`}
-              className="ml-auto inline-flex h-9 shrink-0 items-center rounded-btn bg-accent px-3 font-semibold text-white shadow-accent hover:bg-accent-strong"
+              className="ml-auto inline-flex h-10 shrink-0 items-center rounded-btn bg-accent px-3 font-semibold text-white shadow-accent hover:bg-accent-strong"
             >
               Ouvrir la borne
             </Link>
@@ -294,7 +294,7 @@ export default async function ClockDayPage({
           {canManage && (
             <div className="grid gap-6 lg:grid-cols-2">
               <Card>
-                <h2 className="mb-1 text-body font-semibold leading-snug text-fg">Reporter dans le planning</h2>
+                <h2 className="mb-1 text-lead font-semibold leading-snug text-fg">Reporter dans le planning</h2>
                 <p className="mb-3 text-xs text-muted">
                   Valide les shifts de la journée avec les heures pointées (arrivée, départ, pauses). Les journées
                   incomplètes ou avec un pointage à valider restent à faire à la main dans le planning.
@@ -307,7 +307,7 @@ export default async function ClockDayPage({
                 />
               </Card>
               <Card>
-                <h2 className="mb-1 text-body font-semibold leading-snug text-fg">Ajouter un pointage oublié</h2>
+                <h2 className="mb-1 text-lead font-semibold leading-snug text-fg">Ajouter un pointage oublié</h2>
                 <p className="mb-3 text-xs text-muted">
                   Il est marqué « Saisie du responsable » avec votre nom et le motif.
                 </p>

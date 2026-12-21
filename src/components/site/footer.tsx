@@ -5,10 +5,20 @@ import { StoreBadges } from "@/components/site/stores";
 import { GUIDE_LINKS, MODULE_LINKS, PAGES, SITE_HOME } from "@/lib/site/nav";
 
 /** Pied de page du site public : plan complet, mentions de marque (© 2021, origine) (jamais le numéro de version). */
-export function SiteFooter({ signupOpen }: { signupOpen: boolean }) {
+export function SiteFooter({
+  signupOpen,
+  socials = [],
+}: {
+  signupOpen: boolean;
+  /** Comptes d'ALTAIR sur les réseaux (Admin ALTAIR › Faire connaître ALTAIR), absents tant qu'aucun n'est saisi. */
+  socials?: { key: string; label: string; url: string }[];
+}) {
   const cols: { title: string; links: { href: string; label: string }[] }[] = [
     { title: "Écosystème", links: [...MODULE_LINKS, PAGES.ecosysteme] },
-    { title: "Solutions", links: [...GUIDE_LINKS, PAGES.metiers, PAGES.groupes, PAGES.demonstration] },
+    {
+      title: "Solutions",
+      links: [...GUIDE_LINKS, PAGES.metiers, PAGES.groupes, PAGES.demonstration, PAGES.conseils],
+    },
     {
       title: "ALTAIR",
       links: [
@@ -28,7 +38,7 @@ export function SiteFooter({ signupOpen }: { signupOpen: boolean }) {
     <footer className="ink st-night border-t border-white/10">
       <div className="st-wrap grid gap-12 py-16 lg:grid-cols-[1.2fr_2fr]">
         <div>
-          <Link href={SITE_HOME} aria-label="ALTAIR, accueil du site" className="inline-block">
+          <Link href={SITE_HOME} aria-label="ALTAIR, accueil du site" className="inline-flex min-h-11 items-center">
             <AltairWordmark />
           </Link>
           <p className="mt-5 max-w-xs font-display text-xl font-semibold leading-snug text-white">
@@ -38,6 +48,22 @@ export function SiteFooter({ signupOpen }: { signupOpen: boolean }) {
             {ALTAIR_ORIGIN}
           </p>
           <StoreBadges tone="dark" className="mt-6 !justify-start" />
+          {socials.length > 0 && (
+            <ul aria-label="ALTAIR sur les réseaux" className="mt-6 flex flex-wrap gap-2">
+              {socials.map((n) => (
+                <li key={n.key}>
+                  <a
+                    href={n.url}
+                    rel="me noopener"
+                    target="_blank"
+                    className="inline-flex min-h-11 items-center rounded-full border border-white/20 px-4 text-sm font-semibold text-white/85 hover:border-white/50 hover:text-white"
+                  >
+                    {n.label}
+                  </a>
+                </li>
+              ))}
+            </ul>
+          )}
         </div>
         <nav aria-label="Pied de page" className="grid grid-cols-2 gap-8 sm:grid-cols-4">
           {cols.map((c) => (
@@ -48,7 +74,7 @@ export function SiteFooter({ signupOpen }: { signupOpen: boolean }) {
                   <li key={l.href}>
                     <Link
                       href={l.href}
-                      className="inline-flex min-h-9 items-center text-sm text-white/75 hover:text-white"
+                      className="inline-flex min-h-9 items-center pointer-coarse:min-h-11 text-sm text-white/75 hover:text-white"
                     >
                       {l.label}
                     </Link>
@@ -60,9 +86,7 @@ export function SiteFooter({ signupOpen }: { signupOpen: boolean }) {
         </nav>
       </div>
       <div className="border-t border-white/10">
-        <p className="st-wrap py-5 text-xs text-white/50">
-          {ALTAIR_COPYRIGHT} · Les marques citées dans les comparaisons appartiennent à leurs propriétaires.
-        </p>
+        <p className="st-wrap py-5 text-xs text-white/50">{ALTAIR_COPYRIGHT}</p>
       </div>
     </footer>
   );

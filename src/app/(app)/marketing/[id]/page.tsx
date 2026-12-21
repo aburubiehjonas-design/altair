@@ -102,7 +102,7 @@ export default async function CampaignPage({ params }: { params: Promise<{ id: s
           {ret && <FigureCard figure={ret} />}
           {c.results && (
             <Card className="min-w-0 space-y-2 text-sm" data-tracking-results>
-              <h2 className="text-body font-semibold text-fg">Ouvertures et clics</h2>
+              <h2 className="text-lead font-semibold text-fg">Ouvertures et clics</h2>
               {c.results.measured === 0 ? (
                 <p className="text-muted" data-no-tracking>
                   Donnée manquante : aucun destinataire n&apos;avait accepté la mesure des ouvertures et des clics.
@@ -145,7 +145,7 @@ export default async function CampaignPage({ params }: { params: Promise<{ id: s
           )}
           {c.results && (
             <Card className="min-w-0 space-y-2 text-sm">
-              <h2 className="text-body font-semibold text-fg">Réservations</h2>
+              <h2 className="text-lead font-semibold text-fg">Réservations</h2>
               <dl className="space-y-1">
                 <div className="flex justify-between">
                   <dt>Destinataires</dt>
@@ -179,7 +179,7 @@ export default async function CampaignPage({ params }: { params: Promise<{ id: s
           )}
           {manage && draft && (
             <Card className="min-w-0 space-y-4">
-              <h2 className="text-body font-semibold text-fg">Envoi</h2>
+              <h2 className="text-lead font-semibold text-fg">Envoi</h2>
               <p className="text-sm">
                 <span className="num font-semibold" data-audience>
                   {c.audienceCount}

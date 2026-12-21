@@ -142,7 +142,7 @@ export function SupplierSelectList({
           const n = g.items.filter((x) => selected.has(x.id)).length;
           return (
             <details key={g.family} open className="group" data-supplier-family={g.family}>
-              <summary className="flex cursor-pointer list-none items-center gap-1.5 py-1.5 text-xs font-semibold uppercase tracking-wider text-fg/80 [&::-webkit-details-marker]:hidden">
+              <summary className="flex cursor-pointer list-none items-center gap-1.5 py-1.5 text-xs font-semibold uppercase tracking-wider text-muted [&::-webkit-details-marker]:hidden">
                 <ChevronDown
                   className="h-4 w-4 text-muted transition-transform group-[:not([open])]:-rotate-90"
                   aria-hidden
@@ -321,7 +321,7 @@ export function SupplierSelectList({
             <div className="max-h-[65vh] space-y-5 overflow-y-auto px-6 py-5 text-sm">
               <section>
                 <p className="mb-2 font-semibold">Sera effacé</p>
-                <ul className="space-y-1 text-fg/90" data-supplier-delete-totals>
+                <ul className="space-y-1 text-fg" data-supplier-delete-totals>
                   <li>
                     {plural(preview.totals.prices, "prix de mercuriale", "prix de mercuriale")}
                     {preview.totals.priceHistory > 0 &&

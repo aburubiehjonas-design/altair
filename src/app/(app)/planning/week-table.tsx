@@ -10,7 +10,7 @@ import { TeamRows } from "./team-rows";
 
 /** Vue Semaine : la grille des 7 jours. */
 export function WeekTable({ v }: { v: PlanningView }) {
-  const { zone, today, monday, Groups, Weather, w, canManage, shownTeams, base, c, dayMinutes } = v;
+  const { zone, department, Events, today, monday, Groups, Weather, w, canManage, shownTeams, base, c, dayMinutes } = v;
   return (
     <>
       <div
@@ -32,7 +32,7 @@ export function WeekTable({ v }: { v: PlanningView }) {
                 />
               </th>
               {w.days.map((d, i) => (
-                <th key={d} className="border-l border-border/60 px-2 py-2 text-center font-medium text-fg/80">
+                <th key={d} className="border-l border-border/60 px-2 py-2 text-center font-medium text-muted">
                   <Link
                     href={`${base}&semaine=${monday}&vue=jour&jour=${d}`}
                     title={`Voir le ${DAY_LABELS[i]!.toLowerCase()} ${shortDate(d)} · ${fmtHours(dayMinutes(d))} planifiées`}
@@ -49,7 +49,10 @@ export function WeekTable({ v }: { v: PlanningView }) {
                   <div className="mt-1 flex justify-center empty:hidden">
                     <Groups date={d} />
                   </div>
-                  <DayMarks date={d} first={i === 0} zone={zone} />
+                  <div className="mt-1 flex justify-center empty:hidden">
+                    <Events date={d} />
+                  </div>
+                  <DayMarks date={d} first={i === 0} zone={zone} department={department} />
                 </th>
               ))}
             </tr>

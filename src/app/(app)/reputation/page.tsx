@@ -225,7 +225,7 @@ export default async function ReputationPage({
                           )}
                         </span>
                       </span>
-                      {r.text && <span className="mt-1 line-clamp-2 block text-sm text-fg/85">{r.text}</span>}
+                      {r.text && <span className="mt-1 line-clamp-2 block text-sm text-fg">{r.text}</span>}
                       {r.themes.length > 0 && (
                         <span className="mt-1 flex flex-wrap gap-1">
                           {r.themes.map((t) => (

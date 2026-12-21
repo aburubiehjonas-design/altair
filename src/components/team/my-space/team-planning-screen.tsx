@@ -101,7 +101,7 @@ export async function TeamPlanningScreen({
       <div className="mb-4 flex items-center gap-2">
         <Link
           href={href(addDays(date, -step))}
-          className="grid h-9 w-9 place-items-center rounded-btn border border-border bg-surface font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2"
+          className="grid h-10 w-9 place-items-center rounded-btn border border-border bg-surface font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2"
           aria-label="Période précédente"
         >
           <ChevronLeft className="h-4 w-4" />
@@ -113,7 +113,7 @@ export async function TeamPlanningScreen({
         </p>
         <Link
           href={href(addDays(date, step))}
-          className="grid h-9 w-9 place-items-center rounded-btn border border-border bg-surface font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2"
+          className="grid h-10 w-9 place-items-center rounded-btn border border-border bg-surface font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2"
           aria-label="Période suivante"
         >
           <ChevronRight className="h-4 w-4" />
@@ -121,7 +121,7 @@ export async function TeamPlanningScreen({
         {date !== today && (
           <Link
             href={href(today)}
-            className="inline-flex h-9 items-center rounded-btn border border-border px-3 text-xs bg-surface font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2"
+            className="inline-flex h-10 items-center rounded-btn border border-border px-3 text-xs bg-surface font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2"
           >
             Aujourd&apos;hui
           </Link>

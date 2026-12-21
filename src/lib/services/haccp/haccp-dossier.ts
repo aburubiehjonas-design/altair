@@ -43,6 +43,7 @@ import { sortCurve } from "@/lib/haccp/cooling";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { personnelBoard } from "@/lib/services/haccp/haccp-personnel";
 import { registerCompleteness } from "@/lib/services/haccp/haccp-completeness";
+import { pluriel } from "@/lib/format/pluriel";
 
 const MAX_DAYS = 366;
 /** Plafond par rubrique : au-delà, le dossier est refusé (jamais tronqué en silence) et la période doit être découpée. */
@@ -291,9 +292,9 @@ export async function haccpDossier(
     {
       kind: "para",
       size: 9,
-      text: `${comp.openDays} jour(s) ouvert(s) contrôlé(s) (jour en cours exclu). ${
+      text: `${pluriel(comp.openDays, "jour ouvert contrôlé")} (jour en cours exclu). ${
         comp.closedDays.length
-          ? `${comp.closedDays.length} jour(s) fermé(s) exclu(s) : ${frDays(comp.closedDays)}.`
+          ? `${pluriel(comp.closedDays.length, "jour fermé exclu")} : ${frDays(comp.closedDays)}.`
           : "Aucun jour fermé."
       } « En retard » : relevé reçu plus de 15 minutes après l'heure indiquée.`,
     },
@@ -753,7 +754,7 @@ export function allergenDossierBlocks(dishes: readonly MatrixDish[], updatedAt: 
   const intro =
     `État au ${fmtDateTime(now)}${updatedAt ? `, fiches techniques modifiées pour la dernière fois le ${fmtDateTime(updatedAt)}` : ""}. Calcul depuis les produits et sous-recettes de chaque fiche. ` +
     (missing.length
-      ? `${missing.length} plat(s) sur ${dishes.length} ont des allergènes non renseignés ou non vérifiés : ils ne sont jamais annoncés sans allergène au client.`
+      ? `${pluriel(missing.length, "plat")} sur ${dishes.length} ${missing.length > 1 ? "ont" : "a"} des allergènes non renseignés ou non vérifiés : ils ne sont jamais annoncés sans allergène au client.`
       : `Les ${dishes.length} plats ont des allergènes renseignés et vérifiés.`);
   const ordered = [...missing, ...dishes.filter((d) => !d.undeclared.length)];
   return [

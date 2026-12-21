@@ -47,7 +47,8 @@ import {
   recordTrace,
   startProductTemperature,
 } from "@/lib/services/haccp/haccp-trace";
-import { productTempKindLabel } from "@/lib/haccp/rules";
+import { EQUIPMENT_KINDS, productTempKindLabel } from "@/lib/haccp/rules";
+import { STARTER_EQUIPMENT } from "@/lib/haccp/starter";
 import {
   markOpenToday,
   saveClosedWeekdays,
@@ -121,7 +122,9 @@ export async function syncOfflineReadingsAction(
     return {
       ok: true,
       retry: false,
-      message: r.count ? `${pluriel(r.count, "relevé saisi")} hors ligne envoyé(s).` : "Relevés hors ligne déjà reçus.",
+      message: r.count
+        ? `${pluriel(r.count, "relevé saisi")} hors ligne ${Number(r.count) > 1 ? "envoyés" : "envoyé"}.`
+        : "Relevés hors ligne déjà reçus.",
     };
   } catch (e) {
     const f = toError(e);
@@ -230,6 +233,43 @@ export async function saveEquipmentAction(_p: FormState, f: FormData): Promise<F
   revalidatePath("/haccp", "layout");
   if (id) redirect(`/haccp/equipements?e=${input.establishmentId}`);
   return { status: "success", message: `« ${input.name.trim()} » ajouté.` };
+}
+
+/**
+ * Équipements courants en un clic (audit « nouveau membre autonome », 21/12/2026) : chaque case cochée devient un équipement
+ * suivi en température, avec la plage de repère de son type. Même service que le formulaire (droits, établissement, journal).
+ */
+export async function addStarterEquipmentAction(_p: FormState, f: FormData): Promise<FormState> {
+  const s = await requirePage("haccp.manage");
+  const establishmentId = str(f, "establishmentId");
+  const codes = new Set(f.getAll("preset").map(String));
+  const picked = STARTER_EQUIPMENT.filter((x) => codes.has(x.code));
+  if (!picked.length) return { status: "error", message: "Cochez au moins un équipement." };
+  try {
+    for (const x of picked) {
+      const k = EQUIPMENT_KINDS.find((e) => e.code === x.kind)!;
+      await saveEquipment(s.ctx, null, {
+        establishmentId,
+        name: x.name,
+        kind: x.kind,
+        location: x.location,
+        tempTracked: true,
+        tempMin: k.min ?? "",
+        tempMax: k.max ?? "",
+        readingsPerDay: "2",
+        foodCategory: null,
+        thresholdReason: "",
+      });
+    }
+  } catch (e) {
+    return toError(e);
+  }
+  revalidatePath("/haccp", "layout");
+  revalidatePath("/");
+  return {
+    status: "success",
+    message: picked.length > 1 ? `${picked.length} équipements ajoutés.` : `« ${picked[0]!.name} » ajouté.`,
+  };
 }
 
 export async function archiveEquipmentAction(f: FormData): Promise<void> {

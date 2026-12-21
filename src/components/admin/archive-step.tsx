@@ -24,7 +24,7 @@ export function ArchiveStep({ archivedAt }: { archivedAt: string | null }) {
         href="/administration/donnees/export"
         download
         onClick={() => setTimeout(() => router.refresh(), 2500)}
-        className="inline-flex h-9 items-center gap-2 rounded-btn border border-border bg-surface px-4 text-sm font-semibold text-fg no-underline shadow-xs hover:border-border-strong hover:bg-surface-2"
+        className="inline-flex h-10 items-center gap-2 rounded-btn border border-border bg-surface px-4 text-sm font-semibold text-fg no-underline shadow-xs hover:border-border-strong hover:bg-surface-2"
         data-archive-download
       >
         <Download className="h-4 w-4" aria-hidden />

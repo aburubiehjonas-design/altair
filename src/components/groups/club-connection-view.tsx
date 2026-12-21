@@ -17,7 +17,7 @@ const stamp = (d: Date) =>
     minute: "2-digit",
   }).format(d);
 const small =
-  "inline-flex h-11 items-center justify-center rounded-btn border border-border bg-surface px-3 text-sm font-semibold shadow-xs hover:border-border-strong hover:bg-surface-2 disabled:cursor-not-allowed disabled:opacity-50 lg:h-9";
+  "inline-flex h-11 items-center justify-center rounded-btn border border-border bg-surface px-3 text-sm font-semibold shadow-xs hover:border-border-strong hover:bg-surface-2 disabled:cursor-not-allowed disabled:opacity-50 lg:h-10";
 
 /** État du compte du Club pour chaque établissement (un compte du Club par établissement). */
 export async function clubStates(s: Session, establishments: Est[]) {

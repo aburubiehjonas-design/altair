@@ -60,7 +60,7 @@ export default async function LoyaltyPage({
             <Link
               key={e.id}
               href={`/clients/fidelite?e=${e.id}`}
-              className={`rounded-full border px-3 py-1.5 text-sm font-medium ${e.id === est.id ? "border-accent bg-accent-soft" : "border-border bg-surface hover:border-border-strong hover:bg-surface-2"}`}
+              className={`inline-flex h-11 shrink-0 items-center gap-1.5 rounded-full border px-3.5 text-sm touch-manipulation lg:h-8 ${e.id === est.id ? "border-accent/40 bg-accent-soft font-semibold text-accent" : "border-border bg-surface font-medium text-muted hover:bg-surface-2 hover:text-fg"}`}
             >
               {e.name}
             </Link>
@@ -103,7 +103,7 @@ export default async function LoyaltyPage({
           )}
           {k && (
             <section aria-label="Cartes de fidélité" data-card-kpis>
-              <h2 className="mb-2 text-body font-semibold text-fg">Cartes de fidélité</h2>
+              <h2 className="mb-2 text-lead font-semibold text-fg">Cartes de fidélité</h2>
               <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 xl:grid-cols-6">
                 {(
                   [
@@ -173,7 +173,7 @@ export default async function LoyaltyPage({
                       </span>
                       {m.state.available > 0 ? (
                         <Badge tone="success">
-                          <Gift className="mr-0.5 inline h-3 w-3" aria-hidden />
+                          <Gift className="mr-0.5 inline h-3.5 w-3.5" aria-hidden />
                           {m.state.available} à offrir
                         </Badge>
                       ) : (
@@ -202,7 +202,7 @@ export default async function LoyaltyPage({
         <div className="space-y-4">
           {p && (
             <Card data-card-signup>
-              <h2 className="mb-1 text-body font-semibold text-fg">Carte de fidélité</h2>
+              <h2 className="mb-1 text-lead font-semibold text-fg">Carte de fidélité</h2>
               {qr && signup ? (
                 <>
                   <p className="mb-2 text-sm text-muted">
@@ -250,7 +250,7 @@ export default async function LoyaltyPage({
             </Card>
           )}
           <Card>
-            <h2 className="mb-1 text-body font-semibold text-fg">Règle du programme</h2>
+            <h2 className="mb-1 text-lead font-semibold text-fg">Règle du programme</h2>
             {manage ? (
               <ActionForm
                 action={saveLoyaltyProgramAction}
@@ -321,7 +321,7 @@ export default async function LoyaltyPage({
             )}
           </Card>
           <Card>
-            <h2 className="mb-1 text-body font-semibold text-fg">Faire revenir les membres</h2>
+            <h2 className="mb-1 text-lead font-semibold text-fg">Faire revenir les membres</h2>
             <p className="text-sm text-muted">
               Dans Marketing, les segments « Récompense de fidélité à offrir » et « À une visite d&apos;une récompense »
               ciblent ces clients, s&apos;ils ont donné leur accord e-mail.

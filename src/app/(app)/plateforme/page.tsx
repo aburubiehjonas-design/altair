@@ -121,7 +121,7 @@ export default async function PlatformPage({
     modules(o).length ? (
       <span className="flex flex-wrap gap-1">
         {modules(o).map((m) => (
-          <span key={m} className="rounded-full bg-surface-2 px-2 py-0.5 text-xs text-fg/80">
+          <span key={m} className="rounded-full bg-surface-2 px-2 py-0.5 text-xs text-muted">
             {m}
           </span>
         ))}

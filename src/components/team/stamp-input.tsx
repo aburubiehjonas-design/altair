@@ -21,7 +21,7 @@ export function StampInput({ name, initial }: { name: string; initial: string | 
           <span className="text-xs text-muted">Aucun tampon</span>
         )}
       </div>
-      <label className="inline-flex h-9 cursor-pointer items-center rounded-full border border-border bg-surface px-4 text-meta font-semibold text-fg shadow-xs hover:border-border-strong">
+      <label className="inline-flex h-8 cursor-pointer items-center rounded-full border border-border bg-surface px-4 text-meta font-semibold text-fg shadow-xs hover:border-border-strong">
         {preview ? "Remplacer l'image" : "Choisir l'image (PNG ou JPEG)"}
         <input
           type="file"
