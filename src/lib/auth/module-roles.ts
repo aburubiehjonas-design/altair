@@ -148,3 +148,42 @@ export function describeModuleRoles(
     label: `${d.label} · ${roles[d.code] === "modification" ? "lecture et modification" : "lecture"}`,
   }));
 }
+
+/** Niveau d'un module tel qu'un rôle complet le donne (audit rôles RO-03) : un rôle complet peut donner une partie des modifications. */
+export type ModuleAccessLevel = "aucun" | "en_partie" | "lecture" | "modification_partielle" | "modification";
+export const MODULE_ACCESS_LABEL: Record<ModuleAccessLevel, string> = {
+  aucun: "Aucun",
+  en_partie: "En partie",
+  lecture: "Lecture seule",
+  modification_partielle: "Lecture et une partie des modifications",
+  modification: "Lecture et modification",
+};
+
+/**
+ * Ce que des droits donnent, module par module (audit rôles RO-03, 21/12/2026) : la fiche d'accès montre ce qu'apporte un
+ * rôle complet (Responsable, Comptable…) au lieu de cartes « Aucun » qui faisaient croire à un accès nul.
+ */
+export function moduleAccessOf(
+  perms: ReadonlySet<string>,
+  packs?: readonly PackCode[],
+): { code: PackCode; label: string; tone: ModuleRoleDef["tone"]; level: ModuleAccessLevel }[] {
+  return MODULE_ROLES.filter((d) => !packs || packs.includes(d.code)).map((d) => {
+    const read = d.read.every((p) => perms.has(p));
+    const editOnly = d.edit.filter((p) => !d.read.includes(p));
+    const edits = editOnly.filter((p) => perms.has(p)).length;
+    // « En partie » ne compte que les droits propres au module (purchases.view, partagé avec la Finance, n'y suffit pas).
+    const others = new Set(MODULE_ROLES.filter((o) => o !== d).flatMap((o) => [...o.read, ...o.edit]));
+    const any = [...d.read, ...d.edit].some((p) => perms.has(p) && !others.has(p));
+    const level: ModuleAccessLevel =
+      read && edits === editOnly.length
+        ? "modification"
+        : read && edits > 0
+          ? "modification_partielle"
+          : read
+            ? "lecture"
+            : any
+              ? "en_partie"
+              : "aucun";
+    return { code: d.code, label: d.label, tone: d.tone, level };
+  });
+}

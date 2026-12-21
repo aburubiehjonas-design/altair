@@ -2,7 +2,11 @@
 
 ## V2 · Préparation du restaurant pilote
 
-- [x] Audit complet de la vitesse du 21/12 (v0.715) : Durées de conservation 2,7 Mo → 290 Ko ; restes notés dans K-702 (Achats › Prix Pennylane laissé au chantier Achats).
+- [x] Audit complet de la vitesse du 21/12 (v0.733) : Durées de conservation 2,7 Mo → 290 Ko ; restes notés dans K-703 (Achats › Prix Pennylane laissé au chantier Achats).
+- [x] Audit rôles et réglages du 21/12 (v0.731, RO-01 à RO-10) : pas d'escalade par la gestion des membres, rôle Achats sur l'accueil Achats, rôles lisibles module par module, comparaison des rôles, Mes accès, gérant de groupe verrouillé (attend la validation de Jonas).
+- [x] Site vitrine 100/100 (v0.732) : captures au design Épure, captures téléphone, contrastes, zones de toucher, titres Google.
+- [ ] HTTP/2 sur le bloc Nginx d'ALTAIR (accord de Jonas attendu, gain de vitesse du site).
+- [x] Accueil du site raccourci (v0.706, AX-12 de l'audit total).
 - [x] Audit total v0.700, lot 5 socle (v0.705) : AX-16, AX-17, AX-21, décision AX-18 (ADR-375) ; AX-19/AX-20 renvoyés aux chantiers sécurité et propreté (K-701).
 - [x] Audit total v0.700, lot 4 démo riche (v0.704) : AX-04, achats de démonstration (fournisseurs, produits, commandes).
 - [x] Audit total v0.700, lot 3 téléphone et site (v0.703) : AX-10, AX-11, AX-15 ; AX-12 laissé (reste K-700).

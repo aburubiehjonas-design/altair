@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { SiteLink as Link } from "@/components/site/link";
 import { ArrowRight } from "lucide-react";
-import { Browser, Captured, FinalCta, SectionHead, delay } from "@/components/site/parts";
+import { AdaptiveShot, Captured, FinalCta, SectionHead, delay } from "@/components/site/parts";
 import { ControlCenter } from "@/components/site/scenes";
 import { moduleBySlug } from "@/lib/site/catalog";
 import { siteSignupOpen } from "@/lib/site/signup";
@@ -102,7 +102,7 @@ export default async function GroupsPage() {
             </Link>
           </div>
           <div data-reveal="scale">
-            <Browser shot={admin.shots.desktop} />
+            <AdaptiveShot shot={admin.shots.desktop} />
             <Captured />
           </div>
         </div>
