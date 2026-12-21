@@ -36,6 +36,7 @@ export const metadata: Metadata = { title: "Charges fixes" };
 const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
 const DAYS = ["dim.", "lun.", "mar.", "mer.", "jeu.", "ven.", "sam."];
 const dayName = (iso: string) => DAYS[new Date(`${iso}T12:00:00Z`).getUTCDay()]!;
+const fr = (iso: string) => iso.split("-").reverse().join("/");
 const missing = <span className="text-xs text-muted">Donnée manquante</span>;
 
 /**
@@ -317,15 +318,19 @@ export default async function FixedChargesPage({
 
       {data.manual.length > 0 && (
         <Card className="mt-6">
-          <CardTitle hint="Ajoutées à la main ; elles se répètent toutes seules.">Saisies à la main</CardTitle>
+          <CardTitle hint="Ajoutées à la main. Celles « chaque mois, trimestre ou année » se répètent toutes seules ; une charge « une fois » ne compte que sur ses dates.">
+            Saisies à la main
+          </CardTitle>
           <ul className="divide-y divide-border" data-manual-fixed>
             {data.manual.map((x) => (
               <li key={x.id} className="flex flex-wrap items-center justify-between gap-3 py-2">
                 <div>
                   <p className="font-medium">{x.label}</p>
                   <p className="text-xs text-muted">
-                    {x.recurrence === "none" ? "Une fois" : recurrenceLabel(x.recurrence)} · depuis le{" "}
-                    {x.periodStart.split("-").reverse().join("/")}
+                    {/* Audit 100/100 C-08 : la fréquence exacte et les dates réellement couvertes. */}
+                    {x.recurrence === "none"
+                      ? `Une fois · du ${fr(x.periodStart)} au ${fr(x.periodEnd)}`
+                      : `${recurrenceLabel(x.recurrence)} · depuis le ${fr(x.periodStart)}${x.recurrenceUntil ? `, jusqu'au ${fr(x.recurrenceUntil)}` : ""}`}
                     {pennyCats.has(x.category) ? " · remplacée ce mois-ci par Pennylane" : ""}
                   </p>
                 </div>

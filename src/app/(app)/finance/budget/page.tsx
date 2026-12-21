@@ -239,8 +239,9 @@ export default async function BudgetPage({
           </table>
         </div>
         <p className="mt-2 text-xs text-muted">
-          Vert : objectif tenu (CA et couverts atteints, charges et ratios de coût sous l&apos;objectif). Ratios en % du
-          CA HT ; écart en points.
+          Vert : objectif tenu (CA et couverts atteints, charges et ratios de coût sous l&apos;objectif). Coût
+          nourriture en % du CA nourriture et boissons en % du CA boissons (comme Mon argent) quand la caisse les
+          distingue, sinon du CA HT ; personnel en % du CA HT ; écart en points.
         </p>
       </Card>
 
