@@ -1,10 +1,10 @@
 import type { Metadata } from "next";
 import { requirePage } from "@/lib/auth/session";
-import { listMembers } from "@/lib/services/account/members";
+import { grantableModuleLevelsFor, grantableRolesFor, listMembers } from "@/lib/services/account/members";
 import { listEstablishments } from "@/lib/services/account/structure";
 import { normalizePacks } from "@/lib/modules/packs";
 import { Alert, Card, CardTitle, PageHeader } from "@/components/ui/primitives";
-import { MembersCard } from "../members";
+import { MembersCard, RolesComparison } from "../members";
 
 export const metadata: Metadata = { title: "Équipe et accès" };
 
@@ -21,7 +21,7 @@ export default async function MembersPage({
     <div className="max-w-3xl">
       <PageHeader
         title="Équipe et accès"
-        description="Qui peut se connecter à ALTAIR, à quels modules et à quels restaurants. Les droits changent dès la prochaine page de la personne."
+        description="Qui peut se connecter à ALTAIR, à quels modules et à quels restaurants. Un changement de rôle ou d'établissements déconnecte la personne ; le réglage fin s'applique dès sa prochaine page."
       />
       {removed && (
         <div className="mb-4">
@@ -36,8 +36,13 @@ export default async function MembersPage({
           ests={ests.map(({ e }) => ({ id: e.id, name: e.name }))}
           isOwner={s.ctx.role === "owner"}
           restricted={s.ctx.establishmentIds !== null}
+          allowedRoles={grantableRolesFor(s.ctx)}
+          allowedLevels={grantableModuleLevelsFor(s.ctx)}
         />
       </Card>
+      <div className="mt-4">
+        <RolesComparison packs={normalizePacks(s.org.modulePacks)} />
+      </div>
     </div>
   );
 }
