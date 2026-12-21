@@ -2,6 +2,16 @@ import { routeSession } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { receivedPriceListFile } from "@/lib/services/purchasing/price-list-inbox";
 
+const SAFE_TYPES = new Set([
+  "application/pdf",
+  "image/jpeg",
+  "image/png",
+  "image/webp",
+  "text/csv",
+  "text/plain",
+  "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+]);
+
 /** Pièce jointe d'une mercuriale reçue par e-mail (téléchargement, compte connecté seulement : filtre organisation). */
 export async function GET(_req: Request, { params }: { params: Promise<{ id: string }> }) {
   const s = await routeSession();
@@ -14,7 +24,8 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
   const name = f.fileName.replace(/[^\w.\- ]+/g, "_").slice(0, 120) || "mercuriale";
   return new Response(Buffer.from(f.content), {
     headers: {
-      "content-type": f.mime,
+      // Type annoncé par l'expéditeur de l'e-mail : seuls les types de mercuriale connus passent, le reste en binaire.
+      "content-type": SAFE_TYPES.has(f.mime.toLowerCase()) ? f.mime.toLowerCase() : "application/octet-stream",
       "content-disposition": `attachment; filename="${name}"`,
       "x-content-type-options": "nosniff",
       "cache-control": "private, no-store",

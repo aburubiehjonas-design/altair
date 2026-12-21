@@ -110,12 +110,14 @@
   /* Rayons (UX-18) : en plus de ceux de Tailwind (xs 2, sm 4, md 6, lg 8, xl 12, 2xl 16, 3xl 24, 4xl 32). */
   /* Refonte du 20/12/2026 : rayons resserrés, une seule famille (8 / 10 / 12 / 16 / 20). */
   --radius-btn: 8px;         /* boutons, champs, pastilles carrées */
-  --radius-tile: 10px;       /* tuiles et lignes cliquables */
+  --radius-tile: 12px;       /* tuiles et lignes cliquables (12 depuis v0.719, audit design D-08) */
   --radius-panel: 12px;
   --radius-sheet: 20px;      /* grands panneaux, feuilles du téléphone */
   /* Rayons de Tailwind resserrés du même pas : les écrans qui écrivent rounded-2xl ou rounded-3xl suivent la refonte. */
-  --radius-2xl: 14px;
-  --radius-3xl: 16px;
+  /* Audit design D-08 (v0.752) : 11 arrondis mesurés → 4 (8 champ et bouton, 12 carte et tuile, 20 feuille, rond). */
+  --radius-md: 8px;
+  --radius-2xl: 12px;
+  --radius-3xl: 12px;
   --radius-4xl: 20px;
   /* Palette d'état (UX-18) : les nuances déjà utilisées par les écrans (feux du planning, présence, HACCP, météo…),
      nommées ici une fois pour toutes. Aucun écran n'écrit plus de couleur hexadécimale dans ses classes. */
@@ -327,6 +329,10 @@ button:not(:disabled), [role="button"], summary, label[for] { cursor: pointer; }
   :root[data-nav="rail"] .page-subnav { display: block; }
   :root[data-nav="rail"] .nav-item { justify-content: center; padding-left: 0; padding-right: 0; }
   :root[data-nav="rail"] .nav-collapse svg { transform: rotate(180deg); }
+  /* Audit design D-01 (v0.751) : « Vos pages » passe dans la colonne ; repliée en icônes, la colonne ne la montre pas et
+     l'accueil garde sa rangée « Vos pages ». */
+  :root[data-nav="rail"] [data-nav-recent] { display: none; }
+  :root:not([data-nav="rail"]):has([data-nav-recent]) [data-recent-pages] { display: none; }
   .app-grid { grid-template-columns: var(--nav-w) minmax(0, 1fr); transition: grid-template-columns 220ms var(--ease-out-soft); }
 }
 /* Planning sur tablette paysage (v0.431, audit R-07) : le menu passe en rail d'icônes pour que les 7 jours tiennent sans glisser. */
@@ -492,13 +498,10 @@ main:has([data-subnav-here]) [data-breadcrumbs] { display: none; }
   letter-spacing: -0.005em;
 }
 
-/* Applis téléphone (v0.680) : quand le bouton « Page ▾ » du groupe est affiché, il sert de titre ; le titre de l'en-tête
-   Achats (même mot) et sa flèche retour (déjà dans la barre du bas) ne sont plus répétés à l'écran, le titre reste lu par
-   les lecteurs d'écran. */
+/* Applis téléphone (v0.680) : quand la ligne « Page ▾ » du groupe est affichée, la flèche retour de l'en-tête Achats
+   (déjà dans la barre du bas et dans cette ligne) n'est pas répétée. Depuis v0.718 (audit design D-04), cette ligne est
+   une petite ligne au-dessus du titre : le titre de l'en-tête reste visible. */
 @media (max-width: 1023px) {
-  :root:has([data-subnav-picker]:not(.hidden)) [data-module-header] > h1 {
-    position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap;
-  }
   :root:has([data-subnav-picker]:not(.hidden)) [data-module-header] > a[aria-label="Retour"] { display: none; }
   :root:has([data-subnav-picker]:not(.hidden)) [data-module-header] > div { order: 0; }
 }
@@ -512,6 +515,15 @@ main:has([data-subnav-here]) [data-breadcrumbs] { display: none; }
     .phone-fold > div { margin-top: 0; }
   }
 }
+
+/* Audit design D-05 (v0.753) : signature de la marque. Fine bande en haut de l'application et des pages de compte, aux
+   couleurs du logo : marine, filet blanc, rouge (aplats, pas de dégradé). Le rouge reste sinon réservé à l'urgent. */
+.brand-stripe { position: relative; }
+.brand-stripe::before {
+  content: ""; position: absolute; inset: 0 0 auto 0; height: 3px; pointer-events: none;
+  background: linear-gradient(90deg, var(--color-accent, #0c3974) 0 78%, #fff 78% 79%, #c42f33 79% 100%);
+}
+@media print { .brand-stripe::before { display: none; } }
 
 /* Fiche d'accès d'un membre (audit rôles RO-03, 21/12/2026) : le résumé du rôle complet choisi, ou les cartes par module. */
 [data-role-scope] [data-role-summary-for] { display: none; }
@@ -528,3 +540,11 @@ main:has([data-subnav-here]) [data-breadcrumbs] { display: none; }
 [data-role-scope]:has(option[value="viewer"]:checked) [data-role-summary-for="viewer"],
 [data-role-scope]:has(option[value="staff"]:checked) [data-role-summary-for="staff"],
 [data-role-scope]:has(option[value="cuisine"]:checked) [data-role-summary-for="cuisine"] { display: block; }
+
+/* Audit design D-06 (v0.754) : longues listes au téléphone, 20 lignes puis « Afficher les N suivantes » (PhoneMore). */
+@media (max-width: 639.98px) {
+  [data-phone-more="closed"] ul > li:nth-child(n + 21),
+  [data-phone-more="closed"] tbody > tr:nth-child(n + 21) {
+    display: none;
+  }
+}

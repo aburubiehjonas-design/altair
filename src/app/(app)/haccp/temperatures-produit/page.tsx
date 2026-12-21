@@ -125,7 +125,7 @@ export default async function ProductTempPage({
           <Card className="min-w-0 2xl:self-start">
             <CardTitle hint="30 derniers jours">Historique</CardTitle>
             {!history.length ? (
-              <EmptyState title="Aucun contrôle terminé">Donnée manquante.</EmptyState>
+              <EmptyState title="Aucun contrôle terminé">Rien pour l&apos;instant.</EmptyState>
             ) : (
               <div className="overflow-x-auto">
                 <table className={tableClass}>

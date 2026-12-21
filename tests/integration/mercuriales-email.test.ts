@@ -36,6 +36,7 @@ let n = 0;
 const mail = (to: string, over: Partial<InboxMessage> = {}): InboxMessage => ({
   messageId: `<m${++n}@martin-mer.fr>`,
   from: "Pêcherie Martin <commandes@martin-mer.fr>",
+  senderVerified: true,
   subject: "Mercuriale semaine 52",
   date: new Date("2026-12-21T07:00:00Z"),
   recipients: [to],
@@ -115,10 +116,11 @@ describe("Mercuriales reçues par e-mail", () => {
       ],
     });
     const r = await processPriceListMail(m, new Date("2026-12-21T08:00:00Z"));
-    expect(r).toEqual({ accounts: 2 });
-    // A : fournisseur reconnu au domaine de son e-mail ; B : par le nom « Pêcherie Martin » dans l'expéditeur.
+    expect(r).toEqual({ accounts: 1 }); // B : rien appliqué seul (fournisseur reconnu au nom seulement)
+    // A : fournisseur reconnu au domaine de son e-mail (prouvé par Gmail) : appliqué. B : reconnu seulement au nom
+    // « Pêcherie Martin » dans l'expéditeur : rien ne s'applique seul (audit sécurité du 21/12/2026).
     expect(await offerPrice(A.org.id, saumonA)).toBe("21.500000");
-    expect(await offerPrice(B.org.id, saumonB)).toBe("21.500000");
+    expect(await offerPrice(B.org.id, saumonB)).not.toBe("21.500000");
     expect(await offerPrice(A.org.id, barA)).toBeNull();
     const [ra] = await receivedPriceLists(A.ctx);
     expect(ra).toMatchObject({ status: "a_verifier", applied: 1, supplierId: supA, fileName: "mercuriale.csv" });
@@ -127,7 +129,8 @@ describe("Mercuriales reçues par e-mail", () => {
       ["Turbot", "non_reconnu"],
     ]);
     const [rb] = await receivedPriceLists(B.ctx);
-    expect(rb).toMatchObject({ applied: 1, supplierId: supB });
+    expect(rb).toMatchObject({ status: "a_verifier", applied: 0, supplierId: supB });
+    expect(rb!.pending.find((p) => p.name === "Saumon")?.reason).toBe("non_verifie");
     // Le même e-mail relu au passage suivant n'est pas traité deux fois.
     expect(await processPriceListMail(m)).toEqual({ accounts: 0 });
     expect(await receivedPriceLists(A.ctx)).toHaveLength(1);
@@ -158,6 +161,23 @@ describe("Mercuriales reçues par e-mail", () => {
     const [after] = await receivedPriceLists(A.ctx);
     expect(after!.reviewedAt).not.toBeNull();
     expect(after!.applied).toBe(2);
+  });
+
+  it("expéditeur usurpé (« De » tapé à la main, non prouvé par Gmail) : aucun prix ne change, tout reste à vérifier", async () => {
+    const before = await offerPrice(A.org.id, saumonA);
+    const r = await processPriceListMail(
+      mail(`altair+m-${groupToken}@gmail.com`, {
+        senderVerified: false,
+        attachments: [csv("Désignation;Prix HT\nSaumon;27,00\n")],
+      }),
+      new Date("2026-12-21T08:00:00Z"),
+    );
+    expect(r).toEqual({ accounts: 0 });
+    expect(await offerPrice(A.org.id, saumonA)).toBe(before);
+    const last = (await receivedPriceLists(A.ctx)).find((x) => x.pending.some((p) => p.rawPrice.includes("27")));
+    expect(last).toMatchObject({ status: "a_verifier", applied: 0 });
+    expect(last!.pending.map((p) => p.reason)).toEqual(["non_verifie"]);
+    await dismissPendingPriceLines(A.ctx, last!.id);
   });
 
   it("adresse d'un établissement : sans pièce jointe, illisible, fournisseur inconnu", async () => {

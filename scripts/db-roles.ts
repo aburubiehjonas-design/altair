@@ -29,6 +29,11 @@ export async function ensureAppRole(pool: Pool, user: string, password: string):
       "GRANT USAGE, SELECT, UPDATE ON ALL SEQUENCES IN SCHEMA public TO altair_tenant",
     ])
       await c.query(g);
+    // Le GRANT ci-dessus redonne toutes les colonnes de users : les secrets des comptes (empreinte, TOTP) sont
+    // retirés aussitôt (migration 0287, ADR-377), sinon chaque déploiement rouvrirait K-644.
+    if ((await c.query("SELECT 1 FROM pg_proc WHERE proname = 'altair_grant_users_columns'")).rowCount) {
+      await c.query("SELECT altair_grant_users_columns()");
+    }
     const exists = (await c.query("SELECT 1 FROM pg_roles WHERE rolname = $1", [user])).rowCount;
     const verb = exists ? "ALTER" : "CREATE";
     const { rows } = await c.query<{ q: string }>(

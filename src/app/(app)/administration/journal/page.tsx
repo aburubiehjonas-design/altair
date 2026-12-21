@@ -19,6 +19,7 @@ import { Alert, Badge, Card, EmptyState, PageHeader, buttonClass, tableClass } f
 import { pluriel } from "@/lib/format/pluriel";
 import { TechDetail } from "./tech-detail";
 import { canDeleteStructure } from "@/lib/services/account/structure-deletion-rights";
+import { PhoneMore } from "@/components/ui/phone-more";
 
 export const metadata: Metadata = { title: "Journal et données" };
 
@@ -305,27 +306,29 @@ export default async function AuditJournalPage({
                 </span>
               )}
             </p>
-            <ul className="divide-y divide-border md:hidden" data-audit-cards>
-              {res.rows.map((r) => (
-                <li key={r.id} className="py-3" data-audit-card={r.action} data-audit-row={r.action}>
-                  <p className="text-body leading-snug">
-                    <What r={r} />
-                  </p>
-                  <p className="mt-1 text-meta text-muted">
-                    {author(r)} · {when(r.createdAt)}
-                    {place(r) ? ` · ${place(r)}` : ""}
-                  </p>
-                  <p className="mt-1 flex flex-wrap items-center gap-1">
-                    <Badge tone="neutral">{r.moduleLabel}</Badge>
-                    {r.source && <Badge tone="neutral">{SOURCE_LABEL[r.source] ?? r.source}</Badge>}
-                  </p>
-                  {r.reason && <p className="mt-1 text-meta">Motif : {r.reason}</p>}
-                  <div className="mt-1">
-                    <TechDetail id={r.id} />
-                  </div>
-                </li>
-              ))}
-            </ul>
+            <PhoneMore count={res.rows.length}>
+              <ul className="divide-y divide-border md:hidden" data-audit-cards>
+                {res.rows.map((r) => (
+                  <li key={r.id} className="py-3" data-audit-card={r.action} data-audit-row={r.action}>
+                    <p className="text-body leading-snug">
+                      <What r={r} />
+                    </p>
+                    <p className="mt-1 text-meta text-muted">
+                      {author(r)} · {when(r.createdAt)}
+                      {place(r) ? ` · ${place(r)}` : ""}
+                    </p>
+                    <p className="mt-1 flex flex-wrap items-center gap-1">
+                      <Badge tone="neutral">{r.moduleLabel}</Badge>
+                      {r.source && <Badge tone="neutral">{SOURCE_LABEL[r.source] ?? r.source}</Badge>}
+                    </p>
+                    {r.reason && <p className="mt-1 text-meta">Motif : {r.reason}</p>}
+                    <div className="mt-1">
+                      <TechDetail id={r.id} />
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            </PhoneMore>
             <div className="hidden overflow-x-auto md:block">
               <table className={tableClass}>
                 <thead>

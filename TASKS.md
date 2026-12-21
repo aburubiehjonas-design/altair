@@ -3,16 +3,14 @@
 ## V2 · Préparation du restaurant pilote
 
 - [x] Second nettoyage des modules retirés (v0.760) : moteur interne, tests et démo des modules retirés en v0.747 (K-734).
+- [x] Audit 100/100 HACCP/Finance, lot 4 (v0.757) : C-12 recherche (pages, factures, HACCP, lots), C-13 Mes modules, C-15 et C-16 vérifiés.
+- [x] Audit applis v0.705, lot 2 tests réels (v0.748) : AP2-01, AP2-02, css-what 8.1.0 (mobile/lock).
 - [x] Modules masqués retirés du code (v0.747, AX-09 de l'audit total) ; copie sur `archive/modules-masques-v0705`.
 - [x] Achats 100/100 (v0.746, audit du 21/12) : panier jamais envoyé deux fois, pages réservées sans données, Théorique / réel et Prix Pennylane allégés, 4 pages d'erreur du gérant rattrapées, accessibilité (restes K-715).
 - [x] Audit complet de la vitesse du 21/12 (v0.745) : Durées de conservation 2,7 Mo → 290 Ko ; restes notés dans K-710 (Achats › Prix Pennylane laissé au chantier Achats).
-- [x] Audit Marketing 100/100 du 21/12, lot 1 (v0.734) : MKA-01, 02, 04 à 06, 08, 11 à 14. Restent lot 2 (téléphone), lot 3 (connexions à jour, migration) et lot 4 (essais réels avec Jonas).
-- [x] Audit Marketing 100/100 du 21/12, lot 1 (v0.734) : MKA-01, 02, 04 à 06, 08, 11 à 14. Lot 2 (v0.737) : MKA-10 Référencement replié sur téléphone, réservations. Restent lot 3 (connexions à jour, migration) et lot 4 (essais réels avec Jonas).
+- [x] Audit Marketing 100/100 du 21/12, lot 1 (v0.734) : MKA-01, 02, 04 à 06, 08, 11 à 14. Lot 2 (v0.737) : MKA-10 Référencement replié sur téléphone, réservations. Lot 3 (v0.756) : MKA-07, MKA-15, migration 0288. Reste lot 4 (essais réels avec Jonas).
 - [x] Audit applis v0.705, lot 1 plus d'impasse (v0.741) : AP2-06, 07, 08, 09, 10, 12, 13, 16, 17, 19 (reste K-733 : lots 2 à 4).
-- [x] Audit Marketing 100/100 du 21/12, lot 1 (v0.734) : MKA-01, 02, 04 à 06, 08, 11 à 14. Restent lot 2 (téléphone), lot 3 (connexions à jour, migration) et lot 4 (essais réels avec Jonas).
-- [x] Audit Marketing 100/100 du 21/12, lot 1 (v0.734) : MKA-01, 02, 04 à 06, 08, 11 à 14. Lot 2 (v0.737) : MKA-10 Référencement replié sur téléphone, réservations. Restent lot 3 (connexions à jour, migration) et lot 4 (essais réels avec Jonas).
 - [x] Audit 100/100 HACCP/Finance, lot 2 (v0.743) : C-02 achats incomplets, C-03 coût nourriture, C-05 centime, C-06 comparaisons.
-- [x] Audit Marketing 100/100 du 21/12, lot 1 (v0.734) : MKA-01, 02, 04 à 06, 08, 11 à 14. Restent lot 2 (téléphone), lot 3 (connexions à jour, migration) et lot 4 (essais réels avec Jonas).
 - [x] Audit 100/100 HACCP/Finance, lot 3 (v0.744) : C-04 salaires lus dans les charges + taux demandé une fois, C-07 abonnements sans loyer/assurance, C-08 fréquence des charges fixes, C-09 prévisions partielles, C-10 « Tous » sur Masse salariale.
 - [x] Audit rôles et réglages du 21/12 (v0.731, RO-01 à RO-10) : pas d'escalade par la gestion des membres, rôle Achats sur l'accueil Achats, rôles lisibles module par module, comparaison des rôles, Mes accès, gérant de groupe verrouillé (attend la validation de Jonas).
 - [x] Site vitrine 100/100 (v0.732) : captures au design Épure, captures téléphone, contrastes, zones de toucher, titres Google.
@@ -163,7 +161,6 @@
 - [x] Base de données lot 5 « Cube » : 4 sujets (activité, achats en €, relevés HACCP, heures planifiées), 2 axes au choix, totaux par la base, export Excel (v0.493).
 - [x] Base de données lot 6 « Renforts de sécurité » : garde de nuit du cloisonnement (alerte par e-mail), délai des requêtes, taille et croissance des tables, 4 tables partagées documentées (v0.497, migration 0243). Les 6 lots du chantier sont faits.
 - [x] Adresse IP du journal d'audit effacée après 1 an (choix de Jonas, v0.498, migration 0244).
-- [x] Audit Finance lot 3 « Directeur en 10 s » : barre Finance sur téléphone, Mon argent en liste et après impôt, « En bref », pages plus rapides, tickets justes (v0.460). Les 3 lots de l'audit Finance sont faits ; reste : vrai jeton Pennylane de Jonas.
 - [x] Audit Finance lot 2 « Une seule vérité » : une Trésorerie lue dans Pennylane, import de relevé en secours seulement, comparaison comptable sur les mêmes établissements, droit « Écrire dans Pennylane », Mon argent juste (moyenne, centime, × N, food cost sur CA nourriture) (v0.459). Suit le lot 3 « Directeur en 10 s ».
 - [x] Audit Finance lot 1 « Brancher le vrai Pennylane » : nom des fournisseurs, faux Pennylane conforme, doublon au numéro, contester/refuser/retirer avec confirmation, lecture en arrière-plan, factures archivées, rappel du jeton (v0.458). Suivent lot 2 « Une seule vérité » et lot 3 « Directeur en 10 s », chacun avec l'accord de Jonas.
 - [x] Finance lot 6 : contester une facture dans Pennylane et marquer « payée hors Pennylane », sur un clic, jamais automatique (v0.457).
@@ -378,6 +375,10 @@
 - [ ] Vérifier connexion, renouvellement et lecture avec une boîte Gmail pilote autorisée (K-269, K-270).
 - [ ] Rapprocher un export Cashpad réel et des pièces Pennylane pilote, puis valider le parcours anti-impayés.
 - [ ] Ajouter preuve de règlement, clôture financière et relance, puis brouillons et validation du Flash.
+
+## Terminé (21/12/2026, v0.750 « Sécurité renforcée »)
+- [x] Audit sécurité complet : SEC-01 mercuriales par e-mail (expéditeur prouvé), SEC-02 K-644 (secrets des comptes), SEC-03 fonction SECURITY DEFINER, SEC-04 `x-middleware-rewrite`, SEC-05 type des pièces jointes.
+- [ ] Restes K-703 : ClamAV (accord de Jonas), chiffrement des allergies avant de rouvrir Clientèle, relecture serveur depuis le PC de Jonas.
 
 ## Terminé (18/12/2026, v0.566 « Site vitrine plus rapide »)
 - [x] Intro animée retirée, apparitions sans attente du script, effets allégés sur téléphone, capture du haut sans priorité haute.

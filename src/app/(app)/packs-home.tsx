@@ -12,7 +12,7 @@ import {
 import { hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import { PACKS, PACK_CODES, type PackCode } from "@/lib/modules/packs";
 import { isCentralPurchasingPath } from "@/lib/purchasing/central";
-import { RecentPagesStrip } from "@/components/shell/quick-search";
+import { RecentPagesStrip } from "@/components/shell/recent-pages";
 import { Alert, Card, CardTitle, buttonClass } from "@/components/ui/primitives";
 import {
   LEVELS,
@@ -28,6 +28,7 @@ import type { HomeTodo } from "@/lib/services/steering/home-todo";
 import { ActionForm } from "@/components/ui/action-form";
 import { saveModulePacksAction } from "./actions";
 
+const NAV_ORDER: readonly PackCode[] = ["haccp", "rh", "achats", "finance", "marketing"];
 const PACK_ICON: Record<PackCode, LucideIcon> = {
   haccp: ShieldCheck,
   rh: CalendarRange,
@@ -83,7 +84,10 @@ export function PacksHome({
   /** Briefing du service (audit UX, F1) : équipe et livraisons du jour, en tête. */
   briefing?: React.ReactNode;
 }) {
-  const mine = PACKS.filter((p) => packs.includes(p.code));
+  // Audit design D-01 (v0.751) : même ordre que les onglets du haut et le menu (HACCP, RH, Achats, Finance, Marketing).
+  const mine = PACKS.filter((p) => packs.includes(p.code)).sort(
+    (a, b) => NAV_ORDER.indexOf(a.code) - NAV_ORDER.indexOf(b.code),
+  );
   const canManage = hasPermission(ctx, "structure.manage");
   const { shown, hidden } = fitInTime(todo.tasks, time);
   const minutes = totalMinutes(shown);
@@ -241,7 +245,12 @@ export function PacksHome({
             </Link>
           ))}
       </div>
-      <div className="mt-2.5 grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-5" data-packs-home>
+      {/* Audit design D-17 (v0.754) : à partir de la tablette, les modules se partagent toute la largeur sur une ligne
+          (3, 4 ou 5 tuiles), sans case vide au bout. */}
+      <div
+        className="mt-2.5 grid grid-cols-2 gap-2.5 sm:grid-cols-3 md:grid-cols-[repeat(auto-fit,minmax(9rem,1fr))]"
+        data-packs-home
+      >
         {mine.map((p) => {
           const I = PACK_ICON[p.code];
           // Restaurants (v0.235) : sans les écrans réservés à l'administration ALTAIR (tableau de bord Achats, stock, factures).
@@ -258,7 +267,7 @@ export function PacksHome({
               >
                 <I className="h-4 w-4" />
               </span>
-              <span className="min-w-0 flex-1 truncate">{p.label}</span>
+              <span className="line-clamp-2 min-w-0 flex-1 leading-snug">{p.label}</span>
               {n > 0 && (
                 <span className="num text-xs font-medium text-muted" aria-label={plural(n, "tâche")}>
                   {n}

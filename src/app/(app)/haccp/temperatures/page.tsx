@@ -122,7 +122,7 @@ export default async function TemperaturesPage({
         </p>
         {!rows.length ? (
           <EmptyState title="Aucun relevé sur la période">
-            Donnée manquante : aucun relevé n&apos;a été enregistré.{" "}
+            Rien pour l&apos;instant : aucun relevé n&apos;a été enregistré.{" "}
             <Link href="/haccp/releves" className="text-accent hover:underline">
               Faire les relevés
             </Link>
