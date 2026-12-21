@@ -1,5 +1,6 @@
 import { FAQ, MODULES } from "@/lib/site/catalog";
 import { GUIDES, guidePath } from "@/lib/site/guides";
+import { CONSEILS, conseilPath } from "@/lib/site/conseils";
 import { PAGES } from "@/lib/site/nav";
 import { siteUrl } from "@/lib/site/url";
 
@@ -24,6 +25,9 @@ export function GET() {
     "",
     "## Solutions",
     ...GUIDES.map((g) => `- [${g.label}](${base}${guidePath(g.slug)}): ${g.metaDescription}`),
+    "",
+    "## Conseils pratiques",
+    ...CONSEILS.map((c) => `- [${c.label}](${base}${conseilPath(c.slug)}): ${c.metaDescription}`),
     "",
     "## Pages",
     ...Object.values(PAGES).map((p) => `- [${p.label}](${base}${p.href}): ${p.hint}`),

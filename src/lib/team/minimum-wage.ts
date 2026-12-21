@@ -147,3 +147,28 @@ export function belowSmic(
   const r = rate.toDecimalPlaces(2, D.ROUND_HALF_UP);
   return r.lt(smic) ? { rate: r.toFixed(2), smic: smic.toFixed(2) } : null;
 }
+
+/**
+ * Recoupement avec l'INSEE (v0.764) : montants mensuels publiés (série BDM 000822484 pour le SMIC horaire brut,
+ * 000822483 pour le minimum garanti, lues sans clé, Licence Ouverte 2.0). Compare chaque mois publié depuis la
+ * première valeur connue d'ALTAIR avec la valeur datée d'ALTAIR au 1er du mois. Les revalorisations ont lieu le 1er.
+ * `ok` faux : une revalorisation publiée n'est pas encore dans ALTAIR (ou une valeur diffère) → alerte au porteur.
+ */
+export interface RateCheck {
+  ok: boolean;
+  /** Dernier mois publié par l'INSEE (AAAA-MM-01) et sa valeur ; null si aucune lecture. */
+  latest: { period: string; insee: string; altair: string | null } | null;
+  mismatches: { period: string; insee: string; altair: string | null }[];
+}
+export function compareWithInsee(
+  observations: readonly { period: string; value: string | null }[],
+  altairOn: (day: string) => string | null,
+  since: string,
+): RateCheck {
+  const rows = observations
+    .filter((o) => o.value !== null && o.period >= since)
+    .map((o) => ({ period: o.period, insee: new D(o.value!).toFixed(2), altair: altairOn(o.period) }))
+    .sort((a, b) => a.period.localeCompare(b.period));
+  const mismatches = rows.filter((r) => r.altair === null || !new D(r.altair).eq(r.insee));
+  return { ok: rows.length > 0 && !mismatches.length, latest: rows.at(-1) ?? null, mismatches };
+}

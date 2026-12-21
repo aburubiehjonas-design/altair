@@ -221,6 +221,19 @@ erDiagram
     timestamptz created_at
     timestamptz updated_at
   }
+  nearby_events {
+    text place FK
+    text event_id
+    text title
+    timestamptz starts_at
+    timestamptz ends_at
+    text venue
+    integer distance_m
+    text url
+    text tags
+    text price_type
+    timestamptz fetched_at
+  }
   pennylane_category_mappings {
     uuid id PK
     uuid organization_id FK
@@ -503,6 +516,15 @@ erDiagram
     uuid created_by FK
     timestamptz created_at
   }
+  school_holiday_periods {
+    text zone
+    text label
+    date from_day
+    date to_day
+    text school_year
+    boolean end_estimated
+    timestamptz fetched_at
+  }
   treasury_settings {
     uuid id PK
     uuid organization_id FK
@@ -675,4 +697,5 @@ erDiagram
   users ||--o{ treasury_settings : "updated_by"
   users ||--o{ waiter_closings : "cancelled_by"
   users ||--o{ waiter_closings : "recorded_by"
+  weather_places ||--o{ nearby_events : "place"
   weather_places ||--o{ weather_days : "place"

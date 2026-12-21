@@ -19,7 +19,14 @@ import { DayGroupsBadge } from "@/components/planning/day-groups";
 import { groupCoversForPlanning } from "@/lib/services/marketing/group-bookings";
 import { addDays, mondayOf, shiftColor, workedMinutes } from "@/lib/team/planning";
 import { todayParis } from "@/lib/web/scope";
-import { schoolZoneOf } from "@/lib/forecast/calendar";
+import { departmentOf, schoolZoneOf } from "@/lib/forecast/calendar";
+import {
+  ensureSchoolCalendar,
+  nearbyEventsFor,
+  parisHotelOccupancy,
+  type DayEvents,
+} from "@/lib/services/steering/public-data";
+import { DayEventsBadge } from "@/components/planning/day-events";
 import { Badge } from "@/components/ui/primitives";
 import { cn } from "@/components/ui/cn";
 import { loadScope } from "../scope-data";
@@ -38,7 +45,10 @@ export async function loadPlanningView(
   const scope = await loadScope(s.ctx, sp, { allowAll: false });
   const est = scope.establishments.find((e) => e.id === scope.selection) ?? scope.establishments[0];
   const zone = est ? schoolZoneOf(est.postalCode) : null;
+  const department = est ? departmentOf(est.postalCode) : null;
   if (!est) return null;
+  // v0.764 : vacances publiées par l'API officielle au-delà de la table intégrée (lecture en base au plus une fois par heure).
+  await ensureSchoolCalendar();
   const today = todayParis();
   const monday = mondayOf(isDate(sp.semaine) ? sp.semaine : isDate(sp.jour) ? sp.jour : today);
   // RH-005 (audit 13/12/2026) : sur téléphone, /planning ouvre la vue Jour en cartes légères (pas la grille de 7 jours).
@@ -73,6 +83,8 @@ export async function loadPlanningView(
     weather,
     groups,
     leave,
+    events,
+    hotels,
   ] = await Promise.all([
     perfP,
     listShiftTemplates(s.ctx, est.id),
@@ -92,6 +104,13 @@ export async function loadPlanningView(
         p.week.rows.map((r) => r.employee.id),
       ),
     ),
+    // v0.764 : événements ponctuels à moins de 1 km (Paris) et occupation des hôtels de Paris (INSEE). Repères
+    // d'appoint : une lecture en échec ne bloque jamais le planning (rien affiché).
+    nearbyEventsFor(s.ctx, est.id, monday, addDays(monday, 6)).catch(() => ({
+      covered: false,
+      byDay: new Map<string, DayEvents>(),
+    })),
+    parisHotelOccupancy().catch(() => null),
   ]);
   const Groups = ({ date, className }: { date: string; className?: string }) => (
     <DayGroupsBadge
@@ -104,6 +123,9 @@ export async function loadPlanningView(
   /** Météo du jour (v0.446) : observée pour les jours passés, prévue pour les jours à venir ; rien si inconnue. */
   const Weather = ({ date, className }: { date: string; className?: string }) => (
     <DayWeatherBadge w={weather.days.get(date)} station={weather.station} date={date} className={className} />
+  );
+  const Events = ({ date, className }: { date: string; className?: string }) => (
+    <DayEventsBadge ev={events.byDay.get(date)} date={date} className={className} />
   );
   // v0.375 : objectifs suivis au mois → totaux du mois civil (prévu et réel) dans la colonne de gauche du panneau.
   const monthTotals =
@@ -223,6 +245,9 @@ export async function loadPlanningView(
     scope,
     est,
     zone,
+    department,
+    Events,
+    hotels: department === "75" ? hotels : null,
     today,
     monday,
     phone,
