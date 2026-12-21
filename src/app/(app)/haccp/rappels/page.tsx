@@ -244,7 +244,7 @@ export default async function RecallsPage({
               <EmptyState title="Aucun rappel pour vous">
                 {data.state?.lastSuccessAt
                   ? `Dernière vérification le ${fmtDateTime(new Date(data.state.lastSuccessAt))}.`
-                  : "La veille démarre au premier passage du matin : Donnée manquante pour l'instant."}
+                  : "Pas encore de vérification : la veille RappelConso démarre au premier passage du matin."}
               </EmptyState>
             ) : (
               [...open, ...closed].map((r) => <RecallCard key={r.id} r={r} canRecord={canRecord} />)
@@ -257,7 +257,7 @@ export default async function RecallsPage({
               <EmptyState title={data.search ? "Aucun rappel trouvé" : "Aucun rappel lu"}>
                 {data.search
                   ? "Aucune fiche récente ne correspond à cette recherche."
-                  : "Donnée manquante : la première lecture a lieu au premier passage du matin."}
+                  : "Rien pour l'instant : la première lecture a lieu au premier passage du matin."}
               </EmptyState>
             ) : (
               <>

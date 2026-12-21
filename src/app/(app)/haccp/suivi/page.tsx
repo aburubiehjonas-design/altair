@@ -145,15 +145,21 @@ export default async function HaccpDailyPage({
                           title={
                             st === "ferme"
                               ? "Fermé"
-                              : c.expected
-                                ? `${pluriel(c.done, "fait")} sur ${pluriel(c.expected, "prévu")}`
-                                : `${pluriel(c.done, "enregistrement")}`
+                              : c.expected === 0 && !c.done
+                                ? "Rien de prévu ce jour"
+                                : c.expected
+                                  ? `${pluriel(c.done, "fait")} sur ${pluriel(c.expected, "prévu")}`
+                                  : `${pluriel(c.done, "enregistrement")}`
                           }
                         >
                           {st === "ferme" ? (
                             <span className="text-xs font-normal">fermé</span>
                           ) : c.expected ? (
                             `${c.done}/${c.expected}`
+                          ) : c.expected === 0 && !c.done ? (
+                            // Tour 2 (HACCP 100/100) : objectif à 0 ce jour-là (équipement pas encore créé, tâche pas
+                            // encore due) : « — » et non « 0 », qui se lisait comme « rien de fait ».
+                            <span className="font-normal text-muted">—</span>
                           ) : (
                             c.done
                           )}
@@ -168,7 +174,7 @@ export default async function HaccpDailyPage({
           <p className="mt-3 text-xs text-muted">
             Vert : tout est fait · orange : en partie · rouge : rien de fait. Les relevés sont comptés jusqu&apos;au
             nombre prévu par équipement ; huiles et étiquettes : nombre d&apos;enregistrements (aucun objectif
-            paramétré).
+            paramétré). « — » : rien de prévu ce jour-là.
           </p>
         </Card>
       )}

@@ -103,7 +103,7 @@ export default async function HaccpHistoryPage({
           <p className="text-xs text-muted">
             {mod.label} · {pluriel(active.length, "enregistrement")}
             {active.some((r) => r.conform === false)
-              ? ` · ${active.filter((r) => r.conform === false).length} non conforme(s)`
+              ? ` · ${pluriel(active.filter((r) => r.conform === false).length, "non conforme", "non conformes")}`
               : ""}
             {rows.length > active.length ? ` · ${pluriel(rows.length - active.length, "annulé")}` : ""}
           </p>

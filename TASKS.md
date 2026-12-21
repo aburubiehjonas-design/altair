@@ -2,6 +2,8 @@
 
 ## V2 · Préparation du restaurant pilote
 
+- [x] Audit HACCP + pages communes 100/100, tour 2 (v0.766) : recherche (onglets RH, écrans HACCP, fautes de frappe, Ctrl K), notifications regroupées, suivi HACCP « — », accueil lecture seule.
+- [x] Audit HACCP + pages communes 100/100, tour 1 (v0.765) : page Aide (404), allergènes par établissement (K-580), pluriels HACCP, textes des rappels.
 - [x] Faire connaître ALTAIR (v0.763, migration 0289) : 9 conseils pratiques sourcés sur le site, Admin › « Faire connaître ALTAIR » (actions Google, recherches visées, réseaux d'ALTAIR, calendrier de publications, campagnes Google Ads à importer), « sans paiement » sur le site (go de Jonas le 21/12).
 - [ ] Faire connaître ALTAIR : créer les comptes TikTok, Instagram, Facebook, LinkedIn, YouTube d'ALTAIR et les enregistrer dans l'admin ; recoller les mots-clés des stores (Jonas, K-760).
 - [x] Audit applis v0.705, lot 3 code (v0.761) : AP2-03, 04, 05, 15. Reste : publier les 5 applis (go de Jonas), AP2-11, AP2-14, empreinte Google Play (K-733).
