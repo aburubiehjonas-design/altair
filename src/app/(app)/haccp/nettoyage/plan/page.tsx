@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { heure } from "@/lib/haccp/now";
 import Link from "next/link";
 import { ChevronDown, ChevronUp } from "lucide-react";
+import { PhoneFold } from "@/components/ui/phone-fold";
 import { requirePage } from "@/lib/auth/session";
 import { cleaningPlan } from "@/lib/services/haccp/haccp-routines";
 import { CLEANING_FREQUENCIES, cleaningFrequencyLabel } from "@/lib/haccp/rules";
@@ -194,7 +195,9 @@ export default async function CleaningPlanPage({
                       return (
                         <li
                           key={t.id}
-                          className={`flex items-center justify-between gap-3 py-2.5 first:pt-0 last:pb-0 ${t.archivedAt ? "opacity-50" : ""}`}
+                          // Tour 3 (HACCP 100/100) : au téléphone, les boutons passent sous le nom au lieu de le serrer
+                          // sur un tiers de la largeur (page de 3 800 px).
+                          className={`flex flex-col gap-1 py-2.5 first:pt-0 last:pb-0 sm:flex-row sm:items-center sm:justify-between sm:gap-3 ${t.archivedAt ? "opacity-50" : ""}`}
                         >
                           <div className="min-w-0 flex-1">
                             <p className="text-sm font-medium">
@@ -311,7 +314,7 @@ export default async function CleaningPlanPage({
                 </ActionForm>
               </Card>
             ) : (
-              <>
+              <PhoneFold label="Ajouter un poste ou une zone">
                 <Card>
                   <CardTitle>Ajouter un poste</CardTitle>
                   {!active.length ? (
@@ -386,7 +389,7 @@ export default async function CleaningPlanPage({
                     </div>
                   </ActionForm>
                 </Card>
-              </>
+              </PhoneFold>
             )}
           </div>
         </div>

@@ -2,6 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
+- [x] Audit HACCP + pages communes 100/100, tour 3 (v0.772) : plan de nettoyage (3 798 → 2 639 px) et sondes repliés au téléphone.
 - [x] Audit HACCP + pages communes 100/100, tour 2 (v0.766) : recherche (onglets RH, écrans HACCP, fautes de frappe, Ctrl K), notifications regroupées, suivi HACCP « — », accueil lecture seule.
 - [x] Audit HACCP + pages communes 100/100, tour 1 (v0.765) : page Aide (404), allergènes par établissement (K-580), pluriels HACCP, textes des rappels.
 - [x] Faire connaître ALTAIR (v0.763, migration 0289) : 9 conseils pratiques sourcés sur le site, Admin › « Faire connaître ALTAIR » (actions Google, recherches visées, réseaux d'ALTAIR, calendrier de publications, campagnes Google Ads à importer), « sans paiement » sur le site (go de Jonas le 21/12).

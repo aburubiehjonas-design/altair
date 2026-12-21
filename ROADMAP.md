@@ -1,5 +1,7 @@
 # Feuille de route
 
+**21/12/2026 (v0.772)** : HACCP et pages communes 100/100, tour 3 : plan de nettoyage et sondes plus courts au téléphone.
+
 **21/12/2026 (v0.766)** : HACCP et pages communes 100/100, tour 2 : la recherche trouve les onglets RH et tous les écrans HACCP malgré une faute de frappe, notifications identiques regroupées, suivi HACCP plus clair.
 
 **21/12/2026 (v0.765)** : HACCP et pages communes 100/100, tour 1 : page Aide créée (le menu du compte menait à une page introuvable), allergènes de l'équipe et matrice imprimée par établissement, pluriels et textes HACCP.
