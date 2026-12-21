@@ -1,19 +1,4 @@
 erDiagram
-  ai_actions {
-    uuid id PK
-    uuid organization_id FK
-    text kind
-    text source_key
-    text title
-    jsonb payload
-    text source_href
-    uuid created_by FK
-    text status
-    uuid decided_by FK
-    timestamptz decided_at
-    text discard_reason
-    timestamptz created_at
-  }
   ai_conversations {
     uuid id PK
     uuid organization_id FK
@@ -33,16 +18,6 @@ erDiagram
     integer input_tokens
     integer output_tokens
     numeric_12_6_ cost_usd
-    timestamptz created_at
-  }
-  ai_reco_dismissals {
-    uuid id PK
-    uuid organization_id FK
-    text reco_id
-    text title
-    text reason
-    date until
-    uuid dismissed_by FK
     timestamptz created_at
   }
   automation_approvals {
@@ -357,34 +332,6 @@ erDiagram
     timestamptz archived_at
     timestamptz created_at
   }
-  mail_reply_drafts {
-    uuid id PK
-    uuid organization_id FK
-    uuid account_id FK
-    uuid message_id FK
-    uuid template_id FK
-    text to_email
-    text subject
-    text body
-    text status
-    uuid decided_by FK
-    timestamptz decided_at
-    uuid outbox_id
-    timestamptz created_at
-  }
-  mail_reply_templates {
-    uuid id PK
-    uuid organization_id FK
-    text name
-    text category
-    text keyword
-    text subject
-    text body
-    boolean active
-    uuid created_by FK
-    timestamptz created_at
-    timestamptz updated_at
-  }
   ai_conversations ||--o{ ai_messages : "conversation_id"
   automation_drafts ||--o{ automation_occurrences : "draft_id"
   automation_rules ||--o{ automation_approvals : "rule_id"
@@ -408,16 +355,11 @@ erDiagram
   feedback_items ||--o{ feedback_comments : "feedback_id"
   feedback_items ||--o{ feedback_votes : "feedback_id"
   mail_accounts ||--o{ mail_messages : "account_id"
-  mail_accounts ||--o{ mail_reply_drafts : "account_id"
   mail_messages ||--o{ mail_documents : "message_id"
-  mail_messages ||--o{ mail_reply_drafts : "message_id"
-  mail_reply_templates ||--o{ mail_reply_drafts : "template_id"
   maintenance_invoices ||--o{ mail_documents : "maintenance_invoice_id"
   maintenance_issues ||--o{ mail_documents : "suggested_issue_id"
-  organizations ||--o{ ai_actions : "organization_id"
   organizations ||--o{ ai_conversations : "organization_id"
   organizations ||--o{ ai_messages : "organization_id"
-  organizations ||--o{ ai_reco_dismissals : "organization_id"
   organizations ||--o{ automation_approvals : "organization_id"
   organizations ||--o{ automation_drafts : "organization_id"
   organizations ||--o{ automation_occurrences : "organization_id"
@@ -438,15 +380,10 @@ erDiagram
   organizations ||--o{ mail_accounts : "organization_id"
   organizations ||--o{ mail_documents : "organization_id"
   organizations ||--o{ mail_messages : "organization_id"
-  organizations ||--o{ mail_reply_drafts : "organization_id"
-  organizations ||--o{ mail_reply_templates : "organization_id"
   pennylane_records ||--o{ mail_documents : "pennylane_record_id"
   suppliers ||--o{ mail_documents : "organization_id, supplier_id"
   suppliers ||--o{ mail_documents : "supplier_id"
-  users ||--o{ ai_actions : "created_by"
-  users ||--o{ ai_actions : "decided_by"
   users ||--o{ ai_conversations : "user_id"
-  users ||--o{ ai_reco_dismissals : "dismissed_by"
   users ||--o{ automation_approvals : "approver_id"
   users ||--o{ automation_approvals : "decided_by"
   users ||--o{ automation_drafts : "decided_by"
@@ -466,5 +403,3 @@ erDiagram
   users ||--o{ integration_sync_runs : "user_id"
   users ||--o{ mail_accounts : "connected_by"
   users ||--o{ mail_documents : "decided_by"
-  users ||--o{ mail_reply_drafts : "decided_by"
-  users ||--o{ mail_reply_templates : "created_by"

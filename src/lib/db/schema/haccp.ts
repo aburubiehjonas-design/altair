@@ -16,7 +16,6 @@ import {
   jsonb,
   uniqueIndex,
   index,
-  primaryKey,
   check,
   type AnyPgColumn,
 } from "drizzle-orm/pg-core";
@@ -1901,55 +1900,6 @@ export const duerpVersions = pgTable(
     uniqueIndex("duerp_versions_no_uq").on(t.establishmentId, t.versionNo),
     index("duerp_versions_org_idx").on(t.organizationId),
   ],
-);
-
-/** Cahier de liaison entre services : message horodaté, équipe visée facultative, photo facultative, suivi « à traiter ». */
-export const logbookEntries = pgTable(
-  "logbook_entries",
-  {
-    id: uuid("id").primaryKey().defaultRandom(),
-    organizationId: uuid("organization_id")
-      .notNull()
-      .references(() => organizations.id, { onDelete: "cascade" }),
-    establishmentId: uuid("establishment_id")
-      .notNull()
-      .references(() => establishments.id, { onDelete: "restrict" }),
-    /** info, a_traiter, client, livraison, equipe */
-    category: text("category").notNull().default("info"),
-    /** Équipe visée (null = tout le monde). */
-    team: text("team"),
-    body: text("body").notNull(),
-    important: boolean("important").notNull().default(false),
-    photo: bytea("photo"),
-    photoMime: text("photo_mime"),
-    authorId: uuid("author_id")
-      .notNull()
-      .references(() => users.id),
-    createdAt: createdAt(),
-    /** Pour un message « à traiter » : qui l'a traité, quand, comment. */
-    doneAt: timestamp("done_at", { withTimezone: true }),
-    doneBy: uuid("done_by").references(() => users.id),
-    doneNote: text("done_note"),
-  },
-  (t) => [
-    index("logbook_entries_est_idx").on(t.organizationId, t.establishmentId, t.createdAt),
-    check("logbook_entries_category_ck", sql`${t.category} IN ('info', 'a_traiter', 'client', 'livraison', 'equipe')`),
-  ],
-);
-
-/** Lecture d'un message du cahier de liaison (« lu par »). */
-export const logbookReads = pgTable(
-  "logbook_reads",
-  {
-    entryId: uuid("entry_id")
-      .notNull()
-      .references(() => logbookEntries.id, { onDelete: "cascade" }),
-    userId: uuid("user_id")
-      .notNull()
-      .references(() => users.id, { onDelete: "cascade" }),
-    readAt: timestamp("read_at", { withTimezone: true }).notNull().defaultNow(),
-  },
-  (t) => [primaryKey({ columns: [t.entryId, t.userId] })],
 );
 
 /** Registre des incidents (hors panne d'équipement, suivie en Maintenance) : client, accident, casse, vol, sécurité, hygiène… */

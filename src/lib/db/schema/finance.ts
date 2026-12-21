@@ -20,9 +20,9 @@ import {
   primaryKey,
   check,
 } from "drizzle-orm/pg-core";
-import { bytea, createdAt, money } from "./colonnes";
+import { createdAt, money } from "./colonnes";
 import { dataStatusEnum, importStatusEnum } from "./commun";
-import { businessDocuments, companies, establishments, organizations, users } from "./socle";
+import { businessDocuments, establishments, organizations, users } from "./socle";
 import { purchaseInvoices, purchaseItems, recipes, suppliers } from "./achats";
 import { employees } from "./rh";
 
@@ -491,60 +491,6 @@ export const bankRules = pgTable(
   ],
 );
 
-/**
- * Flux entre sociétés liées (v0.160) : refacturations, management fees, loyers, prêts, comptes courants, dividendes…
- * « payeuse » = société qui paie ou supporte la charge ; « bénéficiaire » = celle qui reçoit. Saisis, ou repris d'une facture
- * d'achat ou d'une opération bancaire dont le tiers est une société du groupe. Annulés (motif), jamais effacés.
- */
-export const intercompanyFlows = pgTable(
-  "intercompany_flows",
-  {
-    id: uuid("id").primaryKey().defaultRandom(),
-    organizationId: uuid("organization_id")
-      .notNull()
-      .references(() => organizations.id, { onDelete: "cascade" }),
-    payerCompanyId: uuid("payer_company_id")
-      .notNull()
-      .references(() => companies.id, { onDelete: "cascade" }),
-    payeeCompanyId: uuid("payee_company_id")
-      .notNull()
-      .references(() => companies.id, { onDelete: "cascade" }),
-    kind: text("kind").notNull(),
-    label: text("label").notNull(),
-    flowDate: date("flow_date", { mode: "string" }).notNull(),
-    amountHt: money("amount_ht").notNull(),
-    vatAmount: money("vat_amount"),
-    /** Référence de la convention (convention de trésorerie, de prestations, bail…). */
-    agreementRef: text("agreement_ref"),
-    source: text("source").notNull().default("saisie"),
-    purchaseInvoiceId: uuid("purchase_invoice_id").references(() => purchaseInvoices.id, { onDelete: "set null" }),
-    bankTransactionId: uuid("bank_transaction_id").references(() => bankTransactions.id, { onDelete: "set null" }),
-    createdBy: uuid("created_by")
-      .notNull()
-      .references(() => users.id),
-    cancelledAt: timestamp("cancelled_at", { withTimezone: true }),
-    cancelledBy: uuid("cancelled_by").references(() => users.id),
-    cancellationReason: text("cancellation_reason"),
-    createdAt: createdAt(),
-  },
-  (t) => [
-    index("intercompany_flows_org_idx").on(t.organizationId, t.flowDate),
-    uniqueIndex("intercompany_flows_invoice_uq")
-      .on(t.purchaseInvoiceId)
-      .where(sql`${t.purchaseInvoiceId} IS NOT NULL`),
-    uniqueIndex("intercompany_flows_bank_uq")
-      .on(t.bankTransactionId)
-      .where(sql`${t.bankTransactionId} IS NOT NULL`),
-    check("intercompany_flows_pair_ck", sql`${t.payerCompanyId} <> ${t.payeeCompanyId}`),
-    check("intercompany_flows_amount_ck", sql`${t.amountHt} > 0 AND (${t.vatAmount} IS NULL OR ${t.vatAmount} >= 0)`),
-    check("intercompany_flows_source_ck", sql`${t.source} IN ('saisie', 'facture', 'banque')`),
-    check(
-      "intercompany_flows_kind_ck",
-      sql`${t.kind} IN ('refacturation', 'management_fees', 'loyer', 'vente', 'interets', 'dividendes', 'pret', 'remboursement_pret', 'apport_compte_courant', 'remboursement_compte_courant', 'autre')`,
-    ),
-  ],
-);
-
 /** Flux prévus (loyer, salaires, URSSAF, TVA, emprunt…) : ponctuels, hebdomadaires ou mensuels. */
 export const cashPlanItems = pgTable(
   "cash_plan_items",
@@ -876,55 +822,6 @@ export const reportSchedules = pgTable(
   ],
 );
 
-/** Simulation : hypothèses saisies (montants HT ou TTC selon le projet, au choix de l'utilisateur) ; jamais comptable. */
-export const investmentScenarios = pgTable(
-  "investment_scenarios",
-  {
-    id: uuid("id").primaryKey().defaultRandom(),
-    organizationId: uuid("organization_id")
-      .notNull()
-      .references(() => organizations.id, { onDelete: "cascade" }),
-    /** Établissement concerné (travaux, équipement) ; null pour un rachat ou une ouverture. */
-    establishmentId: uuid("establishment_id").references(() => establishments.id, { onDelete: "set null" }),
-    name: text("name").notNull(),
-    kind: text("kind").notNull(),
-    status: text("status").notNull().default("etude"),
-    price: money("price").notNull().default("0"),
-    fees: money("fees").notNull().default("0"),
-    works: money("works").notNull().default("0"),
-    workingCapital: money("working_capital").notNull().default("0"),
-    equity: money("equity").notNull().default("0"),
-    loanRatePct: numeric("loan_rate_pct", { precision: 6, scale: 3 }).notNull().default("0"),
-    loanYears: integer("loan_years").notNull().default(7),
-    revenueHt: money("revenue_ht"),
-    ebe: money("ebe"),
-    adjustments: money("adjustments").notNull().default("0"),
-    ownerPay: money("owner_pay").notNull().default("0"),
-    maintenanceCapex: money("maintenance_capex").notNull().default("0"),
-    notes: text("notes"),
-    createdBy: uuid("created_by")
-      .notNull()
-      .references(() => users.id),
-    updatedBy: uuid("updated_by").references(() => users.id),
-    createdAt: createdAt(),
-    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
-  },
-  (t) => [
-    index("investment_scenarios_org_idx").on(t.organizationId, t.updatedAt),
-    check(
-      "investment_scenarios_kind_ck",
-      sql`${t.kind} IN ('rachat_fonds', 'rachat_parts', 'travaux', 'equipement', 'ouverture', 'autre')`,
-    ),
-    check("investment_scenarios_status_ck", sql`${t.status} IN ('etude', 'retenu', 'abandonne', 'realise')`),
-    check("investment_scenarios_years_ck", sql`${t.loanYears} BETWEEN 1 AND 30`),
-    check("investment_scenarios_rate_ck", sql`${t.loanRatePct} >= 0 AND ${t.loanRatePct} <= 20`),
-    check(
-      "investment_scenarios_amounts_ck",
-      sql`${t.price} >= 0 AND ${t.fees} >= 0 AND ${t.works} >= 0 AND ${t.workingCapital} >= 0 AND ${t.equity} >= 0 AND ${t.ownerPay} >= 0 AND ${t.maintenanceCapex} >= 0`,
-    ),
-  ],
-);
-
 /**
  * Budget mensuel par établissement : objectifs saisis par la direction (jamais un chiffre réalisé).
  * Montants HT ; ratios en % du CA HT. Une colonne vide = pas d'objectif sur cet indicateur.
@@ -986,130 +883,6 @@ export const salesProductRecipeHistory = pgTable(
     createdAt: createdAt(),
   },
   (t) => [uniqueIndex("sales_product_recipe_history_uq").on(t.organizationId, t.matchKey, t.validUntil)],
-);
-
-/**
- * Comptage de caisse (fermeture ou ouverture) : billets et pièces comptés, total en décimal (pas de fond de caisse).
- * Les ventes restent celles de la caisse officielle (Cashpad ou fichier importé) : rien n'y est modifié.
- * Jamais modifié ni supprimé, annulable avec motif.
- */
-export const cashCounts = pgTable(
-  "cash_counts",
-  {
-    id: uuid("id").primaryKey().defaultRandom(),
-    organizationId: uuid("organization_id")
-      .notNull()
-      .references(() => organizations.id, { onDelete: "cascade" }),
-    establishmentId: uuid("establishment_id")
-      .notNull()
-      .references(() => establishments.id, { onDelete: "restrict" }),
-    /** Journée de service (Paris). */
-    businessDay: date("business_day", { mode: "string" }).notNull(),
-    /** fermeture, ouverture */
-    kind: text("kind").notNull(),
-    /** Nombre de billets et pièces par valeur (« 50 », « 0.20 »…). */
-    denominations: jsonb("denominations").$type<Record<string, number>>().notNull(),
-    countedTotal: numeric("counted_total", { precision: 19, scale: 2 }).notNull(),
-    comment: text("comment"),
-    /** Photo du ticket Z ou de l'enveloppe (facultative). */
-    photo: bytea("photo"),
-    photoMime: text("photo_mime"),
-    countedBy: uuid("counted_by")
-      .notNull()
-      .references(() => users.id),
-    countedAt: timestamp("counted_at", { withTimezone: true }).notNull().defaultNow(),
-    cancelledAt: timestamp("cancelled_at", { withTimezone: true }),
-    cancelledBy: uuid("cancelled_by").references(() => users.id),
-    cancelReason: text("cancel_reason"),
-    createdAt: createdAt(),
-  },
-  (t) => [
-    index("cash_counts_est_idx").on(t.organizationId, t.establishmentId, t.businessDay),
-    check("cash_counts_kind_ck", sql`${t.kind} IN ('fermeture', 'ouverture')`),
-    check("cash_counts_amounts_ck", sql`${t.countedTotal} >= 0`),
-  ],
-);
-
-/**
- * Sortie d'espèces de la caisse pendant la journée (fournisseur payé en liquide, dépôt en banque, pourboires reversés, avance…).
- * Déduite des espèces attendues au comptage de fermeture. Jamais modifiée ni supprimée, annulable avec motif.
- */
-export const cashWithdrawals = pgTable(
-  "cash_withdrawals",
-  {
-    id: uuid("id").primaryKey().defaultRandom(),
-    organizationId: uuid("organization_id")
-      .notNull()
-      .references(() => organizations.id, { onDelete: "cascade" }),
-    establishmentId: uuid("establishment_id")
-      .notNull()
-      .references(() => establishments.id, { onDelete: "restrict" }),
-    /** Journée de service (Paris). */
-    businessDay: date("business_day", { mode: "string" }).notNull(),
-    /** fournisseur, banque, pourboires, avance, autre */
-    kind: text("kind").notNull(),
-    amount: numeric("amount", { precision: 19, scale: 2 }).notNull(),
-    label: text("label").notNull(),
-    /** Photo du reçu ou du bordereau (facultative). */
-    photo: bytea("photo"),
-    photoMime: text("photo_mime"),
-    recordedBy: uuid("recorded_by")
-      .notNull()
-      .references(() => users.id),
-    recordedAt: timestamp("recorded_at", { withTimezone: true }).notNull().defaultNow(),
-    cancelledAt: timestamp("cancelled_at", { withTimezone: true }),
-    cancelledBy: uuid("cancelled_by").references(() => users.id),
-    cancelReason: text("cancel_reason"),
-    createdAt: createdAt(),
-  },
-  (t) => [
-    index("cash_withdrawals_est_idx").on(t.organizationId, t.establishmentId, t.businessDay),
-    check("cash_withdrawals_kind_ck", sql`${t.kind} IN ('fournisseur', 'banque', 'pourboires', 'avance', 'autre')`),
-    check("cash_withdrawals_amount_ck", sql`${t.amount} > 0`),
-  ],
-);
-
-/**
- * Caisse d'un serveur à la fermeture, saisie à la main quand la caisse officielle n'est pas encore reliée (v0.150).
- * Par défaut les montants viennent tout seuls des ventes importées (serveur de chaque ticket × mode de paiement).
- * Une ressaisie annule la précédente. Jamais modifiée ni supprimée, annulable avec motif.
- */
-export const waiterClosings = pgTable(
-  "waiter_closings",
-  {
-    id: uuid("id").primaryKey().defaultRandom(),
-    organizationId: uuid("organization_id")
-      .notNull()
-      .references(() => organizations.id, { onDelete: "cascade" }),
-    establishmentId: uuid("establishment_id")
-      .notNull()
-      .references(() => establishments.id, { onDelete: "restrict" }),
-    /** Journée de service (Paris). */
-    businessDay: date("business_day", { mode: "string" }).notNull(),
-    /** Nom du serveur tel qu'affiché, et sa clé normalisée (même clé que les ventes importées). */
-    waiterLabel: text("waiter_label").notNull(),
-    waiterKey: text("waiter_key").notNull(),
-    groupe: numeric("groupe", { precision: 19, scale: 2 }).notNull(),
-    cb: numeric("cb", { precision: 19, scale: 2 }).notNull(),
-    especes: numeric("especes", { precision: 19, scale: 2 }).notNull(),
-    autre: numeric("autre", { precision: 19, scale: 2 }).notNull(),
-    recordedBy: uuid("recorded_by")
-      .notNull()
-      .references(() => users.id),
-    recordedAt: timestamp("recorded_at", { withTimezone: true }).notNull().defaultNow(),
-    cancelledAt: timestamp("cancelled_at", { withTimezone: true }),
-    cancelledBy: uuid("cancelled_by").references(() => users.id),
-    cancelReason: text("cancel_reason"),
-    createdAt: createdAt(),
-  },
-  (t) => [
-    index("waiter_closings_est_idx").on(t.organizationId, t.establishmentId, t.businessDay),
-    check(
-      "waiter_closings_amounts_ck",
-      sql`${t.groupe} >= 0 AND ${t.cb} >= 0 AND ${t.especes} >= 0 AND ${t.autre} >= 0`,
-    ),
-    check("waiter_closings_key_ck", sql`length(${t.waiterKey}) BETWEEN 1 AND 120`),
-  ],
 );
 
 /**
@@ -1334,54 +1107,6 @@ export const forecastEvents = pgTable(
       "forecast_events_impact_ck",
       sql`${t.impactPct} IS NULL OR (${t.impactPct} >= -100 AND ${t.impactPct} <= 500)`,
     ),
-  ],
-);
-
-/**
- * Challenges commerciaux des serveurs (v0.167, §12) : indicateur, mots-clés produits et familles, période, récompenses saisies
- * (texte, traitement social à valider par l'expert-comptable) et objectif collectif. Le classement est calculé depuis les ventes ;
- * à la clôture (lendemain de la fin), il est figé dans `results` (historique et records).
- */
-export const salesChallenges = pgTable(
-  "sales_challenges",
-  {
-    id: uuid("id").primaryKey().defaultRandom(),
-    organizationId: uuid("organization_id")
-      .notNull()
-      .references(() => organizations.id, { onDelete: "cascade" }),
-    establishmentId: uuid("establishment_id")
-      .notNull()
-      .references(() => establishments.id, { onDelete: "cascade" }),
-    name: text("name").notNull(),
-    preset: text("preset").notNull().default("perso"),
-    metric: text("metric").notNull(),
-    keywords: jsonb("keywords").$type<string[]>().notNull().default([]),
-    categories: jsonb("categories").$type<string[]>().notNull().default([]),
-    fromDay: date("from_day", { mode: "string" }).notNull(),
-    toDay: date("to_day", { mode: "string" }).notNull(),
-    rewards: jsonb("rewards").$type<{ rank: number; label: string }[]>().notNull().default([]),
-    targetValue: numeric("target_value", { precision: 14, scale: 3 }),
-    results: jsonb("results").$type<
-      {
-        rank: number | null;
-        label: string;
-        employeeId: string | null;
-        employeeName: string | null;
-        score: string | null;
-        reward: string | null;
-      }[]
-    >(),
-    closedAt: timestamp("closed_at", { withTimezone: true }),
-    createdBy: uuid("created_by")
-      .notNull()
-      .references(() => users.id),
-    createdAt: createdAt(),
-  },
-  (t) => [
-    index("sales_challenges_org_idx").on(t.organizationId, t.establishmentId, t.toDay),
-    check("sales_challenges_metric_ck", sql`${t.metric} IN ('quantite', 'ca_ht', 'ca_heure')`),
-    check("sales_challenges_range_ck", sql`${t.toDay} >= ${t.fromDay} AND ${t.toDay} - ${t.fromDay} <= 366`),
-    check("sales_challenges_target_ck", sql`${t.targetValue} IS NULL OR ${t.targetValue} > 0`),
   ],
 );
 

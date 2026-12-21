@@ -5,18 +5,18 @@ Fichier généré par `pnpm db:dictionnaire` (scripts/dictionnaire-donnees.ts) d
 `src/lib/db/schema/`. Colonnes « personnel » et « secret » : même classement qu'Admin ALTAIR › Base de données
 (jamais affichées en clair).
 
-313 tables, 4164 colonnes, 1124 clés étrangères, 1424 index, 589 contrôles, 146 déclencheurs.
+300 tables, 3990 colonnes, 1079 clés étrangères, 1363 index, 563 contrôles, 135 déclencheurs.
 
 | Domaine | Tables | Schéma des relations |
 |---|---|---|
 | [Comptes et sécurité](#securite) | 19 | [erd/securite.mmd](erd/securite.mmd) |
-| [Structure](#structure) | 20 | [erd/structure.mmd](erd/structure.mmd) |
-| [RH et planning](#rh) | 45 | [erd/rh.mmd](erd/rh.mmd) |
-| [HACCP et hygiène](#haccp) | 56 | [erd/haccp.mmd](erd/haccp.mmd) |
+| [Structure](#structure) | 19 | [erd/structure.mmd](erd/structure.mmd) |
+| [RH et planning](#rh) | 44 | [erd/rh.mmd](erd/rh.mmd) |
+| [HACCP et hygiène](#haccp) | 54 | [erd/haccp.mmd](erd/haccp.mmd) |
 | [Achats et stocks](#achats) | 60 | [erd/achats.mmd](erd/achats.mmd) |
-| [Finance et ventes](#finance) | 37 | [erd/finance.mmd](erd/finance.mmd) |
+| [Finance et ventes](#finance) | 32 | [erd/finance.mmd](erd/finance.mmd) |
 | [Clients et marketing](#clients) | 49 | [erd/clients.mmd](erd/clients.mmd) |
-| [Outils et automatisations](#outils) | 27 | [erd/outils.mmd](erd/outils.mmd) |
+| [Outils et automatisations](#outils) | 23 | [erd/outils.mmd](erd/outils.mmd) |
 
 <a id="securite"></a>
 
@@ -526,7 +526,6 @@ Organisations, sociétés, établissements, membres, réglages.
 | [establishment_groups](#t-establishment_groups) | Groupe d'établissements (v0.343, Admin ALTAIR) : l'administrateur réunit des établissements, même de comptes clients différents, et donne à leurs gérants un seul identifiant qui les ouvre tous (rôle Directeur, limité… | 4 | commune |
 | [establishment_regulatory_profiles](#t-establishment_regulatory_profiles) | Profil réglementaire saisi par l'établissement (tous les champs facultatifs ; booléen null = non renseigné). | 21 | RLS par organisation |
 | [establishments](#t-establishments) | — | 24 | RLS par organisation |
-| [intercompany_flows](#t-intercompany_flows) | Flux entre sociétés liées (v0.160) : refacturations, management fees, loyers, prêts, comptes courants, dividendes… « payeuse » = société qui paie ou supporte la charge ; « bénéficiaire » = celle qui reçoit. | 18 | RLS par organisation |
 | [membership_establishments](#t-membership_establishments) | — | 3 | commune |
 | [memberships](#t-memberships) | — | 9 | organization_id, sans RLS |
 | [notification_deliveries](#t-notification_deliveries) | Historique des envois du centre de notifications, canal par canal (cloche, e-mail, push, SMS), et file des push à envoyer. | 18 | RLS par organisation |
@@ -803,39 +802,6 @@ Contrôles : `establishments_kind_ck` `CHECK ((kind = ANY (ARRAY['restaurant'::t
 
 Déclencheurs : `establishments_normalize_contacts`.
 
-<a id="t-intercompany_flows"></a>
-
-### intercompany_flows
-
-Flux entre sociétés liées (v0.160) : refacturations, management fees, loyers, prêts, comptes courants, dividendes… « payeuse » = société qui paie ou supporte la charge ; « bénéficiaire » = celle qui reçoit.
-
-| Colonne | Type | Vide permis | Défaut | Classe |
-|---|---|---|---|---|
-| `id` | uuid | non | `gen_random_uuid()` |  |
-| `organization_id` | uuid | non |  |  |
-| `payer_company_id` | uuid | non |  |  |
-| `payee_company_id` | uuid | non |  |  |
-| `kind` | text | non |  |  |
-| `label` | text | non |  |  |
-| `flow_date` | date | non |  |  |
-| `amount_ht` | numeric(19,4) | non |  |  |
-| `vat_amount` | numeric(19,4) | oui |  |  |
-| `agreement_ref` | text | oui |  |  |
-| `source` | text | non | `'saisie'::text` |  |
-| `purchase_invoice_id` | uuid | oui |  |  |
-| `bank_transaction_id` | uuid | oui |  |  |
-| `created_by` | uuid | non |  |  |
-| `cancelled_at` | timestamptz | oui |  |  |
-| `cancelled_by` | uuid | oui |  |  |
-| `cancellation_reason` | text | oui |  | personnel |
-| `created_at` | timestamptz | non | `now()` |  |
-
-Clés étrangères : `bank_transaction_id` → bank_transactions(id), suppression mise à vide ; `cancelled_by` → users(id), suppression aucune action ; `created_by` → users(id), suppression aucune action ; `organization_id` → organizations(id), suppression en cascade ; `payee_company_id` → companies(id), suppression en cascade ; `payer_company_id` → companies(id), suppression en cascade ; `purchase_invoice_id` → purchase_invoices(id), suppression mise à vide.
-
-Index : `intercompany_flows_bank_transaction_id_fk_idx` `btree (bank_transaction_id)` ; `intercompany_flows_bank_uq` (unique) `btree (bank_transaction_id) WHERE (bank_transaction_id IS NOT NULL)` ; `intercompany_flows_cancelled_by_fkx` `btree (cancelled_by)` ; `intercompany_flows_created_by_fkx` `btree (created_by)` ; `intercompany_flows_invoice_uq` (unique) `btree (purchase_invoice_id) WHERE (purchase_invoice_id IS NOT NULL)` ; `intercompany_flows_org_idx` `btree (organization_id, flow_date)` ; `intercompany_flows_payee_company_id_fk_idx` `btree (payee_company_id)` ; `intercompany_flows_payer_company_id_fk_idx` `btree (payer_company_id)` ; `intercompany_flows_pkey` (clé primaire) `btree (id)` ; `intercompany_flows_purchase_invoice_id_fk_idx` `btree (purchase_invoice_id)`.
-
-Contrôles : `intercompany_flows_amount_ck` `CHECK (((amount_ht > (0)::numeric) AND ((vat_amount IS NULL) OR (vat_amount >= (0)::numeric))))` ; `intercompany_flows_kind_ck` `CHECK ((kind = ANY (ARRAY['refacturation'::text, 'management_fees'::text, 'loyer'::text, 'vente'::text, 'interets'::text, 'dividendes'::text, 'pret'::text, 'remboursement_pret'::text, 'apport_compte_courant'::text, 'remboursement_compte_courant'::text, 'autre'::text])))` ; `intercompany_flows_pair_ck` `CHECK ((payer_company_id <> payee_company_id))` ; `intercompany_flows_source_ck` `CHECK ((source = ANY (ARRAY['saisie'::text, 'facture'::text, 'banque'::text])))`.
-
 <a id="t-membership_establishments"></a>
 
 ### membership_establishments
@@ -1074,7 +1040,6 @@ Salariés, contrats, planning, pointage, paie (export).
 | [planning_signature_requests](#t-planning_signature_requests) | Envois à signer (v0.272) : le responsable envoie une semaine terminée ou un mois entier à signer ; le salarié reçoit un e-mail et signe la période en une fois dans « Mon planning ». | 11 | RLS par organisation |
 | [planning_signatures](#t-planning_signatures) | Signature du planning de la semaine par le salarié (v0.267) : une par salarié et par semaine publiée. | 13 | RLS par organisation |
 | [planning_weeks](#t-planning_weeks) | Publication d'une semaine de planning par établissement (semaine = lundi). | 12 | RLS par organisation |
-| [platform_contract_trames](#t-platform_contract_trames) | Ancienne table des trames partagées (Admin ALTAIR), plus lue depuis la v0.659 : retirée par une migration suivante (« deux-temps » : la v0.658 la lit encore pendant le déploiement). | 8 | commune |
 | [shift_templates](#t-shift_templates) | Shifts prédéfinis d'un établissement (Matin 10:00–15:00…) pour planifier en un clic ou par glisser-déposer. | 16 | RLS par organisation |
 | [shifts](#t-shifts) | Shift planifié (lot 4, étape 2). | 23 | RLS par organisation |
 | [signature_requests](#t-signature_requests) | Signature électronique simple d'un document RH par le salarié : lien personnel envoyé par e-mail (SHA-256 du jeton en base), code à usage unique envoyé à la même adresse, document figé à l'envoi (empreinte SHA-256), j… | 32 | RLS par organisation |
@@ -2174,27 +2139,6 @@ Clés étrangères : `establishment_id` → establishments(id), suppression en c
 
 Index : `planning_weeks_organization_id_fk_idx` `btree (organization_id)` ; `planning_weeks_pkey` (clé primaire) `btree (id)` ; `planning_weeks_published_by_fkx` `btree (published_by)` ; `planning_weeks_uq` (unique) `btree (establishment_id, week_start)`.
 
-<a id="t-platform_contract_trames"></a>
-
-### platform_contract_trames
-
-Ancienne table des trames partagées (Admin ALTAIR), plus lue depuis la v0.659 : retirée par une migration suivante (« deux-temps » : la v0.658 la lit encore pendant le déploiement).
-
-| Colonne | Type | Vide permis | Défaut | Classe |
-|---|---|---|---|---|
-| `id` | uuid | non | `gen_random_uuid()` |  |
-| `position` | text | non |  |  |
-| `trame_title` | text | non |  |  |
-| `classification` | text | oui |  |  |
-| `file_name` | text | non |  |  |
-| `docx` | bytea | non |  |  |
-| `uploaded_by` | uuid | oui |  |  |
-| `uploaded_at` | timestamptz | non | `now()` |  |
-
-Clés étrangères : `uploaded_by` → users(id), suppression mise à vide.
-
-Index : `platform_contract_trames_pkey` (clé primaire) `btree (id)` ; `platform_contract_trames_position_uq` (unique) `btree ("position")` ; `platform_contract_trames_uploaded_by_fkx` `btree (uploaded_by)`.
-
 <a id="t-shift_templates"></a>
 
 ### shift_templates
@@ -2407,8 +2351,6 @@ Relevés, nettoyage, étiquettes, sondes, contrôles, maintenance.
 | [lab_contracts](#t-lab_contracts) | Prélèvements laboratoire (v0.252) : contrat du laboratoire, passages (date, prélèvements, résultat) et documents (contrat, rapport ou dossier du passage), sur le modèle des nuisibles. | 14 | RLS par organisation |
 | [lab_documents](#t-lab_documents) | — | 14 | RLS par organisation |
 | [lab_visits](#t-lab_visits) | — | 15 | RLS par organisation |
-| [logbook_entries](#t-logbook_entries) | Cahier de liaison entre services : message horodaté, équipe visée facultative, photo facultative, suivi « à traiter ». | 14 | RLS par organisation |
-| [logbook_reads](#t-logbook_reads) | Lecture d'un message du cahier de liaison (« lu par »). | 3 | commune |
 | [maintenance_interventions](#t-maintenance_interventions) | Interventions (entretien, réparation, contrôle réglementaire) : coût HT en décimal, prochaine échéance. | 17 | RLS par organisation |
 | [maintenance_invoices](#t-maintenance_invoices) | Factures de réparation et d'entretien (v0.158), rattachées à une panne ou à un équipement : lues dans Pennylane (rapprochement automatique par réparateur et montant), déposées en PDF (lu automatiquement) ou saisies. | 25 | RLS par organisation |
 | [maintenance_issues](#t-maintenance_issues) | Pannes signalées : statut ouvert → en_cours → resolu ; photo facultative. | 16 | RLS par organisation |
@@ -3294,53 +3236,6 @@ Index : `lab_visits_cancelled_by_fkx` `btree (cancelled_by)` ; `lab_visits_contr
 Contrôles : `lab_visits_result_ck` `CHECK ((result = ANY (ARRAY['en_attente'::text, 'conforme'::text, 'non_conforme'::text])))`.
 
 Déclencheurs : `lab_visits_guard`, `lab_visits_no_truncate`.
-
-<a id="t-logbook_entries"></a>
-
-### logbook_entries
-
-Cahier de liaison entre services : message horodaté, équipe visée facultative, photo facultative, suivi « à traiter ».
-
-| Colonne | Type | Vide permis | Défaut | Classe |
-|---|---|---|---|---|
-| `id` | uuid | non | `gen_random_uuid()` |  |
-| `organization_id` | uuid | non |  |  |
-| `establishment_id` | uuid | non |  |  |
-| `category` | text | non | `'info'::text` |  |
-| `team` | text | oui |  |  |
-| `body` | text | non |  | personnel |
-| `important` | boolean | non | `false` |  |
-| `photo` | bytea | oui |  | personnel |
-| `photo_mime` | text | oui |  |  |
-| `author_id` | uuid | non |  |  |
-| `created_at` | timestamptz | non | `now()` |  |
-| `done_at` | timestamptz | oui |  |  |
-| `done_by` | uuid | oui |  |  |
-| `done_note` | text | oui |  | personnel |
-
-Clés étrangères : `author_id` → users(id), suppression aucune action ; `done_by` → users(id), suppression aucune action ; `establishment_id` → establishments(id), suppression refusée ; `organization_id` → organizations(id), suppression en cascade.
-
-Index : `logbook_entries_author_id_fkx` `btree (author_id)` ; `logbook_entries_done_by_fkx` `btree (done_by)` ; `logbook_entries_est_idx` `btree (organization_id, establishment_id, created_at)` ; `logbook_entries_establishment_id_fk_idx` `btree (establishment_id)` ; `logbook_entries_pkey` (clé primaire) `btree (id)`.
-
-Contrôles : `logbook_entries_category_ck` `CHECK ((category = ANY (ARRAY['info'::text, 'a_traiter'::text, 'client'::text, 'livraison'::text, 'equipe'::text])))`.
-
-Déclencheurs : `logbook_entries_no_delete`, `logbook_entries_no_truncate`.
-
-<a id="t-logbook_reads"></a>
-
-### logbook_reads
-
-Lecture d'un message du cahier de liaison (« lu par »).
-
-| Colonne | Type | Vide permis | Défaut | Classe |
-|---|---|---|---|---|
-| `entry_id` | uuid | non |  |  |
-| `user_id` | uuid | non |  |  |
-| `read_at` | timestamptz | non | `now()` |  |
-
-Clés étrangères : `entry_id` → logbook_entries(id), suppression en cascade ; `user_id` → users(id), suppression en cascade.
-
-Index : `logbook_reads_entry_id_user_id_pk` (clé primaire) `btree (entry_id, user_id)` ; `logbook_reads_user_id_fkx` `btree (user_id)`.
 
 <a id="t-maintenance_interventions"></a>
 
@@ -5864,15 +5759,12 @@ Ventes de la caisse, banque, Pennylane, budgets, bénéfice.
 | [bank_imports](#t-bank_imports) | Fichier de relevé importé (traçabilité : empreinte, période, nombre de lignes). | 12 | RLS par organisation |
 | [bank_rules](#t-bank_rules) | Règle de classement automatique : un mot du libellé → une catégorie. | 7 | RLS par organisation |
 | [bank_transactions](#t-bank_transactions) | Opération bancaire (montant signé : négatif = sortie). | 16 | RLS par organisation |
-| [cash_counts](#t-cash_counts) | Comptage de caisse (fermeture ou ouverture) : billets et pièces comptés, total en décimal (pas de fond de caisse). | 16 | RLS par organisation |
 | [cash_plan_items](#t-cash_plan_items) | Flux prévus (loyer, salaires, URSSAF, TVA, emprunt…) : ponctuels, hebdomadaires ou mensuels. | 12 | RLS par organisation |
-| [cash_withdrawals](#t-cash_withdrawals) | Sortie d'espèces de la caisse pendant la journée (fournisseur payé en liquide, dépôt en banque, pourboires reversés, avance…). | 15 | RLS par organisation |
 | [context_observations](#t-context_observations) | Données publiques de contexte (v0.143.0) : météo quotidienne (Météo-France, données climatologiques de base, Licence Ouverte 2.0) et fréquentation hôtelière mensuelle (INSEE, BDM). | 7 | commune |
 | [context_sources](#t-context_sources) | Dernière lecture de chaque source publique (une ligne par source). | 5 | commune |
 | [expense_entries](#t-expense_entries) | — | 24 | RLS par organisation |
 | [fixed_assets](#t-fixed_assets) | Registre des immobilisations et contrats de crédit-bail ou de location financière (v0.162). | 22 | RLS par organisation |
 | [forecast_events](#t-forecast_events) | Événements pris en compte dans les prévisions (v0.166, FIN-FORECAST-005) : salon, concert, match, travaux, ou période de vacances corrigée à la main. | 10 | RLS par organisation |
-| [investment_scenarios](#t-investment_scenarios) | Simulation : hypothèses saisies (montants HT ou TTC selon le projet, au choix de l'utilisateur) ; jamais comptable. | 23 | RLS par organisation |
 | [monthly_budgets](#t-monthly_budgets) | Budget mensuel par établissement : objectifs saisis par la direction (jamais un chiffre réalisé). | 13 | RLS par organisation |
 | [pennylane_category_mappings](#t-pennylane_category_mappings) | Correspondance catégorie Pennylane → poste ALTAIR (v0.139, FIN-PENNY-001) par organisation. | 7 | RLS par organisation |
 | [pennylane_category_spreads](#t-pennylane_category_spreads) | — | 7 | RLS par organisation |
@@ -5881,7 +5773,6 @@ Ventes de la caisse, banque, Pennylane, budgets, bénéfice.
 | [pennylane_records](#t-pennylane_records) | Copie en lecture seule des pièces Pennylane (lot 7, étape 2) : factures fournisseurs, factures clients, transactions. | 28 | RLS par organisation |
 | [period_closes](#t-period_closes) | Clôture mensuelle par établissement (FIN-004) : le mois clos refuse toute écriture datée dedans (facture, avoir, charge, shift, absence, contrat, inventaire, import de ventes) tant qu'il n'est pas rouvert avec un motif. | 8 | RLS par organisation |
 | [report_schedules](#t-report_schedules) | Rapports envoyés automatiquement par e-mail (lot 8, étape 3) : chaque lundi (semaine écoulée) ou le 1er du mois (mois écoulé). | 19 | RLS par organisation |
-| [sales_challenges](#t-sales_challenges) | Challenges commerciaux des serveurs (v0.167, §12) : indicateur, mots-clés produits et familles, période, récompenses saisies (texte, traitement social à valider par l'expert-comptable) et objectif collectif. | 16 | RLS par organisation |
 | [sales_entries](#t-sales_entries) | — | 28 | RLS par organisation |
 | [sales_families](#t-sales_families) | Familles de reporting (niveau organisation) : regroupent catégories et produits à la lecture (FIN-SALES-003). | 7 | RLS par organisation |
 | [sales_family_rules](#t-sales_family_rules) | Correspondance catégorie ou produit → famille ; clé normalisée (sans accents, casse et espaces repliés). | 8 | RLS par organisation |
@@ -5894,7 +5785,6 @@ Ventes de la caisse, banque, Pennylane, budgets, bénéfice.
 | [sales_server_links](#t-sales_server_links) | Serveurs de caisse reliés aux salariés (FIN-SALES-010) : association choisie par la direction pour un nom de serveur (clé normalisée) dans un établissement. | 9 | RLS par organisation |
 | [sales_service_periods](#t-sales_service_periods) | Horaires de service par établissement (ex. | 9 | RLS par organisation |
 | [treasury_settings](#t-treasury_settings) | Réglages de trésorerie par établissement (v0.144) : régime de TVA et jour d'échéance (à confirmer avec l'expert-comptable, ALTAIR n'invente aucune date légale), seuil d'alerte du solde lu dans Pennylane. | 8 | RLS par organisation |
-| [waiter_closings](#t-waiter_closings) | Caisse d'un serveur à la fermeture, saisie à la main quand la caisse officielle n'est pas encore reliée (v0.150). | 16 | RLS par organisation |
 | [weather_days](#t-weather_days) | Météo d'un jour en un lieu (v0.446) : `prevision` (MET Norway) tant que la journée observée n'est pas publiée, puis `observe` (Météo-France, station la plus proche). | 8 | commune |
 | [weather_places](#t-weather_places) | Météo du planning (v0.446) : un lieu par position d'établissement (4 décimales, partagé par les établissements voisins, aucune donnée de restaurant). | 12 | commune |
 
@@ -6003,39 +5893,6 @@ Index : `bank_transactions_establishment_id_fk_idx` `btree (establishment_id)` ;
 
 Contrôles : `bank_tx_amount_ck` `CHECK ((amount <> (0)::numeric))`.
 
-<a id="t-cash_counts"></a>
-
-### cash_counts
-
-Comptage de caisse (fermeture ou ouverture) : billets et pièces comptés, total en décimal (pas de fond de caisse).
-
-| Colonne | Type | Vide permis | Défaut | Classe |
-|---|---|---|---|---|
-| `id` | uuid | non | `gen_random_uuid()` |  |
-| `organization_id` | uuid | non |  |  |
-| `establishment_id` | uuid | non |  |  |
-| `business_day` | date | non |  |  |
-| `kind` | text | non |  |  |
-| `denominations` | jsonb | non |  |  |
-| `counted_total` | numeric(19,2) | non |  |  |
-| `comment` | text | oui |  | personnel |
-| `photo` | bytea | oui |  | personnel |
-| `photo_mime` | text | oui |  |  |
-| `counted_by` | uuid | non |  |  |
-| `counted_at` | timestamptz | non | `now()` |  |
-| `cancelled_at` | timestamptz | oui |  |  |
-| `cancelled_by` | uuid | oui |  |  |
-| `cancel_reason` | text | oui |  | personnel |
-| `created_at` | timestamptz | non | `now()` |  |
-
-Clés étrangères : `cancelled_by` → users(id), suppression aucune action ; `counted_by` → users(id), suppression aucune action ; `establishment_id` → establishments(id), suppression refusée ; `organization_id` → organizations(id), suppression en cascade.
-
-Index : `cash_counts_cancelled_by_fkx` `btree (cancelled_by)` ; `cash_counts_counted_by_fkx` `btree (counted_by)` ; `cash_counts_est_idx` `btree (organization_id, establishment_id, business_day)` ; `cash_counts_establishment_id_fk_idx` `btree (establishment_id)` ; `cash_counts_pkey` (clé primaire) `btree (id)`.
-
-Contrôles : `cash_counts_amounts_ck` `CHECK ((counted_total >= (0)::numeric))` ; `cash_counts_kind_ck` `CHECK ((kind = ANY (ARRAY['fermeture'::text, 'ouverture'::text])))`.
-
-Déclencheurs : `cash_counts_cancel_only`, `cash_counts_no_delete`, `cash_counts_no_truncate`.
-
 <a id="t-cash_plan_items"></a>
 
 ### cash_plan_items
@@ -6062,38 +5919,6 @@ Clés étrangères : `created_by` → users(id), suppression aucune action ; `es
 Index : `cash_plan_items_created_by_fkx` `btree (created_by)` ; `cash_plan_items_establishment_id_fk_idx` `btree (establishment_id)` ; `cash_plan_items_pkey` (clé primaire) `btree (id)` ; `cash_plan_org_idx` `btree (organization_id, establishment_id)`.
 
 Contrôles : `cash_plan_amount_ck` `CHECK ((amount <> (0)::numeric))` ; `cash_plan_end_ck` `CHECK (((end_date IS NULL) OR (end_date >= start_date)))` ; `cash_plan_recurrence_ck` `CHECK ((recurrence = ANY (ARRAY['once'::text, 'weekly'::text, 'monthly'::text, 'quarterly'::text])))`.
-
-<a id="t-cash_withdrawals"></a>
-
-### cash_withdrawals
-
-Sortie d'espèces de la caisse pendant la journée (fournisseur payé en liquide, dépôt en banque, pourboires reversés, avance…).
-
-| Colonne | Type | Vide permis | Défaut | Classe |
-|---|---|---|---|---|
-| `id` | uuid | non | `gen_random_uuid()` |  |
-| `organization_id` | uuid | non |  |  |
-| `establishment_id` | uuid | non |  |  |
-| `business_day` | date | non |  |  |
-| `kind` | text | non |  |  |
-| `amount` | numeric(19,2) | non |  |  |
-| `label` | text | non |  |  |
-| `photo` | bytea | oui |  | personnel |
-| `photo_mime` | text | oui |  |  |
-| `recorded_by` | uuid | non |  |  |
-| `recorded_at` | timestamptz | non | `now()` |  |
-| `cancelled_at` | timestamptz | oui |  |  |
-| `cancelled_by` | uuid | oui |  |  |
-| `cancel_reason` | text | oui |  | personnel |
-| `created_at` | timestamptz | non | `now()` |  |
-
-Clés étrangères : `cancelled_by` → users(id), suppression aucune action ; `establishment_id` → establishments(id), suppression refusée ; `organization_id` → organizations(id), suppression en cascade ; `recorded_by` → users(id), suppression aucune action.
-
-Index : `cash_withdrawals_cancelled_by_fkx` `btree (cancelled_by)` ; `cash_withdrawals_est_idx` `btree (organization_id, establishment_id, business_day)` ; `cash_withdrawals_establishment_id_fk_idx` `btree (establishment_id)` ; `cash_withdrawals_pkey` (clé primaire) `btree (id)` ; `cash_withdrawals_recorded_by_fkx` `btree (recorded_by)`.
-
-Contrôles : `cash_withdrawals_amount_ck` `CHECK ((amount > (0)::numeric))` ; `cash_withdrawals_kind_ck` `CHECK ((kind = ANY (ARRAY['fournisseur'::text, 'banque'::text, 'pourboires'::text, 'avance'::text, 'autre'::text])))`.
-
-Déclencheurs : `cash_withdrawals_cancel_only`, `cash_withdrawals_no_delete`, `cash_withdrawals_no_truncate`.
 
 <a id="t-context_observations"></a>
 
@@ -6233,44 +6058,6 @@ Clés étrangères : `created_by` → users(id), suppression aucune action ; `es
 Index : `forecast_events_created_by_fkx` `btree (created_by)` ; `forecast_events_establishment_id_fk_idx` `btree (establishment_id)` ; `forecast_events_org_idx` `btree (organization_id, from_day)` ; `forecast_events_pkey` (clé primaire) `btree (id)`.
 
 Contrôles : `forecast_events_impact_ck` `CHECK (((impact_pct IS NULL) OR ((impact_pct >= ('-100'::integer)::numeric) AND (impact_pct <= (500)::numeric))))` ; `forecast_events_range_ck` `CHECK (((to_day >= from_day) AND ((to_day - from_day) <= 92)))`.
-
-<a id="t-investment_scenarios"></a>
-
-### investment_scenarios
-
-Simulation : hypothèses saisies (montants HT ou TTC selon le projet, au choix de l'utilisateur) ; jamais comptable.
-
-| Colonne | Type | Vide permis | Défaut | Classe |
-|---|---|---|---|---|
-| `id` | uuid | non | `gen_random_uuid()` |  |
-| `organization_id` | uuid | non |  |  |
-| `establishment_id` | uuid | oui |  |  |
-| `name` | text | non |  | personnel |
-| `kind` | text | non |  |  |
-| `status` | text | non | `'etude'::text` |  |
-| `price` | numeric(19,4) | non | `'0'::numeric` |  |
-| `fees` | numeric(19,4) | non | `'0'::numeric` |  |
-| `works` | numeric(19,4) | non | `'0'::numeric` |  |
-| `working_capital` | numeric(19,4) | non | `'0'::numeric` |  |
-| `equity` | numeric(19,4) | non | `'0'::numeric` |  |
-| `loan_rate_pct` | numeric(6,3) | non | `'0'::numeric` |  |
-| `loan_years` | integer | non | `7` |  |
-| `revenue_ht` | numeric(19,4) | oui |  |  |
-| `ebe` | numeric(19,4) | oui |  |  |
-| `adjustments` | numeric(19,4) | non | `'0'::numeric` |  |
-| `owner_pay` | numeric(19,4) | non | `'0'::numeric` |  |
-| `maintenance_capex` | numeric(19,4) | non | `'0'::numeric` |  |
-| `notes` | text | oui |  | personnel |
-| `created_by` | uuid | non |  |  |
-| `updated_by` | uuid | oui |  |  |
-| `created_at` | timestamptz | non | `now()` |  |
-| `updated_at` | timestamptz | non | `now()` |  |
-
-Clés étrangères : `created_by` → users(id), suppression aucune action ; `establishment_id` → establishments(id), suppression mise à vide ; `organization_id` → organizations(id), suppression en cascade ; `updated_by` → users(id), suppression aucune action.
-
-Index : `investment_scenarios_created_by_fkx` `btree (created_by)` ; `investment_scenarios_establishment_id_fk_idx` `btree (establishment_id)` ; `investment_scenarios_org_idx` `btree (organization_id, updated_at)` ; `investment_scenarios_pkey` (clé primaire) `btree (id)` ; `investment_scenarios_updated_by_fkx` `btree (updated_by)`.
-
-Contrôles : `investment_scenarios_amounts_ck` `CHECK (((price >= (0)::numeric) AND (fees >= (0)::numeric) AND (works >= (0)::numeric) AND (working_capital >= (0)::numeric) AND (equity >= (0)::numeric) AND (owner_pay >= (0)::numeric) AND (maintenance_capex >= (0)::numeric)))` ; `investment_scenarios_kind_ck` `CHECK ((kind = ANY (ARRAY['rachat_fonds'::text, 'rachat_parts'::text, 'travaux'::text, 'equipement'::text, 'ouverture'::text, 'autre'::text])))` ; `investment_scenarios_rate_ck` `CHECK (((loan_rate_pct >= (0)::numeric) AND (loan_rate_pct <= (20)::numeric)))` ; `investment_scenarios_status_ck` `CHECK ((status = ANY (ARRAY['etude'::text, 'retenu'::text, 'abandonne'::text, 'realise'::text])))` ; `investment_scenarios_years_ck` `CHECK (((loan_years >= 1) AND (loan_years <= 30)))`.
 
 <a id="t-monthly_budgets"></a>
 
@@ -6493,37 +6280,6 @@ Clés étrangères : `created_by` → users(id), suppression aucune action ; `es
 Index : `report_schedules_created_by_fkx` `btree (created_by)` ; `report_schedules_establishment_id_fk_idx` `btree (establishment_id)` ; `report_schedules_org_idx` `btree (organization_id)` ; `report_schedules_pkey` (clé primaire) `btree (id)`.
 
 Contrôles : `report_schedules_audience_ck` `CHECK (((audience IS NULL) OR (audience = ANY (ARRAY['proprietaire'::text, 'direction'::text, 'comptable'::text, 'equipe'::text, 'cuisine'::text]))))` ; `report_schedules_closing_ck` `CHECK (((kind <> 'fermeture'::text) OR ((frequency = 'daily'::text) AND (establishment_id IS NOT NULL))))` ; `report_schedules_days_ck` `CHECK (((frequency <> 'daily'::text) OR CASE     WHEN (jsonb_typeof(weekdays) = 'array'::text) THEN (jsonb_array_length(weekdays) >= 1)     ELSE false END))` ; `report_schedules_freq_ck` `CHECK ((frequency = ANY (ARRAY['daily'::text, 'weekly'::text, 'monthly'::text])))` ; `report_schedules_kind_ck` `CHECK ((kind = ANY (ARRAY['gestion'::text, 'fermeture'::text, 'groupe'::text])))` ; `report_schedules_time_ck` `CHECK ((send_time ~ '^(0[5-9]\|1[0-9]\|2[0-2]):(00\|15\|30\|45)$'::text))`.
-
-<a id="t-sales_challenges"></a>
-
-### sales_challenges
-
-Challenges commerciaux des serveurs (v0.167, §12) : indicateur, mots-clés produits et familles, période, récompenses saisies (texte, traitement social à valider par l'expert-comptable) et objectif collectif.
-
-| Colonne | Type | Vide permis | Défaut | Classe |
-|---|---|---|---|---|
-| `id` | uuid | non | `gen_random_uuid()` |  |
-| `organization_id` | uuid | non |  |  |
-| `establishment_id` | uuid | non |  |  |
-| `name` | text | non |  | personnel |
-| `preset` | text | non | `'perso'::text` |  |
-| `metric` | text | non |  |  |
-| `keywords` | jsonb | non | `'[]'::jsonb` |  |
-| `categories` | jsonb | non | `'[]'::jsonb` |  |
-| `from_day` | date | non |  |  |
-| `to_day` | date | non |  |  |
-| `rewards` | jsonb | non | `'[]'::jsonb` |  |
-| `target_value` | numeric(14,3) | oui |  |  |
-| `results` | jsonb | oui |  |  |
-| `closed_at` | timestamptz | oui |  |  |
-| `created_by` | uuid | non |  |  |
-| `created_at` | timestamptz | non | `now()` |  |
-
-Clés étrangères : `created_by` → users(id), suppression aucune action ; `establishment_id` → establishments(id), suppression en cascade ; `organization_id` → organizations(id), suppression en cascade.
-
-Index : `sales_challenges_created_by_fkx` `btree (created_by)` ; `sales_challenges_establishment_id_fk_idx` `btree (establishment_id)` ; `sales_challenges_org_idx` `btree (organization_id, establishment_id, to_day)` ; `sales_challenges_pkey` (clé primaire) `btree (id)`.
-
-Contrôles : `sales_challenges_metric_ck` `CHECK ((metric = ANY (ARRAY['quantite'::text, 'ca_ht'::text, 'ca_heure'::text])))` ; `sales_challenges_range_ck` `CHECK (((to_day >= from_day) AND ((to_day - from_day) <= 366)))` ; `sales_challenges_target_ck` `CHECK (((target_value IS NULL) OR (target_value > (0)::numeric)))`.
 
 <a id="t-sales_entries"></a>
 
@@ -6845,39 +6601,6 @@ Clés étrangères : `establishment_id` → establishments(id), suppression en c
 Index : `treasury_settings_est_uq` (unique) `btree (establishment_id)` ; `treasury_settings_organization_id_fk_idx` `btree (organization_id)` ; `treasury_settings_pkey` (clé primaire) `btree (id)` ; `treasury_settings_updated_by_fkx` `btree (updated_by)`.
 
 Contrôles : `treasury_settings_vat_ck` `CHECK ((((vat_regime IS NULL) OR (vat_regime = ANY (ARRAY['monthly'::text, 'quarterly'::text]))) AND ((vat_due_day IS NULL) OR ((vat_due_day >= 1) AND (vat_due_day <= 31)))))`.
-
-<a id="t-waiter_closings"></a>
-
-### waiter_closings
-
-Caisse d'un serveur à la fermeture, saisie à la main quand la caisse officielle n'est pas encore reliée (v0.150).
-
-| Colonne | Type | Vide permis | Défaut | Classe |
-|---|---|---|---|---|
-| `id` | uuid | non | `gen_random_uuid()` |  |
-| `organization_id` | uuid | non |  |  |
-| `establishment_id` | uuid | non |  |  |
-| `business_day` | date | non |  |  |
-| `waiter_label` | text | non |  |  |
-| `waiter_key` | text | non |  |  |
-| `groupe` | numeric(19,2) | non |  |  |
-| `cb` | numeric(19,2) | non |  |  |
-| `especes` | numeric(19,2) | non |  |  |
-| `autre` | numeric(19,2) | non |  |  |
-| `recorded_by` | uuid | non |  |  |
-| `recorded_at` | timestamptz | non | `now()` |  |
-| `cancelled_at` | timestamptz | oui |  |  |
-| `cancelled_by` | uuid | oui |  |  |
-| `cancel_reason` | text | oui |  | personnel |
-| `created_at` | timestamptz | non | `now()` |  |
-
-Clés étrangères : `cancelled_by` → users(id), suppression aucune action ; `establishment_id` → establishments(id), suppression refusée ; `organization_id` → organizations(id), suppression en cascade ; `recorded_by` → users(id), suppression aucune action.
-
-Index : `waiter_closings_cancelled_by_fkx` `btree (cancelled_by)` ; `waiter_closings_est_idx` `btree (organization_id, establishment_id, business_day)` ; `waiter_closings_establishment_id_fk_idx` `btree (establishment_id)` ; `waiter_closings_pkey` (clé primaire) `btree (id)` ; `waiter_closings_recorded_by_fkx` `btree (recorded_by)`.
-
-Contrôles : `waiter_closings_amounts_ck` `CHECK (((groupe >= (0)::numeric) AND (cb >= (0)::numeric) AND (especes >= (0)::numeric) AND (autre >= (0)::numeric)))` ; `waiter_closings_key_ck` `CHECK (((length(waiter_key) >= 1) AND (length(waiter_key) <= 120)))`.
-
-Déclencheurs : `waiter_closings_cancel_only`, `waiter_closings_no_delete`, `waiter_closings_no_truncate`.
 
 <a id="t-weather_days"></a>
 
@@ -8489,10 +8212,8 @@ Mail, automatisations, intelligence, intégrations, documents.
 
 | Table | Rôle | Colonnes | Isolation |
 |---|---|---|---|
-| [ai_actions](#t-ai_actions) | Actions préparées par ALTAIR Intelligence (v0.100, niveau 2 « préparation avec validation humaine », §16). | 13 | RLS par organisation |
 | [ai_conversations](#t-ai_conversations) | Assistant IA (lot IA) : conversations d'une personne, en lecture seule sur les données qu'elle peut déjà consulter. | 6 | RLS par organisation |
 | [ai_messages](#t-ai_messages) | Messages : question, réponse, outils de calcul utilisés (sources) et coût estimé en dollars (tarif public du modèle). | 11 | RLS par organisation |
-| [ai_reco_dismissals](#t-ai_reco_dismissals) | Recommandations ignorées (v0.117) : une recommandation écartée par une personne, avec sa raison, disparaît de la liste jusqu'à `until` (date exclue), puis revient si les chiffres la justifient toujours. | 8 | RLS par organisation |
 | [automation_approvals](#t-automation_approvals) | Situations à valider avant envoi (v0.167) : une règle avec « validation » les dépose ici pour la personne chargée de valider ; une fois validée, chaque destinataire est prévenu (avec ses propres droits). | 15 | RLS par organisation |
 | [automation_drafts](#t-automation_drafts) | Brouillons préparés par une automatisation (v0.88) : rien n'est créé dans les modules (commandes, avoirs, maintenance) tant qu'une personne n'a pas validé ; la création se fait alors par le service existant, avec les… | 18 | RLS par organisation |
 | [automation_occurrences](#t-automation_occurrences) | Occurrences déjà traitées par une règle qui prépare : la même occurrence ne donne jamais deux brouillons. | 6 | RLS par organisation |
@@ -8514,36 +8235,6 @@ Mail, automatisations, intelligence, intégrations, documents.
 | [mail_accounts](#t-mail_accounts) | Boîte mail reliée (Gmail par OAuth, lecture seule ; Outlook à venir). | 15 | RLS par organisation |
 | [mail_documents](#t-mail_documents) | Pièce jointe gardée (PDF ou photo, 4,5 Mo au plus) d'un e-mail : facture, devis ou attestation détectés. | 28 | RLS par organisation |
 | [mail_messages](#t-mail_messages) | E-mail reçu dans une boîte reliée (copie en lecture : rien n'est modifié ni supprimé dans Gmail). | 17 | RLS par organisation |
-| [mail_reply_drafts](#t-mail_reply_drafts) | Brouillons de réponse préparés (v0.169) : à valider, envoyés (par la boîte d'envoi d'ALTAIR) ou écartés. | 13 | RLS par organisation |
-| [mail_reply_templates](#t-mail_reply_templates) | Modèles de réponse automatique (v0.169) : pour une catégorie d'e-mail reçu (et un mot facultatif), ALTAIR prépare un brouillon de réponse. | 11 | RLS par organisation |
-
-<a id="t-ai_actions"></a>
-
-### ai_actions
-
-Actions préparées par ALTAIR Intelligence (v0.100, niveau 2 « préparation avec validation humaine », §16).
-
-| Colonne | Type | Vide permis | Défaut | Classe |
-|---|---|---|---|---|
-| `id` | uuid | non | `gen_random_uuid()` |  |
-| `organization_id` | uuid | non |  |  |
-| `kind` | text | non |  |  |
-| `source_key` | text | non |  |  |
-| `title` | text | non |  |  |
-| `payload` | jsonb | non |  |  |
-| `source_href` | text | oui |  |  |
-| `created_by` | uuid | oui |  |  |
-| `status` | text | non | `'pending'::text` |  |
-| `decided_by` | uuid | oui |  |  |
-| `decided_at` | timestamptz | oui |  |  |
-| `discard_reason` | text | oui |  | personnel |
-| `created_at` | timestamptz | non | `now()` |  |
-
-Clés étrangères : `created_by` → users(id), suppression mise à vide ; `decided_by` → users(id), suppression mise à vide ; `organization_id` → organizations(id), suppression en cascade.
-
-Index : `ai_actions_created_by_fkx` `btree (created_by)` ; `ai_actions_decided_by_fkx` `btree (decided_by)` ; `ai_actions_org_idx` `btree (organization_id, status, created_at)` ; `ai_actions_pending_uq` (unique) `btree (organization_id, source_key) WHERE (status = 'pending'::text)` ; `ai_actions_pkey` (clé primaire) `btree (id)`.
-
-Contrôles : `ai_actions_decided_ck` `CHECK (((status = 'pending'::text) OR (decided_at IS NOT NULL)))` ; `ai_actions_discarded_ck` `CHECK (((status <> 'discarded'::text) OR (discard_reason IS NOT NULL)))` ; `ai_actions_kind_ck` `CHECK ((kind = ANY (ARRAY['negotiation_email'::text, 'price_change'::text])))` ; `ai_actions_status_ck` `CHECK ((status = ANY (ARRAY['pending'::text, 'sent'::text, 'applied'::text, 'done_manual'::text, 'discarded'::text])))`.
 
 <a id="t-ai_conversations"></a>
 
@@ -8589,29 +8280,6 @@ Clés étrangères : `conversation_id` → ai_conversations(id), suppression en 
 Index : `ai_messages_conv_idx` `btree (conversation_id, created_at)` ; `ai_messages_org_idx` `btree (organization_id, created_at)` ; `ai_messages_pkey` (clé primaire) `btree (id)`.
 
 Contrôles : `ai_messages_role_ck` `CHECK ((role = ANY (ARRAY['user'::text, 'assistant'::text])))`.
-
-<a id="t-ai_reco_dismissals"></a>
-
-### ai_reco_dismissals
-
-Recommandations ignorées (v0.117) : une recommandation écartée par une personne, avec sa raison, disparaît de la liste jusqu'à `until` (date exclue), puis revient si les chiffres la justifient toujours.
-
-| Colonne | Type | Vide permis | Défaut | Classe |
-|---|---|---|---|---|
-| `id` | uuid | non | `gen_random_uuid()` |  |
-| `organization_id` | uuid | non |  |  |
-| `reco_id` | text | non |  |  |
-| `title` | text | non |  |  |
-| `reason` | text | non |  | personnel |
-| `until` | date | non |  |  |
-| `dismissed_by` | uuid | oui |  |  |
-| `created_at` | timestamptz | non | `now()` |  |
-
-Clés étrangères : `dismissed_by` → users(id), suppression mise à vide ; `organization_id` → organizations(id), suppression en cascade.
-
-Index : `ai_reco_dismissals_dismissed_by_fkx` `btree (dismissed_by)` ; `ai_reco_dismissals_pkey` (clé primaire) `btree (id)` ; `ai_reco_dismissals_uq` (unique) `btree (organization_id, reco_id)`.
-
-Contrôles : `ai_reco_dismissals_reason_ck` `CHECK ((length(TRIM(BOTH FROM reason)) >= 3))`.
 
 <a id="t-automation_approvals"></a>
 
@@ -9189,57 +8857,3 @@ Clés étrangères : `account_id` → mail_accounts(id), suppression en cascade 
 Index : `mail_messages_ext_uq` (unique) `btree (account_id, external_id)` ; `mail_messages_org_idx` `btree (organization_id, received_at)` ; `mail_messages_pkey` (clé primaire) `btree (id)`.
 
 Contrôles : `mail_messages_category_ck` `CHECK ((category = ANY (ARRAY['facture'::text, 'devis'::text, 'attestation'::text, 'reservation'::text, 'commande'::text, 'autre'::text])))`.
-
-<a id="t-mail_reply_drafts"></a>
-
-### mail_reply_drafts
-
-Brouillons de réponse préparés (v0.169) : à valider, envoyés (par la boîte d'envoi d'ALTAIR) ou écartés.
-
-| Colonne | Type | Vide permis | Défaut | Classe |
-|---|---|---|---|---|
-| `id` | uuid | non | `gen_random_uuid()` |  |
-| `organization_id` | uuid | non |  |  |
-| `account_id` | uuid | non |  |  |
-| `message_id` | uuid | non |  |  |
-| `template_id` | uuid | oui |  |  |
-| `to_email` | text | non |  | personnel |
-| `subject` | text | non |  |  |
-| `body` | text | non |  | personnel |
-| `status` | text | non | `'a_valider'::text` |  |
-| `decided_by` | uuid | oui |  |  |
-| `decided_at` | timestamptz | oui |  |  |
-| `outbox_id` | uuid | oui |  |  |
-| `created_at` | timestamptz | non | `now()` |  |
-
-Clés étrangères : `account_id` → mail_accounts(id), suppression en cascade ; `decided_by` → users(id), suppression aucune action ; `message_id` → mail_messages(id), suppression en cascade ; `organization_id` → organizations(id), suppression en cascade ; `template_id` → mail_reply_templates(id), suppression mise à vide.
-
-Index : `mail_reply_drafts_account_id_fk_idx` `btree (account_id)` ; `mail_reply_drafts_decided_by_fkx` `btree (decided_by)` ; `mail_reply_drafts_message_uq` (unique) `btree (message_id)` ; `mail_reply_drafts_org_idx` `btree (organization_id, status, created_at)` ; `mail_reply_drafts_pkey` (clé primaire) `btree (id)` ; `mail_reply_drafts_template_id_fk_idx` `btree (template_id)`.
-
-Contrôles : `mail_reply_drafts_status_ck` `CHECK ((status = ANY (ARRAY['a_valider'::text, 'envoye'::text, 'ecarte'::text])))`.
-
-<a id="t-mail_reply_templates"></a>
-
-### mail_reply_templates
-
-Modèles de réponse automatique (v0.169) : pour une catégorie d'e-mail reçu (et un mot facultatif), ALTAIR prépare un brouillon de réponse.
-
-| Colonne | Type | Vide permis | Défaut | Classe |
-|---|---|---|---|---|
-| `id` | uuid | non | `gen_random_uuid()` |  |
-| `organization_id` | uuid | non |  |  |
-| `name` | text | non |  | personnel |
-| `category` | text | non |  |  |
-| `keyword` | text | oui |  |  |
-| `subject` | text | non |  |  |
-| `body` | text | non |  | personnel |
-| `active` | boolean | non | `true` |  |
-| `created_by` | uuid | non |  |  |
-| `created_at` | timestamptz | non | `now()` |  |
-| `updated_at` | timestamptz | oui |  |  |
-
-Clés étrangères : `created_by` → users(id), suppression aucune action ; `organization_id` → organizations(id), suppression en cascade.
-
-Index : `mail_reply_templates_created_by_fkx` `btree (created_by)` ; `mail_reply_templates_org_idx` `btree (organization_id)` ; `mail_reply_templates_pkey` (clé primaire) `btree (id)`.
-
-Contrôles : `mail_reply_templates_category_ck` `CHECK ((category = ANY (ARRAY['facture'::text, 'devis'::text, 'attestation'::text, 'reservation'::text, 'commande'::text, 'autre'::text])))`.

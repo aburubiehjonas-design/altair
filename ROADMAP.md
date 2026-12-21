@@ -1,5 +1,7 @@
 # Feuille de route
 
+**21/12/2026 (v0.774)** : base allégée de 13 tables vides des modules retirés, sans effacer aucune donnée (K-735).
+
 **21/12/2026 (v0.773)** : audit base de données, code, vitesse et serveur : vitesse de la base visible dans Admin › Base de données › Santé, journaux du serveur bornés, outils du test de charge réparés, code mort retiré ; 17 tables des modules retirés à supprimer avec l'accord de Jonas (K-735).
 
 **21/12/2026 (v0.761)** : audit des 5 applis v0.705, lot 3 « nouvelle version » préparée : fichiers ouverts par-dessus l'appli, taille du texte de l'iPhone, liens altair.paris qui ouvrent l'appli et mots de passe, démarrage sans réseau ; publication sur les stores avec le go de Jonas.

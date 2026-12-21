@@ -2010,6 +2010,13 @@
       "when": 1797869160599,
       "tag": "0288_whatsapp_identifiants_effaces",
       "breakpoints": true
+    },
+    {
+      "idx": 287,
+      "version": "7",
+      "when": 1797881194461,
+      "tag": "0293_base_tables_vides",
+      "breakpoints": true
     }
   ]
 }
