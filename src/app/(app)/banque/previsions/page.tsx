@@ -74,7 +74,7 @@ export default async function PlanPage({
         </Card>
         {manage && (
           <Card>
-            <h2 className="mb-3 text-body font-semibold text-fg">Ajouter un flux</h2>
+            <h2 className="mb-3 text-lead font-semibold text-fg">Ajouter un flux</h2>
             <ActionForm
               action={planAction}
               hidden={{ establishmentId: est.id }}

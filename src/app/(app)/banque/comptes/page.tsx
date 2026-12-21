@@ -181,7 +181,7 @@ export default async function AccountsPage({
           ))}
           {manage && (
             <Card>
-              <h2 className="mb-3 text-body font-semibold text-fg">
+              <h2 className="mb-3 text-lead font-semibold text-fg">
                 {accounts.length ? "Ajouter un compte" : "Votre compte bancaire"}
               </h2>
               <ActionForm
@@ -196,7 +196,7 @@ export default async function AccountsPage({
           )}
         </div>
         <Card>
-          <h2 className="mb-1 text-body font-semibold text-fg">Règles de classement</h2>
+          <h2 className="mb-1 text-lead font-semibold text-fg">Règles de classement</h2>
           <p className="mb-3 text-xs text-muted">
             Quand le libellé contient le mot, l&apos;opération est classée à l&apos;import. Le mot le plus long
             l&apos;emporte.

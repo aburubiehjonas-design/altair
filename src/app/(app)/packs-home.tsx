@@ -165,9 +165,7 @@ export function PacksHome({
             const tone = LEVEL_TONE[l.code];
             return (
               <section key={l.code} aria-label={l.label} data-level={l.code}>
-                <h2
-                  className={`mb-2 flex items-center gap-2 text-xs font-bold uppercase tracking-[0.08em] ${tone.text}`}
-                >
+                <h2 className={`mb-2 flex items-center gap-2 text-lead font-semibold ${tone.text}`}>
                   <span aria-hidden className={`h-2 w-2 rounded-full ${tone.dot}`} />
                   {l.label}
                   {l.hint && <span className="font-medium normal-case tracking-normal text-muted">· {l.hint}</span>}
@@ -230,7 +228,7 @@ export function PacksHome({
       <RecentPagesStrip />
 
       <div className="mt-8 flex items-baseline justify-between gap-3">
-        <h2 className="text-xs font-bold uppercase tracking-[0.08em] text-muted">Mes modules</h2>
+        <h2 className="text-lead font-semibold text-fg">Mes modules</h2>
         {canManage &&
           (manageOpen ? (
             <Link href="/" className="text-meta font-semibold text-accent">
@@ -341,7 +339,7 @@ export function PacksHome({
                       aria-hidden
                       className="grid h-5 w-5 shrink-0 place-items-center rounded-full border-2 border-border text-white peer-checked:border-[var(--tone)] peer-checked:bg-[var(--tone)]"
                     >
-                      <Check className="h-3 w-3" strokeWidth={3} />
+                      <Check className="h-3.5 w-3.5" strokeWidth={3} />
                     </span>
                   </label>
                 );

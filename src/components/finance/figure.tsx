@@ -96,7 +96,7 @@ function Compare({
             tone,
           )}
         >
-          <Arrow className="h-3 w-3" aria-hidden />
+          <Arrow className="h-3.5 w-3.5" aria-hidden />
           {c.text}
         </span>
       )}

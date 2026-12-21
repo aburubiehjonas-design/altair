@@ -67,7 +67,7 @@ export default async function ImportPage({
             />
           </Card>
           <Card>
-            <h2 className="mb-2 text-body font-semibold text-fg">Formats acceptés</h2>
+            <h2 className="mb-2 text-lead font-semibold text-fg">Formats acceptés</h2>
             <ul className="list-disc space-y-1 pl-4 text-sm text-muted">
               <li>
                 CSV des banques françaises : colonnes Date, Libellé et Montant (ou Débit et Crédit), Solde facultatif.
@@ -81,7 +81,7 @@ export default async function ImportPage({
             </ul>
           </Card>
           <Card className="xl:col-span-2" data-bank-imports>
-            <h2 className="mb-1 text-body font-semibold text-fg">Relevés importés</h2>
+            <h2 className="mb-1 text-lead font-semibold text-fg">Relevés importés</h2>
             <p className="mb-2 text-xs text-muted">
               Supprimer un relevé retire ses opérations partout (trésorerie, tableau de bord, rapports). Une facture que
               ce relevé avait marquée payée redevient à payer. Vous pouvez le réimporter ensuite.

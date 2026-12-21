@@ -120,7 +120,7 @@ export async function CashView({
 
       {p.series.length > 0 && (
         <Card className="mb-6">
-          <h2 className="mb-1 text-body font-semibold text-fg">Solde prévu sur {horizon} jours</h2>
+          <h2 className="mb-1 text-lead font-semibold text-fg">Solde prévu sur {horizon} jours</h2>
           <p className="mb-3 text-xs text-muted">
             Prévision, pas un résultat comptable : solde actuel + factures à payer et à encaisser à leur échéance + flux
             prévus + TVA estimée{p.salesTotal ? ` + ${eur(p.salesTotal)} d'encaissements de ventes estimés` : ""}.{" "}
@@ -132,7 +132,7 @@ export async function CashView({
 
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
         <Card className="min-w-0">
-          <h2 className="mb-2 text-body font-semibold text-fg">
+          <h2 className="mb-2 text-lead font-semibold text-fg">
             Échéancier <span className="text-sm font-normal text-muted">({p.due.length})</span>
           </h2>
           {p.due.length ? (
@@ -169,7 +169,7 @@ export async function CashView({
         </Card>
 
         <Card className="min-w-0">
-          <h2 className="mb-2 text-body font-semibold text-fg">Comptes</h2>
+          <h2 className="mb-2 text-lead font-semibold text-fg">Comptes</h2>
           {p.accounts.length ? (
             <ul className="divide-y divide-border text-sm">
               {p.accounts.map((a, k) => (
@@ -193,7 +193,7 @@ export async function CashView({
             </p>
           )}
 
-          <h2 className="mb-2 mt-5 text-body font-semibold text-fg">TVA estimée</h2>
+          <h2 className="mb-2 mt-5 text-lead font-semibold text-fg">TVA estimée</h2>
           {p.vat.length ? (
             <ul className="divide-y divide-border text-sm">
               {p.vat.map((v) => (
@@ -226,7 +226,7 @@ export async function CashView({
         </Card>
 
         <Card className="min-w-0 xl:col-span-2">
-          <h2 className="mb-1 text-body font-semibold text-fg">Transactions Pennylane des 90 derniers jours</h2>
+          <h2 className="mb-1 text-lead font-semibold text-fg">Transactions Pennylane des 90 derniers jours</h2>
           <p className="mb-2 text-xs text-muted">
             {pluriel(p.txStats.total, "transaction")} · {pluriel(p.txStats.classified, "classée")} automatiquement ·{" "}
             {pluriel(p.txStats.matched, "rapprochée")} d&apos;une facture ou d&apos;une journée de ventes. Classement :
@@ -305,7 +305,7 @@ export async function CashView({
 
         {manage && (
           <Card className="min-w-0">
-            <h2 className="mb-1 text-body font-semibold text-fg">Réglages</h2>
+            <h2 className="mb-1 text-lead font-semibold text-fg">Réglages</h2>
             <p className="mb-3 text-xs text-muted">
               Seule information à donner une fois : le régime de TVA et son jour d&apos;échéance dépendent de votre
               dossier, ALTAIR ne les devine pas. Demandez-les à votre expert-comptable.

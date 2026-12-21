@@ -370,7 +370,7 @@ export function PdfEditor({
                   className="absolute right-2 top-2 z-10 inline-flex items-center gap-1 rounded-btn bg-surface/90 px-2 py-1 text-xs text-muted shadow-sm"
                   role="status"
                 >
-                  <LoaderCircle className="h-3 w-3 animate-spin" aria-hidden /> Aperçu exact…
+                  <LoaderCircle className="h-3.5 w-3.5 animate-spin" aria-hidden /> Aperçu exact…
                 </span>
               )}
               <div className="max-h-[80vh] overflow-auto" data-pdf-scroll>

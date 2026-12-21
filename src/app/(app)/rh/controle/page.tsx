@@ -236,7 +236,7 @@ export default async function RhControlePage({
                             <td key={p.code} className="px-1 py-2 text-center">
                               <span
                                 title={`${PIECE_STATUS_LABEL[x.status]} : ${x.detail}`}
-                                className={cn("inline-block h-3 w-3 rounded-full", DOT[x.status])}
+                                className={cn("inline-block h-3.5 w-3.5 rounded-full", DOT[x.status])}
                               />
                             </td>
                           );

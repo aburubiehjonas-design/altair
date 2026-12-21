@@ -37,7 +37,7 @@ export function RecentPagesStrip() {
   if (!list.length) return null;
   return (
     <section aria-label="Vos pages" className="mt-8" data-recent-pages>
-      <h2 className="text-xs font-bold uppercase tracking-[0.08em] text-muted">Vos pages</h2>
+      <h2 className="text-lead font-semibold text-fg">Vos pages</h2>
       <ul className="mt-2.5 grid grid-cols-2 gap-2.5 lg:grid-cols-4">
         {list.map((p) => (
           <li key={p.href}>

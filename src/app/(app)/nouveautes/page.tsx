@@ -54,7 +54,7 @@ export default async function NouveautesPage({ searchParams }: { searchParams: P
             <section className="min-w-0 rounded-[var(--radius-card)] border border-border bg-surface shadow-xs">
               <details open={page === 1 && ti === 0} className="group">
                 <summary className="flex cursor-pointer list-none flex-wrap items-center gap-2 px-5 py-4 sm:px-6 [&::-webkit-details-marker]:hidden">
-                  <h2 className="text-base font-semibold text-fg">{t.label}</h2>
+                  <h2 className="text-lead font-semibold text-fg">{t.label}</h2>
                   <Badge tone="neutral">
                     {t.releases.length} version{t.releases.length > 1 ? "s" : ""}
                   </Badge>

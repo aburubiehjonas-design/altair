@@ -123,7 +123,7 @@ export default async function CustomerPage({
           <span className="flex flex-wrap items-center gap-2">
             {c.vip && (
               <Badge tone="accent">
-                <Star className="mr-0.5 inline h-3 w-3" aria-hidden />
+                <Star className="mr-0.5 inline h-3.5 w-3.5" aria-hidden />
                 VIP
               </Badge>
             )}
@@ -245,7 +245,7 @@ export default async function CustomerPage({
             )}
           </Card>
           <Card>
-            <h2 className="mb-2 text-body font-semibold text-fg">
+            <h2 className="mb-2 text-lead font-semibold text-fg">
               Historique des réservations <span className="text-sm font-normal text-muted">({st.bookings})</span>
             </h2>
             {g.history.length ? (
@@ -276,7 +276,7 @@ export default async function CustomerPage({
         <div className="space-y-4">
           {loyalty.map((l) => (
             <Card key={l.program.id} data-loyalty-card={l.establishment}>
-              <h2 className="mb-1 text-body font-semibold text-fg">
+              <h2 className="mb-1 text-lead font-semibold text-fg">
                 Fidélité{loyalty.length > 1 ? ` · ${l.establishment}` : ""}
               </h2>
               <p className="mb-2 text-xs text-muted">
@@ -383,7 +383,7 @@ export default async function CustomerPage({
             </Card>
           ))}
           <Card>
-            <h2 className="mb-1 text-body font-semibold text-fg">Consentements marketing</h2>
+            <h2 className="mb-1 text-lead font-semibold text-fg">Consentements marketing</h2>
             <p className="mb-3 text-xs text-muted">
               Sans accord, le client ne reçoit que les messages liés à ses réservations (confirmation, modification,
               annulation).
@@ -474,7 +474,7 @@ export default async function CustomerPage({
           </Card>
           {canManage && dups.length > 0 && (
             <Card data-duplicates>
-              <h2 className="mb-1 text-body font-semibold text-fg">Doublons possibles</h2>
+              <h2 className="mb-1 text-lead font-semibold text-fg">Doublons possibles</h2>
               <p className="mb-3 text-xs text-muted">
                 Même nom de famille. Si c&apos;est le même client, fusionnez : réservations, devis et demandes passent
                 sur cette fiche, les champs vides sont complétés et les allergies conservées. Irréversible.
@@ -502,7 +502,7 @@ export default async function CustomerPage({
           )}
           {canManage && (
             <Card>
-              <h2 className="mb-1 text-body font-semibold text-fg">Effacer les données (RGPD)</h2>
+              <h2 className="mb-1 text-lead font-semibold text-fg">Effacer les données (RGPD)</h2>
               <p className="mb-3 text-xs text-muted">
                 À la demande du client : nom, téléphone, e-mail, allergies, préférences et notes sont effacés de la
                 fiche et de ses réservations. Les réservations restent dans les chiffres, sans nom. Irréversible.

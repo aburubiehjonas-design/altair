@@ -51,7 +51,7 @@ export default async function RoadmapPage() {
           const items = cols[c.code];
           return (
             <section key={c.code} aria-labelledby={`col-${c.code}`} className="min-w-0">
-              <h2 id={`col-${c.code}`} className="flex items-baseline gap-2 text-body font-semibold text-fg">
+              <h2 id={`col-${c.code}`} className="flex items-baseline gap-2 text-lead font-semibold text-fg">
                 {c.title}
                 <span className="text-xs font-normal text-muted">{items.length}</span>
               </h2>

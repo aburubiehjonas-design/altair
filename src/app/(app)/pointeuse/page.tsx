@@ -294,7 +294,7 @@ export default async function ClockDayPage({
           {canManage && (
             <div className="grid gap-6 lg:grid-cols-2">
               <Card>
-                <h2 className="mb-1 text-body font-semibold leading-snug text-fg">Reporter dans le planning</h2>
+                <h2 className="mb-1 text-lead font-semibold leading-snug text-fg">Reporter dans le planning</h2>
                 <p className="mb-3 text-xs text-muted">
                   Valide les shifts de la journée avec les heures pointées (arrivée, départ, pauses). Les journées
                   incomplètes ou avec un pointage à valider restent à faire à la main dans le planning.
@@ -307,7 +307,7 @@ export default async function ClockDayPage({
                 />
               </Card>
               <Card>
-                <h2 className="mb-1 text-body font-semibold leading-snug text-fg">Ajouter un pointage oublié</h2>
+                <h2 className="mb-1 text-lead font-semibold leading-snug text-fg">Ajouter un pointage oublié</h2>
                 <p className="mb-3 text-xs text-muted">
                   Il est marqué « Saisie du responsable » avec votre nom et le motif.
                 </p>

@@ -136,7 +136,7 @@ export default async function RhAffichagesPage({
       </Card>
       {manage && toFill.length > 0 && (
         <Card className="mb-5 border-warning/40" data-affichages-fill>
-          <h2 className="text-base font-semibold">À compléter ({toFill.length})</h2>
+          <h2 className="text-lead font-semibold">À compléter ({toFill.length})</h2>
           <p className="mb-3 text-xs text-muted">Introuvable automatiquement. Le reste est rempli tout seul.</p>
           <ActionForm
             action={fillRhPostingsAction}
@@ -159,7 +159,7 @@ export default async function RhAffichagesPage({
       )}
       {groups.map((g) => (
         <Card key={g.title} className="mb-5">
-          <h2 className="mb-1 text-sm font-semibold text-muted">{g.title}</h2>
+          <h2 className="mb-1 text-lead font-semibold text-muted">{g.title}</h2>
           <PhoneMore count={g.rows.length} step={10}>
             <ul className="divide-y divide-border">
               {g.rows.map((p) => {

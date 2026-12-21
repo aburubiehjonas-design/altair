@@ -272,7 +272,7 @@ export default async function PayablesPage({
       </div>
       {credits.length > 0 && (
         <section className="mb-5" data-section="supplier-credits">
-          <h2 className="mb-2 text-sm font-semibold text-fg">Avoirs à déduire · {formatEUR(creditTotal)}</h2>
+          <h2 className="mb-2 text-lead font-semibold text-fg">Avoirs à déduire · {formatEUR(creditTotal)}</h2>
           <ul className="rounded-[var(--radius-card)] border border-border bg-surface px-4">
             {credits.slice(0, showAll ? credits.length : ROWS_PER_BUCKET).map((c) => (
               <li

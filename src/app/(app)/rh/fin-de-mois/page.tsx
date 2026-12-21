@@ -175,7 +175,7 @@ export default async function RhMonthClosePage({
       </p>
 
       <section className="mb-6" aria-labelledby="fm-checks">
-        <h2 id="fm-checks" className="mb-2 text-body font-semibold">
+        <h2 id="fm-checks" className="mb-2 text-lead font-semibold">
           1. À vérifier
         </h2>
         {matchingFailed && (
@@ -239,7 +239,7 @@ export default async function RhMonthClosePage({
 
       <section className="mb-6" aria-labelledby="fm-vars">
         <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-          <h2 id="fm-vars" className="text-body font-semibold">
+          <h2 id="fm-vars" className="text-lead font-semibold">
             2. Variables du mois
           </h2>
           <div className="flex flex-wrap gap-2">
@@ -341,7 +341,7 @@ export default async function RhMonthClosePage({
       </div>
 
       <section className="mb-6" aria-labelledby="fm-send">
-        <h2 id="fm-send" className="mb-2 text-body font-semibold">
+        <h2 id="fm-send" className="mb-2 text-lead font-semibold">
           3. Envoi
         </h2>
         <Card>
@@ -442,7 +442,7 @@ export default async function RhMonthClosePage({
 
       {last && (
         <section className="mb-6" aria-labelledby="fm-changes">
-          <h2 id="fm-changes" className="mb-2 text-body font-semibold">
+          <h2 id="fm-changes" className="mb-2 text-lead font-semibold">
             4. Modifié depuis l&apos;envoi
           </h2>
           {!v.changes.length ? (
@@ -480,7 +480,7 @@ export default async function RhMonthClosePage({
 
       {v.versions.length > 0 && (
         <section aria-labelledby="fm-history">
-          <h2 id="fm-history" className="mb-2 text-body font-semibold">
+          <h2 id="fm-history" className="mb-2 text-lead font-semibold">
             Envois
           </h2>
           <Card>

@@ -151,7 +151,7 @@ export default async function AppsPage() {
 
         <div className="grid gap-4 lg:grid-cols-2">
           <Card data-guide="compte">
-            <h2 className="mb-3 flex items-center gap-2 text-body font-semibold">
+            <h2 className="mb-3 flex items-center gap-2 text-lead font-semibold">
               <KeyRound className="h-5 w-5 text-accent" aria-hidden />
               Se connecter avec un compte
             </h2>
@@ -177,7 +177,7 @@ export default async function AppsPage() {
           </Card>
 
           <Card data-guide="appareil">
-            <h2 className="mb-3 flex items-center gap-2 text-body font-semibold">
+            <h2 className="mb-3 flex items-center gap-2 text-lead font-semibold">
               <QrCode className="h-5 w-5 text-accent" aria-hidden />
               Lier une tablette du restaurant
             </h2>
@@ -208,7 +208,7 @@ export default async function AppsPage() {
         </div>
 
         <Card data-guide="tablette">
-          <h2 className="mb-3 flex items-center gap-2 text-body font-semibold">
+          <h2 className="mb-3 flex items-center gap-2 text-lead font-semibold">
             <Tablet className="h-5 w-5 text-accent" aria-hidden />
             Bons réflexes pour une tablette
           </h2>

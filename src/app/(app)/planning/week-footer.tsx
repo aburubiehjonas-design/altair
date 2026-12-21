@@ -46,7 +46,7 @@ export function WeekFooter({ v }: { v: PlanningView }) {
 
       {w.alerts.length > 0 && (
         <section id="alertes" className="mt-5 scroll-mt-24 rounded-tile border border-border bg-surface p-4">
-          <h2 className="mb-2 text-meta font-semibold text-fg">Alertes de la semaine</h2>
+          <h2 className="mb-2 text-lead font-semibold text-fg">Alertes de la semaine</h2>
           <ul className="space-y-1 text-meta">
             {w.alerts.map((a, i) => {
               const r = w.rows.find((x) => x.employee.id === a.employeeId);

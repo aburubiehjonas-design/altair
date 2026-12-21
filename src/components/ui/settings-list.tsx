@@ -52,10 +52,10 @@ export function SettingsGroup({
 } & Record<`data-${string}`, string | boolean | undefined>) {
   return (
     <section {...data}>
-      <h2 className="mb-2 flex items-center gap-2 px-1 text-xs font-semibold uppercase tracking-[0.08em] text-muted">
+      <h2 className="mb-2 flex items-center gap-2 px-1 text-lead font-semibold text-fg">
         {Icon && tone && (
           <span aria-hidden className={cn("grid h-5 w-5 place-items-center rounded-md", TONE[tone])}>
-            <Icon className="h-3 w-3" />
+            <Icon className="h-3.5 w-3.5" />
           </span>
         )}
         {title}

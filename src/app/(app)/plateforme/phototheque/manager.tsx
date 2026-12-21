@@ -210,7 +210,7 @@ export function LibraryManager({
                       className="h-4 w-4 accent-[var(--accent)]"
                     />
                   )}
-                  <h2 className="text-base font-bold">{f.label}</h2>
+                  <h2 className="text-lead font-semibold">{f.label}</h2>
                   <span className="text-xs text-muted">
                     {list.length} photo{list.length > 1 ? "s" : ""}
                   </span>

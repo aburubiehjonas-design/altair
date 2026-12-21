@@ -126,7 +126,8 @@ export default async function OperationsPage({
                         {t.invoice ? (
                           <>
                             {" "}
-                            · <Link2 className="inline h-3 w-3" aria-hidden /> {t.invoice.supplier} {t.invoice.number}
+                            · <Link2 className="inline h-3.5 w-3.5" aria-hidden /> {t.invoice.supplier}{" "}
+                            {t.invoice.number}
                           </>
                         ) : (
                           ""
