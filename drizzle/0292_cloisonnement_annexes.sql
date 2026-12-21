@@ -1,4 +1,4 @@
--- v0.772 (audit sécurité, tour 2) : tables sans `organization_id` encore lisibles d'un restaurant à l'autre sous le rôle de
+-- v0.774 (audit sécurité, tour 2) : tables sans `organization_id` encore lisibles d'un restaurant à l'autre sous le rôle de
 -- cloisonnement `altair_tenant` (une injection SQL, aucune connue, aurait suffi) :
 --   price_list_inboxes / price_list_mails : adresse secrète de réception et contenu des mercuriales reçues par e-mail ;
 --   organizations : noms et réglages de tous les restaurants ;

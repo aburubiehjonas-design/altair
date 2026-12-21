@@ -1,4 +1,4 @@
--- v0.771 (audit sécurité, tour 1, K-703) : sous le rôle de cloisonnement `altair_tenant`, les comptes (`users`), les
+-- v0.773 (audit sécurité, tour 1, K-703) : sous le rôle de cloisonnement `altair_tenant`, les comptes (`users`), les
 -- appartenances (`memberships`) n'étaient pas cloisonnés : une injection SQL (aucune connue) aurait lu les e-mails, noms
 -- et appartenances de tous les restaurants (le journal `audit_log` l'est depuis la migration 0269). Désormais :
 --   memberships : lignes de l'organisation liée + autres appartenances de ses propres membres (sélecteur d'établissement,
