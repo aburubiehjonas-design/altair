@@ -32,7 +32,7 @@ export const DOMAINES = {
   compliance:
     "audit-journal compliance compliance-duerp compliance-postings compliance-share compliance-sos dish-quality maintenance maintenance-repairs privacy registers retention sensitive-views",
   steering:
-    "ai-budget automation-drafts automation-triggers automations context-data dashboard dashboard-layout home-todo reporting reports service-briefing tasks weather",
+    "ai-budget automation-drafts automation-triggers automations context-data dashboard dashboard-layout home-setup home-todo reporting reports service-briefing tasks weather",
   platform:
     "client-measures data-room db-cube db-explorer db-guard platform platform-admin platform-catalog platform-catalog-common platform-catalog-suppliers platform-family-icons platform-price-list platform-settings security-overview supervision",
 };
