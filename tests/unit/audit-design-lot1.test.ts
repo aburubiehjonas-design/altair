@@ -32,7 +32,9 @@ describe("audit design lot 1 : une seule navigation", () => {
     expect(codes("/achats/accueil", "marketing")).toEqual(["accueil", "haccp", "achats"]);
   });
   it("D-14 : le module gardé n'est pas allumé sur une page hors module", () => {
-    expect(moduleBarActive("/administration", CATS, moduleBar("/administration", CATS, "/", 2, "marketing"))).toBeNull();
+    expect(
+      moduleBarActive("/administration", CATS, moduleBar("/administration", CATS, "/", 2, "marketing")),
+    ).toBeNull();
   });
   it("D-04 : la ligne « Page ▾ » nomme la liste quand le titre dit déjà la même chose", () => {
     expect(listLabel("Sections HACCP")).toBe("Pages HACCP");
