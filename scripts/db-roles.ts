@@ -30,7 +30,7 @@ export async function ensureAppRole(pool: Pool, user: string, password: string):
     ])
       await c.query(g);
     // Le GRANT ci-dessus redonne toutes les colonnes de users : les secrets des comptes (empreinte, TOTP) sont
-    // retirés aussitôt (migration 0287, ADR-376), sinon chaque déploiement rouvrirait K-644.
+    // retirés aussitôt (migration 0287, ADR-377), sinon chaque déploiement rouvrirait K-644.
     if ((await c.query("SELECT 1 FROM pg_proc WHERE proname = 'altair_grant_users_columns'")).rowCount) {
       await c.query("SELECT altair_grant_users_columns()");
     }

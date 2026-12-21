@@ -143,21 +143,6 @@ export const ruleSchema = z
   });
 export type RuleInput = z.input<typeof ruleSchema>;
 
-/** Membres pouvant être prévenus. */
-export async function members(ctx: AccessContext, dbx: DB = defaultDb) {
-  return dbx
-    .select({
-      id: schema.users.id,
-      name: schema.users.displayName,
-      email: schema.users.email,
-      role: schema.memberships.role,
-    })
-    .from(schema.memberships)
-    .innerJoin(schema.users, eq(schema.users.id, schema.memberships.userId))
-    .where(eq(schema.memberships.organizationId, ctx.organizationId))
-    .orderBy(schema.users.displayName);
-}
-
 async function checkInput(ctx: AccessContext, v: z.output<typeof ruleSchema>, dbx: DB) {
   // Règle qui prépare un brouillon : son auteur doit lui-même pouvoir créer ce brouillon (aucune élévation de droits).
   if (isDraftAction(v.action)) assertPermission(ctx, ACTION_PERMISSION[v.action as DraftAction]);
@@ -877,14 +862,6 @@ export async function listApprovals(ctx: AccessContext, dbx: DB = defaultDb) {
     pending: rows.filter((r) => r.a.status === "pending"),
     done: rows.filter((r) => r.a.status !== "pending").slice(0, 30),
   };
-}
-
-export async function countPendingApprovals(ctx: AccessContext, dbx: DB = defaultDb) {
-  const [r] = await dbx
-    .select({ n: sql<number>`count(*)::int` })
-    .from(AP)
-    .where(and(eq(AP.organizationId, ctx.organizationId), eq(AP.approverId, ctx.userId), eq(AP.status, "pending")));
-  return r?.n ?? 0;
 }
 
 /**

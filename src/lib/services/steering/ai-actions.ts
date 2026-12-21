@@ -209,8 +209,6 @@ const KIND_ACCESS: Record<AiActionKind, { view: Permission[]; decide: Permission
 };
 const visibleKinds = (ctx: AccessContext) =>
   (Object.keys(KIND_ACCESS) as AiActionKind[]).filter((k) => KIND_ACCESS[k].view.every((p) => hasPermission(ctx, p)));
-export const canDecideKind = (ctx: AccessContext, kind: string) =>
-  kind in KIND_ACCESS && KIND_ACCESS[kind as AiActionKind].decide.every((p) => hasPermission(ctx, p));
 
 export async function listAiActions(
   ctx: AccessContext,

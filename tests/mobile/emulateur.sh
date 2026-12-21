@@ -14,6 +14,7 @@ lancer() { adb shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1 >/de
 attendre() { # attendre <motif> <secondes> <nom> : relance l'application si le téléphone revient à l'accueil
   local fin=$((SECONDS + $2))
   while (( SECONDS < fin )); do
+    fermer_anr
     au_premier_plan || { echo "… application pas au premier plan, relance"; lancer; sleep 3; }
     if ecran | tee "$OUT/$3.xml" | grep -qiE "$1"; then echo "✓ $3"; return 0; fi
     sleep 3
@@ -25,7 +26,37 @@ attendre() { # attendre <motif> <secondes> <nom> : relance l'application si le t
   return 1
 }
 demarrer() { adb shell am force-stop "$PKG"; lancer; }
+# AP2-01 (audit applis v0.705, v0.733) : sur l'émulateur API 35 de GitHub, « Pixel Launcher isn't responding » (ANR de
+# l'écran d'accueil, sans lien avec ALTAIR) recouvrait l'application 4 fois sur 6. On masque les fenêtres d'erreur du
+# système, on attend que le téléphone ait fini de démarrer, et si une fenêtre « ne répond pas » reste, on la ferme (« Wait »).
+fermer_anr() {
+  local xml; xml="$(ecran)"
+  if grep -qiE "isn.t responding|aerr_wait" <<<"$xml"; then
+    local b; b="$(grep -oE '<node[^>]*(resource-id="android:id/aerr_wait"|text="(Wait|Attendre)")[^>]*>' <<<"$xml" | grep -oE 'bounds="\[[0-9]+,[0-9]+\]\[[0-9]+,[0-9]+\]"' | head -1 || true)"
+    if [[ -n "$b" ]]; then
+      read -r x1 y1 x2 y2 < <(grep -oE '[0-9]+' <<<"$b" | tr '\n' ' ')
+      adb shell input tap $(((x1 + x2) / 2)) $(((y1 + y2) / 2)) || true
+    else
+      adb shell input keyevent KEYCODE_BACK || true
+    fi
+    echo "… fenêtre « ne répond pas » du système fermée"
+    sleep 2
+  fi
+}
+preparer_telephone() {
+  adb wait-for-device
+  local fin=$((SECONDS + 120))
+  until [[ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" == "1" ]] || (( SECONDS > fin )); do sleep 2; done
+  adb shell settings put global hide_error_dialogs 1 || true
+  adb shell settings put secure anr_show_background 0 || true
+  adb shell input keyevent KEYCODE_WAKEUP || true
+  adb shell wm dismiss-keyguard || true
+  # Laisser l'écran d'accueil finir de démarrer avant d'ouvrir l'application (cause de l'ANR du lanceur).
+  sleep 20
+  fermer_anr
+}
 
+preparer_telephone
 adb logcat -c
 adb install -r "$APK" >/dev/null
 echo "✓ installée ($PKG)"

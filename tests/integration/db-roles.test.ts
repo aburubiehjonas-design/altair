@@ -53,7 +53,7 @@ describe("compte de base de l'application", () => {
     await app.query("RESET ROLE");
   });
 
-  it("chaque déploiement garde les secrets des comptes cachés au rôle d'isolation (K-644, ADR-376)", async () => {
+  it("chaque déploiement garde les secrets des comptes cachés au rôle d'isolation (K-644, ADR-377)", async () => {
     const { rows } = await app.query<{ c: string; ok: boolean }>(
       `SELECT c, has_column_privilege('altair_tenant', 'users', c, 'SELECT') AS ok
          FROM unnest(ARRAY['password_hash', 'totp_secret_enc', 'email']) AS c`,

@@ -355,11 +355,3 @@ export async function requirePage(permission?: Permission, opts?: { horsLigne?: 
   }
   return { ...s, ctx: s.ctx, org: s.org };
 }
-
-/** Garde de page : comme requirePage (connexion, organisation, double authentification), avec au moins une des permissions. */
-export async function requireAnyPage(permissions: readonly Permission[]) {
-  const s = await requirePage();
-  if (!permissions.some((p) => hasPermission(s.ctx, p)))
-    redirect(`/acces-refuse?permission=${encodeURIComponent(permissions[0] ?? "")}`);
-  return s;
-}

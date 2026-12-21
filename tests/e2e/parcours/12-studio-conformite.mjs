@@ -1,49 +1,11 @@
-import { devices } from "playwright";
 import assert from "node:assert/strict";
 import { writeFileSync, mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { PDFDocument } from "pdf-lib";
 import { BASE, acceptNextConfirm, pickFilter, fillFilter } from "../lib.mjs";
 
 /** Parcours e2e › Studio et conformité : charte, réseaux sociaux, conformité, masse salariale, ventes, DUERP, affichages, contrôleur. Lancé par tests/e2e/smoke.mjs. */
-export default async function parcours({ browser, step, shot, loginAs }) {
-  await step("studio : plat à la une, export PNG au format Instagram, visuel enregistré", async () => {
-    const g = await loginAs("demo.direction@altair.local");
-    await g.page.waitForURL(BASE + "/");
-    await g.page.goto(BASE + "/studio");
-    await g.page.locator('[data-studio-new="plat"]').click();
-    await g.page.waitForURL(/\/studio\/nouveau\?m=plat/);
-    await g.page.getByText(/À compléter avant l'export : le nom du plat/).waitFor();
-    assert.ok(
-      await g.page.locator("[data-studio-download]").isDisabled(),
-      "export bloqué tant que le plat n'a pas de nom",
-    );
-    await g.page.locator("#st-name").fill("Tartare de bœuf e2e");
-    await g.page.locator("#st-desc").fill("Frites maison et salade de saison");
-    await g.page.locator("#st-price").fill("19,50");
-    assert.equal(await g.page.locator("[data-studio-canvas]").evaluate((c) => `${c.width}x${c.height}`), "1080x1080");
-    await g.page.locator('[data-format="story"]').click();
-    assert.equal(await g.page.locator("[data-studio-canvas]").evaluate((c) => `${c.width}x${c.height}`), "1080x1920");
-    const [dl] = await Promise.all([g.page.waitForEvent("download"), g.page.locator("[data-studio-download]").click()]);
-    assert.match(dl.suggestedFilename(), /^tartare-de-boeuf-e2e-story-\d{4}-\d{2}-\d{2}\.png$/);
-    const file = await dl.path();
-    const { readFileSync } = await import("node:fs");
-    const png = readFileSync(file);
-    assert.equal(png.subarray(1, 4).toString(), "PNG");
-    assert.equal(png.readUInt32BE(16), 1080);
-    assert.equal(png.readUInt32BE(20), 1920);
-    assert.match(await g.page.getByLabel("Légende").inputValue(), /Tartare de bœuf e2e \(19,50\s€\)/);
-    await shot(g.page, "68-studio-plat");
-    await g.page.getByRole("button", { name: "Enregistrer le visuel" }).click();
-    await g.page.waitForURL(/\/studio\/[0-9a-f-]+\?ok=1/);
-    await g.page.getByText("Visuel enregistré.").waitFor();
-    assert.equal(await g.page.locator("[data-studio-canvas]").evaluate((c) => c.height), 1920);
-    await g.page.goto(BASE + "/studio");
-    await g.page.locator('[data-visual="Tartare de bœuf e2e"]').waitFor();
-    await g.ctx.close();
-  });
-
+export default async function parcours({ step, shot, loginAs }) {
   await step(
     "Mes fichiers : un menu PDF rangé, retrouvé, ouvert et téléchargé ; les anciennes adresses Ma carte et Affichage y mènent",
     async () => {
@@ -101,28 +63,6 @@ export default async function parcours({ browser, step, shot, loginAs }) {
       await g.ctx.close();
     },
   );
-
-  await step("conformité : score non vérifiable, mode S.O.S. et dossier ZIP de la commission de sécurité", async () => {
-    const g = await loginAs("demo.direction@altair.local");
-    await g.page.waitForURL(BASE + "/");
-    await g.page.goto(BASE + "/conformite");
-    await g.page.locator("[data-testid=readiness]").first().getByText("Non vérifiable", { exact: true }).waitFor();
-    await g.page.locator("[data-testid=sos-button]").click();
-    await g.page.waitForURL(/\/conformite\/sos/);
-    await g.page.locator("[data-testid=sos-inspectors] a", { hasText: "Commission de sécurité" }).click();
-    await g.page.waitForURL(/\/conformite\/sos\/commission_securite\?e=/);
-    await g.page.getByText("À documenter et à valider par un professionnel").first().waitFor();
-    await shot(g.page, "69-sos-controle");
-    const [dl] = await Promise.all([
-      g.page.waitForEvent("download"),
-      g.page.click("button:has-text('Télécharger le dossier (ZIP)')"),
-    ]);
-    assert.match(dl.suggestedFilename(), /^altair-dossier-controle-commission_securite-.*\.zip$/);
-    const zip = await import("node:fs").then((fs) => dl.path().then((f) => fs.readFileSync(f)));
-    assert.equal(zip.subarray(0, 2).toString(), "PK");
-    assert.ok(zip.includes(Buffer.from("00-sommaire.pdf")), "sommaire présent");
-    await g.ctx.close();
-  });
 
   await step("masse salariale : prévu, réel, ratio et détail par jour", async () => {
     const g = await loginAs("demo.direction@altair.local");
@@ -232,7 +172,7 @@ export default async function parcours({ browser, step, shot, loginAs }) {
   await step("DUERP : modèle restaurant, cotation, version publiée en PDF", async () => {
     const g = await loginAs("demo.direction@altair.local");
     await g.page.waitForURL(BASE + "/");
-    await g.page.goto(BASE + "/conformite/duerp");
+    await g.page.goto(BASE + "/rh/duerp");
     await g.page.waitForLoadState("networkidle");
     await g.page.getByText("Modèle à valider par un professionnel").first().waitFor();
     await g.page.click("button:has-text('Charger le modèle restaurant')");
@@ -262,79 +202,6 @@ export default async function parcours({ browser, step, shot, loginAs }) {
     assert.match(dl.suggestedFilename(), /^duerp-v1\.pdf$/);
     const pdf = await import("node:fs").then((fs) => dl.path().then((f) => fs.readFileSync(f)));
     assert.equal(pdf.subarray(0, 5).toString(), "%PDF-");
-    await g.ctx.close();
-  });
-
-  await step("affichages : licence et prix de la carte préremplis, PDF A3, tous les affichages en A4", async () => {
-    const g = await loginAs("demo.direction@altair.local");
-    await g.page.waitForURL(BASE + "/");
-    await g.page.goto(BASE + "/conformite/affichages");
-    await g.page.waitForLoadState("networkidle");
-    await g.page.getByText("Modèles à valider par un professionnel").first().waitFor();
-    // Prix tirés automatiquement des fiches techniques (fiche créée dans le scénario « menus »).
-    await g.page
-      .locator("li[data-posting=prix]")
-      .getByText(/Salade E2E \d+ : 11,00/)
-      .first()
-      .waitFor();
-    const item = g.page.locator("li[data-posting=mediation]");
-    await item.locator("summary").click();
-    await item.locator("[name=v_mediateur]").fill("Médiateur (e2e)");
-    await item.locator("[name=v_coordonnees]").fill("exemple.invalid");
-    await item.locator("button:has-text('Enregistrer')").first().click();
-    await item.getByText("Affiche enregistrée.").waitFor();
-    await g.page.reload();
-    await g.page.locator("li[data-posting=mediation]").getByText("Prête", { exact: true }).waitFor();
-    await shot(g.page, "71-affichages");
-    const [one] = await Promise.all([
-      g.page.waitForEvent("download"),
-      g.page.locator("li[data-posting=mediation] a", { hasText: "A3" }).click(),
-    ]);
-    assert.match(one.suggestedFilename(), /^affiche-mediation-A3\.pdf$/);
-    const [all] = await Promise.all([
-      g.page.waitForEvent("download"),
-      g.page.locator("[data-testid=postings-download] a", { hasText: "Tout en A4" }).click(),
-    ]);
-    const pdf = await import("node:fs").then((fs) => all.path().then((f) => fs.readFileSync(f)));
-    assert.equal(pdf.subarray(0, 5).toString(), "%PDF-");
-    const doc = await PDFDocument.load(pdf);
-    assert.ok(doc.getPageCount() >= 20, `une affiche par page (${doc.getPageCount()})`);
-    await g.ctx.close();
-  });
-
-  await step("lien contrôleur : création, consultation sans compte sur téléphone, ZIP, révocation", async () => {
-    const g = await loginAs("demo.direction@altair.local");
-    await g.page.waitForURL(BASE + "/");
-    await g.page.goto(BASE + "/conformite/sos");
-    await g.page.locator("[data-testid=sos-inspectors] a", { hasText: "Commission de sécurité" }).click();
-    await g.page.waitForURL(/\/conformite\/sos\/commission_securite\?e=/);
-    await g.page.waitForLoadState("networkidle");
-    const card = g.page.locator("[data-testid=sos-share]");
-    await card.locator("#sh-hours").selectOption("1");
-    await card.locator("#sh-label").fill("Commission (e2e)");
-    await card.locator("button:has-text('Créer le lien')").click();
-    const link = await card.getByLabel("Lien à copier").inputValue();
-    assert.match(link, /\/controle#jeton=[A-Za-z0-9_-]{43}$/);
-    const ctx = await browser.newContext({ ...devices["iPhone 13"], locale: "fr-FR" });
-    const p = await ctx.newPage();
-    await p.goto(BASE + new URL(link).pathname + new URL(link).hash);
-    await p.locator("[data-testid=share-view]").getByText("Dossier de contrôle : Commission de sécurité").waitFor();
-    await shot(p, "72-lien-controleur");
-    const [dl] = await Promise.all([
-      p.waitForEvent("download"),
-      p.click("button:has-text('Télécharger le dossier (ZIP)')"),
-    ]);
-    assert.match(dl.suggestedFilename(), /^dossier-controle-commission_securite-.*\.zip$/);
-    await g.page.reload();
-    await g.page.waitForLoadState("networkidle");
-    const row = card.locator("li[data-share=actif]", { hasText: "Commission (e2e)" });
-    await row.getByText(/2 consultations/).waitFor();
-    acceptNextConfirm(g.page);
-    await row.locator("button:has-text('Révoquer')").click();
-    await card.locator("li[data-share=revoque]", { hasText: "Commission (e2e)" }).waitFor();
-    await p.reload();
-    await p.getByText("Ce lien n'est plus valable").waitFor();
-    await ctx.close();
     await g.ctx.close();
   });
 

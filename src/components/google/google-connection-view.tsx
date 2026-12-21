@@ -199,11 +199,7 @@ export async function GoogleConnectionView({ s, back }: { s: Session; back: stri
             {st.emergencyStop && (
               <div className="mt-3">
                 <Alert tone="warning" title="Arrêt d'urgence des automatisations actif : aucune réponse n'est publiée.">
-                  Reprise depuis{" "}
-                  <Link href="/automatisations" className="underline">
-                    Automatisations
-                  </Link>
-                  .
+                  L&apos;assistance ALTAIR peut le lever.
                 </Alert>
               </div>
             )}

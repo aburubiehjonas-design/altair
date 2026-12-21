@@ -8,7 +8,6 @@ import {
   detachInvoiceAction,
   recordInterventionAction,
   reportIssueAction,
-  saveDetailsAction,
   setIssueStatusAction,
 } from "./actions";
 import { Alert, Button, Input, Label, Select } from "@/components/ui/primitives";
@@ -297,49 +296,6 @@ export function InterventionForm({
       )}
       <Button type="submit" disabled={pending}>
         {pending ? "Enregistrement…" : "Enregistrer l'intervention"}
-      </Button>
-      <Msg s={s} />
-    </form>
-  );
-}
-
-export type DetailsInitial = {
-  id: string;
-  brand: string;
-  model: string;
-  serialNumber: string;
-  installedOn: string;
-  warrantyUntil: string;
-  servicePartner: string;
-  servicePhone: string;
-  serviceEveryMonths: string;
-  purchasePriceHt: string;
-};
-export function DetailsForm({ initial }: { initial: DetailsInitial }) {
-  const [s, action, pending] = useActionState(saveDetailsAction, idle);
-  const actionSubmit = useKeptSubmit(s, action);
-  const f = (name: keyof DetailsInitial, label: string, extra: Record<string, unknown> = {}) => (
-    <div>
-      <Label htmlFor={`dt-${name}`}>{label}</Label>
-      <Input id={`dt-${name}`} name={name} defaultValue={initial[name]} maxLength={120} {...extra} />
-    </div>
-  );
-  return (
-    <form action={action} onSubmit={actionSubmit} className="space-y-3">
-      <input type="hidden" name="id" value={initial.id} />
-      <div className="grid grid-cols-2 gap-3">
-        {f("brand", "Marque")}
-        {f("model", "Modèle")}
-        {f("serialNumber", "N° de série")}
-        {f("installedOn", "Mise en service", { type: "date" })}
-        {f("warrantyUntil", "Garantie jusqu'au", { type: "date" })}
-        {f("serviceEveryMonths", "Entretien tous les (mois)", { type: "number", min: 1, max: 60 })}
-        {f("servicePartner", "Société d'entretien")}
-        {f("servicePhone", "Téléphone", { type: "tel" })}
-        {f("purchasePriceHt", "Prix d'achat HT (€)", { inputMode: "decimal", placeholder: "ex. 2 400" })}
-      </div>
-      <Button type="submit" disabled={pending}>
-        {pending ? "Enregistrement…" : "Enregistrer la fiche"}
       </Button>
       <Msg s={s} />
     </form>

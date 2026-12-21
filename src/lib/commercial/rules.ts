@@ -26,7 +26,6 @@ export const LEAD_SOURCES = [
   { code: "reseaux", label: "Réseaux sociaux" },
   { code: "autre", label: "Autre" },
 ] as const;
-export const sourceLabel = (c: string | null) => LEAD_SOURCES.find((s) => s.code === c)?.label ?? "Non renseignée";
 
 export const LOST_REASONS = [
   { code: "prix", label: "Prix" },
@@ -47,7 +46,6 @@ export const ACTIVITY_KINDS = [
   { code: "etape", label: "Étape" },
   { code: "devis", label: "Devis" },
 ] as const;
-export const activityLabel = (c: string) => ACTIVITY_KINDS.find((s) => s.code === c)?.label ?? c;
 
 /** Relance en retard : date de prochaine action passée sur une demande en cours. */
 export function isOverdue(lead: { stage: string; nextActionOn: string | null }, today: string): boolean {

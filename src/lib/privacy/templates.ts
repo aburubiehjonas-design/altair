@@ -235,9 +235,6 @@ export function privacyLegalDeadline(receivedOn: string, months = 1): string {
   const last = new Date(Date.UTC(ty, tm, 0)).getUTCDate();
   return `${ty}-${String(tm).padStart(2, "0")}-${String(Math.min(d, last)).padStart(2, "0")}`;
 }
-export const PRIVACY_OPEN_STATUSES: readonly string[] = ["recue", "en_cours"];
-export const requestChannelLabel = lab(REQUEST_CHANNELS);
-export const subjectKindLabel = lab(SUBJECT_KINDS);
 /** Texte neutre affiché à la place de tout compte à rebours (aucun délai légal n'est calculé, K-132). */
 export const NO_DELAY_NOTE =
   "Délai légal de réponse : un mois après la réception (RGPD, article 12.3), prolongeable de deux mois pour une demande complexe ou des demandes nombreuses, en prévenant la personne dans le premier mois. ALTAIR le calcule et signale les demandes en retard.";

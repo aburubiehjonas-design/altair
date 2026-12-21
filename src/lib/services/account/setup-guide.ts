@@ -72,14 +72,6 @@ export const SKIPPABLE_STEPS = [
 ] as const;
 const SKIPPABLE = new Set<string>(SKIPPABLE_STEPS);
 
-export const KIND_LABEL: Record<(typeof ESTABLISHMENT_KINDS)[number], string> = {
-  restaurant: "Restaurant",
-  brasserie: "Brasserie",
-  cafe: "Café",
-  bar: "Bar",
-  autre: "Autre",
-};
-
 const exists = async (q: Promise<unknown[]>) => (await q).length > 0;
 
 /** État de la configuration de l'organisation, calculé sur les données réelles. */

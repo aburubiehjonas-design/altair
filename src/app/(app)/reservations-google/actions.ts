@@ -11,6 +11,7 @@ import { placeGoogleButton } from "@/lib/services/marketing/google-booking-butto
 import {
   ReservationError,
   createDefaultServices,
+  saveService,
   setReservationStatus,
 } from "@/lib/services/reservations/reservations";
 import { deliverAfterResponse } from "@/lib/web/mail-after";
@@ -96,4 +97,28 @@ export async function confirmAction(_p: FormState, f: FormData): Promise<FormSta
   if (r.emailed || r.waitlistOffered) deliverAfterResponse(s.ctx.organizationId);
   revalidatePath(PATH);
   return { status: "success", message: r.emailed ? "Fait · e-mail envoyé au client." : "Fait." };
+}
+
+/** Ajouter ou modifier un service (jours, horaires, capacité) : formulaire de la page Réservations Google. */
+export async function saveServiceAction(_p: FormState, f: FormData): Promise<FormState> {
+  const s = await requirePage("reservations.settings");
+  const id = str(f, "id") || null;
+  try {
+    await saveService(s.ctx, id, {
+      establishmentId: str(f, "establishmentId"),
+      name: str(f, "name"),
+      weekdays: f.getAll("weekday").map(Number),
+      firstTime: str(f, "firstTime"),
+      lastTime: str(f, "lastTime"),
+      slotMinutes: str(f, "slotMinutes"),
+      slotCapacity: str(f, "slotCapacity"),
+      serviceCapacity: str(f, "serviceCapacity"),
+      durationMinutes: str(f, "durationMinutes"),
+      active: str(f, "active") !== "0",
+    } as never);
+  } catch (e) {
+    return fail(e);
+  }
+  revalidatePath(PATH);
+  return { status: "success", message: id ? "Service enregistré." : "Service ajouté." };
 }

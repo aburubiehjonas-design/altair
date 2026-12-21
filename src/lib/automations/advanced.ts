@@ -22,17 +22,6 @@ export interface RuleConditions {
 export class RuleConditionsError extends Error {}
 
 const HHMM = /^([01]\d|2[0-3]):[0-5]\d$/;
-
-/** Délais proposés (minutes). */
-export const DELAY_CHOICES = [
-  { minutes: 0, label: "Tout de suite" },
-  { minutes: 15, label: "Après 15 minutes" },
-  { minutes: 30, label: "Après 30 minutes" },
-  { minutes: 60, label: "Après 1 heure" },
-  { minutes: 120, label: "Après 2 heures" },
-  { minutes: 240, label: "Après 4 heures" },
-  { minutes: 1440, label: "Après 1 jour" },
-] as const;
 export const MAX_DELAY_MINUTES = 10_080;
 
 /** Lecture et contrôle des conditions saisies ; vide = toujours. */
@@ -105,24 +94,3 @@ function keywordKey(x: string): string {
 /** AUTO-ADV-002 : la situation vue pour la première fois à `firstSeen` a-t-elle assez duré ? */
 export const delayElapsed = (firstSeen: Date, now: Date, delayMinutes: number) =>
   delayMinutes <= 0 || now.getTime() - firstSeen.getTime() >= delayMinutes * 60_000;
-
-const DAY_SHORT = ["", "lun.", "mar.", "mer.", "jeu.", "ven.", "sam.", "dim."];
-export const RULE_WEEKDAYS = DAY_SHORT.slice(1).map((short, i) => ({ n: i + 1, short }));
-
-/** Résumé lisible : « lun. mar. · 11:00 à 15:00 · contient « bière » · après 30 min · validé par Julie ». */
-export function advancedSummary(
-  r: { conditions?: RuleConditions | null; delayMinutes?: number | null },
-  approverName?: string | null,
-): string[] {
-  const c = r.conditions ?? {};
-  const out: string[] = [];
-  if (c.weekdays?.length) out.push(c.weekdays.map((d) => DAY_SHORT[d]).join(" "));
-  if (c.hourFrom && c.hourTo) out.push(`de ${c.hourFrom} à ${c.hourTo}`);
-  if (c.keyword) out.push(`contient « ${c.keyword} »`);
-  if (r.delayMinutes)
-    out.push(
-      DELAY_CHOICES.find((d) => d.minutes === r.delayMinutes)?.label.toLowerCase() ?? `après ${r.delayMinutes} min`,
-    );
-  if (approverName) out.push(`validé par ${approverName} avant envoi`);
-  return out;
-}
