@@ -68,6 +68,8 @@ describe("planificateur : modules masqués", () => {
       "challenges",
       "boîtes mail",
       "rapports programmés",
+      "automatisations", // v0.760 : second nettoyage, module Automatisations retiré
+      "brouillons expirés",
     ])
       expect([...names, ...paused]).not.toContain(gone);
     expect(names).toEqual(
@@ -78,7 +80,6 @@ describe("planificateur : modules masqués", () => {
         "sorties de salariés",
         "actualités Google",
         "réseaux sociaux",
-        "automatisations",
         "données publiques",
       ]),
     );

@@ -30,7 +30,6 @@ import {
 } from "@/lib/services/compliance/compliance";
 import { PlatformAccessError } from "@/lib/services/platform/platform";
 import { listAlerts } from "@/lib/services/core/alerts";
-import { runTool } from "@/lib/services/steering/assistant";
 import { ITEM_STATE_LABEL, itemState } from "@/lib/compliance/rules";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
@@ -708,15 +707,12 @@ describe("suivi RH (titre de travail, visite médicale, DPAE)", () => {
     expect(alert.detail).toContain("Un salarié est présent sur le planning mais aucune DPAE n'est enregistrée.");
   });
 
-  it("centre d'alertes : le gérant ne voit aucune alerte RH de conformité, le propriétaire oui ; l'assistant IA ne les reçoit jamais", async () => {
+  it("centre d'alertes : le gérant ne voit aucune alerte RH de conformité, le propriétaire oui", async () => {
     expect(
       (await listAlerts({ ...A.ctx, role: "manager" }, [lyon], T)).filter((a) => a.kind === "conformite_rh"),
     ).toHaveLength(0);
     const owner = (await listAlerts(A.ctx, [lyon], T)).filter((a) => a.kind === "conformite_rh");
     expect(owner.length).toBeGreaterThan(0);
-    const r = await runTool(A.ctx, "alertes", { etablissement: lyon }, T);
-    expect(r.isError).toBe(false);
-    expect(r.text).not.toMatch(/Titre de travail|Visite médicale|DPAE|Ana Fictive|Ben Fictif/);
   });
 });
 

@@ -3,7 +3,9 @@
  * Ne vérifie aucun droit : les appelants le font. N'importe aucun autre service (pas de cycle).
  */
 import { and, eq, gte, isNull, sql } from "drizzle-orm";
-import { schema, type DB } from "@/lib/db/pool";
+import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
+import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
+import { writeAudit } from "@/lib/services/core/audit";
 import { toDecimal } from "@/lib/finance";
 import { todayParis } from "@/lib/web/scope";
 
@@ -63,4 +65,22 @@ export async function aiMonthSpend(organizationId: string, now: Date, dbx: DB): 
     .plus(toDecimal(b?.total ?? "0"))
     .plus(toDecimal(g?.total ?? "0"))
     .toFixed(2);
+}
+
+/** Retire la clé d'IA enregistrée (Réglages › Connexions) : l'assistant a été retiré (v0.760) ; la clé facultative sert encore à la lecture des bons de livraison et aux actualités Google. */
+export async function removeAiKey(ctx: AccessContext, dbx: DB = defaultDb) {
+  assertPermission(ctx, "connect.manage");
+  const c = await aiConnection(ctx.organizationId, dbx);
+  if (!c) return;
+  await dbx
+    .update(schema.integrationConnections)
+    .set({ secretEnc: null, status: "not_configured", lastError: null })
+    .where(eq(schema.integrationConnections.id, c.id));
+  await writeAudit(dbx, {
+    organizationId: ctx.organizationId,
+    userId: ctx.userId,
+    action: "ai.disconnect",
+    entityType: "integration",
+    entityId: null,
+  });
 }
