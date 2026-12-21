@@ -3,7 +3,7 @@ import { SiteLink as Link } from "@/components/site/link";
 import type { ReactNode } from "react";
 import { ArrowRight } from "lucide-react";
 import type { Shot } from "@/lib/site/catalog";
-import { shotSrcSet } from "@/lib/site/shots";
+import { phoneVariant, shotSrcSet } from "@/lib/site/shots";
 
 /** Briques du site public : cadres d'appareils (captures réelles), en-têtes de section, appel final. */
 
@@ -79,6 +79,21 @@ export function Phone({ shot, className = "" }: { shot: Shot; className?: string
         />
       </div>
     </figure>
+  );
+}
+
+/**
+ * Capture d'ordinateur qui laisse la place, sur téléphone, à la même page capturée sur téléphone (fichier « -m » voisin
+ * du « -d »), sinon illisible une fois réduite à 360 px. Sans capture téléphone connue, la capture d'ordinateur reste.
+ */
+export function AdaptiveShot({ shot, eager = false }: { shot: Shot; eager?: boolean }) {
+  const phoneSrc = phoneVariant(shot.src);
+  if (!phoneSrc) return <Browser shot={shot} eager={eager} />;
+  return (
+    <>
+      <Browser shot={shot} eager={eager} className="hidden sm:block" />
+      <Phone shot={{ src: phoneSrc, alt: shot.alt }} className="mx-auto w-[68%] max-w-[280px] sm:hidden" />
+    </>
   );
 }
 

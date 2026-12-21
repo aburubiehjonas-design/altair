@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import { SiteLink as Link } from "@/components/site/link";
 import { ArrowRight } from "lucide-react";
 import { SiteIcon } from "@/components/site/icons";
-import { Browser, Captured, FinalCta, PageHero, SectionHead, delay } from "@/components/site/parts";
+import { AdaptiveShot, Captured, FinalCta, PageHero, SectionHead, delay } from "@/components/site/parts";
 import { APPS, COMING_SOON, MODULES } from "@/lib/site/catalog";
 import { siteSignupOpen } from "@/lib/site/signup";
 
@@ -75,7 +75,7 @@ export default async function EcosystemPage() {
                 className="absolute -inset-6 -z-10 rounded-4xl opacity-70 blur-3xl"
                 style={{ background: m.soft }}
               />
-              <Browser shot={m.shots.desktop} eager={i === 0} />
+              <AdaptiveShot shot={m.shots.desktop} eager={i === 0} />
             </div>
           </section>
         ))}
