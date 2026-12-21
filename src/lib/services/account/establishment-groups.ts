@@ -14,6 +14,7 @@ import { randomBytes } from "node:crypto";
 import { and, asc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
+import { userColumns } from "@/lib/db/user-columns";
 import { withoutTenant } from "@/lib/db/tenant";
 import { groupAccessMail, memberInvitationMail } from "@/lib/mail/messages";
 import { ROLE_LABEL, type Role } from "@/lib/auth/permissions";
@@ -538,7 +539,7 @@ async function addGroupManagerUnscoped(
   return dbx.transaction(async (tx) => {
     const t = tx;
     let [u] = await tx
-      .select()
+      .select(userColumns)
       .from(schema.users)
       .where(sql`lower(${schema.users.email}) = ${d.email}`)
       .limit(1)
