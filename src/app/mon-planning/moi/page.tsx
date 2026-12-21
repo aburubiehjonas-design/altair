@@ -226,7 +226,7 @@ export default async function MyProfilePage() {
               <Row label="Suivi renforcé">{e.reinforcedMedical ? "Oui" : "Non"}</Row>
             </dl>
           </section>
-          {/* AP2-10 (audit applis v0.705, v0.733) : vérifier soi-même que les notifications arrivent sur ce téléphone. */}
+          {/* AP2-10 (audit applis v0.705, v0.736) : vérifier soi-même que les notifications arrivent sur ce téléphone. */}
           <section className={card} data-test-notification>
             <h2 className="mb-1 text-body font-bold text-fg">Notifications</h2>
             <p className="mb-3 text-xs text-muted">

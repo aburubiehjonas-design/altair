@@ -110,7 +110,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
             <KeepAwake />
             <NavProgress />
           </Suspense>
-          {/* AP2-13 (v0.733) : la tablette ou la borne appairée dans une appli des stores voit aussi « Mettez à jour ». */}
+          {/* AP2-13 (v0.736) : la tablette ou la borne appairée dans une appli des stores voit aussi « Mettez à jour ». */}
           <StoreAppUpdate />
           <StoreAppFiles />
           {needPerson ? <HaccpWhoGate people={people} back={back} /> : children}

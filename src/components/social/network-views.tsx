@@ -46,6 +46,7 @@ import { ActionForm } from "@/components/ui/action-form";
 import {
   Alert,
   Badge,
+  buttonClass,
   Card,
   CardTitle,
   EmptyState,
@@ -522,33 +523,41 @@ export async function NetworkPhotos({ s, network, sp }: { s: Session; network: S
         </Card>
         <Card data-photo-auto>
           <CardTitle>Publier seul</CardTitle>
-          <ActionForm
-            action={savePhotoAutoAction}
-            hidden={{ establishmentId: est.id }}
-            submit="Enregistrer"
-            className="space-y-3"
-          >
-            <fieldset disabled={!manage} className="flex flex-wrap items-center gap-2 text-sm">
-              <label className="flex items-center gap-2">
-                <input type="checkbox" name="autoPhotos" defaultChecked={st.autoPhotos} className={box} />
-                Oui,
-              </label>
-              <Select
-                aria-label="Photos par semaine"
-                name="photosPerWeek"
-                defaultValue={String(st.photosPerWeek)}
-                className="w-20"
-              >
-                {[1, 2, 3, 4, 5, 6, 7].map((n) => (
-                  <option key={n} value={n}>
-                    {n}
-                  </option>
-                ))}
-              </Select>
-              <span>photo(s) par semaine, à</span>
-              <Input aria-label="Heure" type="time" name="photoTime" defaultValue={st.photoTime} className="w-32" />
-            </fieldset>
-          </ActionForm>
+          {manage ? (
+            <ActionForm
+              action={savePhotoAutoAction}
+              hidden={{ establishmentId: est.id }}
+              submit="Enregistrer"
+              className="space-y-3"
+            >
+              <fieldset className="flex flex-wrap items-center gap-2 text-sm">
+                <label className="flex items-center gap-2">
+                  <input type="checkbox" name="autoPhotos" defaultChecked={st.autoPhotos} className={box} />
+                  Oui,
+                </label>
+                <Select
+                  aria-label="Photos par semaine"
+                  name="photosPerWeek"
+                  defaultValue={String(st.photosPerWeek)}
+                  className="w-20"
+                >
+                  {[1, 2, 3, 4, 5, 6, 7].map((n) => (
+                    <option key={n} value={n}>
+                      {n}
+                    </option>
+                  ))}
+                </Select>
+                <span>photos par semaine, à</span>
+                <Input aria-label="Heure" type="time" name="photoTime" defaultValue={st.photoTime} className="w-32" />
+              </fieldset>
+            </ActionForm>
+          ) : (
+            <p className="text-sm">
+              {st.autoPhotos
+                ? `Oui, ${st.photosPerWeek} photo${st.photosPerWeek > 1 ? "s" : ""} par semaine à ${st.photoTime}.`
+                : "Non : rien ne part tout seul."}
+            </p>
+          )}
           <p className="mt-2 text-xs text-muted">
             Sur {st.networks.map((n) => LABEL[n as SocialNetwork] ?? n).join(" et ")}.{" "}
             {st.requireApproval ? "À valider avant de partir." : "Publiées sans validation."}
@@ -572,11 +581,13 @@ export async function NetworkPhotos({ s, network, sp }: { s: Session; network: S
           ))}
         </ul>
       )}
-      <p className="mt-3 text-xs">
-        <Link href="/reputation/photos" className="text-accent hover:underline">
-          Renommer ou retirer une photo
-        </Link>
-      </p>
+      {manage && (
+        <p className="mt-3 text-xs">
+          <Link href="/reputation/photos" className="text-accent hover:underline">
+            Renommer ou retirer une photo
+          </Link>
+        </p>
+      )}
     </>
   );
 }
@@ -602,6 +613,8 @@ export async function SocialStatsAll({ s, sp }: { s: Session; sp: SP }) {
   const rows = all.posts.flatMap((p) =>
     (["instagram", "facebook"] as const).filter((n) => p.networks.includes(n)).map((n) => ({ p, n })),
   );
+  // Rien de publié ni de lu : un seul encadré au lieu d'une vingtaine de « Donnée manquante » (audit Marketing MKA-02).
+  const nothing = rows.length === 0 && [...all.figures, ...ig.figures, ...fb.figures].every((f) => f.value === null);
   return (
     <>
       <PageHeader
@@ -618,71 +631,94 @@ export async function SocialStatsAll({ s, sp }: { s: Session; sp: SP }) {
           />
         }
       />
-      <h2 className="mb-3 text-body font-semibold text-fg">Les deux réseaux</h2>
-      <div className="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3" data-social-figures="all">
-        {keep(all.figures, "all").map((f) => (
-          <FigureCard key={f.key} figure={f} />
-        ))}
-      </div>
-      <div className="mb-6 grid grid-cols-1 gap-6 xl:grid-cols-2">
-        {(
-          [
-            ["instagram", ig],
-            ["facebook", fb],
-          ] as const
-        ).map(([n, st]) => (
-          <section key={n} data-social-figures={n}>
-            <h2 className="mb-3 text-body font-semibold text-fg">{LABEL[n]}</h2>
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              {keep(st.figures, n).map((f) => (
-                <FigureCard key={f.key} figure={f} />
-              ))}
-            </div>
-          </section>
-        ))}
-      </div>
-      {rows.length === 0 ? (
-        <EmptyState title="Aucune publication publiée sur la période" />
+      {nothing ? (
+        <div data-social-empty>
+          <EmptyState
+            title="Pas encore de statistiques"
+            action={
+              <div className="flex flex-wrap justify-center gap-2">
+                <Link href="/instagram/programmer" className={buttonClass("secondary", "md")}>
+                  Programmer une publication
+                </Link>
+                <Link href="/administration/connexions" className={buttonClass("secondary", "md")}>
+                  Relier Instagram et Facebook
+                </Link>
+              </div>
+            }
+          >
+            Elles s&apos;affichent ici après vos premières publications sur Instagram ou Facebook (relues chez Meta
+            toutes les 6 heures).
+          </EmptyState>
+        </div>
       ) : (
-        <Card className="overflow-x-auto p-0">
-          <table className={tableClass}>
-            <thead>
-              <tr>
-                <th>Publication</th>
-                <th>Réseau</th>
-                {STAT_METRICS.map((m) => (
-                  <th key={m.code} className="text-right">
-                    {m.label}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map(({ p, n }) => (
-                <tr key={`${p.id}-${n}`}>
-                  <td>
-                    <Link href={`/reseaux-sociaux/${p.id}`} className="hover:text-accent">
-                      {p.visualTitle ?? (p.caption.slice(0, 40) || kindLabel(p.kind))}
-                    </Link>
-                    <span className="block text-xs text-muted">
-                      {p.day} {p.time} · {kindLabel(p.kind)}
-                    </span>
-                  </td>
-                  <td>{LABEL[n]}</td>
-                  {STAT_METRICS.map((m) => (
-                    <td key={m.code} className="num text-right">
-                      {metricsOf(n).some((x) => x.code === m.code) ? (
-                        (p.stats[n]?.[m.code] ?? <span className="text-xs text-muted">Donnée manquante</span>)
-                      ) : (
-                        <span className="text-xs text-muted">—</span>
-                      )}
-                    </td>
+        <>
+          <h2 className="mb-3 text-body font-semibold text-fg">Les deux réseaux</h2>
+          <div className="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3" data-social-figures="all">
+            {keep(all.figures, "all").map((f) => (
+              <FigureCard key={f.key} figure={f} />
+            ))}
+          </div>
+          <div className="mb-6 grid grid-cols-1 gap-6 xl:grid-cols-2">
+            {(
+              [
+                ["instagram", ig],
+                ["facebook", fb],
+              ] as const
+            ).map(([n, st]) => (
+              <section key={n} data-social-figures={n}>
+                <h2 className="mb-3 text-body font-semibold text-fg">{LABEL[n]}</h2>
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                  {keep(st.figures, n).map((f) => (
+                    <FigureCard key={f.key} figure={f} />
                   ))}
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </Card>
+                </div>
+              </section>
+            ))}
+          </div>
+          {rows.length === 0 ? (
+            <EmptyState title="Aucune publication publiée sur la période" />
+          ) : (
+            <Card className="overflow-x-auto p-0">
+              <table className={tableClass}>
+                <thead>
+                  <tr>
+                    <th>Publication</th>
+                    <th>Réseau</th>
+                    {STAT_METRICS.map((m) => (
+                      <th key={m.code} className="text-right">
+                        {m.label}
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {rows.map(({ p, n }) => (
+                    <tr key={`${p.id}-${n}`}>
+                      <td>
+                        <Link href={`/reseaux-sociaux/${p.id}`} className="hover:text-accent">
+                          {p.visualTitle ?? (p.caption.slice(0, 40) || kindLabel(p.kind))}
+                        </Link>
+                        <span className="block text-xs text-muted">
+                          {p.day} {p.time} · {kindLabel(p.kind)}
+                        </span>
+                      </td>
+                      <td>{LABEL[n]}</td>
+                      {STAT_METRICS.map((m) => (
+                        <td key={m.code} className="num text-right">
+                          {metricsOf(n).some((x) => x.code === m.code) ? (
+                            (p.stats[n]?.[m.code] ?? <span className="text-xs text-muted">Donnée manquante</span>)
+                          ) : (
+                            <span className="text-xs text-muted">—</span>
+                          )}
+                        </td>
+                      ))}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </Card>
+          )}
+        </>
       )}
     </>
   );
