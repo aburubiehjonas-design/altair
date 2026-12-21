@@ -59,7 +59,10 @@ function Delta({ cur, prev }: { cur: Figure; prev: Figure | undefined }) {
       {m.isNegative() ? "" : "+"}
       {formatEUR(m)}
       {/* C-06 (audit 21/12) : même écriture que Mon argent (« × 4,1 » au-delà de +200 %), rien sur une base en perte. */}
-      {d.pct !== null && prev.value !== null && !Money.of(prev.value).isNegative() && !Money.of(prev.value).isZero() && <> ({evolutionText(d.pct)})</>}
+      {d.pct !== null &&
+        prev.value !== null &&
+        !Money.of(prev.value).isNegative() &&
+        !Money.of(prev.value).isZero() && <> ({evolutionText(d.pct)})</>}
     </span>
   );
 }

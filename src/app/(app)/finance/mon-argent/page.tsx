@@ -284,12 +284,13 @@ export default async function MyMoneyPage({
   const brief = cur ? briefOf(cur, y1, afterTax?.cur ?? null) : [];
   // C-02 (audit 21/12) : achats bien plus bas que d'habitude = factures sans doute pas encore arrivées.
   const amt = (y: typeof cur, k: string) => y?.cards.find((c) => c.key === k)?.amount.value ?? null;
-  const gap = cur && y1
-    ? purchasesGap(
-        { purchasesHt: amt(cur, "purchases"), revenueHt: amt(cur, "revenue") },
-        { purchasesHt: amt(y1, "purchases"), revenueHt: amt(y1, "revenue") },
-      )
-    : null;
+  const gap =
+    cur && y1
+      ? purchasesGap(
+          { purchasesHt: amt(cur, "purchases"), revenueHt: amt(cur, "revenue") },
+          { purchasesHt: amt(y1, "purchases"), revenueHt: amt(y1, "revenue") },
+        )
+      : null;
   const unit =
     granularity === "day" ? "Jour" : granularity === "week" ? "Semaine" : granularity === "month" ? "Mois" : "Heure";
 
