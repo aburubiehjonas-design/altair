@@ -8,7 +8,8 @@ import { and, asc, eq, gte, inArray, lte, ne } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPayrollRead, canAccessEstablishment, type AccessContext } from "@/lib/auth/permissions";
 import { ABSENCE_KINDS, addDays } from "@/lib/team/planning";
-import { chooseDayMinutes } from "@/lib/team/day-hours";
+import { chooseDayMinutes, dayNightMinutes } from "@/lib/team/day-hours";
+import { publicHolidayOn } from "@/lib/forecast/calendar";
 import { serviceDay } from "@/lib/team/clock";
 import {
   EMPTY_SPLIT,
@@ -38,8 +39,17 @@ export type PayrollRow = {
   contract: { kind: string; weeklyHours: string | null } | null;
   workedMin: number;
   plannedMin: number;
-  /** Jours comptés : shift validé, pointage, planning (à défaut, non confirmé). */
-  days: { validated: number; clock: number; planned: number };
+  /**
+   * Jours comptés : shift validé, pointage, planning (à défaut, non confirmé). `plannedPast` : jours d'après le planning
+   * déjà passés (seuls ceux-là sont « non confirmés » ; un jour à venir n'a pas encore pu être pointé, audit RH 21/12 RH-05).
+   */
+  days: { validated: number; clock: number; planned: number; plannedPast: number };
+  /** Minutes prévues au planning pour les jours à venir (aujourd'hui compris), déjà dans `workedMin` (RH-05). */
+  upcomingMin: number;
+  /** Minutes travaillées entre 22 h et 7 h (période de nuit HCR, RH-02). */
+  nightMin: number;
+  /** Jours fériés travaillés (RH-02) : date, nom du jour, minutes. */
+  holidays: { date: string; label: string; minutes: number }[];
   split: WeekSplit;
   /**
    * Part de `split` prévue au contrat et déjà payée dans le salaire mensuel (39 h : 36e à 39e heure, RHP-01, v0.596).
@@ -237,7 +247,10 @@ export async function payrollMonth(ctx: AccessContext, establishmentId: string, 
         contract: c ? { kind: c.kind, weeklyHours: c.weeklyHours } : null,
         workedMin: 0,
         plannedMin: 0,
-        days: { validated: 0, clock: 0, planned: 0 },
+        days: { validated: 0, clock: 0, planned: 0, plannedPast: 0 },
+        upcomingMin: 0,
+        nightMin: 0,
+        holidays: [],
         split: EMPTY_SPLIT,
         contractOt: EMPTY_SPLIT,
         restMin: 0,
@@ -283,7 +296,16 @@ export async function payrollMonth(ctx: AccessContext, establishmentId: string, 
             row.incompleteDays.push(day);
           if (worked > 0 && h.method === "validated") row.days.validated++;
           else if (worked > 0 && h.method === "clock") row.days.clock++;
-          else if (worked > 0 && h.method === "planning") row.days.planned++;
+          else if (worked > 0 && h.method === "planning") {
+            row.days.planned++;
+            if (day < today) row.days.plannedPast++;
+            else row.upcomingMin += worked;
+          }
+          if (worked > 0) {
+            row.nightMin += dayNightMinutes(mine, ev, h);
+            const holiday = publicHolidayOn(day);
+            if (holiday) row.holidays.push({ date: day, label: holiday, minutes: worked });
+          }
           week += worked;
           if (worked > 0) parts.push({ date: day, establishmentId, minutes: worked });
           // Heures des autres établissements : validées ou pointées seulement (un planning non validé ailleurs, par exemple un

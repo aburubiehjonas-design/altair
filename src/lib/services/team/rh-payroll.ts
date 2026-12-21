@@ -72,6 +72,7 @@ export async function getRhPayroll(
     salesHt: t.salesHt.value,
     ratioActual: t.ratioActual.value,
     booked: booked?.value ?? null,
+    productivityBase: t.productivityBase,
   });
   return {
     period,

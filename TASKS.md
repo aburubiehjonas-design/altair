@@ -4,9 +4,11 @@
 
 - [x] Audit applis v0.705, lot 1 plus d'impasse (v0.738) : AP2-06, 07, 08, 09, 10, 12, 13, 16, 17, 19 (reste K-733 : lots 2 à 4).
 - [x] Audit Marketing 100/100 du 21/12, lot 1 (v0.734) : MKA-01, 02, 04 à 06, 08, 11 à 14. Restent lot 2 (téléphone), lot 3 (connexions à jour, migration) et lot 4 (essais réels avec Jonas).
+- [x] Audit Marketing 100/100 du 21/12, lot 1 (v0.734) : MKA-01, 02, 04 à 06, 08, 11 à 14. Lot 2 (v0.737) : MKA-10 Référencement replié sur téléphone, réservations. Restent lot 3 (connexions à jour, migration) et lot 4 (essais réels avec Jonas).
 - [x] Audit rôles et réglages du 21/12 (v0.731, RO-01 à RO-10) : pas d'escalade par la gestion des membres, rôle Achats sur l'accueil Achats, rôles lisibles module par module, comparaison des rôles, Mes accès, gérant de groupe verrouillé (attend la validation de Jonas).
 - [x] Site vitrine 100/100 (v0.732) : captures au design Épure, captures téléphone, contrastes, zones de toucher, titres Google.
 - [ ] HTTP/2 sur le bloc Nginx d'ALTAIR (accord de Jonas attendu, gain de vitesse du site).
+- [x] Audit 100/100 HACCP/Finance, lot 1 (v0.736) : C-01 jours ouverts, C-11 phrase du sélecteur, C-14 RappelConso ; lots 2-4 à suivre (K-726).
 - [x] Accueil du site raccourci (v0.706, AX-12 de l'audit total).
 - [x] Audit total v0.700, lot 5 socle (v0.705) : AX-16, AX-17, AX-21, décision AX-18 (ADR-375) ; AX-19/AX-20 renvoyés aux chantiers sécurité et propreté (K-701).
 - [x] Audit total v0.700, lot 4 démo riche (v0.704) : AX-04, achats de démonstration (fournisseurs, produits, commandes).

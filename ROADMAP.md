@@ -1,11 +1,14 @@
 # Feuille de route
 
 **21/12/2026 (v0.738)** : audit des 5 applis v0.705, lot 1 « plus d'impasse » : la mauvaise appli dit laquelle est la vôtre, attestation expliquée avant de cliquer, notification d'essai, borne et barre Commande corrigées.
+**21/12/2026 (v0.737)** : Marketing 100/100, lot 2 : Référencement 4 fois plus court sur téléphone (fiche publique et annuaires repliés), réservations lisibles avec le numéro du client qui s'appelle d'un toucher.
+
 **21/12/2026 (v0.734)** : Marketing 100/100, lot 1 : menu Google en 5 entrées, un seul score SEO local, plus de pages remplies de « Donnée manquante » sans compte relié, lecture seule sans bouton inutile, libellés et pluriels justes.
 
 **21/12/2026 (v0.732)** : site vitrine 100/100 : captures refaites au design actuel, captures téléphone lisibles, contrastes et zones de toucher ; HTTP/2 attend l'accord de Jonas.
 
 **21/12/2026 (v0.731)** : audit rôles et réglages : plus d'escalade de droits par la gestion des membres, rôle Achats qui arrive sur Achats, rôles lisibles module par module (comparaison des rôles, Mes accès), gérant de groupe verrouillé.
+**21/12/2026 (v0.736)** : audit 100/100 HACCP, Finance et pages communes, lot 1 : le HACCP ne croit plus le restaurant fermé un jour où l'on a travaillé (relevé, nettoyage, pointage, vente) ; une semaine pas encore planifiée reste ouverte. Message RappelConso en français.
 
 **21/12/2026 (v0.706)** : accueil du site raccourci d'environ 15 % (sections resserrées, démonstration sur sa page), accord de Jonas.
 
