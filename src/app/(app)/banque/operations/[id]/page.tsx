@@ -12,7 +12,7 @@ import { matchAction, noteAction, ruleAction, unmatchAction } from "../../action
 
 export const metadata: Metadata = { title: "Opération bancaire" };
 const day = (iso: string) => iso.split("-").reverse().join("/");
-const btn = "inline-flex h-11 items-center justify-center rounded-btn border px-4 text-sm font-semibold lg:h-9";
+const btn = "inline-flex h-11 items-center justify-center rounded-btn border px-4 text-sm font-semibold lg:h-10";
 
 export default async function OperationPage({ params }: { params: Promise<{ id: string }> }) {
   const s = await requirePage("bank.view");
@@ -100,7 +100,7 @@ export default async function OperationPage({ params }: { params: Promise<{ id: 
                   name="category"
                   defaultValue={t.category ?? ""}
                   disabled={!!t.purchaseInvoiceId}
-                  className="h-11 w-full rounded-btn border border-border px-3 text-sm text-fg lg:h-9"
+                  className="h-11 w-full rounded-btn border border-border px-3 text-sm text-fg lg:h-10"
                 >
                   <option value="">À classer</option>
                   {BANK_CATEGORIES.filter(
@@ -187,7 +187,7 @@ export default async function OperationPage({ params }: { params: Promise<{ id: 
                       name="category"
                       required
                       defaultValue={t.category ?? ""}
-                      className="h-11 w-full rounded-btn border border-border px-3 text-sm text-fg lg:h-9"
+                      className="h-11 w-full rounded-btn border border-border px-3 text-sm text-fg lg:h-10"
                     >
                       <option value="">—</option>
                       {BANK_CATEGORIES.filter((c) => c.dir === "any" || c.dir === (neg ? "out" : "in")).map((c) => (

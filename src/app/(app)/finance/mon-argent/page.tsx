@@ -428,7 +428,7 @@ export default async function MyMoneyPage({
                   href={q({ maille: g.code })}
                   role="tab"
                   aria-selected={g.code === granularity}
-                  className={`rounded-full border px-3.5 py-1.5 text-sm ${g.code === granularity ? "border-accent/40 bg-accent-soft font-semibold text-accent" : "border-border bg-surface font-medium text-muted hover:border-border-strong hover:bg-surface-2 hover:text-fg"}`}
+                  className={`inline-flex h-11 shrink-0 items-center gap-1.5 rounded-full border px-3.5 text-sm touch-manipulation lg:h-8 ${g.code === granularity ? "border-accent/40 bg-accent-soft font-semibold text-accent" : "border-border bg-surface font-medium text-muted hover:bg-surface-2 hover:text-fg"}`}
                 >
                   {g.label}
                 </Link>

@@ -114,9 +114,9 @@ export default async function RhPayrollPage({
               key={x.key}
               href={`${base}&p=${x.key}`}
               className={cn(
-                "rounded-full border px-3 py-1 font-semibold",
+                "inline-flex h-11 shrink-0 items-center gap-1.5 rounded-full border px-3.5 text-sm touch-manipulation lg:h-8 font-semibold",
                 x.from === period.from && x.to === period.to
-                  ? "border-accent bg-accent text-white"
+                  ? "border-accent/40 bg-accent-soft font-semibold text-accent"
                   : "border-border hover:border-accent",
               )}
             >

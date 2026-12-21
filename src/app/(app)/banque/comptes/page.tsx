@@ -164,7 +164,7 @@ export default async function AccountsPage({
                   hidden={{ id: a.account.id, archived: a.account.archivedAt ? "0" : "1" }}
                   submit={a.account.archivedAt ? "Réactiver" : "Archiver le compte"}
                   className="mr-2 mt-3 inline-block space-y-0! align-top max-sm:mr-0 max-sm:block"
-                  buttonClass="inline-flex h-10 items-center justify-center rounded-btn border border-border bg-surface px-3 text-meta font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2 disabled:opacity-50 max-sm:w-full lg:h-9"
+                  buttonClass="inline-flex h-10 items-center justify-center rounded-btn border border-border bg-surface px-3 text-meta font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2 disabled:opacity-50 max-sm:w-full"
                 />
               )}
               {manage && (
@@ -174,7 +174,7 @@ export default async function AccountsPage({
                   submit="Supprimer le compte et ses opérations"
                   confirm={`Supprimer définitivement le compte « ${a.account.name} », ses relevés et ses ${pluriel(a.transactions, "opération")} ?`}
                   className="mt-3 inline-block space-y-0! align-top max-sm:block"
-                  buttonClass="inline-flex h-10 items-center justify-center rounded-btn border border-danger/25 px-3 text-meta font-semibold text-danger hover:bg-danger/8 disabled:opacity-50 max-sm:w-full lg:h-9"
+                  buttonClass="inline-flex h-10 items-center justify-center rounded-btn border border-danger/25 px-3 text-meta font-semibold text-danger hover:bg-danger/8 disabled:opacity-50 max-sm:w-full"
                 />
               )}
             </Card>

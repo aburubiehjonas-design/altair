@@ -459,7 +459,7 @@ export default async function CustomerPage({
                     defaultValue={
                       c.consentSource && CONSENT_SOURCES.some((x) => x.code === c.consentSource) ? c.consentSource : ""
                     }
-                    className="h-11 w-full rounded-btn border border-border px-3 text-sm text-fg lg:h-9"
+                    className="h-11 w-full rounded-btn border border-border px-3 text-sm text-fg lg:h-10"
                   >
                     <option value="">—</option>
                     {CONSENT_SOURCES.map((x) => (

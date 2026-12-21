@@ -39,7 +39,7 @@ export default async function StatementsPage({
   const manage = hasPermission(s.ctx, "bank.manage");
   const t = await treasury(s.ctx, est.id, today, horizon, { includeSales: sales });
   const pill = (on: boolean) =>
-    `inline-flex h-11 items-center rounded-btn border px-3 text-sm lg:h-9 ${on ? "border-accent/40 bg-accent-soft font-semibold text-accent" : "border-border bg-surface font-medium text-muted hover:border-border-strong hover:bg-surface-2 hover:text-fg"}`;
+    `inline-flex h-11 items-center rounded-btn border px-3 text-sm lg:h-10 ${on ? "border-accent/40 bg-accent-soft font-semibold text-accent" : "border-border bg-surface font-medium text-muted hover:border-border-strong hover:bg-surface-2 hover:text-fg"}`;
   const link = (o: Record<string, string>) =>
     `/banque/releves?${new URLSearchParams({ e: est.id, h: String(horizon), ventes: sales ? "1" : "0", ...o })}`;
 

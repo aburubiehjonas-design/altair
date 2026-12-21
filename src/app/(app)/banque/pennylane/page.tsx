@@ -54,7 +54,7 @@ const when = (x: Date) =>
 const tokenEnding = (savedAt: string | null, today: string) =>
   !!savedAt && Date.parse(today) - Date.parse(savedAt) > TOKEN_WARN_DAYS * 86_400_000;
 const small =
-  "h-11 rounded-btn border border-border bg-surface px-3 text-sm font-semibold shadow-xs hover:bg-surface-2 lg:h-9";
+  "h-11 rounded-btn border border-border bg-surface px-3 text-sm font-semibold shadow-xs hover:bg-surface-2 lg:h-10";
 
 export default async function PennylanePage({
   searchParams,

@@ -130,7 +130,7 @@ export function PacksHome({
                 key={c.label}
                 href={timeHref(c.minutes)}
                 aria-current={c.minutes === time ? "true" : undefined}
-                className={`rounded-full border px-3.5 py-1.5 font-medium touch-manipulation ${c.minutes === time ? "border-accent bg-accent text-white" : "border-border bg-surface text-fg hover:border-accent"}`}
+                className={`rounded-full border px-3.5 py-1.5 font-medium touch-manipulation ${c.minutes === time ? "border-accent/40 bg-accent-soft font-semibold text-accent" : "border-border bg-surface text-fg hover:border-accent"}`}
               >
                 {c.label}
               </Link>

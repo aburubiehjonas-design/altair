@@ -60,7 +60,7 @@ export default async function LoyaltyPage({
             <Link
               key={e.id}
               href={`/clients/fidelite?e=${e.id}`}
-              className={`rounded-full border px-3 py-1.5 text-sm font-medium ${e.id === est.id ? "border-accent bg-accent-soft" : "border-border bg-surface hover:border-border-strong hover:bg-surface-2"}`}
+              className={`inline-flex h-11 shrink-0 items-center gap-1.5 rounded-full border px-3.5 text-sm touch-manipulation lg:h-8 ${e.id === est.id ? "border-accent/40 bg-accent-soft font-semibold text-accent" : "border-border bg-surface font-medium text-muted hover:bg-surface-2 hover:text-fg"}`}
             >
               {e.name}
             </Link>

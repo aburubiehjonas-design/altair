@@ -21,7 +21,7 @@ const day = (iso: string) =>
   );
 const fr = (iso: string) => iso.split("-").reverse().join("/");
 const eur = (v: string) => formatEUR(Money.of(v));
-const sel = "h-11 w-full rounded-btn border border-border px-3 text-sm text-fg lg:h-9";
+const sel = "h-11 w-full rounded-btn border border-border px-3 text-sm text-fg lg:h-10";
 const KIND: Record<DueItem["kind"], { label: string; tone: "neutral" | "info" | "warning" | "success" }> = {
   fournisseur: { label: "Fournisseur", tone: "neutral" },
   client: { label: "Client", tone: "success" },
@@ -51,7 +51,7 @@ export async function CashView({
   const p = await cashPosition(ctx, est.id, today, horizon);
   const alerts = cashAlertsOf(p, est.id);
   const pill = (on: boolean) =>
-    `inline-flex h-11 items-center rounded-btn border px-3 text-sm lg:h-9 ${on ? "border-accent/40 bg-accent-soft font-semibold text-accent" : "border-border bg-surface font-medium text-muted hover:border-border-strong hover:bg-surface-2 hover:text-fg"}`;
+    `inline-flex h-11 items-center rounded-btn border px-3 text-sm lg:h-10 ${on ? "border-accent/40 bg-accent-soft font-semibold text-accent" : "border-border bg-surface font-medium text-muted hover:border-border-strong hover:bg-surface-2 hover:text-fg"}`;
 
   return (
     <>

@@ -198,8 +198,10 @@ export default async function AuditJournalPage({
               href={`/administration/journal?${params({ module: m.code, page: "" })}`}
               aria-current={on ? "page" : undefined}
               data-audit-module={m.code || "tout"}
-              className={`inline-flex h-9 shrink-0 items-center whitespace-nowrap rounded-full border px-3 text-meta font-semibold ${
-                on ? "border-accent bg-accent text-white" : "border-border bg-surface text-fg hover:bg-surface-2"
+              className={`inline-flex h-8 shrink-0 items-center whitespace-nowrap rounded-full border px-3 text-meta font-semibold ${
+                on
+                  ? "border-accent/40 bg-accent-soft font-semibold text-accent"
+                  : "border-border bg-surface text-fg hover:bg-surface-2"
               }`}
             >
               {m.label}

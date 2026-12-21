@@ -13,7 +13,7 @@ import { archivePlanAction, planAction } from "../actions";
 
 export const metadata: Metadata = { title: "Flux prévus" };
 const day = (iso: string) => iso.split("-").reverse().join("/");
-const sel = "h-11 w-full rounded-btn border border-border px-3 text-sm text-fg lg:h-9";
+const sel = "h-11 w-full rounded-btn border border-border px-3 text-sm text-fg lg:h-10";
 
 export default async function PlanPage({
   searchParams,
