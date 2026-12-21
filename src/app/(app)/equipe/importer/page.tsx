@@ -3,8 +3,8 @@ import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
 import { listEstablishments } from "@/lib/services/account/structure";
 import { Card, EmptyState, Label, PageHeader, Select, buttonClass } from "@/components/ui/primitives";
-import { importEmployeesAction } from "../../configuration/import-actions";
-import { SetupImportForm } from "../../configuration/import-form";
+import { importEmployeesAction } from "./import-actions";
+import { SetupImportForm } from "./import-form";
 
 export const metadata: Metadata = { title: "Importer son équipe" };
 

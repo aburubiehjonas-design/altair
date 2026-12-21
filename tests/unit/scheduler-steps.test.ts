@@ -50,9 +50,7 @@ describe("planificateur : étapes isolées", () => {
     const { schedulerSteps } = await import("@/lib/scheduler");
     const names = schedulerSteps(new Date()).map((s) => s.name);
     expect(new Set(names).size).toBe(names.length);
-    expect(names).toEqual(
-      expect.arrayContaining(["HACCP", "file d'e-mails", "rapports programmés", "sorties de salariés"]),
-    );
+    expect(names).toEqual(expect.arrayContaining(["HACCP", "file d'e-mails", "sorties de salariés"]));
   });
 });
 
@@ -63,15 +61,15 @@ describe("planificateur : modules masqués", () => {
     const { run, paused } = activeSchedulerSteps(schedulerSteps(new Date()));
     const names = run.map((s) => s.name);
     // v0.449 : Instagram et Facebook sont dans le menu Marketing, la publication tourne.
-    expect(paused).toEqual(
-      expect.arrayContaining([
-        "réservations des plateformes",
-        "rappels de réservation",
-        "challenges",
-        "boîtes mail",
-        "rapports programmés",
-      ]),
-    );
+    // v0.707 : les tâches des modules retirés du code (réservations, challenges, ALTAIR Mail, rapports) n'existent plus.
+    for (const gone of [
+      "réservations des plateformes",
+      "rappels de réservation",
+      "challenges",
+      "boîtes mail",
+      "rapports programmés",
+    ])
+      expect([...names, ...paused]).not.toContain(gone);
     expect(names).toEqual(
       expect.arrayContaining([
         "HACCP",
@@ -108,8 +106,8 @@ describe("planificateur : modules masqués", () => {
   it("réactiver un côté rend ses modules à nouveau proposés", async () => {
     const { moduleOfferedAnywhere } = await import("@/lib/modules/packs");
     const all = { "finance-pilotage": true, "autres-modules": true, "outils-secondaires": true } as const;
-    expect(moduleOfferedAnywhere("reservations", all)).toBe(true);
-    expect(moduleOfferedAnywhere("rapports", all)).toBe(true);
+    expect(moduleOfferedAnywhere("integrations")).toBe(false);
+    expect(moduleOfferedAnywhere("integrations", all)).toBe(true);
     expect(moduleOfferedAnywhere("haccp")).toBe(true);
   });
 });

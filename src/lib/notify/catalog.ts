@@ -74,7 +74,7 @@ export const CATEGORIES: readonly Category[] = [
     label: "Alertes et automatisations",
     description: "Situations signalées par vos règles, brouillons à valider.",
     kinds: ["automatisation"],
-    modules: ["automatisations"],
+    modules: [],
     channels: {
       in_app: on,
       email: { mode: "elsewhere", where: "dans chaque règle (« prévenir par e-mail »)", href: "/automatisations" },
@@ -87,7 +87,7 @@ export const CATEGORIES: readonly Category[] = [
     label: "Rapports programmés",
     description: "Rapport de gestion ou de fermeture envoyé.",
     kinds: ["rapport"],
-    modules: ["rapports"],
+    modules: [],
     channels: {
       in_app: on,
       email: { mode: "elsewhere", where: "dans la liste des destinataires du rapport", href: "/rapports" },
@@ -101,7 +101,7 @@ export const CATEGORIES: readonly Category[] = [
     description:
       "Résumé programmé de tous vos établissements (chiffre d'affaires, alertes) : par SMS ou sur le téléphone en plus de l'e-mail.",
     kinds: ["resume_groupe"],
-    modules: ["groupe"],
+    modules: [],
     channels: {
       in_app: on,
       email: { mode: "elsewhere", where: "dans la liste des destinataires du résumé", href: "/groupe/resume" },
@@ -159,7 +159,7 @@ export const CATEGORIES: readonly Category[] = [
     label: "Réservations en ligne",
     description: "Nouvelle réservation ou demande de groupe arrivée par le site, réservation annulée par le client.",
     kinds: ["reservation_en_ligne", "groupe_en_ligne", "reservation_annulee_client"],
-    modules: ["reservations", "reservations-google"],
+    modules: ["reservations-google"],
     channels: { in_app: on, email: off, push: on, sms: off },
   },
   {
@@ -189,7 +189,7 @@ export const CATEGORIES: readonly Category[] = [
     label: "Pannes et réparations",
     description: "Panne signalée, devis à valider, devis validé ou refusé, facture rattachée, panne réparée.",
     kinds: ["panne_signalee", "devis_a_valider", "devis_decide", "facture_rattachee", "panne_reparee"],
-    modules: ["maintenance"],
+    modules: [],
     channels: { in_app: on, email: on, push: on, sms: off },
   },
   {
@@ -215,7 +215,7 @@ export const CATEGORIES: readonly Category[] = [
     label: "Boîte mail (factures reçues)",
     description: "Facture ou attestation reçue par e-mail à vérifier, réponse prête à relire, boîte Gmail en échec.",
     kinds: ["facture_recue", "document_recu", "boite_mail_erreur", "reponse_a_valider"],
-    modules: ["gmail"],
+    modules: [],
     channels: { in_app: on, email: on, push: on, sms: off },
   },
   {
@@ -254,7 +254,7 @@ export const CATEGORIES: readonly Category[] = [
     label: "Challenges des serveurs",
     description: "Résultat d'un challenge commercial à sa clôture (classement, récompenses).",
     kinds: ["challenge_resultat"],
-    modules: ["challenges"],
+    modules: [],
     channels: { in_app: on, email: off, push: on, sms: off },
   },
   {
@@ -262,7 +262,7 @@ export const CATEGORIES: readonly Category[] = [
     label: "Situations à valider",
     description: "Une règle d'automatisation attend votre validation avant de prévenir l'équipe.",
     kinds: ["automatisation_a_valider"],
-    modules: ["automatisations"],
+    modules: [],
     channels: { in_app: on, email: on, push: on, sms: off },
   },
   {

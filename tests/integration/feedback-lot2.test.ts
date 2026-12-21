@@ -83,8 +83,8 @@ describe("Micro-questions après usage", () => {
     expect(await pulseDue(cook, "/haccp")).toBeNull();
     await expect(recordPulse(cook, { pagePath: "/haccp", answer: "oui" })).rejects.toThrow(/déjà répondu/);
     // Une autre partie : pas avant le délai minimal, mais oui le lendemain.
-    expect(await pulseDue(cook, "/taches")).toBeNull();
-    expect((await pulseDue(cook, "/taches", new Date(Date.now() + 21 * 36e5)))?.module).toBe("taches");
+    expect(await pulseDue(cook, "/stocks")).toBeNull();
+    expect((await pulseDue(cook, "/stocks", new Date(Date.now() + 21 * 36e5)))?.module).toBe("stocks");
     await expect(recordPulse(cook, { pagePath: "/haccp", answer: "peut-etre" as "oui" })).rejects.toThrow();
   });
 

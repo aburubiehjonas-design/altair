@@ -37,7 +37,6 @@ export const REGISTER_KINDS = [
   },
 ] as const;
 export type RegisterKind = (typeof REGISTER_KINDS)[number]["code"];
-export const isRegisterKind = (v: unknown): v is RegisterKind => REGISTER_KINDS.some((k) => k.code === v);
 
 export interface Topic {
   code: string;
@@ -173,14 +172,6 @@ export function proposedNextDue(kind: RegisterKind, topic: string, performedOn: 
   return t?.months ? addMonthsClamped(performedOn, t.months) : null;
 }
 
-export const RESULTS = [
-  { code: "conforme", label: "Conforme", tone: "success" },
-  { code: "reserves", label: "Avec réserves", tone: "warning" },
-  { code: "non_conforme", label: "Non conforme", tone: "danger" },
-] as const;
-export const resultLabel = (r: string | null) => RESULTS.find((x) => x.code === r)?.label ?? "Résultat non renseigné";
-export const resultTone = (r: string | null) => RESULTS.find((x) => x.code === r)?.tone ?? "neutral";
-
 /** Rappel avant échéance, en jours, pour les registres. */
 export const REGISTER_REMINDER_DAYS = 30;
 
@@ -214,22 +205,8 @@ export function latestByTopic<T extends DatedEntry>(entries: readonly T[], expec
 
 /** Seuil de l'obligation de vigilance : 5 000 € HT (Code du travail, art. D8222-1), à valider par l'expert-comptable. */
 export const VIGILANCE_THRESHOLD_HT = "5000";
-export const VIGILANCE_SOURCE =
-  "Code du travail, art. L8222-1 et D8222-1 : contrats d'au moins 5 000 € HT. ALTAIR repère les fournisseurs dont les achats des 12 derniers mois atteignent ce seuil (approximation à valider par l'expert-comptable).";
 
 export type VigilanceState = "a_jour" | "bientot" | "echue" | "manquante";
-export const VIGILANCE_LABEL: Record<VigilanceState, string> = {
-  a_jour: "À jour",
-  bientot: "À renouveler bientôt",
-  echue: "Échue",
-  manquante: "Manquante",
-};
-export const VIGILANCE_TONE: Record<VigilanceState, "success" | "warning" | "danger"> = {
-  a_jour: "success",
-  bientot: "warning",
-  echue: "danger",
-  manquante: "danger",
-};
 
 /** Fournisseur concerné si le cumul HT des 12 derniers mois atteint le seuil (factures moins avoirs). */
 export const vigilanceConcerned = (totalHt12m: string) =>

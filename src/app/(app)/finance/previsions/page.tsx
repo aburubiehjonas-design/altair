@@ -223,10 +223,7 @@ export default async function PrevisionsPage({
               {forecast.reservedCovers.toLocaleString("fr-FR")}
             </p>
             <p className="mt-2 text-xs text-muted">
-              Réservations en attente ou confirmées ; annulations et non-venues exclues.{" "}
-              <Link className="text-accent hover:underline" href="/reservations">
-                Réservations
-              </Link>
+              Réservations en attente ou confirmées ; annulations et non-venues exclues.
             </p>
           </article>
         </div>

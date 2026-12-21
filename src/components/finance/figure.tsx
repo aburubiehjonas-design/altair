@@ -255,31 +255,6 @@ export function FigureCard({
   );
 }
 
-/** KPI dont la source n'est pas encore connectée : affiché comme manquant, jamais inventé. */
-export function MissingFigureCard({ label, reason, href }: { label: string; reason: string; href?: string }) {
-  return (
-    <article className="flex flex-col rounded-[var(--radius-card)] border border-dashed border-border-strong bg-surface/50 p-5">
-      <h3 className="text-meta font-medium text-muted">{label}</h3>
-      <p className="mt-2 text-h1 font-bold leading-none text-muted">—</p>
-      <div className="mt-3">
-        <StatusBadge status="missing" />
-      </div>
-      <p className="mt-2 text-xs leading-snug text-muted">
-        {reason}
-        {href && (
-          <>
-            {" "}
-            ·{" "}
-            <a className="font-medium text-accent hover:underline" href={href}>
-              Voir
-            </a>
-          </>
-        )}
-      </p>
-    </article>
-  );
-}
-
 /** Valeur d'une Figure en ligne (tableaux) : « Donnée manquante » si absente, formule et avertissements au survol. */
 export function FigureInline({ figure, prefix = "" }: { figure: Figure; prefix?: string }) {
   const title = [figure.formula, ...figure.warnings].join(" · ");

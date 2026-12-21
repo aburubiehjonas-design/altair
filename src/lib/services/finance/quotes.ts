@@ -299,17 +299,6 @@ export async function duplicateQuote(ctx: AccessContext, id: string, today: stri
   );
 }
 
-export const QUOTE_FILTERS = [
-  "tous",
-  "en_cours",
-  "brouillon",
-  "envoye",
-  "accepte",
-  "refuse",
-  "expire",
-  "annule",
-] as const;
-
 export async function listQuotes(
   ctx: AccessContext,
   opts: { selection: string | "all"; filter?: string; q?: string },

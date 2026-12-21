@@ -75,13 +75,6 @@ export function sameYearsBack(p: Period, years: number): Period {
 /** Même période un an plus tôt (N-1). */
 export const sameLastYear = (p: Period): Period => sameYearsBack(p, 1);
 
-export const PRESETS = [
-  { code: "mois-dernier", label: "Mois dernier" },
-  { code: "mois", label: "Ce mois-ci" },
-  { code: "semaine-derniere", label: "Semaine dernière" },
-  { code: "semaine", label: "Cette semaine" },
-] as const;
-
 export function resolvePeriod(
   preset: string | undefined,
   from: string | undefined,

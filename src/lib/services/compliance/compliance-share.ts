@@ -29,18 +29,10 @@ import { DomainError } from "@/lib/errors";
 const S = schema.inspectionShares;
 /** Durées proposées, en heures (choix ALTAIR). */
 export const SHARE_DURATIONS = [1, 4, 24, 72] as const;
-export type ShareDuration = (typeof SHARE_DURATIONS)[number];
 /** Liens actifs au plus par établissement (évite l'accumulation de liens oubliés). */
 export const MAX_ACTIVE_SHARES = 10;
-export const SHARE_DURATION_LABEL: Record<ShareDuration, string> = {
-  1: "1 heure",
-  4: "4 heures",
-  24: "24 heures",
-  72: "3 jours",
-};
 
 export type ShareState = "actif" | "expire" | "revoque";
-export const SHARE_STATE_LABEL: Record<ShareState, string> = { actif: "Actif", expire: "Expiré", revoque: "Révoqué" };
 export const shareState = (r: { revokedAt: Date | null; expiresAt: Date }, now: Date): ShareState =>
   r.revokedAt ? "revoque" : r.expiresAt.getTime() <= now.getTime() ? "expire" : "actif";
 

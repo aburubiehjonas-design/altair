@@ -19,7 +19,6 @@ export const COST_KINDS = [
   { code: "controle", label: "Contrôles réglementaires" },
 ] as const;
 export type CostKind = (typeof COST_KINDS)[number]["code"];
-export const costKindLabel = (c: string) => COST_KINDS.find((x) => x.code === c)?.label ?? c;
 /** Type d'intervention → famille de coût. */
 export const kindOfIntervention = (k: string, hasIssue: boolean): CostKind =>
   hasIssue || k === "curative" ? "reparation" : k === "reglementaire" ? "controle" : "entretien";

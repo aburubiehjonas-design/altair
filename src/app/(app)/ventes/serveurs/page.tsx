@@ -99,11 +99,6 @@ export default async function ServersPage({
             >
               Ventes détaillées
             </Link>
-            {hasPermission(s.ctx, "team.view") && (
-              <Link href="/ventes/challenges" className={buttonClass("secondary", "sm")} data-challenges-link>
-                Challenges
-              </Link>
-            )}
             <ScopeFilter
               action="/ventes/serveurs"
               establishments={scope.establishments}

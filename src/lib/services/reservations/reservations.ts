@@ -270,55 +270,6 @@ export async function addException(ctx: AccessContext, input: z.input<typeof exc
   });
 }
 
-export async function removeException(ctx: AccessContext, id: string, dbx: DB = defaultDb) {
-  assertPermission(ctx, "reservations.settings");
-  if (!isUuid(id)) throw new ReservationError("Exception introuvable.", { code: "introuvable" });
-  const [x] = await dbx
-    .select()
-    .from(schema.reservationExceptions)
-    .where(
-      and(eq(schema.reservationExceptions.id, id), eq(schema.reservationExceptions.organizationId, ctx.organizationId)),
-    );
-  if (!x) throw new ReservationError("Exception introuvable.", { code: "introuvable" });
-  await requireEstablishment(ctx, x.establishmentId, dbx);
-  await dbx.transaction(async (tx) => {
-    await tx.delete(schema.reservationExceptions).where(eq(schema.reservationExceptions.id, id));
-    await writeAudit(tx, {
-      organizationId: ctx.organizationId,
-      userId: ctx.userId,
-      action: "reservation_exception.delete",
-      entityType: "reservation_exception",
-      entityId: id,
-      before: x,
-    });
-  });
-}
-
-export async function listExceptions(
-  ctx: AccessContext,
-  establishmentId: string,
-  from: string,
-  to: string,
-  dbx: DB = defaultDb,
-) {
-  assertPermission(ctx, "reservations.view");
-  await requireEstablishment(ctx, establishmentId, dbx);
-  const x = schema.reservationExceptions;
-  return dbx
-    .select({ x, service: schema.reservationServices.name })
-    .from(x)
-    .leftJoin(schema.reservationServices, eq(schema.reservationServices.id, x.serviceId))
-    .where(
-      and(
-        eq(x.organizationId, ctx.organizationId),
-        eq(x.establishmentId, establishmentId),
-        gte(x.day, from),
-        lte(x.day, to),
-      ),
-    )
-    .orderBy(asc(x.day));
-}
-
 /* ───────── Lecture : jour, semaine, disponibilités ───────── */
 
 type ServiceRow = typeof schema.reservationServices.$inferSelect;
@@ -1204,48 +1155,6 @@ export async function setReservationStatus(
       );
     throw e;
   }
-}
-
-/** Envoie (ou renvoie) l'e-mail de confirmation. */
-export async function sendConfirmation(ctx: AccessContext, id: string, dbx: DB = defaultDb) {
-  assertPermission(ctx, "reservations.manage");
-  const r = await loadReservation(ctx, id, dbx);
-  if (!r.email) throw new ReservationError("Aucun e-mail pour ce client.");
-  if (!isActive(r.status)) throw new ReservationError("Cette réservation n'est plus active.");
-  return dbx.transaction(async (tx) => {
-    const m = await mailContext(tx, ctx.organizationId, r.establishmentId);
-    if (!m) throw new ReservationError("L'envoi d'e-mails n'est pas activé (Équipe › E-mails et signature).");
-    await enqueueMail(
-      tx,
-      ctx.organizationId,
-      {
-        kind: "reservation_confirmation",
-        to: r.email!,
-        ...reservationConfirmedMail({
-          name: r.name,
-          restaurant: m.restaurant,
-          address: m.address,
-          day: r.day,
-          time: r.time,
-          covers: r.covers,
-          request: r.request,
-          sender: m.cfg.senderName,
-          manageLink: manageLink(r.manageToken),
-        }),
-      },
-      m.cfg,
-    );
-    await tx.update(schema.reservations).set({ confirmationSentAt: new Date() }).where(eq(schema.reservations.id, id));
-    await writeAudit(tx, {
-      organizationId: ctx.organizationId,
-      userId: ctx.userId,
-      action: "reservation.email",
-      entityType: "reservation",
-      entityId: id,
-      after: { to: r.email },
-    });
-    return true;
-  });
 }
 
 /** Recherche par nom, téléphone ou e-mail (un an en arrière, un an en avant). */

@@ -10,7 +10,6 @@ import { and, eq, isNull, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import { dutyFor, type DutyShift } from "@/lib/ops/service";
-import { DEFAULT_TEAMS } from "@/lib/team/hr";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { dayTasks } from "@/lib/services/steering/tasks";
 import { cleaningDueOn } from "@/lib/services/haccp/haccp-routines";
@@ -157,28 +156,4 @@ export async function myServiceDay(
       myTasksTodo: tasks.filter((x) => x.mine && !x.completion).length,
     },
   };
-}
-
-/** Équipes proposées pour une liste de contrôle ou une tâche : celles des salariés de l'établissement, puis les équipes types. */
-export async function establishmentTeams(
-  ctx: AccessContext,
-  establishmentId: string,
-  dbx: DB = defaultDb,
-): Promise<string[]> {
-  await requireEstablishment(ctx, establishmentId, dbx);
-  const rows = await dbx
-    .selectDistinct({ team: schema.employees.team })
-    .from(schema.employees)
-    .where(
-      and(
-        eq(schema.employees.organizationId, ctx.organizationId),
-        eq(schema.employees.establishmentId, establishmentId),
-      ),
-    );
-  const all = [...rows.map((r) => r.team.trim()).filter(Boolean), ...DEFAULT_TEAMS];
-  const seen = new Set<string>();
-  return all.filter((t) => {
-    const k = t.toLocaleLowerCase("fr");
-    return seen.has(k) ? false : (seen.add(k), true);
-  });
 }

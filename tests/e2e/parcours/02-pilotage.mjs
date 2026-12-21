@@ -218,9 +218,6 @@ export default async function parcours({ step, shot, loginAs, owner }) {
     const jOverflow = await p.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     assert.ok(jOverflow <= 1, `journal sans défilement de côté sur téléphone (${jOverflow} px)`);
     await p.setViewportSize({ width: 1440, height: 900 });
-    // ALTAIR Mail (v0.160) : plus de module « à venir » ; boîte de réception ouverte, connexion Google en attente sans application.
-    await p.goto(BASE + "/boite-mail/boites");
-    await p.getByRole("heading", { name: "Boîtes mail reliées" }).waitFor();
   });
 
   // RG-18 (Réglages lot 3) : gérant limité, lecture seule, téléphone et tablette sur les pages Réglages.

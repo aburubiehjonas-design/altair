@@ -10,6 +10,7 @@
  */
 import type { Permission } from "@/lib/auth/permissions";
 import { MODULES, type ModuleDef } from "./registry";
+import { pathRemoved } from "./removed";
 
 export const PACK_CODES = ["haccp", "rh", "achats", "marketing", "finance"] as const;
 export type PackCode = (typeof PACK_CODES)[number];
@@ -37,7 +38,7 @@ export const PACKS: readonly PackDef[] = [
     pitch:
       "Relevés de température, réceptions, nettoyage, traçabilité et étiquettes sur tablette ou téléphone ; dossier HACCP prêt pour un contrôle.",
     replaces: "Application HACCP sur tablette, registres papier",
-    modules: ["haccp", "maintenance"],
+    modules: ["haccp"],
     shortcuts: [
       { href: "/haccp", label: "Tableau de bord HACCP", permission: "haccp.view" },
       { href: "/haccp/releves", label: "Relevés de température", permission: "haccp.record" },
@@ -160,21 +161,14 @@ export type Side = "finance-pilotage" | "autres-modules" | "outils-secondaires";
  * Modules masqués à la demande du porteur (05/12/2026), quel que soit le pack ou le socle : Automatisations,
  * Conformité, Documents, Maintenance, Intégrations, Configuration guidée. Un compte ne voit que ses modules et l'Administration. Interrupteur `SIDES["outils-secondaires"]`. Rien n'est supprimé.
  */
-export const SECONDARY_MODULES: readonly string[] = [
-  "automatisations",
-  "conformite",
-  "documents",
-  "maintenance",
-  "integrations",
-  "configuration",
-];
+export const SECONDARY_MODULES: readonly string[] = ["integrations"];
 
 /**
  * INTERRUPTEURS. `false` = masqué partout (menu, onglets, accueil, pages redirigées), rien n'est supprimé.
  * - finance-pilotage : groupes « Pilotage » et « Finance » du registre (accueil chiffré, alertes, rapports, groupe,
  *   résultat, bénéfice, budget, charges, banque, Pennylane, ventes, clôtures, investissements…).
  * - autres-modules : modules hors packs (réservations, clientèle, marketing, réputation, service du jour, challenges…).
- * - outils-secondaires : Automatisations, Conformité, Documents, Maintenance (`SECONDARY_MODULES`).
+ * - outils-secondaires : Intégrations (`SECONDARY_MODULES`) et le signalement de panne (gardé, masqué).
  * La variable d'environnement ALTAIR_SIDES_VISIBLE (« finance-pilotage,autres-modules ») les affiche sans changer le code :
  * utilisée par le parcours de bout en bout de la CI, qui vérifie aussi les pages masquées.
  */
@@ -250,8 +244,6 @@ export const TEAM_DEVELOPMENT_PATHS: readonly string[] = [
   "/equipe/entretiens",
   "/equipe/competences",
 ];
-/** Les onglets de développement de l'équipe sont-ils affichés ? */
-export const teamDevelopmentVisible = (): boolean => SIDES["outils-secondaires"];
 
 /**
  * Chemins hors du registre rattachés à un pack ou à un côté (pages personnelles, sous-pages d'un autre module).
@@ -266,20 +258,14 @@ const EXTRA_OWNERS: readonly { prefix: string; owner: PackCode | Side }[] = [
   { prefix: "/reseaux-sociaux", owner: "marketing" },
   { prefix: "/moi/pointer", owner: "rh" },
   { prefix: "/moi/equipe", owner: "rh" },
-  { prefix: "/ventes/challenges", owner: "autres-modules" },
   { prefix: "/finance", owner: "finance" },
-  { prefix: "/tableau-de-bord", owner: "finance-pilotage" },
-  { prefix: "/intelligence", owner: "finance-pilotage" },
   { prefix: "/moi", owner: "rh" },
-  { prefix: "/maintenance/panne", owner: "outils-secondaires" },
+  { prefix: "/maintenance", owner: "outils-secondaires" },
+  { prefix: "/studio/photo", owner: "marketing" },
+  { prefix: "/conformite/rgpd/export", owner: "rh" },
   // Développement de l'équipe masqué à la demande du porteur (05/12/2026) : recrutement, intégration des nouveaux,
   // formations, entretiens et compétences. Données gardées ; réactivable avec le côté « outils-secondaires ».
   ...TEAM_DEVELOPMENT_PATHS.map((prefix) => ({ prefix, owner: "outils-secondaires" as const })),
-  // Réglage « Pointage par téléphone » masqué (demande du porteur, 05/12/2026) ; le réglage enregistré reste appliqué.
-  { prefix: "/pointeuse/telephone", owner: "outils-secondaires" },
-  // « Menus » masqué à la demande du porteur (05/12/2026) : la rentabilité de la carte suit le côté Finance et Pilotage ;
-  // les fiches techniques (recettes) restent dans le pack Achats.
-  { prefix: "/menus/engineering", owner: "finance-pilotage" },
   // Ventes ↔ fiches ouvert avec les fiches techniques du pack Achats (audit « chiffres complets », 20/12/2026) : sans ces
   // liaisons, ni marge par plat, ni stock théorique, ni ratio matière par plat.
   { prefix: "/menus/correspondances", owner: "achats" },
@@ -319,6 +305,7 @@ const under = (path: string, prefix: string) =>
 export function pathHidden(path: string, view: ModuleView): boolean {
   if (!path || path === "/") return false;
   if (ALWAYS_OPEN.some((p) => under(path, p))) return false;
+  if (pathRemoved(path)) return true; // module retiré du code (v0.707)
   if (under(path, CASHPAD_PATH)) return !cashpadOffered(view);
   let best: { len: number; visible: boolean } | null = null;
   for (const m of MODULES) {

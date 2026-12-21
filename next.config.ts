@@ -1,4 +1,5 @@
 import type { NextConfig } from "next";
+import { removedRedirects } from "./src/lib/modules/removed";
 
 const securityHeaders = [
   { key: "X-Frame-Options", value: "DENY" },
@@ -67,6 +68,8 @@ const nextConfig: NextConfig = {
         destination: "/decouvrir/solutions/logiciel-restaurant",
         permanent: true,
       },
+      // Modules masqués retirés du code (v0.707, demande du porteur du 21/12) : les anciennes adresses ouvrent l'accueil.
+      ...removedRedirects("/?masque=1"),
       ...["/decouvrir/comparateur", "/decouvrir/calculateur", "/decouvrir/alternatives"].flatMap((p) => [
         { source: p, destination: "/decouvrir", permanent: true },
         { source: `${p}/:path*`, destination: "/decouvrir", permanent: true },
