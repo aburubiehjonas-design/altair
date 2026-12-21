@@ -175,7 +175,7 @@ export default async function RhAffichagesPage({
                     data-state={p.state}
                   >
                     <div className="flex flex-wrap items-start gap-2">
-                      <div className="min-w-0 flex-1">
+                      <div className="min-w-0 flex-1 max-sm:basis-full">
                         <p className="font-medium">{p.model.title}</p>
                         {p.applies ? (
                           <p className="mt-0.5 line-clamp-1 text-xs text-muted">
