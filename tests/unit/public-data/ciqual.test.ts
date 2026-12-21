@@ -59,6 +59,9 @@ describe("Ciqual : rapprochement automatique d'un produit", () => {
     expect(m("Farine T55 25 kg")).toBe("Farine de blé tendre ou froment T55 (pour pains)");
     expect(m("Farine de riz")).toBe("Farine de riz");
     expect(m("Oeufs frais x30")).toBe("Oeuf cru");
+    expect(m("Œufs frais (démo)")).toBe("Oeuf cru");
+    expect(m("Crème entière 35 % (démo)")).toBe("Crème 30% MG, fluide, UHT");
+    expect(m("Beurre doux (plaquette 250 g)")).toBe(m("Beurre doux"));
     expect(m("Sucre en poudre 1kg")).toBe("Sucre blanc");
     expect(m("Riz basmati")).toBe("Riz blanc, cru");
     expect(m("Spaghetti n°5 Barilla 5kg")).toBe("Pâtes sèches, standard, crues");

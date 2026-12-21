@@ -45,6 +45,15 @@ export function NutritionCard({
         </p>
       ) : (
         <>
+          {(n.linesNoFood > 0 || n.linesUnknownWeight > 0 || (n.coveragePct ?? 100) < 100) && (
+            <p
+              className="mb-2 rounded-lg border border-warning/25 bg-warning/8 px-3 py-2 text-sm text-fg"
+              data-nutrition-partial
+            >
+              <strong>Valeurs incomplètes</strong> : certains ingrédients ne sont pas comptés (détail sous le tableau),
+              la portion réelle est plus riche.
+            </p>
+          )}
           <table className={`${tableClass} text-sm`}>
             <thead>
               <tr>

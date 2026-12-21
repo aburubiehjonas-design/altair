@@ -176,6 +176,12 @@ async function loadCiqualIndex(dbx: DB) {
 }
 
 /**
+ * Clé du rapprochement automatique : version de la table + révision des règles de `matchCiqual`. La changer (nouvelle
+ * table, règles améliorées) refait le rapprochement automatique de tous les produits, jamais un aliment choisi.
+ */
+const MATCH_KEY = `${CIQUAL_VERSION}#r2|`;
+
+/**
  * Rapprochement automatique des produits (toutes organisations, au plus 2 000 par passe) : produits jamais rapprochés,
  * ou rapprochés automatiquement sous un autre nom. Un aliment choisi par le restaurant n'est jamais remplacé.
  */
@@ -191,7 +197,10 @@ export async function matchProductsToCiqual(dbx: DB, limit = 2000) {
         isNull(p.archivedAt),
         or(
           isNull(p.ciqualSource),
-          and(ne(p.ciqualSource, "choisi"), or(isNull(p.ciqualForName), sql`${p.ciqualForName} <> ${p.name}`)),
+          and(
+            ne(p.ciqualSource, "choisi"),
+            or(isNull(p.ciqualForName), sql`${p.ciqualForName} <> (${MATCH_KEY} || ${p.name})`),
+          ),
         ),
       ),
     )
@@ -200,7 +209,7 @@ export async function matchProductsToCiqual(dbx: DB, limit = 2000) {
     const m = matchCiqual(it.name, index);
     await dbx
       .update(p)
-      .set({ ciqualCode: m?.code ?? null, ciqualSource: m ? "auto" : "aucun", ciqualForName: it.name })
+      .set({ ciqualCode: m?.code ?? null, ciqualSource: m ? "auto" : "aucun", ciqualForName: `${MATCH_KEY}${it.name}` })
       .where(eq(p.id, it.id));
   }
   return todo.length;

@@ -467,7 +467,8 @@ export const purchaseItems = pgTable(
     /**
      * Aliment Ciqual (v0.764) pour les valeurs nutritionnelles des fiches : trouvé automatiquement d'après le nom
      * (`ciqualSource` = auto) ou choisi par le restaurant (= choisi, jamais remplacé). Null = aucun aliment reconnu.
-     * `ciqualForName` : nom du produit lors de la recherche automatique (un nom modifié relance la recherche).
+     * `ciqualForName` : clé de la recherche automatique (version Ciqual, révision des règles, nom du produit) ; un nom
+     * modifié ou des règles nouvelles relancent la recherche.
      */
     ciqualCode: integer("ciqual_code"),
     ciqualSource: text("ciqual_source"),

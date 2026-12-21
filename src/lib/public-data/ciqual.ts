@@ -59,6 +59,8 @@ const flat = (s: string) =>
     .replace(/\s+/g, " ")
     .trim()
     .toLowerCase()
+    .replace(/œ/g, "oe")
+    .replace(/æ/g, "ae")
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "");
 
@@ -156,7 +158,7 @@ const SYNONYMS: readonly [RegExp, string][] = [
     /\b(spaghettis?|tagliatelles?|penne|fusillis?|linguines?|coquillettes?|macaronis?|farfalles?)\b/g,
     "pates seches standard crues",
   ],
-  [/\bcreme (liquide|fleurette|entiere liquide)\b/g, "creme fluide"],
+  [/\bcreme (liquide|fleurette|entiere liquide|entiere(?! epaisse))\b/g, "creme fluide"],
   [/\bcreme fraiche\b/g, "creme"],
   [/\bsucre (en poudre|semoule|glace|cristal)\b/g, "sucre blanc"],
   [/\bcassonade\b/g, "sucre roux"],
@@ -185,7 +187,8 @@ const words = (s: string) =>
     .map((w) => (w.length > 3 && /[sx]$/.test(w) && !/^pc\d/.test(w) ? w.slice(0, -1) : w));
 /** Nom de produit normalisé, synonymes de cuisine appliqués. */
 function expand(name: string): string {
-  let s = prep(name);
+  // Parenthèses du nom de produit (« (plaquette 250 g) », « (démo) ») : précisions d'emballage, pas l'aliment.
+  let s = prep(name.replace(/\([^)]*\)/g, " "));
   for (const [re, to] of SYNONYMS) s = s.replace(re, to);
   return s;
 }
@@ -332,7 +335,7 @@ export function computeNutrition(lines: readonly NutritionLine[], portions: stri
       else sum[n] = sum[n].plus(g.times(v).div(100));
     }
   }
-  const round = (d: D, n: Nutrient) => d.toDecimalPlaces(n === "kcal" ? 0 : 1, D.ROUND_HALF_UP).toString();
+  const round = (d: D, n: Nutrient) => d.toFixed(n === "kcal" ? 0 : 1, D.ROUND_HALF_UP);
   const ok = covered > 0 && p.gt(0);
   return {
     perPortion: ok
