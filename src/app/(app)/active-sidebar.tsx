@@ -4,10 +4,6 @@ import type { ReactNode } from "react";
 import { Sidebar } from "@/components/shell/sidebar";
 import type { NavCategory } from "@/lib/shell/categories";
 
-export function ActiveSidebar(props: {
-  categories: NavCategory[];
-  tools?: ReactNode;
-  account?: ReactNode;
-}) {
+export function ActiveSidebar(props: { categories: NavCategory[]; tools?: ReactNode; account?: ReactNode }) {
   return <Sidebar activePath={usePathname()} {...props} />;
 }

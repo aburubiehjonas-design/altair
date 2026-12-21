@@ -1,5 +1,3 @@
-
-
 export const LEAD_STAGES = [
   { code: "nouveau", label: "Nouvelle demande" },
   { code: "contacte", label: "Contacté" },

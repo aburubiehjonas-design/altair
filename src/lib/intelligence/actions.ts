@@ -1,5 +1,3 @@
-
-
 export type NegotiationReason = "hausse" | "offre";
 
 export interface NegotiationInput {

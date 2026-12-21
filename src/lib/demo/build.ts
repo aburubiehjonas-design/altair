@@ -408,13 +408,7 @@ export async function populateDemoOrganization(
   });
   // Réservations de démonstration : services Midi et Soir, quelques tables réservées aujourd'hui et demain (clients fictifs).
   await createDefaultServices(ctx, brasserie.id, { serviceCapacity: 60 });
-  const R = (
-    day: string,
-    time: string,
-    covers: number,
-    name: string,
-    extra: Record<string, unknown> = {},
-  ) =>
+  const R = (day: string, time: string, covers: number, name: string, extra: Record<string, unknown> = {}) =>
     createReservation(ctx, {
       establishmentId: brasserie.id,
       day,

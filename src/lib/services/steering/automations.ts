@@ -56,7 +56,6 @@ import {
 import { isoWeekday } from "@/lib/ops/rules";
 import { parisHHMM } from "@/lib/team/clock";
 
-;
 import { AutomationError } from "@/lib/automations/errors";
 const R = schema.automationRules;
 

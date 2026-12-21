@@ -1,9 +1,16 @@
-
 import { and, asc, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
-import { REVIEW_KINDS, addDays, latestTrainings, reviewsDue, trainingState, type ReviewKind, type TrainingState } from "@/lib/team/development";
+import {
+  REVIEW_KINDS,
+  addDays,
+  latestTrainings,
+  reviewsDue,
+  trainingState,
+  type ReviewKind,
+  type TrainingState,
+} from "@/lib/team/development";
 import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { listEmployees } from "@/lib/services/team/team";

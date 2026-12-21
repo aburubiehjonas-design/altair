@@ -15,7 +15,19 @@ import { and, eq, inArray, isNull, ne, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { canAccessEstablishment, hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import { D, Money, formatEUR, offerUnitPrice } from "@/lib/finance";
-import { ACTION_PERMISSION, DRAFT_KIND_LABEL, KIND_PERMISSION, actionKind, creditOccurrenceKey, isDraftAction, maintenanceOccurrenceKey, reorderAmount, stockOccurrenceKey, type DraftAction, type DraftKind } from "@/lib/automations/rules";
+import {
+  ACTION_PERMISSION,
+  DRAFT_KIND_LABEL,
+  KIND_PERMISSION,
+  actionKind,
+  creditOccurrenceKey,
+  isDraftAction,
+  maintenanceOccurrenceKey,
+  reorderAmount,
+  stockOccurrenceKey,
+  type DraftAction,
+  type DraftKind,
+} from "@/lib/automations/rules";
 import { issueSeverityLabel } from "@/lib/ops/rules";
 import { loadAccessContext } from "@/lib/services/core/access";
 import { dispatchNotification } from "@/lib/services/core/notification-center";

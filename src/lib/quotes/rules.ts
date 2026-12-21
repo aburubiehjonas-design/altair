@@ -1,5 +1,3 @@
-
-
 export const QUOTE_STATUSES = [
   { code: "brouillon", label: "Brouillon", tone: "neutral" },
   { code: "envoye", label: "Envoyé", tone: "info" },
