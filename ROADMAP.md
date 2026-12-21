@@ -1,5 +1,7 @@
 # Feuille de route
 
+**21/12/2026 (v0.715)** : audit complet de la vitesse (21/12) : la page HACCP Durées de conservation passe de 2,7 Mo à 290 Ko (premier affichage 1,08 → 0,41 s sur téléphone lent), contenu identique.
+
 **21/12/2026 (v0.705)** : audit total v0.700, lot 5 « socle » : Pennylane expliqué en trois étapes, test Android relancé une fois, finitions d'accessibilité, décision sur le cloisonnement forcé (ADR-375). Les 5 lots de l'audit sont faits.
 
 **21/12/2026 (v0.704)** : audit total v0.700, lot 4 « démo riche » : 4 fournisseurs fictifs, 14 produits et 3 commandes dans la démonstration (base de test et locale).
