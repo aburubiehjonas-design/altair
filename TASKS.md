@@ -363,9 +363,9 @@
 - [ ] Rapprocher un export Cashpad réel et des pièces Pennylane pilote, puis valider le parcours anti-impayés.
 - [ ] Ajouter preuve de règlement, clôture financière et relance, puis brouillons et validation du Flash.
 
-## Terminé (21/12/2026, v0.707 « Sécurité renforcée »)
+## Terminé (21/12/2026, v0.732 « Sécurité renforcée »)
 - [x] Audit sécurité complet : SEC-01 mercuriales par e-mail (expéditeur prouvé), SEC-02 K-644 (secrets des comptes), SEC-03 fonction SECURITY DEFINER, SEC-04 `x-middleware-rewrite`, SEC-05 type des pièces jointes.
-- [ ] Restes K-702 : ClamAV (accord de Jonas), chiffrement des allergies avant de rouvrir Clientèle, relecture serveur depuis le PC de Jonas.
+- [ ] Restes K-703 : ClamAV (accord de Jonas), chiffrement des allergies avant de rouvrir Clientèle, relecture serveur depuis le PC de Jonas.
 
 ## Terminé (18/12/2026, v0.566 « Site vitrine plus rapide »)
 - [x] Intro animée retirée, apparitions sans attente du script, effets allégés sur téléphone, capture du haut sans priorité haute.

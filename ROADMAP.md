@@ -1,6 +1,6 @@
 # Feuille de route
 
-**21/12/2026 (v0.707)** : audit sécurité complet (code, base, dépendances, historique, robots d'attaque en local) : mercuriales par e-mail acceptées seulement d'un expéditeur prouvé, secrets des comptes cachés au rôle de cloisonnement (K-644 fermé), en-tête interne retiré. Reste K-702.
+**21/12/2026 (v0.732)** : audit sécurité complet (code, base, dépendances, historique, robots d'attaque en local) : mercuriales par e-mail acceptées seulement d'un expéditeur prouvé, secrets des comptes cachés au rôle de cloisonnement (K-644 fermé), en-tête interne retiré. Reste K-703.
 
 **21/12/2026 (v0.706)** : accueil du site raccourci d'environ 15 % (sections resserrées, démonstration sur sa page), accord de Jonas.
 
