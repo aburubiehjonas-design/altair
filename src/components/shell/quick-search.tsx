@@ -1,22 +1,13 @@
 "use client";
-import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import {
-  useEffect,
-  useId,
-  useLayoutEffect,
-  useMemo,
-  useRef,
-  useState,
-  useSyncExternalStore,
-  useTransition,
-} from "react";
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useTransition } from "react";
 import { ArrowRight, Clock3, FileText, Keyboard, Search, X } from "lucide-react";
 import { quickSearchAction } from "@/app/(app)/recherche/actions";
 import { useClientValue } from "@/lib/react/use-client-value";
 import { useLatest } from "@/lib/react/use-latest";
 import { parseStringList, readStored, useStored, writeStored } from "@/lib/react/use-stored";
 import type { NavCategory } from "@/lib/shell/categories";
+import { setSharedPages } from "./recent-pages";
 import {
   GO_KEYS,
   NEW_LABEL,
@@ -26,58 +17,8 @@ import {
   pageForPath,
   pushRecent,
   recentPages,
-  type QuickPage,
 } from "@/lib/shell/quick";
 import type { SearchGroup } from "@/lib/services/core/search";
-
-/* ── « Vos pages » (UX-34) : la liste du menu et la clé de l'appareil, partagées avec l'accueil ────────────── */
-
-type Shared = { pages: QuickPage[]; key: string } | null;
-let shared: Shared = null;
-const sharedListeners = new Set<() => void>();
-const subscribeShared = (l: () => void) => {
-  sharedListeners.add(l);
-  return () => {
-    sharedListeners.delete(l);
-  };
-};
-const useShared = () =>
-  useSyncExternalStore(
-    subscribeShared,
-    () => shared,
-    () => null,
-  );
-
-/** Les 4 dernières pages ouvertes (calculées sur l'appareil, sans réglage), sous « À faire » sur l'accueil. */
-export function RecentPagesStrip() {
-  const ctx = useShared();
-  const raw = useStored(ctx?.key ?? "altair:vos-pages:-");
-  const list = useMemo(() => (ctx ? recentPages(parseStringList(raw), ctx.pages) : []), [ctx, raw]);
-  if (!list.length) return null;
-  return (
-    <section aria-label="Vos pages" className="mt-8" data-recent-pages>
-      <h2 className="text-xs font-bold uppercase tracking-[0.08em] text-muted">Vos pages</h2>
-      <ul className="mt-2.5 grid grid-cols-2 gap-2.5 lg:grid-cols-4">
-        {list.map((p) => (
-          <li key={p.href}>
-            <Link
-              href={p.href}
-              className="flex min-h-12 items-center gap-2.5 rounded-xl border border-border bg-surface px-3 py-2 text-meta font-semibold text-fg hover:border-accent"
-            >
-              <Clock3 aria-hidden className="h-4 w-4 shrink-0 text-muted" />
-              <span className="min-w-0 flex-1">
-                <span className="block truncate">{p.label}</span>
-                {p.group !== p.label && (
-                  <span className="block truncate text-xs font-normal text-muted">{p.group}</span>
-                )}
-              </span>
-            </Link>
-          </li>
-        ))}
-      </ul>
-    </section>
-  );
-}
 
 /* ── Recherche Ctrl K (UX-05) et raccourcis clavier (UX-33) ────────────────────────────────────────────────── */
 
@@ -127,8 +68,7 @@ export function QuickSearch({ categories, userId }: { categories: NavCategory[];
 
   // Liste du menu partagée avec « Vos pages » de l'accueil.
   useLayoutEffect(() => {
-    shared = { pages, key: storageKey };
-    for (const l of sharedListeners) l();
+    setSharedPages({ pages, key: storageKey });
   }, [pages, storageKey]);
 
   // Chaque page du menu ouverte rejoint « Vos pages » (l'accueil lui-même n'y entre pas).

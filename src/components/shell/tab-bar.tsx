@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
+import { readStored, useStored, writeStored } from "@/lib/react/use-stored";
 import type { QuickAction } from "@/lib/shell/quick-actions";
 import { AltairMark } from "@/components/brand/logo";
 import { categoryOfPath, type NavCategory } from "@/lib/shell/categories";
@@ -207,11 +208,23 @@ export function tabLabel(href: string, hrefs: readonly string[]): { label: strin
  * comptes de terrain (cuisine, salarié) gardent leur barre, qui ne change déjà pas d'un écran à l'autre.
  */
 const NOT_MODULES = new Set(["espace", "pilotage", "reglages"]);
+const LAST_MODULE_KEY = "altair:dernier-module";
 const MODULE_SHORT: Record<string, string> = { rh: "Planning", clients: "Salle", marketing: "Marketing" };
 export type ModuleBarTab = { href: string; label: string; iconName: string; code: string };
-export function moduleBar(path: string, categories: readonly NavCategory[], home: string, max = 3): ModuleBarTab[] {
+/**
+ * `last` (audit design D-14, v0.751) : module ouvert en dernier. Sur une page hors module (Réglages, Notifications, Accueil),
+ * la dernière case garde ce module au lieu de revenir au module par défaut : la barre ne change plus sous le doigt.
+ */
+export function moduleBar(
+  path: string,
+  categories: readonly NavCategory[],
+  home: string,
+  max = 3,
+  last: string | null = null,
+): ModuleBarTab[] {
   const mods = categories.filter((c) => !NOT_MODULES.has(c.code));
-  const cur = categoryOfPath(path, categories);
+  const own = categoryOfPath(path, categories);
+  const cur = own && !NOT_MODULES.has(own) ? own : last;
   const shown = mods.slice(0, max);
   const extra = mods.find((c) => c.code === cur);
   if (extra && !shown.includes(extra)) shown[shown.length - 1] = extra;
@@ -335,7 +348,13 @@ function UnifiedTabBar({
   actions: readonly QuickAction[];
 }) {
   // Avec le bouton « + », deux modules au plus (le module de la page reste toujours visible) : 6 cases tiennent à 320 px.
-  const tabs = moduleBar(path, categories, home, actions.length ? 2 : 3);
+  const pageModule = categoryOfPath(path, categories);
+  const last = useStored(LAST_MODULE_KEY);
+  useEffect(() => {
+    if (pageModule && !NOT_MODULES.has(pageModule) && readStored(LAST_MODULE_KEY) !== pageModule)
+      writeStored(LAST_MODULE_KEY, pageModule);
+  }, [pageModule]);
+  const tabs = moduleBar(path, categories, home, actions.length ? 2 : 3, last);
   const active = moduleBarActive(path, categories, tabs);
   const [openAt, setOpenAt] = useState<string | null>(null);
   const open = openAt === path;
