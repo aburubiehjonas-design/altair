@@ -1,5 +1,7 @@
 # Feuille de route
 
+**21/12/2026 (v0.776)** : audit « nouveau membre autonome » (inscription, Achats, RH et Planning, HACCP) : carte « Mise en place » sur l'accueil d'un compte neuf, frigos et horaires courants en un clic, plus de retards HACCP avant la création, prix tapé à la main reconnu (K-735).
+
 **21/12/2026 (v0.761)** : audit des 5 applis v0.705, lot 3 « nouvelle version » préparée : fichiers ouverts par-dessus l'appli, taille du texte de l'iPhone, liens altair.paris qui ouvrent l'appli et mots de passe, démarrage sans réseau ; publication sur les stores avec le go de Jonas.
 
 **21/12/2026 (v0.760)** : second nettoyage des modules retirés (moteur interne, ~28 400 lignes, assistant IA, plan de salle, devis, simulations de rachat…), aucune table supprimée, pas de migration (K-734).

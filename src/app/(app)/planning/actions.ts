@@ -1,4 +1,5 @@
 "use server";
+import { STARTER_SHIFTS } from "@/lib/team/starter-shifts";
 import { todayParis } from "@/lib/services/team/employee-space";
 import { deliverAfterResponse } from "@/lib/web/mail-after";
 import { revalidatePath } from "next/cache";
@@ -589,6 +590,40 @@ export async function saveTemplateAction(_p: ActionState, f: FormData): Promise<
   revalidatePath("/planning");
   revalidatePath("/planning/modeles");
   return { status: "success", message: "Shift prédéfini enregistré.", fieldErrors: {} };
+}
+
+/** Horaires types courants gardés en un clic (audit « nouveau membre autonome », 21/12/2026). */
+export async function saveStarterTemplatesAction(_p: ActionState, f: FormData): Promise<ActionState> {
+  const s = await requirePage("team.manage");
+  const codes = new Set(f.getAll("preset").map(String));
+  const picked = STARTER_SHIFTS.filter((x) => codes.has(x.code));
+  if (!picked.length) return { status: "error", message: "Cochez au moins un horaire.", fieldErrors: {} };
+  try {
+    for (const x of picked)
+      await saveShiftTemplate(s.ctx, null, {
+        establishmentId: str(f, "establishmentId"),
+        name: x.name,
+        team: "",
+        startTime: x.startTime,
+        endTime: x.endTime,
+        resumeStart: x.resumeStart ?? "",
+        resumeEnd: x.resumeEnd ?? "",
+        breakMinutes: String(x.breakMinutes),
+        tag: "",
+        color: "",
+        meals: String(x.meals),
+      });
+  } catch (e) {
+    return toError(e);
+  }
+  revalidatePath("/planning");
+  revalidatePath("/planning/modeles");
+  revalidatePath("/");
+  return {
+    status: "success",
+    message: picked.length > 1 ? `${picked.length} horaires types ajoutés.` : "Horaire type ajouté.",
+    fieldErrors: {},
+  };
 }
 
 /** Ajoute ou retire une absence des favoris du planning (v0.318). */
