@@ -133,26 +133,6 @@ erDiagram
     text weather_place
     text weather_address
   }
-  intercompany_flows {
-    uuid id PK
-    uuid organization_id FK
-    uuid payer_company_id FK
-    uuid payee_company_id FK
-    text kind
-    text label
-    date flow_date
-    numeric_19_4_ amount_ht
-    numeric_19_4_ vat_amount
-    text agreement_ref
-    text source
-    uuid purchase_invoice_id FK
-    uuid bank_transaction_id FK
-    uuid created_by FK
-    timestamptz cancelled_at
-    uuid cancelled_by FK
-    text cancellation_reason
-    timestamptz created_at
-  }
   membership_establishments {
     uuid membership_id FK
     uuid establishment_id FK
@@ -247,13 +227,10 @@ erDiagram
     text vapid_private_enc
     jsonb promotion
   }
-  bank_transactions ||--o{ intercompany_flows : "bank_transaction_id"
   companies ||--o{ company_holdings : "child_company_id"
   companies ||--o{ company_holdings : "parent_company_id"
   companies ||--o{ establishments : "company_id"
   companies ||--o{ establishments : "organization_id, company_id"
-  companies ||--o{ intercompany_flows : "payee_company_id"
-  companies ||--o{ intercompany_flows : "payer_company_id"
   email_outbox ||--o{ notification_deliveries : "email_outbox_id"
   establishment_groups ||--o{ establishment_group_establishments : "group_id"
   establishment_groups ||--o{ establishment_group_managers : "group_id"
@@ -271,14 +248,12 @@ erDiagram
   organizations ||--o{ establishment_fee_rules : "organization_id"
   organizations ||--o{ establishment_regulatory_profiles : "organization_id"
   organizations ||--o{ establishments : "organization_id"
-  organizations ||--o{ intercompany_flows : "organization_id"
   organizations ||--o{ memberships : "organization_id"
   organizations ||--o{ notification_deliveries : "organization_id"
   organizations ||--o{ notification_preferences : "organization_id"
   organizations ||--o{ notification_templates : "organization_id"
   organizations ||--o{ notifications : "organization_id"
   organizations ||--o{ platform_settings : "mail_organization_id"
-  purchase_invoices ||--o{ intercompany_flows : "purchase_invoice_id"
   push_subscriptions ||--o{ notification_deliveries : "push_subscription_id"
   users ||--o{ dashboard_layouts : "user_id"
   users ||--o{ establishment_contract_trames : "uploaded_by"
@@ -286,8 +261,6 @@ erDiagram
   users ||--o{ establishment_group_managers : "user_id"
   users ||--o{ establishment_groups : "created_by"
   users ||--o{ establishment_regulatory_profiles : "updated_by"
-  users ||--o{ intercompany_flows : "cancelled_by"
-  users ||--o{ intercompany_flows : "created_by"
   users ||--o{ memberships : "user_id"
   users ||--o{ notification_deliveries : "user_id"
   users ||--o{ notification_preferences : "user_id"
