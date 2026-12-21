@@ -131,7 +131,7 @@ export function storeAppPairingMode(
 }
 
 /**
- * Applications des stores qu'un compte peut vraiment utiliser (AP2-07/AP2-09, audit applis v0.705, v0.723) : sert à dire
+ * Applications des stores qu'un compte peut vraiment utiliser (AP2-07/AP2-09, audit applis v0.705, v0.733) : sert à dire
  * « La vôtre : ALTAIR - X » quand on ouvre une application qui ne fait pas partie de son accès, au lieu d'un « Accès
  * refusé » avec le nom d'un droit. PLANNING compte seulement pour un responsable (voir l'équipe) ou pour un salarié dont le
  * compte est relié à sa fiche. Règle pure : `can` répond pour un droit, `employee` dit si une fiche salarié est reliée.

@@ -672,7 +672,7 @@ export async function generateOwnDocument(
 }
 
 /**
- * AP2-08 (audit applis v0.705, v0.723) : l'attestation employeur peut-elle être générée tout de suite ? Avant, « Générer »
+ * AP2-08 (audit applis v0.705, v0.733) : l'attestation employeur peut-elle être générée tout de suite ? Avant, « Générer »
  * ouvrait une page de texte brut (erreur 422) qui accusait la fiche du salarié alors qu'il manquait souvent le SIRET ou le
  * représentant de l'établissement. Renvoie null si tout est prêt, sinon la raison en clair, montrée à côté du bouton grisé.
  */

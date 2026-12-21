@@ -64,7 +64,7 @@ export default async function MyPlanningAppLayout({ children }: { children: Reac
   // Notifications dans l'appli PLANNING (AP-04, audit applis v0.571) : le pont n'était monté que dans les pages ALTAIR.
   const ua = hdrs.get("user-agent");
   const storeApp = storeAppFromUserAgent(ua);
-  // AP2-07 (v0.723) : un compte sans fiche salarié ni équipe (ex. « Lecture seule ») voyait dans l'appli PLANNING « aucune
+  // AP2-07 (v0.733) : un compte sans fiche salarié ni équipe (ex. « Lecture seule ») voyait dans l'appli PLANNING « aucune
   // fiche salarié » sur chaque onglet. On lui dit que cette appli n'est pas dans son accès et laquelle est la sienne.
   if (storeApp?.code === "planning" && ctx && s && !hasPermission(ctx, "team.view")) {
     const employee = self ? !!(await myEmployee(ctx).catch(logged("mon-planning", null))) : false;

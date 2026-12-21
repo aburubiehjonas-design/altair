@@ -24,7 +24,7 @@ export async function GET(req: Request) {
     });
   } catch (e) {
     if (e instanceof PermissionDeniedError) return new Response("Accès refusé", { status: 403 });
-    // AP2-08 (v0.723) : une petite page lisible (ouverte dans le navigateur du téléphone) au lieu d'un texte brut, sans
+    // AP2-08 (v0.733) : une petite page lisible (ouverte dans le navigateur du téléphone) au lieu d'un texte brut, sans
     // accuser la fiche du salarié quand il manque une information de l'établissement.
     if (e instanceof HrDocumentError) return problemPage(e.message);
     console.error("[mes documents]", e);

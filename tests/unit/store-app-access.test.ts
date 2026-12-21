@@ -5,7 +5,7 @@ import { purchasingTabs } from "@/components/shell/tab-bar";
 
 const codes = (can: (p: string) => boolean, employee: boolean) => storeAppsForAccess(can, employee).map((a) => a.code);
 
-describe("storeAppsForAccess (AP2-07/AP2-09, v0.723)", () => {
+describe("storeAppsForAccess (AP2-07/AP2-09, v0.733)", () => {
   it("lecture seule sans fiche : pas PLANNING (avant : « aucune fiche salarié » sur chaque onglet)", () => {
     const can = (p: string) => hasPermission("viewer", p as never);
     expect(codes(can, false)).not.toContain("planning");
@@ -20,7 +20,7 @@ describe("storeAppsForAccess (AP2-07/AP2-09, v0.723)", () => {
   });
 });
 
-describe("barre du module Achats (AP2-16, v0.723)", () => {
+describe("barre du module Achats (AP2-16, v0.733)", () => {
   it("téléphone : cinq cases avec « Plus », fiches dans le menu", () => {
     expect(purchasingTabs("/achats/accueil", { inventory: true, recipes: true })).toEqual([
       "/achats/catalogue",

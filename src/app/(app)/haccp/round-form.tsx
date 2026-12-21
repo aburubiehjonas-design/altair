@@ -142,7 +142,7 @@ export function RoundForm({
           <Row key={r.id} r={r} hidden={!visible(r)} canManage={canManage} />
         ))}
       </ul>
-      {/* Audit applis AP2-06 (v0.723) : les messages collés en bas reposent sur un fond plein ; le texte des cartes ne passe
+      {/* Audit applis AP2-06 (v0.733) : les messages collés en bas reposent sur un fond plein ; le texte des cartes ne passe
           plus au travers (les fonds teintés d'Alert sont transparents à 92 %). */}
       <div className="sticky bottom-[calc(var(--tabbar-h)+0.5rem)] z-10 space-y-2 lg:bottom-4" data-round-sticky>
         <div aria-live="polite" className="rounded-tile bg-surface empty:hidden">
