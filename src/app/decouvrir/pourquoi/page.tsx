@@ -78,12 +78,12 @@ export default async function WhyPage() {
           <div className="mx-auto mt-6 max-w-5xl rounded-sheet border border-border bg-surface p-7 sm:p-9" data-reveal>
             <h3 className="font-display text-xl font-bold tracking-[-0.02em]">L&apos;entraide, concrètement</h3>
             <p className="mt-3 text-body leading-relaxed text-muted">
-              La base de produits du module Achats est commune : références, conditionnements et conditions de livraison
-              sont partagés entre les membres. Un restaurant qui s&apos;inscrit démarre avec un catalogue déjà rempli,
-              et chaque amélioration profite à tous.
+              Chaque amélioration demandée par un restaurant arrive chez tous les autres, sans rien réinstaller : une
+              nouvelle version sort presque chaque semaine. Vos données, elles, restent les vôtres : fournisseurs,
+              produits et prix ne sont jamais partagés avec un autre restaurant.
             </p>
-            <Link href="/decouvrir/modules/achats" className="st-link mt-5">
-              Découvrir le module Achats
+            <Link href="/decouvrir/securite" className="st-link mt-5">
+              Comment vos données sont protégées
               <ArrowRight className="h-4 w-4" aria-hidden />
             </Link>
           </div>

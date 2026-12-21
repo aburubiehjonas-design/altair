@@ -334,6 +334,15 @@ describe("site public : vitesse et finitions (audit SV, v0.586)", () => {
       });
     for (const f of walkPages("src/app/decouvrir")) expect(readFileSync(f, "utf8"), f).toContain("sitePageMeta(");
   });
+
+  it("site 100/100 (tour 2) : pas de promesse fausse sur le catalogue Achats ni sur la vue financière du groupe", () => {
+    // Depuis le 11/12, chaque restaurant gère ses propres fournisseurs : un nouveau compte démarre vide (import possible).
+    expect(SITE_TEXT).not.toMatch(/catalogue déjà rempli|Base Achats commune/);
+    // Le module Finance montre déjà le bénéfice du groupe : il n'est plus « à venir ».
+    expect(SITE_TEXT).not.toContain("La vue financière du groupe arrive");
+    expect(SITE_TEXT).not.toContain("Chiffre d'affaires consolidé");
+    expect(FAQ.find((f) => f.q.startsWith("Quels modules"))!.a).toContain("fiches techniques), Marketing");
+  });
 });
 
 describe("site public : mentions légales complètes (audit SV-09)", () => {
