@@ -90,7 +90,8 @@ export function ScopeFilter({
           </Select>
         </div>
       )}
-      <button type="submit" className={buttonClass("secondary", "sm") + " h-9"}>
+      {/* Masqué dès le rendu serveur quand JavaScript tourne (globals.css), au lieu de disparaître après l'ouverture. */}
+      <button type="submit" className={buttonClass("secondary", "sm") + " h-9"} data-soc-fallback>
         Appliquer
       </button>
       <div className="col-span-2 flex basis-full flex-wrap items-center gap-1.5" data-period-chips>

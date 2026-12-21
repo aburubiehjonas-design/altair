@@ -1,0 +1,185 @@
+"use client";
+/**
+ * Cartes du contrôle des commandes (audit vitesse du 21/12). Même rendu qu'avant, mais :
+ * - la page n'envoie que les données (déjà mises en forme côté serveur), plus l'arbre complet de chaque carte ;
+ * - le HTML ne contient que les 20 premières cartes, les autres arrivent juste après l'ouverture (useStaged).
+ */
+import Link from "next/link";
+import { Badge, buttonClass } from "@/components/ui/primitives";
+import { useStaged } from "@/components/ui/use-staged";
+
+type Status = "ecart" | "avoir" | "traite" | "a_completer" | "conforme";
+type DocCheck = "ok" | "ecart" | "a_verifier" | null;
+
+export interface OrderControlView {
+  orderId: string;
+  status: Status;
+  label: string;
+  title: string;
+  /** « Livraison du 03/12 · Établissement ». */
+  sub: string;
+  /** Écart total mis en forme, ou null si aucun. */
+  gap: string | null;
+  gapFromInvoice: boolean;
+  ordered: string;
+  received: string | null;
+  bl: {
+    state: "absent" | "echec" | "lu";
+    number: string | null;
+    check: DocCheck;
+    gapCount: number;
+    gap: string | null;
+  };
+  invoice: {
+    state: "non_connecte" | "aucune_facture" | "lignes_absentes" | "compare";
+    title: string;
+    amountTtc: string | null;
+    check: DocCheck;
+    gapCount: number;
+    gap: string | null;
+  };
+  orderReceived: boolean;
+  requested: string | null;
+  credited: string | null;
+}
+
+const tone: Record<Status, "warning" | "info" | "success" | "neutral"> = {
+  ecart: "warning",
+  avoir: "info",
+  traite: "neutral",
+  a_completer: "neutral",
+  conforme: "success",
+};
+
+const MISSING = <span className="text-xs text-muted">Donnée manquante</span>;
+
+function DocStatus({ status, gapCount }: { status: DocCheck; gapCount: number }) {
+  if (!status) return null;
+  return (
+    <Badge tone={status === "ok" ? "success" : status === "ecart" ? "warning" : "neutral"}>
+      {status === "ok" ? "Conforme" : status === "ecart" ? `${gapCount} écart${gapCount > 1 ? "s" : ""}` : "À vérifier"}
+    </Badge>
+  );
+}
+
+export function OrderCards({ rows, canManage }: { rows: OrderControlView[]; canManage: boolean }) {
+  const n = useStaged(rows.length, 20, 100);
+  return (
+    <ul className="space-y-3">
+      {(n < rows.length ? rows.slice(0, n) : rows).map((r) => (
+        <OrderCard key={r.orderId} r={r} canManage={canManage} />
+      ))}
+    </ul>
+  );
+}
+
+/** Une commande : commande, bon de livraison et facture Pennylane côte à côte (empilés sur téléphone, sans défilement de côté). */
+function OrderCard({ r, canManage }: { r: OrderControlView; canManage: boolean }) {
+  return (
+    <li className="rounded-xl border border-border bg-surface p-4" data-order-control={r.status}>
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <Link
+            href={`/achats/commandes/${r.orderId}`}
+            // Au doigt, le lien fait au moins 44 px de haut (remarque du fil Achats, 21/12).
+            className="inline-flex items-center font-semibold text-accent hover:underline pointer-coarse:min-h-11"
+          >
+            {r.title}
+          </Link>
+          <p className="text-xs text-muted">{r.sub}</p>
+        </div>
+        <div className="flex items-center gap-2">
+          {r.gap && (
+            <span
+              className="num text-sm font-semibold text-warning"
+              title={
+                r.gapFromInvoice
+                  ? "Facturé plus cher que dû, d'après la facture Pennylane"
+                  : "Livré plus cher que commandé, d'après le bon de livraison"
+              }
+            >
+              +{r.gap} HT
+            </span>
+          )}
+          <Badge tone={tone[r.status]}>{r.label}</Badge>
+        </div>
+      </div>
+      <div className="grid gap-3 md:grid-cols-3">
+        <div className="rounded-lg bg-muted/5 p-3">
+          <p className="text-xs font-semibold uppercase tracking-wide text-muted">Commande</p>
+          <p className="num mt-1 text-sm">Commandé : {r.ordered} HT</p>
+          <p className="num text-sm">
+            Reçu : {r.received ? `${r.received} HT` : <span className="text-xs text-muted">réception à valider</span>}
+          </p>
+        </div>
+        <div className="rounded-lg bg-muted/5 p-3">
+          <p className="text-xs font-semibold uppercase tracking-wide text-muted">Bon de livraison</p>
+          {r.bl.state === "absent" ? (
+            <p className="mt-1 text-sm">
+              {MISSING}
+              <span className="block text-xs text-muted">pas encore photographié</span>
+            </p>
+          ) : r.bl.state === "echec" ? (
+            <p className="mt-1 text-sm text-danger">Illisible, à reprendre en photo</p>
+          ) : (
+            <div className="mt-1 space-y-1 text-sm">
+              <p>{r.bl.number ? `BL n° ${r.bl.number}` : "BL lu"}</p>
+              <DocStatus status={r.bl.check} gapCount={r.bl.gapCount} />
+              {r.bl.gap && <p className="num text-xs text-warning">livré plus cher : +{r.bl.gap} HT</p>}
+            </div>
+          )}
+        </div>
+        <div className="rounded-lg bg-muted/5 p-3">
+          <p className="text-xs font-semibold uppercase tracking-wide text-muted">Facture Pennylane</p>
+          {r.invoice.state === "non_connecte" ? (
+            <p className="mt-1 text-sm">
+              {MISSING}
+              <span className="block text-xs text-muted">Pennylane non connecté</span>
+            </p>
+          ) : r.invoice.state === "aucune_facture" ? (
+            <p className="mt-1 text-sm">
+              {MISSING}
+              <span className="block text-xs text-muted">facture pas encore reçue</span>
+            </p>
+          ) : (
+            <div className="mt-1 space-y-1 text-sm">
+              <p>{r.invoice.title}</p>
+              <p className="num">{r.invoice.amountTtc ? `${r.invoice.amountTtc} TTC` : MISSING}</p>
+              {r.invoice.state === "lignes_absentes" ? (
+                <p className="text-xs text-muted">détail des lignes absent</p>
+              ) : !r.orderReceived ? (
+                <p className="text-xs text-muted">comparée après la réception</p>
+              ) : (
+                <DocStatus status={r.invoice.check} gapCount={r.invoice.gapCount} />
+              )}
+              {r.invoice.gap && <p className="num text-xs text-warning">facturé en trop : +{r.invoice.gap} HT</p>}
+            </div>
+          )}
+        </div>
+      </div>
+      {(r.requested || r.status === "ecart") && (
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs text-muted">
+          <span>
+            {r.requested && (
+              <>
+                Avoir demandé {r.requested} HT
+                {r.credited ? ` · obtenu ${r.credited} HT` : ""}.{" "}
+              </>
+            )}
+          </span>
+          {r.status === "ecart" &&
+            canManage &&
+            (r.orderReceived ? (
+              <Link href={`/achats/avoirs/nouvelle?commande=${r.orderId}`} className={buttonClass("primary", "sm")}>
+                Demander l&apos;avoir
+              </Link>
+            ) : (
+              <Link href={`/achats/commandes/${r.orderId}`} className={buttonClass("secondary", "sm")}>
+                Valider la réception
+              </Link>
+            ))}
+        </div>
+      )}
+    </li>
+  );
+}

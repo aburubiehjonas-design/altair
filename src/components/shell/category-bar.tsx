@@ -47,7 +47,13 @@ export function CategoryBar({ categories }: { categories: readonly NavCategory[]
         aria-label="Catégories"
         className="hidden min-w-0 flex-1 items-center gap-1 overflow-x-auto [scrollbar-width:none] xl:flex"
       >
-        <Link href="/" aria-current={home ? "page" : undefined} data-category="accueil" className={pill(home)}>
+        <Link
+          prefetch={false}
+          href="/"
+          aria-current={home ? "page" : undefined}
+          data-category="accueil"
+          className={pill(home)}
+        >
           <span className={`grid h-5 w-5 place-items-center ${home ? "text-fg" : "text-fg/70"}`}>
             <LayoutDashboard className="h-3.5 w-3.5" aria-hidden />
           </span>
@@ -57,6 +63,7 @@ export function CategoryBar({ categories }: { categories: readonly NavCategory[]
           const on = c.code === active;
           return (
             <Link
+              prefetch={false}
               key={c.code}
               href={c.href}
               aria-current={on ? "page" : undefined}
@@ -103,6 +110,7 @@ export function CategoryBar({ categories }: { categories: readonly NavCategory[]
             data-module-sheet
           >
             <Link
+              prefetch={false}
               href="/"
               aria-current={home ? "page" : undefined}
               className={`flex min-h-14 items-center gap-3 rounded-2xl px-3 font-display text-base ${home ? "bg-surface-2 font-semibold" : "font-medium"}`}
@@ -116,6 +124,7 @@ export function CategoryBar({ categories }: { categories: readonly NavCategory[]
               const on = c.code === active;
               return (
                 <Link
+                  prefetch={false}
                   key={c.code}
                   href={c.href}
                   aria-current={on ? "page" : undefined}

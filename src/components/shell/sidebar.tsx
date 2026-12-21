@@ -172,14 +172,25 @@ export function Sidebar({
       className="flex h-full flex-col bg-bg pb-[env(safe-area-inset-bottom)] pt-[env(safe-area-inset-top)]"
     >
       <div className="flex h-16 shrink-0 items-center px-4 lg:h-[60px]">
-        <Link href="/" className="nav-item flex min-w-0 items-center rounded-lg" title="ALTAIR — accueil">
+        <Link
+          prefetch={false}
+          href="/"
+          className="nav-item flex min-w-0 items-center rounded-lg"
+          title="ALTAIR — accueil"
+        >
           <AltairWordmark />
         </Link>
       </div>
       {tools && <div className="nav-tools space-y-0.5 px-3 pb-3">{tools}</div>}
       <div className="mx-4 border-t border-border" />
       <div className="nav-scroll flex-1 overflow-y-auto px-3 pb-6 pt-3">
-        <Link href="/" aria-current={home ? "page" : undefined} className={`${navRow(home)} mb-3`} data-nav-home>
+        <Link
+          prefetch={false}
+          href="/"
+          aria-current={home ? "page" : undefined}
+          className={`${navRow(home)} mb-3`}
+          data-nav-home
+        >
           <span className={`${iconTile} text-fg`}>
             <NavIcon name="LayoutDashboard" />
           </span>
@@ -196,7 +207,7 @@ export function Sidebar({
                   <ul className="space-y-0.5">
                     {categories.map((c) => (
                       <li key={c.code} style={toneStyle(c.code)}>
-                        <Link href={c.href} title={c.label} className={navRow(false)}>
+                        <Link prefetch={false} href={c.href} title={c.label} className={navRow(false)}>
                           <span className={iconTile}>
                             <NavIcon name={c.icon} />
                           </span>
@@ -236,6 +247,7 @@ export function Sidebar({
                       </p>
                     )}
                     <Link
+                      prefetch={false}
                       href={e.href}
                       aria-current={
                         active ? (dynamicSub || (e.children?.length ?? 0) > 1 ? "true" : "page") : undefined

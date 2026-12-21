@@ -92,7 +92,7 @@ export function PlanningToolbar({ v }: { v: PlanningView }) {
             </span>
           )}
         </div>
-        <div className="ml-auto flex flex-wrap items-center gap-2 max-sm:ml-0 max-sm:w-full max-sm:flex-nowrap max-sm:[&>[data-week-actions]]:ml-auto">
+        <div className="ml-auto flex flex-wrap items-center gap-2 max-sm:ml-0 max-sm:w-full max-sm:[&>[data-week-actions]]:ml-auto">
           <UndoButtons />
           {vue === "semaine" && <SelectionBar />}
           <StatsDockToggle title={`Heures, coûts et productivité · semaine ${isoWeekNumber(monday)}`} />

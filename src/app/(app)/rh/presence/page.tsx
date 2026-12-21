@@ -25,6 +25,7 @@ import { cn } from "@/components/ui/cn";
 import { loadScope } from "../../scope-data";
 import { RhShell, pickEstablishment } from "../rh-shell";
 import { pluriel } from "@/lib/format/pluriel";
+import { MonthRows, type MonthCellData } from "./month-rows";
 import { isCalendarDay } from "@/lib/format/date-heure";
 
 export const metadata: Metadata = { title: "RH · Feuille de présence" };
@@ -247,37 +248,15 @@ function SignatureCell({ sig }: { sig: PresenceSignature }) {
   );
 }
 
-/** Case d'un jour (vue mois) : heures réalisées, sinon prévues en gris, code d'absence, pastille de preuve. */
-function MonthCell({ d }: { d: PresenceDay }) {
+/** Case d'un jour (vue mois) : heures réalisées, sinon prévues en gris, code d'absence, pastille de preuve (données compactes, rendu dans month-rows.tsx). */
+function monthCell(d: PresenceDay): MonthCellData {
   if (d.absences.length && !d.planned.length && !d.punches.length) {
     const g = gridStyle(d.absences[0]!.kind === "repos_hebdo" ? "rest" : d.absences[0]!.kind);
-    return (
-      <span
-        className="block rounded px-0.5 py-1 text-center text-xs font-bold"
-        style={{ background: g.bg, color: g.fg }}
-        title={d.absences.map((a) => absenceLabel(a.kind)).join(", ")}
-      >
-        {g.code}
-      </span>
-    );
+    return ["a", g.code, g.bg, g.fg, d.absences.map((a) => absenceLabel(a.kind)).join(", ")];
   }
   if (d.proof === "aucun") return null;
   const text = d.workedMin != null ? fmtHours(d.workedMin) : fmtHours(d.plannedMin);
-  return (
-    <span className="relative block py-1 text-center text-xs" title={PROOF_LABELS[d.proof]}>
-      <span
-        className={cn(
-          d.workedMin != null ? "font-semibold text-fg" : "text-muted",
-          d.proof === "absent" && "line-through",
-        )}
-      >
-        {text}
-      </span>
-      {PROOF_DOT[d.proof] && (
-        <span className={cn("absolute right-0 top-0 h-1.5 w-1.5 rounded-full", PROOF_DOT[d.proof])} aria-hidden />
-      )}
-    </span>
-  );
+  return ["h", text, d.workedMin != null, d.proof === "absent", PROOF_DOT[d.proof], PROOF_LABELS[d.proof]];
 }
 
 function MonthTable({
@@ -350,40 +329,24 @@ function MonthTable({
             </tr>
           </thead>
           <tbody>
-            {rows.map((r) => (
-              <tr key={r.employee.id} className="border-b border-border/70" data-presence-row={r.employee.name}>
-                <td className="sticky left-0 z-10 border-b border-border/70 bg-surface px-3 py-1.5">
-                  <Link href={`/equipe/${r.employee.id}`} className="font-medium hover:underline">
-                    {r.employee.name}
-                  </Link>
-                  <p className="text-xs text-muted">{r.employee.team}</p>
-                </td>
-                <td className="num whitespace-nowrap border-b border-l border-border/70 px-2 text-right text-xs leading-tight">
-                  <p className="font-semibold">{fmtHours(r.workedMin)}</p>
-                  <p className="text-xs text-muted">prévu {fmtHours(r.plannedMin)}</p>
-                  <p
-                    className={cn("text-xs", r.daysMissing ? "font-semibold text-ko-bright" : "text-muted")}
-                    title={r.daysMissing ? `${pluriel(r.daysMissing, "jour prévu")} sans pointage` : undefined}
-                  >
-                    émargé {r.daysEmarged}/{r.daysPresent} j
-                  </p>
-                </td>
-                <td className="border-b border-border/70 px-2 py-1">
-                  <SignatureCell sig={r.signature} />
-                </td>
-                {r.days.map((d) => (
-                  <td
-                    key={d.date}
-                    className={cn(
-                      "border-b border-l border-border/70 px-0.5",
-                      (wd(d.date) === 0 || wd(d.date) === 6) && "bg-surface-2/40",
-                    )}
-                  >
-                    <MonthCell d={d} />
-                  </td>
-                ))}
-              </tr>
-            ))}
+            <MonthRows
+              rows={rows.map((r) => ({
+                id: r.employee.id,
+                name: r.employee.name,
+                team: r.employee.team,
+                worked: fmtHours(r.workedMin),
+                planned: fmtHours(r.plannedMin),
+                emarged: r.daysEmarged,
+                present: r.daysPresent,
+                missing: r.daysMissing ? `${pluriel(r.daysMissing, "jour prévu")} sans pointage` : null,
+                signature: <SignatureCell sig={r.signature} />,
+                cells: r.days.map((d) => ({
+                  date: d.date,
+                  weekend: wd(d.date) === 0 || wd(d.date) === 6,
+                  d: monthCell(d),
+                })),
+              }))}
+            />
           </tbody>
         </table>
       </div>
