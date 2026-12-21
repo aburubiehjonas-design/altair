@@ -130,8 +130,10 @@ export function searchPages(
     if (seen.has(path)) return;
     const words = [label, ...(PAGE_WORDS[path] ?? [])].map(searchKey);
     const exact = words.some((w) => w.includes(q) || (q.length >= 4 && q.includes(w) && w.length >= 4));
-    const typo =
-      !exact && q.length >= 4 && words.some((w) => w.split(" ").some((t) => q.split(" ").some((x) => nearWord(x, t))));
+    // Faute de frappe : chaque mot de 4 lettres et plus de la recherche doit ressembler à un mot de la page.
+    const long = q.split(" ").filter((x) => x.length >= 4);
+    const tokens = words.flatMap((w) => w.split(" "));
+    const typo = !exact && long.length > 0 && long.every((x) => tokens.some((t) => t.includes(x) || nearWord(x, t)));
     if (!exact && !typo) return;
     seen.add(path);
     (exact ? items : near).push({ id: `page:${path}`, title: label, detail: where, href });

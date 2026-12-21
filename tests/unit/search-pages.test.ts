@@ -86,5 +86,21 @@ describe("Recherche des pages du menu (audit 100/100 C-12)", () => {
     expect(searchPages(rh, "bulletin", (p) => p === "team.view")).toBeNull();
     expect(searchPages(rh, "fiche de paie", (p) => p === "team.sensitive")?.items[0]?.href).toBe("/rh/bulletins");
     expect(searchPages(rh, "navigo", (p) => p === "team.view")?.items[0]?.href).toBe("/rh/transports");
+    // Plusieurs mots : la page ne sort que si chacun ressemble à un de ses mots.
+    expect(searchPages(rh, "fiche de paie", () => true)?.items.map((i) => i.href)).toEqual(["/rh/bulletins"]);
+    const haccp = [
+      {
+        code: "haccp",
+        label: "HACCP",
+        icon: "x",
+        href: "/haccp",
+        entries: [{ href: "/haccp", label: "HACCP", icon: "x", also: [] }],
+      },
+    ] as unknown as NavCategory[];
+    expect(searchPages(haccp, "fiche de paie", () => true)).toBeNull();
+    expect(searchPages(haccp, "frgo", () => true)?.items.map((i) => i.href)).toEqual([
+      "/haccp/releves",
+      "/haccp/equipements",
+    ]);
   });
 });
