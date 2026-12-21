@@ -2,13 +2,14 @@
 
 **21/12/2026 (v0.739)** : modules masqués retirés du code à la demande de Jonas (copie complète sur la branche archive/modules-masques-v0705, données gardées).
 
+**21/12/2026 (v0.737)** : Marketing 100/100, lot 2 : Référencement 4 fois plus court sur téléphone (fiche publique et annuaires repliés), réservations lisibles avec le numéro du client qui s'appelle d'un toucher.
+
 **21/12/2026 (v0.734)** : Marketing 100/100, lot 1 : menu Google en 5 entrées, un seul score SEO local, plus de pages remplies de « Donnée manquante » sans compte relié, lecture seule sans bouton inutile, libellés et pluriels justes.
 
 **21/12/2026 (v0.732)** : site vitrine 100/100 : captures refaites au design actuel, captures téléphone lisibles, contrastes et zones de toucher ; HTTP/2 attend l'accord de Jonas.
 
 **21/12/2026 (v0.731)** : audit rôles et réglages : plus d'escalade de droits par la gestion des membres, rôle Achats qui arrive sur Achats, rôles lisibles module par module (comparaison des rôles, Mes accès), gérant de groupe verrouillé.
 **21/12/2026 (v0.736)** : audit 100/100 HACCP, Finance et pages communes, lot 1 : le HACCP ne croit plus le restaurant fermé un jour où l'on a travaillé (relevé, nettoyage, pointage, vente) ; une semaine pas encore planifiée reste ouverte. Message RappelConso en français.
-
 
 **21/12/2026 (v0.706)** : accueil du site raccourci d'environ 15 % (sections resserrées, démonstration sur sa page), accord de Jonas.
 
@@ -390,7 +391,6 @@ Menu Réglages en 6 entrées, page « Réglages des modules », Mes restaurants 
 
 ## Audit Réglages, lot 1 (v0.522)
 Gérant limité : ses sociétés seulement ; Réglages visible sur tablette ; rôles en gros boutons au téléphone ; barre du bas Réglages ; droits et notifications des seuls modules ouverts. Suite : lot 2 (vrai menu Réglages) et lot 3 (journal lisible), chacun avec le feu vert de Jonas.
-
 
 ## « Tout le HACCP » clair et visuel (v0.520)
 Cartes avec icônes, recherche par mot du métier, vues par partie et « À reprendre », pastilles de la visite blanche. Suite possible : les pages de « Tout le HACCP » dans la recherche Ctrl K (composant du fil UX).
