@@ -368,7 +368,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         <header className="print:hidden sticky top-0 z-20 flex h-[calc(4rem+env(safe-area-inset-top))] items-center gap-2 bg-bg/90 px-3 pt-[env(safe-area-inset-top)] backdrop-blur-xl lg:h-[60px] lg:px-6">
           <Link
             href="/"
-            className={`shrink-0 lg:hidden ${storeApp ? "hidden sm:block" : ""}`}
+            className={`-m-1.5 shrink-0 p-1.5 lg:hidden ${storeApp ? "hidden sm:block" : ""}`}
             aria-label="ALTAIR, accueil"
           >
             <AltairMark className="h-8 w-8" title="" />

@@ -139,7 +139,9 @@ a.st-store:hover { transform: translateY(-2px); }
    v0.686 : seuls les éléments animés du site sont visés. L'ancien « [data-rest] * » faisait recalculer le style de chaque
    élément de la page quand SiteMotion posait l'attribut, juste après le chargement (≈ 75 ms sur téléphone) ; l'effet
    à l'écran est le même, ces classes étant les seules animations du site. */
-.site [data-rest], .site [data-rest] :is(.st-aurora, .st-stars, .st-grad, .st-flow, .st-pulse, .st-bob, .st-marquee, .st-menu-in, .st-tab-in) { animation-play-state: paused !important; }
+/* Audit total v0.700 AX-11 (v0.703) : .st-tab-in (fondu unique de 0,5 s) n'est plus mis en pause : l'onglet qui tournait
+   hors de l'écran restait figé à opacité 0, d'où ~500 px vides au téléphone sous les onglets de l'écosystème. */
+.site [data-rest], .site [data-rest] :is(.st-aurora, .st-stars, .st-grad, .st-flow, .st-pulse, .st-bob, .st-marquee, .st-menu-in) { animation-play-state: paused !important; }
 @media (prefers-reduced-motion: reduce) {
   .site-js [data-reveal] { opacity: 1 !important; transform: none !important; }
   .st-stage-inner, .st-float-a, .st-float-b { transform: none !important; }

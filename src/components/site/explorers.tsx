@@ -27,7 +27,7 @@ export function ModuleExplorer({ modules: MODULES }: { modules: readonly Explore
       <div
         role="tablist"
         aria-label="Modules ALTAIR"
-        className="mx-auto flex max-w-full gap-1.5 overflow-x-auto rounded-full border border-border bg-surface p-1.5 shadow-xs sm:w-fit"
+        className="mx-auto flex max-w-full flex-wrap justify-center gap-1.5 rounded-3xl border border-border bg-surface p-1.5 shadow-xs sm:w-fit sm:flex-nowrap sm:overflow-x-auto sm:rounded-full"
       >
         {MODULES.map((mod, k) => (
           <button
