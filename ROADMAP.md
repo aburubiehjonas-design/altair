@@ -1,5 +1,7 @@
 # Feuille de route
 
+**21/12/2026 (v0.761)** : audit des 5 applis v0.705, lot 3 « nouvelle version » préparée : fichiers ouverts par-dessus l'appli, taille du texte de l'iPhone, liens altair.paris qui ouvrent l'appli et mots de passe, démarrage sans réseau ; publication sur les stores avec le go de Jonas.
+
 **21/12/2026 (v0.748)** : audit des 5 applis v0.705, lot 2 « tests réels » : test Android stabilisé (fenêtre du téléphone de test fermée), chaque appli ouverte dans un iPhone simulé, alertes Dependabot de l'outil des icônes fermées.
 **21/12/2026 (v0.747)** : modules masqués retirés du code à la demande de Jonas (copie complète sur la branche archive/modules-masques-v0705, données gardées).
 

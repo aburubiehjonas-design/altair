@@ -51,14 +51,24 @@ export async function generateViewport(): Promise<Viewport> {
   return (await zoomLocked()) ? { ...base, maximumScale: 1, userScalable: false } : base;
 }
 
+/**
+ * Taille du texte de l'iPhone dans les applis des stores (AP2-15, audit applis v0.705, lot 3) : WKWebView ignore le réglage
+ * « Taille du texte » d'iOS. La police système « -apple-system-body » le suit (17 px au réglage par défaut) : on mesure
+ * sa taille et on règle la taille de base de la page en proportion (16 px × taille / 17), entre 90 % et 160 %.
+ */
+const iosTextSizeScript = `(function(){try{var s=document.createElement("span");s.style.font="-apple-system-body";s.style.position="absolute";s.style.visibility="hidden";s.textContent="A";document.documentElement.appendChild(s);var px=parseFloat(getComputedStyle(s).fontSize);s.remove();if(px>0){var k=Math.min(1.6,Math.max(0.9,px/17));if(Math.abs(k-1)>0.02)document.documentElement.style.fontSize=(16*k).toFixed(2)+"px";}}catch(e){}})();`;
+
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   // Nonce CSP posé par src/proxy.ts ; sa lecture rend toutes les pages dynamiques (nonce unique par requête).
-  const nonce = (await headers()).get("x-nonce") ?? undefined;
+  const h = await headers();
+  const nonce = h.get("x-nonce") ?? undefined;
   const locked = await zoomLocked();
+  const iosApp = /\bAltairApp\//.test(h.get("user-agent") ?? "") && /iPhone|iPad|iPod/.test(h.get("user-agent") ?? "");
   return (
     <html lang="fr" data-theme="light" suppressHydrationWarning>
       <head>
         <script nonce={nonce} dangerouslySetInnerHTML={{ __html: themeInitScript }} />
+        {iosApp && <script nonce={nonce} dangerouslySetInnerHTML={{ __html: iosTextSizeScript }} />}
       </head>
       <body className={`${inter.variable} ${inter.className}`}>
         {locked && <NoZoom />}
