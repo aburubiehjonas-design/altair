@@ -12,9 +12,9 @@ import { COMING_SOON, FAQ, MODULES, SECURITY } from "@/lib/site/catalog";
 import { siteSignupOpen } from "@/lib/site/signup";
 
 export const metadata: Metadata = {
-  title: { absolute: "ALTAIR, logiciel de restaurant tout-en-un : HACCP, planning, achats" },
+  title: { absolute: "ALTAIR, logiciel de restaurant tout-en-un : HACCP, planning" },
   description:
-    "Logiciel de restaurant tout-en-un : HACCP, planning, pointeuse, commandes, stocks, fiches techniques, avis Google et finances, sur ordinateur, tablette et téléphone.",
+    "Logiciel de restaurant : HACCP, planning, pointeuse, commandes, stocks, fiches techniques, avis Google et finances, sur ordinateur, tablette et téléphone.",
   alternates: { canonical: "/" },
 };
 
@@ -96,10 +96,10 @@ export default async function SiteHome() {
           <span data-reveal className="block">
             Un seul écosystème.
           </span>
-          <span data-reveal style={delay(140)} className="block text-fg/55">
+          <span data-reveal style={delay(140)} className="block text-fg/70">
             Une seule interface.
           </span>
-          <span data-reveal style={delay(280)} className="block text-fg/30">
+          <span data-reveal style={delay(280)} className="block text-fg/50">
             Une seule connexion.
           </span>
           <span data-reveal style={delay(420)} className="st-grad-navy block">
