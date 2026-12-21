@@ -16,6 +16,7 @@ import { loadAccessContext } from "@/lib/services/core/access";
 import { dispatchNotification } from "@/lib/services/core/notification-center";
 import { logged } from "@/lib/fallback";
 import { DomainError } from "@/lib/errors";
+import { unpricedNote } from "@/lib/purchasing/unpriced-note";
 
 export class OrderTemplateError extends DomainError {}
 
@@ -242,25 +243,23 @@ export async function prepareFromTemplate(ctx: AccessContext, id: string, now = 
       ),
     );
   if (existing) return { id: existing.id, created: false, skipped: 0 };
-  const active = new Set(
-    (
-      await dbx
-        .select({ id: schema.purchaseItems.id })
-        .from(schema.purchaseItems)
-        .where(
-          and(
-            eq(schema.purchaseItems.organizationId, ctx.organizationId),
-            isNull(schema.purchaseItems.archivedAt),
-            t.lines.length
-              ? inArray(
-                  schema.purchaseItems.id,
-                  t.lines.map((l) => l.itemId),
-                )
-              : sql`false`,
-          ),
-        )
-    ).map((r) => r.id),
-  );
+  const activeRows = await dbx
+    .select({ id: schema.purchaseItems.id, name: schema.purchaseItems.name })
+    .from(schema.purchaseItems)
+    .where(
+      and(
+        eq(schema.purchaseItems.organizationId, ctx.organizationId),
+        isNull(schema.purchaseItems.archivedAt),
+        t.lines.length
+          ? inArray(
+              schema.purchaseItems.id,
+              t.lines.map((l) => l.itemId),
+            )
+          : sql`false`,
+      ),
+    );
+  const active = new Set(activeRows.map((r) => r.id));
+  const names = new Map(activeRows.map((r) => [r.id, r.name]));
   const kept = t.lines.filter((l) => active.has(l.itemId));
   if (!kept.length) throw new OrderTemplateError("Aucun produit de cette commande récurrente n'est encore actif.");
   return dbx.transaction(async (tx) => {
@@ -282,12 +281,13 @@ export async function prepareFromTemplate(ctx: AccessContext, id: string, now = 
         ...(await otherOrderableItems(ctx, [], x, t.supplierId)).map((r) => [r.id, r.price] as const),
       ].reverse(),
     );
+    const unpriced = kept.filter((l) => !known.get(l.itemId)).map((l) => names.get(l.itemId) ?? "produit");
     await saveOrderDraft(
       ctx,
       o.id,
       {
         expectedDate,
-        comment: o.comment,
+        comment: `${o.comment ?? ""}${unpricedNote(unpriced)}`,
         lines: kept.map((l) => ({
           itemId: l.itemId,
           amount: new D(l.amount).toFixed(4),

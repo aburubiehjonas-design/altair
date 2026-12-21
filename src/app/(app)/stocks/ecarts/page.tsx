@@ -15,6 +15,7 @@ import {
   tableClass,
 } from "@/components/ui/primitives";
 import { FigureCard } from "@/components/finance/figure";
+import { Pager } from "@/components/ui/pager";
 import { loadScope } from "../../scope-data";
 
 export const metadata: Metadata = { title: "Théorique / réel" };
@@ -22,6 +23,11 @@ const day = (d: string) => d.split("-").reverse().join("/");
 const missing = <span className="text-xs text-muted">Donnée manquante</span>;
 const q = (d: D | null, unit: string) => (d === null ? missing : `${formatQuantity(d)} ${unit}`);
 const eur = (m: Money | null) => (m === null ? missing : formatEUR(m));
+/**
+ * Lignes par page (audit Achats du 21/12/2026, ACH100-02) : 900 produits faisaient une page de 2,8 Mo et bloquaient un
+ * téléphone lent 0,7 s. Les plus gros écarts restent en tête (tri par écart valorisé) ; « Tout afficher » garde la liste entière.
+ */
+const GAP_PAGE = 100;
 
 export default async function GapPage({
   searchParams,
@@ -145,6 +151,14 @@ export default async function GapPage({
     throw e;
   }
   const f = gap.figures;
+  const showAll = one("tout") === "1";
+  const pages = Math.max(1, Math.ceil(gap.rows.length / GAP_PAGE));
+  const page = Math.min(pages, Math.max(1, Math.floor(Number(one("p")) || 1)));
+  const rows = showAll ? gap.rows : gap.rows.slice((page - 1) * GAP_PAGE, page * GAP_PAGE);
+  const link = (extra: Record<string, string>) => {
+    const u = new URLSearchParams({ e: est, debut: gap.opening.id, fin: gap.closing.id, ...extra });
+    return `/stocks/ecarts?${u.toString()}`;
+  };
   return (
     <>
       {header}
@@ -198,7 +212,7 @@ export default async function GapPage({
                 </tr>
               </thead>
               <tbody>
-                {gap.rows.map((r) => (
+                {rows.map((r) => (
                   <tr key={r.item.id} data-gap={r.item.name}>
                     <td>
                       <Link href={`/stocks/produits/${r.item.id}?e=${est}`} className="font-medium hover:text-accent">
@@ -245,6 +259,15 @@ export default async function GapPage({
                 ))}
               </tbody>
             </table>
+            <Pager
+              className="mt-4"
+              page={page}
+              pages={pages}
+              href={(n) => link(n > 1 ? { p: String(n) } : {})}
+              all={
+                pages > 1 || showAll ? { href: link({ tout: "1" }), active: showAll, pagedHref: link({}) } : undefined
+              }
+            />
             <p className="mt-3 text-xs text-muted">
               Réel = stock initial + entrées (factures hors commande − avoirs, réceptions) − stock final. Inexpliqué =
               réel − pertes − théorique : positif, plus consommé qu&apos;attendu (portions, gaspillage non déclaré, vol,

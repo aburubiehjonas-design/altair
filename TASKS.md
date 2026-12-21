@@ -2,6 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
+- [x] Achats 100/100 (v0.715, audit du 21/12) : panier jamais envoyé deux fois, pages réservées sans données, Théorique / réel et Prix Pennylane allégés, 4 pages d'erreur du gérant rattrapées, accessibilité (restes K-715).
 - [x] Accueil du site raccourci (v0.706, AX-12 de l'audit total).
 - [x] Audit total v0.700, lot 5 socle (v0.705) : AX-16, AX-17, AX-21, décision AX-18 (ADR-375) ; AX-19/AX-20 renvoyés aux chantiers sécurité et propreté (K-701).
 - [x] Audit total v0.700, lot 4 démo riche (v0.704) : AX-04, achats de démonstration (fournisseurs, produits, commandes).

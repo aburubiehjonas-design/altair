@@ -1,5 +1,7 @@
 # Feuille de route
 
+**21/12/2026 (v0.715)** : Achats 100/100 : un panier n'est jamais envoyé deux fois au fournisseur, pages réservées sans données envoyées, Théorique / réel et Prix depuis Pennylane allégés pour 900 produits, plus de page d'erreur pour un gérant, accessibilité sans défaut.
+
 **21/12/2026 (v0.706)** : accueil du site raccourci d'environ 15 % (sections resserrées, démonstration sur sa page), accord de Jonas.
 
 **21/12/2026 (v0.705)** : audit total v0.700, lot 5 « socle » : Pennylane expliqué en trois étapes, test Android relancé une fois, finitions d'accessibilité, décision sur le cloisonnement forcé (ADR-375). Les 5 lots de l'audit sont faits.

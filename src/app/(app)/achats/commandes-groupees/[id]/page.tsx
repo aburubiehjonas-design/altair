@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { OTHER, OtherEstablishment, unlessOtherEstablishment } from "@/components/purchasing/other-establishment";
 import { Mail } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
@@ -32,13 +33,19 @@ const small =
 export default async function OrderGroupPage({ params }: { params: Promise<{ id: string }> }) {
   const s = await requirePage("purchases.view");
   const { id } = await params;
-  let d: Awaited<ReturnType<typeof getOrderGroup>>;
+  let loaded: Awaited<ReturnType<typeof getOrderGroup>> | typeof OTHER;
   try {
-    d = await getOrderGroup(s.ctx, id);
+    loaded = await unlessOtherEstablishment(getOrderGroup(s.ctx, id));
   } catch (e) {
     if (e instanceof OrderError) notFound();
     throw e;
   }
+  // Groupe qui touche un établissement hors du compte du gérant : page expliquée, plus d'erreur technique (ACH100-07).
+  if (loaded === OTHER)
+    return (
+      <OtherEstablishment what="commande groupée" back="/achats/commandes-groupees" backLabel="Commandes groupées" />
+    );
+  const d = loaded;
   const { group: g, supplier, orders, items, totals } = d;
   const manage = hasPermission(s.ctx, "purchases.manage");
   const draft = g.status === "draft";
