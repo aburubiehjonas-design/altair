@@ -17,7 +17,7 @@ import "./site.css";
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl()),
   title: {
-    default: "ALTAIR, logiciel de restaurant : HACCP, planning, achats",
+    default: "ALTAIR, logiciel de restaurant tout-en-un : HACCP, planning",
     template: "%s · ALTAIR",
   },
   description:

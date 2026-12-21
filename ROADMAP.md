@@ -1,5 +1,7 @@
 # Feuille de route
 
+**21/12/2026 (v0.708)** : site vitrine 100/100 : captures refaites au design actuel, captures téléphone lisibles, contrastes et zones de toucher ; HTTP/2 attend l'accord de Jonas.
+
 **21/12/2026 (v0.706)** : accueil du site raccourci d'environ 15 % (sections resserrées, démonstration sur sa page), accord de Jonas.
 
 **21/12/2026 (v0.705)** : audit total v0.700, lot 5 « socle » : Pennylane expliqué en trois étapes, test Android relancé une fois, finitions d'accessibilité, décision sur le cloisonnement forcé (ADR-375). Les 5 lots de l'audit sont faits.

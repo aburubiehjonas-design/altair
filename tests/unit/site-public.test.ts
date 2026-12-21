@@ -290,6 +290,27 @@ describe("site public : vitesse et finitions (audit SV, v0.586)", () => {
       expect(description.length, description).toBeLessThanOrEqual(160);
     }
   });
+
+  it("site 100/100 : l'accueil et chaque page fixe du site tiennent aussi dans un résultat Google", () => {
+    const pages = [
+      "src/app/decouvrir/page.tsx",
+      ...readdirSync("src/app/decouvrir").map((d) => join("src/app/decouvrir", d, "page.tsx")),
+    ];
+    let n = 0;
+    for (const f of pages.filter((x) => existsSync(x))) {
+      const src = readFileSync(f, "utf8");
+      const meta = /export const metadata[^=]*= \{([\s\S]*?)\n\};/.exec(src)?.[1];
+      if (!meta) continue;
+      const abs = /title: \{ absolute: "([^"]+)" \}/.exec(meta)?.[1];
+      const title = abs ?? `${/title:\s*"([^"]+)"/.exec(meta)?.[1]} · ALTAIR`;
+      const description = /description:\s*"([^"]+)"/.exec(meta)?.[1] ?? "";
+      expect(title.length, `${f} : ${title}`).toBeLessThanOrEqual(65);
+      expect(description.length, `${f} : ${description}`).toBeGreaterThan(80);
+      expect(description.length, `${f} : ${description}`).toBeLessThanOrEqual(160);
+      n++;
+    }
+    expect(n).toBeGreaterThanOrEqual(8);
+  });
 });
 
 describe("site public : mentions légales complètes (audit SV-09)", () => {

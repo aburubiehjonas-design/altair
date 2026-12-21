@@ -2,6 +2,8 @@
 
 ## V2 · Préparation du restaurant pilote
 
+- [x] Site vitrine 100/100 (v0.708) : captures au design Épure, captures téléphone, contrastes, zones de toucher, titres Google.
+- [ ] HTTP/2 sur le bloc Nginx d'ALTAIR (accord de Jonas attendu, gain de vitesse du site).
 - [x] Accueil du site raccourci (v0.706, AX-12 de l'audit total).
 - [x] Audit total v0.700, lot 5 socle (v0.705) : AX-16, AX-17, AX-21, décision AX-18 (ADR-375) ; AX-19/AX-20 renvoyés aux chantiers sécurité et propreté (K-701).
 - [x] Audit total v0.700, lot 4 démo riche (v0.704) : AX-04, achats de démonstration (fournisseurs, produits, commandes).
