@@ -7,7 +7,7 @@ Textes à copier dans Google Play Console et App Store Connect (français).
 | Nom (30 caractères max.) | ALTAIR - COMMANDE |
 | Sous-titre Apple (30 max.) | Commandes fournisseurs |
 | Description courte Google (80 max.) | Commandes fournisseurs, réceptions, inventaires et fiches techniques. |
-| Mots-clés Apple (100 max.) | commande,fournisseurs,restaurant,achats,inventaire,stock,réception,fiche technique |
+| Mots-clés Apple (100 max.) | commande,fournisseurs,restaurant,achats,inventaire,stock,réception,fiche technique,brasserie,avoir |
 | Catégorie | Apple : Business · Google : Business |
 | Prix | Gratuit, sans achat intégré ni publicité |
 | Politique de confidentialité | https://altair.paris/confidentialite |

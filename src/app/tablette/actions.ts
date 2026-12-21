@@ -111,7 +111,7 @@ export async function chooseHaccpPersonAction(f: FormData): Promise<void> {
 }
 
 /**
- * AP2-11 (audit applis, v0.777) : jeton de notification d'une tablette ou d'un téléphone HACCP appairé (appli HACCP des
+ * AP2-11 (audit applis, v0.776) : jeton de notification d'une tablette ou d'un téléphone HACCP appairé (appli HACCP des
  * stores), rangé sous le compte technique de l'appareil (jamais sous la personne choisie dans « Qui enregistre ? »).
  */
 export async function saveTabletPushAction(input: { platform: string; token: string }): Promise<FormState> {

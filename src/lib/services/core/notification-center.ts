@@ -438,7 +438,7 @@ function schedulePushFlush() {
 }
 
 /**
- * AP2-11 (audit applis, v0.777) : alerte poussée aussi vers les tablettes et téléphones HACCP appairés de l'établissement
+ * AP2-11 (audit applis, v0.776) : alerte poussée aussi vers les tablettes et téléphones HACCP appairés de l'établissement
  * (sans compte : jeton rangé sous le compte technique de l'appareil, voir saveTabletPushAction). Seulement les jetons
  * enregistrés depuis le dernier appairage : un ancien téléphone ré-appairé ailleurs ne reçoit plus rien. Rien en
  * démonstration (comme les comptes).

@@ -12,6 +12,7 @@ import { cn } from "@/components/ui/cn";
 import { loadScope } from "../../scope-data";
 import { DeleteTemplateButton, FavoriteAbsenceToggle, TemplateForm } from "../editors";
 import { SuggestionButton } from "./suggestion";
+import { StarterShifts } from "./starter-shifts";
 import { pluriel } from "@/lib/format/pluriel";
 
 export const metadata: Metadata = { title: "Horaires types" };
@@ -57,7 +58,11 @@ export default async function ShiftTemplatesPage({
         <Card>
           <CardTitle hint={`${pluriel(templates.length, "shift prédéfini")}`}>Vos shifts prédéfinis</CardTitle>
           {!templates.length ? (
-            <p className="text-sm text-muted">Aucun pour l&apos;instant.</p>
+            canManage && !suggestions.length ? (
+              <StarterShifts establishmentId={est.id} />
+            ) : (
+              <p className="text-sm text-muted">Aucun pour l&apos;instant.</p>
+            )
           ) : (
             <ul className="divide-y divide-border" data-templates>
               {templates.map((t) => (
@@ -123,7 +128,7 @@ export default async function ShiftTemplatesPage({
                 Touchez l&apos;étoile pour mettre une absence en favori : elle apparaît au-dessus de la grille et en un
                 clic dans le volet « + ».
               </p>
-              <div className="grid gap-2 sm:grid-cols-2">
+              <div className="grid grid-cols-2 gap-2">
                 {ABSENCE_KINDS.map((k) => (
                   <FavoriteAbsenceToggle
                     key={k.code}

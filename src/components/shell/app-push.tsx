@@ -55,7 +55,7 @@ export async function activateNativePush(): Promise<string> {
 }
 
 /**
- * `tablette` (AP2-11, v0.777) : tablette ou téléphone HACCP appairé, sans compte : le jeton est rangé sous l'appareil et
+ * `tablette` (AP2-11, v0.776) : tablette ou téléphone HACCP appairé, sans compte : le jeton est rangé sous l'appareil et
  * reçoit les alertes de sonde de son établissement (texte de la proposition adapté).
  */
 export function AppPushBridge({ tablette = false }: { tablette?: boolean } = {}) {

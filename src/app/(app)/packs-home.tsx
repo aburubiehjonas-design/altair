@@ -71,6 +71,7 @@ export function PacksHome({
   manageOpen = false,
   central = true,
   briefing = null,
+  setup = null,
 }: {
   ctx: AccessContext;
   firstName: string;
@@ -83,6 +84,8 @@ export function PacksHome({
   central?: boolean;
   /** Briefing du service (audit UX, F1) : équipe et livraisons du jour, en tête. */
   briefing?: React.ReactNode;
+  /** Carte « Mise en place » d'un compte neuf (src/lib/home/setup.ts) ; null quand l'essentiel est paramétré. */
+  setup?: React.ReactNode;
 }) {
   // Audit design D-01 (v0.751) : même ordre que les onglets du haut et le menu (HACCP, RH, Achats, Finance, Marketing).
   const mine = PACKS.filter((p) => packs.includes(p.code)).sort(
@@ -130,7 +133,7 @@ export function PacksHome({
                 key={c.label}
                 href={timeHref(c.minutes)}
                 aria-current={c.minutes === time ? "true" : undefined}
-                className={`rounded-full border px-3.5 py-1.5 font-medium touch-manipulation ${c.minutes === time ? "border-accent bg-accent text-white" : "border-border bg-surface text-fg hover:border-accent"}`}
+                className={`rounded-full border px-3.5 py-1.5 font-medium touch-manipulation ${c.minutes === time ? "border-accent/40 bg-accent-soft font-semibold text-accent" : "border-border bg-surface text-fg hover:border-accent"}`}
               >
                 {c.label}
               </Link>
@@ -138,7 +141,8 @@ export function PacksHome({
           </nav>
         )}
       </div>
-      {briefing}
+      {setup}
+      {!setup && briefing}
       {hiddenNotice && (
         <div className="mb-6">
           <Alert tone="info" title="Cette page n'est pas disponible pour l'instant.">
@@ -148,15 +152,23 @@ export function PacksHome({
       )}
 
       {todo.tasks.length === 0 ? (
-        <div className="flex items-center gap-4 rounded-2xl bg-ok-soft px-5 py-4 text-ok-ink" data-home-todo-empty>
-          <span aria-hidden className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-ok text-white">
-            <Check className="h-5 w-5" strokeWidth={3} />
-          </span>
-          <div>
-            <p className="text-lg font-semibold">Rien à faire</p>
-            <p className="text-sm">Tout est à jour dans vos modules.</p>
+        setup ? null : (
+          <div className="flex items-center gap-4 rounded-2xl bg-ok-soft px-5 py-4 text-ok-ink" data-home-todo-empty>
+            <span aria-hidden className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-ok text-white">
+              <Check className="h-5 w-5" strokeWidth={3} />
+            </span>
+            <div>
+              <p className="text-lg font-semibold">Rien à faire</p>
+              {/* Tour 2 (pages communes 100/100) : un compte en lecture seule ne reçoit pas les tâches de l'équipe ;
+                « tout est à jour » aurait pu être faux (HACCP en retard). */}
+              <p className="text-sm">
+                {ctx.role === "viewer"
+                  ? "Votre accès est en lecture seule : les tâches de l'équipe ne s'affichent pas ici."
+                  : "Tout est à jour dans vos modules."}
+              </p>
+            </div>
           </div>
-        </div>
+        )
       ) : (
         <div className="space-y-5" data-home-todo>
           {LEVELS.map((l) => {
@@ -165,9 +177,7 @@ export function PacksHome({
             const tone = LEVEL_TONE[l.code];
             return (
               <section key={l.code} aria-label={l.label} data-level={l.code}>
-                <h2
-                  className={`mb-2 flex items-center gap-2 text-xs font-bold uppercase tracking-[0.08em] ${tone.text}`}
-                >
+                <h2 className={`mb-2 flex items-center gap-2 text-lead font-semibold ${tone.text}`}>
                   <span aria-hidden className={`h-2 w-2 rounded-full ${tone.dot}`} />
                   {l.label}
                   {l.hint && <span className="font-medium normal-case tracking-normal text-muted">· {l.hint}</span>}
@@ -230,7 +240,7 @@ export function PacksHome({
       <RecentPagesStrip />
 
       <div className="mt-8 flex items-baseline justify-between gap-3">
-        <h2 className="text-xs font-bold uppercase tracking-[0.08em] text-muted">Mes modules</h2>
+        <h2 className="text-lead font-semibold text-fg">Mes modules</h2>
         {canManage &&
           (manageOpen ? (
             <Link href="/" className="text-meta font-semibold text-accent">
@@ -341,7 +351,7 @@ export function PacksHome({
                       aria-hidden
                       className="grid h-5 w-5 shrink-0 place-items-center rounded-full border-2 border-border text-white peer-checked:border-[var(--tone)] peer-checked:bg-[var(--tone)]"
                     >
-                      <Check className="h-3 w-3" strokeWidth={3} />
+                      <Check className="h-3.5 w-3.5" strokeWidth={3} />
                     </span>
                   </label>
                 );

@@ -60,4 +60,9 @@ export const PAGES = {
   securite: { href: "/decouvrir/securite", label: "Sécurité", hint: "Ce qui protège vos données" },
   pourquoi: { href: "/decouvrir/pourquoi", label: "Pourquoi ALTAIR ?", hint: "Créé par un restaurateur, pour tous" },
   faq: { href: "/decouvrir/faq", label: "FAQ", hint: "Les questions que l'on nous pose" },
+  conseils: {
+    href: "/decouvrir/conseils",
+    label: "Conseils pratiques",
+    hint: "Hygiène, équipe, achats : les règles expliquées",
+  },
 } as const satisfies Record<string, NavLink>;

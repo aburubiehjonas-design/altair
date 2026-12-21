@@ -1,6 +1,13 @@
 # Feuille de route
 
-**21/12/2026 (v0.777)** : audit des 5 applis, 4 tours avec corrections (v0.761) : borne POINTEUSE avec bandeau de mise à jour et démarrage sans réseau, Nettoyage HACCP sans réseau, alertes de sonde sur la tablette HACCP appairée (AP2-11), message hors ligne effacé après envoi, onglets lisibles en grand texte, photo de pointage dans l'appli, test Android qui attend la fin d'une mise en ligne, points d'accessibilité. 5 applis iPhone 0.761 en examen chez Apple.
+**21/12/2026 (v0.776)** : audit des 5 applis, 4 tours avec corrections (v0.761) : borne POINTEUSE avec bandeau de mise à jour et démarrage sans réseau, Nettoyage HACCP sans réseau, alertes de sonde sur la tablette HACCP appairée (AP2-11), message hors ligne effacé après envoi, onglets lisibles en grand texte, photo de pointage dans l'appli, test Android qui attend la fin d'une mise en ligne, points d'accessibilité. 5 applis iPhone 0.761 en examen chez Apple.
+
+**21/12/2026 (v0.775)** : audit « nouveau membre autonome » (inscription, Achats, RH et Planning, HACCP) : carte « Mise en place » sur l'accueil d'un compte neuf, frigos et horaires courants en un clic, plus de retards HACCP avant la création, prix tapé à la main reconnu (K-735).
+**21/12/2026 (v0.773-0.774)** : sécurité, 2 tours d'audit : comptes, appartenances, restaurants, mercuriales reçues et appareils cloisonnés entre restaurants dans la base, allergies des clients chiffrées. Reste K-773.
+
+**21/12/2026 (v0.766)** : HACCP et pages communes 100/100, tour 2 : la recherche trouve les onglets RH et tous les écrans HACCP malgré une faute de frappe, notifications identiques regroupées, suivi HACCP plus clair.
+
+**21/12/2026 (v0.765)** : HACCP et pages communes 100/100, tour 1 : page Aide créée (le menu du compte menait à une page introuvable), allergènes de l'équipe et matrice imprimée par établissement, pluriels et textes HACCP.
 
 **21/12/2026 (v0.761)** : audit des 5 applis v0.705, lot 3 « nouvelle version » préparée : fichiers ouverts par-dessus l'appli, taille du texte de l'iPhone, liens altair.paris qui ouvrent l'appli et mots de passe, démarrage sans réseau ; publication sur les stores avec le go de Jonas.
 
@@ -390,6 +397,9 @@ Comparaison Onrush (v0.171, 01/12/2026) : coût des formules entrée-plat-desser
 7. ✓ Boîte à idées (v0.35.0) : idées, problèmes et questions depuis chaque écran, votes, statuts, notifications, idées livrées dans les Nouveautés. Lot 2 (v0.39.0) : feuille de route interne, micro-questions après usage, Testeurs ALTAIR. Lot 3 (v0.41.0) : contributeurs (entraide et ambassadeurs retirés en v0.193). Open source : décision du porteur.
 8. Budgets mensuels et comparaison N-1 dans le moteur financier ; remises/annulations/avoirs. Charges fixes récurrentes proratisées faites (parcours de mise en route, 29/11/2026).
 9. Réservations des plateformes (v0.128) : connecteur TheFork, OpenTable, Réserver avec Google prêt ; obtenir l'accès partenaire TheFork en priorité, puis écrire l'adaptateur réel (K-214).
+
+## Faire connaître ALTAIR (v0.763, 21/12)
+Demande de Jonas : que toute la France connaisse ALTAIR (restauration rapide, brasseries, restaurants, hygiène, fournisseurs). Fait : 9 conseils pratiques sourcés (site), onglet Admin « Faire connaître ALTAIR » (Google, réseaux, Google Ads prêt à importer), comptes d'ALTAIR en pied de page et `sameAs`. Suite : comptes réseaux créés par Jonas, une nouvelle série de conseils par mois, liens depuis des sites reconnus, Google Ads le jour où Jonas décide de payer (K-760).
 
 ## Audit Finance du 18/12 (v0.599 à v0.601)
 Note 63/100 sur v0.571. Lot 1 « Chiffres vrais » (v0.599) : CA du comptable par mois entier, mois anciens relus, avoirs déduits, une société Pennylane par établissement. Lot 2 « Écrire sans risque » (v0.600) : confirmation avant chaque écriture, Ranger respecte la ventilation, anti double clic. Lot 3 « Accès et simplicité » (v0.601) : écritures réservées à direction et comptable, menu Finance en 3 parties, jeton Pennylane en lecture seule par défaut, relecture ciblée. Reste : essai réel des écritures avec Jonas (FI-04), mesure à 20 restaurants (K-630).

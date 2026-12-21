@@ -147,9 +147,9 @@ export default async function SendSignaturePage({
             href={q(period, o.start)}
             aria-current={o.start === start ? "page" : undefined}
             className={cn(
-              "rounded-full border px-3 py-1 text-xs first-letter:uppercase",
+              "inline-flex h-11 shrink-0 items-center gap-1.5 rounded-full border px-3.5 text-sm touch-manipulation lg:h-8 first-letter:uppercase",
               o.start === start
-                ? "border-accent bg-accent text-white"
+                ? "border-accent/40 bg-accent-soft font-semibold text-accent"
                 : "border-border bg-surface text-fg hover:bg-surface-2",
             )}
           >

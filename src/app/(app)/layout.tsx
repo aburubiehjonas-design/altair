@@ -112,7 +112,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           {/* AP2-13 (v0.741) : la tablette ou la borne appairée dans une appli des stores voit aussi « Mettez à jour ». */}
           <StoreAppUpdate />
           <StoreAppFiles />
-          {/* AP2-11 (v0.777) : la tablette HACCP de l'appli des stores reçoit les alertes de sonde hors plage. */}
+          {/* AP2-11 (v0.776) : la tablette HACCP de l'appli des stores reçoit les alertes de sonde hors plage. */}
           {s.tablet.device.mode === "haccp" &&
             storeAppFromUserAgent((await headers()).get("user-agent"))?.code === "haccp" && <AppPushBridge tablette />}
           {needPerson ? <HaccpWhoGate people={people} back={back} /> : children}
@@ -282,7 +282,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         <button
           type="submit"
           data-drawer-logout
-          className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-border bg-surface px-3 text-xs font-semibold text-fg/80 hover:text-fg"
+          className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-border bg-surface px-3 text-xs font-semibold text-muted hover:text-fg"
           aria-label="Se déconnecter"
           title="Se déconnecter"
         >

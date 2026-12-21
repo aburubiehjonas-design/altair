@@ -12,7 +12,7 @@ import { matchAction, noteAction, ruleAction, unmatchAction } from "../../action
 
 export const metadata: Metadata = { title: "Opération bancaire" };
 const day = (iso: string) => iso.split("-").reverse().join("/");
-const btn = "inline-flex h-11 items-center justify-center rounded-btn border px-4 text-sm font-semibold lg:h-9";
+const btn = "inline-flex h-11 items-center justify-center rounded-btn border px-4 text-sm font-semibold lg:h-10";
 
 export default async function OperationPage({ params }: { params: Promise<{ id: string }> }) {
   const s = await requirePage("bank.view");
@@ -54,7 +54,7 @@ export default async function OperationPage({ params }: { params: Promise<{ id: 
       />
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
         <Card>
-          <h2 className="mb-2 text-body font-semibold text-fg">Libellé de la banque</h2>
+          <h2 className="mb-2 text-lead font-semibold text-fg">Libellé de la banque</h2>
           <p className="mb-3 break-words text-sm">{t.label}</p>
           <dl className="grid grid-cols-2 gap-3 text-sm">
             <div>
@@ -100,7 +100,7 @@ export default async function OperationPage({ params }: { params: Promise<{ id: 
                   name="category"
                   defaultValue={t.category ?? ""}
                   disabled={!!t.purchaseInvoiceId}
-                  className="h-11 w-full rounded-btn border border-border px-3 text-sm text-fg lg:h-9"
+                  className="h-11 w-full rounded-btn border border-border px-3 text-sm text-fg lg:h-10"
                 >
                   <option value="">À classer</option>
                   {BANK_CATEGORIES.filter(
@@ -123,7 +123,7 @@ export default async function OperationPage({ params }: { params: Promise<{ id: 
         {manage && (
           <div className="space-y-4">
             <Card>
-              <h2 className="mb-2 text-body font-semibold text-fg">Rapprochement avec une facture fournisseur</h2>
+              <h2 className="mb-2 text-lead font-semibold text-fg">Rapprochement avec une facture fournisseur</h2>
               {t.purchaseInvoiceId ? (
                 <ActionForm
                   action={unmatchAction}
@@ -165,7 +165,7 @@ export default async function OperationPage({ params }: { params: Promise<{ id: 
             </Card>
             {!t.purchaseInvoiceId && (
               <Card>
-                <h2 className="mb-2 text-body font-semibold text-fg">Toujours classer ce libellé</h2>
+                <h2 className="mb-2 text-lead font-semibold text-fg">Toujours classer ce libellé</h2>
                 <ActionForm
                   action={ruleAction}
                   hidden={{ direction: neg ? "out" : "in", apply: "1" }}
@@ -187,7 +187,7 @@ export default async function OperationPage({ params }: { params: Promise<{ id: 
                       name="category"
                       required
                       defaultValue={t.category ?? ""}
-                      className="h-11 w-full rounded-btn border border-border px-3 text-sm text-fg lg:h-9"
+                      className="h-11 w-full rounded-btn border border-border px-3 text-sm text-fg lg:h-10"
                     >
                       <option value="">—</option>
                       {BANK_CATEGORIES.filter((c) => c.dir === "any" || c.dir === (neg ? "out" : "in")).map((c) => (

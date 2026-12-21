@@ -25,7 +25,7 @@ const store = () => {
     return null;
   }
 };
-/** R2-01 (tour 2, v0.777) : envoyé quand des saisies gardées sans réseau sont parties (les formulaires effacent alors
+/** R2-01 (tour 2, v0.776) : envoyé quand des saisies gardées sans réseau sont parties (les formulaires effacent alors
  * leur message « Pas de réseau : … gardé sur l'appareil », qui restait affiché à côté de « envoyée »). */
 export const OFFLINE_SENT_EVENT = "altair:haccp-hors-ligne-envoye";
 export function useOfflineSent(fn: () => void) {

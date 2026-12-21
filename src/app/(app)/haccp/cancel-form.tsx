@@ -28,7 +28,7 @@ export function CancelForm({
         onSubmit={aSubmit}
         className="absolute right-0 z-20 mt-2 flex w-64 max-w-[calc(100vw-2rem)] flex-col gap-2 rounded-xl border border-border bg-surface p-3 shadow-lg"
       >
-        {/* R3-02 (tour 3, v0.779) : formulaire ouvert sous le bouton, aligné à droite (il sortait de l'écran du téléphone). */}
+        {/* R3-02 (tour 3, v0.776) : formulaire ouvert sous le bouton, aligné à droite (il sortait de l'écran du téléphone). */}
         <input type="hidden" name="id" value={id} />
         <input
           name="reason"

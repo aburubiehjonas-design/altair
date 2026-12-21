@@ -6,7 +6,7 @@ import { createTablet, pairTablet, renewPairingCode, tabletServiceUser } from "@
 import { pushToHaccpTablets, saveNativePushSubscription } from "@/lib/services/core/notification-center";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
-// AP2-11 (audit applis, v0.777) : la tablette HACCP appairée reçoit les alertes de sonde de son établissement.
+// AP2-11 (audit applis, v0.776) : la tablette HACCP appairée reçoit les alertes de sonde de son établissement.
 let A: Awaited<ReturnType<typeof makeTenant>>;
 let est: string, other: string;
 const token = (c: string) => c.repeat(20) + ":APA91b" + "x".repeat(140);

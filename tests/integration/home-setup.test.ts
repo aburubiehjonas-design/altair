@@ -1,0 +1,81 @@
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { pool } from "@/lib/db/pool";
+import { createCompany, createEstablishment } from "@/lib/services/account/structure";
+import { createEmployee } from "@/lib/services/team/team";
+import { saveEquipment } from "@/lib/services/haccp/haccp";
+import { saveShiftTemplate } from "@/lib/services/team/planning";
+import { createSupplier } from "@/lib/services/purchasing/purchases";
+import { homeSetup } from "@/lib/services/steering/home-setup";
+import { setupNeeded } from "@/lib/home/setup";
+import { STARTER_SHIFTS } from "@/lib/team/starter-shifts";
+import { makeTenant, resetTestDatabase } from "./helpers";
+
+// Audit « nouveau membre autonome » (21/12/2026) : données fictives uniquement.
+let A: Awaited<ReturnType<typeof makeTenant>>, B: Awaited<ReturnType<typeof makeTenant>>;
+let est: string;
+
+beforeAll(async () => {
+  await resetTestDatabase();
+  A = await makeTenant("Nouveau");
+  B = await makeTenant("Voisin");
+  const co = await createCompany(A.ctx, { legalName: "Nouveau SAS" });
+  est = (await createEstablishment(A.ctx, { companyId: co.id, name: "Le Nouveau" })).id;
+});
+afterAll(async () => {
+  await pool.end();
+});
+
+describe("Accueil › Mise en place", () => {
+  it("compte neuf : toutes les étapes à faire, la carte s'affiche ; sans établissement : rien", async () => {
+    const s = await homeSetup(A.ctx, ["haccp", "rh", "achats"]);
+    expect(s?.establishmentId).toBe(est);
+    expect(s!.steps.filter((x) => x.done)).toHaveLength(0);
+    expect(setupNeeded(s!.steps)).toBe(true);
+    expect(s!.steps.find((x) => x.key === "rh-employeur")?.hint).toContain("SIRET");
+    expect(await homeSetup(B.ctx, ["haccp"])).toBeNull();
+  });
+
+  it("les horaires courants passent tous la validation du planning (coupure comprise)", async () => {
+    for (const x of STARTER_SHIFTS)
+      await saveShiftTemplate(A.ctx, null, {
+        establishmentId: est,
+        name: x.name,
+        team: "",
+        startTime: x.startTime,
+        endTime: x.endTime,
+        resumeStart: x.resumeStart ?? "",
+        resumeEnd: x.resumeEnd ?? "",
+        breakMinutes: String(x.breakMinutes),
+        tag: "",
+        color: "",
+        meals: String(x.meals),
+      });
+  });
+
+  it("les étapes se cochent d'après les enregistrements, module par module", async () => {
+    await saveEquipment(A.ctx, null, {
+      establishmentId: est,
+      name: "Frigo cuisine",
+      kind: "refrigerateur",
+      tempMin: "0",
+      tempMax: "4",
+      readingsPerDay: 2,
+    });
+    await createEmployee(A.ctx, { establishmentId: est, team: "Salle", firstName: "Léa", birthName: "Durand" });
+    await createSupplier(A.ctx, { name: "Primeur fictif" });
+    const s = await homeSetup(A.ctx, ["haccp", "rh", "achats"]);
+    const done = s!.steps.filter((x) => x.done).map((x) => x.key);
+    expect(done).toEqual(expect.arrayContaining(["haccp-frigos", "rh-salaries", "rh-horaires", "achats-fournisseurs"]));
+    expect(done).not.toContain("achats-prix");
+    // Le premier relevé et le planning ne sont plus « en attente ».
+    expect(s!.steps.find((x) => x.key === "haccp-releve")?.waitsFor).toBeUndefined();
+    expect(s!.steps.find((x) => x.key === "rh-planning")?.waitsFor).toBeUndefined();
+  });
+
+  it("seulement les modules cochés et paramétrables : un rôle sans droit de paramétrage n'a pas la carte", async () => {
+    const s = await homeSetup(A.ctx, ["achats"]);
+    expect(new Set(s!.steps.map((x) => x.module))).toEqual(new Set(["achats"]));
+    const staff = { ...A.ctx, role: "staff" as const };
+    expect((await homeSetup(staff, ["haccp", "rh", "achats"]))?.steps ?? []).toEqual([]);
+  });
+});

@@ -110,7 +110,7 @@ export default async function TabletPage({
       className="mx-auto min-h-dvh max-w-[1600px] px-3 pb-[calc(env(safe-area-inset-bottom)+0.75rem)] pt-[calc(env(safe-area-inset-top)+0.75rem)]"
       data-tablet="pointeuse"
     >
-      {/* R1-01 (audit applis tour 1, v0.777) : la borne de l'appli POINTEUSE vit ici, hors de la mise en page des
+      {/* R1-01 (audit applis tour 1, v0.776) : la borne de l'appli POINTEUSE vit ici, hors de la mise en page des
           modules : elle voit aussi « Mettez à jour » et enregistre la copie hors ligne (démarrage sans réseau). */}
       {storeApp && <StoreAppUpdate />}
       {storeApp && <StoreAppFiles />}

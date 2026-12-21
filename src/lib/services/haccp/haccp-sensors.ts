@@ -322,7 +322,7 @@ async function ingestForSensor(
           kind: "temperature_hors_plage",
           ...alert,
         });
-        // AP2-11 (v0.777) : la tablette HACCP de la cuisine est prévenue aussi (pas seulement les téléphones des responsables).
+        // AP2-11 (v0.776) : la tablette HACCP de la cuisine est prévenue aussi (pas seulement les téléphones des responsables).
         await pushToHaccpTablets(tx, s.organizationId, s.establishmentId, { ...alert, href: "/haccp" });
       }
     }

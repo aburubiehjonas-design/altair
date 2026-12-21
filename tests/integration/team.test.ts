@@ -96,7 +96,8 @@ describe("Fiches salariés", () => {
         expect(c.hourlyRateGross).toBeNull();
         expect(c.monthlyGross).toBeNull();
       }
-      expect(JSON.stringify(r)).not.toContain("12.5");
+      // Le taux en valeur JSON (« "12.50" »), pas une heure de création qui contiendrait « 12.5 » (18:38:12.555Z).
+      expect(JSON.stringify(r)).not.toMatch(/"12\.50*"/);
     }
     for (const role of ["owner", "director", "rh", "manager", "accountant"] as const) {
       const r = (await getEmployee(as(role), id))!;

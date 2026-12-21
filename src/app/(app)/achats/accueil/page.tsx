@@ -30,6 +30,7 @@ import { ApprovalActions } from "@/components/purchasing/approval-actions";
 import { COST_CENTER_LABELS } from "@/lib/purchasing/cost-centers";
 import { formatEUR, Money } from "@/lib/finance";
 import { expressDoneThisWeek } from "@/lib/services/purchasing/express-count";
+import { catalogPricedCount } from "@/lib/services/steering/home-setup";
 
 export const metadata: Metadata = { title: "Achats et stocks" };
 const today = () =>
@@ -51,12 +52,14 @@ export default async function PurchasingHome({
   const scope = await loadScope(s.ctx, sp);
   const canStock = hasPermission(s.ctx, "stock.view");
   const central = isCentralPurchasing(s.user);
-  const [counts, rec, invs, refs, sups] = await Promise.all([
+  const [counts, rec, invs, refs, sups, priced] = await Promise.all([
     orderCounts(s.ctx, scope.establishmentIds),
     receptionsByDate(s.ctx, scope.establishmentIds),
     canStock ? listInventories(s.ctx, scope.establishmentIds) : Promise.resolve([]),
     supplierReferenceCounts(s.ctx),
     listSuppliers(s.ctx),
+    // Prix saisis sur la fiche produit (sans mercuriale) : l'étape « Leurs prix » est faite (audit nouveau membre, 21/12).
+    catalogPricedCount(s.ctx),
   ]);
   // Budgets par poste et commandes à valider (v0.401).
   const canApprove = hasPermission(s.ctx, "purchases.approve");
@@ -147,7 +150,7 @@ export default async function PurchasingHome({
             ],
           },
           {
-            done: refTotal > 0,
+            done: refTotal + priced > 0,
             title: "Leurs prix",
             links: sups.length
               ? [{ href: `/fournisseurs/${(noPrices ?? sups[0]!).id}/tarifs`, label: "Photo ou fichier" }]
@@ -156,7 +159,7 @@ export default async function PurchasingHome({
           {
             done: false,
             title: "1re commande",
-            links: refTotal > 0 ? [{ href: "/achats/catalogue", label: "Commander" }] : [],
+            links: refTotal + priced > 0 ? [{ href: "/achats/catalogue", label: "Commander" }] : [],
           },
         ]
       : null;
@@ -214,7 +217,7 @@ export default async function PurchasingHome({
           className="rounded-2xl border border-border bg-surface p-4"
           data-purchasing-start
         >
-          <h2 className="text-body font-semibold">Démarrer</h2>
+          <h2 className="text-lead font-semibold">Démarrer</h2>
           <ol className="mt-3 space-y-2">
             {start.map((st, i) => (
               <li
@@ -248,7 +251,7 @@ export default async function PurchasingHome({
       )}
       {now.length > 0 && (
         <section aria-label="À faire maintenant" className="space-y-2" data-home-now>
-          <h2 className="text-body font-semibold">À faire maintenant</h2>
+          <h2 className="text-lead font-semibold">À faire maintenant</h2>
           {now.map((t) => (
             <div
               key={t.key}
@@ -281,7 +284,7 @@ export default async function PurchasingHome({
       )}
       {toApprove.length > 0 && (
         <section aria-label="À valider" className="space-y-2" data-home-approvals>
-          <h2 className="text-body font-semibold">
+          <h2 className="text-lead font-semibold">
             À valider <span className="num text-muted">{toApprove.length}</span>
           </h2>
           {toApprove.map((a) => (

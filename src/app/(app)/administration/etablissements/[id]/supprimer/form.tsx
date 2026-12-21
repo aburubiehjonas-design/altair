@@ -43,7 +43,7 @@ export function DeleteEstablishmentForm({ id, name, archived }: { id: string; na
       <button
         type="submit"
         disabled={!ok || p}
-        className="inline-flex h-9 items-center justify-center rounded-btn bg-danger px-4 text-sm font-semibold text-white shadow-xs hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-50 disabled:shadow-none"
+        className="inline-flex h-10 items-center justify-center rounded-btn bg-danger px-4 text-sm font-semibold text-white shadow-xs hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-50 disabled:shadow-none"
       >
         {p ? "Suppression…" : "Supprimer définitivement l'établissement"}
       </button>

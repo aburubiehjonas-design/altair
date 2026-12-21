@@ -39,7 +39,7 @@ export default async function StatementsPage({
   const manage = hasPermission(s.ctx, "bank.manage");
   const t = await treasury(s.ctx, est.id, today, horizon, { includeSales: sales });
   const pill = (on: boolean) =>
-    `inline-flex h-11 items-center rounded-btn border px-3 text-sm lg:h-9 ${on ? "border-accent/40 bg-accent-soft font-semibold text-accent" : "border-border bg-surface font-medium text-muted hover:border-border-strong hover:bg-surface-2 hover:text-fg"}`;
+    `inline-flex h-11 items-center rounded-btn border px-3 text-sm lg:h-10 ${on ? "border-accent/40 bg-accent-soft font-semibold text-accent" : "border-border bg-surface font-medium text-muted hover:border-border-strong hover:bg-surface-2 hover:text-fg"}`;
   const link = (o: Record<string, string>) =>
     `/banque/releves?${new URLSearchParams({ e: est.id, h: String(horizon), ventes: sales ? "1" : "0", ...o })}`;
 
@@ -124,7 +124,7 @@ export default async function StatementsPage({
       </div>
 
       <Card className="mb-6">
-        <h2 className="mb-1 text-body font-semibold text-fg">
+        <h2 className="mb-1 text-lead font-semibold text-fg">
           Solde prévu sur {horizon === 365 ? "un an" : `${horizon} jours`}
         </h2>
         <p className="mb-3 text-xs text-muted">
@@ -136,7 +136,7 @@ export default async function StatementsPage({
 
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
         <Card className="min-w-0">
-          <h2 className="mb-2 text-body font-semibold text-fg">Comptes</h2>
+          <h2 className="mb-2 text-lead font-semibold text-fg">Comptes</h2>
           <ul className="divide-y divide-border">
             {t.accounts.map((a) => (
               <li key={a.account.id} className="flex flex-wrap items-center justify-between gap-2 py-2.5 text-sm">
@@ -149,7 +149,7 @@ export default async function StatementsPage({
                   </span>
                   {a.statementGap && (
                     <span className="block text-xs text-warning">
-                      <AlertTriangle className="mr-1 inline h-3 w-3" aria-hidden />
+                      <AlertTriangle className="mr-1 inline h-3.5 w-3.5" aria-hidden />
                       Écart de {eur(a.statementGap)} avec le solde du relevé
                     </span>
                   )}
@@ -161,7 +161,7 @@ export default async function StatementsPage({
         </Card>
 
         <Card className="min-w-0">
-          <h2 className="mb-2 text-body font-semibold text-fg">Ce mois-ci par catégorie</h2>
+          <h2 className="mb-2 text-lead font-semibold text-fg">Ce mois-ci par catégorie</h2>
           {breakdown.length ? (
             <ul className="divide-y divide-border text-sm">
               {breakdown.map((b) => (
@@ -184,7 +184,7 @@ export default async function StatementsPage({
         </Card>
 
         <Card className="min-w-0">
-          <h2 className="mb-2 text-body font-semibold text-fg">
+          <h2 className="mb-2 text-lead font-semibold text-fg">
             Factures fournisseurs à payer{" "}
             <span className="text-sm font-normal text-muted">
               ({t.invoices.length} · {eur(Money.of(t.totals.invoices).negate().toFixed())})
@@ -213,7 +213,7 @@ export default async function StatementsPage({
                       hidden={{ invoiceId: i.id, paidAt: today }}
                       submit="Payée"
                       className="space-y-1"
-                      buttonClass="h-9 rounded-btn border border-border bg-surface font-semibold shadow-xs hover:border-border-strong hover:bg-surface-2 px-3 text-xs"
+                      buttonClass="h-10 rounded-btn border border-border bg-surface font-semibold shadow-xs hover:border-border-strong hover:bg-surface-2 px-3 text-xs"
                     />
                   )}
                 </li>
@@ -225,7 +225,7 @@ export default async function StatementsPage({
         </Card>
 
         <Card className="min-w-0">
-          <h2 className="mb-2 text-body font-semibold text-fg">
+          <h2 className="mb-2 text-lead font-semibold text-fg">
             Flux prévus{" "}
             <span className="text-sm font-normal text-muted">
               ({eur(t.totals.planOut)} de sorties

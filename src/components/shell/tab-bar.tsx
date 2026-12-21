@@ -298,7 +298,7 @@ export function TabBar({
       : [];
   });
   const item =
-    // R3-01 (tour 3, v0.779) : libellés des onglets à taille fixe, comme les barres d'onglets d'iOS : avec un grand texte
+    // R3-01 (tour 3, v0.776) : libellés des onglets à taille fixe, comme les barres d'onglets d'iOS : avec un grand texte
     // réglé sur le téléphone, « Historique » était coupé (la page, elle, suit la taille du texte).
     "flex min-w-0 flex-1 flex-col items-center justify-center gap-0.5 text-tab font-semibold touch-manipulation";
   return (

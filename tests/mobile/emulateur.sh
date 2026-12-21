@@ -17,7 +17,7 @@ attendre() { # attendre <motif> <secondes> <nom> : relance l'application si le t
     fermer_anr
     au_premier_plan || { echo "… application pas au premier plan, relance"; lancer; sleep 3; }
     if ecran | tee "$OUT/$3.xml" | grep -qiE "$1"; then echo "✓ $3"; return 0; fi
-    # R1-03 (tour 1, v0.777) : sur main, ce test tourne pendant la mise en ligne du même commit ; altair.paris répond
+    # R1-03 (tour 1, v0.776) : sur main, ce test tourne pendant la mise en ligne du même commit ; altair.paris répond
     # « ALTAIR ne répond pas » une à deux minutes. On attend une fois 4 minutes de plus au lieu d'échouer.
     if [[ -z "${PROLONGE:-}" && "$1" != *"ne répond pas"* ]] && grep -q "ALTAIR ne répond pas" "$OUT/$3.xml"; then
       PROLONGE=1; fin=$((fin + 240)); echo "… site en cours de mise en ligne, attente prolongée de 4 min"

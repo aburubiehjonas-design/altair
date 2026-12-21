@@ -279,7 +279,7 @@ export function SuppliersView({
             const rows = shown.filter((s) => (s.family ?? NO_FAMILY) === fam);
             return (
               <section key={fam}>
-                <h2 className="mb-2 flex items-baseline justify-between text-sm font-semibold uppercase tracking-wider text-fg/80">
+                <h2 className="mb-2 flex items-baseline justify-between text-sm font-semibold uppercase tracking-wider text-muted">
                   <span>{fam}</span>
                   <span className="text-xs text-muted">{rows.length}</span>
                 </h2>

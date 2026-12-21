@@ -93,7 +93,7 @@ export default async function MyAbsences() {
           <Link href="/mon-planning/acompte" className={`${card} flex items-center gap-3 hover:border-border-strong`}>
             <span
               aria-hidden
-              className="grid h-9 w-9 shrink-0 place-items-center rounded-btn bg-accent-soft text-accent"
+              className="grid h-10 w-9 shrink-0 place-items-center rounded-btn bg-accent-soft text-accent"
             >
               <Wallet className="h-4 w-4" />
             </span>
@@ -116,7 +116,7 @@ export default async function MyAbsences() {
             buttonClass="inline-flex h-11 w-full items-center justify-center rounded-xl bg-accent px-4 text-sm font-semibold text-white shadow-accent hover:bg-accent-strong disabled:opacity-50"
           >
             <div className="grid grid-cols-2 gap-3">
-              {/* R2-03 (v0.777) : type et durée sur toute la largeur du téléphone (« Toute la journée » était coupé). */}
+              {/* R2-03 (v0.776) : type et durée sur toute la largeur du téléphone (« Toute la journée » était coupé). */}
               <div className="col-span-2 sm:col-span-1">
                 <Label htmlFor="ab-kind" required>
                   Type

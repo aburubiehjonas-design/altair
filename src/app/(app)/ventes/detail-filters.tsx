@@ -62,7 +62,7 @@ export function DetailFilterForm({
       aria-label="Filtres des ventes détaillées"
     >
       <div>
-        <label htmlFor="d-e" className="mb-1.5 block text-meta font-medium text-fg/90">
+        <label htmlFor="d-e" className="mb-1.5 block text-meta font-medium text-fg">
           Établissement
         </label>
         <select id="d-e" name="e" defaultValue={selection} className={sel}>
@@ -75,19 +75,19 @@ export function DetailFilterForm({
         </select>
       </div>
       <div>
-        <label htmlFor="d-from" className="mb-1.5 block text-meta font-medium text-fg/90">
+        <label htmlFor="d-from" className="mb-1.5 block text-meta font-medium text-fg">
           Du
         </label>
         <input id="d-from" type="date" name="from" defaultValue={period.from} required className={sel} />
       </div>
       <div>
-        <label htmlFor="d-to" className="mb-1.5 block text-meta font-medium text-fg/90">
+        <label htmlFor="d-to" className="mb-1.5 block text-meta font-medium text-fg">
           Au
         </label>
         <input id="d-to" type="date" name="to" defaultValue={period.to} required className={sel} />
       </div>
       <div>
-        <label htmlFor="d-service" className="mb-1.5 block text-meta font-medium text-fg/90">
+        <label htmlFor="d-service" className="mb-1.5 block text-meta font-medium text-fg">
           Service
         </label>
         <select id="d-service" name="service" defaultValue={filters.service ?? ""} className={sel}>
@@ -100,7 +100,7 @@ export function DetailFilterForm({
         </select>
       </div>
       <div>
-        <label htmlFor="d-jour" className="mb-1.5 block text-meta font-medium text-fg/90">
+        <label htmlFor="d-jour" className="mb-1.5 block text-meta font-medium text-fg">
           Jour
         </label>
         <select id="d-jour" name="jour" defaultValue={filters.weekday ? String(filters.weekday) : ""} className={sel}>
@@ -113,7 +113,7 @@ export function DetailFilterForm({
         </select>
       </div>
       <div>
-        <label htmlFor="d-canal" className="mb-1.5 block text-meta font-medium text-fg/90">
+        <label htmlFor="d-canal" className="mb-1.5 block text-meta font-medium text-fg">
           Canal
         </label>
         <select id="d-canal" name="canal" defaultValue={filters.channel ?? ""} className={sel}>
@@ -127,7 +127,7 @@ export function DetailFilterForm({
       </div>
       {options.servers.length > 0 && (
         <div>
-          <label htmlFor="d-serveur" className="mb-1.5 block text-meta font-medium text-fg/90">
+          <label htmlFor="d-serveur" className="mb-1.5 block text-meta font-medium text-fg">
             Serveur
           </label>
           <select id="d-serveur" name="serveur" defaultValue={filters.server ?? ""} className={sel}>
@@ -142,7 +142,7 @@ export function DetailFilterForm({
       )}
       {options.tables.length > 0 && (
         <div>
-          <label htmlFor="d-table" className="mb-1.5 block text-meta font-medium text-fg/90">
+          <label htmlFor="d-table" className="mb-1.5 block text-meta font-medium text-fg">
             Table
           </label>
           <select id="d-table" name="table" defaultValue={filters.table ?? ""} className={sel}>

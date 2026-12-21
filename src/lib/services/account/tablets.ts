@@ -462,7 +462,7 @@ export async function loadTabletSession(
   };
 }
 
-/** Compte technique de l'appareil appairé (créé au besoin) : porte ses jetons de notification (AP2-11, v0.777). */
+/** Compte technique de l'appareil appairé (créé au besoin) : porte ses jetons de notification (AP2-11, v0.776). */
 export async function tabletServiceUser(deviceId: string, dbx: DB = defaultDb): Promise<string | null> {
   if (!isUuid(deviceId)) return null;
   const [d] = await withoutTenant(() =>

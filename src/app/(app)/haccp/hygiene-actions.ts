@@ -28,7 +28,7 @@ export async function checkRecallsNowAction(_p: FormState, f: FormData): Promise
   return {
     status: "success",
     message: r.opened
-      ? `${r.opened} nouveau(x) rappel(s) concerne(nt) vos produits : voir ci-dessous.`
+      ? `${r.opened > 1 ? `${r.opened} nouveaux rappels concernent` : "Un nouveau rappel concerne"} vos produits : voir ci-dessous.`
       : `${pluriel(r.checked, "rappel récent comparé")} à vos produits : aucun nouveau produit concerné.`,
   };
 }

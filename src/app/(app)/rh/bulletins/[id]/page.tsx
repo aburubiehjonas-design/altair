@@ -208,7 +208,7 @@ export default async function PayslipBatchPage({ params }: { params: Promise<{ i
             hidden={{ batchId: b.id, establishmentId: b.establishmentId }}
             submit="Annuler le dépôt"
             confirm="Annuler ? Rien n'est distribué."
-            buttonClass="inline-flex h-9 items-center rounded-full border border-ko-line px-4 text-sm font-semibold text-ko"
+            buttonClass="inline-flex h-8 items-center rounded-full border border-ko-line px-4 text-sm font-semibold text-ko"
           />
         </div>
       )}

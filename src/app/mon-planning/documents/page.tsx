@@ -45,7 +45,7 @@ function FileRow({ f, label }: { f: File; label: string }) {
   return (
     <li className="flex items-center gap-3 py-3">
       <a href={`/fichiers/${f.id}`} target="_blank" rel="noopener" className="flex min-w-0 flex-1 items-center gap-3">
-        <span aria-hidden className="grid h-9 w-9 shrink-0 place-items-center rounded-btn bg-accent-soft text-accent">
+        <span aria-hidden className="grid h-10 w-9 shrink-0 place-items-center rounded-btn bg-accent-soft text-accent">
           <FileText className="h-4 w-4" />
         </span>
         <span className="min-w-0 flex-1">
@@ -167,7 +167,7 @@ export default async function MyDocuments() {
                 </span>
                 <Link
                   href={`/mon-planning/documents/signer/${x.id}`}
-                  className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-btn bg-accent px-3 text-meta font-semibold text-white shadow-accent hover:bg-accent-strong"
+                  className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-btn bg-accent px-3 text-meta font-semibold text-white shadow-accent hover:bg-accent-strong"
                 >
                   <PenLine className="h-4 w-4" aria-hidden />
                   Lire et signer
