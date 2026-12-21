@@ -11,8 +11,6 @@ import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { normalizePhone } from "@/lib/reservations/rules";
-import { waitlistOfferMail } from "@/lib/mail/messages";
-import { activeMailConfig, enqueueMail } from "@/lib/services/core/mail";
 import { availability, createReservation, ReservationError } from "@/lib/services/reservations/reservations";
 import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
@@ -149,60 +147,6 @@ export async function listWaitlist(ctx: AccessContext, establishmentId: string, 
   return out;
 }
 
-/** Prévenir à la main (e-mail) qu'une place est disponible à une heure donnée. */
-export async function offerPlace(
-  ctx: AccessContext,
-  id: string,
-  time: string,
-  now: Date = new Date(),
-  dbx: DB = defaultDb,
-) {
-  assertPermission(ctx, "reservations.manage");
-  const r = await loadEntry(ctx, id, dbx);
-  if (r.status !== "en_attente" && r.status !== "proposee")
-    throw new ReservationError("Cette inscription n'est plus en attente.");
-  if (!hhmm.safeParse(time).success) throw new ReservationError("Heure invalide (HH:MM).");
-  if (!r.email) throw new ReservationError("Pas d'e-mail pour ce client : appelez-le au numéro indiqué.");
-  return dbx.transaction(async (tx) => {
-    const cfg = await activeMailConfig(ctx.organizationId, tx);
-    if (!cfg) throw new ReservationError("L'envoi d'e-mails n'est pas activé (Équipe › E-mails et signature).");
-    const [e] = await tx
-      .select({ name: schema.establishments.name })
-      .from(schema.establishments)
-      .where(eq(schema.establishments.id, r.establishmentId));
-    await enqueueMail(
-      tx,
-      ctx.organizationId,
-      {
-        kind: "reservation_liste_attente",
-        to: r.email!,
-        ...waitlistOfferMail({
-          name: r.name,
-          restaurant: e?.name ?? "",
-          day: r.day,
-          time,
-          covers: r.covers,
-          phone: null,
-          sender: cfg.senderName,
-        }),
-      },
-      cfg,
-    );
-    await tx
-      .update(schema.reservationWaitlist)
-      .set({ status: "proposee", offeredAt: now, offeredTime: time })
-      .where(eq(schema.reservationWaitlist.id, id));
-    await writeAudit(tx, {
-      organizationId: ctx.organizationId,
-      userId: ctx.userId,
-      action: "waitlist.offer",
-      entityType: "reservation_waitlist",
-      entityId: id,
-      after: { auto: false, time },
-    });
-  });
-}
-
 /** Transforme l'inscription en réservation (contrôle des places de l'agenda, confirmation par e-mail si possible). */
 export async function convertWaitlist(
   ctx: AccessContext,
@@ -305,18 +249,4 @@ export async function setWaitlistAutoOffer(
       after: { waitlistAutoOffer: on },
     });
   });
-}
-
-export async function getWaitlistAutoOffer(ctx: AccessContext, establishmentId: string, dbx: DB = defaultDb) {
-  assertPermission(ctx, "reservations.view");
-  const [r] = await dbx
-    .select({ on: schema.reservationSettings.waitlistAutoOffer })
-    .from(schema.reservationSettings)
-    .where(
-      and(
-        eq(schema.reservationSettings.establishmentId, establishmentId),
-        eq(schema.reservationSettings.organizationId, ctx.organizationId),
-      ),
-    );
-  return r?.on ?? true;
 }

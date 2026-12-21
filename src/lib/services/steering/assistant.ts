@@ -802,20 +802,6 @@ export async function deleteConversation(ctx: AccessContext, id: string, dbx: DB
   });
 }
 
-const TOOL_LABEL: Record<string, string> = {
-  rapport_de_gestion: "Rapport de gestion",
-  alertes: "Alertes",
-  reservations_du_jour: "Réservations du jour",
-  devis: "Devis",
-  stocks: "Stocks",
-  planning_semaine: "Planning de la semaine",
-  achats: "Achats et commandes",
-  recommandations: "Recommandations",
-  budget_du_mois: "Budget du mois",
-  carte: "Rentabilité de la carte",
-};
-export const toolLabel = (n: string) => TOOL_LABEL[n] ?? n;
-
 /** Pose une question ; crée la conversation si besoin. Renvoie l'identifiant de la conversation. */
 export async function ask(
   ctx: AccessContext,

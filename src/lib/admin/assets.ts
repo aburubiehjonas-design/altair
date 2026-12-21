@@ -18,9 +18,7 @@ export const ASSET_CATEGORIES = [
   { code: "autre", label: "Autre", lifeMonths: 60 },
 ] as const;
 export type AssetCategory = (typeof ASSET_CATEGORIES)[number]["code"];
-export const assetCategoryLabel = (c: string) => ASSET_CATEGORIES.find((x) => x.code === c)?.label ?? c;
 export const defaultLifeMonths = (c: string) => ASSET_CATEGORIES.find((x) => x.code === c)?.lifeMonths ?? 60;
-export const LIFE_SOURCE = "Durées d'usage courantes proposées par ALTAIR, à faire valider par l'expert-comptable.";
 
 export const FINANCINGS = [
   { code: "achat", label: "Achat" },
@@ -28,15 +26,12 @@ export const FINANCINGS = [
   { code: "location_financiere", label: "Location financière" },
 ] as const;
 export type Financing = (typeof FINANCINGS)[number]["code"];
-export const financingLabel = (c: string) => FINANCINGS.find((x) => x.code === c)?.label ?? c;
 
 /**
  * Seuil au-dessous duquel un petit équipement peut en principe passer en charges : 500 € HT (BOI-BIC-CHG-20-30-10,
  * tolérance administrative). Sert à proposer les factures d'achat à immobiliser ; à valider par l'expert-comptable.
  */
 export const ASSET_THRESHOLD_HT = "500";
-export const ASSET_THRESHOLD_SOURCE =
-  "Tolérance administrative de 500 € HT pour le petit matériel (BOI-BIC-CHG-20-30-10), à valider par l'expert-comptable.";
 
 const ymd = (iso: string) => [Number(iso.slice(0, 4)), Number(iso.slice(5, 7)), Number(iso.slice(8, 10))] as const;
 

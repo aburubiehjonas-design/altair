@@ -41,7 +41,6 @@ export default async function ImportMercurialePage({
             suppliers={suppliers}
             today={todayParis()}
             thresholdPct={await priceListThreshold(s.ctx)}
-            alertsLink={!s.tablet}
           />
         ) : (
           <EmptyState title="Aucun fournisseur">

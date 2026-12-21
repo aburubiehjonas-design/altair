@@ -46,7 +46,9 @@ export async function linkLabelAction(f: FormData) {
         est,
         choice === "ignore"
           ? "Libellé ignoré pour les prochaines factures."
-          : `Relié : ${pluriel(r.linked, "ligne")} de facture donnent maintenant un prix.`,
+          : r.linked
+            ? `Relié : ${pluriel(r.linked, "ligne")} de facture ${r.linked > 1 ? "donnent" : "donne"} maintenant un prix.`
+            : "Relié. Aucune ligne de facture ne donne encore de prix pour cet article.",
         "ok",
       );
     } catch (e) {

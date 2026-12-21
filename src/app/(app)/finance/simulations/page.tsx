@@ -283,11 +283,7 @@ export default async function SimulationsPage({
         </form>
         <Figures figures={goal.value.figures} />
         <p className="mt-3 text-sm text-muted">
-          Pour passer à l&apos;action :{" "}
-          <Link className="text-accent hover:underline" href="/intelligence/recommandations">
-            recommandations
-          </Link>{" "}
-          (achats, carte, prix) et{" "}
+          Pour passer à l&apos;action : le{" "}
           <Link className="text-accent hover:underline" href="/finance/previsions">
             simulateur « et si »
           </Link>{" "}

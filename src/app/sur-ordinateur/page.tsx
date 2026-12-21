@@ -32,7 +32,6 @@ const NAMES: [string, string][] = [
   ["/marketing", "Les campagnes e-mail"],
   ["/clients", "Le fichier clients"],
   ["/whatsapp", "WhatsApp"],
-  ["/studio", "Le Studio"],
   ["/referencement", "Le référencement"],
   ["/reputation/partout", "La présence sur les sites d'avis"],
   ["/reputation/google", "La connexion Google"],

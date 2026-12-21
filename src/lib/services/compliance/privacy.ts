@@ -1535,26 +1535,3 @@ export async function privacyTemplate(
   if (!t) throw new PrivacyError("Modèle introuvable.", { code: "introuvable" });
   return { slug: t.slug, label: t.label, text: t.build(await facts(ctx, dbx)) };
 }
-
-/** Personnes proposées dans le formulaire du registre (salariés des établissements accessibles, clients non anonymisés). */
-export async function privacySubjects(ctx: AccessContext, dbx: DB = defaultDb) {
-  assertPermission(ctx, "privacy.manage");
-  const ids = await resolveEstablishmentScope(ctx, "all", dbx);
-  const E = schema.employees;
-  const employees = ids.length
-    ? await dbx
-        .select({ id: E.id, firstName: E.firstName, lastName: E.lastName, archivedAt: E.archivedAt })
-        .from(E)
-        .where(and(eq(E.organizationId, ctx.organizationId), inArray(E.establishmentId, ids)))
-        .orderBy(asc(E.lastName), asc(E.firstName))
-        .limit(1000)
-    : [];
-  const Cu = schema.customers;
-  const customers = await dbx
-    .select({ id: Cu.id, firstName: Cu.firstName, lastName: Cu.lastName })
-    .from(Cu)
-    .where(and(eq(Cu.organizationId, ctx.organizationId), isNull(Cu.anonymizedAt)))
-    .orderBy(asc(Cu.lastName))
-    .limit(1000);
-  return { employees, customers };
-}

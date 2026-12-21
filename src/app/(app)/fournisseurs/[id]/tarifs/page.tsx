@@ -55,7 +55,6 @@ export default async function SupplierPricesPage({ params }: { params: Promise<{
             supplierId={id}
             today={today}
             thresholdPct={threshold}
-            alertsLink={!s.tablet}
             baseSupplierId={base}
             accounts={acc.accounts}
             usedBy={acc.usedBy}

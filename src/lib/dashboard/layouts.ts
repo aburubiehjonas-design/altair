@@ -84,8 +84,6 @@ export const DASHBOARD_PRESETS = [
 ] as const satisfies readonly { code: string; label: string; hint: string; blocks: readonly BlockKey[] }[];
 export type PresetCode = (typeof DASHBOARD_PRESETS)[number]["code"] | "perso";
 export const isPreset = (v: unknown): v is Exclude<PresetCode, "perso"> => DASHBOARD_PRESETS.some((p) => p.code === v);
-export const presetLabel = (c: string) =>
-  c === "perso" ? "Personnalisé" : (DASHBOARD_PRESETS.find((p) => p.code === c)?.label ?? c);
 
 /** Fonction proposée selon le rôle : appliquée par défaut tant que la personne n'a rien choisi (UX-003). */
 export function suggestedPreset(role: Role): Exclude<PresetCode, "perso"> {

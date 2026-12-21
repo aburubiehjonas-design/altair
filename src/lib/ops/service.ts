@@ -132,7 +132,6 @@ export const CASH_WITHDRAWAL_KINDS = [
   { code: "autre", label: "Autre sortie" },
 ] as const;
 export type CashWithdrawalKind = (typeof CASH_WITHDRAWAL_KINDS)[number]["code"];
-export const withdrawalKindLabel = (code: string) => CASH_WITHDRAWAL_KINDS.find((k) => k.code === code)?.label ?? code;
 
 /**
  * Écart de caisse (pas de fond de caisse : la caisse part de zéro chaque jour) :
@@ -232,7 +231,3 @@ export const INCIDENT_SEVERITIES = [
 ] as const;
 export type IncidentSeverity = (typeof INCIDENT_SEVERITIES)[number]["code"];
 export const incidentSeverityLabel = (c: string) => INCIDENT_SEVERITIES.find((x) => x.code === c)?.label ?? c;
-
-/** Rappel affiché pour un accident : ce registre ne remplace aucune déclaration officielle (aucun délai inventé). */
-export const ACCIDENT_NOTICE =
-  "Ce registre interne ne remplace pas la déclaration officielle d'un accident du travail : la démarche et ses délais sont à vérifier avec votre expert-comptable ou sur les sites officiels.";
