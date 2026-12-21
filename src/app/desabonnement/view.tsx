@@ -1,4 +1,5 @@
 "use client";
+import { PublicLinkInvalid } from "@/components/brand/public-link";
 import { useEffect, useState, useTransition } from "react";
 import { useUrlToken } from "@/lib/react/use-url-token";
 import { Alert, Button } from "@/components/ui/primitives";
@@ -26,13 +27,10 @@ export function UnsubscribeView() {
     );
   if (!info || !token)
     return (
-      <p
-        role="alert"
-        className="rounded-[var(--radius-card)] border border-border bg-surface p-6 text-sm text-muted shadow-xs"
-      >
+      <PublicLinkInvalid>
         Ce lien de désabonnement n&apos;est pas valable. Répondez simplement à l&apos;e-mail reçu pour demander à ne
         plus en recevoir.
-      </p>
+      </PublicLinkInvalid>
     );
   if (done || info.done)
     return (

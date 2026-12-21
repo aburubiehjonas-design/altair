@@ -71,8 +71,16 @@ function ModuleRolesField({
         <p className="mb-2 text-xs text-muted">
           La personne ne voit que ses modules. « Aucun » : le module n&apos;apparaît pas pour elle.
         </p>
+        {role !== null && (
+          // Audit total v0.700 AX-06 (v0.702) : avec un rôle complet, les cartes « Aucun » allumées faisaient croire à
+          // un accès nul ; on dit ce qui compte vraiment.
+          <p className="mb-2 rounded-lg border border-accent/30 bg-accent/5 p-2 text-xs text-fg" data-full-role-note>
+            Rôle complet actuel : <strong>{ROLE_LABEL[role]}</strong>. Il donne déjà ses accès sur tous les modules ;
+            les choix par module ci-dessous ne comptent que si vous retirez le rôle complet.
+          </p>
+        )}
         {/* Audit Réglages RG-03 (16/12/2026) : une carte par module et 3 gros choix, lisibles sur téléphone (avant : tableau plus large que l'écran). */}
-        <div className="grid gap-2 lg:grid-cols-2">
+        <div className={`grid gap-2 lg:grid-cols-2 ${role !== null ? "opacity-60" : ""}`}>
           {defs.map((d) => (
             <div
               key={d.code}

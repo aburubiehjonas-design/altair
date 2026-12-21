@@ -1,3 +1,4 @@
+import { PublicLinkBrand } from "@/components/brand/public-link";
 import type { Metadata } from "next";
 import { InspectionShareView } from "./view";
 
@@ -16,6 +17,7 @@ export default function InspectionSharePage() {
         className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_top,var(--accent-soft),transparent_60%)]"
       />
       <div className="relative mx-auto w-full max-w-2xl">
+        <PublicLinkBrand />
         <InspectionShareView />
       </div>
     </main>

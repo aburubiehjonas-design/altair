@@ -301,7 +301,9 @@ export default async function TeamPage({
                       <td className="px-3 py-3.5 [overflow-wrap:anywhere]">
                         {e.email ? (
                           <a href={`mailto:${e.email}`} className="hover:text-accent">
-                            {e.email}
+                            {/* Audit total v0.700 AX-22 (v0.702) : coupure après l'arobase plutôt qu'en plein mot. */}
+                            {e.email.split("@")[0]}
+                            <wbr />@{e.email.split("@").slice(1).join("@")}
                           </a>
                         ) : (
                           <span className="text-muted">Non renseigné</span>

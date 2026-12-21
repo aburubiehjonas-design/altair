@@ -33,7 +33,7 @@ export const ROLE_LABEL: Record<Role, string> = {
   chef: "Chef de cuisine",
   staff: "Salarié",
   cuisine: "Compte cuisine partagé",
-  viewer: "Lecture seule",
+  viewer: "Lecture seule (sans équipe ni planning)",
   module: "Rôles par module",
 };
 

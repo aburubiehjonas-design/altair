@@ -2,6 +2,7 @@ import Link from "next/link";
 import type { Metadata } from "next";
 import { requirePage } from "@/lib/auth/session";
 import {
+  isModuleStarted,
   visibleModules,
   MODULE_STATUSES,
   MODULE_STATUS_HELP,
@@ -32,6 +33,28 @@ export default async function ModulesPage() {
   const counts = MODULE_STATUSES.map((s) => ({ s, n: list.filter((m) => m.status === s).length })).filter(
     (c) => c.n > 0,
   );
+  // Audit total v0.700 AX-02 (v0.702) : les statuts de développement (« Développée », « Testée », phases, §) sont
+  // internes ; un restaurant voit seulement ses modules, ouverts ou pas encore disponibles. L'admin ALTAIR garde tout.
+  if (!s0.user.platformAdmin)
+    return (
+      <>
+        <PageHeader title="Mes modules" meta="Les modules de votre abonnement. Touchez un module pour l'ouvrir." />
+        <Card>
+          <ul className="divide-y divide-border" data-modules-client>
+            {list.map((m) => (
+              <li key={m.slug} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 py-3">
+                <Link href={m.href} className="font-medium text-fg hover:text-accent">
+                  {m.label}
+                </Link>
+                <Badge tone={isModuleStarted(m) ? "success" : "neutral"}>
+                  {isModuleStarted(m) ? "Ouvert" : "Pas encore disponible"}
+                </Badge>
+              </li>
+            ))}
+          </ul>
+        </Card>
+      </>
+    );
   return (
     <>
       <PageHeader

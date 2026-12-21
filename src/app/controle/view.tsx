@@ -1,4 +1,5 @@
 "use client";
+import { PublicLinkInvalid } from "@/components/brand/public-link";
 import { useEffect, useState } from "react";
 import { useUrlToken } from "@/lib/react/use-url-token";
 import { shareInfoAction, type ShareInfo } from "./actions";
@@ -29,12 +30,7 @@ export function InspectionShareView() {
         Chargement du dossier…
       </p>
     );
-  if (!info || !token)
-    return (
-      <p role="alert" className="rounded-2xl border border-border bg-surface p-6 text-sm text-muted shadow-xs">
-        Ce lien n&apos;est plus valable. Demandez un nouveau lien à l&apos;établissement.
-      </p>
-    );
+  if (!info || !token) return <PublicLinkInvalid>Demandez un nouveau lien à l&apos;établissement.</PublicLinkInvalid>;
   if (info.kind === "haccp") return <HaccpShareView info={info} token={token} />;
   if (info.kind === "rh") return <RhShareView info={info} token={token} />;
   return (

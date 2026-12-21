@@ -104,6 +104,8 @@ export default async function SeoPage({
   const origin = publicOrigin(h);
   const g = await getSeo(s.ctx, est.id, todayParis(), origin);
   const manage = hasPermission(s.ctx, "marketing.manage");
+  // Audit total v0.700 AX-08 (v0.702) : la fiche établissement (Administration) est refusée au gérant et à la lecture.
+  const canStructure = hasPermission(s.ctx, "structure.manage");
   const p = g.profile,
     i = g.input;
   // Fiche Google reliée (v0.304) : valeurs lues chez Google en direct, l'enregistrement les modifie chez Google.
@@ -174,7 +176,7 @@ export default async function SeoPage({
                   <CircleAlert className="mt-0.5 h-4 w-4 shrink-0 text-warning" aria-hidden />
                   <span>
                     <b>{c.label}</b> · {c.advice}
-                    {c.href && (
+                    {c.href && (canStructure || !c.href.startsWith("/administration")) && (
                       <>
                         {" "}
                         <Link href={c.href} className="text-accent hover:underline">
