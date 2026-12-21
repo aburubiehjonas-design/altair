@@ -1,13 +1,22 @@
 // Générateur de charge LOCAL (jamais vers la production). Usage : node load.mjs <durée_s> <facteur_rythme> <copies>
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { execSync } from "node:child_process";
 const [DUR = 120, SPEED = 1, COPIES = 1] = process.argv.slice(2).map(Number);
 const PORTS = (process.env.PORTS ?? "3000").split(",");
 let rr = 0;
 const R = JSON.parse(readFileSync(new URL("./restaurants.json", import.meta.url)));
 const A = JSON.parse(readFileSync(new URL("./actions.json", import.meta.url)));
-const PHOTO = readFileSync("/tmp/kiosk.jpg").toString("base64"),
-  SIGN = readFileSync("/tmp/sign.png").toString("base64");
+// Photo de pointage et signature : /tmp/kiosk.jpg et /tmp/sign.png s'ils existent (poids réaliste), sinon de petites
+// images valides intégrées (le test ne s'arrête plus faute de fichier).
+const fileOr = (path, fallback) => (existsSync(path) ? readFileSync(path).toString("base64") : fallback);
+const PHOTO = fileOr(
+    "/tmp/kiosk.jpg",
+    "/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAoHBwgHBgoICAgLCgoLDhgQDg0NDh0VFhEYIx8lJCIfIiEmKzcvJik0KSEiMEExNDk7Pj4+JS5ESUM8SDc9Pjv/2wBDAQoLCw4NDhwQEBw7KCIoOzs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozv/wAARCAAIAAgDASIAAhEBAxEB/8QAHwAAAQUBAQEBAQEAAAAAAAAAAAECAwQFBgcICQoL/8QAtRAAAgEDAwIEAwUFBAQAAAF9AQIDAAQRBRIhMUEGE1FhByJxFDKBkaEII0KxwRVS0fAkM2JyggkKFhcYGRolJicoKSo0NTY3ODk6Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uHi4+Tl5ufo6erx8vP09fb3+Pn6/8QAHwEAAwEBAQEBAQEBAQAAAAAAAAECAwQFBgcICQoL/8QAtREAAgECBAQDBAcFBAQAAQJ3AAECAxEEBSExBhJBUQdhcRMiMoEIFEKRobHBCSMzUvAVYnLRChYkNOEl8RcYGRomJygpKjU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6goOEhYaHiImKkpOUlZaXmJmaoqOkpaanqKmqsrO0tba3uLm6wsPExcbHyMnK0tPU1dbX2Nna4uPk5ebn6Onq8vP09fb3+Pn6/9oADAMBAAIRAxEAPwDrKKKK4TqP/9k=",
+  ),
+  SIGN = fileOr(
+    "/tmp/sign.png",
+    "iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAYAAADED76LAAAAFUlEQVR4nGNkYGD4z4AHMOGTHD4KAAxTAQ8VzYiVAAAAAElFTkSuQmCC",
+  );
 const stats = new Map();
 const errs = new Map();
 const rec = (k, ms, ok, why) => {

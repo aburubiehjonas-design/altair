@@ -7,7 +7,7 @@ import type { AccessContext } from "@/lib/auth/permissions";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { createEmployee } from "@/lib/services/team/team";
 import { createShift } from "@/lib/services/team/planning";
-import { setPin, punch } from "@/lib/services/team/clock";
+import { punch } from "@/lib/services/team/clock";
 import { saveEquipment, recordTemperatures } from "@/lib/services/haccp/haccp";
 import { createCleaningPreset, cleaningDueOn, recordCleaning } from "@/lib/services/haccp/haccp-routines";
 import { recordTrace } from "@/lib/services/haccp/haccp-trace";
@@ -99,7 +99,6 @@ async function restaurant(i: number) {
       },
     } as never);
     emps.push(e.id);
-    await setPin(ctx, e.id, String(1000 + k));
   }
   // Planning : 6 semaines (4 passées, en cours, suivante), 5 jours, coupure midi/soir
   const mon = mondayOf(today);
@@ -157,7 +156,7 @@ async function restaurant(i: number) {
         Array.from({ length: 25 }, (_, p) => ({
           organizationId: org!.id,
           name: `Produit ${s}-${p} R${i}`,
-          unit: "kg",
+          unit: "kg" as const,
           category: "food",
         })),
       )

@@ -26,6 +26,15 @@ services:
       - jit=off
       - -c
       - idle_in_transaction_session_timeout=120s
+      # Audit base du 21/12 : temps de chaque requête (texte sans valeurs, constantes remplacées par $1) et temps de lecture
+      # du disque, lus par Admin ALTAIR › Base de données › Santé. Coût mesuré négligeable (~1 %). Modifier ces lignes redémarre
+      # le conteneur de la base au déploiement suivant (quelques secondes, avant la sauvegarde et les migrations).
+      - -c
+      - shared_preload_libraries=pg_stat_statements
+      - -c
+      - pg_stat_statements.max=2000
+      - -c
+      - track_io_timing=on
       - -c
       - log_min_duration_statement=${ALTAIR_PG_SLOW_MS:-2000}
       # Jamais de valeur de paramètre (nom de client, montant…) dans le journal des requêtes lentes ou en erreur.
@@ -150,6 +159,13 @@ services:
     security_opt: ["no-new-privileges:true"]
     # Audit cyber du 20/12/2026 (CX-04) : aucun privilège du noyau (l'application tourne sous « node », port 3000).
     cap_drop: [ALL]
+    # Audit serveur du 21/12 : journal du conteneur borné comme celui de la base (5 × 10 Mo) ; sans cela Docker le garde
+    # sans limite sur le disque partagé du VPS.
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"
 
   # Tâches planifiées seules (audit d'architecture ARC-25, v0.623) : même image et mêmes variables que l'application, une
   # seule copie du serveur, aucun port publié (personne ne s'y connecte), mémoire et processeur bornés. Démarré seulement
@@ -193,6 +209,11 @@ services:
       - caddy_config:/config
     depends_on: [app]
     networks: [internal]
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
 
 volumes:
   pgdata:

@@ -18,6 +18,16 @@ async function main() {
     await ensureAppRole(pool, appUser, appPassword);
     console.log(`Rôle applicatif ${appUser} à jour (lecture et écriture des lignes seulement)`);
   }
+  // Mesure des requêtes (audit base du 21/12) : l'extension n'est créée que si le serveur la charge
+  // (shared_preload_libraries de docker-compose.prod.yml) ; sinon rien ne change. Lue par Admin › Base de données › Santé.
+  try {
+    const { rows } = await pool.query<{ on: boolean }>(
+      "SELECT 'pg_stat_statements' = ANY(string_to_array(replace(current_setting('shared_preload_libraries'), ' ', ''), ',')) AS on",
+    );
+    if (rows[0]?.on) await pool.query("CREATE EXTENSION IF NOT EXISTS pg_stat_statements");
+  } catch (e) {
+    console.warn(`Mesure des requêtes non activée : ${e instanceof Error ? e.message : String(e)}`);
+  }
   await pool.end();
   console.log(`Migrations appliquées sur ${new URL(target).pathname.slice(1)}`);
 }
