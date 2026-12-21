@@ -12,7 +12,7 @@ import {
 import { hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import { PACKS, PACK_CODES, type PackCode } from "@/lib/modules/packs";
 import { isCentralPurchasingPath } from "@/lib/purchasing/central";
-import { RecentPagesStrip } from "@/components/shell/quick-search";
+import { RecentPagesStrip } from "@/components/shell/recent-pages";
 import { Alert, Card, CardTitle, buttonClass } from "@/components/ui/primitives";
 import {
   LEVELS,
@@ -28,6 +28,7 @@ import type { HomeTodo } from "@/lib/services/steering/home-todo";
 import { ActionForm } from "@/components/ui/action-form";
 import { saveModulePacksAction } from "./actions";
 
+const NAV_ORDER: readonly PackCode[] = ["haccp", "rh", "achats", "finance", "marketing"];
 const PACK_ICON: Record<PackCode, LucideIcon> = {
   haccp: ShieldCheck,
   rh: CalendarRange,
@@ -83,7 +84,10 @@ export function PacksHome({
   /** Briefing du service (audit UX, F1) : équipe et livraisons du jour, en tête. */
   briefing?: React.ReactNode;
 }) {
-  const mine = PACKS.filter((p) => packs.includes(p.code));
+  // Audit design D-01 (v0.718) : même ordre que les onglets du haut et le menu (HACCP, RH, Achats, Finance, Marketing).
+  const mine = PACKS.filter((p) => packs.includes(p.code)).sort(
+    (a, b) => NAV_ORDER.indexOf(a.code) - NAV_ORDER.indexOf(b.code),
+  );
   const canManage = hasPermission(ctx, "structure.manage");
   const { shown, hidden } = fitInTime(todo.tasks, time);
   const minutes = totalMinutes(shown);

@@ -27,7 +27,9 @@ export function ModuleHeader({
         <Link
           href={back}
           aria-label="Retour"
-          className="-ml-1 grid h-10 w-10 shrink-0 place-items-center rounded-full text-fg hover:bg-surface-2 touch-manipulation"
+          // Audit design D-15 (v0.718) : sur ordinateur, le menu de gauche montre déjà où l'on est ; la flèche vers l'accueil
+          // Achats n'y est plus répétée. Une flèche vers une page précise (fiche, inventaire…) reste partout.
+          className={`${back === "/achats/accueil" ? "lg:hidden " : ""}-ml-1 grid h-10 w-10 shrink-0 place-items-center rounded-full text-fg hover:bg-surface-2 touch-manipulation`}
         >
           <ArrowLeft className="h-6 w-6" aria-hidden />
         </Link>

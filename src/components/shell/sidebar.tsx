@@ -63,6 +63,7 @@ import { AltairWordmark } from "@/components/brand/logo";
 import { activeEntry, categoryOfPath, type CategoryTone, type NavCategory } from "@/lib/shell/categories";
 import { NavCollapse } from "./nav-collapse";
 import { SubPagesList, useSubPageLevels } from "./sub-pages";
+import { SidebarRecentPages } from "./recent-pages";
 import { pluriel } from "@/lib/format/pluriel";
 
 export const NAV_ICONS: Record<string, LucideIcon> = {
@@ -190,22 +191,28 @@ export function Sidebar({
           <span className="nav-label flex-1 truncate">Accueil</span>
         </Link>
         {neutral && categories.length > 1 && (
-          <div className="nav-group mb-4 hidden lg:block" data-nav-modules>
-            <p className="nav-group-title px-2 pb-1.5 pt-1 text-xs font-semibold uppercase tracking-[0.14em] text-muted">
-              Mes modules
-            </p>
-            <ul className="space-y-0.5">
-              {categories.map((c) => (
-                <li key={c.code} style={toneStyle(c.code)}>
-                  <Link href={c.href} title={c.label} className={navRow(false)}>
-                    <span className={iconTile}>
-                      <NavIcon name={c.icon} />
-                    </span>
-                    <span className="nav-label flex-1 truncate">{c.label}</span>
-                  </Link>
-                </li>
-              ))}
-            </ul>
+          <div className="hidden lg:block">
+            <SidebarRecentPages
+              fallback={
+                <div className="nav-group mb-4" data-nav-modules>
+                  <p className="nav-group-title px-2 pb-1.5 pt-1 text-xs font-semibold uppercase tracking-[0.14em] text-muted">
+                    Mes modules
+                  </p>
+                  <ul className="space-y-0.5">
+                    {categories.map((c) => (
+                      <li key={c.code} style={toneStyle(c.code)}>
+                        <Link href={c.href} title={c.label} className={navRow(false)}>
+                          <span className={iconTile}>
+                            <NavIcon name={c.icon} />
+                          </span>
+                          <span className="nav-label flex-1 truncate">{c.label}</span>
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              }
+            />
           </div>
         )}
         {categories.map((c) => (
@@ -245,7 +252,10 @@ export function Sidebar({
                       <span className={iconTile}>
                         <NavIcon name={e.icon} />
                       </span>
-                      <span className={`nav-label flex-1 truncate ${e.phase ? "text-muted" : ""}`}>{e.label}</span>
+                      {/* Audit design D-23 (v0.718) : libellé sur deux lignes au lieu d'être coupé (« Fournisseurs et p… »). */}
+                      <span className={`nav-label line-clamp-2 flex-1 leading-snug ${e.phase ? "text-muted" : ""}`}>
+                        {e.label}
+                      </span>
                       {e.phase && (
                         <span className="nav-extra text-xs font-medium text-muted" title={`Prévu en phase ${e.phase}`}>
                           P{e.phase}
