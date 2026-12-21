@@ -103,7 +103,7 @@ export function SiteHeader({
         className={`pointer-events-none absolute inset-0 border-b transition-[background-color,box-shadow,border-color,opacity] duration-300 ${solid ? "border-white/10 bg-night/85 shadow-[0_10px_40px_-20px_rgb(0_0_0/0.7)] backdrop-blur-xl" : "border-transparent"}`}
       />
       <div className="st-wrap relative flex h-16 items-center gap-4">
-        <Link href={SITE_HOME} aria-label="ALTAIR, accueil du site" className="shrink-0">
+        <Link href={SITE_HOME} aria-label="ALTAIR, accueil du site" className="flex min-h-11 shrink-0 items-center">
           <AltairWordmark />
         </Link>
         {/* La barre reste mesurable quand elle est trop large : masquée (`invisible`), jamais retirée. */}
@@ -163,7 +163,7 @@ export function SiteHeader({
             aria-label={drawer ? "Fermer le menu" : "Ouvrir le menu"}
             aria-expanded={drawer}
             onClick={() => setDrawer(!drawer)}
-            className={`grid h-10 w-10 place-items-center rounded-full text-white hover:bg-white/10 ${cramped ? "" : "xl:hidden"}`}
+            className={`grid h-11 w-11 place-items-center rounded-full text-white hover:bg-white/10 ${cramped ? "" : "xl:hidden"}`}
           >
             {drawer ? <X className="h-5 w-5" aria-hidden /> : <Menu className="h-5 w-5" aria-hidden />}
           </button>

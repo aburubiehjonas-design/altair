@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { shotOg } from "@/lib/site/shots";
+import { sitePageMeta } from "@/lib/site/social";
 import { SiteLink as Link } from "@/components/site/link";
 import { notFound } from "next/navigation";
 import { ArrowRight, Check, X } from "lucide-react";
@@ -18,16 +19,12 @@ type Props = { params: Promise<{ slug: string }> };
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const m = moduleBySlug((await params).slug);
   if (!m) return {};
-  return {
+  return sitePageMeta({
     title: m.seoTitle,
     description: m.seoDescription,
-    alternates: { canonical: `/decouvrir/modules/${m.slug}` },
-    openGraph: {
-      title: `${m.name} · ALTAIR`,
-      description: m.seoDescription,
-      images: [shotOg(m.shots.desktop.src, m.shots.desktop.alt)],
-    },
-  };
+    path: `/decouvrir/modules/${m.slug}`,
+    image: shotOg(m.shots.desktop.src, m.shots.desktop.alt),
+  });
 }
 
 /** Page produit d'un module en service : présentation, captures réelles, fonctions, cas concrets. */

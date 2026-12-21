@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { sitePageMeta } from "@/lib/site/social";
 import { SiteLink as Link } from "@/components/site/link";
 import { ArrowRight, HeartHandshake, MonitorSmartphone, PlayCircle, RefreshCw, ShieldCheck } from "lucide-react";
 import { StoreAppsPanel, StoreBadges } from "@/components/site/stores";
@@ -11,12 +12,13 @@ import { ControlCenter, EcosystemOrbit, FaqList } from "@/components/site/scenes
 import { COMING_SOON, FAQ, MODULES, SECURITY } from "@/lib/site/catalog";
 import { siteSignupOpen } from "@/lib/site/signup";
 
-export const metadata: Metadata = {
-  title: { absolute: "ALTAIR, logiciel de restaurant tout-en-un : HACCP, planning" },
+export const metadata: Metadata = sitePageMeta({
+  title: "ALTAIR, logiciel de restaurant tout-en-un : HACCP, planning",
   description:
     "Logiciel de restaurant : HACCP, planning, pointeuse, commandes, stocks, fiches techniques, avis Google et finances, sur ordinateur, tablette et téléphone.",
-  alternates: { canonical: "/" },
-};
+  path: "/",
+  absolute: true,
+});
 
 /** Accueil du site public (affiché sur « / » pour un visiteur sans session, cf. src/proxy.ts). */
 export default async function SiteHome() {
