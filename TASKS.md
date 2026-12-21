@@ -2,6 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
+- [x] Audit HACCP + pages communes 100/100, tour 4 (v0.773) : nuisibles (2 487 → 1 964 px), personnel, sondes repliés au téléphone.
 - [x] Audit HACCP + pages communes 100/100, tour 3 (v0.772) : plan de nettoyage (3 798 → 2 639 px) et sondes repliés au téléphone.
 - [x] Audit HACCP + pages communes 100/100, tour 2 (v0.766) : recherche (onglets RH, écrans HACCP, fautes de frappe, Ctrl K), notifications regroupées, suivi HACCP « — », accueil lecture seule.
 - [x] Audit HACCP + pages communes 100/100, tour 1 (v0.765) : page Aide (404), allergènes par établissement (K-580), pluriels HACCP, textes des rappels.
