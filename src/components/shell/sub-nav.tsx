@@ -43,7 +43,7 @@ export function SubNav({
   const current = items.find((i) => subPageActive(path, i));
   const [openAt, setOpenAt] = useState<string | null>(null);
   const open = openAt === path;
-  // Audit design v0.705 D-04 (v0.736) : au téléphone, le choix de page n'est plus un second titre en pastille. Il devient une
+  // Audit design v0.705 D-04 (v0.737) : au téléphone, le choix de page n'est plus un second titre en pastille. Il devient une
   // petite ligne au-dessus du titre de la page. Quand le titre dit déjà la même chose (« Avis » / « Avis »), la ligne nomme
   // la liste (« Pages Marketing ▾ ») au lieu de répéter le mot ; rien n'est retiré, la liste s'ouvre pareil.
   const title = useSyncExternalStore(watchMain, mainTitle, () => "");

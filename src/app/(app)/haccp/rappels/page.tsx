@@ -278,7 +278,14 @@ export default async function RecallsPage({
                     {data.state?.lastSuccessAt ? fmtDateTime(new Date(data.state.lastSuccessAt)) : "Donnée manquante"}
                   </span>
                 </li>
-                {data.state?.lastError && <li className="text-danger">Dernière erreur : {data.state.lastError}</li>}
+                {/* C-14 (audit 21/12) : jamais le message technique brut (« fetch failed ») ; il reste dans l'infobulle pour l'assistance. */}
+                {data.state?.lastError && (
+                  <li className="text-danger" title={data.state.lastError}>
+                    Le site RappelConso n&apos;a pas répondu
+                    {data.state.lastAttemptAt ? ` le ${fmtDateTime(new Date(data.state.lastAttemptAt))}` : ""} : nouvel
+                    essai tout seul, ou « Vérifier maintenant ».
+                  </li>
+                )}
                 <li>
                   Rappels alimentaires publiés sur 30 jours : <span className="font-medium">{data.last30}</span>
                 </li>
