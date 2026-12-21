@@ -189,6 +189,28 @@ async function hasLoanShift(ctx: AccessContext, employeeId: string, establishmen
   return !!r;
 }
 
+/**
+ * Audit RH du 21/12 (RH-19, K-668) : fiche salarié du compte connecté qui peut pointer dans cet établissement depuis son
+ * téléphone : sa fiche de rattachement, ou une fiche prêtée (shift ce jour-là dans cet établissement, même société, la
+ * règle de la borne). Null sinon.
+ */
+async function myEmployeeFor(ctx: AccessContext, establishmentId: string, now: Date, dbx: DB) {
+  const mine = await dbx
+    .select()
+    .from(schema.employees)
+    .where(
+      and(
+        eq(schema.employees.organizationId, ctx.organizationId),
+        eq(schema.employees.userId, ctx.userId),
+        isNull(schema.employees.archivedAt),
+      ),
+    );
+  const home = mine.find((e) => e.establishmentId === establishmentId);
+  if (home) return { e: home, loan: false };
+  for (const e of mine) if (await hasLoanShift(ctx, e.id, establishmentId, now, dbx)) return { e, loan: true };
+  return null;
+}
+
 export async function punch(
   ctx: AccessContext,
   input: z.input<typeof punchSchema>,
@@ -1295,7 +1317,63 @@ export async function myPhoneClock(ctx: AccessContext, now: Date = new Date(), d
       next: allowedNext(last),
       since: counted.length ? parisHHMM(counted[counted.length - 1]!.at) : null,
       today: counted.map((x) => ({ kind: x.kind as ClockKind, time: parisHHMM(x.at), source: x.source })),
+      loan: false,
     });
+  }
+  // Audit RH du 21/12 (RH-19) : un salarié prêté pointe aussi par téléphone dans le restaurant où il a un shift ce jour-là.
+  if (mine.length) {
+    const homes = new Set(mine.map((m) => m.e.establishmentId));
+    const loans = await dbx
+      .selectDistinct({
+        employeeId: schema.shifts.employeeId,
+        establishmentId: schema.shifts.establishmentId,
+        name: schema.establishments.name,
+        st: schema.clockQrSettings,
+      })
+      .from(schema.shifts)
+      .innerJoin(schema.establishments, eq(schema.establishments.id, schema.shifts.establishmentId))
+      .leftJoin(schema.clockQrSettings, eq(schema.clockQrSettings.establishmentId, schema.shifts.establishmentId))
+      .where(
+        and(
+          eq(schema.shifts.organizationId, ctx.organizationId),
+          inArray(
+            schema.shifts.employeeId,
+            mine.map((m) => m.e.id),
+          ),
+          inArray(schema.shifts.date, [...new Set(punchDayCandidates(now))]),
+        ),
+      );
+    for (const l of loans) {
+      if (!l.employeeId || homes.has(l.establishmentId) || out.some((o) => o.establishmentId === l.establishmentId))
+        continue;
+      const me = mine.find((m) => m.e.id === l.employeeId)!.e;
+      // Le shift existe seulement si le prêt est permis (même société, vérifié à la création du shift).
+      if (!(await hasLoanShift(ctx, me.id, l.establishmentId, now, dbx))) continue;
+      const settings = phoneSettingsOf(l.st);
+      const ev = await dayEvents(
+        { ...ctx, establishmentIds: [l.establishmentId] },
+        l.establishmentId,
+        [day],
+        dbx,
+        me.id,
+      );
+      const counted = ev.filter((x) => x.status === "ok");
+      const last = (counted[counted.length - 1]?.kind ?? null) as ClockKind | null;
+      out.push({
+        employeeId: me.id,
+        firstName: me.firstName,
+        establishmentId: l.establishmentId,
+        establishmentName: l.name,
+        phoneEnabled: settings.phoneEnabled,
+        zone: settings.zone ? { radiusM: settings.zone.radiusM } : null,
+        qrEnabled: l.st?.enabled ?? false,
+        state: stateAfter(last),
+        next: allowedNext(last),
+        since: counted.length ? parisHHMM(counted[counted.length - 1]!.at) : null,
+        today: counted.map((x) => ({ kind: x.kind as ClockKind, time: parisHHMM(x.at), source: x.source })),
+        loan: true,
+      });
+    }
   }
   return out;
 }
@@ -1321,21 +1399,12 @@ export async function punchPhone(
   const v = phonePunchSchema.parse(input);
   const sign = punchSignature(signature);
   if (!sign) throw new ClockError("Signature obligatoire pour pointer.");
-  const [e] = await dbx
-    .select()
-    .from(schema.employees)
-    .where(
-      and(
-        eq(schema.employees.organizationId, ctx.organizationId),
-        eq(schema.employees.userId, ctx.userId),
-        eq(schema.employees.establishmentId, v.establishmentId),
-        isNull(schema.employees.archivedAt),
-      ),
-    );
-  if (!e)
+  const found = await myEmployeeFor(ctx, v.establishmentId, now, dbx);
+  if (!found)
     throw new ClockError(
-      "Votre compte n'est relié à aucune fiche salarié de cet établissement : voyez votre responsable.",
+      "Votre compte n'est relié à aucune fiche salarié de cet établissement, et vous n'y avez pas de shift aujourd'hui : voyez votre responsable.",
     );
+  const e = found.e;
   const settings = phoneSettingsOf(await qrSettings(ctx.organizationId, v.establishmentId, dbx));
   if (!settings.phoneEnabled)
     throw new ClockError("Le pointage par téléphone n'est pas activé dans cet établissement : pointez sur la borne.");
@@ -1391,21 +1460,12 @@ export async function punchPhoneOffline(
   const v = phoneOfflineSchema.parse(input);
   const sign = punchSignature(signature);
   if (!sign) throw new ClockError("Signature obligatoire pour pointer.");
-  const [e] = await dbx
-    .select()
-    .from(schema.employees)
-    .where(
-      and(
-        eq(schema.employees.organizationId, ctx.organizationId),
-        eq(schema.employees.userId, ctx.userId),
-        eq(schema.employees.establishmentId, v.establishmentId),
-        isNull(schema.employees.archivedAt),
-      ),
-    );
-  if (!e)
+  const found = await myEmployeeFor(ctx, v.establishmentId, now, dbx);
+  if (!found)
     throw new ClockError(
-      "Votre compte n'est relié à aucune fiche salarié de cet établissement : voyez votre responsable.",
+      "Votre compte n'est relié à aucune fiche salarié de cet établissement, et vous n'y avez pas de shift aujourd'hui : voyez votre responsable.",
     );
+  const e = found.e;
   const settings = phoneSettingsOf(await qrSettings(ctx.organizationId, v.establishmentId, dbx));
   if (!settings.phoneEnabled)
     throw new ClockError("Le pointage par téléphone n'est pas activé dans cet établissement : pointez sur la borne.");

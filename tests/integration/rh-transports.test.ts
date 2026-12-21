@@ -204,4 +204,23 @@ describe("Navigo et transports", () => {
     // Même jour sans force : la passe est déjà faite.
     expect((await runTransportReminders(new Date("2027-01-07T10:00:00Z"), 11)).sent).toBe(0);
   });
+
+  it("seconde relance : une demande sans réponse depuis 7 jours est rappelée une seule fois", async () => {
+    // 6 jours après la demande du 06/01 : trop tôt.
+    expect((await runTransportReminders(new Date("2027-01-12T09:00:00Z"), 10, db, { force: true })).sent).toBe(0);
+    // 7 jours : Tom et Sam reçoivent un rappel, noté au journal.
+    expect((await runTransportReminders(new Date("2027-01-13T09:00:00Z"), 10, db, { force: true })).sent).toBe(2);
+    const again = await db
+      .select()
+      .from(schema.auditLog)
+      .where(
+        and(
+          eq(schema.auditLog.organizationId, A.ctx.organizationId),
+          eq(schema.auditLog.action, "transport.request_again"),
+        ),
+      );
+    expect(again.map((a) => a.entityId).sort()).toEqual([sam, tom].sort());
+    // Jamais de troisième envoi.
+    expect((await runTransportReminders(new Date("2027-01-20T09:00:00Z"), 10, db, { force: true })).sent).toBe(0);
+  });
 });
