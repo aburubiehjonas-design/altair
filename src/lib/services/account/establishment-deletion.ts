@@ -44,7 +44,6 @@ const GROUPS: { key: string; label: string; tables: Record<string, string> }[] =
     tables: {
       companies: "société",
       company_holdings: "participations entre sociétés",
-      intercompany_flows: "flux entre sociétés",
       establishments: "établissements",
     },
   },
@@ -228,9 +227,6 @@ const GROUPS: { key: string; label: string; tables: Record<string, string> }[] =
       maintenance_interventions: "interventions",
       maintenance_quotes: "devis de réparation",
       maintenance_invoices: "factures de réparation et d'entretien",
-      cash_counts: "comptages de caisse",
-      cash_withdrawals: "sorties d'espèces",
-      logbook_entries: "messages du cahier de liaison",
       incidents: "incidents",
     },
   },

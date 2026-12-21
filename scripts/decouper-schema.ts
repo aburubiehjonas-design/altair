@@ -37,7 +37,6 @@ const PLACEMENT: Record<string, Fichier> = {
   emailAttachments: "socle",
   businessDocuments: "socle",
   businessDocumentVersions: "socle",
-  intercompanyFlows: "finance",
   privacyRequests: "clients",
   clockPins: "rh",
   tabletDevices: "rh",

@@ -2,6 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
+- [x] Tables vides des modules retirés enlevées de la base (v0.780, migration 0293 seule, accord de Jonas) : 13 tables, une table non vide reste (K-775).
 - [x] Audit base de données, code, vitesse et serveur (v0.779) : vitesse de la base dans Admin › Santé, journaux du serveur bornés, outils de charge réparés, code mort retiré. Reste : retrait des 17 tables des modules retirés (accord de Jonas, K-775).
 - [x] Achats, 4 tours d'audit avec corrections (v0.778) : ratio matière juste avec un inventaire incomplet, avoir trop grand confirmé, brouillon de commande allégé, finitions téléphone (K-760).
 - [x] Site vitrine 4 tours (v0.777) : partage par page, 3 textes faux corrigés, onglets tablette, 44 px au doigt. Reste : HTTP/2 Nginx (root), liste « Bientôt » à revoir avec Jonas.
