@@ -73,14 +73,17 @@ export default async function PresencePage({
                   {pl.platform === "sites" ? (
                     <>
                       Aucun site vérifié.{" "}
-                      <Link href={`/referencement?e=${est.id}#sites`} className="text-accent hover:underline">
+                      <Link
+                        href={`/referencement?e=${est.id}#sites`}
+                        className="text-accent underline underline-offset-2"
+                      >
                         Cocher vos sites
                       </Link>
                     </>
                   ) : (
                     <>
                       Pas relié.{" "}
-                      <Link href="/administration/connexions" className="text-accent hover:underline">
+                      <Link href="/administration/connexions" className="text-accent underline underline-offset-2">
                         Relier
                       </Link>
                     </>
@@ -129,7 +132,7 @@ export default async function PresencePage({
                       Ouvrir le site <ExternalLink className="h-3 w-3" aria-hidden />
                     </a>
                   ) : (
-                    <Link href={x.href} className="text-accent hover:underline">
+                    <Link href={x.href} className="text-accent underline underline-offset-2">
                       Corriger
                     </Link>
                   )}
@@ -191,7 +194,7 @@ export default async function PresencePage({
           ne peut y écrire automatiquement sans passer par un revendeur payant. Bing reprend votre fiche Google depuis
           son espace (« Importer depuis Google »). Pour les autres, ALTAIR vous donne une fiche texte à copier et suit
           ce que vous avez vérifié, dans{" "}
-          <Link href={`/referencement?e=${est.id}#sites`} className="text-accent hover:underline">
+          <Link href={`/referencement?e=${est.id}#sites`} className="text-accent underline underline-offset-2">
             Référencement
           </Link>
           .

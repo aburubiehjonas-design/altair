@@ -4,6 +4,7 @@ import {
   isNativeEndpoint,
   nativeEndpoint,
   nativePushReady,
+  readApnsP8,
   parseNativeEndpoint,
   sendNativePush,
   sentNativeLog,
@@ -68,6 +69,21 @@ describe("notifications des applications des stores (v0.414)", () => {
     process.env.ALTAIR_APNS_KEY_ID = "court";
     expect(nativePushReady().ios).toBe(false);
     process.env = env;
+    // Lot 4 des applis (v0.781) : clé collée telle quelle, ou seulement son milieu (base64 sans les lignes BEGIN/END).
+    const middle = ec
+      .split("\n")
+      .filter((l) => l && !l.startsWith("-----"))
+      .join("");
+    for (const v of [
+      Buffer.from(ec).toString("base64"),
+      ec,
+      middle,
+      Buffer.from(Buffer.from(ec).toString("base64")).toString("base64"),
+    ])
+      expect(readApnsP8(v)).toContain("BEGIN PRIVATE KEY");
+    expect(readApnsP8(rsa)).toBeNull();
+    expect(readApnsP8("abcd")).toBeNull();
+    expect(readApnsP8(undefined)).toBeNull();
   });
 
   it("lien d'une notification : page interne seulement", () => {

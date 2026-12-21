@@ -165,7 +165,7 @@ export default async function SeoPage({
           <FigureCard figure={g.score} emphasis />
           <p className="px-1 text-sm text-muted">
             Compte pour 40 points de votre{" "}
-            <Link href={`/referencement/mots-cles?e=${est.id}`} className="text-accent hover:underline">
+            <Link href={`/referencement/mots-cles?e=${est.id}`} className="text-accent underline underline-offset-2">
               score SEO local
             </Link>
             .
@@ -189,7 +189,7 @@ export default async function SeoPage({
                     {c.href && (canStructure || !c.href.startsWith("/administration")) && (
                       <>
                         {" "}
-                        <Link href={c.href} className="text-accent hover:underline">
+                        <Link href={c.href} className="text-accent underline underline-offset-2">
                           Ouvrir
                         </Link>
                       </>
@@ -489,7 +489,7 @@ export default async function SeoPage({
                             href={d.url}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="text-accent hover:underline"
+                            className="text-accent underline underline-offset-2"
                           >
                             Lien officiel : {d.url}
                           </a>
@@ -582,7 +582,7 @@ export default async function SeoPage({
             )}
             <p className="mt-3 text-xs text-muted">
               La fiche Google reliée est relue automatiquement (Réglages ›{" "}
-              <Link href="/administration/connexions" className="text-accent hover:underline">
+              <Link href="/administration/connexions" className="text-accent underline underline-offset-2">
                 Connexions
               </Link>
               ). Les positions dans Google ne sont pas lues : Search Console n&apos;est pas relié.
