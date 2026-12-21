@@ -263,7 +263,7 @@ export default async function OffersComparisonPage({
                                     key={i}
                                     className={cn(
                                       "grid h-5 w-5 place-items-center rounded text-xs font-semibold",
-                                      on ? "bg-accent-soft text-accent" : "bg-surface-2 text-muted/50",
+                                      on ? "bg-accent-soft text-accent" : "bg-surface-2 text-muted",
                                     )}
                                   >
                                     {d}
@@ -389,7 +389,7 @@ export default async function OffersComparisonPage({
                             {p.item.name}
                           </Link>
                           <details className="text-xs text-muted">
-                            <summary className="cursor-pointer">
+                            <summary className="cursor-pointer py-1">
                               {p.base.label.replace("par ", "comparé au ").replace("au L", "au litre")}
                               {p.base.content
                                 ? ` (1 ${p.base.itemUnit} = ${formatQuantity(p.base.content.quantity)} ${p.base.content.unit})`

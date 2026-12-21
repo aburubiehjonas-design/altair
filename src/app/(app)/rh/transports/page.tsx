@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { Square, SquareCheck } from "lucide-react";
 import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
@@ -117,10 +118,16 @@ export default async function RhTransportsPage({
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <Link
           href={all ? q({ tout: null }) : q({ tout: "1" })}
-          className="text-sm text-muted hover:text-fg"
+          className="inline-flex min-h-11 items-center gap-1.5 text-sm text-muted hover:text-fg"
           data-transport-filter
         >
-          {all ? "☐" : "☑"} Seulement ceux qui demandent une action ({actionCount})
+          {/* Audit design D-26 (v0.722) : icône de la bibliothèque au lieu du caractère ☐/☑. */}
+          {all ? (
+            <Square className="h-4 w-4" aria-hidden />
+          ) : (
+            <SquareCheck className="h-4 w-4 text-accent" aria-hidden />
+          )}
+          Seulement ceux qui demandent une action ({actionCount})
         </Link>
         {canManage && (
           <div className="flex flex-wrap gap-2">

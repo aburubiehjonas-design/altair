@@ -80,7 +80,11 @@ function ModuleRolesField({
           </p>
         )}
         {/* Audit Réglages RG-03 (16/12/2026) : une carte par module et 3 gros choix, lisibles sur téléphone (avant : tableau plus large que l'écran). */}
-        <div className={`grid gap-2 lg:grid-cols-2 ${role !== null ? "opacity-60" : ""}`}>
+        {/* Audit design D-25 (v0.722) : quand un rôle complet s'applique, les cartes passent en pointillés au lieu d'être
+            pâlies (le texte pâli ne se lisait plus assez). */}
+        <div
+          className={`grid gap-2 lg:grid-cols-2 ${role !== null ? "[&_label]:border-dashed [&>div]:border-dashed" : ""}`}
+        >
           {defs.map((d) => (
             <div
               key={d.code}

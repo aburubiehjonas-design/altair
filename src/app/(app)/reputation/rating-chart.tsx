@@ -21,7 +21,7 @@ const fr = (v: string) => v.replace(".", ",");
 
 /**
  * Courbe de la note moyenne mois par mois (SVG rendu serveur, axe fixe de 1 à 5). Un mois sans avis coupe le tracé et porte
- * « — » : jamais 0. Les nombres ne servent qu'au dessin ; un tableau accessible reprend les valeurs.
+ * « — » sur l'axe du bas : jamais 0. Les nombres ne servent qu'au dessin ; un tableau accessible reprend les valeurs.
  */
 export function RatingChart({ points }: { points: { month: string; count: number; figure: Figure }[] }) {
   if (!points.length) return null;
@@ -75,7 +75,9 @@ export function RatingChart({ points }: { points: { month: string; count: number
         ))}
         {points.map((p, i) =>
           p.figure.value === null ? (
-            <text key={p.month} x={x(i)} y={y(3) + 4} textAnchor="middle" fontSize="12" fill="var(--text-muted)">
+            // Audit design D-11 (v0.722) : le tiret d'un mois sans avis est posé sur l'axe du bas, pas sur la ligne 3
+            // (on aurait pu le lire comme une note de 3).
+            <text key={p.month} x={x(i)} y={y(1) - 4} textAnchor="middle" fontSize="12" fill="var(--text-muted)">
               <title>{title(p)}</title>—
             </text>
           ) : (
