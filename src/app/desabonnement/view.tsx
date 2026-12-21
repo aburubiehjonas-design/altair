@@ -28,7 +28,8 @@ export function UnsubscribeView() {
   if (!info || !token)
     return (
       <PublicLinkInvalid>
-        Répondez simplement à l&apos;e-mail reçu pour demander à ne plus en recevoir.
+        Ce lien de désabonnement n&apos;est pas valable. Répondez simplement à l&apos;e-mail reçu pour demander à ne
+        plus en recevoir.
       </PublicLinkInvalid>
     );
   if (done || info.done)
