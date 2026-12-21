@@ -30,7 +30,8 @@ const PERIODS = [
 ] as const;
 const DURATION: Record<number, string> = { 1: "1 h", 4: "4 h", 24: "24 h", 72: "3 jours" };
 const STATE = { actif: "Actif", expire: "Expiré", revoque: "Coupé" } as const;
-const pill = "inline-flex h-10 items-center rounded-full border px-4 text-sm font-semibold";
+const pill =
+  "inline-flex h-11 shrink-0 items-center gap-1.5 rounded-full border px-3.5 text-sm touch-manipulation lg:h-8";
 const DOT: Record<PieceStatus, string> = {
   ok: "bg-ok",
   alerte: "bg-wait-3",
@@ -104,8 +105,8 @@ export default async function RhControlePage({
             className={cn(
               pill,
               o.code === inspector
-                ? "border-accent bg-accent text-white"
-                : "border-border bg-surface hover:bg-surface-2",
+                ? "border-accent/40 bg-accent-soft font-semibold text-accent"
+                : "border-border bg-surface font-medium text-muted hover:bg-surface-2 hover:text-fg",
             )}
           >
             {o.label}
@@ -119,7 +120,9 @@ export default async function RhControlePage({
             aria-current={p.n === n ? "true" : undefined}
             className={cn(
               pill,
-              p.n === n ? "border-fg bg-fg text-white" : "border-border bg-surface hover:bg-surface-2",
+              p.n === n
+                ? "border-accent/40 bg-accent-soft font-semibold text-accent"
+                : "border-border bg-surface font-medium text-muted hover:bg-surface-2 hover:text-fg",
             )}
           >
             {p.label}
@@ -233,7 +236,7 @@ export default async function RhControlePage({
                             <td key={p.code} className="px-1 py-2 text-center">
                               <span
                                 title={`${PIECE_STATUS_LABEL[x.status]} : ${x.detail}`}
-                                className={cn("inline-block h-3 w-3 rounded-full", DOT[x.status])}
+                                className={cn("inline-block h-3.5 w-3.5 rounded-full", DOT[x.status])}
                               />
                             </td>
                           );

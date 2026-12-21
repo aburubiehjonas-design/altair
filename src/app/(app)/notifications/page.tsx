@@ -37,7 +37,7 @@ export default async function NotificationsPage() {
               submit="Tout supprimer"
               pending="Suppression…"
               confirm="Supprimer toutes vos notifications ?"
-              buttonClass="inline-flex h-9 items-center rounded-btn px-3 text-sm font-medium text-danger hover:bg-danger/8 disabled:opacity-50"
+              buttonClass="inline-flex h-10 items-center rounded-btn px-3 text-sm font-medium text-danger hover:bg-danger/8 disabled:opacity-50"
             />
           )
         }

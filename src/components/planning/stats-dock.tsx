@@ -65,7 +65,7 @@ export function StatsDockToggle({ title }: { title: string }) {
       title={title}
       data-stats-toggle
       className={cn(
-        "inline-flex h-9 min-w-9 items-center justify-center gap-1.5 rounded-btn border border-border bg-surface px-2 text-meta font-semibold text-fg shadow-xs hover:bg-surface-2",
+        "inline-flex h-10 min-w-9 items-center justify-center gap-1.5 rounded-btn border border-border bg-surface px-2 text-meta font-semibold text-fg shadow-xs hover:bg-surface-2",
         open && "border-accent bg-accent-soft text-accent",
       )}
     >
@@ -228,7 +228,7 @@ export function PlanningStatsDock(p: DockProps) {
             Réel
           </button>
         </div>
-        <h2 className="text-meta font-semibold text-fg">{p.title}</h2>
+        <h2 className="text-lead font-semibold text-fg">{p.title}</h2>
         {state === "reduit" && (
           <Summary c={w} reel={reel} tone={tone} hoursOk={hoursOk} prodOk={prodOk} pctOk={pctOk} />
         )}
@@ -398,7 +398,7 @@ export function PlanningStatsDock(p: DockProps) {
                           title={`${d.loaded ? "Charges patronales comprises" : "Brut (coefficient de charges non renseigné)"}${d.extraCost ? ` · dont ${eur(d.extraCost)} d'heures au-delà du contrat` : ""}. Estimation, pas la paie.`}
                         >
                           <Flash v={d.cost}>{eur(d.cost)}</Flash>
-                          <Info className="h-3 w-3 text-muted" aria-hidden />
+                          <Info className="h-3.5 w-3.5 text-muted" aria-hidden />
                         </span>
                       ) : (
                         <Missing />

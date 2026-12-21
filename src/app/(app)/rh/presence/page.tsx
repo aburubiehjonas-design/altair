@@ -32,7 +32,7 @@ export const metadata: Metadata = { title: "RH · Feuille de présence" };
 const WD = ["D", "L", "M", "M", "J", "V", "S"];
 const WD_LONG = ["Dimanche", "Lundi", "Mardi", "Mercredi", "Jeudi", "Vendredi", "Samedi"];
 const wd = (iso: string) => new Date(`${iso}T12:00:00Z`).getUTCDay();
-const pill = "inline-flex h-9 items-center rounded-full border px-4 text-sm font-semibold";
+const pill = "inline-flex h-8 items-center rounded-full border px-4 text-sm font-semibold";
 const navBtn =
   "inline-flex h-9 w-9 items-center justify-center rounded-full border border-border bg-surface text-fg hover:bg-surface-2";
 

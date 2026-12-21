@@ -126,7 +126,7 @@ function OrderConditions({ supplier }: { supplier?: Values }) {
         </div>
       </div>
       <div>
-        <p className="mb-1.5 text-meta font-medium text-fg/90">Jours de livraison</p>
+        <p className="mb-1.5 text-meta font-medium text-fg">Jours de livraison</p>
         <div className="flex flex-wrap gap-2" role="group" aria-label="Jours de livraison">
           {WEEKDAYS.map((d) => (
             <label

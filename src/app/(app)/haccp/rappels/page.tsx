@@ -239,7 +239,7 @@ export default async function RecallsPage({
       ) : (
         <div className="grid grid-cols-1 gap-6 xl:grid-cols-[1.6fr_1fr]">
           <div className="space-y-4">
-            <h2 className="text-body font-semibold text-fg">Pour vous ({open.length} à traiter)</h2>
+            <h2 className="text-lead font-semibold text-fg">Pour vous ({open.length} à traiter)</h2>
             {!data.mine.length ? (
               <EmptyState title="Aucun rappel pour vous">
                 {data.state?.lastSuccessAt

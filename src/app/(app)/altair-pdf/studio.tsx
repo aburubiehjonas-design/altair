@@ -835,7 +835,7 @@ function ToolPanel({
                               type="button"
                               onClick={() => setEdits((c) => c.filter((_, j) => j !== i))}
                               aria-label={`Retirer ${editLabel(e)}`}
-                              className="grid h-11 w-11 place-items-center rounded-btn text-muted hover:bg-surface-2 hover:text-danger lg:h-7 lg:w-7"
+                              className="grid h-11 w-11 place-items-center rounded-btn text-muted hover:bg-surface-2 hover:text-danger lg:h-8 lg:w-8"
                             >
                               <X className="h-4 w-4" aria-hidden />
                             </button>

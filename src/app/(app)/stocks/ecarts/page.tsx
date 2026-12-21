@@ -64,7 +64,7 @@ export default async function GapPage({
   const form = (
     <form method="get" className="mb-6 flex flex-wrap items-end gap-2" aria-label="Choisir les inventaires">
       <div>
-        <label htmlFor="g-e" className="mb-1.5 block text-meta font-medium text-fg/90">
+        <label htmlFor="g-e" className="mb-1.5 block text-meta font-medium text-fg">
           Établissement
         </label>
         <Select id="g-e" name="e" defaultValue={est} className="h-9 text-meta">
@@ -76,7 +76,7 @@ export default async function GapPage({
         </Select>
       </div>
       <div>
-        <label htmlFor="g-a" className="mb-1.5 block text-meta font-medium text-fg/90">
+        <label htmlFor="g-a" className="mb-1.5 block text-meta font-medium text-fg">
           Inventaire initial
         </label>
         <Select id="g-a" name="debut" defaultValue={openingId} className="h-9 text-meta">
@@ -89,7 +89,7 @@ export default async function GapPage({
         </Select>
       </div>
       <div>
-        <label htmlFor="g-b" className="mb-1.5 block text-meta font-medium text-fg/90">
+        <label htmlFor="g-b" className="mb-1.5 block text-meta font-medium text-fg">
           Inventaire final
         </label>
         <Select id="g-b" name="fin" defaultValue={closingId} className="h-9 text-meta">

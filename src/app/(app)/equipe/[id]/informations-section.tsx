@@ -38,7 +38,7 @@ export function InformationsSection({ v }: { v: EmployeeView }) {
             <Card>
               <CardTitle>
                 <span className="inline-flex items-center gap-3">
-                  <span aria-hidden className="grid h-9 w-9 place-items-center rounded-btn bg-accent-soft text-accent">
+                  <span aria-hidden className="grid h-10 w-9 place-items-center rounded-btn bg-accent-soft text-accent">
                     <IdCard className="h-4 w-4" />
                   </span>
                   État civil
@@ -76,7 +76,7 @@ export function InformationsSection({ v }: { v: EmployeeView }) {
             <Card>
               <CardTitle>
                 <span className="inline-flex items-center gap-3">
-                  <span aria-hidden className="grid h-9 w-9 place-items-center rounded-btn bg-accent-soft text-accent">
+                  <span aria-hidden className="grid h-10 w-9 place-items-center rounded-btn bg-accent-soft text-accent">
                     <Smartphone className="h-4 w-4" />
                   </span>
                   Coordonnées

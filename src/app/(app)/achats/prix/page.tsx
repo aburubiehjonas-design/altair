@@ -40,7 +40,7 @@ export default async function PricesPage() {
           <div className="flex items-center gap-3">
             <Link
               href="/achats/prix/pennylane"
-              className="inline-flex h-9 items-center justify-center rounded-btn border border-border bg-surface px-3 text-meta font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2"
+              className="inline-flex h-10 items-center justify-center rounded-btn border border-border bg-surface px-3 text-meta font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2"
             >
               Prix depuis Pennylane
             </Link>
