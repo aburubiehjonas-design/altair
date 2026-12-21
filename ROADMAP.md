@@ -1,12 +1,13 @@
 # Feuille de route
 
-**21/12/2026 (v0.736)** : audit complet de la vitesse (21/12) : la page HACCP Durées de conservation passe de 2,7 Mo à 290 Ko (premier affichage 1,08 → 0,41 s sur téléphone lent), contenu identique.
+**21/12/2026 (v0.737)** : audit complet de la vitesse (21/12) : la page HACCP Durées de conservation passe de 2,7 Mo à 290 Ko (premier affichage 1,08 → 0,41 s sur téléphone lent), contenu identique.
 
 **21/12/2026 (v0.734)** : Marketing 100/100, lot 1 : menu Google en 5 entrées, un seul score SEO local, plus de pages remplies de « Donnée manquante » sans compte relié, lecture seule sans bouton inutile, libellés et pluriels justes.
 
 **21/12/2026 (v0.732)** : site vitrine 100/100 : captures refaites au design actuel, captures téléphone lisibles, contrastes et zones de toucher ; HTTP/2 attend l'accord de Jonas.
 
 **21/12/2026 (v0.731)** : audit rôles et réglages : plus d'escalade de droits par la gestion des membres, rôle Achats qui arrive sur Achats, rôles lisibles module par module (comparaison des rôles, Mes accès), gérant de groupe verrouillé.
+**21/12/2026 (v0.736)** : audit 100/100 HACCP, Finance et pages communes, lot 1 : le HACCP ne croit plus le restaurant fermé un jour où l'on a travaillé (relevé, nettoyage, pointage, vente) ; une semaine pas encore planifiée reste ouverte. Message RappelConso en français.
 
 **21/12/2026 (v0.706)** : accueil du site raccourci d'environ 15 % (sections resserrées, démonstration sur sa page), accord de Jonas.
 

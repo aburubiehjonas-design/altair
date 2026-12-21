@@ -5,7 +5,7 @@
  * - Le planning sert de calendrier d'ouverture : un jour sans personne au planning (alors que l'établissement en a un) est réputé fermé.
  * Rien ici n'est un seuil réglementaire : « à valider par un professionnel » (K-060).
  */
-import { parisDayBetween } from "@/lib/db/paris-day";
+import { parisDayBetween, parisDayIs } from "@/lib/db/paris-day";
 import { and, desc, eq, gt, gte, inArray, isNotNull, isNull, lt, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
@@ -348,8 +348,9 @@ export async function openCorrectiveCount(ctx: AccessContext, establishmentId: s
 export { openFromSettings };
 
 /**
- * Jours « ouverts » d'après le planning : si l'établissement a au moins un créneau dans les 14 jours autour du jour,
- * le jour est ouvert seulement s'il porte un créneau. Sans aucun planning, tous les jours sont réputés ouverts.
+ * Jours « ouverts » d'après le planning, quand aucun jour n'est réglé : une semaine (lundi-dimanche) sans aucun créneau
+ * est ouverte (planning pas encore fait) ; dans une semaine planifiée, un jour sans créneau n'est fermé que si rien n'y a
+ * été fait : un relevé, un nettoyage, une liste, une réception, un pointage ou une vente le rouvre (C-01, audit 21/12).
  */
 export async function openOnDay(dbx: DB, establishmentId: string, day: string): Promise<boolean> {
   // Jours d'ouverture réglés (H-06) : « On est ouvert » du jour d'abord, puis les fermetures exceptionnelles (HACCP-01)
@@ -364,15 +365,38 @@ export async function openOnDay(dbx: DB, establishmentId: string, day: string): 
   const sh = schema.shifts;
   const [r] = await dbx
     .select({
-      around: sql<number>`count(*) filter (where ${sh.date} between (${day}::date - 7) and (${day}::date + 7))::int`,
+      week: sql<number>`count(*)::int`,
       onDay: sql<number>`count(*) filter (where ${sh.date} = ${day}::date)::int`,
     })
     .from(sh)
-    // Fenêtre bornée dans le WHERE (PERF-03) : l'index (établissement, date) lit ±7 jours au lieu de tout l'historique.
+    // Semaine du jour seulement (lundi-dimanche) : l'index (établissement, date) lit 7 jours.
     .where(
-      and(eq(sh.establishmentId, establishmentId), sql`${sh.date} between (${day}::date - 7) and (${day}::date + 7)`),
+      and(
+        eq(sh.establishmentId, establishmentId),
+        sql`${sh.date} between date_trunc('week', ${day}::date)::date and (date_trunc('week', ${day}::date)::date + 6)`,
+      ),
     );
-  return Number(r!.around) === 0 || Number(r!.onDay) > 0;
+  if (Number(r!.week) === 0 || Number(r!.onDay) > 0) return true;
+  return activityOnDay(dbx, establishmentId, day);
+}
+
+/** Quelque chose a été fait ce jour-là dans l'établissement (enregistrement HACCP, pointage ou vente). */
+async function activityOnDay(dbx: DB, establishmentId: string, day: string): Promise<boolean> {
+  const R = schema.temperatureReadings,
+    C = schema.cleaningRecords,
+    K = schema.checklistRuns,
+    RC = schema.receptionControls,
+    CE = schema.clockEvents,
+    S = schema.salesEntries;
+  const res = await dbx.execute<{ any: boolean }>(sql`select (
+      exists (select 1 from ${R} where ${R.establishmentId} = ${establishmentId} and ${R.cancelledAt} is null and ${parisDayIs(R.readAt, day)})
+      or exists (select 1 from ${C} where ${C.establishmentId} = ${establishmentId} and ${C.cancelledAt} is null and ${parisDayIs(C.doneAt, day)})
+      or exists (select 1 from ${K} where ${K.establishmentId} = ${establishmentId} and ${K.cancelledAt} is null and ${parisDayIs(K.doneAt, day)})
+      or exists (select 1 from ${RC} where ${RC.establishmentId} = ${establishmentId} and ${RC.cancelledAt} is null and ${parisDayIs(RC.receivedAt, day)})
+      or exists (select 1 from ${CE} where ${CE.establishmentId} = ${establishmentId} and ${CE.day} = ${day}::date)
+      or exists (select 1 from ${S} where ${S.establishmentId} = ${establishmentId} and ${S.businessDate} = ${day}::date)
+    ) as any`);
+  return !!res.rows[0]?.any;
 }
 
 const EXPIRED_LOOKBACK_DAYS = 60;
