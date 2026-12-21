@@ -389,7 +389,7 @@ export default async function OffersComparisonPage({
                             {p.item.name}
                           </Link>
                           <details className="text-xs text-muted">
-                            <summary className="cursor-pointer">
+                            <summary className="cursor-pointer py-1">
                               {p.base.label.replace("par ", "comparé au ").replace("au L", "au litre")}
                               {p.base.content
                                 ? ` (1 ${p.base.itemUnit} = ${formatQuantity(p.base.content.quantity)} ${p.base.content.unit})`

@@ -158,7 +158,7 @@ export function SupplierControlCard({
               href={`/achats/commandes/${orderId}/bon-de-livraison?scan=${bl.scan.id}`}
               target="_blank"
               rel="noreferrer"
-              className="text-accent hover:underline"
+              className="text-accent underline"
             >
               voir le document
             </a>
@@ -207,7 +207,7 @@ export function SupplierControlCard({
               {connectLink && (
                 <>
                   {" "}
-                  <a href="/banque/pennylane" className="text-accent hover:underline">
+                  <a href="/banque/pennylane" className="text-accent underline">
                     Connecter Pennylane
                   </a>
                 </>
