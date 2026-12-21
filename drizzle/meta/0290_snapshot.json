@@ -1,6 +1,6 @@
 {
-  "id": "9b173c13-26cc-4adb-b483-d6da31dae2ac",
-  "prevId": "887a7538-4c39-44e9-a4b3-fd6867339fc7",
+  "id": "445d4c49-1bd7-4f93-a06c-6333b230fc03",
+  "prevId": "582dd9d5-7e43-4b62-95d8-4a8b4bb6d4e8",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -4178,6 +4178,12 @@
         "vapid_private_enc": {
           "name": "vapid_private_enc",
           "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "promotion": {
+          "name": "promotion",
+          "type": "jsonb",
           "primaryKey": false,
           "notNull": false
         },
