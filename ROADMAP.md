@@ -1,5 +1,6 @@
 # Feuille de route
 
+**21/12/2026 (v0.757)** : audit 100/100 HACCP, Finance et pages communes, lot 4 : la recherche trouve les pages du menu, les factures d'achat, les équipements HACCP et les lots ; « Mes modules » montre vos modules et leurs pages.
 **21/12/2026 (v0.756)** : Marketing 100/100, lot 3 : Réglages › Connexions à jour pour Google et Meta (appels réels constatés), anciens identifiants WhatsApp effacés (migration 0288).
 
 **21/12/2026 (v0.750)** : audit sécurité complet (code, base, dépendances, historique, robots d'attaque en local) : mercuriales par e-mail acceptées seulement d'un expéditeur prouvé, secrets des comptes cachés au rôle de cloisonnement (K-644 fermé), en-tête interne retiré. Reste K-703.

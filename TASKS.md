@@ -2,6 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
+- [x] Audit 100/100 HACCP/Finance, lot 4 (v0.757) : C-12 recherche (pages, factures, HACCP, lots), C-13 Mes modules, C-15 et C-16 vérifiés.
 - [x] Audit applis v0.705, lot 2 tests réels (v0.748) : AP2-01, AP2-02, css-what 8.1.0 (mobile/lock).
 - [x] Modules masqués retirés du code (v0.747, AX-09 de l'audit total) ; copie sur `archive/modules-masques-v0705`.
 - [x] Achats 100/100 (v0.746, audit du 21/12) : panier jamais envoyé deux fois, pages réservées sans données, Théorique / réel et Prix Pennylane allégés, 4 pages d'erreur du gérant rattrapées, accessibilité (restes K-715).
@@ -159,7 +160,6 @@
 - [x] Base de données lot 5 « Cube » : 4 sujets (activité, achats en €, relevés HACCP, heures planifiées), 2 axes au choix, totaux par la base, export Excel (v0.493).
 - [x] Base de données lot 6 « Renforts de sécurité » : garde de nuit du cloisonnement (alerte par e-mail), délai des requêtes, taille et croissance des tables, 4 tables partagées documentées (v0.497, migration 0243). Les 6 lots du chantier sont faits.
 - [x] Adresse IP du journal d'audit effacée après 1 an (choix de Jonas, v0.498, migration 0244).
-- [x] Audit Finance lot 3 « Directeur en 10 s » : barre Finance sur téléphone, Mon argent en liste et après impôt, « En bref », pages plus rapides, tickets justes (v0.460). Les 3 lots de l'audit Finance sont faits ; reste : vrai jeton Pennylane de Jonas.
 - [x] Audit Finance lot 2 « Une seule vérité » : une Trésorerie lue dans Pennylane, import de relevé en secours seulement, comparaison comptable sur les mêmes établissements, droit « Écrire dans Pennylane », Mon argent juste (moyenne, centime, × N, food cost sur CA nourriture) (v0.459). Suit le lot 3 « Directeur en 10 s ».
 - [x] Audit Finance lot 1 « Brancher le vrai Pennylane » : nom des fournisseurs, faux Pennylane conforme, doublon au numéro, contester/refuser/retirer avec confirmation, lecture en arrière-plan, factures archivées, rappel du jeton (v0.458). Suivent lot 2 « Une seule vérité » et lot 3 « Directeur en 10 s », chacun avec l'accord de Jonas.
 - [x] Finance lot 6 : contester une facture dans Pennylane et marquer « payée hors Pennylane », sur un clic, jamais automatique (v0.457).
