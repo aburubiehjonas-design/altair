@@ -83,7 +83,7 @@ export default async function ExpiryPage({
       {header}
       <form method="get" className="mb-6 flex flex-wrap items-end gap-2">
         <div>
-          <label htmlFor="d-e" className="mb-1.5 block text-meta font-medium text-fg/90">
+          <label htmlFor="d-e" className="mb-1.5 block text-meta font-medium text-fg">
             Établissement
           </label>
           <Select id="d-e" name="e" defaultValue={est} className="h-9 text-meta">
@@ -302,7 +302,7 @@ export default async function ExpiryPage({
               className="flex flex-wrap items-end gap-3 space-y-0"
             >
               <div>
-                <label htmlFor="x-days" className="mb-1.5 block text-meta font-medium text-fg/90">
+                <label htmlFor="x-days" className="mb-1.5 block text-meta font-medium text-fg">
                   Jours avant la date limite (0 à 30)
                 </label>
                 <input
@@ -310,7 +310,7 @@ export default async function ExpiryPage({
                   name="expiryAlertDays"
                   defaultValue={data.alertDays}
                   inputMode="numeric"
-                  className="h-9 w-full rounded-btn border border-border px-3 text-sm text-fg"
+                  className="h-10 w-full rounded-btn border border-border px-3 text-sm text-fg"
                 />
               </div>
             </ActionForm>

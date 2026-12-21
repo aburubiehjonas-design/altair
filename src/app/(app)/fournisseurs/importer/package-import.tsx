@@ -242,7 +242,7 @@ export function PackageImport() {
                             onChange={(e) => setRefs((prev) => ({ ...prev, [s.key]: e.target.value }))}
                             aria-label={`Numéro client chez ${s.name}`}
                             placeholder="À saisir"
-                            className="h-9 w-40 rounded-btn border border-border bg-surface px-2.5 text-sm disabled:opacity-50"
+                            className="h-10 w-40 rounded-btn border border-border bg-surface px-2.5 text-sm disabled:opacity-50"
                             data-package-ref
                           />
                         </td>

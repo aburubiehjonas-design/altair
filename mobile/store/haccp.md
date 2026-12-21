@@ -7,7 +7,7 @@ Textes à copier dans Google Play Console et App Store Connect (français).
 | Nom (30 caractères max.) | ALTAIR - HACCP |
 | Sous-titre Apple (30 max.) | Plan de maîtrise sanitaire |
 | Description courte Google (80 max.) | Relevés de température, réceptions, nettoyage et traçabilité, sans papier. |
-| Mots-clés Apple (100 max.) | haccp,hygiène,restaurant,température,nettoyage,traçabilité,DLC,cuisine,PMS,contrôle |
+| Mots-clés Apple (100 max.) | haccp,hygiène,restaurant,température,nettoyage,traçabilité,DLC,cuisine,PMS,brasserie,snack,étiquette |
 | Catégorie | Apple : Productivité · Google : Business |
 | Prix | Gratuit, sans achat intégré ni publicité |
 | Politique de confidentialité | https://altair.paris/confidentialite |

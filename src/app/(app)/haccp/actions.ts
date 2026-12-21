@@ -122,7 +122,9 @@ export async function syncOfflineReadingsAction(
     return {
       ok: true,
       retry: false,
-      message: r.count ? `${pluriel(r.count, "relevé saisi")} hors ligne envoyé(s).` : "Relevés hors ligne déjà reçus.",
+      message: r.count
+        ? `${pluriel(r.count, "relevé saisi")} hors ligne ${Number(r.count) > 1 ? "envoyés" : "envoyé"}.`
+        : "Relevés hors ligne déjà reçus.",
     };
   } catch (e) {
     const f = toError(e);

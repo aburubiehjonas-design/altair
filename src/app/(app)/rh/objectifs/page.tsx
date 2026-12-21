@@ -54,7 +54,7 @@ export default async function RhObjectivesPage({
     >
       <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,36rem)_1fr]">
         <Card>
-          <h2 className="mb-3 text-body font-semibold">Objectifs de la semaine</h2>
+          <h2 className="mb-3 text-lead font-semibold">Objectifs de la semaine</h2>
           <ActionForm
             action={saveObjectivesFormAction}
             hidden={{ establishmentId: est.id }}
@@ -119,7 +119,7 @@ export default async function RhObjectivesPage({
           )}
         </Card>
         <Card>
-          <h2 className="mb-3 text-body font-semibold">Historique</h2>
+          <h2 className="mb-3 text-lead font-semibold">Historique</h2>
           {!history.length ? (
             <p className="text-sm text-muted">Aucun objectif fixé pour {est.name}.</p>
           ) : (

@@ -80,7 +80,7 @@ export default async function TemperaturesPage({
             id="t-eq"
             name="eq"
             defaultValue={equipmentId ?? ""}
-            className="h-9 min-w-48 rounded-btn border border-border px-3 pr-8 text-meta text-fg shadow-xs"
+            className="h-10 min-w-48 rounded-btn border border-border px-3 pr-8 text-meta text-fg shadow-xs"
           >
             <option value="">Tous</option>
             {eqs.map((e) => (
@@ -103,13 +103,13 @@ export default async function TemperaturesPage({
         </label>
         <button
           type="submit"
-          className="h-9 rounded-btn border border-border px-3 text-sm hover:border-border-strong hover:bg-surface-2 bg-surface shadow-xs font-semibold text-fg"
+          className="h-10 rounded-btn border border-border px-3 text-sm hover:border-border-strong hover:bg-surface-2 bg-surface shadow-xs font-semibold text-fg"
         >
           Filtrer
         </button>
         <a
           href={`/haccp/temperatures/export?${qs}`}
-          className="ml-auto inline-flex h-9 items-center gap-2 rounded-btn border border-border px-3 text-sm hover:border-border-strong hover:bg-surface-2 bg-surface shadow-xs font-semibold text-fg"
+          className="ml-auto inline-flex h-10 items-center gap-2 rounded-btn border border-border px-3 text-sm hover:border-border-strong hover:bg-surface-2 bg-surface shadow-xs font-semibold text-fg"
         >
           <Download className="h-4 w-4" aria-hidden />
           Export CSV

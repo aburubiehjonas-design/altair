@@ -54,7 +54,7 @@ export function AppNotIncluded({
                 className={buttonClass("secondary") + " min-h-12 w-full justify-between gap-3"}
               >
                 <span className="flex items-center gap-2.5">
-                  <span aria-hidden className="h-3 w-3 rounded-full" style={{ background: a.color }} />
+                  <span aria-hidden className="h-3.5 w-3.5 rounded-full" style={{ background: a.color }} />
                   {a.storeName}
                 </span>
                 <span className="text-xs text-muted">Ouvrir sur {store.name}</span>

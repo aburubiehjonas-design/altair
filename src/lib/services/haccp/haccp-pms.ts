@@ -30,6 +30,7 @@ import { shelfLifeSettings } from "@/lib/services/haccp/kitchen-labels";
 import { haccpPeriodSummary } from "@/lib/services/haccp/haccp-period-summary";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { writeAudit } from "@/lib/services/core/audit";
+import { pluriel } from "@/lib/format/pluriel";
 
 const P = schema.haccpPmsProfiles;
 const parisDay = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(d);
@@ -501,7 +502,7 @@ function pmsBlocks(plan: PmsSnapshot, head: string, seal: { qr: Uint8Array; line
     {
       kind: "para",
       size: 9,
-      text: `Sections : ${counts.renseigne} renseignée(s), ${counts.a_valider} à valider, ${counts.manquant} avec donnée manquante. « À valider » : texte type proposé par ALTAIR, à relire et adopter par le responsable. Ce document n'est ni une certification ni une attestation de conformité.`,
+      text: `Sections : ${pluriel(counts.renseigne, "renseignée")}, ${counts.a_valider} à valider, ${counts.manquant} avec donnée manquante. « À valider » : texte type proposé par ALTAIR, à relire et adopter par le responsable. Ce document n'est ni une certification ni une attestation de conformité.`,
     },
   ];
   for (const s of plan.sections) {

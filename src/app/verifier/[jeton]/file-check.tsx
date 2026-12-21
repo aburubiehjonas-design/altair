@@ -19,7 +19,7 @@ export function FileCheck({ sha256 }: { sha256: string }) {
   }
   return (
     <div className="mt-6">
-      <label htmlFor="v-file" className="mb-1.5 block text-meta font-medium text-fg/90">
+      <label htmlFor="v-file" className="mb-1.5 block text-meta font-medium text-fg">
         Déposez le PDF reçu pour le comparer
       </label>
       <input

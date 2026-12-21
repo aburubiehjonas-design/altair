@@ -22,7 +22,7 @@ export type ManagedFolder = { folder: string; label: string; count: number };
 export type MissingRow = { name: string; restaurants: number; products: number };
 
 const small =
-  "inline-flex h-9 items-center gap-1.5 rounded-btn border border-border bg-surface px-3 text-meta font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2 disabled:cursor-not-allowed disabled:opacity-50";
+  "inline-flex h-10 items-center gap-1.5 rounded-btn border border-border bg-surface px-3 text-meta font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2 disabled:cursor-not-allowed disabled:opacity-50";
 const iconBtn = "grid h-8 w-8 place-items-center rounded-full text-muted hover:bg-surface-2 hover:text-fg";
 
 /** Fenêtre native (dialogue) : Échap, la croix ou un clic à côté ferment. */
@@ -210,7 +210,7 @@ export function LibraryManager({
                       className="h-4 w-4 accent-[var(--accent)]"
                     />
                   )}
-                  <h2 className="text-base font-bold">{f.label}</h2>
+                  <h2 className="text-lead font-semibold">{f.label}</h2>
                   <span className="text-xs text-muted">
                     {list.length} photo{list.length > 1 ? "s" : ""}
                   </span>

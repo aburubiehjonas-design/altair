@@ -224,6 +224,8 @@ export interface WatchEmployee {
   cpPrevBalance: string | null;
   /** Bande d'heures : solde prévu au 31/12 après report (minutes), null si la bande est désactivée. */
   bankYearEnd: number | null;
+  /** Reprise après un arrêt maladie ou accident depuis un mois au plus (loi 2024-364, RH-11). */
+  sickReturn?: { to: string; informBy: string } | null;
 }
 
 const daysBetween = (a: string, b: string) =>
@@ -352,6 +354,17 @@ export function watchItems(
         action: "Voir",
       });
   }
+  for (const e of list)
+    if (e.contract && e.sickReturn)
+      out.push({
+        key: `retour-arret-${e.id}`,
+        severity: "orange",
+        title: `${e.name} : congés à lui indiquer après son arrêt`,
+        detail: `Reprise après un arrêt fini le ${frShort(e.sickReturn.to)} · nombre de jours et date limite de report (15 mois) à lui donner avant le ${frShort(e.sickReturn.informBy)}`,
+        href: `/equipe/conges/${e.id}`,
+        action: "Congés",
+        date: e.sickReturn.informBy,
+      });
   const cpLeft = list.filter((e) => e.contract && e.cpPrevBalance && new D(e.cpPrevBalance).gt(0));
   if (cpLeft.length) {
     const sum = cpLeft.reduce((t, e) => t.plus(e.cpPrevBalance!), ZERO);

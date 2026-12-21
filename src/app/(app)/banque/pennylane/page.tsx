@@ -54,7 +54,7 @@ const when = (x: Date) =>
 const tokenEnding = (savedAt: string | null, today: string) =>
   !!savedAt && Date.parse(today) - Date.parse(savedAt) > TOKEN_WARN_DAYS * 86_400_000;
 const small =
-  "h-11 rounded-btn border border-border bg-surface px-3 text-sm font-semibold shadow-xs hover:bg-surface-2 lg:h-9";
+  "h-11 rounded-btn border border-border bg-surface px-3 text-sm font-semibold shadow-xs hover:bg-surface-2 lg:h-10";
 
 export default async function PennylanePage({
   searchParams,
@@ -279,7 +279,7 @@ export default async function PennylanePage({
               écart. Seuls les vrais désaccords sont montrés. */}
           {o.counts.suppliers > 0 && o.gaps.paid + o.gaps.amount + o.notInPennylane.length > 0 && (
             <Card className="sm:col-span-2">
-              <h2 className="mb-1 text-body font-semibold text-fg">Écarts avec ALTAIR</h2>
+              <h2 className="mb-1 text-lead font-semibold text-fg">Écarts avec ALTAIR</h2>
               <ul className="space-y-1 text-sm">
                 <li>{pluriel(o.gaps.paid, "facture payée")} dans Pennylane mais à payer dans ALTAIR</li>
                 <li>{pluriel(o.gaps.amount, "facture")} au montant différent</li>
@@ -298,7 +298,7 @@ export default async function PennylanePage({
 
       {o.supplierRows.length > 0 && (
         <Card className="mt-6 min-w-0">
-          <h2 className="mb-2 text-body font-semibold text-fg">
+          <h2 className="mb-2 text-lead font-semibold text-fg">
             Factures fournisseurs Pennylane{" "}
             <span className="text-sm font-normal text-muted">({o.counts.suppliers})</span>
           </h2>
@@ -337,7 +337,7 @@ export default async function PennylanePage({
                     hidden={{ invoiceId: r.altair.id, paidAt: today }}
                     submit="Marquer payée dans ALTAIR"
                     className="space-y-1"
-                    buttonClass="h-9 rounded-btn border border-border bg-surface font-semibold shadow-xs hover:border-border-strong hover:bg-surface-2 px-3 text-xs"
+                    buttonClass="h-10 rounded-btn border border-border bg-surface font-semibold shadow-xs hover:border-border-strong hover:bg-surface-2 px-3 text-xs"
                   />
                 )}
               </li>
@@ -348,7 +348,7 @@ export default async function PennylanePage({
 
       {o.notInPennylane.length > 0 && (
         <Card className="mt-6 min-w-0">
-          <h2 className="mb-1 text-body font-semibold text-fg">Factures d&apos;ALTAIR introuvables dans Pennylane</h2>
+          <h2 className="mb-1 text-lead font-semibold text-fg">Factures d&apos;ALTAIR introuvables dans Pennylane</h2>
           <p className="mb-2 text-xs text-muted">Pensez à les déposer dans Pennylane pour votre comptable.</p>
           <ul className="divide-y divide-border text-sm">
             {o.notInPennylane.slice(0, 50).map((a) => (
@@ -366,7 +366,7 @@ export default async function PennylanePage({
 
       {o.customers.length > 0 && (
         <Card className="mt-6 min-w-0">
-          <h2 className="mb-2 text-body font-semibold text-fg">
+          <h2 className="mb-2 text-lead font-semibold text-fg">
             Factures clients Pennylane <span className="text-sm font-normal text-muted">({o.counts.customers})</span>
           </h2>
           <ul className="divide-y divide-border text-sm">
@@ -384,7 +384,7 @@ export default async function PennylanePage({
 
       {o.transactions.length > 0 && (
         <Card className="mt-6 min-w-0">
-          <h2 className="mb-2 text-body font-semibold text-fg">
+          <h2 className="mb-2 text-lead font-semibold text-fg">
             Transactions Pennylane{" "}
             <span className="text-sm font-normal text-muted">({o.counts.transactions}, 50 dernières)</span>
           </h2>

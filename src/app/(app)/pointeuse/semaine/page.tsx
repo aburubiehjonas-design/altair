@@ -65,14 +65,14 @@ export default async function ClockWeekPage({
           <div className="flex flex-wrap items-center gap-2 text-sm">
             <Link
               href={q(addDays(monday, -7))}
-              className="inline-flex h-9 items-center rounded-btn border border-border px-3 bg-surface font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2"
+              className="inline-flex h-10 items-center rounded-btn border border-border px-3 bg-surface font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2"
             >
               ← Semaine précédente
             </Link>
             <span className="px-2 font-semibold text-fg">Semaine du {dayLabel(monday)}</span>
             <Link
               href={q(addDays(monday, 7))}
-              className="inline-flex h-9 items-center rounded-btn border border-border px-3 bg-surface font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2"
+              className="inline-flex h-10 items-center rounded-btn border border-border px-3 bg-surface font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2"
             >
               Semaine suivante →
             </Link>

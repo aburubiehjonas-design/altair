@@ -9,7 +9,7 @@ import {
 } from "@/lib/services/team/employee-space";
 import { myLeaveBalance } from "@/lib/services/team/leave";
 import { ABSENCE_PARTS, absenceLabel } from "@/lib/team/planning";
-import { LEAVE_UNITS, fmtDays, fmtRestHours, isNegative } from "@/lib/team/leave";
+import { LEAVE_UNITS, SICK_CARRY_MONTHS, fmtDays, fmtRestHours, isNegative } from "@/lib/team/leave";
 import { todayParis } from "@/lib/web/scope";
 import { ActionForm } from "@/components/ui/action-form";
 import { Badge, EmptyState, Input, Label, Select } from "@/components/ui/primitives";
@@ -76,6 +76,14 @@ export default async function MyAbsences() {
                   </strong>
                 </p>
               )}
+              {leave.sickReturn && leave.cp.eligible && (
+                <p className="mt-3 rounded-xl bg-accent-soft px-3 py-2 text-sm text-fg" data-sick-return>
+                  Après votre arrêt du {day(leave.sickReturn.from)} au {day(leave.sickReturn.to)}, vous disposez de{" "}
+                  <strong>{fmtDays(leave.cp.total)}</strong> de congés. Ceux que l&apos;arrêt vous a empêché de prendre
+                  restent à prendre pendant {SICK_CARRY_MONTHS} mois, au moins jusqu&apos;au{" "}
+                  {day(leave.sickReturn.carryAtLeastUntil)}.
+                </p>
+              )}
               <p className="mt-2 text-xs text-muted">
                 En {LEAVE_UNITS.find((u) => u.code === leave.settings.cpUnit)?.label.toLowerCase()}, à titre indicatif :
                 votre bulletin de paie fait foi.
@@ -85,7 +93,7 @@ export default async function MyAbsences() {
           <Link href="/mon-planning/acompte" className={`${card} flex items-center gap-3 hover:border-border-strong`}>
             <span
               aria-hidden
-              className="grid h-9 w-9 shrink-0 place-items-center rounded-btn bg-accent-soft text-accent"
+              className="grid h-10 w-9 shrink-0 place-items-center rounded-btn bg-accent-soft text-accent"
             >
               <Wallet className="h-4 w-4" />
             </span>

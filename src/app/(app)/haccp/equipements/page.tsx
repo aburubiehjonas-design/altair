@@ -18,6 +18,7 @@ import { archiveEquipmentAction, deleteEquipmentAction } from "../actions";
 import { EstablishmentPicker } from "@/components/ui/establishment-picker";
 import { EquipmentForm } from "./equipment-form";
 import { StarterEquipment } from "./starter-equipment";
+import { pluriel } from "@/lib/format/pluriel";
 
 export const metadata: Metadata = { title: "Équipements HACCP" };
 
@@ -76,7 +77,7 @@ export default async function EquipmentPage({
                 ) : undefined
               }
             >
-              {all.filter((e) => !e.archivedAt).length} équipement(s)
+              {pluriel(all.filter((e) => !e.archivedAt).length, "équipement")}
             </CardTitle>
             {!list.length ? (
               canManage && !all.length ? (
