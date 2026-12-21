@@ -6,6 +6,7 @@
 import { Ticket } from "lucide-react";
 import { cn } from "@/components/ui/cn";
 import type { DayEvents } from "@/lib/services/steering/public-data";
+import { PARIS_EVENTS_CREDIT } from "@/lib/public-data/paris-events";
 
 export function DayEventsBadge({
   ev,
@@ -60,9 +61,7 @@ export function DayEventsBadge({
           ))}
         </ul>
         {ev.count > ev.items.length && <p className="mt-1 text-muted">et {ev.count - ev.items.length} autre(s)</p>}
-        <p className="mt-1.5 border-t border-border/60 pt-1 text-meta text-muted">
-          Source : Que faire à Paris ?, Ville de Paris (ODbL)
-        </p>
+        <p className="mt-1.5 border-t border-border/60 pt-1 text-meta text-muted">Source : {PARIS_EVENTS_CREDIT}</p>
         <button
           type="button"
           popoverTarget={id}
