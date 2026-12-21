@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   attachmentKind,
   autoDecision,
+  senderAuthenticated,
   bareEmail,
   inboxAddress,
   newInboxToken,
@@ -74,5 +75,42 @@ describe("Mercuriales par e-mail : règles", () => {
     expect(autoDecision(l("non_reconnu", null, null))).toBe("non_reconnu");
     expect(autoDecision(l("prix_illisible", null, "i", null))).toBe("prix_illisible");
     expect(autoDecision(l("sans_colis", null))).toBe("sans_colis");
+  });
+});
+
+describe("expéditeur prouvé par Gmail (audit sécurité du 21/12/2026)", () => {
+  const GOOD =
+    " mx.google.com;\r\n       dkim=pass header.i=@martin-mer.fr header.s=s1 header.b=abc;\r\n       spf=pass (google.com: domain of commandes@martin-mer.fr designates 1.2.3.4 as permitted sender) smtp.mailfrom=commandes@martin-mer.fr;\r\n       dmarc=pass (p=QUARANTINE sp=NONE dis=NONE) header.from=martin-mer.fr";
+  it("DMARC, DKIM ou SPF qui passent pour le domaine de « De »", () => {
+    expect(senderAuthenticated(GOOD, "Pêcherie Martin <commandes@martin-mer.fr>")).toBe(true);
+    expect(senderAuthenticated(" mx.google.com; dkim=pass header.i=@mail.martin-mer.fr", "a@martin-mer.fr")).toBe(true);
+    expect(senderAuthenticated(" mx.google.com; spf=pass smtp.mailfrom=x@martin-mer.fr", "a@martin-mer.fr")).toBe(true);
+  });
+  it("refusé : autre domaine, échec, en-tête absent ou pas écrit par Gmail", () => {
+    expect(senderAuthenticated(GOOD, "commandes@autre.fr")).toBe(false);
+    expect(
+      senderAuthenticated(
+        " mx.google.com; dkim=fail header.i=@martin-mer.fr; spf=softfail smtp.mailfrom=x@pirate.io; dmarc=fail header.from=martin-mer.fr",
+        "commandes@martin-mer.fr",
+      ),
+    ).toBe(false);
+    expect(
+      senderAuthenticated(
+        " mx.google.com; dkim=pass header.i=@pirate.io; dmarc=none header.from=martin-mer.fr",
+        "commandes@martin-mer.fr",
+      ),
+    ).toBe(false);
+    expect(senderAuthenticated(null, "commandes@martin-mer.fr")).toBe(false);
+    expect(senderAuthenticated(" pirate.io; dmarc=pass header.from=martin-mer.fr", "commandes@martin-mer.fr")).toBe(
+      false,
+    );
+    expect(senderAuthenticated(" mx.google.com; dkim=pass header.d=fr", "commandes@martin-mer.fr")).toBe(false);
+  });
+  it("rien ne s'applique seul sans expéditeur prouvé ; un prix inchangé ne demande rien", () => {
+    const line = { status: "hausse", itemId: "i", newPrice: "10", variation: "5" };
+    expect(autoDecision({ ...line, trusted: false })).toBe("non_verifie");
+    expect(autoDecision({ ...line, status: "nouveau", variation: null, trusted: false })).toBe("non_verifie");
+    expect(autoDecision({ ...line, status: "identique", variation: "0", trusted: false })).toBe("appliquer");
+    expect(autoDecision({ ...line, trusted: true })).toBe("appliquer");
   });
 });

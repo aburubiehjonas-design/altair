@@ -8,6 +8,7 @@ import { randomBytes } from "node:crypto";
 import { and, asc, eq, inArray, isNotNull, isNull, ne, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
+import { userColumns } from "@/lib/db/user-columns";
 import {
   MFA_REQUIRED_ROLES,
   PERMISSIONS,
@@ -335,7 +336,7 @@ export async function inviteMember(
   return dbx.transaction(async (tx) => {
     // Verrou sur le compte : deux organisations ne le reprennent pas en même temps.
     let [u] = await tx
-      .select()
+      .select(userColumns)
       .from(schema.users)
       .where(sql`lower(${schema.users.email}) = ${d.email}`)
       .limit(1)
