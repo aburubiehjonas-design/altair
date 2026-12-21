@@ -28,7 +28,14 @@ export default async function OldReviewsPreviewPage({
     scope.establishments.find((e) => e.id === raw) ??
     scope.establishments.find((e) => e.id === scope.selection) ??
     (scope.establishments.length === 1 ? scope.establishments[0] : undefined);
-  if (!est) return <EmptyState title="Choisissez un établissement" />;
+  // Audit total v0.700 AX-21 (v0.705) : la page gardait un titre même sans établissement choisi.
+  if (!est)
+    return (
+      <>
+        <PageHeader title="Anciens avis sans réponse" />
+        <EmptyState title="Choisissez un établissement" />
+      </>
+    );
   const p = await oldReviewsPreview(s.ctx, est.id);
   const sample = [...p.items.filter((i) => i.hold), ...p.items.filter((i) => !i.hold)].slice(0, SHOWN);
   return (

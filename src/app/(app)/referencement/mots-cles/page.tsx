@@ -88,7 +88,7 @@ export default async function MotsClesPage({
                 {p.earned < p.total && (
                   <p className="mt-1 text-muted">
                     {p.advice}{" "}
-                    <Link href={`${p.href}?e=${est.id}`} className="text-accent hover:underline">
+                    <Link href={`${p.href}?e=${est.id}`} className="text-accent underline">
                       Ouvrir
                     </Link>
                   </p>
@@ -104,7 +104,7 @@ export default async function MotsClesPage({
           <Alert tone="info" title="Fiche Google pas encore reliée">
             Reliez votre fiche Google dans Réglages › Connexions : ALTAIR relèvera alors chaque mois les recherches qui
             montrent votre fiche. En attendant, le plan est tiré de vos autres données.{" "}
-            <Link href="/administration/connexions" className="text-accent hover:underline">
+            <Link href="/administration/connexions" className="text-accent underline">
               Relier Google
             </Link>
           </Alert>
@@ -120,7 +120,7 @@ export default async function MotsClesPage({
         {k.plan.keywords.length === 0 ? (
           <p className="text-sm text-muted">
             Renseignez la ville de l&apos;établissement et vos cuisines dans la fiche{" "}
-            <Link href={`/referencement?e=${est.id}`} className="text-accent hover:underline">
+            <Link href={`/referencement?e=${est.id}`} className="text-accent underline">
               Référencement
             </Link>{" "}
             : le plan se remplit tout seul.

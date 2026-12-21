@@ -2,6 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
+- [x] Audit total v0.700, lot 5 socle (v0.705) : AX-16, AX-17, AX-21, décision AX-18 (ADR-375) ; AX-19/AX-20 renvoyés aux chantiers sécurité et propreté (K-701).
 - [x] Audit total v0.700, lot 4 démo riche (v0.704) : AX-04, achats de démonstration (fournisseurs, produits, commandes).
 - [x] Audit total v0.700, lot 3 téléphone et site (v0.703) : AX-10, AX-11, AX-15 ; AX-12 laissé (reste K-700).
 - [x] Audit total v0.700, lot 2 impasses (v0.702) : AX-02, AX-05, AX-06, AX-07, AX-08, AX-14, finitions AX-22 (reste K-699).
