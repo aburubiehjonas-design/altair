@@ -132,9 +132,9 @@ export default async function PayrollSettingsPage({
       />
       {books && (
         <section aria-label="Salaires et cotisations comptabilisés" className="mb-4" data-payroll-books>
-          <div className="grid items-start gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            <FigureCard figure={books.payrollChargesHt} />
-            <FigureCard figure={books.laborCostRatio} lowerIsBetter />
+          <div className="grid items-start grid-cols-2 gap-3 sm:gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <FigureCard compact figure={books.payrollChargesHt} />
+            <FigureCard compact figure={books.laborCostRatio} lowerIsBetter />
           </div>
           <p className="mt-2 text-xs text-muted">
             Charges « salaires et cotisations » de la période, saisies ou lues dans Pennylane : le même chiffre que Mon

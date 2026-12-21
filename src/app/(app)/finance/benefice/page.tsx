@@ -29,6 +29,7 @@ import { ScopeFilter } from "@/components/shell/period-filter";
 import { loadScope } from "../../scope-data";
 import { resetTaxSettingsAction, saveTaxSettingsAction } from "./actions";
 import { pluriel } from "@/lib/format/pluriel";
+import { PhoneFold } from "@/components/ui/phone-fold";
 
 export const metadata: Metadata = { title: "Bénéfice avant et après impôt" };
 
@@ -300,8 +301,12 @@ export default async function ProfitPage({
 
       {data && t && (
         <>
-          <div className="grid items-start gap-4 sm:grid-cols-2 lg:grid-cols-4" data-section="profit-cards">
+          <div
+            className="grid items-start grid-cols-2 gap-3 sm:gap-4 sm:grid-cols-2 lg:grid-cols-4"
+            data-section="profit-cards"
+          >
             <FigureCard
+              compact
               figure={t.line.revenueHt}
               previous={n1?.revenueHt}
               previousLabel={n1Label}
@@ -309,6 +314,7 @@ export default async function ProfitPage({
               previous2Label={n2Label}
             />
             <FigureCard
+              compact
               figure={t.line.profitBeforeTax}
               previous={n1?.profitBeforeTax}
               previousLabel={n1Label}
@@ -316,6 +322,7 @@ export default async function ProfitPage({
               previous2Label={n2Label}
             />
             <FigureCard
+              compact
               figure={t.line.tax}
               previous={n1?.tax}
               previousLabel={n1Label}
@@ -324,6 +331,7 @@ export default async function ProfitPage({
               lowerIsBetter
             />
             <FigureCard
+              compact
               figure={t.line.profitAfterTax}
               previous={n1?.profitAfterTax}
               previousLabel={n1Label}
@@ -413,52 +421,56 @@ export default async function ProfitPage({
                   <span className="font-normal text-muted"> · comparé : {cmpLabel.label.toLowerCase()}</span>
                 )}
               </CardTitle>
-              <div className="overflow-x-auto">
-                <table className={tableClass}>
-                  {HEAD(
-                    granularity === "day" ? "Jour" : granularity === "week" ? "Semaine" : "Mois",
-                    !!data.comparePeriod,
-                  )}
-                  <tbody>
-                    {data.rows.map((r) => (
-                      <tr key={r.key} data-bucket={r.key}>
-                        <td className="whitespace-nowrap">
-                          {granularity === "day" ? (
-                            <Link
-                              className="hover:text-accent hover:underline"
-                              href={q({ maille: "hour", jour: r.key })}
-                              title="Voir heure par heure"
-                            >
-                              {r.label}
-                            </Link>
-                          ) : (
-                            r.label
-                          )}
-                          {granularity === "day" && weatherLabel(context?.weather.get(r.key)) && (
-                            <span className="block text-xs text-muted" data-weather>
-                              {weatherLabel(context?.weather.get(r.key))}
-                            </span>
-                          )}
-                          {r.compare && (
-                            <span className="block text-xs text-muted">
-                              vs {frDate(r.compare.period.from)}
-                              {r.compare.period.to !== r.compare.period.from ? ` → ${frDate(r.compare.period.to)}` : ""}
-                              {granularity === "day" && weatherLabel(context?.weather.get(r.compare.period.from))
-                                ? ` (${weatherLabel(context?.weather.get(r.compare.period.from))})`
-                                : ""}
-                            </span>
-                          )}
-                        </td>
-                        <LineCells line={r.line} prev={r.compare?.line} />
+              <PhoneFold label="Voir le tableau détaillé">
+                <div className="overflow-x-auto">
+                  <table className={tableClass}>
+                    {HEAD(
+                      granularity === "day" ? "Jour" : granularity === "week" ? "Semaine" : "Mois",
+                      !!data.comparePeriod,
+                    )}
+                    <tbody>
+                      {data.rows.map((r) => (
+                        <tr key={r.key} data-bucket={r.key}>
+                          <td className="whitespace-nowrap">
+                            {granularity === "day" ? (
+                              <Link
+                                className="hover:text-accent hover:underline"
+                                href={q({ maille: "hour", jour: r.key })}
+                                title="Voir heure par heure"
+                              >
+                                {r.label}
+                              </Link>
+                            ) : (
+                              r.label
+                            )}
+                            {granularity === "day" && weatherLabel(context?.weather.get(r.key)) && (
+                              <span className="block text-xs text-muted" data-weather>
+                                {weatherLabel(context?.weather.get(r.key))}
+                              </span>
+                            )}
+                            {r.compare && (
+                              <span className="block text-xs text-muted">
+                                vs {frDate(r.compare.period.from)}
+                                {r.compare.period.to !== r.compare.period.from
+                                  ? ` → ${frDate(r.compare.period.to)}`
+                                  : ""}
+                                {granularity === "day" && weatherLabel(context?.weather.get(r.compare.period.from))
+                                  ? ` (${weatherLabel(context?.weather.get(r.compare.period.from))})`
+                                  : ""}
+                              </span>
+                            )}
+                          </td>
+                          <LineCells line={r.line} prev={r.compare?.line} />
+                        </tr>
+                      ))}
+                      <tr className="font-semibold">
+                        <td>{t.label}</td>
+                        <LineCells line={t.line} prev={t.compare?.line} />
                       </tr>
-                    ))}
-                    <tr className="font-semibold">
-                      <td>{t.label}</td>
-                      <LineCells line={t.line} prev={t.compare?.line} />
-                    </tr>
-                  </tbody>
-                </table>
-              </div>
+                    </tbody>
+                  </table>
+                </div>
+              </PhoneFold>
             </Card>
           )}
 

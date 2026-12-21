@@ -30,6 +30,7 @@ import { ActionForm } from "@/components/ui/action-form";
 import { FigureCard } from "@/components/finance/figure";
 import { loadScope } from "../../scope-data";
 import { createFixedChargeAction, deleteFixedChargeAction } from "./actions";
+import { PhoneFold } from "@/components/ui/phone-fold";
 
 export const metadata: Metadata = { title: "Charges fixes" };
 
@@ -166,35 +167,37 @@ export default async function FixedChargesPage({
               (pas dans cette grille).
             </p>
           )}
-          <ol className="grid grid-cols-2 gap-1 text-xs sm:grid-cols-4 lg:grid-cols-7" data-daily-revenue>
-            {allDays.map((d) => {
-              const raw = days.get(d);
-              const v = raw !== undefined && Number(raw) !== 0 ? raw : undefined;
-              return (
-                <li key={d} className="rounded-lg border border-border px-2 py-1">
-                  <span className="text-muted">
-                    {dayName(d)} {Number(d.slice(8, 10))}
-                  </span>
-                  <span className="block font-medium tabular-nums">
-                    {v !== undefined ? (
-                      formatEUR(Money.of(v))
-                    ) : d > today ? (
-                      "·"
-                    ) : (
-                      <span className="text-muted">Aucune vente</span>
+          <PhoneFold label="Voir les jours">
+            <ol className="grid grid-cols-2 gap-1 text-xs sm:grid-cols-4 lg:grid-cols-7" data-daily-revenue>
+              {allDays.map((d) => {
+                const raw = days.get(d);
+                const v = raw !== undefined && Number(raw) !== 0 ? raw : undefined;
+                return (
+                  <li key={d} className="rounded-lg border border-border px-2 py-1">
+                    <span className="text-muted">
+                      {dayName(d)} {Number(d.slice(8, 10))}
+                    </span>
+                    <span className="block font-medium tabular-nums">
+                      {v !== undefined ? (
+                        formatEUR(Money.of(v))
+                      ) : d > today ? (
+                        "·"
+                      ) : (
+                        <span className="text-muted">Aucune vente</span>
+                      )}
+                    </span>
+                    {v !== undefined && (
+                      <span
+                        aria-hidden
+                        className="mt-1 block h-1 rounded bg-accent"
+                        style={{ width: `${Math.max(4, Math.round((Number(v) / maxDay) * 100))}%` }}
+                      />
                     )}
-                  </span>
-                  {v !== undefined && (
-                    <span
-                      aria-hidden
-                      className="mt-1 block h-1 rounded bg-accent"
-                      style={{ width: `${Math.max(4, Math.round((Number(v) / maxDay) * 100))}%` }}
-                    />
-                  )}
-                </li>
-              );
-            })}
-          </ol>
+                  </li>
+                );
+              })}
+            </ol>
+          </PhoneFold>
         </Card>
       )}
 

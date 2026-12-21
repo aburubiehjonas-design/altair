@@ -123,15 +123,15 @@ export default async function ResultPage({
           </Alert>
         </div>
       )}
-      <div className="grid items-start gap-4 sm:grid-cols-3">
-        <FigureCard figure={r.revenueHt} />
-        <FigureCard figure={r.chargesHt} />
-        <FigureCard figure={r.operatingResult} emphasis />
+      <div className="grid items-start grid-cols-2 gap-3 sm:gap-4 sm:grid-cols-3">
+        <FigureCard compact figure={r.revenueHt} />
+        <FigureCard compact figure={r.chargesHt} />
+        <FigureCard compact figure={r.operatingResult} emphasis />
       </div>
-      <div className="mt-4 grid items-start gap-4 sm:grid-cols-3">
-        <FigureCard figure={r.costOfGoods} />
-        <FigureCard figure={r.grossMargin} />
-        <FigureCard figure={r.grossMarginRate} />
+      <div className="mt-4 grid items-start grid-cols-2 gap-3 sm:gap-4 sm:grid-cols-3">
+        <FigureCard compact figure={r.costOfGoods} />
+        <FigureCard compact figure={r.grossMargin} />
+        <FigureCard compact figure={r.grossMarginRate} />
       </div>
 
       <section className="mt-4" aria-label="Méthode du coût des marchandises" data-cogs-method={r.cogsMethod.method}>
@@ -178,11 +178,11 @@ export default async function ResultPage({
       </section>
 
       <section className="mt-6" aria-label="Masse salariale estimée" data-section="payroll">
-        <div className="grid items-start gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          <FigureCard figure={r.payrollGross} />
-          <FigureCard figure={r.payrollLoaded} />
-          <FigureCard figure={r.payrollChargesHt} />
-          <FigureCard figure={r.laborCostRatio} />
+        <div className="grid items-start grid-cols-2 gap-3 sm:gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <FigureCard compact figure={r.payrollGross} />
+          <FigureCard compact figure={r.payrollLoaded} />
+          <FigureCard compact figure={r.payrollChargesHt} />
+          <FigureCard compact figure={r.laborCostRatio} />
         </div>
         {r.payrollLoaded.value === null && r.payrollChargesHt.value !== null && (
           <p className="mt-2 text-xs text-muted" data-payroll-source="charges">
@@ -427,61 +427,63 @@ export default async function ResultPage({
       )}
       <Card className="mt-6">
         <CardTitle hint="Montants HT proratisés à la période sélectionnée.">Détail par catégorie</CardTitle>
-        <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Tableau (défilement horizontal)">
-          <table className={tableClass}>
-            <thead>
-              <tr>
-                <th>Poste</th>
-                <th className="text-right">Montant HT</th>
-                <th className="text-right">% du CA HT</th>
-                <th>Statut</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr className="font-semibold">
-                <td>Chiffre d&apos;affaires HT</td>
-                <td className="num text-right">
-                  {r.revenueHt.value ? formatEUR(Money.of(r.revenueHt.value)) : "Donnée manquante"}
-                </td>
-                <td className="num text-right">{r.revenueHt.value ? "100,00 %" : "—"}</td>
-                <td>
-                  <StatusBadge status={r.revenueHt.status} />
-                </td>
-              </tr>
-              <tr>
-                <td className="text-xs text-muted" colSpan={4}>
-                  Coût des marchandises — {COGS_METHOD_LABEL[r.cogsMethod.method]}
-                </td>
-              </tr>
-              {cogsRows.map(catRow)}
-              <tr className="font-semibold" data-row="gross-margin">
-                <td>Marge brute estimée</td>
-                <td className="num text-right">
-                  {r.grossMargin.value ? formatEUR(Money.of(r.grossMargin.value)) : "Donnée manquante"}
-                </td>
-                <td className="num text-right">
-                  {r.grossMarginRate.value ? r.grossMarginRate.value.replace(".", ",") + " %" : "—"}
-                </td>
-                <td>
-                  <StatusBadge status={r.grossMargin.status} />
-                </td>
-              </tr>
-              {otherRows.map(catRow)}
-              <tr className="font-semibold">
-                <td>Résultat opérationnel estimé</td>
-                <td className="num text-right">
-                  {r.operatingResult.value ? formatEUR(Money.of(r.operatingResult.value)) : "Donnée manquante"}
-                </td>
-                <td className="num text-right">
-                  {r.operatingMargin.value ? r.operatingMargin.value.replace(".", ",") + " %" : "—"}
-                </td>
-                <td>
-                  <StatusBadge status={r.operatingResult.status} />
-                </td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
+        <PhoneFold label="Voir le détail par catégorie">
+          <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Tableau (défilement horizontal)">
+            <table className={tableClass}>
+              <thead>
+                <tr>
+                  <th>Poste</th>
+                  <th className="text-right">Montant HT</th>
+                  <th className="text-right">% du CA HT</th>
+                  <th>Statut</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr className="font-semibold">
+                  <td>Chiffre d&apos;affaires HT</td>
+                  <td className="num text-right">
+                    {r.revenueHt.value ? formatEUR(Money.of(r.revenueHt.value)) : "Donnée manquante"}
+                  </td>
+                  <td className="num text-right">{r.revenueHt.value ? "100,00 %" : "—"}</td>
+                  <td>
+                    <StatusBadge status={r.revenueHt.status} />
+                  </td>
+                </tr>
+                <tr>
+                  <td className="text-xs text-muted" colSpan={4}>
+                    Coût des marchandises — {COGS_METHOD_LABEL[r.cogsMethod.method]}
+                  </td>
+                </tr>
+                {cogsRows.map(catRow)}
+                <tr className="font-semibold" data-row="gross-margin">
+                  <td>Marge brute estimée</td>
+                  <td className="num text-right">
+                    {r.grossMargin.value ? formatEUR(Money.of(r.grossMargin.value)) : "Donnée manquante"}
+                  </td>
+                  <td className="num text-right">
+                    {r.grossMarginRate.value ? r.grossMarginRate.value.replace(".", ",") + " %" : "—"}
+                  </td>
+                  <td>
+                    <StatusBadge status={r.grossMargin.status} />
+                  </td>
+                </tr>
+                {otherRows.map(catRow)}
+                <tr className="font-semibold">
+                  <td>Résultat opérationnel estimé</td>
+                  <td className="num text-right">
+                    {r.operatingResult.value ? formatEUR(Money.of(r.operatingResult.value)) : "Donnée manquante"}
+                  </td>
+                  <td className="num text-right">
+                    {r.operatingMargin.value ? r.operatingMargin.value.replace(".", ",") + " %" : "—"}
+                  </td>
+                  <td>
+                    <StatusBadge status={r.operatingResult.status} />
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </PhoneFold>
       </Card>
 
       {flagged.length > 0 && (
@@ -564,11 +566,11 @@ export default async function ResultPage({
         </Card>
       )}
 
-      <div className="mt-6 grid items-start gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <FigureCard figure={r.foodCostRatio} />
-        <FigureCard figure={r.beverageCostRatio} />
-        <FigureCard figure={r.laborCostRatio} />
-        <FigureCard figure={r.primeCostRatio} />
+      <div className="mt-6 grid items-start grid-cols-2 gap-3 sm:gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <FigureCard compact figure={r.foodCostRatio} />
+        <FigureCard compact figure={r.beverageCostRatio} />
+        <FigureCard compact figure={r.laborCostRatio} />
+        <FigureCard compact figure={r.primeCostRatio} />
       </div>
 
       {sales && (
@@ -583,11 +585,11 @@ export default async function ResultPage({
             </Link>
           </h2>
           <PhoneFold label="Tickets, TVA et détail des ventes">
-            <div className="grid items-start gap-4 sm:grid-cols-2 xl:grid-cols-4">
-              <FigureCard figure={sales.tickets} />
-              <FigureCard figure={sales.averageTicketTtc} />
-              <FigureCard figure={sales.averageTicketHt} />
-              <FigureCard figure={sales.vatCollected} />
+            <div className="grid items-start grid-cols-2 gap-3 sm:gap-4 sm:grid-cols-2 xl:grid-cols-4">
+              <FigureCard compact figure={sales.tickets} />
+              <FigureCard compact figure={sales.averageTicketTtc} />
+              <FigureCard compact figure={sales.averageTicketHt} />
+              <FigureCard compact figure={sales.vatCollected} />
             </div>
             <div className="grid gap-4 xl:grid-cols-2">
               <Card>
@@ -678,10 +680,10 @@ export default async function ResultPage({
                 )}
               </Card>
             </div>
-            <div className="grid items-start gap-4 sm:grid-cols-2 xl:grid-cols-3">
-              <FigureCard figure={sales.discountsTtc} />
-              <FigureCard figure={sales.compsTtc} />
-              <FigureCard figure={sales.discountRatePct} />
+            <div className="grid items-start grid-cols-2 gap-3 sm:gap-4 sm:grid-cols-2 xl:grid-cols-3">
+              <FigureCard compact figure={sales.discountsTtc} />
+              <FigureCard compact figure={sales.compsTtc} />
+              <FigureCard compact figure={sales.discountRatePct} />
             </div>
             <div className="grid items-start gap-4 xl:grid-cols-2">
               <SalesBreakdownCard

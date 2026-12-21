@@ -306,7 +306,7 @@ export default async function AuditJournalPage({
                 </span>
               )}
             </p>
-            <PhoneMore count={res.rows.length}>
+            <PhoneMore count={res.rows.length} step={10}>
               <ul className="divide-y divide-border md:hidden" data-audit-cards>
                 {res.rows.map((r) => (
                   <li key={r.id} className="py-3" data-audit-card={r.action} data-audit-row={r.action}>

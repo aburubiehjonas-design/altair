@@ -109,13 +109,13 @@ export async function CashView({
         ))}
       </div>
 
-      <div className="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
-        <FigureCard figure={p.figures.balance} emphasis />
-        <FigureCard figure={p.figures.end} />
-        <FigureCard figure={p.figures.low} />
-        <FigureCard figure={p.figures.payables} />
-        <FigureCard figure={p.figures.receivables} />
-        <FigureCard figure={p.figures.vat} />
+      <div className="mb-6 grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-3">
+        <FigureCard compact figure={p.figures.balance} emphasis />
+        <FigureCard compact figure={p.figures.end} />
+        <FigureCard compact figure={p.figures.low} />
+        <FigureCard compact figure={p.figures.payables} />
+        <FigureCard compact figure={p.figures.receivables} />
+        <FigureCard compact figure={p.figures.vat} />
       </div>
 
       {p.series.length > 0 && (

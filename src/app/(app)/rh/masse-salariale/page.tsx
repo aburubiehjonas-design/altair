@@ -158,22 +158,23 @@ export default async function RhPayrollPage({
         <>
           <section
             aria-label="L'essentiel"
-            className="grid items-start gap-4 sm:grid-cols-2 xl:grid-cols-4"
+            className="grid items-start grid-cols-2 gap-3 sm:gap-4 sm:grid-cols-2 xl:grid-cols-4"
             data-section="rh-payroll-key"
           >
             <FigureCard
+              compact
               figure={data.current.actualLoaded}
               previous={data.previous.actualLoaded}
               lowerIsBetter
               emphasis
             />
-            <FigureCard figure={data.current.ratioActual} previous={data.previous.ratioActual} lowerIsBetter />
+            <FigureCard compact figure={data.current.ratioActual} previous={data.previous.ratioActual} lowerIsBetter />
             {data.bookedN && data.bookedN1 ? (
-              <FigureCard figure={data.bookedN} previous={data.bookedN1} lowerIsBetter />
+              <FigureCard compact figure={data.bookedN} previous={data.bookedN1} lowerIsBetter />
             ) : (
-              <FigureCard figure={data.current.plannedLoaded} />
+              <FigureCard compact figure={data.current.plannedLoaded} />
             )}
-            <FigureCard figure={data.current.projection} />
+            <FigureCard compact figure={data.current.projection} />
           </section>
 
           <div className="mt-6 grid items-start gap-6 xl:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">

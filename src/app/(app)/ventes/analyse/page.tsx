@@ -378,7 +378,10 @@ export default async function SalesDetailPage({
         </Card>
       ) : (
         <>
-          <section aria-label="Indicateurs" className="grid items-stretch gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          <section
+            aria-label="Indicateurs"
+            className="grid items-stretch grid-cols-2 gap-3 sm:gap-4 sm:grid-cols-2 xl:grid-cols-4"
+          >
             {(
               [
                 ["revenueHt", false],
@@ -392,6 +395,7 @@ export default async function SalesDetailPage({
               ] as const
             ).map(([key, lower]) => (
               <FigureCard
+                compact
                 key={key}
                 figure={k[key]}
                 previous={pk?.[key]}

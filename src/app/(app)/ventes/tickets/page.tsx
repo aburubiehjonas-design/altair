@@ -9,6 +9,7 @@ import { Alert, Badge, Card, EmptyState, PageHeader, buttonClass, tableClass } f
 import { loadScope } from "../../scope-data";
 import { DetailFilterForm, detailQuery, parseDetailFilters } from "../detail-filters";
 import { pluriel } from "@/lib/format/pluriel";
+import { PhoneMore } from "@/components/ui/phone-more";
 
 export const metadata: Metadata = { title: "Tickets de caisse" };
 
@@ -151,73 +152,75 @@ export default async function TicketsPage({
                 </Badge>
               )}
             </p>
-            <div className="overflow-x-auto">
-              <table className={`${tableClass} [&_th.text-right]:text-right`}>
-                <thead>
-                  <tr>
-                    <th>Date</th>
-                    <th>Heure</th>
-                    <th>Ticket</th>
-                    {scope.establishmentIds.length > 1 && <th>Établissement</th>}
-                    <th>Service</th>
-                    {res.withServerDetail && <th>Serveur</th>}
-                    <th>Table</th>
-                    <th>Canal</th>
-                    <th className="text-right">Couverts</th>
-                    <th className="text-right">Articles</th>
-                    <th className="text-right">Total TTC</th>
-                    <th>Paiement</th>
-                    <th>À vérifier</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {res.rows.map((t) => (
-                    <tr key={t.key} data-ticket={t.ticketRef}>
-                      <td className="num whitespace-nowrap">{fmtDay(t.businessDate)}</td>
-                      <td className="num">{t.time ?? "—"}</td>
-                      <td>
-                        <Link
-                          className="whitespace-nowrap font-medium text-accent hover:underline"
-                          href={`/ventes/tickets/detail?${new URLSearchParams({ e: t.establishmentId, d: t.businessDate, ref: t.ticketRef })}`}
-                        >
-                          {t.ticketRef}
-                        </Link>
-                      </td>
-                      {scope.establishmentIds.length > 1 && (
-                        <td className="text-xs">{estName.get(t.establishmentId)}</td>
-                      )}
-                      <td className="text-xs">{t.service ?? "—"}</td>
-                      {res.withServerDetail && <td className="text-xs">{t.servers.join(", ") || "—"}</td>}
-                      <td className="text-xs">{t.table ?? "—"}</td>
-                      <td className="text-xs">{t.channel ? (CHANNEL_LABELS[t.channel] ?? t.channel) : "—"}</td>
-                      <td className="num text-right">{t.covers ?? "—"}</td>
-                      <td className="num text-right">
-                        {t.items ? t.items.replace(/\.?0+$/, "").replace(".", ",") : "—"}
-                      </td>
-                      <td className="num text-right">{eur(t.ttc)}</td>
-                      <td className="text-xs">
-                        {t.payments.length
-                          ? t.payments.map((p) => p.method).join(" + ")
-                          : t.lineMethods.join(", ") || "—"}
-                      </td>
-                      <td>
-                        {t.flags
-                          .filter((f) => f !== "v1")
-                          .map((f) => (
-                            <Badge
-                              key={f}
-                              tone={f === "refund" || f === "payment_gap" ? "warning" : "neutral"}
-                              className="mr-1"
-                            >
-                              {TICKET_FLAG_LABEL[f]}
-                            </Badge>
-                          ))}
-                      </td>
+            <PhoneMore count={res.rows.length}>
+              <div className="overflow-x-auto">
+                <table className={`${tableClass} [&_th.text-right]:text-right`}>
+                  <thead>
+                    <tr>
+                      <th>Date</th>
+                      <th>Heure</th>
+                      <th>Ticket</th>
+                      {scope.establishmentIds.length > 1 && <th>Établissement</th>}
+                      <th>Service</th>
+                      {res.withServerDetail && <th>Serveur</th>}
+                      <th>Table</th>
+                      <th>Canal</th>
+                      <th className="text-right">Couverts</th>
+                      <th className="text-right">Articles</th>
+                      <th className="text-right">Total TTC</th>
+                      <th>Paiement</th>
+                      <th>À vérifier</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+                  </thead>
+                  <tbody>
+                    {res.rows.map((t) => (
+                      <tr key={t.key} data-ticket={t.ticketRef}>
+                        <td className="num whitespace-nowrap">{fmtDay(t.businessDate)}</td>
+                        <td className="num">{t.time ?? "—"}</td>
+                        <td>
+                          <Link
+                            className="whitespace-nowrap font-medium text-accent hover:underline"
+                            href={`/ventes/tickets/detail?${new URLSearchParams({ e: t.establishmentId, d: t.businessDate, ref: t.ticketRef })}`}
+                          >
+                            {t.ticketRef}
+                          </Link>
+                        </td>
+                        {scope.establishmentIds.length > 1 && (
+                          <td className="text-xs">{estName.get(t.establishmentId)}</td>
+                        )}
+                        <td className="text-xs">{t.service ?? "—"}</td>
+                        {res.withServerDetail && <td className="text-xs">{t.servers.join(", ") || "—"}</td>}
+                        <td className="text-xs">{t.table ?? "—"}</td>
+                        <td className="text-xs">{t.channel ? (CHANNEL_LABELS[t.channel] ?? t.channel) : "—"}</td>
+                        <td className="num text-right">{t.covers ?? "—"}</td>
+                        <td className="num text-right">
+                          {t.items ? t.items.replace(/\.?0+$/, "").replace(".", ",") : "—"}
+                        </td>
+                        <td className="num text-right">{eur(t.ttc)}</td>
+                        <td className="text-xs">
+                          {t.payments.length
+                            ? t.payments.map((p) => p.method).join(" + ")
+                            : t.lineMethods.join(", ") || "—"}
+                        </td>
+                        <td>
+                          {t.flags
+                            .filter((f) => f !== "v1")
+                            .map((f) => (
+                              <Badge
+                                key={f}
+                                tone={f === "refund" || f === "payment_gap" ? "warning" : "neutral"}
+                                className="mr-1"
+                              >
+                                {TICKET_FLAG_LABEL[f]}
+                              </Badge>
+                            ))}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </PhoneMore>
             {res.pages > 1 && (
               <nav className="mt-3 flex items-center gap-2 text-sm" aria-label="Pages">
                 {res.page > 1 && (
