@@ -7,7 +7,7 @@
  * - SMS (adaptateur de prestataire ; prestataire simulé tant que le porteur n'en a pas choisi : rien n'est envoyé).
  * Chaque envoi laisse une ligne d'historique (`notification_deliveries`), sans le texte complet.
  */
-import { and, asc, desc, eq, inArray, isNotNull, isNull, lt, lte, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, lt, lte, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import {
@@ -435,6 +435,55 @@ function schedulePushFlush() {
     void deliverPendingPush();
   }, 2000);
   g.__altairPushFlush.unref?.();
+}
+
+/**
+ * AP2-11 (audit applis, v0.777) : alerte poussée aussi vers les tablettes et téléphones HACCP appairés de l'établissement
+ * (sans compte : jeton rangé sous le compte technique de l'appareil, voir saveTabletPushAction). Seulement les jetons
+ * enregistrés depuis le dernier appairage : un ancien téléphone ré-appairé ailleurs ne reçoit plus rien. Rien en
+ * démonstration (comme les comptes).
+ */
+export async function pushToHaccpTablets(
+  dbx: DB | Tx,
+  organizationId: string,
+  establishmentId: string,
+  n: { title: string; body?: string | null; href?: string | null; category?: string },
+): Promise<number> {
+  const T = schema.tabletDevices;
+  const [org] = await dbx
+    .select({ isDemo: schema.organizations.isDemo })
+    .from(schema.organizations)
+    .where(eq(schema.organizations.id, organizationId));
+  if (!org || (org.isDemo && !pushLogTransport())) return 0;
+  const rows = await dbx
+    .select({ id: S.id, userId: S.userId })
+    .from(S)
+    .innerJoin(T, eq(T.serviceUserId, S.userId))
+    .where(
+      and(
+        eq(S.organizationId, organizationId),
+        eq(T.organizationId, organizationId),
+        eq(T.establishmentId, establishmentId),
+        eq(T.mode, "haccp"),
+        isNotNull(T.pairedAt),
+        isNull(T.revokedAt),
+        gte(S.createdAt, T.pairedAt),
+      ),
+    );
+  const title = n.title.slice(0, 200);
+  for (const r of rows)
+    await dbx.insert(D).values({
+      organizationId,
+      category: n.category ?? "hygiene",
+      title,
+      userId: r.userId,
+      channel: "push",
+      status: "en_attente",
+      pushSubscriptionId: r.id,
+      payload: { body: (n.body ?? "").slice(0, 500), href: n.href ?? null },
+    });
+  if (rows.length) schedulePushFlush();
+  return rows.length;
 }
 
 /** Historique de plus de 180 jours effacé (planificateur). */

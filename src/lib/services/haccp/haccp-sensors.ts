@@ -22,7 +22,7 @@ import { HaccpError } from "@/lib/haccp/errors";
 import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { openCorrectiveActionTx } from "@/lib/services/haccp/haccp-corrective";
-import { dispatchNotification, membersWith } from "@/lib/services/core/notification-center";
+import { dispatchNotification, membersWith, pushToHaccpTablets } from "@/lib/services/core/notification-center";
 import { DomainError } from "@/lib/errors";
 
 const isUuid = (v: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
@@ -312,13 +312,18 @@ async function ingestForSensor(
         // Début d'écart : les responsables HACCP de l'établissement sont prévenus tout de suite (cloche, e-mail, téléphone selon leurs préférences),
         // une seule fois par épisode (pas une alerte par mesure tant que l'action corrective est ouverte).
         const who = await membersWith(tx, s.organizationId, "haccp.manage", s.establishmentId);
-        await dispatchNotification(tx, s.organizationId, who, {
-          category: "hygiene",
-          kind: "temperature_hors_plage",
+        const alert = {
           title: `${q.name} : ${t.replace(".", ",").replace("-", "−")} °C hors plage`,
           body: `Mesure de la sonde « ${s.name} » (plage ${formatRange(q.tempMin, q.tempMax)}). Vérifier la porte, le chargement et le groupe froid.`,
           href: `/haccp/actions-correctives?e=${s.establishmentId}`,
+        };
+        await dispatchNotification(tx, s.organizationId, who, {
+          category: "hygiene",
+          kind: "temperature_hors_plage",
+          ...alert,
         });
+        // AP2-11 (v0.777) : la tablette HACCP de la cuisine est prévenue aussi (pas seulement les téléphones des responsables).
+        await pushToHaccpTablets(tx, s.organizationId, s.establishmentId, { ...alert, href: "/haccp" });
       }
     }
     return { stored: true, conform, readingId: reading!.id, correctiveActionId: ca };

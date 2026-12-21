@@ -14,13 +14,18 @@ import {
   takePushDeviceCookie,
 } from "@/lib/auth/session";
 import { getSession, logout } from "@/lib/services/core/auth";
-import { forgetNativeDevice } from "@/lib/services/core/notification-center";
+import {
+  forgetNativeDevice,
+  NotificationError,
+  saveNativePushSubscription,
+} from "@/lib/services/core/notification-center";
 import {
   TABLET_HOME,
   TABLET_MODES,
   TabletError,
   chooseHaccpPerson,
   pairTablet,
+  tabletServiceUser,
   unpairOwnDevice,
   type TabletMode,
 } from "@/lib/services/account/tablets";
@@ -103,4 +108,35 @@ export async function chooseHaccpPersonAction(f: FormData): Promise<void> {
   else await clearTabletOperatorCookie();
   const back = String(f.get("back") ?? "/haccp");
   redirect(back.startsWith("/haccp") ? back : "/haccp");
+}
+
+/**
+ * AP2-11 (audit applis, v0.777) : jeton de notification d'une tablette ou d'un téléphone HACCP appairé (appli HACCP des
+ * stores), rangé sous le compte technique de l'appareil (jamais sous la personne choisie dans « Qui enregistre ? »).
+ */
+export async function saveTabletPushAction(input: { platform: string; token: string }): Promise<FormState> {
+  const t = await currentTablet();
+  const app = storeAppFromUserAgent((await headers()).get("user-agent"));
+  if (!t || t.device.mode !== "haccp" || app?.code !== "haccp")
+    return { status: "error", message: "Seulement depuis l'appli ALTAIR - HACCP appairée." };
+  try {
+    const serviceUserId = await tabletServiceUser(t.device.id);
+    if (!serviceUserId) return { status: "error", message: "Appareil introuvable : appairez-le à nouveau." };
+    await saveNativePushSubscription(
+      { ...t.ctx, userId: serviceUserId },
+      {
+        platform: input.platform === "ios" ? "ios" : "android",
+        token: String(input.token ?? "").slice(0, 4096),
+        app: "haccp",
+        label: `Tablette HACCP · ${t.device.name}`.slice(0, 60),
+      },
+    );
+    return { status: "success", message: "Cet appareil recevra les alertes HACCP." };
+  } catch (e) {
+    if (e instanceof NotificationError) return { status: "error", message: e.message };
+    if ((e as { name?: string }).name === "ZodError")
+      return { status: "error", message: "Jeton de notification refusé." };
+    console.error("[tablette:notifications]", e);
+    return { status: "error", message: "Erreur technique : rien n'a été modifié." };
+  }
 }

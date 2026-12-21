@@ -9,7 +9,7 @@ import { Alert } from "@/components/ui/primitives";
 import type { FormState } from "@/components/ui/action-form";
 import { shrinkPhoto } from "@/lib/web/shrink-photo";
 import { cleaningFromForm } from "@/lib/haccp/offline-actions";
-import { cleaningWithFallback, isOffline, keepOffline } from "../offline-sync";
+import { cleaningWithFallback, isOffline, keepOffline, useOfflineSent } from "../offline-sync";
 import { pluriel } from "@/lib/format/pluriel";
 
 const idle: FormState = { status: "idle", message: null };
@@ -58,6 +58,7 @@ export function CleaningForm({ establishmentId, zones }: { establishmentId: stri
   const [comment, setComment] = useState("");
   const [showAll, setShowAll] = useState(false);
   const [offlineMsg, setOfflineMsg] = useState<string | null>(null);
+  useOfflineSent(() => setOfflineMsg(null));
   if (useChanged(s) && s.status === "success") {
     setRef(crypto.randomUUID());
     setChecked(new Set());
