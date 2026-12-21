@@ -171,8 +171,8 @@ export default async function ChecklistsPage({
                         </td>
                         <td className="text-xs">
                           <span className="text-success">{r.yesCount} oui</span> ·{" "}
-                          <span className={r.noCount ? "text-danger" : ""}>{r.noCount} non</span> · {r.naCount} non
-                          évalué(s)
+                          <span className={r.noCount ? "text-danger" : ""}>{r.noCount} non</span> ·{" "}
+                          {pluriel(r.naCount, "non évalué", "non évalués")}
                         </td>
                         <td className="text-xs">{by}</td>
                       </tr>

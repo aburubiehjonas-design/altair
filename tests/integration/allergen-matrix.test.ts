@@ -227,6 +227,11 @@ describe("A-20 : plats de la page par établissement", () => {
     expect((await publicAllergenMenuCached(p!.token))?.dishes.map((d) => d.name)).toEqual(["Tarte salée"]);
     const pB = await setAllergenPage(A.ctx, est2, "activer");
     expect((await publicAllergenMenuCached(pB!.token))?.dishes).toHaveLength(all.length);
+    // K-580 : l'écran HACCP de l'équipe suit la carte de l'établissement ; l'autre établissement garde toute la carte.
+    expect((await haccpAllergens(A.ctx, est)).dishes.map((d) => d.name)).toEqual(["Tarte salée"]);
+    expect((await haccpAllergens(A.ctx, est2)).dishes).toHaveLength(all.length);
+    expect((await haccpAllergens(A.ctx)).dishes).toHaveLength(all.length);
+    await expect(haccpAllergens(B.ctx, est)).rejects.toThrow();
     await setAllergenPageDishes(
       A.ctx,
       est,

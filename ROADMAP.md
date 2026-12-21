@@ -1,5 +1,7 @@
 # Feuille de route
 
+**21/12/2026 (v0.775)** : HACCP et pages communes 100/100, tour 1 : page Aide créée (le menu du compte menait à une page introuvable), allergènes de l'équipe et matrice imprimée par établissement, pluriels et textes HACCP.
+
 **21/12/2026 (v0.761)** : audit des 5 applis v0.705, lot 3 « nouvelle version » préparée : fichiers ouverts par-dessus l'appli, taille du texte de l'iPhone, liens altair.paris qui ouvrent l'appli et mots de passe, démarrage sans réseau ; publication sur les stores avec le go de Jonas.
 
 **21/12/2026 (v0.760)** : second nettoyage des modules retirés (moteur interne, ~28 400 lignes, assistant IA, plan de salle, devis, simulations de rachat…), aucune table supprimée, pas de migration (K-734).
