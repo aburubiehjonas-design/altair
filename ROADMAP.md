@@ -1,8 +1,10 @@
 # Feuille de route
 
 **21/12/2026 (v0.733)** : audit des 5 applis v0.705, lot 1 « plus d'impasse » : la mauvaise appli dit laquelle est la vôtre, attestation expliquée avant de cliquer, notification d'essai, borne et barre Commande corrigées.
+**21/12/2026 (v0.732)** : site vitrine 100/100 : captures refaites au design actuel, captures téléphone lisibles, contrastes et zones de toucher ; HTTP/2 attend l'accord de Jonas.
 
 **21/12/2026 (v0.731)** : audit rôles et réglages : plus d'escalade de droits par la gestion des membres, rôle Achats qui arrive sur Achats, rôles lisibles module par module (comparaison des rôles, Mes accès), gérant de groupe verrouillé.
+
 **21/12/2026 (v0.706)** : accueil du site raccourci d'environ 15 % (sections resserrées, démonstration sur sa page), accord de Jonas.
 
 **21/12/2026 (v0.705)** : audit total v0.700, lot 5 « socle » : Pennylane expliqué en trois étapes, test Android relancé une fois, finitions d'accessibilité, décision sur le cloisonnement forcé (ADR-375). Les 5 lots de l'audit sont faits.
