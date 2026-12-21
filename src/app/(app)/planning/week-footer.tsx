@@ -8,7 +8,14 @@ import type { PlanningView } from "./view-data";
 
 /** Panneau des heures et coûts, puis alertes de la semaine. */
 export function WeekFooter({ v }: { v: PlanningView }) {
-  const { s, est, today, monday, monthTotals, monthLabel, w, canManage, base, clocked, strip, realStrip } = v;
+  const { s, est, today, monday, monthTotals, monthLabel, w, canManage, base, clocked, strip, realStrip, hotels } = v;
+  const monthName = (p: string) =>
+    new Date(`${p.slice(0, 7)}-15T12:00:00Z`).toLocaleDateString("fr-FR", {
+      month: "long",
+      year: "numeric",
+      timeZone: "UTC",
+    });
+  const pctFr = (x: string) => `${Number(x).toFixed(1).replace(".", ",")} %`;
   return (
     <>
       <PlanningStatsDock
@@ -43,6 +50,15 @@ export function WeekFooter({ v }: { v: PlanningView }) {
         }
         realNote={`Réel : ventes de la caisse${hasPermission(s.ctx, "sales.view") ? "" : " (non visibles pour votre rôle)"}, heures des shifts validés${clocked ? ", sinon pointées" : ""}.`}
       />
+
+      {/* v0.764 : occupation des hôtels de Paris (INSEE, mensuelle, publiée environ deux mois après) : la saison, pas la semaine. */}
+      {hotels && (
+        <p className="mt-3 text-meta text-muted" data-hotel-occupancy>
+          Hôtels de Paris : {pctFr(hotels.value)} de chambres occupées en {monthName(hotels.period)}
+          {hotels.lastYear ? ` (${pctFr(hotels.lastYear)} un an plus tôt)` : ""}. Source INSEE, publié avec environ deux
+          mois de retard.
+        </p>
+      )}
 
       {w.alerts.length > 0 && (
         <section id="alertes" className="mt-5 scroll-mt-24 rounded-tile border border-border bg-surface p-4">

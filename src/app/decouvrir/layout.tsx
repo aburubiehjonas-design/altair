@@ -3,6 +3,7 @@ import { SiteFooter } from "@/components/site/footer";
 import { SiteHeader } from "@/components/site/header";
 import { SiteMotion } from "@/components/site/motion";
 import { siteSignupOpen } from "@/lib/site/signup";
+import { publicSocials } from "@/lib/services/platform/promotion";
 import { siteUrl } from "@/lib/site/url";
 import { JsonLd } from "@/components/site/json-ld";
 import { siteGraph } from "@/lib/site/schema";
@@ -54,10 +55,10 @@ export const metadata: Metadata = {
 };
 
 export default async function SiteLayout({ children }: { children: React.ReactNode }) {
-  const signupOpen = await siteSignupOpen();
+  const [signupOpen, socials] = await Promise.all([siteSignupOpen(), publicSocials()]);
   return (
     <div className="site min-h-dvh overflow-x-clip bg-canvas text-fg">
-      <JsonLd data={siteGraph()} />
+      <JsonLd data={siteGraph(socials.map((n) => n.url))} />
       <a
         href="#contenu"
         className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[90] focus:rounded-full focus:bg-white focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-night-3"
@@ -70,7 +71,7 @@ export default async function SiteLayout({ children }: { children: React.ReactNo
         comingSoon={COMING_SOON.map(({ name }) => ({ name }))}
       />
       <main id="contenu">{children}</main>
-      <SiteFooter signupOpen={signupOpen} />
+      <SiteFooter signupOpen={signupOpen} socials={socials} />
       <SiteMotion />
     </div>
   );

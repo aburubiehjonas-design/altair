@@ -21,6 +21,7 @@
  */
 import { D } from "@/lib/finance/decimal";
 import { addDays } from "./planning";
+import { addMonths } from "./development";
 
 export type LeaveUnit = "ouvrables" | "ouvres";
 export const LEAVE_UNITS: { code: LeaveUnit; label: string; hint: string }[] = [
@@ -396,3 +397,56 @@ export const fmtRestHours = (min: number) => {
   return `${min < 0 ? "-" : ""}${h} h${m ? ` ${String(m).padStart(2, "0")}` : ""}`;
 };
 export const isNegative = (v: string) => new D(v).isNegative() && !new D(v).isZero();
+
+/* ── Retour d'arrêt (loi n° 2024-364, audit RH du 21/12, RH-11) ───────────── */
+
+/** Arrêts qui ouvrent l'information du salarié à la reprise (C. trav. art. L3141-19-3). */
+export const SICK_LEAVE_KINDS: ReadonlySet<string> = new Set([
+  "maladie",
+  "maladie_pro",
+  "accident_travail",
+  "accident_trajet",
+]);
+/** Report des congés que l'arrêt a empêché de prendre (art. L3141-19-1). */
+export const SICK_CARRY_MONTHS = 15;
+
+export interface SickReturn {
+  /** Premier et dernier jour de l'arrêt (jours d'absence posés au planning, coupures de 3 jours au plus réunies). */
+  from: string;
+  to: string;
+  /** Lendemain du dernier jour d'arrêt. */
+  returnOn: string;
+  /** L'employeur informe le salarié dans le mois qui suit la reprise (art. L3141-19-3). */
+  informBy: string;
+  /** Les 15 mois de report courent à partir de cette information : au plus tôt jusqu'à cette date. */
+  carryAtLeastUntil: string;
+}
+
+/**
+ * Dernier arrêt de travail terminé dont la reprise date d'un mois au plus : à la reprise, l'employeur doit dire au
+ * salarié combien de jours de congés il a et jusqu'à quand il peut les prendre (art. L3141-19-3). Null sinon, et
+ * tant que l'arrêt continue (un arrêt posé jusqu'à aujourd'hui ou au-delà n'est pas fini).
+ */
+export function sickReturnOf(absences: readonly LeaveAbsence[], today: string): SickReturn | null {
+  const days = [...new Set(absences.filter((a) => SICK_LEAVE_KINDS.has(a.kind)).map((a) => a.date))].sort();
+  if (!days.length) return null;
+  const blocks: { from: string; to: string }[] = [];
+  for (const d of days) {
+    const last = blocks.at(-1);
+    if (last && addDays(last.to, 4) > d) last.to = d;
+    else blocks.push({ from: d, to: d });
+  }
+  // Dernier arrêt commencé ; s'il se prolonge aujourd'hui ou après (coupure de 3 jours au plus comprise), il n'est pas fini.
+  const block = blocks.filter((b) => b.from < today).at(-1);
+  if (!block || block.to >= today) return null;
+  const returnOn = addDays(block.to, 1);
+  const informBy = addMonths(returnOn, 1);
+  if (informBy < today) return null;
+  return {
+    from: block.from,
+    to: block.to,
+    returnOn,
+    informBy,
+    carryAtLeastUntil: addMonths(returnOn, SICK_CARRY_MONTHS),
+  };
+}

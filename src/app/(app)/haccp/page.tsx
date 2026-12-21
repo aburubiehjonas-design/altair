@@ -8,10 +8,12 @@ import {
   Tag,
   Thermometer,
   UserCheck,
+  Landmark,
   Wheat,
   Wind,
   Wrench,
 } from "lucide-react";
+import { hygieneInspectionsFor } from "@/lib/services/steering/public-data";
 import { requirePage } from "@/lib/auth/session";
 import { moduleVisible, viewOf } from "@/lib/modules/packs";
 import { hasPermission } from "@/lib/auth/permissions";
@@ -66,7 +68,7 @@ export default async function HaccpPage({
    * s'il demande une action (rappel, refroidissement en cours, produit entamé à DLC, hors plage). Le tableau d'état de
    * chaque établissement est dans « Suivi par jour ».
    */
-  const [board, tr, tasksToday, [opened, grid, recalls, now, th, fryers], staff, starter] = cur
+  const [board, tr, tasksToday, [opened, grid, recalls, now, th, fryers], staff, starter, official] = cur
     ? await Promise.all([
         haccpDashboard(s.ctx, [cur.id]),
         traceStats(s.ctx, cur.id),
@@ -81,8 +83,11 @@ export default async function HaccpPage({
         ]),
         personnelBoard(s.ctx, cur.id).then((b) => b.status),
         haccpStarterFacts(s.ctx, cur.id),
+        hygieneInspectionsFor(s.ctx, cur.id)
+          .then((h) => h.inspections[0] ?? null)
+          .catch(() => null), // repère d'appoint : jamais bloquant
       ])
-    : ([null, null, null, [[], null, [], null, null, []] as const, null, null] as const);
+    : ([null, null, null, [[], null, [], null, null, []] as const, null, null, null] as const);
   if (!cur || !grid || !tr || !now || !th || !board || !staff || !starter) {
     return (
       <>
@@ -165,6 +170,18 @@ export default async function HaccpPage({
                     title: "Hors plage",
                     hint: `${nc} sur 7 jours`,
                     icon: ShieldAlert,
+                    alert: true,
+                  },
+                ]
+              : []),
+            // v0.764 : dernier contrôle officiel publié (Alim'confiance) seulement s'il demande des corrections.
+            ...(official && official.level >= 3
+              ? [
+                  {
+                    href: `/haccp/controle-officiel${q}`,
+                    title: "Contrôle officiel",
+                    hint: `${official.levelLabel} (${official.inspectedOn.split("-").reverse().join("/")})`,
+                    icon: Landmark,
                     alert: true,
                   },
                 ]

@@ -51,6 +51,8 @@ const NO_ORGANIZATION: Record<string, string> = {
   "file-encryption.ts":
     "planificateur : rechiffre les pièces de toutes les organisations, sans en lire ni changer le sens",
   "context-data.ts": "données publiques (INSEE, Météo-France) communes à tous",
+  "public-data.ts":
+    "données publiques (Ciqual, Alim'confiance, calendrier scolaire, événements) communes à tous ; lectures filtrées par requireEstablishment",
   "db-guard.ts":
     "contrôle de nuit de la plateforme (catalogue PostgreSQL, tailles des tables), aucune donnée d'un restaurant",
   "product-photo-store.ts": "photothèque publique partagée",
