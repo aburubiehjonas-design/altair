@@ -104,7 +104,7 @@ export default async function CleaningPage({
           <Card className="xl:self-start">
             <CardTitle hint="14 derniers jours">Historique</CardTitle>
             {!history.length ? (
-              <EmptyState title="Aucun nettoyage enregistré">Donnée manquante.</EmptyState>
+              <EmptyState title="Aucun nettoyage enregistré">Rien pour l&apos;instant.</EmptyState>
             ) : (
               <div className="overflow-x-auto">
                 <table className={tableClass}>

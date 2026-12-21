@@ -1893,6 +1893,7 @@ export function AbsenceBar({ a, className, children }: { a: AbsenceView; classNa
         draggable={g.canManage}
         data-absence={a.kind}
         title={a.label}
+        aria-label={`${a.label} · ${a.employeeName}`}
         onClick={(e) => {
           if (g.canManage) setOpen(e.currentTarget);
         }}

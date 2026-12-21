@@ -157,7 +157,9 @@ export default async function TracePage({
               </button>
             </form>
             {!rows.length ? (
-              <EmptyState title={q ? "Aucun résultat" : "Aucune étiquette enregistrée"}>Donnée manquante.</EmptyState>
+              <EmptyState title={q ? "Aucun résultat" : "Aucune étiquette enregistrée"}>
+                Rien pour l&apos;instant.
+              </EmptyState>
             ) : (
               <ul className="divide-y divide-border">
                 {rows.map((t) => (

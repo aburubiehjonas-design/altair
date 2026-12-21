@@ -95,6 +95,9 @@ describe("bombes d'images (CX-05)", () => {
   });
 
   it("miniature : une image géante ne passe jamais par le décodeur", async () => {
+    // Le chargement à froid du module natif ne fait pas partie de ce qu'on mesure
+    // (il dépassait seul 2 s sur un runner CI chargé).
+    await import("@napi-rs/canvas");
     const t = Date.now();
     expect(await makeThumbnail(png(45_000, 45_000, 2), "image/png", 200)).toBeNull();
     expect(Date.now() - t).toBeLessThan(2000);

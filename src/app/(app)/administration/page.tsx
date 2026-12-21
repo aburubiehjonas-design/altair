@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { pluriel } from "@/lib/format/pluriel";
 import Link from "next/link";
 import { Building2, Plus, Store } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
@@ -76,7 +77,10 @@ export default async function AdminPage({
               </span>
               {needs.length > 0 && (
                 <span className="block whitespace-normal text-wait-deep">
-                  Pour remplir les contrats, il manque : {needs.join(", ")}.
+                  {/* Audit design D-16 (v0.755) : au téléphone, une ligne ; la liste complète reste sur la fiche du
+                      restaurant (un toucher) et sur ordinateur. */}
+                  <span className="sm:hidden">Contrats : {pluriel(needs.length, "information")} à compléter</span>
+                  <span className="max-sm:hidden">Pour remplir les contrats, il manque : {needs.join(", ")}.</span>
                 </span>
               )}
             </>

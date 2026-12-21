@@ -252,13 +252,18 @@ export default async function TeamPage({
             })}
           </ul>
           <div className="overflow-x-auto max-md:hidden" data-team-list>
-            <table className="w-full min-w-[860px] border-separate border-spacing-0 text-sm">
+            {/* Audit design D-17 (v0.754) : sur tablette, l'e-mail et le mobile partagent une colonne « Contact » ; le tableau
+                tient dans l'écran sans défiler de côté, et rien n'est retiré. */}
+            <table className="w-full min-w-[700px] border-separate border-spacing-0 text-sm lg:min-w-[860px]">
               <thead>
                 <tr className="text-left text-meta font-semibold text-fg">
                   <th className="rounded-l-full bg-surface-2 py-3.5 pl-6 pr-3">Collaborateur</th>
                   <th className="bg-surface-2 px-3 py-3.5">Rôle</th>
-                  <th className="bg-surface-2 px-3 py-3.5">Email</th>
-                  <th className="bg-surface-2 px-3 py-3.5">Mobile</th>
+                  <th className="bg-surface-2 px-3 py-3.5">
+                    <span className="lg:hidden">Contact</span>
+                    <span className="max-lg:hidden">Email</span>
+                  </th>
+                  <th className="bg-surface-2 px-3 py-3.5 max-lg:hidden">Mobile</th>
                   <th className="bg-surface-2 px-3 py-3.5">Rattachement</th>
                   <th className="rounded-r-full bg-surface-2 py-3.5 pl-3 pr-6">Invitation</th>
                 </tr>
@@ -308,8 +313,17 @@ export default async function TeamPage({
                         ) : (
                           <span className="text-muted">Non renseigné</span>
                         )}
+                        <span className="num mt-0.5 block whitespace-nowrap text-muted lg:hidden">
+                          {e.phone ? (
+                            <a href={`tel:${e.phone}`} className="hover:text-accent">
+                              {formatPhone(e.phone)}
+                            </a>
+                          ) : (
+                            "Mobile non renseigné"
+                          )}
+                        </span>
                       </td>
-                      <td className="num whitespace-nowrap px-3 py-3.5">
+                      <td className="num whitespace-nowrap px-3 py-3.5 max-lg:hidden">
                         {e.phone ? (
                           <a href={`tel:${e.phone}`} className="hover:text-accent">
                             {formatPhone(e.phone)}

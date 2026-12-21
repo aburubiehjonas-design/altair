@@ -246,7 +246,7 @@ export default async function CoolingPage({
           <Card className="min-w-0 2xl:self-start">
             <CardTitle hint="30 derniers jours">Registre</CardTitle>
             {!history.length ? (
-              <EmptyState title="Aucun refroidissement terminé">Donnée manquante.</EmptyState>
+              <EmptyState title="Aucun refroidissement terminé">Rien pour l&apos;instant.</EmptyState>
             ) : (
               <div className="overflow-x-auto">
                 <table className={tableClass} data-testid="cooling-register">

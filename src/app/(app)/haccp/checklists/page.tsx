@@ -139,7 +139,7 @@ export default async function ChecklistsPage({
           <Card>
             <CardTitle hint="30 derniers jours">Historique</CardTitle>
             {!runs.length ? (
-              <EmptyState title="Aucune liste de contrôle remplie">Donnée manquante.</EmptyState>
+              <EmptyState title="Aucune liste de contrôle remplie">Rien pour l&apos;instant.</EmptyState>
             ) : (
               <div className="overflow-x-auto">
                 <table className={tableClass}>

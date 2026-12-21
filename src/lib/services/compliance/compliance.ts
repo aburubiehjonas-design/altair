@@ -846,7 +846,3 @@ export async function revokeValidation(userId: string, code: string, reason: str
     return row!;
   });
 }
-
-/** Alertes transmises à l'assistant IA : jamais les données RH de conformité (ADR-095). */
-export const alertsForAssistant = <T extends { kind: string }>(alerts: T[]): T[] =>
-  alerts.filter((a) => a.kind !== "conformite_rh");

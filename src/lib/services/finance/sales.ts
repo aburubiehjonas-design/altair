@@ -424,41 +424,6 @@ async function salesTotalsUncached(ctx: AccessContext, establishmentIds: string[
     .groupBy(e.establishmentId, e.businessDate, e.dataStatus, e.batchId, e.channel, e.paymentMethod, coversMissing);
 }
 
-/**
- * Ventes attribuées à un serveur, AGRÉGÉES EN BASE pour les challenges (TEC-001) : une ligne par établissement, serveur,
- * produit et famille. `quantity` = somme des quantités renseignées (null si aucune), `withoutQuantity` = lignes sans
- * quantité, `lines` = lignes de vente. Aucune limite de volume : quelques milliers de groupes au plus sur un an.
- */
-export async function listChallengeSales(
-  ctx: AccessContext,
-  establishmentIds: string[],
-  period: Period,
-  dbx: DB = defaultDb,
-) {
-  assertPermission(ctx, "sales.view");
-  if (!establishmentIds.length) return [];
-  const e = schema.salesEntries;
-  return (
-    dbx
-      .select({
-        establishmentId: e.establishmentId,
-        businessDate: sql<string>`min(${e.businessDate})::text`,
-        serverName: e.serverName,
-        product: e.product,
-        category: e.category,
-        quantity: sql<string | null>`sum(${e.quantity})::text`,
-        withoutQuantity: sql<number>`(count(*) FILTER (WHERE ${e.quantity} IS NULL))::int`,
-        lines: sql<number>`count(*)::int`,
-        amountHt: sql<string>`sum(${e.amountHt})::text`,
-      })
-      .from(e)
-      .where(and(salesWhere(ctx, establishmentIds, period), sql`btrim(coalesce(${e.serverName}, '')) <> ''`))
-      .groupBy(e.establishmentId, e.serverName, e.product, e.category)
-      // Ordre fixe : l'orthographe affichée d'un serveur non relié (première rencontrée) ne change pas d'un affichage à l'autre.
-      .orderBy(e.establishmentId, e.serverName, e.product, e.category)
-  );
-}
-
 function salesWhere(ctx: AccessContext, establishmentIds: string[], period: Period) {
   return and(
     eq(schema.salesEntries.organizationId, ctx.organizationId),

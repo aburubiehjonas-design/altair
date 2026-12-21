@@ -9,7 +9,7 @@
  *   réservation ne crée jamais de doublon ; une modification ou une annulation chez la plateforme met l'agenda à jour.
  * - Le service en salle reste maître : une table arrivée ou partie n'est jamais modifiée par une plateforme.
  */
-import { and, desc, eq, gte, inArray, isNull, sql } from "drizzle-orm";
+import { and, eq, inArray, isNull, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import {
@@ -24,7 +24,6 @@ import {
   type PartnerBookingInput,
 } from "@/lib/reservations/partners";
 import { partnerAdapter, partnerUnavailableReason, partnersMock } from "@/lib/integrations/booking-partners";
-import { parsePartnerBookingsCsv, type PartnerCsvIssue } from "@/lib/imports/partner-bookings-csv";
 import { todayParis } from "@/lib/web/scope";
 import {
   ReservationError,
@@ -69,84 +68,6 @@ async function connectionOf(dbx: DB, organizationId: string, establishmentId: st
       ),
     );
   return c ?? null;
-}
-
-/** État des trois plateformes pour un établissement : connexion, motif si impossible, dernière lecture, réservations reçues. */
-export async function getPartnerOverview(
-  ctx: AccessContext,
-  establishmentId: string,
-  now: Date = new Date(),
-  dbx: DB = defaultDb,
-) {
-  assertPermission(ctx, "reservations.view");
-  await requireEstablishment(ctx, establishmentId, dbx);
-  const today = todayParis(now);
-  const conns = await dbx
-    .select()
-    .from(IC)
-    .where(
-      and(
-        eq(IC.organizationId, ctx.organizationId),
-        eq(IC.establishmentId, establishmentId),
-        inArray(IC.provider, PROVIDERS),
-      ),
-    );
-  const imports = await dbx
-    .select()
-    .from(IMP)
-    .where(and(eq(IMP.organizationId, ctx.organizationId), eq(IMP.establishmentId, establishmentId)))
-    .orderBy(desc(IMP.createdAt))
-    .limit(15);
-  const upcoming = await dbx
-    .select({
-      source: R.source,
-      n: sql<number>`count(*)::int`,
-      covers: sql<number>`coalesce(sum(${R.covers}), 0)::int`,
-    })
-    .from(R)
-    .where(
-      and(
-        eq(R.organizationId, ctx.organizationId),
-        eq(R.establishmentId, establishmentId),
-        gte(R.day, today),
-        isNull(R.cancelledAt),
-        inArray(
-          R.source,
-          BOOKING_PARTNERS.map((p) => p.code),
-        ),
-      ),
-    )
-    .groupBy(R.source);
-  return {
-    demoTransport: partnersMock(),
-    partners: BOOKING_PARTNERS.map((p) => {
-      const c = conns.find((x) => x.provider === p.provider);
-      const u = upcoming.find((x) => x.source === p.code);
-      return {
-        code: p.code,
-        label: p.label,
-        connected: c?.status === "connected",
-        lastSyncAt: c?.lastSyncAt ?? null,
-        lastError: c?.lastError ?? null,
-        unavailable: partnerUnavailableReason(p.code),
-        upcoming: u?.n ?? 0,
-        upcomingCovers: u?.covers ?? 0,
-      };
-    }),
-    imports: imports.map((i) => ({
-      id: i.id,
-      partner: i.partner,
-      origin: i.origin as ImportOrigin,
-      at: i.createdAt,
-      created: i.created,
-      updated: i.updated,
-      cancelled: i.cancelled,
-      unchanged: i.unchanged,
-      skipped: i.skipped,
-      notes: i.notes as { ref: string; reason: string }[],
-      error: i.error,
-    })),
-  };
 }
 
 /** Applique une réservation reçue d'une plateforme à l'agenda. */
@@ -331,31 +252,6 @@ export async function ingestPartnerBookings(
   return out;
 }
 
-/** Secours : fichier CSV au format pivot ALTAIR. Tout ou rien à la lecture (une erreur refuse le fichier). */
-export async function importPartnerFile(
-  ctx: AccessContext,
-  establishmentId: string,
-  content: string,
-  now: Date = new Date(),
-  dbx: DB = defaultDb,
-): Promise<{ ok: true; summaries: PartnerImportSummary[] } | { ok: false; errors: PartnerCsvIssue[] }> {
-  assertPermission(ctx, "reservations.manage");
-  await requireEstablishment(ctx, establishmentId, dbx);
-  const p = parsePartnerBookingsCsv(content);
-  if (p.errors.length) return { ok: false, errors: p.errors };
-  return {
-    ok: true,
-    summaries: await ingestPartnerBookings(
-      ctx,
-      establishmentId,
-      p.rows.map(({ line: _l, ...b }) => b),
-      "fichier",
-      now,
-      dbx,
-    ),
-  };
-}
-
 /** Lit une plateforme reliée et met l'agenda à jour. */
 export async function syncPartner(
   ctx: AccessContext,
@@ -456,38 +352,6 @@ export async function connectPartner(
     });
   });
   return syncPartner(ctx, establishmentId, partner, now, dbx);
-}
-
-/** Arrête la lecture. Les réservations déjà reçues restent dans l'agenda (ce sont celles du restaurant). */
-export async function disconnectPartner(
-  ctx: AccessContext,
-  establishmentId: string,
-  partner: string,
-  dbx: DB = defaultDb,
-) {
-  assertPermission(ctx, "reservations.settings");
-  if (!isBookingPartner(partner)) throw new PartnerBookingError("Plateforme inconnue.");
-  await requireEstablishment(ctx, establishmentId, dbx);
-  await dbx.transaction(async (tx) => {
-    await tx
-      .update(IC)
-      .set({ status: "disabled", lastError: null })
-      .where(
-        and(
-          eq(IC.organizationId, ctx.organizationId),
-          eq(IC.establishmentId, establishmentId),
-          eq(IC.provider, partnerProvider(partner)),
-        ),
-      );
-    await writeAudit(tx, {
-      organizationId: ctx.organizationId,
-      userId: ctx.userId,
-      action: "integration.partner_bookings.disconnect",
-      entityType: "establishment",
-      entityId: establishmentId,
-      after: { partner },
-    });
-  });
 }
 
 /**

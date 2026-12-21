@@ -8,7 +8,11 @@
 import { ImapFlow } from "imapflow";
 import { simpleParser, type AddressObject } from "mailparser";
 import type { InboxMessage } from "@/lib/services/purchasing/price-list-inbox";
-import { INBOX_MAX_ATTACHMENT_BYTES, tokensFromRecipients } from "@/lib/purchasing/price-list-inbox";
+import {
+  INBOX_MAX_ATTACHMENT_BYTES,
+  senderAuthenticated,
+  tokensFromRecipients,
+} from "@/lib/purchasing/price-list-inbox";
 
 /** E-mails lus au plus par passage (une boîte de plateforme reçoit peu de mercuriales). */
 const MAX_MESSAGES = 60;
@@ -55,6 +59,11 @@ export async function fetchInboxMessages(box: { user: string; pass: string }, si
         out.push({
           messageId: p.messageId ?? `uid-${uid}`,
           from: p.from?.text ?? null,
+          // Premier en-tête Authentication-Results (écrit par Gmail à la réception) : seul lui prouve l'expéditeur.
+          senderVerified: senderAuthenticated(
+            p.headerLines.find((h) => h.key === "authentication-results")?.line.replace(/^[^:]*:/, "") ?? null,
+            p.from?.text ?? null,
+          ),
           subject: p.subject ?? null,
           date: p.date ?? new Date(),
           recipients: [

@@ -2,6 +2,15 @@
 
 **21/12/2026 (v0.761)** : audit des 5 applis v0.705, lot 3 « nouvelle version » préparée : fichiers ouverts par-dessus l'appli, taille du texte de l'iPhone, liens altair.paris qui ouvrent l'appli et mots de passe, démarrage sans réseau ; publication sur les stores avec le go de Jonas.
 
+**21/12/2026 (v0.760)** : second nettoyage des modules retirés (moteur interne, ~28 400 lignes, assistant IA, plan de salle, devis, simulations de rachat…), aucune table supprimée, pas de migration (K-734).
+
+**21/12/2026 (v0.757)** : audit 100/100 HACCP, Finance et pages communes, lot 4 : la recherche trouve les pages du menu, les factures d'achat, les équipements HACCP et les lots ; « Mes modules » montre vos modules et leurs pages.
+**21/12/2026 (v0.756)** : Marketing 100/100, lot 3 : Réglages › Connexions à jour pour Google et Meta (appels réels constatés), anciens identifiants WhatsApp effacés (migration 0288).
+
+**21/12/2026 (v0.750)** : audit sécurité complet (code, base, dépendances, historique, robots d'attaque en local) : mercuriales par e-mail acceptées seulement d'un expéditeur prouvé, secrets des comptes cachés au rôle de cloisonnement (K-644 fermé), en-tête interne retiré. Reste K-703.
+
+**21/12/2026 (v0.731)** : audit rôles et réglages : plus d'escalade de droits par la gestion des membres, rôle Achats qui arrive sur Achats, rôles lisibles module par module (comparaison des rôles, Mes accès), gérant de groupe verrouillé.
+
 **21/12/2026 (v0.748)** : audit des 5 applis v0.705, lot 2 « tests réels » : test Android stabilisé (fenêtre du téléphone de test fermée), chaque appli ouverte dans un iPhone simulé, alertes Dependabot de l'outil des icônes fermées.
 **21/12/2026 (v0.747)** : modules masqués retirés du code à la demande de Jonas (copie complète sur la branche archive/modules-masques-v0705, données gardées).
 

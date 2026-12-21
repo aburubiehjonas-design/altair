@@ -59,7 +59,7 @@ export default async function ReceptionsPage({
       <Card className="has-[>.border-dashed]:border-0 has-[>.border-dashed]:bg-transparent has-[>.border-dashed]:p-0 has-[>.border-dashed]:shadow-none">
         {!rows.length ? (
           <EmptyState title="Aucun contrôle sur la période">
-            Donnée manquante : aucune livraison contrôlée n&apos;a été enregistrée.
+            Rien pour l&apos;instant : aucune livraison contrôlée n&apos;a été enregistrée.
           </EmptyState>
         ) : (
           <div className="overflow-x-auto">

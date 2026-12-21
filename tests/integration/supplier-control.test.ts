@@ -5,7 +5,8 @@ import { createCompany, createEstablishment } from "@/lib/services/account/struc
 import { createInvoice, createSupplier } from "@/lib/services/purchasing/purchases";
 import { listItems } from "@/lib/services/purchasing/stock";
 import { createOrder, getOrder, receiveOrder, saveOrderDraft, sendOrder } from "@/lib/services/purchasing/orders";
-import { saveAiSettings, getAiSettings } from "@/lib/services/steering/assistant";
+import { AI_PROVIDER, aiMonthSpend } from "@/lib/services/steering/ai-budget";
+import { seal } from "@/lib/auth/secret-box";
 import { savePennylaneToken } from "@/lib/services/finance/pennylane";
 import {
   SupplierControlError,
@@ -181,7 +182,14 @@ describe("Bon de livraison photographié", () => {
     await db.delete(schema.notifications).where(eq(schema.notifications.kind, "ecart_fournisseur"));
     await expect(scanDeliveryNote(V.ctx, po, note(BL))).rejects.toThrow(PermissionDeniedError);
     await expect(scanDeliveryNote(B.ctx, po, note(BL))).rejects.toThrow();
-    await saveAiSettings(A.ctx, { apiKey: KEY, monthlyCapUsd: "20" });
+    // Clé facultative enregistrée directement (l'écran de saisie a été retiré avec l'assistant, v0.760).
+    await db.insert(schema.integrationConnections).values({
+      organizationId: A.ctx.organizationId,
+      provider: AI_PROVIDER,
+      status: "connected",
+      publicConfig: { monthlyCapUsd: "20" },
+      secretEnc: seal(KEY),
+    });
     await expect(scanDeliveryNote(A.ctx, po, new Uint8Array([1, 2, 3]))).rejects.toThrow(SupplierControlError);
   });
 
@@ -219,7 +227,7 @@ describe("Bon de livraison photographié", () => {
     ).toHaveLength(0);
     expect((await readDeliveryNoteFile(V.ctx, po, r.scanId))!.mime).toBe("image/png");
     expect(await readDeliveryNoteFile(B.ctx, po, r.scanId).catch(() => null)).toBeNull();
-    expect(Number((await getAiSettings(A.ctx)).spentUsd)).toBeGreaterThan(0);
+    expect(Number(await aiMonthSpend(A.ctx.organizationId, new Date(), db))).toBeGreaterThan(0);
     const audit = await db
       .select()
       .from(schema.auditLog)

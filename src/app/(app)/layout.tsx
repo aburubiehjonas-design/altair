@@ -7,7 +7,6 @@ import { requestPath, requirePage } from "@/lib/auth/session";
 import { ROLE_LABEL, hasPermission } from "@/lib/auth/permissions";
 import { storeAppTabs } from "@/lib/pwa/store-tabs";
 import { unreadNotificationCount } from "@/lib/services/core/feedback";
-import { countPendingDrafts } from "@/lib/services/steering/automation-drafts";
 import { CURRENT_RELEASE } from "@/lib/releases";
 import { TabBar } from "@/components/shell/tab-bar";
 import { ActiveSidebar } from "./active-sidebar";
@@ -79,7 +78,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     return (
       <div className="min-h-dvh" data-tablet={s.tablet.device.mode}>
         {/* Hauteur + encoche (iPhone, applications des stores) : le bandeau reste entier sous l'heure et la batterie (v0.364). */}
-        <header className="sticky top-0 z-20 flex h-[calc(4rem+env(safe-area-inset-top))] items-center gap-3 border-b border-border bg-bg/90 px-4 pt-[env(safe-area-inset-top)] backdrop-blur lg:px-8">
+        <header className="brand-stripe sticky top-0 z-20 flex h-[calc(4rem+env(safe-area-inset-top))] items-center gap-3 border-b border-border bg-bg/90 px-4 pt-[env(safe-area-inset-top)] backdrop-blur lg:px-8">
           <AltairMark className="h-8 w-8 shrink-0" title="ALTAIR" />
           <span className="shrink-0 rounded-full bg-accent-soft px-2 py-0.5 text-xs font-semibold text-accent">
             {s.tablet.device.mode === "achats" ? "Achats" : "HACCP"}
@@ -124,11 +123,9 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     );
   }
   const limited = !hasPermission(s.ctx, "dashboard.view");
-  // Pastille « brouillons à valider » (K-144) : comptage filtré par droits et établissements, 0 sans droit.
-  const [notes, seen, drafts, me, layout] = await Promise.all([
+  const [notes, seen, me, layout] = await Promise.all([
     unreadNotificationCount(s.ctx),
     seenRelease(s.ctx.userId),
-    limited ? 0 : countPendingDrafts(s.ctx),
     hasPermission(s.ctx, "self.view") ? requestMyEmployee(s.ctx) : null,
     limited ? null : requestDashboardLayout(s.ctx),
   ]);
@@ -303,7 +300,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       </a>
       <input type="checkbox" id="nav-toggle" className="peer sr-only" aria-label="Afficher le menu de navigation" />
       <aside className="print:hidden fixed inset-y-0 left-0 z-40 w-[min(300px,88vw)] -translate-x-full overflow-hidden bg-bg transition-transform peer-checked:shadow-float duration-300 ease-soft peer-checked:translate-x-0 lg:sticky lg:top-0 lg:h-dvh lg:w-auto lg:translate-x-0 lg:shadow-none">
-        <ActiveSidebar categories={categories} tools={tools} drafts={drafts} account={drawerAccount} />
+        <ActiveSidebar categories={categories} tools={tools} account={drawerAccount} />
       </aside>
       <label
         htmlFor="nav-toggle"
@@ -367,7 +364,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         {/* En-tête : les catégories, et la pastille du compte à droite (les outils sont sous le logo, à gauche). */}
         {/* Encoche de l'iPhone (applications des stores, icône installée) : le bandeau descend sous l'heure, sinon la
             déconnexion et le profil étaient cachés derrière la barre d'état (v0.364). */}
-        <header className="print:hidden sticky top-0 z-20 flex h-[calc(4rem+env(safe-area-inset-top))] items-center gap-2 bg-bg/90 px-3 pt-[env(safe-area-inset-top)] backdrop-blur-xl lg:h-[60px] lg:px-6">
+        <header className="brand-stripe print:hidden sticky top-0 z-20 flex h-[calc(4rem+env(safe-area-inset-top))] items-center gap-2 bg-bg/90 px-3 pt-[env(safe-area-inset-top)] backdrop-blur-xl lg:h-[60px] lg:px-6">
           <Link
             href="/"
             className={`-m-1.5 shrink-0 p-1.5 lg:hidden ${storeApp ? "hidden sm:block" : ""}`}

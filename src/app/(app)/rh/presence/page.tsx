@@ -330,14 +330,15 @@ function MonthTable({
                 <th
                   key={d}
                   className={cn(
-                    "min-w-[2.15rem] border-b border-l border-border px-0.5 py-1 text-center font-semibold",
+                    // Audit RH du 21/12 (RH-14) : au doigt, chaque jour fait au moins 44 px (le tableau défile).
+                    "min-w-[2.15rem] border-b border-l border-border px-0.5 py-1 text-center font-semibold [@media(pointer:coarse)]:min-w-[2.75rem]",
                     (wd(d) === 0 || wd(d) === 6) && "bg-surface-2/60",
                     d === today && "text-accent",
                   )}
                 >
                   <Link
                     href={dayHref(d)}
-                    className="block hover:text-accent"
+                    className="block hover:text-accent [@media(pointer:coarse)]:py-1.5"
                     title={`Voir le ${d.slice(8, 10)}/${d.slice(5, 7)}`}
                   >
                     {WD[wd(d)]}

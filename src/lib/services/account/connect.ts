@@ -20,7 +20,7 @@ import {
   syncPennylane,
 } from "@/lib/services/finance/pennylane";
 import { MAIL_PROVIDER, disconnectMail } from "@/lib/services/core/mail";
-import { AI_PROVIDER, removeAiKey } from "@/lib/services/steering/assistant";
+import { AI_PROVIDER, removeAiKey } from "@/lib/services/steering/ai-budget";
 import { GOOGLE_ACCOUNT_PROVIDER, disconnectGoogleAccount } from "@/lib/services/account/google-account";
 import { CASHPAD_PROVIDER, disconnectCashpad, runCashpadSync } from "@/lib/services/finance/cashpad";
 import { DomainError } from "@/lib/errors";
@@ -45,7 +45,6 @@ export const SETUP_HREF: Record<string, string> = {
   [PENNYLANE_PROVIDER]: "/banque/pennylane",
   [CASHPAD_PROVIDER]: "/ventes/caisse",
   [MAIL_PROVIDER]: "/equipe/emails",
-  [AI_PROVIDER]: "/intelligence/reglages",
   [GOOGLE_ACCOUNT_PROVIDER]: "/administration/connexions",
   meta: "/administration/connexions",
 };
@@ -108,13 +107,6 @@ export const MAPPINGS: Record<string, { from: string; to: string; note?: string 
       from: "Avis Google",
       to: "Marketing › Google › Avis",
       note: "Réponse publiée sur Google seulement si la publication automatique est activée pour la note (Réglages › Réponses aux avis).",
-    },
-  ],
-  [AI_PROVIDER]: [
-    {
-      from: "Clé API Anthropic",
-      to: "Assistant ALTAIR",
-      note: "Les chiffres viennent des moteurs d'ALTAIR, jamais de l'IA.",
     },
   ],
 };

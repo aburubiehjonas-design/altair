@@ -125,7 +125,8 @@ export function supplierFromSender<T extends { id: string; email: string | null;
   return byDomain.length === 1 ? byDomain[0]! : null;
 }
 
-export type AutoDecision = "appliquer" | "non_reconnu" | "prix_illisible" | "ecart" | "sans_colis" | "nouveau";
+export type AutoDecision =
+  "appliquer" | "non_reconnu" | "prix_illisible" | "ecart" | "sans_colis" | "nouveau" | "non_verifie";
 
 /**
  * Ligne lue appliquée seule ? Oui si le produit est reconnu, le prix lisible et l'écart avec le dernier prix connu d'au plus
@@ -137,10 +138,15 @@ export function autoDecision(l: {
   itemId: string | null;
   newPrice: string | null;
   variation: string | null;
+  /** false : expéditeur non authentifié ou fournisseur reconnu seulement au contenu (voir `senderAuthenticated`). */
+  trusted?: boolean;
 }): AutoDecision {
   if (l.status === "non_reconnu" || !l.itemId) return "non_reconnu";
   if (l.status === "prix_illisible" || !l.newPrice) return "prix_illisible";
   if (l.status === "sans_colis") return "sans_colis";
+  // Audit sécurité du 21/12/2026 : rien ne s'applique seul si l'expéditeur n'est pas le fournisseur, prouvé par Gmail.
+  if (l.status === "identique") return "appliquer"; // prix inchangé : rien n'est écrit
+  if (l.trusted === false) return "non_verifie";
   if (l.status === "nouveau") return "appliquer";
   if (l.variation !== null && new D(l.variation).abs().gt(AUTO_APPLY_MAX_VARIATION_PCT)) return "ecart";
   return "appliquer";
@@ -152,4 +158,32 @@ export const PENDING_REASON_LABEL: Record<Exclude<AutoDecision, "appliquer">, st
   ecart: `Écart de plus de ${AUTO_APPLY_MAX_VARIATION_PCT} %`,
   sans_colis: "Colis inconnu",
   nouveau: "Nouveau produit",
+  non_verifie: "Expéditeur non vérifié",
 };
+
+/**
+ * Expéditeur prouvé (audit sécurité du 21/12/2026) : l'adresse « De » d'un e-mail se tape librement. Gmail écrit en tête de
+ * chaque e-mail reçu un en-tête « Authentication-Results: mx.google.com; … » ; seul le PREMIER de ces en-têtes (le plus haut,
+ * ajouté par Gmail à la réception) compte, un expéditeur peut en glisser d'autres plus bas. L'expéditeur est prouvé si DMARC
+ * passe pour le domaine de « De », ou si DKIM ou SPF passent pour ce même domaine (ou un de ses sous-domaines).
+ */
+export function senderAuthenticated(firstAuthResults: string | null | undefined, from: string | null): boolean {
+  const addr = bareEmail(from);
+  const fromDomain = addr?.split("@")[1] ?? null;
+  const h = (firstAuthResults ?? "").replace(/\s+/g, " ").trim().toLowerCase();
+  if (!fromDomain || !/^mx\.google\.com\s*;/.test(h)) return false;
+  const aligned = (d: string | undefined) => {
+    const x = (d ?? "").replace(/^@/, "").split("@").pop() ?? "";
+    if (!x.includes(".")) return false;
+    return x === fromDomain || fromDomain.endsWith(`.${x}`) || x.endsWith(`.${fromDomain}`);
+  };
+  for (const part of h.split(";").slice(1)) {
+    const p = part.trim();
+    const res = /^(dmarc|dkim|spf)=(\w+)/.exec(p);
+    if (!res || res[2] !== "pass") continue;
+    if (res[1] === "dmarc" && aligned(/header\.from=([^\s;]+)/.exec(p)?.[1])) return true;
+    if (res[1] === "dkim" && aligned(/header\.(?:d|i)=([^\s;]+)/.exec(p)?.[1])) return true;
+    if (res[1] === "spf" && aligned(/smtp\.mailfrom=([^\s;]+)/.exec(p)?.[1])) return true;
+  }
+  return false;
+}

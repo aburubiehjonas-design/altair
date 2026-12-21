@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { TriangleAlert } from "lucide-react";
-import { absenceLabel, addDays, fmtHours, shiftColor, shortDate } from "@/lib/team/planning";
+import { absenceLabel, absenceShort, addDays, fmtHours, shiftColor, shortDate } from "@/lib/team/planning";
 import { cn } from "@/components/ui/cn";
 import { TeamPublishButton } from "./editors";
 import { AbsenceBar, GridCell } from "./grid";
@@ -226,6 +226,10 @@ export function TeamRows({ v, team }: { v: PlanningView; team: string }) {
                     const ids: string[] = [];
                     for (let dd = start; same(dd); dd = addDays(dd, 1)) ids.push(same(dd)!.id);
                     const label = `${absenceLabel(a.kind)}${PART[a.part] ?? ""}`;
+                    // Audit RH du 21/12 (RH-12) : sur tablette, « Repos he… » était coupé ; le nom court tient dans la
+                    // case, le nom complet reste au survol, à la lecture d'écran et sur les grands écrans.
+                    const short = `${absenceShort(a.kind)}${PART[a.part] ?? ""}`;
+                    const days = ids.length > 1 ? ` (${ids.length} jours)` : "";
                     return (
                       <AbsenceBar
                         key={a.id}
@@ -240,7 +244,7 @@ export function TeamRows({ v, team }: { v: PlanningView; team: string }) {
                           kind: a.kind,
                         }}
                         className={cn(
-                          "-mx-1 truncate px-1.5 py-0.5 text-xs font-semibold",
+                          "-mx-1 truncate px-1.5 py-0.5 text-xs font-semibold [@media(pointer:coarse)]:py-1",
                           a.kind === "repos_hebdo"
                             ? "bg-fg/70 text-bg"
                             : /conge|cp/i.test(a.kind)
@@ -251,7 +255,10 @@ export function TeamRows({ v, team }: { v: PlanningView; team: string }) {
                         )}
                       >
                         {first ? (
-                          `${label}${ids.length > 1 ? ` (${ids.length} jours)` : ""}`
+                          <>
+                            <span className="2xl:hidden">{`${short}${days}`}</span>
+                            <span className="hidden 2xl:inline">{`${label}${days}`}</span>
+                          </>
                         ) : (
                           <span className="opacity-0">.</span>
                         )}
