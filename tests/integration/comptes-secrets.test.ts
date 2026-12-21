@@ -48,8 +48,8 @@ describe("secrets des comptes cachés au rôle de cloisonnement", () => {
       SELECT p.proname AS f FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
        WHERE n.nspname = 'public' AND p.prosecdef AND p.prorettype <> 'trigger'::regtype
          AND has_function_privilege('altair_tenant', p.oid, 'EXECUTE')`);
-    // altair_tenant_member (migration 0291) : seule réponse oui/non « ce compte est membre de l'organisation liée ».
-    expect(rows.map((r) => r.f)).toEqual(["altair_tenant_member"]);
+    // Gardes RLS de la migration 0291 : seules réponses oui/non sur un compte, jamais de données.
+    expect(rows.map((r) => r.f).sort()).toEqual(["altair_tenant_member", "altair_tenant_user"]);
   });
 
   it("sous une organisation, les comptes et appartenances d'un autre restaurant sont invisibles (tour 1, K-703)", async () => {
@@ -64,6 +64,17 @@ describe("secrets des comptes cachés au rôle de cloisonnement", () => {
         .from(schema.memberships)
         .where(eq(schema.memberships.organizationId, B.ctx.organizationId));
       expect(m).toEqual([]);
+      // Créer un compte puis son appartenance dans l'organisation liée marche (INSERT … RETURNING relit la ligne).
+      const [nu] = await db
+        .insert(schema.users)
+        .values({ email: "nouveau.membre@alpha.test", displayName: "Nouveau", passwordHash: "test-seulement" } as never)
+        .returning(userColumns);
+      expect(nu?.email).toBe("nouveau.membre@alpha.test");
+      await db
+        .insert(schema.memberships)
+        .values({ organizationId: A.ctx.organizationId, userId: nu!.id, role: "viewer" } as never);
+      const [still] = await db.select(userColumns).from(schema.users).where(eq(schema.users.id, nu!.id));
+      expect(still?.id).toBe(nu!.id);
       // Écrire une appartenance dans un autre restaurant est refusé.
       await expect(
         db.insert(schema.memberships).values({
