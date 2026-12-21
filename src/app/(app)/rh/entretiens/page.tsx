@@ -67,7 +67,7 @@ export default async function RhInterviewsPage({
           <Alert tone="danger" title={error} />
         </div>
       )}
-      {/* Audit design D-13 (v0.755) : les 3 chiffres sur une ligne, aussi au téléphone. */}
+      {/* Audit design D-13 (v0.754) : les 3 chiffres sur une ligne, aussi au téléphone. */}
       <div className="mb-5 grid grid-cols-3 gap-3">
         {kpi(late, "en retard", "retard", late ? "text-danger" : "")}
         {kpi(soon, "sous 60 jours", "bientot")}

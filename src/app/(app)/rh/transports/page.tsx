@@ -121,7 +121,7 @@ export default async function RhTransportsPage({
           className="inline-flex min-h-11 items-center gap-1.5 text-sm text-muted hover:text-fg"
           data-transport-filter
         >
-          {/* Audit design D-26 (v0.756) : icônes de la bibliothèque au lieu des caractères ☐/☑ et ◀/▶. */}
+          {/* Audit design D-26 (v0.755) : icônes de la bibliothèque au lieu des caractères ☐/☑ et ◀/▶. */}
           {all ? (
             <Square className="h-4 w-4" aria-hidden />
           ) : (

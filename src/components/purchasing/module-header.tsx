@@ -27,7 +27,7 @@ export function ModuleHeader({
         <Link
           href={back}
           aria-label="Retour"
-          // Audit design D-15 (v0.752) : sur ordinateur, le menu de gauche montre déjà où l'on est ; la flèche vers l'accueil
+          // Audit design D-15 (v0.751) : sur ordinateur, le menu de gauche montre déjà où l'on est ; la flèche vers l'accueil
           // Achats n'y est plus répétée. Une flèche vers une page précise (fiche, inventaire…) reste partout.
           className={`${back === "/achats/accueil" ? "lg:hidden " : ""}-ml-1 grid h-10 w-10 shrink-0 place-items-center rounded-full text-fg hover:bg-surface-2 touch-manipulation`}
         >
@@ -50,7 +50,7 @@ export function ModuleHeader({
       {addHref && (
         <Link
           href={addHref}
-          // Audit design D-22 (v0.755) : le bouton dit ce qu'il fait (« + Nouvelle fiche ») au lieu d'un « + » seul.
+          // Audit design D-22 (v0.754) : le bouton dit ce qu'il fait (« + Nouvelle fiche ») au lieu d'un « + » seul.
           className="inline-flex h-12 shrink-0 items-center gap-1.5 rounded-btn bg-accent px-4 text-sm font-semibold text-white shadow-float touch-manipulation"
         >
           <Plus className="h-5 w-5" aria-hidden />

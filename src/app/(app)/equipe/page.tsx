@@ -252,7 +252,7 @@ export default async function TeamPage({
             })}
           </ul>
           <div className="overflow-x-auto max-md:hidden" data-team-list>
-            {/* Audit design D-17 (v0.755) : sur tablette, l'e-mail et le mobile partagent une colonne « Contact » ; le tableau
+            {/* Audit design D-17 (v0.754) : sur tablette, l'e-mail et le mobile partagent une colonne « Contact » ; le tableau
                 tient dans l'écran sans défiler de côté, et rien n'est retiré. */}
             <table className="w-full min-w-[700px] border-separate border-spacing-0 text-sm lg:min-w-[860px]">
               <thead>
