@@ -1,5 +1,7 @@
 # Feuille de route
 
+**21/12/2026 (v0.704)** : audit total v0.700, lot 4 « démo riche » : 4 fournisseurs fictifs, 14 produits et 3 commandes dans la démonstration (base de test et locale).
+
 **21/12/2026 (v0.703)** : audit total v0.700, lot 3 « téléphone » : zones de toucher de 44 px, Finance repliée au téléphone (chiffres clés d'abord), site sans vide sous l'écosystème.
 
 **21/12/2026 (v0.702)** : audit total v0.700, lot 2 « impasses » : menu juste hors module, Mes modules sans statuts internes, rôle complet expliqué, plus de liens vers Accès refusé, pages de lien expiré avec logo et bouton.

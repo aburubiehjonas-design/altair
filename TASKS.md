@@ -2,6 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
+- [x] Audit total v0.700, lot 4 démo riche (v0.704) : AX-04, achats de démonstration (fournisseurs, produits, commandes).
 - [x] Audit total v0.700, lot 3 téléphone et site (v0.703) : AX-10, AX-11, AX-15 ; AX-12 laissé (reste K-700).
 - [x] Audit total v0.700, lot 2 impasses (v0.702) : AX-02, AX-05, AX-06, AX-07, AX-08, AX-14, finitions AX-22 (reste K-699).
 - [x] Audit total v0.700, lot 1 chiffres (v0.701) : AX-01 Charges fixes au jour près sur le mois en cours, AX-03 salaires et cotisations à côté du coût du personnel, « taux).. » (reste K-698).

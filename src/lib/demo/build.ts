@@ -5,7 +5,7 @@
  * Utilisé uniquement par scripts/seed-demo.ts (poste local, CI), dans une organisation de démonstration isolée : jamais dans une organisation réelle.
  */
 import { randomBytes } from "node:crypto";
-import { and, eq } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import { db, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment, createHolding } from "@/lib/services/account/structure";
 import { importSalesFile } from "@/lib/services/finance/sales";
@@ -40,6 +40,7 @@ import { serviceDay } from "@/lib/team/clock";
 import { addDocument } from "@/lib/services/finance/business-docs";
 import { saveBudget } from "@/lib/services/finance/budget";
 import { createInvoice, createSupplier } from "@/lib/services/purchasing/purchases";
+import { createOrder, receiveOrder, saveOrderDraft, sendOrder } from "@/lib/services/purchasing/orders";
 import { createInventory, saveInventoryCounts, validateInventory } from "@/lib/services/purchasing/stock";
 import { saveOffer } from "@/lib/services/purchasing/supplier-offers";
 import { createTransfer } from "@/lib/services/purchasing/stock-transfers";
@@ -963,5 +964,156 @@ export async function populateDemoOrganization(
     lines: [{ itemId: farine!.id, quantity: "3", unit: "kg" }],
   });
 
+  await seedDemoPurchasing(ctx, brasserie.id, today);
+
   return { brasserie, cafe };
+}
+
+/**
+ * Achats de démonstration (audit total v0.700 AX-04, v0.704) : avant, un seul produit et aucune commande, rien à juger
+ * dans Commander, Suivi des commandes ou Meilleur prix. Quatre fournisseurs FICTIFS, une facture chacun (elle crée les
+ * produits et leur prix), puis trois bons : un brouillon, un envoyé, un reçu. Noms et prix inventés, jamais de vraie marque.
+ */
+async function seedDemoPurchasing(ctx: AccessContext, establishmentId: string, today: string) {
+  const catalogue: {
+    supplier: string;
+    lines: [string, "food" | "beverage", string, "kg" | "L" | "pièce" | "bouteille", string][];
+  }[] = [
+    {
+      supplier: "Maraîcher fictif (démo)",
+      lines: [
+        ["Pommes de terre (démo)", "food", "25", "kg", "0.95"],
+        ["Oignons jaunes (démo)", "food", "10", "kg", "1.20"],
+        ["Salade batavia (démo)", "food", "12", "pièce", "0.85"],
+        ["Tomates grappe (démo)", "food", "8", "kg", "2.90"],
+      ],
+    },
+    {
+      supplier: "Boucherie fictive (démo)",
+      lines: [
+        ["Poulet fermier (démo)", "food", "10", "kg", "8.40"],
+        ["Bœuf haché 15 % (démo)", "food", "6", "kg", "11.20"],
+        ["Lardons fumés (démo)", "food", "3", "kg", "7.60"],
+      ],
+    },
+    {
+      supplier: "Crèmerie fictive (démo)",
+      lines: [
+        ["Beurre doux (démo)", "food", "5", "kg", "9.10"],
+        ["Crème entière 35 % (démo)", "food", "6", "L", "4.30"],
+        ["Œufs frais (démo)", "food", "90", "pièce", "0.24"],
+      ],
+    },
+    {
+      supplier: "Cave fictive (démo)",
+      lines: [
+        ["Vin rouge en BIB (démo)", "beverage", "20", "L", "4.80"],
+        ["Eau gazeuse 1 l (démo)", "beverage", "24", "bouteille", "0.62"],
+        ["Café en grains (démo)", "beverage", "3", "kg", "14.50"],
+      ],
+    },
+  ];
+  const suppliers: { id: string; items: { id: string; qty: string; price: string }[] }[] = [];
+  for (const [n, c] of catalogue.entries()) {
+    const sup = await createSupplier(ctx, { name: c.supplier });
+    await createInvoice(ctx, {
+      establishmentId,
+      supplierId: sup.id,
+      invoiceNumber: `DEMO-F-1${n}0`,
+      invoiceDate: addDays(today, -12 + n),
+      lines: c.lines.map(([label, category, quantity, unit, unitPriceHt]) => ({
+        label,
+        category,
+        quantity,
+        unit,
+        unitPriceHt,
+        vatRate: category === "beverage" ? "20" : "5,5",
+        trackPrice: true,
+      })),
+    });
+    const rows = await db
+      .select({ id: schema.purchaseItems.id, name: schema.purchaseItems.name })
+      .from(schema.purchaseItems)
+      .where(
+        and(
+          eq(schema.purchaseItems.organizationId, ctx.organizationId),
+          inArray(
+            schema.purchaseItems.name,
+            c.lines.map((l) => l[0]),
+          ),
+        ),
+      );
+    const byName = new Map(rows.map((r) => [r.name, r.id]));
+    // Une référence par produit chez son fournisseur : Mercuriales et Meilleur prix ont de quoi comparer.
+    for (const [k, [label, , , unit, price]] of c.lines.entries())
+      await saveOffer(ctx, {
+        itemId: byName.get(label)!,
+        supplierId: sup.id,
+        supplierRef: `DEMO-${n + 1}${String(k + 1).padStart(2, "0")}`,
+        label,
+        priceHt: price.replace(".", ","),
+        contentQuantity: "1",
+        contentUnit: unit,
+        priceDate: addDays(today, -12 + n),
+      });
+    suppliers.push({
+      id: sup.id,
+      items: c.lines.map(([label, , quantity, , price]) => ({ id: byName.get(label)!, qty: quantity, price })),
+    });
+  }
+  // Le grossiste fictif propose aussi les pommes de terre et le beurre, un peu plus cher : Meilleur prix a un choix à montrer.
+  const grossiste = await db
+    .select({ id: schema.suppliers.id })
+    .from(schema.suppliers)
+    .where(
+      and(
+        eq(schema.suppliers.organizationId, ctx.organizationId),
+        eq(schema.suppliers.name, "Grossiste fictif (démo)"),
+      ),
+    );
+  if (grossiste[0])
+    for (const [s, k, price, unit] of [
+      [0, 0, "1,05", "kg"],
+      [2, 0, "9,60", "kg"],
+    ] as const)
+      await saveOffer(ctx, {
+        itemId: suppliers[s]!.items[k]!.id,
+        supplierId: grossiste[0].id,
+        supplierRef: `DEMO-G${s}${k}`,
+        label: "Offre grossiste (démo)",
+        priceHt: price,
+        contentQuantity: "1",
+        contentUnit: unit,
+        priceDate: addDays(today, -5),
+      });
+  // Trois bons de commande : brouillon (maraîcher), envoyé (crèmerie), reçu (boucherie).
+  const order = async (s: (typeof suppliers)[number], days: number) => {
+    const o = await createOrder(ctx, { establishmentId, supplierId: s.id, expectedDate: addDays(today, days) });
+    await saveOrderDraft(ctx, o.id, {
+      expectedDate: addDays(today, days),
+      lines: s.items.map((i) => ({ itemId: i.id, amount: i.qty, unitPriceHt: i.price })),
+    });
+    return o;
+  };
+  await order(suppliers[0]!, 2);
+  const sent = await order(suppliers[2]!, 1);
+  await sendOrder(ctx, sent.id, db, { approved: true });
+  const received = await order(suppliers[1]!, 1);
+  await sendOrder(ctx, received.id, db, { approved: true });
+  const lines = await db
+    .select({
+      id: schema.purchaseOrderLines.id,
+      qty: schema.purchaseOrderLines.quantity,
+      price: schema.purchaseOrderLines.unitPriceHt,
+    })
+    .from(schema.purchaseOrderLines)
+    .where(eq(schema.purchaseOrderLines.orderId, received.id));
+  await receiveOrder(ctx, received.id, {
+    receivedDate: today,
+    lines: lines.map((l) => ({
+      lineId: l.id,
+      receivedQuantity: l.qty,
+      receivedUnitPriceHt: l.price,
+    })),
+  });
 }
