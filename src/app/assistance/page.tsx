@@ -52,6 +52,24 @@ export default function AssistancePage() {
           Indiquez le nom de votre restaurant, l&apos;application concernée (et iPhone, iPad ou Android) et, si
           possible, une capture d&apos;écran.
         </p>
+        <p data-support-idees>
+          Une idée pour ALTAIR ? Écrivez-nous :{" "}
+          {mail ? (
+            <a
+              href={`mailto:${mail}?subject=${encodeURIComponent("Idée pour ALTAIR")}`}
+              className="text-accent hover:underline"
+            >
+              {mail}
+            </a>
+          ) : (
+            <Value v={null} what="e-mail de contact" />
+          )}
+          , voir l&apos;
+          <a href="/cgu" className="text-accent hover:underline">
+            article 14 des CGU
+          </a>
+          .
+        </p>
       </section>
       <section>
         <h2>Les applications ALTAIR</h2>
