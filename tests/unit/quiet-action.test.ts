@@ -1,10 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
 import { redirect } from "next/navigation";
-import { z } from "zod";
 import { quietAction } from "@/lib/actions/quiet";
 import { DomainError, NotFoundError } from "@/lib/errors";
 import { PeriodClosedError } from "@/lib/services/finance/period-guard";
-import { PermissionDeniedError } from "@/lib/auth/permissions";
 
 describe("Actions sans retour : une ressource introuvable n'est pas une panne", () => {
   it("ressource introuvable (code « introuvable ») : aucune exception, une ligne de journal sans pile", async () => {

@@ -332,8 +332,7 @@ describe("détection automatique (planificateur)", () => {
   });
 });
 
-describe("nettoyage réparti d'après le planning", () => {
-});
+describe("nettoyage réparti d'après le planning", () => {});
 
 describe("traçabilité reliée au stock", () => {
   it("un contrôle à réception avec produit, DLC et quantité crée le lot à date limite ; refusé : aucun lot", async () => {

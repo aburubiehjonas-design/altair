@@ -36,7 +36,8 @@ describe("vitesse de la base", () => {
     expect(s.unusedIndexes.filter((i) => protectedNames.has(i.index))).toEqual([]);
     if (s.statements) {
       // Aucune valeur dans le texte : PostgreSQL remplace les constantes par $1, $2…
-      for (const q of [...s.statements.byTotal, ...s.statements.byMean]) expect(q.query.length).toBeLessThanOrEqual(400);
+      for (const q of [...s.statements.byTotal, ...s.statements.byMean])
+        expect(q.query.length).toBeLessThanOrEqual(400);
     }
   });
 });

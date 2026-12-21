@@ -358,7 +358,6 @@ describe("getSalesMetrics de bout en bout (v2)", () => {
     expect(acc.serverHidden).toBe(true);
     expect(acc.byServer.rows).toEqual([]);
   });
-
 });
 
 describe("Calculs en base (TEC-001) : mêmes chiffres que le calcul ligne à ligne", () => {
