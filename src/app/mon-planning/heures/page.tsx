@@ -13,7 +13,7 @@ import { signedHours } from "./format";
 export const metadata = { title: "Mes heures" };
 const card = "rounded-2xl border border-border bg-surface px-4 py-4 shadow-xs";
 const navBtn =
-  "grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-border bg-surface text-fg shadow-xs hover:border-border-strong hover:bg-surface-2";
+  "grid h-11 w-11 shrink-0 place-items-center rounded-xl border border-border bg-surface text-fg shadow-xs hover:border-border-strong hover:bg-surface-2";
 const diffTone = (m: number) => (m > 0 ? "text-accent" : m < 0 ? "text-danger" : "text-muted");
 
 /**
