@@ -4,7 +4,7 @@ import { SiteLink as Link } from "@/components/site/link";
 import { notFound } from "next/navigation";
 import { ArrowRight, Check, X } from "lucide-react";
 import { SiteIcon } from "@/components/site/icons";
-import { Browser, Captured, DeviceTrio, FinalCta, SectionHead, delay } from "@/components/site/parts";
+import { AdaptiveShot, Captured, DeviceTrio, FinalCta, SectionHead, delay } from "@/components/site/parts";
 import { MODULES, moduleBySlug } from "@/lib/site/catalog";
 import { siteSignupOpen } from "@/lib/site/signup";
 import { JsonLd } from "@/components/site/json-ld";
@@ -114,7 +114,7 @@ export default async function ModulePage({ params }: Props) {
               style={{ background: m.color }}
               data-reveal="right"
             >
-              <li className="text-xs font-semibold uppercase tracking-[0.14em] text-white/70">Avec ALTAIR</li>
+              <li className="text-xs font-semibold uppercase tracking-[0.14em] text-white">Avec ALTAIR</li>
               {m.benefits.map((b) => (
                 <li key={b} className="flex gap-3 text-body font-medium leading-snug">
                   <Check className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
@@ -164,7 +164,7 @@ export default async function ModulePage({ params }: Props) {
                   className="absolute -inset-6 -z-10 rounded-4xl opacity-70 blur-3xl"
                   style={{ background: m.soft }}
                 />
-                <Browser shot={s} />
+                <AdaptiveShot shot={s} />
               </div>
             </div>
           ))}
