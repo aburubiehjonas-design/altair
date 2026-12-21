@@ -1,5 +1,7 @@
 # Feuille de route
 
+**21/12/2026 (v0.701)** : audit total v0.700, lot 1 « chiffres » : Charges fixes du mois en cours arrêtées à aujourd'hui (même résultat que Résultat et Bénéfice), coût du personnel affiché avec le montant des salaires et cotisations qui le porte. Lots 2 à 5 suivent (v0.702-0.705).
+
 **20/12/2026 (v0.700)** : chiffres complets : plats vendus reliés à leur fiche du même nom en un clic (marge par plat), caisse Cashpad pour RH & Planning et Achats aussi, charges sociales et vrais salaires des mois finis tirés de Pennylane. Reste le lot D (remises Cashpad) après la vraie clé.
 **20/12/2026 (v0.699)** : Marketing, Réseaux (lot 4 sur 4) : commentaires Instagram et Facebook avec réponse depuis ALTAIR, publication recopiée vers les autres établissements (texte adapté, à valider), comparaison avec 5 comptes Instagram publics.
 
