@@ -1,5 +1,7 @@
 # Feuille de route
 
+**21/12/2026 (v0.780)** : site vitrine, la liste « Bientôt » ne cite plus les modules retirés du logiciel (Réservations, Service du jour, Documents, Automatisations).
+
 **21/12/2026 (v0.779)** : audit base de données, code, vitesse et serveur : vitesse de la base visible dans Admin › Base de données › Santé, journaux du serveur bornés, outils du test de charge réparés, code mort retiré ; 17 tables des modules retirés à supprimer avec l'accord de Jonas (K-775).
 **21/12/2026 (v0.778)** : Achats, 4 tours d'audit avec corrections : un inventaire de fin incomplet ne fausse plus le ratio matière, un avoir plus grand que la demande se confirme, brouillon de commande 2 fois plus léger, numéros et liens plus lisibles au doigt.
 **21/12/2026 (v0.777)** : site vitrine vérifié en 4 tours (mesures, textes contre le logiciel, rendu tablette/téléphone, re-mesure) : aperçu de partage propre à chaque page, catalogue Achats et vue groupe décrits tels qu'ils sont, cibles de 44 px au doigt ; axe 0 violation, Lighthouse accessibilité/bonnes pratiques/SEO 100. Reste HTTP/2 (accès root).
