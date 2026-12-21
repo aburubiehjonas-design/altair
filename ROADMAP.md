@@ -1,6 +1,6 @@
 # Feuille de route
 
-**21/12/2026 (v0.742)** : audit complet de la vitesse (21/12) : la page HACCP Durées de conservation passe de 2,7 Mo à 290 Ko (premier affichage 1,08 → 0,41 s sur téléphone lent), contenu identique.
+**21/12/2026 (v0.745)** : audit complet de la vitesse (21/12) : la page HACCP Durées de conservation passe de 2,7 Mo à 290 Ko (premier affichage 1,08 → 0,41 s sur téléphone lent), contenu identique.
 
 
 **21/12/2026 (v0.741)** : audit des 5 applis v0.705, lot 1 « plus d'impasse » : la mauvaise appli dit laquelle est la vôtre, attestation expliquée avant de cliquer, notification d'essai, borne et barre Commande corrigées.
