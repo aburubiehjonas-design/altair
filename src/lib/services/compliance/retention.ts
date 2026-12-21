@@ -10,6 +10,7 @@
  * Les gardes « ajout seul » des pointages et des téléchargements ne sont levées que dans la transaction de la règle
  * (`altair.purge_organization`, comme la suppression d'un compte). Le journal d'audit n'est jamais effacé : seule son adresse IP part après 1 an (`altair_audit_erase_ips`, v0.498).
  */
+import { sealPlainHealthData } from "@/lib/db/sealed-text-backfill";
 import { and, eq, sql, type SQL } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
@@ -243,7 +244,7 @@ export async function runRetention(
   opts: { hour?: number; force?: boolean } = {},
   dbx: DB = defaultDb,
 ) {
-  const out = { organizations: 0, notified: 0, applied: 0, technical: 0, auditIps: 0 };
+  const out = { organizations: 0, notified: 0, applied: 0, technical: 0, auditIps: 0, healthSealed: 0 };
   if (!opts.force && (opts.hour ?? 2) < 2) return out;
   const S = schema.retentionStates;
   const orgs = await dbx
@@ -289,6 +290,12 @@ export async function runRetention(
       console.error(`[conservation] ${r.rows[0]?.skipped} ligne(s) du journal non intactes : IP gardée`);
   } catch (e) {
     console.error("[conservation] IP du journal", e);
+  }
+  // Données de santé écrites en clair avant leur chiffrement (allergies, audit sécurité tour 1) : scellées par lots.
+  try {
+    out.healthSealed = await sealPlainHealthData(dbx);
+  } catch (e) {
+    console.error("[conservation] chiffrement des données de santé", e);
   }
   return out;
 }

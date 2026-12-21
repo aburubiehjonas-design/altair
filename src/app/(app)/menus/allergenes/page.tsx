@@ -105,10 +105,16 @@ export default async function AllergenMatrixPage({
               </thead>
               <tbody>
                 {dishes.map((d, i) => (
-                  <tr key={d.id} className={`border-b border-border/60 ${i % 2 ? "bg-surface-2/40" : ""}`}>
+                  // K-580 : la matrice imprimée suit la carte de l'établissement (plats décochés plus bas = pas imprimés).
+                  <tr
+                    key={d.id}
+                    data-not-served={hiddenOnPage.has(d.id) || undefined}
+                    className={`border-b border-border/60 ${i % 2 ? "bg-surface-2/40" : ""} ${hiddenOnPage.has(d.id) ? "print:hidden" : ""}`}
+                  >
                     <th scope="row" className="sticky left-0 z-10 bg-surface px-3 py-2 text-left font-normal">
                       <span className="font-medium text-fg">{d.name}</span>{" "}
                       <span className="text-xs text-muted">{d.courseLabel}</span>
+                      {hiddenOnPage.has(d.id) && <span className="ml-1 text-xs text-muted">· pas servi ici</span>}
                       {d.undeclared.length > 0 && (
                         <span
                           className="ml-1 text-xs text-warning"

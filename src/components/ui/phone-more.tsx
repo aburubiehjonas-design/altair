@@ -8,11 +8,20 @@ import { useState } from "react";
  * disparaît. Les lignes visées sont les enfants directs d'une liste (<li>) ou d'un corps de tableau (<tr>) placés dans le
  * bloc. Règles dans globals.css ([data-phone-more]).
  */
-export function PhoneMore({ count, children }: { count: number; children: React.ReactNode }) {
+export function PhoneMore({
+  count,
+  step = PHONE_MORE_STEP,
+  children,
+}: {
+  count: number;
+  /** 20 par défaut ; 10 pour des lignes hautes (journal d'activité). Doit exister dans globals.css. */
+  step?: 10 | 20;
+  children: React.ReactNode;
+}) {
   const [open, setOpen] = useState(false);
-  const rest = count - PHONE_MORE_STEP;
+  const rest = count - step;
   return (
-    <div data-phone-more={open || rest <= 0 ? "open" : "closed"}>
+    <div data-phone-more={open || rest <= 0 ? "open" : "closed"} data-step={step}>
       {children}
       {rest > 0 && !open && (
         <button

@@ -57,8 +57,10 @@ export default async function RhAdvancesPage({
             scroll={false}
             aria-current={f.key === filter ? "page" : undefined}
             className={cn(
-              "rounded-full px-3 py-1 text-xs font-semibold",
-              f.key === filter ? "bg-fg text-white" : "bg-surface-2 text-muted hover:text-fg",
+              "inline-flex h-11 shrink-0 items-center gap-1.5 rounded-full border px-3.5 text-sm touch-manipulation lg:h-8",
+              f.key === filter
+                ? "border-accent/40 bg-accent-soft font-semibold text-accent"
+                : "border-border bg-surface font-medium text-muted hover:bg-surface-2 hover:text-fg",
             )}
           >
             {f.label}

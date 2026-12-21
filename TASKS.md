@@ -2,7 +2,10 @@
 
 ## V2 · Préparation du restaurant pilote
 
-- [x] Site vitrine 4 tours (v0.778) : partage par page, 3 textes faux corrigés, onglets tablette, 44 px au doigt. Reste : HTTP/2 Nginx (root), liste « Bientôt » à revoir avec Jonas.
+- [x] Site vitrine 4 tours (v0.777) : partage par page, 3 textes faux corrigés, onglets tablette, 44 px au doigt. Reste : HTTP/2 Nginx (root), liste « Bientôt » à revoir avec Jonas.
+- [x] Audit applis, 4 tours (v0.776) : R1-01 à R4-02, AP2-11. Reste avec Jonas : notification réelle, AP2-14, AP2-18, empreinte Google Play (K-733).
+- [x] Audit HACCP + pages communes 100/100, tour 2 (v0.766) : recherche (onglets RH, écrans HACCP, fautes de frappe, Ctrl K), notifications regroupées, suivi HACCP « — », accueil lecture seule.
+- [x] Audit HACCP + pages communes 100/100, tour 1 (v0.765) : page Aide (404), allergènes par établissement (K-580), pluriels HACCP, textes des rappels.
 - [x] Faire connaître ALTAIR (v0.763, migration 0289) : 9 conseils pratiques sourcés sur le site, Admin › « Faire connaître ALTAIR » (actions Google, recherches visées, réseaux d'ALTAIR, calendrier de publications, campagnes Google Ads à importer), « sans paiement » sur le site (go de Jonas le 21/12).
 - [ ] Faire connaître ALTAIR : créer les comptes TikTok, Instagram, Facebook, LinkedIn, YouTube d'ALTAIR et les enregistrer dans l'admin ; recoller les mots-clés des stores (Jonas, K-760).
 - [x] Audit applis v0.705, lot 3 code (v0.761) : AP2-03, 04, 05, 15. Reste : publier les 5 applis (go de Jonas), AP2-11, AP2-14, empreinte Google Play (K-733).
@@ -380,9 +383,16 @@
 - [ ] Rapprocher un export Cashpad réel et des pièces Pennylane pilote, puis valider le parcours anti-impayés.
 - [ ] Ajouter preuve de règlement, clôture financière et relance, puis brouillons et validation du Flash.
 
+## Terminé (21/12/2026, v0.775 « Mise en place d'un nouveau restaurant »)
+- [x] Audit des 4 parcours d'un nouveau membre (inscription et accueil, Achats, RH et Planning, HACCP) et corrections (carte « Mise en place », préréglages en un clic, retards HACCP, étape prix).
+## Terminé (21/12/2026, v0.773-0.774 « Sécurité, 2 tours »)
+- [x] Tour 2 : RLS sur 9 tables annexes (mercuriales reçues, restaurants, appareils, codes…), robots rejoués.
+- [x] Comptes et appartenances cloisonnés entre restaurants (RLS `users`/`memberships`), allergies chiffrées (`sealedText`).
+- [ ] Restes K-773 : RLS `sessions`/`account_invites`, ClamAV et relecture serveur (accès root).
+
 ## Terminé (21/12/2026, v0.750 « Sécurité renforcée »)
 - [x] Audit sécurité complet : SEC-01 mercuriales par e-mail (expéditeur prouvé), SEC-02 K-644 (secrets des comptes), SEC-03 fonction SECURITY DEFINER, SEC-04 `x-middleware-rewrite`, SEC-05 type des pièces jointes.
-- [ ] Restes K-703 : ClamAV (accord de Jonas), chiffrement des allergies avant de rouvrir Clientèle, relecture serveur depuis le PC de Jonas.
+- [x] Restes K-703 repris en v0.773 (voir K-773).
 
 ## Terminé (18/12/2026, v0.566 « Site vitrine plus rapide »)
 - [x] Intro animée retirée, apparitions sans attente du script, effets allégés sur téléphone, capture du haut sans priorité haute.

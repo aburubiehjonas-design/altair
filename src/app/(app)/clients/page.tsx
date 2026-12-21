@@ -126,13 +126,13 @@ export default async function CustomersPage({
                       <span className="font-medium">{[c.firstName, c.lastName].filter(Boolean).join(" ")}</span>
                       {c.vip && (
                         <Badge tone="accent">
-                          <Star className="mr-0.5 inline h-3 w-3" aria-hidden />
+                          <Star className="mr-0.5 inline h-3.5 w-3.5" aria-hidden />
                           VIP
                         </Badge>
                       )}
                       {c.allergies && (
                         <Badge tone="danger">
-                          <AlertTriangle className="mr-0.5 inline h-3 w-3" aria-hidden />
+                          <AlertTriangle className="mr-0.5 inline h-3.5 w-3.5" aria-hidden />
                           Allergies
                         </Badge>
                       )}

@@ -65,20 +65,20 @@ export function PayrollTrackingView({
           </Alert>
         </div>
       )}
-      <section aria-label="Prévu et réel" className="mt-4 grid items-start gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <FigureCard figure={t.plannedLoaded} />
-        <FigureCard figure={t.actualLoaded} emphasis />
-        <FigureCard figure={t.variance} />
-        <FigureCard figure={t.projection} />
+      <section aria-label="Prévu et réel" className="mt-4 grid grid-cols-2 items-start gap-3 sm:gap-4 lg:grid-cols-4">
+        <FigureCard compact figure={t.plannedLoaded} />
+        <FigureCard compact figure={t.actualLoaded} emphasis />
+        <FigureCard compact figure={t.variance} />
+        <FigureCard compact figure={t.projection} />
       </section>
       <section
         aria-label="Ratio au chiffre d'affaires"
-        className="mt-4 grid items-start gap-4 sm:grid-cols-2 lg:grid-cols-4"
+        className="mt-4 grid grid-cols-2 items-start gap-3 sm:gap-4 lg:grid-cols-4"
       >
-        <FigureCard figure={t.salesHt} />
-        <FigureCard figure={t.ratioActual} lowerIsBetter />
-        <FigureCard figure={t.ratioPlanned} lowerIsBetter />
-        <FigureCard figure={t.threshold} />
+        <FigureCard compact figure={t.salesHt} />
+        <FigureCard compact figure={t.ratioActual} lowerIsBetter />
+        <FigureCard compact figure={t.ratioPlanned} lowerIsBetter />
+        <FigureCard compact figure={t.threshold} />
       </section>
       <p className="mt-2 text-xs text-muted">
         Du {frDate(period.from)} au {frDate(period.to)} ; réel arrêté au {frDate(today < period.to ? today : period.to)}

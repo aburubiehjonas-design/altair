@@ -251,7 +251,7 @@ export function PdfEditor({
             onClick={() => setMode(m)}
             aria-pressed={mode === m}
             data-pdf-mode={m}
-            className={`inline-flex h-11 items-center gap-1.5 rounded-btn px-2.5 text-sm lg:h-9 ${mode === m ? "bg-accent-soft font-semibold text-accent" : "hover:bg-surface-2"}`}
+            className={`inline-flex h-11 items-center gap-1.5 rounded-btn px-2.5 text-sm lg:h-10 ${mode === m ? "bg-accent-soft font-semibold text-accent" : "hover:bg-surface-2"}`}
           >
             <Icon className="h-4 w-4" aria-hidden /> {label}
           </button>
@@ -279,7 +279,7 @@ export function PdfEditor({
             <select
               value={size}
               onChange={(e) => setSize(Number(e.target.value))}
-              className="h-9 rounded-btn border border-border bg-surface px-1 text-fg"
+              className="h-10 rounded-btn border border-border bg-surface px-1 text-fg"
             >
               {[8, 10, 12, 14, 18, 24, 32].map((s) => (
                 <option key={s} value={s}>
@@ -295,7 +295,7 @@ export function PdfEditor({
             onClick={() => setZoom((z) => ZOOMS[Math.max(0, ZOOMS.indexOf(z) - 1)]!)}
             disabled={zoom === ZOOMS[0]}
             aria-label="Réduire la page"
-            className="grid h-11 w-11 place-items-center rounded-btn hover:bg-surface-2 disabled:opacity-30 lg:h-9 lg:w-9"
+            className="grid h-11 w-11 place-items-center rounded-btn hover:bg-surface-2 disabled:opacity-30 lg:h-10 lg:w-10"
           >
             <ZoomOut className="h-4 w-4" aria-hidden />
           </button>
@@ -306,7 +306,7 @@ export function PdfEditor({
             disabled={zoom === ZOOMS.at(-1)}
             aria-label="Agrandir la page"
             data-pdf-zoom
-            className="grid h-11 w-11 place-items-center rounded-btn hover:bg-surface-2 disabled:opacity-30 lg:h-9 lg:w-9"
+            className="grid h-11 w-11 place-items-center rounded-btn hover:bg-surface-2 disabled:opacity-30 lg:h-10 lg:w-10"
           >
             <ZoomIn className="h-4 w-4" aria-hidden />
           </button>
@@ -316,7 +316,7 @@ export function PdfEditor({
           onClick={() => setEdits((cur) => cur.slice(0, -1))}
           disabled={!edits.length}
           aria-label="Annuler le dernier ajout"
-          className=" grid h-11 w-11 place-items-center rounded-btn hover:bg-surface-2 disabled:opacity-30 lg:h-9 lg:w-9"
+          className=" grid h-11 w-11 place-items-center rounded-btn hover:bg-surface-2 disabled:opacity-30 lg:h-10 lg:w-10"
         >
           <Undo2 className="h-4 w-4" aria-hidden />
         </button>
@@ -370,7 +370,7 @@ export function PdfEditor({
                   className="absolute right-2 top-2 z-10 inline-flex items-center gap-1 rounded-btn bg-surface/90 px-2 py-1 text-xs text-muted shadow-sm"
                   role="status"
                 >
-                  <LoaderCircle className="h-3 w-3 animate-spin" aria-hidden /> Aperçu exact…
+                  <LoaderCircle className="h-3.5 w-3.5 animate-spin" aria-hidden /> Aperçu exact…
                 </span>
               )}
               <div className="max-h-[80vh] overflow-auto" data-pdf-scroll>

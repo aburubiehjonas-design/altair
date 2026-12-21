@@ -123,7 +123,7 @@ export default async function PayrollSettingsPage({
             <SubmitOnChange />
             <button
               type="submit"
-              className="h-9 rounded-btn border border-border bg-surface font-semibold shadow-xs hover:border-border-strong hover:bg-surface-2 px-3 text-sm"
+              className="h-10 rounded-btn border border-border bg-surface font-semibold shadow-xs hover:border-border-strong hover:bg-surface-2 px-3 text-sm"
             >
               Afficher
             </button>
@@ -132,9 +132,9 @@ export default async function PayrollSettingsPage({
       />
       {books && (
         <section aria-label="Salaires et cotisations comptabilisés" className="mb-4" data-payroll-books>
-          <div className="grid items-start gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            <FigureCard figure={books.payrollChargesHt} />
-            <FigureCard figure={books.laborCostRatio} lowerIsBetter />
+          <div className="grid items-start grid-cols-2 gap-3 sm:gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <FigureCard compact figure={books.payrollChargesHt} />
+            <FigureCard compact figure={books.laborCostRatio} lowerIsBetter />
           </div>
           <p className="mt-2 text-xs text-muted">
             Charges « salaires et cotisations » de la période, saisies ou lues dans Pennylane : le même chiffre que Mon
@@ -203,7 +203,7 @@ export default async function PayrollSettingsPage({
               <Link
                 key={x.key}
                 href={`/finance/masse-salariale?e=${est.id}&p=${x.key}`}
-                className={`rounded-full border px-3 py-1 ${x.from === period.from && x.to === period.to ? "border-accent text-accent" : "border-border hover:border-accent"}`}
+                className={`inline-flex h-11 shrink-0 items-center gap-1.5 rounded-full border px-3.5 text-sm touch-manipulation lg:h-8 ${x.from === period.from && x.to === period.to ? "border-accent/40 bg-accent-soft font-semibold text-accent" : "border-border bg-surface font-medium text-muted hover:bg-surface-2 hover:text-fg"}`}
               >
                 {x.label}
               </Link>

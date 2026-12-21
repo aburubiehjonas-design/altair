@@ -64,7 +64,7 @@ export default async function PayrollPage({
           <form method="get" action="/pointeuse/paie" className="flex flex-wrap items-end gap-2">
             {scope.establishments.length > 1 && (
               <div>
-                <label htmlFor="p-e" className="mb-1.5 block text-meta font-medium text-fg/90">
+                <label htmlFor="p-e" className="mb-1.5 block text-meta font-medium text-fg">
                   Établissement
                 </label>
                 <select
@@ -82,7 +82,7 @@ export default async function PayrollPage({
               </div>
             )}
             <div>
-              <label htmlFor="p-m" className="mb-1.5 block text-meta font-medium text-fg/90">
+              <label htmlFor="p-m" className="mb-1.5 block text-meta font-medium text-fg">
                 Mois
               </label>
               <Input id="p-m" name="m" type="month" defaultValue={month} className="w-auto" />

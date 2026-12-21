@@ -308,7 +308,7 @@ export default async function OrderControlPage({
         <AutoForm className="mb-4 flex flex-wrap items-end gap-2" label="Filtrer les commandes">
           {multi && (
             <div>
-              <label htmlFor="c-e" className="mb-1.5 block text-meta font-medium text-fg/90">
+              <label htmlFor="c-e" className="mb-1.5 block text-meta font-medium text-fg">
                 Établissement
               </label>
               <Select id="c-e" name="e" defaultValue={scope.selection} className="h-9 text-meta">
@@ -322,7 +322,7 @@ export default async function OrderControlPage({
             </div>
           )}
           <div>
-            <label htmlFor="c-f" className="mb-1.5 block text-meta font-medium text-fg/90">
+            <label htmlFor="c-f" className="mb-1.5 block text-meta font-medium text-fg">
               Fournisseur
             </label>
             <Select id="c-f" name="fournisseur" defaultValue={supplierId} className="h-9 text-meta">
@@ -335,13 +335,13 @@ export default async function OrderControlPage({
             </Select>
           </div>
           <div>
-            <label htmlFor="c-from" className="mb-1.5 block text-meta font-medium text-fg/90">
+            <label htmlFor="c-from" className="mb-1.5 block text-meta font-medium text-fg">
               Livrées du
             </label>
             <Input id="c-from" type="date" name="from" defaultValue={period.from} className="h-9 text-meta" />
           </div>
           <div>
-            <label htmlFor="c-to" className="mb-1.5 block text-meta font-medium text-fg/90">
+            <label htmlFor="c-to" className="mb-1.5 block text-meta font-medium text-fg">
               au
             </label>
             <Input id="c-to" type="date" name="to" defaultValue={period.to} className="h-9 text-meta" />
@@ -358,7 +358,7 @@ export default async function OrderControlPage({
                 key={t.key || "all"}
                 href={link(t.key)}
                 aria-current={statut === t.key ? "page" : undefined}
-                className={`rounded-full border px-3 py-1 text-meta ${statut === t.key ? "border-accent bg-accent/10 font-semibold text-accent" : "border-border text-fg/80 hover:bg-muted/10"}`}
+                className={`rounded-full border px-3 py-1 text-meta ${statut === t.key ? "border-accent bg-accent/10 font-semibold text-accent" : "border-border text-muted hover:bg-muted/10"}`}
               >
                 {t.label} <span className="num text-muted">{n}</span>
               </Link>

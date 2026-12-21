@@ -31,7 +31,7 @@ export default async function ImportTeamPage() {
         <EmptyState title="Aucun établissement accessible" />
       ) : (
         <Card className="max-w-3xl" data-team-import>
-          <ol className="mb-4 space-y-1 text-sm text-fg/90">
+          <ol className="mb-4 space-y-1 text-sm text-fg">
             <li>
               1.{" "}
               <a

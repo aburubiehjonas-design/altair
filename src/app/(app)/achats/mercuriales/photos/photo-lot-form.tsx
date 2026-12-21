@@ -303,7 +303,7 @@ export function PhotoLotForm({ products }: { products: Product[] }) {
                           list="photo-lot-produits"
                           aria-label={`Produit pour ${shortName(m.file)}`}
                           placeholder="Tapez le nom du produit…"
-                          className="h-9 w-full min-w-48 rounded-btn border border-border bg-surface px-2 text-sm"
+                          className="h-10 w-full min-w-48 rounded-btn border border-border bg-surface px-2 text-sm"
                           onChange={(e) => {
                             const p = productByName.get(e.target.value.trim().toLowerCase());
                             if (!p) return;

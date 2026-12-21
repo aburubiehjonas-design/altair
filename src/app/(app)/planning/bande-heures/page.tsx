@@ -176,7 +176,7 @@ export default async function HourBankPage({
             <p className="text-sm text-muted">Aucune semaine planifiée cette année.</p>
           ) : (
             <div data-hour-bank-detail>
-              <h2 className="text-body font-semibold">
+              <h2 className="text-lead font-semibold">
                 {sel.name}
                 {sel.contractMinutes ? ` · contrat ${fmtHours(sel.contractMinutes)}` : ""}
               </h2>

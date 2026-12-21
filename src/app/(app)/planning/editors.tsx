@@ -575,13 +575,13 @@ export function ColorPicker({ name, value }: { name: string; value: string | nul
     <fieldset className="sm:col-span-3">
       <legend className="mb-1.5 text-meta font-medium text-fg">Couleur</legend>
       <div className="flex flex-wrap gap-2 text-meta font-medium text-fg">
-        <label className="flex h-9 cursor-pointer items-center gap-2 rounded-btn border border-border bg-surface px-3 shadow-xs has-[:checked]:border-accent has-[:checked]:ring-2 has-[:checked]:ring-accent/25 [&>input]:h-4 [&>input]:w-4 [&>input]:shrink-0">
+        <label className="flex h-10 cursor-pointer items-center gap-2 rounded-btn border border-border bg-surface px-3 shadow-xs has-[:checked]:border-accent has-[:checked]:ring-2 has-[:checked]:ring-accent/25 [&>input]:h-4 [&>input]:w-4 [&>input]:shrink-0">
           <input type="radio" name={name} value="" defaultChecked={!value} /> Couleur de l&apos;équipe
         </label>
         {SHIFT_COLORS.map((c) => (
           <label
             key={c.key}
-            className={`flex h-9 cursor-pointer items-center gap-2 rounded-btn border px-3 has-[:checked]:ring-2 has-[:checked]:ring-accent/25 [&>input]:h-4 [&>input]:w-4 [&>input]:shrink-0 ${c.cls}`}
+            className={`flex h-10 cursor-pointer items-center gap-2 rounded-btn border px-3 has-[:checked]:ring-2 has-[:checked]:ring-accent/25 [&>input]:h-4 [&>input]:w-4 [&>input]:shrink-0 ${c.cls}`}
           >
             <input type="radio" name={name} value={c.key} defaultChecked={value === c.key} /> {c.label}
           </label>

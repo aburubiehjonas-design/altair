@@ -13,7 +13,7 @@ import { archivePlanAction, planAction } from "../actions";
 
 export const metadata: Metadata = { title: "Flux prévus" };
 const day = (iso: string) => iso.split("-").reverse().join("/");
-const sel = "h-11 w-full rounded-btn border border-border px-3 text-sm text-fg lg:h-9";
+const sel = "h-11 w-full rounded-btn border border-border px-3 text-sm text-fg lg:h-10";
 
 export default async function PlanPage({
   searchParams,
@@ -62,7 +62,7 @@ export default async function PlanPage({
                       hidden={{ id: p.id }}
                       submit="Retirer"
                       className="space-y-1 [&>button]:mb-0 [&>div:not(:empty)]:mt-2"
-                      buttonClass="h-9 rounded-btn border border-border bg-surface font-semibold shadow-xs hover:border-danger hover:bg-surface-2 px-3 text-xs"
+                      buttonClass="h-10 rounded-btn border border-border bg-surface font-semibold shadow-xs hover:border-danger hover:bg-surface-2 px-3 text-xs"
                     />
                   )}
                 </li>
@@ -74,7 +74,7 @@ export default async function PlanPage({
         </Card>
         {manage && (
           <Card>
-            <h2 className="mb-3 text-body font-semibold text-fg">Ajouter un flux</h2>
+            <h2 className="mb-3 text-lead font-semibold text-fg">Ajouter un flux</h2>
             <ActionForm
               action={planAction}
               hidden={{ establishmentId: est.id }}
