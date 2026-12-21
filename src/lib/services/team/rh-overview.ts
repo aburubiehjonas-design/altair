@@ -5,7 +5,9 @@
  */
 import { and, desc, eq, gte, inArray, lte } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
-import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
+import { assertPermission, canReadPayroll, hasPermission, type AccessContext } from "@/lib/auth/permissions";
+import { getWeek } from "@/lib/services/team/planning";
+import { payrollMonth } from "@/lib/services/team/payroll";
 import { workPermitPending } from "@/lib/team/work-permits";
 import { allFor } from "@/lib/db/concurrency";
 import { isActiveOn } from "@/lib/team/hr";
@@ -16,6 +18,7 @@ import {
   absenteeismRate,
   cpMonthRow,
   monthEndOf,
+  sortWatchItems,
   watchItems,
   type CpMonthRow,
   type WatchEmployee,
@@ -228,7 +231,7 @@ export async function rhWatch(
       },
       hiredOn: root.startDate,
       dpaeMissing:
-        !root.dpaeStatus && !["stage", "dirigeant"].includes(root.kind) && root.startDate >= addDays(today, -30),
+        !root.dpaeStatus && !["stage", "dirigeant"].includes(root.kind) && root.startDate >= addDays(today, -90),
       workPermitExpiry: sensitive ? e.workPermitExpiry : null,
       workPermitPending: sensitive && workPermitPending(e.workPermits ?? [], today),
       medicalVisitDate: sensitive ? e.medicalVisitDate : null,
@@ -269,6 +272,10 @@ export async function rhWatch(
       });
   }
   const items = watchItems(list, today, { sensitive, yearEndBank: bankOn && hourBankYearEndAlert(today) });
+  // Audit RH du 21/12 (RH-08) : « À faire » disait « Rien à surveiller » pendant que le planning avait des alertes légales
+  // et que la fin de mois montrait des heures non confirmées. Elles sont reprises ici ; rien n'est bloqué.
+  items.push(...(await planningAndHoursItems(ctx, establishmentId, today, dbx)));
+  sortWatchItems(items);
   return {
     items,
     hourBank: bankOn,
@@ -280,6 +287,54 @@ export async function rhWatch(
       plannedWeekMinutes: weekShifts.reduce((n, s) => n + workedMinutes(s), 0),
     },
   };
+}
+
+async function planningAndHoursItems(
+  ctx: AccessContext,
+  establishmentId: string,
+  today: string,
+  dbx: DB,
+): Promise<WatchItem[]> {
+  const out: WatchItem[] = [];
+  const e = `?e=${establishmentId}`;
+  const week = await getWeek(ctx, establishmentId, today, dbx);
+  const danger = week.alerts.filter((a) => a.level === "danger").length;
+  if (week.alerts.length)
+    out.push({
+      key: "planning-alertes",
+      severity: danger ? "rouge" : "orange",
+      title: "Planning de la semaine",
+      detail: `${week.alerts.length} alerte${week.alerts.length > 1 ? "s" : ""} (repos, amplitude, durées…) : à regarder, rien n'est bloqué`,
+      href: `/planning${e}&semaine=${mondayOf(today)}`,
+      action: "Planning",
+    });
+  if (!canReadPayroll(ctx)) return out;
+  const p = await payrollMonth(ctx, establishmentId, today.slice(0, 7), dbx);
+  const unconfirmed = p.rows.filter((r) => r.days.plannedPast > 0);
+  const days = unconfirmed.reduce((t, r) => t + r.days.plannedPast, 0);
+  if (days)
+    out.push({
+      key: "heures-a-confirmer",
+      severity: "orange",
+      title: "Heures à confirmer",
+      detail: `${days} journée${days > 1 ? "s" : ""} passée${days > 1 ? "s" : ""} sans shift validé ni pointage (${unconfirmed
+        .slice(0, 4)
+        .map((r) => r.employee.name)
+        .join(", ")}${unconfirmed.length > 4 ? "…" : ""})`,
+      href: `/pointeuse/emargement${e}`,
+      action: "Émargement",
+    });
+  const pending = p.rows.reduce((t, r) => t + r.pendingClock, 0);
+  if (pending)
+    out.push({
+      key: "pointages-a-valider",
+      severity: "orange",
+      title: "Pointages à valider",
+      detail: `${pending} pointage${pending > 1 ? "s" : ""} en attente de validation`,
+      href: `/pointeuse${e}`,
+      action: "Pointeuse",
+    });
+  return out;
 }
 
 export interface CpMonthLine {

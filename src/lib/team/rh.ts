@@ -315,16 +315,33 @@ export function watchItems(
   }
   // Lignes regroupées.
   if (opts.sensitive) {
-    const visits = list.filter(
+    // Visite d'information et de prévention : dans les 3 mois suivant la prise de poste (C. trav. R4624-10). Audit RH du 21/12
+    // (RH-01) : sans visite enregistrée, l'alerte restait seulement pendant ces 3 mois et disparaissait au moment précis où la
+    // visite devenait en retard. Après 90 jours elle passe en rouge, « en retard ».
+    const noVisit = (e: WatchEmployee) =>
+      Boolean(e.contract && !e.medicalVisitDate && !e.medicalVisitNextDue && e.hiredOn && e.contract.kind !== "extra");
+    const late = list.filter(
       (e) =>
         e.contract &&
-        ((e.medicalVisitNextDue && daysBetween(today, e.medicalVisitNextDue) <= 30) ||
-          (!e.medicalVisitDate &&
-            !e.medicalVisitNextDue &&
-            e.hiredOn &&
-            daysBetween(e.hiredOn, today) <= 90 &&
-            e.contract.kind !== "extra")),
+        ((e.medicalVisitNextDue && e.medicalVisitNextDue < today) ||
+          (noVisit(e) && daysBetween(e.hiredOn!, today) > 90)),
     );
+    const visits = list.filter(
+      (e) =>
+        !late.includes(e) &&
+        e.contract &&
+        ((e.medicalVisitNextDue && daysBetween(today, e.medicalVisitNextDue) <= 30) ||
+          (noVisit(e) && daysBetween(e.hiredOn!, today) <= 90)),
+    );
+    if (late.length)
+      out.push({
+        key: "visites-retard",
+        severity: "rouge",
+        title: "Visite médicale en retard",
+        detail: `${plural(late.length, "salarié")} sans visite à jour (${late.map((v) => v.name).join(", ")}) : à convoquer auprès du service de santé au travail`,
+        href: late.length === 1 ? fiche(late[0]!.id) : "/equipe",
+        action: "Voir",
+      });
     if (visits.length)
       out.push({
         key: "visites",
@@ -373,9 +390,13 @@ export function watchItems(
       href: "/equipe/signatures",
       action: "Voir",
     });
-  const rank: Record<WatchSeverity, number> = { rouge: 0, orange: 1, bleu: 2 };
-  return out.sort((a, b) => rank[a.severity] - rank[b.severity] || (a.date ?? "9").localeCompare(b.date ?? "9"));
+  return sortWatchItems(out);
 }
+
+const WATCH_RANK: Record<WatchSeverity, number> = { rouge: 0, orange: 1, bleu: 2 };
+/** Rouge, puis orange, puis bleu ; à gravité égale, la date la plus proche d'abord. */
+export const sortWatchItems = (items: WatchItem[]) =>
+  items.sort((a, b) => WATCH_RANK[a.severity] - WATCH_RANK[b.severity] || (a.date ?? "9").localeCompare(b.date ?? "9"));
 
 /** Taux d'absentéisme (maladie, accident du travail ou de trajet, maladie professionnelle) en % à 1 décimale, null sans base. */
 export const SICKNESS_KINDS = new Set(["maladie", "accident_travail", "accident_trajet", "maladie_pro"]);
