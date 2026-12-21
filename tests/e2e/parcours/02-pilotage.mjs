@@ -7,37 +7,14 @@ import { BASE, pickFilter } from "../lib.mjs";
 
 /** Parcours e2e › Pilotage : tableau de bord, imports, charges, résultat, budget, prévisions, profil. Lancé par tests/e2e/smoke.mjs. */
 export default async function parcours({ step, shot, loginAs, owner }) {
-  await step("propriétaire : tableau de bord avec bandeau DÉMO et chiffres traçables", async () => {
+  await step("propriétaire : accueil avec bandeau DÉMO, sans lien vers un module « à venir »", async () => {
     await owner.page.waitForURL(BASE + "/");
     await owner.page.getByText("ENVIRONNEMENT DE DÉMONSTRATION").waitFor();
-    // La démo couvre du 1er janvier N-2 au jour même : le mois en cours a des ventes, même le 1er du mois.
-    assert.match(await owner.page.locator('[data-figure="revenue_ttc"] [data-value]').innerText(), /€/);
-    // Comparaison N-1 : l'an dernier est couvert, la valeur s'affiche.
-    assert.match(
-      await owner.page.locator('[data-figure="revenue_ttc"] [data-last-year]').innerText(),
-      /N-1 : [\d\s\u202f]+,\d{2}/,
-    );
-    await owner.page.locator('[data-figure="operating_result"] summary').click();
-    assert.ok(
-      await owner.page
-        .locator('[data-figure="operating_result"]')
-        .getByText(/Donnée estimée/)
-        .isVisible(),
-    );
-    assert.ok(await owner.page.locator('[data-figure="operating_result"]').getByText("CA HT − charges").isVisible());
-    // Sans réglage personnel, le propriétaire a l'accueil « Direction » (lot 7, UX-003) : trésorerie, factures, avis ; pas les réservations.
-    await owner.page.locator("[data-dashboard-layout=direction]").waitFor();
-    for (const t of ["banque", "factures", "avis"])
-      assert.ok(await owner.page.locator(`[data-tile="${t}"]`).isVisible(), `tuile ${t}`);
-    assert.equal(
-      await owner.page.locator('[data-tile="reservations"]').count(),
-      0,
-      "la fonction Direction masque les réservations",
-    );
+    // v0.707 : le centre de commande du pilotage est retiré ; l'accueil est celui des modules choisis.
     assert.equal(
       await owner.page.locator('main a[href^="/modules/"]').count(),
       0,
-      "aucun lien vers un module « à venir » sur le centre de commande",
+      "aucun lien vers un module « à venir » sur l'accueil",
     );
     await shot(owner.page, "02-dashboard");
   });
@@ -261,38 +238,33 @@ export default async function parcours({ step, shot, loginAs, owner }) {
     await ro.ctx.close();
   });
 
-  await step(
-    "budget mensuel : objectifs de l'année, budget contre réalisé, tuile d'accueil, lecture seule",
-    async () => {
-      await owner.page.goto(BASE + "/");
-      await owner.page.locator('[data-tile="budget"]').getByText("Budget du mois (CA HT)").waitFor();
-      await owner.page.goto(BASE + "/finance/budget");
-      const vs = owner.page.locator("[data-budget-vs-actual]");
-      await vs.getByText(/Budget et réalisé/).waitFor();
-      assert.match(await vs.locator('[data-budget-line="revenueHt"] [data-gap]').innerText(), /% de l'objectif/);
-      await pickFilter(owner.page, "#b-e", { label: "Brasserie Démo" }, /e=/);
-      const month = new Date().toISOString().slice(0, 7);
-      const box = owner.page.locator(`[data-budget-month="${month}"]`);
-      await box.locator("input[name=foodCostPct]").fill("27,5");
-      await box.getByRole("button", { name: "Enregistrer" }).click();
-      await box.getByText(/Objectif de .* enregistré\./).waitFor();
-      await owner.page.reload();
-      assert.equal(
-        await owner.page.locator(`[data-budget-month="${month}"] input[name=foodCostPct]`).inputValue(),
-        "27,5",
-      );
-      const ro = await loginAs("demo.lecture@altair.local");
-      await ro.page.waitForURL(BASE + "/");
-      await ro.page.goto(BASE + "/finance/budget");
-      await ro.page.locator("[data-budget-vs-actual]").waitFor();
-      assert.equal(
-        await ro.page.getByRole("button", { name: "Enregistrer" }).count(),
-        0,
-        "lecture seule : pas de saisie",
-      );
-      await ro.ctx.close();
-    },
-  );
+  await step("budget mensuel : objectifs de l'année, budget contre réalisé, lecture seule", async () => {
+    await owner.page.goto(BASE + "/finance/budget");
+    const vs = owner.page.locator("[data-budget-vs-actual]");
+    await vs.getByText(/Budget et réalisé/).waitFor();
+    assert.match(await vs.locator('[data-budget-line="revenueHt"] [data-gap]').innerText(), /% de l'objectif/);
+    await pickFilter(owner.page, "#b-e", { label: "Brasserie Démo" }, /e=/);
+    const month = new Date().toISOString().slice(0, 7);
+    const box = owner.page.locator(`[data-budget-month="${month}"]`);
+    await box.locator("input[name=foodCostPct]").fill("27,5");
+    await box.getByRole("button", { name: "Enregistrer" }).click();
+    await box.getByText(/Objectif de .* enregistré\./).waitFor();
+    await owner.page.reload();
+    assert.equal(
+      await owner.page.locator(`[data-budget-month="${month}"] input[name=foodCostPct]`).inputValue(),
+      "27,5",
+    );
+    const ro = await loginAs("demo.lecture@altair.local");
+    await ro.page.waitForURL(BASE + "/");
+    await ro.page.goto(BASE + "/finance/budget");
+    await ro.page.locator("[data-budget-vs-actual]").waitFor();
+    assert.equal(
+      await ro.page.getByRole("button", { name: "Enregistrer" }).count(),
+      0,
+      "lecture seule : pas de saisie",
+    );
+    await ro.ctx.close();
+  });
 
   await step(
     "prévisions : CA prévu par jour, seuil de rentabilité, simulateur « et si », lecture seule possible",

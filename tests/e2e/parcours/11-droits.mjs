@@ -33,12 +33,13 @@ export default async function parcours({ browser, step, loginAs }) {
   await step("gérant restreint : ne voit que son établissement", async () => {
     const { ctx, page } = await loginAs("demo.gerant@altair.local");
     await page.waitForURL(BASE + "/");
+    await page.goto(BASE + "/haccp/historique");
     await page.locator("#f-e").waitFor();
     const opts = await page.locator("#f-e option").allInnerTexts();
     assert.deepEqual(opts, ["Café Démo"]);
     await page.goto(BASE + "/administration");
     assert.equal(await page.getByText("Brasserie Démo", { exact: true }).count(), 0);
-    await page.goto(BASE + "/?e=00000000-0000-0000-0000-000000000000");
+    await page.goto(BASE + "/haccp/historique?e=00000000-0000-0000-0000-000000000000");
     await page.locator("#f-e").waitFor();
     assert.deepEqual(await page.locator("#f-e option").allInnerTexts(), ["Café Démo"]);
     await ctx.close();

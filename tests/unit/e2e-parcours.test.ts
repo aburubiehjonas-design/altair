@@ -12,7 +12,7 @@ const modules = readdirSync(DIR)
 
 describe("parcours e2e par module", () => {
   it("un fichier par module, numéroté, chacun avec au moins un scénario et une fonction « parcours »", () => {
-    expect(modules.length).toBeGreaterThanOrEqual(13);
+    expect(modules.length).toBeGreaterThanOrEqual(12); // v0.707 : 07 (salle et réservations) retiré avec son module
     for (const m of modules) {
       expect(m).toMatch(/^\d{2}-[a-z-]+$/);
       const src = readFileSync(`${DIR}/${m}.mjs`, "utf8");
@@ -25,7 +25,7 @@ describe("parcours e2e par module", () => {
     const names = modules.flatMap((m) =>
       [...readFileSync(`${DIR}/${m}.mjs`, "utf8").matchAll(/await step\(\s*"((?:[^"\\]|\\.)*)"/g)].map((x) => x[1]),
     );
-    expect(names.length).toBeGreaterThanOrEqual(94);
+    expect(names.length).toBeGreaterThanOrEqual(73); // v0.707 : scénarios des modules retirés supprimés
     expect(new Set(names).size).toBe(names.length);
   });
 
