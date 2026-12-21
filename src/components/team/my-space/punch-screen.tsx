@@ -78,7 +78,10 @@ export async function PunchScreen({
         )}
         {spots.map((p) => (
           <Card key={p.establishmentId} data-phone-spot>
-            <p className="text-lg font-semibold">{p.establishmentName}</p>
+            <p className="text-lg font-semibold">
+              {p.establishmentName}
+              {p.loan && <span className="ml-2 text-xs font-medium text-muted">renfort aujourd&apos;hui</span>}
+            </p>
             <p className="text-sm text-muted">
               {CLOCK_STATE_LABEL[p.state]}
               {p.since ? ` depuis ${p.since.replace(":", " h ")}` : ""}
