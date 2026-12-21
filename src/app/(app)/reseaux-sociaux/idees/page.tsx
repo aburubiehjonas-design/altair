@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { CalendarHeart, ChefHat, Clock, Image as ImageIcon, MessageSquareQuote, Sparkles } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
+import { hasPermission } from "@/lib/auth/permissions";
 import { socialInsights, type ContentIdea } from "@/lib/services/marketing/social-insights";
 import { WEEKDAYS } from "@/lib/social/insights";
 import { ScopeFilter } from "@/components/shell/period-filter";
@@ -34,6 +35,8 @@ export default async function SocialIdeasPage({
   const est = scope.establishments.find((e) => e.id === scope.selection) ?? scope.establishments[0];
   if (!est) return <PageHeader title="Idées et horaires" description="Aucun établissement accessible." />;
   const { best, ideas, repeatDays } = await socialInsights(s.ctx, est.id);
+  // Audit total v0.700 AX-08 (v0.702) : « Préparer » ouvre la programmation, réservée à qui peut publier.
+  const canPublish = hasPermission(s.ctx, "marketing.manage");
   return (
     <>
       <PageHeader
@@ -77,7 +80,7 @@ export default async function SocialIdeasPage({
                       <span className="block text-sm font-medium">{i.title}</span>
                       <span className="block text-xs text-muted">{i.detail}</span>
                     </span>
-                    {i.href && (
+                    {i.href && (canPublish || !i.href.startsWith("/instagram/programmer")) && (
                       <Link
                         href={i.href}
                         className="inline-flex self-center text-sm font-medium text-accent hover:underline"

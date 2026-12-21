@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowRight, CheckCircle2, ShieldCheck } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
+import { hasPermission } from "@/lib/auth/permissions";
 import { haccpVisiteBlanche, VISITE_WINDOW_DAYS } from "@/lib/services/haccp/haccp-visite-blanche";
 import { DOMAINS, LEVELS, severityLabel, type GapSeverity, type VisiteLevel } from "@/lib/haccp/visite-blanche";
 import { Card, CardTitle, EmptyState, PageHeader } from "@/components/ui/primitives";
@@ -44,6 +45,9 @@ export default async function VisiteBlanchePage({
   const level = r ? LEVELS[levelIdx]! : null;
   const counted = r ? r.gaps.filter((g) => g.severity !== "conseil") : [];
   const advice = r ? r.gaps.filter((g) => g.severity === "conseil") : [];
+  // Audit total v0.700 AX-08 (v0.702) : en lecture seule, « Nouvelle réception » (refusée) devient la liste des réceptions.
+  const canRecord = hasPermission(s.ctx, "haccp.record");
+  const go = (href: string) => (canRecord ? href : href.replace("/haccp/receptions/nouvelle", "/haccp/receptions"));
   return (
     <>
       <PageHeader
@@ -125,7 +129,7 @@ export default async function VisiteBlanchePage({
                       <p className="mt-1 text-xs text-muted">{g.why}</p>
                     </details>
                     <Link
-                      href={g.href}
+                      href={go(g.href)}
                       className="mt-3 inline-flex h-11 items-center gap-2 rounded-btn bg-accent px-4 text-sm font-semibold text-white shadow-accent touch-manipulation hover:bg-accent-strong"
                     >
                       {g.cta}
@@ -159,7 +163,7 @@ export default async function VisiteBlanchePage({
                   <li key={g.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
                     <span className="font-medium">{g.title}</span>
                     <Link
-                      href={g.href}
+                      href={go(g.href)}
                       className="inline-flex h-11 items-center rounded-btn border border-border bg-surface px-4 text-sm font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2"
                     >
                       {g.cta}

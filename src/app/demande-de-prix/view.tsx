@@ -1,4 +1,5 @@
 "use client";
+import { PublicLinkInvalid } from "@/components/brand/public-link";
 import { useActionState, useEffect, useState } from "react";
 import { useUrlToken } from "@/lib/react/use-url-token";
 import { Alert } from "@/components/ui/primitives";
@@ -34,14 +35,7 @@ export function PriceRequestView() {
       </p>
     );
   if (!info || !token)
-    return (
-      <p
-        role="alert"
-        className="rounded-[var(--radius-card)] border border-border bg-surface p-6 text-sm text-muted shadow-xs"
-      >
-        Ce lien n&apos;est plus valable : le restaurant a peut-être déjà choisi ou envoyé un nouveau lien.
-      </p>
-    );
+    return <PublicLinkInvalid>Le restaurant a peut-être déjà choisi ou envoyé un nouveau lien.</PublicLinkInvalid>;
   return (
     <div className="space-y-5">
       <header className="text-center">

@@ -1,5 +1,7 @@
 # Feuille de route
 
+**21/12/2026 (v0.702)** : audit total v0.700, lot 2 « impasses » : menu juste hors module, Mes modules sans statuts internes, rôle complet expliqué, plus de liens vers Accès refusé, pages de lien expiré avec logo et bouton.
+
 **21/12/2026 (v0.701)** : audit total v0.700, lot 1 « chiffres » : Charges fixes du mois en cours arrêtées à aujourd'hui (même résultat que Résultat et Bénéfice), coût du personnel affiché avec le montant des salaires et cotisations qui le porte. Lots 2 à 5 suivent (v0.702-0.705).
 
 **20/12/2026 (v0.700)** : chiffres complets : plats vendus reliés à leur fiche du même nom en un clic (marge par plat), caisse Cashpad pour RH & Planning et Achats aussi, charges sociales et vrais salaires des mois finis tirés de Pennylane. Reste le lot D (remises Cashpad) après la vraie clé.

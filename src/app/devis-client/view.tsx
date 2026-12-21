@@ -1,4 +1,5 @@
 "use client";
+import { PublicLinkInvalid } from "@/components/brand/public-link";
 import { useActionState, useEffect, useState } from "react";
 import { useUrlToken } from "@/lib/react/use-url-token";
 import { Money, formatEUR } from "@/lib/finance";
@@ -37,15 +38,7 @@ export function QuoteClientView() {
         Chargement du devis…
       </p>
     );
-  if (!info || !token)
-    return (
-      <p
-        role="alert"
-        className="rounded-[var(--radius-card)] border border-border bg-surface p-6 text-sm text-muted shadow-xs"
-      >
-        Ce lien n&apos;est plus valable. Demandez un nouveau devis au restaurant.
-      </p>
-    );
+  if (!info || !token) return <PublicLinkInvalid>Demandez un nouveau devis au restaurant.</PublicLinkInvalid>;
   const pdf = (label: string, dl = false) => (
     <form method="post" action="/devis-client/document" target={dl ? undefined : "_blank"}>
       <input type="hidden" name="token" value={token} />

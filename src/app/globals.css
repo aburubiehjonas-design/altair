@@ -341,6 +341,7 @@ button:not(:disabled), [role="button"], summary, label[for] { cursor: pointer; }
    disparaît (la page lit le même choix). Il reste quand l'en-tête est sur « Tous » et que la page veut un seul restaurant.
    Téléphone : pas de bouton dans l'en-tête (place du module) ; le choix fait dans une page vaut pour tous les modules. */
 @media (min-width: 640px) { :root:has(header [data-restaurant-switcher][data-current-all="false"]) main [data-establishment-picker] { display: none; } }
+@media (min-width: 640px) { :root:has(header [data-restaurant-switcher][data-current-all="true"]) main [data-establishment-picker] .one-at-a-time { display: inline; } }
 .nav-scroll { scrollbar-width: thin; scrollbar-color: var(--border-strong) transparent; }
 /* Boutons et titres de carte : la voix du logo (Outfit). */
 :where(button, .btn, h3) { font-family: var(--font-display); }

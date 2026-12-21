@@ -79,7 +79,7 @@ export default async function TabletPage({
                 spellCheck={false}
                 defaultValue={code ?? ""}
                 maxLength={12}
-                placeholder="K7PM-4QXT"
+                placeholder="XXXX-XXXX"
                 className="h-14 w-full rounded-btn border border-border px-4 text-center font-mono text-2xl uppercase tracking-[0.3em] text-fg"
               />
             </ActionForm>

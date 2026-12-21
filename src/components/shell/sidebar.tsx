@@ -162,7 +162,12 @@ export function Sidebar({
   const current = activeEntry(activePath, categories);
   // Accueil (UX-04, audit UX v0.462) : aucune catégorie de module n'est « active » ; la colonne liste les modules.
   const home = activePath === "/";
-  const activeCat = home ? null : (categoryOfPath(activePath, categories) ?? categories[0]?.code);
+  // Audit total v0.700 AX-05 (v0.702) : une page hors module (Notifications, Recherche, Tablettes…) ne colle plus le menu
+  // du premier module (HACCP) : la colonne liste les modules, comme sur l'accueil.
+  const activeCat = home
+    ? null
+    : (categoryOfPath(activePath, categories) ?? (categories.length === 1 ? categories[0]!.code : null));
+  const neutral = activeCat === null;
   // Sous-pages ouvertes sous l'entrée active : c'est la sous-page qui porte « page courante ».
   const dynamicSub = useSubPageLevels().some((l) => l.items.length > 1);
   return (
@@ -184,7 +189,7 @@ export function Sidebar({
           </span>
           <span className="nav-label flex-1 truncate">Accueil</span>
         </Link>
-        {home && categories.length > 1 && (
+        {neutral && categories.length > 1 && (
           <div className="nav-group mb-4 hidden lg:block" data-nav-modules>
             <p className="nav-group-title px-2 pb-1.5 pt-1 text-xs font-semibold uppercase tracking-[0.14em] text-muted">
               Mes modules

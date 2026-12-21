@@ -364,7 +364,7 @@ export function ShiftKiosk({
       {/* Colonne de gauche : heure, consignes, retards, connexion */}
       <aside className="flex min-h-0 min-w-0 flex-col gap-4 rounded-3xl border border-border bg-surface-2/60 p-4">
         <div className="text-center">
-          <p className="text-sm font-medium capitalize text-muted">{date}</p>
+          <p className="text-sm font-medium text-muted first-letter:uppercase">{date}</p>
           <p
             className="num font-display text-6xl font-bold sm:text-7xl leading-none tracking-[-0.04em] text-fg tabular-nums"
             aria-live="off"
