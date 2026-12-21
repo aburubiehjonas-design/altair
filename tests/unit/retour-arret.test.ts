@@ -49,7 +49,9 @@ describe("retour d'arrêt maladie", () => {
       bankYearEnd: null,
       sickReturn: { to: "2026-11-13", informBy: "2026-12-14" },
     };
-    const item = watchItems([e], "2026-11-20", { sensitive: false, yearEndBank: false }).find((i) => i.key === "retour-arret-e1");
+    const item = watchItems([e], "2026-11-20", { sensitive: false, yearEndBank: false }).find(
+      (i) => i.key === "retour-arret-e1",
+    );
     expect(item?.title).toContain("Camille Fictive");
     expect(item?.detail).toContain("avant le 14/12");
     expect(item?.href).toBe("/equipe/conges/e1");
