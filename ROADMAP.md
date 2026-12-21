@@ -1,5 +1,7 @@
 # Feuille de route
 
+**21/12/2026 (v0.778)** : site vitrine vérifié en 4 tours (mesures, textes contre le logiciel, rendu tablette/téléphone, re-mesure) : aperçu de partage propre à chaque page, catalogue Achats et vue groupe décrits tels qu'ils sont, cibles de 44 px au doigt ; axe 0 violation, Lighthouse accessibilité/bonnes pratiques/SEO 100. Reste HTTP/2 (accès root).
+
 **21/12/2026 (v0.761)** : audit des 5 applis v0.705, lot 3 « nouvelle version » préparée : fichiers ouverts par-dessus l'appli, taille du texte de l'iPhone, liens altair.paris qui ouvrent l'appli et mots de passe, démarrage sans réseau ; publication sur les stores avec le go de Jonas.
 
 **21/12/2026 (v0.760)** : second nettoyage des modules retirés (moteur interne, ~28 400 lignes, assistant IA, plan de salle, devis, simulations de rachat…), aucune table supprimée, pas de migration (K-734).
