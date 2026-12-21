@@ -16,6 +16,7 @@ import {
 } from "@/lib/finance";
 import { moneyLinks, myMoney, type MoneyLinks, type MyMoney } from "@/lib/services/team/my-money";
 import { todayParis } from "@/lib/web/scope";
+import { purchasesGap } from "@/lib/finance/purchases-check";
 import { Alert, Card, CardTitle, Input, PageHeader, tableClass } from "@/components/ui/primitives";
 import { FigureCard } from "@/components/finance/figure";
 import { ScopeFilter } from "@/components/shell/period-filter";
@@ -281,6 +282,14 @@ export default async function MyMoneyPage({
       : undefined;
   const afterTax = cur && b ? afterTaxCard(cur, b.total.line, b.total.compare?.line ?? null) : null;
   const brief = cur ? briefOf(cur, y1, afterTax?.cur ?? null) : [];
+  // C-02 (audit 21/12) : achats bien plus bas que d'habitude = factures sans doute pas encore arrivées.
+  const amt = (y: typeof cur, k: string) => y?.cards.find((c) => c.key === k)?.amount.value ?? null;
+  const gap = cur && y1
+    ? purchasesGap(
+        { purchasesHt: amt(cur, "purchases"), revenueHt: amt(cur, "revenue") },
+        { purchasesHt: amt(y1, "purchases"), revenueHt: amt(y1, "revenue") },
+      )
+    : null;
   const unit =
     granularity === "day" ? "Jour" : granularity === "week" ? "Semaine" : granularity === "month" ? "Mois" : "Heure";
 
@@ -335,6 +344,15 @@ export default async function MyMoneyPage({
 
       {cur && (
         <>
+          {gap && y1 && (
+            <div className="mb-4" data-purchases-gap>
+              <Alert tone="warning" title="Achats sans doute incomplets : le bénéfice est trop beau">
+                Achats à {gap.currentPct.replace(".", ",")} % du CA, contre {gap.usualPct.replace(".", ",")} % en{" "}
+                {y1.label} sur la même période. Des factures d&apos;achat ne sont pas encore arrivées. Avec la part
+                habituelle, il manquerait environ {formatEUR(Money.of(gap.missingHt))} HT d&apos;achats (estimation).
+              </Alert>
+            </div>
+          )}
           {brief.length > 0 && (
             <div
               className="mb-4 rounded-[var(--radius-card)] border border-border bg-surface p-4 text-sm leading-relaxed"
