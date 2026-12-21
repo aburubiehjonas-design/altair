@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { PhoneFold } from "@/components/ui/phone-fold";
 import Link from "next/link";
 import { CheckCircle2, CircleAlert, GraduationCap, PenLine } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
@@ -167,16 +168,18 @@ export default async function HaccpPersonnelPage({
           )}
 
           {/* HX-33 : accueil hygiène d'un nouveau salarié, le minimum en 3 gestes. */}
-          <Card data-newcomer>
-            <CardTitle>Nouveau salarié</CardTitle>
-            <ol className="list-decimal space-y-1 pl-5 text-sm">
-              {newcomerSteps(met).map((x) => (
-                <li key={x.title}>
-                  <span className="font-medium">{x.title} :</span> <span className="text-muted">{x.text}</span>
-                </li>
-              ))}
-            </ol>
-          </Card>
+          <PhoneFold label="Accueillir une recrue en 3 gestes">
+            <Card data-newcomer>
+              <CardTitle>Nouveau salarié</CardTitle>
+              <ol className="list-decimal space-y-1 pl-5 text-sm">
+                {newcomerSteps(met).map((x) => (
+                  <li key={x.title}>
+                    <span className="font-medium">{x.title} :</span> <span className="text-muted">{x.text}</span>
+                  </li>
+                ))}
+              </ol>
+            </Card>
+          </PhoneFold>
 
           <Card>
             <CardTitle>Équipe</CardTitle>

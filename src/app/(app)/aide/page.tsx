@@ -93,7 +93,13 @@ export default async function AidePage() {
         <div className="divide-y divide-border">
           {faq.map((f) => (
             <details key={f.q} className="group py-2">
-              <summary className="flex min-h-11 cursor-pointer items-center font-medium text-fg">{f.q}</summary>
+              {/* Tour 5 pages communes (v0.786) : la flèche montre que la question s'ouvre d'un toucher. */}
+              <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 font-medium text-fg [&::-webkit-details-marker]:hidden">
+                {f.q}
+                <span aria-hidden className="text-muted transition-transform group-open:rotate-180">
+                  ▾
+                </span>
+              </summary>
               <p className="pb-2 text-sm leading-relaxed text-muted">{f.a}</p>
             </details>
           ))}

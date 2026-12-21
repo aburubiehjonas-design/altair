@@ -1,8 +1,8 @@
-import { and, eq, gte, inArray } from "drizzle-orm";
+import { and, eq, gte, inArray, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { requireEstablishment } from "@/lib/services/core/scope";
-import { HABIT_WINDOW_DAYS, orderHabits, type Habit, type HabitLine } from "@/lib/purchasing/order-habits";
+import { HABIT_WINDOW_DAYS, habitsFromGroups, type Habit } from "@/lib/purchasing/order-habits";
 
 const PARIS_DAY = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" });
 
@@ -22,15 +22,16 @@ export async function establishmentOrderHabits(
     L = schema.purchaseOrderLines,
     I = schema.purchaseItems;
   const since = new Date(now.getTime() - HABIT_WINDOW_DAYS * 86_400_000);
+  // Audit vitesse du 21/12 : la base regroupe par produit et fournisseur (une ligne par couple au lieu d'une par ligne de
+  // bon, ~1 100 → ~100 au restaurant test) et donne le jour de Paris ; la règle (médianes exactes) reste en TypeScript.
+  const day = sql<string>`to_char(${O.orderedAt} at time zone 'Europe/Paris', 'YYYY-MM-DD')`;
   const rows = await dbx
     .select({
       itemId: L.itemId,
       supplierId: O.supplierId,
-      orderedAt: O.orderedAt,
-      packs: L.packs,
-      packSize: L.packSize,
-      quantity: L.quantity,
-      itemPack: I.packSize,
+      quantities: sql<string[]>`array_agg(${L.quantity}::text)`,
+      days: sql<string[]>`array_agg(${day})`,
+      pack: I.packSize,
     })
     .from(L)
     .innerJoin(O, eq(O.id, L.orderId))
@@ -43,17 +44,10 @@ export async function establishmentOrderHabits(
         inArray(O.status, ["sent", "confirmed", "received"]),
         gte(O.orderedAt, since),
       ),
-    );
-  const lines: HabitLine[] = rows
-    .filter((r) => r.orderedAt)
-    .map((r) => ({
-      itemId: r.itemId,
-      supplierId: r.supplierId,
-      day: PARIS_DAY.format(r.orderedAt!),
-      packs: r.packs,
-      packSize: r.packSize,
-      quantity: r.quantity,
-    }));
-  const itemPack = new Map(rows.map((r) => [r.itemId, r.itemPack] as const));
-  return orderHabits(lines, PARIS_DAY.format(now), itemPack);
+    )
+    .groupBy(L.itemId, O.supplierId, I.packSize);
+  return habitsFromGroups(
+    rows.map((r) => ({ ...r, pack: r.pack == null ? null : String(r.pack) })),
+    PARIS_DAY.format(now),
+  );
 }

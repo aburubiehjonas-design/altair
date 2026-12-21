@@ -15,9 +15,10 @@ import {
   type OrderControlRow,
   type OrderControlStatus,
 } from "@/lib/services/purchasing/order-control";
-import { Badge, Card, EmptyState, Input, PageHeader, Select, buttonClass } from "@/components/ui/primitives";
+import { Card, EmptyState, Input, PageHeader, Select, buttonClass } from "@/components/ui/primitives";
 import { loadScope } from "../../scope-data";
 import { remindCreditAction } from "./actions";
+import { OrderCards, type OrderControlView } from "./order-cards";
 
 const FLASH: Record<string, { ok: boolean; text: string }> = {
   envoyee: { ok: true, text: "E-mail envoyé au fournisseur." },
@@ -31,15 +32,6 @@ export const metadata: Metadata = { title: "Contrôle des commandes" };
 
 const day = (d: string | null) => (d ? d.split("-").reverse().join("/") : "—");
 const todayParis = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(new Date());
-const MISSING = <span className="text-xs text-muted">Donnée manquante</span>;
-
-const tone: Record<OrderControlStatus, "warning" | "info" | "success" | "neutral"> = {
-  ecart: "warning",
-  avoir: "info",
-  traite: "neutral",
-  a_completer: "neutral",
-  conforme: "success",
-};
 const TABS: { key: "" | OrderControlStatus; label: string }[] = [
   { key: "", label: "Toutes" },
   { key: "ecart", label: "Écarts à réclamer" },
@@ -49,135 +41,32 @@ const TABS: { key: "" | OrderControlStatus; label: string }[] = [
   { key: "traite", label: "Traitées" },
 ];
 
-function DocStatus({ status, gapCount }: { status: "ok" | "ecart" | "a_verifier" | null; gapCount: number }) {
-  if (!status) return null;
-  return (
-    <Badge tone={status === "ok" ? "success" : status === "ecart" ? "warning" : "neutral"}>
-      {status === "ok" ? "Conforme" : status === "ecart" ? `${gapCount} écart${gapCount > 1 ? "s" : ""}` : "À vérifier"}
-    </Badge>
-  );
-}
-
-/** Une commande : commande, bon de livraison et facture Pennylane côte à côte (empilés sur téléphone, sans défilement de côté). */
-function OrderCard({ r, multi, canManage }: { r: OrderControlRow; multi: boolean; canManage: boolean }) {
-  return (
-    <li className="rounded-xl border border-border bg-surface p-4" data-order-control={r.status}>
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-        <div>
-          <Link href={`/achats/commandes/${r.orderId}`} className="font-semibold text-accent hover:underline">
-            {r.supplierName} · {r.orderNumber ?? "commande"}
-          </Link>
-          <p className="text-xs text-muted">
-            Livraison du {day(r.date)}
-            {multi ? ` · ${r.establishmentName}` : ""}
-          </p>
-        </div>
-        <div className="flex items-center gap-2">
-          {r.gapHt && !r.gapHt.isZero() && (
-            <span
-              className="num text-sm font-semibold text-warning"
-              title={
-                r.gapSource === "facture"
-                  ? "Facturé plus cher que dû, d'après la facture Pennylane"
-                  : "Livré plus cher que commandé, d'après le bon de livraison"
-              }
-            >
-              +{formatEUR(r.gapHt)} HT
-            </span>
-          )}
-          <Badge tone={tone[r.status]}>{ORDER_CONTROL_LABELS[r.status]}</Badge>
-        </div>
-      </div>
-      <div className="grid gap-3 md:grid-cols-3">
-        <div className="rounded-lg bg-muted/5 p-3">
-          <p className="text-xs font-semibold uppercase tracking-wide text-muted">Commande</p>
-          <p className="num mt-1 text-sm">Commandé : {formatEUR(r.orderedHt)} HT</p>
-          <p className="num text-sm">
-            Reçu :{" "}
-            {r.receivedHt ? (
-              `${formatEUR(r.receivedHt)} HT`
-            ) : (
-              <span className="text-xs text-muted">réception à valider</span>
-            )}
-          </p>
-        </div>
-        <div className="rounded-lg bg-muted/5 p-3">
-          <p className="text-xs font-semibold uppercase tracking-wide text-muted">Bon de livraison</p>
-          {r.bl.state === "absent" ? (
-            <p className="mt-1 text-sm">
-              {MISSING}
-              <span className="block text-xs text-muted">pas encore photographié</span>
-            </p>
-          ) : r.bl.state === "echec" ? (
-            <p className="mt-1 text-sm text-danger">Illisible, à reprendre en photo</p>
-          ) : (
-            <div className="mt-1 space-y-1 text-sm">
-              <p>{r.bl.number ? `BL n° ${r.bl.number}` : "BL lu"}</p>
-              <DocStatus status={r.bl.status} gapCount={r.bl.gapCount} />
-              {r.bl.gapHt && !r.bl.gapHt.isZero() && (
-                <p className="num text-xs text-warning">livré plus cher : +{formatEUR(r.bl.gapHt)} HT</p>
-              )}
-            </div>
-          )}
-        </div>
-        <div className="rounded-lg bg-muted/5 p-3">
-          <p className="text-xs font-semibold uppercase tracking-wide text-muted">Facture Pennylane</p>
-          {r.invoice.state === "non_connecte" ? (
-            <p className="mt-1 text-sm">
-              {MISSING}
-              <span className="block text-xs text-muted">Pennylane non connecté</span>
-            </p>
-          ) : r.invoice.state === "aucune_facture" ? (
-            <p className="mt-1 text-sm">
-              {MISSING}
-              <span className="block text-xs text-muted">facture pas encore reçue</span>
-            </p>
-          ) : (
-            <div className="mt-1 space-y-1 text-sm">
-              <p>
-                {r.invoice.number ? `n° ${r.invoice.number}` : "Facture"}
-                {r.invoice.date ? ` du ${day(r.invoice.date)}` : ""}
-              </p>
-              <p className="num">{r.invoice.amountTtc ? `${formatEUR(r.invoice.amountTtc)} TTC` : MISSING}</p>
-              {r.invoice.state === "lignes_absentes" ? (
-                <p className="text-xs text-muted">détail des lignes absent</p>
-              ) : r.orderStatus !== "received" ? (
-                <p className="text-xs text-muted">comparée après la réception</p>
-              ) : (
-                <DocStatus status={r.invoice.status} gapCount={r.invoice.gapCount} />
-              )}
-              {r.invoice.gapHt && !r.invoice.gapHt.isZero() && (
-                <p className="num text-xs text-warning">facturé en trop : +{formatEUR(r.invoice.gapHt)} HT</p>
-              )}
-            </div>
-          )}
-        </div>
-      </div>
-      {(!r.credits.requestedHt.isZero() || r.status === "ecart") && (
-        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs text-muted">
-          <span>
-            {!r.credits.requestedHt.isZero() && (
-              <>
-                Avoir demandé {formatEUR(r.credits.requestedHt)} HT
-                {!r.credits.creditedHt.isZero() ? ` · obtenu ${formatEUR(r.credits.creditedHt)} HT` : ""}.{" "}
-              </>
-            )}
-          </span>
-          {r.status === "ecart" &&
-            canManage &&
-            (r.orderStatus === "received" ? (
-              <Link href={`/achats/avoirs/nouvelle?commande=${r.orderId}`} className={buttonClass("primary", "sm")}>
-                Demander l&apos;avoir
-              </Link>
-            ) : (
-              <Link href={`/achats/commandes/${r.orderId}`} className={buttonClass("secondary", "sm")}>
-                Valider la réception
-              </Link>
-            ))}
-        </div>
-      )}
-    </li>
-  );
+/** Données d'une carte, déjà mises en forme (la carte elle-même est rendue côté client, voir order-cards.tsx). */
+function toView(r: OrderControlRow, multi: boolean): OrderControlView {
+  const gap = (m: Money | null) => (m && !m.isZero() ? formatEUR(m) : null);
+  return {
+    orderId: r.orderId,
+    status: r.status,
+    label: ORDER_CONTROL_LABELS[r.status],
+    title: `${r.supplierName} · ${r.orderNumber ?? "commande"}`,
+    sub: `Livraison du ${day(r.date)}${multi ? ` · ${r.establishmentName}` : ""}`,
+    gap: gap(r.gapHt),
+    gapFromInvoice: r.gapSource === "facture",
+    ordered: formatEUR(r.orderedHt),
+    received: r.receivedHt ? formatEUR(r.receivedHt) : null,
+    bl: { state: r.bl.state, number: r.bl.number, check: r.bl.status, gapCount: r.bl.gapCount, gap: gap(r.bl.gapHt) },
+    invoice: {
+      state: r.invoice.state,
+      title: `${r.invoice.number ? `n° ${r.invoice.number}` : "Facture"}${r.invoice.date ? ` du ${day(r.invoice.date)}` : ""}`,
+      amountTtc: r.invoice.amountTtc ? formatEUR(r.invoice.amountTtc) : null,
+      check: r.invoice.status,
+      gapCount: r.invoice.gapCount,
+      gap: gap(r.invoice.gapHt),
+    },
+    orderReceived: r.orderStatus === "received",
+    requested: r.credits.requestedHt.isZero() ? null : formatEUR(r.credits.requestedHt),
+    credited: r.credits.creditedHt.isZero() ? null : formatEUR(r.credits.creditedHt),
+  };
 }
 
 export default async function OrderControlPage({
@@ -276,7 +165,10 @@ export default async function OrderControlPage({
                 data-pending-credit
               >
                 <span>
-                  <Link href={`/achats/avoirs/${p.id}`} className="font-medium text-accent hover:underline">
+                  <Link
+                    href={`/achats/avoirs/${p.id}`}
+                    className="inline-flex items-center font-medium text-accent hover:underline pointer-coarse:min-h-11"
+                  >
                     {p.number}
                   </Link>{" "}
                   · {p.supplierName}
@@ -373,11 +265,7 @@ export default async function OrderControlPage({
         {!shown.length ? (
           <EmptyState title={rows.length ? "Rien dans cet onglet" : "Aucune livraison sur la période"} />
         ) : (
-          <ul className="space-y-3">
-            {shown.map((r) => (
-              <OrderCard key={r.orderId} r={r} multi={multi} canManage={canManage} />
-            ))}
-          </ul>
+          <OrderCards rows={shown.map((r) => toView(r, multi))} canManage={canManage} />
         )}
         <p className="mt-4 text-xs text-muted">
           Écart = payé en trop, ligne par ligne (facture Pennylane, sinon bon de livraison).

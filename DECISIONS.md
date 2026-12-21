@@ -1052,7 +1052,7 @@ Conséquences : ALTAIR n'envoie rien sur WhatsApp ; le compteur montre seulement
 - Vérifié : deux constructions avec la même clé → 827/827 identifiants identiques ; sans clé → 0/827.
 - Écarté : `deploymentId` (la navigation recharge déjà à changement de construction) ; garder les fichiers de l'ancienne version sur le serveur (complexe, inutile avec le filet).
 
-## ADR-380 — Offre payante : Stripe fait foi, la coupure est une règle pure (v0.781, 21/12/2026)
+## ADR-380 — Offre payante : Stripe fait foi, la coupure est une règle pure (v0.788, 21/12/2026)
 - Contexte : décision de Jonas du 21/12/2026 : 6 mois gratuits aux 10 premiers membres (vraies places restantes), 2 mois d'essai ensuite, 69 € HT par module ou 249 € HT tout compris, −15 % pour un groupe engagé un an, carte ou prélèvement, factures automatiques, coupure à la fin de la période gratuite.
 - Décision : une fiche par compte (`billing_accounts`), créée quand l'adresse est confirmée, sous verrou. Stripe héberge la page de paiement, les moyens de paiement et les factures ; chaque événement signé fait relire l'abonnement, son ordre et ses doublons sont donc sans effet. Aucune dépendance ajoutée (`fetch`). Le droit d'accès est calculé par `billingState`, appliqué dans `requirePage` et `routeSession`. Sans les deux clés Stripe, personne n'est coupé. La résiliation se fait dans ALTAIR et non dans l'espace Stripe, qui ne connaît pas la date anniversaire.
 - Écarté : garder les cartes ou les IBAN chez nous ; croire le contenu de l'événement ; compteur de places saisi à la main ; suspension existante du compte (elle bloque aussi l'export et l'abonnement).

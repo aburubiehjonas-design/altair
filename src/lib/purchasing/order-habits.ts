@@ -52,6 +52,18 @@ function median(values: D[]): D {
 /** Taille de colis de la fiche (null ou ≤ 1 : pas de colis). */
 const packOf = (size: string | null | undefined) => (size && new D(size).gt(1) ? new D(size) : null);
 
+/** Lignes d'un produit chez un fournisseur, déjà regroupées (par la base, ou par `orderHabits`). */
+export interface HabitGroup {
+  itemId: string;
+  supplierId: string;
+  /** Quantité de chaque ligne, en unité de stock (une entrée par ligne de bon). */
+  quantities: readonly string[];
+  /** Jours de commande (AAAA-MM-JJ, Paris), doublons permis. */
+  days: readonly string[];
+  /** Taille de colis retenue (celle de la fiche) ; null ou ≤ 1 : pas de colis. */
+  pack: string | null;
+}
+
 /**
  * @param lines lignes des bons envoyés sur la fenêtre (hors annulés, hors brouillons)
  * @param itemPack taille de colis actuelle de chaque fiche (pour exprimer la quantité dans les colis de la fiche)
@@ -68,15 +80,29 @@ export function orderHabits(
     if (g) g.push(l);
     else groups.set(k, [l]);
   }
+  return habitsFromGroups(
+    [...groups.values()].map((g) => ({
+      itemId: g[0]!.itemId,
+      supplierId: g[0]!.supplierId,
+      quantities: g.map((l) => l.quantity),
+      days: g.map((l) => l.day),
+      pack: itemPack.has(g[0]!.itemId) ? (itemPack.get(g[0]!.itemId) ?? null) : g[0]!.packSize,
+    })),
+    today,
+  );
+}
+
+/** Même règle à partir de groupes déjà faits (audit vitesse du 21/12 : la base regroupe, ~100 lignes au lieu de ~1 100). */
+export function habitsFromGroups(groups: readonly HabitGroup[], today: string): Habit[] {
   const out: Habit[] = [];
   const t = dayNum(today);
-  for (const g of groups.values()) {
-    const days = [...new Set(g.map((l) => l.day))].sort();
-    if (g.length < HABIT_MIN_ORDERS) continue;
-    const { itemId, supplierId } = g[0]!;
-    const pack = packOf(itemPack.has(itemId) ? itemPack.get(itemId) : g[0]!.packSize);
+  for (const g of groups) {
+    if (g.quantities.length < HABIT_MIN_ORDERS) continue;
+    const days = [...new Set(g.days)].sort();
+    const { itemId, supplierId } = g;
+    const pack = packOf(g.pack);
     // Quantité de chaque bon ramenée aux colis de la fiche (ou à l'unité de stock si la fiche n'a pas de colis).
-    const qty = g.map((l) => (pack ? new D(l.quantity).div(pack) : new D(l.quantity)));
+    const qty = g.quantities.map((q) => (pack ? new D(q).div(pack) : new D(q)));
     let usual = median(qty);
     usual = pack ? usual.ceil() : usual.toDecimalPlaces(usual.gte(10) ? 0 : 2, D.ROUND_UP);
     if (usual.lte(0)) continue;
@@ -87,7 +113,7 @@ export function orderHabits(
     out.push({
       itemId,
       supplierId,
-      orders: g.length,
+      orders: g.quantities.length,
       usual: usual.toString(),
       inPacks: !!pack,
       everyDays,

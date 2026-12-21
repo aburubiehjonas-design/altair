@@ -55,6 +55,7 @@ export default async function SubscriptionsPage({
               </Select>
               <SubmitOnChange />
               <button
+                data-soc-fallback
                 type="submit"
                 className="h-10 rounded-btn border border-border bg-surface font-semibold shadow-xs hover:border-border-strong hover:bg-surface-2 px-3 text-sm"
               >

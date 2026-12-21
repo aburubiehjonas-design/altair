@@ -17,9 +17,26 @@ describe("groupNotifications", () => {
     expect(g[0]!.oldestAt.getUTCMinutes()).toBe(30);
     expect(g[1]).toMatchObject({ count: 1, unread: false });
   });
-  it("ne regroupe ni des titres séparés par une autre notification, ni des liens différents", () => {
-    expect(groupNotifications([n("A", 3), n("B", 2), n("A", 1)])).toHaveLength(3);
+  it("regroupe aussi quand une autre notification s'intercale le même jour (tour 6), sans changer l'ordre", () => {
+    const g = groupNotifications([n("A", 5), n("B", 4, false), n("A", 3, false), n("B", 2), n("A", 1)]);
+    expect(g.map((x) => [x.first.title, x.count, x.unread])).toEqual([
+      ["A", 3, true],
+      ["B", 2, true],
+    ]);
+    expect(g[0]!.oldestAt.getUTCMinutes()).toBe(1);
+  });
+  it("ne regroupe ni des liens différents, ni deux jours différents (heure de Paris)", () => {
     expect(groupNotifications([n("A", 3, true, "/x"), n("A", 2, true, "/y")])).toHaveLength(2);
+    const day = (d: number, h: number) => ({
+      title: "A",
+      href: null,
+      createdAt: new Date(Date.UTC(2026, 11, d, h)),
+      readAt: null,
+    });
+    // 21/12 23 h UTC = 22/12 0 h à Paris ; 21/12 22 h 30 UTC = 21/12 23 h 30 à Paris.
+    expect(
+      groupNotifications([day(21, 23), { ...day(21, 22), createdAt: new Date(Date.UTC(2026, 11, 21, 22, 30)) }]),
+    ).toHaveLength(2);
   });
   it("liste vide", () => {
     expect(groupNotifications([])).toEqual([]);

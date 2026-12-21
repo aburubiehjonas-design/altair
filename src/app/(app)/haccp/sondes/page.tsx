@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { PhoneFold } from "@/components/ui/phone-fold";
 import Link from "next/link";
 import { BellRing, ClipboardCheck, Download, MoonStar, Plug } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
@@ -236,43 +237,45 @@ export default async function SensorsPage({
               )}
             </Card>
             {canManage && (
-              <Card className="xl:self-start">
-                <CardTitle>Ajouter une sonde</CardTitle>
-                {!tracked.length ? (
-                  <EmptyState title="Aucun équipement suivi">
-                    Ajoutez d&apos;abord vos frigos et congélateurs dans HACCP › Équipements.
-                  </EmptyState>
-                ) : (
-                  <ActionForm action={createSensorAction} submit="Créer la sonde et son jeton" reset>
-                    <div>
-                      <Label htmlFor="sn-eq" required>
-                        Équipement surveillé
-                      </Label>
-                      <Select id="sn-eq" name="equipmentId" required>
-                        {tracked.map((e) => (
-                          <option key={e.id} value={e.id}>
-                            {e.name}
-                          </option>
-                        ))}
-                      </Select>
-                    </div>
-                    <div>
-                      <Label htmlFor="sn-name" required>
-                        Nom de la sonde
-                      </Label>
-                      <Input id="sn-name" name="name" required maxLength={80} placeholder="Ex. Sonde frigo 1" />
-                    </div>
-                    <div>
-                      <Label htmlFor="sn-keep">Garder un relevé conforme toutes les (minutes)</Label>
-                      <Input id="sn-keep" name="keepEveryMinutes" inputMode="numeric" defaultValue="15" />
-                    </div>
-                    <p className="text-xs text-muted">
-                      Toute mesure hors plage est toujours gardée. Adresse à donner à la passerelle :{" "}
-                      <code>/api/haccp/sondes</code> (POST, JSON {'{ "temperature": "3.4" }'}).
-                    </p>
-                  </ActionForm>
-                )}
-              </Card>
+              <PhoneFold label="Brancher une nouvelle sonde" className="xl:self-start">
+                <Card className="xl:self-start">
+                  <CardTitle>Ajouter une sonde</CardTitle>
+                  {!tracked.length ? (
+                    <EmptyState title="Aucun équipement suivi">
+                      Ajoutez d&apos;abord vos frigos et congélateurs dans HACCP › Équipements.
+                    </EmptyState>
+                  ) : (
+                    <ActionForm action={createSensorAction} submit="Créer la sonde et son jeton" reset>
+                      <div>
+                        <Label htmlFor="sn-eq" required>
+                          Équipement surveillé
+                        </Label>
+                        <Select id="sn-eq" name="equipmentId" required>
+                          {tracked.map((e) => (
+                            <option key={e.id} value={e.id}>
+                              {e.name}
+                            </option>
+                          ))}
+                        </Select>
+                      </div>
+                      <div>
+                        <Label htmlFor="sn-name" required>
+                          Nom de la sonde
+                        </Label>
+                        <Input id="sn-name" name="name" required maxLength={80} placeholder="Ex. Sonde frigo 1" />
+                      </div>
+                      <div>
+                        <Label htmlFor="sn-keep">Garder un relevé conforme toutes les (minutes)</Label>
+                        <Input id="sn-keep" name="keepEveryMinutes" inputMode="numeric" defaultValue="15" />
+                      </div>
+                      <p className="text-xs text-muted">
+                        Toute mesure hors plage est toujours gardée. Adresse à donner à la passerelle :{" "}
+                        <code>/api/haccp/sondes</code> (POST, JSON {'{ "temperature": "3.4" }'}).
+                      </p>
+                    </ActionForm>
+                  )}
+                </Card>
+              </PhoneFold>
             )}
           </div>
         </div>

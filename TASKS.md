@@ -2,13 +2,19 @@
 
 ## V2 · Préparation du restaurant pilote
 
-- [x] Offre payante (v0.781, migration 0294 seule) : places de lancement réelles, essai, tarifs, abonnement, factures, coupure, site et CGU (ADR-380).
-- [ ] Offre payante : compte Stripe d'AJM, essai avec les clés de test, relecture des CGU, date d'ouverture (Jonas, K-781).
+- [x] Offre payante (v0.788, migration 0294 seule) : places de lancement réelles, essai, tarifs, abonnement, factures, coupure, site et CGU (ADR-380).
+- [ ] Offre payante : compte Stripe d'AJM, essai avec les clés de test, relecture des CGU, date d'ouverture (Jonas, K-788).
+- [x] Pages communes 100/100, tour 6 (v0.787) : notifications identiques regroupées sur la journée.
+- [x] Pages communes 100/100, tour 5 (v0.786) : recherche (description, astuce clavier, lien Aide), FAQ de l'Aide avec flèche.
+- [x] Audit HACCP + pages communes 100/100, tour 4 (v0.785) : nuisibles (2 487 → 1 964 px), équipements (2 045 → 1 271 px), personnel, sondes repliés au téléphone.
+- [x] Audit HACCP + pages communes 100/100, tour 3 (v0.784) : plan de nettoyage (3 798 → 2 639 px) et sondes repliés au téléphone.
+- [x] 6 tours d'audit vitesse du 21/12 soir (v0.783) : pages lourdes, préchargements du menu, décalages, habitudes de Commander ; restes dans K-710.
 - [x] Tables vides des modules retirés enlevées de la base (v0.780, migration 0293 seule, accord de Jonas) : 13 tables, une table non vide reste (K-775).
 - [x] Audit base de données, code, vitesse et serveur (v0.779) : vitesse de la base dans Admin › Santé, journaux du serveur bornés, outils de charge réparés, code mort retiré. Reste : retrait des 17 tables des modules retirés (accord de Jonas, K-775).
 - [x] Achats, 4 tours d'audit avec corrections (v0.778) : ratio matière juste avec un inventaire incomplet, avoir trop grand confirmé, brouillon de commande allégé, finitions téléphone (K-760).
 - [x] Site vitrine 4 tours (v0.777) : partage par page, 3 textes faux corrigés, onglets tablette, 44 px au doigt. Reste : HTTP/2 Nginx (root), liste « Bientôt » à revoir avec Jonas.
 - [x] Audit applis, 4 tours (v0.776) : R1-01 à R4-02, AP2-11. Reste avec Jonas : notification réelle, AP2-14, AP2-18, empreinte Google Play (K-733).
+- [x] Notifications iPhone : clé Apple lue sous toutes ses formes (v0.781). Reste : essai réel de Jonas après mise en ligne.
 - [x] Audit HACCP + pages communes 100/100, tour 2 (v0.766) : recherche (onglets RH, écrans HACCP, fautes de frappe, Ctrl K), notifications regroupées, suivi HACCP « — », accueil lecture seule.
 - [x] Audit HACCP + pages communes 100/100, tour 1 (v0.765) : page Aide (404), allergènes par établissement (K-580), pluriels HACCP, textes des rappels.
 - [x] Faire connaître ALTAIR (v0.763, migration 0289) : 9 conseils pratiques sourcés sur le site, Admin › « Faire connaître ALTAIR » (actions Google, recherches visées, réseaux d'ALTAIR, calendrier de publications, campagnes Google Ads à importer), « sans paiement » sur le site (go de Jonas le 21/12).

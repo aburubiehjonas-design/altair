@@ -21,6 +21,12 @@ const watchMain = (onChange: () => void) => {
   return () => o.disconnect();
 };
 
+/** La page ouverte est l'entrée elle-même ou une de ses sous-pages (et non une page rattachée par `match`). */
+const underOwnHref = (path: string, href: string) => {
+  const h = href.split("?")[0]!;
+  return path === h || path.startsWith(h + "/");
+};
+
 /** Nom de la liste des pages (« Sections HACCP » → « Pages HACCP »). */
 export const listLabel = (label: string) => label.replace(/^(Sections?|Pages?)\b\s*/i, "Pages ").trim() || "Pages";
 
@@ -53,6 +59,10 @@ export function SubNav({
   return (
     <div className="print:hidden" data-subnav>
       {register && <NavHereMarker items={items} />}
+      {/* Audit vitesse 21/12 : dès le rendu serveur, signale qu'une page rattachée à une entrée (`match`, « Tout le HACCP »)
+          est ouverte ; au téléphone, le fil d'Ariane ne montre alors pas « ‹ page parente » (le bouton « Page ▾ » la
+          montre), au lieu de l'afficher puis de le retirer (CLS 0,038). */}
+      {register && current && !underOwnHref(path, current.href) && <span hidden data-subnav-active />}
       <div
         className={`relative -mt-2 mb-1 lg:hidden ${phoneHiddenAt.includes(path) ? "hidden" : ""}`}
         data-subnav-picker
@@ -85,6 +95,7 @@ export function SubNav({
                 const active = i === current;
                 return (
                   <Link
+                    prefetch={false}
                     key={i.href}
                     href={i.href}
                     aria-current={active ? "page" : undefined}
@@ -110,6 +121,7 @@ export function SubNav({
           <nav aria-label={label} className="-mb-px flex gap-1 overflow-x-auto [scrollbar-width:none]">
             {items.map((i) => (
               <Link
+                prefetch={false}
                 key={i.href}
                 href={i.href}
                 aria-current={i === current ? "page" : undefined}
