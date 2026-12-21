@@ -1,5 +1,7 @@
 # Feuille de route
 
+**21/12/2026 (v0.777)** : HACCP et pages communes 100/100, tour 2 : la recherche trouve les onglets RH et tous les écrans HACCP malgré une faute de frappe, notifications identiques regroupées, suivi HACCP plus clair.
+
 **21/12/2026 (v0.775)** : HACCP et pages communes 100/100, tour 1 : page Aide créée (le menu du compte menait à une page introuvable), allergènes de l'équipe et matrice imprimée par établissement, pluriels et textes HACCP.
 
 **21/12/2026 (v0.761)** : audit des 5 applis v0.705, lot 3 « nouvelle version » préparée : fichiers ouverts par-dessus l'appli, taille du texte de l'iPhone, liens altair.paris qui ouvrent l'appli et mots de passe, démarrage sans réseau ; publication sur les stores avec le go de Jonas.

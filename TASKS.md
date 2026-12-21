@@ -2,6 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
+- [x] Audit HACCP + pages communes 100/100, tour 2 (v0.777) : recherche (onglets RH, écrans HACCP, fautes de frappe, Ctrl K), notifications regroupées, suivi HACCP « — », accueil lecture seule.
 - [x] Audit HACCP + pages communes 100/100, tour 1 (v0.775) : page Aide (404), allergènes par établissement (K-580), pluriels HACCP, textes des rappels.
 - [x] Audit applis v0.705, lot 3 code (v0.761) : AP2-03, 04, 05, 15. Reste : publier les 5 applis (go de Jonas), AP2-11, AP2-14, empreinte Google Play (K-733).
 - [x] Second nettoyage des modules retirés (v0.760) : moteur interne, tests et démo des modules retirés en v0.747 (K-734).
