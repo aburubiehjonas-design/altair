@@ -96,7 +96,7 @@ export default async function SiteHome() {
           <span data-reveal className="block">
             Un seul écosystème.
           </span>
-          <span data-reveal style={delay(140)} className="block text-fg/70">
+          <span data-reveal style={delay(140)} className="block text-muted">
             Une seule interface.
           </span>
           <span data-reveal style={delay(280)} className="block text-fg/50">

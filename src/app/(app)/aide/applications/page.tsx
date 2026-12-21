@@ -109,7 +109,7 @@ export default async function AppsPage() {
                       className="h-14 w-14 shrink-0 rounded-2xl shadow-pop"
                     />
                     <div className="min-w-0">
-                      <h2 className="text-body font-semibold leading-snug text-fg">ALTAIR {a.shortName}</h2>
+                      <h2 className="text-lead font-semibold leading-snug text-fg">ALTAIR {a.shortName}</h2>
                       {u && <p className="mt-0.5 text-meta text-muted">{u.pour}</p>}
                     </div>
                   </div>
@@ -151,7 +151,7 @@ export default async function AppsPage() {
 
         <div className="grid gap-4 lg:grid-cols-2">
           <Card data-guide="compte">
-            <h2 className="mb-3 flex items-center gap-2 text-body font-semibold">
+            <h2 className="mb-3 flex items-center gap-2 text-lead font-semibold">
               <KeyRound className="h-5 w-5 text-accent" aria-hidden />
               Se connecter avec un compte
             </h2>
@@ -177,7 +177,7 @@ export default async function AppsPage() {
           </Card>
 
           <Card data-guide="appareil">
-            <h2 className="mb-3 flex items-center gap-2 text-body font-semibold">
+            <h2 className="mb-3 flex items-center gap-2 text-lead font-semibold">
               <QrCode className="h-5 w-5 text-accent" aria-hidden />
               Lier une tablette du restaurant
             </h2>
@@ -208,7 +208,7 @@ export default async function AppsPage() {
         </div>
 
         <Card data-guide="tablette">
-          <h2 className="mb-3 flex items-center gap-2 text-body font-semibold">
+          <h2 className="mb-3 flex items-center gap-2 text-lead font-semibold">
             <Tablet className="h-5 w-5 text-accent" aria-hidden />
             Bons réflexes pour une tablette
           </h2>

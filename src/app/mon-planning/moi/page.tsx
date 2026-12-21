@@ -240,7 +240,7 @@ export default async function MyProfilePage() {
             <Link href={other} className={`${card} flex items-center gap-3 hover:border-border-strong md:hidden`}>
               <span
                 aria-hidden
-                className="grid h-9 w-9 shrink-0 place-items-center rounded-btn bg-accent-soft text-accent"
+                className="grid h-10 w-9 shrink-0 place-items-center rounded-btn bg-accent-soft text-accent"
               >
                 <LayoutGrid className="h-4 w-4" />
               </span>

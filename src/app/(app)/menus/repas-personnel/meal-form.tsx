@@ -114,7 +114,7 @@ export function MealForm({
         </div>
       </div>
       <fieldset>
-        <legend className="mb-1.5 flex w-full items-center justify-between text-meta font-medium text-fg/90">
+        <legend className="mb-1.5 flex w-full items-center justify-between text-meta font-medium text-fg">
           <span>Pour qui ?</span>
           <span className="flex gap-3 text-xs font-normal">
             {working.length > 0 && (
@@ -169,7 +169,7 @@ export function MealForm({
         />
       </fieldset>
       <div>
-        <span className="mb-1.5 block text-meta font-medium text-fg/90">Prix</span>
+        <span className="mb-1.5 block text-meta font-medium text-fg">Prix</span>
         <div className="grid grid-cols-3 gap-2" role="radiogroup" aria-label="Prix du repas">
           {PRICINGS.map((x) => (
             <button

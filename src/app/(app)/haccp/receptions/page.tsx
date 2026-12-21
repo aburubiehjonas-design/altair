@@ -91,7 +91,12 @@ export default async function ReceptionsPage({
                     <td className="text-sm">
                       {c.goods.length ? c.goods.map(receptionGoodsLabel).join(", ") : `${pluriel(lines, "produit")}`}
                       {c.goods.length > 0 && lines > 0 && <span className="text-muted"> · {lines} T°</span>}
-                      {nonConformLines > 0 && <span className="text-danger"> · {nonConformLines} non conforme(s)</span>}
+                      {nonConformLines > 0 && (
+                        <span className="text-danger">
+                          {" "}
+                          · {pluriel(nonConformLines, "non conforme", "non conformes")}
+                        </span>
+                      )}
                     </td>
                     <td>
                       {c.cancelledAt ? (

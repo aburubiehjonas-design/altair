@@ -9,6 +9,9 @@
 /** Séries INSEE retenues (idbank lus sur insee.fr le 01/12/2026, fréquence mensuelle à confirmer au premier appel). */
 export const INSEE_SERIES = {
   paris_hotel_occupancy: { idbank: "010599005", label: "Taux d'occupation dans l'hôtellerie - Paris", unit: "%" },
+  /** v0.764 : SMIC horaire brut et minimum garanti, idbank relus par un appel réel le 21/12/2026 (12,51 € et 4,39 € en 12/2026). */
+  smic_horaire_brut: { idbank: "000822484", label: "Montant du SMIC brut horaire", unit: "€" },
+  minimum_garanti: { idbank: "000822483", label: "Montant du minimum garanti", unit: "€" },
 } as const;
 
 /** Station météo de référence pour Paris : Paris-Montsouris (NUM_POSTE 75114001) ; à défaut, la première station du fichier. */

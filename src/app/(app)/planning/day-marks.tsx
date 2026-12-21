@@ -6,12 +6,14 @@ export function DayMarks({
   date,
   first,
   zone,
+  department,
 }: {
   date: string;
   first: boolean;
   zone: ReturnType<typeof schoolZoneOf>;
+  department?: string | null;
 }) {
-  const ferie = publicHolidayOn(date),
+  const ferie = publicHolidayOn(date, department),
     notable = notableDatesOn(date);
   // Vacances : une seule mention, au premier jour de la période dans la semaine affichée.
   const vacOn = (d: string) => (zone ? (schoolHolidayOn(d, zone) ?? null) : null);

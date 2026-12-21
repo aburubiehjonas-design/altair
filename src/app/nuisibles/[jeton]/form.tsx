@@ -44,7 +44,7 @@ export function TechnicianForm({
       className="space-y-4 rounded-[var(--radius-card)] border border-border bg-surface p-5 shadow-xs sm:p-6"
     >
       <div>
-        <label htmlFor="t-name" className="mb-1.5 block text-meta font-medium text-fg/90">
+        <label htmlFor="t-name" className="mb-1.5 block text-meta font-medium text-fg">
           Votre nom *
         </label>
         <input
@@ -57,7 +57,7 @@ export function TechnicianForm({
         />
       </div>
       <fieldset>
-        <legend className="text-meta font-medium text-fg/90">Activité constatée *</legend>
+        <legend className="text-meta font-medium text-fg">Activité constatée *</legend>
         <div className="mt-1.5 flex flex-wrap gap-x-4 gap-y-2 text-sm text-fg">
           {activities.map((a) => (
             <label key={a.code} className="flex items-center gap-2">
@@ -68,7 +68,7 @@ export function TechnicianForm({
         </div>
       </fieldset>
       <fieldset>
-        <legend className="text-meta font-medium text-fg/90">Nuisibles concernés</legend>
+        <legend className="text-meta font-medium text-fg">Nuisibles concernés</legend>
         <div className="mt-1.5 grid grid-cols-1 gap-2 text-sm text-fg sm:grid-cols-2">
           {pests.map((p) => (
             <label key={p.code} className="flex items-center gap-2">
@@ -79,7 +79,7 @@ export function TechnicianForm({
         </div>
       </fieldset>
       <div>
-        <label htmlFor="t-f" className="mb-1.5 block text-meta font-medium text-fg/90">
+        <label htmlFor="t-f" className="mb-1.5 block text-meta font-medium text-fg">
           Constat (postes contrôlés, consommations, traces)
         </label>
         <textarea
@@ -92,7 +92,7 @@ export function TechnicianForm({
         />
       </div>
       <div>
-        <label htmlFor="t-a" className="mb-1.5 block text-meta font-medium text-fg/90">
+        <label htmlFor="t-a" className="mb-1.5 block text-meta font-medium text-fg">
           Mesures prises
         </label>
         <textarea
@@ -105,7 +105,7 @@ export function TechnicianForm({
         />
       </div>
       <div>
-        <label htmlFor="t-r" className="mb-1.5 block text-meta font-medium text-fg/90">
+        <label htmlFor="t-r" className="mb-1.5 block text-meta font-medium text-fg">
           Recommandations au restaurant
         </label>
         <textarea
@@ -118,7 +118,7 @@ export function TechnicianForm({
         />
       </div>
       <div>
-        <label htmlFor="t-p" className="mb-1.5 block text-meta font-medium text-fg/90">
+        <label htmlFor="t-p" className="mb-1.5 block text-meta font-medium text-fg">
           Produits utilisés (nom, n° d&apos;AMM)
         </label>
         <input id="t-p" name="products" maxLength={1000} defaultValue={pre.products ?? ""} className={field} />

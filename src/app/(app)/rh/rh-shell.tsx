@@ -126,8 +126,10 @@ export async function RhShell({
                   key={x.id}
                   href={`${TABS.find((t) => t.key === active)?.href ?? "/rh"}?e=${x.id}`}
                   className={cn(
-                    "rounded-full border px-3 py-1 text-xs font-semibold",
-                    x.id === est.id ? "border-accent bg-accent text-white" : "border-border text-muted hover:text-fg",
+                    "inline-flex h-11 shrink-0 items-center gap-1.5 rounded-full border px-3.5 text-sm touch-manipulation lg:h-8 font-semibold",
+                    x.id === est.id
+                      ? "border-accent/40 bg-accent-soft font-semibold text-accent"
+                      : "border-border text-muted hover:text-fg",
                   )}
                 >
                   {x.name}
@@ -188,9 +190,9 @@ export async function RhShell({
               href={`${g.tabs[0]!.href}${q}`}
               aria-current={g.key === activeGroup.key ? "page" : undefined}
               className={cn(
-                "inline-flex h-11 shrink-0 items-center rounded-full border px-4 text-sm font-semibold transition-colors",
+                "inline-flex h-11 shrink-0 items-center gap-1.5 rounded-full border px-3.5 text-sm touch-manipulation lg:h-8 font-semibold transition-colors",
                 g.key === activeGroup.key
-                  ? "border-accent bg-accent text-white"
+                  ? "border-accent/40 bg-accent-soft font-semibold text-accent"
                   : "border-border bg-surface text-fg hover:bg-surface-2",
               )}
             >

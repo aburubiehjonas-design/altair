@@ -123,7 +123,7 @@ export default async function ShiftTemplatesPage({
                 Touchez l&apos;étoile pour mettre une absence en favori : elle apparaît au-dessus de la grille et en un
                 clic dans le volet « + ».
               </p>
-              <div className="grid gap-2 sm:grid-cols-2">
+              <div className="grid grid-cols-2 gap-2">
                 {ABSENCE_KINDS.map((k) => (
                   <FavoriteAbsenceToggle
                     key={k.code}

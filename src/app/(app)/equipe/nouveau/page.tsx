@@ -29,7 +29,7 @@ export default async function NewEmployeePage({ searchParams }: { searchParams: 
         actions={
           <Link
             href="/equipe"
-            className="inline-flex h-9 items-center justify-center rounded-btn border border-border bg-surface px-3 text-meta font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2"
+            className="inline-flex h-10 items-center justify-center rounded-btn border border-border bg-surface px-3 text-meta font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2"
           >
             Retour à l&apos;équipe
           </Link>

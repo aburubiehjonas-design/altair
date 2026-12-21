@@ -20,6 +20,7 @@ import { FigureCard, formatFigure } from "@/components/finance/figure";
 import { loadScope } from "../../scope-data";
 import { DetailFilterForm, detailQuery, parseDetailFilters } from "../detail-filters";
 import { pluriel } from "@/lib/format/pluriel";
+import { PhoneFold } from "@/components/ui/phone-fold";
 
 export const metadata: Metadata = { title: "Ventes détaillées" };
 
@@ -313,7 +314,7 @@ export default async function SalesDetailPage({
         extra={{ tri: sort }}
       >
         <div>
-          <label htmlFor="d-cmp" className="mb-1.5 block text-meta font-medium text-fg/90">
+          <label htmlFor="d-cmp" className="mb-1.5 block text-meta font-medium text-fg">
             Comparer à
           </label>
           <select
@@ -378,7 +379,10 @@ export default async function SalesDetailPage({
         </Card>
       ) : (
         <>
-          <section aria-label="Indicateurs" className="grid items-stretch gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          <section
+            aria-label="Indicateurs"
+            className="grid items-stretch grid-cols-2 gap-3 sm:gap-4 sm:grid-cols-2 xl:grid-cols-4"
+          >
             {(
               [
                 ["revenueHt", false],
@@ -392,6 +396,7 @@ export default async function SalesDetailPage({
               ] as const
             ).map(([key, lower]) => (
               <FigureCard
+                compact
                 key={key}
                 figure={k[key]}
                 previous={pk?.[key]}
@@ -527,152 +532,156 @@ export default async function SalesDetailPage({
             )}
           </Card>
 
-          <Card className="mt-6" data-section="heatmap">
-            <CardTitle hint="CA HT moyen par jour de vente, par jour de la semaine et par heure de vente. Plus la case est foncée, plus le créneau rapporte.">
-              Affluence : jours × heures
-            </CardTitle>
-            {d.heatmap.cells.length === 0 ? (
-              <p className="text-sm text-muted">Donnée manquante : {d.heatmap.coverage.warnings[0]}</p>
-            ) : (
-              <div className="overflow-x-auto">
-                <table className="w-full border-separate border-spacing-1 text-xs">
-                  <thead>
-                    <tr>
-                      <th className="px-1 pb-1.5 text-left font-semibold text-muted">Jour</th>
-                      {d.heatmap.hours.map((h) => (
-                        <th key={h} className="px-1 pb-1.5 text-center font-medium text-muted">
-                          {h} h
-                        </th>
-                      ))}
-                      <th className="px-1 pb-1.5 text-right font-semibold text-muted">Moyenne / jour</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {d.heatmap.byWeekday.map((w) => (
-                      <tr key={w.weekday}>
-                        <td className="whitespace-nowrap pr-3 font-medium text-fg/90">{w.label}</td>
-                        {d.heatmap.hours.map((h) => {
-                          const c = d.heatmap.cells.find((x) => x.weekday === w.weekday && x.hour === h)!;
-                          const a = heat(c.averageHt.value);
-                          return (
-                            <td
-                              key={h}
-                              className="num h-9 min-w-14 rounded-lg bg-surface-2/60 px-1 text-center font-medium"
-                              style={{
-                                background: a
-                                  ? `color-mix(in oklab, var(--accent) ${Math.round(a * 47) + 8}%, transparent)`
-                                  : undefined,
-                              }}
-                              title={`${c.averageHt.label} : ${c.averageHt.value === null ? "Donnée manquante" : formatFigure(c.averageHt)} · total ${c.ht.value === null ? "—" : formatFigure(c.ht)} · ${pluriel(c.tickets.value ?? 0, "ticket")} · ${c.averageHt.formula}`}
-                              data-cell={`${w.weekday}-${h}`}
-                            >
-                              {c.averageHt.value === null
-                                ? ""
-                                : formatEUR(Money.of(c.averageHt.value)).replace(/,\d\d/, "")}
-                            </td>
-                          );
-                        })}
-                        <td className="whitespace-nowrap pl-3 text-right text-xs">
-                          <V f={w.averageHt} /> <span className="text-muted">({w.days.value} j)</span>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-                <Coverage f={d.heatmap.coverage} />
-              </div>
-            )}
-          </Card>
-
-          <div className="mt-6 grid gap-6">
-            <GroupTable
-              title="Par service"
-              hint="Service du fichier, sinon déduit de l'heure et des horaires réglés (Ventes › Réglages)."
-              g={d.services}
-              first="Service"
-              testId="services"
-              daysLabel="Services"
-            />
-            {d.servers && (
-              <p className="text-xs">
-                <Link
-                  href={`/ventes/serveurs?${new URLSearchParams(base)}`}
-                  className="inline-flex min-h-8 items-center rounded-btn border border-border bg-surface px-3 py-1.5 text-meta font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2"
-                  data-testid="link-servers"
-                >
-                  Serveurs reliés aux salariés : CA par heure travaillée et classement →
-                </Link>
-              </p>
-            )}
-            {d.servers && (
-              <GroupTable
-                title="Par serveur"
-                hint="Chiffres de gestion à partir de la colonne « serveur » de la caisse ; un ticket partagé compte pour chaque serveur."
-                g={d.servers}
-                first="Serveur"
-                testId="servers"
-                extra="server"
-              />
-            )}
-            <Card data-section="tables">
-              <CardTitle hint="Rotation = tickets de la table ÷ services où elle a servi (jour × service).">
-                Par table
+          <PhoneFold label="Voir l’affluence par jour et par heure" className="max-sm:mt-6">
+            <Card className="mt-6" data-section="heatmap">
+              <CardTitle hint="CA HT moyen par jour de vente, par jour de la semaine et par heure de vente. Plus la case est foncée, plus le créneau rapporte.">
+                Affluence : jours × heures
               </CardTitle>
-              {d.tables.rows.length === 0 ? (
-                <p className="text-sm text-muted">Donnée manquante : {d.tables.coverage.warnings[0]}</p>
+              {d.heatmap.cells.length === 0 ? (
+                <p className="text-sm text-muted">Donnée manquante : {d.heatmap.coverage.warnings[0]}</p>
               ) : (
                 <div className="overflow-x-auto">
-                  <p className="mb-2 text-sm">
-                    Rotation moyenne :{" "}
-                    <strong>
-                      <V f={d.tables.rotation} />
-                    </strong>{" "}
-                    ticket(s) par table et par service.
-                  </p>
-                  <table className={`${tableClass} [&_th.text-right]:text-right [&_td]:whitespace-nowrap`}>
+                  <table className="w-full border-separate border-spacing-1 text-xs">
                     <thead>
                       <tr>
-                        <th>Table</th>
-                        <th className="text-right">CA HT</th>
-                        <th className="text-right">Tickets</th>
-                        <th className="text-right">Couverts</th>
-                        <th className="text-right">Ticket moyen TTC</th>
-                        <th className="text-right">Services occupés</th>
-                        <th className="text-right">Rotation</th>
+                        <th className="px-1 pb-1.5 text-left font-semibold text-muted">Jour</th>
+                        {d.heatmap.hours.map((h) => (
+                          <th key={h} className="px-1 pb-1.5 text-center font-medium text-muted">
+                            {h} h
+                          </th>
+                        ))}
+                        <th className="px-1 pb-1.5 text-right font-semibold text-muted">Moyenne / jour</th>
                       </tr>
                     </thead>
                     <tbody>
-                      {d.tables.rows.map((r) => (
-                        <tr key={r.key}>
-                          <td>{r.label}</td>
-                          <td className="text-right">
-                            <V f={r.ht} />
-                          </td>
-                          <td className="text-right">
-                            <V f={r.tickets} />
-                          </td>
-                          <td className="text-right">
-                            <V f={r.covers} />
-                          </td>
-                          <td className="text-right">
-                            <V f={r.averageTicketTtc} />
-                          </td>
-                          <td className="text-right">
-                            <V f={r.occupations} />
-                          </td>
-                          <td className="text-right">
-                            <V f={r.rotation} />
+                      {d.heatmap.byWeekday.map((w) => (
+                        <tr key={w.weekday}>
+                          <td className="whitespace-nowrap pr-3 font-medium text-fg">{w.label}</td>
+                          {d.heatmap.hours.map((h) => {
+                            const c = d.heatmap.cells.find((x) => x.weekday === w.weekday && x.hour === h)!;
+                            const a = heat(c.averageHt.value);
+                            return (
+                              <td
+                                key={h}
+                                className="num h-9 min-w-14 rounded-lg bg-surface-2/60 px-1 text-center font-medium"
+                                style={{
+                                  background: a
+                                    ? `color-mix(in oklab, var(--accent) ${Math.round(a * 47) + 8}%, transparent)`
+                                    : undefined,
+                                }}
+                                title={`${c.averageHt.label} : ${c.averageHt.value === null ? "Donnée manquante" : formatFigure(c.averageHt)} · total ${c.ht.value === null ? "—" : formatFigure(c.ht)} · ${pluriel(c.tickets.value ?? 0, "ticket")} · ${c.averageHt.formula}`}
+                                data-cell={`${w.weekday}-${h}`}
+                              >
+                                {c.averageHt.value === null
+                                  ? ""
+                                  : formatEUR(Money.of(c.averageHt.value)).replace(/,\d\d/, "")}
+                              </td>
+                            );
+                          })}
+                          <td className="whitespace-nowrap pl-3 text-right text-xs">
+                            <V f={w.averageHt} /> <span className="text-muted">({w.days.value} j)</span>
                           </td>
                         </tr>
                       ))}
                     </tbody>
                   </table>
-                  <Coverage f={d.tables.coverage} />
+                  <Coverage f={d.heatmap.coverage} />
                 </div>
               )}
             </Card>
-            <GroupTable title="Par canal" g={d.channels} first="Canal" testId="channels" />
-          </div>
+          </PhoneFold>
+
+          <PhoneFold label="Voir par service, serveur, table et canal" className="max-sm:mt-6">
+            <div className="mt-6 grid gap-6">
+              <GroupTable
+                title="Par service"
+                hint="Service du fichier, sinon déduit de l'heure et des horaires réglés (Ventes › Réglages)."
+                g={d.services}
+                first="Service"
+                testId="services"
+                daysLabel="Services"
+              />
+              {d.servers && (
+                <p className="text-xs">
+                  <Link
+                    href={`/ventes/serveurs?${new URLSearchParams(base)}`}
+                    className="inline-flex min-h-8 items-center rounded-btn border border-border bg-surface px-3 py-1.5 text-meta font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2"
+                    data-testid="link-servers"
+                  >
+                    Serveurs reliés aux salariés : CA par heure travaillée et classement →
+                  </Link>
+                </p>
+              )}
+              {d.servers && (
+                <GroupTable
+                  title="Par serveur"
+                  hint="Chiffres de gestion à partir de la colonne « serveur » de la caisse ; un ticket partagé compte pour chaque serveur."
+                  g={d.servers}
+                  first="Serveur"
+                  testId="servers"
+                  extra="server"
+                />
+              )}
+              <Card data-section="tables">
+                <CardTitle hint="Rotation = tickets de la table ÷ services où elle a servi (jour × service).">
+                  Par table
+                </CardTitle>
+                {d.tables.rows.length === 0 ? (
+                  <p className="text-sm text-muted">Donnée manquante : {d.tables.coverage.warnings[0]}</p>
+                ) : (
+                  <div className="overflow-x-auto">
+                    <p className="mb-2 text-sm">
+                      Rotation moyenne :{" "}
+                      <strong>
+                        <V f={d.tables.rotation} />
+                      </strong>{" "}
+                      ticket(s) par table et par service.
+                    </p>
+                    <table className={`${tableClass} [&_th.text-right]:text-right [&_td]:whitespace-nowrap`}>
+                      <thead>
+                        <tr>
+                          <th>Table</th>
+                          <th className="text-right">CA HT</th>
+                          <th className="text-right">Tickets</th>
+                          <th className="text-right">Couverts</th>
+                          <th className="text-right">Ticket moyen TTC</th>
+                          <th className="text-right">Services occupés</th>
+                          <th className="text-right">Rotation</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {d.tables.rows.map((r) => (
+                          <tr key={r.key}>
+                            <td>{r.label}</td>
+                            <td className="text-right">
+                              <V f={r.ht} />
+                            </td>
+                            <td className="text-right">
+                              <V f={r.tickets} />
+                            </td>
+                            <td className="text-right">
+                              <V f={r.covers} />
+                            </td>
+                            <td className="text-right">
+                              <V f={r.averageTicketTtc} />
+                            </td>
+                            <td className="text-right">
+                              <V f={r.occupations} />
+                            </td>
+                            <td className="text-right">
+                              <V f={r.rotation} />
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                    <Coverage f={d.tables.coverage} />
+                  </div>
+                )}
+              </Card>
+              <GroupTable title="Par canal" g={d.channels} first="Canal" testId="channels" />
+            </div>
+          </PhoneFold>
           <p className="mt-6 text-xs text-muted">
             <Badge tone="info">Gestion</Badge> Chiffres recalculés à partir des fichiers de caisse importés (
             {pluriel(d.lineCount.toLocaleString("fr-FR"), "ligne")}, dont {d.v2Lines.toLocaleString("fr-FR")} au format

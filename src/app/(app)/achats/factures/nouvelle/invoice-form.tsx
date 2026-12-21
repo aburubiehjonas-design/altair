@@ -375,7 +375,7 @@ export function InvoiceForm({
                     type="button"
                     onClick={() => setLines((ls) => ls.filter((x) => x.key !== l.key))}
                     disabled={lines.length === 1}
-                    className="grid h-8 w-8 place-items-center rounded-btn text-fg/70 hover:bg-danger/8 hover:text-danger disabled:cursor-not-allowed disabled:opacity-40"
+                    className="grid h-8 w-8 place-items-center rounded-btn text-muted hover:bg-danger/8 hover:text-danger disabled:cursor-not-allowed disabled:opacity-40"
                     aria-label={`Supprimer la ligne ${i + 1}`}
                   >
                     <Trash2 className="h-4 w-4" />

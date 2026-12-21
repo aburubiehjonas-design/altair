@@ -207,7 +207,7 @@ export function WorkPermitsField({ initial, errors }: { initial: WorkPermit[]; e
             >
               <span
                 aria-hidden
-                className="grid h-9 w-9 shrink-0 place-items-center rounded-btn bg-accent-soft text-accent"
+                className="grid h-10 w-9 shrink-0 place-items-center rounded-btn bg-accent-soft text-accent"
               >
                 <FileBadge className="h-4 w-4" />
               </span>

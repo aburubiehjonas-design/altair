@@ -24,7 +24,7 @@ import { PhoneMore } from "@/components/ui/phone-more";
 export const metadata: Metadata = { title: "Journal et données" };
 
 const field = "h-10 w-full rounded-btn border border-border bg-field px-3 text-sm text-fg shadow-xs sm:w-auto";
-const label = "mb-1.5 block text-meta font-medium text-fg/90";
+const label = "mb-1.5 block text-meta font-medium text-fg";
 const SOURCE_LABEL: Record<string, string> = { web: "Écran", systeme: "Automatique", assistance: "Assistance ALTAIR" };
 
 const when = (d: Date) => SHORT.format(d);
@@ -41,7 +41,7 @@ function What({ r }: { r: ReadableAuditRow }) {
         {r.label}
       </span>
       {r.entityName && r.entityName !== author(r) && (
-        <span className="text-fg/90" data-audit-entity-name>
+        <span className="text-fg" data-audit-entity-name>
           {" "}
           · {r.entityName}
         </span>
@@ -137,7 +137,7 @@ export default async function AuditJournalPage({
         submit="Vérifier l'intégrité du journal"
         pending="Vérification…"
         className="mb-4"
-        buttonClass="h-9 rounded-btn border border-border bg-surface px-4 text-sm font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2"
+        buttonClass="h-10 rounded-btn border border-border bg-surface px-4 text-sm font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2"
       />
       <p className="-mt-2 mb-4 text-xs text-muted" data-audit-night={night ? (night.ok ? "ok" : "ko") : "none"}>
         {!night ? (
@@ -198,8 +198,10 @@ export default async function AuditJournalPage({
               href={`/administration/journal?${params({ module: m.code, page: "" })}`}
               aria-current={on ? "page" : undefined}
               data-audit-module={m.code || "tout"}
-              className={`inline-flex h-9 shrink-0 items-center whitespace-nowrap rounded-full border px-3 text-meta font-semibold ${
-                on ? "border-accent bg-accent text-white" : "border-border bg-surface text-fg hover:bg-surface-2"
+              className={`inline-flex h-8 shrink-0 items-center whitespace-nowrap rounded-full border px-3 text-meta font-semibold ${
+                on
+                  ? "border-accent/40 bg-accent-soft font-semibold text-accent"
+                  : "border-border bg-surface text-fg hover:bg-surface-2"
               }`}
             >
               {m.label}
@@ -306,7 +308,7 @@ export default async function AuditJournalPage({
                 </span>
               )}
             </p>
-            <PhoneMore count={res.rows.length}>
+            <PhoneMore count={res.rows.length} step={10}>
               <ul className="divide-y divide-border md:hidden" data-audit-cards>
                 {res.rows.map((r) => (
                   <li key={r.id} className="py-3" data-audit-card={r.action} data-audit-row={r.action}>

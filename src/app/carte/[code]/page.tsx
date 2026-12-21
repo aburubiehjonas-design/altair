@@ -117,7 +117,7 @@ export default async function CardPage({
                 className="space-y-3 rounded-[var(--radius-card)] border border-border bg-surface p-4 shadow-xs"
                 data-staff-panel
               >
-                <h2 className="text-body font-semibold text-fg">Personnel</h2>
+                <h2 className="text-lead font-semibold text-fg">Personnel</h2>
                 <ActionForm
                   action={stampAction}
                   hidden={{ code: card.code }}

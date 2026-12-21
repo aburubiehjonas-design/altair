@@ -17,7 +17,8 @@ const fake = (fail = false) =>
     const url = String(input);
     seen.push(url);
     if (fail) return new Response("err", { status: 503 });
-    if (url.startsWith("https://api.insee.fr/series/BDM/V1/data/SERIES_BDM/010599005"))
+    // Même réponse pour les trois séries (hôtels, SMIC, minimum garanti), rangées chacune sous son nom.
+    if (url.startsWith("https://api.insee.fr/series/BDM/V1/data/SERIES_BDM/"))
       return new Response(XML, { status: 200 });
     if (url.includes("data.gouv.fr/api/1/datasets/"))
       return Response.json({
@@ -44,7 +45,7 @@ afterAll(async () => {
 describe("données publiques de contexte (météo, hôtels)", () => {
   it("lecture simulée : INSEE et Météo-France stockés une fois, relus par période", async () => {
     const now = new Date("2026-12-01T07:00:00Z");
-    expect(await runContextSync(now, { fetchImpl: fake(), hour: 8 })).toEqual({ insee: 2, meteo: 2 });
+    expect(await runContextSync(now, { fetchImpl: fake(), hour: 8 })).toEqual({ insee: 6, meteo: 2 });
     const c = await readContext(A.ctx, [
       { from: "2026-11-01", to: "2026-11-30" },
       { from: "2025-11-01", to: "2025-11-30" },

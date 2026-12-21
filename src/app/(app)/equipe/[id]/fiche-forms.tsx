@@ -237,7 +237,7 @@ export type DocModel = {
   category: string;
   docx?: boolean;
 };
-const small = "mt-1 h-9 w-full rounded-btn border border-border px-2 text-sm text-fg";
+const small = "mt-1 h-10 w-full rounded-btn border border-border px-2 text-sm text-fg";
 
 export function GenerateDocumentForm({
   employeeId,

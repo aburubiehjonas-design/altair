@@ -485,7 +485,7 @@ export default async function PlatformPurchasingPage({
           <BulkFamily families={familyNames} />
           {groups.map((g) => (
             <section key={g.family} data-catalog-family={g.family}>
-              <h2 className="mb-2 flex items-baseline justify-between text-sm font-semibold uppercase tracking-wider text-fg/80">
+              <h2 className="mb-2 flex items-baseline justify-between text-sm font-semibold uppercase tracking-wider text-muted">
                 <span>{g.family}</span>
                 <span className="text-xs text-muted">{g.rows.length}</span>
               </h2>

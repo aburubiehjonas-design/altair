@@ -333,7 +333,7 @@ export function EmargementTable({ rows, canValidate }: { rows: EmargementRow[]; 
                     <button
                       type="button"
                       onClick={() => setOpen(r)}
-                      className="h-9 rounded-btn border border-border bg-surface px-4 text-sm font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2"
+                      className="h-10 rounded-btn border border-border bg-surface px-4 text-sm font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2"
                     >
                       Voir
                     </button>
@@ -428,7 +428,7 @@ export function EmargementTable({ rows, canValidate }: { rows: EmargementRow[]; 
                 hidden={{ shiftId: open.shiftId }}
                 submit="Rouvrir ce shift"
                 className="mt-4 space-y-2"
-                buttonClass="h-9 rounded-btn border border-border bg-surface px-4 text-sm font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2"
+                buttonClass="h-10 rounded-btn border border-border bg-surface px-4 text-sm font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2"
               >
                 <label className="block text-sm font-medium text-fg" htmlFor="reopen-reason">
                   Motif (obligatoire, gardé au journal)
@@ -439,7 +439,7 @@ export function EmargementTable({ rows, canValidate }: { rows: EmargementRow[]; 
                   required
                   minLength={5}
                   maxLength={500}
-                  className="h-9 w-full rounded-btn border border-border bg-surface px-3 text-sm text-fg"
+                  className="h-10 w-full rounded-btn border border-border bg-surface px-3 text-sm text-fg"
                 />
               </ActionForm>
             )}

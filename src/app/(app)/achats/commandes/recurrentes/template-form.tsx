@@ -93,7 +93,7 @@ export function TemplateForm({
         </div>
       </div>
       <fieldset>
-        <legend className="mb-2 text-meta font-medium text-fg/90">Préparer le brouillon automatiquement le</legend>
+        <legend className="mb-2 text-meta font-medium text-fg">Préparer le brouillon automatiquement le</legend>
         <div className="flex flex-wrap gap-2">
           {WEEKDAYS.map((d) => {
             const on = days.includes(d.n);

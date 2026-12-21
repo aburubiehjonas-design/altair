@@ -282,7 +282,17 @@ export async function publicAllergenMenu(token: string, dbx: DB = defaultDb) {
  * Allergènes vus depuis le HACCP (v0.383) : même calcul que la matrice des fiches techniques, ouvert à l'équipe HACCP
  * (tablette de l'établissement comprise) pour répondre à un client. Lecture seule, carte de la société.
  */
-export async function haccpAllergens(ctx: AccessContext, dbx: DB = defaultDb) {
+export async function haccpAllergens(ctx: AccessContext, establishmentId?: string | null, dbx: DB = defaultDb) {
   assertPermission(ctx, "haccp.view");
-  return allergenDishesUnchecked(ctx.organizationId, dbx);
+  const all = await allergenDishesUnchecked(ctx.organizationId, dbx);
+  if (!establishmentId) return all;
+  // K-580 (audit HACCP 100/100, tour 1) : l'écran de l'équipe suit la carte de l'établissement choisie pour la page
+  // publique (plats décochés = pas servis ici) ; sans réglage, toute la carte de la société.
+  await requireEstablishment(ctx, establishmentId, dbx);
+  const [row] = await dbx
+    .select({ hidden: P.hiddenRecipeIds })
+    .from(P)
+    .where(and(eq(P.organizationId, ctx.organizationId), eq(P.establishmentId, establishmentId)));
+  const hidden = new Set(row?.hidden ?? []);
+  return hidden.size ? { ...all, dishes: all.dishes.filter((d) => !hidden.has(d.id)) } : all;
 }

@@ -279,7 +279,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         <button
           type="submit"
           data-drawer-logout
-          className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-border bg-surface px-3 text-xs font-semibold text-fg/80 hover:text-fg"
+          className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-border bg-surface px-3 text-xs font-semibold text-muted hover:text-fg"
           aria-label="Se déconnecter"
           title="Se déconnecter"
         >
