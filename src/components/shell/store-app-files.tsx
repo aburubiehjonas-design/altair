@@ -148,7 +148,7 @@ export function StoreAppFiles() {
       try {
         const u = new URL(url);
         if (u.host === window.location.host && `${u.pathname}${u.search}` !== `${location.pathname}${location.search}`)
-          window.location.assign(`${u.pathname}${u.search}${u.hash}`);
+          window.location.assign(u.href);
       } catch {
         /* adresse illisible : on reste sur la page */
       }
