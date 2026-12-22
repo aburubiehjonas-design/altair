@@ -444,6 +444,18 @@ export const MODULES: readonly ModuleDef[] = [
       "WhatsApp (v0.447, Marketing) : bouton « Écrire sur WhatsApp » sur la page de réservation ; annonce gratuite prête à partager (soirée, menu, lien de réservation) depuis l'application WhatsApp Business. Envoi automatique payant chez Meta retiré en v0.477 (demande du porteur) : ALTAIR n'envoie rien.",
   },
   {
+    slug: "xiaohongshu",
+    label: "Xiaohongshu",
+    group: "Croissance",
+    icon: "BookHeart",
+    phase: 8,
+    status: "in_development",
+    href: "/xiaohongshu",
+    specSection: 24,
+    summary:
+      "Xiaohongshu (v0.790, Marketing) : le réseau des voyageurs chinois. Un compte par établissement (lien du profil, jamais de mot de passe). ALTAIR prépare le texte chinois et sa traduction, les hashtags et les photos en 1080 × 1440, contrôle les règles, sonne à l'heure et propose la réponse à un commentaire collé. Une personne appuie sur Publier : la plateforme n'ouvre ni la publication ni les commentaires aux logiciels. Statistiques recopiées à la main.",
+  },
+  {
     slug: "marketing-aujourdhui",
     label: "Aujourd'hui",
     group: "Croissance",

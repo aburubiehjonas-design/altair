@@ -98,6 +98,7 @@ export const CATEGORIES: readonly CategoryDef[] = [
       "instagram",
       "facebook",
       "whatsapp",
+      "xiaohongshu",
       "referencement",
     ],
   },
@@ -281,7 +282,7 @@ const NAV_GROUPS: Partial<
     {
       label: "Réseaux sociaux",
       icon: "Share2",
-      hrefs: ["/instagram", "/facebook", "/whatsapp", "/reseaux-sociaux"],
+      hrefs: ["/instagram", "/facebook", "/xiaohongshu", "/whatsapp", "/reseaux-sociaux"],
     },
   ],
   finance: [{ label: "Trésorerie", icon: "Landmark", hrefs: ["/banque", "/banque/pennylane"], absorb: true }],

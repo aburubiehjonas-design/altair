@@ -1,0 +1,55 @@
+/** Xiaohongshu (v0.790) : établissement affiché, bandeau « compte à relier », vignette et dates communes aux écrans. */
+import Link from "next/link";
+import type { requirePage } from "@/lib/auth/session";
+import { frLongDay, parisDay, parisTime } from "@/lib/social/rules";
+import { loadScope } from "@/app/(app)/scope-data";
+import { EstablishmentPicker } from "@/components/ui/establishment-picker";
+import { Alert } from "@/components/ui/primitives";
+import { Img } from "@/components/ui/img";
+
+export type Session = Awaited<ReturnType<typeof requirePage>>;
+export type SP = Record<string, string | string[] | undefined>;
+
+export async function xhsScope(s: Session, sp: SP, action: string) {
+  const scope = await loadScope(s.ctx, sp, { allowAll: false });
+  const est = scope.establishments.find((e) => e.id === scope.selection) ?? scope.establishments[0] ?? null;
+  return {
+    est,
+    picker: est ? (
+      <EstablishmentPicker action={action} establishments={scope.establishments} selected={est.id} />
+    ) : undefined,
+  };
+}
+
+export function XhsNotLinked({ linked, name }: { linked: boolean; name: string }) {
+  if (linked) return null;
+  return (
+    <div className="mb-4" data-xhs-not-linked>
+      <Alert tone="warning" title={`${name} n'a pas encore son compte relié.`}>
+        Vous pouvez préparer, mais pas publier.{" "}
+        <Link href="/administration/connexions#cx-xiaohongshu" className="underline">
+          Relier le compte
+        </Link>
+      </Alert>
+    </div>
+  );
+}
+
+export function XhsThumb({ mediaId }: { mediaId: string | undefined }) {
+  return mediaId ? (
+    <Img
+      src={`/media/${mediaId}`}
+      alt=""
+      className="h-18 w-13.5 shrink-0 rounded-lg bg-surface-3 object-cover"
+      loading="lazy"
+    />
+  ) : (
+    <span className="h-18 w-13.5 shrink-0 rounded-lg bg-surface-3" aria-hidden />
+  );
+}
+
+/** « Mardi 22 décembre à 18 h 30 ». */
+export const xhsWhen = (at: Date) => {
+  const d = frLongDay(parisDay(at));
+  return `${d.charAt(0).toUpperCase()}${d.slice(1)} à ${parisTime(at).replace(":", "\u00a0h\u00a0")}`;
+};

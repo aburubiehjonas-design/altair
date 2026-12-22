@@ -1051,3 +1051,9 @@ Conséquences : ALTAIR n'envoie rien sur WhatsApp ; le compteur montre seulement
 - Décision : `NEXT_SERVER_ACTIONS_ENCRYPTION_KEY` fixe, passée par la CI au build Docker en secret BuildKit. Secret dédié s'il existe, sinon HMAC-SHA256 de `VPS_SSH_KEY` (le dépôt public interdit de l'écrire en clair ; la session ne peut pas créer de secret GitHub). Filet côté navigateur : rechargement unique (garde 60 s) sur morceau de code disparu ou action inconnue.
 - Vérifié : deux constructions avec la même clé → 827/827 identifiants identiques ; sans clé → 0/827.
 - Écarté : `deploymentId` (la navigation recharge déjà à changement de construction) ; garder les fichiers de l'ancienne version sur le serveur (complexe, inutile avec le filet).
+
+## ADR-380 : Xiaohongshu sans connexion logicielle (v0.790, 22/12/2026)
+- Contexte : Jonas veut l'automatisation la plus poussée. Vérifié le 22/12/2026 : sur openaccount.xiaohongshu.com, seul `basic_info` est ouvert (publication et lecture en bêta fermée, aucun droit sur les commentaires), et le partage agora.xiaohongshu.com est fermé aux nouvelles applis. Depuis le 10/03/2026, la plateforme ferme les comptes tenus par un robot.
+- Décision : ALTAIR prépare tout (texte chinois, traduction, hashtags, photos, contrôle, réponses) et sonne ; une personne publie. Tables propres (`xiaohongshu_profiles`, `xiaohongshu_posts`), séparées du programmateur Meta : rien ne peut partir seul par erreur.
+- Textes chinois écrits par des règles et un dictionnaire, sans IA payante. Un fait absent d'ALTAIR n'est pas écrit.
+- Écarté : API non officielles, extension ou robot de navigateur (risque de fermeture du compte du restaurant).

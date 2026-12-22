@@ -14,6 +14,7 @@ import {
   numeric,
   date,
   jsonb,
+  smallint,
   uniqueIndex,
   index,
   primaryKey,
@@ -1533,6 +1534,125 @@ export const socialVideoParts = pgTable(
     createdAt: createdAt(),
   },
   (t) => [primaryKey({ columns: [t.videoId, t.idx] }), index("social_video_parts_org_idx").on(t.organizationId)],
+);
+
+/**
+ * Xiaohongshu (v0.790) : compte relié (un lien de profil par établissement, jamais de mot de passe) et réglages. Rangé à part
+ * des réseaux Meta : rien de Xiaohongshu ne passe par le planificateur Instagram / Facebook.
+ */
+export const xiaohongshuProfiles = pgTable(
+  "xiaohongshu_profiles",
+  {
+    establishmentId: uuid("establishment_id")
+      .primaryKey()
+      .references(() => establishments.id, { onDelete: "cascade" }),
+    organizationId: uuid("organization_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    accountName: text("account_name"),
+    /** Lien du profil sans https ni paramètres, ou numéro Xiaohongshu. null = pas relié. */
+    accountKey: text("account_key"),
+    linkedAt: timestamp("linked_at", { withTimezone: true }),
+    linkedBy: uuid("linked_by").references(() => users.id, { onDelete: "set null" }),
+    autoPhotos: boolean("auto_photos").notNull().default(false),
+    autoClosures: boolean("auto_closures").notNull().default(false),
+    autoMenus: boolean("auto_menus").notNull().default(false),
+    autoInstagram: boolean("auto_instagram").notNull().default(false),
+    /** Depuis quand « Reprendre mes publications Instagram » et « Nouveaux menus » sont cochés : rien d'antérieur n'est repris. */
+    autoSince: timestamp("auto_since", { withTimezone: true }),
+    remindPublish: boolean("remind_publish").notNull().default(true),
+    remindComments: boolean("remind_comments").notNull().default(true),
+    menuZh: boolean("menu_zh").notNull().default(false),
+    alipay: boolean("alipay").notNull().default(false),
+    /** Noms chinois écrits par le restaurant pour ses plats (nom normalisé → chinois). */
+    dishNames: jsonb("dish_names").$type<Record<string, string>>().notNull().default({}),
+    updatedBy: uuid("updated_by").references(() => users.id, { onDelete: "set null" }),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("xiaohongshu_profiles_account_uq")
+      .on(t.organizationId, t.accountKey)
+      .where(sql`${t.accountKey} IS NOT NULL`),
+    check("xiaohongshu_profiles_link_ck", sql`(${t.accountKey} IS NULL) = (${t.accountName} IS NULL)`),
+  ],
+);
+
+/** Publications Xiaohongshu préparées par ALTAIR et publiées à la main par une personne (v0.790). */
+export const xiaohongshuPosts = pgTable(
+  "xiaohongshu_posts",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    organizationId: uuid("organization_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    establishmentId: uuid("establishment_id")
+      .notNull()
+      .references(() => establishments.id, { onDelete: "cascade" }),
+    /** plat, menu, soiree, fermeture, ambiance */
+    kind: text("kind").notNull(),
+    /** manuel, photo, fermeture, menu, instagram */
+    source: text("source").notNull().default("manuel"),
+    /** Origine d'une publication préparée seule : jamais deux fois la même. */
+    sourceKey: text("source_key"),
+    /** Sujet en français, pour les listes. */
+    label: text("label").notNull(),
+    title: text("title").notNull(),
+    body: text("body").notNull(),
+    /** Traduction française du texte proposé ; null quand le texte chinois a été modifié à la main. */
+    french: text("french"),
+    hashtags: text("hashtags")
+      .array()
+      .notNull()
+      .default(sql`'{}'::text[]`),
+    mediaIds: uuid("media_ids").array().notNull(),
+    scheduledAt: timestamp("scheduled_at", { withTimezone: true }).notNull(),
+    /** a_valider, prete, programmee (sur le site officiel), publiee, annulee */
+    status: text("status").notNull(),
+    /** Prochaine sonnerie « C'est l'heure de publier » ; null = déjà sonné ou coupé. */
+    remindAt: timestamp("remind_at", { withTimezone: true }),
+    publishedAt: timestamp("published_at", { withTimezone: true }),
+    /** Rappels « lire les commentaires » : prochain, rang (0 à 3), et à regarder maintenant. */
+    commentsAt: timestamp("comments_at", { withTimezone: true }),
+    commentsStep: smallint("comments_step").notNull().default(0),
+    commentsDue: boolean("comments_due").notNull().default(false),
+    /** Chiffres recopiés à la main depuis l'application ; null = donnée manquante. */
+    views: integer("views"),
+    likes: integer("likes"),
+    saves: integer("saves"),
+    comments: integer("comments"),
+    statsAt: timestamp("stats_at", { withTimezone: true }),
+    approvedBy: uuid("approved_by").references(() => users.id, { onDelete: "set null" }),
+    createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
+    createdAt: createdAt(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index("xiaohongshu_posts_cal_idx").on(t.organizationId, t.establishmentId, t.scheduledAt),
+    index("xiaohongshu_posts_remind_idx")
+      .on(t.remindAt)
+      .where(sql`${t.remindAt} IS NOT NULL`),
+    index("xiaohongshu_posts_comments_idx")
+      .on(t.commentsAt)
+      .where(sql`${t.commentsAt} IS NOT NULL`),
+    uniqueIndex("xiaohongshu_posts_source_uq")
+      .on(t.establishmentId, t.source, t.sourceKey)
+      .where(sql`${t.sourceKey} IS NOT NULL`),
+    check("xiaohongshu_posts_kind_ck", sql`${t.kind} IN ('plat', 'menu', 'soiree', 'fermeture', 'ambiance')`),
+    check("xiaohongshu_posts_source_ck", sql`${t.source} IN ('manuel', 'photo', 'fermeture', 'menu', 'instagram')`),
+    check(
+      "xiaohongshu_posts_status_ck",
+      sql`${t.status} IN ('a_valider', 'prete', 'programmee', 'publiee', 'annulee')`,
+    ),
+    check(
+      "xiaohongshu_posts_text_ck",
+      sql`char_length(${t.title}) BETWEEN 1 AND 20 AND char_length(${t.body}) BETWEEN 1 AND 1000 AND cardinality(${t.hashtags}) <= 10`,
+    ),
+    check("xiaohongshu_posts_media_ck", sql`cardinality(${t.mediaIds}) BETWEEN 1 AND 18`),
+    check(
+      "xiaohongshu_posts_stats_ck",
+      sql`coalesce(${t.views}, 0) >= 0 AND coalesce(${t.likes}, 0) >= 0 AND coalesce(${t.saves}, 0) >= 0 AND coalesce(${t.comments}, 0) >= 0`,
+    ),
+  ],
 );
 
 export const socialPosts = pgTable(

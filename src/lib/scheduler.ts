@@ -45,6 +45,7 @@ import { todayParis } from "@/lib/web/scope";
 import { noteSchedulerTick, pingHeartbeat } from "@/lib/services/platform/supervision";
 import { runDbGuard, runRegistryGuardCheck } from "@/lib/services/platform/db-guard";
 import { pool } from "@/lib/db/pool";
+import { prepareXhsPosts, runXhsReminders } from "@/lib/services/marketing/xiaohongshu";
 import { moduleOfferedAnywhere } from "@/lib/modules/packs";
 import {
   generateAutoPosts,
@@ -453,6 +454,15 @@ export function schedulerSteps(now: Date): SchedulerStep[] {
           );
       },
     },
+    // Xiaohongshu (v0.790) : publications préparées « à valider ». Aucun appel à Xiaohongshu ; les sonneries ont leur propre boucle.
+    {
+      name: "xiaohongshu",
+      module: "xiaohongshu",
+      run: async () => {
+        const n = await prepareXhsPosts(now);
+        if (n) info(`xiaohongshu : ${n} publication(s) préparée(s) à valider`);
+      },
+    },
     // Documents RH pas encore signés : relance 3 puis 7 jours après l'envoi (9 h – 20 h).
     // v0.291 : l'équipe suit le poste du contrat en cours (contrat ou avenant qui prend effet ce jour).
     {
@@ -676,6 +686,27 @@ async function pennylaneChangesTick(now = new Date()) {
   }
 }
 
+/** Verrou PostgreSQL des sonneries Xiaohongshu (v0.790). */
+const XHS_LOCK_KEY = 74_102_029;
+let xhsRunning = false;
+/** Sonneries Xiaohongshu : chaque minute, pour sonner à l'heure choisie (publier, regarder les commentaires). */
+async function xhsRemindersTick(now = new Date()) {
+  if (xhsRunning || !moduleOfferedAnywhere("xiaohongshu")) return;
+  xhsRunning = true;
+  let lock: Awaited<ReturnType<typeof acquireSchedulerLock>> = null;
+  try {
+    lock = await acquireSchedulerLock(pool, XHS_LOCK_KEY);
+    if (!lock) return;
+    const n = await runXhsReminders(now);
+    if (n) info(`xiaohongshu : ${n} rappel(s) envoyé(s)`);
+  } catch (e) {
+    console.error("[planificateur] rappels Xiaohongshu", e);
+  } finally {
+    xhsRunning = false;
+    if (lock) await lock.release();
+  }
+}
+
 /**
  * Démarre le planificateur interne (toutes les 15 minutes, première passe 1 minute après le démarrage) et la boucle des avis
  * Google (toutes les minutes). Un seul par processus.
@@ -686,6 +717,7 @@ export function startScheduler() {
   g.__altairScheduler = setInterval(() => void tick(), 15 * 60_000);
   g.__altairScheduler.unref();
   setInterval(() => void googleReviewsTick(), 60_000).unref();
+  setInterval(() => void xhsRemindersTick(), 60_000).unref();
   setInterval(() => void pennylaneChangesTick(), CHANGES_EVERY_MS).unref();
   console.info("[planificateur] démarré");
 }
