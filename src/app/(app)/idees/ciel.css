@@ -1,5 +1,5 @@
 /*
- * Formulaire IA.LTAIR en relief (v0.802) : une vitre posée dans le ciel 3D (`sky-3d.tsx`). La vitre et les tuiles suivent la
+ * Formulaire IA.LTAIR en relief (v0.803) : une vitre posée dans le ciel 3D (`sky-3d.tsx`). La vitre et les tuiles suivent la
  * souris (--tilt-x, --tilt-y ; --mx, --my = place du pointeur sur la vitre). Pendant la saisie, la vitre reste droite.
  */
 .scene { perspective: 1500px; }
