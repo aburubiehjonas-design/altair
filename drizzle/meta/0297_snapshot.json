@@ -34619,6 +34619,21 @@
           "method": "btree",
           "with": {}
         },
+        "haccp_imported_records_establishment_fkx": {
+          "name": "haccp_imported_records_establishment_fkx",
+          "columns": [
+            {
+              "expression": "establishment_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
         "haccp_imported_records_batch_idx": {
           "name": "haccp_imported_records_batch_idx",
           "columns": [

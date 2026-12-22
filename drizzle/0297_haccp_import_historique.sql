@@ -59,6 +59,7 @@ CREATE INDEX "haccp_import_batches_created_by_fkx" ON "haccp_import_batches" USI
 CREATE INDEX "haccp_import_batches_cancelled_by_fkx" ON "haccp_import_batches" USING btree ("cancelled_by");--> statement-breakpoint
 CREATE UNIQUE INDEX "haccp_import_batches_file_uq" ON "haccp_import_batches" USING btree ("establishment_id","sha256") WHERE "haccp_import_batches"."cancelled_at" IS NULL;--> statement-breakpoint
 CREATE INDEX "haccp_imported_records_est_idx" ON "haccp_imported_records" USING btree ("organization_id","establishment_id","kind","occurred_at");--> statement-breakpoint
+CREATE INDEX "haccp_imported_records_establishment_fkx" ON "haccp_imported_records" USING btree ("establishment_id");--> statement-breakpoint
 CREATE INDEX "haccp_imported_records_batch_idx" ON "haccp_imported_records" USING btree ("batch_id");--> statement-breakpoint
 CREATE INDEX "haccp_imported_records_cancelled_by_fkx" ON "haccp_imported_records" USING btree ("cancelled_by");--> statement-breakpoint
 CREATE UNIQUE INDEX "haccp_imported_records_dedup_uq" ON "haccp_imported_records" USING btree ("establishment_id","dedup_key") WHERE "haccp_imported_records"."cancelled_at" IS NULL;--> statement-breakpoint

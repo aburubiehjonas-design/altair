@@ -728,6 +728,7 @@ export const haccpImportedRecords = pgTable(
   },
   (t) => [
     index("haccp_imported_records_est_idx").on(t.organizationId, t.establishmentId, t.kind, t.occurredAt),
+    index("haccp_imported_records_establishment_fkx").on(t.establishmentId),
     index("haccp_imported_records_batch_idx").on(t.batchId),
     index("haccp_imported_records_cancelled_by_fkx").on(t.cancelledBy),
     uniqueIndex("haccp_imported_records_dedup_uq")
