@@ -1,6 +1,6 @@
 {
-  "id": "e0898aae-322e-403f-bbd7-36f39d30e88f",
-  "prevId": "c0f9e6ca-4992-4c92-9b51-2180fdb381af",
+  "id": "aed6a76e-e11b-42cc-9225-bbee0f0238d0",
+  "prevId": "5cc5850e-7462-4d5b-b889-4d2371575cb6",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -999,7 +999,7 @@
             }
           ],
           "isUnique": true,
-          "where": "\"business_documents\".\"checklist_code\" IS NOT NULL AND \"business_documents\".\"archived_at\" IS NULL",
+          "where": "\"business_documents\".\"checklist_code\" IS NOT NULL AND \"business_documents\".\"checklist_code\" NOT LIKE 'serie_%' AND \"business_documents\".\"archived_at\" IS NULL",
           "concurrently": false,
           "method": "btree",
           "with": {}
@@ -2855,7 +2855,7 @@
         },
         "establishments_kind_ck": {
           "name": "establishments_kind_ck",
-          "value": "\"establishments\".\"kind\" IN ('restaurant', 'brasserie', 'cafe', 'bar', 'autre')"
+          "value": "\"establishments\".\"kind\" IN ('restaurant', 'brasserie', 'rapide', 'cafe', 'bar', 'autre')"
         }
       },
       "isRLSEnabled": false
@@ -4877,6 +4877,18 @@
           "primaryKey": false,
           "notNull": false
         },
+        "last_seen_at": {
+          "name": "last_seen_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "device_id": {
+          "name": "device_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -4891,6 +4903,21 @@
           "columns": [
             {
               "expression": "user_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "sessions_device_id_fk_idx": {
+          "name": "sessions_device_id_fk_idx",
+          "columns": [
+            {
+              "expression": "device_id",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
@@ -4940,6 +4967,19 @@
             "id"
           ],
           "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "sessions_device_id_known_devices_id_fk": {
+          "name": "sessions_device_id_known_devices_id_fk",
+          "tableFrom": "sessions",
+          "tableTo": "known_devices",
+          "columnsFrom": [
+            "device_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
           "onUpdate": "no action"
         }
       },
@@ -35890,6 +35930,13 @@
           "primaryKey": false,
           "notNull": false
         },
+        "pieces": {
+          "name": "pieces",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'[]'::jsonb"
+        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -35983,7 +36030,7 @@
       "checkConstraints": {
         "inspection_shares_scope_ck": {
           "name": "inspection_shares_scope_ck",
-          "value": "\"inspection_shares\".\"scope\" IN ('conformite', 'haccp', 'rh') AND (\"inspection_shares\".\"scope\" = 'conformite' OR (\"inspection_shares\".\"period_from\" IS NOT NULL AND \"inspection_shares\".\"period_to\" IS NOT NULL AND \"inspection_shares\".\"period_from\" <= \"inspection_shares\".\"period_to\"))"
+          "value": "\"inspection_shares\".\"scope\" IN ('conformite', 'haccp', 'rh', 'administratif') AND (\"inspection_shares\".\"scope\" = 'conformite' OR (\"inspection_shares\".\"period_from\" IS NOT NULL AND \"inspection_shares\".\"period_to\" IS NOT NULL AND \"inspection_shares\".\"period_from\" <= \"inspection_shares\".\"period_to\"))"
         }
       },
       "isRLSEnabled": false

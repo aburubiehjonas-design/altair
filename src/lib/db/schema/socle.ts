@@ -149,9 +149,15 @@ export const sessions = pgTable(
     userAgent: text("user_agent"),
     /** Session d'assistance (/plateforme) : l'administrateur ALTAIR connecté sur le compte de ce client (2 h au plus, bandeau « Quitter »). */
     impersonatorUserId: uuid("impersonator_user_id").references(() => users.id, { onDelete: "cascade" }),
+    /**
+     * Compte administrateur ALTAIR (page « Appareils connectés ») : dernière activité, écrite au plus toutes les 5 minutes,
+     * et appareil connu qui a ouvert la session. Null pour les autres comptes ou une session plus ancienne.
+     */
+    lastSeenAt: timestamp("last_seen_at", { withTimezone: true }),
+    deviceId: uuid("device_id").references((): AnyPgColumn => knownDevices.id, { onDelete: "set null" }),
     createdAt: createdAt(),
   },
-  (t) => [index("sessions_user_idx").on(t.userId)],
+  (t) => [index("sessions_user_idx").on(t.userId), index("sessions_device_id_fk_idx").on(t.deviceId)],
 );
 
 /**
@@ -812,10 +818,13 @@ export const businessDocuments = pgTable(
   },
   (t) => [
     index("business_documents_org_idx").on(t.organizationId, t.establishmentId, t.expiresOn),
-    /** Un seul document en cours par ligne de la liste et par établissement (les versions renouvelées sont archivées). */
+    /**
+     * Un seul document en cours par ligne de la liste et par établissement (les versions renouvelées sont archivées), sauf
+     * les lignes « serie_… » (v0.797) : plusieurs fichiers côte à côte (bilans de plusieurs années, bordereaux…).
+     */
     uniqueIndex("business_documents_checklist_uq")
       .on(t.organizationId, t.establishmentId, t.checklistCode)
-      .where(sql`${t.checklistCode} IS NOT NULL AND ${t.archivedAt} IS NULL`),
+      .where(sql`${t.checklistCode} IS NOT NULL AND ${t.checklistCode} NOT LIKE 'serie_%' AND ${t.archivedAt} IS NULL`),
     index("business_documents_sha_idx").on(t.organizationId, t.sha256),
     check("business_documents_size_ck", sql`${t.size} IS NULL OR ${t.size} <= 5242880`),
     check("business_documents_reminder_ck", sql`${t.reminderDays} BETWEEN 0 AND 365`),

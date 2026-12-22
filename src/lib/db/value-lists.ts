@@ -32,7 +32,7 @@ export const PURCHASE_UNIT_CODES = [
 /** Unités de rendement d'une fiche technique. */
 export const YIELD_UNIT_CODES = ["kg", "g", "L", "cl", "pièce"] as const;
 
-export const ESTABLISHMENT_KIND_CODES = ["restaurant", "brasserie", "cafe", "bar", "autre"] as const;
+export const ESTABLISHMENT_KIND_CODES = ["restaurant", "brasserie", "rapide", "cafe", "bar", "autre"] as const;
 export const EQUIPMENT_KIND_CODES = [
   "refrigerateur",
   "chambre_positive",

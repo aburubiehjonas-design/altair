@@ -18,6 +18,7 @@ Les tables sont décrites en détail dans [le dictionnaire des données](../donn
 - [Marketing & réputation](marketing.md)
 - [Intelligence artificielle](intelligence.md)
 - [Multisite & groupe](multisite.md)
+- [Administratif : documents, contrôles, affichage](administratif.md)
 - [Administration & Admin ALTAIR](administration.md)
 
 Notes plus anciennes, gardées pour l'historique : [achats-fournisseurs](achats-fournisseurs.md),

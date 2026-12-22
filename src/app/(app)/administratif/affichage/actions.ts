@@ -1,7 +1,7 @@
 "use server";
 import { revalidatePath } from "next/cache";
 import { requirePage } from "@/lib/auth/session";
-import { PermissionDeniedError } from "@/lib/auth/permissions";
+import { PermissionDeniedError, hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import { postingByCode } from "@/lib/compliance/postings";
 import { ComplianceError } from "@/lib/services/compliance/compliance";
 import { fillPostingFields, markPostingsPosted, savePosting } from "@/lib/services/compliance/compliance-postings";
@@ -10,9 +10,12 @@ import type { FormState } from "@/components/ui/action-form";
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "");
 
-/** RH › Affichage obligatoire (v0.394) : affiches destinées aux salariés, avec les droits RH. */
+/** Gérer la conformité : toutes les affiches ; gérer l'équipe : celles du personnel. Le service refuse le reste. */
+const scopeOf = (ctx: AccessContext) => ({ rh: !hasPermission(ctx, "compliance.manage") });
+
+/** Administratif › Affichage obligatoire : enregistre les champs d'une affiche. */
 export async function saveRhPostingAction(_p: FormState, f: FormData): Promise<FormState> {
-  const s = await requirePage("team.manage");
+  const s = await requirePage();
   const model = postingByCode(str(f, "code"));
   const values = Object.fromEntries((model?.fields ?? []).map((x) => [x.key, str(f, `v_${x.key}`)]));
   try {
@@ -20,40 +23,40 @@ export async function saveRhPostingAction(_p: FormState, f: FormData): Promise<F
       s.ctx,
       { establishmentId: str(f, "establishmentId"), code: str(f, "code"), values, location: str(f, "location") },
       undefined,
-      { rh: true },
+      scopeOf(s.ctx),
     );
   } catch (e) {
     if (e instanceof ComplianceError || e instanceof PermissionDeniedError)
       return { status: "error", message: e.message };
-    console.error("[rh affichages]", e);
+    console.error("[affichage]", e);
     return { status: "error", message: "Erreur technique : rien n'a été enregistré." };
   }
-  revalidatePath("/rh/affichages");
+  revalidatePath("/administratif", "layout");
   return { status: "success", message: "Enregistré." };
 }
 
 /** « À compléter » : tous les champs manquants des affiches en un seul envoi (v0.409). Champs nommés p__<affiche>__<champ>. */
 export async function fillRhPostingsAction(_p: FormState, f: FormData): Promise<FormState> {
-  const s = await requirePage("team.manage");
+  const s = await requirePage();
   const entries = [...f.entries()].flatMap(([k, v]) => {
     const m = /^p__(\w+)__(\w+)$/.exec(k);
     return m ? [{ code: m[1]!, key: m[2]!, value: String(v) }] : [];
   });
   try {
-    const n = await fillPostingFields(s.ctx, str(f, "establishmentId"), entries, undefined, { rh: true });
-    revalidatePath("/rh/affichages");
+    const n = await fillPostingFields(s.ctx, str(f, "establishmentId"), entries, undefined, scopeOf(s.ctx));
+    revalidatePath("/administratif", "layout");
     return { status: "success", message: n > 1 ? `${n} affiches mises à jour.` : "Affiche mise à jour." };
   } catch (e) {
     if (e instanceof ComplianceError || e instanceof PermissionDeniedError)
       return { status: "error", message: e.message };
-    console.error("[rh affichages]", e);
+    console.error("[affichage]", e);
     return { status: "error", message: "Erreur technique : rien n'a été enregistré." };
   }
 }
 
 /** REG-008 : « C'est au mur » pour une affiche (champ code) ou toutes les affiches prêtes. */
 export async function markRhPostedAction(_p: FormState, f: FormData): Promise<FormState> {
-  const s = await requirePage("team.manage");
+  const s = await requirePage();
   try {
     const n = await markPostingsPosted(
       s.ctx,
@@ -61,14 +64,14 @@ export async function markRhPostedAction(_p: FormState, f: FormData): Promise<Fo
       str(f, "code") || null,
       todayParis(),
       undefined,
-      { rh: true },
+      scopeOf(s.ctx),
     );
-    revalidatePath("/rh/affichages");
+    revalidatePath("/administratif", "layout");
     return { status: "success", message: n > 1 ? `${n} affiches notées au mur.` : "Notée au mur." };
   } catch (e) {
     if (e instanceof ComplianceError || e instanceof PermissionDeniedError)
       return { status: "error", message: e.message };
-    console.error("[rh affichages]", e);
+    console.error("[affichage]", e);
     return { status: "error", message: "Erreur technique : rien n'a été enregistré." };
   }
 }

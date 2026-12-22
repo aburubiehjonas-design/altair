@@ -64,6 +64,8 @@ const parisDateTime = (d: Date) =>
 export interface DeviceCheck {
   /** Jeton à (re)poser dans le cookie « appareil ». */
   token: string;
+  /** Appareil dans known_devices, relié à la session (page « Appareils connectés »). */
+  deviceId: string;
   /** Appareil vu pour la première fois sur ce compte. */
   isNew: boolean;
   /** Une alerte a été envoyée (cloche, et e-mail selon les préférences). */
@@ -90,7 +92,8 @@ export async function noteLoginDevice(
       .set({ lastSeenAt: now, lastIp: meta.ip, label })
       .where(and(eq(K.userId, userId), eq(K.tokenHash, hashToken(cookieToken))))
       .returning({ id: K.id });
-    if (known.length) return { token: cookieToken, isNew: false, alerted: false, mailOrganizationId: null };
+    if (known[0])
+      return { token: cookieToken, deviceId: known[0].id, isNew: false, alerted: false, mailOrganizationId: null };
   }
   const token = randomBytes(32).toString("base64url");
   return dbx.transaction(async (tx) => {
@@ -137,7 +140,7 @@ export async function noteLoginDevice(
       ip: meta.ip,
       after: { device: label },
     });
-    if (first || !m) return { token, isNew: true, alerted: false, mailOrganizationId: null };
+    if (first || !m) return { token, deviceId: row!.id, isNew: true, alerted: false, mailOrganizationId: null };
     const when = parisDateTime(now);
     const where = meta.ip ? ` depuis l'adresse IP ${meta.ip}` : "";
     const r = await dispatchNotification(tx, m.org, [userId], {
@@ -163,8 +166,22 @@ export async function noteLoginDevice(
         ].join("\n"),
       }),
     });
-    return { token, isNew: true, alerted: r.inApp + r.email + r.push > 0, mailOrganizationId: r.email ? m.org : null };
+    return {
+      token,
+      deviceId: row!.id,
+      isNew: true,
+      alerted: r.inApp + r.email + r.push > 0,
+      mailOrganizationId: r.email ? m.org : null,
+    };
   });
+}
+
+/** Relie la session qui vient de s'ouvrir à son appareil (page « Appareils connectés »). */
+export async function linkSessionDevice(sessionToken: string, deviceId: string, dbx: DB = defaultDb): Promise<void> {
+  await dbx
+    .update(schema.sessions)
+    .set({ deviceId })
+    .where(eq(schema.sessions.id, hashToken(sessionToken)));
 }
 
 /** Appareils connus du compte (Profil › Appareils), le plus récent en premier. */

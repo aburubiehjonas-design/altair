@@ -209,7 +209,12 @@ export function tabLabel(href: string, hrefs: readonly string[]): { label: strin
  */
 const NOT_MODULES = new Set(["espace", "pilotage", "reglages"]);
 const LAST_MODULE_KEY = "altair:dernier-module";
-const MODULE_SHORT: Record<string, string> = { rh: "Planning", clients: "Salle", marketing: "Marketing" };
+const MODULE_SHORT: Record<string, string> = {
+  rh: "Planning",
+  clients: "Salle",
+  marketing: "Marketing",
+  administratif: "Papiers",
+};
 export type ModuleBarTab = { href: string; label: string; iconName: string; code: string };
 /**
  * `last` (audit design D-14, v0.751) : module ouvert en dernier. Sur une page hors module (Réglages, Notifications, Accueil),

@@ -184,6 +184,8 @@ erDiagram
     text user_agent
     timestamptz created_at
     uuid impersonator_user_id FK
+    timestamptz last_seen_at
+    uuid device_id FK
   }
   tablet_devices {
     uuid id PK
@@ -238,6 +240,7 @@ erDiagram
   employees ||--o{ tablet_devices : "organization_id, operator_employee_id"
   establishments ||--o{ privacy_requests : "establishment_id"
   establishments ||--o{ tablet_devices : "establishment_id"
+  known_devices ||--o{ sessions : "device_id"
   organizations ||--o{ account_invites : "organization_id"
   organizations ||--o{ audit_chain_checks : "organization_id"
   organizations ||--o{ audit_log : "organization_id"

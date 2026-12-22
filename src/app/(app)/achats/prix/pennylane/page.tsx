@@ -113,7 +113,7 @@ export default async function PennylanePricesPage({
           title="Aucune facture fournisseur lue"
           action={
             s.tablet ? undefined : (
-              <Link href="/connect" className={buttonClass("secondary", "sm")}>
+              <Link href="/administration/connexions" className={buttonClass("secondary", "sm")}>
                 Connexions
               </Link>
             )

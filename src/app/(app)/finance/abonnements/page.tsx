@@ -107,8 +107,8 @@ export default async function SubscriptionsPage({
         <EmptyState title="Aucun abonnement repéré">
           Il faut au moins 3 paiements réguliers d&apos;un même fournisseur (2 pour un abonnement annuel), d&apos;un
           montant stable. Reliez Pennylane dans{" "}
-          <Link href="/banque/pennylane" className="text-accent hover:underline">
-            Comptabilité
+          <Link href="/administration/connexions" className="text-accent underline underline-offset-2">
+            Connexions
           </Link>{" "}
           pour que les factures arrivent seules.
         </EmptyState>

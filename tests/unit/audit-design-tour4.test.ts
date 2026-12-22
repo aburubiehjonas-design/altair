@@ -6,7 +6,7 @@ const FOLDS: [string, string][] = [
   ["src/components/finance/payroll-settings.tsx", "Voir et saisir les primes"],
   ["src/components/finance/payroll-settings.tsx", "Changer les paramètres de paie"],
   ["src/app/(app)/finance/mon-argent/page.tsx", "Voir le détail ligne par ligne"],
-  ["src/app/(app)/rh/affichages/page.tsx", "Remplir les informations à compléter"],
+  ["src/app/(app)/administratif/affichage/page.tsx", "Remplir les informations à compléter"],
   ["src/app/(app)/ventes/analyse/page.tsx", "Voir par service, serveur, table et canal"],
 ];
 

@@ -56,6 +56,7 @@
   --mod-achats: #a24a07;     --mod-achats-soft: #fbe8d4;
   --mod-clients: #a8204f;    --mod-clients-soft: #fae1ea;
   --mod-marketing: #7f5a00;  --mod-marketing-soft: #f6ebc8;
+  --mod-administratif: #1f5a78; --mod-administratif-soft: #deedf3;
   --mod-reglages: #42506a;   --mod-reglages-soft: #e7ebf1;
   --chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23566079' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
   color-scheme: light;
@@ -158,6 +159,7 @@
   --color-wait-line-3: #f0d39a;
   --color-wait-gold: #f0d58a;
   --color-wait-sun: #ffe9a8;
+  --color-navy: #0c2046;
   --color-navy-2: #0c2d5e;
   --color-navy-3: #3e6aa8;
   --color-navy-soft: #c9d8ee;

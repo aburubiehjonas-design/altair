@@ -168,7 +168,7 @@ export default async function StatementsPage({
                 <li key={b.category ?? "none"} className="flex items-center justify-between gap-2 py-2">
                   <Link
                     href={`/banque/operations?e=${est.id}&c=${b.category ?? "a_classer"}&from=${month}-01&to=${today}`}
-                    className={`hover:text-accent ${b.category ? "" : "text-warning"}`}
+                    className={`py-1 hover:text-accent ${b.category ? "" : "text-warning"}`}
                   >
                     {bankCategoryLabel(b.category)} <span className="text-xs text-muted">({b.n})</span>
                   </Link>
@@ -203,7 +203,7 @@ export default async function StatementsPage({
                   <span className={`w-24 shrink-0 text-xs ${i.overdue ? "font-semibold text-warning" : "text-muted"}`}>
                     {i.overdue ? "En retard" : day(i.date)}
                   </span>
-                  <Link href={`/achats/factures/${i.id}`} className="min-w-0 flex-1 truncate hover:text-accent">
+                  <Link href={`/achats/factures/${i.id}`} className="min-w-0 flex-1 truncate py-1 hover:text-accent">
                     {i.label}
                   </Link>
                   <span className="num font-medium">{eur(i.amount)}</span>

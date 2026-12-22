@@ -15,6 +15,8 @@ import { pathToFileURL } from "node:url";
 
 /** Domaine de chaque service. Un nouveau service va directement dans son dossier (un test l'impose). */
 export const DOMAINES = {
+  administratif:
+    "administratif-activity administratif-board administratif-documents administratif-dossier administratif-share",
   core: "assistance-guard audit audit-chain scope access auth notification-center mail file-downloads sync-journal search alerts alerts-common alerts-operations alerts-supply feedback",
   account:
     "account account-closure accounts-setup company-autofill company-deletion connect establishment-comparison establishment-deletion establishment-groups export-archive-gate getting-started google-account login-devices members module-packs onboarding organization-export password-reset security-alerts session-organization setup setup-autofill setup-guide signup structure structure-deletion-rights tablets",
@@ -34,7 +36,7 @@ export const DOMAINES = {
   steering:
     "ai-budget automation-drafts automation-triggers automations context-data dashboard dashboard-layout home-setup home-todo public-data reporting service-briefing tasks weather",
   platform:
-    "client-measures data-room promotion db-cube db-explorer db-guard db-speed platform platform-admin platform-catalog platform-catalog-common platform-catalog-suppliers platform-family-icons platform-price-list platform-settings security-overview supervision",
+    "admin-devices client-measures data-room promotion db-cube db-explorer db-guard db-speed platform platform-admin platform-catalog platform-catalog-common platform-catalog-suppliers platform-family-icons platform-price-list platform-settings security-overview supervision",
 };
 
 const ROOT = process.cwd();
