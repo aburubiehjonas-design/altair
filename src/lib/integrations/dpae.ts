@@ -13,10 +13,20 @@
  *    jeton dans le corps de la réponse, en-tête « Authorization: DSNLogin jeton=… », 401 = s'authentifier de nouveau,
  *    réponse du dépôt 200 (AEE) ou 422 (avis de rejet), liste des retours <retours><flux><id>…<retour><nature>…<url>.
  *
- * Identifiants : uniquement dans .env.local du serveur (DPAE_URSSAF_SIRET, DPAE_URSSAF_NOM, DPAE_URSSAF_PRENOM,
- * DPAE_URSSAF_MOTDEPASSE), jamais dans le dépôt ni dans la base, jamais demandés en conversation.
+ * Deux façons de s'authentifier :
+ *  - la société avec son propre abonné urssaf.fr (service 25, jeton « DSNLogin jeton=… ») ;
+ *  - ALTAIR comme CONCENTRATEUR (abonné créé par l'URSSAF le 22/12/2026, service 98) pour les restaurants qui l'ont autorisé :
+ *    le SIRET du concentrateur sert à obtenir le jeton, puis chaque appel porte « DSNLogin concentrateur={jeton},
+ *    declarant={base 64 de siret;nom;prenom} », sur le port 8443 pour le dépôt, la consultation et le téléchargement
+ *    (réponse de l'assistance DPAE API du 21/12/2026 pour le port ; forme de l'en-tête lue le 22/12/2026 dans un échange de
+ *    développeurs, https://openclassrooms.com/forum/sujet/api-dpae-urssaf-1, à confirmer au premier essai : K-413).
+ * Le corps du dépôt part compressé (gzip réel, « Content-Encoding: gzip »), règle des API sœurs de net-entreprises.
+ *
+ * Identifiants du concentrateur : uniquement dans l'environnement du serveur (DPAE_URSSAF_SIRET, DPAE_URSSAF_NOM,
+ * DPAE_URSSAF_PRENOM, DPAE_URSSAF_MOTDEPASSE), jamais dans le dépôt ni dans la base, jamais demandés en conversation.
  * Aucun appel n'a encore été fait : la forme exacte de l'AEE DPAE (balise de l'identifiant du flux) sera confirmée au premier test.
  */
+import { gzipSync } from "node:zlib";
 
 export const DPAE_API = {
   authUrl: "https://mon.urssaf.fr/authentifier_dpae",
@@ -24,6 +34,9 @@ export const DPAE_API = {
   consultationUrl: "https://consultation.dpae-edi.urssaf.fr",
   downloadUrl: "https://telechargement.dpae-edi.urssaf.fr",
   service: "25",
+  /** Concentrateur : autre service, et port 8443 partout sauf l'authentification. */
+  concentrateurService: "98",
+  concentrateurPort: "8443",
   guide: "https://www.dpae-edi.urssaf.fr/5492-DPAE-Guide-ImplementationAPI-Oct2021.pdf",
   faq: "https://www.dpae-edi.urssaf.fr/5493-API-DPAE-FAQ.pdf",
   checkedOn: "2026-12-10",
@@ -39,9 +52,23 @@ export interface DpaeCredentials {
   nom: string;
   prenom: string;
   motdepasse: string;
+  /** Présent = envoi par le concentrateur ALTAIR au nom de cet employeur (qui l'a autorisé). */
+  declarant?: DpaeDeclarant;
 }
 
-/** Identifiants de l'abonné urssaf.fr lus dans l'environnement du serveur, ou null s'ils sont incomplets. */
+export interface DpaeDeclarant {
+  siret: string;
+  nom: string;
+  prenom: string;
+}
+
+/** Session ouverte : l'en-tête d'autorisation complet, et si les appels suivants passent par le port concentrateur. */
+export interface DpaeSession {
+  authorization: string;
+  concentrateur: boolean;
+}
+
+/** Identifiants de l'abonné concentrateur d'ALTAIR lus dans l'environnement du serveur, ou null s'ils sont incomplets. */
 export function dpaeCredentials(env: Record<string, string | undefined> = process.env): DpaeCredentials | null {
   // Valeur en clair (.env.local) ou en base64 (_B64, posée par le déploiement depuis les secrets GitHub).
   const read = (k: string) => {
@@ -65,8 +92,7 @@ export function dpaeTransportStatus(env: Record<string, string | undefined> = pr
   if (!dpaeCredentials(env))
     return {
       mode: "preparation",
-      reason:
-        "Envoi par l'API de l'URSSAF pas encore relié sur le serveur (identifiants de l'abonné urssaf.fr à poser).",
+      reason: "Envoi par l'API de l'URSSAF pas encore relié sur le serveur (identifiants du concentrateur à poser).",
     };
   // RHP-21 (v0.597) : essai par défaut dans le code aussi ; seul DPAE_URSSAF_TEST=non (posé par deploy.sh quand le secret
   // DPAE_URSSAF_MODE vaut « reel ») envoie pour de vrai.
@@ -94,13 +120,13 @@ const UA = "Client-DPAE (ALTAIR)";
 
 const xmlEsc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 
-/** Corps de la requête d'authentification (format API DSN, service 25). */
+/** Corps de la requête d'authentification (format API DSN) : service 98 pour le concentrateur, 25 pour une société. */
 export function authBody(c: DpaeCredentials): string {
-  return `<identifiants><siret>${xmlEsc(c.siret)}</siret><nom>${xmlEsc(c.nom)}</nom><prenom>${xmlEsc(c.prenom)}</prenom><motdepasse>${xmlEsc(c.motdepasse)}</motdepasse><service>${DPAE_API.service}</service></identifiants>`;
+  return `<identifiants><siret>${xmlEsc(c.siret)}</siret><nom>${xmlEsc(c.nom)}</nom><prenom>${xmlEsc(c.prenom)}</prenom><motdepasse>${xmlEsc(c.motdepasse)}</motdepasse><service>${c.declarant ? DPAE_API.concentrateurService : DPAE_API.service}</service></identifiants>`;
 }
 
-/** Jeton de session : le corps de la réponse, en base 64. */
-export async function authenticate(c: DpaeCredentials, fetchFn: Fetch = fetch): Promise<string> {
+/** Ouvre une session : le jeton est le corps de la réponse, en base 64. Ne déclare rien. */
+export async function authenticate(c: DpaeCredentials, fetchFn: Fetch = fetch): Promise<DpaeSession> {
   const r = await fetchFn(DPAE_API.authUrl, {
     method: "POST",
     headers: { "Content-Type": "application/xml", "User-Agent": UA },
@@ -114,10 +140,18 @@ export async function authenticate(c: DpaeCredentials, fetchFn: Fetch = fetch): 
   if (!r.ok) throw new DpaeApiError(`Authentification URSSAF impossible (code ${r.status}).`, r.status);
   const token = (await r.text()).trim();
   if (!token) throw new DpaeApiError("Réponse d'authentification vide.");
-  return token;
+  if (!c.declarant) return { authorization: `DSNLogin jeton=${token}`, concentrateur: false };
+  const d = c.declarant;
+  const id = Buffer.from(`${d.siret};${d.nom};${d.prenom}`, "utf8").toString("base64");
+  return { authorization: `DSNLogin concentrateur=${token},declarant=${id}`, concentrateur: true };
 }
 
-const authHeader = (token: string) => `DSNLogin jeton=${token}`;
+/** Même adresse, sur le port 8443 pour une session de concentrateur. */
+export function dpaeUrl(url: string, s: DpaeSession): string {
+  return s.concentrateur
+    ? url.replace(/^(https:\/\/[^/:]+)(?::\d+)?(?=\/|$)/, `$1:${DPAE_API.concentrateurPort}`)
+    : url;
+}
 
 /** Identifiant du flux dans un AEE ou un avis de rejet (balise idflux ou id de flux ; forme à confirmer au premier test). */
 export function extractFluxId(xml: string): string | null {
@@ -136,11 +170,20 @@ export interface DpaeDepositResult {
 }
 
 /** Dépôt d'un fichier DPAE. 200 = accusé d'enregistrement électronique (AEE), 422 = avis de rejet. */
-export async function deposit(token: string, file: Uint8Array, fetchFn: Fetch = fetch): Promise<DpaeDepositResult> {
-  const r = await fetchFn(DPAE_API.depositUrl, {
+export async function deposit(
+  session: DpaeSession,
+  file: Uint8Array,
+  fetchFn: Fetch = fetch,
+): Promise<DpaeDepositResult> {
+  const r = await fetchFn(dpaeUrl(DPAE_API.depositUrl, session), {
     method: "POST",
-    headers: { Authorization: authHeader(token), "Content-Type": "text/plain", "User-Agent": UA },
-    body: file as unknown as BodyInit,
+    headers: {
+      Authorization: session.authorization,
+      "Content-Type": "text/plain",
+      "Content-Encoding": "gzip",
+      "User-Agent": UA,
+    },
+    body: new Uint8Array(gzipSync(file)) as unknown as BodyInit,
   });
   const body = await r.text();
   if (r.status === 401) throw new DpaeApiError("Session URSSAF expirée.", 401);
@@ -172,10 +215,10 @@ export function parseReturns(xml: string): DpaeReturn[] {
     }));
 }
 
-export async function listReturns(token: string, fluxId: string, fetchFn: Fetch = fetch): Promise<DpaeReturn[]> {
+export async function listReturns(session: DpaeSession, fluxId: string, fetchFn: Fetch = fetch): Promise<DpaeReturn[]> {
   if (!/^[0-9A-Za-z._-]{1,50}$/.test(fluxId)) throw new DpaeApiError("Identifiant de flux invalide.");
-  const r = await fetchFn(`${DPAE_API.consultationUrl}/lister-retours-flux/1.0/${fluxId}`, {
-    headers: { Authorization: authHeader(token), "User-Agent": UA },
+  const r = await fetchFn(dpaeUrl(`${DPAE_API.consultationUrl}/lister-retours-flux/1.0/${fluxId}`, session), {
+    headers: { Authorization: session.authorization, "User-Agent": UA },
   });
   if (r.status === 401) throw new DpaeApiError("Session URSSAF expirée.", 401);
   if (!r.ok) throw new DpaeApiError(`Consultation des retours impossible (code ${r.status}).`, r.status);
@@ -183,10 +226,15 @@ export async function listReturns(token: string, fluxId: string, fetchFn: Fetch 
 }
 
 /** Téléchargement d'un retour : seulement sur le domaine de téléchargement de l'URSSAF. */
-export async function downloadReturn(token: string, url: string, fetchFn: Fetch = fetch): Promise<Uint8Array> {
-  if (!url.startsWith(`${DPAE_API.downloadUrl}/`))
+export async function downloadReturn(session: DpaeSession, url: string, fetchFn: Fetch = fetch): Promise<Uint8Array> {
+  if (
+    !url.startsWith(`${DPAE_API.downloadUrl}/`) &&
+    !url.startsWith(`${DPAE_API.downloadUrl}:${DPAE_API.concentrateurPort}/`)
+  )
     throw new DpaeApiError("Adresse de retour inattendue : téléchargement refusé.");
-  const r = await fetchFn(url, { headers: { Authorization: authHeader(token), "User-Agent": UA } });
+  const r = await fetchFn(dpaeUrl(url, session), {
+    headers: { Authorization: session.authorization, "User-Agent": UA },
+  });
   if (!r.ok) throw new DpaeApiError(`Téléchargement du retour impossible (code ${r.status}).`, r.status);
   return new Uint8Array(await r.arrayBuffer());
 }

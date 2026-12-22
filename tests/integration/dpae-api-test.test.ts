@@ -1,3 +1,4 @@
+import { gunzipSync } from "node:zlib";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { and, eq } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
@@ -6,6 +7,7 @@ import { createEmployee } from "@/lib/services/team/team";
 import { updateEmployer } from "@/lib/services/team/hr-documents";
 import { DpaeError, dpaeOverview, runDpaeReceipts, sendDpae } from "@/lib/services/team/dpae";
 import { listEmployeeFiles } from "@/lib/services/team/employee-space";
+import { acceptDpaeMandate, getDpaeMandate, revokeDpaeMandate, testDpaeLink } from "@/lib/services/team/dpae-login";
 import { DPAE_API } from "@/lib/integrations/dpae";
 import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
 import { makeTenant, resetTestDatabase } from "./helpers";
@@ -24,15 +26,18 @@ const CREDS = {
 };
 const sent: { url: string; body: string }[] = [];
 let arReady = false;
-const AR_URL = `${DPAE_API.downloadUrl}/telecharger-retour/1.0/FLUX1/2`;
+// Concentrateur : port 8443 partout sauf l'authentification.
+const port = (u: string) => u.replace(".urssaf.fr", ".urssaf.fr:8443");
+const DEPOT = port(DPAE_API.depositUrl);
+const AR_URL = `${port(DPAE_API.downloadUrl)}/telecharger-retour/1.0/FLUX1/2`;
 const fakeUrssaf = (async (url: string, init?: RequestInit) => {
   sent.push({
     url,
-    body: init?.body instanceof Uint8Array ? new TextDecoder("latin1").decode(init.body) : String(init?.body ?? ""),
+    body: init?.body instanceof Uint8Array ? gunzipSync(init.body).toString("latin1") : String(init?.body ?? ""),
   });
   if (url === DPAE_API.authUrl) return new Response("JETON-FICTIF", { status: 200 });
-  if (url === DPAE_API.depositUrl) return new Response("<aee><idflux>FLUX1</idflux></aee>", { status: 200 });
-  if (url === `${DPAE_API.consultationUrl}/lister-retours-flux/1.0/FLUX1`)
+  if (url === DEPOT) return new Response("<aee><idflux>FLUX1</idflux></aee>", { status: 200 });
+  if (url === `${port(DPAE_API.consultationUrl)}/lister-retours-flux/1.0/FLUX1`)
     return new Response(
       `<retours><flux><id>FLUX1</id><retour><nature>10</nature><statut>OK</statut><id>1</id></retour>${arReady ? `<retour><nature>41</nature><statut>OK</statut><id>2</id><url>${AR_URL}</url></retour>` : ""}</flux></retours>`,
     );
@@ -103,6 +108,35 @@ describe("« Envoyer la DPAE » par l'API URSSAF (simulée)", () => {
     expect(sent).toHaveLength(0);
   });
 
+  it("compte ALTAIR sur le serveur : rien ne part sans l'autorisation du restaurant ; test de connexion sans dépôt", async () => {
+    await expect(
+      acceptDpaeMandate(A.ctx, est, { nom: "Resto", prenom: "Zoé", mode: "reel", accepted: true }),
+    ).rejects.toThrow(/pas encore ouvert/);
+    Object.assign(process.env, CREDS);
+    const o = await dpaeOverview(A.ctx, contractId);
+    expect(o.transport.mode).toBe("preparation");
+    expect(o.transport.reason).toMatch(/autorisez ALTAIR/);
+    await expect(sendDpae(A.ctx, contractId, { hireTime: "09:30" }, db, fakeUrssaf)).rejects.toThrow(/autorisez/);
+    await expect(testDpaeLink(A.ctx, est, db, fakeUrssaf)).rejects.toThrow(/autorisez/);
+    expect(sent).toHaveLength(0);
+    const M = { nom: "Resto", prenom: "Zoé", mode: "reel", accepted: true };
+    await expect(acceptDpaeMandate(A.ctx, est, { ...M, accepted: false })).rejects.toThrow(/Cochez/);
+    await expect(acceptDpaeMandate(as("chef"), est, M)).rejects.toThrow(PermissionDeniedError);
+    await expect(acceptDpaeMandate(B.ctx, est, M)).rejects.toThrow();
+    expect(await acceptDpaeMandate(A.ctx, est, M)).toMatchObject({
+      active: true,
+      siret: "12345678900007",
+      mode: "reel",
+      serverTest: true,
+    });
+    expect(await testDpaeLink(A.ctx, est, db, fakeUrssaf)).toEqual({ via: "concentrateur" });
+    expect(sent.map((s) => s.url)).toEqual([DPAE_API.authUrl]);
+    const refused = (async () => new Response("", { status: 401 })) as unknown as typeof fetch;
+    await expect(testDpaeLink(A.ctx, est, db, refused)).rejects.toThrow(/Identifiants URSSAF refusés/);
+    await expect(testDpaeLink(B.ctx, est, db, fakeUrssaf)).rejects.toThrow();
+    sent.length = 0;
+  });
+
   it("codes URSSAF et santé au travail manquants : listés, envoi refusé avant tout appel", async () => {
     Object.assign(process.env, CREDS);
     // RHP-21 (v0.597) : sans réglage, essai ; le déploiement pose DPAE_URSSAF_TEST=non pour l'envoi réel.
@@ -134,7 +168,7 @@ describe("« Envoyer la DPAE » par l'API URSSAF (simulée)", () => {
     arReady = true;
     const r = await sendDpae(A.ctx, contractId, { hireTime: "09:30" }, db, fakeUrssaf);
     expect(r).toMatchObject({ accepted: true, test: true });
-    expect(sent.find((s) => s.url === DPAE_API.depositUrl)!.body).toContain(
+    expect(sent.find((s) => s.url === DEPOT)!.body).toContain(
       "<FR_DUE_Upload.Test.Indicator>1</FR_DUE_Upload.Test.Indicator>",
     );
     const [c] = await db.select().from(schema.employeeContracts).where(eq(schema.employeeContracts.id, contractId));
@@ -151,7 +185,7 @@ describe("« Envoyer la DPAE » par l'API URSSAF (simulée)", () => {
     await expect(sendDpae(B.ctx, contractId, {}, db, fakeUrssaf)).rejects.toThrow();
     // RH-12 : double clic = un seul envoi (l'autre est refusé), même si les deux partent en même temps.
     const slow = (async (url: string, init?: RequestInit) => {
-      if (url === DPAE_API.depositUrl) await new Promise((ok) => setTimeout(ok, 300));
+      if (url === DEPOT) await new Promise((ok) => setTimeout(ok, 300));
       return fakeUrssaf(url, init);
     }) as unknown as typeof fetch;
     const both = await Promise.allSettled([
@@ -162,14 +196,14 @@ describe("« Envoyer la DPAE » par l'API URSSAF (simulée)", () => {
     expect(String((both.find((x) => x.status === "rejected") as PromiseRejectedResult).reason)).toMatch(
       /en cours d'envoi|déjà partie/,
     );
-    expect(sent.filter((x) => x.url === DPAE_API.depositUrl)).toHaveLength(1);
+    expect(sent.filter((x) => x.url === DEPOT)).toHaveLength(1);
     const r = (
       both.find((x) => x.status === "fulfilled") as PromiseFulfilledResult<Awaited<ReturnType<typeof sendDpae>>>
     ).value;
     expect(r).toEqual({ accepted: true, test: false, fluxId: "FLUX1", registered: false });
-    const file = sent.find((s) => s.url === DPAE_API.depositUrl)!.body;
+    const file = sent.find((s) => s.url === DEPOT)!.body;
     expect(file).toContain("<FR_DUE_Upload.Test.Indicator>120</FR_DUE_Upload.Test.Indicator>");
-    expect(sent.find((s) => s.url === DPAE_API.authUrl)!.body).toContain("<service>25</service>");
+    expect(sent.find((s) => s.url === DPAE_API.authUrl)!.body).toContain("<service>98</service>");
     expect((await dpaeOverview(A.ctx, contractId)).lastSend).toMatchObject({
       result: "en_attente",
       test: false,
@@ -179,6 +213,10 @@ describe("« Envoyer la DPAE » par l'API URSSAF (simulée)", () => {
     const files1 = await listEmployeeFiles(A.ctx, emp);
     expect(files1.some((f) => f.category === "dpae_preparee" && /envoyée à l'URSSAF/.test(f.title))).toBe(true);
 
+    // Autorisation retirée après l'envoi : plus d'envoi possible, mais l'accusé de la DPAE déjà partie est quand même rangé.
+    await revokeDpaeMandate(A.ctx, est);
+    expect((await getDpaeMandate(A.ctx, est)).active).toBe(false);
+    expect((await dpaeOverview(A.ctx, contractId)).transport.mode).toBe("preparation");
     arReady = true;
     expect(await runDpaeReceipts(new Date("2026-12-11T10:05:00Z"), db, fakeUrssaf)).toEqual({ checked: 0, filed: 0 }); // hors créneau de 10 minutes
     expect(await runDpaeReceipts(new Date(Date.UTC(2026, 11, 11, 10, 10)), db, fakeUrssaf)).toEqual({

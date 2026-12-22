@@ -588,11 +588,11 @@ export const CONNECTORS: readonly ConnectorDef[] = [
       "API DPAE de l'URSSAF calquée sur l'API DSN : jeton sur https://mon.urssaf.fr/authentifier_dpae (service 25), dépôt https://depot.dpae-edi.urssaf.fr/deposer-dsn/1.0/ (XML format 120 ou texte), retours sur consultation.dpae-edi.urssaf.fr et telechargement.dpae-edi.urssaf.fr (AEE, conformité, BIS, AR de la DPAE).",
     verification: "documented_unverified",
     verificationNote:
-      "Documentation lue le 10/12/2026 (3 PDF dpae-edi.urssaf.fr, guide API DSN v6.9, schéma XML due.urssaf.fr) après la réponse de l'assistance DPAE API au porteur. Pas d'inscription à l'API pour une entreprise : identifiants de l'abonné urssaf.fr. Pas d'environnement de test séparé : DPAE de test sur la production (indicateur 1). Concentrateur : inscription par e-mail à api-dpae@acoss.fr. v0.338 : bouton unique « Envoyer la DPAE » (clic confirmé), accusé de réception rangé seul dans le dossier ; aucun appel réel au 11/12/2026.",
+      "Documentation lue le 10/12/2026 (3 PDF dpae-edi.urssaf.fr, guide API DSN v6.9, schéma XML due.urssaf.fr) après la réponse de l'assistance DPAE API au porteur. Pas d'inscription à l'API pour une entreprise : identifiants de l'abonné urssaf.fr. Pas d'environnement de test séparé : DPAE de test sur la production (indicateur 1). Concentrateur : inscription par e-mail à api-dpae@acoss.fr. v0.338 : bouton unique « Envoyer la DPAE » (clic confirmé), accusé de réception rangé seul dans le dossier ; aucun appel réel au 11/12/2026. v0.791 : ALTAIR inscrit comme concentrateur par l'URSSAF (22/12/2026, service 98, port 8443 sauf l'authentification) ; autorisation par établissement, sans mot de passe client ; en-tête « DSNLogin concentrateur=…,declarant=… » à confirmer au premier essai (K-776).",
     source:
       "https://www.dpae-edi.urssaf.fr/ (5491 principes, 5492 guide, 5493 FAQ, lus le 10/12/2026) ; https://www.net-entreprises.fr/declaration/api-dsn/ (guide v6.9) ; https://www.due.urssaf.fr/declarant/upload.jsf (format XML)",
-    checkedOn: "2026-12-10",
-    auth: "Identifiants de l'abonné urssaf.fr (SIRET, nom, prénom, mot de passe) → jeton « DSNLogin jeton=… »",
+    checkedOn: "2026-12-22",
+    auth: "Identifiants de l'abonné urssaf.fr (SIRET, nom, prénom, mot de passe) → jeton « DSNLogin jeton=… » ; ou compte concentrateur d'ALTAIR autorisé par l'établissement",
     dataScope:
       "Envoi : DPAE (employeur, salarié, date et heure d'embauche, contrat). Retour : accusé d'enregistrement, certificat de conformité ou bilan d'anomalies, BIS, accusé de réception de la DPAE.",
     fallback: "DPAE préparée par ALTAIR, déposée sur net-entreprises.fr ou urssaf.fr, accusé rangé dans le dossier",

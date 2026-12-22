@@ -32,7 +32,7 @@ import {
 import { buildDpaeXml, dpaeXmlCheck, latin1Bytes, type DpaeXmlInput } from "@/lib/team/dpae-xml";
 import { dpaeContractNature, trialDays, bornInFrance } from "@/lib/team/dpae";
 import { loadEmployer } from "@/lib/services/team/hr-documents";
-import { dpaeLinkFor } from "@/lib/services/team/dpae-login";
+import { dpaeLinkFor, type DpaeVia } from "@/lib/services/team/dpae-login";
 import { recordDpae } from "@/lib/services/team/team";
 import { uploadEmployeeFileDetailed } from "@/lib/services/team/employee-space";
 import { writeAudit } from "@/lib/services/core/audit";
@@ -116,6 +116,8 @@ export interface DpaeOverview {
     test: boolean;
     result: "en_attente" | "enregistree" | "rejetee";
     detail: string | null;
+    /** Compte URSSAF utilisé : celui de la société, ou le concentrateur ALTAIR (son accusé se lit avec le même). */
+    via: DpaeVia;
   } | null;
 }
 
@@ -174,7 +176,7 @@ async function lastSendOf(dbx: DB, organizationId: string, contractId: string): 
     .limit(10);
   const send = rows.find((r) => r.action === "dpae.send");
   if (!send) return null;
-  const sa = (send.after ?? {}) as { fluxId?: string | null; accepted?: boolean; test?: boolean };
+  const sa = (send.after ?? {}) as { fluxId?: string | null; accepted?: boolean; test?: boolean; via?: DpaeVia };
   const ar = rows.find(
     (r) => r.action === "dpae.ar" && r.at >= send.at && (r.after as { fluxId?: string })?.fluxId === sa.fluxId,
   );
@@ -186,6 +188,7 @@ async function lastSendOf(dbx: DB, organizationId: string, contractId: string): 
     test: !!sa.test,
     result: !sa.accepted ? "rejetee" : aa ? (aa.registered ? "enregistree" : "rejetee") : "en_attente",
     detail: aa?.detail ?? null,
+    via: sa.via === "concentrateur" ? "concentrateur" : "societe",
   };
 }
 
@@ -367,7 +370,7 @@ export async function sendDpae(
   let c = loaded.c;
   if (DPAE_NOT_APPLICABLE[c.kind]) throw new DpaeError(DPAE_NOT_APPLICABLE[c.kind]);
   if (c.dpaeStatus === "enregistree") throw new DpaeError("La DPAE de ce contrat est déjà enregistrée.");
-  const { transport, creds } = await dpaeLinkFor(ctx.organizationId, e.establishmentId, dbx);
+  const { transport, creds, source } = await dpaeLinkFor(ctx.organizationId, e.establishmentId, dbx);
   if (transport.mode !== "api" || !creds) throw new DpaeError(transport.reason);
   const hireTime = input.hireTime?.trim() || null;
   if (hireTime && hireTime !== c.hireTime) {
@@ -394,6 +397,11 @@ export async function sendDpae(
     })) as [typeof c];
   }
   const { employer, establishment } = await loadEmployer(ctx, e.establishmentId, dbx);
+  // L'autorisation donnée à ALTAIR vaut pour un SIRET précis : s'il a changé depuis, la société doit la redonner.
+  if (creds.declarant && creds.declarant.siret !== establishment.siret?.replace(/\s/g, ""))
+    throw new DpaeError(
+      "Le SIRET de l'établissement a changé depuis votre autorisation : autorisez à nouveau ALTAIR dans les mentions employeur.",
+    );
   let nir: string | null = null;
   if (e.socialSecurityEnc) {
     try {
@@ -429,7 +437,7 @@ export async function sendDpae(
       action: "dpae.send",
       entityType: "employee_contract",
       entityId: c.id,
-      after: { test: transport.test, fluxId: r.fluxId, accepted: r.accepted, httpStatus: r.status },
+      after: { test: transport.test, via: source, fluxId: r.fluxId, accepted: r.accepted, httpStatus: r.status },
     });
     return r;
   });
@@ -490,7 +498,7 @@ export async function collectDpaeReceipt(
   const { c, e } = await loadContract(ctx, contractId, dbx);
   const last = await lastSendOf(dbx, ctx.organizationId, c.id);
   if (!last?.fluxId || !last.accepted || last.result !== "en_attente") return null;
-  const { creds } = await dpaeLinkFor(ctx.organizationId, e.establishmentId, dbx);
+  const { creds } = await dpaeLinkFor(ctx.organizationId, e.establishmentId, dbx, process.env, last.via);
   if (!creds) return null;
   let returns, token;
   try {

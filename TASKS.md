@@ -2,6 +2,8 @@
 
 ## V2 · Préparation du restaurant pilote
 
+- [x] DPAE par le compte concentrateur d'ALTAIR (v0.791) : autorisation par établissement, sans mot de passe client, bouton « Tester la connexion ».
+- [ ] DPAE concentrateur : poser les 4 secrets DPAE_URSSAF_*, tester la connexion, une DPAE d'essai, puis le mode réel (Jonas, K-776).
 - [x] Pages communes 100/100, tour 6 (v0.787) : notifications identiques regroupées sur la journée.
 - [x] Pages communes 100/100, tour 5 (v0.786) : recherche (description, astuce clavier, lien Aide), FAQ de l'Aide avec flèche.
 - [x] Audit HACCP + pages communes 100/100, tour 4 (v0.785) : nuisibles (2 487 → 1 964 px), équipements (2 045 → 1 271 px), personnel, sondes repliés au téléphone.

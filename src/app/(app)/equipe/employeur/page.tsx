@@ -7,7 +7,7 @@ import { ContractTramesCard } from "@/components/team/contract-trames-card";
 import { employerSignatureInfo, getEmployer } from "@/lib/services/team/hr-documents";
 import { EmployerSignatory } from "@/components/team/employer-signatory";
 import { DpaeLoginCard } from "@/components/team/dpae-login-card";
-import { getDpaeLogin } from "@/lib/services/team/dpae-login";
+import { getDpaeLogin, getDpaeMandate } from "@/lib/services/team/dpae-login";
 import { Card, CardTitle, PageHeader, Select, buttonClass } from "@/components/ui/primitives";
 import { loadScope } from "../../scope-data";
 import { EmployerForm } from "./employer-form";
@@ -35,7 +35,7 @@ export default async function EmployerPage({
   if (hasPermission(s.ctx, "structure.manage")) redirect(`/administration/etablissements/${est.id}?onglet=employeur`);
   const { employer, establishment } = await getEmployer(s.ctx, est.id);
   const sig = await employerSignatureInfo(s.ctx, est.id);
-  const dpaeLogin = await getDpaeLogin(s.ctx, est.id);
+  const [dpaeLogin, dpaeMandate] = await Promise.all([getDpaeLogin(s.ctx, est.id), getDpaeMandate(s.ctx, est.id)]);
   const [prenom = "", ...nom] = (employer.representativeName ?? "").trim().split(/\s+/);
   return (
     <>
@@ -100,6 +100,7 @@ export default async function EmployerPage({
         <DpaeLoginCard
           establishmentId={est.id}
           login={dpaeLogin}
+          mandate={dpaeMandate}
           defaultSiret={establishment.siret}
           defaultPrenom={prenom || null}
           defaultNom={nom.join(" ") || null}
