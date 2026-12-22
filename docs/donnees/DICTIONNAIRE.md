@@ -5,19 +5,18 @@ Fichier généré par `pnpm db:dictionnaire` (scripts/dictionnaire-donnees.ts) d
 `src/lib/db/schema/`. Colonnes « personnel » et « secret » : même classement qu'Admin ALTAIR › Base de données
 (jamais affichées en clair).
 
-310 tables, 4156 colonnes, 1104 clés étrangères, 1405 index, 579 contrôles, 141 déclencheurs.
+310 tables, 4157 colonnes, 1105 clés étrangères, 1407 index, 579 contrôles, 141 déclencheurs.
 
 | Domaine | Tables | Schéma des relations |
 |---|---|---|
 | [Comptes et sécurité](#securite) | 19 | [erd/securite.mmd](erd/securite.mmd) |
 | [Structure](#structure) | 19 | [erd/structure.mmd](erd/structure.mmd) |
-| [RH et planning](#rh) | 44 | [erd/rh.mmd](erd/rh.mmd) |
+| [RH et planning](#rh) | 45 | [erd/rh.mmd](erd/rh.mmd) |
 | [HACCP et hygiène](#haccp) | 57 | [erd/haccp.mmd](erd/haccp.mmd) |
 | [Achats et stocks](#achats) | 61 | [erd/achats.mmd](erd/achats.mmd) |
 | [Finance et ventes](#finance) | 34 | [erd/finance.mmd](erd/finance.mmd) |
 | [Clients et marketing](#clients) | 51 | [erd/clients.mmd](erd/clients.mmd) |
-| [Outils et automatisations](#outils) | 23 | [erd/outils.mmd](erd/outils.mmd) |
-| [Autres](#autres) | 2 | [erd/autres.mmd](erd/autres.mmd) |
+| [Outils et automatisations](#outils) | 24 | [erd/outils.mmd](erd/outils.mmd) |
 
 <a id="securite"></a>
 
@@ -1027,6 +1026,7 @@ Salariés, contrats, planning, pointage, paie (export).
 | [hour_bank_adjustments](#t-hour_bank_adjustments) | Bande d'heures : corrections et reports d'une année sur la suivante (v0.295, sous-menu RH). | 11 | RLS par organisation |
 | [hygiene_rule_signatures](#t-hygiene_rule_signatures) | Règles d'hygiène du personnel signées à l'écran (v0.387, HACCP › Personnel) : texte signé gardé tel quel avec la signature (preuve), une ligne par signature (jamais modifiée). | 11 | RLS par organisation |
 | [job_openings](#t-job_openings) | Poste à pourvoir (recrutement). | 14 | RLS par organisation |
+| [job_sheets](#t-job_sheets) | Fiche de poste (Administratif, v0.801) : une fiche par métier et par établissement, écrite dans ALTAIR (`mission` et `sections`) ou importée en PDF (chiffré). | 15 | RLS par organisation |
 | [leave_adjustments](#t-leave_adjustments) | Reprise ou correction d'un compteur (secours) : solde repris d'un ancien logiciel ou d'un bulletin, régularisation. | 9 | RLS par organisation |
 | [leave_settings](#t-leave_settings) | Réglages des compteurs de congés d'un établissement (absence de ligne = jours ouvrables, heures sup payées). | 6 | RLS par organisation |
 | [onboarding_items](#t-onboarding_items) | Parcours d'intégration d'un salarié : une ligne par étape, cochée à la main ou constatée automatiquement. | 12 | RLS par organisation |
@@ -1711,6 +1711,36 @@ Clés étrangères : `created_by` → users(id), suppression aucune action ; `es
 Index : `job_openings_created_by_fkx` `btree (created_by)` ; `job_openings_establishment_id_fk_idx` `btree (establishment_id)` ; `job_openings_org_idx` `btree (organization_id, establishment_id, status)` ; `job_openings_pkey` (clé primaire) `btree (id)`.
 
 Contrôles : `job_openings_contract_kind_ck` `CHECK ((contract_kind = ANY (ARRAY['cdi'::text, 'cdd'::text, 'extra'::text, 'saisonnier'::text, 'apprentissage'::text, 'professionnalisation'::text, 'stage'::text, 'dirigeant'::text])))` ; `job_openings_hours_ck` `CHECK (((weekly_hours IS NULL) OR ((weekly_hours > (0)::numeric) AND (weekly_hours <= (48)::numeric))))` ; `job_openings_status_ck` `CHECK ((status = ANY (ARRAY['ouvert'::text, 'pourvu'::text, 'ferme'::text])))`.
+
+<a id="t-job_sheets"></a>
+
+### job_sheets
+
+Fiche de poste (Administratif, v0.801) : une fiche par métier et par établissement, écrite dans ALTAIR (`mission` et `sections`) ou importée en PDF (chiffré).
+
+| Colonne | Type | Vide permis | Défaut | Classe |
+|---|---|---|---|---|
+| `id` | uuid | non | `gen_random_uuid()` |  |
+| `organization_id` | uuid | non |  |  |
+| `establishment_id` | uuid | non |  |  |
+| `title` | text | non |  |  |
+| `team` | text | non |  |  |
+| `positions` | text[] | non | `'{}'::text[]` |  |
+| `mission` | text | non | `''::text` |  |
+| `sections` | jsonb | non | `'{}'::jsonb` |  |
+| `version` | integer | non | `1` |  |
+| `pdf` | bytea | oui |  |  |
+| `pdf_name` | text | oui |  |  |
+| `archived_at` | timestamptz | oui |  |  |
+| `created_by` | uuid | non |  |  |
+| `updated_at` | timestamptz | non | `now()` |  |
+| `created_at` | timestamptz | non | `now()` |  |
+
+Clés étrangères : `created_by` → users(id), suppression aucune action ; `establishment_id` → establishments(id), suppression en cascade ; `organization_id` → organizations(id), suppression en cascade.
+
+Index : `job_sheets_created_by_fkx` `btree (created_by)` ; `job_sheets_est_idx` `btree (organization_id, establishment_id)` ; `job_sheets_establishment_fkx` `btree (establishment_id)` ; `job_sheets_pkey` (clé primaire) `btree (id)`.
+
+Contrôles : `job_sheets_pdf_ck` `CHECK (((pdf IS NULL) = (pdf_name IS NULL)))` ; `job_sheets_version_ck` `CHECK ((version >= 1))`.
 
 <a id="t-leave_adjustments"></a>
 
@@ -8479,10 +8509,11 @@ Mail, automatisations, intelligence, intégrations, documents.
 | [automation_settings](#t-automation_settings) | Arrêt d'urgence : tant qu'il est actif, aucune règle ne tourne. | 5 | RLS par organisation |
 | [business_document_versions](#t-business_document_versions) | Fichiers remplacés d'un document (lot 12) : le fichier en cours reste sur business_documents ; chaque remplacement y range l'ancien. | 12 | RLS par organisation |
 | [business_documents](#t-business_documents) | Documents de l'établissement et leurs échéances (lot 8, étape 2) : assurances, bail, licences, contrôles, contrats. | 26 | RLS par organisation |
+| [directory_contacts](#t-directory_contacts) | Annuaire de l'établissement (Administratif, v0.801) : prestataires et numéros utiles. | 18 | RLS par organisation |
 | [email_attachments](#t-email_attachments) | Pièces jointes de la file d'e-mails (PDF seulement, 5 Mo au plus) : contenu vidé après l'envoi (purgeSentAttachments). | 7 | RLS par organisation |
 | [email_outbox](#t-email_outbox) | E-mails à envoyer (notifications, invitations, signatures) : file d'attente et historique. | 17 | RLS par organisation |
 | [feedback_comments](#t-feedback_comments) | Échanges d'une demande : messages du restaurant (commentaire), réponses de l'équipe ALTAIR (reponse), changements de statut. | 9 | RLS par organisation |
-| [feedback_items](#t-feedback_items) | Idées, demandes de modification, problèmes et questions envoyés à l'équipe ALTAIR depuis n'importe quel écran (v0.800). | 22 | RLS par organisation |
+| [feedback_items](#t-feedback_items) | Idées, demandes de modification, problèmes et questions envoyés à l'équipe ALTAIR depuis n'importe quel écran (v0.800). | 23 | RLS par organisation |
 | [feedback_pulses](#t-feedback_pulses) | Micro-question après usage (« Cela vous a fait gagner du temps ? | 8 | RLS par organisation |
 | [feedback_testers](#t-feedback_testers) | Programme « Testeurs ALTAIR » : personnes volontaires pour essayer les nouveautés avant tout le monde et donner leur avis. | 3 | RLS par organisation |
 | [feedback_votes](#t-feedback_votes) | Ancienne boîte à idées interne (retirée le 05/12/2026) : une voix par personne et par idée ; plus écrite depuis la v0.800. | 3 | RLS par organisation |
@@ -8780,6 +8811,37 @@ Index : `business_documents_checklist_uq` (unique) `btree (organization_id, esta
 
 Contrôles : `business_documents_notice_ck` `CHECK (((notice_on IS NULL) OR (expires_on IS NULL) OR (notice_on <= expires_on)))` ; `business_documents_reminder_ck` `CHECK (((reminder_days >= 0) AND (reminder_days <= 365)))` ; `business_documents_sensitivity_ck` `CHECK ((sensitivity = ANY (ARRAY['normal'::text, 'confidentiel'::text, 'restreint'::text])))` ; `business_documents_size_ck` `CHECK (((size IS NULL) OR (size <= 5242880)))`.
 
+<a id="t-directory_contacts"></a>
+
+### directory_contacts
+
+Annuaire de l'établissement (Administratif, v0.801) : prestataires et numéros utiles.
+
+| Colonne | Type | Vide permis | Défaut | Classe |
+|---|---|---|---|---|
+| `id` | uuid | non | `gen_random_uuid()` |  |
+| `organization_id` | uuid | non |  |  |
+| `establishment_id` | uuid | non |  |  |
+| `name` | text | non |  | personnel |
+| `trade` | text | non |  |  |
+| `contact_name` | text | oui |  | personnel |
+| `phone` | text | oui |  | personnel |
+| `email` | text | oui |  | personnel |
+| `siret` | text | oui |  |  |
+| `address_line` | text | oui |  | personnel |
+| `postal_code` | text | oui |  | personnel |
+| `city` | text | oui |  | personnel |
+| `note` | text | oui |  | personnel |
+| `urgent` | boolean | non | `false` |  |
+| `archived_at` | timestamptz | oui |  |  |
+| `created_by` | uuid | non |  |  |
+| `updated_at` | timestamptz | non | `now()` |  |
+| `created_at` | timestamptz | non | `now()` |  |
+
+Clés étrangères : `created_by` → users(id), suppression aucune action ; `establishment_id` → establishments(id), suppression en cascade ; `organization_id` → organizations(id), suppression en cascade.
+
+Index : `directory_contacts_created_by_fkx` `btree (created_by)` ; `directory_contacts_est_idx` `btree (organization_id, establishment_id)` ; `directory_contacts_establishment_fkx` `btree (establishment_id)` ; `directory_contacts_pkey` (clé primaire) `btree (id)`.
+
 <a id="t-email_attachments"></a>
 
 ### email_attachments
@@ -8888,12 +8950,13 @@ Idées, demandes de modification, problèmes et questions envoyés à l'équipe 
 | `status_changed_at` | timestamptz | non | `now()` |  |
 | `delivered_at` | timestamptz | oui |  |  |
 | `created_at` | timestamptz | non | `now()` |  |
+| `establishment_id` | uuid | oui |  |  |
 
-Clés étrangères : `author_id` → users(id), suppression aucune action ; `merged_into_id` → feedback_items(id), suppression mise à vide ; `organization_id` → organizations(id), suppression en cascade.
+Clés étrangères : `author_id` → users(id), suppression aucune action ; `establishment_id` → establishments(id), suppression mise à vide ; `merged_into_id` → feedback_items(id), suppression mise à vide ; `organization_id` → organizations(id), suppression en cascade.
 
-Index : `feedback_items_author_id_fkx` `btree (author_id)` ; `feedback_items_merged_into_id_fk_idx` `btree (merged_into_id)` ; `feedback_items_number_uq` (unique) `btree (organization_id, number)` ; `feedback_items_org_idx` `btree (organization_id, status, created_at)` ; `feedback_items_pkey` (clé primaire) `btree (id)`.
+Index : `feedback_items_author_id_fkx` `btree (author_id)` ; `feedback_items_created_idx` `btree (created_at)` ; `feedback_items_establishment_idx` `btree (establishment_id)` ; `feedback_items_merged_into_id_fk_idx` `btree (merged_into_id)` ; `feedback_items_number_uq` (unique) `btree (organization_id, number)` ; `feedback_items_org_idx` `btree (organization_id, status, created_at)` ; `feedback_items_pkey` (clé primaire) `btree (id)`.
 
-Contrôles : `feedback_items_kind_ck` `CHECK ((kind = ANY (ARRAY['idee'::text, 'probleme'::text, 'question'::text])))` ; `feedback_items_status_ck` `CHECK ((status = ANY (ARRAY['recue'::text, 'etude'::text, 'prevue'::text, 'en_cours'::text, 'livree'::text, 'pas_maintenant'::text])))`.
+Contrôles : `feedback_items_kind_ck` `CHECK ((kind = ANY (ARRAY['idee'::text, 'modification'::text, 'probleme'::text, 'question'::text])))` ; `feedback_items_status_ck` `CHECK ((status = ANY (ARRAY['recue'::text, 'etude'::text, 'prevue'::text, 'en_cours'::text, 'livree'::text, 'pas_maintenant'::text])))`.
 
 <a id="t-feedback_pulses"></a>
 
@@ -9113,73 +9176,3 @@ Clés étrangères : `account_id` → mail_accounts(id), suppression en cascade 
 Index : `mail_messages_ext_uq` (unique) `btree (account_id, external_id)` ; `mail_messages_org_idx` `btree (organization_id, received_at)` ; `mail_messages_pkey` (clé primaire) `btree (id)`.
 
 Contrôles : `mail_messages_category_ck` `CHECK ((category = ANY (ARRAY['facture'::text, 'devis'::text, 'attestation'::text, 'reservation'::text, 'commande'::text, 'autre'::text])))`.
-
-<a id="autres"></a>
-
-## Autres
-
-| Table | Rôle | Colonnes | Isolation |
-|---|---|---|---|
-| [directory_contacts](#t-directory_contacts) | Annuaire de l'établissement (Administratif, v0.801) : prestataires et numéros utiles. | 18 | RLS par organisation |
-| [job_sheets](#t-job_sheets) | Fiche de poste (Administratif, v0.801) : une fiche par métier et par établissement, écrite dans ALTAIR (`mission` et `sections`) ou importée en PDF (chiffré). | 15 | RLS par organisation |
-
-<a id="t-directory_contacts"></a>
-
-### directory_contacts
-
-Annuaire de l'établissement (Administratif, v0.801) : prestataires et numéros utiles.
-
-| Colonne | Type | Vide permis | Défaut | Classe |
-|---|---|---|---|---|
-| `id` | uuid | non | `gen_random_uuid()` |  |
-| `organization_id` | uuid | non |  |  |
-| `establishment_id` | uuid | non |  |  |
-| `name` | text | non |  | personnel |
-| `trade` | text | non |  |  |
-| `contact_name` | text | oui |  | personnel |
-| `phone` | text | oui |  | personnel |
-| `email` | text | oui |  | personnel |
-| `siret` | text | oui |  |  |
-| `address_line` | text | oui |  | personnel |
-| `postal_code` | text | oui |  | personnel |
-| `city` | text | oui |  | personnel |
-| `note` | text | oui |  | personnel |
-| `urgent` | boolean | non | `false` |  |
-| `archived_at` | timestamptz | oui |  |  |
-| `created_by` | uuid | non |  |  |
-| `updated_at` | timestamptz | non | `now()` |  |
-| `created_at` | timestamptz | non | `now()` |  |
-
-Clés étrangères : `created_by` → users(id), suppression aucune action ; `establishment_id` → establishments(id), suppression en cascade ; `organization_id` → organizations(id), suppression en cascade.
-
-Index : `directory_contacts_created_by_fkx` `btree (created_by)` ; `directory_contacts_est_idx` `btree (organization_id, establishment_id)` ; `directory_contacts_establishment_fkx` `btree (establishment_id)` ; `directory_contacts_pkey` (clé primaire) `btree (id)`.
-
-<a id="t-job_sheets"></a>
-
-### job_sheets
-
-Fiche de poste (Administratif, v0.801) : une fiche par métier et par établissement, écrite dans ALTAIR (`mission` et `sections`) ou importée en PDF (chiffré).
-
-| Colonne | Type | Vide permis | Défaut | Classe |
-|---|---|---|---|---|
-| `id` | uuid | non | `gen_random_uuid()` |  |
-| `organization_id` | uuid | non |  |  |
-| `establishment_id` | uuid | non |  |  |
-| `title` | text | non |  |  |
-| `team` | text | non |  |  |
-| `positions` | text[] | non | `'{}'::text[]` |  |
-| `mission` | text | non | `''::text` |  |
-| `sections` | jsonb | non | `'{}'::jsonb` |  |
-| `version` | integer | non | `1` |  |
-| `pdf` | bytea | oui |  |  |
-| `pdf_name` | text | oui |  |  |
-| `archived_at` | timestamptz | oui |  |  |
-| `created_by` | uuid | non |  |  |
-| `updated_at` | timestamptz | non | `now()` |  |
-| `created_at` | timestamptz | non | `now()` |  |
-
-Clés étrangères : `created_by` → users(id), suppression aucune action ; `establishment_id` → establishments(id), suppression en cascade ; `organization_id` → organizations(id), suppression en cascade.
-
-Index : `job_sheets_created_by_fkx` `btree (created_by)` ; `job_sheets_est_idx` `btree (organization_id, establishment_id)` ; `job_sheets_establishment_fkx` `btree (establishment_id)` ; `job_sheets_pkey` (clé primaire) `btree (id)`.
-
-Contrôles : `job_sheets_pdf_ck` `CHECK (((pdf IS NULL) = (pdf_name IS NULL)))` ; `job_sheets_version_ck` `CHECK ((version >= 1))`.
