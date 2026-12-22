@@ -13,7 +13,7 @@ import {
   setAdminReturnCookie,
   setSessionCookie,
 } from "@/lib/auth/session";
-import { getSession } from "@/lib/services/core/auth";
+import { getSession, keepAdminSessionUntil } from "@/lib/services/core/auth";
 import { listUserOrganizations } from "@/lib/services/core/access";
 import { PlatformAccessError, PlatformActionError, isPlatformAdmin } from "@/lib/services/platform/platform";
 import { SIDES, pathHidden, viewFor } from "@/lib/modules/packs";
@@ -89,6 +89,9 @@ export async function switchOrganizationAction(form: FormData) {
         throw e;
       }
       if (current) await endAssistance(current, meta);
+      // Session de l'administrateur gardée jusqu'à la fin de la nouvelle assistance (AA-07 : 1 h sans activité sinon).
+      const kept = await keepAdminSessionUntil(backToken, started.expiresAt);
+      await setAdminReturnCookie(backToken, kept ?? own.session.expiresAt);
       await setSessionCookie(started.token, started.expiresAt);
       redirect(await landing(back, orgId));
     }
@@ -102,7 +105,8 @@ export async function switchOrganizationAction(form: FormData) {
       if (e instanceof PlatformActionError || e instanceof PlatformAccessError) redirect(`/plateforme/${orgId}`);
       throw e;
     }
-    await setAdminReturnCookie(current, mine.session.expiresAt);
+    const kept = await keepAdminSessionUntil(current, started.expiresAt);
+    await setAdminReturnCookie(current, kept ?? mine.session.expiresAt);
     await setSessionCookie(started.token, started.expiresAt);
     redirect(await landing(back, orgId));
   });

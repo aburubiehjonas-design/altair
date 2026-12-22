@@ -2,7 +2,12 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { eq } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { PlatformAccessError, platformAccess } from "@/lib/services/platform/platform";
-import { listSwitchTargets, startAssistance } from "@/lib/services/platform/platform-admin";
+import { endAssistance, listSwitchTargets, startAssistance } from "@/lib/services/platform/platform-admin";
+import { assistanceAdmin, isPlatformAdmin } from "@/lib/services/platform/platform";
+import { createSession, getSession, keepAdminSessionUntil } from "@/lib/services/core/auth";
+import { listUserOrganizations } from "@/lib/services/core/access";
+import { moveSessionToOrganization, organizationModulePacks } from "@/lib/services/account/session-organization";
+import { withTenant } from "@/lib/db/tenant";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 const META = { ip: "203.0.113.11", userAgent: "vitest", reason: "Demande du restaurant" };
@@ -66,5 +71,58 @@ describe("sélecteur de restaurant de l'équipe ALTAIR", () => {
   it("assistance : le super-administrateur ouvre n'importe quel client actif", async () => {
     const s = await startAssistance(A.userId, R.org.id, META);
     expect(s.organizationId).toBe(R.org.id);
+  });
+});
+
+/**
+ * v0.798.1 : dans une action, la requête est liée au restaurant ouvert (RLS) avant la relecture de la session. Depuis la
+ * migration 0291, l'administrateur (pas membre du client) y devenait invisible : « Enregistrer les modules » déconnectait
+ * et le sélecteur répondait « Accès refusé ».
+ */
+describe("assistance pendant une requête liée au client (RLS)", () => {
+  it("la session d'assistance et l'administrateur restent reconnus après un enregistrement", async () => {
+    const s = await startAssistance(A.userId, R.org.id, META);
+    await withTenant(R.org.id, async () => {
+      expect((await getSession(s.token))?.session.impersonatorUserId).toBe(A.userId);
+      expect((await assistanceAdmin(A.userId))?.adminId).toBe(A.userId);
+      expect(await isPlatformAdmin(A.userId)).toBe(true);
+      expect(await isPlatformAdmin(R.userId)).toBe(false);
+    });
+  });
+
+  it("retour sur ALTAIR et passage à un autre client", async () => {
+    const own = await createSession(A.userId, META);
+    const s = await startAssistance(A.userId, R.org.id, { ...META, fromToken: own.token });
+    await withTenant(R.org.id, async () => {
+      const mine = await getSession(own.token);
+      expect(mine?.user.id).toBe(A.userId);
+      expect(await keepAdminSessionUntil(own.token, s.expiresAt)).not.toBeNull();
+      expect((await listUserOrganizations(A.userId)).map((o) => o.id)).toEqual([A.org.id]);
+      expect(await organizationModulePacks(H.org.id)).toEqual(["haccp", "rh"]);
+      const next = await startAssistance(A.userId, H.org.id, { ...META, fromToken: s.token });
+      expect(next.organizationId).toBe(H.org.id);
+      expect(await endAssistance(s.token, META)).toBe(A.userId);
+      await moveSessionToOrganization({
+        sessionId: mine!.session.id,
+        userId: A.userId,
+        organizationId: A.org.id,
+      });
+    });
+    expect((await getSession(own.token))?.session.organizationId).toBe(A.org.id);
+  });
+
+  it("un compte membre de deux sociétés passe de l'une à l'autre", async () => {
+    await db.insert(schema.memberships).values({ organizationId: H.org.id, userId: R.userId, role: "manager" });
+    const own = await createSession(R.userId, META);
+    const id = (await getSession(own.token))!.session.id;
+    await withTenant(R.org.id, () =>
+      moveSessionToOrganization({ sessionId: id, userId: R.userId, organizationId: H.org.id }),
+    );
+    expect((await getSession(own.token))?.session.organizationId).toBe(H.org.id);
+    await expect(
+      withTenant(R.org.id, () =>
+        moveSessionToOrganization({ sessionId: id, userId: R.userId, organizationId: M.org.id }),
+      ),
+    ).rejects.toThrow(/pas membre/);
   });
 });

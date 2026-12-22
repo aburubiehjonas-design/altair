@@ -38,11 +38,14 @@ export class PlatformActionError extends DomainError {
 
 export async function isPlatformAdmin(userId: string | null | undefined, dbx: DB = defaultDb): Promise<boolean> {
   if (!userId || !z.string().uuid().safeParse(userId).success) return false;
-  const [u] = await dbx
-    .select({ admin: schema.users.platformAdmin, disabledAt: schema.users.disabledAt })
-    .from(schema.users)
-    .where(eq(schema.users.id, userId))
-    .limit(1);
+  // Sans isolation : pendant une assistance, la requête est liée au client, dont l'administrateur n'est pas membre (RLS, 0291).
+  const [u] = await withoutTenant(() =>
+    dbx
+      .select({ admin: schema.users.platformAdmin, disabledAt: schema.users.disabledAt })
+      .from(schema.users)
+      .where(eq(schema.users.id, userId))
+      .limit(1),
+  );
   return !!u && u.admin && !u.disabledAt;
 }
 
@@ -88,11 +91,9 @@ export async function assistanceAdmin(
 ): Promise<{ adminId: string; adminName: string; access: PlatformAccess } | null> {
   const access = await platformAccess(userId, dbx);
   if (!access) return null;
-  const [u] = await dbx
-    .select({ name: schema.users.displayName })
-    .from(schema.users)
-    .where(eq(schema.users.id, userId))
-    .limit(1);
+  const [u] = await withoutTenant(() =>
+    dbx.select({ name: schema.users.displayName }).from(schema.users).where(eq(schema.users.id, userId)).limit(1),
+  );
   return u ? { adminId: userId, adminName: u.name, access } : null;
 }
 
