@@ -49,6 +49,16 @@ describe("CSS du site public séparée de celle de l'application", () => {
     expect(css).toMatch(/@import "\.\.\/globals\.css" source\(none\);/);
   });
 
+  it("la feuille du site est repérable et coupée hors du site (v0.798.2, page vide après reconnexion)", () => {
+    const css = readFileSync(join(APP, "decouvrir/site-tailwind.css"), "utf8");
+    const mark = readFileSync("src/components/site/site-stylesheet.tsx", "utf8").match(
+      /SITE_SHEET_MARK = "([^"]+)"/,
+    )![1]!;
+    expect(css).toContain(`${mark} {`);
+    expect(readFileSync(join(APP, "globals.css"), "utf8")).not.toContain(mark);
+    expect(readFileSync(join(APP, "decouvrir/layout.tsx"), "utf8")).toContain("<SiteStylesheet />");
+  });
+
   it("chaque fichier utilisé par le site est lu par site-tailwind.css (aucune classe oubliée)", () => {
     const cssFile = resolve(APP, "decouvrir/site-tailwind.css");
     const sources = [...readFileSync(cssFile, "utf8").matchAll(/@source "([^"]+)";/g)].map((m) =>

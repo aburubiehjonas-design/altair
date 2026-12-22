@@ -20,3 +20,6 @@
 @source "../../components/pwa/vitals-reporter.tsx";
 @source "../../components/pwa/mise-a-jour-auto.tsx";
 @source "../../lib/site";
+
+/* Témoin lu par <SiteStylesheet /> : cette feuille est coupée hors du site public (v0.798.2). */
+.feuille-site-altair { --feuille-site: 1; }
