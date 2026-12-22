@@ -99,6 +99,7 @@ export const JOURNAL_MODULES: { code: JournalModule; label: string; prefixes: re
       "job_sheet",
       "sales_guide",
       "sales_quiz",
+      "objective_sending",
       "compliance",
       "compliance_item",
       "maintenance_issue",

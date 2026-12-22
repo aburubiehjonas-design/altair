@@ -260,8 +260,8 @@ export const NoSales = () => (
     <p className="font-semibold">Donnée manquante : aucune vente importée sur cette période.</p>
     <p className="mt-1 text-muted">
       Reliez votre caisse dans{" "}
-      <Link href="/connect" className="font-semibold text-accent hover:underline">
-        Connexions
+      <Link href="/administration/connexions" className="font-semibold text-accent hover:underline">
+        Réglages › Connexions
       </Link>
       . Les analyses se remplissent toutes seules.
     </p>

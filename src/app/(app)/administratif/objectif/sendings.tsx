@@ -60,8 +60,8 @@ export function Sendings({ s, establishmentId }: { s: SendingSettings; establish
       {s.manage && !s.mailReady && (
         <Alert tone="warning" title="L'envoi d'e-mails n'est pas activé">
           Rien ne partira avant :{" "}
-          <Link href="/connect" className="font-semibold text-accent hover:underline">
-            activer l&apos;envoi dans Connexions
+          <Link href="/administration/connexions" className="font-semibold text-accent hover:underline">
+            activer l&apos;envoi dans Réglages › Connexions
           </Link>
           .
         </Alert>
