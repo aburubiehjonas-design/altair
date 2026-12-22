@@ -195,6 +195,8 @@ describe("MARKETING : gestes rapides dans l'appli, le reste sur ordinateur (v0.6
       "/reputation/actualites/nouvelle",
       "/instagram/programmer",
       "/facebook/programmer",
+      "/xiaohongshu/preparer",
+      "/xiaohongshu/publier/0b8c6f1e-1111-4222-8333-944455556666",
       "/reseaux-sociaux/0b8c6f1e-1111-4222-8333-944455556666",
       "/reservations-google",
       "/mes-fichiers",
@@ -211,6 +213,7 @@ describe("MARKETING : gestes rapides dans l'appli, le reste sur ordinateur (v0.6
       "/marketing/nouvelle",
       "/clients/fidelite",
       "/whatsapp",
+      "/xiaohongshu/automatique",
       "/marketing-aujourdhui/rapport",
       "/administration/connexions",
     ])

@@ -42,8 +42,12 @@ export async function sendDpaeAction(_p: FormState, f: FormData): Promise<FormSt
     status: "success",
     message:
       essai +
-      (r.registered
-        ? "Accusé de réception reçu et rangé."
-        : "L'accusé de réception se rangera seul dans le dossier dès que l'URSSAF le remet (quelques minutes)."),
+      (r.test
+        ? r.registered
+          ? "Contrôle de l'URSSAF : conforme."
+          : "Le résultat du contrôle s'affichera sur le contrat dans quelques minutes."
+        : r.registered
+          ? "Accusé de réception reçu et rangé."
+          : "L'accusé de réception se rangera seul dans le dossier dès que l'URSSAF le remet (quelques minutes)."),
   };
 }

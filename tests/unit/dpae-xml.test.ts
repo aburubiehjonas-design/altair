@@ -1,3 +1,4 @@
+import { gunzipSync } from "node:zlib";
 import { describe, expect, it } from "vitest";
 import {
   buildDpaeXml,
@@ -53,6 +54,12 @@ const base: DpaeXmlInput = {
   },
 };
 const today = "2026-12-10";
+
+const SOC = {
+  authorization: "DSNLogin jeton=JETON",
+  depositAuthorization: "DSNLogin jeton=JETON",
+  concentrateur: false,
+};
 
 describe("Fichier DPAE officiel (XML format 120)", () => {
   it("fiche complète : aucun contrôle en échec", () => {
@@ -210,7 +217,11 @@ describe("Connecteur API DPAE", () => {
       calls.push([url, init]);
       return new Response("JETON123=", { status: 200 });
     };
-    expect(await authenticate(dpaeCredentials(env)!, ok)).toBe("JETON123=");
+    expect(await authenticate(dpaeCredentials(env)!, ok)).toEqual({
+      authorization: "DSNLogin jeton=JETON123=",
+      depositAuthorization: "DSNLogin jeton=JETON123=",
+      concentrateur: false,
+    });
     expect(calls[0]![0]).toBe(DPAE_API.authUrl);
     await expect(authenticate(dpaeCredentials(env)!, async () => new Response("", { status: 401 }))).rejects.toThrow(
       /Identifiants URSSAF refusés/,
@@ -224,18 +235,53 @@ describe("Connecteur API DPAE", () => {
       expect(url).toBe(DPAE_API.depositUrl);
       return new Response("<aee><idflux>F1abc</idflux></aee>", { status: 200 });
     };
-    const r = await deposit("JETON", new Uint8Array([60]), f);
+    const r = await deposit(SOC, new Uint8Array([60]), f);
     expect(auth).toBe("DSNLogin jeton=JETON");
     expect(r).toMatchObject({ accepted: true, fluxId: "F1abc" });
     const rej = await deposit(
-      "JETON",
+      SOC,
       new Uint8Array([60]),
       async () => new Response('<are idflux="F2x"/>', { status: 422 }),
     );
     expect(rej).toMatchObject({ accepted: false, fluxId: "F2x" });
-    await expect(deposit("JETON", new Uint8Array([60]), async () => new Response("", { status: 500 }))).rejects.toThrow(
+    await expect(deposit(SOC, new Uint8Array([60]), async () => new Response("", { status: 500 }))).rejects.toThrow(
       /code 500/,
     );
+  });
+
+  it("concentrateur : service 98, employeur dans l'en-tête, port 8443, dépôt compressé", async () => {
+    const calls: { url: string; init?: RequestInit }[] = [];
+    const f = async (url: string, init?: RequestInit) => {
+      calls.push({ url, init });
+      return new Response(url === DPAE_API.authUrl ? "JETON" : "<aee><idflux>F1</idflux></aee>");
+    };
+    const s = await authenticate(
+      { ...dpaeCredentials(env)!, declarant: { siret: "99999999900001", nom: "Resto", prenom: "Zoé" } },
+      f,
+    );
+    expect(String(calls[0]!.init!.body)).toContain("<siret>12345678900007</siret>");
+    expect(String(calls[0]!.init!.body)).toContain("<service>98</service>");
+    const id = Buffer.from("99999999900001;Resto;Zoe", "utf8").toString("base64");
+    expect(s).toEqual({
+      authorization: "DSNLogin concentrateur=JETON",
+      depositAuthorization: `DSNLogin concentrateur=JETON,declarant=${id}`,
+      concentrateur: true,
+    });
+    await deposit(s, new Uint8Array([60, 97]), f);
+    await listReturns(s, "F1", f);
+    await downloadReturn(s, `${DPAE_API.downloadUrl}/telecharger-retour/1.0/F1/2`, f);
+    await downloadReturn(s, `${DPAE_API.downloadUrl}:8443/telecharger-retour/1.0/F1/2`, f);
+    expect(calls.slice(1).map((c) => c.url)).toEqual([
+      "https://depot.dpae-edi.urssaf.fr:8443/deposer-dsn/1.0/",
+      "https://consultation.dpae-edi.urssaf.fr:8443/lister-retours-flux/1.0/F1",
+      "https://telechargement.dpae-edi.urssaf.fr:8443/telecharger-retour/1.0/F1/2",
+      "https://telechargement.dpae-edi.urssaf.fr:8443/telecharger-retour/1.0/F1/2",
+    ]);
+    const h = calls[1]!.init!.headers as Record<string, string>;
+    expect(h.Authorization).toContain(",declarant=");
+    expect((calls[2]!.init!.headers as Record<string, string>).Authorization).toBe("DSNLogin concentrateur=JETON");
+    expect(h["Content-Encoding"]).toBe("gzip");
+    expect(gunzipSync(calls[1]!.init!.body as Uint8Array).toString()).toBe("<a");
   });
 
   it("retours : liste lue, téléchargement limité au domaine de l'URSSAF", async () => {
@@ -246,12 +292,12 @@ describe("Connecteur API DPAE", () => {
       ["41", "OK"],
     ]);
     expect(extractFluxId(xml)).toBe("F1abc");
-    const list = await listReturns("J", "F1abc", async (url) => {
+    const list = await listReturns(SOC, "F1abc", async (url) => {
       expect(url).toBe(`${DPAE_API.consultationUrl}/lister-retours-flux/1.0/F1abc`);
       return new Response(xml);
     });
     expect(list).toHaveLength(2);
-    await expect(listReturns("J", "../x", async () => new Response(""))).rejects.toThrow(/invalide/);
-    await expect(downloadReturn("J", "https://exemple.test/x", async () => new Response(""))).rejects.toThrow(/refusé/);
+    await expect(listReturns(SOC, "../x", async () => new Response(""))).rejects.toThrow(/invalide/);
+    await expect(downloadReturn(SOC, "https://exemple.test/x", async () => new Response(""))).rejects.toThrow(/refusé/);
   });
 });

@@ -1,3 +1,4 @@
+import { gunzipSync } from "node:zlib";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { and, eq } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
@@ -22,7 +23,7 @@ const AR_URL = `${DPAE_API.downloadUrl}/telecharger-retour/1.0/FLUX1/2`;
 const fakeUrssaf = (async (url: string, init?: RequestInit) => {
   sent.push({
     url,
-    body: init?.body instanceof Uint8Array ? new TextDecoder("latin1").decode(init.body) : String(init?.body ?? ""),
+    body: init?.body instanceof Uint8Array ? gunzipSync(init.body).toString("latin1") : String(init?.body ?? ""),
   });
   if (url === DPAE_API.authUrl) return new Response("JETON-FICTIF", { status: 200 });
   if (url === DPAE_API.depositUrl) return new Response("<aee><idflux>FLUX1</idflux></aee>", { status: 200 });

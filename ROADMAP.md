@@ -1,6 +1,9 @@
 # Feuille de route
 
 **22/12/2026 (v0.793)** : Commander, un produit ajouté au panier pendant le chargement du panier partagé n'est plus effacé.
+**22/12/2026 (v0.792)** : DPAE transmises à l'URSSAF par le compte concentrateur d'ALTAIR, pour les établissements qui l'autorisent, sans mot de passe à confier. Mode essai jusqu'au feu vert de Jonas (K-777).
+**22/12/2026 (v0.791)** : Marketing, Xiaohongshu : ALTAIR prépare les publications en chinois, sonne à l'heure et propose les réponses aux commentaires ; une personne publie (K-776).
+
 **21/12/2026 (v0.788)** : site vitrine, la liste « Bientôt » ne cite plus les modules retirés du logiciel (Réservations, Service du jour, Documents, Automatisations).
 **21/12/2026 (v0.787)** : pages communes 100/100, tour 6 : notifications identiques regroupées sur la journée.
 

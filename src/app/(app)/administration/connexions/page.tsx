@@ -4,6 +4,7 @@ import Link from "next/link";
 import {
   ChevronDown,
   ChevronRight,
+  BookHeart,
   Landmark,
   Receipt,
   Mail,
@@ -22,6 +23,7 @@ import { getCashpadSettings } from "@/lib/services/finance/cashpad";
 import { GoogleConnectionView } from "@/components/google/google-connection-view";
 import { CONNECTIONS_PATH, NetworkConnection } from "@/components/social/network-views";
 import { ClubConnectionView, clubStates } from "@/components/groups/club-connection-view";
+import { XhsConnectionView, xhsStates } from "@/components/xiaohongshu/connection-view";
 import { Alert, Badge, EmptyState, PageHeader } from "@/components/ui/primitives";
 import { loadScope } from "../../scope-data";
 
@@ -132,6 +134,7 @@ export default async function ConnectionsPage({
   const view = viewOf(s.org);
   const google = moduleVisible("reputation", view) && hasPermission(s.ctx, "reviews.view");
   const meta = moduleVisible("instagram", view) && hasPermission(s.ctx, "marketing.view");
+  const xhs = moduleVisible("xiaohongshu", view) && hasPermission(s.ctx, "marketing.view");
   const club = moduleVisible("groupes", view) && hasPermission(s.ctx, "reservations.view");
   const gmail = hasPermission(s.ctx, "team.view") && hasPermission(s.ctx, "connect.manage");
   const pennylane = moduleVisible("banque", view) && hasPermission(s.ctx, "bank.view");
@@ -144,12 +147,13 @@ export default async function ConnectionsPage({
     id: e.id,
     name: e.name,
   }));
-  const [gst, metas, clubs, mail, cashpads] = await Promise.all([
+  const [gst, metas, clubs, mail, cashpads, xhsAll] = await Promise.all([
     google ? getGoogleStatus(s.ctx) : null,
     meta ? Promise.all(ests.map((e) => getMetaStatus(s.ctx, e.id))) : null,
     club ? clubStates(s, ests) : null,
     gmail ? getMailSettings(s.ctx) : null,
     cashpad ? Promise.all(ests.map((e) => getCashpadSettings(s.ctx, e.id))) : null,
+    xhs ? xhsStates(s, ests) : null,
   ]);
   const googleState: State | null = !gst
     ? null
@@ -193,7 +197,7 @@ export default async function ConnectionsPage({
           <Alert tone="danger" title={flash("erreur")!} />
         </div>
       )}
-      {!google && !meta && !club && !gmail && !pennylane && !cashpad ? (
+      {!google && !meta && !xhs && !club && !gmail && !pennylane && !cashpad ? (
         <EmptyState title="Aucune connexion pour votre accès">
           Demandez à la direction de relier les comptes du restaurant.
         </EmptyState>
@@ -221,6 +225,17 @@ export default async function ConnectionsPage({
               open={metaFlash}
             >
               <NetworkConnection s={s} network="instagram" sp={sp} path={CONNECTIONS_PATH} embedded />
+            </Row>
+          )}
+          {xhsAll && (
+            <Row
+              id="xiaohongshu"
+              icon={BookHeart}
+              title="Xiaohongshu"
+              hint="Le réseau des voyageurs chinois, un compte par établissement"
+              state={countState(xhsAll.filter((x) => x.profile.linked).length, xhsAll.length)}
+            >
+              <XhsConnectionView s={s} states={xhsAll} />
             </Row>
           )}
           {club && clubs && (
