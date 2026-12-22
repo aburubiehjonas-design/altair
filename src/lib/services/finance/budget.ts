@@ -4,7 +4,7 @@
  * Un objectif n'est jamais un chiffre réalisé ; le réalisé reste une estimation de gestion (Pennylane fait foi).
  * Mois en cours : l'objectif en montant est ramené au prorata des jours écoulés pour juger « à date ».
  */
-import { and, eq, gte, inArray, lte } from "drizzle-orm";
+import { and, eq, gte, inArray, lte, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
@@ -74,6 +74,9 @@ export type BudgetInput = z.input<typeof budgetSchema>;
 
 const FIELDS = ["revenueHt", "covers", "chargesHt", "foodCostPct", "beverageCostPct", "laborCostPct"] as const;
 const first = (month: string) => `${month}-01`;
+/** Le montant TTC tapé dans Administratif › Objectif ne survit pas à un autre CA HT : les deux se contrediraient. */
+const keptTtc = (revenueHt: string | number | null | undefined) =>
+  sql`CASE WHEN ${schema.monthlyBudgets.revenueHt} IS NOT DISTINCT FROM ${revenueHt ?? null}::numeric THEN ${schema.monthlyBudgets.revenueTtc} END`;
 
 /** Les 12 mois d'une année pour un établissement (null quand aucun objectif n'est saisi). */
 export async function budgetYear(ctx: AccessContext, establishmentId: string, year: number, dbx: DB = defaultDb) {
@@ -162,7 +165,7 @@ export async function saveBudget(
           })
           .onConflictDoUpdate({
             target: [t.establishmentId, t.month],
-            set: { ...values, updatedBy: ctx.userId, updatedAt: new Date() },
+            set: { ...values, revenueTtc: keptTtc(values.revenueHt), updatedBy: ctx.userId, updatedAt: new Date() },
             where: eq(t.organizationId, ctx.organizationId),
           });
       }
@@ -177,6 +180,61 @@ export async function saveBudget(
     });
   });
   return { months: months.length, deleted: empty };
+}
+
+/**
+ * Objectif de vente d'un mois tapé dans Administratif › Objectif (v0.805) : même ligne que Finance › Budget, sans toucher aux
+ * autres objectifs du mois. `goal` null : retire l'objectif de vente.
+ */
+export async function saveSalesGoal(
+  ctx: AccessContext,
+  input: {
+    establishmentId: string;
+    month: string;
+    goal: { revenueTtc: string; revenueHt: string; covers: number | null } | null;
+  },
+  dbx: DB = defaultDb,
+) {
+  assertPermission(ctx, "budget.manage");
+  const est = await requireEstablishment(ctx, input.establishmentId, dbx);
+  if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(input.month)) throw new BudgetError("Mois invalide.");
+  const t = schema.monthlyBudgets;
+  const values = {
+    revenueHt: input.goal?.revenueHt ?? null,
+    revenueTtc: input.goal?.revenueTtc ?? null,
+    covers: input.goal?.covers ?? null,
+    updatedBy: ctx.userId,
+  };
+  const at = and(
+    eq(t.organizationId, ctx.organizationId),
+    eq(t.establishmentId, est.id),
+    eq(t.month, first(input.month)),
+  );
+  await dbx.transaction(async (tx) => {
+    const [before] = await tx
+      .select({ revenueHt: t.revenueHt, revenueTtc: t.revenueTtc, covers: t.covers })
+      .from(t)
+      .where(at)
+      .for("update");
+    if (before || input.goal)
+      await tx
+        .insert(t)
+        .values({ organizationId: ctx.organizationId, establishmentId: est.id, month: first(input.month), ...values })
+        .onConflictDoUpdate({
+          target: [t.establishmentId, t.month],
+          set: { ...values, updatedAt: new Date() },
+          where: eq(t.organizationId, ctx.organizationId),
+        });
+    await writeAudit(tx, {
+      organizationId: ctx.organizationId,
+      userId: ctx.userId,
+      action: "budget.sales_goal",
+      entityType: "establishment",
+      entityId: est.id,
+      before: before ?? null,
+      after: { month: input.month, ...input.goal },
+    });
+  });
 }
 
 export type BudgetLine = {
@@ -508,7 +566,7 @@ export async function applyBudgetFromHistory(
         })
         .onConflictDoUpdate({
           target: [t.establishmentId, t.month],
-          set: { ...values, updatedBy: ctx.userId, updatedAt: new Date() },
+          set: { ...values, revenueTtc: keptTtc(values.revenueHt), updatedBy: ctx.userId, updatedAt: new Date() },
           where: eq(t.organizationId, ctx.organizationId),
         });
       written.push({ month, values });

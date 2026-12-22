@@ -21,6 +21,7 @@ import {
   Scale,
   ShieldCheck,
   Sun,
+  Target,
   TriangleAlert,
   Utensils,
   Wine,
@@ -49,6 +50,7 @@ const ICONS: Record<string, LucideIcon> = {
   Scale,
   ShieldCheck,
   Sun,
+  Target,
   Utensils,
   Wine,
 };
@@ -96,6 +98,7 @@ const PAGES = [
   { href: "/administratif/annuaire", label: "Annuaire" },
   { href: "/administratif/postes", label: "Fiches de poste" },
   { href: "/administratif/ventes", label: "Étapes de vente" },
+  { href: "/administratif/objectif", label: "Objectif et analyses" },
 ];
 
 /** En-tête commun des pages Administratif : titre, choix du restaurant et liste des pages au téléphone. */

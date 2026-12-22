@@ -1,6 +1,6 @@
 import { quizResultsPdf } from "@/lib/administratif/sales-pdf";
 import { QuizError, quizResults } from "@/lib/services/administratif/administratif-qcm";
-import { pdfResponse } from "../../pdf-response";
+import { pdfResponse } from "../../../pdf-response";
 
 /** Résultats d'un QCM en PDF, direction seulement (v0.804) : &jour=AAAA-MM-JJ. */
 export const GET = (req: Request) =>

@@ -60,7 +60,7 @@ export const DB_DOMAINS: { key: DomainKey; label: string; hint: string; match: R
     label: "Finance et ventes",
     hint: "Ventes de la caisse, banque, Pennylane, budgets, bénéfice",
     match: [
-      /^(sales_|bank_|pennylane_|cash_|monthly_budgets|purchase_budgets|period_closes|expense_entries|fixed_assets|investment_|treasury_|waiter_closings|forecast_|weather_|context_|school_holiday|nearby_events|report_schedules)/,
+      /^(sales_|bank_|pennylane_|cash_|monthly_budgets|purchase_budgets|period_closes|expense_entries|fixed_assets|investment_|treasury_|waiter_closings|forecast_|weather_|context_|school_holiday|nearby_events|report_schedules|objective_sendings)/,
     ],
   },
   {

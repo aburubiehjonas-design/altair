@@ -160,6 +160,7 @@ erDiagram
     uuid updated_by FK
     timestamptz created_at
     timestamptz updated_at
+    numeric_19_4_ revenue_ttc
   }
   nearby_events {
     text place FK
@@ -173,6 +174,18 @@ erDiagram
     text tags
     text price_type
     timestamptz fetched_at
+  }
+  objective_sendings {
+    uuid establishment_id PK
+    uuid organization_id FK
+    boolean week_on
+    boolean review_on
+    boolean plan_on
+    uuid__ recipients
+    date last_week
+    date last_month
+    uuid updated_by FK
+    timestamptz updated_at
   }
   pennylane_category_mappings {
     uuid id PK
@@ -494,6 +507,7 @@ erDiagram
   establishments ||--o{ fixed_assets : "establishment_id"
   establishments ||--o{ forecast_events : "establishment_id"
   establishments ||--o{ monthly_budgets : "establishment_id"
+  establishments ||--o{ objective_sendings : "establishment_id"
   establishments ||--o{ pennylane_item_prices : "establishment_id"
   establishments ||--o{ pennylane_match_decisions : "establishment_id"
   establishments ||--o{ pennylane_records : "establishment_id"
@@ -515,6 +529,7 @@ erDiagram
   organizations ||--o{ fixed_assets : "organization_id"
   organizations ||--o{ forecast_events : "organization_id"
   organizations ||--o{ monthly_budgets : "organization_id"
+  organizations ||--o{ objective_sendings : "organization_id"
   organizations ||--o{ pennylane_category_mappings : "organization_id"
   organizations ||--o{ pennylane_category_spreads : "organization_id"
   organizations ||--o{ pennylane_item_prices : "organization_id"
@@ -564,6 +579,7 @@ erDiagram
   users ||--o{ fixed_assets : "created_by"
   users ||--o{ forecast_events : "created_by"
   users ||--o{ monthly_budgets : "updated_by"
+  users ||--o{ objective_sendings : "updated_by"
   users ||--o{ pennylane_category_mappings : "updated_by"
   users ||--o{ pennylane_category_spreads : "updated_by"
   users ||--o{ pennylane_match_decisions : "decided_by"

@@ -30,6 +30,7 @@ import { runAuditChainChecks } from "@/lib/services/core/audit-chain";
 import { runRetention } from "@/lib/services/compliance/retention";
 import { sealLegacyEmployeeFiles, sealLegacySignaturePdfs } from "@/lib/services/team/file-encryption";
 import { purgeExpiredPunchProofs } from "@/lib/services/team/clock";
+import { runObjectiveSendings } from "@/lib/services/administratif/administratif-objectifs-envois";
 import { purgeOldQuizzes } from "@/lib/services/administratif/administratif-qcm";
 import { runPestReminders } from "@/lib/services/haccp/pest-control";
 import { runSignatureReminders } from "@/lib/services/team/signatures";
@@ -383,6 +384,14 @@ export function schedulerSteps(now: Date): SchedulerStep[] {
       run: async () => {
         const n = await purgeOldQuizzes();
         if (n) info(`QCM : ${n} questionnaire(s) de plus de 12 mois effacé(s)`);
+      },
+    },
+    // Objectif et analyses (v0.805) : point de la semaine le lundi, bilan et plan le 1er du mois, si la direction les a activés.
+    {
+      name: "objectif et analyses",
+      run: async () => {
+        const r = await runObjectiveSendings(todayParis(now), parisHHMM(now));
+        if (r.sent || r.skipped) info(`objectif et analyses : ${r.sent} PDF en file, ${r.skipped} ignoré(s)`);
       },
     },
     // Durées de conservation (v0.489) : préavis 30 jours, puis effacement ou anonymisation des données personnelles arrivées à échéance.

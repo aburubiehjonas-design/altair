@@ -2094,6 +2094,13 @@
       "when": 1797959329154,
       "tag": "0300_administratif_ventes_qcm",
       "breakpoints": true
+    },
+    {
+      "idx": 299,
+      "version": "7",
+      "when": 1797961208931,
+      "tag": "0301_administratif_objectif_analyses",
+      "breakpoints": true
     }
   ]
 }

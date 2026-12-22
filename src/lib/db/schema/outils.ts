@@ -773,3 +773,37 @@ export const salesQuizAnswers = pgTable(
     ),
   ],
 );
+
+/**
+ * Envois automatiques d'Objectif et analyses (v0.805) : point de la semaine (lundi), bilan et plan du mois (le 1er). Coupés tant
+ * que personne ne les active ; chaque période part une seule fois, aux membres choisis, selon leurs droits du moment.
+ */
+export const objectiveSendings = pgTable(
+  "objective_sendings",
+  {
+    establishmentId: uuid("establishment_id")
+      .primaryKey()
+      .references(() => establishments.id, { onDelete: "cascade" }),
+    organizationId: uuid("organization_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    weekOn: boolean("week_on").notNull().default(false),
+    reviewOn: boolean("review_on").notNull().default(false),
+    planOn: boolean("plan_on").notNull().default(false),
+    /** Comptes membres qui reçoivent les envois. */
+    recipients: uuid("recipients")
+      .array()
+      .notNull()
+      .default(sql`'{}'::uuid[]`),
+    /** Lundi de la dernière semaine envoyée. */
+    lastWeek: date("last_week"),
+    /** 1er du dernier mois traité, bilan et plan ensemble. */
+    lastMonth: date("last_month"),
+    updatedBy: uuid("updated_by").references(() => users.id, { onDelete: "set null" }),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index("objective_sendings_organization_fkx").on(t.organizationId),
+    index("objective_sendings_updated_by_fkx").on(t.updatedBy),
+  ],
+);
