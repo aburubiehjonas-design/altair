@@ -110,7 +110,11 @@ beforeAll(async () => {
   await db.update(schema.users).set({ platformAdmin: true }).where(eq(schema.users.id, P.userId));
   await connectPlatformMailbox(P.org.id);
 });
-beforeEach(() => {
+beforeEach(async () => {
+  // La passe automatique parcourt tous les comptes : ceux des tests précédents la ralentissent, et leur Stripe n'existe plus.
+  await db.delete(schema.billingSubscriptions);
+  await db.delete(schema.billingPayers);
+  await db.delete(schema.billingAccounts);
   stripe = new StripeSimulator();
   vi.stubEnv("STRIPE_SECRET_KEY", "sk_test_simule");
   vi.stubEnv("STRIPE_WEBHOOK_SECRET", "whsec_simule");
