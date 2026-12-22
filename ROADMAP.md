@@ -1,6 +1,8 @@
 # Feuille de route
 
 **22/12/2026 (v0.799)** : caisse Cashpad lue selon sa documentation officielle (montants, quantités et TVA × 1 000, repas du personnel hors CA) ; formules et remises réparties sur les plats (K-671).
+**22/12/2026 (v0.798.2)** : plus de page vide après une déconnexion suivie d'une connexion (feuille de style du site public coupée hors du site).
+
 **22/12/2026 (v0.798.1)** : l'administrateur ALTAIR connecté chez un client n'est plus déconnecté en enregistrant, et revient sur ALTAIR sans « Accès refusé » (cloisonnement 0291) ; un gérant de plusieurs restaurants change à nouveau de restaurant.
 
 **22/12/2026 (v0.798)** : HACCP, chaque restaurant peut reprendre l'historique de son ancien logiciel (Excel, CSV, PDF), marqué « Importé » jusque dans le dossier du contrôleur (K-778).
