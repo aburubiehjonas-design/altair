@@ -362,9 +362,31 @@ async function activeProgramFor(ctx: AccessContext, establishmentId: string, tx:
   return p;
 }
 
-async function customerFor(ctx: AccessContext, customerId: string, tx: DB) {
-  const c = await loadCustomer(ctx, customerId, tx).catch(() => {
-    throw new LoyaltyError("Client introuvable.", { code: "introuvable" });
+/**
+ * Client d'un mouvement de fidélité. Un client inscrit par la carte de fidélité n'a souvent aucune réservation : pour un
+ * accès limité à certains établissements, sa carte dans l'établissement du mouvement (déjà vérifié) suffit (bug du
+ * 22/12/2026 : « Client introuvable » au premier tampon scanné depuis l'appli Marketing).
+ */
+async function customerFor(ctx: AccessContext, customerId: string, establishmentId: string, tx: DB) {
+  const introuvable = () => new LoyaltyError("Client introuvable.", { code: "introuvable" });
+  const c = await loadCustomer(ctx, customerId, tx).catch(async () => {
+    const lc = schema.loyaltyCards,
+      cu = schema.customers;
+    const [row] = await tx
+      .select({ customer: cu })
+      .from(lc)
+      .innerJoin(cu, eq(cu.id, lc.customerId))
+      .where(
+        and(
+          eq(lc.organizationId, ctx.organizationId),
+          eq(lc.establishmentId, establishmentId),
+          eq(lc.customerId, customerId),
+          eq(cu.organizationId, ctx.organizationId),
+        ),
+      )
+      .limit(1);
+    if (!row) throw introuvable();
+    return row.customer;
   });
   if (c.anonymizedAt) throw new LoyaltyError("Fiche anonymisée : plus de mouvement de fidélité possible.");
   return c;
@@ -400,7 +422,7 @@ export async function redeemRewardChecked(
   return dbx.transaction(async (t) => {
     const tx = t;
     const p = await activeProgramFor(ctx, v.establishmentId, tx);
-    await customerFor(ctx, v.customerId, tx);
+    await customerFor(ctx, v.customerId, v.establishmentId, tx);
     const x = (await counts(ctx.organizationId, p, today, [v.customerId], tx)).get(v.customerId) ?? {
       visits: 0,
       adjustments: 0,
@@ -453,7 +475,7 @@ export async function adjustLoyaltyChecked(
   return dbx.transaction(async (t) => {
     const tx = t;
     const p = await activeProgramFor(ctx, v.establishmentId, tx);
-    await customerFor(ctx, v.customerId, tx);
+    await customerFor(ctx, v.customerId, v.establishmentId, tx);
     const x = (await counts(ctx.organizationId, p, today, [v.customerId], tx)).get(v.customerId) ?? {
       visits: 0,
       adjustments: 0,

@@ -148,4 +148,13 @@ describe("cartes de fidélité (v0.571)", () => {
     await expect(stampCard(reader, card, TODAY)).rejects.toThrow();
     await expect(createCustomer(marketing, { lastName: "Interdit", phone: "0611111111" })).rejects.toThrow();
   });
+  it("22/12 : un accès limité à l'établissement tamponne la carte d'un client sans réservation (« Client introuvable »)", async () => {
+    const c = await createCustomer(A.ctx, { lastName: "Sansresa", firstName: "Jo", phone: "0622334455" });
+    const card = await createCardForCustomer(A.ctx, { customerId: c.id, establishmentId: est });
+    const limited = { ...A.ctx, establishmentIds: [est] } as typeof A.ctx;
+    expect(await stampCard(limited, card, TODAY)).toMatchObject({ progress: 1 });
+    // Limité à un autre établissement : refusé.
+    const ailleurs = { ...A.ctx, establishmentIds: [] } as typeof A.ctx;
+    await expect(stampCard(ailleurs, card, TODAY, new Date(Date.now() + 5 * 3_600_000))).rejects.toThrow();
+  });
 });
