@@ -208,7 +208,7 @@ export default async function parcours({ browser, step, shot, owner, state }) {
     // Panier au téléphone (v0.301) : tout tient dans la largeur, même avec un nom de fournisseur très long ; date = un seul bouton.
     await p.goto(BASE + "/achats/catalogue");
     if (await p.locator("[data-catalog]").count()) {
-      await p.locator("[data-add]").first().click();
+      await addToCart(p);
       await p.locator("[data-cart-banner]").click();
       await p.locator("[data-cart-supplier]").first().waitFor();
       assert.equal(await p.locator("[data-module-header]").isVisible(), false, "un seul en-tête dans le panier");
@@ -357,7 +357,7 @@ export default async function parcours({ browser, step, shot, owner, state }) {
         await p.locator("[data-catalog-item] img").first().waitFor(); // image du produit mise automatiquement
         await p.getByRole("button", { name: "Affichage en grille" }).click();
         await p.getByRole("button", { name: "Affichage en liste" }).click();
-        await p.locator("[data-add]").first().click();
+        await addToCart(p);
         await p.locator("[data-cart-banner]").click();
         await p.locator("[data-cart]").getByText("Mon panier").waitFor();
         await p.locator("[data-cart-supplier]").first().waitFor();
@@ -435,6 +435,27 @@ export default async function parcours({ browser, step, shot, owner, state }) {
       await ctx.close();
     },
   );
+
+  /**
+   * « Ajouter » du catalogue Achats. Touché avant l'hydratation de la page (écouteur pas encore posé), le bouton ne fait
+   * rien et la barre du panier n'apparaît jamais (e2e 05 rouge par moments le 22/12, v0.793) : on attend le réseau calme,
+   * puis on retouche une fois si la barre n'est pas venue.
+   */
+  async function addToCart(p) {
+    await p.waitForLoadState("networkidle").catch(() => {});
+    const banner = p.locator("[data-cart-banner]");
+    for (let i = 0; i < 3; i++) {
+      if (await banner.count()) return;
+      await p.locator("[data-add]").first().click();
+      if (
+        await banner.waitFor({ timeout: 5000 }).then(
+          () => true,
+          () => false,
+        )
+      )
+        return;
+    }
+  }
 
   await step(
     "téléphone : module Achats, onglets du bas du module, catalogue en cartes, réceptions par date",
