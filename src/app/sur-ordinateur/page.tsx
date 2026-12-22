@@ -32,6 +32,7 @@ const NAMES: [string, string][] = [
   ["/marketing", "Les campagnes e-mail"],
   ["/clients", "Le fichier clients"],
   ["/whatsapp", "WhatsApp"],
+  ["/xiaohongshu/automatique", "Les réglages automatiques de Xiaohongshu"],
   ["/referencement", "Le référencement"],
   ["/reputation/partout", "La présence sur les sites d'avis"],
   ["/reputation/google", "La connexion Google"],
