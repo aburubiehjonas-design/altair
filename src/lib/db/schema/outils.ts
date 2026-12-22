@@ -628,3 +628,44 @@ export const automationApprovals = pgTable(
     check("automation_approvals_reason_ck", sql`${t.status} <> 'rejected' OR ${t.reason} IS NOT NULL`),
   ],
 );
+
+/**
+ * Annuaire de l'établissement (Administratif, v0.801) : prestataires et numéros utiles. Les fournisseurs (Achats) et le contrat
+ * nuisibles (HACCP) sont lus dans leur module, jamais recopiés ici.
+ */
+export const directoryContacts = pgTable(
+  "directory_contacts",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    organizationId: uuid("organization_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    establishmentId: uuid("establishment_id")
+      .notNull()
+      .references(() => establishments.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    /** Code de `CONTACT_TRADES` (froid, plomberie, assurance…). */
+    trade: text("trade").notNull(),
+    contactName: text("contact_name"),
+    phone: text("phone"),
+    email: text("email"),
+    siret: text("siret"),
+    addressLine: text("address_line"),
+    postalCode: text("postal_code"),
+    city: text("city"),
+    note: text("note"),
+    /** Affiché dans « En urgence » et sur la fiche imprimée. */
+    urgent: boolean("urgent").notNull().default(false),
+    archivedAt: timestamp("archived_at", { withTimezone: true }),
+    createdBy: uuid("created_by")
+      .notNull()
+      .references(() => users.id),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    index("directory_contacts_est_idx").on(t.organizationId, t.establishmentId),
+    index("directory_contacts_establishment_fkx").on(t.establishmentId),
+    index("directory_contacts_created_by_fkx").on(t.createdBy),
+  ],
+);

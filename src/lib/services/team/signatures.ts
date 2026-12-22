@@ -97,6 +97,20 @@ async function employeeOf(r: Row, dbx: DB) {
 
 /* ── Côté direction ───────────────────────────────────────────────────── */
 
+/** Document prêt à signer : son PDF est figé tel quel. */
+export interface SignableDoc {
+  bytes: Uint8Array;
+  fileName: string;
+  info: {
+    title: string;
+    companyName: string;
+    representative: string;
+    establishmentId: string;
+    email: string | null;
+    firstName: string;
+  };
+}
+
 /** Génère le document, le fige et envoie le lien de signature au salarié. Une demande en attente pour le même document est annulée. */
 export async function requestSignature(
   ctx: AccessContext,
@@ -108,8 +122,26 @@ export async function requestSignature(
 ) {
   assertPermission(ctx, "team.manage");
   if (!SIGNABLE_KINDS.includes(kind)) throw new SignatureError("Ce document ne se signe pas par le salarié.");
-  const cfg = await requireMail(ctx.organizationId, dbx);
+  await requireMail(ctx.organizationId, dbx);
   const doc = await generateHrDocument(ctx, employeeId, kind, contractId, dbx, options);
+  return sendForSignature(ctx, employeeId, doc, { kind, label: HR_DOC_LABELS[kind], contractId }, dbx);
+}
+
+/**
+ * Fige un PDF déjà préparé et envoie sa demande de signature (documents RH, fiche de poste du module Administratif). L'appelant a
+ * vérifié que le salarié appartient à l'organisation et à un établissement accessible.
+ */
+export async function sendForSignature(
+  ctx: AccessContext,
+  employeeId: string,
+  doc: SignableDoc,
+  what: { kind: string; label: string; contractId?: string | null; jobSheet?: { id: string; version: number } },
+  dbx: DB = defaultDb,
+) {
+  assertPermission(ctx, "team.manage");
+  const { kind, label } = what;
+  const contractId = what.contractId ?? null;
+  const cfg = await requireMail(ctx.organizationId, dbx);
   if (!doc.info.email) throw new SignatureError("Renseignez d'abord l'e-mail du salarié sur sa fiche.");
   const email = doc.info.email.trim().toLowerCase();
   const token = randomBytes(32).toString("base64url");
@@ -159,6 +191,8 @@ export async function requestSignature(
         employeeId,
         kind,
         contractId,
+        jobSheetId: what.jobSheet?.id ?? null,
+        jobSheetVersion: what.jobSheet?.version ?? null,
         title: doc.info.title,
         fileName: doc.fileName,
         documentPdf: sealFileData(doc.bytes),
@@ -173,7 +207,7 @@ export async function requestSignature(
       .returning({ id: schema.signatureRequests.id });
     const m = signatureRequestMail({
       firstName: doc.info.firstName,
-      title: HR_DOC_LABELS[kind],
+      title: label,
       organization: doc.info.companyName || org?.name || "",
       link: `${cfg.appUrl}/signer#jeton=${token}`,
       expiresAt,
@@ -194,7 +228,7 @@ export async function requestSignature(
       await dispatchNotification(tx, ctx.organizationId, [emp.userId], {
         category: "documents_rh",
         kind: "document_a_signer",
-        title: `Document à signer : ${HR_DOC_LABELS[kind]}`,
+        title: `Document à signer : ${label}`,
         body: "Ouvrez Mon planning › Documents pour le lire et le signer.",
         href: "/mon-planning/documents",
         email: false,

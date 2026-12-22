@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import {
+  BookUser,
   Calculator,
   CircleCheck,
   CircleSlash,
@@ -10,6 +11,7 @@ import {
   Flame,
   FolderOpen,
   HandCoins,
+  IdCard,
   Landmark,
   Leaf,
   Lock,
@@ -29,6 +31,7 @@ import { EstablishmentPicker } from "@/components/ui/establishment-picker";
 import { SubNav } from "@/components/shell/sub-nav";
 
 const ICONS: Record<string, LucideIcon> = {
+  BookUser,
   Calculator,
   ClipboardCheck,
   DoorOpen,
@@ -36,6 +39,7 @@ const ICONS: Record<string, LucideIcon> = {
   Flame,
   FolderOpen,
   HandCoins,
+  IdCard,
   Landmark,
   Leaf,
   Music,
@@ -87,6 +91,8 @@ const PAGES = [
   { href: "/administratif/controles", label: "Contrôles" },
   { href: "/administratif/documents", label: "Documents" },
   { href: "/administratif/affichage", label: "Affichage obligatoire" },
+  { href: "/administratif/annuaire", label: "Annuaire" },
+  { href: "/administratif/postes", label: "Fiches de poste" },
 ];
 
 /** En-tête commun des pages Administratif : titre, choix du restaurant et liste des pages au téléphone. */

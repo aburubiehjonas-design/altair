@@ -7,6 +7,8 @@
 **22/12/2026 (v0.798.1)** : l'administrateur ALTAIR connecté chez un client n'est plus déconnecté en enregistrant, et revient sur ALTAIR sans « Accès refusé » (cloisonnement 0291) ; un gérant de plusieurs restaurants change à nouveau de restaurant.
 
 **22/12/2026 (v0.798)** : HACCP, chaque restaurant peut reprendre l'historique de son ancien logiciel (Excel, CSV, PDF), marqué « Importé » jusque dans le dossier du contrôleur (K-778).
+**22/12/2026 (v0.801)** : Administratif, lot 2 : annuaire des prestataires avec fiche urgences A4, fiches de poste (modèles, PDF, signature suivie par version).
+
 **22/12/2026 (v0.797)** : nouveau module Administratif, lot 1 : tous les papiers du restaurant, un dossier par contrôle à donner par QR code, e-mail ou ZIP, affichage obligatoire ; relié à HACCP et RH. Suite : annuaire, fiches de poste, étapes de vente et QCM, Objectif/Analyse.
 **22/12/2026 (v0.793)** : Commander, un produit ajouté au panier pendant le chargement du panier partagé n'est plus effacé.
 **22/12/2026 (v0.792)** : DPAE transmises à l'URSSAF par le compte concentrateur d'ALTAIR, pour les établissements qui l'autorisent, sans mot de passe à confier. Mode essai jusqu'au feu vert de Jonas (K-777).

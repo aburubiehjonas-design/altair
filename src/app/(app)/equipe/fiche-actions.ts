@@ -19,7 +19,9 @@ import {
 import { HrDocumentError, DOC_OPTION_KEYS } from "@/lib/services/team/hr-documents";
 import { SpaceError } from "@/lib/services/team/employee-space";
 import { SignatureError, requestSignature } from "@/lib/services/team/signatures";
+import { sendSheetWithContract } from "@/lib/services/administratif/administratif-postes";
 import { deliverAfterResponse } from "@/lib/web/mail-after";
+import { logged } from "@/lib/fallback";
 import { HR_DOC_LABELS, type HrDocKind } from "@/lib/team/documents";
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "");
@@ -175,6 +177,8 @@ export async function generateDocumentAction(_p: FormState, f: FormData): Promis
     } catch (e) {
       return fail(e);
     }
+    // À l'embauche, la fiche du poste part à signer avec le contrat (v0.801) ; sans fiche, rien ne change.
+    if (kind === "contrat") await sendSheetWithContract(s.ctx, id).catch(logged("fiche-de-poste-embauche", null));
     deliverAfterResponse(s.ctx.organizationId);
     revalidatePath(`/equipe/${id}`);
     redirect(back(id, "documents", "&signature=envoyee#signatures"));

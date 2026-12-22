@@ -19,7 +19,7 @@ export interface PosterInput {
   signature?: boolean;
 }
 
-function cleaner(font: PDFFont) {
+export function cleaner(font: PDFFont) {
   const charset = new Set(font.getCharacterSet());
   // Les retours à la ligne des champs longs sont gardés (découpés ensuite par wrap) : ils ne font pas partie du jeu de la police.
   return (t: string) =>
@@ -28,7 +28,7 @@ function cleaner(font: PDFFont) {
       .join("");
 }
 
-function wrap(text: string, font: PDFFont, size: number, width: number) {
+export function wrap(text: string, font: PDFFont, size: number, width: number) {
   const out: string[] = [];
   for (const raw of text.split("\n")) {
     let line = "";

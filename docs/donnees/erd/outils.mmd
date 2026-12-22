@@ -154,6 +154,26 @@ erDiagram
     uuid duplicate_of_id FK
     text checklist_code
   }
+  directory_contacts {
+    uuid id PK
+    uuid organization_id FK
+    uuid establishment_id FK
+    text name
+    text trade
+    text contact_name
+    text phone
+    text email
+    text siret
+    text address_line
+    text postal_code
+    text city
+    text note
+    boolean urgent
+    timestamptz archived_at
+    uuid created_by FK
+    timestamptz updated_at
+    timestamptz created_at
+  }
   email_attachments {
     uuid id PK
     uuid organization_id FK
@@ -348,6 +368,7 @@ erDiagram
   establishments ||--o{ automation_drafts : "establishment_id"
   establishments ||--o{ automation_rules : "establishment_id"
   establishments ||--o{ business_documents : "establishment_id"
+  establishments ||--o{ directory_contacts : "establishment_id"
   establishments ||--o{ feedback_items : "establishment_id"
   establishments ||--o{ integration_connections : "establishment_id"
   establishments ||--o{ integration_sync_runs : "establishment_id"
@@ -371,6 +392,7 @@ erDiagram
   organizations ||--o{ automation_settings : "organization_id"
   organizations ||--o{ business_document_versions : "organization_id"
   organizations ||--o{ business_documents : "organization_id"
+  organizations ||--o{ directory_contacts : "organization_id"
   organizations ||--o{ email_attachments : "organization_id"
   organizations ||--o{ email_outbox : "organization_id"
   organizations ||--o{ feedback_comments : "organization_id"
@@ -397,6 +419,7 @@ erDiagram
   users ||--o{ automation_settings : "paused_by"
   users ||--o{ business_document_versions : "replaced_by"
   users ||--o{ business_documents : "created_by"
+  users ||--o{ directory_contacts : "created_by"
   users ||--o{ feedback_comments : "user_id"
   users ||--o{ feedback_items : "author_id"
   users ||--o{ feedback_pulses : "user_id"

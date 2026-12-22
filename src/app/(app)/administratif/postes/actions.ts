@@ -1,0 +1,116 @@
+"use server";
+import { redirect } from "next/navigation";
+import { revalidatePath } from "next/cache";
+import { ZodError } from "zod";
+import { requirePage } from "@/lib/auth/session";
+import { PermissionDeniedError } from "@/lib/auth/permissions";
+import { SHEET_SECTIONS, linesOf } from "@/lib/administratif/job-sheets";
+import {
+  archiveJobSheet,
+  createMissingSheets,
+  importJobSheet,
+  saveJobSheet,
+  sendJobSheet,
+  sendJobSheetToAll,
+} from "@/lib/services/administratif/administratif-postes";
+import { deliverAfterResponse } from "@/lib/web/mail-after";
+import { pluriel } from "@/lib/format/pluriel";
+import { DomainError } from "@/lib/errors";
+import type { FormState } from "@/components/ui/action-form";
+
+const str = (f: FormData, k: string) => String(f.get(k) ?? "");
+function fail(e: unknown): FormState {
+  if (e instanceof ZodError) return { status: "error", message: e.issues[0]?.message ?? "Saisie invalide." };
+  if (e instanceof DomainError || e instanceof PermissionDeniedError) return { status: "error", message: e.message };
+  console.error("[administratif postes]", e);
+  return { status: "error", message: "Erreur technique : rien n'a été enregistré." };
+}
+const refresh = () => revalidatePath("/administratif", "layout");
+
+/** Fiche écrite, ou importée en PDF quand un fichier est joint. */
+export async function saveSheetAction(_p: FormState, f: FormData): Promise<FormState> {
+  const s = await requirePage("compliance.manage");
+  const id = str(f, "id") || null;
+  const est = str(f, "establishmentId");
+  const base = {
+    establishmentId: est,
+    title: str(f, "title"),
+    team: str(f, "team"),
+    positions: [...new Set(f.getAll("positions").map(String))],
+  };
+  let saved: string;
+  try {
+    const file = f.get("file");
+    if (str(f, "mode") === "pdf" && (!id || (file instanceof File && file.size))) {
+      if (!(file instanceof File) || !file.size) return { status: "error", message: "Choisissez le PDF de la fiche." };
+      saved = (
+        await importJobSheet(s.ctx, base, { fileName: file.name, bytes: new Uint8Array(await file.arrayBuffer()) }, id)
+      ).id;
+    } else {
+      saved = (
+        await saveJobSheet(
+          s.ctx,
+          {
+            ...base,
+            mission: str(f, "mission"),
+            sections: Object.fromEntries(SHEET_SECTIONS.map((x) => [x.code, linesOf(str(f, x.code))])),
+          },
+          id,
+        )
+      ).id;
+    }
+  } catch (e) {
+    return fail(e);
+  }
+  refresh();
+  redirect(`/administratif/postes/${saved}?e=${est}&ok=1`);
+}
+
+export async function createMissingAction(_p: FormState, f: FormData): Promise<FormState> {
+  const s = await requirePage("compliance.manage");
+  try {
+    const made = await createMissingSheets(s.ctx, str(f, "establishmentId"));
+    refresh();
+    return made.length
+      ? {
+          status: "success",
+          message: `${pluriel(made.length, "fiche créée", "fiches créées")} : relisez-les avant de les envoyer.`,
+        }
+      : { status: "error", message: "Aucun modèle pour ces postes : écrivez la fiche." };
+  } catch (e) {
+    return fail(e);
+  }
+}
+
+export async function sendSheetAction(_p: FormState, f: FormData): Promise<FormState> {
+  const s = await requirePage("team.manage");
+  const employee = str(f, "employeeId");
+  try {
+    if (employee) {
+      await sendJobSheet(s.ctx, str(f, "id"), employee);
+      deliverAfterResponse(s.ctx.organizationId);
+      refresh();
+      return { status: "success", message: "Fiche envoyée à signer." };
+    }
+    const r = await sendJobSheetToAll(s.ctx, str(f, "id"));
+    deliverAfterResponse(s.ctx.organizationId);
+    refresh();
+    const skipped = r.noMail.length ? ` Sans e-mail sur leur fiche : ${r.noMail.join(", ")}.` : "";
+    return r.sent
+      ? { status: "success", message: `${pluriel(r.sent, "fiche envoyée", "fiches envoyées")} à signer.${skipped}` }
+      : { status: "error", message: `Rien à envoyer.${skipped}` };
+  } catch (e) {
+    return fail(e);
+  }
+}
+
+export async function archiveSheetAction(_p: FormState, f: FormData): Promise<FormState> {
+  const s = await requirePage("compliance.manage");
+  try {
+    await archiveJobSheet(s.ctx, str(f, "id"));
+  } catch (e) {
+    return fail(e);
+  }
+  refresh();
+  redirect(`/administratif/postes?e=${str(f, "establishmentId")}`);
+}

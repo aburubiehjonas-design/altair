@@ -1,0 +1,80 @@
+/** v0.801 : annuaire et fiches de poste, règles pures (téléphones, rapprochements, modèles). */
+import { describe, expect, it } from "vitest";
+import { PDFDocument } from "pdf-lib";
+import { CONTACT_TRADES, companyKey, formatPhone, telHref, tradeFromApe, tradeOf } from "@/lib/administratif/directory";
+import { emergencyPdf } from "@/lib/administratif/emergency-pdf";
+import {
+  SHEET_SECTIONS,
+  SHEET_TEMPLATES,
+  linesOf,
+  positionKey,
+  sheetFor,
+  templateFor,
+} from "@/lib/administratif/job-sheets";
+import { HCR_POSITIONS } from "@/lib/team/hr";
+
+describe("annuaire", () => {
+  it("met les téléphones en forme et refuse un numéro illisible", () => {
+    expect(formatPhone("0199004510")).toBe("01 99 00 45 10");
+    expect(formatPhone("+33 1 99 00 45 10")).toBe("01 99 00 45 10");
+    expect(formatPhone("+33 (0)1.99.00.45.10")).toBe("01 99 00 45 10");
+    expect(formatPhone("3949")).toBe("3949");
+    expect(formatPhone("+32 2 555 12 12")).toBe("+32 2 555 12 12");
+    expect(formatPhone("01 99 00 45")).toBeNull();
+    expect(formatPhone("appeler Paul")).toBeNull();
+    expect(formatPhone("  ")).toBeNull();
+    expect(telHref("01 99 00 45 10")).toBe("tel:0199004510");
+  });
+  it("rapproche deux écritures d'une même société et devine le métier depuis le code APE", () => {
+    expect(companyKey("SARL Froid Démo")).toBe(companyKey("froid demo"));
+    expect(tradeFromApe("43.22B")).toBe("froid");
+    expect(tradeFromApe("62.02A")).toBe("informatique");
+    expect(tradeFromApe("99.99Z")).toBeNull();
+    expect(tradeOf("inconnu").code).toBe("autre");
+    expect(new Set(CONTACT_TRADES.map((t) => t.code)).size).toBe(CONTACT_TRADES.length);
+  });
+  it("fiche urgences : une page, plusieurs si la liste est longue, lisible sans contact ni adresse", async () => {
+    const pages = async (n: number) =>
+      (
+        await PDFDocument.load(
+          await emergencyPdf(
+            {
+              establishment: "Bistrot Fictif",
+              address: n ? "12 rue de l'Exemple, 75000 Paris" : null,
+              contacts: Array.from({ length: n }, (_, i) => ({
+                name: `Société Exemple ${i}`,
+                trade: "froid",
+                phone: "01 99 00 45 10",
+                note: "24h/24",
+              })),
+            },
+            "2026-12-22",
+          ),
+        )
+      ).getPageCount();
+    expect(await pages(0)).toBe(1);
+    expect(await pages(7)).toBe(1);
+    expect(await pages(20)).toBeGreaterThan(1);
+  });
+});
+
+describe("fiches de poste", () => {
+  it("un salarié trouve sa fiche au masculin, au féminin et sans accent", () => {
+    expect(templateFor("Serveuse")?.code).toBe("serveur");
+    expect(templateFor("CHEFFE DE RANG")?.code).toBe("chef_rang");
+    expect(templateFor("maitre d hotel")?.code).toBe("maitre_hotel");
+    expect(templateFor("Sommelier")).toBeNull();
+    expect(sheetFor(null, SHEET_TEMPLATES)).toBeNull();
+    expect(sheetFor("Sommelière", [{ title: "Sommelière", positions: [] }])).not.toBeNull();
+  });
+  it("chaque poste HCR proposé au contrat a un modèle, et un poste n'a qu'un modèle", () => {
+    expect(HCR_POSITIONS.filter((p) => !templateFor(p.label)).map((p) => p.label)).toEqual([]);
+    const keys = SHEET_TEMPLATES.flatMap((t) => [...new Set([t.title, ...t.positions].map(positionKey))]);
+    expect(new Set(keys).size).toBe(keys.length);
+    for (const t of SHEET_TEMPLATES)
+      expect(SHEET_SECTIONS.filter((s) => t.sections[s.code].length).length).toBeGreaterThanOrEqual(5);
+  });
+  it("une ligne par tâche, sans puces ni lignes vides", () => {
+    expect(linesOf("- Dresser\r\n\n • Servir  vite\n")).toEqual(["Dresser", "Servir vite"]);
+  });
+});
