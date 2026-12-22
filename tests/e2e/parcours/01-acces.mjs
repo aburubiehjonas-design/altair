@@ -69,6 +69,35 @@ export default async function parcours({ browser, step, shot, loginAs }) {
     await ctx.close();
   });
 
+  await step("déconnexion puis reconnexion sans actualiser : l'accueil s'affiche en entier (v0.798.2)", async () => {
+    // Bug v0.686 : la feuille du site public restait devant celle de l'application (tiroir du téléphone affiché, page vide).
+    const ctx = await browser.newContext({ viewport: { width: 1300, height: 800 } });
+    const p = await ctx.newPage();
+    const login = async () => {
+      await p.fill("#email", "demo.direction@altair.local");
+      await p.fill("#password", PW);
+      await p.click("button[type=submit]");
+      await p.locator(".app-grid").waitFor();
+    };
+    await p.goto(BASE + "/login");
+    await p.waitForLoadState("networkidle");
+    await login();
+    await p.waitForLoadState("networkidle");
+    await p.evaluate(() => document.querySelector("[data-drawer-logout]").form.requestSubmit());
+    await p.locator(".site").waitFor();
+    await p.locator('a[href="/login"]:visible').first().click();
+    await p.waitForURL("**/login");
+    await login();
+    assert.equal(
+      await p.locator("[data-drawer-logout]").isVisible(),
+      false,
+      "tiroir du téléphone caché sur ordinateur",
+    );
+    const top = await p.locator("#contenu").evaluate((e) => e.getBoundingClientRect().top);
+    assert.ok(top < 150, `le contenu commence en haut de l'écran (${top} px)`);
+    await ctx.close();
+  });
+
   await step("mot de passe erroné refusé avec message", async () => {
     const { ctx, page } = await loginAs("demo.direction@altair.local", "mauvais-mot-de-passe-1");
     await page.getByText("Identifiant ou mot de passe incorrect, ou trop d").waitFor();

@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { SiteFooter } from "@/components/site/footer";
 import { SiteHeader } from "@/components/site/header";
 import { SiteMotion } from "@/components/site/motion";
+import { SiteStylesheet } from "@/components/site/site-stylesheet";
 import { siteSignupOpen } from "@/lib/site/signup";
 import { publicSocials } from "@/lib/services/platform/promotion";
 import { siteUrl } from "@/lib/site/url";
@@ -66,6 +67,7 @@ export default async function SiteLayout({ children }: { children: React.ReactNo
       <main id="contenu">{children}</main>
       <SiteFooter signupOpen={signupOpen} socials={socials} />
       <SiteMotion />
+      <SiteStylesheet />
     </div>
   );
 }
