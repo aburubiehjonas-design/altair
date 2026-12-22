@@ -695,6 +695,35 @@ export async function ownAttestationBlocker(ctx: AccessContext, dbx: DB = defaul
 
 const isoDay = /^\d{4}-\d{2}-\d{2}$/;
 
+/** Signature et tampon de l'employeur (enregistrés une fois) apposés sur le bloc « L'Employeur » d'un document. */
+export async function withCompanyMarks(
+  organizationId: string,
+  companyId: string,
+  blocks: Block[],
+  options: DocOptions = {},
+  dbx: DB = defaultDb,
+) {
+  const ES = schema.employerSignatures;
+  const [sig] = await dbx
+    .select({ png: ES.png, stamp: ES.stamp, stampMime: ES.stampMime, initials: ES.initials, signerName: ES.signerName })
+    .from(ES)
+    .where(and(eq(ES.companyId, companyId), eq(ES.organizationId, organizationId)));
+  // v0.286 : tampon de la société et emplacements glissés à l'écran avant « Signer et tamponner ».
+  const num = (v: string | undefined) => {
+    const n = Number(v);
+    return v && Number.isFinite(n) ? n : 0;
+  };
+  const marked = withEmployerSignature(blocks, sig?.png ? new Uint8Array(sig.png) : null, new Date(), {
+    stamp:
+      sig?.stamp && sig.stampMime && options.noStamp !== "1"
+        ? { bytes: new Uint8Array(sig.stamp), mime: sig.stampMime }
+        : null,
+    signatureOffset: { dx: num(options.sigDx), dy: num(options.sigDy) },
+    stampOffset: { dx: num(options.stampDx), dy: num(options.stampDy) },
+  });
+  return { blocks: marked, sig };
+}
+
 async function generate(
   ctx: AccessContext,
   employeeId: string,
@@ -939,24 +968,9 @@ async function generate(
       .replace(/[^a-z0-9]+/g, "-")
       .replace(/^-|-$/g, "");
   const fileName = `${slug(HR_DOC_LABELS[kind])}-${slug(`${e.firstName}-${e.lastName}`)}-${titleSuffix ? slug(titleSuffix) : t}.pdf`;
-  const ES = schema.employerSignatures;
-  const [sig] = await dbx
-    .select({ png: ES.png, stamp: ES.stamp, stampMime: ES.stampMime, initials: ES.initials, signerName: ES.signerName })
-    .from(ES)
-    .where(and(eq(ES.companyId, loaded.companyId), eq(ES.organizationId, ctx.organizationId)));
-  // v0.286 : tampon de la société et emplacements glissés à l'écran avant « Signer et tamponner ».
-  const num = (v: string | undefined) => {
-    const n = Number(v);
-    return v && Number.isFinite(n) ? n : 0;
-  };
-  blocks = withEmployerSignature(blocks, sig?.png ? new Uint8Array(sig.png) : null, new Date(), {
-    stamp:
-      sig?.stamp && sig.stampMime && options.noStamp !== "1"
-        ? { bytes: new Uint8Array(sig.stamp), mime: sig.stampMime }
-        : null,
-    signatureOffset: { dx: num(options.sigDx), dy: num(options.sigDy) },
-    stampOffset: { dx: num(options.stampDx), dy: num(options.stampDy) },
-  });
+  const marked = await withCompanyMarks(ctx.organizationId, loaded.companyId, blocks, options, dbx);
+  blocks = marked.blocks;
+  const sig = marked.sig;
   // v0.286 : paraphes de l'employeur et du salarié en bas de chaque page des contrats et avenants.
   let initials: string | undefined;
   if (kind === "contrat" || kind === "avenant") {

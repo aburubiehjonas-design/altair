@@ -1156,6 +1156,49 @@ export const employerSignatures = pgTable(
 );
 
 /**
+ * Fiche de poste (Administratif, v0.801) : une fiche par métier et par établissement, écrite dans ALTAIR (`mission` et `sections`) ou
+ * importée en PDF (chiffré). `positions` : intitulés du contrat rattachés à la fiche (aucune saisie par salarié). `version` augmente
+ * à chaque changement de contenu : une signature vaut pour la version signée.
+ */
+export const jobSheets = pgTable(
+  "job_sheets",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    organizationId: uuid("organization_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    establishmentId: uuid("establishment_id")
+      .notNull()
+      .references(() => establishments.id, { onDelete: "cascade" }),
+    title: text("title").notNull(),
+    team: text("team").notNull(),
+    positions: text("positions")
+      .array()
+      .notNull()
+      .default(sql`'{}'::text[]`),
+    mission: text("mission").notNull().default(""),
+    /** Lignes par partie (codes de `src/lib/administratif/job-sheets.ts`). */
+    sections: jsonb("sections").$type<Record<string, string[]>>().notNull().default({}),
+    version: integer("version").notNull().default(1),
+    pdf: bytea("pdf"),
+    pdfName: text("pdf_name"),
+    archivedAt: timestamp("archived_at", { withTimezone: true }),
+    createdBy: uuid("created_by")
+      .notNull()
+      .references(() => users.id),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    index("job_sheets_est_idx").on(t.organizationId, t.establishmentId),
+    index("job_sheets_establishment_fkx").on(t.establishmentId),
+    index("job_sheets_created_by_fkx").on(t.createdBy),
+    check("job_sheets_version_ck", sql`${t.version} >= 1`),
+    check("job_sheets_pdf_ck", sql`(${t.pdf} IS NULL) = (${t.pdfName} IS NULL)`),
+  ],
+);
+
+/**
  * Signature électronique simple d'un document RH par le salarié : lien personnel envoyé par e-mail (SHA-256 du jeton en base),
  * code à usage unique envoyé à la même adresse, document figé à l'envoi (empreinte SHA-256), journal de preuve.
  */
@@ -1205,6 +1248,9 @@ export const signatureRequests = pgTable(
     /** Relances automatiques envoyées (au plus 2) et date de la dernière (v0.101). */
     remindersSent: integer("reminders_sent").notNull().default(0),
     lastReminderAt: timestamp("last_reminder_at", { withTimezone: true }),
+    /** Fiche de poste envoyée à signer (kind « fiche_poste », v0.801) et version signée. */
+    jobSheetId: uuid("job_sheet_id").references(() => jobSheets.id, { onDelete: "set null" }),
+    jobSheetVersion: integer("job_sheet_version"),
     createdBy: uuid("created_by")
       .notNull()
       .references(() => users.id),
@@ -1213,6 +1259,7 @@ export const signatureRequests = pgTable(
   (t) => [
     uniqueIndex("signature_requests_token_uq").on(t.tokenHash),
     index("signature_requests_emp_idx").on(t.employeeId),
+    index("signature_requests_job_sheet_idx").on(t.jobSheetId),
     check("signature_requests_status_ck", sql`${t.status} IN ('en_attente', 'signe', 'refuse', 'annule')`),
     // PR-08 (audit de propreté, v0.645) : un code court sans espace, jamais vide ni un texte libre.
     check("signature_requests_kind_ck", sql`${t.kind} ~ '^\\S{1,80}$'`),

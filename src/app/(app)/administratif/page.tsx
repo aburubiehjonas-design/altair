@@ -5,6 +5,8 @@ import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { CONTROLS, concerned, isComplete, postingConcerned, progressOf } from "@/lib/administratif/catalogue";
 import { adminBoard, pickPieces, toHandle, type PieceView } from "@/lib/services/administratif/administratif-board";
+import { directorySummary } from "@/lib/services/administratif/administratif-annuaire";
+import { listJobSheets } from "@/lib/services/administratif/administratif-postes";
 import { listPostings } from "@/lib/services/compliance/compliance-postings";
 import { pluriel } from "@/lib/format/pluriel";
 import { Badge, Card, CardTitle, EmptyState } from "@/components/ui/primitives";
@@ -29,7 +31,13 @@ export default async function AdministratifPage({
   const scope = await loadScope(s.ctx, await searchParams, { allowAll: false });
   const est = pickEstablishment(scope.establishments, scope.selection);
   if (!est) return <EmptyState title="Aucun établissement" />;
-  const [b, postings] = await Promise.all([adminBoard(s.ctx, est.id), listPostings(s.ctx, est.id)]);
+  const [b, postings, directory, jobs] = await Promise.all([
+    adminBoard(s.ctx, est.id),
+    listPostings(s.ctx, est.id),
+    directorySummary(s.ctx, est.id),
+    listJobSheets(s.ctx, est.id),
+  ]);
+  const unsigned = jobs.sheets.flatMap((x) => x.holders ?? []).filter((h) => h.state !== "signee").length;
   const todo = toHandle(b.pieces);
   const p = progressOf(b.pieces.map((x) => x.state));
   const controls = CONTROLS.filter((c) => concerned(c.flag, b.activity)).map((c) =>
@@ -64,6 +72,22 @@ export default async function AdministratifPage({
       sub: "Rempli avec votre fiche établissement",
       big: `${pluriel(ready, "affiche prête", "affiches prêtes")} sur ${due.length}`,
       badge: toPrint ? <Badge tone="info">{toPrint} à mettre au mur</Badge> : null,
+    },
+    {
+      href: `/administratif/annuaire${q}`,
+      icon: "BookUser",
+      title: "Annuaire",
+      sub: "Prestataires, dépannage, fournisseurs",
+      big: directory.contacts ? pluriel(directory.contacts, "prestataire") : "À remplir",
+      badge: directory.urgent ? <Badge>{directory.urgent} en urgence</Badge> : null,
+    },
+    {
+      href: `/administratif/postes${q}`,
+      icon: "IdCard",
+      title: "Fiches de poste",
+      sub: "À lire, signer et télécharger en PDF",
+      big: jobs.sheets.length ? pluriel(jobs.sheets.length, "poste") : "À créer",
+      badge: unsigned ? <Badge tone="warning">{unsigned} à signer</Badge> : null,
     },
   ];
   return (
