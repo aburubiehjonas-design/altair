@@ -1,5 +1,6 @@
 # Feuille de route
 
+**22/12/2026 (v0.793)** : Commander, un produit ajouté au panier pendant le chargement du panier partagé n'est plus effacé.
 **21/12/2026 (v0.788)** : site vitrine, la liste « Bientôt » ne cite plus les modules retirés du logiciel (Réservations, Service du jour, Documents, Automatisations).
 **21/12/2026 (v0.787)** : pages communes 100/100, tour 6 : notifications identiques regroupées sur la journée.
 

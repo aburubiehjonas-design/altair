@@ -87,6 +87,7 @@ import {
   type CostCenter,
 } from "@/lib/purchasing/cost-centers";
 import { logged } from "@/lib/fallback";
+import { noteEarlyGesture, replayEarlyGestures, type EarlyGestures } from "@/lib/purchasing/cart-early-gestures";
 
 type Supplier = CatalogSupplier & { logo: number | null; noCustomerRef?: boolean };
 type CartLine = { itemId: string; supplierId: string; amount: string };
@@ -214,6 +215,8 @@ export function CatalogShop({
     /** Produits du dernier panier connu du serveur (audit ChatGPT OPS-09) : sert à reconnaître un retrait local. */
     base: new Set<string>(),
   });
+  // Gestes faits avant la fin du chargement du panier partagé : rejoués sur le panier reçu (sinon le premier ajout se perdait).
+  const early = useRef<{ done: boolean; gestures: EarlyGestures }>({ done: false, gestures: new Map() });
   const [offline, setOffline] = useState(false);
   const [sharedBy, setSharedBy] = useState<string | null>(null);
   const valid = useCallback(
@@ -272,6 +275,7 @@ export function CatalogShop({
   );
   useEffect(() => {
     let alive = true;
+    early.current = { done: false, gestures: new Map() };
     let local: { lines: CartLine[]; version: number; dirty: boolean } = { lines: [], version: 0, dirty: false };
     try {
       const raw = JSON.parse(localStorage.getItem(storeKey) ?? "[]") as CartLine[] | typeof local;
@@ -308,6 +312,13 @@ export function CatalogShop({
         u.searchParams.delete("habitude");
         window.history.replaceState(null, "", u);
         setOpen(true);
+      }
+      const gestures = early.current.gestures;
+      early.current = { done: true, gestures: new Map() };
+      if (gestures.size) {
+        lines = valid(replayEarlyGestures(lines, gestures));
+        sync.current.fromServer = false; // panier changé ici : il part au serveur
+        setCart(lines);
       }
       if (server && local.dirty && !habit) {
         setCart(lines);
@@ -376,11 +387,13 @@ export function CatalogShop({
   const [francoAsk, setFrancoAsk] = useState(false);
 
   const cartById = useMemo(() => new Map(cart.map((l) => [l.itemId, l])), [cart]);
-  const setLine = (itemId: string, supplierId: string, amount: string) =>
+  const setLine = (itemId: string, supplierId: string, amount: string) => {
+    if (!early.current.done) noteEarlyGesture(early.current.gestures, itemId, supplierId, amount);
     setCart((c) => {
       const rest = c.filter((l) => l.itemId !== itemId);
       return new D(amount || "0").gt(0) ? [...rest, { itemId, supplierId, amount }] : rest;
     });
+  };
   const add = (it: CatalogItem, supplierId?: string) => {
     const sid = supplierId ?? it.cheapest ?? it.offers[0]!.supplierId;
     setLine(it.itemId, sid, proposedFor(it, sid));
