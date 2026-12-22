@@ -4,7 +4,6 @@ import { requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import {
   CashpadError,
-  confirmCashpadUnit,
   disconnectCashpad,
   saveCashpadAccess,
   syncCashpad,
@@ -24,14 +23,14 @@ const refresh = () => {
   revalidatePath("/connect");
   revalidatePath("/administration/connexions");
 };
-const tested = (r: { ok: boolean; error: string | null; closures: number; needsUnit: boolean }): FormState =>
+const tested = (r: { ok: boolean; error: string | null; closures: number; sample: string | null }): FormState =>
   !r.ok
     ? { status: "error", message: `Accès enregistré, mais Cashpad ne répond pas : ${r.error}` }
     : {
         status: "success",
-        message: r.needsUnit
-          ? `Cashpad répond (${r.closures} clôture(s) trouvée(s)). Dernière étape : confirmez le montant ci-dessous.`
-          : `Cashpad répond (${r.closures} clôture(s) trouvée(s)).`,
+        message: `Cashpad répond (${r.closures} clôture(s) trouvée(s)).${
+          r.sample ? ` ${r.sample} : vérifiez que ce chiffre est le même dans votre Cashpad.` : ""
+        }`,
       };
 
 export async function saveCashpadAction(_p: FormState, f: FormData): Promise<FormState> {
@@ -56,21 +55,6 @@ export async function testCashpadAction(_p: FormState, f: FormData): Promise<For
     const r = await testCashpad(s.ctx, str(f, "establishmentId"));
     refresh();
     return tested(r);
-  } catch (e) {
-    return fail(e);
-  }
-}
-
-export async function confirmUnitAction(_p: FormState, f: FormData): Promise<FormState> {
-  const s = await requirePage("connect.manage");
-  const unit = str(f, "unit");
-  if (unit !== "eur" && unit !== "cents") return { status: "error", message: "Choix inconnu." };
-  try {
-    await confirmCashpadUnit(s.ctx, str(f, "establishmentId"), unit);
-    // Première lecture tout de suite : les ventes arrivent sans attendre le prochain passage.
-    const r = await syncCashpad(s.ctx, str(f, "establishmentId"));
-    refresh();
-    return cashpadSummary(r);
   } catch (e) {
     return fail(e);
   }

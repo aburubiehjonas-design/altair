@@ -13,7 +13,6 @@ import { encryptionAvailable, open, seal } from "@/lib/auth/secret-box";
 import {
   CASHPAD_PROVIDER,
   CashpadError,
-  amountCandidates,
   fetchArchive,
   fetchLive,
   listClosures,
@@ -22,7 +21,6 @@ import {
   validEmail,
   validInstallationId,
   validToken,
-  type AmountUnit,
   type CashpadAccess,
   type CashpadLive,
   type Fetcher,
@@ -63,9 +61,12 @@ export interface CashpadConfig {
   /** Personne qui a relié la caisse : auteur des ventes importées sans personne connectée. */
   connectedBy: string;
   savedAt: string;
-  /** Unité des montants, confirmée par le restaurant sur un vrai chiffre ; null = pas encore confirmée (aucun import). */
-  amountUnit: AmountUnit | null;
-  /** Montant réel lu au test, pour la question « ce chiffre fait-il … € ? ». */
+  /**
+   * Ancienne unité confirmée à la main (v0.635.2 à v0.798) : ignorée depuis la v0.799.0, la documentation officielle
+   * de Cashpad fixant les montants à × 1 000.
+   */
+  amountUnit?: unknown;
+  /** Montant réel lu au test (× 1 000), montré au restaurant pour vérification. */
   sample: { label: string; raw: string } | null;
   /** Dernière clôture lue (curseur) ; null = jamais lu. */
   lastSequentialId: number | null;
@@ -112,21 +113,17 @@ export async function getCashpadSettings(ctx: AccessContext, establishmentId: st
     email: cfg.email ?? null,
     tokenHint: cfg.tokenHint ?? null,
     savedAt: cfg.savedAt ?? null,
-    amountUnit: cfg.amountUnit ?? null,
-    sample: cfg.sample
-      ? { label: cfg.sample.label, ...mapValues(amountCandidates(cfg.sample.raw), (d) => d.toFixed(2)) }
-      : null,
+    sample: cfg.sample ? { label: cfg.sample.label, eur: toEuros(cfg.sample.raw).toFixed(2) } : null,
     lastSyncAt: c?.lastSyncAt ?? null,
     lastError: c?.lastError ?? null,
     nextSyncAt: c?.nextSyncAt ?? null,
     closures: cfg.closures ?? [],
   };
 }
-const mapValues = <T, U>(o: Record<"eur" | "cents", T>, f: (v: T) => U) => ({ eur: f(o.eur), cents: f(o.cents) });
 
 /**
  * Enregistre les accès Cashpad d'un établissement (clé chiffrée), puis les essaie aussitôt par un vrai appel.
- * Les ventes ne s'importent qu'après la confirmation de l'unité des montants (une seule fois).
+ * Dès que Cashpad répond, les ventes arrivent (montants lus × 1 000, selon la documentation officielle de Cashpad).
  */
 export async function saveCashpadAccess(
   ctx: AccessContext,
@@ -161,7 +158,6 @@ export async function saveCashpadAccess(
     tokenHint: keep ? (old.tokenHint ?? "") : token.slice(-4),
     connectedBy: ctx.userId,
     savedAt: parisDay(new Date()),
-    amountUnit: same ? (old.amountUnit ?? null) : null,
     sample: same ? (old.sample ?? null) : null,
     lastSequentialId: same ? (old.lastSequentialId ?? null) : null,
     closures: same ? (old.closures ?? []) : [],
@@ -196,14 +192,14 @@ export async function saveCashpadAccess(
 
 /**
  * Essai réel : liste des clôtures, puis lecture de la dernière (ou de la journée en cours) pour montrer un vrai montant
- * au restaurant. « Connecté » seulement quand Cashpad a répondu ET que l'unité est confirmée.
+ * au restaurant (pour vérification). « Connecté » dès que Cashpad a répondu.
  */
 export async function testCashpad(
   ctx: AccessContext,
   establishmentId: string,
   dbx: DB = defaultDb,
   fetcher?: Fetcher,
-): Promise<{ ok: boolean; error: string | null; closures: number; needsUnit: boolean }> {
+): Promise<{ ok: boolean; error: string | null; closures: number; sample: string | null }> {
   assertPermission(ctx, "connect.manage");
   const c = await connection(ctx, establishmentId, dbx);
   if (!c?.secretEnc) throw new CashpadError("Aucun accès Cashpad enregistré pour cet établissement.");
@@ -223,65 +219,33 @@ export async function testCashpad(
       const live = await fetchLive(access, fetcher);
       if (live?.totalWithTaxes) sample = { label: "Ventes d'aujourd'hui (journée en cours)", raw: live.totalWithTaxes };
     }
-    const needsUnit = !cfg.amountUnit;
     await dbx
       .update(IC)
       .set({
-        status: needsUnit ? "pending_verification" : "connected",
+        status: "connected",
         lastError: null,
         consecutiveFailures: 0,
-        nextSyncAt: needsUnit ? null : new Date(),
+        nextSyncAt: new Date(),
         publicConfig: { ...cfg, sample: sample ?? cfg.sample ?? null },
       })
       .where(and(eq(IC.id, c.id), eq(IC.organizationId, ctx.organizationId)));
-    return { ok: true, error: null, closures: list.length, needsUnit };
+    const shown = sample ?? cfg.sample ?? null;
+    return {
+      ok: true,
+      error: null,
+      closures: list.length,
+      sample: shown ? `${shown.label} : ${toEuros(shown.raw).toFixed(2).replace(".", ",")} € TTC` : null,
+    };
   } catch (e) {
     if (!(e instanceof DomainError)) throw e;
     await dbx
       .update(IC)
       .set({ status: "error", lastError: e.message })
       .where(and(eq(IC.id, c.id), eq(IC.organizationId, ctx.organizationId)));
-    return { ok: false, error: e.message, closures: 0, needsUnit: !cfg.amountUnit };
+    return { ok: false, error: e.message, closures: 0, sample: null };
   }
 }
 const frDay = (iso: string) => iso.split("-").reverse().join("/");
-
-/**
- * Le restaurant confirme une fois le montant réel montré (ex. « 1 234,50 € » et non « 12,35 € ») : ALTAIR sait alors
- * lire tous les montants de sa caisse, et les ventes commencent à arriver.
- */
-export async function confirmCashpadUnit(
-  ctx: AccessContext,
-  establishmentId: string,
-  unit: AmountUnit,
-  dbx: DB = defaultDb,
-) {
-  assertPermission(ctx, "connect.manage");
-  if (unit !== "eur" && unit !== "cents") throw new CashpadError("Choix inconnu.");
-  const c = await connection(ctx, establishmentId, dbx);
-  if (!c?.secretEnc) throw new CashpadError("Aucun accès Cashpad enregistré pour cet établissement.");
-  const cfg = cfgOf(c);
-  if (!cfg.sample) throw new CashpadError("Testez d'abord l'accès : ALTAIR doit lire un vrai montant chez Cashpad.");
-  await dbx.transaction(async (tx) => {
-    await tx
-      .update(IC)
-      .set({
-        status: c.status === "error" ? "error" : "connected",
-        nextSyncAt: new Date(),
-        publicConfig: { ...cfg, amountUnit: unit },
-      })
-      .where(and(eq(IC.id, c.id), eq(IC.organizationId, ctx.organizationId)));
-    await writeAudit(tx, {
-      organizationId: ctx.organizationId,
-      userId: ctx.userId,
-      action: "cashpad.amount_unit",
-      entityType: "integration",
-      entityId: c.id,
-      before: { amountUnit: cfg.amountUnit ?? null },
-      after: { establishmentId, amountUnit: unit, sample: cfg.sample },
-    });
-  });
-}
 
 /** Lecture manuelle (bouton « Lire Cashpad maintenant »). */
 export async function syncCashpad(ctx: AccessContext, establishmentId: string, dbx: DB = defaultDb, fetcher?: Fetcher) {
@@ -342,8 +306,7 @@ async function runLocked(
   const logs: ClosureLog[] = [];
   let cursor = cfg.lastSequentialId ?? null;
   const author = by.userId ?? cfg.connectedBy ?? null;
-  if (!cfg.amountUnit) res.error = "Confirmez d'abord le montant montré par ALTAIR (une seule fois).";
-  else if (!author) res.error = "Reliez à nouveau Cashpad : la personne qui l'avait relié n'a plus d'accès.";
+  if (!author) res.error = "Reliez à nouveau Cashpad : la personne qui l'avait relié n'a plus d'accès.";
   else {
     try {
       const access = accessOf(c);
@@ -355,7 +318,7 @@ async function runLocked(
       }
       for (const cl of list.slice(0, CLOSURES_PER_RUN)) {
         const a = await fetchArchive(access, cl.sequentialId, fetcher);
-        const conv = archiveToCsv(a, cfg.amountUnit);
+        const conv = archiveToCsv(a);
         const day = parisDateTime(a.beginsAt ?? cl.beginsAt)?.date ?? null;
         const log: ClosureLog = {
           sequentialId: cl.sequentialId,
@@ -367,6 +330,8 @@ async function runLocked(
         };
         const notes: string[] = [];
         if (conv.cancelled) notes.push(`${conv.cancelled} ticket(s) annulé(s) ignoré(s)`);
+        if (conv.staff) notes.push(`${conv.staff} repas du personnel hors chiffre d'affaires`);
+        if (conv.spread) notes.push(`${conv.spread} ticket(s) avec formule ou remise répartie sur les plats`);
         if (conv.summarized) notes.push(`${conv.summarized} ticket(s) sans détail des produits`);
         if (conv.refused.length) notes.push(...conv.refused.slice(0, 5));
         res.refused += conv.refused.length;
@@ -428,7 +393,7 @@ async function runLocked(
           closures: [...logs.reverse(), ...(cur.closures ?? [])].slice(0, ISSUES_KEPT),
         },
         consecutiveFailures: failures,
-        nextSyncAt: cfg.amountUnit ? nextSyncAfter(now, c.autoSync, c.syncIntervalHours, failures) : null,
+        nextSyncAt: nextSyncAfter(now, c.autoSync, c.syncIntervalHours, failures),
         ...(okAny
           ? { lastSyncAt: finished, status: "connected" as const, lastError: null }
           : { status: "error" as const, lastError: res.error }),
@@ -468,13 +433,11 @@ export async function cashpadToday(
 ): Promise<{ figures: Figure[]; payments: Figure[]; error: string | null }> {
   assertPermission(ctx, "sales.view");
   const c = await connection(ctx, establishmentId, dbx);
-  const cfg = cfgOf(c);
   if (!c?.secretEnc || c.status === "disabled") return { figures: [], payments: [], error: null };
-  if (!cfg.amountUnit) return { figures: [], payments: [], error: "Montants pas encore confirmés." };
   try {
     const l = await fetchLive(accessOf(c), fetcher);
     if (!l) return { figures: [], payments: [], error: "Cashpad n'a renvoyé aucune donnée pour aujourd'hui." };
-    return { ...liveFigures(l, cfg.amountUnit, now), error: null };
+    return { ...liveFigures(l, now), error: null };
   } catch (e) {
     if (!(e instanceof DomainError)) throw e;
     return { figures: [], payments: [], error: e.message };
@@ -482,7 +445,7 @@ export async function cashpadToday(
 }
 
 /** Chiffres de la journée en cours, avec leur source et leur formule (statut « provisoire »). */
-export function liveFigures(l: CashpadLive, unit: AmountUnit, now: Date): { figures: Figure[]; payments: Figure[] } {
+export function liveFigures(l: CashpadLive, now: Date): { figures: Figure[]; payments: Figure[] } {
   const day = parisDay(now);
   const base = {
     status: "provisional" as const,
@@ -496,7 +459,7 @@ export function liveFigures(l: CashpadLive, unit: AmountUnit, now: Date): { figu
     warnings: ["Journée non clôturée : le chiffre peut encore changer."],
     isDemo: false,
   };
-  const eur = (v: string | null) => (v === null ? null : toEuros(v, unit).toFixed(2));
+  const eur = (v: string | null) => (v === null ? null : toEuros(v).toFixed(2));
   const ttc = eur(l.totalWithTaxes);
   const avg = ttc !== null && l.receipts ? Money.of(ttc).amount.div(l.receipts).toDecimalPlaces(2).toFixed(2) : null;
   const perCover = ttc !== null && l.seats ? Money.of(ttc).amount.div(l.seats).toDecimalPlaces(2).toFixed(2) : null;
@@ -532,13 +495,7 @@ export function liveFigures(l: CashpadLive, unit: AmountUnit, now: Date): { figu
       f("cashpad_live_cover_avg", "Couvert moyen TTC", perCover, "EUR", "Ventes TTC ÷ nombre de couverts"),
     ],
     payments: l.payments.map((p, i) =>
-      f(
-        `cashpad_live_pay_${i}`,
-        p.method,
-        toEuros(p.amount, unit).toFixed(2),
-        "EUR",
-        `Encaissé en ${p.method} aujourd'hui`,
-      ),
+      f(`cashpad_live_pay_${i}`, p.method, toEuros(p.amount).toFixed(2), "EUR", `Encaissé en ${p.method} aujourd'hui`),
     ),
   };
 }

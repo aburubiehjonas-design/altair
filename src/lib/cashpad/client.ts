@@ -1,16 +1,21 @@
 /**
  * Caisse Cashpad (v0.635.2) : lecture des ventes clôturées d'un établissement, en lecture seule.
  *
- * Ce que l'on sait de l'API (aucune documentation publique de Cashpad ; à confirmer au premier appel réel, K-671) :
- * - Les accès se demandent au support Cashpad (support@cashpad.fr) ou au revendeur, établissement par établissement :
- *   identifiant d'installation (« Installation ID » ou « Site ID ») et, selon les intégrateurs, une adresse de serveur
- *   (« Base Url ») — pages d'aide Chift, Skello et Belorder lues le 19/12/2026.
- * - Connecteur libre « tap-cashpad » (uptilab2, licence AGPL, lu le 19/12/2026, aucun code repris) : API « salesdata »
- *   v2 sous https://www6.cashpad.net/api/salesdata/v2/<installation>/, identifiants passés en paramètres
- *   `apiuser_email` et `apiuser_token`, routes `archives` (liste des clôtures, `start_sequential_id`),
- *   `archive_content` (contenu d'une clôture : tickets, lignes, paiements, TVA), `live_data` (journée en cours,
- *   non clôturée). Les montants y sont des nombres : euros ou centimes, non précisé, d'où la confirmation demandée
- *   au restaurant au premier test (voir `amountCandidates`).
+ * Documentation officielle de Cashpad (https://cashpad.notion.site/APIs-134c0bb4d0df43009a22b42540123fda, transmise par
+ * le porteur et lue le 22/12/2026, v0.799.0) :
+ * - API « salesdata » v2 : `<host>/api/salesdata/v2/<installation_id>/<route>`, identifiants passés en paramètres
+ *   `apiuser_email` et `apiuser_token` (uniques par partenaire, valables pour plusieurs installations) ; routes
+ *   `archives` (liste des clôtures, `start_sequential_id` ≥), `archive_content` (contenu d'une clôture : tickets,
+ *   lignes, remises, formules, paiements, TVA). La route `live_data` (journée en cours) ne figure pas dans la doc : elle
+ *   reste lue à titre provisoire, jamais enregistrée.
+ * - Réponse `{ succeeded, version, data }`.
+ * - « Amounts (decimals) are returned as integer multiplied by 1000 » : tous les nombres décimaux (montants, quantités,
+ *   taux) arrivent multipliés par 1 000 (318000 = 318 € ; quantité 5000 = 5 ; taux 55 = 5,5 %, 100 = 10 %).
+ * - La date fiscale d'une clôture est `range_begin_date`.
+ * - Ticket : `staff` (repas du personnel, hors chiffre d'affaires chez Cashpad), `discount` (remise sur tout le ticket,
+ *   `discount_total`) ; ligne : `type` (« menu » ou « product »), `final_price` (prix final TTC de la ligne),
+ *   `unit_price`, `discount`, `menu` (formule dont la ligne fait partie), `menu_value_incl_taxes` (valeur du plat vendu
+ *   hors formule).
  * Rien n'est jamais écrit chez Cashpad : la caisse reste la caisse officielle (données fiscales jamais modifiées).
  */
 import { D } from "@/lib/finance";
@@ -112,6 +117,10 @@ async function cashpadGet(
   } catch {
     throw new CashpadError("Réponse illisible de Cashpad.");
   }
+  if (body && typeof body === "object" && (body as { succeeded?: unknown }).succeeded === false)
+    throw new CashpadError(
+      "Cashpad a refusé la demande (succeeded = false) : vérifiez les accès avec le support Cashpad.",
+    );
   return body && typeof body === "object" && "data" in body ? (body as { data: unknown }).data : body;
 }
 
@@ -137,26 +146,43 @@ export interface CashpadClosure {
 }
 
 export interface CashpadTax {
-  /** Taux tel que renvoyé (10, 0,1 ou 1000 selon l'API : normalisé à la conversion). */
+  /** Taux tel que renvoyé (× 1 000 de la fraction : 55 = 5,5 %), normalisé à la conversion. */
   rate: string | null;
   withTaxes: string | null;
   withoutTaxes: string | null;
 }
 
 export interface CashpadItem {
+  /** Identifiant de la ligne (une ligne de formule le cite dans `menu`). */
+  id: string | null;
+  /** « menu » (la formule elle-même) ou « product ». */
+  type: string | null;
   product: string | null;
+  productId: string | null;
   productCode: string | null;
   quantity: string | null;
   finalPrice: string | null;
   unitPrice: string | null;
   taxes: CashpadTax[];
+  /** Formule dont la ligne fait partie (texte de Cashpad), ou null. */
+  menu: string | null;
+  /** Valeur TTC du plat vendu hors formule (clé de répartition du prix de la formule). */
+  menuValue: string | null;
+  menuTaxes: CashpadTax[];
+  /** Remise appliquée à la ligne (déjà déduite de `final_price`). */
+  discountTotal: string | null;
 }
 
 export interface CashpadReceipt {
   ref: string;
   closedAt: string | null;
   cancelled: boolean;
+  /** Repas du personnel : hors chiffre d'affaires chez Cashpad. */
+  staff: boolean;
   totalWithTaxes: string | null;
+  /** Remise sur tout le ticket (montant total remisé), ou null. */
+  discountTotal: string | null;
+  offered: boolean;
   seats: number | null;
   server: string | null;
   table: string | null;
@@ -188,7 +214,10 @@ export function parseReceipt(r: unknown): CashpadReceipt | null {
     ref,
     closedAt: text(o.date_closed, 40) ?? text(o.date_created, 40),
     cancelled: o.cancelled === true,
+    staff: o.staff === true,
     totalWithTaxes: num(o.total_with_taxes),
+    discountTotal: num(obj(o.discount)?.discount_total),
+    offered: obj(o.discount)?.offered === true,
     seats: int(o.nb_seats),
     server: named(o.owner),
     table: text(o.table, 40),
@@ -197,12 +226,19 @@ export function parseReceipt(r: unknown): CashpadReceipt | null {
       const x = obj(i) ?? {};
       const p = obj(x.product) ?? {};
       return {
+        id: text(x.id, 80),
+        type: text(x.type, 20),
         product: text(p.name),
+        productId: text(p.id, 80),
         productCode: text(p.external_id, 60) ?? text(p.id, 60),
         quantity: num(x.quantity),
         finalPrice: num(x.final_price),
         unitPrice: num(x.unit_price),
         taxes: arr(x.taxes).map(tax),
+        menu: text(x.menu, 80) ?? text(obj(x.menu)?.id, 80),
+        menuValue: num(x.menu_value_incl_taxes),
+        menuTaxes: arr(x.menu_value_taxes).map(tax),
+        discountTotal: num(obj(x.discount)?.discount_total),
       };
     }),
     taxes: arr(o.taxes).map(tax),
@@ -283,9 +319,9 @@ export async function fetchLive(a: CashpadAccess, fetcher?: Fetcher): Promise<Ca
   };
 }
 
-/** Unité des montants renvoyés : confirmée une fois par le restaurant sur un vrai chiffre (K-671). */
-export type AmountUnit = "eur" | "cents";
-export const toEuros = (raw: string, unit: AmountUnit): D =>
-  unit === "cents" ? new D(raw).div(100).toDecimalPlaces(2) : new D(raw).toDecimalPlaces(2);
-/** Les deux lectures possibles d'un montant, pour la question posée au restaurant. */
-export const amountCandidates = (raw: string) => ({ eur: toEuros(raw, "eur"), cents: toEuros(raw, "cents") });
+/** Tous les nombres décimaux de Cashpad arrivent multipliés par 1 000 (documentation officielle, « Format »). */
+export const CASHPAD_SCALE = 1000;
+/** Nombre décimal Cashpad (× 1 000) → valeur réelle, sans arrondi. */
+export const fromCashpad = (raw: string): D => new D(raw).div(CASHPAD_SCALE);
+/** Montant Cashpad (× 1 000) → euros au centime. */
+export const toEuros = (raw: string): D => fromCashpad(raw).toDecimalPlaces(2);
