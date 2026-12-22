@@ -1,4 +1,5 @@
 import { and, eq } from "drizzle-orm";
+import { withoutTenant } from "@/lib/db/tenant";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { listUserOrganizations } from "@/lib/services/core/access";
 import { writeAudit } from "@/lib/services/core/audit";
@@ -20,27 +21,34 @@ export async function moveSessionToOrganization(
   p: { sessionId: string; userId: string; organizationId: string; source?: "assistance" },
   dbx: DB = defaultDb,
 ): Promise<void> {
-  await assertMember(p.userId, p.organizationId, dbx);
-  await dbx
-    .update(schema.sessions)
-    .set({ organizationId: p.organizationId })
-    .where(and(eq(schema.sessions.id, p.sessionId), eq(schema.sessions.userId, p.userId)));
-  await writeAudit(dbx, {
-    organizationId: p.organizationId,
-    userId: p.userId,
-    action: "session.switch_organization",
-    entityType: "organization",
-    entityId: p.organizationId,
-    source: p.source,
+  // Sans isolation : la requête est liée à la société quittée, le journal s'écrit dans celle qui s'ouvre (RLS, 0269).
+  // Le droit est vérifié juste avant (membre de la société choisie).
+  await withoutTenant(async () => {
+    await assertMember(p.userId, p.organizationId, dbx);
+    await dbx
+      .update(schema.sessions)
+      .set({ organizationId: p.organizationId })
+      .where(and(eq(schema.sessions.id, p.sessionId), eq(schema.sessions.userId, p.userId)));
+    await writeAudit(dbx, {
+      organizationId: p.organizationId,
+      userId: p.userId,
+      action: "session.switch_organization",
+      entityType: "organization",
+      entityId: p.organizationId,
+      source: p.source,
+    });
   });
 }
 
 /** Modules ouverts d'une société (rubrique d'arrivée après un changement), null si elle n'existe plus. */
 export async function organizationModulePacks(organizationId: string, dbx: DB = defaultDb) {
-  const [o] = await dbx
-    .select({ packs: schema.organizations.modulePacks })
-    .from(schema.organizations)
-    .where(eq(schema.organizations.id, organizationId))
-    .limit(1);
+  // Sans isolation : c'est une autre société que celle liée à la requête ; seulement la liste de ses modules.
+  const [o] = await withoutTenant(() =>
+    dbx
+      .select({ packs: schema.organizations.modulePacks })
+      .from(schema.organizations)
+      .where(eq(schema.organizations.id, organizationId))
+      .limit(1),
+  );
   return o ? o.packs : null;
 }
