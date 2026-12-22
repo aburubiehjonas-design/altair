@@ -2,6 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
+- [x] Appareils connectés du compte administrateur ALTAIR (v0.796, migration 0295) : liste, déconnexion d’un appareil ou de tous les autres.
 - [x] Panier Achats (v0.793) : produit ajouté pendant le chargement du panier partagé gardé (e2e 05 `[data-cart-banner]`).
 - [x] DPAE par le compte concentrateur d'ALTAIR (v0.792) : autorisation par établissement, sans mot de passe client, bouton « Tester la connexion ».
 - [ ] DPAE concentrateur : poser les 4 secrets DPAE_URSSAF_*, tester la connexion, une DPAE d'essai, puis le mode réel (Jonas, K-777).

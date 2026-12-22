@@ -20,7 +20,7 @@
  * - Refusée pour une organisation de test ou dont un administrateur de la plateforme est membre ; nom retapé exigé.
  */
 import { randomBytes } from "node:crypto";
-import { and, asc, desc, eq, inArray, isNull, ne, notInArray, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNull, ne, notInArray, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { withoutTenant } from "@/lib/db/tenant";
@@ -35,7 +35,13 @@ type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
  * `reason` : motif de l'assistance (AD-14), écrit au journal du client (page Journal), jamais envoyé par e-mail.
  * Obligatoire pour ouvrir une assistance depuis l'audit cyber v0.610 (CY-09).
  */
-type Meta = { ip: string | null; userAgent?: string | null; reason?: string | null };
+type Meta = {
+  ip: string | null;
+  userAgent?: string | null;
+  reason?: string | null;
+  /** Session d'où part l'assistance : la nouvelle garde le même appareil (page « Appareils connectés »). */
+  fromToken?: string | null;
+};
 
 /** Durée d'une session d'assistance. */
 export const ASSISTANCE_HOURS = 2;
@@ -260,12 +266,25 @@ async function startAssistanceUnscoped(
       );
     const token = randomBytes(32).toString("base64url");
     const expiresAt = new Date(Date.now() + ASSISTANCE_HOURS * 3_600_000);
+    const from = meta.fromToken
+      ? await tx
+          .select({ deviceId: schema.sessions.deviceId })
+          .from(schema.sessions)
+          .where(
+            and(
+              eq(schema.sessions.id, hashToken(meta.fromToken)),
+              or(eq(schema.sessions.userId, adminUserId), eq(schema.sessions.impersonatorUserId, adminUserId)),
+            ),
+          )
+          .limit(1)
+      : [];
     await tx.insert(schema.sessions).values({
       id: hashToken(token),
       userId: target.id,
       organizationId: org.id,
       expiresAt,
       impersonatorUserId: adminUserId,
+      deviceId: from[0]?.deviceId ?? null,
       ip: meta.ip,
       userAgent: meta.userAgent?.slice(0, 300) ?? null,
     });
