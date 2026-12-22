@@ -8,9 +8,10 @@ import { listEstablishments } from "@/lib/services/account/structure";
 import { frDate } from "@/lib/format/date-heure";
 import { safePagePath } from "@/lib/feedback/rules";
 import { ESTABLISHMENT_COOKIE, rememberedEstablishment } from "@/lib/web/establishment-choice";
-import { Alert, Card, CardTitle } from "@/components/ui/primitives";
+import { Alert, CardTitle } from "@/components/ui/primitives";
 import { SubmitForm } from "./forms";
 import { Sky } from "./sky";
+import "./ciel.css";
 import { KindBadge, StatusBadge } from "@/components/feedback/thread";
 
 export const metadata: Metadata = { title: "IA.LTAIR" };
@@ -43,21 +44,23 @@ export default async function IdeasPage({
           <Alert tone="success" title="Demande retirée." />
         </div>
       )}
-      <Sky grand className="pb-28 pt-24 sm:pb-44 sm:pt-24">
+      <Sky grand className="px-3 pb-6 pt-24 sm:px-8 sm:pb-10 sm:pt-24">
         <h1
-          className="sky-title text-hero font-semibold leading-none tracking-tight text-fg sm:text-hero-lg"
+          className="sky-title mx-2 text-hero font-semibold leading-none tracking-tight text-fg sm:mx-1 sm:text-hero-lg"
           data-brand
         >
           <span className="text-info">IA</span>.LTAIR
         </h1>
+        <div className="scene mt-14 sm:mt-24">
+          <div className="glass">
+            <SubmitForm
+              pagePath={from}
+              establishments={establishments}
+              defaultEstablishment={remembered && remembered !== "all" ? remembered : ""}
+            />
+          </div>
+        </div>
       </Sky>
-      <Card className="relative mx-2 -mt-16 shadow-pop sm:mx-8 sm:-mt-20 sm:p-7">
-        <SubmitForm
-          pagePath={from}
-          establishments={establishments}
-          defaultEstablishment={remembered && remembered !== "all" ? remembered : ""}
-        />
-      </Card>
       {items.length > 0 && (
         <section className="mx-2 mt-8 sm:mx-8" data-my-requests>
           <CardTitle>Demandes envoyées</CardTitle>

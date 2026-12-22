@@ -11,34 +11,37 @@ import {
 } from "lucide-react";
 import { submitFeedbackAction } from "./actions";
 import { textareaClass } from "@/components/feedback/textarea";
-import { Alert, Button, Input, Label, Select } from "@/components/ui/primitives";
-import { cn } from "@/components/ui/cn";
+import { Alert, Input, Label, Select } from "@/components/ui/primitives";
 import { Img } from "@/components/ui/img";
 import { IDLE } from "@/components/ui/action-form";
 import { useKeptSubmit } from "@/components/ui/kept-submit";
 import { FEEDBACK_KINDS, type FeedbackKind } from "@/lib/feedback/rules";
 import { shrinkPhoto } from "@/lib/web/shrink-photo";
 
-const COPY: Record<FeedbackKind, { icon: LucideIcon; title: string; example: string; details: string }> = {
+const COPY: Record<FeedbackKind, { hue: number; icon: LucideIcon; title: string; example: string; details: string }> = {
   idee: {
+    hue: 42,
     icon: Lightbulb,
     title: "Votre idée en une phrase",
     example: "Ex. imprimer le planning de la semaine en grand",
     details: "Comment vous l'utiliseriez au quotidien.",
   },
   modification: {
+    hue: 212,
     icon: PencilRuler,
     title: "Ce que vous voulez changer",
     example: "Ex. trier les produits par rayon dans l'inventaire",
     details: "Comment c'est aujourd'hui, comment vous le voulez.",
   },
   probleme: {
+    hue: 352,
     icon: TriangleAlert,
     title: "Ce qui ne va pas",
     example: "Ex. la photo du bon de livraison ne s'enregistre pas",
     details: "Ce que vous avez fait, ce qui s'est passé.",
   },
   question: {
+    hue: 268,
     icon: MessageCircleQuestion,
     title: "Votre question",
     example: "Ex. comment dupliquer une semaine de planning ?",
@@ -69,6 +72,18 @@ export function SubmitForm({
     if (shot) fd.set("screenshot", shot.blob, "capture.jpg");
     dispatch(fd);
   });
+  // Envoi : le ciel passe en vitesse lumière (lu par `sky-3d.tsx`).
+  const form = useRef<HTMLFormElement>(null);
+  useEffect(() => {
+    form.current?.closest<HTMLElement>("[data-sky]")?.toggleAttribute("data-warp", pending);
+  }, [pending]);
+  /** Reflet qui suit la souris sur la vitre. */
+  const follow = (e: React.PointerEvent<HTMLFormElement>) => {
+    const glass = e.currentTarget.parentElement!,
+      r = glass.getBoundingClientRect();
+    glass.style.setProperty("--mx", `${Math.round(e.clientX - r.left)}px`);
+    glass.style.setProperty("--my", `${Math.round(e.clientY - r.top)}px`);
+  };
   const onFile = async (f?: File) => {
     if (!f) return;
     setReading(true);
@@ -82,23 +97,15 @@ export function SubmitForm({
   };
   const t = COPY[kind];
   return (
-    <form action={dispatch} onSubmit={send} className="space-y-5" data-idea-form>
+    <form ref={form} onPointerMove={follow} action={dispatch} onSubmit={send} className="space-y-5" data-idea-form>
       <input type="hidden" name="pagePath" value={pagePath ?? ""} />
       <fieldset>
         <legend className="sr-only">Type de demande</legend>
-        <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
+        <div className="scene grid grid-cols-2 gap-3 lg:grid-cols-4">
           {FEEDBACK_KINDS.map((k) => {
             const Icon = COPY[k.code].icon;
             return (
-              <label
-                key={k.code}
-                className={cn(
-                  "flex cursor-pointer flex-col gap-1 rounded-tile border px-3.5 py-3 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-(--ring)",
-                  kind === k.code
-                    ? "border-accent bg-accent-soft"
-                    : "border-border bg-surface hover:border-border-strong hover:bg-surface-2",
-                )}
-              >
+              <label key={k.code} className="tile" style={{ "--hue": COPY[k.code].hue } as React.CSSProperties}>
                 <input
                   type="radio"
                   name="kind"
@@ -107,8 +114,10 @@ export function SubmitForm({
                   onChange={() => setKind(k.code)}
                   className="sr-only"
                 />
-                <Icon className={cn("h-5 w-5", kind === k.code ? "text-accent" : "text-muted")} aria-hidden />
-                <span className="text-sm font-semibold text-fg">{k.label}</span>
+                <span className="orb">
+                  <Icon aria-hidden />
+                </span>
+                <span className="text-body font-semibold text-fg">{k.label}</span>
                 <span className="text-xs leading-snug text-muted">{k.hint}</span>
               </label>
             );
@@ -125,7 +134,7 @@ export function SubmitForm({
           required
           minLength={5}
           maxLength={140}
-          className="h-12"
+          className="h-13"
           placeholder={t.example}
         />
       </div>
@@ -177,10 +186,10 @@ export function SubmitForm({
             className="h-16 w-16 rounded-btn border border-border object-cover"
           />
         )}
-        <Button type="button" variant="secondary" onClick={() => input.current?.click()} disabled={reading}>
+        <button type="button" className="ghost" onClick={() => input.current?.click()} disabled={reading}>
           <ImagePlus className="mr-2 h-4 w-4" aria-hidden />
           {reading ? "Préparation…" : shot ? "Changer l'image" : "Joindre une image"}
-        </Button>
+        </button>
         {shot && (
           <button
             type="button"
@@ -190,10 +199,10 @@ export function SubmitForm({
             Retirer
           </button>
         )}
-        <Button type="submit" disabled={pending || reading} className="max-sm:w-full sm:ml-auto sm:px-6">
-          <Send className="mr-2 h-4 w-4" aria-hidden />
+        <button type="submit" disabled={pending || reading} className="launch max-sm:w-full sm:ml-auto">
+          <Send className="h-5 w-5" aria-hidden />
           {pending ? "Envoi…" : "Envoyer à ALTAIR"}
-        </Button>
+        </button>
       </div>
       <div aria-live="polite" className="space-y-2">
         {shotError && <Alert tone="danger" title={shotError} />}

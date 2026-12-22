@@ -37,7 +37,7 @@ export default async function IdeaPage({
         <ArrowLeft className="h-4 w-4" aria-hidden />
         Toutes mes demandes
       </Link>
-      <Sky>
+      <Sky arrive={thanks}>
         {thanks && (
           <p role="status" className="mb-3 text-body font-semibold text-fg" data-thanks>
             Merci, ALTAIR a bien reçu votre demande.
