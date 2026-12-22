@@ -9,7 +9,6 @@ import {
   type BillingOffer,
   type Quote,
 } from "@/lib/billing/pricing";
-import { GRACE_DAYS } from "@/lib/billing/state";
 
 const day = (d: Date) =>
   d.toLocaleDateString("fr-FR", { timeZone: "Europe/Paris", day: "numeric", month: "long", year: "numeric" });
@@ -81,10 +80,10 @@ export function paymentCutMail(o: Base & { dispute: boolean }) {
 }
 
 /** Le nombre d'établissements a changé : le membre connaît son nouveau prix avant la facture suivante. */
-export function establishmentsMail(o: Base & { establishments: number; amount: Quote | null }) {
+export function establishmentsMail(o: Base & { establishments: number; amount: Quote | null; free: boolean }) {
   return {
     subject: "ALTAIR : votre abonnement suit vos établissements",
-    text: `Bonjour ${o.name},\n\nLe nombre d'établissements de ${o.organization} a changé. Votre abonnement compte maintenant ${o.establishments} établissement${o.establishments > 1 ? "s" : ""}${total(o.amount) ? ` : ${total(o.amount)}` : ""}.\n\nUn établissement ajouté est facturé tout de suite, au jour près, jusqu'à la fin du mois. Un établissement retiré ne compte plus à partir du prochain mois.\n\nLe détail :\n${o.link}${SIGN}`,
+    text: `Bonjour ${o.name},\n\nLe nombre d'établissements de ${o.organization} a changé. Votre abonnement compte maintenant ${o.establishments} établissement${o.establishments > 1 ? "s" : ""}${total(o.amount) ? ` : ${total(o.amount)}` : ""}.\n\n${o.free ? "Vous êtes encore en période gratuite : rien n'est facturé avant sa fin." : "Un établissement ajouté est facturé tout de suite, au jour près, jusqu'à la fin du mois. Un établissement retiré ne compte plus à partir du prochain mois."}\n\nLe détail :\n${o.link}${SIGN}`,
   };
 }
 

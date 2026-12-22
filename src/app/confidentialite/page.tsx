@@ -159,6 +159,11 @@ export default function PrivacyPage() {
             l&apos;usage, 90 jours au plus après la connexion. Tentatives de connexion refusées : environ 1 jour.
           </li>
           <li>Factures d&apos;abonnement : 10 ans (Code de commerce, art. L123-22).</li>
+          <li>
+            Empreintes servant à n&apos;accorder qu&apos;une période gratuite par entreprise (SIREN, e-mail, nom et code
+            postal du restaurant, transformés par un calcul à sens unique) : 3 ans, même si le compte est supprimé
+            (intérêt légitime de l&apos;éditeur).
+          </li>
           <li>Copies des e-mails envoyés par ALTAIR : 12 mois.</li>
           <li>
             Photos et signatures de pointage : 31 jours. Photos d&apos;étiquettes HACCP : 6 mois (le texte reste).

@@ -10,6 +10,8 @@ import { describe, expect, it } from "vitest";
 
 const DIR = "src/lib/services";
 const EXEMPT: Record<string, string> = {
+  "stripe-objects.ts": "note le numéro de client Stripe ; l'action du membre est tracée par subscription.ts",
+  "trials.ts": "empreinte anonyme de la période gratuite, sans personne ni valeur d'avant",
   "context-data.ts": "données publiques (INSEE, Météo-France) mises en cache, aucune personne",
   "weather.ts": "météo publique mise en cache, aucune personne",
   "public-data.ts":

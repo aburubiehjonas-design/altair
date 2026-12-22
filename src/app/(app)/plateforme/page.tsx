@@ -139,17 +139,20 @@ export default async function PlatformPage({
   ];
   const canAssist = (o: Org) => !o.suspendedAt && !o.hasPlatformAdmin;
   const modules = (o: Org) => o.modulePacks.filter(isPackCode).map((p) => PACK_LABEL[p]);
+  const owes = (o: Org) => !!o.billing?.owes;
   const offer = (o: Org) =>
     !o.billing
       ? null
       : isLive(o.billing.status)
-        ? o.billing.status === "past_due"
+        ? owes(o)
           ? "Paiement refusé"
           : "Abonné"
-        : `${OFFER_LABEL[o.billing.offer]} jusqu'au ${dateFr(o.billing.freeUntil)}`;
+        : owes(o)
+          ? "Facture impayée"
+          : `${OFFER_LABEL[o.billing.offer]} jusqu'au ${dateFr(o.billing.freeUntil)}`;
   const badges = (o: Org) => (
     <>
-      {offer(o) && <Badge tone={o.billing?.status === "past_due" ? "danger" : "accent"}>{offer(o)}</Badge>}
+      {offer(o) && <Badge tone={owes(o) ? "danger" : "accent"}>{offer(o)}</Badge>}
       {o.kind !== "production" && (
         <Badge tone={o.kind === "test" ? "info" : "demo"}>{o.kind === "test" ? "ALTAIR" : "Démo"}</Badge>
       )}

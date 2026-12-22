@@ -16,7 +16,7 @@ export const PRICING_FAQ: { q: string; a: string }[] = [
   },
   {
     q: "Qui profite de l'offre de lancement ?",
-    a: `Les ${LAUNCH_PLACES} premiers membres inscrits : ${LAUNCH_MONTHS} mois gratuits avec tous les modules. Le nombre de places affiché est le vrai : il baisse à chaque compte confirmé. Quand il n'en reste plus, chaque nouveau membre a ${TRIAL_MONTHS} mois d'essai gratuit.`,
+    a: `Les ${LAUNCH_PLACES} premiers membres inscrits : ${LAUNCH_MONTHS} mois gratuits avec tous les modules. Le nombre de places affiché est le vrai : il baisse à chaque compte confirmé. Quand il n'en reste plus, chaque nouveau membre a ${TRIAL_MONTHS} mois d'essai gratuit. Une seule période gratuite par entreprise.`,
   },
   {
     q: "Faut-il donner une carte bancaire pour essayer ?",
@@ -31,11 +31,15 @@ export const PRICING_FAQ: { q: string; a: string }[] = [
     a: "Par carte bancaire ou par prélèvement, chaque mois, sur la page sécurisée de Stripe. Une facture avec la TVA est créée automatiquement à chaque paiement. ALTAIR ne voit jamais votre numéro de carte ni votre IBAN.",
   },
   {
+    q: "Puis-je changer de modules ?",
+    a: "Oui, à tout moment. Un module ajouté est facturé tout de suite, seulement pour les jours qui restent dans le mois. Un module retiré reste ouvert jusqu'à la fin du mois payé, puis n'est plus facturé.",
+  },
+  {
     q: "Puis-je arrêter quand je veux ?",
     a: "Oui, depuis Réglages, Abonnement. L'accès reste ouvert jusqu'à la fin du mois payé. Seul le tarif groupe comporte un engagement d'un an.",
   },
   {
     q: "Comment marche le tarif groupe ?",
-    a: `Dès deux établissements, ${GROUP_DISCOUNT_PERCENT} % de remise avec un engagement d'un an. Vous payez chaque mois. L'engagement se renouvelle à la date anniversaire du premier paiement, après un rappel par e-mail 30 jours avant.`,
+    a: `Dès deux établissements, ${GROUP_DISCOUNT_PERCENT} % de remise avec un engagement d'un an. Vous payez chaque mois, pour deux établissements au moins. L'engagement se renouvelle à la date anniversaire du premier paiement, après un rappel par e-mail 30 jours avant.`,
   },
 ];

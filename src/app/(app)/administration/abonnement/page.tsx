@@ -101,6 +101,14 @@ export default async function SubscriptionPage({
   const leaving = live
     ? (account.paidPacks ?? []).filter(isPackCode).filter((p) => !packsIncluded(packs).includes(p))
     : [];
+  const assistance = (
+    <>
+      {" "}
+      <Link href="/assistance" className="underline">
+        Écrire à l&apos;assistance
+      </Link>
+    </>
+  );
   const cancelOn = live && !account.cancelAt ? cancellationDate(account) : null;
   return (
     <div className="w-full max-w-2xl space-y-6" data-abonnement={state.kind}>
@@ -126,7 +134,7 @@ export default async function SubscriptionPage({
           <Link href="/administration/journal" className="underline">
             téléchargez vos données
           </Link>
-          .
+          .{disputed && assistance}
         </Alert>
       )}
       {state.kind === "impaye" && (
@@ -138,6 +146,7 @@ export default async function SubscriptionPage({
         >
           {state.dispute ? "Écrivez à l'assistance" : "Réglez la facture"} avant le {day(state.until)} pour garder
           l&apos;accès.
+          {disputed && assistance}
         </Alert>
       )}
       {ready && owes && (

@@ -20,7 +20,7 @@ export const metadata: Metadata = {
   alternates: { canonical: "/cgu" },
 };
 
-/** CGU (v0.412, audit REG-003 ; v0.605 : éditeur seul interlocuteur, statut d'hébergeur, garantie du client, plafond) : alignées sur le service réel (aucune facturation à l'époque, compte actif tout de suite, export et suppression). v0.689 : plus de promesse de gratuité (demande du porteur du 20/12), § 4 Prix réécrit. v0.742 : propriété renforcée, retours des membres, usages interdits, confidentialité, marque, manquements, accord complet, tribunal (art. 13 à 22), documents RH, RGPD, force majeure. v0.788 : offre payante (art. 4 Prix, essai et paiement, art. 12 et 19), « membre » au lieu de « client » (décisions du porteur du 21/12). */
+/** CGU (v0.412, audit REG-003 ; v0.605 : éditeur seul interlocuteur, statut d'hébergeur, garantie du client, plafond) : alignées sur le service réel (aucune facturation à l'époque, compte actif tout de suite, export et suppression). v0.689 : plus de promesse de gratuité (demande du porteur du 20/12), § 4 Prix réécrit. v0.742 : propriété renforcée, retours des membres, usages interdits, confidentialité, marque, manquements, accord complet, tribunal (art. 13 à 22), documents RH, RGPD, force majeure. v0.790 : offre payante (art. 4 Prix, essai et paiement, art. 12 et 19), « membre » au lieu de « client » (décisions du porteur du 21/12). */
 export default function CguPage() {
   return (
     <LegalPage title="Conditions générales d'utilisation d'ALTAIR">
@@ -68,10 +68,17 @@ export default function CguPage() {
             gratuit. Aucun moyen de paiement n&apos;est demandé pour l&apos;offre de lancement ni pour l&apos;essai.
           </li>
           <li>
+            <strong>Une seule période gratuite par entreprise</strong> : l&apos;offre de lancement et l&apos;essai ne se
+            cumulent pas et ne recommencent pas. Un nouveau compte ouvert pour la même entreprise (même SIREN) ou le
+            même restaurant reprend la date de fin du premier. L&apos;éditeur corrige à la demande une erreur, par
+            exemple pour un restaurant qui a changé de propriétaire.
+          </li>
+          <li>
             <strong>Prix</strong> : {priceCents(MODULE_PRICE_CENTS)} hors taxes par module, par établissement et par
             mois, ou {priceCents(ALL_MODULES_PRICE_CENTS)} hors taxes par établissement et par mois pour tous les
             modules. La TVA s&apos;ajoute au taux en vigueur. Le nombre d&apos;établissements facturés est celui des
-            établissements créés dans le compte.
+            établissements créés dans le compte. Un établissement correspond à un seul lieu : gérer plusieurs
+            restaurants dans un seul établissement est un manquement (article 20).
           </li>
           <li>
             <strong>Sans engagement</strong> : l&apos;abonnement est mensuel et se renouvelle chaque mois. Le membre
@@ -81,13 +88,15 @@ export default function CguPage() {
           <li>
             <strong>Tarif groupe</strong> : un membre qui a au moins {GROUP_MIN_ESTABLISHMENTS} établissements peut
             choisir un engagement d&apos;un an contre une remise de {GROUP_DISCOUNT_PERCENT} %. L&apos;engagement
-            commence au premier paiement, ou le jour où il est choisi si l&apos;abonnement est déjà payant. Le prix
-            reste payé chaque mois. L&apos;engagement se renouvelle pour un an à chaque date anniversaire, sauf
-            résiliation avant cette date. L&apos;éditeur le rappelle par e-mail 30 jours avant.
+            commence au premier paiement ou, si l&apos;abonnement est déjà payant, au début du mois facturé suivant. Le
+            prix reste payé chaque mois. Pendant l&apos;engagement, au moins {GROUP_MIN_ESTABLISHMENTS} établissements
+            sont facturés, même si le compte en garde moins. L&apos;engagement se renouvelle pour un an à chaque date
+            anniversaire, sauf résiliation avant cette date. L&apos;éditeur le rappelle par e-mail 30 jours avant.
           </li>
           <li>
-            <strong>Changement de formule</strong> : un module ou un établissement ajouté ou retiré est pris en compte
-            tout de suite, au prorata, sur la facture suivante.
+            <strong>Changement de formule</strong> : un module ou un établissement ajouté est facturé tout de suite,
+            pour les jours qui restent dans le mois payé. Un module ou un établissement retiré reste ouvert et payé
+            jusqu&apos;à la fin de ce mois, sans remboursement, puis n&apos;est plus facturé.
           </li>
           <li>
             <strong>Paiement et factures</strong> : le paiement se fait d&apos;avance, chaque mois, par carte bancaire
@@ -97,15 +106,22 @@ export default function CguPage() {
           </li>
           <li>
             <strong>Retard</strong> : en cas de paiement refusé, le membre est prévenu et a {GRACE_DAYS} jours pour
-            régulariser. Toute somme en retard porte intérêt à trois fois le taux d&apos;intérêt légal, et une indemnité
-            forfaitaire de 40 € pour frais de recouvrement est due (Code de commerce, art. L441-10 et D441-5).
+            régulariser, puis l&apos;accès s&apos;arrête. Les factures déjà émises restent dues : elles se règlent avant
+            de reprendre un abonnement. Toute somme en retard porte intérêt à trois fois le taux d&apos;intérêt légal,
+            et une indemnité forfaitaire de 40 € pour frais de recouvrement est due (Code de commerce, art. L441-10 et
+            D441-5).
+          </li>
+          <li>
+            <strong>Paiement contesté</strong> : un membre qui n&apos;est pas d&apos;accord avec une facture écrit
+            d&apos;abord à l&apos;éditeur. Si un paiement est repris par la banque du membre, la somme redevient due :
+            le membre a {GRACE_DAYS} jours pour la régler, puis l&apos;accès et l&apos;abonnement s&apos;arrêtent.
           </li>
           <li>
             <strong>Fin de la période gratuite</strong> : le membre est prévenu par e-mail avant la fin. Sans abonnement
-            à cette date, ou sans régularisation d&apos;un paiement refusé, l&apos;accès de son équipe s&apos;arrête et
-            rien d&apos;autre n&apos;est facturé. Le propriétaire peut encore se connecter pour s&apos;abonner,
-            télécharger ses données ou fermer son compte. L&apos;éditeur garde les données au moins 90 jours après
-            l&apos;arrêt, puis peut fermer le compte après un préavis de 30 jours par e-mail.
+            à cette date, l&apos;accès de son équipe s&apos;arrête et rien n&apos;est facturé. Les envois, publications
+            et synchronisations automatiques s&apos;arrêtent avec l&apos;accès. Le propriétaire peut encore se connecter
+            pour s&apos;abonner, télécharger ses données ou fermer son compte. L&apos;éditeur garde les données au moins
+            90 jours après l&apos;arrêt, puis peut fermer le compte après un préavis de 30 jours par e-mail.
           </li>
           <li>
             <strong>Changement de prix</strong> : un nouveau prix est annoncé par e-mail au moins 30 jours à
@@ -387,11 +403,11 @@ export default function CguPage() {
       <section data-cgu-manquements>
         <h2>20. Manquements</h2>
         <p>
-          En cas de manquement aux articles 13 à 17, {EDITOR.name} peut suspendre l&apos;accès tout de suite, puis
-          fermer le compte après avoir permis au membre de s&apos;expliquer. {EDITOR.name} peut aussi demander des
-          dommages et intérêts et agir en contrefaçon (Code de la propriété intellectuelle, art. L335-2 et L335-3) ou en
-          concurrence déloyale. Le membre rembourse les frais raisonnables engagés par {EDITOR.name} pour faire
-          constater et arrêter le manquement.
+          En cas de manquement à l&apos;article 4 (nombre réel d&apos;établissements) ou aux articles 13 à 17,{" "}
+          {EDITOR.name} peut suspendre l&apos;accès tout de suite, puis fermer le compte après avoir permis au membre de
+          s&apos;expliquer. {EDITOR.name} peut aussi demander des dommages et intérêts et agir en contrefaçon (Code de
+          la propriété intellectuelle, art. L335-2 et L335-3) ou en concurrence déloyale. Le membre rembourse les frais
+          raisonnables engagés par {EDITOR.name} pour faire constater et arrêter le manquement.
         </p>
       </section>
       <section data-cgu-accord-complet>

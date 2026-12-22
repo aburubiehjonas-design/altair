@@ -17,6 +17,7 @@ import { enqueueMail, mailboxSummary, platformMail, teamMailConfig } from "@/lib
 import { suspensionMail } from "@/lib/mail/messages";
 import { getPlatformSettings, platformMailOrganizationId } from "@/lib/services/platform/platform-settings";
 import { withoutTenant } from "@/lib/db/tenant";
+import { disputedSince } from "@/lib/billing/state";
 import { DomainError, type DomainErrorOptions } from "@/lib/errors";
 
 type Meta = { ip: string | null };
@@ -125,7 +126,7 @@ export type PlatformOrganization = {
   /** Adresse du premier propriétaire (contact du client). */
   ownerEmail: string | null;
   /** Offre payante : null pour un compte pas encore passé dessus. */
-  billing: { offer: "lancement" | "essai"; freeUntil: Date; status: string | null } | null;
+  billing: { offer: "lancement" | "essai"; freeUntil: Date; status: string | null; owes: boolean } | null;
   /** Modules du client (packs). */
   modulePacks: string[];
   /** Villes des établissements, sans doublon (AD-10). */
@@ -195,10 +196,23 @@ async function listPlatformOrganizationsUnscoped(
     .groupBy(m.organizationId);
   const b = schema.billingAccounts;
   const billing = await dbx
-    .select({ org: b.organizationId, offer: b.offer, freeUntil: b.freeUntil, status: b.status })
+    .select({
+      org: b.organizationId,
+      offer: b.offer,
+      freeUntil: b.freeUntil,
+      status: b.status,
+      pastDueSince: b.pastDueSince,
+      disputes: b.disputes,
+    })
     .from(b)
     .where(inArray(b.organizationId, ids));
-  const billBy = new Map(billing.map(({ org, ...x }) => [org, x]));
+  const billBy = new Map(
+    billing.map(({ org, pastDueSince, disputes, ...x }) => [
+      org,
+      // Paiement refusé ou contesté, pas encore réglé.
+      { ...x, owes: !!(pastDueSince ?? disputedSince(disputes)) },
+    ]),
+  );
   const estBy = new Map(est.map((x) => [x.org, x]));
   const memBy = new Map(members.map((x) => [x.org, x]));
   return orgs.map((x) => {

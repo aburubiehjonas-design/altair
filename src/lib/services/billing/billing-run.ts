@@ -316,7 +316,8 @@ export async function runBilling(now = new Date(), dbx: DB = defaultDb) {
           if (establishments) {
             const notice: Notice = {
               key: `etablissements:${now.toISOString()}`,
-              mail: (b) => establishmentsMail({ ...b, establishments, amount: monthly(a) }),
+              mail: (b) =>
+                establishmentsMail({ ...b, establishments, amount: monthly(a), free: a.status === "trialing" }),
             };
             if (await send(tx, box, to, notice, now)) r.mails++;
           }

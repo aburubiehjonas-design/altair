@@ -1,6 +1,6 @@
 # Feuille de route
 
-**22/12/2026 (v0.788)** : offre payante prête : 6 mois gratuits aux 10 premiers membres avec les vraies places restantes, 2 mois d'essai ensuite, tarifs sur le site, page Abonnement (carte ou prélèvement, factures, résiliation), nouvelles conditions d'utilisation. Reste K-788.
+**22/12/2026 (v0.790)** : offre payante prête : 6 mois gratuits aux 10 premiers membres avec les vraies places restantes, 2 mois d'essai ensuite, tarifs sur le site, page Abonnement (carte ou prélèvement, factures, résiliation), nouvelles conditions d'utilisation. Reste K-790.
 
 **21/12/2026 (v0.787)** : pages communes 100/100, tour 6 : notifications identiques regroupées sur la journée.
 

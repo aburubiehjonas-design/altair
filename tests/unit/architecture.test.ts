@@ -20,6 +20,10 @@ const WRITES = /\.(insert|update|delete)\(/;
 const GUARD = /\bassert[A-Z]\w*\(|\bhasPermission\(/;
 
 const NO_PERMISSION: Record<string, string> = {
+  "stripe-objects.ts": "client et tarifs chez Stripe, appelé par subscription.ts qui vérifie le propriétaire",
+  "subscription-sync.ts":
+    "état relu chez Stripe (événement signé, planificateur) ou action déjà gardée par subscription.ts",
+  "trials.ts": "empreinte de la période gratuite, écrite à l'attribution de l'offre (offer.ts, planificateur)",
   "file-encryption.ts":
     "rechiffrement de nuit des pièces d'avant (planificateur, sans personne connectée), contenu inchangé",
   "account.ts": "compte de l'utilisateur connecté lui-même : chaque action sensible redemande son mot de passe",

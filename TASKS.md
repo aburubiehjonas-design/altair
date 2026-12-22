@@ -2,8 +2,8 @@
 
 ## V2 · Préparation du restaurant pilote
 
-- [x] Offre payante (v0.788, migration 0294 seule) : places de lancement réelles, essai, tarifs, abonnement, factures, coupure, site et CGU (ADR-380).
-- [ ] Offre payante : compte Stripe d'AJM, essai avec les clés de test, relecture des CGU, date d'ouverture (Jonas, K-788).
+- [x] Offre payante (v0.790, migration 0294 seule) : places de lancement réelles, essai, tarifs, abonnement, factures, coupure, site et CGU (ADR-380) ; six audits avec corrections et un test par faille le 22/12.
+- [ ] Offre payante : compte Stripe d'AJM, essai avec les clés de test, relecture des CGU, date d'ouverture (Jonas, K-790).
 - [x] Pages communes 100/100, tour 6 (v0.787) : notifications identiques regroupées sur la journée.
 - [x] Pages communes 100/100, tour 5 (v0.786) : recherche (description, astuce clavier, lien Aide), FAQ de l'Aide avec flèche.
 - [x] Audit HACCP + pages communes 100/100, tour 4 (v0.785) : nuisibles (2 487 → 1 964 px), équipements (2 045 → 1 271 px), personnel, sondes repliés au téléphone.
