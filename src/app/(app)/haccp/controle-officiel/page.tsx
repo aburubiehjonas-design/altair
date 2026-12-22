@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { hasPermission } from "@/lib/auth/permissions";
 import { requirePage } from "@/lib/auth/session";
 import { hygieneInspectionsFor } from "@/lib/services/steering/public-data";
 import { ALIMCONFIANCE_CREDIT, ALIMCONFIANCE_PAGE, HYGIENE_LEVELS } from "@/lib/public-data/alimconfiance";
@@ -55,12 +56,16 @@ export default async function OfficialInspectionsPage({
               Alim&apos;confiance publie les résultats par SIRET. Ajoutez le SIRET de {cur.name} sur sa fiche : ALTAIR
               lira ensuite les contrôles tout seul.
             </p>
-            <Link
-              href={`/administration/etablissements/${cur.id}`}
-              className="mt-2 inline-block text-sm font-medium text-accent underline"
-            >
-              Ouvrir la fiche de l&apos;établissement
-            </Link>
+            {hasPermission(s.ctx, "structure.manage") ? (
+              <Link
+                href={`/administration/etablissements/${cur.id}`}
+                className="mt-2 inline-flex min-h-11 items-center text-sm font-medium text-accent underline"
+              >
+                Ouvrir la fiche de l&apos;établissement
+              </Link>
+            ) : (
+              <p className="mt-2 text-sm">Demandez à la direction de l&apos;ajouter.</p>
+            )}
           </Card>
         ) : !h.checkedAt ? (
           <Card data-alimconfiance="attente">

@@ -108,7 +108,7 @@ export default async function ConnectPage({
               <div className="flex flex-wrap items-start justify-between gap-2">
                 <div>
                   <h2 className="text-lead font-semibold text-fg">
-                    <Link href={`/connect/${c.provider}`} className="hover:underline">
+                    <Link href={`/connect/${c.provider}`} className="inline-flex min-h-6 items-center hover:underline">
                       {c.name}
                     </Link>
                   </h2>
