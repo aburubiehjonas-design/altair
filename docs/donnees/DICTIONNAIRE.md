@@ -5,7 +5,7 @@ Fichier généré par `pnpm db:dictionnaire` (scripts/dictionnaire-donnees.ts) d
 `src/lib/db/schema/`. Colonnes « personnel » et « secret » : même classement qu'Admin ALTAIR › Base de données
 (jamais affichées en clair).
 
-304 tables, 4034 colonnes, 1080 clés étrangères, 1370 index, 567 contrôles, 135 déclencheurs.
+306 tables, 4081 colonnes, 1088 clés étrangères, 1383 index, 574 contrôles, 135 déclencheurs.
 
 | Domaine | Tables | Schéma des relations |
 |---|---|---|
@@ -15,7 +15,7 @@ Fichier généré par `pnpm db:dictionnaire` (scripts/dictionnaire-donnees.ts) d
 | [HACCP et hygiène](#haccp) | 55 | [erd/haccp.mmd](erd/haccp.mmd) |
 | [Achats et stocks](#achats) | 61 | [erd/achats.mmd](erd/achats.mmd) |
 | [Finance et ventes](#finance) | 34 | [erd/finance.mmd](erd/finance.mmd) |
-| [Clients et marketing](#clients) | 49 | [erd/clients.mmd](erd/clients.mmd) |
+| [Clients et marketing](#clients) | 51 | [erd/clients.mmd](erd/clients.mmd) |
 | [Outils et automatisations](#outils) | 23 | [erd/outils.mmd](erd/outils.mmd) |
 
 <a id="securite"></a>
@@ -798,7 +798,7 @@ Clés étrangères : `company_id` → companies(id), suppression refusée ; `org
 
 Index : `establishments_company_id_fk_idx` `btree (company_id)` ; `establishments_org_idx` `btree (organization_id)` ; `establishments_pkey` (clé primaire) `btree (id)`.
 
-Contrôles : `establishments_kind_ck` `CHECK ((kind = ANY (ARRAY['restaurant'::text, 'brasserie'::text, 'cafe'::text, 'bar'::text, 'autre'::text])))` ; `establishments_signature_auto_ck` `CHECK (((planning_signature_auto IS NULL) OR (planning_signature_auto = ANY (ARRAY['semaine'::text, 'mois'::text]))))`.
+Contrôles : `establishments_kind_ck` `CHECK ((kind = ANY (ARRAY['restaurant'::text, 'brasserie'::text, 'rapide'::text, 'cafe'::text, 'bar'::text, 'autre'::text])))` ; `establishments_signature_auto_ck` `CHECK (((planning_signature_auto IS NULL) OR (planning_signature_auto = ANY (ARRAY['semaine'::text, 'mois'::text]))))`.
 
 Déclencheurs : `establishments_normalize_contacts`.
 
@@ -2348,7 +2348,7 @@ Relevés, nettoyage, étiquettes, sondes, contrôles, maintenance.
 | [haccp_sealed_exports](#t-haccp_sealed_exports) | Registres HACCP scellés (v0.172) : empreinte SHA-256 du PDF exporté et jeton public de vérification (QR imprimé dans le PDF). | 11 | RLS par organisation |
 | [haccp_thermometers](#t-haccp_thermometers) | Thermomètres de l'établissement (v0.399) : vérifiés chaque mois dans l'eau glacée (0 °C). | 9 | RLS par organisation |
 | [incidents](#t-incidents) | Registre des incidents (hors panne d'équipement, suivie en Maintenance) : client, accident, casse, vol, sécurité, hygiène… | 18 | RLS par organisation |
-| [inspection_shares](#t-inspection_shares) | Lien temporaire en lecture seule pour un contrôleur (mode S.O.S., v0.95, ADR-105). | 16 | RLS par organisation |
+| [inspection_shares](#t-inspection_shares) | Lien temporaire en lecture seule pour un contrôleur (mode S.O.S., v0.95, ADR-105). | 17 | RLS par organisation |
 | [kitchen_labels](#t-kitchen_labels) | Étiquette cuisine imprimée : préparation maison (DLC + liste INCO), produit entamé (DLC secondaire) ou plat témoin. | 29 | RLS par organisation |
 | [lab_contracts](#t-lab_contracts) | Prélèvements laboratoire (v0.252) : contrat du laboratoire, passages (date, prélèvements, résultat) et documents (contrat, rapport ou dossier du passage), sur le modèle des nuisibles. | 14 | RLS par organisation |
 | [lab_documents](#t-lab_documents) | — | 14 | RLS par organisation |
@@ -3113,12 +3113,13 @@ Lien temporaire en lecture seule pour un contrôleur (mode S.O.S., v0.95, ADR-10
 | `scope` | text | non | `'conformite'::text` |  |
 | `period_from` | date | oui |  |  |
 | `period_to` | date | oui |  |  |
+| `pieces` | jsonb | non | `'[]'::jsonb` |  |
 
 Clés étrangères : `created_by` → users(id), suppression mise à vide ; `establishment_id` → establishments(id), suppression en cascade ; `organization_id` → organizations(id), suppression en cascade.
 
 Index : `inspection_shares_created_by_fkx` `btree (created_by)` ; `inspection_shares_est_idx` `btree (organization_id, establishment_id)` ; `inspection_shares_establishment_id_fk_idx` `btree (establishment_id)` ; `inspection_shares_pkey` (clé primaire) `btree (id)` ; `inspection_shares_token_uq` (unique) `btree (token_hash)`.
 
-Contrôles : `inspection_shares_scope_ck` `CHECK (((scope = ANY (ARRAY['conformite'::text, 'haccp'::text, 'rh'::text])) AND ((scope = 'conformite'::text) OR ((period_from IS NOT NULL) AND (period_to IS NOT NULL) AND (period_from <= period_to)))))`.
+Contrôles : `inspection_shares_scope_ck` `CHECK (((scope = ANY (ARRAY['conformite'::text, 'haccp'::text, 'rh'::text, 'administratif'::text])) AND ((scope = 'conformite'::text) OR ((period_from IS NOT NULL) AND (period_to IS NOT NULL) AND (period_from <= period_to)))))`.
 
 <a id="t-kitchen_labels"></a>
 
@@ -6803,6 +6804,8 @@ Réservations, clients, avis, réseaux, affichage, carte.
 | [studio_visuals](#t-studio_visuals) | Visuel enregistré : modèle (menu du jour, plat, événement, avis), format (carré, portrait, story, Facebook), contenu saisi et photo éventuelle. | 13 | RLS par organisation |
 | [whatsapp_sends](#t-whatsapp_sends) | Message WhatsApp automatique (modèle validé par Meta) à un client d'accord : file d'envoi et historique. | 15 | RLS par organisation |
 | [whatsapp_settings](#t-whatsapp_settings) | WhatsApp d'un établissement (v0.447, Marketing › WhatsApp) : numéro pour le bouton « Écrire sur WhatsApp » (gratuit) et, en option, compte WhatsApp Business Platform (API Cloud de Meta) du restaurant pour les envois a… | 10 | RLS par organisation |
+| [xiaohongshu_posts](#t-xiaohongshu_posts) | Publications Xiaohongshu préparées par ALTAIR et publiées à la main par une personne (v0.791). | 28 | RLS par organisation |
+| [xiaohongshu_profiles](#t-xiaohongshu_profiles) | Xiaohongshu (v0.791) : compte relié (un lien de profil par établissement, jamais de mot de passe) et réglages. | 18 | RLS par organisation |
 
 <a id="t-ad_budgets"></a>
 
@@ -8302,6 +8305,82 @@ Index : `whatsapp_settings_org_idx` `btree (organization_id)` ; `whatsapp_settin
 
 Contrôles : `whatsapp_settings_cap_ck` `CHECK (((monthly_cap >= 1) AND (monthly_cap <= 10000)))` ; `whatsapp_settings_phone_ck` `CHECK (((contact_phone IS NULL) OR (contact_phone ~ '^[1-9][0-9]{7,14}$'::text)))`.
 
+<a id="t-xiaohongshu_posts"></a>
+
+### xiaohongshu_posts
+
+Publications Xiaohongshu préparées par ALTAIR et publiées à la main par une personne (v0.791).
+
+| Colonne | Type | Vide permis | Défaut | Classe |
+|---|---|---|---|---|
+| `id` | uuid | non | `gen_random_uuid()` |  |
+| `organization_id` | uuid | non |  |  |
+| `establishment_id` | uuid | non |  |  |
+| `kind` | text | non |  |  |
+| `source` | text | non | `'manuel'::text` |  |
+| `source_key` | text | oui |  |  |
+| `label` | text | non |  |  |
+| `title` | text | non |  |  |
+| `body` | text | non |  | personnel |
+| `french` | text | oui |  |  |
+| `hashtags` | text[] | non | `'{}'::text[]` |  |
+| `media_ids` | uuid[] | non |  |  |
+| `scheduled_at` | timestamptz | non |  |  |
+| `status` | text | non |  |  |
+| `remind_at` | timestamptz | oui |  |  |
+| `published_at` | timestamptz | oui |  |  |
+| `comments_at` | timestamptz | oui |  |  |
+| `comments_step` | smallint | non | `0` |  |
+| `comments_due` | boolean | non | `false` |  |
+| `views` | integer | oui |  |  |
+| `likes` | integer | oui |  |  |
+| `saves` | integer | oui |  |  |
+| `comments` | integer | oui |  |  |
+| `stats_at` | timestamptz | oui |  |  |
+| `approved_by` | uuid | oui |  |  |
+| `created_by` | uuid | oui |  |  |
+| `created_at` | timestamptz | non | `now()` |  |
+| `updated_at` | timestamptz | non | `now()` |  |
+
+Clés étrangères : `approved_by` → users(id), suppression mise à vide ; `created_by` → users(id), suppression mise à vide ; `establishment_id` → establishments(id), suppression en cascade ; `organization_id` → organizations(id), suppression en cascade.
+
+Index : `xiaohongshu_posts_approved_by_idx` `btree (approved_by)` ; `xiaohongshu_posts_cal_idx` `btree (organization_id, establishment_id, scheduled_at)` ; `xiaohongshu_posts_comments_idx` `btree (comments_at) WHERE (comments_at IS NOT NULL)` ; `xiaohongshu_posts_created_by_idx` `btree (created_by)` ; `xiaohongshu_posts_establishment_idx` `btree (establishment_id)` ; `xiaohongshu_posts_pkey` (clé primaire) `btree (id)` ; `xiaohongshu_posts_remind_idx` `btree (remind_at) WHERE (remind_at IS NOT NULL)` ; `xiaohongshu_posts_source_uq` (unique) `btree (establishment_id, source, source_key) WHERE (source_key IS NOT NULL)`.
+
+Contrôles : `xiaohongshu_posts_kind_ck` `CHECK ((kind = ANY (ARRAY['plat'::text, 'menu'::text, 'soiree'::text, 'fermeture'::text, 'ambiance'::text])))` ; `xiaohongshu_posts_media_ck` `CHECK (((cardinality(media_ids) >= 1) AND (cardinality(media_ids) <= 18)))` ; `xiaohongshu_posts_source_ck` `CHECK ((source = ANY (ARRAY['manuel'::text, 'photo'::text, 'fermeture'::text, 'menu'::text, 'instagram'::text])))` ; `xiaohongshu_posts_stats_ck` `CHECK (((COALESCE(views, 0) >= 0) AND (COALESCE(likes, 0) >= 0) AND (COALESCE(saves, 0) >= 0) AND (COALESCE(comments, 0) >= 0)))` ; `xiaohongshu_posts_status_ck` `CHECK ((status = ANY (ARRAY['a_valider'::text, 'prete'::text, 'programmee'::text, 'publiee'::text, 'annulee'::text])))` ; `xiaohongshu_posts_text_ck` `CHECK ((((char_length(title) >= 1) AND (char_length(title) <= 20)) AND ((char_length(body) >= 1) AND (char_length(body) <= 1000)) AND (cardinality(hashtags) <= 10)))`.
+
+<a id="t-xiaohongshu_profiles"></a>
+
+### xiaohongshu_profiles
+
+Xiaohongshu (v0.791) : compte relié (un lien de profil par établissement, jamais de mot de passe) et réglages.
+
+| Colonne | Type | Vide permis | Défaut | Classe |
+|---|---|---|---|---|
+| `establishment_id` | uuid | non |  |  |
+| `organization_id` | uuid | non |  |  |
+| `account_name` | text | oui |  |  |
+| `account_key` | text | oui |  |  |
+| `linked_at` | timestamptz | oui |  |  |
+| `linked_by` | uuid | oui |  |  |
+| `auto_photos` | boolean | non | `false` |  |
+| `auto_closures` | boolean | non | `false` |  |
+| `auto_menus` | boolean | non | `false` |  |
+| `auto_instagram` | boolean | non | `false` |  |
+| `auto_since` | timestamptz | oui |  |  |
+| `remind_publish` | boolean | non | `true` |  |
+| `remind_comments` | boolean | non | `true` |  |
+| `menu_zh` | boolean | non | `false` |  |
+| `alipay` | boolean | non | `false` |  |
+| `dish_names` | jsonb | non | `'{}'::jsonb` |  |
+| `updated_by` | uuid | oui |  |  |
+| `updated_at` | timestamptz | non | `now()` |  |
+
+Clés étrangères : `establishment_id` → establishments(id), suppression en cascade ; `linked_by` → users(id), suppression mise à vide ; `organization_id` → organizations(id), suppression en cascade ; `updated_by` → users(id), suppression mise à vide.
+
+Index : `xiaohongshu_profiles_account_uq` (unique) `btree (organization_id, account_key) WHERE (account_key IS NOT NULL)` ; `xiaohongshu_profiles_linked_by_idx` `btree (linked_by)` ; `xiaohongshu_profiles_org_idx` `btree (organization_id)` ; `xiaohongshu_profiles_pkey` (clé primaire) `btree (establishment_id)` ; `xiaohongshu_profiles_updated_by_idx` `btree (updated_by)`.
+
+Contrôles : `xiaohongshu_profiles_link_ck` `CHECK (((account_key IS NULL) = (account_name IS NULL)))`.
+
 <a id="outils"></a>
 
 ## Outils et automatisations
@@ -8618,7 +8697,7 @@ Documents de l'établissement et leurs échéances (lot 8, étape 2) : assurance
 
 Clés étrangères : `created_by` → users(id), suppression aucune action ; `duplicate_of_id` → business_documents(id), suppression mise à vide ; `establishment_id` → establishments(id), suppression refusée ; `organization_id` → organizations(id), suppression en cascade ; `replaced_by_id` → business_documents(id), suppression mise à vide.
 
-Index : `business_documents_checklist_uq` (unique) `btree (organization_id, establishment_id, checklist_code) WHERE ((checklist_code IS NOT NULL) AND (archived_at IS NULL))` ; `business_documents_created_by_fkx` `btree (created_by)` ; `business_documents_duplicate_of_id_fk_idx` `btree (duplicate_of_id)` ; `business_documents_establishment_id_fk_idx` `btree (establishment_id)` ; `business_documents_org_idx` `btree (organization_id, establishment_id, expires_on)` ; `business_documents_pkey` (clé primaire) `btree (id)` ; `business_documents_replaced_by_id_fk_idx` `btree (replaced_by_id)` ; `business_documents_sha_idx` `btree (organization_id, sha256)`.
+Index : `business_documents_checklist_uq` (unique) `btree (organization_id, establishment_id, checklist_code) WHERE ((checklist_code IS NOT NULL) AND (checklist_code !~~ 'serie_%'::text) AND (archived_at IS NULL))` ; `business_documents_created_by_fkx` `btree (created_by)` ; `business_documents_duplicate_of_id_fk_idx` `btree (duplicate_of_id)` ; `business_documents_establishment_id_fk_idx` `btree (establishment_id)` ; `business_documents_org_idx` `btree (organization_id, establishment_id, expires_on)` ; `business_documents_pkey` (clé primaire) `btree (id)` ; `business_documents_replaced_by_id_fk_idx` `btree (replaced_by_id)` ; `business_documents_sha_idx` `btree (organization_id, sha256)`.
 
 Contrôles : `business_documents_notice_ck` `CHECK (((notice_on IS NULL) OR (expires_on IS NULL) OR (notice_on <= expires_on)))` ; `business_documents_reminder_ck` `CHECK (((reminder_days >= 0) AND (reminder_days <= 365)))` ; `business_documents_sensitivity_ck` `CHECK ((sensitivity = ANY (ARRAY['normal'::text, 'confidentiel'::text, 'restreint'::text])))` ; `business_documents_size_ck` `CHECK (((size IS NULL) OR (size <= 5242880)))`.
 

@@ -4,6 +4,7 @@ import {
   Circle,
   type LucideIcon,
   Bell,
+  BookHeart,
   BookOpen,
   Camera,
   ThumbsUp,
@@ -68,6 +69,7 @@ import { SidebarRecentPages } from "./recent-pages";
 
 export const NAV_ICONS: Record<string, LucideIcon> = {
   Bell,
+  BookHeart,
   BookOpen,
   Camera,
   ThumbsUp,

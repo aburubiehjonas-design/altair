@@ -2045,6 +2045,20 @@
       "when": 1797883635638,
       "tag": "0293_base_tables_vides",
       "breakpoints": true
+    },
+    {
+      "idx": 292,
+      "version": "7",
+      "when": 1797940349054,
+      "tag": "0294_xiaohongshu",
+      "breakpoints": true
+    },
+    {
+      "idx": 293,
+      "version": "7",
+      "when": 1797942888961,
+      "tag": "0295_administratif",
+      "breakpoints": true
     }
   ]
 }

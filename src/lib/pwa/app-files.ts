@@ -46,6 +46,7 @@ export const APP_FILE_ROUTES: readonly RegExp[] = [
   /^\/stocks\/export$/,
   /^\/ventes\/modele$/,
   /^\/whatsapp\/contacts$/,
+  /^\/xiaohongshu\/photo\/[^/]+\/[^/]+$/,
 ];
 
 /** Chemin (avec ou sans requête) d'un fichier ALTAIR à ouvrir hors de la vue web ? */
