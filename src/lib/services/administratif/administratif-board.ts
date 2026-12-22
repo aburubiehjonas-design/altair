@@ -13,7 +13,6 @@ import {
   FAMILIES,
   PIECES,
   concerned,
-  pieceByCode,
   type Activity,
   type FamilyCode,
   type PieceDef,
