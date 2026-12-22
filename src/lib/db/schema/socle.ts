@@ -149,9 +149,15 @@ export const sessions = pgTable(
     userAgent: text("user_agent"),
     /** Session d'assistance (/plateforme) : l'administrateur ALTAIR connecté sur le compte de ce client (2 h au plus, bandeau « Quitter »). */
     impersonatorUserId: uuid("impersonator_user_id").references(() => users.id, { onDelete: "cascade" }),
+    /**
+     * Compte administrateur ALTAIR (page « Appareils connectés ») : dernière activité, écrite au plus toutes les 5 minutes,
+     * et appareil connu qui a ouvert la session. Null pour les autres comptes ou une session plus ancienne.
+     */
+    lastSeenAt: timestamp("last_seen_at", { withTimezone: true }),
+    deviceId: uuid("device_id").references((): AnyPgColumn => knownDevices.id, { onDelete: "set null" }),
     createdAt: createdAt(),
   },
-  (t) => [index("sessions_user_idx").on(t.userId)],
+  (t) => [index("sessions_user_idx").on(t.userId), index("sessions_device_id_fk_idx").on(t.deviceId)],
 );
 
 /**

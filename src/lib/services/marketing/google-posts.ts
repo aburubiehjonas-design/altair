@@ -270,7 +270,7 @@ export function publishReadiness(s: GoogleAccessState): {
       ready: false,
       code: "account",
       text: "Compte Google non relié : reliez-le avec « Se connecter avec Google ».",
-      href: "/connect/comptes",
+      href: "/administration/connexions",
     };
   if (!s.location)
     return {

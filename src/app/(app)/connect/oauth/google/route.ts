@@ -6,7 +6,7 @@ import { redirectTo } from "@/lib/http/redirect";
 
 const GOOGLE_FLOW_COOKIE = "altair_google_oauth";
 const GOOGLE_BACK_COOKIE = "altair_google_back";
-/** Page où revenir : Réglages › Connexions (v0.569 ; avant, Marketing › Google) ; sinon « Comptes à relier ». */
+/** Page où revenir : Réglages › Connexions (v0.569 ; avant, Marketing › Google) ; la seule page où un compte se relie. */
 const safeBack = (v: string | null) =>
   v === "/administration/connexions" ? v : v === "/reputation/google" ? "/administration/connexions" : null;
 
@@ -32,7 +32,7 @@ export async function GET(req: Request) {
     return new Response(null, { status: 302, headers: { Location: url, "Cache-Control": "no-store" } });
   } catch (e) {
     const msg = e instanceof GoogleAccountError ? e.message : "Connexion Google impossible pour le moment.";
-    const back = safeBack(new URL(req.url).searchParams.get("retour")) ?? "/connect/comptes";
+    const back = safeBack(new URL(req.url).searchParams.get("retour")) ?? "/administration/connexions";
     return redirectTo(`${back}?erreur=${encodeURIComponent(msg)}`, 302);
   }
 }

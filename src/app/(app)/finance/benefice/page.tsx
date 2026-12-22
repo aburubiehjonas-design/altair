@@ -799,8 +799,8 @@ export default async function ProfitPage({
                 <li>
                   Coût des marchandises : inventaires validés si deux encadrent la période, sinon factures d&apos;achat
                   (reprises de Pennylane une fois relié,{" "}
-                  <Link className="text-accent hover:underline" href="/connect/comptes">
-                    Comptes à relier
+                  <Link className="text-accent hover:underline" href="/administration/connexions">
+                    Connexions
                   </Link>
                   ).
                 </li>
