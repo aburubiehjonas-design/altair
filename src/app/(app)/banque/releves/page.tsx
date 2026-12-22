@@ -168,7 +168,7 @@ export default async function StatementsPage({
                 <li key={b.category ?? "none"} className="flex items-center justify-between gap-2 py-2">
                   <Link
                     href={`/banque/operations?e=${est.id}&c=${b.category ?? "a_classer"}&from=${month}-01&to=${today}`}
-                    className={`hover:text-accent ${b.category ? "" : "text-warning"}`}
+                    className={`py-1 hover:text-accent ${b.category ? "" : "text-warning"}`}
                   >
                     {bankCategoryLabel(b.category)} <span className="text-xs text-muted">({b.n})</span>
                   </Link>

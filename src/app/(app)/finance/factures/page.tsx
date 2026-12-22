@@ -379,7 +379,7 @@ export default async function InvoicesPage({
             <EmptyState
               title={rows.length ? "Aucune facture dans ce filtre" : "Aucune facture Pennylane sur la période"}
             >
-              {rows.length ? null : (
+              {rows.length || !hasPermission(s.ctx, "bank.view") ? null : (
                 <Link href="/banque/pennylane" className="font-medium text-accent hover:underline">
                   Pennylane
                 </Link>

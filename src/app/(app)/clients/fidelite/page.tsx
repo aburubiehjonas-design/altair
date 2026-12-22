@@ -327,7 +327,10 @@ export default async function LoyaltyPage({
               ciblent ces clients, s&apos;ils ont donné leur accord e-mail.
             </p>
             {hasPermission(s.ctx, "marketing.manage") && (
-              <Link href="/marketing/nouvelle" className="mt-2 inline-block text-sm text-accent hover:underline">
+              <Link
+                href="/marketing/nouvelle"
+                className="mt-2 inline-flex min-h-11 items-center text-sm text-accent hover:underline"
+              >
                 Préparer une campagne
               </Link>
             )}
