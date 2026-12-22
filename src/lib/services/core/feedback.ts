@@ -1,5 +1,5 @@
 /**
- * Idées et demandes (v0.799) : chaque membre d'un restaurant écrit à l'équipe ALTAIR (idée, demande de modification,
+ * Idées et demandes (v0.800) : chaque membre d'un restaurant écrit à l'équipe ALTAIR (idée, demande de modification,
  * problème, question) depuis l'ampoule en haut de l'écran, suit l'avancement et répond. L'équipe ALTAIR traite tout dans
  * Admin ALTAIR › Demandes (`platform/platform-feedback.ts`).
  *

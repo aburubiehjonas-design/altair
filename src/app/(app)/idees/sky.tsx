@@ -69,7 +69,7 @@ export function Sky({ children, className, grand }: { children: ReactNode; class
         {dust.map(([x, y, size], i) => (
           <span
             key={i}
-            className="star-twinkle absolute rounded-full bg-white/80"
+            className={cn("star-twinkle absolute rounded-full bg-white/80", !grand && "hidden sm:block")}
             style={{ left: `${x}%`, top: `${y}%`, width: size, height: size, animationDelay: `${(i * 7) % 45}00ms` }}
           />
         ))}
@@ -78,7 +78,7 @@ export function Sky({ children, className, grand }: { children: ReactNode; class
           className={cn(
             "absolute",
             grand
-              ? "right-3 top-4 h-32 sm:right-10 sm:top-6 sm:h-56"
+              ? "right-2 top-4 h-28 sm:right-10 sm:top-6 sm:h-56"
               : "right-8 top-1/2 hidden h-[88%] max-h-72 -translate-y-1/2 sm:block",
           )}
         >

@@ -15,7 +15,7 @@ import { dateTimeFr } from "../tabs";
 export const generateMetadata = platformMetadata("Demandes · Administration ALTAIR");
 export const dynamic = "force-dynamic";
 
-/** Admin ALTAIR › Demandes (v0.799) : ce que les restaurants ont envoyé depuis l'ampoule, « À traiter » d'abord. */
+/** Admin ALTAIR › Demandes (v0.800) : ce que les restaurants ont envoyé depuis l'ampoule, « À traiter » d'abord. */
 export default async function RequestsPage({
   searchParams,
 }: {

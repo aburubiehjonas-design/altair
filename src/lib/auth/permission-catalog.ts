@@ -189,7 +189,7 @@ export const PERMISSION_GROUPS: PermissionGroup[] = [
         code: "feedback.use",
         label: "Boîte à idées",
         retired: true,
-      } /* sans effet depuis la v0.799 : tout membre écrit à ALTAIR */,
+      } /* sans effet depuis la v0.800 : tout membre écrit à ALTAIR */,
       { code: "feedback.manage", label: "Trier la boîte à idées", retired: true },
       { code: "connect.view", label: "Voir les connecteurs (Pennylane, caisse…)", modules: ["integrations"] },
       {

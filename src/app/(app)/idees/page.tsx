@@ -15,7 +15,7 @@ import { KindBadge, StatusBadge } from "@/components/feedback/thread";
 
 export const metadata: Metadata = { title: "IA.LTAIR" };
 
-/** Idées et demandes à l'équipe ALTAIR (v0.799) : le formulaire, puis les demandes déjà envoyées et leur avancement. */
+/** Idées et demandes à l'équipe ALTAIR (v0.800) : le formulaire, puis les demandes déjà envoyées et leur avancement. */
 export default async function IdeasPage({
   searchParams,
 }: {

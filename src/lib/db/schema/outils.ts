@@ -137,7 +137,7 @@ export const aiMessages = pgTable(
 );
 
 /**
- * Idées, demandes de modification, problèmes et questions envoyés à l'équipe ALTAIR depuis n'importe quel écran (v0.799).
+ * Idées, demandes de modification, problèmes et questions envoyés à l'équipe ALTAIR depuis n'importe quel écran (v0.800).
  * Le contexte (page, module, rôle, version, navigateur) est joint automatiquement. Statuts : recue → etude → prevue →
  * en_cours → livree, ou pas_maintenant (avec raison). Lue par son auteur, la direction du restaurant et l'équipe ALTAIR.
  * `merged_into_id` : ancien regroupement de la boîte à idées interne (avant le 05/12/2026), plus écrit.
@@ -149,7 +149,7 @@ export const feedbackItems = pgTable(
     organizationId: uuid("organization_id")
       .notNull()
       .references(() => organizations.id, { onDelete: "cascade" }),
-    /** Établissement concerné ; null : tout le compte (v0.799). */
+    /** Établissement concerné ; null : tout le compte (v0.800). */
     establishmentId: uuid("establishment_id").references(() => establishments.id, { onDelete: "set null" }),
     number: integer("number").notNull(),
     kind: text("kind").notNull(),
@@ -176,6 +176,7 @@ export const feedbackItems = pgTable(
   },
   (t) => [
     uniqueIndex("feedback_items_number_uq").on(t.organizationId, t.number),
+    index("feedback_items_establishment_idx").on(t.establishmentId),
     index("feedback_items_created_idx").on(t.createdAt),
     index("feedback_items_org_idx").on(t.organizationId, t.status, t.createdAt),
     check("feedback_items_kind_ck", sql`${t.kind} IN ('idee', 'modification', 'probleme', 'question')`),
@@ -186,7 +187,7 @@ export const feedbackItems = pgTable(
   ],
 );
 
-/** Ancienne boîte à idées interne (retirée le 05/12/2026) : une voix par personne et par idée ; plus écrite depuis la v0.799. */
+/** Ancienne boîte à idées interne (retirée le 05/12/2026) : une voix par personne et par idée ; plus écrite depuis la v0.800. */
 export const feedbackVotes = pgTable(
   "feedback_votes",
   {

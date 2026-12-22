@@ -45,13 +45,30 @@ export default async function MyProfilePage() {
       </div>
     </details>
   );
+  // Idées et demandes à l'équipe ALTAIR : aussi pour un compte « Mon planning » seul, même sans fiche salarié reliée.
+  const ideas = (
+    <Link
+      href="/idees?depuis=/mon-planning/moi"
+      className="mb-4 flex items-center gap-3 rounded-2xl border border-border bg-surface px-4 py-3 shadow-xs hover:border-border-strong"
+      data-idee-link
+    >
+      <span className="flex-1 text-sm">
+        <span className="block font-semibold text-fg">
+          <Lightbulb aria-hidden className="inline h-4 w-4 -mt-0.5 shrink-0" /> IA.LTAIR
+        </span>
+        <span className="block text-xs text-muted">Une fonction qui manque, un écran à changer</span>
+      </span>
+      <ChevronRight className="h-4 w-4 text-muted" aria-hidden />
+    </Link>
+  );
   if (!p)
     return (
       <>
         <EmptyState title="Votre compte n'est relié à aucune fiche salarié">
           Demandez à votre responsable d&apos;ouvrir votre accès depuis votre fiche.
         </EmptyState>
-        <div className="mt-4">{password}</div>
+        <div className="mt-4">{ideas}</div>
+        {password}
       </>
     );
   const e = p.employee,
@@ -95,20 +112,7 @@ export default async function MyProfilePage() {
         </span>
         <ChevronRight className="h-4 w-4 text-muted" aria-hidden />
       </Link>
-      {/* v0.799 : idées et demandes à l'équipe ALTAIR, aussi pour un compte « Mon planning » seul. */}
-      <Link
-        href="/idees?depuis=/mon-planning/moi"
-        className="mb-4 flex items-center gap-3 rounded-2xl border border-border bg-surface px-4 py-3 shadow-xs hover:border-border-strong"
-        data-idee-link
-      >
-        <span className="flex-1 text-sm">
-          <span className="block font-semibold text-fg">
-            <Lightbulb aria-hidden className="inline h-4 w-4 -mt-0.5 shrink-0" /> IA.LTAIR
-          </span>
-          <span className="block text-xs text-muted">Une fonction qui manque, un écran à changer</span>
-        </span>
-        <ChevronRight className="h-4 w-4 text-muted" aria-hidden />
-      </Link>
+      {ideas}
       <div className="grid gap-4 md:grid-cols-2 md:items-start">
         <section className={card}>
           <h2 className="mb-1 text-body font-bold text-fg">Contrat en cours</h2>

@@ -59,6 +59,7 @@ export function SubmitForm({
   const [s, dispatch, pending] = useActionState(submitFeedbackAction, IDLE);
   const [kind, setKind] = useState<FeedbackKind>("idee");
   const [shot, setShot] = useState<{ blob: Blob; url: string } | null>(null);
+  const [shotError, setShotError] = useState<string | null>(null);
   const [reading, setReading] = useState(false);
   const input = useRef<HTMLInputElement>(null);
   const url = shot?.url;
@@ -72,8 +73,12 @@ export function SubmitForm({
     if (!f) return;
     setReading(true);
     const blob = await shrinkPhoto(f);
-    setShot({ blob, url: URL.createObjectURL(blob) });
     setReading(false);
+    // Format que le navigateur ne sait pas lire, ou image d'origine trop lourde : dit tout de suite, le texte est gardé.
+    if (blob === f && (!/^image\/(jpeg|png|webp)$/.test(f.type) || f.size > 5 * 1024 * 1024))
+      return setShotError("Cette image ne peut pas être lue. Choisissez une photo JPEG, PNG ou WebP de moins de 5 Mo.");
+    setShotError(null);
+    setShot({ blob, url: URL.createObjectURL(blob) });
   };
   const t = COPY[kind];
   return (
@@ -190,7 +195,10 @@ export function SubmitForm({
           {pending ? "Envoi…" : "Envoyer à ALTAIR"}
         </Button>
       </div>
-      <div aria-live="polite">{s.message && <Alert tone="danger" title={s.message} />}</div>
+      <div aria-live="polite" className="space-y-2">
+        {shotError && <Alert tone="danger" title={shotError} />}
+        {s.message && <Alert tone="danger" title={s.message} />}
+      </div>
       <p className="text-xs leading-relaxed text-muted">
         Vous, la direction de votre restaurant et l&apos;équipe ALTAIR pouvez la lire.
         {pagePath && " La page d'où vous venez est jointe pour nous aider."}

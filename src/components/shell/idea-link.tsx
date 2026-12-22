@@ -3,7 +3,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Lightbulb } from "lucide-react";
 
-/** Ampoule en haut de chaque écran (v0.799) : une idée ou une demande à l'équipe ALTAIR, avec la page d'où l'on vient. */
+/** Ampoule en haut de chaque écran (v0.800) : une idée ou une demande à l'équipe ALTAIR, avec la page d'où l'on vient. */
 export function IdeaLink() {
   const path = usePathname() ?? "/";
   const here = path === "/idees" || path.startsWith("/idees/");

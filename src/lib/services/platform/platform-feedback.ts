@@ -1,5 +1,5 @@
 /**
- * Admin ALTAIR › Demandes (v0.799) : idées, demandes de modification, problèmes et questions de tous les restaurants
+ * Admin ALTAIR › Demandes (v0.800) : idées, demandes de modification, problèmes et questions de tous les restaurants
  * (écrits depuis l'ampoule, voir core/feedback.ts). Réservé aux administrateurs ALTAIR, droit relu en base à chaque appel.
  * Seules les demandes que les restaurants ont eux-mêmes envoyées à ALTAIR sont lues, jamais une donnée métier.
  */
