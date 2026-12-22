@@ -299,6 +299,30 @@ button:not(:disabled), [role="button"], summary, label[for] { cursor: pointer; }
 @keyframes star-in { from { opacity: 0; transform: scale(0); } 70% { opacity: 1; transform: scale(1.35); } to { opacity: 1; transform: scale(1); } }
 @keyframes shoot { 0% { opacity: 0; transform: rotate(24deg) translateX(0); } 2% { opacity: 1; } 9%, 100% { opacity: 0; transform: rotate(24deg) translateX(260px); } }
 .sky-glow { background: radial-gradient(60% 90% at 82% 30%, rgb(92 142 220 / 0.34), transparent 70%), radial-gradient(45% 60% at 20% 0%, rgb(70 110 190 / 0.22), transparent 70%); }
+/* Petit logo IA.LTAIR de la barre du haut : plaque de ciel en relief qui pivote, deux plans d'étoiles, reflet qui passe.
+   Dessiné quatre fois plus grand puis réduit : le texte reste net pendant qu'il tourne. */
+.ia-tap { position: relative; width: 5rem; height: 2.75rem; perspective: 260px; border-radius: 0.8rem; }
+.ia-chip { position: absolute; left: 50%; top: 50%; display: grid; place-items: center; width: 18rem; height: 7.2rem; margin: -3.6rem 0 0 -9rem; overflow: hidden; border-radius: 2.4rem; transform: scale3d(0.25, 0.25, 0.25);
+  background: radial-gradient(75% 130% at 88% 25%, #3f7fe8 0%, transparent 62%), radial-gradient(60% 110% at 45% 0%, rgb(150 45 90 / 0.5), transparent 70%), linear-gradient(120deg, #06142e, #0c2d5e);
+  box-shadow: 0 4px 0 #1d4583, 0 8px 0 #0a2350, 0 12px 0 #06142e, 0 28px 44px -10px rgb(6 20 46 / 0.6), inset 0 4px 0 rgb(255 255 255 / 0.28); }
+.ia-chip::after { content: ""; position: absolute; inset: 0; background: linear-gradient(105deg, transparent 40%, rgb(255 255 255 / 0.5) 50%, transparent 60%); transform: translateX(-110%); }
+.ia-stars { position: absolute; inset: 0 -240px 0 0; background: radial-gradient(circle at 32px 24px, white 2.6px, transparent 5px), radial-gradient(circle at 108px 88px, #bcd6ff 2.4px, transparent 4.4px), radial-gradient(circle at 176px 30px, white 2px, transparent 4px); background-size: 240px 115px; opacity: 0.7; }
+.ia-near { background: radial-gradient(circle at 72px 98px, white 4px, transparent 7px), radial-gradient(circle at 204px 14px, white 3.6px, transparent 6.4px); background-size: 240px 115px; opacity: 0.9; }
+.ia-word { position: relative; display: flex; font-size: 3.35rem; font-weight: 700; line-height: 1; letter-spacing: 0.01em; color: #faf7f0; text-shadow: 0 3px 0 #7fa3d8, 0 6px 0 #2c5596, 0 12px 18px rgb(0 8 30 / 0.7); }
+.ia-word b { color: #9cc4ff; font-weight: 700; }
+.ia-tap[aria-current="page"] .ia-chip { outline: 6px solid #9cc4ff; outline-offset: 6px; }
+@media (max-width: 639px) { .ia-tap { width: 4rem; } .ia-chip { width: 15.4rem; height: 6.6rem; margin: -3.3rem 0 0 -7.7rem; } .ia-word { font-size: 2.95rem; } }
+@media (max-width: 379px) { .ia-tap { width: 3.5rem; } .ia-chip { width: 13.8rem; margin-left: -6.9rem; } .ia-word { font-size: 2.7rem; } }
+@keyframes ia-turn { 0%, 100% { transform: scale3d(0.25, 0.25, 0.25) rotateY(-20deg) rotateX(9deg); } 50% { transform: scale3d(0.25, 0.25, 0.25) rotateY(20deg) rotateX(-7deg); } }
+@keyframes ia-drift { to { transform: translateX(-240px); } }
+@keyframes ia-gleam { 0%, 62% { transform: translateX(-110%); } 82%, 100% { transform: translateX(110%); } }
+@media (prefers-reduced-motion: no-preference) {
+  .ia-chip { animation: ia-turn 6s ease-in-out infinite; }
+  .ia-chip::after { animation: ia-gleam 6s ease-in-out infinite; }
+  .ia-stars { animation: ia-drift 11s linear infinite; }
+  .ia-near { animation-duration: 5s; }
+  .ia-tap:hover .ia-chip { animation-duration: 2.6s; }
+}
 /* Ciel 3D (v0.800) : le canevas remplace le dessin fixe ; le titre s'incline avec la vue (--sky-x, --sky-y en degrés). */
 .sky-canvas { opacity: 0; transition: opacity 600ms ease; }
 [data-sky3d] .sky-canvas { opacity: 1; }

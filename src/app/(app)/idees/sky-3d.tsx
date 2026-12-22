@@ -31,19 +31,19 @@ const LINKS = [
   [5, 6],
   [5, 8],
 ] as const;
-const FIELD = 900;
+const FIELD = 2400;
 const TRAIL = 110;
 
 const QUAD_VS = `attribute vec2 p; void main(){ gl_Position = vec4(p, 0., 1.); }`;
 const NEBULA_FS = `precision highp float;
-uniform vec2 res; uniform float t, calm; uniform vec2 look;
+uniform vec2 res; uniform float t, calm, unit; uniform vec2 look;
 float h(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
 float n(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.-2.*f);
   return mix(mix(h(i), h(i+vec2(1,0)), f.x), mix(h(i+vec2(0,1)), h(i+vec2(1,1)), f.x), f.y); }
 float fbm(vec2 p){ float v = 0., a = .5; for(int i=0;i<5;i++){ v += a*n(p); p = mat2(1.6,1.2,-1.2,1.6)*p; a *= .5; } return v; }
 void main(){
   vec2 uv = gl_FragCoord.xy / res;
-  vec2 p = (gl_FragCoord.xy - .5*res) / res.y;
+  vec2 p = (gl_FragCoord.xy - vec2(.5*res.x, res.y - .5*unit)) / unit;
   vec3 c = mix(vec3(.016,.055,.15), vec3(.04,.15,.33), clamp(uv.x*.75 + (1.-uv.y)*.35, 0., 1.));
   vec2 far = p*1.5 + look*.10 + vec2(t*.010, 0.);
   vec2 near = p*2.3 + look*.28 + vec2(t*.022, t*.006);
@@ -58,15 +58,15 @@ void main(){
 }`;
 /** Points : « m » = 0 champ d'étoiles qui avance, 1 constellation, 2 point déjà placé en pixels. */
 const POINT_VS = `attribute vec4 a; attribute vec2 b;
-uniform vec2 res; uniform float t, dpr, m, scale; uniform vec2 look, at; uniform mat3 rot;
+uniform vec2 res; uniform float t, dpr, m, scale, trip, lag, unit; uniform vec2 look, at; uniform mat3 rot;
 varying float alpha; varying float tint; varying float spike;
 void main(){
   spike = 0.; tint = b.x; vec2 px; float size;
   if (m < .5) {
-    float z = fract(a.z - t*.018); float depth = .12 + z*1.6;
+    float z = fract(a.z - trip) + lag; float depth = .12 + z*1.6;
     vec2 q = a.xy / depth; q += look * .16 / depth;
-    px = res*.5 + q * res.y * .5; size = a.w * dpr * (.55 / depth + .5);
-    alpha = smoothstep(1., .75, z) * smoothstep(0., .07, z) * (.72 + .28*sin(t*(1.+b.y*2.) + b.y*40.));
+    px = vec2(res.x*.5, res.y - unit*.5) + q * unit * .5; size = a.w * dpr * (.55 / depth + .5);
+    alpha = smoothstep(1., .75, z) * smoothstep(0., .07, z) * (1. - lag*7.) * (.72 + .28*sin(t*(1.+b.y*2.) + b.y*40.));
   } else if (m < 1.5) {
     vec3 q = rot * a.xyz; float k = 3.2 / (3.2 - q.z);
     px = at + q.xy * k * scale; size = a.w * dpr * k * k * (scale / dpr / 105.) * 2.4;
@@ -127,7 +127,7 @@ const node = (i: number): [number, number, number] => [
   EAGLE[i]![2] / 60,
 ];
 
-function start(canvas: HTMLCanvasElement, box: HTMLElement, grand: boolean): (() => void) | null {
+function start(canvas: HTMLCanvasElement, box: HTMLElement, grand: boolean, arrive: boolean): (() => void) | null {
   const gl = canvas.getContext("webgl", { alpha: false, antialias: true, powerPreference: "low-power" });
   if (!gl) return null;
   const nebula = build(gl, QUAD_VS, NEBULA_FS),
@@ -157,9 +157,12 @@ function start(canvas: HTMLCanvasElement, box: HTMLElement, grand: boolean): (()
     look = { x: 0, y: 0 };
   let w = 0,
     h = 0,
-    dpr = 1;
+    dpr = 1,
+    detail = 1;
   const resize = () => {
-    dpr = Math.min(devicePixelRatio || 1, 2);
+    dpr =
+      Math.min(devicePixelRatio || 1, 2, Math.sqrt(1.5e6 / Math.max(1, canvas.clientWidth * canvas.clientHeight))) *
+      detail;
     w = canvas.width = Math.max(1, Math.round(canvas.clientWidth * dpr));
     h = canvas.height = Math.max(1, Math.round(canvas.clientHeight * dpr));
     gl.viewport(0, 0, w, h);
@@ -174,7 +177,16 @@ function start(canvas: HTMLCanvasElement, box: HTMLElement, grand: boolean): (()
     gl.vertexAttribPointer(c, 2, gl.FLOAT, false, 24, 16);
   };
 
+  // Voyage dans les étoiles : lent d'habitude, en vitesse lumière pendant un envoi, puis il ralentit.
+  let trip = 0,
+    warp = arrive ? 1 : 0,
+    before = 0;
   const draw = (t: number) => {
+    const dt = t - before;
+    before = t;
+    warp +=
+      ((box.hasAttribute("data-warp") ? 1 : 0) - warp) * Math.min(1, dt * (box.hasAttribute("data-warp") ? 5 : 1.6));
+    trip += dt * (0.018 + warp * 0.55);
     look.x += (aim.x - look.x) * 0.06;
     look.y += (aim.y - look.y) * 0.06;
     const tall = box.clientHeight,
@@ -200,6 +212,9 @@ function start(canvas: HTMLCanvasElement, box: HTMLElement, grand: boolean): (()
     gl.vertexAttribPointer(q, 2, gl.FLOAT, false, 0, 0);
     gl.uniform2f(nebula.u("res"), w, h);
     gl.uniform1f(nebula.u("t"), t);
+    // Hauteur de référence : le ciel garde ses proportions quand le bandeau s'allonge avec le formulaire.
+    const unit = Math.min(h, 330 * dpr) + Math.max(0, h - 330 * dpr) * 0.45;
+    gl.uniform1f(nebula.u("unit"), unit);
     gl.uniform2f(nebula.u("look"), look.x, look.y);
     gl.uniform1f(nebula.u("calm"), grand ? -1 : phone ? 1 : 0.6);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
@@ -230,7 +245,14 @@ function start(canvas: HTMLCanvasElement, box: HTMLElement, grand: boolean): (()
     gl.uniformMatrix3fv(points.u("rot"), false, rot);
     bindPoints(fieldBuf);
     gl.uniform1f(points.u("m"), 0);
-    gl.drawArrays(gl.POINTS, 0, grand ? FIELD : FIELD / 3);
+    gl.uniform1f(points.u("trip"), trip);
+    gl.uniform1f(points.u("unit"), h);
+    // En vitesse lumière, chaque étoile est redessinée derrière elle : une traînée.
+    const streak = warp > 0.03 ? 40 : 1;
+    for (let i = 0; i < streak; i++) {
+      gl.uniform1f(points.u("lag"), i * 0.0028 * warp);
+      gl.drawArrays(gl.POINTS, 0, grand ? FIELD : warp > 0.03 ? FIELD / 2 : FIELD / 8);
+    }
     if (showEagle) {
       bindPoints(eagleBuf);
       gl.uniform1f(points.u("m"), 1);
@@ -266,6 +288,9 @@ function start(canvas: HTMLCanvasElement, box: HTMLElement, grand: boolean): (()
     gl.uniform1f(points.u("m"), 2);
     if (life < 1.35) gl.drawArrays(gl.POINTS, LINKS.length, TRAIL);
 
+    // La vitre du formulaire ne suit que le pointeur : immobile dès qu'il s'arrête, pour viser et lire sans gêne.
+    box.style.setProperty("--tilt-x", (look.x * 2.6).toFixed(1));
+    box.style.setProperty("--tilt-y", (-look.y * 2.2).toFixed(1));
     box.style.setProperty("--sky-x", (look.x * 11 + Math.sin(t * 0.5) * 4).toFixed(2));
     box.style.setProperty("--sky-y", (-look.y * 9 + Math.sin(t * 0.37) * 3).toFixed(2));
   };
@@ -274,11 +299,21 @@ function start(canvas: HTMLCanvasElement, box: HTMLElement, grand: boolean): (()
   let frame = 0,
     seen = true,
     clock = 0,
-    last = 0;
+    last = 0,
+    slow = 0;
   const loop = (now: number) => {
+    const gap = last ? now - last : 0;
     clock += last ? Math.min(now - last, 60) / 1000 : 0;
     last = now;
     draw(clock);
+    // Appareil lent : l'image est calculée moins finement plutôt que saccadée.
+    slow = gap > 30 ? slow + 1 : Math.max(0, slow - 1);
+    if (slow > 24 && detail > 0.5) {
+      slow = 0;
+      detail *= 0.75;
+      resize();
+      draw(clock);
+    }
     frame = requestAnimationFrame(loop);
   };
   /** Marche seulement quand le bandeau est à l'écran, l'onglet visible et les animations permises. */
@@ -308,7 +343,7 @@ function start(canvas: HTMLCanvasElement, box: HTMLElement, grand: boolean): (()
   });
   const ro = new ResizeObserver(() => {
     resize();
-    if (still.matches) draw(clock);
+    draw(clock); // agrandir un canevas l'efface
   });
   resize();
   draw(0);
@@ -331,7 +366,7 @@ function start(canvas: HTMLCanvasElement, box: HTMLElement, grand: boolean): (()
   };
 }
 
-export function Sky3D({ grand = false }: { grand?: boolean }) {
+export function Sky3D({ grand = false, arrive = false }: { grand?: boolean; arrive?: boolean }) {
   const ref = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     const canvas = ref.current,
@@ -349,7 +384,7 @@ export function Sky3D({ grand = false }: { grand?: boolean }) {
     };
     const run = () => {
       try {
-        stop = start(canvas, box, grand);
+        stop = start(canvas, box, grand, arrive);
         if (stop) box.dataset.sky3d = "";
       } catch {
         fallback();
@@ -363,6 +398,6 @@ export function Sky3D({ grand = false }: { grand?: boolean }) {
       canvas.removeEventListener("webglcontextrestored", run);
       fallback();
     };
-  }, [grand]);
+  }, [grand, arrive]);
   return <canvas ref={ref} className="sky-canvas absolute inset-0 h-full w-full" />;
 }
