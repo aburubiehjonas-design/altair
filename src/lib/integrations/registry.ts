@@ -85,13 +85,13 @@ export const CONNECTORS: readonly ConnectorDef[] = [
     priority: 1,
     phase: 2,
     officialApi:
-      "API « salesdata » v2 de Cashpad, sans documentation publique : clôtures (archives), contenu d'une clôture (tickets, lignes, paiements, TVA) et journée en cours (live_data). Accès délivrés par Cashpad, établissement par établissement.",
+      "API « salesdata » v2 de Cashpad, documentée par Cashpad (cashpad.notion.site, « APIs ») : clôtures (archives), contenu d'une clôture (tickets, lignes, formules, remises, paiements, TVA), synthèses produits ; journée en cours (live_data, absente de la doc). Accès délivrés par Cashpad, établissement par établissement.",
     verification: "documented_unverified",
     verificationNote:
-      "Relu le 19/12/2026. Pages d'aide Chift, Skello et Belorder : les accès (identifiant d'installation, adresse du serveur) se demandent au support Cashpad (support@cashpad.fr) ou au revendeur. Connecteur libre tap-cashpad (github.com/uptilab2/tap-cashpad, AGPL, aucun code repris) : serveur https://www6.cashpad.net/api/salesdata/v2/<installation>/, paramètres apiuser_email et apiuser_token, routes archives, archive_content et live_data. Codé en v0.635.2 (lecture seule), jamais appelé réellement : unité des montants (euros ou centimes) confirmée par le restaurant sur un vrai chiffre au premier test ; forme exacte des réponses à confirmer au premier appel réel (K-671).",
+      "Relu le 19/12/2026. Pages d'aide Chift, Skello et Belorder : les accès (identifiant d'installation, adresse du serveur) se demandent au support Cashpad (support@cashpad.fr) ou au revendeur. Connecteur libre tap-cashpad (github.com/uptilab2/tap-cashpad, AGPL, aucun code repris) : serveur https://www6.cashpad.net/api/salesdata/v2/<installation>/, paramètres apiuser_email et apiuser_token, routes archives, archive_content et live_data. Codé en v0.635.2 (lecture seule). Documentation officielle lue le 22/12/2026 (v0.799.0) : réponse { succeeded, version, data } ; tous les nombres décimaux multipliés par 1 000 (montants, quantités, taux : 55 = 5,5 %) ; date fiscale d'une clôture = range_begin_date ; repas du personnel (staff) hors chiffre d'affaires ; formules (menu, menu_value_incl_taxes) et remises (discount) détaillées par ligne. Jamais appelé réellement : à confirmer sur une vraie clé (K-671).",
     source:
-      "github.com/uptilab2/tap-cashpad (code lu le 19/12/2026) ; docs.chift.eu (connecteur Cashpad), help.skello.io « How to connect Skello to Cashpad », belorder.zendesk.com « Activer votre caisse Cashpad »",
-    checkedOn: "2026-12-19",
+      "cashpad.notion.site/APIs-134c0bb4d0df43009a22b42540123fda (documentation officielle, lue le 22/12/2026) ; github.com/uptilab2/tap-cashpad (code lu le 19/12/2026) ; docs.chift.eu (connecteur Cashpad), help.skello.io « How to connect Skello to Cashpad », belorder.zendesk.com « Activer votre caisse Cashpad »",
+    checkedOn: "2026-12-22",
     auth: "Identifiant d'installation + e-mail de l'utilisateur API + clé API (chiffrée AES-256-GCM dans ALTAIR), par établissement",
     dataScope:
       "Clôtures : tickets, lignes (produit, quantité, prix, TVA), serveur, table, couverts, mode de consommation, paiements, annulations ; journée en cours (total, tickets, couverts, paiements).",
