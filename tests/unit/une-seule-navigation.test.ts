@@ -13,9 +13,10 @@ describe("Une seule navigation", () => {
     "instagram",
     "facebook",
     "whatsapp",
+    "xiaohongshu",
     "referencement",
   ];
-  it("Marketing : 9 pages rangées en 5 entrées, chaque ancienne adresse active toujours une entrée", () => {
+  it("Marketing : 10 pages rangées en 5 entrées, chaque ancienne adresse active toujours une entrée", () => {
     const cat = categoriesFor([], marketing).find((c) => c.code === "marketing")!;
     expect(cat.entries.map((e) => e.label)).toEqual([
       "Mes fichiers",
@@ -25,7 +26,7 @@ describe("Une seule navigation", () => {
       "Réseaux sociaux",
     ]);
     const reseaux = cat.entries.find((e) => e.label === "Réseaux sociaux")!;
-    expect(reseaux.children?.map((c) => c.href)).toEqual(["/instagram", "/facebook", "/whatsapp"]);
+    expect(reseaux.children?.map((c) => c.href)).toEqual(["/instagram", "/facebook", "/xiaohongshu", "/whatsapp"]);
     for (const [path, href] of [
       ["/facebook/programmer", "/instagram"],
       ["/marketing/nouvelle", "/clients"],
