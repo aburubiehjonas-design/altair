@@ -22,7 +22,7 @@ export const APP_FILE_ROUTES: readonly RegExp[] = [
   /^\/equipe\/signatures\/[^/]+$/,
   /^\/fichiers\/[^/]+$/,
   /^\/finance\/factures\/[^/]+\/fichier$/,
-  /^\/administratif\/(affichage\/pdf|annuaire\/urgences|postes\/[^/]+\/pdf|ventes\/(affiche|qcm\/note|resultats\/pdf)|controles\/dossier|documents\/fichier\/[^/]+)$/,
+  /^\/administratif\/(affichage\/pdf|annuaire\/urgences|postes\/[^/]+\/pdf|ventes\/(affiche|qcm\/note|resultats\/pdf)|objectif\/((semaine|bilan)\/)?pdf|controles\/dossier|documents\/fichier\/[^/]+)$/,
   /^\/fournisseurs\/exporter$/,
   /^\/groupes\/[^/]+\/pdf$/,
   /^\/haccp\/(archives\/pdf|dossier\/pdf|etiquettes\/pdf|historique\/export|importer\/fichier|pms\/pdf|pms\/version|receptions\/export|temperatures\/export)$/,

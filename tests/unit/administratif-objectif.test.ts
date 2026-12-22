@@ -1,0 +1,141 @@
+/** v0.805 : objectif du mois découpé, écarts expliqués, phrases du bilan. Chiffres inventés pour le test. */
+import { describe, expect, it } from "vitest";
+import {
+  amountInput,
+  coversFor,
+  daysBetween,
+  explainGap,
+  growth,
+  isoWeekday,
+  monthInsights,
+  monthPeriod,
+  ofMonth,
+  payrollGap,
+  shiftMonth,
+  slotOf,
+  spreadGoal,
+  totalsOf,
+  weekInsights,
+  weekdayProfile,
+  weeksOfMonth,
+  type DayGoal,
+  type DaySales,
+} from "@/lib/administratif/objectives";
+import { heatLevel } from "@/lib/administratif/objective-pdf";
+import { D } from "@/lib/finance";
+
+const sales = (date: string, ttc: string): DaySales => ({ date, ttc, ht: ttc, covers: 10, status: "real_unvalidated" });
+// Huit semaines avant décembre 2026 : fermé le dimanche, le samedi vaut deux jours.
+const history = daysBetween("2026-10-06", "2026-11-30")
+  .filter((d) => isoWeekday(d) !== 7)
+  .map((d) => sales(d, isoWeekday(d) === 6 ? "2000" : "1000"));
+const day = (date: string, goal: string | null, sold: string | null, covers: number | null = 10): DayGoal => ({
+  date,
+  goal,
+  closed: false,
+  labels: [],
+  sales: sold,
+  salesHt: sold,
+  covers: sold === null ? null : covers,
+});
+
+describe("Mois découpé", () => {
+  it("les semaines suivent le calendrier, coupées au 1er et au dernier jour", () => {
+    expect(weeksOfMonth("2026-12")).toEqual([
+      { from: "2026-12-01", to: "2026-12-06" },
+      { from: "2026-12-07", to: "2026-12-13" },
+      { from: "2026-12-14", to: "2026-12-20" },
+      { from: "2026-12-21", to: "2026-12-27" },
+      { from: "2026-12-28", to: "2026-12-31" },
+    ]);
+    expect(shiftMonth("2026-12", 1)).toBe("2027-01");
+    expect(monthPeriod("2028-02").to).toBe("2028-02-29");
+    expect([ofMonth("2026-10"), ofMonth("2026-12")]).toEqual(["d'octobre", "de décembre"]);
+  });
+  it("la somme des jours vaut l'objectif au centime, le jour fermé d'habitude reste à zéro", () => {
+    const p = weekdayProfile(history);
+    expect(p.known).toBe(true);
+    expect(p.average[6]).toBeNull();
+    const d = spreadGoal("2026-12", "100000.01", p, new Map());
+    expect([...d.values()].reduce((a, x) => a.plus(x.goal!), new D(0)).toFixed(2)).toBe("100000.01");
+    expect(d.get("2026-12-06")).toMatchObject({ goal: "0.00", closed: true });
+    expect(new D(d.get("2026-12-05")!.goal!).div(d.get("2026-12-04")!.goal!).toFixed(3)).toBe("2.000");
+  });
+  it("fermeture saisie et événement déplacent l'objectif, sans changer le total", () => {
+    const note = { date: "", closed: false, labels: [], impacts: [] };
+    const d = spreadGoal(
+      "2026-12",
+      "50000",
+      weekdayProfile(history),
+      new Map([
+        ["2026-12-25", { ...note, closed: true }],
+        ["2026-12-31", { ...note, impacts: ["50"] }],
+      ]),
+    );
+    expect(d.get("2026-12-25")).toMatchObject({ goal: "0.00", closed: true });
+    expect(new D(d.get("2026-12-31")!.goal!).div(d.get("2026-12-30")!.goal!).toFixed(2)).toBe("1.50");
+    expect([...d.values()].reduce((a, x) => a.plus(x.goal!), new D(0)).toFixed(2)).toBe("50000.00");
+  });
+  it("moins de deux semaines de ventes : les jours comptent pareil, et c'est dit", () => {
+    const p = weekdayProfile(history.slice(0, 5));
+    expect(p.known).toBe(false);
+    expect(spreadGoal("2026-12", "3100", p, new Map()).get("2026-12-06")!.goal).toBe("100.00");
+    expect(spreadGoal("2026-12", null, p, new Map()).get("2026-12-06")!.goal).toBeNull();
+  });
+});
+
+describe("Écarts", () => {
+  it("une vente absente reste absente, jamais zéro", () => {
+    expect(totalsOf([day("2026-12-01", "100", null)])).toMatchObject({
+      sales: null,
+      gap: null,
+      silent: ["2026-12-01"],
+    });
+    expect(totalsOf([day("2026-12-01", null, "80")])).toMatchObject({ goal: null, gap: null, pct: null });
+    expect(totalsOf([day("2026-12-01", "100", "80", null)]).covers).toBeNull();
+    expect(growth("10", null)).toBeNull();
+  });
+  it("couverts et couvert moyen expliquent tout l'écart", () => {
+    const t = totalsOf([day("2026-12-01", "1000", "900", 30)]);
+    const why = explainGap(t, "25")!;
+    expect(why).toEqual({ covers: "-250.00", average: "150.00" });
+    expect(new D(why.covers).plus(why.average).toFixed(2)).toBe(t.gap);
+    expect(explainGap({ ...t, covers: null }, "25")).toBeNull();
+    expect(coversFor("1001", "10")).toBe(101);
+  });
+  it("les phrases viennent des chiffres", () => {
+    const days = [day("2026-12-07", "1000", "1010"), day("2026-12-08", "1000", "500"), day("2026-12-09", "1000", null)];
+    const list = weekInsights(days, totalsOf(days.slice(0, 2)), "2026-12", "2026-12-08");
+    expect(list.map((x) => x.title)).toEqual(["Mardi 8 a pesé.", "Un jour sans vente.", "Le mois est en retard."]);
+    const weeks = [
+      { from: "2026-12-01", to: "2026-12-06", totals: totalsOf([day("2026-12-01", "1000", "1100")]) },
+      { from: "2026-12-07", to: "2026-12-13", totals: totalsOf([day("2026-12-07", "1000", "800")]) },
+    ];
+    const totals = totalsOf([day("2026-12-01", "1000", "1100"), day("2026-12-07", "1000", "800")]);
+    const m = monthInsights({ totals, average: "95", goalAverage: "100", goalCovers: 20, weeks });
+    expect(m.map((x) => x.title)).toEqual([
+      expect.stringMatching(/^Le couvert moyen : −100/),
+      expect.stringMatching(/^Les couverts : 0/),
+      "La semaine la plus dure : 7 au 13.",
+    ]);
+    expect(m[2]!.text).toContain("Sans elle, l'objectif était atteint.");
+  });
+  it("masse salariale : le dépassement se dit en points", () => {
+    expect(payrollGap("34.96", "35")).toEqual({ text: "Tenue", good: true });
+    expect(payrollGap("37.2", "35")).toEqual({ text: "+2,2 points", good: false });
+    expect(payrollGap(null, "35")).toBeNull();
+  });
+});
+
+describe("Saisie et créneaux", () => {
+  it("montants tapés à la française", () => {
+    expect(amountInput("132 000")).toBe("132000");
+    expect(amountInput("132\u202f000,50 €")).toBe("132000.50");
+    for (const x of ["", "0", "-5", "abc", "1,234"]) expect(amountInput(x)).toBeNull();
+  });
+  it("après minuit, la vente compte pour le soir", () => {
+    expect([1, 8, 12, 16, 20].map(slotOf)).toEqual([3, 0, 1, 2, 3]);
+    expect(heatLevel(0, 100)).toBe(0);
+    expect(heatLevel(100, 100)).toBe(4);
+  });
+});

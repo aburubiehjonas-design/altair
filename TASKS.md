@@ -9,7 +9,8 @@
 - [x] Module Administratif, lot 1 (v0.797, migration 0296, maquette validée par Jonas le 22/12) : documents, 13 dossiers de contrôle, affichage obligatoire déplacé de RH, pièces HACCP et RH lues en direct.
 - [x] Module Administratif, lot 2 (v0.801, migration 0299) : annuaire et fiches de poste signées.
 - [x] Module Administratif, lot 3 (v0.804, migration 0300) : étapes de vente, QCM et résultats.
-- [ ] Module Administratif, suite : Objectif/Analyse, envois automatiques ; clôtures Z et factures reprises toutes seules (K-781).
+- [x] Module Administratif, lot 4 (v0.805, migration 0301) : objectif et analyses, PDF, envois automatiques coupés par défaut.
+- [ ] Module Administratif, suite : page « Envois et accès », comparaison entre établissements ; clôtures Z et factures reprises toutes seules (K-781).
 - [x] Appareils connectés du compte administrateur ALTAIR (v0.796, migration 0295) : liste, déconnexion d’un appareil ou de tous les autres.
 - [x] Panier Achats (v0.793) : produit ajouté pendant le chargement du panier partagé gardé (e2e 05 `[data-cart-banner]`).
 - [x] DPAE par le compte concentrateur d'ALTAIR (v0.792) : autorisation par établissement, sans mot de passe client, bouton « Tester la connexion ».

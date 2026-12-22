@@ -1,0 +1,227 @@
+/** v0.805 : objectif et analyses (saisie, TVA, droits, planning, PDF, envois une seule fois par période). Données fictives. */
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { and, eq } from "drizzle-orm";
+import { db, pool, schema } from "@/lib/db/pool";
+import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
+import { addDays } from "@/lib/finance";
+import { daysBetween, isoWeekday } from "@/lib/administratif/objectives";
+import { createCompany, createEstablishment } from "@/lib/services/account/structure";
+import {
+  goalToPlanning,
+  monthReview,
+  objectiveMonth,
+  saveObjective,
+  weekReview,
+} from "@/lib/services/administratif/administratif-objectifs";
+import {
+  mailObjectivePdf,
+  objectivePdf,
+  objectiveSendingSettings,
+  runObjectiveSendings,
+  saveObjectiveSendings,
+} from "@/lib/services/administratif/administratif-objectifs-envois";
+import { saveMailSettings } from "@/lib/services/core/mail";
+import { saveBudget } from "@/lib/services/finance/budget";
+import { createUser } from "@/lib/services/core/auth";
+import { makeTenant, resetTestDatabase } from "./helpers";
+
+const TODAY = "2026-12-22";
+let A: Awaited<ReturnType<typeof makeTenant>>, B: Awaited<ReturnType<typeof makeTenant>>;
+let est: string, empty: string;
+const as = (role: AccessContext["role"]): AccessContext => ({ ...A.ctx, role });
+const sell = async (days: string[]) => {
+  const [batch] = await db
+    .insert(schema.salesImportBatches)
+    .values({
+      organizationId: A.ctx.organizationId,
+      establishmentId: est,
+      source: "csv",
+      fileName: `${days[0]}.csv`,
+      fileSha256: days[0]!,
+      rowCount: days.length,
+      totalHt: "0",
+      totalTtc: "0",
+      periodFrom: days[0]!,
+      periodTo: days.at(-1)!,
+      status: "completed",
+      importedBy: A.ctx.userId,
+    })
+    .returning({ id: schema.salesImportBatches.id });
+  await db.insert(schema.salesEntries).values(
+    days.map((d) => ({
+      organizationId: A.ctx.organizationId,
+      establishmentId: est,
+      batchId: batch!.id,
+      businessDate: d,
+      ticketRef: d,
+      amountHt: "1000.00",
+      vatRate: "0.1000",
+      vatAmount: "100.00",
+      amountTtc: "1100.00",
+      covers: 50,
+      rowHash: d,
+    })),
+  );
+};
+const mails = () => db.select().from(schema.emailOutbox).where(eq(schema.emailOutbox.kind, "objectif_analyses"));
+
+beforeAll(async () => {
+  await resetTestDatabase();
+  A = await makeTenant("Objectif");
+  B = await makeTenant("ObjectifVoisin");
+  const company = (await createCompany(A.ctx, { legalName: "Objectif SAS" })).id;
+  est = (await createEstablishment(A.ctx, { companyId: company, name: "Bistrot Objectif" })).id;
+  empty = (await createEstablishment(A.ctx, { companyId: company, name: "Bistrot sans vente" })).id;
+  // Fermé le dimanche ; ventes jusqu'au lundi 21/12.
+  await sell(daysBetween("2026-10-01", "2026-12-21").filter((d) => isoWeekday(d) !== 7));
+});
+afterAll(() => pool.end());
+
+describe("Objectif du mois", () => {
+  it("un montant TTC suffit : HT d'après la TVA des ventes, jours, couverts", async () => {
+    expect((await objectiveMonth(A.ctx, est, "2026-12", TODAY)).goal).toBeNull();
+    await saveObjective(A.ctx, est, { month: "2026-12", revenueTtc: "33 000", covers: "" }, TODAY);
+    const o = await objectiveMonth(A.ctx, est, "2026-12", TODAY);
+    expect(o.goal).toMatchObject({ ttc: "33000.00", source: "tape", covers: 1500 });
+    const [row] = await db.select().from(schema.monthlyBudgets).where(eq(schema.monthlyBudgets.establishmentId, est));
+    expect(row).toMatchObject({ revenueTtc: "33000.0000", revenueHt: "30000.0000", covers: null });
+    expect(o.openDays).toBe(27);
+    expect(o.weeks.at(-1)!.cumulated).toBe("33000.00");
+    expect(o.done.sales).toBe("19800.00");
+    expect(o.rest).toBe("13200.00");
+    expect(o.daysLeft).toBe(9);
+    expect(o.slots).toBeNull();
+  });
+  it("sans vente importée, le HT est demandé et rien n'est inventé", async () => {
+    await expect(
+      saveObjective(A.ctx, empty, { month: "2026-12", revenueTtc: "10000", covers: "" }, TODAY),
+    ).rejects.toThrow("hors taxes");
+    await saveObjective(A.ctx, empty, { month: "2026-12", revenueTtc: "11000", revenueHt: "10000", covers: "" }, TODAY);
+    const o = await objectiveMonth(A.ctx, empty, "2026-12", TODAY);
+    expect(o.goal).toMatchObject({ ttc: "11000.00", covers: null, average: null });
+    expect(o).toMatchObject({ profileKnown: false, done: { sales: null } });
+    const r = await weekReview(A.ctx, empty, "2026-12-14", TODAY);
+    expect(r.totals).toMatchObject({ sales: null, gap: null });
+  });
+  it("changer le CA HT dans Finance › Budget remplace l'objectif TTC tapé, la même valeur le garde", async () => {
+    const budget = (revenueHt: string) => saveBudget(A.ctx, { establishmentId: est, month: "2026-12", revenueHt });
+    await budget("30000");
+    expect((await objectiveMonth(A.ctx, est, "2026-12", TODAY)).goal).toMatchObject({ source: "tape" });
+    await budget("40000");
+    expect((await objectiveMonth(A.ctx, est, "2026-12", TODAY)).goal).toMatchObject({
+      ttc: "44000.00",
+      source: "budget",
+    });
+    await saveObjective(A.ctx, est, { month: "2026-12", revenueTtc: "33000", covers: "" }, TODAY);
+  });
+  it("semaine et bilan : objectif et ventes portent sur les mêmes jours", async () => {
+    const w = await weekReview(A.ctx, est, "2026-12-16", TODAY);
+    expect(w).toMatchObject({ from: "2026-12-14", to: "2026-12-20", partial: false });
+    expect(w.totals.sales).toBe("6600.00");
+    const m = await monthReview(A.ctx, est, "2026-12", TODAY);
+    expect(m).toMatchObject({ partial: true, until: "2026-12-21" });
+    expect(m.totals.sales).toBe("19800.00");
+    expect(Number(m.totals.goal)).toBeLessThan(33000);
+    expect((await monthReview(A.ctx, est, "2026-11", TODAY)).totals.goal).toBeNull();
+  });
+  it("droits et cloisonnement", async () => {
+    await expect(objectiveMonth(as("rh"), est, "2026-12", TODAY)).rejects.toBeInstanceOf(PermissionDeniedError);
+    await expect(
+      saveObjective(as("manager"), est, { month: "2026-12", revenueTtc: "1", covers: "" }, TODAY),
+    ).rejects.toBeInstanceOf(PermissionDeniedError);
+    await expect(objectiveMonth(B.ctx, est, "2026-12", TODAY)).rejects.toThrow();
+    await expect(saveObjective(B.ctx, est, { month: "2026-12", revenueTtc: "1", covers: "" }, TODAY)).rejects.toThrow();
+    await expect(objectiveMonth(A.ctx, est, "2026-13", TODAY)).rejects.toThrow();
+  });
+  it("les ventes visées HT arrivent dans le planning de la semaine", async () => {
+    await goalToPlanning(A.ctx, est, "2026-12-21", TODAY);
+    const rows = await db
+      .select()
+      .from(schema.planningDayBudgets)
+      .where(eq(schema.planningDayBudgets.establishmentId, est));
+    expect(rows).toHaveLength(7);
+    expect(rows.find((r) => r.date === "2026-12-27")!.salesHt).toBe("0.0000");
+    await expect(goalToPlanning(as("viewer"), est, "2026-12-21", TODAY)).rejects.toBeInstanceOf(PermissionDeniedError);
+  });
+});
+
+describe("PDF et envois", () => {
+  it("les trois PDF s'ouvrent, avec ou sans chiffres de salaires", async () => {
+    for (const [kind, at] of [
+      ["semaine", "2026-12-14"],
+      ["bilan", "2026-12"],
+      ["plan", "2026-12"],
+    ] as const)
+      for (const team of [false, true]) {
+        const pdf = await objectivePdf(A.ctx, est, kind, at, TODAY, team);
+        expect(Buffer.from(pdf).subarray(0, 4).toString()).toBe("%PDF");
+      }
+  });
+  it("tout est coupé au départ ; il faut un destinataire de l'organisation et le droit budget", async () => {
+    const s = await objectiveSendingSettings(A.ctx, est);
+    expect(s).toMatchObject({ week: false, review: false, plan: false, mailReady: false });
+    expect(s.people.map((p) => p.id)).toEqual([A.ctx.userId]);
+    const on = { week: true, review: false, plan: false };
+    await expect(saveObjectiveSendings(A.ctx, est, { ...on, recipients: [B.ctx.userId] }, TODAY)).rejects.toThrow(
+      "au moins une personne",
+    );
+    await expect(
+      saveObjectiveSendings(as("viewer"), est, { ...on, recipients: [A.ctx.userId] }, TODAY),
+    ).rejects.toBeInstanceOf(PermissionDeniedError);
+    await expect(mailObjectivePdf(A.ctx, est, "semaine", "2026-12-14", TODAY)).rejects.toThrow("Activez d'abord");
+  });
+  it("le lundi à 9 h, une seule fois, à la personne choisie ; rien en retard à l'activation", async () => {
+    await saveMailSettings(
+      A.ctx,
+      { address: "resto@gmail.com", senderName: "Bistrot", appPassword: "abcdabcdabcdabcd" },
+      "https://altair.exemple.test",
+    );
+    await saveObjectiveSendings(
+      A.ctx,
+      est,
+      { week: true, review: true, plan: true, recipients: [A.ctx.userId] },
+      TODAY,
+    );
+    expect(await runObjectiveSendings(TODAY, "10:00")).toEqual({ sent: 0, skipped: 0 });
+    await sell(daysBetween("2026-12-22", "2026-12-27"));
+    expect(await runObjectiveSendings("2026-12-28", "08:59")).toEqual({ sent: 0, skipped: 0 });
+    // Deux passages en même temps : un seul envoi.
+    const both = await Promise.all([
+      runObjectiveSendings("2026-12-28", "09:00"),
+      runObjectiveSendings("2026-12-28", "09:00"),
+    ]);
+    expect(both.reduce((a, r) => a + r.sent, 0)).toBe(1);
+    expect(await runObjectiveSendings("2026-12-28", "09:05")).toEqual({ sent: 0, skipped: 0 });
+    const [m] = await mails();
+    expect(m).toMatchObject({ subject: "Point de la semaine du 21 au 27 décembre · Bistrot Objectif" });
+    expect(m!.attachmentId).not.toBeNull();
+  });
+  it("le 1er : ventes de la veille absentes, l'envoi attend le lendemain, puis bilan et plan partent", async () => {
+    expect(await runObjectiveSendings("2027-01-01", "09:00")).toEqual({ sent: 0, skipped: 0 });
+    expect(await runObjectiveSendings("2027-01-02", "09:00")).toEqual({ sent: 2, skipped: 0 });
+    expect((await mails()).map((m) => m.subject).sort()).toEqual([
+      "Bilan de décembre 2026 · Bistrot Objectif",
+      "Objectif de janvier 2027 · Bistrot Objectif",
+      "Point de la semaine du 21 au 27 décembre · Bistrot Objectif",
+    ]);
+  });
+  it("un membre parti ne reçoit plus rien", async () => {
+    const userId = await createUser({
+      email: "parti@test.local",
+      displayName: "Parti",
+      password: "MotDePasseTest-123",
+    });
+    const M = schema.memberships;
+    await db.insert(M).values({ userId, organizationId: A.ctx.organizationId, role: "viewer" });
+    await saveObjectiveSendings(
+      A.ctx,
+      est,
+      { week: true, review: false, plan: false, recipients: [userId] },
+      "2027-01-02",
+    );
+    await db.delete(M).where(and(eq(M.userId, userId), eq(M.organizationId, A.ctx.organizationId)));
+    await sell(daysBetween("2026-12-28", "2027-01-03"));
+    expect(await runObjectiveSendings(addDays("2027-01-03", 1), "09:00")).toEqual({ sent: 0, skipped: 0 });
+    expect((await mails()).filter((m) => m.toEmail === "parti@test.local")).toHaveLength(0);
+  });
+});

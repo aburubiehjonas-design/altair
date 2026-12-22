@@ -69,6 +69,8 @@ export const PAGE_WORDS: Record<string, readonly string[]> = {
     "affiche",
   ],
   "/administratif/ventes/qcm": ["qcm", "quiz", "questionnaire", "evaluation serveur", "note serveur", "test"],
+  "/administratif/objectif": ["objectif du mois", "chiffre d'affaires vise", "point de la semaine", "analyse", "cible"],
+  "/administratif/objectif/bilan": ["bilan", "bilan du mois", "reunion", "rapport mensuel", "analyse du mois"],
   "/administratif/postes": ["fiche de poste", "mission", "poste", "maitre d'hotel", "chef de rang"],
   "/rh/transports": ["navigo", "transport"],
   "/rh/trames": ["contrat", "cdi", "cdd", "extra"],
@@ -114,6 +116,9 @@ export const MODULE_PAGES: Record<string, readonly { href: string; label: string
     { href: "/administratif/ventes", label: "Étapes de vente", permission: "compliance.view" },
     { href: "/administratif/ventes/qcm", label: "QCM des étapes de vente", permission: "team.view" },
     { href: "/administratif/ventes/resultats", label: "Résultats des QCM", permission: "team.manage" },
+    { href: "/administratif/objectif", label: "Objectif du mois", permission: "sales.view" },
+    { href: "/administratif/objectif/semaine", label: "Point de la semaine", permission: "sales.view" },
+    { href: "/administratif/objectif/bilan", label: "Bilan du mois", permission: "sales.view" },
   ],
   "/rh": [
     { href: "/rh/bulletins", label: "Bulletins de paie", permission: "team.sensitive" },

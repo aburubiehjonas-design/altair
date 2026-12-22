@@ -249,6 +249,7 @@ export function administratifEntries(): NavEntry[] {
     { href: "/administratif/annuaire", label: "Annuaire", icon: "BookUser", also: [] },
     { href: "/administratif/postes", label: "Fiches de poste", icon: "IdCard", also: [] },
     { href: "/administratif/ventes", label: "Étapes de vente", icon: "ListChecks", also: [] },
+    { href: "/administratif/objectif", label: "Objectif et analyses", icon: "Target", also: [] },
   ];
 }
 

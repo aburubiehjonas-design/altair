@@ -5,7 +5,7 @@ Fichier généré par `pnpm db:dictionnaire` (scripts/dictionnaire-donnees.ts) d
 `src/lib/db/schema/`. Colonnes « personnel » et « secret » : même classement qu'Admin ALTAIR › Base de données
 (jamais affichées en clair).
 
-313 tables, 4187 colonnes, 1113 clés étrangères, 1417 index, 582 contrôles, 141 déclencheurs.
+314 tables, 4198 colonnes, 1116 clés étrangères, 1420 index, 582 contrôles, 141 déclencheurs.
 
 | Domaine | Tables | Schéma des relations |
 |---|---|---|
@@ -14,7 +14,7 @@ Fichier généré par `pnpm db:dictionnaire` (scripts/dictionnaire-donnees.ts) d
 | [RH et planning](#rh) | 48 | [erd/rh.mmd](erd/rh.mmd) |
 | [HACCP et hygiène](#haccp) | 57 | [erd/haccp.mmd](erd/haccp.mmd) |
 | [Achats et stocks](#achats) | 61 | [erd/achats.mmd](erd/achats.mmd) |
-| [Finance et ventes](#finance) | 34 | [erd/finance.mmd](erd/finance.mmd) |
+| [Finance et ventes](#finance) | 35 | [erd/finance.mmd](erd/finance.mmd) |
 | [Clients et marketing](#clients) | 51 | [erd/clients.mmd](erd/clients.mmd) |
 | [Outils et automatisations](#outils) | 24 | [erd/outils.mmd](erd/outils.mmd) |
 
@@ -6003,8 +6003,9 @@ Ventes de la caisse, banque, Pennylane, budgets, bénéfice.
 | [expense_entries](#t-expense_entries) | — | 24 | RLS par organisation |
 | [fixed_assets](#t-fixed_assets) | Registre des immobilisations et contrats de crédit-bail ou de location financière (v0.162). | 22 | RLS par organisation |
 | [forecast_events](#t-forecast_events) | Événements pris en compte dans les prévisions (v0.166, FIN-FORECAST-005) : salon, concert, match, travaux, ou période de vacances corrigée à la main. | 10 | RLS par organisation |
-| [monthly_budgets](#t-monthly_budgets) | Budget mensuel par établissement : objectifs saisis par la direction (jamais un chiffre réalisé). | 13 | RLS par organisation |
+| [monthly_budgets](#t-monthly_budgets) | Budget mensuel par établissement : objectifs saisis par la direction (jamais un chiffre réalisé). | 14 | RLS par organisation |
 | [nearby_events](#t-nearby_events) | Événements publics autour d'un établissement (v0.764) : « Que faire à Paris ? | 11 | commune |
+| [objective_sendings](#t-objective_sendings) | Envois automatiques d'Objectif et analyses (v0.805) : point de la semaine (lundi), bilan et plan du mois (le 1er). | 10 | RLS par organisation |
 | [pennylane_category_mappings](#t-pennylane_category_mappings) | Correspondance catégorie Pennylane → poste ALTAIR (v0.139, FIN-PENNY-001) par organisation. | 7 | RLS par organisation |
 | [pennylane_category_spreads](#t-pennylane_category_spreads) | — | 7 | RLS par organisation |
 | [pennylane_item_prices](#t-pennylane_item_prices) | Prix d'achat lus sur les lignes des factures fournisseurs Pennylane (recalculés à chaque synchronisation) : une ligne reliée à un article, quantité et prix HT ramenés à l'unité de stock. | 13 | RLS par organisation |
@@ -6320,12 +6321,13 @@ Budget mensuel par établissement : objectifs saisis par la direction (jamais un
 | `updated_by` | uuid | oui |  |  |
 | `created_at` | timestamptz | non | `now()` |  |
 | `updated_at` | timestamptz | non | `now()` |  |
+| `revenue_ttc` | numeric(19,4) | oui |  |  |
 
 Clés étrangères : `establishment_id` → establishments(id), suppression en cascade ; `organization_id` → organizations(id), suppression en cascade ; `updated_by` → users(id), suppression mise à vide.
 
 Index : `monthly_budgets_est_month_uq` (unique) `btree (establishment_id, month)` ; `monthly_budgets_org_idx` `btree (organization_id, month)` ; `monthly_budgets_pkey` (clé primaire) `btree (id)` ; `monthly_budgets_updated_by_fkx` `btree (updated_by)`.
 
-Contrôles : `monthly_budgets_month_ck` `CHECK ((EXTRACT(day FROM month) = (1)::numeric))` ; `monthly_budgets_values_ck` `CHECK ((((revenue_ht IS NULL) OR (revenue_ht >= (0)::numeric)) AND ((charges_ht IS NULL) OR (charges_ht >= (0)::numeric)) AND ((covers IS NULL) OR (covers >= 0)) AND ((food_cost_pct IS NULL) OR ((food_cost_pct >= (0)::numeric) AND (food_cost_pct <= (100)::numeric))) AND ((beverage_cost_pct IS NULL) OR ((beverage_cost_pct >= (0)::numeric) AND (beverage_cost_pct <= (100)::numeric))) AND ((labor_cost_pct IS NULL) OR ((labor_cost_pct >= (0)::numeric) AND (labor_cost_pct <= (100)::numeric)))))`.
+Contrôles : `monthly_budgets_month_ck` `CHECK ((EXTRACT(day FROM month) = (1)::numeric))` ; `monthly_budgets_values_ck` `CHECK ((((revenue_ht IS NULL) OR (revenue_ht >= (0)::numeric)) AND ((revenue_ttc IS NULL) OR (revenue_ttc >= (0)::numeric)) AND ((charges_ht IS NULL) OR (charges_ht >= (0)::numeric)) AND ((covers IS NULL) OR (covers >= 0)) AND ((food_cost_pct IS NULL) OR ((food_cost_pct >= (0)::numeric) AND (food_cost_pct <= (100)::numeric))) AND ((beverage_cost_pct IS NULL) OR ((beverage_cost_pct >= (0)::numeric) AND (beverage_cost_pct <= (100)::numeric))) AND ((labor_cost_pct IS NULL) OR ((labor_cost_pct >= (0)::numeric) AND (labor_cost_pct <= (100)::numeric)))))`.
 
 <a id="t-nearby_events"></a>
 
@@ -6350,6 +6352,29 @@ Contrôles : `monthly_budgets_month_ck` `CHECK ((EXTRACT(day FROM month) = (1)::
 Clés étrangères : `place` → weather_places(place), suppression en cascade.
 
 Index : `nearby_events_place_event_id_pk` (clé primaire) `btree (place, event_id)` ; `nearby_events_place_start_idx` `btree (place, starts_at)`.
+
+<a id="t-objective_sendings"></a>
+
+### objective_sendings
+
+Envois automatiques d'Objectif et analyses (v0.805) : point de la semaine (lundi), bilan et plan du mois (le 1er).
+
+| Colonne | Type | Vide permis | Défaut | Classe |
+|---|---|---|---|---|
+| `establishment_id` | uuid | non |  |  |
+| `organization_id` | uuid | non |  |  |
+| `week_on` | boolean | non | `false` |  |
+| `review_on` | boolean | non | `false` |  |
+| `plan_on` | boolean | non | `false` |  |
+| `recipients` | uuid[] | non | `'{}'::uuid[]` |  |
+| `last_week` | date | oui |  |  |
+| `last_month` | date | oui |  |  |
+| `updated_by` | uuid | oui |  |  |
+| `updated_at` | timestamptz | non | `now()` |  |
+
+Clés étrangères : `establishment_id` → establishments(id), suppression en cascade ; `organization_id` → organizations(id), suppression en cascade ; `updated_by` → users(id), suppression mise à vide.
+
+Index : `objective_sendings_organization_fkx` `btree (organization_id)` ; `objective_sendings_pkey` (clé primaire) `btree (establishment_id)` ; `objective_sendings_updated_by_fkx` `btree (updated_by)`.
 
 <a id="t-pennylane_category_mappings"></a>
 
