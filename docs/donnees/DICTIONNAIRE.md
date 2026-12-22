@@ -5,7 +5,7 @@ Fichier généré par `pnpm db:dictionnaire` (scripts/dictionnaire-donnees.ts) d
 `src/lib/db/schema/`. Colonnes « personnel » et « secret » : même classement qu'Admin ALTAIR › Base de données
 (jamais affichées en clair).
 
-308 tables, 4118 colonnes, 1096 clés étrangères, 1394 index, 577 contrôles, 141 déclencheurs.
+308 tables, 4118 colonnes, 1096 clés étrangères, 1395 index, 577 contrôles, 141 déclencheurs.
 
 | Domaine | Tables | Schéma des relations |
 |---|---|---|
@@ -2995,7 +2995,7 @@ Une ligne d'historique importée : valeurs du fichier d'origine, auteur écrit p
 
 Clés étrangères : `batch_id` → haccp_import_batches(id), suppression refusée ; `cancelled_by` → users(id), suppression aucune action ; `establishment_id` → establishments(id), suppression refusée ; `organization_id` → organizations(id), suppression en cascade.
 
-Index : `haccp_imported_records_batch_idx` `btree (batch_id)` ; `haccp_imported_records_cancelled_by_fkx` `btree (cancelled_by)` ; `haccp_imported_records_dedup_uq` (unique) `btree (establishment_id, dedup_key) WHERE (cancelled_at IS NULL)` ; `haccp_imported_records_est_idx` `btree (organization_id, establishment_id, kind, occurred_at)` ; `haccp_imported_records_pkey` (clé primaire) `btree (id)`.
+Index : `haccp_imported_records_batch_idx` `btree (batch_id)` ; `haccp_imported_records_cancelled_by_fkx` `btree (cancelled_by)` ; `haccp_imported_records_dedup_uq` (unique) `btree (establishment_id, dedup_key) WHERE (cancelled_at IS NULL)` ; `haccp_imported_records_est_idx` `btree (organization_id, establishment_id, kind, occurred_at)` ; `haccp_imported_records_establishment_fkx` `btree (establishment_id)` ; `haccp_imported_records_pkey` (clé primaire) `btree (id)`.
 
 Contrôles : `haccp_imported_records_kind_ck` `CHECK ((kind = ANY (ARRAY['temperatures'::text, 'nettoyage'::text, 'receptions'::text, 'tracabilite'::text, 'huiles'::text, 'checklists'::text, 'produit'::text])))`.
 

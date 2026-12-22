@@ -72,7 +72,8 @@ describe("Meta : commentaires et Business Discovery", () => {
     // les demander bloque toute la connexion (« Invalid Scopes »).
     expect(META_SCOPES).not.toContain("instagram_manage_comments");
     expect(META_SCOPES).not.toContain("pages_read_user_content");
-    expect(META_SCOPES).toContain("pages_manage_engagement");
+    // pages_manage_engagement entraîne pages_read_user_content (dépendance ajoutée par Facebook).
+    expect(META_SCOPES).not.toContain("pages_manage_engagement");
   });
   it("commentaires Instagram et Facebook lus, réponse de la page repérée, lignes invalides ignorées", async () => {
     const ig = await listComments(
