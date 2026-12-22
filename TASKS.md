@@ -2,7 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
-- [x] Offre payante (v0.800, migration 0298 seule) : places de lancement réelles, essai, tarifs, abonnement, factures, coupure, site et CGU (ADR-385) ; une facture par établissement et remise automatique ; dix audits avec corrections et un test par faille le 22/12 ; facture électronique par le Pennylane d'AJM, éteinte sans jeton.
+- [x] Offre payante (v0.801, migration 0298 seule) : places de lancement réelles, essai, tarifs, abonnement, factures, coupure, site et CGU (ADR-385) ; une facture par établissement et remise automatique ; dix audits avec corrections et un test par faille le 22/12 ; facture électronique par le Pennylane d'AJM, éteinte sans jeton.
 - [ ] Facture électronique : poser le jeton Pennylane, vérifier la première facture transmise avec l'expert-comptable (avant le 01/09/2027).
 - [ ] Offre payante : compte Stripe d'AJM, essai avec les clés de test, relecture des CGU, date d'ouverture (Jonas, K-790).
 - [x] Page vide après déconnexion puis connexion, corrigée en actualisant (v0.798.2).
