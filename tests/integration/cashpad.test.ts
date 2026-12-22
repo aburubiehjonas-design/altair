@@ -5,7 +5,6 @@ import { createCompany, createEstablishment } from "@/lib/services/account/struc
 import {
   CashpadError,
   cashpadToday,
-  confirmCashpadUnit,
   disconnectCashpad,
   getCashpadSettings,
   runCashpadSync,
@@ -16,43 +15,64 @@ import { connectorDetail } from "@/lib/services/account/connect";
 import type { Fetcher } from "@/lib/cashpad/client";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
-// Caisse Cashpad (v0.635.2) : accès par établissement, clôtures lues vers les ventes, journée en direct. Aucun réseau.
+// Caisse Cashpad (v0.635.2, v0.799.0) : accès par établissement, clôtures lues vers les ventes, journée en direct.
+// Aucun réseau. Nombres au format de la doc officielle Cashpad : entiers × 1 000 (22 € = 22000, 10 % = 100).
 let A: Awaited<ReturnType<typeof makeTenant>>, B: Awaited<ReturnType<typeof makeTenant>>;
 let est: string, est2: string;
 const calls: string[] = [];
-const tax = (rate: number, ttc: number, ht: number) => ({ rate, total_with_taxes: ttc, total_without_taxes: ht });
+const k = (eur: number) => Math.round(eur * 1000);
+const tax = (rate: number, ttc: number) => ({
+  rate: rate * 10,
+  total_with_taxes: k(ttc),
+  total_without_taxes: k(ttc / (1 + rate / 100)),
+});
 const receipt = (n: number, ttc: number) => ({
   sequential_id: n,
   date_closed: "2026-12-18T12:31:00+01:00",
-  total_with_taxes: ttc,
+  total_with_taxes: k(ttc),
   nb_seats: 2,
   owner: { name: "Julie" },
   items: [
-    { quantity: 1, final_price: ttc, product: { name: "Plat du jour", id: "P1" }, taxes: [tax(10, ttc, ttc / 1.1)] },
+    {
+      type: "product",
+      quantity: 1000,
+      final_price: k(ttc),
+      unit_price: k(ttc),
+      product: { name: "Plat du jour", id: "P1" },
+      taxes: [tax(10, ttc)],
+    },
   ],
-  taxes: [tax(10, ttc, ttc / 1.1)],
-  payments: [{ paymentmethod: { name: "CB" }, amount: ttc }],
+  taxes: [tax(10, ttc)],
+  payments: [{ paymentmethod: { name: "CB" }, amount: k(ttc) }],
 });
 let closures = [{ sequential_id: 1, range_begin_date: "2026-12-17T10:00:00+01:00" }];
 const archives: Record<string, unknown> = {
   "1": {
     sequential_id: 1,
     range_begin_date: "2026-12-17T10:00:00+01:00",
-    total: { total_with_taxes: 22 },
+    total: { total_with_taxes: k(22) },
     receipts: [receipt(10, 22)],
   },
   "2": {
     sequential_id: 2,
     range_begin_date: "2026-12-18T10:00:00+01:00",
-    total: { total_with_taxes: 33 },
-    receipts: [receipt(20, 11), receipt(21, 22), { ...receipt(22, 5), cancelled: true }],
+    total: { total_with_taxes: k(33) },
+    receipts: [
+      receipt(20, 11),
+      receipt(21, 22),
+      { ...receipt(22, 5), cancelled: true },
+      { ...receipt(23, 9), staff: true },
+    ],
   },
 };
 const status = 200;
 const fake: Fetcher = async (url) => {
   const u = new URL(url);
   calls.push(`${u.hostname}${u.pathname}`);
-  const body = (data: unknown) => ({ status, text: async () => JSON.stringify({ data }) });
+  const body = (data: unknown) => ({
+    status,
+    text: async () => JSON.stringify({ succeeded: true, version: "2.10", data }),
+  });
   if (u.searchParams.get("apiuser_token") !== "cle-api-cashpad-1234") return { status: 401, text: async () => "" };
   if (u.pathname.endsWith("/archives")) {
     const from = Number(u.searchParams.get("start_sequential_id") ?? 0);
@@ -61,10 +81,10 @@ const fake: Fetcher = async (url) => {
   if (u.pathname.endsWith("/archive_content")) return body(archives[u.searchParams.get("sequential_id")!]);
   if (u.pathname.endsWith("/live_data"))
     return body({
-      total: { total_with_taxes: 120.5, total_without_taxes: 109.55, nb_receipts: 4, nb_seats: 7 },
+      total: { total_with_taxes: 120500, total_without_taxes: 109550, nb_receipts: 4, nb_seats: 7 },
       payments: [
-        { paymentmethod: { name: "CB" }, amount: 100 },
-        { paymentmethod: { name: "Espèces" }, amount: 20.5 },
+        { paymentmethod: { name: "CB" }, amount: 100000 },
+        { paymentmethod: { name: "Espèces" }, amount: 20500 },
       ],
     });
   return { status: 404, text: async () => "" };
@@ -107,13 +127,14 @@ describe("Caisse Cashpad", () => {
     expect((await getCashpadSettings(A.ctx, est2)).status).toBe("error");
   });
 
-  it("relie l'établissement, montre un vrai montant et attend la confirmation avant d'importer", async () => {
+  it("relie l'établissement et montre un vrai montant à vérifier, lu × 1 000", async () => {
     const r = await saveCashpadAccess(A.ctx, est, access, db, fake);
-    expect(r).toMatchObject({ ok: true, closures: 1, needsUnit: true });
+    expect(r).toMatchObject({ ok: true, closures: 1 });
+    expect(r.sample).toMatch(/Clôture n° 1 du 17\/12\/2026 : 22,00 € TTC/);
     expect(calls.every((c) => c.startsWith("www6.cashpad.net/api/salesdata/v2/INST42/"))).toBe(true);
     const st = await getCashpadSettings(A.ctx, est);
-    expect(st).toMatchObject({ linked: true, status: "pending_verification", tokenHint: "1234", amountUnit: null });
-    expect(st.sample).toMatchObject({ eur: "22.00", cents: "0.22" });
+    expect(st).toMatchObject({ linked: true, status: "connected", tokenHint: "1234" });
+    expect(st.sample).toMatchObject({ eur: "22.00" });
     // Clé jamais stockée en clair.
     const [row] = await db
       .select()
@@ -121,13 +142,9 @@ describe("Caisse Cashpad", () => {
       .where(eq(schema.integrationConnections.establishmentId, est));
     expect(row!.secretEnc).not.toContain("cle-api");
     expect(JSON.stringify(row!.publicConfig)).not.toContain("cle-api");
-    const pending = await syncCashpad(A.ctx, est, db, fake);
-    expect(pending.error).toMatch(/Confirmez/);
-    expect(await salesOf(est)).toHaveLength(0);
   });
 
-  it("après confirmation, chaque clôture arrive dans les ventes, une seule fois", async () => {
-    await confirmCashpadUnit(A.ctx, est, "eur");
+  it("chaque clôture arrive dans les ventes, une seule fois, sans les repas du personnel", async () => {
     const r1 = await syncCashpad(A.ctx, est, db, fake);
     expect(r1).toMatchObject({ closures: 1, imported: 1, tickets: 1, error: null });
     closures = [...closures, { sequential_id: 2, range_begin_date: "2026-12-18T10:00:00+01:00" }];
@@ -138,6 +155,7 @@ describe("Caisse Cashpad", () => {
     expect(rows.find((x) => x.ticketRef === "CP-20")).toMatchObject({
       businessDate: "2026-12-18",
       amountTtc: "11.0000",
+      quantity: "1.000",
       serverName: "Julie",
       product: "Plat du jour",
       formatVersion: 2,
@@ -155,6 +173,7 @@ describe("Caisse Cashpad", () => {
     expect(st.status).toBe("connected");
     expect(st.closures[0]).toMatchObject({ sequentialId: 2, result: "imported", tickets: 2 });
     expect(st.closures[0]!.note).toMatch(/annulé/);
+    expect(st.closures[0]!.note).toMatch(/1 repas du personnel hors chiffre d'affaires/);
   });
 
   it("le planificateur lit aussi la caisse (sans personne connectée)", async () => {
