@@ -1,0 +1,368 @@
+"use client";
+import { useEffect, useRef } from "react";
+
+/*
+ * Ciel en trois dimensions de la page IA.LTAIR (v0.800), en WebGL sans bibliothèque : nébuleuse, traversée d'un champ
+ * d'étoiles, constellation de l'Aigle qui tourne dans l'espace, lumière qui court le long des traits, étoile filante.
+ * Suit la souris, le doigt, l'inclinaison du téléphone (quand le navigateur la donne sans autorisation) et le défilement.
+ * Décor : sans WebGL, le dessin fixe de `sky.tsx` reste affiché ; animations réduites → une seule image ; hors écran → arrêt.
+ */
+
+/** Aigle : x, y à plat (mêmes repères que `sky.tsx`), z profondeur, taille. Altaïr en premier. */
+const EAGLE = [
+  [68, 71, 26, 15],
+  [79, 54, -30, 8],
+  [57, 96, 10, 7],
+  [17, 168, -34, 6],
+  [64, 150, 30, 6],
+  [131, 129, -8, 7],
+  [182, 21, 34, 7.5],
+  [196, 9, -14, 5],
+  [179, 209, 22, 7],
+] as const;
+const LINKS = [
+  [7, 6],
+  [6, 1],
+  [1, 0],
+  [0, 2],
+  [2, 3],
+  [3, 4],
+  [4, 5],
+  [5, 6],
+  [5, 8],
+] as const;
+const FIELD = 900;
+const TRAIL = 110;
+
+const QUAD_VS = `attribute vec2 p; void main(){ gl_Position = vec4(p, 0., 1.); }`;
+const NEBULA_FS = `precision highp float;
+uniform vec2 res; uniform float t, calm; uniform vec2 look;
+float h(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+float n(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.-2.*f);
+  return mix(mix(h(i), h(i+vec2(1,0)), f.x), mix(h(i+vec2(0,1)), h(i+vec2(1,1)), f.x), f.y); }
+float fbm(vec2 p){ float v = 0., a = .5; for(int i=0;i<5;i++){ v += a*n(p); p = mat2(1.6,1.2,-1.2,1.6)*p; a *= .5; } return v; }
+void main(){
+  vec2 uv = gl_FragCoord.xy / res;
+  vec2 p = (gl_FragCoord.xy - .5*res) / res.y;
+  vec3 c = mix(vec3(.016,.055,.15), vec3(.04,.15,.33), clamp(uv.x*.75 + (1.-uv.y)*.35, 0., 1.));
+  vec2 far = p*1.5 + look*.10 + vec2(t*.010, 0.);
+  vec2 near = p*2.3 + look*.28 + vec2(t*.022, t*.006);
+  float w = fbm(far + 1.7*fbm(far*1.3 + t*.015));
+  float d = fbm(near + 1.4*fbm(near + 7. - t*.02));
+  float right = smoothstep(-.1, 1., uv.x);
+  c += vec3(.12,.30,.70) * pow(w, 2.2) * (.35 + 1.25*right);
+  c += vec3(.32,.55,.95) * pow(d, 4.) * (.25 + 1.5*right);
+  c += vec3(.75,.16,.26) * pow(fbm(far*1.7 + 20.), 5.) * 1.5 * right;
+  // Sous le texte d'une demande, le ciel reste sombre pour que tout se lise.
+  gl_FragColor = vec4(c * mix(.5, 1., smoothstep(calm, calm + .2, uv.x)), 1.);
+}`;
+/** Points : « m » = 0 champ d'étoiles qui avance, 1 constellation, 2 point déjà placé en pixels. */
+const POINT_VS = `attribute vec4 a; attribute vec2 b;
+uniform vec2 res; uniform float t, dpr, m, scale; uniform vec2 look, at; uniform mat3 rot;
+varying float alpha; varying float tint; varying float spike;
+void main(){
+  spike = 0.; tint = b.x; vec2 px; float size;
+  if (m < .5) {
+    float z = fract(a.z - t*.018); float depth = .12 + z*1.6;
+    vec2 q = a.xy / depth; q += look * .16 / depth;
+    px = res*.5 + q * res.y * .5; size = a.w * dpr * (.55 / depth + .5);
+    alpha = smoothstep(1., .75, z) * smoothstep(0., .07, z) * (.72 + .28*sin(t*(1.+b.y*2.) + b.y*40.));
+  } else if (m < 1.5) {
+    vec3 q = rot * a.xyz; float k = 3.2 / (3.2 - q.z);
+    px = at + q.xy * k * scale; size = a.w * dpr * k * k * (scale / dpr / 105.) * 2.4;
+    alpha = .62 + .38*k*(.9 + .1*sin(t*1.7 + b.y*9.)); spike = b.y > .5 ? 1. : 0.;
+    if (spike > .5) size *= 2.3;
+  } else { px = a.xy; size = a.w * dpr; alpha = a.z; }
+  gl_Position = vec4(px / res * 2. - 1., 0., 1.); gl_PointSize = max(size, 1.5);
+}`;
+const POINT_FS = `precision mediump float; varying float alpha, tint, spike;
+void main(){
+  vec2 p = gl_PointCoord*2.-1.; float r = length(p); if (r > 1.) discard;
+  float core = smoothstep(.34, .0, r), halo = pow(1.-r, 2.6)*.55; float v = core + halo;
+  if (spike > .5) { core = smoothstep(.17, .05, r); halo = pow(1.-r, 3.)*.75;
+    float s = max(exp(-abs(p.x)*46.), exp(-abs(p.y)*46.)) * pow(1.-r, 1.7); v = core + halo + s*.8; }
+  vec3 c = mix(vec3(.66,.81,1.), vec3(1.,.93,.83), tint);
+  gl_FragColor = vec4(mix(c, vec3(1.), clamp(core,0.,1.)) * v * alpha, 0.);
+}`;
+const LINE_VS = `attribute vec3 a; uniform vec2 res, at; uniform float scale; uniform mat3 rot; varying float v;
+void main(){ vec3 q = rot*a; float k = 3.2/(3.2-q.z); vec2 px = at + q.xy*k*scale; v = .2 + .3*clamp(q.z+.5,0.,1.);
+  gl_Position = vec4(px/res*2.-1., 0., 1.); }`;
+const LINE_FS = `precision mediump float; varying float v; uniform float show; void main(){ gl_FragColor = vec4(vec3(.7,.84,1.)*v*show, 0.); }`;
+
+function build(gl: WebGLRenderingContext, vs: string, fs: string) {
+  const p = gl.createProgram()!;
+  for (const [type, src] of [
+    [gl.VERTEX_SHADER, vs],
+    [gl.FRAGMENT_SHADER, fs],
+  ] as const) {
+    const s = gl.createShader(type)!;
+    gl.shaderSource(s, src);
+    gl.compileShader(s);
+    gl.attachShader(p, s);
+  }
+  gl.linkProgram(p);
+  if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error("ciel 3D : programme refusé par la carte graphique");
+  const known = new Map<string, WebGLUniformLocation | null>();
+  return {
+    p,
+    u: (name: string) => {
+      if (!known.has(name)) known.set(name, gl.getUniformLocation(p, name));
+      return known.get(name)!;
+    },
+  };
+}
+
+/** Suite pseudo-aléatoire fixe : le même ciel à chaque visite. */
+function seeded(seed: number) {
+  let s = seed;
+  return () => {
+    s = (s * 16807) % 2147483647;
+    return s / 2147483647;
+  };
+}
+
+const node = (i: number): [number, number, number] => [
+  (EAGLE[i]![0] - 106) / 100,
+  (110 - EAGLE[i]![1]) / 100,
+  EAGLE[i]![2] / 60,
+];
+
+function start(canvas: HTMLCanvasElement, box: HTMLElement, grand: boolean): (() => void) | null {
+  const gl = canvas.getContext("webgl", { alpha: false, antialias: true, powerPreference: "low-power" });
+  if (!gl) return null;
+  const nebula = build(gl, QUAD_VS, NEBULA_FS),
+    points = build(gl, POINT_VS, POINT_FS),
+    lines = build(gl, LINE_VS, LINE_FS);
+  const buffer = (data: Float32Array | null, size = 0) => {
+    const b = gl.createBuffer()!;
+    gl.bindBuffer(gl.ARRAY_BUFFER, b);
+    if (data) gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
+    else gl.bufferData(gl.ARRAY_BUFFER, size, gl.DYNAMIC_DRAW);
+    return b;
+  };
+  const rnd = seeded(1609);
+  const field: number[] = [];
+  for (let i = 0; i < FIELD; i++) {
+    const big = rnd() > 0.94;
+    field.push(rnd() * 6 - 3, rnd() * 3 - 1.5, rnd(), big ? 3.4 + rnd() * 2 : 1.1 + rnd() * 1.5, rnd(), rnd());
+  }
+  const quad = buffer(new Float32Array([-1, -1, 3, -1, -1, 3])),
+    fieldBuf = buffer(new Float32Array(field)),
+    eagleBuf = buffer(new Float32Array(EAGLE.flatMap((s, i) => [...node(i), s[3], i ? 0.15 : 0.35, i ? 0.4 : 1]))),
+    lineBuf = buffer(new Float32Array(LINKS.flatMap(([a, b]) => [...node(a), ...node(b)]))),
+    moving = new Float32Array((LINKS.length + TRAIL) * 6),
+    movingBuf = buffer(null, moving.byteLength);
+
+  const aim = { x: 0, y: 0 },
+    look = { x: 0, y: 0 };
+  let w = 0,
+    h = 0,
+    dpr = 1;
+  const resize = () => {
+    dpr = Math.min(devicePixelRatio || 1, 2);
+    w = canvas.width = Math.max(1, Math.round(canvas.clientWidth * dpr));
+    h = canvas.height = Math.max(1, Math.round(canvas.clientHeight * dpr));
+    gl.viewport(0, 0, w, h);
+  };
+  const bindPoints = (b: WebGLBuffer) => {
+    gl.bindBuffer(gl.ARRAY_BUFFER, b);
+    const a = gl.getAttribLocation(points.p, "a"),
+      c = gl.getAttribLocation(points.p, "b");
+    gl.enableVertexAttribArray(a);
+    gl.enableVertexAttribArray(c);
+    gl.vertexAttribPointer(a, 4, gl.FLOAT, false, 24, 0);
+    gl.vertexAttribPointer(c, 2, gl.FLOAT, false, 24, 16);
+  };
+
+  const draw = (t: number) => {
+    look.x += (aim.x - look.x) * 0.06;
+    look.y += (aim.y - look.y) * 0.06;
+    const tall = box.clientHeight,
+      wide = box.clientWidth,
+      phone = wide < 560;
+    const showEagle = grand || !phone;
+    // Place de la constellation, en pixels : à droite, au-dessus du formulaire sur la page d'accueil.
+    const scale = (grand ? (phone ? 46 : 88) : Math.min(100, tall * 0.36)) * dpr;
+    const at: [number, number] = [
+      (wide - (phone ? 66 : 165)) * dpr,
+      (grand ? tall - (phone ? 72 : 122) : tall / 2) * dpr,
+    ];
+    const ry = Math.sin(t * 0.32) * 0.85 + look.x * 0.7,
+      rx = Math.sin(t * 0.23) * 0.22 + look.y * 0.35;
+    const [cy, sy, cx, sx] = [Math.cos(ry), Math.sin(ry), Math.cos(rx), Math.sin(rx)];
+    const rot = [cy, sx * sy, -cx * sy, 0, cx, sx, sy, -sx * cy, cx * cy];
+
+    gl.disable(gl.BLEND);
+    gl.useProgram(nebula.p);
+    gl.bindBuffer(gl.ARRAY_BUFFER, quad);
+    const q = gl.getAttribLocation(nebula.p, "p");
+    gl.enableVertexAttribArray(q);
+    gl.vertexAttribPointer(q, 2, gl.FLOAT, false, 0, 0);
+    gl.uniform2f(nebula.u("res"), w, h);
+    gl.uniform1f(nebula.u("t"), t);
+    gl.uniform2f(nebula.u("look"), look.x, look.y);
+    gl.uniform1f(nebula.u("calm"), grand ? -1 : phone ? 1 : 0.6);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+
+    gl.enable(gl.BLEND);
+    gl.blendFunc(gl.ONE, gl.ONE);
+    if (showEagle) {
+      gl.useProgram(lines.p);
+      gl.bindBuffer(gl.ARRAY_BUFFER, lineBuf);
+      const l = gl.getAttribLocation(lines.p, "a");
+      gl.enableVertexAttribArray(l);
+      gl.vertexAttribPointer(l, 3, gl.FLOAT, false, 0, 0);
+      gl.uniform2f(lines.u("res"), w, h);
+      gl.uniform2f(lines.u("at"), at[0], at[1]);
+      gl.uniform1f(lines.u("scale"), scale);
+      gl.uniform1f(lines.u("show"), 1);
+      gl.uniformMatrix3fv(lines.u("rot"), false, rot);
+      gl.drawArrays(gl.LINES, 0, LINKS.length * 2);
+    }
+
+    gl.useProgram(points.p);
+    gl.uniform2f(points.u("res"), w, h);
+    gl.uniform1f(points.u("t"), t);
+    gl.uniform1f(points.u("dpr"), dpr);
+    gl.uniform1f(points.u("scale"), scale);
+    gl.uniform2f(points.u("look"), look.x, -look.y);
+    gl.uniform2f(points.u("at"), at[0], at[1]);
+    gl.uniformMatrix3fv(points.u("rot"), false, rot);
+    bindPoints(fieldBuf);
+    gl.uniform1f(points.u("m"), 0);
+    gl.drawArrays(gl.POINTS, 0, grand ? FIELD : FIELD / 3);
+    if (showEagle) {
+      bindPoints(eagleBuf);
+      gl.uniform1f(points.u("m"), 1);
+      gl.drawArrays(gl.POINTS, 0, EAGLE.length);
+      // Lumière qui court le long des traits.
+      LINKS.forEach(([a, b], i) => {
+        const k = (t * 0.28 + i * 0.37) % 1,
+          A = node(a),
+          B = node(b);
+        moving.set([...A.map((v, j) => v + (B[j]! - v) * k), 2.6 * Math.sin(Math.PI * k), 0, 0], i * 6);
+      });
+    }
+    // Étoile filante : toutes les 9 secondes, dans le haut du ciel.
+    const life = ((t + 6.5) % 9) / 1.1;
+    for (let i = 0; i < TRAIL; i++) {
+      const s = life - i * 0.0034,
+        on = grand && life < 1.35 && s > 0 && s < 1;
+      moving.set(
+        [
+          (0.3 + 0.42 * s) * w,
+          h - (0.04 + 0.26 * s) * Math.min(h, 300 * dpr),
+          on ? Math.sin(Math.PI * s) * (1 - i / TRAIL) ** 1.6 : 0,
+          i ? 3.2 * (1 - i / TRAIL) + 0.8 : 9,
+          0,
+          0,
+        ],
+        (LINKS.length + i) * 6,
+      );
+    }
+    bindPoints(movingBuf);
+    gl.bufferSubData(gl.ARRAY_BUFFER, 0, moving);
+    if (showEagle) gl.drawArrays(gl.POINTS, 0, LINKS.length);
+    gl.uniform1f(points.u("m"), 2);
+    if (life < 1.35) gl.drawArrays(gl.POINTS, LINKS.length, TRAIL);
+
+    box.style.setProperty("--sky-x", (look.x * 11 + Math.sin(t * 0.5) * 4).toFixed(2));
+    box.style.setProperty("--sky-y", (-look.y * 9 + Math.sin(t * 0.37) * 3).toFixed(2));
+  };
+
+  const still = matchMedia("(prefers-reduced-motion: reduce)");
+  let frame = 0,
+    seen = true,
+    clock = 0,
+    last = 0;
+  const loop = (now: number) => {
+    clock += last ? Math.min(now - last, 60) / 1000 : 0;
+    last = now;
+    draw(clock);
+    frame = requestAnimationFrame(loop);
+  };
+  /** Marche seulement quand le bandeau est à l'écran, l'onglet visible et les animations permises. */
+  const sync = () => {
+    cancelAnimationFrame(frame);
+    last = 0;
+    if (still.matches) draw(clock);
+    else if (seen && !document.hidden) frame = requestAnimationFrame(loop);
+  };
+  const clamp = (v: number) => Math.max(-1, Math.min(1, v));
+  const onPointer = (e: PointerEvent) => {
+    const r = box.getBoundingClientRect();
+    aim.x = clamp(((e.clientX - r.left) / r.width) * 2 - 1);
+    aim.y = clamp(((e.clientY - r.top) / r.height) * 2 - 1);
+  };
+  const onTilt = (e: DeviceOrientationEvent) => {
+    if (e.gamma === null || e.beta === null) return;
+    aim.x = clamp(e.gamma / 28);
+    aim.y = clamp((e.beta - 45) / 32);
+  };
+  const onScroll = () => {
+    if (matchMedia("(pointer: coarse)").matches) aim.y = clamp(-box.getBoundingClientRect().top / 220);
+  };
+  const io = new IntersectionObserver(([e]) => {
+    seen = e!.isIntersecting;
+    sync();
+  });
+  const ro = new ResizeObserver(() => {
+    resize();
+    if (still.matches) draw(clock);
+  });
+  resize();
+  draw(0);
+  io.observe(box);
+  ro.observe(canvas);
+  addEventListener("pointermove", onPointer, { passive: true });
+  addEventListener("scroll", onScroll, { passive: true, capture: true });
+  addEventListener("deviceorientation", onTilt);
+  document.addEventListener("visibilitychange", sync);
+  still.addEventListener("change", sync);
+  return () => {
+    cancelAnimationFrame(frame);
+    io.disconnect();
+    ro.disconnect();
+    removeEventListener("pointermove", onPointer);
+    removeEventListener("scroll", onScroll, { capture: true });
+    removeEventListener("deviceorientation", onTilt);
+    document.removeEventListener("visibilitychange", sync);
+    still.removeEventListener("change", sync);
+  };
+}
+
+export function Sky3D({ grand = false }: { grand?: boolean }) {
+  const ref = useRef<HTMLCanvasElement>(null);
+  useEffect(() => {
+    const canvas = ref.current,
+      box = canvas?.closest<HTMLElement>("[data-sky]");
+    if (!canvas || !box) return;
+    let stop: (() => void) | null = null;
+    const fallback = () => {
+      stop?.();
+      stop = null;
+      delete box.dataset.sky3d;
+    };
+    const lost = (e: Event) => {
+      e.preventDefault();
+      fallback();
+    };
+    const run = () => {
+      try {
+        stop = start(canvas, box, grand);
+        if (stop) box.dataset.sky3d = "";
+      } catch {
+        fallback();
+      }
+    };
+    canvas.addEventListener("webglcontextlost", lost);
+    canvas.addEventListener("webglcontextrestored", run);
+    run();
+    return () => {
+      canvas.removeEventListener("webglcontextlost", lost);
+      canvas.removeEventListener("webglcontextrestored", run);
+      fallback();
+    };
+  }, [grand]);
+  return <canvas ref={ref} className="sky-canvas absolute inset-0 h-full w-full" />;
+}

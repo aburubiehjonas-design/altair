@@ -3,6 +3,8 @@ import { notFound } from "next/navigation";
 import { requirePage } from "@/lib/auth/session";
 import { isPlatformAdmin } from "@/lib/services/platform/platform";
 import { BASE_ACHATS_ACTIVE } from "@/lib/purchasing/central";
+import { countToHandle } from "@/lib/services/platform/platform-feedback";
+import { logged } from "@/lib/fallback";
 import { AdminNav } from "./nav";
 
 /**
@@ -13,9 +15,10 @@ import { AdminNav } from "./nav";
 export default async function PlatformLayout({ children }: { children: ReactNode }) {
   const s = await requirePage();
   if (!(await isPlatformAdmin(s.user.id))) notFound();
+  const requests = await countToHandle(s.user.id).catch(logged("plateforme/demandes", 0));
   return (
     <div data-admin-altair>
-      <AdminNav baseAchats={BASE_ACHATS_ACTIVE} />
+      <AdminNav baseAchats={BASE_ACHATS_ACTIVE} requests={requests} />
       {children}
     </div>
   );

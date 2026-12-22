@@ -36,7 +36,7 @@ export const DOMAINES = {
   steering:
     "ai-budget automation-drafts automation-triggers automations context-data dashboard dashboard-layout home-setup home-todo public-data reporting service-briefing tasks weather",
   platform:
-    "admin-devices client-measures data-room promotion db-cube db-explorer db-guard db-speed platform platform-admin platform-catalog platform-catalog-common platform-catalog-suppliers platform-family-icons platform-price-list platform-settings security-overview supervision",
+    "admin-devices client-measures data-room promotion db-cube db-explorer db-guard db-speed platform platform-admin platform-feedback platform-catalog platform-catalog-common platform-catalog-suppliers platform-family-icons platform-price-list platform-settings security-overview supervision",
 };
 
 const ROOT = process.cwd();

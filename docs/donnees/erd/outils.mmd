@@ -216,6 +216,7 @@ erDiagram
     timestamptz status_changed_at
     timestamptz delivered_at
     timestamptz created_at
+    uuid establishment_id FK
   }
   feedback_pulses {
     uuid id PK
@@ -347,6 +348,7 @@ erDiagram
   establishments ||--o{ automation_drafts : "establishment_id"
   establishments ||--o{ automation_rules : "establishment_id"
   establishments ||--o{ business_documents : "establishment_id"
+  establishments ||--o{ feedback_items : "establishment_id"
   establishments ||--o{ integration_connections : "establishment_id"
   establishments ||--o{ integration_sync_runs : "establishment_id"
   establishments ||--o{ mail_accounts : "establishment_id"

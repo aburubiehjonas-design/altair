@@ -354,20 +354,18 @@ export function priceRequestMail(o: {
   };
 }
 
-/** Boîte à idées : le statut d'une idée suivie (proposée ou votée) a changé. */
-export function feedbackStatusMail(o: {
+/** Réponse de l'équipe ALTAIR à une idée ou une demande, ou nouveau statut. */
+export function feedbackAnswerMail(o: {
   firstName: string;
-  number: number;
   title: string;
-  status: string;
+  /** Nouveau statut, ou null si seul un message est envoyé. */
+  status: string | null;
   note: string | null;
-  delivered: boolean;
   link: string;
-  sender: string;
 }) {
   return {
-    subject: o.delivered ? `C'est livré : ${o.title}` : `Votre idée n°${o.number} : ${o.status}`,
-    text: `Bonjour ${o.firstName},\n\n${o.delivered ? `Bonne nouvelle : l'idée « ${o.title} », que vous avez proposée ou soutenue, est disponible dans ALTAIR.` : `L'idée « ${o.title} », que vous avez proposée ou soutenue, passe au statut : ${o.status}.`}${o.note ? `\n\nLe mot de la direction : « ${o.note} »` : ""}\n\nVoir l'idée : ${o.link}\n\nMerci de faire avancer ALTAIR.${sign(o.sender)}`,
+    subject: o.status ? `Votre demande à ALTAIR : ${o.status}` : "L'équipe ALTAIR vous a répondu",
+    text: `Bonjour ${o.firstName},\n\n${o.status ? `Votre demande « ${o.title} » passe au statut : ${o.status}.` : `L'équipe ALTAIR a répondu à votre demande « ${o.title} ».`}${o.note ? `\n\n${o.note}` : ""}\n\nVoir la demande et répondre : ${o.link}${sign("L'équipe ALTAIR")}`,
   };
 }
 

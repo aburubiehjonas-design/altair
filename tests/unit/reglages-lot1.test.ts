@@ -48,12 +48,12 @@ describe("RG-06 : droits et sujets des seuls modules ouverts", () => {
     expect(PERMISSION_GROUPS.flatMap((g) => g.items).some((i) => /PIN/.test(i.label))).toBe(false);
   });
 
-  it("notifications : idées retirées, sujets des modules masqués cachés, sécurité toujours là", () => {
+  it("notifications : sujets des modules masqués cachés, sécurité toujours là", () => {
     const view = viewFor(["haccp"], SIDES);
     const shown = TOPICS.filter((t) => topicShown(t, (s) => moduleVisible(s, view))).map((t) => t.code);
-    expect(shown).toEqual(expect.arrayContaining(["hygiene", "resume_haccp", "securite", "systeme"]));
-    for (const c of ["idees", "entraide", "commandes", "challenges"]) expect(shown).not.toContain(c);
-    expect(TOPICS.filter((t) => topicShown(t, () => true)).map((t) => t.code)).not.toContain("idees");
+    expect(shown).toEqual(expect.arrayContaining(["hygiene", "idees", "resume_haccp", "securite", "systeme"]));
+    for (const c of ["entraide", "commandes", "challenges"]) expect(shown).not.toContain(c);
+    expect(TOPICS.filter((t) => topicShown(t, () => true)).map((t) => t.code)).not.toContain("entraide");
   });
 });
 
