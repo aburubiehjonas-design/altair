@@ -1,7 +1,7 @@
 import "../globals.css";
 import Link from "next/link";
 import { closureDate } from "@/lib/services/account/account-closure";
-import { Bell, FlaskConical, LifeBuoy, LogOut } from "lucide-react";
+import { Bell, FlaskConical, LifeBuoy, Lightbulb, LogOut } from "lucide-react";
 import { AssistanceTimeLeft } from "@/components/shell/assistance-time-left";
 import { requestPath, requirePage } from "@/lib/auth/session";
 import { ROLE_LABEL, hasPermission } from "@/lib/auth/permissions";
@@ -217,7 +217,9 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     <div className="flex shrink-0 items-center gap-0.5">
       {/* Recherche discrète (UX-05, accord du porteur 15/12/2026) : loupe + Ctrl K, pages et fiches selon les droits ; rien pour un salarié ni dans une application des stores. */}
       {!storeApp && nav.search && <QuickSearch categories={categories} userId={s.user.id} />}
-      <IdeaLink />
+      <IdeaLink>
+        <Lightbulb className="h-[18px] w-[18px]" aria-hidden />
+      </IdeaLink>
       {/* Application Commande des stores : pas de cloche en haut à droite (demande du porteur, 12/12/2026, v0.381). */}
       {/* Compte « Mon planning » seul (audit des applis AP-09) : les notifications le renverraient à son pointage. */}
       {storeApp?.code !== "commande" && !planningOnly && (

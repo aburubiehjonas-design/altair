@@ -44,7 +44,10 @@ export default async function IdeasPage({
         </div>
       )}
       <Sky grand className="pb-28 pt-24 sm:pb-44 sm:pt-24">
-        <h1 className="fade-in text-hero font-semibold leading-none tracking-tight text-fg sm:text-hero-lg" data-brand>
+        <h1
+          className="sky-title text-hero font-semibold leading-none tracking-tight text-fg sm:text-hero-lg"
+          data-brand
+        >
           <span className="text-info">IA</span>.LTAIR
         </h1>
       </Sky>

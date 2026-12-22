@@ -5,7 +5,7 @@ Fichier généré par `pnpm db:dictionnaire` (scripts/dictionnaire-donnees.ts) d
 `src/lib/db/schema/`. Colonnes « personnel » et « secret » : même classement qu'Admin ALTAIR › Base de données
 (jamais affichées en clair).
 
-308 tables, 4121 colonnes, 1097 clés étrangères, 1396 index, 577 contrôles, 141 déclencheurs.
+308 tables, 4122 colonnes, 1098 clés étrangères, 1398 index, 577 contrôles, 141 déclencheurs.
 
 | Domaine | Tables | Schéma des relations |
 |---|---|---|
@@ -8478,11 +8478,11 @@ Mail, automatisations, intelligence, intégrations, documents.
 | [business_documents](#t-business_documents) | Documents de l'établissement et leurs échéances (lot 8, étape 2) : assurances, bail, licences, contrôles, contrats. | 26 | RLS par organisation |
 | [email_attachments](#t-email_attachments) | Pièces jointes de la file d'e-mails (PDF seulement, 5 Mo au plus) : contenu vidé après l'envoi (purgeSentAttachments). | 7 | RLS par organisation |
 | [email_outbox](#t-email_outbox) | E-mails à envoyer (notifications, invitations, signatures) : file d'attente et historique. | 17 | RLS par organisation |
-| [feedback_comments](#t-feedback_comments) | Fil d'une idée : commentaires, réponses officielles de la direction et changements de statut (historique). | 9 | RLS par organisation |
-| [feedback_items](#t-feedback_items) | Idées, problèmes et questions envoyés depuis n'importe quel écran. | 22 | RLS par organisation |
+| [feedback_comments](#t-feedback_comments) | Échanges d'une demande : messages du restaurant (commentaire), réponses de l'équipe ALTAIR (reponse), changements de statut. | 9 | RLS par organisation |
+| [feedback_items](#t-feedback_items) | Idées, demandes de modification, problèmes et questions envoyés à l'équipe ALTAIR depuis n'importe quel écran (v0.800). | 23 | RLS par organisation |
 | [feedback_pulses](#t-feedback_pulses) | Micro-question après usage (« Cela vous a fait gagner du temps ? | 8 | RLS par organisation |
 | [feedback_testers](#t-feedback_testers) | Programme « Testeurs ALTAIR » : personnes volontaires pour essayer les nouveautés avant tout le monde et donner leur avis. | 3 | RLS par organisation |
-| [feedback_votes](#t-feedback_votes) | Une voix par personne et par idée. | 3 | RLS par organisation |
+| [feedback_votes](#t-feedback_votes) | Ancienne boîte à idées interne (retirée le 05/12/2026) : une voix par personne et par idée ; plus écrite depuis la v0.800. | 3 | RLS par organisation |
 | [integration_connections](#t-integration_connections) | — | 14 | RLS par organisation |
 | [integration_sync_runs](#t-integration_sync_runs) | Historique des synchronisations d'un connecteur (ALTAIR Connect) : une ligne par lecture, manuelle ou automatique. | 11 | RLS par organisation |
 | [mail_accounts](#t-mail_accounts) | Boîte mail reliée (Gmail par OAuth, lecture seule ; Outlook à venir). | 15 | RLS par organisation |
@@ -8835,7 +8835,7 @@ Contrôles : `email_outbox_kind_ck` `CHECK ((kind ~ '^\S{1,80}$'::text))` ; `ema
 
 ### feedback_comments
 
-Fil d'une idée : commentaires, réponses officielles de la direction et changements de statut (historique).
+Échanges d'une demande : messages du restaurant (commentaire), réponses de l'équipe ALTAIR (reponse), changements de statut.
 
 | Colonne | Type | Vide permis | Défaut | Classe |
 |---|---|---|---|---|
@@ -8859,7 +8859,7 @@ Contrôles : `feedback_comments_from_status_ck` `CHECK (((from_status IS NULL) O
 
 ### feedback_items
 
-Idées, problèmes et questions envoyés depuis n'importe quel écran.
+Idées, demandes de modification, problèmes et questions envoyés à l'équipe ALTAIR depuis n'importe quel écran (v0.800).
 
 | Colonne | Type | Vide permis | Défaut | Classe |
 |---|---|---|---|---|
@@ -8885,12 +8885,13 @@ Idées, problèmes et questions envoyés depuis n'importe quel écran.
 | `status_changed_at` | timestamptz | non | `now()` |  |
 | `delivered_at` | timestamptz | oui |  |  |
 | `created_at` | timestamptz | non | `now()` |  |
+| `establishment_id` | uuid | oui |  |  |
 
-Clés étrangères : `author_id` → users(id), suppression aucune action ; `merged_into_id` → feedback_items(id), suppression mise à vide ; `organization_id` → organizations(id), suppression en cascade.
+Clés étrangères : `author_id` → users(id), suppression aucune action ; `establishment_id` → establishments(id), suppression mise à vide ; `merged_into_id` → feedback_items(id), suppression mise à vide ; `organization_id` → organizations(id), suppression en cascade.
 
-Index : `feedback_items_author_id_fkx` `btree (author_id)` ; `feedback_items_merged_into_id_fk_idx` `btree (merged_into_id)` ; `feedback_items_number_uq` (unique) `btree (organization_id, number)` ; `feedback_items_org_idx` `btree (organization_id, status, created_at)` ; `feedback_items_pkey` (clé primaire) `btree (id)`.
+Index : `feedback_items_author_id_fkx` `btree (author_id)` ; `feedback_items_created_idx` `btree (created_at)` ; `feedback_items_establishment_idx` `btree (establishment_id)` ; `feedback_items_merged_into_id_fk_idx` `btree (merged_into_id)` ; `feedback_items_number_uq` (unique) `btree (organization_id, number)` ; `feedback_items_org_idx` `btree (organization_id, status, created_at)` ; `feedback_items_pkey` (clé primaire) `btree (id)`.
 
-Contrôles : `feedback_items_kind_ck` `CHECK ((kind = ANY (ARRAY['idee'::text, 'probleme'::text, 'question'::text])))` ; `feedback_items_status_ck` `CHECK ((status = ANY (ARRAY['recue'::text, 'etude'::text, 'prevue'::text, 'en_cours'::text, 'livree'::text, 'pas_maintenant'::text])))`.
+Contrôles : `feedback_items_kind_ck` `CHECK ((kind = ANY (ARRAY['idee'::text, 'modification'::text, 'probleme'::text, 'question'::text])))` ; `feedback_items_status_ck` `CHECK ((status = ANY (ARRAY['recue'::text, 'etude'::text, 'prevue'::text, 'en_cours'::text, 'livree'::text, 'pas_maintenant'::text])))`.
 
 <a id="t-feedback_pulses"></a>
 
@@ -8935,7 +8936,7 @@ Index : `feedback_testers_organization_id_user_id_pk` (clé primaire) `btree (or
 
 ### feedback_votes
 
-Une voix par personne et par idée.
+Ancienne boîte à idées interne (retirée le 05/12/2026) : une voix par personne et par idée ; plus écrite depuis la v0.800.
 
 | Colonne | Type | Vide permis | Défaut | Classe |
 |---|---|---|---|---|

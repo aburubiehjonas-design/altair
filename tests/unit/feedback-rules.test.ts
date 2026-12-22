@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { moduleForPath, parseAdminFilter, safePagePath } from "@/lib/feedback/rules";
+import { moduleForPath } from "@/lib/feedback/module";
+import { parseAdminFilter, safePagePath } from "@/lib/feedback/rules";
 
 describe("Idées et demandes : règles", () => {
   it("rattache une page au module le plus précis", () => {

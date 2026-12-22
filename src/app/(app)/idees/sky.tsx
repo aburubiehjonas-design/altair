@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { cn } from "@/components/ui/cn";
 import { FEEDBACK_STATUSES } from "@/lib/feedback/rules";
+import { Sky3D } from "./sky-3d";
 
 /** Constellation de l'Aigle (positions réelles, ascension droite et déclinaison J2000 mises à plat) : Altaïr en est l'étoile principale. */
 const STARS = [
@@ -52,6 +53,7 @@ const DUST = [
 ] as const;
 
 /** Bandeau de nuit : fond marine, étoiles et constellation de l'Aigle. Décor seulement, masqué aux lecteurs d'écran.
+    En trois dimensions quand l'appareil le permet (`sky-3d.tsx`) ; sinon ce dessin fixe.
     « grand » : bandeau d'accueil, constellation dans la partie visible au-dessus du formulaire. Sinon, aucune étoile sous le texte. */
 export function Sky({ children, className, grand }: { children: ReactNode; className?: string; grand?: boolean }) {
   const dust = DUST.filter(([x, y]) => (grand ? !(x < 56 && y > 25 && y < 66) : x > 66 || y < 9 || y > 92));
@@ -64,46 +66,49 @@ export function Sky({ children, className, grand }: { children: ReactNode; class
       data-sky
     >
       <div aria-hidden className="pointer-events-none absolute inset-0 -z-10">
-        {grand && <span className="sky-glow absolute inset-0" />}
-        {grand && <span className="sky-shoot absolute left-[38%] top-[12%] h-px w-24 opacity-0" />}
-        {dust.map(([x, y, size], i) => (
-          <span
-            key={i}
-            className={cn("star-twinkle absolute rounded-full bg-white/80", !grand && "hidden sm:block")}
-            style={{ left: `${x}%`, top: `${y}%`, width: size, height: size, animationDelay: `${(i * 7) % 45}00ms` }}
-          />
-        ))}
-        <svg
-          viewBox="0 0 212 220"
-          className={cn(
-            "absolute",
-            grand
-              ? "right-2 top-4 h-28 sm:right-10 sm:top-6 sm:h-56"
-              : "right-8 top-1/2 hidden h-[88%] max-h-72 -translate-y-1/2 sm:block",
-          )}
-        >
-          <path
-            d={LINES}
-            fill="none"
-            stroke="white"
-            strokeOpacity="0.28"
-            strokeWidth="0.9"
-            className="sky-line"
-            style={{ "--len": 720 } as React.CSSProperties}
-          />
-          <circle cx={STARS[0].x} cy={STARS[0].y} r="15" fill="white" fillOpacity="0.09" className="star-twinkle" />
-          {STARS.map((s, i) => (
-            <circle
+        <Sky3D grand={grand} />
+        <div className="sky-flat absolute inset-0">
+          {grand && <span className="sky-glow absolute inset-0" />}
+          {grand && <span className="sky-shoot absolute left-[38%] top-[12%] h-px w-24 opacity-0" />}
+          {dust.map(([x, y, size], i) => (
+            <span
               key={i}
-              cx={s.x}
-              cy={s.y}
-              r={s.r}
-              fill="white"
-              className="star-in"
-              style={{ animationDelay: `${i * 90}ms` }}
+              className={cn("star-twinkle absolute rounded-full bg-white/80", !grand && "hidden sm:block")}
+              style={{ left: `${x}%`, top: `${y}%`, width: size, height: size, animationDelay: `${(i * 7) % 45}00ms` }}
             />
           ))}
-        </svg>
+          <svg
+            viewBox="0 0 212 220"
+            className={cn(
+              "absolute",
+              grand
+                ? "right-2 top-4 h-28 sm:right-10 sm:top-6 sm:h-56"
+                : "right-8 top-1/2 hidden h-[88%] max-h-72 -translate-y-1/2 sm:block",
+            )}
+          >
+            <path
+              d={LINES}
+              fill="none"
+              stroke="white"
+              strokeOpacity="0.28"
+              strokeWidth="0.9"
+              className="sky-line"
+              style={{ "--len": 720 } as React.CSSProperties}
+            />
+            <circle cx={STARS[0].x} cy={STARS[0].y} r="15" fill="white" fillOpacity="0.09" className="star-twinkle" />
+            {STARS.map((s, i) => (
+              <circle
+                key={i}
+                cx={s.x}
+                cy={s.y}
+                r={s.r}
+                fill="white"
+                className="star-in"
+                style={{ animationDelay: `${i * 90}ms` }}
+              />
+            ))}
+          </svg>
+        </div>
       </div>
       {children}
     </div>

@@ -299,6 +299,11 @@ button:not(:disabled), [role="button"], summary, label[for] { cursor: pointer; }
 @keyframes star-in { from { opacity: 0; transform: scale(0); } 70% { opacity: 1; transform: scale(1.35); } to { opacity: 1; transform: scale(1); } }
 @keyframes shoot { 0% { opacity: 0; transform: rotate(24deg) translateX(0); } 2% { opacity: 1; } 9%, 100% { opacity: 0; transform: rotate(24deg) translateX(260px); } }
 .sky-glow { background: radial-gradient(60% 90% at 82% 30%, rgb(92 142 220 / 0.34), transparent 70%), radial-gradient(45% 60% at 20% 0%, rgb(70 110 190 / 0.22), transparent 70%); }
+/* Ciel 3D (v0.800) : le canevas remplace le dessin fixe ; le titre s'incline avec la vue (--sky-x, --sky-y en degrés). */
+.sky-canvas { opacity: 0; transition: opacity 600ms ease; }
+[data-sky3d] .sky-canvas { opacity: 1; }
+[data-sky3d] .sky-flat { visibility: hidden; }
+.sky-title { width: fit-content; transform: perspective(700px) rotateY(calc(var(--sky-x, 0) * 1deg)) rotateX(calc(var(--sky-y, 0) * 1deg)); text-shadow: 0 1px 0 rgb(120 152 205 / 0.8), 0 2px 0 rgb(58 92 152 / 0.8), 0 10px 26px rgb(0 8 30 / 0.7); }
 .sky-shoot { background: linear-gradient(90deg, transparent, white); }
 @media (prefers-reduced-motion: no-preference) {
   .sky-shoot { animation: shoot 11s ease-out 2.4s infinite backwards; }
