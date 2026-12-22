@@ -3,6 +3,7 @@
 ## V2 · Préparation du restaurant pilote
 
 - [x] Import de l'historique HACCP d'un autre logiciel (v0.798, migration 0297) : Excel, CSV, PDF ; aperçu, sans doublon, marqué « Importé » partout. Reste : traçabilité à essayer sur un vrai export (K-778).
+- [x] Panier Achats (v0.793) : produit ajouté pendant le chargement du panier partagé gardé (e2e 05 `[data-cart-banner]`).
 - [x] DPAE par le compte concentrateur d'ALTAIR (v0.792) : autorisation par établissement, sans mot de passe client, bouton « Tester la connexion ».
 - [ ] DPAE concentrateur : poser les 4 secrets DPAE_URSSAF_*, tester la connexion, une DPAE d'essai, puis le mode réel (Jonas, K-777).
 - [x] Xiaohongshu dans Marketing (v0.791, migration 0294) : compte par établissement, publications en chinois, rappels, réponses aux commentaires. Reste : essai réel et relecture du chinois (K-776).

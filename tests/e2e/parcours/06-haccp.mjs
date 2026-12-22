@@ -66,7 +66,7 @@ export default async function parcours({ browser, step, shot, owner }) {
     await p.getByRole("button", { name: "Importer 2 enregistrements" }).click();
     await p.getByRole("link", { name: "Voir l'historique" }).click();
     await p.waitForURL(/\/haccp\/historique\?.*from=2026-02-03/);
-    await p.getByText("Frigo importé E2E").first().waitFor();
+    await p.locator("td", { hasText: "Frigo importé E2E" }).first().waitFor();
     await p.getByText("dont 2 importés d'un autre logiciel").waitFor();
     // Le même fichier une seconde fois : reconnu, rien à importer.
     await p.goto(BASE + "/haccp/importer");
