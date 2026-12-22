@@ -23,13 +23,7 @@ import {
 } from "@/components/ui/primitives";
 import { pluriel } from "@/lib/format/pluriel";
 import { loadScope } from "../../scope-data";
-import {
-  confirmUnitAction,
-  disconnectCashpadAction,
-  saveCashpadAction,
-  syncCashpadAction,
-  testCashpadAction,
-} from "./actions";
+import { disconnectCashpadAction, saveCashpadAction, syncCashpadAction, testCashpadAction } from "./actions";
 
 export const metadata: Metadata = { title: "Caisse Cashpad" };
 export const dynamic = "force-dynamic";
@@ -69,12 +63,9 @@ export default async function CashpadPage({
   const configure = hasPermission(s.ctx, "connect.manage");
   const canSync = hasPermission(s.ctx, "sales.import");
   const st = await getCashpadSettings(s.ctx, est.id);
-  const ready = st.linked && !!st.amountUnit;
+  const ready = st.linked;
   const today = ready ? await cashpadToday(s.ctx, est.id) : null;
-  const status =
-    st.linked && !st.amountUnit && st.status !== "error"
-      ? { label: "En attente de confirmation", tone: "warning" as const }
-      : (STATUS[st.status] ?? STATUS.not_configured!);
+  const status = STATUS[st.status] ?? STATUS.not_configured!;
   const hidden = { establishmentId: est.id };
   const view = viewOf(s.org);
   const links = [
@@ -116,38 +107,12 @@ export default async function CashpadPage({
               {st.tokenHint && <> · clé …{st.tokenHint}</>}
             </p>
           )}
-          {st.linked && !st.amountUnit && st.sample && configure && (
-            <div className="mb-4 rounded-card border border-warning/40 bg-warning/5 p-4" data-cashpad-unit>
-              <p className="mb-1 text-sm font-semibold">Dernière étape : quel est le bon montant ?</p>
-              <p className="mb-3 text-sm text-muted">
-                {st.sample.label}. Regardez ce chiffre dans votre Cashpad et choisissez le même : ALTAIR saura lire tous
-                vos montants (une seule fois).
-              </p>
-              <div className="flex flex-wrap gap-2">
-                <ActionForm
-                  action={confirmUnitAction}
-                  hidden={{ ...hidden, unit: "eur" }}
-                  submit={formatEUR(Money.of(st.sample.eur))}
-                  pending="Lecture des ventes…"
-                  buttonClass={small}
-                />
-                <ActionForm
-                  action={confirmUnitAction}
-                  hidden={{ ...hidden, unit: "cents" }}
-                  submit={formatEUR(Money.of(st.sample.cents))}
-                  pending="Lecture des ventes…"
-                  buttonClass={small}
-                />
-              </div>
-            </div>
-          )}
-          {st.linked && !st.amountUnit && !st.sample && (
-            <div className="mb-3">
-              <Alert
-                tone="warning"
-                title="En attente d'un premier chiffre : Cashpad n'a encore renvoyé aucune vente. Testez à nouveau après un service."
-              />
-            </div>
+          {st.linked && st.sample && (
+            <p className="mb-3 text-sm text-muted" data-cashpad-sample>
+              Vérification : {st.sample.label} ={" "}
+              <strong className="text-fg">{formatEUR(Money.of(st.sample.eur))}</strong> TTC. Ce chiffre doit être le
+              même dans votre Cashpad.
+            </p>
           )}
           {st.linked && (
             <div className="mb-4 flex flex-wrap gap-2">

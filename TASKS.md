@@ -52,7 +52,7 @@
 - [x] Audit total v0.700, lot 2 impasses (v0.702) : AX-02, AX-05, AX-06, AX-07, AX-08, AX-14, finitions AX-22 (reste K-699).
 - [x] Audit total v0.700, lot 1 chiffres (v0.701) : AX-01 Charges fixes au jour près sur le mois en cours, AX-03 salaires et cotisations à côté du coût du personnel, « taux).. » (reste K-698).
 - [x] Chiffres complets (v0.700, audit du 20/12) : marge par plat reliée par le nom, Cashpad pour tous les packs qui lisent les ventes, coefficient de charges et vrais salaires des mois finis depuis Pennylane (restes K-697).
-- [ ] Chiffres complets lot D : remises et formules Cashpad réparties sur les plats, après la première vraie clé Cashpad (K-671).
+- [x] Chiffres complets lot D (v0.799) : caisse Cashpad lue selon sa doc officielle (nombres × 1 000, repas du personnel exclus), formules et remises réparties sur les plats. Reste : confirmer sur une vraie clé (K-671).
 - [x] Marketing lot 1 « SEO local » (v0.696) : plan de mots-clés, suivi 6 mois des recherches Google, score SEO local, mots-clés dans les actualités (go de Jonas le 21/12).
 - [x] Marketing lot 2 « Présence » (v0.697) : Google et Facebook comparés, alertes classées, notification du lundi, copie entre établissements (go de Jonas le 21/12).
 - [x] Marketing lot 3 « E-réputation » (v0.698) : avis Facebook, évolution des thèmes, alerte sujet sensible, rapport (attend la validation de Jonas ; reliez de nouveau Facebook).
