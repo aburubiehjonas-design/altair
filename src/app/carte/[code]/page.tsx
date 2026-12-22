@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import QRCode from "qrcode";
-import { Gift } from "lucide-react";
+import { ArrowLeft, Gift } from "lucide-react";
 import { currentSession } from "@/lib/auth/session";
 import { canStampCards, formatCode, publicCard } from "@/lib/services/marketing/loyalty-cards";
 import { appleWalletConfig, googleWalletConfig } from "@/lib/wallet/config";
@@ -19,7 +19,8 @@ const walletBtn =
 
 /**
  * Carte de fidélité du client (v0.571) : tampons, QR à montrer, ajout aux Wallet. Le personnel connecté qui scanne le QR
- * voit en plus « Ajouter un tampon » et « Remettre la récompense ».
+ * voit en haut « Ajouter un tampon » et « Remettre la récompense », un retour au scanner, et pas les boutons Wallet
+ * (retour de Jonas du 22/12/2026 depuis l'appli Marketing : « je scanne, je valide et hop »).
  */
 export default async function CardPage({
   params,
@@ -50,7 +51,40 @@ export default async function CardPage({
           </p>
         ) : (
           <>
-            {fresh && <Alert tone="success" title="Votre carte est prête. Gardez-la sur votre téléphone." />}
+            {staff && (
+              <a
+                href="/marketing-aujourdhui/carte"
+                className="inline-flex min-h-11 items-center gap-1 text-sm font-semibold text-fg"
+                data-staff-back
+              >
+                <ArrowLeft className="h-4 w-4" aria-hidden />
+                Retour au scanner
+              </a>
+            )}
+            {staff && (
+              <section
+                className="space-y-3 rounded-[var(--radius-card)] border border-border bg-surface p-4 shadow-xs"
+                data-staff-panel
+              >
+                <h2 className="text-lead font-semibold text-fg">Personnel</h2>
+                <ActionForm
+                  action={stampAction}
+                  hidden={{ code: card.code }}
+                  submit="Ajouter un tampon"
+                  buttonClass="inline-flex h-12 w-full items-center justify-center rounded-btn bg-accent px-4 text-sm font-semibold text-white shadow-accent hover:bg-accent-strong"
+                />
+                {card.available > 0 && (
+                  <ActionForm
+                    action={redeemAction}
+                    hidden={{ code: card.code }}
+                    submit={`Remettre : ${card.rewardLabel}`}
+                    confirm={`Remettre « ${card.rewardLabel} » ?`}
+                    buttonClass="inline-flex h-12 w-full items-center justify-center rounded-btn border border-border bg-surface px-4 text-sm font-semibold shadow-xs hover:bg-surface-2"
+                  />
+                )}
+              </section>
+            )}
+            {fresh && !staff && <Alert tone="success" title="Votre carte est prête. Gardez-la sur votre téléphone." />}
             <section
               className="space-y-4 rounded-[var(--radius-card)] bg-navy-2 p-6 text-white shadow-card"
               data-loyalty-card-public
@@ -95,10 +129,10 @@ export default async function CardPage({
                 <p className="num mt-1 text-sm font-semibold tracking-widest" data-card-code>
                   {formatCode(card.code)}
                 </p>
-                <p className="text-xs text-muted">À montrer au personnel à chaque visite.</p>
+                {!staff && <p className="text-xs text-muted">À montrer au personnel à chaque visite.</p>}
               </div>
             </section>
-            {(apple || google) && (
+            {!staff && (apple || google) && (
               <div className="space-y-2" data-wallet-buttons>
                 {apple && (
                   <a href={`/api/wallet/apple/${card.code}`} className={walletBtn}>
@@ -111,29 +145,6 @@ export default async function CardPage({
                   </a>
                 )}
               </div>
-            )}
-            {staff && (
-              <section
-                className="space-y-3 rounded-[var(--radius-card)] border border-border bg-surface p-4 shadow-xs"
-                data-staff-panel
-              >
-                <h2 className="text-lead font-semibold text-fg">Personnel</h2>
-                <ActionForm
-                  action={stampAction}
-                  hidden={{ code: card.code }}
-                  submit="Ajouter un tampon"
-                  buttonClass="inline-flex h-12 w-full items-center justify-center rounded-btn bg-accent px-4 text-sm font-semibold text-white shadow-accent hover:bg-accent-strong"
-                />
-                {card.available > 0 && (
-                  <ActionForm
-                    action={redeemAction}
-                    hidden={{ code: card.code }}
-                    submit={`Remettre : ${card.rewardLabel}`}
-                    confirm={`Remettre « ${card.rewardLabel} » ?`}
-                    buttonClass="inline-flex h-12 w-full items-center justify-center rounded-btn border border-border bg-surface px-4 text-sm font-semibold shadow-xs hover:bg-surface-2"
-                  />
-                )}
-              </section>
             )}
           </>
         )}
