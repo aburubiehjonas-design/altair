@@ -97,7 +97,7 @@ describe("catalogue du cahier des charges (§2)", () => {
       "whatsapp",
       "tiktok",
       "youtube",
-      "rednote",
+      "xiaohongshu",
       "gmail",
       "outlook",
       "uber_eats",
