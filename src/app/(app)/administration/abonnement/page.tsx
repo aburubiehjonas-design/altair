@@ -12,10 +12,11 @@ import {
   priceLabel,
   quote,
   type BillingOffer,
+  type PaidMonth,
 } from "@/lib/billing/pricing";
-import { isLive, type BillingState } from "@/lib/billing/state";
+import { addMonths, isLive, type BillingState } from "@/lib/billing/state";
 import { paymentReady } from "@/lib/billing/stripe-client";
-import { billingAccount } from "@/lib/services/billing/offer";
+import { billingAccount, type BillingAccount } from "@/lib/services/billing/offer";
 import { cancellationDate, establishmentCount, finishCheckout } from "@/lib/services/billing/subscription";
 import { logged } from "@/lib/fallback";
 import { pluriel } from "@/lib/format/pluriel";
@@ -53,15 +54,29 @@ const CUT: Record<Extract<BillingState, { kind: "coupe" }>["reason"], { title: s
   },
   litige: {
     title: "Accès arrêté : un paiement a été contesté auprès de votre banque.",
-    how: "Écrivez à l'assistance pour le régler et rouvrir l'accès",
+    how: " pour le régler et rouvrir l'accès",
   },
 };
+
+/** Mois déjà payé d'un abonnement actif, pour annoncer le débit d'un ajout ; null pendant la période gratuite. */
+function paidMonth(a: BillingAccount, now: Date): PaidMonth | null {
+  const packs = (a.paidPacks ?? []).filter(isPackCode);
+  if (!packs.length || !a.paidEstablishments || !a.currentPeriodEnd) return null;
+  const start = addMonths(a.currentPeriodEnd, -1);
+  const seconds = (from: Date) => Math.round((a.currentPeriodEnd!.getTime() - from.getTime()) / 1000);
+  return {
+    packs,
+    establishments: a.paidEstablishments,
+    leftSeconds: Math.min(seconds(now), seconds(start)),
+    monthSeconds: seconds(start),
+  };
+}
 
 /** Réglages › Abonnement : période gratuite, choix des modules et du paiement, factures, résiliation. */
 export default async function SubscriptionPage({
   searchParams,
 }: {
-  searchParams: Promise<{ paiement?: string; session?: string }>;
+  searchParams: Promise<{ paiement?: string; session?: string; formule?: string }>;
 }) {
   const s = await requirePage("structure.view", { arret: true });
   const sp = await searchParams;
@@ -102,12 +117,9 @@ export default async function SubscriptionPage({
     ? (account.paidPacks ?? []).filter(isPackCode).filter((p) => !packsIncluded(packs).includes(p))
     : [];
   const assistance = (
-    <>
-      {" "}
-      <Link href="/assistance" className="underline">
-        Écrire à l&apos;assistance
-      </Link>
-    </>
+    <Link href="/assistance" className="underline">
+      Écrivez à l&apos;assistance
+    </Link>
   );
   const cancelOn = live && !account.cancelAt ? cancellationDate(account) : null;
   return (
@@ -123,6 +135,7 @@ export default async function SubscriptionPage({
           Rechargez cette page dans une minute. Un prélèvement peut demander quelques jours.
         </Alert>
       )}
+      {sp.formule === "ok" && live && <Alert tone="success" title="Votre nouvelle formule est enregistrée." />}
       {sp.paiement === "abandon" && !live && (
         <Alert tone="info" title="Aucun paiement enregistré.">
           Vous pouvez reprendre quand vous voulez.
@@ -130,11 +143,12 @@ export default async function SubscriptionPage({
       )}
       {state.kind === "coupe" && (
         <Alert tone="danger" title={CUT[state.reason].title}>
-          Rien n&apos;est effacé. {CUT[state.reason].how}, ou{" "}
+          Rien n&apos;est effacé. {disputed ? assistance : null}
+          {CUT[state.reason].how}, ou{" "}
           <Link href="/administration/journal" className="underline">
             téléchargez vos données
           </Link>
-          .{disputed && assistance}
+          .
         </Alert>
       )}
       {state.kind === "impaye" && (
@@ -144,9 +158,7 @@ export default async function SubscriptionPage({
             state.dispute ? "Un paiement a été contesté auprès de votre banque." : "Le dernier paiement a été refusé."
           }
         >
-          {state.dispute ? "Écrivez à l'assistance" : "Réglez la facture"} avant le {day(state.until)} pour garder
-          l&apos;accès.
-          {disputed && assistance}
+          {state.dispute ? assistance : "Réglez la facture"} avant le {day(state.until)} pour garder l&apos;accès.
         </Alert>
       )}
       {ready && owes && (
@@ -191,6 +203,8 @@ export default async function SubscriptionPage({
                 <Badge tone="warning">Fin prévue</Badge>
               ) : account.pastDueSince ? (
                 <Badge tone="danger">Paiement refusé</Badge>
+              ) : disputed ? (
+                <Badge tone="danger">Paiement contesté</Badge>
               ) : account.status === "trialing" ? (
                 <Badge tone="success">Période gratuite</Badge>
               ) : (
@@ -254,14 +268,8 @@ export default async function SubscriptionPage({
               groupOpen={engaged || groupEligible(establishments)}
               engaged={engaged}
               disabled={!ready}
-              {...(live
-                ? {
-                    confirm:
-                      account.status === "trialing"
-                        ? "Enregistrer cette formule ?"
-                        : "Enregistrer cette formule ? Ce qui s'ajoute est payé tout de suite, au jour près.",
-                  }
-                : {})}
+              live={live}
+              paidMonth={live ? paidMonth(account, new Date()) : null}
             />
           )}
           <p className="mt-2 text-meta text-muted">

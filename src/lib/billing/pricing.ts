@@ -84,6 +84,22 @@ export function quote(
   return { formula, unitCents, quantity, commitment, gross, discount, ht, vat, ttc: ht.add(vat) };
 }
 
+/** Mois payé en cours : ce qu'il couvre, et le temps qui reste (secondes entières). */
+export type PaidMonth = { packs: PackCode[]; establishments: number; leftSeconds: number; monthSeconds: number };
+
+/**
+ * Montant hors taxes demandé tout de suite par un changement : la différence avec ce qui est déjà payé, pour le temps qui
+ * reste dans le mois. Un module retiré ne donne pas d'avoir. Même calcul que Stripe, à quelques centimes près.
+ */
+export function dueNow(paid: PaidMonth, packs: readonly PackCode[], establishments: number, engaged: boolean): Money {
+  const all = PACK_CODES.filter((c) => paid.packs.includes(c) || packs.includes(c));
+  const more = quote(all, Math.max(paid.establishments, establishments), engaged).ht;
+  const extra = more.sub(quote(paid.packs, paid.establishments, engaged).ht);
+  return extra.compare(Money.zero()) > 0
+    ? extra.mul(Math.max(0, paid.leftSeconds)).div(paid.monthSeconds).round()
+    : Money.zero();
+}
+
 /** « 249 € » ou « 58,65 € » : sans décimales quand le montant est rond (affichage des prix publics). */
 export const priceLabel = (m: Money): string => formatEUR(m).replace(",00", "");
 export const priceCents = (cents: number): string => priceLabel(Money.fromMinor(cents));

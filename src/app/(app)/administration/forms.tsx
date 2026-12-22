@@ -237,7 +237,8 @@ export function EstablishmentForm({
       </div>
       {billed && (
         <p className="text-meta text-muted" data-etablissement-facture>
-          Votre abonnement compte un établissement de plus. Il est facturé tout de suite, au jour près, jusqu&apos;à la fin du mois.
+          Votre abonnement compte un établissement de plus. Il est facturé tout de suite, au jour près, jusqu&apos;à la
+          fin du mois.
         </p>
       )}
       <Button type="submit" size="sm" className="h-10! px-4! text-sm! max-sm:w-full" disabled={p}>

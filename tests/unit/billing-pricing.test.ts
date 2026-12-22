@@ -3,6 +3,7 @@ import { createHmac } from "node:crypto";
 import {
   ALL_MODULES_PRICE_CENTS,
   MODULE_PRICE_CENTS,
+  dueNow,
   formulaFor,
   groupPriceCents,
   packsIncluded,
@@ -114,6 +115,18 @@ describe("offre payante : dates et accès", () => {
     // Serveur arrêté : un seul rappel, le plus proche.
     expect(dueFreeReminder(end, d("2027-01-31"), {})).toBe("fin-1:2027-02-01");
     expect(dueFreeReminder(end, d("2027-02-01"), {})).toBe("fin-0:2027-02-01");
+  });
+});
+
+describe("offre payante : montant annoncé avant un changement", () => {
+  const paid = { packs: ["haccp" as const], establishments: 1, leftSeconds: 20 * 86_400, monthSeconds: 30 * 86_400 };
+  it("la différence, au jour près ; rien pour un retrait ou un module déjà payé", () => {
+    expect(dueNow(paid, ["rh"], 1, false).toFixed()).toBe("46.00");
+    expect(dueNow(paid, ["haccp"], 2, false).toFixed()).toBe("46.00");
+    expect(dueNow(paid, ["haccp"], 1, false).isZero()).toBe(true);
+    expect(dueNow({ ...paid, packs: ["haccp", "rh"] }, ["rh"], 1, false).isZero()).toBe(true);
+    expect(dueNow({ ...paid, leftSeconds: -5 }, ["rh"], 1, false).isZero()).toBe(true);
+    expect(dueNow({ ...paid, establishments: 2 }, ["haccp", "rh"], 2, true).toFixed()).toBe("78.20");
   });
 });
 

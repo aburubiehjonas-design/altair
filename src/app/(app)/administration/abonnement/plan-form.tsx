@@ -6,9 +6,11 @@ import {
   GROUP_DISCOUNT_PERCENT,
   MODULE_PRICE_CENTS,
   billedEstablishments,
+  dueNow,
   priceCents,
   priceLabel,
   quote,
+  type PaidMonth,
 } from "@/lib/billing/pricing";
 import { pluriel } from "@/lib/format/pluriel";
 import { ActionForm, type FormState } from "@/components/ui/action-form";
@@ -26,7 +28,8 @@ export function PlanForm({
   groupOpen,
   engaged,
   disabled,
-  confirm,
+  paidMonth,
+  live,
 }: {
   action: (s: FormState, f: FormData) => Promise<FormState>;
   submit: string;
@@ -36,13 +39,22 @@ export function PlanForm({
   groupOpen: boolean;
   engaged: boolean;
   disabled: boolean;
-  confirm?: string;
+  /** Mois déjà payé (abonnement actif) : sert à annoncer ce qui est débité tout de suite. */
+  paidMonth: PaidMonth | null;
+  live: boolean;
 }) {
   const [packs, setPacks] = useState<PackCode[]>(initialPacks);
   const [commitment, setCommitment] = useState(engaged);
   // Le tarif groupe compte toujours au moins deux établissements.
   const billed = billedEstablishments(establishments, commitment);
   const q = packs.length ? quote(packs, billed, commitment) : null;
+  const now = paidMonth && packs.length ? dueNow(paidMonth, packs, billed, engaged) : null;
+  const charged = now && !now.isZero() ? now : null;
+  const confirm = !live
+    ? undefined
+    : charged
+      ? `Enregistrer cette formule ? Environ ${priceLabel(charged)} HT, plus la TVA, sont débités maintenant pour la fin du mois en cours.`
+      : "Enregistrer cette formule ? Rien n'est débité maintenant.";
   const toggle = (code: PackCode, on: boolean) => setPacks((p) => (on ? [...p, code] : p.filter((x) => x !== code)));
   return (
     <ActionForm
@@ -105,6 +117,11 @@ export function PlanForm({
               {commitment ? `, remise de ${priceLabel(q.discount)} comprise` : ", sans engagement"}.
               {q.formula === "complet" && packs.length < PACKS.length && " La formule complète revient moins cher."}
             </p>
+            {charged && (
+              <p className="mt-1 text-meta font-medium" data-a-payer-maintenant>
+                Aujourd&apos;hui : environ {priceLabel(charged)} HT pour la fin du mois en cours.
+              </p>
+            )}
           </>
         ) : (
           <p className="text-sm text-muted">Cochez au moins un module.</p>

@@ -50,7 +50,7 @@ export async function changeAction(_p: FormState, f: FormData): Promise<FormStat
     return fail(e);
   }
   revalidatePath("/", "layout");
-  return { status: "success", message: "Formule enregistrée." };
+  redirect(`${PATH}?formule=ok`);
 }
 
 export async function cancelAction(_p: FormState, _f: FormData): Promise<FormState> {
