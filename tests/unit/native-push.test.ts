@@ -5,6 +5,7 @@ import {
   nativeEndpoint,
   nativePushReady,
   readApnsP8,
+  apnsKeyProblem,
   parseNativeEndpoint,
   sendNativePush,
   sentNativeLog,
@@ -82,6 +83,23 @@ describe("notifications des applications des stores (v0.414)", () => {
     ])
       expect(readApnsP8(v)).toContain("BEGIN PRIVATE KEY");
     expect(readApnsP8(rsa)).toBeNull();
+    // v0.789 : fichier collé sur une ligne (espaces ou « \\n » à la place des retours), tel quel ou en base64.
+    const oneLine = ec.trim().split("\n").join(" ");
+    for (const v of [oneLine, Buffer.from(oneLine).toString("base64"), ec.trim().split("\n").join("\\n")])
+      expect(readApnsP8(v)).toContain("BEGIN PRIVATE KEY");
+    const saved = { ...process.env };
+    process.env.ALTAIR_APNS_TEAM_ID = "TEAM123456";
+    process.env.ALTAIR_APNS_KEY_ID = "ABCDE12345";
+    process.env.ALTAIR_APNS_KEY_P8 = Buffer.from(oneLine).toString("base64");
+    expect(apnsKeyProblem()).toBeNull();
+    process.env.ALTAIR_APNS_KEY_ID = "ABC";
+    expect(apnsKeyProblem()).toContain("3 caractères au lieu de 10");
+    process.env.ALTAIR_APNS_KEY_ID = "ABCDE12345";
+    process.env.ALTAIR_APNS_KEY_P8 = Buffer.from("x".repeat(200)).toString("base64");
+    expect(apnsKeyProblem()).toMatch(
+      /^Clé d'envoi Apple illisible \(\d+ caractères, contenu sans lignes BEGIN\/END\)\.$/,
+    );
+    process.env = saved;
     expect(readApnsP8("abcd")).toBeNull();
     expect(readApnsP8(undefined)).toBeNull();
   });

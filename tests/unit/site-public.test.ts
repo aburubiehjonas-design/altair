@@ -44,6 +44,11 @@ describe("site public : contenu", () => {
     const live = MODULES.map((m) => m.name);
     for (const c of COMING_SOON) expect(live).not.toContain(c.name);
   });
+  it("la liste « Bientôt » ne promet pas les modules retirés du code (Jonas, 21/12/2026)", () => {
+    const names = COMING_SOON.map((c) => c.name);
+    for (const n of ["Réservations", "Service du jour", "Documents", "Automatisations"]) expect(names).not.toContain(n);
+    expect(SITE_TEXT).not.toContain("plan de salle");
+  });
   it("chaque capture, icône d'application et page citée existe", () => {
     for (const m of MODULES)
       for (const s of [m.shots.desktop, m.shots.phone, ...(m.shots.tablet ? [m.shots.tablet] : []), ...m.shots.extra]) {
