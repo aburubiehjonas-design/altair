@@ -89,13 +89,13 @@ export default async function ReviewPage({ params }: { params: Promise<{ id: str
             </div>
             <p className="whitespace-pre-line text-sm">{r.text ?? "Avis sans texte."}</p>
             {themesOf(r.text).length > 0 && (
-              <p className="mt-3 flex flex-wrap items-center gap-1 text-xs text-muted" data-review-themes>
+              <p className="mt-3 flex flex-wrap items-center gap-1.5 text-xs text-muted" data-review-themes>
                 Thèmes repérés :
                 {themesOf(r.text).map((t) => (
                   <Link
                     key={t}
                     href={`/reputation?t=${t}`}
-                    className="rounded-full bg-surface-3 px-2 py-0.5 text-xs font-semibold hover:text-accent"
+                    className="rounded-full bg-surface-3 px-2 py-1 text-xs font-semibold hover:text-accent"
                   >
                     {themeLabel(t)}
                   </Link>

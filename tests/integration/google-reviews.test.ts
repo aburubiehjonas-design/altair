@@ -254,7 +254,12 @@ afterAll(async () => {
 describe("compte Google relié (connexion unique google_account)", () => {
   it("sans compte Google relié : rien n'est lu, activation refusée, la page renvoie vers le bouton existant", async () => {
     const st = await getGoogleStatus(A.ctx);
-    expect(st).toMatchObject({ configured: true, connected: false, hasToken: false, connectHref: "/connect/comptes" });
+    expect(st).toMatchObject({
+      configured: true,
+      connected: false,
+      hasToken: false,
+      connectHref: "/administration/connexions",
+    });
     await expect(listGoogleLocations(A.ctx, T0, db, fake)).rejects.toThrow(/non relié/);
     await expect(
       saveAutopublish(A.ctx, est1, { levels: LEVELS({ 5: 1 }), confirmation: "PUBLIER AUTOMATIQUEMENT" }, T0),
