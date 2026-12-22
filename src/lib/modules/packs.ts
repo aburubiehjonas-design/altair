@@ -279,6 +279,7 @@ const ALWAYS_OPEN = [
   "/moi/profil",
   "/nouveautes",
   "/notifications",
+  "/idees",
   "/aide",
   "/modules",
   "/recherche",

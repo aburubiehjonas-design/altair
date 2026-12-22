@@ -185,7 +185,11 @@ export const PERMISSION_GROUPS: PermissionGroup[] = [
     items: [
       { code: "ai.use", label: "Assistant IA (sur ses propres données)", modules: [] },
       { code: "automations.manage", label: "Automatisations", modules: [] },
-      { code: "feedback.use", label: "Boîte à idées", retired: true },
+      {
+        code: "feedback.use",
+        label: "Boîte à idées",
+        retired: true,
+      } /* sans effet depuis la v0.799 : tout membre écrit à ALTAIR */,
       { code: "feedback.manage", label: "Trier la boîte à idées", retired: true },
       { code: "connect.view", label: "Voir les connecteurs (Pennylane, caisse…)", modules: ["integrations"] },
       {

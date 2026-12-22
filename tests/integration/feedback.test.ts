@@ -1,217 +1,247 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { and, eq } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
+import { withTenant } from "@/lib/db/tenant";
 import { createUser } from "@/lib/services/core/auth";
 import type { AccessContext, Role } from "@/lib/auth/permissions";
-import { listAlerts } from "@/lib/services/core/alerts";
+import { PermissionDeniedError } from "@/lib/auth/permissions";
+import { DAILY_LIMIT } from "@/lib/feedback/rules";
+import { PlatformAccessError } from "@/lib/services/platform/platform";
+import {
+  answerRequest,
+  countToHandle,
+  getRequest,
+  listRequests,
+  readRequestScreenshot,
+} from "@/lib/services/platform/platform-feedback";
 import {
   FeedbackError,
   addComment,
-  deliveredIdeas,
-  feedbackCounts,
-  findSimilar,
   getFeedback,
   listFeedback,
   listNotifications,
   markNotificationsRead,
-  mergeFeedback,
   readScreenshot,
-  setFeedbackStatus,
   submitFeedback,
-  toggleVote,
-  triageQueue,
   unreadNotificationCount,
+  withdrawFeedback,
 } from "@/lib/services/core/feedback";
-import { makeTenant, resetTestDatabase } from "./helpers";
+import { connectPlatformMailbox, makeTenant, resetTestDatabase } from "./helpers";
 
-let A: Awaited<ReturnType<typeof makeTenant>>;
-let B: Awaited<ReturnType<typeof makeTenant>>;
-let staff: AccessContext, cook: AccessContext;
+type T = Awaited<ReturnType<typeof makeTenant>>;
+let altair: T, A: T, B: T;
+let staff: AccessContext, seul: AccessContext, chefE1: AccessContext;
+let e1: string, e2: string, eB: string;
 const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0]);
+/** Comme une vraie page : la requête du restaurant est isolée par la base (RLS). */
+const as = <R>(c: AccessContext, fn: () => PromiseLike<R>) => withTenant(c.organizationId, fn);
+const rejects = (p: Promise<unknown>, m: string | RegExp | (new (...a: never[]) => Error)) =>
+  expect(p).rejects.toThrow(m);
 
-async function member(org: string, name: string, role: Role): Promise<AccessContext> {
+async function member(org: string, name: string, role: Role, establishmentIds: string[] | null = null) {
   const userId = await createUser({ email: `${name}@test.local`, displayName: name, password: "MotDePasseTest-123" });
   await db.insert(schema.memberships).values({ userId, organizationId: org, role });
-  return { userId, organizationId: org, role, establishmentIds: null };
+  return { userId, organizationId: org, role, establishmentIds } as AccessContext;
+}
+async function establishments(org: string, ...names: string[]) {
+  const [c] = await db.insert(schema.companies).values({ organizationId: org, legalName: names[0]! }).returning();
+  const rows = await db
+    .insert(schema.establishments)
+    .values(names.map((name) => ({ organizationId: org, companyId: c!.id, name })))
+    .returning();
+  return rows.map((r) => r.id);
 }
 
 beforeAll(async () => {
   await resetTestDatabase();
+  altair = await makeTenant("Altair");
+  await db.update(schema.organizations).set({ isTest: true }).where(eq(schema.organizations.id, altair.org.id));
+  await db.update(schema.users).set({ platformAdmin: true }).where(eq(schema.users.id, altair.userId));
+  await connectPlatformMailbox(altair.org.id);
   A = await makeTenant("Soleil");
   B = await makeTenant("Autre");
-  staff = await member(A.org.id, "Lea Serveuse", "staff");
-  cook = await member(A.org.id, "Marc Cuisine", "cuisine");
+  [e1, e2] = (await establishments(A.org.id, "Soleil Centre", "Soleil Gare")) as [string, string];
+  [eB] = (await establishments(B.org.id, "Autre Resto")) as [string];
+  staff = await member(A.org.id, "Lea", "staff");
+  seul = await member(A.org.id, "Marc", "module");
+  chefE1 = await member(A.org.id, "Nina", "director", [e1]);
 });
 afterAll(async () => {
   await pool.end();
 });
 
-describe("Boîte à idées", () => {
-  let ideaId: string, dupId: string, bugId: string;
+describe("Idées et demandes à ALTAIR", () => {
+  let id: string;
 
-  it("enregistre une idée avec son contexte, la numérote et prévient la direction", async () => {
-    const r = await submitFeedback(
-      staff,
-      {
-        kind: "idee",
-        title: "Exporter le planning en PDF",
-        body: "Pour l'afficher en cuisine",
-        pagePath: "/moi?semaine=2026-11-23",
-      },
-      null,
-      { userAgent: "Test/1.0" },
-    );
-    ideaId = r.id;
-    expect(r.number).toBe(1);
-    const f = await getFeedback(A.ctx, ideaId);
-    expect(f.item).toMatchObject({
-      module: "espace-salarie",
-      authorRole: "staff",
-      status: "recue",
-      pagePath: "/moi?semaine=2026-11-23",
-      userAgent: "Test/1.0",
-    });
-    expect(f.votes).toBe(1); // l'auteur soutient d'office son idée
-    expect(await unreadNotificationCount(A.ctx)).toBe(1);
-    expect((await listNotifications(A.ctx))[0]!.title).toContain("Nouvelle idée n°1");
-    // Le navigateur n'est montré qu'à la direction.
-    expect((await getFeedback(staff, ideaId)).item.userAgent).toBeNull();
-  });
-
-  it("refuse une page d'origine externe et une capture qui n'est pas une image", async () => {
-    const r = await submitFeedback(
-      cook,
-      { kind: "question", title: "Comment changer mon code ?", pagePath: "https://evil.example" },
-      null,
-    );
-    expect((await getFeedback(A.ctx, r.id)).item.pagePath).toBeNull();
-    await expect(
-      submitFeedback(cook, { kind: "idee", title: "Une capture bizarre" }, new Uint8Array([1, 2, 3, 4, 5, 6, 7, 8])),
-    ).rejects.toThrow(FeedbackError);
-  });
-
-  it("propose les doublons avant l'envoi", async () => {
-    const sim = await findSimilar(cook, "export du planning pdf");
-    expect(sim.map((x) => x.id)).toContain(ideaId);
-  });
-
-  it("garde un problème privé : visible par son auteur et la direction seulement", async () => {
-    bugId = (
-      await submitFeedback(
-        cook,
-        { kind: "probleme", title: "Le relevé du frigo 2 ne s'enregistre pas", pagePath: "/haccp/releves" },
+  it("tout membre envoie une demande ; l'équipe ALTAIR est prévenue par la cloche et par e-mail", async () => {
+    const r = await as(staff, () =>
+      submitFeedback(
+        staff,
+        {
+          kind: "modification",
+          title: "Trier l'inventaire par rayon",
+          body: "Comme dans la réserve",
+          establishmentId: e2,
+          pagePath: "/stocks/inventaires",
+        },
         PNG,
-      )
-    ).id;
-    expect((await getFeedback(cook, bugId)).item.module).toBe("haccp");
-    await expect(getFeedback(staff, bugId)).rejects.toThrow(FeedbackError);
-    await expect(readScreenshot(staff, bugId)).rejects.toThrow(FeedbackError);
-    expect((await readScreenshot(A.ctx, bugId)).mime).toBe("image/png");
-    expect((await listFeedback(staff)).some((x) => x.id === bugId)).toBe(false);
-    expect((await listFeedback(A.ctx)).some((x) => x.id === bugId)).toBe(true);
-    await expect(toggleVote(cook, bugId)).rejects.toThrow("On ne vote pas");
-  });
-
-  it("isole les organisations", async () => {
-    expect(await listFeedback(B.ctx)).toEqual([]);
-    await expect(getFeedback(B.ctx, ideaId)).rejects.toThrow(FeedbackError);
-    await expect(toggleVote(B.ctx, ideaId)).rejects.toThrow(FeedbackError);
-  });
-
-  it("compte une voix par personne, retirable, et trie par soutien", async () => {
-    dupId = (await submitFeedback(cook, { kind: "idee", title: "Planning en PDF pour la cuisine" }, null)).id;
-    expect(await toggleVote(A.ctx, ideaId)).toEqual({ voted: true });
-    expect(await toggleVote(A.ctx, ideaId)).toEqual({ voted: false });
-    await toggleVote(A.ctx, ideaId);
-    const votes = await db
-      .select()
-      .from(schema.auditLog)
-      .where(and(eq(schema.auditLog.entityId, ideaId), eq(schema.auditLog.action, "feedback.vote")));
-    expect(votes.map((v) => v.after)).toEqual([{ voted: true }, { voted: false }, { voted: true }]);
-    const list = await listFeedback(staff, { kind: "idee" });
-    expect(list[0]).toMatchObject({ id: ideaId, votes: 2, myVote: true });
-    expect((await listFeedback(staff, { mine: true })).map((x) => x.id)).toEqual([ideaId]);
-  });
-
-  it("seule la direction change un statut ; « pas pour l'instant » exige une raison", async () => {
-    await expect(setFeedbackStatus(staff, ideaId, { status: "prevue" })).rejects.toThrow();
-    await expect(setFeedbackStatus(A.ctx, dupId, { status: "pas_maintenant" })).rejects.toThrow("Expliquez");
-  });
-
-  it("regroupe un doublon : voix transférées sans double compte, auteur prévenu", async () => {
-    const before = await unreadNotificationCount(cook);
-    const r = await mergeFeedback(A.ctx, dupId, 1);
-    expect(r.keepId).toBe(ideaId);
-    const f = await getFeedback(A.ctx, ideaId);
-    expect(f.votes).toBe(3); // Léa, la direction, Marc
-    expect(f.merged.map((m) => m.id)).toEqual([dupId]);
-    expect((await listFeedback(A.ctx, { status: "toutes" })).some((x) => x.id === dupId)).toBe(false);
-    expect(await unreadNotificationCount(cook)).toBe(before + 1);
-    await expect(toggleVote(cook, dupId)).rejects.toThrow("regroupée");
-    await expect(mergeFeedback(A.ctx, ideaId, 1)).rejects.toThrow("elle-même");
-    // Un problème reste privé : ni regroupé dans une idée, ni receveur d'une idée.
-    const bugNumber = (await getFeedback(A.ctx, bugId)).item.number;
-    await expect(mergeFeedback(A.ctx, bugId, 1)).rejects.toThrow("Un problème ne se regroupe pas");
-    await expect(mergeFeedback(A.ctx, ideaId, bugNumber)).rejects.toThrow("Un problème ne se regroupe pas");
-    expect((await getFeedback(staff, ideaId)).thread.some((c) => c.body?.includes("frigo 2"))).toBe(false);
-    expect(await getFeedback(staff, dupId)).toMatchObject({ isMerged: true, mergedInto: { id: ideaId } });
-    expect((await getFeedback(staff, ideaId)).isMerged).toBe(false);
-  });
-
-  it("données anciennes : une idée regroupée dans un problème privé reste fermée sans en dévoiler le titre", async () => {
-    const legacy = (await submitFeedback(staff, { kind: "idee", title: "Ancienne idée regroupée" }, null)).id;
-    await db.update(schema.feedbackItems).set({ mergedIntoId: bugId }).where(eq(schema.feedbackItems.id, legacy));
-    const seen = await getFeedback(staff, legacy);
-    expect(seen).toMatchObject({ isMerged: true, mergedInto: null });
-    expect(JSON.stringify(seen)).not.toContain("frigo 2");
-    await expect(toggleVote(staff, legacy)).rejects.toThrow("regroupée");
-    expect((await getFeedback(A.ctx, legacy)).mergedInto).toMatchObject({ id: bugId });
-  });
-
-  it("prévient l'auteur et les votants à chaque statut, et crédite l'idée livrée dans les Nouveautés", async () => {
-    await markNotificationsRead(staff);
-    await setFeedbackStatus(A.ctx, ideaId, { status: "prevue", note: "Prévue pour la semaine prochaine" });
-    expect(await unreadNotificationCount(staff)).toBe(1);
-    expect(await unreadNotificationCount(cook)).toBeGreaterThan(0);
-    expect((await listNotifications(staff))[0]).toMatchObject({
-      title: "Idée n°1 : Prévue",
-      body: "Prévue pour la semaine prochaine",
-      href: `/idees/${ideaId}`,
-    });
-    await setFeedbackStatus(A.ctx, ideaId, { status: "livree", releaseVersion: "0.34.0" });
-    expect((await listNotifications(staff))[0]!.title).toBe("C'est livré : Exporter le planning en PDF");
-    const d = await deliveredIdeas(staff);
-    expect(d).toEqual([
-      expect.objectContaining({ id: ideaId, authorName: "Lea Serveuse", releaseVersion: "0.34.0", votes: 3 }),
-    ]);
-    const thread = (await getFeedback(staff, ideaId)).thread
-      .filter((c) => c.kind === "statut")
-      .map((c) => `${c.fromStatus}>${c.toStatus}`);
-    expect(thread).toEqual(["recue>prevue", "prevue>livree"]);
-    expect((await feedbackCounts(staff)).livree).toBe(1);
-  });
-
-  it("une réponse de la direction compte comme première réponse ; la file de tri et l'alerte suivent le délai", async () => {
-    const q = (await submitFeedback(staff, { kind: "question", title: "Où trouver les bulletins de paie ?" }, null)).id;
-    expect((await triageQueue(A.ctx)).map((r) => r.id)).toContain(q);
-    // Vieillir la question de 8 jours : elle passe en retard et déclenche l'alerte.
-    await db
-      .update(schema.feedbackItems)
-      .set({ createdAt: new Date(Date.now() - 8 * 864e5) })
-      .where(eq(schema.feedbackItems.id, q));
-    expect((await triageQueue(A.ctx)).find((r) => r.id === q)?.late).toBe(true);
-    // Boîte à idées retirée du site (05/12/2026, v0.202) : plus d'alerte « idées sans réponse ».
-    expect((await listAlerts(A.ctx, [], "2026-11-29")).filter((a) => a.kind === "idee")).toHaveLength(0);
-    expect((await listAlerts({ ...A.ctx, role: "manager" }, [], "2026-11-29")).some((a) => a.kind === "idee")).toBe(
-      false,
+        { userAgent: "Test/1.0" },
+      ),
     );
-    await addComment(A.ctx, q, { body: "Dans Mon profil, rubrique Documents." });
-    expect((await triageQueue(A.ctx)).some((r) => r.id === q)).toBe(false);
-    expect((await getFeedback(staff, q)).thread.at(-1)?.kind).toBe("reponse");
-    const [row] = await db
+    id = r.id;
+    expect(r).toMatchObject({ number: 1, mailOrganizations: [altair.org.id] });
+    const [n] = await listNotifications(altair.ctx);
+    expect(n).toMatchObject({
+      title: "Soleil · Modification : Trier l'inventaire par rayon",
+      href: `/plateforme/demandes/${id}`,
+    });
+    const mails = await db
       .select()
-      .from(schema.auditLog)
-      .where(and(eq(schema.auditLog.entityId, q), eq(schema.auditLog.action, "feedback.comment")));
-    expect(row).toBeTruthy();
+      .from(schema.emailOutbox)
+      .where(eq(schema.emailOutbox.organizationId, altair.org.id));
+    expect(mails).toHaveLength(1);
+    // La direction du restaurant n'est pas dérangée : elle voit la demande dans la liste.
+    expect(await unreadNotificationCount(A.ctx)).toBe(0);
+    // Un accès limité à un seul module, sans aucun droit, peut écrire aussi.
+    const q = await as(seul, () => submitFeedback(seul, { kind: "question", title: "Où est l'aide ?" }, null));
+    expect(q.number).toBe(2);
+  });
+
+  it("un double appui n'envoie la demande qu'une fois", async () => {
+    const send = () => as(B.ctx, () => submitFeedback(B.ctx, { kind: "idee", title: "Un mode plein écran" }, null));
+    const [a, b] = await Promise.all([send(), send()]);
+    expect(a.id).toBe(b.id);
+    expect(await listFeedback(B.ctx)).toHaveLength(1);
+  });
+
+  it("visible par son auteur et la direction de l'établissement, jamais par un collègue ni un autre restaurant", async () => {
+    expect((await as(staff, () => listFeedback(staff))).map((x) => x.id)).toEqual([id]);
+    expect(await as(A.ctx, () => listFeedback(A.ctx))).toHaveLength(2);
+    expect(await as(chefE1, () => listFeedback(chefE1))).toEqual([]); // directeur de Soleil Centre, demande de Soleil Gare
+    for (const c of [seul, chefE1, B.ctx]) {
+      await rejects(
+        as(c, () => getFeedback(c, id)),
+        FeedbackError,
+      );
+      await rejects(
+        as(c, () => readScreenshot(c, id)),
+        FeedbackError,
+      );
+      await rejects(
+        as(c, () => addComment(c, id, { body: "Bonjour" })),
+        FeedbackError,
+      );
+      await rejects(
+        as(c, () => withdrawFeedback(c, id)),
+        FeedbackError,
+      );
+    }
+    await rejects(
+      as(A.ctx, () => withdrawFeedback(A.ctx, id)),
+      "Seul l'auteur",
+    );
+  });
+
+  it("refuse l'établissement d'un autre, une page externe et un fichier qui n'est pas une image", async () => {
+    const base = { kind: "idee" as const, title: "Une idée de test" };
+    await rejects(
+      as(staff, () => submitFeedback(staff, { ...base, establishmentId: eB }, null)),
+      PermissionDeniedError,
+    );
+    await rejects(
+      as(chefE1, () => submitFeedback(chefE1, { ...base, establishmentId: e2 }, null)),
+      PermissionDeniedError,
+    );
+    await rejects(
+      as(staff, () => submitFeedback(staff, base, new Uint8Array(12).fill(7))),
+      "La capture doit être",
+    );
+    const r = await as(chefE1, () => submitFeedback(chefE1, { ...base, pagePath: "https://evil.example" }, null));
+    expect((await getFeedback(chefE1, r.id)).item.pagePath).toBeNull();
+    await as(chefE1, () => withdrawFeedback(chefE1, r.id));
+    expect(await listFeedback(chefE1)).toEqual([]);
+  });
+
+  it("Admin ALTAIR : réservé aux administrateurs, toutes les demandes avec leur restaurant", async () => {
+    for (const u of [A.userId, staff.userId]) {
+      await rejects(listRequests(u, { filter: "toutes" }), PlatformAccessError);
+      await rejects(getRequest(u, id), PlatformAccessError);
+      await rejects(readRequestScreenshot(u, id), PlatformAccessError);
+      await rejects(answerRequest(u, id, { status: "livree", seenStatus: "recue" }), PlatformAccessError);
+      await rejects(countToHandle(u), PlatformAccessError);
+    }
+    // Lu depuis la société ALTAIR, dont la requête est isolée elle aussi.
+    const r = await as(altair.ctx, () => listRequests(altair.userId, { filter: "a-traiter" }));
+    expect(r.counts).toMatchObject({ "a-traiter": 3, toutes: 3, faites: 0 });
+    expect(r.items[0]).toMatchObject({ organization: "Soleil", establishment: "Soleil Gare", author: "Lea" });
+    expect((await listRequests(altair.userId, { filter: "toutes", q: "gare" })).items).toHaveLength(1);
+    expect((await listRequests(altair.userId, { filter: "toutes", q: "100%_" })).items).toHaveLength(0);
+    expect((await listRequests(altair.userId, { filter: "toutes", kind: "idee", page: 99 })).items).toHaveLength(1);
+    expect((await readRequestScreenshot(altair.userId, id)).mime).toBe("image/png");
+  });
+
+  it("la réponse arrive au restaurant, signée ALTAIR, sans le nom de l'administrateur", async () => {
+    await rejects(answerRequest(altair.userId, id, { status: "recue", seenStatus: "recue" }), "Écrivez une réponse");
+    await rejects(answerRequest(altair.userId, id, { status: "pas_maintenant", seenStatus: "recue" }), "Expliquez");
+    const r = await as(altair.ctx, () =>
+      answerRequest(altair.userId, id, { status: "prevue", seenStatus: "recue", message: "Bonne idée, c'est prévu." }),
+    );
+    expect(r).toMatchObject({ organizationId: A.org.id, notified: true, email: true });
+    await rejects(answerRequest(altair.userId, id, { status: "livree", seenStatus: "recue" }), "Rechargez la page");
+    const f = await as(staff, () => getFeedback(staff, id));
+    expect(f.item).toMatchObject({ status: "prevue", hasScreenshot: true });
+    // Lu avec l'isolation : la réponse est là, le compte de l'administrateur non.
+    expect(f.thread).toMatchObject([
+      { kind: "statut", toStatus: "prevue", body: "Bonne idée, c'est prévu.", name: null },
+    ]);
+    expect(f.canWithdraw).toBe(false);
+    await rejects(
+      as(staff, () => withdrawFeedback(staff, id)),
+      "déjà répondu",
+    );
+    expect((await listNotifications(staff))[0]).toMatchObject({
+      title: expect.stringContaining("Prévue"),
+      href: `/idees/${id}`,
+    });
+    const [mail] = await db.select().from(schema.emailOutbox).where(eq(schema.emailOutbox.organizationId, A.org.id));
+    expect(mail!.subject).toBe("Votre demande à ALTAIR : Prévue");
+    expect(await countToHandle(altair.userId)).toBe(2);
+  });
+
+  it("un nouveau message du restaurant remet la demande dans « À traiter »", async () => {
+    await markNotificationsRead(altair.ctx);
+    await as(staff, () => addComment(staff, id, { body: "Merci ! Et par fournisseur ?" }));
+    expect(await countToHandle(altair.userId)).toBe(3);
+    expect(await unreadNotificationCount(altair.ctx)).toBe(1);
+    await answerRequest(altair.userId, id, { status: "prevue", seenStatus: "prevue", message: "Oui, aussi." });
+    expect(await countToHandle(altair.userId)).toBe(2);
+    expect((await getFeedback(staff, id)).thread.map((m) => m.kind)).toEqual(["statut", "commentaire", "reponse"]);
+    await answerRequest(altair.userId, id, { status: "livree", seenStatus: "prevue" });
+    expect((await getFeedback(staff, id)).item.deliveredAt).not.toBeNull();
+    expect((await listRequests(altair.userId, { filter: "faites" })).items).toHaveLength(1);
+  });
+
+  it("auteur parti : la réponse est gardée, et l'administrateur sait que personne n'est prévenu", async () => {
+    const gone = await member(A.org.id, "Paul", "staff");
+    const r = await submitFeedback(gone, { kind: "probleme", title: "Écran blanc au relevé" }, null);
+    await db.delete(schema.memberships).where(eq(schema.memberships.userId, gone.userId));
+    expect((await getRequest(altair.userId, r.id)).authorActive).toBe(false);
+    const a = await answerRequest(altair.userId, r.id, { status: "livree", seenStatus: "recue", message: "Corrigé." });
+    expect(a.notified).toBe(false);
+  });
+
+  it("un restaurant ne peut pas noyer l'équipe : limite par personne et par jour", async () => {
+    const spam = await member(B.org.id, "Zoe", "staff");
+    for (let i = 0; i < DAILY_LIMIT; i++) await submitFeedback(spam, { kind: "idee", title: `Idée numéro ${i}` }, null);
+    await rejects(submitFeedback(spam, { kind: "idee", title: "Encore une idée" }, null), "24 heures");
+    await expect(submitFeedback(B.ctx, { kind: "idee", title: "Un autre membre" }, null)).resolves.toBeTruthy();
+  });
+
+  it("la demande est gardée même si ALTAIR ne peut pas être prévenue", async () => {
+    await db.update(schema.users).set({ platformAdmin: false }).where(eq(schema.users.id, altair.userId));
+    const r = await submitFeedback(A.ctx, { kind: "idee", title: "Sans administrateur" }, null);
+    expect(r.mailOrganizations).toEqual([]);
+    expect((await getFeedback(A.ctx, r.id)).item.status).toBe("recue");
+    await db.update(schema.users).set({ platformAdmin: true }).where(eq(schema.users.id, altair.userId));
   });
 });

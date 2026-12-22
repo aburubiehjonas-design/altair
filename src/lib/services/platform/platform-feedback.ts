@@ -1,0 +1,266 @@
+/**
+ * Admin ALTAIR › Demandes (v0.799) : idées, demandes de modification, problèmes et questions de tous les restaurants
+ * (écrits depuis l'ampoule, voir core/feedback.ts). Réservé aux administrateurs ALTAIR, droit relu en base à chaque appel.
+ * Seules les demandes que les restaurants ont eux-mêmes envoyées à ALTAIR sont lues, jamais une donnée métier.
+ */
+import { and, asc, desc, eq, isNull, sql, type SQL } from "drizzle-orm";
+import { z } from "zod";
+import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
+import { withoutTenant } from "@/lib/db/tenant";
+import { STATUS_CODES, statusDef, type AdminFilter, KIND_CODES } from "@/lib/feedback/rules";
+import { feedbackAnswerMail } from "@/lib/mail/messages";
+import { CURRENT_RELEASE } from "@/lib/releases";
+import { writeAudit } from "@/lib/services/core/audit";
+import { dispatchNotification } from "@/lib/services/core/notification-center";
+import { PlatformActionError, assertPlatformAdmin } from "@/lib/services/platform/platform";
+
+const F = schema.feedbackItems,
+  C = schema.feedbackComments,
+  O = schema.organizations,
+  E = schema.establishments,
+  U = schema.users;
+const notFoundError = () => new PlatformActionError("Demande introuvable.", { code: "introuvable" });
+
+/** À traiter : aucun échange, ou dernier message écrit par le restaurant. */
+const toHandle = sql`coalesce((select c.kind from ${C} c where c.feedback_id = ${F.id} order by c.created_at desc, c.id limit 1), 'commentaire') = 'commentaire'`;
+const FILTER: Record<AdminFilter, SQL> = {
+  "a-traiter": toHandle,
+  "en-cours": sql`${F.status} in ('etude', 'prevue', 'en_cours')`,
+  faites: sql`${F.status} = 'livree'`,
+  "non-retenues": sql`${F.status} = 'pas_maintenant'`,
+  toutes: sql`true`,
+};
+/** Restaurants encore ouverts ; les anciennes demandes regroupées restent masquées. */
+const visible = and(isNull(F.mergedIntoId), isNull(O.deletedAt))!;
+
+async function countToHandleUnscoped(adminUserId: string, dbx: DB = defaultDb): Promise<number> {
+  await assertPlatformAdmin(adminUserId, dbx);
+  const [r] = await dbx
+    .select({ n: sql<number>`count(*)::int` })
+    .from(F)
+    .innerJoin(O, eq(O.id, F.organizationId))
+    .where(and(visible, toHandle));
+  return Number(r?.n ?? 0);
+}
+
+export const REQUESTS_PER_PAGE = 50;
+
+async function listRequestsUnscoped(
+  adminUserId: string,
+  input: { filter: AdminFilter; kind?: string; q?: string; organizationId?: string; page?: number },
+  dbx: DB = defaultDb,
+) {
+  await assertPlatformAdmin(adminUserId, dbx);
+  const conds: SQL[] = [visible];
+  const kind = z.enum(KIND_CODES).safeParse(input.kind);
+  if (kind.success) conds.push(eq(F.kind, kind.data));
+  if (z.string().uuid().safeParse(input.organizationId).success)
+    conds.push(eq(F.organizationId, input.organizationId!));
+  const q = (input.q ?? "").trim().slice(0, 100);
+  if (q) {
+    const like = `%${q.replace(/[%_\\]/g, "\\$&")}%`;
+    conds.push(
+      sql`(${F.title} ilike ${like} or ${F.body} ilike ${like} or ${O.name} ilike ${like} or ${E.name} ilike ${like})`,
+    );
+  }
+  const base = and(...conds)!;
+  const [c] = await dbx
+    .select({
+      "a-traiter": sql<number>`count(*) filter (where ${FILTER["a-traiter"]})::int`,
+      "en-cours": sql<number>`count(*) filter (where ${FILTER["en-cours"]})::int`,
+      faites: sql<number>`count(*) filter (where ${FILTER.faites})::int`,
+      "non-retenues": sql<number>`count(*) filter (where ${FILTER["non-retenues"]})::int`,
+      toutes: sql<number>`count(*)::int`,
+    })
+    .from(F)
+    .innerJoin(O, eq(O.id, F.organizationId))
+    .leftJoin(E, eq(E.id, F.establishmentId))
+    .where(base);
+  const counts = c as Record<AdminFilter, number>;
+  const pages = Math.max(1, Math.ceil(counts[input.filter] / REQUESTS_PER_PAGE));
+  const page = Math.min(pages, Math.max(1, Math.trunc(input.page ?? 1) || 1));
+  const items = await dbx
+    .select({
+      id: F.id,
+      number: F.number,
+      kind: F.kind,
+      title: F.title,
+      status: F.status,
+      module: F.module,
+      createdAt: F.createdAt,
+      organization: O.name,
+      establishment: E.name,
+      author: U.displayName,
+      toHandle: sql<boolean>`${toHandle}`,
+      replied: sql<boolean>`${F.firstResponseAt} is not null`,
+      hasScreenshot: sql<boolean>`${F.screenshot} is not null`,
+    })
+    .from(F)
+    .innerJoin(O, eq(O.id, F.organizationId))
+    .leftJoin(E, eq(E.id, F.establishmentId))
+    .leftJoin(U, eq(U.id, F.authorId))
+    .where(and(base, FILTER[input.filter]))
+    // À traiter : la plus ancienne d'abord, personne n'est oublié. Sinon la plus récente.
+    .orderBy(input.filter === "a-traiter" ? asc(F.createdAt) : desc(F.createdAt), F.id)
+    .limit(REQUESTS_PER_PAGE)
+    .offset((page - 1) * REQUESTS_PER_PAGE);
+  return { items, counts, page, pages };
+}
+
+async function getRequestUnscoped(adminUserId: string, id: string, dbx: DB = defaultDb) {
+  await assertPlatformAdmin(adminUserId, dbx);
+  if (!z.string().uuid().safeParse(id).success) throw notFoundError();
+  const [r] = await dbx
+    .select({
+      id: F.id,
+      organizationId: F.organizationId,
+      number: F.number,
+      kind: F.kind,
+      title: F.title,
+      body: F.body,
+      status: F.status,
+      module: F.module,
+      pagePath: F.pagePath,
+      appVersion: F.appVersion,
+      authorRole: F.authorRole,
+      userAgent: F.userAgent,
+      createdAt: F.createdAt,
+      hasScreenshot: sql<boolean>`${F.screenshot} is not null`,
+      organization: O.name,
+      establishment: E.name,
+      author: U.displayName,
+      authorEmail: U.email,
+      authorActive: sql<boolean>`${U.disabledAt} is null and exists (select 1 from ${schema.memberships} m where m.user_id = ${F.authorId} and m.organization_id = ${F.organizationId})`,
+    })
+    .from(F)
+    .innerJoin(O, eq(O.id, F.organizationId))
+    .leftJoin(E, eq(E.id, F.establishmentId))
+    .leftJoin(U, eq(U.id, F.authorId))
+    .where(and(eq(F.id, id), visible));
+  if (!r) throw notFoundError();
+  const thread = await dbx
+    .select({ id: C.id, kind: C.kind, body: C.body, toStatus: C.toStatus, createdAt: C.createdAt, name: U.displayName })
+    .from(C)
+    .leftJoin(U, eq(U.id, C.userId))
+    .where(eq(C.feedbackId, id))
+    .orderBy(asc(C.createdAt));
+  return { ...r, thread };
+}
+
+async function readRequestScreenshotUnscoped(adminUserId: string, id: string, dbx: DB = defaultDb) {
+  await assertPlatformAdmin(adminUserId, dbx);
+  if (!z.string().uuid().safeParse(id).success) throw notFoundError();
+  const [r] = await dbx.select({ data: F.screenshot, mime: F.screenshotMime }).from(F).where(eq(F.id, id));
+  if (!r?.data || !r.mime) throw notFoundError();
+  return { data: r.data, mime: r.mime };
+}
+
+const answerSchema = z.object({
+  status: z.enum(STATUS_CODES, { message: "Statut inconnu" }),
+  /** Statut affiché à l'ouverture de la page : si un autre administrateur l'a changé entre-temps, rien n'est écrasé. */
+  seenStatus: z.enum(STATUS_CODES, { message: "Statut inconnu" }),
+  message: z
+    .string()
+    .trim()
+    .max(2000, "2 000 caractères au plus")
+    .optional()
+    .nullable()
+    .transform((v) => v || null),
+});
+
+/** Répond au restaurant et/ou change le statut ; l'auteur est prévenu (cloche, e-mail, téléphone, selon ses préférences). */
+async function answerRequestUnscoped(
+  adminUserId: string,
+  id: string,
+  input: z.input<typeof answerSchema>,
+  meta: { ip: string | null } = { ip: null },
+  dbx: DB = defaultDb,
+) {
+  await assertPlatformAdmin(adminUserId, dbx);
+  const parsed = answerSchema.safeParse(input);
+  if (!parsed.success) throw new PlatformActionError(parsed.error.issues[0]!.message);
+  const d = parsed.data;
+  if (!z.string().uuid().safeParse(id).success) throw notFoundError();
+  return dbx.transaction(async (tx) => {
+    const [it] = await tx
+      .select()
+      .from(F)
+      .where(and(eq(F.id, id), isNull(F.mergedIntoId)))
+      .for("update");
+    if (!it) throw notFoundError();
+    if (it.status !== d.seenStatus)
+      throw new PlatformActionError(
+        `Le statut a changé entre-temps (${statusDef(it.status).label}). Rechargez la page avant de répondre.`,
+      );
+    const changed = d.status !== it.status;
+    if (!changed && !d.message) throw new PlatformActionError("Écrivez une réponse ou changez le statut.");
+    if (changed && d.status === "pas_maintenant" && !d.message)
+      throw new PlatformActionError("Expliquez en une phrase pourquoi la demande n'est pas retenue.");
+    const now = new Date();
+    const delivered = d.status === "livree";
+    await tx
+      .update(F)
+      .set({
+        status: d.status,
+        statusNote: changed ? d.message : it.statusNote,
+        statusChangedAt: changed ? now : it.statusChangedAt,
+        deliveredAt: delivered ? (it.deliveredAt ?? now) : null,
+        releaseVersion: delivered ? (it.releaseVersion ?? CURRENT_RELEASE.version) : null,
+        firstResponseAt: it.firstResponseAt ?? now,
+      })
+      .where(eq(F.id, id));
+    await tx.insert(C).values({
+      organizationId: it.organizationId,
+      feedbackId: id,
+      userId: adminUserId,
+      kind: changed ? "statut" : "reponse",
+      body: d.message,
+      fromStatus: changed ? it.status : null,
+      toStatus: changed ? d.status : null,
+    });
+    await writeAudit(tx, {
+      organizationId: it.organizationId,
+      userId: adminUserId,
+      action: "feedback.answer",
+      entityType: "feedback",
+      entityId: id,
+      before: { status: it.status },
+      after: { status: d.status, message: d.message },
+      ip: meta.ip,
+    });
+    const st = statusDef(d.status);
+    const sent = await dispatchNotification(tx, it.organizationId, [it.authorId], {
+      category: "feedback_reponse",
+      kind: changed ? (delivered ? "feedback_livree" : "feedback_statut") : "feedback_reponse",
+      title: changed ? `${st.label} : ${it.title}` : `ALTAIR vous a répondu : ${it.title}`,
+      body: d.message ?? st.promise,
+      href: `/idees/${id}`,
+      email: ({ firstName, cfg }) =>
+        feedbackAnswerMail({
+          firstName,
+          title: it.title,
+          status: changed ? st.label : null,
+          note: d.message,
+          link: `${cfg.appUrl}/idees/${id}`,
+        }),
+    });
+    return {
+      organizationId: it.organizationId,
+      changed,
+      notified: sent.inApp + sent.email + sent.push > 0,
+      email: sent.email > 0,
+    };
+  });
+}
+
+/** Sans isolation des restaurants (RLS) : l'équipe ALTAIR traite les demandes de toutes les organisations (ADR-180). */
+export const countToHandle = (...a: Parameters<typeof countToHandleUnscoped>) =>
+  withoutTenant(() => countToHandleUnscoped(...a));
+export const listRequests = (...a: Parameters<typeof listRequestsUnscoped>) =>
+  withoutTenant(() => listRequestsUnscoped(...a));
+export const getRequest = (...a: Parameters<typeof getRequestUnscoped>) =>
+  withoutTenant(() => getRequestUnscoped(...a));
+export const readRequestScreenshot = (...a: Parameters<typeof readRequestScreenshotUnscoped>) =>
+  withoutTenant(() => readRequestScreenshotUnscoped(...a));
+export const answerRequest = (...a: Parameters<typeof answerRequestUnscoped>) =>
+  withoutTenant(() => answerRequestUnscoped(...a));

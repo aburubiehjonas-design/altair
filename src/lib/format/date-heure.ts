@@ -14,6 +14,8 @@ export const fmtTime = (d: Date | string) =>
   new Intl.DateTimeFormat("fr-FR", { timeZone: "Europe/Paris", hour: "2-digit", minute: "2-digit" }).format(
     new Date(d),
   );
+/** Jour à Paris : « 28/11/2026 ». */
+export const frDate = (d: Date) => d.toLocaleDateString("fr-FR", { timeZone: "Europe/Paris" });
 /** Date et heure courtes à Paris : « 12 déc. 09:42 » (idées, notifications). */
 export const frDateTime = (d: Date) =>
   d.toLocaleString("fr-FR", {

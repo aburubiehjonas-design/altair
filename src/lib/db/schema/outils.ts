@@ -137,10 +137,10 @@ export const aiMessages = pgTable(
 );
 
 /**
- * Idées, problèmes et questions envoyés depuis n'importe quel écran. Le contexte (page, module, rôle, version, navigateur)
- * est joint automatiquement. Statuts : recue → etude → prevue → en_cours → livree, ou pas_maintenant (avec raison).
- * Une idée fusionnée dans une autre (`merged_into_id`) disparaît du tableau ; ses votes passent sur l'idée gardée.
- * Les problèmes ne sont visibles que par leur auteur et la direction (les captures montrent souvent des chiffres).
+ * Idées, demandes de modification, problèmes et questions envoyés à l'équipe ALTAIR depuis n'importe quel écran (v0.799).
+ * Le contexte (page, module, rôle, version, navigateur) est joint automatiquement. Statuts : recue → etude → prevue →
+ * en_cours → livree, ou pas_maintenant (avec raison). Lue par son auteur, la direction du restaurant et l'équipe ALTAIR.
+ * `merged_into_id` : ancien regroupement de la boîte à idées interne (avant le 05/12/2026), plus écrit.
  */
 export const feedbackItems = pgTable(
   "feedback_items",
@@ -149,6 +149,8 @@ export const feedbackItems = pgTable(
     organizationId: uuid("organization_id")
       .notNull()
       .references(() => organizations.id, { onDelete: "cascade" }),
+    /** Établissement concerné ; null : tout le compte (v0.799). */
+    establishmentId: uuid("establishment_id").references(() => establishments.id, { onDelete: "set null" }),
     number: integer("number").notNull(),
     kind: text("kind").notNull(),
     title: text("title").notNull(),
@@ -174,8 +176,9 @@ export const feedbackItems = pgTable(
   },
   (t) => [
     uniqueIndex("feedback_items_number_uq").on(t.organizationId, t.number),
+    index("feedback_items_created_idx").on(t.createdAt),
     index("feedback_items_org_idx").on(t.organizationId, t.status, t.createdAt),
-    check("feedback_items_kind_ck", sql`${t.kind} IN ('idee', 'probleme', 'question')`),
+    check("feedback_items_kind_ck", sql`${t.kind} IN ('idee', 'modification', 'probleme', 'question')`),
     check(
       "feedback_items_status_ck",
       sql`${t.status} IN ('recue', 'etude', 'prevue', 'en_cours', 'livree', 'pas_maintenant')`,
@@ -183,7 +186,7 @@ export const feedbackItems = pgTable(
   ],
 );
 
-/** Une voix par personne et par idée. */
+/** Ancienne boîte à idées interne (retirée le 05/12/2026) : une voix par personne et par idée ; plus écrite depuis la v0.799. */
 export const feedbackVotes = pgTable(
   "feedback_votes",
   {
@@ -198,7 +201,7 @@ export const feedbackVotes = pgTable(
   (t) => [primaryKey({ columns: [t.feedbackId, t.userId] })],
 );
 
-/** Fil d'une idée : commentaires, réponses officielles de la direction et changements de statut (historique). */
+/** Échanges d'une demande : messages du restaurant (commentaire), réponses de l'équipe ALTAIR (reponse), changements de statut. */
 export const feedbackComments = pgTable(
   "feedback_comments",
   {

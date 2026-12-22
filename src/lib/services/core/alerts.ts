@@ -7,8 +7,6 @@ import { hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import { db as defaultDb, type DB } from "@/lib/db/pool";
 import { listEstablishments } from "@/lib/services/account/structure";
 
-import { lateFeedbackCount } from "@/lib/services/core/feedback";
-import { RESPONSE_DAYS } from "@/lib/feedback/rules";
 import { belowSmicEmployees } from "@/lib/services/team/team";
 import { hrComplianceAlerts } from "@/lib/services/compliance/compliance";
 import { getOperatingResult } from "@/lib/services/steering/reporting";
@@ -150,20 +148,6 @@ export async function listAlerts(
         detail: a.detail,
         href: a.href,
         date: a.date,
-      });
-  }
-  // Boîte à idées : retours sans réponse au-delà du délai promis.
-  if (false && can("feedback.manage")) {
-    // boîte à idées retirée du site (05/12/2026)
-    const late = await lateFeedbackCount(ctx.organizationId, new Date(), dbx);
-    if (late > 0)
-      out.push({
-        kind: "idee",
-        severity: "warning",
-        title: `${late} idée(s) ou problème(s) sans réponse depuis plus de ${RESPONSE_DAYS} jours`,
-        detail: "L'équipe attend une première réponse.",
-        href: "/idees/gestion",
-        date: null,
       });
   }
   return out;

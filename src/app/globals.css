@@ -295,7 +295,17 @@ button:not(:disabled), [role="button"], summary, label[for] { cursor: pointer; }
 @keyframes grow-y { from { transform: scaleY(0); } to { transform: scaleY(1); } }
 @keyframes draw { from { stroke-dashoffset: var(--len, 1000); } to { stroke-dashoffset: 0; } }
 @keyframes shimmer { from { background-position: 200% 0; } to { background-position: -200% 0; } }
+@keyframes twinkle { 0%, 100% { opacity: 1; } 50% { opacity: 0.35; } }
+@keyframes star-in { from { opacity: 0; transform: scale(0); } 70% { opacity: 1; transform: scale(1.35); } to { opacity: 1; transform: scale(1); } }
+@keyframes shoot { 0% { opacity: 0; transform: rotate(24deg) translateX(0); } 2% { opacity: 1; } 9%, 100% { opacity: 0; transform: rotate(24deg) translateX(260px); } }
+.sky-glow { background: radial-gradient(60% 90% at 82% 30%, rgb(92 142 220 / 0.34), transparent 70%), radial-gradient(45% 60% at 20% 0%, rgb(70 110 190 / 0.22), transparent 70%); }
+.sky-shoot { background: linear-gradient(90deg, transparent, white); }
 @media (prefers-reduced-motion: no-preference) {
+  .sky-shoot { animation: shoot 11s ease-out 2.4s infinite backwards; }
+  /* Ciel de la page IA.LTAIR (idées et demandes) : étoiles qui scintillent, tracé de la constellation, étoile d'envoi. */
+  .star-twinkle { animation: twinkle 4.5s ease-in-out infinite; }
+  .sky-line { stroke-dasharray: var(--len, 1000); animation: draw 1.8s var(--ease-out-soft) 200ms backwards; }
+  .star-in { transform-box: fill-box; transform-origin: center; animation: star-in 700ms var(--ease-out-soft) backwards; }
   .fade-in { animation: fade-in 280ms ease-out both; }
   /* Entrée de page : le contenu monte de quelques pixels à chaque changement d'écran. */
   /* « backwards » et non « both » : une fois l'animation finie, plus aucun contexte d'empilement ne retient les barres fixes et les menus de la page. */
