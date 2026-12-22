@@ -146,7 +146,7 @@ elif [ -n "$GW_ISSUER$GW_SA" ]; then
 fi
 unset AW_PASS AW_TEAM AW_P12 AW_PWD AW_WWDR GW_ISSUER GW_SA
 
-# Abonnement des membres (Stripe, ADR-385) : clé réelle seulement (sk_live_ ou rk_live_). Une clé de test est refusée ici : elle
+# Abonnement des membres (Stripe, ADR-386) : clé réelle seulement (sk_live_ ou rk_live_). Une clé de test est refusée ici : elle
 # ouvrirait la coupure des accès avec de faux paiements. Sans les deux valeurs, le paiement reste fermé.
 if [[ "$STRIPE_KEY" =~ ^(sk|rk)_live_[A-Za-z0-9]+$ ]] && [[ "$STRIPE_WH" =~ ^whsec_[A-Za-z0-9+/=]+$ ]]; then
   set_var STRIPE_SECRET_KEY "$STRIPE_KEY"; set_var STRIPE_WEBHOOK_SECRET "$STRIPE_WH"; echo "Stripe : clés à jour dans .env"

@@ -2,6 +2,8 @@
 
 **22/12/2026 (v0.801)** : offre payante prête : 6 mois gratuits aux 10 premiers membres avec les vraies places restantes, 2 mois d'essai ensuite, tarifs sur le site, page Abonnement (prélèvement SEPA ou carte, une facture par établissement, remise automatique, résiliation), nouvelles conditions d'utilisation, facture électronique prête (éteinte sans jeton). Reste K-790.
 
+**22/12/2026 (v0.800)** : ampoule « idées et demandes » pour chaque compte, page IA.LTAIR, avancement et réponses, suivi dans Admin ALTAIR › Demandes (K-797).
+
 **22/12/2026 (v0.799)** : caisse Cashpad lue selon sa documentation officielle (montants, quantités et TVA × 1 000, repas du personnel hors CA) ; formules et remises réparties sur les plats (K-671).
 
 **22/12/2026 (v0.798.2)** : plus de page vide après une déconnexion suivie d'une connexion (feuille de style du site public coupée hors du site).

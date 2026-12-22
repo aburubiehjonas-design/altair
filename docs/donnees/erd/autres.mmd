@@ -1,7 +1,43 @@
 erDiagram
-  billing_trials {
-    text key_hash PK
-    uuid account_ref
-    timestamptz free_until
+  price_list_inboxes {
+    uuid id PK
+    text token
+    uuid group_id FK
+    uuid establishment_id FK
+    uuid created_by FK
+    timestamptz created_at
+    timestamptz disabled_at
+  }
+  price_list_mail_results {
+    uuid id PK
+    uuid organization_id FK
+    uuid mail_id FK
+    uuid supplier_id FK
+    text status
+    integer applied
+    integer increases
+    jsonb pending
+    timestamptz reviewed_at
     timestamptz created_at
   }
+  price_list_mails {
+    uuid id PK
+    uuid inbox_id FK
+    text message_id
+    text from_address
+    text subject
+    timestamptz received_at
+    text file_name
+    text mime
+    bytea content
+    text status
+    text error
+    timestamptz created_at
+  }
+  establishment_groups ||--o{ price_list_inboxes : "group_id"
+  establishments ||--o{ price_list_inboxes : "establishment_id"
+  organizations ||--o{ price_list_mail_results : "organization_id"
+  price_list_inboxes ||--o{ price_list_mails : "inbox_id"
+  price_list_mails ||--o{ price_list_mail_results : "mail_id"
+  suppliers ||--o{ price_list_mail_results : "supplier_id"
+  users ||--o{ price_list_inboxes : "created_by"

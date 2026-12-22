@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Building2, Globe, Images, Megaphone, Network, Wrench, type LucideIcon } from "lucide-react";
+import { Building2, Globe, Images, Lightbulb, Megaphone, Network, Wrench, type LucideIcon } from "lucide-react";
 import { cn } from "@/components/ui/cn";
 
 type Page = { href: string; label: string };
@@ -14,7 +14,7 @@ type Section = {
 };
 
 /**
- * Les six onglets de l'administration (audit admin AD-17) et leurs pages. Technique est rangé en deux familles
+ * Les sept onglets de l'administration (audit admin AD-17) et leurs pages. Technique est rangé en deux familles
  * (Code et surveillance · Base de données) au lieu de huit pastilles à la suite.
  */
 export function adminSections(baseAchats: boolean): Section[] {
@@ -32,6 +32,13 @@ export function adminSections(baseAchats: boolean): Section[] {
           ],
         },
       ],
+    },
+    {
+      key: "demandes",
+      label: "Demandes",
+      icon: Lightbulb,
+      hint: "Idées, modifications et problèmes envoyés par les restaurants",
+      groups: [{ pages: [{ href: "/plateforme/demandes", label: "Demandes" }] }],
     },
     {
       key: "groupes",
@@ -122,7 +129,8 @@ export function activeAdminPage(sections: Section[], path: string): { section: S
   return best ?? { section: sections[0]!, page: sections[0]!.groups[0]!.pages[0]! };
 }
 
-export function AdminNav({ baseAchats }: { baseAchats: boolean }) {
+/** `requests` : demandes à traiter, affichées en pastille sur l'onglet. */
+export function AdminNav({ baseAchats, requests }: { baseAchats: boolean; requests: number }) {
   const path = usePathname() ?? "/plateforme";
   const sections = adminSections(baseAchats);
   const { section, page } = activeAdminPage(sections, path);
@@ -160,6 +168,12 @@ export function AdminNav({ baseAchats }: { baseAchats: boolean }) {
             >
               <Icon className="h-4 w-4" aria-hidden />
               {s.label}
+              {s.key === "demandes" && requests > 0 && (
+                <span className="num grid h-5 min-w-5 place-items-center rounded-full bg-aube px-1 text-xs font-bold text-white">
+                  {requests > 99 ? "99+" : requests}
+                  <span className="sr-only"> à traiter</span>
+                </span>
+              )}
             </Link>
           );
         })}

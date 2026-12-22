@@ -322,7 +322,8 @@ export const PLANNING_APP = "/mon-planning";
 /** Pointage du salarié depuis son téléphone (QR code de la borne ou pointage direct). */
 export const PHONE_PUNCH = "/moi/pointer";
 /** Pages ouvertes à un compte « Mon planning seulement » : son planning et son pointage. */
-const PLANNING_ONLY_PATHS = [PLANNING_APP, PHONE_PUNCH] as const;
+/** « /idees » (v0.800) : tout compte, même « Mon planning » seul, peut écrire à l'équipe ALTAIR. */
+const PLANNING_ONLY_PATHS = [PLANNING_APP, PHONE_PUNCH, "/idees"] as const;
 
 /** Où va « / » quand le témoin de session ne correspond plus à rien : le site public. */
 export const STALE_HOME = "/decouvrir";

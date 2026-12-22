@@ -79,7 +79,7 @@ const addEstablishment = async (t: Tenant, name: string) => {
     .returning();
   return e!.id;
 };
-/** Compte dont la période gratuite est finie, abonné et payé aujourd'hui. */
+/** Compte dont la période gratuite est finie (d'une minute : l'horloge du test part à la seconde), abonné et payé aujourd'hui. */
 async function subscriber(name: string, packs: PackCode[], establishments = 1, method: "card" | "sepa_debit" = "card") {
   const t = await tenant(name, establishments);
   await expired(t);
@@ -91,7 +91,7 @@ async function subscriber(name: string, packs: PackCode[], establishments = 1, m
 const expired = (t: Tenant) =>
   db
     .insert(schema.billingAccounts)
-    .values({ organizationId: t.org.id, offer: "essai", freeUntil: new Date(Date.now() - 1000) });
+    .values({ organizationId: t.org.id, offer: "essai", freeUntil: new Date(Date.now() - 60_000) });
 const change = (t: Tenant, packs: PackCode[]) => changeSubscription(t.ctx, { packs });
 /** Abonnements en place d'un compte, tels qu'ALTAIR les a enregistrés. */
 const lines = async (t: Tenant) => (await linesOf(db, t.org.id)).filter((l) => l.status !== "canceled");
