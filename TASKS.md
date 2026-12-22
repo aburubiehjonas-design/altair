@@ -4,6 +4,7 @@
 
 - [x] Offre payante (v0.799, migration 0298 seule) : places de lancement réelles, essai, tarifs, abonnement, factures, coupure, site et CGU (ADR-385) ; une facture par établissement et remise automatique ; dix audits avec corrections et un test par faille le 22/12.
 - [ ] Offre payante : compte Stripe d'AJM, essai avec les clés de test, relecture des CGU, date d'ouverture (Jonas, K-790).
+- [x] Page vide après déconnexion puis connexion, corrigée en actualisant (v0.798.2).
 - [x] Assistance chez un client : déconnexion à l'enregistrement et « Accès refusé » au changement de restaurant (v0.798.1).
 - [x] Import de l'historique HACCP d'un autre logiciel (v0.798, migration 0297) : Excel, CSV, PDF ; aperçu, sans doublon, marqué « Importé » partout. Reste : traçabilité à essayer sur un vrai export (K-778).
 - [x] Module Administratif, lot 1 (v0.797, migration 0296, maquette validée par Jonas le 22/12) : documents, 13 dossiers de contrôle, affichage obligatoire déplacé de RH, pièces HACCP et RH lues en direct.
