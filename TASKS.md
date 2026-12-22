@@ -2,6 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
+- [x] Xiaohongshu dans Marketing (v0.791, migration 0294) : compte par établissement, publications en chinois, rappels, réponses aux commentaires. Reste : essai réel et relecture du chinois (K-776).
 - [x] Pages communes 100/100, tour 6 (v0.787) : notifications identiques regroupées sur la journée.
 - [x] Pages communes 100/100, tour 5 (v0.786) : recherche (description, astuce clavier, lien Aide), FAQ de l'Aide avec flèche.
 - [x] Audit HACCP + pages communes 100/100, tour 4 (v0.785) : nuisibles (2 487 → 1 964 px), équipements (2 045 → 1 271 px), personnel, sondes repliés au téléphone.

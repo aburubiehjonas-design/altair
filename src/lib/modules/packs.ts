@@ -101,6 +101,7 @@ export const PACKS: readonly PackDef[] = [
       "clientele",
       "marketing",
       "whatsapp",
+      "xiaohongshu",
     ],
     shortcuts: [
       { href: "/marketing-aujourdhui", label: "Aujourd'hui", permission: "marketing.view" },
