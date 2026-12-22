@@ -399,4 +399,3 @@ export const familyLabel = (code: string) => FAMILIES.find((f) => f.code === cod
 /** Pièces d'un dossier, dans l'ordre demandé. */
 export const pickPieces = (b: AdminBoard, codes: readonly string[]): PieceView[] =>
   codes.flatMap((c) => [...b.pieces, ...b.others].find((p) => p.code === c) ?? []);
-export const pieceLabel = (code: string) => pieceByCode(code)?.label ?? "Document ajouté";
