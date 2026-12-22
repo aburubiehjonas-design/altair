@@ -438,7 +438,7 @@ export default async function parcours({ browser, step, shot, owner, state }) {
 
   /**
    * « Ajouter » du catalogue Achats. Touché avant l'hydratation de la page (écouteur pas encore posé), le bouton ne fait
-   * rien et la barre du panier n'apparaît jamais (e2e 05 rouge par moments le 22/12, v0.793) : on attend le réseau calme,
+   * rien et la barre du panier n'apparaît jamais (e2e 05 rouge par moments le 22/12, v0.795) : on attend le réseau calme,
    * puis on retouche une fois si la barre n'est pas venue.
    */
   async function addToCart(p) {
