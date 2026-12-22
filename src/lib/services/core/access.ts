@@ -1,4 +1,5 @@
 import { and, eq, isNull } from "drizzle-orm";
+import { withoutTenant } from "@/lib/db/tenant";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { memberSubject, type AccessContext } from "@/lib/auth/permissions";
 
@@ -39,16 +40,19 @@ export async function loadAccessContext(
 
 /** Organisations accessibles au compte (les organisations suspendues n'y figurent pas). */
 export async function listUserOrganizations(userId: string, dbx: DB = defaultDb) {
-  return dbx
-    .select({
-      id: schema.organizations.id,
-      name: schema.organizations.name,
-      isDemo: schema.organizations.isDemo,
-      isTest: schema.organizations.isTest,
-      role: schema.memberships.role,
-    })
-    .from(schema.memberships)
-    .innerJoin(schema.organizations, eq(schema.organizations.id, schema.memberships.organizationId))
-    .where(and(eq(schema.memberships.userId, userId), isNull(schema.organizations.suspendedAt)))
-    .orderBy(schema.organizations.name);
+  // Sans isolation : ses propres sociétés, même quand la requête est déjà liée à l'une d'elles ou à un client (RLS, 0291).
+  return withoutTenant(() =>
+    dbx
+      .select({
+        id: schema.organizations.id,
+        name: schema.organizations.name,
+        isDemo: schema.organizations.isDemo,
+        isTest: schema.organizations.isTest,
+        role: schema.memberships.role,
+      })
+      .from(schema.memberships)
+      .innerJoin(schema.organizations, eq(schema.organizations.id, schema.memberships.organizationId))
+      .where(and(eq(schema.memberships.userId, userId), isNull(schema.organizations.suspendedAt)))
+      .orderBy(schema.organizations.name),
+  );
 }

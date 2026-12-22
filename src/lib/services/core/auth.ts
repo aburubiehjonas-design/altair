@@ -466,12 +466,16 @@ export async function login(email: string, password: string, meta: Meta, dbx: DB
 export const SEEN_EVERY_MS = 5 * 60_000;
 
 export async function getSession(token: string, dbx: DB = defaultDb) {
-  const [row] = await dbx
-    .select({ session: schema.sessions, user: userColumns })
-    .from(schema.sessions)
-    .innerJoin(schema.users, eq(schema.users.id, schema.sessions.userId))
-    .where(and(eq(schema.sessions.id, hashToken(token)), gt(schema.sessions.expiresAt, new Date())))
-    .limit(1);
+  // Sans isolation : une session se lit par son seul jeton. Relue dans une requête déjà liée à un restaurant (rendu après une
+  // action, retour de l'administrateur depuis un client), le compte peut ne pas en être membre (RLS, migration 0291).
+  const [row] = await withoutTenant(() =>
+    dbx
+      .select({ session: schema.sessions, user: userColumns })
+      .from(schema.sessions)
+      .innerJoin(schema.users, eq(schema.users.id, schema.sessions.userId))
+      .where(and(eq(schema.sessions.id, hashToken(token)), gt(schema.sessions.expiresAt, new Date())))
+      .limit(1),
+  );
   if (!row || row.user.disabledAt) return null;
   // Session de l'administrateur ALTAIR (hors assistance) : 1 h de plus à chaque passage, jamais plus de 8 h après la connexion.
   // Écrite au plus une fois toutes les 5 minutes (pas une écriture par requête).
