@@ -39,7 +39,7 @@ export type Subscription = {
   default_tax_rates?: unknown[] | null;
   pause_collection?: { behavior: string } | null;
   description?: string | null;
-  invoice_settings?: { custom_fields?: { name: string; value: string }[] | null } | null;
+  invoice_settings?: { footer?: string | null; custom_fields?: { name: string; value: string }[] | null } | null;
   metadata: Record<string, string> | null;
   items: List<SubscriptionItem>;
 };
@@ -60,7 +60,9 @@ export type Invoice = {
   amount_remaining: number;
   hosted_invoice_url: string | null;
   invoice_pdf: string | null;
-  parent?: { subscription_details?: { subscription: string | null } | null } | null;
+  parent?: {
+    subscription_details?: { subscription: string | null; metadata?: Record<string, string> | null } | null;
+  } | null;
 };
 export type PaymentMethod = {
   id: string;
@@ -143,13 +145,21 @@ export async function ensureGroupCoupon(): Promise<string> {
   return id;
 }
 
+/** Les trois mentions de paiement, reprises telles quelles dans la facture électronique. */
+export const LEGAL_NOTICES = {
+  late_payment_penalties: "En cas de retard de paiement : pénalités au taux de trois fois l'intérêt légal.",
+  fixed_recovery_cost: "Indemnité forfaitaire de 40 € pour frais de recouvrement en cas de retard de paiement.",
+  discount_terms: "Pas d'escompte pour paiement anticipé.",
+};
+
 /**
  * Mentions obligatoires entre professionnels (code de commerce, art. L441-9, D441-5 et R123-237), en bas de chaque facture :
- * identité du vendeur, escompte, pénalités et indemnité de recouvrement.
+ * identité du vendeur, catégorie de l'opération (obligatoire au 01/09/2027), escompte, pénalités et indemnité.
  */
 export const INVOICE_FOOTER = [
   `${EDITOR.name}, ${EDITOR.form} au capital de ${EDITOR.capital}, ${EDITOR.address}. ${EDITOR.registration}. TVA intracommunautaire ${EDITOR.vatNumber}.`,
-  "Pas d'escompte pour paiement anticipé. En cas de retard : pénalités au taux de trois fois l'intérêt légal et indemnité forfaitaire de 40 € pour frais de recouvrement.",
+  "Catégorie de l'opération : prestation de services.",
+  ...Object.values(LEGAL_NOTICES),
 ].join("\n");
 
 const BRANDS: Record<string, string> = { visa: "Visa", mastercard: "Mastercard", amex: "American Express" };

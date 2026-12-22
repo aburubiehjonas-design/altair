@@ -1187,6 +1187,38 @@ export const billingSubscriptions = pgTable(
  * Périodes gratuites déjà données, par empreinte (SIREN, adresse e-mail, nom et code postal du restaurant) : une seule
  * période gratuite par entreprise, même après la suppression du compte. Aucune donnée en clair (HMAC) ; effacées après 3 ans.
  */
+/** Facture d'abonnement transmise en facture électronique par Pennylane, plateforme agréée. Aucune pièce gardée ici. */
+export const billingEinvoices = pgTable(
+  "billing_einvoices",
+  {
+    stripeInvoiceId: text("stripe_invoice_id").primaryKey(),
+    /** Vide une fois le compte effacé : la facture reste à transmettre et à suivre. */
+    organizationId: uuid("organization_id").references(() => organizations.id, { onDelete: "set null" }),
+    stripeCustomerId: text("stripe_customer_id").notNull(),
+    number: text("number").notNull(),
+    issuedAt: timestamp("issued_at", { withTimezone: true }).notNull(),
+    pennylaneCustomerId: bigint("pennylane_customer_id", { mode: "number" }),
+    /** Facture déposée dans Pennylane ; vide : pas encore déposée. */
+    pennylaneId: bigint("pennylane_id", { mode: "number" }),
+    /** Statut donné par la plateforme agréée (submitted, sent, approved, refused, rejected…). */
+    platformStatus: text("platform_status"),
+    reason: text("reason"),
+    sentAt: timestamp("sent_at", { withTimezone: true }),
+    /** Annulée ou remboursée dans Stripe : l'avoir se fait dans Pennylane. */
+    undoneAt: timestamp("undone_at", { withTimezone: true }),
+    attempts: integer("attempts").notNull().default(0),
+    error: text("error"),
+    nextTryAt: timestamp("next_try_at", { withTimezone: true }).notNull(),
+    createdAt: createdAt(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index("billing_einvoices_org_idx").on(t.organizationId),
+    index("billing_einvoices_next_idx").on(t.nextTryAt),
+    index("billing_einvoices_customer_idx").on(t.stripeCustomerId),
+  ],
+);
+
 export const billingTrials = pgTable("billing_trials", {
   keyHash: text("key_hash").primaryKey(),
   /** Compte qui a reçu la période gratuite (sans lien : la ligne survit à la suppression du compte). */

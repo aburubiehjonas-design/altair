@@ -80,12 +80,19 @@ export const payersOf = (dbx: DB | Tx, organizationId: string): Promise<Payer[]>
 export const linesOf = (dbx: DB | Tx, organizationId: string): Promise<Line[]> =>
   dbx.select().from(L).where(eq(L.organizationId, organizationId)).orderBy(L.stripeSubscriptionId);
 
-export type Place = { id: string; name: string; companyId: string; company: string; siret: string | null };
+export type Place = {
+  id: string;
+  name: string;
+  companyId: string;
+  company: string;
+  siren: string | null;
+  siret: string | null;
+};
 /** Établissements du compte : chacun doit avoir son abonnement. */
 export const placesOf = (dbx: DB | Tx, organizationId: string): Promise<Place[]> => {
   const [E, C] = [schema.establishments, schema.companies];
   return dbx
-    .select({ id: E.id, name: E.name, companyId: E.companyId, company: C.legalName, siret: E.siret })
+    .select({ id: E.id, name: E.name, companyId: E.companyId, company: C.legalName, siren: C.siren, siret: E.siret })
     .from(E)
     .innerJoin(C, eq(C.id, E.companyId))
     .where(eq(E.organizationId, organizationId))
@@ -199,6 +206,8 @@ const identity = (place: Place) => ({
     footer: INVOICE_FOOTER,
     custom_fields: [
       { name: "Établissement", value: place.name.slice(0, 140) },
+      // Les champs d'un abonnement remplacent ceux du client : le SIREN, obligatoire, est donc répété ici.
+      ...(place.siren ? [{ name: "SIREN", value: place.siren }] : []),
       ...(place.siret ? [{ name: "SIRET", value: place.siret }] : []),
     ],
   },
@@ -326,7 +335,7 @@ export async function coverPlaces(
 /* ------------------------------------------------------ Lecture ------------------------------------------------------ */
 
 /** Anomalie rare à regarder par le fondateur : affichée dans l'Admin, et envoyée par e-mail à la passe suivante. */
-async function raiseAlert(tx: Tx, organizationId: string, text: string) {
+export async function raiseAlert(tx: Tx, organizationId: string, text: string) {
   const [row] = await tx.select({ alert: B.alert }).from(B).where(eq(B.organizationId, organizationId));
   if (row?.alert?.includes(text)) return;
   await tx
@@ -638,6 +647,7 @@ function staleIdentity(sub: Subscription, place: Place): boolean {
   const same = (f: { name: string; value: string }, i: number) => now[i]?.name === f.name && now[i]?.value === f.value;
   return (
     sub.description !== description ||
+    (sub.invoice_settings?.footer ?? "") !== invoice_settings.footer ||
     now.length !== invoice_settings.custom_fields.length ||
     !invoice_settings.custom_fields.every(same)
   );

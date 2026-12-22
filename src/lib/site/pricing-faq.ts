@@ -28,7 +28,7 @@ export const PRICING_FAQ: { q: string; a: string }[] = [
   },
   {
     q: "Comment payer, et ai-je une facture ?",
-    a: "Par prélèvement SEPA ou par carte bancaire. Vous donnez votre IBAN ou votre carte une seule fois, sur la page sécurisée de Stripe, puis tout est automatique. Chaque mois, une facture avec la TVA est créée pour chaque établissement. ALTAIR ne voit jamais votre numéro de carte ni votre IBAN.",
+    a: "Par prélèvement SEPA ou par carte bancaire. Vous donnez votre IBAN ou votre carte une seule fois, sur la page sécurisée de Stripe, puis tout est automatique. Chaque mois, une facture avec la TVA est créée pour chaque établissement, et le SIREN de votre société y figure. ALTAIR ne voit jamais votre numéro de carte ni votre IBAN.",
   },
   {
     q: "Puis-je changer de modules ?",

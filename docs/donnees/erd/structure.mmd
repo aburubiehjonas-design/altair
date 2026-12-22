@@ -20,6 +20,24 @@ erDiagram
     timestamptz created_at
     timestamptz updated_at
   }
+  billing_einvoices {
+    text stripe_invoice_id PK
+    uuid organization_id FK
+    text stripe_customer_id
+    text number
+    timestamptz issued_at
+    bigint pennylane_customer_id
+    bigint pennylane_id
+    text platform_status
+    text reason
+    timestamptz sent_at
+    timestamptz undone_at
+    integer attempts
+    text error
+    timestamptz next_try_at
+    timestamptz created_at
+    timestamptz updated_at
+  }
   billing_payers {
     uuid id PK
     uuid organization_id FK
@@ -298,6 +316,7 @@ erDiagram
   memberships ||--o{ membership_establishments : "membership_id"
   notifications ||--o{ notification_deliveries : "notification_id"
   organizations ||--o{ billing_accounts : "organization_id"
+  organizations ||--o{ billing_einvoices : "organization_id"
   organizations ||--o{ billing_payers : "organization_id"
   organizations ||--o{ billing_subscriptions : "organization_id"
   organizations ||--o{ companies : "organization_id"

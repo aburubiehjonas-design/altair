@@ -128,6 +128,7 @@ export default async function SubscriptionPage({
   const toValidate = lines.some((l) => l.status === "incomplete");
   const missing = live ? uncovered(places, lines) : [];
   const next = missing.find((p) => !payers.some((x) => x.companyId === p.companyId && x.method));
+  const noSiren = (live ? missing : places).find((p) => !p.siren);
   const known = places.every((p) => payers.some((x) => x.companyId === p.companyId && x.method));
   // Modules retirés de la formule mais déjà payés pour le mois en cours.
   const leaving = live
@@ -148,6 +149,14 @@ export default async function SubscriptionPage({
       <section aria-label="Modules et prix">
         {places.length === 0 ? (
           <Alert tone="info" title="Créez d'abord votre établissement dans Mes restaurants." />
+        ) : noSiren && !live ? (
+          <Alert tone="info" title={`Il manque le SIREN de ${noSiren.company}.`}>
+            Il est obligatoire sur vos factures.{" "}
+            <Link href="/administration" className="underline">
+              Ajoutez-le dans Mes restaurants
+            </Link>
+            , puis revenez ici.
+          </Alert>
         ) : (
           <PlanForm
             key={packs.join()}
@@ -306,7 +315,16 @@ export default async function SubscriptionPage({
             <p className="text-sm">Annulez d&apos;abord la résiliation, en bas de cette page.</p>
           ) : (
             ready &&
-            !toValidate && (
+            !toValidate &&
+            (noSiren ? (
+              <p className="text-sm">
+                Il manque le SIREN de {noSiren.company}, obligatoire sur la facture.{" "}
+                <Link href="/administration" className="underline">
+                  Ajoutez-le dans Mes restaurants
+                </Link>
+                .
+              </p>
+            ) : (
               <ActionForm
                 action={checkoutAction}
                 hidden={{ packs: packs.join() }}
@@ -318,7 +336,7 @@ export default async function SubscriptionPage({
               >
                 {next && <MethodChoice />}
               </ActionForm>
-            )
+            ))
           )}
         </Card>
       )}

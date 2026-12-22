@@ -16,7 +16,7 @@ APP_IMAGE="$1"; TOOLS_IMAGE="$2"
 # puis clés des notifications des applications des stores (v0.414) : compte de service Firebase et clé APNs (base64 sur une
 # ligne), identifiant de la clé APNs, équipe Apple ; la clé de ping Healthchecks (v0.415) ; enfin l'application Meta (v0.449).
 GOOGLE_ID=""; GOOGLE_SECRET=""; FCM_SA=""; APNS_P8=""; APNS_KID=""; APNS_TEAM=""; HC_KEY=""; META_ID=""; META_SECRET=""; OFF_END=""; OFF_BUCKET=""; OFF_KEY=""; OFF_SECRET=""; DPAE_SIRET=""; DPAE_NOM=""; DPAE_PRENOM=""; DPAE_MDP=""; DPAE_MODE=""
-AW_PASS=""; AW_TEAM=""; AW_P12=""; AW_PWD=""; AW_WWDR=""; GW_ISSUER=""; GW_SA=""; STRIPE_KEY=""; STRIPE_WH=""
+AW_PASS=""; AW_TEAM=""; AW_P12=""; AW_PWD=""; AW_WWDR=""; GW_ISSUER=""; GW_SA=""; STRIPE_KEY=""; STRIPE_WH=""; PL_TOKEN=""
 if [ ! -t 0 ]; then
   STDIN_DATA=$(cat)
   GHCR_TOKEN=$(printf '%s\n' "$STDIN_DATA" | sed -n 1p)
@@ -52,6 +52,8 @@ if [ ! -t 0 ]; then
   # Abonnement des membres (Stripe, facultatif) : clé secrète puis secret de signature des événements.
   STRIPE_KEY=$(printf '%s\n' "$STDIN_DATA" | sed -n 29p)
   STRIPE_WH=$(printf '%s\n' "$STDIN_DATA" | sed -n 30p)
+  # Facture électronique des abonnements (facultatif) : jeton du Pennylane d'AJM.
+  PL_TOKEN=$(printf '%s\n' "$STDIN_DATA" | sed -n 31p)
   unset STDIN_DATA
   if [ -n "$GHCR_TOKEN" ]; then
     printf '%s' "$GHCR_TOKEN" | docker login ghcr.io -u "${GHCR_USER:-github-actions}" --password-stdin >/dev/null
@@ -144,12 +146,16 @@ elif [ -n "$GW_ISSUER$GW_SA" ]; then
 fi
 unset AW_PASS AW_TEAM AW_P12 AW_PWD AW_WWDR GW_ISSUER GW_SA
 
-# Abonnement des membres (Stripe, ADR-380) : clé réelle seulement (sk_live_ ou rk_live_). Une clé de test est refusée ici : elle
+# Abonnement des membres (Stripe, ADR-385) : clé réelle seulement (sk_live_ ou rk_live_). Une clé de test est refusée ici : elle
 # ouvrirait la coupure des accès avec de faux paiements. Sans les deux valeurs, le paiement reste fermé.
 if [[ "$STRIPE_KEY" =~ ^(sk|rk)_live_[A-Za-z0-9]+$ ]] && [[ "$STRIPE_WH" =~ ^whsec_[A-Za-z0-9+/=]+$ ]]; then
   set_var STRIPE_SECRET_KEY "$STRIPE_KEY"; set_var STRIPE_WEBHOOK_SECRET "$STRIPE_WH"; echo "Stripe : clés à jour dans .env"
 elif [ -n "$STRIPE_KEY$STRIPE_WH" ]; then echo "Stripe : clés ignorées (deux clés réelles attendues, jamais une clé de test)" >&2; fi
 unset STRIPE_KEY STRIPE_WH
+if [[ "$PL_TOKEN" =~ ^[A-Za-z0-9._~+/=-]{20,2000}$ ]]; then
+  set_var PENNYLANE_BILLING_TOKEN "$PL_TOKEN"; echo "Facture électronique : jeton Pennylane à jour dans .env"
+elif [ -n "$PL_TOKEN" ]; then echo "Facture électronique : jeton Pennylane ignoré (forme inattendue)" >&2; fi
+unset PL_TOKEN
 
 # Surveillance extérieure (TECH-003, ADR-281) : clé de ping du projet Healthchecks.io (secret GitHub HEALTHCHECKS_PING_KEY).
 # Les 3 signaux de vie du serveur (planificateur, sauvegarde quotidienne, test de restauration) en sont déduits et écrits dans

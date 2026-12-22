@@ -409,9 +409,9 @@ export const CONNECTORS: readonly ConnectorDef[] = [
     officialApi: "API Stripe.",
     verification: "documented_unverified",
     verificationNote:
-      "Code prêt pour l'abonnement des membres (page de paiement, carte et prélèvement SEPA, factures, résiliation), jamais essayé sur un vrai compte : aucun compte ouvert, aucune clé, aucune dépense.",
-    source: "Documentation officielle docs.stripe.com/api relue le 21/12/2026 ; réponses simulées dans les tests.",
-    checkedOn: "2026-12-21",
+      "Code prêt pour l'abonnement des membres (page de paiement, carte et prélèvement SEPA, factures, résiliation), jamais essayé sur un vrai compte : aucun compte ouvert, aucune clé, aucune dépense. Stripe n'émet pas de facture électronique conforme en France : elle passe par le Pennylane d'AJM (jeton PENNYLANE_BILLING_TOKEN, pas encore posé).",
+    source: "Documentations officielles docs.stripe.com et pennylane.readme.io relues le 22/12/2026 ; réponses simulées dans les tests.",
+    checkedOn: "2026-12-22",
     auth: "Clés secrètes serveur",
     dataScope: "Abonnement des membres d'ALTAIR : client, abonnement, factures. Jamais de carte ni d'IBAN.",
     fallback: null,

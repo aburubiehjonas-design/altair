@@ -644,6 +644,12 @@
     "subscription": "string"
    }
   },
+  "GET /invoices/{id}": {
+   "required": [],
+   "params": {
+    "expand[]": "string"
+   }
+  },
   "GET /prices": {
    "required": [],
    "params": {

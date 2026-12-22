@@ -188,6 +188,7 @@ export function Invoices({ rows }: { rows: InvoiceRow[] | null }) {
                 <p className="truncate text-meta text-muted">
                   {r.date.toLocaleDateString("fr-FR", { timeZone: "Europe/Paris" })}
                   {r.number && ` · ${r.number}`}
+                  {r.electronic && " · électronique"}
                 </p>
               </div>
               <div className="shrink-0 text-right">

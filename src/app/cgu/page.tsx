@@ -105,8 +105,10 @@ export default function CguPage() {
           <li>
             <strong>Paiement et factures</strong> : le paiement se fait d&apos;avance, chaque mois, par carte bancaire
             ou prélèvement SEPA, par l&apos;intermédiaire du prestataire de paiement Stripe. Le premier paiement a lieu
-            à la fin de la période gratuite. Une facture électronique est mise à la disposition du membre à chaque
-            paiement, et le membre accepte ce format. Aucun escompte n&apos;est accordé pour paiement anticipé.
+            à la fin de la période gratuite. Une facture est mise à la disposition du membre à chaque
+            paiement, sous forme numérique, et le membre accepte ce format. Dès l&apos;activation de ce service, et au
+            plus tard à la date fixée par la loi, elle lui est aussi transmise en facture électronique par une
+            plateforme agréée par l&apos;État. Le membre indique pour cela le SIREN exact de chaque société. Aucun escompte n&apos;est accordé pour paiement anticipé.
           </li>
           <li>
             <strong>Prélèvement SEPA</strong> : en donnant son IBAN, le membre signe un mandat qui autorise Stripe à

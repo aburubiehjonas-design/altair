@@ -76,7 +76,7 @@ const PRICE = {
 const CARD: Method = { id: "pm_carte", type: "card", card: { brand: "visa", last4: "4242" } };
 const SEPA: Method = { id: "pm_sepa", type: "sepa_debit", sepa_debit: { last4: "3000" } };
 const fields = (form: URLSearchParams) =>
-  [0, 1].flatMap((i) => {
+  [0, 1, 2, 3].flatMap((i) => {
     const at = (k: string) => form.get(`invoice_settings[custom_fields][${i}][${k}]`);
     return at("name") ? [{ name: at("name")!, value: at("value")! }] : [];
   });
@@ -192,6 +192,12 @@ export class StripeSimulator {
       this.customers.set(c, { method: null, form });
       return ok({ id: c });
     }
+    if (root === "invoices" && id) {
+      const i = this.invoices.find((x) => x.id === id);
+      return i ? ok(this.full(i)) : missing();
+    }
+    if (root === "invoices" && !form.has("customer"))
+      return ok({ data: this.invoices.map((i) => this.full(i)), has_more: false });
     if (root === "invoices")
       return ok({
         data: this.invoices
@@ -347,7 +353,7 @@ export class StripeSimulator {
     this.invoices.push({
       id,
       number: `ALT-${seq}`,
-      invoice_pdf: `https://invoice.stripe.test/${id}.pdf`,
+      invoice_pdf: `https://pay.stripe.com/invoice/${id}/pdf`,
       customer: s.customer,
       parent: { subscription_details: { subscription: s.id } },
       status,
@@ -358,6 +364,33 @@ export class StripeSimulator {
     });
     if (sepa) s.status = "active";
     else s.status = this.declined ? (first ? "incomplete" : "past_due") : "active";
+  }
+
+  /** Facture complète : identité du client et lignes, telles que Stripe les rend. */
+  private full(i: Invoice) {
+    const customer = this.customers.get(i.customer)!.form;
+    const sub = this.subs[i.parent!.subscription_details!.subscription!]!;
+    const address = (k: string) => customer.get(`address[${k}]`);
+    return {
+      currency: "eur",
+      customer_name: customer.get("name") ?? "SAS Test",
+      customer_email: customer.get("email"),
+      customer_address: {
+        line1: address("line1") ?? "1 rue du Test",
+        line2: address("line2"),
+        postal_code: address("postal_code") ?? "75001",
+        city: address("city") ?? "Paris",
+        country: "FR",
+      },
+      customer_tax_ids: [],
+      custom_fields: sub.invoice_settings?.custom_fields ?? null,
+      total_excluding_tax: i.cents,
+      post_payment_credit_notes_amount: 0,
+      status_transitions: { finalized_at: i.created },
+      lines: { data: [{ description: "Tous les modules", quantity: 1, amount: i.cents }] },
+      ...i,
+      parent: { subscription_details: { subscription: sub.id, metadata: sub.metadata } },
+    };
   }
 
   /** Réponse de la banque aux prélèvements en cours de cet abonnement. */

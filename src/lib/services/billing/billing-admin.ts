@@ -8,6 +8,7 @@ import { PlatformActionError, assertPlatformAdmin } from "@/lib/services/platfor
 import { MARK, billingState, disputedSince, isLive } from "@/lib/billing/state";
 import { paymentReady } from "@/lib/billing/stripe-client";
 import { monthly } from "./billing-run";
+import { einvoiceFailed, einvoiceToken, einvoicesOf } from "./einvoices";
 import { billingAccount, type BillingAccount } from "./offer";
 import { linesOf, payersOf, placesOf, refreshService, uncovered, withAccount, type Tx } from "./subscription-sync";
 
@@ -53,10 +54,11 @@ export async function clientBilling(adminUserId: string, organizationId: string,
     await assertPlatformAdmin(adminUserId, dbx);
     const account = await billingAccount(organizationId, dbx);
     if (!account) return null;
-    const [payers, lines, places] = await Promise.all([
+    const [payers, lines, places, einvoices] = await Promise.all([
       payersOf(dbx, organizationId),
       linesOf(dbx, organizationId),
       placesOf(dbx, organizationId),
+      einvoicesOf(dbx, organizationId),
     ]);
     const alone = uncovered(places, lines);
     return {
@@ -70,6 +72,14 @@ export async function clientBilling(adminUserId: string, organizationId: string,
         method: p.method?.label ?? null,
         stripeUrl: `https://dashboard.stripe.com/customers/${p.stripeCustomerId}`,
       })),
+      /** Factures électroniques ; vide : le jeton Pennylane d'AJM n'est pas encore posé sur le serveur. */
+      einvoices: einvoiceToken()
+        ? {
+            sent: einvoices.filter((e) => e.sentAt && !einvoiceFailed(e.status)).length,
+            waiting: einvoices.filter((e) => !e.sentAt).length,
+            refused: einvoices.filter((e) => einvoiceFailed(e.status)).length,
+          }
+        : null,
       /** Établissements sans abonnement alors que le compte en a un. */
       missing: isLive(account.status) ? alone.map((p) => p.name) : [],
     };

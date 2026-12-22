@@ -37,6 +37,16 @@ export function BillingCard({
           ] as [string, string],
         ]
       : []),
+    ...(b.payers.length
+      ? [
+          [
+            "Factures électroniques",
+            b.einvoices
+              ? `${pluriel(b.einvoices.sent, "envoyée")}, ${b.einvoices.waiting} en attente, ${pluriel(b.einvoices.refused, "refusée")}`
+              : "Pas encore activées : factures PDF",
+          ] as [string, string],
+        ]
+      : []),
     ...(b.missing.length ? [["Sans abonnement", b.missing.join(", ")] as [string, string]] : []),
     ...(b.quote && a.currentPeriodEnd
       ? [

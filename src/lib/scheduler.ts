@@ -13,6 +13,7 @@ import { runWeeklyHaccpDigest } from "@/lib/services/haccp/haccp-weekly";
 import { runClubSyncs } from "@/lib/services/marketing/group-bookings";
 import { purgeUnverifiedSignups } from "@/lib/services/account/signup";
 import { runBilling } from "@/lib/services/billing/billing-run";
+import { runEinvoices } from "@/lib/services/billing/einvoices";
 import { runAccountClosures } from "@/lib/services/account/account-closure";
 import { runEmployeeExits } from "@/lib/services/team/employee-exit";
 import { runDpaeReceipts } from "@/lib/services/team/dpae";
@@ -559,6 +560,14 @@ export function schedulerSteps(now: Date): SchedulerStep[] {
         const b = await runBilling(now);
         if (b.mails || b.quantities || b.failed)
           info(`abonnements : ${b.mails} e-mail(s), ${b.quantities} quantité(s) ajustée(s), ${b.failed} en échec`);
+      },
+    },
+    // Factures d'abonnement transmises en facture électronique par le Pennylane d'AJM (rien sans son jeton).
+    {
+      name: "factures électroniques des membres",
+      run: async () => {
+        const e = await runEinvoices(now);
+        if (e.sent || e.failed) info(`factures électroniques : ${e.sent} transmise(s), ${e.failed} en échec`);
       },
     },
     // Comptes dont le propriétaire a demandé la fermeture il y a 30 jours (AUTONOMIE-004) : tout est effacé.

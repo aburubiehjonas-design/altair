@@ -129,6 +129,7 @@ services:
       # Abonnement des membres (offre payante) : vides, le paiement reste fermé et personne n'est coupé.
       STRIPE_SECRET_KEY: ${STRIPE_SECRET_KEY:-}
       STRIPE_WEBHOOK_SECRET: ${STRIPE_WEBHOOK_SECRET:-}
+      PENNYLANE_BILLING_TOKEN: ${PENNYLANE_BILLING_TOKEN:-}
       META_APP_ID: ${META_APP_ID:-}
       META_APP_SECRET: ${META_APP_SECRET:-}
       # Cartes de fidélité dans les Wallet (v0.571), valeurs longues en base64.

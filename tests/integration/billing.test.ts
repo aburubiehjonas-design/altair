@@ -27,6 +27,7 @@ import { connectPlatformMailbox, makeTenant, markArchivesTaken, resetTestDatabas
 
 /** Offre payante de bout en bout avec un Stripe simulé (aucun appel réseau), contrôlé avec l'API officielle de Stripe. */
 const DAY = 86_400;
+let siren = 100_000_000;
 let stripe = new StripeSimulator();
 
 type Tenant = Awaited<ReturnType<typeof makeTenant>>;
@@ -39,7 +40,7 @@ async function tenant(name: string, establishments = 1, companies = false): Prom
       company = (
         await db
           .insert(schema.companies)
-          .values({ organizationId: t.org.id, legalName: `SAS ${name}${i ? ` ${i + 1}` : ""}` })
+          .values({ organizationId: t.org.id, legalName: `SAS ${name}${i ? ` ${i + 1}` : ""}`, siren: String(++siren) })
           .returning()
       )[0]!.id;
     await db.insert(schema.establishments).values({
@@ -211,7 +212,10 @@ describe("abonnement", () => {
     expect(sub!.default_tax_rates).toEqual(["txr_1"]);
     // Facture valable en France : vendeur identifié, retard de paiement, et l'établissement concerné.
     expect(sub!.invoice_settings.footer).toMatch(/AJM.*980 376 040.*FR56980376040[^]*40 €/);
-    expect(sub!.invoice_settings.custom_fields).toEqual([{ name: "Établissement", value: "Abonne 1" }]);
+    expect(sub!.invoice_settings.custom_fields).toEqual([
+      { name: "Établissement", value: "Abonne 1" },
+      { name: "SIREN", value: "980376040" },
+    ]);
     const price = stripe.calls.find((x) => x.method === "POST" && x.path === "/prices")!.form;
     expect([price.get("unit_amount"), price.get("tax_behavior")]).toEqual(["6900", "exclusive"]);
     expect(await billingAccount(t.org.id)).toMatchObject({
@@ -419,7 +423,11 @@ describe("un abonnement et une facture par établissement, remise automatique", 
       "SARL Nouveau nom",
       "980376040",
     ]);
-    expect(t.sub.invoice_settings.custom_fields.map((x) => x.value)).toEqual(["Nouvelle enseigne", "98037604000019"]);
+    expect(t.sub.invoice_settings.custom_fields.map((x) => x.value)).toEqual([
+      "Nouvelle enseigne",
+      "980376040",
+      "98037604000019",
+    ]);
     // Une fois à jour, plus rien n'est renvoyé à Stripe.
     const sent = stripe.calls.filter((c) => c.method === "POST").length;
     await runBilling(stripe.clock(2));

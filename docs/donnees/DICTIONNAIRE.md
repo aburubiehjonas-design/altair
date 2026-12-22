@@ -5,12 +5,12 @@ Fichier généré par `pnpm db:dictionnaire` (scripts/dictionnaire-donnees.ts) d
 `src/lib/db/schema/`. Colonnes « personnel » et « secret » : même classement qu'Admin ALTAIR › Base de données
 (jamais affichées en clair).
 
-312 tables, 4168 colonnes, 1101 clés étrangères, 1404 index, 578 contrôles, 141 déclencheurs.
+313 tables, 4184 colonnes, 1102 clés étrangères, 1408 index, 578 contrôles, 141 déclencheurs.
 
 | Domaine | Tables | Schéma des relations |
 |---|---|---|
 | [Comptes et sécurité](#securite) | 19 | [erd/securite.mmd](erd/securite.mmd) |
-| [Structure](#structure) | 23 | [erd/structure.mmd](erd/structure.mmd) |
+| [Structure](#structure) | 24 | [erd/structure.mmd](erd/structure.mmd) |
 | [RH et planning](#rh) | 44 | [erd/rh.mmd](erd/rh.mmd) |
 | [HACCP et hygiène](#haccp) | 57 | [erd/haccp.mmd](erd/haccp.mmd) |
 | [Achats et stocks](#achats) | 61 | [erd/achats.mmd](erd/achats.mmd) |
@@ -518,9 +518,10 @@ Organisations, sociétés, établissements, membres, réglages.
 | Table | Rôle | Colonnes | Isolation |
 |---|---|---|---|
 | [billing_accounts](#t-billing_accounts) | Offre et abonnement d'un compte (offre payante, 21/12/2026) : une ligne par organisation. | 19 | RLS par organisation |
+| [billing_einvoices](#t-billing_einvoices) | Facture d'abonnement transmise en facture électronique par Pennylane, plateforme agréée. | 16 | RLS par organisation |
 | [billing_payers](#t-billing_payers) | Société qui paie : un client Stripe par société du compte, avec sa carte ou son mandat de prélèvement. | 8 | RLS par organisation |
 | [billing_subscriptions](#t-billing_subscriptions) | Abonnement d'un établissement, recopié de Stripe : une facture par établissement. | 15 | RLS par organisation |
-| [billing_trials](#t-billing_trials) | Périodes gratuites déjà données, par empreinte (SIREN, adresse e-mail, nom et code postal du restaurant) : une seule période gratuite par entreprise, même après la suppression du compte. | 4 | commune |
+| [billing_trials](#t-billing_trials) | — | 4 | commune |
 | [client_measures](#t-client_measures) | Mesures des vrais utilisateurs (audit performance PERF-15, v0.643) : Core Web Vitals (LCP, INP, CLS, FCP, TTFB) et erreurs du navigateur ou des applis, envoyées par les écrans eux-mêmes (aucun service extérieur). | 8 | commune |
 | [companies](#t-companies) | — | 11 | RLS par organisation |
 | [company_holdings](#t-company_holdings) | Participations entre sociétés (ex. | 7 | RLS par organisation |
@@ -575,6 +576,35 @@ Index : `billing_accounts_pkey` (clé primaire) `btree (organization_id)`.
 
 Contrôles : `billing_accounts_offer_ck` `CHECK ((offer = ANY (ARRAY['lancement'::text, 'essai'::text])))`.
 
+<a id="t-billing_einvoices"></a>
+
+### billing_einvoices
+
+Facture d'abonnement transmise en facture électronique par Pennylane, plateforme agréée.
+
+| Colonne | Type | Vide permis | Défaut | Classe |
+|---|---|---|---|---|
+| `stripe_invoice_id` | text | non |  |  |
+| `organization_id` | uuid | oui |  |  |
+| `stripe_customer_id` | text | non |  |  |
+| `number` | text | non |  |  |
+| `issued_at` | timestamptz | non |  |  |
+| `pennylane_customer_id` | bigint | oui |  |  |
+| `pennylane_id` | bigint | oui |  |  |
+| `platform_status` | text | oui |  |  |
+| `reason` | text | oui |  | personnel |
+| `sent_at` | timestamptz | oui |  |  |
+| `undone_at` | timestamptz | oui |  |  |
+| `attempts` | integer | non | `0` |  |
+| `error` | text | oui |  |  |
+| `next_try_at` | timestamptz | non |  |  |
+| `created_at` | timestamptz | non | `now()` |  |
+| `updated_at` | timestamptz | non | `now()` |  |
+
+Clés étrangères : `organization_id` → organizations(id), suppression mise à vide.
+
+Index : `billing_einvoices_customer_idx` `btree (stripe_customer_id)` ; `billing_einvoices_next_idx` `btree (next_try_at)` ; `billing_einvoices_org_idx` `btree (organization_id)` ; `billing_einvoices_pkey` (clé primaire) `btree (stripe_invoice_id)`.
+
 <a id="t-billing_payers"></a>
 
 ### billing_payers
@@ -628,7 +658,7 @@ Index : `billing_subscriptions_org_idx` `btree (organization_id)` ; `billing_sub
 
 ### billing_trials
 
-Périodes gratuites déjà données, par empreinte (SIREN, adresse e-mail, nom et code postal du restaurant) : une seule période gratuite par entreprise, même après la suppression du compte.
+Rôle non décrit dans le schéma.
 
 | Colonne | Type | Vide permis | Défaut | Classe |
 |---|---|---|---|---|

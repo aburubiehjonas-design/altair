@@ -19,6 +19,7 @@ import { groupEligible, priceLabel, quote } from "@/lib/billing/pricing";
 import { disputedSince, isLive } from "@/lib/billing/state";
 import { StripeError, paymentReady, stripeRequest } from "@/lib/billing/stripe-client";
 import { Money } from "@/lib/finance/money";
+import { einvoiceFailed, einvoicesOf } from "./einvoices";
 import type { BillingAccount } from "./offer";
 import {
   ensurePayer,
@@ -158,6 +159,11 @@ export async function startCheckout(
     const before = (await missing()).length;
     if (!before) throw new BillingError("Vous avez déjà un abonnement : modifiez-le ci-dessous.");
     if (first.cancelAt) throw new BillingError(CANCELLED);
+    const anonymous = uncovered(places, await linesOf(tx, org)).find((p) => !/^\d{9}$/.test(p.siren ?? ""));
+    if (anonymous)
+      throw new BillingError(
+        `Ajoutez d'abord le SIREN de ${anonymous.company} dans Mes restaurants : il est obligatoire sur la facture.`,
+      );
 
     // Une seule page de paiement à la fois ; et rien de fait ailleurs qui n'aurait pas encore été enregistré.
     for (const p of await payersOf(tx, org)) {
@@ -353,6 +359,8 @@ export type InvoiceRow = {
   /** « En cours » : prélèvement envoyé à la banque, réponse sous quelques jours ouvrés. */
   state: "payee" | "en-cours" | "a-regler" | "annulee";
   pdf: string | null;
+  /** Transmise aussi en facture électronique par la plateforme agréée. */
+  electronic: boolean;
 };
 
 /** Dernières factures de toutes les sociétés du compte, lues chez Stripe, chacune avec son établissement. */
@@ -364,7 +372,12 @@ export async function recentInvoices(
 ): Promise<InvoiceRow[]> {
   guard(ctx);
   const org = ctx.organizationId;
-  const [payers, lines, places] = await Promise.all([payersOf(dbx, org), linesOf(dbx, org), placesOf(dbx, org)]);
+  const [payers, lines, places, sent] = await Promise.all([
+    payersOf(dbx, org),
+    linesOf(dbx, org),
+    placesOf(dbx, org),
+    einvoicesOf(dbx, org),
+  ]);
   const lists = await Promise.all(
     payers.map((p) =>
       stripeRequest<List<Invoice>>("GET", "/invoices", { customer: p.stripeCustomerId, limit: max }).then((l) =>
@@ -389,6 +402,7 @@ export async function recentInvoices(
         ttc: Money.fromMinor(i.total),
         state: i.status === "paid" ? "payee" : i.status === "void" ? "annulee" : running ? "en-cours" : "a-regler",
         pdf: i.invoice_pdf,
+        electronic: sent.some((e) => e.id === i.id && e.sentAt && !einvoiceFailed(e.status)),
       };
     });
 }

@@ -119,7 +119,8 @@ export async function pennylanePut(
 
 /**
  * Écriture dans Pennylane (PUT ou POST JSON, ou envoi d'un fichier) : une seule tentative, jamais rejouée toute seule,
- * appelée uniquement après un clic d'une personne dans ALTAIR (v0.540). Rend le JSON de la réponse (null si vide).
+ * appelée uniquement après un clic d'une personne dans ALTAIR (v0.540), sauf pour les factures d'abonnement déposées
+ * dans le Pennylane d'AJM (ADR-385). Rend le JSON de la réponse (null si vide).
  */
 export async function pennylaneWrite(
   token: string,
