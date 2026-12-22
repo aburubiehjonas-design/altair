@@ -138,7 +138,7 @@ export function PlanForm({
       action={action}
       submit={submit}
       pending="Un instant…"
-      buttonClass={`${buttonClass("primary")} w-full lg:ml-auto lg:flex lg:w-80 ${disabled || !q || same ? "hidden lg:hidden" : ""}`}
+      buttonClass={`${buttonClass("primary")} w-full lg:ml-auto lg:flex lg:w-80 ${disabled || !q || same ? "max-lg:hidden lg:hidden" : ""}`}
       {...(confirm ? { confirm } : {})}
     >
       <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_20rem]">

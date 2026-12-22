@@ -1183,10 +1183,6 @@ export const billingSubscriptions = pgTable(
   ],
 );
 
-/**
- * Périodes gratuites déjà données, par empreinte (SIREN, adresse e-mail, nom et code postal du restaurant) : une seule
- * période gratuite par entreprise, même après la suppression du compte. Aucune donnée en clair (HMAC) ; effacées après 3 ans.
- */
 /** Facture d'abonnement transmise en facture électronique par Pennylane, plateforme agréée. Aucune pièce gardée ici. */
 export const billingEinvoices = pgTable(
   "billing_einvoices",
@@ -1219,6 +1215,10 @@ export const billingEinvoices = pgTable(
   ],
 );
 
+/**
+ * Périodes gratuites déjà données, par empreinte (SIREN, adresse e-mail, nom et code postal du restaurant) : une seule
+ * période gratuite par entreprise, même après la suppression du compte. Aucune donnée en clair (HMAC) ; effacées après 3 ans.
+ */
 export const billingTrials = pgTable("billing_trials", {
   keyHash: text("key_hash").primaryKey(),
   /** Compte qui a reçu la période gratuite (sans lien : la ligne survit à la suppression du compte). */

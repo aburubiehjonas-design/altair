@@ -21,6 +21,7 @@ const GUARD = /\bassert[A-Z]\w*\(|\bhasPermission\(/;
 
 const NO_PERMISSION: Record<string, string> = {
   "stripe-objects.ts": "client et tarifs chez Stripe, appelé par subscription.ts qui vérifie le propriétaire",
+  "einvoices.ts": "factures d'AJM transmises par le planificateur, sans personne connectée",
   "subscription-sync.ts":
     "état relu chez Stripe (événement signé, planificateur) ou action déjà gardée par subscription.ts",
   "trials.ts": "empreinte de la période gratuite, écrite à l'attribution de l'offre (offer.ts, planificateur)",

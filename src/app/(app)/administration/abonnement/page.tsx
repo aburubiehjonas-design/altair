@@ -149,27 +149,30 @@ export default async function SubscriptionPage({
       <section aria-label="Modules et prix">
         {places.length === 0 ? (
           <Alert tone="info" title="Créez d'abord votre établissement dans Mes restaurants." />
-        ) : noSiren && !live ? (
-          <Alert tone="info" title={`Il manque le SIREN de ${noSiren.company}.`}>
-            Il est obligatoire sur vos factures.{" "}
-            <Link href="/administration" className="underline">
-              Ajoutez-le dans Mes restaurants
-            </Link>
-            , puis revenez ici.
-          </Alert>
         ) : (
-          <PlanForm
-            key={packs.join()}
-            action={live ? changeAction : checkoutAction}
-            initialPacks={packs}
-            establishments={live ? billed : places.length}
-            firstPayment={account.freeUntil > now ? `le ${day(account.freeUntil)}` : "aujourd'hui"}
-            companies={live ? 1 : new Set(places.map((p) => p.companyId)).size}
-            savedMethod={known ? payers.map((p) => p.method!.label).join(", ") : null}
-            disabled={!ready}
-            live={live}
-            paidMonth={live ? paidMonth(account, now) : null}
-          />
+          <div className="space-y-6">
+            {noSiren && !live && (
+              <Alert tone="info" title={`Il manque le SIREN de ${noSiren.company}.`}>
+                Il est obligatoire sur vos factures.{" "}
+                <Link href="/administration" className="underline">
+                  Ajoutez-le dans Mes restaurants
+                </Link>
+                , puis revenez ici pour vous abonner.
+              </Alert>
+            )}
+            <PlanForm
+              key={packs.join()}
+              action={live ? changeAction : checkoutAction}
+              initialPacks={packs}
+              establishments={live ? billed : places.length}
+              firstPayment={account.freeUntil > now ? `le ${day(account.freeUntil)}` : "aujourd'hui"}
+              companies={live ? 1 : new Set(places.map((p) => p.companyId)).size}
+              savedMethod={known ? payers.map((p) => p.method!.label).join(", ") : null}
+              disabled={!ready || (!live && !!noSiren)}
+              live={live}
+              paidMonth={live ? paidMonth(account, now) : null}
+            />
+          </div>
         )}
         {!ready && (
           <p className="mt-3 text-meta text-muted">

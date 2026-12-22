@@ -333,6 +333,7 @@ const EXACT: Record<string, string> = {
   "billing.offer": "Offre attribuée au compte",
   "billing.checkout": "Page de paiement ouverte",
   "billing.status": "État de l'abonnement",
+  "billing.einvoice": "Facture électronique de l'abonnement",
   "billing.change": "Formule de l'abonnement modifiée",
   "billing.cancel": "Résiliation demandée",
   "billing.resume": "Résiliation annulée",

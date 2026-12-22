@@ -65,7 +65,12 @@ export function BillingCard({
       : STATE[b.state.kind];
   return (
     <Card data-fiche-abonnement>
-      <CardTitle action={look && <Badge tone={look.tone}>{look.label}</Badge>}>Abonnement</CardTitle>
+      <CardTitle>Abonnement</CardTitle>
+      {look && (
+        <p className="mb-3">
+          <Badge tone={look.tone}>{look.label}</Badge>
+        </p>
+      )}
       <dl className="mb-3 grid gap-2 text-sm">
         {rows.map(([k, v]) => (
           <div key={k}>

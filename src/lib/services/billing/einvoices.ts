@@ -28,6 +28,7 @@ import {
   pennylaneWrite,
   type Fetcher,
 } from "@/lib/pennylane/client";
+import { writeAudit } from "@/lib/services/core/audit";
 import { LEGAL_NOTICES, type Invoice, type List } from "./stripe-objects";
 import { raiseAlert, withAccount, type Tx } from "./subscription-sync";
 
@@ -269,6 +270,16 @@ async function advance(id: string, net: Net, now: Date, dbx: DB): Promise<"envoy
       .update(E)
       .set({ ...set, updatedAt: now })
       .where(eq(E.stripeInvoiceId, id));
+    if (set.platformStatus && set.platformStatus !== row.platformStatus)
+      await writeAudit(tx, {
+        organizationId: row.organizationId,
+        userId: null,
+        action: "billing.einvoice",
+        entityType: "billing_einvoice",
+        entityId: row.number,
+        before: { status: row.platformStatus },
+        after: { status: set.platformStatus },
+      });
     return { row, set };
   });
   if (!r) return null;
