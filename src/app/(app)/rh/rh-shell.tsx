@@ -33,12 +33,14 @@ const TABS: {
   manage?: boolean;
   clock?: boolean;
   compliance?: boolean;
+  /** Compte sans le menu Administratif (chef) : l'affichage reste joignable depuis RH. */
+  noAdmin?: boolean;
 }[] = [
   { key: "surveiller", href: "/rh", label: "À faire" },
   { key: "fin", href: "/rh/fin-de-mois", label: "Vérifier et envoyer", clock: true },
   { key: "presence", href: "/rh/presence", label: "Feuille de présence" },
   { key: "controle", href: "/rh/controle", label: "Contrôle URSSAF" },
-  { key: "affichages", href: "/rh/affichages", label: "Affichage obligatoire" },
+  { key: "affichages", href: "/administratif/affichage", label: "Affichage obligatoire", noAdmin: true },
   { key: "duerp", href: "/rh/duerp", label: "DUERP", compliance: true },
   { key: "conges", href: "/rh/conges", label: "Congés payés" },
   { key: "bande", href: "/rh/bande-heures", label: "Bande d'heures" },
@@ -94,7 +96,8 @@ export async function RhShell({
       (!t.payroll || rhPayrollVisible(ctx)) &&
       (!t.manage || manage) &&
       (!t.clock || canReadPayroll(ctx)) &&
-      (!t.compliance || hasPermission(ctx, "compliance.view")),
+      (!t.compliance || hasPermission(ctx, "compliance.view")) &&
+      (!t.noAdmin || !hasPermission(ctx, "compliance.view")),
   );
   const groups = GROUPS.map((g) => ({
     ...g,

@@ -4,6 +4,7 @@ import { countRecent, recordFailure } from "@/lib/services/core/auth";
 import { ShareUnavailableError, publicShareView } from "@/lib/services/compliance/compliance-share";
 import { publicHaccpShareView, shareScopeOf } from "@/lib/services/haccp/haccp-inspector-share";
 import type { HaccpCoolingSummary, HaccpShareCount } from "@/lib/services/haccp/haccp-period-summary";
+import { publicAdminShareView } from "@/lib/services/administratif/administratif-share";
 import { publicRhShareView } from "@/lib/services/team/rh-inspection";
 import { todayParis } from "@/lib/web/scope";
 
@@ -44,6 +45,15 @@ export type ShareInfo =
       months: string[];
       employees: { name: string; position: string; contract: string; hiredOn: string; leftOn: string | null }[];
       pieces: { label: string; ready: number }[];
+    }
+  | {
+      kind: "administratif";
+      establishment: string;
+      control: string;
+      createdByName: string;
+      expiresAt: string;
+      period: string;
+      pieces: { code: string; label: string; hint: string }[];
     };
 
 export async function shareInfoAction(token: string): Promise<ShareInfo | null> {
@@ -56,6 +66,10 @@ export async function shareInfoAction(token: string): Promise<ShareInfo | null> 
     if (scope === "rh") {
       const r = await publicRhShareView(String(token), ip);
       return { kind: "rh", ...r, expiresAt: r.expiresAt.toISOString() };
+    }
+    if (scope === "administratif") {
+      const a = await publicAdminShareView(String(token), ip);
+      return { kind: "administratif", ...a, expiresAt: a.expiresAt.toISOString() };
     }
     if (scope === "haccp") {
       const h = await publicHaccpShareView(String(token), ip);

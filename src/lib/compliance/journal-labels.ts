@@ -94,6 +94,7 @@ export const JOURNAL_MODULES: { code: JournalModule; label: string; prefixes: re
       "register",
       "regulatory_obligation",
       "regulatory_profile",
+      "administratif",
       "compliance",
       "compliance_item",
       "maintenance_issue",
@@ -432,6 +433,10 @@ const EXACT: Record<string, string> = {
   "kitchen_label.shelf_life": "Étiquette cuisine : durée de conservation",
   "cooling.point": "Refroidissement : mesure",
   "posting.posted": "Affichage obligatoire : affiché",
+  "administratif.dossier": "Dossier de contrôle préparé",
+  "administratif.share_access": "Dossier ouvert par le contrôleur",
+  "administratif.share_create": "Accès donné à un contrôleur",
+  "administratif.share_revoke": "Accès du contrôleur coupé",
   "rh.inspection_dossier": "Dossier pour l'inspection du travail",
 };
 

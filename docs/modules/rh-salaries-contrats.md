@@ -7,7 +7,7 @@ Fiche relevée dans le code le 19/12/2026 (v0.622, audit d'architecture ARC-05).
 
 ## Écrans
 
-`/equipe`, `/equipe/[id]`, `/equipe/competences`, `/equipe/conges`, `/equipe/conges/[id]`, `/equipe/demandes`, `/equipe/emails`, `/equipe/employeur`, `/equipe/entretiens`, `/equipe/formations`, `/equipe/importer`, `/equipe/integration`, `/equipe/nouveau`, `/equipe/recrutement`, `/rh`, `/rh/absences`, `/rh/acomptes`, `/rh/affichages`, `/rh/bande-heures`, `/rh/bulletins`, `/rh/bulletins/[id]`, `/rh/conges`, `/rh/controle`, `/rh/duerp`, `/rh/entretiens`, `/rh/entretiens/[id]`, `/rh/fin-de-mois`, `/rh/masse-salariale`, `/rh/objectifs`, `/rh/presence`
+`/equipe`, `/equipe/[id]`, `/equipe/competences`, `/equipe/conges`, `/equipe/conges/[id]`, `/equipe/demandes`, `/equipe/emails`, `/equipe/employeur`, `/equipe/entretiens`, `/equipe/formations`, `/equipe/importer`, `/equipe/integration`, `/equipe/nouveau`, `/equipe/recrutement`, `/rh`, `/rh/absences`, `/rh/acomptes`, `/rh/bande-heures`, `/rh/bulletins`, `/rh/bulletins/[id]`, `/rh/conges`, `/rh/controle`, `/rh/duerp`, `/rh/entretiens`, `/rh/entretiens/[id]`, `/rh/fin-de-mois`, `/rh/masse-salariale`, `/rh/objectifs`, `/rh/presence`
 
 ## Services
 

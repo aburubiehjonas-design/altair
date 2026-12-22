@@ -5,10 +5,11 @@
  *   par un professionnel ; aucune pièce n'y est déclarée obligatoire et aucune périodicité n'y est inventée.
  * - Chaque ligne range le fichier dans une catégorie de Documents et, quand elle correspond à une ligne du référentiel de
  *   conformité, le dépôt du fichier sur la ligne vaut justificatif de cette ligne (l'utilisateur l'a déposé à cet endroit).
- * - Les pièces produites par ALTAIR (DUERP, registre du personnel, affiches, dossier HACCP) ne se déposent pas : elles renvoient
- *   vers leur module.
+ * - Les pièces tenues par un module (HACCP, RH, affiches) ne se déposent pas quand ce module est ouvert : le module
+ *   Administratif (src/lib/administratif/catalogue.ts) les lit en direct. Leurs lignes servent aux comptes sans ce module.
+ * - `serie_<code>` : fichiers supplémentaires de la même pièce (bilans de plusieurs années, avenants, bordereaux…).
  */
-import type { DocCategory } from "./rules";
+import type { DocCategory, Sensitivity } from "./rules";
 
 export interface ChecklistSlot {
   code: string;
@@ -17,8 +18,8 @@ export interface ChecklistSlot {
   hint: string;
   /** Ligne du référentiel de conformité justifiée par ce document. */
   obligation?: string;
-  /** Pièce produite par ALTAIR : lien vers le module, pas de dépôt. */
-  generated?: { href: string; label: string };
+  /** Niveau de confidentialité au-dessus de celui de la catégorie. */
+  sensitivity?: Sensitivity;
 }
 
 export interface ChecklistGroup {
@@ -73,6 +74,8 @@ export const CHECKLIST: ChecklistGroup[] = [
         hint: "Arrêté d'occupation du domaine public",
         obligation: "LIC-TERRASSE",
       },
+      { code: "voirie", label: "Droits de voirie (terrasse)", category: "licence", hint: "Dernier avis payé" },
+      { code: "enseigne", label: "Autorisation d'enseigne", category: "licence", hint: "Accord de la mairie" },
       {
         code: "musique",
         label: "Contrat de diffusion de musique (Sacem)",
@@ -180,17 +183,17 @@ export const CHECKLIST: ChecklistGroup[] = [
       },
       {
         code: "biodechets",
-        label: "Collecte des biodéchets et huiles usagées",
+        label: "Tri et collecte des biodéchets",
         category: "contrat",
         hint: "Contrat du collecteur",
         obligation: "ENV-BIODECHETS",
       },
+      { code: "huiles", label: "Enlèvement des huiles usagées", category: "contrat", hint: "Bordereaux du collecteur" },
       {
-        code: "haccp",
-        label: "Relevés HACCP",
+        code: "releves",
+        label: "Relevés, traçabilité, nettoyage",
         category: "hygiene",
-        hint: "Températures, réceptions, nettoyage, traçabilité",
-        generated: { href: "/haccp", label: "Tenus dans ALTAIR HACCP" },
+        hint: "Températures, réceptions, nettoyage",
       },
     ],
   },
@@ -198,26 +201,48 @@ export const CHECKLIST: ChecklistGroup[] = [
     code: "personnel",
     label: "Personnel",
     slots: [
-      {
-        code: "duerp",
-        label: "Document unique (DUERP)",
-        category: "autre",
-        hint: "Évaluation des risques",
-        generated: { href: "/conformite/duerp", label: "Rédigé dans ALTAIR" },
-      },
+      { code: "duerp", label: "Document unique (DUERP)", category: "autre", hint: "Évaluation des risques" },
       {
         code: "registre_personnel",
         label: "Registre unique du personnel",
         category: "autre",
         hint: "Entrées et sorties",
-        generated: { href: "/equipe", label: "Tenu dans ALTAIR Équipe" },
+        sensitivity: "confidentiel",
       },
       {
-        code: "affichages",
-        label: "Affichages salariés et clients",
+        code: "dpae",
+        label: "Accusés de réception DPAE",
         category: "autre",
-        hint: "Affiches à imprimer et photographier",
-        generated: { href: "/conformite/affichages", label: "Préparés dans ALTAIR" },
+        hint: "Un par embauche",
+        sensitivity: "restreint",
+      },
+      {
+        code: "contrats_travail",
+        label: "Contrats de travail signés",
+        category: "autre",
+        hint: "Contrats et avenants",
+        sensitivity: "restreint",
+      },
+      {
+        code: "heures",
+        label: "Décompte des heures et plannings signés",
+        category: "autre",
+        hint: "Feuilles de présence du mois",
+        sensitivity: "confidentiel",
+      },
+      {
+        code: "titres_travail",
+        label: "Autorisations de travail",
+        category: "autre",
+        hint: "Copies des titres en cours",
+        sensitivity: "restreint",
+      },
+      {
+        code: "bulletins",
+        label: "Bulletins de paie et DSN",
+        category: "autre",
+        hint: "Bulletins et déclarations sociales",
+        sensitivity: "restreint",
       },
       {
         code: "medecine_travail",
@@ -245,9 +270,43 @@ export const CHECKLIST: ChecklistGroup[] = [
         hint: "Dernier avis d'imposition",
         obligation: "FIS-CFE",
       },
+      {
+        code: "clotures_z",
+        label: "Clôtures de caisse (Z)",
+        category: "autre",
+        hint: "Export de la caisse, 12 derniers mois",
+        sensitivity: "confidentiel",
+      },
+      {
+        code: "factures",
+        label: "Factures d'achat et de vente",
+        category: "autre",
+        hint: "Factures de la période demandée",
+        sensitivity: "confidentiel",
+      },
+      {
+        code: "comptabilite",
+        label: "Bilans, grands-livres, liasses fiscales",
+        category: "fiscal",
+        hint: "Fournis par le comptable",
+      },
+      {
+        code: "frais",
+        label: "Notes de frais et avantages",
+        category: "autre",
+        hint: "Justificatifs, repas du personnel",
+        sensitivity: "confidentiel",
+      },
     ],
   },
 ];
 
+/** Préfixe d'un fichier supplémentaire d'une pièce : plusieurs lignes en cours possibles (index unique en base). */
+export const SERIES_PREFIX = "serie_";
 export const CHECKLIST_SLOTS: ChecklistSlot[] = CHECKLIST.flatMap((g) => g.slots);
-export const checklistSlot = (code: string) => CHECKLIST_SLOTS.find((s) => s.code === code) ?? null;
+export function checklistSlot(code: string): ChecklistSlot | null {
+  const series = code.startsWith(SERIES_PREFIX);
+  const base = CHECKLIST_SLOTS.find((s) => s.code === (series ? code.slice(SERIES_PREFIX.length) : code));
+  if (!base) return null;
+  return series ? { ...base, code, obligation: undefined } : base;
+}

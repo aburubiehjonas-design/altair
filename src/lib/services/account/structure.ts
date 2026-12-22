@@ -202,7 +202,7 @@ export async function updateCompany(
 export const establishmentSchema = z.object({
   companyId: z.string().uuid("Société invalide"),
   name: z.string().trim().min(2, "Nom obligatoire").max(120),
-  kind: z.enum(["restaurant", "brasserie", "cafe", "bar", "autre"]).default("restaurant"),
+  kind: z.enum(["restaurant", "brasserie", "rapide", "cafe", "bar", "autre"]).default("restaurant"),
   addressLine: z
     .string()
     .trim()

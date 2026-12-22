@@ -47,6 +47,9 @@ export const PAGE_WORDS: Record<string, readonly string[]> = {
   "/rh/absences": ["absence", "maladie", "arrêt"],
   "/rh/presence": ["présence", "émargement", "signature"],
   "/rh/controle": ["urssaf", "inspection du travail"],
+  "/administratif/controles": ["controleur", "urssaf", "inspection du travail", "ddpp", "hygiene", "police", "mairie"],
+  "/administratif/documents": ["kbis", "bail", "licence", "terrasse", "assurance", "extincteurs", "hotte", "papiers"],
+  "/administratif/affichage": ["affiches", "affichage"],
   "/rh/transports": ["navigo", "transport"],
   "/rh/trames": ["contrat", "cdi", "cdd", "extra"],
   "/rh/duerp": ["duerp", "risques"],
@@ -82,6 +85,11 @@ export const MODULE_PAGES: Record<string, readonly { href: string; label: string
     { href: "/haccp/sondes", label: "Sondes de température", permission: "haccp.view" },
   ],
   // Onglets RH (sous-menu de la page RH) : même droit que le `requirePage` de chaque onglet (audit pages communes, tour 2).
+  "/administratif": [
+    { href: "/administratif/controles", label: "Contrôles", permission: "compliance.view" },
+    { href: "/administratif/documents", label: "Documents du restaurant", permission: "compliance.view" },
+    { href: "/administratif/affichage", label: "Affichage obligatoire", permission: "compliance.view" },
+  ],
   "/rh": [
     { href: "/rh/bulletins", label: "Bulletins de paie", permission: "team.sensitive" },
     { href: "/rh/acomptes", label: "Acomptes", permission: "team.sensitive" },
@@ -89,7 +97,6 @@ export const MODULE_PAGES: Record<string, readonly { href: string; label: string
     { href: "/rh/absences", label: "Absences", permission: "team.view" },
     { href: "/rh/presence", label: "Feuille de présence", permission: "team.view" },
     { href: "/rh/controle", label: "Contrôle URSSAF", permission: "team.view" },
-    { href: "/rh/affichages", label: "Affichage obligatoire", permission: "team.view" },
     { href: "/rh/bande-heures", label: "Bande d'heures", permission: "team.view" },
     { href: "/rh/transports", label: "Navigo et transports", permission: "team.view" },
     { href: "/rh/trames", label: "Trames de contrat", permission: "team.view" },

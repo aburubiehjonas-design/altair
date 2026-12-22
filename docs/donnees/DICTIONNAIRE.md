@@ -5,7 +5,7 @@ Fichier généré par `pnpm db:dictionnaire` (scripts/dictionnaire-donnees.ts) d
 `src/lib/db/schema/`. Colonnes « personnel » et « secret » : même classement qu'Admin ALTAIR › Base de données
 (jamais affichées en clair).
 
-306 tables, 4082 colonnes, 1089 clés étrangères, 1384 index, 574 contrôles, 135 déclencheurs.
+306 tables, 4083 colonnes, 1089 clés étrangères, 1384 index, 574 contrôles, 135 déclencheurs.
 
 | Domaine | Tables | Schéma des relations |
 |---|---|---|
@@ -800,7 +800,7 @@ Clés étrangères : `company_id` → companies(id), suppression refusée ; `org
 
 Index : `establishments_company_id_fk_idx` `btree (company_id)` ; `establishments_org_idx` `btree (organization_id)` ; `establishments_pkey` (clé primaire) `btree (id)`.
 
-Contrôles : `establishments_kind_ck` `CHECK ((kind = ANY (ARRAY['restaurant'::text, 'brasserie'::text, 'cafe'::text, 'bar'::text, 'autre'::text])))` ; `establishments_signature_auto_ck` `CHECK (((planning_signature_auto IS NULL) OR (planning_signature_auto = ANY (ARRAY['semaine'::text, 'mois'::text]))))`.
+Contrôles : `establishments_kind_ck` `CHECK ((kind = ANY (ARRAY['restaurant'::text, 'brasserie'::text, 'rapide'::text, 'cafe'::text, 'bar'::text, 'autre'::text])))` ; `establishments_signature_auto_ck` `CHECK (((planning_signature_auto IS NULL) OR (planning_signature_auto = ANY (ARRAY['semaine'::text, 'mois'::text]))))`.
 
 Déclencheurs : `establishments_normalize_contacts`.
 
@@ -2350,7 +2350,7 @@ Relevés, nettoyage, étiquettes, sondes, contrôles, maintenance.
 | [haccp_sealed_exports](#t-haccp_sealed_exports) | Registres HACCP scellés (v0.172) : empreinte SHA-256 du PDF exporté et jeton public de vérification (QR imprimé dans le PDF). | 11 | RLS par organisation |
 | [haccp_thermometers](#t-haccp_thermometers) | Thermomètres de l'établissement (v0.399) : vérifiés chaque mois dans l'eau glacée (0 °C). | 9 | RLS par organisation |
 | [incidents](#t-incidents) | Registre des incidents (hors panne d'équipement, suivie en Maintenance) : client, accident, casse, vol, sécurité, hygiène… | 18 | RLS par organisation |
-| [inspection_shares](#t-inspection_shares) | Lien temporaire en lecture seule pour un contrôleur (mode S.O.S., v0.95, ADR-105). | 16 | RLS par organisation |
+| [inspection_shares](#t-inspection_shares) | Lien temporaire en lecture seule pour un contrôleur (mode S.O.S., v0.95, ADR-105). | 17 | RLS par organisation |
 | [kitchen_labels](#t-kitchen_labels) | Étiquette cuisine imprimée : préparation maison (DLC + liste INCO), produit entamé (DLC secondaire) ou plat témoin. | 29 | RLS par organisation |
 | [lab_contracts](#t-lab_contracts) | Prélèvements laboratoire (v0.252) : contrat du laboratoire, passages (date, prélèvements, résultat) et documents (contrat, rapport ou dossier du passage), sur le modèle des nuisibles. | 14 | RLS par organisation |
 | [lab_documents](#t-lab_documents) | — | 14 | RLS par organisation |
@@ -3115,12 +3115,13 @@ Lien temporaire en lecture seule pour un contrôleur (mode S.O.S., v0.95, ADR-10
 | `scope` | text | non | `'conformite'::text` |  |
 | `period_from` | date | oui |  |  |
 | `period_to` | date | oui |  |  |
+| `pieces` | jsonb | non | `'[]'::jsonb` |  |
 
 Clés étrangères : `created_by` → users(id), suppression mise à vide ; `establishment_id` → establishments(id), suppression en cascade ; `organization_id` → organizations(id), suppression en cascade.
 
 Index : `inspection_shares_created_by_fkx` `btree (created_by)` ; `inspection_shares_est_idx` `btree (organization_id, establishment_id)` ; `inspection_shares_establishment_id_fk_idx` `btree (establishment_id)` ; `inspection_shares_pkey` (clé primaire) `btree (id)` ; `inspection_shares_token_uq` (unique) `btree (token_hash)`.
 
-Contrôles : `inspection_shares_scope_ck` `CHECK (((scope = ANY (ARRAY['conformite'::text, 'haccp'::text, 'rh'::text])) AND ((scope = 'conformite'::text) OR ((period_from IS NOT NULL) AND (period_to IS NOT NULL) AND (period_from <= period_to)))))`.
+Contrôles : `inspection_shares_scope_ck` `CHECK (((scope = ANY (ARRAY['conformite'::text, 'haccp'::text, 'rh'::text, 'administratif'::text])) AND ((scope = 'conformite'::text) OR ((period_from IS NOT NULL) AND (period_to IS NOT NULL) AND (period_from <= period_to)))))`.
 
 <a id="t-kitchen_labels"></a>
 
@@ -8698,7 +8699,7 @@ Documents de l'établissement et leurs échéances (lot 8, étape 2) : assurance
 
 Clés étrangères : `created_by` → users(id), suppression aucune action ; `duplicate_of_id` → business_documents(id), suppression mise à vide ; `establishment_id` → establishments(id), suppression refusée ; `organization_id` → organizations(id), suppression en cascade ; `replaced_by_id` → business_documents(id), suppression mise à vide.
 
-Index : `business_documents_checklist_uq` (unique) `btree (organization_id, establishment_id, checklist_code) WHERE ((checklist_code IS NOT NULL) AND (archived_at IS NULL))` ; `business_documents_created_by_fkx` `btree (created_by)` ; `business_documents_duplicate_of_id_fk_idx` `btree (duplicate_of_id)` ; `business_documents_establishment_id_fk_idx` `btree (establishment_id)` ; `business_documents_org_idx` `btree (organization_id, establishment_id, expires_on)` ; `business_documents_pkey` (clé primaire) `btree (id)` ; `business_documents_replaced_by_id_fk_idx` `btree (replaced_by_id)` ; `business_documents_sha_idx` `btree (organization_id, sha256)`.
+Index : `business_documents_checklist_uq` (unique) `btree (organization_id, establishment_id, checklist_code) WHERE ((checklist_code IS NOT NULL) AND (checklist_code !~~ 'serie_%'::text) AND (archived_at IS NULL))` ; `business_documents_created_by_fkx` `btree (created_by)` ; `business_documents_duplicate_of_id_fk_idx` `btree (duplicate_of_id)` ; `business_documents_establishment_id_fk_idx` `btree (establishment_id)` ; `business_documents_org_idx` `btree (organization_id, establishment_id, expires_on)` ; `business_documents_pkey` (clé primaire) `btree (id)` ; `business_documents_replaced_by_id_fk_idx` `btree (replaced_by_id)` ; `business_documents_sha_idx` `btree (organization_id, sha256)`.
 
 Contrôles : `business_documents_notice_ck` `CHECK (((notice_on IS NULL) OR (expires_on IS NULL) OR (notice_on <= expires_on)))` ; `business_documents_reminder_ck` `CHECK (((reminder_days >= 0) AND (reminder_days <= 365)))` ; `business_documents_sensitivity_ck` `CHECK ((sensitivity = ANY (ARRAY['normal'::text, 'confidentiel'::text, 'restreint'::text])))` ; `business_documents_size_ck` `CHECK (((size IS NULL) OR (size <= 5242880)))`.
 

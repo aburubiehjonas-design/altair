@@ -38,9 +38,12 @@ export function CategoryBar({ categories }: { categories: readonly NavCategory[]
   }, [open]);
   if (categories.length < 2) return null;
   const current = categories.find((c) => c.code === active) ?? null;
+  // Huit catégories (Administratif, v0.797) : sans pictogramme et plus serrées entre 1 280 et 1 500 px, pour que Réglages reste visible.
+  const dense = categories.length >= 7;
+  const iconBox = dense ? "hidden h-5 w-5 place-items-center min-[1500px]:grid" : "grid h-5 w-5 place-items-center";
   const pill = (on: boolean) =>
     // Audit design D-05 (v0.753) : l'onglet ouvert porte le marine de la marque (texte et trait de 2 px dessous).
-    `relative flex h-9 shrink-0 items-center gap-1.5 rounded-lg px-3 text-sm ${on ? "bg-surface font-semibold text-accent ring-1 ring-border after:absolute after:inset-x-3 after:-bottom-px after:h-0.5 after:rounded-full after:bg-accent" : "font-medium text-muted hover:bg-surface/70 hover:text-fg"}`;
+    `relative flex h-9 shrink-0 items-center gap-1.5 rounded-lg ${dense ? "px-2.5" : "px-3"} text-sm ${on ? "bg-surface font-semibold text-accent ring-1 ring-border after:absolute after:inset-x-3 after:-bottom-px after:h-0.5 after:rounded-full after:bg-accent" : "font-medium text-muted hover:bg-surface/70 hover:text-fg"}`;
   return (
     <>
       <nav
@@ -54,7 +57,7 @@ export function CategoryBar({ categories }: { categories: readonly NavCategory[]
           data-category="accueil"
           className={pill(home)}
         >
-          <span className={`grid h-5 w-5 place-items-center ${home ? "text-fg" : "text-muted"}`}>
+          <span className={`${iconBox} ${home ? "text-fg" : "text-muted"}`}>
             <LayoutDashboard className="h-3.5 w-3.5" aria-hidden />
           </span>
           Accueil
@@ -71,7 +74,7 @@ export function CategoryBar({ categories }: { categories: readonly NavCategory[]
               data-category={c.code}
               className={pill(on)}
             >
-              <span className="grid h-5 w-5 place-items-center text-[var(--tone)]">
+              <span className={`${iconBox} text-[var(--tone)]`}>
                 <NavIcon name={c.icon} className="h-3.5 w-3.5" />
               </span>
               {c.label}

@@ -19,6 +19,7 @@ export const CATEGORY_TONES = [
   "achats",
   "clients",
   "marketing",
+  "administratif",
   "reglages",
 ] as const;
 export type CategoryTone = (typeof CATEGORY_TONES)[number];
@@ -102,6 +103,7 @@ export const CATEGORIES: readonly CategoryDef[] = [
       "referencement",
     ],
   },
+  { code: "administratif", label: "Administratif", icon: "BriefcaseBusiness", modules: ["administratif"] },
   {
     code: "reglages",
     label: "Réglages",
@@ -215,6 +217,10 @@ export function categoriesFor(
           entries.push(...reglagesEntries(opts.reglages ?? { members: false, journal: false }));
           continue;
         }
+        if (slug === "administratif") {
+          entries.push(...administratifEntries());
+          continue;
+        }
         entries.push({
           href: m.href,
           label: m.label,
@@ -231,6 +237,16 @@ export function categoriesFor(
       out.push({ code: c.code, label: c.label, icon: c.icon, href: grouped[0]!.href, entries: grouped });
   }
   return out;
+}
+
+/** Menu Administratif (v0.797, maquette validée le 22/12/2026). Les pages suivantes (annuaire, fiches de poste…) s'y ajouteront. */
+export function administratifEntries(): NavEntry[] {
+  return [
+    { href: "/administratif", label: "Vue d'ensemble", icon: "LayoutDashboard", also: [], exact: true },
+    { href: "/administratif/controles", label: "Contrôles", icon: "ShieldCheck", also: [] },
+    { href: "/administratif/documents", label: "Documents", icon: "FolderOpen", also: [] },
+    { href: "/administratif/affichage", label: "Affichage obligatoire", icon: "ClipboardCheck", also: [] },
+  ];
 }
 
 /** Droits qui ouvrent les entrées du menu Réglages (audit Réglages RG-09, lot 2). */

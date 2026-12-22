@@ -425,7 +425,13 @@ export async function markPostingsPosted(
 export async function postingsPdf(
   ctx: AccessContext,
   establishmentId: string,
-  opts: { code?: string | null; paper: Paper; today: string; audience?: "salaries" | "clients" | null },
+  opts: {
+    code?: string | null;
+    paper: Paper;
+    today: string;
+    audience?: "salaries" | "clients" | null;
+    skip?: (code: string) => boolean;
+  },
   dbx: DB = defaultDb,
   scope: PostingScope = {},
 ) {
@@ -433,7 +439,7 @@ export async function postingsPdf(
   // « Tout imprimer » laisse de côté les affiches non concernées (CSE sous 11 salariés…) ; une affiche demandée seule s'imprime toujours.
   const chosen = l.postings.filter(
     (p) =>
-      (opts.code ? p.model.code === opts.code : p.applies) &&
+      (opts.code ? p.model.code === opts.code : p.applies && !opts.skip?.(p.model.code)) &&
       (opts.audience ? p.model.audience === opts.audience : true),
   );
   if (opts.code && !chosen.length) throw new ComplianceError("Affiche inconnue du catalogue.");

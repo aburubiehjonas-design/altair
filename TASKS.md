@@ -2,6 +2,8 @@
 
 ## V2 · Préparation du restaurant pilote
 
+- [x] Module Administratif, lot 1 (v0.797, migration 0296, maquette validée par Jonas le 22/12) : documents, 13 dossiers de contrôle, affichage obligatoire déplacé de RH, pièces HACCP et RH lues en direct.
+- [ ] Module Administratif, suite : annuaire, fiches de poste, étapes de vente avec QCM, Objectif/Analyse, envois automatiques ; clôtures Z et factures reprises toutes seules (K-781).
 - [x] Appareils connectés du compte administrateur ALTAIR (v0.796, migration 0295) : liste, déconnexion d’un appareil ou de tous les autres.
 - [x] Panier Achats (v0.793) : produit ajouté pendant le chargement du panier partagé gardé (e2e 05 `[data-cart-banner]`).
 - [x] DPAE par le compte concentrateur d'ALTAIR (v0.792) : autorisation par établissement, sans mot de passe client, bouton « Tester la connexion ».
