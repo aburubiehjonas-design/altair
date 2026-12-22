@@ -10,14 +10,13 @@ Fichier généré par `pnpm db:dictionnaire` (scripts/dictionnaire-donnees.ts) d
 | Domaine | Tables | Schéma des relations |
 |---|---|---|
 | [Comptes et sécurité](#securite) | 19 | [erd/securite.mmd](erd/securite.mmd) |
-| [Structure](#structure) | 20 | [erd/structure.mmd](erd/structure.mmd) |
+| [Structure](#structure) | 21 | [erd/structure.mmd](erd/structure.mmd) |
 | [RH et planning](#rh) | 44 | [erd/rh.mmd](erd/rh.mmd) |
 | [HACCP et hygiène](#haccp) | 55 | [erd/haccp.mmd](erd/haccp.mmd) |
 | [Achats et stocks](#achats) | 61 | [erd/achats.mmd](erd/achats.mmd) |
 | [Finance et ventes](#finance) | 34 | [erd/finance.mmd](erd/finance.mmd) |
 | [Clients et marketing](#clients) | 49 | [erd/clients.mmd](erd/clients.mmd) |
 | [Outils et automatisations](#outils) | 23 | [erd/outils.mmd](erd/outils.mmd) |
-| [Autres](#autres) | 1 | [erd/autres.mmd](erd/autres.mmd) |
 
 <a id="securite"></a>
 
@@ -517,6 +516,7 @@ Organisations, sociétés, établissements, membres, réglages.
 | Table | Rôle | Colonnes | Isolation |
 |---|---|---|---|
 | [billing_accounts](#t-billing_accounts) | Offre et abonnement d'un compte (offre payante, 21/12/2026) : une ligne par organisation. | 23 | RLS par organisation |
+| [billing_trials](#t-billing_trials) | Périodes gratuites déjà données, par empreinte (SIREN, adresse e-mail, nom et code postal du restaurant) : une seule période gratuite par entreprise, même après la suppression du compte. | 4 | commune |
 | [client_measures](#t-client_measures) | Mesures des vrais utilisateurs (audit performance PERF-15, v0.643) : Core Web Vitals (LCP, INP, CLS, FCP, TTFB) et erreurs du navigateur ou des applis, envoyées par les écrans eux-mêmes (aucun service extérieur). | 8 | commune |
 | [companies](#t-companies) | — | 11 | RLS par organisation |
 | [company_holdings](#t-company_holdings) | Participations entre sociétés (ex. | 7 | RLS par organisation |
@@ -574,6 +574,21 @@ Clés étrangères : `organization_id` → organizations(id), suppression en cas
 Index : `billing_accounts_pkey` (clé primaire) `btree (organization_id)` ; `billing_accounts_stripe_customer_id_unique` (unique) `btree (stripe_customer_id)` ; `billing_accounts_stripe_subscription_id_unique` (unique) `btree (stripe_subscription_id)`.
 
 Contrôles : `billing_accounts_offer_ck` `CHECK ((offer = ANY (ARRAY['lancement'::text, 'essai'::text])))`.
+
+<a id="t-billing_trials"></a>
+
+### billing_trials
+
+Périodes gratuites déjà données, par empreinte (SIREN, adresse e-mail, nom et code postal du restaurant) : une seule période gratuite par entreprise, même après la suppression du compte.
+
+| Colonne | Type | Vide permis | Défaut | Classe |
+|---|---|---|---|---|
+| `key_hash` | text | non |  | secret |
+| `account_ref` | uuid | non |  |  |
+| `free_until` | timestamptz | non |  |  |
+| `created_at` | timestamptz | non | `now()` |  |
+
+Index : `billing_trials_pkey` (clé primaire) `btree (key_hash)`.
 
 <a id="t-client_measures"></a>
 
@@ -8996,26 +9011,3 @@ Clés étrangères : `account_id` → mail_accounts(id), suppression en cascade 
 Index : `mail_messages_ext_uq` (unique) `btree (account_id, external_id)` ; `mail_messages_org_idx` `btree (organization_id, received_at)` ; `mail_messages_pkey` (clé primaire) `btree (id)`.
 
 Contrôles : `mail_messages_category_ck` `CHECK ((category = ANY (ARRAY['facture'::text, 'devis'::text, 'attestation'::text, 'reservation'::text, 'commande'::text, 'autre'::text])))`.
-
-<a id="autres"></a>
-
-## Autres
-
-| Table | Rôle | Colonnes | Isolation |
-|---|---|---|---|
-| [billing_trials](#t-billing_trials) | Périodes gratuites déjà données, par empreinte (SIREN, adresse e-mail, nom et code postal du restaurant) : une seule période gratuite par entreprise, même après la suppression du compte. | 4 | commune |
-
-<a id="t-billing_trials"></a>
-
-### billing_trials
-
-Périodes gratuites déjà données, par empreinte (SIREN, adresse e-mail, nom et code postal du restaurant) : une seule période gratuite par entreprise, même après la suppression du compte.
-
-| Colonne | Type | Vide permis | Défaut | Classe |
-|---|---|---|---|---|
-| `key_hash` | text | non |  | secret |
-| `account_ref` | uuid | non |  |  |
-| `free_until` | timestamptz | non |  |  |
-| `created_at` | timestamptz | non | `now()` |  |
-
-Index : `billing_trials_pkey` (clé primaire) `btree (key_hash)`.
