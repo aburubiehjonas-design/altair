@@ -26,6 +26,7 @@ const CREDS = {
 };
 const sent: { url: string; body: string }[] = [];
 let arReady = false;
+let ccoReady = false;
 // Concentrateur : port 8443 partout sauf l'authentification.
 const port = (u: string) => u.replace(".urssaf.fr", ".urssaf.fr:8443");
 const DEPOT = port(DPAE_API.depositUrl);
@@ -39,7 +40,7 @@ const fakeUrssaf = (async (url: string, init?: RequestInit) => {
   if (url === DEPOT) return new Response("<aee><idflux>FLUX1</idflux></aee>", { status: 200 });
   if (url === `${port(DPAE_API.consultationUrl)}/lister-retours-flux/1.0/FLUX1`)
     return new Response(
-      `<retours><flux><id>FLUX1</id><retour><nature>10</nature><statut>OK</statut><id>1</id></retour>${arReady ? `<retour><nature>41</nature><statut>OK</statut><id>2</id><url>${AR_URL}</url></retour>` : ""}</flux></retours>`,
+      `<retours><flux><id>FLUX1</id><retour><nature>10</nature><statut>OK</statut><id>1</id></retour>${ccoReady ? "<retour><nature>11</nature><statut>OK</statut><id>3</id></retour>" : ""}${arReady ? `<retour><nature>41</nature><statut>OK</statut><id>2</id><url>${AR_URL}</url></retour>` : ""}</flux></retours>`,
     );
   if (url === AR_URL)
     return new Response(
@@ -165,18 +166,20 @@ describe("« Envoyer la DPAE » par l'API URSSAF (simulée)", () => {
 
   it("essai (DPAE_URSSAF_TEST=oui) : indicateur 1, jamais enregistrée", async () => {
     process.env.DPAE_URSSAF_TEST = "oui";
-    arReady = true;
+    // Un essai ne reçoit que le certificat de conformité (11), jamais l'accusé 41.
+    ccoReady = true;
     const r = await sendDpae(A.ctx, contractId, { hireTime: "09:30" }, db, fakeUrssaf);
     expect(r).toMatchObject({ accepted: true, test: true });
     expect(sent.find((s) => s.url === DEPOT)!.body).toContain(
       "<FR_DUE_Upload.Test.Indicator>1</FR_DUE_Upload.Test.Indicator>",
     );
+    expect((await dpaeOverview(A.ctx, contractId)).lastSend).toMatchObject({ test: true, result: "enregistree" });
     const [c] = await db.select().from(schema.employeeContracts).where(eq(schema.employeeContracts.id, contractId));
     expect(c!.dpaeStatus).toBeNull();
     expect((await listEmployeeFiles(A.ctx, emp)).filter((f) => f.category === "dpae")).toHaveLength(0);
     // RHP-21 (v0.597) : l'essai est le défaut ; l'envoi réel demande DPAE_URSSAF_TEST=non (posé par deploy.sh).
     process.env.DPAE_URSSAF_TEST = "non";
-    arReady = false;
+    ccoReady = false;
     sent.length = 0;
   });
 

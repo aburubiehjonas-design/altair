@@ -180,13 +180,13 @@ async function lastSendOf(dbx: DB, organizationId: string, contractId: string): 
   const ar = rows.find(
     (r) => r.action === "dpae.ar" && r.at >= send.at && (r.after as { fluxId?: string })?.fluxId === sa.fluxId,
   );
-  const aa = (ar?.after ?? null) as { registered?: boolean; detail?: string | null } | null;
+  const aa = (ar?.after ?? null) as { registered?: boolean; conforme?: boolean; detail?: string | null } | null;
   return {
     at: send.at,
     fluxId: sa.fluxId ?? null,
     accepted: !!sa.accepted,
     test: !!sa.test,
-    result: !sa.accepted ? "rejetee" : aa ? (aa.registered ? "enregistree" : "rejetee") : "en_attente",
+    result: !sa.accepted ? "rejetee" : aa ? (aa.registered || aa.conforme ? "enregistree" : "rejetee") : "en_attente",
     detail: aa?.detail ?? null,
     via: sa.via === "concentrateur" ? "concentrateur" : "societe",
   };
@@ -510,7 +510,9 @@ export async function collectDpaeReceipt(
   }
   const ban = returns.find((r) => r.nature === "11" && r.statut === "KO");
   const ar = returns.find((r) => r.nature === "41" && r.url);
-  if (!ar && !ban) return null;
+  // Un essai ne reçoit jamais l'accusé 41 (guide API DPAE) : le certificat de conformité (11) en est le résultat.
+  const conforme = last.test && !ban && returns.some((r) => r.nature === "11" && r.statut === "OK");
+  if (!ar && !ban && !conforme) return null;
   let parsed = {
     registered: false,
     reference: null as string | null,
@@ -528,12 +530,14 @@ export async function collectDpaeReceipt(
     parsed = parseDpaeAr(text);
   }
   const code = parsed.error2 && !/^0+$/.test(parsed.error2) ? parsed.error2.replace(/^0+(?=\d)/, "") : null;
-  const detail = !ar
-    ? "Bilan d'anomalies de l'URSSAF : déclaration non conforme."
-    : code
-      ? `Code ${code} : ${DPAE_ERROR_LABEL[code] ?? "voir l'accusé"}.`
-      : null;
-  const registered = !!ar && parsed.registered;
+  const detail = conforme
+    ? null
+    : !ar
+      ? "Bilan d'anomalies de l'URSSAF : déclaration non conforme."
+      : code
+        ? `Code ${code} : ${DPAE_ERROR_LABEL[code] ?? "voir l'accusé"}.`
+        : null;
+  const registered = conforme || (!!ar && parsed.registered);
   if (ar) {
     const { employer } = await loadEmployer(ctx, e.establishmentId, dbx);
     const lines = text
@@ -586,6 +590,7 @@ export async function collectDpaeReceipt(
     after: {
       fluxId: last.fluxId,
       registered: registered && !last.test,
+      conforme: registered && last.test,
       test: last.test,
       reference: parsed.reference,
       error1: parsed.error1,

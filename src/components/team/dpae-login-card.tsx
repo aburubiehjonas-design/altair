@@ -76,6 +76,10 @@ function Mandate({
         <strong className="text-fg">aucun mot de passe à donner</strong>. Vous restez le déclarant, et rien ne part sans
         votre clic sur « Envoyer la DPAE » dans la fiche d&apos;un salarié.
       </p>
+      <p className="text-meta text-muted">
+        L&apos;établissement doit être inscrit sur <strong className="text-fg">urssaf.fr</strong> : indiquez exactement
+        le nom et le prénom de la personne inscrite (urssaf.fr, « Mon profil »).
+      </p>
       <p className="text-sm" data-dpae-mandat-status>
         {login.configured ? (
           <span className="font-semibold text-muted">
@@ -108,13 +112,13 @@ function Mandate({
         <div className="grid gap-3 sm:grid-cols-2">
           <div>
             <Label htmlFor={id("nom")} required>
-              Nom du déclarant
+              Nom de l&apos;inscrit urssaf.fr
             </Label>
             <Input id={id("nom")} name="nom" defaultValue={mandate.nom ?? defaultNom ?? ""} required />
           </div>
           <div>
             <Label htmlFor={id("prenom")} required>
-              Prénom du déclarant
+              Prénom de l&apos;inscrit urssaf.fr
             </Label>
             <Input id={id("prenom")} name="prenom" defaultValue={mandate.prenom ?? defaultPrenom ?? ""} required />
           </div>

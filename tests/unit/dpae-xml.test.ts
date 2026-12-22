@@ -55,7 +55,11 @@ const base: DpaeXmlInput = {
 };
 const today = "2026-12-10";
 
-const SOC = { authorization: "DSNLogin jeton=JETON", concentrateur: false };
+const SOC = {
+  authorization: "DSNLogin jeton=JETON",
+  depositAuthorization: "DSNLogin jeton=JETON",
+  concentrateur: false,
+};
 
 describe("Fichier DPAE officiel (XML format 120)", () => {
   it("fiche complète : aucun contrôle en échec", () => {
@@ -215,6 +219,7 @@ describe("Connecteur API DPAE", () => {
     };
     expect(await authenticate(dpaeCredentials(env)!, ok)).toEqual({
       authorization: "DSNLogin jeton=JETON123=",
+      depositAuthorization: "DSNLogin jeton=JETON123=",
       concentrateur: false,
     });
     expect(calls[0]![0]).toBe(DPAE_API.authUrl);
@@ -256,8 +261,12 @@ describe("Connecteur API DPAE", () => {
     );
     expect(String(calls[0]!.init!.body)).toContain("<siret>12345678900007</siret>");
     expect(String(calls[0]!.init!.body)).toContain("<service>98</service>");
-    const id = Buffer.from("99999999900001;Resto;Zoé", "utf8").toString("base64");
-    expect(s).toEqual({ authorization: `DSNLogin concentrateur=JETON,declarant=${id}`, concentrateur: true });
+    const id = Buffer.from("99999999900001;Resto;Zoe", "utf8").toString("base64");
+    expect(s).toEqual({
+      authorization: "DSNLogin concentrateur=JETON",
+      depositAuthorization: `DSNLogin concentrateur=JETON,declarant=${id}`,
+      concentrateur: true,
+    });
     await deposit(s, new Uint8Array([60, 97]), f);
     await listReturns(s, "F1", f);
     await downloadReturn(s, `${DPAE_API.downloadUrl}/telecharger-retour/1.0/F1/2`, f);
@@ -269,6 +278,8 @@ describe("Connecteur API DPAE", () => {
       "https://telechargement.dpae-edi.urssaf.fr:8443/telecharger-retour/1.0/F1/2",
     ]);
     const h = calls[1]!.init!.headers as Record<string, string>;
+    expect(h.Authorization).toContain(",declarant=");
+    expect((calls[2]!.init!.headers as Record<string, string>).Authorization).toBe("DSNLogin concentrateur=JETON");
     expect(h["Content-Encoding"]).toBe("gzip");
     expect(gunzipSync(calls[1]!.init!.body as Uint8Array).toString()).toBe("<a");
   });

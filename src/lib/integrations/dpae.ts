@@ -18,9 +18,11 @@
  *  - ALTAIR comme CONCENTRATEUR (abonné créé par l'URSSAF le 22/12/2026, service 98) pour les restaurants qui l'ont autorisé :
  *    le SIRET du concentrateur sert à obtenir le jeton, puis chaque appel porte « DSNLogin concentrateur={jeton},
  *    declarant={base 64 de siret;nom;prenom} », sur le port 8443 pour le dépôt, la consultation et le téléchargement
- *    (réponse de l'assistance DPAE API du 21/12/2026 pour le port ; forme de l'en-tête lue le 22/12/2026 dans un échange de
- *    développeurs, https://openclassrooms.com/forum/sujet/api-dpae-urssaf-1, à confirmer au premier essai : K-413).
- * Le corps du dépôt part compressé (gzip réel, « Content-Encoding: gzip »), règle des API sœurs de net-entreprises.
+ *    (réponse de l'assistance DPAE API du 21/12/2026 pour le port ; guide API DPAE relu le 22/12/2026 pour le port,
+ *    guide API DSN v6.10 du 18/12/2026, § 2.4, pour l'en-tête). La recherche par flux et le téléchargement ne portent que le jeton.
+ *    Le déclarant doit être inscrit aux services en ligne de l'URSSAF, à ce SIRET et à ce nom ; nom et prénom sans accents.
+ * Le corps du dépôt part compressé (« Content-Encoding: gzip », guide API DPAE § 2.1).
+ * Un dépôt d'essai ne reçoit que les retours 10 et 11 (certificat de conformité ou bilan d'anomalies), jamais le 41.
  *
  * Identifiants du concentrateur : uniquement dans l'environnement du serveur (DPAE_URSSAF_SIRET, DPAE_URSSAF_NOM,
  * DPAE_URSSAF_PRENOM, DPAE_URSSAF_MOTDEPASSE), jamais dans le dépôt ni dans la base, jamais demandés en conversation.
@@ -62,9 +64,10 @@ export interface DpaeDeclarant {
   prenom: string;
 }
 
-/** Session ouverte : l'en-tête d'autorisation complet, et si les appels suivants passent par le port concentrateur. */
+/** Session ouverte : les en-têtes d'autorisation (dépôt au nom d'un déclarant, puis lecture des retours), et si les appels suivants passent par le port concentrateur. */
 export interface DpaeSession {
   authorization: string;
+  depositAuthorization: string;
   concentrateur: boolean;
 }
 
@@ -116,7 +119,7 @@ export class DpaeApiError extends Error {
 }
 
 type Fetch = (url: string, init?: RequestInit) => Promise<Response>;
-const UA = "Client-DPAE (ALTAIR)";
+const UA = "Client-DPAE (ALTAIR/1.0; ALTAIR)";
 
 const xmlEsc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 
@@ -124,6 +127,8 @@ const xmlEsc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").rep
 export function authBody(c: DpaeCredentials): string {
   return `<identifiants><siret>${xmlEsc(c.siret)}</siret><nom>${xmlEsc(c.nom)}</nom><prenom>${xmlEsc(c.prenom)}</prenom><motdepasse>${xmlEsc(c.motdepasse)}</motdepasse><service>${c.declarant ? DPAE_API.concentrateurService : DPAE_API.service}</service></identifiants>`;
 }
+
+const noAccents = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "");
 
 /** Ouvre une session : le jeton est le corps de la réponse, en base 64. Ne déclare rien. */
 export async function authenticate(c: DpaeCredentials, fetchFn: Fetch = fetch): Promise<DpaeSession> {
@@ -140,10 +145,14 @@ export async function authenticate(c: DpaeCredentials, fetchFn: Fetch = fetch): 
   if (!r.ok) throw new DpaeApiError(`Authentification URSSAF impossible (code ${r.status}).`, r.status);
   const token = (await r.text()).trim();
   if (!token) throw new DpaeApiError("Réponse d'authentification vide.");
-  if (!c.declarant) return { authorization: `DSNLogin jeton=${token}`, concentrateur: false };
+  if (!c.declarant) {
+    const authorization = `DSNLogin jeton=${token}`;
+    return { authorization, depositAuthorization: authorization, concentrateur: false };
+  }
   const d = c.declarant;
-  const id = Buffer.from(`${d.siret};${d.nom};${d.prenom}`, "utf8").toString("base64");
-  return { authorization: `DSNLogin concentrateur=${token},declarant=${id}`, concentrateur: true };
+  const id = Buffer.from(`${d.siret};${noAccents(d.nom)};${noAccents(d.prenom)}`, "utf8").toString("base64");
+  const authorization = `DSNLogin concentrateur=${token}`;
+  return { authorization, depositAuthorization: `${authorization},declarant=${id}`, concentrateur: true };
 }
 
 /** Même adresse, sur le port 8443 pour une session de concentrateur. */
@@ -178,7 +187,7 @@ export async function deposit(
   const r = await fetchFn(dpaeUrl(DPAE_API.depositUrl, session), {
     method: "POST",
     headers: {
-      Authorization: session.authorization,
+      Authorization: session.depositAuthorization,
       "Content-Type": "text/plain",
       "Content-Encoding": "gzip",
       "User-Agent": UA,
