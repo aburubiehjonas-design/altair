@@ -22,7 +22,7 @@ import {
   setSessionCookie,
   takePushDeviceCookie,
 } from "@/lib/auth/session";
-import { noteLoginDevice } from "@/lib/services/account/login-devices";
+import { linkSessionDevice, noteLoginDevice } from "@/lib/services/account/login-devices";
 import { alertAccountTargeted, alertPlatformBurst } from "@/lib/services/account/security-alerts";
 import { deliverAfterResponse } from "@/lib/web/mail-after";
 import { loginUrlFor, logoutDestination, safeReturnPath } from "@/lib/auth/return-path";
@@ -30,10 +30,11 @@ import { storeAppFromUserAgent } from "@/lib/pwa/store-apps";
 import { moduleAppForPath } from "@/lib/pwa/module-apps";
 
 /** Connexion réussie : appareil reconnu ou appris, alerte si l'appareil est nouveau (jamais bloquant pour la connexion). */
-async function checkDevice(userId: string) {
+async function checkDevice(userId: string, sessionToken: string) {
   try {
     const d = await noteLoginDevice(userId, await readDeviceToken(), await requestMeta());
     await setDeviceCookie(d.token);
+    await linkSessionDevice(sessionToken, d.deviceId);
     if (d.mailOrganizationId) deliverAfterResponse(d.mailOrganizationId);
   } catch (e) {
     console.error("[auth] contrôle de l'appareil", e);
@@ -113,7 +114,7 @@ export async function loginAction(_prev: LoginState, form: FormData): Promise<Lo
     redirect("/login/verification");
   }
   await setSessionCookie(result.token, result.expiresAt);
-  await checkDevice(result.userId);
+  await checkDevice(result.userId, result.token);
   // Retour à la page demandée (icône d'un module sur l'écran d'accueil), sinon l'accueil ; dans une application des stores,
   // la page de départ de son module (jamais « / », qui n'appartient à aucune application).
   const storeApp = storeAppFromUserAgent((await headers()).get("user-agent"));
@@ -145,7 +146,7 @@ export async function verifyMfaAction(_prev: MfaState, form: FormData): Promise<
   }
   await clearMfaCookie();
   await setSessionCookie(r.token, r.expiresAt);
-  await checkDevice(r.userId);
+  await checkDevice(r.userId, r.token);
   redirect(
     r.usedRecoveryCode
       ? "/profil?secours=1"

@@ -1,6 +1,7 @@
 import { ActionForm } from "@/components/ui/action-form";
 import { Alert, Badge, Card, CardTitle, Input } from "@/components/ui/primitives";
-import { OFFER_LABEL, priceLabel } from "@/lib/billing/pricing";
+import { GROUP_DISCOUNT_PERCENT, OFFER_LABEL, priceLabel } from "@/lib/billing/pricing";
+import { pluriel } from "@/lib/format/pluriel";
 import type { BillingState } from "@/lib/billing/state";
 import type { clientBilling } from "@/lib/services/billing/billing-admin";
 import { clearBillingAlertAction, setFreeUntilAction, settleDisputesAction } from "../actions";
@@ -28,7 +29,15 @@ export function BillingCard({
   const a = b.account;
   const rows: [string, string][] = [
     ["Offre", `${OFFER_LABEL[a.offer]}, gratuite jusqu'au ${dateFr(a.freeUntil)}`],
-    ...(b.quote ? [["Montant", `${priceLabel(b.quote.ht)} HT par mois`] as [string, string]] : []),
+    ...(b.quote
+      ? [
+          [
+            "Montant",
+            `${priceLabel(b.quote.ht)} HT par mois, ${pluriel(a.establishments ?? 1, "facture")}${b.quote.group ? `, remise de ${GROUP_DISCOUNT_PERCENT} %` : ""}`,
+          ] as [string, string],
+        ]
+      : []),
+    ...(b.missing.length ? [["Sans abonnement", b.missing.join(", ")] as [string, string]] : []),
     ...(b.quote && a.currentPeriodEnd
       ? [
           [a.cancelAt ? "Fin prévue" : "Prochain paiement", dateFr(a.cancelAt ?? a.currentPeriodEnd)] as [
@@ -37,13 +46,16 @@ export function BillingCard({
           ],
         ]
       : []),
-    ...(a.checkedAt && a.stripeCustomerId ? [["Vérifié avec Stripe", dateFr(a.checkedAt)] as [string, string]] : []),
+    ...(a.checkedAt && b.payers.length ? [["Vérifié avec Stripe", dateFr(a.checkedAt)] as [string, string]] : []),
   ];
+  const look = !b.state
+    ? null
+    : b.state.kind === "impaye" && b.state.why === "etablissement"
+      ? ({ label: "Établissement à abonner", tone: "warning" } as const)
+      : STATE[b.state.kind];
   return (
     <Card data-fiche-abonnement>
-      <CardTitle action={b.state && <Badge tone={STATE[b.state.kind].tone}>{STATE[b.state.kind].label}</Badge>}>
-        Abonnement
-      </CardTitle>
+      <CardTitle action={look && <Badge tone={look.tone}>{look.label}</Badge>}>Abonnement</CardTitle>
       <dl className="mb-3 grid gap-2 text-sm">
         {rows.map(([k, v]) => (
           <div key={k}>
@@ -79,11 +91,11 @@ export function BillingCard({
             buttonClass={button}
           />
         )}
-        {b.stripeUrl && (
-          <a href={b.stripeUrl} target="_blank" rel="noopener noreferrer" className={button}>
-            Ouvrir dans Stripe
+        {b.payers.map((p) => (
+          <a key={p.id} href={p.stripeUrl} target="_blank" rel="noopener noreferrer" className={button}>
+            {b.payers.length > 1 ? `${p.name} dans Stripe` : "Ouvrir dans Stripe"}
           </a>
-        )}
+        ))}
         {!b.quote && (
           <AdminDialog
             id="periode-gratuite"

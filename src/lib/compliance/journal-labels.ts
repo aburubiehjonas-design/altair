@@ -95,6 +95,7 @@ export const JOURNAL_MODULES: { code: JournalModule; label: string; prefixes: re
       "register",
       "regulatory_obligation",
       "regulatory_profile",
+      "administratif",
       "compliance",
       "compliance_item",
       "maintenance_issue",
@@ -198,6 +199,7 @@ export const JOURNAL_MODULES: { code: JournalModule; label: string; prefixes: re
       "pdf_studio",
       "media",
       "whatsapp",
+      "xiaohongshu",
       "feedback",
       "marketing",
     ],
@@ -259,6 +261,19 @@ export function moduleLabel(code: JournalModule): string {
 
 /** Libellés exacts : actions fréquentes ou dont le sens ne se déduit pas des mots du code. */
 const EXACT: Record<string, string> = {
+  "xiaohongshu.link": "Xiaohongshu : compte relié",
+  "xiaohongshu.unlink": "Xiaohongshu : compte délié",
+  "xiaohongshu.settings": "Xiaohongshu : réglages modifiés",
+  "xiaohongshu.post_create": "Xiaohongshu : publication programmée",
+  "xiaohongshu.post_update": "Xiaohongshu : publication modifiée",
+  "xiaohongshu.post_approve": "Xiaohongshu : publication validée",
+  "xiaohongshu.post_cancel": "Xiaohongshu : publication annulée",
+  "xiaohongshu.post_auto": "Xiaohongshu : publication préparée par ALTAIR",
+  "xiaohongshu.post_published": "Xiaohongshu : publication notée comme publiée",
+  "xiaohongshu.post_scheduled_there": "Xiaohongshu : programmée sur le site officiel",
+  "xiaohongshu.post_snooze": "Xiaohongshu : rappel repoussé d'une heure",
+  "xiaohongshu.comments_seen": "Xiaohongshu : commentaires regardés",
+  "xiaohongshu.stats": "Xiaohongshu : chiffres recopiés",
   "contract_trame.upload": "Trame de contrat déposée",
   "contract_trame.delete": "Trame de contrat retirée",
   "transport.pass_add": "Navigo et transports : justificatif ajouté",
@@ -297,6 +312,7 @@ const EXACT: Record<string, string> = {
   "account.password_changed": "Mot de passe changé",
   "account.login_changed": "Identifiant de connexion changé",
   "account.sessions_revoked": "Déconnexion de tous les appareils",
+  "account.device_disconnected": "Appareil déconnecté",
   "account.device_forgotten": "Appareil oublié",
   "account.mfa_enabled": "Double authentification activée",
   "account.mfa_disabled": "Double authentification désactivée",
@@ -426,6 +442,10 @@ const EXACT: Record<string, string> = {
   "kitchen_label.shelf_life": "Étiquette cuisine : durée de conservation",
   "cooling.point": "Refroidissement : mesure",
   "posting.posted": "Affichage obligatoire : affiché",
+  "administratif.dossier": "Dossier de contrôle préparé",
+  "administratif.share_access": "Dossier ouvert par le contrôleur",
+  "administratif.share_create": "Accès donné à un contrôleur",
+  "administratif.share_revoke": "Accès du contrôleur coupé",
   "rh.inspection_dossier": "Dossier pour l'inspection du travail",
 };
 
@@ -584,6 +604,7 @@ const SUBJECT: Record<string, string> = {
   signature: "Signature",
   social: "Réseaux sociaux",
   social_post: "Publication",
+  xiaohongshu_post: "Publication Xiaohongshu",
   staff_meal: "Repas du personnel",
   stock: "Stock",
   stock_expiry_lot: "Lot à date limite",
@@ -609,6 +630,7 @@ const SUBJECT: Record<string, string> = {
   waiter_closing: "Clôture serveur",
   waitlist: "Liste d'attente",
   whatsapp: "WhatsApp",
+  xiaohongshu: "Xiaohongshu",
 };
 
 /** Ce qui a été fait, d'après le dernier mot du code d'action. */

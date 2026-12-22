@@ -451,7 +451,7 @@ jobs:
           BACKUP_R2_BUCKET: ${{ secrets.BACKUP_R2_BUCKET }}
           BACKUP_R2_ACCESS_KEY: ${{ secrets.BACKUP_R2_ACCESS_KEY }}
           BACKUP_R2_SECRET_KEY: ${{ secrets.BACKUP_R2_SECRET_KEY }}
-          # DPAE par l'API de l'URSSAF, facultative : identifiants de l'abonné urssaf.fr ; DPAE_URSSAF_MODE=reel pour les vraies DPAE
+          # DPAE par l'API de l'URSSAF, facultative : abonné CONCENTRATEUR d'ALTAIR (service 98) ; DPAE_URSSAF_MODE=reel pour les vraies DPAE
           # (sinon essai : l'URSSAF contrôle sans rien enregistrer).
           DPAE_URSSAF_SIRET: ${{ secrets.DPAE_URSSAF_SIRET }}
           DPAE_URSSAF_NOM: ${{ secrets.DPAE_URSSAF_NOM }}

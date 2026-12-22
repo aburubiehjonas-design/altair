@@ -7,7 +7,6 @@ import {
   LAUNCH_PLACES,
   OFFER_LABEL,
   OFFER_MONTHS,
-  groupEligible,
   packsIncluded,
   priceLabel,
   quote,
@@ -17,18 +16,18 @@ import {
 import { addMonths, isLive, type BillingState } from "@/lib/billing/state";
 import { paymentReady } from "@/lib/billing/stripe-client";
 import { billingAccount, type BillingAccount } from "@/lib/services/billing/offer";
-import { cancellationDate, establishmentCount, finishCheckout } from "@/lib/services/billing/subscription";
+import { finishCheckout, recentInvoices } from "@/lib/services/billing/subscription";
+import { linesOf, payersOf, placesOf, uncovered } from "@/lib/services/billing/subscription-sync";
+import { db } from "@/lib/db/pool";
 import { logged } from "@/lib/fallback";
 import { pluriel } from "@/lib/format/pluriel";
 import { ActionForm } from "@/components/ui/action-form";
-import { Alert, Badge, Card, CardTitle, PageHeader, buttonClass } from "@/components/ui/primitives";
-import { cancelAction, changeAction, checkoutAction, payInvoiceAction, portalAction, resumeAction } from "./actions";
-import { PlanForm } from "./plan-form";
+import { Alert, Card, CardTitle, PageHeader, buttonClass } from "@/components/ui/primitives";
+import { cancelAction, changeAction, checkoutAction, payInvoiceAction, resumeAction } from "./actions";
+import { MethodChoice, PlanForm } from "./plan-form";
+import { Hero, Invoices, Payers, Places, day } from "./sections";
 
 export const metadata: Metadata = { title: "Abonnement" };
-
-const day = (d: Date) =>
-  d.toLocaleDateString("fr-FR", { timeZone: "Europe/Paris", day: "numeric", month: "long", year: "numeric" });
 
 const OFFER_TEXT: Record<BillingOffer, string> = {
   lancement: `Vous faites partie des ${LAUNCH_PLACES} premiers membres : ${OFFER_MONTHS.lancement} mois offerts, tous modules compris.`,
@@ -52,6 +51,10 @@ const CUT: Record<Extract<BillingState, { kind: "coupe" }>["reason"], { title: s
     title: "Accès arrêté : une facture reste à régler.",
     how: "Réglez la facture pour rouvrir l'accès",
   },
+  etablissement: {
+    title: "Accès arrêté : un établissement n'a pas d'abonnement.",
+    how: "Ajoutez le paiement de sa société pour rouvrir l'accès",
+  },
   litige: {
     title: "Accès arrêté : un paiement a été contesté auprès de votre banque.",
     how: " pour le régler et rouvrir l'accès",
@@ -61,12 +64,11 @@ const CUT: Record<Extract<BillingState, { kind: "coupe" }>["reason"], { title: s
 /** Mois déjà payé d'un abonnement actif, pour annoncer le débit d'un ajout ; null pendant la période gratuite. */
 function paidMonth(a: BillingAccount, now: Date): PaidMonth | null {
   const packs = (a.paidPacks ?? []).filter(isPackCode);
-  if (!packs.length || !a.paidEstablishments || !a.currentPeriodEnd) return null;
+  if (!packs.length || !a.currentPeriodEnd) return null;
   const start = addMonths(a.currentPeriodEnd, -1);
   const seconds = (from: Date) => Math.round((a.currentPeriodEnd!.getTime() - from.getTime()) / 1000);
   return {
     packs,
-    establishments: a.paidEstablishments,
     leftSeconds: Math.min(seconds(now), seconds(start)),
     monthSeconds: seconds(start),
   };
@@ -90,11 +92,19 @@ export default async function SubscriptionPage({
     );
   // Retour de la page de paiement : état relu avant l'affichage, l'événement de Stripe peut arriver un peu après.
   const paid =
-    sp.paiement === "ok" && sp.session
-      ? await finishCheckout(s.ctx, sp.session).catch(logged("retour de paiement", false))
-      : null;
-  const [account, establishments] = await Promise.all([billingAccount(s.org.id), establishmentCount(s.org.id)]);
-  const state = await currentBilling();
+    sp.paiement === "ok" && !sp.session
+      ? true
+      : sp.paiement === "ok" && sp.session
+        ? await finishCheckout(s.ctx, sp.session).catch(logged("retour de paiement", false))
+        : null;
+  const org = s.org.id;
+  const [account, places, payers, lines, state] = await Promise.all([
+    billingAccount(org),
+    placesOf(db, org),
+    payersOf(db, org),
+    linesOf(db, org),
+    currentBilling(),
+  ]);
   if (!account || !state)
     return (
       <>
@@ -104,38 +114,77 @@ export default async function SubscriptionPage({
         </Alert>
       </>
     );
+  const now = new Date();
   const ready = paymentReady();
   const live = isLive(account.status);
-  const engaged = !!account.commitmentStartedAt;
+  const trial = account.status === "trialing";
   const packs = live ? (account.packs ?? []).filter(isPackCode) : normalizePacks(s.org.modulePacks);
-  const billed = account.establishments ?? establishments;
-  const q = live && packs.length && billed ? quote(packs, billed, engaged, account.unitCents) : null;
-  const owes = state.kind === "impaye" ? !state.dispute : state.kind === "coupe" && state.reason === "impaye";
-  const disputed = state.kind === "impaye" ? state.dispute : state.kind === "coupe" && state.reason === "litige";
+  const billed = account.establishments ?? places.length;
+  const q = live && packs.length && billed ? quote(packs, billed, undefined, account.unitCents) : null;
+  const why = state.kind === "impaye" ? state.why : state.kind === "coupe" ? state.reason : null;
+  const owes = why === "refus" || why === "impaye";
+  const disputed = why === "litige";
+  // Premier débit refusé ou à valider auprès de la banque : sa facture se règle à part.
+  const toValidate = lines.some((l) => l.status === "incomplete");
+  const missing = live ? uncovered(places, lines) : [];
+  const next = missing.find((p) => !payers.some((x) => x.companyId === p.companyId && x.method));
+  const known = places.every((p) => payers.some((x) => x.companyId === p.companyId && x.method));
   // Modules retirés de la formule mais déjà payés pour le mois en cours.
   const leaving = live
     ? (account.paidPacks ?? []).filter(isPackCode).filter((p) => !packsIncluded(packs).includes(p))
     : [];
+  const invoices =
+    ready && payers.length && account.status ? await recentInvoices(s.ctx).catch(logged("factures", null)) : null;
   const assistance = (
     <Link href="/assistance" className="underline">
       Écrivez à l&apos;assistance
     </Link>
   );
-  const cancelOn = live && !account.cancelAt ? cancellationDate(account) : null;
+  const start = addMonths(account.freeUntil, -OFFER_MONTHS[account.offer]).getTime();
+  const gone = Math.round(((now.getTime() - start) / (account.freeUntil.getTime() - start)) * 100);
+  const progress = Math.min(100, Math.max(2, gone));
+  const plan =
+    !account.cancelAt && !owes && !disputed && !toValidate ? (
+      <section aria-label="Modules et prix">
+        {places.length === 0 ? (
+          <Alert tone="info" title="Créez d'abord votre établissement dans Mes restaurants." />
+        ) : (
+          <PlanForm
+            key={packs.join()}
+            action={live ? changeAction : checkoutAction}
+            initialPacks={packs}
+            establishments={live ? billed : places.length}
+            firstPayment={account.freeUntil > now ? `le ${day(account.freeUntil)}` : "aujourd'hui"}
+            companies={live ? 1 : new Set(places.map((p) => p.companyId)).size}
+            savedMethod={known ? payers.map((p) => p.method!.label).join(", ") : null}
+            disabled={!ready}
+            live={live}
+            paidMonth={live ? paidMonth(account, now) : null}
+          />
+        )}
+        {!ready && (
+          <p className="mt-3 text-meta text-muted">
+            Le paiement en ligne n&apos;est pas encore ouvert. Rien ne vous est demandé et votre accès continue.
+          </p>
+        )}
+      </section>
+    ) : null;
   return (
-    <div className="w-full max-w-2xl space-y-6" data-abonnement={state.kind}>
+    <div className="w-full max-w-5xl space-y-6" data-abonnement={state.kind}>
       <PageHeader title="Abonnement" />
-      {paid === true && (
+      {paid === true && live && (
         <Alert tone="success" title="Merci, votre abonnement est enregistré.">
-          Vos factures arrivent par e-mail et restent disponibles ici.
+          {next
+            ? `Il reste ${next.company} à compléter, juste en dessous.`
+            : "Vos factures arrivent par e-mail et restent disponibles ici."}
         </Alert>
       )}
-      {paid === false && (
+      {paid === false && !toValidate && (
         <Alert tone="info" title="Paiement en cours de confirmation.">
-          Rechargez cette page dans une minute. Un prélèvement peut demander quelques jours.
+          Rechargez cette page dans une minute.
         </Alert>
       )}
-      {sp.formule === "ok" && live && <Alert tone="success" title="Votre nouvelle formule est enregistrée." />}
+      {sp.formule === "ok" && live && <Alert tone="success" title="Vos nouveaux modules sont enregistrés." />}
       {sp.paiement === "abandon" && !live && (
         <Alert tone="info" title="Aucun paiement enregistré.">
           Vous pouvez reprendre quand vous voulez.
@@ -151,154 +200,146 @@ export default async function SubscriptionPage({
           .
         </Alert>
       )}
-      {state.kind === "impaye" && (
+      {state.kind === "impaye" && state.why !== "etablissement" && (
         <Alert
           tone="warning"
-          title={
-            state.dispute ? "Un paiement a été contesté auprès de votre banque." : "Le dernier paiement a été refusé."
-          }
+          title={disputed ? "Un paiement a été contesté auprès de votre banque." : "Le dernier paiement a été refusé."}
         >
-          {state.dispute ? assistance : "Réglez la facture"} avant le {day(state.until)} pour garder l&apos;accès.
+          {disputed ? assistance : "Réglez la facture"} avant le {day(state.until)} pour garder l&apos;accès.
         </Alert>
       )}
-      {ready && owes && (
+      {ready && (owes || toValidate) && (
         <Card data-facture-due>
-          <CardTitle hint="Par carte bancaire, sur la page sécurisée de Stripe. L'accès rouvre dès le paiement reçu.">
-            Facture à régler
+          <CardTitle hint="Sur la page sécurisée de Stripe. Par carte, c'est réglé tout de suite ; par prélèvement, la banque répond en 6 jours ouvrés environ.">
+            {owes ? "Facture à régler" : "Votre banque n'a pas encore validé le paiement"}
           </CardTitle>
           <ActionForm action={payInvoiceAction} submit="Régler la facture" pending="Ouverture…" />
           <p className="mt-2 text-meta text-muted">
-            Pensez aussi à changer votre carte ou votre IBAN ci-dessous, pour les prochains mois.
+            Si votre carte ou votre IBAN a changé, mettez-le aussi à jour ci-dessous pour les prochains mois.
           </p>
         </Card>
       )}
 
-      {state.kind === "gratuit" && (
-        <Card data-offre={account.offer}>
-          <CardTitle
-            hint={OFFER_TEXT[account.offer]}
-            action={<Badge tone="success">{state.daysLeft > 0 ? `${state.daysLeft} j restants` : "Prolongé"}</Badge>}
-          >
-            {OFFER_LABEL[account.offer]}
-          </CardTitle>
-          <p className="text-sm">
-            {state.daysLeft > 0 ? (
-              <>
-                Gratuit jusqu&apos;au <strong>{day(state.until)}</strong>. Sans abonnement à cette date, l&apos;accès
-                s&apos;arrête et aucun paiement n&apos;est demandé.
-              </>
-            ) : (
-              <>Le paiement en ligne n&apos;est pas encore ouvert : votre accès gratuit continue.</>
-            )}
-          </p>
-        </Card>
+      {q ? (
+        <Hero
+          label="Mon abonnement"
+          badge={
+            account.cancelAt
+              ? "Fin prévue"
+              : owes
+                ? "Paiement refusé"
+                : disputed
+                  ? "Paiement contesté"
+                  : trial
+                    ? "Période gratuite"
+                    : "Actif"
+          }
+          title={priceLabel(q.ht)}
+          unit="HT par mois"
+          text={
+            <>
+              Soit {priceLabel(q.ttc)} TTC pour {pluriel(billed, "établissement")}.
+            </>
+          }
+          facts={[
+            [
+              account.cancelAt ? "Accès ouvert jusqu'au" : trial ? "Premier paiement" : "Prochain paiement",
+              account.cancelAt || account.currentPeriodEnd
+                ? day((account.cancelAt ?? account.currentPeriodEnd)!)
+                : "Donnée manquante",
+            ],
+            [
+              "Modules",
+              packsIncluded(packs)
+                .map((p) => PACK_LABEL[p])
+                .join(", "),
+            ],
+            leaving.length && account.currentPeriodEnd
+              ? [
+                  `Encore ouvert jusqu'au ${day(account.currentPeriodEnd)}`,
+                  <span key="s" data-modules-sortants>
+                    {leaving.map((p) => PACK_LABEL[p]).join(", ")}
+                  </span>,
+                ]
+              : ["Engagement", "Aucun"],
+          ]}
+        />
+      ) : (
+        state.kind === "gratuit" && (
+          <Hero
+            label={OFFER_LABEL[account.offer]}
+            badge={state.daysLeft > 0 ? "Gratuit" : "Prolongé"}
+            title={state.daysLeft > 0 ? String(state.daysLeft) : "Gratuit"}
+            {...(state.daysLeft > 0
+              ? { unit: state.daysLeft > 1 ? "jours gratuits restants" : "jour gratuit restant", progress }
+              : {})}
+            text={
+              state.daysLeft > 0
+                ? OFFER_TEXT[account.offer]
+                : "Le paiement en ligne n'est pas encore ouvert : votre accès gratuit continue."
+            }
+            facts={
+              state.daysLeft > 0
+                ? [
+                    ["Gratuit jusqu'au", day(state.until)],
+                    ["Aujourd'hui", "Rien à payer"],
+                    ["Sans abonnement à cette date", "L'accès s'arrête, sans débit"],
+                  ]
+                : [["Aujourd'hui", "Rien à payer"]]
+            }
+          />
+        )
       )}
 
-      {q && (
-        <Card data-abonnement-actuel>
+      {live && missing.length > 0 && !owes && !disputed && (
+        <Card className="border-warning/40" data-sans-abonnement>
           <CardTitle
-            hint={`${packs.map((p) => PACK_LABEL[p]).join(", ")} · ${pluriel(billed, "établissement")}`}
-            action={
-              account.cancelAt ? (
-                <Badge tone="warning">Fin prévue</Badge>
-              ) : account.pastDueSince ? (
-                <Badge tone="danger">Paiement refusé</Badge>
-              ) : disputed ? (
-                <Badge tone="danger">Paiement contesté</Badge>
-              ) : account.status === "trialing" ? (
-                <Badge tone="success">Période gratuite</Badge>
-              ) : (
-                <Badge tone="success">Actif</Badge>
-              )
+            hint={
+              state.kind === "impaye"
+                ? `À compléter avant le ${day(state.until)} pour garder l'accès. Vous n'utilisez plus cet établissement ? Supprimez-le dans Mes restaurants.`
+                : "Chaque établissement a son abonnement et sa facture."
             }
           >
-            {priceLabel(q.ht)} HT par mois
+            {missing.map((p) => p.name).join(", ")} : abonnement à compléter
           </CardTitle>
-          <dl className="grid gap-x-6 gap-y-2 text-sm sm:grid-cols-2">
-            <div>
-              <dt className="text-xs text-muted">Avec la TVA</dt>
-              <dd className="num">{priceLabel(q.ttc)} TTC par mois</dd>
-            </div>
-            <div>
-              <dt className="text-xs text-muted">
-                {account.cancelAt
-                  ? "Accès ouvert jusqu'au"
-                  : account.status === "trialing"
-                    ? "Premier paiement"
-                    : "Prochain paiement"}
-              </dt>
-              <dd>
-                {account.cancelAt
-                  ? day(account.cancelAt)
-                  : account.currentPeriodEnd
-                    ? day(account.currentPeriodEnd)
-                    : "Donnée manquante"}
-              </dd>
-            </div>
-            {engaged && account.commitmentStartedAt && (
-              <div>
-                <dt className="text-xs text-muted">Engagement d&apos;un an depuis le</dt>
-                <dd>{day(account.commitmentStartedAt)}</dd>
-              </div>
-            )}
-            {leaving.length > 0 && account.currentPeriodEnd && (
-              <div data-modules-sortants>
-                <dt className="text-xs text-muted">Encore ouvert jusqu&apos;au {day(account.currentPeriodEnd)}</dt>
-                <dd>{leaving.map((p) => PACK_LABEL[p]).join(", ")}</dd>
-              </div>
-            )}
-          </dl>
-        </Card>
-      )}
-
-      {!account.cancelAt && !owes && !disputed && (
-        <section aria-labelledby="formule">
-          <h2 id="formule" className="mb-2 text-lead font-semibold">
-            {live ? "Changer de formule" : "Choisir ma formule"}
-          </h2>
-          {establishments === 0 ? (
-            <Alert tone="info" title="Créez d'abord votre établissement dans Mes restaurants." />
+          {account.cancelAt ? (
+            <p className="text-sm">Annulez d&apos;abord la résiliation, en bas de cette page.</p>
           ) : (
-            <PlanForm
-              key={`${packs.join()}-${engaged}`}
-              action={live ? changeAction : checkoutAction}
-              submit={live ? "Enregistrer la formule" : "Choisir le paiement"}
-              initialPacks={packs}
-              establishments={establishments}
-              groupOpen={engaged || groupEligible(establishments)}
-              engaged={engaged}
-              disabled={!ready}
-              live={live}
-              paidMonth={live ? paidMonth(account, new Date()) : null}
-            />
+            ready &&
+            !toValidate && (
+              <ActionForm
+                action={checkoutAction}
+                hidden={{ packs: packs.join() }}
+                submit={next ? `Ajouter le paiement de ${next.company}` : "Abonner maintenant"}
+                pending="Un instant…"
+                {...(next
+                  ? {}
+                  : { confirm: "Abonner cet établissement avec le moyen de paiement de sa société, dès maintenant ?" })}
+              >
+                {next && <MethodChoice />}
+              </ActionForm>
+            )
           )}
-          <p className="mt-2 text-meta text-muted">
-            {!ready
-              ? "Le paiement en ligne n'est pas encore ouvert. Rien ne vous est demandé et votre accès continue."
-              : live
-                ? account.status === "trialing"
-                  ? "Rien n'est facturé avant la fin de votre période gratuite."
-                  : "Un module ajouté se paie tout de suite, au jour près jusqu'à la fin du mois. Un module retiré reste ouvert jusqu'à la fin du mois payé."
-                : state.kind === "gratuit"
-                  ? `Carte bancaire ou prélèvement, sur la page sécurisée de Stripe. Premier paiement le ${day(state.until)}.`
-                  : "Carte bancaire ou prélèvement, sur la page sécurisée de Stripe."}
-          </p>
-        </section>
-      )}
-
-      {ready && account.stripeCustomerId && (account.status || live) && (
-        <Card>
-          <CardTitle hint="Factures en PDF, carte bancaire, IBAN et adresse de facturation.">
-            Factures et moyen de paiement
-          </CardTitle>
-          <ActionForm
-            action={portalAction}
-            submit="Ouvrir mon espace de facturation"
-            pending="Ouverture…"
-            buttonClass={buttonClass("secondary")}
-          />
         </Card>
       )}
+
+      {!live && plan}
+      {(live || places.length > 1) && (
+        <div className={live && payers.length ? "grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_20rem]" : ""}>
+          <div className="min-w-0 space-y-5">
+            <Places places={places} lines={live ? lines : null} group={q} />
+            {live && <Invoices rows={invoices} />}
+          </div>
+          {live && ready && payers.length > 0 && <Payers payers={payers} />}
+        </div>
+      )}
+      {!live && ready && payers.length > 0 && account.status && (
+        <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_20rem]">
+          <Invoices rows={invoices} />
+          <Payers payers={payers} />
+        </div>
+      )}
+      {live && plan}
 
       {ready && live && (
         <Card data-resiliation>
@@ -306,9 +347,7 @@ export default async function SubscriptionPage({
             hint={
               account.cancelAt
                 ? `Votre accès s'arrête le ${day(account.cancelAt)}. Aucun autre mois ne sera facturé.`
-                : engaged && account.commitmentStartedAt && account.commitmentStartedAt <= new Date()
-                  ? `Votre engagement court jusqu'à sa date anniversaire${cancelOn ? `, le ${day(cancelOn)}` : ""}.`
-                  : `Sans engagement : votre accès reste ouvert${cancelOn ? ` jusqu'au ${day(cancelOn)}` : " jusqu'à la fin du mois payé"}.`
+                : `Sans engagement : votre accès reste ouvert${account.currentPeriodEnd ? ` jusqu'au ${day(account.currentPeriodEnd)}` : " jusqu'à la fin du mois payé"}.`
             }
           >
             {account.cancelAt ? "Résiliation prévue" : "Résilier"}
@@ -321,7 +360,7 @@ export default async function SubscriptionPage({
               submit="Résilier mon abonnement"
               pending="Un instant…"
               buttonClass={buttonClass("secondary")}
-              confirm={`Résilier votre abonnement${cancelOn ? ` au ${day(cancelOn)}` : ""} ? Vos données restent récupérables ensuite.`}
+              confirm={`Résilier votre abonnement${account.currentPeriodEnd ? ` au ${day(account.currentPeriodEnd)}` : ""} pour tous vos établissements ? Vos données restent récupérables ensuite.`}
             />
           )}
         </Card>

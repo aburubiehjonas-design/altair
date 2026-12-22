@@ -1,0 +1,307 @@
+/** v0.797 : module Administratif (documents, dossiers de contrôle, accès du contrôleur, liens avec HACCP et RH). Données fictives. */
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { and, eq } from "drizzle-orm";
+import { strFromU8, unzipSync } from "fflate";
+import { PDFDocument } from "pdf-lib";
+import { db, pool, schema } from "@/lib/db/pool";
+import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
+import { CONTROLS, controlByCode } from "@/lib/administratif/catalogue";
+import { collectStream, zipStream, type ZipEntry } from "@/lib/files/zip";
+import { createCompany, createEstablishment } from "@/lib/services/account/structure";
+import { adminBoard, lastMonths } from "@/lib/services/administratif/administratif-board";
+import { depositPiece, setDocumentDates } from "@/lib/services/administratif/administratif-documents";
+import { adminDossier, printableDossier } from "@/lib/services/administratif/administratif-dossier";
+import {
+  createAdminShare,
+  listAdminShares,
+  publicAdminShareDossier,
+  publicAdminShareView,
+  revokeAdminShare,
+} from "@/lib/services/administratif/administratif-share";
+import { saveActivity } from "@/lib/services/administratif/administratif-activity";
+import { ShareUnavailableError } from "@/lib/services/compliance/compliance-share";
+import { saveMailSettings } from "@/lib/services/core/mail";
+import { DocError, setDocumentArchived } from "@/lib/services/finance/business-docs";
+import { createReceptionControl } from "@/lib/services/haccp/haccp";
+import { createEmployee } from "@/lib/services/team/team";
+import { uploadEmployeeFile } from "@/lib/services/team/employee-space";
+import { makeTenant, resetTestDatabase } from "./helpers";
+
+const T = new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Paris" });
+const period = lastMonths(3, T);
+const ORIGIN = "https://altair.exemple.test";
+let A: Awaited<ReturnType<typeof makeTenant>>, B: Awaited<ReturnType<typeof makeTenant>>;
+let est: string, estB: string, realPdf: Uint8Array;
+const as = (role: AccessContext["role"]): AccessContext => ({ ...A.ctx, role });
+const unzip = async (e: AsyncIterable<ZipEntry>) => unzipSync(await collectStream(zipStream(e)));
+const piece = async (code: string, ctx = A.ctx, e = est) =>
+  (await adminBoard(ctx, e, { only: [code] })).pieces.find((p) => p.code === code)!;
+const deposit = (code: string, tag: string, more: Partial<Parameters<typeof depositPiece>[1]> = {}, ctx = A.ctx) =>
+  depositPiece(
+    ctx,
+    { establishmentId: est, piece: code, ...more },
+    { fileName: `${tag}.pdf`, bytes: new TextEncoder().encode(`%PDF-1.4\n% ${tag}\n`) },
+  );
+const share = (o: Partial<Parameters<typeof createAdminShare>[1]> = {}, ctx = A.ctx, now?: Date) =>
+  createAdminShare(
+    ctx,
+    {
+      establishmentId: est,
+      control: "libre",
+      pieces: ["kbis", "bail"],
+      period,
+      hours: 24,
+      consent: false,
+      authorName: "Direction Fictive",
+      origin: ORIGIN,
+      ...o,
+    },
+    now,
+  );
+
+beforeAll(async () => {
+  await resetTestDatabase();
+  A = await makeTenant("Administratif");
+  B = await makeTenant("AdministratifVoisin");
+  est = (
+    await createEstablishment(A.ctx, {
+      companyId: (await createCompany(A.ctx, { legalName: "Papiers SAS" })).id,
+      name: "Bistrot Papiers",
+    })
+  ).id;
+  estB = (
+    await createEstablishment(B.ctx, {
+      companyId: (await createCompany(B.ctx, { legalName: "Voisin SAS" })).id,
+      name: "Voisin",
+    })
+  ).id;
+  const d = await PDFDocument.create();
+  d.addPage([200, 200]);
+  realPdf = await d.save();
+});
+afterAll(async () => {
+  await pool.end();
+});
+
+describe("documents déposés", () => {
+  it("dépôt, échéance, remplacement (l'ancien est gardé), ajout, archivage", async () => {
+    expect((await piece("bail")).state).toBe("manquant");
+    const { id } = await deposit("bail", "bail-v1", { expiresOn: "2031-02-28" });
+    expect(await piece("bail")).toMatchObject({ state: "pret", detail: "Valable jusqu'au 28/02/2031" });
+    const again = await deposit("bail", "bail-v2");
+    expect(again.id).toBe(id);
+    expect((await piece("bail")).docs).toHaveLength(1);
+    expect(
+      await db.select().from(schema.businessDocumentVersions).where(eq(schema.businessDocumentVersions.documentId, id)),
+    ).not.toHaveLength(0);
+    await setDocumentDates(A.ctx, id, { expiresOn: "2020-01-01" });
+    expect((await piece("bail")).state).toBe("manquant");
+    await setDocumentDates(A.ctx, id, {});
+    expect((await piece("bail")).state).toBe("pret");
+    // Pièce à plusieurs fichiers : les dépôts s'ajoutent.
+    await deposit("fact", "facture-1");
+    await deposit("fact", "facture-2");
+    const third = await deposit("fact", "facture-3");
+    expect((await piece("fact")).docs).toHaveLength(3);
+    await setDocumentArchived(A.ctx, third.id, true);
+    expect((await piece("fact")).docs).toHaveLength(2);
+  });
+
+  it("document libre, pièce inconnue, droits, voisin", async () => {
+    const { id } = await deposit("autre", "courrier", { title: "Courrier de la mairie" });
+    const b = await adminBoard(A.ctx, est);
+    expect(b.others.map((o) => [o.code, o.label])).toEqual([[`doc:${id}`, "Courrier de la mairie"]]);
+    await expect(deposit("inconnu", "x")).rejects.toThrow(DocError);
+    await expect(deposit("bail", "x", {}, as("viewer"))).rejects.toThrow(PermissionDeniedError);
+    await expect(adminBoard(as("staff"), est)).rejects.toThrow(PermissionDeniedError);
+    await expect(adminBoard(B.ctx, est)).rejects.toThrow();
+    await expect(deposit("bail", "x", { establishmentId: estB })).rejects.toThrow();
+    expect((await adminBoard(B.ctx, estB)).pieces.find((p) => p.code === "bail")!.state).toBe("manquant");
+  });
+
+  it("paie et comptabilité : réservées pour un accès sans droit sur les documents sensibles, jamais « Manquant »", async () => {
+    await deposit("paie", "bulletins");
+    expect((await piece("paie")).state).toBe("pret");
+    expect(await piece("paie", as("viewer"))).toMatchObject({ state: "reserve", docs: [], available: false });
+  });
+});
+
+describe("lié à HACCP et RH : une seule source", () => {
+  it("les relevés apparaissent seuls dès qu'ils sont faits dans HACCP, et n'acceptent pas de dépôt", async () => {
+    expect(await piece("rel")).toMatchObject({ source: "haccp", state: "manquant" });
+    await createReceptionControl(A.ctx, {
+      establishmentId: est,
+      supplierName: "Primeur (fictif)",
+      decision: "accepte",
+      lines: [{ label: "Salades", category: "viande", temperature: "3", packagingOk: true, labelOk: true }],
+    });
+    expect(await piece("rel")).toMatchObject({
+      source: "haccp",
+      state: "pret",
+      detail: "1 enregistrement sur la période",
+      href: `/haccp/historique?e=${est}`,
+    });
+    for (const code of ["rel", "pms", "hyg", "nuis", "dpae", "duerp", "affs"])
+      await expect(deposit(code, "x"), code).rejects.toThrow(/se tient dans son module/);
+  });
+
+  it("sans le module HACCP, la même pièce se dépose", async () => {
+    const O = schema.organizations;
+    await db
+      .update(O)
+      .set({ modulePacks: ["achats"] })
+      .where(eq(O.id, B.org.id));
+    expect(await piece("pms", B.ctx, estB)).toMatchObject({ source: "document", state: "manquant" });
+    await depositPiece(
+      B.ctx,
+      { establishmentId: estB, piece: "pms" },
+      { fileName: "pms.pdf", bytes: new TextEncoder().encode("%PDF-1.4\n% pms\n") },
+    );
+    expect(await piece("pms", B.ctx, estB)).toMatchObject({ source: "document", state: "pret" });
+  });
+
+  it("l'équipe est lue dans RH", async () => {
+    expect((await piece("dpae")).state).toBe("na");
+    const { id } = await createEmployee(A.ctx, {
+      establishmentId: est,
+      team: "Salle",
+      firstName: "Ana",
+      birthName: "Exemple",
+      contract: {
+        kind: "cdi",
+        startDate: `${period.from}-01`,
+        position: "Serveur",
+        weeklyHours: "35",
+        hourlyRateGross: "13",
+      },
+    });
+    expect((await piece("dpae")).state).toBe("manquant");
+    await uploadEmployeeFile(A.ctx, id, {
+      category: "dpae",
+      title: "Accusé",
+      fileName: "dpae.pdf",
+      bytes: new TextEncoder().encode("%PDF-1.4\n% dpae\n"),
+    });
+    expect(await piece("dpae")).toMatchObject({ source: "rh", state: "pret", detail: "1 salarié sur 1" });
+  });
+});
+
+describe("activité", () => {
+  it("« non » écarte les pièces sans objet, « oui » les remet ; droits", async () => {
+    const answers = { kind: "rapide", terrace: "non", alcohol: "non", music: "", cameras: "", fryer: "oui" } as const;
+    await saveActivity(A.ctx, est, answers);
+    const b = await adminBoard(A.ctx, est);
+    expect(b.establishment.kind).toBe("rapide");
+    expect(b.activity).toEqual({ terrace: false, alcohol: false, music: null, cameras: null, fryer: true });
+    expect(b.pieces.filter((p) => p.state === "na").map((p) => p.code)).toEqual(
+      expect.arrayContaining(["terr", "voirie", "licence", "permis"]),
+    );
+    await saveActivity(A.ctx, est, { ...answers, terrace: "oui" });
+    expect((await piece("terr")).state).toBe("manquant");
+    await expect(saveActivity(as("rh"), est, answers)).rejects.toThrow(PermissionDeniedError);
+  });
+});
+
+describe("dossier et accès du contrôleur", () => {
+  it("ZIP d'un contrôle : un répertoire par pièce, HACCP et RH compris, sommaire, audit", async () => {
+    await deposit("kbis", "kbis", { issuedOn: T });
+    const control = controlByCode("urssaf")!;
+    const out = await adminDossier(A.ctx, {
+      establishmentId: est,
+      pieces: control.pieces,
+      period,
+      control,
+      author: "D",
+    });
+    const z = await unzip(out.entries);
+    expect(Object.keys(z).sort()).toEqual([...out.files].sort());
+    expect(Object.keys(z).some((f) => f.startsWith("01 Extrait Kbis/"))).toBe(true);
+    const dpae = Object.keys(z).find((f) => /DPAE/.test(f))!;
+    expect(strFromU8(z[dpae]!)).toContain("dpae");
+    const h = await adminDossier(A.ctx, {
+      establishmentId: est,
+      pieces: ["rel"],
+      period,
+      control: controlByCode("hygiene")!,
+      author: "D",
+    });
+    expect(Object.keys(await unzip(h.entries)).some((f) => /registre-haccp-.*\.pdf$/.test(f))).toBe(true);
+    const audits = await db
+      .select()
+      .from(schema.auditLog)
+      .where(and(eq(schema.auditLog.organizationId, A.org.id), eq(schema.auditLog.action, "administratif.dossier")));
+    expect(audits).toHaveLength(2);
+  });
+
+  it("chaque contrôle s'ouvre sans erreur", async () => {
+    for (const c of CONTROLS) {
+      const b = await adminBoard(A.ctx, est, { only: c.pieces });
+      expect(b.pieces.map((p) => p.code).sort(), c.code).toEqual([...c.pieces].sort());
+    }
+  });
+
+  it("impression : un seul PDF, un fichier abîmé est cité sans bloquer le reste", async () => {
+    async function* list(): AsyncGenerator<ZipEntry> {
+      yield { name: "01/a.pdf", bytes: realPdf };
+      yield { name: "02/b.pdf", bytes: new TextEncoder().encode("%PDF-1.4 abîmé") };
+    }
+    expect((await PDFDocument.load(await printableDossier(list(), "Test"))).getPageCount()).toBe(2);
+  });
+
+  it("le contrôleur voit seulement les pièces disponibles ; ouvertures comptées ; coupure immédiate", async () => {
+    const r = await share({ pieces: ["kbis", "bail", "statuts", "paie"] });
+    expect(r.link).toBe(`${ORIGIN}/controle#jeton=${r.token}`);
+    const [row] = await db.select().from(schema.inspectionShares).where(eq(schema.inspectionShares.id, r.id));
+    expect(JSON.stringify(row)).not.toContain(r.token);
+    const v = await publicAdminShareView(r.token, "203.0.113.9");
+    // Statuts manquants : jamais annoncés. Bulletins : écartés sans accord.
+    expect(v.pieces.map((p) => p.code)).toEqual(["kbis", "bail"]);
+    expect(JSON.stringify(v)).not.toMatch(/manquant|statuts/i);
+    const all = await publicAdminShareDossier(r.token, null, null);
+    expect(all.files.some((f) => /Bail/.test(f))).toBe(true);
+    expect(all.files.some((f) => /paie/i.test(f))).toBe(false);
+    const one = await publicAdminShareDossier(r.token, "bail", null);
+    expect(one.files).toHaveLength(1);
+    await expect(publicAdminShareDossier(r.token, "paie", null)).rejects.toThrow(/pas dans le dossier/);
+    const [s] = await listAdminShares(A.ctx, est, { control: "libre", activeOnly: true });
+    expect(s).toMatchObject({ id: r.id, accessCount: 3, state: "actif" });
+    await expect(revokeAdminShare(B.ctx, estB, r.id)).rejects.toThrow();
+    await revokeAdminShare(A.ctx, est, r.id);
+    await expect(publicAdminShareView(r.token, null)).rejects.toThrow(ShareUnavailableError);
+    await expect(publicAdminShareDossier(r.token, null, null)).rejects.toThrow(ShareUnavailableError);
+  });
+
+  it("bulletins de paie avec accord ; lien expiré ; jeton inventé ; droits", async () => {
+    const r = await share({ pieces: ["paie"], consent: true, hours: 1 });
+    expect((await publicAdminShareView(r.token, null)).pieces.map((p) => p.code)).toEqual(["paie"]);
+    await expect(publicAdminShareView(r.token, null, new Date(Date.now() + 2 * 3_600_000))).rejects.toThrow(
+      ShareUnavailableError,
+    );
+    await expect(publicAdminShareView("x".repeat(43), null)).rejects.toThrow(ShareUnavailableError);
+    await expect(share({}, as("viewer"))).rejects.toThrow(PermissionDeniedError);
+    await expect(share({ pieces: ["statuts"] })).rejects.toThrow(/Aucun fichier/);
+    await expect(share({ hours: 500 })).rejects.toThrow(/Durée/);
+  });
+
+  it("e-mail : refusé sans boîte d'envoi (aucun accès créé), mis en file avec, à l'adresse écrite", async () => {
+    const before = (await listAdminShares(A.ctx, est)).length;
+    await expect(share({ email: "pas-une-adresse" })).rejects.toThrow(/e-mail invalide/);
+    await expect(share({ email: "controleur@exemple.test" })).rejects.toThrow(/boîte d'envoi/);
+    expect((await listAdminShares(A.ctx, est)).length).toBe(before);
+    await saveMailSettings(
+      A.ctx,
+      { address: "resto@gmail.com", senderName: "Bistrot Papiers", appPassword: "abcdabcdabcdabcd" },
+      ORIGIN,
+    );
+    const r = await share({ email: "Controleur@Exemple.test" });
+    expect(r.emailed).toBe(true);
+    const [m] = await db
+      .select()
+      .from(schema.emailOutbox)
+      .where(
+        and(eq(schema.emailOutbox.organizationId, A.org.id), eq(schema.emailOutbox.kind, "dossier_controle_lien")),
+      );
+    expect(m).toMatchObject({ toEmail: "controleur@exemple.test" });
+    expect(m!.text).toContain(r.link);
+  });
+});

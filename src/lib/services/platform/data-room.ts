@@ -154,6 +154,8 @@ const FAMILIES: Record<Exclude<DataRoomModule, "Autre">, readonly string[]> = {
     "group_campaign",
     "waitlist",
     "whatsapp",
+    "xiaohongshu",
+    "xiaohongshu_post",
     "studio",
     "floor_room",
     "set_menu",

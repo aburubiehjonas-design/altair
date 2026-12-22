@@ -54,7 +54,7 @@ export default async function PennylaneCategoriesPage({
         <EmptyState
           title="Pennylane n'est pas encore relié"
           action={
-            <Link href="/connect/comptes" className={buttonClass("primary", "sm")}>
+            <Link href="/administration/connexions" className={buttonClass("primary", "sm")}>
               Relier Pennylane
             </Link>
           }

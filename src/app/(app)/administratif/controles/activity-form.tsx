@@ -1,0 +1,87 @@
+"use client";
+import { useActionState } from "react";
+import { ACTIVITY_KINDS, ACTIVITY_QUESTIONS, type Activity } from "@/lib/administratif/catalogue";
+import { IDLE } from "@/components/ui/action-form";
+import { Alert, Select, buttonClass } from "@/components/ui/primitives";
+import { saveActivityAction } from "./actions";
+
+const say = (v: boolean | null) => (v === null ? "" : v ? "oui" : "non");
+const word = (v: boolean | null) => (v === null ? "à préciser" : v ? "oui" : "non");
+
+/** « Mon activité » : type de restaurant et réponses oui / non ; un « non » masque les contrôles et pièces sans objet. */
+export function ActivityForm({
+  establishmentId,
+  kind,
+  activity,
+  editable,
+  kindEditable,
+}: {
+  establishmentId: string;
+  kind: string;
+  activity: Activity;
+  editable: boolean;
+  kindEditable: boolean;
+}) {
+  const [s, action, pending] = useActionState(saveActivityAction, IDLE);
+  const known = ACTIVITY_KINDS.find((k) => k.code === kind);
+  const unknown = ACTIVITY_QUESTIONS.some((x) => activity[x.flag] === null);
+  const line = `${known?.label ?? "Type à préciser"} · ${ACTIVITY_QUESTIONS.map((x) => `${x.label} : ${word(activity[x.flag])}`).join(" · ")}`;
+  if (!editable)
+    return (
+      <p className="mb-4 text-sm text-muted" data-activity>
+        Mon activité : {line}
+      </p>
+    );
+  return (
+    <details
+      className="group mb-4 rounded-[var(--radius-card)] border border-border bg-surface"
+      open={unknown}
+      data-activity
+    >
+      <summary className="flex min-h-12 cursor-pointer list-none flex-wrap items-center gap-x-2 px-4 py-2 text-sm">
+        <span className="font-semibold">Mon activité</span>
+        <span className="min-w-0 flex-1 text-muted">{line}</span>
+        <span className="font-semibold text-accent group-open:hidden">Modifier</span>
+      </summary>
+      <form action={action} className="border-t border-border p-4">
+        <input type="hidden" name="establishmentId" value={establishmentId} />
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+          <label className="block text-meta font-medium">
+            <span className="mb-1.5 block">Type</span>
+            {kindEditable ? (
+              <Select name="kind" defaultValue={kind}>
+                {ACTIVITY_KINDS.map((k) => (
+                  <option key={k.code} value={k.code}>
+                    {k.label}
+                  </option>
+                ))}
+                {!known && <option value={kind}>Autre</option>}
+              </Select>
+            ) : (
+              <>
+                <input type="hidden" name="kind" value={kind} />
+                <span className="flex h-10 items-center text-sm font-normal">{known?.label ?? "Autre"}</span>
+              </>
+            )}
+          </label>
+          {ACTIVITY_QUESTIONS.map((x) => (
+            <label key={x.flag} className="block text-meta font-medium">
+              <span className="mb-1.5 block">{x.label}</span>
+              <Select name={x.flag} defaultValue={say(activity[x.flag])}>
+                <option value="">À préciser</option>
+                <option value="oui">Oui</option>
+                <option value="non">Non</option>
+              </Select>
+            </label>
+          ))}
+        </div>
+        <button type="submit" disabled={pending} className={buttonClass() + " mt-3"}>
+          {pending ? "Enregistrement…" : "Enregistrer"}
+        </button>
+        <div aria-live="polite" className="mt-2">
+          {s.message && <Alert tone={s.status === "success" ? "success" : "danger"} title={s.message} />}
+        </div>
+      </form>
+    </details>
+  );
+}

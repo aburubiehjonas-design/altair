@@ -13,7 +13,7 @@ import {
   setAdminReturnCookie,
   setSessionCookie,
 } from "@/lib/auth/session";
-import { getSession } from "@/lib/services/core/auth";
+import { getSession, keepAdminSessionUntil } from "@/lib/services/core/auth";
 import { listUserOrganizations } from "@/lib/services/core/access";
 import { PlatformAccessError, PlatformActionError, isPlatformAdmin } from "@/lib/services/platform/platform";
 import { SIDES, pathHidden, viewFor } from "@/lib/modules/packs";
@@ -83,12 +83,15 @@ export async function switchOrganizationAction(form: FormData) {
       // Autre client : la nouvelle assistance s'ouvre d'abord (en cas de refus, on reste où l'on est), puis l'ancienne est fermée.
       let started: Awaited<ReturnType<typeof startAssistance>>;
       try {
-        started = await startAssistance(adminId, orgId, meta);
+        started = await startAssistance(adminId, orgId, { ...meta, fromToken: current });
       } catch (e) {
         if (e instanceof PlatformActionError || e instanceof PlatformAccessError) redirect(back);
         throw e;
       }
       if (current) await endAssistance(current, meta);
+      // Session de l'administrateur gardée jusqu'à la fin de la nouvelle assistance (AA-07 : 1 h sans activité sinon).
+      const kept = await keepAdminSessionUntil(backToken, started.expiresAt);
+      await setAdminReturnCookie(backToken, kept ?? own.session.expiresAt);
       await setSessionCookie(started.token, started.expiresAt);
       redirect(await landing(back, orgId));
     }
@@ -97,12 +100,13 @@ export async function switchOrganizationAction(form: FormData) {
     if (!current || !mine || mine.user.id !== adminId) redirect("/login");
     let started: Awaited<ReturnType<typeof startAssistance>>;
     try {
-      started = await startAssistance(adminId, orgId, meta);
+      started = await startAssistance(adminId, orgId, { ...meta, fromToken: current });
     } catch (e) {
       if (e instanceof PlatformActionError || e instanceof PlatformAccessError) redirect(`/plateforme/${orgId}`);
       throw e;
     }
-    await setAdminReturnCookie(current, mine.session.expiresAt);
+    const kept = await keepAdminSessionUntil(current, started.expiresAt);
+    await setAdminReturnCookie(current, kept ?? mine.session.expiresAt);
     await setSessionCookie(started.token, started.expiresAt);
     redirect(await landing(back, orgId));
   });

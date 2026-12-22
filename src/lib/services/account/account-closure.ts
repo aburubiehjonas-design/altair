@@ -43,19 +43,13 @@ async function guard(ctx: AccessContext, dbx: DB) {
 }
 
 /** Un abonnement se résilie d'abord : il doit être terminé quand les données s'effacent. */
-async function assertNoSubscriptionLeft(organizationId: string, dbx: DB, now: Date) {
+async function assertNoSubscriptionLeft(organizationId: string, dbx: DB) {
   const billing = await billingAccount(organizationId, dbx);
   if (!billing || !isLive(billing.status)) return;
   if (!billing.cancelAt)
     throw new AccountClosureError(
       "Résiliez d'abord votre abonnement dans Réglages › Abonnement, puis fermez le compte.",
     );
-  if (billing.cancelAt > closureDate(now)) {
-    const from = new Date(billing.cancelAt.getTime() - CLOSURE_DAYS * 86_400_000);
-    throw new AccountClosureError(
-      `Votre engagement se termine le ${billing.cancelAt.toLocaleDateString("fr-FR", { timeZone: "Europe/Paris" })} : la fermeture se demande à partir du ${from.toLocaleDateString("fr-FR", { timeZone: "Europe/Paris" })}.`,
-    );
-  }
 }
 
 /** Programme la fermeture dans 30 jours. Exige l'archive téléchargée (7 jours) et le nom du compte retapé. */
@@ -74,7 +68,7 @@ export async function requestAccountClosure(
     );
   if (input.confirmName.trim() !== org.name.trim())
     throw new AccountClosureError(`Pour confirmer, retapez exactement le nom du compte : « ${org.name} ».`);
-  await assertNoSubscriptionLeft(org.id, dbx, now);
+  await assertNoSubscriptionLeft(org.id, dbx);
   await assertRecentExport(org.id, dbx);
   await dbx.transaction(async (tx) => {
     await tx

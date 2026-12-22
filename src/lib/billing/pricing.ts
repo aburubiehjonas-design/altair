@@ -4,7 +4,8 @@
  * - Offre de lancement : les 10 premiers membres inscrits utilisent ALTAIR gratuitement pendant 6 mois.
  * - Ensuite, chaque nouveau membre a 2 mois d'essai gratuit, sans carte bancaire.
  * - Puis 69 € HT par module, par établissement et par mois, ou 249 € HT pour tous les modules. Sans engagement.
- * - Groupe (au moins deux établissements) : −15 % avec un engagement d'un an, renouvelé à la date anniversaire.
+ * - Chaque établissement a son abonnement et sa facture, au nom de sa société (demande du porteur, 22/12/2026).
+ * - Dès deux établissements abonnés : −15 % sur chaque facture, automatiquement et sans engagement.
  *
  * Montants en centimes entiers et calculs par `Money` : jamais de flottant.
  */
@@ -16,7 +17,6 @@ export const MODULE_PRICE_CENTS = 6900;
 export const ALL_MODULES_PRICE_CENTS = 24900;
 export const GROUP_DISCOUNT_PERCENT = 15;
 export const GROUP_MIN_ESTABLISHMENTS = 2;
-export const COMMITMENT_MONTHS = 12;
 /** TVA des prestations de services (CGI art. 278), en pourcentage. */
 export const VAT_PERCENT = 20;
 
@@ -39,7 +39,8 @@ export type Quote = {
   unitCents: number;
   /** Nombre d'unités facturées : modules × établissements, ou établissements. */
   quantity: number;
-  commitment: boolean;
+  /** Remise de groupe appliquée. */
+  group: boolean;
   gross: Money;
   discount: Money;
   ht: Money;
@@ -57,18 +58,14 @@ export function packsIncluded(packs: readonly PackCode[]): PackCode[] {
   return formulaFor(packs) === "complet" ? [...PACK_CODES] : PACK_CODES.filter((c) => packs.includes(c));
 }
 
-/** La remise de groupe demande au moins deux établissements et l'engagement d'un an. */
+/** La remise de groupe est automatique : elle vient du nombre d'établissements abonnés, jamais d'une case à cocher. */
 export const groupEligible = (establishments: number) => establishments >= GROUP_MIN_ESTABLISHMENTS;
-
-/** Établissements facturés : pendant l'engagement de groupe, jamais moins que le minimum qui donne droit à la remise. */
-export const billedEstablishments = (establishments: number, commitment: boolean): number =>
-  commitment ? Math.max(establishments, GROUP_MIN_ESTABLISHMENTS) : establishments;
 
 /** Prix d'une formule. `unit` : prix unitaire réellement facturé par Stripe, quand il diffère du tarif actuel. */
 export function quote(
   packs: readonly PackCode[],
   establishments: number,
-  commitment: boolean,
+  group: boolean = groupEligible(establishments),
   unit?: number | null,
 ): Quote {
   const modules = new Set(packs).size;
@@ -76,25 +73,37 @@ export function quote(
   if (!Number.isInteger(establishments) || establishments < 1) throw new RangeError("Aucun établissement");
   const formula = formulaFor(packs);
   const unitCents = unit ?? (formula === "complet" ? ALL_MODULES_PRICE_CENTS : MODULE_PRICE_CENTS);
-  const quantity = formula === "complet" ? establishments : modules * establishments;
-  const gross = Money.fromMinor(unitCents).mul(quantity);
-  const discount = commitment ? gross.mul(GROUP_DISCOUNT_PERCENT).div(100).round() : Money.zero();
-  const ht = gross.sub(discount);
-  const vat = ht.mul(VAT_PERCENT).div(100).round();
-  return { formula, unitCents, quantity, commitment, gross, discount, ht, vat, ttc: ht.add(vat) };
+  const units = formula === "complet" ? 1 : modules;
+  // Une facture par établissement : la remise et la TVA s'arrondissent sur chacune, comme chez Stripe.
+  const one = Money.fromMinor(unitCents).mul(units);
+  const off = group ? one.mul(GROUP_DISCOUNT_PERCENT).div(100).round() : Money.zero();
+  const net = one.sub(off);
+  const tax = net.mul(VAT_PERCENT).div(100).round();
+  const all = (m: Money) => m.mul(establishments);
+  return {
+    formula,
+    unitCents,
+    quantity: units * establishments,
+    group,
+    gross: all(one),
+    discount: all(off),
+    ht: all(net),
+    vat: all(tax),
+    ttc: all(net.add(tax)),
+  };
 }
 
 /** Mois payé en cours : ce qu'il couvre, et le temps qui reste (secondes entières). */
-export type PaidMonth = { packs: PackCode[]; establishments: number; leftSeconds: number; monthSeconds: number };
+export type PaidMonth = { packs: PackCode[]; leftSeconds: number; monthSeconds: number };
 
 /**
- * Montant hors taxes demandé tout de suite par un changement : la différence avec ce qui est déjà payé, pour le temps qui
- * reste dans le mois. Un module retiré ne donne pas d'avoir. Même calcul que Stripe, à quelques centimes près.
+ * Montant hors taxes demandé tout de suite par un changement de modules, tous établissements compris : la différence avec
+ * ce qui est déjà payé, pour le temps qui reste dans le mois. Un module retiré ne donne pas d'avoir. Même calcul que
+ * Stripe, à quelques centimes près.
  */
-export function dueNow(paid: PaidMonth, packs: readonly PackCode[], establishments: number, engaged: boolean): Money {
+export function dueNow(paid: PaidMonth, packs: readonly PackCode[], establishments: number): Money {
   const all = PACK_CODES.filter((c) => paid.packs.includes(c) || packs.includes(c));
-  const more = quote(all, Math.max(paid.establishments, establishments), engaged).ht;
-  const extra = more.sub(quote(paid.packs, paid.establishments, engaged).ht);
+  const extra = quote(all, establishments).ht.sub(quote(paid.packs, establishments).ht);
   return extra.compare(Money.zero()) > 0
     ? extra.mul(Math.max(0, paid.leftSeconds)).div(paid.monthSeconds).round()
     : Money.zero();

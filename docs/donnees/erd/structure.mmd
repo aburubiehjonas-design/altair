@@ -3,25 +3,48 @@ erDiagram
     uuid organization_id PK
     text offer
     timestamptz free_until
-    text stripe_customer_id
-    text stripe_subscription_id
-    text checkout_session_id
     text status
     jsonb packs
     integer establishments
-    timestamptz commitment_started_at
     timestamptz current_period_end
     jsonb paid_packs
-    integer paid_establishments
     integer unit_cents
     timestamptz cancel_at
     timestamptz past_due_since
+    timestamptz missing_since
     jsonb disputes
     boolean collection_paused
     timestamptz checked_at
     text alert
     jsonb reminders
     timestamptz created_at
+    timestamptz updated_at
+  }
+  billing_payers {
+    uuid id PK
+    uuid organization_id FK
+    uuid company_id
+    text name
+    text stripe_customer_id
+    text checkout_session_id
+    jsonb method
+    timestamptz created_at
+  }
+  billing_subscriptions {
+    text stripe_subscription_id PK
+    uuid organization_id FK
+    uuid payer_id FK
+    uuid establishment_id
+    text status
+    jsonb packs
+    jsonb paid_packs
+    timestamptz chosen_at
+    integer unit_cents
+    boolean discounted
+    timestamptz current_period_end
+    timestamptz cancel_at
+    boolean resigned
+    boolean paused
     timestamptz updated_at
   }
   billing_trials {
@@ -259,6 +282,7 @@ erDiagram
     text vapid_private_enc
     jsonb promotion
   }
+  billing_payers ||--o{ billing_subscriptions : "payer_id"
   companies ||--o{ company_holdings : "child_company_id"
   companies ||--o{ company_holdings : "parent_company_id"
   companies ||--o{ establishments : "company_id"
@@ -274,6 +298,8 @@ erDiagram
   memberships ||--o{ membership_establishments : "membership_id"
   notifications ||--o{ notification_deliveries : "notification_id"
   organizations ||--o{ billing_accounts : "organization_id"
+  organizations ||--o{ billing_payers : "organization_id"
+  organizations ||--o{ billing_subscriptions : "organization_id"
   organizations ||--o{ companies : "organization_id"
   organizations ||--o{ company_holdings : "organization_id"
   organizations ||--o{ dashboard_layouts : "organization_id"

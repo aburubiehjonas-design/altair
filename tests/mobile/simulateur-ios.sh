@@ -26,10 +26,10 @@ PID="$(xcrun simctl launch "$UDID" "$BUNDLE" | awk -F': ' '{print $2}')"
 echo "✓ application lancée (processus $PID)"
 sleep 30
 xcrun simctl io "$UDID" screenshot "$OUT/ecran.png" >/dev/null 2>&1 || true
-# Liste lue en entier avant de chercher : « grep -q » ferme le tuyau dès qu'il trouve, launchctl s'arrêtait alors en erreur
-# (Broken pipe) et une application bien ouverte était déclarée arrêtée.
-OUVERTES="$(xcrun simctl spawn "$UDID" launchctl list)"
-if ! grep -q "UIKitApplication:$BUNDLE" <<<"$OUVERTES"; then
+# Liste lue d'abord : `launchctl list | grep -q` coupait le tube dès la ligne trouvée et, avec pipefail, échouait
+# (« signal 13: Broken pipe ») alors que l'appli tournait (v0.795).
+SERVICES="$(xcrun simctl spawn "$UDID" launchctl list 2>/dev/null || true)"
+if [[ "$SERVICES" != *"UIKitApplication:$BUNDLE"* ]]; then
   echo "✗ l'application s'est arrêtée dans les 30 s"
   exit 1
 fi

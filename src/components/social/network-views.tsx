@@ -637,9 +637,11 @@ export async function SocialStatsAll({ s, sp }: { s: Session; sp: SP }) {
             title="Pas encore de statistiques"
             action={
               <div className="flex flex-wrap justify-center gap-2">
-                <Link href="/instagram/programmer" className={buttonClass("secondary", "md")}>
-                  Programmer une publication
-                </Link>
+                {hasPermission(s.ctx, "marketing.manage") && (
+                  <Link href="/instagram/programmer" className={buttonClass("secondary", "md")}>
+                    Programmer une publication
+                  </Link>
+                )}
                 <Link href="/administration/connexions" className={buttonClass("secondary", "md")}>
                   Relier Instagram et Facebook
                 </Link>

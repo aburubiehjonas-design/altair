@@ -1,6 +1,7 @@
-/** E-mails de l'offre payante (texte brut) : fin de la période gratuite, premier paiement, impayé, date anniversaire. */
+/** E-mails de l'offre payante (texte brut) : fin de la période gratuite, premier paiement, impayé, établissement sans abonnement. */
 import {
   ALL_MODULES_PRICE_CENTS,
+  GROUP_DISCOUNT_PERCENT,
   LAUNCH_MONTHS,
   MODULE_PRICE_CENTS,
   OFFER_LABEL,
@@ -14,7 +15,7 @@ const day = (d: Date) =>
   d.toLocaleDateString("fr-FR", { timeZone: "Europe/Paris", day: "numeric", month: "long", year: "numeric" });
 
 const SIGN = "\n\nL'équipe ALTAIR\nPour toute question, répondez simplement à cet e-mail.";
-const PRICES = `${priceCents(MODULE_PRICE_CENTS)} HT par module et par mois, ou ${priceCents(ALL_MODULES_PRICE_CENTS)} HT par mois pour tous les modules, par établissement, sans engagement`;
+const PRICES = `${priceCents(MODULE_PRICE_CENTS)} HT par module et par mois, ou ${priceCents(ALL_MODULES_PRICE_CENTS)} HT par mois pour tous les modules, par établissement, sans engagement. Dès deux établissements, ${GROUP_DISCOUNT_PERCENT} % de remise automatique`;
 
 type Base = { name: string; organization: string; link: string };
 const total = (q: Quote | null) => (q ? `${priceLabel(q.ht)} HT, soit ${priceLabel(q.ttc)} TTC par mois` : null);
@@ -47,7 +48,7 @@ export function freeEndedMail(o: Base & { reused: boolean }) {
 export function firstPaymentMail(o: Base & { until: Date; amount: Quote | null }) {
   return {
     subject: `ALTAIR : premier paiement le ${day(o.until)}`,
-    text: `Bonjour ${o.name},\n\nLa période gratuite de ${o.organization} se termine le ${day(o.until)}. Votre abonnement prend la suite ce jour-là, avec le moyen de paiement que vous avez choisi.${total(o.amount) ? ` Montant : ${total(o.amount)}.` : ""}\n\nPour changer de modules ou résilier avant cette date :\n${o.link}${SIGN}`,
+    text: `Bonjour ${o.name},\n\nLa période gratuite de ${o.organization} se termine le ${day(o.until)}. Votre abonnement prend la suite ce jour-là, avec le moyen de paiement que vous avez choisi. Un prélèvement SEPA apparaît sur votre compte quelques jours plus tard.${total(o.amount) ? ` Montant : ${total(o.amount)}.` : ""}\n\nPour changer de modules ou résilier avant cette date :\n${o.link}${SIGN}`,
   };
 }
 
@@ -61,7 +62,7 @@ export function paymentFailedMail(o: Base & { until: Date; dispute: boolean }) {
     } Votre accès reste ouvert jusqu'au ${day(o.until)}.\n\n${
       o.dispute
         ? "Si c'est une erreur, répondez à cet e-mail : nous réglerons cela ensemble."
-        : `Réglez la facture avec le bouton « Régler la facture » dans Réglages, Abonnement :\n${o.link}`
+        : `Réglez la facture avec le bouton « Régler la facture » dans Réglages, Abonnement. Si votre carte ou votre IBAN a changé, mettez-le aussi à jour au même endroit :\n${o.link}`
     }${SIGN}`,
   };
 }
@@ -83,7 +84,7 @@ export function paymentCutMail(o: Base & { dispute: boolean }) {
 export function establishmentsMail(o: Base & { establishments: number; amount: Quote | null; free: boolean }) {
   return {
     subject: "ALTAIR : votre abonnement suit vos établissements",
-    text: `Bonjour ${o.name},\n\nLe nombre d'établissements de ${o.organization} a changé. Votre abonnement compte maintenant ${o.establishments} établissement${o.establishments > 1 ? "s" : ""}${total(o.amount) ? ` : ${total(o.amount)}` : ""}.\n\n${o.free ? "Vous êtes encore en période gratuite : rien n'est facturé avant sa fin." : "Un établissement ajouté est facturé tout de suite, au jour près, jusqu'à la fin du mois. Un établissement retiré ne compte plus à partir du prochain mois."}\n\nLe détail :\n${o.link}${SIGN}`,
+    text: `Bonjour ${o.name},\n\nLe nombre d'établissements de ${o.organization} a changé. Votre abonnement compte maintenant ${o.establishments} établissement${o.establishments > 1 ? "s" : ""}${o.amount?.group ? `, avec la remise de ${GROUP_DISCOUNT_PERCENT} %` : ""}${total(o.amount) ? ` : ${total(o.amount)}` : ""}.\n\n${o.free ? "Vous êtes encore en période gratuite : rien n'est facturé avant sa fin." : "Chaque établissement a sa facture. Un établissement ajouté est facturé tout de suite, seulement pour les jours restants du mois. Un établissement supprimé n'est plus facturé à partir du prochain mois."}\n\nLe détail :\n${o.link}${SIGN}`,
   };
 }
 
@@ -93,9 +94,14 @@ export const billingAlertMail = (o: { organization: string; text: string; link: 
   text: `Compte : ${o.organization}\n\n${o.text}\n\n${o.link}`,
 });
 
-export function anniversaryMail(o: Base & { on: Date }) {
+/** Un restaurant ajouté dont la société n'a pas encore donné de moyen de paiement. */
+export function missingEstablishmentMail(o: Base & { until: Date; cut: boolean }) {
   return {
-    subject: `ALTAIR : votre engagement se renouvelle le ${day(o.on)}`,
-    text: `Bonjour ${o.name},\n\nL'engagement d'un an de ${o.organization} arrive à sa date anniversaire le ${day(o.on)}. Sans action de votre part, il se renouvelle pour un an et vous gardez le tarif groupe.\n\nPour ne pas le renouveler, résiliez avant cette date dans Réglages, Abonnement :\n${o.link}${SIGN}`,
+    subject: o.cut ? "ALTAIR : votre accès est arrêté" : "ALTAIR : un établissement n'a pas encore d'abonnement",
+    text: `Bonjour ${o.name},\n\nUn établissement de ${o.organization} n'a pas d'abonnement ALTAIR. ${
+      o.cut
+        ? "L'accès est arrêté pour votre équipe. Rien n'est effacé."
+        : `Votre accès reste ouvert jusqu'au ${day(o.until)}.`
+    }\n\nAjoutez le moyen de paiement de sa société dans Réglages, Abonnement${o.cut ? " : l'accès rouvre tout de suite" : ""}. Si vous n'utilisez plus cet établissement, supprimez-le.\n${o.link}${SIGN}`,
   };
 }

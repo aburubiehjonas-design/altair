@@ -1,5 +1,5 @@
 /** État d'un compte vis-à-vis de l'offre payante : règles pures (dates, droit d'accès, rappels), sans base ni réseau. */
-import { COMMITMENT_MONTHS, type BillingOffer } from "./pricing";
+import type { BillingOffer } from "./pricing";
 
 const DAY = 86_400_000;
 /** Paiement refusé : délai pour régulariser avant la coupure. */
@@ -16,14 +16,6 @@ export function addMonths(from: Date, months: number): Date {
   const last = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0)).getUTCDate();
   d.setUTCDate(Math.min(day, last));
   return d;
-}
-
-/** Prochaine date anniversaire de l'engagement, strictement après `now`. */
-export function nextAnniversary(startedAt: Date, now: Date): Date {
-  for (let n = 1; ; n++) {
-    const d = addMonths(startedAt, COMMITMENT_MONTHS * n);
-    if (d > now) return d;
-  }
 }
 
 /** Statuts de l'abonnement chez le prestataire de paiement (Stripe). */
@@ -46,6 +38,8 @@ export type BillingFacts = {
   freeUntil: Date;
   status: string | null;
   pastDueSince: Date | null;
+  /** Un établissement du compte n'a pas d'abonnement alors que les autres en ont un. */
+  missingSince: Date | null;
   disputes: Disputes;
   reminders: Readonly<Record<string, string>>;
 };
@@ -55,10 +49,10 @@ export type BillingState =
   | { kind: "gratuit"; until: Date; daysLeft: number }
   /** Abonnement en place. */
   | { kind: "abonne" }
-  /** Paiement refusé ou contesté : accès gardé jusqu'à `until`. */
-  | { kind: "impaye"; until: Date; dispute: boolean }
+  /** Paiement refusé, contesté, ou établissement sans abonnement : accès gardé jusqu'à `until`. */
+  | { kind: "impaye"; until: Date; why: "refus" | "litige" | "etablissement" }
   /** Accès coupé : seules la page Abonnement et la récupération des données restent ouvertes. */
-  | { kind: "coupe"; reason: "fin-gratuite" | "deja-utilisee" | "impaye" | "litige" | "resilie" };
+  | { kind: "coupe"; reason: "fin-gratuite" | "deja-utilisee" | "impaye" | "litige" | "etablissement" | "resilie" };
 
 const plusGrace = (d: Date) => new Date(d.getTime() + GRACE_DAYS * DAY);
 
@@ -90,15 +84,20 @@ export function billingState(f: BillingFacts | null, now: Date, canPay: boolean)
   const disputed = disputedSince(f.disputes);
   if (disputed) {
     const until = plusGrace(disputed);
-    return now < until || !canPay ? { kind: "impaye", until, dispute: true } : { kind: "coupe", reason: "litige" };
+    return now < until || !canPay ? { kind: "impaye", until, why: "litige" } : { kind: "coupe", reason: "litige" };
   }
   const due = f.pastDueSince ?? (f.status === "past_due" ? now : null);
   if (due && live) {
     const until = plusGrace(due);
-    if (now < until || !canPay) return { kind: "impaye", until, dispute: false };
+    if (now < until || !canPay) return { kind: "impaye", until, why: "refus" };
     return { kind: "coupe", reason: "impaye" };
   }
   if ((due || f.status === "unpaid") && canPay) return { kind: "coupe", reason: "impaye" };
+  if (live && f.missingSince) {
+    const until = plusGrace(f.missingSince);
+    if (now < until || !canPay) return { kind: "impaye", until, why: "etablissement" };
+    return { kind: "coupe", reason: "etablissement" };
+  }
   if (live) return { kind: "abonne" };
   if (now < f.freeUntil || !canPay || (!f.status && !warnedOfEnd(f)))
     return {

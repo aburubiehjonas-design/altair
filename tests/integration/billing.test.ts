@@ -11,10 +11,11 @@ import {
   endSubscriptionForErasure,
   finishCheckout,
   openUnpaidInvoice,
+  recentInvoices,
   resumeSubscription,
   startCheckout,
 } from "@/lib/services/billing/subscription";
-import { handleStripeEvent } from "@/lib/services/billing/subscription-sync";
+import { linesOf, payersOf, handleStripeEvent } from "@/lib/services/billing/subscription-sync";
 import { membersWithoutOffer, openOfferToMembers, runBilling } from "@/lib/services/billing/billing-run";
 import { billingOverview, clearBillingAlert, setFreeUntil, settleDisputes } from "@/lib/services/billing/billing-admin";
 import { PACK_CODES, type PackCode } from "@/lib/modules/packs";
@@ -29,20 +30,26 @@ const DAY = 86_400;
 let stripe = new StripeSimulator();
 
 type Tenant = Awaited<ReturnType<typeof makeTenant>>;
-async function tenant(name: string, establishments = 1): Promise<Tenant> {
+/** `companies` : une société par établissement au lieu d'une seule pour tous. */
+async function tenant(name: string, establishments = 1, companies = false): Promise<Tenant> {
   const t = await makeTenant(name);
-  const [c] = await db
-    .insert(schema.companies)
-    .values({ organizationId: t.org.id, legalName: `SAS ${name}` })
-    .returning();
-  await db.insert(schema.establishments).values(
-    Array.from({ length: establishments }, (_, i) => ({
+  let company = "";
+  for (let i = 0; i < establishments; i++) {
+    if (!i || companies)
+      company = (
+        await db
+          .insert(schema.companies)
+          .values({ organizationId: t.org.id, legalName: `SAS ${name}${i ? ` ${i + 1}` : ""}` })
+          .returning()
+      )[0]!.id;
+    await db.insert(schema.establishments).values({
       organizationId: t.org.id,
-      companyId: c!.id,
+      companyId: company,
       name: `${name} ${i + 1}`,
       postalCode: "75001",
-    })),
-  );
+      createdAt: new Date(Date.now() - 1000 * (establishments - i)),
+    });
+  }
   return t;
 }
 const grant = (id: string, now?: Date) => db.transaction((tx) => grantOffer(tx, id, now));
@@ -72,17 +79,26 @@ const addEstablishment = async (t: Tenant, name: string) => {
   return e!.id;
 };
 /** Compte dont la période gratuite est finie, abonné et payé aujourd'hui. */
-async function subscriber(name: string, packs: PackCode[], establishments = 1, commitment = false) {
+async function subscriber(name: string, packs: PackCode[], establishments = 1, method: "card" | "sepa_debit" = "card") {
   const t = await tenant(name, establishments);
-  await db
+  await expired(t);
+  await startCheckout(t.ctx, { packs, method }, "https://altair.test");
+  await finishCheckout(t.ctx, stripe.pay(method));
+  const subs = stripe.live(t.org.id);
+  return { ...t, sub: subs[0]!, subs };
+}
+const expired = (t: Tenant) =>
+  db
     .insert(schema.billingAccounts)
     .values({ organizationId: t.org.id, offer: "essai", freeUntil: new Date(Date.now() - 1000) });
-  await startCheckout(t.ctx, { packs, commitment }, "https://altair.test");
-  const p = stripe.pay();
-  await finishCheckout(t.ctx, p.session);
-  return { ...t, sub: p.sub };
-}
-const change = (t: Tenant, packs: PackCode[], commitment = false) => changeSubscription(t.ctx, { packs, commitment });
+const change = (t: Tenant, packs: PackCode[]) => changeSubscription(t.ctx, { packs });
+/** Abonnements en place d'un compte, tels qu'ALTAIR les a enregistrés. */
+const lines = async (t: Tenant) => (await linesOf(db, t.org.id)).filter((l) => l.status !== "canceled");
+const reminded = (t: Tenant, at: Date) =>
+  db
+    .update(schema.billingAccounts)
+    .set({ checkedAt: null, updatedAt: at })
+    .where(eq(schema.billingAccounts.organizationId, t.org.id));
 const line = (s: Sub) => [s.items.data[0]!.price.id, s.items.data[0]!.quantity];
 const state = async (t: Tenant, now?: Date) => accountBillingState(t.org, now);
 
@@ -161,91 +177,314 @@ describe("places de l'offre de lancement", () => {
 describe("abonnement", () => {
   it("s'abonner pendant la période gratuite : premier paiement à sa fin, tous les modules ouverts jusque-là", async () => {
     const t = await tenant("Abonne");
+    await db
+      .update(schema.companies)
+      .set({ siren: "980376040", vatNumber: "FR 56 980376040" })
+      .where(eq(schema.companies.organizationId, t.org.id));
     await grant(t.org.id);
     const free = (await billingAccount(t.org.id))!.freeUntil;
-    const { url } = await startCheckout(t.ctx, { packs: ["haccp", "rh"], commitment: false }, "https://altair.test");
+    const { url } = await startCheckout(t.ctx, { packs: ["haccp", "rh"], method: "sepa_debit" }, "https://altair.test");
     expect(url).toContain("checkout.stripe.test");
     const f = stripe.calls.at(-1)!.form;
-    expect(f.get("subscription_data[trial_end]")).toBe(String(Math.floor(free.getTime() / 1000)));
-    expect([f.get("allowed_payment_method_types[0]"), f.get("allowed_payment_method_types[1]")]).toEqual([
-      "card",
-      "sepa_debit",
-    ]);
-    expect([f.get("line_items[0][quantity]"), f.get("line_items[0][price]")]).toEqual([
-      "2",
-      "price_altair_module_mensuel",
-    ]);
-    expect(f.get("subscription_data[default_tax_rates][0]")).toBe("txr_1");
-    expect(f.has("discounts[0][coupon]")).toBe(false);
-    // Facture valable en France : vendeur identifié, TVA, retard de paiement.
-    expect(f.get("subscription_data[invoice_settings][footer]")).toMatch(/AJM.*980 376 040.*FR56980376040[^]*40 €/);
-    const price = stripe.calls.find((c) => c.method === "POST" && c.path === "/prices")!.form;
-    expect([price.get("unit_amount"), price.get("tax_behavior")]).toEqual(["6900", "exclusive"]);
+    expect([f.get("mode"), f.get("allowed_payment_method_types[0]")]).toEqual(["setup", "sepa_debit"]);
+    expect(f.has("allowed_payment_method_types[1]")).toBe(false);
+    // Le montant et la date sont écrits sur la page de Stripe, qui ne les affiche pas d'elle-même.
+    expect(f.get("custom_text[submit][message]")).toMatch(
+      /^SAS Abonne : 138\s€ HT, soit 165,60\s€ TTC par mois pour Abonne 1\. Premier paiement le /,
+    );
+    // Facture au nom de la société, avec son SIREN et sa TVA.
+    const c = [...stripe.customers.values()][0]!.form;
+    expect([c.get("name"), c.get("invoice_settings[custom_fields][0][value]"), c.get("tax_id_data[0][value]")]).toEqual(
+      ["SAS Abonne", "980376040", "FR56980376040"],
+    );
+    // Rien n'est créé ni débité tant que la page de Stripe n'est pas terminée.
+    expect(stripe.live(t.org.id)).toHaveLength(0);
 
-    const p = stripe.pay();
-    expect(await finishCheckout(t.ctx, p.session)).toBe(true);
+    expect(await finishCheckout(t.ctx, stripe.pay("sepa_debit"))).toBe(true);
+    const [sub] = stripe.live(t.org.id);
+    expect(sub).toMatchObject({ status: "trialing", trial_end: Math.floor(free.getTime() / 1000), discounts: [] });
+    expect(line(sub!)).toEqual(["price_altair_module_mensuel", 2]);
+    expect(sub!.default_tax_rates).toEqual(["txr_1"]);
+    // Facture valable en France : vendeur identifié, retard de paiement, et l'établissement concerné.
+    expect(sub!.invoice_settings.footer).toMatch(/AJM.*980 376 040.*FR56980376040[^]*40 €/);
+    expect(sub!.invoice_settings.custom_fields).toEqual([{ name: "Établissement", value: "Abonne 1" }]);
+    const price = stripe.calls.find((x) => x.method === "POST" && x.path === "/prices")!.form;
+    expect([price.get("unit_amount"), price.get("tax_behavior")]).toEqual(["6900", "exclusive"]);
     expect(await billingAccount(t.org.id)).toMatchObject({
       status: "trialing",
       packs: ["haccp", "rh"],
       establishments: 1,
       paidPacks: null,
-      commitmentStartedAt: null,
+    });
+    expect((await payersOf(db, t.org.id))[0]).toMatchObject({
       checkoutSessionId: null,
+      method: { type: "sepa_debit", label: "Prélèvement SEPA •••• 3000" },
     });
     await setModulePacks(t.ctx, [...PACK_CODES]);
     expect(await packsOf(t.org.id)).toHaveLength(5);
     expect(await state(t, new Date(free.getTime() + 5 * DAY * 1000))).toEqual({ kind: "abonne" });
-    await expect(startCheckout(t.ctx, { packs: ["rh"], commitment: false }, "x")).rejects.toThrow(/déjà un abonnement/);
+    await expect(startCheckout(t.ctx, { packs: ["rh"] }, "x")).rejects.toThrow(/déjà un abonnement/);
     // Changer pendant la période gratuite ne coûte rien ; à la première facture, seuls les modules payés restent.
     await change(t, ["haccp"]);
     expect(stripe.invoices).toHaveLength(0);
-    stripe.renew(p.sub);
-    await send(updated(p.sub));
-    expect(stripe.billed(p.sub)).toEqual([6900]);
+    stripe.renew(sub!);
+    await send(updated(sub!));
+    expect(stripe.billed(sub!)).toEqual([6900]);
     expect(await packsOf(t.org.id)).toEqual(["haccp"]);
     // Et ils ne se changent plus gratuitement depuis l'accueil.
     await expect(setModulePacks(t.ctx, ["finance"])).rejects.toThrow(/Abonnement/);
   });
 
-  it("refus : pas propriétaire, tarif groupe avec un seul établissement, paiement pas ouvert", async () => {
+  it("refus : pas propriétaire, aucun module, aucun établissement, paiement pas ouvert", async () => {
     const t = await tenant("Refus");
     await grant(t.org.id);
-    const go = (ctx: Tenant["ctx"], commitment = false) =>
-      startCheckout(ctx, { packs: ["rh"], commitment }, "https://x");
+    const go = (ctx: Tenant["ctx"]) => startCheckout(ctx, { packs: ["rh"] }, "https://x");
     await expect(go({ ...t.ctx, role: "admin" })).rejects.toBeInstanceOf(PermissionDeniedError);
-    await expect(go(t.ctx, true)).rejects.toThrow(/2 établissements/);
-    await expect(startCheckout(t.ctx, { packs: [], commitment: false }, "https://x")).rejects.toThrow(/au moins un/);
+    await expect(startCheckout(t.ctx, { packs: [] }, "https://x")).rejects.toThrow(/au moins un/);
+    const empty = await tenant("Vide", 0);
+    await grant(empty.org.id);
+    await expect(go(empty.ctx)).rejects.toThrow(/Créez d'abord/);
     vi.stubEnv("STRIPE_SECRET_KEY", "");
     await expect(go(t.ctx)).rejects.toThrow(/pas encore ouvert/);
     expect(stripe.calls).toHaveLength(0);
   });
 
-  it("groupe : remise, engagement au premier paiement, résiliation à la date anniversaire", async () => {
-    const t = await tenant("Groupe", 2);
+  it("prélèvement pas encore activé chez Stripe : la page s'ouvre quand même, avec les deux moyens", async () => {
+    const t = await tenant("SansSepa");
     await grant(t.org.id);
-    await startCheckout(t.ctx, { packs: ["achats"], commitment: true }, "https://altair.test");
-    const f = stripe.calls.at(-1)!.form;
-    expect([f.get("discounts[0][coupon]"), f.get("line_items[0][quantity]")]).toEqual(["altair-groupe-15", "2"]);
-    const p = stripe.pay();
-    await finishCheckout(t.ctx, p.session);
-    const a = (await billingAccount(t.org.id))!;
-    expect(a.commitmentStartedAt!.getTime()).toBe(p.sub.trial_end! * 1000);
-    await expect(change(t, ["achats"])).rejects.toThrow(/engagement/);
-    // Avant le premier paiement : résiliation libre, sans attendre un an.
+    stripe.inactive = ["sepa_debit"];
+    expect((await startCheckout(t.ctx, { packs: ["rh"], method: "sepa_debit" }, "https://x")).url).toBeTruthy();
+    expect(stripe.calls.at(-1)!.form.get("allowed_payment_method_types[1]")).toBe("sepa_debit");
+  });
+});
+
+describe("un abonnement et une facture par établissement, remise automatique", () => {
+  const discounts = (t: Tenant) => stripe.live(t.org.id).map((s) => s.discounts.length);
+
+  it("deux établissements : deux factures remisées de 15 %, sans engagement ni case à cocher", async () => {
+    const t = await subscriber("Duo", ["achats"], 2);
+    expect(stripe.live(t.org.id)).toHaveLength(2);
+    expect(t.subs.map((s) => stripe.billed(s))).toEqual([[5865], [5865]]);
+    expect(stripe.customers.size).toBe(1);
+    expect(await billingAccount(t.org.id)).toMatchObject({ establishments: 2, status: "active" });
+    const rows = await recentInvoices(t.ctx);
+    expect(rows.map((r) => [r.place, r.ttc.toFixed(), r.state]).sort()).toEqual([
+      ["Duo 1", "70.38", "payee"],
+      ["Duo 2", "70.38", "payee"],
+    ]);
+    // Résiliation au mois : les deux s'arrêtent ensemble, et la fermeture du compte n'attend pas un an.
     await cancelSubscription(t.ctx);
-    expect(p.sub.cancel_at_period_end).toBe(true);
-    await resumeSubscription(t.ctx);
-    expect((await billingAccount(t.org.id))!.cancelAt).toBeNull();
-    // Trois mois après le premier paiement : fin à l'anniversaire, et la fermeture du compte attend cette date.
-    p.sub.status = "active";
-    const later = new Date(a.commitmentStartedAt!.getTime() + 90 * DAY * 1000);
-    const end = await cancelSubscription(t.ctx, db, later);
-    expect(end!.toISOString().slice(0, 7)).toBe(
-      `${a.commitmentStartedAt!.getUTCFullYear() + 1}-${a.commitmentStartedAt!.toISOString().slice(5, 7)}`,
-    );
+    expect(t.subs.map((s) => s.cancel_at_period_end)).toEqual([true, true]);
     await markArchivesTaken();
-    await expect(requestAccountClosure(t.ctx, { confirmName: t.org.name }, db, later)).rejects.toThrow(
-      /engagement se termine/,
+    await requestAccountClosure(t.ctx, { confirmName: t.org.name });
+  });
+
+  it("deuxième établissement ajouté : débité au jour près, même date que le premier, remise sur les deux", async () => {
+    const t = await subscriber("Etabs", ["rh"]);
+    const extra = await addEstablishment(t, "Deuxième");
+    stripe.now += 15 * DAY;
+    expect(await runBilling(stripe.clock())).toMatchObject({ quantities: 1, failed: 0 });
+    const [first, second] = stripe.live(t.org.id);
+    // Moitié du mois à 58,65 € ; la première facture, déjà payée, ne change pas : la remise vaut dès la suivante.
+    expect([stripe.billed(first!), stripe.billed(second!)]).toEqual([[6900], [2933]]);
+    expect(second!.items.data[0]!.current_period_end).toBe(first!.items.data[0]!.current_period_end);
+    expect(discounts(t)).toEqual([1, 1]);
+    const [m] = (await mails()).filter((x) => x.subject.includes("établissements"));
+    expect(m!.text).toMatch(/2 établissements, avec la remise de 15 % : 117,30\s€ HT, soit 140,76\s€ TTC/);
+    // Une seconde passe ne facture rien de plus.
+    await runBilling(stripe.clock());
+    expect(stripe.invoices.filter((i) => i.customer === first!.customer)).toHaveLength(2);
+    // Supprimé : arrêt à la fin du mois payé, et le prix normal revient tout seul sur celui qui reste.
+    await db.delete(schema.establishments).where(eq(schema.establishments.id, extra));
+    await runBilling(stripe.clock());
+    expect(second!.cancel_at_period_end).toBe(true);
+    expect(first!.cancel_at_period_end).toBe(false);
+    expect(first!.discounts).toEqual([]);
+    expect(await state(t)).toEqual({ kind: "abonne" });
+    stripe.renew(second!);
+    stripe.now -= 1;
+    stripe.renew(first!);
+    expect(stripe.billed(first!)).toEqual([6900, 6900]);
+    expect(stripe.billed(second!)).toHaveLength(1);
+  });
+
+  it("établissement supprimé puis recréé le même mois : son abonnement est repris, rien n'est payé deux fois", async () => {
+    const t = await subscriber("Recree", ["rh"]);
+    await db.delete(schema.establishments).where(eq(schema.establishments.organizationId, t.org.id));
+    const again = await addEstablishment(t, "Nouveau nom");
+    await runBilling(stripe.clock(1));
+    expect(stripe.live(t.org.id)).toHaveLength(1);
+    expect(stripe.billed(t.sub)).toEqual([6900]);
+    expect(t.sub).toMatchObject({ cancel_at_period_end: false, metadata: { establishment_id: again } });
+  });
+
+  it("une société par restaurant : chacune paie avec son compte, et la remise vient quand la seconde est abonnée", async () => {
+    const t = await tenant("Societes", 2, true);
+    await expired(t);
+    await startCheckout(t.ctx, { packs: ["rh"], method: "card" }, "https://x");
+    await finishCheckout(t.ctx, stripe.pay("card"));
+    expect(stripe.live(t.org.id).map((s) => stripe.billed(s))).toEqual([[6900]]);
+    // Un seul établissement payé : plein tarif, et c'est ce que la page de paiement avait annoncé.
+    expect(stripe.calls.find((c) => c.path === "/checkout/sessions")!.form.get("custom_text[submit][message]")).toMatch(
+      /: 69\s€ HT, soit 82,80\s€ TTC par mois pour Societes 1\. Premier paiement aujourd'hui/,
+    );
+    // L'accès s'ouvre, avec quatorze jours pour abonner le second ; ensuite tout s'arrête.
+    expect(await state(t)).toMatchObject({ kind: "impaye", why: "etablissement" });
+    expect(await state(t, stripe.clock(15))).toEqual({ kind: "coupe", reason: "etablissement" });
+    await runBilling(stripe.clock());
+    expect((await mails()).some((m) => m.subject.includes("n'a pas encore d'abonnement"))).toBe(true);
+    // Les modules sont ceux du compte, même si une autre liste est envoyée.
+    await startCheckout(t.ctx, { packs: ["finance"], method: "sepa_debit" }, "https://x");
+    expect(stripe.calls.at(-1)!.form.get("custom_text[submit][message]")).toMatch(/^SAS Societes 2 : 58,65/);
+    await finishCheckout(t.ctx, stripe.pay("sepa_debit"));
+    const [a, b] = stripe.live(t.org.id);
+    expect(a!.customer).not.toBe(b!.customer);
+    expect(line(b!)).toEqual(line(a!));
+    expect(discounts(t)).toEqual([1, 1]);
+    expect(await state(t)).toEqual({ kind: "abonne" });
+    expect((await payersOf(db, t.org.id)).map((p) => p.method?.type)).toEqual(["card", "sepa_debit"]);
+  });
+
+  it("changer de modules : tous les établissements suivent, chacun sur sa facture", async () => {
+    const t = await subscriber("DuoChange", ["rh"], 2);
+    stripe.now += 15 * DAY;
+    await change(t, ["rh", "haccp"]);
+    expect(t.subs.map((s) => stripe.billed(s))).toEqual([
+      [5865, 2933],
+      [5865, 2933],
+    ]);
+    expect(await billingAccount(t.org.id)).toMatchObject({ packs: ["haccp", "rh"], paidPacks: ["haccp", "rh"] });
+  });
+
+  it("panne après le premier établissement : la passe suivante termine le changement", async () => {
+    const t = await subscriber("DuoPanne", ["rh"], 2);
+    stripe.down = `POST /subscriptions/${t.subs[1]!.id}`;
+    await change(t, ["rh", "haccp"]);
+    expect(t.subs.map((s) => line(s)[1])).toEqual([2, 1]);
+    stripe.down = null;
+    await runBilling(stripe.clock());
+    expect(t.subs.map((s) => line(s)[1])).toEqual([2, 2]);
+    await runBilling(stripe.clock());
+    expect(t.subs.map((s) => stripe.billed(s).length)).toEqual([2, 2]);
+  });
+
+  it("résilier puis ajouter un établissement : pas d'abonnement surprise, et pas d'accès gratuit sans fin", async () => {
+    const t = await subscriber("DuoResilie", ["rh"]);
+    await cancelSubscription(t.ctx);
+    await addEstablishment(t, "Après");
+    await runBilling(stripe.clock());
+    expect(stripe.live(t.org.id)).toHaveLength(1);
+    expect(await state(t, stripe.clock(15))).toEqual({ kind: "coupe", reason: "etablissement" });
+    // Il change d'avis : tout reprend, et le second établissement est abonné à la passe suivante.
+    await resumeSubscription(t.ctx);
+    await runBilling(stripe.clock());
+    expect(stripe.live(t.org.id).map((s) => s.cancel_at_period_end)).toEqual([false, false]);
+    expect(await state(t)).toEqual({ kind: "abonne" });
+  });
+
+  it("dette d'un établissement supprimé : elle reste due par le compte", async () => {
+    const t = await subscriber("DetteSupprimee", ["rh"], 2);
+    stripe.declined = true;
+    stripe.renew(t.subs[1]!);
+    await send(updated(t.subs[1]!));
+    const { establishmentId } = (await lines(t)).find((l) => l.stripeSubscriptionId === t.subs[1]!.id)!;
+    await db.delete(schema.establishments).where(eq(schema.establishments.id, establishmentId));
+    t.subs[1]!.status = "canceled";
+    await send(updated(t.subs[1]!));
+    await reminded(t, new Date());
+    await runBilling();
+    expect(await state(t)).toMatchObject({ kind: "impaye", why: "refus" });
+    stripe.settle(t.subs[1]!);
+    await send(updated(t.subs[1]!));
+    expect(await state(t)).toEqual({ kind: "abonne" });
+  });
+
+  it("société renommée, SIREN et SIRET ajoutés après coup : les factures suivantes portent les bons noms", async () => {
+    const t = await subscriber("Renomme", ["rh"]);
+    await db
+      .update(schema.companies)
+      .set({ legalName: "SARL Nouveau nom", siren: "980376040" })
+      .where(eq(schema.companies.organizationId, t.org.id));
+    await db
+      .update(schema.establishments)
+      .set({ name: "Nouvelle enseigne", siret: "98037604000019" })
+      .where(eq(schema.establishments.organizationId, t.org.id));
+    await runBilling(stripe.clock(1));
+    const f = stripe.customers.get(t.sub.customer)!.form;
+    expect([f.get("name"), f.get("invoice_settings[custom_fields][0][value]")]).toEqual([
+      "SARL Nouveau nom",
+      "980376040",
+    ]);
+    expect(t.sub.invoice_settings.custom_fields.map((x) => x.value)).toEqual(["Nouvelle enseigne", "98037604000019"]);
+    // Une fois à jour, plus rien n'est renvoyé à Stripe.
+    const sent = stripe.calls.filter((c) => c.method === "POST").length;
+    await runBilling(stripe.clock(2));
+    expect(stripe.calls.filter((c) => c.method === "POST")).toHaveLength(sent);
+  });
+
+  it("résilier et reprendre chaque mois ne redonne pas quatorze jours à l'établissement jamais abonné", async () => {
+    const t = await tenant("Cycle", 2, true);
+    await expired(t);
+    const pay = async () => {
+      await startCheckout(t.ctx, { packs: ["rh"], method: "card" }, "https://x");
+      await finishCheckout(t.ctx, stripe.pay("card"));
+    };
+    await pay();
+    const since = (await billingAccount(t.org.id))!.missingSince;
+    expect(since).not.toBeNull();
+    const [first] = stripe.live(t.org.id);
+    await cancelSubscription(t.ctx);
+    stripe.renew(first!);
+    await send(updated(first!));
+    expect(await state(t)).toMatchObject({ kind: "coupe" });
+    expect((await billingAccount(t.org.id))!.missingSince).toEqual(since);
+    // Reprendre demande aussi le paiement du second : la page annonce les deux établissements, remise comprise.
+    await startCheckout(t.ctx, { packs: ["rh"], method: "card" }, "https://x");
+    expect(stripe.calls.at(-1)!.form.get("custom_text[submit][message]")).toMatch(/117,30\s€ HT.*Cycle 1, Cycle 2/);
+    await finishCheckout(t.ctx, stripe.pay("card"));
+    expect(stripe.live(t.org.id)).toHaveLength(2);
+    expect(await state(t)).toEqual({ kind: "abonne" });
+  });
+});
+
+describe("prélèvement SEPA", () => {
+  it("en cours à la banque : accès ouvert, « en cours » sur la facture ; accepté : payée", async () => {
+    const t = await subscriber("SepaOk", ["rh"], 1, "sepa_debit");
+    expect(await state(t)).toEqual({ kind: "abonne" });
+    expect((await recentInvoices(t.ctx))[0]).toMatchObject({ state: "en-cours" });
+    // Un prélèvement en route n'est pas une dette : un autre établissement peut s'ajouter.
+    await runBilling(stripe.clock(5));
+    expect(await state(t, stripe.clock(5))).toEqual({ kind: "abonne" });
+    stripe.bank(t.sub, true);
+    await send(updated(t.sub));
+    expect((await recentInvoices(t.ctx))[0]).toMatchObject({ state: "payee" });
+  });
+
+  it("rejeté par la banque : quatorze jours, facture à régler, puis coupé", async () => {
+    const t = await subscriber("SepaRejet", ["rh"], 1, "sepa_debit");
+    stripe.bank(t.sub, false);
+    await send(updated(t.sub));
+    expect(await state(t)).toMatchObject({ kind: "impaye", why: "refus" });
+    expect((await recentInvoices(t.ctx))[0]).toMatchObject({ state: "a-regler" });
+    expect((await openUnpaidInvoice(t.ctx))!.url).toContain("invoice.stripe.test");
+    expect(await state(t, stripe.clock(15))).toEqual({ kind: "coupe", reason: "impaye" });
+  });
+
+  it("réponse de la banque jamais reçue : une facture ouverte depuis plus de quinze jours devient une dette", async () => {
+    const t = await subscriber("SepaPerdu", ["rh"], 1, "sepa_debit");
+    await reminded(t, new Date());
+    await runBilling(stripe.clock(16));
+    expect(await state(t, stripe.clock(16))).toMatchObject({ kind: "impaye", why: "refus" });
+  });
+
+  it("IBAN changé dans l'espace de facturation : affiché tout de suite, pour tous les établissements", async () => {
+    const t = await subscriber("SepaChange", ["rh"], 2);
+    stripe.customers.get(t.sub.customer)!.method = { id: "pm_sepa", type: "sepa_debit", sepa_debit: { last4: "3000" } };
+    await send({ type: "customer.updated", data: { object: { id: t.sub.customer } } });
+    expect((await payersOf(db, t.org.id))[0]!.method!.label).toBe("Prélèvement SEPA •••• 3000");
+    // Aucun abonnement ne garde l'ancienne carte pour lui.
+    expect(stripe.calls.some((c) => c.path.startsWith("/subscriptions") && c.form.has("default_payment_method"))).toBe(
+      false,
     );
   });
 });
@@ -300,33 +539,33 @@ describe("audit 1 : payer moins que ce qu'on utilise", () => {
     expect(stripe.billed(t.sub)).toHaveLength(1);
   });
 
-  it("faux second établissement pour la remise : deux établissements facturés au moins pendant l'engagement", async () => {
-    const t = await subscriber("FauxGroupe", ["rh"], 1);
-    const extra = await addEstablishment(t, "Fictif");
-    await change(t, ["rh"], true);
-    // L'engagement part du prochain mois facturé, à la date de facturation.
-    const a = (await billingAccount(t.org.id))!;
-    expect(a.commitmentStartedAt!.getTime()).toBe(t.sub.items.data[0]!.current_period_end * 1000);
-    await db.delete(schema.establishments).where(eq(schema.establishments.id, extra));
-    await runBilling(stripe.clock(1));
-    expect(line(t.sub)[1]).toBe(2);
-    expect((await billingAccount(t.org.id))!.establishments).toBe(2);
+  it("faux second établissement pour la remise : la remise ne vient que s'il est payé, et part avec lui", async () => {
+    const t = await tenant("FauxGroupe", 2, true);
+    await expired(t);
+    await startCheckout(t.ctx, { packs: ["rh"] }, "https://x");
+    await finishCheckout(t.ctx, stripe.pay());
+    // Deux établissements dans ALTAIR, un seul payé : plein tarif.
+    await runBilling(stripe.clock());
+    const [sub] = stripe.live(t.org.id);
+    expect([stripe.billed(sub!), sub!.discounts]).toEqual([[6900], []]);
   });
 
-  it("établissement ajouté : facturé tout de suite ; retiré : au prochain mois, sans avoir", async () => {
-    const t = await subscriber("Etabs", ["rh"]);
-    const extra = await addEstablishment(t, "Deuxième");
-    stripe.now += 15 * DAY;
-    expect(await runBilling(stripe.clock())).toMatchObject({ quantities: 1, failed: 0 });
-    expect(stripe.billed(t.sub)).toEqual([6900, 3450]);
-    const [m] = (await mails()).filter((x) => x.subject.includes("établissements"));
-    expect(m!.text).toMatch(/2 établissements : 138\s€ HT, soit 165,60\s€ TTC/);
-    await db.delete(schema.establishments).where(eq(schema.establishments.id, extra));
+  it("premier débit refusé : rien ne s'ouvre, une seule demande à la banque, puis la facture se règle", async () => {
+    const t = await tenant("PremierRefus");
+    await expired(t);
+    stripe.declined = true;
+    await startCheckout(t.ctx, { packs: ["rh"] }, "https://x");
+    expect(await finishCheckout(t.ctx, stripe.pay())).toBe(false);
+    const [sub] = stripe.live(t.org.id);
+    expect(sub!.status).toBe("incomplete");
+    expect((await state(t))!.kind).not.toBe("abonne");
     await runBilling(stripe.clock());
-    // Recréé puis supprimé dans le même mois : déjà payé.
-    await addEstablishment(t, "Troisième");
-    await runBilling(stripe.clock());
-    expect(stripe.billed(t.sub)).toHaveLength(2);
+    await expect(startCheckout(t.ctx, { packs: ["rh"] }, "https://x")).rejects.toThrow(/facture reste à régler/);
+    expect(stripe.invoices.filter((i) => i.customer === sub!.customer)).toHaveLength(1);
+    expect((await openUnpaidInvoice(t.ctx))!.url).toBeTruthy();
+    stripe.settle(sub!);
+    await send(updated(sub!));
+    expect(await state(t)).toEqual({ kind: "abonne" });
   });
 
   it("une seule période gratuite par entreprise, même avec une autre adresse ou après suppression", async () => {
@@ -382,14 +621,12 @@ describe("audit 1 : payer moins que ce qu'on utilise", () => {
     await send({ ...updated(t.sub), type: "customer.subscription.deleted" });
     expect(await state(t)).toEqual({ kind: "coupe", reason: "impaye" });
     stripe.declined = false;
-    await expect(startCheckout(t.ctx, { packs: ["rh"], commitment: false }, "https://x")).rejects.toThrow(
-      /facture reste à régler/,
-    );
+    await expect(startCheckout(t.ctx, { packs: ["rh"] }, "https://x")).rejects.toThrow(/facture reste à régler/);
     expect((await openUnpaidInvoice(t.ctx))!.url).toContain("invoice.stripe.test");
     stripe.settle(t.sub);
     expect(await openUnpaidInvoice(t.ctx)).toBeNull();
     expect(await state(t)).toEqual({ kind: "coupe", reason: "resilie" });
-    await startCheckout(t.ctx, { packs: ["rh"], commitment: false }, "https://x");
+    await startCheckout(t.ctx, { packs: ["rh"] }, "https://x");
   });
 
   it("prélèvement contesté après coup : 14 jours, puis coupé et plus rien de facturé, jusqu'au règlement", async () => {
@@ -398,19 +635,20 @@ describe("audit 1 : payer moins que ce qu'on utilise", () => {
       id: "dp_1abc",
       status: "lost",
       created: stripe.now,
-      charge: { customer: t.sub.customer },
+      charge: { customer: t.sub.customer, payment_method_details: { type: "sepa_debit" } },
     };
     expect((await send({ type: "charge.dispute.created", data: { object: { id: "dp_1abc" } } })).status).toBe(200);
-    expect(await state(t)).toMatchObject({ kind: "impaye", dispute: true });
+    expect(await state(t)).toMatchObject({ kind: "impaye", why: "litige" });
+    expect((await billingAccount(t.org.id))!.alert).toContain("décision est définitive");
     await expect(change(t, ["rh", "haccp"])).rejects.toThrow(/contesté/);
     await runBilling(stripe.clock(15));
     expect(t.sub.status).toBe("canceled");
     expect(await state(t, stripe.clock(15))).toEqual({ kind: "coupe", reason: "litige" });
     expect((await mails()).some((m) => m.subject.includes("à vérifier : Conteste"))).toBe(true);
-    await expect(startCheckout(t.ctx, { packs: ["rh"], commitment: false }, "https://x")).rejects.toThrow(/contesté/);
+    await expect(startCheckout(t.ctx, { packs: ["rh"] }, "https://x")).rejects.toThrow(/contesté/);
     expect((await billingOverview(P.userId)).toCheck.map((x) => x.id)).toContain(t.org.id);
     await settleDisputes(P.userId, t.org.id, { ip: null });
-    await startCheckout(t.ctx, { packs: ["rh"], commitment: false }, "https://x");
+    await startCheckout(t.ctx, { packs: ["rh"] }, "https://x");
   });
 });
 
@@ -418,14 +656,24 @@ describe("audits 2 et 4 : un seul prélèvement, jamais oublié", () => {
   it("deux onglets de paiement : un seul abonnement, jamais deux", async () => {
     const t = await tenant("Onglets");
     await grant(t.org.id);
-    const open = () => startCheckout(t.ctx, { packs: ["rh"], commitment: false }, "https://altair.test");
+    const open = () => startCheckout(t.ctx, { packs: ["rh"] }, "https://altair.test");
     await Promise.all([open(), open()]);
     expect(stripe.customers.size).toBe(1);
     expect(Object.values(stripe.sessions).map((s) => s.status)).toEqual(["expired", "open"]);
-    // Payé dans un onglet, puis nouvel essai dans l'autre avant l'événement : l'abonnement est repris.
-    const p = stripe.pay();
+    // Terminé dans un onglet, puis nouvel essai dans l'autre avant l'événement : l'abonnement est repris.
+    stripe.pay();
     await expect(open()).rejects.toThrow(/déjà enregistré/);
-    expect((await billingAccount(t.org.id))!.stripeSubscriptionId).toBe(p.sub.id);
+    expect(stripe.live(t.org.id)).toHaveLength(1);
+    expect(await lines(t)).toHaveLength(1);
+  });
+
+  it("réponse perdue à la création : l'abonnement est retrouvé, jamais créé deux fois", async () => {
+    const t = await tenant("Creation");
+    await expired(t);
+    await startCheckout(t.ctx, { packs: ["rh"] }, "https://altair.test");
+    stripe.loseNextAnswer = true;
+    expect(await finishCheckout(t.ctx, stripe.pay())).toBe(true);
+    expect(stripe.live(t.org.id).map((s) => stripe.billed(s))).toEqual([[6900]]);
   });
 
   it("deux abonnements malgré tout : le second est arrêté et le fondateur prévenu", async () => {
@@ -434,7 +682,7 @@ describe("audits 2 et 4 : un seul prélèvement, jamais oublié", () => {
     stripe.subs.sub_jumeau = twin;
     await send(updated(twin));
     expect([t.sub.status, twin.status]).toEqual(["active", "canceled"]);
-    expect(await billingAccount(t.org.id)).toMatchObject({ stripeSubscriptionId: t.sub.id });
+    expect((await lines(t)).map((l) => l.stripeSubscriptionId)).toEqual([t.sub.id]);
     expect((await billingAccount(t.org.id))!.alert).toContain("sub_jumeau");
     await clearBillingAlert(P.userId, t.org.id, { ip: null });
     expect((await billingAccount(t.org.id))!.alert).toBeNull();
@@ -443,11 +691,23 @@ describe("audits 2 et 4 : un seul prélèvement, jamais oublié", () => {
   it("événement perdu : la vérification du jour retrouve le paiement", async () => {
     const t = await tenant("Perdu");
     await grant(t.org.id);
-    await startCheckout(t.ctx, { packs: ["rh"], commitment: false }, "https://altair.test");
-    const p = stripe.pay();
+    await startCheckout(t.ctx, { packs: ["rh"] }, "https://altair.test");
+    stripe.pay();
     await db.update(schema.billingAccounts).set({ checkedAt: null });
     await runBilling();
-    expect(await billingAccount(t.org.id)).toMatchObject({ stripeSubscriptionId: p.sub.id, status: "trialing" });
+    expect(await billingAccount(t.org.id)).toMatchObject({ status: "trialing", establishments: 1 });
+  });
+
+  it("onglet fermé juste après la page de Stripe : l'événement abonne le compte sans son retour", async () => {
+    const t = await tenant("Ferme");
+    await grant(t.org.id);
+    await startCheckout(t.ctx, { packs: ["rh"] }, "https://altair.test");
+    const id = stripe.pay();
+    const done = { type: "checkout.session.completed", data: { object: { id } } };
+    expect((await send(done)).status).toBe(200);
+    expect((await send(done)).status).toBe(200);
+    expect(stripe.live(t.org.id)).toHaveLength(1);
+    expect((await billingAccount(t.org.id))!.status).toBe("trialing");
   });
 
   it("réponse perdue au milieu d'un changement : payé une fois, et la bonne formule le mois suivant", async () => {
@@ -479,7 +739,7 @@ describe("audits 2 et 4 : un seul prélèvement, jamais oublié", () => {
     stripe.subs.sub_nu = { ...t.sub, id: "sub_nu", metadata: {} };
     for (const id of ["sub_intrus", "sub_nu", "sub_inconnu"])
       expect((await send({ type: "customer.subscription.updated", data: { object: { id } } })).status).toBe(200);
-    expect((await billingAccount(t.org.id))!.stripeSubscriptionId).toBe(t.sub.id);
+    expect((await linesOf(db, t.org.id)).map((l) => l.stripeSubscriptionId)).toEqual([t.sub.id]);
     expect(await handleStripeEvent({ type: "charge.succeeded", data: { object: { id: "ch_1" } } })).toBe(false);
   });
 
@@ -494,7 +754,8 @@ describe("audits 2 et 4 : un seul prélèvement, jamais oublié", () => {
 describe("audits 3 et 5 : impayés, coupure, suspension, fermeture", () => {
   it("prélèvement refusé : 14 jours, deux e-mails, coupure, aucun mois facturé dans le vide, réouverture au règlement", async () => {
     const t = await subscriber("Impaye", ["rh"]);
-    await db.delete(schema.emailOutbox);
+    const [owner] = await db.select().from(schema.users).where(eq(schema.users.id, t.ctx.userId));
+    const mine = async () => (await mails()).filter((m) => m.toEmail === owner!.email);
     stripe.declined = true;
     stripe.renew(t.sub);
     const failed = {
@@ -509,11 +770,11 @@ describe("audits 3 et 5 : impayés, coupure, suspension, fermeture", () => {
     await expect(change(t, ["rh", "haccp"])).rejects.toThrow(/facture reste à régler/);
     const at = (days: number) => new Date(since.getTime() + days * DAY * 1000);
     for (const d of [0, 1, 12, 13]) await runBilling(at(d));
-    expect((await mails()).filter((m) => m.subject.includes("n'est pas passé"))).toHaveLength(2);
+    expect((await mine()).filter((m) => m.subject.includes("n'est pas passé"))).toHaveLength(2);
     expect((await state(t, at(13)))!.kind).toBe("impaye");
     await runBilling(at(15));
     expect(await state(t, at(15))).toEqual({ kind: "coupe", reason: "impaye" });
-    expect((await mails()).filter((m) => m.subject.includes("accès est arrêté"))).toHaveLength(1);
+    expect((await mine()).filter((m) => m.subject.includes("accès est arrêté"))).toHaveLength(1);
     // Accès arrêté : ses e-mails et publications automatiques aussi.
     const stopped = async () =>
       (await db.select().from(schema.organizations).where(eq(schema.organizations.id, t.org.id)))[0]!.serviceStoppedAt;
@@ -539,6 +800,10 @@ describe("audits 3 et 5 : impayés, coupure, suspension, fermeture", () => {
       status: "open",
       created: Math.floor(Date.now() / 1000) - 20 * DAY,
       amount_remaining: 6900,
+      total: 8280,
+      number: "ALT-0",
+      invoice_pdf: "",
+      parent: { subscription_details: { subscription: t.sub.id } },
       cents: 6900,
     });
     await send(updated(t.sub));
@@ -581,7 +846,7 @@ describe("audits 3 et 5 : impayés, coupure, suspension, fermeture", () => {
     expect(t.sub.status).toBe("canceled");
     const w = await tenant("Efface2");
     await grant(w.org.id);
-    await startCheckout(w.ctx, { packs: ["rh"], commitment: false }, "https://x");
+    await startCheckout(w.ctx, { packs: ["rh"] }, "https://x");
     await endSubscriptionForErasure(w.org.id);
     expect(Object.values(stripe.sessions).at(-1)!.status).toBe("expired");
   });
@@ -627,16 +892,16 @@ describe("passe automatique et membres déjà inscrits", () => {
       .insert(schema.billingAccounts)
       .values([{ organizationId: t.org.id, offer: "essai", freeUntil: new Date("2027-01-07T10:00:00Z") }]);
     await grant(s.org.id);
-    await startCheckout(s.ctx, { packs: ["rh"], commitment: false }, "https://altair.test");
-    const p = stripe.pay();
-    await finishCheckout(s.ctx, p.session);
+    await startCheckout(s.ctx, { packs: ["rh"] }, "https://altair.test");
+    await finishCheckout(s.ctx, stripe.pay());
     await addEstablishment(s, "Deuxième");
 
     vi.stubEnv("STRIPE_SECRET_KEY", "");
     expect(await runBilling(now)).toEqual({ mails: 0, quantities: 0, failed: 0 });
     vi.stubEnv("STRIPE_SECRET_KEY", "sk_test_simule");
     expect(await runBilling(now)).toEqual({ mails: 2, quantities: 1, failed: 0 });
-    expect(p.sub.items.data[0]!.quantity).toBe(2);
+    expect(stripe.live(s.org.id).map((x) => x.status)).toEqual(["trialing", "trialing"]);
+    expect(stripe.invoices).toHaveLength(0);
     expect(await runBilling(now)).toEqual({ mails: 0, quantities: 0, failed: 0 });
     const m = (await mails()).find((x) => x.text.includes("7 janvier 2027"));
     expect(m!.text).toMatch(/69\s€ HT par module/);

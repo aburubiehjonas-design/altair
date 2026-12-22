@@ -854,6 +854,56 @@ erDiagram
     uuid updated_by FK
     timestamptz updated_at
   }
+  xiaohongshu_posts {
+    uuid id PK
+    uuid organization_id FK
+    uuid establishment_id FK
+    text kind
+    text source
+    text source_key
+    text label
+    text title
+    text body
+    text french
+    text__ hashtags
+    uuid__ media_ids
+    timestamptz scheduled_at
+    text status
+    timestamptz remind_at
+    timestamptz published_at
+    timestamptz comments_at
+    smallint comments_step
+    boolean comments_due
+    integer views
+    integer likes
+    integer saves
+    integer comments
+    timestamptz stats_at
+    uuid approved_by FK
+    uuid created_by FK
+    timestamptz created_at
+    timestamptz updated_at
+  }
+  xiaohongshu_profiles {
+    uuid establishment_id PK
+    uuid organization_id FK
+    text account_name
+    text account_key
+    timestamptz linked_at
+    uuid linked_by FK
+    boolean auto_photos
+    boolean auto_closures
+    boolean auto_menus
+    boolean auto_instagram
+    timestamptz auto_since
+    boolean remind_publish
+    boolean remind_comments
+    boolean menu_zh
+    boolean alipay
+    jsonb dish_names
+    uuid updated_by FK
+    timestamptz updated_at
+  }
   customers ||--o{ campaign_recipients : "customer_id"
   customers ||--o{ leads : "customer_id"
   customers ||--o{ loyalty_cards : "customer_id"
@@ -903,6 +953,8 @@ erDiagram
   establishments ||--o{ studio_visuals : "establishment_id"
   establishments ||--o{ whatsapp_sends : "establishment_id"
   establishments ||--o{ whatsapp_settings : "establishment_id"
+  establishments ||--o{ xiaohongshu_posts : "establishment_id"
+  establishments ||--o{ xiaohongshu_profiles : "establishment_id"
   floor_items ||--o{ reservation_tables : "table_id"
   floor_rooms ||--o{ floor_items : "room_id"
   google_posts ||--o{ group_campaign_sites : "google_post_id"
@@ -963,6 +1015,8 @@ erDiagram
   organizations ||--o{ studio_visuals : "organization_id"
   organizations ||--o{ whatsapp_sends : "organization_id"
   organizations ||--o{ whatsapp_settings : "organization_id"
+  organizations ||--o{ xiaohongshu_posts : "organization_id"
+  organizations ||--o{ xiaohongshu_profiles : "organization_id"
   purchase_items ||--o{ media_assets : "item_id"
   purchase_items ||--o{ media_assets : "organization_id, item_id"
   recipes ||--o{ media_assets : "organization_id, recipe_id"
@@ -1026,3 +1080,7 @@ erDiagram
   users ||--o{ studio_visuals : "created_by"
   users ||--o{ whatsapp_sends : "created_by"
   users ||--o{ whatsapp_settings : "updated_by"
+  users ||--o{ xiaohongshu_posts : "approved_by"
+  users ||--o{ xiaohongshu_posts : "created_by"
+  users ||--o{ xiaohongshu_profiles : "linked_by"
+  users ||--o{ xiaohongshu_profiles : "updated_by"

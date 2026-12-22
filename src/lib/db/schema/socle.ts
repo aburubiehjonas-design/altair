@@ -151,9 +151,15 @@ export const sessions = pgTable(
     userAgent: text("user_agent"),
     /** Session d'assistance (/plateforme) : l'administrateur ALTAIR connecté sur le compte de ce client (2 h au plus, bandeau « Quitter »). */
     impersonatorUserId: uuid("impersonator_user_id").references(() => users.id, { onDelete: "cascade" }),
+    /**
+     * Compte administrateur ALTAIR (page « Appareils connectés ») : dernière activité, écrite au plus toutes les 5 minutes,
+     * et appareil connu qui a ouvert la session. Null pour les autres comptes ou une session plus ancienne.
+     */
+    lastSeenAt: timestamp("last_seen_at", { withTimezone: true }),
+    deviceId: uuid("device_id").references((): AnyPgColumn => knownDevices.id, { onDelete: "set null" }),
     createdAt: createdAt(),
   },
-  (t) => [index("sessions_user_idx").on(t.userId)],
+  (t) => [index("sessions_user_idx").on(t.userId), index("sessions_device_id_fk_idx").on(t.deviceId)],
 );
 
 /**
@@ -814,10 +820,13 @@ export const businessDocuments = pgTable(
   },
   (t) => [
     index("business_documents_org_idx").on(t.organizationId, t.establishmentId, t.expiresOn),
-    /** Un seul document en cours par ligne de la liste et par établissement (les versions renouvelées sont archivées). */
+    /**
+     * Un seul document en cours par ligne de la liste et par établissement (les versions renouvelées sont archivées), sauf
+     * les lignes « serie_… » (v0.797) : plusieurs fichiers côte à côte (bilans de plusieurs années, bordereaux…).
+     */
     uniqueIndex("business_documents_checklist_uq")
       .on(t.organizationId, t.establishmentId, t.checklistCode)
-      .where(sql`${t.checklistCode} IS NOT NULL AND ${t.archivedAt} IS NULL`),
+      .where(sql`${t.checklistCode} IS NOT NULL AND ${t.checklistCode} NOT LIKE 'serie_%' AND ${t.archivedAt} IS NULL`),
     index("business_documents_sha_idx").on(t.organizationId, t.sha256),
     check("business_documents_size_ck", sql`${t.size} IS NULL OR ${t.size} <= 5242880`),
     check("business_documents_reminder_ck", sql`${t.reminderDays} BETWEEN 0 AND 365`),
@@ -1071,26 +1080,26 @@ export const billingAccounts = pgTable(
     offer: text("offer").$type<"lancement" | "essai">().notNull(),
     /** Fin de la période gratuite. */
     freeUntil: timestamp("free_until", { withTimezone: true }).notNull(),
-    stripeCustomerId: text("stripe_customer_id").unique(),
-    stripeSubscriptionId: text("stripe_subscription_id").unique(),
-    /** Page de paiement ouverte et pas encore terminée. */
-    checkoutSessionId: text("checkout_session_id"),
-    /** Statut de l'abonnement chez Stripe (trialing, active, past_due, unpaid, canceled…) ; vide : jamais abonné. */
+    /**
+     * Résumé des abonnements des établissements (`billing_subscriptions`), recalculé à chaque lecture de Stripe : le plus
+     * mauvais statut l'emporte. Vide : jamais abonné.
+     */
     status: text("status"),
+    /** Modules choisis, les mêmes pour tous les établissements du compte. */
     packs: jsonb("packs").$type<string[]>(),
+    /** Établissements facturés au prochain mois : la remise de groupe s'applique dès deux. */
     establishments: integer("establishments"),
-    /** Début de l'engagement d'un an (premier paiement) ; vide : sans engagement. */
-    commitmentStartedAt: timestamp("commitment_started_at", { withTimezone: true }),
     currentPeriodEnd: timestamp("current_period_end", { withTimezone: true }),
     /** Ce qui est déjà payé pour le mois en cours : un module retiré reste ouvert, et n'est pas échangé contre un autre. */
     paidPacks: jsonb("paid_packs").$type<string[]>(),
-    paidEstablishments: integer("paid_establishments"),
     /** Prix unitaire hors taxes réellement facturé par Stripe, en centimes. */
     unitCents: integer("unit_cents"),
-    /** Fin programmée de l'abonnement (résiliation demandée). */
+    /** Fin programmée de tous les abonnements (résiliation demandée). */
     cancelAt: timestamp("cancel_at", { withTimezone: true }),
     /** Première facture refusée et toujours due ; gardée après la fin de l'abonnement tant que la dette existe. */
     pastDueSince: timestamp("past_due_since", { withTimezone: true }),
+    /** Un établissement du compte n'a pas d'abonnement alors que les autres en ont un, depuis cette date. */
+    missingSince: timestamp("missing_since", { withTimezone: true }),
     /** Paiements contestés auprès de la banque : identifiant Stripe → date, et « réglé » posé dans l'Admin. */
     disputes: jsonb("disputes")
       .$type<Record<string, { since: string; settled?: boolean }>>()
@@ -1111,6 +1120,67 @@ export const billingAccounts = pgTable(
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [check("billing_accounts_offer_ck", sql`${t.offer} IN ('lancement', 'essai')`)],
+);
+
+/**
+ * Société qui paie : un client Stripe par société du compte, avec sa carte ou son mandat de prélèvement. Sans clé étrangère
+ * vers la société : une société supprimée garde ses factures et ses dettes.
+ */
+export const billingPayers = pgTable(
+  "billing_payers",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    organizationId: uuid("organization_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    companyId: uuid("company_id").notNull(),
+    name: text("name").notNull(),
+    stripeCustomerId: text("stripe_customer_id").notNull().unique(),
+    /** Page de paiement ouverte et pas encore terminée. */
+    checkoutSessionId: text("checkout_session_id"),
+    /** Moyen de paiement enregistré chez Stripe, pour l'affichage (« SEPA •••• 3000 ») ; vide : aucun. */
+    method: jsonb("method").$type<{ type: string; label: string }>(),
+    createdAt: createdAt(),
+  },
+  (t) => [uniqueIndex("billing_payers_company_uq").on(t.organizationId, t.companyId)],
+);
+
+/**
+ * Abonnement d'un établissement, recopié de Stripe : une facture par établissement. Sans clé étrangère vers l'établissement :
+ * supprimé, son abonnement s'arrête à la fin du mois payé et sa dette reste due.
+ */
+export const billingSubscriptions = pgTable(
+  "billing_subscriptions",
+  {
+    stripeSubscriptionId: text("stripe_subscription_id").primaryKey(),
+    organizationId: uuid("organization_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    payerId: uuid("payer_id")
+      .notNull()
+      .references(() => billingPayers.id, { onDelete: "cascade" }),
+    establishmentId: uuid("establishment_id").notNull(),
+    /** Statut chez Stripe (trialing, active, past_due, incomplete, unpaid, canceled…). */
+    status: text("status").notNull(),
+    packs: jsonb("packs").$type<string[]>().notNull(),
+    /** Payé pour le mois en cours ; vide pendant la période gratuite. */
+    paidPacks: jsonb("paid_packs").$type<string[]>(),
+    /** Date du dernier choix de modules : le plus récent vaut pour tous les établissements. */
+    chosenAt: timestamp("chosen_at", { withTimezone: true }).notNull(),
+    unitCents: integer("unit_cents"),
+    /** Remise de groupe posée sur cet abonnement. */
+    discounted: boolean("discounted").notNull().default(false),
+    currentPeriodEnd: timestamp("current_period_end", { withTimezone: true }),
+    cancelAt: timestamp("cancel_at", { withTimezone: true }),
+    /** Résilié par le membre (et non arrêté parce que l'établissement a été supprimé). */
+    resigned: boolean("resigned").notNull().default(false),
+    paused: boolean("paused").notNull().default(false),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index("billing_subscriptions_org_idx").on(t.organizationId),
+    index("billing_subscriptions_payer_idx").on(t.payerId),
+  ],
 );
 
 /**

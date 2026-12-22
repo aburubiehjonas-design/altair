@@ -15,19 +15,21 @@ import { pathToFileURL } from "node:url";
 
 /** Domaine de chaque service. Un nouveau service va directement dans son dossier (un test l'impose). */
 export const DOMAINES = {
+  administratif:
+    "administratif-activity administratif-board administratif-documents administratif-dossier administratif-share",
   core: "assistance-guard audit audit-chain scope access auth notification-center mail file-downloads sync-journal search alerts alerts-common alerts-operations alerts-supply feedback",
   account:
     "account account-closure accounts-setup company-autofill company-deletion connect establishment-comparison establishment-deletion establishment-groups export-archive-gate getting-started google-account login-devices members module-packs onboarding organization-export password-reset security-alerts session-organization setup setup-autofill setup-guide signup structure structure-deletion-rights tablets",
   billing: "billing-admin billing-run offer stripe-objects subscription subscription-sync trials",
   haccp:
-    "allergen-matrix haccp haccp-access haccp-alerts haccp-archive haccp-completeness haccp-cooling haccp-corrective haccp-daily haccp-dossier haccp-group haccp-history haccp-inspector-share haccp-lot-search haccp-now haccp-period-summary haccp-opened haccp-personnel haccp-pms haccp-routines haccp-seal haccp-sensors haccp-starter haccp-thermometers haccp-trace haccp-visite-blanche haccp-weekly kitchen-labels lab-sampling pest-control photo-proof product-recalls reception-haccp staff-meals stock-expiry stock-expiry-auto",
+    "allergen-matrix haccp haccp-access haccp-alerts haccp-archive haccp-completeness haccp-cooling haccp-corrective haccp-daily haccp-dossier haccp-group haccp-history haccp-import haccp-import-file haccp-inspector-share haccp-lot-search haccp-now haccp-period-summary haccp-opened haccp-personnel haccp-pms haccp-routines haccp-seal haccp-sensors haccp-starter haccp-thermometers haccp-trace haccp-visite-blanche haccp-weekly kitchen-labels lab-sampling pest-control photo-proof product-recalls reception-haccp staff-meals stock-expiry stock-expiry-auto",
   purchasing:
     "delivery-alerts express-count fee-rules food-cost inventory-import menu-engineering order-catalog order-control order-groups order-habits order-mail order-planning order-templates orders price-import price-list-inbox price-requests price-rise-alerts price-rises product-content-unit product-photo-library product-photo-lot product-photo-lot-rules product-photo-store product-photos products purchase-budgets purchase-cart purchase-dashboard purchase-families purchase-settings purchases purchases-read recipe-categories recipe-import recipe-nutrition recipes sales-recipes set-menus stock stock-transfer-moves stock-transfers supplier-control supplier-customer-refs supplier-deletion supplier-directory supplier-import supplier-offers supplier-package supplier-payment-notices supplier-rating theoretical-stock valuation",
   team: "advance-attestation auto-planning clock contract-trames dpae dpae-login emargement employee-exit employee-file employee-space file-encryption employee-transfer hour-bank hr-documents leave missed-clock own-password my-counters my-money payroll payroll-bonuses payroll-cost payroll-deductions payroll-tracking payslip-batches payslip-check planning planning-notices planning-signatures planning-strip presence-sheet rh-inspection rh-lock rh-overview rh-payroll server-productivity signatures team team-development transport",
   finance:
     "accounting-balance accounting-ledger admin-calendar pennylane-changes bank-operations customer-invoices invoice-detail pennylane-lists bank budget business-docs cashpad cash-position credit-auto credit-receipts credit-requests expenses fixed-assets fixed-charges forecast forecast-calendar invoice-board month-close payables pennylane pennylane-categories pennylane-diagnostic pennylane-matches pennylane-prices pennylane-write period-close period-guard pre-bilan profit sales sales-detail sales-history sales-import-profiles sales-settings strategy subscriptions",
   marketing:
-    "marketing-files group-bookings commercial google-booking-button google-business google-connection google-fiche google-fiche-edit google-posts google-review-cleanup loyalty loyalty-cards marketing media reply-keywords reputation reputation-policy review-autopublish review-card review-platforms seo social social-insights social-video studio today monthly-report attribution group-campaigns ads visibility whatsapp altair-pdf keywords presence social-engagement",
+    "marketing-files group-bookings commercial google-booking-button google-business google-connection google-fiche google-fiche-edit google-posts google-review-cleanup loyalty loyalty-cards marketing media reply-keywords reputation reputation-policy review-autopublish review-card review-platforms seo social social-insights social-video studio today monthly-report attribution group-campaigns ads visibility whatsapp altair-pdf keywords presence social-engagement xiaohongshu",
   reservations:
     "booking-channels customer-analytics customers floor-plan online-booking partner-bookings reservation-self-service reservations reservations-google waitlist waitlist-offer",
   compliance:
@@ -35,7 +37,7 @@ export const DOMAINES = {
   steering:
     "ai-budget automation-drafts automation-triggers automations context-data dashboard dashboard-layout home-setup home-todo public-data reporting service-briefing tasks weather",
   platform:
-    "client-measures data-room promotion db-cube db-explorer db-guard db-speed platform platform-admin platform-catalog platform-catalog-common platform-catalog-suppliers platform-family-icons platform-price-list platform-settings security-overview supervision",
+    "admin-devices client-measures data-room promotion db-cube db-explorer db-guard db-speed platform platform-admin platform-catalog platform-catalog-common platform-catalog-suppliers platform-family-icons platform-price-list platform-settings security-overview supervision",
 };
 
 const ROOT = process.cwd();

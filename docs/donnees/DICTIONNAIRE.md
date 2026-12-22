@@ -5,17 +5,17 @@ Fichier généré par `pnpm db:dictionnaire` (scripts/dictionnaire-donnees.ts) d
 `src/lib/db/schema/`. Colonnes « personnel » et « secret » : même classement qu'Admin ALTAIR › Base de données
 (jamais affichées en clair).
 
-306 tables, 4062 colonnes, 1081 clés étrangères, 1374 index, 568 contrôles, 135 déclencheurs.
+312 tables, 4168 colonnes, 1101 clés étrangères, 1404 index, 578 contrôles, 141 déclencheurs.
 
 | Domaine | Tables | Schéma des relations |
 |---|---|---|
 | [Comptes et sécurité](#securite) | 19 | [erd/securite.mmd](erd/securite.mmd) |
-| [Structure](#structure) | 21 | [erd/structure.mmd](erd/structure.mmd) |
+| [Structure](#structure) | 23 | [erd/structure.mmd](erd/structure.mmd) |
 | [RH et planning](#rh) | 44 | [erd/rh.mmd](erd/rh.mmd) |
-| [HACCP et hygiène](#haccp) | 55 | [erd/haccp.mmd](erd/haccp.mmd) |
+| [HACCP et hygiène](#haccp) | 57 | [erd/haccp.mmd](erd/haccp.mmd) |
 | [Achats et stocks](#achats) | 61 | [erd/achats.mmd](erd/achats.mmd) |
 | [Finance et ventes](#finance) | 34 | [erd/finance.mmd](erd/finance.mmd) |
-| [Clients et marketing](#clients) | 49 | [erd/clients.mmd](erd/clients.mmd) |
+| [Clients et marketing](#clients) | 51 | [erd/clients.mmd](erd/clients.mmd) |
 | [Outils et automatisations](#outils) | 23 | [erd/outils.mmd](erd/outils.mmd) |
 
 <a id="securite"></a>
@@ -42,7 +42,7 @@ Connexions, appareils, journal « qui a fait quoi », conservation.
 | [retention_holds](#t-retention_holds) | Durées de conservation (lot 3 Base de données, ADR-290) : fiche gardée au-delà de sa durée, avec le motif écrit par un responsable (litige en cours…). | 7 | RLS par organisation |
 | [retention_states](#t-retention_states) | Suivi d'une règle de conservation par organisation : premier et dernier préavis (30 jours au moins avant tout effacement), dernier passage et nombre de fiches traitées. | 9 | RLS par organisation |
 | [sensitive_views](#t-sensitive_views) | Journal des consultations sensibles (P0 §24, ADR-182) : qui a ouvert une page de finances, de banque, de salaires ou de documents confidentiels, et quand. | 6 | RLS par organisation |
-| [sessions](#t-sessions) | — | 8 | organization_id, sans RLS |
+| [sessions](#t-sessions) | — | 10 | organization_id, sans RLS |
 | [tablet_devices](#t-tablet_devices) | Tablettes de l'établissement (v0.154) : borne de pointage ou tablette HACCP appairée depuis l'administration, sans compte de gérant ouvert dessus. | 19 | RLS par organisation |
 | [users](#t-users) | — | 21 | RLS par organisation |
 
@@ -432,10 +432,12 @@ Rôle non décrit dans le schéma.
 | `user_agent` | text | oui |  | personnel |
 | `created_at` | timestamptz | non | `now()` |  |
 | `impersonator_user_id` | uuid | oui |  |  |
+| `last_seen_at` | timestamptz | oui |  |  |
+| `device_id` | uuid | oui |  |  |
 
-Clés étrangères : `impersonator_user_id` → users(id), suppression en cascade ; `organization_id` → organizations(id), suppression mise à vide ; `user_id` → users(id), suppression en cascade.
+Clés étrangères : `device_id` → known_devices(id), suppression mise à vide ; `impersonator_user_id` → users(id), suppression en cascade ; `organization_id` → organizations(id), suppression mise à vide ; `user_id` → users(id), suppression en cascade.
 
-Index : `sessions_impersonator_user_id_fkx` `btree (impersonator_user_id)` ; `sessions_organization_id_fk_idx` `btree (organization_id)` ; `sessions_pkey` (clé primaire) `btree (id)` ; `sessions_user_idx` `btree (user_id)`.
+Index : `sessions_device_id_fk_idx` `btree (device_id)` ; `sessions_impersonator_user_id_fkx` `btree (impersonator_user_id)` ; `sessions_organization_id_fk_idx` `btree (organization_id)` ; `sessions_pkey` (clé primaire) `btree (id)` ; `sessions_user_idx` `btree (user_id)`.
 
 <a id="t-tablet_devices"></a>
 
@@ -515,7 +517,9 @@ Organisations, sociétés, établissements, membres, réglages.
 
 | Table | Rôle | Colonnes | Isolation |
 |---|---|---|---|
-| [billing_accounts](#t-billing_accounts) | Offre et abonnement d'un compte (offre payante, 21/12/2026) : une ligne par organisation. | 23 | RLS par organisation |
+| [billing_accounts](#t-billing_accounts) | Offre et abonnement d'un compte (offre payante, 21/12/2026) : une ligne par organisation. | 19 | RLS par organisation |
+| [billing_payers](#t-billing_payers) | Société qui paie : un client Stripe par société du compte, avec sa carte ou son mandat de prélèvement. | 8 | RLS par organisation |
+| [billing_subscriptions](#t-billing_subscriptions) | Abonnement d'un établissement, recopié de Stripe : une facture par établissement. | 15 | RLS par organisation |
 | [billing_trials](#t-billing_trials) | Périodes gratuites déjà données, par empreinte (SIREN, adresse e-mail, nom et code postal du restaurant) : une seule période gratuite par entreprise, même après la suppression du compte. | 4 | commune |
 | [client_measures](#t-client_measures) | Mesures des vrais utilisateurs (audit performance PERF-15, v0.643) : Core Web Vitals (LCP, INP, CLS, FCP, TTFB) et erreurs du navigateur ou des applis, envoyées par les écrans eux-mêmes (aucun service extérieur). | 8 | commune |
 | [companies](#t-companies) | — | 11 | RLS par organisation |
@@ -548,19 +552,15 @@ Offre et abonnement d'un compte (offre payante, 21/12/2026) : une ligne par orga
 | `organization_id` | uuid | non |  |  |
 | `offer` | text | non |  |  |
 | `free_until` | timestamptz | non |  |  |
-| `stripe_customer_id` | text | oui |  |  |
-| `stripe_subscription_id` | text | oui |  |  |
-| `checkout_session_id` | text | oui |  |  |
 | `status` | text | oui |  |  |
 | `packs` | jsonb | oui |  |  |
 | `establishments` | integer | oui |  |  |
-| `commitment_started_at` | timestamptz | oui |  |  |
 | `current_period_end` | timestamptz | oui |  |  |
 | `paid_packs` | jsonb | oui |  |  |
-| `paid_establishments` | integer | oui |  |  |
 | `unit_cents` | integer | oui |  |  |
 | `cancel_at` | timestamptz | oui |  |  |
 | `past_due_since` | timestamptz | oui |  |  |
+| `missing_since` | timestamptz | oui |  |  |
 | `disputes` | jsonb | non | `'{}'::jsonb` |  |
 | `collection_paused` | boolean | non | `false` |  |
 | `checked_at` | timestamptz | oui |  |  |
@@ -571,9 +571,58 @@ Offre et abonnement d'un compte (offre payante, 21/12/2026) : une ligne par orga
 
 Clés étrangères : `organization_id` → organizations(id), suppression en cascade.
 
-Index : `billing_accounts_pkey` (clé primaire) `btree (organization_id)` ; `billing_accounts_stripe_customer_id_unique` (unique) `btree (stripe_customer_id)` ; `billing_accounts_stripe_subscription_id_unique` (unique) `btree (stripe_subscription_id)`.
+Index : `billing_accounts_pkey` (clé primaire) `btree (organization_id)`.
 
 Contrôles : `billing_accounts_offer_ck` `CHECK ((offer = ANY (ARRAY['lancement'::text, 'essai'::text])))`.
+
+<a id="t-billing_payers"></a>
+
+### billing_payers
+
+Société qui paie : un client Stripe par société du compte, avec sa carte ou son mandat de prélèvement.
+
+| Colonne | Type | Vide permis | Défaut | Classe |
+|---|---|---|---|---|
+| `id` | uuid | non | `gen_random_uuid()` |  |
+| `organization_id` | uuid | non |  |  |
+| `company_id` | uuid | non |  |  |
+| `name` | text | non |  | personnel |
+| `stripe_customer_id` | text | non |  |  |
+| `checkout_session_id` | text | oui |  |  |
+| `method` | jsonb | oui |  |  |
+| `created_at` | timestamptz | non | `now()` |  |
+
+Clés étrangères : `organization_id` → organizations(id), suppression en cascade.
+
+Index : `billing_payers_company_uq` (unique) `btree (organization_id, company_id)` ; `billing_payers_pkey` (clé primaire) `btree (id)` ; `billing_payers_stripe_customer_id_unique` (unique) `btree (stripe_customer_id)`.
+
+<a id="t-billing_subscriptions"></a>
+
+### billing_subscriptions
+
+Abonnement d'un établissement, recopié de Stripe : une facture par établissement.
+
+| Colonne | Type | Vide permis | Défaut | Classe |
+|---|---|---|---|---|
+| `stripe_subscription_id` | text | non |  |  |
+| `organization_id` | uuid | non |  |  |
+| `payer_id` | uuid | non |  |  |
+| `establishment_id` | uuid | non |  |  |
+| `status` | text | non |  |  |
+| `packs` | jsonb | non |  |  |
+| `paid_packs` | jsonb | oui |  |  |
+| `chosen_at` | timestamptz | non |  |  |
+| `unit_cents` | integer | oui |  |  |
+| `discounted` | boolean | non | `false` |  |
+| `current_period_end` | timestamptz | oui |  |  |
+| `cancel_at` | timestamptz | oui |  |  |
+| `resigned` | boolean | non | `false` |  |
+| `paused` | boolean | non | `false` |  |
+| `updated_at` | timestamptz | non | `now()` |  |
+
+Clés étrangères : `organization_id` → organizations(id), suppression en cascade ; `payer_id` → billing_payers(id), suppression en cascade.
+
+Index : `billing_subscriptions_org_idx` `btree (organization_id)` ; `billing_subscriptions_payer_idx` `btree (payer_id)` ; `billing_subscriptions_pkey` (clé primaire) `btree (stripe_subscription_id)`.
 
 <a id="t-billing_trials"></a>
 
@@ -853,7 +902,7 @@ Clés étrangères : `company_id` → companies(id), suppression refusée ; `org
 
 Index : `establishments_company_id_fk_idx` `btree (company_id)` ; `establishments_org_idx` `btree (organization_id)` ; `establishments_pkey` (clé primaire) `btree (id)`.
 
-Contrôles : `establishments_kind_ck` `CHECK ((kind = ANY (ARRAY['restaurant'::text, 'brasserie'::text, 'cafe'::text, 'bar'::text, 'autre'::text])))` ; `establishments_signature_auto_ck` `CHECK (((planning_signature_auto IS NULL) OR (planning_signature_auto = ANY (ARRAY['semaine'::text, 'mois'::text]))))`.
+Contrôles : `establishments_kind_ck` `CHECK ((kind = ANY (ARRAY['restaurant'::text, 'brasserie'::text, 'rapide'::text, 'cafe'::text, 'bar'::text, 'autre'::text])))` ; `establishments_signature_auto_ck` `CHECK (((planning_signature_auto IS NULL) OR (planning_signature_auto = ANY (ARRAY['semaine'::text, 'mois'::text]))))`.
 
 Déclencheurs : `establishments_normalize_contacts`.
 
@@ -2398,13 +2447,15 @@ Relevés, nettoyage, étiquettes, sondes, contrôles, maintenance.
 | [haccp_corrective_actions](#t-haccp_corrective_actions) | Registre des actions correctives HACCP (v0.136) : ouvert automatiquement à chaque écart détecté (sonde hors plage ou muette, relevés ou nettoyage non faits la veille, lot à date limite dépassée encore en stock) ou à l… | 19 | RLS par organisation |
 | [haccp_day_settings](#t-haccp_day_settings) | Heures du HACCP par établissement (v0.383, écran « À faire maintenant ») : heures des tournées de relevés de température et rappel le jour même au responsable quand une tâche HACCP n'est pas faite après son heure limite. | 12 | RLS par organisation |
 | [haccp_establishment_archives](#t-haccp_establishment_archives) | HX-22 (v0.612) : registres HACCP d'un établissement supprimé, gardés en lecture seule (dossiers PDF figés faits juste avant l'effacement). | 10 | RLS par organisation |
+| [haccp_import_batches](#t-haccp_import_batches) | Import de l'historique HACCP d'un autre logiciel : un fichier importé (Excel, CSV ou PDF), gardé tel quel avec son empreinte. | 19 | RLS par organisation |
+| [haccp_imported_records](#t-haccp_imported_records) | Une ligne d'historique importée : valeurs du fichier d'origine, auteur écrit par l'ancien logiciel, jamais un compte ALTAIR. | 19 | RLS par organisation |
 | [haccp_late_alerts](#t-haccp_late_alerts) | Rappels « tâche HACCP en retard » déjà envoyés (un seul par tâche, par établissement et par jour). | 7 | RLS par organisation |
 | [haccp_pms_profiles](#t-haccp_pms_profiles) | Plan de maîtrise sanitaire (v0.390) : ce qu'ALTAIR ne peut pas déduire des réglages (responsable, activité, eau, déchets) et la dernière validation du plan par le responsable, avec l'empreinte du plan validé : un plan… | 17 | RLS par organisation |
 | [haccp_pms_versions](#t-haccp_pms_versions) | HX-05 (v0.612) : chaque validation du plan de maîtrise sanitaire garde sa version (copie figée du plan + empreinte). | 10 | RLS par organisation |
 | [haccp_sealed_exports](#t-haccp_sealed_exports) | Registres HACCP scellés (v0.172) : empreinte SHA-256 du PDF exporté et jeton public de vérification (QR imprimé dans le PDF). | 11 | RLS par organisation |
 | [haccp_thermometers](#t-haccp_thermometers) | Thermomètres de l'établissement (v0.399) : vérifiés chaque mois dans l'eau glacée (0 °C). | 9 | RLS par organisation |
 | [incidents](#t-incidents) | Registre des incidents (hors panne d'équipement, suivie en Maintenance) : client, accident, casse, vol, sécurité, hygiène… | 18 | RLS par organisation |
-| [inspection_shares](#t-inspection_shares) | Lien temporaire en lecture seule pour un contrôleur (mode S.O.S., v0.95, ADR-105). | 16 | RLS par organisation |
+| [inspection_shares](#t-inspection_shares) | Lien temporaire en lecture seule pour un contrôleur (mode S.O.S., v0.95, ADR-105). | 17 | RLS par organisation |
 | [kitchen_labels](#t-kitchen_labels) | Étiquette cuisine imprimée : préparation maison (DLC + liste INCO), produit entamé (DLC secondaire) ou plat témoin. | 29 | RLS par organisation |
 | [lab_contracts](#t-lab_contracts) | Prélèvements laboratoire (v0.252) : contrat du laboratoire, passages (date, prélèvements, résultat) et documents (contrat, rapport ou dossier du passage), sur le modèle des nuisibles. | 14 | RLS par organisation |
 | [lab_documents](#t-lab_documents) | — | 14 | RLS par organisation |
@@ -2983,6 +3034,78 @@ Index : `haccp_establishment_archives_org_idx` `btree (organization_id, created_
 
 Déclencheurs : `haccp_establishment_archives_append_only`, `haccp_establishment_archives_no_truncate`.
 
+<a id="t-haccp_import_batches"></a>
+
+### haccp_import_batches
+
+Import de l'historique HACCP d'un autre logiciel : un fichier importé (Excel, CSV ou PDF), gardé tel quel avec son empreinte.
+
+| Colonne | Type | Vide permis | Défaut | Classe |
+|---|---|---|---|---|
+| `id` | uuid | non | `gen_random_uuid()` |  |
+| `organization_id` | uuid | non |  |  |
+| `establishment_id` | uuid | non |  |  |
+| `kind` | text | non |  |  |
+| `file_name` | text | non |  |  |
+| `mime` | text | non |  |  |
+| `file` | bytea | non |  |  |
+| `file_size` | integer | non |  |  |
+| `sha256` | text | non |  |  |
+| `period_from` | date | oui |  |  |
+| `period_to` | date | oui |  |  |
+| `record_count` | integer | non |  |  |
+| `duplicate_count` | integer | non | `0` |  |
+| `unreadable_count` | integer | non | `0` |  |
+| `created_by` | uuid | non |  |  |
+| `created_at` | timestamptz | non | `now()` |  |
+| `cancelled_at` | timestamptz | oui |  |  |
+| `cancelled_by` | uuid | oui |  |  |
+| `cancel_reason` | text | oui |  | personnel |
+
+Clés étrangères : `cancelled_by` → users(id), suppression aucune action ; `created_by` → users(id), suppression aucune action ; `establishment_id` → establishments(id), suppression refusée ; `organization_id` → organizations(id), suppression en cascade.
+
+Index : `haccp_import_batches_cancelled_by_fkx` `btree (cancelled_by)` ; `haccp_import_batches_created_by_fkx` `btree (created_by)` ; `haccp_import_batches_est_idx` `btree (organization_id, establishment_id, created_at)` ; `haccp_import_batches_establishment_fkx` `btree (establishment_id)` ; `haccp_import_batches_file_uq` (unique) `btree (establishment_id, sha256) WHERE (cancelled_at IS NULL)` ; `haccp_import_batches_pkey` (clé primaire) `btree (id)`.
+
+Contrôles : `haccp_import_batches_kind_ck` `CHECK ((kind = ANY (ARRAY['mixte'::text, 'temperatures'::text, 'nettoyage'::text, 'receptions'::text, 'tracabilite'::text, 'huiles'::text, 'checklists'::text, 'produit'::text])))` ; `haccp_import_batches_size_ck` `CHECK (((file_size >= 1) AND (file_size <= 5242880)))`.
+
+Déclencheurs : `haccp_import_batches_cancel_only`, `haccp_import_batches_no_delete`, `haccp_import_batches_no_truncate`.
+
+<a id="t-haccp_imported_records"></a>
+
+### haccp_imported_records
+
+Une ligne d'historique importée : valeurs du fichier d'origine, auteur écrit par l'ancien logiciel, jamais un compte ALTAIR.
+
+| Colonne | Type | Vide permis | Défaut | Classe |
+|---|---|---|---|---|
+| `id` | uuid | non | `gen_random_uuid()` |  |
+| `organization_id` | uuid | non |  |  |
+| `establishment_id` | uuid | non |  |  |
+| `batch_id` | uuid | non |  |  |
+| `kind` | text | non |  |  |
+| `occurred_at` | timestamptz | non |  |  |
+| `has_time` | boolean | non |  |  |
+| `item` | text | non |  |  |
+| `detail` | text | non | `''::text` |  |
+| `value` | text | non | `''::text` |  |
+| `conform` | boolean | oui |  |  |
+| `corrective_action` | text | oui |  |  |
+| `comment` | text | oui |  | personnel |
+| `done_by` | text | oui |  |  |
+| `dedup_key` | text | non |  |  |
+| `cancelled_at` | timestamptz | oui |  |  |
+| `cancelled_by` | uuid | oui |  |  |
+| `cancel_reason` | text | oui |  | personnel |
+| `created_at` | timestamptz | non | `now()` |  |
+
+Clés étrangères : `batch_id` → haccp_import_batches(id), suppression refusée ; `cancelled_by` → users(id), suppression aucune action ; `establishment_id` → establishments(id), suppression refusée ; `organization_id` → organizations(id), suppression en cascade.
+
+Index : `haccp_imported_records_batch_idx` `btree (batch_id)` ; `haccp_imported_records_cancelled_by_fkx` `btree (cancelled_by)` ; `haccp_imported_records_dedup_uq` (unique) `btree (establishment_id, dedup_key) WHERE (cancelled_at IS NULL)` ; `haccp_imported_records_est_idx` `btree (organization_id, establishment_id, kind, occurred_at)` ; `haccp_imported_records_establishment_fkx` `btree (establishment_id)` ; `haccp_imported_records_pkey` (clé primaire) `btree (id)`.
+
+Contrôles : `haccp_imported_records_kind_ck` `CHECK ((kind = ANY (ARRAY['temperatures'::text, 'nettoyage'::text, 'receptions'::text, 'tracabilite'::text, 'huiles'::text, 'checklists'::text, 'produit'::text])))`.
+
+Déclencheurs : `haccp_imported_records_cancel_only`, `haccp_imported_records_no_delete`, `haccp_imported_records_no_truncate`.
+
 <a id="t-haccp_late_alerts"></a>
 
 ### haccp_late_alerts
@@ -3169,12 +3292,13 @@ Lien temporaire en lecture seule pour un contrôleur (mode S.O.S., v0.95, ADR-10
 | `scope` | text | non | `'conformite'::text` |  |
 | `period_from` | date | oui |  |  |
 | `period_to` | date | oui |  |  |
+| `pieces` | jsonb | non | `'[]'::jsonb` |  |
 
 Clés étrangères : `created_by` → users(id), suppression mise à vide ; `establishment_id` → establishments(id), suppression en cascade ; `organization_id` → organizations(id), suppression en cascade.
 
 Index : `inspection_shares_created_by_fkx` `btree (created_by)` ; `inspection_shares_est_idx` `btree (organization_id, establishment_id)` ; `inspection_shares_establishment_id_fk_idx` `btree (establishment_id)` ; `inspection_shares_pkey` (clé primaire) `btree (id)` ; `inspection_shares_token_uq` (unique) `btree (token_hash)`.
 
-Contrôles : `inspection_shares_scope_ck` `CHECK (((scope = ANY (ARRAY['conformite'::text, 'haccp'::text, 'rh'::text])) AND ((scope = 'conformite'::text) OR ((period_from IS NOT NULL) AND (period_to IS NOT NULL) AND (period_from <= period_to)))))`.
+Contrôles : `inspection_shares_scope_ck` `CHECK (((scope = ANY (ARRAY['conformite'::text, 'haccp'::text, 'rh'::text, 'administratif'::text])) AND ((scope = 'conformite'::text) OR ((period_from IS NOT NULL) AND (period_to IS NOT NULL) AND (period_from <= period_to)))))`.
 
 <a id="t-kitchen_labels"></a>
 
@@ -6859,6 +6983,8 @@ Réservations, clients, avis, réseaux, affichage, carte.
 | [studio_visuals](#t-studio_visuals) | Visuel enregistré : modèle (menu du jour, plat, événement, avis), format (carré, portrait, story, Facebook), contenu saisi et photo éventuelle. | 13 | RLS par organisation |
 | [whatsapp_sends](#t-whatsapp_sends) | Message WhatsApp automatique (modèle validé par Meta) à un client d'accord : file d'envoi et historique. | 15 | RLS par organisation |
 | [whatsapp_settings](#t-whatsapp_settings) | WhatsApp d'un établissement (v0.447, Marketing › WhatsApp) : numéro pour le bouton « Écrire sur WhatsApp » (gratuit) et, en option, compte WhatsApp Business Platform (API Cloud de Meta) du restaurant pour les envois a… | 10 | RLS par organisation |
+| [xiaohongshu_posts](#t-xiaohongshu_posts) | Publications Xiaohongshu préparées par ALTAIR et publiées à la main par une personne (v0.791). | 28 | RLS par organisation |
+| [xiaohongshu_profiles](#t-xiaohongshu_profiles) | Xiaohongshu (v0.791) : compte relié (un lien de profil par établissement, jamais de mot de passe) et réglages. | 18 | RLS par organisation |
 
 <a id="t-ad_budgets"></a>
 
@@ -8358,6 +8484,82 @@ Index : `whatsapp_settings_org_idx` `btree (organization_id)` ; `whatsapp_settin
 
 Contrôles : `whatsapp_settings_cap_ck` `CHECK (((monthly_cap >= 1) AND (monthly_cap <= 10000)))` ; `whatsapp_settings_phone_ck` `CHECK (((contact_phone IS NULL) OR (contact_phone ~ '^[1-9][0-9]{7,14}$'::text)))`.
 
+<a id="t-xiaohongshu_posts"></a>
+
+### xiaohongshu_posts
+
+Publications Xiaohongshu préparées par ALTAIR et publiées à la main par une personne (v0.791).
+
+| Colonne | Type | Vide permis | Défaut | Classe |
+|---|---|---|---|---|
+| `id` | uuid | non | `gen_random_uuid()` |  |
+| `organization_id` | uuid | non |  |  |
+| `establishment_id` | uuid | non |  |  |
+| `kind` | text | non |  |  |
+| `source` | text | non | `'manuel'::text` |  |
+| `source_key` | text | oui |  |  |
+| `label` | text | non |  |  |
+| `title` | text | non |  |  |
+| `body` | text | non |  | personnel |
+| `french` | text | oui |  |  |
+| `hashtags` | text[] | non | `'{}'::text[]` |  |
+| `media_ids` | uuid[] | non |  |  |
+| `scheduled_at` | timestamptz | non |  |  |
+| `status` | text | non |  |  |
+| `remind_at` | timestamptz | oui |  |  |
+| `published_at` | timestamptz | oui |  |  |
+| `comments_at` | timestamptz | oui |  |  |
+| `comments_step` | smallint | non | `0` |  |
+| `comments_due` | boolean | non | `false` |  |
+| `views` | integer | oui |  |  |
+| `likes` | integer | oui |  |  |
+| `saves` | integer | oui |  |  |
+| `comments` | integer | oui |  |  |
+| `stats_at` | timestamptz | oui |  |  |
+| `approved_by` | uuid | oui |  |  |
+| `created_by` | uuid | oui |  |  |
+| `created_at` | timestamptz | non | `now()` |  |
+| `updated_at` | timestamptz | non | `now()` |  |
+
+Clés étrangères : `approved_by` → users(id), suppression mise à vide ; `created_by` → users(id), suppression mise à vide ; `establishment_id` → establishments(id), suppression en cascade ; `organization_id` → organizations(id), suppression en cascade.
+
+Index : `xiaohongshu_posts_approved_by_idx` `btree (approved_by)` ; `xiaohongshu_posts_cal_idx` `btree (organization_id, establishment_id, scheduled_at)` ; `xiaohongshu_posts_comments_idx` `btree (comments_at) WHERE (comments_at IS NOT NULL)` ; `xiaohongshu_posts_created_by_idx` `btree (created_by)` ; `xiaohongshu_posts_establishment_idx` `btree (establishment_id)` ; `xiaohongshu_posts_pkey` (clé primaire) `btree (id)` ; `xiaohongshu_posts_remind_idx` `btree (remind_at) WHERE (remind_at IS NOT NULL)` ; `xiaohongshu_posts_source_uq` (unique) `btree (establishment_id, source, source_key) WHERE (source_key IS NOT NULL)`.
+
+Contrôles : `xiaohongshu_posts_kind_ck` `CHECK ((kind = ANY (ARRAY['plat'::text, 'menu'::text, 'soiree'::text, 'fermeture'::text, 'ambiance'::text])))` ; `xiaohongshu_posts_media_ck` `CHECK (((cardinality(media_ids) >= 1) AND (cardinality(media_ids) <= 18)))` ; `xiaohongshu_posts_source_ck` `CHECK ((source = ANY (ARRAY['manuel'::text, 'photo'::text, 'fermeture'::text, 'menu'::text, 'instagram'::text])))` ; `xiaohongshu_posts_stats_ck` `CHECK (((COALESCE(views, 0) >= 0) AND (COALESCE(likes, 0) >= 0) AND (COALESCE(saves, 0) >= 0) AND (COALESCE(comments, 0) >= 0)))` ; `xiaohongshu_posts_status_ck` `CHECK ((status = ANY (ARRAY['a_valider'::text, 'prete'::text, 'programmee'::text, 'publiee'::text, 'annulee'::text])))` ; `xiaohongshu_posts_text_ck` `CHECK ((((char_length(title) >= 1) AND (char_length(title) <= 20)) AND ((char_length(body) >= 1) AND (char_length(body) <= 1000)) AND (cardinality(hashtags) <= 10)))`.
+
+<a id="t-xiaohongshu_profiles"></a>
+
+### xiaohongshu_profiles
+
+Xiaohongshu (v0.791) : compte relié (un lien de profil par établissement, jamais de mot de passe) et réglages.
+
+| Colonne | Type | Vide permis | Défaut | Classe |
+|---|---|---|---|---|
+| `establishment_id` | uuid | non |  |  |
+| `organization_id` | uuid | non |  |  |
+| `account_name` | text | oui |  |  |
+| `account_key` | text | oui |  |  |
+| `linked_at` | timestamptz | oui |  |  |
+| `linked_by` | uuid | oui |  |  |
+| `auto_photos` | boolean | non | `false` |  |
+| `auto_closures` | boolean | non | `false` |  |
+| `auto_menus` | boolean | non | `false` |  |
+| `auto_instagram` | boolean | non | `false` |  |
+| `auto_since` | timestamptz | oui |  |  |
+| `remind_publish` | boolean | non | `true` |  |
+| `remind_comments` | boolean | non | `true` |  |
+| `menu_zh` | boolean | non | `false` |  |
+| `alipay` | boolean | non | `false` |  |
+| `dish_names` | jsonb | non | `'{}'::jsonb` |  |
+| `updated_by` | uuid | oui |  |  |
+| `updated_at` | timestamptz | non | `now()` |  |
+
+Clés étrangères : `establishment_id` → establishments(id), suppression en cascade ; `linked_by` → users(id), suppression mise à vide ; `organization_id` → organizations(id), suppression en cascade ; `updated_by` → users(id), suppression mise à vide.
+
+Index : `xiaohongshu_profiles_account_uq` (unique) `btree (organization_id, account_key) WHERE (account_key IS NOT NULL)` ; `xiaohongshu_profiles_linked_by_idx` `btree (linked_by)` ; `xiaohongshu_profiles_org_idx` `btree (organization_id)` ; `xiaohongshu_profiles_pkey` (clé primaire) `btree (establishment_id)` ; `xiaohongshu_profiles_updated_by_idx` `btree (updated_by)`.
+
+Contrôles : `xiaohongshu_profiles_link_ck` `CHECK (((account_key IS NULL) = (account_name IS NULL)))`.
+
 <a id="outils"></a>
 
 ## Outils et automatisations
@@ -8674,7 +8876,7 @@ Documents de l'établissement et leurs échéances (lot 8, étape 2) : assurance
 
 Clés étrangères : `created_by` → users(id), suppression aucune action ; `duplicate_of_id` → business_documents(id), suppression mise à vide ; `establishment_id` → establishments(id), suppression refusée ; `organization_id` → organizations(id), suppression en cascade ; `replaced_by_id` → business_documents(id), suppression mise à vide.
 
-Index : `business_documents_checklist_uq` (unique) `btree (organization_id, establishment_id, checklist_code) WHERE ((checklist_code IS NOT NULL) AND (archived_at IS NULL))` ; `business_documents_created_by_fkx` `btree (created_by)` ; `business_documents_duplicate_of_id_fk_idx` `btree (duplicate_of_id)` ; `business_documents_establishment_id_fk_idx` `btree (establishment_id)` ; `business_documents_org_idx` `btree (organization_id, establishment_id, expires_on)` ; `business_documents_pkey` (clé primaire) `btree (id)` ; `business_documents_replaced_by_id_fk_idx` `btree (replaced_by_id)` ; `business_documents_sha_idx` `btree (organization_id, sha256)`.
+Index : `business_documents_checklist_uq` (unique) `btree (organization_id, establishment_id, checklist_code) WHERE ((checklist_code IS NOT NULL) AND (checklist_code !~~ 'serie_%'::text) AND (archived_at IS NULL))` ; `business_documents_created_by_fkx` `btree (created_by)` ; `business_documents_duplicate_of_id_fk_idx` `btree (duplicate_of_id)` ; `business_documents_establishment_id_fk_idx` `btree (establishment_id)` ; `business_documents_org_idx` `btree (organization_id, establishment_id, expires_on)` ; `business_documents_pkey` (clé primaire) `btree (id)` ; `business_documents_replaced_by_id_fk_idx` `btree (replaced_by_id)` ; `business_documents_sha_idx` `btree (organization_id, sha256)`.
 
 Contrôles : `business_documents_notice_ck` `CHECK (((notice_on IS NULL) OR (expires_on IS NULL) OR (notice_on <= expires_on)))` ; `business_documents_reminder_ck` `CHECK (((reminder_days >= 0) AND (reminder_days <= 365)))` ; `business_documents_sensitivity_ck` `CHECK ((sensitivity = ANY (ARRAY['normal'::text, 'confidentiel'::text, 'restreint'::text])))` ; `business_documents_size_ck` `CHECK (((size IS NULL) OR (size <= 5242880)))`.
 

@@ -123,6 +123,8 @@ export const GUARDED_REGISTRIES = [
   "haccp_pms_versions",
   "haccp_establishment_archives",
   "equipment_threshold_changes",
+  "haccp_import_batches",
+  "haccp_imported_records",
 ] as const;
 
 export async function registryGuardProblems(dbx: DB = defaultDb): Promise<string[]> {

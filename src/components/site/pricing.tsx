@@ -126,7 +126,7 @@ export function PriceCards({ signupOpen }: { signupOpen: boolean }) {
               Groupe : −{GROUP_DISCOUNT_PERCENT} % dès deux établissements
             </h3>
             <p className="mt-2 text-body leading-relaxed text-muted">
-              Avec un engagement d&apos;un an, payé chaque mois et renouvelé à la date anniversaire.
+              Remise automatique, sans engagement. Chaque établissement a sa propre facture, au nom de sa société.
             </p>
           </div>
           <p className="num text-body font-semibold">

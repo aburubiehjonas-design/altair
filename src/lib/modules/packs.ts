@@ -101,6 +101,7 @@ export const PACKS: readonly PackDef[] = [
       "clientele",
       "marketing",
       "whatsapp",
+      "xiaohongshu",
     ],
     shortcuts: [
       { href: "/marketing-aujourdhui", label: "Aujourd'hui", permission: "marketing.view" },
@@ -148,11 +149,12 @@ export const PACKS: readonly PackDef[] = [
 ];
 
 /**
- * Modules communs à toute offre : l'Administration seule (indispensable au compte). Depuis le 05/12/2026 un compte ne
+ * Modules communs à toute offre : l'Administration (indispensable au compte) et, depuis la v0.797, le module
+ * Administratif (documents, dossiers de contrôle, affichage obligatoire), utile quel que soit le pack. Depuis le 05/12/2026 un compte ne
  * voit que ses modules (demande du porteur) ; documents, conformité, automatisations, intégrations et configuration
  * guidée passent sous l'interrupteur `outils-secondaires`.
  */
-export const CORE_MODULES: readonly string[] = ["administration"];
+export const CORE_MODULES: readonly string[] = ["administration", "administratif"];
 
 /** Les « côtés » d'ALTAIR qui peuvent être masqués d'un seul geste. */
 export type Side = "finance-pilotage" | "autres-modules" | "outils-secondaires";

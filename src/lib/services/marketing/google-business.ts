@@ -70,7 +70,7 @@ export { GoogleError, GOOGLE_PROVIDER };
 const C = schema.integrationConnections,
   V = schema.reviews;
 /** Bouton existant « Se connecter avec Google » (Comptes à relier) : seule façon de relier Google à ALTAIR. */
-export const GOOGLE_CONNECT_HREF = "/connect/comptes";
+export const GOOGLE_CONNECT_HREF = "/administration/connexions";
 /** Intervalle minimal entre deux relevés des chiffres de la fiche (API Performance : données journalières). */
 export const INSIGHTS_INTERVAL_MS = 12 * 3_600_000;
 

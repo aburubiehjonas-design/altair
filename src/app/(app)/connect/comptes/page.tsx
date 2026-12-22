@@ -118,7 +118,10 @@ export default async function AccountsPage({
                     {i.fallback.label}
                   </Link>
                 )}
-                <Link href={`/connect/${i.provider}`} className="self-center text-xs text-muted underline">
+                <Link
+                  href={`/connect/${i.provider}`}
+                  className="inline-flex min-h-6 items-center self-center text-xs text-muted underline"
+                >
                   Détails
                 </Link>
               </div>

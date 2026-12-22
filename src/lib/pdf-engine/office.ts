@@ -13,7 +13,7 @@
 import { mkdir, readFile, readdir, writeFile } from "node:fs/promises";
 import { basename, join } from "node:path";
 import { unzipSync } from "fflate";
-import { PdfEngineError, runEngine } from "./exec";
+import { PdfEngineError, oneJobAtATime, runEngine, withWorkDir } from "./exec";
 import { putInput } from "./inspect";
 import { missingAmounts, normalizedWords, wordRetention } from "./parse";
 import { preparePdf, requirePdfPermission, type InputFile } from "./prepare";
@@ -158,6 +158,18 @@ async function onlyFile(outDir: string, ext: string): Promise<string> {
   const files = (await readdir(outDir)).filter((f) => f.toLowerCase().endsWith(`.${ext}`));
   if (!files.length) throw new PdfEngineError("LibreOffice n'a produit aucun fichier : document illisible ou protégé.");
   return join(outDir, files[0]!);
+}
+
+/** Classeur de l'ancien format Excel (.xls binaire) converti en .xlsx : cellules et formats de date gardés, macros jamais lancées. */
+export async function xlsToXlsx(bytes: Uint8Array): Promise<Uint8Array> {
+  return oneJobAtATime(() =>
+    withWorkDir(async (dir) => {
+      const src = await putInput(dir, "source.xls", bytes);
+      const out = join(dir, "xlsx");
+      await soffice(dir, ["--convert-to", "xlsx:Calc MS Excel 2007 XML", src], out);
+      return new Uint8Array(await readFile(await onlyFile(out, "xlsx")));
+    }),
+  );
 }
 
 async function pdfText(dir: string, file: string): Promise<string> {

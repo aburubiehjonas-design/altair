@@ -10,12 +10,12 @@ import { writeAudit } from "@/lib/services/core/audit";
 import { enqueueMail, platformMail } from "@/lib/services/core/mail";
 import { assertPlatformAdmin } from "@/lib/services/platform/platform";
 import {
-  anniversaryMail,
   billingAlertMail,
   establishmentsMail,
   firstPaymentMail,
   freeEndedMail,
   freeEndingMail,
+  missingEstablishmentMail,
   offerNoticeMail,
   paymentCutMail,
   paymentFailedMail,
@@ -29,14 +29,12 @@ import {
   disputedSince,
   dueFreeReminder,
   isLive,
-  nextAnniversary,
   warnedOfEnd,
 } from "@/lib/billing/state";
 import { paymentReady, stripeRequest } from "@/lib/billing/stripe-client";
 import { billingAccount, grantOffer, insertOffer, realAccount, type BillingAccount } from "./offer";
-import { stopSubscription } from "./stripe-objects";
-import { endSubscriptionForErasure, pauseCollection, syncEstablishments } from "./subscription";
-import { reconcile, recordDispute, refreshService, syncLocked, withAccount } from "./subscription-sync";
+import { endSubscriptionForErasure, pauseCollection, stopAll, syncEstablishments } from "./subscription";
+import { payersOf, reconcile, recordDispute, refreshService, withAccount } from "./subscription-sync";
 import { earlierTrial, purgeOldTrials, rememberTrial } from "./trials";
 
 type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
@@ -83,6 +81,14 @@ export function dueNotice(a: BillingAccount, now: Date): Notice | null {
   const iso = (d: Date) => d.toISOString().slice(0, 10);
   const disputed = disputedSince(a.disputes);
   const since = disputed ?? a.pastDueSince;
+  if (!since && a.missingSince && isLive(a.status) && !a.cancelAt) {
+    const until = new Date(a.missingSince.getTime() + GRACE_DAYS * DAY);
+    const key = `sans-abonnement${now >= until ? "-coupe" : until.getTime() - now.getTime() <= LAST_CALL_DAYS * DAY ? "-rappel" : ""}`;
+    return once({
+      key: `${key}:${iso(a.missingSince)}`,
+      mail: (b) => missingEstablishmentMail({ ...b, until, cut: now >= until }),
+    });
+  }
   if (since) {
     const until = new Date(since.getTime() + GRACE_DAYS * DAY);
     const dispute = !!disputed;
@@ -104,11 +110,6 @@ export function dueNotice(a: BillingAccount, now: Date): Notice | null {
         mail: (b) => firstPaymentMail({ ...b, until, amount: monthly(a) }),
       });
     }
-    if (a.commitmentStartedAt && a.commitmentStartedAt <= now) {
-      const on = nextAnniversary(a.commitmentStartedAt, now);
-      if (on.getTime() - now.getTime() <= 30 * DAY)
-        return once({ key: `anniversaire:${iso(on)}`, mail: (b) => anniversaryMail({ ...b, on }) });
-    }
     return null;
   }
   // Déjà abonné puis arrêté : la fin de la période gratuite est passée depuis longtemps, rien à rappeler.
@@ -128,7 +129,7 @@ export function dueNotice(a: BillingAccount, now: Date): Notice | null {
 /** Prix mensuel réellement facturé, hors taxes et toutes taxes comprises ; null si l'abonnement est illisible. */
 export function monthly(a: BillingAccount): Quote | null {
   const packs = (a.packs ?? []).filter(isPackCode);
-  return packs.length && a.establishments ? quote(packs, a.establishments, !!a.commitmentStartedAt, a.unitCents) : null;
+  return packs.length && a.establishments ? quote(packs, a.establishments, undefined, a.unitCents) : null;
 }
 
 async function send(tx: Tx, box: Mailbox, a: { organizationId: string; organization: string }, n: Notice, now: Date) {
@@ -174,12 +175,9 @@ async function runAccount(id: string, org: Org, now: Date, dbx: DB): Promise<num
   const changed = await withAccount(id, dbx, (tx, a) => syncEstablishments(tx, a, now));
   await withAccount(id, dbx, async (tx, a) => {
     const state = billingState(a, now, true);
-    if (state?.kind === "coupe" && a.stripeSubscriptionId && isLive(a.status)) {
+    if (state?.kind === "coupe" && isLive(a.status)) {
       const next = a.currentPeriodEnd?.getTime() ?? 0;
-      if (state.reason === "litige" || next - now.getTime() < STOP_BEFORE_MS) {
-        await stopSubscription(a.stripeSubscriptionId);
-        await syncLocked(tx, a, a.stripeSubscriptionId, now);
-      }
+      if (state.reason === "litige" || next - now.getTime() < STOP_BEFORE_MS) await stopAll(tx, a, now);
     }
     // Fin de période jamais annoncée (paiement ouvert après coup) : sept jours et un rappel, une seule fois.
     if (!a.status && a.freeUntil <= now && !warnedOfEnd(a))
@@ -303,7 +301,8 @@ export async function runBilling(now = new Date(), dbx: DB = defaultDb) {
         const before = await billingAccount(id, dbx);
         // Suppression décidée par ALTAIR (compte fermé à tous) : plus aucun prélèvement pendant les 30 jours d'attente.
         if (org.suspendedAt && org.closureRequestedAt) {
-          if (before && (isLive(before.status) || before.checkoutSessionId)) await endSubscriptionForErasure(id, dbx);
+          const open = before && (await payersOf(dbx, id)).some((p) => p.checkoutSessionId);
+          if (before && (isLive(before.status) || open)) await endSubscriptionForErasure(id, dbx);
           return;
         }
         const establishments = await runAccount(id, org, now, dbx);

@@ -1,6 +1,13 @@
 # Feuille de route
 
-**22/12/2026 (v0.790)** : offre payante prête : 6 mois gratuits aux 10 premiers membres avec les vraies places restantes, 2 mois d'essai ensuite, tarifs sur le site, page Abonnement (carte ou prélèvement, factures, résiliation), nouvelles conditions d'utilisation. Reste K-790.
+**22/12/2026 (v0.799)** : offre payante prête : 6 mois gratuits aux 10 premiers membres avec les vraies places restantes, 2 mois d'essai ensuite, tarifs sur le site, page Abonnement (prélèvement SEPA ou carte, une facture par établissement, remise automatique, résiliation), nouvelles conditions d'utilisation. Reste K-790.
+**22/12/2026 (v0.798.1)** : l'administrateur ALTAIR connecté chez un client n'est plus déconnecté en enregistrant, et revient sur ALTAIR sans « Accès refusé » (cloisonnement 0291) ; un gérant de plusieurs restaurants change à nouveau de restaurant.
+
+**22/12/2026 (v0.798)** : HACCP, chaque restaurant peut reprendre l'historique de son ancien logiciel (Excel, CSV, PDF), marqué « Importé » jusque dans le dossier du contrôleur (K-778).
+**22/12/2026 (v0.797)** : nouveau module Administratif, lot 1 : tous les papiers du restaurant, un dossier par contrôle à donner par QR code, e-mail ou ZIP, affichage obligatoire ; relié à HACCP et RH. Suite : annuaire, fiches de poste, étapes de vente et QCM, Objectif/Analyse.
+**22/12/2026 (v0.793)** : Commander, un produit ajouté au panier pendant le chargement du panier partagé n'est plus effacé.
+**22/12/2026 (v0.792)** : DPAE transmises à l'URSSAF par le compte concentrateur d'ALTAIR, pour les établissements qui l'autorisent, sans mot de passe à confier. Mode essai jusqu'au feu vert de Jonas (K-777).
+**22/12/2026 (v0.791)** : Marketing, Xiaohongshu : ALTAIR prépare les publications en chinois, sonne à l'heure et propose les réponses aux commentaires ; une personne publie (K-776).
 
 **21/12/2026 (v0.788)** : site vitrine, la liste « Bientôt » ne cite plus les modules retirés du logiciel (Réservations, Service du jour, Documents, Automatisations).
 **21/12/2026 (v0.787)** : pages communes 100/100, tour 6 : notifications identiques regroupées sur la journée.

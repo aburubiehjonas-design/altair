@@ -317,6 +317,28 @@ async function registerPdf(
   });
 }
 
+type MedicalRow = { name: string; last: string | null; next: string | null };
+const medicalTable = (rows: MedicalRow[]): Block => ({
+  kind: "table",
+  size: 8,
+  columns: [
+    { label: "Salarié", width: 2 },
+    { label: "Dernière visite", width: 1.2 },
+    { label: "Prochaine visite prévue", width: 1.4 },
+  ],
+  rows: rows.map((m) => [m.name, fr(m.last) || "Non renseignée", fr(m.next) || "Non renseignée"]),
+});
+/** Dates de visite seules (module Administratif) : aucun document de santé. */
+const medicalPdf = (est: string, rows: MedicalRow[], today: string) =>
+  renderPdf(
+    [
+      { kind: "title", text: "Suivi médical des salariés" },
+      { kind: "subtitle", text: `${est} · édité le ${fr(today)} · dates saisies par l'établissement` },
+      medicalTable(rows),
+    ],
+    { title: "Suivi médical des salariés", author: "ALTAIR", subject: est, footer: `${est} · suivi médical` },
+  );
+
 async function summaryPdf(
   c: Check,
   inspector: PackInspector,
@@ -355,16 +377,7 @@ async function summaryPdf(
   if (opts.medical?.length)
     blocks.push(
       { kind: "heading", text: "Suivi médical (dates saisies par l'établissement)" },
-      {
-        kind: "table",
-        size: 8,
-        columns: [
-          { label: "Salarié", width: 2 },
-          { label: "Dernière visite", width: 1.2 },
-          { label: "Prochaine visite prévue", width: 1.4 },
-        ],
-        rows: opts.medical.map((m) => [m.name, fr(m.last) || "Non renseignée", fr(m.next) || "Non renseignée"]),
-      },
+      medicalTable(opts.medical),
     );
   if (!opts.external) {
     // Suivi interne : jamais dans le dossier remis au contrôleur.
@@ -396,6 +409,19 @@ async function summaryPdf(
   });
 }
 
+/** Parties du dossier RH ; le module Administratif n'en demande que certaines (option `only`, v0.797). */
+export type RhPart = "registre" | "dpae" | "contrat" | "presence" | "titre" | "visite";
+const FOLDER_PART: Record<string, RhPart> = {
+  "01": "registre",
+  "02": "dpae",
+  "03": "contrat",
+  "04": "presence",
+  "05": "titre",
+  "07": "visite",
+};
+/** Partie d'un fichier du dossier d'après son répertoire (null : sommaire, affiches). */
+export const rhPartOf = (path: string): RhPart | null => FOLDER_PART[path.slice(0, 2)] ?? null;
+
 const ext = (n: string) => (/\.[a-z0-9]{1,5}$/i.test(n) ? n.slice(n.lastIndexOf(".")).toLowerCase() : "");
 
 /**
@@ -408,10 +434,13 @@ export async function rhInspectionDossier(
   establishmentId: string,
   inspectorIn: string,
   period: PackPeriod,
-  opts: { author: string; ip?: string | null; external?: boolean; now?: Date },
+  opts: { author: string; ip?: string | null; external?: boolean; now?: Date; only?: ReadonlySet<RhPart> },
   dbx: DB = defaultDb,
 ) {
   assertPermission(ctx, "team.manage");
+  // `only` (module Administratif) : seulement ces parties, sans sommaire ni affiches ; le suivi médical devient un PDF.
+  const only = opts.only ?? null;
+  const want = (part: RhPart) => !only || only.has(part);
   if (!isPackInspector(inspectorIn)) throw new RhInspectionError("Organisme de contrôle inconnu.");
   const inspector = inspectorIn;
   const now = opts.now ?? new Date();
@@ -423,16 +452,18 @@ export async function rhInspectionDossier(
   const generated: ZipEntry[] = [];
   const included: string[] = [];
 
-  const register = await personnelRegister(ctx, [c.establishment.id], dbx);
-  const rName = safeZipName(["01 Registre du personnel", `registre-unique-du-personnel-${today}.pdf`], used);
-  generated.push({ name: rName, bytes: await registerPdf(register, c.establishment.name, !sensitive, today) });
-  const rCsv = safeZipName(["01 Registre du personnel", `registre-unique-du-personnel-${today}.csv`], used);
-  generated.push({ name: rCsv, bytes: new TextEncoder().encode(registerCsv(register, !sensitive)), compress: true });
-  included.push(
-    `Registre unique du personnel (${register.length} embauche${register.length > 1 ? "s" : ""}), en PDF et en tableur`,
-  );
+  if (want("registre")) {
+    const register = await personnelRegister(ctx, [c.establishment.id], dbx);
+    const rName = safeZipName(["01 Registre du personnel", `registre-unique-du-personnel-${today}.pdf`], used);
+    generated.push({ name: rName, bytes: await registerPdf(register, c.establishment.name, !sensitive, today) });
+    const rCsv = safeZipName(["01 Registre du personnel", `registre-unique-du-personnel-${today}.csv`], used);
+    generated.push({ name: rCsv, bytes: new TextEncoder().encode(registerCsv(register, !sensitive)), compress: true });
+    included.push(
+      `Registre unique du personnel (${register.length} embauche${register.length > 1 ? "s" : ""}), en PDF et en tableur`,
+    );
+  }
 
-  for (const m of c.months) {
+  for (const m of want("presence") ? c.months : []) {
     const pdf = await presenceSheetPdf(ctx, c.establishment.id, "mois", monthStart(m), now, dbx);
     if (!pdf.employees) continue;
     const name = safeZipName(["04 Feuilles de presence", `feuille-de-presence-${m}.pdf`], used);
@@ -473,7 +504,12 @@ export async function rhInspectionDossier(
         .orderBy(asc(F.createdAt))
     : [];
   // Audit RH v0.610 (RHA-P0-1) : contrats, DPAE et pièces d'identité sont réservés aux rôles qui voient les données sensibles.
-  const files = sensitive ? fileRows.filter((f) => f.category !== "identite" || permitIds.includes(f.employeeId)) : [];
+  const FILE_PART: Record<string, RhPart> = { dpae: "dpae", contrat: "contrat", identite: "titre" };
+  const files = sensitive
+    ? fileRows.filter(
+        (f) => want(FILE_PART[f.category]!) && (f.category !== "identite" || permitIds.includes(f.employeeId)),
+      )
+    : [];
   if (files.reduce((a, f) => a + f.size, 0) > MAX_PACK_BYTES)
     throw new RhInspectionError("Dossier trop volumineux : choisissez une période plus courte.");
   const nameOf = new Map(c.rows.map((r) => [r.id, r.name]));
@@ -497,13 +533,15 @@ export async function rhInspectionDossier(
 
   let medical: { name: string; last: string | null; next: string | null }[] | null = null;
   if (inspector === "inspection_travail") {
-    const p = await postingsPdf(ctx, c.establishment.id, { paper: "A4", today, audience: "salaries" }, dbx, {
-      rh: true,
-    });
-    const name = safeZipName(["06 Affichage obligatoire", "affiches-salaries.pdf"], used);
-    generated.push({ name, bytes: p.bytes });
-    included.push(`Affiches destinées aux salariés (${p.count}), telles que préparées dans ALTAIR`);
-    if (sensitive && c.rows.length) {
+    if (!only) {
+      const p = await postingsPdf(ctx, c.establishment.id, { paper: "A4", today, audience: "salaries" }, dbx, {
+        rh: true,
+      });
+      const name = safeZipName(["06 Affichage obligatoire", "affiches-salaries.pdf"], used);
+      generated.push({ name, bytes: p.bytes });
+      included.push(`Affiches destinées aux salariés (${p.count}), telles que préparées dans ALTAIR`);
+    }
+    if (want("visite") && sensitive && c.rows.length) {
       const E = schema.employees;
       const med = await dbx
         .select({ id: E.id, last: E.medicalVisitDate, next: E.medicalVisitNextDue })
@@ -516,7 +554,14 @@ export async function rhInspectionDossier(
       included.push("Dates de visite d'information et de prévention (dans ce sommaire)");
     }
   }
-  const summary = await summaryPdf(c, inspector, included, { author: opts.author, today, external, medical });
+  if (only && medical?.length)
+    generated.push({
+      name: safeZipName(["07 Suivi medical", "suivi-medical.pdf"], used),
+      bytes: await medicalPdf(c.establishment.name, medical, today),
+    });
+  const summary = only
+    ? null
+    : await summaryPdf(c, inspector, included, { author: opts.author, today, external, medical });
 
   const logged = planned.map((p) => ({
     organizationId: ctx.organizationId,
@@ -529,7 +574,11 @@ export async function rhInspectionDossier(
     disposition: "zip",
     ip: opts.ip ?? null,
   }));
-  const allFiles = ["00-sommaire.pdf", ...generated.map((g) => g.name), ...planned.map((p) => p.path)];
+  const allFiles = [
+    ...(summary ? ["00-sommaire.pdf"] : []),
+    ...generated.map((g) => g.name),
+    ...planned.map((p) => p.path),
+  ];
   await dbx.transaction(async (tx) => {
     if (logged.length) await tx.insert(schema.fileDownloads).values(logged);
     await writeAudit(tx, {
@@ -543,7 +592,7 @@ export async function rhInspectionDossier(
     });
   });
   async function* entries(): AsyncGenerator<ZipEntry> {
-    yield { name: "00-sommaire.pdf", bytes: summary };
+    if (summary) yield { name: "00-sommaire.pdf", bytes: summary };
     for (const g of generated) yield g;
     for (const p of planned) {
       const [row] = await dbx

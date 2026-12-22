@@ -3,7 +3,7 @@
  * Chaque objet est retrouvé avant d'être créé ; rien n'est à préparer à la main dans Stripe.
  */
 import { createHash } from "node:crypto";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { schema, type DB } from "@/lib/db/pool";
 import {
   ALL_MODULES_PRICE_CENTS,
@@ -14,10 +14,10 @@ import {
 } from "@/lib/billing/pricing";
 import { StripeError, stripeRequest } from "@/lib/billing/stripe-client";
 import { EDITOR } from "@/lib/site/legal";
-import type { BillingAccount } from "./offer";
 
 type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
-const B = schema.billingAccounts;
+const P = schema.billingPayers;
+export type Payer = typeof P.$inferSelect;
 
 export type List<T> = { data: T[] };
 export type SubscriptionItem = {
@@ -34,10 +34,12 @@ export type Subscription = {
   cancel_at: number | null;
   cancel_at_period_end: boolean;
   trial_end: number | null;
-  start_date: number;
+  billing_cycle_anchor: number;
   discounts?: unknown[] | null;
   default_tax_rates?: unknown[] | null;
   pause_collection?: { behavior: string } | null;
+  description?: string | null;
+  invoice_settings?: { custom_fields?: { name: string; value: string }[] | null } | null;
   metadata: Record<string, string> | null;
   items: List<SubscriptionItem>;
 };
@@ -46,13 +48,34 @@ export type Session = {
   url: string | null;
   status: "open" | "complete" | "expired" | null;
   client_reference_id: string | null;
-  subscription: string | null;
+  metadata: Record<string, string> | null;
+  setup_intent?: { status: string; payment_method: PaymentMethod | null } | null;
 };
 export type Invoice = {
   id: string;
+  number: string | null;
+  status: string | null;
   created: number;
+  total: number;
   amount_remaining: number;
   hosted_invoice_url: string | null;
+  invoice_pdf: string | null;
+  parent?: { subscription_details?: { subscription: string | null } | null } | null;
+};
+export type PaymentMethod = {
+  id: string;
+  type: string;
+  card?: { brand: string; last4: string } | null;
+  sepa_debit?: { last4: string | null } | null;
+};
+type Customer = {
+  id: string;
+  deleted?: boolean;
+  name?: string | null;
+  invoice_settings?: {
+    default_payment_method: PaymentMethod | string | null;
+    custom_fields?: { name: string; value: string }[] | null;
+  };
 };
 
 const PRICES: Record<Formula, { key: string; name: string; cents: number }> = {
@@ -112,7 +135,7 @@ export async function ensureGroupCoupon(): Promise<string> {
     if (!(e instanceof StripeError) || e.status !== 404) throw e;
     await stripeRequest("POST", "/coupons", {
       id,
-      name: `Tarif groupe, engagement 1 an (-${GROUP_DISCOUNT_PERCENT} %)`,
+      name: `Tarif groupe (-${GROUP_DISCOUNT_PERCENT} %)`,
       percent_off: GROUP_DISCOUNT_PERCENT,
       duration: "forever",
     });
@@ -129,40 +152,101 @@ export const INVOICE_FOOTER = [
   "Pas d'escompte pour paiement anticipé. En cas de retard : pénalités au taux de trois fois l'intérêt légal et indemnité forfaitaire de 40 € pour frais de recouvrement.",
 ].join("\n");
 
-/** Client Stripe du compte, créé une seule fois. Un client effacé dans Stripe est recréé. Le compte est déjà verrouillé. */
-export async function ensureCustomer(tx: Tx, account: BillingAccount, userId: string): Promise<string> {
-  const known = account.stripeCustomerId;
-  if (known) {
-    const c = await stripeRequest<{ deleted?: boolean }>("GET", `/customers/${known}`).catch((e) => {
-      if (e instanceof StripeError && e.status === 404) return { deleted: true };
-      throw e;
+const BRANDS: Record<string, string> = { visa: "Visa", mastercard: "Mastercard", amex: "American Express" };
+/** Moyen de paiement en clair : type et quatre derniers chiffres, seule chose qu'ALTAIR en garde. */
+const describeMethod = (m: PaymentMethod): NonNullable<Payer["method"]> =>
+  m.type === "sepa_debit"
+    ? { type: "sepa_debit", label: `Prélèvement SEPA •••• ${m.sepa_debit?.last4 ?? ""}`.trim() }
+    : m.card
+      ? { type: "card", label: `${BRANDS[m.card.brand] ?? "Carte"} •••• ${m.card.last4}` }
+      : { type: m.type, label: "Moyen de paiement enregistré" };
+
+async function readCustomer(id: string): Promise<Customer | null> {
+  try {
+    const c = await stripeRequest<Customer>("GET", `/customers/${id}`, {
+      expand: ["invoice_settings.default_payment_method"],
     });
-    if (!c.deleted) return known;
+    return c.deleted ? null : c;
+  } catch (e) {
+    if (e instanceof StripeError && e.status === 404) return null;
+    throw e;
   }
-  const [who] = await tx
-    .select({ name: schema.organizations.name, email: schema.users.email })
-    .from(schema.organizations)
-    .innerJoin(schema.users, eq(schema.users.id, userId))
-    .where(eq(schema.organizations.id, account.organizationId));
+}
+
+/** Relit le moyen de paiement de la société chez Stripe : il se change dans l'espace de facturation. */
+export async function refreshMethod(tx: Tx, payer: Payer): Promise<Payer> {
+  const m = (await readCustomer(payer.stripeCustomerId))?.invoice_settings?.default_payment_method;
+  const method = m && typeof m === "object" ? describeMethod(m) : null;
+  if (method?.label === payer.method?.label && method?.type === payer.method?.type) return payer;
+  await tx.update(P).set({ method }).where(eq(P.id, payer.id));
+  return { ...payer, method };
+}
+
+/** Société renommée ou SIREN ajouté dans ALTAIR : le client Stripe suit, pour que la facture soit au bon nom. */
+export async function refreshIdentity(tx: Tx, payer: Payer): Promise<void> {
+  if (!payer.companyId) return;
+  const C = schema.companies;
+  const [company] = await tx.select({ name: C.legalName, siren: C.siren }).from(C).where(eq(C.id, payer.companyId));
+  const c = company && (await readCustomer(payer.stripeCustomerId));
+  if (!c) return;
+  const siren = c.invoice_settings?.custom_fields?.find((f) => f.name === "SIREN")?.value ?? null;
+  if (c.name === company.name && siren === (company.siren || null)) return;
+  await stripeRequest("POST", `/customers/${c.id}`, {
+    name: company.name,
+    invoice_settings: { custom_fields: company.siren ? [{ name: "SIREN", value: company.siren }] : "" },
+  });
+  await tx.update(P).set({ name: company.name }).where(eq(P.id, payer.id));
+}
+
+/** Moyen de paiement choisi par le membre : il sert à tous les établissements de cette société, sans exception. */
+export async function saveMethod(tx: Tx, payer: Payer, m: PaymentMethod): Promise<Payer> {
+  await stripeRequest("POST", `/customers/${payer.stripeCustomerId}`, {
+    invoice_settings: { default_payment_method: m.id },
+  });
+  const method = describeMethod(m);
+  await tx.update(P).set({ method }).where(eq(P.id, payer.id));
+  return { ...payer, method };
+}
+
+/**
+ * Client Stripe d'une société, créé une seule fois : c'est à son nom, avec son SIREN et sa TVA, que partent les factures de
+ * ses établissements. Un client effacé dans Stripe est recréé. La fiche du compte est déjà verrouillée.
+ */
+export async function ensurePayer(tx: Tx, organizationId: string, companyId: string, userId: string): Promise<Payer> {
+  const mine = and(eq(P.organizationId, organizationId), eq(P.companyId, companyId));
+  const [known] = await tx.select().from(P).where(mine);
+  if (known && (await readCustomer(known.stripeCustomerId))) return known;
+  const C = schema.companies;
+  const [company] = await tx
+    .select({ name: C.legalName, siren: C.siren, vat: C.vatNumber })
+    .from(C)
+    .where(and(eq(C.id, companyId), eq(C.organizationId, organizationId)));
+  const [user] = await tx.select({ email: schema.users.email }).from(schema.users).where(eq(schema.users.id, userId));
+  if (!company) throw new StripeError("Société introuvable.", 0);
+  const vat = company.vat?.replace(/\s/g, "").toUpperCase() ?? "";
   const params = {
-    name: who?.name,
-    email: who?.email,
+    name: company.name,
+    email: user?.email,
     preferred_locales: ["fr"],
-    metadata: { organization_id: account.organizationId },
+    metadata: { organization_id: organizationId, company_id: companyId },
+    ...(company.siren ? { invoice_settings: { custom_fields: [{ name: "SIREN", value: company.siren }] } } : {}),
+    ...(/^FR[0-9A-Z]{2}\d{9}$/.test(vat) ? { tax_id_data: [{ type: "eu_vat", value: vat }] } : {}),
   };
   // Même demande rejouée après une coupure réseau : Stripe rend le même client au lieu d'en créer un second.
   const key = createHash("sha256")
-    .update(JSON.stringify([params, known]))
+    .update(JSON.stringify([params, known?.stripeCustomerId]))
     .digest("hex")
     .slice(0, 32);
   const c = await stripeRequest<{ id: string }>("POST", "/customers", params, {
     idempotencyKey: `altair-membre:${key}`,
   });
-  await tx
-    .update(B)
-    .set({ stripeCustomerId: c.id, updatedAt: new Date() })
-    .where(eq(B.organizationId, account.organizationId));
-  return c.id;
+  const values = { name: company.name, stripeCustomerId: c.id, method: null, checkoutSessionId: null };
+  const [row] = await tx
+    .insert(P)
+    .values({ organizationId, companyId, ...values })
+    .onConflictDoUpdate({ target: [P.organizationId, P.companyId], set: values })
+    .returning();
+  return row!;
 }
 
 /** Factures encore dues par ce client, de la plus ancienne à la plus récente. Annuler une facture dans Stripe efface la dette. */
@@ -177,6 +261,8 @@ export async function unpaidInvoices(customer: string): Promise<Invoice[]> {
     .filter((i) => i.amount_remaining > 0)
     .sort((a, b) => a.created - b.created);
 }
+
+export const invoiceSubscription = (i: Invoice): string | null => i.parent?.subscription_details?.subscription ?? null;
 
 /** Abonnements non terminés de ce client chez Stripe. */
 export async function openSubscriptions(customer: string): Promise<Subscription[]> {

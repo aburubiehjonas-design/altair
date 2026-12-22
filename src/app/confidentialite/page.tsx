@@ -89,8 +89,9 @@ export default function PrivacyPage() {
           </li>
           <li>
             <strong>Paiement de l&apos;abonnement</strong> : Stripe (Irlande) reçoit le nom, l&apos;e-mail et
-            l&apos;adresse de facturation du membre, et recueille lui-même sa carte ou son IBAN. ALTAIR ne voit et ne
-            garde aucun numéro de carte ni IBAN de paiement. Stripe garde aussi les données que la loi lui impose.
+            l&apos;adresse de facturation du membre, et recueille lui-même sa carte ou son IBAN. ALTAIR n&apos;en garde
+            que le type et les quatre derniers chiffres, pour que le membre reconnaisse son moyen de paiement. Stripe
+            garde aussi les données que la loi lui impose.
           </li>
           <li>
             <strong>Services reliés par le restaurant</strong>, seulement s&apos;il le fait : Pennylane (lecture, et les

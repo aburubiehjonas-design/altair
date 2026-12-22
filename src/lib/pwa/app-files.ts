@@ -22,9 +22,10 @@ export const APP_FILE_ROUTES: readonly RegExp[] = [
   /^\/equipe\/signatures\/[^/]+$/,
   /^\/fichiers\/[^/]+$/,
   /^\/finance\/factures\/[^/]+\/fichier$/,
+  /^\/administratif\/(affichage\/pdf|controles\/dossier|documents\/fichier\/[^/]+)$/,
   /^\/fournisseurs\/exporter$/,
   /^\/groupes\/[^/]+\/pdf$/,
-  /^\/haccp\/(archives\/pdf|dossier\/pdf|etiquettes\/pdf|historique\/export|pms\/pdf|pms\/version|receptions\/export|temperatures\/export)$/,
+  /^\/haccp\/(archives\/pdf|dossier\/pdf|etiquettes\/pdf|historique\/export|importer\/fichier|pms\/pdf|pms\/version|receptions\/export|temperatures\/export)$/,
   /^\/haccp\/(laboratoire\/document|nuisibles\/document|nuisibles\/plan|personnel\/attestation)\/[^/]+$/,
   /^\/maintenance\/document\/[^/]+\/[^/]+$/,
   /^\/marketing\/[^/]+\/sms$/,
@@ -39,12 +40,13 @@ export const APP_FILE_ROUTES: readonly RegExp[] = [
   /^\/pointeuse\/photo\/[^/]+$/,
   /^\/reputation\/lien\/carte-pdf$/,
   /^\/rh\/acomptes\/[^/]+\/attestation$/,
-  /^\/rh\/(affichages\/pdf|controle\/dossier|duerp\/pdf|fin-de-mois\/variables|presence\/pdf)$/,
+  /^\/rh\/(controle\/dossier|duerp\/pdf|fin-de-mois\/variables|presence\/pdf)$/,
   /^\/rh\/bulletins\/[^/]+\/page\/[^/]+$/,
   /^\/signer\/document$/,
   /^\/stocks\/export$/,
   /^\/ventes\/modele$/,
   /^\/whatsapp\/contacts$/,
+  /^\/xiaohongshu\/photo\/[^/]+\/[^/]+$/,
 ];
 
 /** Chemin (avec ou sans requête) d'un fichier ALTAIR à ouvrir hors de la vue web ? */

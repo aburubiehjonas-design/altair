@@ -170,7 +170,7 @@ async function markRevoked(organizationId: string, c: typeof C.$inferSelect, dbx
       kind: "avis_alerte",
       title: "Google : accès retiré",
       body: "Les avis ne sont plus lus ni publiés. Reliez à nouveau le compte Google.",
-      href: "/connect/comptes",
+      href: "/administration/connexions",
     });
     await writeAudit(tx, {
       organizationId,

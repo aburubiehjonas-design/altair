@@ -207,6 +207,7 @@ export function EstablishmentForm({
           <Select id="e-kind" name="kind">
             <option value="restaurant">Restaurant</option>
             <option value="brasserie">Brasserie</option>
+            <option value="rapide">Restauration rapide</option>
             <option value="cafe">Café</option>
             <option value="bar">Bar</option>
             <option value="autre">Autre</option>
@@ -443,6 +444,7 @@ export function EstablishmentEditForm({ establishment: e }: { establishment: Est
           <Select id="ee-kind" name="kind" defaultValue={e.kind}>
             <option value="restaurant">Restaurant</option>
             <option value="brasserie">Brasserie</option>
+            <option value="rapide">Restauration rapide</option>
             <option value="cafe">Café</option>
             <option value="bar">Bar</option>
             <option value="autre">Autre</option>

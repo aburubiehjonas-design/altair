@@ -55,9 +55,11 @@ export const MODULE_ENTRY: Record<string, readonly Permission[]> = {
   "reservations-google": ["marketing.view", "reservations.view"],
   groupes: ["marketing.view", "reservations.view"],
   whatsapp: ["marketing.view"],
+  xiaohongshu: ["marketing.view"],
   reputation: ["reviews.view"],
   clientele: ["customers.view"],
   integrations: ["connect.view"],
+  administratif: ["compliance.view"],
   administration: ["structure.view"],
 };
 

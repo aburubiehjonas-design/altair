@@ -19,7 +19,9 @@ export type Sub = {
   cancel_at: number | null;
   cancel_at_period_end: boolean;
   trial_end: number | null;
-  start_date: number;
+  billing_cycle_anchor: number;
+  description: string | null;
+  invoice_settings: { footer: string | null; custom_fields: { name: string; value: string }[] };
   discounts: unknown[];
   default_tax_rates: unknown[];
   pause_collection: { behavior: string } | null;
@@ -40,9 +42,22 @@ type Invoice = {
   status: string;
   created: number;
   amount_remaining: number;
+  total: number;
+  number: string;
+  invoice_pdf: string;
+  parent: { subscription_details: { subscription: string } };
+  /** Montant hors taxes. */
   cents: number;
 };
-type Session = { id: string; url: string; status: string; client_reference_id: string; subscription: string | null };
+type Method = { id: string; type: string; card?: { brand: string; last4: string }; sepa_debit?: { last4: string } };
+type Session = {
+  id: string;
+  url: string;
+  status: string;
+  client_reference_id: string;
+  metadata: Record<string, string>;
+  setup_intent: { status: string; payment_method: Method } | null;
+};
 type Call = { method: string; path: string; form: URLSearchParams };
 
 const DAY = 86_400;
@@ -58,6 +73,24 @@ const PRICE = {
     metadata: { altair: "complet" },
   },
 };
+const CARD: Method = { id: "pm_carte", type: "card", card: { brand: "visa", last4: "4242" } };
+const SEPA: Method = { id: "pm_sepa", type: "sepa_debit", sepa_debit: { last4: "3000" } };
+const fields = (form: URLSearchParams) =>
+  [0, 1].flatMap((i) => {
+    const at = (k: string) => form.get(`invoice_settings[custom_fields][${i}][${k}]`);
+    return at("name") ? [{ name: at("name")!, value: at("value")! }] : [];
+  });
+const invoiceSettings = (form: URLSearchParams) => ({
+  footer: form.get("invoice_settings[footer]"),
+  custom_fields: fields(form),
+});
+const metadata = (form: URLSearchParams) =>
+  Object.fromEntries(
+    [...form].flatMap(([k, v]) => {
+      const m = /^metadata\[(\w+)\]$/.exec(k);
+      return m ? [[m[1]!, v]] : [];
+    }),
+  );
 const price = (id: string) => ({ ...PRICE[id as keyof typeof PRICE] });
 
 function check(method: string, path: string, form: URLSearchParams) {
@@ -92,8 +125,19 @@ export class StripeSimulator {
   subs: Record<string, Sub> = {};
   sessions: Record<string, Session> = {};
   invoices: Invoice[] = [];
-  customers = new Set<string>();
-  disputes: Record<string, { id: string; status: string; created: number; charge: { customer: string } }> = {};
+  /** Client → moyen de paiement par défaut. */
+  customers = new Map<string, { method: Method | null; form: URLSearchParams }>();
+  disputes: Record<
+    string,
+    {
+      id: string;
+      status: string;
+      created: number;
+      charge: { customer: string; payment_method_details?: { type: string } };
+    }
+  > = {};
+  /** Types de paiement que ce compte Stripe n'a pas encore activés. */
+  inactive: string[] = [];
   /** Prochains débits refusés par la banque. */
   declined = false;
   /** Le prochain changement est bien fait par Stripe, mais sa réponse se perd. */
@@ -134,15 +178,26 @@ export class StripeSimulator {
     if (root === "tax_rates") return ok({ id: "txr_1" });
     if (root === "billing_portal") return ok({ id: "bpc_1", url: "https://billing.stripe.test/p" });
     if (root === "customers") {
-      if (method === "GET") return this.customers.has(id!) ? ok({ id }) : ok({ id, deleted: true });
+      if (id) {
+        const c = this.customers.get(id);
+        if (!c) return ok({ id, deleted: true });
+        const m = form.get("invoice_settings[default_payment_method]");
+        if (method === "POST" && m) c.method = [CARD, SEPA].find((x) => x.id === m)!;
+        // Création, puis mises à jour : le nom et le SIREN viennent du dernier envoi qui les porte.
+        if (method === "POST" && form.has("name")) c.form = form;
+        const settings = { default_payment_method: c.method, custom_fields: fields(c.form) };
+        return ok({ id, name: c.form.get("name"), invoice_settings: settings });
+      }
       const c = `cus_${++seq}`;
-      this.customers.add(c);
+      this.customers.set(c, { method: null, form });
       return ok({ id: c });
     }
     if (root === "invoices")
       return ok({
         data: this.invoices
-          .filter((i) => i.customer === form.get("customer") && i.status === form.get("status"))
+          .filter(
+            (i) => i.customer === form.get("customer") && (!form.has("status") || i.status === form.get("status")),
+          )
           .map((i) => ({ ...i, hosted_invoice_url: `https://invoice.stripe.test/${i.id}` })),
       });
     if (root === "disputes") {
@@ -150,6 +205,14 @@ export class StripeSimulator {
       return this.disputes[id] ? ok(this.disputes[id]) : missing();
     }
     if (root === "checkout") return this.checkout(method, path.split("/")[3], path.split("/")[4], form);
+    if (root === "subscriptions" && !id && method === "POST") {
+      const s = this.create(form);
+      if (this.loseNextAnswer) {
+        this.loseNextAnswer = false;
+        throw new TypeError("connexion coupée");
+      }
+      return ok(s);
+    }
     if (root === "subscriptions" && !id)
       return ok({
         data: Object.values(this.subs).filter((s) => s.customer === form.get("customer") && s.status !== "canceled"),
@@ -169,12 +232,15 @@ export class StripeSimulator {
 
   private checkout(method: string, id: string | undefined, verb: string | undefined, form: URLSearchParams) {
     if (!id) {
+      const types = [...form].filter(([k]) => k.startsWith("allowed_payment_method_types")).map(([, v]) => v);
+      if (types.every((t) => this.inactive.includes(t))) return this.error(400, "invalid_request_error");
       const s: Session = {
         id: `cs_test_${++seq}abc`,
         url: `https://checkout.stripe.test/${seq}`,
         status: "open",
         client_reference_id: form.get("client_reference_id")!,
-        subscription: null,
+        metadata: metadata(form),
+        setup_intent: null,
       };
       this.sessions[s.id] = s;
       return Response.json(s);
@@ -188,7 +254,57 @@ export class StripeSimulator {
     return Response.json(s);
   }
 
-  private monthly = (s: Sub) => s.items.data[0]!.price.unit_amount * s.items.data[0]!.quantity;
+  /** Montant du mois en centimes entiers, remise de groupe déduite. */
+  private monthly = (s: Sub) => {
+    const gross = s.items.data[0]!.price.unit_amount * s.items.data[0]!.quantity;
+    return s.discounts.length ? gross - Math.round((gross * 15) / 100) : gross;
+  };
+
+  private create(form: URLSearchParams): Sub {
+    const customer = form.get("customer")!;
+    if (!this.customers.get(customer)?.method) throw new Error("abonnement sans moyen de paiement");
+    const trial = form.has("trial_end") ? Number(form.get("trial_end")) : null;
+    if (trial !== null && trial <= this.now) throw new Error("trial_end déjà passé");
+    const day = form.get("billing_cycle_anchor_config[day_of_month]");
+    const anchored = day
+      ? Object.values(this.subs).find((s) => new Date(s.billing_cycle_anchor * 1000).getUTCDate() === Number(day))!
+      : null;
+    // Facturé le même jour que les autres : le mois en cours est plus court, compté sur la durée d'un mois entier.
+    const peer = anchored?.items.data[0];
+    const id = `sub_${++seq}abc`;
+    const sub: Sub = {
+      id,
+      status: trial ? "trialing" : "active",
+      customer,
+      cancel_at: null,
+      cancel_at_period_end: false,
+      trial_end: trial,
+      billing_cycle_anchor: trial ?? anchored?.billing_cycle_anchor ?? this.now,
+      description: form.get("description"),
+      invoice_settings: invoiceSettings(form),
+      discounts: form.has("discounts[0][coupon]") ? [form.get("discounts[0][coupon]")] : [],
+      default_tax_rates: [form.get("default_tax_rates[0]")],
+      pause_collection: null,
+      metadata: metadata(form),
+      items: {
+        data: [
+          {
+            id: `si_${seq}`,
+            quantity: Number(form.get("items[0][quantity]")),
+            current_period_start: this.now,
+            current_period_end: trial ?? peer?.current_period_end ?? this.now + 30 * DAY,
+            price: price(form.get("items[0][price]")!),
+          },
+        ],
+      },
+    };
+    this.subs[id] = sub;
+    if (!trial) {
+      const left = peer ? (peer.current_period_end - this.now) / (30 * DAY) : 1;
+      this.bill(sub, Math.round(this.monthly(sub) * Math.min(1, left)), true);
+    }
+    return sub;
+  }
 
   private change(s: Sub, form: URLSearchParams): Response | null {
     const before = structuredClone(s);
@@ -211,7 +327,10 @@ export class StripeSimulator {
       const m = /^metadata\[(\w+)\]$/.exec(k);
       if (m) s.metadata[m[1]!] = v;
     }
+    if (form.has("description"))
+      Object.assign(s, { description: form.get("description"), invoice_settings: invoiceSettings(form) });
     if (form.has("discounts[0][coupon]")) s.discounts = [form.get("discounts[0][coupon]")];
+    else if (form.get("discounts") === "") s.discounts = [];
     if (form.has("default_tax_rates[0]")) s.default_tax_rates = [form.get("default_tax_rates[0]")];
     if (form.has("cancel_at_period_end")) s.cancel_at_period_end = form.get("cancel_at_period_end") === "true";
     if (form.has("cancel_at")) s.cancel_at = form.get("cancel_at") ? Number(form.get("cancel_at")) : null;
@@ -220,60 +339,47 @@ export class StripeSimulator {
     return null;
   }
 
-  private bill(s: Sub, cents: number) {
-    const paid = !this.declined;
+  /** Débit d'une facture. Prélèvement SEPA : la banque répond quelques jours plus tard (`bank`). */
+  private bill(s: Sub, cents: number, first = false) {
+    const sepa = this.customers.get(s.customer)?.method?.type === "sepa_debit";
+    const status = sepa ? "open" : this.declined ? "open" : "paid";
+    const id = `in_${++seq}`;
     this.invoices.push({
-      id: `in_${++seq}`,
+      id,
+      number: `ALT-${seq}`,
+      invoice_pdf: `https://invoice.stripe.test/${id}.pdf`,
       customer: s.customer,
-      status: paid ? "paid" : "open",
+      parent: { subscription_details: { subscription: s.id } },
+      status,
       created: this.now,
-      amount_remaining: paid ? 0 : cents,
+      amount_remaining: status === "paid" ? 0 : cents,
+      total: Math.round(cents * 1.2),
       cents,
     });
-    s.status = paid ? "active" : "past_due";
+    if (sepa) s.status = "active";
+    else s.status = this.declined ? (first ? "incomplete" : "past_due") : "active";
   }
 
-  /** Le membre termine la page de paiement : Stripe crée l'abonnement avec ce qu'ALTAIR a demandé. */
-  pay(): { session: string; sub: Sub } {
-    const c = this.calls.findLast((x) => x.method === "POST" && x.path === "/checkout/sessions")!.form;
-    const session = Object.values(this.sessions).at(-1)!;
-    const id = `sub_${++seq}abc`;
-    const trial = c.has("subscription_data[trial_end]") ? Number(c.get("subscription_data[trial_end]")) : null;
-    const sub: Sub = {
-      id,
-      status: trial ? "trialing" : "active",
-      customer: c.get("customer")!,
-      cancel_at: null,
-      cancel_at_period_end: false,
-      trial_end: trial,
-      start_date: this.now,
-      discounts: c.has("discounts[0][coupon]") ? [c.get("discounts[0][coupon]")] : [],
-      default_tax_rates: [c.get("subscription_data[default_tax_rates][0]")],
-      pause_collection: null,
-      metadata: Object.fromEntries(
-        [...c].flatMap(([k, v]) => {
-          const m = /^subscription_data\[metadata\]\[(\w+)\]$/.exec(k);
-          return m ? [[m[1]!, v]] : [];
-        }),
-      ),
-      items: {
-        data: [
-          {
-            id: `si_${seq}`,
-            quantity: Number(c.get("line_items[0][quantity]")),
-            current_period_start: this.now,
-            current_period_end: trial ?? this.now + 30 * DAY,
-            price: price(c.get("line_items[0][price]")!),
-          },
-        ],
-      },
-    };
-    this.subs[id] = sub;
-    if (!trial) this.bill(sub, this.monthly(sub));
-    session.subscription = id;
-    session.status = "complete";
-    return { session: session.id, sub };
+  /** Réponse de la banque aux prélèvements en cours de cet abonnement. */
+  bank(s: Sub, accepted: boolean) {
+    for (const i of this.of(s).filter((x) => x.status === "open"))
+      if (accepted) Object.assign(i, { status: "paid", amount_remaining: 0 });
+      else s.status = "past_due";
   }
+
+  /** Le membre termine la page de Stripe : sa carte ou son mandat SEPA est enregistré, rien n'est encore débité. */
+  pay(type: "card" | "sepa_debit" = "card"): string {
+    const s = Object.values(this.sessions).findLast((x) => x.status === "open")!;
+    s.setup_intent = { status: "succeeded", payment_method: type === "card" ? CARD : SEPA };
+    s.status = "complete";
+    return s.id;
+  }
+
+  /** Abonnements en place d'un compte, du plus ancien au plus récent. */
+  live = (organizationId: string) =>
+    Object.values(this.subs).filter(
+      (s) => s.metadata.organization_id === organizationId && !["canceled", "incomplete_expired"].includes(s.status),
+    );
 
   /** Un mois passe : la facture du mois suivant part avec ce que l'abonnement porte à cet instant. */
   renew(s: Sub) {
@@ -291,13 +397,14 @@ export class StripeSimulator {
   /** Le membre règle ses factures en retard. */
   settle(s: Sub, only?: string) {
     for (const i of this.invoices)
-      if (i.customer === s.customer && i.status === "open" && (!only || i.id === only)) {
+      if (i.parent.subscription_details.subscription === s.id && i.status === "open" && (!only || i.id === only)) {
         i.status = "paid";
         i.amount_remaining = 0;
       }
-    if (s.status === "past_due") s.status = "active";
+    if (["past_due", "incomplete"].includes(s.status)) s.status = "active";
   }
 
-  billed = (s: Sub) => this.invoices.filter((i) => i.customer === s.customer).map((i) => i.cents);
+  private of = (s: Sub) => this.invoices.filter((i) => i.parent.subscription_details.subscription === s.id);
+  billed = (s: Sub) => this.of(s).map((i) => i.cents);
   clock = (days = 0) => new Date((this.now + days * DAY) * 1000);
 }

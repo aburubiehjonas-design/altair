@@ -178,7 +178,12 @@ export async function startAssistanceAction(_p: FormState, f: FormData): Promise
     started = await startAssistance(
       a.userId,
       String(f.get("organizationId") ?? ""),
-      { ip: a.meta.ip, userAgent: (await requestMeta()).userAgent, reason: String(f.get("reason") ?? "") },
+      {
+        ip: a.meta.ip,
+        userAgent: (await requestMeta()).userAgent,
+        reason: String(f.get("reason") ?? ""),
+        fromToken: own,
+      },
       userId || undefined,
     );
   } catch (e) {

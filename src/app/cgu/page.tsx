@@ -20,7 +20,7 @@ export const metadata: Metadata = {
   alternates: { canonical: "/cgu" },
 };
 
-/** CGU (v0.412, audit REG-003 ; v0.605 : éditeur seul interlocuteur, statut d'hébergeur, garantie du client, plafond) : alignées sur le service réel (aucune facturation à l'époque, compte actif tout de suite, export et suppression). v0.689 : plus de promesse de gratuité (demande du porteur du 20/12), § 4 Prix réécrit. v0.742 : propriété renforcée, retours des membres, usages interdits, confidentialité, marque, manquements, accord complet, tribunal (art. 13 à 22), documents RH, RGPD, force majeure. v0.790 : offre payante (art. 4 Prix, essai et paiement, art. 12 et 19), « membre » au lieu de « client » (décisions du porteur du 21/12). */
+/** CGU (v0.412, audit REG-003 ; v0.605 : éditeur seul interlocuteur, statut d'hébergeur, garantie du client, plafond) : alignées sur le service réel (aucune facturation à l'époque, compte actif tout de suite, export et suppression). v0.689 : plus de promesse de gratuité (demande du porteur du 20/12), § 4 Prix réécrit. v0.742 : propriété renforcée, retours des membres, usages interdits, confidentialité, marque, manquements, accord complet, tribunal (art. 13 à 22), documents RH, RGPD, force majeure. v0.799 : offre payante (art. 4 Prix, essai et paiement, art. 12 et 19), « membre » au lieu de « client » (décisions du porteur du 21/12). */
 export default function CguPage() {
   return (
     <LegalPage title="Conditions générales d'utilisation d'ALTAIR">
@@ -86,12 +86,16 @@ export default function CguPage() {
             ni remboursement du mois commencé.
           </li>
           <li>
-            <strong>Tarif groupe</strong> : un membre qui a au moins {GROUP_MIN_ESTABLISHMENTS} établissements peut
-            choisir un engagement d&apos;un an contre une remise de {GROUP_DISCOUNT_PERCENT} %. L&apos;engagement
-            commence au premier paiement ou, si l&apos;abonnement est déjà payant, au début du mois facturé suivant. Le
-            prix reste payé chaque mois. Pendant l&apos;engagement, au moins {GROUP_MIN_ESTABLISHMENTS} établissements
-            sont facturés, même si le compte en garde moins. L&apos;engagement se renouvelle pour un an à chaque date
-            anniversaire, sauf résiliation avant cette date. L&apos;éditeur le rappelle par e-mail 30 jours avant.
+            <strong>Un abonnement et une facture par établissement</strong> : chaque établissement du compte a son
+            abonnement, avec les mêmes modules, et sa facture au nom de sa société. Un établissement ajouté est abonné
+            avec le moyen de paiement déjà enregistré pour sa société. Si elle n&apos;en a pas, le membre a {GRACE_DAYS}{" "}
+            jours pour l&apos;ajouter ou pour supprimer cet établissement, puis l&apos;accès du compte s&apos;arrête.
+          </li>
+          <li>
+            <strong>Tarif groupe</strong> : dès que {GROUP_MIN_ESTABLISHMENTS} établissements d&apos;un même compte sont
+            abonnés, une remise de {GROUP_DISCOUNT_PERCENT} % s&apos;applique automatiquement à chacun, sans engagement.
+            Elle prend effet à la facture suivante pour un établissement déjà abonné. Elle prend fin quand il n&apos;en
+            reste qu&apos;un.
           </li>
           <li>
             <strong>Changement de formule</strong> : un module ou un établissement ajouté est facturé tout de suite,
@@ -100,9 +104,15 @@ export default function CguPage() {
           </li>
           <li>
             <strong>Paiement et factures</strong> : le paiement se fait d&apos;avance, chaque mois, par carte bancaire
-            ou prélèvement, par l&apos;intermédiaire du prestataire de paiement Stripe. Le premier paiement a lieu à la
-            fin de la période gratuite. Une facture électronique est mise à la disposition du membre à chaque paiement,
-            et le membre accepte ce format. Aucun escompte n&apos;est accordé pour paiement anticipé.
+            ou prélèvement SEPA, par l&apos;intermédiaire du prestataire de paiement Stripe. Le premier paiement a lieu
+            à la fin de la période gratuite. Une facture électronique est mise à la disposition du membre à chaque
+            paiement, et le membre accepte ce format. Aucun escompte n&apos;est accordé pour paiement anticipé.
+          </li>
+          <li>
+            <strong>Prélèvement SEPA</strong> : en donnant son IBAN, le membre signe un mandat qui autorise Stripe à
+            envoyer des instructions à sa banque, et sa banque à débiter son compte. Il est prévenu par e-mail avant
+            chaque débit. Il peut demander à sa banque le remboursement d&apos;un prélèvement dans les huit semaines qui
+            suivent le débit ; la somme reste alors due si le service a été fourni.
           </li>
           <li>
             <strong>Retard</strong> : en cas de paiement refusé, le membre est prévenu et a {GRACE_DAYS} jours pour
@@ -125,8 +135,7 @@ export default function CguPage() {
           </li>
           <li>
             <strong>Changement de prix</strong> : un nouveau prix est annoncé par e-mail au moins 30 jours à
-            l&apos;avance. Le membre qui le refuse peut résilier avant son entrée en vigueur. Pendant un engagement
-            d&apos;un an, le prix ne change qu&apos;à la date anniversaire.
+            l&apos;avance. Le membre qui le refuse peut résilier avant son entrée en vigueur.
           </li>
         </ul>
       </section>
@@ -277,15 +286,14 @@ export default function CguPage() {
       <section>
         <h2>12. Fin d&apos;utilisation</h2>
         <p>
-          Le membre peut arrêter à tout moment, sans frais, sous réserve de l&apos;engagement d&apos;un an du tarif
-          groupe (article 4). S&apos;il a un abonnement, il le résilie d&apos;abord. Il télécharge ses données depuis
-          ALTAIR (exports des registres, plannings, relevés…), puis demande la fermeture de son compte. Ses données sont
-          alors supprimées dans les 30 jours, sauf celles que la loi impose de garder. L&apos;éditeur peut suspendre un
-          compte utilisé contre ces conditions, après avoir prévenu le membre sauf urgence. Il peut suspendre un compte
-          sans préavis en cas de contenu manifestement illicite, d&apos;atteinte à la sécurité ou de manquement aux
-          articles 13 à 17, et le fermer si le manquement continue. Il peut modifier ou arrêter tout ou partie du
-          service à tout moment ; il s&apos;efforce alors de prévenir les membres pour qu&apos;ils exportent leurs
-          données.
+          Le membre peut arrêter à tout moment, sans frais. S&apos;il a un abonnement, il le résilie d&apos;abord. Il
+          télécharge ses données depuis ALTAIR (exports des registres, plannings, relevés…), puis demande la fermeture
+          de son compte. Ses données sont alors supprimées dans les 30 jours, sauf celles que la loi impose de garder.
+          L&apos;éditeur peut suspendre un compte utilisé contre ces conditions, après avoir prévenu le membre sauf
+          urgence. Il peut suspendre un compte sans préavis en cas de contenu manifestement illicite, d&apos;atteinte à
+          la sécurité ou de manquement aux articles 13 à 17, et le fermer si le manquement continue. Il peut modifier ou
+          arrêter tout ou partie du service à tout moment ; il s&apos;efforce alors de prévenir les membres pour
+          qu&apos;ils exportent leurs données.
         </p>
       </section>
       <section data-cgu-propriete>

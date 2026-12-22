@@ -9,12 +9,13 @@ import { MARK, billingState, disputedSince, isLive } from "@/lib/billing/state";
 import { paymentReady } from "@/lib/billing/stripe-client";
 import { monthly } from "./billing-run";
 import { billingAccount, type BillingAccount } from "./offer";
-import { refreshService, withAccount, type Tx } from "./subscription-sync";
+import { linesOf, payersOf, placesOf, refreshService, uncovered, withAccount, type Tx } from "./subscription-sync";
 
 const B = schema.billingAccounts;
 
-/** Un compte à regarder : facture en retard, paiement contesté ou anomalie. */
-const needsLook = (a: BillingAccount) => !!a.alert || !!a.pastDueSince || !!disputedSince(a.disputes);
+/** Un compte à regarder : facture en retard, paiement contesté, établissement sans abonnement ou anomalie. */
+const needsLook = (a: BillingAccount) =>
+  !!a.alert || !!a.pastDueSince || !!a.missingSince || !!disputedSince(a.disputes);
 
 export async function billingOverview(adminUserId: string, dbx: DB = defaultDb) {
   return withoutTenant(async () => {
@@ -40,7 +41,7 @@ export async function billingOverview(adminUserId: string, dbx: DB = defaultDb) 
       monthlyHt: Money.sum(paying.flatMap((r) => (r.quote ? [r.quote.ht] : []))),
       toCheck: rows.filter((r) => needsLook(r.a)).map((r) => ({ id: r.a.organizationId, name: r.name })),
       lastCheck: rows.reduce<Date | null>((d, r) => {
-        const c = r.a.stripeCustomerId ? r.a.checkedAt : null;
+        const c = r.a.status ? r.a.checkedAt : null;
         return c && (!d || c < d) ? c : d;
       }, null),
     };
@@ -52,12 +53,25 @@ export async function clientBilling(adminUserId: string, organizationId: string,
     await assertPlatformAdmin(adminUserId, dbx);
     const account = await billingAccount(organizationId, dbx);
     if (!account) return null;
+    const [payers, lines, places] = await Promise.all([
+      payersOf(dbx, organizationId),
+      linesOf(dbx, organizationId),
+      placesOf(dbx, organizationId),
+    ]);
+    const alone = uncovered(places, lines);
     return {
       account,
       state: billingState(account, new Date(), paymentReady()),
       quote: isLive(account.status) ? monthly(account) : null,
       disputed: !!disputedSince(account.disputes),
-      stripeUrl: account.stripeCustomerId ? `https://dashboard.stripe.com/customers/${account.stripeCustomerId}` : null,
+      payers: payers.map((p) => ({
+        id: p.id,
+        name: p.name,
+        method: p.method?.label ?? null,
+        stripeUrl: `https://dashboard.stripe.com/customers/${p.stripeCustomerId}`,
+      })),
+      /** Établissements sans abonnement alors que le compte en a un. */
+      missing: isLive(account.status) ? alone.map((p) => p.name) : [],
     };
   });
 }

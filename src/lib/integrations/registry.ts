@@ -588,11 +588,11 @@ export const CONNECTORS: readonly ConnectorDef[] = [
       "API DPAE de l'URSSAF calquée sur l'API DSN : jeton sur https://mon.urssaf.fr/authentifier_dpae (service 25), dépôt https://depot.dpae-edi.urssaf.fr/deposer-dsn/1.0/ (XML format 120 ou texte), retours sur consultation.dpae-edi.urssaf.fr et telechargement.dpae-edi.urssaf.fr (AEE, conformité, BIS, AR de la DPAE).",
     verification: "documented_unverified",
     verificationNote:
-      "Documentation lue le 10/12/2026 (3 PDF dpae-edi.urssaf.fr, guide API DSN v6.9, schéma XML due.urssaf.fr) après la réponse de l'assistance DPAE API au porteur. Pas d'inscription à l'API pour une entreprise : identifiants de l'abonné urssaf.fr. Pas d'environnement de test séparé : DPAE de test sur la production (indicateur 1). Concentrateur : inscription par e-mail à api-dpae@acoss.fr. v0.338 : bouton unique « Envoyer la DPAE » (clic confirmé), accusé de réception rangé seul dans le dossier ; aucun appel réel au 11/12/2026.",
+      "Documentation lue le 10/12/2026 (3 PDF dpae-edi.urssaf.fr, guide API DSN v6.9, schéma XML due.urssaf.fr) après la réponse de l'assistance DPAE API au porteur. Pas d'inscription à l'API pour une entreprise : identifiants de l'abonné urssaf.fr. Pas d'environnement de test séparé : DPAE de test sur la production (indicateur 1). Concentrateur : inscription par e-mail à api-dpae@acoss.fr. v0.338 : bouton unique « Envoyer la DPAE » (clic confirmé), accusé de réception rangé seul dans le dossier ; aucun appel réel au 11/12/2026. v0.792 : ALTAIR inscrit comme concentrateur par l'URSSAF (22/12/2026, service 98, port 8443 sauf l'authentification) ; autorisation par établissement, sans mot de passe client ; en-tête « DSNLogin concentrateur=…,declarant=… » (guide API DSN v6.10, § 2.4) ; établissement inscrit sur urssaf.fr obligatoire (K-777).",
     source:
       "https://www.dpae-edi.urssaf.fr/ (5491 principes, 5492 guide, 5493 FAQ, lus le 10/12/2026) ; https://www.net-entreprises.fr/declaration/api-dsn/ (guide v6.9) ; https://www.due.urssaf.fr/declarant/upload.jsf (format XML)",
-    checkedOn: "2026-12-10",
-    auth: "Identifiants de l'abonné urssaf.fr (SIRET, nom, prénom, mot de passe) → jeton « DSNLogin jeton=… »",
+    checkedOn: "2026-12-22",
+    auth: "Identifiants de l'abonné urssaf.fr (SIRET, nom, prénom, mot de passe) → jeton « DSNLogin jeton=… » ; ou compte concentrateur d'ALTAIR autorisé par l'établissement",
     dataScope:
       "Envoi : DPAE (employeur, salarié, date et heure d'embauche, contrat). Retour : accusé d'enregistrement, certificat de conformité ou bilan d'anomalies, BIS, accusé de réception de la DPAE.",
     fallback: "DPAE préparée par ALTAIR, déposée sur net-entreprises.fr ou urssaf.fr, accusé rangé dans le dossier",
@@ -929,23 +929,25 @@ export const CONNECTORS: readonly ConnectorDef[] = [
     docsUrl: null,
   },
   {
-    provider: "rednote",
+    provider: "xiaohongshu",
     family: "reseaux",
-    name: "RedNote (Xiaohongshu)",
+    name: "Xiaohongshu",
     category: "Réseaux sociaux",
     priority: 3,
     phase: 8,
-    officialApi: "Inconnue (à vérifier auprès de l'éditeur).",
-    verification: "unknown",
+    officialApi:
+      "Plateforme de comptes openaccount.xiaohongshu.com (OAuth, QR code) : seul basic_info (nom, photo, région) est ouvert à toutes les applications validées ; read_notes, write_notes et user_profile sont en test fermé, sur dossier ; aucun droit sur les commentaires. Partage agora.xiaohongshu.com : nouveaux accès suspendus.",
+    verification: "documented_unverified",
     verificationNote:
-      "Non vérifié au 30/11/2026 : possibilités de connexion (API, export, partenariat) à demander à RedNote (Xiaohongshu). Aucune connexion simulée.",
-    source: "Aucune documentation consultée au 30/11/2026 : aucun appel, aucune hypothèse retenue dans le code.",
-    checkedOn: "2026-11-30",
-    auth: "Inconnue",
-    dataScope: "Souhaité : publications et commentaires.",
-    fallback: null,
-    fallbackHref: null,
-    docsUrl: null,
+      "Pages officielles lues le 22/12/2026, aucun appel réel. ALTAIR ne se connecte pas à Xiaohongshu : le lien du profil est noté par établissement, une personne publie et colle les réponses. Les comptes tenus par un robot sont fermés (annonce du 10/03/2026) : aucune automatisation par navigateur, aucune API non officielle. Demande de validation d'ALTAIR possible seulement avec l'accord du porteur ; rien ne dit si une société française est acceptée.",
+    source:
+      "https://openaccount.xiaohongshu.com/docs/scope et https://agora.xiaohongshu.com/doc/js (lus le 22/12/2026) ; annonce du 10/03/2026 : https://finance.sina.com.cn/tob/2026-03-10/doc-inhqpaek6193855.shtml",
+    checkedOn: "2026-12-22",
+    auth: "Aucune aujourd'hui (OAuth par QR code possible après validation)",
+    dataScope: "Aucune donnée lue. Statistiques recopiées à la main.",
+    fallback: "Publications préparées en chinois, sonnerie à l'heure, réponses proposées (Marketing › Xiaohongshu).",
+    fallbackHref: "/xiaohongshu",
+    docsUrl: "https://openaccount.xiaohongshu.com/docs/scope",
   },
   {
     provider: "outlook",
@@ -1047,7 +1049,7 @@ export const CONNECTORS: readonly ConnectorDef[] = [
     dataScope:
       "Lecture : nom, adresse et téléphone de la DDETS du département et du service de santé au travail dont le nom est saisi. Envoyé : numéro de département, nom du service saisi.",
     fallback: "Champ « À compléter » sur l'affiche",
-    fallbackHref: "/rh/affichages",
+    fallbackHref: "/administratif/affichage",
     docsUrl: "https://www.data.gouv.fr/dataservices/api-annuaire-de-ladministration-et-des-services-publics",
   },
   {

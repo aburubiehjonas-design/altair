@@ -2,8 +2,17 @@
 
 ## V2 · Préparation du restaurant pilote
 
-- [x] Offre payante (v0.790, migration 0294 seule) : places de lancement réelles, essai, tarifs, abonnement, factures, coupure, site et CGU (ADR-380) ; six audits avec corrections et un test par faille le 22/12.
+- [x] Offre payante (v0.799, migration 0298 seule) : places de lancement réelles, essai, tarifs, abonnement, factures, coupure, site et CGU (ADR-385) ; une facture par établissement et remise automatique ; dix audits avec corrections et un test par faille le 22/12.
 - [ ] Offre payante : compte Stripe d'AJM, essai avec les clés de test, relecture des CGU, date d'ouverture (Jonas, K-790).
+- [x] Assistance chez un client : déconnexion à l'enregistrement et « Accès refusé » au changement de restaurant (v0.798.1).
+- [x] Import de l'historique HACCP d'un autre logiciel (v0.798, migration 0297) : Excel, CSV, PDF ; aperçu, sans doublon, marqué « Importé » partout. Reste : traçabilité à essayer sur un vrai export (K-778).
+- [x] Module Administratif, lot 1 (v0.797, migration 0296, maquette validée par Jonas le 22/12) : documents, 13 dossiers de contrôle, affichage obligatoire déplacé de RH, pièces HACCP et RH lues en direct.
+- [ ] Module Administratif, suite : annuaire, fiches de poste, étapes de vente avec QCM, Objectif/Analyse, envois automatiques ; clôtures Z et factures reprises toutes seules (K-781).
+- [x] Appareils connectés du compte administrateur ALTAIR (v0.796, migration 0295) : liste, déconnexion d’un appareil ou de tous les autres.
+- [x] Panier Achats (v0.793) : produit ajouté pendant le chargement du panier partagé gardé (e2e 05 `[data-cart-banner]`).
+- [x] DPAE par le compte concentrateur d'ALTAIR (v0.792) : autorisation par établissement, sans mot de passe client, bouton « Tester la connexion ».
+- [ ] DPAE concentrateur : poser les 4 secrets DPAE_URSSAF_*, tester la connexion, une DPAE d'essai, puis le mode réel (Jonas, K-777).
+- [x] Xiaohongshu dans Marketing (v0.791, migration 0294) : compte par établissement, publications en chinois, rappels, réponses aux commentaires. Reste : essai réel et relecture du chinois (K-776).
 - [x] Pages communes 100/100, tour 6 (v0.787) : notifications identiques regroupées sur la journée.
 - [x] Pages communes 100/100, tour 5 (v0.786) : recherche (description, astuce clavier, lien Aide), FAQ de l'Aide avec flèche.
 - [x] Audit HACCP + pages communes 100/100, tour 4 (v0.785) : nuisibles (2 487 → 1 964 px), équipements (2 045 → 1 271 px), personnel, sondes repliés au téléphone.

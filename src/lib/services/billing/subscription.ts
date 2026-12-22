@@ -1,50 +1,63 @@
 /**
- * Abonnement d'un compte chez Stripe, côté membre : page de paiement (carte ou prélèvement SEPA), changement de formule,
+ * Abonnement d'un compte chez Stripe, côté membre : moyen de paiement (carte ou prélèvement SEPA), changement de modules,
  * résiliation, facture à régler, espace de facturation. Seul le propriétaire du compte y accède.
+ *
+ * Chaque établissement a son abonnement et sa facture, au nom de sa société. Une société donne son moyen de paiement une
+ * fois, sur la page de Stripe ; il sert à tous ses établissements.
  *
  * Chaque action verrouille la fiche du compte, agit chez Stripe, puis relit l'état (`subscription-sync.ts`). Aucune donnée
  * de carte ni d'IBAN ne passe par ALTAIR.
  */
-import { count, eq } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
 import { writeAudit } from "@/lib/services/core/audit";
 import { assertNotAssistance } from "@/lib/services/core/assistance-guard";
-import { PACK_CODES } from "@/lib/modules/packs";
-import { GROUP_MIN_ESTABLISHMENTS, billedEstablishments, groupEligible, quote } from "@/lib/billing/pricing";
-import { disputedSince, isLive, nextAnniversary } from "@/lib/billing/state";
-import { paymentReady, stripeRequest } from "@/lib/billing/stripe-client";
-import { billingAccount, type BillingAccount } from "./offer";
+import { PACK_CODES, type PackCode } from "@/lib/modules/packs";
+import { groupEligible, priceLabel, quote } from "@/lib/billing/pricing";
+import { disputedSince, isLive } from "@/lib/billing/state";
+import { StripeError, paymentReady, stripeRequest } from "@/lib/billing/stripe-client";
+import { Money } from "@/lib/finance/money";
+import type { BillingAccount } from "./offer";
 import {
-  INVOICE_FOOTER,
-  ensureCustomer,
-  ensureGroupCoupon,
-  ensurePrice,
-  ensureTaxRate,
+  ensurePayer,
+  invoiceSubscription,
   openSubscriptions,
   stopSubscription,
   unpaidInvoices,
+  type Invoice,
   type List,
   type Session,
-  type Subscription,
 } from "./stripe-objects";
 import {
   BillingError,
+  alignDiscounts,
   applyTarget,
+  coverPlaces,
+  currentChoice,
   isSessionId,
+  linesOf,
+  payersOf,
+  placesOf,
   reload,
   settleSession,
+  summarize,
   syncLocked,
+  uncovered,
   withAccount,
+  type Line,
   type Tx,
 } from "./subscription-sync";
 
 export { BillingError };
 
+const P = schema.billingPayers;
+const PATH = "/administration/abonnement";
 const choiceSchema = z.object({
   packs: z.array(z.enum(PACK_CODES)).min(1, "Choisissez au moins un module.").max(PACK_CODES.length),
-  commitment: z.boolean(),
+  /** Moyen de paiement choisi sur la page d'ALTAIR : la page de Stripe ne demande que celui-là. */
+  method: z.enum(["sepa_debit", "card"]).optional(),
 });
 export type SubscriptionChoice = z.input<typeof choiceSchema>;
 
@@ -57,14 +70,6 @@ function guard(ctx: AccessContext) {
     throw new BillingError("Le paiement en ligne n'est pas encore ouvert. Rien ne vous est demandé.");
 }
 
-export async function establishmentCount(organizationId: string, dbx: DB | Tx = defaultDb): Promise<number> {
-  const [r] = await dbx
-    .select({ n: count() })
-    .from(schema.establishments)
-    .where(eq(schema.establishments.organizationId, organizationId));
-  return r?.n ?? 0;
-}
-
 /** Vérifie le droit, puis exécute `fn` avec la fiche du compte verrouillée. */
 async function locked<T>(ctx: AccessContext, dbx: DB, fn: (tx: Tx, account: BillingAccount) => Promise<T>): Promise<T> {
   guard(ctx);
@@ -73,27 +78,21 @@ async function locked<T>(ctx: AccessContext, dbx: DB, fn: (tx: Tx, account: Bill
   return r.value;
 }
 
-type LiveAccount = BillingAccount & { stripeSubscriptionId: string };
-const lockedLive = <T>(ctx: AccessContext, dbx: DB, fn: (tx: Tx, account: LiveAccount) => Promise<T>): Promise<T> =>
-  locked(ctx, dbx, (tx, account) => {
-    const { stripeSubscriptionId } = account;
-    if (!stripeSubscriptionId || !isLive(account.status)) throw new BillingError("Aucun abonnement en cours.");
-    return fn(tx, { ...account, stripeSubscriptionId });
+const lockedLive = <T>(
+  ctx: AccessContext,
+  dbx: DB,
+  fn: (tx: Tx, account: BillingAccount, live: Line[]) => Promise<T>,
+): Promise<T> =>
+  locked(ctx, dbx, async (tx, account) => {
+    const live = (await linesOf(tx, ctx.organizationId)).filter((l) => isLive(l.status));
+    if (!live.length) throw new BillingError("Aucun abonnement en cours.");
+    return fn(tx, account, live);
   });
 
-async function checkedChoice(ctx: AccessContext, input: SubscriptionChoice, engaged: boolean, tx: Tx) {
+function checked(input: SubscriptionChoice): { packs: PackCode[]; method: "sepa_debit" | "card" | undefined } {
   const parsed = choiceSchema.safeParse(input);
   if (!parsed.success) throw new BillingError(parsed.error.issues[0]?.message ?? "Choix invalide.");
-  const real = await establishmentCount(ctx.organizationId, tx);
-  if (!real) throw new BillingError("Créez d'abord votre établissement.");
-  const { commitment } = parsed.data;
-  if (commitment && !engaged && !groupEligible(real))
-    throw new BillingError(`Le tarif groupe demande au moins ${GROUP_MIN_ESTABLISHMENTS} établissements.`);
-  return {
-    packs: PACK_CODES.filter((c) => parsed.data.packs.includes(c)),
-    commitment,
-    establishments: billedEstablishments(real, commitment),
-  };
+  return { packs: PACK_CODES.filter((c) => parsed.data.packs.includes(c)), method: parsed.data.method };
 }
 
 const audit = (tx: Tx, ctx: AccessContext, action: string, change: { before?: object; after?: object }) =>
@@ -106,82 +105,143 @@ const audit = (tx: Tx, ctx: AccessContext, action: string, change: { before?: ob
     ...change,
   });
 
-/* ----------------------------------------------------- S'abonner ----------------------------------------------------- */
+/**
+ * Même geste sur plusieurs abonnements : une panne sur l'un n'empêche pas les autres, et ce qui a été fait est relu et
+ * enregistré. L'erreur est rendue, à lever après l'enregistrement.
+ */
+async function eachLine(tx: Tx, account: BillingAccount, lines: Line[], fn: (l: Line, i: number) => Promise<void>) {
+  let error: unknown = null;
+  for (const [i, l] of lines.entries())
+    try {
+      await fn(l, i);
+    } catch (e) {
+      error ??= e;
+      console.error("[abonnement] un établissement en échec", l.stripeSubscriptionId, e);
+    }
+  await syncLocked(
+    tx,
+    account,
+    lines.map((l) => l.stripeSubscriptionId),
+  );
+  return error;
+}
+const PARTIAL = "Le service de paiement n'a pas répondu jusqu'au bout. Rechargez la page, puis réessayez.";
 
-/** Stripe refuse une fin de période gratuite à moins de 48 h : une marge d'une heure en plus, offerte au membre. */
-const MIN_TRIAL_MS = 49 * 3_600_000;
+/* ----------------------------------------------------- S'abonner ----------------------------------------------------- */
 
 const DEBT = "Une facture reste à régler : réglez-la d'abord avec le bouton « Régler la facture ».";
 const DISPUTE = "Un paiement a été contesté auprès de votre banque : écrivez à l'assistance pour le régler.";
+const CANCELLED = "Une résiliation est prévue : annulez-la d'abord.";
+const day = (d: Date) =>
+  d.toLocaleDateString("fr-FR", { timeZone: "Europe/Paris", day: "numeric", month: "long", year: "numeric" });
 
-/** Ouvre la page de paiement de Stripe. Pendant la période gratuite, le premier paiement attend sa fin. */
+/**
+ * Abonne tous les établissements du compte. Une société sans moyen de paiement passe d'abord par la page de Stripe (une
+ * adresse est rendue) ; il n'y a plus de page à ouvrir quand toutes en ont un (`url` vide). Pendant la période gratuite,
+ * le premier paiement attend sa fin.
+ */
 export async function startCheckout(
   ctx: AccessContext,
   input: SubscriptionChoice,
   appUrl: string,
   dbx: DB = defaultDb,
   now = new Date(),
-): Promise<{ url: string }> {
+): Promise<{ url: string | null }> {
   // « deja » : un paiement fait dans un autre onglet vient d'être repris ; il doit être enregistré avant le message.
   const r = await locked(ctx, dbx, async (tx, first) => {
+    const org = ctx.organizationId;
     if (disputedSince(first.disputes)) throw new BillingError(DISPUTE);
-    if (isLive(first.status)) throw new BillingError("Vous avez déjà un abonnement : modifiez-le ci-dessous.");
-    const c = await checkedChoice(ctx, input, false, tx);
-    // Une seule page de paiement à la fois ; et rien de payé ailleurs qui n'aurait pas encore été enregistré.
-    await settleSession(tx, first, true, now);
-    const customer = await ensureCustomer(tx, await reload(tx, ctx.organizationId), ctx.userId);
-    for (const s of await openSubscriptions(customer))
-      if (isLive(s.status)) await syncLocked(tx, await reload(tx, ctx.organizationId), s.id, now);
-    const account = await reload(tx, ctx.organizationId);
-    if (isLive(account.status)) return { kind: "deja" as const };
-    // Une dette se règle avant de reprendre : arrêter de payer puis se réabonner n'efface rien.
-    if ((await unpaidInvoices(customer)).length) throw new BillingError(DEBT);
+    const wanted = checked(input);
+    const places = await placesOf(tx, org);
+    if (!places.length) throw new BillingError("Créez d'abord votre établissement.");
+    const missing = async () => uncovered(places, await linesOf(tx, org));
+    const before = (await missing()).length;
+    if (!before) throw new BillingError("Vous avez déjà un abonnement : modifiez-le ci-dessous.");
+    if (first.cancelAt) throw new BillingError(CANCELLED);
 
-    const q = quote(c.packs, c.establishments, c.commitment);
-    const [price, tax, coupon] = await Promise.all([
-      ensurePrice(q.formula),
-      ensureTaxRate(),
-      c.commitment ? ensureGroupCoupon() : null,
-    ]);
-    const trialEnd =
-      account.freeUntil > now
-        ? Math.floor(Math.max(account.freeUntil.getTime(), now.getTime() + MIN_TRIAL_MS) / 1000)
-        : null;
-    const back = `${appUrl}/administration/abonnement`;
-    const s = await stripeRequest<Session>("POST", "/checkout/sessions", {
-      mode: "subscription",
-      locale: "fr",
-      customer,
-      customer_update: { name: "auto", address: "auto" },
-      client_reference_id: ctx.organizationId,
-      allowed_payment_method_types: ["card", "sepa_debit"],
-      // Moyen de paiement toujours demandé, même quand le premier paiement attend la fin de la période gratuite.
-      payment_method_collection: "always",
-      billing_address_collection: "required",
-      tax_id_collection: { enabled: true },
-      line_items: [{ price, quantity: q.quantity }],
-      ...(coupon ? { discounts: [{ coupon }] } : {}),
-      subscription_data: {
-        default_tax_rates: [tax],
-        trial_end: trialEnd,
-        metadata: {
-          organization_id: ctx.organizationId,
-          packs: c.packs.join(","),
-          etablissements: c.establishments,
-          engagement: c.commitment ? "1an" : "non",
-        },
-        invoice_settings: { footer: INVOICE_FOOTER },
-      },
-      success_url: `${back}?paiement=ok&session={CHECKOUT_SESSION_ID}`,
-      cancel_url: `${back}?paiement=abandon`,
+    // Une seule page de paiement à la fois ; et rien de fait ailleurs qui n'aurait pas encore été enregistré.
+    for (const p of await payersOf(tx, org)) {
+      await settleSession(tx, first, p, true, now);
+      const open = await openSubscriptions(p.stripeCustomerId);
+      await syncLocked(
+        tx,
+        first,
+        open.map((s) => s.id),
+        now,
+      );
+    }
+    let todo = await missing();
+    if (todo.length < before) return { kind: "deja" as const };
+    const payers = await payersOf(tx, org);
+    // Premier débit refusé il y a moins d'un jour : sa facture se règle, elle n'est pas demandée une seconde fois.
+    const lines = await linesOf(tx, org);
+    // Une dette se règle avant de reprendre : arrêter de payer puis se réabonner n'efface rien. Un prélèvement encore en
+    // route chez la banque n'est pas une dette.
+    const { pastDueSince } = await summarize(tx, org, now);
+    if (lines.some((l) => l.status === "incomplete") || pastDueSince) throw new BillingError(DEBT);
+
+    const choice = await currentChoice(tx, org, {
+      packs: wanted.packs,
+      chosenAt: Math.floor(now.getTime() / 1000),
     });
+    const next = todo.find((p) => !payers.some((x) => x.companyId === p.companyId && x.method));
+    if (!next) {
+      await coverPlaces(tx, first, choice, { auto: false }, now);
+      await alignDiscounts(tx, first, now);
+      await summarize(tx, org, now);
+      await audit(tx, ctx, "billing.subscribe", { after: { packs: choice.packs, establishments: todo.length } });
+      return { kind: "ouvert" as const, url: null };
+    }
+
+    // Ce qui sera abonné au retour : cette société, et celles qui ont déjà leur moyen de paiement.
+    todo = todo.filter(
+      (p) => p.companyId === next.companyId || payers.some((x) => x.companyId === p.companyId && x.method),
+    );
+    const renewing = lines.filter((l) => isLive(l.status) && !l.cancelAt).length;
+    const payer = await ensurePayer(tx, org, next.companyId, ctx.userId);
+    const q = quote(choice.packs, todo.length, groupEligible(renewing + todo.length));
+    const free = first.freeUntil > now;
+    const session = (types: string[]) => ({
+      mode: "setup",
+      locale: "fr",
+      currency: "eur",
+      customer: payer.stripeCustomerId,
+      customer_update: { address: "auto" },
+      client_reference_id: org,
+      allowed_payment_method_types: types,
+      billing_address_collection: "required",
+      // Le montant n'apparaît pas tout seul sur cette page : il est écrit au-dessus du bouton.
+      custom_text: {
+        submit: {
+          message:
+            `${next.company} : ${priceLabel(q.ht)} HT, soit ${priceLabel(q.ttc)} TTC par mois pour ${todo.map((p) => p.name).join(", ")}. ${free ? `Premier paiement le ${day(first.freeUntil)}.` : "Premier paiement aujourd'hui."} Sans engagement.`.slice(
+              0,
+              1200,
+            ),
+        },
+      },
+      metadata: {
+        organization_id: org,
+        company_id: next.companyId,
+        packs: choice.packs.join(","),
+        choisi_le: choice.chosenAt,
+      },
+      success_url: `${appUrl}${PATH}?paiement=ok&session={CHECKOUT_SESSION_ID}`,
+      cancel_url: `${appUrl}${PATH}?paiement=abandon`,
+    });
+    const open = (types: string[]) => stripeRequest<Session>("POST", "/checkout/sessions", session(types));
+    // Moyen refusé par Stripe (prélèvement pas encore activé sur le compte d'AJM) : la page propose les deux.
+    const both = ["card", "sepa_debit"];
+    const s = wanted.method
+      ? await open([wanted.method]).catch((e) => {
+          if (e instanceof StripeError && e.status === 400) return open(both);
+          throw e;
+        })
+      : await open(both);
     if (!s.url) throw new BillingError("La page de paiement ne s'est pas ouverte. Réessayez.");
-    await tx
-      .update(schema.billingAccounts)
-      .set({ checkoutSessionId: s.id, updatedAt: now })
-      .where(eq(schema.billingAccounts.organizationId, ctx.organizationId));
+    await tx.update(P).set({ checkoutSessionId: s.id }).where(eq(P.id, payer.id));
     await audit(tx, ctx, "billing.checkout", {
-      after: { packs: c.packs, establishments: c.establishments, commitment: c.commitment, ht: q.ht.toFixed() },
+      after: { company: next.company, packs: choice.packs, establishments: todo.length, ht: q.ht.toFixed() },
     });
     return { kind: "ouvert" as const, url: s.url };
   });
@@ -194,9 +254,10 @@ export async function startCheckout(
 export async function finishCheckout(ctx: AccessContext, sessionId: string, dbx: DB = defaultDb): Promise<boolean> {
   if (!isSessionId(sessionId)) return false;
   return locked(ctx, dbx, async (tx, account) => {
-    if (account.checkoutSessionId === sessionId) {
-      const s = await stripeRequest<Session>("GET", `/checkout/sessions/${sessionId}`);
-      if (s.client_reference_id === ctx.organizationId && s.subscription) await syncLocked(tx, account, s.subscription);
+    const payer = (await payersOf(tx, ctx.organizationId)).find((p) => p.checkoutSessionId === sessionId);
+    if (payer && (await settleSession(tx, account, payer, false))) {
+      await alignDiscounts(tx, account, new Date());
+      await summarize(tx, ctx.organizationId, new Date());
     }
     return isLive((await reload(tx, ctx.organizationId)).status);
   });
@@ -204,95 +265,144 @@ export async function finishCheckout(ctx: AccessContext, sessionId: string, dbx:
 
 /* ------------------------------------------------ Modifier et résilier ------------------------------------------------ */
 
-/** Change les modules, ou prend l'engagement de groupe. L'engagement en cours ne s'enlève pas avant son anniversaire. */
+/**
+ * Change les modules, les mêmes pour tous les établissements. Le premier débit refusé annule tout ; une fois qu'un
+ * établissement a payé, les autres suivent et une facture refusée reste due (quatorze jours pour la régler).
+ */
 export async function changeSubscription(ctx: AccessContext, input: SubscriptionChoice, dbx: DB = defaultDb) {
-  await lockedLive(ctx, dbx, async (tx, account) => {
+  await lockedLive(ctx, dbx, async (tx, account, live) => {
     if (account.pastDueSince || account.status === "past_due") throw new BillingError(DEBT);
     if (disputedSince(account.disputes)) throw new BillingError(DISPUTE);
-    if (account.cancelAt)
-      throw new BillingError("Une résiliation est prévue : annulez-la d'abord pour changer de formule.");
-    const engaged = !!account.commitmentStartedAt;
-    const c = await checkedChoice(ctx, input, engaged, tx);
-    if (engaged && !c.commitment)
-      throw new BillingError(
-        "Votre engagement d'un an est en cours. Vous pouvez résilier pour sa date anniversaire, puis reprendre sans engagement.",
-      );
-    await applyTarget(account.stripeSubscriptionId, c, { strict: true, commit: c.commitment && !engaged });
-    await audit(tx, ctx, "billing.change", {
-      before: { packs: account.packs, establishments: account.establishments, commitment: engaged },
-      after: { packs: c.packs, establishments: c.establishments, commitment: c.commitment },
-    });
-    await syncLocked(tx, account, account.stripeSubscriptionId);
-  });
-}
-
-/** Engagement déjà commencé (premier mois payé au tarif groupe) : la fin est sa date anniversaire. */
-const anniversaryOf = (a: BillingAccount, now: Date): Date | null =>
-  a.commitmentStartedAt && a.commitmentStartedAt <= now ? nextAnniversary(a.commitmentStartedAt, now) : null;
-
-/**
- * Date de fin si la résiliation est demandée maintenant : fin de la période gratuite ou du mois payé sans engagement,
- * date anniversaire avec l'engagement d'un an (qui ne commence qu'au premier paiement).
- */
-export const cancellationDate = (a: BillingAccount, now = new Date()): Date | null =>
-  anniversaryOf(a, now) ?? a.currentPeriodEnd;
-
-export async function cancelSubscription(
-  ctx: AccessContext,
-  dbx: DB = defaultDb,
-  now = new Date(),
-): Promise<Date | null> {
-  return lockedLive(ctx, dbx, async (tx, account) => {
-    if (account.cancelAt) return account.cancelAt;
-    const anniversary = anniversaryOf(account, now);
-    await stripeRequest(
-      "POST",
-      `/subscriptions/${account.stripeSubscriptionId}`,
-      anniversary
-        ? { cancel_at: Math.floor(anniversary.getTime() / 1000), proration_behavior: "none" }
-        : { cancel_at_period_end: true },
+    if (account.cancelAt) throw new BillingError(CANCELLED);
+    const { packs } = checked(input);
+    const chosenAt = Math.max(
+      Math.floor(Date.now() / 1000),
+      ...live.map((l) => Math.floor(l.chosenAt.getTime() / 1000) + 1),
     );
-    await audit(tx, ctx, "billing.cancel", {
-      after: { cancelAt: cancellationDate(account, now)?.toISOString() ?? null },
-    });
-    await syncLocked(tx, account, account.stripeSubscriptionId);
-    return (await reload(tx, ctx.organizationId)).cancelAt;
+    const lines = live.filter((l) => !l.cancelAt);
+    await applyTarget(lines[0]!.stripeSubscriptionId, packs, { strict: true, chosenAt });
+    // Le choix est enregistré chez Stripe : en cas de panne ici, la passe automatique termine les autres établissements.
+    await eachLine(tx, account, lines, (l, i) =>
+      i ? applyTarget(l.stripeSubscriptionId, packs, { strict: false, chosenAt }) : Promise.resolve(),
+    );
+    await audit(tx, ctx, "billing.change", { before: { packs: account.packs }, after: { packs } });
   });
 }
 
-/** Annule la résiliation prévue : l'abonnement continue comme avant. */
-export async function resumeSubscription(ctx: AccessContext, dbx: DB = defaultDb) {
-  await lockedLive(ctx, dbx, async (tx, account) => {
-    if (!account.cancelAt) return;
-    const path = `/subscriptions/${account.stripeSubscriptionId}`;
-    const sub = await stripeRequest<Subscription>("GET", path);
-    await stripeRequest("POST", path, sub.cancel_at_period_end ? { cancel_at_period_end: false } : { cancel_at: "" });
-    await audit(tx, ctx, "billing.resume", { before: { cancelAt: account.cancelAt.toISOString() } });
-    await syncLocked(tx, account, account.stripeSubscriptionId);
+/** Résilie tous les établissements : fin de la période gratuite ou du mois déjà payé, sans frais. */
+export async function cancelSubscription(ctx: AccessContext, dbx: DB = defaultDb): Promise<Date | null> {
+  const r = await lockedLive(ctx, dbx, async (tx, account, live) => {
+    const error = await eachLine(tx, account, live, async (l) => {
+      await stripeRequest("POST", `/subscriptions/${l.stripeSubscriptionId}`, {
+        cancel_at_period_end: true,
+        metadata: { resilie: "oui" },
+      });
+    });
+    const { cancelAt } = await reload(tx, ctx.organizationId);
+    await audit(tx, ctx, "billing.cancel", { after: { cancelAt: cancelAt?.toISOString() ?? null } });
+    return { error, cancelAt };
   });
+  if (r.error) throw new BillingError(PARTIAL);
+  return r.cancelAt;
 }
+
+/** Annule la résiliation prévue : les abonnements des établissements toujours là continuent comme avant. */
+export async function resumeSubscription(ctx: AccessContext, dbx: DB = defaultDb) {
+  const error = await lockedLive(ctx, dbx, async (tx, account, live) => {
+    const places = await placesOf(tx, ctx.organizationId);
+    const back = live.filter((l) => l.resigned && places.some((p) => p.id === l.establishmentId));
+    const failed = await eachLine(tx, account, back, async (l) => {
+      await stripeRequest("POST", `/subscriptions/${l.stripeSubscriptionId}`, {
+        cancel_at_period_end: false,
+        metadata: { resilie: "" },
+      });
+    });
+    await audit(tx, ctx, "billing.resume", { before: { cancelAt: account.cancelAt?.toISOString() ?? null } });
+    return failed;
+  });
+  if (error) throw new BillingError(PARTIAL);
+}
+
+/* ------------------------------------------------------ Factures ------------------------------------------------------ */
 
 /** Facture refusée : page de paiement de cette facture, la plus ancienne d'abord. Changer de carte ne suffit pas à la régler. */
 export async function openUnpaidInvoice(ctx: AccessContext, dbx: DB = defaultDb): Promise<{ url: string } | null> {
   return locked(ctx, dbx, async (tx, account) => {
-    if (!account.stripeCustomerId) throw new BillingError("Aucune facture pour le moment.");
-    const url = (await unpaidInvoices(account.stripeCustomerId)).find((i) => i.hosted_invoice_url)?.hosted_invoice_url;
+    const payers = await payersOf(tx, ctx.organizationId);
+    if (!payers.length) throw new BillingError("Aucune facture pour le moment.");
+    const owed = (await Promise.all(payers.map((p) => unpaidInvoices(p.stripeCustomerId)))).flat();
+    const url = owed.sort((a, b) => a.created - b.created).find((i) => i.hosted_invoice_url)?.hosted_invoice_url;
     if (url) return { url };
     // Réglée entre-temps : l'état est relu et l'accès rouvert.
-    if (account.stripeSubscriptionId) await syncLocked(tx, account, account.stripeSubscriptionId);
+    const lines = await linesOf(tx, ctx.organizationId);
+    await syncLocked(
+      tx,
+      account,
+      lines.map((l) => l.stripeSubscriptionId),
+    );
     return null;
   });
 }
 
-/** Espace de facturation de Stripe : factures PDF, carte ou IBAN. La résiliation reste dans ALTAIR (règle de l'engagement). */
+export type InvoiceRow = {
+  id: string;
+  number: string | null;
+  date: Date;
+  place: string;
+  ttc: Money;
+  /** « En cours » : prélèvement envoyé à la banque, réponse sous quelques jours ouvrés. */
+  state: "payee" | "en-cours" | "a-regler" | "annulee";
+  pdf: string | null;
+};
+
+/** Dernières factures de toutes les sociétés du compte, lues chez Stripe, chacune avec son établissement. */
+export async function recentInvoices(
+  ctx: AccessContext,
+  max = 12,
+  dbx: DB = defaultDb,
+  now = new Date(),
+): Promise<InvoiceRow[]> {
+  guard(ctx);
+  const org = ctx.organizationId;
+  const [payers, lines, places] = await Promise.all([payersOf(dbx, org), linesOf(dbx, org), placesOf(dbx, org)]);
+  const lists = await Promise.all(
+    payers.map((p) =>
+      stripeRequest<List<Invoice>>("GET", "/invoices", { customer: p.stripeCustomerId, limit: max }).then((l) =>
+        l.data.map((i) => ({ i, payer: p })),
+      ),
+    ),
+  );
+  return lists
+    .flat()
+    .filter(({ i }) => i.status !== "draft" && i.total > 0)
+    .sort((a, b) => b.i.created - a.i.created)
+    .slice(0, max)
+    .map(({ i, payer }) => {
+      const line = lines.find((l) => l.stripeSubscriptionId === invoiceSubscription(i));
+      const running =
+        i.status === "open" && line?.status === "active" && now.getTime() / 1000 - i.created < 15 * 86_400;
+      return {
+        id: i.id,
+        number: i.number,
+        date: new Date(i.created * 1000),
+        place: places.find((p) => p.id === line?.establishmentId)?.name ?? payer.name,
+        ttc: Money.fromMinor(i.total),
+        state: i.status === "paid" ? "payee" : i.status === "void" ? "annulee" : running ? "en-cours" : "a-regler",
+        pdf: i.invoice_pdf,
+      };
+    });
+}
+
+/** Espace de facturation de Stripe d'une société : factures PDF, carte ou IBAN, adresse. La résiliation reste dans ALTAIR. */
 export async function openBillingPortal(
   ctx: AccessContext,
+  payerId: string,
   appUrl: string,
   dbx: DB = defaultDb,
 ): Promise<{ url: string }> {
   guard(ctx);
-  const account = await billingAccount(ctx.organizationId, dbx);
-  if (!account?.stripeCustomerId) throw new BillingError("Aucune facture pour le moment.");
+  const payer = (await payersOf(dbx, ctx.organizationId)).find((p) => p.id === payerId);
+  if (!payer) throw new BillingError("Aucune facture pour le moment.");
   const list = await stripeRequest<List<{ id: string; metadata: Record<string, string> | null }>>(
     "GET",
     "/billing_portal/configurations",
@@ -312,31 +422,48 @@ export async function openBillingPortal(
       })
     ).id;
   return stripeRequest<{ url: string }>("POST", "/billing_portal/sessions", {
-    customer: account.stripeCustomerId,
+    customer: payer.stripeCustomerId,
     configuration,
     locale: "fr",
-    return_url: `${appUrl}/administration/abonnement`,
+    return_url: `${appUrl}${PATH}`,
   });
 }
 
 /* ------------------------------------------------ Passe automatique ------------------------------------------------ */
 
 /**
- * Établissement ajouté : facturé tout de suite, au jour près, jusqu'à la fin du mois. Établissement retiré : il ne compte
- * plus à partir du prochain mois. Rien ne change tant qu'une facture est en retard.
+ * Les abonnements suivent les établissements. Supprimé : son abonnement s'arrête à la fin du mois payé. Ajouté : abonné
+ * tout de suite avec le moyen de paiement de sa société, au jour près. Modules différents après une panne : alignés sur le
+ * dernier choix. Rien n'est facturé tant qu'une facture est en retard ou un paiement contesté.
  */
 export async function syncEstablishments(tx: Tx, account: BillingAccount, now: Date): Promise<number | null> {
-  const { stripeSubscriptionId: id, organizationId } = account;
-  if (!id || !isLive(account.status) || account.pastDueSince || account.collectionPaused || !account.packs?.length)
-    return null;
-  const real = await establishmentCount(organizationId, tx);
-  const establishments = billedEstablishments(real, !!account.commitmentStartedAt);
-  if (!real || establishments === account.establishments) return null;
-  await applyTarget(
-    id,
-    { packs: PACK_CODES.filter((c) => account.packs!.includes(c)), establishments },
-    { strict: false },
-  );
+  const organizationId = account.organizationId;
+  const places = await placesOf(tx, organizationId);
+  const live = async () => (await linesOf(tx, organizationId)).filter((l) => isLive(l.status));
+  const start = await live();
+  if (!start.length) return null;
+  const gone = start.filter((l) => !l.cancelAt && !places.some((p) => p.id === l.establishmentId));
+  let changed = gone.length;
+
+  const blocked = account.pastDueSince || account.collectionPaused || disputedSince(account.disputes);
+  if (!blocked && start.some((l) => !l.resigned)) {
+    const choice = await currentChoice(tx, organizationId, { packs: [], chosenAt: 0 });
+    if (choice.packs.length) {
+      for (const l of start.filter((x) => !x.cancelAt && !gone.includes(x) && x.packs.join() !== choice.packs.join())) {
+        await applyTarget(l.stripeSubscriptionId, choice.packs, { strict: false, chosenAt: choice.chosenAt });
+        await syncLocked(tx, account, [l.stripeSubscriptionId], now);
+      }
+      changed += await coverPlaces(tx, account, choice, { auto: true }, now);
+    }
+  }
+  // Après les rattachements : ce qui reste sans établissement s'arrête à la fin du mois payé.
+  for (const l of (await live()).filter((x) => !x.cancelAt && !places.some((p) => p.id === x.establishmentId))) {
+    await stripeRequest("POST", `/subscriptions/${l.stripeSubscriptionId}`, { cancel_at_period_end: true });
+    await syncLocked(tx, account, [l.stripeSubscriptionId], now);
+  }
+  await alignDiscounts(tx, account, now);
+  const after = await summarize(tx, organizationId, now);
+  if (!changed) return null;
   await writeAudit(tx, {
     organizationId,
     userId: null,
@@ -344,28 +471,50 @@ export async function syncEstablishments(tx: Tx, account: BillingAccount, now: D
     entityType: "billing_account",
     entityId: organizationId,
     before: { establishments: account.establishments },
-    after: { establishments },
+    after: { establishments: after.establishments },
   });
-  await syncLocked(tx, account, id, now);
-  return establishments;
+  return after.establishments;
 }
 
 /** Compte suspendu par ALTAIR : plus aucun mois facturé pendant la suspension ; reprise au retour. */
 export async function pauseCollection(tx: Tx, account: BillingAccount, paused: boolean, now: Date): Promise<void> {
-  const { stripeSubscriptionId: id } = account;
-  if (!id || !isLive(account.status) || account.collectionPaused === paused) return;
-  await stripeRequest("POST", `/subscriptions/${id}`, { pause_collection: paused ? { behavior: "void" } : "" });
-  await syncLocked(tx, account, id, now);
+  const lines = (await linesOf(tx, account.organizationId)).filter((l) => isLive(l.status) && l.paused !== paused);
+  for (const l of lines) {
+    await stripeRequest("POST", `/subscriptions/${l.stripeSubscriptionId}`, {
+      pause_collection: paused ? { behavior: "void" } : "",
+    });
+    await syncLocked(tx, account, [l.stripeSubscriptionId], now);
+  }
+}
+
+/** Arrête tout de suite tous les abonnements du compte. Les factures déjà émises restent dues. */
+export async function stopAll(tx: Tx, account: BillingAccount, now: Date): Promise<void> {
+  const live = (await linesOf(tx, account.organizationId)).filter((l) => isLive(l.status));
+  for (const l of live) await stopSubscription(l.stripeSubscriptionId);
+  await syncLocked(
+    tx,
+    account,
+    live.map((l) => l.stripeSubscriptionId),
+    now,
+  );
 }
 
 /** Fermeture définitive du compte : plus aucun prélèvement ne doit partir après l'effacement des données. */
 export async function endSubscriptionForErasure(organizationId: string, dbx: DB = defaultDb): Promise<void> {
   await withAccount(organizationId, dbx, async (tx, account) => {
+    const payers = await payersOf(tx, organizationId);
     // Sans clé de paiement ni abonnement en cours, il n'y a rien à arrêter : l'effacement ne doit pas rester bloqué.
-    if (!account.stripeCustomerId || (!paymentReady() && !isLive(account.status))) return;
-    // Page de paiement encore ouverte dans un onglet : fermée, elle ne peut plus créer d'abonnement.
-    await settleSession(tx, account, true);
-    for (const s of await openSubscriptions(account.stripeCustomerId)) await stopSubscription(s.id);
-    if (account.stripeSubscriptionId) await syncLocked(tx, account, account.stripeSubscriptionId);
+    if (!payers.length || (!paymentReady() && !isLive(account.status))) return;
+    for (const p of payers) {
+      // Page de paiement encore ouverte dans un onglet : fermée, elle ne peut plus créer d'abonnement.
+      await settleSession(tx, account, p, true);
+      const open = await openSubscriptions(p.stripeCustomerId);
+      for (const s of open) await stopSubscription(s.id);
+      await syncLocked(
+        tx,
+        account,
+        open.map((s) => s.id),
+      );
+    }
   });
 }

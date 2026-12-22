@@ -26,20 +26,28 @@ const fail = (e: unknown): FormState => {
   return { status: "error", message: "Erreur technique : rien n'a changé." };
 };
 
-const choice = (f: FormData) => ({
-  packs: f.getAll("packs").map(String).filter(isPackCode),
-  commitment: f.get("commitment") === "1",
-});
+const choice = (f: FormData) => {
+  const method = f.get("moyen");
+  return {
+    packs: f
+      .getAll("packs")
+      .flatMap((v) => String(v).split(","))
+      .filter(isPackCode),
+    ...(method === "sepa_debit" || method === "card" ? { method: method as "sepa_debit" | "card" } : {}),
+  };
+};
 
 export async function checkoutAction(_p: FormState, f: FormData): Promise<FormState> {
   const s = await requirePage("structure.manage", { arret: true });
-  let url: string;
+  let url: string | null;
   try {
     url = (await startCheckout(s.ctx, choice(f), siteUrl())).url;
   } catch (e) {
     return fail(e);
   }
-  redirect(url);
+  // Moyen de paiement déjà connu : aucun passage par la page de Stripe.
+  if (!url) revalidatePath("/", "layout");
+  redirect(url ?? `${PATH}?paiement=ok`);
 }
 
 export async function changeAction(_p: FormState, f: FormData): Promise<FormState> {
@@ -89,11 +97,11 @@ export async function payInvoiceAction(_p: FormState, _f: FormData): Promise<For
   return { status: "success", message: "Votre facture est réglée." };
 }
 
-export async function portalAction(_p: FormState, _f: FormData): Promise<FormState> {
+export async function portalAction(_p: FormState, f: FormData): Promise<FormState> {
   const s = await requirePage("structure.manage", { arret: true });
   let url: string;
   try {
-    url = (await openBillingPortal(s.ctx, siteUrl())).url;
+    url = (await openBillingPortal(s.ctx, String(f.get("payer") ?? ""), siteUrl())).url;
   } catch (e) {
     return fail(e);
   }

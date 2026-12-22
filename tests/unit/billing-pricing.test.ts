@@ -12,14 +12,7 @@ import {
   quote,
   ttcCents,
 } from "@/lib/billing/pricing";
-import {
-  addMonths,
-  billingState,
-  dueFreeReminder,
-  nextAnniversary,
-  freeKey,
-  type BillingFacts,
-} from "@/lib/billing/state";
+import { addMonths, billingState, dueFreeReminder, freeKey, type BillingFacts } from "@/lib/billing/state";
 import { encodeForm, paymentReady, verifyWebhook } from "@/lib/billing/stripe-client";
 
 import { canonicalEmail, trialKeys } from "@/lib/services/billing/trials";
@@ -28,26 +21,28 @@ const d = (s: string) => new Date(`${s}T10:00:00Z`);
 
 describe("offre payante : prix", () => {
   it("69 € HT le module, 249 € HT tous les modules, TVA 20 % en plus", () => {
-    const one = quote(["haccp"], 1, false);
+    const one = quote(["haccp"], 1);
     expect([one.ht.toFixed(), one.vat.toFixed(), one.ttc.toFixed()]).toEqual(["69.00", "13.80", "82.80"]);
-    const all = quote(["haccp", "rh", "achats", "marketing", "finance"], 1, false);
+    const all = quote(["haccp", "rh", "achats", "marketing", "finance"], 1);
     expect([all.ht.toFixed(), all.ttc.toFixed()]).toEqual(["249.00", "298.80"]);
   });
   it("la formule complète s'applique dès quatre modules, jamais avant", () => {
     expect(formulaFor(["haccp", "rh", "achats"])).toBe("modules");
-    expect(quote(["haccp", "rh", "achats"], 1, false).ht.toFixed()).toBe("207.00");
-    expect(quote(["haccp", "rh", "achats", "marketing"], 1, false).ht.toFixed()).toBe("249.00");
+    expect(quote(["haccp", "rh", "achats"], 1).ht.toFixed()).toBe("207.00");
+    expect(quote(["haccp", "rh", "achats", "marketing"], 1).ht.toFixed()).toBe("249.00");
     expect(packsIncluded(["haccp", "rh", "achats", "marketing"])).toContain("finance");
     expect(packsIncluded(["haccp"])).toEqual(["haccp"]);
   });
-  it("groupe : −15 % avec engagement, par établissement", () => {
-    const q = quote(["haccp", "rh"], 3, true);
+  it("groupe : −15 % automatiques dès deux établissements, sur chaque facture", () => {
+    const q = quote(["haccp", "rh"], 3);
     expect([q.quantity, q.gross.toFixed(), q.discount.toFixed(), q.ht.toFixed()]).toEqual([
       6,
       "414.00",
       "62.10",
       "351.90",
     ]);
+    expect(quote(["haccp"], 1).group).toBe(false);
+    expect(quote(["haccp"], 2).ht.toFixed()).toBe("117.30");
     expect(priceCents(groupPriceCents(MODULE_PRICE_CENTS))).toMatch(/^58,65\s€$/);
     expect(priceCents(groupPriceCents(ALL_MODULES_PRICE_CENTS))).toMatch(/^211,65\s€$/);
     expect(priceCents(ttcCents(ALL_MODULES_PRICE_CENTS))).toMatch(/^298,80\s€$/);
@@ -61,14 +56,13 @@ describe("offre payante : dates et accès", () => {
   it("mois calendaires : la fin de mois ne déborde pas", () => {
     expect(addMonths(d("2026-08-31"), 6)).toEqual(d("2027-02-28"));
     expect(addMonths(d("2026-12-31"), 2)).toEqual(d("2027-02-28"));
-    expect(nextAnniversary(d("2027-02-10"), d("2027-06-01"))).toEqual(d("2028-02-10"));
-    expect(nextAnniversary(d("2027-02-10"), d("2028-02-10"))).toEqual(d("2029-02-10"));
   });
   const f = (x: Partial<BillingFacts> = {}): BillingFacts => ({
     offer: "essai",
     freeUntil: d("2027-02-01"),
     status: null,
     pastDueSince: null,
+    missingSince: null,
     disputes: {},
     reminders: { [freeKey(d("2027-02-01"), 7)]: "x" },
     ...x,
@@ -96,12 +90,18 @@ describe("offre payante : dates et accès", () => {
     // Résilié pendant la période gratuite : elle reste due jusqu'au bout.
     expect(billingState(f({ status: "canceled" }), d("2027-01-15"), true)?.kind).toBe("gratuit");
   });
+  it("établissement sans abonnement : 14 jours, puis coupé ; sans effet pendant la période gratuite", () => {
+    const x = f({ status: "active", missingSince: d("2027-03-01") });
+    expect(billingState(x, d("2027-03-14"), true)).toMatchObject({ kind: "impaye", why: "etablissement" });
+    expect(billingState(x, d("2027-03-15"), true)).toEqual({ kind: "coupe", reason: "etablissement" });
+    expect(billingState(f({ missingSince: d("2027-01-01") }), d("2027-01-25"), true)?.kind).toBe("gratuit");
+  });
   it("jamais coupé sans avoir été prévenu ; la dette et le litige passent avant la période gratuite", () => {
     expect(billingState(f({ reminders: {} }), d("2027-03-01"), true)).toMatchObject({ kind: "gratuit", daysLeft: 0 });
     const owed = f({ status: "canceled", pastDueSince: d("2027-01-01") });
     expect(billingState(owed, d("2027-01-10"), true)).toEqual({ kind: "coupe", reason: "impaye" });
     const disputes = { dp_1: { since: d("2027-01-01").toISOString() } };
-    expect(billingState(f({ disputes }), d("2027-01-10"), true)).toMatchObject({ kind: "impaye", dispute: true });
+    expect(billingState(f({ disputes }), d("2027-01-10"), true)).toMatchObject({ kind: "impaye", why: "litige" });
     expect(billingState(f({ disputes }), d("2027-01-16"), true)).toEqual({ kind: "coupe", reason: "litige" });
     const settled = { dp_1: { ...disputes.dp_1, settled: true } };
     expect(billingState(f({ disputes: settled }), d("2027-01-16"), true)?.kind).toBe("gratuit");
@@ -119,14 +119,13 @@ describe("offre payante : dates et accès", () => {
 });
 
 describe("offre payante : montant annoncé avant un changement", () => {
-  const paid = { packs: ["haccp" as const], establishments: 1, leftSeconds: 20 * 86_400, monthSeconds: 30 * 86_400 };
+  const paid = { packs: ["haccp" as const], leftSeconds: 20 * 86_400, monthSeconds: 30 * 86_400 };
   it("la différence, au jour près ; rien pour un retrait ou un module déjà payé", () => {
-    expect(dueNow(paid, ["rh"], 1, false).toFixed()).toBe("46.00");
-    expect(dueNow(paid, ["haccp"], 2, false).toFixed()).toBe("46.00");
-    expect(dueNow(paid, ["haccp"], 1, false).isZero()).toBe(true);
-    expect(dueNow({ ...paid, packs: ["haccp", "rh"] }, ["rh"], 1, false).isZero()).toBe(true);
-    expect(dueNow({ ...paid, leftSeconds: -5 }, ["rh"], 1, false).isZero()).toBe(true);
-    expect(dueNow({ ...paid, establishments: 2 }, ["haccp", "rh"], 2, true).toFixed()).toBe("78.20");
+    expect(dueNow(paid, ["rh"], 1).toFixed()).toBe("46.00");
+    expect(dueNow(paid, ["haccp"], 1).isZero()).toBe(true);
+    expect(dueNow({ ...paid, packs: ["haccp", "rh"] }, ["rh"], 1).isZero()).toBe(true);
+    expect(dueNow({ ...paid, leftSeconds: -5 }, ["rh"], 1).isZero()).toBe(true);
+    expect(dueNow(paid, ["haccp", "rh"], 2).toFixed()).toBe("78.20");
   });
 });
 

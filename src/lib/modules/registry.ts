@@ -444,6 +444,18 @@ export const MODULES: readonly ModuleDef[] = [
       "WhatsApp (v0.447, Marketing) : bouton « Écrire sur WhatsApp » sur la page de réservation ; annonce gratuite prête à partager (soirée, menu, lien de réservation) depuis l'application WhatsApp Business. Envoi automatique payant chez Meta retiré en v0.477 (demande du porteur) : ALTAIR n'envoie rien.",
   },
   {
+    slug: "xiaohongshu",
+    label: "Xiaohongshu",
+    group: "Croissance",
+    icon: "BookHeart",
+    phase: 8,
+    status: "in_development",
+    href: "/xiaohongshu",
+    specSection: 24,
+    summary:
+      "Xiaohongshu (v0.791, Marketing) : le réseau des voyageurs chinois. Un compte par établissement (lien du profil, jamais de mot de passe). ALTAIR prépare le texte chinois et sa traduction, les hashtags et les photos en 1080 × 1440, contrôle les règles, sonne à l'heure et propose la réponse à un commentaire collé. Une personne appuie sur Publier : la plateforme n'ouvre ni la publication ni les commentaires aux logiciels. Statistiques recopiées à la main.",
+  },
+  {
     slug: "marketing-aujourdhui",
     label: "Aujourd'hui",
     group: "Croissance",
@@ -562,6 +574,18 @@ export const MODULES: readonly ModuleDef[] = [
     href: "/connect",
     specSection: 38,
     summary: "ALTAIR Connect : registre et état de chaque connecteur.",
+  },
+  {
+    slug: "administratif",
+    label: "Administratif",
+    group: "Système",
+    icon: "BriefcaseBusiness",
+    phase: 9,
+    status: "developed",
+    href: "/administratif",
+    specSection: 15,
+    summary:
+      "Tous les papiers du restaurant, prêts pour chaque contrôle : 40 pièces (bail, licence, terrasse, assurances, rapports…) avec leur échéance, celles de l'HACCP et de la RH lues en direct dans leur module ; 13 dossiers de contrôle (URSSAF, inspection du travail, hygiène, sécurité…) à donner par QR code, e-mail ou ZIP, avec accès temporaire ; affichage obligatoire rempli tout seul.",
   },
   {
     slug: "administration",

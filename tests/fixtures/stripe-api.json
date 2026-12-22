@@ -74,6 +74,22 @@
     "cancel_url": "string",
     "client_reference_id": "string",
     "currency": "string",
+    "custom_text[after_submit][message]": "string",
+    "custom_text[after_submit]": [
+     ""
+    ],
+    "custom_text[shipping_address][message]": "string",
+    "custom_text[shipping_address]": [
+     ""
+    ],
+    "custom_text[submit][message]": "string",
+    "custom_text[submit]": [
+     ""
+    ],
+    "custom_text[terms_of_service_acceptance][message]": "string",
+    "custom_text[terms_of_service_acceptance]": [
+     ""
+    ],
     "customer": "string",
     "customer_account": "string",
     "customer_creation": [
@@ -867,7 +883,381 @@
      "none",
      "reverse"
     ],
+    "tax_id_data[][type]": [
+     "ad_nrt",
+     "ae_trn",
+     "al_tin",
+     "am_tin",
+     "ao_tin",
+     "ar_cuit",
+     "au_abn",
+     "au_acn",
+     "au_arn",
+     "au_wpn",
+     "aw_tin",
+     "az_tin",
+     "ba_tin",
+     "bb_tin",
+     "bd_bin",
+     "bf_ifu",
+     "bg_uic",
+     "bh_vat",
+     "bj_ifu",
+     "bo_tin",
+     "br_cnpj",
+     "br_cpf",
+     "bs_tin",
+     "bw_vat",
+     "by_tin",
+     "ca_bn",
+     "ca_gst_hst",
+     "ca_pst_bc",
+     "ca_pst_mb",
+     "ca_pst_sk",
+     "ca_qst",
+     "cd_nif",
+     "ch_uid",
+     "ch_vat",
+     "ci_vat",
+     "cl_tin",
+     "cm_niu",
+     "cn_tin",
+     "co_nit",
+     "cr_tin",
+     "cv_nif",
+     "cz_dic",
+     "de_stn",
+     "do_rcn",
+     "ec_ruc",
+     "eg_tin",
+     "es_cif",
+     "et_tin",
+     "eu_oss_vat",
+     "eu_vat",
+     "fo_vat",
+     "fr_siren",
+     "fr_siret",
+     "fr_spi",
+     "gb_vat",
+     "ge_vat",
+     "gh_tin",
+     "gi_tin",
+     "gn_nif",
+     "hk_br",
+     "hr_oib",
+     "hu_tin",
+     "ic_nif",
+     "id_npwp",
+     "il_vat",
+     "in_gst",
+     "is_kt",
+     "is_vat",
+     "it_cf",
+     "jp_cn",
+     "jp_rn",
+     "jp_trn",
+     "ke_pin",
+     "kg_tin",
+     "kh_tin",
+     "kr_brn",
+     "kz_bin",
+     "la_tin",
+     "li_uid",
+     "li_vat",
+     "lk_vat",
+     "ma_vat",
+     "md_cf",
+     "md_vat",
+     "me_pib",
+     "mk_vat",
+     "mr_nif",
+     "mu_vat",
+     "mx_rfc",
+     "my_frp",
+     "my_itn",
+     "my_sst",
+     "mz_nuit",
+     "ng_tin",
+     "no_vat",
+     "no_voec",
+     "np_pan",
+     "nz_bn",
+     "nz_gst",
+     "om_vat",
+     "pe_ruc",
+     "ph_tin",
+     "pl_nip",
+     "pt_nif",
+     "py_ruc",
+     "ro_tin",
+     "rs_pib",
+     "ru_inn",
+     "ru_kpp",
+     "sa_vat",
+     "sg_gst",
+     "sg_uen",
+     "si_tin",
+     "sm_coe",
+     "sn_ninea",
+     "sr_fin",
+     "sv_nit",
+     "th_vat",
+     "tj_tin",
+     "tr_tin",
+     "tt_bir",
+     "tt_vat",
+     "tw_vat",
+     "tz_vat",
+     "ua_vat",
+     "ug_tin",
+     "us_ein",
+     "uy_ruc",
+     "uz_tin",
+     "uz_vat",
+     "ve_rif",
+     "vn_tin",
+     "za_vat",
+     "zm_tin",
+     "zw_tin"
+    ],
+    "tax_id_data[][value]": "string",
     "test_clock": "string"
+   }
+  },
+  "POST /customers/{id}": {
+   "required": [],
+   "params": {
+    "address[city]": "string",
+    "address[country]": "string",
+    "address[line1]": "string",
+    "address[line2]": "string",
+    "address[postal_code]": "string",
+    "address[state]": "string",
+    "address": [
+     ""
+    ],
+    "balance": "integer",
+    "bank_account[account_holder_name]": "string",
+    "bank_account[account_holder_type]": [
+     "company",
+     "individual"
+    ],
+    "bank_account[account_number]": "string",
+    "bank_account[country]": "string",
+    "bank_account[currency]": "string",
+    "bank_account[object]": [
+     "bank_account"
+    ],
+    "bank_account[routing_number]": "string",
+    "bank_account": "string",
+    "business_name": "string",
+    "card[address_city]": "string",
+    "card[address_country]": "string",
+    "card[address_line1]": "string",
+    "card[address_line2]": "string",
+    "card[address_state]": "string",
+    "card[address_zip]": "string",
+    "card[cvc]": "string",
+    "card[encrypted]": "string",
+    "card[exp_month]": "integer",
+    "card[exp_year]": "integer",
+    "card[metadata][*]": "string",
+    "card[name]": "string",
+    "card[network_token][number]": "string",
+    "card[number]": "string",
+    "card[object]": [
+     "card"
+    ],
+    "card[swipe_data]": "string",
+    "card": "string",
+    "default_alipay_account": "string",
+    "default_bank_account": "string",
+    "default_card": "string",
+    "default_source": "string",
+    "description": "string",
+    "email": "string",
+    "expand[]": "string",
+    "individual_name": "string",
+    "invoice_prefix": "string",
+    "invoice_settings[custom_fields][][name]": "string",
+    "invoice_settings[custom_fields][][value]": "string",
+    "invoice_settings[custom_fields]": [
+     ""
+    ],
+    "invoice_settings[default_payment_method]": "string",
+    "invoice_settings[footer]": "string",
+    "invoice_settings[rendering_options][amount_tax_display]": [
+     "",
+     "exclude_tax",
+     "include_inclusive_tax"
+    ],
+    "invoice_settings[rendering_options][template]": "string",
+    "invoice_settings[rendering_options]": [
+     ""
+    ],
+    "metadata[*]": "string",
+    "metadata": [
+     ""
+    ],
+    "name": "string",
+    "next_invoice_sequence": "integer",
+    "preferred_locales[]": "string",
+    "source": "string",
+    "tax_exempt": [
+     "",
+     "exempt",
+     "none",
+     "reverse"
+    ]
+   }
+  },
+  "POST /subscriptions": {
+   "required": [],
+   "params": {
+    "application_fee_percent": "number",
+    "backdate_start_date": "integer",
+    "billing_cycle_anchor": "integer",
+    "billing_cycle_anchor_config[day_of_month]": "integer",
+    "billing_cycle_anchor_config[hour]": "integer",
+    "billing_cycle_anchor_config[minute]": "integer",
+    "billing_cycle_anchor_config[month]": "integer",
+    "billing_cycle_anchor_config[second]": "integer",
+    "billing_mode[flexible][proration_discounts]": [
+     "included",
+     "itemized"
+    ],
+    "billing_mode[type]": [
+     "classic",
+     "flexible"
+    ],
+    "billing_schedules[][applies_to][][price]": "string",
+    "billing_schedules[][applies_to][][type]": [
+     "price"
+    ],
+    "billing_schedules[][bill_until][duration][interval]": [
+     "day",
+     "month",
+     "week",
+     "year"
+    ],
+    "billing_schedules[][bill_until][duration][interval_count]": "integer",
+    "billing_schedules[][bill_until][timestamp]": "integer",
+    "billing_schedules[][bill_until][type]": [
+     "duration",
+     "timestamp"
+    ],
+    "billing_schedules[][key]": "string",
+    "billing_thresholds[amount_gte]": "integer",
+    "billing_thresholds[reset_billing_cycle_anchor]": "boolean",
+    "billing_thresholds": [
+     ""
+    ],
+    "cancel_at": "integer",
+    "cancel_at_period_end": "boolean",
+    "collection_method": [
+     "charge_automatically",
+     "send_invoice"
+    ],
+    "currency": "string",
+    "customer": "string",
+    "customer_account": "string",
+    "days_until_due": "integer",
+    "default_payment_method": "string",
+    "default_source": "string",
+    "default_tax_rates[]": "string",
+    "default_tax_rates": [
+     ""
+    ],
+    "description": "string",
+    "discounts[][coupon]": "string",
+    "discounts[][discount]": "string",
+    "discounts[][promotion_code]": "string",
+    "discounts": [
+     ""
+    ],
+    "expand[]": "string",
+    "invoice_settings[account_tax_ids][]": "string",
+    "invoice_settings[account_tax_ids]": [
+     ""
+    ],
+    "invoice_settings[custom_fields][][name]": "string",
+    "invoice_settings[custom_fields][][value]": "string",
+    "invoice_settings[custom_fields]": [
+     ""
+    ],
+    "invoice_settings[description]": "string",
+    "invoice_settings[footer]": "string",
+    "invoice_settings[issuer][account]": "string",
+    "invoice_settings[issuer][type]": [
+     "account",
+     "self"
+    ],
+    "items[][billing_thresholds][usage_gte]": "integer",
+    "items[][billing_thresholds]": [
+     ""
+    ],
+    "items[][current_trial][trial_offer]": "string",
+    "items[][discounts][][coupon]": "string",
+    "items[][discounts][][discount]": "string",
+    "items[][discounts][][promotion_code]": "string",
+    "items[][discounts]": [
+     ""
+    ],
+    "items[][metadata][*]": "string",
+    "items[][price]": "string",
+    "items[][price_data][currency]": "string",
+    "items[][price_data][product]": "string",
+    "items[][price_data][recurring][interval]": [
+     "day",
+     "month",
+     "week",
+     "year"
+    ],
+    "items[][price_data][recurring][interval_count]": "integer",
+    "items[][price_data][tax_behavior]": [
+     "exclusive",
+     "inclusive",
+     "unspecified"
+    ],
+    "items[][price_data][unit_amount]": "integer",
+    "items[][price_data][unit_amount_decimal]": "string",
+    "items[][quantity]": "integer",
+    "items[][tax_rates][]": "string",
+    "items[][tax_rates]": [
+     ""
+    ],
+    "metadata[*]": "string",
+    "metadata": [
+     ""
+    ],
+    "off_session": "boolean",
+    "on_behalf_of": "string",
+    "payment_behavior": [
+     "allow_incomplete",
+     "default_incomplete",
+     "error_if_incomplete",
+     "pending_if_incomplete"
+    ],
+    "pending_invoice_item_interval[interval]": [
+     "day",
+     "month",
+     "week",
+     "year"
+    ],
+    "pending_invoice_item_interval[interval_count]": "integer",
+    "pending_invoice_item_interval": [
+     ""
+    ],
+    "proration_behavior": [
+     "always_invoice",
+     "create_prorations",
+     "none"
+    ],
+    "transfer_data[amount_percent]": "number",
+    "transfer_data[destination]": "string",
+    "trial_end": "integer",
+    "trial_from_plan": "boolean",
+    "trial_period_days": "integer"
    }
   },
   "GET /customers/{id}": {

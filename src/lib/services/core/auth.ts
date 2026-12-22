@@ -462,23 +462,37 @@ export async function login(email: string, password: string, meta: Meta, dbx: DB
   return createSession(user.id, meta, dbx);
 }
 
+/** Rythme d'écriture de l'activité d'une session d'administrateur (jamais une écriture par requête). */
+export const SEEN_EVERY_MS = 5 * 60_000;
+
 export async function getSession(token: string, dbx: DB = defaultDb) {
-  const [row] = await dbx
-    .select({ session: schema.sessions, user: userColumns })
-    .from(schema.sessions)
-    .innerJoin(schema.users, eq(schema.users.id, schema.sessions.userId))
-    .where(and(eq(schema.sessions.id, hashToken(token)), gt(schema.sessions.expiresAt, new Date())))
-    .limit(1);
+  // Sans isolation : une session se lit par son seul jeton. Relue dans une requête déjà liée à un restaurant (rendu après une
+  // action, retour de l'administrateur depuis un client), le compte peut ne pas en être membre (RLS, migration 0291).
+  const [row] = await withoutTenant(() =>
+    dbx
+      .select({ session: schema.sessions, user: userColumns })
+      .from(schema.sessions)
+      .innerJoin(schema.users, eq(schema.users.id, schema.sessions.userId))
+      .where(and(eq(schema.sessions.id, hashToken(token)), gt(schema.sessions.expiresAt, new Date())))
+      .limit(1),
+  );
   if (!row || row.user.disabledAt) return null;
   // Session de l'administrateur ALTAIR (hors assistance) : 1 h de plus à chaque passage, jamais plus de 8 h après la connexion.
   // Écrite au plus une fois toutes les 5 minutes (pas une écriture par requête).
-  if (row.user.platformAdmin && !row.session.impersonatorUserId) {
-    const next = adminSessionExpiry(row.session.createdAt, new Date());
-    if (next.getTime() - row.session.expiresAt.getTime() > 5 * 60_000) {
-      await dbx.update(schema.sessions).set({ expiresAt: next }).where(eq(schema.sessions.id, row.session.id));
-      row.session.expiresAt = next;
+  // La dernière activité (page « Appareils connectés ») est notée au même rythme, assistance comprise.
+  if (row.user.platformAdmin || row.session.impersonatorUserId) {
+    const now = new Date();
+    const next = row.session.impersonatorUserId
+      ? row.session.expiresAt
+      : adminSessionExpiry(row.session.createdAt, now);
+    const extend = next.getTime() - row.session.expiresAt.getTime() > SEEN_EVERY_MS;
+    const seen = now.getTime() - (row.session.lastSeenAt ?? row.session.createdAt).getTime() > SEEN_EVERY_MS;
+    if (extend || seen) {
+      const set = { lastSeenAt: now, ...(extend ? { expiresAt: next } : {}) };
+      await dbx.update(schema.sessions).set(set).where(eq(schema.sessions.id, row.session.id));
+      Object.assign(row.session, set);
     }
-  } else if (!row.session.impersonatorUserId && storeAppFromUserAgent(row.session.userAgent)) {
+  } else if (storeAppFromUserAgent(row.session.userAgent)) {
     // Session d'une application des stores : prolongée à l'usage (jamais une session d'assistance).
     const want = appSessionExpiry(row.session.createdAt, new Date());
     if (want.getTime() - row.session.expiresAt.getTime() > DAY_MS) {

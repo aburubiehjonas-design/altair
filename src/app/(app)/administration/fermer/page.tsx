@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { hasPermission } from "@/lib/auth/permissions";
 import { requirePage } from "@/lib/auth/session";
 import { Alert, Card, CardTitle, PageHeader } from "@/components/ui/primitives";
 import { ActionForm } from "@/components/ui/action-form";
@@ -33,7 +34,7 @@ export default async function CloseAccountPage() {
           }
         />
         <p className="mt-4 text-sm">
-          <Link href="/administration/journal" className="underline">
+          <Link href={hasPermission(s.ctx, "audit.view") ? "/administration/journal" : "/"} className="underline">
             Retour
           </Link>
         </p>
@@ -95,7 +96,7 @@ export default async function CloseAccountPage() {
         </Card>
       </div>
       <p className="mt-4 text-sm">
-        <Link href="/administration/journal" className="underline">
+        <Link href={hasPermission(s.ctx, "audit.view") ? "/administration/journal" : "/"} className="underline">
           Retour
         </Link>
       </p>
