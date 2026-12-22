@@ -1,5 +1,5 @@
 /**
- * Lecture d'un document déposé (v0.793) : propose la pièce, la date du document et l'échéance quand elles sont écrites en
+ * Lecture d'un document déposé (v0.797) : propose la pièce, la date du document et l'échéance quand elles sont écrites en
  * clair dans le PDF. Aucune IA, aucune donnée envoyée ailleurs. Une photo ou un scan n'est pas lu (seul le nom du fichier
  * aide). Le résultat est une proposition à confirmer : une date isolée n'est jamais prise pour une échéance.
  */

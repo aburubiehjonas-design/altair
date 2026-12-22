@@ -1,5 +1,5 @@
 /**
- * Accès temporaire d'un contrôleur à un dossier Administratif (v0.793), même mécanique que les liens HACCP et RH (table
+ * Accès temporaire d'un contrôleur à un dossier Administratif (v0.797), même mécanique que les liens HACCP et RH (table
  * inspection_shares, scope « administratif ») : jeton de 32 octets dont seule l'empreinte est en base, transmis dans le
  * fragment de l'adresse, durée courte, révocable, chaque ouverture notée. Le lien agit avec les droits ACTUELS de son
  * auteur et ne montre que les pièces choisies qui ont un fichier : jamais ce qui manque.

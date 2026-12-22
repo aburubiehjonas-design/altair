@@ -1,4 +1,4 @@
-/** Activité du restaurant (v0.793) : type et réponses oui / non qui décident des contrôles et pièces sans objet. */
+/** Activité du restaurant (v0.797) : type et réponses oui / non qui décident des contrôles et pièces sans objet. */
 import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";

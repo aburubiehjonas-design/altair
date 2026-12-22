@@ -1,4 +1,4 @@
--- v0.793 : module Administratif. Liens contrôleur « administratif » avec les pièces choisies (`pieces`), type d'établissement
+-- v0.797 : module Administratif. Liens contrôleur « administratif » avec les pièces choisies (`pieces`), type d'établissement
 -- « Restauration rapide », et plusieurs fichiers possibles côte à côte pour une même pièce (lignes « serie_… »).
 ALTER TABLE "establishments" DROP CONSTRAINT IF EXISTS "establishments_kind_ck";--> statement-breakpoint
 ALTER TABLE "inspection_shares" DROP CONSTRAINT IF EXISTS "inspection_shares_scope_ck";--> statement-breakpoint

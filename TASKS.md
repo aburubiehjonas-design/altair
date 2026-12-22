@@ -2,7 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
-- [x] Module Administratif, lot 1 (v0.793, migration 0295, maquette validée par Jonas le 22/12) : documents, 13 dossiers de contrôle, affichage obligatoire déplacé de RH, pièces HACCP et RH lues en direct.
+- [x] Module Administratif, lot 1 (v0.797, migration 0296, maquette validée par Jonas le 22/12) : documents, 13 dossiers de contrôle, affichage obligatoire déplacé de RH, pièces HACCP et RH lues en direct.
 - [ ] Module Administratif, suite : annuaire, fiches de poste, étapes de vente avec QCM, Objectif/Analyse, envois automatiques ; clôtures Z et factures reprises toutes seules (K-781).
 - [x] DPAE par le compte concentrateur d'ALTAIR (v0.792) : autorisation par établissement, sans mot de passe client, bouton « Tester la connexion ».
 - [ ] DPAE concentrateur : poser les 4 secrets DPAE_URSSAF_*, tester la connexion, une DPAE d'essai, puis le mode réel (Jonas, K-777).

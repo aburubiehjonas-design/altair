@@ -409,7 +409,7 @@ async function summaryPdf(
   });
 }
 
-/** Parties du dossier RH ; le module Administratif n'en demande que certaines (option `only`, v0.793). */
+/** Parties du dossier RH ; le module Administratif n'en demande que certaines (option `only`, v0.797). */
 export type RhPart = "registre" | "dpae" | "contrat" | "presence" | "titre" | "visite";
 const FOLDER_PART: Record<string, RhPart> = {
   "01": "registre",

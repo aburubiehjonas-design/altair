@@ -1,4 +1,4 @@
-/** v0.793 : catalogue Administratif (40 pièces, 13 contrôles), états et lecture d'un document. */
+/** v0.797 : catalogue Administratif (40 pièces, 13 contrôles), états et lecture d'un document. */
 import { describe, expect, it } from "vitest";
 import {
   CONTROLS,

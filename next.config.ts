@@ -59,7 +59,7 @@ const nextConfig: NextConfig = {
         { source: p, destination: "/mes-fichiers", permanent: false },
         { source: `${p}/:path*`, destination: "/mes-fichiers", permanent: false },
       ]),
-      // Affichage obligatoire déplacé de RH vers Administratif (v0.793).
+      // Affichage obligatoire déplacé de RH vers Administratif (v0.797).
       { source: "/rh/affichages", destination: "/administratif/affichage", permanent: false },
       { source: "/rh/affichages/:path*", destination: "/administratif/affichage/:path*", permanent: false },
       // Comparateur, calculateur et pages « alternative à » retirés (v0.605, demande du porteur : aucun nom de

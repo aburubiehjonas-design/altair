@@ -1,5 +1,5 @@
 /**
- * Administratif › Documents (v0.793) : dépôt d'un fichier sur une des pièces du catalogue, ou document libre. S'appuie sur
+ * Administratif › Documents (v0.797) : dépôt d'un fichier sur une des pièces du catalogue, ou document libre. S'appuie sur
  * les documents de l'établissement (business-docs.ts : droits, confidentialité, versions gardées, audit). Une pièce tenue
  * par un module ouvert (HACCP, RH) ne se dépose pas : elle se tient dans ce module, une seule fois.
  */

@@ -43,7 +43,7 @@ const fix = (x: PieceView) =>
 const DURATION: Record<number, string> = { 1: "1 h", 4: "4 h", 24: "24 h", 72: "3 jours" };
 const dt = (d: Date) => d.toLocaleString("fr-FR", { timeZone: "Europe/Paris", dateStyle: "short", timeStyle: "short" });
 
-/** Un contrôle (v0.793) : ses pièces, leur état, ce qui manque, et le panneau « Donner le dossier ». */
+/** Un contrôle (v0.797) : ses pièces, leur état, ce qui manque, et le panneau « Donner le dossier ». */
 export default async function ControlePage({
   params,
   searchParams,

@@ -8,7 +8,7 @@ import { singleFile } from "@/lib/services/administratif/administratif-dossier";
 import { publicAdminShareDossier } from "@/lib/services/administratif/administratif-share";
 import { ShareUnavailableError } from "@/lib/services/compliance/compliance-share";
 
-/** Dossier Administratif vu par le contrôleur (v0.793) : tout en ZIP, ou une pièce. En POST, le jeton ne passe jamais dans une adresse. */
+/** Dossier Administratif vu par le contrôleur (v0.797) : tout en ZIP, ou une pièce. En POST, le jeton ne passe jamais dans une adresse. */
 export async function POST(req: Request) {
   const ip = clientIpFrom(req.headers.get("x-forwarded-for")) ?? null;
   if ((await countRecent(ip, "share", 15)) >= 10) return textResponse("Trop de tentatives : réessayez plus tard.", 429);

@@ -205,7 +205,7 @@ function HaccpShareView({ info, token }: { info: Extract<ShareInfo, { kind: "hac
   );
 }
 
-/** Dossier Administratif (v0.793) : les pièces disponibles, à ouvrir une par une ou toutes en ZIP (POST). */
+/** Dossier Administratif (v0.797) : les pièces disponibles, à ouvrir une par une ou toutes en ZIP (POST). */
 function AdminShareView({ info, token }: { info: Extract<ShareInfo, { kind: "administratif" }>; token: string }) {
   return (
     <div className="space-y-5" data-testid="admin-share-view">

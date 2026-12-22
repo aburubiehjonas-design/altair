@@ -66,7 +66,7 @@ function FieldInput({
 }
 
 /**
- * Administratif › Affichage obligatoire (RH depuis la v0.394, tout automatique v0.409, déplacé ici v0.793) : la liste officielle des affichages et informations
+ * Administratif › Affichage obligatoire (RH depuis la v0.394, tout automatique v0.409, déplacé ici v0.797) : la liste officielle des affichages et informations
  * dus aux salariés (service-public.gouv.fr), chaque affiche remplie toute seule depuis ALTAIR et les annuaires publics, avec
  * ses articles de loi. Il ne reste à saisir que ce qu'aucune source ne donne (nom de l'inspecteur, point de rassemblement…).
  * Lisible par chaque salarié dans « Mon espace » (Documents). À faire valider par un professionnel.

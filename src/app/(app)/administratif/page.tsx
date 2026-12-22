@@ -19,7 +19,7 @@ const TODO_MAX = 6;
 const action = (p: PieceView) =>
   p.source === "affichage" ? "Préparer" : p.source === "document" && p.state === "manquant" ? "Ajouter" : "Voir";
 
-/** Administratif (v0.793) : « Un contrôleur est là ? », ce qui reste à faire, et l'accès aux pages du module. */
+/** Administratif (v0.797) : « Un contrôleur est là ? », ce qui reste à faire, et l'accès aux pages du module. */
 export default async function AdministratifPage({
   searchParams,
 }: {

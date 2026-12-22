@@ -149,7 +149,7 @@ export const PACKS: readonly PackDef[] = [
 ];
 
 /**
- * Modules communs à toute offre : l'Administration (indispensable au compte) et, depuis la v0.793, le module
+ * Modules communs à toute offre : l'Administration (indispensable au compte) et, depuis la v0.797, le module
  * Administratif (documents, dossiers de contrôle, affichage obligatoire), utile quel que soit le pack. Depuis le 05/12/2026 un compte ne
  * voit que ses modules (demande du porteur) ; documents, conformité, automatisations, intégrations et configuration
  * guidée passent sous l'interrupteur `outils-secondaires`.

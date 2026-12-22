@@ -1,5 +1,5 @@
 /**
- * Module Administratif (v0.793) : état de chaque pièce, lu en direct. Une pièce HACCP, RH ou Affichage n'est jamais
+ * Module Administratif (v0.797) : état de chaque pièce, lu en direct. Une pièce HACCP, RH ou Affichage n'est jamais
  * recopiée : elle est calculée depuis le module qui la tient (demande du porteur du 22/12/2026, « faut les lier »). Seules
  * les pièces « document » sont des fichiers déposés (business_documents). Lecture seule.
  *

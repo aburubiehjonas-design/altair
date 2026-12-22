@@ -239,7 +239,7 @@ export function categoriesFor(
   return out;
 }
 
-/** Menu Administratif (v0.793, maquette validée le 22/12/2026). Les pages suivantes (annuaire, fiches de poste…) s'y ajouteront. */
+/** Menu Administratif (v0.797, maquette validée le 22/12/2026). Les pages suivantes (annuaire, fiches de poste…) s'y ajouteront. */
 export function administratifEntries(): NavEntry[] {
   return [
     { href: "/administratif", label: "Vue d'ensemble", icon: "LayoutDashboard", also: [], exact: true },

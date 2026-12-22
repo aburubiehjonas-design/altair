@@ -1,5 +1,5 @@
 /**
- * Module Administratif (v0.793, maquette validée par Jonas le 22/12/2026) : les 40 pièces d'un restaurant et les
+ * Module Administratif (v0.797, maquette validée par Jonas le 22/12/2026) : les 40 pièces d'un restaurant et les
  * 13 contrôles, en données pures. Une pièce a UNE source :
  * - « haccp », « rh », « affichage » : lue en direct dans le module qui la tient (jamais ressaisie, demande du porteur) ;
  * - « document » : fichier déposé dans Administratif › Documents.

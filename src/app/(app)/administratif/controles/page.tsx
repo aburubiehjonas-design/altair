@@ -18,7 +18,7 @@ export const metadata: Metadata = { title: "Administratif · Contrôles" };
 const dt = (d: Date) => d.toLocaleString("fr-FR", { timeZone: "Europe/Paris", dateStyle: "short", timeStyle: "short" });
 const STATE = { actif: "Actif", expire: "Expiré", revoque: "Coupé" } as const;
 
-/** Administratif › Contrôles (v0.793) : un dossier par contrôle, selon l'activité du restaurant, et l'historique des accès. */
+/** Administratif › Contrôles (v0.797) : un dossier par contrôle, selon l'activité du restaurant, et l'historique des accès. */
 export default async function ControlesPage({
   searchParams,
 }: {

@@ -38,7 +38,7 @@ export function CategoryBar({ categories }: { categories: readonly NavCategory[]
   }, [open]);
   if (categories.length < 2) return null;
   const current = categories.find((c) => c.code === active) ?? null;
-  // Huit catégories (Administratif, v0.793) : sans pictogramme et plus serrées entre 1 280 et 1 500 px, pour que Réglages reste visible.
+  // Huit catégories (Administratif, v0.797) : sans pictogramme et plus serrées entre 1 280 et 1 500 px, pour que Réglages reste visible.
   const dense = categories.length >= 7;
   const iconBox = dense ? "hidden h-5 w-5 place-items-center min-[1500px]:grid" : "grid h-5 w-5 place-items-center";
   const pill = (on: boolean) =>
