@@ -7,6 +7,7 @@ import { CONTROLS, concerned, isComplete, postingConcerned, progressOf } from "@
 import { adminBoard, pickPieces, toHandle, type PieceView } from "@/lib/services/administratif/administratif-board";
 import { directorySummary } from "@/lib/services/administratif/administratif-annuaire";
 import { listJobSheets } from "@/lib/services/administratif/administratif-postes";
+import { salesGuide } from "@/lib/services/administratif/administratif-ventes";
 import { listPostings } from "@/lib/services/compliance/compliance-postings";
 import { pluriel } from "@/lib/format/pluriel";
 import { Badge, Card, CardTitle, EmptyState } from "@/components/ui/primitives";
@@ -31,11 +32,12 @@ export default async function AdministratifPage({
   const scope = await loadScope(s.ctx, await searchParams, { allowAll: false });
   const est = pickEstablishment(scope.establishments, scope.selection);
   if (!est) return <EmptyState title="Aucun établissement" />;
-  const [b, postings, directory, jobs] = await Promise.all([
+  const [b, postings, directory, jobs, sales] = await Promise.all([
     adminBoard(s.ctx, est.id),
     listPostings(s.ctx, est.id),
     directorySummary(s.ctx, est.id),
     listJobSheets(s.ctx, est.id),
+    salesGuide(s.ctx, est.id),
   ]);
   const unsigned = jobs.sheets.flatMap((x) => x.holders ?? []).filter((h) => h.state !== "signee").length;
   const todo = toHandle(b.pieces);
@@ -88,6 +90,14 @@ export default async function AdministratifPage({
       sub: "À lire, signer et télécharger en PDF",
       big: jobs.sheets.length ? pluriel(jobs.sheets.length, "poste") : "À créer",
       badge: unsigned ? <Badge tone="warning">{unsigned} à signer</Badge> : null,
+    },
+    {
+      href: `/administratif/ventes${q}`,
+      icon: "ListChecks",
+      title: "Étapes de vente",
+      sub: "La consigne de la salle, l'affiche et le QCM",
+      big: pluriel(sales.steps.length, "étape"),
+      badge: sales.enabled ? <Badge tone="success">QCM activé</Badge> : null,
     },
   ];
   return (

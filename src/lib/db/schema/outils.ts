@@ -23,6 +23,8 @@ import { bytea, createdAt, money } from "./colonnes";
 import { connectionStatusEnum } from "./commun";
 import { businessDocuments, establishments, organizations, users } from "./socle";
 import { suppliers } from "./achats";
+import { employees } from "./rh";
+import type { CustomQuestion, QuizQuestion, SalesStep } from "@/lib/administratif/sales-steps";
 import { pennylaneRecords } from "./finance";
 import { maintenanceInvoices, maintenanceIssues } from "./haccp";
 
@@ -667,5 +669,107 @@ export const directoryContacts = pgTable(
     index("directory_contacts_est_idx").on(t.organizationId, t.establishmentId),
     index("directory_contacts_establishment_fkx").on(t.establishmentId),
     index("directory_contacts_created_by_fkx").on(t.createdBy),
+  ],
+);
+
+/**
+ * Étapes de vente de l'établissement et réglages du QCM (Administratif, v0.802). Sans ligne, l'établissement utilise le modèle
+ * d'ALTAIR (`DEFAULT_STEPS`), version 1.
+ */
+export const salesGuides = pgTable(
+  "sales_guides",
+  {
+    establishmentId: uuid("establishment_id")
+      .primaryKey()
+      .references(() => establishments.id, { onDelete: "cascade" }),
+    organizationId: uuid("organization_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    steps: jsonb("steps").$type<SalesStep[]>().notNull(),
+    /** Augmente quand le texte des étapes change (l'affiche porte ce numéro). */
+    version: integer("version").notNull().default(1),
+    quizEnabled: boolean("quiz_enabled").notNull().default(false),
+    /** Jour d'activation : aucun QCM avant. */
+    quizSince: date("quiz_since"),
+    quizSize: integer("quiz_size").notNull().default(10),
+    /** Jours du QCM : 1 = lundi … 7 = dimanche. */
+    quizDays: integer("quiz_days")
+      .array()
+      .notNull()
+      .default(sql`'{1}'::integer[]`),
+    /** Intitulés de contrat concernés. */
+    quizPositions: text("quiz_positions")
+      .array()
+      .notNull()
+      .default(sql`'{}'::text[]`),
+    /** Tirage : change avec « Autres questions ». */
+    quizDraw: integer("quiz_draw").notNull().default(0),
+    quizCustom: jsonb("quiz_custom").$type<CustomQuestion[]>().notNull().default([]),
+    updatedBy: uuid("updated_by")
+      .notNull()
+      .references(() => users.id),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    index("sales_guides_organization_fkx").on(t.organizationId),
+    index("sales_guides_updated_by_fkx").on(t.updatedBy),
+    check("sales_guides_size_ck", sql`${t.quizSize} IN (10, 20)`),
+    check("sales_guides_days_ck", sql`${t.quizDays} <@ '{1,2,3,4,5,6,7}'::integer[]`),
+  ],
+);
+
+/** QCM d'un jour donné : questions figées à la première ouverture (la bonne réponse est en premier). Effacé après 12 mois. */
+export const salesQuizzes = pgTable(
+  "sales_quizzes",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    organizationId: uuid("organization_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    establishmentId: uuid("establishment_id")
+      .notNull()
+      .references(() => establishments.id, { onDelete: "cascade" }),
+    day: date("day").notNull(),
+    stepsVersion: integer("steps_version").notNull(),
+    questions: jsonb("questions").$type<QuizQuestion[]>().notNull(),
+    /** Titres des étapes au moment du QCM : les résultats restent lisibles si une étape est renommée ou retirée. */
+    stepTitles: jsonb("step_titles").$type<Record<string, string>>().notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    uniqueIndex("sales_quizzes_uq").on(t.establishmentId, t.day),
+    index("sales_quizzes_organization_fkx").on(t.organizationId),
+  ],
+);
+
+/** Réponses d'un salarié à un QCM, une seule fois. Vues par lui et par la direction seulement. */
+export const salesQuizAnswers = pgTable(
+  "sales_quiz_answers",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    organizationId: uuid("organization_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    quizId: uuid("quiz_id")
+      .notNull()
+      .references(() => salesQuizzes.id, { onDelete: "cascade" }),
+    employeeId: uuid("employee_id")
+      .notNull()
+      .references(() => employees.id, { onDelete: "cascade" }),
+    /** Réponse choisie pour chaque question, dans l'ordre des questions du QCM (0 = la bonne). */
+    picks: integer("picks").array().notNull(),
+    correct: integer("correct").notNull(),
+    total: integer("total").notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    uniqueIndex("sales_quiz_answers_uq").on(t.quizId, t.employeeId),
+    index("sales_quiz_answers_employee_fkx").on(t.employeeId),
+    index("sales_quiz_answers_organization_fkx").on(t.organizationId),
+    check(
+      "sales_quiz_answers_ck",
+      sql`${t.correct} >= 0 AND ${t.correct} <= ${t.total} AND cardinality(${t.picks}) = ${t.total}`,
+    ),
   ],
 );

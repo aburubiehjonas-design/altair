@@ -5,13 +5,13 @@ Fichier généré par `pnpm db:dictionnaire` (scripts/dictionnaire-donnees.ts) d
 `src/lib/db/schema/`. Colonnes « personnel » et « secret » : même classement qu'Admin ALTAIR › Base de données
 (jamais affichées en clair).
 
-310 tables, 4157 colonnes, 1105 clés étrangères, 1407 index, 579 contrôles, 141 déclencheurs.
+313 tables, 4187 colonnes, 1113 clés étrangères, 1417 index, 582 contrôles, 141 déclencheurs.
 
 | Domaine | Tables | Schéma des relations |
 |---|---|---|
 | [Comptes et sécurité](#securite) | 19 | [erd/securite.mmd](erd/securite.mmd) |
 | [Structure](#structure) | 19 | [erd/structure.mmd](erd/structure.mmd) |
-| [RH et planning](#rh) | 45 | [erd/rh.mmd](erd/rh.mmd) |
+| [RH et planning](#rh) | 48 | [erd/rh.mmd](erd/rh.mmd) |
 | [HACCP et hygiène](#haccp) | 57 | [erd/haccp.mmd](erd/haccp.mmd) |
 | [Achats et stocks](#achats) | 61 | [erd/achats.mmd](erd/achats.mmd) |
 | [Finance et ventes](#finance) | 34 | [erd/finance.mmd](erd/finance.mmd) |
@@ -1044,6 +1044,9 @@ Salariés, contrats, planning, pointage, paie (export).
 | [planning_signature_requests](#t-planning_signature_requests) | Envois à signer (v0.272) : le responsable envoie une semaine terminée ou un mois entier à signer ; le salarié reçoit un e-mail et signe la période en une fois dans « Mon planning ». | 11 | RLS par organisation |
 | [planning_signatures](#t-planning_signatures) | Signature du planning de la semaine par le salarié (v0.267) : une par salarié et par semaine publiée. | 13 | RLS par organisation |
 | [planning_weeks](#t-planning_weeks) | Publication d'une semaine de planning par établissement (semaine = lundi). | 12 | RLS par organisation |
+| [sales_guides](#t-sales_guides) | Étapes de vente de l'établissement et réglages du QCM (Administratif, v0.802). | 14 | RLS par organisation |
+| [sales_quiz_answers](#t-sales_quiz_answers) | Réponses d'un salarié à un QCM, une seule fois. | 8 | RLS par organisation |
+| [sales_quizzes](#t-sales_quizzes) | QCM d'un jour donné : questions figées à la première ouverture (la bonne réponse est en premier). | 8 | RLS par organisation |
 | [shift_templates](#t-shift_templates) | Shifts prédéfinis d'un établissement (Matin 10:00–15:00…) pour planifier en un clic ou par glisser-déposer. | 16 | RLS par organisation |
 | [shifts](#t-shifts) | Shift planifié (lot 4, étape 2). | 23 | RLS par organisation |
 | [signature_requests](#t-signature_requests) | Signature électronique simple d'un document RH par le salarié : lien personnel envoyé par e-mail (SHA-256 du jeton en base), code à usage unique envoyé à la même adresse, document figé à l'envoi (empreinte SHA-256), j… | 34 | RLS par organisation |
@@ -2172,6 +2175,79 @@ Publication d'une semaine de planning par établissement (semaine = lundi).
 Clés étrangères : `establishment_id` → establishments(id), suppression en cascade ; `organization_id` → organizations(id), suppression en cascade ; `published_by` → users(id), suppression aucune action.
 
 Index : `planning_weeks_organization_id_fk_idx` `btree (organization_id)` ; `planning_weeks_pkey` (clé primaire) `btree (id)` ; `planning_weeks_published_by_fkx` `btree (published_by)` ; `planning_weeks_uq` (unique) `btree (establishment_id, week_start)`.
+
+<a id="t-sales_guides"></a>
+
+### sales_guides
+
+Étapes de vente de l'établissement et réglages du QCM (Administratif, v0.802).
+
+| Colonne | Type | Vide permis | Défaut | Classe |
+|---|---|---|---|---|
+| `establishment_id` | uuid | non |  |  |
+| `organization_id` | uuid | non |  |  |
+| `steps` | jsonb | non |  |  |
+| `version` | integer | non | `1` |  |
+| `quiz_enabled` | boolean | non | `false` |  |
+| `quiz_since` | date | oui |  |  |
+| `quiz_size` | integer | non | `10` |  |
+| `quiz_days` | int4[] | non | `'{1}'::integer[]` |  |
+| `quiz_positions` | text[] | non | `'{}'::text[]` |  |
+| `quiz_draw` | integer | non | `0` |  |
+| `quiz_custom` | jsonb | non | `'[]'::jsonb` |  |
+| `updated_by` | uuid | non |  |  |
+| `updated_at` | timestamptz | non | `now()` |  |
+| `created_at` | timestamptz | non | `now()` |  |
+
+Clés étrangères : `establishment_id` → establishments(id), suppression en cascade ; `organization_id` → organizations(id), suppression en cascade ; `updated_by` → users(id), suppression aucune action.
+
+Index : `sales_guides_organization_fkx` `btree (organization_id)` ; `sales_guides_pkey` (clé primaire) `btree (establishment_id)` ; `sales_guides_updated_by_fkx` `btree (updated_by)`.
+
+Contrôles : `sales_guides_days_ck` `CHECK ((quiz_days <@ '{1,2,3,4,5,6,7}'::integer[]))` ; `sales_guides_size_ck` `CHECK ((quiz_size = ANY (ARRAY[10, 20])))`.
+
+<a id="t-sales_quiz_answers"></a>
+
+### sales_quiz_answers
+
+Réponses d'un salarié à un QCM, une seule fois.
+
+| Colonne | Type | Vide permis | Défaut | Classe |
+|---|---|---|---|---|
+| `id` | uuid | non | `gen_random_uuid()` |  |
+| `organization_id` | uuid | non |  |  |
+| `quiz_id` | uuid | non |  |  |
+| `employee_id` | uuid | non |  |  |
+| `picks` | int4[] | non |  |  |
+| `correct` | integer | non |  |  |
+| `total` | integer | non |  |  |
+| `created_at` | timestamptz | non | `now()` |  |
+
+Clés étrangères : `employee_id` → employees(id), suppression en cascade ; `organization_id` → organizations(id), suppression en cascade ; `quiz_id` → sales_quizzes(id), suppression en cascade.
+
+Index : `sales_quiz_answers_employee_fkx` `btree (employee_id)` ; `sales_quiz_answers_organization_fkx` `btree (organization_id)` ; `sales_quiz_answers_pkey` (clé primaire) `btree (id)` ; `sales_quiz_answers_uq` (unique) `btree (quiz_id, employee_id)`.
+
+Contrôles : `sales_quiz_answers_ck` `CHECK (((correct >= 0) AND (correct <= total) AND (cardinality(picks) = total)))`.
+
+<a id="t-sales_quizzes"></a>
+
+### sales_quizzes
+
+QCM d'un jour donné : questions figées à la première ouverture (la bonne réponse est en premier).
+
+| Colonne | Type | Vide permis | Défaut | Classe |
+|---|---|---|---|---|
+| `id` | uuid | non | `gen_random_uuid()` |  |
+| `organization_id` | uuid | non |  |  |
+| `establishment_id` | uuid | non |  |  |
+| `day` | date | non |  |  |
+| `steps_version` | integer | non |  |  |
+| `questions` | jsonb | non |  |  |
+| `step_titles` | jsonb | non |  |  |
+| `created_at` | timestamptz | non | `now()` |  |
+
+Clés étrangères : `establishment_id` → establishments(id), suppression en cascade ; `organization_id` → organizations(id), suppression en cascade.
+
+Index : `sales_quizzes_organization_fkx` `btree (organization_id)` ; `sales_quizzes_pkey` (clé primaire) `btree (id)` ; `sales_quizzes_uq` (unique) `btree (establishment_id, day)`.
 
 <a id="t-shift_templates"></a>
 
