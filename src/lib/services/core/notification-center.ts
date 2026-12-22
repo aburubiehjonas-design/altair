@@ -40,6 +40,7 @@ import {
   isNativeEndpoint,
   nativeEndpoint,
   nativePushReady,
+  apnsKeyProblem,
   parseNativeEndpoint,
   sendNativePush,
 } from "@/lib/notify/native-push";
@@ -542,7 +543,7 @@ export async function getPreferences(ctx: AccessContext, dbx: DB = defaultDb) {
   const deviceIssue = (d: (typeof subs)[number]): string | null => {
     const target = isNativeEndpoint(d.endpoint) ? parseNativeEndpoint(d.endpoint) : null;
     if (target?.kind === "fcm" && !ready.android) return "Clé d'envoi Android (Firebase) absente du serveur.";
-    if (target?.kind === "apns" && !ready.ios) return "Clé d'envoi Apple absente du serveur.";
+    if (target?.kind === "apns" && !ready.ios) return apnsKeyProblem() ?? "Clé d'envoi Apple absente du serveur.";
     const e = errors.find((x) => x.sub === d.id);
     if (e && (!d.lastSuccessAt || e.at > d.lastSuccessAt)) return `Dernier envoi refusé : ${e.error}`;
     return null;

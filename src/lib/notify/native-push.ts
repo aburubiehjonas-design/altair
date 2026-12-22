@@ -81,10 +81,17 @@ function fcmAccount(): ServiceAccount | null {
 export function readApnsP8(value: string | undefined): string | null {
   const raw = (value ?? "").trim();
   if (!raw) return null;
-  const body = raw.replace(/\\n/g, "\n");
-  const decoded = fromB64(body) ?? "";
-  const pem = (b64: string) => `-----BEGIN PRIVATE KEY-----\n${b64.replace(/\s+/g, "")}\n-----END PRIVATE KEY-----\n`;
-  const candidates = [decoded, body, fromB64(decoded) ?? ""].filter((c) => c.includes("PRIVATE KEY"));
+  const unescape = (t: string) => t.replace(/\\r/g, "").replace(/\\n/g, "\n");
+  const body = unescape(raw);
+  const decoded = unescape(fromB64(body) ?? "");
+  const pem = (b64: string, label = "PRIVATE KEY") =>
+    `-----BEGIN ${label}-----\n${(b64.replace(/\s+/g, "").match(/.{1,64}/g) ?? []).join("\n")}\n-----END ${label}-----\n`;
+  const candidates: string[] = [];
+  for (const c of [decoded, body, unescape(fromB64(decoded) ?? "")]) {
+    // v0.789 : fichier .p8 collé sur une seule ligne (espaces à la place des retours) : en-têtes gardés, milieu remis en lignes.
+    const m = /-----BEGIN ((?:EC )?PRIVATE KEY)-----([\s\S]*?)-----END \1-----/.exec(c);
+    if (m) candidates.push(pem(m[2]!, m[1]));
+  }
   if (/^[A-Za-z0-9+/=\s]+$/.test(body)) candidates.push(pem(body));
   for (const c of candidates) {
     try {
@@ -102,6 +109,26 @@ function apnsKey(): { p8: string; keyId: string; teamId: string } | null {
   const keyId = (process.env.ALTAIR_APNS_KEY_ID ?? "").trim(),
     teamId = (process.env.ALTAIR_APNS_TEAM_ID ?? "").trim();
   return p8 && /^[A-Z0-9]{10}$/.test(keyId) && /^[A-Z0-9]{10}$/.test(teamId) ? { p8, keyId, teamId } : null;
+}
+
+/**
+ * Raison lisible quand la clé Apple n'est pas utilisable (v0.789) : quelle valeur pose problème et sa forme (longueur,
+ * présence des lignes BEGIN/END), jamais son contenu. Affichée sous chaque iPhone dans Préférences › Push.
+ */
+export function apnsKeyProblem(): string | null {
+  if (apnsKey()) return null;
+  const v = process.env.ALTAIR_APNS_KEY_P8 ?? "",
+    keyId = (process.env.ALTAIR_APNS_KEY_ID ?? "").trim(),
+    teamId = (process.env.ALTAIR_APNS_TEAM_ID ?? "").trim();
+  if (!v.trim()) return "Clé d'envoi Apple absente du serveur.";
+  if (!/^[A-Z0-9]{10}$/.test(keyId))
+    return `Identifiant de la clé Apple invalide (${keyId.length} caractères au lieu de 10).`;
+  if (!/^[A-Z0-9]{10}$/.test(teamId))
+    return `Identifiant d'équipe Apple invalide (${teamId.length} caractères au lieu de 10).`;
+  if (readApnsP8(v)) return null;
+  const decoded = fromB64(v.trim()) ?? "";
+  const shape = decoded.includes("BEGIN") ? "fichier .p8 reconnu mais clé refusée" : "contenu sans lignes BEGIN/END";
+  return `Clé d'envoi Apple illisible (${v.trim().length} caractères, ${shape}).`;
 }
 
 /** Plateformes dont les clés d'envoi sont présentes sur ce serveur. */
