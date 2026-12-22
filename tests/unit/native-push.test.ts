@@ -87,6 +87,17 @@ describe("notifications des applications des stores (v0.414)", () => {
     const oneLine = ec.trim().split("\n").join(" ");
     for (const v of [oneLine, Buffer.from(oneLine).toString("base64"), ec.trim().split("\n").join("\\n")])
       expect(readApnsP8(v)).toContain("BEGIN PRIVATE KEY");
+    // v0.790 : milieu du fichier (4 lignes, retours compris) passé en base64 par le déploiement, comme en production.
+    expect(
+      readApnsP8(
+        Buffer.from(
+          ec
+            .split("\n")
+            .filter((l) => l && !l.startsWith("-----"))
+            .join("\n") + "\n",
+        ).toString("base64"),
+      ),
+    ).toContain("BEGIN PRIVATE KEY");
     const saved = { ...process.env };
     process.env.ALTAIR_APNS_TEAM_ID = "TEAM123456";
     process.env.ALTAIR_APNS_KEY_ID = "ABCDE12345";
