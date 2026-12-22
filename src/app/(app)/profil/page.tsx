@@ -15,6 +15,7 @@ import {
   History,
   KeyRound,
   LayoutGrid,
+  MonitorSmartphone,
   Plug,
   ShieldCheck,
   Smartphone,
@@ -22,6 +23,7 @@ import {
   Users,
 } from "lucide-react";
 import { hasPermission } from "@/lib/auth/permissions";
+import { listAdminDevices } from "@/lib/services/platform/admin-devices";
 import { listEstablishments } from "@/lib/services/account/structure";
 import { PACKS, pathHidden, viewOf } from "@/lib/modules/packs";
 import { InstallCard } from "@/components/shell/install-hint";
@@ -51,6 +53,7 @@ export default async function ProfilePage({
   // Compte administrateur de la plateforme : code obligatoire à chaque connexion (ADR-2FA-ADMIN), même si ALTAIR_MFA est coupé.
   const adminMfa = s.user.platformAdmin;
   const mfaOn = mfaAvailableFor(adminMfa);
+  const devices = adminMfa ? await listAdminDevices(s.user.id, s.sessionId) : null;
   const pending = st.totpPending && canEncrypt ? await pendingTotp(s.user.id) : null;
   // QR code vers Mon profil, pour ouvrir ALTAIR sur le téléphone depuis un ordinateur (adresse publique du site seulement).
   const appUrl =
@@ -223,6 +226,19 @@ export default async function ProfilePage({
                 </div>
               )}
             </SettingsDisclosure>
+          )}
+          {devices && (
+            <SettingsLink
+              href="/profil/appareils"
+              icon={MonitorSmartphone}
+              label="Appareils connectés"
+              hint={
+                devices.connected.length > 1
+                  ? `${pluriel(devices.connected.length, "appareil")} connectés maintenant`
+                  : "Seulement cet appareil"
+              }
+              data-devices-link
+            />
           )}
           <SettingsLink
             href="/notifications/preferences"

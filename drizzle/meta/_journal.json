@@ -2045,6 +2045,13 @@
       "when": 1797883635638,
       "tag": "0293_base_tables_vides",
       "breakpoints": true
+    },
+    {
+      "idx": 292,
+      "version": "7",
+      "when": 1797940409900,
+      "tag": "0294_appareils_connectes",
+      "breakpoints": true
     }
   ]
 }

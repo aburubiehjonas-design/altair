@@ -296,6 +296,7 @@ const EXACT: Record<string, string> = {
   "account.password_changed": "Mot de passe changé",
   "account.login_changed": "Identifiant de connexion changé",
   "account.sessions_revoked": "Déconnexion de tous les appareils",
+  "account.device_disconnected": "Appareil déconnecté",
   "account.device_forgotten": "Appareil oublié",
   "account.mfa_enabled": "Double authentification activée",
   "account.mfa_disabled": "Double authentification désactivée",

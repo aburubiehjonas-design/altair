@@ -5,7 +5,7 @@ Fichier généré par `pnpm db:dictionnaire` (scripts/dictionnaire-donnees.ts) d
 `src/lib/db/schema/`. Colonnes « personnel » et « secret » : même classement qu'Admin ALTAIR › Base de données
 (jamais affichées en clair).
 
-304 tables, 4034 colonnes, 1080 clés étrangères, 1370 index, 567 contrôles, 135 déclencheurs.
+304 tables, 4036 colonnes, 1081 clés étrangères, 1371 index, 567 contrôles, 135 déclencheurs.
 
 | Domaine | Tables | Schéma des relations |
 |---|---|---|
@@ -42,7 +42,7 @@ Connexions, appareils, journal « qui a fait quoi », conservation.
 | [retention_holds](#t-retention_holds) | Durées de conservation (lot 3 Base de données, ADR-290) : fiche gardée au-delà de sa durée, avec le motif écrit par un responsable (litige en cours…). | 7 | RLS par organisation |
 | [retention_states](#t-retention_states) | Suivi d'une règle de conservation par organisation : premier et dernier préavis (30 jours au moins avant tout effacement), dernier passage et nombre de fiches traitées. | 9 | RLS par organisation |
 | [sensitive_views](#t-sensitive_views) | Journal des consultations sensibles (P0 §24, ADR-182) : qui a ouvert une page de finances, de banque, de salaires ou de documents confidentiels, et quand. | 6 | RLS par organisation |
-| [sessions](#t-sessions) | — | 8 | organization_id, sans RLS |
+| [sessions](#t-sessions) | — | 10 | organization_id, sans RLS |
 | [tablet_devices](#t-tablet_devices) | Tablettes de l'établissement (v0.154) : borne de pointage ou tablette HACCP appairée depuis l'administration, sans compte de gérant ouvert dessus. | 19 | RLS par organisation |
 | [users](#t-users) | — | 21 | RLS par organisation |
 
@@ -432,10 +432,12 @@ Rôle non décrit dans le schéma.
 | `user_agent` | text | oui |  | personnel |
 | `created_at` | timestamptz | non | `now()` |  |
 | `impersonator_user_id` | uuid | oui |  |  |
+| `last_seen_at` | timestamptz | oui |  |  |
+| `device_id` | uuid | oui |  |  |
 
-Clés étrangères : `impersonator_user_id` → users(id), suppression en cascade ; `organization_id` → organizations(id), suppression mise à vide ; `user_id` → users(id), suppression en cascade.
+Clés étrangères : `device_id` → known_devices(id), suppression mise à vide ; `impersonator_user_id` → users(id), suppression en cascade ; `organization_id` → organizations(id), suppression mise à vide ; `user_id` → users(id), suppression en cascade.
 
-Index : `sessions_impersonator_user_id_fkx` `btree (impersonator_user_id)` ; `sessions_organization_id_fk_idx` `btree (organization_id)` ; `sessions_pkey` (clé primaire) `btree (id)` ; `sessions_user_idx` `btree (user_id)`.
+Index : `sessions_device_id_fk_idx` `btree (device_id)` ; `sessions_impersonator_user_id_fkx` `btree (impersonator_user_id)` ; `sessions_organization_id_fk_idx` `btree (organization_id)` ; `sessions_pkey` (clé primaire) `btree (id)` ; `sessions_user_idx` `btree (user_id)`.
 
 <a id="t-tablet_devices"></a>
 

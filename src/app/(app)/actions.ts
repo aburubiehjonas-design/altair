@@ -83,7 +83,7 @@ export async function switchOrganizationAction(form: FormData) {
       // Autre client : la nouvelle assistance s'ouvre d'abord (en cas de refus, on reste où l'on est), puis l'ancienne est fermée.
       let started: Awaited<ReturnType<typeof startAssistance>>;
       try {
-        started = await startAssistance(adminId, orgId, meta);
+        started = await startAssistance(adminId, orgId, { ...meta, fromToken: current });
       } catch (e) {
         if (e instanceof PlatformActionError || e instanceof PlatformAccessError) redirect(back);
         throw e;
@@ -97,7 +97,7 @@ export async function switchOrganizationAction(form: FormData) {
     if (!current || !mine || mine.user.id !== adminId) redirect("/login");
     let started: Awaited<ReturnType<typeof startAssistance>>;
     try {
-      started = await startAssistance(adminId, orgId, meta);
+      started = await startAssistance(adminId, orgId, { ...meta, fromToken: current });
     } catch (e) {
       if (e instanceof PlatformActionError || e instanceof PlatformAccessError) redirect(`/plateforme/${orgId}`);
       throw e;
