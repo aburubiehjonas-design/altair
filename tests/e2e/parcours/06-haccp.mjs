@@ -48,6 +48,34 @@ export default async function parcours({ browser, step, shot, owner }) {
     },
   );
 
+  await step("HACCP : importer l'historique d'un autre logiciel, le retrouver marqué « Importé »", async () => {
+    const p = owner.page;
+    await p.goto(BASE + "/haccp/importer");
+    await pickBrasserie(p);
+    const rows = [
+      ["Relevé du", "Nom de l'équipement", "Température", "Conforme", "Employé"],
+      ["03/02/2026 09:05", "Frigo importé E2E", "3.50", "ok", "Camille"],
+      ["03/02/2026 22:05", "Frigo importé E2E", "9.00", "non", "Camille"],
+    ];
+    const file = {
+      name: "releves.csv",
+      mimeType: "text/csv",
+      buffer: Buffer.from("\uFEFF" + rows.map((r) => r.join(";")).join("\r\n")),
+    };
+    await p.setInputFiles("input[type=file]", file);
+    await p.getByRole("button", { name: "Importer 2 enregistrements" }).click();
+    await p.getByRole("link", { name: "Voir l'historique" }).click();
+    await p.waitForURL(/\/haccp\/historique\?.*from=2026-02-03/);
+    await p.getByText("Frigo importé E2E").first().waitFor();
+    await p.getByText("dont 2 importés d'un autre logiciel").waitFor();
+    // Le même fichier une seconde fois : reconnu, rien à importer.
+    await p.goto(BASE + "/haccp/importer");
+    await pickBrasserie(p);
+    await p.setInputFiles("input[type=file]", file);
+    await p.getByText("Ce fichier est déjà dans ALTAIR.").waitFor();
+    await shot(p, "44b-haccp-import");
+  });
+
   await step(
     "HACCP sur téléphone : étiquette photographiée, recherche par lot, refroidissement, dossier PDF",
     async () => {

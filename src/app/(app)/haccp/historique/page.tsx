@@ -57,7 +57,7 @@ export default async function HaccpHistoryPage({
           <Alert tone="warning" title={scope.error} />
         </div>
       )}
-      {/* Téléphone (v0.680) : les 7 registres sur une ligne qui défile, au lieu de 4 lignes de pastilles. */}
+      {/* Téléphone (v0.680) : les registres sur une ligne qui défile, au lieu de 4 lignes de pastilles. */}
       <nav
         aria-label="Module"
         className="-mx-4 mb-4 flex gap-2 overflow-x-auto px-4 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:px-0"
@@ -105,6 +105,9 @@ export default async function HaccpHistoryPage({
             {active.some((r) => r.conform === false)
               ? ` · ${pluriel(active.filter((r) => r.conform === false).length, "non conforme", "non conformes")}`
               : ""}
+            {active.some((r) => r.imported)
+              ? ` · dont ${pluriel(active.filter((r) => r.imported).length, "importé")} d'un autre logiciel`
+              : ""}
             {rows.length > active.length ? ` · ${pluriel(rows.length - active.length, "annulé")}` : ""}
           </p>
           <a
@@ -140,9 +143,12 @@ export default async function HaccpHistoryPage({
                   </div>
                   {r.detail && <p className="text-xs text-muted">{r.detail}</p>}
                   <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted">
-                    <span className="num">{fmtDateTime(r.at)}</span>
+                    <span className="num">
+                      {r.hasTime === false ? fmtDateTime(r.at).slice(0, 10) : fmtDateTime(r.at)}
+                    </span>
                     {scope.establishments.length > 1 && <span>· {r.establishmentName}</span>}
                     {r.by && <span>· {r.by}</span>}
+                    {r.imported && <Badge tone="info">Importé</Badge>}
                     {r.conform === null ? null : r.conform ? (
                       <Badge tone="success">Conforme</Badge>
                     ) : (
@@ -174,7 +180,7 @@ export default async function HaccpHistoryPage({
                   {shown.map((r) => (
                     <tr key={r.id} className={r.cancelledAt ? "opacity-50" : undefined}>
                       <td className="num whitespace-nowrap">
-                        {fmtDateTime(r.at)}
+                        {r.hasTime === false ? fmtDateTime(r.at).slice(0, 10) : fmtDateTime(r.at)}
                         {scope.establishments.length > 1 && <p className="text-xs text-muted">{r.establishmentName}</p>}
                       </td>
                       <td>
@@ -198,7 +204,14 @@ export default async function HaccpHistoryPage({
                           </p>
                         )}
                       </td>
-                      <td className="text-xs">{r.by}</td>
+                      <td className="text-xs">
+                        {r.by}
+                        {r.imported && (
+                          <p className="mt-1">
+                            <Badge tone="info">Importé</Badge>
+                          </p>
+                        )}
+                      </td>
                     </tr>
                   ))}
                 </tbody>

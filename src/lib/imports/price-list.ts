@@ -159,7 +159,7 @@ export function readXlsxSheets(bytes: Uint8Array, opts: XlsxReadOptions = {}): {
   const out: { name: string; rows: string[][] }[] = [];
   for (const sh of sheets) {
     const sheet = sh.path ? read(sh.path) : null;
-    if (sheet) out.push({ name: sh.name, rows: sheetRows(sheet, shared, styles) });
+    if (sheet) out.push({ name: sh.name, rows: sheetRows(sheet, shared, styles, opts.maxRows) });
   }
   if (!out.length) throw new PriceListError("Fichier Excel sans feuille lisible.");
   return out;
@@ -173,6 +173,8 @@ export function readXlsxSheets(bytes: Uint8Array, opts: XlsxReadOptions = {}): {
  */
 export interface XlsxReadOptions {
   typed?: boolean;
+  /** Lignes lues au plus par feuille (par défaut MAX_PRICE_LIST_ROWS). */
+  maxRows?: number;
 }
 type CellKind = "date" | "time" | "datetime" | null;
 const BUILTIN_DATE: Record<number, CellKind> = {
@@ -246,7 +248,12 @@ function tidyNumber(v: string): string {
   return new D(v).toSignificantDigits(15).toFixed();
 }
 
-function sheetRows(sheet: string, shared: string[], styles: CellKind[] | null = null): string[][] {
+function sheetRows(
+  sheet: string,
+  shared: string[],
+  styles: CellKind[] | null = null,
+  maxRows: number = MAX_PRICE_LIST_ROWS,
+): string[][] {
   const out: string[][] = [];
   // Ligne vide écrite « <row r="11"/> » (exports Cashpad) : reconnue, sans avaler la ligne suivante.
   for (const rm of sheet.matchAll(/<row\b([^>]*?)(?:\/>|>([\s\S]*?)<\/row>)/g)) {
@@ -270,7 +277,7 @@ function sheetRows(sheet: string, shared: string[], styles: CellKind[] | null = 
     }
     while (out.length < r - 1) out.push([]);
     out.push(Array.from(cells, (c) => c ?? ""));
-    if (out.length > MAX_PRICE_LIST_ROWS + 20) break;
+    if (out.length > maxRows + 20) break;
   }
   return out;
 }

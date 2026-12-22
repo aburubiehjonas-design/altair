@@ -188,6 +188,12 @@ export const HACCP_REGISTER_GROUPS = [
         hint: "Code de l'établissement, appareils qui n'ouvrent que l'HACCP.",
         keywords: "tablette téléphone code appairage",
       },
+      {
+        href: "/haccp/importer",
+        label: "Importer l'historique",
+        hint: "Reprendre les relevés de votre ancien logiciel (Excel, CSV, PDF).",
+        keywords: "import ancien logiciel excel csv pdf reprise historique changer",
+      },
     ],
   },
 ] as const;

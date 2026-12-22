@@ -14,7 +14,8 @@ import {
   productTempKindLabel,
   traceUsageLabel,
 } from "@/lib/haccp/rules";
-import { listReadings } from "@/lib/services/haccp/haccp";
+import { decisionLabel, listReadings, listReceptionControls, receptionLinesFor } from "@/lib/services/haccp/haccp";
+import { listImportedRecords } from "@/lib/services/haccp/haccp-import";
 import { listChecklistRuns, listCleaningRecords, listOilChecks } from "@/lib/services/haccp/haccp-routines";
 import { listProductTemperatures, listTraces } from "@/lib/services/haccp/haccp-trace";
 import { listCoolings } from "@/lib/services/haccp/haccp-cooling";
@@ -23,6 +24,7 @@ import { coolingCurveText, coolingSummaryText } from "@/lib/haccp/cooling-text";
 export const HISTORY_MODULES = [
   { code: "temperatures", label: "Relevés de température", search: "Un équipement" },
   { code: "tracabilite", label: "Traçabilité", search: "Un produit, un lot, une marque" },
+  { code: "receptions", label: "Réceptions", search: "Un fournisseur, un produit, un lot" },
   { code: "nettoyage", label: "Nettoyage", search: "Une zone, un poste" },
   { code: "checklists", label: "Listes de contrôle", search: "Nom de la liste de contrôle" },
   { code: "huiles", label: "Huiles de friture", search: "Une friteuse" },
@@ -45,6 +47,9 @@ export type HistoryRow = {
   by: string;
   cancelledAt: Date | null;
   cancelReason: string | null;
+  /** Ligne reprise d'un autre logiciel (jamais saisie dans ALTAIR) et faux si le fichier ne donne pas l'heure. */
+  imported?: boolean;
+  hasTime?: boolean;
 };
 
 const norm = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
@@ -55,7 +60,43 @@ export function matchesSearch(r: Pick<HistoryRow, "item" | "detail">, q: string 
   return norm(`${r.item} ${r.detail}`).includes(norm(n));
 }
 
+/** Lignes importées affichées au plus par période : un an de relevés d'un restaurant tient largement dessous. */
+const MAX_IMPORTED = 20_000;
+
+/** Journal d'un registre : saisies ALTAIR et lignes importées d'un autre logiciel, marquées comme telles. */
 export async function haccpHistory(
+  ctx: AccessContext,
+  establishmentIds: string[],
+  module: HistoryModule,
+  period: Period,
+  q?: string | null,
+  dbx: DB = defaultDb,
+): Promise<HistoryRow[]> {
+  const own = await ownHistory(ctx, establishmentIds, module, period, q, dbx);
+  if (module === "refroidissement") return own;
+  const imported = (
+    await listImportedRecords(ctx, establishmentIds, period, { kind: module, limit: MAX_IMPORTED }, dbx)
+  ).map(({ r, establishmentName }): HistoryRow => ({
+    id: r.id,
+    at: r.occurredAt,
+    establishmentName,
+    item: r.item,
+    detail: r.detail,
+    value: r.value,
+    conform: r.conform,
+    action: r.correctiveAction,
+    comment: r.comment,
+    by: r.doneBy ?? "Auteur non indiqué",
+    cancelledAt: null,
+    cancelReason: null,
+    imported: true,
+    hasTime: r.hasTime,
+  }));
+  if (!imported.length) return own;
+  return [...own, ...imported.filter((r) => matchesSearch(r, q))].sort((a, b) => b.at.getTime() - a.at.getTime());
+}
+
+async function ownHistory(
   ctx: AccessContext,
   establishmentIds: string[],
   module: HistoryModule,
@@ -103,6 +144,29 @@ export async function haccpHistory(
         cancelReason: t.cancelReason,
       }));
     }
+    case "receptions":
+      rows = (await receptionLinesFor(await listReceptionControls(ctx, establishmentIds, period, dbx, 5000), dbx)).map(
+        ({ control: c, lines, establishmentName, by }) => ({
+          id: c.id,
+          at: c.receivedAt,
+          establishmentName,
+          item: c.supplierName,
+          detail: [
+            c.deliveryNote ? `BL ${c.deliveryNote}` : null,
+            ...lines.map((l) => (l.lotNumber ? `${l.label} (lot ${l.lotNumber})` : l.label)),
+          ]
+            .filter(Boolean)
+            .join(" · "),
+          value: decisionLabel(c.decision),
+          conform: c.conform,
+          action: c.correctiveAction,
+          comment: c.comment,
+          by,
+          cancelledAt: c.cancelledAt,
+          cancelReason: c.cancelReason,
+        }),
+      );
+      break;
     case "nettoyage":
       rows = (await listCleaningRecords(ctx, establishmentIds, period, dbx)).map(
         ({ record: r, task, frequency, zone, establishmentName, by }) => ({

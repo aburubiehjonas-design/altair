@@ -3,6 +3,7 @@ import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { searchLot } from "@/lib/services/haccp/haccp-lot-search";
+import { importedMoment, importKindLabel, searchImportedLot } from "@/lib/services/haccp/haccp-import";
 import { decisionLabel } from "@/lib/services/haccp/haccp";
 import { Badge, Card, CardTitle, EmptyState, PageHeader, tableClass } from "@/components/ui/primitives";
 import { loadScope } from "../../../scope-data";
@@ -21,9 +22,12 @@ export default async function LotSearchPage({
   const sp = await searchParams;
   const scope = await loadScope(s.ctx, sp, { allowAll: true });
   const q = typeof sp.q === "string" ? sp.q : "";
-  const r = await searchLot(s.ctx, scope.establishmentIds, q);
+  const [r, imported] = await Promise.all([
+    searchLot(s.ctx, scope.establishmentIds, q),
+    searchImportedLot(s.ctx, scope.establishmentIds, q),
+  ]);
   const canAlert = hasPermission(s.ctx, "haccp.record");
-  const total = r.receptions.length + r.labels.length + r.lots.length + r.preparations.length;
+  const total = r.receptions.length + r.labels.length + r.lots.length + r.preparations.length + imported.length;
   return (
     <>
       <PageHeader
@@ -246,6 +250,25 @@ export default async function LotSearchPage({
                   </tbody>
                 </table>
               </div>
+            </Card>
+          )}
+          {imported.length > 0 && (
+            <Card>
+              <CardTitle hint="Historique d'un autre logiciel">
+                {pluriel(imported.length, "ligne importée", "lignes importées")}
+              </CardTitle>
+              <ul className="divide-y divide-border text-sm" data-imported-lots>
+                {imported.map((x) => (
+                  <li key={x.id} className="py-2.5">
+                    <p className="font-medium text-fg">{x.item}</p>
+                    <p className="text-xs text-muted">
+                      {[importedMoment(x), importKindLabel(x.kind), x.detail, x.value, x.establishmentName]
+                        .filter(Boolean)
+                        .join(" · ")}
+                    </p>
+                  </li>
+                ))}
+              </ul>
             </Card>
           )}
         </div>
