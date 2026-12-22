@@ -4,7 +4,11 @@
  * prénom, mot de passe de l'abonné) dans Équipe › Employeur. Le mot de passe est chiffré (secret-box) dans
  * integration_connections et n'est jamais renvoyé à l'écran ni écrit dans le journal. Mode « essai » par défaut :
  * l'URSSAF contrôle la DPAE sans l'enregistrer, jusqu'à ce que la société passe elle-même en « réel ».
- * Repli : identifiants posés sur le serveur (DPAE_URSSAF_*, v0.565) quand l'établissement n'a rien renseigné.
+ *
+ * Concentrateur (abonné créé par l'URSSAF le 22/12/2026) : quand les identifiants d'ALTAIR sont posés sur le serveur
+ * (DPAE_URSSAF_*), un restaurant peut AUTORISER ALTAIR à transmettre ses DPAE sans confier de mot de passe. L'autorisation
+ * (qui, quand, quel SIRET, quel texte) est gardée dans integration_connections, retirable à tout moment. Sans elle, le compte
+ * d'ALTAIR n'envoie jamais rien pour un restaurant. Le restaurant reste le déclarant.
  */
 import { and, eq } from "drizzle-orm";
 import { z } from "zod";
@@ -14,6 +18,8 @@ import { encryptionAvailable, open as openSecret, seal } from "@/lib/auth/secret
 import {
   dpaeCredentials,
   dpaeTransportStatus,
+  DpaeApiError,
+  authenticate,
   type DpaeCredentials,
   type DpaeTransportStatus,
 } from "@/lib/integrations/dpae";
@@ -22,9 +28,25 @@ import { requireEstablishment } from "@/lib/services/core/scope";
 import { DomainError } from "@/lib/errors";
 
 export const DPAE_PROVIDER = "urssaf_dpae";
+export const DPAE_MANDATE_PROVIDER = "urssaf_dpae_mandat";
+/** À changer avec le texte affiché dans DpaeLoginCard : l'autorisation enregistrée dit quel texte a été accepté. */
+export const DPAE_MANDATE_VERSION = "2026-12-22";
 export class DpaeLoginError extends DomainError {}
 
 export type DpaeMode = "essai" | "reel";
+export type DpaeVia = "societe" | "concentrateur";
+export interface DpaeMandateView {
+  /** Le compte concentrateur d'ALTAIR est posé sur le serveur : l'autorisation peut être proposée. */
+  available: boolean;
+  /** Tant que le serveur est en essai, aucune DPAE du concentrateur n'est réelle, quel que soit le choix du restaurant. */
+  serverTest: boolean;
+  active: boolean;
+  siret: string | null;
+  nom: string | null;
+  prenom: string | null;
+  mode: DpaeMode;
+  acceptedAt: Date | null;
+}
 export interface DpaeLoginView {
   configured: boolean;
   siret: string | null;
@@ -36,16 +58,12 @@ export interface DpaeLoginView {
 
 const IC = schema.integrationConnections;
 
-async function row(dbx: DB, organizationId: string, establishmentId: string) {
+async function row(dbx: DB, organizationId: string, establishmentId: string, provider = DPAE_PROVIDER) {
   const [r] = await dbx
     .select()
     .from(IC)
     .where(
-      and(
-        eq(IC.organizationId, organizationId),
-        eq(IC.provider, DPAE_PROVIDER),
-        eq(IC.establishmentId, establishmentId),
-      ),
+      and(eq(IC.organizationId, organizationId), eq(IC.provider, provider), eq(IC.establishmentId, establishmentId)),
     );
   return r ?? null;
 }
@@ -156,11 +174,182 @@ export async function deleteDpaeLogin(ctx: AccessContext, establishmentId: strin
   });
 }
 
+type MandateCfg = {
+  siret?: string;
+  nom?: string;
+  prenom?: string;
+  mode?: DpaeMode;
+  acceptedAt?: string;
+  acceptedBy?: string;
+  version?: string;
+  revokedAt?: string | null;
+};
+const mandateOf = (r: { publicConfig: unknown } | null): MandateCfg => (r?.publicConfig ?? {}) as MandateCfg;
+
+/** Autorisation donnée à ALTAIR de transmettre les DPAE de l'établissement. */
+export async function getDpaeMandate(
+  ctx: AccessContext,
+  establishmentId: string,
+  dbx: DB = defaultDb,
+  env: Record<string, string | undefined> = process.env,
+): Promise<DpaeMandateView> {
+  assertPermission(ctx, "team.manage");
+  await requireEstablishment(ctx, establishmentId, dbx);
+  const m = mandateOf(await row(dbx, ctx.organizationId, establishmentId, DPAE_MANDATE_PROVIDER));
+  const transport = dpaeTransportStatus(env);
+  return {
+    available: transport.mode === "api",
+    serverTest: transport.mode !== "api" || transport.test,
+    active: !!m.acceptedAt && !m.revokedAt,
+    siret: m.siret ?? null,
+    nom: m.nom ?? null,
+    prenom: m.prenom ?? null,
+    mode: m.mode === "reel" ? "reel" : "essai",
+    acceptedAt: m.acceptedAt ? new Date(m.acceptedAt) : null,
+  };
+}
+
+const mandateSchema = z.object({
+  nom: z
+    .string()
+    .trim()
+    .min(1, "Nom du déclarant obligatoire.")
+    .max(80)
+    .regex(/^[^;]*$/, "Nom invalide."),
+  prenom: z
+    .string()
+    .trim()
+    .min(1, "Prénom du déclarant obligatoire.")
+    .max(80)
+    .regex(/^[^;]*$/, "Prénom invalide."),
+  mode: z.enum(["essai", "reel"]),
+});
+
+/** Le restaurant autorise ALTAIR (case cochée obligatoire) : le SIRET est celui de l'établissement, jamais un SIRET saisi. */
+export async function acceptDpaeMandate(
+  ctx: AccessContext,
+  establishmentId: string,
+  input: { nom: string; prenom: string; mode: string; accepted: boolean },
+  dbx: DB = defaultDb,
+  env: Record<string, string | undefined> = process.env,
+): Promise<DpaeMandateView> {
+  assertPermission(ctx, "team.manage");
+  await requireEstablishment(ctx, establishmentId, dbx);
+  if (!dpaeCredentials(env)) throw new DpaeLoginError("L'envoi par ALTAIR n'est pas encore ouvert sur ce serveur.");
+  if (!input.accepted) throw new DpaeLoginError("Cochez l'autorisation pour qu'ALTAIR transmette vos DPAE.");
+  const v = mandateSchema.parse(input);
+  const E = schema.establishments;
+  const [est] = await dbx
+    .select({ siret: E.siret })
+    .from(E)
+    .where(and(eq(E.id, establishmentId), eq(E.organizationId, ctx.organizationId)));
+  const siret = est?.siret?.replace(/\s/g, "") ?? "";
+  if (!/^\d{14}$/.test(siret))
+    throw new DpaeLoginError(
+      "Renseignez d'abord le SIRET de l'établissement (14 chiffres) dans les mentions employeur.",
+    );
+  const existing = await row(dbx, ctx.organizationId, establishmentId, DPAE_MANDATE_PROVIDER);
+  const before = mandateOf(existing);
+  const publicConfig: MandateCfg = {
+    siret,
+    nom: v.nom,
+    prenom: v.prenom,
+    mode: v.mode,
+    acceptedAt: new Date().toISOString(),
+    acceptedBy: ctx.userId,
+    version: DPAE_MANDATE_VERSION,
+    revokedAt: null,
+  };
+  await dbx.transaction(async (tx) => {
+    if (existing)
+      await tx
+        .update(IC)
+        .set({ publicConfig, status: "connected", lastError: null })
+        .where(and(eq(IC.id, existing.id), eq(IC.organizationId, ctx.organizationId)));
+    else
+      await tx.insert(IC).values({
+        organizationId: ctx.organizationId,
+        establishmentId,
+        provider: DPAE_MANDATE_PROVIDER,
+        status: "connected",
+        publicConfig,
+      });
+    await writeAudit(tx, {
+      organizationId: ctx.organizationId,
+      userId: ctx.userId,
+      action: "dpae.mandate.accept",
+      entityType: "establishment",
+      entityId: establishmentId,
+      before: existing ? { siret: before.siret, mode: before.mode, revokedAt: before.revokedAt ?? null } : null,
+      after: { siret, nom: v.nom, prenom: v.prenom, mode: v.mode, version: DPAE_MANDATE_VERSION },
+    });
+  });
+  return getDpaeMandate(ctx, establishmentId, dbx, env);
+}
+
+/** Retrait : plus aucun envoi. La trace reste, pour lire l'accusé d'une DPAE déjà partie. */
+export async function revokeDpaeMandate(ctx: AccessContext, establishmentId: string, dbx: DB = defaultDb) {
+  assertPermission(ctx, "team.manage");
+  await requireEstablishment(ctx, establishmentId, dbx);
+  const existing = await row(dbx, ctx.organizationId, establishmentId, DPAE_MANDATE_PROVIDER);
+  const m = mandateOf(existing);
+  if (!existing || m.revokedAt) return;
+  const revokedAt = new Date().toISOString();
+  await dbx.transaction(async (tx) => {
+    await tx
+      .update(IC)
+      .set({ publicConfig: { ...m, revokedAt }, status: "disabled" })
+      .where(and(eq(IC.id, existing.id), eq(IC.organizationId, ctx.organizationId)));
+    await writeAudit(tx, {
+      organizationId: ctx.organizationId,
+      userId: ctx.userId,
+      action: "dpae.mandate.revoke",
+      entityType: "establishment",
+      entityId: establishmentId,
+      before: { siret: m.siret, mode: m.mode },
+      after: { revokedAt },
+    });
+  });
+}
+
+/** « Tester la connexion » : authentification seule, aucun fichier déposé, rien de déclaré. */
+export async function testDpaeLink(
+  ctx: AccessContext,
+  establishmentId: string,
+  dbx: DB = defaultDb,
+  fetchFn?: typeof fetch,
+): Promise<{ via: DpaeVia }> {
+  assertPermission(ctx, "team.manage");
+  await requireEstablishment(ctx, establishmentId, dbx);
+  const { creds, source, transport } = await dpaeLinkFor(ctx.organizationId, establishmentId, dbx);
+  if (!creds || !source) throw new DpaeLoginError(transport.reason);
+  let error: string | null = null;
+  try {
+    await authenticate(creds, fetchFn);
+  } catch (e) {
+    error = e instanceof DpaeApiError ? e.message : "L'URSSAF ne répond pas : réessayez dans quelques minutes.";
+  }
+  await writeAudit(dbx, {
+    organizationId: ctx.organizationId,
+    userId: ctx.userId,
+    action: "dpae.login.test",
+    entityType: "establishment",
+    entityId: establishmentId,
+    after: { via: source, ok: !error },
+  });
+  if (error) throw new DpaeLoginError(error);
+  return { via: source };
+}
+
 const NOT_LINKED =
   "Envoi par l'API de l'URSSAF pas encore relié : renseignez les identifiants de votre espace urssaf.fr dans Administration › établissement › Employeur (ou Équipe › Mentions employeur).";
+const NOT_AUTHORISED =
+  "Pour envoyer la DPAE d'ici, autorisez ALTAIR à la transmettre à l'URSSAF (sans mot de passe) dans Administration › établissement › Employeur (ou Équipe › Mentions employeur).";
 
 /**
- * Identifiants et mode d'envoi pour un établissement employeur : ceux de la société d'abord, sinon ceux du serveur.
+ * Compte et mode d'envoi pour un établissement employeur : son propre espace urssaf.fr d'abord, sinon le concentrateur ALTAIR
+ * s'il l'a autorisé. `receiptOf` : lire l'accusé d'une DPAE déjà partie, avec le compte qui l'a envoyée, même si
+ * l'autorisation a été retirée depuis.
  * Lecture interne (aucune permission demandée ici : l'appelant l'a déjà contrôlée), filtrée par organisation.
  */
 export async function dpaeLinkFor(
@@ -168,8 +357,9 @@ export async function dpaeLinkFor(
   establishmentId: string,
   dbx: DB = defaultDb,
   env: Record<string, string | undefined> = process.env,
-): Promise<{ transport: DpaeTransportStatus; creds: DpaeCredentials | null; source: "societe" | "serveur" | null }> {
-  const r = await row(dbx, organizationId, establishmentId);
+  receiptOf?: DpaeVia,
+): Promise<{ transport: DpaeTransportStatus; creds: DpaeCredentials | null; source: DpaeVia | null }> {
+  const r = receiptOf === "concentrateur" ? null : await row(dbx, organizationId, establishmentId);
   const c = cfgOf(r);
   if (r?.secretEnc && c.siret && c.nom && c.prenom) {
     let motdepasse: string | null = null;
@@ -201,7 +391,27 @@ export async function dpaeLinkFor(
       },
     };
   }
-  const serverCreds = dpaeCredentials(env);
-  if (serverCreds) return { creds: serverCreds, source: "serveur", transport: dpaeTransportStatus(env) };
-  return { creds: null, source: null, transport: { mode: "preparation", reason: NOT_LINKED } };
+  const none = (reason: string) => ({
+    creds: null,
+    source: null,
+    transport: { mode: "preparation" as const, reason },
+  });
+  const server = dpaeCredentials(env);
+  if (!server || receiptOf === "societe") return none(NOT_LINKED);
+  const m = mandateOf(await row(dbx, organizationId, establishmentId, DPAE_MANDATE_PROVIDER));
+  if (!m.acceptedAt || !m.siret || !m.nom || !m.prenom || (m.revokedAt && !receiptOf)) return none(NOT_AUTHORISED);
+  // Réel seulement si le serveur ET le restaurant l'ont choisi.
+  const status = dpaeTransportStatus(env);
+  const test = (status.mode === "api" && status.test) || m.mode !== "reel";
+  return {
+    creds: { ...server, declarant: { siret: m.siret, nom: m.nom, prenom: m.prenom } },
+    source: "concentrateur",
+    transport: {
+      mode: "api",
+      test,
+      reason: test
+        ? "Envoi par ALTAIR en mode ESSAI : la DPAE est contrôlée par l'URSSAF mais aucune embauche n'est enregistrée."
+        : "Envoi par ALTAIR : la DPAE part directement à l'URSSAF et l'accusé de réception se range seul dans le dossier du salarié.",
+    },
+  };
 }

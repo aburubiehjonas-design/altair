@@ -36,12 +36,12 @@ export const META_SCOPES = [
   "instagram_basic",
   "instagram_content_publish",
   "instagram_manage_insights",
-  // v0.699 : réponses aux commentaires des publications Facebook, envoyées par une personne.
-  "pages_manage_engagement",
   // v0.762.1 : pages_read_user_content (avis de la page, v0.698) et instagram_manage_comments (commentaires Instagram,
   // v0.699) retirés de la demande : l'application Meta ne les propose pas encore, et Facebook bloque alors toute la
-  // connexion (« Invalid Scopes », constaté par le porteur le 21/12/2026). À remettre ici quand ils sont ajoutés
-  // aux cas d'usage de l'application Meta (K-696).
+  // connexion (« Invalid Scopes », constaté par le porteur le 21/12/2026). v0.793.1 : pages_manage_engagement (réponses
+  // aux commentaires Facebook) retirée aussi, car Facebook y ajoute d'office sa dépendance pages_read_user_content
+  // (« Invalid Scopes: pages_read_user_content » le 22/12/2026). À remettre ici quand elles sont ajoutées aux cas
+  // d'usage de l'application Meta (K-696).
 ] as const;
 
 export class MetaError extends Error {

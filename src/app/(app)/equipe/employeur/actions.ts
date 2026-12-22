@@ -12,7 +12,14 @@ import {
   saveEmployerStamp,
   updateEmployer,
 } from "@/lib/services/team/hr-documents";
-import { DpaeLoginError, deleteDpaeLogin, saveDpaeLogin } from "@/lib/services/team/dpae-login";
+import {
+  DpaeLoginError,
+  acceptDpaeMandate,
+  deleteDpaeLogin,
+  revokeDpaeMandate,
+  saveDpaeLogin,
+  testDpaeLink,
+} from "@/lib/services/team/dpae-login";
 import type { FormState } from "@/components/ui/action-form";
 
 export type ActionState = {
@@ -152,4 +159,61 @@ export async function deleteDpaeLoginAction(_p: FormState, f: FormData): Promise
     () => deleteDpaeLogin(s.ctx, String(f.get("establishmentId") ?? "")),
     "Identifiants urssaf.fr effacés d'ALTAIR.",
   );
+}
+
+/* Concentrateur DPAE : le restaurant autorise ALTAIR à transmettre ses DPAE, sans mot de passe. */
+export async function acceptDpaeMandateAction(_p: FormState, f: FormData): Promise<FormState> {
+  const s = await requirePage("team.manage");
+  let v;
+  try {
+    v = await acceptDpaeMandate(s.ctx, String(f.get("establishmentId") ?? ""), {
+      nom: String(f.get("nom") ?? ""),
+      prenom: String(f.get("prenom") ?? ""),
+      mode: String(f.get("mode") ?? "essai"),
+      accepted: f.get("accepted") === "1",
+    });
+  } catch (e) {
+    return dpaeFail(e);
+  }
+  revalidatePath("/equipe", "layout");
+  revalidatePath("/administration", "layout");
+  return {
+    status: "success",
+    message:
+      v.mode === "reel" && !v.serverTest
+        ? "Autorisation enregistrée : les DPAE partent pour de vrai à l'URSSAF."
+        : "Autorisation enregistrée, en essai : l'URSSAF contrôle vos DPAE sans les enregistrer.",
+  };
+}
+
+export async function revokeDpaeMandateAction(_p: FormState, f: FormData): Promise<FormState> {
+  const s = await requirePage("team.manage");
+  try {
+    await revokeDpaeMandate(s.ctx, String(f.get("establishmentId") ?? ""));
+  } catch (e) {
+    return dpaeFail(e);
+  }
+  revalidatePath("/equipe", "layout");
+  revalidatePath("/administration", "layout");
+  return { status: "success", message: "Autorisation retirée : ALTAIR n'envoie plus de DPAE pour cet établissement." };
+}
+
+export async function testDpaeLinkAction(_p: FormState, f: FormData): Promise<FormState> {
+  const s = await requirePage("team.manage");
+  try {
+    const r = await testDpaeLink(s.ctx, String(f.get("establishmentId") ?? ""));
+    return {
+      status: "success",
+      message: `L'URSSAF a reconnu ${r.via === "concentrateur" ? "le compte d'ALTAIR" : "votre espace urssaf.fr"}. Rien n'a été déclaré.`,
+    };
+  } catch (e) {
+    return dpaeFail(e);
+  }
+}
+
+function dpaeFail(e: unknown): FormState {
+  if (e instanceof ZodError) return { status: "error", message: e.issues.map((i) => i.message).join(" · ") };
+  if (e instanceof DpaeLoginError || e instanceof PermissionDeniedError) return { status: "error", message: e.message };
+  console.error("[employeur] urssaf", e instanceof Error ? e.message : "erreur");
+  return { status: "error", message: "Erreur technique : rien n'a été enregistré." };
 }

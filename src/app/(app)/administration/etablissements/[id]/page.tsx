@@ -10,7 +10,7 @@ import { EmployerForm } from "@/app/(app)/equipe/employeur/employer-form";
 import { EmployerSignatory } from "@/components/team/employer-signatory";
 import { DpaeLoginCard } from "@/components/team/dpae-login-card";
 import { ContractTramesCard } from "@/components/team/contract-trames-card";
-import { getDpaeLogin } from "@/lib/services/team/dpae-login";
+import { getDpaeLogin, getDpaeMandate } from "@/lib/services/team/dpae-login";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { establishmentIdentityMissing, idccLabel, isValidSiret } from "@/lib/structure/identifiers";
 import { Alert, Card, CardTitle, PageHeader } from "@/components/ui/primitives";
@@ -44,13 +44,14 @@ export default async function EstablishmentPage({
   // v0.286 : signataire des documents (président ou gérant), signature, paraphe et tampon de la société.
   // Mentions employeur (avant : page cachée Équipe › Employeur) : l'employeur, c'est la société de l'établissement.
   const canTeam = hasPermission(s.ctx, "team.manage");
-  const [signatory, employer, dpaeLogin] = canTeam
+  const [signatory, employer, dpaeLogin, dpaeMandate] = canTeam
     ? await Promise.all([
         employerSignatureInfo(s.ctx, e.id).catch(logged("etablissements/[id]", null)),
         getEmployer(s.ctx, e.id)
           .then((x) => x.employer)
           .catch(logged("etablissements/[id]", null)),
         getDpaeLogin(s.ctx, e.id).catch(logged("etablissements/[id]", null)),
+        getDpaeMandate(s.ctx, e.id).catch(logged("etablissements/[id]", null)),
       ])
     : [null, null, null];
   const mayDelete = await canDeleteStructure(s.ctx);
@@ -164,7 +165,7 @@ export default async function EstablishmentPage({
           <EmployerForm key={e.id} establishmentId={e.id} compact values={employer} />
         </Card>
       )}
-      {tab === "employeur" && employer && dpaeLogin && (
+      {tab === "employeur" && employer && dpaeLogin && dpaeMandate && (
         <Card className="mt-6 max-w-3xl" id="dpae-urssaf">
           <CardTitle hint="Pour « Envoyer la DPAE » depuis la fiche d'un salarié">
             Envoi des DPAE à l&apos;URSSAF
@@ -172,6 +173,7 @@ export default async function EstablishmentPage({
           <DpaeLoginCard
             establishmentId={e.id}
             login={dpaeLogin}
+            mandate={dpaeMandate}
             defaultSiret={e.siret}
             {...splitName(employer.representativeName)}
           />
