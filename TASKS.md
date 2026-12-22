@@ -2,6 +2,8 @@
 
 ## V2 · Préparation du restaurant pilote
 
+- [x] Module Administratif, lot 1 (v0.793, migration 0295, maquette validée par Jonas le 22/12) : documents, 13 dossiers de contrôle, affichage obligatoire déplacé de RH, pièces HACCP et RH lues en direct.
+- [ ] Module Administratif, suite : annuaire, fiches de poste, étapes de vente avec QCM, Objectif/Analyse, envois automatiques ; clôtures Z et factures reprises toutes seules (K-781).
 - [x] Pages communes 100/100, tour 6 (v0.787) : notifications identiques regroupées sur la journée.
 - [x] Pages communes 100/100, tour 5 (v0.786) : recherche (description, astuce clavier, lien Aide), FAQ de l'Aide avec flèche.
 - [x] Audit HACCP + pages communes 100/100, tour 4 (v0.785) : nuisibles (2 487 → 1 964 px), équipements (2 045 → 1 271 px), personnel, sondes repliés au téléphone.

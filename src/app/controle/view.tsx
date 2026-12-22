@@ -32,6 +32,7 @@ export function InspectionShareView() {
     );
   if (!info || !token) return <PublicLinkInvalid>Demandez un nouveau lien à l&apos;établissement.</PublicLinkInvalid>;
   if (info.kind === "haccp") return <HaccpShareView info={info} token={token} />;
+  if (info.kind === "administratif") return <AdminShareView info={info} token={token} />;
   if (info.kind === "rh") return <RhShareView info={info} token={token} />;
   return (
     <div className="space-y-5" data-testid="share-view">
@@ -195,6 +196,60 @@ function HaccpShareView({ info, token }: { info: Extract<ShareInfo, { kind: "hac
           corrective. Aucun enregistrement ne peut être modifié ou supprimé ; une erreur est annulée avec un motif et
           reste visible. Un QR code permet de vérifier que le fichier n&apos;a pas été retouché.
         </p>
+      </section>
+      <p className="text-center text-xs text-muted">
+        Document de travail préparé avec ALTAIR, en lecture seule. Ce n&apos;est ni une certification ni une attestation
+        de conformité. Chaque consultation est enregistrée et visible par l&apos;établissement.
+      </p>
+    </div>
+  );
+}
+
+/** Dossier Administratif (v0.793) : les pièces disponibles, à ouvrir une par une ou toutes en ZIP (POST). */
+function AdminShareView({ info, token }: { info: Extract<ShareInfo, { kind: "administratif" }>; token: string }) {
+  return (
+    <div className="space-y-5" data-testid="admin-share-view">
+      <header className="text-center">
+        <p className="text-sm text-muted">{info.control} · lecture seule</p>
+        <h1 className="mt-2 text-2xl font-semibold">Dossier de contrôle</h1>
+        <p className="text-lg font-semibold">{info.establishment}</p>
+        <p className="mt-1 text-sm text-muted">
+          Période : {info.period} · transmis par {info.createdByName} · lien valable jusqu&apos;au{" "}
+          {when(info.expiresAt)}
+        </p>
+      </header>
+      <form method="post" action="/controle/pieces">
+        <input type="hidden" name="token" value={token} />
+        <button
+          type="submit"
+          className="inline-flex h-14 w-full items-center justify-center rounded-xl bg-accent px-4 text-base font-semibold text-white shadow-accent hover:bg-accent-strong"
+        >
+          Télécharger tout le dossier (ZIP)
+        </button>
+      </form>
+      <section className="rounded-2xl border border-border bg-surface p-5 text-sm shadow-xs">
+        <h2 className="font-semibold">Pièces du dossier ({info.pieces.length})</h2>
+        <ul className="mt-2 divide-y divide-border">
+          {info.pieces.map((p) => (
+            <li key={p.code} className="flex items-center justify-between gap-3 py-2.5">
+              <span className="min-w-0">
+                <span className="block font-medium">{p.label}</span>
+                <span className="block text-xs text-muted">{p.hint}</span>
+              </span>
+              <form method="post" action="/controle/pieces" target="_blank" className="shrink-0">
+                <input type="hidden" name="token" value={token} />
+                <input type="hidden" name="piece" value={p.code} />
+                <button
+                  type="submit"
+                  aria-label={`Ouvrir : ${p.label}`}
+                  className="inline-flex h-11 items-center rounded-btn border border-border bg-surface px-4 text-sm font-semibold hover:border-accent"
+                >
+                  Ouvrir
+                </button>
+              </form>
+            </li>
+          ))}
+        </ul>
       </section>
       <p className="text-center text-xs text-muted">
         Document de travail préparé avec ALTAIR, en lecture seule. Ce n&apos;est ni une certification ni une attestation

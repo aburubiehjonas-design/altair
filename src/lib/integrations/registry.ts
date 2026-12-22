@@ -1047,7 +1047,7 @@ export const CONNECTORS: readonly ConnectorDef[] = [
     dataScope:
       "Lecture : nom, adresse et téléphone de la DDETS du département et du service de santé au travail dont le nom est saisi. Envoyé : numéro de département, nom du service saisi.",
     fallback: "Champ « À compléter » sur l'affiche",
-    fallbackHref: "/rh/affichages",
+    fallbackHref: "/administratif/affichage",
     docsUrl: "https://www.data.gouv.fr/dataservices/api-annuaire-de-ladministration-et-des-services-publics",
   },
   {

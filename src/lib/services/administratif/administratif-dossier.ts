@@ -1,0 +1,384 @@
+/**
+ * Dossier d'un contrôle (v0.793) : les fichiers des pièces choisies, un répertoire par pièce, lus dans leur module au moment
+ * du téléchargement (HACCP scellé, RH, affiches, DUERP, documents déposés). Rien n'est recopié ni gardé.
+ * Droits de l'auteur du lien ou de l'utilisateur ; chaque dossier est audité et chaque fichier sensible tracé avant l'envoi.
+ */
+import { and, eq } from "drizzle-orm";
+import { PDFDocument, StandardFonts } from "pdf-lib";
+import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
+import { hasPermission, type AccessContext } from "@/lib/auth/permissions";
+import { STATE_LABEL, cleanPieces, pieceByCode, type ControlDef } from "@/lib/administratif/catalogue";
+import { mustLogDownload } from "@/lib/business-docs/rules";
+import { renderPdf, type Block } from "@/lib/documents/pdf";
+import { safeZipName, type ZipEntry } from "@/lib/files/zip";
+import { periodLabel } from "@/lib/team/inspection-pack";
+import { DomainError } from "@/lib/errors";
+import { siteUrl } from "@/lib/site/url";
+import { writeAudit } from "@/lib/services/core/audit";
+import { personnelBoard, hygieneProofFile } from "@/lib/services/haccp/haccp-personnel";
+import { sealedHaccpDossier, sealedHaccpPms } from "@/lib/services/haccp/haccp-seal";
+import { labOverview, readLabDocument } from "@/lib/services/haccp/lab-sampling";
+import { pestOverview, readPestDocument } from "@/lib/services/haccp/pest-control";
+import { duerpPdf, getDuerpVersion } from "@/lib/services/compliance/compliance-duerp";
+import { postingsPdf } from "@/lib/services/compliance/compliance-postings";
+import { rhInspectionDossier, rhPartOf, type RhPart } from "@/lib/services/team/rh-inspection";
+import {
+  adminBoard,
+  periodDays,
+  pickPieces,
+  type AdminBoard,
+  type MonthPeriod,
+  type PieceView,
+} from "./administratif-board";
+import { todayParis } from "@/lib/web/scope";
+
+export class AdminDossierError extends DomainError {}
+const MAX_BYTES = 200 * 1024 * 1024;
+const fr = (iso: string) => iso.slice(0, 10).split("-").reverse().join("/");
+const EXT: Record<string, string> = {
+  "application/pdf": ".pdf",
+  "image/jpeg": ".jpg",
+  "image/png": ".png",
+  "image/webp": ".webp",
+};
+const RH_PART: Record<string, RhPart> = {
+  rup: "registre",
+  dpae: "dpae",
+  contrats: "contrat",
+  heures: "presence",
+  titres: "titre",
+  med: "visite",
+};
+type Planned = { path: string; load: () => Promise<Uint8Array | null> };
+
+export interface DossierInput {
+  establishmentId: string;
+  pieces: readonly string[];
+  period: MonthPeriod;
+  control: ControlDef;
+  author: string;
+  ip?: string | null;
+  /** Remis par un lien : sans suivi interne, tracé sans utilisateur. */
+  external?: boolean;
+  /** Une seule pièce : sans sommaire. */
+  bare?: boolean;
+  now?: Date;
+}
+
+/** Fichiers d'une pièce tenue par un module, calculés seulement quand l'archive les demande. */
+async function modulePlan(
+  ctx: AccessContext,
+  est: string,
+  p: PieceView,
+  folder: string,
+  used: Set<string>,
+  o: DossierInput,
+  dbx: DB,
+): Promise<Planned[]> {
+  const now = o.now ?? new Date();
+  const today = todayParis(now);
+  const one = (name: string, load: Planned["load"]): Planned => ({ path: safeZipName([folder, name], used), load });
+  const files = (
+    list: { id: string; mime: string; name: string | null }[],
+    label: string,
+    read: (id: string) => Promise<{ bytes: Uint8Array } | null>,
+  ) =>
+    list.map((d, i) =>
+      one(`${label}${list.length > 1 ? ` ${i + 1}` : ""}${EXT[d.mime] ?? ""}`, async () => {
+        const f = await read(d.id);
+        return f ? new Uint8Array(f.bytes) : null;
+      }),
+    );
+  switch (p.code) {
+    case "pms":
+      return [
+        one("plan-de-maitrise-sanitaire.pdf", async () => (await sealedHaccpPms(ctx, est, siteUrl(), now, dbx)).bytes),
+      ];
+    case "rel": {
+      const days = periodDays(o.period, today);
+      const lab = await labOverview(ctx, est, now, dbx);
+      return [
+        one(
+          `registre-haccp-${days.from}-${days.to}.pdf`,
+          async () => (await sealedHaccpDossier(ctx, est, days, siteUrl(), now, dbx)).bytes,
+        ),
+        ...lab.visits
+          .filter((x) => !x.cancelledAt)
+          .slice(0, 4)
+          .flatMap((x) => files(x.documents, `analyses-${x.visitOn}`, (id) => readLabDocument(ctx, id, dbx))),
+      ];
+    }
+    case "hyg": {
+      const board = await personnelBoard(ctx, est, today, dbx);
+      return board.rows.flatMap((r) => {
+        const id = r.training?.fileTrainingId;
+        if (!id) return [];
+        return [
+          one(`attestation ${r.name}`, async () => {
+            const f = await hygieneProofFile(ctx, id, dbx);
+            return f ? new Uint8Array(f.data) : null;
+          }),
+        ];
+      });
+    }
+    case "nuis": {
+      const x = await pestOverview(ctx, est, now, dbx);
+      const read = (id: string) => readPestDocument(ctx, id, dbx);
+      return [
+        ...files(x.contract?.documents ?? [], "contrat", read),
+        ...x.visits.filter((y) => !y.cancelledAt).flatMap((y) => files(y.documents, `passage-${y.visitOn}`, read)),
+      ];
+    }
+    case "duerp":
+      return [
+        one("document-unique.pdf", async () => {
+          const last = await getDuerpVersion(ctx, est, "latest", dbx);
+          return last ? duerpPdf(last) : null;
+        }),
+      ];
+    default: {
+      const codes = pieceByCode(p.code)?.postings;
+      if (codes === "salaries")
+        return [
+          one(
+            "affiches-du-personnel.pdf",
+            async () => (await postingsPdf(ctx, est, { paper: "A4", today, audience: "salaries" }, dbx)).bytes,
+          ),
+        ];
+      return (codes ?? []).map((code) =>
+        one(
+          `affiche-${code.replace(/_/g, "-")}.pdf`,
+          async () => (await postingsPdf(ctx, est, { paper: "A4", today, code }, dbx)).bytes,
+        ),
+      );
+    }
+  }
+}
+
+async function summary(b: AdminBoard, given: PieceView[], asked: PieceView[], o: DossierInput) {
+  const now = o.now ?? new Date();
+  const blocks: Block[] = [
+    { kind: "title", text: `Dossier de contrôle · ${o.control.label}` },
+    {
+      kind: "subtitle",
+      text: `${b.establishment.name} · période : ${periodLabel(o.period.from, o.period.to)} · préparé le ${fr(todayParis(now))} par ${o.author}`,
+    },
+    { kind: "heading", text: `Pièces du dossier (${given.length})` },
+    given.length
+      ? { kind: "list", items: given.map((p, i) => `${String(i + 1).padStart(2, "0")} ${p.label}`) }
+      : { kind: "para", text: "Aucune pièce disponible." },
+  ];
+  const left = asked.filter((p) => p.state !== "pret" && p.state !== "na");
+  if (!o.external && left.length)
+    blocks.push(
+      { kind: "heading", text: "Suivi interne (absent du lien donné au contrôleur)" },
+      {
+        kind: "table",
+        size: 8,
+        columns: [
+          { label: "Pièce", width: 2.4 },
+          { label: "État", width: 0.8 },
+          { label: "Détail", width: 2.4 },
+        ],
+        rows: left.map((p) => [p.label, STATE_LABEL[p.state], p.detail]),
+      },
+    );
+  blocks.push(
+    { kind: "space" },
+    {
+      kind: "para",
+      size: 8,
+      text: "Liste de travail préparée avec ALTAIR, à valider par un professionnel. Ce document n'est ni une certification ni une attestation de conformité.",
+    },
+  );
+  return renderPdf(blocks, {
+    title: `Dossier de contrôle ${o.control.label}`,
+    author: "ALTAIR",
+    subject: b.establishment.name,
+    footer: `${b.establishment.name} · ALTAIR`,
+  });
+}
+
+/** Prépare le dossier : le plan est calculé et tracé avant l'envoi du premier fichier. */
+export async function adminDossier(ctx: AccessContext, o: DossierInput, dbx: DB = defaultDb) {
+  const codes = cleanPieces(o.pieces);
+  if (!codes.length) throw new AdminDossierError("Choisissez au moins une pièce.");
+  const now = o.now ?? new Date();
+  const b = await adminBoard(ctx, o.establishmentId, { period: o.period, only: codes, now }, dbx);
+  const asked = pickPieces(b, codes);
+  const given = asked.filter((p) => p.available);
+  if (!given.length) throw new AdminDossierError("Aucun fichier disponible pour l'instant dans ce dossier.");
+  const est = b.establishment.id;
+  const used = new Set<string>(["00-sommaire.pdf"]);
+  const folders = new Map(given.map((p, i) => [p.code, `${String(i + 1).padStart(2, "0")} ${p.label}`]));
+  const folderOf = (code: string) => folders.get(code)!;
+
+  const plan: Planned[] = [];
+  const deposited = given.flatMap((p) => p.docs.filter((d) => d.fileName).map((d) => ({ p, d })));
+  if (deposited.reduce((a, x) => a + (x.d.size ?? 0), 0) > MAX_BYTES)
+    throw new AdminDossierError("Dossier trop volumineux : retirez des pièces ou envoyez-les en deux fois.");
+  const rhParts = new Map(
+    given.filter((p) => p.source === "rh" && RH_PART[p.code]).map((p) => [RH_PART[p.code]!, p.code]),
+  );
+  for (const p of given) {
+    if (p.source === "document") {
+      for (const d of p.docs) {
+        if (!d.fileName) continue;
+        const ext = /\.[a-z0-9]{1,5}$/i.exec(d.fileName)?.[0].toLowerCase() ?? "";
+        const B = schema.businessDocuments;
+        plan.push({
+          path: safeZipName([folderOf(p.code), `${d.title} ${d.issuedOn ?? d.createdOn}${ext}`], used),
+          load: async () => {
+            const [r] = await dbx
+              .select({ data: B.data })
+              .from(B)
+              .where(and(eq(B.id, d.id), eq(B.organizationId, ctx.organizationId)));
+            return r?.data ? new Uint8Array(r.data) : null;
+          },
+        });
+      }
+    } else if (!rhParts.has(RH_PART[p.code]!) || p.source !== "rh")
+      plan.push(...(await modulePlan(ctx, est, p, folderOf(p.code), used, o, dbx)));
+  }
+  const rh = rhParts.size
+    ? await rhInspectionDossier(
+        ctx,
+        est,
+        "inspection_travail",
+        o.period,
+        { author: o.author, ip: o.ip ?? null, external: o.external, now, only: new Set(rhParts.keys()) },
+        dbx,
+      )
+    : null;
+  const rhPath = new Map(
+    (rh?.files ?? []).flatMap((f) => {
+      const code = rhParts.get(rhPartOf(f)!);
+      return code ? [[f, safeZipName([folderOf(code), ...f.split("/").slice(1)], used)] as const] : [];
+    }),
+  );
+  const files = [...(o.bare ? [] : ["00-sommaire.pdf"]), ...plan.map((p) => p.path), ...rhPath.values()];
+  if (files.length === (o.bare ? 0 : 1)) throw new AdminDossierError("Aucun fichier disponible pour cette pièce.");
+
+  await dbx.transaction(async (tx) => {
+    const logged = deposited.filter((x) => mustLogDownload(x.d.sensitivity));
+    if (logged.length)
+      await tx.insert(schema.fileDownloads).values(
+        logged.map(({ d }) => ({
+          organizationId: ctx.organizationId,
+          userId: o.external ? null : ctx.userId,
+          source: "business_document",
+          entityId: d.id,
+          fileName: d.fileName!,
+          sha256: d.sha256,
+          sensitivity: d.sensitivity,
+          disposition: "zip",
+          ip: o.ip ?? null,
+        })),
+      );
+    await writeAudit(tx, {
+      organizationId: ctx.organizationId,
+      userId: o.external ? null : ctx.userId,
+      action: "administratif.dossier",
+      entityType: "establishment",
+      entityId: est,
+      after: {
+        control: o.control.code,
+        pieces: given.map((p) => p.code),
+        from: o.period.from,
+        to: o.period.to,
+        files: files.length,
+        external: !!o.external,
+      },
+      ip: o.ip ?? null,
+    });
+  });
+
+  async function* entries(): AsyncGenerator<ZipEntry> {
+    if (!o.bare) yield { name: "00-sommaire.pdf", bytes: await summary(b, given, asked, o) };
+    for (const p of plan) {
+      const bytes = await p.load();
+      // Attestation d'hygiène : le type n'est connu qu'à la lecture.
+      const named = /\.[a-z0-9]{2,5}$/i.test(p.path);
+      if (bytes) yield { name: named ? p.path : `${p.path}${EXT[fileMime(p.path, bytes)] ?? ""}`, bytes };
+    }
+    if (rh)
+      for await (const e of rh.entries) {
+        const name = rhPath.get(e.name);
+        if (name) yield { ...e, name };
+      }
+  }
+  return {
+    board: b,
+    given,
+    files,
+    entries: entries(),
+    fileName: `dossier-${o.bare ? given[0]!.code.replace(/[^a-z0-9]/gi, "-") : o.control.code}-${todayParis(now)}.zip`,
+  };
+}
+
+/** Droit de donner un dossier : gérer la conformité ou l'équipe (rôle RH). */
+export const canGive = (ctx: AccessContext) =>
+  hasPermission(ctx, "compliance.view") &&
+  (hasPermission(ctx, "compliance.manage") || hasPermission(ctx, "team.manage"));
+
+const MIME: Record<string, string> = {
+  pdf: "application/pdf",
+  jpg: "image/jpeg",
+  jpeg: "image/jpeg",
+  png: "image/png",
+  webp: "image/webp",
+};
+/** Type d'un fichier reconnu à ses premiers octets (les attestations gardent parfois un nom sans extension). */
+export function fileMime(name: string, bytes: Uint8Array): string {
+  if (bytes[0] === 0x25 && bytes[1] === 0x50) return MIME.pdf!;
+  if (bytes[0] === 0xff && bytes[1] === 0xd8) return MIME.jpg!;
+  if (bytes[0] === 0x89 && bytes[1] === 0x50) return MIME.png!;
+  return MIME[name.split(".").pop()!.toLowerCase()] ?? "application/octet-stream";
+}
+
+const MAX_PRINT = 60 * 1024 * 1024;
+/** Tout le dossier en un seul PDF à imprimer : PDF et photos à la suite ; un fichier illisible est cité à sa place. */
+export async function printableDossier(entries: AsyncIterable<ZipEntry>, title: string): Promise<Uint8Array> {
+  const out = await PDFDocument.create();
+  out.setTitle(title);
+  const font = await out.embedFont(StandardFonts.Helvetica);
+  let total = 0;
+  for await (const e of entries) {
+    if (!e.bytes || /\.csv$/i.test(e.name)) continue;
+    total += e.bytes.length;
+    if (total > MAX_PRINT)
+      throw new AdminDossierError("Dossier trop lourd à imprimer en une fois : téléchargez-le, ou retirez des pièces.");
+    const mime = fileMime(e.name, e.bytes);
+    try {
+      if (mime === MIME.pdf) {
+        const src = await PDFDocument.load(e.bytes);
+        for (const p of await out.copyPages(src, src.getPageIndices())) out.addPage(p);
+        continue;
+      }
+      if (mime === MIME.jpg || mime === MIME.png) {
+        const img = mime === MIME.jpg ? await out.embedJpg(e.bytes) : await out.embedPng(e.bytes);
+        const page = out.addPage([595, 842]);
+        const s = img.scaleToFit(535, 782);
+        page.drawImage(img, { x: (595 - s.width) / 2, y: (842 - s.height) / 2, width: s.width, height: s.height });
+        continue;
+      }
+    } catch {
+      // Fichier protégé ou abîmé : cité ci-dessous, le reste s'imprime.
+    }
+    out.addPage([595, 842]).drawText(
+      [...`À imprimer à part : ${e.name.split("/").pop()}`]
+        .filter((c) => c.charCodeAt(0) < 256)
+        .join("")
+        .slice(0, 90),
+      { x: 40, y: 780, size: 11, font },
+    );
+  }
+  return out.save();
+}
+
+/** Premier fichier d'une pièce qui n'en a qu'un, avec son type. */
+export async function singleFile(entries: AsyncIterable<ZipEntry>) {
+  for await (const e of entries)
+    if (e.bytes) return { name: e.name.split("/").pop()!, bytes: e.bytes, mime: fileMime(e.name, e.bytes) };
+  return null;
+}

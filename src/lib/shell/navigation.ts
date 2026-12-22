@@ -58,6 +58,7 @@ export const MODULE_ENTRY: Record<string, readonly Permission[]> = {
   reputation: ["reviews.view"],
   clientele: ["customers.view"],
   integrations: ["connect.view"],
+  administratif: ["compliance.view"],
   administration: ["structure.view"],
 };
 

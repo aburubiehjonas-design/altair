@@ -40,9 +40,11 @@ export const nextAttempt = (attempts: number, now: Date) =>
  */
 export const PLATFORM_RESET_KIND = "mot_de_passe_plateforme";
 // Lien de carte de fidélité (v0.571) : il ouvre la carte, effacé du journal une fois envoyé.
-export const ALWAYS_SCRUBBED: readonly string[] = [PLATFORM_RESET_KIND, "carte_fidelite_lien"];
+/** Lien d'un dossier de contrôle envoyé par e-mail (v0.793) : effacé de la file après l'envoi, jamais renvoyé. */
+export const INSPECTOR_LINK_KIND = "dossier_controle_lien";
+export const ALWAYS_SCRUBBED: readonly string[] = [PLATFORM_RESET_KIND, "carte_fidelite_lien", INSPECTOR_LINK_KIND];
 export const SCRUBBED_TEXT = "(lien masqué après envoi)";
-const NOT_RESENDABLE = ["signature_code", "test", "campagne_test", PLATFORM_RESET_KIND];
+const NOT_RESENDABLE = ["signature_code", "test", "campagne_test", PLATFORM_RESET_KIND, INSPECTOR_LINK_KIND];
 
 export interface MailConfig {
   address: string;

@@ -1,0 +1,120 @@
+/** v0.793 : catalogue Administratif (40 pièces, 13 contrôles), états et lecture d'un document. */
+import { describe, expect, it } from "vitest";
+import {
+  CONTROLS,
+  PIECES,
+  cleanPieces,
+  concerned,
+  controlByCode,
+  isComplete,
+  progressOf,
+} from "@/lib/administratif/catalogue";
+import { guessDocument } from "@/lib/administratif/read-document";
+import { checklistSlot } from "@/lib/business-docs/checklist";
+import { postingByCode } from "@/lib/compliance/postings";
+import {
+  documentVerdict,
+  lastMonths,
+  periodDays,
+  teamVerdict,
+  type AdminDoc,
+} from "@/lib/services/administratif/administratif-board";
+import { consentedPieces } from "@/lib/services/administratif/administratif-share";
+
+const doc = (o: Partial<AdminDoc> = {}): AdminDoc => ({
+  id: "1",
+  title: "Bail",
+  fileName: "bail.pdf",
+  issuedOn: null,
+  expiresOn: null,
+  createdOn: "2026-12-01",
+  checklistCode: "bail",
+  sensitivity: "normal",
+  size: 10,
+  sha256: null,
+  updatedVersion: 1,
+  ...o,
+});
+const T = "2026-12-22";
+
+describe("catalogue Administratif", () => {
+  it("40 pièces et 13 contrôles, codes uniques, tout ce qui est cité existe", () => {
+    expect(PIECES).toHaveLength(40);
+    expect(CONTROLS).toHaveLength(13);
+    expect(new Set(PIECES.map((p) => p.code)).size).toBe(40);
+    for (const c of CONTROLS)
+      for (const p of c.pieces)
+        expect(
+          PIECES.some((x) => x.code === p),
+          p,
+        ).toBe(true);
+    for (const p of PIECES) {
+      for (const s of p.slots) expect(checklistSlot(s), s).toBeTruthy();
+      if (Array.isArray(p.postings)) for (const x of p.postings) expect(postingByCode(x), x).toBeTruthy();
+      if (p.source !== "document") expect(p.href, p.code).toMatch(/^\//);
+    }
+  });
+  it("les papiers d'hygiène viennent du module HACCP, jamais d'un second dépôt", () => {
+    expect(PIECES.filter((p) => p.source === "haccp").map((p) => p.code)).toEqual(["hyg", "pms", "rel", "nuis"]);
+    expect(controlByCode("hygiene")!.pieces).toEqual(expect.arrayContaining(["hyg", "pms", "rel", "nuis"]));
+  });
+  it("les bulletins de paie ne sont jamais dans la visite surprise, et partent seulement avec un accord", () => {
+    expect(controlByCode("urssaf")!.pieces).not.toContain("paie");
+    expect(consentedPieces(["kbis", "paie"], false)).toEqual(["kbis"]);
+    expect(consentedPieces(["kbis", "paie"], true)).toEqual(["kbis", "paie"]);
+  });
+  it("codes d'une adresse : inconnus et doublons écartés", () => {
+    expect(cleanPieces(["kbis,bail", "kbis", "<script>", "doc:x"])).toEqual(["kbis", "bail"]);
+  });
+  it("une réponse inconnue ne masque rien ; « non » masque", () => {
+    const a = { terrace: false, alcohol: null, music: true, cameras: null, fryer: null };
+    expect(concerned("terrace", a)).toBe(false);
+    expect(concerned("alcohol", a)).toBe(true);
+    expect(concerned(undefined, a)).toBe(true);
+  });
+  it("une pièce réservée ou sans objet ne rend jamais un dossier complet à tort", () => {
+    expect(isComplete(progressOf(["pret", "na"]))).toBe(true);
+    expect(isComplete(progressOf(["pret", "reserve"]))).toBe(false);
+    expect(isComplete(progressOf(["na"]))).toBe(false);
+  });
+});
+
+describe("état d'une pièce", () => {
+  it("document : absent, sans fichier, expiré, bientôt, à jour, trop ancien", () => {
+    const v = (docs: AdminDoc[], maxAgeDays?: number) => documentVerdict({ maxAgeDays }, docs, T);
+    expect(v([])).toMatchObject({ state: "manquant", available: false });
+    expect(v([doc({ fileName: null })])).toMatchObject({ state: "verifier", available: false });
+    expect(v([doc({ expiresOn: "2026-12-01" })])).toMatchObject({ state: "manquant", detail: "Expiré le 01/12/2026" });
+    expect(v([doc({ expiresOn: "2026-12-31" })])).toMatchObject({ state: "verifier", detail: "Expire le 31/12/2026" });
+    expect(v([doc({ expiresOn: "2028-02-28" })]).state).toBe("pret");
+    expect(v([doc({ issuedOn: "2026-08-01" })], 92).state).toBe("verifier");
+    expect(v([doc({ issuedOn: "2026-12-01" })], 92).state).toBe("pret");
+  });
+  it("équipe : sans salarié, sans objet", () => {
+    expect(teamVerdict([], ["dpae"]).state).toBe("na");
+  });
+  it("période : mois entiers, sans dépasser aujourd'hui", () => {
+    expect(lastMonths(3, T)).toEqual({ from: "2026-10", to: "2026-12" });
+    expect(periodDays(lastMonths(3, T), T)).toEqual({ from: "2026-10-01", to: T });
+    expect(lastMonths(12, "2026-02-10")).toEqual({ from: "2025-03", to: "2026-02" });
+  });
+});
+
+describe("lecture d'un document déposé", () => {
+  it("reconnaît la pièce et l'échéance écrite en toutes lettres", () => {
+    expect(
+      guessDocument(
+        "ATTESTATION D'ASSURANCE Multirisque. Fait le 05/01/2026. Valable jusqu'au 31 décembre 2026.",
+        "a.pdf",
+      ),
+    ).toEqual({ piece: "assur", issuedOn: "2026-01-05", expiresOn: "2026-12-31" });
+  });
+  it("une date isolée n'est jamais prise pour une échéance ; une photo ne donne que son nom", () => {
+    expect(guessDocument("Vérification des extincteurs 12/03/2026", "scan.pdf")).toMatchObject({
+      piece: "ext",
+      expiresOn: null,
+    });
+    expect(guessDocument("", "Bail commercial signé.jpg").piece).toBe("bail");
+    expect(guessDocument("", "IMG_2041.jpg")).toEqual({ piece: null, issuedOn: null, expiresOn: null });
+  });
+});

@@ -1,5 +1,7 @@
 # Feuille de route
 
+**22/12/2026 (v0.793)** : nouveau module Administratif, lot 1 : tous les papiers du restaurant, un dossier par contrôle à donner par QR code, e-mail ou ZIP, affichage obligatoire ; relié à HACCP et RH. Suite : annuaire, fiches de poste, étapes de vente et QCM, Objectif/Analyse.
+
 **21/12/2026 (v0.788)** : site vitrine, la liste « Bientôt » ne cite plus les modules retirés du logiciel (Réservations, Service du jour, Documents, Automatisations).
 **21/12/2026 (v0.787)** : pages communes 100/100, tour 6 : notifications identiques regroupées sur la journée.
 

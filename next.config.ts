@@ -59,6 +59,9 @@ const nextConfig: NextConfig = {
         { source: p, destination: "/mes-fichiers", permanent: false },
         { source: `${p}/:path*`, destination: "/mes-fichiers", permanent: false },
       ]),
+      // Affichage obligatoire déplacé de RH vers Administratif (v0.793).
+      { source: "/rh/affichages", destination: "/administratif/affichage", permanent: false },
+      { source: "/rh/affichages/:path*", destination: "/administratif/affichage/:path*", permanent: false },
       // Comparateur, calculateur et pages « alternative à » retirés (v0.605, demande du porteur : aucun nom de
       // concurrent sur le site) : les anciennes adresses déjà connues de Google ouvrent l'accueil du site.
       // v0.678 : plus de promesse de gratuité sur le site (demande du porteur du 20/12) ; l'ancienne page « Solutions »

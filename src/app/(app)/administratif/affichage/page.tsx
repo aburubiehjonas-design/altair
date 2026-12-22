@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { redirect } from "next/navigation";
 import { Printer } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
@@ -15,12 +16,15 @@ import { listPostings } from "@/lib/services/compliance/compliance-postings";
 import { ActionForm } from "@/components/ui/action-form";
 import { Badge, Card, EmptyState, Input, Label } from "@/components/ui/primitives";
 import { loadScope } from "../../scope-data";
-import { RhShell, pickEstablishment } from "../rh-shell";
+import { postingConcerned } from "@/lib/administratif/catalogue";
+import { loadActivity } from "@/lib/services/administratif/administratif-board";
+import { pickEstablishment } from "../../rh/rh-shell";
+import { AdminShell } from "../admin-shell";
 import { fillRhPostingsAction, markRhPostedAction, saveRhPostingAction } from "./actions";
 import { PhoneFold } from "@/components/ui/phone-fold";
 import { PhoneMore } from "@/components/ui/phone-more";
 
-export const metadata: Metadata = { title: "RH · Affichage obligatoire" };
+export const metadata: Metadata = { title: "Administratif · Affichage obligatoire" };
 const small =
   "inline-flex h-8 items-center rounded-btn border border-border bg-surface px-3 text-xs font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2";
 const area = "w-full rounded-btn border border-border px-3 py-2 text-sm text-fg";
@@ -62,7 +66,7 @@ function FieldInput({
 }
 
 /**
- * RH › Affichage obligatoire (v0.394, tout automatique depuis la v0.409) : la liste officielle des affichages et informations
+ * Administratif › Affichage obligatoire (RH depuis la v0.394, tout automatique v0.409, déplacé ici v0.793) : la liste officielle des affichages et informations
  * dus aux salariés (service-public.gouv.fr), chaque affiche remplie toute seule depuis ALTAIR et les annuaires publics, avec
  * ses articles de loi. Il ne reste à saisir que ce qu'aucune source ne donne (nom de l'inspecteur, point de rassemblement…).
  * Lisible par chaque salarié dans « Mon espace » (Documents). À faire valider par un professionnel.
@@ -72,33 +76,50 @@ export default async function RhAffichagesPage({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  const s = await requirePage("team.view");
+  const s = await requirePage();
+  // Conformité (toutes les affiches) ou équipe seulement (affiches du personnel, comme avant dans RH).
+  const full = hasPermission(s.ctx, "compliance.view");
+  if (!full && !hasPermission(s.ctx, "team.view")) redirect("/acces-refuse?permission=compliance.view");
   const scope = await loadScope(s.ctx, await searchParams, { allowAll: false });
   const est = pickEstablishment(scope.establishments, scope.selection);
   if (!est) return <EmptyState title="Aucun établissement" />;
-  const manage = hasPermission(s.ctx, "team.manage");
-  const l = await listPostings(s.ctx, est.id, undefined, { rh: true });
+  const manageAll = hasPermission(s.ctx, "compliance.manage");
+  const manage = manageAll || hasPermission(s.ctx, "team.manage");
+  const editable = (p: Row) => manageAll || (manage && p.model.audience === "salaries");
+  const [list, activity] = await Promise.all([
+    listPostings(s.ctx, est.id, undefined, { rh: !full }),
+    loadActivity(s.ctx, est.id),
+  ]);
+  // Sans alcool ou sans caméras : les affiches correspondantes ne sont ni demandées ni imprimées.
+  const l = { ...list, postings: list.postings.filter((p) => postingConcerned(p.model.code, activity)) };
   const due = l.postings.filter((p) => p.applies);
   const ready = due.filter((p) => p.state !== "a_preparer" && p.state !== "a_completer").length;
   // REG-008 : affiches au mur (date notée, effacée dès qu'une affiche change : elle est alors à réimprimer).
   const onWall = due.filter((p) => p.record?.installedOn).length;
-  const pdf = (q: string) => `/rh/affichages/pdf?e=${est.id}${q}`;
+  const pdf = (q: string) => `/administratif/affichage/pdf?e=${est.id}${q}`;
   // « À compléter » : seulement ce qu'aucune source ne donne, toutes affiches confondues, en un seul envoi.
-  const toFill = due.flatMap((p) =>
-    p.model.fields.filter((f) => p.missing.includes(f.key) && !f.derived).map((f) => ({ p, f })),
-  );
+  const toFill = due
+    .filter(editable)
+    .flatMap((p) => p.model.fields.filter((f) => p.missing.includes(f.key) && !f.derived).map((f) => ({ p, f })));
   const groups: { title: string; rows: Row[] }[] = [
-    { title: "Obligatoires", rows: l.postings.filter((p) => p.model.legal?.level === "obligatoire") },
-    { title: "Selon votre restaurant", rows: l.postings.filter((p) => p.model.legal?.level !== "obligatoire") },
-  ];
+    {
+      title: "Pour les salariés : obligatoires",
+      rows: l.postings.filter((p) => p.model.audience === "salaries" && p.model.legal?.level === "obligatoire"),
+    },
+    {
+      title: "Pour les salariés : selon votre restaurant",
+      rows: l.postings.filter((p) => p.model.audience === "salaries" && p.model.legal?.level !== "obligatoire"),
+    },
+    { title: "Pour les clients", rows: l.postings.filter((p) => p.model.audience === "clients") },
+  ].filter((g) => g.rows.length);
   return (
-    <RhShell
-      ctx={s.ctx}
+    <AdminShell
+      path="/administratif/affichage"
+      menu={full}
       est={est}
       ests={scope.establishments}
-      active="affichages"
       title="Affichage obligatoire"
-      description="Rempli tout seul. Imprimé au mur et visible par chaque salarié dans son application."
+      description="Rempli tout seul avec votre fiche établissement. Les affiches du personnel sont aussi visibles par chaque salarié dans son application."
     >
       <Card className="mb-5" data-affichages-top>
         <div className="flex flex-wrap items-center gap-3">
@@ -140,23 +161,38 @@ export default async function RhAffichagesPage({
           <h2 className="text-lead font-semibold">À compléter ({toFill.length})</h2>
           <p className="mb-3 text-xs text-muted">Introuvable automatiquement. Le reste est rempli tout seul.</p>
           <PhoneFold label="Remplir les informations à compléter">
-            <ActionForm
-              action={fillRhPostingsAction}
-              hidden={{ establishmentId: est.id }}
-              submit="Enregistrer"
-              className="space-y-3"
-            >
-              {toFill.map(({ p, f }) => (
-                <FieldInput
-                  key={`${p.model.code}-${f.key}`}
-                  code={p.model.code}
-                  f={f}
-                  value=""
-                  name={`p__${p.model.code}__${f.key}`}
-                  label={`${p.model.title} · ${f.label}`}
-                />
-              ))}
-            </ActionForm>
+            {(["salaries", "clients"] as const).map((audience) => {
+              const rows = toFill.filter(({ p }) => p.model.audience === audience);
+              return rows.length ? (
+                <details key={audience} className="group rounded-xl border border-border" open={toFill.length <= 8}>
+                  <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 px-4 text-sm font-semibold">
+                    {audience === "salaries" ? "Affiches du personnel" : "Affiches pour les clients"} ({rows.length})
+                    <span aria-hidden className="text-muted transition-transform group-open:rotate-180">
+                      ▾
+                    </span>
+                  </summary>
+                  <ActionForm
+                    action={fillRhPostingsAction}
+                    hidden={{ establishmentId: est.id }}
+                    submit="Enregistrer"
+                    className="border-t border-border p-4"
+                  >
+                    <div className="grid gap-3 lg:grid-cols-2">
+                      {rows.map(({ p, f }) => (
+                        <FieldInput
+                          key={`${p.model.code}-${f.key}`}
+                          code={p.model.code}
+                          f={f}
+                          value=""
+                          name={`p__${p.model.code}__${f.key}`}
+                          label={`${p.model.title} · ${f.label}`}
+                        />
+                      ))}
+                    </div>
+                  </ActionForm>
+                </details>
+              ) : null;
+            })}
           </PhoneFold>
         </Card>
       )}
@@ -207,23 +243,25 @@ export default async function RhAffichagesPage({
                       )}
                     </div>
                     {p.applies && legal?.check && <p className="mt-1 text-xs text-warning">{legal.check}</p>}
-                    {p.applies && legal && (
+                    {p.applies && (legal || (editable(p) && p.model.fields.length > 0)) && (
                       <details className="mt-1">
                         <summary className="cursor-pointer text-xs font-semibold text-accent">
-                          {manage && p.model.fields.length ? "Sources et modifier" : "Sources"}
+                          {editable(p) && p.model.fields.length ? "Sources et modifier" : "Sources"}
                         </summary>
-                        <p className="mt-1 text-xs text-muted" data-sources>
-                          {LEGAL_LEVEL_LABEL[legal.level]} ·{" "}
-                          {legal.refs.map((r, i) => (
-                            <span key={r.url + i}>
-                              {i > 0 && " · "}
-                              <a href={r.url} target="_blank" rel="noopener" className="underline">
-                                {r.label}
-                              </a>
-                            </span>
-                          ))}
-                        </p>
-                        {manage && p.model.fields.length > 0 && (
+                        {legal && (
+                          <p className="mt-1 text-xs text-muted" data-sources>
+                            {LEGAL_LEVEL_LABEL[legal.level]} ·{" "}
+                            {legal.refs.map((r, i) => (
+                              <span key={r.url + i}>
+                                {i > 0 && " · "}
+                                <a href={r.url} target="_blank" rel="noopener" className="underline">
+                                  {r.label}
+                                </a>
+                              </span>
+                            ))}
+                          </p>
+                        )}
+                        {editable(p) && p.model.fields.length > 0 && (
                           <ActionForm
                             action={saveRhPostingAction}
                             hidden={{ establishmentId: est.id, code: p.model.code }}
@@ -263,6 +301,6 @@ export default async function RhAffichagesPage({
         Liste établie d&apos;après service-public.gouv.fr (vérifiée le 08/07/2026) et le Code du travail (relu le
         13/12/2026). Propositions ALTAIR à valider par un professionnel.
       </p>
-    </RhShell>
+    </AdminShell>
   );
 }

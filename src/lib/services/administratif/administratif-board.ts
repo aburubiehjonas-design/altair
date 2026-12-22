@@ -1,0 +1,402 @@
+/**
+ * Module Administratif (v0.793) : état de chaque pièce, lu en direct. Une pièce HACCP, RH ou Affichage n'est jamais
+ * recopiée : elle est calculée depuis le module qui la tient (demande du porteur du 22/12/2026, « faut les lier »). Seules
+ * les pièces « document » sont des fichiers déposés (business_documents). Lecture seule.
+ *
+ * Droits : compliance.view pour ouvrir ; chaque pièce garde en plus le droit de son module (documents.view et niveau de
+ * confidentialité, haccp.view, team.view) : sans lui elle est « Réservé », jamais « Manquant ».
+ */
+import { and, desc, eq, isNull } from "drizzle-orm";
+import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
+import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
+import {
+  FAMILIES,
+  PIECES,
+  concerned,
+  pieceByCode,
+  type Activity,
+  type FamilyCode,
+  type PieceDef,
+  type PieceSource,
+  type PieceState,
+} from "@/lib/administratif/catalogue";
+import { canReadSensitivity, dueState } from "@/lib/business-docs/rules";
+import { SERIES_PREFIX } from "@/lib/business-docs/checklist";
+import { viewOf } from "@/lib/modules/packs";
+import { pluriel } from "@/lib/format/pluriel";
+import { addMonths, monthEnd, monthStart, type PieceCheck } from "@/lib/team/inspection-pack";
+import { requireEstablishment } from "@/lib/services/core/scope";
+import { haccpPms } from "@/lib/services/haccp/haccp-pms";
+import { haccpPeriodSummary } from "@/lib/services/haccp/haccp-period-summary";
+import { personnelBoard } from "@/lib/services/haccp/haccp-personnel";
+import { pestOverview } from "@/lib/services/haccp/pest-control";
+import { listPostings } from "@/lib/services/compliance/compliance-postings";
+import { getDuerpVersion } from "@/lib/services/compliance/compliance-duerp";
+import { rhInspectionCheck, type PackRow } from "@/lib/services/team/rh-inspection";
+import { todayParis } from "@/lib/web/scope";
+
+export interface AdminDoc {
+  id: string;
+  title: string;
+  fileName: string | null;
+  issuedOn: string | null;
+  expiresOn: string | null;
+  createdOn: string;
+  checklistCode: string | null;
+  sensitivity: string;
+  size: number | null;
+  sha256: string | null;
+  updatedVersion: number | null;
+}
+export interface PieceView {
+  code: string;
+  label: string;
+  hint: string;
+  family: FamilyCode | "autres";
+  /** Source réellement utilisée (une pièce HACCP devient « document » sans le module HACCP). */
+  source: PieceSource;
+  sourceLabel: string;
+  state: PieceState;
+  detail: string;
+  /** Page où la pièce se tient. */
+  href: string;
+  /** Il y a quelque chose à donner au contrôleur, avec les droits de l'utilisateur. */
+  available: boolean;
+  docs: AdminDoc[];
+  consent: boolean;
+}
+export type MonthPeriod = { from: string; to: string };
+
+const fr = (iso: string) => iso.slice(0, 10).split("-").reverse().join("/");
+const SOURCE_LABEL: Record<PieceSource, string> = {
+  document: "Documents",
+  haccp: "Module HACCP",
+  rh: "Module RH",
+  affichage: "Affichage",
+};
+type Verdict = Pick<PieceView, "state" | "detail" | "available">;
+const v = (state: PieceState, detail: string, available = state === "pret" || state === "verifier"): Verdict => ({
+  state,
+  detail,
+  available,
+});
+const RESERVED = v("reserve", "Votre accès ne permet pas de voir cette pièce", false);
+
+/** Période en mois entiers : les n derniers, mois en cours compris. */
+export function lastMonths(n: number, today = todayParis()): MonthPeriod {
+  const to = today.slice(0, 7);
+  return { from: addMonths(to, -(n - 1)), to };
+}
+/** Bornes en jours, sans dépasser aujourd'hui. */
+export const periodDays = (p: MonthPeriod, today: string) => ({
+  from: monthStart(p.from),
+  to: monthEnd(p.to) > today ? today : monthEnd(p.to),
+});
+
+/* ── Documents déposés ─────────────────────────────────────────────── */
+
+/** État d'une pièce déposée : la plus mauvaise de ses lignes ; une date dépassée la rend manquante. */
+export function documentVerdict(def: Pick<PieceDef, "maxAgeDays">, docs: AdminDoc[], today: string): Verdict {
+  if (!docs.length) return v("manquant", "À déposer");
+  const files = docs.filter((d) => d.fileName);
+  if (!files.length) return v("verifier", "Fichier à joindre", false);
+  const dated = files.filter((d) => d.expiresOn).sort((a, b) => a.expiresOn!.localeCompare(b.expiresOn!));
+  const first = dated[0];
+  if (first) {
+    const due = dueState(first.expiresOn, 30, today).state;
+    if (due === "expired") return v("manquant", `Expiré le ${fr(first.expiresOn!)}`, true);
+    if (due === "soon") return v("verifier", `Expire le ${fr(first.expiresOn!)}`);
+  }
+  const last = files.map((d) => d.issuedOn ?? d.createdOn).sort((a, b) => b.localeCompare(a))[0]!;
+  if (def.maxAgeDays && (Date.parse(today) - Date.parse(last)) / 86_400_000 > def.maxAgeDays)
+    return v("verifier", `Date du ${fr(last)}, à renouveler`);
+  const n = files.length > 1 ? `${files.length} fichiers, ` : "";
+  const text = first
+    ? `${n}valable jusqu'au ${fr(first.expiresOn!)}`
+    : files.length > 1
+      ? `${n}dernier du ${fr(last)}`
+      : `déposé, daté du ${fr(last)}`;
+  return v("pret", text.charAt(0).toUpperCase() + text.slice(1));
+}
+
+async function loadDocs(ctx: AccessContext, establishmentId: string, dbx: DB): Promise<AdminDoc[]> {
+  const B = schema.businessDocuments;
+  const rows = await dbx
+    .select({
+      id: B.id,
+      title: B.title,
+      fileName: B.fileName,
+      issuedOn: B.issuedOn,
+      expiresOn: B.expiresOn,
+      createdAt: B.createdAt,
+      checklistCode: B.checklistCode,
+      sensitivity: B.sensitivity,
+      size: B.size,
+      sha256: B.sha256,
+      updatedVersion: B.fileVersion,
+    })
+    .from(B)
+    .where(and(eq(B.organizationId, ctx.organizationId), eq(B.establishmentId, establishmentId), isNull(B.archivedAt)))
+    .orderBy(desc(B.createdAt));
+  return rows.map(({ createdAt, ...r }) => ({ ...r, createdOn: todayParis(createdAt) }));
+}
+
+/* ── RH ────────────────────────────────────────────────────────────── */
+
+const RH_CODES: Record<string, readonly PieceCheck["code"][]> = {
+  rup: ["registre"],
+  dpae: ["dpae"],
+  contrats: ["contrat"],
+  heures: ["planning", "presence"],
+  titres: ["titre"],
+  med: ["visite"],
+};
+/** Résumé d'une pièce sur l'équipe : « 8 salariés sur 9, 1 manquant ». Sans salarié : sans objet. */
+export function teamVerdict(rows: readonly PackRow[], codes: readonly PieceCheck["code"][]): Verdict {
+  if (!rows.length) return v("na", "Aucun salarié sur la période");
+  const per = rows.map((r) => r.pieces.filter((p) => codes.includes(p.code) && p.status !== "na").map((p) => p.status));
+  const due = per.filter((x) => x.length);
+  if (!due.length) return v("na", "Aucun salarié concerné");
+  if (due.every((x) => x.includes("reserve"))) return RESERVED;
+  const missing = due.filter((x) => x.includes("manquant")).length,
+    alert = due.filter((x) => !x.includes("manquant") && x.includes("alerte")).length,
+    ok = due.length - missing - alert;
+  const base = `${ok} salarié${ok > 1 ? "s" : ""} sur ${due.length}`;
+  if (missing) return v("manquant", `${base}, ${pluriel(missing, "manquant")}`, ok + alert > 0);
+  if (alert) return v("verifier", `${base}, ${alert} à vérifier`);
+  return v("pret", base);
+}
+
+/* ── Affiches ──────────────────────────────────────────────────────── */
+
+type Postings = Awaited<ReturnType<typeof listPostings>>["postings"];
+export function postingsVerdict(list: Postings): Verdict {
+  const due = list.filter((p) => p.applies);
+  if (!due.length) return v("na", "Aucune affiche concernée");
+  const fill = due.filter((p) => p.missing.length).length,
+    wall = due.filter((p) => !p.missing.length && !p.record?.installedOn).length;
+  if (!fill && !wall) return v("pret", due.length > 1 ? `${due.length} affiches au mur` : "Affichée");
+  const parts = [
+    fill ? `${pluriel(fill, "affiche")} à compléter` : "",
+    wall ? `${fill ? wall : pluriel(wall, "affiche")} à mettre au mur` : "",
+  ].filter(Boolean);
+  return v("verifier", parts.join(", "));
+}
+
+/* ── Tableau complet ───────────────────────────────────────────────── */
+
+export interface AdminBoard {
+  establishment: { id: string; name: string; kind: string };
+  activity: Activity;
+  period: MonthPeriod;
+  pieces: PieceView[];
+  /** Documents déposés hors des 40 pièces. */
+  others: PieceView[];
+  modules: { haccp: boolean; rh: boolean };
+}
+
+/**
+ * Fiche établissement : les réponses « oui / non » qui décident des pièces et contrôles sans objet. L'appelant a déjà
+ * vérifié le droit et l'établissement ; le filtre par organisation reste appliqué.
+ */
+export async function loadActivity(
+  ctx: AccessContext,
+  establishmentId: string,
+  dbx: DB = defaultDb,
+): Promise<Activity> {
+  const R = schema.establishmentRegulatoryProfiles;
+  const [p] = await dbx
+    .select({
+      terrace: R.terrace,
+      licence: R.alcoholLicence,
+      music: R.music,
+      cameras: R.cameras,
+      fryer: R.fryer,
+    })
+    .from(R)
+    .where(and(eq(R.establishmentId, establishmentId), eq(R.organizationId, ctx.organizationId)));
+  return {
+    terrace: p?.terrace ?? null,
+    alcohol: p?.licence ? p.licence !== "aucune" : null,
+    music: p?.music ?? null,
+    cameras: p?.cameras ?? null,
+    fryer: p?.fryer ?? null,
+  };
+}
+
+/**
+ * Toutes les pièces d'un établissement (ou seulement `only`, pour un contrôle : les autres modules ne sont pas lus).
+ */
+export async function adminBoard(
+  ctx: AccessContext,
+  establishmentId: string,
+  opts: { period?: MonthPeriod; only?: readonly string[]; now?: Date } = {},
+  dbx: DB = defaultDb,
+): Promise<AdminBoard> {
+  assertPermission(ctx, "compliance.view");
+  const est = await requireEstablishment(ctx, establishmentId, dbx);
+  const now = opts.now ?? new Date();
+  const today = todayParis(now);
+  const period = opts.period ?? lastMonths(3, today);
+  const days = periodDays(period, today);
+  const defs = opts.only ? PIECES.filter((p) => opts.only!.includes(p.code)) : PIECES;
+  const need = (...codes: string[]) => defs.some((d) => codes.includes(d.code));
+  const can = {
+    haccp: hasPermission(ctx, "haccp.view"),
+    team: hasPermission(ctx, "team.view"),
+    give: hasPermission(ctx, "team.manage"),
+    docs: hasPermission(ctx, "documents.view"),
+  };
+  const [[org], activity, allDocs] = await Promise.all([
+    dbx
+      .select({ modulePacks: schema.organizations.modulePacks })
+      .from(schema.organizations)
+      .where(eq(schema.organizations.id, ctx.organizationId)),
+    loadActivity(ctx, est.id, dbx),
+    loadDocs(ctx, est.id, dbx),
+  ]);
+  const packs = viewOf(org ?? { modulePacks: null }).packs;
+  const modules = { haccp: packs.includes("haccp"), rh: packs.includes("rh") };
+  const live = (src: PieceSource) =>
+    src === "affichage" || (src === "haccp" && modules.haccp) || (src === "rh" && modules.rh);
+
+  const haccp = modules.haccp && can.haccp;
+  const rhNeeded = modules.rh && can.team && need(...Object.keys(RH_CODES));
+  const [pms, records, staff, pest, team, duerp, postings] = await Promise.all([
+    haccp && need("pms") ? haccpPms(ctx, est.id, now, dbx) : null,
+    haccp && need("rel") ? haccpPeriodSummary(ctx.organizationId, est.id, days, dbx) : null,
+    haccp && need("hyg") ? personnelBoard(ctx, est.id, today, dbx) : null,
+    haccp && need("nuis") ? pestOverview(ctx, est.id, now, dbx) : null,
+    rhNeeded ? rhInspectionCheck(ctx, est.id, period, now, dbx, "inspection_travail") : null,
+    modules.rh && need("duerp") ? getDuerpVersion(ctx, est.id, "latest", dbx) : null,
+    defs.some((d) => d.postings) ? listPostings(ctx, est.id, dbx, {}, today) : null,
+  ]);
+
+  const liveVerdict = (d: PieceDef): Verdict => {
+    if (d.source === "affichage") {
+      const wanted = d.postings!;
+      return postingsVerdict(
+        postings!.postings.filter((p) =>
+          wanted === "salaries" ? p.model.audience === "salaries" : wanted.includes(p.model.code),
+        ),
+      );
+    }
+    if (d.source === "haccp" && !can.haccp) return RESERVED;
+    switch (d.code) {
+      case "pms": {
+        const x = pms!.validation;
+        if (!x) return v("verifier", "Plan prêt, à valider dans HACCP");
+        if (!x.upToDate) return v("verifier", "Modifié depuis la validation, à revalider");
+        if (pms!.review.overdue) return v("verifier", `Validé le ${fr(pms!.review.lastOn!)}, revue annuelle à faire`);
+        return v("pret", `Validé le ${fr(pms!.review.lastOn!)}`);
+      }
+      case "rel": {
+        const total = records!.counts.reduce((a, c) => a + c.total, 0);
+        if (!total) return v("manquant", "Aucun relevé sur la période");
+        const text = `${total.toLocaleString("fr-FR")} enregistrement${total > 1 ? "s" : ""} sur la période`;
+        return records!.corrective.open
+          ? v("verifier", `${text}, ${records!.corrective.open} à corriger`)
+          : v("pret", text);
+      }
+      case "hyg": {
+        const s = staff!.status;
+        if (s.missingTraining) return v("manquant", s.staff ? "Personne n'est formé" : "Aucun salarié enregistré");
+        if (!s.proven) return v("verifier", "Attestation à photographier", false);
+        return v(
+          "pret",
+          `${pluriel(s.proven, "attestation")}, ${pluriel(s.trained, "personne formée", "personnes formées")}`,
+        );
+      }
+      case "nuis": {
+        const last = pest!.visits.find((x) => !x.cancelledAt)?.visitOn ?? null;
+        const files =
+          (pest!.contract?.documents.length ?? 0) + pest!.visits.reduce((a, x) => a + x.documents.length, 0);
+        if (!pest!.contract && !last) return v("manquant", "Aucun contrat ni passage");
+        if (pest!.contractExpired) return v("verifier", "Contrat terminé", files > 0);
+        if (pest!.late) return v("verifier", "Passage en retard", files > 0);
+        if (!files) return v("verifier", "Contrat ou bon de passage à photographier", false);
+        return v("pret", last ? `Dernier passage le ${fr(last)}` : "Contrat en cours");
+      }
+      case "duerp": {
+        if (!duerp) return v("manquant", "Aucune version publiée");
+        const on = todayParis(duerp.publishedAt);
+        return (Date.parse(today) - Date.parse(on)) / 86_400_000 > 366
+          ? v("verifier", `Version du ${fr(on)}, à relire`)
+          : v("pret", `Version du ${fr(on)}`);
+      }
+      default: {
+        if (!team) return RESERVED;
+        const x = teamVerdict(team.rows, RH_CODES[d.code]!);
+        // Donner une pièce du personnel demande le droit de gérer l'équipe ; les fichiers, l'accès aux données sensibles.
+        const sensitive = ["dpae", "contrats", "titres", "med"].includes(d.code);
+        return { ...x, available: x.available && can.give && (!sensitive || team.sensitive) };
+      }
+    }
+  };
+
+  const pieces = defs.map((d): PieceView => {
+    const isLive = live(d.source);
+    const source: PieceSource = isLive ? d.source : "document";
+    const mine = isLive
+      ? []
+      : allDocs.filter((x) => {
+          const code = x.checklistCode;
+          return !!code && d.slots.includes(code.startsWith(SERIES_PREFIX) ? code.slice(SERIES_PREFIX.length) : code);
+        });
+    const docs = can.docs ? mine.filter((x) => canReadSensitivity(ctx, x.sensitivity)) : [];
+    let verdict: Verdict;
+    if (!concerned(d.flag, activity) && !docs.length) verdict = v("na", "Pas concerné d'après votre activité");
+    else if (isLive) verdict = liveVerdict(d);
+    else if (!can.docs || (mine.length && !docs.length)) verdict = RESERVED;
+    else verdict = documentVerdict(d, docs, today);
+    return {
+      code: d.code,
+      label: d.label,
+      hint: d.hint,
+      family: d.family,
+      source,
+      sourceLabel: SOURCE_LABEL[source],
+      ...verdict,
+      href: isLive ? `${d.href}?e=${est.id}` : `/administratif/documents?e=${est.id}&piece=${d.code}#deposer`,
+      docs,
+      consent: !!d.consent,
+    };
+  });
+  const known = new Set(PIECES.flatMap((p) => p.slots));
+  const others = (can.docs ? allDocs : [])
+    .filter((x) => {
+      const code = x.checklistCode?.replace(/^serie_/, "") ?? null;
+      return (!code || !known.has(code)) && canReadSensitivity(ctx, x.sensitivity);
+    })
+    .map((x): PieceView => ({
+      code: `doc:${x.id}`,
+      label: x.title,
+      hint: "document ajouté",
+      family: "autres",
+      source: "document",
+      sourceLabel: SOURCE_LABEL.document,
+      ...documentVerdict({}, [x], today),
+      href: `/administratif/documents?e=${est.id}#autres`,
+      docs: [x],
+      consent: false,
+    }));
+  return {
+    establishment: { id: est.id, name: est.name, kind: est.kind },
+    activity,
+    period,
+    pieces,
+    others: opts.only ? others.filter((o) => opts.only!.includes(o.code)) : others,
+    modules,
+  };
+}
+
+/** Pièces à traiter, les manquantes d'abord. */
+export const toHandle = (pieces: readonly PieceView[]): PieceView[] => [
+  ...pieces.filter((p) => p.state === "manquant"),
+  ...pieces.filter((p) => p.state === "verifier"),
+];
+export const familyLabel = (code: string) => FAMILIES.find((f) => f.code === code)?.label ?? "Autres documents";
+/** Pièces d'un dossier, dans l'ordre demandé. */
+export const pickPieces = (b: AdminBoard, codes: readonly string[]): PieceView[] =>
+  codes.flatMap((c) => [...b.pieces, ...b.others].find((p) => p.code === c) ?? []);
+export const pieceLabel = (code: string) => pieceByCode(code)?.label ?? "Document ajouté";

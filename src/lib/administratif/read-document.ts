@@ -1,0 +1,104 @@
+/**
+ * Lecture d'un document déposé (v0.793) : propose la pièce, la date du document et l'échéance quand elles sont écrites en
+ * clair dans le PDF. Aucune IA, aucune donnée envoyée ailleurs. Une photo ou un scan n'est pas lu (seul le nom du fichier
+ * aide). Le résultat est une proposition à confirmer : une date isolée n'est jamais prise pour une échéance.
+ */
+import { isCalendarDay } from "@/lib/format/date-heure";
+
+export interface DocumentGuess {
+  piece: string | null;
+  issuedOn: string | null;
+  expiresOn: string | null;
+}
+
+/** Mots qui désignent une pièce (texte sans accent, en minuscules) ; l'ordre départage les ex æquo. */
+const WORDS: readonly [piece: string, patterns: readonly RegExp[]][] = [
+  ["kbis", [/\bk ?bis\b/, /registre du commerce et des societes/]],
+  ["statuts", [/statuts (de la societe|constitutifs|mis a jour)/, /assemblee generale/, /^statuts/]],
+  ["bail", [/bail commercial/, /\bbailleur\b/, /\bpreneur\b/]],
+  ["assur", [/attestation d.?assurance/, /multirisque/, /responsabilite civile professionnelle/]],
+  ["licence", [/licence (iv|4|iii|3)\b/, /debit de boissons/, /petite licence/]],
+  ["permis", [/permis d.?exploitation/]],
+  ["voirie", [/droits? de voirie/, /redevance.{0,40}domaine public/]],
+  ["terr", [/autorisation.{0,40}terrasse/, /occupation (temporaire )?du domaine public/, /\bterrasse\b/]],
+  ["enseigne", [/\benseigne\b/]],
+  ["secu", [/registre de securite/]],
+  ["ext", [/extincteurs?/]],
+  ["hotte", [/ramonage/, /degraissage/, /\bhotte\b/]],
+  ["gaz", [/installations? (de )?gaz/, /appareils de cuisson/]],
+  ["elec", [/installations? electriques?/, /verification electrique/, /\bq18\b/]],
+  ["access", [/registre public d.?accessibilite/, /accessibilite/]],
+  ["ddpp", [/13984/, /denrees animales/]],
+  ["hyg", [/hygiene alimentaire/]],
+  ["nuis", [/deratisation/, /desinsectisation/, /nuisibles/]],
+  ["caisse", [/logiciel.{0,30}caisse/, /systeme de caisse/, /\bnf ?525\b/]],
+  ["z", [/cloture de caisse/, /ticket z\b/]],
+  ["compta", [/liasse fiscale/, /grand.?livre/, /\bbilan\b/, /compte de resultat/]],
+  ["paie", [/bulletin de (paie|salaire)/, /declaration sociale nominative/]],
+  ["frais", [/notes? de frais/]],
+  ["sacem", [/\bsacem\b/, /\bspre\b/]],
+  ["cam", [/video ?protection/, /video ?surveillance/, /registre des traitements/]],
+  ["huile", [/huiles? (alimentaires? )?usagees?/]],
+  ["bio", [/bio ?dechets?/]],
+  ["duerp", [/evaluation des risques/, /\bduerp\b/]],
+  ["fact", [/^facture/, /\bfacture n/]],
+];
+
+export const plain = (t: string) =>
+  t
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[’`]/g, "'")
+    .replace(/[_\s]+/g, " ")
+    .toLowerCase();
+
+const MONTHS = [
+  "janvier",
+  "fevrier",
+  "mars",
+  "avril",
+  "mai",
+  "juin",
+  "juillet",
+  "aout",
+  "septembre",
+  "octobre",
+  "novembre",
+  "decembre",
+];
+const DATE = String.raw`(\d{1,2})(?:er)?[ /.-](\d{1,2}|${MONTHS.join("|")})[ /.-](\d{4})`;
+
+function iso(d: string, m: string, y: string): string | null {
+  const month = /^\d+$/.test(m) ? Number(m) : MONTHS.indexOf(m) + 1;
+  const out = `${y}-${String(month).padStart(2, "0")}-${d.padStart(2, "0")}`;
+  return /^\d{4}-\d{2}-\d{2}$/.test(out) && isCalendarDay(out) ? out : null;
+}
+/** Première date écrite juste après un mot qui l'annonce (40 caractères au plus entre les deux). */
+function dateAfter(text: string, cue: string): string | null {
+  for (const m of text.matchAll(new RegExp(`(?:${cue})[^0-9]{0,40}${DATE}`, "g"))) {
+    const d = iso(m[1]!, m[2]!, m[3]!);
+    if (d) return d;
+  }
+  return null;
+}
+const EXPIRY =
+  "valable jusqu|valide jusqu|date de validite|fin de validite|expire le|expiration|echeance|jusqu'au|prochaine (?:verification|visite|echeance)|a renouveler (?:le|avant)";
+const ISSUED =
+  "fait a [a-z' -]{2,30},? ?le|fait le|delivre[e]? le|date d'emission|emis le|en date du|a jour au|signe[e]? le";
+
+export function guessDocument(text: string, fileName: string): DocumentGuess {
+  const body = plain(text).trim(),
+    name = plain(fileName.replace(/\.[a-z0-9]+$/i, "").replace(/[-_.]+/g, " ")).trim();
+  let best: { piece: string; score: number } | null = null;
+  for (const [piece, patterns] of WORDS) {
+    const score = patterns.reduce((a, p) => a + (p.test(name) ? 3 : 0) + (p.test(body) ? 2 : 0), 0);
+    if (score && (!best || score > best.score)) best = { piece, score };
+  }
+  const expiresOn = dateAfter(body, EXPIRY);
+  const issuedOn = dateAfter(body, ISSUED);
+  return {
+    piece: best?.piece ?? null,
+    expiresOn,
+    issuedOn: issuedOn && expiresOn && issuedOn > expiresOn ? null : issuedOn,
+  };
+}

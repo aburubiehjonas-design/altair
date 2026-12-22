@@ -40,7 +40,7 @@ export const alcoholLicenceLabel = (c: string | null) =>
 
 export const ERP_CATEGORIES = ["1", "2", "3", "4", "5"] as const;
 
-export const ESTABLISHMENT_KINDS = ["restaurant", "brasserie", "cafe", "bar", "autre"] as const;
+export const ESTABLISHMENT_KINDS = ["restaurant", "brasserie", "rapide", "cafe", "bar", "autre"] as const;
 
 export const PROFILE_FLAGS = [
   "terrace",

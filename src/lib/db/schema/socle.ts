@@ -812,10 +812,13 @@ export const businessDocuments = pgTable(
   },
   (t) => [
     index("business_documents_org_idx").on(t.organizationId, t.establishmentId, t.expiresOn),
-    /** Un seul document en cours par ligne de la liste et par établissement (les versions renouvelées sont archivées). */
+    /**
+     * Un seul document en cours par ligne de la liste et par établissement (les versions renouvelées sont archivées), sauf
+     * les lignes « serie_… » (v0.793) : plusieurs fichiers côte à côte (bilans de plusieurs années, bordereaux…).
+     */
     uniqueIndex("business_documents_checklist_uq")
       .on(t.organizationId, t.establishmentId, t.checklistCode)
-      .where(sql`${t.checklistCode} IS NOT NULL AND ${t.archivedAt} IS NULL`),
+      .where(sql`${t.checklistCode} IS NOT NULL AND ${t.checklistCode} NOT LIKE 'serie_%' AND ${t.archivedAt} IS NULL`),
     index("business_documents_sha_idx").on(t.organizationId, t.sha256),
     check("business_documents_size_ck", sql`${t.size} IS NULL OR ${t.size} <= 5242880`),
     check("business_documents_reminder_ck", sql`${t.reminderDays} BETWEEN 0 AND 365`),
