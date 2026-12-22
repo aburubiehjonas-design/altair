@@ -92,7 +92,9 @@ export function readApnsP8(value: string | undefined): string | null {
     const m = /-----BEGIN ((?:EC )?PRIVATE KEY)-----([\s\S]*?)-----END \1-----/.exec(c);
     if (m) candidates.push(pem(m[2]!, m[1]));
   }
-  if (/^[A-Za-z0-9+/=\s]+$/.test(body)) candidates.push(pem(body));
+  // Milieu du .p8 seul (lignes de base64 sans BEGIN/END), tel quel ou passé une fois de plus en base64 par le déploiement
+  // (v0.790 : forme réelle du secret de production, 272 caractères = 4 lignes du fichier Apple encodées).
+  for (const c of [body, decoded]) if (c && /^[A-Za-z0-9+/=\s]+$/.test(c)) candidates.push(pem(c));
   for (const c of candidates) {
     try {
       const k = createPrivateKey(c);
