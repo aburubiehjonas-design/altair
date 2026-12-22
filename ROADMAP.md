@@ -1,5 +1,6 @@
 # Feuille de route
 
+**21/12/2026 (v0.788)** : site vitrine, la liste « Bientôt » ne cite plus les modules retirés du logiciel (Réservations, Service du jour, Documents, Automatisations).
 **21/12/2026 (v0.787)** : pages communes 100/100, tour 6 : notifications identiques regroupées sur la journée.
 
 **21/12/2026 (v0.786)** : pages communes 100/100, tour 5 : recherche et aide plus claires au téléphone.

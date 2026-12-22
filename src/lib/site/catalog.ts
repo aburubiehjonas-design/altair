@@ -501,11 +501,7 @@ export const moduleBySlug = (slug: string) => MODULES.find((m) => m.slug === slu
 /** Modules existants mais pas encore ouverts aux membres : toujours présentés avec « Bientôt ». */
 export const COMING_SOON: { name: string; text: string }[] = [
   { name: "Pilotage", text: "Tableau de bord, alertes et rapports programmés." },
-  { name: "Réservations", text: "Agenda et plan de salle (la réservation en ligne est déjà dans Marketing)." },
-  { name: "Service du jour", text: "Le déroulé du service, sans papier." },
   { name: "Maintenance", text: "Équipements, pannes et interventions." },
-  { name: "Documents", text: "Le coffre des documents de l'entreprise." },
-  { name: "Automatisations", text: "Les tâches répétitives lancées à votre place." },
   { name: "Caisse", text: "La liaison avec votre caisse, pour un chiffre d'affaires lu tout seul." },
 ];
 
