@@ -208,6 +208,8 @@ export default async function parcours({ browser, step, shot, owner, state }) {
     // Panier au téléphone (v0.301) : tout tient dans la largeur, même avec un nom de fournisseur très long ; date = un seul bouton.
     await p.goto(BASE + "/achats/catalogue");
     if (await p.locator("[data-catalog]").count()) {
+      // Le bouton existe avant que la page soit prête : un appui trop tôt est perdu et le panier n'apparaît jamais.
+      await p.waitForLoadState("networkidle");
       await p.locator("[data-add]").first().click();
       await p.locator("[data-cart-banner]").click();
       await p.locator("[data-cart-supplier]").first().waitFor();
