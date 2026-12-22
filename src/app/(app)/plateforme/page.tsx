@@ -145,7 +145,7 @@ export default async function PlatformPage({
       ? null
       : isLive(o.billing.status)
         ? owes(o)
-          ? "Paiement refusé"
+          ? "Paiement à régler"
           : "Abonné"
         : owes(o)
           ? "Facture impayée"
