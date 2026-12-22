@@ -94,9 +94,10 @@ export default function PrivacyPage() {
             garde aussi les données que la loi lui impose.
           </li>
           <li>
-            <strong>Facture électronique de l&apos;abonnement</strong>, une fois ce service activé : Pennylane, plateforme
-            agréée par l&apos;État, reçoit la facture du membre avec le nom, le SIREN, l&apos;adresse de facturation et
-            l&apos;e-mail de sa société, pour la transmettre à sa propre plateforme et à l&apos;administration fiscale.
+            <strong>Facture électronique de l&apos;abonnement</strong>, une fois ce service activé : Pennylane,
+            plateforme agréée par l&apos;État, reçoit la facture du membre avec le nom, le SIREN, l&apos;adresse de
+            facturation et l&apos;e-mail de sa société, pour la transmettre à sa propre plateforme et à
+            l&apos;administration fiscale.
           </li>
           <li>
             <strong>Services reliés par le restaurant</strong>, seulement s&apos;il le fait : Pennylane (lecture, et les
