@@ -5,7 +5,7 @@ Fichier généré par `pnpm db:dictionnaire` (scripts/dictionnaire-donnees.ts) d
 `src/lib/db/schema/`. Colonnes « personnel » et « secret » : même classement qu'Admin ALTAIR › Base de données
 (jamais affichées en clair).
 
-308 tables, 4122 colonnes, 1098 clés étrangères, 1398 index, 577 contrôles, 141 déclencheurs.
+310 tables, 4156 colonnes, 1104 clés étrangères, 1405 index, 579 contrôles, 141 déclencheurs.
 
 | Domaine | Tables | Schéma des relations |
 |---|---|---|
@@ -17,6 +17,7 @@ Fichier généré par `pnpm db:dictionnaire` (scripts/dictionnaire-donnees.ts) d
 | [Finance et ventes](#finance) | 34 | [erd/finance.mmd](erd/finance.mmd) |
 | [Clients et marketing](#clients) | 51 | [erd/clients.mmd](erd/clients.mmd) |
 | [Outils et automatisations](#outils) | 23 | [erd/outils.mmd](erd/outils.mmd) |
+| [Autres](#autres) | 2 | [erd/autres.mmd](erd/autres.mmd) |
 
 <a id="securite"></a>
 
@@ -1045,7 +1046,7 @@ Salariés, contrats, planning, pointage, paie (export).
 | [planning_weeks](#t-planning_weeks) | Publication d'une semaine de planning par établissement (semaine = lundi). | 12 | RLS par organisation |
 | [shift_templates](#t-shift_templates) | Shifts prédéfinis d'un établissement (Matin 10:00–15:00…) pour planifier en un clic ou par glisser-déposer. | 16 | RLS par organisation |
 | [shifts](#t-shifts) | Shift planifié (lot 4, étape 2). | 23 | RLS par organisation |
-| [signature_requests](#t-signature_requests) | Signature électronique simple d'un document RH par le salarié : lien personnel envoyé par e-mail (SHA-256 du jeton en base), code à usage unique envoyé à la même adresse, document figé à l'envoi (empreinte SHA-256), j… | 32 | RLS par organisation |
+| [signature_requests](#t-signature_requests) | Signature électronique simple d'un document RH par le salarié : lien personnel envoyé par e-mail (SHA-256 du jeton en base), code à usage unique envoyé à la même adresse, document figé à l'envoi (empreinte SHA-256), j… | 34 | RLS par organisation |
 | [skills](#t-skills) | Compétence du référentiel de l'organisation (équipe vide = toutes). | 7 | RLS par organisation |
 | [staff_meals](#t-staff_meals) | Repas du personnel saisi depuis la fiche technique du plat : offert, au coût de revient ou à prix libre, par bénéficiaire. | 21 | RLS par organisation |
 
@@ -2251,10 +2252,12 @@ Signature électronique simple d'un document RH par le salarié : lien personnel
 | `drawn_signature` | bytea | oui |  | personnel |
 | `reminders_sent` | integer | non | `0` |  |
 | `last_reminder_at` | timestamptz | oui |  |  |
+| `job_sheet_id` | uuid | oui |  |  |
+| `job_sheet_version` | integer | oui |  |  |
 
-Clés étrangères : `created_by` → users(id), suppression aucune action ; `employee_id` → employees(id), suppression en cascade ; `establishment_id` → establishments(id), suppression en cascade ; `file_id` → employee_files(id), suppression mise à vide ; `organization_id` → organizations(id), suppression en cascade ; `organization_id, employee_id` → employees(organization_id, id), suppression en cascade.
+Clés étrangères : `created_by` → users(id), suppression aucune action ; `employee_id` → employees(id), suppression en cascade ; `establishment_id` → establishments(id), suppression en cascade ; `file_id` → employee_files(id), suppression mise à vide ; `job_sheet_id` → job_sheets(id), suppression mise à vide ; `organization_id` → organizations(id), suppression en cascade ; `organization_id, employee_id` → employees(organization_id, id), suppression en cascade.
 
-Index : `signature_requests_created_by_fkx` `btree (created_by)` ; `signature_requests_emp_idx` `btree (employee_id)` ; `signature_requests_establishment_id_fk_idx` `btree (establishment_id)` ; `signature_requests_file_id_fk_idx` `btree (file_id)` ; `signature_requests_organization_id_fk_idx` `btree (organization_id)` ; `signature_requests_pkey` (clé primaire) `btree (id)` ; `signature_requests_token_uq` (unique) `btree (token_hash)`.
+Index : `signature_requests_created_by_fkx` `btree (created_by)` ; `signature_requests_emp_idx` `btree (employee_id)` ; `signature_requests_establishment_id_fk_idx` `btree (establishment_id)` ; `signature_requests_file_id_fk_idx` `btree (file_id)` ; `signature_requests_job_sheet_idx` `btree (job_sheet_id)` ; `signature_requests_organization_id_fk_idx` `btree (organization_id)` ; `signature_requests_pkey` (clé primaire) `btree (id)` ; `signature_requests_token_uq` (unique) `btree (token_hash)`.
 
 Contrôles : `signature_requests_kind_ck` `CHECK ((kind ~ '^\S{1,80}$'::text))` ; `signature_requests_status_ck` `CHECK ((status = ANY (ARRAY['en_attente'::text, 'signe'::text, 'refuse'::text, 'annule'::text])))`.
 
@@ -8479,7 +8482,7 @@ Mail, automatisations, intelligence, intégrations, documents.
 | [email_attachments](#t-email_attachments) | Pièces jointes de la file d'e-mails (PDF seulement, 5 Mo au plus) : contenu vidé après l'envoi (purgeSentAttachments). | 7 | RLS par organisation |
 | [email_outbox](#t-email_outbox) | E-mails à envoyer (notifications, invitations, signatures) : file d'attente et historique. | 17 | RLS par organisation |
 | [feedback_comments](#t-feedback_comments) | Échanges d'une demande : messages du restaurant (commentaire), réponses de l'équipe ALTAIR (reponse), changements de statut. | 9 | RLS par organisation |
-| [feedback_items](#t-feedback_items) | Idées, demandes de modification, problèmes et questions envoyés à l'équipe ALTAIR depuis n'importe quel écran (v0.800). | 23 | RLS par organisation |
+| [feedback_items](#t-feedback_items) | Idées, demandes de modification, problèmes et questions envoyés à l'équipe ALTAIR depuis n'importe quel écran (v0.800). | 22 | RLS par organisation |
 | [feedback_pulses](#t-feedback_pulses) | Micro-question après usage (« Cela vous a fait gagner du temps ? | 8 | RLS par organisation |
 | [feedback_testers](#t-feedback_testers) | Programme « Testeurs ALTAIR » : personnes volontaires pour essayer les nouveautés avant tout le monde et donner leur avis. | 3 | RLS par organisation |
 | [feedback_votes](#t-feedback_votes) | Ancienne boîte à idées interne (retirée le 05/12/2026) : une voix par personne et par idée ; plus écrite depuis la v0.800. | 3 | RLS par organisation |
@@ -8885,13 +8888,12 @@ Idées, demandes de modification, problèmes et questions envoyés à l'équipe 
 | `status_changed_at` | timestamptz | non | `now()` |  |
 | `delivered_at` | timestamptz | oui |  |  |
 | `created_at` | timestamptz | non | `now()` |  |
-| `establishment_id` | uuid | oui |  |  |
 
-Clés étrangères : `author_id` → users(id), suppression aucune action ; `establishment_id` → establishments(id), suppression mise à vide ; `merged_into_id` → feedback_items(id), suppression mise à vide ; `organization_id` → organizations(id), suppression en cascade.
+Clés étrangères : `author_id` → users(id), suppression aucune action ; `merged_into_id` → feedback_items(id), suppression mise à vide ; `organization_id` → organizations(id), suppression en cascade.
 
-Index : `feedback_items_author_id_fkx` `btree (author_id)` ; `feedback_items_created_idx` `btree (created_at)` ; `feedback_items_establishment_idx` `btree (establishment_id)` ; `feedback_items_merged_into_id_fk_idx` `btree (merged_into_id)` ; `feedback_items_number_uq` (unique) `btree (organization_id, number)` ; `feedback_items_org_idx` `btree (organization_id, status, created_at)` ; `feedback_items_pkey` (clé primaire) `btree (id)`.
+Index : `feedback_items_author_id_fkx` `btree (author_id)` ; `feedback_items_merged_into_id_fk_idx` `btree (merged_into_id)` ; `feedback_items_number_uq` (unique) `btree (organization_id, number)` ; `feedback_items_org_idx` `btree (organization_id, status, created_at)` ; `feedback_items_pkey` (clé primaire) `btree (id)`.
 
-Contrôles : `feedback_items_kind_ck` `CHECK ((kind = ANY (ARRAY['idee'::text, 'modification'::text, 'probleme'::text, 'question'::text])))` ; `feedback_items_status_ck` `CHECK ((status = ANY (ARRAY['recue'::text, 'etude'::text, 'prevue'::text, 'en_cours'::text, 'livree'::text, 'pas_maintenant'::text])))`.
+Contrôles : `feedback_items_kind_ck` `CHECK ((kind = ANY (ARRAY['idee'::text, 'probleme'::text, 'question'::text])))` ; `feedback_items_status_ck` `CHECK ((status = ANY (ARRAY['recue'::text, 'etude'::text, 'prevue'::text, 'en_cours'::text, 'livree'::text, 'pas_maintenant'::text])))`.
 
 <a id="t-feedback_pulses"></a>
 
@@ -9111,3 +9113,73 @@ Clés étrangères : `account_id` → mail_accounts(id), suppression en cascade 
 Index : `mail_messages_ext_uq` (unique) `btree (account_id, external_id)` ; `mail_messages_org_idx` `btree (organization_id, received_at)` ; `mail_messages_pkey` (clé primaire) `btree (id)`.
 
 Contrôles : `mail_messages_category_ck` `CHECK ((category = ANY (ARRAY['facture'::text, 'devis'::text, 'attestation'::text, 'reservation'::text, 'commande'::text, 'autre'::text])))`.
+
+<a id="autres"></a>
+
+## Autres
+
+| Table | Rôle | Colonnes | Isolation |
+|---|---|---|---|
+| [directory_contacts](#t-directory_contacts) | Annuaire de l'établissement (Administratif, v0.801) : prestataires et numéros utiles. | 18 | RLS par organisation |
+| [job_sheets](#t-job_sheets) | Fiche de poste (Administratif, v0.801) : une fiche par métier et par établissement, écrite dans ALTAIR (`mission` et `sections`) ou importée en PDF (chiffré). | 15 | RLS par organisation |
+
+<a id="t-directory_contacts"></a>
+
+### directory_contacts
+
+Annuaire de l'établissement (Administratif, v0.801) : prestataires et numéros utiles.
+
+| Colonne | Type | Vide permis | Défaut | Classe |
+|---|---|---|---|---|
+| `id` | uuid | non | `gen_random_uuid()` |  |
+| `organization_id` | uuid | non |  |  |
+| `establishment_id` | uuid | non |  |  |
+| `name` | text | non |  | personnel |
+| `trade` | text | non |  |  |
+| `contact_name` | text | oui |  | personnel |
+| `phone` | text | oui |  | personnel |
+| `email` | text | oui |  | personnel |
+| `siret` | text | oui |  |  |
+| `address_line` | text | oui |  | personnel |
+| `postal_code` | text | oui |  | personnel |
+| `city` | text | oui |  | personnel |
+| `note` | text | oui |  | personnel |
+| `urgent` | boolean | non | `false` |  |
+| `archived_at` | timestamptz | oui |  |  |
+| `created_by` | uuid | non |  |  |
+| `updated_at` | timestamptz | non | `now()` |  |
+| `created_at` | timestamptz | non | `now()` |  |
+
+Clés étrangères : `created_by` → users(id), suppression aucune action ; `establishment_id` → establishments(id), suppression en cascade ; `organization_id` → organizations(id), suppression en cascade.
+
+Index : `directory_contacts_created_by_fkx` `btree (created_by)` ; `directory_contacts_est_idx` `btree (organization_id, establishment_id)` ; `directory_contacts_establishment_fkx` `btree (establishment_id)` ; `directory_contacts_pkey` (clé primaire) `btree (id)`.
+
+<a id="t-job_sheets"></a>
+
+### job_sheets
+
+Fiche de poste (Administratif, v0.801) : une fiche par métier et par établissement, écrite dans ALTAIR (`mission` et `sections`) ou importée en PDF (chiffré).
+
+| Colonne | Type | Vide permis | Défaut | Classe |
+|---|---|---|---|---|
+| `id` | uuid | non | `gen_random_uuid()` |  |
+| `organization_id` | uuid | non |  |  |
+| `establishment_id` | uuid | non |  |  |
+| `title` | text | non |  |  |
+| `team` | text | non |  |  |
+| `positions` | text[] | non | `'{}'::text[]` |  |
+| `mission` | text | non | `''::text` |  |
+| `sections` | jsonb | non | `'{}'::jsonb` |  |
+| `version` | integer | non | `1` |  |
+| `pdf` | bytea | oui |  |  |
+| `pdf_name` | text | oui |  |  |
+| `archived_at` | timestamptz | oui |  |  |
+| `created_by` | uuid | non |  |  |
+| `updated_at` | timestamptz | non | `now()` |  |
+| `created_at` | timestamptz | non | `now()` |  |
+
+Clés étrangères : `created_by` → users(id), suppression aucune action ; `establishment_id` → establishments(id), suppression en cascade ; `organization_id` → organizations(id), suppression en cascade.
+
+Index : `job_sheets_created_by_fkx` `btree (created_by)` ; `job_sheets_est_idx` `btree (organization_id, establishment_id)` ; `job_sheets_establishment_fkx` `btree (establishment_id)` ; `job_sheets_pkey` (clé primaire) `btree (id)`.
+
+Contrôles : `job_sheets_pdf_ck` `CHECK (((pdf IS NULL) = (pdf_name IS NULL)))` ; `job_sheets_version_ck` `CHECK ((version >= 1))`.

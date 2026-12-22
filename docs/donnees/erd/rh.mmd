@@ -663,6 +663,8 @@ erDiagram
     bytea drawn_signature
     integer reminders_sent
     timestamptz last_reminder_at
+    uuid job_sheet_id FK
+    integer job_sheet_version
   }
   skills {
     uuid id PK
@@ -789,6 +791,7 @@ erDiagram
   establishments ||--o{ signature_requests : "establishment_id"
   establishments ||--o{ staff_meals : "establishment_id"
   job_openings ||--o{ candidates : "job_opening_id"
+  job_sheets ||--o{ signature_requests : "job_sheet_id"
   onboarding_steps ||--o{ onboarding_items : "step_id"
   organizations ||--o{ absence_requests : "organization_id"
   organizations ||--o{ candidates : "organization_id"

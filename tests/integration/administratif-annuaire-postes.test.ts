@@ -1,0 +1,270 @@
+/** v0.801 : module Administratif, annuaire et fiches de poste (droits, liens avec les autres modules, signature). Données fictives. */
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { and, eq } from "drizzle-orm";
+import { PDFDocument } from "pdf-lib";
+import { db, pool, schema } from "@/lib/db/pool";
+import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
+import { createCompany, createEstablishment } from "@/lib/services/account/structure";
+import {
+  archiveContact,
+  contactDirectory,
+  directorySummary,
+  emergencySheet,
+  findCompanies,
+  saveContact,
+  type ContactInput,
+} from "@/lib/services/administratif/administratif-annuaire";
+import {
+  JobSheetError,
+  archiveJobSheet,
+  createMissingSheets,
+  getJobSheet,
+  importJobSheet,
+  jobSheetPdf,
+  listJobSheets,
+  saveJobSheet,
+  sendJobSheet,
+  sendJobSheetToAll,
+  sendSheetWithContract,
+} from "@/lib/services/administratif/administratif-postes";
+import { saveMailSettings } from "@/lib/services/core/mail";
+import { SignatureError } from "@/lib/services/team/signatures";
+import { createEmployee } from "@/lib/services/team/team";
+import { NotFoundError } from "@/lib/errors";
+import { makeTenant, resetTestDatabase } from "./helpers";
+
+let A: Awaited<ReturnType<typeof makeTenant>>, B: Awaited<ReturnType<typeof makeTenant>>;
+let est: string, estB: string, realPdf: Uint8Array;
+const as = (role: AccessContext["role"]): AccessContext => ({ ...A.ctx, role });
+const contact = (o: Partial<ContactInput> = {}): ContactInput => ({
+  establishmentId: est,
+  name: "Froid Exemple",
+  trade: "froid",
+  phone: "0199004510",
+  urgent: true,
+  ...o,
+});
+const hire = async (firstName: string, position: string, email: string | null, startDate = "2026-01-05") => {
+  const { id } = await createEmployee(A.ctx, {
+    establishmentId: est,
+    team: "Salle",
+    firstName,
+    birthName: "Fictif",
+    contract: { kind: "cdi", startDate, position, weeklyHours: "35", hourlyRateGross: "13" },
+  });
+  if (email) await db.update(schema.employees).set({ email }).where(eq(schema.employees.id, id));
+  return id;
+};
+
+beforeAll(async () => {
+  await resetTestDatabase();
+  A = await makeTenant("Annuaire");
+  B = await makeTenant("AnnuaireVoisin");
+  est = (
+    await createEstablishment(A.ctx, {
+      companyId: (await createCompany(A.ctx, { legalName: "Fiches SAS" })).id,
+      name: "Bistrot Fiches",
+    })
+  ).id;
+  estB = (
+    await createEstablishment(B.ctx, {
+      companyId: (await createCompany(B.ctx, { legalName: "Voisin SAS" })).id,
+      name: "Voisin",
+    })
+  ).id;
+  const d = await PDFDocument.create();
+  d.addPage([200, 200]);
+  realPdf = await d.save();
+});
+afterAll(async () => {
+  await pool.end();
+});
+
+describe("annuaire", () => {
+  it("ajoute, corrige, retire ; téléphone mis en forme ; saisies refusées", async () => {
+    const { id } = await saveContact(A.ctx, contact());
+    expect((await contactDirectory(A.ctx, est)).contacts).toMatchObject([
+      { id, phone: "01 99 00 45 10", urgent: true },
+    ]);
+    await saveContact(A.ctx, contact({ phone: "01 99 00 45 11", note: "24h/24" }), id);
+    expect(await directorySummary(A.ctx, est)).toEqual({ contacts: 1, urgent: 1 });
+    expect((await emergencySheet(A.ctx, est)).contacts).toMatchObject([{ phone: "01 99 00 45 11", note: "24h/24" }]);
+    for (const bad of [
+      { phone: "", email: "" },
+      { phone: "abc" },
+      { trade: "licorne" as never },
+      { phone: "", email: "a@exemple.test", urgent: true },
+      { siret: "12345678901234" },
+    ])
+      await expect(saveContact(A.ctx, contact(bad))).rejects.toThrow();
+    await archiveContact(A.ctx, id);
+    expect((await contactDirectory(A.ctx, est)).contacts).toEqual([]);
+    await expect(archiveContact(A.ctx, id)).rejects.toThrow(NotFoundError);
+  });
+  it("lit les fournisseurs et la dératisation dans leur module, propose les sociétés déjà citées une seule fois", async () => {
+    const org = A.ctx.organizationId;
+    await db
+      .insert(schema.suppliers)
+      .values({ organizationId: org, name: "Primeur Exemple", phone: "0199004520", createdBy: A.ctx.userId });
+    await db.insert(schema.pestControlContracts).values({
+      organizationId: org,
+      establishmentId: est,
+      providerName: "Net Nuisibles",
+      contactPhone: "0199004514",
+      visitsPerYear: 6,
+      createdBy: A.ctx.userId,
+    });
+    const doc = (party: string, sensitivity = "normal", category = "assurance") => ({
+      organizationId: org,
+      establishmentId: est,
+      category,
+      title: party,
+      party,
+      sensitivity,
+      createdBy: A.ctx.userId,
+    });
+    await db
+      .insert(schema.businessDocuments)
+      .values([
+        doc("Assurances Exemple"),
+        doc("ASSURANCES EXEMPLE SA"),
+        doc("Banque Secrète", "restreint", "banque"),
+        doc("Net nuisibles"),
+      ] as never);
+    const d = await contactDirectory(A.ctx, est);
+    expect(d.linked.map((l) => [l.name, l.source, l.phone])).toEqual([
+      ["Net Nuisibles", "HACCP", "01 99 00 45 14"],
+      ["Primeur Exemple", "Achats", "01 99 00 45 20"],
+    ]);
+    expect(d.leads.map((l) => l.name).sort()).toHaveLength(2);
+    expect(d.leads.find((l) => /assurances/i.test(l.name))?.trade).toBe("assurance");
+    // Module Achats fermé : ses fournisseurs disparaissent de l'annuaire.
+    await db
+      .update(schema.organizations)
+      .set({ modulePacks: ["haccp"] })
+      .where(eq(schema.organizations.id, org));
+    expect((await contactDirectory(A.ctx, est)).linked.map((l) => l.source)).toEqual(["HACCP"]);
+    await db
+      .update(schema.organizations)
+      .set({ modulePacks: ["haccp", "rh", "achats"] })
+      .where(eq(schema.organizations.id, org));
+  });
+  it("droits et isolation", async () => {
+    const { id } = await saveContact(A.ctx, contact());
+    await expect(saveContact(as("viewer"), contact())).rejects.toThrow(PermissionDeniedError);
+    await expect(contactDirectory(as("staff"), est)).rejects.toThrow(PermissionDeniedError);
+    await expect(contactDirectory(B.ctx, est)).rejects.toThrow(PermissionDeniedError);
+    await expect(saveContact(B.ctx, contact({ establishmentId: estB }), id)).rejects.toThrow(NotFoundError);
+    await expect(archiveContact({ ...A.ctx, establishmentIds: [estB] }, id)).rejects.toThrow(PermissionDeniedError);
+  });
+  it("recherche publique : métier déduit, établissements fermés écartés", async () => {
+    const e = (siret: string, etat: string) => ({
+      siren: siret.slice(0, 9),
+      nom_complet: "FROID EXEMPLE",
+      siege: {
+        siret,
+        etat_administratif: etat,
+        activite_principale: "43.22B",
+        code_postal: "75000",
+        libelle_commune: "PARIS",
+      },
+    });
+    const rows = await findCompanies(A.ctx, "froid exemple", async () => ({
+      ok: true,
+      status: 200,
+      json: async () => ({ results: [e("00000000000001", "A"), e("00000000100001", "F")] }),
+    }));
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ trade: "froid", city: "Paris" });
+  });
+});
+
+describe("fiches de poste", () => {
+  let serveuse: string, chef: string, sheet: string;
+  it("crée d'un clic les fiches des postes de l'équipe, une seule fois", async () => {
+    serveuse = await hire("Lina", "Serveuse", "lina@exemple.test");
+    chef = await hire("Noa", "Chef de rang", null);
+    await hire("Sacha", "Sommelier", null);
+    const before = await listJobSheets(A.ctx, est);
+    expect(before.without.map((w) => w.position).sort()).toEqual(["Chef de rang", "Serveuse", "Sommelier"]);
+    expect((await createMissingSheets(A.ctx, est)).sort()).toEqual(["Chef de rang", "Serveur"]);
+    expect(await createMissingSheets(A.ctx, est)).toEqual([]);
+    const after = await listJobSheets(A.ctx, est);
+    expect(after.without.map((w) => w.position)).toEqual(["Sommelier"]);
+    const s = after.sheets.find((x) => x.title === "Serveur")!;
+    sheet = s.id;
+    expect(s.holders).toMatchObject([{ id: serveuse, state: "a_envoyer", hasEmail: true }]);
+  });
+  it("un poste ne va qu'à une fiche, une fiche vide est refusée", async () => {
+    const f = { establishmentId: est, title: "Runner", team: "Salle", mission: "Porter les plats." };
+    await expect(saveJobSheet(A.ctx, { ...f, positions: ["serveur"] })).rejects.toThrow(/déjà rattaché/);
+    await expect(saveJobSheet(A.ctx, { ...f, title: "SERVEUSE" })).rejects.toThrow(/existe déjà/);
+    await expect(saveJobSheet(A.ctx, { ...f, mission: "" })).rejects.toThrow(JobSheetError);
+  });
+  it("signature : envoi, version suivante à renvoyer, salarié d'un autre poste refusé", async () => {
+    await expect(sendJobSheet(A.ctx, sheet, serveuse)).rejects.toThrow(SignatureError);
+    await saveMailSettings(
+      A.ctx,
+      { address: "resto@gmail.com", senderName: "Bistrot Fiches", appPassword: "abcdabcdabcdabcd" },
+      "https://altair.exemple.test",
+    );
+    await sendJobSheet(A.ctx, sheet, serveuse);
+    const S = schema.signatureRequests;
+    const [r] = await db.select().from(S).where(eq(S.jobSheetId, sheet));
+    expect(r).toMatchObject({ kind: "fiche_poste", jobSheetVersion: 1, status: "en_attente", employeeId: serveuse });
+    expect((await getJobSheet(A.ctx, sheet)).holders).toMatchObject([{ state: "a_signer" }]);
+    await expect(sendJobSheet(A.ctx, sheet, chef)).rejects.toThrow(/n'a pas ce poste/);
+    await db.update(S).set({ status: "signe", signedAt: new Date() }).where(eq(S.id, r!.id));
+    expect((await getJobSheet(A.ctx, sheet)).holders).toMatchObject([{ state: "signee", signedVersion: 1 }]);
+    // Changer l'équipe ne change pas le texte ; changer une ligne ouvre la version 2.
+    const s = await getJobSheet(A.ctx, sheet);
+    const input = {
+      establishmentId: est,
+      title: s.title,
+      team: "Bar",
+      positions: s.positions,
+      mission: s.mission,
+      sections: s.sections,
+    };
+    expect((await saveJobSheet(A.ctx, input as never, sheet)).version).toBe(1);
+    expect((await saveJobSheet(A.ctx, { ...input, mission: "Nouvelle mission." } as never, sheet)).version).toBe(2);
+    expect((await getJobSheet(A.ctx, sheet)).holders).toMatchObject([{ state: "ancienne", signedVersion: 1 }]);
+    expect(await sendJobSheetToAll(A.ctx, sheet)).toEqual({ sent: 1, noMail: [] });
+  });
+  it("à l'embauche, la fiche part avec le contrat, une seule fois", async () => {
+    const id = await hire("Alex", "Serveur", "alex@exemple.test", "2031-01-01");
+    expect(await sendSheetWithContract(A.ctx, id)).toBe("Serveur");
+    expect(await sendSheetWithContract(A.ctx, id)).toBeNull();
+    expect(await sendSheetWithContract(A.ctx, chef).catch((e) => e)).toBeInstanceOf(SignatureError);
+  });
+  it("PDF importé rendu tel quel ; fichier illisible refusé ; retrait", async () => {
+    const f = { establishmentId: est, title: "Sommelier", team: "Salle", positions: ["Sommelier"] };
+    await expect(
+      importJobSheet(A.ctx, f, { fileName: "x.pdf", bytes: new TextEncoder().encode("bonjour") }),
+    ).rejects.toThrow(/PDF lisible/);
+    const { id } = await importJobSheet(A.ctx, f, { fileName: "fiche/sommelier.pdf", bytes: realPdf });
+    expect(Buffer.from((await jobSheetPdf(A.ctx, id)).bytes).equals(Buffer.from(realPdf))).toBe(true);
+    expect((await listJobSheets(A.ctx, est)).without).toEqual([]);
+    await archiveJobSheet(A.ctx, id);
+    await expect(getJobSheet(A.ctx, id)).rejects.toThrow(NotFoundError);
+  });
+  it("droits et isolation : pas de salariés sans team.view, pas d'écriture en lecture seule", async () => {
+    expect((await PDFDocument.load((await jobSheetPdf(A.ctx, sheet)).bytes)).getPageCount()).toBe(1);
+    await expect(getJobSheet(B.ctx, sheet)).rejects.toThrow(NotFoundError);
+    await expect(sendJobSheet(as("viewer"), sheet, serveuse)).rejects.toThrow(PermissionDeniedError);
+    await expect(archiveJobSheet(as("viewer"), sheet)).rejects.toThrow(PermissionDeniedError);
+    const noTeam: AccessContext = {
+      ...A.ctx,
+      role: "viewer",
+      permissions: new Set(["compliance.view"]),
+    };
+    expect((await listJobSheets(noTeam, est)).sheets.every((x) => x.holders === null)).toBe(true);
+    const audits = await db
+      .select()
+      .from(schema.auditLog)
+      .where(
+        and(eq(schema.auditLog.organizationId, A.ctx.organizationId), eq(schema.auditLog.entityType, "job_sheet")),
+      );
+    expect(audits.length).toBeGreaterThan(4);
+  });
+});
