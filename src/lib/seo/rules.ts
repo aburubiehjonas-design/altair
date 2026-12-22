@@ -265,9 +265,8 @@ export function auditChecks(a: AuditContext): AuditCheck[] {
       label: "Horaires connus",
       ok: i.hours.length > 0 || !!g?.hasHours,
       weight: 2,
-      advice:
-        "Les horaires sont repris des services de réservation ou de votre fiche Google : créez-les dans Réservations › Horaires.",
-      href: "/reservations/horaires",
+      advice: "Les horaires sont repris de votre fiche Google : renseignez-les dans Ma fiche Google.",
+      href: "/reputation/fiche",
     },
     { code: "menu", label: "Carte en ligne", ok: !!i.menuUrl, weight: 1, advice: "Ajoutez le lien vers votre carte." },
     {
@@ -276,7 +275,7 @@ export function auditChecks(a: AuditContext): AuditCheck[] {
       ok: !!i.bookingUrl,
       weight: 2,
       advice: "Activez la réservation en ligne : le lien est ajouté au balisage.",
-      href: "/reservations/horaires",
+      href: "/reservations-google",
     },
     {
       code: "social",

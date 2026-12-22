@@ -137,9 +137,7 @@ export default async function CustomerPage({
           </span>
         }
         actions={
-          (!c.anonymizedAt &&
-            ((resOpen && hasPermission(s.ctx, "reservations.manage")) || hasPermission(s.ctx, "quotes.manage"))) ||
-          canPrivacyExport ? (
+          (!c.anonymizedAt && resOpen && hasPermission(s.ctx, "reservations.manage")) || canPrivacyExport ? (
             <div className="flex flex-wrap items-start gap-2">
               {!c.anonymizedAt && resOpen && hasPermission(s.ctx, "reservations.manage") && (
                 <Link
@@ -147,14 +145,6 @@ export default async function CustomerPage({
                   className={`${btn} bg-accent text-white shadow-accent hover:bg-accent-strong`}
                 >
                   Nouvelle réservation
-                </Link>
-              )}
-              {!c.anonymizedAt && hasPermission(s.ctx, "quotes.manage") && (
-                <Link
-                  href={`/devis/nouveau?client=${c.id}`}
-                  className={`${btn} border border-border bg-surface shadow-xs hover:border-border-strong hover:bg-surface-2`}
-                >
-                  Nouveau devis
                 </Link>
               )}
               {canPrivacyExport && (
@@ -482,7 +472,7 @@ export default async function CustomerPage({
               <ul className="space-y-3">
                 {dups.map((d) => (
                   <li key={d.id} className="rounded-xl border border-border bg-surface-2/60 p-4">
-                    <Link href={`/clients/${d.id}`} className="block text-sm font-medium hover:text-accent">
+                    <Link href={`/clients/${d.id}`} className="block py-1 text-sm font-medium hover:text-accent">
                       {[d.firstName, d.lastName].filter(Boolean).join(" ")}
                     </Link>
                     <p className="text-xs text-muted">

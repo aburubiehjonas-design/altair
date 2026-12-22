@@ -149,7 +149,7 @@ export default async function PayrollSettingsPage({
             Sans lui, les montants « chargés » restent en « Donnée manquante » (le brut, lui, s&apos;affiche). Demandez
             le taux à votre expert-comptable ou cabinet de paie, puis renseignez-le une fois{" "}
             {canEdit ? (
-              <a href="#ms-coef" className="text-accent hover:underline">
+              <a href="#ms-coef" className="text-accent underline underline-offset-2">
                 dans « Nouvelle version », en bas de page
               </a>
             ) : (
