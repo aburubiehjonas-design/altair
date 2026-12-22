@@ -1,5 +1,5 @@
 "use server";
-import { currentSession } from "@/lib/auth/session";
+import { routeSession } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { viewOf } from "@/lib/modules/packs";
 import { isCentralPurchasing } from "@/lib/purchasing/central";
@@ -15,7 +15,7 @@ import { menuCategories } from "../menu-categories";
  * établissements de la personne). Rien pour une tablette, un compte « Mon planning seulement » ou une session expirée.
  */
 export async function quickSearchAction(raw: string): Promise<SearchGroup[]> {
-  const s = await currentSession();
+  const s = await routeSession();
   if (!s?.ctx || !s.org || s.tablet || isPlanningOnly(s.ctx) || !hasPermission(s.ctx, "dashboard.view")) return [];
   const ctx = s.ctx;
   const { q, groups } = await globalSearch(ctx, typeof raw === "string" ? raw : "", todayParis());

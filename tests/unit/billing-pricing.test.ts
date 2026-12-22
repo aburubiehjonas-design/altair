@@ -16,10 +16,12 @@ import {
   billingState,
   dueFreeReminder,
   nextAnniversary,
-  openWhenCut,
+  freeKey,
   type BillingFacts,
 } from "@/lib/billing/state";
 import { encodeForm, paymentReady, verifyWebhook } from "@/lib/billing/stripe-client";
+
+import { canonicalEmail, trialKeys } from "@/lib/services/billing/trials";
 
 const d = (s: string) => new Date(`${s}T10:00:00Z`);
 
@@ -66,6 +68,8 @@ describe("offre payante : dates et accès", () => {
     freeUntil: d("2027-02-01"),
     status: null,
     pastDueSince: null,
+    disputes: {},
+    reminders: { [freeKey(d("2027-02-01"), 7)]: "x" },
     ...x,
   });
   it("gratuit jusqu'à la date, puis coupé sans abonnement", () => {
@@ -91,16 +95,15 @@ describe("offre payante : dates et accès", () => {
     // Résilié pendant la période gratuite : elle reste due jusqu'au bout.
     expect(billingState(f({ status: "canceled" }), d("2027-01-15"), true)?.kind).toBe("gratuit");
   });
-  it("compte coupé : abonnement et récupération des données seulement", () => {
-    for (const p of [
-      "/administration/abonnement",
-      "/administration/donnees/export",
-      "/administration/fermer",
-      "/profil",
-    ])
-      expect(openWhenCut(p), p).toBe(true);
-    for (const p of ["/", "", "/haccp", "/administration", "/administration/membres", "/administration/abonnements"])
-      expect(openWhenCut(p), p).toBe(false);
+  it("jamais coupé sans avoir été prévenu ; la dette et le litige passent avant la période gratuite", () => {
+    expect(billingState(f({ reminders: {} }), d("2027-03-01"), true)).toMatchObject({ kind: "gratuit", daysLeft: 0 });
+    const owed = f({ status: "canceled", pastDueSince: d("2027-01-01") });
+    expect(billingState(owed, d("2027-01-10"), true)).toEqual({ kind: "coupe", reason: "impaye" });
+    const disputes = { dp_1: { since: d("2027-01-01").toISOString() } };
+    expect(billingState(f({ disputes }), d("2027-01-10"), true)).toMatchObject({ kind: "impaye", dispute: true });
+    expect(billingState(f({ disputes }), d("2027-01-16"), true)).toEqual({ kind: "coupe", reason: "litige" });
+    const settled = { dp_1: { ...disputes.dp_1, settled: true } };
+    expect(billingState(f({ disputes: settled }), d("2027-01-16"), true)?.kind).toBe("gratuit");
   });
   it("rappels à 30, 7 et 1 jours puis à la fin, chacun une fois", () => {
     const end = d("2027-02-01");
@@ -111,6 +114,18 @@ describe("offre payante : dates et accès", () => {
     // Serveur arrêté : un seul rappel, le plus proche.
     expect(dueFreeReminder(end, d("2027-01-31"), {})).toBe("fin-1:2027-02-01");
     expect(dueFreeReminder(end, d("2027-02-01"), {})).toBe("fin-0:2027-02-01");
+  });
+});
+
+describe("offre payante : une période gratuite par entreprise", () => {
+  it("même boîte Gmail, points et « + » compris ; restaurant sans accent ni majuscule", () => {
+    expect(canonicalEmail("Jean.Dupont+test@googlemail.com")).toBe("jeandupont@gmail.com");
+    expect(canonicalEmail("j.d+x@exemple.fr")).toBe("j.d@exemple.fr");
+    const k = (name: string, postalCode: string | null) =>
+      trialKeys({ sirens: [], emails: [], places: [{ name, postalCode }] });
+    expect(k("Café de l'Été", "75001")).toEqual(k("CAFE DE L ETE", "75001"));
+    expect(k("Café", "75001")).not.toEqual(k("Café", "69001"));
+    expect(k("Café", null)).toEqual([]);
   });
 });
 

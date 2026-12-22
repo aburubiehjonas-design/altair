@@ -1,6 +1,6 @@
 "use server";
 import { revalidatePath } from "next/cache";
-import { currentSession } from "@/lib/auth/session";
+import { routeSession } from "@/lib/auth/session";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { LoyaltyError } from "@/lib/services/marketing/loyalty";
 import { redeemCard, stampCard } from "@/lib/services/marketing/loyalty-cards";
@@ -8,7 +8,7 @@ import { todayParis } from "@/lib/web/scope";
 import type { FormState } from "@/components/ui/action-form";
 
 async function run(f: FormData, fn: typeof stampCard | typeof redeemCard, ok: string): Promise<FormState> {
-  const s = await currentSession();
+  const s = await routeSession();
   if (!s?.ctx) return { status: "error", message: "Connectez-vous à ALTAIR pour tamponner." };
   const code = String(f.get("code") ?? "");
   try {

@@ -5,7 +5,7 @@ Fichier généré par `pnpm db:dictionnaire` (scripts/dictionnaire-donnees.ts) d
 `src/lib/db/schema/`. Colonnes « personnel » et « secret » : même classement qu'Admin ALTAIR › Base de données
 (jamais affichées en clair).
 
-305 tables, 4050 colonnes, 1081 clés étrangères, 1373 index, 568 contrôles, 135 déclencheurs.
+306 tables, 4062 colonnes, 1081 clés étrangères, 1374 index, 568 contrôles, 135 déclencheurs.
 
 | Domaine | Tables | Schéma des relations |
 |---|---|---|
@@ -17,6 +17,7 @@ Fichier généré par `pnpm db:dictionnaire` (scripts/dictionnaire-donnees.ts) d
 | [Finance et ventes](#finance) | 34 | [erd/finance.mmd](erd/finance.mmd) |
 | [Clients et marketing](#clients) | 49 | [erd/clients.mmd](erd/clients.mmd) |
 | [Outils et automatisations](#outils) | 23 | [erd/outils.mmd](erd/outils.mmd) |
+| [Autres](#autres) | 1 | [erd/autres.mmd](erd/autres.mmd) |
 
 <a id="securite"></a>
 
@@ -515,7 +516,7 @@ Organisations, sociétés, établissements, membres, réglages.
 
 | Table | Rôle | Colonnes | Isolation |
 |---|---|---|---|
-| [billing_accounts](#t-billing_accounts) | Offre et abonnement d'un compte (offre payante, 21/12/2026) : une ligne par organisation. | 16 | RLS par organisation |
+| [billing_accounts](#t-billing_accounts) | Offre et abonnement d'un compte (offre payante, 21/12/2026) : une ligne par organisation. | 23 | RLS par organisation |
 | [client_measures](#t-client_measures) | Mesures des vrais utilisateurs (audit performance PERF-15, v0.643) : Core Web Vitals (LCP, INP, CLS, FCP, TTFB) et erreurs du navigateur ou des applis, envoyées par les écrans eux-mêmes (aucun service extérieur). | 8 | commune |
 | [companies](#t-companies) | — | 11 | RLS par organisation |
 | [company_holdings](#t-company_holdings) | Participations entre sociétés (ex. | 7 | RLS par organisation |
@@ -533,7 +534,7 @@ Organisations, sociétés, établissements, membres, réglages.
 | [notification_preferences](#t-notification_preferences) | Préférences par personne, par sujet et par canal (seuls les choix différents du réglage par défaut sont utiles). | 6 | RLS par organisation |
 | [notification_templates](#t-notification_templates) | Modèles personnalisés par l'organisation (un par sujet et par canal) ; sans ligne : modèle par défaut. | 7 | RLS par organisation |
 | [notifications](#t-notifications) | Notifications dans l'application (cloche de l'en-tête) ; lues quand la personne ouvre la page des notifications. | 9 | RLS par organisation |
-| [organizations](#t-organizations) | — | 18 | RLS par organisation |
+| [organizations](#t-organizations) | — | 19 | RLS par organisation |
 | [platform_settings](#t-platform_settings) | Réglages de la plateforme (une seule ligne, id = 1), communs à toutes les organisations. | 8 | commune |
 
 <a id="t-billing_accounts"></a>
@@ -555,8 +556,15 @@ Offre et abonnement d'un compte (offre payante, 21/12/2026) : une ligne par orga
 | `establishments` | integer | oui |  |  |
 | `commitment_started_at` | timestamptz | oui |  |  |
 | `current_period_end` | timestamptz | oui |  |  |
+| `paid_packs` | jsonb | oui |  |  |
+| `paid_establishments` | integer | oui |  |  |
+| `unit_cents` | integer | oui |  |  |
 | `cancel_at` | timestamptz | oui |  |  |
 | `past_due_since` | timestamptz | oui |  |  |
+| `disputes` | jsonb | non | `'{}'::jsonb` |  |
+| `collection_paused` | boolean | non | `false` |  |
+| `checked_at` | timestamptz | oui |  |  |
+| `alert` | text | oui |  |  |
 | `reminders` | jsonb | non | `'{}'::jsonb` |  |
 | `created_at` | timestamptz | non | `now()` |  |
 | `updated_at` | timestamptz | non | `now()` |  |
@@ -998,6 +1006,7 @@ Rôle non décrit dans le schéma.
 | `modules_chosen_at` | timestamptz | oui | `now()` |  |
 | `closure_requested_at` | timestamptz | oui |  |  |
 | `closure_requested_by` | uuid | oui |  |  |
+| `service_stopped_at` | timestamptz | oui |  |  |
 
 Index : `organizations_pkey` (clé primaire) `btree (id)` ; `organizations_slug_unique` (unique) `btree (slug)`.
 
@@ -8987,3 +8996,26 @@ Clés étrangères : `account_id` → mail_accounts(id), suppression en cascade 
 Index : `mail_messages_ext_uq` (unique) `btree (account_id, external_id)` ; `mail_messages_org_idx` `btree (organization_id, received_at)` ; `mail_messages_pkey` (clé primaire) `btree (id)`.
 
 Contrôles : `mail_messages_category_ck` `CHECK ((category = ANY (ARRAY['facture'::text, 'devis'::text, 'attestation'::text, 'reservation'::text, 'commande'::text, 'autre'::text])))`.
+
+<a id="autres"></a>
+
+## Autres
+
+| Table | Rôle | Colonnes | Isolation |
+|---|---|---|---|
+| [billing_trials](#t-billing_trials) | Périodes gratuites déjà données, par empreinte (SIREN, adresse e-mail, nom et code postal du restaurant) : une seule période gratuite par entreprise, même après la suppression du compte. | 4 | commune |
+
+<a id="t-billing_trials"></a>
+
+### billing_trials
+
+Périodes gratuites déjà données, par empreinte (SIREN, adresse e-mail, nom et code postal du restaurant) : une seule période gratuite par entreprise, même après la suppression du compte.
+
+| Colonne | Type | Vide permis | Défaut | Classe |
+|---|---|---|---|---|
+| `key_hash` | text | non |  | secret |
+| `account_ref` | uuid | non |  |  |
+| `free_until` | timestamptz | non |  |  |
+| `created_at` | timestamptz | non | `now()` |  |
+
+Index : `billing_trials_pkey` (clé primaire) `btree (key_hash)`.

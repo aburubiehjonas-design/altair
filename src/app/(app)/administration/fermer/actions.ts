@@ -20,7 +20,7 @@ const fail = (e: unknown): FormState => {
 };
 
 export async function requestClosureAction(_p: FormState, f: FormData): Promise<FormState> {
-  const s = await requirePage();
+  const s = await requirePage(undefined, { arret: true });
   try {
     const r = await requestAccountClosure(s.ctx, { confirmName: String(f.get("confirmName") ?? "") });
     revalidatePath("/", "layout");
@@ -34,7 +34,7 @@ export async function requestClosureAction(_p: FormState, f: FormData): Promise<
 }
 
 export async function cancelClosureAction(_p: FormState, _f: FormData): Promise<FormState> {
-  const s = await requirePage();
+  const s = await requirePage(undefined, { arret: true });
   try {
     await cancelAccountClosure(s.ctx);
     revalidatePath("/", "layout");

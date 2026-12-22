@@ -9,6 +9,8 @@ import { assistanceHistory, getPlatformClient } from "@/lib/services/platform/pl
 import { formatPhone } from "@/lib/contact";
 import { formatSiret } from "@/lib/platform/assistance";
 import { listOrganizationSuppliers } from "@/lib/services/platform/platform-catalog";
+import { clientBilling } from "@/lib/services/billing/billing-admin";
+import { BillingCard } from "./billing-card";
 import { SuppliersCard } from "./suppliers-card";
 import { CustomerRefsCard } from "./customer-refs-card";
 import { BASE_ACHATS_ACTIVE } from "@/lib/purchasing/central";
@@ -53,6 +55,7 @@ export default async function PlatformClientPage({ params }: { params: Promise<{
   const protectedOrg = c.isTest || c.members.some((m) => m.platformAdmin);
   // Historique des assistances (AD-12) : relu dans le journal du client.
   const visits = await assistanceHistory(s.user.id, id);
+  const billing = await clientBilling(s.user.id, id);
   // Qui appeler (AD-11) : le propriétaire (premier inscrit) et les coordonnées de chaque établissement.
   const owner = c.members.find((m) => m.role === "owner" && !m.platformAdmin) ?? null;
   const groups = [...new Map(c.establishments.flatMap((e) => e.groups).map((g) => [g.id, g])).values()];
@@ -382,6 +385,7 @@ export default async function PlatformClientPage({ params }: { params: Promise<{
         </div>
         <aside className="grid gap-6">
           <div className="hidden lg:block">{contact}</div>
+          {billing && <BillingCard billing={billing} organizationId={c.id} />}
           <Card data-gestes-sensibles>
             <CardTitle
               hint={protectedOrg ? "Compte protégé : ni suspension ni suppression." : "Code de l'application demandé"}

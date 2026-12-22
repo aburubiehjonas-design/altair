@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import Link from "next/link";
 import { AltairMark } from "@/components/brand/logo";
 import { ActionForm } from "@/components/ui/action-form";
-import { currentTablet } from "@/lib/auth/session";
+import { currentTablet, tabletStopped } from "@/lib/auth/session";
 import { getQrEnabled } from "@/lib/services/team/clock";
 import { kioskBoard } from "@/lib/services/team/emargement";
 import { TABLET_HOME, TABLET_MODE_LABEL } from "@/lib/services/account/tablets";
@@ -100,6 +100,7 @@ export default async function TabletPage({
     );
   }
 
+  if (await tabletStopped(t)) redirect("/acces-arrete");
   // Tablette ou téléphone HACCP ou Achats : ouvert directement sur son module, sans code ni salarié (v0.196, v0.202).
   if (t.device.mode !== "pointeuse") redirect(TABLET_HOME[t.device.mode]);
 

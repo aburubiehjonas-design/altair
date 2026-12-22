@@ -28,12 +28,13 @@ export async function setModulePacks(
   if (!next.length || packs.some((p) => !isPackCode(p)))
     throw new ModulePacksError("Choisissez au moins un module : HACCP, RH & Planning, Achats, Marketing ou Finance.");
   return dbx.transaction(async (tx) => {
-    // Abonnement en cours : changer de modules change le prix, donc seulement depuis la page Abonnement.
+    // Abonnement payé : changer de modules change le prix, donc seulement depuis la page Abonnement. Pendant la période
+    // gratuite, tous les modules restent offerts.
     const [billing] = await tx
       .select({ status: schema.billingAccounts.status })
       .from(schema.billingAccounts)
       .where(eq(schema.billingAccounts.organizationId, ctx.organizationId));
-    if (isLive(billing?.status))
+    if (isLive(billing?.status) && billing?.status !== "trialing")
       throw new ModulePacksError("Vos modules se changent dans Réglages › Abonnement, avec le nouveau prix affiché.");
     const [before] = await tx
       .select({ p: schema.organizations.modulePacks })

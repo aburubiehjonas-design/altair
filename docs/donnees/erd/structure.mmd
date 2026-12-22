@@ -11,8 +11,15 @@ erDiagram
     integer establishments
     timestamptz commitment_started_at
     timestamptz current_period_end
+    jsonb paid_packs
+    integer paid_establishments
+    integer unit_cents
     timestamptz cancel_at
     timestamptz past_due_since
+    jsonb disputes
+    boolean collection_paused
+    timestamptz checked_at
+    text alert
     jsonb reminders
     timestamptz created_at
     timestamptz updated_at
@@ -234,6 +241,7 @@ erDiagram
     timestamptz modules_chosen_at
     timestamptz closure_requested_at
     uuid closure_requested_by
+    timestamptz service_stopped_at
   }
   platform_settings {
     integer id PK

@@ -8,11 +8,12 @@ import {
   OFFER_LABEL,
   OFFER_MONTHS,
   groupEligible,
+  packsIncluded,
   priceLabel,
   quote,
   type BillingOffer,
 } from "@/lib/billing/pricing";
-import { isLive } from "@/lib/billing/state";
+import { isLive, type BillingState } from "@/lib/billing/state";
 import { paymentReady } from "@/lib/billing/stripe-client";
 import { billingAccount } from "@/lib/services/billing/offer";
 import { cancellationDate, establishmentCount, finishCheckout } from "@/lib/services/billing/subscription";
@@ -20,7 +21,7 @@ import { logged } from "@/lib/fallback";
 import { pluriel } from "@/lib/format/pluriel";
 import { ActionForm } from "@/components/ui/action-form";
 import { Alert, Badge, Card, CardTitle, PageHeader, buttonClass } from "@/components/ui/primitives";
-import { cancelAction, changeAction, checkoutAction, portalAction, resumeAction } from "./actions";
+import { cancelAction, changeAction, checkoutAction, payInvoiceAction, portalAction, resumeAction } from "./actions";
 import { PlanForm } from "./plan-form";
 
 export const metadata: Metadata = { title: "Abonnement" };
@@ -33,13 +34,36 @@ const OFFER_TEXT: Record<BillingOffer, string> = {
   essai: `${OFFER_MONTHS.essai} mois offerts, tous modules compris, sans carte bancaire.`,
 };
 
+const CUT: Record<Extract<BillingState, { kind: "coupe" }>["reason"], { title: string; how: string }> = {
+  "fin-gratuite": {
+    title: "Votre période gratuite est terminée : l'accès est arrêté.",
+    how: "Abonnez-vous pour rouvrir l'accès tout de suite",
+  },
+  "deja-utilisee": {
+    title: "Votre société a déjà eu sa période gratuite avec un autre compte.",
+    how: "Abonnez-vous pour ouvrir l'accès tout de suite, écrivez-nous si c'est une erreur",
+  },
+  resilie: {
+    title: "Votre abonnement est terminé : l'accès est arrêté.",
+    how: "Abonnez-vous pour rouvrir l'accès tout de suite",
+  },
+  impaye: {
+    title: "Accès arrêté : une facture reste à régler.",
+    how: "Réglez la facture pour rouvrir l'accès",
+  },
+  litige: {
+    title: "Accès arrêté : un paiement a été contesté auprès de votre banque.",
+    how: "Écrivez à l'assistance pour le régler et rouvrir l'accès",
+  },
+};
+
 /** Réglages › Abonnement : période gratuite, choix des modules et du paiement, factures, résiliation. */
 export default async function SubscriptionPage({
   searchParams,
 }: {
   searchParams: Promise<{ paiement?: string; session?: string }>;
 }) {
-  const s = await requirePage("structure.view");
+  const s = await requirePage("structure.view", { arret: true });
   const sp = await searchParams;
   const owner = hasPermission(s.ctx, "structure.manage") && s.ctx.role === "owner" && s.ctx.establishmentIds === null;
   if (!owner)
@@ -70,7 +94,13 @@ export default async function SubscriptionPage({
   const engaged = !!account.commitmentStartedAt;
   const packs = live ? (account.packs ?? []).filter(isPackCode) : normalizePacks(s.org.modulePacks);
   const billed = account.establishments ?? establishments;
-  const q = live && packs.length && billed ? quote(packs, billed, engaged) : null;
+  const q = live && packs.length && billed ? quote(packs, billed, engaged, account.unitCents) : null;
+  const owes = state.kind === "impaye" ? !state.dispute : state.kind === "coupe" && state.reason === "impaye";
+  const disputed = state.kind === "impaye" ? state.dispute : state.kind === "coupe" && state.reason === "litige";
+  // Modules retirés de la formule mais déjà payés pour le mois en cours.
+  const leaving = live
+    ? (account.paidPacks ?? []).filter(isPackCode).filter((p) => !packsIncluded(packs).includes(p))
+    : [];
   const cancelOn = live && !account.cancelAt ? cancellationDate(account) : null;
   return (
     <div className="w-full max-w-2xl space-y-6" data-abonnement={state.kind}>
@@ -91,18 +121,8 @@ export default async function SubscriptionPage({
         </Alert>
       )}
       {state.kind === "coupe" && (
-        <Alert
-          tone="danger"
-          title={
-            state.reason === "impaye"
-              ? "Accès arrêté : une facture reste à régler."
-              : state.reason === "resilie"
-                ? "Votre abonnement est terminé : l'accès est arrêté."
-                : "Votre période gratuite est terminée : l'accès est arrêté."
-          }
-        >
-          Rien n&apos;est effacé. {state.reason === "impaye" ? "Réglez la facture" : "Abonnez-vous"} pour rouvrir
-          l&apos;accès tout de suite, ou{" "}
+        <Alert tone="danger" title={CUT[state.reason].title}>
+          Rien n&apos;est effacé. {CUT[state.reason].how}, ou{" "}
           <Link href="/administration/journal" className="underline">
             téléchargez vos données
           </Link>
@@ -110,9 +130,26 @@ export default async function SubscriptionPage({
         </Alert>
       )}
       {state.kind === "impaye" && (
-        <Alert tone="warning" title="Le dernier paiement a été refusé.">
-          Mettez à jour votre carte ou votre IBAN avant le {day(state.until)} pour garder l&apos;accès.
+        <Alert
+          tone="warning"
+          title={
+            state.dispute ? "Un paiement a été contesté auprès de votre banque." : "Le dernier paiement a été refusé."
+          }
+        >
+          {state.dispute ? "Écrivez à l'assistance" : "Réglez la facture"} avant le {day(state.until)} pour garder
+          l&apos;accès.
         </Alert>
+      )}
+      {ready && owes && (
+        <Card data-facture-due>
+          <CardTitle hint="Par carte bancaire, sur la page sécurisée de Stripe. L'accès rouvre dès le paiement reçu.">
+            Facture à régler
+          </CardTitle>
+          <ActionForm action={payInvoiceAction} submit="Régler la facture" pending="Ouverture…" />
+          <p className="mt-2 text-meta text-muted">
+            Pensez aussi à changer votre carte ou votre IBAN ci-dessous, pour les prochains mois.
+          </p>
+        </Card>
       )}
 
       {state.kind === "gratuit" && (
@@ -181,11 +218,17 @@ export default async function SubscriptionPage({
                 <dd>{day(account.commitmentStartedAt)}</dd>
               </div>
             )}
+            {leaving.length > 0 && account.currentPeriodEnd && (
+              <div data-modules-sortants>
+                <dt className="text-xs text-muted">Encore ouvert jusqu&apos;au {day(account.currentPeriodEnd)}</dt>
+                <dd>{leaving.map((p) => PACK_LABEL[p]).join(", ")}</dd>
+              </div>
+            )}
           </dl>
         </Card>
       )}
 
-      {!account.cancelAt && account.status !== "unpaid" && account.status !== "past_due" && (
+      {!account.cancelAt && !owes && !disputed && (
         <section aria-labelledby="formule">
           <h2 id="formule" className="mb-2 text-lead font-semibold">
             {live ? "Changer de formule" : "Choisir ma formule"}
@@ -194,6 +237,7 @@ export default async function SubscriptionPage({
             <Alert tone="info" title="Créez d'abord votre établissement dans Mes restaurants." />
           ) : (
             <PlanForm
+              key={`${packs.join()}-${engaged}`}
               action={live ? changeAction : checkoutAction}
               submit={live ? "Enregistrer la formule" : "Choisir le paiement"}
               initialPacks={packs}
@@ -201,14 +245,23 @@ export default async function SubscriptionPage({
               groupOpen={engaged || groupEligible(establishments)}
               engaged={engaged}
               disabled={!ready}
-              {...(live ? { confirm: "Appliquer cette formule dès maintenant ?" } : {})}
+              {...(live
+                ? {
+                    confirm:
+                      account.status === "trialing"
+                        ? "Enregistrer cette formule ?"
+                        : "Enregistrer cette formule ? Ce qui s'ajoute est payé tout de suite, au jour près.",
+                  }
+                : {})}
             />
           )}
           <p className="mt-2 text-meta text-muted">
             {!ready
               ? "Le paiement en ligne n'est pas encore ouvert. Rien ne vous est demandé et votre accès continue."
               : live
-                ? "Le mois en cours est ajusté au jour près sur la prochaine facture."
+                ? account.status === "trialing"
+                  ? "Rien n'est facturé avant la fin de votre période gratuite."
+                  : "Un module ajouté se paie tout de suite, au jour près jusqu'à la fin du mois. Un module retiré reste ouvert jusqu'à la fin du mois payé."
                 : state.kind === "gratuit"
                   ? `Carte bancaire ou prélèvement, sur la page sécurisée de Stripe. Premier paiement le ${day(state.until)}.`
                   : "Carte bancaire ou prélèvement, sur la page sécurisée de Stripe."}

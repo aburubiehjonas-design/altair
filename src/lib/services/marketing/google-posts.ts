@@ -20,6 +20,7 @@ import { focusKeyword } from "@/lib/seo/keyword-plan";
 import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, lt, lte, ne, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
+import { servedOrg } from "@/lib/db/served";
 import { assertPermission, canAccessEstablishment, hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import { encryptionAvailable, open } from "@/lib/auth/secret-box";
 import { toDecimal } from "@/lib/finance";
@@ -1582,7 +1583,7 @@ export async function generateGooglePostDrafts(now = new Date(), dbx: DB = defau
     .select({ s: S })
     .from(S)
     .innerJoin(O, eq(O.id, S.organizationId))
-    .where(and(eq(S.enabled, true), eq(O.isDemo, false), isNull(O.suspendedAt), isNotNull(S.updatedBy)));
+    .where(and(eq(S.enabled, true), eq(O.isDemo, false), servedOrg(), isNotNull(S.updatedBy)));
   const today = parisDay(now);
   let created = 0;
   for (const { s: st } of list) {
@@ -1893,7 +1894,7 @@ export async function publishDueGooglePosts(
     .where(
       and(
         eq(O.isDemo, false),
-        isNull(O.suspendedAt),
+        servedOrg(),
         sql`((${P.status} IN ('planifie', 'echec') AND ${P.nextAttemptAt} <= ${now} AND ${P.attempts} < ${MAX_ATTEMPTS})
       OR (${P.status} = 'publishing' AND ${P.updatedAt} < ${stale}))`,
       ),

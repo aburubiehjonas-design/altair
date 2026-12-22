@@ -5,6 +5,7 @@ import {
   ALL_MODULES_PRICE_CENTS,
   GROUP_DISCOUNT_PERCENT,
   MODULE_PRICE_CENTS,
+  billedEstablishments,
   priceCents,
   priceLabel,
   quote,
@@ -39,7 +40,9 @@ export function PlanForm({
 }) {
   const [packs, setPacks] = useState<PackCode[]>(initialPacks);
   const [commitment, setCommitment] = useState(engaged);
-  const q = packs.length ? quote(packs, establishments, commitment) : null;
+  // Le tarif groupe compte toujours au moins deux établissements.
+  const billed = billedEstablishments(establishments, commitment);
+  const q = packs.length ? quote(packs, billed, commitment) : null;
   const toggle = (code: PackCode, on: boolean) => setPacks((p) => (on ? [...p, code] : p.filter((x) => x !== code)));
   return (
     <ActionForm
@@ -79,7 +82,8 @@ export function PlanForm({
             <span className="flex-1">
               <span className="block text-body font-medium">Tarif groupe, engagement d&apos;un an</span>
               <span className="block text-meta text-muted">
-                Payé chaque mois, renouvelé à la date anniversaire du premier paiement.
+                Payé chaque mois, pour au moins deux établissements. Renouvelé à la date anniversaire du premier
+                paiement.
               </span>
             </span>
             <span className="num text-meta font-semibold text-success">−{GROUP_DISCOUNT_PERCENT} %</span>
@@ -97,7 +101,7 @@ export function PlanForm({
               {q.formula === "complet"
                 ? `Tous les modules (${priceCents(ALL_MODULES_PRICE_CENTS)} HT)`
                 : pluriel(packs.length, "module")}{" "}
-              pour {pluriel(establishments, "établissement")}
+              pour {pluriel(billed, "établissement")}
               {commitment ? `, remise de ${priceLabel(q.discount)} comprise` : ", sans engagement"}.
               {q.formula === "complet" && packs.length < PACKS.length && " La formule complète revient moins cher."}
             </p>

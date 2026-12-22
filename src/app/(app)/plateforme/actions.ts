@@ -20,6 +20,7 @@ import {
   suspendOrganization,
 } from "@/lib/services/platform/platform";
 import { setOrganizationSuppliers } from "@/lib/services/platform/platform-catalog";
+import { clearBillingAlert, setFreeUntil, settleDisputes } from "@/lib/services/billing/billing-admin";
 import { openOfferToMembers } from "@/lib/services/billing/billing-run";
 import { pluriel } from "@/lib/format/pluriel";
 import { setCustomerRefs } from "@/lib/services/purchasing/supplier-customer-refs";
@@ -78,6 +79,39 @@ export async function openOfferAction(_p: FormState, f: FormData): Promise<FormS
     status: "success",
     message: `Offre de lancement donnée à ${pluriel(r.members, "membre")}, ${pluriel(r.mails, "e-mail")} en cours d'envoi.`,
   };
+}
+
+async function billingGesture(
+  f: FormData,
+  message: string,
+  run: (adminId: string, organizationId: string, meta: { ip: string | null }) => Promise<void>,
+): Promise<FormState> {
+  const a = await admin();
+  try {
+    await run(a.userId, String(f.get("organizationId") ?? ""), a.meta);
+  } catch (e) {
+    return fail(e);
+  }
+  revalidatePath("/plateforme", "layout");
+  return { status: "success", message };
+}
+
+/** Offre payante : fin de la période gratuite d'un membre, choisie par le fondateur. */
+export async function setFreeUntilAction(_p: FormState, f: FormData): Promise<FormState> {
+  const a = await admin();
+  const refused = await adminCodeError(a.userId, f, a.meta);
+  if (refused) return refused;
+  return billingGesture(f, "Période gratuite modifiée.", (id, org, meta) =>
+    setFreeUntil(id, org, String(f.get("until") ?? ""), meta),
+  );
+}
+
+export async function settleDisputesAction(_p: FormState, f: FormData): Promise<FormState> {
+  return billingGesture(f, "Litige réglé : l'accès est rouvert.", settleDisputes);
+}
+
+export async function clearBillingAlertAction(_p: FormState, f: FormData): Promise<FormState> {
+  return billingGesture(f, "Noté.", clearBillingAlert);
 }
 
 export async function suspendOrganizationAction(_p: FormState, f: FormData): Promise<FormState> {

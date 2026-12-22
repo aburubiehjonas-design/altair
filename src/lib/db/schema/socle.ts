@@ -51,6 +51,8 @@ export const organizations = pgTable(
     isTest: boolean("is_test").notNull().default(false),
     /** Organisation suspendue par la plateforme (/plateforme) : ses membres ne peuvent plus se connecter tant qu'elle n'est pas réactivée. */
     suspendedAt: timestamp("suspended_at", { withTimezone: true }),
+    /** Service arrêté faute d'abonnement (offre payante) : les envois et publications automatiques s'arrêtent aussi. */
+    serviceStoppedAt: timestamp("service_stopped_at", { withTimezone: true }),
     /**
      * Packs de modules choisis à l'inscription (src/lib/modules/packs.ts) : « haccp », « rh », « achats ».
      * Seuls leurs écrans sont proposés ; les comptes d'avant v0.194 ont les trois.
@@ -1080,9 +1082,26 @@ export const billingAccounts = pgTable(
     /** Début de l'engagement d'un an (premier paiement) ; vide : sans engagement. */
     commitmentStartedAt: timestamp("commitment_started_at", { withTimezone: true }),
     currentPeriodEnd: timestamp("current_period_end", { withTimezone: true }),
+    /** Ce qui est déjà payé pour le mois en cours : un module retiré reste ouvert, et n'est pas échangé contre un autre. */
+    paidPacks: jsonb("paid_packs").$type<string[]>(),
+    paidEstablishments: integer("paid_establishments"),
+    /** Prix unitaire hors taxes réellement facturé par Stripe, en centimes. */
+    unitCents: integer("unit_cents"),
     /** Fin programmée de l'abonnement (résiliation demandée). */
     cancelAt: timestamp("cancel_at", { withTimezone: true }),
+    /** Première facture refusée et toujours due ; gardée après la fin de l'abonnement tant que la dette existe. */
     pastDueSince: timestamp("past_due_since", { withTimezone: true }),
+    /** Paiements contestés auprès de la banque : identifiant Stripe → date, et « réglé » posé dans l'Admin. */
+    disputes: jsonb("disputes")
+      .$type<Record<string, { since: string; settled?: boolean }>>()
+      .notNull()
+      .default(sql`'{}'::jsonb`),
+    /** Prélèvements suspendus parce qu'ALTAIR a suspendu le compte. */
+    collectionPaused: boolean("collection_paused").notNull().default(false),
+    /** Dernière vérification complète auprès de Stripe (une fois par jour). */
+    checkedAt: timestamp("checked_at", { withTimezone: true }),
+    /** Anomalie à regarder par le fondateur (Admin ALTAIR) ; vide : rien à signaler. */
+    alert: text("alert"),
     /** Rappels déjà envoyés : clé du rappel → date d'envoi. */
     reminders: jsonb("reminders")
       .$type<Record<string, string>>()
@@ -1093,6 +1112,18 @@ export const billingAccounts = pgTable(
   },
   (t) => [check("billing_accounts_offer_ck", sql`${t.offer} IN ('lancement', 'essai')`)],
 );
+
+/**
+ * Périodes gratuites déjà données, par empreinte (SIREN, adresse e-mail, nom et code postal du restaurant) : une seule
+ * période gratuite par entreprise, même après la suppression du compte. Aucune donnée en clair (HMAC) ; effacées après 3 ans.
+ */
+export const billingTrials = pgTable("billing_trials", {
+  keyHash: text("key_hash").primaryKey(),
+  /** Compte qui a reçu la période gratuite (sans lien : la ligne survit à la suppression du compte). */
+  accountRef: uuid("account_ref").notNull(),
+  freeUntil: timestamp("free_until", { withTimezone: true }).notNull(),
+  createdAt: createdAt(),
+});
 
 /** Profil réglementaire saisi par l'établissement (tous les champs facultatifs ; booléen null = non renseigné). */
 export const establishmentRegulatoryProfiles = pgTable(

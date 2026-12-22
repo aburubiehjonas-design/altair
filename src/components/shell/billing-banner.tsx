@@ -16,10 +16,10 @@ export function BillingBanner({ state }: { state: BillingState }) {
     >
       <span>
         {late
-          ? `Paiement refusé. À régler avant le ${day(state.until)}.`
+          ? `${state.dispute ? "Paiement contesté" : "Paiement refusé"}. À régler avant le ${day(state.until)}.`
           : `Votre période gratuite se termine le ${day(state.until)}.`}{" "}
         <Link href="/administration/abonnement" className="underline underline-offset-2">
-          {late ? "Mettre à jour le paiement" : "Voir mon abonnement"}
+          {late ? "Régler maintenant" : "Voir mon abonnement"}
         </Link>
       </span>
     </div>

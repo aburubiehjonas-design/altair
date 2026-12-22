@@ -1,6 +1,6 @@
 import { readLimitedText } from "@/lib/http/limited-body";
 import { verifyWebhook, webhookSecret } from "@/lib/billing/stripe-client";
-import { handleStripeEvent } from "@/lib/services/billing/subscription";
+import { handleStripeEvent } from "@/lib/services/billing/subscription-sync";
 
 export const dynamic = "force-dynamic";
 const headers = { "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" };

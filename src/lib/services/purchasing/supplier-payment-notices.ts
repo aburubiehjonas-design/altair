@@ -19,6 +19,7 @@
  */
 import { and, desc, eq, gte, inArray, isNotNull, isNull, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
+import { servedOrg } from "@/lib/db/served";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { Money, addDays, formatEUR } from "@/lib/finance";
 import { enqueueMailId, teamMailConfig, type MailConfig } from "@/lib/services/core/mail";
@@ -718,7 +719,7 @@ export async function runSupplierPaymentNotices(
     .select({ id: T.organizationId })
     .from(T)
     .innerJoin(schema.organizations, eq(schema.organizations.id, T.organizationId))
-    .where(and(eq(T.enabled, true), eq(schema.organizations.isDemo, false), isNull(schema.organizations.suspendedAt)));
+    .where(and(eq(T.enabled, true), eq(schema.organizations.isDemo, false), servedOrg()));
   let emails = 0,
     invoices = 0;
   for (const o of orgs) {

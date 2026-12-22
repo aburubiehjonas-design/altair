@@ -9,6 +9,7 @@
  */
 import { and, count, desc, eq, inArray, isNotNull, isNull, max } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
+import { servedOrg } from "@/lib/db/served";
 import {
   PermissionDeniedError,
   assertPermission,
@@ -624,7 +625,7 @@ export async function runGoogleReviews(now: Date = new Date(), dbx: DB = default
         isNotNull(C.secretEnc),
         eq(C.status, "connected"),
         eq(schema.organizations.isDemo, false),
-        isNull(schema.organizations.suspendedAt),
+        servedOrg(),
       ),
     );
   // v0.638 (audit MKX-09) : les fiches de toutes les organisations partagent le quota Google ; elles sont choisies

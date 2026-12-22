@@ -13,6 +13,7 @@
  */
 import { and, desc, eq, inArray, isNull } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
+import { servedOrg } from "@/lib/db/served";
 import type { PendingPriceLine } from "@/lib/db/schema/achats";
 import { withTenant, withoutTenant } from "@/lib/db/tenant";
 import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
@@ -476,10 +477,10 @@ export async function processPriceListMail(msg: InboxMessage, now = new Date(), 
       const effectiveDate = todayParis(msg.date < now ? msg.date : now);
       for (const [orgId] of await targetsOf(inbox, dbx)) {
         const [org] = await dbx
-          .select({ isDemo: schema.organizations.isDemo, suspendedAt: schema.organizations.suspendedAt })
+          .select({ isDemo: schema.organizations.isDemo })
           .from(schema.organizations)
-          .where(eq(schema.organizations.id, orgId));
-        if (!org || org.suspendedAt) continue;
+          .where(and(eq(schema.organizations.id, orgId), servedOrg()));
+        if (!org) continue;
         let out: OrgOutcome;
         try {
           out = await applyInOrg(orgId, inbox, msg, { fileName: att.fileName, ...file }, effectiveDate, dbx);

@@ -69,7 +69,7 @@ const initials = (name: string) =>
     .join("") || "?";
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
-  const s = await requirePage();
+  const s = await requirePage(undefined, { arret: true });
   // Tablette ou téléphone appairé (HACCP ou Achats) : son module seul, sans menu ni compte.
   if (s.tablet) {
     const people = s.tablet.device.mode === "haccp" ? await haccpPeople(s.tablet, todayParis()) : [];

@@ -47,7 +47,7 @@ export async function stripeRequest<T>(
   method: "GET" | "POST" | "DELETE",
   path: string,
   params: Record<string, Param> = {},
-  opts: { idempotencyKey?: string } = {},
+  opts: { idempotencyKey?: string; timeoutMs?: number } = {},
 ): Promise<T> {
   const key = stripeKey();
   if (!key) throw new StripeError("Le paiement en ligne n'est pas encore ouvert.", 0, "not_configured");
@@ -64,7 +64,7 @@ export async function stripeRequest<T>(
         ...(opts.idempotencyKey ? { "Idempotency-Key": opts.idempotencyKey } : {}),
       },
       ...(method === "GET" ? {} : { body: form.toString() }),
-      signal: AbortSignal.timeout(15_000),
+      signal: AbortSignal.timeout(opts.timeoutMs ?? 15_000),
       cache: "no-store",
     });
   } catch {

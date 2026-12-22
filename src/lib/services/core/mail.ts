@@ -129,19 +129,23 @@ export async function mailboxSummary(organizationId: string, dbx: DB | Tx = defa
 
 /** Configuration utilisable pour envoyer, ou null : boîte non configurée, non testée ou désactivée. */
 /**
- * Organisation suspendue par la plateforme : aucun e-mail ne part de sa boîte, ni mis en file (campagnes, automatisations,
+ * Organisation suspendue par la plateforme, ou arrêtée faute d'abonnement : aucun e-mail ne part de sa boîte, ni mis en file (campagnes, automatisations,
  * rappels, réservations…), ni envoyé depuis la file. Les e-mails déjà en file restent en attente jusqu'à la réactivation.
  */
 /** Organisation suspendue, ou de démonstration (aucun e-mail ne part jamais d'une démonstration). */
 async function isSuspended(organizationId: string, dbx: DB | Tx) {
   const [o] = await dbx
-    .select({ suspendedAt: schema.organizations.suspendedAt, isDemo: schema.organizations.isDemo })
+    .select({
+      suspendedAt: schema.organizations.suspendedAt,
+      serviceStoppedAt: schema.organizations.serviceStoppedAt,
+      isDemo: schema.organizations.isDemo,
+    })
     .from(schema.organizations)
     .where(eq(schema.organizations.id, organizationId))
     .limit(1);
   // Démonstration : rien ne part (seul le transport « log » des tests et de l'e2e construit les messages sans les envoyer).
   if (o?.isDemo && !logTransport()) return true;
-  return !!o?.suspendedAt;
+  return !!o?.suspendedAt || !!o?.serviceStoppedAt;
 }
 
 export async function activeMailConfig(organizationId: string, dbx: DB | Tx = defaultDb): Promise<MailConfig | null> {
@@ -318,11 +322,12 @@ export async function teamMailConfig(organizationId: string, dbx: DB | Tx = defa
       name: schema.organizations.name,
       isDemo: schema.organizations.isDemo,
       suspendedAt: schema.organizations.suspendedAt,
+      serviceStoppedAt: schema.organizations.serviceStoppedAt,
     })
     .from(schema.organizations)
     .where(eq(schema.organizations.id, organizationId))
     .limit(1);
-  if (!org || org.isDemo || org.suspendedAt) return null;
+  if (!org || org.isDemo || org.suspendedAt || org.serviceStoppedAt) return null;
   const p = await platformMail();
   if (!p || !p.isTest || p.organizationId === organizationId) return null;
   if (!(await fallbackQuotaLeft(organizationId, dbx))) return null;

@@ -18,9 +18,10 @@ import { Badge, Card, EmptyState, tableClass } from "@/components/ui/primitives"
 import { FilterChips } from "@/components/ui/filter-chips";
 import { Pager } from "@/components/ui/pager";
 import { pluriel } from "@/lib/format/pluriel";
-import { LAUNCH_PLACES, OFFER_LABEL, placesLeft } from "@/lib/billing/pricing";
+import { LAUNCH_PLACES, OFFER_LABEL, placesLeft, priceLabel } from "@/lib/billing/pricing";
 import { isLive } from "@/lib/billing/state";
 import { countRealAccounts } from "@/lib/services/billing/offer";
+import { billingOverview } from "@/lib/services/billing/billing-admin";
 import { AssistButton } from "./assist-button";
 import { dateFr, dateTimeFr, iconButton } from "./tabs";
 import { platformMetadata } from "@/app/(app)/plateforme/metadata";
@@ -54,13 +55,14 @@ export default async function PlatformPage({
   const sp = await searchParams;
   const q = (sp.q ?? "").trim().toLowerCase();
   const filter = parseClientFilter(sp.filtre);
-  const [all, settings, health, accounts] = await Promise.all([
+  const [all, settings, health, accounts, money] = await Promise.all([
     listPlatformOrganizations(s.user.id),
     getPlatformSettings(),
     systemChecks(s.user.id)
       .then(overall)
       .catch((): CheckStatus => "inconnu"),
     countRealAccounts(),
+    billingOverview(s.user.id),
   ]);
   // Recherche par nom, e-mail du propriétaire, ville ou groupe (AD-10), puis filtre.
   const searched = q
@@ -110,6 +112,30 @@ export default async function PlatformPage({
       hint: "le nombre affiché sur le site",
       href: "/plateforme/site",
     },
+    {
+      label: "Abonnements payés",
+      value: `${priceLabel(money.monthlyHt)} HT par mois`,
+      hint: [
+        pluriel(money.paying, "abonné"),
+        money.waiting ? `${money.waiting} en période gratuite` : "",
+        money.lastCheck ? `vérifié avec Stripe le ${dateFr(money.lastCheck)}` : "",
+      ]
+        .filter(Boolean)
+        .join(" · "),
+    },
+    ...(money.toCheck.length
+      ? [
+          {
+            label: "Paiements à vérifier",
+            value: <Badge tone="danger">{money.toCheck.length}</Badge>,
+            hint: money.toCheck
+              .slice(0, 3)
+              .map((x) => x.name)
+              .join(", "),
+            href: `/plateforme/${money.toCheck[0]!.id}`,
+          },
+        ]
+      : []),
   ];
   const canAssist = (o: Org) => !o.suspendedAt && !o.hasPlatformAdmin;
   const modules = (o: Org) => o.modulePacks.filter(isPackCode).map((p) => PACK_LABEL[p]);

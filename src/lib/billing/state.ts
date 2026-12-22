@@ -31,11 +31,23 @@ const LIVE = ["trialing", "active", "past_due"];
 /** Un abonnement est en place : payé, en période gratuite, ou en attente de régularisation. */
 export const isLive = (status: string | null | undefined): boolean => !!status && LIVE.includes(status);
 
+export type Disputes = Readonly<Record<string, { since: string; settled?: boolean }>>;
+/** Date du plus ancien paiement contesté et pas encore réglé, sinon null. */
+export function disputedSince(disputes: Disputes): Date | null {
+  const open = Object.values(disputes)
+    .filter((d) => !d.settled)
+    .map((d) => d.since)
+    .sort();
+  return open[0] ? new Date(open[0]) : null;
+}
+
 export type BillingFacts = {
   offer: BillingOffer;
   freeUntil: Date;
   status: string | null;
   pastDueSince: Date | null;
+  disputes: Disputes;
+  reminders: Readonly<Record<string, string>>;
 };
 
 export type BillingState =
@@ -43,43 +55,60 @@ export type BillingState =
   | { kind: "gratuit"; until: Date; daysLeft: number }
   /** Abonnement en place. */
   | { kind: "abonne" }
-  /** Paiement refusé : accès gardé jusqu'à `until`. */
-  | { kind: "impaye"; until: Date }
+  /** Paiement refusé ou contesté : accès gardé jusqu'à `until`. */
+  | { kind: "impaye"; until: Date; dispute: boolean }
   /** Accès coupé : seules la page Abonnement et la récupération des données restent ouvertes. */
-  | { kind: "coupe"; reason: "fin-gratuite" | "impaye" | "resilie" };
+  | { kind: "coupe"; reason: "fin-gratuite" | "deja-utilisee" | "impaye" | "litige" | "resilie" };
+
+const plusGrace = (d: Date) => new Date(d.getTime() + GRACE_DAYS * DAY);
+
+/** Marques posées dans `reminders` à côté des e-mails envoyés. */
+export const MARK = {
+  /** Cette entreprise a déjà eu sa période gratuite avec un autre compte. */
+  reused: "essai-deja-utilise",
+  /** Période gratuite confirmée par le fondateur : la règle « une seule fois » ne s'applique plus à ce compte. */
+  confirmed: "offre-confirmee",
+  /** Fin de période passée sans rappel possible (paiement ouvert après coup) : sept jours ajoutés, une seule fois. */
+  extended: "prolongation",
+} as const;
+
+/** Le membre a été prévenu avant la coupure (rappel envoyé pour cette date, prolongation déjà donnée, ou essai déjà pris). */
+export const warnedOfEnd = (f: Pick<BillingFacts, "freeUntil" | "reminders">): boolean =>
+  !!f.reminders[MARK.extended] ||
+  !!f.reminders[MARK.reused] ||
+  FREE_REMINDER_DAYS.some((d) => !!f.reminders[freeKey(f.freeUntil, d)]);
 
 /**
  * `canPay` : le paiement est branché sur ce serveur. Tant qu'il ne l'est pas, personne n'est jamais coupé, car un membre
  * ne pourrait pas s'abonner. Un compte sans fiche (inscrit avant l'offre et pas encore prévenu) n'est pas concerné.
+ *
+ * La dette passe avant tout : elle reste due après la fin de l'abonnement, et même pendant une période gratuite.
  */
 export function billingState(f: BillingFacts | null, now: Date, canPay: boolean): BillingState | null {
   if (!f) return null;
-  if (f.status === "past_due") {
-    const until = new Date((f.pastDueSince ?? now).getTime() + GRACE_DAYS * DAY);
-    if (now < until || !canPay) return { kind: "impaye", until };
+  const live = isLive(f.status);
+  const disputed = disputedSince(f.disputes);
+  if (disputed) {
+    const until = plusGrace(disputed);
+    return now < until || !canPay ? { kind: "impaye", until, dispute: true } : { kind: "coupe", reason: "litige" };
+  }
+  const due = f.pastDueSince ?? (f.status === "past_due" ? now : null);
+  if (due && live) {
+    const until = plusGrace(due);
+    if (now < until || !canPay) return { kind: "impaye", until, dispute: false };
     return { kind: "coupe", reason: "impaye" };
   }
-  if (isLive(f.status)) return { kind: "abonne" };
-  if (now < f.freeUntil || !canPay)
+  if ((due || f.status === "unpaid") && canPay) return { kind: "coupe", reason: "impaye" };
+  if (live) return { kind: "abonne" };
+  if (now < f.freeUntil || !canPay || (!f.status && !warnedOfEnd(f)))
     return {
       kind: "gratuit",
       until: f.freeUntil,
       daysLeft: Math.max(0, Math.ceil((f.freeUntil.getTime() - now.getTime()) / DAY)),
     };
-  if (f.status === "unpaid") return { kind: "coupe", reason: "impaye" };
-  return { kind: "coupe", reason: f.status === "canceled" ? "resilie" : "fin-gratuite" };
+  if (f.status === "canceled") return { kind: "coupe", reason: "resilie" };
+  return { kind: "coupe", reason: f.reminders[MARK.reused] ? "deja-utilisee" : "fin-gratuite" };
 }
-
-/** Pages encore ouvertes à la direction d'un compte coupé : s'abonner, reprendre ses données, fermer son compte. */
-const OPEN_WHEN_CUT = [
-  "/administration/abonnement",
-  "/administration/donnees",
-  "/administration/fermer",
-  "/administration/journal",
-  "/profil",
-] as const;
-export const openWhenCut = (path: string): boolean =>
-  OPEN_WHEN_CUT.some((p) => path === p || path.startsWith(`${p}/`) || path.startsWith(`${p}?`));
 
 /** Rappel à envoyer maintenant avant la fin de la période gratuite (le plus proche non envoyé), sinon null. */
 export function dueFreeReminder(freeUntil: Date, now: Date, sent: Readonly<Record<string, string>>): string | null {
@@ -90,4 +119,7 @@ export function dueFreeReminder(freeUntil: Date, now: Date, sent: Readonly<Recor
   if (!day) return null;
   return sent[freeKey(freeUntil, day)] ? null : freeKey(freeUntil, day);
 }
-const freeKey = (freeUntil: Date, day: number) => `fin-${day}:${freeUntil.toISOString().slice(0, 10)}`;
+/** Clé d'un rappel de fin de période gratuite (0 : le jour même). */
+export function freeKey(freeUntil: Date, day: number): string {
+  return `fin-${day}:${freeUntil.toISOString().slice(0, 10)}`;
+}

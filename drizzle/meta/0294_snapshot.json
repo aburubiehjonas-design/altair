@@ -1,5 +1,5 @@
 {
-  "id": "341605be-af32-4532-9055-bd32ec1db5c6",
+  "id": "bdb9c326-2570-4b7e-a3ad-385c6700e81f",
   "prevId": "652bb051-57ea-4d98-a1ee-892ada32a2ab",
   "version": "7",
   "dialect": "postgresql",
@@ -678,6 +678,24 @@
           "primaryKey": false,
           "notNull": false
         },
+        "paid_packs": {
+          "name": "paid_packs",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "paid_establishments": {
+          "name": "paid_establishments",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "unit_cents": {
+          "name": "unit_cents",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
         "cancel_at": {
           "name": "cancel_at",
           "type": "timestamp with time zone",
@@ -687,6 +705,32 @@
         "past_due_since": {
           "name": "past_due_since",
           "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "disputes": {
+          "name": "disputes",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{}'::jsonb"
+        },
+        "collection_paused": {
+          "name": "collection_paused",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "checked_at": {
+          "name": "checked_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "alert": {
+          "name": "alert",
+          "type": "text",
           "primaryKey": false,
           "notNull": false
         },
@@ -752,6 +796,44 @@
           "value": "\"billing_accounts\".\"offer\" IN ('lancement', 'essai')"
         }
       },
+      "isRLSEnabled": false
+    },
+    "public.billing_trials": {
+      "name": "billing_trials",
+      "schema": "",
+      "columns": {
+        "key_hash": {
+          "name": "key_hash",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "account_ref": {
+          "name": "account_ref",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "free_until": {
+          "name": "free_until",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
       "isRLSEnabled": false
     },
     "public.business_document_versions": {
@@ -4215,6 +4297,12 @@
         },
         "suspended_at": {
           "name": "suspended_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "service_stopped_at": {
+          "name": "service_stopped_at",
           "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": false

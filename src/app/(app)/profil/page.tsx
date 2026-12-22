@@ -42,7 +42,7 @@ export default async function ProfilePage({
 }: {
   searchParams: Promise<{ secours?: string; "2fa"?: string }>;
 }) {
-  const s = await requirePage();
+  const s = await requirePage(undefined, { arret: true });
   const sp = await searchParams;
   const secours = sp.secours;
   const forced = sp["2fa"] === "obligatoire";

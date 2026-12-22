@@ -7,7 +7,7 @@ import { ASSISTANCE_BLOCKED } from "@/lib/services/core/assistance-guard";
 
 /** Export complet du compte (ZIP, AUTONOMIE-001) : propriétaire seulement, tracé (audit + journal des téléchargements). */
 export async function GET(req: Request) {
-  const s = await routeSession();
+  const s = await routeSession({ arret: true });
   if (!s?.ctx) return new Response("Non authentifié", { status: 401 });
   // Audit admin AA-04 (v0.602) : l'archive complète ne sort jamais pendant une assistance ALTAIR.
   if (s.assistance)

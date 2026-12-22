@@ -60,12 +60,22 @@ export function packsIncluded(packs: readonly PackCode[]): PackCode[] {
 /** La remise de groupe demande au moins deux établissements et l'engagement d'un an. */
 export const groupEligible = (establishments: number) => establishments >= GROUP_MIN_ESTABLISHMENTS;
 
-export function quote(packs: readonly PackCode[], establishments: number, commitment: boolean): Quote {
+/** Établissements facturés : pendant l'engagement de groupe, jamais moins que le minimum qui donne droit à la remise. */
+export const billedEstablishments = (establishments: number, commitment: boolean): number =>
+  commitment ? Math.max(establishments, GROUP_MIN_ESTABLISHMENTS) : establishments;
+
+/** Prix d'une formule. `unit` : prix unitaire réellement facturé par Stripe, quand il diffère du tarif actuel. */
+export function quote(
+  packs: readonly PackCode[],
+  establishments: number,
+  commitment: boolean,
+  unit?: number | null,
+): Quote {
   const modules = new Set(packs).size;
   if (!modules) throw new RangeError("Aucun module choisi");
   if (!Number.isInteger(establishments) || establishments < 1) throw new RangeError("Aucun établissement");
   const formula = formulaFor(packs);
-  const unitCents = formula === "complet" ? ALL_MODULES_PRICE_CENTS : MODULE_PRICE_CENTS;
+  const unitCents = unit ?? (formula === "complet" ? ALL_MODULES_PRICE_CENTS : MODULE_PRICE_CENTS);
   const quantity = formula === "complet" ? establishments : modules * establishments;
   const gross = Money.fromMinor(unitCents).mul(quantity);
   const discount = commitment ? gross.mul(GROUP_DISCOUNT_PERCENT).div(100).round() : Money.zero();

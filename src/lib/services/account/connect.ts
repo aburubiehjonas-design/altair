@@ -6,6 +6,7 @@
  */
 import { and, asc, desc, eq, inArray, isNotNull, isNull, lte, ne, or, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
+import { servedOrg } from "@/lib/db/served";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { CONNECTORS, connectorAvailability, type ConnectorDef } from "@/lib/integrations/registry";
 import { connectionHealth, isValidInterval, nextSyncAfter, type Health } from "@/lib/integrations/health";
@@ -452,6 +453,11 @@ export async function runAutoSyncs(now: Date = new Date(), dbx: DB = defaultDb, 
         inArray(IC.provider, [...SYNCABLE_PROVIDERS]),
         isNotNull(IC.nextSyncAt),
         lte(IC.nextSyncAt, now),
+        // Compte suspendu ou arrêté faute d'abonnement : ses logiciels ne sont plus lus.
+        inArray(
+          IC.organizationId,
+          dbx.select({ id: schema.organizations.id }).from(schema.organizations).where(servedOrg()),
+        ),
       ),
     )
     .orderBy(asc(IC.nextSyncAt))

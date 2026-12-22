@@ -1,54 +1,46 @@
 /**
- * Abonnement d'un compte chez Stripe : page de paiement (carte ou prélèvement SEPA), changement de formule, résiliation,
- * factures (créées et numérotées par Stripe à chaque échéance, consultables dans l'espace de facturation).
+ * Abonnement d'un compte chez Stripe, côté membre : page de paiement (carte ou prélèvement SEPA), changement de formule,
+ * résiliation, facture à régler, espace de facturation. Seul le propriétaire du compte y accède.
  *
- * Stripe fait foi : chaque événement reçu relit l'abonnement chez Stripe puis recopie son état dans `billing_accounts`.
- * L'ordre d'arrivée et les doublons n'ont donc aucun effet. Aucune donnée de carte ni d'IBAN ne passe par ALTAIR.
+ * Chaque action verrouille la fiche du compte, agit chez Stripe, puis relit l'état (`subscription-sync.ts`). Aucune donnée
+ * de carte ni d'IBAN ne passe par ALTAIR.
  */
-import { and, count, eq } from "drizzle-orm";
+import { count, eq } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
-import { withoutTenant } from "@/lib/db/tenant";
 import { assertPermission, PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
-import { DomainError } from "@/lib/errors";
 import { writeAudit } from "@/lib/services/core/audit";
 import { assertNotAssistance } from "@/lib/services/core/assistance-guard";
-import { PACK_CODES, type PackCode } from "@/lib/modules/packs";
-import {
-  ALL_MODULES_PRICE_CENTS,
-  GROUP_DISCOUNT_PERCENT,
-  GROUP_MIN_ESTABLISHMENTS,
-  MODULE_PRICE_CENTS,
-  VAT_PERCENT,
-  formulaFor,
-  groupEligible,
-  packsIncluded,
-  quote,
-  type Formula,
-} from "@/lib/billing/pricing";
-import { isLive, nextAnniversary } from "@/lib/billing/state";
-import { StripeError, paymentReady, stripeRequest } from "@/lib/billing/stripe-client";
+import { PACK_CODES } from "@/lib/modules/packs";
+import { GROUP_MIN_ESTABLISHMENTS, billedEstablishments, groupEligible, quote } from "@/lib/billing/pricing";
+import { disputedSince, isLive, nextAnniversary } from "@/lib/billing/state";
+import { paymentReady, stripeRequest } from "@/lib/billing/stripe-client";
 import { billingAccount, type BillingAccount } from "./offer";
+import {
+  INVOICE_FOOTER,
+  ensureCustomer,
+  ensureGroupCoupon,
+  ensurePrice,
+  ensureTaxRate,
+  openSubscriptions,
+  stopSubscription,
+  unpaidInvoices,
+  type List,
+  type Session,
+  type Subscription,
+} from "./stripe-objects";
+import {
+  BillingError,
+  applyTarget,
+  isSessionId,
+  reload,
+  settleSession,
+  syncLocked,
+  withAccount,
+  type Tx,
+} from "./subscription-sync";
 
-const B = schema.billingAccounts;
-
-export class BillingError extends DomainError {}
-
-type List<T> = { data: T[] };
-type Subscription = {
-  id: string;
-  status: string;
-  customer: string;
-  cancel_at: number | null;
-  cancel_at_period_end: boolean;
-  trial_end: number | null;
-  start_date: number;
-  metadata: Record<string, string>;
-  items: List<{ id: string; quantity?: number; current_period_end: number; price: { id: string } }>;
-};
-type Session = { id: string; url: string | null; client_reference_id: string | null; subscription: string | null };
-
-const date = (s: number | null | undefined) => (s ? new Date(s * 1000) : null);
+export { BillingError };
 
 const choiceSchema = z.object({
   packs: z.array(z.enum(PACK_CODES)).min(1, "Choisissez au moins un module.").max(PACK_CODES.length),
@@ -65,7 +57,7 @@ function guard(ctx: AccessContext) {
     throw new BillingError("Le paiement en ligne n'est pas encore ouvert. Rien ne vous est demandé.");
 }
 
-export async function establishmentCount(organizationId: string, dbx: DB = defaultDb): Promise<number> {
+export async function establishmentCount(organizationId: string, dbx: DB | Tx = defaultDb): Promise<number> {
   const [r] = await dbx
     .select({ n: count() })
     .from(schema.establishments)
@@ -73,131 +65,54 @@ export async function establishmentCount(organizationId: string, dbx: DB = defau
   return r?.n ?? 0;
 }
 
-async function load(ctx: AccessContext, dbx: DB): Promise<BillingAccount> {
-  const account = await billingAccount(ctx.organizationId, dbx);
-  if (!account) throw new BillingError("Votre compte n'est pas concerné par l'abonnement pour le moment.");
-  return account;
+/** Vérifie le droit, puis exécute `fn` avec la fiche du compte verrouillée. */
+async function locked<T>(ctx: AccessContext, dbx: DB, fn: (tx: Tx, account: BillingAccount) => Promise<T>): Promise<T> {
+  guard(ctx);
+  const r = await withAccount(ctx.organizationId, dbx, async (tx, account) => ({ value: await fn(tx, account) }));
+  if (!r) throw new BillingError("Votre compte n'est pas concerné par l'abonnement pour le moment.");
+  return r.value;
 }
 
-async function loadLive(ctx: AccessContext, dbx: DB) {
-  const account = await load(ctx, dbx);
-  if (!account.stripeSubscriptionId || !isLive(account.status)) throw new BillingError("Aucun abonnement en cours.");
-  return { ...account, stripeSubscriptionId: account.stripeSubscriptionId };
-}
+type LiveAccount = BillingAccount & { stripeSubscriptionId: string };
+const lockedLive = <T>(ctx: AccessContext, dbx: DB, fn: (tx: Tx, account: LiveAccount) => Promise<T>): Promise<T> =>
+  locked(ctx, dbx, (tx, account) => {
+    const { stripeSubscriptionId } = account;
+    if (!stripeSubscriptionId || !isLive(account.status)) throw new BillingError("Aucun abonnement en cours.");
+    return fn(tx, { ...account, stripeSubscriptionId });
+  });
 
-async function checkedChoice(ctx: AccessContext, input: SubscriptionChoice, dbx: DB) {
+async function checkedChoice(ctx: AccessContext, input: SubscriptionChoice, engaged: boolean, tx: Tx) {
   const parsed = choiceSchema.safeParse(input);
   if (!parsed.success) throw new BillingError(parsed.error.issues[0]?.message ?? "Choix invalide.");
-  const establishments = await establishmentCount(ctx.organizationId, dbx);
-  if (!establishments) throw new BillingError("Créez d'abord votre établissement.");
-  return { packs: parsed.data.packs, commitment: parsed.data.commitment, establishments };
+  const real = await establishmentCount(ctx.organizationId, tx);
+  if (!real) throw new BillingError("Créez d'abord votre établissement.");
+  const { commitment } = parsed.data;
+  if (commitment && !engaged && !groupEligible(real))
+    throw new BillingError(`Le tarif groupe demande au moins ${GROUP_MIN_ESTABLISHMENTS} établissements.`);
+  return {
+    packs: PACK_CODES.filter((c) => parsed.data.packs.includes(c)),
+    commitment,
+    establishments: billedEstablishments(real, commitment),
+  };
 }
 
-/* ------------------------------------------------ Tarifs chez Stripe ------------------------------------------------ */
-
-const PRICES: Record<Formula, { key: string; name: string; cents: number }> = {
-  modules: { key: "altair_module_mensuel", name: "ALTAIR, un module", cents: MODULE_PRICE_CENTS },
-  complet: { key: "altair_complet_mensuel", name: "ALTAIR, tous les modules", cents: ALL_MODULES_PRICE_CENTS },
-};
-
-/** Tarif retrouvé par sa clé, créé au premier besoin ; un prix changé dans le code crée un nouveau tarif sans toucher l'ancien. */
-async function ensurePrice(formula: Formula): Promise<string> {
-  const p = PRICES[formula];
-  const found = await stripeRequest<List<{ id: string; unit_amount: number }>>("GET", "/prices", {
-    lookup_keys: [p.key],
-    active: true,
+const audit = (tx: Tx, ctx: AccessContext, action: string, change: { before?: object; after?: object }) =>
+  writeAudit(tx, {
+    organizationId: ctx.organizationId,
+    userId: ctx.userId,
+    action,
+    entityType: "billing_account",
+    entityId: ctx.organizationId,
+    ...change,
   });
-  const same = found.data.find((x) => x.unit_amount === p.cents);
-  if (same) return same.id;
-  const made = await stripeRequest<{ id: string }>(
-    "POST",
-    "/prices",
-    {
-      currency: "eur",
-      unit_amount: p.cents,
-      tax_behavior: "exclusive",
-      recurring: { interval: "month" },
-      lookup_key: p.key,
-      transfer_lookup_key: true,
-      product_data: { name: p.name },
-    },
-    { idempotencyKey: `${p.key}:${p.cents}` },
-  );
-  return made.id;
-}
-
-async function ensureTaxRate(): Promise<string> {
-  const found = await stripeRequest<List<{ id: string; percentage: number; metadata: Record<string, string> }>>(
-    "GET",
-    "/tax_rates",
-    { active: true, limit: 100 },
-  );
-  const same = found.data.find((x) => x.metadata.altair === "tva" && x.percentage === VAT_PERCENT);
-  if (same) return same.id;
-  const made = await stripeRequest<{ id: string }>(
-    "POST",
-    "/tax_rates",
-    { display_name: "TVA", percentage: VAT_PERCENT, inclusive: false, country: "FR", metadata: { altair: "tva" } },
-    { idempotencyKey: `altair-tva:${VAT_PERCENT}` },
-  );
-  return made.id;
-}
-
-async function ensureGroupCoupon(): Promise<string> {
-  const id = `altair-groupe-${GROUP_DISCOUNT_PERCENT}`;
-  try {
-    await stripeRequest("GET", `/coupons/${id}`);
-  } catch (e) {
-    if (!(e instanceof StripeError) || e.status !== 404) throw e;
-    await stripeRequest("POST", "/coupons", {
-      id,
-      name: `Tarif groupe, engagement 1 an (-${GROUP_DISCOUNT_PERCENT} %)`,
-      percent_off: GROUP_DISCOUNT_PERCENT,
-      duration: "forever",
-    });
-  }
-  return id;
-}
 
 /* ----------------------------------------------------- S'abonner ----------------------------------------------------- */
 
 /** Stripe refuse une fin de période gratuite à moins de 48 h : une marge d'une heure en plus, offerte au membre. */
 const MIN_TRIAL_MS = 49 * 3_600_000;
 
-/** Mentions obligatoires entre professionnels (code de commerce, art. L441-9 et D441-5), en bas de chaque facture. */
-const INVOICE_FOOTER =
-  "Pas d'escompte pour paiement anticipé. En cas de retard : pénalités au taux de trois fois l'intérêt légal et indemnité forfaitaire de 40 € pour frais de recouvrement.";
-
-const meta = (organizationId: string, packs: readonly string[], commitment: boolean) => ({
-  organization_id: organizationId,
-  packs: packs.join(","),
-  engagement: commitment ? "1an" : "non",
-});
-
-async function ensureCustomer(ctx: AccessContext, account: BillingAccount, dbx: DB): Promise<string> {
-  if (account.stripeCustomerId) return account.stripeCustomerId;
-  const [who] = await dbx
-    .select({ name: schema.organizations.name, email: schema.users.email })
-    .from(schema.organizations)
-    .innerJoin(schema.users, eq(schema.users.id, ctx.userId))
-    .where(eq(schema.organizations.id, ctx.organizationId));
-  const c = await stripeRequest<{ id: string }>(
-    "POST",
-    "/customers",
-    {
-      name: who?.name,
-      email: who?.email,
-      preferred_locales: ["fr"],
-      metadata: { organization_id: ctx.organizationId },
-    },
-    { idempotencyKey: `altair-membre:${ctx.organizationId}` },
-  );
-  await dbx
-    .update(B)
-    .set({ stripeCustomerId: c.id, updatedAt: new Date() })
-    .where(eq(B.organizationId, ctx.organizationId));
-  return c.id;
-}
+const DEBT = "Une facture reste à régler : réglez-la d'abord avec le bouton « Régler la facture ».";
+const DISPUTE = "Un paiement a été contesté auprès de votre banque : écrivez à l'assistance pour le régler.";
 
 /** Ouvre la page de paiement de Stripe. Pendant la période gratuite, le premier paiement attend sa fin. */
 export async function startCheckout(
@@ -207,191 +122,166 @@ export async function startCheckout(
   dbx: DB = defaultDb,
   now = new Date(),
 ): Promise<{ url: string }> {
-  guard(ctx);
-  const account = await load(ctx, dbx);
-  if (isLive(account.status)) throw new BillingError("Vous avez déjà un abonnement : modifiez-le ci-dessous.");
-  if (account.status === "unpaid")
-    throw new BillingError("Une facture reste à régler : ouvrez « Factures et moyen de paiement ».");
-  const c = await checkedChoice(ctx, input, dbx);
-  if (c.commitment && !groupEligible(c.establishments))
-    throw new BillingError(`Le tarif groupe demande au moins ${GROUP_MIN_ESTABLISHMENTS} établissements.`);
-  const q = quote(c.packs, c.establishments, c.commitment);
-  // Une seule page de paiement ouverte à la fois : deux onglets ne créent pas deux abonnements.
-  if (account.checkoutSessionId)
-    await stripeRequest("POST", `/checkout/sessions/${account.checkoutSessionId}/expire`).catch((e) => {
-      // Déjà terminée ou expirée : Stripe répond 400, c'est l'état voulu. Une panne, elle, arrête tout.
-      if (!(e instanceof StripeError) || e.status !== 400) throw e;
+  // « deja » : un paiement fait dans un autre onglet vient d'être repris ; il doit être enregistré avant le message.
+  const r = await locked(ctx, dbx, async (tx, first) => {
+    if (disputedSince(first.disputes)) throw new BillingError(DISPUTE);
+    if (isLive(first.status)) throw new BillingError("Vous avez déjà un abonnement : modifiez-le ci-dessous.");
+    const c = await checkedChoice(ctx, input, false, tx);
+    // Une seule page de paiement à la fois ; et rien de payé ailleurs qui n'aurait pas encore été enregistré.
+    await settleSession(tx, first, true, now);
+    const customer = await ensureCustomer(tx, await reload(tx, ctx.organizationId), ctx.userId);
+    for (const s of await openSubscriptions(customer))
+      if (isLive(s.status)) await syncLocked(tx, await reload(tx, ctx.organizationId), s.id, now);
+    const account = await reload(tx, ctx.organizationId);
+    if (isLive(account.status)) return { kind: "deja" as const };
+    // Une dette se règle avant de reprendre : arrêter de payer puis se réabonner n'efface rien.
+    if ((await unpaidInvoices(customer)).length) throw new BillingError(DEBT);
+
+    const q = quote(c.packs, c.establishments, c.commitment);
+    const [price, tax, coupon] = await Promise.all([
+      ensurePrice(q.formula),
+      ensureTaxRate(),
+      c.commitment ? ensureGroupCoupon() : null,
+    ]);
+    const trialEnd =
+      account.freeUntil > now
+        ? Math.floor(Math.max(account.freeUntil.getTime(), now.getTime() + MIN_TRIAL_MS) / 1000)
+        : null;
+    const back = `${appUrl}/administration/abonnement`;
+    const s = await stripeRequest<Session>("POST", "/checkout/sessions", {
+      mode: "subscription",
+      locale: "fr",
+      customer,
+      customer_update: { name: "auto", address: "auto" },
+      client_reference_id: ctx.organizationId,
+      allowed_payment_method_types: ["card", "sepa_debit"],
+      // Moyen de paiement toujours demandé, même quand le premier paiement attend la fin de la période gratuite.
+      payment_method_collection: "always",
+      billing_address_collection: "required",
+      tax_id_collection: { enabled: true },
+      line_items: [{ price, quantity: q.quantity }],
+      ...(coupon ? { discounts: [{ coupon }] } : {}),
+      subscription_data: {
+        default_tax_rates: [tax],
+        trial_end: trialEnd,
+        metadata: {
+          organization_id: ctx.organizationId,
+          packs: c.packs.join(","),
+          etablissements: c.establishments,
+          engagement: c.commitment ? "1an" : "non",
+        },
+        invoice_settings: { footer: INVOICE_FOOTER },
+      },
+      success_url: `${back}?paiement=ok&session={CHECKOUT_SESSION_ID}`,
+      cancel_url: `${back}?paiement=abandon`,
     });
-  const customer = await ensureCustomer(ctx, account, dbx);
-  const [price, tax, coupon] = await Promise.all([
-    ensurePrice(q.formula),
-    ensureTaxRate(),
-    c.commitment ? ensureGroupCoupon() : null,
-  ]);
-  const trialEnd =
-    account.freeUntil > now
-      ? Math.floor(Math.max(account.freeUntil.getTime(), now.getTime() + MIN_TRIAL_MS) / 1000)
-      : null;
-  const back = `${appUrl}/administration/abonnement`;
-  const s = await stripeRequest<Session>("POST", "/checkout/sessions", {
-    mode: "subscription",
-    locale: "fr",
-    customer,
-    customer_update: { name: "auto", address: "auto" },
-    client_reference_id: ctx.organizationId,
-    allowed_payment_method_types: ["card", "sepa_debit"],
-    billing_address_collection: "required",
-    tax_id_collection: { enabled: true },
-    line_items: [{ price, quantity: q.quantity }],
-    ...(coupon ? { discounts: [{ coupon }] } : {}),
-    subscription_data: {
-      default_tax_rates: [tax],
-      trial_end: trialEnd,
-      metadata: meta(ctx.organizationId, c.packs, c.commitment),
-      invoice_settings: { footer: INVOICE_FOOTER },
-    },
-    success_url: `${back}?paiement=ok&session={CHECKOUT_SESSION_ID}`,
-    cancel_url: `${back}?paiement=abandon`,
-  });
-  if (!s.url) throw new BillingError("La page de paiement ne s'est pas ouverte. Réessayez.");
-  await dbx.transaction(async (tx) => {
-    await tx.update(B).set({ checkoutSessionId: s.id, updatedAt: now }).where(eq(B.organizationId, ctx.organizationId));
-    await writeAudit(tx, {
-      organizationId: ctx.organizationId,
-      userId: ctx.userId,
-      action: "billing.checkout",
-      entityType: "billing_account",
-      entityId: ctx.organizationId,
+    if (!s.url) throw new BillingError("La page de paiement ne s'est pas ouverte. Réessayez.");
+    await tx
+      .update(schema.billingAccounts)
+      .set({ checkoutSessionId: s.id, updatedAt: now })
+      .where(eq(schema.billingAccounts.organizationId, ctx.organizationId));
+    await audit(tx, ctx, "billing.checkout", {
       after: { packs: c.packs, establishments: c.establishments, commitment: c.commitment, ht: q.ht.toFixed() },
     });
+    return { kind: "ouvert" as const, url: s.url };
   });
-  return { url: s.url };
+  if (r.kind === "deja")
+    throw new BillingError("Votre paiement est déjà enregistré : rechargez cette page pour voir votre abonnement.");
+  return { url: r.url };
 }
 
 /** Retour de la page de paiement : l'état est relu tout de suite, sans attendre l'événement de Stripe. */
 export async function finishCheckout(ctx: AccessContext, sessionId: string, dbx: DB = defaultDb): Promise<boolean> {
-  guard(ctx);
-  if (!/^cs_[A-Za-z0-9_]{5,200}$/.test(sessionId)) return false;
-  const account = await load(ctx, dbx);
-  if (account.checkoutSessionId !== sessionId) return isLive(account.status);
-  const s = await stripeRequest<Session>("GET", `/checkout/sessions/${sessionId}`);
-  if (s.client_reference_id !== ctx.organizationId || !s.subscription) return false;
-  await syncSubscription(s.subscription, dbx);
-  return isLive((await billingAccount(ctx.organizationId, dbx))?.status);
+  if (!isSessionId(sessionId)) return false;
+  return locked(ctx, dbx, async (tx, account) => {
+    if (account.checkoutSessionId === sessionId) {
+      const s = await stripeRequest<Session>("GET", `/checkout/sessions/${sessionId}`);
+      if (s.client_reference_id === ctx.organizationId && s.subscription) await syncLocked(tx, account, s.subscription);
+    }
+    return isLive((await reload(tx, ctx.organizationId)).status);
+  });
 }
 
 /* ------------------------------------------------ Modifier et résilier ------------------------------------------------ */
 
-async function applyItems(
-  subscriptionId: string,
-  organizationId: string,
-  c: { packs: readonly PackCode[]; establishments: number; commitment: boolean },
-  addCoupon: boolean,
-) {
-  const q = quote(c.packs, c.establishments, c.commitment);
-  const [sub, price, coupon] = await Promise.all([
-    stripeRequest<Subscription>("GET", `/subscriptions/${subscriptionId}`),
-    ensurePrice(q.formula),
-    addCoupon ? ensureGroupCoupon() : null,
-  ]);
-  const item = sub.items.data[0];
-  if (!item) throw new BillingError("Abonnement illisible : contactez l'assistance.");
-  await stripeRequest("POST", `/subscriptions/${subscriptionId}`, {
-    items: [{ id: item.id, price, quantity: q.quantity }],
-    // Le mois en cours est ajusté au jour près sur la facture suivante, dans les deux sens.
-    proration_behavior: "create_prorations",
-    metadata: meta(organizationId, c.packs, c.commitment),
-    ...(coupon ? { discounts: [{ coupon }] } : {}),
+/** Change les modules, ou prend l'engagement de groupe. L'engagement en cours ne s'enlève pas avant son anniversaire. */
+export async function changeSubscription(ctx: AccessContext, input: SubscriptionChoice, dbx: DB = defaultDb) {
+  await lockedLive(ctx, dbx, async (tx, account) => {
+    if (account.pastDueSince || account.status === "past_due") throw new BillingError(DEBT);
+    if (disputedSince(account.disputes)) throw new BillingError(DISPUTE);
+    if (account.cancelAt)
+      throw new BillingError("Une résiliation est prévue : annulez-la d'abord pour changer de formule.");
+    const engaged = !!account.commitmentStartedAt;
+    const c = await checkedChoice(ctx, input, engaged, tx);
+    if (engaged && !c.commitment)
+      throw new BillingError(
+        "Votre engagement d'un an est en cours. Vous pouvez résilier pour sa date anniversaire, puis reprendre sans engagement.",
+      );
+    await applyTarget(account.stripeSubscriptionId, c, { strict: true, commit: c.commitment && !engaged });
+    await audit(tx, ctx, "billing.change", {
+      before: { packs: account.packs, establishments: account.establishments, commitment: engaged },
+      after: { packs: c.packs, establishments: c.establishments, commitment: c.commitment },
+    });
+    await syncLocked(tx, account, account.stripeSubscriptionId);
   });
 }
 
-/** Change les modules, ou prend l'engagement de groupe. L'engagement en cours ne s'enlève pas avant son anniversaire. */
-export async function changeSubscription(ctx: AccessContext, input: SubscriptionChoice, dbx: DB = defaultDb) {
-  guard(ctx);
-  const account = await loadLive(ctx, dbx);
-  if (account.cancelAt)
-    throw new BillingError("Une résiliation est prévue : annulez-la d'abord pour changer de formule.");
-  const c = await checkedChoice(ctx, input, dbx);
-  const engaged = !!account.commitmentStartedAt;
-  if (engaged && !c.commitment)
-    throw new BillingError(
-      "Votre engagement d'un an est en cours. Vous pouvez résilier pour sa date anniversaire, puis reprendre sans engagement.",
-    );
-  if (!engaged && c.commitment && !groupEligible(c.establishments))
-    throw new BillingError(`Le tarif groupe demande au moins ${GROUP_MIN_ESTABLISHMENTS} établissements.`);
-  await applyItems(account.stripeSubscriptionId, ctx.organizationId, c, c.commitment && !engaged);
-  await writeAudit(dbx, {
-    organizationId: ctx.organizationId,
-    userId: ctx.userId,
-    action: "billing.change",
-    entityType: "billing_account",
-    entityId: ctx.organizationId,
-    before: { packs: account.packs, commitment: engaged },
-    after: { packs: c.packs, commitment: c.commitment, establishments: c.establishments },
-  });
-  await syncSubscription(account.stripeSubscriptionId, dbx);
-}
+/** Engagement déjà commencé (premier mois payé au tarif groupe) : la fin est sa date anniversaire. */
+const anniversaryOf = (a: BillingAccount, now: Date): Date | null =>
+  a.commitmentStartedAt && a.commitmentStartedAt <= now ? nextAnniversary(a.commitmentStartedAt, now) : null;
 
 /**
  * Date de fin si la résiliation est demandée maintenant : fin de la période gratuite ou du mois payé sans engagement,
  * date anniversaire avec l'engagement d'un an (qui ne commence qu'au premier paiement).
  */
-export function cancellationDate(a: BillingAccount, now = new Date()): Date | null {
-  if (a.commitmentStartedAt && a.commitmentStartedAt <= now) return nextAnniversary(a.commitmentStartedAt, now);
-  return a.currentPeriodEnd;
-}
+export const cancellationDate = (a: BillingAccount, now = new Date()): Date | null =>
+  anniversaryOf(a, now) ?? a.currentPeriodEnd;
 
 export async function cancelSubscription(
   ctx: AccessContext,
   dbx: DB = defaultDb,
   now = new Date(),
 ): Promise<Date | null> {
-  guard(ctx);
-  const account = await loadLive(ctx, dbx);
-  if (account.cancelAt) return account.cancelAt;
-  const anniversary =
-    account.commitmentStartedAt && account.commitmentStartedAt <= now
-      ? nextAnniversary(account.commitmentStartedAt, now)
-      : null;
-  await stripeRequest(
-    "POST",
-    `/subscriptions/${account.stripeSubscriptionId}`,
-    anniversary
-      ? { cancel_at: Math.floor(anniversary.getTime() / 1000), proration_behavior: "none" }
-      : { cancel_at_period_end: true },
-  );
-  await writeAudit(dbx, {
-    organizationId: ctx.organizationId,
-    userId: ctx.userId,
-    action: "billing.cancel",
-    entityType: "billing_account",
-    entityId: ctx.organizationId,
-    after: { cancelAt: cancellationDate(account, now)?.toISOString() ?? null },
+  return lockedLive(ctx, dbx, async (tx, account) => {
+    if (account.cancelAt) return account.cancelAt;
+    const anniversary = anniversaryOf(account, now);
+    await stripeRequest(
+      "POST",
+      `/subscriptions/${account.stripeSubscriptionId}`,
+      anniversary
+        ? { cancel_at: Math.floor(anniversary.getTime() / 1000), proration_behavior: "none" }
+        : { cancel_at_period_end: true },
+    );
+    await audit(tx, ctx, "billing.cancel", {
+      after: { cancelAt: cancellationDate(account, now)?.toISOString() ?? null },
+    });
+    await syncLocked(tx, account, account.stripeSubscriptionId);
+    return (await reload(tx, ctx.organizationId)).cancelAt;
   });
-  await syncSubscription(account.stripeSubscriptionId, dbx);
-  return (await billingAccount(ctx.organizationId, dbx))?.cancelAt ?? null;
 }
 
 /** Annule la résiliation prévue : l'abonnement continue comme avant. */
 export async function resumeSubscription(ctx: AccessContext, dbx: DB = defaultDb) {
-  guard(ctx);
-  const account = await loadLive(ctx, dbx);
-  if (!account.cancelAt) return;
-  const sub = await stripeRequest<Subscription>("GET", `/subscriptions/${account.stripeSubscriptionId}`);
-  await stripeRequest(
-    "POST",
-    `/subscriptions/${account.stripeSubscriptionId}`,
-    sub.cancel_at_period_end ? { cancel_at_period_end: false } : { cancel_at: "" },
-  );
-  await writeAudit(dbx, {
-    organizationId: ctx.organizationId,
-    userId: ctx.userId,
-    action: "billing.resume",
-    entityType: "billing_account",
-    entityId: ctx.organizationId,
-    before: { cancelAt: account.cancelAt.toISOString() },
+  await lockedLive(ctx, dbx, async (tx, account) => {
+    if (!account.cancelAt) return;
+    const path = `/subscriptions/${account.stripeSubscriptionId}`;
+    const sub = await stripeRequest<Subscription>("GET", path);
+    await stripeRequest("POST", path, sub.cancel_at_period_end ? { cancel_at_period_end: false } : { cancel_at: "" });
+    await audit(tx, ctx, "billing.resume", { before: { cancelAt: account.cancelAt.toISOString() } });
+    await syncLocked(tx, account, account.stripeSubscriptionId);
   });
-  await syncSubscription(account.stripeSubscriptionId, dbx);
+}
+
+/** Facture refusée : page de paiement de cette facture, la plus ancienne d'abord. Changer de carte ne suffit pas à la régler. */
+export async function openUnpaidInvoice(ctx: AccessContext, dbx: DB = defaultDb): Promise<{ url: string } | null> {
+  return locked(ctx, dbx, async (tx, account) => {
+    if (!account.stripeCustomerId) throw new BillingError("Aucune facture pour le moment.");
+    const url = (await unpaidInvoices(account.stripeCustomerId)).find((i) => i.hosted_invoice_url)?.hosted_invoice_url;
+    if (url) return { url };
+    // Réglée entre-temps : l'état est relu et l'accès rouvert.
+    if (account.stripeSubscriptionId) await syncLocked(tx, account, account.stripeSubscriptionId);
+    return null;
+  });
 }
 
 /** Espace de facturation de Stripe : factures PDF, carte ou IBAN. La résiliation reste dans ALTAIR (règle de l'engagement). */
@@ -401,8 +291,8 @@ export async function openBillingPortal(
   dbx: DB = defaultDb,
 ): Promise<{ url: string }> {
   guard(ctx);
-  const account = await load(ctx, dbx);
-  if (!account.stripeCustomerId) throw new BillingError("Aucune facture pour le moment.");
+  const account = await billingAccount(ctx.organizationId, dbx);
+  if (!account?.stripeCustomerId) throw new BillingError("Aucune facture pour le moment.");
   const list = await stripeRequest<List<{ id: string; metadata: Record<string, string> | null }>>(
     "GET",
     "/billing_portal/configurations",
@@ -429,150 +319,53 @@ export async function openBillingPortal(
   });
 }
 
-/* ------------------------------------------------- État recopié de Stripe ------------------------------------------------- */
+/* ------------------------------------------------ Passe automatique ------------------------------------------------ */
 
 /**
- * Relit un abonnement chez Stripe et recopie son état. L'organisation vient de l'abonnement et doit être celle du client
- * Stripe enregistré ici : un événement étranger ou mal rattaché n'écrit rien.
+ * Établissement ajouté : facturé tout de suite, au jour près, jusqu'à la fin du mois. Établissement retiré : il ne compte
+ * plus à partir du prochain mois. Rien ne change tant qu'une facture est en retard.
  */
-export async function syncSubscription(
-  subscriptionId: string,
-  dbx: DB = defaultDb,
-  now = new Date(),
-): Promise<boolean> {
-  if (!/^sub_[A-Za-z0-9]{3,200}$/.test(subscriptionId)) return false;
-  const sub = await stripeRequest<Subscription>("GET", `/subscriptions/${subscriptionId}`);
-  const organizationId = sub.metadata.organization_id ?? "";
-  if (!z.string().uuid().safeParse(organizationId).success) return false;
-  // Événement de Stripe, hors de toute session : l'organisation est vérifiée par le client Stripe enregistré.
-  return withoutTenant(() =>
-    dbx.transaction(async (tx) => {
-      const [row] = await tx
-        .select()
-        .from(B)
-        .where(and(eq(B.organizationId, organizationId), eq(B.stripeCustomerId, sub.customer)))
-        .for("update");
-      if (!row) return false;
-      // Fin tardive d'un ancien abonnement : elle ne remplace pas celui qui est en place.
-      if (
-        row.stripeSubscriptionId &&
-        row.stripeSubscriptionId !== sub.id &&
-        isLive(row.status) &&
-        !isLive(sub.status)
-      ) {
-        return false;
-      }
-      const wanted = (sub.metadata.packs ?? "").split(",");
-      const packs = PACK_CODES.filter((c) => wanted.includes(c));
-      const item = sub.items.data[0];
-      const quantity = item?.quantity ?? 0;
-      const next = {
-        stripeSubscriptionId: sub.id,
-        status: sub.status,
-        packs,
-        establishments:
-          packs.length === 0 ? null : formulaFor(packs) === "complet" ? quantity : Math.floor(quantity / packs.length),
-        commitmentStartedAt:
-          sub.metadata.engagement === "1an"
-            ? (row.stripeSubscriptionId === sub.id && row.commitmentStartedAt) ||
-              // Souscrit pendant la période gratuite : l'engagement part du premier paiement ; pris plus tard : d'aujourd'hui.
-              (sub.trial_end && sub.trial_end * 1000 > now.getTime()
-                ? date(sub.trial_end)
-                : row.stripeSubscriptionId === sub.id
-                  ? now
-                  : date(sub.start_date))
-            : null,
-        currentPeriodEnd: date(item?.current_period_end),
-        cancelAt: isLive(sub.status)
-          ? date(sub.cancel_at ?? (sub.cancel_at_period_end ? item?.current_period_end : null))
-          : null,
-        pastDueSince: sub.status === "past_due" ? (row.pastDueSince ?? now) : null,
-        checkoutSessionId: null,
-        updatedAt: now,
-      };
-      await tx.update(B).set(next).where(eq(B.organizationId, organizationId));
-      if (isLive(sub.status) && packs.length)
-        await tx
-          .update(schema.organizations)
-          .set({ modulePacks: packsIncluded(packs), modulesChosenAt: now })
-          .where(eq(schema.organizations.id, organizationId));
-      if (row.status !== sub.status || row.stripeSubscriptionId !== sub.id)
-        await writeAudit(tx, {
-          organizationId,
-          userId: null,
-          action: "billing.status",
-          entityType: "billing_account",
-          entityId: organizationId,
-          before: { status: row.status },
-          after: { status: sub.status, packs },
-        });
-      return true;
-    }),
+export async function syncEstablishments(tx: Tx, account: BillingAccount, now: Date): Promise<number | null> {
+  const { stripeSubscriptionId: id, organizationId } = account;
+  if (!id || !isLive(account.status) || account.pastDueSince || account.collectionPaused || !account.packs?.length)
+    return null;
+  const real = await establishmentCount(organizationId, tx);
+  const establishments = billedEstablishments(real, !!account.commitmentStartedAt);
+  if (!real || establishments === account.establishments) return null;
+  await applyTarget(
+    id,
+    { packs: PACK_CODES.filter((c) => account.packs!.includes(c)), establishments },
+    { strict: false },
   );
-}
-
-const EVENTS_SUBSCRIPTION = new Set([
-  "customer.subscription.created",
-  "customer.subscription.updated",
-  "customer.subscription.deleted",
-]);
-type StripeEvent = {
-  type?: string;
-  data?: {
-    object?: {
-      id?: string;
-      subscription?: string | null;
-      parent?: { subscription_details?: { subscription?: string | null } | null } | null;
-    };
-  };
-};
-
-/** Événement signé de Stripe : retrouve l'abonnement concerné et relit son état. Les autres événements sont ignorés. */
-export async function handleStripeEvent(event: StripeEvent, dbx: DB = defaultDb): Promise<boolean> {
-  const o = event.data?.object;
-  const type = event.type ?? "";
-  const id = EVENTS_SUBSCRIPTION.has(type)
-    ? o?.id
-    : type === "checkout.session.completed"
-      ? o?.subscription
-      : ["invoice.paid", "invoice.payment_failed", "invoice.finalization_failed"].includes(type)
-        ? o?.parent?.subscription_details?.subscription
-        : null;
-  return id ? syncSubscription(id, dbx) : false;
-}
-
-/** Établissement ajouté ou retiré : la quantité facturée suit, au prorata. */
-export async function syncEstablishments(account: BillingAccount, dbx: DB = defaultDb): Promise<boolean> {
-  if (!account.stripeSubscriptionId || !isLive(account.status) || !account.packs?.length) return false;
-  const establishments = await establishmentCount(account.organizationId, dbx);
-  if (!establishments || establishments === account.establishments) return false;
-  const packs = PACK_CODES.filter((c) => account.packs!.includes(c));
-  await applyItems(
-    account.stripeSubscriptionId,
-    account.organizationId,
-    { packs, establishments, commitment: !!account.commitmentStartedAt },
-    false,
-  );
-  await writeAudit(dbx, {
-    organizationId: account.organizationId,
+  await writeAudit(tx, {
+    organizationId,
     userId: null,
     action: "billing.establishments",
     entityType: "billing_account",
-    entityId: account.organizationId,
+    entityId: organizationId,
     before: { establishments: account.establishments },
     after: { establishments },
   });
-  return syncSubscription(account.stripeSubscriptionId, dbx);
+  await syncLocked(tx, account, id, now);
+  return establishments;
+}
+
+/** Compte suspendu par ALTAIR : plus aucun mois facturé pendant la suspension ; reprise au retour. */
+export async function pauseCollection(tx: Tx, account: BillingAccount, paused: boolean, now: Date): Promise<void> {
+  const { stripeSubscriptionId: id } = account;
+  if (!id || !isLive(account.status) || account.collectionPaused === paused) return;
+  await stripeRequest("POST", `/subscriptions/${id}`, { pause_collection: paused ? { behavior: "void" } : "" });
+  await syncLocked(tx, account, id, now);
 }
 
 /** Fermeture définitive du compte : plus aucun prélèvement ne doit partir après l'effacement des données. */
 export async function endSubscriptionForErasure(organizationId: string, dbx: DB = defaultDb): Promise<void> {
-  const account = await billingAccount(organizationId, dbx);
-  if (!account?.stripeSubscriptionId || !(isLive(account.status) || account.status === "unpaid")) return;
-  try {
-    await stripeRequest("DELETE", `/subscriptions/${account.stripeSubscriptionId}`);
-  } catch (e) {
-    // Déjà terminé chez Stripe : c'est l'état voulu. Toute autre panne reporte l'effacement à la passe suivante.
-    if (!(e instanceof StripeError) || e.status !== 404) throw e;
-  }
+  await withAccount(organizationId, dbx, async (tx, account) => {
+    // Sans clé de paiement ni abonnement en cours, il n'y a rien à arrêter : l'effacement ne doit pas rester bloqué.
+    if (!account.stripeCustomerId || (!paymentReady() && !isLive(account.status))) return;
+    // Page de paiement encore ouverte dans un onglet : fermée, elle ne peut plus créer d'abonnement.
+    await settleSession(tx, account, true);
+    for (const s of await openSubscriptions(account.stripeCustomerId)) await stopSubscription(s.id);
+    if (account.stripeSubscriptionId) await syncLocked(tx, account, account.stripeSubscriptionId);
+  });
 }

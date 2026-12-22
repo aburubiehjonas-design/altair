@@ -13,6 +13,7 @@ import { randomBytes } from "node:crypto";
 import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, lte, lt, ne, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
+import { servedOrg } from "@/lib/db/served";
 import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import { encryptionAvailable, open, seal } from "@/lib/auth/secret-box";
 import {
@@ -1779,7 +1780,7 @@ export async function generateAutoPosts(now = new Date(), dbx: DB = defaultDb): 
     .select({ s: S })
     .from(S)
     .innerJoin(O, eq(O.id, S.organizationId))
-    .where(and(eq(O.isDemo, false), isNull(O.suspendedAt), isNotNull(S.updatedBy), eq(S.autoPhotos, true)));
+    .where(and(eq(O.isDemo, false), servedOrg(), isNotNull(S.updatedBy), eq(S.autoPhotos, true)));
   let created = 0;
   for (const { s: st } of list) {
     const before = created;
@@ -1922,7 +1923,7 @@ export async function runSocialPublisher(
         eq(P.status, "planifie"),
         lte(P.scheduledAt, now),
         eq(O.isDemo, false),
-        isNull(O.suspendedAt),
+        servedOrg(),
         lt(P.attempts, MAX_ATTEMPTS),
       ),
     )

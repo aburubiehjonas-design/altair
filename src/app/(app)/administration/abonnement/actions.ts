@@ -10,6 +10,7 @@ import {
   cancelSubscription,
   changeSubscription,
   openBillingPortal,
+  openUnpaidInvoice,
   resumeSubscription,
   startCheckout,
 } from "@/lib/services/billing/subscription";
@@ -31,7 +32,7 @@ const choice = (f: FormData) => ({
 });
 
 export async function checkoutAction(_p: FormState, f: FormData): Promise<FormState> {
-  const s = await requirePage("structure.manage");
+  const s = await requirePage("structure.manage", { arret: true });
   let url: string;
   try {
     url = (await startCheckout(s.ctx, choice(f), siteUrl())).url;
@@ -42,18 +43,18 @@ export async function checkoutAction(_p: FormState, f: FormData): Promise<FormSt
 }
 
 export async function changeAction(_p: FormState, f: FormData): Promise<FormState> {
-  const s = await requirePage("structure.manage");
+  const s = await requirePage("structure.manage", { arret: true });
   try {
     await changeSubscription(s.ctx, choice(f));
   } catch (e) {
     return fail(e);
   }
   revalidatePath("/", "layout");
-  return { status: "success", message: "Abonnement modifié. L'écart du mois en cours sera sur la prochaine facture." };
+  return { status: "success", message: "Formule enregistrée." };
 }
 
 export async function cancelAction(_p: FormState, _f: FormData): Promise<FormState> {
-  const s = await requirePage("structure.manage");
+  const s = await requirePage("structure.manage", { arret: true });
   try {
     await cancelSubscription(s.ctx);
   } catch (e) {
@@ -64,7 +65,7 @@ export async function cancelAction(_p: FormState, _f: FormData): Promise<FormSta
 }
 
 export async function resumeAction(_p: FormState, _f: FormData): Promise<FormState> {
-  const s = await requirePage("structure.manage");
+  const s = await requirePage("structure.manage", { arret: true });
   try {
     await resumeSubscription(s.ctx);
   } catch (e) {
@@ -74,8 +75,22 @@ export async function resumeAction(_p: FormState, _f: FormData): Promise<FormSta
   return { status: "success", message: "Résiliation annulée : votre abonnement continue." };
 }
 
+/** Page de paiement de la facture en retard ; déjà réglée, l'accès rouvre. */
+export async function payInvoiceAction(_p: FormState, _f: FormData): Promise<FormState> {
+  const s = await requirePage("structure.manage", { arret: true });
+  let invoice: { url: string } | null;
+  try {
+    invoice = await openUnpaidInvoice(s.ctx);
+  } catch (e) {
+    return fail(e);
+  }
+  if (invoice) redirect(invoice.url);
+  revalidatePath("/", "layout");
+  return { status: "success", message: "Votre facture est réglée." };
+}
+
 export async function portalAction(_p: FormState, _f: FormData): Promise<FormState> {
-  const s = await requirePage("structure.manage");
+  const s = await requirePage("structure.manage", { arret: true });
   let url: string;
   try {
     url = (await openBillingPortal(s.ctx, siteUrl())).url;
