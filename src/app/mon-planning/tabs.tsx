@@ -33,7 +33,10 @@ const TABS = [
 
 function isActive(path: string, t: (typeof TABS)[number]) {
   return t.href === "/mon-planning"
-    ? path === t.href || path.startsWith("/mon-planning/signer") || path.startsWith("/mon-planning/equipe")
+    ? path === t.href ||
+        path.startsWith("/mon-planning/signer") ||
+        path.startsWith("/mon-planning/equipe") ||
+        path.startsWith("/mon-planning/qcm")
     : t.match.some((m) => path === m || path.startsWith(`${m}/`));
 }
 

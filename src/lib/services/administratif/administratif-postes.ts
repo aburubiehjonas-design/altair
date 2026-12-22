@@ -70,7 +70,7 @@ const loadSheets = (ctx: AccessContext, establishmentId: string, dbx: DB) =>
 type Sheet = Awaited<ReturnType<typeof loadSheets>>[number];
 
 /** Salariés présents ou à venir de l'établissement et intitulé de leur contrat en cours (sinon du prochain). */
-async function staffOf(ctx: AccessContext, establishmentId: string, today: string, dbx: DB) {
+export async function staffOf(ctx: AccessContext, establishmentId: string, today: string, dbx: DB) {
   const E = schema.employees,
     K = schema.employeeContracts;
   const rows = await dbx

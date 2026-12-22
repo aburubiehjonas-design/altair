@@ -604,6 +604,42 @@ erDiagram
     text__ published_teams
     bytea published_pdf
   }
+  sales_guides {
+    uuid establishment_id PK
+    uuid organization_id FK
+    jsonb steps
+    integer version
+    boolean quiz_enabled
+    date quiz_since
+    integer quiz_size
+    int4__ quiz_days
+    text__ quiz_positions
+    integer quiz_draw
+    jsonb quiz_custom
+    uuid updated_by FK
+    timestamptz updated_at
+    timestamptz created_at
+  }
+  sales_quiz_answers {
+    uuid id PK
+    uuid organization_id FK
+    uuid quiz_id FK
+    uuid employee_id FK
+    int4__ picks
+    integer correct
+    integer total
+    timestamptz created_at
+  }
+  sales_quizzes {
+    uuid id PK
+    uuid organization_id FK
+    uuid establishment_id FK
+    date day
+    integer steps_version
+    jsonb questions
+    jsonb step_titles
+    timestamptz created_at
+  }
   shift_templates {
     uuid id PK
     uuid organization_id FK
@@ -778,6 +814,7 @@ erDiagram
   employees ||--o{ planning_signature_requests : "organization_id, employee_id"
   employees ||--o{ planning_signatures : "employee_id"
   employees ||--o{ planning_signatures : "organization_id, employee_id"
+  employees ||--o{ sales_quiz_answers : "employee_id"
   employees ||--o{ shifts : "employee_id"
   employees ||--o{ shifts : "organization_id, employee_id"
   employees ||--o{ signature_requests : "employee_id"
@@ -804,6 +841,8 @@ erDiagram
   establishments ||--o{ planning_signature_requests : "establishment_id"
   establishments ||--o{ planning_signatures : "establishment_id"
   establishments ||--o{ planning_weeks : "establishment_id"
+  establishments ||--o{ sales_guides : "establishment_id"
+  establishments ||--o{ sales_quizzes : "establishment_id"
   establishments ||--o{ shift_templates : "establishment_id"
   establishments ||--o{ shifts : "establishment_id"
   establishments ||--o{ signature_requests : "establishment_id"
@@ -851,6 +890,9 @@ erDiagram
   organizations ||--o{ planning_signature_requests : "organization_id"
   organizations ||--o{ planning_signatures : "organization_id"
   organizations ||--o{ planning_weeks : "organization_id"
+  organizations ||--o{ sales_guides : "organization_id"
+  organizations ||--o{ sales_quiz_answers : "organization_id"
+  organizations ||--o{ sales_quizzes : "organization_id"
   organizations ||--o{ shift_templates : "organization_id"
   organizations ||--o{ shifts : "organization_id"
   organizations ||--o{ signature_requests : "organization_id"
@@ -858,6 +900,7 @@ erDiagram
   organizations ||--o{ staff_meals : "organization_id"
   recipes ||--o{ staff_meals : "organization_id, recipe_id"
   recipes ||--o{ staff_meals : "recipe_id"
+  sales_quizzes ||--o{ sales_quiz_answers : "quiz_id"
   skills ||--o{ employee_skills : "skill_id"
   users ||--o{ absence_requests : "created_by"
   users ||--o{ absence_requests : "decided_by"
@@ -902,6 +945,7 @@ erDiagram
   users ||--o{ planning_signature_requests : "sent_by"
   users ||--o{ planning_signatures : "user_id"
   users ||--o{ planning_weeks : "published_by"
+  users ||--o{ sales_guides : "updated_by"
   users ||--o{ shift_templates : "created_by"
   users ||--o{ shifts : "created_by"
   users ||--o{ shifts : "validated_by"

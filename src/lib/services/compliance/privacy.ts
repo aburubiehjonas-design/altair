@@ -33,6 +33,7 @@ import { requireEstablishment, resolveEstablishmentScope } from "@/lib/services/
 import { listEstablishments } from "@/lib/services/account/structure";
 import { MAX_ZIP_BYTES } from "@/lib/services/finance/business-docs";
 import { todayParis } from "@/lib/web/scope";
+import { markOf } from "@/lib/administratif/sales-steps";
 import { DomainError } from "@/lib/errors";
 import { isCalendarDay } from "@/lib/format/date-heure";
 
@@ -335,6 +336,7 @@ export const EMPLOYEE_EXPORT_TABLES: Record<
   employee_trainings: { included: true, file: "formations.csv (attestations dans fichiers/)" },
   employee_reviews: { included: true, file: "entretiens.csv (comptes rendus remis dans fichiers/)" },
   employee_skills: { included: true, file: "competences.csv" },
+  sales_quiz_answers: { included: true, file: "qcm.csv (note, questions posées et réponses données)" },
   staff_meals: { included: true, file: "repas_personnel.csv (plat, prix payé, valeur du repas)" },
   employee_availabilities: { included: true, file: "disponibilites.csv" },
   planning_rest_prefills: {
@@ -632,6 +634,30 @@ export async function exportEmployeeData(
       "pointages.csv",
       ["Journée", "Heure", "Type", "Source", "Statut", "Motif", "Motif d'annulation"],
       clocks.map((k) => [k.day, iso(k.at), k.kind, k.source, k.status, k.reason, k.cancelReason]),
+    ),
+  );
+
+  const QA = schema.salesQuizAnswers,
+    QZ = schema.salesQuizzes;
+  const quizzes = await dbx
+    .select({ day: QZ.day, questions: QZ.questions, picks: QA.picks, correct: QA.correct, total: QA.total })
+    .from(QA)
+    .innerJoin(QZ, eq(QZ.id, QA.quizId))
+    .where(mine(QA))
+    .orderBy(asc(QZ.day));
+  entries.push(
+    csvEntry(
+      "qcm.csv",
+      ["Date", "Note sur 20", "Question", "Réponse donnée", "Bonne réponse"],
+      quizzes.flatMap((x) =>
+        x.questions.map((q, i) => [
+          x.day,
+          markOf(x.correct, x.total),
+          q.text,
+          q.answers[x.picks[i]!] ?? null,
+          q.answers[0]!,
+        ]),
+      ),
     ),
   );
 

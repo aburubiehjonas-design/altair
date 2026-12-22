@@ -14,6 +14,7 @@ import {
   IdCard,
   Landmark,
   Leaf,
+  ListChecks,
   Lock,
   Music,
   ReceiptText,
@@ -42,6 +43,7 @@ const ICONS: Record<string, LucideIcon> = {
   IdCard,
   Landmark,
   Leaf,
+  ListChecks,
   Music,
   ReceiptText,
   Scale,
@@ -93,6 +95,7 @@ const PAGES = [
   { href: "/administratif/affichage", label: "Affichage obligatoire" },
   { href: "/administratif/annuaire", label: "Annuaire" },
   { href: "/administratif/postes", label: "Fiches de poste" },
+  { href: "/administratif/ventes", label: "Étapes de vente" },
 ];
 
 /** En-tête commun des pages Administratif : titre, choix du restaurant et liste des pages au téléphone. */

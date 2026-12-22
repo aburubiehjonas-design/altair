@@ -30,6 +30,7 @@ import { runAuditChainChecks } from "@/lib/services/core/audit-chain";
 import { runRetention } from "@/lib/services/compliance/retention";
 import { sealLegacyEmployeeFiles, sealLegacySignaturePdfs } from "@/lib/services/team/file-encryption";
 import { purgeExpiredPunchProofs } from "@/lib/services/team/clock";
+import { purgeOldQuizzes } from "@/lib/services/administratif/administratif-qcm";
 import { runPestReminders } from "@/lib/services/haccp/pest-control";
 import { runSignatureReminders } from "@/lib/services/team/signatures";
 import { runTransportReminders } from "@/lib/services/team/transport";
@@ -374,6 +375,14 @@ export function schedulerSteps(now: Date): SchedulerStep[] {
       run: async () => {
         const n = await purgeExpiredPunchProofs();
         if (n) info(`preuves de pointage : ${n} photo(s) ou signature(s) de plus de 31 jours effacée(s)`);
+      },
+    },
+    // QCM des étapes de vente : notes effacées après 12 mois, comme l'annonce la note d'information (v0.804).
+    {
+      name: "notes de QCM",
+      run: async () => {
+        const n = await purgeOldQuizzes();
+        if (n) info(`QCM : ${n} questionnaire(s) de plus de 12 mois effacé(s)`);
       },
     },
     // Durées de conservation (v0.489) : préavis 30 jours, puis effacement ou anonymisation des données personnelles arrivées à échéance.

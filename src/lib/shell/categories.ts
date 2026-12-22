@@ -248,6 +248,7 @@ export function administratifEntries(): NavEntry[] {
     { href: "/administratif/affichage", label: "Affichage obligatoire", icon: "ClipboardCheck", also: [] },
     { href: "/administratif/annuaire", label: "Annuaire", icon: "BookUser", also: [] },
     { href: "/administratif/postes", label: "Fiches de poste", icon: "IdCard", also: [] },
+    { href: "/administratif/ventes", label: "Étapes de vente", icon: "ListChecks", also: [] },
   ];
 }
 
