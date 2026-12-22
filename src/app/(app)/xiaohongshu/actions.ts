@@ -1,5 +1,5 @@
 "use server";
-/** Xiaohongshu (v0.790) : relier, préparer, valider, noter comme publiée, recopier les chiffres. Rien n'est envoyé à Xiaohongshu. */
+/** Xiaohongshu (v0.791) : relier, préparer, valider, noter comme publiée, recopier les chiffres. Rien n'est envoyé à Xiaohongshu. */
 import { revalidatePath } from "next/cache";
 import { requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError } from "@/lib/auth/permissions";

@@ -1,5 +1,5 @@
 /**
- * Xiaohongshu (Marketing, v0.790) : compte relié par établissement, publications préparées en chinois, rappels et chiffres
+ * Xiaohongshu (Marketing, v0.791) : compte relié par établissement, publications préparées en chinois, rappels et chiffres
  * recopiés. AUCUN appel à Xiaohongshu : publier et commenter depuis un logiciel n'est pas ouvert (vérifié le 22/12/2026) et
  * les comptes tenus par un robot sont fermés. ALTAIR prépare et sonne ; une personne appuie sur Publier.
  */

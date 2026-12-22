@@ -453,7 +453,7 @@ export const MODULES: readonly ModuleDef[] = [
     href: "/xiaohongshu",
     specSection: 24,
     summary:
-      "Xiaohongshu (v0.790, Marketing) : le réseau des voyageurs chinois. Un compte par établissement (lien du profil, jamais de mot de passe). ALTAIR prépare le texte chinois et sa traduction, les hashtags et les photos en 1080 × 1440, contrôle les règles, sonne à l'heure et propose la réponse à un commentaire collé. Une personne appuie sur Publier : la plateforme n'ouvre ni la publication ni les commentaires aux logiciels. Statistiques recopiées à la main.",
+      "Xiaohongshu (v0.791, Marketing) : le réseau des voyageurs chinois. Un compte par établissement (lien du profil, jamais de mot de passe). ALTAIR prépare le texte chinois et sa traduction, les hashtags et les photos en 1080 × 1440, contrôle les règles, sonne à l'heure et propose la réponse à un commentaire collé. Une personne appuie sur Publier : la plateforme n'ouvre ni la publication ni les commentaires aux logiciels. Statistiques recopiées à la main.",
   },
   {
     slug: "marketing-aujourdhui",

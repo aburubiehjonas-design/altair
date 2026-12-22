@@ -1,4 +1,4 @@
-/** Xiaohongshu (v0.790) : établissement affiché, bandeau « compte à relier », vignette et dates communes aux écrans. */
+/** Xiaohongshu (v0.791) : établissement affiché, bandeau « compte à relier », vignette et dates communes aux écrans. */
 import Link from "next/link";
 import type { requirePage } from "@/lib/auth/session";
 import { frLongDay, parisDay, parisTime } from "@/lib/social/rules";

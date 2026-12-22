@@ -55,7 +55,7 @@ const chip = (on: boolean) =>
 const area =
   "w-full rounded-btn border border-border bg-surface px-3 py-2 text-base leading-relaxed text-fg shadow-xs lg:text-sm";
 
-/** Préparer (v0.790) : sujet → texte chinois, traduction, hashtags, photos, contrôle. Le serveur refait le contrôle. */
+/** Préparer (v0.791) : sujet → texte chinois, traduction, hashtags, photos, contrôle. Le serveur refait le contrôle. */
 export function XhsComposer({
   establishmentId,
   facts,

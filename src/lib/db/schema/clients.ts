@@ -1537,7 +1537,7 @@ export const socialVideoParts = pgTable(
 );
 
 /**
- * Xiaohongshu (v0.790) : compte relié (un lien de profil par établissement, jamais de mot de passe) et réglages. Rangé à part
+ * Xiaohongshu (v0.791) : compte relié (un lien de profil par établissement, jamais de mot de passe) et réglages. Rangé à part
  * des réseaux Meta : rien de Xiaohongshu ne passe par le planificateur Instagram / Facebook.
  */
 export const xiaohongshuProfiles = pgTable(
@@ -1573,11 +1573,14 @@ export const xiaohongshuProfiles = pgTable(
     uniqueIndex("xiaohongshu_profiles_account_uq")
       .on(t.organizationId, t.accountKey)
       .where(sql`${t.accountKey} IS NOT NULL`),
+    index("xiaohongshu_profiles_org_idx").on(t.organizationId),
+    index("xiaohongshu_profiles_linked_by_idx").on(t.linkedBy),
+    index("xiaohongshu_profiles_updated_by_idx").on(t.updatedBy),
     check("xiaohongshu_profiles_link_ck", sql`(${t.accountKey} IS NULL) = (${t.accountName} IS NULL)`),
   ],
 );
 
-/** Publications Xiaohongshu préparées par ALTAIR et publiées à la main par une personne (v0.790). */
+/** Publications Xiaohongshu préparées par ALTAIR et publiées à la main par une personne (v0.791). */
 export const xiaohongshuPosts = pgTable(
   "xiaohongshu_posts",
   {
@@ -1627,6 +1630,9 @@ export const xiaohongshuPosts = pgTable(
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [
+    index("xiaohongshu_posts_establishment_idx").on(t.establishmentId),
+    index("xiaohongshu_posts_approved_by_idx").on(t.approvedBy),
+    index("xiaohongshu_posts_created_by_idx").on(t.createdBy),
     index("xiaohongshu_posts_cal_idx").on(t.organizationId, t.establishmentId, t.scheduledAt),
     index("xiaohongshu_posts_remind_idx")
       .on(t.remindAt)

@@ -1,5 +1,5 @@
 {
-  "id": "e5cf639b-5daa-4b84-bf07-d660ea3d47d1",
+  "id": "c0f9e6ca-4992-4c92-9b51-2180fdb381af",
   "prevId": "652bb051-57ea-4d98-a1ee-892ada32a2ab",
   "version": "7",
   "dialect": "postgresql",
@@ -52958,6 +52958,51 @@
         }
       },
       "indexes": {
+        "xiaohongshu_posts_establishment_idx": {
+          "name": "xiaohongshu_posts_establishment_idx",
+          "columns": [
+            {
+              "expression": "establishment_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "xiaohongshu_posts_approved_by_idx": {
+          "name": "xiaohongshu_posts_approved_by_idx",
+          "columns": [
+            {
+              "expression": "approved_by",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "xiaohongshu_posts_created_by_idx": {
+          "name": "xiaohongshu_posts_created_by_idx",
+          "columns": [
+            {
+              "expression": "created_by",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
         "xiaohongshu_posts_cal_idx": {
           "name": "xiaohongshu_posts_cal_idx",
           "columns": [
@@ -53273,6 +53318,51 @@
           ],
           "isUnique": true,
           "where": "\"xiaohongshu_profiles\".\"account_key\" IS NOT NULL",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "xiaohongshu_profiles_org_idx": {
+          "name": "xiaohongshu_profiles_org_idx",
+          "columns": [
+            {
+              "expression": "organization_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "xiaohongshu_profiles_linked_by_idx": {
+          "name": "xiaohongshu_profiles_linked_by_idx",
+          "columns": [
+            {
+              "expression": "linked_by",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "xiaohongshu_profiles_updated_by_idx": {
+          "name": "xiaohongshu_profiles_updated_by_idx",
+          "columns": [
+            {
+              "expression": "updated_by",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
           "concurrently": false,
           "method": "btree",
           "with": {}

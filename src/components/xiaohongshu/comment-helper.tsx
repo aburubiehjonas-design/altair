@@ -11,7 +11,7 @@ const SAMPLES = [
   { fr: "Alipay ?", zh: "可以用支付宝吗？" },
 ];
 
-/** Réponse proposée à un commentaire collé (v0.790) : rien n'est lu ni envoyé chez Xiaohongshu, rien n'est enregistré. */
+/** Réponse proposée à un commentaire collé (v0.791) : rien n'est lu ni envoyé chez Xiaohongshu, rien n'est enregistré. */
 export function XhsCommentHelper({ facts, today }: { facts: XhsFacts; today: string }) {
   const [text, setText] = useState("");
   const [copied, setCopied] = useState<"oui" | "non" | null>(null);

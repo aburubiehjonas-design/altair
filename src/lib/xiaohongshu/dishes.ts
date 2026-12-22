@@ -1,5 +1,5 @@
 /**
- * Plats français courants et leur nom usuel en chinois simplifié (v0.790). Correspondance exacte seulement (après retrait
+ * Plats français courants et leur nom usuel en chinois simplifié (v0.791). Correspondance exacte seulement (après retrait
  * de « maison », « du chef »…) : un plat inconnu n'est jamais traduit à moitié, le restaurant écrit lui-même son nom.
  */
 const TABLE: Record<string, string> = {

@@ -15,7 +15,7 @@ const watchPointer = (fn: () => void) => {
 };
 
 /**
- * Publier (v0.790) : trois gestes au téléphone (partager les photos, coller le texte, coller le titre), avec le site
+ * Publier (v0.791) : trois gestes au téléphone (partager les photos, coller le texte, coller le titre), avec le site
  * officiel à l'ordinateur. ALTAIR n'envoie rien à Xiaohongshu : tout passe par la personne, son partage et son presse-papiers.
  */
 export function XhsPublishSteps({

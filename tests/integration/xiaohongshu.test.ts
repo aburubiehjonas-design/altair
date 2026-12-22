@@ -100,7 +100,7 @@ afterAll(async () => {
   await pool.end();
 });
 
-describe("liaison par établissement (v0.790)", () => {
+describe("liaison par établissement (v0.791)", () => {
   it("chaque établissement a son compte ; un compte ne sert qu'une fois ; délier garde les publications", async () => {
     await linkXhsAccount(A.ctx, { establishmentId: est, name: "巴黎小馆", profile: PROFILE });
     expect(await getXhsProfile(A.ctx, est)).toMatchObject({ linked: true, accountName: "巴黎小馆" });

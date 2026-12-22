@@ -1,5 +1,5 @@
 /**
- * Xiaohongshu (Marketing, v0.790) : règles pures, utilisées par l'écran et par le serveur. Aucun appel à Xiaohongshu :
+ * Xiaohongshu (Marketing, v0.791) : règles pures, utilisées par l'écran et par le serveur. Aucun appel à Xiaohongshu :
  * la plateforme n'ouvre ni la publication ni les commentaires aux logiciels (vérifié le 22/12/2026, voir
  * INTEGRATION_REGISTRY.md) et ferme les comptes tenus par un robot. ALTAIR prépare, une personne publie.
  * Les faits (prix, horaires, adresse, fermetures) viennent d'ALTAIR ; un fait absent n'est pas écrit.

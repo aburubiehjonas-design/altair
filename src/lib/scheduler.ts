@@ -454,7 +454,7 @@ export function schedulerSteps(now: Date): SchedulerStep[] {
           );
       },
     },
-    // Xiaohongshu (v0.790) : publications préparées « à valider ». Aucun appel à Xiaohongshu ; les sonneries ont leur propre boucle.
+    // Xiaohongshu (v0.791) : publications préparées « à valider ». Aucun appel à Xiaohongshu ; les sonneries ont leur propre boucle.
     {
       name: "xiaohongshu",
       module: "xiaohongshu",
@@ -686,7 +686,7 @@ async function pennylaneChangesTick(now = new Date()) {
   }
 }
 
-/** Verrou PostgreSQL des sonneries Xiaohongshu (v0.790). */
+/** Verrou PostgreSQL des sonneries Xiaohongshu (v0.791). */
 const XHS_LOCK_KEY = 74_102_029;
 let xhsRunning = false;
 /** Sonneries Xiaohongshu : chaque minute, pour sonner à l'heure choisie (publier, regarder les commentaires). */

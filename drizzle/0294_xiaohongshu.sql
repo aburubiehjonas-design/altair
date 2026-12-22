@@ -65,10 +65,16 @@ ALTER TABLE "xiaohongshu_profiles" ADD CONSTRAINT "xiaohongshu_profiles_establis
 ALTER TABLE "xiaohongshu_profiles" ADD CONSTRAINT "xiaohongshu_profiles_organization_id_organizations_id_fk" FOREIGN KEY ("organization_id") REFERENCES "public"."organizations"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "xiaohongshu_profiles" ADD CONSTRAINT "xiaohongshu_profiles_linked_by_users_id_fk" FOREIGN KEY ("linked_by") REFERENCES "public"."users"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "xiaohongshu_profiles" ADD CONSTRAINT "xiaohongshu_profiles_updated_by_users_id_fk" FOREIGN KEY ("updated_by") REFERENCES "public"."users"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
+CREATE INDEX "xiaohongshu_posts_establishment_idx" ON "xiaohongshu_posts" USING btree ("establishment_id");--> statement-breakpoint
+CREATE INDEX "xiaohongshu_posts_approved_by_idx" ON "xiaohongshu_posts" USING btree ("approved_by");--> statement-breakpoint
+CREATE INDEX "xiaohongshu_posts_created_by_idx" ON "xiaohongshu_posts" USING btree ("created_by");--> statement-breakpoint
 CREATE INDEX "xiaohongshu_posts_cal_idx" ON "xiaohongshu_posts" USING btree ("organization_id","establishment_id","scheduled_at");--> statement-breakpoint
 CREATE INDEX "xiaohongshu_posts_remind_idx" ON "xiaohongshu_posts" USING btree ("remind_at") WHERE "xiaohongshu_posts"."remind_at" IS NOT NULL;--> statement-breakpoint
 CREATE INDEX "xiaohongshu_posts_comments_idx" ON "xiaohongshu_posts" USING btree ("comments_at") WHERE "xiaohongshu_posts"."comments_at" IS NOT NULL;--> statement-breakpoint
 CREATE UNIQUE INDEX "xiaohongshu_posts_source_uq" ON "xiaohongshu_posts" USING btree ("establishment_id","source","source_key") WHERE "xiaohongshu_posts"."source_key" IS NOT NULL;--> statement-breakpoint
 CREATE UNIQUE INDEX "xiaohongshu_profiles_account_uq" ON "xiaohongshu_profiles" USING btree ("organization_id","account_key") WHERE "xiaohongshu_profiles"."account_key" IS NOT NULL;--> statement-breakpoint
+CREATE INDEX "xiaohongshu_profiles_org_idx" ON "xiaohongshu_profiles" USING btree ("organization_id");--> statement-breakpoint
+CREATE INDEX "xiaohongshu_profiles_linked_by_idx" ON "xiaohongshu_profiles" USING btree ("linked_by");--> statement-breakpoint
+CREATE INDEX "xiaohongshu_profiles_updated_by_idx" ON "xiaohongshu_profiles" USING btree ("updated_by");--> statement-breakpoint
 -- Isolation par organisation (ADR-180).
 SELECT altair_enable_tenant_rls();

@@ -1,4 +1,4 @@
-/** Réglages › Connexions : un compte Xiaohongshu par établissement (v0.790). Seul le lien du profil est noté. */
+/** Réglages › Connexions : un compte Xiaohongshu par établissement (v0.791). Seul le lien du profil est noté. */
 import { hasPermission } from "@/lib/auth/permissions";
 import { getXhsProfile } from "@/lib/services/marketing/xiaohongshu";
 import { profileUrl } from "@/lib/xiaohongshu/rules";

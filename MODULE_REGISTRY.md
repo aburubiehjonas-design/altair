@@ -43,7 +43,7 @@ La page `/modules` affiche l'état de tous les modules ; `tests/unit/registries.
 | Newsletter (marketing) | 23 | 8 | En développement (v0.447.0) | Campagnes e-mail aux clients d'accord (accord coché en réservant), désabonnement ; de retour dans Marketing sous le nom « Newsletter » en v0.445 |
 | Réservations Google | 23 | 8 | En développement (v0.447.0) | Bouton « Réserver une table » de la fiche Google (Place Actions) vers la page ALTAIR, couverts par jour, confirmations |
 | WhatsApp | 23 | 8 | En développement (v0.477.0) | Annonce sans frais par wa.me depuis l'application WhatsApp Business, bouton « Écrire sur WhatsApp » ; envoi automatique payant (API Cloud de Meta) retiré en v0.477 |
-| Xiaohongshu | 24 | 8 | En développement (v0.790.0) | Publications préparées en chinois, contrôle, rappels, réponses proposées, statistiques recopiées ; publication par une personne (aucune API ouverte) |
+| Xiaohongshu | 24 | 8 | En développement (v0.791.0) | Publications préparées en chinois, contrôle, rappels, réponses proposées, statistiques recopiées ; publication par une personne (aucune API ouverte) |
 | Rapports | 34 | 9 | En développement (v0.31.0) | Rapport de gestion PDF, exports CSV pour Excel, envoi automatique hebdomadaire ou mensuel ; v0.88 : rapport quotidien, nom, heure et jours d'envoi, PDF joint, notification dans ALTAIR (ADR-098) ; v0.89 : rapport journalier de fermeture `/rapports/fermeture` (par établissement et par jour, comparaisons J-1 / N-1, objectif du jour, PDF) et type « fermeture » des envois programmés (ADR-099) |
 | Investissements | 36 | 10 | En développement (v0.37.0) | Simulations de rachat, travaux, ouverture : emprunt, amortissement, EBE retraité, DSCR, scénarios dégradés, variantes |
 
