@@ -201,6 +201,8 @@ const GROUPS: { key: string; label: string; tables: Record<string, string> }[] =
       studio_visuals: "visuels",
       social_settings: "réglages des réseaux sociaux",
       social_posts: "publications Instagram et Facebook",
+      xiaohongshu_profiles: "compte et réglages Xiaohongshu",
+      xiaohongshu_posts: "publications Xiaohongshu",
     },
   },
   {

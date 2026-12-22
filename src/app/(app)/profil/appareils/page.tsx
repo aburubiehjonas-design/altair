@@ -69,7 +69,7 @@ function Details({ d }: { d: ConnectedDevice }) {
   );
 }
 
-/** Appareils connectés du compte administrateur ALTAIR (v0.792) : 404 pour tout autre compte. */
+/** Appareils connectés du compte administrateur ALTAIR (v0.796) : 404 pour tout autre compte. */
 export default async function ConnectedDevicesPage() {
   const s = await requirePage();
   if (!(await isPlatformAdmin(s.user.id))) notFound();

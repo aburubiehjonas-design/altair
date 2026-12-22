@@ -5,7 +5,7 @@ Fichier généré par `pnpm db:dictionnaire` (scripts/dictionnaire-donnees.ts) d
 `src/lib/db/schema/`. Colonnes « personnel » et « secret » : même classement qu'Admin ALTAIR › Base de données
 (jamais affichées en clair).
 
-304 tables, 4036 colonnes, 1081 clés étrangères, 1371 index, 567 contrôles, 135 déclencheurs.
+306 tables, 4082 colonnes, 1089 clés étrangères, 1384 index, 574 contrôles, 135 déclencheurs.
 
 | Domaine | Tables | Schéma des relations |
 |---|---|---|
@@ -15,7 +15,7 @@ Fichier généré par `pnpm db:dictionnaire` (scripts/dictionnaire-donnees.ts) d
 | [HACCP et hygiène](#haccp) | 55 | [erd/haccp.mmd](erd/haccp.mmd) |
 | [Achats et stocks](#achats) | 61 | [erd/achats.mmd](erd/achats.mmd) |
 | [Finance et ventes](#finance) | 34 | [erd/finance.mmd](erd/finance.mmd) |
-| [Clients et marketing](#clients) | 49 | [erd/clients.mmd](erd/clients.mmd) |
+| [Clients et marketing](#clients) | 51 | [erd/clients.mmd](erd/clients.mmd) |
 | [Outils et automatisations](#outils) | 23 | [erd/outils.mmd](erd/outils.mmd) |
 
 <a id="securite"></a>
@@ -6805,6 +6805,8 @@ Réservations, clients, avis, réseaux, affichage, carte.
 | [studio_visuals](#t-studio_visuals) | Visuel enregistré : modèle (menu du jour, plat, événement, avis), format (carré, portrait, story, Facebook), contenu saisi et photo éventuelle. | 13 | RLS par organisation |
 | [whatsapp_sends](#t-whatsapp_sends) | Message WhatsApp automatique (modèle validé par Meta) à un client d'accord : file d'envoi et historique. | 15 | RLS par organisation |
 | [whatsapp_settings](#t-whatsapp_settings) | WhatsApp d'un établissement (v0.447, Marketing › WhatsApp) : numéro pour le bouton « Écrire sur WhatsApp » (gratuit) et, en option, compte WhatsApp Business Platform (API Cloud de Meta) du restaurant pour les envois a… | 10 | RLS par organisation |
+| [xiaohongshu_posts](#t-xiaohongshu_posts) | Publications Xiaohongshu préparées par ALTAIR et publiées à la main par une personne (v0.791). | 28 | RLS par organisation |
+| [xiaohongshu_profiles](#t-xiaohongshu_profiles) | Xiaohongshu (v0.791) : compte relié (un lien de profil par établissement, jamais de mot de passe) et réglages. | 18 | RLS par organisation |
 
 <a id="t-ad_budgets"></a>
 
@@ -8303,6 +8305,82 @@ Clés étrangères : `establishment_id` → establishments(id), suppression en c
 Index : `whatsapp_settings_org_idx` `btree (organization_id)` ; `whatsapp_settings_pkey` (clé primaire) `btree (establishment_id)` ; `whatsapp_settings_updated_by_fkx` `btree (updated_by)`.
 
 Contrôles : `whatsapp_settings_cap_ck` `CHECK (((monthly_cap >= 1) AND (monthly_cap <= 10000)))` ; `whatsapp_settings_phone_ck` `CHECK (((contact_phone IS NULL) OR (contact_phone ~ '^[1-9][0-9]{7,14}$'::text)))`.
+
+<a id="t-xiaohongshu_posts"></a>
+
+### xiaohongshu_posts
+
+Publications Xiaohongshu préparées par ALTAIR et publiées à la main par une personne (v0.791).
+
+| Colonne | Type | Vide permis | Défaut | Classe |
+|---|---|---|---|---|
+| `id` | uuid | non | `gen_random_uuid()` |  |
+| `organization_id` | uuid | non |  |  |
+| `establishment_id` | uuid | non |  |  |
+| `kind` | text | non |  |  |
+| `source` | text | non | `'manuel'::text` |  |
+| `source_key` | text | oui |  |  |
+| `label` | text | non |  |  |
+| `title` | text | non |  |  |
+| `body` | text | non |  | personnel |
+| `french` | text | oui |  |  |
+| `hashtags` | text[] | non | `'{}'::text[]` |  |
+| `media_ids` | uuid[] | non |  |  |
+| `scheduled_at` | timestamptz | non |  |  |
+| `status` | text | non |  |  |
+| `remind_at` | timestamptz | oui |  |  |
+| `published_at` | timestamptz | oui |  |  |
+| `comments_at` | timestamptz | oui |  |  |
+| `comments_step` | smallint | non | `0` |  |
+| `comments_due` | boolean | non | `false` |  |
+| `views` | integer | oui |  |  |
+| `likes` | integer | oui |  |  |
+| `saves` | integer | oui |  |  |
+| `comments` | integer | oui |  |  |
+| `stats_at` | timestamptz | oui |  |  |
+| `approved_by` | uuid | oui |  |  |
+| `created_by` | uuid | oui |  |  |
+| `created_at` | timestamptz | non | `now()` |  |
+| `updated_at` | timestamptz | non | `now()` |  |
+
+Clés étrangères : `approved_by` → users(id), suppression mise à vide ; `created_by` → users(id), suppression mise à vide ; `establishment_id` → establishments(id), suppression en cascade ; `organization_id` → organizations(id), suppression en cascade.
+
+Index : `xiaohongshu_posts_approved_by_idx` `btree (approved_by)` ; `xiaohongshu_posts_cal_idx` `btree (organization_id, establishment_id, scheduled_at)` ; `xiaohongshu_posts_comments_idx` `btree (comments_at) WHERE (comments_at IS NOT NULL)` ; `xiaohongshu_posts_created_by_idx` `btree (created_by)` ; `xiaohongshu_posts_establishment_idx` `btree (establishment_id)` ; `xiaohongshu_posts_pkey` (clé primaire) `btree (id)` ; `xiaohongshu_posts_remind_idx` `btree (remind_at) WHERE (remind_at IS NOT NULL)` ; `xiaohongshu_posts_source_uq` (unique) `btree (establishment_id, source, source_key) WHERE (source_key IS NOT NULL)`.
+
+Contrôles : `xiaohongshu_posts_kind_ck` `CHECK ((kind = ANY (ARRAY['plat'::text, 'menu'::text, 'soiree'::text, 'fermeture'::text, 'ambiance'::text])))` ; `xiaohongshu_posts_media_ck` `CHECK (((cardinality(media_ids) >= 1) AND (cardinality(media_ids) <= 18)))` ; `xiaohongshu_posts_source_ck` `CHECK ((source = ANY (ARRAY['manuel'::text, 'photo'::text, 'fermeture'::text, 'menu'::text, 'instagram'::text])))` ; `xiaohongshu_posts_stats_ck` `CHECK (((COALESCE(views, 0) >= 0) AND (COALESCE(likes, 0) >= 0) AND (COALESCE(saves, 0) >= 0) AND (COALESCE(comments, 0) >= 0)))` ; `xiaohongshu_posts_status_ck` `CHECK ((status = ANY (ARRAY['a_valider'::text, 'prete'::text, 'programmee'::text, 'publiee'::text, 'annulee'::text])))` ; `xiaohongshu_posts_text_ck` `CHECK ((((char_length(title) >= 1) AND (char_length(title) <= 20)) AND ((char_length(body) >= 1) AND (char_length(body) <= 1000)) AND (cardinality(hashtags) <= 10)))`.
+
+<a id="t-xiaohongshu_profiles"></a>
+
+### xiaohongshu_profiles
+
+Xiaohongshu (v0.791) : compte relié (un lien de profil par établissement, jamais de mot de passe) et réglages.
+
+| Colonne | Type | Vide permis | Défaut | Classe |
+|---|---|---|---|---|
+| `establishment_id` | uuid | non |  |  |
+| `organization_id` | uuid | non |  |  |
+| `account_name` | text | oui |  |  |
+| `account_key` | text | oui |  |  |
+| `linked_at` | timestamptz | oui |  |  |
+| `linked_by` | uuid | oui |  |  |
+| `auto_photos` | boolean | non | `false` |  |
+| `auto_closures` | boolean | non | `false` |  |
+| `auto_menus` | boolean | non | `false` |  |
+| `auto_instagram` | boolean | non | `false` |  |
+| `auto_since` | timestamptz | oui |  |  |
+| `remind_publish` | boolean | non | `true` |  |
+| `remind_comments` | boolean | non | `true` |  |
+| `menu_zh` | boolean | non | `false` |  |
+| `alipay` | boolean | non | `false` |  |
+| `dish_names` | jsonb | non | `'{}'::jsonb` |  |
+| `updated_by` | uuid | oui |  |  |
+| `updated_at` | timestamptz | non | `now()` |  |
+
+Clés étrangères : `establishment_id` → establishments(id), suppression en cascade ; `linked_by` → users(id), suppression mise à vide ; `organization_id` → organizations(id), suppression en cascade ; `updated_by` → users(id), suppression mise à vide.
+
+Index : `xiaohongshu_profiles_account_uq` (unique) `btree (organization_id, account_key) WHERE (account_key IS NOT NULL)` ; `xiaohongshu_profiles_linked_by_idx` `btree (linked_by)` ; `xiaohongshu_profiles_org_idx` `btree (organization_id)` ; `xiaohongshu_profiles_pkey` (clé primaire) `btree (establishment_id)` ; `xiaohongshu_profiles_updated_by_idx` `btree (updated_by)`.
+
+Contrôles : `xiaohongshu_profiles_link_ck` `CHECK (((account_key IS NULL) = (account_name IS NULL)))`.
 
 <a id="outils"></a>
 

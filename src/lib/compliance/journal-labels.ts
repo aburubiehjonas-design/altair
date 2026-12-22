@@ -197,6 +197,7 @@ export const JOURNAL_MODULES: { code: JournalModule; label: string; prefixes: re
       "pdf_studio",
       "media",
       "whatsapp",
+      "xiaohongshu",
       "feedback",
       "marketing",
     ],
@@ -258,6 +259,19 @@ export function moduleLabel(code: JournalModule): string {
 
 /** Libellés exacts : actions fréquentes ou dont le sens ne se déduit pas des mots du code. */
 const EXACT: Record<string, string> = {
+  "xiaohongshu.link": "Xiaohongshu : compte relié",
+  "xiaohongshu.unlink": "Xiaohongshu : compte délié",
+  "xiaohongshu.settings": "Xiaohongshu : réglages modifiés",
+  "xiaohongshu.post_create": "Xiaohongshu : publication programmée",
+  "xiaohongshu.post_update": "Xiaohongshu : publication modifiée",
+  "xiaohongshu.post_approve": "Xiaohongshu : publication validée",
+  "xiaohongshu.post_cancel": "Xiaohongshu : publication annulée",
+  "xiaohongshu.post_auto": "Xiaohongshu : publication préparée par ALTAIR",
+  "xiaohongshu.post_published": "Xiaohongshu : publication notée comme publiée",
+  "xiaohongshu.post_scheduled_there": "Xiaohongshu : programmée sur le site officiel",
+  "xiaohongshu.post_snooze": "Xiaohongshu : rappel repoussé d'une heure",
+  "xiaohongshu.comments_seen": "Xiaohongshu : commentaires regardés",
+  "xiaohongshu.stats": "Xiaohongshu : chiffres recopiés",
   "contract_trame.upload": "Trame de contrat déposée",
   "contract_trame.delete": "Trame de contrat retirée",
   "transport.pass_add": "Navigo et transports : justificatif ajouté",
@@ -576,6 +590,7 @@ const SUBJECT: Record<string, string> = {
   signature: "Signature",
   social: "Réseaux sociaux",
   social_post: "Publication",
+  xiaohongshu_post: "Publication Xiaohongshu",
   staff_meal: "Repas du personnel",
   stock: "Stock",
   stock_expiry_lot: "Lot à date limite",
@@ -601,6 +616,7 @@ const SUBJECT: Record<string, string> = {
   waiter_closing: "Clôture serveur",
   waitlist: "Liste d'attente",
   whatsapp: "WhatsApp",
+  xiaohongshu: "Xiaohongshu",
 };
 
 /** Ce qui a été fait, d'après le dernier mot du code d'action. */

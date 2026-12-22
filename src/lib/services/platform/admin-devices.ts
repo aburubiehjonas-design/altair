@@ -1,5 +1,5 @@
 /**
- * « Appareils connectés » du compte administrateur ALTAIR (Mon compte, v0.792, demande de Jonas du 22/12/2026 : voir où il est
+ * « Appareils connectés » du compte administrateur ALTAIR (Mon compte, v0.796, demande de Jonas du 22/12/2026 : voir où il est
  * connecté, comme sur WhatsApp). Super-administrateur seulement, droit relu en base à chaque appel.
  *
  * Un appareil = un navigateur (cookie « appareil », known_devices). Ses sessions ouvertes sont regroupées sur une ligne :

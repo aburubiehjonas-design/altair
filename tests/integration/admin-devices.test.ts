@@ -8,7 +8,7 @@ import { disconnectAdminDevices, forgetAdminDevice, listAdminDevices } from "@/l
 import { activityLabel } from "@/lib/platform/device-activity";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
-// Page « Appareils connectés » du compte administrateur ALTAIR (v0.792). Données fictives.
+// Page « Appareils connectés » du compte administrateur ALTAIR (v0.796). Données fictives.
 const PC = { ip: "203.0.113.10", userAgent: "Mozilla/5.0 (Windows NT 10.0) Chrome/131.0 Safari/537.36" };
 const PHONE = { ip: "198.51.100.7", userAgent: "Mozilla/5.0 (iPhone) Version/18.0 Mobile/15E148 Safari/604.1" };
 let admin: Awaited<ReturnType<typeof makeTenant>>;

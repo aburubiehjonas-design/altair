@@ -1,5 +1,5 @@
 {
-  "id": "caa84757-d047-452d-8394-01dac352c564",
+  "id": "c0f9e6ca-4992-4c92-9b51-2180fdb381af",
   "prevId": "652bb051-57ea-4d98-a1ee-892ada32a2ab",
   "version": "7",
   "dialect": "postgresql",
@@ -4877,18 +4877,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "last_seen_at": {
-          "name": "last_seen_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "device_id": {
-          "name": "device_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -4903,21 +4891,6 @@
           "columns": [
             {
               "expression": "user_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "sessions_device_id_fk_idx": {
-          "name": "sessions_device_id_fk_idx",
-          "columns": [
-            {
-              "expression": "device_id",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
@@ -4967,19 +4940,6 @@
             "id"
           ],
           "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "sessions_device_id_known_devices_id_fk": {
-          "name": "sessions_device_id_known_devices_id_fk",
-          "tableFrom": "sessions",
-          "tableTo": "known_devices",
-          "columnsFrom": [
-            "device_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "set null",
           "onUpdate": "no action"
         }
       },
@@ -52813,6 +52773,662 @@
         "whatsapp_settings_phone_ck": {
           "name": "whatsapp_settings_phone_ck",
           "value": "\"whatsapp_settings\".\"contact_phone\" IS NULL OR \"whatsapp_settings\".\"contact_phone\" ~ '^[1-9][0-9]{7,14}$'"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.xiaohongshu_posts": {
+      "name": "xiaohongshu_posts",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "organization_id": {
+          "name": "organization_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "establishment_id": {
+          "name": "establishment_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "kind": {
+          "name": "kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "source": {
+          "name": "source",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'manuel'"
+        },
+        "source_key": {
+          "name": "source_key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "label": {
+          "name": "label",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "title": {
+          "name": "title",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "body": {
+          "name": "body",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "french": {
+          "name": "french",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "hashtags": {
+          "name": "hashtags",
+          "type": "text[]",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{}'::text[]"
+        },
+        "media_ids": {
+          "name": "media_ids",
+          "type": "uuid[]",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "scheduled_at": {
+          "name": "scheduled_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "remind_at": {
+          "name": "remind_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "published_at": {
+          "name": "published_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "comments_at": {
+          "name": "comments_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "comments_step": {
+          "name": "comments_step",
+          "type": "smallint",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "comments_due": {
+          "name": "comments_due",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "views": {
+          "name": "views",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "likes": {
+          "name": "likes",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "saves": {
+          "name": "saves",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "comments": {
+          "name": "comments",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "stats_at": {
+          "name": "stats_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "approved_by": {
+          "name": "approved_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_by": {
+          "name": "created_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "xiaohongshu_posts_establishment_idx": {
+          "name": "xiaohongshu_posts_establishment_idx",
+          "columns": [
+            {
+              "expression": "establishment_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "xiaohongshu_posts_approved_by_idx": {
+          "name": "xiaohongshu_posts_approved_by_idx",
+          "columns": [
+            {
+              "expression": "approved_by",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "xiaohongshu_posts_created_by_idx": {
+          "name": "xiaohongshu_posts_created_by_idx",
+          "columns": [
+            {
+              "expression": "created_by",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "xiaohongshu_posts_cal_idx": {
+          "name": "xiaohongshu_posts_cal_idx",
+          "columns": [
+            {
+              "expression": "organization_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "establishment_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "scheduled_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "xiaohongshu_posts_remind_idx": {
+          "name": "xiaohongshu_posts_remind_idx",
+          "columns": [
+            {
+              "expression": "remind_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"xiaohongshu_posts\".\"remind_at\" IS NOT NULL",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "xiaohongshu_posts_comments_idx": {
+          "name": "xiaohongshu_posts_comments_idx",
+          "columns": [
+            {
+              "expression": "comments_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"xiaohongshu_posts\".\"comments_at\" IS NOT NULL",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "xiaohongshu_posts_source_uq": {
+          "name": "xiaohongshu_posts_source_uq",
+          "columns": [
+            {
+              "expression": "establishment_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "source",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "source_key",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"xiaohongshu_posts\".\"source_key\" IS NOT NULL",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "xiaohongshu_posts_organization_id_organizations_id_fk": {
+          "name": "xiaohongshu_posts_organization_id_organizations_id_fk",
+          "tableFrom": "xiaohongshu_posts",
+          "tableTo": "organizations",
+          "columnsFrom": [
+            "organization_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "xiaohongshu_posts_establishment_id_establishments_id_fk": {
+          "name": "xiaohongshu_posts_establishment_id_establishments_id_fk",
+          "tableFrom": "xiaohongshu_posts",
+          "tableTo": "establishments",
+          "columnsFrom": [
+            "establishment_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "xiaohongshu_posts_approved_by_users_id_fk": {
+          "name": "xiaohongshu_posts_approved_by_users_id_fk",
+          "tableFrom": "xiaohongshu_posts",
+          "tableTo": "users",
+          "columnsFrom": [
+            "approved_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        },
+        "xiaohongshu_posts_created_by_users_id_fk": {
+          "name": "xiaohongshu_posts_created_by_users_id_fk",
+          "tableFrom": "xiaohongshu_posts",
+          "tableTo": "users",
+          "columnsFrom": [
+            "created_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "xiaohongshu_posts_kind_ck": {
+          "name": "xiaohongshu_posts_kind_ck",
+          "value": "\"xiaohongshu_posts\".\"kind\" IN ('plat', 'menu', 'soiree', 'fermeture', 'ambiance')"
+        },
+        "xiaohongshu_posts_source_ck": {
+          "name": "xiaohongshu_posts_source_ck",
+          "value": "\"xiaohongshu_posts\".\"source\" IN ('manuel', 'photo', 'fermeture', 'menu', 'instagram')"
+        },
+        "xiaohongshu_posts_status_ck": {
+          "name": "xiaohongshu_posts_status_ck",
+          "value": "\"xiaohongshu_posts\".\"status\" IN ('a_valider', 'prete', 'programmee', 'publiee', 'annulee')"
+        },
+        "xiaohongshu_posts_text_ck": {
+          "name": "xiaohongshu_posts_text_ck",
+          "value": "char_length(\"xiaohongshu_posts\".\"title\") BETWEEN 1 AND 20 AND char_length(\"xiaohongshu_posts\".\"body\") BETWEEN 1 AND 1000 AND cardinality(\"xiaohongshu_posts\".\"hashtags\") <= 10"
+        },
+        "xiaohongshu_posts_media_ck": {
+          "name": "xiaohongshu_posts_media_ck",
+          "value": "cardinality(\"xiaohongshu_posts\".\"media_ids\") BETWEEN 1 AND 18"
+        },
+        "xiaohongshu_posts_stats_ck": {
+          "name": "xiaohongshu_posts_stats_ck",
+          "value": "coalesce(\"xiaohongshu_posts\".\"views\", 0) >= 0 AND coalesce(\"xiaohongshu_posts\".\"likes\", 0) >= 0 AND coalesce(\"xiaohongshu_posts\".\"saves\", 0) >= 0 AND coalesce(\"xiaohongshu_posts\".\"comments\", 0) >= 0"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.xiaohongshu_profiles": {
+      "name": "xiaohongshu_profiles",
+      "schema": "",
+      "columns": {
+        "establishment_id": {
+          "name": "establishment_id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "organization_id": {
+          "name": "organization_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "account_name": {
+          "name": "account_name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "account_key": {
+          "name": "account_key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "linked_at": {
+          "name": "linked_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "linked_by": {
+          "name": "linked_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "auto_photos": {
+          "name": "auto_photos",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "auto_closures": {
+          "name": "auto_closures",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "auto_menus": {
+          "name": "auto_menus",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "auto_instagram": {
+          "name": "auto_instagram",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "auto_since": {
+          "name": "auto_since",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "remind_publish": {
+          "name": "remind_publish",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": true
+        },
+        "remind_comments": {
+          "name": "remind_comments",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": true
+        },
+        "menu_zh": {
+          "name": "menu_zh",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "alipay": {
+          "name": "alipay",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "dish_names": {
+          "name": "dish_names",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{}'::jsonb"
+        },
+        "updated_by": {
+          "name": "updated_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "xiaohongshu_profiles_account_uq": {
+          "name": "xiaohongshu_profiles_account_uq",
+          "columns": [
+            {
+              "expression": "organization_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "account_key",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"xiaohongshu_profiles\".\"account_key\" IS NOT NULL",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "xiaohongshu_profiles_org_idx": {
+          "name": "xiaohongshu_profiles_org_idx",
+          "columns": [
+            {
+              "expression": "organization_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "xiaohongshu_profiles_linked_by_idx": {
+          "name": "xiaohongshu_profiles_linked_by_idx",
+          "columns": [
+            {
+              "expression": "linked_by",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "xiaohongshu_profiles_updated_by_idx": {
+          "name": "xiaohongshu_profiles_updated_by_idx",
+          "columns": [
+            {
+              "expression": "updated_by",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "xiaohongshu_profiles_establishment_id_establishments_id_fk": {
+          "name": "xiaohongshu_profiles_establishment_id_establishments_id_fk",
+          "tableFrom": "xiaohongshu_profiles",
+          "tableTo": "establishments",
+          "columnsFrom": [
+            "establishment_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "xiaohongshu_profiles_organization_id_organizations_id_fk": {
+          "name": "xiaohongshu_profiles_organization_id_organizations_id_fk",
+          "tableFrom": "xiaohongshu_profiles",
+          "tableTo": "organizations",
+          "columnsFrom": [
+            "organization_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "xiaohongshu_profiles_linked_by_users_id_fk": {
+          "name": "xiaohongshu_profiles_linked_by_users_id_fk",
+          "tableFrom": "xiaohongshu_profiles",
+          "tableTo": "users",
+          "columnsFrom": [
+            "linked_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        },
+        "xiaohongshu_profiles_updated_by_users_id_fk": {
+          "name": "xiaohongshu_profiles_updated_by_users_id_fk",
+          "tableFrom": "xiaohongshu_profiles",
+          "tableTo": "users",
+          "columnsFrom": [
+            "updated_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "xiaohongshu_profiles_link_ck": {
+          "name": "xiaohongshu_profiles_link_ck",
+          "value": "(\"xiaohongshu_profiles\".\"account_key\" IS NULL) = (\"xiaohongshu_profiles\".\"account_name\" IS NULL)"
         }
       },
       "isRLSEnabled": false
