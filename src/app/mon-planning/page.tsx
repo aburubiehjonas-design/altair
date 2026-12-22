@@ -114,7 +114,7 @@ export default async function MyPlanningApp({
           <ChevronRight className="h-4 w-4 text-accent" aria-hidden />
         </Link>
       )}
-      {/* v0.802 : QCM des étapes de vente, ouvert pendant le service. */}
+      {/* v0.804 : QCM des étapes de vente, ouvert pendant le service. */}
       {quiz && (
         <Link
           href={quiz.state === "note" ? "/mon-planning/documents" : "/mon-planning/qcm"}

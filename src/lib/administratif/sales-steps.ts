@@ -1,5 +1,5 @@
 /**
- * Étapes de vente et QCM (Administratif, v0.802), règles pures. Les questions sont tirées des étapes écrites par la direction :
+ * Étapes de vente et QCM (Administratif, v0.804), règles pures. Les questions sont tirées des étapes écrites par la direction :
  * aucune IA, et une question ne peut pas contredire la consigne affichée. La bonne réponse est toujours en position 0 côté serveur ;
  * l'ordre montré au salarié est mélangé par `shownOrder`, et la bonne réponse n'est envoyée qu'après coup.
  */

@@ -1,6 +1,6 @@
 # Administratif
 
-Les papiers du restaurant, un dossier prêt par contrôle, l'affichage obligatoire (v0.797), l'annuaire et les fiches de poste (v0.801), les étapes de vente et leur QCM (v0.802).
+Les papiers du restaurant, un dossier prêt par contrôle, l'affichage obligatoire (v0.797), l'annuaire et les fiches de poste (v0.801), les étapes de vente et leur QCM (v0.804).
 
 ## Écrans
 

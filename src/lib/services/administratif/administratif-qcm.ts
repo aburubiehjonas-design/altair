@@ -1,5 +1,5 @@
 /**
- * QCM des étapes de vente (v0.802), côté salarié (Mon espace) et résultats de la direction. Un QCM s'ouvre seulement pendant le
+ * QCM des étapes de vente (v0.804), côté salarié (Mon espace) et résultats de la direction. Un QCM s'ouvre seulement pendant le
  * service, après signature de la note d'information. La bonne réponse ne quitte le serveur qu'une fois le QCM rendu.
  */
 import { and, asc, desc, eq, gte, inArray, lt } from "drizzle-orm";

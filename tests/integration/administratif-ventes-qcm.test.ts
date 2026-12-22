@@ -1,4 +1,4 @@
-/** v0.802 : étapes de vente et QCM (réglages, note à signer, service pointé, notes, droits, effacement). Données fictives. */
+/** v0.804 : étapes de vente et QCM (réglages, note à signer, service pointé, notes, droits, effacement). Données fictives. */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { and, eq } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";

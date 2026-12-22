@@ -6,7 +6,7 @@ import { submitMyQuiz } from "@/lib/services/administratif/administratif-qcm";
 import { DomainError } from "@/lib/errors";
 import type { FormState } from "@/components/ui/action-form";
 
-/** Rend le QCM du salarié connecté (v0.802). */
+/** Rend le QCM du salarié connecté (v0.804). */
 export async function submitQuizAction(quizId: string, choices: number[]): Promise<FormState> {
   const s = await requirePage("self.view");
   try {

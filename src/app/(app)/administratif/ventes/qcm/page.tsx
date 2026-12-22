@@ -28,7 +28,7 @@ const NOTE = {
   a_envoyer: { tone: "warning", label: "À envoyer" },
 } as const;
 
-/** Administratif › Étapes de vente › QCM (v0.802) : questions du prochain QCM, réglages et note d'information à signer. */
+/** Administratif › Étapes de vente › QCM (v0.804) : questions du prochain QCM, réglages et note d'information à signer. */
 export default async function QcmPage({
   searchParams,
 }: {

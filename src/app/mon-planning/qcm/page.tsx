@@ -8,7 +8,7 @@ import { QuizForm } from "./quiz-form";
 
 export const metadata = { title: "QCM" };
 
-/** Mon espace › QCM des étapes de vente (v0.802) : répondre pendant le service, puis la note et la correction. */
+/** Mon espace › QCM des étapes de vente (v0.804) : répondre pendant le service, puis la note et la correction. */
 export default async function MyQuizPage() {
   const s = await requirePage("self.view");
   const q = await myQuiz(s.ctx);

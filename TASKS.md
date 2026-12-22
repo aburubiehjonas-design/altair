@@ -8,7 +8,7 @@
 - [x] Import de l'historique HACCP d'un autre logiciel (v0.798, migration 0297) : Excel, CSV, PDF ; aperçu, sans doublon, marqué « Importé » partout. Reste : traçabilité à essayer sur un vrai export (K-778).
 - [x] Module Administratif, lot 1 (v0.797, migration 0296, maquette validée par Jonas le 22/12) : documents, 13 dossiers de contrôle, affichage obligatoire déplacé de RH, pièces HACCP et RH lues en direct.
 - [x] Module Administratif, lot 2 (v0.801, migration 0299) : annuaire et fiches de poste signées.
-- [x] Module Administratif, lot 3 (v0.802, migration 0300) : étapes de vente, QCM et résultats.
+- [x] Module Administratif, lot 3 (v0.804, migration 0300) : étapes de vente, QCM et résultats.
 - [ ] Module Administratif, suite : Objectif/Analyse, envois automatiques ; clôtures Z et factures reprises toutes seules (K-781).
 - [x] Appareils connectés du compte administrateur ALTAIR (v0.796, migration 0295) : liste, déconnexion d’un appareil ou de tous les autres.
 - [x] Panier Achats (v0.793) : produit ajouté pendant le chargement du panier partagé gardé (e2e 05 `[data-cart-banner]`).

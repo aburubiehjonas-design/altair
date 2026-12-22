@@ -377,7 +377,7 @@ export function schedulerSteps(now: Date): SchedulerStep[] {
         if (n) info(`preuves de pointage : ${n} photo(s) ou signature(s) de plus de 31 jours effacée(s)`);
       },
     },
-    // QCM des étapes de vente : notes effacées après 12 mois, comme l'annonce la note d'information (v0.802).
+    // QCM des étapes de vente : notes effacées après 12 mois, comme l'annonce la note d'information (v0.804).
     {
       name: "notes de QCM",
       run: async () => {

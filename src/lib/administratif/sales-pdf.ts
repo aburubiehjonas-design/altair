@@ -1,4 +1,4 @@
-/** Affiche A4 des étapes de vente et feuille de résultats du QCM (v0.802). */
+/** Affiche A4 des étapes de vente et feuille de résultats du QCM (v0.804). */
 import { PDFDocument, StandardFonts, rgb, type PDFFont } from "pdf-lib";
 import { cleaner, wrap } from "@/lib/compliance/posting-pdf";
 import { renderPdf, type Block } from "@/lib/documents/pdf";

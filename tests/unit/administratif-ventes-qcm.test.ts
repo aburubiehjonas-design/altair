@@ -1,4 +1,4 @@
-/** v0.802 : règles pures des étapes de vente et du QCM (tirage, mélange, notes, jours). */
+/** v0.804 : règles pures des étapes de vente et du QCM (tirage, mélange, notes, jours). */
 import { describe, expect, it } from "vitest";
 import {
   DEFAULT_STEPS,

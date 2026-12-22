@@ -1044,7 +1044,7 @@ Salariés, contrats, planning, pointage, paie (export).
 | [planning_signature_requests](#t-planning_signature_requests) | Envois à signer (v0.272) : le responsable envoie une semaine terminée ou un mois entier à signer ; le salarié reçoit un e-mail et signe la période en une fois dans « Mon planning ». | 11 | RLS par organisation |
 | [planning_signatures](#t-planning_signatures) | Signature du planning de la semaine par le salarié (v0.267) : une par salarié et par semaine publiée. | 13 | RLS par organisation |
 | [planning_weeks](#t-planning_weeks) | Publication d'une semaine de planning par établissement (semaine = lundi). | 12 | RLS par organisation |
-| [sales_guides](#t-sales_guides) | Étapes de vente de l'établissement et réglages du QCM (Administratif, v0.802). | 14 | RLS par organisation |
+| [sales_guides](#t-sales_guides) | Étapes de vente de l'établissement et réglages du QCM (Administratif, v0.804). | 14 | RLS par organisation |
 | [sales_quiz_answers](#t-sales_quiz_answers) | Réponses d'un salarié à un QCM, une seule fois. | 8 | RLS par organisation |
 | [sales_quizzes](#t-sales_quizzes) | QCM d'un jour donné : questions figées à la première ouverture (la bonne réponse est en premier). | 8 | RLS par organisation |
 | [shift_templates](#t-shift_templates) | Shifts prédéfinis d'un établissement (Matin 10:00–15:00…) pour planifier en un clic ou par glisser-déposer. | 16 | RLS par organisation |
@@ -2180,7 +2180,7 @@ Index : `planning_weeks_organization_id_fk_idx` `btree (organization_id)` ; `pla
 
 ### sales_guides
 
-Étapes de vente de l'établissement et réglages du QCM (Administratif, v0.802).
+Étapes de vente de l'établissement et réglages du QCM (Administratif, v0.804).
 
 | Colonne | Type | Vide permis | Défaut | Classe |
 |---|---|---|---|---|

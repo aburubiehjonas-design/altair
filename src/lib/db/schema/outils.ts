@@ -673,7 +673,7 @@ export const directoryContacts = pgTable(
 );
 
 /**
- * Étapes de vente de l'établissement et réglages du QCM (Administratif, v0.802). Sans ligne, l'établissement utilise le modèle
+ * Étapes de vente de l'établissement et réglages du QCM (Administratif, v0.804). Sans ligne, l'établissement utilise le modèle
  * d'ALTAIR (`DEFAULT_STEPS`), version 1.
  */
 export const salesGuides = pgTable(

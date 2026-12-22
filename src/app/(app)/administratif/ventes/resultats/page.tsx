@@ -64,7 +64,7 @@ function Chart({ series }: { series: QuizResults["series"] }) {
       </ol>
       <ol className="mt-1.5 flex gap-2" aria-hidden>
         {series.map((x) => (
-          <li key={x.day} className="num min-w-0 flex-1 text-center text-[0.6875rem] tracking-tighter text-muted">
+          <li key={x.day} className="num min-w-0 flex-1 text-center text-xs tracking-tighter text-muted">
             {short(x.day)}
           </li>
         ))}
@@ -78,7 +78,7 @@ function Chart({ series }: { series: QuizResults["series"] }) {
   );
 }
 
-/** Administratif › Étapes de vente › Résultats (v0.802) : notes du QCM, direction seulement. */
+/** Administratif › Étapes de vente › Résultats (v0.804) : notes du QCM, direction seulement. */
 export default async function ResultatsPage({
   searchParams,
 }: {

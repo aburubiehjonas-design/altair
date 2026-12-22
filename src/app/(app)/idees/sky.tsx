@@ -55,7 +55,18 @@ const DUST = [
 /** Bandeau de nuit : fond marine, étoiles et constellation de l'Aigle. Décor seulement, masqué aux lecteurs d'écran.
     En trois dimensions quand l'appareil le permet (`sky-3d.tsx`) ; sinon ce dessin fixe.
     « grand » : bandeau d'accueil, constellation dans la partie visible au-dessus du formulaire. Sinon, aucune étoile sous le texte. */
-export function Sky({ children, className, grand }: { children: ReactNode; className?: string; grand?: boolean }) {
+export function Sky({
+  children,
+  className,
+  grand,
+  arrive,
+}: {
+  children: ReactNode;
+  className?: string;
+  grand?: boolean;
+  /** Juste après un envoi : le voyage dans les étoiles ralentit jusqu'à l'arrêt. */
+  arrive?: boolean;
+}) {
   const dust = DUST.filter(([x, y]) => (grand ? !(x < 56 && y > 25 && y < 66) : x > 66 || y < 9 || y > 92));
   return (
     <div
@@ -66,7 +77,7 @@ export function Sky({ children, className, grand }: { children: ReactNode; class
       data-sky
     >
       <div aria-hidden className="pointer-events-none absolute inset-0 -z-10">
-        <Sky3D grand={grand} />
+        <Sky3D grand={grand} arrive={arrive} />
         <div className="sky-flat absolute inset-0">
           {grand && <span className="sky-glow absolute inset-0" />}
           {grand && <span className="sky-shoot absolute left-[38%] top-[12%] h-px w-24 opacity-0" />}

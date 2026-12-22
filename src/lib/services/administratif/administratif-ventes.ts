@@ -1,5 +1,5 @@
 /**
- * Administratif › Étapes de vente (v0.802) : la consigne de vente de l'établissement (étapes, affiche A4) et les réglages du QCM
+ * Administratif › Étapes de vente (v0.804) : la consigne de vente de l'établissement (étapes, affiche A4) et les réglages du QCM
  * de la semaine. Sans modification, l'établissement utilise le modèle d'ALTAIR. Les questions sortent des étapes, sans IA.
  */
 import { and, asc, desc, eq, inArray } from "drizzle-orm";
