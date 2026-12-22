@@ -14,6 +14,7 @@ import {
   CookingPot,
   Droplets,
   FileDown,
+  FileUp,
   FlaskConical,
   FolderOpen,
   Gauge,
@@ -66,6 +67,7 @@ const ICONS: Record<string, LucideIcon> = {
   "/haccp/heures": Clock,
   "/haccp/sondes": Wifi,
   "/haccp/appareils": TabletSmartphone,
+  "/haccp/importer": FileUp,
 };
 
 /** Une couleur douce par groupe : on sait dans quelle partie on est d'un coup d'œil (l'état, lui, se lit à la pastille). */

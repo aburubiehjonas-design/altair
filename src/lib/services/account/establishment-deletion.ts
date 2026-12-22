@@ -126,6 +126,8 @@ const GROUPS: { key: string; label: string; tables: Record<string, string> }[] =
       thermometer_checks: "vérifications des thermomètres",
       equipment_threshold_changes: "changements de plage des équipements",
       haccp_pms_versions: "versions validées du plan de maîtrise sanitaire",
+      haccp_import_batches: "fichiers d'historique HACCP importés",
+      haccp_imported_records: "enregistrements HACCP importés",
     },
   },
   {

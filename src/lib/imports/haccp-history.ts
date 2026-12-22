@@ -1,0 +1,596 @@
+/**
+ * Import de l'historique HACCP d'un autre logiciel : lecture des tableaux (fonctions pures, sans base ni processus).
+ *
+ * Aucun format de logiciel n'est supposé : le registre est reconnu par le nom du fichier, le titre et les colonnes ; les
+ * colonnes par leurs libellés usuels. Règles d'intégrité :
+ * - rien n'est inventé ni recalculé : une conformité absente du fichier reste « non indiquée » ;
+ * - une ligne sans date lisible, ou datée dans le futur, n'est pas importée, elle est comptée et montrée ;
+ * - une colonne non reconnue n'est pas perdue : son contenu est ajouté au détail de la ligne.
+ */
+import { D } from "@/lib/finance";
+import { DomainError } from "@/lib/errors";
+import { formatTemperature } from "@/lib/haccp/rules";
+import { isCalendarDay } from "@/lib/format/date-heure";
+import { normalizeLabel } from "./price-list";
+
+export const MAX_IMPORT_BYTES = 5 * 1024 * 1024;
+export const MAX_IMPORT_ROWS = 20_000;
+
+export class HaccpImportError extends DomainError {}
+
+export const IMPORT_KINDS = [
+  { code: "temperatures", label: "Relevés de température" },
+  { code: "nettoyage", label: "Nettoyage" },
+  { code: "receptions", label: "Réceptions" },
+  { code: "tracabilite", label: "Traçabilité" },
+  { code: "huiles", label: "Huiles de friture" },
+  { code: "checklists", label: "Listes de contrôle" },
+  { code: "produit", label: "Températures produit" },
+] as const;
+export type ImportKind = (typeof IMPORT_KINDS)[number]["code"];
+export const isImportKind = (v: string): v is ImportKind => IMPORT_KINDS.some((k) => k.code === v);
+/** Fichier avec plusieurs registres (un par onglet) : code gardé sur l'import, chaque ligne garde le sien. */
+export const MIXED = "mixte";
+export const importKindLabel = (code: string) =>
+  code === MIXED ? "Plusieurs registres" : (IMPORT_KINDS.find((k) => k.code === code)?.label ?? code);
+
+export type ImportTable = { name: string; rows: string[][] };
+export type ImportedRow = {
+  kind: ImportKind;
+  /** Jour et heure de Paris écrits dans le fichier. */
+  day: string;
+  time: string | null;
+  item: string;
+  detail: string;
+  value: string;
+  conform: boolean | null;
+  action: string | null;
+  comment: string | null;
+  by: string | null;
+};
+export type UnreadableRow = { line: number; reason: string; text: string };
+export type ParsedHistory = {
+  /** Registres trouvés, dans l'ordre du fichier (un classeur peut en avoir un par onglet) ; vide : à choisir. */
+  kinds: ImportKind[];
+  rows: ImportedRow[];
+  unreadable: UnreadableRow[];
+};
+
+/* ───────────── Colonnes ───────────── */
+
+type Field =
+  | "at"
+  | "time"
+  | "item"
+  | "zone"
+  | "type"
+  | "temperature"
+  | "temperature2"
+  | "conform"
+  | "status"
+  | "action"
+  | "comment"
+  | "by"
+  | "supplier"
+  | "product"
+  | "lot"
+  | "dlc"
+  | "brand"
+  | "weight"
+  | "note"
+  | "usage"
+  | "polar"
+  | "checklist"
+  | "frequency"
+  | "production"
+  | "allergens"
+  | "yes"
+  | "no"
+  | "skipped"
+  | "ignore";
+
+/** Libellé de colonne (sans accents ni ponctuation) → champ. Ordre important : la première règle qui convient l'emporte. */
+const RULES: [Field, RegExp][] = [
+  [
+    "ignore",
+    /^(actions?|photos?|images?|id|n|date de creation|cree le|created at|signature|voir|details? des points.*)$/,
+  ],
+  ["comment", /\bmotifs?\b|\binformations? (additionnelles?|complementaires?)\b/],
+  ["conform", /\b(conforme|conformite|conformity|compliant|non conforme)\b/],
+  ["action", /\b(action corrective|actions correctives|mesure corrective|correction|corrective action)\b/],
+  ["dlc", /\b(dlc|ddm|dluo|date limite|peremption|expiration|a consommer)\b/],
+  ["yes", /^(oui|yes)$/],
+  ["no", /^(non|no)$/],
+  ["skipped", /^non (evalues?|renseignes?|applicables?)$/],
+  ["note", /\b(bon de livraison|n bl|bl|numero de bl|delivery note)\b/],
+  ["time", /^(heure|heure du releve|heure de controle|heure du controle|time)$/],
+  [
+    "at",
+    /^(date.*|horodatage|jour|le|effectue le|realise le|fait le|releve (le|du)|controle (le|du)|recu le|enregistre le|timestamp|created on|debut)$/,
+  ],
+  ["polar", /\b(polarite|polaires?|tpm|composes polaires|polar)\b/],
+  ["temperature2", /\b(temperature|temp|t c|t)\b.*\b(fin|finale|final|sortie|arrivee|apres|end)\b/],
+  ["temperature", /\b(temperature|temperatures|temp|t c)\b|^(t|releve|valeur|mesure|t releve)$/],
+  [
+    "by",
+    /\b(fait par|realise par|effectue par|controle par|releve par|saisi par|enregistre par|par|utilisateur|operateur|operatrice|employe|salarie|auteur|responsable|preparateur|collaborateur|user|done by)\b/,
+  ],
+  ["comment", /\b(commentaires?|remarques?|observations?|notes?|comment|precisions?)\b/],
+  ["supplier", /\b(fournisseurs?|supplier|livreur|transporteur)\b/],
+  ["lot", /\b(lot|lots|batch)\b/],
+  ["checklist", /\b(checklists?|check list|liste de controle|questionnaire)\b/],
+  ["production", /\b(nom de la production|production|recette|preparation|plat)\b/],
+  ["type", /^type\b|\btype (d |de |du )/],
+  ["frequency", /\b(frequence|periodicite)\b/],
+  ["zone", /\b(zone|local|locaux|piece|emplacement|lieu|secteur)\b/],
+  ["brand", /\b(marque|brand)\b/],
+  ["weight", /\b(poids|volume|quantite|weight)\b/],
+  ["usage", /\b(utilisation|usage)\b/],
+  ["allergens", /\ballergenes?\b/],
+  ["product", /\b(produits?|denrees?|articles?|designation|libelle|product)\b/],
+  [
+    "item",
+    /\b(equipements?|enceintes?|appareils?|frigos?|refrigerateurs?|congelateurs?|chambres? froides?|bacs?|friteuses?|postes?|taches?|surfaces?|elements?|operations?|materiels?|equipment|nom)\b/,
+  ],
+  ["status", /\b(statut|etat|resultats?|fait|resume|status|decision|refusee?|acceptee?)\b/],
+];
+
+export function classifyColumn(header: string): Field | null {
+  const h = normalizeLabel(header.replace(/°/g, " "));
+  if (!h) return null;
+  for (const [f, re] of RULES) if (re.test(h)) return f;
+  return null;
+}
+
+type Cols = { byField: Partial<Record<Field, number[]>>; labels: string[]; known: Set<number> };
+
+function headerOf(cells: string[]): Cols | null {
+  const byField: Partial<Record<Field, number[]>> = {};
+  const known = new Set<number>();
+  cells.forEach((c, i) => {
+    const f = classifyColumn(c ?? "");
+    if (!f) return;
+    known.add(i);
+    (byField[f] ??= []).push(i);
+  });
+  const useful = Object.keys(byField).filter((f) => f !== "ignore").length;
+  // Un en-tête : une colonne de date et au moins deux autres colonnes reconnues, sans aucune date dans la ligne.
+  if (!byField.at || useful < 3 || cells.some((c) => parseMoment(c ?? "", null) !== null)) return null;
+  return { byField, labels: cells.map((c) => (c ?? "").replace(/\s+/g, " ").trim()), known };
+}
+
+/* ───────────── Registre ───────────── */
+
+/** Registre d'après un titre (nom de fichier, d'onglet, ligne au-dessus du tableau). */
+export function kindFromTitle(raw: string): ImportKind | null {
+  const t = normalizeLabel(raw);
+  if (/\b(nettoyages?|desinfection|cleaning)\b/.test(t)) return "nettoyage";
+  if (/\b(huiles?|friteuses?|friture)\b/.test(t)) return "huiles";
+  if (/\b(receptions?|livraisons?|deliver(y|ies))\b/.test(t)) return "receptions";
+  if (/\b(tracabilite|etiquettes?|traceability)\b/.test(t)) return "tracabilite";
+  if (/\b(checklists?|check lists?|listes? de controle)\b/.test(t)) return "checklists";
+  if (/\btemperatures? (des )?(produits?|plats?)\b|\b(refroidissements?|remise en temperature|cuisson)\b/.test(t))
+    return "produit";
+  if (/\b(temperatures?|releves?|equipements?|frigos?)\b/.test(t)) return "temperatures";
+  return null;
+}
+
+function kindFromColumns(c: Cols): ImportKind | null {
+  const has = (f: Field) => !!c.byField[f];
+  const label = normalizeLabel(c.labels.join(" "));
+  if (has("polar") || /\b(huiles?|friteuses?)\b/.test(label)) return "huiles";
+  if (has("checklist")) return "checklists";
+  if (has("supplier") && (has("temperature") || has("note") || has("conform")) && !has("usage")) return "receptions";
+  if (has("lot") || has("dlc") || has("usage")) return "tracabilite";
+  if (has("temperature"))
+    return has("product") || has("temperature2") || has("production") ? "produit" : has("item") ? "temperatures" : null;
+  if (has("zone") || /\b(postes?|taches?|surfaces?)\b/.test(label)) return "nettoyage";
+  return null;
+}
+
+/* ───────────── Valeurs ───────────── */
+
+const p2 = (n: number) => String(n).padStart(2, "0");
+
+/**
+ * « 07/11/2026 08:42 », « 2026-11-07T08:42:13 », « 07/11/26 à 08h42 » → jour et heure écrits dans le fichier (heure de
+ * Paris). `timeCell` : colonne « Heure » séparée. null : illisible. Jamais d'interprétation à l'américaine (mois/jour).
+ */
+export function parseMoment(raw: string, timeCell: string | null): { day: string; time: string | null } | null {
+  const v = raw.replace(/[\s  ]+/g, " ").trim();
+  if (/\b(am|pm)\b/i.test(v)) return null;
+  const jour = "(?:(?:lun|mar|mer|jeu|ven|sam|dim)[a-z.]*,? )?";
+  const heure = "(?:(?:T| ?à ?| ?- ?| )(\\d{1,2})[:hH](\\d{2})(?::\\d{2})?(?:\\.\\d+)?(?:Z|[+-]\\d{2}:?\\d{2})?)?";
+  let y: number, m: number, d: number, hh: string | undefined, mm: string | undefined;
+  let r = new RegExp(`^${jour}(\\d{1,2})[/.-](\\d{1,2})[/.-](\\d{4}|\\d{2})${heure}$`, "i").exec(v);
+  if (r) {
+    [d, m, y] = [Number(r[1]), Number(r[2]), Number(r[3])];
+    if (y < 100) y += 2000;
+  } else {
+    r = new RegExp(`^(\\d{4})[/.-](\\d{1,2})[/.-](\\d{1,2})${heure}$`, "i").exec(v);
+    if (!r) return null;
+    [y, m, d] = [Number(r[1]), Number(r[2]), Number(r[3])];
+  }
+  [hh, mm] = [r[4], r[5]];
+  const day = `${y}-${p2(m)}-${p2(d)}`;
+  if (!isCalendarDay(day) || y < 2000) return null;
+  if (hh === undefined && timeCell) {
+    const t = /^(\d{1,2})[:hH](\d{2})?(?::\d{2})?$/.exec(timeCell.trim());
+    if (t) [hh, mm] = [t[1], t[2] ?? "00"];
+  }
+  if (hh === undefined || mm === undefined) return { day, time: null };
+  if (Number(hh) > 23 || Number(mm) > 59) return null;
+  return { day, time: `${p2(Number(hh))}:${mm}` };
+}
+
+/** « -22.00 », « 3,5 °C », « +4° » → texte affiché (« −22 °C ») ; un texte qui n'est pas un nombre reste tel quel. */
+export function temperatureText(raw: string): string {
+  const v = raw.trim();
+  const n = v.replace(/[−–]/g, "-").replace(/\s+/g, "").replace(/°?c?$/i, "").replace(",", ".");
+  return /^[+-]?\d{1,3}(\.\d+)?$/.test(n) ? formatTemperature(new D(n.replace(/^\+/, "")).toFixed()) : v;
+}
+
+/** Conformité écrite dans le fichier ; null si vide ou non comprise. */
+export function parseConform(raw: string): boolean | null {
+  const v = raw.trim();
+  if (/^[✓✔✅☑]/u.test(v)) return true;
+  if (/^[✗✘❌✕×☒]/u.test(v)) return false;
+  const n = normalizeLabel(v);
+  if (/^(non|no|nok|ko|false|faux|0|nc|refuse|refusee|rejete|hors plage)\b|\bnon conforme\b/.test(n)) return false;
+  if (/^(oui|yes|ok|true|vrai|1|c|v|conforme|accepte|acceptee|valide)\b/.test(n)) return true;
+  return null;
+}
+
+/** « 2 Oui 0 Non 0 Non évalué » → non conforme au premier « Non », conforme si tout est « Oui », sinon non indiqué. */
+export function checklistConform(raw: string): boolean | null {
+  const n = (re: RegExp) => Number(re.exec(raw)?.[1] ?? 0);
+  if (n(/(\d+)\s*(?:[^\w\s]\s*)?non(?!\s*[ée]valu)/i) > 0) return false;
+  return n(/(\d+)\s*(?:[^\w\s]\s*)?oui/i) > 0 && n(/(\d+)\s*(?:[^\w\s]\s*)?non\s*[ée]valu/i) === 0 ? true : null;
+}
+
+/** Plage de l'équipement : « Frigo [0.00°C->4.00°C] » → « Frigo (0 °C à 4 °C) ». */
+const equipmentType = (raw: string) =>
+  raw.replace(
+    /\[\s*([-+\d.,]+)\s*°?C?\s*->\s*([-+\d.,]+)\s*°?C?\s*\]/i,
+    (_, a: string, b: string) => `(${temperatureText(a)} à ${temperatureText(b)})`,
+  );
+
+const cut = (s: string, n: number) => (s.length > n ? `${s.slice(0, n - 1)}…` : s);
+
+/* ───────────── Lecture ───────────── */
+
+function readRow(kind: ImportKind, c: Cols, cells: string[]): Omit<ImportedRow, "kind" | "day" | "time"> | string {
+  const at = (i: number) => (cells[i] ?? "").replace(/[\s ]+/g, " ").trim();
+  const all = (f: Field) => (c.byField[f] ?? []).map(at).filter(Boolean);
+  const one = (f: Field) => all(f)[0] ?? "";
+  const lot = one("lot") ? `lot ${one("lot")}` : "";
+  const dlc = one("dlc") ? `DLC ${one("dlc")}` : "";
+  const temps = [...all("temperature"), ...all("temperature2")].map(temperatureText);
+  // Champs utilisés par le registre ; tout autre contenu reconnu ou non est ajouté au détail, avec son libellé.
+  const used = new Set<Field>(["at", "time", "ignore", "conform", "action", "comment", "by"]);
+  const take = (...f: Field[]) => f.forEach((x) => used.add(x));
+  let item = "",
+    value = "";
+  const detail: string[] = [];
+  const conforms = all("conform").map(parseConform);
+  let conform = conforms.includes(false) ? false : conforms.includes(true) ? true : null;
+  switch (kind) {
+    case "temperatures":
+      take("item", "type", "temperature");
+      item = one("item") || one("type");
+      if (one("item")) detail.push(equipmentType(one("type")));
+      value = all("temperature").map(temperatureText).join(" · ");
+      if (!value) return "température absente";
+      break;
+    case "nettoyage":
+      take("item", "zone", "frequency", "status");
+      item = [one("zone"), one("item")].filter(Boolean).join(" › ");
+      detail.push(one("frequency"));
+      value = one("status") || "Fait";
+      break;
+    case "receptions":
+      take("supplier", "product", "note", "lot", "dlc", "temperature", "temperature2", "status", "type");
+      item = one("supplier") || one("product");
+      if (one("supplier")) detail.push(all("product").join(", "));
+      detail.push(one("note") ? `BL ${one("note")}` : "", lot, dlc, one("type"), temps.length ? one("status") : "");
+      value = temps.join(" · ") || one("status");
+      conform ??= parseConform(one("status"));
+      break;
+    case "tracabilite":
+      take("product", "item", "production", "usage", "lot", "brand", "supplier", "weight", "dlc");
+      item = one("product") || one("item") || one("production") || lot;
+      if (one("production") && item !== one("production")) item = `${item} → ${one("production")}`;
+      detail.push(one("usage"), item === lot ? "" : lot, one("brand"), one("supplier"), one("weight"));
+      value = dlc;
+      break;
+    case "huiles":
+      take("item", "type", "temperature", "polar", "status");
+      item = one("item") || "Friteuse";
+      detail.push(one("type"), one("status"));
+      value = [
+        ...all("temperature").map(temperatureText),
+        one("polar") ? `${one("polar").replace(/\s*%$/, "").replace(".", ",")} % composés polaires` : "",
+      ]
+        .filter(Boolean)
+        .join(" · ");
+      break;
+    case "checklists":
+      take("checklist", "item", "status", "yes", "no", "skipped");
+      item = one("checklist") || one("item");
+      // Réponses dans une phrase (« 2 Oui 0 Non 0 Non évalué ») ou dans trois colonnes : même texte dans les deux cas.
+      value =
+        one("status") ||
+        [
+          [one("yes"), "Oui"],
+          [one("no"), "Non"],
+          [one("skipped"), "Non évalué"],
+        ]
+          .filter(([n]) => n)
+          .map((x) => x.join(" "))
+          .join(" ");
+      conform ??= checklistConform(value);
+      break;
+    case "produit":
+      take("product", "item", "production", "type", "temperature", "temperature2", "lot");
+      item = one("product") || one("production") || one("item");
+      detail.push(one("type"), lot);
+      value = temps.join(" → ");
+      if (!value) return "température absente";
+      break;
+  }
+  // Conformité écrite mais pas comprise : gardée telle quelle, sans décider à la place du fichier.
+  for (const raw of all("conform")) if (parseConform(raw) === null) detail.push(`Conformité : ${raw}`);
+  c.labels.forEach((label, i) => {
+    const f = (Object.keys(c.byField) as Field[]).find((k) => c.byField[k]!.includes(i));
+    if ((f && used.has(f)) || !label || !at(i)) return;
+    detail.push(`${label} : ${at(i)}`);
+  });
+  if (!item) return "élément absent";
+  return {
+    item: cut(item, 200),
+    detail: cut(detail.filter(Boolean).join(" · "), 600),
+    value: cut(value, 200),
+    conform,
+    action: cut(one("action"), 500) || null,
+    comment: cut(all("comment").join(" · "), 500) || null,
+    by: cut(one("by"), 120) || null,
+  };
+}
+
+/**
+ * Lit tous les tableaux d'un fichier. `forced` : registre choisi par la personne quand il n'est pas reconnu (ou mal reconnu).
+ * `now` : une ligne datée après cet instant est écartée. Lève HaccpImportError si aucun tableau n'est lisible.
+ */
+export function parseHaccpHistory(
+  fileName: string,
+  tables: ImportTable[],
+  forced: ImportKind | null,
+  now: { day: string; time: string },
+): ParsedHistory {
+  const rows: ImportedRow[] = [];
+  const unreadable: UnreadableRow[] = [];
+  const kinds: ImportKind[] = [];
+  let found = false;
+  for (const t of tables) {
+    let cols: Cols | null = null;
+    let tableKind: ImportKind | null = null;
+    t.rows.forEach((raws, i) => {
+      // Certains exports laissent des codes HTML dans leurs cellules (« L&#039;Office »).
+      const cells = Array.from(raws, (x) => unescapeMarkup(x ?? ""));
+      const header = headerOf(cells);
+      if (header) {
+        found = true;
+        cols = header;
+        const titles = t.rows.slice(Math.max(0, i - 5), i).map((r) => r.join(" "));
+        const named = [...titles, t.name, fileName].map(kindFromTitle).find((k): k is ImportKind => k !== null) ?? null;
+        // Un titre précis l'emporte sur les colonnes ; « température » est trop vague pour ça.
+        const seen = (named !== "temperatures" ? named : null) ?? kindFromColumns(header) ?? named;
+        tableKind = forced ?? seen;
+        if (tableKind && !kinds.includes(tableKind)) kinds.push(tableKind);
+        return;
+      }
+      if (!cols || !cells.some((x) => (x ?? "").trim())) return;
+      const c = cols;
+      const text = cut(cells.filter((x) => (x ?? "").trim()).join(" · "), 120);
+      if (!tableKind) return; // Registre inconnu : la page demande de le choisir.
+      const raw = cells[c.byField.at![0]!] ?? "";
+      const at = parseMoment(raw, c.byField.time ? (cells[c.byField.time[0]!] ?? null) : null);
+      if (!at) {
+        // Pied de tableau (« Total », numéro de page) : une seule cellule remplie et pas de date, rien à signaler.
+        if (cells.filter((x) => (x ?? "").trim()).length > 1)
+          unreadable.push({ line: i + 1, reason: raw.trim() ? "date illisible" : "date absente", text });
+        return;
+      }
+      if (at.day > now.day || (at.day === now.day && at.time !== null && at.time > now.time)) {
+        unreadable.push({ line: i + 1, reason: "date dans le futur", text });
+        return;
+      }
+      const r = readRow(tableKind, c, cells);
+      if (typeof r === "string") unreadable.push({ line: i + 1, reason: r, text });
+      else rows.push({ kind: tableKind, ...at, ...r });
+      if (rows.length > MAX_IMPORT_ROWS)
+        throw new HaccpImportError(
+          `Plus de ${MAX_IMPORT_ROWS.toLocaleString("fr-FR")} lignes : exportez une période plus courte.`,
+        );
+    });
+  }
+  if (!found)
+    throw new HaccpImportError("Aucun tableau reconnu : il faut une ligne de titres avec une colonne « Date ».");
+  return { kinds, rows, unreadable };
+}
+
+/** Texte d'identité d'une ligne : la même ligne exportée deux fois (ou en Excel puis en PDF) donne le même texte. */
+export const dedupText = (r: ImportedRow): string =>
+  [
+    r.kind,
+    r.day,
+    r.time ?? "",
+    ...[r.item, r.detail, r.value].map(normalizeLabel),
+    r.value.includes("−") ? "-" : "",
+  ].join("|");
+
+export function periodOf(days: readonly string[]): { from: string; to: string } | null {
+  if (!days.length) return null;
+  let from = days[0]!,
+    to = days[0]!;
+  for (const d of days) {
+    if (d < from) from = d;
+    if (d > to) to = d;
+  }
+  return { from, to };
+}
+
+/** Dates « JJ/MM/AAAA » d'un texte (PDF gardé tel quel), jamais après `today`. */
+export const datesInText = (text: string, today: string): string[] =>
+  [...text.matchAll(/(?<!\d)(\d{2})[/.-](\d{2})[/.-](\d{4})(?!\d)/g)]
+    .map((m) => `${m[3]}-${m[2]}-${m[1]}`)
+    .filter((d) => isCalendarDay(d) && d >= "2000-01-01" && d <= today);
+
+/* ───────────── Faux Excel (.xls) : tableau HTML ou XML 2003 ───────────── */
+
+const ENT: Record<string, string> = {
+  amp: "&",
+  lt: "<",
+  gt: ">",
+  quot: '"',
+  apos: "'",
+  nbsp: " ",
+  deg: "°",
+  eacute: "é",
+  egrave: "è",
+  ecirc: "ê",
+  agrave: "à",
+  acirc: "â",
+  ccedil: "ç",
+  ocirc: "ô",
+  icirc: "î",
+  ucirc: "û",
+  ugrave: "ù",
+  Eacute: "É",
+  Egrave: "È",
+  rsquo: "’",
+  minus: "−",
+  check: "✓",
+  cross: "✗",
+};
+export const unescapeMarkup = (s: string) =>
+  s.replace(/&(#x[0-9a-f]{1,6}|#\d{1,7}|[a-z]+);/gi, (whole, e: string) => {
+    if (e[0] !== "#") return ENT[e] ?? ENT[e.toLowerCase()] ?? whole;
+    const n = e[1]?.toLowerCase() === "x" ? parseInt(e.slice(2), 16) : parseInt(e.slice(1), 10);
+    return n > 0 && n <= 0x10ffff ? String.fromCodePoint(n) : whole;
+  });
+const strip = (s: string) =>
+  unescapeMarkup(s.replace(/<br\s*\/?>/gi, " ").replace(/<[^>]*>/g, " "))
+    .replace(/\s+/g, " ")
+    .trim();
+
+/** Beaucoup de logiciels nomment « .xls » un tableau HTML : lu directement, sans conversion (dates laissées telles quelles). */
+export function readMarkupTable(text: string): ImportTable[] {
+  if (/<Workbook\b/i.test(text)) {
+    return text
+      .split(/<Worksheet\b/i)
+      .slice(1)
+      .map((sheet) => ({
+        name: unescapeMarkup(/ss:Name="([^"]*)"/i.exec(sheet)?.[1] ?? ""),
+        rows: sheet
+          .split(/<Row\b/i)
+          .slice(1)
+          .map((row) => {
+            const cells: string[] = [];
+            for (const part of row.split(/<Cell\b/i).slice(1)) {
+              const idx = Number(/^[^>]*ss:Index="(\d+)"/i.exec(part)?.[1] ?? 0);
+              if (idx > cells.length + 1 && idx <= 200) while (cells.length < idx - 1) cells.push("");
+              const data = /<(?:ss:)?Data\b[^>]*>([^]*?)<\/(?:ss:)?Data>/i.exec(part)?.[1] ?? "";
+              cells.push(strip(data));
+            }
+            return cells;
+          }),
+      }));
+  }
+  const title = strip(/<title\b[^>]*>([^<]*)/i.exec(text)?.[1] ?? "");
+  const rows = text
+    .split(/<tr\b/i)
+    .slice(1)
+    .map((row) =>
+      row
+        .split(/<\/tr>/i)[0]!
+        .split(/<t[dh]\b/i)
+        .slice(1)
+        .map((cell) => {
+          const inner = cell.slice(cell.indexOf(">") + 1).split(/<\/t[dh]>/i)[0]!;
+          // Conformité donnée par une icône ou une image : son texte de remplacement.
+          return strip(inner) || unescapeMarkup(/\b(?:alt|title)="([^"]*)"/i.exec(inner)?.[1] ?? "").trim();
+        }),
+    );
+  return rows.length ? [{ name: title, rows }] : [];
+}
+
+/* ───────────── PDF ───────────── */
+
+/**
+ * Tableau d'un PDF, d'après la position des textes : l'en-tête donne le début de chaque colonne, chaque texte va dans la
+ * colonne qui commence juste avant lui. Une ligne commence à chaque date de la première colonne ; un texte plus proche
+ * d'une autre ligne y est rattaché (cellule sur deux lignes). En cas de doute : aucune ligne, le PDF est gardé tel quel.
+ */
+export function tableFromPdfItems(pages: { str: string; x: number; y: number }[][]): ImportTable[] {
+  let starts: number[] | null = null;
+  let labels: string[] = [];
+  const out: string[][] = [];
+  const titles: string[][] = [];
+  for (const page of pages) {
+    const items = page.filter((i) => i.str.trim());
+    const lines = new Map<number, typeof items>();
+    for (const it of items) {
+      const y = [...lines.keys()].find((k) => Math.abs(k - it.y) <= 3) ?? it.y;
+      lines.set(y, [...(lines.get(y) ?? []), it]);
+    }
+    const ordered = [...lines.entries()].sort((a, b) => b[0] - a[0]);
+    let top = Infinity;
+    for (const [y, its] of ordered) {
+      const cells = [...its].sort((a, b) => a.x - b.x);
+      if (headerOf(cells.map((c) => c.str))) {
+        starts = cells.map((c) => c.x);
+        labels = cells.map((c) => c.str.trim());
+        top = y;
+        break;
+      }
+      if (!starts) titles.push([cells.map((c) => c.str).join(" ")]);
+    }
+    if (!starts) continue;
+    const cols = starts;
+    const colOf = (x: number) => {
+      let k = 0;
+      cols.forEach((s, i) => {
+        if (x >= s - 6) k = i;
+      });
+      return k;
+    };
+    const body = items.filter((i) => i.y < top - 3);
+    const dateCol = labels.findIndex((l) => classifyColumn(l) === "at");
+    const anchors = body
+      .filter((i) => colOf(i.x) === dateCol && /^\D{0,5}\d{1,4}[/.-]\d{1,2}[/.-]\d{2,4}/.test(i.str.trim()))
+      .map((i) => i.y)
+      .sort((a, b) => b - a);
+    if (!anchors.length) continue;
+    const step = anchors.length > 1 ? Math.min(...anchors.slice(1).map((a, i) => anchors[i]! - a)) : 24;
+    const grid = anchors.map(() => cols.map(() => [] as typeof items));
+    for (const it of body) {
+      let best = 0;
+      anchors.forEach((a, i) => {
+        if (Math.abs(a - it.y) < Math.abs(anchors[best]! - it.y)) best = i;
+      });
+      if (Math.abs(anchors[best]! - it.y) > step * 0.75) continue; // Pied de page, numéro.
+      grid[best]![colOf(it.x)]!.push(it);
+    }
+    for (const row of grid)
+      out.push(
+        row.map((cell) =>
+          cell
+            .sort((a, b) => (Math.abs(a.y - b.y) <= 3 ? a.x - b.x : b.y - a.y))
+            .map((c) => c.str.trim())
+            .join(" "),
+        ),
+      );
+  }
+  return out.length ? [{ name: "", rows: [...titles, labels, ...out] }] : [];
+}

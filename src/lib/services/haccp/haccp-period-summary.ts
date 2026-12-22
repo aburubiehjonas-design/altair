@@ -51,6 +51,9 @@ export async function haccpPeriodSummary(
   const counts: HaccpShareCount[] = [];
   for (const [label, table, at, nc, extra] of rubrics)
     counts.push({ label, ...(await q(table, at, nc, extra ?? null)) });
+  // Historique repris d'un autre logiciel : à part, et seulement s'il y en a sur la période.
+  const imported = await q("haccp_imported_records", "occurred_at", "conform = false", null);
+  if (imported.total) counts.push({ label: "Importés d'un autre logiciel", ...imported });
   // Refroidissement rapide : « en combien de temps le produit a quitté la zone de danger ? » (mesures réelles, refroidissements terminés).
   const co =
     await dbx.execute(sql`SELECT count(*)::int AS done, count(danger_minutes)::int AS measured, max(danger_minutes)::int AS max,

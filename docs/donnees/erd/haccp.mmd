@@ -286,6 +286,48 @@ erDiagram
     uuid created_by
     timestamptz created_at
   }
+  haccp_import_batches {
+    uuid id PK
+    uuid organization_id FK
+    uuid establishment_id FK
+    text kind
+    text file_name
+    text mime
+    bytea file
+    integer file_size
+    text sha256
+    date period_from
+    date period_to
+    integer record_count
+    integer duplicate_count
+    integer unreadable_count
+    uuid created_by FK
+    timestamptz created_at
+    timestamptz cancelled_at
+    uuid cancelled_by FK
+    text cancel_reason
+  }
+  haccp_imported_records {
+    uuid id PK
+    uuid organization_id FK
+    uuid establishment_id FK
+    uuid batch_id FK
+    text kind
+    timestamptz occurred_at
+    boolean has_time
+    text item
+    text detail
+    text value
+    boolean conform
+    text corrective_action
+    text comment
+    text done_by
+    text dedup_key
+    timestamptz cancelled_at
+    uuid cancelled_by FK
+    text cancel_reason
+    timestamptz created_at
+  }
   haccp_late_alerts {
     uuid id PK
     uuid organization_id FK
@@ -994,6 +1036,8 @@ erDiagram
   establishments ||--o{ equipment_threshold_changes : "establishment_id"
   establishments ||--o{ haccp_corrective_actions : "establishment_id"
   establishments ||--o{ haccp_day_settings : "establishment_id"
+  establishments ||--o{ haccp_import_batches : "establishment_id"
+  establishments ||--o{ haccp_imported_records : "establishment_id"
   establishments ||--o{ haccp_late_alerts : "establishment_id"
   establishments ||--o{ haccp_pms_profiles : "establishment_id"
   establishments ||--o{ haccp_pms_versions : "establishment_id"
@@ -1026,6 +1070,7 @@ erDiagram
   establishments ||--o{ trace_label_photos : "establishment_id"
   establishments ||--o{ trace_labels : "establishment_id"
   haccp_corrective_actions ||--o{ pest_control_visits : "corrective_action_id"
+  haccp_import_batches ||--o{ haccp_imported_records : "batch_id"
   haccp_thermometers ||--o{ thermometer_checks : "thermometer_id"
   lab_contracts ||--o{ lab_documents : "contract_id"
   lab_contracts ||--o{ lab_visits : "contract_id"
@@ -1053,6 +1098,8 @@ erDiagram
   organizations ||--o{ haccp_corrective_actions : "organization_id"
   organizations ||--o{ haccp_day_settings : "organization_id"
   organizations ||--o{ haccp_establishment_archives : "organization_id"
+  organizations ||--o{ haccp_import_batches : "organization_id"
+  organizations ||--o{ haccp_imported_records : "organization_id"
   organizations ||--o{ haccp_late_alerts : "organization_id"
   organizations ||--o{ haccp_pms_profiles : "organization_id"
   organizations ||--o{ haccp_pms_versions : "organization_id"
@@ -1131,6 +1178,9 @@ erDiagram
   users ||--o{ haccp_corrective_actions : "created_by"
   users ||--o{ haccp_corrective_actions : "proposed_by"
   users ||--o{ haccp_day_settings : "updated_by"
+  users ||--o{ haccp_import_batches : "cancelled_by"
+  users ||--o{ haccp_import_batches : "created_by"
+  users ||--o{ haccp_imported_records : "cancelled_by"
   users ||--o{ haccp_pms_profiles : "updated_by"
   users ||--o{ haccp_pms_profiles : "validated_by"
   users ||--o{ haccp_pms_versions : "validated_by"

@@ -5,14 +5,14 @@ Fichier généré par `pnpm db:dictionnaire` (scripts/dictionnaire-donnees.ts) d
 `src/lib/db/schema/`. Colonnes « personnel » et « secret » : même classement qu'Admin ALTAIR › Base de données
 (jamais affichées en clair).
 
-306 tables, 4083 colonnes, 1089 clés étrangères, 1384 index, 574 contrôles, 135 déclencheurs.
+308 tables, 4121 colonnes, 1097 clés étrangères, 1396 index, 577 contrôles, 141 déclencheurs.
 
 | Domaine | Tables | Schéma des relations |
 |---|---|---|
 | [Comptes et sécurité](#securite) | 19 | [erd/securite.mmd](erd/securite.mmd) |
 | [Structure](#structure) | 19 | [erd/structure.mmd](erd/structure.mmd) |
 | [RH et planning](#rh) | 44 | [erd/rh.mmd](erd/rh.mmd) |
-| [HACCP et hygiène](#haccp) | 55 | [erd/haccp.mmd](erd/haccp.mmd) |
+| [HACCP et hygiène](#haccp) | 57 | [erd/haccp.mmd](erd/haccp.mmd) |
 | [Achats et stocks](#achats) | 61 | [erd/achats.mmd](erd/achats.mmd) |
 | [Finance et ventes](#finance) | 34 | [erd/finance.mmd](erd/finance.mmd) |
 | [Clients et marketing](#clients) | 51 | [erd/clients.mmd](erd/clients.mmd) |
@@ -2344,6 +2344,8 @@ Relevés, nettoyage, étiquettes, sondes, contrôles, maintenance.
 | [haccp_corrective_actions](#t-haccp_corrective_actions) | Registre des actions correctives HACCP (v0.136) : ouvert automatiquement à chaque écart détecté (sonde hors plage ou muette, relevés ou nettoyage non faits la veille, lot à date limite dépassée encore en stock) ou à l… | 19 | RLS par organisation |
 | [haccp_day_settings](#t-haccp_day_settings) | Heures du HACCP par établissement (v0.383, écran « À faire maintenant ») : heures des tournées de relevés de température et rappel le jour même au responsable quand une tâche HACCP n'est pas faite après son heure limite. | 12 | RLS par organisation |
 | [haccp_establishment_archives](#t-haccp_establishment_archives) | HX-22 (v0.612) : registres HACCP d'un établissement supprimé, gardés en lecture seule (dossiers PDF figés faits juste avant l'effacement). | 10 | RLS par organisation |
+| [haccp_import_batches](#t-haccp_import_batches) | Import de l'historique HACCP d'un autre logiciel : un fichier importé (Excel, CSV ou PDF), gardé tel quel avec son empreinte. | 19 | RLS par organisation |
+| [haccp_imported_records](#t-haccp_imported_records) | Une ligne d'historique importée : valeurs du fichier d'origine, auteur écrit par l'ancien logiciel, jamais un compte ALTAIR. | 19 | RLS par organisation |
 | [haccp_late_alerts](#t-haccp_late_alerts) | Rappels « tâche HACCP en retard » déjà envoyés (un seul par tâche, par établissement et par jour). | 7 | RLS par organisation |
 | [haccp_pms_profiles](#t-haccp_pms_profiles) | Plan de maîtrise sanitaire (v0.390) : ce qu'ALTAIR ne peut pas déduire des réglages (responsable, activité, eau, déchets) et la dernière validation du plan par le responsable, avec l'empreinte du plan validé : un plan… | 17 | RLS par organisation |
 | [haccp_pms_versions](#t-haccp_pms_versions) | HX-05 (v0.612) : chaque validation du plan de maîtrise sanitaire garde sa version (copie figée du plan + empreinte). | 10 | RLS par organisation |
@@ -2928,6 +2930,78 @@ Clés étrangères : `organization_id` → organizations(id), suppression en cas
 Index : `haccp_establishment_archives_org_idx` `btree (organization_id, created_at)` ; `haccp_establishment_archives_pkey` (clé primaire) `btree (id)`.
 
 Déclencheurs : `haccp_establishment_archives_append_only`, `haccp_establishment_archives_no_truncate`.
+
+<a id="t-haccp_import_batches"></a>
+
+### haccp_import_batches
+
+Import de l'historique HACCP d'un autre logiciel : un fichier importé (Excel, CSV ou PDF), gardé tel quel avec son empreinte.
+
+| Colonne | Type | Vide permis | Défaut | Classe |
+|---|---|---|---|---|
+| `id` | uuid | non | `gen_random_uuid()` |  |
+| `organization_id` | uuid | non |  |  |
+| `establishment_id` | uuid | non |  |  |
+| `kind` | text | non |  |  |
+| `file_name` | text | non |  |  |
+| `mime` | text | non |  |  |
+| `file` | bytea | non |  |  |
+| `file_size` | integer | non |  |  |
+| `sha256` | text | non |  |  |
+| `period_from` | date | oui |  |  |
+| `period_to` | date | oui |  |  |
+| `record_count` | integer | non |  |  |
+| `duplicate_count` | integer | non | `0` |  |
+| `unreadable_count` | integer | non | `0` |  |
+| `created_by` | uuid | non |  |  |
+| `created_at` | timestamptz | non | `now()` |  |
+| `cancelled_at` | timestamptz | oui |  |  |
+| `cancelled_by` | uuid | oui |  |  |
+| `cancel_reason` | text | oui |  | personnel |
+
+Clés étrangères : `cancelled_by` → users(id), suppression aucune action ; `created_by` → users(id), suppression aucune action ; `establishment_id` → establishments(id), suppression refusée ; `organization_id` → organizations(id), suppression en cascade.
+
+Index : `haccp_import_batches_cancelled_by_fkx` `btree (cancelled_by)` ; `haccp_import_batches_created_by_fkx` `btree (created_by)` ; `haccp_import_batches_est_idx` `btree (organization_id, establishment_id, created_at)` ; `haccp_import_batches_establishment_fkx` `btree (establishment_id)` ; `haccp_import_batches_file_uq` (unique) `btree (establishment_id, sha256) WHERE (cancelled_at IS NULL)` ; `haccp_import_batches_pkey` (clé primaire) `btree (id)`.
+
+Contrôles : `haccp_import_batches_kind_ck` `CHECK ((kind = ANY (ARRAY['mixte'::text, 'temperatures'::text, 'nettoyage'::text, 'receptions'::text, 'tracabilite'::text, 'huiles'::text, 'checklists'::text, 'produit'::text])))` ; `haccp_import_batches_size_ck` `CHECK (((file_size >= 1) AND (file_size <= 5242880)))`.
+
+Déclencheurs : `haccp_import_batches_cancel_only`, `haccp_import_batches_no_delete`, `haccp_import_batches_no_truncate`.
+
+<a id="t-haccp_imported_records"></a>
+
+### haccp_imported_records
+
+Une ligne d'historique importée : valeurs du fichier d'origine, auteur écrit par l'ancien logiciel, jamais un compte ALTAIR.
+
+| Colonne | Type | Vide permis | Défaut | Classe |
+|---|---|---|---|---|
+| `id` | uuid | non | `gen_random_uuid()` |  |
+| `organization_id` | uuid | non |  |  |
+| `establishment_id` | uuid | non |  |  |
+| `batch_id` | uuid | non |  |  |
+| `kind` | text | non |  |  |
+| `occurred_at` | timestamptz | non |  |  |
+| `has_time` | boolean | non |  |  |
+| `item` | text | non |  |  |
+| `detail` | text | non | `''::text` |  |
+| `value` | text | non | `''::text` |  |
+| `conform` | boolean | oui |  |  |
+| `corrective_action` | text | oui |  |  |
+| `comment` | text | oui |  | personnel |
+| `done_by` | text | oui |  |  |
+| `dedup_key` | text | non |  |  |
+| `cancelled_at` | timestamptz | oui |  |  |
+| `cancelled_by` | uuid | oui |  |  |
+| `cancel_reason` | text | oui |  | personnel |
+| `created_at` | timestamptz | non | `now()` |  |
+
+Clés étrangères : `batch_id` → haccp_import_batches(id), suppression refusée ; `cancelled_by` → users(id), suppression aucune action ; `establishment_id` → establishments(id), suppression refusée ; `organization_id` → organizations(id), suppression en cascade.
+
+Index : `haccp_imported_records_batch_idx` `btree (batch_id)` ; `haccp_imported_records_cancelled_by_fkx` `btree (cancelled_by)` ; `haccp_imported_records_dedup_uq` (unique) `btree (establishment_id, dedup_key) WHERE (cancelled_at IS NULL)` ; `haccp_imported_records_est_idx` `btree (organization_id, establishment_id, kind, occurred_at)` ; `haccp_imported_records_establishment_fkx` `btree (establishment_id)` ; `haccp_imported_records_pkey` (clé primaire) `btree (id)`.
+
+Contrôles : `haccp_imported_records_kind_ck` `CHECK ((kind = ANY (ARRAY['temperatures'::text, 'nettoyage'::text, 'receptions'::text, 'tracabilite'::text, 'huiles'::text, 'checklists'::text, 'produit'::text])))`.
+
+Déclencheurs : `haccp_imported_records_cancel_only`, `haccp_imported_records_no_delete`, `haccp_imported_records_no_truncate`.
 
 <a id="t-haccp_late_alerts"></a>
 

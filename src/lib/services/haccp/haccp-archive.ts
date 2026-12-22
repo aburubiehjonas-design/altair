@@ -10,7 +10,7 @@
  * Les tranches sans aucun enregistrement HACCP ne produisent pas de PDF vide.
  */
 import { createHash } from "node:crypto";
-import { and, desc, eq, inArray, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
 import { HaccpError } from "@/lib/haccp/errors";
@@ -32,6 +32,7 @@ const PROBES: { table: string; col: string }[] = [
   { table: "trace_labels", col: "created_at" },
   { table: "haccp_corrective_actions", col: "detected_at" },
   { table: "thermometer_checks", col: "checked_at" },
+  { table: "haccp_imported_records", col: "occurred_at" },
 ];
 
 async function hasRecords(tx: DB, establishmentId: string, from: string, to: string): Promise<boolean> {
@@ -77,7 +78,15 @@ export async function archiveHaccpBeforePurge(
   const today = parisDay(now);
   let n = 0;
   for (const e of ests) {
-    for (let from = parisDay(e.createdAt); from <= today; from = addDays(from, CHUNK_DAYS + 1)) {
+    // Un historique importé peut précéder la création de l'établissement dans ALTAIR.
+    const I = schema.haccpImportedRecords;
+    const [old] = await tx
+      .select({ day: sql<string | null>`min((${I.occurredAt} AT TIME ZONE 'Europe/Paris')::date)::text` })
+      .from(I)
+      .where(and(eq(I.organizationId, ctx.organizationId), eq(I.establishmentId, e.id), isNull(I.cancelledAt)));
+    const created = parisDay(e.createdAt);
+    const first = old?.day && old.day < created ? old.day : created;
+    for (let from = first; from <= today; from = addDays(from, CHUNK_DAYS + 1)) {
       const to = addDays(from, CHUNK_DAYS) < today ? addDays(from, CHUNK_DAYS) : today;
       if (!ISO.test(from) || !ISO.test(to)) continue;
       if (!(await hasRecords(tx, e.id, from, to))) continue;

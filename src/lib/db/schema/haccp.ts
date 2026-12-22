@@ -641,6 +641,107 @@ export const haccpEstablishmentArchives = pgTable(
 );
 
 /**
+ * Import de l'historique HACCP d'un autre logiciel : un fichier importé (Excel, CSV ou PDF), gardé tel quel avec son
+ * empreinte. Les lignes lues vont dans `haccp_imported_records`, jamais dans les registres d'ALTAIR : un contrôleur voit
+ * toujours ce qui a été saisi ici et ce qui vient d'ailleurs. Annulation seule, avec un motif (déclencheurs).
+ */
+export const haccpImportBatches = pgTable(
+  "haccp_import_batches",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    organizationId: uuid("organization_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    establishmentId: uuid("establishment_id")
+      .notNull()
+      .references(() => establishments.id, { onDelete: "restrict" }),
+    /** Registre du fichier (IMPORT_KINDS, src/lib/imports/haccp-history.ts), ou « mixte » (un registre par onglet). */
+    kind: text("kind").notNull(),
+    fileName: text("file_name").notNull(),
+    mime: text("mime").notNull(),
+    file: bytea("file").notNull(),
+    fileSize: integer("file_size").notNull(),
+    sha256: text("sha256").notNull(),
+    /** Période couverte par les lignes (ou par les dates lues dans un PDF gardé tel quel) ; vide si aucune date n'est lisible. */
+    periodFrom: date("period_from", { mode: "string" }),
+    periodTo: date("period_to", { mode: "string" }),
+    /** Lignes enregistrées ; 0 : document gardé tel quel. */
+    recordCount: integer("record_count").notNull(),
+    duplicateCount: integer("duplicate_count").notNull().default(0),
+    unreadableCount: integer("unreadable_count").notNull().default(0),
+    createdBy: uuid("created_by")
+      .notNull()
+      .references(() => users.id),
+    createdAt: createdAt(),
+    cancelledAt: timestamp("cancelled_at", { withTimezone: true }),
+    cancelledBy: uuid("cancelled_by").references(() => users.id),
+    cancelReason: text("cancel_reason"),
+  },
+  (t) => [
+    index("haccp_import_batches_est_idx").on(t.organizationId, t.establishmentId, t.createdAt),
+    index("haccp_import_batches_establishment_fkx").on(t.establishmentId),
+    index("haccp_import_batches_created_by_fkx").on(t.createdBy),
+    index("haccp_import_batches_cancelled_by_fkx").on(t.cancelledBy),
+    uniqueIndex("haccp_import_batches_file_uq")
+      .on(t.establishmentId, t.sha256)
+      .where(sql`${t.cancelledAt} IS NULL`),
+    check(
+      "haccp_import_batches_kind_ck",
+      sql`${t.kind} IN ('mixte', 'temperatures', 'nettoyage', 'receptions', 'tracabilite', 'huiles', 'checklists', 'produit')`,
+    ),
+    check("haccp_import_batches_size_ck", sql`${t.fileSize} BETWEEN 1 AND 5242880`),
+  ],
+);
+
+/** Une ligne d'historique importée : valeurs du fichier d'origine, auteur écrit par l'ancien logiciel, jamais un compte ALTAIR. */
+export const haccpImportedRecords = pgTable(
+  "haccp_imported_records",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    organizationId: uuid("organization_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    establishmentId: uuid("establishment_id")
+      .notNull()
+      .references(() => establishments.id, { onDelete: "restrict" }),
+    batchId: uuid("batch_id")
+      .notNull()
+      .references(() => haccpImportBatches.id, { onDelete: "restrict" }),
+    kind: text("kind").notNull(),
+    occurredAt: timestamp("occurred_at", { withTimezone: true }).notNull(),
+    /** Faux : le fichier ne donne que le jour (midi enregistré, heure jamais affichée). */
+    hasTime: boolean("has_time").notNull(),
+    item: text("item").notNull(),
+    detail: text("detail").notNull().default(""),
+    value: text("value").notNull().default(""),
+    /** Conformité écrite dans le fichier ; vide si le fichier ne la donne pas (jamais recalculée). */
+    conform: boolean("conform"),
+    correctiveAction: text("corrective_action"),
+    comment: text("comment"),
+    doneBy: text("done_by"),
+    /** Empreinte du contenu (registre, date, élément, détail, valeur) : même ligne importée deux fois = une seule. */
+    dedupKey: text("dedup_key").notNull(),
+    cancelledAt: timestamp("cancelled_at", { withTimezone: true }),
+    cancelledBy: uuid("cancelled_by").references(() => users.id),
+    cancelReason: text("cancel_reason"),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    index("haccp_imported_records_est_idx").on(t.organizationId, t.establishmentId, t.kind, t.occurredAt),
+    index("haccp_imported_records_establishment_fkx").on(t.establishmentId),
+    index("haccp_imported_records_batch_idx").on(t.batchId),
+    index("haccp_imported_records_cancelled_by_fkx").on(t.cancelledBy),
+    uniqueIndex("haccp_imported_records_dedup_uq")
+      .on(t.establishmentId, t.dedupKey)
+      .where(sql`${t.cancelledAt} IS NULL`),
+    check(
+      "haccp_imported_records_kind_ck",
+      sql`${t.kind} IN ('temperatures', 'nettoyage', 'receptions', 'tracabilite', 'huiles', 'checklists', 'produit')`,
+    ),
+  ],
+);
+
+/**
  * Plan de maîtrise sanitaire (v0.390) : ce qu'ALTAIR ne peut pas déduire des réglages (responsable, activité, eau, déchets)
  * et la dernière validation du plan par le responsable, avec l'empreinte du plan validé : un plan qui change ensuite
  * (équipement ajouté, durée modifiée…) s'affiche « modifié depuis la validation ». Historique des validations : journal d'audit.

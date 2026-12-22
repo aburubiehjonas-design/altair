@@ -40,6 +40,13 @@ import { listThermometerChecks } from "@/lib/services/haccp/haccp-thermometers";
 import { thermoActionLabel } from "@/lib/haccp/thermometers";
 import { coolingSummaryText, dangerExitText } from "@/lib/haccp/cooling-text";
 import { sortCurve } from "@/lib/haccp/cooling";
+import {
+  importedMoment,
+  importKindLabel,
+  listHaccpImports,
+  listImportedRecords,
+} from "@/lib/services/haccp/haccp-import";
+import { IMPORT_KINDS } from "@/lib/imports/haccp-history";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { personnelBoard } from "@/lib/services/haccp/haccp-personnel";
 import { registerCompleteness } from "@/lib/services/haccp/haccp-completeness";
@@ -160,6 +167,16 @@ export async function haccpDossier(
     throw new HaccpError(
       `Trop d'enregistrements sur la période pour un seul dossier (décongélation ou thermomètres : plus de ${maxRows.toLocaleString("fr-FR")}). Découpez la période en plusieurs dossiers.`,
     );
+  // Historique repris d'un autre logiciel : section à part, jamais mêlé aux enregistrements faits dans ALTAIR.
+  const [imported, importFiles] = await Promise.all([
+    listImportedRecords(ctx, ids, period, { limit }, dbx),
+    listHaccpImports(ctx, establishmentId, { period }, dbx),
+  ]);
+  if (imported.length > maxRows)
+    throw new HaccpError(
+      `Trop d'enregistrements importés sur la période pour un seul dossier (plus de ${maxRows.toLocaleString("fr-FR")}). Découpez la période en plusieurs dossiers.`,
+    );
+  const files = importFiles.filter((f) => !f.cancelledAt);
   // Allergènes de la carte (v0.383) : calculés depuis les fiches techniques, droit HACCP déjà vérifié ci-dessus.
   const allergens = await allergenDishesUnchecked(ctx.organizationId, dbx);
   // HACCP-19 : jamais tronqué en silence (lu avec une ligne de plus, refusé au-delà comme les autres rubriques).
@@ -239,7 +256,7 @@ export async function haccpDossier(
     { kind: "subtitle", text: `${est.name} · du ${fr(period.from)} au ${fr(period.to)}` },
     {
       kind: "para",
-      text: `Plan de maîtrise sanitaire : enregistrements tenus dans ALTAIR (horodatage serveur, auteur enregistré, aucune modification ni suppression possible ; une erreur s'annule avec un motif et reste visible). Édité le ${fmtDateTime(now)}.`,
+      text: `Plan de maîtrise sanitaire : enregistrements tenus dans ALTAIR (horodatage serveur, auteur enregistré, aucune modification ni suppression possible ; une erreur s'annule avec un motif et reste visible).${files.length ? " Les enregistrements importés d'un autre logiciel sont à part, en fin de dossier." : ""} Édité le ${fmtDateTime(now)}.`,
       size: 9,
     },
     ...(seal ? [{ kind: "seal" as const, qr: seal.qr, lines: seal.lines }] : []),
@@ -711,6 +728,7 @@ export async function haccpDossier(
       : [none("nuisibles")]),
     // H-15 (audit HACCP v0.429) : formation hygiène et règles d'hygiène signées de l'équipe, dans le dossier remis au contrôleur.
     ...personnelBlocks(personnel),
+    ...importedBlocks(imported, files),
     { kind: "space", size: 10 },
     {
       kind: "para",
@@ -737,6 +755,65 @@ export async function haccpDossier(
       toComplete: allergens.dishes.filter((d) => d.undeclared.length).length,
     },
   };
+}
+
+/** Historique importé : dit clairement que rien n'a été saisi dans ALTAIR, avec les fichiers d'origine et leur empreinte. */
+function importedBlocks(
+  rows: Awaited<ReturnType<typeof listImportedRecords>>,
+  files: Awaited<ReturnType<typeof listHaccpImports>>,
+): Block[] {
+  if (!files.length) return [];
+  const blocks: Block[] = [
+    { kind: "heading", text: "Enregistrements importés d'un autre logiciel" },
+    {
+      kind: "para",
+      size: 9,
+      text: `Ces enregistrements n'ont pas été saisis dans ALTAIR. Ils sont repris de l'ancien logiciel de l'établissement, sans modification : ALTAIR ne garantit ni leur horodatage ni leur auteur, et ne les compte pas dans la synthèse. Les fichiers d'origine sont conservés.`,
+    },
+    {
+      kind: "table",
+      columns: [
+        { label: "Fichier d'origine", width: 3 },
+        { label: "Importé le", width: 1.8 },
+        { label: "Par", width: 1.6 },
+        { label: "Lignes", width: 1, align: "right" },
+        { label: "Empreinte (SHA-256)", width: 3 },
+      ],
+      rows: files.map((f) => [
+        `${f.fileName}\n${importKindLabel(f.kind)}`,
+        fmtDateTime(f.createdAt),
+        f.by,
+        f.recordCount ? String(f.recordCount) : "document",
+        f.sha256.replace(/(.{22})(?=.)/g, "$1 "),
+      ]),
+      size: 8,
+    },
+  ];
+  for (const k of IMPORT_KINDS) {
+    const mine = rows.filter(({ r }) => r.kind === k.code).reverse();
+    if (!mine.length) continue;
+    blocks.push(
+      { kind: "para", bold: true, text: `Importé : ${k.label.toLowerCase()} (${mine.length})` },
+      {
+        kind: "table",
+        columns: [
+          { label: "Date et heure", width: 2 },
+          { label: "Élément", width: 3.4 },
+          { label: "Valeur", width: 1.8 },
+          { label: "Résultat, action", width: 2.6 },
+          { label: "Par", width: 1.6 },
+        ],
+        rows: mine.map(({ r }) => [
+          importedMoment(r),
+          [r.item, r.detail].filter(Boolean).join("\n"),
+          r.value || "-",
+          join(r.conform === null ? null : ok(r.conform), r.correctiveAction, r.comment) || "-",
+          r.doneBy ?? "non indiqué",
+        ]),
+      },
+    );
+  }
+  return blocks;
 }
 
 /**

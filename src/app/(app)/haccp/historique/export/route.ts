@@ -41,10 +41,11 @@ export async function GET(req: Request) {
     "Fait par",
     "Annulé le",
     "Motif d'annulation",
+    "Origine",
   ];
   const lines = rows.map((r) =>
     [
-      fmtDateTime(r.at),
+      r.hasTime === false ? fmtDateTime(r.at).slice(0, 10) : fmtDateTime(r.at),
       cell(r.establishmentName),
       cell(r.item),
       cell(r.detail),
@@ -55,6 +56,7 @@ export async function GET(req: Request) {
       cell(r.by),
       r.cancelledAt ? fmtDateTime(r.cancelledAt) : "",
       cell(r.cancelReason),
+      r.imported ? "Importé d'un autre logiciel" : "Saisi dans ALTAIR",
     ].join(";"),
   );
   const body = "﻿" + [head.join(";"), ...lines].join("\r\n");
