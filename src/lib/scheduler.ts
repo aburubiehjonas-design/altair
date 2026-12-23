@@ -342,7 +342,10 @@ export function schedulerSteps(now: Date): SchedulerStep[] {
       name: "contrôle du journal",
       run: async () => {
         const ac = await runAuditChainChecks(now, { hour: parisHour(now) });
-        if (ac.checked) info(`contrôle du journal : ${ac.checked} organisation(s), ${ac.broken} en échec`);
+        if (ac.checked)
+          info(
+            `contrôle du journal : ${ac.checked} organisation(s), ${ac.broken} en échec${ac.left ? `, ${ac.left} au prochain passage` : ""}`,
+          );
       },
     },
     // Garde de la base (v0.497) : cloisonnement des restaurants et croissance des tables, une fois par nuit (à partir de 4 h).
