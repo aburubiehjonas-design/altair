@@ -217,7 +217,7 @@ export default async function GooglePostsPage({
                 className={`min-w-0 rounded-2xl border bg-surface-2/60 p-3 ${d === today ? "border-accent" : "border-border"}`}
                 aria-label={frLongDay(d, today)}
               >
-                <h3 className="mb-2 text-xs font-semibold capitalize text-muted">{frLongDay(d, today)}</h3>
+                <h3 className="mb-2 text-xs font-semibold text-muted first-letter:uppercase">{frLongDay(d, today)}</h3>
                 {list.length ? (
                   <div className="space-y-2">
                     {list.map((p) => (

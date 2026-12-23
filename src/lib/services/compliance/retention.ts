@@ -32,6 +32,7 @@ import {
 import { writeAudit } from "@/lib/services/core/audit";
 import { dispatchNotification, membersWith } from "@/lib/services/core/notification-center";
 import { DomainError } from "@/lib/errors";
+import { ENVOI_GARDE_MS } from "@/lib/web/envoi-garde";
 import { anonymizeAccounts } from "@/lib/services/account/account-erasure";
 
 type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
@@ -329,6 +330,10 @@ export async function runRetention(
     // Conversations avec IA.LTAIR : un an sans question (v0.907). Leur auteur peut les effacer avant.
     const ia = await dbx.execute(
       sql`DELETE FROM ai_conversations WHERE updated_at < ${new Date(now.getTime() - CONVERSATION_DAYS * DAY).toISOString()}`,
+    );
+    // Réponses des envois de formulaire (15 minutes utiles) : elles peuvent citer un nom.
+    await dbx.execute(
+      sql`DELETE FROM envois_uniques WHERE created_at < ${new Date(now.getTime() - ENVOI_GARDE_MS).toISOString()}`,
     );
     out.technical =
       (ia.rowCount ?? 0) + (dev.rowCount ?? 0) + (thr.rowCount ?? 0) + (ses.rowCount ?? 0) + (mfa.rowCount ?? 0);

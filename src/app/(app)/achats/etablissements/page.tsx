@@ -8,6 +8,7 @@ import { lastMonth, lastWeek, monthOf, periodLabel } from "@/lib/reports/period"
 import { compareEstablishments, digestEmailEnabled } from "@/lib/services/account/establishment-comparison";
 import { todayParis } from "@/lib/web/scope";
 import { formatFigure } from "@/components/finance/figure";
+import { PHONE_CARDS } from "@/components/ui/phone-cards";
 import { Card, EmptyState, PageHeader, buttonClass, tableClass } from "@/components/ui/primitives";
 import { toggleDigestAction } from "./actions";
 
@@ -26,16 +27,18 @@ const tip = (f: Figure) => [f.formula, ...f.warnings].filter(Boolean).join(" · 
 /** Tablette en portrait : colonnes resserrées, la dernière (marge nette, avoirs en attente) sortait de l'écran (audit 23/12). */
 const TABLET_TIGHT = "md:max-xl:[&_td]:px-1.5 md:max-xl:[&_th]:px-1.5";
 
-function Cell({ f, flag, sub }: { f: Figure; flag?: "best" | "worst"; sub?: string | null }) {
+function Cell({ f, label, flag, sub }: { f: Figure; label: string; flag?: "best" | "worst"; sub?: string | null }) {
   const tone = flag === "best" ? "text-success font-semibold" : flag === "worst" ? "text-danger font-semibold" : "";
   return (
-    <td className="num text-right" title={tip(f)} data-flag={flag ?? ""}>
-      {f.value === null ? (
-        <span className="text-xs text-muted">Donnée manquante</span>
-      ) : (
-        <span className={tone}>{formatFigure(f)}</span>
-      )}
-      {sub && <p className="text-xs text-muted">{sub}</p>}
+    <td className="num text-right" title={tip(f)} data-flag={flag ?? ""} data-label={label}>
+      <span>
+        {f.value === null ? (
+          <span className="text-xs text-muted">Donnée manquante</span>
+        ) : (
+          <span className={tone}>{formatFigure(f)}</span>
+        )}
+        {sub && <span className="block text-xs text-muted">{sub}</span>}
+      </span>
     </td>
   );
 }
@@ -56,6 +59,7 @@ export default async function CompareEstablishmentsPage({
   const period: Period = preset.of(today);
   const [c, digestOn] = await Promise.all([compareEstablishments(s.ctx, period, today), digestEmailEnabled(s.ctx)]);
   const f = c.flags;
+  const short = (key: string) => c.kpis.find((k) => k.key === key)?.short ?? "";
   return (
     <>
       <PageHeader
@@ -100,7 +104,7 @@ export default async function CompareEstablishmentsPage({
           <EmptyState title="Aucun établissement">Ajoutez un établissement dans Administration.</EmptyState>
         ) : (
           <div className="overflow-x-auto">
-            <table className={`${tableClass} ${TABLET_TIGHT}`} data-comparison>
+            <table className={`${tableClass} ${TABLET_TIGHT} ${PHONE_CARDS}`} data-comparison>
               <thead>
                 <tr>
                   <th>#</th>
@@ -116,7 +120,7 @@ export default async function CompareEstablishmentsPage({
               <tbody>
                 {c.rows.map((r) => (
                   <tr key={r.establishmentId} data-establishment={r.name}>
-                    <td className="num">
+                    <td className="num" data-label="Rang">
                       {r.rank === 1 && c.rows.length > 1 ? (
                         <Trophy className="h-4 w-4 text-warning" aria-label="Premier" />
                       ) : (
@@ -125,20 +129,33 @@ export default async function CompareEstablishmentsPage({
                     </td>
                     {/* Tour 13 (v0.865) : un nom de restaurant de 80 caractères prenait 10 lignes au téléphone ; 2 au plus. */}
                     <td className="font-medium" title={r.name}>
-                      <span className="line-clamp-2 min-w-32 break-words">{r.name}</span>
+                      <span className="line-clamp-2 min-w-32 break-words max-md:py-1 max-md:text-base">{r.name}</span>
                     </td>
-                    <Cell f={r.revenue} />
-                    <Cell f={r.figures.foodCost} flag={f.foodCost.get(r.establishmentId)} />
-                    <Cell f={r.figures.purchases} flag={f.purchases.get(r.establishmentId)} />
-                    <Cell f={r.figures.losses} flag={f.losses.get(r.establishmentId)} />
-                    <Cell f={r.figures.lossRate} flag={f.lossRate.get(r.establishmentId)} />
+                    <Cell label="CA HT" f={r.revenue} />
+                    <Cell label={short("foodCost")} f={r.figures.foodCost} flag={f.foodCost.get(r.establishmentId)} />
                     <Cell
+                      label={short("purchases")}
+                      f={r.figures.purchases}
+                      flag={f.purchases.get(r.establishmentId)}
+                    />
+                    <Cell label={short("losses")} f={r.figures.losses} flag={f.losses.get(r.establishmentId)} />
+                    <Cell label={short("lossRate")} f={r.figures.lossRate} flag={f.lossRate.get(r.establishmentId)} />
+                    <Cell
+                      label={short("stockGap")}
                       f={r.figures.stockGap}
                       flag={f.stockGap.get(r.establishmentId)}
                       sub={r.stockGapPeriod ? `${day(r.stockGapPeriod.from)} → ${day(r.stockGapPeriod.to)}` : null}
                     />
-                    <Cell f={r.figures.supplierGaps} flag={f.supplierGaps.get(r.establishmentId)} />
-                    <Cell f={r.figures.pendingCredits} flag={f.pendingCredits.get(r.establishmentId)} />
+                    <Cell
+                      label={short("supplierGaps")}
+                      f={r.figures.supplierGaps}
+                      flag={f.supplierGaps.get(r.establishmentId)}
+                    />
+                    <Cell
+                      label={short("pendingCredits")}
+                      f={r.figures.pendingCredits}
+                      flag={f.pendingCredits.get(r.establishmentId)}
+                    />
                   </tr>
                 ))}
               </tbody>

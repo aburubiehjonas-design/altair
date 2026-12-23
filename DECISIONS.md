@@ -1072,3 +1072,10 @@ Conséquences : ALTAIR n'envoie rien sur WhatsApp ; le compteur montre seulement
 - **Décision** : la question est lue par des règles (sujets, périodes, établissement, fautes de frappe) ; chaque chiffre est un `Figure` rendu par le service du module. Le texte est écrit à partir des chiffres, jamais l'inverse. L'écran dit qu'aucune IA ne répond.
 - **Conséquences** : coût nul, réponse en 0,1 à 0,3 s, aucune donnée transmise, aucun chiffre inventé ; en échange, une tournure inconnue n'est pas comprise et le dit. Lecture seule : une demande d'action ouvre la page où la personne confirme.
 - **Retour arrière** : retirer la page et remettre le logo vers `/idees` ; aucune migration à défaire.
+
+## ADR-385 : protections valables pour plusieurs processus, liens entre restaurants verrouillés (v0.895, 23/12/2026)
+- Contexte : la production tourne avec deux processus (`scripts/cluster-server.cjs`), mais les gardes « déjà en cours », les clés d'envoi et l'oubli des caches étaient écrits en mémoire, donc pour un seul.
+- Décision : une protection qui doit tenir partout passe par PostgreSQL. `siLibre` (`src/lib/db/verrou.ts`, verrou consultatif sur une connexion à part) pour « une seule fois en même temps » ; la table `envois_uniques` pour « une seule fois tout court ». Un simple cache peut rester en mémoire s'il est vidé par `oublierPartout`.
+- Décision : chaque lien entre deux tables de restaurant a sa clé composée (406), contrôlée par un test qui lit la base. Les clés simples restent pour la règle de suppression.
+- Écarté : Redis (un service de plus à héberger, sans besoin avant plusieurs serveurs) ; clés composées déclarées dans Drizzle (406 blocs sans gain, le test suffit).
+- Seuils mesurés en local (2 cœurs pour l'application, données fictives) : 1 000 restaurants et 12,7 M de lignes, pages p95 103 ms sans charge ; 300 personnes actives, p95 856 ms à 35 requêtes par seconde. Au-delà : plusieurs serveurs et fichiers hors de la base.

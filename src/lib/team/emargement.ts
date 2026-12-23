@@ -153,11 +153,12 @@ export function offPlan(plannedHHMM: string, at: Date): boolean {
 
 /** Statut d'une ligne d'émargement côté responsable. */
 export type EmargementStatus =
-  "valide" | "absent_valide" | "a_traiter" | "en_cours" | "en_retard" | "a_venir" | "sans_shift";
+  "valide" | "absent_valide" | "a_traiter" | "pointage_a_valider" | "en_cours" | "en_retard" | "a_venir" | "sans_shift";
 export const EMARGEMENT_STATUS_LABEL: Record<EmargementStatus, string> = {
   valide: "Validé",
   absent_valide: "Absence validée",
   a_traiter: "À traiter",
+  pointage_a_valider: "Pointage à valider",
   en_cours: "En cours",
   en_retard: "En retard",
   a_venir: "À venir",
@@ -168,13 +169,17 @@ export function emargementStatus(input: {
   validated: boolean;
   noShow: boolean;
   sessions: ClockSession[];
+  /** Pointages faits sans réseau, pas encore acceptés par le responsable. */
+  pending?: boolean;
   day: string;
   today: string;
   now: Date;
 }): EmargementStatus {
-  const { shift, validated, noShow, sessions, day, today, now } = input;
+  const { shift, validated, noShow, sessions, pending, day, today, now } = input;
   if (!shift) return "sans_shift";
   if (validated) return noShow ? "absent_valide" : "valide";
+  // Il a pointé sans réseau : ni en retard, ni « pas venu ». Ses pointages s'acceptent d'abord.
+  if (pending) return "pointage_a_valider";
   // Journée passée restée sans départ : un oubli à traiter, pas un service « en cours » (hors service de nuit d'hier).
   const openFrom = sessions.filter((s) => !s.end).map((s) => s.start.getTime());
   if (openFrom.length && (day >= today || now.getTime() - Math.min(...openFrom) < NIGHT_SERVICE_MAX_MS))

@@ -14,6 +14,7 @@ import {
   CLOCK_KINDS,
   OFFLINE_MAX_AGE_HOURS,
   allowedNext,
+  MISSING_OUT,
   buildSessions,
   compareWithPlan,
   parisCandidates,
@@ -25,6 +26,7 @@ import {
   resolvePunchDay,
   sessionRange,
   stateAfter,
+  stillWorking,
   workedMinutes,
   type ClockKind,
 } from "@/lib/team/clock";
@@ -853,6 +855,7 @@ export async function clockDayRowsUnchecked(
       const mineShifts = shifts.filter((s) => s.employeeId === p.id);
       const gaps = compareWithPlan(mineShifts, sessions, now, d);
       const pending = valid.filter((e) => e.status === "a_valider").length;
+      const running = stillWorking(sessions, mineShifts, d, now);
       return {
         employee: { id: p.id, name: fullName(p), team: p.team },
         shifts: mineShifts.map((s) => ({
@@ -867,8 +870,15 @@ export async function clockDayRowsUnchecked(
         sessions,
         worked: workedMinutes(sessions),
         planned: mineShifts.reduce((t, s) => t + plannedMinutes(s), 0),
-        state: stateAfter((counted[counted.length - 1]?.kind ?? null) as ClockKind | null),
-        issues: [...issues, ...gaps, ...(pending ? [`${pluriel(pending, "pointage")} hors ligne à valider`] : [])],
+        // Pointé sans réseau : la personne est là, même si le responsable n'a pas encore accepté son pointage.
+        state: stateAfter((valid[valid.length - 1]?.kind ?? null) as ClockKind | null),
+        /** Service en cours : le départ n'est pas encore attendu, il n'est donc pas « à regarder ». */
+        running,
+        issues: [
+          ...issues.filter((i) => !running || i !== MISSING_OUT),
+          ...(pending && !sessions.length ? [] : gaps),
+          ...(pending ? [`${pluriel(pending, "pointage")} hors ligne à valider`] : []),
+        ],
         /** Ce qui empêche un report automatique : pointages incohérents ou en attente (pas les simples écarts). */
         blocking: [...issues, ...(pending ? [`${pluriel(pending, "pointage")} hors ligne à valider`] : [])],
         pending,
@@ -938,7 +948,13 @@ export async function dayBoard(
 }
 
 /** Semaine : minutes pointées et prévues par salarié et par jour (journées de service). */
-export async function weekBoard(ctx: AccessContext, establishmentId: string, monday: string, dbx: DB = defaultDb) {
+export async function weekBoard(
+  ctx: AccessContext,
+  establishmentId: string,
+  monday: string,
+  dbx: DB = defaultDb,
+  now: Date = new Date(),
+) {
   assertPermission(ctx, "clock.view");
   await requireEstablishment(ctx, establishmentId, dbx);
   const start = isoDate.parse(monday);
@@ -988,12 +1004,14 @@ export async function weekBoard(ctx: AccessContext, establishmentId: string, mon
             .filter((e) => e.employeeId === p.id && e.day === day)
             .map((e) => ({ kind: e.kind as ClockKind, at: e.at })),
         );
-        const planned = shifts
-          .filter((s) => s.employeeId === p.id && s.date === day)
-          .reduce((t, s) => t + plannedMinutes(s), 0);
-        return { day, worked: workedMinutes(sessions), planned };
+        const mine = shifts.filter((s) => s.employeeId === p.id && s.date === day);
+        const planned = mine.reduce((t, s) => t + plannedMinutes(s), 0);
+        return { day, worked: workedMinutes(sessions), planned, running: stillWorking(sessions, mine, day, now) };
       });
-      const worked = cells.some((c) => c.worked === null) ? null : cells.reduce((t, c) => t + (c.worked ?? 0), 0);
+      // Le service en cours n'est pas encore compté ; un vrai départ oublié laisse le total inconnu.
+      const worked = cells.some((c) => c.worked === null && !c.running)
+        ? null
+        : cells.reduce((t, c) => t + (c.worked ?? 0), 0);
       return {
         employee: { id: p.id, name: fullName(p), team: p.team },
         cells,
