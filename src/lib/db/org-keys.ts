@@ -1,5 +1,5 @@
 /**
- * Clés composites « même restaurant » posées par les migrations 0270 (audit d'architecture ARC-02, v0.624) et 0305 : déclarées en
+ * Clés composites « même restaurant » posées par les migrations 0270 (audit d'architecture ARC-02, v0.624) et 0305 (règle de suppression : 0306) : déclarées en
  * base seulement (comme les index de la migration 0238), listées ici pour le test qui vérifie qu'elles existent.
  * [table enfant, colonne, table parent].
  */
@@ -421,3 +421,13 @@ export const ORG_KEYS_EXEMPT: Record<string, string> = {
   "company_holdings.child_company_id": "une participation peut viser une société d'un autre client",
   "company_holdings.parent_company_id": "une participation peut viser une société d'un autre client",
 };
+
+/**
+ * Clés « même restaurant » qui bloqueraient une suppression selon l'ordre où PostgreSQL les exécute (C12-013) : la clé simple
+ * vide la colonne (SET NULL) et la clé composée refuse (NO ACTION). L'ordre change après la restauration d'une sauvegarde.
+ */
+export const ORG_KEYS_BLOQUANTES = `
+  SELECT o.conname AS x FROM pg_constraint o
+  JOIN pg_constraint s ON s.contype = 'f' AND s.conrelid = o.conrelid AND s.confrelid = o.confrelid
+    AND cardinality(s.conkey) = 1 AND s.conkey <@ o.conkey AND s.confdeltype = 'n'
+  WHERE o.contype = 'f' AND cardinality(o.conkey) = 2 AND o.confdeltype IN ('a', 'r') ORDER BY 1`;
