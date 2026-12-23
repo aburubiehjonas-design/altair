@@ -3,7 +3,7 @@ import { writeFileSync, mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { strToU8, zipSync } from "fflate";
-import { BASE, pickFilter } from "../lib.mjs";
+import { BASE, pickFilter, setCentralPurchasing } from "../lib.mjs";
 
 /** Parcours e2e › Pilotage : tableau de bord, imports, charges, résultat, budget, prévisions, profil. Lancé par tests/e2e/smoke.mjs. */
 export default async function parcours({ step, shot, loginAs, owner }) {
@@ -314,8 +314,16 @@ export default async function parcours({ step, shot, loginAs, owner }) {
     assert.equal(await p.getByText("Sessions ouvertes").count(), 0, "plus de liste des sessions");
     // Audit 360° (chantier 18) : autres appareils, copie de mes données, fermeture pour le propriétaire, déconnexion.
     await p.locator("[data-devices-link]").waitFor();
-    await p.locator("[data-close-account]").waitFor();
-    assert.equal(await p.locator("[data-delete-account]").count(), 0, "le propriétaire ferme ou transfère");
+    assert.equal(await p.locator("[data-delete-account]").count(), 0, "l'équipe ALTAIR ne se supprime pas d'ici");
+    // Propriétaire ordinaire : le compte de démonstration quitte l'équipe achats ALTAIR le temps du contrôle.
+    await setCentralPurchasing(false);
+    try {
+      await p.reload();
+      await p.locator("[data-close-account]").waitFor();
+      assert.equal(await p.locator("[data-delete-account]").count(), 0, "le propriétaire ferme ou transfère");
+    } finally {
+      await setCentralPurchasing(true);
+    }
     await p.locator("[data-account-logout] button").waitFor();
     const mine = await p.request.get(BASE + "/profil/mes-donnees");
     assert.equal(mine.status(), 200);
