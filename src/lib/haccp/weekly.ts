@@ -80,12 +80,12 @@ export function haccpWeeklyText(
     worst === null
       ? `HACCP : votre semaine ${period}`
       : worst >= 100
-        ? `HACCP : tout est fait cette semaine`
+        ? `HACCP : tout est fait la semaine dernière`
         : `HACCP : ${worst} % fait la semaine dernière`;
   const text = [
     `Bonjour ${firstName},`,
     "",
-    `Voici l'HACCP de ${input.organizationName} ${period}.`,
+    `Voici le point HACCP de ${input.organizationName} ${period}.`,
     "",
     ...blocks.flatMap((b) => [b, ""]),
     input.link ? `Le détail jour par jour : ${input.link}` : "Le détail jour par jour est dans HACCP › Suivi.",

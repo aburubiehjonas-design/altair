@@ -1,9 +1,12 @@
+import { readForm } from "@/lib/web/read-form";
 import { routeSession, requestMeta } from "@/lib/auth/session";
 import { SignatureError, signatureDocument, type Locator } from "@/lib/services/team/signatures";
 
 /** Le document à signer (ou l'exemplaire signé), demandé en POST pour que le jeton n'apparaisse jamais dans une URL. */
 export async function POST(req: Request) {
-  const f = await req.formData();
+  const f = await readForm(req);
+  if (!f)
+    return new Response("Requête invalide.", { status: 400, headers: { "Content-Type": "text/plain; charset=utf-8" } });
   const token = String(f.get("token") ?? ""),
     id = String(f.get("id") ?? "");
   let loc: Locator;

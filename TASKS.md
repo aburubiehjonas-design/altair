@@ -3,6 +3,7 @@
 ## V2 · Préparation du restaurant pilote
 
 - [x] Marketing, tour 7 (v0.868) : vitesse de la page Avis (thèmes et dates calculés une fois) ; tour 8 : fuzz des adresses Marketing.
+- [x] Chantier HACCP, tours 6 à 8 (v0.863) : sécurité des fonctions HACCP (rien à corriger), vitesse tablette, PDF relus, refus du dossier affiché sur la page, températures des alertes à la française, résumé du lundi.
 - [x] Chantier RH, tour 4 (v0.861) : 183 pages mesurées avec 42 salariés et 3 ans de données, Fin de mois plus rapide, journée partagée entre deux restaurants comptée en entier ; tour 5 : bande d'heures prête pour le passage à 2027, cumul du planning avec les pointages (K-830), grille mesurée sur appareil lent (K-674).
 - [x] Marketing, tours 5 et 6 (v0.860) : cohérence des chiffres et textes ; droits, doubles envois, dates limites, Google/Meta en panne.
 - [x] Chantier HACCP, tour 5 (v0.857) : tablette et application HACCP passées page par page (80 pages), titre de l'accueil tablette, cibles au doigt, débordement du profil.

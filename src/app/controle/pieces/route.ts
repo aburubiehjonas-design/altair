@@ -1,3 +1,4 @@
+import { readForm } from "@/lib/web/read-form";
 import { clientIpFrom } from "@/lib/web/request-ip";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { DomainError } from "@/lib/errors";
@@ -12,7 +13,8 @@ import { ShareUnavailableError } from "@/lib/services/compliance/compliance-shar
 export async function POST(req: Request) {
   const ip = clientIpFrom(req.headers.get("x-forwarded-for")) ?? null;
   if ((await countRecent(ip, "share", 15)) >= 10) return textResponse("Trop de tentatives : réessayez plus tard.", 429);
-  const form = await req.formData();
+  const form = await readForm(req);
+  if (!form) return textResponse("Requête invalide.", 400);
   const piece = String(form.get("piece") ?? "") || null;
   try {
     const out = await publicAdminShareDossier(String(form.get("token") ?? ""), piece, ip);
