@@ -1387,7 +1387,7 @@ export async function googlePhotoLibrary(ctx: AccessContext, establishmentId: st
     next: string[] = [];
   for (const p of order) {
     if (next.length >= 3 || rejected.size >= 10) break;
-    if (await photoImage(ctx.organizationId, p.id, dbx)) next.push(p.id);
+    if (await photoUsable(ctx.organizationId, p.id, dbx)) next.push(p.id);
     else rejected.add(p.id);
   }
   const photos = order.map((p) => {
@@ -1407,6 +1407,17 @@ export async function googlePhotoLibrary(ctx: AccessContext, establishmentId: st
     };
   });
   return { photos, unused: photos.filter((p) => !p.posts).length };
+}
+
+/** L'image d'une photo ne change jamais : la réponse est gardée, au lieu de décoder trois photos à chaque ouverture. */
+const usable = new Map<string, boolean>();
+async function photoUsable(organizationId: string, mediaId: string, dbx: DB) {
+  const known = usable.get(mediaId);
+  if (known !== undefined) return known;
+  const ok = !!(await photoImage(organizationId, mediaId, dbx));
+  if (usable.size >= 5000) usable.clear();
+  usable.set(mediaId, ok);
+  return ok;
 }
 
 /** Photo prête pour Google : JPEG ou PNG de 5 Mo au plus ; WebP et grandes photos convertis en JPEG. null si illisible. */

@@ -1,7 +1,8 @@
 "use client";
+import { estCoupureReseau } from "@/lib/web/coupure-reseau";
 import { formulaireRefuse } from "@/lib/web/poids-envoi";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useState, type ChangeEvent } from "react";
 import { retouchePhoto } from "@/lib/web/retouche-photo";
 import { isCameraPhoto, shrinkPhoto } from "@/lib/web/shrink-photo";
 import { uploadGooglePhotoAction } from "./actions";
@@ -46,7 +47,15 @@ export function GooglePhotoUpload({
         const r = await uploadGooglePhotoAction(f);
         if (r.ok) added.push(r.id);
         else errors.push(`${file.name} : ${r.message}`);
-      } catch {
+      } catch (e) {
+        if (estCoupureReseau(e)) {
+          // Inutile d'essayer les suivantes une à une : on dit combien il en reste à reprendre.
+          const left = list.length - i;
+          errors.push(
+            `Pas de connexion : ${left} photo${left > 1 ? "s" : ""} non envoyée${left > 1 ? "s" : ""}. Vérifiez le réseau, puis réessayez.`,
+          );
+          break;
+        }
         errors.push(`${file.name} : envoi interrompu.`);
       }
     }
@@ -61,26 +70,34 @@ export function GooglePhotoUpload({
           }
         : { tone: "ok", text: `${ok} photo${ok > 1 ? "s" : ""} ajoutée${ok > 1 ? "s" : ""}.` },
     );
-    router.refresh();
+    // Sans réseau, rafraîchir quittait la page (écran d'erreur du téléphone) et perdait la publication en cours.
+    if (ok) router.refresh();
   }
+  const button = (main: boolean) =>
+    `h-11 cursor-pointer items-center rounded-btn px-4 text-sm font-semibold focus-within:ring-2 focus-within:ring-accent focus-within:ring-offset-2 lg:h-10 ${main ? "bg-accent text-white shadow-accent hover:bg-accent-strong" : "border border-border bg-surface shadow-xs hover:border-border-strong hover:bg-surface-2"} ${busy ? "pointer-events-none opacity-50" : ""}`;
+  const input = {
+    type: "file",
+    accept: "image/jpeg,image/png,image/webp",
+    className: "sr-only",
+    disabled: busy,
+    onChange: (e: ChangeEvent<HTMLInputElement>) => {
+      void send(e.target.files);
+      e.target.value = "";
+    },
+  } as const;
   return (
     <div className="space-y-2">
-      <label
-        className={`inline-flex h-11 cursor-pointer items-center rounded-btn px-4 text-sm font-semibold lg:h-10 ${secondary ? "border border-border bg-surface shadow-xs hover:border-border-strong hover:bg-surface-2" : "bg-accent text-white shadow-accent hover:bg-accent-strong"} ${busy ? "pointer-events-none opacity-50" : ""}`}
-      >
-        {busy ? "Envoi en cours…" : "Ajouter des photos"}
-        <input
-          type="file"
-          accept="image/jpeg,image/png,image/webp"
-          multiple
-          className="sr-only"
-          disabled={busy}
-          onChange={(e) => {
-            void send(e.target.files);
-            e.target.value = "";
-          }}
-        />
-      </label>
+      <div className="flex flex-wrap gap-2">
+        {/* Android : le sélecteur de fichiers de l'appli ne propose pas l'appareil photo, d'où un bouton à part. */}
+        <label className={`${button(!secondary)} hidden pointer-coarse:inline-flex`} data-take-photo>
+          Prendre une photo
+          <input {...input} capture="environment" />
+        </label>
+        <label className={`${button(false)} inline-flex`}>
+          {busy ? "Envoi en cours…" : "Ajouter des photos"}
+          <input {...input} multiple />
+        </label>
+      </div>
       <label className="flex min-h-11 items-center gap-2 text-sm lg:min-h-0">
         <input type="checkbox" checked={retouch} onChange={(e) => setRetouch(e.target.checked)} data-google-retouch />{" "}
         Retouche auto (lumière, couleurs, netteté)
