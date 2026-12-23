@@ -1,5 +1,6 @@
 # Feuille de route
 
+**23/12/2026 (v0.859)** : Achats et Finance, tour 12 : chiffres lisibles sur petit téléphone, mercuriale Références au téléphone (boutons à l'écran).
 **23/12/2026 (v0.857)** : HACCP, tablette et téléphone passés page par page ; titre de l'accueil de la tablette, liens du suivi assez grands au doigt, profil sans débordement au téléphone.
 **23/12/2026 (v0.855)** : RH : les heures d'un salarié sont les mêmes sur toutes les pages et dans les exports (validées, sinon pointées, sinon prévues).
 

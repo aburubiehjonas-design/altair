@@ -269,11 +269,14 @@ export default async function PurchasingHome({
                 </span>
                 <span className="min-w-0 flex-1">
                   <span className="block truncate font-semibold">{t.title}</span>
+                  {/* Tour 12 (v0.859) : un nom de restaurant de 80 caractères prenait 5 lignes ; 2 lignes au plus, texte
+                      entier au survol. */}
                   <span
-                    className={`flex items-center gap-1 text-sm ${t.tone ? "font-semibold text-danger" : "text-muted"}`}
+                    className={`flex items-start gap-1 text-sm ${t.tone ? "font-semibold text-danger" : "text-muted"}`}
+                    title={t.hint}
                   >
-                    <Clock className="h-3.5 w-3.5" aria-hidden />
-                    {t.hint}
+                    <Clock className="mt-[0.2rem] h-3.5 w-3.5 shrink-0" aria-hidden />
+                    <span className="line-clamp-2 min-w-0 break-words">{t.hint}</span>
                   </span>
                 </span>
                 <ChevronRight className="h-5 w-5 text-muted" aria-hidden />
