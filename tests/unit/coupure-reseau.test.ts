@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   GESTE_COUPURE,
   MESSAGE_COUPURE,
+  envoiSansCoupure,
   estCoupureReseau,
   gesteSansCoupure,
   sansCoupure,
@@ -45,5 +46,13 @@ describe("Coupure de réseau pendant un envoi", () => {
       ok: true,
       message: "Fait",
     });
+  });
+  it("action Achats à son propre type d'erreur : la coupure rend la valeur prévue, le reste passe", async () => {
+    const siCoupure = { ok: false as const, error: GESTE_COUPURE };
+    expect(await envoiSansCoupure(Promise.reject(new TypeError("Load failed")), siCoupure)).toBe(siCoupure);
+    const e = new Error("panne");
+    await expect(envoiSansCoupure(Promise.reject(e), siCoupure)).rejects.toBe(e);
+    const ok = { ok: true as const, error: "" };
+    expect(await envoiSansCoupure(Promise.resolve(ok), siCoupure)).toBe(ok);
   });
 });
