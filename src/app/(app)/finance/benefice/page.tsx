@@ -110,7 +110,7 @@ const moneySigned = (v: string | null) =>
 const qty = (v: string) => Number(v).toLocaleString("fr-FR", { maximumFractionDigits: 2 });
 
 /** Tablette en portrait : colonnes resserrées, la dernière (marge nette, avoirs en attente) sortait de l'écran (audit 23/12). */
-const TABLET_TIGHT = "md:max-lg:[&_td]:px-1.5 md:max-lg:[&_th]:px-1.5";
+const TABLET_TIGHT = "md:max-xl:[&_td]:px-1.5 md:max-xl:[&_th]:px-1.5";
 
 const HEAD = (first: string, compare: boolean) => (
   <thead>

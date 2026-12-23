@@ -4,6 +4,7 @@ import { Button, Input } from "@/components/ui/primitives";
 import type { CategoryRef } from "@/lib/google/fiche-edit";
 import { MAX_ADDITIONAL_CATEGORIES } from "@/lib/google/fiche-edit";
 import { searchGoogleCategoriesAction } from "./actions";
+import { estCoupureReseau, GESTE_COUPURE } from "@/lib/web/coupure-reseau";
 
 /** Choix des catégories dans la liste officielle de Google (recherche), principale + secondaires ; envoyées par champs cachés. */
 export function CategoryPicker({
@@ -24,7 +25,13 @@ export function CategoryPicker({
   const search = () =>
     start(async () => {
       setMsg(null);
-      const r = await searchGoogleCategoriesAction(establishmentId, q);
+      let r: Awaited<ReturnType<typeof searchGoogleCategoriesAction>>;
+      try {
+        r = await searchGoogleCategoriesAction(establishmentId, q);
+      } catch (e) {
+        if (estCoupureReseau(e)) return setMsg(GESTE_COUPURE);
+        throw e;
+      }
       if (!r.ok) return setMsg(r.message);
       setFound(r.categories);
       if (!r.categories.length) setMsg("Aucune catégorie Google ne correspond.");
