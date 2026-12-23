@@ -519,17 +519,17 @@ export function ShiftKiosk({
             </>
           )}
         </div>
+        {/* Seulement les initiales présentes : les 26 lettres à 44 px dépassaient l'écran d'une tablette. */}
         <nav
           aria-label="Index alphabétique"
-          className="absolute inset-y-4 right-1.5 hidden flex-col sm:flex items-center justify-between"
+          className="absolute inset-y-4 right-0 hidden flex-col items-center overflow-y-auto sm:flex"
         >
-          {LETTERS.map((l) => (
+          {LETTERS.filter((l) => letters.has(l)).map((l) => (
             <button
               key={l}
               type="button"
-              disabled={!letters.has(l)}
               onClick={() => jump(l)}
-              className="flex min-h-[1.75rem] w-11 items-center justify-center text-sm font-semibold leading-none text-fg disabled:text-muted/50"
+              className="flex min-h-11 w-9 shrink-0 items-center justify-center text-sm font-semibold leading-none text-fg touch-manipulation"
             >
               {l}
             </button>

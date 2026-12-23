@@ -25,7 +25,7 @@ import {
   warningDoc,
   workAttestationDoc,
 } from "@/lib/team/templates";
-import { categoryLabel, contractChains, contractKindLabel } from "@/lib/team/hr";
+import { categoryLabel, chainToday, contractChains, contractKindLabel, versionToday } from "@/lib/team/hr";
 import { monthDays, timesheetDays } from "@/lib/team/timesheet";
 import {
   HR_DOC_INPUTS,
@@ -510,9 +510,9 @@ export async function availableDocuments(
       label: HR_DOC_LABELS.attestation,
       detail: "datée du jour",
       missing: missingFor("attestation", employer, person, null),
-      blocked: null,
+      blocked: notStarted(chainToday(chains, t)!.root.startDate, t),
     });
-    const last = chains[0]!;
+    const last = chainToday(chains, t)!;
     const end = last.versions[last.versions.length - 1]!.endDate;
     // Départ prévu ou passé : reçu pour solde de tout compte (projet, montants du dernier bulletin).
     if (end)
@@ -579,6 +579,12 @@ export async function availableDocuments(
   }
   return out;
 }
+
+/** Pas d'attestation d'emploi avant le premier jour : elle affirmerait un emploi qui n'a pas commencé. */
+const notStarted = (startDate: string, today: string) =>
+  startDate > today
+    ? `Le contrat commence le ${startDate.split("-").reverse().join("/")} : attestation possible à partir de cette date.`
+    : null;
 
 const toData = (c: typeof schema.employeeContracts.$inferSelect): ContractData => c;
 
@@ -666,7 +672,7 @@ export async function generateOwnDocument(
   let contractId: string | null = null;
   if (kind === "certificat") {
     const { chains } = await load(ctx, me.id, dbx);
-    contractId = chains[0]?.root.id ?? null;
+    contractId = chainToday(chains, todayParis())?.root.id ?? null;
   }
   return generate(ctx, me.id, kind, contractId, dbx, options);
 }
@@ -689,8 +695,10 @@ export async function ownAttestationBlocker(ctx: AccessContext, dbx: DB = defaul
   const missing = missingFor("attestation", employer, person, null);
   if (missing.length)
     return `Votre responsable doit d'abord compléter les informations de l'établissement : ${missing.join(" ; ")}.`;
-  if (!chains[0]) return "Aucun contrat n'est encore enregistré sur votre fiche : votre responsable doit l'ajouter.";
-  return null;
+  const t = todayParis();
+  const chain = chainToday(chains, t);
+  if (!chain) return "Aucun contrat n'est encore enregistré sur votre fiche : votre responsable doit l'ajouter.";
+  return notStarted(chain.root.startDate, t);
 }
 
 const isoDay = /^\d{4}-\d{2}-\d{2}$/;
@@ -747,7 +755,7 @@ async function generate(
   if (HR_DOC_INPUTS[kind] || kind === "renouvellement_essai") {
     const missing = missingFor("attestation", employer, person, null);
     if (missing.length) throw new HrDocumentError(`Informations manquantes : ${missing.join(" ; ")}.`);
-    const chain = chains[0];
+    const chain = chainToday(chains, t);
     if (!chain) throw new HrDocumentError("Aucun contrat pour ce salarié.");
     const current =
       chain.versions.find((v) => v.startDate <= t && (!v.endDate || v.endDate >= t)) ??
@@ -944,15 +952,18 @@ async function generate(
   } else {
     const missing = missingFor("attestation", employer, person, null);
     if (missing.length) throw new HrDocumentError(`Informations manquantes : ${missing.join(" ; ")}.`);
-    const chain = chains[0];
+    const chain = chainToday(chains, t);
     if (!chain) throw new HrDocumentError("Aucun contrat : impossible d'attester l'emploi.");
+    const early = notStarted(chain.root.startDate, t);
+    if (early) throw new HrDocumentError(early);
     const last = chain.versions[chain.versions.length - 1]!;
     blocks = workAttestationDoc(
       employer,
       person,
       {
         hiredOn: chain.root.startDate,
-        position: last.position,
+        // Un avenant qui prend effet plus tard ne change pas encore le poste attesté.
+        position: versionToday(chain.versions, t).position,
         trialEndDate: chain.root.trialEndDate,
         endDate: last.endDate,
       },
