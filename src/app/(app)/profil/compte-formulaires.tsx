@@ -3,8 +3,37 @@ import { useEffect, useState } from "react";
 import { ActionForm } from "@/components/ui/action-form";
 import { PasswordInput } from "@/components/ui/password-input";
 import { Input, Label, buttonClass } from "@/components/ui/primitives";
+import { Avatar } from "@/components/shell/avatar";
+import { PhoneFileInput } from "@/components/team/phone-file-input";
+import { shrinkInputPhoto } from "@/lib/web/shrink-photo";
 import { disconnectDevicesAction } from "./appareils/actions";
-import { deleteAccountAction, renameAccountAction } from "./compte-actions";
+import { deleteAccountAction, removePhotoAction, renameAccountAction, savePhotoAction } from "./compte-actions";
+
+export function PhotoForm({ photo }: { photo: string | null }) {
+  return (
+    <div className="space-y-3">
+      {photo && <Avatar initials="" photo={photo} className="h-20 w-20" />}
+      <ActionForm action={savePhotoAction} submit={photo ? "Changer la photo" : "Enregistrer la photo"} reset>
+        <PhoneFileInput
+          id="cp-photo"
+          name="photo"
+          accept="image/*"
+          title="Choisir une photo"
+          hint="Le centre de l'image est gardé"
+          prepare={(input) => void shrinkInputPhoto(input, { maxSide: 800 })}
+        />
+      </ActionForm>
+      {photo && (
+        <ActionForm
+          action={removePhotoAction}
+          submit="Retirer la photo"
+          pending="Retrait…"
+          buttonClass={buttonClass("secondary", "md")}
+        />
+      )}
+    </div>
+  );
+}
 
 export function NameForm({ name }: { name: string }) {
   return (

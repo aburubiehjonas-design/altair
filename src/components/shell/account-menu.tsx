@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { Avatar } from "./avatar";
 import { CircleHelp, UserRound } from "lucide-react";
 
 /**
@@ -11,12 +12,14 @@ import { CircleHelp, UserRound } from "lucide-react";
  */
 export function AccountMenu({
   initials,
+  photo = null,
   name,
   role,
   logout,
   pagesOpen = true,
 }: {
   initials: string;
+  photo?: string | null;
   name: string;
   role: string;
   logout: ReactNode;
@@ -55,12 +58,7 @@ export function AccountMenu({
         aria-label={`Mon compte : ${name}, ${role}`}
         title={`${name} · ${role}`}
       >
-        <span
-          aria-hidden
-          className="grid h-8 w-8 place-items-center rounded-full bg-accent font-display text-xs font-bold text-white"
-        >
-          {initials}
-        </span>
+        <Avatar initials={initials} photo={photo} className="h-8 w-8 font-display text-xs" />
       </button>
       {open && (
         <div
