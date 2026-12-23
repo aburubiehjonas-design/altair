@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { ideaCaption, mentionsSubject } from "@/lib/social/insights";
 import { monthGrid, monthName, monthOf, shiftMonth } from "@/lib/social/month";
@@ -54,5 +55,19 @@ describe("membres du programme de fidélité", () => {
     expect(last).toMatchObject({ total: 45, page: 3, pages: 3 });
     expect(last.items).toHaveLength(45 - 2 * MEMBERS_PER_PAGE);
     expect(pickMembers(all, { search: "inconnu", onlyRewards: false, page: "x" })).toMatchObject({ total: 0, page: 1 });
+  });
+});
+
+describe("fiche d'un autre établissement", () => {
+  // Contre-audit 360° (C04-022) : un gérant qui ouvrait ce lien voyait l'écran d'erreur (500) au lieu de « introuvable ».
+  it.each([
+    "reseaux-sociaux/[id]",
+    "groupes/[id]",
+    "xiaohongshu/publier/[id]",
+    "xiaohongshu/preparer",
+    "reputation/[id]",
+  ])("%s : le refus d'accès est traité, pas laissé en erreur", (page) => {
+    const src = readFileSync(`src/app/(app)/${page}/page.tsx`, "utf8");
+    expect(src).toMatch(/e instanceof PermissionDeniedError/);
   });
 });

@@ -2,7 +2,7 @@ import { Img } from "@/components/ui/img";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { requirePage } from "@/lib/auth/session";
-import { hasPermission } from "@/lib/auth/permissions";
+import { PermissionDeniedError, hasPermission } from "@/lib/auth/permissions";
 import {
   EDITABLE_STATUSES,
   SOCIAL_NETWORKS,
@@ -65,7 +65,7 @@ function PostVideo({ video, playable }: { video: PostVideoInfo; playable: boolea
 export default async function PostPage({ params }: { params: Promise<{ id: string }> }) {
   const s = await requirePage("marketing.view");
   const p = await getPost(s.ctx, (await params).id).catch((e) => {
-    if (e instanceof SocialError) notFound();
+    if (e instanceof SocialError || e instanceof PermissionDeniedError) notFound();
     throw e;
   });
   const manage = hasPermission(s.ctx, "marketing.manage");

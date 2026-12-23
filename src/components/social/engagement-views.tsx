@@ -91,7 +91,7 @@ export async function NetworkComments({ s, network, sp }: { s: Session; network:
                       <p className="mt-1 whitespace-pre-line">{c.text}</p>
                       {manage && !c.answered && (
                         <details className="group mt-1" data-reply>
-                          <summary className="inline-flex min-h-11 cursor-pointer list-none items-center rounded-btn border border-border bg-surface px-3 font-semibold shadow-xs hover:bg-surface-2 lg:min-h-9 [&::-webkit-details-marker]:hidden">
+                          <summary className="inline-flex w-fit min-h-11 cursor-pointer list-none items-center rounded-btn border border-border bg-surface px-3 font-semibold shadow-xs hover:bg-surface-2 lg:min-h-9 [&::-webkit-details-marker]:hidden">
                             Répondre
                           </summary>
                           <ActionForm
