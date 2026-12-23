@@ -7,7 +7,7 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import { createRequire } from "node:module";
 const pg = createRequire(process.cwd() + "/package.json")("pg");
-const [, , db, base, ...extra] = process.argv;
+const [, , db, base] = process.argv;
 const pool = new pg.Pool({ connectionString: db });
 const sess = async (mail) => {
   const t = crypto.randomBytes(32).toString("base64url");
