@@ -7,7 +7,7 @@
  * - SMS (adaptateur de prestataire ; prestataire simulé tant que le porteur n'en a pas choisi : rien n'est envoyé).
  * Chaque envoi laisse une ligne d'historique (`notification_deliveries`), sans le texte complet.
  */
-import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, lt, lte, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, lt, lte, ne, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import {
@@ -48,11 +48,12 @@ import {
 } from "@/lib/notify/native-push";
 import { NIGHT_PREF, nightDeferral, pushLevel, pushTag } from "@/lib/notify/priority";
 import { devicesForHref } from "@/lib/notify/devices";
+import { companyHref } from "@/lib/notify/notification-href";
 import { createFlusher } from "@/lib/notify/flusher";
 import { STORE_APPS } from "@/lib/pwa/store-apps";
 import { withoutTenant } from "@/lib/db/tenant";
 import { writeAudit } from "@/lib/services/core/audit";
-import { loadAccessContext } from "@/lib/services/core/access";
+import { listUserOrganizations, loadAccessContext } from "@/lib/services/core/access";
 import {
   deliverOutbox,
   enqueueMailId,
@@ -67,7 +68,8 @@ const N = schema.notifications,
   D = schema.notificationDeliveries,
   P = schema.notificationPreferences,
   T = schema.notificationTemplates,
-  S = schema.pushSubscriptions;
+  S = schema.pushSubscriptions,
+  O = schema.organizations;
 
 export class NotificationError extends DomainError {}
 
@@ -426,11 +428,21 @@ async function deliverOnePush(
       .where(eq(D.id, d.id));
     return "echec";
   }
+  // Appareil rattaché à plusieurs sociétés : dire laquelle, et y ouvrir la page (la dernière ouverte peut être une autre).
+  const [n] = await dbx
+    .select({
+      n: sql<number>`count(*)::int`,
+      name: sql<string>`max(${O.name}) filter (where ${O.id} = ${s.organizationId})`,
+    })
+    .from(S)
+    .innerJoin(O, eq(O.id, S.organizationId))
+    .where(eq(S.endpoint, s.endpoint));
+  const many = !!n && n.n > 1;
   const message = {
     title: d.title,
-    body: d.payload.body,
-    href: d.payload.href,
-    tag: pushTag(d.category, d.title, d.payload.href),
+    body: many ? `${n.name}${d.payload.body ? ` · ${d.payload.body}` : ""}` : d.payload.body,
+    href: many ? companyHref(s.organizationId, d.payload.href) : d.payload.href,
+    tag: pushTag(d.category, d.title, many ? `${s.organizationId}${d.payload.href ?? ""}` : d.payload.href),
     category: d.category,
     level: pushLevel(d.category, d.payload.kind),
   };
@@ -830,16 +842,16 @@ export const pushSubscriptionSchema = z.object({
 });
 
 /**
- * Appareil passé d'une société à une autre (audit ChatGPT SEC-08) : l'isolation empêche de réécrire la ligne de l'ancienne
- * société ; ce traitement de plateforme, limité à CETTE adresse, la retire d'abord (trace dans l'ancienne société). Depuis la
- * v0.901, aussi pour les navigateurs : activer les notifications dans sa deuxième société répondait « Erreur technique ».
+ * Appareil passé à une autre personne (audit ChatGPT SEC-08) : l'isolation empêche de toucher les lignes des autres sociétés ;
+ * ce traitement de plateforme, limité à CETTE adresse, retire celles des autres comptes (trace dans leur société). Les
+ * lignes de la même personne dans ses autres sociétés restent : son téléphone reçoit les alertes de toutes (K-901).
  */
-async function releaseFromOtherOrg(endpoint: string, organizationId: string, dbx: DB) {
+async function releaseFromOthers(ctx: AccessContext, endpoint: string, dbx: DB) {
   await withoutTenant(() =>
     dbx.transaction(async (tx) => {
       const gone = await tx
         .delete(S)
-        .where(and(eq(S.endpoint, endpoint), sql`${S.organizationId} <> ${organizationId}`))
+        .where(and(eq(S.endpoint, endpoint), ne(S.organizationId, ctx.organizationId), ne(S.userId, ctx.userId)))
         .returning({ id: S.id, organizationId: S.organizationId, userId: S.userId });
       for (const x of gone)
         await writeAudit(tx, {
@@ -848,10 +860,53 @@ async function releaseFromOtherOrg(endpoint: string, organizationId: string, dbx
           action: "notification.device_remove",
           entityType: "push_subscription",
           entityId: x.id,
-          after: { reason: "appareil relié à une autre société" },
+          after: { reason: "appareil relié à un autre compte" },
         });
     }),
   );
+}
+
+/**
+ * Même appareil dans les autres sociétés de la personne (K-901) : avant, seule la dernière société ouverte l'atteignait.
+ * Seulement les sociétés dont elle est membre, relues en base ; une transaction par société, pour ne tenir qu'un journal.
+ */
+async function attachToMyCompanies(
+  ctx: AccessContext,
+  d: { endpoint: string; p256dh: string; auth: string; label: string },
+  dbx: DB,
+) {
+  await withoutTenant(async () => {
+    const orgs = (await listUserOrganizations(ctx.userId, dbx)).filter((o) => o.id !== ctx.organizationId);
+    if (!orgs.length) return;
+    const known = await dbx
+      .select({ o: S.organizationId, p256dh: S.p256dh, auth: S.auth })
+      .from(S)
+      .where(and(eq(S.endpoint, d.endpoint), eq(S.userId, ctx.userId)));
+    for (const o of orgs) {
+      const k = known.find((x) => x.o === o.id);
+      if (k && k.p256dh === d.p256dh && k.auth === d.auth) continue;
+      await dbx.transaction(async (tx) => {
+        const [row] = await tx
+          .insert(S)
+          .values({ organizationId: o.id, userId: ctx.userId, ...d })
+          .onConflictDoUpdate({
+            target: [S.organizationId, S.endpoint],
+            set: { p256dh: d.p256dh, auth: d.auth, label: d.label },
+            setWhere: eq(S.userId, ctx.userId),
+          })
+          .returning({ id: S.id });
+        if (row && !k)
+          await writeAudit(tx, {
+            organizationId: o.id,
+            userId: ctx.userId,
+            action: "notification.device_add",
+            entityType: "push_subscription",
+            entityId: row.id,
+            after: { label: d.label },
+          });
+      });
+    }
+  });
 }
 
 export async function savePushSubscription(
@@ -862,8 +917,8 @@ export async function savePushSubscription(
   const v = pushSubscriptionSchema.parse(input);
   if (!safeEndpoint(v.endpoint)) throw new NotificationError("Adresse de notification refusée.");
   const label = v.label || "Appareil";
-  await releaseFromOtherOrg(v.endpoint, ctx.organizationId, dbx);
-  return dbx.transaction(async (tx) => {
+  await releaseFromOthers(ctx, v.endpoint, dbx);
+  const id = await dbx.transaction(async (tx) => {
     // Même navigateur : l'abonnement passe à la personne connectée (un appareil partagé ne prévient que la dernière).
     const [row] = await tx
       .insert(S)
@@ -876,9 +931,8 @@ export async function savePushSubscription(
         label,
       })
       .onConflictDoUpdate({
-        target: S.endpoint,
+        target: [S.organizationId, S.endpoint],
         set: {
-          organizationId: ctx.organizationId,
           userId: ctx.userId,
           p256dh: v.keys.p256dh,
           auth: v.keys.auth,
@@ -896,12 +950,14 @@ export async function savePushSubscription(
     });
     return row!.id;
   });
+  await attachToMyCompanies(ctx, { endpoint: v.endpoint, ...v.keys, label }, dbx);
+  return id;
 }
 
 /**
  * Navigateur déjà abonné, à l'ouverture d'ALTAIR. Renvoie son identifiant s'il est enregistré pour cette personne ici ; sinon
- * le remet quand `mine` (sa propre déconnexion l'a retiré, jamais le bouton « Retirer ») et qu'il n'est rattaché nulle part :
- * jamais pris à une autre personne, ni déplacé d'une société à l'autre par une simple visite.
+ * le remet quand il est déjà le sien dans une autre de ses sociétés, ou quand `mine` (sa propre déconnexion l'a retiré, jamais
+ * le bouton « Retirer ») et qu'il n'est rattaché nulle part : jamais pris à une autre personne par une simple visite.
  */
 export async function keepPushDevice(
   ctx: AccessContext,
@@ -910,14 +966,16 @@ export async function keepPushDevice(
   dbx: DB = defaultDb,
 ): Promise<string | null> {
   const v = pushSubscriptionSchema.parse(input);
-  const [r] = await withoutTenant(() =>
+  const rows = await withoutTenant(() =>
     dbx
       .select({ id: S.id, organizationId: S.organizationId, userId: S.userId })
       .from(S)
       .where(eq(S.endpoint, v.endpoint)),
   );
-  if (r) return r.organizationId === ctx.organizationId && r.userId === ctx.userId ? r.id : null;
-  return mine ? savePushSubscription(ctx, input, dbx) : null;
+  if (!rows.length) return mine ? savePushSubscription(ctx, input, dbx) : null;
+  if (rows.some((r) => r.userId !== ctx.userId)) return null;
+  // Déjà le sien dans une autre de ses sociétés (rejointe depuis, par exemple) : ajouté ici aussi.
+  return rows.find((r) => r.organizationId === ctx.organizationId)?.id ?? savePushSubscription(ctx, input, dbx);
 }
 
 /**
@@ -942,22 +1000,22 @@ export async function saveNativePushSubscription(
   const endpoint = nativeEndpoint(v.platform, v.token, app.bundleId);
   if (!endpoint) throw new NotificationError("Jeton de notification refusé.");
   const label = v.label || `${app.storeName} sur ${v.platform === "ios" ? "iPhone/iPad" : "Android"}`;
-  await releaseFromOtherOrg(endpoint, ctx.organizationId, dbx);
-  return dbx.transaction(async (tx) => {
+  await releaseFromOthers(ctx, endpoint, dbx);
+  const id = await dbx.transaction(async (tx) => {
     const [prev] = await tx
-      .select({ userId: S.userId, organizationId: S.organizationId })
+      .select({ userId: S.userId })
       .from(S)
-      .where(eq(S.endpoint, endpoint));
+      .where(and(eq(S.organizationId, ctx.organizationId), eq(S.endpoint, endpoint)));
     const [row] = await tx
       .insert(S)
       .values({ organizationId: ctx.organizationId, userId: ctx.userId, endpoint, p256dh: "", auth: "", label })
       .onConflictDoUpdate({
-        target: S.endpoint,
-        set: { organizationId: ctx.organizationId, userId: ctx.userId, label },
+        target: [S.organizationId, S.endpoint],
+        set: { userId: ctx.userId, label },
       })
       .returning({ id: S.id });
     // Jeton renvoyé à chaque ouverture de l'application : une trace seulement quand l'appareil change de main.
-    if (!prev || prev.userId !== ctx.userId || prev.organizationId !== ctx.organizationId)
+    if (prev?.userId !== ctx.userId)
       await writeAudit(tx, {
         organizationId: ctx.organizationId,
         userId: ctx.userId,
@@ -968,23 +1026,58 @@ export async function saveNativePushSubscription(
       });
     return row!.id;
   });
+  await attachToMyCompanies(ctx, { endpoint, p256dh: "", auth: "", label }, dbx);
+  return id;
+}
+
+/**
+ * Retire un appareil de toutes les sociétés de la personne : « Retirer » veut dire que ce téléphone ne sonne plus. Le numéro
+ * de ligne vient de la page ou du témoin de l'appareil ; seules les lignes de cette personne sont touchées.
+ */
+async function detachDevice(
+  p: { id: string; userId: string; organizationId?: string; after?: Record<string, string> },
+  dbx: DB,
+): Promise<boolean> {
+  return withoutTenant(async () => {
+    const [d] = await dbx
+      .select({ endpoint: S.endpoint })
+      .from(S)
+      .where(
+        and(
+          eq(S.id, p.id),
+          eq(S.userId, p.userId),
+          p.organizationId ? eq(S.organizationId, p.organizationId) : undefined,
+        ),
+      );
+    if (!d) return false;
+    const mine = and(eq(S.endpoint, d.endpoint), eq(S.userId, p.userId));
+    const rows = await dbx.select({ id: S.id }).from(S).where(mine);
+    for (const { id } of rows)
+      await dbx.transaction(async (tx) => {
+        const [r] = await tx
+          .delete(S)
+          .where(and(eq(S.id, id), eq(S.userId, p.userId)))
+          .returning({ organizationId: S.organizationId, label: S.label });
+        if (r)
+          await writeAudit(tx, {
+            organizationId: r.organizationId,
+            userId: p.userId,
+            action: "notification.device_remove",
+            entityType: "push_subscription",
+            entityId: id,
+            before: { label: r.label },
+            after: p.after,
+          });
+      });
+    return true;
+  });
 }
 
 export async function removePushSubscription(ctx: AccessContext, id: string, dbx: DB = defaultDb) {
-  await dbx.transaction(async (tx) => {
-    const r = await tx
-      .delete(S)
-      .where(and(eq(S.id, id), eq(S.organizationId, ctx.organizationId), eq(S.userId, ctx.userId)))
-      .returning({ id: S.id });
-    if (!r.length) throw new NotificationError("Appareil introuvable.", { code: "introuvable" });
-    await writeAudit(tx, {
-      organizationId: ctx.organizationId,
-      userId: ctx.userId,
-      action: "notification.device_remove",
-      entityType: "push_subscription",
-      entityId: id,
-    });
-  });
+  const ok =
+    /^[0-9a-f-]{36}$/i.test(id) &&
+    (await detachDevice({ id, userId: ctx.userId, organizationId: ctx.organizationId }, dbx));
+  if (!ok) throw new NotificationError("Appareil introuvable.", { code: "introuvable" });
 }
 
 /**
@@ -994,23 +1087,7 @@ export async function removePushSubscription(ctx: AccessContext, id: string, dbx
  */
 export async function forgetNativeDevice(id: string, userId: string, dbx: DB = defaultDb): Promise<boolean> {
   if (!/^[0-9a-f-]{36}$/i.test(id) || !/^[0-9a-f-]{36}$/i.test(userId)) return false;
-  return dbx.transaction(async (tx) => {
-    const [r] = await tx
-      .delete(S)
-      .where(and(eq(S.id, id), eq(S.userId, userId)))
-      .returning({ id: S.id, organizationId: S.organizationId, label: S.label });
-    if (!r) return false;
-    await writeAudit(tx, {
-      organizationId: r.organizationId,
-      userId,
-      action: "notification.device_remove",
-      entityType: "push_subscription",
-      entityId: r.id,
-      before: { label: r.label },
-      after: { motif: "deconnexion" },
-    });
-    return true;
-  });
+  return detachDevice({ id, userId, after: { motif: "deconnexion" } }, dbx);
 }
 
 /** Notification d'essai envoyée à soi-même sur tous ses canaux activés. */

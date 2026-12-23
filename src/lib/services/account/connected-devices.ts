@@ -136,7 +136,9 @@ export async function disconnectDevices(
       const P = schema.pushSubscriptions;
       const subs =
         ref === null ? await tx.select({ id: P.id, endpoint: P.endpoint }).from(P).where(eq(P.userId, userId)) : [];
-      const mute = subs.filter((x) => x.id !== keepPush.id && x.endpoint !== keepPush.endpoint).map((x) => x.id);
+      // Cet appareil a une ligne par société de la personne (v0.925) : toutes gardées, reconnues par son adresse.
+      const here = new Set([keepPush.endpoint, subs.find((x) => x.id === keepPush.id)?.endpoint]);
+      const mute = subs.filter((x) => !here.has(x.endpoint)).map((x) => x.id);
       if (mute.length) await tx.delete(P).where(inArray(P.id, mute));
       if (!rows.length && !mute.length) return 0;
       if (rows.length)

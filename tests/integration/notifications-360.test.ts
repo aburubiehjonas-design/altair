@@ -185,6 +185,54 @@ describe("navigateur abonné", () => {
     expect(await keepPushDevice(staff, web("pc"), false)).toBeNull();
     expect(await keepPushDevice(staff, web("pc"), true)).toBeTruthy();
   });
+
+  it("une personne de deux sociétés : le même téléphone reçoit les alertes des deux (K-901)", async () => {
+    await db.delete(S);
+    await db.insert(schema.memberships).values({ organizationId: B.org.id, userId: staff.userId, role: "manager" });
+    const there = { ...staff, organizationId: B.org.id };
+    const orgs = async () =>
+      (await db.select({ o: S.organizationId }).from(S).where(eq(S.userId, staff.userId))).map((x) => x.o).sort();
+    const both = [A.org.id, B.org.id].sort();
+    const id = await withTenant(A.org.id, () => savePushSubscription(staff, web("tel")));
+    expect(await orgs()).toEqual(both);
+    // Ouvert de nouveau dans l'une ou l'autre : ni doublon, ni déplacement.
+    await withTenant(B.org.id, () => savePushSubscription(there, web("tel")));
+    expect(await orgs()).toEqual(both);
+    expect(await keepPushDevice(staff, web("tel"), false)).toBe(id);
+
+    sentPushLog.length = 0;
+    for (const o of both)
+      await dispatchNotification(db, o, [staff.userId], {
+        category: "absences",
+        title: "Demande d'absence",
+        body: "Léa",
+        href: "/absences",
+      });
+    expect(await deliverPendingPush()).toEqual({ sent: 2, failed: 0 });
+    const got = sentPushLog.map((x) => x.payload as { body: string; href: string; tag: string });
+    // Chaque alerte dit sa société, ouvre la bonne, et l'une ne remplace pas l'autre à l'écran.
+    for (const o of [A.org, B.org])
+      expect(got).toContainEqual(
+        expect.objectContaining({
+          body: `${o.name} · Léa`,
+          href: `/api/notifications/ouvrir?societe=${o.id}&vers=%2Fabsences`,
+        }),
+      );
+    expect(new Set(got.map((x) => x.tag)).size).toBe(2);
+
+    // Une autre personne prend le téléphone : plus rien de la première, dans aucune société.
+    await withTenant(A.org.id, () => savePushSubscription(A.ctx, web("tel")));
+    expect(await orgs()).toEqual([]);
+    // « Retirer » coupe le téléphone partout, et une simple visite ne le remet pas.
+    const again = await savePushSubscription(staff, web("tel"));
+    await expect(removePushSubscription({ ...A.ctx }, again)).rejects.toThrow("introuvable");
+    await withTenant(A.org.id, () => removePushSubscription(staff, again));
+    expect(await orgs()).toEqual([]);
+    expect(await keepPushDevice(there, web("tel"), false)).toBeNull();
+    await db
+      .delete(schema.memberships)
+      .where(and(eq(schema.memberships.organizationId, B.org.id), eq(schema.memberships.userId, staff.userId)));
+  });
 });
 
 describe("lecture, pages et suppression", () => {
