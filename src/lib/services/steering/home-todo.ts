@@ -331,7 +331,7 @@ export async function homeTodo(
   }
 
   // Compte qui consulte le HACCP sans pouvoir y saisir : ses tâches ne lui sont pas montrées, on ne dit pas « tout est à jour ».
-  if (!can("haccp.record")) covered.delete("haccp");
+  const handled = (m: TodoModule) => covered.has(m) && (m !== "haccp" || can("haccp.record"));
   // UX-28 (lot 4) : la même tâche dans plusieurs restaurants, une seule ligne.
   const moment = dayMoment(parisHourOf(now));
   const tasks = groupAcrossPlaces(rankTodos((await Promise.all(jobs)).flat(), moment));
@@ -350,7 +350,7 @@ export async function homeTodo(
     today,
     moment,
     sites: { read: ests.length, total: allEsts.length },
-    covered: MODULE_ORDER.filter((m) => covered.has(m)),
+    covered: MODULE_ORDER.filter(handled),
     failed: MODULE_ORDER.filter((m) => failed.has(m)),
     ...(failed.has("haccp") ? { haccp: null } : haccpOpen ? { haccp: haccpDay } : {}),
   };
