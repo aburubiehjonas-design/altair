@@ -6,7 +6,7 @@ import { assertPermission, hasPermission } from "@/lib/auth/permissions";
 import { pluriel } from "@/lib/format/pluriel";
 import { monthOf, weekOf } from "@/lib/reports/period";
 import { lirePeriode, nomJour, type PeriodeLue } from "@/lib/ialtair/periode";
-import { chiffre, evolution, heures, minuscule, valeur, type Bloc, type Constat } from "@/lib/ialtair/reponse";
+import { chiffre, evolution, heures, minuscule, type Bloc, type Constat } from "@/lib/ialtair/reponse";
 import type { TodoLevel } from "@/lib/home/todo";
 import { absenceLabel } from "@/lib/team/planning";
 import { MENU_QUADRANTS } from "@/lib/finance/menu-engineering";
@@ -81,6 +81,7 @@ export const achats: Reponseur = async (d) => {
       ? `${formatEUR(r.totalHt)} HT d'achats en ${pluriel(r.invoiceCount, "facture")}. Premier fournisseur : ${tete!.name}, ${formatEUR(tete!.ht)}.`
       : "Aucune facture d'achat sur cette période.",
     points: e ? [`Achats ${e}.`] : [],
+    ...(r.invoiceCount ? {} : { certitude: "absente" as const }),
     chiffres: r.invoiceCount ? [{ figure: total, avant: prec, avantDit: c.avantDit, baisseBonne: true }] : [],
     ...(r.bySupplier.length
       ? {
@@ -90,7 +91,12 @@ export const achats: Reponseur = async (d) => {
             nombres: [1, 2, 3],
             lignes: r.bySupplier
               .slice(0, LIGNES_MAX)
-              .map((x) => [x.name, formatEUR(x.ht), String(x.count), avantPar.has(x.name) ? formatEUR(avantPar.get(x.name)!) : "—"]),
+              .map((x) => [
+                x.name,
+                formatEUR(x.ht),
+                String(x.count),
+                avantPar.has(x.name) ? formatEUR(avantPar.get(x.name)!) : "—",
+              ]),
             ...reste(r.bySupplier.length, "fournisseurs"),
           },
         }
@@ -117,31 +123,39 @@ export const hausses: Reponseur = async (d) => {
           tableau: {
             colonnes: ["Produit", "Avant", "Maintenant", "Hausse", "Moins cher ailleurs"],
             nombres: [1, 2, 3],
-            lignes: top.slice(0, LIGNES_MAX).map(({ row, cheaper }) => [
-              row.item.name,
-              `${nb(row.measure.reference!.price)} €`,
-              `${nb(row.measure.current!.price)} €`,
-              row.measure.pct ? `+${nb(row.measure.pct)} %` : "—",
-              cheaper ? `${cheaper.supplierName} (−${nb(cheaper.gapPct.abs())} %)` : "—",
-            ]),
+            lignes: top
+              .slice(0, LIGNES_MAX)
+              .map(({ row, cheaper }) => [
+                row.item.name,
+                `${nb(row.measure.reference!.price)} €`,
+                `${nb(row.measure.current!.price)} €`,
+                row.measure.pct ? `+${nb(row.measure.pct)} %` : "—",
+                cheaper ? `${cheaper.supplierName} (−${nb(cheaper.gapPct.abs())} %)` : "—",
+              ]),
             ...reste(top.length, "produits"),
           },
         }
       : {}),
-    aSavoir: top.length ? ["Prix par unité de stock. L'impact sur un an suppose les mêmes quantités que les 12 derniers mois."] : [],
+    aSavoir: top.length
+      ? ["Prix par unité de stock. L'impact sur un an suppose les mêmes quantités que les 12 derniers mois."]
+      : [],
     liens: [{ href: "/achats/prix/hausses", label: "Voir les hausses" }],
   });
 };
 
 /** Le produit nommé dans « prix du saumon » ou « combien coûte le beurre la semaine dernière ». */
 export function produitDemande(texte: string): string | null {
-  const m = /(?:prix|tarif)(?: d achat)? (?:du|de la|de l|des|d un|d une|de|d) (.+)$|combien coute(?:nt)?(?: (?:le|la|les|l|un|une))? (.+)$|(?:moins cher|meilleur prix)(?: pour| sur| du| de la| des| de)?(?: le| la| les| l)? (.+)$/.exec(
-    texte,
-  );
+  const m =
+    /(?:prix|tarif)(?: d achat)? (?:du|de la|de l|des|d un|d une|de|d) (.+)$|combien coute(?:nt)?(?: (?:le|la|les|l|un|une))? (.+)$|(?:moins cher|meilleur prix)(?: pour| sur| du| de la| des| de)?(?: le| la| les| l)? (.+)$/.exec(
+      texte,
+    );
   const brut = m?.[1] ?? m?.[2] ?? m?.[3];
   if (!brut) return null;
   const net = brut
-    .replace(/ (?:chez|cette|ce|la semaine|le mois|en ce moment|aujourd hui|actuellement|au kilo|le kilo|maintenant).*$/, "")
+    .replace(
+      / (?:chez|cette|ce|la semaine|le mois|en ce moment|aujourd hui|actuellement|au kilo|le kilo|maintenant).*$/,
+      "",
+    )
     .trim();
   return net.length >= 2 ? net : null;
 }
@@ -156,7 +170,10 @@ export const prixProduit: Reponseur = async (d) => {
       certitude: "absente",
     });
   const I = schema.purchaseItems;
-  const mots = nom.split(" ").map((w) => w.replace(/[sx]$/, "")).filter((w) => w.length >= 2);
+  const mots = nom
+    .split(" ")
+    .map((w) => w.replace(/[sx]$/, ""))
+    .filter((w) => w.length >= 2);
   const sansAccent = sql`translate(replace(lower(${I.name}), 'œ', 'oe'), 'àâäéèêëîïôöùûüç', 'aaaeeeeiioouuuc')`;
   const items = await db
     .select({ id: I.id, name: I.name, unit: I.unit })
@@ -244,7 +261,11 @@ export const livraisons: Reponseur = async (d) => {
           },
         }
       : {}),
-    aSavoir: stale ? [`${pluriel(stale, "ancienne commande jamais reçue", "anciennes commandes jamais reçues")} : à clôturer dans Commandes.`] : [],
+    aSavoir: stale
+      ? [
+          `${pluriel(stale, "ancienne commande jamais reçue", "anciennes commandes jamais reçues")} : à clôturer dans Commandes.`,
+        ]
+      : [],
     liens: [lienSite(d, "/achats/receptions", "Voir les réceptions")],
   });
 };
@@ -264,9 +285,7 @@ export const avoirs: Reponseur = async (d) => {
           tableau: {
             colonnes: ["Fournisseur", "Montant HT", "Attend depuis"],
             nombres: [1],
-            lignes: xs
-              .slice(0, LIGNES_MAX)
-              .map((x) => [x.supplierName, formatEUR(x.totalHt), pluriel(x.days, "jour")]),
+            lignes: xs.slice(0, LIGNES_MAX).map((x) => [x.supplierName, formatEUR(x.totalHt), pluriel(x.days, "jour")]),
             ...reste(xs.length, "demandes"),
           },
         }
@@ -276,13 +295,19 @@ export const avoirs: Reponseur = async (d) => {
 };
 
 export const stock: Reponseur = async (d) => {
-  const tous = await Promise.all(lus(d).map(async (s) => ({ s, rows: await stockLevels(d.ctx, s.id, { asOf: d.today }) })));
+  const tous = await Promise.all(
+    lus(d).map(async (s) => ({ s, rows: await stockLevels(d.ctx, s.id, { asOf: d.today }) })),
+  );
   const connus = tous.flatMap(({ s, rows }) => rows.filter((r) => r.levelQuantity !== null).map((r) => ({ s, r })));
   const bas = connus
     .filter(({ r }) => r.status === "rupture" || r.status === "sous_minimum")
     // Une rupture sans minimum fixé est souvent un produit qu'on n'achète plus : seuls les produits suivis sont signalés.
     .filter(({ r }) => r.minStock !== null || r.targetStock !== null)
-    .sort((a, b) => Number(b.r.status === "rupture") - Number(a.r.status === "rupture") || a.r.item.name.localeCompare(b.r.item.name, "fr"));
+    .sort(
+      (a, b) =>
+        Number(b.r.status === "rupture") - Number(a.r.status === "rupture") ||
+        a.r.item.name.localeCompare(b.r.item.name, "fr"),
+    );
   const ruptures = bas.filter(({ r }) => r.status === "rupture").length;
   const valeurs = connus.filter(({ r }) => r.value);
   const total = valeurs.length ? Money.sum(valeurs.map(({ r }) => r.value!)).round() : null;
@@ -336,7 +361,10 @@ export const stock: Reponseur = async (d) => {
       ...(connus.length ? ["Quantités estimées depuis le dernier inventaire : un comptage reste plus sûr."] : []),
       ...nonLus(d),
     ],
-    liens: [lienSite(d, "/stocks", "Voir le stock"), ...(connus.length ? [] : [lienSite(d, "/stocks/inventaires", "Faire un inventaire")])],
+    liens: [
+      lienSite(d, "/stocks", "Voir le stock"),
+      ...(connus.length ? [] : [lienSite(d, "/stocks/inventaires", "Faire un inventaire")]),
+    ],
   });
 };
 
@@ -368,7 +396,13 @@ export const plats: Reponseur = async (d) => {
             nombres: [1, 2, 3],
             lignes: tries
               .slice(0, LIGNES_MAX)
-              .map((i) => [i.label, nb(i.quantity), formatEUR(i.unitMargin!), formatEUR(i.totalMargin!), nomQ(i.quadrant)]),
+              .map((i) => [
+                i.label,
+                nb(i.quantity),
+                formatEUR(i.unitMargin!),
+                formatEUR(i.totalMargin!),
+                nomQ(i.quadrant),
+              ]),
             ...reste(tries.length, "plats"),
           },
         }
@@ -376,7 +410,9 @@ export const plats: Reponseur = async (d) => {
     aSavoir: [
       "Marge sur le coût matière seulement : le temps de préparation et les salaires ne sont pas comptés.",
       ...(m.notAnalysed.length
-        ? [`${pluriel(m.notAnalysed.length, "produit vendu sans fiche reliée", "produits vendus sans fiche reliée")} : non classés.`]
+        ? [
+            `${pluriel(m.notAnalysed.length, "produit vendu sans fiche reliée", "produits vendus sans fiche reliée")} : non classés.`,
+          ]
         : []),
     ],
     liens: [
@@ -395,7 +431,13 @@ export const equipeJour: Reponseur = async (d) => {
   const pourvus = rows.filter((r) => r.s.employeeId);
   const personnes = new Set(pourvus.map((r) => r.s.employeeId)).size;
   const vides = rows.length - pourvus.length;
-  const lue: PeriodeLue = { ...p, nature: "jour", period: { from: jour, to: jour }, entiere: { from: jour, to: jour }, enCours: false };
+  const lue: PeriodeLue = {
+    ...p,
+    nature: "jour",
+    period: { from: jour, to: jour },
+    entiere: { from: jour, to: jour },
+    enCours: false,
+  };
   return blocChiffres("equipe_jour", d, lue, {
     texte: rows.length
       ? `${pluriel(personnes, "personne prévue", "personnes prévues")}${vides ? ` et ${pluriel(vides, "poste sans personne", "postes sans personne")}` : ""}.`
@@ -419,7 +461,8 @@ export const equipeJour: Reponseur = async (d) => {
           },
         }
       : {}),
-    aSavoir: p.entiere.from !== p.entiere.to ? [`Je montre une journée à la fois : ${nomJour(jour)} ${frDate(jour)}.`] : [],
+    aSavoir:
+      p.entiere.from !== p.entiere.to ? [`Je montre une journée à la fois : ${nomJour(jour)} ${frDate(jour)}.`] : [],
     liens: [lienSite(d, "/planning", "Voir le planning")],
   });
 };
@@ -444,7 +487,9 @@ export const absences: Reponseur = async (d) => {
     texte: lignes.length
       ? `${pluriel(lignes.length, "personne absente", "personnes absentes")} au moins une demi-journée ce mois-là.`
       : "Aucune absence notée ce mois-là.",
-    points: demandes ? [`${pluriel(demandes, "demande d'absence attend", "demandes d'absence attendent")} votre réponse.`] : [],
+    points: demandes
+      ? [`${pluriel(demandes, "demande d'absence attend", "demandes d'absence attendent")} votre réponse.`]
+      : [],
     chiffres: [],
     certitude: "sure",
     sources: ["RH › absences et demandes"],
@@ -472,7 +517,14 @@ export const planningPropose: Reponseur = async (d) => {
   const sites = d.sites.slice(0, 3);
   const props = await Promise.all(sites.map(async (s) => ({ s, r: await autoPlanningProposal(d.ctx, s.id, jour) })));
   const semaine = weekOf(jour);
-  const lue: PeriodeLue = { nature: "semaine", period: semaine, entiere: semaine, enCours: false, dit: "", parDefaut: false };
+  const lue: PeriodeLue = {
+    nature: "semaine",
+    period: semaine,
+    entiere: semaine,
+    enCours: false,
+    dit: "",
+    parDefaut: false,
+  };
   const un = p.nature === "jour" ? jour : null;
   const ventesVisibles = hasPermission(d.ctx, "finance.view");
   const lignes = props.flatMap(({ s, r }) =>
@@ -480,7 +532,9 @@ export const planningPropose: Reponseur = async (d) => {
       .filter((x) => !un || x.date === un)
       .map((x) => [
         avecSite(d, s.name, `${nomJour(x.date)} ${frDate(x.date).slice(0, 5)}`),
-        ...(ventesVisibles ? [x.closed ? "Fermé" : x.forecastHt ? formatEUR(Money.of(x.forecastHt)) : "Donnée manquante"] : []),
+        ...(ventesVisibles
+          ? [x.closed ? "Fermé" : x.forecastHt ? formatEUR(Money.of(x.forecastHt)) : "Donnée manquante"]
+          : []),
         x.neededMinutes === null ? "—" : heures(x.neededMinutes),
         heures(x.existingMinutes),
         heures(x.proposedMinutes),
@@ -494,7 +548,11 @@ export const planningPropose: Reponseur = async (d) => {
       : "Je n'ai aucun horaire à proposer : la semaine est déjà couverte, ou l'historique est trop court.",
     chiffres: [],
     certitude: proposes ? "partielle" : "absente",
-    sources: ["Planning des dernières semaines", "Prévision de ventes ou budget du jour", "Contrats et indisponibilités"],
+    sources: [
+      "Planning des dernières semaines",
+      "Prévision de ventes ou budget du jour",
+      "Contrats et indisponibilités",
+    ],
     tableau: {
       colonnes: ["Jour", ...(ventesVisibles ? ["CA prévu HT"] : []), "Heures utiles", "Déjà prévues", "Proposées"],
       nombres: ventesVisibles ? [1, 2, 3, 4] : [1, 2, 3],
@@ -502,7 +560,9 @@ export const planningPropose: Reponseur = async (d) => {
     },
     aSavoir: [
       ...[...new Set(props.flatMap((x) => x.r.warnings))].slice(0, 3),
-      ...(d.sites.length > sites.length ? ["Je prépare 3 établissements à la fois : précisez un nom pour les autres."] : []),
+      ...(d.sites.length > sites.length
+        ? ["Je prépare 3 établissements à la fois : précisez un nom pour les autres."]
+        : []),
     ],
     liens: sites.map((s) => ({
       href: `/planning/proposition?e=${s.id}&semaine=${semaine.from}`,
@@ -515,7 +575,11 @@ export const planningPropose: Reponseur = async (d) => {
 
 export const haccp: Reponseur = async (d) => {
   // Une période passée : le bilan des contrôles. Sinon : ce qui reste à faire aujourd'hui.
-  if (d.periode && d.periode.entiere.from < d.today && !(d.periode.nature === "jour" && d.periode.entiere.from === d.today))
+  if (
+    d.periode &&
+    d.periode.entiere.from < d.today &&
+    !(d.periode.nature === "jour" && d.periode.entiere.from === d.today)
+  )
     return haccpBilan(d, d.periode);
   const tous = await Promise.all(lus(d).map(async (s) => ({ s, r: await haccpNow(d.ctx, s.id, d.now) })));
   const ouverts = tous.filter((x) => x.r.open);
@@ -541,7 +605,11 @@ export const haccp: Reponseur = async (d) => {
             colonnes: ["Contrôle", "Avant", "État"],
             lignes: taches
               .slice(0, LIGNES_MAX)
-              .map(({ s, t }) => [avecSite(d, s.name, t.title), t.dueBy ?? "—", t.state === "en_retard" ? "En retard" : "À faire"]),
+              .map(({ s, t }) => [
+                avecSite(d, s.name, t.title),
+                t.dueBy ?? "—",
+                t.state === "en_retard" ? "En retard" : "À faire",
+              ]),
             ...reste(taches.length, "contrôles"),
           },
         }
@@ -573,7 +641,9 @@ async function haccpBilan(d: Demande, p: PeriodeLue): Promise<Bloc> {
     texte: total
       ? `${pluriel(total, "contrôle enregistré", "contrôles enregistrés")}, ${ecarts ? pluriel(ecarts, "écart") : "aucun écart"}.`
       : "Aucun contrôle enregistré sur cette période.",
-    points: ouvertes ? [`${pluriel(ouvertes, "action corrective reste ouverte", "actions correctives restent ouvertes")}.`] : [],
+    points: ouvertes
+      ? [`${pluriel(ouvertes, "action corrective reste ouverte", "actions correctives restent ouvertes")}.`]
+      : [],
     chiffres: [],
     certitude: total ? "sure" : "absente",
     sources: ["HACCP › registres"],
@@ -582,7 +652,9 @@ async function haccpBilan(d: Demande, p: PeriodeLue): Promise<Bloc> {
           tableau: {
             colonnes: ["Registre", "Contrôles", "Écarts"],
             nombres: [1, 2],
-            lignes: [...par].filter(([, x]) => x.total).map(([l, x]) => [l, String(x.total), x.ecarts === null ? "—" : String(x.ecarts)]),
+            lignes: [...par]
+              .filter(([, x]) => x.total)
+              .map(([l, x]) => [l, String(x.total), x.ecarts === null ? "—" : String(x.ecarts)]),
           },
         }
       : {}),
@@ -594,18 +666,26 @@ async function haccpBilan(d: Demande, p: PeriodeLue): Promise<Bloc> {
 export const avis: Reponseur = async (d) => {
   const r = await listReviews(d.ctx, { selection: d.sites.length === 1 ? d.sites[0]!.id : "all" }, d.today);
   const s = r.stats;
-  const note = (v: { toString(): string } | null) => (v === null ? "donnée manquante" : `${String(v).replace(".", ",")} sur 5`);
+  const note = (v: { toString(): string } | null) =>
+    v === null ? "donnée manquante" : `${String(v).replace(".", ",")} sur 5`;
   const critiques = r.themes.themes.filter((t) => t.negative > 0).slice(0, 3),
-    points = r.themes.themes.filter((t) => t.positive > t.negative).sort((a, b) => b.positive - a.positive).slice(0, 3);
+    points = r.themes.themes
+      .filter((t) => t.positive > t.negative)
+      .sort((a, b) => b.positive - a.positive)
+      .slice(0, 3);
   return blocChiffres("avis", d, null, {
     texte: s.count
       ? `${note(s.average)} en moyenne sur ${pluriel(s.count, "avis", "avis")}. ${s.unanswered ? `${pluriel(s.unanswered, "avis attend", "avis attendent")} une réponse.` : "Tous ont une réponse."}`
       : "Aucun avis n'est encore dans ALTAIR.",
     points: s.count
       ? [
-          s.count90 ? `Ces 90 derniers jours : ${note(s.average90)}, ${s.averagePrevious90 === null ? "aucun avis" : `contre ${note(s.averagePrevious90)}`} les 90 jours d'avant.` : null,
+          s.count90
+            ? `Ces 90 derniers jours : ${note(s.average90)}, ${s.averagePrevious90 === null ? "aucun avis" : `contre ${note(s.averagePrevious90)}`} les 90 jours d'avant.`
+            : null,
           points.length ? `Cités dans les bons avis : ${points.map((t) => minuscule(t.label)).join(", ")}.` : null,
-          critiques.length ? `Cités dans les mauvais avis : ${critiques.map((t) => minuscule(t.label)).join(", ")}.` : null,
+          critiques.length
+            ? `Cités dans les mauvais avis : ${critiques.map((t) => minuscule(t.label)).join(", ")}.`
+            : null,
         ].filter((x) => x !== null)
       : [],
     chiffres: [],
@@ -634,7 +714,11 @@ export const documents: Reponseur = async (d) => {
             colonnes: ["Document", "État", "Détail"],
             lignes: aTraiter
               .slice(0, LIGNES_MAX)
-              .map(({ s, x }) => [avecSite(d, s.name, x.label), x.state === "manquant" ? "Manquant" : "À vérifier", x.detail || "—"]),
+              .map(({ s, x }) => [
+                avecSite(d, s.name, x.label),
+                x.state === "manquant" ? "Manquant" : "À vérifier",
+                x.detail || "—",
+              ]),
             ...reste(aTraiter.length, "documents"),
           },
         }
@@ -670,4 +754,3 @@ export const aFaire: Reponseur = async (d) => {
     liens: [{ href: "/", label: "Ouvrir l'accueil" }],
   });
 };
-

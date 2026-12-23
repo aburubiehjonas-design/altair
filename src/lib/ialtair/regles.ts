@@ -29,7 +29,6 @@ export interface SalesAnomaly {
   gapPct: D | null;
 }
 
-
 /**
  * Jours des 7 derniers (hors aujourd'hui) nettement sous la moyenne du même jour de semaine des 4 semaines précédentes.
  * Un jour sans vente alors que ce jour de semaine en a d'habitude est signalé à part (import manquant ou fermeture ?).

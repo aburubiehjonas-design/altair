@@ -36,6 +36,13 @@ const DEFINITIONS: readonly Entree[] = [
     page: { href: "/finance/resultat", label: "Résultat" },
   },
   {
+    mots: mots("avoirs?"),
+    titre: "Avoir",
+    texte:
+      "Le document par lequel un fournisseur vous rend de l'argent : produit manquant, abîmé, ou facturé trop cher. Il se déduit d'une facture ou se rembourse.",
+    page: { href: "/achats/avoirs", label: "Avoirs" },
+  },
+  {
     mots: mots("masse salariale|cout du personnel"),
     titre: "Masse salariale",
     texte:
@@ -74,8 +81,7 @@ const DEFINITIONS: readonly Entree[] = [
   {
     mots: mots("ebe|excedent brut d exploitation"),
     titre: "Excédent brut d'exploitation (EBE)",
-    texte:
-      "Ce que l'activité rapporte avant les amortissements, les intérêts d'emprunt et l'impôt sur les bénéfices.",
+    texte: "Ce que l'activité rapporte avant les amortissements, les intérêts d'emprunt et l'impôt sur les bénéfices.",
     formule: "marge brute − autres achats et charges externes − impôts et taxes − personnel",
     page: { href: "/finance/pre-bilan", label: "Pré-bilan" },
   },
@@ -139,8 +145,16 @@ const REGLES: readonly { mots: RegExp; code: keyof typeof RULE_HELP; titre: stri
   { mots: mots("(?:heures?|duree) (?:\\w+ ){0,4}par jour"), code: "jour_max", titre: "Durée maximale par jour" },
   { mots: mots("heures? sup(?:plementaires?)?"), code: "heures_sup", titre: "Heures supplémentaires" },
   { mots: mots("heures? complementaires?"), code: "heures_complementaires", titre: "Heures complémentaires" },
-  { mots: mots("repos (?:hebdomadaire|hebdo|par semaine)|jours? de repos"), code: "repos_hebdo", titre: "Repos de la semaine" },
-  { mots: mots("repos(?: quotidien| entre)?|11 ?h(?:eures)?"), code: "repos_quotidien", titre: "Repos entre deux journées" },
+  {
+    mots: mots("repos (?:hebdomadaire|hebdo|par semaine)|jours? de repos"),
+    code: "repos_hebdo",
+    titre: "Repos de la semaine",
+  },
+  {
+    mots: mots("repos(?: quotidien| entre)?|11 ?h(?:eures)?"),
+    code: "repos_quotidien",
+    titre: "Repos entre deux journées",
+  },
   { mots: mots("(?:temps de |duree de |la |une )?pauses?"), code: "pause", titre: "Pause" },
   { mots: mots("amplitude"), code: "amplitude", titre: "Amplitude de la journée" },
   { mots: mots("coupures?"), code: "temps_partiel", titre: "Coupures à temps partiel" },
@@ -156,8 +170,13 @@ export function definir(texte: string): Definition | null {
   return DEFINITIONS.find((d) => d.mots.test(texte)) ?? null;
 }
 
-/** Règle HCR demandée (« combien d'heures sup », « temps de pause »). */
-export function regleDuTravail(texte: string): Definition | null {
+/** Mots d'une question de droit : « un salarié peut travailler combien d'heures par jour » n'est pas une question de ventes. */
+const DROIT =
+  /(?<= |^)(?:(?:peut|peuvent|puis je|doit|doivent|a le droit de) (?:\w+ ){0,3}travaille|legal|legale|legales|obligatoires?|maximum|max|autorisee?s?|convention)/;
+
+/** Règle HCR demandée (« combien d'heures sup », « temps de pause ») ; `sujets` : la question a déjà un autre sens. */
+export function regleDuTravail(texte: string, sujets = 0): Definition | null {
+  if (sujets && !DROIT.test(texte)) return null;
   const r = REGLES.find((x) => x.mots.test(texte));
   if (!r) return null;
   const h = RULE_HELP[r.code];
@@ -183,12 +202,20 @@ export interface Calcul {
 
 /** « 1200 HT en TTC à 10 % », « 15 % de 2300 », « prix de vente pour un coût de 4,50 à 30 % », « vendu 18 HT, coût 4,50 ». */
 export function calculer(texte: string): Calcul | null {
-  const q = texte.replace(/€/g, " € ").replace(/euros?/g, "€").replace(/ ?%/g, " %").replace(/\s+/g, " ").trim();
-  let m = new RegExp(`${NOMBRE}(?: €)? (ht|ttc)(?: (?:en|vers|=|font|fait|combien|ca fait))*(?: combien)?(?: en)?(?: (ht|ttc))?`).exec(q);
+  const q = texte
+    .replace(/€/g, " € ")
+    .replace(/euros?/g, "€")
+    .replace(/ ?%/g, " %")
+    .replace(/\s+/g, " ")
+    .trim();
+  let m = new RegExp(
+    `${NOMBRE}(?: €)? (ht|ttc)(?: (?:en|vers|=|font|fait|combien|ca fait))*(?: combien)?(?: en)?(?: (ht|ttc))?`,
+  ).exec(q);
   if (m && (m[3] || /tva|ht (?:en|vers)|ttc (?:en|vers)|combien/.test(q)) && m[2] !== m[3] && !/cout|vendu/.test(q)) {
     const de = m[2]!,
       base = Money.of(lire(m[1]!));
-    const ecrit = new RegExp(`(?:a|tva(?: a| de)?|taux(?: de)?) ${NOMBRE} %`).exec(q) ?? new RegExp(`${NOMBRE} %`).exec(q);
+    const ecrit =
+      new RegExp(`(?:a|tva(?: a| de)?|taux(?: de)?) ${NOMBRE} %`).exec(q) ?? new RegExp(`${NOMBRE} %`).exec(q);
     const taux = ecrit ? [{ taux: lire(ecrit[1]!).toString(), dit: "taux demandé" }] : TAUX;
     const lignes = taux.map(({ taux: t, dit }) => {
       const k = lire(String(t).replace(".", ",")).div(100).plus(1);
@@ -210,7 +237,9 @@ export function calculer(texte: string): Calcul | null {
   m = new RegExp(`(?:cout(?: matiere)?|coute)(?: de| est| a)? ${NOMBRE}`).exec(q);
   if (m) {
     const cout = Money.of(lire(m[1]!));
-    const vendu = new RegExp(`(?:vendu|vente|prix de vente|vends)(?: a| de| est)? ${NOMBRE}(?: €)?(?: (ht|ttc))?`).exec(q);
+    const vendu = new RegExp(`(?:vendu|vente|prix de vente|vends)(?: a| de| est)? ${NOMBRE}(?: €)?(?: (ht|ttc))?`).exec(
+      q,
+    );
     if (vendu && !cout.isZero()) {
       const ttc = vendu[2] === "ttc";
       const prix = Money.of(lire(vendu[1]!));
@@ -249,7 +278,11 @@ export function calculer(texte: string): Calcul | null {
   m = new RegExp(`${NOMBRE} % (?:de|sur) ${NOMBRE}(?: |$)`).exec(q);
   if (m && !/(?:janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre)/.test(q)) {
     const r = Money.of(lire(m[2]!).times(lire(m[1]!)).div(100)).round();
-    return { titre: "Pourcentage", texte: `${m[1]} % de ${m[2]} font ${formatEUR(r).replace(/\s?€$/, "")}.`, detail: [] };
+    return {
+      titre: "Pourcentage",
+      texte: `${m[1]} % de ${m[2]} font ${formatEUR(r).replace(/\s?€$/, "")}.`,
+      detail: [],
+    };
   }
   return null;
 }

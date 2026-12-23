@@ -17,6 +17,7 @@ import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import {
   AUDIT_IP_BATCH,
+  CONVERSATION_DAYS,
   DEVICE_MONTHS,
   EXPIRED_SESSION_DAYS,
   NOTICE_DAYS,
@@ -325,7 +326,12 @@ export async function runRetention(
     const old = new Date(now.getTime() - EXPIRED_SESSION_DAYS * DAY).toISOString();
     const ses = await dbx.execute(sql`DELETE FROM sessions WHERE expires_at < ${old}`);
     const mfa = await dbx.execute(sql`DELETE FROM mfa_challenges WHERE expires_at < ${old}`);
-    out.technical = (dev.rowCount ?? 0) + (thr.rowCount ?? 0) + (ses.rowCount ?? 0) + (mfa.rowCount ?? 0);
+    // Conversations avec IA.LTAIR : un an sans question (v0.893). Leur auteur peut les effacer avant.
+    const ia = await dbx.execute(
+      sql`DELETE FROM ai_conversations WHERE updated_at < ${new Date(now.getTime() - CONVERSATION_DAYS * DAY).toISOString()}`,
+    );
+    out.technical =
+      (ia.rowCount ?? 0) + (dev.rowCount ?? 0) + (thr.rowCount ?? 0) + (ses.rowCount ?? 0) + (mfa.rowCount ?? 0);
   } catch (e) {
     console.error("[conservation] traces techniques", e);
   }

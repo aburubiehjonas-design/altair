@@ -8,7 +8,7 @@ import { hasPermission, type Permission } from "@/lib/auth/permissions";
 import { pluriel } from "@/lib/format/pluriel";
 import { pathHidden, type ModuleView } from "@/lib/modules/packs";
 import { addDaysIso } from "@/lib/reports/period";
-import { nbJours, periodeTexte } from "@/lib/ialtair/periode";
+import { lirePeriode, nbJours, periodeTexte } from "@/lib/ialtair/periode";
 import { jourDate, priceToGroupMargin, salesAnomalies } from "@/lib/ialtair/regles";
 import { chiffre, evolution, minuscule, valeur, type Bloc, type Chiffre, type Constat } from "@/lib/ialtair/reponse";
 import { INTENTION, type IntentionId } from "@/lib/ialtair/intentions";
@@ -60,7 +60,9 @@ const pct = (d: D) => `${d.toDecimalPlaces(1, D.ROUND_HALF_UP).toString().replac
 const RANG: Record<Constat["ton"], number> = { alerte: 0, attention: 1, info: 2, bon: 3 };
 const impact = (c: Constat) => (c.impact?.value ? toDecimal(c.impact.value) : new D(0));
 const trier = (xs: Constat[]) =>
-  [...xs].sort((a, b) => RANG[a.ton] - RANG[b.ton] || impact(b).comparedTo(impact(a)) || a.titre.localeCompare(b.titre, "fr"));
+  [...xs].sort(
+    (a, b) => RANG[a.ton] - RANG[b.ton] || impact(b).comparedTo(impact(a)) || a.titre.localeCompare(b.titre, "fr"),
+  );
 
 export async function anomalies(d: DemandeVue): Promise<Bloc> {
   const rates: string[] = [];
@@ -176,7 +178,10 @@ export async function anomalies(d: DemandeVue): Promise<Bloc> {
             {
               ton: "attention",
               titre: `${pluriel(alerts.length, "produit")} en hausse chez vos fournisseurs`,
-              texte: total.value === null ? "L'effet sur un an n'est pas calculable." : `Environ ${valeur(total)} de plus par an, à quantités égales.`,
+              texte:
+                total.value === null
+                  ? "L'effet sur un an n'est pas calculable."
+                  : `Environ ${valeur(total)} de plus par an, à quantités égales.`,
               impact: total,
               lien: { href: "/achats/prix/hausses", label: "Voir les hausses" },
             },
@@ -243,7 +248,8 @@ export async function anomalies(d: DemandeVue): Promise<Bloc> {
 }
 
 export async function rentabilite(d: DemandeVue): Promise<Bloc> {
-  const p = periodeDe(d, "rentabilite");
+  // Sans période dite, le dernier mois terminé : ses factures et ses salaires sont connus, ceux du mois en cours rarement.
+  const p = d.periode ?? { ...lirePeriode("mois dernier", d.today)!, parDefaut: true };
   const rates: string[] = [];
   const jours = nbJours(p.period);
   const gain = (key: string, label: string, m: Money, formula: string, sources: string[]) =>
@@ -300,6 +306,29 @@ export async function rentabilite(d: DemandeVue): Promise<Bloc> {
         "/stocks/pertes",
         "Voir les pertes",
       );
+      // Leviers : ce que vaut un petit progrès, calculé sur les vraies ventes de la période, même quand tout est dans les clous.
+      if (!out.some((x) => x.impact?.key.endsWith("gain_personnel")) && r.laborCostRatio.value !== null)
+        out.push({
+          ton: "info",
+          titre: "Un point de coût du personnel en moins",
+          texte: `Vous êtes à ${valeur(r.laborCostRatio)} du CA HT, dans votre repère. Chaque point gagné compte autant.`,
+          impact: gain("point_personnel", `Gain sur ${jours} jours`, ca.div(100), "1 % du CA HT", r.revenueHt.sources),
+          lien: lienPeriode(d, "/finance/masse-salariale", "Voir la masse salariale", p),
+        });
+      if (r.covers.value !== null && toDecimal(r.covers.value).gt(0))
+        out.push({
+          ton: "info",
+          titre: "Un euro de plus par couvert",
+          texte: `Un café, un dessert ou une boisson proposés plus souvent, sur ${valeur(r.covers)} couverts.`,
+          impact: gain(
+            "euro_couvert",
+            `CA HT en plus sur ${jours} jours`,
+            Money.of(r.covers.value).div(toDecimal("1.1")),
+            "couverts × 1 € TTC ÷ 1,10 (TVA à 10 %), avant le coût des produits vendus",
+            r.covers.sources,
+          ),
+          lien: lienPeriode(d, "/ventes", "Voir les ventes", p),
+        });
       return out;
     }),
     essai<Constat>("prix", rates, async () => {
@@ -309,15 +338,13 @@ export async function rentabilite(d: DemandeVue): Promise<Bloc> {
         .filter((a) => a.cheaper?.saving.value)
         .sort((a, b) => toDecimal(b.cheaper!.saving.value!).comparedTo(toDecimal(a.cheaper!.saving.value!)))
         .slice(0, 3)
-        .map(
-          (a): Constat => ({
-            ton: "info",
-            titre: `Acheter ${minuscule(a.row.item.name)} chez ${a.cheaper!.supplierName}`,
-            texte: `Son prix a augmenté${a.row.measure.pct ? ` de ${pct(a.row.measure.pct)}` : ""} ; cette offre est ${pct(a.cheaper!.gapPct.abs())} moins chère. Comparez la qualité avant de changer.`,
-            impact: a.cheaper!.saving,
-            lien: { href: "/achats/prix/hausses", label: "Voir les hausses" },
-          }),
-        );
+        .map((a): Constat => ({
+          ton: "info",
+          titre: `Acheter ${minuscule(a.row.item.name)} chez ${a.cheaper!.supplierName}`,
+          texte: `Son prix a augmenté${a.row.measure.pct ? ` de ${pct(a.row.measure.pct)}` : ""} ; cette offre est ${pct(a.cheaper!.gapPct.abs())} moins chère. Comparez la qualité avant de changer.`,
+          impact: a.cheaper!.saving,
+          lien: { href: "/achats/prix/hausses", label: "Voir les hausses" },
+        }));
     }),
     essai<Constat>("carte", rates, async () => {
       if (!ouvert(d, "/menus", "recipes.view", "sales.view")) return [];
@@ -327,33 +354,36 @@ export async function rentabilite(d: DemandeVue): Promise<Bloc> {
           g.items.flatMap((i) => {
             // Très vendu et marge sous la moyenne de sa famille : le prix est la première piste.
             if (i.quadrant !== "plowhorse" || !i.unitCost || !g.marginThreshold) return [];
-            const x = priceToGroupMargin({ unitPriceHt: i.unitPrice, unitCost: i.unitCost, groupMargin: g.marginThreshold });
+            const x = priceToGroupMargin({
+              unitPriceHt: i.unitPrice,
+              unitCost: i.unitCost,
+              groupMargin: g.marginThreshold,
+            });
             return x ? [{ i, x, total: x.deltaHt.mul(i.quantity) }] : [];
           }),
         )
         .sort((a, b) => b.total.compare(a.total))
         .slice(0, 3)
-        .map(
-          ({ i, x, total }): Constat => ({
-            ton: "info",
-            titre: `Revoir le prix de « ${i.label} »`,
-            texte: `Très vendu, mais ${formatEUR(i.unitMargin!)} de marge par portion seulement. Avec ${formatEUR(x.deltaHt)} HT de plus par portion, il rejoint la marge moyenne de sa famille.`,
-            impact: gain(
-              `plat_${i.key}`,
-              `Gain sur ${jours} jours`,
-              total,
-              "hausse du prix HT × portions vendues, si les clients en commandent toujours autant",
-              m.coverage.sources,
-            ),
-            lien: { href: "/menus", label: "Voir la carte" },
-          }),
-        );
+        .map(({ i, x, total }): Constat => ({
+          ton: "info",
+          titre: `Revoir le prix de « ${i.label} »`,
+          texte: `Très vendu, mais ${formatEUR(i.unitMargin!)} de marge par portion seulement. Avec ${formatEUR(x.deltaHt)} HT de plus par portion, il rejoint la marge moyenne de sa famille.`,
+          impact: gain(
+            `plat_${i.key}`,
+            `Gain sur ${jours} jours`,
+            total,
+            "hausse du prix HT × portions vendues, si les clients en commandent toujours autant",
+            m.coverage.sources,
+          ),
+          lien: { href: "/menus", label: "Voir la carte" },
+        }));
     }),
   ]);
-  const xs = [...couts, ...prix, ...carte].sort((a, b) => impact(b).comparedTo(impact(a)));
+  const xs = [...couts, ...prix, ...carte].sort((a, b) => RANG[a.ton] - RANG[b.ton] || impact(b).comparedTo(impact(a)));
+  const ecarts = xs.filter((x) => x.ton === "attention").length;
   return blocChiffres("rentabilite", d, p, {
     texte: xs.length
-      ? `${pluriel(xs.length, "piste")}, de la plus forte à la plus faible.`
+      ? `${pluriel(xs.length, "piste")}${ecarts ? `, dont ${pluriel(ecarts, "coût")} au-dessus du repère` : ". Vos coûts connus sont dans les repères"}.`
       : "Je n'ai pas trouvé de piste chiffrable avec les données de cette période.",
     chiffres: [],
     certitude: xs.length ? "partielle" : "absente",
@@ -361,7 +391,9 @@ export async function rentabilite(d: DemandeVue): Promise<Bloc> {
     sources: ["Ventes, achats, fiches techniques et salaires enregistrés dans ALTAIR"],
     aSavoir: [
       ...(xs.length
-        ? ["Ce sont des estimations : les montants ne s'additionnent pas, et un prix plus haut peut faire baisser les ventes."]
+        ? [
+            "Ce sont des estimations : les montants ne s'additionnent pas, et un prix plus haut peut faire baisser les ventes.",
+          ]
         : ["Il faut des ventes, des achats et des fiches techniques reliées pour chercher des économies."]),
       ...(rates.length ? [`Recherche incomplète à cause d'une erreur : ${rates.join(", ")}.`] : []),
     ],
@@ -379,7 +411,10 @@ export async function compteRendu(d: DemandeVue): Promise<Bloc[]> {
     getOperatingResult(d.ctx, d.ids, c.avant),
     getOperatingResult(d.ctx, d.ids, c.an),
   ]);
-  const k = (cle: "revenueHt" | "averageTicketTtc" | "operatingResult" | "costOfGoods" | "payrollChargesHt" | "covers", baisseBonne = false): Chiffre => ({
+  const k = (
+    cle: "revenueHt" | "averageTicketTtc" | "operatingResult" | "costOfGoods" | "payrollChargesHt" | "covers",
+    baisseBonne = false,
+  ): Chiffre => ({
     figure: r[cle],
     avant: avant[cle],
     avantDit: c.avantDit,
@@ -407,7 +442,11 @@ export async function compteRendu(d: DemandeVue): Promise<Bloc[]> {
       k("payrollChargesHt", true),
       k("operatingResult"),
     ].filter((x) => !absent(x.figure)),
-    certitude: absent(r.revenueHt) ? "absente" : r.missingCategories.length || achatsIncomplets(r) ? "partielle" : "sure",
+    certitude: absent(r.revenueHt)
+      ? "absente"
+      : r.missingCategories.length || achatsIncomplets(r)
+        ? "partielle"
+        : "sure",
     aSavoir: [
       ...(achatsIncomplets(r) ? [ACHATS_INCOMPLETS] : []),
       ...(r.missingCategories.length ? ["Des charges manquent encore : le résultat réel sera plus bas."] : []),
@@ -423,8 +462,13 @@ export async function compteRendu(d: DemandeVue): Promise<Bloc[]> {
     ["haccp", terrain.haccp],
     ["avis", terrain.avis],
   ];
-  // L'objectif est mensuel : il n'a de sens que dans un compte rendu du mois.
-  const choisis = suite.filter(([id]) => sujetOuvert(d, id) && (id !== "objectif" || p.nature === "mois"));
+  // La situation du jour (factures à payer, banque, avis, points anormaux) n'a pas sa place dans le compte rendu d'une
+  // période finie depuis plus d'une semaine. L'objectif est mensuel : il n'a de sens que dans un compte rendu du mois.
+  const recent = p.entiere.to >= addDaysIso(d.today, -8);
+  const DU_JOUR: readonly IntentionId[] = ["a_payer", "tresorerie", "avis"];
+  const choisis = suite.filter(
+    ([id]) => sujetOuvert(d, id) && (id !== "objectif" || p.nature === "mois") && (recent || !DU_JOUR.includes(id)),
+  );
   const blocs = await Promise.all(
     choisis.map(async ([id, f]) => {
       try {
@@ -438,10 +482,10 @@ export async function compteRendu(d: DemandeVue): Promise<Bloc[]> {
       }
     }),
   );
-  const alertes = await anomalies(avecPeriode);
+  const alertes = recent ? await anomalies(avecPeriode) : null;
   return [
     tete,
-    ...(alertes.constats?.length ? [{ ...alertes, titre: "À surveiller en ce moment", aSavoir: [] }] : []),
+    ...(alertes?.constats?.length ? [{ ...alertes, titre: "À surveiller en ce moment", aSavoir: [] }] : []),
     ...blocs.filter((b): b is Bloc => b !== null),
   ];
 }

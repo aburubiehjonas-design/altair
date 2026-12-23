@@ -143,7 +143,7 @@ export const PERSONAL_DEFS: Record<string, { label: string; icon: string; exact?
 };
 
 /** Entrées jamais rangées dans « Mon espace » : le profil s'ouvre depuis le compte en bas de la colonne (demande du porteur, 05/12/2026). */
-export const TOOL_ENTRIES: readonly string[] = ["/idees", "/moi/profil", "/profil"];
+export const TOOL_ENTRIES: readonly string[] = ["/idees", "/ialtair", "/moi/profil", "/profil"];
 
 export interface NavEntry {
   href: string;

@@ -183,7 +183,11 @@ export const PERMISSION_GROUPS: PermissionGroup[] = [
   {
     module: "Outils et administration",
     items: [
-      { code: "ai.use", label: "Assistant IA (sur ses propres données)", modules: [] },
+      {
+        code: "ai.use",
+        label: "Assistant IA (sur ses propres données)",
+        retired: true,
+      } /* sans effet depuis IA.LTAIR (v0.893) : chacun interroge ce que ses autres droits lui montrent déjà */,
       { code: "automations.manage", label: "Automatisations", modules: [] },
       {
         code: "feedback.use",

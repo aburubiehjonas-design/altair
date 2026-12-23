@@ -206,7 +206,8 @@ export const couverts: Reponseur = async (d) => {
     texte = absent(v.ca)
       ? "Je n'ai aucune vente sur cette période."
       : "Votre caisse ne transmet pas les couverts : je ne peux pas calculer de ticket moyen par personne.";
-  else if (absent(v.ticket)) texte = `${valeur(v.couverts)} couverts au moins. Des couverts manquent : je ne donne pas de ticket moyen.`;
+  else if (absent(v.ticket))
+    texte = `${valeur(v.couverts)} couverts au moins. Des couverts manquent : je ne donne pas de ticket moyen.`;
   return blocChiffres("couverts", d, p, {
     texte,
     chiffres: [k("couverts"), k("ticket")],
@@ -305,7 +306,12 @@ export const meilleuresVentes: Reponseur = async (d) => {
           tableau: {
             colonnes: ["Produit", "Quantité", "CA HT", "Part"],
             nombres: [1, 2, 3],
-            lignes: liste.map((r) => [r.label, r.quantity ? valeur(r.quantity) : "—", valeur(r.ht), valeur(r.sharePct)]),
+            lignes: liste.map((r) => [
+              r.label,
+              r.quantity ? valeur(r.quantity) : "—",
+              valeur(r.ht),
+              valeur(r.sharePct),
+            ]),
           },
         }
       : {}),
@@ -429,7 +435,9 @@ export const personnel: Reponseur = async (d) => {
     if (r.laborCostRatio.value !== null && !absent(r.revenueHt)) {
       const trop = Money.of(r.payrollChargesHt.value!).sub(Money.of(r.revenueHt.value!).mul(seuil).div(100)).round();
       if (trop.amount.gt(0))
-        points.push(`Pour revenir au repère avec ce CA, il faudrait ${formatEUR(trop)} de coût en moins sur la période.`);
+        points.push(
+          `Pour revenir au repère avec ce CA, il faudrait ${formatEUR(trop)} de coût en moins sur la période.`,
+        );
     }
   }
   return blocChiffres("personnel", d, p, {
@@ -510,7 +518,12 @@ export const resultat: Reponseur = async (d) => {
         ? `Perte estimée de ${valeur(r.operatingResult).replace(/^[−-]/, "")} : les charges connues dépassent les ventes.`
         : `Résultat estimé : ${valeur(r.operatingResult)}, soit ${valeur(r.operatingMargin)} du CA HT.`
       : "Je ne peux pas estimer le résultat : aucune vente sur cette période.",
-    points: connu ? [`${valeur(r.revenueHt)} de ventes HT moins ${valeur(r.chargesHt)} de charges.`, ...(e ? [`Résultat ${e}.`] : [])] : [],
+    points: connu
+      ? [
+          `${valeur(r.revenueHt)} de ventes HT moins ${valeur(r.chargesHt)} de charges.`,
+          ...(e ? [`Résultat ${e}.`] : []),
+        ]
+      : [],
     chiffres: connu ? [k("operatingResult"), k("revenueHt"), k("chargesHt", true)] : [],
     certitude: connu ? (douteux(r) ? "partielle" : "sure") : "absente",
     aSavoir: [
@@ -593,7 +606,8 @@ export const tresorerie: Reponseur = async (d) => {
   return blocChiffres("tresorerie", d, null, {
     texte: `${valeur(solde)} en banque. Solde prévu dans 30 jours : ${valeur(fin)}.`,
     points: alertes.map(
-      (x) => `${x.s.name} passerait sous son seuil d'alerte (${formatEUR(Money.of(x.t.threshold))}) le ${frDate(x.t.breach!.date)}.`,
+      (x) =>
+        `${x.s.name} passerait sous son seuil d'alerte (${formatEUR(Money.of(x.t.threshold))}) le ${frDate(x.t.breach!.date)}.`,
     ),
     chiffres: [{ figure: solde }, { figure: fin }],
     ...(manquants ? { certitude: "partielle" as const } : {}),
@@ -658,7 +672,9 @@ export const aPayer: Reponseur = async (d) => {
         }
       : {}),
     aSavoir: [
-      ...(t.heldCount ? [`${pluriel(t.heldCount, "facture mise", "factures mises")} de côté : ${formatEUR(t.held)}, non comptés.`] : []),
+      ...(t.heldCount
+        ? [`${pluriel(t.heldCount, "facture mise", "factures mises")} de côté : ${formatEUR(t.held)}, non comptés.`]
+        : []),
       ...(liste.length ? [] : ["Les factures à payer viennent de Pennylane : vérifiez qu'il est relié."]),
       "Je ne paie rien : le règlement se fait depuis votre banque ou Pennylane.",
     ],
@@ -740,7 +756,9 @@ export const objectif: Reponseur = async (d) => {
         : `${valeur(l.actual)} HT réalisés pour un objectif de ${formatEUR(cible)}.`,
     points: l.attainment
       ? [
-          `Vous êtes à ${l.attainment.replace(".", ",")} % de l'objectif attendu à ce jour${l.favourable === null ? "" : l.favourable ? ", en avance ou dans les temps" : ", en retard"}.`,
+          b.elapsed >= b.daysInMonth
+            ? `Objectif ${l.favourable ? "atteint" : "non atteint"} : ${l.attainment.replace(".", ",")} %.`
+            : `Vous êtes à ${l.attainment.replace(".", ",")} % de l'objectif attendu à ce jour${l.favourable === null ? "" : l.favourable ? ", en avance ou dans les temps" : ", en retard"}.`,
         ]
       : [],
     chiffres: [{ figure: l.actual }],
@@ -770,7 +788,9 @@ export const seuil: Reponseur = async (d) => {
       ? `Il faut ${valeur(s.breakEvenRevenue)} HT de ventes sur la période pour ne rien perdre. ${s.reached ? `C'est atteint${s.breakEvenDate ? ` depuis le ${frDate(s.breakEvenDate)}` : ""}.` : "Ce n'est pas encore atteint."}`
       : "Je ne peux pas calculer le seuil de rentabilité : il faut des ventes et des charges sur la période.",
     points: connu ? [`Vos ventes sur la période : ${valeur(result.revenueHt)} HT.`] : [],
-    chiffres: connu ? [{ figure: s.breakEvenRevenue }, { figure: s.fixedCharges }, { figure: s.contributionMarginRate }] : [],
+    chiffres: connu
+      ? [{ figure: s.breakEvenRevenue }, { figure: s.fixedCharges }, { figure: s.contributionMarginRate }]
+      : [],
     certitude: connu ? "partielle" : "absente",
     aSavoir: [
       ...manque(result),

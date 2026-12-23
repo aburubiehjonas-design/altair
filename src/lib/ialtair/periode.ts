@@ -149,8 +149,7 @@ export function lirePeriode(texte: string, today: string, futur = false): Period
   if (m) {
     const n = nombre(m[1]!);
     if (n >= 1 && n <= 366) {
-      if (m[2] === "jour")
-        return faire("plage", { from: addDaysIso(today, -n), to: hier }, `les ${n} derniers jours`);
+      if (m[2] === "jour") return faire("plage", { from: addDaysIso(today, -n), to: hier }, `les ${n} derniers jours`);
       if (m[2] === "semaine" && n <= 52) {
         const lundi = weekOf(today).from;
         return faire(
@@ -163,7 +162,11 @@ export function lirePeriode(texte: string, today: string, futur = false): Period
         let from = monthOf(today).from;
         const to = addDaysIso(from, -1);
         for (let i = 0; i < n; i++) from = monthOf(addDaysIso(from, -1)).from;
-        return faire(n === 1 ? "mois" : "plage", { from, to }, n === 1 ? "le mois dernier" : `les ${n} derniers mois entiers`);
+        return faire(
+          n === 1 ? "mois" : "plage",
+          { from, to },
+          n === 1 ? "le mois dernier" : `les ${n} derniers mois entiers`,
+        );
       }
     }
   }
@@ -234,7 +237,8 @@ export function lirePeriode(texte: string, today: string, futur = false): Period
   if (has(`mois (?:${PASSE})`)) return faire("mois", monthOf(addDaysIso(monthOf(today).from, -1)), "le mois dernier");
   if (has("mois (?:prochain|suivant|qui vient)"))
     return faire("mois", monthOf(addDaysIso(monthOf(today).to, 1)), "le mois prochain");
-  if (has(`trimestre (?:${PASSE})`)) return faire("plage", trimestre(addDaysIso(trimestre(today).from, -1)), "le trimestre dernier");
+  if (has(`trimestre (?:${PASSE})`))
+    return faire("plage", trimestre(addDaysIso(trimestre(today).from, -1)), "le trimestre dernier");
   if (has("trimestre")) return faire("plage", trimestre(today), "ce trimestre");
   if (has(`(?:annee|an) (?:${PASSE})`)) return faire("annee", an(annee(today) - 1), `l'année ${annee(today) - 1}`);
   m = has("(?:en |annee |de |sur )?(20\\d\\d)");

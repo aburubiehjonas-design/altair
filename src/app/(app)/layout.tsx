@@ -42,6 +42,7 @@ import { NavProgress } from "@/components/shell/nav-progress";
 import { TabletTabs } from "../tablette/tablet-tabs";
 import { KeepAwake } from "@/components/pwa/keep-awake";
 import { headers, cookies } from "next/headers";
+import { peutDemander } from "@/lib/ialtair/droits";
 import { storeAppAllows, storeAppFromUserAgent } from "@/lib/pwa/store-apps";
 import { StoreAppLinkGuard } from "@/components/shell/store-app-link-guard";
 import { listEstablishments } from "@/lib/services/account/structure";
@@ -231,7 +232,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     <div className="flex shrink-0 items-center gap-0.5">
       {/* Recherche discrète (UX-05, accord du porteur 15/12/2026) : loupe + Ctrl K, pages et fiches selon les droits ; rien pour un salarié ni dans une application des stores. */}
       {!storeApp && nav.search && <QuickSearch categories={categories} userId={s.user.id} />}
-      <IdeaLink />
+      <IdeaLink assistant={!storeApp && !planningOnly && !s.tablet && peutDemander(s.ctx)} />
       {/* Application Commande des stores : pas de cloche en haut à droite (demande du porteur, 12/12/2026, v0.381). */}
       {/* Compte « Mon planning » seul (audit des applis AP-09) : les notifications le renverraient à son pointage. */}
       {storeApp?.code !== "commande" && !planningOnly && (

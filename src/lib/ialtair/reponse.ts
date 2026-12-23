@@ -119,7 +119,9 @@ export function sourcesDe(figures: readonly (Figure | undefined)[]): string[] {
 export function certitudeDe(figures: readonly Figure[]): Certitude {
   if (!figures.length) return "sure";
   if (figures.every((f) => f.value === null)) return "absente";
-  return figures.every((f) => f.value !== null && f.reliability !== "low" && f.reliability !== "none") ? "sure" : "partielle";
+  return figures.every((f) => f.value !== null && f.reliability !== "low" && f.reliability !== "none")
+    ? "sure"
+    : "partielle";
 }
 
 export interface FigureSimple {

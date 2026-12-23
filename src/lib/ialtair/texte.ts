@@ -41,19 +41,24 @@ export function normaliser(v: string): string {
     .join(" ");
 }
 
+const FORMES = ["s", "x", "e", "es", "r", "z", "nt"] as const;
+
 /**
- * Corrige les mots inconnus de 5 lettres et plus qui ressemblent à un seul mot du vocabulaire (« tresorrie », « semiane »).
+ * Corrige les mots inconnus de 6 lettres et plus qui ressemblent à un seul mot du vocabulaire (« tresorrie », « semiane »).
  * Deux candidats différents : le mot est laissé tel quel, jamais deviné.
  */
 export function corriger(texte: string, vocabulaire: ReadonlySet<string>): string {
   return texte
     .split(" ")
     .map((w) => {
-      if (w.length < 5 || !/^[a-z]+$/.test(w) || vocabulaire.has(w)) return w;
-      if (/[sx]$/.test(w) && vocabulaire.has(w.slice(0, -1))) return w;
+      if (w.length < 6 || !/^[a-z]+$/.test(w) || vocabulaire.has(w)) return w;
+      // Autre forme d'un mot connu (pluriel, verbe conjugué) : juste tel quel.
+      if (FORMES.some((f) => vocabulaire.has(w + f) || (w.endsWith(f) && vocabulaire.has(w.slice(0, -f.length)))))
+        return w;
       let found: string | null = null;
       for (const v of vocabulaire) {
-        if (v.length < 5 || !nearWord(w, v)) continue;
+        // La première lettre est presque toujours juste : sans elle, « Camille » deviendrait « famille ».
+        if (v.length < 5 || v[0] !== w[0] || !nearWord(w, v)) continue;
         if (found && found !== v && !(found.startsWith(v) || v.startsWith(found))) return w;
         found ??= v;
       }

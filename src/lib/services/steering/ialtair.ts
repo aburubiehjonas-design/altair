@@ -8,7 +8,12 @@
  */
 import { and, asc, desc, eq, exists, gte, inArray, lt, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
-import { canAccessEstablishment, hasPermission, PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
+import {
+  canAccessEstablishment,
+  hasPermission,
+  PermissionDeniedError,
+  type AccessContext,
+} from "@/lib/auth/permissions";
 import { DomainError, NotFoundError, isMalformedId } from "@/lib/errors";
 import { INTENTION, INTENTIONS, lireQuestion, type IntentionId } from "@/lib/ialtair/intentions";
 import { lirePeriode, nbJours, type PeriodeLue } from "@/lib/ialtair/periode";
@@ -20,6 +25,7 @@ import { pathHidden, type ModuleView } from "@/lib/modules/packs";
 import { addDaysIso } from "@/lib/reports/period";
 import { listEstablishments } from "@/lib/services/account/structure";
 import { writeAudit } from "@/lib/services/core/audit";
+import { CONVERSATION_DAYS } from "@/lib/privacy/retention";
 import { todayParis } from "@/lib/web/scope";
 import { AI_DELETE_ACTION } from "@/lib/services/steering/ai-budget";
 import * as finance from "@/lib/services/steering/ialtair-finance";
@@ -31,7 +37,6 @@ export class IaltairError extends DomainError {}
 export const MODELE = "regles";
 export const PAR_MINUTE = 20;
 export const PAR_JOUR = 300;
-const GARDE_JOURS = 365;
 const C = schema.aiConversations,
   M = schema.aiMessages;
 
@@ -176,7 +181,9 @@ function blocDefinition(def: Definition, view: ModuleView): Bloc {
 }
 
 const capacites = (ctx: AccessContext, view: ModuleView): Bloc => {
-  const sujets = INTENTIONS.filter((i) => i.exemples.length && i.id !== "capacites" && sujetPermis(ctx, view, i.id) === "oui");
+  const sujets = INTENTIONS.filter(
+    (i) => i.exemples.length && i.id !== "capacites" && sujetPermis(ctx, view, i.id) === "oui",
+  );
   return bloc({
     sujet: "capacites",
     titre: "Ce que je sais faire",
@@ -190,8 +197,11 @@ const capacites = (ctx: AccessContext, view: ModuleView): Bloc => {
 
 /** « CA de novembre par rapport à octobre » : la période, et celle à laquelle la comparer. */
 export function separerComparaison(texte: string): { principal: string; contre: string | null } {
-  const m = /^(.*?) (?:par rapport (?:a|au|aux)|compares? (?:a|au|aux|avec)|contre|versus|vs|face (?:a|au)) (.+)$/.exec(texte);
-  if (m && m[1]) return { principal: m[1], contre: m[2]! };
+  const m = /^(.*?) (?:par rapport (?:a|au|aux)|compares? (?:a|au|aux|avec)|contre|versus|vs|face (?:a|au)) (.+)$/.exec(
+    texte,
+  );
+  // « par rapport au 1er au 15 octobre » : la plage a perdu son « du » dans « au ».
+  if (m && m[1]) return { principal: m[1], contre: /^\d\w* (?:\w+ )?au \d/.test(m[2]!) ? `du ${m[2]!}` : m[2]! };
   const c = /^(?:compare|comparer|comparaison)(?: moi)? (.*?) (?:et|avec|a|au) (.+)$/.exec(texte);
   return c ? { principal: c[1]!, contre: c[2]! } : { principal: texte, contre: null };
 }
@@ -208,17 +218,34 @@ export function trouverSite(
     .filter((x) => x.nom && ` ${texte} `.includes(` ${x.nom} `))
     .sort((a, b) => b.nom.length - a.nom.length)[0];
   if (entier)
-    return { id: entier.s.id, tous: false, texte: ` ${texte} `.replace(` ${entier.nom} `, " ").replace(/ (?:a|au|chez|de|du|pour|la|le)\s*$/, "").trim() };
+    return {
+      id: entier.s.id,
+      tous: false,
+      texte: ` ${texte} `
+        .replace(` ${entier.nom} `, " ")
+        .replace(/ (?:a|au|chez|de|du|pour|la|le)\s*$/, "")
+        .trim(),
+    };
   if (sites.length < 2) return { id: null, tous: false, texte };
   const mots = new Set(texte.split(" "));
   const seuls = noms.filter(({ nom }) =>
-    nom.split(" ").some((w) => w.length >= 4 && !BANALS.has(w) && mots.has(w) && noms.filter((y) => y.nom.split(" ").includes(w)).length === 1),
+    nom
+      .split(" ")
+      .some(
+        (w) =>
+          w.length >= 4 &&
+          !BANALS.has(w) &&
+          mots.has(w) &&
+          noms.filter((y) => y.nom.split(" ").includes(w)).length === 1,
+      ),
   );
   return { id: seuls.length === 1 ? seuls[0]!.s.id : null, tous: false, texte };
 }
 /** Mots trop courants pour désigner à eux seuls un établissement. */
 const BANALS = new Set(
-  "restaurant brasserie bistrot bistro cafe caisse marche table maison cuisine chez grand petit bar comptoir banque terrasse service carte menu chef jour soir midi semaine".split(" "),
+  "restaurant brasserie bistrot bistro cafe caisse marche table maison cuisine chez grand petit bar comptoir banque terrasse service carte menu chef jour soir midi semaine".split(
+    " ",
+  ),
 );
 
 const SANS_SUITE = new Set<IntentionId>(["capacites", "politesse", "definition", "calcul", "page", "action"]);
@@ -242,7 +269,8 @@ export async function repondre(
     contexte,
   });
   const propose = () => exemples(ctx, vue.view, 4).map((e) => e.question);
-  if (!l.texte) return fin([bloc({ sujet: "incompris", titre: "Question vide", texte: "Écrivez votre question." })], propose());
+  if (!l.texte)
+    return fin([bloc({ sujet: "incompris", titre: "Question vide", texte: "Écrivez votre question." })], propose());
 
   const calcul = calculer(l.texte);
   if (calcul)
@@ -252,7 +280,7 @@ export async function repondre(
     );
   const def = definir(l.texte);
   if (def) return fin([blocDefinition(def, vue.view)], []);
-  const regle = l.intentions.length ? null : regleDuTravail(l.texte);
+  const regle = regleDuTravail(l.texte, l.intentions.length);
   if (regle) return fin([blocDefinition(regle, vue.view)], []);
 
   const pages = (q: string) =>
@@ -334,7 +362,9 @@ export async function repondre(
         bloc({
           sujet: "politesse",
           titre: "IA.LTAIR",
-          texte: /merci|super|parfait/.test(l.texte) ? "Avec plaisir. Une autre question ?" : "Bonjour. Que voulez-vous savoir sur votre restaurant ?",
+          texte: /merci|super|parfait/.test(l.texte)
+            ? "Avec plaisir. Une autre question ?"
+            : "Bonjour. Que voulez-vous savoir sur votre restaurant ?",
           certitude: "sure",
         }),
       ],
@@ -349,7 +379,13 @@ export async function repondre(
       const i = INTENTION[id];
       const permis = sujetPermis(ctx, vue.view, id);
       if (permis === "module")
-        return [bloc({ sujet: "module", titre: i.label, texte: "Ce module n'est pas ouvert dans votre ALTAIR : je n'ai pas ces données." })];
+        return [
+          bloc({
+            sujet: "module",
+            titre: i.label,
+            texte: "Ce module n'est pas ouvert dans votre ALTAIR : je n'ai pas ces données.",
+          }),
+        ];
       if (permis === "droit")
         return [
           bloc({
@@ -359,7 +395,9 @@ export async function repondre(
           }),
         ];
       if (!sites.length && id !== "a_faire")
-        return [bloc({ sujet: "erreur", titre: i.label, texte: "Aucun établissement n'est encore créé dans votre compte." })];
+        return [
+          bloc({ sujet: "erreur", titre: i.label, texte: "Aucun établissement n'est encore créé dans votre compte." }),
+        ];
       const periode = lire(textePeriode, id);
       try {
         const r = await REPONSEURS[id]!({
@@ -379,7 +417,13 @@ export async function repondre(
         return Array.isArray(r) ? r : [r];
       } catch (e) {
         if (e instanceof PermissionDeniedError)
-          return [bloc({ sujet: "refus", titre: i.label, texte: "Votre compte n'a pas accès à toutes les données nécessaires." })];
+          return [
+            bloc({
+              sujet: "refus",
+              titre: i.label,
+              texte: "Votre compte n'a pas accès à toutes les données nécessaires.",
+            }),
+          ];
         if (e instanceof DomainError) return [bloc({ sujet: "erreur", titre: i.label, texte: e.message })];
         console.error("[ialtair]", id, e);
         return [
@@ -454,14 +498,22 @@ function relireAvecDroits(ctx: AccessContext, view: ModuleView, r: Reponse, site
   return {
     ...r,
     blocs: r.blocs.map((b) =>
-      b.sujet in INTENTION && (sujetPermis(ctx, view, b.sujet as IntentionId) !== "oui" || (hors && INTENTION[b.sujet as IntentionId].droits.length > 0))
-        ? bloc({ sujet: "refus", titre: b.titre, texte: "Vous n'avez plus accès à ces données : la réponse est masquée." })
+      b.sujet in INTENTION &&
+      (sujetPermis(ctx, view, b.sujet as IntentionId) !== "oui" ||
+        (hors && INTENTION[b.sujet as IntentionId].droits.length > 0))
+        ? bloc({
+            sujet: "refus",
+            titre: b.titre,
+            texte: "Vous n'avez plus accès à ces données : la réponse est masquée.",
+          })
         : b,
     ),
   };
 }
 const sitesDe = (outils: unknown): string[] => {
-  const o = Array.isArray(outils) ? (outils as { name?: string; input?: unknown }[]).find((x) => x?.name === "sites") : null;
+  const o = Array.isArray(outils)
+    ? (outils as { name?: string; input?: unknown }[]).find((x) => x?.name === "sites")
+    : null;
   return Array.isArray(o?.input) ? (o.input as unknown[]).filter((x): x is string => typeof x === "string") : [];
 };
 
@@ -484,7 +536,8 @@ export async function demander(
   verifier(ctx);
   const question = input.question.replace(/\s+/g, " ").trim();
   if (question.length < 2) throw new IaltairError("Écrivez votre question.");
-  if (question.length > QUESTION_MAX) throw new IaltairError(`Question trop longue : ${QUESTION_MAX} caractères au plus.`);
+  if (question.length > QUESTION_MAX)
+    throw new IaltairError(`Question trop longue : ${QUESTION_MAX} caractères au plus.`);
   const conv = input.conversationId ? await maConversation(ctx, input.conversationId, dbx) : null;
 
   const depuis = (ms: number) => new Date(now.getTime() - ms);
@@ -537,9 +590,13 @@ export async function demander(
         createdAt: new Date(t.getTime() + 1),
       },
     ]);
-    if (conv) await tx.update(C).set({ updatedAt: t }).where(and(aMoi(ctx), eq(C.id, id)));
+    if (conv)
+      await tx
+        .update(C)
+        .set({ updatedAt: t })
+        .where(and(aMoi(ctx), eq(C.id, id)));
     // Ménage : ses conversations sans question depuis un an, au fil de l'eau (aucune tâche de fond).
-    else await tx.delete(C).where(and(aMoi(ctx), lt(C.updatedAt, depuis(GARDE_JOURS * 86_400_000))));
+    else await tx.delete(C).where(and(aMoi(ctx), lt(C.updatedAt, depuis(CONVERSATION_DAYS * 86_400_000))));
     return { conversationId: id };
   });
 }

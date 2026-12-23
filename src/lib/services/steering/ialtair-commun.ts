@@ -2,18 +2,12 @@
  * Outils communs aux réponses d'IA.LTAIR (v0.893). Chaque sujet appelle le service qui fait déjà foi pour sa page : même
  * chiffre, mêmes droits (`assertPermission` et contrôle d'établissement sont dans ces services).
  */
+import { majuscule } from "@/lib/ialtair/texte";
 import type { AccessContext } from "@/lib/auth/permissions";
 import { D, toDecimal, type Figure } from "@/lib/finance";
 import { comparaisons, nbJours, periodeParDefaut, periodeTexte, type PeriodeLue } from "@/lib/ialtair/periode";
 import { INTENTION, type IntentionId } from "@/lib/ialtair/intentions";
-import {
-  avertissements,
-  certitudeDe,
-  sourcesDe,
-  type Bloc,
-  type Chiffre,
-  type Lien,
-} from "@/lib/ialtair/reponse";
+import { avertissements, certitudeDe, sourcesDe, type Bloc, type Chiffre, type Lien } from "@/lib/ialtair/reponse";
 import type { PackCode } from "@/lib/modules/packs";
 
 /** Établissements lus un par un (HACCP, planning, stock) : au-delà, la réponse dit lesquels ont été lus. */
@@ -67,10 +61,9 @@ export const aVenir = (d: Demande, p: PeriodeLue) => p.period.from > d.today;
 /** Les deux périodes de comparaison ; celle écrite dans la question passe devant. */
 export function references(d: Demande, p: PeriodeLue) {
   const c = comparaisons(p);
-  if (!d.contre) return c;
+  if (!d.contre) return { ...c, avantDit: majuscule(c.avantDit) };
   return { avant: d.contre.period, avantDit: majuscule(d.contre.dit), an: c.an, anDit: c.anDit };
 }
-const majuscule = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 export function blocChiffres(
   sujet: IntentionId,

@@ -1,0 +1,314 @@
+/** v0.893 : IA.LTAIR répond avec les chiffres des modules, dans les droits de chacun, et garde un historique privé. */
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { eq, sql } from "drizzle-orm";
+import { db, pool, schema } from "@/lib/db/pool";
+import type { AccessContext, Permission } from "@/lib/auth/permissions";
+import { INTENTIONS, type IntentionId } from "@/lib/ialtair/intentions";
+import { PACKS, viewOf } from "@/lib/modules/packs";
+import { createCompany, createEstablishment } from "@/lib/services/account/structure";
+import { runRetention } from "@/lib/services/compliance/retention";
+import { createInvoice, createSupplier } from "@/lib/services/purchasing/purchases";
+import { getOperatingResult } from "@/lib/services/steering/reporting";
+import {
+  PAR_MINUTE,
+  demander,
+  exemples,
+  lireConversation,
+  listerConversations,
+  repondre,
+  separerComparaison,
+  supprimerConversation,
+  sujetPermis,
+  trouverSite,
+} from "@/lib/services/steering/ialtair";
+import { valeur, type Reponse } from "@/lib/ialtair/reponse";
+import { addDaysIso } from "@/lib/reports/period";
+import { makeTenant, resetTestDatabase } from "./helpers";
+
+const TOUS = PACKS.map((p) => p.code);
+const NOW = new Date("2026-12-23T11:00:00Z");
+let A: Awaited<ReturnType<typeof makeTenant>>, B: Awaited<ReturnType<typeof makeTenant>>;
+let bistrot: string, comptoir: string;
+let vue: { view: ReturnType<typeof viewOf>; isDemo: boolean };
+
+async function vendre(est: string, from: string, jours: number, ht: string) {
+  const dates = Array.from({ length: jours }, (_, i) => addDaysIso(from, i));
+  const [batch] = await db
+    .insert(schema.salesImportBatches)
+    .values({
+      organizationId: A.ctx.organizationId,
+      establishmentId: est,
+      source: "csv",
+      fileName: `${est}-${from}.csv`,
+      fileSha256: `${est}-${from}`,
+      rowCount: jours,
+      totalHt: "0",
+      totalTtc: "0",
+      periodFrom: from,
+      periodTo: dates.at(-1)!,
+      status: "completed",
+      importedBy: A.ctx.userId,
+    })
+    .returning({ id: schema.salesImportBatches.id });
+  await db.insert(schema.salesEntries).values(
+    dates.map((d) => ({
+      organizationId: A.ctx.organizationId,
+      establishmentId: est,
+      batchId: batch!.id,
+      businessDate: d,
+      ticketRef: d,
+      amountHt: ht,
+      vatRate: "0.1000",
+      vatAmount: "0.00",
+      amountTtc: ht,
+      covers: 40,
+      rowHash: `${est}-${d}`,
+    })),
+  );
+}
+const plat = (s: string) => s.replace(/[\u202f\u00a0]/g, " ");
+const seul = (permissions: Permission[]): AccessContext => ({
+  ...A.ctx,
+  role: "staff",
+  permissions: new Set(permissions),
+});
+const poser = (q: string, ctx: AccessContext = A.ctx, avant: Reponse["contexte"] = null) =>
+  repondre(ctx, q, vue, avant, NOW);
+
+beforeAll(async () => {
+  await resetTestDatabase();
+  A = await makeTenant("Assistant");
+  B = await makeTenant("Voisin");
+  vue = { view: viewOf({ modulePacks: TOUS }), isDemo: false };
+  const companyId = (await createCompany(A.ctx, { legalName: "Assistant SAS" })).id;
+  bistrot = (await createEstablishment(A.ctx, { companyId, name: "Le Bistrot Rouge" })).id;
+  comptoir = (await createEstablishment(A.ctx, { companyId, name: "Comptoir Vert" })).id;
+  await vendre(bistrot, "2026-11-01", 52, "1000.00"); // jusqu'au 22/12
+  await vendre(comptoir, "2026-11-01", 52, "500.00");
+  const fournisseur = (await createSupplier(A.ctx, { name: "Maraîcher Fictif" })).id;
+  await createInvoice(A.ctx, {
+    establishmentId: bistrot,
+    supplierId: fournisseur,
+    invoiceNumber: "F-1",
+    invoiceDate: "2026-11-10",
+    lines: [
+      { label: "Tomates", quantity: "100", unit: "kg", unitPriceHt: "3", vatRate: "5.5", category: "food" } as never,
+    ],
+  });
+});
+afterAll(async () => {
+  await pool.end();
+});
+
+describe("exactitude", () => {
+  it("le CA répondu est celui du module, période et établissement dits", async () => {
+    const r = await poser("combien avons-nous fait hier ?");
+    const b = r.blocs[0]!;
+    expect(b.sujet).toBe("ca");
+    expect(b.chiffres![0]!.figure.value).toBe("1500.00");
+    expect(plat(b.texte)).toContain("1 500,00 €");
+    expect(b.portee).toBe("mardi 22 décembre 2026 · tous les établissements");
+    expect(b.sources!.length).toBeGreaterThan(0);
+
+    const un = (await poser("CA du Bistrot Rouge en novembre")).blocs[0]!;
+    expect(un.chiffres![0]!.figure.value).toBe("30000.00");
+    expect(un.portee).toContain("Le Bistrot Rouge");
+  });
+
+  it("le résultat répondu est exactement celui de la page Résultat", async () => {
+    const r = (await poser("quel est mon résultat de novembre")).blocs[0]!;
+    const page = await getOperatingResult(A.ctx, [bistrot, comptoir], { from: "2026-11-01", to: "2026-11-30" });
+    const f = r.chiffres!.find((c) => c.figure.key === page.operatingResult.key)!.figure;
+    expect(f.value).toBe(page.operatingResult.value);
+    expect(r.texte).toContain(valeur(page.operatingResult));
+    // Une seule facture de 300 € pour 45 000 € de ventes : le chiffre est donné, mais jamais comme sûr.
+    expect(r.certitude).toBe("partielle");
+    expect(r.aSavoir!.join(" ")).toMatch(/factures d'achat|charges manquent/);
+  });
+
+  it("achats de la période, et « aucune facture » plutôt que zéro", async () => {
+    expect(plat((await poser("combien j'ai acheté en novembre")).blocs[0]!.texte)).toContain("300,00 €");
+    const vide = (await poser("combien j'ai acheté en octobre")).blocs[0]!;
+    expect(vide).toMatchObject({ certitude: "absente", texte: "Aucune facture d'achat sur cette période." });
+  });
+
+  it("« et la semaine dernière ? » garde le sujet et l'établissement", async () => {
+    const un = await poser("CA du Bistrot Rouge hier");
+    const deux = await poser("et la semaine dernière ?", A.ctx, un.contexte);
+    expect(deux.blocs[0]!.sujet).toBe("ca");
+    expect(deux.blocs[0]!.chiffres![0]!.figure.value).toBe("7000.00");
+    const tous = await poser("et pour tous les établissements ?", A.ctx, deux.contexte);
+    expect(tous.blocs[0]!.chiffres![0]!.figure.value).toBe("10500.00");
+  });
+
+  it("comparaison écrite dans la question", async () => {
+    const r = (await poser("CA de novembre par rapport au 1er au 15 novembre")).blocs[0]!;
+    expect(r.chiffres![0]!.avant!.value).toBe("22500.00");
+  });
+
+  it("chaque question proposée obtient une réponse, sans aucun calcul en échec", async () => {
+    for (const i of INTENTIONS)
+      for (const q of i.exemples) {
+        const r = await poser(q);
+        expect(
+          r.blocs.map((b) => b.sujet),
+          q,
+        ).toContain(i.id);
+        expect(
+          r.blocs.some((b) => b.sujet === "erreur"),
+          q,
+        ).toBe(false);
+        for (const b of r.blocs) expect(b.texte, q).not.toMatch(/undefined|NaN|null|\[object/);
+      }
+  });
+
+  it("un compte neuf, sans aucune donnée, n'invente rien", async () => {
+    const co = (await createCompany(B.ctx, { legalName: "Voisin SAS" })).id;
+    await createEstablishment(B.ctx, { companyId: co, name: "Voisin" });
+    for (const q of ["CA d'hier", "masse salariale du mois", "résultat de novembre", "compte rendu du mois dernier"]) {
+      const b = (await poser(q, B.ctx)).blocs[0]!;
+      expect(b.certitude, q).toBe("absente");
+      expect(
+        (b.chiffres ?? []).every((c) => c.figure.value !== "0.00"),
+        q,
+      ).toBe(true);
+    }
+    expect((await poser("comment améliorer ma rentabilité", B.ctx)).blocs[0]!.certitude).toBe("absente");
+  });
+
+  it("dit qu'il n'a pas compris, et n'exécute jamais une action", async () => {
+    expect((await poser("raconte moi une blague")).blocs[0]!.sujet).toBe("incompris");
+    const avant = await db.select({ n: sql<number>`count(*)::int` }).from(schema.purchaseInvoices);
+    const page = { href: "/achats/factures", label: "Factures" };
+    const r = (await repondre(A.ctx, "supprime la facture F-1", { ...vue, chercherPages: () => [page] }, null, NOW))
+      .blocs[0]!;
+    expect(r.sujet).toBe("action");
+    expect(r.liens).toEqual([page]);
+    expect(await db.select({ n: sql<number>`count(*)::int` }).from(schema.purchaseInvoices)).toEqual(avant);
+  });
+});
+
+describe("droits et isolation", () => {
+  it("un sujet interdit est refusé sans aucun chiffre", async () => {
+    const caisse = seul(["sales.view"]);
+    expect((await poser("CA d'hier", caisse)).blocs[0]!.chiffres![0]!.figure.value).toBe("1500.00");
+    for (const q of [
+      "masse salariale du mois",
+      "résultat du mois",
+      "solde en banque",
+      "combien j'ai acheté",
+      "compte rendu",
+      "qui travaille demain",
+    ]) {
+      const r = await poser(q, caisse);
+      expect(
+        r.blocs.map((b) => b.sujet),
+        q,
+      ).toEqual(["refus"]);
+      expect(JSON.stringify(r.blocs), q).not.toMatch(/\d €/);
+    }
+    expect(exemples(caisse, vue.view, 30).every((e) => /vent|CA|fait|couvert|ticket|faire/i.test(e.question))).toBe(
+      true,
+    );
+  });
+
+  it("un responsable limité à un établissement ne voit que le sien", async () => {
+    const chef: AccessContext = { ...A.ctx, role: "manager", establishmentIds: [comptoir] };
+    const r = (await poser("CA d'hier", chef)).blocs[0]!;
+    expect(r.chiffres![0]!.figure.value).toBe("500.00");
+    expect(JSON.stringify(r)).not.toContain("Bistrot Rouge");
+    expect((await poser("CA du Bistrot Rouge hier", chef)).blocs[0]!.chiffres![0]!.figure.value).toBe("500.00");
+  });
+
+  it("module fermé : dit, sans chiffre", async () => {
+    const rh = viewOf({ modulePacks: ["rh"] });
+    expect(sujetPermis(A.ctx, rh, "resultat")).toBe("module");
+    const r = await repondre(A.ctx, "résultat du mois", { view: rh, isDemo: false }, null, NOW);
+    expect(r.blocs[0]!.sujet).toBe("module");
+  });
+
+  it("sans aucun droit de lecture, la porte est fermée", async () => {
+    await expect(demander(seul([]), { question: "CA d'hier" }, vue, NOW)).rejects.toThrow();
+    await expect(listerConversations(seul([]))).rejects.toThrow();
+  });
+});
+
+describe("historique", () => {
+  it("privé : ni un collègue, ni un autre restaurant ne le lit, ne le continue ou ne l'efface", async () => {
+    const { conversationId } = await demander(A.ctx, { question: "CA d'hier" }, vue, NOW);
+    const suite = await demander(A.ctx, { question: "et la semaine dernière ?", conversationId }, vue, NOW);
+    expect(suite.conversationId).toBe(conversationId);
+    const c = await lireConversation(A.ctx, conversationId, vue.view);
+    expect(c.messages.map((m) => m.auteur)).toEqual(["personne", "ialtair", "personne", "ialtair"]);
+    expect(c.messages[3]!.reponse!.blocs[0]!.chiffres![0]!.figure.value).toBe("10500.00");
+    for (const intrus of [B.ctx, { ...A.ctx, userId: B.ctx.userId }]) {
+      expect((await listerConversations(intrus)).map((x) => x.id)).not.toContain(conversationId);
+      await expect(lireConversation(intrus, conversationId, vue.view)).rejects.toThrow(/introuvable/);
+      await expect(demander(intrus, { question: "CA", conversationId }, vue, NOW)).rejects.toThrow(/introuvable/);
+      await expect(supprimerConversation(intrus, conversationId)).rejects.toThrow(/introuvable/);
+    }
+    await expect(lireConversation(A.ctx, "pas-un-identifiant", vue.view)).rejects.toThrow(/introuvable/);
+  });
+
+  it("droit retiré depuis : l'ancienne réponse est masquée", async () => {
+    const { conversationId } = await demander(A.ctx, { question: "résultat de novembre" }, vue, NOW);
+    const apres = await lireConversation(seul(["sales.view"]), conversationId, vue.view);
+    expect(apres.messages[1]!.reponse!.blocs[0]).toMatchObject({ sujet: "refus" });
+    expect(JSON.stringify(apres.messages[1]!.reponse!.blocs)).not.toMatch(/\d €/);
+  });
+
+  it("effacer supprime les messages ; le journal garde le geste, pas la question", async () => {
+    const { conversationId } = await demander(A.ctx, { question: "CA secret d'hier" }, vue, NOW);
+    await supprimerConversation(A.ctx, conversationId);
+    expect(
+      await db.select().from(schema.aiMessages).where(eq(schema.aiMessages.conversationId, conversationId)),
+    ).toEqual([]);
+    const [trace] = await db.select().from(schema.auditLog).where(eq(schema.auditLog.entityId, conversationId));
+    expect(trace).toBeDefined();
+    expect(JSON.stringify(trace)).not.toContain("secret");
+  });
+
+  it("questions vides, trop longues ou trop nombreuses refusées", async () => {
+    await expect(demander(B.ctx, { question: "  " }, vue)).rejects.toThrow(/Écrivez/);
+    await expect(demander(B.ctx, { question: "a".repeat(501) }, vue)).rejects.toThrow(/trop longue/);
+    for (let i = 0; i < PAR_MINUTE; i++) await demander(B.ctx, { question: "bonjour" }, vue);
+    await expect(demander(B.ctx, { question: "bonjour" }, vue)).rejects.toThrow(/attendez une minute/);
+  });
+
+  it("un an sans question : effacé la nuit, pas avant", async () => {
+    const mine = () => listerConversations(A.ctx, 100).then((x) => x.length);
+    const n = await mine();
+    expect(n).toBeGreaterThan(0);
+    await db.update(schema.aiConversations).set({ updatedAt: new Date("2025-12-24T00:00:00Z") });
+    await runRetention(new Date("2026-12-23T03:00:00Z"));
+    expect(await mine()).toBe(n);
+    await runRetention(new Date("2026-12-25T03:00:00Z"));
+    expect(await mine()).toBe(0);
+  });
+});
+
+describe("lecture de la question", () => {
+  const sites = [
+    { id: "1", name: "Le Bistrot Rouge" },
+    { id: "2", name: "Comptoir Vert" },
+  ];
+  it("établissement : nom entier ou mot qui n'appartient qu'à lui", () => {
+    expect(trouverSite("ca du bistrot rouge hier", sites).id).toBe("1");
+    expect(trouverSite("ca du comptoir vert", sites).id).toBe("2");
+    expect(trouverSite("ca d hier", sites).id).toBeNull();
+    expect(trouverSite("ca de tous les etablissements", sites).tous).toBe(true);
+  });
+  it("comparaison séparée de la question", () => {
+    expect(separerComparaison("ca de novembre par rapport a octobre")).toEqual({
+      principal: "ca de novembre",
+      contre: "octobre",
+    });
+    expect(separerComparaison("ca de novembre").contre).toBeNull();
+  });
+  it("chaque sujet a un droit cohérent avec sa page", () => {
+    for (const i of INTENTIONS)
+      expect(i.droits.length > 0 || ["a_faire", "capacites", "politesse"].includes(i.id as IntentionId), i.id).toBe(
+        true,
+      );
+  });
+});
