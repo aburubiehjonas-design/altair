@@ -89,6 +89,30 @@ export function lieuDemande(texte: string): string | null {
   );
 }
 
+const PAIEMENTS = {
+  "carte bancaire": [/cartes?(?: bancaires?| bleues?)?|cb/, /carte|cb|visa|mastercard|amex/],
+  espèces: [/especes|liquide|cash/, /espece|liquide|cash/],
+  chèque: [/cheques?(?! (?:dejeuners?|vacances))/, /^cheques?(?! (?:dejeuner|vacance))/],
+  "titre restaurant": [
+    /(?:tickets?|titres?|cheques?) (?:restaurants?|resto|dejeuners?)|swile|edenred/,
+    /titre|ticket|dejeuner|swile|edenred|sodexo|pluxee|\btr\b/,
+  ],
+  virement: [/virements?/, /virement/],
+} as const;
+const CANAUX = {
+  "à emporter": [/(?:a )?emporter/, /emporter/],
+  "sur place": [/sur place/, /sur place/],
+  livraison: [/livraisons?|uber(?: eats)?|deliveroo/, /livraison/],
+} as const;
+type Choix = Readonly<Record<string, readonly [demande: RegExp, libelle: RegExp]>>;
+/** Le seul moyen de paiement ou canal nommé, avec le motif de son libellé ; `null` si aucun ou plusieurs (répartition). */
+function choisi(choix: Choix, texte: string) {
+  const xs = Object.entries(choix).filter(([, [demande]]) => ici(demande.source).test(texte));
+  return xs.length === 1 ? { dit: xs[0]![0], libelle: xs[0]![1][1] } : null;
+}
+export const paiementDemande = (texte: string) => choisi(PAIEMENTS, texte);
+export const canalDemande = (texte: string) => choisi(CANAUX, texte);
+
 /** Sujets qui répondent par un total : une précision non prise en compte doit y être écrite. */
 const TOTAUX = new Set<IntentionId>([
   "ca",
@@ -106,13 +130,29 @@ const TOTAUX = new Set<IntentionId>([
   "seuil",
   "compte_rendu",
 ]);
+/** Mots de liaison et tournures parlées : ils ne précisent rien. */
+const SANS_PORTEE = new Set(
+  "ne pas ni si oui non se sa son ses leur leurs lui eux elle elles tu te toi vos votre etre suis es sommes etais etait ete etaient sera serait avoir avait avaient aura aurait aurai eu faire fera ferai peu peux peut pouvez peuvent puis pourrais voudrais voulais veux veut dois doit faut savoir sais dire dis donne donner montre montrer affiche afficher calcule calculer regarde voir vois quel quelle quels quelles quoi quand comment pourquoi ou comme meme aussi alors donc car mais bien tres trop beaucoup assez environ exactement vraiment juste deja encore toujours jamais plutot seulement actuel actuelle actuellement estimatif estime tout toute petit petite grand grande gros grosse grosses bon bonne mauvais mauvaise nouveau nouvelle normal normale important importante genre truc chose choses fois part taux ratio niveau montant somme nombre valeur prix global globale general generale propre reel reelle exact exacte precis precise rapport compare comparer comparaison evolution an ans hui ialtair altair chez ca c d l m n s t y qu jusqu lorsque est ce cela ceci celui celle parce moment debut milieu veille lendemain passe passee passes futur futurs prochains prochaines suivant suivante precedent precedente ouvert ouvre ouverture ferme fermeture resto restos bistro business activite direct ligne gagne gagner gagnes perd perds rentable rentables rentre rentrer depuis vers jusque sans".split(
+    " ",
+  ),
+);
+/** « Clients japonais », « avec la pluie », « pendant le match » : une condition qu'aucune vente ne porte. */
+const CONDITION =
+  /(?<= |^)(?:clients?|avec|sans|pendant|lors|grace|malgre|quand il)(?: (?:de|du|des|d|a|au|aux|le|la|les|l|un|une|mes|nos))* ([a-z]{3,})(?= |$)/g;
+const conditions = (texte: string): string[] =>
+  [...texte.matchAll(CONDITION)]
+    .map((m) => m[1]!)
+    .filter((w) => !VOCABULAIRE.has(w) && !SANS_PORTEE.has(w) && !PAS_UN_PRODUIT.has(w));
+
 /** Ce que le total donné ne sépare pas : « vin », « le soir », « terrasse ». Vide si la question porte sur tout. */
 export function nonPrisEnCompte(texte: string, sujet: IntentionId): string[] {
   if (!TOTAUX.has(sujet)) return [];
   const service = serviceDemande(texte);
   const lieu = lieuDemande(texte);
   const produit = produitVendu(texte);
-  return [produit === lieu ? null : produit, service, lieu].filter((x) => x !== null);
+  const dits = [produit === lieu ? null : produit, service, lieu].filter((x) => x !== null);
+  const mots = dits.join(" ").split(" ");
+  return [...dits, ...conditions(texte).filter((w) => !mots.includes(w))];
 }
 
 const POSTE =
@@ -142,3 +182,14 @@ export function salaireDUnePersonne(texte: string): boolean {
     return !!nom && !PAS_UN_PRODUIT.has(nom) && !VOCABULAIRE.has(nom);
   });
 }
+
+const HEURES_DE = [
+  ici("heures? (?:sup(?:plementaires?)? |complementaires? )?(?:a |ont )?(?:fait |faites? |de |d )+([a-z]{3,})"),
+  ici("([a-z]{3,}) (?:a |a t il |a t elle )?(?:fait|fais|cumule) (?:combien )?(?:d |de |des )?heures?"),
+];
+/** « Les heures supplémentaires d'Alex » : le compte d'une personne, et non la règle. */
+export const heuresDUnePersonne = (texte: string): boolean =>
+  HEURES_DE.some((re) => {
+    const nom = re.exec(texte)?.[1];
+    return !!nom && !PAS_UN_PRODUIT.has(nom) && !SANS_PORTEE.has(nom) && !VOCABULAIRE.has(nom);
+  });

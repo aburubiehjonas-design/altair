@@ -19,6 +19,7 @@ import { INTENTION, INTENTIONS, lireQuestion, type IntentionId } from "@/lib/ial
 import { lirePeriode, nbJours, periodeImpossible, type PeriodeLue } from "@/lib/ialtair/periode";
 import { peutDemander } from "@/lib/ialtair/droits";
 import {
+  heuresDUnePersonne,
   lieuDemande,
   nonPrisEnCompte,
   produitsVendus,
@@ -328,7 +329,22 @@ export async function repondre(
   const def = definir(l.texte);
   if (def) return fin([blocDefinition(def, vue.view)], []);
   const regle = regleDuTravail(l.texte, l.devine ? 0 : l.intentions.length);
-  if (regle) return fin([blocDefinition(regle, vue.view)], []);
+  if (regle) {
+    const b = blocDefinition(regle, vue.view);
+    // « Les heures sup d'Alex » : la règle est donnée, mais ce n'est pas le compte de cette personne.
+    return fin(
+      [
+        heuresDUnePersonne(l.texte)
+          ? {
+              ...b,
+              texte: `Je ne compte pas les heures d'une seule personne : elles sont dans sa fiche. Voici la règle générale. ${b.texte}`,
+              certitude: "partielle",
+            }
+          : b,
+      ],
+      [],
+    );
+  }
 
   const pages = (q: string) =>
     (vue.chercherPages?.(q) ?? []).filter((x) => !pathHidden(x.href.split("?")[0]!, vue.view)).slice(0, 5);

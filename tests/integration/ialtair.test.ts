@@ -105,6 +105,9 @@ async function vendreDetail() {
       quantity,
       service,
       tableLabel,
+      channel: product === "Tarte au citron" ? "emporter" : "sur_place",
+      paymentMethod:
+        product === "Côte de bœuf" ? "Mixte" : i === 0 || product === "Salade vinaigrette" ? "CB" : "Espèces",
       amountHt: ht,
       vatRate: "0.1000",
       vatAmount: "0.00",
@@ -270,6 +273,29 @@ describe("contre-audit du 23/12/2026 : jamais un total à la place de ce qui est
     const c = await ca("couverts en terrasse en novembre");
     expect(c.certitude).toBe("partielle");
     expect(c.texte).toContain("je ne sais pas isoler « terrasse »");
+  });
+
+  it("un moyen de paiement ou un canal nommé reçoit son montant, jamais celui du plus utilisé", async () => {
+    const carte = await ca(`CA en carte bancaire ${LE}`);
+    expect(plat(carte.texte)).toContain("110,00 € TTC en carte bancaire");
+    expect(carte.certitude).toBe("partielle");
+    expect(plat(carte.aSavoir!.join(" "))).toContain("60,00 € sont notés « Mixte »");
+    expect(await ca(`combien en chèque ${LE}`)).toMatchObject({ certitude: "absente" });
+    expect(plat((await ca(`ventes à emporter ${LE}`)).texte)).toMatch(/^À emporter : 20,00 € HT/);
+    expect(await ca(`livraisons deliveroo ${LE}`)).toMatchObject({ certitude: "absente" });
+  });
+
+  it("une condition inconnue est écrite dans la réponse", async () => {
+    for (const [q, mot] of [
+      ["CA des clients japonais en novembre", "japonais"],
+      ["CA de novembre avec la pluie", "pluie"],
+    ] as const) {
+      const b = await ca(q);
+      expect(b.certitude, q).toBe("partielle");
+      expect(b.texte, q).toContain(`« ${mot} »`);
+    }
+    expect((await ca("combien d'heures supplémentaires a fait Alex")).texte).toMatch(/^Je ne compte pas les heures/);
+    expect((await ca("température du frigo")).aSavoir!.join(" ")).toContain("je ne lis pas les températures");
   });
 
   it("le salaire d'une personne n'est ni donné, ni remplacé par un autre chiffre", async () => {

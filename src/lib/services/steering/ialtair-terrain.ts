@@ -623,7 +623,12 @@ export const haccp: Reponseur = async (d) => {
           },
         }
       : {}),
-    aSavoir: nonLus(d),
+    aSavoir: [
+      ...(/temperature|frigo|chambre|congelateur/.test(d.texte)
+        ? ["Je compte les contrôles, je ne lis pas les températures relevées : elles sont dans la page HACCP."]
+        : []),
+      ...nonLus(d),
+    ],
     liens: [lienSite(d, "/haccp", "Ouvrir HACCP")],
   });
 };

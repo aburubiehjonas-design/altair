@@ -18,7 +18,9 @@ import { hasPermission } from "@/lib/auth/permissions";
 import { pluriel } from "@/lib/format/pluriel";
 import { addDaysIso, monthOf } from "@/lib/reports/period";
 import { JOURS_FR, lirePeriode, nomJour, periodeTexte, rangJour, type PeriodeLue } from "@/lib/ialtair/periode";
+import { canalDemande, paiementDemande } from "@/lib/ialtair/precision";
 import { monthPace } from "@/lib/ialtair/regles";
+import { normaliser } from "@/lib/ialtair/texte";
 import { avertissements, chiffre, evolution, minuscule, valeur, type Chiffre } from "@/lib/ialtair/reponse";
 import { listSalesTotals } from "@/lib/services/finance/sales";
 import { profitability } from "@/lib/services/finance/forecast";
@@ -264,14 +266,21 @@ export const ventesDetail: Reponseur = async (d) => {
   // « Non renseigné » n'est pas un service : il ne peut pas être « le plus fort ».
   const connues = rows.filter((r) => r.label !== NOT_PROVIDED && r.label !== UNCLASSIFIED);
   const tete = [...connues].sort((a, b) => toDecimal(b.ht.value!).comparedTo(toDecimal(a.ht.value!)))[0];
+  // Un canal nommé (« à emporter ») reçoit son montant, pas celui du canal le plus fort.
+  const canal = choix.nom === "canal" ? canalDemande(d.texte) : null;
+  const duCanal = canal ? connues.find((r) => canal.libelle.test(normaliser(r.label))) : undefined;
   const couvre = choix.b.coverage.value === null ? new D(0) : toDecimal(choix.b.coverage.value);
   return blocChiffres("ventes_detail", d, p, {
     titre: `Ventes par ${choix.nom}`,
-    texte: tete
-      ? `Le plus fort : ${tete.label}, ${valeur(tete.ht)} HT, soit ${valeur(tete.sharePct)} du CA.`
-      : `Vos ventes importées ne donnent pas le détail par ${choix.nom}.`,
+    texte: canal
+      ? duCanal
+        ? `${duCanal.label} : ${valeur(duCanal.ht)} HT, soit ${valeur(duCanal.sharePct)} du CA.`
+        : `Aucune vente « ${canal.dit} » n'est connue sur cette période.`
+      : tete
+        ? `Le plus fort : ${tete.label}, ${valeur(tete.ht)} HT, soit ${valeur(tete.sharePct)} du CA.`
+        : `Vos ventes importées ne donnent pas le détail par ${choix.nom}.`,
     chiffres: [],
-    certitude: tete ? (couvre.gte(90) ? "sure" : "partielle") : "absente",
+    certitude: canal && !duCanal ? "absente" : tete ? (couvre.gte(90) ? "sure" : "partielle") : "absente",
     sources: tete ? tete.ht.sources : [],
     ...(rows.length
       ? {
@@ -352,13 +361,29 @@ export const paiements: Reponseur = async (d) => {
   const rows = m.paymentSplit.filter((r) => r.ttc.value !== null);
   const connu = rows.length > 0 && m.paymentCoverage.value !== null;
   const tete = [...rows].sort((a, b) => toDecimal(b.ttc.value!).comparedTo(toDecimal(a.ttc.value!)))[0];
+  // Un moyen nommé reçoit son montant, pas celui du moyen le plus utilisé.
+  const voulu = paiementDemande(d.texte);
+  const trouves = voulu ? rows.filter((r) => voulu.libelle.test(normaliser(r.method))) : [];
+  const mixte = voulu ? rows.find((r) => /mixte/.test(normaliser(r.method))) : undefined;
+  const montant = Money.sum(trouves.map((r) => Money.of(r.ttc.value!)));
   return blocChiffres("paiements", d, p, {
     texte:
-      connu && tete
-        ? `Moyen le plus utilisé : ${tete.method}, ${valeur(tete.ttc)} TTC (${valeur(tete.sharePct)}).`
-        : "Vos ventes importées ne disent pas comment les clients ont payé.",
+      connu && voulu
+        ? trouves.length
+          ? `${formatEUR(montant)} TTC en ${voulu.dit}${trouves.length === 1 ? `, soit ${valeur(trouves[0]!.sharePct)} des encaissements` : ""}.`
+          : `Aucun encaissement en ${voulu.dit} n'est connu sur cette période.`
+        : connu && tete
+          ? `Moyen le plus utilisé : ${tete.method}, ${valeur(tete.ttc)} TTC (${valeur(tete.sharePct)}).`
+          : "Vos ventes importées ne disent pas comment les clients ont payé.",
     chiffres: [],
-    certitude: connu ? "sure" : "absente",
+    certitude: !connu || (voulu && !trouves.length) ? "absente" : mixte ? "partielle" : "sure",
+    ...(mixte
+      ? {
+          aSavoir: [
+            `${valeur(mixte.ttc)} sont notés « ${mixte.method} » par la caisse : la part en ${voulu!.dit} n'y est pas connue.`,
+          ],
+        }
+      : {}),
     sources: tete?.ttc.sources ?? [],
     ...(connu
       ? {
