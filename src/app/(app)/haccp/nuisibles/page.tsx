@@ -398,6 +398,8 @@ export default async function PestPage({
                         <Input
                           id="pc-tel"
                           name="contactPhone"
+                          type="tel"
+                          autoComplete="off"
                           maxLength={40}
                           defaultValue={formatPhone(c?.contactPhone)}
                         />
@@ -407,6 +409,7 @@ export default async function PestPage({
                         <Input
                           id="pc-mail"
                           name="contactEmail"
+                          autoComplete="off"
                           type="email"
                           maxLength={160}
                           defaultValue={c?.contactEmail ?? ""}

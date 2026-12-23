@@ -15,6 +15,7 @@ import { dejaSaisi } from "@/lib/services/core/double-geste";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { DomainError } from "@/lib/errors";
 import { isCalendarDay } from "@/lib/format/date-heure";
+import { motifSaisi } from "@/lib/format/motif";
 
 export class PayrollBonusError extends DomainError {}
 
@@ -110,7 +111,7 @@ export async function deletePayrollBonus(
   dbx: DB = defaultDb,
 ) {
   assertPermission(ctx, "team.sensitive");
-  const reason = input.reason.trim();
+  const reason = motifSaisi(input.reason);
   if (reason.length < 3) throw new PayrollBonusError("Un motif est obligatoire.");
   if (!z.string().uuid().safeParse(input.id).success)
     throw new PayrollBonusError("Prime introuvable.", { code: "introuvable" });

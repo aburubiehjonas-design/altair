@@ -32,6 +32,7 @@ import { proofPhoto } from "@/lib/services/haccp/photo-proof";
 import { offlineTime, type OfflineMark } from "@/lib/haccp/offline-time";
 import { correctiveTextProblem } from "@/lib/haccp/corrective-text";
 import { openRecordedNcTx } from "@/lib/services/haccp/haccp-corrective";
+import { motifSaisi } from "@/lib/format/motif";
 export type { OfflineMark };
 
 const isUuid = (v: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
@@ -61,7 +62,7 @@ async function cancelRow(
   dbx: DB,
 ) {
   assertPermission(ctx, "haccp.manage");
-  const why = reason.trim();
+  const why = motifSaisi(reason);
   if (why.length < 3) throw new HaccpError("Indiquez le motif de l'annulation.");
   if (!isUuid(id)) throw new HaccpError("Enregistrement introuvable.", { code: "introuvable" });
   const [r] = await dbx
