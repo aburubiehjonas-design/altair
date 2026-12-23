@@ -485,7 +485,7 @@ export const auditLog = pgTable(
     uniqueIndex("audit_chain_idx").on(t.chainKey, t.chainSeq),
     // Historique d'une fiche (v0.462) : tous les événements d'un objet, du plus récent au plus ancien.
     index("audit_log_entity_idx").on(t.organizationId, t.entityType, t.entityId, t.createdAt),
-    // Recherche d'une action toutes sociétés confondues (accusés DPAE, rafales de connexion) : C12-006, v0.889.
+    // Recherche d'une action toutes sociétés confondues (accusés DPAE, rafales de connexion) : C12-006.
     index("audit_log_action_idx").on(t.action, t.createdAt),
     // Lignes non chaînées : toujours vide, il évite au contrôle de la nuit de relire tout le journal pour chaque société (C12-005).
     index("audit_log_unchained_idx")
@@ -613,7 +613,7 @@ export const auditChainChecks = pgTable(
 );
 
 /**
- * Envois de formulaire déjà exécutés (audit 360° C12-001, v0.889) : la clé jointe par le navigateur et la réponse rendue,
+ * Envois de formulaire déjà exécutés (audit 360° C12-001) : la clé jointe par le navigateur et la réponse rendue,
  * pour qu'un envoi répété (coupure de réseau, double toucher) reçoive la même réponse sans refaire l'écriture, quelle que
  * soit la copie du serveur qui le reçoit. Gardés 15 minutes, puis effacés.
  */

@@ -121,7 +121,7 @@ export async function runAuditChainChecks(
   opts: { hour?: number; force?: boolean; budgetMs?: number } = {},
   dbx: DB = defaultDb,
 ) {
-  const out = { checked: 0, broken: 0, left: 0 };
+  const out = { checked: 0, broken: 0, left: 0, platformOk: null as boolean | null };
   if (!opts.force && (opts.hour ?? AUDIT_CHECK_HOUR) < AUDIT_CHECK_HOUR) return out;
   const C = schema.auditChainChecks;
   const orgs = await dbx
@@ -131,6 +131,7 @@ export async function runAuditChainChecks(
       sql`NOT EXISTS (SELECT 1 FROM ${C} c WHERE c.organization_id = ${schema.organizations.id} AND c.checked_at > ${new Date(now.getTime() - DAY_MS)})`,
     )
     .orderBy(sql`random()`);
+  if (orgs.length === 0) return out;
   const t0 = Date.now();
   for (const [i, o] of orgs.entries()) {
     if (Date.now() - t0 >= (opts.budgetMs ?? AUDIT_CHECK_BUDGET_MS)) {
@@ -154,7 +155,31 @@ export async function runAuditChainChecks(
       console.error(`[audit] contrôle de la chaîne en échec pour ${o.id}`, e);
     }
   }
+  // Dernier passage de la nuit : la chaîne des lignes sans restaurant (administration, clients supprimés).
+  if (out.left === 0) out.platformOk = await checkPlatformChain(dbx);
   return out;
+}
+
+/**
+ * Chaîne « plateforme » (C12-008) : aucune société n'est à prévenir, une anomalie part donc dans le journal des erreurs du
+ * serveur (Sentry). Ne lève jamais ; null : contrôle impossible.
+ */
+async function checkPlatformChain(dbx: DB): Promise<boolean | null> {
+  try {
+    const bad = await dbx.transaction(async (tx) => {
+      await tx.execute(sql`SET LOCAL statement_timeout = '5min'`);
+      return tx.execute<{ chain_seq: string | null; reason: string }>(
+        sql`SELECT chain_seq, reason FROM altair_audit_verify('plateforme')`,
+      );
+    });
+    const b = bad.rows[0];
+    if (!b) return true;
+    console.error(`[audit] journal de la plateforme altéré : ${b.reason} (ligne n° ${b.chain_seq ?? "inconnue"})`);
+    return false;
+  } catch (e) {
+    console.error("[audit] contrôle du journal de la plateforme en échec", e);
+    return null;
+  }
 }
 
 /** Dernier contrôle de la nuit, pour l'écran du journal. */

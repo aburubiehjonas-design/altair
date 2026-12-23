@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { and, eq, sql } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { createSupplier } from "@/lib/services/purchasing/purchases";
@@ -40,7 +40,8 @@ describe("contrôle de la chaîne chaque nuit", () => {
     expect(none.checked).toBe(0);
     expect(none.left).toBeGreaterThanOrEqual(2);
     const next = await runAuditChainChecks(now, { hour: 3 });
-    expect(next).toMatchObject({ checked: none.left, left: 0 });
+    expect(none.platformOk).toBeNull();
+    expect(next).toMatchObject({ checked: none.left, left: 0, platformOk: true });
   });
 
   it("les lignes non chaînées se cherchent par leur index, sans relire tout le journal", async () => {
@@ -54,7 +55,12 @@ describe("contrôle de la chaîne chaque nuit", () => {
 
   it("chaîne intacte : une ligne par organisation, une seule fois par nuit, rien avant 3 h", async () => {
     const now = new Date("2026-12-16T02:30:00Z");
-    expect(await runAuditChainChecks(now, { hour: 2 })).toEqual({ checked: 0, broken: 0, left: 0 });
+    expect(await runAuditChainChecks(now, { hour: 2 })).toEqual({
+      checked: 0,
+      broken: 0,
+      left: 0,
+      platformOk: null,
+    });
     const r = await runAuditChainChecks(now, { hour: 3 });
     expect(r.broken).toBe(0);
     expect(r.checked).toBeGreaterThanOrEqual(2);
@@ -108,5 +114,22 @@ describe("contrôle de la chaîne chaque nuit", () => {
     });
     const r = await checkOneChain(B.ctx.organizationId, new Date("2026-12-18T02:00:00Z"));
     expect(r).toMatchObject({ ok: false, reason: "fin de la chaîne réécrite depuis le contrôle précédent" });
+  });
+
+  it("journal de la plateforme (lignes sans restaurant) contrôlé aussi : une ligne manquante est signalée (C12-008)", async () => {
+    const erreurs = vi.spyOn(console, "error").mockImplementation(() => {});
+    // Données fictives : on pose directement une ligne dont le numéro saute, comme si la précédente avait été effacée.
+    await db.transaction(async (tx) => {
+      await tx.execute(sql`SET LOCAL session_replication_role = replica`);
+      await tx.execute(sql`INSERT INTO audit_log (action, entity_type, chain_key, chain_seq, prev_hash, row_hash)
+        VALUES ('essai.fictif', 'essai', 'plateforme', 900000, 'x', 'y')`);
+    });
+    try {
+      const r = await runAuditChainChecks(new Date("2026-12-20T02:30:00Z"), { hour: 3 });
+      expect(r.platformOk).toBe(false);
+      expect(erreurs.mock.calls.flat().join(" ")).toContain("journal de la plateforme altéré");
+    } finally {
+      erreurs.mockRestore();
+    }
   });
 });

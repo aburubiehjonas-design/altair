@@ -1,4 +1,4 @@
--- Audit 360° du 23/12/2026, chantier 12 (v0.889) : envois de formulaire uniques sur toutes les copies du serveur (C12-001),
+-- Audit 360° du 23/12/2026, chantier 12 : envois de formulaire uniques sur toutes les copies du serveur (C12-001),
 -- contrôle de la nuit du journal sans relire tout le journal pour chaque société (C12-005), recherche par action (C12-006).
 -- Ajouts seulement : aucune donnée existante n'est modifiée.
 CREATE TABLE "envois_uniques" (

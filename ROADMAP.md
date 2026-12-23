@@ -1,5 +1,6 @@
 # Feuille de route
 
+**23/12/2026 (v0.910)** : base de données : envois jamais enregistrés deux fois, données de deux restaurants impossibles à mélanger, tâches de nuit prêtes pour 1 000 restaurants.
 **23/12/2026 (v0.887)** : Achats et Finance, tour 18 : prix unitaire sur une ligne dans la fiche commande (tablette), « Donnée manquante » serré sous un grand chiffre.
 **23/12/2026 (v0.884)** : Marketing, tour 10 : accessibilité (axe) des 59 pages Marketing, 3 défauts corrigés (graphique des notes au clavier, QR Fidélité).
 **23/12/2026 (v0.881)** : Achats et Finance, tour 17 : demandes d'avoir, compte de résultat et paramètres de masse salariale en cartes au téléphone (plus de colonne hors de l'écran).

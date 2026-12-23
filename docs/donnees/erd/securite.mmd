@@ -239,6 +239,7 @@ erDiagram
     boolean password_must_change
   }
   customers ||--o{ privacy_requests : "customer_id"
+  customers ||--o{ privacy_requests : "organization_id, customer_id"
   employees ||--o{ clock_pins : "employee_id"
   employees ||--o{ clock_pins : "organization_id, employee_id"
   employees ||--o{ privacy_requests : "employee_id"
@@ -246,7 +247,9 @@ erDiagram
   employees ||--o{ tablet_devices : "operator_employee_id"
   employees ||--o{ tablet_devices : "organization_id, operator_employee_id"
   establishments ||--o{ privacy_requests : "establishment_id"
+  establishments ||--o{ privacy_requests : "organization_id, establishment_id"
   establishments ||--o{ tablet_devices : "establishment_id"
+  establishments ||--o{ tablet_devices : "organization_id, establishment_id"
   known_devices ||--o{ sessions : "device_id"
   organizations ||--o{ account_invites : "organization_id"
   organizations ||--o{ audit_chain_checks : "organization_id"
