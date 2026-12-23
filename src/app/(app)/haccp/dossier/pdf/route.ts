@@ -10,6 +10,25 @@ import { publicOrigin } from "@/lib/http/public-origin";
 
 const isDate = (v: string | null): v is string =>
   !!v && /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(`${v}T00:00:00Z`));
+/**
+ * Tour 7 HACCP (v0.863) : un refus (dates inversées, plus d'un an, période trop chargée) ouvrait une page blanche avec une
+ * ligne de texte brut, sans retour possible. Depuis le formulaire (navigation), retour sur la page Dossier avec un code
+ * connu (jamais un texte libre dans l'adresse) et les dates saisies ; un appel direct garde le texte et son statut.
+ */
+export type DossierRefus = "etablissement" | "periode" | "longue" | "trop" | "introuvable";
+function refuse(req: Request, code: DossierRefus, text: string, status: number) {
+  const nav = req.headers.get("sec-fetch-mode") === "navigate" || (req.headers.get("accept") ?? "").includes("text/html");
+  if (nav) {
+    const sp = new URL(req.url).searchParams;
+    const back = new URLSearchParams({ refus: code });
+    for (const k of ["e", "from", "to"] as const) {
+      const v = sp.get(k);
+      if (v && /^[0-9a-zA-Z-]{1,36}$/.test(v)) back.set(k, v);
+    }
+    return new Response(null, { status: 303, headers: { Location: `/haccp/dossier?${back}`, "Cache-Control": "no-store" } });
+  }
+  return new Response(text, { status, headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" } });
+}
 const slug = (s: string) =>
   s
     .normalize("NFD")
@@ -28,15 +47,11 @@ export async function GET(req: Request) {
     from = sp.get("from"),
     to = sp.get("to");
   if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(e))
-    return new Response("Établissement invalide.", {
-      status: 400,
-      headers: { "Content-Type": "text/plain; charset=utf-8" },
-    });
-  if (!isDate(from) || !isDate(to))
-    return new Response("Période invalide.", { status: 400, headers: { "Content-Type": "text/plain; charset=utf-8" } });
+    return refuse(req, "etablissement", "Établissement invalide.", 400);
+  if (!isDate(from) || !isDate(to)) return refuse(req, "periode", "Période invalide.", 400);
   const period = { from, to };
   const err = dossierPeriodError(period);
-  if (err) return new Response(err, { status: 400, headers: { "Content-Type": "text/plain; charset=utf-8" } });
+  if (err) return refuse(req, err.startsWith("Période trop longue") ? "longue" : "periode", err, 400);
   try {
     const origin = publicOrigin(req.headers);
     const d = await sealedHaccpDossier(s.ctx, e, period, origin);
@@ -59,10 +74,7 @@ export async function GET(req: Request) {
   } catch (error) {
     // Refus métier (période trop chargée, établissement introuvable…) : le motif est transmis tel quel, il dit quoi faire.
     if (error instanceof HaccpError)
-      return new Response(error.message, {
-        status: 422,
-        headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" },
-      });
+      return refuse(req, error.code === "introuvable" ? "introuvable" : "trop", error.message, 422);
     if (error instanceof PermissionDeniedError)
       return new Response("Accès refusé", { status: 403, headers: { "Content-Type": "text/plain; charset=utf-8" } });
     throw error;
