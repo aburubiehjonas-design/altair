@@ -14,7 +14,10 @@ export async function LegalPage({ title, children }: { title: string; children: 
     <main className="mx-auto max-w-3xl px-4 py-10">
       <div className="mb-6 flex items-center gap-3">
         <AltairMark className="h-10 w-10" />
-        <Link href="/login" className="text-sm font-semibold tracking-[0.3em] text-fg inline-flex min-h-6 items-center pointer-coarse:min-h-11">
+        <Link
+          href="/login"
+          className="text-sm font-semibold tracking-[0.3em] text-fg inline-flex min-h-6 items-center pointer-coarse:min-h-11"
+        >
           ALTAIR
         </Link>
       </div>
