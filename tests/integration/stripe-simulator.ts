@@ -146,6 +146,9 @@ export class StripeSimulator {
   > = {};
   /** Types de paiement que ce compte Stripe n'a pas encore activés. */
   inactive: string[] = [];
+  /** Compte et adresses d'événements, tels que le fondateur les a réglés dans Stripe. */
+  account: Record<string, unknown> = {};
+  endpoints: { url: string; status: string; enabled_events: string[] }[] = [];
   /** Prochains débits refusés par la banque. */
   declined = false;
   /** Le prochain changement est bien fait par Stripe, mais sa réponse se perd. */
@@ -181,6 +184,8 @@ export class StripeSimulator {
     const [, root, id, verb] = path.split("/");
     if (method === "GET" && ["/prices", "/tax_rates", "/billing_portal/configurations"].includes(path))
       return ok({ data: [] });
+    if (path === "/account") return ok(this.account);
+    if (root === "webhook_endpoints") return ok({ data: this.endpoints });
     if (root === "coupons") return id ? missing() : ok({ id: form.get("id") });
     if (root === "prices") return ok({ id: `price_${form.get("lookup_key")}` });
     if (root === "tax_rates") return ok({ id: "txr_1" });

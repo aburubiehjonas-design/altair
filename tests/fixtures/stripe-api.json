@@ -1504,6 +1504,21 @@
    "params": {
     "expand[]": "string"
    }
+  },
+  "GET /account": {
+   "required": [],
+   "params": {
+    "expand[]": "string"
+   }
+  },
+  "GET /webhook_endpoints": {
+   "required": [],
+   "params": {
+    "ending_before": "string",
+    "expand[]": "string",
+    "limit": "integer",
+    "starting_after": "string"
+   }
   }
  }
 }

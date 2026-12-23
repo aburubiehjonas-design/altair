@@ -1,14 +1,16 @@
+import { Suspense } from "react";
 import { notFound } from "next/navigation";
 import { requirePage } from "@/lib/auth/session";
 import { isPlatformAdmin, listPlatformMailboxes, platformMailState } from "@/lib/services/platform/platform";
 import { getPlatformSettings } from "@/lib/services/platform/platform-settings";
-import { overall, systemChecks, type CheckStatus } from "@/lib/services/platform/supervision";
+import { overall, systemChecks, type Check, type CheckStatus } from "@/lib/services/platform/supervision";
 import { ActionForm } from "@/components/ui/action-form";
 import { Alert, Badge, Card, CardTitle, Label, Select } from "@/components/ui/primitives";
 import { LAUNCH_MONTHS, LAUNCH_PLACES, TRIAL_MONTHS, placesLeft } from "@/lib/billing/pricing";
 import { paymentReady } from "@/lib/billing/stripe-client";
 import { countRealAccounts } from "@/lib/services/billing/offer";
 import { membersWithoutOffer } from "@/lib/services/billing/billing-run";
+import { stripeReadiness } from "@/lib/services/billing/readiness";
 import { pluriel } from "@/lib/format/pluriel";
 import { openOfferAction, setPlatformMailAction, setSignupOpenAction } from "../actions";
 import { dateTimeFr as dateTime } from "../tabs";
@@ -37,6 +39,38 @@ const CHECK_LABEL: Record<CheckStatus, string> = {
   inconnu: "Non mesuré",
 };
 
+/** Contrôles du plus grave au plus simple (ordre d'origine gardé à gravité égale). */
+function CheckList({ checks }: { checks: readonly Check[] }) {
+  return (
+    <ul className="divide-y divide-border">
+      {[...checks]
+        .sort((x, y) => RANK[x.status] - RANK[y.status])
+        .map((c) => (
+          <li key={c.code} className="flex items-start gap-3 py-2.5 first:pt-0 last:pb-0">
+            <span className={`mt-1.5 h-2.5 w-2.5 shrink-0 rounded-full ${DOT[c.status]}`} aria-hidden />
+            <span className="min-w-0 flex-1">
+              <span className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+                <span className="text-sm font-medium text-fg">{c.label}</span>
+                <Badge tone={CHECK_TONE[c.status]}>{CHECK_LABEL[c.status]}</Badge>
+              </span>
+              <span className="block break-words text-xs text-muted">{c.detail}</span>
+            </span>
+          </li>
+        ))}
+    </ul>
+  );
+}
+
+/** Compte Stripe relu en direct : affiché à part, pour ne pas retarder la page si Stripe tarde. */
+async function StripeChecks({ adminUserId }: { adminUserId: string }) {
+  const checks = await stripeReadiness(adminUserId);
+  return checks.length ? (
+    <div className="mb-3" data-stripe-pret={overall(checks)}>
+      <CheckList checks={checks} />
+    </div>
+  ) : null;
+}
+
 /** Réglages du site : supervision, inscriptions, boîte d'envoi (administrateur ALTAIR seulement, relu en base). */
 export default async function PlatformSitePage() {
   const s = await requirePage();
@@ -61,23 +95,7 @@ export default async function PlatformSitePage() {
           >
             Santé du site
           </CardTitle>
-          <ul className="divide-y divide-border">
-            {/* À regarder d'abord : pannes, puis points à surveiller, puis le reste (ordre d'origine gardé). */}
-            {[...checks]
-              .sort((x, y) => RANK[x.status] - RANK[y.status])
-              .map((c) => (
-                <li key={c.code} className="flex items-start gap-3 py-2.5 first:pt-0 last:pb-0">
-                  <span className={`mt-1.5 h-2.5 w-2.5 shrink-0 rounded-full ${DOT[c.status]}`} aria-hidden />
-                  <span className="min-w-0 flex-1">
-                    <span className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
-                      <span className="text-sm font-medium text-fg">{c.label}</span>
-                      <Badge tone={CHECK_TONE[c.status]}>{CHECK_LABEL[c.status]}</Badge>
-                    </span>
-                    <span className="block text-xs text-muted">{c.detail}</span>
-                  </span>
-                </li>
-              ))}
-          </ul>
+          <CheckList checks={checks} />
         </Card>
         <div className="grid gap-6">
           <Card>
@@ -127,6 +145,9 @@ export default async function PlatformSitePage() {
                 ? "Paiement ouvert : un compte sans abonnement à la fin de sa période gratuite perd l'accès."
                 : "Paiement pas encore branché (clés Stripe absentes du serveur) : personne n'est coupé et aucun rappel ne part."}
             </p>
+            <Suspense fallback={<p className="mb-3 text-sm text-muted">Vérification du compte Stripe…</p>}>
+              <StripeChecks adminUserId={s.user.id} />
+            </Suspense>
             {waiting.length > 0 ? (
               <>
                 <p className="mb-3 text-sm">

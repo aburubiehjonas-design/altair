@@ -20,7 +20,7 @@ export const DOMAINES = {
   core: "assistance-guard double-geste audit audit-chain scope access auth notification-center mail file-downloads sync-journal search alerts alerts-common alerts-operations alerts-supply feedback edit-conflict",
   account:
     "account account-closure account-erasure accounts-setup ape-refresh company-autofill company-deletion connect establishment-comparison establishment-deletion establishment-groups export-archive-gate getting-started google-account login-devices members module-packs onboarding organization-export password-reset security-alerts session-organization setup setup-autofill setup-guide signup structure structure-deletion-rights tablets",
-  billing: "billing-admin billing-run einvoices offer stripe-objects subscription subscription-sync trials",
+  billing: "billing-admin billing-run einvoices offer readiness stripe-objects subscription subscription-sync trials",
   haccp:
     "allergen-matrix haccp haccp-access haccp-alerts haccp-archive haccp-completeness haccp-cooling haccp-corrective haccp-daily haccp-dossier haccp-group haccp-history haccp-import haccp-import-file haccp-inspector-share haccp-lot-search haccp-now haccp-period-summary haccp-opened haccp-personnel haccp-pms haccp-routines haccp-seal haccp-sensors haccp-starter haccp-thermometers haccp-trace haccp-visite-blanche haccp-weekly kitchen-labels lab-sampling pest-control photo-proof product-recalls reception-haccp staff-meals stock-expiry stock-expiry-auto",
   purchasing:

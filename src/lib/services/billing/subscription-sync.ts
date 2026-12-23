@@ -749,7 +749,7 @@ type StripeEvent = {
     };
   };
 };
-const INVOICE_EVENTS = [
+export const INVOICE_EVENTS = [
   "invoice.paid",
   "invoice.payment_failed",
   "invoice.payment_action_required",

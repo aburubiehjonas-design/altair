@@ -24,6 +24,7 @@ import {
   setFreeUntil,
   settleDisputes,
 } from "@/lib/services/billing/billing-admin";
+import { WEBHOOK_EVENTS, stripeReadiness } from "@/lib/services/billing/readiness";
 import { purgeOldTrials } from "@/lib/services/billing/trials";
 import { PACK_CODES, type PackCode } from "@/lib/modules/packs";
 import { setModulePacks } from "@/lib/services/account/module-packs";
@@ -821,6 +822,49 @@ describe("audit du 23/12 : repartir de zéro pour ne pas payer", () => {
     expect((await runBilling(stripe.clock(6))).failed).toBe(1);
     expect(await alert()).toContain("depuis deux jours");
     expect((await mails()).filter((m) => m.subject.includes("à vérifier : Brouillon"))).toHaveLength(2);
+  });
+});
+
+describe("prêt à encaisser ? contrôle du compte Stripe", () => {
+  const url = "https://altair.paris/api/stripe/webhook";
+  const read = async () =>
+    Object.fromEntries((await stripeReadiness(P.userId)).map((c) => [c.code.replace("stripe-", ""), c]));
+  const account = (name: string, sepa = "active") => ({
+    id: "acct_1",
+    charges_enabled: true,
+    payouts_enabled: true,
+    capabilities: { card_payments: "active", sepa_debit_payments: sepa },
+    settings: { dashboard: { display_name: name } },
+  });
+  beforeEach(() => vi.stubEnv("APP_URL", "https://altair.paris"));
+
+  it("tout est réglé : rien à signaler ; réservé au fondateur ; rien sans clés", async () => {
+    vi.stubEnv("STRIPE_SECRET_KEY", "sk_live_simule");
+    stripe.account = account("AJM SAS");
+    stripe.endpoints = [{ url, status: "enabled", enabled_events: [...WEBHOOK_EVENTS] }];
+    expect(Object.values(await read()).map((c) => c.status)).toEqual(Array(6).fill("ok"));
+    const other = await tenant("Curieux");
+    await expect(stripeReadiness(other.userId)).rejects.toThrow();
+    vi.stubEnv("STRIPE_SECRET_KEY", "");
+    expect(await stripeReadiness(P.userId)).toEqual([]);
+  });
+
+  it("compte d'une autre activité, prélèvement éteint, événement oublié : dit au fondateur", async () => {
+    // « Ajmal » contient AJM sans être AJM.
+    for (const name of ["Autre activité", "Ajmal"]) {
+      stripe.account = account(name, "pending");
+      expect((await read()).compte).toMatchObject({ status: "panne", detail: expect.stringContaining(name) });
+    }
+    stripe.endpoints = [{ url, status: "enabled", enabled_events: WEBHOOK_EVENTS.filter((e) => e !== "invoice.paid") }];
+    let r = await read();
+    expect(r.mode!.status).toBe("attention");
+    expect(r.sepa!.status).toBe("attention");
+    expect(r.evenements).toMatchObject({ status: "attention", detail: expect.stringContaining("invoice.paid") });
+    stripe.endpoints[0]!.status = "disabled";
+    stripe.down = "GET /account";
+    r = await read();
+    expect(r.evenements!.status).toBe("panne");
+    expect(r.compte!.status).toBe("inconnu");
   });
 });
 
