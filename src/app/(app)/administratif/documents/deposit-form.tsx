@@ -31,25 +31,16 @@ export function DepositForm({
   const [dates, setDates] = useState(EMPTY);
   const [over, setOver] = useState(false);
   const [found, setFound] = useState(false);
+  const [warn, setWarn] = useState<string | null>(null);
+  // Plusieurs fichiers choisis d'un coup : le premier est dans le champ, les suivants attendent ici.
+  const waiting = useRef<File[]>([]);
+  const [left, setLeft] = useState(0);
   const [reading, startReading] = useTransition();
-  const [s, action, pending] = useActionState(async (p: FormState, f: FormData) => {
-    const r = await sansCoupure(depositAction, { uneFois: true })(p, f);
-    if (r.status === "success") {
-      if (input.current) input.current.value = "";
-      setFile(null);
-      setPiece("");
-      setDates(EMPTY);
-    }
-    return r;
-  }, IDLE);
-  useEffect(() => {
-    if (s.status === "success" && s.message) showToast(s.message);
-  }, [s]);
-
   const chosen = pieces.find((p) => p.code === piece);
-  const pick = () =>
+  const pick = (first = true) =>
     startReading(async () => {
       const el = input.current;
+      setWarn(null);
       if (!el?.files?.[0]) return setFile(null);
       // Assez net pour lire un papier au format A4.
       await shrinkInputPhoto(el, { maxSide: 2200, quality: 0.82 });
@@ -58,12 +49,53 @@ export function DepositForm({
       const data = new FormData();
       data.set("file", f);
       // Trop lourd ou vide : pas de lecture, le message vient à l'enregistrement.
-      const g = formulaireRefuse(data) ? null : await readDocumentAction(data).catch(() => null);
+      const refused = formulaireRefuse(data);
+      const g = refused ? null : await readDocumentAction(data).catch(() => null);
+      setWarn(
+        refused ??
+          (!g?.duplicate
+            ? null
+            : "hidden" in g.duplicate
+              ? "Ce fichier est déjà dans ALTAIR, dans un document que votre accès ne montre pas."
+              : `Ce fichier est déjà dans ALTAIR : « ${g.duplicate.title} ». L'enregistrer en fera un second exemplaire.`),
+      );
       const known = g?.piece && pieces.some((p) => p.code === g.piece) ? g.piece : null;
-      if (known && !wanted) setPiece(known);
+      if (known && (!wanted || !first)) setPiece(known);
       setDates({ issuedOn: g?.issuedOn ?? "", expiresOn: g?.expiresOn ?? "" });
       setFound(!!(known || g?.issuedOn || g?.expiresOn));
     });
+  /** Met un seul fichier dans le champ (l'envoi en porte un à la fois) puis le lit. */
+  function put(f: File) {
+    if (!input.current) return;
+    const dt = new DataTransfer();
+    dt.items.add(f);
+    input.current.files = dt.files;
+    pick(false);
+  }
+  const choose = (files: FileList | null) => {
+    const [first, ...rest] = Array.from(files ?? []);
+    waiting.current = rest;
+    setLeft(rest.length);
+    if (first) put(first);
+    else pick();
+  };
+  const [s, action, pending] = useActionState(async (p: FormState, f: FormData) => {
+    const r = await sansCoupure(depositAction, { uneFois: true })(p, f);
+    if (r.status === "success") {
+      if (input.current) input.current.value = "";
+      setFile(null);
+      setPiece("");
+      setDates(EMPTY);
+      setWarn(null);
+      const next = waiting.current.shift();
+      setLeft(waiting.current.length);
+      if (next) put(next);
+    }
+    return r;
+  }, IDLE);
+  useEffect(() => {
+    if (s.status === "success" && s.message) showToast(s.message);
+  }, [s]);
 
   return (
     <form id="deposer" action={action} className="mb-5 scroll-mt-24" data-deposit>
@@ -81,12 +113,7 @@ export function DepositForm({
         onDrop={(e) => {
           e.preventDefault();
           setOver(false);
-          if (input.current && e.dataTransfer.files.length) {
-            const dt = new DataTransfer();
-            dt.items.add(e.dataTransfer.files[0]!);
-            input.current.files = dt.files;
-            pick();
-          }
+          if (e.dataTransfer.files.length) choose(e.dataTransfer.files);
         }}
       >
         <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-[var(--mod-administratif-soft)] text-[var(--mod-administratif)]">
@@ -94,12 +121,12 @@ export function DepositForm({
         </span>
         <span className="min-w-0 max-w-lg text-sm">
           <span className="block break-words font-semibold">
-            {file ?? (chosen ? `Déposer : ${chosen.label}` : "Glissez un PDF ou prenez une photo.")}
+            {file ?? (chosen ? `Déposer : ${chosen.label}` : "Glissez vos fichiers ou prenez une photo.")}
           </span>
           <span className="block text-muted">
             {file
               ? "Touchez pour choisir un autre fichier."
-              : "ALTAIR lit les PDF, propose le nom, la famille et l'échéance. Vous confirmez."}
+              : "ALTAIR lit les PDF et les photos, propose le document et ses dates. Vous confirmez."}
           </span>
         </span>
         <input
@@ -107,7 +134,8 @@ export function DepositForm({
           type="file"
           name="file"
           accept="application/pdf,image/jpeg,image/png,image/webp"
-          onChange={pick}
+          multiple
+          onChange={(e) => choose(e.target.files)}
           className="sr-only"
           aria-label="Fichier à déposer"
         />
@@ -121,7 +149,13 @@ export function DepositForm({
         <div className="mt-3 rounded-[var(--radius-card)] border border-border bg-surface p-4" data-deposit-confirm>
           <p className="mb-3 text-sm text-muted">
             {found ? "Proposé d'après le document : vérifiez avant d'enregistrer." : "Dites quel est ce document."}
+            {left > 0 && ` Encore ${left} fichier${left > 1 ? "s" : ""} après celui-ci.`}
           </p>
+          {warn && (
+            <div className="mb-3" role="status">
+              <Alert tone="warning" title={warn} />
+            </div>
+          )}
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             <div className="sm:col-span-2">
               <Label htmlFor="d-piece" required>
@@ -164,7 +198,7 @@ export function DepositForm({
             {piece === "autre" && (
               <div className="sm:col-span-2">
                 <Label htmlFor="d-title">Nom du document</Label>
-                <Input id="d-title" name="title" maxLength={160} placeholder="Contrat d'entretien, courrier…" />
+                <Input id="d-title" name="title" maxLength={120} placeholder="Contrat d'entretien, courrier…" />
               </div>
             )}
             {chosen?.has && (

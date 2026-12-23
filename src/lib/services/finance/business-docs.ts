@@ -22,9 +22,10 @@ import {
   isDocCategory,
   mustLogDownload,
   noticeState,
+  noticeToSignal,
   readableLevels,
 } from "@/lib/business-docs/rules";
-import { checklistSlot } from "@/lib/business-docs/checklist";
+import { SERIES_PREFIX, checklistSlot } from "@/lib/business-docs/checklist";
 import { safeZipName, type ZipEntry } from "@/lib/files/zip";
 import { csvTable } from "@/lib/web/csv";
 import { sniffMime } from "@/lib/services/team/employee-space";
@@ -469,16 +470,37 @@ export async function setDocumentArchived(ctx: AccessContext, id: string, archiv
   assertPermission(ctx, "documents.manage");
   const d = await load(ctx, id, dbx);
   if (!archived && d.replacedById) throw new DocError("Ce document a été remplacé par une version plus récente.");
-  await dbx
-    .update(schema.businessDocuments)
-    .set({ archivedAt: archived ? new Date() : null })
-    .where(eq(schema.businessDocuments.id, id));
-  await writeAudit(dbx, {
-    organizationId: ctx.organizationId,
-    userId: ctx.userId,
-    action: archived ? "document.archive" : "document.restore",
-    entityType: "document",
-    entityId: id,
+  const B = schema.businessDocuments;
+  await dbx.transaction(async (tx) => {
+    // Remise en place : si un autre document tient déjà la pièce, celui-ci revient à côté (une seule ligne par pièce en base).
+    let checklistCode = d.checklistCode;
+    if (!archived && checklistCode && !checklistCode.startsWith(SERIES_PREFIX)) {
+      const [taken] = await tx
+        .select({ id: B.id })
+        .from(B)
+        .where(
+          and(
+            eq(B.organizationId, ctx.organizationId),
+            eq(B.establishmentId, d.establishmentId),
+            eq(B.checklistCode, checklistCode),
+            isNull(B.archivedAt),
+            ne(B.id, id),
+          ),
+        );
+      if (taken) checklistCode = `${SERIES_PREFIX}${checklistCode}`;
+    }
+    await tx
+      .update(B)
+      .set({ archivedAt: archived ? new Date() : null, checklistCode })
+      .where(and(eq(B.id, id), eq(B.organizationId, ctx.organizationId)));
+    await writeAudit(tx, {
+      organizationId: ctx.organizationId,
+      userId: ctx.userId,
+      action: archived ? "document.archive" : "document.restore",
+      entityType: "document",
+      entityId: id,
+      establishmentId: d.establishmentId,
+    });
   });
 }
 
@@ -762,10 +784,6 @@ export async function dueDocuments(ctx: AccessContext, establishmentIds: string[
       (r) => r.due.state === "expired" || r.due.state === "soon" || noticeToSignal(r.notice.state, r.expiresOn, today),
     );
 }
-
-/** Préavis à signaler : proche, ou passé tant que l'échéance n'est pas atteinte (ou sans échéance). */
-export const noticeToSignal = (state: string, expiresOn: string | null, today: string) =>
-  state === "soon" || (state === "passed" && (!expiresOn || expiresOn >= today));
 
 /* ───────────── Export du coffre (ZIP) ───────────── */
 

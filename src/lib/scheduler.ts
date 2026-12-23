@@ -32,6 +32,7 @@ import { runRetention } from "@/lib/services/compliance/retention";
 import { sealLegacyEmployeeFiles, sealLegacySignaturePdfs } from "@/lib/services/team/file-encryption";
 import { purgeExpiredPunchProofs } from "@/lib/services/team/clock";
 import { runObjectiveSendings } from "@/lib/services/administratif/administratif-objectifs-envois";
+import { runDocumentReminders } from "@/lib/services/administratif/administratif-rappels";
 import { purgeOldQuizzes } from "@/lib/services/administratif/administratif-qcm";
 import { runPestReminders } from "@/lib/services/haccp/pest-control";
 import { runSignatureReminders } from "@/lib/services/team/signatures";
@@ -393,6 +394,14 @@ export function schedulerSteps(now: Date): SchedulerStep[] {
       run: async () => {
         const r = await runObjectiveSendings(todayParis(now), parisHHMM(now));
         if (r.sent || r.skipped) info(`objectif et analyses : ${r.sent} PDF en file, ${r.skipped} ignoré(s)`);
+      },
+    },
+    // Papiers à renouveler (v0.897) : échéances et préavis des documents, une fois par étape, entre 8 h et 20 h.
+    {
+      name: "papiers à renouveler",
+      run: async () => {
+        const r = await runDocumentReminders(now, { hour: parisHour(now) });
+        if (r.reminders) info(`papiers à renouveler : ${r.reminders} rappel(s), ${r.establishments} établissement(s)`);
       },
     },
     // Durées de conservation (v0.489) : préavis 30 jours, puis effacement ou anonymisation des données personnelles arrivées à échéance.
