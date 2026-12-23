@@ -20,9 +20,29 @@ export function InspectionShareView() {
   const token = useUrlToken();
   const [loaded, setInfo] = useState<ShareInfo | null | undefined>(undefined);
   const info = token === null ? null : loaded;
+  // Réseau coupé ou panne passagère devant le contrôleur : un bouton pour recommencer, jamais une attente sans fin.
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   useEffect(() => {
-    if (token) void shareInfoAction(token).then(setInfo);
-  }, [token]);
+    if (token) shareInfoAction(token).then(setInfo, () => setFailed(true));
+  }, [token, attempt]);
+
+  if (info === undefined && failed)
+    return (
+      <div role="alert" className="space-y-3 text-center" data-share-offline>
+        <p className="text-sm text-fg">Le dossier n&apos;a pas pu s&apos;ouvrir. Vérifiez la connexion.</p>
+        <button
+          type="button"
+          onClick={() => {
+            setFailed(false);
+            setAttempt((x) => x + 1);
+          }}
+          className="inline-flex h-11 items-center rounded-btn border border-border bg-surface px-5 text-sm font-semibold hover:border-accent"
+        >
+          Réessayer
+        </button>
+      </div>
+    );
 
   if (info === undefined)
     return (

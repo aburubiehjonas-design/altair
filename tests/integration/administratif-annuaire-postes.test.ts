@@ -213,6 +213,13 @@ describe("fiches de poste", () => {
     const [r] = await db.select().from(S).where(eq(S.jobSheetId, sheet));
     expect(r).toMatchObject({ kind: "fiche_poste", jobSheetVersion: 1, status: "en_attente", employeeId: serveuse });
     expect((await getJobSheet(A.ctx, sheet)).holders).toMatchObject([{ state: "a_signer" }]);
+    // Lien expiré sans réponse : la fiche redevient à envoyer, seule comme en groupe.
+    await db
+      .update(S)
+      .set({ expiresAt: new Date(Date.now() - 60_000) })
+      .where(eq(S.id, r!.id));
+    expect((await getJobSheet(A.ctx, sheet)).holders).toMatchObject([{ state: "a_envoyer" }]);
+    await db.update(S).set({ expiresAt: r!.expiresAt }).where(eq(S.id, r!.id));
     await expect(sendJobSheet(A.ctx, sheet, chef)).rejects.toThrow(/n'a pas ce poste/);
     await db.update(S).set({ status: "signe", signedAt: new Date() }).where(eq(S.id, r!.id));
     expect((await getJobSheet(A.ctx, sheet)).holders).toMatchObject([{ state: "signee", signedVersion: 1 }]);
