@@ -2,7 +2,8 @@
  * Planning (lot 4, étape 2) : shifts, repos et absences, duplication et publication de semaine, contrôles HCR, compteurs.
  * Lecture : team.view. Écriture : team.manage. Toute écriture est auditée et marque la semaine « modifiée depuis publication ».
  */
-import { type TypedUnits, typedNumber } from "@/lib/format/nombre-saisi";
+import { typedNumber } from "@/lib/format/nombre-saisi";
+import { heuresSaisies } from "@/lib/format/heures-saisies";
 import { pluriel } from "@/lib/format/pluriel";
 import type { ABSENCE_KIND_CODES } from "@/lib/db/value-lists";
 type AbsenceKindCode = (typeof ABSENCE_KIND_CODES)[number];
@@ -1585,13 +1586,21 @@ export async function validateDay(
   });
 }
 
-const typedInput = (label: string, units: TypedUnits) =>
+const moneyInput = (label: string) =>
   z
     .string()
     .optional()
     .nullable()
-    .transform((v) => (v ? typedNumber(v, units) : null))
+    .transform((v) => (v ? typedNumber(v) : null))
     .refine((v) => v === null || /^\d{1,9}(\.\d{1,2})?$/.test(v), `${label} invalide`);
+
+/** « 600 », « 580,5 » ou « 120h30 ». */
+const hoursInput = z
+  .string()
+  .optional()
+  .nullable()
+  .transform((v) => (v?.trim() ? heuresSaisies(v) : null))
+  .refine((v) => v === null || /^\d{1,5}(\.\d{1,2})?$/.test(v), "Heures prévues invalides (ex. 600 ou 580h30)");
 
 /** Budget de la semaine : chiffre d'affaires HT prévu et heures prévues. */
 export async function setWeekBudget(
@@ -1604,12 +1613,7 @@ export async function setWeekBudget(
   assertPermission(ctx, "team.manage");
   await requireEstablishment(ctx, establishmentId, dbx);
   const monday = mondayOf(isoDate.parse(anyDate));
-  const v = z
-    .object({
-      salesForecastHt: typedInput("Chiffre d'affaires prévu", "€"),
-      hoursBudget: typedInput("Heures prévues", "h"),
-    })
-    .parse(input);
+  const v = z.object({ salesForecastHt: moneyInput("Chiffre d'affaires prévu"), hoursBudget: hoursInput }).parse(input);
   await dbx.transaction(async (tx) => {
     await tx
       .insert(schema.planningWeeks)

@@ -1,5 +1,6 @@
 "use client";
 import { typedNumber } from "@/lib/format/nombre-saisi";
+import { heuresSaisies } from "@/lib/format/heures-saisies";
 import { useState } from "react";
 import { Input, Label, Select } from "@/components/ui/primitives";
 import { hourlyFromMonthly, monthlyFromHourly } from "@/lib/team/salary";
@@ -154,7 +155,7 @@ export function ContractFields({
     const next = { ...pay, [k]: v };
     // Taux ou salaire saisi avant la durée : 35 h par défaut (affiché et modifiable), pour que le calcul se fasse aussitôt.
     if (k !== "weeklyHours" && v.trim() && !next.weeklyHours.trim()) next.weeklyHours = "35";
-    const w = typedNumber(next.weeklyHours, "h");
+    const w = heuresSaisies(next.weeklyHours);
     if (k === "monthlyGross")
       next.hourlyRateGross = v.trim() ? fr(hourlyFromMonthly(raw(v), w)) || next.hourlyRateGross : "";
     else if (k === "hourlyRateGross")
@@ -343,7 +344,7 @@ export function ContractFields({
               type="button"
               onClick={() => onPay("weeklyHours", h)}
               data-hours={h}
-              className={`h-11 rounded-btn border px-4 text-sm font-semibold touch-manipulation ${typedNumber(pay.weeklyHours, "h") === h ? "border-accent bg-accent text-white" : "border-border bg-surface text-fg hover:bg-surface-2"}`}
+              className={`h-11 rounded-btn border px-4 text-sm font-semibold touch-manipulation ${heuresSaisies(pay.weeklyHours) === h ? "border-accent bg-accent text-white" : "border-border bg-surface text-fg hover:bg-surface-2"}`}
             >
               {h} h
             </button>
@@ -411,7 +412,7 @@ export function ContractFields({
         (kind === "cdd" || kind === "extra" || kind === "saisonnier") &&
         f("replacedPerson", "Personne remplacée (nom, poste)", {}, true)}
       {/* RH-003 : temps partiel, la répartition par jour est écrite dans le contrat (L3123-6). */}
-      {["cdi", "cdd", "saisonnier"].includes(kind) && Number(typedNumber(pay.weeklyHours, "h") || "35") < 35 && (
+      {["cdi", "cdd", "saisonnier"].includes(kind) && Number(heuresSaisies(pay.weeklyHours) || "35") < 35 && (
         <div className="sm:col-span-2">
           {f(
             "partTimeSchedule",
