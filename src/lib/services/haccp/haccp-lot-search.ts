@@ -8,7 +8,9 @@
  *   présomption à vérifier (affichée comme telle), jamais présenté comme certain.
  * Lecture seule ; droits HACCP (haccp.view) ; les données du stock affichées sont celles du lot (jamais de prix).
  */
-import { and, desc, eq, gte, ilike, inArray, isNull, lt, or, sql, type SQL } from "drizzle-orm";
+import { trouve } from "@/lib/format/sans-accent";
+import { and, desc, eq, gte, inArray, isNull, lt, or, sql, type SQL } from "drizzle-orm";
+import { contient } from "@/lib/db/contient";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { requireEstablishment } from "@/lib/services/core/scope";
@@ -71,7 +73,7 @@ export async function searchLot(
     return rows.slice(0, max);
   };
   const byLot = (col: typeof RL.lotNumber | typeof TL.lotNumber | typeof L.lotNumber) =>
-    sql`CASE WHEN ${ilike(col, like(q))} THEN 0 ELSE 1 END`;
+    sql`CASE WHEN ${contient(col, like(q))} THEN 0 ELSE 1 END`;
   const [receptions, labels, lots, direct] = await Promise.all([
     dbx
       .select({
@@ -91,7 +93,7 @@ export async function searchLot(
           eq(RC.organizationId, ctx.organizationId),
           inArray(RC.establishmentId, establishmentIds),
           isNull(RC.cancelledAt),
-          or(ilike(RL.lotNumber, like(q)), ilike(RL.label, like(q))),
+          or(contient(RL.lotNumber, like(q)), contient(RL.label, like(q))),
         ),
       )
       .orderBy(byLot(RL.lotNumber), desc(RC.receivedAt))
@@ -118,7 +120,7 @@ export async function searchLot(
           eq(TL.organizationId, ctx.organizationId),
           inArray(TL.establishmentId, establishmentIds),
           isNull(TL.cancelledAt),
-          or(ilike(TL.lotNumber, like(q)), ilike(TL.productLabel, like(q))),
+          or(contient(TL.lotNumber, like(q)), contient(TL.productLabel, like(q))),
         ),
       )
       .orderBy(byLot(TL.lotNumber), desc(TL.takenAt))
@@ -142,7 +144,7 @@ export async function searchLot(
         and(
           eq(L.organizationId, ctx.organizationId),
           inArray(L.establishmentId, establishmentIds),
-          or(ilike(L.lotNumber, like(q)), ilike(schema.purchaseItems.name, like(q))),
+          or(contient(L.lotNumber, like(q)), contient(schema.purchaseItems.name, like(q))),
         ),
       )
       .orderBy(byLot(L.lotNumber), desc(L.receivedOn))
@@ -156,7 +158,7 @@ export async function searchLot(
           eq(K.organizationId, ctx.organizationId),
           inArray(K.establishmentId, establishmentIds),
           isNull(K.cancelledAt),
-          or(ilike(K.lotNumber, like(q)), ilike(K.supplierLot, like(q))),
+          or(contient(K.lotNumber, like(q)), contient(K.supplierLot, like(q))),
         ),
       )
       .orderBy(desc(K.producedAt))
@@ -164,7 +166,7 @@ export async function searchLot(
   ]).then(([a, b, c, d]) => [cut(a), cut(b), cut(c), cut(d)] as const);
 
   // Lots trouvés par leur n° (pas par le nom) : chacun donne un produit, un site et une fenêtre de fabrication.
-  const hit = (v: string | null) => !!v && v.toLowerCase().includes(q.toLowerCase());
+  const hit = (v: string | null) => !!v && trouve(v, q);
   type Source = { establishmentId: string; product: string; production: string | null; at: Date; dlc: string | null };
   const found: Source[] = [
     ...receptions

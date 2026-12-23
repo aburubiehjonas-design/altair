@@ -7,6 +7,7 @@ import { canonicalNationality } from "@/lib/team/nationalities";
 import { legacyWorkPermitFields, workPermitsSchema } from "@/lib/team/work-permits";
 import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, lte, max, or, sql } from "drizzle-orm";
 import { z } from "zod";
+import { trouve } from "@/lib/format/sans-accent";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, canReadPayroll, hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import { encryptionAvailable, open, seal } from "@/lib/auth/secret-box";
@@ -1254,9 +1255,10 @@ export async function listEmployees(
       (r) =>
         (!f.kind || r.contract?.kind === f.kind) &&
         (!q ||
-          `${r.employee.firstName} ${r.employee.lastName} ${r.employee.birthName} ${r.employee.registryNumber}`
-            .toLowerCase()
-            .includes(q)),
+          trouve(
+            `${r.employee.firstName} ${r.employee.lastName} ${r.employee.birthName} ${r.employee.registryNumber}`,
+            q,
+          )),
     );
 }
 

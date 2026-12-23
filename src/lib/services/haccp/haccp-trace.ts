@@ -4,9 +4,10 @@
  * Exception encadrée en base : la fin d'un refroidissement ou d'une remise en température s'ajoute une seule fois.
  */
 import { parisDayBetween } from "@/lib/db/paris-day";
-import { and, asc, desc, eq, ilike, inArray, isNull, ne, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNull, ne, or, sql } from "drizzle-orm";
 import { makeThumbnail, thumbnailCache } from "@/lib/files/thumb";
 import { z } from "zod";
+import { contient } from "@/lib/db/contient";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { HaccpError } from "@/lib/haccp/errors";
@@ -307,11 +308,11 @@ export async function listTraces(
         parisDayBetween(t.takenAt, period.from, period.to),
         like
           ? or(
-              ilike(t.productLabel, like),
-              ilike(t.lotNumber, like),
-              ilike(t.brand, like),
-              ilike(t.supplierName, like),
-              ilike(t.productionName, like),
+              contient(t.productLabel, like),
+              contient(t.lotNumber, like),
+              contient(t.brand, like),
+              contient(t.supplierName, like),
+              contient(t.productionName, like),
             )
           : undefined,
       ),
