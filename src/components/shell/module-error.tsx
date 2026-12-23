@@ -115,7 +115,7 @@ export function ModuleError({
           Retour à {module}
         </Link>
         {/* Une tablette appairée n'ouvre pas la page des demandes : la référence suffit au responsable. */}
-        {!document.querySelector("[data-tablet]") && (
+        {(typeof document === "undefined" || !document.querySelector("[data-tablet]")) && (
           <Link href={reportHref(error.digest)} className={buttonClass("ghost")} data-report-error>
             Signaler ce problème
           </Link>
