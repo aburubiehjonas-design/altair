@@ -22,6 +22,7 @@
 import { D } from "@/lib/finance/decimal";
 import { addDays } from "./planning";
 import { addMonths } from "./development";
+import { paidLeaveThresholdMinutes } from "./payroll";
 
 export type LeaveUnit = "ouvrables" | "ouvres";
 export const LEAVE_UNITS: { code: LeaveUnit; label: string; hint: string }[] = [
@@ -296,6 +297,8 @@ export function computeCp(input: {
 export interface RcWeek {
   monday: string;
   workedMin: number;
+  /** Jours où des heures ont été faites : un congé posé en plus de 5 jours travaillés ne compte pas dans le seuil. */
+  workedDates?: readonly string[];
 }
 export interface RcWeekCredit {
   monday: string;
@@ -328,9 +331,11 @@ const contractWeekMin = (contracts: readonly LeaveContract[], day: string) => {
 export function overtimeRestMinutes(
   workedMin: number,
   contractWeekMinutes: number | null = null,
+  leaveMin = 0,
 ): { overtimeMin: number; creditMin: number } {
-  const w = Math.max(0, Math.round(workedMin));
-  const from = Math.max(35 * 60, contractWeekMinutes ?? 0);
+  // Congés payés de la semaine : comptés dans le seuil, jamais crédités eux-mêmes (C02-001).
+  const w = Math.max(0, Math.round(workedMin)) + leaveMin;
+  const from = Math.max(35 * 60, contractWeekMinutes ?? 0, leaveMin);
   const part = (lo: number, hi: number) => Math.max(0, Math.min(w, hi) - Math.max(lo, from));
   const ot10 = part(35 * 60, 39 * 60);
   const ot20 = part(39 * 60, 43 * 60);
@@ -356,7 +361,13 @@ export function computeRc(input: {
       const contractMin =
         contractWeekMin(input.contracts, addDays(w.monday, 6)) ?? contractWeekMin(input.contracts, w.monday);
       if (contractMin === null) continue;
-      const r = overtimeRestMinutes(w.workedMin, contractMin);
+      const sunday = addDays(w.monday, 6);
+      const leaveMin = paidLeaveThresholdMinutes(
+        contractMin,
+        input.absences.filter((a) => a.kind === "conge_paye" && a.date >= w.monday && a.date <= sunday),
+        w.workedDates ?? [],
+      );
+      const r = overtimeRestMinutes(w.workedMin, contractMin, leaveMin);
       if (r.creditMin > 0) {
         weeks.push({ monday: w.monday, workedMin: w.workedMin, ...r });
         acquired += r.creditMin;

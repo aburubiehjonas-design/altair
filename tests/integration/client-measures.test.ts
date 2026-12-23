@@ -83,5 +83,6 @@ describe("envoi, rapport et purge", () => {
     const t1 = new Date(t0.getTime() + 3_600_000);
     expect(await recordClientMeasures(one, { userAgent: null, ip: "198.51.100.202" }, t1)).toBe(1);
     resetClientMeasureLimits();
-  });
+    // Des centaines d'écritures à la suite : plus de 5 s sur une machine de CI chargée (23/12).
+  }, 30_000);
 });

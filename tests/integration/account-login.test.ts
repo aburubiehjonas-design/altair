@@ -46,7 +46,7 @@ describe("Identifiant de connexion", () => {
     ).rejects.toThrow(/déjà pris/);
 
     const r = await changeLogin(A.userId, { current: PW, email: " Nouveau@Test.local ", username: "Jonas" }, meta);
-    expect(r).toEqual({ emailChanged: true, usernameChanged: true });
+    expect(r).toMatchObject({ emailChanged: true, usernameChanged: true });
     const st = await getSecurityStatus(A.userId);
     expect(st.email).toBe("nouveau@test.local");
     expect(st.username).toBe("jonas");

@@ -9,6 +9,7 @@
  * puis la grille se met à jour sans remonter en haut de la page.
  */
 import { sansAccent, trouve } from "@/lib/format/sans-accent";
+import { HolidayHint, type LeaveRule } from "./holiday-hint";
 import { DialogKeyboard } from "@/components/ui/dialog-keyboard";
 import {
   createContext,
@@ -73,6 +74,7 @@ type Template = {
 type Person = { id: string; name: string; team: string };
 type Day = { date: string; label: string };
 type GridCtx = {
+  leaveRule: LeaveRule;
   establishmentId: string;
   canManage: boolean;
   templates: Template[];
@@ -103,6 +105,7 @@ export function PlanningGrid({
   canManage,
   templates,
   favoriteAbsences = [],
+  leaveRule = null,
   baseHref,
   employees,
   days,
@@ -115,6 +118,8 @@ export function PlanningGrid({
   templates: Template[];
   favoriteAbsences?: string[];
   baseHref: string;
+  /** Unité des congés et département : jours fériés compris dans un congé posé. */
+  leaveRule?: LeaveRule;
   employees: Person[];
   days: Day[];
   publishLabel: string | null;
@@ -146,6 +151,7 @@ export function PlanningGrid({
     canManage,
     templates,
     favoriteAbsences,
+    leaveRule,
     moreHref: (q) => `${baseHref}&${q}`,
     employees,
     days,
@@ -1279,6 +1285,7 @@ function NewAbsenceForm({ cell, onDone }: { cell: CellInfo; onDone: () => void }
             </select>
           </div>
         </div>
+        <HolidayHint kind={kind} part={part} from={cell.date} until={until} rule={g.leaveRule} />
         <div>
           <label htmlFor="na-note" className={lbl}>
             Notes
@@ -1990,7 +1997,7 @@ export function EstablishmentSelect({
       aria-label="Établissement"
       value={value}
       onChange={(e) => router.push(hrefFor[e.target.value]!)}
-      className="h-10 max-w-[220px] rounded-btn border border-border bg-surface px-2 text-meta font-medium text-fg focus:border-accent focus:outline-none"
+      className="h-10 max-w-[220px] min-w-0 max-sm:flex-1 rounded-btn border border-border bg-surface px-2 text-meta font-medium text-fg focus:border-accent focus:outline-none"
     >
       {options.map((o) => (
         <option key={o.id} value={o.id}>
@@ -2016,7 +2023,7 @@ export function MoreMenu({ children }: { children: ReactNode }) {
       <summary
         aria-label="Autres actions"
         title="Autres actions"
-        className="grid h-10 w-9 cursor-pointer list-none place-items-center rounded-btn border border-border bg-surface text-fg shadow-xs hover:bg-surface-2 [&::-webkit-details-marker]:hidden"
+        className="grid h-10 w-9 cursor-pointer list-none place-items-center justify-center rounded-btn border border-border bg-surface text-fg shadow-xs hover:bg-surface-2 [&::-webkit-details-marker]:hidden"
       >
         <span aria-hidden className="text-base leading-none">
           ⋯
@@ -2294,7 +2301,7 @@ export function UndoButtons() {
         title="Annuler le dernier changement (Ctrl+Z)"
         className={cls}
       >
-        <Undo2 aria-hidden className="h-4 w-4" /> Annuler
+        <Undo2 aria-hidden className="h-4 w-4" /> <span className="max-sm:sr-only">Annuler</span>
       </button>
       <button
         type="button"
@@ -2304,7 +2311,7 @@ export function UndoButtons() {
         title="Rétablir le changement annulé (Ctrl+Y)"
         className={cls}
       >
-        <Redo2 aria-hidden className="h-4 w-4" /> Rétablir
+        <Redo2 aria-hidden className="h-4 w-4" /> <span className="max-sm:sr-only">Rétablir</span>
       </button>
     </>
   );

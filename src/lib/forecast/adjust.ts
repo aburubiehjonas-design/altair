@@ -88,6 +88,7 @@ export interface AdjustedDayEstablishment {
   context: DayContext;
   sampleSize: number;
   closed: boolean;
+  closedByHabit: boolean;
   drivenByReservations: boolean;
   /** Coefficient appliqué (calendrier × événements), chaîne décimale ; "1.0000" = aucune correction. */
   factor: string;
@@ -157,6 +158,7 @@ export function adjustForecast(input: AdjustInput): AdjustedForecast {
           context: ctx,
           sampleSize: p.sampleSize,
           closed: p.closed,
+          closedByHabit: p.closedByHabit,
           drivenByReservations: false,
           factor: "1.0000",
           base: p.central,
@@ -242,6 +244,7 @@ export function adjustForecast(input: AdjustInput): AdjustedForecast {
         context: ctx,
         sampleSize: p.sampleSize,
         closed: false,
+        closedByHabit: false,
         drivenByReservations: driven,
         factor: factor.toDecimalPlaces(4, D.ROUND_HALF_UP).toFixed(4),
         base: p.central,

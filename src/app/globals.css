@@ -1,5 +1,22 @@
-@import "tailwindcss";
+@import "tailwindcss" source("..");
 @import "./teintes-anciennes.css";
+
+/*
+ * Couleurs de la palette Tailwind utilisées ici, en hexadécimal (v0.909) : sinon chacune est livrée deux fois, en clair puis
+ * en `lab()` (0,6 Ko de plus sur chaque écran). Une couleur ajoutée sans figurer ici marche quand même.
+ */
+@theme {
+  --color-red-500: #fb2c36; --color-red-600: #e40014; --color-orange-500: #fe6e00;
+  --color-orange-700: #c53c00; --color-amber-500: #f99c00; --color-amber-800: #953d00;
+  --color-yellow-500: #edb200; --color-green-700: #008138; --color-green-800: #016630;
+  --color-emerald-500: #00bb7f; --color-emerald-600: #009767; --color-emerald-700: #007956;
+  --color-emerald-800: #005f46; --color-sky-500: #00a5ef; --color-sky-600: #0084cc;
+  --color-sky-700: #0069a4; --color-sky-800: #005986; --color-violet-500: #8d54ff;
+  --color-violet-800: #5d0ec0; --color-pink-500: #f6339a; --color-rose-500: #ff2357;
+  --color-rose-800: #a30037; --color-slate-500: #62748e; --color-slate-700: #314158;
+  --color-gray-200: #e5e7eb; --color-gray-300: #d1d5dc; --color-gray-400: #99a1af;
+  --color-gray-600: #4a5565; --color-zinc-500: #71717b;
+}
 
 /*
  * ALTAIR Design System v4 — « Aigle tricolore » : ivoire, bleu marine et rouge du logo (DESIGN_SYSTEM.md).
@@ -540,37 +557,6 @@ a[data-hors-appli="texte"] { pointer-events: none; color: inherit; text-decorati
   .app-grid main td > a:not([class~=block], [class~=flex], [class~=inline-flex], [class~=grid], [class~=inline-grid], [class~=inline-block], [class~=contents], [class~=hidden], [class~=absolute]):not([data-dense] *) { padding-block: 15px; }
 }
 
-/* ── Planning : cartes de shift, poignées et bouton « + » des cases (audit performance PERF-12, v0.642) ──── */
-/* Une classe courte au lieu des mêmes longues listes répétées sur les ~200 shifts et ~160 cases d'une semaine
-   (page et données envoyées au navigateur). Couche « components » : un utilitaire posé à côté garde la priorité. */
-@layer components {
-  .pl-card { @apply block rounded-md border border-l-[3px] px-1.5 py-1 text-xs leading-tight; }
-  .pl-card-head { @apply flex items-center justify-between gap-1; }
-  .pl-card-name { @apply truncate font-semibold; }
-  .pl-card-time { display: block; }
-  .pl-cell { @apply border-l border-border/60 px-1; }
-  .pl-drag { cursor: grab; }
-  .pl-drag:active { cursor: grabbing; }
-  .pl-hover:hover { @apply ring-1 ring-accent/60; }
-  .pl-edge { @apply absolute inset-y-0 w-2 cursor-ew-resize touch-none opacity-0 transition-opacity hover:bg-fg/20; }
-  .pl-edge::after { content: ""; @apply absolute inset-y-1.5 w-0.5 rounded bg-fg/40; }
-  .pl-edge-s { @apply left-0 rounded-l-md; }
-  .pl-edge-s::after { @apply left-0.5; }
-  .pl-edge-e { @apply right-0 rounded-r-md; }
-  .pl-edge-e::after { @apply right-0.5; }
-  [data-shift-id]:hover > .pl-edge { opacity: 1; }
-  @media (pointer: coarse) { .pl-edge { opacity: 1; } }
-  .pl-add { @apply mt-auto self-start rounded px-1 text-muted opacity-0 transition-opacity hover:bg-surface-2 hover:text-fg; }
-  td:hover .pl-add, .pl-add:focus { opacity: 1; }
-  .pl-add::before {
-    content: "";
-    display: block;
-    @apply h-3.5 w-3.5;
-    background: currentColor;
-    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M5 12h14M12 5v14'/%3E%3C/svg%3E") center / contain no-repeat;
-  }
-}
-
 /* Fil d'Ariane masqué dès le rendu serveur sur une page qui figure dans ses propres sous-pages (PERF-19, v0.642). */
 main:has([data-subnav-here]) [data-breadcrumbs] { display: none; }
 /* Audit vitesse du 21/12 : au téléphone, « ‹ page parente » masqué dès le rendu serveur quand le choix de page la montre déjà. */
@@ -767,3 +753,77 @@ main:has([data-subnav-here]) [data-breadcrumbs] { display: none; }
     display: none;
   }
 }
+
+/*
+ * Tableau en cartes (composant PhoneTable) : posé par une requête de conteneur, donc selon la place réelle du tableau.
+ * `!important` : l'emporte sur les marges, largeurs minimales et alignements écrits sur chaque cellule.
+ */
+@utility table-cartes {
+  display: block !important;
+  min-width: 0 !important;
+  overflow: visible !important;
+  & > thead {
+    position: absolute !important;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  & > tbody,
+  & > tfoot {
+    display: block;
+  }
+  & > * > tr {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(max(7rem, 22%), 1fr));
+    gap: 0.375rem 1rem;
+    padding-block: 0.75rem;
+    border-bottom: 1px solid var(--border);
+  }
+  & > tbody:last-child > tr:last-child,
+  & > tfoot > tr:last-child {
+    border-bottom: 0;
+  }
+  & > :not(thead) > tr > * {
+    display: block !important;
+    min-width: 0 !important;
+    max-width: none !important;
+    width: auto !important;
+    padding: 0 !important;
+    border: 0 !important;
+    background: transparent !important;
+    text-align: left !important;
+    white-space: normal !important;
+    overflow-wrap: anywhere;
+  }
+  & > :not(thead) > tr > * a {
+    white-space: normal !important;
+  }
+  /* Pastilles et listes déroulantes longues : elles passent à la ligne ou se resserrent au lieu de sortir de la carte. */
+  & > :not(thead) > tr > * :is(span, select) {
+    max-width: 100%;
+    white-space: normal !important;
+  }
+  & > :not(thead) > tr > :first-child,
+  & > :not(thead) > tr > [colspan] {
+    grid-column: 1 / -1;
+  }
+  & > :not(thead) > tr > :first-child {
+    font-weight: 500;
+  }
+  & > :not(thead) > tr > :empty {
+    display: none !important;
+  }
+  & > :not(thead) > tr > [data-label]::before {
+    content: attr(data-label);
+    display: block;
+    font-size: 0.75rem;
+    line-height: 1rem;
+    font-weight: 400;
+    color: var(--text-muted);
+  }
+}
+
+/* Planning (audit 360°, C02-004) : la grille prend toute la largeur des grands écrans. */
+main:has([data-planning-toolbar]) { max-width: none; }

@@ -40,16 +40,14 @@ export default async function NotorieteAdsPage() {
 
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_380px]">
         <Card data-ads-budget>
-          <CardTitle
-            hint="Google peut dépenser jusqu'au double du budget certains jours, mais jamais plus de 30,4 fois le budget quotidien sur un mois."
-            action={
-              <Badge tone="neutral">
-                {CAMPAIGNS.length} campagnes · {groups} groupes · {keywords} mots-clés
-              </Badge>
-            }
-          >
+          <CardTitle hint="Google peut dépenser jusqu'au double du budget certains jours, mais jamais plus de 30,4 fois le budget quotidien sur un mois.">
             Choisir un budget et télécharger
           </CardTitle>
+          <p className="-mt-1 mb-3">
+            <Badge tone="neutral">
+              {CAMPAIGNS.length} campagnes · {groups} groupes · {keywords} mots-clés
+            </Badge>
+          </p>
           <ul className="grid gap-2 sm:grid-cols-2">
             {DAILY_BUDGETS_CENTS.map((b) => (
               <li key={b} className="flex items-center justify-between gap-3 rounded-lg border border-border p-3">

@@ -1,3 +1,4 @@
+import { PhoneTable } from "@/components/ui/phone-table";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
@@ -146,7 +147,7 @@ type Row = Awaited<ReturnType<typeof subscriptionsOverview>>["list"][number];
 function SubscriptionTable({ list, today, first = "Abonnement" }: { list: Row[]; today: string; first?: string }) {
   return (
     <Card className="min-w-0 overflow-x-auto p-0">
-      <table className={tableClass}>
+      <PhoneTable className={tableClass}>
         <thead>
           <tr>
             <th>{first}</th>
@@ -200,7 +201,7 @@ function SubscriptionTable({ list, today, first = "Abonnement" }: { list: Row[];
             </tr>
           ))}
         </tbody>
-      </table>
+      </PhoneTable>
     </Card>
   );
 }

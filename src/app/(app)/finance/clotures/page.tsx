@@ -1,3 +1,4 @@
+import { PhoneTable } from "@/components/ui/phone-table";
 import { pluriel } from "@/lib/format/pluriel";
 import type { Metadata } from "next";
 import { requirePage } from "@/lib/auth/session";
@@ -98,7 +99,7 @@ export default async function PeriodClosesPage({
                   </span>
                 </div>
                 <div className="overflow-x-auto">
-                  <table className={tableClass}>
+                  <PhoneTable className={tableClass}>
                     <thead>
                       <tr>
                         <th scope="col">Chiffre</th>
@@ -123,7 +124,7 @@ export default async function PeriodClosesPage({
                         </tr>
                       ))}
                     </tbody>
-                  </table>
+                  </PhoneTable>
                 </div>
                 {canEdit && (
                   <ActionForm
@@ -160,7 +161,7 @@ export default async function PeriodClosesPage({
           <p className="text-sm text-muted">Tous les mois terminés sont clôturés.</p>
         ) : (
           <div className="overflow-x-auto">
-            <table className={tableClass}>
+            <PhoneTable className={tableClass}>
               <thead>
                 <tr>
                   <th scope="col">Mois</th>
@@ -192,7 +193,7 @@ export default async function PeriodClosesPage({
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </PhoneTable>
           </div>
         )}
       </Card>

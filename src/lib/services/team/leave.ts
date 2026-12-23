@@ -26,6 +26,7 @@ import { writeAudit } from "@/lib/services/core/audit";
 import { dejaSaisi } from "@/lib/services/core/double-geste";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { myEmployee } from "@/lib/services/team/employee-space";
+import { departmentOf } from "@/lib/forecast/calendar";
 import { DomainError } from "@/lib/errors";
 import { isCalendarDay } from "@/lib/format/date-heure";
 
@@ -164,15 +165,18 @@ async function computeFor(
         ev = events.filter((e) => e.employeeId === p.id);
       for (let monday = rcFrom; monday <= today; monday = addDays(monday, 7)) {
         let worked = 0;
+        const workedDates: string[] = [];
         for (let i = 0; i < 7; i++) {
           const day = addDays(monday, i);
-          worked += dayMinutesAcross(
+          const minutes = dayMinutesAcross(
             mine.filter((s) => s.date === day),
             ev.filter((e) => e.day === day),
             { plannedFallback: "published", published: false },
           );
+          worked += minutes;
+          if (minutes > 0) workedDates.push(day);
         }
-        if (worked > 0) weeks.push({ monday, workedMin: worked });
+        if (worked > 0) weeks.push({ monday, workedMin: worked, workedDates });
       }
     }
     const current = !p.archivedAt && own.some((c) => c.startDate <= today && (!c.endDate || c.endDate >= today));
@@ -282,8 +286,28 @@ export async function myLeaveBalance(ctx: AccessContext, opts: { today?: string 
   assertPermission(ctx, "self.view");
   const me = await myEmployee(ctx, dbx);
   if (!me) return null;
-  const [row] = await computeFor(ctx, [me], opts.today ?? todayParis(), dbx);
-  return row ? { cp: row.cp, rc: row.rc, settings: row.settings, sickReturn: row.sickReturn } : null;
+  const [[row], [est]] = await Promise.all([
+    computeFor(ctx, [me], opts.today ?? todayParis(), dbx),
+    dbx
+      .select({ postalCode: schema.establishments.postalCode })
+      .from(schema.establishments)
+      .where(
+        and(
+          eq(schema.establishments.organizationId, ctx.organizationId),
+          eq(schema.establishments.id, me.establishmentId),
+        ),
+      ),
+  ]);
+  return row
+    ? {
+        cp: row.cp,
+        rc: row.rc,
+        settings: row.settings,
+        sickReturn: row.sickReturn,
+        // Fériés d'Alsace-Moselle, pour le décompte montré avant une demande de congés.
+        department: departmentOf(est?.postalCode ?? null),
+      }
+    : null;
 }
 
 /** Soldes de plusieurs salariés (ex. pour afficher le solde à côté des demandes d'absence). */
