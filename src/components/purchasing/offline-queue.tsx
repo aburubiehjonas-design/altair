@@ -163,8 +163,8 @@ export function OfflineNotice({
         data-offline-waiting
       >
         <CloudOff className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
-        Sans réseau : {what} gardé sur cet appareil, 1 en attente d&apos;envoi. Il partira tout seul au retour du réseau
-        (les photos ne sont pas gardées).
+        Sans réseau : {what} est sur cet appareil, en attente d&apos;envoi. Départ tout seul au retour du réseau (les
+        photos ne sont pas gardées).
       </p>
     );
   if (sent?.message)
