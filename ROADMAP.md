@@ -1,5 +1,6 @@
 # Feuille de route
 
+**23/12/2026 (v0.836)** : HACCP, la saisie reste à l'écran quand le réseau coupe pendant un envoi (toutes les pages HACCP).
 **23/12/2026 (v0.826)** : HACCP, une huile, une température produit ou un refroidissement non conforme ouvre une action corrective suivie et prévient les responsables (K-808).
 **23/12/2026 (v0.825)** : audits jamais faits, tours 1 à 3 : doubles clics, e-mails, PDF, exports, reprise après sinistre, effacement RGPD complet, plusieurs établissements, clavier (K-817, K-818).
 **23/12/2026 (v0.824)** : RH, tour 1 : pointeuse juste pour les services coupés, de nuit et en prêt ; motifs d'absence des collègues privés.
