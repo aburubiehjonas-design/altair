@@ -55,6 +55,8 @@ export async function GET(req: Request) {
     "Repos équivalent à créditer (heures majorées)",
     // v0.596 (RHP-01) : heures majorées prévues au contrat (39 h : 36e à 39e heure), déjà payées dans le salaire mensuel.
     "Heures majorées prévues au contrat (déjà dans le salaire mensuel)",
+    // Audit 360° (C02-001) : congés payés comptés dans le seuil des heures sup (Cass. soc. 10/09/2025, n° 23-14.455).
+    "Congés payés comptés dans le seuil des heures sup (heures, non travaillées)",
   ];
   const rows = p.rows.map((r) =>
     [
@@ -82,6 +84,7 @@ export async function GET(req: Request) {
       decimalHours(r.restMin),
       decimalHours(r.restCreditMin),
       decimalHours(r.contractOt.ot10 + r.contractOt.ot20 + r.contractOt.ot50),
+      decimalHours(r.leaveThresholdMin),
     ].join(";"),
   );
   const body = "﻿" + [head.join(";"), ...rows].join("\r\n");

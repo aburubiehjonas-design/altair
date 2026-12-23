@@ -94,6 +94,8 @@ beforeAll(async () => {
       catalogPriceHt: "19,00",
     })
   ).id;
+  // Prix de départ antérieurs aux mercuriales des tests.
+  await db.update(schema.purchaseItems).set({ catalogPriceDate: "2026-11-01" });
   // Groupe de la plateforme (A et B, deux comptes clients) avec son adresse de mercuriales.
   const [g] = await db.insert(schema.establishmentGroups).values({ name: "Groupe Mer" }).returning();
   await db.insert(schema.establishmentGroupEstablishments).values([
@@ -155,7 +157,7 @@ describe("Mercuriales reçues par e-mail", () => {
     await expect(applyPendingPriceLines({ ...A.ctx, role: "viewer" }, ra!.id, [bar.line])).rejects.toBeInstanceOf(
       PermissionDeniedError,
     );
-    expect(await applyPendingPriceLines(A.ctx, ra!.id, [bar.line])).toEqual({ applied: 1, left: 1 });
+    expect(await applyPendingPriceLines(A.ctx, ra!.id, [bar.line])).toEqual({ applied: 1, left: 1, outdated: 0 });
     expect(await offerPrice(A.org.id, barA)).toBe("45.000000");
     await dismissPendingPriceLines(A.ctx, ra!.id);
     const [after] = await receivedPriceLists(A.ctx);
@@ -178,6 +180,27 @@ describe("Mercuriales reçues par e-mail", () => {
     expect(last).toMatchObject({ status: "a_verifier", applied: 0 });
     expect(last!.pending.map((p) => p.reason)).toEqual(["non_verifie"]);
     await dismissPendingPriceLines(A.ctx, last!.id);
+  });
+
+  it("ligne vérifiée en retard : datée de sa réception, elle ne remplace pas un prix plus récent (C03-028)", async () => {
+    await processPriceListMail(
+      mail(`altair+m-${groupToken}@gmail.com`, {
+        date: new Date("2026-12-01T07:00:00Z"),
+        attachments: [csv("Désignation;Prix HT\nBar de ligne;80,00\n")],
+      }),
+      new Date("2026-12-01T08:00:00Z"),
+    );
+    const late = (await receivedPriceLists(A.ctx)).find((x) => x.pending.some((p) => p.rawPrice.includes("80")))!;
+    expect(await applyPendingPriceLines(A.ctx, late.id, [late.pending[0]!.line])).toMatchObject({ outdated: 1 });
+    expect(await offerPrice(A.org.id, barA)).toBe("45.000000"); // prix de la mercuriale du 21 décembre
+    const [it] = await db.select().from(schema.purchaseItems).where(eq(schema.purchaseItems.id, barA));
+    expect(it!.catalogPriceHt).toBe("45.000000");
+    const history = await db
+      .select({ p: schema.supplierOfferPrices.priceHt, d: schema.supplierOfferPrices.effectiveDate })
+      .from(schema.supplierOfferPrices)
+      .innerJoin(schema.supplierOffers, eq(schema.supplierOffers.id, schema.supplierOfferPrices.offerId))
+      .where(eq(schema.supplierOffers.itemId, barA));
+    expect(history).toContainEqual({ p: "80.000000", d: "2026-12-01" });
   });
 
   it("adresse d'un établissement : sans pièce jointe, illisible, fournisseur inconnu", async () => {

@@ -93,6 +93,7 @@ void main(){ vec3 q = rot*a; float k = 3.2/(3.2-q.z); vec2 px = at + q.xy*k*scal
   gl_Position = vec4(px/res*2.-1., 0., 1.); }`;
 const LINE_FS = `precision mediump float; varying float v; uniform float show; void main(){ gl_FragColor = vec4(vec3(.7,.84,1.)*v*show, 0.); }`;
 
+/** Compile et relie sans attendre : la carte graphique travaille pendant que la page répond (v0.907). */
 function build(gl: WebGLRenderingContext, vs: string, fs: string) {
   const p = gl.createProgram()!;
   for (const [type, src] of [
@@ -105,7 +106,6 @@ function build(gl: WebGLRenderingContext, vs: string, fs: string) {
     gl.attachShader(p, s);
   }
   gl.linkProgram(p);
-  if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error("ciel 3D : programme refusé par la carte graphique");
   const known = new Map<string, WebGLUniformLocation | null>();
   return {
     p,
@@ -115,6 +115,32 @@ function build(gl: WebGLRenderingContext, vs: string, fs: string) {
     },
   };
 }
+
+/** Dessin 3D fait par le processeur (aucune carte graphique utilisable) : chaque image bloquerait la page. */
+function sansCarte(gl: WebGLRenderingContext): boolean {
+  const info = gl.getExtension("WEBGL_debug_renderer_info");
+  const nom = info ? String(gl.getParameter(info.UNMASKED_RENDERER_WEBGL)) : "";
+  return /swiftshader|llvmpipe|software|basic render/i.test(nom);
+}
+
+const CLE_FIXE = "altair-ciel-fixe";
+const cielFixe = () => {
+  try {
+    return localStorage.getItem(CLE_FIXE) === "1";
+  } catch {
+    return false; // stockage refusé par le navigateur
+  }
+};
+const retenirFixe = () => {
+  try {
+    localStorage.setItem(CLE_FIXE, "1");
+  } catch {
+    // stockage refusé par le navigateur
+  }
+};
+
+/** Rend la main au navigateur : un toucher ou un défilement passe avant la suite du décor. */
+const souffle = () => new Promise<void>((r) => setTimeout(r));
 
 /** Suite pseudo-aléatoire fixe : le même ciel à chaque visite. */
 function seeded(seed: number) {
@@ -131,13 +157,57 @@ const node = (i: number): [number, number, number] => [
   EAGLE[i]![2] / 60,
 ];
 
-function start(canvas: HTMLCanvasElement, box: HTMLElement, grand: boolean, arrive: boolean): (() => void) | null {
-  const gl = canvas.getContext("webgl", { alpha: false, antialias: true, powerPreference: "low-power" });
-  if (!gl) return null;
-  const nebula = build(gl, QUAD_VS, NEBULA_FS),
-    show = build(gl, QUAD_VS, SHOW_FS),
-    points = build(gl, POINT_VS, POINT_FS),
-    lines = build(gl, LINE_VS, LINE_FS);
+/**
+ * Prépare le ciel par petits morceaux (v0.907). Avant, contexte, quatre programmes, 2 400 étoiles et première image
+ * partaient d'un seul bloc à l'ouverture : l'écran ne répondait plus pendant environ une seconde sur un téléphone lent.
+ * Rend `null` si l'appareil ne sait dessiner qu'avec son processeur : le dessin fixe de `sky.tsx` reste affiché.
+ */
+async function start(
+  canvas: HTMLCanvasElement,
+  box: HTMLElement,
+  grand: boolean,
+  arrive: boolean,
+  annule: () => boolean,
+  trop: () => void,
+): Promise<(() => void) | null> {
+  const gl = canvas.getContext("webgl", {
+    alpha: false,
+    antialias: true,
+    powerPreference: "low-power",
+    failIfMajorPerformanceCaveat: true,
+  });
+  if (!gl || sansCarte(gl)) return null;
+  const pret = gl.getExtension("KHR_parallel_shader_compile");
+  await souffle();
+  const programmes: ReturnType<typeof build>[] = [];
+  for (const [vs, fs] of [
+    [QUAD_VS, NEBULA_FS],
+    [QUAD_VS, SHOW_FS],
+    [POINT_VS, POINT_FS],
+    [LINE_VS, LINE_FS],
+  ] as const) {
+    if (annule() || gl.isContextLost()) return null;
+    programmes.push(build(gl, vs, fs));
+    await souffle();
+  }
+  // Lire le résultat trop tôt ferait attendre la page : on demande d'abord si c'est fini (5 secondes au plus).
+  for (let i = 0; pret && i < 100; i++) {
+    if (annule() || gl.isContextLost()) return null;
+    if (programmes.every((x) => gl.getProgramParameter(x.p, pret.COMPLETION_STATUS_KHR))) break;
+    await new Promise((r) => setTimeout(r, 50));
+  }
+  for (const x of programmes) {
+    if (annule() || gl.isContextLost()) return null;
+    if (!gl.getProgramParameter(x.p, gl.LINK_STATUS))
+      throw new Error("ciel 3D : programme refusé par la carte graphique");
+    await souffle();
+  }
+  const [nebula, show, points, lines] = programmes as [
+    ReturnType<typeof build>,
+    ReturnType<typeof build>,
+    ReturnType<typeof build>,
+    ReturnType<typeof build>,
+  ];
   const buffer = (data: Float32Array | null, size = 0) => {
     const b = gl.createBuffer()!;
     gl.bindBuffer(gl.ARRAY_BUFFER, b);
@@ -350,7 +420,8 @@ function start(canvas: HTMLCanvasElement, box: HTMLElement, grand: boolean, arri
     seen = true,
     clock = 0,
     last = 0,
-    slow = 0;
+    slow = 0,
+    fige = 0;
   const loop = (now: number) => {
     frame = requestAnimationFrame(loop);
     // Écran à 90 ou 120 images par seconde : une sur deux suffit, la batterie dure plus longtemps.
@@ -362,6 +433,13 @@ function start(canvas: HTMLCanvasElement, box: HTMLElement, grand: boolean, arri
     // Appareil lent : l'image est calculée moins finement plutôt que saccadée. Au-delà de 40 ms seulement : un iPhone en
     // économie d'énergie est bridé à 30 images par seconde (33 ms) sans être lent.
     slow = gap > 40 ? slow + 1 : Math.max(0, slow - 1);
+    // Plus de 55 ms par image, huit fois de suite : l'appareil n'y arrive pas. Le dessin fixe reprend la place, et il est
+    // montré d'emblée aux prochaines visites sur cet appareil.
+    fige = gap > 55 ? fige + 1 : 0;
+    if (fige >= 8) {
+      retenirFixe();
+      return trop();
+    }
     if (slow > 24 && detail > 0.5) {
       slow = 0;
       detail *= 0.75;
@@ -428,9 +506,12 @@ export function Sky3D({ grand = false, arrive = false }: { grand?: boolean; arri
   useEffect(() => {
     const canvas = ref.current,
       box = canvas?.closest<HTMLElement>("[data-sky]");
-    if (!canvas || !box) return;
-    let stop: (() => void) | null = null;
+    if (!canvas || !box || cielFixe()) return;
+    let stop: (() => void) | null = null,
+      parti = false,
+      essai = 0;
     const fallback = () => {
+      essai++;
       stop?.();
       stop = null;
       delete box.dataset.sky3d;
@@ -439,18 +520,27 @@ export function Sky3D({ grand = false, arrive = false }: { grand?: boolean; arri
       e.preventDefault();
       fallback();
     };
-    const run = () => {
+    const run = async () => {
+      const moi = ++essai;
+      const annule = () => parti || moi !== essai;
       try {
-        stop = start(canvas, box, grand, arriving.current);
+        const fin = await start(canvas, box, grand, arriving.current, annule, fallback);
+        if (annule()) return fin?.();
+        stop = fin;
         if (stop) box.dataset.sky3d = "";
       } catch {
-        fallback();
+        if (!annule()) fallback();
       }
     };
+    // Le décor attend que la page soit prête et que le navigateur n'ait plus rien d'urgent à faire.
+    const repos = "requestIdleCallback" in window;
+    const attente = repos ? requestIdleCallback(() => void run(), { timeout: 2000 }) : window.setTimeout(run, 300);
     canvas.addEventListener("webglcontextlost", lost);
     canvas.addEventListener("webglcontextrestored", run);
-    run();
     return () => {
+      parti = true;
+      if (repos) cancelIdleCallback(attente);
+      else clearTimeout(attente);
       canvas.removeEventListener("webglcontextlost", lost);
       canvas.removeEventListener("webglcontextrestored", run);
       fallback();

@@ -156,7 +156,8 @@ Le format `csv_altair_v2` est un format pivot ALTAIR (aucune hypothèse sur l'ex
 - Prix de vente HT = TTC ÷ (1 + TVA). Food cost = coût par portion ÷ prix HT × 100, arrondi à 0,1 ; alerte à partir de 32 %. Coefficient = prix HT ÷ coût par portion, arrondi à 0,01.
 
 ## 11. Stock en continu et pertes (FIN-STOCK-002, `src/lib/services/purchasing/products.ts`)
-- Stock d'un produit dans un établissement à une date = quantité du dernier inventaire validé à cette date (0 si le produit n'y a pas été compté) + quantités des factures − quantités des avoirs liés au produit, datées après l'inventaire, hors pièces annulées + quantités reçues par transfert − quantités envoyées par transfert (transferts non annulés, FIN-STOCK-008) − pertes non annulées datées après l'inventaire. Sans inventaire validé : « Donnée manquante » (un transfert reçu ne crée pas de stock connu).
+- Stock d'un produit dans un établissement à une date = quantité du dernier inventaire validé à cette date (inconnu si la case y est restée vide, voir ci-dessous) + quantités des factures − quantités des avoirs liés au produit, datées après l'inventaire, hors pièces annulées + quantités reçues par transfert − quantités envoyées par transfert (transferts non annulés, FIN-STOCK-008) − pertes non annulées datées après l'inventaire. Sans inventaire validé : « Donnée manquante » (un transfert reçu ne crée pas de stock connu).
+- Case laissée vide au dernier inventaire validé = non compté : stock inconnu (« Non compté »), sauf produit épuisé au comptage précédent sans entrée depuis, ou entré pour la première fois après l'inventaire (départ à 0) (C03-002, v0.920).
 - Prix retenu : dernière facture de l'établissement à la date ; à défaut, prix catalogue de la fiche produit (daté de sa saisie) ; sinon « Donnée manquante ». Ce prix sert aussi aux inventaires et aux fiches techniques.
 - Perte : quantité convertie dans l'unité de stock (4 décimales), valeur = quantité × prix retenu à la date de la perte, arrondie au centime. Une perte n'est pas une charge supplémentaire (l'achat est déjà compté) : c'est une information de gestion.
 - Quantité à commander = max(stock cible − stock, 0).
@@ -186,7 +187,7 @@ Le format `csv_altair_v2` est un format pivot ALTAIR (aucune hypothèse sur l'ex
 - FIFO : la quantité restante est valorisée aux entrées les plus récentes, puis au stock de départ, puis au dernier prix pour le surplus. Entrée sans prix : dernier prix.
 - Prix inconnu : « Donnée manquante » (jamais 0). Stock nul ou négatif : valeur 0. Inventaire validé : coût unitaire = valeur ÷ quantité (6 décimales), figé ; changer de méthode ne le modifie pas.
 - Estimation de gestion : la valeur comptable du stock reste celle de Pennylane.
-- Mercuriale : prix HT par unité de stock (ou prix du colis ÷ contenu du colis), 6 décimales. Variation = (nouveau − ancien) ÷ ancien × 100, arrondie à 0,1 ; ancien = dernier prix connu. Hausse signalée au-delà du seuil réglé (v0.85, FIN-PURCH-004 : défaut du cahier des charges 5 %, strictement supérieur ; l'ancien seuil fixe de +20 % est supprimé). L'application crée ou met à jour l'offre du fournisseur (FIN-PURCH-006). Le coût des fiches techniques et la détection des hausses retiennent un prix catalogue daté du jour du dernier achat ou plus récent ; la valorisation du stock reste aux prix payés.
+- Mercuriale : prix HT par unité de stock (ou prix du colis ÷ contenu du colis), 6 décimales. Variation = (nouveau − ancien) ÷ ancien × 100, arrondie à 0,1 ; ancien = dernier prix connu. Hausse signalée au-delà du seuil réglé (v0.85, FIN-PURCH-004 : défaut du cahier des charges 5 %, strictement supérieur ; l'ancien seuil fixe de +20 % est supprimé). L'application crée ou met à jour l'offre du fournisseur (FIN-PURCH-006). Le coût des fiches techniques et la détection des hausses retiennent un prix catalogue daté du jour du dernier achat ou plus récent ; la valorisation du stock reste aux prix payés. Prix catalogue du produit : seulement la mercuriale de son fournisseur habituel (ou du premier fournisseur connu) ; chez un autre fournisseur, seule son offre change et la variation se compare à son propre prix (C03-024). Mercuriale plus ancienne que le prix en cours : gardée dans l'historique, sans le remplacer. Mercuriale à venir : utilisée à partir de sa date, pour les fiches comme pour les commandes (C03-025).
 
 ## 16. Masse salariale chargée estimée (v0.82, `src/lib/finance/payroll-cost.ts`, `src/lib/team/day-hours.ts`, `src/lib/services/team/payroll-cost.ts`)
 Estimation de gestion : elle ne remplace ni les bulletins de paie (cabinet de paie ou expert-comptable) ni la comptabilité Pennylane. Statut toujours `estimated`.
@@ -291,7 +292,7 @@ Tout est calculé à la lecture (aucune valeur théorique stockée) : changer un
 ### FIN-STOCK-006 — écart théorique / réel entre deux inventaires, valorisé
 - Préconditions de la consommation réelle : deux inventaires validés du même établissement, A avant B ; fenêtre ]A ; B] (un comptage vaut fin de journée).
 - Par produit, en unité de stock : réel = stock A + entrées nettes ]A ; B] (factures hors commande − avoirs + réceptions, même requête que le stock en continu : `stockMovementsUnchecked`) − stock B ; pertes = pertes non annulées ]A ; B] ; théorique = FIN-STOCK-004 sur ]A ; B] ; **écart inexpliqué = réel − pertes − théorique** (positif = plus consommé qu'attendu : portions, gaspillage non déclaré, vol, ventes non importées).
-- Produit non compté dans A ou dans B : compté 0 (comme FIN-STOCK-002), avertissement « non compté le JJ/MM/AAAA, compté comme 0 », fiabilité de la ligne `low`.
+- Produit compté dans A mais laissé vide dans B : stock final inconnu, exclu des totaux et signalé. Absent de A : compté 0 au départ, avertissement sur la ligne, fiabilité `low` ; acheté mais compté dans aucun des deux, ou apparu dans B sans achat : signalé aussi sur les totaux avec le montant (C03-003, v0.920).
 - Valorisation : coût unitaire = `inventory_lines.unit_cost` de B (figé selon la méthode de l'organisation, FIN-STOCK-003) ; produit absent de B : `valueStock(méthode, |écart|, { stock de départ = ligne A, entrées ]A ; B], dernier prix à B }).unitCost`. Valeur = quantité × coût, arrondie au centime ; coût inconnu : « Donnée manquante ». Même règle pour le réel, le théorique et les pertes.
 - Totaux (Figures EUR `estimated`) : Σ des valeurs connues, nombre de lignes non valorisées en avertissement ; théorique et écart inexpliqué sur les seuls produits couverts. Fiabilité = la plus faible entre la couverture et les lignes.
 
@@ -406,6 +407,24 @@ Toute valeur de ce chapitre est une prévision de gestion : statut « Donnée pr
 - Fermeture exceptionnelle d'une journée entière (exceptions de réservation) : prévision 0 € pour l'établissement.
 - Plusieurs établissements : somme ; un établissement sans jour de référence rend le jour « Donnée manquante ». Total de la période = somme des jours, « Donnée manquante » si un jour manque (la somme des jours connus est montrée à part) ; fourchette totale = somme des bornes (prudent, les écarts ne se compensent pas). Horizon : 92 jours au plus.
 
+- Fermeture habituelle (v0.899) : aucun jour de référence n'a de vente alors que chacun a des ventes à ±3 jours, aucune vente ce jour de semaine dans les 60 jours précédant la période et aucun couvert réservé → 0 €, signalé « Fermé d'habitude ». Sinon « Donnée manquante ».
+
+### FIN-CASH-001 — Trésorerie prévue (v0.899)
+
+- Solde prévu = solde + factures à leur échéance + flux prévus + TVA estimée + encaissements de ventes estimés + sorties habituelles. Les deux derniers vont ensemble : sans encaissements estimés, aucune sortie habituelle n'est ajoutée.
+- Encaissements d'un jour = moyenne du même jour de semaine sur les 4 à 8 dernières semaines entières.
+- Sortie mensuelle = moyenne des deux derniers mois complets, au même jour ; mois en cours : le reste à payer, nul à partir de 80 % payés. Salaires payés du 1er au 7 : rattachés au mois précédent. Trimestrielle : deux paiements à trois mois d'écart.
+- Achats à venir = achats payés sur 8 semaines ÷ 8, au prorata de la période, moins les factures non échues déjà connues.
+- TVA d'une période à venir ou commencée depuis moins de 7 jours = TVA estimée de la période précédente ÷ ses jours × jours de la période.
+- Loyer jamais vu en banque ni dans les achats lus : loyer HT du dernier mois complet, au 1er du mois, avec le droit « finance.view ». Salaires : même secours, en fin de mois.
+- Statut « Donnée prévisionnelle », jamais un résultat comptable.
+
+### FIN-LOAN-001 — Emprunts (v0.899)
+
+- Source : balance Pennylane du premier jour de l'exercice à la fin de la période. Comptes d'emprunt = classe 16 hors 165, 169 et 1688.
+- Capital remboursé = débits ; reste à rembourser = crédits − débits ; intérêts = débits − crédits des comptes 661.
+- Sans solde créditeur au compte 10 (soldes d'ouverture non repris) ou avec un prêt débiteur : reste à rembourser « Donnée manquante », total compris.
+
 ### FIN-FORECAST-002 — seuil de rentabilité et point mort
 - Sur une période passée (un mois), depuis le résultat opérationnel estimé (§7) : charges variables = achats alimentaires + boissons + frais bancaires et commissions CB ; charges fixes = toutes les autres catégories, masse salariale comprise (hypothèse de classement à valider avec l'expert-comptable, K-166).
 - Taux de marge sur coûts variables = (CA HT − variables) ÷ CA HT ; seuil = fixes ÷ taux ; marge de sécurité = (CA HT − seuil) ÷ CA HT. Taux nul ou négatif : seuil inatteignable, « Donnée manquante » avec avertissement.
@@ -487,7 +506,8 @@ Estimations de gestion : hors charges financières et éléments exceptionnels, 
 - Phrases calculées sur les chiffres affichés, jamais sur une donnée absente. Causes d'écart : variation de chaque composante × son sens sur le bénéfice (CA +, charges −), deux plus fortes en valeur absolue. Repères usuels (matière 30 %, masse salariale 35 %, prime cost 65 % du CA HT) présentés comme repères, pas comme normes.
 
 ### FIN-PREBILAN-001 — pré-bilan (v0.142)
-- Exercice supposé civil ; année en cours arrêtée à aujourd'hui, comparée à la même période N−1 (29/02 → 28/02).
+- Exercice (v0.899) : mois de clôture de la société ; inconnu ou sociétés aux clôtures différentes : année civile, dit à l'écran. « Exercice 2026 » = exercice clos en 2026.
+- Exercice en cours arrêté à aujourd'hui, comparée à la même période N−1 (29/02 → 28/02).
 - Rubriques : 70 CA HT ; 60-603 achats consommés (méthode du coût des marchandises) ; 61-62 charges externes (loyer, énergie, assurances, télécoms et logiciels, entretien, honoraires, banque, marketing, autres) ; 63 impôts et taxes ; 64 personnel (masse salariale chargée estimée) ; dotations aux amortissements estimées (FIN-008) comprises dans les charges externes 61-62 (« Autres charges » du résultat estimé ; pas encore de rubrique 68 distincte, voir KNOWN_ISSUES) ; résultat d'exploitation = CA − ces rubriques ; 695 IS estimé (FIN-PROFIT-002) ; résultat net. Hors provisions, financier, exceptionnel.
 
 ## 22. Catégories Pennylane (v0.139, `src/lib/pennylane/categories.ts`, `src/lib/services/finance/pennylane-categories.ts`)
@@ -505,6 +525,10 @@ Estimations de gestion : hors charges financières et éléments exceptionnels, 
 - Catégories des transactions montrées (montant × poids) pour voir les entrées et sorties ; jamais ajoutées au résultat (les factures y sont déjà).
 
 ## 23. Objectifs depuis l'historique (v0.140, `src/lib/finance/budget-growth.ts`)
+
+### FIN-BUDGET-003 — objectif annuel (v0.899)
+- Objectif de l'année = somme des 12 objectifs mensuels de CA HT de tous les établissements choisis ; un seul mois sans objectif : « Donnée manquante ».
+- Objectif à ce jour = mois écoulés entiers + mois en cours × jours écoulés ÷ jours du mois. Atteint = réalisé estimé ÷ objectif à ce jour × 100.
 
 ### FIN-BUDGET-002 — base et évolution
 - Base : même mois de l'année précédente ou mois précédent, réalisé estimé d'ALTAIR (même moteur que le résultat). Facteur jours f = jours du mois visé ÷ jours de la base ; g = évolution choisie (−90 % à +500 %).

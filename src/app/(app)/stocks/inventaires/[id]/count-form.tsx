@@ -1,6 +1,6 @@
 "use client";
 import { trouve } from "@/lib/format/sans-accent";
-import { memo, useActionState, useCallback, useEffect, useMemo, useState } from "react";
+import { memo, useCallback, useEffect, useMemo, useState } from "react";
 import { useStored, writeStored } from "@/lib/react/use-stored";
 import { Search } from "lucide-react";
 import { saveCountsAction, type StockState } from "../../actions";
@@ -15,6 +15,7 @@ import { setZoneAction } from "../../actions";
 import { BarcodeScan } from "@/components/stock/barcode-scan";
 import { frNum, isNum, normNum, packTotal, splitPacks } from "@/lib/ui/quantity-input";
 import { useKeptSubmit } from "@/components/ui/kept-submit";
+import { useEnvoiGarde } from "@/lib/react/use-envoi-garde";
 
 export type CountRow = {
   itemId: string;
@@ -55,6 +56,9 @@ function writeBackup(id: string, v: Record<string, Entry> | null) {
   writeStored(storageKey(id), v ? JSON.stringify(v) : null);
 }
 
+/** « · » devant chaque information sauf la première (classe sur l'élément : une règle « span + span » ralentit toute l'appli). */
+const AFTER_DOT = "not-first:before:mx-1.5 not-first:before:content-['·']";
+
 /** Saisie du comptage pensée pour le téléphone : grands boutons − / +, colis + unités, filtres, progression. */
 export function CountForm({
   id,
@@ -77,7 +81,8 @@ export function CountForm({
         const f = new FormData();
         f.set("id", r.itemId);
         f.set("zone", here);
-        void setZoneAction(f);
+        // Rangement de confort : sans réseau, il se refera au prochain comptage.
+        void setZoneAction(f).catch(() => {});
       }
   };
   const offline = useOfflineQueue(`inventaire.${id}`, saveCountsAction);
@@ -88,7 +93,7 @@ export function CountForm({
   // AC-08 : un envoi qui échoue faute de réseau garde le comptage sur l'appareil, au lieu de la page d'erreur.
   const { guard } = offline;
   const guarded = useMemo(() => guard(saveCountsAction), [guard]);
-  const [s, a, p] = useActionState(guarded, idle);
+  const [s, a, p] = useEnvoiGarde(guarded, idle);
   const aSubmit = useKeptSubmit(s, a);
   const initial = useMemo(
     () =>
@@ -478,24 +483,29 @@ const CountLine = memo(function CountLine({
       <div className="min-w-0 flex-1">
         <p className="font-medium leading-snug">{r.name}</p>
         {/* Séparateur « · » seulement ENTRE deux informations (avant : « · aucun prix » quand rien ne précédait). */}
-        <p className="mt-0.5 text-xs text-muted [&>span+span]:before:mx-1.5 [&>span+span]:before:content-['·']">
+        <p className="mt-0.5 text-xs text-muted">
           {r.theoretical !== null && !new D(r.theoretical).isZero() && (
-            <span>
+            <span className={AFTER_DOT}>
               Théorique : {frNum(r.theoretical)} {r.unit}
             </span>
           )}
           {r.expected != null && (
-            <span title="Stock théorique moins la consommation des ventes de caisse d'après les fiches (estimation)">
+            <span
+              className={AFTER_DOT}
+              title="Stock théorique moins la consommation des ventes de caisse d'après les fiches (estimation)"
+            >
               attendu selon les ventes : {frNum(r.expected)} {r.unit}
             </span>
           )}
           {gap !== null && !gap.isZero() && (
-            <span className={cn("font-medium", gap.lt(0) ? "text-warning" : "text-info")}>
+            <span className={cn(AFTER_DOT, "font-medium", gap.lt(0) ? "text-warning" : "text-info")}>
               écart {gap.gt(0) ? "+" : "−"}
               {frNum(gap.abs())} {r.unit}
             </span>
           )}
-          <span data-count-price>{r.lastPrice ?? "aucun prix"}</span>
+          <span className={AFTER_DOT} data-count-price>
+            {r.lastPrice ?? "aucun prix"}
+          </span>
         </p>
       </div>
       <div className="flex flex-wrap items-end gap-3">

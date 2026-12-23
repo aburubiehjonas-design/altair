@@ -27,7 +27,9 @@ export async function transferMovementsUnchecked(
     lots = new Map<string, StockLot[]>();
   /** Dernier transfert reçu (toutes dates ≤ toIncl) : début d'un épisode de réapprovisionnement (automatisations, v0.88). */
   const lastIn = new Map<string, string>();
-  if (itemIds && !itemIds.length) return { transferIn, transferOut, last, lots, lastIn };
+  /** Dernier transfert reçu au plus tard à `sinceExcl`. */
+  const lastInBefore = new Map<string, string>();
+  if (itemIds && !itemIds.length) return { transferIn, transferOut, last, lots, lastIn, lastInBefore };
   const rows = await dbx
     .select({
       itemId: l.itemId,
@@ -53,7 +55,10 @@ export async function transferMovementsUnchecked(
     if (!last.has(r.itemId) || last.get(r.itemId)! < r.date) last.set(r.itemId, r.date);
     if (r.to === establishmentId && (!lastIn.has(r.itemId) || lastIn.get(r.itemId)! < r.date))
       lastIn.set(r.itemId, r.date);
-    if (r.date <= since) continue;
+    if (r.date <= since) {
+      if (r.to === establishmentId && (lastInBefore.get(r.itemId) ?? "") < r.date) lastInBefore.set(r.itemId, r.date);
+      continue;
+    }
     const m = r.to === establishmentId ? transferIn : transferOut;
     m.set(r.itemId, (m.get(r.itemId) ?? new D(0)).plus(r.quantity));
     if (r.to === establishmentId)
@@ -62,7 +67,7 @@ export async function transferMovementsUnchecked(
         { date: r.date, quantity: r.quantity, unitPrice: r.unitCost },
       ]);
   }
-  return { transferIn, transferOut, last, lots, lastIn };
+  return { transferIn, transferOut, last, lots, lastIn, lastInBefore };
 }
 
 /** Dernière entrée par transfert dans ces établissements, au plus tard à `asOf` : coût unitaire de transfert (dernier prix de l'établissement d'arrivée). */

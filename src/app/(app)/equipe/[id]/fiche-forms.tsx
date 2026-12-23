@@ -1,5 +1,6 @@
 "use client";
 /** Formulaires interactifs de la fiche salarié (v0.211) : disponibilités, mutuelle, document à générer. */
+import { MonthInput } from "@/components/ui/month-input";
 import { trouve } from "@/lib/format/sans-accent";
 import { openAppFile } from "@/components/shell/store-app-files";
 import { PenLine } from "lucide-react";
@@ -29,7 +30,7 @@ const DOC_KEYS = [
 ];
 
 const primary =
-  "inline-flex h-10 items-center justify-center rounded-full bg-accent px-5 text-sm font-semibold text-white shadow-accent hover:bg-accent-strong disabled:opacity-50";
+  "inline-flex h-10 pointer-coarse:h-12 items-center justify-center rounded-full bg-accent px-5 text-sm font-semibold text-white shadow-accent hover:bg-accent-strong disabled:opacity-50";
 const secondary =
   "inline-flex h-10 items-center justify-center rounded-full border border-border bg-surface px-5 text-sm font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2";
 
@@ -412,8 +413,7 @@ export function GenerateDocumentForm({
       {m?.kind === "releve_heures" && (
         <label className="block text-xs text-muted">
           Mois
-          <input
-            type="month"
+          <MonthInput
             name="month"
             max={today.slice(0, 7)}
             defaultValue={today.slice(0, 7)}
@@ -430,7 +430,7 @@ export function GenerateDocumentForm({
           </label>
           <label className="text-xs text-muted">
             Mois
-            <input type="month" name="month" className={small} />
+            <MonthInput name="month" className={small} />
           </label>
         </div>
       )}

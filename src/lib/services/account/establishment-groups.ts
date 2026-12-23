@@ -11,10 +11,11 @@
  *   modifiés et s'inscrit au journal de la plateforme et à celui de chaque client touché.
  */
 import { randomBytes } from "node:crypto";
-import { and, asc, eq, inArray, isNull, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, isNull, ne, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { userColumns } from "@/lib/db/user-columns";
+import { PURGED_SIGNUP_NAME } from "@/lib/platform/client-filters";
 import { withoutTenant } from "@/lib/db/tenant";
 import { groupAccessMail, memberInvitationMail } from "@/lib/mail/messages";
 import { ROLE_LABEL, type Role } from "@/lib/auth/permissions";
@@ -364,18 +365,21 @@ async function listGroupableUnscoped(adminUserId: string, dbx: DB = defaultDb): 
     })
     .from(schema.establishments)
     .innerJoin(schema.organizations, eq(schema.organizations.id, schema.establishments.organizationId))
-    .where(and(isNull(schema.organizations.deletedAt), eq(schema.organizations.isDemo, false)))
+    .where(
+      and(
+        isNull(schema.organizations.deletedAt),
+        eq(schema.organizations.isDemo, false),
+        ne(schema.organizations.name, PURGED_SIGNUP_NAME),
+      ),
+    )
     .orderBy(asc(schema.organizations.name), asc(schema.establishments.name));
-  const out: GroupableClient[] = [];
+  const byOrg = new Map<string, GroupableClient>();
   for (const r of rows) {
-    let c = out.find((x) => x.id === r.orgId);
-    if (!c) {
-      c = { id: r.orgId, name: r.orgName, establishments: [] };
-      out.push(c);
-    }
+    const c = byOrg.get(r.orgId) ?? { id: r.orgId, name: r.orgName, establishments: [] };
     c.establishments.push({ id: r.id, name: r.name });
+    byOrg.set(r.orgId, c);
   }
-  return out;
+  return [...byOrg.values()];
 }
 
 /** Noms des groupes dont une personne est gérante (sélecteur sous le logo). */

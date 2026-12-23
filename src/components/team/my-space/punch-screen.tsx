@@ -51,7 +51,7 @@ export async function PunchScreen({
                 {info.establishmentName} · {CLOCK_STATE_LABEL[info.state]}
                 {info.since ? ` depuis ${info.since.replace(":", " h ")}` : ""}
               </p>
-              <QrPunch establishmentId={est} token={token} next={info.next} />
+              <QrPunch userId={s.user.id} establishmentId={est} token={token} next={info.next} />
               <p className="mt-4 text-xs text-muted">
                 L&apos;heure enregistrée est celle du serveur ALTAIR, pas celle du téléphone.
               </p>

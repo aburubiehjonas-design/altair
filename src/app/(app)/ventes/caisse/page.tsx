@@ -1,3 +1,4 @@
+import { PhoneTable } from "@/components/ui/phone-table";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ChevronRight } from "lucide-react";
@@ -286,7 +287,7 @@ export default async function CashpadPage({
             Dernières clôtures lues
           </CardTitle>
           <div className="overflow-x-auto">
-            <table className={tableClass}>
+            <PhoneTable className={tableClass}>
               <thead>
                 <tr>
                   <th>Clôture</th>
@@ -314,7 +315,7 @@ export default async function CashpadPage({
                   );
                 })}
               </tbody>
-            </table>
+            </PhoneTable>
           </div>
         </Card>
       )}

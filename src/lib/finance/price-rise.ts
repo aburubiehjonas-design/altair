@@ -170,12 +170,23 @@ export function measureRise(input: {
   const insideRef = !input.reference && !!input.firstInWindow;
   const reference = input.reference ?? input.firstInWindow ?? null;
   const current = input.current;
-  const pct = reference && current ? priceChangePct(reference.price, current.price) : null;
+  // Deux prix différents du même jour et de sources différentes, sans rien avant (produit créé puis livré dans la journée) :
+  // l'ordre est inconnu, une livraison plus chère s'affichait comme une baisse (C03-037).
+  const sameDay =
+    insideRef &&
+    !!reference &&
+    !!current &&
+    reference.date === current.date &&
+    reference.source !== current.source &&
+    !toDecimal(reference.price).eq(toDecimal(current.price));
+  const pct = reference && current && !sameDay ? priceChangePct(reference.price, current.price) : null;
   const currentInWindow = !!current && current.date >= input.windowStart;
   const method =
     !reference || !current
       ? "Hausse : Donnée manquante (aucun prix de référence ou aucun prix courant)."
-      : `P0 = ${insideRef ? "premier prix connu dans la fenêtre" : `dernier prix connu au ${fr(input.windowStart)}`} (${fr(reference.date)}, ${reference.source}) ; P1 = dernier prix connu (${fr(current.date)}, ${current.source}) ; hausse = (P1 − P0) ÷ P0 × 100.`;
+      : sameDay
+        ? `Hausse : Donnée manquante (deux prix du même jour, ${fr(current.date)} : ${reference.source} et ${current.source}).`
+        : `P0 = ${insideRef ? "premier prix connu dans la fenêtre" : `dernier prix connu au ${fr(input.windowStart)}`} (${fr(reference.date)}, ${reference.source}) ; P1 = dernier prix connu (${fr(current.date)}, ${current.source}) ; hausse = (P1 − P0) ÷ P0 × 100.`;
   return { reference, current, pct, currentInWindow, referenceInsideWindow: insideRef, method };
 }
 

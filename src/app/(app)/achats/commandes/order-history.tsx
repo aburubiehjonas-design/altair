@@ -55,19 +55,19 @@ export function OrderHistory({ groups }: { groups: { day: string; label: string;
                 >
                   <SupplierAvatar id={r.supplierId} name={r.supplierName} logo={r.logo} />
                   <div className="min-w-0">
-                    <p className="truncate font-semibold">{r.supplierName}</p>
-                    <p className="truncate text-xs text-muted">
+                    <p className="line-clamp-2 break-words font-semibold">{r.supplierName}</p>
+                    <p className="line-clamp-2 text-xs text-muted">
                       {r.sub}
-                      {r.transmit && (
-                        <span className="font-semibold text-warning sm:hidden" data-order-transmit>
-                          {" "}
-                          · {r.transmit}
-                        </span>
-                      )}
                       {r.mailTo !== null && (
                         <Mail className="ml-1 inline h-3 w-3" aria-label={`envoyée par e-mail à ${r.mailTo}`} />
                       )}
                     </p>
+                    {/* Sur sa propre ligne : à la fin de la précédente, « À transmettre » était coupé sur tous les téléphones. */}
+                    {r.transmit && (
+                      <p className="text-xs font-semibold text-warning sm:hidden" data-order-transmit>
+                        {r.transmit}
+                      </p>
+                    )}
                   </div>
                   <div className="hidden sm:block">
                     {r.when.kind === "received" ? (

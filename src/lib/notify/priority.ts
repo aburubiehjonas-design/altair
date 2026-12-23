@@ -1,0 +1,114 @@
+import { createHash } from "node:crypto";
+
+/**
+ * Priorité d'une notification sur le téléphone (audit 360° du 23/12/2026, chantier 16). Module pur.
+ *
+ * - « urgent » : quelque chose se passe maintenant (chambre froide hors plage, panne, tentative d'accès au compte) : son,
+ *   priorité haute, traverse un mode Concentration sur iPhone ;
+ * - « normal » : son habituel ;
+ * - « discret » : résumés, rapports, avis : ni son ni écran allumé.
+ * Avant la v0.901, tout le sujet Hygiène était « urgent », y compris « thermomètre à vérifier » ou une relance d'écart.
+ */
+export type PushLevel = "urgent" | "normal" | "discret";
+
+const URGENT = new Set(["hygiene", "securite", "maintenance"]);
+const DISCRET = new Set([
+  "rapports",
+  "resume_groupe",
+  "resume_achats",
+  "resume_haccp",
+  "automatisations",
+  "avis",
+  "idees",
+  "entraide",
+  "courrier",
+  "challenges",
+  "systeme",
+]);
+/** Dans un sujet urgent, ce qui peut attendre quelques heures. */
+const NOT_URGENT = new Set([
+  "thermometre_a_verifier",
+  "releve_saisi_en_retard",
+  "ecart_ouvert",
+  "ecart_a_valider",
+  "ecart_en_retard",
+  "nuisibles_activite",
+  "devis_a_valider",
+  "devis_decide",
+  "facture_rattachee",
+  "panne_reparee",
+  "conservation_preavis",
+  "acces_conserve",
+  "journal_altere",
+]);
+
+export function pushLevel(category: string | undefined, kind?: string | null): PushLevel {
+  // L'essai doit sonner : « discret », il arrivait sans bruit et laissait croire que les notifications ne marchaient pas.
+  if (kind === "test") return "normal";
+  if (!category) return "normal";
+  if (URGENT.has(category)) return kind && NOT_URGENT.has(kind) ? "normal" : "urgent";
+  return DISCRET.has(category) ? "discret" : "normal";
+}
+
+/** Étiquette « Urgent » dans la liste : une vraie urgence du restaurant, pas chaque connexion depuis un nouvel appareil. */
+export const showsUrgent = (category: string, kind: string): boolean =>
+  category !== "securite" && pushLevel(category, kind) === "urgent";
+
+/** La nuit (heure de Paris) : le téléphone ne reçoit que ce qui ne peut pas attendre le matin. */
+export const NIGHT_FROM = 23;
+export const NIGHT_TO = 7;
+/** Réglage « La nuit, seulement les urgences » : rangé avec les préférences de la personne (canal push), activé par défaut. */
+export const NIGHT_PREF = "nuit";
+
+/** Notifications qui sonnent aussi la nuit : urgence réelle, sécurité du compte, ou heure choisie par la personne. */
+const NIGHT_OK = new Set([
+  "temperature_hors_plage",
+  "temperature_produit_non_conforme",
+  "refroidissement_non_conforme",
+  "panne_signalee",
+  "essais_mot_de_passe",
+  "connexion_nouvel_appareil",
+  "oubli_pointage",
+  "commande_a_valider",
+  "resume_groupe",
+  "xiaohongshu_publier",
+  "xiaohongshu_commentaires",
+  "test",
+]);
+
+const parisClock = new Intl.DateTimeFormat("en-GB", {
+  timeZone: "Europe/Paris",
+  hour: "2-digit",
+  minute: "2-digit",
+  hourCycle: "h23",
+});
+
+/** Jours que concerne une nuit en cours : horaires changés pour l'un d'eux, le salarié doit le savoir avant de dormir. */
+export function nightDays(now: Date): string[] {
+  const day = new Intl.DateTimeFormat("fr-CA", { timeZone: "Europe/Paris" });
+  return [...new Set([day.format(now), day.format(new Date(now.getTime() + NIGHT_TO * 3600_000))])];
+}
+
+/** Heure à laquelle envoyer le push s'il tombe la nuit et peut attendre ; null : tout de suite. */
+export function nightDeferral(kind: string, now: Date): Date | null {
+  if (NIGHT_OK.has(kind)) return null;
+  const [h = 0, m = 0] = parisClock.format(now).split(":").map(Number);
+  if (h >= NIGHT_TO && h < NIGHT_FROM) return null;
+  const minutes = ((NIGHT_TO + 24 - h) % 24) * 60 - m;
+  const at = new Date(now.getTime() + minutes * 60_000);
+  // Nuit du changement d'heure : une heure de plus ou de moins pour tomber sur 7 h.
+  const got = Number(parisClock.format(at).slice(0, 2));
+  return new Date(at.getTime() + (NIGHT_TO - got) * 3600_000);
+}
+
+/**
+ * Étiquette de remplacement sur le téléphone : la même alerte envoyée deux fois n'occupe qu'une place, deux alertes
+ * différentes restent affichées toutes les deux. Avant la v0.901, l'étiquette était le sujet : sur Android et dans les
+ * navigateurs, une deuxième chambre froide hors plage effaçait la première, sans sonner.
+ */
+export function pushTag(category: string, title: string, href: string | null): string {
+  return `${category}-${createHash("sha256")
+    .update(`${title}\u0000${href ?? ""}`)
+    .digest("hex")
+    .slice(0, 16)}`;
+}

@@ -1,0 +1,49 @@
+import { describe, expect, it } from "vitest";
+import { incidentDuration, mustAlert, planIncidents, safeTaskError, tasksCheck } from "@/lib/platform/incidents";
+
+// Audit 360° chantier 14 (C14-025).
+const c = (code: string, status: string, detail = "Détail fictif") => ({ code, label: code, status, detail });
+const o = (code: string, status: string, detail = "Détail fictif") => ({ id: `id-${code}`, code, status, detail });
+
+describe("incidents du site : relevé", () => {
+  it("un défaut ouvre, le retour à la normale ferme, une mesure impossible ne change rien", () => {
+    expect(planIncidents([c("disque", "attention")], []).start.map((x) => x.code)).toEqual(["disque"]);
+    expect(planIncidents([c("disque", "ok")], [o("disque", "attention")]).end).toEqual(["id-disque"]);
+    expect(planIncidents([c("disque", "inconnu"), c("memoire", "inconnu")], [o("disque", "attention")])).toEqual({
+      start: [],
+      update: [],
+      end: [],
+    });
+  });
+  it("garde le plus grave atteint et signale une aggravation une seule fois", () => {
+    const worse = planIncidents([c("disque", "panne")], [o("disque", "attention")]).update;
+    expect(worse).toMatchObject([{ status: "panne", escalated: true }]);
+    const better = planIncidents([c("disque", "attention", "86 %")], [o("disque", "panne")]).update;
+    expect(better).toMatchObject([{ status: "panne", detail: "86 %", escalated: false }]);
+    expect(planIncidents([c("disque", "panne")], [o("disque", "panne")]).update).toEqual([]);
+  });
+  it("ignore le réglage du signal extérieur", () => {
+    expect(planIncidents([c("exterieur", "attention")], []).start).toEqual([]);
+  });
+  it("alerte pour une panne, ou pour ce qui finit par arrêter le site", () => {
+    expect(mustAlert(c("emails", "panne"))).toBe(true);
+    expect(mustAlert(c("disque", "attention"))).toBe(true);
+    expect(mustAlert(c("emails", "attention"))).toBe(false);
+    expect(mustAlert(c("disque", "ok"))).toBe(false);
+  });
+  it("une tâche en échec ne laisse passer ni requête ni adresse", () => {
+    expect(tasksCheck([]).status).toBe("ok");
+    expect(tasksCheck([{ name: "rappels", error: "délai dépassé" }]).detail).toBe("En échec : rappels (délai dépassé)");
+    expect(safeTaskError('Failed query: select 1 params: "x"')).toBe("détail dans le journal du serveur");
+    expect(safeTaskError("refus de personne@exemple.test")).toBe("détail dans le journal du serveur");
+  });
+  it("durée lisible", () => {
+    const at = (min: number) => new Date(Date.UTC(2026, 11, 23) + min * 60_000);
+    expect([0, 45, 180, 2880].map((m) => incidentDuration(at(0), at(m)))).toEqual([
+      "moins de 15 min",
+      "45 min",
+      "3 h",
+      "2 jours",
+    ]);
+  });
+});

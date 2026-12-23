@@ -16,7 +16,8 @@ export function HaccpWhoBar({
   back: string;
 }) {
   if (!people.length) return null;
-  const chip = "inline-flex min-h-11 shrink-0 items-center rounded-full border px-4 text-sm font-semibold";
+  const chip =
+    "inline-flex min-h-11 shrink-0 items-center whitespace-nowrap rounded-full border px-4 text-sm font-semibold";
   return (
     <nav
       aria-label="Qui enregistre ?"

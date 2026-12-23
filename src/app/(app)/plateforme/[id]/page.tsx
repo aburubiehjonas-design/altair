@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { ArrowLeft, Ban, History, Mail, Network, Pencil, Phone, Trash2, X } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
 import { ROLE_LABEL, type Role } from "@/lib/auth/permissions";
-import { PACK_LABEL, isPackCode } from "@/lib/modules/packs";
+import { PACK_CODES, PACK_LABEL, normalizePacks } from "@/lib/modules/packs";
 import { PlatformActionError, isPlatformAdmin } from "@/lib/services/platform/platform";
 import { assistanceHistory, getPlatformClient } from "@/lib/services/platform/platform-admin";
 import { formatPhone } from "@/lib/contact";
@@ -20,11 +20,13 @@ import {
   cancelClientDeletionAction,
   reactivateOrganizationAction,
   renameClientAction,
+  setClientModulesAction,
   setEstablishmentStyleAction,
   suspendOrganizationAction,
 } from "../actions";
 import { dateFr, dateTimeFr, iconButton } from "../tabs";
 import { AdminCodeField } from "../admin-code-field";
+import { clientUsage } from "@/lib/services/platform/platform-accounts";
 import { AdminDialog } from "../admin-dialog";
 import { AssistButton } from "../assist-button";
 import { GroupRequestField } from "../groupes/group-request-field";
@@ -52,7 +54,8 @@ export default async function PlatformClientPage({ params }: { params: Promise<{
   const refs = BASE_ACHATS_ACTIVE && c.modulePacks.includes("achats") ? await listCustomerRefs(s.user.id, id) : null;
   const protectedOrg = c.isTest || c.members.some((m) => m.platformAdmin);
   // Historique des assistances (AD-12) : relu dans le journal du client.
-  const visits = await assistanceHistory(s.user.id, id);
+  const [visits, usage] = await Promise.all([assistanceHistory(s.user.id, id), clientUsage(s.user.id, id)]);
+  const packs = normalizePacks(c.modulePacks);
   // Qui appeler (AD-11) : le propriétaire (premier inscrit) et les coordonnées de chaque établissement.
   const owner = c.members.find((m) => m.role === "owner" && !m.platformAdmin) ?? null;
   const groups = [...new Map(c.establishments.flatMap((e) => e.groups).map((g) => [g.id, g])).values()];
@@ -148,7 +151,7 @@ export default async function PlatformClientPage({ params }: { params: Promise<{
               </Badge>
             )}
             {c.isTest && <Badge tone="info">Compte ALTAIR</Badge>}
-            {c.modulePacks.filter(isPackCode).map((p) => (
+            {packs.map((p) => (
               <Badge key={p} tone="accent">
                 {PACK_LABEL[p]}
               </Badge>
@@ -281,7 +284,7 @@ export default async function PlatformClientPage({ params }: { params: Promise<{
                           submit="OK"
                           pending="…"
                           buttonClass={iconButton}
-                          className="flex items-center gap-1.5 space-y-0"
+                          className="flex max-w-full items-center gap-1.5 space-y-0"
                         >
                           <label htmlFor={`style-${e.id}`} className="sr-only">
                             Type de restaurant de {e.name}
@@ -290,7 +293,7 @@ export default async function PlatformClientPage({ params }: { params: Promise<{
                             id={`style-${e.id}`}
                             name="style"
                             defaultValue={e.restaurantStyle ?? ""}
-                            className="h-8 w-64 text-xs"
+                            className="h-8 w-full min-w-0 text-xs sm:w-64 pointer-coarse:h-11"
                             data-restaurant-style
                           >
                             <option value="">Type de restaurant : non précisé</option>
@@ -306,6 +309,76 @@ export default async function PlatformClientPage({ params }: { params: Promise<{
                   );
                 })}
               </ul>
+            )}
+          </Card>
+          <Card data-modules-client>
+            <CardTitle
+              hint="Ce que le restaurant voit dans ALTAIR"
+              action={
+                <AdminDialog
+                  id="modules"
+                  title={`Modules de « ${c.name} »`}
+                  triggerClass={`${iconButton} shrink-0 pointer-coarse:h-11`}
+                  trigger={
+                    <>
+                      <Pencil className="h-3.5 w-3.5" aria-hidden />
+                      Changer
+                    </>
+                  }
+                >
+                  <ActionForm
+                    action={setClientModulesAction}
+                    hidden={{ organizationId: c.id }}
+                    submit="Enregistrer les modules"
+                    pending="…"
+                  >
+                    <p className="text-muted">
+                      À faire à la demande du restaurant. Un module retiré est masqué, ses données restent et reviennent
+                      si vous le remettez. Le changement est écrit à son journal.
+                    </p>
+                    {PACK_CODES.map((p) => (
+                      <label key={p} className="flex min-h-9 items-center gap-2 pointer-coarse:min-h-11">
+                        <input
+                          type="checkbox"
+                          name="packs"
+                          value={p}
+                          defaultChecked={packs.includes(p)}
+                          className="h-4 w-4 accent-[var(--color-accent)]"
+                        />
+                        {PACK_LABEL[p]}
+                      </label>
+                    ))}
+                  </ActionForm>
+                </AdminDialog>
+              }
+            >
+              Modules et usage
+            </CardTitle>
+            <ul className="divide-y divide-border text-sm">
+              {packs.map((p) => {
+                const n = usage.modules.find((m) => m.module === PACK_LABEL[p])?.actions ?? 0;
+                return (
+                  <li key={p} className="flex items-center justify-between gap-3 py-2 first:pt-0">
+                    <span className="font-medium">{PACK_LABEL[p]}</span>
+                    <span className="num text-xs text-muted">
+                      {n ? `${pluriel(n, "action")} en 30 jours` : "Pas utilisé ces 30 jours"}
+                    </span>
+                  </li>
+                );
+              })}
+            </ul>
+            <p className="mt-2 text-xs text-muted">
+              {pluriel(usage.people30, "personne active", "personnes actives")} en 30 jours · dernière action :{" "}
+              {usage.lastActionAt ? dateTimeFr(usage.lastActionAt) : "aucune"}
+            </p>
+            {usage.requests.total > 0 && (
+              <Link
+                href={`/plateforme/demandes?filtre=toutes&client=${c.id}`}
+                className="mt-1 inline-flex min-h-6 items-center text-sm font-medium text-accent hover:underline pointer-coarse:min-h-11"
+              >
+                {pluriel(usage.requests.total, "demande envoyée", "demandes envoyées")}
+                {usage.requests.waiting ? `, ${usage.requests.waiting} à traiter` : ""}
+              </Link>
             )}
           </Card>
           <Card>

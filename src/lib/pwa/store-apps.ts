@@ -87,6 +87,12 @@ export function storeAppAllows(app: StoreAppDef, path: string): boolean {
   return app.paths.some((x) => under(p, x)) || STORE_COMMON_PATHS.some((x) => under(p, x));
 }
 
+/** La page fait-elle partie du module de l'application (hors pages communes à toutes et pages réservées à l'ordinateur) ? */
+export function storeAppOwns(app: StoreAppDef, path: string): boolean {
+  const p = path.split(/[?#]/)[0] || "/";
+  return !storeAppDesktopOnly(app, p) && app.paths.some((x) => under(p, x));
+}
+
 /** Page du module à faire sur ordinateur (liste `desktop`) : l'application montre son adresse au lieu de l'ouvrir. */
 export function storeAppDesktopOnly(app: Pick<StoreAppDef, "desktop">, path: string): boolean {
   const p = path.split(/[?#]/)[0] || "/";

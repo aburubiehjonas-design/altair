@@ -49,11 +49,11 @@ const FAMILY = ["Célibataire", "Marié(e)", "Pacsé(e)", "Concubinage", "Divorc
 function Section({ title, children, hint }: { title: string; children: ReactNode; hint?: string }) {
   return (
     <fieldset className="space-y-3 border-0 p-0">
-      <legend className="float-left mb-4 w-full border-b border-border px-0 pb-2.5 text-body font-semibold text-fg [&+*]:clear-both">
+      <legend className="float-left mb-4 w-full border-b border-border px-0 pb-2.5 text-body font-semibold text-fg">
         {title}
       </legend>
-      {hint && <p className="text-xs text-muted">{hint}</p>}
-      <div className="grid gap-4 sm:grid-cols-2">{children}</div>
+      {hint && <p className="clear-both text-xs text-muted">{hint}</p>}
+      <div className="clear-both grid gap-4 sm:grid-cols-2">{children}</div>
     </fieldset>
   );
 }
@@ -318,10 +318,10 @@ export function EmployeeForm({
       </Section>
       {!employee && (
         <fieldset className="space-y-3 border-0 p-0">
-          <legend className="float-left mb-4 w-full border-b border-border px-0 pb-2.5 text-body font-semibold text-fg [&+*]:clear-both">
+          <legend className="float-left mb-4 w-full border-b border-border px-0 pb-2.5 text-body font-semibold text-fg">
             Contrat de travail
           </legend>
-          <label className="flex items-center gap-2 text-sm">
+          <label className="clear-both flex items-center gap-2 text-sm">
             <input
               type="checkbox"
               name="withContract"

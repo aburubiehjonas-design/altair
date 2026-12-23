@@ -11,23 +11,30 @@ import { useState } from "react";
 export function PhoneMore({
   count,
   step = PHONE_MORE_STEP,
+  tablet = false,
   children,
 }: {
   count: number;
   /** 20 par défaut ; 10 pour des lignes hautes (journal d'activité) ; 5 pour des cartes (affiches). Doit exister dans globals.css. */
   step?: 5 | 10 | 20;
+  /** Replie aussi la liste sur tablette, jusqu'à 1200 px (registres HACCP de plusieurs centaines de lignes). */
+  tablet?: boolean;
   children: React.ReactNode;
 }) {
   const [open, setOpen] = useState(false);
   const rest = count - step;
   return (
-    <div data-phone-more={open || rest <= 0 ? "open" : "closed"} data-step={step}>
+    <div
+      data-phone-more={open || rest <= 0 ? "open" : "closed"}
+      data-step={step}
+      data-more-tablet={tablet ? "" : undefined}
+    >
       {children}
       {rest > 0 && !open && (
         <button
           type="button"
           onClick={() => setOpen(true)}
-          className="flex min-h-12 w-full items-center justify-center border-t border-border px-4 text-sm font-semibold text-accent touch-manipulation sm:hidden"
+          className={`flex min-h-12 w-full items-center justify-center border-t border-border px-4 text-sm font-semibold text-accent touch-manipulation ${tablet ? "min-[1200px]:hidden" : "sm:hidden"}`}
         >
           Afficher {rest > 1 ? `les ${rest} suivantes` : "la suivante"}
         </button>

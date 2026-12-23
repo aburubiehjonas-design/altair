@@ -1,3 +1,4 @@
+import { PhoneTable } from "@/components/ui/phone-table";
 import type { Breakdown } from "@/lib/finance";
 import { Card, CardTitle, tableClass } from "@/components/ui/primitives";
 import { formatFigure } from "./figure";
@@ -32,7 +33,7 @@ export function SalesBreakdownCard({
         </p>
       ) : (
         <div className="overflow-x-auto">
-          <table className={tableClass}>
+          <PhoneTable className={tableClass}>
             <thead>
               <tr>
                 <th>{firstColumn}</th>
@@ -68,7 +69,7 @@ export function SalesBreakdownCard({
                 </tr>
               ))}
             </tbody>
-          </table>
+          </PhoneTable>
           {cov.warnings.length > 0 && (
             <ul className="mt-2 list-disc pl-5 text-xs text-muted">
               {cov.warnings.map((w, i) => (

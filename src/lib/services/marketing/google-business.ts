@@ -3,11 +3,11 @@
  * « Se connecter avec Google » des Comptes à relier), choix de la fiche Google pour chaque établissement, synchronisation périodique
  * des avis (idempotente par identifiant Google) dans la table `reviews` (source google). Une application Google pour tous les
  * restaurants ; chaque organisation relie son propre compte. Les alertes 1 ★ et transmissions 2 ★ (v0.90) s'appliquent aux nouveaux
- * avis ; la publication automatique est programmée ici (review-autopublish). Accès à l'API non accordé à ce jour (K-221).
+ * avis ; la publication automatique est programmée ici (review-autopublish). Accès à l'API accordé le 10/12/2026 (K-221).
  * Déconnexion : celle du compte Google (google-account.ts), qui annule les publications, efface la publication automatique et
  * retire les avis lus chez Google dans la même transaction (google-review-cleanup, ADR-073, ADR-142).
  */
-import { and, count, desc, eq, inArray, isNotNull, isNull, max } from "drizzle-orm";
+import { and, count, desc, eq, inArray, isNotNull, isNull, like, max, or } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import {
   PermissionDeniedError,
@@ -30,6 +30,7 @@ import { reviewFingerprint } from "@/lib/reputation/rules";
 import { fetchInsights } from "@/lib/google/insights";
 import { todayParis } from "@/lib/web/scope";
 import { writeAudit } from "@/lib/services/core/audit";
+import { notify } from "@/lib/services/core/feedback";
 import { loadAccessContext } from "@/lib/services/core/access";
 import { automationState } from "@/lib/services/steering/automations";
 import { applyReviewRules } from "@/lib/services/marketing/reputation";
@@ -43,6 +44,7 @@ import { listEstablishments } from "@/lib/services/account/structure";
 import {
   GOOGLE_PROVIDER,
   accessToken,
+  connectManagers,
   establishmentConnection,
   establishmentConnections,
   googleConfigured,
@@ -63,6 +65,7 @@ import {
   forgetSyncedReviews,
   releaseGooglePostData,
 } from "@/lib/services/marketing/google-review-cleanup";
+import { recheckPublished } from "@/lib/services/marketing/google-moderation";
 import { recordGoogleRating } from "@/lib/services/marketing/review-platforms";
 
 export { GoogleError, GOOGLE_PROVIDER };
@@ -408,7 +411,15 @@ export async function syncGoogleReviews(
             same.author !== g.author ||
             same.externalUpdatedAt?.getTime() !== g.externalUpdatedAt.getTime();
           const copyReply = !!g.reply && !same.replyText;
-          if (!changed && !copyReply) continue;
+          // Réponse changée directement sur Google depuis celle qu'ALTAIR connaît : la version en ligne fait foi.
+          const newerReply =
+            !!g.reply &&
+            !!same.replyText &&
+            (same.replyOrigin === "auto" || same.replyOrigin === "google") &&
+            same.replyText !== g.reply.text &&
+            (!same.repliedAt || g.reply.at > same.repliedAt);
+          const newPhotos = g.photos.length !== (same.photos?.length ?? 0);
+          if (!changed && !copyReply && !newerReply && !newPhotos) continue;
           await tx
             .update(V)
             .set({
@@ -417,7 +428,8 @@ export async function syncGoogleReviews(
               author: g.author,
               externalUpdatedAt: g.externalUpdatedAt,
               externalName: g.externalName ?? same.externalName,
-              ...(copyReply ? reply : {}),
+              photos: g.photos,
+              ...(copyReply || newerReply ? reply : {}),
             })
             .where(eq(V.id, same.id));
           if (copyReply) await cancelPending(tx, same.id, now);
@@ -483,6 +495,7 @@ export async function syncGoogleReviews(
               externalId: g.externalId,
               externalName: g.externalName,
               externalUpdatedAt: g.externalUpdatedAt,
+              photos: g.photos,
               ...(g.reply && !manual.replyText ? reply : {}),
             })
             .where(eq(V.id, manual.id));
@@ -504,6 +517,7 @@ export async function syncGoogleReviews(
             externalId: g.externalId,
             externalName: g.externalName,
             externalUpdatedAt: g.externalUpdatedAt,
+            photos: g.photos,
             createdBy: ctx.userId,
             ...reply,
           })
@@ -550,6 +564,7 @@ export async function syncGoogleReviews(
             backfillDone,
             backfillError,
             backfillFailures,
+            accessAlertAt: null,
             ...(rating ? { rating: { ...rating, at: now.toISOString() } } : {}),
           } satisfies GoogleEstConfig,
         })
@@ -568,25 +583,38 @@ export async function syncGoogleReviews(
   } catch (e) {
     const error = safeError(e);
     if (!(e instanceof GoogleError)) console.error("[google] synchronisation", establishmentId, e);
-    await dbx.update(C).set({ lastError: error, lastSyncAt: now }).where(eq(C.id, conn.id));
-    if (e instanceof GoogleError && e.code === "no_access")
-      await dbx
+    // L'erreur reste sur CETTE fiche : un refus de Google sur une fiche (ou un quota passager) ne coupe jamais les autres
+    // établissements ni la connexion du compte. Seul un accès retiré par Google (`invalid_grant`) met le compte en erreur.
+    const prev = (conn.publicConfig ?? {}) as GoogleEstConfig;
+    // Refus durable (droits, fiche introuvable) : les personnes qui gèrent les connexions sont prévenues une seule fois.
+    const lasting = e instanceof GoogleError && ((e.code === "no_access" && e.detail === "rights") || e.status === 404);
+    const alert = lasting && !prev.accessAlertAt;
+    await dbx.transaction(async (tx) => {
+      await tx
         .update(C)
-        .set({ status: "error", lastError: error })
-        .where(
-          and(
-            eq(C.organizationId, ctx.organizationId),
-            eq(C.provider, GOOGLE_ACCOUNT_PROVIDER),
-            isNull(C.establishmentId),
-          ),
-        );
-    await writeAudit(dbx, {
-      organizationId: ctx.organizationId,
-      userId: ctx.userId,
-      action: "google.sync",
-      entityType: "establishment",
-      entityId: establishmentId,
-      after: { ...result, error },
+        .set({
+          lastError: error,
+          lastSyncAt: now,
+          ...(alert ? { publicConfig: { ...prev, accessAlertAt: now.toISOString() } satisfies GoogleEstConfig } : {}),
+        })
+        .where(eq(C.id, conn.id));
+      if (alert)
+        await notify(tx, ctx.organizationId, await connectManagers(tx, ctx.organizationId), {
+          kind: "avis_alerte",
+          title: `Fiche Google non lue : ${prev.title ?? "un établissement"}`,
+          body: `${error} Les autres établissements continuent. Vérifiez la fiche choisie dans Réglages › Connexions.`,
+          href: "/administration/connexions",
+        });
+      // Journal : seulement quand l'erreur change (sinon une ligne par minute tant qu'elle dure).
+      if (conn.lastError !== error)
+        await writeAudit(tx, {
+          organizationId: ctx.organizationId,
+          userId: ctx.userId,
+          action: "google.sync",
+          entityType: "establishment",
+          entityId: establishmentId,
+          after: { ...result, error },
+        });
     });
     return { ...result, error };
   }
@@ -607,12 +635,26 @@ async function cancelPending(tx: Tx, reviewId: string, now: Date) {
 /* ───────── Planificateur ───────── */
 
 /**
- * Passe du planificateur : pour chaque organisation réelle (ni démonstration, ni suspendue) dont le compte Google est relié, synchronise les établissements reliés (environ toutes les
- * 30 minutes : intervalle minimal de 25 minutes, passe du planificateur toutes les 15 minutes) avec les droits relus de la personne qui a connecté Google, puis publie les réponses dues. Organisations isolées.
+ * Passe du planificateur (chaque minute) : pour chaque organisation réelle (ni démonstration, ni suspendue) dont le compte
+ * Google est relié, synchronise les établissements reliés (sync-budget.ts) avec les droits relus de la personne qui a connecté
+ * Google, publie les réponses dues, puis relit les publications récentes chez Google. Organisations isolées.
  */
 export async function runGoogleReviews(now: Date = new Date(), dbx: DB = defaultDb, f?: GoogleFetcher) {
-  const out = { orgs: 0, synced: 0, added: 0, published: 0 };
+  const out = { orgs: 0, synced: 0, added: 0, published: 0, rejected: 0 };
   if (!googleConfigured()) return out;
+  // Avant la v0.899, le refus d'une seule fiche mettait tout le compte en erreur : ces comptes sont rouverts d'eux-mêmes.
+  await dbx
+    .update(C)
+    .set({ status: "connected", lastError: null })
+    .where(
+      and(
+        eq(C.provider, GOOGLE_ACCOUNT_PROVIDER),
+        isNull(C.establishmentId),
+        isNotNull(C.secretEnc),
+        eq(C.status, "error"),
+        or(like(C.lastError, "Accès refusé par Google%"), like(C.lastError, "Accès API non accordé par Google%")),
+      ),
+    );
   const orgs = await dbx
     .select({ c: C })
     .from(C)
@@ -646,7 +688,7 @@ export async function runGoogleReviews(now: Date = new Date(), dbx: DB = default
         (await connectedByFromAudit(c.organizationId, c.id, dbx));
       const ctx = by ? await activeContext(by, c.organizationId, dbx) : null;
       // Droits relus : gérer les avis ET accès à tous les établissements (sinon des établissements seraient ignorés en silence).
-      if (!ctx || !hasPermission(ctx.role, "reviews.manage") || ctx.establishmentIds !== null) {
+      if (!ctx || !hasPermission(ctx, "reviews.manage") || ctx.establishmentIds !== null) {
         const lastError = by
           ? "La personne qui a relié le compte Google n'a plus les droits nécessaires (avis et accès à tous les établissements) : une personne qui les a doit relier à nouveau le compte Google."
           : "Personne connue pour le compte Google relié : une personne ayant les droits sur les avis et l'accès à tous les établissements doit relier à nouveau le compte Google pour lire les avis.";
@@ -675,7 +717,9 @@ export async function runGoogleReviews(now: Date = new Date(), dbx: DB = default
     }
   }
   const due = pickDueListings(
-    ready.flatMap((r) => r.listings.map((e) => ({ key: e.id, lastSyncAt: e.lastSyncAt, orgId: r.orgId }))),
+    ready.flatMap((r) =>
+      r.listings.map((e) => ({ key: e.id, lastSyncAt: e.lastSyncAt, failing: !!e.lastError, orgId: r.orgId })),
+    ),
     now,
   );
   for (const r of ready) {
@@ -688,6 +732,7 @@ export async function runGoogleReviews(now: Date = new Date(), dbx: DB = default
         out.added += res.added;
       }
       out.published += (await publishDueReplies(r.orgId, now, dbx, f)).published;
+      out.rejected += (await recheckPublished(r.orgId, now, dbx, f)).rejected;
     } catch (e) {
       console.error("[google] organisation", r.orgId, e instanceof PermissionDeniedError ? e.message : safeError(e));
     }

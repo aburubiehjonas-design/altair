@@ -4,10 +4,20 @@ import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { getGooglePostSettings, googlePhotoLibrary } from "@/lib/services/marketing/google-posts";
+import { nombre } from "@/lib/format/nombre";
+import { nextThenNewest, photoPage } from "@/lib/social/photo-order";
 import { ActionForm } from "@/components/ui/action-form";
-import { Alert, Badge, Card, CardTitle, EmptyState, Input, PageHeader } from "@/components/ui/primitives";
+import { Pager } from "@/components/ui/pager";
+import { Alert, Badge, Card, CardTitle, EmptyState, Input, PageHeader, Select } from "@/components/ui/primitives";
 import { loadScope } from "../../scope-data";
-import { archiveGooglePhotoAction, renameGooglePhotoAction } from "./actions";
+import { listingPhotos } from "@/lib/services/marketing/google-listing-photos";
+import { LISTING_CATEGORIES, LISTING_PHOTO_UNSURE, listingCategoryLabel } from "@/lib/google/listing-photos";
+import {
+  archiveGooglePhotoAction,
+  removeFromListingAction,
+  renameGooglePhotoAction,
+  sendToListingAction,
+} from "./actions";
 import { GooglePhotoUpload } from "./upload";
 
 export const metadata: Metadata = { title: "Mes photos pour Google" };
@@ -27,11 +37,18 @@ export default async function GooglePhotosPage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const s = await requirePage("reviews.view");
-  const scope = await loadScope(s.ctx, await searchParams, { allowAll: false });
+  const sp = await searchParams;
+  const scope = await loadScope(s.ctx, sp, { allowAll: false });
   if (!scope.establishments.length) return <EmptyState title="Aucun établissement accessible" />;
   const est = scope.establishments.find((e) => e.id === scope.selection) ?? scope.establishments[0]!;
-  const [lib, st] = await Promise.all([googlePhotoLibrary(s.ctx, est.id), getGooglePostSettings(s.ctx, est.id)]);
+  const [lib, st, listing] = await Promise.all([
+    googlePhotoLibrary(s.ctx, est.id),
+    getGooglePostSettings(s.ctx, est.id),
+    listingPhotos(s.ctx, est.id),
+  ]);
+  const publish = listing.linked && hasPermission(s.ctx, "reviews.manage");
   const manage = hasPermission(s.ctx, "marketing.manage");
+  const { items, page, pages } = photoPage(nextThenNewest(lib.photos), sp.p);
   const tab = (on: boolean) =>
     `inline-flex h-10 shrink-0 items-center rounded-full border px-3 text-xs font-semibold lg:h-8 ${on ? "border-accent bg-accent-soft" : "border-border bg-surface hover:border-border-strong hover:bg-surface-2"}`;
   return (
@@ -77,7 +94,7 @@ export default async function GooglePhotosPage({
       )}
       <Card>
         <CardTitle hint="Un vrai titre (« Burger maison », « Terrasse au soleil ») permet aussi à ALTAIR d'en faire le sujet d'une actualité. Un nom de fichier (« IMG_1234 ») sert seulement d'image.">
-          {lib.photos.length} photo{lib.photos.length > 1 ? "s" : ""} · {lib.unused} jamais publiée
+          {nombre(lib.photos.length)} photo{lib.photos.length > 1 ? "s" : ""} · {nombre(lib.unused)} jamais publiée
           {lib.unused > 1 ? "s" : ""}
         </CardTitle>
         {manage ? (
@@ -99,10 +116,15 @@ export default async function GooglePhotosPage({
           </EmptyState>
         </div>
       ) : (
-        <ul className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3" data-google-photos>
-          {lib.photos.map((p) => (
+        <ul id="photos" className="mt-4 grid scroll-mt-20 gap-3 sm:grid-cols-2 lg:grid-cols-3" data-google-photos>
+          {items.map((p) => (
             <li key={p.id} className="overflow-hidden rounded-xl border border-border bg-surface">
-              <Img src={p.url} alt={p.title} className="aspect-[4/3] w-full object-cover" loading="lazy" />
+              <Img
+                src={`${p.url}?vignette=1`}
+                alt={p.title}
+                className="aspect-[4/3] w-full object-cover"
+                loading="lazy"
+              />
               <div className="space-y-2 p-3">
                 <div className="flex flex-wrap items-center gap-2">
                   {p.posts ? (
@@ -110,7 +132,12 @@ export default async function GooglePhotosPage({
                       Utilisée {p.posts} fois · dernière le {fmt.format(p.lastPostAt!)}
                     </Badge>
                   ) : (
-                    <Badge tone="success">Jamais publiée</Badge>
+                    <Badge tone="success">Jamais en actualité</Badge>
+                  )}
+                  {listing.byMedia.get(p.id)?.state === "envoyee" && (
+                    <Badge tone="success">
+                      Sur la fiche · {listingCategoryLabel(listing.byMedia.get(p.id)!.category)}
+                    </Badge>
                   )}
                   {p.rank && <Badge tone="info">Prochaine n° {p.rank}</Badge>}
                   {p.unusable ? (
@@ -156,11 +183,80 @@ export default async function GooglePhotosPage({
                 ) : (
                   <p className="text-sm">{p.title}</p>
                 )}
+                {publish && !p.unusable && (
+                  <ListingPhotoForm establishmentId={est.id} mediaId={p.id} sent={listing.byMedia.get(p.id)} />
+                )}
               </div>
             </li>
           ))}
         </ul>
       )}
+      <Pager
+        page={page}
+        pages={pages}
+        href={(n) => `/reputation/photos?e=${est.id}${n > 1 ? `&p=${n}` : ""}#photos`}
+        label="Pages des photos"
+        className="mt-4"
+      />
     </>
+  );
+}
+
+/** Galerie de la fiche Google : ajouter la photo, ou retirer celle qu'ALTAIR y a mise. */
+function ListingPhotoForm({
+  establishmentId,
+  mediaId,
+  sent,
+}: {
+  establishmentId: string;
+  mediaId: string;
+  sent?: { state: string; error: string | null; removable: boolean };
+}) {
+  if (sent?.state === "envoi") return <p className="text-xs text-muted">Envoi sur la fiche en cours…</p>;
+  if (sent?.state === "envoyee")
+    return sent.removable ? (
+      <ActionForm
+        action={removeFromListingAction}
+        submit="Retirer de ma fiche"
+        buttonClass={small}
+        hidden={{ id: mediaId, establishmentId }}
+        confirm="Retirer cette photo de votre fiche Google ? Elle reste dans ALTAIR."
+      />
+    ) : null;
+  return (
+    <div className="border-t border-border pt-2" data-listing-photo>
+      {sent?.error &&
+        (sent.error === LISTING_PHOTO_UNSURE ? (
+          <p className="mb-2 text-xs text-danger">{sent.error}</p>
+        ) : (
+          <p className="mb-2">
+            <Badge tone="danger" title={sent.error}>
+              Dernier envoi non abouti
+            </Badge>
+          </p>
+        ))}
+      <ActionForm
+        action={sendToListingAction}
+        submit="Ajouter à ma fiche"
+        pending="Envoi…"
+        buttonClass={small}
+        className="flex flex-wrap items-end gap-2 space-y-0"
+        hidden={{ id: mediaId, establishmentId }}
+        confirm="Ajouter cette photo à votre fiche Google ? Elle sera visible de tous."
+      >
+        <Select
+          name="category"
+          aria-label="Ce que montre la photo"
+          defaultValue="FOOD_AND_DRINK"
+          className="min-w-36 flex-1"
+        >
+          {LISTING_CATEGORIES.map((c) => (
+            <option key={c.code} value={c.code}>
+              {c.label}
+            </option>
+          ))}
+        </Select>
+      </ActionForm>
+    </div>
   );
 }

@@ -19,6 +19,7 @@ import {
   setSignupOpen,
   suspendOrganization,
 } from "@/lib/services/platform/platform";
+import { setClientModules } from "@/lib/services/platform/platform-accounts";
 import { setOrganizationSuppliers } from "@/lib/services/platform/platform-catalog";
 import { setCustomerRefs } from "@/lib/services/purchasing/supplier-customer-refs";
 import { BASE_ACHATS_ACTIVE } from "@/lib/purchasing/central";
@@ -67,17 +68,26 @@ export async function suspendOrganizationAction(_p: FormState, f: FormData): Pro
   const refused = await adminCodeError(a.userId, f, a.meta);
   if (refused) return refused;
   try {
-    await suspendOrganization(a.userId, String(f.get("organizationId") ?? ""), {
+    const r = await suspendOrganization(a.userId, String(f.get("organizationId") ?? ""), {
       ...a.meta,
       reason: String(f.get("reason") ?? ""),
       notify: f.get("notify") === "1",
       onMailQueued: deliverAfterResponse,
     });
+    revalidatePath("/plateforme", "layout");
+    if (!r.changed) return { status: "success", message: "Ce client était déjà suspendu : rien n'a changé." };
+    return {
+      status: "success",
+      message:
+        f.get("notify") !== "1"
+          ? "Client suspendu, sans e-mail."
+          : r.emailed
+            ? "Client suspendu. Le propriétaire est prévenu par e-mail."
+            : "Client suspendu, mais aucun e-mail n'a pu partir (pas de boîte d'envoi) : prévenez le propriétaire vous-même.",
+    };
   } catch (e) {
     return fail(e);
   }
-  revalidatePath("/plateforme", "layout");
-  return { status: "success", message: "Client suspendu." };
 }
 
 export async function reactivateOrganizationAction(_p: FormState, f: FormData): Promise<FormState> {
@@ -179,6 +189,25 @@ export async function cancelClientDeletionAction(_p: FormState, f: FormData): Pr
     status: "success",
     message: "Suppression annulée : rien n'a été effacé. Le client reste suspendu (« Réactiver » pour le rouvrir).",
   };
+}
+
+/** Modules d'un client (audit 360° chantier 14) : ajoutés ou masqués à sa demande, sans rien effacer. */
+export async function setClientModulesAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
+  const a = await admin();
+  try {
+    const r = await setClientModules(
+      a.userId,
+      String(f.get("organizationId") ?? ""),
+      f.getAll("packs").map(String),
+      a.meta,
+    );
+    if (!r.changed) return { status: "success", message: "Aucun changement." };
+  } catch (e) {
+    return fail(e);
+  }
+  revalidatePath("/plateforme", "layout");
+  return { status: "success", message: "Modules enregistrés : le restaurant les voit dès sa prochaine page." };
 }
 
 export async function renameClientAction(_p: FormState, f: FormData): Promise<FormState> {

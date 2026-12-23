@@ -51,7 +51,7 @@ export default async function KioskSettingsPage({
               action={setPhotoModeAction}
               hidden={{ establishmentId: est.id }}
               submit="Enregistrer"
-              className="mt-3 flex flex-wrap items-center gap-4 space-y-0"
+              className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 space-y-0"
             >
               {PHOTO_MODES.map((m) => (
                 <label key={m} className="flex min-h-11 items-center gap-2 text-sm">
@@ -60,7 +60,7 @@ export default async function KioskSettingsPage({
                   {m === "hasard" ? " (conseillé)" : ""}
                 </label>
               ))}
-              <label className="w-full text-sm">
+              <label className="mb-2 mt-1 w-full text-sm">
                 <span className="text-muted">Motif, obligatoire pour « À chaque pointage » (gardé au journal)</span>
                 <input
                   name="photoReason"

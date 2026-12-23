@@ -134,9 +134,13 @@ export default async function NewSalePage({
             <fieldset className="space-y-2">
               <legend className="mb-1 text-sm font-medium text-fg">Lignes (prix HT)</legend>
               {[0, 1, 2, 3, 4].map((i) => (
-                <div key={i} className="grid grid-cols-[1fr_70px_100px_90px] gap-2">
+                <div
+                  key={i}
+                  className="grid grid-cols-[70px_1fr_90px] gap-2 max-sm:mb-4 sm:grid-cols-[1fr_70px_100px_90px]"
+                >
                   <Input
                     name={`l${i}`}
+                    className="max-sm:col-span-3"
                     placeholder={i === 0 ? "Menu groupe" : "Libellé"}
                     aria-label={`Libellé ${i + 1}`}
                     required={i === 0}

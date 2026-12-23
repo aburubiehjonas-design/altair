@@ -22,6 +22,9 @@ export interface MonthGridCell {
   meals?: number;
 }
 export interface MonthGridRow {
+  /** Salarié, équipe et minutes du mois : pour la vue Mois à l'écran, jamais imprimés. */ id?: string;
+  team?: string;
+  minutes?: number;
   /** Solde de la bande d'heures en fin de mois (« +6h »), si elle est activée. */ bank?: string;
   /** Repas pris sur place dans le mois (avantage en nature, v0.267). */ meals?: number;
   /** Acompte et saisie sur salaire du mois (« 300,00 € »), vides si aucun ; absents sans droit aux montants. */ acompte?: string;

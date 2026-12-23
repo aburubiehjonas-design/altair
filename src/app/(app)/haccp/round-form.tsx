@@ -7,6 +7,7 @@ import { avecDelai } from "@/lib/web/coupure-reseau";
 import { CORRECTIVE_ACTIONS } from "@/lib/haccp/corrective-text";
 import {
   batchFromForm,
+  impossibleTemperature,
   OFFLINE_KEY,
   pendingCount,
   readQueue,
@@ -69,6 +70,19 @@ export function RoundForm({
     const batch = batchFromForm(new FormData(form), () => crypto.randomUUID(), new Date());
     if (!batch) {
       setS({ status: "error", message: "Saisissez au moins une température." });
+      return;
+    }
+    const wrong = batch.entries.find((x) => impossibleTemperature(x.temperature));
+    if (wrong) {
+      const name = rows.find((r) => r.id === wrong.equipmentId)?.name ?? "Équipement";
+      setS({
+        status: "error",
+        message: `${name} : « ${wrong.temperature.replace("-", "−")} » n'est pas une température possible (−60 à 300 °C). Corrigez la valeur.`,
+      });
+      form
+        .querySelector<HTMLElement>(`[name="t:${wrong.equipmentId}"]`)
+        ?.closest("li")
+        ?.scrollIntoView({ block: "center" });
       return;
     }
     const keepIt = () => {

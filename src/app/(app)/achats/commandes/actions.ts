@@ -30,12 +30,14 @@ import {
   createOrder,
   deleteDraftOrder,
   receiveOrder,
+  receptionAlreadySaved,
   reorderOrder,
   saveOrderDraft,
   type OrderLinesInput,
   type ReceptionInput,
 } from "@/lib/services/purchasing/orders";
 import { asForm } from "@/lib/web/action-args";
+import { logged } from "@/lib/fallback";
 
 export type OrderState = { status: "idle" | "success" | "error"; message: string | null };
 
@@ -180,7 +182,12 @@ export async function receiveOrderAction(_p: OrderState, f: FormData): Promise<O
   try {
     await receiveOrder(s.ctx, id, input);
   } catch (e) {
-    return toError(e);
+    // Renvoi d'une réception déjà enregistrée (la réponse s'était perdue) : on ouvre la commande reçue, sans refus.
+    const saved =
+      e instanceof OrderError && (await receptionAlreadySaved(s.ctx, id, input).catch(logged("réception", false)));
+    if (!saved) return toError(e);
+    revalidatePath("/", "layout");
+    redirect(`/achats/commandes/${id}?ok=recue`);
   }
   // Écart avec la commande (manquant, prix du BL au-dessus de la mercuriale) : la demande d'avoir est créée toute seule
   // (v0.250) et s'ouvre pour être relue et envoyée d'un clic. Une erreur ici n'annule jamais la réception enregistrée.

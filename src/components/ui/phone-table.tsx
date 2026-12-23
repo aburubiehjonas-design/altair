@@ -1,0 +1,90 @@
+import { Children, Fragment, cloneElement, isValidElement, type ReactElement, type ReactNode } from "react";
+import { cn } from "./cn";
+
+/**
+ * Tableau lisible à toute largeur (audit 360° Finance, C19-008) : quand la place manque (téléphone, tablette, colonne
+ * étroite), chaque ligne devient une carte où toutes les colonnes se voient, le titre de la colonne au-dessus de la valeur.
+ * Avant, le montant était hors de l'écran, à droite. Le seuil dépend de la place réelle du tableau et de son nombre de
+ * colonnes, pas de l'appareil ; `roomy` : contenu large, passer en cartes un cran plus tôt.
+ * Les titres viennent de l'en-tête du tableau : rien à répéter dans chaque page (styles : `table-cartes`, globals.css).
+ * Deux colonnes ou moins, ou des lignes que ce composant ne peut pas lire : tableau ordinaire (il défile dans son cadre).
+ */
+const STEPS = ["@max-lg:table-cartes", "@max-3xl:table-cartes", "@max-5xl:table-cartes"];
+const stepOf = (columns: number, roomy: boolean) =>
+  columns === 3
+    ? "@max-xs:table-cartes"
+    : STEPS[Math.min(STEPS.length - 1, (columns <= 5 ? 0 : columns <= 7 ? 1 : 2) + (roomy ? 1 : 0))];
+
+type AnyProps = { children?: ReactNode; colSpan?: number; "data-label"?: string };
+const flat = (node: ReactNode): ReactNode[] =>
+  Children.toArray(node).flatMap((c) =>
+    isValidElement<AnyProps>(c) && c.type === Fragment ? flat(c.props.children) : [c],
+  );
+const elements = (node: ReactNode) => flat(node).filter((c): c is ReactElement<AnyProps> => isValidElement(c));
+
+/** Texte d'un titre de colonne, sans les icônes ni les composants. */
+export function headerText(node: ReactNode): string {
+  if (typeof node === "string" || typeof node === "number") return String(node);
+  if (Array.isArray(node)) return node.map(headerText).join("");
+  if (isValidElement<AnyProps>(node)) return ` ${headerText(node.props.children)}`;
+  return "";
+}
+
+/** Titres des colonnes (dernière ligne de l'en-tête), ou null si le tableau ne se prête pas aux cartes. */
+export function phoneColumns(children: ReactNode): string[] | null {
+  const parts = elements(children);
+  if (parts.some((p) => !["thead", "tbody", "tfoot", "caption", "colgroup"].includes(String(p.type)))) return null;
+  const head = parts.find((p) => p.type === "thead");
+  const row = head && elements(head.props.children).at(-1);
+  if (!row || row.type !== "tr") return null;
+  const cols = elements(row.props.children);
+  if (cols.length < 3 || cols.some((c) => c.type !== "th" || (c.props.colSpan ?? 1) > 1)) return null;
+  const rows = parts.filter((p) => p.type === "tbody" || p.type === "tfoot").flatMap((p) => elements(p.props.children));
+  if (rows.some((r) => r.type !== "tr" || elements(r.props.children).some((c) => c.type !== "td" && c.type !== "th")))
+    return null;
+  return cols.map((c) => headerText(c.props.children).replace(/\s+/g, " ").trim());
+}
+
+function withLabels(part: ReactElement<AnyProps>, columns: string[]) {
+  if (part.type !== "tbody" && part.type !== "tfoot") return part;
+  return cloneElement(
+    part,
+    undefined,
+    elements(part.props.children).map((row) => {
+      let col = 0;
+      return cloneElement(
+        row,
+        undefined,
+        elements(row.props.children).map((cell) => {
+          const at = col;
+          col += cell.props.colSpan ?? 1;
+          return at > 0 && cell.type === "td" && !cell.props["data-label"] && !cell.props.colSpan && columns[at]
+            ? cloneElement(cell, { "data-label": columns[at] })
+            : cell;
+        }),
+      );
+    }),
+  );
+}
+
+export function PhoneTable({
+  className,
+  children,
+  roomy = false,
+  ...rest
+}: React.ComponentProps<"table"> & { roomy?: boolean }) {
+  const columns = phoneColumns(children);
+  if (!columns)
+    return (
+      <table className={className} {...rest}>
+        {children}
+      </table>
+    );
+  return (
+    <div className="@container">
+      <table className={cn(className, stepOf(columns.length, roomy))} data-phone-cards {...rest}>
+        {elements(children).map((p) => withLabels(p, columns))}
+      </table>
+    </div>
+  );
+}

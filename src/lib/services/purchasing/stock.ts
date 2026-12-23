@@ -238,26 +238,50 @@ export async function lastPricesUnchecked(
       ),
     );
   // La fiche produit ne garde que le dernier prix catalogue : pour une date passée, on relit l'historique des changements.
-  const history = asOf
-    ? await catalogPricesAsOf(
-        ctx,
-        asOf,
-        catalog.filter((c) => c.date && c.date > asOf).map((c) => c.id),
-        dbx,
-      )
-    : new Map<string, { price: string; date: string; supplier: string | null }>();
+  // Sans date demandée, c'est aujourd'hui : une mercuriale à venir n'est pas utilisée avant sa date (C03-025).
+  const day = asOf ?? parisToday();
+  const history = await catalogPricesAsOf(
+    ctx,
+    day,
+    catalog.filter((c) => c.date && c.date > day).map((c) => c.id),
+    dbx,
+  );
+  // Prix posé à la création du produit, le jour même d'un achat : l'achat est forcément venu après, son prix l'emporte (C03-038).
+  const sameDay = opts.preferNewerCatalog
+    ? catalog.filter((c) => c.date && out.get(c.id)?.date === c.date && parisDate(c.createdAt) === c.date)
+    : [];
+  const H = schema.catalogPriceChanges;
+  const changed = new Set(
+    sameDay.length
+      ? (
+          await dbx
+            .selectDistinct({ id: H.itemId })
+            .from(H)
+            .where(
+              and(
+                eq(H.organizationId, ctx.organizationId),
+                anyUuid(
+                  H.itemId,
+                  sameDay.map((c) => c.id),
+                ),
+              ),
+            )
+        ).map((r) => r.id)
+      : [],
+  );
+  const typedAtCreation = new Set(sameDay.filter((c) => !changed.has(c.id)).map((c) => c.id));
   for (const c of catalog) {
     let cand: { price: string; date: string; supplier: string | null } | undefined;
-    if (!asOf || (c.date ?? "0001-01-01") <= asOf) cand = { price: c.price!, date: c.date ?? "", supplier: c.supplier };
+    if ((c.date ?? "0001-01-01") <= day) cand = { price: c.price!, date: c.date ?? "", supplier: c.supplier };
     else {
       const h = history.get(c.id);
       // Ancien prix d'un changement manuel postérieur : retenu seulement si le produit existait déjà à cette date.
-      if (h && (h.date || parisDate(c.createdAt) <= asOf)) cand = h;
+      if (h && (h.date || parisDate(c.createdAt) <= day)) cand = h;
     }
     if (!cand) continue;
     const cur = out.get(c.id);
     // À date égale, le prix catalogue l'emporte : une mercuriale appliquée le jour d'une réception est le prix du jour.
-    if (!cur || (opts.preferNewerCatalog && cand.date && cand.date >= cur.date))
+    if (!cur || (opts.preferNewerCatalog && cand.date && cand.date >= cur.date && !typedAtCreation.has(c.id)))
       out.set(c.id, {
         price: cand.price,
         date: cand.date,
@@ -523,6 +547,35 @@ export async function saveInventoryCounts(
     });
     return n;
   });
+}
+
+/**
+ * Comptage renvoyé alors que cette personne vient de valider cet inventaire avec les mêmes quantités (la réponse s'était
+ * perdue, chantier appli Commande) : rend le nombre d'articles comptés, ou `null` si la saisie est vraiment différente.
+ */
+export async function countsAlreadyValidated(
+  ctx: AccessContext,
+  id: string,
+  counts: { itemId: string; quantity: string }[],
+  dbx: DB = defaultDb,
+): Promise<number | null> {
+  assertPermission(ctx, "stock.manage");
+  const inv = await loadInventory(ctx, id, dbx);
+  if (!inv || inv.status !== "validated" || inv.validatedBy !== ctx.userId) return null;
+  const lines = await dbx
+    .select({ itemId: schema.inventoryLines.itemId, quantity: schema.inventoryLines.quantity })
+    .from(schema.inventoryLines)
+    .where(
+      and(eq(schema.inventoryLines.inventoryId, id), eq(schema.inventoryLines.organizationId, ctx.organizationId)),
+    );
+  const saved = new Map(lines.map((l) => [l.itemId, l.quantity]));
+  const same = counts.every((c) => {
+    const kept = saved.get(c.itemId);
+    if (c.quantity.trim() === "") return kept === undefined;
+    const q = qtyStr.safeParse(c.quantity);
+    return kept !== undefined && q.success && new D(kept).eq(q.data);
+  });
+  return same ? lines.length : null;
 }
 
 /** Valide : chaque ligne est valorisée selon la méthode de l'organisation (dernier prix, CUMP ou FIFO) à la date d'inventaire, puis l'inventaire est figé. */

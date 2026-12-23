@@ -71,6 +71,15 @@ import {
 } from "@/app/(app)/reseaux-sociaux/actions";
 import { ImageRenderer } from "@/app/(app)/reseaux-sociaux/image-renderer";
 import { GooglePhotoUpload } from "@/app/(app)/reputation/photos/upload";
+import { Pager } from "@/components/ui/pager";
+import { nombre } from "@/lib/format/nombre";
+import { pluriel } from "@/lib/format/pluriel";
+import { newestUnusedFirst, nextThenNewest, photoPage } from "@/lib/social/photo-order";
+import { PhotoPicker } from "@/components/social/photo-picker";
+import { CaptionField } from "@/components/social/caption-field";
+import { MonthCalendar } from "@/components/social/month-calendar";
+import { monthGrid, monthName, monthOf, shiftMonth } from "@/lib/social/month";
+import { socialInsights } from "@/lib/services/marketing/social-insights";
 import { VideoUpload } from "@/components/social/video-upload";
 
 type SP = Record<string, string | string[] | undefined>;
@@ -96,14 +105,8 @@ export async function oneEstablishment(s: Session, sp: SP, action: string) {
   const est = scope.establishments.find((e) => e.id === scope.selection) ?? scope.establishments[0]!;
   const filter =
     scope.establishments.length > 1 ? (
-      <ScopeFilter
-        action={action}
-        establishments={scope.establishments}
-        selected={est.id}
-        from={scope.period.from}
-        to={scope.period.to}
-        allowAll={false}
-      />
+      // Ces écrans ne dépendent d'aucune période : « Du / Au » n'y changeait rien et prenait un tiers du téléphone.
+      <EstablishmentPicker action={action} establishments={scope.establishments} selected={est.id} />
     ) : undefined;
   return { scope, est, filter };
 }
@@ -132,12 +135,17 @@ export function NotLinked({ network, state }: { network: SocialNetwork; state: s
 }
 
 type Post = Awaited<ReturnType<typeof listPosts>>[number];
+const thumbUrl = (p: Post) =>
+  p.kind === "reel"
+    ? null
+    : p.mediaIds.length
+      ? `/media/${p.mediaIds[0]}?vignette=1`
+      : p.hasImage
+        ? `/reseaux-sociaux/image/${p.id}?v=${p.updatedAt.getTime()}`
+        : null;
+
 function Thumb({ p }: { p: Post }) {
-  const src = p.mediaIds.length
-    ? `/media/${p.mediaIds[0]}`
-    : p.hasImage
-      ? `/reseaux-sociaux/image/${p.id}?v=${p.updatedAt.getTime()}`
-      : null;
+  const src = thumbUrl(p);
   if (p.kind === "reel")
     return (
       <span className="flex aspect-square w-full items-center justify-center rounded-lg bg-surface-3 text-center text-xs font-semibold text-muted">
@@ -161,8 +169,12 @@ export async function NetworkHome({ s, network, sp }: { s: Session; network: Soc
   const today = todayParis();
   const w = typeof sp.w === "string" && isCalendarDay(sp.w) ? monday(sp.w) : monday(today);
   const days = Array.from({ length: 7 }, (_, i) => addDaysIso(w, i));
+  // Vue du mois (audit 360°, 23/12) : même écran, « Semaine » ou « Mois ».
+  const byMonth = sp.vue === "mois";
+  const month = monthOf(sp.m, today);
+  const range = byMonth ? monthGrid(month) : days;
   const [all, upcomingAll, meta, pending, lib, stats] = await Promise.all([
-    listPosts(s.ctx, [est.id], w, days[6]!),
+    listPosts(s.ctx, [est.id], range[0]!, range.at(-1)!),
     listPosts(s.ctx, [est.id], today, addDaysIso(today, 60)),
     getMetaStatus(s.ctx, est.id),
     manage ? postsNeedingImage(s.ctx, [est.id]) : Promise.resolve([]),
@@ -223,19 +235,27 @@ export async function NetworkHome({ s, network, sp }: { s: Session; network: Soc
         <div className={kpi}>
           <p className="text-xs text-muted">{network === "instagram" ? "Vues (30 j)" : "Personnes touchées (30 j)"}</p>
           <p className="mt-1 text-2xl font-bold">
-            {views?.value ?? <span className="text-sm font-normal text-muted">Donnée manquante</span>}
+            {views?.value ? (
+              nombre(Number(views.value))
+            ) : (
+              <span className="text-sm font-normal text-muted">Donnée manquante</span>
+            )}
           </p>
         </div>
         <div className={kpi}>
           <p className="text-xs text-muted">Abonnés</p>
           <p className="mt-1 text-2xl font-bold">
-            {followers ?? <span className="text-sm font-normal text-muted">Donnée manquante</span>}
+            {followers !== null ? (
+              nombre(followers)
+            ) : (
+              <span className="text-sm font-normal text-muted">Donnée manquante</span>
+            )}
           </p>
         </div>
         <div className={kpi}>
           <p className="text-xs text-muted">Photos jamais publiées</p>
-          <p className="mt-1 text-2xl font-bold">{lib.unused}</p>
-          <p className="text-xs text-muted">sur {lib.photos.length}</p>
+          <p className="mt-1 text-2xl font-bold">{nombre(lib.unused)}</p>
+          <p className="text-xs text-muted">sur {nombre(lib.photos.length)}</p>
         </div>
       </div>
       {toApprove.length > 0 && (
@@ -278,15 +298,52 @@ export async function NetworkHome({ s, network, sp }: { s: Session; network: Soc
       )}
       <Card>
         <div className="mb-3 flex flex-wrap items-center gap-2">
-          <Link href={`${base(network)}?w=${addDaysIso(w, -7)}${q}`} className={small} aria-label="Semaine précédente">
+          <Link
+            href={
+              byMonth
+                ? `${base(network)}?vue=mois&m=${shiftMonth(month, -1)}${q}`
+                : `${base(network)}?w=${addDaysIso(w, -7)}${q}`
+            }
+            className={small}
+            aria-label={byMonth ? "Mois précédent" : "Semaine précédente"}
+          >
             <ChevronLeft className="h-4 w-4" aria-hidden />
           </Link>
-          <p className="text-sm font-semibold">
-            {w === monday(today) ? "Cette semaine" : `Semaine du ${frLongDay(w, today)}`}
+          <p className="text-sm font-semibold first-letter:uppercase">
+            {byMonth ? monthName(month) : w === monday(today) ? "Cette semaine" : `Semaine du ${frLongDay(w, today)}`}
           </p>
-          <Link href={`${base(network)}?w=${addDaysIso(w, 7)}${q}`} className={small} aria-label="Semaine suivante">
+          <Link
+            href={
+              byMonth
+                ? `${base(network)}?vue=mois&m=${shiftMonth(month, 1)}${q}`
+                : `${base(network)}?w=${addDaysIso(w, 7)}${q}`
+            }
+            className={small}
+            aria-label={byMonth ? "Mois suivant" : "Semaine suivante"}
+          >
             <ChevronRight className="h-4 w-4" aria-hidden />
           </Link>
+          <nav
+            aria-label="Affichage"
+            className="flex overflow-hidden rounded-btn border border-border"
+            data-view-switch
+          >
+            {(
+              [
+                ["Semaine", `${base(network)}?w=${byMonth ? `${month}-01` : w}${q}`, !byMonth],
+                ["Mois", `${base(network)}?vue=mois&m=${w.slice(0, 7)}${q}`, byMonth],
+              ] as const
+            ).map(([label, href, on]) => (
+              <Link
+                key={label}
+                href={href}
+                aria-current={on ? "page" : undefined}
+                className={`inline-flex h-11 items-center px-3 text-sm font-semibold lg:h-9 ${on ? "bg-accent-soft text-accent" : "bg-surface text-muted hover:bg-surface-2"}`}
+              >
+                {label}
+              </Link>
+            ))}
+          </nav>
           {manage && (
             <div className="ml-auto flex flex-wrap gap-2">
               {POST_KINDS.map((k) => (
@@ -300,45 +357,63 @@ export async function NetworkHome({ s, network, sp }: { s: Session; network: Soc
             </div>
           )}
         </div>
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-7" data-calendar>
-          {days.map((d) => {
-            const list = posts.filter((p) => p.day === d);
-            return (
-              <section key={d} aria-label={frLongDay(d, today)}>
-                <h2 className={`mb-1 text-xs capitalize ${d === today ? "font-bold text-accent" : "text-muted"}`}>
-                  {new Date(`${d}T12:00:00Z`).toLocaleDateString("fr-FR", {
-                    weekday: "short",
-                    day: "numeric",
-                    timeZone: "UTC",
-                  })}
-                </h2>
-                <div className="space-y-2">
-                  {list.map((p) => {
-                    const st = SOCIAL_STATUSES[p.status as SocialStatus] ?? { label: p.status };
-                    return (
-                      <Link
-                        key={p.id}
-                        href={`/reseaux-sociaux/${p.id}`}
-                        className="block hover:opacity-90"
-                        data-post={p.visualTitle ?? p.id}
-                        data-post-status={p.status}
-                      >
-                        <Thumb p={p} />
-                        <span className="block text-xs text-muted">
-                          {p.time} · {p.kind === "post" ? st.label.toLowerCase() : kindLabel(p.kind).toLowerCase()}
-                        </span>
-                      </Link>
-                    );
-                  })}
-                </div>
-              </section>
-            );
-          })}
-        </div>
-        {posts.length === 0 && <p className="mt-3 text-sm text-muted">Rien cette semaine.</p>}
+        {byMonth ? (
+          <MonthCalendar
+            month={month}
+            today={today}
+            posts={posts.map((p) => ({
+              id: p.id,
+              day: p.day,
+              time: p.time,
+              status: p.status,
+              kind: p.kind,
+              caption: p.caption,
+              visualTitle: p.visualTitle,
+              thumb: thumbUrl(p),
+            }))}
+          />
+        ) : (
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-7" data-calendar>
+            {days.map((d) => {
+              const list = posts.filter((p) => p.day === d);
+              return (
+                <section key={d} aria-label={frLongDay(d, today)}>
+                  <h2 className={`mb-1 text-xs capitalize ${d === today ? "font-bold text-accent" : "text-muted"}`}>
+                    {new Date(`${d}T12:00:00Z`).toLocaleDateString("fr-FR", {
+                      weekday: "short",
+                      day: "numeric",
+                      timeZone: "UTC",
+                    })}
+                  </h2>
+                  <div className="space-y-2">
+                    {list.map((p) => {
+                      const st = SOCIAL_STATUSES[p.status as SocialStatus] ?? { label: p.status };
+                      return (
+                        <Link
+                          key={p.id}
+                          href={`/reseaux-sociaux/${p.id}`}
+                          className="block hover:opacity-90"
+                          data-post={p.visualTitle ?? p.id}
+                          data-post-status={p.status}
+                        >
+                          <Thumb p={p} />
+                          <span className="block text-xs text-muted">
+                            {p.time} · {p.kind === "post" ? "" : `${kindLabel(p.kind).toLowerCase()}, `}
+                            {st.label.toLowerCase()}
+                          </span>
+                        </Link>
+                      );
+                    })}
+                  </div>
+                </section>
+              );
+            })}
+          </div>
+        )}
+        {!byMonth && posts.length === 0 && <p className="mt-3 text-sm text-muted">Rien cette semaine.</p>}
       </Card>
       <p className="mt-3 text-xs">
-        <Link href="/reseaux-sociaux/idees" className="text-accent underline underline-offset-2">
+        <Link href={`/reseaux-sociaux/idees?e=${est.id}`} className="text-accent underline underline-offset-2">
           Idées et meilleurs horaires
         </Link>
       </p>
@@ -354,10 +429,21 @@ export async function NetworkSchedule({ s, network, sp }: { s: Session; network:
     ? (sp.type as "post" | "carrousel" | "story" | "reel")
     : "post";
   const reel = kind === "reel";
-  const [lib, settings] = await Promise.all([socialPhotoLibrary(s.ctx, est.id), getSocialSettings(s.ctx, est.id)]);
+  const ideaKey = typeof sp.idee === "string" && !reel && kind !== "story" ? sp.idee : null;
+  const [lib, settings, idea] = await Promise.all([
+    socialPhotoLibrary(s.ctx, est.id),
+    getSocialSettings(s.ctx, est.id),
+    // « Préparer » depuis Idées et horaires : la légende et la photo proposées sont déjà en place, à relire.
+    ideaKey
+      ? socialInsights(s.ctx, est.id).then((r) => r.ideas.find((i) => i.key === ideaKey) ?? null)
+      : Promise.resolve(null),
+  ]);
+  const ideaPhoto = lib.photos.find((p) => p.id === idea?.mediaId);
+  const choices = newestUnusedFirst(lib.photos);
+  const pickable = ideaPhoto ? [ideaPhoto, ...choices.filter((p) => p.id !== ideaPhoto.id)] : choices;
   const slot = nextSlot(new Date(requestNow().getTime() + 15 * 60_000), "12:00");
   const tab = (on: boolean) =>
-    `inline-flex h-10 items-center rounded-full border px-4 text-sm font-semibold ${on ? "border-accent bg-accent-soft text-accent" : "border-border bg-surface hover:border-border-strong"}`;
+    `inline-flex h-11 items-center rounded-full border px-4 lg:h-10 text-sm font-semibold ${on ? "border-accent bg-accent-soft text-accent" : "border-border bg-surface hover:border-border-strong"}`;
   const q = sp.e ? `&e=${est.id}` : "";
   return (
     <>
@@ -374,124 +460,104 @@ export async function NetworkSchedule({ s, network, sp }: { s: Session; network:
           </Link>
         ))}
       </nav>
-      {lib.photos.length === 0 && !reel ? (
-        <EmptyState
-          title="Aucune photo"
-          action={
-            <Link href={`${base(network)}/photos`} className="text-sm text-accent hover:underline">
-              Ajouter des photos
-            </Link>
-          }
-        >
-          Ajoutez vos photos une fois : elles servent à Google, Instagram et Facebook.
-        </EmptyState>
-      ) : (
-        <ActionForm
-          action={reel ? scheduleVideoAction : schedulePhotoAction}
-          hidden={{ establishmentId: est.id, kind, back: `${base(network)}/programmer` }}
-          submit="Programmer"
-          pending="Programmation…"
-          className="space-y-4"
-        >
-          {reel ? (
-            <Card>
-              <CardTitle hint="Reel sur Instagram, vidéo sur la page Facebook.">Vidéo</CardTitle>
-              <VideoUpload establishmentId={est.id} />
-            </Card>
-          ) : (
-            <Card>
-              <CardTitle
-                hint={kind === "carrousel" ? "Cochez 2 à 10 photos, dans l'ordre voulu." : "Cochez une photo."}
-              >
-                {kind === "carrousel" ? "Photos" : "Photo"}
-              </CardTitle>
-              <ul className="grid grid-cols-3 gap-2 sm:grid-cols-5 lg:grid-cols-8" data-pick-photos>
-                {lib.photos.slice(0, 80).map((p) => (
-                  <li key={p.id}>
-                    <label className="block cursor-pointer rounded-lg border border-border p-1 has-[:checked]:border-accent has-[:checked]:ring-2 has-[:checked]:ring-accent">
-                      <Img
-                        src={p.url}
-                        alt={p.title}
-                        className="aspect-square w-full rounded object-cover"
-                        loading="lazy"
-                      />
-                      <span className="mt-1 flex items-center gap-1 text-xs">
-                        <input
-                          type={kind === "carrousel" ? "checkbox" : "radio"}
-                          name="mediaIds"
-                          value={p.id}
-                          className="h-4 w-4"
-                          required={kind !== "carrousel"}
-                        />
-                        <span className="truncate">{p.lastUse ? p.title : "Jamais publiée"}</span>
-                      </span>
-                    </label>
-                  </li>
-                ))}
-              </ul>
-              <p className="mt-2 text-xs">
-                <Link href={`${base(network)}/photos`} className="text-accent underline underline-offset-2">
-                  Ajouter des photos
-                </Link>
-              </p>
-            </Card>
-          )}
-          <Card>
-            <fieldset className="mb-3">
-              <legend className="mb-1.5 text-meta font-medium text-fg">Réseaux</legend>
-              <div className="flex flex-wrap gap-4">
-                {SOCIAL_NETWORKS.map((n) => (
-                  <label key={n.code} className="flex items-center gap-2 text-sm">
-                    <input
-                      type="checkbox"
-                      name="networks"
-                      value={n.code}
-                      defaultChecked={n.code === network || settings.networks.includes(n.code)}
-                      className={box}
-                    />
-                    {n.label}
-                  </label>
-                ))}
-              </div>
-            </fieldset>
-            <div className="mb-3">
-              <Label htmlFor="scheduledAt" required>
-                Date et heure
-              </Label>
-              <Input
-                id="scheduledAt"
-                name="scheduledAt"
-                type="datetime-local"
-                required
-                defaultValue={`${parisDay(slot)}T${parisTime(slot)}`}
-                className="max-w-64"
-              />
-            </div>
-            {kind === "story" ? (
-              <input type="hidden" name="caption" value="" />
-            ) : (
-              <div>
-                <Label htmlFor="caption" required>
-                  Légende
-                </Label>
-                <textarea id="caption" name="caption" required maxLength={2200} className={area} />
-                <div className="mt-3">
-                  <Label htmlFor="hashtags">Hashtags</Label>
-                  <Input
-                    id="hashtags"
-                    name="hashtags"
-                    defaultValue={settings.hashtags ?? ""}
-                    placeholder="#bistrot #paris11"
-                  />
-                  <p className="mt-1 text-xs text-muted">
-                    Ajoutés à la fin de la légende, gardés pour la prochaine fois.
-                  </p>
-                </div>
-              </div>
-            )}
-          </Card>
-        </ActionForm>
+      {idea?.caption && (
+        <div className="mb-4" data-from-idea={idea.key}>
+          <Alert tone="info" title={idea.title}>
+            {ideaPhoto
+              ? "La photo du plat et un texte sont proposés : relisez, corrigez, puis programmez."
+              : "Un texte est proposé : choisissez la photo, relisez, puis programmez."}
+          </Alert>
+        </div>
       )}
+      <ActionForm
+        action={reel ? scheduleVideoAction : schedulePhotoAction}
+        hidden={{ establishmentId: est.id, kind, back: `${base(network)}/programmer` }}
+        submit="Programmer"
+        pending="Programmation…"
+        className="space-y-4"
+      >
+        {reel ? (
+          <Card>
+            <CardTitle hint="Reel sur Instagram, vidéo sur la page Facebook.">Vidéo</CardTitle>
+            <VideoUpload establishmentId={est.id} />
+          </Card>
+        ) : (
+          <Card>
+            <CardTitle
+              hint={
+                kind === "carrousel"
+                  ? "Touchez 2 à 10 photos, dans l'ordre voulu."
+                  : "Touchez une photo, ou ajoutez-en une : elle servira aussi à vos autres réseaux."
+              }
+            >
+              {kind === "carrousel" ? "Photos" : "Photo"}
+            </CardTitle>
+            <PhotoPicker
+              key={kind}
+              multiple={kind === "carrousel"}
+              establishmentId={est.id}
+              initial={ideaPhoto ? [ideaPhoto.id] : []}
+              photos={pickable.map((p) => ({
+                id: p.id,
+                title: p.title,
+                url: `${p.url}?vignette=1`,
+                used: !!p.lastUse,
+              }))}
+            />
+          </Card>
+        )}
+        <Card>
+          <fieldset className="mb-3">
+            <legend className="mb-1.5 text-meta font-medium text-fg">Réseaux</legend>
+            <div className="flex flex-wrap gap-4">
+              {SOCIAL_NETWORKS.map((n) => (
+                <label key={n.code} className="flex items-center gap-2 text-sm">
+                  <input
+                    type="checkbox"
+                    name="networks"
+                    value={n.code}
+                    defaultChecked={n.code === network || settings.networks.includes(n.code)}
+                    className={box}
+                  />
+                  {n.label}
+                </label>
+              ))}
+            </div>
+          </fieldset>
+          <div className="mb-3">
+            <Label htmlFor="scheduledAt" required>
+              Date et heure
+            </Label>
+            <Input
+              id="scheduledAt"
+              name="scheduledAt"
+              type="datetime-local"
+              required
+              defaultValue={`${parisDay(slot)}T${parisTime(slot)}`}
+              className="max-w-64"
+            />
+          </div>
+          {kind === "story" ? (
+            <input type="hidden" name="caption" value="" />
+          ) : (
+            <div>
+              <CaptionField defaultValue={idea?.caption ?? ""} extraHashtags={settings.hashtags ?? ""} />
+              <div className="mt-3">
+                <Label htmlFor="hashtags">Hashtags</Label>
+                <Input
+                  id="hashtags"
+                  name="hashtags"
+                  defaultValue={settings.hashtags ?? ""}
+                  placeholder="#bistrot #paris11"
+                />
+                <p className="mt-1 text-xs text-muted">
+                  Ajoutés à la fin de la légende, gardés pour la prochaine fois.
+                </p>
+              </div>
+            </div>
+          )}
+        </Card>
+      </ActionForm>
     </>
   );
 }
@@ -504,6 +570,7 @@ export async function NetworkPhotos({ s, network, sp }: { s: Session; network: S
   const { est, filter } = await oneEstablishment(s, sp, `${base(network)}/photos`);
   const manage = hasPermission(s.ctx, "marketing.manage");
   const [lib, st] = await Promise.all([socialPhotoLibrary(s.ctx, est.id), getSocialSettings(s.ctx, est.id)]);
+  const { items, page, pages } = photoPage(nextThenNewest(lib.photos), sp.p);
   return (
     <>
       <PageHeader
@@ -515,7 +582,7 @@ export async function NetworkPhotos({ s, network, sp }: { s: Session; network: S
       <div className="mb-4 grid grid-cols-1 gap-4 lg:grid-cols-2">
         <Card>
           <CardTitle>
-            {lib.photos.length} photo{lib.photos.length > 1 ? "s" : ""} · {lib.unused} jamais publiée
+            {nombre(lib.photos.length)} photo{lib.photos.length > 1 ? "s" : ""} · {nombre(lib.unused)} jamais publiée
             {lib.unused > 1 ? "s" : ""}
           </CardTitle>
           {manage ? (
@@ -568,10 +635,19 @@ export async function NetworkPhotos({ s, network, sp }: { s: Session; network: S
         </Card>
       </div>
       {lib.photos.length > 0 && (
-        <ul className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-6" data-social-photos>
-          {lib.photos.map((p) => (
+        <ul
+          id="photos"
+          className="grid scroll-mt-20 grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-6"
+          data-social-photos
+        >
+          {items.map((p) => (
             <li key={p.id} className="overflow-hidden rounded-xl border border-border bg-surface">
-              <Img src={p.url} alt={p.title} className="aspect-square w-full object-cover" loading="lazy" />
+              <Img
+                src={`${p.url}?vignette=1`}
+                alt={p.title}
+                className="aspect-square w-full object-cover"
+                loading="lazy"
+              />
               <div className="space-y-1 p-2">
                 <p className="truncate text-xs font-medium">{p.title}</p>
                 {p.lastUse ? (
@@ -584,6 +660,13 @@ export async function NetworkPhotos({ s, network, sp }: { s: Session; network: S
           ))}
         </ul>
       )}
+      <Pager
+        page={page}
+        pages={pages}
+        href={(n) => `${base(network)}/photos?e=${est.id}${n > 1 ? `&p=${n}` : ""}#photos`}
+        label="Pages des photos"
+        className="mt-4"
+      />
       {manage && (
         <p className="mt-3 text-xs">
           <Link href="/reputation/photos" className="text-accent underline underline-offset-2">
@@ -658,9 +741,9 @@ export async function SocialStatsAll({ s, sp }: { s: Session; sp: SP }) {
       ) : (
         <>
           <h2 className="mb-3 text-body font-semibold text-fg">Les deux réseaux</h2>
-          <div className="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3" data-social-figures="all">
+          <div className="mb-6 grid grid-cols-2 gap-2 sm:gap-4 xl:grid-cols-3" data-social-figures="all">
             {keep(all.figures, "all").map((f) => (
-              <FigureCard key={f.key} figure={f} />
+              <FigureCard key={f.key} figure={f} compact />
             ))}
           </div>
           <div className="mb-6 grid grid-cols-1 gap-6 xl:grid-cols-2">
@@ -672,9 +755,9 @@ export async function SocialStatsAll({ s, sp }: { s: Session; sp: SP }) {
             ).map(([n, st]) => (
               <section key={n} data-social-figures={n}>
                 <h2 className="mb-3 text-body font-semibold text-fg">{LABEL[n]}</h2>
-                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <div className="grid grid-cols-2 gap-2 sm:gap-4">
                   {keep(st.figures, n).map((f) => (
-                    <FigureCard key={f.key} figure={f} />
+                    <FigureCard key={f.key} figure={f} compact />
                   ))}
                 </div>
               </section>
@@ -683,45 +766,82 @@ export async function SocialStatsAll({ s, sp }: { s: Session; sp: SP }) {
           {rows.length === 0 ? (
             <EmptyState title="Aucune publication publiée sur la période" />
           ) : (
-            <Card className="overflow-x-auto p-0">
-              <table className={tableClass}>
-                <thead>
-                  <tr>
-                    <th>Publication</th>
-                    <th>Réseau</th>
-                    {STAT_METRICS.map((m) => (
-                      <th key={m.code} className="text-right">
-                        {m.label}
-                      </th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody>
-                  {rows.map(({ p, n }) => (
-                    <tr key={`${p.id}-${n}`}>
-                      <td>
-                        <Link href={`/reseaux-sociaux/${p.id}`} className="hover:text-accent">
-                          {p.visualTitle ?? (p.caption.slice(0, 40) || kindLabel(p.kind))}
-                        </Link>
-                        <span className="block text-xs text-muted">
-                          {p.day} {p.time} · {kindLabel(p.kind)}
-                        </span>
-                      </td>
-                      <td>{LABEL[n]}</td>
+            <>
+              {/* Au téléphone, une carte par publication : le tableau de huit colonnes défilait sur le côté (C04-027). */}
+              <ul className="space-y-2 md:hidden" data-stats-cards>
+                {rows.map(({ p, n }) => (
+                  <li key={`${p.id}-${n}`} className="rounded-2xl border border-border bg-surface p-4 shadow-xs">
+                    <Link href={`/reseaux-sociaux/${p.id}`} className="block text-sm font-semibold hover:text-accent">
+                      {p.visualTitle ?? (p.caption.slice(0, 40) || kindLabel(p.kind))}
+                    </Link>
+                    <p className="text-xs text-muted">
+                      {LABEL[n]} · {frLongDay(p.day, todayParis())} à {p.time} · {kindLabel(p.kind)}
+                    </p>
+                    {metricsOf(n).every((m) => !p.stats[n]?.[m.code]) ? (
+                      <p className="mt-2 text-xs text-muted">Chiffres : Donnée manquante</p>
+                    ) : (
+                      <dl className="mt-3 grid grid-cols-2 gap-x-3 gap-y-2 min-[360px]:grid-cols-3">
+                        {STAT_METRICS.filter((m) => metricsOf(n).some((x) => x.code === m.code)).map((m) => (
+                          <div key={m.code} className="min-w-0">
+                            <dt className="text-xs text-muted">{m.label}</dt>
+                            <dd className="num text-sm font-semibold">
+                              {p.stats[n]?.[m.code] ? (
+                                nombre(Number(p.stats[n]![m.code]))
+                              ) : (
+                                <span className="text-xs font-normal text-muted">Donnée manquante</span>
+                              )}
+                            </dd>
+                          </div>
+                        ))}
+                      </dl>
+                    )}
+                  </li>
+                ))}
+              </ul>
+              <Card className="hidden overflow-x-auto p-0 md:block">
+                <table className={tableClass}>
+                  <thead>
+                    <tr>
+                      <th>Publication</th>
+                      <th>Réseau</th>
                       {STAT_METRICS.map((m) => (
-                        <td key={m.code} className="num text-right">
-                          {metricsOf(n).some((x) => x.code === m.code) ? (
-                            (p.stats[n]?.[m.code] ?? <span className="text-xs text-muted">Donnée manquante</span>)
-                          ) : (
-                            <span className="text-xs text-muted">—</span>
-                          )}
-                        </td>
+                        <th key={m.code} className="text-right">
+                          {m.label}
+                        </th>
                       ))}
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-            </Card>
+                  </thead>
+                  <tbody>
+                    {rows.map(({ p, n }) => (
+                      <tr key={`${p.id}-${n}`}>
+                        <td className="min-w-48">
+                          <Link href={`/reseaux-sociaux/${p.id}`} className="hover:text-accent">
+                            {p.visualTitle ?? (p.caption.slice(0, 40) || kindLabel(p.kind))}
+                          </Link>
+                          <span className="block text-xs text-muted">
+                            {frLongDay(p.day, todayParis())} à {p.time} · {kindLabel(p.kind)}
+                          </span>
+                        </td>
+                        <td>{LABEL[n]}</td>
+                        {STAT_METRICS.map((m) => (
+                          <td key={m.code} className="num text-right">
+                            {metricsOf(n).some((x) => x.code === m.code) ? (
+                              p.stats[n]?.[m.code] ? (
+                                nombre(Number(p.stats[n]![m.code]))
+                              ) : (
+                                <span className="text-xs text-muted">Donnée manquante</span>
+                              )
+                            ) : (
+                              <span className="text-xs text-muted">—</span>
+                            )}
+                          </td>
+                        ))}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </Card>
+            </>
           )}
         </>
       )}
@@ -759,7 +879,8 @@ export async function InstagramProfileView({ s, sp }: { s: Session; sp: SP }) {
             <div>
               <p className="text-lg font-bold">@{profile.username}</p>
               <p className="text-sm text-muted">
-                {profile.followers ?? "—"} abonnés · {profile.posts ?? "—"} publications
+                {profile.followers !== null ? pluriel(profile.followers, "abonné") : "Abonnés : donnée manquante"} ·{" "}
+                {profile.posts !== null ? pluriel(profile.posts, "publication") : "publications : donnée manquante"}
               </p>
             </div>
           </div>
@@ -880,17 +1001,15 @@ export async function FacebookPageView({ s, sp }: { s: Session; sp: SP }) {
               </fieldset>
             </ActionForm>
           </Card>
-          <Card>
-            <CardTitle>Instagram</CardTitle>
-            <p className="text-sm text-muted">
-              Bio et photo de profil : Meta ne permet pas de les changer depuis un logiciel.
-            </p>
-            {page.link && (
+          {page.link && (
+            <Card>
+              <CardTitle>Vérifier sur Facebook</CardTitle>
+              <p className="text-sm text-muted">Vos clients voient la page telle qu&apos;elle est sur Facebook.</p>
               <a href={page.link} target="_blank" rel="noopener noreferrer" className={`${small} mt-3`}>
                 Voir ma page Facebook
               </a>
-            )}
-          </Card>
+            </Card>
+          )}
         </div>
       )}
     </>

@@ -4,13 +4,14 @@
  * les dépôts de plus d'une heure, même si personne n'utilise l'outil entre-temps. Serveur seulement.
  */
 import { sweepUploads } from "@/lib/fichiers/upload-staging";
+import { sweepJobs } from "./jobs";
 import { sweepResults } from "./results";
 
 export const JANITOR_EVERY_MS = 5 * 60 * 1000;
 
 /** Un passage de nettoyage ; une erreur n'arrête jamais les passages suivants. */
 export async function janitorPass(now = Date.now()): Promise<void> {
-  await Promise.allSettled([sweepResults(now), sweepUploads(now)]);
+  await Promise.allSettled([sweepResults(now), sweepUploads(now), sweepJobs(now)]);
 }
 
 const g = globalThis as { __altairPdfJanitor?: ReturnType<typeof setInterval> };

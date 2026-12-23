@@ -8,8 +8,11 @@ import {
   previewCompanyDeletion,
   type CompanyDeletionPreview,
 } from "@/lib/services/account/company-deletion";
+import { isTransferBlocker } from "@/lib/services/account/establishment-deletion";
 import { Alert, Card, CardTitle, PageHeader } from "@/components/ui/primitives";
 import { DeleteCompanyForm } from "./form";
+import { TransferBlockerHelp } from "@/components/admin/transfer-blocker-help";
+import { isCentralPurchasing } from "@/lib/purchasing/central";
 import { ArchiveStep } from "@/components/admin/archive-step";
 import { recentExportAt } from "@/lib/services/account/export-archive-gate";
 import { canDeleteStructure, DELETE_RIGHT_MESSAGE } from "@/lib/services/account/structure-deletion-rights";
@@ -142,6 +145,7 @@ export default async function DeleteCompanyPage({ params }: { params: Promise<{ 
           {p.blockers.length > 0 ? (
             <Alert tone="danger" title="Suppression impossible pour le moment.">
               Des données d&apos;un établissement d&apos;une autre société en dépendent : {p.blockers.join(", ")}.
+              {p.blockers.some(isTransferBlocker) && <TransferBlockerHelp central={isCentralPurchasing(s.user)} />}
             </Alert>
           ) : (
             <DeleteCompanyForm

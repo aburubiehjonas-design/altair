@@ -735,7 +735,7 @@ export async function setRequireMfa(ctx: AccessContext, requireMfa: boolean, dbx
       .from(schema.users)
       .where(eq(schema.users.id, ctx.userId));
     if (!me?.at)
-      throw new MemberError("Activez d'abord la double authentification sur votre propre compte (Mon profil).");
+      throw new MemberError("Activez d'abord la double authentification sur votre propre compte (Mon compte).");
   }
   await dbx.transaction(async (tx) => {
     await tx.update(schema.organizations).set({ requireMfa }).where(eq(schema.organizations.id, ctx.organizationId));

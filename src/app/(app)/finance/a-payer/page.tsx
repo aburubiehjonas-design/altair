@@ -220,7 +220,7 @@ export default async function PayablesPage({
                 </Select>
                 <button
                   type="submit"
-                  className="h-10 rounded-btn border border-border bg-surface px-3 text-sm font-semibold shadow-xs hover:bg-surface-2"
+                  className="h-10 shrink-0 rounded-btn border border-border bg-surface px-3 text-sm font-semibold shadow-xs hover:bg-surface-2"
                 >
                   Voir
                 </button>

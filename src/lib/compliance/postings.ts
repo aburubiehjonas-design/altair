@@ -564,7 +564,7 @@ export const LEGAL_LEVEL_LABEL = {
   effectif: "Selon l'effectif",
   situation: "Selon les locaux",
 } as const;
-export const LEGAL_MEDIUM_LABEL = { affichage: "Au mur", tout_moyen: "Au mur ou dans l'appli" } as const;
+export const LEGAL_MEDIUM_LABEL = { affichage: "Papier au mur exigé", tout_moyen: "Mur ou appli, au choix" } as const;
 
 /** Lignes horaires depuis les modèles de shift de l'établissement (début, fin, pause, coupure), ou null s'il n'y en a pas. */
 export function collectiveHoursText(

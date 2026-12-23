@@ -117,6 +117,9 @@ export function globalAccountKey(userId: string | null, normalizedLogin: string)
     : `acct-all:${createHash("sha256").update(normalizedLogin).digest("hex").slice(0, 32)}`;
 }
 
+/** Clé des essais du mot de passe actuel dans Mon compte (audit 360° C18-002). */
+export const passwordCheckKey = (userId: string) => `acct-pw:user:${userId}`;
+
 /** Remet à zéro le compteur « toutes IP » d'un compte (nouveau mot de passe choisi par le lien reçu par e-mail). */
 export async function clearAccountFailures(
   userId: string,
@@ -126,6 +129,9 @@ export async function clearAccountFailures(
   await dbx
     .delete(schema.authThrottle)
     .where(and(eq(schema.authThrottle.ip, globalAccountKey(userId, "")), eq(schema.authThrottle.kind, "login_global")));
+  await dbx
+    .delete(schema.authThrottle)
+    .where(and(eq(schema.authThrottle.ip, passwordCheckKey(userId)), eq(schema.authThrottle.kind, "account_password")));
   // Verrous par couple (identifiant, IP) de cet e-mail ou nom d'utilisateur : le titulaire qui vient de prouver qu'il
   // reçoit ses e-mails peut se reconnecter tout de suite.
   for (const l of logins) {
@@ -137,6 +143,45 @@ export async function clearAccountFailures(
         and(sql`starts_with(${schema.authThrottle.ip}, ${prefix})`, eq(schema.authThrottle.kind, "login_account")),
       );
   }
+}
+
+/**
+ * Connexion bloquée en ce moment, par compte (Admin ALTAIR › Comptes) : « verrou » après trop d'essais depuis une même
+ * connexion, « protection » quand le compte est visé depuis plusieurs adresses IP. Mêmes compteurs et seuils que `login`.
+ */
+export async function accountLocks(
+  users: { id: string; email: string; username: string | null }[],
+  dbx: DB = defaultDb,
+): Promise<Map<string, "verrou" | "protection">> {
+  const out = new Map<string, "verrou" | "protection">();
+  if (!users.length) return out;
+  const t = schema.authThrottle;
+  const rows = await dbx
+    .select({ key: t.ip, kind: t.kind, n: sql<number>`count(*)::int` })
+    .from(t)
+    .where(
+      sql`(${t.kind} = 'login_account' AND ${t.createdAt} > ${new Date(Date.now() - LOCK_MINUTES * 60_000)})
+        OR (${t.kind} = 'login_global' AND ${t.createdAt} > ${new Date(Date.now() - ACCOUNT_GLOBAL_WINDOW_MINUTES * 60_000)})`,
+    )
+    .groupBy(t.ip, t.kind)
+    .having(sql`count(*) >= ${Math.min(MAX_FAILED_LOGINS, ACCOUNT_GLOBAL_MAX_FAILURES)}`);
+  for (const u of users) {
+    const global = rows.find((r) => r.kind === "login_global" && r.key === globalAccountKey(u.id, ""));
+    if ((global?.n ?? 0) >= ACCOUNT_GLOBAL_MAX_FAILURES) {
+      out.set(u.id, "protection");
+      continue;
+    }
+    const prefixes = [u.email, u.username]
+      .filter((l): l is string => !!l)
+      .map((l) => accountKey(l.trim().toLowerCase(), null).replace(/\|\?$/, "|"));
+    if (
+      rows.some(
+        (r) => r.kind === "login_account" && r.n >= MAX_FAILED_LOGINS && prefixes.some((x) => r.key.startsWith(x)),
+      )
+    )
+      out.set(u.id, "verrou");
+  }
+  return out;
 }
 
 async function isKnownDevice(userId: string, token: string | null | undefined, dbx: DB): Promise<boolean> {
@@ -151,9 +196,10 @@ async function isKnownDevice(userId: string, token: string | null | undefined, d
 
 /**
  * Limitation de débit par adresse IP : nombre d'échecs récents (connexion, double authentification), tous comptes confondus.
+ * `own` : essais déjà réservés par l'appelant, non comptés (connexion).
  * Les demandes d'inscription et de renvoi du lien ne comptent pas : ce ne sont pas des échecs (elles ont leurs propres limites).
  */
-export async function isThrottled(ip: string | null, dbx: DB = defaultDb): Promise<boolean> {
+export async function isThrottled(ip: string | null, dbx: DB = defaultDb, own = 0): Promise<boolean> {
   if (!ip) return false;
   const since = new Date(Date.now() - THROTTLE_WINDOW_MINUTES * 60_000);
   const [row] = await dbx
@@ -166,7 +212,7 @@ export async function isThrottled(ip: string | null, dbx: DB = defaultDb): Promi
         gt(schema.authThrottle.createdAt, since),
       ),
     );
-  if ((row?.n ?? 0) >= THROTTLE_MAX_FAILURES) return true;
+  if ((row?.n ?? 0) - own >= THROTTLE_MAX_FAILURES) return true;
   const [day] = await dbx
     .select({ n: sql<number>`count(*)::int` })
     .from(schema.authThrottle)
@@ -177,7 +223,7 @@ export async function isThrottled(ip: string | null, dbx: DB = defaultDb): Promi
         gt(schema.authThrottle.createdAt, new Date(Date.now() - 24 * 3_600_000)),
       ),
     );
-  return (day?.n ?? 0) >= THROTTLE_DAY_MAX_FAILURES;
+  return (day?.n ?? 0) - own >= THROTTLE_DAY_MAX_FAILURES;
 }
 
 /** Événements comptés par adresse IP : échecs de connexion ou de double authentification, demandes d'inscription et de renvoi du lien. */
@@ -190,7 +236,8 @@ export type ThrottleKind =
   | "signup_resend"
   | "signup_siret"
   | "share"
-  | "tablet_pair";
+  | "tablet_pair"
+  | "account_password";
 /** Types comptés comme échecs par isThrottled. */
 const FAILURE_KINDS: ThrottleKind[] = ["login", "mfa"];
 
@@ -323,7 +370,6 @@ function accountKey(normalizedEmail: string, ip: string | null): string {
 }
 
 export async function login(email: string, password: string, meta: Meta, dbx: DB = defaultDb): Promise<LoginResult> {
-  const throttled = await isThrottled(meta.ip, dbx);
   const normalized = email.trim().toLowerCase();
   const key = accountKey(normalized, meta.ip);
   // Identifiant : l'e-mail, ou le nom d'utilisateur choisi dans Mon compte (v0.303). Un nom d'utilisateur ne contient jamais « @ ».
@@ -339,17 +385,60 @@ export async function login(email: string, password: string, meta: Meta, dbx: DB
       )
       .limit(1),
   );
+  // Un essai est réservé AVANT de vérifier le mot de passe, puis rendu s'il était bon (chantier 13, C13-006) : des dizaines
+  // d'essais envoyés au même instant ne dépassent plus la limite, chacun voit les essais déjà réservés par les autres.
+  const gkey = globalAccountKey(user?.id ?? null, normalized);
+  const reserved = await dbx
+    .insert(schema.authThrottle)
+    .values([
+      { ip: key, kind: "login_account" },
+      { ip: gkey, kind: "login_global" },
+      ...(meta.ip ? [{ ip: meta.ip, kind: "login" }] : []),
+    ])
+    .returning({ id: schema.authThrottle.id, kind: schema.authThrottle.kind });
+  const reservedIds = reserved.map((r) => r.id);
+  const globalId = reserved.find((r) => r.kind === "login_global")!.id;
+  const release = (...kinds: ThrottleKind[]) =>
+    dbx
+      .delete(schema.authThrottle)
+      .where(
+        and(
+          inArray(schema.authThrottle.id, reservedIds),
+          kinds.length ? inArray(schema.authThrottle.kind, kinds) : undefined,
+        ),
+      );
+  /** Rang exact de cet essai parmi ceux du compte : un seul atteint le seuil, même quand plusieurs arrivent ensemble. */
+  const firstOverGlobal = async () => {
+    const T = schema.authThrottle;
+    const [row] = await dbx
+      .select({ n: sql<number>`count(*)::int` })
+      .from(T)
+      .where(
+        and(
+          eq(T.ip, gkey),
+          eq(T.kind, "login_global"),
+          gt(T.createdAt, new Date(Date.now() - ACCOUNT_GLOBAL_WINDOW_MINUTES * 60_000)),
+          sql`(${T.createdAt}, ${T.id}) <= (SELECT o.created_at, o.id FROM auth_throttle o WHERE o.id = ${globalId})`,
+        ),
+      );
+    return row?.n === ACCOUNT_GLOBAL_MAX_FAILURES;
+  };
+  // Essais des autres, le sien non compté.
+  const throttled = await isThrottled(meta.ip, dbx, 1);
   // Wi-Fi partagé du restaurant (AP-05, audit applis v0.571) : quand l'adresse IP est bloquée par les échecs d'autres
   // personnes, un appareil déjà utilisé par ce compte (témoin « appareil ») passe encore ; un inconnu reste bloqué.
-  if (throttled && !(user && (await isKnownDevice(user.id, meta.deviceToken, dbx))))
+  if (throttled && !(user && (await isKnownDevice(user.id, meta.deviceToken, dbx)))) {
+    await release();
     return { ok: false, reason: "throttled", delayMs: TARPIT_MAX_MS };
+  }
+  const lockedHere = (await countRecent(key, "login_account", LOCK_MINUTES, dbx)) - 1 >= MAX_FAILED_LOGINS;
+  const globalBefore = (await countRecent(gkey, "login_global", ACCOUNT_GLOBAL_WINDOW_MINUTES, dbx)) - 1;
   // Le mot de passe est toujours vérifié (empreinte factice si l'adresse est inconnue) : même travail, même durée,
   // et aucun état du compte (désactivé, verrouillé) n'est annoncé avant un mot de passe correct.
   dummyHash ??= hashPassword("altair-dummy-password-0");
   const valid = user
     ? await verifyPassword(user.passwordHash, password)
     : (await verifyPassword(await dummyHash, password), false);
-  const gkey = globalAccountKey(user?.id ?? null, normalized);
   // Enlisement : délai d'après les échecs récents depuis cette IP et sur ce compte (le plus élevé des deux).
   const slow = async () => {
     const delayMs = tarpitDelayMs(
@@ -360,26 +449,25 @@ export async function login(email: string, password: string, meta: Meta, dbx: DB
     );
     return delayMs ? { delayMs } : {};
   };
-  const lockedHere = (await countRecent(key, "login_account", LOCK_MINUTES, dbx)) >= MAX_FAILED_LOGINS;
   if (lockedHere) {
-    // Un essai sur un couple verrouillé compte aussi pour l'IP : changer d'identifiant ne remet rien à zéro.
-    await recordFailure(meta.ip, "login", dbx);
+    // Un essai sur un couple verrouillé compte seulement pour l'IP : changer d'identifiant ne remet rien à zéro.
+    await release("login_account", "login_global");
     return { ok: false, reason: "locked", ...(await slow()) };
   }
   // S-02 : compte visé depuis plusieurs adresses IP. Un appareil déjà utilisé par ce compte passe toujours.
-  const globalBefore = await countRecent(gkey, "login_global", ACCOUNT_GLOBAL_WINDOW_MINUTES, dbx);
   const protectedNow =
     globalBefore >= ACCOUNT_GLOBAL_MAX_FAILURES && !(user && (await isKnownDevice(user.id, meta.deviceToken, dbx)));
 
   if (!user || !valid || protectedNow) {
-    await recordFailure(meta.ip, "login", dbx);
-    await dbx.insert(schema.authThrottle).values({ ip: gkey, kind: "login_global" });
     // Rafale sur la plateforme (S-10) : l'appelant prévient le fondateur (une fois par heure au plus).
     const burst = (await countAll("login", PLATFORM_BURST_MINUTES, dbx)) >= PLATFORM_BURST_FAILURES;
-    // Seuil franchi à cet essai : le titulaire est prévenu une seule fois par fenêtre.
-    const accountUserId = user && globalBefore + 1 === ACCOUNT_GLOBAL_MAX_FAILURES ? user.id : null;
+    // Seuil franchi à cet essai : le titulaire est prévenu une seule fois par fenêtre, même sous une rafale où plusieurs
+    // essais lisent le même compte (le plus ancien essai au-delà du seuil prévient, C13-012).
+    const accountUserId = user && (await firstOverGlobal()) ? user.id : null;
     const alert = accountUserId || burst ? { accountUserId, burst } : undefined;
     if (protectedNow) {
+      // Compte protégé : l'essai compte pour le compte entier, pas pour le couple (identifiant, adresse IP).
+      await release("login_account");
       if (user)
         await writeAudit(dbx, {
           organizationId: null,
@@ -391,7 +479,6 @@ export async function login(email: string, password: string, meta: Meta, dbx: DB
         });
       return { ok: false, reason: "protected", ...(await slow()), ...(alert ? { alert } : {}) };
     }
-    await dbx.insert(schema.authThrottle).values({ ip: key, kind: "login_account" });
     const lock = (await countRecent(key, "login_account", LOCK_MINUTES, dbx)) >= MAX_FAILED_LOGINS;
     if (user) {
       await dbx
@@ -409,6 +496,7 @@ export async function login(email: string, password: string, meta: Meta, dbx: DB
     }
     return { ok: false, reason: lock ? "locked" : "invalid", ...(await slow()), ...(alert ? { alert } : {}) };
   }
+  await release();
   if (user.disabledAt) return { ok: false, reason: "disabled" };
   // Inscription publique (v0.685, décision du porteur du 20/12/2026) : adresse e-mail à confirmer par le lien reçu avant la
   // première connexion. Dit seulement après le bon mot de passe : la réponse ne révèle rien à qui ne le connaît pas.
@@ -462,7 +550,7 @@ export async function login(email: string, password: string, meta: Meta, dbx: DB
   return createSession(user.id, meta, dbx);
 }
 
-/** Rythme d'écriture de l'activité d'une session d'administrateur (jamais une écriture par requête). */
+/** Rythme d'écriture de l'activité d'une session (jamais une écriture par requête). */
 export const SEEN_EVERY_MS = 5 * 60_000;
 
 export async function getSession(token: string, dbx: DB = defaultDb) {
@@ -477,6 +565,18 @@ export async function getSession(token: string, dbx: DB = defaultDb) {
       .limit(1),
   );
   if (!row || row.user.disabledAt) return null;
+  // Dernière activité, pour « Appareils connectés » : au plus une écriture toutes les 5 minutes par session, et jamais une page
+  // refusée si l'écriture échoue.
+  const stale = () => Date.now() - (row.session.lastSeenAt ?? row.session.createdAt).getTime() > SEEN_EVERY_MS;
+  const noteSeen = async (more: { expiresAt?: Date } = {}) => {
+    const set = { lastSeenAt: new Date(), ...more };
+    try {
+      await dbx.update(schema.sessions).set(set).where(eq(schema.sessions.id, row.session.id));
+      Object.assign(row.session, set);
+    } catch (e) {
+      console.error("[session] activité", e);
+    }
+  };
   // Session de l'administrateur ALTAIR (hors assistance) : 1 h de plus à chaque passage, jamais plus de 8 h après la connexion.
   // Écrite au plus une fois toutes les 5 minutes (pas une écriture par requête).
   // La dernière activité (page « Appareils connectés ») est notée au même rythme, assistance comprise.
@@ -495,15 +595,9 @@ export async function getSession(token: string, dbx: DB = defaultDb) {
   } else if (storeAppFromUserAgent(row.session.userAgent)) {
     // Session d'une application des stores : prolongée à l'usage (jamais une session d'assistance).
     const want = appSessionExpiry(row.session.createdAt, new Date());
-    if (want.getTime() - row.session.expiresAt.getTime() > DAY_MS) {
-      try {
-        await dbx.update(schema.sessions).set({ expiresAt: want }).where(eq(schema.sessions.id, row.session.id));
-        row.session.expiresAt = want;
-      } catch (e) {
-        console.error("[session] prolongation", e);
-      }
-    }
-  }
+    if (want.getTime() - row.session.expiresAt.getTime() > DAY_MS) await noteSeen({ expiresAt: want });
+    else if (stale()) await noteSeen();
+  } else if (stale()) await noteSeen();
   return row;
 }
 

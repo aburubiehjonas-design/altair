@@ -1,3 +1,4 @@
+import { cache } from "react";
 import { pluriel } from "@/lib/format/pluriel";
 import { and, eq, gte, inArray, lte, max, sql } from "drizzle-orm";
 import {
@@ -171,6 +172,18 @@ export async function loadOperatingInputs(
   period: Period,
   dbx: DB = defaultDb,
 ) {
+  // Audit vitesse du 23/12/2026 : le Pré-bilan, Mon argent et le Bénéfice demandent la même année deux ou trois fois dans la
+  // même page. Une seule lecture par affichage (mémoire de requête de React) ; une transaction relit toujours sa base.
+  if (dbx !== defaultDb) return operatingInputsUncached(ctx, establishmentIds, period, dbx);
+  return operatingInputsMemo(ctx.organizationId, ctx.userId, establishmentIds.join(","), period.from, period.to, ctx);
+}
+
+const operatingInputsMemo = cache(
+  (_org: string, _user: string, ests: string, from: string, to: string, ctx: AccessContext) =>
+    operatingInputsUncached(ctx, ests ? ests.split(",") : [], { from, to }, defaultDb),
+);
+
+async function operatingInputsUncached(ctx: AccessContext, establishmentIds: string[], period: Period, dbx: DB) {
   const inventories = await validatedInventorySnapshots(ctx, establishmentIds, period, dbx);
   const dates = inventories.map((i) => i.countDate);
   const wide: Period = {
@@ -530,6 +543,7 @@ export function operatingResultFromInputs(
     days: pi.days.filter((d) => ests.has(d.establishmentId)),
     bonuses: (pi.bonuses ?? []).filter((x) => ests.has(x.establishmentId)),
     contextDays: (pi.contextDays ?? []).filter((d) => ests.has(d.establishmentId)),
+    leaveDays: pi.leaveDays,
     versions: pi.versions.filter((v) => ests.has(v.establishmentId)),
     notes: pi.notes.filter((n) => ests.has(n.establishmentId)),
     // K-109 : sans « team.view », un établissement d'un seul salarié valorisé voit montants et heures masqués.
@@ -542,10 +556,16 @@ export function operatingResultFromInputs(
   const sales = inp.sales.filter((s) => ests.has(s.establishmentId));
   // Commissions des plateformes et redevances (FIN-FEES-001) : estimées sur les ventes, sauf les jours couverts par une
   // charge réelle du même poste (charge saisie, Pennylane, ou facture d'achat : son mois entier).
-  const monthOf = (d: string) => ({
-    periodStart: `${d.slice(0, 7)}-01`,
-    periodEnd: addDays(`${addDays(`${d.slice(0, 7)}-28`, 4).slice(0, 7)}-01`, -1),
-  });
+  const months = new Map<string, { periodStart: string; periodEnd: string }>();
+  const monthOf = (d: string) => {
+    const key = d.slice(0, 7);
+    let m = months.get(key);
+    if (!m) {
+      const b = monthBounds(key);
+      months.set(key, (m = { periodStart: b.from, periodEnd: b.to }));
+    }
+    return m;
+  };
   const real: RealCharge[] = [
     ...dedup.kept.map((e) => ({
       establishmentId: e.establishmentId,

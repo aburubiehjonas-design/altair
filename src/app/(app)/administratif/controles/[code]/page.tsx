@@ -187,7 +187,7 @@ export default async function ControlePage({
                       </p>
                     </div>
                     <span className="max-sm:flex-1">
-                      <StateBadge state={x.state} />
+                      <StateBadge state={x.state} label={x.badge} />
                     </span>
                     {(x.state === "manquant" || x.state === "verifier") && (
                       <Link href={x.href} aria-label={`${fix(x)} : ${x.label}`} className={linkButton()}>

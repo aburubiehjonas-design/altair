@@ -4,6 +4,7 @@
  * Côté salarié, l'accès repose sur le lien fiche ↔ compte (`employees.user_id`) : on ne voit que soi.
  * Côté direction : team.view / team.manage, filtrage organisation et établissement, audit de chaque écriture.
  */
+import { withVisibleKinds } from "@/lib/team/absence-privacy";
 import { trouve } from "@/lib/format/sans-accent";
 import { openFileData, sealFileData } from "@/lib/team/file-crypt";
 import type { ABSENCE_KIND_CODES } from "@/lib/db/value-lists";
@@ -27,6 +28,7 @@ import { fileSensitivity, managerCanReadFile } from "@/lib/team/file-rules";
 import { mask, isActiveOn } from "@/lib/team/hr";
 import { ABSENCE_KINDS, addDays, mondayOf, weekDates, workedMinutes, realWorkedMinutes } from "@/lib/team/planning";
 import { open } from "@/lib/auth/secret-box";
+import { isErasedEmail } from "@/lib/services/account/account-erasure";
 import { writeAudit } from "@/lib/services/core/audit";
 import { unSeulGeste } from "@/lib/services/core/double-geste";
 import { assertNotAssistance } from "@/lib/services/core/assistance-guard";
@@ -48,6 +50,9 @@ import {
 } from "@/lib/team/access-parts";
 import { DomainError } from "@/lib/errors";
 import { isCalendarDay } from "@/lib/format/date-heure";
+import { departmentOf } from "@/lib/forecast/calendar";
+import { holidaysInLeave } from "@/lib/team/leave-holidays";
+import { type LeaveUnit } from "@/lib/team/leave";
 
 const frDay = (d: string) => d.split("-").reverse().join("/");
 /** « Congé payé du 02/12 au 05/12 », « Repos hebdomadaire le 03/12 (matin) ». */
@@ -1041,20 +1046,34 @@ export async function cancelAbsenceRequest(ctx: AccessContext, id: string, dbx: 
   });
 }
 
+/**
+ * Jours fériés compris dans une demande de congés payés et décomptés comme un congé (v0.889). Un férié chômé n'est pas un
+ * jour de congé ; un férié travaillé par le restaurant en est un : c'est au responsable de le dire en acceptant.
+ */
+export function holidaysInRequest(
+  r: { kind: string; part: string; startDate: string; endDate: string },
+  unit: LeaveUnit,
+  postalCode: string | null,
+): { date: string; label: string }[] {
+  return holidaysInLeave(r, unit, departmentOf(postalCode));
+}
+
 /** Demandes des établissements accessibles : en attente d'abord, puis les 20 dernières décisions. */
 export async function listAbsenceRequests(ctx: AccessContext, establishmentIds: string[], dbx: DB = defaultDb) {
   assertPermission(ctx, "team.view");
   const allowed = establishmentIds.filter((id) => canAccessEstablishment(ctx, id));
   if (!allowed.length) return { pending: [], decided: [] };
-  const rows = await dbx
+  const found = await dbx
     .select({
       r: schema.absenceRequests,
       firstName: schema.employees.firstName,
       lastName: schema.employees.lastName,
       team: schema.employees.team,
+      postalCode: schema.establishments.postalCode,
     })
     .from(schema.absenceRequests)
     .innerJoin(schema.employees, eq(schema.employees.id, schema.absenceRequests.employeeId))
+    .innerJoin(schema.establishments, eq(schema.establishments.id, schema.employees.establishmentId))
     .where(
       and(
         eq(schema.absenceRequests.organizationId, ctx.organizationId),
@@ -1062,6 +1081,7 @@ export async function listAbsenceRequests(ctx: AccessContext, establishmentIds: 
       ),
     )
     .orderBy(asc(schema.absenceRequests.startDate));
+  const rows = found.map((x) => ({ ...x, r: withVisibleKinds(ctx, [x.r])[0]! }));
   return {
     pending: rows.filter((x) => x.r.status === "en_attente"),
     decided: rows
@@ -1090,20 +1110,29 @@ export async function pendingRequestCount(ctx: AccessContext, dbx: DB = defaultD
   return rows.filter((r) => canAccessEstablishment(ctx, r.est)).length;
 }
 
-/** Accepter pose l'absence au planning (même règle que la saisie directe) ; refuser garde une trace avec le motif. */
+/**
+ * Accepter pose l'absence au planning (même règle que la saisie directe) ; refuser garde une trace avec le motif.
+ * `holidaysOff` : le restaurant est fermé les jours fériés de la période, posés « Jour férié chômé » et non en congés payés.
+ */
 export async function decideAbsenceRequest(
   ctx: AccessContext,
   id: string,
   accept: boolean,
   note?: string | null,
   dbx: DB = defaultDb,
+  opts: { holidaysOff?: boolean } = {},
 ) {
   assertPermission(ctx, "team.manage");
   if (!isUuid(id)) throw new SpaceError("Demande introuvable.", { code: "introuvable" });
   const [r] = await dbx
-    .select({ r: schema.absenceRequests, est: schema.employees.establishmentId })
+    .select({
+      r: schema.absenceRequests,
+      est: schema.employees.establishmentId,
+      postalCode: schema.establishments.postalCode,
+    })
     .from(schema.absenceRequests)
     .innerJoin(schema.employees, eq(schema.employees.id, schema.absenceRequests.employeeId))
+    .innerJoin(schema.establishments, eq(schema.establishments.id, schema.employees.establishmentId))
     .where(and(eq(schema.absenceRequests.id, id), eq(schema.absenceRequests.organizationId, ctx.organizationId)));
   if (!r) throw new SpaceError("Demande introuvable.", { code: "introuvable" });
   await requireEstablishment(ctx, r.est, dbx);
@@ -1137,13 +1166,17 @@ export async function decideAbsenceRequest(
         },
         tx,
       );
+    // Tous les fériés de la période, quel que soit le décompte (« ouvrables » : le plus large).
+    if (accept && opts.holidaysOff)
+      for (const h of holidaysInRequest(r.r, "ouvrables", r.postalCode))
+        await setAbsence(ctx, { employeeId: r.r.employeeId, date: h.date, kind: "ferie" }, tx);
     await writeAudit(tx, {
       organizationId: ctx.organizationId,
       userId: ctx.userId,
       action: accept ? "absence_request.accept" : "absence_request.refuse",
       entityType: "employee",
       entityId: r.r.employeeId,
-      after: { id, note: decisionNote },
+      after: { id, note: decisionNote, ...(accept && opts.holidaysOff ? { holidaysOff: true } : {}) },
     });
     const cfg = await teamMailConfig(ctx.organizationId, tx);
     const [e] = await tx
@@ -1157,14 +1190,15 @@ export async function decideAbsenceRequest(
         kind: "absence_reponse",
         title: `Demande d'absence ${accept ? "acceptée" : "refusée"}`,
         body: `${describeRequest(r.r)}${decisionNote ? ` · ${decisionNote}` : ""}`,
-        href: "/moi/profil",
+        // Absences de Mon espace : « /moi/profil » renvoyait un compte « Mon planning » à son planning, sans la réponse.
+        href: "/mon-planning/absences",
         email: ({ cfg: c }) =>
           absenceDecisionMail({
             firstName: e.firstName,
             what: describeRequest(r.r),
             accepted: accept,
             note: decisionNote,
-            link: `${c.appUrl}/moi/profil`,
+            link: `${c.appUrl}/mon-planning/absences`,
             sender: c.senderName,
           }),
       });
@@ -1206,6 +1240,8 @@ export async function employeeAccess(ctx: AccessContext, employeeId: string, dbx
     })
     .from(schema.users)
     .where(eq(schema.users.id, e.userId));
+  // Compte supprimé par le salarié lui-même (ADR-418) : un nouvel accès peut être ouvert.
+  if (u0 && isErasedEmail(u0.email)) return { linked: false as const, email: e.email };
   // Compte partagé créé par une autre organisation : sa dernière connexion et son état ne regardent pas cette organisation.
   const shared =
     !!u0 && u0.createdBy !== ctx.organizationId && (await hasMembershipOutside(dbx, e.userId, ctx.organizationId));
@@ -1359,7 +1395,13 @@ export async function grantEmployeeAccess(
       .where(sql`lower(${schema.users.email}) = ${email}`)
       .limit(1)
       .for("no key update");
-    if (e.userId && u && e.userId !== u.id) throw new SpaceError("La fiche est déjà reliée à un autre compte.");
+    if (e.userId && u && e.userId !== u.id) {
+      const [old] = await tx
+        .select({ email: schema.users.email })
+        .from(schema.users)
+        .where(eq(schema.users.id, e.userId));
+      if (old && !isErasedEmail(old.email)) throw new SpaceError("La fiche est déjà reliée à un autre compte.");
+    }
     const created = !u;
     if (!u) {
       u = await insertUser(tx, {

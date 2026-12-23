@@ -9,7 +9,8 @@
 import { francoOf, type Franco } from "@/lib/purchasing/franco";
 import { orderMailboxes } from "@/lib/services/purchasing/purchases";
 import { itemDisplayPhotos } from "@/lib/services/purchasing/product-photo-library";
-import { and, asc, eq, inArray, isNull, sql } from "drizzle-orm";
+import { createHash } from "node:crypto";
+import { and, asc, desc, eq, inArray, isNull, ne, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
@@ -28,7 +29,7 @@ import { requireEstablishment } from "@/lib/services/core/scope";
 import { stockLevels } from "@/lib/services/purchasing/products";
 import { offerPricesForSuppliers } from "@/lib/services/purchasing/supplier-offers";
 import { orderPlan } from "@/lib/services/purchasing/order-planning";
-import { namePackSize } from "@/lib/purchasing/pack-count";
+import { orderPack, type OrderPack } from "@/lib/purchasing/pack-count";
 import { establishmentOrderHabits } from "@/lib/services/purchasing/order-habits";
 import { habitByItem, type Habit } from "@/lib/purchasing/order-habits";
 import {
@@ -76,7 +77,10 @@ export interface CatalogItem {
   packSize: string | null;
   stock: string | null;
   status: string;
-  /** Quantité proposée (colis, ou unités de stock sans conditionnement) d'après la prévision et le stock cible. */
+  /**
+   * Quantité proposée d'après la prévision et le stock cible, toujours en UNITÉS DE STOCK (C03-001) : l'écran la ramène aux colis
+   * du fournisseur choisi, qui n'a pas forcément le colis de la fiche.
+   */
   suggested: string | null;
   /** D'où vient la quantité proposée (lot 2, A-14) : stock cible réglé, ou habitude des commandes passées. */
   suggestedFrom: "stock" | "habitude" | null;
@@ -174,6 +178,8 @@ async function dishesByItem(ctx: AccessContext, dbx: DB): Promise<Map<string, st
   return out;
 }
 
+const packFields = (p: OrderPack) => ({ packSize: p.size, packLabel: p.label });
+
 /** Quantité proposée : le stock cible réglé passe d'abord, sinon l'habitude quand le produit est à recommander. */
 function suggestion(
   fromStock: string | undefined,
@@ -241,7 +247,7 @@ export async function orderingCatalog(
         (plan) =>
           new Map<string, string>(
             plan.suppliers.flatMap((p) =>
-              p.lines.filter((l) => l.need.packs).map((l) => [l.itemId, l.need.packs!.toFixed(4)] as const),
+              p.lines.filter((l) => l.need.packs).map((l) => [l.itemId, l.need.units!.toFixed(4)] as const),
             ),
           ),
       )
@@ -276,9 +282,6 @@ export async function orderingCatalog(
     const base = comparisonBase(r.item.unit);
     const offers: CatalogOffer[] = [];
     const hiddenAt = new Set<string>();
-    // Pack lu dans le nom (bug porteur 14/12 : « Coca cola 6×1.5L » à 1,56 € « / bouteille ») : sans colis saisi ni sur l'offre ni
-    // sur la fiche, un produit compté à l'unité dont le nom dit « 6×1.5L » se commande par pack de 6 (prix du pack = 6 × prix unitaire).
-    const namePack = namePackSize(r.item);
     for (const [sid, m] of offerMaps) {
       const o = m.get(r.item.id);
       // Offre masquée dans la mercuriale (v0.222) : ce fournisseur n'est plus proposé pour ce produit.
@@ -294,14 +297,7 @@ export async function orderingCatalog(
         source: "mercuriale",
         priceDate: o.priceDate,
         label: o.label,
-        packSize: o.packSize ?? r.item.packSize ?? namePack,
-        packLabel: o.packSize
-          ? (o.packLabel ?? r.item.packLabel ?? "Colis")
-          : r.item.packSize
-            ? r.item.packLabel
-            : namePack
-              ? "Pack"
-              : r.item.packLabel,
+        ...packFields(orderPack(r.item, o)),
       });
     }
     const def = r.item.defaultSupplierId;
@@ -319,8 +315,8 @@ export async function orderingCatalog(
           source: last ? "dernier_prix" : "catalogue",
           priceDate: last?.date ?? r.item.catalogPriceDate ?? null,
           label: null,
-          packSize: r.item.packSize ?? namePack,
-          packLabel: r.item.packSize ? r.item.packLabel : namePack ? "Pack" : r.item.packLabel,
+          // Même colis que celui de l'enregistrement du bon, même si le prix de l'offre est illisible.
+          ...packFields(orderPack(r.item, offerMaps.get(def)?.get(r.item.id))),
         });
     }
     if (!offers.length) continue;
@@ -463,6 +459,56 @@ async function previousCartOrders(
   return Array.isArray(ids) ? ids.filter((x): x is string => typeof x === "string") : [];
 }
 
+/** Même panier reçu d'un second appareil (panier partagé) dans ce délai : un doublon, pas une nouvelle commande. */
+const SAME_CART_MINUTES = 5;
+
+/** Empreinte d'un panier : produits, fournisseurs, quantités, dates de livraison et envoi (ou brouillon). */
+function cartFingerprint(data: z.output<typeof cartSchema>): string {
+  const lines = data.lines.map((l) => `${l.itemId}:${l.supplierId}:${new D(l.amount).toString()}`).sort();
+  const dates = Object.entries(data.suppliers ?? {})
+    .map(([id, o]) => `${id}:${o?.expectedDate ?? ""}`)
+    .sort();
+  return createHash("sha256")
+    .update(JSON.stringify([data.send, lines, dates]))
+    .digest("hex");
+}
+
+/**
+ * Tablette et téléphone ouverts sur le même panier partagé : validé sur les deux à quelques secondes d'écart, il partait
+ * deux fois chez le fournisseur (identifiants d'envoi différents). Une commande annulée ou supprimée depuis ne compte pas.
+ */
+async function sameCartOrders(
+  dbx: DB,
+  organizationId: string,
+  establishmentId: string,
+  fingerprint: string,
+): Promise<string[] | null> {
+  const A = schema.auditLog,
+    O = schema.purchaseOrders;
+  const [row] = await dbx
+    .select({ after: A.after })
+    .from(A)
+    .where(
+      and(
+        eq(A.organizationId, organizationId),
+        eq(A.entityType, "establishment"),
+        eq(A.entityId, establishmentId),
+        eq(A.action, "purchase_order.cart"),
+        sql`${A.createdAt} > now() - make_interval(mins => ${SAME_CART_MINUTES})`,
+        sql`${A.after}->>'fingerprint' = ${fingerprint}`,
+      ),
+    )
+    .orderBy(desc(A.createdAt))
+    .limit(1);
+  const ids = (row?.after as { orderIds?: unknown } | null)?.orderIds;
+  if (!Array.isArray(ids) || !ids.length) return null;
+  const alive = await dbx
+    .select({ id: O.id })
+    .from(O)
+    .where(and(eq(O.organizationId, organizationId), inArray(O.id, ids as string[]), ne(O.status, "cancelled")));
+  return alive.length === ids.length ? (ids as string[]) : null;
+}
+
 /** Résultat d'un panier déjà reçu, relu depuis ses commandes (aucun envoi, aucun e-mail). */
 async function alreadySubmittedResults(ctx: AccessContext, orderIds: string[], dbx: DB): Promise<CartResult[]> {
   if (!orderIds.length) return [];
@@ -546,6 +592,7 @@ export async function submitCart(
     groups.set(l.supplierId, g);
   }
   const today = todayParis(now);
+  const fingerprint = cartFingerprint(data);
   let created: { id: string; supplierId: string; expectedDate: string }[];
   try {
     created = await createCartOrders();
@@ -561,6 +608,12 @@ export async function submitCart(
         await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`altair:cart:${data.submissionId}`}))`);
         const prev = await previousCartOrders(t, ctx.organizationId, data.establishmentId, data.submissionId);
         if (prev) throw new CartAlreadySubmitted(prev);
+        // Puis le même panier validé sur un autre appareil : un seul à la fois par établissement et par contenu.
+        await tx.execute(
+          sql`select pg_advisory_xact_lock(hashtext(${`altair:cart:${data.establishmentId}:${fingerprint}`}))`,
+        );
+        const twin = await sameCartOrders(t, ctx.organizationId, data.establishmentId, fingerprint);
+        if (twin) throw new CartAlreadySubmitted(twin);
       }
       const out: { id: string; supplierId: string; expectedDate: string }[] = [];
       for (const [sid, lines] of groups) {
@@ -604,7 +657,9 @@ export async function submitCart(
           orders: out.length,
           lines: data.lines.length,
           send: data.send,
-          ...(data.submissionId ? { submissionId: data.submissionId, orderIds: out.map((o) => o.id) } : {}),
+          ...(data.submissionId
+            ? { submissionId: data.submissionId, fingerprint, orderIds: out.map((o) => o.id) }
+            : {}),
         },
       });
       return out;

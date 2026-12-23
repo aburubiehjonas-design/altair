@@ -184,6 +184,7 @@ const GROUPS: { key: string; label: string; tables: Record<string, string> }[] =
       review_publications: "réponses publiées ou prévues sur Google",
       google_post_settings: "réglages des actualités Google",
       google_posts: "actualités Google prévues ou publiées",
+      google_listing_photos: "photos envoyées sur la fiche Google",
       leads: "contacts commerciaux",
       lead_activities: "suivis commerciaux",
       marketing_campaigns: "campagnes",
@@ -305,6 +306,10 @@ export interface PurgeRoot {
   organizationId: string;
 }
 
+/** Blocage que la personne peut lever elle-même : annuler les transferts (lien vers Stocks › Transferts à l'écran). */
+const TRANSFER_BLOCKER = "transferts de stock avec un autre établissement";
+export const isTransferBlocker = (b: string) => b.startsWith(TRANSFER_BLOCKER);
+
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 /** Tableau SQL d'UUID validés (`ARRAY[...]::uuid[]`, éventuellement vide : société sans établissement). */
 const uuidArray = (ids: string[]) => {
@@ -369,18 +374,53 @@ async function walk(dbx: Conn, root: PurgeRoot, scope: string[], mode: "count" |
     }
   }
   // Transferts de stock (FIN-STOCK-008) : si l'autre établissement reste en place, son stock en dépend → bloquant.
-  // Un transfert entre deux établissements effacés ensemble (même société) est simplement effacé.
-  const transfers = await count(
-    "stock_transfers",
-    `(from_establishment_id ${inScope}) <> (to_establishment_id ${inScope})`,
-  );
+  // Un transfert entre deux établissements effacés ensemble (même société) est simplement effacé. Un transfert annulé ne
+  // compte dans aucun stock : il part aussi (audit 360° C07-004, avant : suppression impossible pour toujours).
+  const transfers = await count("stock_transfers", `${crossTransfers(arr)} AND cancelled_at IS NULL`);
   if (transfers > 0) {
-    blockers.push(`transferts de stock avec un autre établissement (${transfers})`);
+    blockers.push(`${TRANSFER_BLOCKER} (${transfers})`);
     if (mode === "delete") return { counts, blockers };
   }
   await visit(root.table, rootWhere, [root.table]);
-  for (const [table, wheres] of seen) counts.set(table, await count(table, wheres.map((w) => `(${w})`).join(" OR ")));
+  // Audit vitesse du 23/12/2026 : les tables sont comptées par paquets dans une même requête (avant : une requête par table).
+  const tables = [...seen];
+  for (let i = 0; i < tables.length; i += 25) {
+    const part = tables.slice(i, i + 25);
+    const r = await dbx.execute<{ i: number; n: number }>(
+      sql.raw(
+        part
+          .map(
+            ([table, wheres], k) =>
+              `SELECT ${k} AS i, count(*)::int AS n FROM ${q(table)} WHERE ${wheres.map((w) => `(${w})`).join(" OR ")}`,
+          )
+          .join(" UNION ALL "),
+      ),
+    );
+    for (const row of r.rows) counts.set(part[row.i]![0], row.n);
+  }
   return { counts, blockers };
+}
+
+/** Transferts de stock entre un établissement du périmètre et un autre qui reste. */
+const crossTransfers = (arr: string) =>
+  `(from_establishment_id = ANY (${arr})) <> (to_establishment_id = ANY (${arr}))`;
+
+/**
+ * Efface les transferts ANNULÉS avec un établissement qui reste (leur création et leur annulation sont au journal). La garde
+ * « transfert figé » demande les deux établissements : elle est ouverte pour ces seules lignes, puis refermée.
+ */
+async function purgeCancelledTransfers(tx: Tx, scope: string[]): Promise<number> {
+  const where = `${crossTransfers(uuidArray(scope))} AND cancelled_at IS NOT NULL`;
+  const rows = (
+    await tx.execute(
+      sql.raw(`SELECT id, from_establishment_id AS a, to_establishment_id AS b FROM stock_transfers WHERE ${where}`),
+    )
+  ).rows as { id: string; a: string; b: string }[];
+  if (!rows.length) return 0;
+  const ids = [...new Set(rows.flatMap((r) => [r.a, r.b]))];
+  await tx.execute(sql`SELECT set_config('altair.purge_establishment', ${ids.join(",")}, true)`);
+  await tx.execute(sql.raw(`DELETE FROM stock_transfers WHERE id = ANY (${uuidArray(rows.map((r) => r.id))})`));
+  return rows.length;
 }
 
 /** Ce qui serait effacé pour ce périmètre (aucune modification). */
@@ -395,8 +435,10 @@ export async function previewScope(dbx: Conn, root: PurgeRoot, scope: string[], 
  */
 export async function purgeScope(tx: Tx, root: PurgeRoot, scope: string[]) {
   uuidArray(scope);
+  const cancelled = await purgeCancelledTransfers(tx, scope);
   await tx.execute(sql`SELECT set_config('altair.purge_establishment', ${scope.join(",")}, true)`);
   const { counts, blockers } = await walk(tx, root, scope, "delete");
+  if (cancelled) counts.set("stock_transfers", (counts.get("stock_transfers") ?? 0) + cancelled);
   await tx.execute(sql`SELECT set_config('altair.purge_establishment', '', true)`);
   return { counts, blockers };
 }

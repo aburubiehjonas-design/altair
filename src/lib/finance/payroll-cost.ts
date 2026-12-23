@@ -6,6 +6,7 @@
  * Ce n'est ni une paie ni une écriture comptable : les bulletins restent établis par le cabinet de paie ou
  * l'expert-comptable, la comptabilité dans Pennylane.
  */
+import { memoize } from "@/lib/cache/memo";
 import { pluriel } from "@/lib/format/pluriel";
 import { D, toDecimal } from "./decimal";
 import { Money } from "./money";
@@ -19,7 +20,14 @@ import {
   type PayrollInjectable,
   type PayrollOverlap,
 } from "./double-count";
-import { EMPTY_SPLIT, addSplits, splitWeek, type WeekSplit } from "@/lib/team/payroll";
+import {
+  EMPTY_SPLIT,
+  addSplits,
+  paidLeaveThresholdMinutes,
+  splitWeek,
+  subSplits,
+  type WeekSplit,
+} from "@/lib/team/payroll";
 import type { HoursMethod } from "@/lib/team/day-hours";
 import type { RateMethod } from "@/lib/team/planning";
 
@@ -140,6 +148,8 @@ export interface PayrollEstimateInput {
    * savoir où commencent les heures supplémentaires d'une semaine coupée par la fin du mois (mois A + mois B = A..B).
    */
   contextDays?: readonly PayrollDayInput[];
+  /** Congés payés posés dans les semaines de la période : comptés dans le seuil des heures supplémentaires (C02-001). */
+  leaveDays?: readonly { employeeId: string; date: string; part: string }[];
   /** Taux de provision des congés payés, en % (défaut : règle du dixième). "0" : sans provision (tests de la mécanique de base). */
   paidLeavePct?: string;
   versions: readonly ChargeRateVersion[];
@@ -181,14 +191,20 @@ export const fmtPayrollHours = (min: number) => {
   const m = Math.max(0, Math.round(min));
   return `${Math.floor(m / 60)} h${m % 60 ? ` ${String(m % 60).padStart(2, "0")}` : ""}`;
 };
+/** Tranches d'une semaine dont le seuil tient compte des congés payés ; ces congés ne sont pas eux-mêmes des heures. */
+const splitWithLeave = (worked: number, contract: number | null, leaveMin: number): WeekSplit =>
+  leaveMin > 0
+    ? subSplits(splitWeek(worked + leaveMin, contract), splitWeek(leaveMin, contract))
+    : splitWeek(worked, contract);
+
 /**
  * Majoration d'une semaine, en « minutes × % » (FIN-011, FIN-012). Le taux horaire est un taux de base (un salaire
  * mensuel de 39 h est divisé par 170,73 h « pondérées », `team/salary.ts`) : toute heure au-delà de 35 h est donc
  * majorée selon le barème HCR, +10 % (36e-39e), +20 % (40e-43e), +50 % ensuite. Temps partiel : heures
  * complémentaires +10 % jusqu'au dixième du contrat, +25 % au-delà.
  */
-export function premiumMinutePct(worked: number, contract: number | null): D {
-  const w = splitWeek(worked, contract);
+export function premiumMinutePct(worked: number, contract: number | null, leaveMin = 0): D {
+  const w = splitWithLeave(worked, contract, leaveMin);
   return new D(w.comp10)
     .times(10)
     .plus(new D(w.comp25).times(25))
@@ -199,11 +215,11 @@ export function premiumMinutePct(worked: number, contract: number | null): D {
 
 const ddmm = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}`;
 const pctLabel = (p: string) => `${new D(p).toString().replace(".", ",")} %`;
-const mondayKey = (iso: string) => {
+const mondayKey = memoize((iso: string): string => {
   const t = Date.parse(`${iso}T00:00:00Z`);
   const dow = new Date(t).getUTCDay();
   return new Date(t - ((dow + 6) % 7) * 86_400_000).toISOString().slice(0, 10);
-};
+});
 
 /**
  * Version du coefficient en vigueur un jour donné : la plus récente dont la date d'effet est ≤ ce jour ET qui renseigne
@@ -239,6 +255,31 @@ export function payrollInjectable(
   };
 }
 
+/**
+ * PERF (audit vitesse 23/12/2026) : le brut d'une journée et son coût chargé ne dépendent que de trois valeurs (taux,
+ * minutes, coefficient), identiques d'un jour et d'un mois à l'autre. Même calcul à pleine précision, fait une seule fois.
+ */
+const chargeFactor = memoize((pct: string): D =>
+  new D(1).plus(toDecimal(pct, "coefficient de charges patronales").div(100)),
+);
+const grossByKey = memoize((key: string): D => {
+  const [rate, minutes] = key.split("|");
+  return toDecimal(rate!, "taux horaire").times(Number(minutes)).div(60);
+});
+const loadedByKey = memoize((key: string): D => {
+  const cut = key.lastIndexOf("|");
+  return grossByKey(key.slice(0, cut)).times(chargeFactor(key.slice(cut + 1)));
+});
+// La valeur d'origine est vérifiée avant de former la clé : un nombre à virgule JavaScript reste refusé.
+const dayGross = (rate: string, minutes: number): D => {
+  toDecimal(rate, "taux horaire");
+  return grossByKey(`${rate}|${minutes}`);
+};
+const dayLoaded = (rate: string, minutes: number, pct: string): D => {
+  chargeFactor(pct);
+  return loadedByKey(`${rate}|${minutes}|${pct}`);
+};
+
 export function computePayrollEstimate(input: PayrollEstimateInput): PayrollEstimate {
   const { period } = input;
   const computedAt = input.now ?? new Date().toISOString();
@@ -250,6 +291,12 @@ export function computePayrollEstimate(input: PayrollEstimateInput): PayrollEsti
   const window = eachDay(period);
   const expenses: ExpenseInput[] = [];
   const detail: PayrollDetailRow[] = [];
+
+  const leaveByWeek = new Map<string, { date: string; part: string }[]>();
+  for (const a of input.leaveDays ?? []) {
+    const k = `${a.employeeId}|${mondayKey(a.date)}`;
+    leaveByWeek.set(k, [...(leaveByWeek.get(k) ?? []), a]);
+  }
 
   const byEstablishment = ests.map((est): PayrollEstablishmentEstimate => {
     const replaced = overlap.replacedDays.get(est) ?? new Set<string>();
@@ -266,7 +313,7 @@ export function computePayrollEstimate(input: PayrollEstimateInput): PayrollEsti
       noCoefMinutes = 0;
     const weeks = new Map<
       string,
-      { minutes: number; contract: number | null; gross: D; valued: number; lastDay: string }
+      { minutes: number; contract: number | null; gross: D; valued: number; lastDay: string; dates: Set<string> }
     >();
     const perEmployee = new Map<string, { minutes: number; missing: number; gross: D; method: RateMethod | null }>();
     for (const d of counted) {
@@ -280,7 +327,7 @@ export function computePayrollEstimate(input: PayrollEstimateInput): PayrollEsti
         continue;
       }
       // Taux × minutes ÷ 60 à pleine précision (FINANCIAL_RULES §2) : pas de `grossCost`, qui arrondit à chaque appel.
-      const g = toDecimal(d.rate, "taux horaire").times(d.minutes).div(60);
+      const g = dayGross(d.rate, d.minutes);
       gross = gross.plus(g);
       valued += d.minutes;
       pe.gross = pe.gross.plus(g);
@@ -292,7 +339,7 @@ export function computePayrollEstimate(input: PayrollEstimateInput): PayrollEsti
         continue;
       }
       usedVersions.set(v.effectiveFrom, v);
-      const l = g.times(new D(1).plus(toDecimal(v.employerChargePct, "coefficient de charges patronales").div(100)));
+      const l = dayLoaded(d.rate, d.minutes, v.employerChargePct);
       loaded = loaded.plus(l);
       loadedByDay.set(d.date, (loadedByDay.get(d.date) ?? new D(0)).plus(l));
     }
@@ -314,32 +361,40 @@ export function computePayrollEstimate(input: PayrollEstimateInput): PayrollEsti
       if (seen.has(id)) continue;
       seen.add(id);
       const wk = `${d.employeeId}|${mondayKey(d.date)}`;
-      const w = weeks.get(wk) ?? { minutes: 0, contract: null, gross: new D(0), valued: 0, lastDay: "" };
+      const w = weeks.get(wk) ?? {
+        minutes: 0,
+        contract: null,
+        gross: new D(0),
+        valued: 0,
+        lastDay: "",
+        dates: new Set<string>(),
+      };
       w.minutes += d.minutes;
+      w.dates.add(d.date);
       if (d.date >= w.lastDay) {
         w.lastDay = d.date;
         w.contract = d.contractWeeklyMinutes;
       }
       if (d.rate !== null) {
-        w.gross = w.gross.plus(toDecimal(d.rate, "taux horaire").times(d.minutes).div(60));
+        w.gross = w.gross.plus(dayGross(d.rate, d.minutes));
         w.valued += d.minutes;
       }
       weeks.set(wk, w);
     }
     for (const [k, w] of weeks) if (!inWindow(w.lastDay) || replaced.has(w.lastDay)) weeks.delete(k);
+    const leaveOf = (key: string, w: { contract: number | null; dates: Set<string> }) =>
+      paidLeaveThresholdMinutes(w.contract, leaveByWeek.get(key) ?? [], w.dates);
     let premium = new D(0);
-    for (const w of weeks.values()) {
+    for (const [key, w] of weeks) {
       if (!w.valued) continue;
-      const pct = premiumMinutePct(w.minutes, w.contract);
+      const pct = premiumMinutePct(w.minutes, w.contract, leaveOf(key, w));
       if (pct.isZero()) continue;
       const amount = w.gross.div(w.valued).times(pct).div(100);
       premium = premium.plus(amount);
       gross = gross.plus(amount);
       const v = chargeRateAt(input.versions, est, w.lastDay);
       if (v && v.employerChargePct !== null) {
-        const l = amount.times(
-          new D(1).plus(toDecimal(v.employerChargePct, "coefficient de charges patronales").div(100)),
-        );
+        const l = amount.times(chargeFactor(v.employerChargePct));
         loaded = loaded.plus(l);
         loadedByDay.set(w.lastDay, (loadedByDay.get(w.lastDay) ?? new D(0)).plus(l));
       }
@@ -368,9 +423,7 @@ export function computePayrollEstimate(input: PayrollEstimateInput): PayrollEsti
       gross = gross.plus(amount);
       const v = chargeRateAt(input.versions, est, b.date);
       if (!v || v.employerChargePct === null) continue;
-      const l = amount.times(
-        new D(1).plus(toDecimal(v.employerChargePct, "coefficient de charges patronales").div(100)),
-      );
+      const l = amount.times(chargeFactor(v.employerChargePct));
       loaded = loaded.plus(l);
       loadedByDay.set(b.date, (loadedByDay.get(b.date) ?? new D(0)).plus(l));
     }
@@ -382,7 +435,10 @@ export function computePayrollEstimate(input: PayrollEstimateInput): PayrollEsti
     for (const [d, v] of loadedByDay) loadedByDay.set(d, v.times(new D(1).plus(cp)));
     loaded = loaded.plus(mealCharges);
     for (const [d, v] of mealChargesByDay) loadedByDay.set(d, (loadedByDay.get(d) ?? new D(0)).plus(v));
-    const overtime = [...weeks.values()].reduce((s, w) => addSplits(s, splitWeek(w.minutes, w.contract)), EMPTY_SPLIT);
+    const overtime = [...weeks].reduce(
+      (s, [key, w]) => addSplits(s, splitWithLeave(w.minutes, w.contract, leaveOf(key, w))),
+      EMPTY_SPLIT,
+    );
     const missingRate = [...missing.entries()]
       .map(([employeeId, minutes]) => ({ employeeId, minutes }))
       .sort((a, b) => b.minutes - a.minutes);

@@ -115,19 +115,15 @@ export default async function EmargementPage({
             )}
           </form>
           <p className="text-sm text-muted">
-            <span className="font-semibold capitalize text-fg">{label}</span> · {pluriel(b.rows.length, "ligne")} ·{" "}
-            {b.toProcess} à traiter
+            <span className="inline-block font-semibold text-fg first-letter:uppercase">{label}</span> ·{" "}
+            {pluriel(b.rows.length, "ligne")} · {b.toProcess} à traiter
           </p>
           {b.pendingOffline > 0 && (
             <Alert
               tone="warning"
               title={`${pluriel(b.pendingOffline, "pointage fait")} hors ligne attendent votre accord`}
             >
-              Ils ne comptent pas encore. Validez-les dans{" "}
-              <Link className="underline" href={`/pointeuse?e=${est.id}&d=${day}`}>
-                Aujourd&apos;hui
-              </Link>
-              , puis revenez ici.
+              Ils ne comptent pas encore. Ouvrez « Voir » sur la ligne du salarié, puis « Accepter ».
             </Alert>
           )}
           {!b.canValidate && (

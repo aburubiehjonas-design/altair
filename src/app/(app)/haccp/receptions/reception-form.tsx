@@ -6,7 +6,7 @@
  */
 import { shrinkInputPhoto } from "@/lib/web/shrink-photo";
 import { Img } from "@/components/ui/img";
-import { useActionState, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { ArrowLeft, Camera, Check, Ellipsis, Milk, Package, Plus, Snowflake, Trash2, X } from "lucide-react";
 import { createReceptionAction } from "../actions";
@@ -14,7 +14,15 @@ import { Alert } from "@/components/ui/primitives";
 import { TemperatureInput, signedTemperature } from "@/components/haccp/temperature-input";
 import type { FormState } from "@/components/ui/action-form";
 import { useKeptSubmit } from "@/components/ui/kept-submit";
-import { sansCoupure } from "@/lib/web/coupure-reseau";
+import { avecDelai, sansCoupure } from "@/lib/web/coupure-reseau";
+import { haccpWait, useEnvoiGarde } from "../offline-sync";
+import {
+  readReceptionDraft,
+  receptionDraftKey,
+  writeReceptionDraft,
+  type ReceptionDraft,
+} from "@/lib/haccp/reception-draft";
+import { readStored, writeStored } from "@/lib/react/use-stored";
 
 const idle: FormState = { status: "idle", message: null };
 type Goods = "frais" | "surgele" | "sec" | "autres";
@@ -92,60 +100,186 @@ const toTemp = (v: string | null | undefined): Temp =>
   v ? { neg: v.startsWith("-"), digits: v.replace(/^-/, "").replace(".", ",") } : { neg: false, digits: "" };
 const fmt = (max: string) => `${max.replace("-", "−")} °C`;
 
-export function ReceptionForm({
-  establishmentId,
-  suppliers,
-  otherSuppliers,
-  categories,
-  canManageSuppliers,
-  initial,
-}: {
+type Props = {
   establishmentId: string;
   suppliers: { id: string; name: string }[];
   otherSuppliers: string[];
   categories: readonly Cat[];
   canManageSuppliers: boolean;
   initial?: ReceptionInitial | null;
-}) {
-  const [s, action, pending] = useActionState(sansCoupure(createReceptionAction), idle);
+};
+
+const hour = (at: number) =>
+  new Date(at)
+    .toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Paris" })
+    .replace(":", " h ");
+const never = () => () => {};
+
+/** Nouvelle réception : une saisie interrompue (bouton retour, appareil photo, page rechargée) est reprise là où elle en était. */
+export function ReceptionForm(p: Props) {
+  const ready = useSyncExternalStore(
+    never,
+    () => true,
+    () => false,
+  );
+  const [round, setRound] = useState(0);
+  const key = receptionDraftKey(p.establishmentId);
+  // Lu une seule fois à l'ouverture : la saisie en cours écrit ensuite dans le même brouillon.
+  const kept = useMemo(
+    // eslint-disable-next-line react-hooks/purity -- âge du brouillon, lu une fois à l'ouverture
+    () => (ready && !p.initial && round === 0 ? readReceptionDraft(readStored(key), Date.now()) : null),
+    [ready, p.initial, round, key],
+  );
+  return (
+    <>
+      {kept && (
+        <div
+          className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-accent-soft px-4 py-3 text-sm text-fg"
+          role="status"
+          data-reception-reprise
+        >
+          <p className="min-w-0 flex-1 basis-56">
+            Réception commencée, reprise de {hour(kept.at)}.{kept.draft.photo && " La photo du bon est à reprendre."}
+          </p>
+          <button
+            type="button"
+            onClick={() => {
+              writeStored(key, null);
+              setRound((r) => r + 1);
+            }}
+            className="inline-flex min-h-11 items-center rounded-btn border border-border bg-surface px-4 font-semibold shadow-xs"
+          >
+            Recommencer à vide
+          </button>
+        </div>
+      )}
+      {/* Champs actifs une fois le brouillon lu : un choix fait plus tôt (téléphone lent) était effacé par cette lecture. */}
+      <fieldset disabled={!ready} className="contents">
+        <ReceptionFields
+          key={`${kept ? "reprise" : "vide"}-${round}`}
+          {...p}
+          draft={kept?.draft ?? null}
+          draftKey={ready && !p.initial ? key : null}
+        />
+      </fieldset>
+    </>
+  );
+}
+
+/** Réception enregistrée : le brouillon de l'appareil s'efface. */
+export function ReceptionDraftDone({ establishmentId }: { establishmentId: string }) {
+  useEffect(() => writeStored(receptionDraftKey(establishmentId), null), [establishmentId]);
+  return null;
+}
+
+function ReceptionFields({
+  establishmentId,
+  suppliers,
+  otherSuppliers,
+  categories,
+  canManageSuppliers,
+  initial,
+  draft,
+  draftKey,
+}: Props & { draft: ReceptionDraft | null; draftKey: string | null }) {
+  // Wi-Fi sans Internet : la main est rendue avec un message ; un renvoi porte la même clé, jamais deux réceptions.
+  const [s, action, pending] = useEnvoiGarde(
+    sansCoupure((prev: FormState, fd: FormData) => avecDelai(createReceptionAction(prev, fd), haccpWait(fd)), {
+      uneFois: true,
+    }),
+    idle,
+  );
   const actionSubmit = useKeptSubmit(s, action);
   const [step, setStep] = useState<1 | 2>(1);
   const [stepError, setStepError] = useState<string | null>(null);
   const initialSupplier = initial
     ? (initial.supplierId ?? (initial.supplierName ? `nom:${initial.supplierName}` : ""))
     : "";
-  const [supplier, setSupplier] = useState(initialSupplier);
-  const [newSupplier, setNewSupplier] = useState("");
-  const [deliveryNote, setDeliveryNote] = useState(initial?.deliveryNote ?? "");
-  const [goods, setGoods] = useState<Goods[]>(initial?.goods ?? []);
-  const [declared, setDeclared] = useState<boolean | null>(initial?.declaredConform ?? null);
-  const [problem, setProblem] = useState(initial?.problem ?? "");
-  const [correctiveAction, setCorrectiveAction] = useState(initial?.correctiveAction ?? "");
-  const [decision, setDecision] = useState(initial && initial.decision !== "accepte" ? initial.decision : "");
-  const [comment, setComment] = useState(initial?.comment ?? "");
-  const [temps, setTemps] = useState<Record<"frais" | "surgele" | "autres", Temp>>({
-    frais: toTemp(initial?.temps.frais),
-    surgele: initial?.temps.surgele ? toTemp(initial.temps.surgele) : { neg: true, digits: "" },
-    autres: toTemp(initial?.temps.autres),
-  });
-  const [extras, setExtras] = useState<Extra[]>(
-    (initial?.extras ?? []).map((e, i) => ({
-      key: i,
-      label: e.label,
-      category: e.category,
-      t: toTemp(e.temperature),
-      dlc: e.dlc,
-      lotNumber: e.lotNumber,
-      packagingOk: e.packagingOk,
-      labelOk: e.labelOk,
-      itemId: e.itemId,
-    })),
+  // Fournisseur retiré de la liste depuis : à choisir de nouveau.
+  const knownSupplier = (v: string) =>
+    v === "__nouveau" || v.startsWith("nom:") || suppliers.some((x) => x.id === v) ? v : "";
+  const [supplier, setSupplier] = useState(draft ? knownSupplier(draft.supplier) : initialSupplier);
+  const [newSupplier, setNewSupplier] = useState(draft?.newSupplier ?? "");
+  const [deliveryNote, setDeliveryNote] = useState(draft?.deliveryNote ?? initial?.deliveryNote ?? "");
+  const [goods, setGoods] = useState<Goods[]>(draft?.goods ?? initial?.goods ?? []);
+  const [declared, setDeclared] = useState<boolean | null>(draft?.declared ?? initial?.declaredConform ?? null);
+  const [problem, setProblem] = useState(draft?.problem ?? initial?.problem ?? "");
+  const [correctiveAction, setCorrectiveAction] = useState(draft?.correctiveAction ?? initial?.correctiveAction ?? "");
+  const [decision, setDecision] = useState(
+    draft?.decision ?? (initial && initial.decision !== "accepte" ? initial.decision : ""),
   );
-  const [nextKey, setNextKey] = useState(100);
+  const [comment, setComment] = useState(draft?.comment ?? initial?.comment ?? "");
+  const [temps, setTemps] = useState<Record<"frais" | "surgele" | "autres", Temp>>(
+    draft?.temps ?? {
+      frais: toTemp(initial?.temps.frais),
+      surgele: initial?.temps.surgele ? toTemp(initial.temps.surgele) : { neg: true, digits: "" },
+      autres: toTemp(initial?.temps.autres),
+    },
+  );
+  const [extras, setExtras] = useState<Extra[]>(
+    draft?.extras ??
+      (initial?.extras ?? []).map((e, i) => ({
+        key: i,
+        label: e.label,
+        category: e.category,
+        t: toTemp(e.temperature),
+        dlc: e.dlc,
+        lotNumber: e.lotNumber,
+        packagingOk: e.packagingOk,
+        labelOk: e.labelOk,
+        itemId: e.itemId,
+      })),
+  );
+  const [nextKey, setNextKey] = useState(() => Math.max(100, ...(draft?.extras ?? []).map((e) => e.key + 1)));
   const [done, setDone] = useState(false);
   const [correctionReason, setCorrectionReason] = useState("");
   const [photoUrl, setPhotoUrl] = useState<string | null>(null);
   const photoRef = useRef<HTMLInputElement>(null);
+
+  const touched = useRef(false);
+  useEffect(() => {
+    // Premier passage : rien n'a encore changé, le brouillon de l'appareil reste tel quel (avec son heure).
+    if (!touched.current) {
+      touched.current = true;
+      return;
+    }
+    if (!draftKey) return;
+    const d: ReceptionDraft = {
+      supplier,
+      newSupplier,
+      deliveryNote,
+      goods,
+      declared,
+      problem,
+      correctiveAction,
+      decision,
+      comment,
+      temps,
+      extras,
+      photo: photoUrl !== null,
+    };
+    writeStored(draftKey, writeReceptionDraft(d, Date.now()));
+  }, [
+    draftKey,
+    supplier,
+    newSupplier,
+    deliveryNote,
+    goods,
+    declared,
+    problem,
+    correctiveAction,
+    decision,
+    comment,
+    temps,
+    extras,
+    photoUrl,
+  ]);
+  // Bouton retour d'Android ou glissement d'iPhone à l'étape 2 : retour à l'étape 1, pas la sortie de la page.
+  useEffect(() => {
+    const back = () => setStep(1);
+    window.addEventListener("popstate", back);
+    return () => window.removeEventListener("popstate", back);
+  }, []);
 
   const maxOf = (code: string) => categories.find((c) => c.code === code)?.max ?? null;
   const over = (t: Temp, max: string | null) => {
@@ -220,6 +354,7 @@ export function ReceptionForm({
     if (declared === false && (!problem.trim() || !correctiveAction.trim() || !decision))
       return setStepError("Livraison non conforme : décrivez le problème, l'action corrective et la décision.");
     setStepError(null);
+    window.history.pushState(null, "", window.location.href);
     setStep(2);
     window.scrollTo({ top: 0 });
   };
@@ -508,7 +643,7 @@ export function ReceptionForm({
         <div className="space-y-5" data-reception-step="2">
           <button
             type="button"
-            onClick={() => setStep(1)}
+            onClick={() => window.history.back()}
             className="flex items-center gap-1.5 text-sm font-semibold text-accent"
           >
             <ArrowLeft className="h-4 w-4" aria-hidden />

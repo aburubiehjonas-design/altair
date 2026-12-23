@@ -57,8 +57,8 @@ export default async function HaccpImportPage({
               )}
             />
             <p className="mt-4 text-xs leading-relaxed text-muted">
-              Les enregistrements importés portent la mention « Importé » partout, y compris dans le dossier remis au
-              contrôleur. Ils ne comptent pas dans vos taux.
+              Les enregistrements importés portent la mention «&nbsp;Importé&nbsp;» partout, y compris dans le dossier
+              remis au contrôleur. Ils ne comptent pas dans vos taux.
             </p>
           </Card>
           <Card className="xl:self-start">

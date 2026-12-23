@@ -11,6 +11,7 @@ import { lateOrders } from "@/lib/services/purchasing/orders";
 import { EXPENSE_CATEGORIES, Money, formatEUR, formatQuantity, formatUnitPrice } from "@/lib/finance";
 import { Alert, Badge, Button, Card, CardTitle, EmptyState, PageHeader, tableClass } from "@/components/ui/primitives";
 import { CountForm, type CountRow } from "./count-form";
+import { KeptSendLeft } from "@/components/purchasing/kept-sends";
 import { inventoryGroupLabel, inventoryGroupOf, inventoryTotals } from "@/lib/stock/inventory-groups";
 import { deleteDraftAction } from "../../actions";
 import { totalsByZone, zoneOptions } from "@/lib/stock/storage-zones";
@@ -88,12 +89,13 @@ export default async function InventoryPage({
         actions={
           <div className="flex items-center gap-3">
             {draft ? <Badge tone="warning">Brouillon</Badge> : <Badge tone="success">Validé</Badge>}
-            <Link href="/stocks/inventaires" className="text-sm text-muted hover:text-fg">
+            <Link href="/stocks/inventaires" className="text-sm text-muted hover:text-fg max-sm:hidden">
               ← Inventaires
             </Link>
           </div>
         }
       />
+      {!draft && <KeptSendLeft kind="inventaire" id={inv.id} />}
       {draft && canManage ? (
         <Card>
           <CardTitle>Comptage</CardTitle>

@@ -94,7 +94,7 @@ function CheckSheet({
   me: string | null;
   onClose: () => void;
 }) {
-  const [s, dispatch, pending] = useActionState(sansCoupure(checkThermometerAction), idle);
+  const [s, dispatch, pending] = useActionState(sansCoupure(checkThermometerAction, { uneFois: true }), idle);
   const [neg, setNeg] = useState(false);
   const [digits, setDigits] = useState("");
   const lastPreparer = useLastPreparer(preparers);

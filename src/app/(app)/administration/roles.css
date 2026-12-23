@@ -1,0 +1,16 @@
+/* À part de globals.css (v0.915) : seule la page des membres s'en sert. */
+/* Fiche d'accès d'un membre (audit rôles RO-03, 21/12/2026) : le résumé du rôle complet choisi, ou les cartes par module. */
+[data-role-scope] [data-role-summary-for] { display: none; }
+[data-role-scope]:has(select[name="role"] option[value=""]:checked) [data-module-cards] { display: block; }
+[data-role-scope]:not(:has(select[name="role"] option[value=""]:checked)) [data-module-cards] { display: none; }
+[data-role-scope]:has(option[value="admin"]:checked) [data-role-summary-for="admin"],
+[data-role-scope]:has(option[value="director"]:checked) [data-role-summary-for="director"],
+[data-role-scope]:has(option[value="manager"]:checked) [data-role-summary-for="manager"],
+[data-role-scope]:has(option[value="rh"]:checked) [data-role-summary-for="rh"],
+[data-role-scope]:has(option[value="controller"]:checked) [data-role-summary-for="controller"],
+[data-role-scope]:has(option[value="purchasing"]:checked) [data-role-summary-for="purchasing"],
+[data-role-scope]:has(option[value="accountant"]:checked) [data-role-summary-for="accountant"],
+[data-role-scope]:has(option[value="chef"]:checked) [data-role-summary-for="chef"],
+[data-role-scope]:has(option[value="viewer"]:checked) [data-role-summary-for="viewer"],
+[data-role-scope]:has(option[value="staff"]:checked) [data-role-summary-for="staff"],
+[data-role-scope]:has(option[value="cuisine"]:checked) [data-role-summary-for="cuisine"] { display: block; }

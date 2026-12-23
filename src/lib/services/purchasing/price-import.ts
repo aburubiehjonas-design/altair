@@ -2,17 +2,17 @@
  * Import d'une mercuriale fournisseur : aperçu (rapprochement des produits, variations) puis application
  * des prix catalogue, historisée dans catalog_price_changes et auditée. Aucun envoi vers le fournisseur.
  */
-import { and, desc, eq, gte, inArray, isNull, sql } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, isNull, lte, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
-import { D, isPriceRise, priceRiseStatus } from "@/lib/finance";
+import { D, isPriceRise, offerUnitPrice, priceRiseStatus } from "@/lib/finance";
 import { normalizeLabel, variationPct, type PriceListRow } from "@/lib/imports/price-list";
 import { writeAudit } from "@/lib/services/core/audit";
-import { lastPricesUnchecked } from "@/lib/services/purchasing/stock";
+import { lastPricesUnchecked, parisToday } from "@/lib/services/purchasing/stock";
 import { listEstablishments } from "@/lib/services/account/structure";
 import { purchaseControlForUnchecked } from "@/lib/services/purchasing/purchase-settings";
-import { recordOfferPriceUnchecked } from "@/lib/services/purchasing/supplier-offers";
+import { pickOffer, recordOfferPriceUnchecked } from "@/lib/services/purchasing/supplier-offers";
 import { guessProductSheet } from "@/lib/purchasing/product-images";
 import { PURCHASE_UNITS } from "@/lib/services/purchasing/purchases";
 import { DomainError } from "@/lib/errors";
@@ -60,6 +60,58 @@ export async function priceListThreshold(ctx: AccessContext, dbx: DB = defaultDb
   return (await purchaseControlForUnchecked(ctx, [], dbx)).org.riseThresholdPct;
 }
 
+type Item = typeof schema.purchaseItems.$inferSelect;
+/** Le prix catalogue d'un produit suit son fournisseur habituel (ou le premier fournisseur connu s'il n'en a pas). */
+const isMainSupplier = (it: Pick<Item, "defaultSupplierId">, supplierId: string) =>
+  !it.defaultSupplierId || it.defaultSupplierId === supplierId;
+
+/**
+ * Prix de comparaison d'une mercuriale (audit 360°, C03-024) : fournisseur habituel, dernier prix connu du produit ; autre
+ * fournisseur, SON prix (offre active ou dernier achat chez lui, le plus récent), jamais celui du fournisseur habituel : deux
+ * fournisseurs différents ne font pas une « hausse ».
+ */
+async function comparisonPrices(
+  ctx: AccessContext,
+  supplierId: string,
+  items: readonly Item[],
+  dbx: DB,
+): Promise<Map<string, string>> {
+  const est = (await listEstablishments(ctx, dbx)).map((r) => r.e.id);
+  const last = await lastPricesUnchecked(
+    ctx,
+    est,
+    null,
+    items.map((i) => i.id),
+    dbx,
+    { preferNewerCatalog: true, excludeTransfers: true },
+  );
+  const out = new Map<string, string>();
+  const secondary = items.filter((i) => !isMainSupplier(i, supplierId));
+  for (const it of items) if (isMainSupplier(it, supplierId) && last.has(it.id)) out.set(it.id, last.get(it.id)!.price);
+  if (!secondary.length) return out;
+  const offers = new Map<string, (typeof schema.supplierOffers.$inferSelect)[]>();
+  for (const o of await dbx
+    .select()
+    .from(schema.supplierOffers)
+    .where(
+      and(
+        eq(schema.supplierOffers.organizationId, ctx.organizationId),
+        eq(schema.supplierOffers.supplierId, supplierId),
+        isNull(schema.supplierOffers.archivedAt),
+      ),
+    ))
+    offers.set(o.itemId, [...(offers.get(o.itemId) ?? []), o]);
+  for (const it of secondary) {
+    const o = pickOffer(offers.get(it.id) ?? [], it.supplierRef);
+    const unit = o && offerUnitPrice(o, it.unit);
+    const paid = last.get(it.id);
+    const paidHere = paid && paid.source !== "catalogue" && paid.supplierId === supplierId ? paid : null;
+    if (paidHere && (!unit || !o?.priceDate || paidHere.date > o.priceDate)) out.set(it.id, paidHere.price);
+    else if (unit) out.set(it.id, unit.toDecimalPlaces(6, D.ROUND_HALF_UP).toFixed());
+  }
+  return out;
+}
+
 /** Rapproche chaque ligne d'un produit (référence fournisseur, puis désignation) et calcule la variation (seuil de l'organisation). */
 export async function previewPriceList(
   ctx: AccessContext,
@@ -104,15 +156,7 @@ export async function previewPriceList(
       cur = byRef.get(k) ?? [];
     if (!cur.some((x) => x.id === it.id)) byRef.set(k, [...cur, it]);
   }
-  const est = (await listEstablishments(ctx, dbx)).map((r) => r.e.id);
-  const prices = await lastPricesUnchecked(
-    ctx,
-    est,
-    null,
-    items.map((i) => i.id),
-    dbx,
-    { preferNewerCatalog: true, excludeTransfers: true },
-  );
+  const prices = await comparisonPrices(ctx, supplierId, items, dbx);
   const threshold = await priceListThreshold(ctx, dbx);
   const used = new Set<string>();
   return rows.map((r) => {
@@ -135,7 +179,7 @@ export async function previewPriceList(
       fileUnit: r.unit ?? null,
       proposal: null,
     } as const;
-    const oldPrice = it ? (prices.get(it.id)?.price ?? null) : null;
+    const oldPrice = it ? (prices.get(it.id) ?? null) : null;
     if (r.price === null) return { ...base, newPrice: null, oldPrice, variation: null, status: "prix_illisible" };
     if (!it) {
       const label = (r.name ?? "").trim();
@@ -203,7 +247,8 @@ const applySchema = z.object({
 export type ApplyPriceListInput = z.input<typeof applySchema>;
 
 /**
- * Applique les prix cochés comme prix catalogue du produit, rattache le fournisseur et sa référence s'ils manquent, et crée ou
+ * Applique les prix cochés comme prix catalogue du produit si ce fournisseur est son fournisseur habituel (chez un autre
+ * fournisseur, seule son offre change, comme à la saisie manuelle d'une offre ; C03-024), rattache le fournisseur et sa référence s'ils manquent, et crée ou
  * met à jour l'offre du fournisseur (produit, fournisseur, référence) : base unité = 1 × unité du produit, base colis = prix du colis
  * et contenu du colis (FIN-PURCH-006).
  */
@@ -228,20 +273,18 @@ export async function applyPriceList(
     ).map((i) => [i.id, i]),
   );
   if (items.size !== ids.length) throw new PriceImportError("Produit introuvable.", { code: "introuvable" });
-  const est = (await listEstablishments(ctx, dbx)).map((r) => r.e.id);
-  const prices = await lastPricesUnchecked(ctx, est, null, ids, dbx, {
-    preferNewerCatalog: true,
-    excludeTransfers: true,
-  });
+  const prices = await comparisonPrices(ctx, supplier.id, [...items.values()], dbx);
+  const now = parisToday();
   const threshold = await priceListThreshold(ctx, dbx);
   let up = 0,
-    strong = 0;
+    strong = 0,
+    outdated = 0;
   const offers: { itemId: string; offerId: string; created: boolean }[] = [];
   const fileRefs = new Set(data.lines.map((l) => (l.ref ?? "").trim().toLowerCase()).filter(Boolean));
   await dbx.transaction(async (tx) => {
     for (const l of data.lines) {
       const it = items.get(l.itemId)!;
-      const oldPrice = prices.get(it.id)?.price ?? null;
+      const oldPrice = prices.get(it.id) ?? null;
       const v = variationPct(oldPrice, l.priceHt);
       if (isPriceRise(v, threshold)) strong++;
       if (v?.gt(0)) up++;
@@ -274,10 +317,13 @@ export async function applyPriceList(
         (mine.length === 1 && !fileRefs.has((mine[0]!.ref ?? "").trim().toLowerCase()) ? mine[0] : undefined);
       if (existing) {
         const [before] = await tx.select().from(schema.supplierOffers).where(eq(schema.supplierOffers.id, existing.id));
+        // Mercuriale plus ancienne que le prix de l'offre : notée dans son historique, elle ne le remplace pas (C03-025).
+        const older = !!before!.priceDate && before!.priceDate > data.effectiveDate;
+        if (older) outdated++;
         const [o] = await tx
           .update(schema.supplierOffers)
           .set({
-            ...offer,
+            ...(older ? {} : offer),
             supplierRef:
               ref && (before!.supplierRef ?? "").trim().toLowerCase() !== ref.toLowerCase() ? ref : before!.supplierRef,
             source: "import",
@@ -286,7 +332,7 @@ export async function applyPriceList(
           })
           .where(eq(schema.supplierOffers.id, existing.id))
           .returning();
-        await recordOfferPriceUnchecked(tx, ctx, o!, "import", before);
+        await recordOfferPriceUnchecked(tx, ctx, older ? { ...o!, ...offer } : o!, "import", before);
         offers.push({ itemId: it.id, offerId: existing.id, created: false });
       } else {
         const [o] = await tx
@@ -304,11 +350,39 @@ export async function applyPriceList(
         await recordOfferPriceUnchecked(tx, ctx, o!, "import");
         offers.push({ itemId: it.id, offerId: o!.id, created: true });
       }
+      // Autre fournisseur que l'habituel : son offre suffit. Son prix ne devient ni le prix du produit, ni le coût des fiches.
+      if (!isMainSupplier(it, supplier.id)) continue;
+      // Mercuriale à venir : le prix de la fiche, s'il n'est dans aucun historique, y est noté pour rester le prix du jour.
+      if (data.effectiveDate > now && it.catalogPriceHt && (it.catalogPriceDate ?? "") <= now) {
+        const [known] = await tx
+          .select({ id: schema.catalogPriceChanges.id })
+          .from(schema.catalogPriceChanges)
+          .where(
+            and(
+              eq(schema.catalogPriceChanges.organizationId, ctx.organizationId),
+              eq(schema.catalogPriceChanges.itemId, it.id),
+              lte(schema.catalogPriceChanges.effectiveDate, now),
+            ),
+          )
+          .limit(1);
+        if (!known)
+          await tx.insert(schema.catalogPriceChanges).values({
+            organizationId: ctx.organizationId,
+            itemId: it.id,
+            supplierId: it.defaultSupplierId,
+            oldPriceHt: null,
+            newPriceHt: it.catalogPriceHt,
+            effectiveDate: it.catalogPriceDate ?? now,
+            source: "manual",
+            createdBy: ctx.userId,
+          });
+      }
+      // Mercuriale plus ancienne que le prix en cours : gardée dans l'historique, elle ne le remplace pas.
+      const current = !it.catalogPriceHt || !it.catalogPriceDate || it.catalogPriceDate <= data.effectiveDate;
       await tx
         .update(schema.purchaseItems)
         .set({
-          catalogPriceHt: l.priceHt,
-          catalogPriceDate: data.effectiveDate,
+          ...(current ? { catalogPriceHt: l.priceHt, catalogPriceDate: data.effectiveDate } : {}),
           updatedAt: new Date(),
           defaultSupplierId: it.defaultSupplierId ?? supplier.id,
           supplierRef:
@@ -345,7 +419,14 @@ export async function applyPriceList(
       },
     });
   });
-  return { applied: data.lines.length, increases: up, strongIncreases: strong, offerIds: offers.map((o) => o.offerId) };
+  return {
+    applied: data.lines.length,
+    increases: up,
+    strongIncreases: strong,
+    /** Lignes plus anciennes que le prix en cours : gardées dans l'historique seulement. */
+    outdated,
+    offerIds: offers.map((o) => o.offerId),
+  };
 }
 
 /** Changements de prix récents (alertes et historique). */
@@ -373,7 +454,80 @@ export async function recentPriceChanges(
     )
     .orderBy(desc(schema.catalogPriceChanges.effectiveDate), desc(schema.catalogPriceChanges.createdAt))
     .limit(opts.limit ?? 200);
-  return rows.map((r) => ({ ...r, variation: variationPct(r.c.oldPriceHt, r.c.newPriceHt) }));
+  const main = rows.map((r) => ({
+    c: {
+      id: r.c.id,
+      oldPriceHt: r.c.oldPriceHt,
+      newPriceHt: r.c.newPriceHt,
+      effectiveDate: r.c.effectiveDate,
+      source: r.c.source,
+      fileName: r.c.fileName,
+      createdAt: r.c.createdAt,
+    },
+    item: r.item,
+    supplier: r.supplier,
+  }));
+  const all = opts.supplierId ? [...main, ...(await secondaryPriceChanges(ctx, opts.supplierId, main, dbx))] : main;
+  return all
+    .filter((r) => r.c.effectiveDate >= opts.since)
+    .sort(
+      (a, b) => b.c.effectiveDate.localeCompare(a.c.effectiveDate) || b.c.createdAt.getTime() - a.c.createdAt.getTime(),
+    )
+    .slice(0, opts.limit ?? 200)
+    .map((r) => ({ ...r, variation: variationPct(r.c.oldPriceHt, r.c.newPriceHt) }));
+}
+
+/**
+ * Changements de prix d'un fournisseur sur les produits dont il n'est pas le fournisseur habituel, lus dans l'historique de ses
+ * offres (ramenés à l'unité de stock). Un changement déjà présent dans l'historique du produit n'est pas répété.
+ */
+async function secondaryPriceChanges(
+  ctx: AccessContext,
+  supplierId: string,
+  known: readonly { c: { newPriceHt: string; effectiveDate: string }; item: { id: string } }[],
+  dbx: DB,
+) {
+  const H = schema.supplierOfferPrices,
+    O = schema.supplierOffers,
+    I = schema.purchaseItems;
+  const rows = await dbx
+    .select({ h: H, item: { id: I.id, name: I.name, unit: I.unit }, supplier: schema.suppliers.name })
+    .from(H)
+    .innerJoin(O, eq(O.id, H.offerId))
+    .innerJoin(I, eq(I.id, O.itemId))
+    .innerJoin(schema.suppliers, eq(schema.suppliers.id, O.supplierId))
+    .where(
+      and(
+        eq(H.organizationId, ctx.organizationId),
+        eq(O.supplierId, supplierId),
+        sql`${I.defaultSupplierId} IS DISTINCT FROM ${supplierId}::uuid`,
+      ),
+    )
+    .orderBy(H.offerId, H.effectiveDate, H.createdAt);
+  const seen = new Set(known.map((k) => `${k.item.id}|${k.c.effectiveDate}|${new D(k.c.newPriceHt).toFixed(6)}`));
+  const before = new Map<string, string>();
+  return rows.flatMap(({ h, item, supplier }) => {
+    const unit = offerUnitPrice(h, item.unit)?.toDecimalPlaces(6, D.ROUND_HALF_UP).toFixed(6);
+    if (!unit) return [];
+    const oldPriceHt = before.get(h.offerId) ?? null;
+    before.set(h.offerId, unit);
+    if (seen.has(`${item.id}|${h.effectiveDate}|${unit}`)) return [];
+    return [
+      {
+        c: {
+          id: h.id,
+          oldPriceHt,
+          newPriceHt: unit,
+          effectiveDate: h.effectiveDate,
+          source: h.source,
+          fileName: null as string | null,
+          createdAt: h.createdAt,
+        },
+        item,
+        supplier: supplier as string | null,
+      },
+    ];
+  });
 }
 
 const createSchema = z
