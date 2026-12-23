@@ -1,4 +1,5 @@
 "use client";
+import { envoiRefuse } from "@/lib/web/poids-envoi";
 import { useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { CheckCircle2, FileSpreadsheet, Upload, X } from "lucide-react";
@@ -36,6 +37,8 @@ export function CatalogueImport() {
       setState({ status: "idle" });
       return;
     }
+    const refus = envoiRefuse(list);
+    if (refus) return setState({ status: "error", message: refus });
     start(async () =>
       setState(
         await envoiSansCoupure(previewCatalogueAction(form(list)), {

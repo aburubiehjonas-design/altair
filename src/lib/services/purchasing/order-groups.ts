@@ -167,10 +167,13 @@ export async function listOrderGroups(ctx: AccessContext, establishmentIds: stri
     .leftJoin(O, eq(O.groupId, G.id))
     .where(eq(G.organizationId, ctx.organizationId))
     .groupBy(G.id, schema.suppliers.name)
+    // Seulement les groupes entièrement visibles par l'utilisateur, choisis avant la coupe à 100.
+    .having(
+      sql`count(${O.id}) > 0 and count(${O.id}) filter (where not (${inArray(O.establishmentId, establishmentIds)})) = 0`,
+    )
     .orderBy(desc(G.createdAt))
     .limit(100);
-  // Seulement les groupes entièrement visibles par l'utilisateur.
-  return rows.filter((r) => r.orders > 0 && r.outside === 0);
+  return rows;
 }
 
 export async function getOrderGroup(ctx: AccessContext, id: string, dbx: DB = defaultDb) {

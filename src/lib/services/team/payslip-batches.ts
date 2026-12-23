@@ -57,10 +57,13 @@ async function loadPdf(bytes: Uint8Array): Promise<PDFDocument> {
   const { pdfLibCanLoad } = await import("@/lib/files/pdf-sandbox");
   if (!pdfLibCanLoad(bytes))
     throw new PayslipBatchError(
-      "PDF trop lourd à ouvrir : demandez au cabinet de l'exporter de nouveau, ou déposez-le en plusieurs fois.",
+      "PDF illisible (fichier abîmé ou trop lourd à ouvrir) : téléchargez-le de nouveau, ou demandez au cabinet de l'exporter une autre fois.",
     );
   try {
-    return await PDFDocument.load(bytes, { updateMetadata: false });
+    const pdf = await PDFDocument.load(bytes, { updateMetadata: false });
+    // Fichier coupé en route : il s'ouvre, mais la liste des pages manque. Vu ici plutôt qu'en erreur technique plus loin.
+    pdf.getPageCount();
+    return pdf;
   } catch (e) {
     if (e instanceof Error && /encrypt/i.test(e.message))
       throw new PayslipBatchError(

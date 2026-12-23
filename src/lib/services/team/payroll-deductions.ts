@@ -325,7 +325,8 @@ export async function listAdvances(
       ),
     )
     .orderBy(desc(T.createdAt))
-    .limit(300);
+    // Trié et filtré ensuite : un plafond bas cacherait une demande ancienne encore à traiter.
+    .limit(5000);
   const f = opts.filter ?? "tous";
   const keep = (r: (typeof rows)[number]) =>
     f === "tous" ||
