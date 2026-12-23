@@ -1657,7 +1657,7 @@ const ShopRow = memo(function ShopRow({
     </span>
   );
   const price = (
-    <div className="min-w-0 flex-1 basis-20 @2xl:flex-none @2xl:basis-auto @2xl:text-right" data-price>
+    <div className="min-w-0 flex-1 basis-20 @2xl:flex-none @2xl:text-right" data-price>
       {offer.packSize ? (
         // Commandé au colis (bug porteur 14/12 : « 1,56 € / bouteille » pour un pack de 6) : le prix du colis d'abord, l'unité dessous.
         <>
@@ -1780,7 +1780,7 @@ const ShopRow = memo(function ShopRow({
               </p>
             )}
           </div>
-          <div className="mt-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-2 @2xl:mt-0 @2xl:flex-nowrap @2xl:justify-end">
+          <div className="mt-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-2 @2xl:mt-0 @2xl:justify-end">
             {price}
             {control}
             <span className="hidden @2xl:block">{heart}</span>

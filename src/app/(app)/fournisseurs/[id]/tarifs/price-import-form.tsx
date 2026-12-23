@@ -1,6 +1,6 @@
 "use client";
 import { useActionState, useMemo, useRef, useState } from "react";
-import { AlertTriangle, FileSpreadsheet, Upload } from "lucide-react";
+import { AlertTriangle, Camera, FileSpreadsheet, Upload } from "lucide-react";
 import {
   applyPriceListAction,
   previewPriceListAction,
@@ -8,10 +8,11 @@ import {
   type PreviewRow,
   type PriceImportState,
 } from "./actions";
-import { Alert, Badge, Button, Input, Label, Select } from "@/components/ui/primitives";
+import { Alert, Badge, Button, Input, Label, Select, buttonClass } from "@/components/ui/primitives";
 import { cn } from "@/components/ui/cn";
 import { useKeptSubmit } from "@/components/ui/kept-submit";
 import { pluriel } from "@/lib/format/pluriel";
+import { shrinkPhoto } from "@/lib/web/shrink-photo";
 import { MESSAGE_COUPURE, envoiSansCoupure, sansCoupure } from "@/lib/web/coupure-reseau";
 
 const idle: PriceImportState = { status: "idle" };
@@ -167,23 +168,6 @@ export function PriceImportForm({
 /**
  * Zone où déposer la mercuriale à la souris (ou toucher pour choisir le fichier) : le fichier déposé est lu aussitôt (v0.206).
  */
-/** Réduit une photo (2 000 px de côté, JPEG 85 %) ; un PDF ou un tableau passe tel quel. */
-async function shrinkPhoto(file: File): Promise<File> {
-  if (!file.type.startsWith("image/")) return file;
-  try {
-    const bmp = await createImageBitmap(file);
-    const scale = Math.min(1, 2000 / Math.max(bmp.width, bmp.height));
-    const c = document.createElement("canvas");
-    c.width = Math.round(bmp.width * scale);
-    c.height = Math.round(bmp.height * scale);
-    c.getContext("2d")!.drawImage(bmp, 0, 0, c.width, c.height);
-    const blob = await new Promise<Blob | null>((ok) => c.toBlob(ok, "image/jpeg", 0.85));
-    return blob ? new File([blob], file.name.replace(/\.[^.]+$/, "") + ".jpg", { type: "image/jpeg" }) : file;
-  } catch {
-    return file;
-  }
-}
-
 function DropZone() {
   const input = useRef<HTMLInputElement>(null);
   const [over, setOver] = useState(false);
@@ -193,7 +177,8 @@ function DropZone() {
     if (!raw || !input.current) return;
     setName(raw.name);
     // Photo de téléphone réduite dans le navigateur (2 000 px, JPEG) : sous la limite d'envoi et lue plus vite.
-    const f = await shrinkPhoto(raw);
+    const blob = raw.type.startsWith("image/") ? await shrinkPhoto(raw, { maxSide: 2000, quality: 0.85 }) : raw;
+    const f = blob === raw ? raw : new File([blob], raw.name.replace(/\.[^.]+$/, "") + ".jpg", { type: "image/jpeg" });
     const dt = new DataTransfer();
     dt.items.add(f);
     input.current.files = dt.files;
@@ -229,7 +214,7 @@ function DropZone() {
         )}
         <span className="font-semibold">{name ?? "Déposez le fichier ici"}</span>
         <span className="text-xs text-muted">
-          {name ? "Lecture du fichier…" : "ou touchez pour prendre une photo ou choisir un fichier"}
+          {name ? "Lecture du fichier…" : "ou touchez pour choisir une photo ou un fichier"}
         </span>
       </label>
       <input
@@ -250,6 +235,22 @@ function DropZone() {
           }
         }}
       />
+      {/* L'appli Android ne propose pas l'appareil photo dans le choix d'un fichier : bouton à part, au doigt seulement. */}
+      <label
+        className={`${buttonClass("secondary", "sm")} mt-2 hidden w-full cursor-pointer justify-center focus-within:ring-2 focus-within:ring-accent pointer-coarse:inline-flex`}
+        data-price-camera
+      >
+        <Camera className="h-4 w-4" aria-hidden /> Prendre une photo
+        <input
+          type="file"
+          accept="image/jpeg,image/png,image/webp"
+          capture="environment"
+          className="sr-only"
+          onChange={(e) => {
+            if (e.target.files?.length) void take(e.target.files);
+          }}
+        />
+      </label>
     </div>
   );
 }

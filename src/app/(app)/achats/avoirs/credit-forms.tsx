@@ -15,6 +15,7 @@ import {
   waiveCreditRemainderAction,
   type CreditState,
 } from "./actions";
+import { PhotoButtons } from "@/components/purchasing/photo-buttons";
 import { shrinkPhoto } from "@/lib/web/shrink-photo";
 import { Alert, Button, Input, Label, Select } from "@/components/ui/primitives";
 import { Stepper } from "@/components/ui/stepper";
@@ -483,54 +484,37 @@ export function CloseCreditForm({ id, partial = false }: { id: string; partial?:
   );
 }
 
-/** Ajouter une photo à la demande (au téléphone : appareil photo directement), réduite avant l'envoi. */
+/** Ajouter une photo à la demande (appareil photo ou photo déjà prise), réduite avant l'envoi. */
 export function CreditPhotoForm({ id }: { id: string }) {
-  const [s, dispatch, pending] = useActionState(sansCoupure(addCreditPhotoAction), idle);
-  const [photo, setPhoto] = useState<Blob | null>(null);
+  const [s, dispatch, pending] = useActionState(sansCoupure(addCreditPhotoAction, { uneFois: true }), idle);
+  const [photo, setPhoto] = useState<File | null>(null);
   const [preview, setPreview] = useState<string | null>(null);
   if (useChanged(s) && s.status === "success") {
     setPhoto(null);
     setPreview(null);
   }
   useRevokeDropped(useMemo(() => (preview ? [preview] : []), [preview]));
-  const onFile = async (f?: File) => {
-    if (!f) return;
+  const onFile = async (f: File) => {
     const b = await shrinkPhoto(f);
-    setPhoto(b);
+    // Date de la photo gardée : renvoyée après une coupure, elle est reconnue et n'est jointe qu'une fois.
+    setPhoto(new File([b], "avoir.jpg", { type: b.type || "image/jpeg", lastModified: f.lastModified }));
     setPreview(URL.createObjectURL(b));
   };
   const submit = (fd: FormData) => {
-    fd.delete("photoInput");
-    if (photo) fd.set("photo", photo, "avoir.jpg");
+    if (photo) fd.set("photo", photo);
     dispatch(fd);
   };
   return (
     <form action={submit} className="space-y-2" data-credit-photo-form>
       <input type="hidden" name="id" value={id} />
-      <input
-        id="cr-photo"
-        name="photoInput"
-        type="file"
-        accept="image/*"
-        capture="environment"
-        className="sr-only"
-        onChange={(e) => onFile(e.target.files?.[0])}
-      />
-      {preview ? (
-        <div className="flex items-center gap-3">
-          <Img src={preview} alt="Photo à joindre" className="h-16 w-16 rounded-xl border border-border object-cover" />
-          <label htmlFor="cr-photo" className="cursor-pointer text-sm text-accent">
-            Reprendre la photo
-          </label>
-        </div>
-      ) : (
-        <label
-          htmlFor="cr-photo"
-          className="flex h-12 cursor-pointer items-center justify-center rounded-xl border-2 border-dashed border-border-strong text-sm font-medium text-muted hover:bg-surface-2 touch-manipulation"
-        >
-          Prendre ou choisir une photo
-        </label>
+      {preview && (
+        <Img src={preview} alt="Photo à joindre" className="h-16 w-16 rounded-xl border border-border object-cover" />
       )}
+      <PhotoButtons
+        onFile={(f) => void onFile(f)}
+        take={preview ? "Reprendre la photo" : "Prendre une photo"}
+        accept="image/*"
+      />
       {photo && (
         <Button type="submit" size="sm" disabled={pending}>
           {pending ? "Envoi…" : "Joindre la photo"}
