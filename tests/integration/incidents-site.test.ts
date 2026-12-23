@@ -1,0 +1,86 @@
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { eq, isNull } from "drizzle-orm";
+import { db, pool, schema } from "@/lib/db/pool";
+import { withoutTenant } from "@/lib/db/tenant";
+import { PlatformAccessError } from "@/lib/services/platform/platform";
+import { listIncidents, recordIncidents } from "@/lib/services/platform/platform-incidents";
+import { makeTenant, resetTestDatabase } from "./helpers";
+
+// Audit 360° chantier 14 (C14-025). Aucune mesure réelle : contrôles fictifs.
+let A: Awaited<ReturnType<typeof makeTenant>>;
+let R: Awaited<ReturnType<typeof makeTenant>>;
+const T0 = new Date("2026-12-23T08:00:00Z");
+const at = (h: number) => new Date(T0.getTime() + h * 3_600_000);
+const disk = (status: string) => ({ code: "disque", label: "Disque du serveur", status, detail: `État ${status}` });
+const bells = () =>
+  withoutTenant(() => db.select().from(schema.notifications).where(eq(schema.notifications.kind, "incident_site")));
+
+beforeAll(async () => {
+  await resetTestDatabase();
+  A = await makeTenant("TEST");
+  await db.update(schema.organizations).set({ isTest: true }).where(eq(schema.organizations.id, A.org.id));
+  await db.update(schema.users).set({ platformAdmin: true }).where(eq(schema.users.id, A.userId));
+  R = await makeTenant("Bistrot");
+});
+beforeEach(async () => {
+  await db.delete(schema.platformIncidents);
+  await withoutTenant(() => db.delete(schema.notifications).where(eq(schema.notifications.kind, "incident_site")));
+});
+afterAll(async () => {
+  await db.delete(schema.platformIncidents);
+  await pool.end();
+});
+
+describe("incidents du site", () => {
+  it("un incident du début à la fin, une seule alerte, à l'administrateur ALTAIR seulement", async () => {
+    expect(await recordIncidents([], at(0), [disk("attention")])).toEqual({ started: 1, ended: 0, notified: 1 });
+    expect(await recordIncidents([], at(0.25), [disk("attention")])).toEqual({ started: 0, ended: 0, notified: 0 });
+    expect((await listIncidents(A.userId, 1, at(1))).open).toBe(1);
+    expect((await recordIncidents([], at(2), [disk("ok")])).ended).toBe(1);
+    const l = await listIncidents(A.userId, 1, at(3));
+    expect(l).toMatchObject({ total: 1, open: 0, last30: 1 });
+    expect(l.items[0]).toMatchObject({ status: "attention", startedAt: at(0), endedAt: at(2) });
+    const b = await bells();
+    expect(b.map((n) => n.userId)).toEqual([A.userId]);
+    expect(b[0]!.organizationId).toBe(A.org.id);
+  });
+  it("un défaut qui revient dans la journée ne resonne pas, une aggravation si", async () => {
+    await recordIncidents([], at(0), [disk("attention")]);
+    await recordIncidents([], at(1), [disk("ok")]);
+    expect((await recordIncidents([], at(2), [disk("attention")])).notified).toBe(0);
+    expect((await recordIncidents([], at(3), [disk("panne")])).notified).toBe(1);
+    await recordIncidents([], at(4), [disk("ok")]);
+    expect((await recordIncidents([], at(5), [disk("panne")])).notified).toBe(0);
+    await recordIncidents([], at(6), [disk("ok")]);
+    expect((await recordIncidents([], at(40), [disk("panne")])).notified).toBe(1);
+  });
+  it("une tâche automatique ne sonne qu'à la deuxième passe en échec de suite", async () => {
+    const failed = [{ name: "rappels", error: "délai dépassé" }];
+    expect((await recordIncidents(failed, at(0), [])).notified).toBe(0);
+    expect((await recordIncidents(failed, at(0.25), [])).notified).toBe(1);
+    expect((await recordIncidents(failed, at(0.5), [])).notified).toBe(0);
+  });
+  it("une tâche automatique en échec est relevée puis fermée à la passe suivante", async () => {
+    await recordIncidents([{ name: "rappels", error: "délai dépassé" }], at(0), []);
+    expect((await listIncidents(A.userId, 1, at(0))).items[0]).toMatchObject({
+      label: "Tâches automatiques",
+      detail: "En échec : rappels (délai dépassé)",
+    });
+    await recordIncidents([], at(0.25), []);
+    expect(await db.select().from(schema.platformIncidents).where(isNull(schema.platformIncidents.endedAt))).toEqual(
+      [],
+    );
+  });
+  it("les vrais contrôles se lisent sans personne connectée", async () => {
+    await expect(recordIncidents([], new Date())).resolves.toBeDefined();
+  });
+  it("un incident terminé depuis plus d'un an est effacé", async () => {
+    await recordIncidents([], at(0), [disk("panne")]);
+    await recordIncidents([], at(1), [disk("ok")]);
+    await recordIncidents([], at(24 * 367), []);
+    expect((await listIncidents(A.userId, 1, at(24 * 367))).total).toBe(0);
+  });
+  it("lecture réservée à l'administrateur ALTAIR", async () => {
+    await expect(listIncidents(R.userId)).rejects.toBeInstanceOf(PlatformAccessError);
+  });
+});

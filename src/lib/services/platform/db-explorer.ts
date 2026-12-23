@@ -82,7 +82,7 @@ async function tablesAndColumns(tx: Conn) {
   const tables = await rows<RawTable>(
     tx,
     sql`
-    SELECT c.relname AS t, greatest(coalesce(s.n_live_tup, 0), 0)::bigint AS rows, pg_total_relation_size(c.oid)::bigint AS bytes,
+    SELECT c.relname AS t, greatest(coalesce(s.n_live_tup, 0), c.reltuples::bigint, 0)::bigint AS rows, pg_total_relation_size(c.oid)::bigint AS bytes,
       c.relrowsecurity AS rls, coalesce(s.n_tup_ins + s.n_tup_upd + s.n_tup_del, 0)::bigint AS writes,
       EXISTS (SELECT 1 FROM pg_attribute a WHERE a.attrelid = c.oid AND a.attname = 'organization_id' AND NOT a.attisdropped) AS tenant
     FROM pg_class c LEFT JOIN pg_stat_user_tables s ON s.relid = c.oid
@@ -198,7 +198,7 @@ export async function dbTable(userId: string, table: string, dbx: DB = defaultDb
     const [t] = await rows<RawTable & { hasCreated: boolean }>(
       tx,
       sql`
-      SELECT c.relname AS t, greatest(coalesce(s.n_live_tup, 0), 0)::bigint AS rows, pg_total_relation_size(c.oid)::bigint AS bytes,
+      SELECT c.relname AS t, greatest(coalesce(s.n_live_tup, 0), c.reltuples::bigint, 0)::bigint AS rows, pg_total_relation_size(c.oid)::bigint AS bytes,
         c.relrowsecurity AS rls, coalesce(s.n_tup_ins + s.n_tup_upd + s.n_tup_del, 0)::bigint AS writes,
         EXISTS (SELECT 1 FROM pg_attribute a WHERE a.attrelid = c.oid AND a.attname = 'organization_id' AND NOT a.attisdropped) AS tenant,
         EXISTS (SELECT 1 FROM pg_attribute a WHERE a.attrelid = c.oid AND a.attname = 'created_at' AND NOT a.attisdropped) AS "hasCreated"

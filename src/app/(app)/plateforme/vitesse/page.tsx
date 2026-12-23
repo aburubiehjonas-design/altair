@@ -1,4 +1,6 @@
 import { notFound } from "next/navigation";
+import { Pager } from "@/components/ui/pager";
+import { pageParam } from "@/lib/web/params";
 import { requirePage } from "@/lib/auth/session";
 import { isPlatformAdmin } from "@/lib/services/platform/platform";
 import { GOOD_P75, clientMeasuresReport, type ClientMeasureRow } from "@/lib/services/platform/client-measures";
@@ -10,7 +12,9 @@ export const generateMetadata = platformMetadata("Administration ALTAIR · Vites
 export const dynamic = "force-dynamic";
 
 const nf = new Intl.NumberFormat("fr-FR");
+const PER_PAGE = 25;
 const METRICS = ["LCP", "INP", "CLS"] as const;
+const METRIC_LABEL = { LCP: "Affichage", INP: "Réaction au toucher", CLS: "Stabilité" } as const;
 const PLATFORM: Record<string, string> = { web: "Navigateur", ios: "Appli iPhone", android: "Appli Android" };
 const fmt = (m: ClientMeasureRow["metric"], v: number) =>
   m === "CLS"
@@ -23,7 +27,11 @@ const fmt = (m: ClientMeasureRow["metric"], v: number) =>
  * Admin ALTAIR › Technique › Vitesse réelle (audit performance PERF-15, v0.643) : 75e centile mesuré chez les vrais
  * utilisateurs, par écran et plateforme, sur 7 jours, et erreurs relevées par les écrans. Super-administrateur seulement.
  */
-export default async function PlatformSpeedPage() {
+export default async function PlatformSpeedPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ page?: string | string[] }>;
+}) {
   const s = await requirePage();
   if (!(await isPlatformAdmin(s.user.id))) notFound();
   const r = await clientMeasuresReport(7);
@@ -37,13 +45,16 @@ export default async function PlatformSpeedPage() {
   const screens = [...byScreen.values()].sort(
     (a, b) => (b.m.LCP?.n ?? b.m.INP?.n ?? 0) - (a.m.LCP?.n ?? a.m.INP?.n ?? 0),
   );
+  const pages = Math.max(1, Math.ceil(screens.length / PER_PAGE));
+  const page = Math.min(pages, pageParam((await searchParams).page));
+  const shown = screens.slice((page - 1) * PER_PAGE, page * PER_PAGE);
   const total = r.totals.reduce((n, t) => n + t.n, 0);
   return (
     <>
       <div className="grid gap-6" data-vitesse>
         <Card>
           <CardTitle
-            hint={`Mesuré chez les vrais utilisateurs depuis le ${dateTimeFr(r.since)} : 75 % des affichages font mieux que la valeur montrée. Vert : seuil « bon » de Google (LCP ${GOOD_P75.LCP / 1000} s, INP ${GOOD_P75.INP} ms, CLS ${String(GOOD_P75.CLS).replace(".", ",")}).`}
+            hint={`Mesuré chez les vrais utilisateurs depuis le ${dateTimeFr(r.since)} : 75 % des affichages font mieux que la valeur montrée. Vert : seuil « bon » de Google (affichage ${String(GOOD_P75.LCP / 1000).replace(".", ",")} s, réaction ${GOOD_P75.INP} ms, stabilité ${String(GOOD_P75.CLS).replace(".", ",")}).`}
           >
             Vitesse par écran (7 jours)
           </CardTitle>
@@ -54,49 +65,85 @@ export default async function PlatformSpeedPage() {
           {screens.length === 0 ? (
             <EmptyState title="Aucune mesure pour l'instant : elles arrivent au fil des visites." />
           ) : (
-            <div className="overflow-x-auto">
-              <table className={tableClass}>
-                <thead>
-                  <tr>
-                    <th scope="col">Écran</th>
-                    <th scope="col">Plateforme</th>
-                    {METRICS.map((m) => (
-                      <th key={m} scope="col" className="text-right">
-                        {m} (P75)
-                      </th>
-                    ))}
-                    <th scope="col" className="text-right">
-                      Affichages
-                    </th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {screens.slice(0, 200).map((x) => (
-                    <tr key={`${x.platform}|${x.route}`} data-vitesse-ecran={x.route}>
-                      <td className="text-sm">
-                        <code>{x.route}</code>
-                      </td>
-                      <td className="text-xs">{PLATFORM[x.platform] ?? x.platform}</td>
+            <>
+              {/* Téléphone : les trois mesures sous le nom de l'écran, sans glisser de côté. */}
+              <ul className="divide-y divide-border sm:hidden" data-vitesse-telephone>
+                {shown.map((x) => (
+                  <li key={`${x.platform}|${x.route}`} className="py-2.5 first:pt-0">
+                    <p className="flex items-baseline justify-between gap-3 text-sm">
+                      <code className="min-w-0 break-words">{x.route}</code>
+                      <span className="shrink-0 text-xs text-muted">{PLATFORM[x.platform] ?? x.platform}</span>
+                    </p>
+                    <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted">
                       {METRICS.map((m) => {
                         const v = x.m[m];
                         return (
-                          <td key={m} className="num text-right text-sm">
+                          <span key={m}>
+                            {METRIC_LABEL[m]}{" "}
                             {v ? (
                               <Badge tone={v.p75 <= GOOD_P75[m] ? "success" : "warning"}>{fmt(m, v.p75)}</Badge>
                             ) : (
-                              "—"
+                              "non mesuré"
                             )}
-                          </td>
+                          </span>
                         );
                       })}
-                      <td className="num text-right text-xs">
-                        {nf.format(x.m.LCP?.n ?? x.m.INP?.n ?? x.m.CLS?.n ?? 0)}
-                      </td>
+                    </p>
+                  </li>
+                ))}
+              </ul>
+              <div className="hidden overflow-x-auto sm:block">
+                <table className={tableClass}>
+                  <thead>
+                    <tr>
+                      <th scope="col">Écran</th>
+                      <th scope="col">Plateforme</th>
+                      {METRICS.map((m) => (
+                        <th key={m} scope="col" className="text-right">
+                          {METRIC_LABEL[m]}
+                          <span className="block text-meta font-normal text-muted">{m}</span>
+                        </th>
+                      ))}
+                      <th scope="col" className="text-right">
+                        Affichages
+                      </th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+                  </thead>
+                  <tbody>
+                    {shown.map((x) => (
+                      <tr key={`${x.platform}|${x.route}`} data-vitesse-ecran={x.route}>
+                        <td className="text-sm">
+                          <code>{x.route}</code>
+                        </td>
+                        <td className="text-xs">{PLATFORM[x.platform] ?? x.platform}</td>
+                        {METRICS.map((m) => {
+                          const v = x.m[m];
+                          return (
+                            <td key={m} className="num text-right text-sm">
+                              {v ? (
+                                <Badge tone={v.p75 <= GOOD_P75[m] ? "success" : "warning"}>{fmt(m, v.p75)}</Badge>
+                              ) : (
+                                <span className="text-xs text-muted">Non mesuré</span>
+                              )}
+                            </td>
+                          );
+                        })}
+                        <td className="num text-right text-xs">
+                          {nf.format(x.m.LCP?.n ?? x.m.INP?.n ?? x.m.CLS?.n ?? 0)}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              <Pager
+                page={page}
+                pages={pages}
+                href={(n) => `/plateforme/vitesse${n > 1 ? `?page=${n}` : ""}`}
+                label="Pages des écrans"
+                className="mt-4"
+              />
+            </>
           )}
         </Card>
         <Card>

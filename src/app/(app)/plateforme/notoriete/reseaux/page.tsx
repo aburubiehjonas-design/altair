@@ -5,6 +5,7 @@ import { isPlatformAdmin } from "@/lib/services/platform/platform";
 import { readPromotion } from "@/lib/services/platform/promotion";
 import { ActionForm } from "@/components/ui/action-form";
 import { CopyButton } from "@/components/ui/copy-button";
+import { PhoneFold } from "@/components/ui/phone-fold";
 import { Badge, Card, CardTitle, Input, Label } from "@/components/ui/primitives";
 import { platformMetadata } from "@/app/(app)/plateforme/metadata";
 import { HANDLE, NETWORKS, POSTS } from "@/lib/platform/promotion-kit";
@@ -102,33 +103,45 @@ export default async function NotorieteReseauxPage() {
           {weeks.map((w) => (
             <section key={w}>
               <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted">Semaine {w}</h3>
-              <ul className="grid gap-3 lg:grid-cols-3">
-                {POSTS.filter((p) => p.week === w).map((p) => (
-                  <li key={`${p.week}-${p.day}`} className="flex flex-col gap-2 rounded-lg border border-border p-3">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span className="text-sm font-semibold text-fg">{p.day}</span>
-                      <span className="flex flex-wrap gap-1">
-                        {p.networks.map((k) => (
-                          <Badge key={k} tone="info">
-                            {NETWORK_LABEL[k]}
-                          </Badge>
-                        ))}
-                      </span>
-                    </div>
-                    <p className="text-xs text-muted">{p.format}</p>
-                    <p className="text-sm font-semibold text-fg">{p.hook}</p>
-                    <p className="flex-1 text-sm text-fg">{p.caption}</p>
-                    <p className="text-xs text-muted">{p.hashtags}</p>
-                    <div className="flex justify-end">
-                      <CopyButton text={postText(p)} label="Copier" />
-                    </div>
-                  </li>
-                ))}
-              </ul>
+              {w === weeks[0] ? (
+                <WeekPosts week={w} />
+              ) : (
+                <PhoneFold label={`Voir la semaine ${w}`}>
+                  <WeekPosts week={w} />
+                </PhoneFold>
+              )}
             </section>
           ))}
         </div>
       </Card>
     </div>
+  );
+}
+
+function WeekPosts({ week }: { week: number }) {
+  return (
+    <ul className="grid gap-3 lg:grid-cols-3">
+      {POSTS.filter((p) => p.week === week).map((p) => (
+        <li key={`${p.week}-${p.day}`} className="flex flex-col gap-2 rounded-lg border border-border p-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="text-sm font-semibold text-fg">{p.day}</span>
+            <span className="flex flex-wrap gap-1">
+              {p.networks.map((k) => (
+                <Badge key={k} tone="info">
+                  {NETWORK_LABEL[k]}
+                </Badge>
+              ))}
+            </span>
+          </div>
+          <p className="text-xs text-muted">{p.format}</p>
+          <p className="text-sm font-semibold text-fg">{p.hook}</p>
+          <p className="flex-1 text-sm text-fg">{p.caption}</p>
+          <p className="text-xs text-muted">{p.hashtags}</p>
+          <div className="flex justify-end">
+            <CopyButton text={postText(p)} label="Copier" />
+          </div>
+        </li>
+      ))}
+    </ul>
   );
 }
