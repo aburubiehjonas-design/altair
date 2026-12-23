@@ -21,6 +21,7 @@ import {
   testDpaeLink,
 } from "@/lib/services/team/dpae-login";
 import type { FormState } from "@/components/ui/action-form";
+import { asForm } from "@/lib/web/action-args";
 
 export type ActionState = {
   status: "idle" | "success" | "error";
@@ -50,6 +51,7 @@ const FIELDS = [
 ] as const;
 
 export async function updateEmployerAction(_p: ActionState, f: FormData): Promise<ActionState> {
+  f = asForm(f);
   const s = await requirePage("team.manage");
   try {
     await updateEmployer(
@@ -90,6 +92,7 @@ async function runSig(fn: () => Promise<void>, ok: string): Promise<FormState> {
 }
 
 export async function saveEmployerSignatureAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("team.manage");
   return runSig(
     () => saveEmployerSignature(s.ctx, String(f.get("establishmentId") ?? ""), String(f.get("drawing") ?? "")),
@@ -98,12 +101,14 @@ export async function saveEmployerSignatureAction(_p: FormState, f: FormData): P
 }
 
 export async function deleteEmployerSignatureAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("team.manage");
   return runSig(() => deleteEmployerSignature(s.ctx, String(f.get("establishmentId") ?? "")), "Signature supprimée.");
 }
 
 /* v0.286 : paraphe et tampon de la société (Administration › établissement). */
 export async function saveEmployerInitialsAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("team.manage");
   return runSig(
     () => saveEmployerInitials(s.ctx, String(f.get("establishmentId") ?? ""), String(f.get("initials") ?? "")),
@@ -112,6 +117,7 @@ export async function saveEmployerInitialsAction(_p: FormState, f: FormData): Pr
 }
 
 export async function saveEmployerStampAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("team.manage");
   return runSig(
     () => saveEmployerStamp(s.ctx, String(f.get("establishmentId") ?? ""), String(f.get("stamp") ?? "")),
@@ -120,12 +126,14 @@ export async function saveEmployerStampAction(_p: FormState, f: FormData): Promi
 }
 
 export async function deleteEmployerStampAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("team.manage");
   return runSig(() => deleteEmployerStamp(s.ctx, String(f.get("establishmentId") ?? "")), "Tampon retiré.");
 }
 
 /* v0.571 : identifiants de l'espace urssaf.fr de la société, pour « Envoyer la DPAE » (mot de passe chiffré, jamais réaffiché). */
 export async function saveDpaeLoginAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("team.manage");
   try {
     const v = await saveDpaeLogin(s.ctx, String(f.get("establishmentId") ?? ""), {
@@ -154,6 +162,7 @@ export async function saveDpaeLoginAction(_p: FormState, f: FormData): Promise<F
 }
 
 export async function deleteDpaeLoginAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("team.manage");
   return runSig(
     () => deleteDpaeLogin(s.ctx, String(f.get("establishmentId") ?? "")),
@@ -163,6 +172,7 @@ export async function deleteDpaeLoginAction(_p: FormState, f: FormData): Promise
 
 /* Concentrateur DPAE : le restaurant autorise ALTAIR à transmettre ses DPAE, sans mot de passe. */
 export async function acceptDpaeMandateAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("team.manage");
   let v;
   try {
@@ -187,6 +197,7 @@ export async function acceptDpaeMandateAction(_p: FormState, f: FormData): Promi
 }
 
 export async function revokeDpaeMandateAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("team.manage");
   try {
     await revokeDpaeMandate(s.ctx, String(f.get("establishmentId") ?? ""));
@@ -199,6 +210,7 @@ export async function revokeDpaeMandateAction(_p: FormState, f: FormData): Promi
 }
 
 export async function testDpaeLinkAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("team.manage");
   try {
     const r = await testDpaeLink(s.ctx, String(f.get("establishmentId") ?? ""));

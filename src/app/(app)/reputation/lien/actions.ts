@@ -4,6 +4,7 @@ import { requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { ReviewCardError, saveCardLogo, saveReviewCard } from "@/lib/services/marketing/review-card";
 import type { FormState } from "@/components/ui/action-form";
+import { asForm, asText } from "@/lib/web/action-args";
 
 function fail(e: unknown): { ok: false; message: string } {
   if (e instanceof ReviewCardError || e instanceof PermissionDeniedError) return { ok: false, message: e.message };
@@ -16,6 +17,7 @@ export async function saveReviewCardAction(
   establishmentId: string,
   card: unknown,
 ): Promise<{ ok: true } | { ok: false; message: string }> {
+  establishmentId = asText(establishmentId);
   const s = await requirePage("reviews.manage");
   try {
     await saveReviewCard(s.ctx, establishmentId, card);
@@ -26,6 +28,7 @@ export async function saveReviewCardAction(
 }
 
 export async function cardLogoAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("reviews.manage");
   const establishmentId = String(f.get("establishmentId") ?? "");
   try {

@@ -11,6 +11,7 @@ import type { KioskCard } from "@/lib/services/team/emargement";
 import { kioskBoardAction, kioskOfflineAction, kioskPhotoNeededAction, kioskPunchAction } from "../actions";
 import { pluriel } from "@/lib/format/pluriel";
 import { logged } from "@/lib/fallback";
+import { avecDelai } from "@/lib/web/coupure-reseau";
 
 type PhotoMode = "jamais" | "hasard" | "toujours";
 type Board = { cards: KioskCard[]; late: number; syncedAt: string; photoMode: PhotoMode };
@@ -38,6 +39,10 @@ type Result = { tone: "ok" | "error" | "offline"; text: string } | null;
 
 const QUEUE_KEY = "altair-pointeuse-file";
 const IDLE_MS = 60_000;
+/** Au-delà, le réseau est tenu pour coupé : le pointage est gardé sur la tablette, le suivant n'attend pas. */
+const PUNCH_WAIT_MS = 12_000;
+const BOARD_WAIT_MS = 20_000;
+const DRAW_WAIT_MS = 4_000;
 const LETTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ".split("");
 const STATUS_CLASS: Record<KioskStatus, string> = {
   en_retard: "bg-danger/12 text-danger",
@@ -123,7 +128,7 @@ export function ShiftKiosk({
   const refresh = useCallback(async () => {
     setSyncing(true);
     try {
-      const b = await kioskBoardAction(establishmentId);
+      const b = await avecDelai(kioskBoardAction(establishmentId), BOARD_WAIT_MS);
       setBoard({ cards: b.cards, late: b.late, syncedAt: b.syncedAt, photoMode: b.photoMode });
       setOnline(true);
     } catch {
@@ -202,10 +207,11 @@ export function ShiftKiosk({
     resultTimer.current = setTimeout(() => setResult(null), r?.tone === "error" ? 6000 : 4000);
   };
 
-  const keepOffline = (card: KioskCard, kind: ClockKind, signature?: string, mealTaken?: boolean) => {
+  /** `at` : heure du geste, pas celle où l'on constate la coupure. */
+  const keepOffline = (card: KioskCard, kind: ClockKind, at: Date, signature?: string, mealTaken?: boolean) => {
     const q = [
       ...readQueue(),
-      { establishmentId, employeeId: card.employeeId, kind, at: new Date().toISOString(), signature, mealTaken },
+      { establishmentId, employeeId: card.employeeId, kind, at: at.toISOString(), signature, mealTaken },
     ];
     const kept = writeQueue(q);
     setQueued(q.filter((x) => x.establishmentId === establishmentId).length);
@@ -217,7 +223,7 @@ export function ShiftKiosk({
       });
       return;
     }
-    const t = fmtTime(new Date());
+    const t = fmtTime(at);
     setBoard((b) => ({
       ...b,
       cards: b.cards.map((c) =>
@@ -255,7 +261,7 @@ export function ShiftKiosk({
     }
     // A-28 (v0.560) : le tirage au sort est fait par le serveur ; la tablette ne tire elle-même qu'en cas d'erreur.
     setBusy(true);
-    void kioskPhotoNeededAction({ establishmentId, employeeId: flow.card.employeeId, kind })
+    void avecDelai(kioskPhotoNeededAction({ establishmentId, employeeId: flow.card.employeeId, kind }), DRAW_WAIT_MS)
       .catch(logged("shift-kiosk", null))
       .then((drawn) => {
         const photo = drawn ?? Math.random() < RANDOM_SHARE;
@@ -269,19 +275,23 @@ export function ShiftKiosk({
     if (!flow?.kind) return;
     setBusy(true);
     const { card, kind } = flow;
+    const at = new Date();
     if (!online) {
-      keepOffline(card, kind, signature, kind === "out" ? flow.mealTaken : undefined);
+      keepOffline(card, kind, at, signature, kind === "out" ? flow.mealTaken : undefined);
       return;
     }
     try {
-      const r = await kioskPunchAction({
-        establishmentId,
-        employeeId: card.employeeId,
-        kind,
-        photo: flow.photo,
-        signature,
-        mealTaken: kind === "out" ? flow.mealTaken : null,
-      });
+      const r = await avecDelai(
+        kioskPunchAction({
+          establishmentId,
+          employeeId: card.employeeId,
+          kind,
+          photo: flow.photo,
+          signature,
+          mealTaken: kind === "out" ? flow.mealTaken : null,
+        }),
+        PUNCH_WAIT_MS,
+      );
       if (r.ok) {
         const hello =
           kind === "in"
@@ -300,7 +310,7 @@ export function ShiftKiosk({
         done({ tone: "error", text: r.message });
       }
     } catch {
-      keepOffline(card, kind, signature, kind === "out" ? flow.mealTaken : undefined);
+      keepOffline(card, kind, at, signature, kind === "out" ? flow.mealTaken : undefined);
     }
   };
 
@@ -348,7 +358,7 @@ export function ShiftKiosk({
           {c.initials}
         </span>
         <span className="min-w-0 flex-1">
-          <span className="block truncate text-base font-semibold text-fg">{c.name}</span>
+          <span className="block text-base font-semibold text-fg [overflow-wrap:anywhere]">{c.name}</span>
           <span className="block text-sm text-muted sm:truncate">
             {plannedText(c)
               ? `Planifié : ${plannedText(c)} | Pause : ${plannedBreak(c)} min`
@@ -387,7 +397,7 @@ export function ShiftKiosk({
           >
             {time}
           </p>
-          <p className="mt-1 truncate text-xs text-muted">{establishmentName}</p>
+          <p className="mt-1 text-xs text-muted [overflow-wrap:anywhere]">{establishmentName}</p>
           {eve && (
             <p className="mt-2 rounded-xl bg-surface px-3 py-1.5 text-sm font-medium text-fg" data-kiosk-eve>
               Service du {eve}, jusqu&apos;à {SERVICE_DAY_CUTOFF_HOUR} h
@@ -416,7 +426,7 @@ export function ShiftKiosk({
                   >
                     {c.initials}
                   </span>
-                  <p className="text-sm text-fg">
+                  <p className="min-w-0 text-sm text-fg [overflow-wrap:anywhere]">
                     <span className="font-semibold">{c.name}</span>{" "}
                     {c.missed && c.status !== "en_retard"
                       ? `n'a pas pointé pour le service de ${c.missed.replace(":", " h ")}`
@@ -623,7 +633,7 @@ function Detail({
           {c.initials}
         </span>
         <div className="min-w-0 flex-1">
-          <p className="truncate text-lg font-semibold">{c.name}</p>
+          <p className="text-lg font-semibold [overflow-wrap:anywhere]">{c.name}</p>
           <span className={`inline-block rounded-full px-2.5 py-0.5 text-xs font-semibold ${STATUS_CLASS[c.status]}`}>
             {KIOSK_STATUS_LABEL[c.status]}
           </span>

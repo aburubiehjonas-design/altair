@@ -41,9 +41,13 @@ export const monthPeriod = (month: string) => {
   const [y, m] = month.split("-").map(Number) as [number, number];
   return { from: `${month}-01`, to: iso(new Date(Date.UTC(y, m, 0))) };
 };
+/** Jours au format AAAA-MM-JJ entre deux dates incluses. Hors des années 1000-9999 (adresse trafiquée « 9999-12 »), la
+ *  date suivante ne se compare plus comme une chaîne : la boucle s'arrête donc sur une date mal formée et après 4 000 jours. */
+const DAY = /^\d{4}-\d{2}-\d{2}$/;
+const MAX_DAYS = 4_000;
 export function daysBetween(from: string, to: string): string[] {
   const out: string[] = [];
-  for (let d = from; d <= to; d = addDays(d, 1)) out.push(d);
+  for (let d = from; DAY.test(d) && d <= to && out.length < MAX_DAYS; d = addDays(d, 1)) out.push(d);
   return out;
 }
 /** 1 = lundi … 7 = dimanche. */
@@ -53,7 +57,7 @@ export const isoWeekday = (d: string) => new Date(`${d}T00:00:00Z`).getUTCDay() 
 export function weeksOfMonth(month: string): { from: string; to: string }[] {
   const p = monthPeriod(month);
   const out: { from: string; to: string }[] = [];
-  for (let d = p.from; d <= p.to;) {
+  for (let d = p.from; DAY.test(d) && d <= p.to && out.length < 6;) {
     const sunday = addDays(mondayOf(d), 6);
     const to = sunday < p.to ? sunday : p.to;
     out.push({ from: d, to });

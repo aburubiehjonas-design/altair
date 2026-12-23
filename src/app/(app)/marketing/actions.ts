@@ -18,6 +18,7 @@ import { todayParis } from "@/lib/web/scope";
 import { deliverAfterResponse } from "@/lib/web/mail-after";
 import type { FormState } from "@/components/ui/action-form";
 import { pluriel } from "@/lib/format/pluriel";
+import { asForm } from "@/lib/web/action-args";
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "");
 function fail(e: unknown): FormState {
@@ -37,6 +38,7 @@ const input = (f: FormData): CampaignInput => ({
 });
 
 export async function createCampaignAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("marketing.manage");
   let id: string;
   try {
@@ -49,6 +51,7 @@ export async function createCampaignAction(_p: FormState, f: FormData): Promise<
 }
 
 export async function updateCampaignAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("marketing.manage");
   const id = str(f, "id");
   try {
@@ -61,6 +64,7 @@ export async function updateCampaignAction(_p: FormState, f: FormData): Promise<
 }
 
 export async function duplicateCampaignAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("marketing.manage");
   let id: string;
   try {
@@ -73,6 +77,7 @@ export async function duplicateCampaignAction(_p: FormState, f: FormData): Promi
 }
 
 export async function deleteCampaignAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("marketing.manage");
   try {
     await deleteCampaign(s.ctx, str(f, "id"));
@@ -84,6 +89,7 @@ export async function deleteCampaignAction(_p: FormState, f: FormData): Promise<
 }
 
 export async function testCampaignAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("marketing.manage");
   const to = str(f, "to");
   try {
@@ -96,6 +102,7 @@ export async function testCampaignAction(_p: FormState, f: FormData): Promise<Fo
 }
 
 export async function sendCampaignAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("marketing.manage");
   const id = str(f, "id");
   let n: number;

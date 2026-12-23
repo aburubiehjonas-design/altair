@@ -1,4 +1,5 @@
 "use client";
+import { sansCoupureErreur } from "@/lib/web/coupure-reseau";
 import { apeExample } from "@/lib/structure/naf";
 import Link from "next/link";
 import { useActionState, useEffect, useState, type ReactNode } from "react";
@@ -49,7 +50,10 @@ const Auto = () => (
  * Audit 60 métiers A-23 (v0.552) : seuls les champs obligatoires restent visibles ; le reste est replié (« facultatif »).
  */
 export function SignupForm({ stamp }: { stamp: string }) {
-  const [state, action, pending] = useActionState<SignupState, FormData>(signupAction, { done: false, error: null });
+  const [state, action, pending] = useActionState<SignupState, FormData>(sansCoupureErreur(signupAction), {
+    done: false,
+    error: null,
+  });
   const submit = useKeptSubmit(state, action);
   const [auto, setAuto] = useState<ReadonlySet<string>>(new Set());
 
@@ -83,10 +87,16 @@ export function SignupForm({ stamp }: { stamp: string }) {
         </p>
         <p className="text-muted">{SIGNUP_NOT_RECEIVED}</p>
         <div className="flex flex-wrap gap-4">
-          <Link href="/inscription/renvoyer" className="text-accent hover:underline">
+          <Link
+            href="/inscription/renvoyer"
+            className="text-accent hover:underline inline-flex min-h-6 items-center pointer-coarse:min-h-11"
+          >
             Recevoir un nouveau lien
           </Link>
-          <Link href="/login" className="text-accent hover:underline">
+          <Link
+            href="/login"
+            className="text-accent hover:underline inline-flex min-h-6 items-center pointer-coarse:min-h-11"
+          >
             Aller à la connexion
           </Link>
         </div>
@@ -319,7 +329,10 @@ export function SignupForm({ stamp }: { stamp: string }) {
       </p>
       <p className="text-center text-sm text-muted">
         Déjà un compte ?{" "}
-        <Link href="/login" className="text-accent hover:underline">
+        <Link
+          href="/login"
+          className="text-accent hover:underline inline-flex min-h-6 items-center pointer-coarse:min-h-11"
+        >
           Se connecter
         </Link>
       </p>

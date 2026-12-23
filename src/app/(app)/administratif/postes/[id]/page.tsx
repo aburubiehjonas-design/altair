@@ -47,6 +47,7 @@ function Holder({ h, sheet, send }: { h: SheetHolder; sheet: string; send: boole
       {send && h.hasEmail && h.state !== "signee" && (
         <ActionForm
           action={sendSheetAction}
+          uneFois
           hidden={{ id: sheet, employeeId: h.id }}
           submit={h.state === "a_signer" ? "Renvoyer" : "Envoyer à signer"}
           pending="Envoi…"
@@ -171,6 +172,7 @@ export default async function SheetPage({
             {send && due.length > 1 && (
               <ActionForm
                 action={sendSheetAction}
+                uneFois
                 hidden={{ id }}
                 submit={`Envoyer aux ${due.length} salariés`}
                 pending="Envoi…"

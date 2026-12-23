@@ -4,11 +4,13 @@ import { requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { PeriodCloseError, closePeriod, reopenPeriod } from "@/lib/services/finance/period-close";
 import type { FormState } from "@/components/ui/action-form";
+import { asForm } from "@/lib/web/action-args";
 
 const parisToday = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(new Date());
 
 /** Clôture un mois terminé (FIN-004) : droits, instantané et journal côté service. */
 export async function closePeriodAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("budget.manage");
   try {
     const r = await closePeriod(s.ctx, {
@@ -34,6 +36,7 @@ export async function closePeriodAction(_p: FormState, f: FormData): Promise<For
 
 /** Rouvre un mois clos, avec un motif obligatoire. */
 export async function reopenPeriodAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("budget.manage");
   try {
     await reopenPeriod(s.ctx, {

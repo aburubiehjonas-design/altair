@@ -15,6 +15,7 @@ import type { FormState } from "@/components/ui/action-form";
 import { createPrintToken } from "@/lib/haccp/print-link";
 import { publicOrigin } from "@/lib/http/public-origin";
 import type { LabelFormat } from "@/lib/haccp/kitchen-labels";
+import { asForm, asTexts } from "@/lib/web/action-args";
 
 /** Résultat d'impression : PDF pour AirPrint, et lien signé pour l'impression directe Brother (Smooth Print). */
 export type LabelPrintState = FormState & {
@@ -40,6 +41,7 @@ const frDay = (iso: string) => iso.split("-").reverse().join("/");
  * l'appareil, sans salarié), le préparateur est obligatoire : c'est lui qui est imprimé, pas « Tablette HACCP ».
  */
 export async function printLabelAction(_p: LabelPrintState, f: FormData): Promise<LabelPrintState> {
+  f = asForm(f);
   const s = await requirePage("haccp.record");
   if (s.tablet && !str(f, "preparedBy").trim())
     return { status: "error", message: "Touchez le prénom du préparateur." };
@@ -82,6 +84,7 @@ export async function printLabelAction(_p: LabelPrintState, f: FormData): Promis
 
 /** Réimpression directe Brother d'étiquettes déjà enregistrées (lien signé de 10 minutes). */
 export async function directReprintAction(ids: string[], copies: number | null): Promise<string | null> {
+  ids = asTexts(ids);
   const s = await requirePage("haccp.view");
   const clean = ids.filter((x) => /^[0-9a-f-]{36}$/i.test(x)).slice(0, 100);
   if (!clean.length) return null;
@@ -96,6 +99,7 @@ export async function directReprintAction(ids: string[], copies: number | null):
 }
 
 export async function cancelLabelAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("haccp.manage");
   try {
     await cancelKitchenLabel(s.ctx, str(f, "id"), str(f, "reason"));
@@ -107,6 +111,7 @@ export async function cancelLabelAction(_p: FormState, f: FormData): Promise<For
 }
 
 export async function saveShelfLifeAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("haccp.manage");
   try {
     await saveShelfLife(s.ctx, {

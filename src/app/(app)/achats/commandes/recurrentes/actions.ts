@@ -13,6 +13,7 @@ import {
   type OrderTemplateInput,
 } from "@/lib/services/purchasing/order-templates";
 import type { FormState } from "@/components/ui/action-form";
+import { asForm } from "@/lib/web/action-args";
 
 function toError(e: unknown): FormState {
   if (e instanceof ZodError)
@@ -24,6 +25,7 @@ function toError(e: unknown): FormState {
 }
 
 export async function saveTemplateAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("purchases.manage");
   const id = String(f.get("id") ?? "") || null;
   let saved: string;
@@ -37,6 +39,7 @@ export async function saveTemplateAction(_p: FormState, f: FormData): Promise<Fo
 }
 
 export async function prepareTemplateAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("purchases.manage");
   let id: string;
   try {
@@ -49,6 +52,7 @@ export async function prepareTemplateAction(_p: FormState, f: FormData): Promise
 }
 
 export async function toggleTemplateAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("purchases.manage");
   const active = f.get("active") === "1";
   try {

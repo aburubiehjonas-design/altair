@@ -3,6 +3,7 @@ import { apeExample } from "@/lib/structure/naf";
 import { useActionState } from "react";
 import { updateEmployerAction, type ActionState } from "./actions";
 import { Alert, Button, Input, Label } from "@/components/ui/primitives";
+import { sansCoupure } from "@/lib/web/coupure-reseau";
 import { useKeptSubmit } from "@/components/ui/kept-submit";
 import { SiretAutofill } from "@/components/structure/siret-autofill";
 import { AddressField } from "../address-field";
@@ -42,7 +43,7 @@ export function EmployerForm({
   values: V;
   compact?: boolean;
 }) {
-  const [s, a, p] = useActionState<ActionState, FormData>(updateEmployerAction, {
+  const [s, a, p] = useActionState<ActionState, FormData>(sansCoupure(updateEmployerAction), {
     status: "idle",
     message: null,
     fieldErrors: {},

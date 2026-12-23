@@ -30,6 +30,7 @@ import {
 } from "@/lib/team/clock";
 import { assignSessions, shiftRange } from "@/lib/team/emargement";
 import { writeAudit } from "@/lib/services/core/audit";
+import { dejaSaisi } from "@/lib/services/core/double-geste";
 import { validateShift } from "@/lib/services/team/planning";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { loadAccessContext } from "@/lib/services/core/access";
@@ -685,9 +686,12 @@ const offlineSchema = z.object({
   mealTaken: z.boolean().nullish(),
 });
 
+/** Retard possible d'un envoi resté en suspens, que l'appareil a entre-temps gardé hors ligne. */
+const LATE_DELIVERY_MS = 5 * 60_000;
+
 /**
  * Pointage gardé hors ligne puis envoyé : heure de l'appareil (bornée : pas dans le futur, pas plus ancien que
- * OFFLINE_MAX_AGE_HOURS), période ouverte, doublon à 2 minutes près ignoré, enregistré « à valider ».
+ * OFFLINE_MAX_AGE_HOURS), période ouverte, doublon ignoré (voir plus bas), enregistré « à valider ».
  */
 async function recordOfflineEvent(
   ctx: AccessContext,
@@ -711,20 +715,27 @@ async function recordOfflineEvent(
   return dbx.transaction(async (tx) => {
     // Même verrou par salarié qu'en ligne : deux envois simultanés de la file ne créent pas deux pointages.
     await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${`clock:${e.id}`}))`);
-    const [dup] = await tx
-      .select({ id: schema.clockEvents.id })
+    const near = await tx
+      .select({ id: schema.clockEvents.id, kind: schema.clockEvents.kind, at: schema.clockEvents.at })
       .from(schema.clockEvents)
       .where(
         and(
           eq(schema.clockEvents.employeeId, e.id),
-          eq(schema.clockEvents.kind, kind),
-          // RH-06 : le serveur a pu enregistrer sans répondre ; l'appareil renvoie alors le même pointage, à quelques
-          // secondes près. Même salarié, même type, à 2 minutes près = doublon.
           gte(schema.clockEvents.at, new Date(at.getTime() - 2 * 60_000)),
-          lte(schema.clockEvents.at, new Date(at.getTime() + 2 * 60_000)),
+          lte(schema.clockEvents.at, new Date(at.getTime() + LATE_DELIVERY_MS)),
           ne(schema.clockEvents.status, "annule"),
         ),
-      );
+      )
+      .orderBy(asc(schema.clockEvents.at));
+    // RH-06 : le serveur a pu enregistrer sans répondre ; l'appareil renvoie alors le même pointage. Même salarié, même
+    // type, à 2 minutes près = doublon. Wi-Fi sans internet (v0.876) : le premier envoi peut arriver plusieurs minutes
+    // après le geste, à l'heure du serveur ; c'est le même geste si aucun autre pointage ne les sépare.
+    const dup =
+      near.find((x) => x.kind === kind && Math.abs(x.at.getTime() - at.getTime()) <= 2 * 60_000) ??
+      near
+        .filter((x) => x.at > at)
+        .slice(0, 1)
+        .find((x) => x.kind === kind);
     if (dup) return { id: dup.id, duplicate: true };
     const [row] = await tx
       .insert(schema.clockEvents)
@@ -1082,19 +1093,24 @@ export async function addManualEvent(
   // Mois clos (FIN-004) : les pointages d'un mois clôturé ne bougent plus (ils comptent dans sa masse salariale).
   await assertPeriodOpen(dbx, ctx.organizationId, establishmentId, v.day, (m) => new ClockError(m));
   return dbx.transaction(async (tx) => {
+    const saisie = {
+      organizationId: ctx.organizationId,
+      establishmentId,
+      employeeId: e.id,
+      kind: v.kind,
+      at,
+      day: v.day,
+      source: "manuel",
+      status: "ok",
+      reason: v.reason,
+      createdBy: ctx.userId,
+    };
+    const deja = await dejaSaisi(tx, schema.clockEvents, `clock:${e.id}`, saisie);
+    if (deja) return deja;
     const [row] = await tx
       .insert(schema.clockEvents)
       .values({
-        organizationId: ctx.organizationId,
-        establishmentId,
-        employeeId: e.id,
-        kind: v.kind,
-        at,
-        day: v.day,
-        source: "manuel",
-        status: "ok",
-        reason: v.reason,
-        createdBy: ctx.userId,
+        ...saisie,
         reviewedBy: ctx.userId,
         reviewedAt: now,
       })

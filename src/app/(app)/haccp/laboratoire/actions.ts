@@ -12,6 +12,7 @@ import {
 } from "@/lib/services/haccp/lab-sampling";
 import type { FormState } from "@/components/ui/action-form";
 import { toHygieneError } from "../hygiene-actions";
+import { asForm } from "@/lib/web/action-args";
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "");
 async function docsOf(f: FormData) {
@@ -20,6 +21,7 @@ async function docsOf(f: FormData) {
 }
 
 export async function saveLabContractAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("haccp.manage");
   try {
     const c = await saveLabContract(s.ctx, str(f, "id") || null, {
@@ -42,6 +44,7 @@ export async function saveLabContractAction(_p: FormState, f: FormData): Promise
 }
 
 export async function recordLabVisitAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("haccp.record");
   try {
     const v = await recordLabVisit(s.ctx, {
@@ -62,6 +65,7 @@ export async function recordLabVisitAction(_p: FormState, f: FormData): Promise<
 }
 
 export async function setLabResultAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("haccp.record");
   try {
     await setLabResult(s.ctx, str(f, "id"), {
@@ -77,6 +81,7 @@ export async function setLabResultAction(_p: FormState, f: FormData): Promise<Fo
 }
 
 export async function cancelLabVisitAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("haccp.manage");
   try {
     await cancelLabVisit(s.ctx, str(f, "id"), str(f, "reason"));
@@ -89,6 +94,7 @@ export async function cancelLabVisitAction(_p: FormState, f: FormData): Promise<
 
 /** Un fichier par requête (limite d'envoi 5 Mo), envoyé par le client. */
 export async function addLabDocAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const kind: LabDocKind = str(f, "kind") === "contrat" ? "contrat" : "rapport";
   const s = await requirePage(kind === "contrat" ? "haccp.manage" : "haccp.record");
   try {
@@ -101,6 +107,7 @@ export async function addLabDocAction(_p: FormState, f: FormData): Promise<FormS
 }
 
 export async function removeLabDocAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("haccp.record");
   try {
     await removeLabDocument(s.ctx, str(f, "id"));

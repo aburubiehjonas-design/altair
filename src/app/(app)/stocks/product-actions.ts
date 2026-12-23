@@ -20,6 +20,7 @@ import {
   updateProduct,
   type ProductInput,
 } from "@/lib/services/purchasing/products";
+import { asForm, asText } from "@/lib/web/action-args";
 
 export type ProductState = { status: "idle" | "success" | "error"; message: string | null };
 
@@ -54,6 +55,7 @@ const productInput = (f: FormData): ProductInput => ({
 });
 
 export async function saveProductAction(_p: ProductState, f: FormData): Promise<ProductState> {
+  f = asForm(f);
   const s = await requirePage("stock.manage");
   const id = str(f, "id");
   let saved: string;
@@ -76,6 +78,7 @@ export async function saveProductAction(_p: ProductState, f: FormData): Promise<
 }
 
 export async function setProductFamilyAction(_p: ProductState, f: FormData): Promise<ProductState> {
+  f = asForm(f);
   const s = await requirePage("stock.manage");
   const choice = str(f, "family");
   const family = choice === "__new__" ? str(f, "newFamily") : choice;
@@ -92,6 +95,7 @@ export async function setProductFamilyAction(_p: ProductState, f: FormData): Pro
 }
 
 export async function archiveProductAction(f: FormData): Promise<void> {
+  f = asForm(f);
   return quietAction("archiveProductAction", async () => {
     const s = await requirePage("stock.manage");
     await setProductArchived(s.ctx, str(f, "id"), str(f, "archived") === "1");
@@ -101,6 +105,7 @@ export async function archiveProductAction(f: FormData): Promise<void> {
 
 /** Seuils : champs `min:<itemId>` et `target:<itemId>` pour un établissement. */
 export async function saveSettingsAction(_p: ProductState, f: FormData): Promise<ProductState> {
+  f = asForm(f);
   const s = await requirePage("stock.manage");
   const ids = [
     ...new Set(
@@ -127,6 +132,7 @@ export async function saveSettingsAction(_p: ProductState, f: FormData): Promise
 }
 
 export async function recordLossAction(_p: ProductState, f: FormData): Promise<ProductState> {
+  f = asForm(f);
   const s = await requirePage("stock.manage");
   try {
     const l = await recordLoss(s.ctx, {
@@ -156,6 +162,7 @@ export async function recordLossAction(_p: ProductState, f: FormData): Promise<P
 }
 
 export async function cancelLossAction(_p: ProductState, f: FormData): Promise<ProductState> {
+  f = asForm(f);
   const s = await requirePage("stock.manage");
   try {
     await cancelLoss(s.ctx, str(f, "id"), str(f, "reason"));
@@ -170,6 +177,9 @@ export type ContentState = { ok: boolean; message: string | null; content: { qua
 
 /** Contenance d'un produit acheté à l'unité (1 bouteille = 75 cl), saisie depuis une fiche technique (v0.327). */
 export async function setProductContentAction(itemId: string, quantity: string, unit: string): Promise<ContentState> {
+  unit = asText(unit);
+  quantity = asText(quantity);
+  itemId = asText(itemId);
   const s = await requirePage("recipes.manage");
   try {
     const after = await setProductContent(s.ctx, itemId, quantity, unit);
@@ -197,6 +207,7 @@ export async function setProductContentAction(itemId: string, quantity: string, 
 
 /** « Compter en litres » : produit compté au fût (BIB, sac…) passé en L ou kg d'un geste (Jonas, 15/12/2026 : 3 fûts = 90 L). */
 export async function convertContentUnitAction(f: FormData): Promise<void> {
+  f = asForm(f);
   const s = await requirePage("stock.manage");
   const id = str(f, "id");
   let done = "1";

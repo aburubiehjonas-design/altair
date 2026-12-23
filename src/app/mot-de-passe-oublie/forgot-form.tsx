@@ -1,4 +1,5 @@
 "use client";
+import { sansCoupureErreur } from "@/lib/web/coupure-reseau";
 import Link from "next/link";
 import { useActionState } from "react";
 import { forgotAction, type ForgotState } from "./actions";
@@ -6,7 +7,10 @@ import { Button, Input, Label } from "@/components/ui/primitives";
 import { useKeptSubmit } from "@/components/ui/kept-submit";
 
 export function ForgotForm() {
-  const [state, action, pending] = useActionState<ForgotState, FormData>(forgotAction, { done: false, error: null });
+  const [state, action, pending] = useActionState<ForgotState, FormData>(sansCoupureErreur(forgotAction), {
+    done: false,
+    error: null,
+  });
   const actionSubmit = useKeptSubmit(state, action);
   if (state.done)
     return (

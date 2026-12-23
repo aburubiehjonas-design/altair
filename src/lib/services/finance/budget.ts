@@ -56,7 +56,7 @@ const pct = (label: string) =>
 
 export const budgetSchema = z.object({
   establishmentId: z.string().uuid("Établissement obligatoire"),
-  month: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, "Mois invalide"),
+  month: z.string().regex(/^(19|20|21)\d{2}-(0[1-9]|1[0-2])$/, "Mois invalide"),
   revenueHt: amount("CA HT"),
   covers: z
     .string()
@@ -198,7 +198,7 @@ export async function saveSalesGoal(
 ) {
   assertPermission(ctx, "budget.manage");
   const est = await requireEstablishment(ctx, input.establishmentId, dbx);
-  if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(input.month)) throw new BudgetError("Mois invalide.");
+  if (!/^(19|20|21)\d{2}-(0[1-9]|1[0-2])$/.test(input.month)) throw new BudgetError("Mois invalide.");
   const t = schema.monthlyBudgets;
   const values = {
     revenueHt: input.goal?.revenueHt ?? null,
@@ -267,7 +267,7 @@ export async function budgetVsActual(
   dbx: DB = defaultDb,
 ) {
   assertPermission(ctx, "finance.view");
-  if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) throw new BudgetError("Mois invalide.");
+  if (!/^(19|20|21)\d{2}-(0[1-9]|1[0-2])$/.test(month)) throw new BudgetError("Mois invalide.");
   const period = monthOf(first(month));
   const t = schema.monthlyBudgets;
   const rows = establishmentIds.length
@@ -483,7 +483,7 @@ export async function budgetFromHistory(
 ): Promise<HistoryPreview> {
   assertPermission(ctx, "finance.view");
   await requireEstablishment(ctx, establishmentId, dbx);
-  if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) throw new BudgetError("Mois invalide.");
+  if (!/^(19|20|21)\d{2}-(0[1-9]|1[0-2])$/.test(month)) throw new BudgetError("Mois invalide.");
   const growthPct = checkGrowth(growthRaw);
   const target = monthOf(first(month));
   const bp = basisPeriod(month, basis);
@@ -528,7 +528,7 @@ export async function applyBudgetFromHistory(
 ) {
   assertPermission(ctx, "budget.manage");
   await requireEstablishment(ctx, input.establishmentId, dbx);
-  if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(input.month)) throw new BudgetError("Mois invalide.");
+  if (!/^(19|20|21)\d{2}-(0[1-9]|1[0-2])$/.test(input.month)) throw new BudgetError("Mois invalide.");
   const growthPct = checkGrowth(input.growthPct);
   if (input.untilDecember && input.basis !== "last_year")
     throw new BudgetError("Jusqu'en décembre : seule la base « même mois de l'année précédente » est possible.");

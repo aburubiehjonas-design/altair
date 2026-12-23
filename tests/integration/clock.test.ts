@@ -150,6 +150,29 @@ describe("Pointeuse", () => {
     expect(b.rows.find((r) => r.employee.id === max)!.issues).toContain("Départ non pointé");
   });
 
+  it("Wi-Fi sans internet : le premier envoi arrivé 4 minutes en retard et sa copie gardée ne font qu'un pointage", async () => {
+    const jour = "2026-11-26";
+    const e = { establishmentId: est, employeeId: max };
+    const tard = await punch(A.ctx, { ...e, kind: "in" }, t("10:04", jour), db, null, SIGNED);
+    const copie = await punchOffline(A.ctx, { ...e, kind: "in", at: t("10:00", jour).toISOString() }, t("10:05", jour));
+    expect(copie).toEqual({ id: tard.id, duplicate: true });
+    // Un autre pointage entre les deux, ou un écart plus long : ce sont bien deux gestes.
+    await punch(A.ctx, { ...e, kind: "break_start" }, t("12:00", jour), db, null, SIGNED);
+    await punch(A.ctx, { ...e, kind: "break_end" }, t("12:02", jour), db, null, SIGNED);
+    const fin = await punchOffline(
+      A.ctx,
+      { ...e, kind: "break_start", at: t("12:05", jour).toISOString() },
+      t("12:20", jour),
+    );
+    expect(fin.duplicate).toBe(false);
+    const avant = await punchOffline(
+      A.ctx,
+      { ...e, kind: "break_end", at: t("11:58", jour).toISOString() },
+      t("12:20", jour),
+    );
+    expect(avant.duplicate).toBe(false);
+  });
+
   it("hors ligne : la signature dessinée part avec le pointage (v0.542, RH-06)", async () => {
     // PNG minimal (8 octets de signature + IHDR) : reconnu comme image PNG.
     const png = Uint8Array.from(

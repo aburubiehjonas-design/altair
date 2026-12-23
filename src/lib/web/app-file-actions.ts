@@ -6,6 +6,7 @@ import { browserOrigin } from "@/lib/pwa/app-files";
 import { storeAppFromUserAgent } from "@/lib/pwa/store-apps";
 import { publicOrigin } from "@/lib/http/public-origin";
 import { ESTABLISHMENT_COOKIE } from "@/lib/web/establishment-choice";
+import { asText } from "@/lib/web/action-args";
 
 /**
  * Lien d'un fichier ALTAIR pour le navigateur du téléphone (applications des stores, v0.590, AP-01/AP-02) : la personne
@@ -13,6 +14,7 @@ import { ESTABLISHMENT_COOKIE } from "@/lib/web/establishment-choice";
  * hors de la vue web. Les droits sont vérifiés à l'ouverture, comme pour un téléchargement dans le navigateur.
  */
 export async function appFileLinkAction(href: string): Promise<{ url: string } | { error: string }> {
+  href = asText(href);
   const h = await headers();
   if (!storeAppFromUserAgent(h.get("user-agent"))) return { error: "Réservé aux applications ALTAIR." };
   let path: string;

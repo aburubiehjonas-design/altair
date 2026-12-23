@@ -7,6 +7,7 @@ import { FinancialInputError } from "@/lib/finance";
 import { applyBudgetFromHistory, BudgetError, saveBudget } from "@/lib/services/finance/budget";
 import { isBudgetBasis } from "@/lib/finance";
 import type { FormState } from "@/components/ui/action-form";
+import { asForm } from "@/lib/web/action-args";
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "");
 const MONTHS = [
@@ -25,6 +26,7 @@ const MONTHS = [
 ];
 
 export async function saveBudgetAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("budget.manage");
   const month = str(f, "month");
   try {
@@ -67,6 +69,7 @@ export async function saveBudgetAction(_p: FormState, f: FormData): Promise<Form
 }
 
 export async function applyHistoryAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("budget.manage");
   const basis = str(f, "basis");
   if (!isBudgetBasis(basis)) return { status: "error", message: "Base de calcul invalide." };

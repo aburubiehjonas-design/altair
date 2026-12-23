@@ -1,4 +1,5 @@
 "use client";
+import { sansCoupure } from "@/lib/web/coupure-reseau";
 import { useActionState } from "react";
 import { ACTIVITY_KINDS, ACTIVITY_QUESTIONS, type Activity } from "@/lib/administratif/catalogue";
 import { IDLE } from "@/components/ui/action-form";
@@ -22,7 +23,7 @@ export function ActivityForm({
   editable: boolean;
   kindEditable: boolean;
 }) {
-  const [s, action, pending] = useActionState(saveActivityAction, IDLE);
+  const [s, action, pending] = useActionState(sansCoupure(saveActivityAction), IDLE);
   const known = ACTIVITY_KINDS.find((k) => k.code === kind);
   const unknown = ACTIVITY_QUESTIONS.some((x) => activity[x.flag] === null);
   const line = `${known?.label ?? "Type à préciser"} · ${ACTIVITY_QUESTIONS.map((x) => `${x.label} : ${word(activity[x.flag])}`).join(" · ")}`;

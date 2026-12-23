@@ -1,4 +1,5 @@
 "use client";
+import { sansCoupureErreur } from "@/lib/web/coupure-reseau";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useActionState, useEffect, useState } from "react";
@@ -44,7 +45,9 @@ export function WelcomeForm() {
       setLoaded(r);
     });
   }, [token, router]);
-  const [state, action, pending] = useActionState<WelcomeState, FormData>(acceptInviteAction, { error: null });
+  const [state, action, pending] = useActionState<WelcomeState, FormData>(sansCoupureErreur(acceptInviteAction), {
+    error: null,
+  });
   if (urlToken === null) return <DeadLink status="missing" />;
   if (loaded === undefined || loaded.status === "active")
     return (

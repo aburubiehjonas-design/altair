@@ -3,6 +3,7 @@ import { useActionState, useState } from "react";
 import { Alert, Button, Input, Label, Select } from "@/components/ui/primitives";
 import { useKeptSubmit } from "@/components/ui/kept-submit";
 import { cancelTransferAction, createTransferAction, type TransferState } from "./actions";
+import { sansCoupure } from "@/lib/web/coupure-reseau";
 
 const idle: TransferState = { status: "idle", message: null };
 type Item = { id: string; name: string; unit: string; units: string[] };
@@ -16,7 +17,7 @@ export function TransferForm({
   items: Item[];
   today: string;
 }) {
-  const [s, a, p] = useActionState(createTransferAction, idle);
+  const [s, a, p] = useActionState(sansCoupure(createTransferAction), idle);
   const aSubmit = useKeptSubmit(s, a);
   const [rows, setRows] = useState<{ key: number; itemId: string }[]>([{ key: 0, itemId: "" }]);
   const byId = new Map(items.map((i) => [i.id, i]));
@@ -128,7 +129,7 @@ export function TransferForm({
 }
 
 export function CancelTransferForm({ id }: { id: string }) {
-  const [s, a, p] = useActionState(cancelTransferAction, idle);
+  const [s, a, p] = useActionState(sansCoupure(cancelTransferAction), idle);
   const aSubmit = useKeptSubmit(s, a);
   if (s.status === "success") return <Alert tone="success" title={s.message!} />;
   return (
