@@ -221,38 +221,37 @@ export default async function PlanningProposalPage({
                     </h3>
                     <ul className="space-y-1.5">
                       {byDay(d.date).map((x) => (
-                        <li
-                          key={x.key}
-                          className="flex items-start gap-2 text-sm"
-                          data-auto-shift={x.employeeId ?? "a-pourvoir"}
-                        >
-                          {canManage && (
-                            <input
-                              type="checkbox"
-                              name="key"
-                              value={x.key}
-                              defaultChecked
-                              aria-label={`Garder ${x.startTime}–${x.endTime}`}
-                              className="mt-1"
-                            />
-                          )}
-                          <span
-                            className={cn(
-                              "rounded-md border px-1.5 py-0.5 text-xs font-semibold",
-                              shiftColor({ team: x.team }).cls,
+                        <li key={x.key} className="text-sm" data-auto-shift={x.employeeId ?? "a-pourvoir"}>
+                          {/* Toute la ligne coche ou décoche : la case seule est trop petite au doigt. */}
+                          <label className={cn("flex items-start gap-2 py-1", canManage && "min-h-11 cursor-pointer")}>
+                            {canManage && (
+                              <input
+                                type="checkbox"
+                                name="key"
+                                value={x.key}
+                                defaultChecked
+                                aria-label={`Garder ${x.startTime}–${x.endTime}`}
+                                className="mt-1"
+                              />
                             )}
-                          >
-                            {x.startTime}–{x.endTime}
-                          </span>
-                          <span className="min-w-0">
-                            <span className="block">
-                              {x.employeeName ?? <Badge tone="warning">À pourvoir · {x.team}</Badge>}
+                            <span
+                              className={cn(
+                                "rounded-md border px-1.5 py-0.5 text-xs font-semibold",
+                                shiftColor({ team: x.team }).cls,
+                              )}
+                            >
+                              {x.startTime}–{x.endTime}
                             </span>
-                            <span className="block text-xs text-muted">
-                              {x.team} · {fmtHours(workedMinutes(x))}
-                              {x.breakMinutes ? ` (pause ${x.breakMinutes} min)` : ""} · {x.reason}
+                            <span className="min-w-0">
+                              <span className="block">
+                                {x.employeeName ?? <Badge tone="warning">À pourvoir · {x.team}</Badge>}
+                              </span>
+                              <span className="block text-xs text-muted">
+                                {x.team} · {fmtHours(workedMinutes(x))}
+                                {x.breakMinutes ? ` (pause ${x.breakMinutes} min)` : ""} · {x.reason}
+                              </span>
                             </span>
-                          </span>
+                          </label>
                         </li>
                       ))}
                     </ul>

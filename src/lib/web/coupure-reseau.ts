@@ -32,7 +32,7 @@ export const sansCoupure =
 
 /** Même garde pour un geste sans formulaire (glisser un shift, valider des heures) : rien n'a changé, il suffit de refaire. */
 export const GESTE_COUPURE = "Pas de connexion : rien n'a été changé. Vérifiez le réseau, puis recommencez.";
-export const gesteSansCoupure = <R extends { ok: boolean; message: string }>(envoi: Promise<R>) =>
+export const gesteSansCoupure = <R extends { ok: boolean }>(envoi: Promise<R>) =>
   envoi.catch((e: unknown): { ok: false; message: string } => {
     if (estCoupureReseau(e)) return { ok: false, message: GESTE_COUPURE };
     throw e;

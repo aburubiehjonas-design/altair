@@ -1,9 +1,10 @@
 /**
- * Identifiants d'un établissement : SIRET, code APE (NAF rév. 2) et convention collective (IDCC).
+ * Identifiants d'un établissement : SIRET, code APE (NAF rév. 2, puis NAF 2025 : voir `naf.ts`) et convention collective (IDCC).
  * Contrôles de forme uniquement : ALTAIR ne consulte pas le répertoire Sirene (aucun appel externe).
  * Un SIRET bien formé n'est donc pas la preuve que l'établissement existe ou est actif.
  */
 import { z } from "zod";
+import { apeExample } from "./naf";
 
 /** Retire espaces, points et tirets ; null si vide. */
 export const compactDigits = (v: string | null | undefined) => {
@@ -65,24 +66,6 @@ export function normalizeApe(raw: string | null | undefined): string | null {
 export const isValidApe = (raw: string | null | undefined) => normalizeApe(raw) !== null;
 
 /**
- * Codes APE fréquents en restauration. Aide à la saisie seulement. NAF rév. 2 jusqu'au 31/12/2026, puis NAF 2025 donnée par
- * Sirene à partir de janvier 2027 (table de correspondance Insee, relue le 23/12/2026) : les deux listes sont proposées.
- */
-export const COMMON_APE = [
-  { code: "56.10A", label: "Restauration traditionnelle" },
-  { code: "56.10B", label: "Cafétérias et autres libres-services" },
-  { code: "56.10C", label: "Restauration de type rapide" },
-  { code: "56.21Z", label: "Services des traiteurs" },
-  { code: "56.30Z", label: "Débits de boissons" },
-  { code: "56.11G", label: "Restauration traditionnelle (code 2027)" },
-  { code: "56.11H", label: "Cafétérias et autres libres-services (code 2027)" },
-  { code: "56.11J", label: "Restauration de type rapide (code 2027)" },
-  { code: "56.12Y", label: "Restauration mobile (code 2027)" },
-  { code: "56.21Y", label: "Traiteur événementiel (code 2027)" },
-  { code: "56.30Y", label: "Débit de boissons (code 2027)" },
-] as const;
-
-/**
  * Conventions collectives proposées. Le choix reste celui du restaurateur :
  * ALTAIR ne détermine pas la convention applicable (à confirmer avec l'expert-comptable).
  */
@@ -137,7 +120,7 @@ export const apeField = z
     if (!v || !v.trim()) return null;
     const n = normalizeApe(v);
     if (!n) {
-      c.addIssue({ code: "custom", message: "Code APE : format NN.NNL attendu (ex. 56.10A)." });
+      c.addIssue({ code: "custom", message: `Code APE : format NN.NNL attendu (ex. ${apeExample()}).` });
       return z.NEVER;
     }
     return n;
