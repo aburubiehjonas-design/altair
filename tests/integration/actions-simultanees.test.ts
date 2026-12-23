@@ -38,7 +38,7 @@ const audits = (action: string) => db.select().from(schema.auditLog).where(eq(sc
 beforeAll(async () => {
   await resetTestDatabase();
   A = await makeTenant("Simultané");
-  const co = await createCompany(A.ctx, { legalName: "Simultané SAS", legalForm: "SAS", siren: "123456789" });
+  const co = await createCompany(A.ctx, { legalName: "Simultané SAS", legalForm: "SAS", siren: "123456782" });
   est = (await createEstablishment(A.ctx, { companyId: co.id, name: "Simultané Paris" })).id;
   await updateEmployer(A.ctx, est, {
     representativeName: "Alex Exemple",

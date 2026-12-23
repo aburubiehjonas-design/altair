@@ -703,7 +703,7 @@ describe("audit du 23/12 : repartir de zéro pour ne pas payer", () => {
     const t = await subscriber("Fuite", ["rh"], 1, "sepa_debit");
     const siren = await sirenOf(t);
     await erase(t);
-    const again = await tenant("Nouveau nom");
+    const again = await tenant("Repart");
     await rename(again, siren);
     await expired(again);
     const subscribe = () => startCheckout(again.ctx, { packs: ["rh"] }, "https://x");
@@ -720,7 +720,7 @@ describe("audit du 23/12 : repartir de zéro pour ne pas payer", () => {
   });
 
   it("dette réglée dans l'ancien compte : elle ne bloque plus ; paiement contesté : le fondateur décide", async () => {
-    const t = await subscriber("Ancien", ["rh"]);
+    const t = await subscriber("Precedent", ["rh"]);
     const again = await tenant("Second");
     await rename(again, await sirenOf(t));
     await expired(again);

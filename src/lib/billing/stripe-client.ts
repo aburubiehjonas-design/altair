@@ -74,7 +74,9 @@ export async function stripeRequest<T>(
   if (!res.ok || !body) {
     const code = body?.error?.code ?? body?.error?.type ?? null;
     // Le détail reste au journal du serveur ; jamais la clé ni les paramètres envoyés.
-    console.error(`[stripe] ${method} ${path.split("/")[1]} : ${res.status} ${code ?? ""}`);
+    // Objet absent (404) ou paiement refusé par la banque (402) : réponses attendues, pas des pannes.
+    const log = res.status === 404 || res.status === 402 ? console.warn : console.error;
+    log(`[stripe] ${method} ${path.split("/")[1]} : ${res.status} ${code ?? ""}`);
     throw new StripeError("Le service de paiement a refusé la demande. Rien n'a été modifié.", res.status, code);
   }
   return body;

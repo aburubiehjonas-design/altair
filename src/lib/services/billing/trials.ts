@@ -57,31 +57,30 @@ export function trialKeys(f: {
  * personne et la société seulement, car un restaurant racheté garde son nom et son adresse, pas les dettes du vendeur.
  */
 async function accountKeys(tx: Tx | DB, organizationId: string, identity = false): Promise<string[]> {
-  const [companies, places, owners] = await Promise.all([
-    tx
-      .select({ siren: schema.companies.siren })
-      .from(schema.companies)
-      .where(eq(schema.companies.organizationId, organizationId)),
-    tx
-      .select({
-        name: schema.establishments.name,
-        postalCode: schema.establishments.postalCode,
-        siret: schema.establishments.siret,
-      })
-      .from(schema.establishments)
-      .where(eq(schema.establishments.organizationId, organizationId)),
-    tx
-      .select({ email: schema.users.email })
-      .from(schema.memberships)
-      .innerJoin(schema.users, eq(schema.users.id, schema.memberships.userId))
-      .where(
-        and(
-          eq(schema.memberships.organizationId, organizationId),
-          eq(schema.memberships.role, "owner"),
-          eq(schema.memberships.viaGroup, false),
-        ),
+  // L'une après l'autre : une transaction n'a qu'une connexion.
+  const companies = await tx
+    .select({ siren: schema.companies.siren })
+    .from(schema.companies)
+    .where(eq(schema.companies.organizationId, organizationId));
+  const places = await tx
+    .select({
+      name: schema.establishments.name,
+      postalCode: schema.establishments.postalCode,
+      siret: schema.establishments.siret,
+    })
+    .from(schema.establishments)
+    .where(eq(schema.establishments.organizationId, organizationId));
+  const owners = await tx
+    .select({ email: schema.users.email })
+    .from(schema.memberships)
+    .innerJoin(schema.users, eq(schema.users.id, schema.memberships.userId))
+    .where(
+      and(
+        eq(schema.memberships.organizationId, organizationId),
+        eq(schema.memberships.role, "owner"),
+        eq(schema.memberships.viaGroup, false),
       ),
-  ]);
+    );
   return trialKeys({
     sirens: [...companies.map((c) => c.siren), ...places.map((p) => p.siret?.slice(0, 9) ?? null)],
     emails: owners.map((o) => o.email),

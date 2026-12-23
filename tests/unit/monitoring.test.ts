@@ -196,8 +196,9 @@ describe("branchements", () => {
   it("déploiement : la 29e ligne envoyée par la CI est l'adresse Sentry, et l'application la reçoit", () => {
     const ci = readFileSync(".github/workflows/ci.yml", "utf8");
     const envoi = ci.slice(ci.indexOf("printf '%s\\n%s\\n%s"), ci.indexOf("| ssh -i"));
-    expect(envoi.slice(0, envoi.indexOf("' ")).match(/%s/g)).toHaveLength(29);
-    expect(envoi.trimEnd()).toMatch(/"\$\(printf '%s' "\$SENTRY_DSN" \| tr -d [^)]+\)"$/);
+    const valeurs = envoi.slice(envoi.indexOf("' ") + 2).match(/"(?:\$\([^)]*\)|[^"])*"/g)!;
+    expect(envoi.slice(0, envoi.indexOf("' ")).match(/%s/g)).toHaveLength(valeurs.length);
+    expect(valeurs[28]).toMatch(/^"\$\(printf '%s' "\$SENTRY_DSN" \| tr -d [^)]+\)"$/);
     const deploy = readFileSync("deploy/deploy.sh", "utf8");
     expect(deploy).toContain(`SENTRY=$(printf '%s\\n' "$STDIN_DATA" | sed -n 29p)`);
     expect(readFileSync("deploy/docker-compose.prod.yml", "utf8")).toContain("SENTRY_DSN: ${SENTRY_DSN:-}");

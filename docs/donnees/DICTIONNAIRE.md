@@ -5,7 +5,7 @@ Fichier généré par `pnpm db:dictionnaire` (scripts/dictionnaire-donnees.ts) d
 `src/lib/db/schema/`. Colonnes « personnel » et « secret » : même classement qu'Admin ALTAIR › Base de données
 (jamais affichées en clair).
 
-319 tables, 4261 colonnes, 1121 clés étrangères, 1432 index, 583 contrôles, 141 déclencheurs.
+319 tables, 4263 colonnes, 1121 clés étrangères, 1432 index, 583 contrôles, 141 déclencheurs.
 
 | Domaine | Tables | Schéma des relations |
 |---|---|---|
@@ -521,7 +521,7 @@ Organisations, sociétés, établissements, membres, réglages.
 | [billing_einvoices](#t-billing_einvoices) | Facture d'abonnement transmise en facture électronique par Pennylane, plateforme agréée. | 16 | RLS par organisation |
 | [billing_payers](#t-billing_payers) | Société qui paie : un client Stripe par société du compte, avec sa carte ou son mandat de prélèvement. | 8 | RLS par organisation |
 | [billing_subscriptions](#t-billing_subscriptions) | Abonnement d'un établissement, recopié de Stripe : une facture par établissement. | 15 | RLS par organisation |
-| [billing_trials](#t-billing_trials) | Périodes gratuites déjà données, par empreinte (SIREN, adresse e-mail, nom et code postal du restaurant) : une seule période gratuite par entreprise, même après la suppression du compte. | 4 | commune |
+| [billing_trials](#t-billing_trials) | Périodes gratuites déjà données, par empreinte (SIREN, adresse e-mail, nom et code postal du restaurant) : une seule période gratuite par entreprise, même après la suppression du compte. | 6 | commune |
 | [client_measures](#t-client_measures) | Mesures des vrais utilisateurs (audit performance PERF-15, v0.643) : Core Web Vitals (LCP, INP, CLS, FCP, TTFB) et erreurs du navigateur ou des applis, envoyées par les écrans eux-mêmes (aucun service extérieur). | 8 | commune |
 | [companies](#t-companies) | — | 11 | RLS par organisation |
 | [company_holdings](#t-company_holdings) | Participations entre sociétés (ex. | 7 | RLS par organisation |
@@ -665,6 +665,8 @@ Périodes gratuites déjà données, par empreinte (SIREN, adresse e-mail, nom e
 | `key_hash` | text | non |  | secret |
 | `account_ref` | uuid | non |  |  |
 | `free_until` | timestamptz | non |  |  |
+| `debts` | jsonb | non | `'{}'::jsonb` |  |
+| `debt_at` | timestamptz | oui |  |  |
 | `created_at` | timestamptz | non | `now()` |  |
 
 Index : `billing_trials_pkey` (clé primaire) `btree (key_hash)`.

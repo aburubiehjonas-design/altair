@@ -88,14 +88,14 @@ export function Places({ places, lines, group }: { places: Place[]; lines: Line[
                 <Building2 className="h-5 w-5" aria-hidden />
               </span>
               <div className="min-w-0 flex-1">
-                <p className="truncate text-body font-semibold">{p.name}</p>
-                <p className="truncate text-meta text-muted">{p.company}</p>
+                <p className="break-words text-body font-semibold">{p.name}</p>
+                <p className="break-words text-meta text-muted">{p.company}</p>
               </div>
               <div className="shrink-0 text-right">
                 {q && (
                   <p className="num text-sm font-semibold">
                     {l!.discounted && (
-                      <s className="mr-1.5 font-normal text-muted">
+                      <s className="mr-1.5 font-normal text-muted max-[23rem]:mr-0 max-[23rem]:block">
                         <span className="sr-only">au lieu de </span>
                         {priceLabel(q.gross)}
                       </s>
@@ -184,8 +184,8 @@ export function Invoices({ rows }: { rows: InvoiceRow[] | null }) {
           {rows.map((r) => (
             <li key={r.id} className="flex items-center gap-3 py-3 text-sm first:pt-0 last:pb-0">
               <div className="min-w-0 flex-1">
-                <p className="truncate font-semibold">{r.place}</p>
-                <p className="truncate text-meta text-muted">
+                <p className="break-words font-semibold">{r.place}</p>
+                <p className="break-words text-meta text-muted">
                   {r.date.toLocaleDateString("fr-FR", { timeZone: "Europe/Paris" })}
                   {r.number && ` · ${r.number}`}
                   {r.electronic && " · électronique"}
