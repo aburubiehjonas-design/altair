@@ -58,3 +58,27 @@ it("sorties habituelles : une prévision d'un an compte douze salaires, pas six"
   expect(flows).toHaveLength(12);
   expect(flows.at(-1)!.date).toBe("2027-11-30");
 });
+
+it("C19-023 : un loyer payé d'avance le 30 novembre compte pour décembre", () => {
+  const rent = (date: string): PastTx => ({ date, amount: "-3000.00", category: "loyer", invoiced: false });
+  const past = [rent("2026-09-01"), rent("2026-10-01"), rent("2026-11-02"), rent("2026-11-30")];
+  expect(habitualOutflows(past, "2026-12-23", "2027-01-21", new Set()).map((f) => [f.date, f.amount])).toEqual([
+    ["2027-01-02", "-3000.00"],
+  ]);
+  // Payé le dernier jour de chaque mois : rien n'est déplacé.
+  const end = [rent("2026-09-30"), rent("2026-10-30"), rent("2026-11-30")];
+  expect(habitualOutflows(end, "2026-12-23", "2027-01-21", new Set()).map((f) => f.date)).toEqual(["2026-12-30"]);
+});
+
+it("C19-024 : acompte le 15 et solde le 3 restent deux échéances", () => {
+  const pay = (date: string, amount: string): PastTx => ({ date, amount, category: "salaires", invoiced: false });
+  const past = ["2026-09", "2026-10", "2026-11"].flatMap((m) => {
+    const next = { "2026-09": "2026-10", "2026-10": "2026-11", "2026-11": "2026-12" }[m]!;
+    return [pay(`${m}-15`, "-2000.00"), pay(`${next}-03`, "-7000.00")];
+  });
+  past.push(pay("2026-12-15", "-2000.00"));
+  expect(habitualOutflows(past, "2026-12-23", "2027-01-31", new Set()).map((f) => [f.date, f.amount])).toEqual([
+    ["2027-01-03", "-7000.00"],
+    ["2027-01-15", "-2000.00"],
+  ]);
+});
