@@ -56,6 +56,10 @@ void main(){
   // Sous le texte d'une demande, le ciel reste sombre pour que tout se lise.
   gl_FragColor = vec4(c * mix(.5, 1., smoothstep(calm, calm + .2, uv.x)), 1.);
 }`;
+/** Nébuleuse agrandie depuis sa petite image, avec un grain invisible contre les bandes de couleur. */
+const SHOW_FS = `precision highp float; uniform sampler2D sky; uniform vec2 res;
+void main(){ float g = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) - .5;
+  gl_FragColor = vec4(texture2D(sky, gl_FragCoord.xy / res).rgb + g / 160., 1.); }`;
 /** Points : « m » = 0 champ d'étoiles qui avance, 1 constellation, 2 point déjà placé en pixels. */
 const POINT_VS = `attribute vec4 a; attribute vec2 b;
 uniform vec2 res; uniform float t, dpr, m, scale, trip, lag, unit; uniform vec2 look, at; uniform mat3 rot;
@@ -131,6 +135,7 @@ function start(canvas: HTMLCanvasElement, box: HTMLElement, grand: boolean, arri
   const gl = canvas.getContext("webgl", { alpha: false, antialias: true, powerPreference: "low-power" });
   if (!gl) return null;
   const nebula = build(gl, QUAD_VS, NEBULA_FS),
+    show = build(gl, QUAD_VS, SHOW_FS),
     points = build(gl, POINT_VS, POINT_FS),
     lines = build(gl, LINE_VS, LINE_FS);
   const buffer = (data: Float32Array | null, size = 0) => {
@@ -153,19 +158,53 @@ function start(canvas: HTMLCanvasElement, box: HTMLElement, grand: boolean, arri
     moving = new Float32Array((LINKS.length + TRAIL) * 6),
     movingBuf = buffer(null, moving.byteLength);
 
+  // La nébuleuse, floue par nature et lente, est calculée en petit (un tiers) une image sur deux, puis agrandie : c'est
+  // de loin le calcul le plus lourd du ciel.
+  const small = gl.createTexture(),
+    frameBuf = gl.createFramebuffer();
+  gl.bindTexture(gl.TEXTURE_2D, small);
+  for (const [k, v] of [
+    [gl.TEXTURE_MIN_FILTER, gl.LINEAR],
+    [gl.TEXTURE_MAG_FILTER, gl.LINEAR],
+    [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE],
+    [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE],
+  ] as const)
+    gl.texParameteri(gl.TEXTURE_2D, k, v);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, frameBuf);
+  gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, small, 0);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+
+  const title = box.querySelector<HTMLElement>(".sky-title"),
+    glass = box.querySelector<HTMLElement>(".glass");
+  /** Écrit seulement ce qui a changé, sur le seul élément concerné : sinon tout le formulaire est recalculé à chaque image. */
+  const put = (el: HTMLElement | null, name: string, value: string) => {
+    if (el && el.style.getPropertyValue(name) !== value) el.style.setProperty(name, value);
+  };
+
   const aim = { x: 0, y: 0 },
     look = { x: 0, y: 0 };
   let w = 0,
     h = 0,
+    nw = 0,
+    nh = 0,
+    tall = 1,
+    wide = 1,
+    stale = true,
     dpr = 1,
     detail = 1;
   const resize = () => {
+    tall = box.clientHeight;
+    wide = box.clientWidth;
     dpr =
       Math.min(devicePixelRatio || 1, 2, Math.sqrt(1.5e6 / Math.max(1, canvas.clientWidth * canvas.clientHeight))) *
       detail;
     w = canvas.width = Math.max(1, Math.round(canvas.clientWidth * dpr));
     h = canvas.height = Math.max(1, Math.round(canvas.clientHeight * dpr));
-    gl.viewport(0, 0, w, h);
+    nw = Math.max(1, Math.round(w / 3));
+    nh = Math.max(1, Math.round(h / 3));
+    gl.bindTexture(gl.TEXTURE_2D, small);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, nw, nh, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+    stale = true;
   };
   const bindPoints = (b: WebGLBuffer) => {
     gl.bindBuffer(gl.ARRAY_BUFFER, b);
@@ -189,9 +228,7 @@ function start(canvas: HTMLCanvasElement, box: HTMLElement, grand: boolean, arri
     trip += dt * (0.018 + warp * 0.55);
     look.x += (aim.x - look.x) * 0.06;
     look.y += (aim.y - look.y) * 0.06;
-    const tall = box.clientHeight,
-      wide = box.clientWidth,
-      phone = wide < 560;
+    const phone = wide < 560;
     const showEagle = grand || !phone;
     // Place de la constellation, en pixels : à droite, au-dessus du formulaire sur la page d'accueil.
     const scale = (grand ? (phone ? 46 : 88) : Math.min(100, tall * 0.36)) * dpr;
@@ -205,18 +242,31 @@ function start(canvas: HTMLCanvasElement, box: HTMLElement, grand: boolean, arri
     const rot = [cy, sx * sy, -cx * sy, 0, cx, sx, sy, -sx * cy, cx * cy];
 
     gl.disable(gl.BLEND);
-    gl.useProgram(nebula.p);
-    gl.bindBuffer(gl.ARRAY_BUFFER, quad);
-    const q = gl.getAttribLocation(nebula.p, "p");
-    gl.enableVertexAttribArray(q);
-    gl.vertexAttribPointer(q, 2, gl.FLOAT, false, 0, 0);
-    gl.uniform2f(nebula.u("res"), w, h);
-    gl.uniform1f(nebula.u("t"), t);
+    const fill = (program: ReturnType<typeof build>) => {
+      gl.useProgram(program.p);
+      gl.bindBuffer(gl.ARRAY_BUFFER, quad);
+      const q = gl.getAttribLocation(program.p, "p");
+      gl.enableVertexAttribArray(q);
+      gl.vertexAttribPointer(q, 2, gl.FLOAT, false, 0, 0);
+    };
     // Hauteur de référence : le ciel garde ses proportions quand le bandeau s'allonge avec le formulaire.
     const unit = Math.min(h, 330 * dpr) + Math.max(0, h - 330 * dpr) * 0.45;
-    gl.uniform1f(nebula.u("unit"), unit);
-    gl.uniform2f(nebula.u("look"), look.x, look.y);
-    gl.uniform1f(nebula.u("calm"), grand ? -1 : phone ? 1 : 0.6);
+    if (stale) {
+      gl.bindFramebuffer(gl.FRAMEBUFFER, frameBuf);
+      gl.viewport(0, 0, nw, nh);
+      fill(nebula);
+      gl.uniform2f(nebula.u("res"), nw, nh);
+      gl.uniform1f(nebula.u("t"), t);
+      gl.uniform1f(nebula.u("unit"), (unit * nh) / h);
+      gl.uniform2f(nebula.u("look"), look.x, look.y);
+      gl.uniform1f(nebula.u("calm"), grand ? -1 : phone ? 1 : 0.6);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    }
+    stale = !stale;
+    gl.viewport(0, 0, w, h);
+    fill(show);
+    gl.uniform2f(show.u("res"), w, h);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
 
     gl.enable(gl.BLEND);
@@ -289,10 +339,10 @@ function start(canvas: HTMLCanvasElement, box: HTMLElement, grand: boolean, arri
     if (life < 1.35) gl.drawArrays(gl.POINTS, LINKS.length, TRAIL);
 
     // La vitre du formulaire ne suit que le pointeur : immobile dès qu'il s'arrête, pour viser et lire sans gêne.
-    box.style.setProperty("--tilt-x", (look.x * 2.6).toFixed(1));
-    box.style.setProperty("--tilt-y", (-look.y * 2.2).toFixed(1));
-    box.style.setProperty("--sky-x", (look.x * 11 + Math.sin(t * 0.5) * 4).toFixed(2));
-    box.style.setProperty("--sky-y", (-look.y * 9 + Math.sin(t * 0.37) * 3).toFixed(2));
+    put(glass, "--tilt-x", (look.x * 2.6).toFixed(1));
+    put(glass, "--tilt-y", (-look.y * 2.2).toFixed(1));
+    put(title, "--sky-x", (look.x * 11 + Math.sin(t * 0.5) * 4).toFixed(1));
+    put(title, "--sky-y", (-look.y * 9 + Math.sin(t * 0.37) * 3).toFixed(1));
   };
 
   const still = matchMedia("(prefers-reduced-motion: reduce)");
@@ -302,19 +352,22 @@ function start(canvas: HTMLCanvasElement, box: HTMLElement, grand: boolean, arri
     last = 0,
     slow = 0;
   const loop = (now: number) => {
+    frame = requestAnimationFrame(loop);
+    // Écran à 90 ou 120 images par seconde : une sur deux suffit, la batterie dure plus longtemps.
+    if (last && now - last < 13) return;
     const gap = last ? now - last : 0;
     clock += last ? Math.min(now - last, 60) / 1000 : 0;
     last = now;
     draw(clock);
-    // Appareil lent : l'image est calculée moins finement plutôt que saccadée.
-    slow = gap > 30 ? slow + 1 : Math.max(0, slow - 1);
+    // Appareil lent : l'image est calculée moins finement plutôt que saccadée. Au-delà de 40 ms seulement : un iPhone en
+    // économie d'énergie est bridé à 30 images par seconde (33 ms) sans être lent.
+    slow = gap > 40 ? slow + 1 : Math.max(0, slow - 1);
     if (slow > 24 && detail > 0.5) {
       slow = 0;
       detail *= 0.75;
       resize();
       draw(clock);
     }
-    frame = requestAnimationFrame(loop);
   };
   /** Marche seulement quand le bandeau est à l'écran, l'onglet visible et les animations permises. */
   const sync = () => {
@@ -363,11 +416,15 @@ function start(canvas: HTMLCanvasElement, box: HTMLElement, grand: boolean, arri
     removeEventListener("deviceorientation", onTilt);
     document.removeEventListener("visibilitychange", sync);
     still.removeEventListener("change", sync);
+    // Page quittée : la mémoire de la carte graphique est rendue tout de suite (les navigateurs limitent les ciels ouverts).
+    setTimeout(() => !canvas.isConnected && gl.getExtension("WEBGL_lose_context")?.loseContext());
   };
 }
 
 export function Sky3D({ grand = false, arrive = false }: { grand?: boolean; arrive?: boolean }) {
   const ref = useRef<HTMLCanvasElement>(null);
+  // Lu une seule fois : le ciel ne repart pas de zéro quand la page se met à jour.
+  const arriving = useRef(arrive);
   useEffect(() => {
     const canvas = ref.current,
       box = canvas?.closest<HTMLElement>("[data-sky]");
@@ -384,7 +441,7 @@ export function Sky3D({ grand = false, arrive = false }: { grand?: boolean; arri
     };
     const run = () => {
       try {
-        stop = start(canvas, box, grand, arrive);
+        stop = start(canvas, box, grand, arriving.current);
         if (stop) box.dataset.sky3d = "";
       } catch {
         fallback();
@@ -398,6 +455,6 @@ export function Sky3D({ grand = false, arrive = false }: { grand?: boolean; arri
       canvas.removeEventListener("webglcontextrestored", run);
       fallback();
     };
-  }, [grand, arrive]);
+  }, [grand]);
   return <canvas ref={ref} className="sky-canvas absolute inset-0 h-full w-full" />;
 }

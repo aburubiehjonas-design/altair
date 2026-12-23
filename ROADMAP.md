@@ -1,5 +1,6 @@
 # Feuille de route
 
+**23/12/2026 (v0.807)** : audit complet d'IA.LTAIR : ciel plus fluide, saisie gardée en cas de coupure de réseau (tous les formulaires), limite d'envois infaillible.
 **22/12/2026 (v0.803)** : IA.LTAIR en relief : petit logo animé dans la barre du haut, formulaire dans le ciel 3D.
 **22/12/2026 (v0.800)** : ampoule « idées et demandes » pour chaque compte, page IA.LTAIR, avancement et réponses, suivi dans Admin ALTAIR › Demandes (K-797).
 **22/12/2026 (v0.799)** : caisse Cashpad lue selon sa documentation officielle (montants, quantités et TVA × 1 000, repas du personnel hors CA) ; formules et remises réparties sur les plats (K-671).
