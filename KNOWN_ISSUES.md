@@ -4,7 +4,7 @@ V2 : le traitement des réponses Gmail illisibles est couvert par des tests simu
 
 | Id | Gravité | Description | Contournement / plan |
 |---|---|---|---|
-| K-813 | Faible | Salarié prêté v0.813 : il voit son shift dans Mon planning dès que l'autre restaurant publie, mais ne reçoit pas l'alerte « planning publié » ou « modifié » de ce restaurant. | Lot séparé avec migration (`planning_notices` par établissement). |
+| K-813 | Faible | Salarié prêté v0.816 : il voit son shift dans Mon planning dès que l'autre restaurant publie, mais ne reçoit pas l'alerte « planning publié » ou « modifié » de ce restaurant. | Lot séparé avec migration (`planning_notices` par établissement). |
 | K-808 | Moyenne | HACCP v0.807 : un contrôle d'huile, une température produit ou un refroidissement non conforme garde son action corrective sur la ligne, mais n'ouvre pas encore d'action au registre des actions correctives ni d'alerte au responsable (contrairement aux relevés, réceptions, thermomètres). | Lot 2 du chantier HACCP (migration de la contrainte `source`) |
 | K-807 | Faible | Failles `domutils` du 22/12/2026 (6 GHSA, via mailparser → htmlparser2 10) : aucune version corrigée compatible ; le corps des e-mails reçus n'est plus analysé (v0.806), les identifiants sont ignorés par `pnpm audit` (`package.json`, `pnpm.auditConfig`). | Retirer l'exception dès que mailparser embarque domutils ≥ 4.1 |
 | K-797 | Faible | Idées et demandes v0.800 : les tables de l'ancienne boîte à idées `feedback_votes`, `feedback_pulses` et `feedback_testers` ne servent plus mais sont gardées. La liste d'un membre s'arrête aux 200 demandes les plus récentes. | Suppression des tables dans une migration à part, sur accord de Jonas |
