@@ -215,6 +215,7 @@ export default async function LoyaltyPage({
                   </p>
                   <div
                     className="mx-auto w-48 [&_svg]:h-auto [&_svg]:w-full"
+                    role="img"
                     aria-label="QR code d'inscription"
                     dangerouslySetInnerHTML={{ __html: qr }}
                   />
