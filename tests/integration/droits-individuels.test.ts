@@ -11,6 +11,11 @@ import { getPayrollTracking } from "@/lib/services/team/payroll-tracking";
 import { createEmployee, getEmployee, listEmployees, personnelRegister } from "@/lib/services/team/team";
 import { reviewerCandidates } from "@/lib/services/team/team-development";
 import { seesCivilStatus } from "@/lib/services/team/team";
+import { createShift, getWeek, setAbsence, weekPerformance } from "@/lib/services/team/planning";
+import { planningCostStrip, planningMonthTotals } from "@/lib/services/team/planning-strip";
+import { absencesOfMonth } from "@/lib/services/team/rh-overview";
+import { exportAuditLogCsv, listAuditLog } from "@/lib/services/compliance/audit-journal";
+import { maskPersonalData, writeAudit } from "@/lib/services/core/audit";
 import { registerCsv } from "@/lib/team/register-csv";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
@@ -150,5 +155,105 @@ describe("connexion : essais envoyés au même instant", () => {
       .from(schema.authThrottle)
       .where(and(eq(schema.authThrottle.kind, "login_global"), eq(schema.authThrottle.ip, `acct-all:user:${id}`)));
     expect(left).toEqual([]);
+  });
+});
+
+describe("planning : ni salaire déductible, ni motif d'absence privé (C13-008, C13-010)", () => {
+  beforeAll(async () => {
+    await createShift(A.ctx, {
+      establishmentId: est,
+      employeeId: emp,
+      date: "2026-11-10",
+      startTime: "10:00",
+      endTime: "17:00",
+    });
+    await setAbsence(A.ctx, {
+      employeeId: emp,
+      date: "2026-11-12",
+      kind: "maladie",
+      part: "journee",
+      note: "NoteFictive",
+    });
+    await setAbsence(A.ctx, { employeeId: emp, date: "2026-11-13", kind: "conge_paye", part: "journee" });
+  });
+  it("chef de cuisine : heures et équipe, sans taux, coût par personne ni coût d'un jour", async () => {
+    const w = await getWeek(as("chef"), est, "2026-11-10");
+    expect(w.rows[0]).toMatchObject({ rate: null, cost: null, minutes: 420 });
+    expect(w.rows[0]!.contract!.hourlyRateGross).toBeNull();
+    expect(Object.values(w.rows[0]!.contractByDay).every((c) => !c?.hourlyRateGross)).toBe(true);
+    const p = await weekPerformance(as("chef"), est, "2026-11-10");
+    expect(p.days.every((d) => d.plannedCost === null)).toBe(true);
+    expect((await planningCostStrip(as("chef"), est, "2026-11-10")).days.every((d) => d.cost === null)).toBe(true);
+    const month = (role: Role) =>
+      planningMonthTotals(as(role), est, "2026-11-10", { mode: "budget", today: "2026-11-10" });
+    expect((await month("chef")).cell.cost).toBe((await month("manager")).cell.cost);
+  });
+  it("gérant : rien ne change", async () => {
+    const w = await getWeek(as("manager"), est, "2026-11-10");
+    expect(w.rows[0]!.rate!.toFixed(2)).toBe("13.00");
+    const p = await weekPerformance(as("manager"), est, "2026-11-10");
+    expect(p.days.some((d) => d.plannedCost?.gt(0))).toBe(true);
+  });
+  it("arrêt maladie : « Absent » pour qui ne gère pas les dossiers, congé payé toujours écrit", async () => {
+    for (const role of ["chef", "controller"] as Role[]) {
+      const kinds = (await getWeek(as(role), est, "2026-11-10")).rows[0]!.absences.map((a) => a.kind).sort();
+      expect(kinds).toEqual(["absent", "conge_paye"]);
+      const month = await absencesOfMonth(as(role), est, "2026-11");
+      expect(JSON.stringify(month)).not.toMatch(/maladie/);
+      expect(JSON.stringify(await getWeek(as(role), est, "2026-11-10"))).not.toMatch(/maladie|NoteFictive/i);
+    }
+    const seen = (await getWeek(as("manager"), est, "2026-11-10")).rows[0]!.absences.map((a) => a.kind);
+    expect(seen).toContain("maladie");
+  });
+});
+
+describe("journal : n'ouvre pas ce que les écrans cachent (C13-009)", () => {
+  it("jetons et secrets jamais écrits en clair", () => {
+    const out = JSON.stringify(
+      maskPersonalData("reservation", {
+        manageToken: "jeton-clair",
+        nested: { appleAuthToken: "jeton-clair", clientSecret: "jeton-clair" },
+        readOnlyToken: true,
+        internalNote: "jeton-clair",
+      }),
+    );
+    expect(out).not.toContain("jeton-clair");
+    expect(out).toContain('"readOnlyToken":true');
+  });
+  it("contrôleur de gestion : salaires et absences réservés ; un ancien jeton en clair n'est montré à personne", async () => {
+    await db.insert(schema.auditLog).values({
+      organizationId: A.org.id,
+      userId: A.userId,
+      action: "reservation.create",
+      entityType: "reservation",
+      after: { name: "Client fictif", manageToken: "vieux-jeton-clair" },
+    });
+    await writeAudit(db, {
+      organizationId: A.org.id,
+      userId: A.userId,
+      action: "payroll.acompte.request",
+      entityType: "employee",
+      entityId: emp,
+      after: { amount: "123.45" },
+    });
+    const own = (await exportAuditLogCsv(A.ctx, {})).body;
+    expect(own).toContain("123.45");
+    expect(own).toContain("Client fictif");
+    expect(own).not.toContain("vieux-jeton-clair");
+    const ctl = (await exportAuditLogCsv(as("controller"), {})).body;
+    expect(ctl).not.toMatch(/123\.45|maladie|hourlyRateGross|vieux-jeton-clair/);
+    expect(ctl).toContain("payroll.acompte.request");
+    expect(JSON.stringify((await listAuditLog(as("controller"), {})).rows)).not.toMatch(/123\.45|maladie/);
+  });
+});
+
+describe("connexion : limite par adresse IP sous une rafale (C13-012)", () => {
+  it("30 identifiants différents ensemble : 10 examinés au plus", async () => {
+    const meta = { ip: "10.13.0.3", userAgent: "vitest" };
+    const r = await Promise.all(
+      Array.from({ length: 30 }, (_, i) => login(`rafale-${i}@test.local`, "faux-mot", meta)),
+    );
+    expect(r.filter((x) => x.ok === false && x.reason === "invalid").length).toBeLessThanOrEqual(10);
+    expect((await login("rafale-99@test.local", "faux-mot", meta)).ok).toBe(false);
   });
 });

@@ -176,6 +176,8 @@ export const CONTRACT_EXEMPT_ABSENCE_KINDS = new Set([
   "proche_aidant",
   "mise_a_pied",
   "greve",
+  // Motif masqué (`absence-privacy.ts`) : jamais enregistré, compté comme une absence ordinaire.
+  "absent",
 ]);
 /** Absences les plus utilisées, en haut de la liste de choix. */
 export const FREQUENT_ABSENCE_KINDS = ["maladie", "conge_paye", "recuperation", "repos_hebdo"] as const;
@@ -183,8 +185,9 @@ export const FREQUENT_ABSENCE_KINDS = ["maladie", "conge_paye", "recuperation", 
 export function shiftMeals(shifts: { meals: number; noShow?: boolean | null }[]) {
   return shifts.reduce((n, s) => n + (s.noShow ? 0 : s.meals), 0);
 }
-export const absenceLabel = (k: string) => ABSENCE_KINDS.find((a) => a.code === k)?.label ?? k;
-/** « absent » : absence d'un collègue vue par un salarié, sans le motif. */
+export const absenceLabel = (k: string) =>
+  k === "absent" ? "Absent" : (ABSENCE_KINDS.find((a) => a.code === k)?.label ?? k);
+/** « absent » : absence vue sans le motif (collègue, ou membre qui ne gère pas les dossiers, `absence-privacy.ts`). */
 export const absenceShort = (k: string) =>
   k === "absent" ? "Absent" : (ABSENCE_KINDS.find((a) => a.code === k)?.short ?? k);
 export const ABSENCE_PARTS = [

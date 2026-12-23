@@ -44,6 +44,15 @@ const ALWAYS_MASKED = new Set([
   "totpSecretEnc",
   "pinHash",
 ]);
+/**
+ * Jetons de liens, secrets et empreintes (chantier 13, C13-009) : reconnus à leur nom, pour qu'un champ ajouté plus tard ne
+ * puisse pas entrer en clair dans un journal qui ne s'efface pas.
+ */
+const SECRET_FIELD = /(token|secret|password|apikey|privatekey|hash|enc)$/i;
+export const isSecretField = (field: string, value: unknown): boolean =>
+  typeof value === "string" && SECRET_FIELD.test(field);
+/** Textes libres écrits sur une personne : masqués pour les objets « personne ». */
+const FREE_TEXT = new Set(["notes", "internalNote", "request"]);
 /** Coordonnées : masquées pour les personnes suivies dans ALTAIR (salariés, clients, candidats, réservations). */
 const CONTACT = new Set(["email", "phone", "city", "clientEmail", "clientPhone", "personalEmail", "notificationPhone"]);
 const PEOPLE = new Set([
@@ -77,7 +86,12 @@ export function maskPersonalData(entityType: string, v: unknown, key: Buffer | n
   const people = PEOPLE.has(entityType);
   const out: Record<string, unknown> = {};
   for (const [k, x] of Object.entries(v as Record<string, unknown>)) {
-    if (x !== null && x !== undefined && x !== "" && (ALWAYS_MASKED.has(k) || (people && CONTACT.has(k))))
+    if (
+      x !== null &&
+      x !== undefined &&
+      x !== "" &&
+      (ALWAYS_MASKED.has(k) || isSecretField(k, x) || (people && (CONTACT.has(k) || FREE_TEXT.has(k))))
+    )
       out[k] = masked(k, x, key);
     else out[k] = maskPersonalData(entityType, x, key, depth + 1);
   }

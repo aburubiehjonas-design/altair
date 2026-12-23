@@ -8,6 +8,7 @@
  * Lecture seule : rien n'est modifié ici. Droit « team.view » ; photos et signatures de borne seulement avec
  * « clock.manage » (comme l'émargement).
  */
+import { withVisibleKinds } from "@/lib/team/absence-privacy";
 import { isCalendarDay } from "@/lib/format/date-heure";
 import { pluriel } from "@/lib/format/pluriel";
 import { and, asc, eq, gte, inArray, lte, or } from "drizzle-orm";
@@ -170,7 +171,7 @@ export async function presenceSheet(
     PA = schema.planningAbsences,
     E = schema.employees;
 
-  const [shifts, events, absences] = await Promise.all([
+  const [shifts, events, allAbsences] = await Promise.all([
     dbx
       .select()
       .from(S)
@@ -199,6 +200,7 @@ export async function presenceSheet(
         and(eq(PA.organizationId, org), eq(E.establishmentId, establishmentId), gte(PA.date, start), lte(PA.date, end)),
       ),
   ]);
+  const absences = withVisibleKinds(ctx, allAbsences);
   const ids = [
     ...new Set([
       ...shifts.flatMap((s) => (s.employeeId ? [s.employeeId] : [])),

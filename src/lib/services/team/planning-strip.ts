@@ -13,7 +13,7 @@ import { heuresSaisies } from "@/lib/format/heures-saisies";
 import { and, eq, gte, inArray, isNotNull, lte, desc, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
-import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
+import { assertPermission, canReadPayroll, hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import {
   D,
   Money,
@@ -44,12 +44,27 @@ const isoDate = z
   .regex(/^\d{4}-\d{2}-\d{2}$/, "Date invalide")
   .refine(isCalendarDay, "Date invalide");
 
+/** Coût d'un jour : un jour où une seule personne travaille donne son taux (C13-008) ; les totaux restent. */
+function hideDayCosts<S extends { days: StripCell[] }>(ctx: AccessContext, strip: S): S & { laborSeen: boolean } {
+  const laborSeen = canReadPayroll(ctx) || hasPermission(ctx, "finance.view");
+  if (laborSeen) return { ...strip, laborSeen };
+  return {
+    ...strip,
+    laborSeen,
+    days: strip.days.map((d) => ({ ...d, cost: null, extraCost: null, costPct: null, overCostPct: false })),
+  };
+}
+
 export async function planningCostStrip(
   ctx: AccessContext,
   establishmentId: string,
   anyDate: string,
   dbx: DB = defaultDb,
 ) {
+  return hideDayCosts(ctx, await fullCostStrip(ctx, establishmentId, anyDate, dbx));
+}
+
+async function fullCostStrip(ctx: AccessContext, establishmentId: string, anyDate: string, dbx: DB) {
   const b = await loadStripBase(ctx, establishmentId, anyDate, dbx);
   const { monday, sunday, days, canSales, dayRows, week, months, lastYear } = b;
   // Prévision ALTAIR (module Prévisions) : seulement pour les rôles qui voient la finance et les ventes.
@@ -93,6 +108,16 @@ export async function planningRealStrip(
   anyDate: string,
   opts: { today: string; clocked: ReadonlyMap<string, { minutes: number | null }> | null },
   dbx: DB = defaultDb,
+) {
+  return hideDayCosts(ctx, await fullRealStrip(ctx, establishmentId, anyDate, opts, dbx));
+}
+
+async function fullRealStrip(
+  ctx: AccessContext,
+  establishmentId: string,
+  anyDate: string,
+  opts: { today: string; clocked: ReadonlyMap<string, { minutes: number | null }> | null },
+  dbx: DB,
 ) {
   const b = await loadStripBase(ctx, establishmentId, anyDate, dbx);
   const { days, org, canSales, monday, sunday } = b;
@@ -711,8 +736,8 @@ export async function planningMonthTotals(
   for (let mon = mondayOf(first); mon <= last; mon = addDays(mon, 7)) {
     const w =
       opts.mode === "budget"
-        ? await planningCostStrip(ctx, establishmentId, mon, dbx)
-        : await planningRealStrip(
+        ? await fullCostStrip(ctx, establishmentId, mon, dbx)
+        : await fullRealStrip(
             ctx,
             establishmentId,
             mon,
@@ -722,7 +747,7 @@ export async function planningMonthTotals(
     for (const d of w.days)
       if (d.date >= first && d.date <= last && !(opts.mode === "reel" && d.date > opts.today)) cells.push(d);
   }
-  const p = await planningCostStrip(ctx, establishmentId, anyDate, dbx); // objectifs en vigueur la semaine affichée
+  const p = await fullCostStrip(ctx, establishmentId, anyDate, dbx); // objectifs en vigueur la semaine affichée
   const minutes = cells.reduce((n, c) => n + c.plannedMinutes, 0);
   const extra = cells.reduce((n, c) => n + c.extraMinutes, 0);
   const budgets = cells.map((c) => c.budget);

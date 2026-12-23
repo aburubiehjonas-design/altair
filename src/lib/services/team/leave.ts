@@ -3,6 +3,7 @@
  * heures validées ou pointées). Les reprises de solde sont un secours, motivées et journalisées.
  * Direction : team.view (lecture), team.manage (réglages, reprises). Salarié : self.view, sa propre fiche seulement.
  */
+import { seesAbsenceReason, withVisibleKinds } from "@/lib/team/absence-privacy";
 import { trouve } from "@/lib/format/sans-accent";
 import { and, asc, eq, gte, inArray, lte } from "drizzle-orm";
 import { z } from "zod";
@@ -234,6 +235,10 @@ export async function leaveCounters(
 }
 
 /** Détail d'un salarié : périodes, mois crédités, CP posés, reprises, semaines créditées en repos. */
+/** Retour d'arrêt maladie : même règle que le motif d'absence (C13-010). */
+const hideSick = (ctx: AccessContext, row: LeaveRow): LeaveRow =>
+  seesAbsenceReason(ctx) ? row : { ...row, sickReturn: null };
+
 export async function leaveDetail(
   ctx: AccessContext,
   employeeId: string,
@@ -274,7 +279,7 @@ export async function leaveDetail(
       )
       .orderBy(asc(schema.leaveAdjustments.effectiveDate)),
   ]);
-  return { row: row!, today, leaves, adjustments };
+  return { row: hideSick(ctx, row!), today, leaves: withVisibleKinds(ctx, leaves), adjustments };
 }
 
 /** Solde du salarié connecté (espace salarié) : sa fiche seulement. Null si le compte n'est relié à aucune fiche. */
