@@ -9,6 +9,7 @@ import { Money, formatEUR } from "@/lib/finance";
 import { Alert, Badge, Card, EmptyState, PageHeader } from "@/components/ui/primitives";
 import { loadScope } from "../scope-data";
 import { EstablishmentPicker } from "@/components/ui/establishment-picker";
+import { pluriel } from "@/lib/format/pluriel";
 
 export const metadata: Metadata = { title: "Groupes" };
 const dayTitle = (iso: string) =>
@@ -112,7 +113,8 @@ export default async function GroupesPage({
                   <div className="flex items-baseline justify-between gap-3 border-b border-border px-5 py-3">
                     <span className="font-semibold first-letter:uppercase">{monthTitle(m)}</span>
                     <span className="num text-sm">
-                      <b>{live.length}</b> groupe(s) · <b>{live.reduce((a, i) => a + i.pax + i.childPax, 0)}</b> pers.
+                      <b>{live.length}</b> {live.length >= 2 ? "groupes" : "groupe"} ·{" "}
+                      <b>{live.reduce((a, i) => a + i.pax + i.childPax, 0)}</b> pers.
                     </span>
                   </div>
                   <ul className="divide-y divide-border">
@@ -198,7 +200,7 @@ export default async function GroupesPage({
             </Link>
           </Card>
           {list.stats.toValidate > 0 && (
-            <Alert tone="warning" title={`${list.stats.toValidate} fiche(s) à valider sous 48 h`}>
+            <Alert tone="warning" title={`${pluriel(list.stats.toValidate, "fiche")} à valider sous 48 h`}>
               La validation se fait sur le site du Club, avec le bouton « OK » de chaque fiche. ALTAIR ne valide jamais
               à votre place.
             </Alert>
