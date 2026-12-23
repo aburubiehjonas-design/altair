@@ -509,8 +509,9 @@ export async function cancelReading(ctx: AccessContext, id: string, reason: stri
     const [row] = await tx
       .update(schema.temperatureReadings)
       .set({ cancelledAt: new Date(), cancelledBy: ctx.userId, cancelReason: why.slice(0, 300) })
-      .where(eq(schema.temperatureReadings.id, id))
+      .where(and(eq(schema.temperatureReadings.id, id), isNull(schema.temperatureReadings.cancelledAt)))
       .returning();
+    if (!row) throw new HaccpError("Ce relevé est déjà annulé.");
     await writeAudit(tx, {
       organizationId: ctx.organizationId,
       userId: ctx.userId,
@@ -1168,8 +1169,9 @@ export async function cancelReceptionControl(ctx: AccessContext, id: string, rea
     const [row] = await tx
       .update(schema.receptionControls)
       .set({ cancelledAt: new Date(), cancelledBy: ctx.userId, cancelReason: why.slice(0, 300) })
-      .where(eq(schema.receptionControls.id, id))
+      .where(and(eq(schema.receptionControls.id, id), isNull(schema.receptionControls.cancelledAt)))
       .returning();
+    if (!row) throw new HaccpError("Ce contrôle est déjà annulé.");
     await writeAudit(tx, {
       organizationId: ctx.organizationId,
       userId: ctx.userId,
@@ -1265,6 +1267,8 @@ export async function listReceptionControls(
     .limit(limit);
 }
 
+const ID_BATCH = 5000;
+
 /**
  * Lignes de plusieurs contrôles à réception en une requête (HACCP-06, dossier PDF et lien contrôleur) : les contrôles
  * viennent de `listReceptionControls`, déjà filtrés par organisation et établissements autorisés.
@@ -1275,22 +1279,54 @@ export async function receptionLinesFor<T extends { control: { id: string; organ
 ): Promise<(T & { lines: (typeof schema.receptionControlLines.$inferSelect)[] })[]> {
   if (!rows.length) return [];
   const L = schema.receptionControlLines;
-  const lines = await dbx
-    .select()
-    .from(L)
-    .where(
-      and(
-        eq(L.organizationId, rows[0]!.control.organizationId),
-        inArray(
-          L.controlId,
-          rows.map((r) => r.control.id),
+  const by = new Map<string, (typeof L.$inferSelect)[]>();
+  // Par paquets : PostgreSQL refuse plus de 65 535 paramètres dans une requête.
+  for (let i = 0; i < rows.length; i += ID_BATCH) {
+    const lines = await dbx
+      .select()
+      .from(L)
+      .where(
+        and(
+          eq(L.organizationId, rows[0]!.control.organizationId),
+          inArray(
+            L.controlId,
+            rows.slice(i, i + ID_BATCH).map((r) => r.control.id),
+          ),
         ),
-      ),
-    )
-    .orderBy(asc(L.controlId), asc(L.position));
-  const by = new Map<string, (typeof lines)[number][]>();
-  for (const l of lines) by.set(l.controlId, [...(by.get(l.controlId) ?? []), l]);
+      )
+      .orderBy(asc(L.controlId), asc(L.position));
+    for (const l of lines) {
+      const known = by.get(l.controlId);
+      if (known) known.push(l);
+      else by.set(l.controlId, [l]);
+    }
+  }
   return rows.map((r) => ({ ...r, lines: by.get(r.control.id) ?? [] }));
+}
+
+/** Contrôles qui ont une photo du bon de livraison, parmi ceux de `listReceptionControls` (déjà filtrés). */
+export async function receptionPhotosFor(
+  rows: readonly { control: { id: string; organizationId: string } }[],
+  dbx: DB = defaultDb,
+): Promise<Set<string>> {
+  const out = new Set<string>();
+  const P = schema.receptionControlPhotos;
+  for (let i = 0; i < rows.length; i += ID_BATCH) {
+    const found = await dbx
+      .select({ id: P.controlId })
+      .from(P)
+      .where(
+        and(
+          eq(P.organizationId, rows[0]!.control.organizationId),
+          inArray(
+            P.controlId,
+            rows.slice(i, i + ID_BATCH).map((r) => r.control.id),
+          ),
+        ),
+      );
+    for (const f of found) out.add(f.id);
+  }
+  return out;
 }
 
 /* ──────────────── Tableau de bord ──────────────── */

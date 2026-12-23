@@ -381,7 +381,7 @@ export async function inviteMember(
       .from(schema.users)
       .where(sql`lower(${schema.users.email}) = ${d.email}`)
       .limit(1)
-      .for("update");
+      .for("no key update");
     if (u) {
       const [m] = await tx
         .select({ id: schema.memberships.id })

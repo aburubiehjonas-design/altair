@@ -11,6 +11,11 @@ async function main() {
   if (!target) throw new Error("URL de base de données manquante (.env.local)");
   const pool = new Pool({ connectionString: target });
   await migrate(drizzle(pool), { migrationsFolder: "./drizzle" });
+  // Sauvegarde remise en place à la main sur un serveur neuf : les tables reviennent mais pas les règles qui séparent les
+  // restaurants (rôle absent), et toutes les pages s'ouvriraient vides. La mise en ligne s'arrête ici (RUNBOOK, reprise).
+  const { rows: rls } = await pool.query<{ n: number }>("SELECT count(*)::int AS n FROM pg_policies");
+  if (!rls[0]?.n)
+    throw new Error("Aucune règle de séparation des restaurants dans la base : la restaurer avec deploy/restore.sh.");
   // Rôle de connexion de l'application (SEC-006), si l'environnement le fournit (production, CI e2e).
   const appUser = process.env.ALTAIR_APP_DB_USER?.trim(),
     appPassword = process.env.ALTAIR_APP_DB_PASSWORD?.trim();

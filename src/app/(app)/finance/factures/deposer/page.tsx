@@ -1,3 +1,4 @@
+import { FormPending } from "@/components/ui/form-pending";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
@@ -101,6 +102,7 @@ export default async function DepositPage({
           </p>
         ) : (
           <form action={depositAction} className="space-y-4" data-form="deposit">
+            <FormPending />
             <input type="hidden" name="e" value={est} />
             {op && <input type="hidden" name="tx" value={op.record.id} />}
             <div>

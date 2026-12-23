@@ -3,6 +3,7 @@
  * chaque shift coloré comme à l'écran. Sert à l'impression (affichage en cuisine ou en salle) et à l'archive de publication.
  * Polices standard de pdf-lib : caractères hors WinAnsi remplacés.
  */
+import { pdfCompose, pdfFallback } from "@/lib/documents/pdf-text";
 import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFPage, type RGB } from "pdf-lib";
 
 export interface PlanningPdfShift {
@@ -43,8 +44,8 @@ const tint = (hex: string, a: number): RGB => {
 function cleaner(font: PDFFont) {
   const charset = new Set(font.getCharacterSet());
   return (t: string) =>
-    [...t.replace(/[   ]/g, " ").replace(/[‘’]/g, "'").replace(/[«»]/g, '"').replace(/[–—]/g, "-")]
-      .map((c) => (charset.has(c.codePointAt(0)!) ? c : "?"))
+    [...pdfCompose(t).replace(/[   ]/g, " ").replace(/[‘’]/g, "'").replace(/[«»]/g, '"').replace(/[–—]/g, "-")]
+      .map((c) => (charset.has(c.codePointAt(0)!) ? c : pdfFallback(c, charset)))
       .join("");
 }
 
@@ -150,7 +151,7 @@ export async function renderPlanningPdf(p: PlanningPdfInput): Promise<Uint8Array
         header();
       }
       page!.drawLine({ start: { x: M, y: y - h }, end: { x: W - M, y: y - h }, thickness: 0.5, color: line });
-      page!.drawText(clean(fit(r.name, bold, 8.5, nameW - 8)), {
+      page!.drawText(fit(clean(r.name), bold, 8.5, nameW - 8), {
         x: M + 4,
         y: y - 11,
         size: 8.5,
@@ -172,7 +173,7 @@ export async function renderPlanningPdf(p: PlanningPdfInput): Promise<Uint8Array
             borderColor: hexRgb(s.color),
             borderWidth: 0.6,
           });
-          page!.drawText(clean(fit(s.text, reg, 7, dayW - 8)), {
+          page!.drawText(fit(clean(s.text), reg, 7, dayW - 8), {
             x: x + 4,
             y: top - 8,
             size: 7,

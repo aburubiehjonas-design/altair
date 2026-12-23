@@ -1,4 +1,5 @@
 "use client";
+import { FormPending } from "@/components/ui/form-pending";
 import { useRef } from "react";
 import { Store } from "lucide-react";
 
@@ -25,6 +26,7 @@ export function EstablishmentSelect({
       className="establishment-picker flex min-w-0 max-w-full items-center"
       data-establishment-picker
     >
+      <FormPending />
       {/* Choix fait ici : retenu pour tous les modules (UX-10, lot 2c), pas seulement pour cette page. */}
       <input type="hidden" name="choix" value="1" />
       <label className="flex min-h-11 min-w-0 max-w-full items-center gap-1.5 overflow-hidden rounded-full border border-border bg-surface pl-3 pr-1 shadow-xs focus-within:border-accent focus-within:ring-2 focus-within:ring-accent sm:max-w-xs">

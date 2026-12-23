@@ -189,3 +189,42 @@ describe("renvoi des e-mails en échec", () => {
     expect(rows.every((r) => r.status === "envoye" && r.attempts === 1)).toBe(true);
   });
 });
+
+describe("refus de Gmail et e-mails trop anciens (audit du 23/12/2026)", () => {
+  const add = async (to: string, kind = "planning") => {
+    await enqueueMail(db, A.org.id, { kind, to, subject: "Planning", text: "t" });
+    return (await lastOf(to)).id;
+  };
+  it("adresse refusée : en échec tout de suite, sans quatre essais inutiles", async () => {
+    const id = await add("x@refus-definitif.invalid");
+    await deliverOutbox(A.org.id, db, at(1000));
+    expect(await row(id)).toMatchObject({
+      status: "echec",
+      attempts: 1,
+      lastError: "Adresse du destinataire refusée par Gmail.",
+    });
+  });
+  it("limite du jour : l'essai n'est pas compté et les suivants attendent", async () => {
+    const id = await add("y@limite-du-jour.invalid");
+    const next = await add("suivant-quota@test.local");
+    await deliverOutbox(A.org.id, db, at(1000));
+    expect(await row(id)).toMatchObject({ status: "en_attente", attempts: 0 });
+    expect((await row(id)).lastError).toMatch(/Limite d'envoi du jour/);
+    expect((await row(id)).nextAttemptAt!.getTime()).toBe(at(1240).getTime());
+    expect(await row(next)).toMatchObject({ status: "en_attente", attempts: 0, nextAttemptAt: null });
+    await db.update(schema.emailOutbox).set({ toEmail: "y@test.local" }).where(eq(schema.emailOutbox.id, id));
+    expect(await deliverAllPending(db, at(1241))).toEqual({ sent: 2, failed: 0 });
+  });
+  it("resté plus de 7 jours en file : jamais envoyé en retard", async () => {
+    const id = await add("vieux@test.local");
+    const old = new Date(T0.getTime() - 8 * 86_400_000);
+    await db.update(schema.emailOutbox).set({ createdAt: old }).where(eq(schema.emailOutbox.id, id));
+    expect(await deliverOutbox(A.org.id, db, T0)).toEqual({ sent: 0, failed: 0 });
+    expect(await deliverAllPending(db, T0)).toEqual({ sent: 0, failed: 0 });
+    expect(await row(id)).toMatchObject({ status: "echec" });
+    expect((await row(id)).lastError).toMatch(/trop ancien/);
+  });
+  it("lien de carte de fidélité effacé après envoi : jamais renvoyé à la main", () => {
+    expect(canResend({ status: "echec", kind: "carte_fidelite_lien", createdAt: new Date() })).toBe(false);
+  });
+});
