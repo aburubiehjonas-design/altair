@@ -121,7 +121,7 @@ export function PayrollTrackingView({
               {!t.days.some((d) => d.planned.minutes > 0 || d.planned.gross !== null || d.actual || d.salesHt) ? (
                 <p className="text-sm text-muted">Aucune heure ni vente sur la période.</p>
               ) : (
-                <table className={`${tableClass} min-w-[860px]`}>
+                <table className={`${tableClass} md:max-xl:[&_td]:px-1.5 md:max-xl:[&_th]:px-1.5 xl:min-w-[860px]`}>
                   <thead>
                     <tr>
                       <th>Jour</th>
@@ -181,7 +181,8 @@ export function PayrollTrackingView({
                 </table>
               )}
             </Card>
-            <div className="grid gap-6 lg:grid-cols-2">
+            {/* Côte à côte dès 1 280 px : sur iPad en paysage, « Heures réelles », « Part » et « CA HT » sortaient des cartes (audit 23/12). */}
+            <div className="grid gap-6 xl:grid-cols-2">
               <Card className="overflow-x-auto" data-section="payroll-positions">
                 <CardTitle hint="Poste du contrat en vigueur le jour travaillé. Part : réel du poste ÷ réel total.">
                   Par poste
