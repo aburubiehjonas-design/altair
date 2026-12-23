@@ -59,7 +59,10 @@ const PL: Record<string, { ok: boolean; text: string }> = {
     text: "Le token Pennylane n'a pas ce droit : recréez-le avec les cases de la page Finance › Pennylane.",
   },
   refusee: { ok: false, text: "Pennylane refuse ce changement pour cette facture." },
-  erreur: { ok: false, text: "Pennylane n'a pas répondu. Rien n'a été modifié, réessayez." },
+  erreur: {
+    ok: false,
+    text: "Pennylane n'a pas répondu. Vérifiez dans Pennylane si le changement est passé avant de réessayer.",
+  },
   non_confirme: { ok: false, text: "Geste non confirmé : rien n'a été changé dans Pennylane." },
   ventilee: {
     ok: false,

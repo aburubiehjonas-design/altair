@@ -141,7 +141,9 @@ export async function pennylaneWrite(
       ...(body === null ? {} : { body: isForm ? (body as FormData) : JSON.stringify(body) }),
     });
   } catch {
-    throw new PennylaneError("Pennylane injoignable depuis le serveur ALTAIR (réseau). Rien n'a été modifié.");
+    throw new PennylaneError(
+      "Pennylane injoignable depuis le serveur ALTAIR (réseau). Vérifiez dans Pennylane avant de recommencer.",
+    );
   }
   if (res.status === 403)
     throw new PennylaneError(

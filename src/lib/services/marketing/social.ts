@@ -1823,9 +1823,7 @@ export async function generateAutoPosts(now = new Date(), dbx: DB = defaultDb): 
     // Cloche : les personnes qui peuvent valider sont prévenues des publications préparées (une notification par passe).
     if (created > before && st.requireApproval) {
       try {
-        const to = (await membersWithAccess(dbx, st.organizationId, st.establishmentId))
-          .filter((m) => m.access && hasPermission(m.role, "marketing.manage"))
-          .map((m) => m.id);
+        const to = await marketingManagers(st.organizationId, st.establishmentId, dbx);
         const n = created - before;
         await notify(dbx, st.organizationId, to, {
           kind: "social_a_valider",
@@ -1880,6 +1878,12 @@ export async function socialPhotoLibrary(ctx: AccessContext, establishmentId: st
 }
 
 /* ──────────────── Publication et statistiques (planificateur) ──────────────── */
+
+/** Personnes à prévenir : celles qui gèrent le marketing de cet établissement (droits personnels compris). */
+const marketingManagers = async (organizationId: string, establishmentId: string, dbx: DB) =>
+  (await membersWithAccess(dbx, organizationId, establishmentId))
+    .filter((m) => m.access && hasPermission(m.subject, "marketing.manage"))
+    .map((m) => m.id);
 
 /** Attente entre deux lectures de l'état d'un conteneur Instagram. */
 const publishWait = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
@@ -1993,6 +1997,8 @@ export async function runSocialPublisher(
             n === "instagram"
               ? await publishInstagram(conn, imageUrls, p.caption, kind, fetcher, publishWait)
               : await publishFacebook(conn, imageUrls, p.caption, kind, fetcher);
+        // Gardé tout de suite : si le serveur s'arrête pendant le réseau suivant, celui-ci n'est pas publié une 2e fois.
+        if (external[n]) await dbx.update(P).set({ external }).where(eq(P.id, p.id));
       } catch (e) {
         const me = e instanceof MetaError ? e : new MetaError("Erreur technique pendant la publication.", true);
         if (!(e instanceof MetaError)) console.error("[réseaux sociaux] publication", p.id, e);
@@ -2043,7 +2049,19 @@ export async function runSocialPublisher(
       after: { status, networks: Object.keys(external), errors },
     });
     if (allDone) out.published++;
-    else if (status !== "planifie") out.failed++;
+    else if (status !== "planifie") {
+      out.failed++;
+      try {
+        await notify(dbx, p.organizationId, await marketingManagers(p.organizationId, p.establishmentId, dbx), {
+          kind: "social_echec",
+          title: anyDone ? "Publication parue sur un seul réseau" : "Publication non parue",
+          body: errors.join(" · ") || "La publication n'a pas pu être envoyée.",
+          href: `/reseaux-sociaux/${p.id}`,
+        });
+      } catch (e) {
+        console.error("[réseaux sociaux] notification", e);
+      }
+    }
   }
   return out;
 }

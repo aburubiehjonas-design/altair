@@ -26,6 +26,7 @@
 - [x] Audits jamais faits, tour 16 : code des exports CSV relu (accents, virgules, formules neutralisées), sans défaut à corriger. Limite connue : Excel retire les zéros au début d'un n° de lot en ouvrant un CSV.
 - [x] Audits jamais faits, tour 17 (v0.866) : 273 pages ouvertes depuis un appareil réglé sur un autre fuseau horaire, heure du pointage gardé hors réseau.
 - [x] Audits jamais faits, tour 18 (v0.866) : « facture(s) » remplacé par le mot accordé dans tout ALTAIR (environ 200 textes), test de garde.
+- [x] Audits jamais faits, tour 19 (v0.866) : services extérieurs qui ne répondent plus ; publications Meta et Google jamais en double, délai et message clair pour l'URSSAF et Google Wallet, alerte quand une publication n'est pas parue.
 - [ ] Audits jamais faits, suite : HACCP hors réseau sur une vraie tablette.
 - [x] Audit Marketing du 23/12 (v0.818) : 84 pages × 4 rôles et tailles propres ; pluriels, carte de fidélité par lien, droit du rapport mensuel. Reste : essais réels (K-776, App Review Meta).
 - [x] Chantier 5 du 23/12 (v0.813) : Administratif, pages communes, Admin ALTAIR, site ; 7 défauts corrigés (compteur « À faire », titre sans copie, liens refusés aide/profil, 117 liens morts des Nouveautés, tableau du site au clavier).

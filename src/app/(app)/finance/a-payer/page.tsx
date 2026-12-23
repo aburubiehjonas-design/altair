@@ -57,7 +57,10 @@ const PL_MESSAGES: Record<string, { ok: boolean; text: string }> = {
     text: "Jeton Pennylane en lecture seule : créez un jeton « Lecture et écriture » dans Pennylane, puis collez-le dans ALTAIR.",
   },
   refusee: { ok: false, text: "Pennylane refuse ce changement pour cette facture." },
-  erreur: { ok: false, text: "Pennylane n'a pas répondu. Rien n'a été modifié, réessayez." },
+  erreur: {
+    ok: false,
+    text: "Pennylane n'a pas répondu. Vérifiez dans Pennylane si le changement est passé avant de réessayer.",
+  },
 };
 
 function Decision({ p, canManage, back }: { p: Payable; canManage: boolean; back: string }) {
