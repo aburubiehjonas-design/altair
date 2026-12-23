@@ -29,7 +29,7 @@ describe("plusieurs copies de l'application", () => {
   });
   it("sauvegardes : 3 dernières d'avant mise en ligne, 7 jours de quotidiennes", () => {
     const b = readFileSync("deploy/backup.sh", "utf8");
-    expect(b).toContain("pre-deploy.dump 2>/dev/null | tail -n +4");
+    expect(b).toContain("pre-deploy.dump 2>/dev/null || true; } | tail -n +4");
     expect(b).toContain("-daily.dump' -mtime +6 -delete");
   });
 });

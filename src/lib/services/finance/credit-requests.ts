@@ -8,7 +8,7 @@
 import { and, asc, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
-import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
+import { assertPermission, canAccessEstablishment, type AccessContext } from "@/lib/auth/permissions";
 import { D, Money } from "@/lib/finance";
 import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
@@ -722,7 +722,8 @@ export async function suggestionsFromOrder(ctx: AccessContext, orderId: string, 
     .from(schema.purchaseOrders)
     .where(and(eq(schema.purchaseOrders.id, orderId), eq(schema.purchaseOrders.organizationId, ctx.organizationId)));
   if (!o || o.status !== "received") return null;
-  await requireEstablishment(ctx, o.establishmentId, dbx);
+  // Hors du périmètre : rien à proposer, comme une pièce introuvable (la page tombait en erreur).
+  if (!canAccessEstablishment(ctx, o.establishmentId)) return null;
   const lines = await dbx
     .select({
       line: schema.purchaseOrderLines,
@@ -829,7 +830,8 @@ export async function suggestionsFromInvoice(ctx: AccessContext, invoiceId: stri
       and(eq(schema.purchaseInvoices.id, invoiceId), eq(schema.purchaseInvoices.organizationId, ctx.organizationId)),
     );
   if (!inv || inv.cancelledAt || inv.kind !== "invoice") return null;
-  await requireEstablishment(ctx, inv.establishmentId, dbx);
+  // Hors du périmètre : rien à proposer, comme une pièce introuvable (la page tombait en erreur).
+  if (!canAccessEstablishment(ctx, inv.establishmentId)) return null;
   const lines = await dbx
     .select()
     .from(schema.purchaseInvoiceLines)

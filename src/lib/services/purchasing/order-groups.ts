@@ -309,10 +309,12 @@ export async function sendOrderGroup(ctx: AccessContext, id: string, today: stri
           { max: number },
         ];
         const number = `GC-${year}-${String(max + 1 + attempt).padStart(4, "0")}`;
-        await tx
+        const [done] = await tx
           .update(G)
           .set({ status: "sent", number, sentAt: new Date(), updatedAt: new Date() })
-          .where(eq(G.id, id));
+          .where(and(eq(G.id, id), eq(G.status, "draft")))
+          .returning({ id: G.id });
+        if (!done) throw new OrderError("La commande groupée est déjà envoyée.");
         await writeAudit(tx, {
           organizationId: ctx.organizationId,
           userId: ctx.userId,
@@ -337,7 +339,12 @@ export async function cancelOrderGroup(ctx: AccessContext, id: string, dbx: DB =
   if (g.status !== "draft") throw new OrderError("Commande déjà envoyée : annulez chaque bon depuis sa page.");
   for (const c of children.filter((x) => x.status === "draft")) await deleteDraftOrder(ctx, c.id, dbx);
   await dbx.transaction(async (tx) => {
-    await tx.update(G).set({ status: "cancelled", updatedAt: new Date() }).where(eq(G.id, id));
+    const [done] = await tx
+      .update(G)
+      .set({ status: "cancelled", updatedAt: new Date() })
+      .where(and(eq(G.id, id), eq(G.status, "draft")))
+      .returning({ id: G.id });
+    if (!done) throw new OrderError("Commande déjà envoyée : annulez chaque bon depuis sa page.");
     await writeAudit(tx, {
       organizationId: ctx.organizationId,
       userId: ctx.userId,

@@ -199,10 +199,12 @@ export async function cancelRegisterEntry(ctx: AccessContext, id: string, reason
   await requireEstablishment(ctx, row.establishmentId, dbx);
   if (row.cancelledAt) throw new RegisterError("Cette ligne est déjà annulée.");
   await dbx.transaction(async (tx) => {
-    await tx
+    const [done] = await tx
       .update(r)
       .set({ cancelledAt: new Date(), cancelledBy: ctx.userId, cancelReason: why.slice(0, 500) })
-      .where(eq(r.id, id));
+      .where(and(eq(r.id, id), isNull(r.cancelledAt)))
+      .returning({ id: r.id });
+    if (!done) throw new RegisterError("Cette ligne est déjà annulée.");
     await writeAudit(tx, {
       organizationId: ctx.organizationId,
       userId: ctx.userId,

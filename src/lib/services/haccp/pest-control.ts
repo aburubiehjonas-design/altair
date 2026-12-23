@@ -522,8 +522,9 @@ export async function cancelVisit(ctx: AccessContext, visitId: string, reason: s
     const [after] = await tx
       .update(V)
       .set({ cancelledAt: new Date(), cancelledBy: ctx.userId, cancelReason: why.slice(0, 300), signTokenHash: null })
-      .where(eq(V.id, v.id))
+      .where(and(eq(V.id, v.id), isNull(V.cancelledAt)))
       .returning();
+    if (!after) throw new HaccpError("Passage introuvable.", { code: "introuvable" });
     await writeAudit(tx, {
       organizationId: ctx.organizationId,
       userId: ctx.userId,

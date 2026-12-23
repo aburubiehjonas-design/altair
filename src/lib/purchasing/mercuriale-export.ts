@@ -7,6 +7,7 @@
  * `buildMercurialeExport`. Montants : chaînes décimales venues de la base, jamais de flottant ; prix comparé absent →
  * « Donnée manquante » (jamais 0).
  */
+import { pdfCompose, pdfFallback } from "@/lib/documents/pdf-text";
 import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFPage } from "pdf-lib";
 import { D } from "@/lib/finance";
 
@@ -266,8 +267,8 @@ export async function renderExportPdf(t: ExportTable): Promise<Uint8Array> {
     bold = await doc.embedFont(StandardFonts.HelveticaBold);
   const charset = new Set(reg.getCharacterSet());
   const clean = (s: string) =>
-    [...s.replace(/[   ]/g, " ").replace(/[‘’]/g, "'").replace(/[–—−]/g, "-").replace(/[«»]/g, '"')]
-      .map((c) => (charset.has(c.codePointAt(0)!) ? c : "?"))
+    [...pdfCompose(s).replace(/[   ]/g, " ").replace(/[‘’]/g, "'").replace(/[–—−]/g, "-").replace(/[«»]/g, '"')]
+      .map((c) => (charset.has(c.codePointAt(0)!) ? c : pdfFallback(c, charset)))
       .join("");
   const fit = (s: string, font: PDFFont, size: number, w: number) => {
     let x = clean(s);

@@ -2105,8 +2105,15 @@
     {
       "idx": 300,
       "version": "7",
-      "when": 1797987324999,
-      "tag": "0302_planning_alertes_pret",
+      "when": 1797986047793,
+      "tag": "0302_haccp_ecarts_controles",
+      "breakpoints": true
+    },
+    {
+      "idx": 301,
+      "version": "7",
+      "when": 1797991060533,
+      "tag": "0303_planning_alertes_pret",
       "breakpoints": true
     }
   ]

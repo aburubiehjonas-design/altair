@@ -1,3 +1,4 @@
+import { FormPending } from "@/components/ui/form-pending";
 import { francoAmount } from "@/lib/purchasing/franco";
 import { orderMailboxes } from "@/lib/services/purchasing/purchases";
 import { hasPermission } from "@/lib/auth/permissions";
@@ -29,6 +30,7 @@ export function OrderDraftActions({ v }: { v: OrderView }) {
             }
             action={
               <form action={deleteDraftOrderAction}>
+                <FormPending />
                 <input type="hidden" name="id" value={id} />
                 <Button type="submit" variant="ghost" size="sm">
                   Supprimer le brouillon

@@ -1,5 +1,5 @@
 {
-  "id": "8c423722-0c95-4b4e-99d9-8ef7574bd212",
+  "id": "a2457e48-4ccc-4c41-840f-d85019553a73",
   "prevId": "f6c1b01a-5ffd-4b7f-ae4d-0218371c4daf",
   "version": "7",
   "dialect": "postgresql",
@@ -23189,12 +23189,6 @@
               "isExpression": false,
               "asc": true,
               "nulls": "last"
-            },
-            {
-              "expression": "establishment_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
             }
           ],
           "isUnique": true,
@@ -34201,7 +34195,7 @@
       "checkConstraints": {
         "haccp_corrective_actions_source_ck": {
           "name": "haccp_corrective_actions_source_ck",
-          "value": "\"haccp_corrective_actions\".\"source\" IN ('sonde_hors_plage', 'sonde_muette', 'releves_manquants', 'nettoyage_manquant', 'date_limite', 'manuel', 'rappel_produit', 'nuisibles', 'releve_hors_plage', 'thermometre', 'reception', 'laboratoire', 'rappel_fournisseur', 'tiac')"
+          "value": "\"haccp_corrective_actions\".\"source\" IN ('sonde_hors_plage', 'sonde_muette', 'releves_manquants', 'nettoyage_manquant', 'date_limite', 'manuel', 'rappel_produit', 'nuisibles', 'releve_hors_plage', 'thermometre', 'reception', 'laboratoire', 'rappel_fournisseur', 'tiac', 'huile', 'temperature_produit', 'refroidissement')"
         },
         "haccp_corrective_actions_proposal_ck": {
           "name": "haccp_corrective_actions_proposal_ck",

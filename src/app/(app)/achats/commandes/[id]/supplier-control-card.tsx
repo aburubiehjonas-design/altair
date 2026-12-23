@@ -1,3 +1,4 @@
+import { FormPending } from "@/components/ui/form-pending";
 import { GAP_LABELS, formatEUR, formatQuantity, formatUnitPrice, type DocumentMatch } from "@/lib/finance";
 import { Badge, Button, CardTitle, tableClass } from "@/components/ui/primitives";
 import type { deliveryNoteControl, pennylaneInvoiceControl } from "@/lib/services/purchasing/supplier-control";
@@ -184,6 +185,7 @@ export function SupplierControlCard({
         {canScan && <DeliveryNoteForm orderId={orderId} hasScan={!!bl.scan} />}
         {canScan && bl.scan && (
           <form action={removeDeliveryNoteScanAction} data-remove-note>
+            <FormPending />
             <input type="hidden" name="id" value={orderId} />
             <input type="hidden" name="scan" value={bl.scan.id} />
             <Button type="submit" variant="ghost" size="sm" className="text-danger">
@@ -248,6 +250,7 @@ export function SupplierControlCard({
             </p>
           ) : (
             <form action={acknowledgeSupplierGapsAction}>
+              <FormPending />
               <input type="hidden" name="id" value={orderId} />
               <Button type="submit" variant="secondary" size="sm">
                 Écarts vus et traités

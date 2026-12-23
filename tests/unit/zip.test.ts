@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { strFromU8, unzipSync } from "fflate";
 import { collectStream, safeZipName, safeZipPart, zipStream } from "@/lib/files/zip";
-import { csvCell, csvTable } from "@/lib/web/csv";
+import { csvCell, csvTable, exportCutLine, fileSlug } from "@/lib/web/csv";
 
 describe("ZIP : noms sûrs", () => {
   it("neutralise séparateurs, caractères interdits, remontées et contrôles", () => {
@@ -49,6 +49,10 @@ describe("CSV partagé", () => {
     expect(csvCell("@SUM(A1)")).toBe("'@SUM(A1)");
     expect(csvCell('a;"b"')).toBe('"a;""b"""');
     expect(csvCell(12)).toBe("12");
+    // Un nombre négatif garde son signe sans apostrophe ; une vraie formule reste neutralisée.
+    expect(csvCell("-18,5 °C")).toBe("-18,5 °C");
+    expect(csvCell("-1+1")).toBe("'-1+1");
+    expect(csvCell("a\rb")).toBe('"a\rb"');
     expect(csvCell(null)).toBe("");
     const t = csvTable(["Nom", "Montant"], [["=1+1", "1250.0000"]]);
     expect(t.startsWith("﻿Nom;Montant\r\n")).toBe(true);
@@ -77,5 +81,16 @@ describe("fichier en morceaux (PERF-04, export complet en flux)", () => {
     const out = unzipSync(zip);
     expect(strFromU8(out["a.csv"]!)).toBe(lines.join("\r\n"));
     expect(strFromU8(out["b.txt"]!)).toBe("fin");
+  });
+});
+
+describe("exports CSV", () => {
+  it("un export coupé le dit sur sa dernière ligne", () => {
+    expect(exportCutLine(9, 10)).toEqual([]);
+    expect(exportCutLine(10, 10)[0]).toMatch(/Export limité à 10 lignes/);
+  });
+  it("nom de fichier sans accent cassé", () => {
+    expect(fileSlug("Café de l'Été")).toBe("cafe-de-l-ete");
+    expect(fileSlug("北京")).toBe("restaurant");
   });
 });

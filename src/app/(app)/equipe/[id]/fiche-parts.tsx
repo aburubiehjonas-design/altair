@@ -1,4 +1,5 @@
 /** Éléments de mise en page de la fiche salarié (v0.211) : cartes à pastille, fenêtres, volet latéral, menu « Actions ». Sans JavaScript. */
+import { DialogKeyboard } from "@/components/ui/dialog-keyboard";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { ChevronDown, X } from "lucide-react";
@@ -145,6 +146,7 @@ export function Modal({
           wide ? "max-w-3xl" : "max-w-xl",
         )}
       >
+        <DialogKeyboard />
         <div className="mb-5 flex items-start justify-between gap-4">
           <h2 id="fiche-modal-title" className="font-display text-2xl font-bold tracking-[-0.02em] text-fg">
             {title}
@@ -181,6 +183,7 @@ export function Drawer({ title, closeHref, children }: { title: string; closeHre
         aria-labelledby="fiche-drawer-title"
         className="relative h-full w-full max-w-md overflow-y-auto bg-surface p-6 shadow-float"
       >
+        <DialogKeyboard />
         <div className="mb-6 flex items-start justify-between gap-4">
           <h2 id="fiche-drawer-title" className="font-display text-2xl font-bold tracking-[-0.02em] text-fg">
             {title}

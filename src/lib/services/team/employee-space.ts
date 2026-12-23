@@ -1356,7 +1356,7 @@ export async function grantEmployeeAccess(
       .from(schema.users)
       .where(sql`lower(${schema.users.email}) = ${email}`)
       .limit(1)
-      .for("update");
+      .for("no key update");
     if (e.userId && u && e.userId !== u.id) throw new SpaceError("La fiche est déjà reliée à un autre compte.");
     const created = !u;
     if (!u) {
@@ -1555,7 +1555,11 @@ export async function setEmployeePassword(
     if (!isAccessKind(m.role))
       throw new SpaceError("Ce compte a un rôle de responsable : il change son mot de passe lui-même.");
     assertCanGive(ctx, effectivePermissions(m.role, m.permissionsAdded, m.permissionsRemoved));
-    const [u] = await tx.select(userColumns).from(schema.users).where(eq(schema.users.id, e.userId!)).for("update");
+    const [u] = await tx
+      .select(userColumns)
+      .from(schema.users)
+      .where(eq(schema.users.id, e.userId!))
+      .for("no key update");
     const foreign = await hasMembershipOutside(tx, e.userId!, ctx.organizationId);
     if (!u || !canSetPassword(u, ctx.organizationId, foreign))
       throw new SpaceError(
@@ -1825,7 +1829,7 @@ export async function acceptInvite(
       .select({ lastLoginAt: schema.users.lastLoginAt })
       .from(schema.users)
       .where(eq(schema.users.id, u.id))
-      .for("update");
+      .for("no key update");
     if (!locked || locked.lastLoginAt) throw new SpaceError("Ce lien a déjà été utilisé.");
     // Tous les liens d'invitation de ce compte dans cette organisation sont utilisés d'un coup (le cliqué et ses remplaçants).
     const used = await tx
