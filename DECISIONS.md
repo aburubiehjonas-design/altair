@@ -1067,7 +1067,7 @@ Conséquences : ALTAIR n'envoie rien sur WhatsApp ; le compteur montre seulement
 - Textes chinois écrits par des règles et un dictionnaire, sans IA payante. Un fait absent d'ALTAIR n'est pas écrit.
 - Écarté : API non officielles, extension ou robot de navigateur (risque de fermeture du compte du restaurant).
 
-## ADR-396 : la nuit, seulement les urgences sur le téléphone (v0.896, 23/12/2026)
+## ADR-399 : la nuit, seulement les urgences sur le téléphone (v0.899, 23/12/2026)
 De 23 h à 7 h (Paris), un push qui peut attendre est gardé et part à 7 h ; la cloche et l'e-mail ne changent pas. Passent
 toujours : température hors plage, panne, sécurité du compte, et ce dont la personne a choisi l'heure. Activé par défaut,
 parce que des relances partaient vers 2 h ; chaque personne peut l'arrêter. Rangé dans `notification_preferences`

@@ -87,7 +87,7 @@ export default async function parcours({ browser, step, shot, loginAs }) {
     await shot(g.page, "73-notifications-preferences");
     await g.page.goto(BASE + "/notifications");
     await g.page.getByText("Notification d'essai").first().waitFor();
-    // v0.896 : la cloche suit la lecture sans recharger, une ligne se supprime seule, « Mon espace » a la même liste.
+    // v0.899 : la cloche suit la lecture sans recharger, une ligne se supprime seule, « Mon espace » a la même liste.
     await g.page.locator('[data-bell="0"]').first().waitFor();
     const lines = g.page.locator("[data-notif]", { hasText: "Notification d'essai" });
     await lines.first().locator("[data-notif-delete]").click();

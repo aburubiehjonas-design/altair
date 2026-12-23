@@ -461,7 +461,7 @@ export async function listNotifications(
 }
 
 /**
- * Marque MES notifications comme lues : celles données (la page affichée), ou toutes sans liste. Avant la v0.896, ouvrir la
+ * Marque MES notifications comme lues : celles données (la page affichée), ou toutes sans liste. Avant la v0.899, ouvrir la
  * page marquait tout comme lu, y compris les notifications au-delà des 50 affichées, que personne n'avait vues.
  */
 export async function markNotificationsRead(ctx: AccessContext, ids?: readonly string[], dbx: DB = defaultDb) {

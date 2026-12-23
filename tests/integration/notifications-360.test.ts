@@ -25,7 +25,7 @@ import { sentPushLog } from "@/lib/notify/push";
 import type { AccessContext } from "@/lib/auth/permissions";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
-/** Audit 360°, chantier 16 : ce que les notifications faisaient mal avant la v0.896. */
+/** Audit 360°, chantier 16 : ce que les notifications faisaient mal avant la v0.899. */
 let A: Awaited<ReturnType<typeof makeTenant>>;
 let B: Awaited<ReturnType<typeof makeTenant>>;
 let staff: AccessContext;
