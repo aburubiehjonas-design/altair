@@ -13,6 +13,7 @@ import {
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { FinancialInputError } from "@/lib/finance";
 import { PeriodClosedError } from "@/lib/services/finance/period-guard";
+import { asForm } from "@/lib/web/action-args";
 
 export type ExpenseFormState = {
   status: "idle" | "success" | "error";
@@ -23,6 +24,7 @@ export type ExpenseFormState = {
 };
 
 export async function createExpenseAction(_prev: ExpenseFormState, form: FormData): Promise<ExpenseFormState> {
+  form = asForm(form);
   const s = await requirePage("expenses.create");
   const values = Object.fromEntries(
     [
@@ -75,6 +77,7 @@ export async function createExpenseAction(_prev: ExpenseFormState, form: FormDat
 }
 
 export async function deleteExpenseAction(form: FormData): Promise<void> {
+  form = asForm(form);
   return quietAction("deleteExpenseAction", async () => {
     const s = await requirePage("expenses.delete");
     await deleteExpense(s.ctx, { id: String(form.get("id") ?? ""), reason: String(form.get("reason") ?? "") });
@@ -84,6 +87,7 @@ export async function deleteExpenseAction(form: FormData): Promise<void> {
 
 /** Décision sur une charge suspecte de double comptage (FIN-RESULT-002) : garder, exclure, ou revenir au traitement par défaut. */
 export async function doubleCountDecisionAction(form: FormData): Promise<void> {
+  form = asForm(form);
   return quietAction("doubleCountDecisionAction", async () => {
     const s = await requirePage("expenses.create");
     const raw = String(form.get("decision") ?? "");

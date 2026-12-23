@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { requirePage } from "@/lib/auth/session";
 import { PennylaneError } from "@/lib/pennylane/client";
 import { isDisputeReason, setEInvoiceStatus, type EInvoiceAction } from "@/lib/services/finance/pennylane-write";
+import { asForm } from "@/lib/web/action-args";
 
 const ACTIONS: Record<EInvoiceAction, string> = {
   dispute: "contestee",
@@ -16,6 +17,7 @@ const ACTIONS: Record<EInvoiceAction, string> = {
  * confirmation affichée (champ « confirm »), jamais automatique. Audit Finance F-06/F-07.
  */
 export async function disputeAction(f: FormData): Promise<void> {
+  f = asForm(f);
   const s = await requirePage("pennylane.write");
   const back = String(f.get("back") ?? "/finance/factures");
   const action = String(f.get("action") ?? "dispute") as EInvoiceAction;

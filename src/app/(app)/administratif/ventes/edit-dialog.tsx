@@ -38,7 +38,7 @@ export function EditDialog({
   }, []);
   const close = () => dialog.current?.close();
   const [s, a, pending] = useActionState(async (p: FormState, f: FormData) => {
-    const r = await sansCoupure(save)(p, f);
+    const r = await sansCoupure(save, { uneFois: true })(p, f);
     if (r.status === "success") {
       if (r.message) showToast(r.message);
       close();

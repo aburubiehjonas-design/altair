@@ -4,6 +4,7 @@ import { requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { PRODUCT_CATEGORIES } from "@/lib/stock/inventory-groups";
 import { SupplierOfferError, bulkOffers, type OfferBulkOp } from "@/lib/services/purchasing/supplier-offers";
+import { asOptionalText, asTexts } from "@/lib/web/action-args";
 
 export type OfferBulkState = { ok: true; message: string } | { ok: false; error: string };
 const plural = (n: number, one: string, many: string) => `${n.toLocaleString("fr-FR")} ${n > 1 ? many : one}`;
@@ -14,6 +15,8 @@ export async function bulkOffersAction(
   kind: OfferBulkOp["kind"],
   value?: string,
 ): Promise<OfferBulkState> {
+  value = asOptionalText(value);
+  ids = asTexts(ids);
   const s = await requirePage("purchases.view");
   const op: OfferBulkOp | null =
     kind === "hide" || kind === "show" || kind === "delete"

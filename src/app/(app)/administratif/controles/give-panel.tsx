@@ -1,4 +1,6 @@
 "use client";
+import { copyText } from "@/components/ui/copy-text";
+import { sansCoupure } from "@/lib/web/coupure-reseau";
 import { useActionState, useState } from "react";
 import { CircleX, Download, Eye, History, IdCard, Printer, QrCode, Send } from "lucide-react";
 import { ActionForm } from "@/components/ui/action-form";
@@ -34,7 +36,7 @@ export function GivePanel({
   /** Accès encore ouverts pour ce contrôle. */
   active: { id: string; text: string }[];
 }) {
-  const [s, action, pending] = useActionState(giveDossierAction, idle);
+  const [s, action, pending] = useActionState(sansCoupure(giveDossierAction, { uneFois: true }), idle);
   const [hours, setHours] = useState(24);
   // L'accès vient d'être coupé : son QR code disparaît aussi de l'écran.
   const live = !!s.id && active.some((a) => a.id === s.id);
@@ -65,7 +67,7 @@ export function GivePanel({
               <button
                 type="button"
                 className={linkButton("secondary", "shrink-0")}
-                onClick={() => void navigator.clipboard?.writeText(s.link!)}
+                onClick={() => void copyText(s.link!, "Lien copié.")}
               >
                 Copier
               </button>

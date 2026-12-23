@@ -13,6 +13,7 @@ import {
   saveDuerpUnit,
 } from "@/lib/services/compliance/compliance-duerp";
 import type { FormState } from "@/components/ui/action-form";
+import { asForm } from "@/lib/web/action-args";
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "");
 function fail(e: unknown): FormState {
@@ -29,6 +30,7 @@ const ok = (message: string): FormState => {
 };
 
 export async function loadTemplateAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("compliance.manage");
   try {
     const r = await loadDuerpTemplate(s.ctx, str(f, "establishmentId"));
@@ -39,6 +41,7 @@ export async function loadTemplateAction(_p: FormState, f: FormData): Promise<Fo
 }
 
 export async function saveUnitAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("compliance.manage");
   try {
     await saveDuerpUnit(s.ctx, {
@@ -55,6 +58,7 @@ export async function saveUnitAction(_p: FormState, f: FormData): Promise<FormSt
 }
 
 export async function archiveUnitAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("compliance.manage");
   try {
     await archiveDuerpUnit(s.ctx, str(f, "id"));
@@ -65,6 +69,7 @@ export async function archiveUnitAction(_p: FormState, f: FormData): Promise<For
 }
 
 export async function saveRiskAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("compliance.manage");
   try {
     await saveDuerpRisk(s.ctx, {
@@ -87,6 +92,7 @@ export async function saveRiskAction(_p: FormState, f: FormData): Promise<FormSt
 }
 
 export async function archiveRiskAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("compliance.manage");
   try {
     await archiveDuerpRisk(s.ctx, str(f, "id"));
@@ -97,6 +103,7 @@ export async function archiveRiskAction(_p: FormState, f: FormData): Promise<For
 }
 
 export async function publishAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("compliance.manage");
   try {
     const v = await publishDuerp(s.ctx, str(f, "establishmentId"), {

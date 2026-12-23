@@ -1,5 +1,11 @@
 # Feuille de route
 
+**23/12/2026 (v0.877)** : Marketing, tour 9 : rôles et accès vérifiés (lecture seule, gérant d'un seul établissement), carte Apple Wallet sans erreur sur un appel mal formé.
+**23/12/2026 (v0.876)** : RH et Planning : heures tapées en « 35h30 » lues juste, taux horaire invraisemblable refusé.
+
+**23/12/2026 (v0.875)** : Achats et Finance, tour 16 : 44 formulaires (Achats, Stocks, Fournisseurs, Menus, Maintenance, Finance, Banque) gardent la saisie et affichent « Pas de connexion » si le réseau coupe pendant l'envoi.
+**23/12/2026 (v0.872)** : Achats et Finance, tour 15 : une adresse modifiée à la main n'affiche plus d'erreur serveur (Banque, prévisions, budget, exports, avoirs, réceptions, mercuriale, fournisseurs).
+**23/12/2026 (v0.871)** : HACCP, cases de l'arbre de décision du plan sanitaire assez grandes au doigt ; import de l'historique et accès contrôleur revérifiés.
 **23/12/2026 (v0.869)** : RH et Planning : plus de doublon après un double appui ou une coupure ; noms très longs lisibles partout.
 
 **23/12/2026 (v0.868)** : Marketing, tour 7 : page Avis trois fois plus rapide avec beaucoup d'avis (0,8 s → 0,27 s), mêmes chiffres ; tour 8 : adresses modifiées à la main sans erreur 500.
@@ -24,6 +30,7 @@
 **23/12/2026 (v0.841)** : RH : un salarié prêté est prévenu des horaires publiés par le restaurant qui l'accueille.
 
 **23/12/2026 (v0.840.1)** : suivi des erreurs dans Sentry (offre gratuite, Allemagne) : chaque panne arrive avec le fichier et la ligne, sans compte, restaurant ni contenu saisi (K-826).
+**23/12/2026 (v0.870)** : plus de doublon après un double toucher ou une coupure de réseau (Administratif et réglages).
 **23/12/2026 (v0.862)** : résumé avant suppression en français, bandeau plus court au téléphone.
 **23/12/2026 (v0.856)** : bandeau et Admin ALTAIR plus faciles à toucher sur iPad.
 **23/12/2026 (v0.849)** : liens des pages de connexion plus faciles à toucher au téléphone.

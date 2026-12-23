@@ -11,6 +11,7 @@ import {
   type Locator,
 } from "@/lib/services/team/signatures";
 import { deliverAfterResponse } from "@/lib/web/mail-after";
+import { asForm } from "@/lib/web/action-args";
 
 /** Le signataire est désigné par le jeton reçu par e-mail, ou par l'identifiant de la demande s'il est connecté à son espace. */
 export type ClientLocator = { token: string } | { id: string };
@@ -52,6 +53,7 @@ export async function sendCodeAction(l: ClientLocator): Promise<SignState> {
 }
 
 export async function signAction(l: ClientLocator, _p: SignState, f: FormData): Promise<SignState> {
+  f = asForm(f);
   try {
     const r = await signDocument(
       await toLocator(l),
@@ -71,6 +73,7 @@ export async function signAction(l: ClientLocator, _p: SignState, f: FormData): 
 }
 
 export async function refuseAction(l: ClientLocator, _p: SignState, f: FormData): Promise<SignState> {
+  f = asForm(f);
   try {
     const r = await refuseSignature(await toLocator(l), String(f.get("note") ?? ""), await requestMeta());
     deliverAfterResponse(r.organizationId);

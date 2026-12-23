@@ -14,6 +14,7 @@ import {
   setFamilyRule,
 } from "@/lib/services/finance/sales-settings";
 import { pluriel } from "@/lib/format/pluriel";
+import { asForm } from "@/lib/web/action-args";
 
 async function run(label: string, fn: () => Promise<string>): Promise<FormState> {
   try {
@@ -38,6 +39,7 @@ async function run(label: string, fn: () => Promise<string>): Promise<FormState>
 }
 
 export async function saveFamilyAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("sales.import");
   const id = String(f.get("id") ?? "") || undefined;
   return run("famille", async () => {
@@ -51,6 +53,7 @@ export async function saveFamilyAction(_p: FormState, f: FormData): Promise<Form
 }
 
 export async function archiveFamilyAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("sales.import");
   return run("archivage", async () => {
     await archiveFamily(s.ctx, String(f.get("id") ?? ""));
@@ -68,6 +71,7 @@ export async function suggestedFamiliesAction(_p: FormState): Promise<FormState>
 }
 
 export async function setRuleAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("sales.import");
   const kind = String(f.get("kind") ?? "") === "product" ? "product" : "category";
   return run("correspondance", async () => {
@@ -81,6 +85,7 @@ export async function setRuleAction(_p: FormState, f: FormData): Promise<FormSta
 }
 
 export async function deleteRuleAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("sales.import");
   return run("suppression correspondance", async () => {
     await deleteFamilyRule(s.ctx, String(f.get("id") ?? ""));
@@ -89,6 +94,7 @@ export async function deleteRuleAction(_p: FormState, f: FormData): Promise<Form
 }
 
 export async function saveServiceAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("sales.import");
   const id = String(f.get("id") ?? "") || undefined;
   return run("service", async () => {
@@ -103,6 +109,7 @@ export async function saveServiceAction(_p: FormState, f: FormData): Promise<For
 }
 
 export async function deleteServiceAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("sales.import");
   return run("suppression service", async () => {
     await deleteServicePeriod(s.ctx, String(f.get("establishmentId") ?? ""), String(f.get("id") ?? ""));

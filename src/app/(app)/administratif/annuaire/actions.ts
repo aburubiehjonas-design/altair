@@ -1,4 +1,5 @@
 "use server";
+import { uneSeuleFois } from "@/lib/web/une-seule-fois";
 import { revalidatePath } from "next/cache";
 import { ZodError } from "zod";
 import { requirePage } from "@/lib/auth/session";
@@ -12,6 +13,7 @@ import {
 import { DirectoryError } from "@/lib/structure/company-directory";
 import { DomainError } from "@/lib/errors";
 import type { FormState } from "@/components/ui/action-form";
+import { asForm, asText } from "@/lib/web/action-args";
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "");
 function fail(e: unknown): FormState {
@@ -22,35 +24,39 @@ function fail(e: unknown): FormState {
 }
 
 export async function saveContactAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("compliance.manage");
-  const id = str(f, "id") || null;
-  try {
-    await saveContact(
-      s.ctx,
-      {
-        establishmentId: str(f, "establishmentId"),
-        name: str(f, "name"),
-        trade: str(f, "trade") as ContactInput["trade"],
-        contactName: str(f, "contactName"),
-        phone: str(f, "phone"),
-        email: str(f, "email"),
-        siret: str(f, "siret"),
-        addressLine: str(f, "addressLine"),
-        postalCode: str(f, "postalCode"),
-        city: str(f, "city"),
-        note: str(f, "note"),
-        urgent: f.get("urgent") === "on",
-      },
-      id,
-    );
-  } catch (e) {
-    return fail(e);
-  }
-  revalidatePath("/administratif", "layout");
-  return { status: "success", message: id ? "Contact modifié." : "Contact ajouté." };
+  return uneSeuleFois(f, s.ctx.userId, async () => {
+    const id = str(f, "id") || null;
+    try {
+      await saveContact(
+        s.ctx,
+        {
+          establishmentId: str(f, "establishmentId"),
+          name: str(f, "name"),
+          trade: str(f, "trade") as ContactInput["trade"],
+          contactName: str(f, "contactName"),
+          phone: str(f, "phone"),
+          email: str(f, "email"),
+          siret: str(f, "siret"),
+          addressLine: str(f, "addressLine"),
+          postalCode: str(f, "postalCode"),
+          city: str(f, "city"),
+          note: str(f, "note"),
+          urgent: f.get("urgent") === "on",
+        },
+        id,
+      );
+    } catch (e) {
+      return fail(e);
+    }
+    revalidatePath("/administratif", "layout");
+    return { status: "success", message: id ? "Contact modifié." : "Contact ajouté." };
+  });
 }
 
 export async function archiveContactAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("compliance.manage");
   try {
     await archiveContact(s.ctx, str(f, "id"));
@@ -63,6 +69,7 @@ export async function archiveContactAction(_p: FormState, f: FormData): Promise<
 
 /** Recherche dans l'annuaire public des entreprises (nom ou SIRET) : seul le texte tapé est envoyé. */
 export async function findCompaniesAction(q: string) {
+  q = asText(q);
   const s = await requirePage("compliance.manage");
   try {
     return { rows: await findCompanies(s.ctx, String(q).slice(0, 80)), error: null };

@@ -19,6 +19,7 @@ import {
 } from "@/lib/services/team/employee-space";
 import { describeParts } from "@/lib/team/access-parts";
 import type { FormState } from "@/components/ui/action-form";
+import { asForm } from "@/lib/web/action-args";
 
 function fail(e: unknown): FormState {
   if (e instanceof SpaceError || e instanceof PlanningError || e instanceof PermissionDeniedError)
@@ -41,6 +42,7 @@ async function origin() {
 }
 
 export async function grantAccessAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("team.manage");
   const id = str(f, "employeeId");
   try {
@@ -76,6 +78,7 @@ export async function grantAccessAction(_p: FormState, f: FormData): Promise<For
 
 /** Nouveau mot de passe choisi par le responsable (oubli ou première connexion du salarié). */
 export async function setPasswordAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("team.manage");
   const id = str(f, "employeeId");
   try {
@@ -91,6 +94,7 @@ export async function setPasswordAction(_p: FormState, f: FormData): Promise<For
 }
 
 export async function accessKindAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("team.manage");
   const id = str(f, "employeeId");
   let parts;
@@ -108,6 +112,7 @@ export async function accessKindAction(_p: FormState, f: FormData): Promise<Form
 }
 
 export async function revokeAccessAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("team.manage");
   const id = str(f, "employeeId");
   try {
@@ -120,6 +125,7 @@ export async function revokeAccessAction(_p: FormState, f: FormData): Promise<Fo
 }
 
 export async function uploadFileAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("team.manage");
   const id = str(f, "employeeId");
   const file = f.get("file");
@@ -150,6 +156,7 @@ export async function uploadFileAction(_p: FormState, f: FormData): Promise<Form
 }
 
 export async function deleteFileAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("team.manage");
   try {
     await deleteEmployeeFile(s.ctx, str(f, "fileId"));
@@ -161,6 +168,7 @@ export async function deleteFileAction(_p: FormState, f: FormData): Promise<Form
 }
 
 export async function decideRequestAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("team.manage");
   const accept = str(f, "decision") === "accept";
   try {

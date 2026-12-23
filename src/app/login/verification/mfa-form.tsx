@@ -1,11 +1,14 @@
 "use client";
+import { sansCoupureErreur } from "@/lib/web/coupure-reseau";
 import { FormPending } from "@/components/ui/form-pending";
 import { useActionState } from "react";
 import { cancelMfaAction, verifyMfaAction, type MfaState } from "../actions";
 import { Button, Input, Label } from "@/components/ui/primitives";
 
 export function MfaForm() {
-  const [state, action, pending] = useActionState<MfaState, FormData>(verifyMfaAction, { error: null });
+  const [state, action, pending] = useActionState<MfaState, FormData>(sansCoupureErreur(verifyMfaAction), {
+    error: null,
+  });
   return (
     <div className="space-y-3">
       <form action={action} className="space-y-4" noValidate>

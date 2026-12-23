@@ -28,6 +28,7 @@ import {
   searchGoogleCategories,
 } from "@/lib/services/marketing/google-fiche-edit";
 import { SocialError, syncFacebookHours } from "@/lib/services/marketing/social";
+import { asForm, asText } from "@/lib/web/action-args";
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "");
 function fail(e: unknown): FormState {
@@ -110,6 +111,7 @@ type GoogleSection = keyof typeof GOOGLE_SECTIONS;
  * partie part chez Google (masque de mise à jour limité à ce champ). Les autres parties de la fiche ne sont jamais renvoyées.
  */
 export async function saveGoogleSectionAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("marketing.manage");
   const section = str(f, "section") as GoogleSection;
   if (!(section in GOOGLE_SECTIONS)) return { status: "error", message: "Partie de la fiche inconnue." };
@@ -160,6 +162,7 @@ async function facebookHours(
 
 /** Attributs de la fiche Google (Wi-Fi, terrasse, paiements, liens…) : seuls les attributs modifiés partent chez Google. */
 export async function saveGoogleAttributesAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("marketing.manage");
   const est = str(f, "establishmentId");
   try {
@@ -198,6 +201,8 @@ export async function searchGoogleCategoriesAction(
   establishmentId: string,
   query: string,
 ): Promise<{ ok: true; categories: CategoryRef[] } | { ok: false; message: string }> {
+  query = asText(query);
+  establishmentId = asText(establishmentId);
   const s = await requirePage("marketing.manage");
   try {
     return { ok: true, categories: await searchGoogleCategories(s.ctx, establishmentId, query) };
@@ -208,6 +213,7 @@ export async function searchGoogleCategoriesAction(
 }
 
 export async function saveSeoAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("marketing.manage");
   // Fiche Google reliée : description, téléphone, site et horaires ont leurs propres boutons (saveGoogleSectionAction) ;
   // ce formulaire n'enregistre alors que le reste, dans ALTAIR seulement, et ne touche jamais Google.
@@ -297,6 +303,7 @@ export async function saveSeoAction(_p: FormState, f: FormData): Promise<FormSta
 }
 
 export async function markListingAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("marketing.manage");
   try {
     await markListing(

@@ -1,4 +1,5 @@
 "use client";
+import { copyText } from "@/components/ui/copy-text";
 import { useId, useState } from "react";
 import { buttonClass } from "@/components/ui/primitives";
 
@@ -62,7 +63,7 @@ export function NegotiationDraft({
         <button
           type="button"
           onClick={() => {
-            void navigator.clipboard?.writeText(`${obj}\n\n${body}`).then(() => setCopied(true));
+            void copyText(`${obj}\n\n${body}`, null).then(setCopied);
           }}
           className={buttonClass("secondary", "sm")}
         >

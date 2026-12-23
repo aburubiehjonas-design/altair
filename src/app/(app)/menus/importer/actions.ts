@@ -9,6 +9,7 @@ import {
   type RecipeImportPlan,
   type RecipeImportResult,
 } from "@/lib/services/purchasing/recipe-import";
+import { asForm } from "@/lib/web/action-args";
 
 export type RecipeImportState =
   | { status: "idle" }
@@ -30,6 +31,7 @@ const fail = (e: unknown): RecipeImportState => {
 
 /** Lit le fichier et montre ce qui sera créé ; rien n'est enregistré. */
 export async function previewRecipeImportAction(f: FormData): Promise<RecipeImportState> {
+  f = asForm(f);
   const s = await requirePage("recipes.manage");
   try {
     const file = await fileOf(f);
@@ -49,6 +51,7 @@ export async function previewRecipeImportAction(f: FormData): Promise<RecipeImpo
 
 /** Crée les fiches cochées (et les produits manquants si demandé). */
 export async function importRecipesAction(f: FormData): Promise<RecipeImportState> {
+  f = asForm(f);
   const s = await requirePage("recipes.manage");
   try {
     const file = await fileOf(f);

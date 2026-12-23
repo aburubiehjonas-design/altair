@@ -5,6 +5,7 @@ import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { deleteTrame, uploadTrames } from "@/lib/services/team/contract-trames";
 import { TrameError } from "@/lib/team/contract-trames";
 import type { FormState } from "@/components/ui/action-form";
+import { asForm } from "@/lib/web/action-args";
 
 const refresh = (establishmentId: string) => {
   revalidatePath("/equipe/employeur");
@@ -14,6 +15,7 @@ const refresh = (establishmentId: string) => {
 
 /** Trames de l'établissement (v0.656) : un zip ou un ou plusieurs .docx, chaque fichier contrôlé avant d'être gardé. */
 export async function uploadTramesAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("team.manage");
   const establishmentId = String(f.get("establishmentId") ?? "");
   const files = await Promise.all(
@@ -40,6 +42,7 @@ export async function uploadTramesAction(_p: FormState, f: FormData): Promise<Fo
 }
 
 export async function deleteTrameAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("team.manage");
   const establishmentId = String(f.get("establishmentId") ?? "");
   try {

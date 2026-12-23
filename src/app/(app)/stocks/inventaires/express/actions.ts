@@ -3,11 +3,13 @@ import { redirect } from "next/navigation";
 import { requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { ExpressCountError, saveExpressCount } from "@/lib/services/purchasing/express-count";
+import { asForm } from "@/lib/web/action-args";
 
 export type ExpressState = { status: "idle" | "success" | "error"; message: string | null };
 
 /** Inventaire express (lot 3 de l'audit Achats, A-21) : enregistre le comptage puis affiche les écarts. */
 export async function saveExpressCountAction(_p: ExpressState, f: FormData): Promise<ExpressState> {
+  f = asForm(f);
   const s = await requirePage("stock.manage");
   const est = String(f.get("establishmentId") ?? "");
   const counts = [...f.entries()]
