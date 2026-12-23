@@ -1,5 +1,7 @@
 # Feuille de route
 
+**23/12/2026 (v0.899)** : Marketing, tour 6 : plus d'actualité Google ni de publication Instagram/Facebook en double, note sur 90 jours exacte, fidélité à l'heure de Paris, accès Meta illisible sans erreur 500.
+
 **23/12/2026 (v0.857)** : HACCP, tablette et téléphone passés page par page ; titre de l'accueil de la tablette, liens du suivi assez grands au doigt, profil sans débordement au téléphone.
 **23/12/2026 (v0.855)** : RH : les heures d'un salarié sont les mêmes sur toutes les pages et dans les exports (validées, sinon pointées, sinon prévues).
 
