@@ -1,4 +1,5 @@
 "use client";
+import { sansCoupure } from "@/lib/web/coupure-reseau";
 import { formulaireRefuse } from "@/lib/web/poids-envoi";
 import { useActionState, useEffect, useRef, useState, useTransition } from "react";
 import { Upload } from "lucide-react";
@@ -32,7 +33,7 @@ export function DepositForm({
   const [found, setFound] = useState(false);
   const [reading, startReading] = useTransition();
   const [s, action, pending] = useActionState(async (p: FormState, f: FormData) => {
-    const r = await depositAction(p, f);
+    const r = await sansCoupure(depositAction, { uneFois: true })(p, f);
     if (r.status === "success") {
       if (input.current) input.current.value = "";
       setFile(null);

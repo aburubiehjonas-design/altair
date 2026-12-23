@@ -36,7 +36,7 @@ export default async function RhAdvancesPage({
   const est = pickEstablishment(scope.establishments, scope.selection);
   if (!est) return <EmptyState title="Aucun établissement" />;
   const filter = FILTERS.some((f) => f.key === sp.filtre) ? (sp.filtre as AdvanceFilter) : "tous";
-  const month = typeof sp.mois === "string" && /^\d{4}-(0[1-9]|1[0-2])$/.test(sp.mois) ? sp.mois : null;
+  const month = typeof sp.mois === "string" && /^(19|20|21)\d{2}-(0[1-9]|1[0-2])$/.test(sp.mois) ? sp.mois : null;
   const { rows } = await listAdvances(s.ctx, est.id, { filter, month });
   const today = todayParis();
   const qs = (f: string, m: string | null) => `/rh/acomptes?e=${est.id}&filtre=${f}${m ? `&mois=${m}` : ""}`;

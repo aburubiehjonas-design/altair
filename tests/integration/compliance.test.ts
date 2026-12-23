@@ -511,7 +511,7 @@ describe("suivi RH (titre de travail, visite médicale, DPAE)", () => {
     });
     const dpae = alerts.filter((a) => a.title.includes("DPAE"));
     expect(dpae).toHaveLength(1);
-    expect(dpae[0]!.title).toBe("Bistrot Lyon : 2 contrat(s) commencé(s) sans DPAE enregistrée");
+    expect(dpae[0]!.title).toBe("Bistrot Lyon : 2 contrats commencés sans DPAE enregistrée");
     expect(dpae[0]!.detail).toContain("Un salarié est présent sur le planning mais aucune DPAE n'est enregistrée.");
     expect(dpae[0]!.detail).not.toContain("Chloé");
     for (const a of alerts)

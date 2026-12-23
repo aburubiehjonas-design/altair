@@ -1,4 +1,5 @@
 "use server";
+import { uneSeuleFois } from "@/lib/web/une-seule-fois";
 import { revalidatePath } from "next/cache";
 import { ZodError } from "zod";
 import { requirePage } from "@/lib/auth/session";
@@ -38,20 +39,22 @@ async function run(
 
 export async function saveStepAction(_p: FormState, f: FormData): Promise<FormState> {
   const id = str(f, "id") || null;
-  return run("compliance.manage", async (ctx) => {
-    await saveStep(
-      ctx,
-      str(f, "establishmentId"),
-      {
-        title: str(f, "title"),
-        timing: str(f, "timing"),
-        instruction: str(f, "instruction"),
-        phrase: str(f, "phrase"),
-      },
-      id,
-    );
-    return id ? "Étape modifiée." : "Étape ajoutée.";
-  });
+  return run("compliance.manage", (ctx) =>
+    uneSeuleFois(f, ctx.userId, async () => {
+      await saveStep(
+        ctx,
+        str(f, "establishmentId"),
+        {
+          title: str(f, "title"),
+          timing: str(f, "timing"),
+          instruction: str(f, "instruction"),
+          phrase: str(f, "phrase"),
+        },
+        id,
+      );
+      return id ? "Étape modifiée." : "Étape ajoutée.";
+    }),
+  );
 }
 export async function moveStepAction(_p: FormState, f: FormData): Promise<FormState> {
   return run("compliance.manage", async (ctx) => {
@@ -85,16 +88,18 @@ export async function redrawAction(_p: FormState, f: FormData): Promise<FormStat
   });
 }
 export async function saveQuestionAction(_p: FormState, f: FormData): Promise<FormState> {
-  return run("compliance.manage", async (ctx) => {
-    const key = str(f, "key") || null;
-    await saveQuestion(
-      ctx,
-      str(f, "establishmentId"),
-      { text: str(f, "text"), stepId: str(f, "stepId") || null, answers: f.getAll("answers").map(String) },
-      key,
-    );
-    return key ? "Question modifiée." : "Question ajoutée : elle passera en premier.";
-  });
+  return run("compliance.manage", (ctx) =>
+    uneSeuleFois(f, ctx.userId, async () => {
+      const key = str(f, "key") || null;
+      await saveQuestion(
+        ctx,
+        str(f, "establishmentId"),
+        { text: str(f, "text"), stepId: str(f, "stepId") || null, answers: f.getAll("answers").map(String) },
+        key,
+      );
+      return key ? "Question modifiée." : "Question ajoutée : elle passera en premier.";
+    }),
+  );
 }
 export async function removeQuestionAction(_p: FormState, f: FormData): Promise<FormState> {
   return run("compliance.manage", async (ctx) => {
@@ -103,10 +108,12 @@ export async function removeQuestionAction(_p: FormState, f: FormData): Promise<
   });
 }
 export async function sendNotesAction(_p: FormState, f: FormData): Promise<FormState> {
-  return run("team.manage", async (ctx) => {
-    const { sent, noMail } = await sendQuizNotes(ctx, str(f, "establishmentId"));
-    if (sent) deliverAfterResponse(ctx.organizationId);
-    const missing = noMail.length ? ` E-mail manquant sur la fiche : ${noMail.join(", ")}.` : "";
-    return (sent ? `Note envoyée à ${pluriel(sent, "salarié")}.` : "Aucune note à envoyer.") + missing;
-  });
+  return run("team.manage", (ctx) =>
+    uneSeuleFois(f, ctx.userId, async () => {
+      const { sent, noMail } = await sendQuizNotes(ctx, str(f, "establishmentId"));
+      if (sent) deliverAfterResponse(ctx.organizationId);
+      const missing = noMail.length ? ` E-mail manquant sur la fiche : ${noMail.join(", ")}.` : "";
+      return (sent ? `Note envoyée à ${pluriel(sent, "salarié")}.` : "Aucune note à envoyer.") + missing;
+    }),
+  );
 }

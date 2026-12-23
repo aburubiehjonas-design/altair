@@ -3,6 +3,7 @@
  * présences du jour, écarts avec le planning, corrections tracées et report des heures dans le planning.
  * L'heure d'un pointage en ligne est celle du serveur ; hors ligne, celle de l'appareil, marquée « à valider ».
  */
+import { pluriel } from "@/lib/format/pluriel";
 import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import { and, asc, desc, eq, gte, inArray, isNull, lte, ne, or, sql } from "drizzle-orm";
 import { z } from "zod";
@@ -29,6 +30,7 @@ import {
 } from "@/lib/team/clock";
 import { assignSessions, shiftRange } from "@/lib/team/emargement";
 import { writeAudit } from "@/lib/services/core/audit";
+import { dejaSaisi } from "@/lib/services/core/double-geste";
 import { validateShift } from "@/lib/services/team/planning";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { loadAccessContext } from "@/lib/services/core/access";
@@ -855,9 +857,9 @@ export async function clockDayRowsUnchecked(
         worked: workedMinutes(sessions),
         planned: mineShifts.reduce((t, s) => t + plannedMinutes(s), 0),
         state: stateAfter((counted[counted.length - 1]?.kind ?? null) as ClockKind | null),
-        issues: [...issues, ...gaps, ...(pending ? [`${pending} pointage(s) hors ligne à valider`] : [])],
+        issues: [...issues, ...gaps, ...(pending ? [`${pluriel(pending, "pointage")} hors ligne à valider`] : [])],
         /** Ce qui empêche un report automatique : pointages incohérents ou en attente (pas les simples écarts). */
-        blocking: [...issues, ...(pending ? [`${pending} pointage(s) hors ligne à valider`] : [])],
+        blocking: [...issues, ...(pending ? [`${pluriel(pending, "pointage")} hors ligne à valider`] : [])],
         pending,
         planGaps: planGaps(mineShifts, sessions, now, d),
       };
@@ -1081,19 +1083,24 @@ export async function addManualEvent(
   // Mois clos (FIN-004) : les pointages d'un mois clôturé ne bougent plus (ils comptent dans sa masse salariale).
   await assertPeriodOpen(dbx, ctx.organizationId, establishmentId, v.day, (m) => new ClockError(m));
   return dbx.transaction(async (tx) => {
+    const saisie = {
+      organizationId: ctx.organizationId,
+      establishmentId,
+      employeeId: e.id,
+      kind: v.kind,
+      at,
+      day: v.day,
+      source: "manuel",
+      status: "ok",
+      reason: v.reason,
+      createdBy: ctx.userId,
+    };
+    const deja = await dejaSaisi(tx, schema.clockEvents, `clock:${e.id}`, saisie);
+    if (deja) return deja;
     const [row] = await tx
       .insert(schema.clockEvents)
       .values({
-        organizationId: ctx.organizationId,
-        establishmentId,
-        employeeId: e.id,
-        kind: v.kind,
-        at,
-        day: v.day,
-        source: "manuel",
-        status: "ok",
-        reason: v.reason,
-        createdBy: ctx.userId,
+        ...saisie,
         reviewedBy: ctx.userId,
         reviewedAt: now,
       })

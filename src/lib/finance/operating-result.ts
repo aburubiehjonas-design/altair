@@ -1,3 +1,4 @@
+import { pluriel } from "@/lib/format/pluriel";
 import { D } from "./decimal";
 import { Money } from "./money";
 import { type DataStatus, type Figure, type Period, type Reliability, weakestStatus } from "./data-status";
@@ -241,12 +242,12 @@ export function computeOperatingResult(input: OperatingResultInput): OperatingRe
     ...(pay && !payrollUsed && pay.hasGross ? [COEFFICIENT_MISSING_RESULT] : []),
     ...(pay?.overlaps.filter((o) => o.replaced).length
       ? [
-          `${pay.overlaps.filter((o) => o.replaced).length} charge(s) « salaires et cotisations » saisie(s) remplacent la masse salariale estimée sur les jours qu'elles couvrent (voir le détail).`,
+          `${pluriel(pay.overlaps.filter((o) => o.replaced).length, "charge « salaires et cotisations » saisie remplace", "charges « salaires et cotisations » saisies remplacent")} la masse salariale estimée sur les jours couverts (voir le détail).`,
         ]
       : []),
     ...(pay?.overlaps.filter((o) => o.excluded).length
       ? [
-          `${pay.overlaps.filter((o) => o.excluded).length} charge(s) « salaires et cotisations » exclue(s) au profit de la masse salariale estimée (conservées, voir le détail).`,
+          `${pluriel(pay.overlaps.filter((o) => o.excluded).length, "charge « salaires et cotisations » exclue", "charges « salaires et cotisations » exclues")} au profit de la masse salariale estimée (rien n'est effacé, voir le détail).`,
         ]
       : []),
     ...(tempStaff
@@ -262,7 +263,7 @@ export function computeOperatingResult(input: OperatingResultInput): OperatingRe
   const warnings: string[] = [];
   if (salesDaysCovered < periodDays)
     warnings.push(
-      `Ventes présentes sur ${salesDaysCovered} jour(s) sur ${periodDays} : la période est incomplète ou l'établissement était fermé.`,
+      `Ventes présentes sur ${pluriel(salesDaysCovered, "jour")} sur ${periodDays} : la période est incomplète ou l'établissement était fermé.`,
     );
   if (missingCategories.length)
     warnings.push(
@@ -272,7 +273,7 @@ export function computeOperatingResult(input: OperatingResultInput): OperatingRe
     warnings.push(
       fromBooks
         ? "Aucune vente de caisse : chiffre d'affaires saisi par le comptable dans Pennylane (comptes 70), mois réparti au prorata des jours."
-        : "Établissement(s) sans vente de caisse : leur chiffre d'affaires vient du comptable dans Pennylane (comptes 70), au prorata des jours.",
+        : "Établissements sans vente de caisse : leur chiffre d'affaires vient du comptable dans Pennylane (comptes 70), au prorata des jours.",
     );
   warnings.push("Estimation de gestion : ne remplace pas le résultat comptable établi dans Pennylane.");
 
@@ -365,7 +366,7 @@ export function computeOperatingResult(input: OperatingResultInput): OperatingRe
           sources: [...salesSources, ...expenseSources],
           validation: "not_validated",
           evidence: [],
-          warnings: [`Donnée manquante : composante(s) absente(s) sur la période (${primeMissing.join(", ")}).`],
+          warnings: [`Donnée manquante sur la période (${primeMissing.join(", ")}).`],
         }
       : {
           ...base,
@@ -448,7 +449,7 @@ export function computeOperatingResult(input: OperatingResultInput): OperatingRe
   const excludedAmount = Money.sum(excluded.map((f) => Money.of(f.amountHt)));
   const excludedWarning = excluded.length
     ? [
-        `${excluded.length} charge(s) exclue(s) pour double comptage probable avec les factures d'achat : ${excludedAmount.toFixed().replace(".", ",")} € HT (conservées, voir le détail).`,
+        `${pluriel(excluded.length, "charge exclue")} pour double comptage probable avec les factures d'achat : ${excludedAmount.toFixed().replace(".", ",")} € HT (conservées, voir le détail).`,
       ]
     : [];
   const extra = [...(input.extraWarnings ?? [])];
@@ -543,7 +544,8 @@ export function computeOperatingResult(input: OperatingResultInput): OperatingRe
       sources: salesSources,
       validation: "not_validated",
       evidence: evidenceSales,
-      warnings: knownLines < allLines ? [`${allLines - knownLines} ligne(s) de vente sans nombre de couverts.`] : [],
+      warnings:
+        knownLines < allLines ? [`${pluriel(allLines - knownLines, "ligne")} de vente sans nombre de couverts.`] : [],
     },
     averageTicketTtc: {
       ...base,

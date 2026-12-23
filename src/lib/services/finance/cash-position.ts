@@ -9,6 +9,7 @@
  * Rien n'est écrit dans Pennylane ni dans les pièces lues : classements et rapprochements sont recalculés à chaque affichage.
  * La prévision et la TVA estimée ne sont jamais des résultats comptables (statut « forecast » / « estimated »).
  */
+import { pluriel } from "@/lib/format/pluriel";
 import { and, asc, eq, gte, inArray, isNull, lte, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
@@ -259,9 +260,10 @@ export async function cashPosition(
   if (synced("bank_account") && banks.length) {
     const eurAccounts = banks.filter((b) => !b.currency || b.currency === "EUR");
     const unreadable = eurAccounts.filter((b) => b.amount === null);
-    if (unreadable.length) balanceWarnings.push(`${unreadable.length} compte(s) sans solde lisible : non comptés.`);
+    if (unreadable.length)
+      balanceWarnings.push(`${pluriel(unreadable.length, "compte")} sans solde lisible : non comptés.`);
     if (eurAccounts.length < banks.length)
-      balanceWarnings.push(`${banks.length - eurAccounts.length} compte(s) en devise étrangère non comptés.`);
+      balanceWarnings.push(`${pluriel(banks.length - eurAccounts.length, "compte")} en devise étrangère non comptés.`);
     balance = Money.sum(eurAccounts.filter((b) => b.amount !== null).map((b) => Money.of(b.amount!))).toFixed();
     balanceSource = "pennylane";
     for (const b of banks)
@@ -536,7 +538,7 @@ export async function cashPosition(
         if (elapsed >= 7) {
           net = Money.of(net).mul(length).div(elapsed).round().toFixed();
           w.push(
-            `Période en cours : montant extrapolé sur ${Math.round(elapsed)} jour(s) écoulé(s) sur ${Math.round(length)}.`,
+            `Période en cours : montant extrapolé sur ${pluriel(Math.round(elapsed), "jour écoulé")} sur ${Math.round(length)}.`,
           );
         } else {
           net = null;
@@ -615,8 +617,8 @@ export async function cashPosition(
     }
     salesNote =
       basis === "transactions"
-        ? `Moyenne par jour de la semaine des encaissements de ventes lus dans Pennylane sur ${weeks} semaine(s).`
-        : `Moyenne par jour de la semaine des paiements carte et espèces de la caisse sur ${weeks} semaine(s) (encaissés le lendemain).`;
+        ? `Moyenne par jour de la semaine des encaissements de ventes lus dans Pennylane sur ${pluriel(weeks, "semaine")}.`
+        : `Moyenne par jour de la semaine des paiements carte et espèces de la caisse sur ${pluriel(weeks, "semaine")} (encaissés le lendemain).`;
   } else
     salesNote = unpaidHistory
       ? "Les ventes importées ne disent pas comment elles ont été payées : encaissements futurs non comptés, le solde réel sera plus haut."
@@ -729,7 +731,7 @@ export async function cashPosition(
       [synced("supplier_invoice") ? "Pennylane › factures fournisseurs" : "Achats ALTAIR (secours)"],
       {
         warnings: payables.some((p) => p.overdue)
-          ? [`${payables.filter((p) => p.overdue).length} facture(s) en retard.`]
+          ? [`${pluriel(payables.filter((p) => p.overdue).length, "facture")} en retard.`]
           : [],
       },
     ),
@@ -742,7 +744,7 @@ export async function cashPosition(
       ["Pennylane › factures clients"],
       {
         warnings: receivables.some((p) => p.overdue)
-          ? [`${receivables.filter((p) => p.overdue).length} facture(s) client en retard.`]
+          ? [`${pluriel(receivables.filter((p) => p.overdue).length, "facture")} client en retard.`]
           : synced("customer_invoice")
             ? []
             : ["Factures clients non lues dans Pennylane."],
@@ -827,7 +829,7 @@ export function cashAlertsOf(p: CashPosition, establishmentId: string): CashAler
   if (lateS.length)
     out.push({
       severity: "warning",
-      title: `${p.establishment} : ${lateS.length} facture(s) fournisseur en retard de paiement`,
+      title: `${p.establishment} : ${pluriel(lateS.length, "facture")} fournisseur en retard de paiement`,
       detail: `${eur(
         Money.sum(lateS.map((d) => Money.of(d.amount)))
           .negate()
@@ -840,7 +842,7 @@ export function cashAlertsOf(p: CashPosition, establishmentId: string): CashAler
   if (lateC.length)
     out.push({
       severity: "warning",
-      title: `${p.establishment} : ${lateC.length} facture(s) client non encaissée(s) après l'échéance`,
+      title: `${p.establishment} : ${pluriel(lateC.length, "facture client non encaissée", "factures client non encaissées")} après l'échéance`,
       detail: `${eur(Money.sum(lateC.map((d) => Money.of(d.amount))).toFixed())} à relancer.`,
       href,
       date: null,
@@ -866,7 +868,7 @@ export function cashAlertsOf(p: CashPosition, establishmentId: string): CashAler
   if (toClassify >= 10)
     out.push({
       severity: "warning",
-      title: `${p.establishment} : ${toClassify} transaction(s) Pennylane non classée(s)`,
+      title: `${p.establishment} : ${pluriel(toClassify, "transaction Pennylane non classée", "transactions Pennylane non classées")}`,
       detail: "Ajoutez une règle (mot du libellé → catégorie) : elle s'appliquera toute seule aux suivantes.",
       href: `/banque/comptes?e=${establishmentId}`,
       date: null,

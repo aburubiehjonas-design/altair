@@ -1,4 +1,5 @@
 "use client";
+import { sansCoupure } from "@/lib/web/coupure-reseau";
 import { useActionState, useState } from "react";
 import { deleteCompanyAction, type DeleteCompanyState } from "./actions";
 import { Alert, Input, Label } from "@/components/ui/primitives";
@@ -19,7 +20,7 @@ export function DeleteCompanyForm({
   archived: boolean;
   establishments: number;
 }) {
-  const [s, a, p] = useActionState(deleteCompanyAction, init);
+  const [s, a, p] = useActionState(sansCoupure(deleteCompanyAction), init);
   const [typed, setTyped] = useState("");
   const ok = archived && typed.trim() === name.trim();
   return (

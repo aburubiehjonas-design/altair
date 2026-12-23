@@ -126,7 +126,7 @@ export function permitRequired(nationality: string | null | undefined): "non" | 
 
 /* ── Période ─────────────────────────────────────────────────────────── */
 
-export const MONTH_RE = /^\d{4}-(0[1-9]|1[0-2])$/;
+export const MONTH_RE = /^(19|20|21)\d{2}-(0[1-9]|1[0-2])$/;
 /** Mois au plus dans un dossier (choix ALTAIR : un dossier reste téléchargeable ; un contrôle plus long se fait en plusieurs fois). */
 export const MAX_PACK_MONTHS = 12;
 

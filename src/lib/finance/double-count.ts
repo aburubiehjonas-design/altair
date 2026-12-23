@@ -1,3 +1,4 @@
+import { pluriel } from "@/lib/format/pluriel";
 import { D } from "./decimal";
 import { Money, formatEUR } from "./money";
 import type { DataStatus, Period } from "./data-status";
@@ -128,7 +129,7 @@ export function detectDoubleCounting(
   const out: DoubleCountFlag[] = [...flags.values()].map(({ amount, certain, invoices, ...f }) => {
     const n = invoices.size;
     const confidence = certain ? "certain" : "probable";
-    const what = `${n} facture(s) d'achat de la même catégorie sur la période de la charge`;
+    const what = `${pluriel(n, "facture")} d'achat de la même catégorie sur la période de la charge`;
     const reason =
       f.decision === "keep"
         ? `Conservée par décision de l'utilisateur malgré ${what} (double comptage ${confidence === "certain" ? "certain" : "probable"}).`

@@ -419,7 +419,7 @@ export async function cpMonthly(
 ): Promise<{ unit: LeaveUnit; lines: CpMonthLine[] }> {
   assertPermission(ctx, "team.view");
   await requireEstablishment(ctx, establishmentId, dbx);
-  if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) month = today.slice(0, 7);
+  if (!/^(19|20|21)\d{2}-(0[1-9]|1[0-2])$/.test(month)) month = today.slice(0, 7);
   const { emps, ids, contracts } = await baseData(ctx, establishmentId, dbx);
   const unit = await leaveUnit(ctx, establishmentId, dbx);
   if (!ids.length) return { unit, lines: [] };

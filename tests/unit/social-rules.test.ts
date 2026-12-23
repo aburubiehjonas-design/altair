@@ -203,20 +203,25 @@ describe("client Meta (requêtes simulées)", () => {
         reply(() => [403, { error: { message: "no", code: 10 } }]),
       ),
     ).rejects.toThrow(/Permission Meta manquante/);
-    const down = await publishFacebook(
-      conn,
-      ["u"],
-      "c",
-      "post",
-      reply(() => [503, {}]),
-    ).catch((e: unknown) => e);
+    // Meta répond lui-même qu'il est indisponible, ou la connexion n'a pas eu lieu : nouvel essai sans risque de doublon.
+    const send = (f: Parameters<typeof publishFacebook>[4]) => publishFacebook(conn, ["u"], "c", "post", f);
+    const down = await send(reply(() => [503, { error: { message: "indisponible", code: 2 } }])).catch(
+      (e: unknown) => e,
+    );
     expect(down).toBeInstanceOf(MetaError);
     expect((down as MetaError).retryable).toBe(true);
     await expect(
-      publishFacebook(conn, ["u"], "c", "post", async () => {
-        throw new Error("réseau");
+      send(async () => {
+        throw Object.assign(new Error("fetch failed"), { cause: { code: "ECONNREFUSED" } });
       }),
     ).rejects.toMatchObject({ retryable: true });
+    // Aucune réponse claire à l'envoi qui met en ligne (v0.866) : jamais relancé tout seul, la publication est peut-être parue.
+    await expect(send(reply(() => [503, {}]))).rejects.toMatchObject({ retryable: false });
+    await expect(
+      send(async () => {
+        throw new Error("réseau");
+      }),
+    ).rejects.toMatchObject({ retryable: false });
   });
 
   it("vérification de la page et statistiques", async () => {

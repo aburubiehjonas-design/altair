@@ -14,7 +14,7 @@ import { getDpaeLogin, getDpaeMandate } from "@/lib/services/team/dpae-login";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { establishmentIdentityMissing, idccLabel, isValidSiret } from "@/lib/structure/identifiers";
 import { isOutdatedApe } from "@/lib/structure/naf";
-import { Alert, Card, CardTitle, PageHeader } from "@/components/ui/primitives";
+import { Alert, Card, CardTitle, PageHeader, buttonClass } from "@/components/ui/primitives";
 import { EstablishmentEditForm } from "../../forms";
 import { canDeleteStructure } from "@/lib/services/account/structure-deletion-rights";
 import { logged } from "@/lib/fallback";
@@ -162,6 +162,19 @@ export default async function EstablishmentPage({
               ))}
           </Card>
         </div>
+      )}
+      {/* Au téléphone, l'onglet fait cinq écrans : accès direct aux deux dernières parties. */}
+      {tab === "employeur" && employer && canTeam && (
+        <nav aria-label="Dans cet onglet" className="mb-4 flex flex-wrap gap-2 sm:hidden">
+          {dpaeLogin && dpaeMandate && (
+            <a href="#dpae-urssaf" className={buttonClass("secondary", "sm")}>
+              Envoi des DPAE
+            </a>
+          )}
+          <a href="#trames-contrat" className={buttonClass("secondary", "sm")}>
+            Trames de contrat
+          </a>
+        </nav>
       )}
       {tab === "employeur" && employer && (
         <Card className="max-w-3xl" id="mentions-employeur">

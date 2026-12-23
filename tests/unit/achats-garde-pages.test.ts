@@ -50,7 +50,7 @@ describe("Brouillon préparé par ALTAIR sans prix connu (ACH100-03)", () => {
     expect(unpricedNote([])).toBe("");
     expect(unpricedNote(["Beurre"])).toBe(" Prix inconnu, à saisir avant l'envoi (0 € sur le bon sinon) : Beurre.");
     const long = unpricedNote(Array.from({ length: 9 }, () => "x".repeat(300)));
-    expect(long).toContain("et 4 autre(s)");
+    expect(long).toContain("et 4 autres");
     expect(long.length).toBeLessThan(500);
   });
 });

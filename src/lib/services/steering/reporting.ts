@@ -1,3 +1,4 @@
+import { pluriel } from "@/lib/format/pluriel";
 import { and, eq, gte, inArray, lte, max, sql } from "drizzle-orm";
 import {
   isCategoryTarget,
@@ -513,7 +514,7 @@ export function operatingResultFromInputs(
         .replace(
           ".",
           ",",
-        )} € HT d'achats de marchandises lus dans Pennylane (${new Set(pennyCogs.map((p) => p.invoiceId.split(":")[1])).size} facture(s) absente(s) des achats ALTAIR) inclus dans le coût des marchandises.`,
+        )} € HT d'achats de marchandises lus dans Pennylane (${pluriel(new Set(pennyCogs.map((p) => p.invoiceId.split(":")[1])).size, "facture absente")} des achats ALTAIR) inclus dans le coût des marchandises.`,
     );
   const cogs = costOfGoodsInputs({ period, establishmentIds, inventories, purchases: [...allPurchases, ...transfers] });
   // Les charges « salaires et cotisations » saisies passent par FIN-PAYROLL-003 (et non FIN-RESULT-002).
@@ -561,7 +562,7 @@ export function operatingResultFromInputs(
       dotations.map((d) => Money.of(d.amountHt).mul(prorataFactor({ from: d.periodStart, to: d.periodEnd }, period))),
     );
     extraWarnings.push(
-      `Dotations aux amortissements estimées : ${dotations.length} bien(s) du registre des immobilisations, ${total.round().toFixed().replace(".", ",")} € HT sur la période (coût d'achat réparti en ligne droite sur la durée d'usage, rangé dans « Autres charges »). Les pièces d'achat liées ne sont pas comptées le jour de l'achat. Le plan officiel reste celui de l'expert-comptable.`,
+      `Dotations aux amortissements estimées : ${pluriel(dotations.length, "bien")} du registre des immobilisations, ${total.round().toFixed().replace(".", ",")} € HT sur la période (coût d'achat réparti en ligne droite sur la durée d'usage, rangé dans « Autres charges »). Les pièces d'achat liées ne sont pas comptées le jour de l'achat. Le plan officiel reste celui de l'expert-comptable.`,
     );
   }
   // Bien sans pièce liée : amorti (le registre fait foi) ; si sa facture est aussi en charge, elle est comptée deux fois.
@@ -571,12 +572,12 @@ export function operatingResultFromInputs(
   );
   if (unlinked.length)
     extraWarnings.push(
-      `${unlinked.length} bien(s) du registre des immobilisations sans pièce d'achat liée (${unlinked
+      `${pluriel(unlinked.length, "bien")} du registre des immobilisations sans pièce d'achat liée (${unlinked
         .slice(0, 5)
         .map((a) => a.label)
         .join(
           ", ",
-        )}${unlinked.length > 5 ? "…" : ""}) : amorti(s). Si sa facture est aussi saisie en charge (achats, Pennylane ou charge saisie), elle est comptée deux fois : liez-la dans Conformité › Registres › Immobilisations.`,
+        )}${unlinked.length > 5 ? "…" : ""}), mais amorti. Si la facture est aussi saisie en charge (achats, Pennylane ou charge saisie), elle est comptée deux fois : liez-la dans Conformité › Registres › Immobilisations.`,
     );
   for (const m of mixedStatements.filter((x) => x.dates.some((d) => d >= period.from && d <= period.to)))
     extraWarnings.push(
@@ -602,7 +603,7 @@ export function operatingResultFromInputs(
   const feeReplaced = fees.detail.filter((d) => d.replacedDays > 0).length;
   if (feeReplaced)
     extraWarnings.push(
-      `${feeReplaced} commission(s) ou redevance(s) estimée(s) remplacée(s) par les charges réelles du même poste sur les jours qu'elles couvrent.`,
+      `${pluriel(feeReplaced, "commission ou redevance estimée remplacée", "commissions ou redevances estimées remplacées")} par les charges réelles du même poste sur les jours qu'elles couvrent.`,
     );
   // Par établissement (audit Finance 18/12) : celui qui n'a aucune vente de caisse sur la période prend le CA du comptable,
   // même si un autre établissement de la vue en a.
@@ -661,10 +662,10 @@ function pennylaneWarnings(skipped: readonly PennylaneSkipped[], period: Period,
   const unsorted = sum(["uncategorized", "unmapped", "no_category"]);
   if (unsorted.n)
     out.push(
-      `${unsorted.n} facture(s) Pennylane non catégorisée(s) ou à ranger (${fmt(unsorted.total)} € HT) : non comptées, le résultat est surestimé. Catégorisez-les dans Pennylane ou rangez la catégorie dans Finance › Catégories Pennylane.`,
+      `${pluriel(unsorted.n, "facture Pennylane non catégorisée", "factures Pennylane non catégorisées")} ou à ranger (${fmt(unsorted.total)} € HT) : non comptées, le résultat est surestimé. Catégorisez-les dans Pennylane ou rangez la catégorie dans Finance › Catégories Pennylane.`,
     );
   const noHt = sum(["no_ht"]);
-  if (noHt.n) out.push(`${noHt.n} facture(s) Pennylane sans montant HT lisible : non comptées.`);
+  if (noHt.n) out.push(`${pluriel(noHt.n, "facture")} Pennylane sans montant HT lisible : non comptées.`);
   const pay = sum(["payroll"]);
   if (pay.n)
     out.push(
@@ -673,7 +674,7 @@ function pennylaneWarnings(skipped: readonly PennylaneSkipped[], period: Period,
   const twins = sum(["altair_purchases"]);
   if (twins.n)
     out.push(
-      `${twins.n} facture(s) Pennylane déjà présente(s) dans les achats ALTAIR (${fmt(twins.total)} € HT) : chaque pièce n'est comptée qu'une fois.`,
+      `${pluriel(twins.n, "facture Pennylane déjà présente", "factures Pennylane déjà présentes")} dans les achats ALTAIR (${fmt(twins.total)} € HT) : chaque pièce n'est comptée qu'une fois.`,
     );
   const near = sum(["to_confirm"]);
   if (near.n) {
@@ -688,12 +689,12 @@ function pennylaneWarnings(skipped: readonly PennylaneSkipped[], period: Period,
       )
       .join(" ; ");
     out.push(
-      `${near.n} facture(s) Pennylane à confirmer (${fmt(near.total)} € HT) : ${list}${docs.length > 5 ? ` ; et ${docs.length - 5} autre(s)` : ""}. Elles ressemblent à une facture d'achat ALTAIR sans correspondre exactement (numéro, fournisseur ou montant). Non comptées pour ne pas doubler la consommation : tranchez-les dans Finance › Catégories Pennylane (« Même pièce » ou « Pièce distincte, à compter »).`,
+      `${pluriel(near.n, "facture")} Pennylane à confirmer (${fmt(near.total)} € HT) : ${list}${docs.length > 5 ? ` ; et ${pluriel(docs.length - 5, "autre")}` : ""}. Elles ressemblent à une facture d'achat ALTAIR sans correspondre exactement (numéro, fournisseur ou montant). Non comptées pour ne pas doubler la consommation : tranchez-les dans Finance › Catégories Pennylane (« Même pièce » ou « Pièce distincte, à compter »).`,
     );
   }
   if (replacedCount)
     out.push(
-      `${replacedCount} charge(s) saisie(s) remplacée(s) par les factures Pennylane du même poste (conservées, non comptées).`,
+      `${pluriel(replacedCount, "charge saisie remplacée")} par les factures Pennylane du même poste (conservées, non comptées).`,
     );
   return out;
 }

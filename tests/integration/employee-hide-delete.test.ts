@@ -80,7 +80,7 @@ describe("masquer du planning", () => {
 
 describe("supprimer une fiche", () => {
   it("refuse une fiche avec contrat, supprime une fiche créée par erreur", async () => {
-    expect(await employeeDeletionBlockers(A.ctx, cook)).toEqual(["1 contrat(s) (registre du personnel)"]);
+    expect(await employeeDeletionBlockers(A.ctx, cook)).toEqual(["1 contrat (registre du personnel)"]);
     await expect(deleteEmployee(A.ctx, cook)).rejects.toThrow(/Suppression impossible/);
     const typo = (
       await createEmployee(A.ctx, { establishmentId: est, team: "Cuisine", firstName: "Lnia", birthName: "Erreur" })

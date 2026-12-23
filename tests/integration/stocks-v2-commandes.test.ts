@@ -282,7 +282,7 @@ describe("Import d'inventaire", () => {
     await expect(
       applyInventoryImport(A.ctx, {
         establishmentId: est,
-        countDate: "2999-01-01",
+        countDate: "2199-01-01",
         lines: [{ itemId: lait, quantity: "1" }],
       }),
     ).rejects.toThrow(/futur/);

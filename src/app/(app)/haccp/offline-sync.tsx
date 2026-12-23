@@ -1,7 +1,9 @@
 "use client";
 import { useActionState, useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { CloudOff } from "lucide-react";
-import { recordCleaningAction, syncOfflineHaccpAction } from "./actions";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { recordCleaningAction, syncOfflineHaccpAction, syncOfflineReadingsAction } from "./actions";
 import {
   OFFLINE_CHANGED_EVENT,
   cleaningFromForm,
@@ -11,6 +13,8 @@ import {
   writeActions,
   type OfflineAction,
 } from "@/lib/haccp/offline-actions";
+import { pendingCount, readQueue, writeQueue, type OfflineBatch } from "@/lib/haccp/offline-queue";
+import { notifyStored } from "@/lib/react/use-stored";
 import type { FormState } from "@/components/ui/action-form";
 import { pluriel } from "@/lib/format/pluriel";
 
@@ -75,17 +79,62 @@ export function cleaningWithFallback(
   };
 }
 
+let readingsBusy = false;
+/**
+ * Envoie les tournées de température gardées sur l'appareil, depuis n'importe quelle page HACCP (avant, seulement depuis la
+ * page Relevés : une tournée faite en chambre froide restait sur la tablette tant qu'on n'y revenait pas).
+ */
+export async function flushReadings(): Promise<{ sent: number; refused: string | null; others: string[] }> {
+  const out = { sent: 0, refused: null as string | null, others: [] as string[] };
+  if (readingsBusy || isOffline()) return out;
+  readingsBusy = true;
+  try {
+    for (const b of readQueue(store())) {
+      if (b.error) continue;
+      let r: Awaited<ReturnType<typeof syncOfflineReadingsAction>>;
+      try {
+        r = await syncOfflineReadingsAction({
+          establishmentId: b.establishmentId,
+          readAt: b.readAt,
+          entries: b.entries,
+        });
+      } catch {
+        break;
+      }
+      if (r.other) out.others.push(b.id);
+      if (r.other || r.retry) continue;
+      writeQueue(
+        store(),
+        readQueue(store()).flatMap((x) => (x.id !== b.id ? [x] : r.ok ? [] : [{ ...x, error: r.message }])),
+      );
+      if (r.ok) out.sent += b.entries.length;
+      else out.refused = r.message;
+    }
+  } finally {
+    readingsBusy = false;
+    notifyStored();
+  }
+  return out;
+}
+
 /** Bandeau des saisies gardées sur l'appareil + envoi automatique (retour du réseau, toutes les minutes). */
 export function HaccpOfflineSync() {
   const [queue, setQueue] = useState<OfflineAction[]>([]);
   const [note, setNote] = useState<string | null>(null);
+  const [readings, setReadings] = useState<OfflineBatch[]>([]);
+  /** Saisies d'un autre compte de cet appareil : gardées, jamais envoyées ni retirées par ce compte-ci. */
+  const [others, setOthers] = useState<string[]>([]);
+  // La page Relevés envoie et affiche elle-même ses tournées gardées.
+  const onReadings = usePathname() === "/haccp/releves";
   const busy = useRef(false);
   const flush = useCallback(async () => {
     setQueue(readActions(store()));
+    setReadings(readQueue(store()));
     if (busy.current || isOffline()) return;
     busy.current = true;
     try {
       let sent = 0;
+      const notMine: string[] = [];
       for (const a of readActions(store())) {
         if (a.error) continue;
         let r: Awaited<ReturnType<typeof syncOfflineHaccpAction>>;
@@ -94,13 +143,20 @@ export function HaccpOfflineSync() {
         } catch {
           break;
         }
-        if (r.retry) break;
+        if (r.other) notMine.push(a.id);
+        if (r.other || r.retry) continue;
         writeActions(
           store(),
           readActions(store()).flatMap((x) => (x.id !== a.id ? [x] : r.ok ? [] : [{ ...x, error: r.message }])),
         );
         if (r.ok) sent++;
       }
+      if (!onReadings) {
+        const t = await flushReadings();
+        sent += t.sent;
+        notMine.push(...t.others);
+      }
+      setOthers(notMine);
       if (sent) {
         setNote(`${pluriel(sent, "saisie faite sans réseau envoyée", "saisies faites sans réseau envoyées")}.`);
         window.dispatchEvent(new Event(OFFLINE_SENT_EVENT));
@@ -108,8 +164,9 @@ export function HaccpOfflineSync() {
     } finally {
       busy.current = false;
       setQueue(readActions(store()));
+      setReadings(readQueue(store()));
     }
-  }, []);
+  }, [onReadings]);
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- envoi des saisies gardées hors ligne dès l'ouverture (système externe : réseau)
     void flush();
@@ -123,9 +180,13 @@ export function HaccpOfflineSync() {
       window.clearInterval(timer);
     };
   }, [flush]);
-  const pending = pendingActions(queue),
-    failed = failedActions(queue);
-  if (!pending && !failed.length && !note) return null;
+  const mine = <T extends { id: string }>(l: T[]) => l.filter((x) => !others.includes(x.id));
+  const temps = onReadings ? [] : mine(readings);
+  const pending = pendingActions(mine(queue)) + pendingCount(temps.filter((b) => !b.error)),
+    failed = failedActions(queue),
+    badTemps = pendingCount(temps.filter((b) => b.error));
+  const foreign = others.length;
+  if (!pending && !failed.length && !badTemps && !foreign && !note) return null;
   const drop = () => {
     writeActions(
       store(),
@@ -138,15 +199,20 @@ export function HaccpOfflineSync() {
     <div
       data-haccp-offline
       aria-live="polite"
-      className={`mb-4 flex flex-wrap items-center justify-between gap-2 rounded-2xl border px-4 py-3 text-sm ${pending || failed.length ? "border-warning/30 bg-warning/8" : "border-success/30 bg-success/8"}`}
+      className={`mb-4 flex flex-wrap items-center justify-between gap-2 rounded-2xl border px-4 py-3 text-sm ${pending || failed.length || badTemps || foreign ? "border-warning/30 bg-warning/8" : "border-success/30 bg-success/8"}`}
     >
       <span className="inline-flex items-center gap-2 font-medium">
-        {(pending > 0 || failed.length > 0) && <CloudOff className="h-4 w-4 shrink-0" aria-hidden />}
+        {(pending > 0 || failed.length > 0 || badTemps > 0 || foreign > 0) && (
+          <CloudOff className="h-4 w-4 shrink-0" aria-hidden />
+        )}
         {failed.length
           ? `Refusé : ${failed[0]!.label} (${failed[0]!.error})${failed.length > 1 ? `, et ${pluriel(failed.length - 1, "autre refus", "autres refus")}` : ""}`
           : pending > 0
             ? `${pluriel(pending, "saisie gardée")} sur l'appareil : envoi dès le retour du réseau.`
-            : note}
+            : badTemps > 0
+              ? `${pluriel(badTemps, "relevé refusé", "relevés refusés")} au retour du réseau.`
+              : (note ??
+                `${pluriel(foreign, "saisie gardée")} par un autre compte de cet appareil : envoi à sa prochaine connexion.`)}
       </span>
       <span className="flex gap-2">
         {pending > 0 && (
@@ -158,6 +224,14 @@ export function HaccpOfflineSync() {
             Envoyer
           </button>
         )}
+        {badTemps > 0 && (
+          <Link
+            href="/haccp/releves"
+            className="inline-flex min-h-11 items-center rounded-xl border border-border bg-surface px-3 font-semibold shadow-xs"
+          >
+            Voir les relevés
+          </Link>
+        )}
         {failed.length > 0 && (
           <button
             type="button"
@@ -167,7 +241,7 @@ export function HaccpOfflineSync() {
             Retirer
           </button>
         )}
-        {!pending && !failed.length && (
+        {!pending && !failed.length && !badTemps && note && (
           <button type="button" onClick={() => setNote(null)} className="min-h-11 rounded-xl px-3 text-muted">
             OK
           </button>

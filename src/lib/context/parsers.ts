@@ -120,10 +120,16 @@ export function contextSummary(
   const rain = days.map((d) => d.rainMm).filter((v): v is string => v !== null);
   const avg = tmax.length ? (tmax.reduce((a, v) => a + Number(v) * 10, 0) / tmax.length / 10).toFixed(1) : null;
   const months: { month: string; occupancyPct: string | null }[] = [];
-  for (let m = period.from.slice(0, 7); m <= period.to.slice(0, 7);) {
+  // Mois comptés en nombres (an × 12 + mois) : une année à 5 chiffres (adresse « 9999-12 ») ne fait plus tourner la boucle
+  // sans fin, et une période de plus de 10 ans est coupée.
+  const idx = (d: string) => {
+    const [y, mm] = d.slice(0, 7).split("-").map(Number) as [number, number];
+    return y * 12 + mm - 1;
+  };
+  const last = idx(period.to);
+  for (let i = idx(period.from); Number.isFinite(i) && i <= last && months.length < 120; i++) {
+    const m = `${Math.floor(i / 12)}-${String((i % 12) + 1).padStart(2, "0")}`;
     months.push({ month: m, occupancyPct: hotels.get(m) ?? null });
-    const [y, mm] = m.split("-").map(Number) as [number, number];
-    m = mm === 12 ? `${y + 1}-01` : `${y}-${String(mm + 1).padStart(2, "0")}`;
   }
   return {
     knownDays: days.length,

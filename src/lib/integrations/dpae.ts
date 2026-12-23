@@ -119,6 +119,21 @@ export class DpaeApiError extends Error {
 }
 
 type Fetch = (url: string, init?: RequestInit) => Promise<Response>;
+/**
+ * Délai maximal par appel (v0.866). L'envoi se fait dans une transaction que PostgreSQL coupe après 60 s d'attente :
+ * connexion et dépôt ensemble doivent finir avant, sinon une DPAE partie ne serait pas notée comme envoyée.
+ */
+const URSSAF_TIMEOUT_MS = 25_000;
+const urssafFetch: Fetch = (url, init) => fetch(url, { ...init, signal: AbortSignal.timeout(URSSAF_TIMEOUT_MS) });
+/** Coupure ou délai dépassé : message clair au lieu d'une erreur technique. */
+async function reach<T>(message: string, run: () => Promise<T>): Promise<T> {
+  try {
+    return await run();
+  } catch {
+    throw new DpaeApiError(message);
+  }
+}
+const UNREACHABLE = "L'URSSAF ne répond pas pour le moment : réessayez dans quelques minutes.";
 const UA = "Client-DPAE (ALTAIR/1.0; ALTAIR)";
 
 const xmlEsc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
@@ -131,12 +146,14 @@ export function authBody(c: DpaeCredentials): string {
 const noAccents = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "");
 
 /** Ouvre une session : le jeton est le corps de la réponse, en base 64. Ne déclare rien. */
-export async function authenticate(c: DpaeCredentials, fetchFn: Fetch = fetch): Promise<DpaeSession> {
-  const r = await fetchFn(DPAE_API.authUrl, {
-    method: "POST",
-    headers: { "Content-Type": "application/xml", "User-Agent": UA },
-    body: authBody(c),
-  });
+export async function authenticate(c: DpaeCredentials, fetchFn: Fetch = urssafFetch): Promise<DpaeSession> {
+  const r = await reach(UNREACHABLE, () =>
+    fetchFn(DPAE_API.authUrl, {
+      method: "POST",
+      headers: { "Content-Type": "application/xml", "User-Agent": UA },
+      body: authBody(c),
+    }),
+  );
   if (r.status === 401 || r.status === 403)
     throw new DpaeApiError(
       "Identifiants URSSAF refusés (SIRET, nom, prénom ou mot de passe de l'abonné urssaf.fr), ou compte bloqué.",
@@ -182,19 +199,24 @@ export interface DpaeDepositResult {
 export async function deposit(
   session: DpaeSession,
   file: Uint8Array,
-  fetchFn: Fetch = fetch,
+  fetchFn: Fetch = urssafFetch,
 ): Promise<DpaeDepositResult> {
-  const r = await fetchFn(dpaeUrl(DPAE_API.depositUrl, session), {
-    method: "POST",
-    headers: {
-      Authorization: session.depositAuthorization,
-      "Content-Type": "text/plain",
-      "Content-Encoding": "gzip",
-      "User-Agent": UA,
+  const { r, body } = await reach(
+    "L'URSSAF n'a pas répondu à temps : la DPAE est peut-être déjà partie. Vérifiez sur net-entreprises.fr avant de la renvoyer.",
+    async () => {
+      const r = await fetchFn(dpaeUrl(DPAE_API.depositUrl, session), {
+        method: "POST",
+        headers: {
+          Authorization: session.depositAuthorization,
+          "Content-Type": "text/plain",
+          "Content-Encoding": "gzip",
+          "User-Agent": UA,
+        },
+        body: new Uint8Array(gzipSync(file)) as unknown as BodyInit,
+      });
+      return { r, body: await r.text() };
     },
-    body: new Uint8Array(gzipSync(file)) as unknown as BodyInit,
-  });
-  const body = await r.text();
+  );
   if (r.status === 401) throw new DpaeApiError("Session URSSAF expirée.", 401);
   if (r.status !== 200 && r.status !== 422)
     throw new DpaeApiError(`Dépôt refusé par l'URSSAF (code ${r.status}).`, r.status);
@@ -224,7 +246,11 @@ export function parseReturns(xml: string): DpaeReturn[] {
     }));
 }
 
-export async function listReturns(session: DpaeSession, fluxId: string, fetchFn: Fetch = fetch): Promise<DpaeReturn[]> {
+export async function listReturns(
+  session: DpaeSession,
+  fluxId: string,
+  fetchFn: Fetch = urssafFetch,
+): Promise<DpaeReturn[]> {
   if (!/^[0-9A-Za-z._-]{1,50}$/.test(fluxId)) throw new DpaeApiError("Identifiant de flux invalide.");
   const r = await fetchFn(dpaeUrl(`${DPAE_API.consultationUrl}/lister-retours-flux/1.0/${fluxId}`, session), {
     headers: { Authorization: session.authorization, "User-Agent": UA },
@@ -235,7 +261,11 @@ export async function listReturns(session: DpaeSession, fluxId: string, fetchFn:
 }
 
 /** Téléchargement d'un retour : seulement sur le domaine de téléchargement de l'URSSAF. */
-export async function downloadReturn(session: DpaeSession, url: string, fetchFn: Fetch = fetch): Promise<Uint8Array> {
+export async function downloadReturn(
+  session: DpaeSession,
+  url: string,
+  fetchFn: Fetch = urssafFetch,
+): Promise<Uint8Array> {
   if (
     !url.startsWith(`${DPAE_API.downloadUrl}/`) &&
     !url.startsWith(`${DPAE_API.downloadUrl}:${DPAE_API.concentrateurPort}/`)

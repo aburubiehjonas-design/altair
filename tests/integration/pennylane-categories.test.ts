@@ -71,7 +71,7 @@ describe("Catégories Pennylane (FIN-PENNY-001 à 003)", () => {
     expect(r.chargesByCategory.find((c) => c.category === "food")?.amountHt).toBe("1110.05"); // 410,05 + 70 % de 1 000
     expect(r.chargesByCategory.find((c) => c.category === "beverage")?.amountHt).toBe("265.33");
     expect(r.chargesHt.sources.join(" ")).toMatch(/Pennylane/);
-    expect(r.operatingResult.warnings.join(" ")).toMatch(/1 facture\(s\) Pennylane non catégorisée\(s\).*300,00/);
+    expect(r.operatingResult.warnings.join(" ")).toMatch(/1 facture Pennylane non catégorisée.*300,00/);
   });
 
   it("choix manuel en secours, audité ; « Non catégorisé » ne se range pas ; droits", async () => {
@@ -105,7 +105,7 @@ describe("Catégories Pennylane (FIN-PENNY-001 à 003)", () => {
     });
     const r = await getOperatingResult(A.ctx, [est], window);
     expect(r.chargesByCategory.find((c) => c.category === "beverage")?.amountHt).toBe("265.33");
-    expect(r.operatingResult.warnings.join(" ")).toMatch(/1 charge\(s\) saisie\(s\) remplacée\(s\)/);
+    expect(r.operatingResult.warnings.join(" ")).toMatch(/1 charge saisie remplacée/);
   });
 
   it("étalement d'une catégorie : valeurs permises, droits, audit avec ancienne et nouvelle valeur", async () => {

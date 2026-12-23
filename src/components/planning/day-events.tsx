@@ -3,6 +3,7 @@
  * événement. Le détail s'ouvre au toucher dans une fenêtre au premier plan (popover : jamais coupée par le défilement
  * de la grille), avec le lien vers la fiche de la Ville de Paris.
  */
+import { pluriel } from "@/lib/format/pluriel";
 import { Ticket } from "lucide-react";
 import { cn } from "@/components/ui/cn";
 import type { DayEvents } from "@/lib/services/steering/public-data";
@@ -60,7 +61,9 @@ export function DayEventsBadge({
             </li>
           ))}
         </ul>
-        {ev.count > ev.items.length && <p className="mt-1 text-muted">et {ev.count - ev.items.length} autre(s)</p>}
+        {ev.count > ev.items.length && (
+          <p className="mt-1 text-muted">et {pluriel(ev.count - ev.items.length, "autre")}</p>
+        )}
         <p className="mt-1.5 border-t border-border/60 pt-1 text-meta text-muted">Source : {PARIS_EVENTS_CREDIT}</p>
         <button
           type="button"

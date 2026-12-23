@@ -341,7 +341,9 @@ function Preview({
         )}
         <Badge tone="warning">{pluriel(counts.up, "hausse")}</Badge>
         <Badge tone="success">{pluriel(counts.down, "baisse")}</Badge>
-        {counts.unknown > 0 && <Badge>{pluriel(counts.unknown, "ligne")} non applicable(s)</Badge>}
+        {counts.unknown > 0 && (
+          <Badge>{pluriel(counts.unknown, "ligne non applicable", "lignes non applicables")}</Badge>
+        )}
       </div>
       {/* Tout cocher / Tout décocher (Jonas, 13/12/2026) : prix et nouveaux produits ensemble. */}
       <div className="flex gap-2" data-price-check-all>

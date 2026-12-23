@@ -1,7 +1,10 @@
+import { readFileSync, readdirSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
   GESTE_COUPURE,
   MESSAGE_COUPURE,
+  avecDelai,
   envoiSansCoupure,
   estCoupureReseau,
   gesteSansCoupure,
@@ -55,5 +58,24 @@ describe("Coupure de réseau pendant un envoi", () => {
     await expect(envoiSansCoupure<R>(Promise.reject(e), siCoupure)).rejects.toBe(e);
     const ok: R = { ok: true, count: 3 };
     expect(await envoiSansCoupure<R>(Promise.resolve(ok), siCoupure)).toBe(ok);
+  });
+  it("requête en suspens : traitée comme une coupure passé le délai, sinon rendue telle quelle", async () => {
+    const e = await avecDelai(new Promise(() => {}), 5).catch((x: unknown) => x);
+    expect(estCoupureReseau(e)).toBe(true);
+    expect(await avecDelai(Promise.resolve(3), 50)).toBe(3);
+    const panne = new Error("panne");
+    await expect(avecDelai(Promise.reject(panne), 50)).rejects.toBe(panne);
+  });
+  it("RH, Planning, pointeuse et Mon espace : chaque formulaire garde la saisie si le réseau coupe", () => {
+    const dirs = ["(app)/equipe", "(app)/planning", "(app)/pointeuse", "(app)/moi", "mon-planning", "signer"];
+    const nus: string[] = [];
+    for (const d of dirs)
+      for (const f of readdirSync(join("src/app", d), { recursive: true, encoding: "utf8" })) {
+        if (!f.endsWith(".tsx")) continue;
+        const code = readFileSync(join("src/app", d, f), "utf8");
+        for (const m of code.matchAll(/useActionState(?:<[^>]*>)?\(\s*(\w+)/g))
+          if (m[1] !== "sansCoupure") nus.push(`${d}/${f} : ${m[1]}`);
+      }
+    expect(nus).toEqual([]);
   });
 });

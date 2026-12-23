@@ -43,7 +43,7 @@ export function FicheNotices({ v }: { v: EmployeeView }) {
             <div className="mb-4" data-retro-impact>
               <Alert
                 tone="warning"
-                title={`Avenant rétroactif enregistré : il recalcule ${pluriel(n, "semaine")} déjà écoulée(s).`}
+                title={`Avenant rétroactif enregistré : il recalcule ${pluriel(n, "semaine déjà écoulée", "semaines déjà écoulées")}.`}
               >
                 {delta && /^-?\d+(\.\d+)?$/.test(delta) ? (
                   <>

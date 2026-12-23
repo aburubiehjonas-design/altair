@@ -87,7 +87,12 @@ export async function PunchScreen({
               {p.since ? ` depuis ${p.since.replace(":", " h ")}` : ""}
             </p>
             {p.phoneEnabled ? (
-              <PhonePunch establishmentId={p.establishmentId} next={p.next} zoneRadius={p.zone?.radiusM ?? null} />
+              <PhonePunch
+                userId={s.user.id}
+                establishmentId={p.establishmentId}
+                next={p.next}
+                zoneRadius={p.zone?.radiusM ?? null}
+              />
             ) : (
               <p className="mt-3 text-sm text-muted">
                 Le pointage depuis le téléphone n&apos;est pas activé ici : pointez sur la borne de l&apos;établissement
