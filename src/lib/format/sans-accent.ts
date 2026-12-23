@@ -33,3 +33,6 @@ export const nomFichier = (v: string, repli = "salarie"): string =>
   sansAccent(v)
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-|-$/g, "") || repli;
+
+/** Lettres d'un autre alphabet (chinois, arabe, cyrillique…) : la police des PDF les écrit « ? ». */
+export const horsAlphabetLatin = (v: string): boolean => /(?!\p{Script=Latin})\p{L}/u.test(v);

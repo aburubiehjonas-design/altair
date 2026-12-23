@@ -49,8 +49,9 @@ import {
 } from "@/lib/team/access-parts";
 import { DomainError } from "@/lib/errors";
 import { isCalendarDay } from "@/lib/format/date-heure";
-import { departmentOf, publicHolidayOn } from "@/lib/forecast/calendar";
-import { cpDayValue, type LeaveUnit } from "@/lib/team/leave";
+import { departmentOf } from "@/lib/forecast/calendar";
+import { holidaysInLeave } from "@/lib/team/leave-holidays";
+import { type LeaveUnit } from "@/lib/team/leave";
 
 const frDay = (d: string) => d.split("-").reverse().join("/");
 /** « Congé payé du 02/12 au 05/12 », « Repos hebdomadaire le 03/12 (matin) ». */
@@ -1053,14 +1054,7 @@ export function holidaysInRequest(
   unit: LeaveUnit,
   postalCode: string | null,
 ): { date: string; label: string }[] {
-  if (r.kind !== "conge_paye" || r.part !== "journee") return [];
-  const department = departmentOf(postalCode);
-  const out: { date: string; label: string }[] = [];
-  for (let d = r.startDate; d <= r.endDate; d = addDays(d, 1)) {
-    const label = publicHolidayOn(d, department);
-    if (label && !cpDayValue({ date: d, kind: r.kind, part: r.part }, unit).isZero()) out.push({ date: d, label });
-  }
-  return out;
+  return holidaysInLeave(r, unit, departmentOf(postalCode));
 }
 
 /** Demandes des établissements accessibles : en attente d'abord, puis les 20 dernières décisions. */

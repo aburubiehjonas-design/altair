@@ -838,3 +838,6 @@ main:has([data-subnav-here]) [data-breadcrumbs] { display: none; }
     color: var(--text-muted);
   }
 }
+
+/* Planning (audit 360°, C02-004) : la grille prend toute la largeur des grands écrans. */
+main:has([data-planning-toolbar]) { max-width: none; }
