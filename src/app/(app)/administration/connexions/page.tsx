@@ -77,11 +77,18 @@ function Row({
         >
           <Icon className="h-5 w-5" />
         </span>
-        <span className="min-w-0 flex-1">
-          <span className="block text-sm font-semibold text-fg">{title}</span>
-          <span className="line-clamp-3 text-xs text-muted sm:line-clamp-1">{hint}</span>
+        {/* Au téléphone, l'état passe sous l'explication : le nom garde toute la largeur. */}
+        <span className="flex min-w-0 flex-1 flex-col gap-1.5 sm:flex-row sm:items-center sm:gap-3">
+          <span className="min-w-0 flex-1">
+            <span className="block text-sm font-semibold text-fg">{title}</span>
+            <span className="line-clamp-3 text-xs text-muted sm:line-clamp-1">{hint}</span>
+          </span>
+          {state && (
+            <Badge tone={state.tone} className="self-start sm:self-center">
+              {state.label}
+            </Badge>
+          )}
         </span>
-        {state && <Badge tone={state.tone}>{state.label}</Badge>}
         <ChevronDown aria-hidden className="h-4 w-4 shrink-0 text-muted transition-transform group-open:rotate-180" />
       </summary>
       <div className="border-t border-border bg-surface-2/40 px-4 py-5">{children}</div>
@@ -115,11 +122,18 @@ function LinkRow({
       <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-surface-2" aria-hidden>
         <Icon className="h-5 w-5" />
       </span>
-      <span className="min-w-0 flex-1">
-        <span className="block text-sm font-semibold">{title}</span>
-        <span className="line-clamp-3 text-xs text-muted sm:line-clamp-1">{hint}</span>
+      {/* Au téléphone, l'état passe sous l'explication : le nom garde toute la largeur. */}
+      <span className="flex min-w-0 flex-1 flex-col gap-1.5 sm:flex-row sm:items-center sm:gap-3">
+        <span className="min-w-0 flex-1">
+          <span className="block text-sm font-semibold">{title}</span>
+          <span className="line-clamp-3 text-xs text-muted sm:line-clamp-1">{hint}</span>
+        </span>
+        {state && (
+          <Badge tone={state.tone} className="self-start sm:self-center">
+            {state.label}
+          </Badge>
+        )}
       </span>
-      {state && <Badge tone={state.tone}>{state.label}</Badge>}
       <ChevronRight aria-hidden className="h-4 w-4 shrink-0 text-muted" />
     </Link>
   );

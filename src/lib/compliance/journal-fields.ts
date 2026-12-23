@@ -167,6 +167,9 @@ export const FIELD: Record<string, string> = {
   // Accès
   role: "rôle",
   roles: "rôles",
+  accessesRemoved: "accès retirés",
+  counts: "éléments effacés",
+  haccpArchives: "archives HACCP",
   moduleRoles: "accès par module",
   permissions: "accès",
   permissionsAdded: "accès ajoutés",
