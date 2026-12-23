@@ -1,4 +1,5 @@
 "use server";
+import { uneSeuleFois } from "@/lib/web/une-seule-fois";
 import { changedByOther } from "@/lib/services/core/edit-conflict";
 import { quietAction } from "@/lib/actions/quiet";
 import { revalidatePath } from "next/cache";
@@ -57,24 +58,26 @@ const productInput = (f: FormData): ProductInput => ({
 export async function saveProductAction(_p: ProductState, f: FormData): Promise<ProductState> {
   f = asForm(f);
   const s = await requirePage("stock.manage");
-  const id = str(f, "id");
-  let saved: string;
-  try {
-    const other = await changedByOther(
-      s.ctx,
-      { entityType: "purchase_item", entityId: id, action: "product.update" },
-      f,
-    );
-    if (other) return { status: "error", message: other };
-    saved = id
-      ? (await updateProduct(s.ctx, id, productInput(f))).id
-      : (await createProduct(s.ctx, productInput(f))).id;
-  } catch (e) {
-    return toError(e, "produits");
-  }
-  revalidatePath("/stocks", "layout");
-  if (!id) redirect(`/stocks/produits/${saved}?cree=1`);
-  return { status: "success", message: "Produit enregistré." };
+  return uneSeuleFois(f, s.ctx.userId, async () => {
+    const id = str(f, "id");
+    let saved: string;
+    try {
+      const other = await changedByOther(
+        s.ctx,
+        { entityType: "purchase_item", entityId: id, action: "product.update" },
+        f,
+      );
+      if (other) return { status: "error", message: other };
+      saved = id
+        ? (await updateProduct(s.ctx, id, productInput(f))).id
+        : (await createProduct(s.ctx, productInput(f))).id;
+    } catch (e) {
+      return toError(e, "produits");
+    }
+    revalidatePath("/stocks", "layout");
+    if (!id) redirect(`/stocks/produits/${saved}?cree=1`);
+    return { status: "success", message: "Produit enregistré." };
+  });
 }
 
 export async function setProductFamilyAction(_p: ProductState, f: FormData): Promise<ProductState> {
@@ -134,31 +137,33 @@ export async function saveSettingsAction(_p: ProductState, f: FormData): Promise
 export async function recordLossAction(_p: ProductState, f: FormData): Promise<ProductState> {
   f = asForm(f);
   const s = await requirePage("stock.manage");
-  try {
-    const l = await recordLoss(s.ctx, {
-      establishmentId: str(f, "establishmentId"),
-      itemId: str(f, "itemId"),
-      lossDate: str(f, "lossDate"),
-      quantity: str(f, "quantity"),
-      unit: str(f, "unit"),
-      reason: str(f, "reason"),
-      comment: str(f, "comment"),
-    });
-    revalidatePath("/stocks", "layout");
-    const n = l.closedLots.length;
-    const lots = n
-      ? ` ${n} lot${n > 1 ? "s" : ""} périmé${n > 1 ? "s" : ""} clos automatiquement (Dates limites).`
-      : "";
-    return {
-      status: "success",
-      message:
-        (l.value
-          ? `Perte enregistrée : ${l.value.replace(/(\.\d{2})\d*$/, "$1").replace(".", ",")} € HT.`
-          : "Perte enregistrée (sans prix connu : non valorisée).") + lots,
-    };
-  } catch (e) {
-    return toError(e, "pertes");
-  }
+  return uneSeuleFois(f, s.ctx.userId, async () => {
+    try {
+      const l = await recordLoss(s.ctx, {
+        establishmentId: str(f, "establishmentId"),
+        itemId: str(f, "itemId"),
+        lossDate: str(f, "lossDate"),
+        quantity: str(f, "quantity"),
+        unit: str(f, "unit"),
+        reason: str(f, "reason"),
+        comment: str(f, "comment"),
+      });
+      revalidatePath("/stocks", "layout");
+      const n = l.closedLots.length;
+      const lots = n
+        ? ` ${n} lot${n > 1 ? "s" : ""} périmé${n > 1 ? "s" : ""} clos automatiquement (Dates limites).`
+        : "";
+      return {
+        status: "success",
+        message:
+          (l.value
+            ? `Perte enregistrée : ${l.value.replace(/(\.\d{2})\d*$/, "$1").replace(".", ",")} € HT.`
+            : "Perte enregistrée (sans prix connu : non valorisée).") + lots,
+      };
+    } catch (e) {
+      return toError(e, "pertes");
+    }
+  });
 }
 
 export async function cancelLossAction(_p: ProductState, f: FormData): Promise<ProductState> {

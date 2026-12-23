@@ -68,6 +68,7 @@ export default async function OrderTemplatesPage({
                 {canManage && (
                   <ActionForm
                     action={prepareTemplateAction}
+                    uneFois
                     hidden={{ id: t.id }}
                     submit="Préparer maintenant"
                     pending="Préparation…"

@@ -105,7 +105,7 @@ export function CreditRequestForm({
   /** Prix mercuriale du fournisseur par produit (prix par unité de stock), pour préremplir une erreur de prix. */
   mercuriale?: Record<string, string>;
 }) {
-  const [s, a, p] = useActionState(sansCoupure(createCreditRequestAction), idle);
+  const [s, a, p] = useActionState(sansCoupure(createCreditRequestAction, { uneFois: true }), idle);
   const aSubmit = useKeptSubmit(s, a);
   const locked = !!(defaults.purchaseOrderId || defaults.invoiceId);
   const [head, setHead] = useState({
@@ -561,7 +561,7 @@ export function CreditReceiptForm({
   /** Avoir lu dans Pennylane (lot 3) : numéro, date et montant HT proposés, à confirmer d'un clic. */
   prefill?: { key: string; number: string; date: string; amountHt: string | null };
 }) {
-  const [s, a, p] = useActionState(sansCoupure(recordCreditReceiptAction), idle);
+  const [s, a, p] = useActionState(sansCoupure(recordCreditReceiptAction, { uneFois: true }), idle);
   const aSubmit = useKeptSubmit(s, a);
   const fid = prefill ? `${id}-${prefill.key}` : id;
   // Audit Achats 21/12 (4 tours) : un montant au-delà de ce qui reste demandé (500 au lieu de 5,00) gonflait « l'argent

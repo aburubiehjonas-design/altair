@@ -53,7 +53,7 @@ export function NewOrderForm({
   suppliers: { id: string; name: string; cutoff: string | null; lead: number | null }[];
   defaults: { establishmentId: string; supplierId: string; expectedDate: string; today: string };
 }) {
-  const [s, a, p] = useActionState(sansCoupure(createOrderAction), idle);
+  const [s, a, p] = useActionState(sansCoupure(createOrderAction, { uneFois: true }), idle);
   const aSubmit = useKeptSubmit(s, a);
   const [sup, setSup] = useState(defaults.supplierId);
   const cur = suppliers.find((x) => x.id === sup);
@@ -377,7 +377,7 @@ export function OrderEditor({
             <span>Prix HT / unité</span>
             <span className="text-right">Montant HT</span>
           </div>
-          <ul className="divide-y divide-border/60">
+          <ul className="@container divide-y divide-border/60">
             {drawn.map((r) => {
               const v = values[r.itemId] ?? { amount: "", price: "" };
               const ht = lineHt(r);
@@ -386,7 +386,7 @@ export function OrderEditor({
               return (
                 <li
                   key={r.itemId}
-                  className={`${GRID} grid grid-cols-[1fr_auto] items-center gap-x-3 gap-y-2 px-3 py-2.5 ${ht ? "bg-success/8" : ""}`}
+                  className={`${GRID} grid grid-cols-1 items-center gap-x-3 gap-y-2 px-3 py-2.5 max-xl:@min-[17rem]:grid-cols-[1fr_auto] ${ht ? "bg-success/8" : ""}`}
                 >
                   <div className="order-1 min-w-0 xl:order-none">
                     <span className="font-medium">{r.name}</span>
@@ -467,7 +467,7 @@ export function OrderEditor({
                       </span>
                     )}
                   </div>
-                  <span className="num order-2 self-start text-right text-sm font-medium xl:order-none xl:self-auto xl:font-normal">
+                  <span className="num order-2 self-start text-right text-sm font-medium @max-[17rem]:empty:hidden xl:order-none xl:self-auto xl:font-normal">
                     {ht ? formatEUR(ht) : ""}
                   </span>
                 </li>
@@ -489,7 +489,7 @@ export function OrderEditor({
           )}
           <p className="border-t border-border px-3 py-2 text-xs text-muted">
             Prix prérempli : offre de ce fournisseur si elle existe (« offre »), sinon dernier prix connu (« dernier »),
-            sinon prix catalogue (« cat. »). Survolez l&apos;étiquette pour le détail.
+            sinon prix catalogue (« cat. »).
           </p>
         </div>
       )}
@@ -1181,7 +1181,7 @@ export function PrintButton() {
 
 /** Commander à nouveau : mêmes produits et quantités, derniers prix connus, nouveau brouillon à vérifier avant validation. */
 export function ReorderForm({ id, defaultDate, today }: { id: string; defaultDate: string; today: string }) {
-  const [s, action, pending] = useActionState(sansCoupure(reorderAction), idle);
+  const [s, action, pending] = useActionState(sansCoupure(reorderAction, { uneFois: true }), idle);
   const actionSubmit = useKeptSubmit(s, action);
   return (
     <form action={action} onSubmit={actionSubmit} className="space-y-2" data-reorder-form>
