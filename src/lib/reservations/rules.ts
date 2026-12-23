@@ -126,6 +126,8 @@ export function normalizePhone(raw: string | null | undefined): string | null {
   let p = raw.replace(/[^\d+]/g, "");
   if (p.startsWith("00")) p = `+${p.slice(2)}`;
   if (/^0\d{9}$/.test(p)) p = `+33${p.slice(1)}`;
+  // « +33 (0)6 12… » : le zéro entre parenthèses ne se compose pas.
+  if (/^\+330[1-9]\d{8}$/.test(p)) p = `+33${p.slice(4)}`;
   return p.length >= 6 ? p : null;
 }
 /** Affichage d'un numéro français : 06 12 34 56 78. */

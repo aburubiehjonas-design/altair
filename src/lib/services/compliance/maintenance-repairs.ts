@@ -28,6 +28,7 @@ import { dispatchNotification, membersWith } from "@/lib/services/core/notificat
 import { getOperatingResult } from "@/lib/services/steering/reporting";
 import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
+import { motifSaisi } from "@/lib/format/motif";
 
 type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
 const Q = schema.maintenanceQuotes,
@@ -624,7 +625,7 @@ export async function attachInvoice(
 /** Détache une facture (mauvaise pièce) : elle reste visible avec le motif et n'est plus jamais rattachée automatiquement. */
 export async function detachInvoice(ctx: AccessContext, id: string, reason: string, dbx: DB = defaultDb) {
   assertPermission(ctx, "maintenance.manage");
-  const why = reason.trim();
+  const why = motifSaisi(reason);
   if (why.length < 3) throw new MaintenanceError("Indiquez pourquoi la facture est détachée.");
   if (!isUuid(id)) throw new MaintenanceError("Facture introuvable.", { code: "introuvable" });
   const [r] = await dbx
