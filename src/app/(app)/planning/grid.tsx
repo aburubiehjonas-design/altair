@@ -2289,6 +2289,7 @@ function GridKeys() {
 export function UndoButtons() {
   const g = useGrid();
   if (!g.canManage) return null;
+  // Téléphone : chaque bouton n'apparaît que s'il sert, la barre tient alors sur une rangée de moins.
   const cls =
     "inline-flex h-10 items-center gap-1.5 rounded-btn border border-border bg-surface px-3 text-meta font-medium text-fg shadow-xs hover:bg-surface-2 disabled:cursor-not-allowed disabled:opacity-50";
   return (
@@ -2299,7 +2300,7 @@ export function UndoButtons() {
         disabled={!g.history.canUndo || g.history.pending}
         onClick={g.history.undo}
         title="Annuler le dernier changement (Ctrl+Z)"
-        className={cls}
+        className={cn(cls, !g.history.canUndo && "max-sm:hidden")}
       >
         <Undo2 aria-hidden className="h-4 w-4" /> <span className="max-sm:sr-only">Annuler</span>
       </button>
@@ -2309,7 +2310,7 @@ export function UndoButtons() {
         disabled={!g.history.canRedo || g.history.pending}
         onClick={g.history.redo}
         title="Rétablir le changement annulé (Ctrl+Y)"
-        className={cls}
+        className={cn(cls, !g.history.canRedo && "max-sm:hidden")}
       >
         <Redo2 aria-hidden className="h-4 w-4" /> <span className="max-sm:sr-only">Rétablir</span>
       </button>
