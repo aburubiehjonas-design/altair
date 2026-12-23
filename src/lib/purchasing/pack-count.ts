@@ -40,3 +40,24 @@ export function namePackSize(item: { name: string; unit: string; packSize: strin
   const n = packCountFromName(item.name);
   return n ? `${n}.0000` : null;
 }
+
+/** Conditionnement de commande d'un produit chez un fournisseur : taille en unités de stock (null = à l'unité) et nom du colis. */
+export interface OrderPack {
+  size: string | null;
+  label: string | null;
+}
+
+/**
+ * LA règle du colis de commande (audit 360° Achats, C03-001) : colis de l'offre du fournisseur, sinon colis de la fiche, sinon
+ * pack lu dans le nom. Chaque écran et chaque préparation automatique doit passer par ici : quand l'un comptait « 24 bouteilles »
+ * et l'enregistrement « 24 colis de 12 », la commande partait douze fois trop grosse.
+ */
+export function orderPack(
+  item: { name: string; unit: string; packSize: string | null; packLabel: string | null },
+  offer?: { packSize: string | null; packLabel: string | null } | null,
+): OrderPack {
+  if (offer?.packSize) return { size: offer.packSize, label: offer.packLabel ?? item.packLabel ?? "Colis" };
+  if (item.packSize) return { size: item.packSize, label: item.packLabel ?? "Colis" };
+  const fromName = namePackSize(item);
+  return fromName ? { size: fromName, label: "Pack" } : { size: null, label: item.packLabel };
+}

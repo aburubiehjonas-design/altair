@@ -13,7 +13,7 @@
  */
 import { and, desc, eq, isNull, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
-import { hasPermission, type Role } from "@/lib/auth/permissions";
+import { hasPermission, memberSubject, type Permission, type Role } from "@/lib/auth/permissions";
 import { writeAudit } from "@/lib/services/core/audit";
 import { dispatchNotification, membersWith } from "@/lib/services/core/notification-center";
 
@@ -29,7 +29,14 @@ export type ExitActor = {
   userId: string | null;
   role: Role | null;
   establishmentIds: readonly string[] | null;
-  rightsOf?: { userId: string; role: Role; establishmentIds: readonly string[] | null } | null;
+  /** Droits individuels de ce membre (accès ajoutés ou retirés par le propriétaire) ; absents = droits du rôle. */
+  permissions?: ReadonlySet<Permission> | null;
+  rightsOf?: {
+    userId: string;
+    role: Role;
+    permissions?: ReadonlySet<Permission> | null;
+    establishmentIds: readonly string[] | null;
+  } | null;
 };
 
 export type ExitOutcome = {
@@ -46,18 +53,23 @@ export type ExitMember = { role: Role; userId: string; establishmentIds: readonl
 /** Pourquoi l'accès est conservé, ou null s'il peut être retiré (mêmes règles que members.ts). */
 export function exitKeepReason(
   member: ExitMember,
-  actor: Pick<ExitActor, "userId" | "role" | "establishmentIds" | "rightsOf">,
+  actor: Pick<ExitActor, "userId" | "role" | "permissions" | "establishmentIds" | "rightsOf">,
 ): ExitOutcome["membership"] | null {
   if (member.role === "owner") return "kept_owner";
   // Planificateur : le contrat est terminé, l'accès part (seul le propriétaire le garde).
   if (actor.userId === null) return null;
   const who =
     actor.userId !== null
-      ? { userId: actor.userId, role: actor.role, establishmentIds: actor.establishmentIds }
+      ? {
+          userId: actor.userId,
+          role: actor.role,
+          permissions: actor.permissions,
+          establishmentIds: actor.establishmentIds,
+        }
       : (actor.rightsOf ?? null);
   if (who && member.userId === who.userId) return "kept_self";
   if (member.role === "admin" && who?.role !== "owner") return "kept_admin";
-  if (!who?.role || !hasPermission(who.role, "members.manage")) {
+  if (!who?.role || !hasPermission({ role: who.role, permissions: who.permissions }, "members.manage")) {
     if (!TEAM_ROLES.includes(member.role)) return "kept_role";
   }
   const scope = who ? who.establishmentIds : [];
@@ -135,11 +147,11 @@ export async function offboardEmployee(
       .where(eq(schema.employees.id, employee.id));
     const name = emp ? `${emp.first} ${emp.last || emp.birth}`.trim() : "un salarié sorti";
     await dispatchNotification(tx, org, managers, {
-      category: "systeme",
+      category: "securite",
       kind: "acces_conserve",
       title: `Accès à retirer : ${name}`,
       body: "Ce salarié est sorti des effectifs mais garde son accès à ALTAIR. Retirez-le dans Administration › Membres.",
-      href: "/administration",
+      href: "/administration/membres",
     });
   }
   if (outcome.pinRemoved || membership !== "none") {
@@ -197,7 +209,7 @@ async function endEnteredBy(tx: Executor, organizationId: string, employeeId: st
           .from(schema.membershipEstablishments)
           .where(eq(schema.membershipEstablishments.membershipId, m.id))
       ).map((r) => r.id);
-  return { userId: last.userId, role: m.role as Role, establishmentIds: scope };
+  return { userId: last.userId, ...memberSubject(m), establishmentIds: scope };
 }
 
 /**

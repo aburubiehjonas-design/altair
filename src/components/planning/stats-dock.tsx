@@ -93,6 +93,8 @@ export interface DockProps {
   monday: string;
   today: string;
   canManage: boolean;
+  /** Coût d'un jour lisible (paie ou finance) ; sinon « Réservé » (chantier 13, C13-008). */
+  laborSeen: boolean;
   budget: DockStrip;
   real: DockStrip;
   dayInputs: Record<string, string>;
@@ -400,8 +402,10 @@ export function PlanningStatsDock(p: DockProps) {
                           <Flash v={d.cost}>{eur(d.cost)}</Flash>
                           <Info className="h-3.5 w-3.5 text-muted" aria-hidden />
                         </span>
-                      ) : (
+                      ) : p.laborSeen ? (
                         <Missing />
+                      ) : (
+                        <span className="text-xs font-normal text-muted">Réservé</span>
                       )}
                     </td>
                   ))}

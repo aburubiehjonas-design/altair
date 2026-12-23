@@ -7,6 +7,7 @@ import { D } from "@/lib/finance";
 export interface PackedItem {
   packSize: string | null;
   packLabel: string | null;
+  /** En unités de stock, pas en colis. */
   suggested: string | null;
   offers: readonly { supplierId: string; packSize: string | null; packLabel: string | null }[];
 }
@@ -30,10 +31,9 @@ const inPacksOf = (it: PackedItem, supplierId: string, qty: D) => {
 export const amountAt = (it: PackedItem, from: string, to: string, amount: string) =>
   packOf(it, from).size === packOf(it, to).size ? amount : inPacksOf(it, to, qtyOf(it, from, amount));
 
-/** Quantité exprimée en colis de la fiche (proposée, habituelle) ramenée aux colis du fournisseur. */
-export const fromSheet = (it: PackedItem, supplierId: string, sheetAmount: string) =>
-  inPacksOf(it, supplierId, new D(sheetAmount).times(it.packSize ?? "1"));
+/** Quantité en unités de stock (proposée, habituelle ; C03-001) ramenée aux colis du fournisseur, arrondie au-dessus. */
+export const fromUnits = (it: PackedItem, supplierId: string, units: string) => inPacksOf(it, supplierId, new D(units));
 
 /** Quantité proposée chez ce fournisseur, 1 sans proposition. */
 export const proposedFor = (it: PackedItem, supplierId: string) =>
-  it.suggested ? fromSheet(it, supplierId, it.suggested) : "1";
+  it.suggested ? fromUnits(it, supplierId, it.suggested) : "1";

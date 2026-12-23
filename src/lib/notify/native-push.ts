@@ -1,5 +1,6 @@
 import { createPrivateKey, createSign, sign as signData } from "node:crypto";
 import { connect, type ClientHttp2Session } from "node:http2";
+import type { PushLevel } from "./priority";
 import type { PushOutcome, PushPayload } from "./push";
 
 /**
@@ -138,32 +139,6 @@ export function nativePushReady(): { android: boolean; ios: boolean } {
   return { android: !!fcmAccount(), ios: !!apnsKey() };
 }
 
-/**
- * Deux niveaux de notification (audit UX du 19/12/2026, lot 3, C3). « urgent » : hygiène (température, sonde), sécurité du
- * compte, panne : priorité haute, son, « time-sensitive » sur iPhone (traverse un mode Concentration si l'appli y est
- * autorisée). « discret » : résumés, rapports, avis, messages d'ALTAIR : priorité normale, sans son ni écran allumé, rangée
- * dans le centre de notifications. Le reste garde le réglage habituel (son, priorité haute).
- */
-export type PushLevel = "urgent" | "normal" | "discret";
-const URGENT = new Set(["hygiene", "securite", "maintenance"]);
-const DISCRET = new Set([
-  "rapports",
-  "resume_groupe",
-  "resume_achats",
-  "resume_haccp",
-  "automatisations",
-  "avis",
-  "idees",
-  "entraide",
-  "courrier",
-  "challenges",
-  "systeme",
-]);
-export function pushLevel(category: string | undefined): PushLevel {
-  if (!category) return "normal";
-  return URGENT.has(category) ? "urgent" : DISCRET.has(category) ? "discret" : "normal";
-}
-
 export const sentNativeLog: { target: NativeTarget; payload: PushPayload }[] = [];
 
 const b64url = (o: unknown) => Buffer.from(typeof o === "string" ? o : JSON.stringify(o)).toString("base64url");
@@ -202,6 +177,7 @@ async function sendFcm(token: string, payload: PushPayload): Promise<PushOutcome
       gone: false,
       error: "Notifications Android non configurées sur le serveur (clé Firebase absente).",
     };
+  const level: PushLevel = payload.level ?? "normal";
   const access = await fcmAccessToken(sa);
   const r = await fetch(`https://fcm.googleapis.com/v1/projects/${encodeURIComponent(sa.project_id)}/messages:send`, {
     method: "POST",
@@ -213,16 +189,12 @@ async function sendFcm(token: string, payload: PushPayload): Promise<PushOutcome
         notification: { title: payload.title, body: payload.body },
         data: payload.href ? { href: payload.href } : {},
         android: {
-          priority: pushLevel(payload.tag) === "discret" ? "normal" : "high",
+          priority: level === "discret" ? "normal" : "high",
           ttl: "86400s",
           notification: {
             ...(payload.tag ? { tag: payload.tag } : {}),
             notification_priority:
-              pushLevel(payload.tag) === "urgent"
-                ? "PRIORITY_MAX"
-                : pushLevel(payload.tag) === "discret"
-                  ? "PRIORITY_LOW"
-                  : "PRIORITY_DEFAULT",
+              level === "urgent" ? "PRIORITY_MAX" : level === "discret" ? "PRIORITY_LOW" : "PRIORITY_DEFAULT",
           },
         },
       },
@@ -279,17 +251,13 @@ async function sendApns(topic: string, token: string, payload: PushPayload): Pro
   const k = apnsKey();
   if (!k)
     return { ok: false, gone: false, error: "Notifications iPhone non configurées sur le serveur (clé APNs absente)." };
+  const level: PushLevel = payload.level ?? "normal";
   const body = JSON.stringify({
     aps: {
       alert: { title: payload.title, body: payload.body },
-      ...(pushLevel(payload.tag) === "discret" ? {} : { sound: "default" }),
-      "interruption-level":
-        pushLevel(payload.tag) === "urgent"
-          ? "time-sensitive"
-          : pushLevel(payload.tag) === "discret"
-            ? "passive"
-            : "active",
-      ...(payload.tag ? { "thread-id": payload.tag } : {}),
+      ...(level === "discret" ? {} : { sound: "default" }),
+      "interruption-level": level === "urgent" ? "time-sensitive" : level === "discret" ? "passive" : "active",
+      ...(payload.category ? { "thread-id": payload.category } : {}),
     },
     ...(payload.href ? { href: payload.href } : {}),
   });
@@ -308,9 +276,11 @@ async function sendApns(topic: string, token: string, payload: PushPayload): Pro
         authorization: `bearer ${apnsToken(k)}`,
         "apns-topic": topic,
         "apns-push-type": "alert",
-        "apns-priority": pushLevel(payload.tag) === "discret" ? "5" : "10",
+        "apns-priority": level === "discret" ? "5" : "10",
         "apns-expiration": String(Math.floor(Date.now() / 1000) + 24 * 3600),
         "content-type": "application/json",
+        // La même alerte renvoyée remplace la précédente ; deux alertes différentes restent affichées.
+        ...(payload.tag ? { "apns-collapse-id": payload.tag.slice(0, 64) } : {}),
       });
       let status = 0,
         text = "";

@@ -192,9 +192,9 @@ beforeAll(async () => {
     throw new Error("Appel réseau réel interdit dans les tests");
   });
   await resetTestDatabase();
-  A = await makeTenant("Actus");
-  B = await makeTenant("Autre");
-  D = await makeTenant("Demo");
+  A = await makeTenant("Actus", "owner", ["marketing"]);
+  B = await makeTenant("Autre", "owner", ["marketing"]);
+  D = await makeTenant("Demo", "owner", ["marketing"]);
   await db.update(schema.organizations).set({ isDemo: true }).where(eq(schema.organizations.id, D.ctx.organizationId));
   const co = await createCompany(A.ctx, { legalName: "Actus SAS" });
   est1 = (await createEstablishment(A.ctx, { companyId: co.id, name: "Le Bistrot", city: "Lyon" })).id;
@@ -733,7 +733,7 @@ describe("garde-fous : rythme, désactivation, annulation pendant l'envoi, retar
         p.scheduledFor < new Date(new Date(`${day}T00:00:00+01:00`).getTime() + 86_400_000),
     );
   beforeAll(async () => {
-    C = await makeTenant("Garde-fous");
+    C = await makeTenant("Garde-fous", "owner", ["marketing"]);
     estC = (
       await createEstablishment(C.ctx, {
         companyId: (await createCompany(C.ctx, { legalName: "C SAS" })).id,

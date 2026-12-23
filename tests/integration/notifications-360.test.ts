@@ -1,0 +1,236 @@
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { and, eq } from "drizzle-orm";
+import { db, pool, schema } from "@/lib/db/pool";
+import { withTenant } from "@/lib/db/tenant";
+import { inviteMember } from "@/lib/services/account/members";
+import { acceptInvite } from "@/lib/services/team/employee-space";
+import { loadAccessContext } from "@/lib/services/core/access";
+import {
+  deliverPendingPush,
+  dispatchNotification,
+  getPreferences,
+  keepPushDevice,
+  purgeOldNotifications,
+  removePushSubscription,
+  savePushSubscription,
+  setPreference,
+} from "@/lib/services/core/notification-center";
+import {
+  deleteNotifications,
+  listNotifications,
+  markNotificationsRead,
+  unreadNotificationCount,
+} from "@/lib/services/core/feedback";
+import { sentPushLog } from "@/lib/notify/push";
+import type { AccessContext } from "@/lib/auth/permissions";
+import { makeTenant, resetTestDatabase } from "./helpers";
+
+/** Audit 360°, chantier 16 : ce que les notifications faisaient mal avant la v0.901. */
+let A: Awaited<ReturnType<typeof makeTenant>>;
+let B: Awaited<ReturnType<typeof makeTenant>>;
+let staff: AccessContext;
+const N = schema.notifications;
+const D = schema.notificationDeliveries;
+const S = schema.pushSubscriptions;
+const web = (n: string) => ({
+  endpoint: `https://fcm.googleapis.com/fcm/send/${n}`,
+  keys: { p256dh: "B".repeat(87), auth: "a".repeat(22) },
+  label: "Chrome sur Windows",
+});
+
+beforeAll(async () => {
+  await resetTestDatabase();
+  A = await makeTenant("Notif360");
+  B = await makeTenant("Autre360");
+  const r = await inviteMember(A.ctx, {
+    name: "Sam Serveur",
+    email: "sam.360@test.local",
+    role: "staff",
+    allEstablishments: true,
+  });
+  const me = await acceptInvite(r.token!, "UnTresBonMotDePasse-42", { ip: "203.0.113.61", userAgent: "vitest" });
+  staff = (await loadAccessContext(me.userId, A.org.id))!;
+});
+beforeEach(async () => {
+  await db.delete(D);
+  await db.delete(N);
+  await db.delete(S);
+  await db.delete(schema.notificationPreferences);
+  sentPushLog.length = 0;
+});
+afterEach(() => {
+  vi.useRealTimers();
+  process.env.ALTAIR_PUSH_NIGHT = "off";
+});
+afterAll(async () => {
+  await pool.end();
+});
+
+const alert = (title: string, kind = "temperature_hors_plage") =>
+  dispatchNotification(db, A.org.id, [staff.userId], { category: "hygiene", kind, title, href: "/haccp" });
+
+describe("doublons", () => {
+  it("la même alerte deux fois de suite n'arrive qu'une fois ; une autre alerte arrive", async () => {
+    await alert("Frigo 1 hors plage");
+    await alert("Frigo 1 hors plage");
+    await alert("Frigo 2 hors plage");
+    expect((await listNotifications(staff)).items.map((n) => n.title).sort()).toEqual([
+      "Frigo 1 hors plage",
+      "Frigo 2 hors plage",
+    ]);
+  });
+  it("plus de 10 minutes après, elle est renvoyée : le problème dure", async () => {
+    await alert("Frigo 1 hors plage");
+    await db.update(N).set({ createdAt: new Date(Date.now() - 11 * 60_000) });
+    await alert("Frigo 1 hors plage");
+    expect((await listNotifications(staff)).total).toBe(2);
+  });
+});
+
+describe("contre-audit", () => {
+  it("deux changements de planning au même texte : les deux partent, l'e-mail porte les vrais horaires", async () => {
+    const change = (hours: string) =>
+      dispatchNotification(db, A.org.id, [staff.userId], {
+        category: "planning",
+        title: "Planning modifié : semaine du 21/12",
+        body: "Jours changés : lundi. 35 h prévues.",
+        href: "/mon-planning",
+        email: () => ({ subject: "Planning modifié", text: hours }),
+      });
+    await change("lundi 10 h à 18 h");
+    await change("lundi 11 h à 19 h");
+    expect((await listNotifications(staff)).total).toBe(2);
+  });
+  it("téléphone passé à un autre compte : ce qui attendait pour l'ancien ne s'y affiche pas", async () => {
+    await savePushSubscription(staff, web("partage"));
+    await alert("Écart de Sam", "ecart_en_retard");
+    await savePushSubscription(A.ctx, web("partage"));
+    expect(await deliverPendingPush()).toEqual({ sent: 0, failed: 1 });
+    expect(sentPushLog).toHaveLength(0);
+  });
+  it("une urgence prévient toutes les applications, le reste seulement la bonne", async () => {
+    const { saveNativePushSubscription } = await import("@/lib/services/core/notification-center");
+    await saveNativePushSubscription(staff, { platform: "ios", token: "a".repeat(64), app: "haccp" });
+    await saveNativePushSubscription(staff, { platform: "ios", token: "b".repeat(64), app: "planning" });
+    expect((await alert("Chambre froide hors plage")).push).toBe(2);
+    expect((await alert("Thermomètre à vérifier", "thermometre_a_verifier")).push).toBe(1);
+  });
+  it("horaires changés pour demain matin : envoyés même la nuit", async () => {
+    await savePushSubscription(staff, web("demain"));
+    process.env.ALTAIR_PUSH_NIGHT = "on";
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-12-23T01:10:00Z") });
+    const n = { category: "planning", title: "Planning modifié", href: "/mon-planning" };
+    await dispatchNotification(db, A.org.id, [staff.userId], { ...n, nightOk: true });
+    await dispatchNotification(db, A.org.id, [staff.userId], { ...n, title: "Planning publié" });
+    await deliverPendingPush();
+    expect(sentPushLog.map((x) => x.payload.title)).toEqual(["Planning modifié"]);
+  });
+});
+
+describe("silence de la nuit", () => {
+  const night = () => {
+    process.env.ALTAIR_PUSH_NIGHT = "on";
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-12-23T01:10:00Z") });
+  };
+  it("à 2 h, une relance attend 7 h ; une température hors plage part tout de suite", async () => {
+    await savePushSubscription(staff, web("nuit"));
+    night();
+    await alert("Écart toujours ouvert", "ecart_en_retard");
+    await alert("Chambre froide hors plage");
+    await deliverPendingPush();
+    expect(sentPushLog.map((x) => x.payload.title)).toEqual(["Chambre froide hors plage"]);
+    expect((await listNotifications(staff)).total).toBe(2);
+    vi.setSystemTime(new Date("2026-12-23T06:01:00Z"));
+    await deliverPendingPush();
+    expect(sentPushLog.map((x) => x.payload.title)).toContain("Écart toujours ouvert");
+  });
+  it("la personne peut l'arrêter pour elle", async () => {
+    await savePushSubscription(staff, web("nuit2"));
+    expect((await getPreferences(staff)).quietNight).toBe(true);
+    await setPreference(staff, { category: "nuit", channel: "push", enabled: false });
+    expect((await getPreferences(staff)).quietNight).toBe(false);
+    night();
+    await alert("Écart toujours ouvert", "ecart_en_retard");
+    await deliverPendingPush();
+    expect(sentPushLog).toHaveLength(1);
+  });
+  it("seul le canal téléphone existe pour ce réglage", async () => {
+    await expect(setPreference(staff, { category: "nuit", channel: "email", enabled: true })).rejects.toThrow();
+  });
+});
+
+describe("envoi sur beaucoup d'appareils", () => {
+  it("60 appareils : chacun reçoit une fois, même avec deux passes en même temps", async () => {
+    for (let i = 0; i < 60; i++) await savePushSubscription(staff, web(`lot${i}`));
+    await alert("Chambre froide hors plage");
+    await Promise.all([deliverPendingPush(), deliverPendingPush()]);
+    await deliverPendingPush();
+    expect(sentPushLog).toHaveLength(60);
+    expect(new Set(sentPushLog.map((x) => x.endpoint)).size).toBe(60);
+  });
+});
+
+describe("navigateur abonné", () => {
+  it("passe d'une société à l'autre sans erreur, malgré l'isolation", async () => {
+    await withTenant(A.org.id, () => savePushSubscription(A.ctx, web("pc")));
+    await withTenant(B.org.id, () => savePushSubscription(B.ctx, web("pc")));
+    const rows = await db.select().from(S);
+    expect(rows.map((r) => r.organizationId)).toEqual([B.org.id]);
+  });
+  it("remis à la reconnexion de la même personne, jamais pris à une autre", async () => {
+    const id = await savePushSubscription(staff, web("pc"));
+    expect(await keepPushDevice(staff, web("pc"), false)).toBe(id);
+    expect(await keepPushDevice(A.ctx, web("pc"), true)).toBeNull();
+    await removePushSubscription(staff, id);
+    expect(await keepPushDevice(staff, web("pc"), false)).toBeNull();
+    expect(await keepPushDevice(staff, web("pc"), true)).toBeTruthy();
+  });
+});
+
+describe("lecture, pages et suppression", () => {
+  const fill = (n: number, c: AccessContext = staff) =>
+    db.insert(N).values(
+      Array.from({ length: n }, (_, i) => ({
+        organizationId: c.organizationId,
+        userId: c.userId,
+        kind: "planning",
+        title: `Note ${i}`,
+        createdAt: new Date(Date.now() - i * 60_000),
+      })),
+    );
+  it("afficher une page ne marque lues que ses lignes, les anciennes restent accessibles", async () => {
+    await fill(64);
+    const p1 = await listNotifications(staff);
+    expect([p1.items.length, p1.total, p1.unread, p1.pages]).toEqual([30, 64, 64, 3]);
+    await markNotificationsRead(
+      staff,
+      p1.items.map((n) => n.id),
+    );
+    expect(await unreadNotificationCount(staff)).toBe(34);
+    expect((await listNotifications(staff, { filter: "non_lues" })).items[0]!.title).toBe("Note 30");
+    const p3 = await listNotifications(staff, { page: 99 });
+    expect([p3.page, p3.items.length]).toEqual([3, 4]);
+    await markNotificationsRead(staff, []);
+    expect(await unreadNotificationCount(staff)).toBe(34);
+    await markNotificationsRead(staff);
+    expect(await unreadNotificationCount(staff)).toBe(0);
+  });
+  it("supprimer une ligne : jamais celle d'une autre personne, identifiant invalide ignoré", async () => {
+    await fill(1);
+    await fill(1, A.ctx);
+    const [mine] = (await listNotifications(staff)).items;
+    expect(await deleteNotifications(A.ctx, [mine!.id])).toBe(0);
+    expect(await deleteNotifications(staff, ["pas-un-id"])).toBe(0);
+    expect(await deleteNotifications(staff, [mine!.id])).toBe(1);
+    expect((await listNotifications(A.ctx)).total).toBe(1);
+  });
+  it("purge : plus d'un an seulement", async () => {
+    await fill(2);
+    await db
+      .update(N)
+      .set({ createdAt: new Date(Date.now() - 366 * 86_400_000) })
+      .where(and(eq(N.userId, staff.userId), eq(N.title, "Note 1")));
+    expect(await purgeOldNotifications()).toBe(1);
+    expect((await listNotifications(staff)).total).toBe(1);
+  });
+});

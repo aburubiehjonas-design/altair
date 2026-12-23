@@ -465,14 +465,19 @@ export async function recordTemperatures(
           detectedAt: r.readAt,
           createdBy: ctx.userId,
         });
-        await dispatchNotification(tx, ctx.organizationId, who, {
-          category: "hygiene",
-          kind: "temperature_hors_plage",
-          title: `${q.name} : ${formatTemperature(r.temperature)} hors plage`,
-          body: `Action indiquée : ${r.correctiveAction ?? "—"}`,
-          href: `/haccp/temperatures?e=${data.establishmentId}`,
-        });
       }
+      // Une notification par relevé, pas une par équipement : cinq frigos hors plage envoyaient cinq e-mails et cinq
+      // sonneries à chaque responsable.
+      const line = (r: (typeof bad)[number]) =>
+        `${byId.get(r.equipmentId)!.name} : ${formatTemperature(r.temperature)}`;
+      const one = bad.length === 1 ? bad[0]! : null;
+      await dispatchNotification(tx, ctx.organizationId, who, {
+        category: "hygiene",
+        kind: "temperature_hors_plage",
+        title: one ? `${line(one)} hors plage` : `${bad.length} équipements hors plage`,
+        body: one ? `Action indiquée : ${one.correctiveAction ?? "—"}` : bad.map(line).join(" · "),
+        href: `/haccp/temperatures?e=${data.establishmentId}`,
+      });
     }
     // HX-02 : relevé antidaté de plus d'1 h (envoyé longtemps après l'heure indiquée) : les responsables HACCP sont prévenus.
     const late = inserted.filter((r) => lateMinutes(r.readAt, r.createdAt) > LATE_ALERT_MINUTES);

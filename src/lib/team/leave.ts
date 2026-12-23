@@ -215,12 +215,19 @@ export function computeCp(input: {
       if (last >= today) break;
       const days = Number(last.slice(8, 10));
       let weight = ZERO,
-        reduced = ZERO;
+        reduced = ZERO,
+        full = 0;
       for (let k = 1; k <= days; k++) {
         const day = `${month}-${String(k).padStart(2, "0")}`;
         if (!eligibleContracts.some((c) => covers(c, day))) continue;
+        // Jour sans absence : 1 entier, compté à part (audit vitesse du 23/12/2026, mêmes totaux).
+        const off = byDay.get(day);
+        if (!off) {
+          full++;
+          continue;
+        }
         let w = new D(1);
-        for (const a of byDay.get(day) ?? []) {
+        for (const a of off) {
           const part = partValue(a.part);
           if (CP_NOT_ACCRUING.has(a.kind)) w = w.minus(part);
           else if (a.kind === "maladie") w = w.minus(part.times(new D(1).minus(SICK_RATIO)));
@@ -228,6 +235,7 @@ export function computeCp(input: {
         if (w.lt(1)) reduced = reduced.plus(new D(1).minus(D.max(w, ZERO)));
         weight = weight.plus(D.max(w, ZERO));
       }
+      weight = weight.plus(full);
       const acquired = rate.times(weight).div(days);
       raw = raw.plus(acquired);
       countedThrough = last;

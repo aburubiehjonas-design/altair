@@ -1,6 +1,7 @@
 import { clientIpFrom } from "@/lib/web/request-ip";
 import "server-only";
 import { isPlanningOnly } from "@/lib/team/access-parts";
+import { PHONE_PUNCH, PLANNING_APP, planningOnlyPath } from "@/lib/team/planning-only";
 import { loginUrlFor } from "./return-path";
 import { moduleAppForPath } from "@/lib/pwa/module-apps";
 import { storeAppFromUserAgent } from "@/lib/pwa/store-apps";
@@ -109,6 +110,8 @@ export async function setDeviceCookie(token: string) {
 /* Jeton de notification de l'application des stores enregistré par ce téléphone (APP-05) : oublié à la déconnexion. */
 const PUSH_DEVICE_COOKIE = PROD ? "__Host-altair_push_device" : "altair_push_device";
 export async function setPushDeviceCookie(id: string) {
+  // Inchangé : ne rien écrire, un témoin posé par une action fait redessiner toute la page.
+  if ((await cookies()).get(PUSH_DEVICE_COOKIE)?.value === id) return;
   (await cookies()).set(PUSH_DEVICE_COOKIE, id, {
     httpOnly: true,
     secure: PROD,
@@ -127,6 +130,26 @@ export async function takePushDeviceCookie(): Promise<string | null> {
   const v = c.get(PUSH_DEVICE_COOKIE)?.value ?? null;
   if (v) c.delete(PUSH_DEVICE_COOKIE);
   return v;
+}
+
+/* Navigateur retiré par la déconnexion (v0.901) : la personne dont il était l'appareil, pour le lui remettre à sa prochaine
+   connexion. Le bouton « Retirer » n'en laisse pas : un appareil retiré à la main ne revient jamais tout seul. */
+const PUSH_BACK_COOKIE = PROD ? "__Host-altair_push_back" : "altair_push_back";
+export async function setPushBackCookie(userId: string) {
+  (await cookies()).set(PUSH_BACK_COOKIE, userId, {
+    httpOnly: true,
+    secure: PROD,
+    sameSite: "lax",
+    path: "/",
+    maxAge: 90 * 86400,
+  });
+}
+/** Vrai une seule fois si la déconnexion de cette personne a retiré ce navigateur. */
+export async function takePushBack(userId: string): Promise<boolean> {
+  const c = await cookies();
+  if (c.get(PUSH_BACK_COOKIE)?.value !== userId) return false;
+  c.delete(PUSH_BACK_COOKIE);
+  return true;
 }
 
 /* Tablette appairée (borne de pointage, tablette HACCP) : jeton longue durée, et jeton court du salarié identifié par PIN. */
@@ -286,14 +309,6 @@ export async function routeSession() {
 }
 
 /** Garde de page : connexion obligatoire, organisation active, permission éventuelle. */
-/** Application salarié « Mon planning » (v0.235). */
-export const PLANNING_APP = "/mon-planning";
-/** Pointage du salarié depuis son téléphone (QR code de la borne ou pointage direct). */
-export const PHONE_PUNCH = "/moi/pointer";
-/** Pages ouvertes à un compte « Mon planning seulement » : son planning et son pointage. */
-/** « /idees » (v0.800) : tout compte, même « Mon planning » seul, peut écrire à l'équipe ALTAIR. */
-const PLANNING_ONLY_PATHS = [PLANNING_APP, PHONE_PUNCH, "/idees"] as const;
-
 /** Où va « / » quand le témoin de session ne correspond plus à rien : le site public. */
 export const STALE_HOME = "/decouvrir";
 
@@ -329,9 +344,10 @@ export async function requirePage(permission?: Permission, opts?: { horsLigne?: 
   // Mon planning : le salarié y restait bloqué sur « page d'un autre module », audit du 17/12/2026, APP-02).
   if (!s.tablet && isPlanningOnly(s.ctx)) {
     const path = await requestPath();
-    if (!PLANNING_ONLY_PATHS.some((p) => path === p || path.startsWith(`${p}/`))) {
+    const open = planningOnlyPath(path);
+    if (open !== path) {
       const app = storeAppFromUserAgent((await headers()).get("user-agent"));
-      redirect(app?.code === "pointeuse" ? PHONE_PUNCH : PLANNING_APP);
+      redirect(app?.code === "pointeuse" ? PHONE_PUNCH : (open ?? PLANNING_APP));
     }
   }
   // Module masqué (pack non choisi, ou côté Finance et Pilotage coupé) : retour à l'accueil, jamais une page à moitié vide.
