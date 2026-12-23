@@ -247,7 +247,7 @@ describe("accueil « À faire » (home-todo)", () => {
     const empty = await homeTodo(A.ctx, [], now);
     expect(empty).toEqual({
       tasks: [],
-      byModule: { haccp: 0, rh: 0, achats: 0, marketing: 0, finance: 0 },
+      byModule: { haccp: 0, rh: 0, achats: 0, marketing: 0, finance: 0, administratif: 0 },
       today: "2026-12-16",
       moment: expect.objectContaining({ code: "matin" }),
       sites: { read: expect.any(Number), total: expect.any(Number) },
