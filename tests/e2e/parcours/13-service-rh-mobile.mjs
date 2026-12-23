@@ -112,6 +112,15 @@ export default async function parcours({ browser, step, shot, loginAs }) {
     const scrollW = await p.evaluate(() => document.documentElement.scrollWidth);
     assert.ok(scrollW <= 392, `défilement horizontal : ${scrollW}px`);
     await shot(p, "09-mobile");
+    // Audit 360°, chantier 11 : texte du téléphone réglé à 200 %, aucune page ne glisse de côté.
+    const cdp = await ctx.newCDPSession(p);
+    await cdp.send("Page.enable");
+    await cdp.send("Page.setFontSizes", { fontSizes: { standard: 32, fixed: 26 } });
+    for (const u of ["/", "/achats/accueil", "/administratif/objectif", "/menus/nouvelle", "/altair-pdf"]) {
+      await p.goto(BASE + u);
+      const large = await p.evaluate(() => document.documentElement.scrollWidth);
+      assert.ok(large <= 392, `${u}, texte à 200 % : défilement horizontal (${large}px)`);
+    }
     await ctx.close();
   });
 

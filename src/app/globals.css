@@ -454,11 +454,23 @@ body { padding-left: env(safe-area-inset-left); padding-right: env(safe-area-ins
    agrandie (un téléphone de 320 px fait 20 rem). Le bandeau passe à la ligne et les boutons grandissent avec leur texte. */
 @media (max-width: 19.9rem) {
   header.sticky { height: auto; min-height: calc(3.5rem + env(safe-area-inset-top)); flex-wrap: wrap; padding-bottom: 0.25rem; }
-  body { overflow-wrap: anywhere; }
+  body, main { overflow-wrap: anywhere; }
   input, select, textarea { max-width: 100%; min-width: 0; }
   [role="tablist"] { flex-wrap: wrap; max-width: 100%; }
-  main.grid > * { min-width: 0; }
-  main :is(.flex, .inline-flex):not(.overflow-x-auto) { flex-wrap: wrap; max-width: 100%; }
+  main.grid > *, main .grid > * { min-width: 0; }
+  /* Une pile (flex-col) ne passe jamais à la ligne : ses éléments partaient dans une deuxième colonne, hors de l'écran. */
+  main :is(.flex, .inline-flex):not(.overflow-x-auto) { max-width: 100%; }
+  main :is(.flex, .inline-flex):not(.overflow-x-auto, .flex-col, a.inline-flex, button) { flex-wrap: wrap; }
+  main :is(.flex, .inline-flex):not(.overflow-x-auto) > * { max-width: 100%; }
+  main .truncate { white-space: normal; }
+  main [class*="line-clamp-"] { -webkit-line-clamp: none; }
+  main .flex:not(.overflow-x-auto, .flex-col) > .flex-1 { flex-basis: 5rem; min-width: 0; }
+  /* Deux cartes côte à côte coupaient les mots et les montants (« 0,0 / 0 € ») : une seule colonne. */
+  main :is(.grid-cols-2, .grid-cols-3, .grid-cols-4), main :is(dl, ol, ul, li, form *)[class*="grid-cols-["] { grid-template-columns: minmax(0, 1fr); }
+  main :is(.min-w-\[9rem\], .min-w-\[10rem\], .min-w-\[12rem\], .min-w-\[16rem\]) { min-width: 0; }
+  main :is(.w-48, .w-56, .w-64), main :is(.w-48, .w-56, .w-64) svg { max-width: 100%; }
+  main :has(> table) { overflow-x: auto; }
+  nav.fixed .w-12 { width: 100%; }
   main :is(.min-w-40, .min-w-44, .min-w-48, .min-w-52, .min-w-56, .min-w-60, .min-w-64) { min-width: 0; }
   main :not(td, th, pre).whitespace-nowrap { white-space: normal; }
   :is(button, a, label).h-8 { height: auto; min-height: 2rem; }
