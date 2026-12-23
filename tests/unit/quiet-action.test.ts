@@ -4,6 +4,9 @@ import { quietAction } from "@/lib/actions/quiet";
 import { DomainError, NotFoundError } from "@/lib/errors";
 import { PeriodClosedError } from "@/lib/services/finance/period-guard";
 
+const set = vi.hoisted(() => vi.fn());
+vi.mock("next/headers", () => ({ cookies: async () => ({ set }) }));
+
 describe("Actions sans retour : une ressource introuvable n'est pas une panne", () => {
   it("ressource introuvable (code « introuvable ») : aucune exception, une ligne de journal sans pile", async () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
@@ -28,6 +31,24 @@ describe("Actions sans retour : une ressource introuvable n'est pas une panne", 
       }),
     ).resolves.toBeUndefined();
     expect(warn).toHaveBeenCalledWith("[action:test] refusée : mois clôturé");
+    warn.mockRestore();
+  });
+  it("tout refus métier laisse son message pour l'écran (v0.874), une vraie panne n'en laisse pas", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    set.mockClear();
+    await quietAction("test", async () => {
+      throw new DomainError("Cette commande est déjà confirmée.");
+    });
+    expect(set).toHaveBeenCalledOnce();
+    expect(set.mock.calls[0]![0]).toBe("altair_refus");
+    expect(set.mock.calls[0]![1]).toMatch(/^[0-9a-z]+\.Cette commande est déjà confirmée\.$/);
+    set.mockClear();
+    await expect(
+      quietAction("test", async () => {
+        throw new Error("base coupée");
+      }),
+    ).rejects.toThrow();
+    expect(set).not.toHaveBeenCalled();
     warn.mockRestore();
   });
   it("le texte du message ne compte plus : une panne qui dit « introuvable » remonte (ARC-10)", async () => {

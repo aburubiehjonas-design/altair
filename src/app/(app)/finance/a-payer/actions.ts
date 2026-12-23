@@ -1,4 +1,5 @@
 "use server";
+import { noteRefusal } from "@/lib/actions/refusal";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requirePage } from "@/lib/auth/session";
@@ -21,6 +22,7 @@ export async function payDecisionAction(f: FormData): Promise<void> {
     );
   } catch (e) {
     if (!(e instanceof PayableError)) throw e;
+    await noteRefusal(e.message);
   }
   revalidatePath("/finance/a-payer");
   redirect(back.startsWith("/finance/a-payer") ? back : "/finance/a-payer");

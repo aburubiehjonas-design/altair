@@ -1,4 +1,5 @@
 "use server";
+import { noteRefusal } from "@/lib/actions/refusal";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requirePage } from "@/lib/auth/session";
@@ -25,6 +26,7 @@ export async function toggleSupplierAction(f: FormData): Promise<void> {
     await setSupplierPaymentNotice(s.ctx, String(f.get("id") ?? ""), f.get("enabled") === "1");
   } catch (e) {
     if (!(e instanceof PaymentNoticeError)) throw e;
+    await noteRefusal(e.message);
   }
   revalidatePath(PAGE);
   redirect(`${PAGE}#fournisseurs`);
