@@ -8,7 +8,7 @@ import { familyKey } from "@/lib/purchasing/product-images";
  * Produits (articles stockés), stock en continu et pertes (lot 3 bis, étape 1).
  * Stock en continu = dernier inventaire validé + réceptions + achats nets hors réceptions − pertes (FINANCIAL_RULES §11).
  */
-import { and, asc, desc, eq, inArray, isNull, lte, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNull, lt, lte, or, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { z } from "zod";
 import { normalizeAllergens } from "@/lib/recipes/allergens";
@@ -704,12 +704,15 @@ export async function stockMovementsUnchecked(
     lossReasons = new Map<string, Set<string>>();
   /** Dernière entrée (achat ou réception, transfert reçu ; toutes dates ≤ toIncl) : les pertes et les ventes n'en sont pas. */
   const lastInflow = new Map<string, string>();
+  /** Dernière entrée datée au plus tard de `sinceExcl` (le jour de l'inventaire de départ compris). */
+  const lastInflowBefore = new Map<string, string>();
   const bump = (m: Map<string, string>, k: string, d: string) => {
     if (!m.has(k) || m.get(k)! < d) m.set(k, d);
   };
   for (const t of totals) {
     bump(last, t.itemId, t.last);
     if (t.lastInflow) bump(lastInflow, t.itemId, t.lastInflow);
+    if (t.lastInflowBefore) bump(lastInflowBefore, t.itemId, t.lastInflowBefore);
     if (t.quantity === null) continue;
     purchased.set(t.itemId, (purchased.get(t.itemId) ?? new D(0)).plus(new D(t.quantity)));
   }
@@ -722,7 +725,42 @@ export async function stockMovementsUnchecked(
   const tr = await transferMovementsUnchecked(ctx, establishmentId, sinceExcl, toIncl, undefined, dbx);
   for (const [id, d] of tr.last) bump(last, id, d);
   for (const [id, d] of tr.lastIn) bump(lastInflow, id, d);
-  return { purchased, lost, last, lossReasons, lastInflow, transferIn: tr.transferIn, transferOut: tr.transferOut };
+  for (const [id, d] of tr.lastInBefore) bump(lastInflowBefore, id, d);
+  return {
+    purchased,
+    lost,
+    last,
+    lossReasons,
+    lastInflow,
+    lastInflowBefore,
+    transferIn: tr.transferIn,
+    transferOut: tr.transferOut,
+  };
+}
+
+/** Dernier comptage validé de chaque produit avant une date (exclue). Ne vérifie aucun droit. */
+async function lastCountsBeforeUnchecked(
+  ctx: AccessContext,
+  establishmentId: string,
+  before: string,
+  dbx: DB,
+): Promise<Map<string, { quantity: string; date: string }>> {
+  const I = schema.inventories,
+    L = schema.inventoryLines;
+  const rows = await dbx
+    .selectDistinctOn([L.itemId], { itemId: L.itemId, quantity: L.quantity, date: I.countDate })
+    .from(L)
+    .innerJoin(I, eq(I.id, L.inventoryId))
+    .where(
+      and(
+        eq(I.organizationId, ctx.organizationId),
+        eq(I.establishmentId, establishmentId),
+        eq(I.status, "validated"),
+        lt(I.countDate, before),
+      ),
+    )
+    .orderBy(L.itemId, desc(I.countDate));
+  return new Map(rows.map((r) => [r.itemId, { quantity: r.quantity, date: r.date }]));
 }
 
 /**
@@ -749,6 +787,9 @@ async function purchaseMovementTotals(
           itemId: sql<string>`${IL.itemId}`,
           last: sql<string>`max(${I.invoiceDate})::text`,
           lastInflow: sql<string | null>`(max(${I.invoiceDate}) filter (where ${I.kind} <> 'credit_note'))::text`,
+          lastInflowBefore: sql<
+            string | null
+          >`(max(${I.invoiceDate}) filter (where ${I.kind} <> 'credit_note' and ${I.invoiceDate} <= ${since}))::text`,
           quantity: sql<string | null>`(sum(${signed}) filter (where ${I.invoiceDate} > ${since}))::text`,
         })
         .from(IL)
@@ -770,6 +811,9 @@ async function purchaseMovementTotals(
           itemId: OL.itemId,
           last: sql<string>`max(${O.receivedDate})::text`,
           lastInflow: sql<string | null>`max(${O.receivedDate})::text`,
+          lastInflowBefore: sql<
+            string | null
+          >`(max(${O.receivedDate}) filter (where ${OL.receivedQuantity} > 0 and ${O.receivedDate} <= ${since}))::text`,
           quantity: sql<string | null>`(sum(${OL.receivedQuantity}) filter (where ${O.receivedDate} > ${since}))::text`,
         })
         .from(OL)
@@ -870,8 +914,10 @@ export const COMP_LOSS_REASONS = ["offert", "repas_personnel"] as const;
 export type StockStatus = "inconnu" | "rupture" | "sous_minimum" | "ok";
 export interface StockRow {
   item: typeof schema.purchaseItems.$inferSelect;
-  /** null = aucun inventaire validé : stock « Donnée manquante ». */
+  /** null = aucun inventaire validé, ou produit laissé vide au dernier inventaire (`uncounted`) : « Donnée manquante ». */
   quantity: D | null;
+  /** Laissé vide au dernier inventaire validé (vide = non compté) sans rien qui prouve un stock nul : inconnu, pas 0. */
+  uncounted: boolean;
   baseline: { date: string; quantity: D } | null;
   purchased: D;
   lost: D;
@@ -1008,7 +1054,7 @@ export async function stockLevels(
   ] as const);
   if (!items.length) return [];
   const settings = new Map(settingRows.map((s) => [s.itemId, s]));
-  const [invLines, prices, lots, movements] = await together(dbx, [
+  const [invLines, prices, lots, movements, earlier] = await together(dbx, [
     () =>
       inv
         ? dbx.select().from(schema.inventoryLines).where(eq(schema.inventoryLines.inventoryId, inv.id))
@@ -1026,6 +1072,7 @@ export async function stockLevels(
         ? Promise.resolve(new Map())
         : stockLotsUnchecked(ctx, establishmentId, inv?.countDate ?? null, asOf, undefined, dbx),
     () => stockMovementsUnchecked(ctx, establishmentId, inv?.countDate ?? null, asOf, dbx),
+    () => (inv ? lastCountsBeforeUnchecked(ctx, establishmentId, inv.countDate, dbx) : Promise.resolve(new Map())),
   ] as const);
   const counted = new Map<string, D>(),
     countedCost = new Map<string, string | null>();
@@ -1033,7 +1080,7 @@ export async function stockLevels(
     counted.set(l.itemId, new D(l.quantity));
     countedCost.set(l.itemId, l.unitCost);
   }
-  const { purchased, lost, last, lossReasons, lastInflow, transferIn, transferOut } = movements;
+  const { purchased, lost, last, lossReasons, lastInflow, lastInflowBefore, transferIn, transferOut } = movements;
   const bump = (m: Map<string, string>, k: string, d: string) => {
     if (!m.has(k) || m.get(k)! < d) m.set(k, d);
   };
@@ -1047,12 +1094,26 @@ export async function stockLevels(
       ? await theoreticalSinceInventory(ctx, establishmentId, inv?.countDate ?? null, asOf, dbx)
       : null;
 
+  /**
+   * Vide au dernier inventaire = non compté, jamais 0 (K-026, audit 360° C03-002). Si le produit était là avant (dernier
+   * comptage non nul, ou entrée entre ce comptage et l'inventaire), ou s'il n'a jamais été vu, son stock est inconnu : le
+   * prendre à 0 annonçait une rupture et faisait recommander un produit présent. Il part de 0 seulement s'il était épuisé au
+   * comptage d'avant, ou si sa première entrée date d'après l'inventaire.
+   */
+  const stockUnknown = (id: string) => {
+    const prev = earlier.get(id);
+    const inflow = lastInflowBefore.get(id);
+    if (!prev) return !!inflow || !lastInflow.has(id);
+    return new D(prev.quantity).gt(0) || (!!inflow && inflow > prev.date);
+  };
+
   return items.map((item) => {
     const p = purchased.get(item.id) ?? new D(0),
       l = lost.get(item.id) ?? new D(0);
     const tin = transferIn.get(item.id) ?? new D(0),
       tout = transferOut.get(item.id) ?? new D(0);
-    const base = inv ? (counted.get(item.id) ?? new D(0)) : null;
+    const uncounted = !!inv && !counted.has(item.id) && stockUnknown(item.id);
+    const base = !inv || uncounted ? null : (counted.get(item.id) ?? new D(0));
     const quantity = base === null ? null : base.plus(p).plus(tin).minus(tout).minus(l);
     const s = settings.get(item.id);
     const minStock = s?.minStock ? new D(s.minStock) : null,
@@ -1072,6 +1133,7 @@ export async function stockLevels(
     return {
       item,
       quantity,
+      uncounted,
       baseline: inv && base ? { date: inv.countDate, quantity: base } : null,
       purchased: p,
       lost: l,

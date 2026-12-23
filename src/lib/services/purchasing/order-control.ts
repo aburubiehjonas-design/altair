@@ -87,7 +87,8 @@ export interface PendingCredit {
   supplierName: string;
   orderId: string | null;
   orderNumber: string | null;
-  status: "open" | "sent";
+  status: "open" | "sent" | "partial";
+  /** Montant encore attendu : demande moins avoirs déjà reçus. */
   totalHt: Money;
   since: string;
   days: number;
@@ -119,7 +120,8 @@ export function controlStatus(
   if (r.invoice.state === "non_connecte") missing.push("Pennylane non connecté");
   else if (r.invoice.state === "aucune_facture") missing.push("facture pas encore dans Pennylane");
   else if (r.invoice.state === "lignes_absentes") missing.push("facture Pennylane sans détail des lignes");
-  const gap = r.bl.status === "ecart" || r.invoice.status === "ecart";
+  // Facture conforme à la réception : l'écart du bon de livraison n'a rien coûté, il n'y a rien à réclamer (C03-004).
+  const gap = r.invoice.status === "ecart" || (r.invoice.status !== "ok" && r.bl.status === "ecart");
   if (gap) {
     if (r.credits.open > 0 || !r.credits.creditedHt.isZero())
       return { status: r.credits.open > 0 ? "avoir" : "traite", missing };
@@ -333,13 +335,25 @@ export async function pendingCredits(
       and(
         eq(C.organizationId, ctx.organizationId),
         inArray(C.establishmentId, scope),
-        inArray(C.status, ["open", "sent"]),
+        inArray(C.status, ["open", "sent", "partial"]),
       ),
     );
+  // Avoir partiel reçu (C03-005) : le reste se relance comme une demande sans réponse, compté depuis le dernier avoir reçu.
+  const partial = rows.filter((x) => x.r.status === "partial").map((x) => x.r.id);
+  const R = schema.creditRequestReceipts;
+  const receipts = partial.length
+    ? await dbx
+        .select({ id: R.requestId, amountHt: R.amountHt, createdAt: R.createdAt })
+        .from(R)
+        .where(and(eq(R.organizationId, ctx.organizationId), inArray(R.requestId, partial), isNull(R.cancelledAt)))
+    : [];
   return rows
     .map(({ r, supplierName, establishmentName, orderNumber }) => {
-      const last = r.lastRemindedAt ?? r.sentAt;
-      const since = r.status === "sent" && last ? parisDate(last) : r.requestDate;
+      const got = receipts.filter((x) => x.id === r.id);
+      const last = [r.lastRemindedAt ?? r.sentAt, ...got.map((x) => x.createdAt)]
+        .filter((d): d is Date => !!d)
+        .sort((a, b) => b.getTime() - a.getTime())[0];
+      const since = r.status !== "open" && last ? parisDate(last) : r.requestDate;
       return {
         id: r.id,
         number: r.number,
@@ -347,8 +361,8 @@ export async function pendingCredits(
         supplierName,
         orderId: r.purchaseOrderId,
         orderNumber,
-        status: r.status as "open" | "sent",
-        totalHt: Money.of(r.totalHt),
+        status: r.status as PendingCredit["status"],
+        totalHt: Money.of(r.totalHt).sub(Money.sum(got.map((x) => Money.of(x.amountHt)))),
         since,
         days: daysBetween(since, asOf),
         reminders: r.reminderCount,

@@ -271,7 +271,7 @@ export default async function GapPage({
             <p className="mt-3 text-xs text-muted">
               Réel = stock initial + entrées (factures hors commande − avoirs, réceptions) − stock final. Inexpliqué =
               réel − pertes − théorique : positif, plus consommé qu&apos;attendu (portions, gaspillage non déclaré, vol,
-              ventes non importées). Produit non compté : compté 0. Théorique : composition actuelle des fiches
+              ventes non importées). Produit laissé vide à la fin : hors des totaux ; laissé vide au début : pris à 0. Théorique : composition actuelle des fiches
               appliquée aux ventes de la période. Estimation de gestion, Pennylane reste la comptabilité officielle.
             </p>
           </div>

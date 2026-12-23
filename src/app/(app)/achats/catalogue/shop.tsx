@@ -119,25 +119,24 @@ const lineHt = (it: CatalogItem, supplierId: string, amount: string) => {
   const o = it.offers.find((x) => x.supplierId === supplierId);
   return o ? Money.of(qtyOf(it, supplierId, amount).times(o.unitPriceHt)).round() : null;
 };
-/** Quantité proposée (en colis de la fiche) ramenée aux colis du fournisseur choisi, arrondie au colis supérieur. */
-const proposedFor = (it: CatalogItem, supplierId: string) => {
-  if (!it.suggested) return "1";
-  const qty = new D(it.suggested).times(it.packSize ?? "1"),
-    size = packOf(it, supplierId).size;
-  return (size ? qty.div(size).ceil().clamp(1, 9999999) : qty).toString();
+/** Unités de stock ramenées aux colis du fournisseur choisi, arrondies au colis supérieur. */
+const inPacksOf = (it: CatalogItem, supplierId: string, units: D) => {
+  const size = packOf(it, supplierId).size;
+  return (size ? units.div(size).ceil().clamp(1, 9999999) : units).toString();
+};
+/** Quantité proposée (en unités de stock, C03-001) dans les colis du fournisseur choisi. */
+const proposedFor = (it: CatalogItem, supplierId: string) =>
+  it.suggested ? inPacksOf(it, supplierId, new D(it.suggested)) : "1";
+/** « Proposé : 2 colis de 12 » : la quantité et le colis que le bouton + ajoutera vraiment. */
+const proposedLabel = (it: CatalogItem, supplierId: string) => {
+  const { size, label } = packOf(it, supplierId);
+  return `${formatQuantity(proposedFor(it, supplierId))} ${size ? `${(label ?? "Colis").toLowerCase()} de ${formatQuantity(size)}` : it.unit}`;
 };
 /** Même quantité (en unités de stock) chez un autre fournisseur, en ses colis, arrondie au colis supérieur (v0.695). */
-const amountAt = (it: CatalogItem, from: string, to: string, amount: string) => {
-  const qty = qtyOf(it, from, amount),
-    size = packOf(it, to).size;
-  return (size ? qty.div(size).ceil().clamp(1, 9999999) : qty).toString();
-};
-/** Quantité habituelle (colis de la fiche) ramenée aux colis du fournisseur, comme la quantité proposée. */
-const usualFor = (it: CatalogItem, supplierId: string) => {
-  const qty = new D(it.usual!.quantity).times(it.packSize ?? "1"),
-    size = packOf(it, supplierId).size;
-  return (size ? qty.div(size).ceil().clamp(1, 9999999) : qty).toString();
-};
+const amountAt = (it: CatalogItem, from: string, to: string, amount: string) =>
+  inPacksOf(it, to, qtyOf(it, from, amount));
+/** Quantité habituelle (en unités de stock) ramenée aux colis du fournisseur, comme la quantité proposée. */
+const usualFor = (it: CatalogItem, supplierId: string) => inPacksOf(it, supplierId, new D(it.usual!.quantity));
 /** Produits par page (v0.257, demande du porteur) : 906 lignes d'un bloc rendaient le téléphone lent à chaque ajout. */
 const PAGE = 50;
 /** Produits du tout premier dessin de la page (v0.677). */
@@ -745,7 +744,9 @@ export function CatalogShop({
                 (it) =>
                   it.suggested &&
                   (it.cheapest ?? it.offers[0]?.supplierId) === g.s.id &&
-                  !g.lines.some((x) => x.it.itemId === it.itemId && new D(x.line.amount).gte(it.suggested!)) &&
+                  !g.lines.some(
+                    (x) => x.it.itemId === it.itemId && new D(x.line.amount).gte(proposedFor(it, g.s.id)),
+                  ) &&
                   !cart.some((l) => l.itemId === it.itemId && l.supplierId !== g.s.id),
               );
               return (
@@ -1002,14 +1003,12 @@ export function CatalogShop({
                         {missing.slice(0, 5).map((it) => (
                           <li key={it.itemId} className="flex items-center justify-between gap-2">
                             <span>
-                              {it.name} : {formatQuantity(it.suggested!)}{" "}
-                              {it.packSize ? (it.packLabel ?? "colis").toLowerCase() : it.unit} proposé
-                              {Number(it.suggested) > 1 ? "s" : ""}
+                              {it.name} : {proposedLabel(it, g.s.id)}
                             </span>
                             <button
                               type="button"
                               className="shrink-0 font-semibold text-accent"
-                              onClick={() => setLine(it.itemId, g.s.id, new D(it.suggested!).toString())}
+                              onClick={() => setLine(it.itemId, g.s.id, proposedFor(it, g.s.id))}
                             >
                               Ajouter
                             </button>
@@ -1756,8 +1755,7 @@ const ShopRow = memo(function ShopRow({
         {supplierLine}
         {it.suggested && !line && (
           <p className="text-xs text-warning" data-suggested={it.suggestedFrom ?? undefined}>
-            {it.suggestedFrom === "habitude" ? "D'habitude" : "Proposé"} : {formatQuantity(it.suggested)}{" "}
-            {it.packSize ? (it.packLabel ?? "colis") : it.unit}
+            {it.suggestedFrom === "habitude" ? "D'habitude" : "Proposé"} : {proposedLabel(it, chosen)}
           </p>
         )}
         <div className="mt-auto space-y-2 pt-1">
@@ -1792,8 +1790,7 @@ const ShopRow = memo(function ShopRow({
             <div className="mt-1.5 @2xl:mt-3">{supplierLine}</div>
             {it.suggested && !line && (
               <p className="mt-1 text-xs text-warning" data-suggested={it.suggestedFrom ?? undefined}>
-                {it.suggestedFrom === "habitude" ? "D'habitude" : "Proposé"} : {formatQuantity(it.suggested)}{" "}
-                {it.packSize ? (it.packLabel ?? "colis") : it.unit}
+                {it.suggestedFrom === "habitude" ? "D'habitude" : "Proposé"} : {proposedLabel(it, chosen)}
               </p>
             )}
           </div>

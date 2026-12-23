@@ -11,12 +11,13 @@ import { recordCreditReceipt } from "@/lib/services/finance/credit-receipts";
 import { saveMailSettings } from "@/lib/services/core/mail";
 import {
   boardTotals,
+  controlStatus,
   orderControlBoard,
   pendingCredits,
   recoveredCredits,
 } from "@/lib/services/purchasing/order-control";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
-import { addDays } from "@/lib/finance";
+import { addDays, Money } from "@/lib/finance";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 // Données fictives uniquement ; facture Pennylane posée directement (aucun appel réseau, Pennylane en lecture seule).
@@ -197,5 +198,46 @@ describe("Contrôle des commandes : commande, bon de livraison, facture Pennylan
     const r1 = (await orderControlBoard(A.ctx, [est], period)).rows.find((r) => r.orderId === po1)!;
     expect([r1.status, r1.credits.creditedHt.toFixed()]).toEqual(["traite", "10.00"]);
     expect(boardTotals((await orderControlBoard(A.ctx, [est], period)).rows).toRecover.toFixed()).toBe("0.00");
+  });
+
+  it("avoir partiel : le reste se relance 7 jours après le dernier avoir reçu (C03-005)", async () => {
+    const cr = await createCreditRequest(A.ctx, {
+      establishmentId: est,
+      supplierId: sup,
+      requestDate: addDays(TODAY, -30),
+      lines: [
+        { itemId: beurre, label: "Beurre doux", unit: "kg", reason: "manquant", quantity: "5", unitPriceHt: "8" },
+      ],
+    });
+    await markCreditRequestSent(A.ctx, cr.id);
+    const ago = (n: number) => new Date(Date.now() - n * 86_400_000);
+    await db
+      .update(schema.creditRequests)
+      .set({ sentAt: ago(30) })
+      .where(eq(schema.creditRequests.id, cr.id));
+    await recordCreditReceipt(A.ctx, cr.id, { creditNoteNumber: "AV-P1", creditNoteDate: TODAY, amountHt: "15" });
+    const mine = async () => (await pendingCredits(A.ctx, [est], TODAY)).filter((p) => p.id === cr.id);
+    expect(await mine()).toEqual([]); // un avoir vient d'arriver : on laisse le temps au fournisseur
+    await db
+      .update(schema.creditRequestReceipts)
+      .set({ createdAt: ago(12) })
+      .where(eq(schema.creditRequestReceipts.requestId, cr.id));
+    expect((await mine()).map((p) => [p.status, p.totalHt.toFixed(), p.days >= 11 && p.days <= 13])).toEqual([
+      ["partial", "25.00", true],
+    ]);
+  });
+
+  it("écart sur le bon de livraison mais facture conforme : rien à réclamer (C03-004)", () => {
+    const row = (bl: string, invoice: string) =>
+      controlStatus({
+        orderStatus: "received",
+        bl: { state: "lu", status: bl },
+        invoice: { state: "compare", status: invoice },
+        credits: { open: 0, creditedHt: Money.zero() },
+        acknowledged: false,
+      } as unknown as Parameters<typeof controlStatus>[0]).status;
+    expect(row("ecart", "ok")).toBe("conforme");
+    expect(row("ecart", "a_verifier")).toBe("ecart");
+    expect(row("ok", "ecart")).toBe("ecart");
   });
 });

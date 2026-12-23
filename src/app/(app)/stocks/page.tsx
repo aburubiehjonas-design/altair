@@ -1,3 +1,4 @@
+import { pluriel } from "@/lib/format/pluriel";
 import { trouve } from "@/lib/format/sans-accent";
 import { requireCentralPurchasingPage } from "@/lib/purchasing/central-guard";
 import type { Metadata } from "next";
@@ -46,7 +47,13 @@ function theoCell(r: StockRow) {
     return (
       <span
         className="text-xs font-normal text-muted"
-        title={t.since ? "Aucune vente importée depuis le dernier inventaire." : "Aucun inventaire validé."}
+        title={
+          r.uncounted
+            ? "Case laissée vide au dernier inventaire : stock inconnu."
+            : t.since
+              ? "Aucune vente importée depuis le dernier inventaire."
+              : "Aucun inventaire validé."
+        }
       >
         Donnée manquante
       </span>
@@ -119,7 +126,9 @@ export default async function StockPage({
   const known = all.filter((r) => r.quantity !== null);
   const totalValue = Money.sum(known.map((r) => r.value ?? Money.zero()));
   const alerts = all.filter((r) => r.status === "rupture" || r.status === "sous_minimum").length;
-  const noInventory = all.length > 0 && !known.length;
+  const uncounted = all.filter((r) => r.uncounted).length;
+  const noPrice = known.filter((r) => r.value === null && r.quantity!.gt(0)).length;
+  const noInventory = all.length > 0 && !known.length && !uncounted;
   const exportQs = new URLSearchParams({ e: est }).toString();
   const coverage = all[0]?.theoretical?.coverage ?? null;
   return (
@@ -149,6 +158,8 @@ export default async function StockPage({
           </p>
           <p className="mt-1 text-xs text-muted">
             {all[0] ? valuationLabel(all[0].method) : "Dernier prix d'achat"} · estimation de gestion
+            {uncounted > 0 && ` · hors ${pluriel(uncounted, "produit non compté", "produits non comptés")}`}
+            {noPrice > 0 && ` · hors ${pluriel(noPrice, "produit sans prix", "produits sans prix")}`}
           </p>
         </Card>
         <Card>
@@ -309,7 +320,12 @@ export default async function StockPage({
                     </td>
                     <td className="num text-right font-medium">
                       {r.quantity === null ? (
-                        <span className="text-xs font-normal text-muted">Donnée manquante</span>
+                        <span
+                          className="text-xs font-normal text-muted"
+                          title={r.uncounted ? "Case laissée vide au dernier inventaire." : "Aucun inventaire validé."}
+                        >
+                          {r.uncounted ? "Non compté" : "Donnée manquante"}
+                        </span>
                       ) : (
                         `${formatQuantity(r.quantity)} ${r.item.unit}`
                       )}
