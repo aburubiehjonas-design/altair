@@ -348,7 +348,7 @@ Appareils activés pour les notifications push (Web Push) : un par navigateur et
 
 Clés étrangères : `organization_id` → organizations(id), suppression en cascade ; `user_id` → users(id), suppression en cascade.
 
-Index : `push_subscriptions_endpoint_uq` (unique) `btree (endpoint)` ; `push_subscriptions_org_id_uq` (unique) `btree (organization_id, id)` ; `push_subscriptions_pkey` (clé primaire) `btree (id)` ; `push_subscriptions_user_id_fkx` `btree (user_id)` ; `push_subscriptions_user_idx` `btree (organization_id, user_id)`.
+Index : `push_subscriptions_endpoint_uq` (unique) `btree (endpoint)` ; `push_subscriptions_id_org_uq` (unique) `btree (id, organization_id)` ; `push_subscriptions_pkey` (clé primaire) `btree (id)` ; `push_subscriptions_user_id_fkx` `btree (user_id)` ; `push_subscriptions_user_idx` `btree (organization_id, user_id)`.
 
 <a id="t-recovery_codes"></a>
 
@@ -817,7 +817,7 @@ Rôle non décrit dans le schéma.
 
 Clés étrangères : `company_id` → companies(id), suppression refusée ; `organization_id` → organizations(id), suppression en cascade ; `organization_id, company_id` → companies(organization_id, id), suppression aucune action.
 
-Index : `establishments_company_id_fk_idx` `btree (company_id)` ; `establishments_org_id_uq` (unique) `btree (organization_id, id)` ; `establishments_org_idx` `btree (organization_id)` ; `establishments_pkey` (clé primaire) `btree (id)`.
+Index : `establishments_company_id_fk_idx` `btree (company_id)` ; `establishments_id_org_uq` (unique) `btree (id, organization_id)` ; `establishments_org_idx` `btree (organization_id)` ; `establishments_pkey` (clé primaire) `btree (id)`.
 
 Contrôles : `establishments_kind_ck` `CHECK ((kind = ANY (ARRAY['restaurant'::text, 'brasserie'::text, 'rapide'::text, 'cafe'::text, 'bar'::text, 'autre'::text])))` ; `establishments_signature_auto_ck` `CHECK (((planning_signature_auto IS NULL) OR (planning_signature_auto = ANY (ARRAY['semaine'::text, 'mois'::text]))))`.
 
@@ -957,7 +957,7 @@ Notifications dans l'application (cloche de l'en-tête) ; lues quand la personne
 
 Clés étrangères : `organization_id` → organizations(id), suppression en cascade ; `user_id` → users(id), suppression en cascade.
 
-Index : `notifications_org_id_uq` (unique) `btree (organization_id, id)` ; `notifications_pkey` (clé primaire) `btree (id)` ; `notifications_user_id_fkx` `btree (user_id)` ; `notifications_user_idx` `btree (organization_id, user_id, read_at, created_at)`.
+Index : `notifications_id_org_uq` (unique) `btree (id, organization_id)` ; `notifications_pkey` (clé primaire) `btree (id)` ; `notifications_user_id_fkx` `btree (user_id)` ; `notifications_user_idx` `btree (organization_id, user_id, read_at, created_at)`.
 
 Contrôles : `notifications_kind_ck` `CHECK ((kind ~ '^\S{1,80}$'::text))`.
 
@@ -1207,7 +1207,7 @@ Pointages : heure posée par le serveur (borne en ligne), par la tablette (hors 
 
 Clés étrangères : `created_by` → users(id), suppression aucune action ; `employee_id` → employees(id), suppression en cascade ; `establishment_id` → establishments(id), suppression en cascade ; `organization_id` → organizations(id), suppression en cascade ; `organization_id, employee_id` → employees(organization_id, id), suppression en cascade ; `organization_id, establishment_id` → establishments(organization_id, id), suppression en cascade ; `reviewed_by` → users(id), suppression aucune action.
 
-Index : `clock_events_created_by_fkx` `btree (created_by)` ; `clock_events_emp_day_idx` `btree (employee_id, day, at)` ; `clock_events_est_day_idx` `btree (establishment_id, day)` ; `clock_events_org_id_uq` (unique) `btree (organization_id, id)` ; `clock_events_organization_id_fk_idx` `btree (organization_id)` ; `clock_events_pkey` (clé primaire) `btree (id)` ; `clock_events_reviewed_by_fkx` `btree (reviewed_by)`.
+Index : `clock_events_created_by_fkx` `btree (created_by)` ; `clock_events_emp_day_idx` `btree (employee_id, day, at)` ; `clock_events_est_day_idx` `btree (establishment_id, day)` ; `clock_events_id_org_uq` (unique) `btree (id, organization_id)` ; `clock_events_organization_id_fk_idx` `btree (organization_id)` ; `clock_events_pkey` (clé primaire) `btree (id)` ; `clock_events_reviewed_by_fkx` `btree (reviewed_by)`.
 
 Contrôles : `clock_events_kind_ck` `CHECK ((kind = ANY (ARRAY['in'::text, 'break_start'::text, 'break_end'::text, 'out'::text])))` ; `clock_events_source_ck` `CHECK ((source = ANY (ARRAY['borne'::text, 'manuel'::text, 'hors_ligne'::text, 'qr'::text, 'telephone'::text])))` ; `clock_events_status_ck` `CHECK ((status = ANY (ARRAY['ok'::text, 'a_valider'::text, 'annule'::text])))`.
 
@@ -1310,7 +1310,7 @@ Contrat de travail (et ses avenants : un avenant crée une nouvelle ligne liée 
 
 Clés étrangères : `amends_id` → employee_contracts(id), suppression refusée ; `created_by` → users(id), suppression aucune action ; `employee_id` → employees(id), suppression en cascade ; `organization_id` → organizations(id), suppression en cascade ; `organization_id, amends_id` → employee_contracts(organization_id, id), suppression aucune action ; `organization_id, employee_id` → employees(organization_id, id), suppression en cascade.
 
-Index : `employee_contracts_amends_id_fk_idx` `btree (amends_id)` ; `employee_contracts_created_by_fkx` `btree (created_by)` ; `employee_contracts_emp_idx` `btree (employee_id, start_date)` ; `employee_contracts_org_id_uq` (unique) `btree (organization_id, id)` ; `employee_contracts_organization_id_fk_idx` `btree (organization_id)` ; `employee_contracts_pkey` (clé primaire) `btree (id)`.
+Index : `employee_contracts_amends_id_fk_idx` `btree (amends_id)` ; `employee_contracts_created_by_fkx` `btree (created_by)` ; `employee_contracts_emp_idx` `btree (employee_id, start_date)` ; `employee_contracts_id_org_uq` (unique) `btree (id, organization_id)` ; `employee_contracts_organization_id_fk_idx` `btree (organization_id)` ; `employee_contracts_pkey` (clé primaire) `btree (id)`.
 
 Contrôles : `employee_contracts_category_ck` `CHECK ((category = ANY (ARRAY['employe'::text, 'agent_maitrise'::text, 'cadre'::text])))` ; `employee_contracts_dates_ck` `CHECK (((end_date IS NULL) OR (end_date >= start_date)))` ; `employee_contracts_dpae_ck` `CHECK ((((dpae_status IS NULL) OR (dpae_status = ANY (ARRAY['enregistree'::text, 'non_concernee_declaree'::text]))) AND ((dpae_status IS DISTINCT FROM 'enregistree'::text) OR (dpae_declared_on IS NOT NULL)) AND ((dpae_status IS DISTINCT FROM 'non_concernee_declaree'::text) OR (dpae_note IS NOT NULL))))` ; `employee_contracts_hire_time_ck` `CHECK (((hire_time IS NULL) OR (hire_time ~ '^([01][0-9]\|2[0-3]):[0-5][0-9]$'::text)))` ; `employee_contracts_hours_ck` `CHECK (((weekly_hours IS NULL) OR ((weekly_hours > (0)::numeric) AND (weekly_hours <= (48)::numeric))))` ; `employee_contracts_kind_ck` `CHECK ((kind = ANY (ARRAY['cdi'::text, 'cdd'::text, 'extra'::text, 'saisonnier'::text, 'apprentissage'::text, 'professionnalisation'::text, 'stage'::text, 'dirigeant'::text])))` ; `employee_contracts_meal_ck` `CHECK (((meal_benefit IS NULL) OR (meal_benefit = ANY (ARRAY['nature'::text, 'indemnite'::text, 'aucun'::text]))))` ; `employee_contracts_rate_ck` `CHECK ((((hourly_rate_gross IS NULL) OR (hourly_rate_gross >= (0)::numeric)) AND ((monthly_gross IS NULL) OR (monthly_gross >= (0)::numeric))))` ; `employee_contracts_time_measure_ck` `CHECK ((time_measure = ANY (ARRAY['heures'::text, 'jours'::text])))`.
 
@@ -1340,7 +1340,7 @@ Fichiers du salarié déposés par la direction (bulletins de paie, pièces, doc
 
 Clés étrangères : `duplicate_of_id` → employee_files(id), suppression mise à vide ; `employee_id` → employees(id), suppression en cascade ; `organization_id` → organizations(id), suppression en cascade ; `organization_id, duplicate_of_id` → employee_files(organization_id, id), suppression aucune action ; `organization_id, employee_id` → employees(organization_id, id), suppression en cascade ; `uploaded_by` → users(id), suppression aucune action.
 
-Index : `employee_files_duplicate_of_id_fk_idx` `btree (duplicate_of_id)` ; `employee_files_emp_idx` `btree (employee_id)` ; `employee_files_org_id_uq` (unique) `btree (organization_id, id)` ; `employee_files_pkey` (clé primaire) `btree (id)` ; `employee_files_sha_idx` `btree (organization_id, sha256)` ; `employee_files_uploaded_by_fkx` `btree (uploaded_by)`.
+Index : `employee_files_duplicate_of_id_fk_idx` `btree (duplicate_of_id)` ; `employee_files_emp_idx` `btree (employee_id)` ; `employee_files_id_org_uq` (unique) `btree (id, organization_id)` ; `employee_files_pkey` (clé primaire) `btree (id)` ; `employee_files_sha_idx` `btree (organization_id, sha256)` ; `employee_files_uploaded_by_fkx` `btree (uploaded_by)`.
 
 Contrôles : `employee_files_size_ck` `CHECK ((size <= 5242880))`.
 
@@ -1730,7 +1730,7 @@ Poste à pourvoir (recrutement).
 
 Clés étrangères : `created_by` → users(id), suppression aucune action ; `establishment_id` → establishments(id), suppression en cascade ; `organization_id` → organizations(id), suppression en cascade ; `organization_id, establishment_id` → establishments(organization_id, id), suppression en cascade.
 
-Index : `job_openings_created_by_fkx` `btree (created_by)` ; `job_openings_establishment_id_fk_idx` `btree (establishment_id)` ; `job_openings_org_id_uq` (unique) `btree (organization_id, id)` ; `job_openings_org_idx` `btree (organization_id, establishment_id, status)` ; `job_openings_pkey` (clé primaire) `btree (id)`.
+Index : `job_openings_created_by_fkx` `btree (created_by)` ; `job_openings_establishment_id_fk_idx` `btree (establishment_id)` ; `job_openings_id_org_uq` (unique) `btree (id, organization_id)` ; `job_openings_org_idx` `btree (organization_id, establishment_id, status)` ; `job_openings_pkey` (clé primaire) `btree (id)`.
 
 Contrôles : `job_openings_contract_kind_ck` `CHECK ((contract_kind = ANY (ARRAY['cdi'::text, 'cdd'::text, 'extra'::text, 'saisonnier'::text, 'apprentissage'::text, 'professionnalisation'::text, 'stage'::text, 'dirigeant'::text])))` ; `job_openings_hours_ck` `CHECK (((weekly_hours IS NULL) OR ((weekly_hours > (0)::numeric) AND (weekly_hours <= (48)::numeric))))` ; `job_openings_status_ck` `CHECK ((status = ANY (ARRAY['ouvert'::text, 'pourvu'::text, 'ferme'::text])))`.
 
@@ -1760,7 +1760,7 @@ Fiche de poste (Administratif, v0.801) : une fiche par métier et par établisse
 
 Clés étrangères : `created_by` → users(id), suppression aucune action ; `establishment_id` → establishments(id), suppression en cascade ; `organization_id` → organizations(id), suppression en cascade ; `organization_id, establishment_id` → establishments(organization_id, id), suppression en cascade.
 
-Index : `job_sheets_created_by_fkx` `btree (created_by)` ; `job_sheets_est_idx` `btree (organization_id, establishment_id)` ; `job_sheets_establishment_fkx` `btree (establishment_id)` ; `job_sheets_org_id_uq` (unique) `btree (organization_id, id)` ; `job_sheets_pkey` (clé primaire) `btree (id)`.
+Index : `job_sheets_created_by_fkx` `btree (created_by)` ; `job_sheets_est_idx` `btree (organization_id, establishment_id)` ; `job_sheets_establishment_fkx` `btree (establishment_id)` ; `job_sheets_id_org_uq` (unique) `btree (id, organization_id)` ; `job_sheets_pkey` (clé primaire) `btree (id)`.
 
 Contrôles : `job_sheets_pdf_ck` `CHECK (((pdf IS NULL) = (pdf_name IS NULL)))` ; `job_sheets_version_ck` `CHECK ((version >= 1))`.
 
@@ -1856,7 +1856,7 @@ Modèle d'intégration de l'organisation : étapes proposées à chaque nouvel a
 
 Clés étrangères : `organization_id` → organizations(id), suppression en cascade.
 
-Index : `onboarding_steps_org_id_uq` (unique) `btree (organization_id, id)` ; `onboarding_steps_org_idx` `btree (organization_id)` ; `onboarding_steps_pkey` (clé primaire) `btree (id)`.
+Index : `onboarding_steps_id_org_uq` (unique) `btree (id, organization_id)` ; `onboarding_steps_org_idx` `btree (organization_id)` ; `onboarding_steps_pkey` (clé primaire) `btree (id)`.
 
 Contrôles : `onboarding_steps_offset_ck` `CHECK (((day_offset >= '-60'::integer) AND (day_offset <= 365)))`.
 
@@ -2266,7 +2266,7 @@ QCM d'un jour donné : questions figées à la première ouverture (la bonne ré
 
 Clés étrangères : `establishment_id` → establishments(id), suppression en cascade ; `organization_id` → organizations(id), suppression en cascade ; `organization_id, establishment_id` → establishments(organization_id, id), suppression en cascade.
 
-Index : `sales_quizzes_org_id_uq` (unique) `btree (organization_id, id)` ; `sales_quizzes_organization_fkx` `btree (organization_id)` ; `sales_quizzes_pkey` (clé primaire) `btree (id)` ; `sales_quizzes_uq` (unique) `btree (establishment_id, day)`.
+Index : `sales_quizzes_id_org_uq` (unique) `btree (id, organization_id)` ; `sales_quizzes_organization_fkx` `btree (organization_id)` ; `sales_quizzes_pkey` (clé primaire) `btree (id)` ; `sales_quizzes_uq` (unique) `btree (establishment_id, day)`.
 
 <a id="t-shift_templates"></a>
 
@@ -2404,7 +2404,7 @@ Compétence du référentiel de l'organisation (équipe vide = toutes).
 
 Clés étrangères : `organization_id` → organizations(id), suppression en cascade.
 
-Index : `skills_name_uq` (unique) `btree (organization_id, lower(name)) WHERE (archived_at IS NULL)` ; `skills_org_id_uq` (unique) `btree (organization_id, id)` ; `skills_organization_id_fk_idx` `btree (organization_id)` ; `skills_pkey` (clé primaire) `btree (id)`.
+Index : `skills_id_org_uq` (unique) `btree (id, organization_id)` ; `skills_name_uq` (unique) `btree (organization_id, lower(name)) WHERE (archived_at IS NULL)` ; `skills_organization_id_fk_idx` `btree (organization_id)` ; `skills_pkey` (clé primaire) `btree (id)`.
 
 <a id="t-staff_meals"></a>
 
@@ -2606,7 +2606,7 @@ Liste de contrôle remplie : réponses figées (libellé du point, oui / non / n
 
 Clés étrangères : `cancelled_by` → users(id), suppression aucune action ; `establishment_id` → establishments(id), suppression refusée ; `organization_id` → organizations(id), suppression en cascade ; `organization_id, establishment_id` → establishments(organization_id, id), suppression aucune action ; `organization_id, template_id` → checklist_templates(organization_id, id), suppression aucune action ; `recorded_by` → users(id), suppression aucune action ; `template_id` → checklist_templates(id), suppression refusée.
 
-Index : `checklist_runs_cancelled_by_fkx` `btree (cancelled_by)` ; `checklist_runs_client_ref_uq` (unique) `btree (organization_id, client_ref) WHERE (client_ref IS NOT NULL)` ; `checklist_runs_est_idx` `btree (organization_id, establishment_id, done_at)` ; `checklist_runs_establishment_id_fk_idx` `btree (establishment_id)` ; `checklist_runs_org_id_uq` (unique) `btree (organization_id, id)` ; `checklist_runs_pkey` (clé primaire) `btree (id)` ; `checklist_runs_recorded_by_fkx` `btree (recorded_by)` ; `checklist_runs_template_id_fk_idx` `btree (template_id)`.
+Index : `checklist_runs_cancelled_by_fkx` `btree (cancelled_by)` ; `checklist_runs_client_ref_uq` (unique) `btree (organization_id, client_ref) WHERE (client_ref IS NOT NULL)` ; `checklist_runs_est_idx` `btree (organization_id, establishment_id, done_at)` ; `checklist_runs_establishment_id_fk_idx` `btree (establishment_id)` ; `checklist_runs_id_org_uq` (unique) `btree (id, organization_id)` ; `checklist_runs_pkey` (clé primaire) `btree (id)` ; `checklist_runs_recorded_by_fkx` `btree (recorded_by)` ; `checklist_runs_template_id_fk_idx` `btree (template_id)`.
 
 Déclencheurs : `checklist_runs_cancel_only`, `checklist_runs_no_delete`, `checklist_runs_no_truncate`.
 
@@ -2634,7 +2634,7 @@ Modèles de listes de contrôle (ouverture, fermeture…) et leurs points de con
 
 Clés étrangères : `created_by` → users(id), suppression aucune action ; `establishment_id` → establishments(id), suppression refusée ; `organization_id` → organizations(id), suppression en cascade ; `organization_id, establishment_id` → establishments(organization_id, id), suppression aucune action.
 
-Index : `checklist_templates_created_by_fkx` `btree (created_by)` ; `checklist_templates_est_idx` `btree (organization_id, establishment_id)` ; `checklist_templates_establishment_id_fk_idx` `btree (establishment_id)` ; `checklist_templates_org_id_uq` (unique) `btree (organization_id, id)` ; `checklist_templates_pkey` (clé primaire) `btree (id)`.
+Index : `checklist_templates_created_by_fkx` `btree (created_by)` ; `checklist_templates_est_idx` `btree (organization_id, establishment_id)` ; `checklist_templates_establishment_id_fk_idx` `btree (establishment_id)` ; `checklist_templates_id_org_uq` (unique) `btree (id, organization_id)` ; `checklist_templates_pkey` (clé primaire) `btree (id)`.
 
 Contrôles : `checklist_templates_moment_ck` `CHECK (((moment IS NULL) OR (moment = ANY (ARRAY['ouverture'::text, 'service'::text, 'fermeture'::text]))))`.
 
@@ -2684,7 +2684,7 @@ Actes de nettoyage : qui a nettoyé quoi et quand.
 
 Clés étrangères : `cancelled_by` → users(id), suppression aucune action ; `establishment_id` → establishments(id), suppression refusée ; `organization_id` → organizations(id), suppression en cascade ; `organization_id, establishment_id` → establishments(organization_id, id), suppression aucune action ; `organization_id, task_id` → cleaning_tasks(organization_id, id), suppression aucune action ; `recorded_by` → users(id), suppression aucune action ; `task_id` → cleaning_tasks(id), suppression refusée.
 
-Index : `cleaning_records_cancelled_by_fkx` `btree (cancelled_by)` ; `cleaning_records_client_ref_uq` (unique) `btree (organization_id, client_ref, task_id) WHERE (client_ref IS NOT NULL)` ; `cleaning_records_est_idx` `btree (organization_id, establishment_id, done_at)` ; `cleaning_records_establishment_id_fk_idx` `btree (establishment_id)` ; `cleaning_records_org_id_uq` (unique) `btree (organization_id, id)` ; `cleaning_records_pkey` (clé primaire) `btree (id)` ; `cleaning_records_recorded_by_fkx` `btree (recorded_by)` ; `cleaning_records_task_idx` `btree (task_id, done_at)`.
+Index : `cleaning_records_cancelled_by_fkx` `btree (cancelled_by)` ; `cleaning_records_client_ref_uq` (unique) `btree (organization_id, client_ref, task_id) WHERE (client_ref IS NOT NULL)` ; `cleaning_records_est_idx` `btree (organization_id, establishment_id, done_at)` ; `cleaning_records_establishment_id_fk_idx` `btree (establishment_id)` ; `cleaning_records_id_org_uq` (unique) `btree (id, organization_id)` ; `cleaning_records_pkey` (clé primaire) `btree (id)` ; `cleaning_records_recorded_by_fkx` `btree (recorded_by)` ; `cleaning_records_task_idx` `btree (task_id, done_at)`.
 
 Déclencheurs : `cleaning_records_cancel_only`, `cleaning_records_no_delete`, `cleaning_records_no_truncate`.
 
@@ -2709,7 +2709,7 @@ Rôle non décrit dans le schéma.
 
 Clés étrangères : `organization_id` → organizations(id), suppression en cascade ; `organization_id, zone_id` → cleaning_zones(organization_id, id), suppression aucune action ; `zone_id` → cleaning_zones(id), suppression refusée.
 
-Index : `cleaning_tasks_org_id_uq` (unique) `btree (organization_id, id)` ; `cleaning_tasks_organization_id_fk_idx` `btree (organization_id)` ; `cleaning_tasks_pkey` (clé primaire) `btree (id)` ; `cleaning_tasks_zone_idx` `btree (zone_id)`.
+Index : `cleaning_tasks_id_org_uq` (unique) `btree (id, organization_id)` ; `cleaning_tasks_organization_id_fk_idx` `btree (organization_id)` ; `cleaning_tasks_pkey` (clé primaire) `btree (id)` ; `cleaning_tasks_zone_idx` `btree (zone_id)`.
 
 Contrôles : `cleaning_tasks_freq_ck` `CHECK ((frequency = ANY (ARRAY['service'::text, 'jour'::text, 'semaine'::text, 'mois'::text])))`.
 
@@ -2731,7 +2731,7 @@ Plan de nettoyage : zones (cuisine, plonge, bar…) et postes à nettoyer avec l
 
 Clés étrangères : `establishment_id` → establishments(id), suppression refusée ; `organization_id` → organizations(id), suppression en cascade ; `organization_id, establishment_id` → establishments(organization_id, id), suppression aucune action.
 
-Index : `cleaning_zones_est_idx` `btree (organization_id, establishment_id)` ; `cleaning_zones_establishment_id_fk_idx` `btree (establishment_id)` ; `cleaning_zones_org_id_uq` (unique) `btree (organization_id, id)` ; `cleaning_zones_pkey` (clé primaire) `btree (id)`.
+Index : `cleaning_zones_est_idx` `btree (organization_id, establishment_id)` ; `cleaning_zones_establishment_id_fk_idx` `btree (establishment_id)` ; `cleaning_zones_id_org_uq` (unique) `btree (id, organization_id)` ; `cleaning_zones_pkey` (clé primaire) `btree (id)`.
 
 <a id="t-compliance_items"></a>
 
@@ -2786,7 +2786,7 @@ Méthodes de refroidissement rapide de l'établissement (v0.325) : cellule, bain
 
 Clés étrangères : `created_by` → users(id), suppression aucune action ; `equipment_id` → equipment(id), suppression mise à vide ; `establishment_id` → establishments(id), suppression refusée ; `organization_id` → organizations(id), suppression en cascade ; `organization_id, equipment_id` → equipment(organization_id, id), suppression aucune action ; `organization_id, establishment_id` → establishments(organization_id, id), suppression aucune action.
 
-Index : `cooling_methods_created_by_fkx` `btree (created_by)` ; `cooling_methods_equipment_idx` `btree (equipment_id)` ; `cooling_methods_est_idx` `btree (establishment_id)` ; `cooling_methods_org_id_uq` (unique) `btree (organization_id, id)` ; `cooling_methods_org_idx` `btree (organization_id, establishment_id)` ; `cooling_methods_pkey` (clé primaire) `btree (id)`.
+Index : `cooling_methods_created_by_fkx` `btree (created_by)` ; `cooling_methods_equipment_idx` `btree (equipment_id)` ; `cooling_methods_est_idx` `btree (establishment_id)` ; `cooling_methods_id_org_uq` (unique) `btree (id, organization_id)` ; `cooling_methods_org_idx` `btree (organization_id, establishment_id)` ; `cooling_methods_pkey` (clé primaire) `btree (id)`.
 
 Contrôles : `cooling_methods_every_ck` `CHECK (((check_every_minutes IS NULL) OR ((check_every_minutes >= 5) AND (check_every_minutes <= 120))))` ; `cooling_methods_method_ck` `CHECK ((method = ANY (ARRAY['cellule'::text, 'bain_glace'::text, 'paliers'::text, 'autre'::text])))` ; `cooling_methods_minutes_ck` `CHECK (((max_minutes >= 10) AND (max_minutes <= 120)))` ; `cooling_methods_qty_ck` `CHECK (((max_quantity_kg IS NULL) OR (max_quantity_kg > (0)::numeric)))` ; `cooling_methods_target_ck` `CHECK (((target_temp <= (10)::numeric) AND (target_temp >= ('-5'::integer)::numeric)))`.
 
@@ -2874,7 +2874,7 @@ DUERP (v0.93, ADR-103) : unités de travail d'un établissement.
 
 Clés étrangères : `establishment_id` → establishments(id), suppression en cascade ; `organization_id` → organizations(id), suppression en cascade ; `organization_id, establishment_id` → establishments(organization_id, id), suppression en cascade.
 
-Index : `duerp_units_est_idx` `btree (organization_id, establishment_id)` ; `duerp_units_establishment_id_fk_idx` `btree (establishment_id)` ; `duerp_units_name_uq` (unique) `btree (establishment_id, lower(name)) WHERE (archived_at IS NULL)` ; `duerp_units_org_id_uq` (unique) `btree (organization_id, id)` ; `duerp_units_pkey` (clé primaire) `btree (id)`.
+Index : `duerp_units_est_idx` `btree (organization_id, establishment_id)` ; `duerp_units_establishment_id_fk_idx` `btree (establishment_id)` ; `duerp_units_id_org_uq` (unique) `btree (id, organization_id)` ; `duerp_units_name_uq` (unique) `btree (establishment_id, lower(name)) WHERE (archived_at IS NULL)` ; `duerp_units_pkey` (clé primaire) `btree (id)`.
 
 Contrôles : `duerp_units_headcount_ck` `CHECK (((headcount IS NULL) OR (headcount >= 0)))`.
 
@@ -3001,7 +3001,7 @@ Registre des actions correctives HACCP (v0.136) : ouvert automatiquement à chaq
 
 Clés étrangères : `closed_by` → users(id), suppression aucune action ; `created_by` → users(id), suppression aucune action ; `establishment_id` → establishments(id), suppression en cascade ; `organization_id` → organizations(id), suppression en cascade ; `organization_id, establishment_id` → establishments(organization_id, id), suppression en cascade ; `proposed_by` → users(id), suppression aucune action.
 
-Index : `haccp_corrective_actions_closed_by_fkx` `btree (closed_by)` ; `haccp_corrective_actions_created_by_fkx` `btree (created_by)` ; `haccp_corrective_actions_dedup_uq` (unique) `btree (organization_id, dedup_key)` ; `haccp_corrective_actions_establishment_id_fk_idx` `btree (establishment_id)` ; `haccp_corrective_actions_open_idx` `btree (organization_id, establishment_id, detected_at) WHERE (closed_at IS NULL)` ; `haccp_corrective_actions_org_id_uq` (unique) `btree (organization_id, id)` ; `haccp_corrective_actions_pkey` (clé primaire) `btree (id)` ; `haccp_corrective_actions_proposed_by_fkx` `btree (proposed_by)`.
+Index : `haccp_corrective_actions_closed_by_fkx` `btree (closed_by)` ; `haccp_corrective_actions_created_by_fkx` `btree (created_by)` ; `haccp_corrective_actions_dedup_uq` (unique) `btree (organization_id, dedup_key)` ; `haccp_corrective_actions_establishment_id_fk_idx` `btree (establishment_id)` ; `haccp_corrective_actions_id_org_uq` (unique) `btree (id, organization_id)` ; `haccp_corrective_actions_open_idx` `btree (organization_id, establishment_id, detected_at) WHERE (closed_at IS NULL)` ; `haccp_corrective_actions_pkey` (clé primaire) `btree (id)` ; `haccp_corrective_actions_proposed_by_fkx` `btree (proposed_by)`.
 
 Contrôles : `haccp_corrective_actions_close_ck` `CHECK ((((closed_at IS NULL) = (action_taken IS NULL)) AND ((closed_at IS NULL) = (closed_by IS NULL))))` ; `haccp_corrective_actions_proposal_ck` `CHECK ((((proposed_at IS NULL) = (proposed_action IS NULL)) AND ((proposed_at IS NULL) = (proposed_by IS NULL))))` ; `haccp_corrective_actions_source_ck` `CHECK ((source = ANY (ARRAY['sonde_hors_plage'::text, 'sonde_muette'::text, 'releves_manquants'::text, 'nettoyage_manquant'::text, 'date_limite'::text, 'manuel'::text, 'rappel_produit'::text, 'nuisibles'::text, 'releve_hors_plage'::text, 'thermometre'::text, 'reception'::text, 'laboratoire'::text, 'rappel_fournisseur'::text, 'tiac'::text, 'huile'::text, 'temperature_produit'::text, 'refroidissement'::text])))`.
 
@@ -3089,7 +3089,7 @@ Import de l'historique HACCP d'un autre logiciel : un fichier importé (Excel, C
 
 Clés étrangères : `cancelled_by` → users(id), suppression aucune action ; `created_by` → users(id), suppression aucune action ; `establishment_id` → establishments(id), suppression refusée ; `organization_id` → organizations(id), suppression en cascade ; `organization_id, establishment_id` → establishments(organization_id, id), suppression aucune action.
 
-Index : `haccp_import_batches_cancelled_by_fkx` `btree (cancelled_by)` ; `haccp_import_batches_created_by_fkx` `btree (created_by)` ; `haccp_import_batches_est_idx` `btree (organization_id, establishment_id, created_at)` ; `haccp_import_batches_establishment_fkx` `btree (establishment_id)` ; `haccp_import_batches_file_uq` (unique) `btree (establishment_id, sha256) WHERE (cancelled_at IS NULL)` ; `haccp_import_batches_org_id_uq` (unique) `btree (organization_id, id)` ; `haccp_import_batches_pkey` (clé primaire) `btree (id)`.
+Index : `haccp_import_batches_cancelled_by_fkx` `btree (cancelled_by)` ; `haccp_import_batches_created_by_fkx` `btree (created_by)` ; `haccp_import_batches_est_idx` `btree (organization_id, establishment_id, created_at)` ; `haccp_import_batches_establishment_fkx` `btree (establishment_id)` ; `haccp_import_batches_file_uq` (unique) `btree (establishment_id, sha256) WHERE (cancelled_at IS NULL)` ; `haccp_import_batches_id_org_uq` (unique) `btree (id, organization_id)` ; `haccp_import_batches_pkey` (clé primaire) `btree (id)`.
 
 Contrôles : `haccp_import_batches_kind_ck` `CHECK ((kind = ANY (ARRAY['mixte'::text, 'temperatures'::text, 'nettoyage'::text, 'receptions'::text, 'tracabilite'::text, 'huiles'::text, 'checklists'::text, 'produit'::text])))` ; `haccp_import_batches_size_ck` `CHECK (((file_size >= 1) AND (file_size <= 5242880)))`.
 
@@ -3254,7 +3254,7 @@ Thermomètres de l'établissement (v0.399) : vérifiés chaque mois dans l'eau g
 
 Clés étrangères : `created_by` → users(id), suppression aucune action ; `establishment_id` → establishments(id), suppression refusée ; `organization_id` → organizations(id), suppression en cascade ; `organization_id, establishment_id` → establishments(organization_id, id), suppression aucune action.
 
-Index : `haccp_thermometers_created_by_fkx` `btree (created_by)` ; `haccp_thermometers_est_idx` `btree (organization_id, establishment_id)` ; `haccp_thermometers_establishment_idx` `btree (establishment_id)` ; `haccp_thermometers_org_id_uq` (unique) `btree (organization_id, id)` ; `haccp_thermometers_pkey` (clé primaire) `btree (id)`.
+Index : `haccp_thermometers_created_by_fkx` `btree (created_by)` ; `haccp_thermometers_est_idx` `btree (organization_id, establishment_id)` ; `haccp_thermometers_establishment_idx` `btree (establishment_id)` ; `haccp_thermometers_id_org_uq` (unique) `btree (id, organization_id)` ; `haccp_thermometers_pkey` (clé primaire) `btree (id)`.
 
 Contrôles : `haccp_thermometers_kind_ck` `CHECK ((kind = ANY (ARRAY['sonde'::text, 'infrarouge'::text, 'enceinte'::text])))`.
 
@@ -3396,7 +3396,7 @@ Prélèvements laboratoire (v0.252) : contrat du laboratoire, passages (date, pr
 
 Clés étrangères : `created_by` → users(id), suppression aucune action ; `establishment_id` → establishments(id), suppression en cascade ; `organization_id` → organizations(id), suppression en cascade ; `organization_id, establishment_id` → establishments(organization_id, id), suppression en cascade.
 
-Index : `lab_contracts_created_by_fkx` `btree (created_by)` ; `lab_contracts_est_idx` `btree (establishment_id)` ; `lab_contracts_org_id_uq` (unique) `btree (organization_id, id)` ; `lab_contracts_org_idx` `btree (organization_id, establishment_id)` ; `lab_contracts_pkey` (clé primaire) `btree (id)`.
+Index : `lab_contracts_created_by_fkx` `btree (created_by)` ; `lab_contracts_est_idx` `btree (establishment_id)` ; `lab_contracts_id_org_uq` (unique) `btree (id, organization_id)` ; `lab_contracts_org_idx` `btree (organization_id, establishment_id)` ; `lab_contracts_pkey` (clé primaire) `btree (id)`.
 
 Contrôles : `lab_contracts_visits_ck` `CHECK (((visits_per_year IS NULL) OR ((visits_per_year >= 1) AND (visits_per_year <= 52))))`.
 
@@ -3459,7 +3459,7 @@ Rôle non décrit dans le schéma.
 
 Clés étrangères : `cancelled_by` → users(id), suppression aucune action ; `contract_id` → lab_contracts(id), suppression mise à vide ; `establishment_id` → establishments(id), suppression en cascade ; `organization_id` → organizations(id), suppression en cascade ; `organization_id, contract_id` → lab_contracts(organization_id, id), suppression aucune action ; `organization_id, establishment_id` → establishments(organization_id, id), suppression en cascade ; `recorded_by` → users(id), suppression aucune action.
 
-Index : `lab_visits_cancelled_by_fkx` `btree (cancelled_by)` ; `lab_visits_contract_idx` `btree (contract_id)` ; `lab_visits_est_idx` `btree (establishment_id)` ; `lab_visits_org_id_uq` (unique) `btree (organization_id, id)` ; `lab_visits_org_idx` `btree (organization_id, establishment_id, visit_on)` ; `lab_visits_pkey` (clé primaire) `btree (id)` ; `lab_visits_recorded_by_fkx` `btree (recorded_by)`.
+Index : `lab_visits_cancelled_by_fkx` `btree (cancelled_by)` ; `lab_visits_contract_idx` `btree (contract_id)` ; `lab_visits_est_idx` `btree (establishment_id)` ; `lab_visits_id_org_uq` (unique) `btree (id, organization_id)` ; `lab_visits_org_idx` `btree (organization_id, establishment_id, visit_on)` ; `lab_visits_pkey` (clé primaire) `btree (id)` ; `lab_visits_recorded_by_fkx` `btree (recorded_by)`.
 
 Contrôles : `lab_visits_result_ck` `CHECK ((result = ANY (ARRAY['en_attente'::text, 'conforme'::text, 'non_conforme'::text])))`.
 
@@ -3535,7 +3535,7 @@ Factures de réparation et d'entretien (v0.158), rattachées à une panne ou à 
 
 Clés étrangères : `cancelled_by` → users(id), suppression aucune action ; `equipment_id` → equipment(id), suppression refusée ; `establishment_id` → establishments(id), suppression refusée ; `issue_id` → maintenance_issues(id), suppression refusée ; `linked_by` → users(id), suppression aucune action ; `organization_id` → organizations(id), suppression en cascade ; `organization_id, equipment_id` → equipment(organization_id, id), suppression aucune action ; `organization_id, establishment_id` → establishments(organization_id, id), suppression aucune action ; `organization_id, issue_id` → maintenance_issues(organization_id, id), suppression aucune action ; `organization_id, pennylane_record_id` → pennylane_records(organization_id, id), suppression en cascade ; `organization_id, quote_id` → maintenance_quotes(organization_id, id), suppression aucune action ; `pennylane_record_id` → pennylane_records(id), suppression en cascade ; `quote_id` → maintenance_quotes(id), suppression refusée.
 
-Index : `maintenance_invoices_cancelled_by_fkx` `btree (cancelled_by)` ; `maintenance_invoices_equipment_id_fk_idx` `btree (equipment_id)` ; `maintenance_invoices_est_idx` `btree (organization_id, establishment_id, invoice_date)` ; `maintenance_invoices_establishment_id_fk_idx` `btree (establishment_id)` ; `maintenance_invoices_issue_idx` `btree (issue_id)` ; `maintenance_invoices_linked_by_fkx` `btree (linked_by)` ; `maintenance_invoices_org_id_uq` (unique) `btree (organization_id, id)` ; `maintenance_invoices_pennylane_record_id_fk_idx` `btree (pennylane_record_id)` ; `maintenance_invoices_pennylane_uq` (unique) `btree (pennylane_record_id) WHERE ((pennylane_record_id IS NOT NULL) AND (cancelled_at IS NULL))` ; `maintenance_invoices_pkey` (clé primaire) `btree (id)` ; `maintenance_invoices_quote_id_fk_idx` `btree (quote_id)`.
+Index : `maintenance_invoices_cancelled_by_fkx` `btree (cancelled_by)` ; `maintenance_invoices_equipment_id_fk_idx` `btree (equipment_id)` ; `maintenance_invoices_est_idx` `btree (organization_id, establishment_id, invoice_date)` ; `maintenance_invoices_establishment_id_fk_idx` `btree (establishment_id)` ; `maintenance_invoices_id_org_uq` (unique) `btree (id, organization_id)` ; `maintenance_invoices_issue_idx` `btree (issue_id)` ; `maintenance_invoices_linked_by_fkx` `btree (linked_by)` ; `maintenance_invoices_pennylane_record_id_fk_idx` `btree (pennylane_record_id)` ; `maintenance_invoices_pennylane_uq` (unique) `btree (pennylane_record_id) WHERE ((pennylane_record_id IS NOT NULL) AND (cancelled_at IS NULL))` ; `maintenance_invoices_pkey` (clé primaire) `btree (id)` ; `maintenance_invoices_quote_id_fk_idx` `btree (quote_id)`.
 
 Contrôles : `maintenance_invoices_amount_ck` `CHECK ((((amount_ht IS NOT NULL) OR (amount_ttc IS NOT NULL)) AND ((amount_ht IS NULL) OR (amount_ht >= (0)::numeric)) AND ((amount_ttc IS NULL) OR (amount_ttc >= (0)::numeric))))` ; `maintenance_invoices_kind_ck` `CHECK ((kind = ANY (ARRAY['entretien'::text, 'reparation'::text, 'controle'::text])))` ; `maintenance_invoices_source_ck` `CHECK ((source = ANY (ARRAY['pennylane'::text, 'document'::text, 'saisie'::text])))`.
 
@@ -3568,7 +3568,7 @@ Pannes signalées : statut ouvert → en_cours → resolu ; photo facultative.
 
 Clés étrangères : `equipment_id` → equipment(id), suppression refusée ; `establishment_id` → establishments(id), suppression refusée ; `organization_id` → organizations(id), suppression en cascade ; `organization_id, equipment_id` → equipment(organization_id, id), suppression aucune action ; `organization_id, establishment_id` → establishments(organization_id, id), suppression aucune action ; `reported_by` → users(id), suppression aucune action ; `resolved_by` → users(id), suppression aucune action.
 
-Index : `maintenance_issues_equipment_id_fk_idx` `btree (equipment_id)` ; `maintenance_issues_est_idx` `btree (organization_id, establishment_id, status)` ; `maintenance_issues_establishment_id_fk_idx` `btree (establishment_id)` ; `maintenance_issues_org_id_uq` (unique) `btree (organization_id, id)` ; `maintenance_issues_pkey` (clé primaire) `btree (id)` ; `maintenance_issues_reported_by_fkx` `btree (reported_by)` ; `maintenance_issues_resolved_by_fkx` `btree (resolved_by)`.
+Index : `maintenance_issues_equipment_id_fk_idx` `btree (equipment_id)` ; `maintenance_issues_est_idx` `btree (organization_id, establishment_id, status)` ; `maintenance_issues_establishment_id_fk_idx` `btree (establishment_id)` ; `maintenance_issues_id_org_uq` (unique) `btree (id, organization_id)` ; `maintenance_issues_pkey` (clé primaire) `btree (id)` ; `maintenance_issues_reported_by_fkx` `btree (reported_by)` ; `maintenance_issues_resolved_by_fkx` `btree (resolved_by)`.
 
 Contrôles : `maintenance_issues_severity_ck` `CHECK ((severity = ANY (ARRAY['bloquant'::text, 'genant'::text, 'mineur'::text])))` ; `maintenance_issues_status_ck` `CHECK ((status = ANY (ARRAY['ouvert'::text, 'en_cours'::text, 'resolu'::text])))`.
 
@@ -3605,7 +3605,7 @@ Devis de réparation d'une panne (v0.158) : ajouté par la maintenance (PDF lu a
 
 Clés étrangères : `created_by` → users(id), suppression aucune action ; `decided_by` → users(id), suppression aucune action ; `establishment_id` → establishments(id), suppression refusée ; `issue_id` → maintenance_issues(id), suppression refusée ; `organization_id` → organizations(id), suppression en cascade ; `organization_id, establishment_id` → establishments(organization_id, id), suppression aucune action ; `organization_id, issue_id` → maintenance_issues(organization_id, id), suppression aucune action.
 
-Index : `maintenance_quotes_created_by_fkx` `btree (created_by)` ; `maintenance_quotes_decided_by_fkx` `btree (decided_by)` ; `maintenance_quotes_est_idx` `btree (organization_id, establishment_id, status)` ; `maintenance_quotes_establishment_id_fk_idx` `btree (establishment_id)` ; `maintenance_quotes_issue_idx` `btree (issue_id)` ; `maintenance_quotes_one_valid_uq` (unique) `btree (issue_id) WHERE (status = 'valide'::text)` ; `maintenance_quotes_org_id_uq` (unique) `btree (organization_id, id)` ; `maintenance_quotes_pkey` (clé primaire) `btree (id)`.
+Index : `maintenance_quotes_created_by_fkx` `btree (created_by)` ; `maintenance_quotes_decided_by_fkx` `btree (decided_by)` ; `maintenance_quotes_est_idx` `btree (organization_id, establishment_id, status)` ; `maintenance_quotes_establishment_id_fk_idx` `btree (establishment_id)` ; `maintenance_quotes_id_org_uq` (unique) `btree (id, organization_id)` ; `maintenance_quotes_issue_idx` `btree (issue_id)` ; `maintenance_quotes_one_valid_uq` (unique) `btree (issue_id) WHERE (status = 'valide'::text)` ; `maintenance_quotes_pkey` (clé primaire) `btree (id)`.
 
 Contrôles : `maintenance_quotes_amount_ck` `CHECK ((((amount_ht IS NOT NULL) OR (amount_ttc IS NOT NULL)) AND ((amount_ht IS NULL) OR (amount_ht >= (0)::numeric)) AND ((amount_ttc IS NULL) OR (amount_ttc >= (0)::numeric))))` ; `maintenance_quotes_status_ck` `CHECK ((status = ANY (ARRAY['a_valider'::text, 'valide'::text, 'refuse'::text])))`.
 
@@ -3674,7 +3674,7 @@ Lutte contre les nuisibles (v0.172) : contrat du prestataire (n° Certibiocide, 
 
 Clés étrangères : `created_by` → users(id), suppression aucune action ; `establishment_id` → establishments(id), suppression en cascade ; `organization_id` → organizations(id), suppression en cascade ; `organization_id, establishment_id` → establishments(organization_id, id), suppression en cascade.
 
-Index : `pest_control_contracts_created_by_fkx` `btree (created_by)` ; `pest_control_contracts_est_idx` `btree (organization_id, establishment_id)` ; `pest_control_contracts_establishment_id_fk_idx` `btree (establishment_id)` ; `pest_control_contracts_org_id_uq` (unique) `btree (organization_id, id)` ; `pest_control_contracts_pkey` (clé primaire) `btree (id)`.
+Index : `pest_control_contracts_created_by_fkx` `btree (created_by)` ; `pest_control_contracts_est_idx` `btree (organization_id, establishment_id)` ; `pest_control_contracts_establishment_id_fk_idx` `btree (establishment_id)` ; `pest_control_contracts_id_org_uq` (unique) `btree (id, organization_id)` ; `pest_control_contracts_pkey` (clé primaire) `btree (id)`.
 
 Contrôles : `pest_control_contracts_plan_ck` `CHECK (((trap_plan_size IS NULL) OR (trap_plan_size <= 5242880)))` ; `pest_control_contracts_visits_ck` `CHECK (((visits_per_year IS NULL) OR ((visits_per_year >= 1) AND (visits_per_year <= 52))))`.
 
@@ -3746,7 +3746,7 @@ Passage du prestataire nuisibles (v0.172) : constat, nuisibles vus, mesures, sig
 
 Clés étrangères : `cancelled_by` → users(id), suppression aucune action ; `contract_id` → pest_control_contracts(id), suppression mise à vide ; `corrective_action_id` → haccp_corrective_actions(id), suppression mise à vide ; `establishment_id` → establishments(id), suppression en cascade ; `organization_id` → organizations(id), suppression en cascade ; `organization_id, contract_id` → pest_control_contracts(organization_id, id), suppression aucune action ; `organization_id, corrective_action_id` → haccp_corrective_actions(organization_id, id), suppression aucune action ; `organization_id, establishment_id` → establishments(organization_id, id), suppression en cascade ; `recorded_by` → users(id), suppression aucune action.
 
-Index : `pest_control_visits_cancelled_by_fkx` `btree (cancelled_by)` ; `pest_control_visits_contract_id_fk_idx` `btree (contract_id)` ; `pest_control_visits_corrective_action_id_fk_idx` `btree (corrective_action_id)` ; `pest_control_visits_est_idx` `btree (organization_id, establishment_id, visit_on)` ; `pest_control_visits_establishment_id_fk_idx` `btree (establishment_id)` ; `pest_control_visits_org_id_uq` (unique) `btree (organization_id, id)` ; `pest_control_visits_pkey` (clé primaire) `btree (id)` ; `pest_control_visits_recorded_by_fkx` `btree (recorded_by)` ; `pest_control_visits_token_uq` (unique) `btree (sign_token_hash) WHERE (sign_token_hash IS NOT NULL)`.
+Index : `pest_control_visits_cancelled_by_fkx` `btree (cancelled_by)` ; `pest_control_visits_contract_id_fk_idx` `btree (contract_id)` ; `pest_control_visits_corrective_action_id_fk_idx` `btree (corrective_action_id)` ; `pest_control_visits_est_idx` `btree (organization_id, establishment_id, visit_on)` ; `pest_control_visits_establishment_id_fk_idx` `btree (establishment_id)` ; `pest_control_visits_id_org_uq` (unique) `btree (id, organization_id)` ; `pest_control_visits_pkey` (clé primaire) `btree (id)` ; `pest_control_visits_recorded_by_fkx` `btree (recorded_by)` ; `pest_control_visits_token_uq` (unique) `btree (sign_token_hash) WHERE (sign_token_hash IS NOT NULL)`.
 
 Contrôles : `pest_control_visits_activity_ck` `CHECK (((activity IS NULL) OR (activity = ANY (ARRAY['aucune'::text, 'faible'::text, 'forte'::text]))))` ; `pest_control_visits_kind_ck` `CHECK ((kind = ANY (ARRAY['contrat'::text, 'curatif'::text])))` ; `pest_control_visits_signed_ck` `CHECK (((signed_at IS NULL) = (signature IS NULL)))`.
 
@@ -3881,7 +3881,7 @@ Températures produit : refroidissement et remise en température (début puis f
 
 Clés étrangères : `cancelled_by` → users(id), suppression aucune action ; `completed_by` → users(id), suppression aucune action ; `cooling_method_id` → cooling_methods(id), suppression mise à vide ; `establishment_id` → establishments(id), suppression refusée ; `organization_id` → organizations(id), suppression en cascade ; `organization_id, cooling_method_id` → cooling_methods(organization_id, id), suppression aucune action ; `organization_id, establishment_id` → establishments(organization_id, id), suppression aucune action ; `recorded_by` → users(id), suppression aucune action.
 
-Index : `product_temperatures_cancelled_by_fkx` `btree (cancelled_by)` ; `product_temperatures_completed_by_fkx` `btree (completed_by)` ; `product_temperatures_cooling_method_idx` `btree (cooling_method_id)` ; `product_temperatures_est_idx` `btree (organization_id, establishment_id, start_at)` ; `product_temperatures_establishment_id_fk_idx` `btree (establishment_id)` ; `product_temperatures_org_id_uq` (unique) `btree (organization_id, id)` ; `product_temperatures_pkey` (clé primaire) `btree (id)` ; `product_temperatures_recorded_by_fkx` `btree (recorded_by)`.
+Index : `product_temperatures_cancelled_by_fkx` `btree (cancelled_by)` ; `product_temperatures_completed_by_fkx` `btree (completed_by)` ; `product_temperatures_cooling_method_idx` `btree (cooling_method_id)` ; `product_temperatures_est_idx` `btree (organization_id, establishment_id, start_at)` ; `product_temperatures_establishment_id_fk_idx` `btree (establishment_id)` ; `product_temperatures_id_org_uq` (unique) `btree (id, organization_id)` ; `product_temperatures_pkey` (clé primaire) `btree (id)` ; `product_temperatures_recorded_by_fkx` `btree (recorded_by)`.
 
 Contrôles : `product_temperatures_action_ck` `CHECK (((conform IS NOT FALSE) OR (corrective_action IS NOT NULL)))` ; `product_temperatures_cooling_method_ck` `CHECK (((cooling_method IS NULL) OR (cooling_method = ANY (ARRAY['cellule'::text, 'bain_glace'::text, 'paliers'::text, 'autre'::text]))))` ; `product_temperatures_kind_ck` `CHECK ((kind = ANY (ARRAY['refroidissement'::text, 'remise_en_temperature'::text, 'coeur_chaud'::text, 'coeur_froid'::text])))` ; `product_temperatures_quantity_ck` `CHECK (((quantity_kg IS NULL) OR (quantity_kg > (0)::numeric)))` ; `product_temperatures_status_ck` `CHECK ((status = ANY (ARRAY['en_cours'::text, 'termine'::text])))`.
 
@@ -3977,7 +3977,7 @@ Contrôles à réception des livraisons : température du camion et des produits
 
 Clés étrangères : `cancelled_by` → users(id), suppression aucune action ; `establishment_id` → establishments(id), suppression refusée ; `organization_id` → organizations(id), suppression en cascade ; `organization_id, establishment_id` → establishments(organization_id, id), suppression aucune action ; `organization_id, purchase_order_id` → purchase_orders(organization_id, id), suppression aucune action ; `organization_id, replaces_id` → reception_controls(organization_id, id), suppression aucune action ; `organization_id, supplier_id` → suppliers(organization_id, id), suppression aucune action ; `purchase_order_id` → purchase_orders(id), suppression mise à vide ; `recorded_by` → users(id), suppression aucune action ; `replaces_id` → reception_controls(id), suppression aucune action ; `supplier_id` → suppliers(id), suppression refusée.
 
-Index : `reception_controls_cancelled_by_fkx` `btree (cancelled_by)` ; `reception_controls_est_idx` `btree (organization_id, establishment_id, received_at)` ; `reception_controls_establishment_id_fk_idx` `btree (establishment_id)` ; `reception_controls_org_id_uq` (unique) `btree (organization_id, id)` ; `reception_controls_pkey` (clé primaire) `btree (id)` ; `reception_controls_purchase_order_id_fk_idx` `btree (purchase_order_id)` ; `reception_controls_recorded_by_fkx` `btree (recorded_by)` ; `reception_controls_replaces_idx` `btree (replaces_id)` ; `reception_controls_supplier_id_fk_idx` `btree (supplier_id)`.
+Index : `reception_controls_cancelled_by_fkx` `btree (cancelled_by)` ; `reception_controls_est_idx` `btree (organization_id, establishment_id, received_at)` ; `reception_controls_establishment_id_fk_idx` `btree (establishment_id)` ; `reception_controls_id_org_uq` (unique) `btree (id, organization_id)` ; `reception_controls_pkey` (clé primaire) `btree (id)` ; `reception_controls_purchase_order_id_fk_idx` `btree (purchase_order_id)` ; `reception_controls_recorded_by_fkx` `btree (recorded_by)` ; `reception_controls_replaces_idx` `btree (replaces_id)` ; `reception_controls_supplier_id_fk_idx` `btree (supplier_id)`.
 
 Contrôles : `reception_controls_action_ck` `CHECK ((conform OR (corrective_action IS NOT NULL)))` ; `reception_controls_decision_ck` `CHECK ((decision = ANY (ARRAY['accepte'::text, 'accepte_reserve'::text, 'refuse'::text])))`.
 
@@ -4115,7 +4115,7 @@ Rôle non décrit dans le schéma.
 
 Clés étrangères : `assignee_user_id` → users(id), suppression aucune action ; `created_by` → users(id), suppression aucune action ; `establishment_id` → establishments(id), suppression refusée ; `organization_id` → organizations(id), suppression en cascade ; `organization_id, establishment_id` → establishments(organization_id, id), suppression aucune action.
 
-Index : `task_definitions_assignee_user_id_fkx` `btree (assignee_user_id)` ; `task_definitions_created_by_fkx` `btree (created_by)` ; `task_definitions_est_idx` `btree (organization_id, establishment_id)` ; `task_definitions_establishment_id_fk_idx` `btree (establishment_id)` ; `task_definitions_org_id_uq` (unique) `btree (organization_id, id)` ; `task_definitions_pkey` (clé primaire) `btree (id)`.
+Index : `task_definitions_assignee_user_id_fkx` `btree (assignee_user_id)` ; `task_definitions_created_by_fkx` `btree (created_by)` ; `task_definitions_est_idx` `btree (organization_id, establishment_id)` ; `task_definitions_establishment_id_fk_idx` `btree (establishment_id)` ; `task_definitions_id_org_uq` (unique) `btree (id, organization_id)` ; `task_definitions_pkey` (clé primaire) `btree (id)`.
 
 Contrôles : `task_definitions_due_ck` `CHECK (((due_time IS NULL) OR (due_time ~ '^([01][0-9]\|2[0-3]):[0-5][0-9]$'::text)))` ; `task_definitions_freq_ck` `CHECK ((frequency = ANY (ARRAY['once'::text, 'daily'::text, 'weekly'::text, 'monthly'::text])))` ; `task_definitions_month_ck` `CHECK (((month_day IS NULL) OR ((month_day >= 1) AND (month_day <= 31))))`.
 
@@ -4179,7 +4179,7 @@ Sondes de température connectées (v0.136) : une sonde est rattachée à un éq
 
 Clés étrangères : `created_by` → users(id), suppression aucune action ; `equipment_id` → equipment(id), suppression refusée ; `establishment_id` → establishments(id), suppression refusée ; `organization_id` → organizations(id), suppression en cascade ; `organization_id, equipment_id` → equipment(organization_id, id), suppression aucune action ; `organization_id, establishment_id` → establishments(organization_id, id), suppression aucune action.
 
-Index : `temperature_sensors_created_by_fkx` `btree (created_by)` ; `temperature_sensors_equipment_id_fk_idx` `btree (equipment_id)` ; `temperature_sensors_est_idx` `btree (organization_id, establishment_id)` ; `temperature_sensors_establishment_id_fk_idx` `btree (establishment_id)` ; `temperature_sensors_org_id_uq` (unique) `btree (organization_id, id)` ; `temperature_sensors_pkey` (clé primaire) `btree (id)` ; `temperature_sensors_token_uq` (unique) `btree (token_hash)`.
+Index : `temperature_sensors_created_by_fkx` `btree (created_by)` ; `temperature_sensors_equipment_id_fk_idx` `btree (equipment_id)` ; `temperature_sensors_est_idx` `btree (organization_id, establishment_id)` ; `temperature_sensors_establishment_id_fk_idx` `btree (establishment_id)` ; `temperature_sensors_id_org_uq` (unique) `btree (id, organization_id)` ; `temperature_sensors_pkey` (clé primaire) `btree (id)` ; `temperature_sensors_token_uq` (unique) `btree (token_hash)`.
 
 Contrôles : `temperature_sensors_keep_ck` `CHECK (((keep_every_minutes >= 1) AND (keep_every_minutes <= 240)))`.
 
@@ -4278,7 +4278,7 @@ Traçabilité : photo de l'étiquette d'un produit (lot, DLC, marque) et informa
 
 Clés étrangères : `cancelled_by` → users(id), suppression aucune action ; `establishment_id` → establishments(id), suppression refusée ; `item_id` → purchase_items(id), suppression mise à vide ; `organization_id` → organizations(id), suppression en cascade ; `organization_id, establishment_id` → establishments(organization_id, id), suppression aucune action ; `organization_id, item_id` → purchase_items(organization_id, id), suppression aucune action ; `recorded_by` → users(id), suppression aucune action.
 
-Index : `trace_labels_cancelled_by_fkx` `btree (cancelled_by)` ; `trace_labels_est_idx` `btree (organization_id, establishment_id, taken_at)` ; `trace_labels_establishment_id_fk_idx` `btree (establishment_id)` ; `trace_labels_item_id_fk_idx` `btree (item_id)` ; `trace_labels_org_id_uq` (unique) `btree (organization_id, id)` ; `trace_labels_pkey` (clé primaire) `btree (id)` ; `trace_labels_recorded_by_fkx` `btree (recorded_by)`.
+Index : `trace_labels_cancelled_by_fkx` `btree (cancelled_by)` ; `trace_labels_est_idx` `btree (organization_id, establishment_id, taken_at)` ; `trace_labels_establishment_id_fk_idx` `btree (establishment_id)` ; `trace_labels_id_org_uq` (unique) `btree (id, organization_id)` ; `trace_labels_item_id_fk_idx` `btree (item_id)` ; `trace_labels_pkey` (clé primaire) `btree (id)` ; `trace_labels_recorded_by_fkx` `btree (recorded_by)`.
 
 Contrôles : `trace_labels_size_ck` `CHECK (((photo_size IS NULL) OR (photo_size <= 5242880)))` ; `trace_labels_usage_ck` `CHECK ((usage = ANY (ARRAY['reception'::text, 'ouverture'::text, 'production'::text, 'decongelation'::text])))`.
 
@@ -4523,7 +4523,7 @@ Demande d'avoir au fournisseur : ouverte → envoyée → acceptée (avoir saisi
 
 Clés étrangères : `closed_by` → users(id), suppression aucune action ; `created_by` → users(id), suppression aucune action ; `establishment_id` → establishments(id), suppression refusée ; `invoice_id` → purchase_invoices(id), suppression refusée ; `organization_id` → organizations(id), suppression en cascade ; `organization_id, establishment_id` → establishments(organization_id, id), suppression aucune action ; `organization_id, invoice_id` → purchase_invoices(organization_id, id), suppression aucune action ; `organization_id, purchase_order_id` → purchase_orders(organization_id, id), suppression aucune action ; `organization_id, supplier_id` → suppliers(organization_id, id), suppression aucune action ; `purchase_order_id` → purchase_orders(id), suppression refusée ; `supplier_id` → suppliers(id), suppression refusée.
 
-Index : `credit_requests_closed_by_fkx` `btree (closed_by)` ; `credit_requests_created_by_fkx` `btree (created_by)` ; `credit_requests_est_idx` `btree (organization_id, establishment_id, status)` ; `credit_requests_establishment_id_fk_idx` `btree (establishment_id)` ; `credit_requests_invoice_id_fk_idx` `btree (invoice_id)` ; `credit_requests_number_uq` (unique) `btree (organization_id, number)` ; `credit_requests_org_id_uq` (unique) `btree (organization_id, id)` ; `credit_requests_pkey` (clé primaire) `btree (id)` ; `credit_requests_purchase_order_id_fk_idx` `btree (purchase_order_id)` ; `credit_requests_supplier_id_fk_idx` `btree (supplier_id)`.
+Index : `credit_requests_closed_by_fkx` `btree (closed_by)` ; `credit_requests_created_by_fkx` `btree (created_by)` ; `credit_requests_est_idx` `btree (organization_id, establishment_id, status)` ; `credit_requests_establishment_id_fk_idx` `btree (establishment_id)` ; `credit_requests_id_org_uq` (unique) `btree (id, organization_id)` ; `credit_requests_invoice_id_fk_idx` `btree (invoice_id)` ; `credit_requests_number_uq` (unique) `btree (organization_id, number)` ; `credit_requests_pkey` (clé primaire) `btree (id)` ; `credit_requests_purchase_order_id_fk_idx` `btree (purchase_order_id)` ; `credit_requests_supplier_id_fk_idx` `btree (supplier_id)`.
 
 Contrôles : `credit_requests_status_ck` `CHECK ((status = ANY (ARRAY['open'::text, 'sent'::text, 'partial'::text, 'accepted'::text, 'refused'::text, 'cancelled'::text])))` ; `credit_requests_total_ck` `CHECK ((total_ht > (0)::numeric))`.
 
@@ -4600,7 +4600,7 @@ Inventaire physique daté d'un établissement.
 
 Clés étrangères : `created_by` → users(id), suppression aucune action ; `establishment_id` → establishments(id), suppression refusée ; `organization_id` → organizations(id), suppression en cascade ; `organization_id, establishment_id` → establishments(organization_id, id), suppression aucune action ; `validated_by` → users(id), suppression aucune action.
 
-Index : `inventories_created_by_fkx` `btree (created_by)` ; `inventories_est_idx` `btree (organization_id, establishment_id, count_date)` ; `inventories_establishment_id_fk_idx` `btree (establishment_id)` ; `inventories_org_id_uq` (unique) `btree (organization_id, id)` ; `inventories_pkey` (clé primaire) `btree (id)` ; `inventories_validated_by_fkx` `btree (validated_by)` ; `inventories_validated_day_uq` (unique) `btree (establishment_id, count_date) WHERE (status = 'validated'::text)`.
+Index : `inventories_created_by_fkx` `btree (created_by)` ; `inventories_est_idx` `btree (organization_id, establishment_id, count_date)` ; `inventories_establishment_id_fk_idx` `btree (establishment_id)` ; `inventories_id_org_uq` (unique) `btree (id, organization_id)` ; `inventories_pkey` (clé primaire) `btree (id)` ; `inventories_validated_by_fkx` `btree (validated_by)` ; `inventories_validated_day_uq` (unique) `btree (establishment_id, count_date) WHERE (status = 'validated'::text)`.
 
 Contrôles : `inventories_status_ck` `CHECK ((status = ANY (ARRAY['draft'::text, 'validated'::text])))`.
 
@@ -4719,7 +4719,7 @@ Commande récurrente (V2 §6) : liste de produits habituelle chez un fournisseur
 
 Clés étrangères : `created_by` → users(id), suppression aucune action ; `establishment_id` → establishments(id), suppression en cascade ; `organization_id` → organizations(id), suppression en cascade ; `organization_id, establishment_id` → establishments(organization_id, id), suppression en cascade ; `organization_id, supplier_id` → suppliers(organization_id, id), suppression en cascade ; `supplier_id` → suppliers(id), suppression en cascade.
 
-Index : `order_templates_created_by_idx` `btree (created_by)` ; `order_templates_est_idx` `btree (establishment_id)` ; `order_templates_org_id_uq` (unique) `btree (organization_id, id)` ; `order_templates_org_idx` `btree (organization_id, establishment_id)` ; `order_templates_pkey` (clé primaire) `btree (id)` ; `order_templates_supplier_idx` `btree (supplier_id)`.
+Index : `order_templates_created_by_idx` `btree (created_by)` ; `order_templates_est_idx` `btree (establishment_id)` ; `order_templates_id_org_uq` (unique) `btree (id, organization_id)` ; `order_templates_org_idx` `btree (organization_id, establishment_id)` ; `order_templates_pkey` (clé primaire) `btree (id)` ; `order_templates_supplier_idx` `btree (supplier_id)`.
 
 Contrôles : `order_templates_weekdays_ck` `CHECK ((weekdays <@ ARRAY[1, 2, 3, 4, 5, 6, 7]))`.
 
@@ -5027,7 +5027,7 @@ Ligne demandée : quantité en colis si le produit a un conditionnement, sinon e
 
 Clés étrangères : `item_id` → purchase_items(id), suppression refusée ; `organization_id` → organizations(id), suppression en cascade ; `organization_id, item_id` → purchase_items(organization_id, id), suppression aucune action ; `organization_id, request_id` → price_requests(organization_id, id), suppression en cascade ; `request_id` → price_requests(id), suppression en cascade.
 
-Index : `price_request_lines_item_id_fk_idx` `btree (item_id)` ; `price_request_lines_item_uq` (unique) `btree (request_id, item_id)` ; `price_request_lines_org_id_uq` (unique) `btree (organization_id, id)` ; `price_request_lines_organization_id_fk_idx` `btree (organization_id)` ; `price_request_lines_pkey` (clé primaire) `btree (id)`.
+Index : `price_request_lines_id_org_uq` (unique) `btree (id, organization_id)` ; `price_request_lines_item_id_fk_idx` `btree (item_id)` ; `price_request_lines_item_uq` (unique) `btree (request_id, item_id)` ; `price_request_lines_organization_id_fk_idx` `btree (organization_id)` ; `price_request_lines_pkey` (clé primaire) `btree (id)`.
 
 Contrôles : `price_request_lines_amount_ck` `CHECK ((amount > (0)::numeric))` ; `price_request_lines_unit_ck` `CHECK ((unit = ANY (ARRAY['kg'::text, 'g'::text, 'L'::text, 'cl'::text, 'pièce'::text, 'botte'::text, 'carton'::text, 'caisse'::text, 'pack'::text, 'colis'::text, 'bouteille'::text, 'fût'::text, 'BIB'::text, 'sachet'::text, 'lot'::text, 'heure'::text, 'forfait'::text])))`.
 
@@ -5075,7 +5075,7 @@ Fournisseur consulté : lien personnel (empreinte seule), réponse et origine (e
 
 Clés étrangères : `organization_id` → organizations(id), suppression en cascade ; `organization_id, request_id` → price_requests(organization_id, id), suppression en cascade ; `organization_id, supplier_id` → suppliers(organization_id, id), suppression aucune action ; `request_id` → price_requests(id), suppression en cascade ; `supplier_id` → suppliers(id), suppression refusée.
 
-Index : `price_request_suppliers_org_id_uq` (unique) `btree (organization_id, id)` ; `price_request_suppliers_organization_id_fk_idx` `btree (organization_id)` ; `price_request_suppliers_pkey` (clé primaire) `btree (id)` ; `price_request_suppliers_supplier_id_fk_idx` `btree (supplier_id)` ; `price_request_suppliers_token_uq` (unique) `btree (token_hash)` ; `price_request_suppliers_uq` (unique) `btree (request_id, supplier_id)`.
+Index : `price_request_suppliers_id_org_uq` (unique) `btree (id, organization_id)` ; `price_request_suppliers_organization_id_fk_idx` `btree (organization_id)` ; `price_request_suppliers_pkey` (clé primaire) `btree (id)` ; `price_request_suppliers_supplier_id_fk_idx` `btree (supplier_id)` ; `price_request_suppliers_token_uq` (unique) `btree (token_hash)` ; `price_request_suppliers_uq` (unique) `btree (request_id, supplier_id)`.
 
 Contrôles : `price_request_suppliers_via_ck` `CHECK (((answered_via IS NULL) OR (answered_via = ANY (ARRAY['en_ligne'::text, 'saisie'::text]))))`.
 
@@ -5104,7 +5104,7 @@ Demandes de prix à plusieurs fournisseurs (v0.165, FIN-PURCH-RFQ) : une liste d
 
 Clés étrangères : `created_by` → users(id), suppression aucune action ; `establishment_id` → establishments(id), suppression refusée ; `organization_id` → organizations(id), suppression en cascade ; `organization_id, establishment_id` → establishments(organization_id, id), suppression aucune action.
 
-Index : `price_requests_created_by_fkx` `btree (created_by)` ; `price_requests_est_idx` `btree (organization_id, establishment_id, created_at)` ; `price_requests_establishment_id_fk_idx` `btree (establishment_id)` ; `price_requests_number_uq` (unique) `btree (organization_id, number)` ; `price_requests_org_id_uq` (unique) `btree (organization_id, id)` ; `price_requests_pkey` (clé primaire) `btree (id)`.
+Index : `price_requests_created_by_fkx` `btree (created_by)` ; `price_requests_est_idx` `btree (organization_id, establishment_id, created_at)` ; `price_requests_establishment_id_fk_idx` `btree (establishment_id)` ; `price_requests_id_org_uq` (unique) `btree (id, organization_id)` ; `price_requests_number_uq` (unique) `btree (organization_id, number)` ; `price_requests_pkey` (clé primaire) `btree (id)`.
 
 Contrôles : `price_requests_status_ck` `CHECK ((status = ANY (ARRAY['brouillon'::text, 'envoyee'::text, 'attribuee'::text, 'annulee'::text])))`.
 
@@ -5392,7 +5392,7 @@ Commande groupée (v0.166) : une seule commande chez un fournisseur pour plusieu
 
 Clés étrangères : `created_by` → users(id), suppression aucune action ; `organization_id` → organizations(id), suppression en cascade ; `organization_id, supplier_id` → suppliers(organization_id, id), suppression aucune action ; `supplier_id` → suppliers(id), suppression refusée.
 
-Index : `purchase_order_groups_created_by_fkx` `btree (created_by)` ; `purchase_order_groups_number_uq` (unique) `btree (organization_id, number)` ; `purchase_order_groups_org_id_uq` (unique) `btree (organization_id, id)` ; `purchase_order_groups_pkey` (clé primaire) `btree (id)` ; `purchase_order_groups_supplier_id_fk_idx` `btree (supplier_id)`.
+Index : `purchase_order_groups_created_by_fkx` `btree (created_by)` ; `purchase_order_groups_id_org_uq` (unique) `btree (id, organization_id)` ; `purchase_order_groups_number_uq` (unique) `btree (organization_id, number)` ; `purchase_order_groups_pkey` (clé primaire) `btree (id)` ; `purchase_order_groups_supplier_id_fk_idx` `btree (supplier_id)`.
 
 Contrôles : `purchase_order_groups_status_ck` `CHECK ((status = ANY (ARRAY['draft'::text, 'sent'::text, 'cancelled'::text])))`.
 
@@ -5423,7 +5423,7 @@ Rôle non décrit dans le schéma.
 
 Clés étrangères : `item_id` → purchase_items(id), suppression refusée ; `order_id` → purchase_orders(id), suppression en cascade ; `organization_id` → organizations(id), suppression en cascade ; `organization_id, item_id` → purchase_items(organization_id, id), suppression aucune action ; `organization_id, order_id` → purchase_orders(organization_id, id), suppression en cascade.
 
-Index : `purchase_order_lines_item_id_fk_idx` `btree (item_id)` ; `purchase_order_lines_item_uq` (unique) `btree (order_id, item_id)` ; `purchase_order_lines_org_id_uq` (unique) `btree (organization_id, id)` ; `purchase_order_lines_organization_id_fk_idx` `btree (organization_id)` ; `purchase_order_lines_pkey` (clé primaire) `btree (id)`.
+Index : `purchase_order_lines_id_org_uq` (unique) `btree (id, organization_id)` ; `purchase_order_lines_item_id_fk_idx` `btree (item_id)` ; `purchase_order_lines_item_uq` (unique) `btree (order_id, item_id)` ; `purchase_order_lines_organization_id_fk_idx` `btree (organization_id)` ; `purchase_order_lines_pkey` (clé primaire) `btree (id)`.
 
 Contrôles : `purchase_order_lines_qty_ck` `CHECK (((quantity > (0)::numeric) AND (unit_price_ht >= (0)::numeric) AND ((received_quantity IS NULL) OR (received_quantity >= (0)::numeric))))`.
 
@@ -5529,7 +5529,7 @@ Catégories des fiches techniques (v0.221) : Entrées, Pizzas, Sauces et condime
 
 Clés étrangères : `organization_id` → organizations(id), suppression en cascade.
 
-Index : `recipe_categories_key_uq` (unique) `btree (organization_id, key) WHERE (key IS NOT NULL)` ; `recipe_categories_name_uq` (unique) `btree (organization_id, lower(name))` ; `recipe_categories_org_id_uq` (unique) `btree (organization_id, id)` ; `recipe_categories_org_idx` `btree (organization_id, sort_order)` ; `recipe_categories_pkey` (clé primaire) `btree (id)`.
+Index : `recipe_categories_id_org_uq` (unique) `btree (id, organization_id)` ; `recipe_categories_key_uq` (unique) `btree (organization_id, key) WHERE (key IS NOT NULL)` ; `recipe_categories_name_uq` (unique) `btree (organization_id, lower(name))` ; `recipe_categories_org_idx` `btree (organization_id, sort_order)` ; `recipe_categories_pkey` (clé primaire) `btree (id)`.
 
 <a id="t-recipe_lines"></a>
 
@@ -5650,7 +5650,7 @@ Menus prédéfinis (v0.113) : formules de la carte, menus de groupe et menus d'�
 
 Clés étrangères : `created_by` → users(id), suppression mise à vide ; `establishment_id` → establishments(id), suppression en cascade ; `organization_id` → organizations(id), suppression en cascade ; `organization_id, establishment_id` → establishments(organization_id, id), suppression en cascade.
 
-Index : `set_menus_created_by_fkx` `btree (created_by)` ; `set_menus_est_idx` `btree (organization_id, establishment_id, category)` ; `set_menus_establishment_id_fk_idx` `btree (establishment_id)` ; `set_menus_org_id_uq` (unique) `btree (organization_id, id)` ; `set_menus_pkey` (clé primaire) `btree (id)`.
+Index : `set_menus_created_by_fkx` `btree (created_by)` ; `set_menus_est_idx` `btree (organization_id, establishment_id, category)` ; `set_menus_establishment_id_fk_idx` `btree (establishment_id)` ; `set_menus_id_org_uq` (unique) `btree (id, organization_id)` ; `set_menus_pkey` (clé primaire) `btree (id)`.
 
 Contrôles : `set_menus_category_ck` `CHECK ((category = ANY (ARRAY['carte'::text, 'groupe'::text, 'evenement'::text])))` ; `set_menus_dates_ck` `CHECK (((available_from IS NULL) OR (available_to IS NULL) OR (available_from <= available_to)))` ; `set_menus_guests_ck` `CHECK ((((min_guests IS NULL) OR (min_guests > 0)) AND ((max_guests IS NULL) OR (max_guests > 0)) AND ((min_guests IS NULL) OR (max_guests IS NULL) OR (min_guests <= max_guests))))`.
 
@@ -5681,7 +5681,7 @@ Lot reçu avec une date limite (DLC ou DDM, ex-DLUO) : saisi à la réception d'
 
 Clés étrangères : `closed_by` → users(id), suppression aucune action ; `created_by` → users(id), suppression aucune action ; `establishment_id` → establishments(id), suppression en cascade ; `item_id` → purchase_items(id), suppression aucune action ; `loss_id` → stock_losses(id), suppression mise à vide ; `order_line_id` → purchase_order_lines(id), suppression mise à vide ; `organization_id` → organizations(id), suppression en cascade ; `organization_id, establishment_id` → establishments(organization_id, id), suppression en cascade ; `organization_id, item_id` → purchase_items(organization_id, id), suppression en cascade ; `organization_id, loss_id` → stock_losses(organization_id, id), suppression aucune action ; `organization_id, order_line_id` → purchase_order_lines(organization_id, id), suppression aucune action.
 
-Index : `stock_expiry_lots_closed_by_fkx` `btree (closed_by)` ; `stock_expiry_lots_created_by_fkx` `btree (created_by)` ; `stock_expiry_lots_item_id_fk_idx` `btree (item_id)` ; `stock_expiry_lots_item_idx` `btree (establishment_id, item_id)` ; `stock_expiry_lots_loss_id_fk_idx` `btree (loss_id)` ; `stock_expiry_lots_loss_idx` `btree (loss_id) WHERE (loss_id IS NOT NULL)` ; `stock_expiry_lots_open_idx` `btree (organization_id, establishment_id, expires_on) WHERE (closed_at IS NULL)` ; `stock_expiry_lots_order_line_id_fk_idx` `btree (order_line_id)` ; `stock_expiry_lots_org_id_uq` (unique) `btree (organization_id, id)` ; `stock_expiry_lots_organization_id_fk_idx` `btree (organization_id)` ; `stock_expiry_lots_pkey` (clé primaire) `btree (id)`.
+Index : `stock_expiry_lots_closed_by_fkx` `btree (closed_by)` ; `stock_expiry_lots_created_by_fkx` `btree (created_by)` ; `stock_expiry_lots_id_org_uq` (unique) `btree (id, organization_id)` ; `stock_expiry_lots_item_id_fk_idx` `btree (item_id)` ; `stock_expiry_lots_item_idx` `btree (establishment_id, item_id)` ; `stock_expiry_lots_loss_id_fk_idx` `btree (loss_id)` ; `stock_expiry_lots_loss_idx` `btree (loss_id) WHERE (loss_id IS NOT NULL)` ; `stock_expiry_lots_open_idx` `btree (organization_id, establishment_id, expires_on) WHERE (closed_at IS NULL)` ; `stock_expiry_lots_order_line_id_fk_idx` `btree (order_line_id)` ; `stock_expiry_lots_organization_id_fk_idx` `btree (organization_id)` ; `stock_expiry_lots_pkey` (clé primaire) `btree (id)`.
 
 Contrôles : `stock_expiry_lots_close_ck` `CHECK ((((closed_at IS NULL) = (closed_reason IS NULL)) AND ((closed_reason IS NULL) OR (closed_reason = ANY (ARRAY['ecoule'::text, 'perte'::text, 'retour'::text, 'erreur'::text])))))` ; `stock_expiry_lots_kind_ck` `CHECK ((kind = ANY (ARRAY['dlc'::text, 'ddm'::text])))` ; `stock_expiry_lots_qty_ck` `CHECK ((quantity > (0)::numeric))`.
 
@@ -5714,7 +5714,7 @@ Perte déclarée (casse, péremption…) : quantité en unité de stock, valoris
 
 Clés étrangères : `cancelled_by` → users(id), suppression aucune action ; `created_by` → users(id), suppression aucune action ; `credit_request_id` → credit_requests(id), suppression refusée ; `establishment_id` → establishments(id), suppression refusée ; `item_id` → purchase_items(id), suppression refusée ; `organization_id` → organizations(id), suppression en cascade ; `organization_id, credit_request_id` → credit_requests(organization_id, id), suppression aucune action ; `organization_id, establishment_id` → establishments(organization_id, id), suppression aucune action ; `organization_id, item_id` → purchase_items(organization_id, id), suppression aucune action.
 
-Index : `stock_losses_cancelled_by_fkx` `btree (cancelled_by)` ; `stock_losses_created_by_fkx` `btree (created_by)` ; `stock_losses_credit_request_id_fk_idx` `btree (credit_request_id)` ; `stock_losses_est_idx` `btree (organization_id, establishment_id, loss_date)` ; `stock_losses_establishment_id_fk_idx` `btree (establishment_id)` ; `stock_losses_item_id_fk_idx` `btree (item_id)` ; `stock_losses_org_id_uq` (unique) `btree (organization_id, id)` ; `stock_losses_pkey` (clé primaire) `btree (id)`.
+Index : `stock_losses_cancelled_by_fkx` `btree (cancelled_by)` ; `stock_losses_created_by_fkx` `btree (created_by)` ; `stock_losses_credit_request_id_fk_idx` `btree (credit_request_id)` ; `stock_losses_est_idx` `btree (organization_id, establishment_id, loss_date)` ; `stock_losses_establishment_id_fk_idx` `btree (establishment_id)` ; `stock_losses_id_org_uq` (unique) `btree (id, organization_id)` ; `stock_losses_item_id_fk_idx` `btree (item_id)` ; `stock_losses_pkey` (clé primaire) `btree (id)`.
 
 Contrôles : `stock_losses_qty_ck` `CHECK ((quantity > (0)::numeric))` ; `stock_losses_reason_ck` `CHECK ((reason = ANY (ARRAY['peremption'::text, 'casse'::text, 'erreur_production'::text, 'retour_client'::text, 'repas_personnel'::text, 'offert'::text, 'vol'::text, 'retour_fournisseur'::text, 'autre'::text])))`.
 
@@ -5793,7 +5793,7 @@ Transfert de stock entre deux établissements de la même organisation : figé, 
 
 Clés étrangères : `cancelled_by` → users(id), suppression aucune action ; `created_by` → users(id), suppression aucune action ; `from_establishment_id` → establishments(id), suppression refusée ; `organization_id` → organizations(id), suppression en cascade ; `organization_id, from_establishment_id` → establishments(organization_id, id), suppression aucune action ; `organization_id, to_establishment_id` → establishments(organization_id, id), suppression aucune action ; `to_establishment_id` → establishments(id), suppression refusée.
 
-Index : `stock_transfers_cancelled_by_fkx` `btree (cancelled_by)` ; `stock_transfers_created_by_fkx` `btree (created_by)` ; `stock_transfers_from_establishment_id_fk_idx` `btree (from_establishment_id)` ; `stock_transfers_from_idx` `btree (organization_id, from_establishment_id, transfer_date)` ; `stock_transfers_number_uq` (unique) `btree (organization_id, number)` ; `stock_transfers_org_id_uq` (unique) `btree (organization_id, id)` ; `stock_transfers_pkey` (clé primaire) `btree (id)` ; `stock_transfers_to_establishment_id_fk_idx` `btree (to_establishment_id)` ; `stock_transfers_to_idx` `btree (organization_id, to_establishment_id, transfer_date)`.
+Index : `stock_transfers_cancelled_by_fkx` `btree (cancelled_by)` ; `stock_transfers_created_by_fkx` `btree (created_by)` ; `stock_transfers_from_establishment_id_fk_idx` `btree (from_establishment_id)` ; `stock_transfers_from_idx` `btree (organization_id, from_establishment_id, transfer_date)` ; `stock_transfers_id_org_uq` (unique) `btree (id, organization_id)` ; `stock_transfers_number_uq` (unique) `btree (organization_id, number)` ; `stock_transfers_pkey` (clé primaire) `btree (id)` ; `stock_transfers_to_establishment_id_fk_idx` `btree (to_establishment_id)` ; `stock_transfers_to_idx` `btree (organization_id, to_establishment_id, transfer_date)`.
 
 Contrôles : `stock_transfers_distinct_ck` `CHECK ((from_establishment_id <> to_establishment_id))`.
 
@@ -5898,7 +5898,7 @@ Offre d'un fournisseur pour un produit : prix HT par unité d'offre et contenu (
 
 Clés étrangères : `created_by` → users(id), suppression aucune action ; `item_id` → purchase_items(id), suppression en cascade ; `organization_id` → organizations(id), suppression en cascade ; `organization_id, item_id` → purchase_items(organization_id, id), suppression en cascade ; `organization_id, supplier_id` → suppliers(organization_id, id), suppression aucune action ; `platform_offer_id` → platform_catalog_offers(id), suppression mise à vide ; `supplier_id` → suppliers(id), suppression refusée ; `updated_by` → users(id), suppression aucune action.
 
-Index : `supplier_offers_active_uq` (unique) `btree (item_id, supplier_id, lower(COALESCE(supplier_ref, ''::text))) WHERE (archived_at IS NULL)` ; `supplier_offers_created_by_fkx` `btree (created_by)` ; `supplier_offers_item_id_fk_idx` `btree (item_id)` ; `supplier_offers_item_idx` `btree (organization_id, item_id)` ; `supplier_offers_org_id_uq` (unique) `btree (organization_id, id)` ; `supplier_offers_pkey` (clé primaire) `btree (id)` ; `supplier_offers_platform_idx` `btree (platform_offer_id)` ; `supplier_offers_supplier_id_fk_idx` `btree (supplier_id)` ; `supplier_offers_supplier_idx` `btree (organization_id, supplier_id)` ; `supplier_offers_updated_by_fkx` `btree (updated_by)`.
+Index : `supplier_offers_active_uq` (unique) `btree (item_id, supplier_id, lower(COALESCE(supplier_ref, ''::text))) WHERE (archived_at IS NULL)` ; `supplier_offers_created_by_fkx` `btree (created_by)` ; `supplier_offers_id_org_uq` (unique) `btree (id, organization_id)` ; `supplier_offers_item_id_fk_idx` `btree (item_id)` ; `supplier_offers_item_idx` `btree (organization_id, item_id)` ; `supplier_offers_pkey` (clé primaire) `btree (id)` ; `supplier_offers_platform_idx` `btree (platform_offer_id)` ; `supplier_offers_supplier_id_fk_idx` `btree (supplier_id)` ; `supplier_offers_supplier_idx` `btree (organization_id, supplier_id)` ; `supplier_offers_updated_by_fkx` `btree (updated_by)`.
 
 Contrôles : `supplier_offers_order_pack_ck` `CHECK (((order_pack_size IS NULL) OR (order_pack_size > (0)::numeric)))` ; `supplier_offers_price_ck` `CHECK (((price_ht >= (0)::numeric) AND (content_quantity > (0)::numeric)))` ; `supplier_offers_source_ck` `CHECK ((source = ANY (ARRAY['manual'::text, 'import'::text, 'migration'::text, 'demande_prix'::text])))` ; `supplier_offers_unit_ck` `CHECK ((content_unit = ANY (ARRAY['kg'::text, 'g'::text, 'L'::text, 'cl'::text, 'pièce'::text, 'botte'::text, 'carton'::text, 'caisse'::text, 'pack'::text, 'colis'::text, 'bouteille'::text, 'fût'::text, 'BIB'::text, 'lot'::text, 'heure'::text, 'forfait'::text])))`.
 
@@ -6071,7 +6071,7 @@ Compte bancaire d'un établissement.
 
 Clés étrangères : `created_by` → users(id), suppression aucune action ; `establishment_id` → establishments(id), suppression refusée ; `organization_id` → organizations(id), suppression en cascade ; `organization_id, establishment_id` → establishments(organization_id, id), suppression aucune action.
 
-Index : `bank_accounts_created_by_fkx` `btree (created_by)` ; `bank_accounts_establishment_id_fk_idx` `btree (establishment_id)` ; `bank_accounts_org_id_uq` (unique) `btree (organization_id, id)` ; `bank_accounts_org_idx` `btree (organization_id, establishment_id)` ; `bank_accounts_pkey` (clé primaire) `btree (id)`.
+Index : `bank_accounts_created_by_fkx` `btree (created_by)` ; `bank_accounts_establishment_id_fk_idx` `btree (establishment_id)` ; `bank_accounts_id_org_uq` (unique) `btree (id, organization_id)` ; `bank_accounts_org_idx` `btree (organization_id, establishment_id)` ; `bank_accounts_pkey` (clé primaire) `btree (id)`.
 
 Contrôles : `bank_accounts_iban_ck` `CHECK (((iban_last4 IS NULL) OR (iban_last4 ~ '^[0-9A-Z]{4}$'::text)))`.
 
@@ -6098,7 +6098,7 @@ Fichier de relevé importé (traçabilité : empreinte, période, nombre de lign
 
 Clés étrangères : `account_id` → bank_accounts(id), suppression refusée ; `created_by` → users(id), suppression aucune action ; `organization_id` → organizations(id), suppression en cascade ; `organization_id, account_id` → bank_accounts(organization_id, id), suppression aucune action.
 
-Index : `bank_imports_account_idx` `btree (account_id, created_at)` ; `bank_imports_created_by_fkx` `btree (created_by)` ; `bank_imports_org_id_uq` (unique) `btree (organization_id, id)` ; `bank_imports_organization_id_fk_idx` `btree (organization_id)` ; `bank_imports_pkey` (clé primaire) `btree (id)`.
+Index : `bank_imports_account_idx` `btree (account_id, created_at)` ; `bank_imports_created_by_fkx` `btree (created_by)` ; `bank_imports_id_org_uq` (unique) `btree (id, organization_id)` ; `bank_imports_organization_id_fk_idx` `btree (organization_id)` ; `bank_imports_pkey` (clé primaire) `btree (id)`.
 
 <a id="t-bank_rules"></a>
 
@@ -6528,7 +6528,7 @@ Copie en lecture seule des pièces Pennylane (lot 7, étape 2) : factures fourni
 
 Clés étrangères : `establishment_id` → establishments(id), suppression en cascade ; `organization_id` → organizations(id), suppression en cascade ; `organization_id, establishment_id` → establishments(organization_id, id), suppression en cascade ; `pay_decision_by` → users(id), suppression mise à vide.
 
-Index : `pennylane_records_date_idx` `btree (organization_id, establishment_id, kind, date)` ; `pennylane_records_org_id_uq` (unique) `btree (organization_id, id)` ; `pennylane_records_pay_decision_by_fkx` `btree (pay_decision_by)` ; `pennylane_records_pkey` (clé primaire) `btree (id)` ; `pennylane_records_uq` (unique) `btree (establishment_id, kind, external_id)`.
+Index : `pennylane_records_date_idx` `btree (organization_id, establishment_id, kind, date)` ; `pennylane_records_id_org_uq` (unique) `btree (id, organization_id)` ; `pennylane_records_pay_decision_by_fkx` `btree (pay_decision_by)` ; `pennylane_records_pkey` (clé primaire) `btree (id)` ; `pennylane_records_uq` (unique) `btree (establishment_id, kind, external_id)`.
 
 Contrôles : `pennylane_records_kind_ck` `CHECK ((kind = ANY (ARRAY['supplier_invoice'::text, 'customer_invoice'::text, 'transaction'::text, 'bank_account'::text])))` ; `pennylane_records_pay_decision_ck` `CHECK (((pay_decision IS NULL) OR (pay_decision = ANY (ARRAY['pay'::text, 'hold'::text]))))` ; `pennylane_records_payment_status_ck` `CHECK ((payment_status = ANY (ARRAY['paid'::text, 'unpaid'::text, 'partial'::text, 'unknown'::text])))`.
 
@@ -6652,7 +6652,7 @@ Familles de reporting (niveau organisation) : regroupent catégories et produits
 
 Clés étrangères : `created_by` → users(id), suppression aucune action ; `organization_id` → organizations(id), suppression en cascade.
 
-Index : `sales_families_created_by_fkx` `btree (created_by)` ; `sales_families_name_uq` (unique) `btree (organization_id, lower(name))` ; `sales_families_org_id_uq` (unique) `btree (organization_id, id)` ; `sales_families_pkey` (clé primaire) `btree (id)`.
+Index : `sales_families_created_by_fkx` `btree (created_by)` ; `sales_families_id_org_uq` (unique) `btree (id, organization_id)` ; `sales_families_name_uq` (unique) `btree (organization_id, lower(name))` ; `sales_families_pkey` (clé primaire) `btree (id)`.
 
 <a id="t-sales_family_rules"></a>
 
@@ -6705,7 +6705,7 @@ Rôle non décrit dans le schéma.
 
 Clés étrangères : `establishment_id` → establishments(id), suppression refusée ; `imported_by` → users(id), suppression aucune action ; `organization_id` → organizations(id), suppression en cascade ; `organization_id, establishment_id` → establishments(organization_id, id), suppression aucune action ; `reverted_by` → users(id), suppression aucune action.
 
-Index : `sales_batches_file_uq` (unique) `btree (establishment_id, file_sha256)` ; `sales_import_batches_imported_by_fkx` `btree (imported_by)` ; `sales_import_batches_org_id_uq` (unique) `btree (organization_id, id)` ; `sales_import_batches_organization_id_fk_idx` `btree (organization_id)` ; `sales_import_batches_pkey` (clé primaire) `btree (id)` ; `sales_import_batches_reverted_by_fkx` `btree (reverted_by)`.
+Index : `sales_batches_file_uq` (unique) `btree (establishment_id, file_sha256)` ; `sales_import_batches_id_org_uq` (unique) `btree (id, organization_id)` ; `sales_import_batches_imported_by_fkx` `btree (imported_by)` ; `sales_import_batches_organization_id_fk_idx` `btree (organization_id)` ; `sales_import_batches_pkey` (clé primaire) `btree (id)` ; `sales_import_batches_reverted_by_fkx` `btree (reverted_by)`.
 
 <a id="t-sales_import_profiles"></a>
 
@@ -7197,7 +7197,7 @@ Fiche client (commune aux établissements de l'organisation).
 
 Clés étrangères : `organization_id` → organizations(id), suppression en cascade.
 
-Index : `customers_email_idx` `btree (organization_id, email)` ; `customers_org_id_uq` (unique) `btree (organization_id, id)` ; `customers_org_idx` `btree (organization_id, last_name)` ; `customers_phone_idx` `btree (organization_id, phone)` ; `customers_pkey` (clé primaire) `btree (id)`.
+Index : `customers_email_idx` `btree (organization_id, email)` ; `customers_id_org_uq` (unique) `btree (id, organization_id)` ; `customers_org_idx` `btree (organization_id, last_name)` ; `customers_phone_idx` `btree (organization_id, phone)` ; `customers_pkey` (clé primaire) `btree (id)`.
 
 Contrôles : `customers_consent_email_source_ck` `CHECK (((consent_email_source IS NULL) OR (consent_email_source = ANY (ARRAY['oral'::text, 'ecrit'::text, 'email'::text, 'site'::text, 'desabonnement'::text, 'reservation_en_ligne'::text, 'effacement'::text, 'retrait'::text]))))` ; `customers_consent_sms_source_ck` `CHECK (((consent_sms_source IS NULL) OR (consent_sms_source = ANY (ARRAY['oral'::text, 'ecrit'::text, 'email'::text, 'site'::text, 'desabonnement'::text, 'reservation_en_ligne'::text, 'effacement'::text, 'retrait'::text]))))` ; `customers_consent_source_ck` `CHECK (((consent_source IS NULL) OR (consent_source = ANY (ARRAY['oral'::text, 'ecrit'::text, 'email'::text, 'site'::text, 'desabonnement'::text, 'reservation_en_ligne'::text, 'effacement'::text, 'retrait'::text]))))` ; `customers_consent_whatsapp_source_ck` `CHECK (((consent_whatsapp_source IS NULL) OR (consent_whatsapp_source = ANY (ARRAY['oral'::text, 'ecrit'::text, 'email'::text, 'site'::text, 'desabonnement'::text, 'reservation_en_ligne'::text, 'effacement'::text, 'retrait'::text]))))`.
 
@@ -7231,7 +7231,7 @@ Déclencheurs : `customers_normalize_contacts`.
 
 Clés étrangères : `establishment_id` → establishments(id), suppression refusée ; `organization_id` → organizations(id), suppression en cascade ; `organization_id, establishment_id` → establishments(organization_id, id), suppression aucune action ; `organization_id, room_id` → floor_rooms(organization_id, id), suppression aucune action ; `room_id` → floor_rooms(id), suppression refusée.
 
-Index : `floor_items_establishment_id_fk_idx` `btree (establishment_id)` ; `floor_items_org_id_uq` (unique) `btree (organization_id, id)` ; `floor_items_organization_id_fk_idx` `btree (organization_id)` ; `floor_items_pkey` (clé primaire) `btree (id)` ; `floor_items_room_idx` `btree (room_id)` ; `floor_items_table_label_uq` (unique) `btree (establishment_id, lower(label)) WHERE ((kind = 'table'::text) AND (archived_at IS NULL))`.
+Index : `floor_items_establishment_id_fk_idx` `btree (establishment_id)` ; `floor_items_id_org_uq` (unique) `btree (id, organization_id)` ; `floor_items_organization_id_fk_idx` `btree (organization_id)` ; `floor_items_pkey` (clé primaire) `btree (id)` ; `floor_items_room_idx` `btree (room_id)` ; `floor_items_table_label_uq` (unique) `btree (establishment_id, lower(label)) WHERE ((kind = 'table'::text) AND (archived_at IS NULL))`.
 
 Contrôles : `floor_items_kind_ck` `CHECK ((kind = ANY (ARRAY['table'::text, 'wall'::text, 'bar'::text, 'door'::text, 'window'::text, 'pillar'::text, 'plant'::text, 'zone'::text, 'text'::text])))` ; `floor_items_size_ck` `CHECK ((((w >= 5) AND (w <= 10000)) AND ((h >= 5) AND (h <= 10000)) AND ((rotation >= 0) AND (rotation <= 359))))` ; `floor_items_table_ck` `CHECK (((kind <> 'table'::text) OR ((shape = ANY (ARRAY['round'::text, 'square'::text, 'rect'::text])) AND (label IS NOT NULL) AND ((seats >= 1) AND (seats <= 40)))))`.
 
@@ -7258,7 +7258,7 @@ Salle d'un établissement (salle principale, terrasse, étage…).
 
 Clés étrangères : `created_by` → users(id), suppression aucune action ; `establishment_id` → establishments(id), suppression refusée ; `organization_id` → organizations(id), suppression en cascade ; `organization_id, establishment_id` → establishments(organization_id, id), suppression aucune action.
 
-Index : `floor_rooms_created_by_fkx` `btree (created_by)` ; `floor_rooms_est_idx` `btree (organization_id, establishment_id)` ; `floor_rooms_establishment_id_fk_idx` `btree (establishment_id)` ; `floor_rooms_org_id_uq` (unique) `btree (organization_id, id)` ; `floor_rooms_pkey` (clé primaire) `btree (id)`.
+Index : `floor_rooms_created_by_fkx` `btree (created_by)` ; `floor_rooms_est_idx` `btree (organization_id, establishment_id)` ; `floor_rooms_establishment_id_fk_idx` `btree (establishment_id)` ; `floor_rooms_id_org_uq` (unique) `btree (id, organization_id)` ; `floor_rooms_pkey` (clé primaire) `btree (id)`.
 
 Contrôles : `floor_rooms_size_ck` `CHECK ((((width_cm >= 200) AND (width_cm <= 10000)) AND ((height_cm >= 200) AND (height_cm <= 10000))))`.
 
@@ -7356,7 +7356,7 @@ Actualité Google (publication sur la fiche Google Business Profile) : préparé
 
 Clés étrangères : `approved_by` → users(id), suppression mise à vide ; `created_by` → users(id), suppression mise à vide ; `establishment_id` → establishments(id), suppression en cascade ; `organization_id` → organizations(id), suppression en cascade ; `organization_id, establishment_id` → establishments(organization_id, id), suppression en cascade ; `organization_id, photo_media_id` → media_assets(organization_id, id), suppression aucune action ; `organization_id, visual_id` → studio_visuals(organization_id, id), suppression aucune action ; `photo_media_id` → media_assets(id), suppression mise à vide ; `visual_id` → studio_visuals(id), suppression mise à vide.
 
-Index : `google_posts_approved_by_fkx` `btree (approved_by)` ; `google_posts_cal_idx` `btree (organization_id, establishment_id, scheduled_for)` ; `google_posts_created_by_fkx` `btree (created_by)` ; `google_posts_due_idx` `btree (status, next_attempt_at)` ; `google_posts_establishment_id_fk_idx` `btree (establishment_id)` ; `google_posts_org_id_uq` (unique) `btree (organization_id, id)` ; `google_posts_photo_idx` `btree (photo_media_id, establishment_id)` ; `google_posts_pkey` (clé primaire) `btree (id)` ; `google_posts_source_uq` (unique) `btree (establishment_id, source, source_key) WHERE (source_key IS NOT NULL)` ; `google_posts_token_uq` (unique) `btree (public_token)` ; `google_posts_visual_id_fk_idx` `btree (visual_id)`.
+Index : `google_posts_approved_by_fkx` `btree (approved_by)` ; `google_posts_cal_idx` `btree (organization_id, establishment_id, scheduled_for)` ; `google_posts_created_by_fkx` `btree (created_by)` ; `google_posts_due_idx` `btree (status, next_attempt_at)` ; `google_posts_establishment_id_fk_idx` `btree (establishment_id)` ; `google_posts_id_org_uq` (unique) `btree (id, organization_id)` ; `google_posts_photo_idx` `btree (photo_media_id, establishment_id)` ; `google_posts_pkey` (clé primaire) `btree (id)` ; `google_posts_source_uq` (unique) `btree (establishment_id, source, source_key) WHERE (source_key IS NOT NULL)` ; `google_posts_token_uq` (unique) `btree (public_token)` ; `google_posts_visual_id_fk_idx` `btree (visual_id)`.
 
 Contrôles : `google_posts_cta_ck` `CHECK (((cta_type IS NULL) OR (cta_type = ANY (ARRAY['BOOK'::text, 'ORDER'::text, 'SHOP'::text, 'LEARN_MORE'::text, 'SIGN_UP'::text, 'CALL'::text]))))` ; `google_posts_event_end_time_ck` `CHECK (((event_end_time IS NULL) OR (event_end_time ~ '^([01][0-9]\|2[0-3]):[0-5][0-9]$'::text)))` ; `google_posts_event_start_time_ck` `CHECK (((event_start_time IS NULL) OR (event_start_time ~ '^([01][0-9]\|2[0-3]):[0-5][0-9]$'::text)))` ; `google_posts_generator_ck` `CHECK ((generator = ANY (ARRAY['ia'::text, 'modele'::text, 'humain'::text])))` ; `google_posts_image_ck` `CHECK (((image IS NULL) = (image_mime IS NULL)))` ; `google_posts_source_ck` `CHECK ((source = ANY (ARRAY['manuel'::text, 'menu_du_jour'::text, 'evenement'::text, 'horaires'::text, 'meilleures_ventes'::text, 'saison'::text, 'avis'::text, 'photo'::text, 'campagne'::text])))` ; `google_posts_status_ck` `CHECK ((status = ANY (ARRAY['brouillon'::text, 'planifie'::text, 'publishing'::text, 'publie'::text, 'echec'::text, 'bloque'::text, 'annule'::text, 'expire'::text, 'retire'::text])))` ; `google_posts_summary_ck` `CHECK (((char_length(summary) >= 1) AND (char_length(summary) <= 1500)))` ; `google_posts_topic_ck` `CHECK ((topic_type = ANY (ARRAY['STANDARD'::text, 'EVENT'::text, 'OFFER'::text])))`.
 
@@ -7433,7 +7433,7 @@ Réservation de groupe reçue du Club des restaurants, recopiée depuis le compt
 
 Clés étrangères : `establishment_id` → establishments(id), suppression en cascade ; `organization_id` → organizations(id), suppression en cascade ; `organization_id, establishment_id` → establishments(organization_id, id), suppression en cascade.
 
-Index : `group_bookings_day_idx` `btree (organization_id, establishment_id, day)` ; `group_bookings_org_id_uq` (unique) `btree (organization_id, id)` ; `group_bookings_pkey` (clé primaire) `btree (id)` ; `group_bookings_ref_uq` (unique) `btree (establishment_id, source, external_ref)`.
+Index : `group_bookings_day_idx` `btree (organization_id, establishment_id, day)` ; `group_bookings_id_org_uq` (unique) `btree (id, organization_id)` ; `group_bookings_pkey` (clé primaire) `btree (id)` ; `group_bookings_ref_uq` (unique) `btree (establishment_id, source, external_ref)`.
 
 Contrôles : `group_bookings_origin_ck` `CHECK ((origin = ANY (ARRAY['compte'::text, 'pdf'::text])))` ; `group_bookings_pax_ck` `CHECK ((((pax >= 0) AND (pax <= 2000)) AND ((free_pax >= 0) AND (free_pax <= 2000)) AND ((child_pax >= 0) AND (child_pax <= 2000)) AND ((child_free_pax >= 0) AND (child_free_pax <= 2000))))` ; `group_bookings_service_ck` `CHECK ((service = ANY (ARRAY['dejeuner'::text, 'diner'::text, 'autre'::text])))` ; `group_bookings_state_ck` `CHECK ((state = ANY (ARRAY['option'::text, 'confirmee'::text, 'annulee'::text])))` ; `group_bookings_time_ck` `CHECK (("time" ~ '^([01][0-9]\|2[0-3]):[0-5][0-9]$'::text))`.
 
@@ -7481,7 +7481,7 @@ Campagnes de groupe (v0.638, audit Marketing lot 5, MKX-18) : un texte écrit un
 
 Clés étrangères : `created_by` → users(id), suppression mise à vide ; `media_id` → media_assets(id), suppression mise à vide ; `organization_id` → organizations(id), suppression en cascade ; `organization_id, media_id` → media_assets(organization_id, id), suppression aucune action.
 
-Index : `group_campaigns_created_by_idx` `btree (created_by)` ; `group_campaigns_media_idx` `btree (media_id)` ; `group_campaigns_org_id_uq` (unique) `btree (organization_id, id)` ; `group_campaigns_org_idx` `btree (organization_id, scheduled_at)` ; `group_campaigns_pkey` (clé primaire) `btree (id)`.
+Index : `group_campaigns_created_by_idx` `btree (created_by)` ; `group_campaigns_id_org_uq` (unique) `btree (id, organization_id)` ; `group_campaigns_media_idx` `btree (media_id)` ; `group_campaigns_org_idx` `btree (organization_id, scheduled_at)` ; `group_campaigns_pkey` (clé primaire) `btree (id)`.
 
 Contrôles : `group_campaigns_content_ck` `CHECK (((google_text IS NOT NULL) OR (social_caption IS NOT NULL)))` ; `group_campaigns_title_ck` `CHECK (((char_length(title) >= 1) AND (char_length(title) <= 80)))`.
 
@@ -7543,7 +7543,7 @@ Commercial : demande d'un groupe, d'une privatisation, d'un séminaire ou d'un t
 
 Clés étrangères : `created_by` → users(id), suppression aucune action ; `customer_id` → customers(id), suppression mise à vide ; `establishment_id` → establishments(id), suppression refusée ; `organization_id` → organizations(id), suppression en cascade ; `organization_id, customer_id` → customers(organization_id, id), suppression aucune action ; `organization_id, establishment_id` → establishments(organization_id, id), suppression aucune action ; `organization_id, set_menu_id` → set_menus(organization_id, id), suppression aucune action ; `owner_user_id` → users(id), suppression mise à vide ; `set_menu_id` → set_menus(id), suppression mise à vide.
 
-Index : `leads_created_by_fkx` `btree (created_by)` ; `leads_customer_id_fk_idx` `btree (customer_id)` ; `leads_est_idx` `btree (establishment_id, created_at)` ; `leads_org_id_uq` (unique) `btree (organization_id, id)` ; `leads_org_stage_idx` `btree (organization_id, stage, next_action_on)` ; `leads_owner_user_id_fkx` `btree (owner_user_id)` ; `leads_pkey` (clé primaire) `btree (id)` ; `leads_set_menu_id_fk_idx` `btree (set_menu_id)`.
+Index : `leads_created_by_fkx` `btree (created_by)` ; `leads_customer_id_fk_idx` `btree (customer_id)` ; `leads_est_idx` `btree (establishment_id, created_at)` ; `leads_id_org_uq` (unique) `btree (id, organization_id)` ; `leads_org_stage_idx` `btree (organization_id, stage, next_action_on)` ; `leads_owner_user_id_fkx` `btree (owner_user_id)` ; `leads_pkey` (clé primaire) `btree (id)` ; `leads_set_menu_id_fk_idx` `btree (set_menu_id)`.
 
 Contrôles : `leads_budget_ck` `CHECK (((budget_ttc IS NULL) OR (budget_ttc >= (0)::numeric)))` ; `leads_event_kind_ck` `CHECK (((event_kind IS NULL) OR (event_kind = ANY (ARRAY['privatisation'::text, 'groupe'::text, 'seminaire'::text, 'mariage'::text, 'traiteur'::text, 'autre'::text]))))` ; `leads_guests_ck` `CHECK (((guests IS NULL) OR ((guests > 0) AND (guests <= 5000))))` ; `leads_source_ck` `CHECK (((source IS NULL) OR (source = ANY (ARRAY['telephone'::text, 'email'::text, 'site'::text, 'sur_place'::text, 'recommandation'::text, 'plateforme'::text, 'reseaux'::text, 'autre'::text]))))` ; `leads_stage_ck` `CHECK ((stage = ANY (ARRAY['nouveau'::text, 'contacte'::text, 'devis'::text, 'negociation'::text, 'gagne'::text, 'perdu'::text])))`.
 
@@ -7572,7 +7572,7 @@ Carte de fidélité d'un client pour un établissement (v0.571) : tampons = visi
 
 Clés étrangères : `customer_id` → customers(id), suppression en cascade ; `establishment_id` → establishments(id), suppression en cascade ; `organization_id` → organizations(id), suppression en cascade ; `organization_id, customer_id` → customers(organization_id, id), suppression en cascade ; `organization_id, establishment_id` → establishments(organization_id, id), suppression en cascade.
 
-Index : `loyalty_cards_code_uq` (unique) `btree (code)` ; `loyalty_cards_customer_idx` `btree (customer_id)` ; `loyalty_cards_customer_uq` (unique) `btree (establishment_id, customer_id)` ; `loyalty_cards_org_id_uq` (unique) `btree (organization_id, id)` ; `loyalty_cards_org_idx` `btree (organization_id, establishment_id)` ; `loyalty_cards_pkey` (clé primaire) `btree (id)`.
+Index : `loyalty_cards_code_uq` (unique) `btree (code)` ; `loyalty_cards_customer_idx` `btree (customer_id)` ; `loyalty_cards_customer_uq` (unique) `btree (establishment_id, customer_id)` ; `loyalty_cards_id_org_uq` (unique) `btree (id, organization_id)` ; `loyalty_cards_org_idx` `btree (organization_id, establishment_id)` ; `loyalty_cards_pkey` (clé primaire) `btree (id)`.
 
 Contrôles : `loyalty_cards_source_ck` `CHECK ((source = ANY (ARRAY['inscription'::text, 'equipe'::text])))`.
 
@@ -7673,7 +7673,7 @@ Campagnes e-mail (lot marketing, étape 1) : envoyées uniquement aux clients ay
 
 Clés étrangères : `created_by` → users(id), suppression mise à vide ; `establishment_id` → establishments(id), suppression refusée ; `organization_id` → organizations(id), suppression en cascade ; `organization_id, establishment_id` → establishments(organization_id, id), suppression aucune action.
 
-Index : `marketing_campaigns_created_by_fkx` `btree (created_by)` ; `marketing_campaigns_establishment_id_fk_idx` `btree (establishment_id)` ; `marketing_campaigns_org_id_uq` (unique) `btree (organization_id, id)` ; `marketing_campaigns_org_idx` `btree (organization_id, created_at)` ; `marketing_campaigns_pkey` (clé primaire) `btree (id)`.
+Index : `marketing_campaigns_created_by_fkx` `btree (created_by)` ; `marketing_campaigns_establishment_id_fk_idx` `btree (establishment_id)` ; `marketing_campaigns_id_org_uq` (unique) `btree (id, organization_id)` ; `marketing_campaigns_org_idx` `btree (organization_id, created_at)` ; `marketing_campaigns_pkey` (clé primaire) `btree (id)`.
 
 Contrôles : `marketing_campaigns_status_ck` `CHECK ((status = ANY (ARRAY['brouillon'::text, 'envoyee'::text])))`.
 
@@ -7737,7 +7737,7 @@ Photo de la médiathèque : plats, salle, équipe, ambiance.
 
 Clés étrangères : `created_by` → users(id), suppression mise à vide ; `establishment_id` → establishments(id), suppression en cascade ; `item_id` → purchase_items(id), suppression mise à vide ; `organization_id` → organizations(id), suppression en cascade ; `organization_id, establishment_id` → establishments(organization_id, id), suppression en cascade ; `organization_id, item_id` → purchase_items(organization_id, id), suppression aucune action ; `organization_id, recipe_id` → recipes(organization_id, id), suppression aucune action ; `recipe_id` → recipes(id), suppression mise à vide.
 
-Index : `media_assets_created_by_fkx` `btree (created_by)` ; `media_assets_establishment_id_fk_idx` `btree (establishment_id)` ; `media_assets_hash_uq` (unique) `btree (organization_id, sha256)` ; `media_assets_item_idx` `btree (item_id)` ; `media_assets_org_id_uq` (unique) `btree (organization_id, id)` ; `media_assets_org_idx` `btree (organization_id, created_at)` ; `media_assets_pkey` (clé primaire) `btree (id)` ; `media_assets_recipe_idx` `btree (recipe_id)`.
+Index : `media_assets_created_by_fkx` `btree (created_by)` ; `media_assets_establishment_id_fk_idx` `btree (establishment_id)` ; `media_assets_hash_uq` (unique) `btree (organization_id, sha256)` ; `media_assets_id_org_uq` (unique) `btree (id, organization_id)` ; `media_assets_item_idx` `btree (item_id)` ; `media_assets_org_idx` `btree (organization_id, created_at)` ; `media_assets_pkey` (clé primaire) `btree (id)` ; `media_assets_recipe_idx` `btree (recipe_id)`.
 
 Contrôles : `media_assets_mime_ck` `CHECK ((mime = ANY (ARRAY['image/jpeg'::text, 'image/png'::text, 'image/webp'::text])))` ; `media_assets_size_ck` `CHECK (((size >= 1) AND (size <= 5242880)))` ; `media_assets_source_ck` `CHECK ((source = ANY (ARRAY['upload'::text, 'fiche'::text, 'studio'::text, 'produit'::text])))` ; `media_assets_title_ck` `CHECK (((char_length(title) >= 1) AND (char_length(title) <= 120)))`.
 
@@ -7931,7 +7931,7 @@ Service de réservation (Midi, Soir, Brunch…) : jours d'ouverture, première e
 
 Clés étrangères : `establishment_id` → establishments(id), suppression refusée ; `organization_id` → organizations(id), suppression en cascade ; `organization_id, establishment_id` → establishments(organization_id, id), suppression aucune action.
 
-Index : `reservation_services_est_idx` `btree (organization_id, establishment_id)` ; `reservation_services_establishment_id_fk_idx` `btree (establishment_id)` ; `reservation_services_org_id_uq` (unique) `btree (organization_id, id)` ; `reservation_services_pkey` (clé primaire) `btree (id)`.
+Index : `reservation_services_est_idx` `btree (organization_id, establishment_id)` ; `reservation_services_establishment_id_fk_idx` `btree (establishment_id)` ; `reservation_services_id_org_uq` (unique) `btree (id, organization_id)` ; `reservation_services_pkey` (clé primaire) `btree (id)`.
 
 Contrôles : `reservation_services_cap_ck` `CHECK ((((slot_capacity IS NULL) OR (slot_capacity > 0)) AND ((service_capacity IS NULL) OR (service_capacity > 0))))` ; `reservation_services_slot_ck` `CHECK (((slot_minutes = ANY (ARRAY[15, 30, 60])) AND ((duration_minutes >= 15) AND (duration_minutes <= 720))))` ; `reservation_services_time_ck` `CHECK (((first_time ~ '^([01][0-9]\|2[0-3]):[0-5][0-9]$'::text) AND (last_time ~ '^([01][0-9]\|2[0-3]):[0-5][0-9]$'::text)))`.
 
@@ -8067,7 +8067,7 @@ Réservation.
 
 Clés étrangères : `created_by` → users(id), suppression aucune action ; `customer_id` → customers(id), suppression mise à vide ; `establishment_id` → establishments(id), suppression refusée ; `organization_id` → organizations(id), suppression en cascade ; `organization_id, customer_id` → customers(organization_id, id), suppression aucune action ; `organization_id, establishment_id` → establishments(organization_id, id), suppression aucune action ; `organization_id, service_id` → reservation_services(organization_id, id), suppression aucune action ; `service_id` → reservation_services(id), suppression mise à vide.
 
-Index : `reservations_created_by_fkx` `btree (created_by)` ; `reservations_customer_idx` `btree (customer_id)` ; `reservations_day_idx` `btree (organization_id, establishment_id, day)` ; `reservations_establishment_id_fk_idx` `btree (establishment_id)` ; `reservations_external_ref_uq` (unique) `btree (establishment_id, source, external_ref) WHERE (external_ref IS NOT NULL)` ; `reservations_manage_token_uq` (unique) `btree (manage_token)` ; `reservations_org_id_uq` (unique) `btree (organization_id, id)` ; `reservations_pkey` (clé primaire) `btree (id)` ; `reservations_service_id_fk_idx` `btree (service_id)`.
+Index : `reservations_created_by_fkx` `btree (created_by)` ; `reservations_customer_idx` `btree (customer_id)` ; `reservations_day_idx` `btree (organization_id, establishment_id, day)` ; `reservations_establishment_id_fk_idx` `btree (establishment_id)` ; `reservations_external_ref_uq` (unique) `btree (establishment_id, source, external_ref) WHERE (external_ref IS NOT NULL)` ; `reservations_id_org_uq` (unique) `btree (id, organization_id)` ; `reservations_manage_token_uq` (unique) `btree (manage_token)` ; `reservations_pkey` (clé primaire) `btree (id)` ; `reservations_service_id_fk_idx` `btree (service_id)`.
 
 Contrôles : `reservations_covers_ck` `CHECK (((covers >= 1) AND (covers <= 500)))` ; `reservations_source_ck` `CHECK ((source = ANY (ARRAY['telephone'::text, 'sur_place'::text, 'email'::text, 'site'::text, 'reseaux'::text, 'google'::text, 'thefork'::text, 'opentable'::text, 'digichef'::text, 'autre'::text])))` ; `reservations_status_ck` `CHECK ((status = ANY (ARRAY['en_attente'::text, 'confirmee'::text, 'arrivee'::text, 'terminee'::text, 'no_show'::text, 'annulee'::text])))` ; `reservations_time_ck` `CHECK ((("time" ~ '^([01][0-9]\|2[0-3]):[0-5][0-9]$'::text) AND (ends_at > starts_at)))`.
 
@@ -8229,7 +8229,7 @@ Avis client saisi, importé ou lu chez Google (v0.132) ; réponse publiée sur G
 
 Clés étrangères : `assigned_by` → users(id), suppression mise à vide ; `assigned_to` → users(id), suppression mise à vide ; `created_by` → users(id), suppression aucune action ; `establishment_id` → establishments(id), suppression en cascade ; `organization_id` → organizations(id), suppression en cascade ; `organization_id, establishment_id` → establishments(organization_id, id), suppression en cascade ; `replied_by` → users(id), suppression aucune action.
 
-Index : `reviews_assigned_by_fkx` `btree (assigned_by)` ; `reviews_assigned_idx` `btree (organization_id, assigned_to) WHERE (assigned_to IS NOT NULL)` ; `reviews_assigned_to_fkx` `btree (assigned_to)` ; `reviews_created_by_fkx` `btree (created_by)` ; `reviews_est_day_idx` `btree (establishment_id, reviewed_on)` ; `reviews_external_uq` (unique) `btree (establishment_id, source, external_id) WHERE (external_id IS NOT NULL)` ; `reviews_fingerprint_uq` (unique) `btree (establishment_id, fingerprint)` ; `reviews_org_id_uq` (unique) `btree (organization_id, id)` ; `reviews_organization_id_fk_idx` `btree (organization_id)` ; `reviews_pkey` (clé primaire) `btree (id)` ; `reviews_replied_by_fkx` `btree (replied_by)`.
+Index : `reviews_assigned_by_fkx` `btree (assigned_by)` ; `reviews_assigned_idx` `btree (organization_id, assigned_to) WHERE (assigned_to IS NOT NULL)` ; `reviews_assigned_to_fkx` `btree (assigned_to)` ; `reviews_created_by_fkx` `btree (created_by)` ; `reviews_est_day_idx` `btree (establishment_id, reviewed_on)` ; `reviews_external_uq` (unique) `btree (establishment_id, source, external_id) WHERE (external_id IS NOT NULL)` ; `reviews_fingerprint_uq` (unique) `btree (establishment_id, fingerprint)` ; `reviews_id_org_uq` (unique) `btree (id, organization_id)` ; `reviews_organization_id_fk_idx` `btree (organization_id)` ; `reviews_pkey` (clé primaire) `btree (id)` ; `reviews_replied_by_fkx` `btree (replied_by)`.
 
 Contrôles : `reviews_rating_ck` `CHECK (((rating >= 1) AND (rating <= 5)))` ; `reviews_reply_origin_ck` `CHECK (((reply_origin IS NULL) OR (reply_origin = ANY (ARRAY['manuel'::text, 'google'::text, 'auto'::text]))))` ; `reviews_rule_action_ck` `CHECK (((rule_action IS NULL) OR (rule_action = ANY (ARRAY['remercier'::text, 'remercier_inviter'::text, 'demander_retour'::text, 'transmettre'::text, 'alerte'::text]))))` ; `reviews_source_ck` `CHECK ((source = ANY (ARRAY['google'::text, 'tripadvisor'::text, 'thefork'::text, 'facebook'::text, 'yelp'::text, 'ubereats'::text, 'deliveroo'::text, 'direct'::text, 'autre'::text])))`.
 
@@ -8333,7 +8333,7 @@ Rôle non décrit dans le schéma.
 
 Clés étrangères : `approved_by` → users(id), suppression mise à vide ; `created_by` → users(id), suppression mise à vide ; `establishment_id` → establishments(id), suppression en cascade ; `organization_id` → organizations(id), suppression en cascade ; `organization_id, establishment_id` → establishments(organization_id, id), suppression en cascade ; `organization_id, video_id` → social_videos(organization_id, id), suppression aucune action ; `organization_id, visual_id` → studio_visuals(organization_id, id), suppression aucune action ; `video_id` → social_videos(id), suppression refusée ; `visual_id` → studio_visuals(id), suppression mise à vide.
 
-Index : `social_posts_approved_by_fkx` `btree (approved_by)` ; `social_posts_cal_idx` `btree (organization_id, establishment_id, scheduled_at)` ; `social_posts_created_by_fkx` `btree (created_by)` ; `social_posts_due_idx` `btree (status, scheduled_at)` ; `social_posts_establishment_id_fk_idx` `btree (establishment_id)` ; `social_posts_org_id_uq` (unique) `btree (organization_id, id)` ; `social_posts_pkey` (clé primaire) `btree (id)` ; `social_posts_source_uq` (unique) `btree (establishment_id, source, source_key) WHERE (source_key IS NOT NULL)` ; `social_posts_token_uq` (unique) `btree (public_token)` ; `social_posts_video_idx` `btree (video_id)` ; `social_posts_visual_id_fk_idx` `btree (visual_id)`.
+Index : `social_posts_approved_by_fkx` `btree (approved_by)` ; `social_posts_cal_idx` `btree (organization_id, establishment_id, scheduled_at)` ; `social_posts_created_by_fkx` `btree (created_by)` ; `social_posts_due_idx` `btree (status, scheduled_at)` ; `social_posts_establishment_id_fk_idx` `btree (establishment_id)` ; `social_posts_id_org_uq` (unique) `btree (id, organization_id)` ; `social_posts_pkey` (clé primaire) `btree (id)` ; `social_posts_source_uq` (unique) `btree (establishment_id, source, source_key) WHERE (source_key IS NOT NULL)` ; `social_posts_token_uq` (unique) `btree (public_token)` ; `social_posts_video_idx` `btree (video_id)` ; `social_posts_visual_id_fk_idx` `btree (visual_id)`.
 
 Contrôles : `social_posts_caption_ck` `CHECK (((char_length(caption) >= 0) AND (char_length(caption) <= 2200)))` ; `social_posts_format_ck` `CHECK (((image_format IS NULL) OR (image_format = ANY (ARRAY['carre'::text, 'portrait'::text, 'facebook'::text, 'story'::text]))))` ; `social_posts_image_ck` `CHECK ((((image IS NULL) = (image_mime IS NULL)) AND ((image_mime IS NULL) OR (image_mime = 'image/png'::text))))` ; `social_posts_kind_ck` `CHECK (((kind = ANY (ARRAY['post'::text, 'carrousel'::text, 'story'::text, 'reel'::text])) AND (cardinality(media_ids) <= 10) AND ((kind <> 'carrousel'::text) OR (cardinality(media_ids) >= 2)) AND ((kind = 'reel'::text) = (video_id IS NOT NULL))))` ; `social_posts_networks_ck` `CHECK (((networks <@ ARRAY['instagram'::text, 'facebook'::text]) AND (cardinality(networks) >= 1)))` ; `social_posts_source_ck` `CHECK ((source = ANY (ARRAY['manuel'::text, 'menu_du_jour'::text, 'evenement'::text, 'fermeture'::text, 'avis'::text, 'photo'::text, 'campagne'::text])))` ; `social_posts_status_ck` `CHECK ((status = ANY (ARRAY['a_valider'::text, 'planifie'::text, 'publie'::text, 'partiel'::text, 'echec'::text, 'annule'::text])))`.
 
@@ -8417,7 +8417,7 @@ Vidéos des reels (v0.637, audit Marketing lot 4) : envoyées par morceaux de 4 
 
 Clés étrangères : `created_by` → users(id), suppression mise à vide ; `establishment_id` → establishments(id), suppression en cascade ; `organization_id` → organizations(id), suppression en cascade ; `organization_id, establishment_id` → establishments(organization_id, id), suppression en cascade.
 
-Index : `social_videos_created_by_idx` `btree (created_by)` ; `social_videos_establishment_idx` `btree (establishment_id)` ; `social_videos_org_id_uq` (unique) `btree (organization_id, id)` ; `social_videos_org_idx` `btree (organization_id, establishment_id)` ; `social_videos_pkey` (clé primaire) `btree (id)` ; `social_videos_token_uq` (unique) `btree (public_token)`.
+Index : `social_videos_created_by_idx` `btree (created_by)` ; `social_videos_establishment_idx` `btree (establishment_id)` ; `social_videos_id_org_uq` (unique) `btree (id, organization_id)` ; `social_videos_org_idx` `btree (organization_id, establishment_id)` ; `social_videos_pkey` (clé primaire) `btree (id)` ; `social_videos_token_uq` (unique) `btree (public_token)`.
 
 Contrôles : `social_videos_mime_ck` `CHECK ((mime = ANY (ARRAY['video/mp4'::text, 'video/quicktime'::text])))` ; `social_videos_size_ck` `CHECK ((((size >= 1) AND (size <= 104857600)) AND ((parts >= 1) AND (parts <= 30))))` ; `social_videos_status_ck` `CHECK ((status = ANY (ARRAY['envoi'::text, 'pret'::text, 'efface'::text])))`.
 
@@ -8475,7 +8475,7 @@ Visuel enregistré : modèle (menu du jour, plat, événement, avis), format (ca
 
 Clés étrangères : `created_by` → users(id), suppression aucune action ; `establishment_id` → establishments(id), suppression en cascade ; `organization_id` → organizations(id), suppression en cascade ; `organization_id, establishment_id` → establishments(organization_id, id), suppression en cascade.
 
-Index : `studio_visuals_created_by_fkx` `btree (created_by)` ; `studio_visuals_est_idx` `btree (organization_id, establishment_id, updated_at)` ; `studio_visuals_establishment_id_fk_idx` `btree (establishment_id)` ; `studio_visuals_org_id_uq` (unique) `btree (organization_id, id)` ; `studio_visuals_pkey` (clé primaire) `btree (id)`.
+Index : `studio_visuals_created_by_fkx` `btree (created_by)` ; `studio_visuals_est_idx` `btree (organization_id, establishment_id, updated_at)` ; `studio_visuals_establishment_id_fk_idx` `btree (establishment_id)` ; `studio_visuals_id_org_uq` (unique) `btree (id, organization_id)` ; `studio_visuals_pkey` (clé primaire) `btree (id)`.
 
 Contrôles : `studio_visuals_format_ck` `CHECK ((format = ANY (ARRAY['carre'::text, 'portrait'::text, 'story'::text, 'facebook'::text])))` ; `studio_visuals_photo_ck` `CHECK ((((photo IS NULL) = (photo_mime IS NULL)) AND ((photo_mime IS NULL) OR (photo_mime = ANY (ARRAY['image/jpeg'::text, 'image/png'::text, 'image/webp'::text])))))` ; `studio_visuals_template_ck` `CHECK ((template = ANY (ARRAY['menu_du_jour'::text, 'plat'::text, 'evenement'::text, 'avis'::text])))`.
 
@@ -8660,7 +8660,7 @@ Assistant IA (lot IA) : conversations d'une personne, en lecture seule sur les d
 
 Clés étrangères : `organization_id` → organizations(id), suppression en cascade ; `user_id` → users(id), suppression en cascade.
 
-Index : `ai_conversations_org_id_uq` (unique) `btree (organization_id, id)` ; `ai_conversations_pkey` (clé primaire) `btree (id)` ; `ai_conversations_user_id_fkx` `btree (user_id)` ; `ai_conversations_user_idx` `btree (organization_id, user_id, updated_at)`.
+Index : `ai_conversations_id_org_uq` (unique) `btree (id, organization_id)` ; `ai_conversations_pkey` (clé primaire) `btree (id)` ; `ai_conversations_user_id_fkx` `btree (user_id)` ; `ai_conversations_user_idx` `btree (organization_id, user_id, updated_at)`.
 
 <a id="t-ai_messages"></a>
 
@@ -8747,7 +8747,7 @@ Brouillons préparés par une automatisation (v0.88) : rien n'est créé dans le
 
 Clés étrangères : `decided_by` → users(id), suppression aucune action ; `establishment_id` → establishments(id), suppression en cascade ; `organization_id` → organizations(id), suppression en cascade ; `organization_id, establishment_id` → establishments(organization_id, id), suppression en cascade ; `organization_id, rule_id` → automation_rules(organization_id, id), suppression aucune action ; `prepared_for` → users(id), suppression aucune action ; `rule_id` → automation_rules(id), suppression mise à vide.
 
-Index : `automation_drafts_decided_by_fkx` `btree (decided_by)` ; `automation_drafts_est_idx` `btree (organization_id, establishment_id, status)` ; `automation_drafts_establishment_id_fk_idx` `btree (establishment_id)` ; `automation_drafts_org_id_uq` (unique) `btree (organization_id, id)` ; `automation_drafts_org_idx` `btree (organization_id, status, created_at)` ; `automation_drafts_pkey` (clé primaire) `btree (id)` ; `automation_drafts_prepared_for_fkx` `btree (prepared_for)` ; `automation_drafts_rule_id_fk_idx` `btree (rule_id)`.
+Index : `automation_drafts_decided_by_fkx` `btree (decided_by)` ; `automation_drafts_est_idx` `btree (organization_id, establishment_id, status)` ; `automation_drafts_establishment_id_fk_idx` `btree (establishment_id)` ; `automation_drafts_id_org_uq` (unique) `btree (id, organization_id)` ; `automation_drafts_org_idx` `btree (organization_id, status, created_at)` ; `automation_drafts_pkey` (clé primaire) `btree (id)` ; `automation_drafts_prepared_for_fkx` `btree (prepared_for)` ; `automation_drafts_rule_id_fk_idx` `btree (rule_id)`.
 
 Contrôles : `automation_drafts_discarded_ck` `CHECK (((status <> 'discarded'::text) OR (discard_reason IS NOT NULL)))` ; `automation_drafts_kind_ck` `CHECK ((kind = ANY (ARRAY['purchase_order'::text, 'credit_request'::text, 'maintenance_request'::text])))` ; `automation_drafts_status_ck` `CHECK ((status = ANY (ARRAY['pending'::text, 'validated'::text, 'discarded'::text, 'expired'::text])))` ; `automation_drafts_validated_ck` `CHECK (((status <> 'validated'::text) OR ((decided_by IS NOT NULL) AND (result_entity_type IS NOT NULL))))`.
 
@@ -8818,7 +8818,7 @@ Rôle non décrit dans le schéma.
 
 Clés étrangères : `approver_id` → users(id), suppression mise à vide ; `created_by` → users(id), suppression aucune action ; `establishment_id` → establishments(id), suppression en cascade ; `organization_id` → organizations(id), suppression en cascade ; `organization_id, establishment_id` → establishments(organization_id, id), suppression en cascade.
 
-Index : `automation_rules_approver_id_fkx` `btree (approver_id)` ; `automation_rules_created_by_fkx` `btree (created_by)` ; `automation_rules_establishment_id_fk_idx` `btree (establishment_id)` ; `automation_rules_org_id_uq` (unique) `btree (organization_id, id)` ; `automation_rules_org_idx` `btree (organization_id, enabled)` ; `automation_rules_pkey` (clé primaire) `btree (id)`.
+Index : `automation_rules_approver_id_fkx` `btree (approver_id)` ; `automation_rules_created_by_fkx` `btree (created_by)` ; `automation_rules_establishment_id_fk_idx` `btree (establishment_id)` ; `automation_rules_id_org_uq` (unique) `btree (id, organization_id)` ; `automation_rules_org_idx` `btree (organization_id, enabled)` ; `automation_rules_pkey` (clé primaire) `btree (id)`.
 
 Contrôles : `automation_rules_action_ck` `CHECK ((action = ANY (ARRAY['notify'::text, 'draft_purchase_order'::text, 'draft_credit_request'::text, 'draft_maintenance_request'::text])))` ; `automation_rules_delay_ck` `CHECK (((delay_minutes >= 0) AND (delay_minutes <= 10080)))` ; `automation_rules_severity_ck` `CHECK ((min_severity = ANY (ARRAY['warning'::text, 'danger'::text])))`.
 
@@ -8927,7 +8927,7 @@ Documents de l'établissement et leurs échéances (lot 8, étape 2) : assurance
 
 Clés étrangères : `created_by` → users(id), suppression aucune action ; `duplicate_of_id` → business_documents(id), suppression mise à vide ; `establishment_id` → establishments(id), suppression refusée ; `organization_id` → organizations(id), suppression en cascade ; `organization_id, duplicate_of_id` → business_documents(organization_id, id), suppression aucune action ; `organization_id, establishment_id` → establishments(organization_id, id), suppression aucune action ; `organization_id, replaced_by_id` → business_documents(organization_id, id), suppression aucune action ; `replaced_by_id` → business_documents(id), suppression mise à vide.
 
-Index : `business_documents_checklist_uq` (unique) `btree (organization_id, establishment_id, checklist_code) WHERE ((checklist_code IS NOT NULL) AND (checklist_code !~~ 'serie_%'::text) AND (archived_at IS NULL))` ; `business_documents_created_by_fkx` `btree (created_by)` ; `business_documents_duplicate_of_id_fk_idx` `btree (duplicate_of_id)` ; `business_documents_establishment_id_fk_idx` `btree (establishment_id)` ; `business_documents_org_id_uq` (unique) `btree (organization_id, id)` ; `business_documents_org_idx` `btree (organization_id, establishment_id, expires_on)` ; `business_documents_pkey` (clé primaire) `btree (id)` ; `business_documents_replaced_by_id_fk_idx` `btree (replaced_by_id)` ; `business_documents_sha_idx` `btree (organization_id, sha256)`.
+Index : `business_documents_checklist_uq` (unique) `btree (organization_id, establishment_id, checklist_code) WHERE ((checklist_code IS NOT NULL) AND (checklist_code !~~ 'serie_%'::text) AND (archived_at IS NULL))` ; `business_documents_created_by_fkx` `btree (created_by)` ; `business_documents_duplicate_of_id_fk_idx` `btree (duplicate_of_id)` ; `business_documents_establishment_id_fk_idx` `btree (establishment_id)` ; `business_documents_id_org_uq` (unique) `btree (id, organization_id)` ; `business_documents_org_idx` `btree (organization_id, establishment_id, expires_on)` ; `business_documents_pkey` (clé primaire) `btree (id)` ; `business_documents_replaced_by_id_fk_idx` `btree (replaced_by_id)` ; `business_documents_sha_idx` `btree (organization_id, sha256)`.
 
 Contrôles : `business_documents_notice_ck` `CHECK (((notice_on IS NULL) OR (expires_on IS NULL) OR (notice_on <= expires_on)))` ; `business_documents_reminder_ck` `CHECK (((reminder_days >= 0) AND (reminder_days <= 365)))` ; `business_documents_sensitivity_ck` `CHECK ((sensitivity = ANY (ARRAY['normal'::text, 'confidentiel'::text, 'restreint'::text])))` ; `business_documents_size_ck` `CHECK (((size IS NULL) OR (size <= 5242880)))`.
 
@@ -8980,7 +8980,7 @@ Pièces jointes de la file d'e-mails (PDF seulement, 5 Mo au plus) : contenu vid
 
 Clés étrangères : `organization_id` → organizations(id), suppression en cascade.
 
-Index : `email_attachments_org_id_uq` (unique) `btree (organization_id, id)` ; `email_attachments_org_idx` `btree (organization_id, created_at)` ; `email_attachments_pkey` (clé primaire) `btree (id)`.
+Index : `email_attachments_id_org_uq` (unique) `btree (id, organization_id)` ; `email_attachments_org_idx` `btree (organization_id, created_at)` ; `email_attachments_pkey` (clé primaire) `btree (id)`.
 
 Contrôles : `email_attachments_mime_ck` `CHECK ((mime = ANY (ARRAY['application/pdf'::text, 'image/jpeg'::text, 'image/png'::text, 'image/webp'::text])))` ; `email_attachments_size_ck` `CHECK (((size >= 0) AND (size <= 5242880)))`.
 
@@ -9012,7 +9012,7 @@ E-mails à envoyer (notifications, invitations, signatures) : file d'attente et 
 
 Clés étrangères : `attachment_id` → email_attachments(id), suppression mise à vide ; `organization_id` → organizations(id), suppression en cascade ; `organization_id, attachment_id` → email_attachments(organization_id, id), suppression aucune action.
 
-Index : `email_outbox_attachment_id_fk_idx` `btree (attachment_id)` ; `email_outbox_org_id_uq` (unique) `btree (organization_id, id)` ; `email_outbox_pending_idx` `btree (organization_id, status)` ; `email_outbox_pkey` (clé primaire) `btree (id)` ; `email_outbox_queue_idx` `btree (created_at) WHERE (status = 'en_attente'::text)`.
+Index : `email_outbox_attachment_id_fk_idx` `btree (attachment_id)` ; `email_outbox_id_org_uq` (unique) `btree (id, organization_id)` ; `email_outbox_pending_idx` `btree (organization_id, status)` ; `email_outbox_pkey` (clé primaire) `btree (id)` ; `email_outbox_queue_idx` `btree (created_at) WHERE (status = 'en_attente'::text)`.
 
 Contrôles : `email_outbox_kind_ck` `CHECK ((kind ~ '^\S{1,80}$'::text))` ; `email_outbox_status_ck` `CHECK ((status = ANY (ARRAY['en_attente'::text, 'envoye'::text, 'echec'::text])))` ; `email_outbox_via_ck` `CHECK (((via IS NULL) OR (via = 'plateforme'::text)))`.
 
@@ -9074,7 +9074,7 @@ Idées, demandes de modification, problèmes et questions envoyés à l'équipe 
 
 Clés étrangères : `author_id` → users(id), suppression aucune action ; `establishment_id` → establishments(id), suppression mise à vide ; `merged_into_id` → feedback_items(id), suppression mise à vide ; `organization_id` → organizations(id), suppression en cascade ; `organization_id, establishment_id` → establishments(organization_id, id), suppression aucune action ; `organization_id, merged_into_id` → feedback_items(organization_id, id), suppression aucune action.
 
-Index : `feedback_items_author_id_fkx` `btree (author_id)` ; `feedback_items_created_idx` `btree (created_at)` ; `feedback_items_establishment_idx` `btree (establishment_id)` ; `feedback_items_merged_into_id_fk_idx` `btree (merged_into_id)` ; `feedback_items_number_uq` (unique) `btree (organization_id, number)` ; `feedback_items_org_id_uq` (unique) `btree (organization_id, id)` ; `feedback_items_org_idx` `btree (organization_id, status, created_at)` ; `feedback_items_pkey` (clé primaire) `btree (id)`.
+Index : `feedback_items_author_id_fkx` `btree (author_id)` ; `feedback_items_created_idx` `btree (created_at)` ; `feedback_items_establishment_idx` `btree (establishment_id)` ; `feedback_items_id_org_uq` (unique) `btree (id, organization_id)` ; `feedback_items_merged_into_id_fk_idx` `btree (merged_into_id)` ; `feedback_items_number_uq` (unique) `btree (organization_id, number)` ; `feedback_items_org_idx` `btree (organization_id, status, created_at)` ; `feedback_items_pkey` (clé primaire) `btree (id)`.
 
 Contrôles : `feedback_items_kind_ck` `CHECK ((kind = ANY (ARRAY['idee'::text, 'modification'::text, 'probleme'::text, 'question'::text])))` ; `feedback_items_status_ck` `CHECK ((status = ANY (ARRAY['recue'::text, 'etude'::text, 'prevue'::text, 'en_cours'::text, 'livree'::text, 'pas_maintenant'::text])))`.
 
@@ -9214,7 +9214,7 @@ Boîte mail reliée (Gmail par OAuth, lecture seule ; Outlook à venir).
 
 Clés étrangères : `connected_by` → users(id), suppression mise à vide ; `establishment_id` → establishments(id), suppression en cascade ; `organization_id` → organizations(id), suppression en cascade ; `organization_id, establishment_id` → establishments(organization_id, id), suppression en cascade.
 
-Index : `mail_accounts_connected_by_fkx` `btree (connected_by)` ; `mail_accounts_email_uq` (unique) `btree (organization_id, provider, lower(email))` ; `mail_accounts_establishment_id_fk_idx` `btree (establishment_id)` ; `mail_accounts_org_id_uq` (unique) `btree (organization_id, id)` ; `mail_accounts_pkey` (clé primaire) `btree (id)`.
+Index : `mail_accounts_connected_by_fkx` `btree (connected_by)` ; `mail_accounts_email_uq` (unique) `btree (organization_id, provider, lower(email))` ; `mail_accounts_establishment_id_fk_idx` `btree (establishment_id)` ; `mail_accounts_id_org_uq` (unique) `btree (id, organization_id)` ; `mail_accounts_pkey` (clé primaire) `btree (id)`.
 
 Contrôles : `mail_accounts_failures_ck` `CHECK ((consecutive_failures >= 0))` ; `mail_accounts_provider_ck` `CHECK ((provider = ANY (ARRAY['gmail'::text, 'outlook'::text])))` ; `mail_accounts_status_ck` `CHECK ((status = ANY (ARRAY['connected'::text, 'error'::text, 'disabled'::text])))`.
 
@@ -9293,6 +9293,6 @@ E-mail reçu dans une boîte reliée (copie en lecture : rien n'est modifié ni 
 
 Clés étrangères : `account_id` → mail_accounts(id), suppression en cascade ; `organization_id` → organizations(id), suppression en cascade ; `organization_id, account_id` → mail_accounts(organization_id, id), suppression en cascade.
 
-Index : `mail_messages_ext_uq` (unique) `btree (account_id, external_id)` ; `mail_messages_org_id_uq` (unique) `btree (organization_id, id)` ; `mail_messages_org_idx` `btree (organization_id, received_at)` ; `mail_messages_pkey` (clé primaire) `btree (id)`.
+Index : `mail_messages_ext_uq` (unique) `btree (account_id, external_id)` ; `mail_messages_id_org_uq` (unique) `btree (id, organization_id)` ; `mail_messages_org_idx` `btree (organization_id, received_at)` ; `mail_messages_pkey` (clé primaire) `btree (id)`.
 
 Contrôles : `mail_messages_category_ck` `CHECK ((category = ANY (ARRAY['facture'::text, 'devis'::text, 'attestation'::text, 'reservation'::text, 'commande'::text, 'autre'::text])))`.

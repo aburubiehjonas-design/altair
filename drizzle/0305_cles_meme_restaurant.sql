@@ -319,7 +319,11 @@ BEGIN
   LOOP
     nom := r.enfant || '_' || r.colonne || '_org_fk';
     CONTINUE WHEN EXISTS (SELECT 1 FROM pg_constraint WHERE conname = nom AND conrelid = format('public.%I', r.enfant)::regclass);
-    EXECUTE format('CREATE UNIQUE INDEX IF NOT EXISTS %I ON %I (organization_id, id)', r.parent || '_org_id_uq', r.parent);
+    -- Index (id, organization_id) et non l'inverse : il sert la clé sans jamais servir une liste filtrée par restaurant, dont
+    -- l'ordre d'affichage changerait. Les parents de la migration 0270 ont déjà le leur (<table>_org_id_uq).
+    IF to_regclass(format('public.%I', r.parent || '_org_id_uq')) IS NULL THEN
+      EXECUTE format('CREATE UNIQUE INDEX IF NOT EXISTS %I ON %I (id, organization_id)', r.parent || '_id_org_uq', r.parent);
+    END IF;
     EXECUTE format('SELECT EXISTS (SELECT 1 FROM %I c JOIN %I p ON p.id = c.%I WHERE c.organization_id <> p.organization_id)', r.enfant, r.parent, r.colonne) INTO mele;
     IF mele THEN
       RAISE NOTICE 'Clé % non posée : des lignes de % citent un % d''un autre restaurant', nom, r.enfant, r.parent;
