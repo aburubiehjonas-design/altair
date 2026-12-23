@@ -1,5 +1,6 @@
 # Feuille de route
 
+**23/12/2026 (v0.857)** : HACCP, tablette et téléphone passés page par page ; titre de l'accueil de la tablette, liens du suivi assez grands au doigt, profil sans débordement au téléphone.
 **23/12/2026 (v0.850)** : HACCP, notifications d'écarts rangées dans « Hygiène », pluriel juste dans le plan de maîtrise sanitaire.
 **23/12/2026 (v0.846)** : Marketing, tour 3 : anonymiser un client efface aussi sa carte de fidélité ; saisie gardée en cas de coupure de réseau (Xiaohongshu, catégories Google, carte d'avis, réservation).
 
