@@ -81,6 +81,7 @@ async function warnManagersTx(
     title: o.title.slice(0, 200),
     body: o.body.slice(0, 900),
     href: `/haccp/actions-correctives?e=${o.establishmentId}`,
+    sansDoublon: true,
   });
 }
 
