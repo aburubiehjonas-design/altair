@@ -5,6 +5,7 @@
  */
 import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, lt, lte, ne, or, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
+import { pluriel } from "@/lib/format/pluriel";
 import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import { DomainError } from "@/lib/errors";
 import { requireEstablishment } from "@/lib/services/core/scope";
@@ -734,7 +735,7 @@ export function xhsFigures(
       warnings: !list.length
         ? ["Aucune publication publiée sur la période."]
         : known.length && known.length < list.length
-          ? [`Recopié pour ${known.length} publication(s) sur ${list.length} : total partiel.`]
+          ? [`Recopié pour ${pluriel(known.length, "publication")} sur ${list.length} : total partiel.`]
           : [],
       isDemo: false,
     } satisfies Figure;
