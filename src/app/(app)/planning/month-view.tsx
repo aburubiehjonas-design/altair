@@ -8,6 +8,7 @@ import { shiftColor } from "@/lib/team/planning";
 import { addMonths } from "@/lib/team/transport";
 import type { MonthViewCell, MonthViewRow, PlanningMonthView } from "@/lib/services/team/planning-month";
 import { EstablishmentSelect } from "./grid";
+import { LatinNamesNotice } from "@/components/team/latin-names-notice";
 import { hm } from "./format";
 import { ViewSwitch } from "./view-switch";
 
@@ -123,6 +124,7 @@ export function MonthView({ m, establishments, estId, canManage, today }: Props)
         )}
       </div>
 
+      {canManage && <LatinNamesNotice people={m.sections.flatMap((s) => s.rows)} />}
       <PhoneCalendar m={m} base={base} today={today} estId={estId} />
 
       <div

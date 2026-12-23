@@ -8,7 +8,7 @@ import { ActionForm } from "@/components/ui/action-form";
 import { CLOCK_KIND_LABEL, CLOCK_SOURCE_LABEL } from "@/lib/team/clock";
 import { EMARGEMENT_STATUS_LABEL, realDuration, type EmargementStatus } from "@/lib/team/emargement";
 import type { EmargementPunch, EmargementRow } from "@/lib/services/team/emargement";
-import { reopenEmargementAction, validateEmargementAction } from "../actions";
+import { approveEventAction, reopenEmargementAction, validateEmargementAction } from "../actions";
 import { pluriel } from "@/lib/format/pluriel";
 import { GESTE_COUPURE, gesteSansCoupure } from "@/lib/web/coupure-reseau";
 
@@ -17,6 +17,7 @@ const STATUS_CLASS: Record<EmargementStatus, string> = {
   valide: "bg-success/12 text-success",
   absent_valide: "bg-surface-3 text-muted",
   a_traiter: "bg-warning/12 text-warning",
+  pointage_a_valider: "bg-warning/12 text-warning",
   en_cours: "bg-info/12 text-info",
   en_retard: "bg-danger/12 text-danger",
   a_venir: "bg-surface-3 text-muted",
@@ -53,11 +54,11 @@ const draftMinutes = (d: Draft) =>
 /** Tableau d'émargement : cases à cocher, heures réelles modifiables, « Pas venu ? », validation en lot et détail par ligne. */
 export function EmargementTable({ rows, canValidate }: { rows: EmargementRow[]; canValidate: boolean }) {
   const router = useRouter();
-  const [drafts, setDrafts] = useState<Record<string, Draft>>(() =>
-    Object.fromEntries(rows.map((r) => [r.key, initialDraft(r)])),
-  );
+  // Seules les lignes touchées sont gardées : les autres suivent les pointages qui arrivent pendant que la page est ouverte.
+  const [drafts, setDrafts] = useState<Record<string, Draft>>({});
   const [checked, setChecked] = useState<Set<string>>(new Set());
-  const [open, setOpen] = useState<EmargementRow | null>(null);
+  const [openKey, setOpen] = useState<string | null>(null);
+  const open = rows.find((r) => r.key === openKey) ?? null;
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [pending, start] = useTransition();
 
@@ -105,280 +106,325 @@ export function EmargementTable({ rows, canValidate }: { rows: EmargementRow[]; 
       // Coupure de réseau : les lignes restent cochées pour recommencer.
       if (r.message === GESTE_COUPURE) return;
       setChecked(new Set());
+      if (r.ok) setDrafts({});
       router.refresh();
     });
   };
 
-  return (
-    <div className="space-y-3">
-      <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-border bg-surface-2/60 px-4 py-3">
-        {selectable.length > 0 && (
-          <label className="flex min-h-11 items-center gap-2 text-sm font-medium md:hidden">
-            <input
-              type="checkbox"
-              checked={allOn}
-              onChange={(e) => setChecked(e.target.checked ? new Set(selectable.map((r) => r.key)) : new Set())}
-              className="h-5 w-5 accent-[var(--accent)]"
-            />
-            Tout sélectionner
-          </label>
-        )}
-        <p className="text-sm text-muted">
-          {chosen.length ? `${pluriel(chosen.length, "shift sélectionné")}` : "0 shift sélectionné"}
-          {blocked.length ? ` · ${blocked.length} sans heures réelles` : ""}
+  const editable = (r: EmargementRow) => canValidate && !!r.shiftId && r.status === "a_traiter";
+  const minutesOf = (r: EmargementRow) => (r.status === "valide" ? r.duration : draftMinutes(draftOf(r)));
+  // Contenu d'une ligne : le même dans le tableau (ordinateur) et dans les cartes (téléphone, tablette).
+  const planned = (r: EmargementRow) =>
+    r.planned ? (
+      <>
+        <p>
+          {hm(r.planned.start)} - {hm(r.planned.end)}
         </p>
-        {msg && (
-          <p role="status" className={`text-sm font-medium ${msg.ok ? "text-success" : "text-warning"}`}>
-            {msg.text}
-          </p>
-        )}
+        <p className="text-xs text-muted">Pause : {r.planned.breakMinutes} min</p>
+      </>
+    ) : (
+      <span className="text-xs font-medium text-danger">Pas de shift prévu</span>
+    );
+  const clocked = (r: EmargementRow) => (
+    <>
+      {r.clocked.in ? (
+        <p>
+          <PunchTime p={r.clocked.in} /> -{" "}
+          {r.clocked.out ? <PunchTime p={r.clocked.out} /> : <span className="text-info">en cours</span>}
+        </p>
+      ) : (
+        <p className={r.status === "a_venir" ? "text-muted" : "font-medium text-danger"}>Aucun</p>
+      )}
+      <p className="text-xs text-muted">
+        Pause :{" "}
+        {r.clocked.breakMinutes !== null && r.clocked.breakMinutes > 0
+          ? `${r.clocked.breakMinutes} min`
+          : r.clocked.in
+            ? "non pointée"
+            : "0 min"}
+      </p>
+    </>
+  );
+  const control = (r: EmargementRow) =>
+    !r.clocked.in && !r.clocked.out ? (
+      <span className="text-xs text-muted" data-no-punch>
+        {["a_venir", "en_retard"].includes(r.status) ? "Pas encore pointé" : "Pas de pointage"}
+      </span>
+    ) : (
+      <div className="flex gap-1.5">
+        <Thumb p={r.clocked.in} label="arrivée" />
+        <Thumb p={r.clocked.out} label="départ" />
+      </div>
+    );
+  const real = (r: EmargementRow) => {
+    const d = draftOf(r);
+    return r.status === "valide" && r.real ? (
+      <>
+        <p>
+          {hm(r.real.start)} - {hm(r.real.end)}
+        </p>
+        <p className="text-xs text-muted">
+          Pause : {r.real.breakMinutes} min{r.meals ? " · repas" : ""}
+        </p>
+      </>
+    ) : r.status === "absent_valide" ? (
+      <p className="text-muted">Absent</p>
+    ) : !editable(r) ? (
+      <p className="text-muted">—</p>
+    ) : d.mode === "noshow" ? (
+      <p className="flex items-center gap-2">
+        <span className="font-medium text-danger">Pas venu</span>
         <button
           type="button"
-          onClick={validate}
-          disabled={!canValidate || pending || !chosen.length || blocked.length === chosen.length}
-          className="ml-auto h-10 rounded-btn bg-accent px-5 text-sm font-semibold text-white shadow-accent hover:bg-accent-strong disabled:opacity-40"
+          onClick={() => set(r.key, { mode: r.real ? "hours" : "empty" })}
+          className="text-xs text-accent hover:underline"
         >
-          {pending ? "Validation…" : "Valider"}
+          Annuler
+        </button>
+      </p>
+    ) : d.mode === "empty" ? (
+      <div className="flex flex-wrap items-center gap-2">
+        <button
+          type="button"
+          onClick={() => {
+            set(r.key, { mode: "noshow" });
+            toggle(r.key, true);
+          }}
+          className="font-medium text-danger hover:underline"
+        >
+          Pas venu ?
+        </button>
+        <button
+          type="button"
+          onClick={() => set(r.key, { mode: "hours" })}
+          className="text-xs text-accent hover:underline"
+        >
+          Saisir les heures
         </button>
       </div>
+    ) : (
+      <div className="space-y-1.5">
+        <div className="flex items-center gap-1">
+          <input
+            type="time"
+            value={d.start}
+            onChange={(e) => set(r.key, { start: e.target.value })}
+            aria-label={`Début réel ${r.employee.name}`}
+            className={`${field} w-[92px]`}
+          />
+          <span aria-hidden>-</span>
+          <input
+            type="time"
+            value={d.end}
+            onChange={(e) => set(r.key, { end: e.target.value })}
+            aria-label={`Fin réelle ${r.employee.name}`}
+            className={`${field} w-[92px]`}
+          />
+        </div>
+        <div className="flex flex-wrap items-center gap-2 text-xs text-muted">
+          <label className="flex items-center gap-1">
+            Pause{" "}
+            <input
+              type="number"
+              min={0}
+              max={240}
+              value={d.pause}
+              onChange={(e) => set(r.key, { pause: e.target.value })}
+              aria-label={`Pause réelle ${r.employee.name}`}
+              className={`${field} h-7 w-14 px-1.5 text-xs`}
+            />{" "}
+            min
+          </label>
+          <label className="flex items-center gap-1">
+            <input
+              type="checkbox"
+              checked={d.meal}
+              onChange={(e) => set(r.key, { meal: e.target.checked })}
+              className="h-3.5 w-3.5 accent-[var(--accent)]"
+            />
+            Repas
+          </label>
+          {r.real && !r.real.breakClocked && (
+            <span title="Pause non pointée : la pause prévue est reprise">pause prévue</span>
+          )}
+          <button
+            type="button"
+            onClick={() => {
+              set(r.key, { mode: "noshow" });
+              toggle(r.key, true);
+            }}
+            className="text-danger hover:underline"
+          >
+            Pas venu ?
+          </button>
+        </div>
+      </div>
+    );
+  };
+  const tick = (r: EmargementRow) => (
+    <input
+      type="checkbox"
+      aria-label={`Sélectionner ${r.employee.name}`}
+      checked={checked.has(r.key)}
+      onChange={(e) => toggle(r.key, e.target.checked)}
+      className="h-5 w-5 accent-[var(--accent)]"
+    />
+  );
+  const status = (r: EmargementRow) => (
+    <span className={`whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-semibold ${STATUS_CLASS[r.status]}`}>
+      {EMARGEMENT_STATUS_LABEL[r.status]}
+    </span>
+  );
+  const see = (r: EmargementRow) => (
+    <button
+      type="button"
+      onClick={() => setOpen(r.key)}
+      aria-label={`Voir les pointages de ${r.employee.name}`}
+      className="h-10 rounded-btn border border-border bg-surface px-4 text-sm font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2"
+    >
+      Voir
+    </button>
+  );
 
-      <div className="relative min-w-0 overflow-x-auto rounded-2xl border border-border bg-surface shadow-xs">
-        <table className="w-full text-sm max-md:block md:min-w-[1080px]" data-emargement>
-          <thead className="max-md:hidden bg-surface-2 text-left text-xs font-semibold text-muted">
-            <tr>
-              <th className="w-10 px-3 py-3">
-                <input
-                  type="checkbox"
-                  aria-label="Tout sélectionner"
-                  disabled={!selectable.length}
-                  checked={allOn}
-                  onChange={(e) => setChecked(e.target.checked ? new Set(selectable.map((r) => r.key)) : new Set())}
-                  className="h-4 w-4 accent-[var(--accent)]"
-                />
-              </th>
-              <th className="px-3 py-3">Collaborateur</th>
-              <th className="px-3 py-3">Planifié</th>
-              <th className="px-3 py-3">Émargé</th>
-              <th className="px-3 py-3" title="Photo prise par la borne à l'arrivée et au départ">
-                Contrôle
-              </th>
-              <th className="px-3 py-3">Réel renseigné</th>
-              <th className="px-3 py-3">Durée</th>
-              <th className="px-3 py-3">Statut</th>
-              <th className="px-3 py-3">
-                <span className="sr-only">Détail</span>
-              </th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-border max-md:block">
+  // Le détail reste hors du bloc mesuré (@container) : dedans, Safari le caserait dans la liste au lieu de l'écran.
+  return (
+    <>
+      <div className="@container flex flex-col gap-3">
+        {/* Cartes : la barre reste au bas de l'écran, « Valider » suit la liste. */}
+        {(selectable.length > 0 || msg) && (
+          <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-border bg-surface-2 px-4 py-3 @max-5xl:sticky @max-5xl:bottom-[calc(var(--tabbar-h)+0.5rem)] @max-5xl:z-10 @max-5xl:order-last @max-5xl:shadow-card">
+            <p className="text-sm text-muted">
+              {chosen.length ? `${pluriel(chosen.length, "shift sélectionné")}` : "0 shift sélectionné"}
+              {blocked.length ? ` · ${blocked.length} sans heures réelles` : ""}
+            </p>
+            {msg && (
+              <p role="status" className={`text-sm font-medium ${msg.ok ? "text-success" : "text-warning"}`}>
+                {msg.text}
+              </p>
+            )}
+            <button
+              type="button"
+              onClick={validate}
+              disabled={!canValidate || pending || !chosen.length || blocked.length === chosen.length}
+              className="ml-auto h-10 rounded-btn bg-accent px-5 text-sm font-semibold text-white shadow-accent hover:bg-accent-strong disabled:opacity-40"
+            >
+              {pending ? "Validation…" : "Valider"}
+            </button>
+          </div>
+        )}
+
+        {/* Téléphone et tablette (v0.894) : une carte par shift. Avant, les heures réelles étaient hors de l'écran. */}
+        <div className="@5xl:hidden">
+          {selectable.length > 1 && (
+            <label className="mb-1 flex min-h-11 w-fit items-center gap-3 px-3.5 text-sm font-medium text-fg">
+              <input
+                type="checkbox"
+                checked={allOn}
+                onChange={(e) => setChecked(e.target.checked ? new Set(selectable.map((r) => r.key)) : new Set())}
+                className="h-5 w-5 accent-[var(--accent)]"
+              />
+              Tout sélectionner
+            </label>
+          )}
+          <ul className="grid items-start gap-2 @2xl:grid-cols-2 @2xl:gap-3">
             {rows.map((r) => {
-              const d = draftOf(r);
-              const editable = canValidate && !!r.shiftId && r.status === "a_traiter";
-              const minutes = r.status === "valide" ? r.duration : draftMinutes(d);
+              const minutes = minutesOf(r);
               return (
-                <tr
+                <li
                   key={r.key}
-                  className="align-top max-md:flex max-md:flex-wrap max-md:gap-x-3 max-md:gap-y-3 max-md:p-4"
+                  data-emargement-card
+                  className="rounded-2xl border border-border bg-surface p-3.5 text-sm shadow-xs"
                 >
-                  <td className="px-3 py-3 max-md:p-0 max-md:order-1 max-md:empty:hidden">
-                    {editable && (
-                      <input
-                        type="checkbox"
-                        aria-label={`Sélectionner ${r.employee.name}`}
-                        checked={checked.has(r.key)}
-                        onChange={(e) => toggle(r.key, e.target.checked)}
-                        className="h-4 w-4 accent-[var(--accent)] max-md:h-5 max-md:w-5"
-                      />
-                    )}
-                  </td>
-                  <td className="px-3 py-3 max-md:p-0 max-md:order-2 max-md:min-w-0 max-md:grow max-md:basis-[55%]">
-                    <p className="font-medium text-fg">{r.employee.name}</p>
-                    <p className="text-xs text-muted">{r.employee.team}</p>
-                  </td>
-                  <td
-                    data-label="Planifié"
-                    className="whitespace-nowrap px-3 py-3 max-md:p-0 max-md:basis-[calc(50%-0.375rem)] max-md:order-4 max-md:before:mb-0.5 max-md:before:block max-md:before:text-xs max-md:before:font-medium max-md:before:text-muted max-md:before:content-[attr(data-label)]"
-                  >
-                    {r.planned ? (
-                      <>
-                        <p>
-                          {hm(r.planned.start)} - {hm(r.planned.end)}
-                        </p>
-                        <p className="text-xs text-muted">Pause : {r.planned.breakMinutes} min</p>
-                      </>
-                    ) : (
-                      <span className="text-xs font-medium text-danger">Pas de shift prévu</span>
-                    )}
-                  </td>
-                  <td
-                    data-label="Émargé"
-                    className="whitespace-nowrap px-3 py-3 max-md:p-0 max-md:basis-[calc(50%-0.375rem)] max-md:order-5 max-md:before:mb-0.5 max-md:before:block max-md:before:text-xs max-md:before:font-medium max-md:before:text-muted max-md:before:content-[attr(data-label)]"
-                  >
-                    {r.clocked.in ? (
-                      <p>
-                        <PunchTime p={r.clocked.in} /> -{" "}
-                        {r.clocked.out ? <PunchTime p={r.clocked.out} /> : <span className="text-info">en cours</span>}
+                  <div className="flex items-start gap-3">
+                    {editable(r) && tick(r)}
+                    <div className="min-w-0 flex-1">
+                      <p className="font-semibold text-fg [overflow-wrap:anywhere]">{r.employee.name}</p>
+                      <p className="text-xs text-muted [overflow-wrap:anywhere]">{r.employee.team}</p>
+                    </div>
+                    {status(r)}
+                  </div>
+                  <div className="mt-3 grid grid-cols-2 gap-2">
+                    <div className="min-w-0">
+                      <p className="text-xs text-muted">Planifié</p>
+                      {planned(r)}
+                    </div>
+                    <div className="min-w-0">
+                      <p className="text-xs text-muted">Émargé</p>
+                      {clocked(r)}
+                    </div>
+                  </div>
+                  {(editable(r) || r.status === "valide") && (
+                    <div className="mt-3 border-t border-border pt-3">
+                      <p className="mb-1 text-xs text-muted">
+                        Réel{minutes !== null && minutes !== undefined ? ` · ${dur(minutes)}` : ""}
                       </p>
-                    ) : (
-                      <p className="font-medium text-danger">Aucun</p>
-                    )}
-                    <p className="text-xs text-muted">
-                      Pause :{" "}
-                      {r.clocked.breakMinutes !== null && r.clocked.breakMinutes > 0
-                        ? `${r.clocked.breakMinutes} min`
-                        : r.clocked.in
-                          ? "non pointée"
-                          : "0 min"}
-                    </p>
-                  </td>
-                  <td
-                    data-label="Contrôle"
-                    className="px-3 py-3 max-md:p-0 max-md:basis-[calc(50%-0.375rem)] max-md:order-6 max-md:before:mb-0.5 max-md:before:block max-md:before:text-xs max-md:before:font-medium max-md:before:text-muted max-md:before:content-[attr(data-label)]"
-                  >
-                    {!r.clocked.in && !r.clocked.out ? (
-                      <span className="text-xs text-muted" data-no-punch>
-                        Pas encore pointé
-                      </span>
-                    ) : (
-                      <div className="flex gap-1.5">
-                        <Thumb p={r.clocked.in} label="arrivée" />
-                        <Thumb p={r.clocked.out} label="départ" />
-                      </div>
-                    )}
-                  </td>
-                  <td
-                    data-label="Réel renseigné"
-                    className="px-3 py-3 max-md:p-0 max-md:order-8 max-md:basis-full max-md:before:mb-0.5 max-md:before:block max-md:before:text-xs max-md:before:font-medium max-md:before:text-muted max-md:before:content-[attr(data-label)]"
-                  >
-                    {r.status === "valide" && r.real ? (
-                      <>
-                        <p>
-                          {hm(r.real.start)} - {hm(r.real.end)}
-                        </p>
-                        <p className="text-xs text-muted">
-                          Pause : {r.real.breakMinutes} min{r.meals ? " · repas" : ""}
-                        </p>
-                      </>
-                    ) : r.status === "absent_valide" ? (
-                      <p className="text-muted">Absent</p>
-                    ) : !editable ? (
-                      <p className="text-muted">—</p>
-                    ) : d.mode === "noshow" ? (
-                      <p className="flex items-center gap-2">
-                        <span className="font-medium text-danger">Pas venu</span>
-                        <button
-                          type="button"
-                          onClick={() => set(r.key, { mode: r.real ? "hours" : "empty" })}
-                          className="text-xs text-accent hover:underline"
-                        >
-                          Annuler
-                        </button>
-                      </p>
-                    ) : d.mode === "empty" ? (
-                      <div className="flex flex-wrap items-center gap-2">
-                        <button
-                          type="button"
-                          onClick={() => {
-                            set(r.key, { mode: "noshow" });
-                            toggle(r.key, true);
-                          }}
-                          className="font-medium text-danger hover:underline"
-                        >
-                          Pas venu ?
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => set(r.key, { mode: "hours" })}
-                          className="text-xs text-accent hover:underline"
-                        >
-                          Saisir les heures
-                        </button>
-                      </div>
-                    ) : (
-                      <div className="space-y-1.5">
-                        <div className="flex items-center gap-1">
-                          <input
-                            type="time"
-                            value={d.start}
-                            onChange={(e) => set(r.key, { start: e.target.value })}
-                            aria-label={`Début réel ${r.employee.name}`}
-                            className={`${field} w-[92px] max-md:min-w-0 max-md:flex-1`}
-                          />
-                          <span aria-hidden>-</span>
-                          <input
-                            type="time"
-                            value={d.end}
-                            onChange={(e) => set(r.key, { end: e.target.value })}
-                            aria-label={`Fin réelle ${r.employee.name}`}
-                            className={`${field} w-[92px] max-md:min-w-0 max-md:flex-1`}
-                          />
-                        </div>
-                        <div className="flex flex-wrap items-center gap-2 text-xs text-muted">
-                          <label className="flex items-center gap-1">
-                            Pause{" "}
-                            <input
-                              type="number"
-                              min={0}
-                              max={240}
-                              value={d.pause}
-                              onChange={(e) => set(r.key, { pause: e.target.value })}
-                              aria-label={`Pause réelle ${r.employee.name}`}
-                              className={`${field} h-7 w-14 px-1.5 text-xs`}
-                            />{" "}
-                            min
-                          </label>
-                          <label className="flex items-center gap-1">
-                            <input
-                              type="checkbox"
-                              checked={d.meal}
-                              onChange={(e) => set(r.key, { meal: e.target.checked })}
-                              className="h-3.5 w-3.5 accent-[var(--accent)]"
-                            />
-                            Repas
-                          </label>
-                          {r.real && !r.real.breakClocked && (
-                            <span title="Pause non pointée : la pause prévue est reprise">pause prévue</span>
-                          )}
-                          <button
-                            type="button"
-                            onClick={() => set(r.key, { mode: "noshow" })}
-                            className="text-danger hover:underline"
-                          >
-                            Pas venu ?
-                          </button>
-                        </div>
-                      </div>
-                    )}
-                  </td>
-                  <td
-                    data-label="Durée"
-                    className="whitespace-nowrap px-3 py-3 font-medium max-md:p-0 max-md:basis-[calc(50%-0.375rem)] max-md:order-7 max-md:before:mb-0.5 max-md:before:block max-md:before:text-xs max-md:before:font-medium max-md:before:text-muted max-md:before:content-[attr(data-label)]"
-                  >
-                    {minutes !== null && minutes !== undefined ? dur(minutes) : "-"}
-                  </td>
-                  <td className="px-3 py-3 max-md:p-0 max-md:order-3">
-                    <span
-                      className={`whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-semibold ${STATUS_CLASS[r.status]}`}
-                    >
-                      {EMARGEMENT_STATUS_LABEL[r.status]}
-                    </span>
-                  </td>
-                  <td className="px-3 py-3 max-md:p-0 max-md:order-9 max-md:basis-full">
-                    <button
-                      type="button"
-                      onClick={() => setOpen(r)}
-                      className="h-10 rounded-btn border border-border bg-surface px-4 text-sm font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2 max-md:w-full"
-                    >
-                      Voir
-                    </button>
-                  </td>
-                </tr>
+                      {real(r)}
+                    </div>
+                  )}
+                  <div className="mt-3 flex items-end justify-between gap-2">
+                    {r.clocked.in || r.clocked.out ? control(r) : <span />}
+                    {see(r)}
+                  </div>
+                </li>
               );
             })}
-          </tbody>
-        </table>
-      </div>
+          </ul>
+        </div>
 
+        <div className="hidden min-w-0 overflow-x-auto rounded-2xl border border-border bg-surface shadow-xs @5xl:block">
+          <table className="w-full min-w-[1000px] text-sm">
+            <thead className="bg-surface-2 text-left text-xs font-semibold text-muted">
+              <tr>
+                <th className="w-10 px-3 py-3">
+                  <input
+                    type="checkbox"
+                    aria-label="Tout sélectionner"
+                    disabled={!selectable.length}
+                    checked={allOn}
+                    onChange={(e) => setChecked(e.target.checked ? new Set(selectable.map((r) => r.key)) : new Set())}
+                    className="h-4 w-4 accent-[var(--accent)]"
+                  />
+                </th>
+                <th className="px-3 py-3">Collaborateur</th>
+                <th className="px-3 py-3">Planifié</th>
+                <th className="px-3 py-3">Émargé</th>
+                <th className="px-3 py-3" title="Photo prise par la borne à l'arrivée et au départ">
+                  Contrôle
+                </th>
+                <th className="px-3 py-3">Réel renseigné</th>
+                <th className="px-3 py-3">Durée</th>
+                <th className="px-3 py-3">Statut</th>
+                <th className="px-3 py-3">
+                  <span className="sr-only">Détail</span>
+                </th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-border">
+              {rows.map((r) => {
+                const minutes = minutesOf(r);
+                return (
+                  <tr key={r.key} className="align-top">
+                    <td className="px-3 py-3">{editable(r) && tick(r)}</td>
+                    <td className="px-3 py-3">
+                      <p className="font-medium text-fg">{r.employee.name}</p>
+                      <p className="text-xs text-muted">{r.employee.team}</p>
+                    </td>
+                    <td className="whitespace-nowrap px-3 py-3">{planned(r)}</td>
+                    <td className="whitespace-nowrap px-3 py-3">{clocked(r)}</td>
+                    <td className="px-3 py-3">{control(r)}</td>
+                    <td className="px-3 py-3">{real(r)}</td>
+                    <td className="whitespace-nowrap px-3 py-3 font-medium">
+                      {minutes !== null && minutes !== undefined ? dur(minutes) : "-"}
+                    </td>
+                    <td className="px-3 py-3">{status(r)}</td>
+                    <td className="px-3 py-3">{see(r)}</td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      </div>
       {open && (
         <div
           className="fixed inset-0 z-50 grid place-items-center bg-coal/45 p-4"
@@ -431,6 +477,15 @@ export function EmargementTable({ rows, canValidate }: { rows: EmargementRow[]; 
                         {p.reason ? ` · ${p.reason}` : ""}
                       </p>
                     </div>
+                    {p.status === "a_valider" && (
+                      <ActionForm
+                        action={approveEventAction}
+                        hidden={{ id: p.id }}
+                        submit="Accepter"
+                        className="order-last ml-auto space-y-0"
+                        buttonClass="h-10 rounded-btn border border-border bg-surface px-4 text-sm font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2"
+                      />
+                    )}
                     {p.photo && (
                       <a href={`/pointeuse/photo/${p.id}`} target="_blank" rel="noopener">
                         <Img
@@ -488,7 +543,7 @@ export function EmargementTable({ rows, canValidate }: { rows: EmargementRow[]; 
           </div>
         </div>
       )}
-    </div>
+    </>
   );
 }
 

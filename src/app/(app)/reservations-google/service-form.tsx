@@ -4,6 +4,7 @@ import { useChanged } from "@/lib/react/use-changed";
 import { saveServiceAction } from "./actions";
 import { Alert, Button, Input, Label, Select } from "@/components/ui/primitives";
 import type { FormState } from "@/components/ui/action-form";
+import { sansCoupure } from "@/lib/web/coupure-reseau";
 import { useKeptSubmit } from "@/components/ui/kept-submit";
 
 const idle: FormState = { status: "idle", message: null };
@@ -30,7 +31,7 @@ export type ServiceInitial = {
 };
 
 export function ServiceForm({ establishmentId, initial }: { establishmentId: string; initial: ServiceInitial }) {
-  const [s, action, pending] = useActionState(saveServiceAction, idle);
+  const [s, action, pending] = useActionState(sansCoupure(saveServiceAction), idle);
   const actionSubmit = useKeptSubmit(s, action);
   const [days, setDays] = useState<number[]>(initial.weekdays);
   const [active, setActive] = useState(initial.active);

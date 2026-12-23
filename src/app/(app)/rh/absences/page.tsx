@@ -86,41 +86,64 @@ export default async function RhAbsencesPage({
         {!lines.length ? (
           <p className="text-sm text-muted">Aucune absence posée ce mois-ci (hors repos hebdomadaire).</p>
         ) : (
-          <div className="overflow-x-auto">
-            <table className={tableClass} data-absence-table>
-              <thead>
-                <tr>
-                  <th>Salarié</th>
-                  {kinds.map((k) => (
-                    <th key={k} className="!text-right" title={absenceLabel(k)}>
-                      {gridStyle(k).code}
-                    </th>
-                  ))}
-                  <th className="!text-right">Total (j)</th>
-                </tr>
-              </thead>
-              <tbody>
-                {lines.map((l) => (
-                  <tr key={l.id} data-absence-row={l.name}>
-                    <td>
-                      <Link href={`/equipe/${l.id}?onglet=conges`} className="font-medium hover:underline">
-                        {l.name}
-                      </Link>
-                    </td>
+          <>
+            <ul className="divide-y divide-border text-sm sm:hidden" data-absence-list>
+              {lines.map((l) => (
+                <li key={l.id} className="py-1">
+                  <Link
+                    href={`/equipe/${l.id}?onglet=conges`}
+                    className="flex min-h-11 items-center justify-between gap-3"
+                  >
+                    <span className="min-w-0">
+                      <span className="font-medium [overflow-wrap:anywhere]">{l.name}</span>
+                      <span className="block text-xs text-muted">
+                        {kinds
+                          .filter((k) => l.byKind[k])
+                          .map((k) => `${absenceLabel(k)} : ${d(l.byKind[k]!)}`)
+                          .join(" · ")}
+                      </span>
+                    </span>
+                    <strong className="num shrink-0">{d(l.total)} j</strong>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+            <div className="overflow-x-auto max-sm:hidden">
+              <table className={tableClass} data-absence-table>
+                <thead>
+                  <tr>
+                    <th>Salarié</th>
                     {kinds.map((k) => (
-                      <td key={k} className="num text-right">
-                        {l.byKind[k] ? d(l.byKind[k]!) : ""}
-                      </td>
+                      <th key={k} className="!text-right" title={absenceLabel(k)}>
+                        {gridStyle(k).code}
+                      </th>
                     ))}
-                    <td className="num text-right font-semibold">{d(l.total)}</td>
+                    <th className="!text-right">Total (j)</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                </thead>
+                <tbody>
+                  {lines.map((l) => (
+                    <tr key={l.id} data-absence-row={l.name}>
+                      <td>
+                        <Link href={`/equipe/${l.id}?onglet=conges`} className="font-medium hover:underline">
+                          {l.name}
+                        </Link>
+                      </td>
+                      {kinds.map((k) => (
+                        <td key={k} className="num text-right">
+                          {l.byKind[k] ? d(l.byKind[k]!) : ""}
+                        </td>
+                      ))}
+                      <td className="num text-right font-semibold">{d(l.total)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </>
         )}
         {kinds.length > 0 && (
-          <p className="mt-3 text-xs text-muted">
+          <p className="mt-3 text-xs text-muted max-sm:hidden">
             {kinds.map((k) => `${gridStyle(k).code} = ${absenceLabel(k)}`).join(" · ")}. En jours (demi-journée = 0,5).
           </p>
         )}

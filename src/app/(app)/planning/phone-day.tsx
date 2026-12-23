@@ -17,6 +17,7 @@ export function PhoneDay({ v }: { v: PlanningView }) {
       <nav className="-mx-1 mb-3 flex gap-1 overflow-x-auto px-1 pb-1" aria-label="Jours de la semaine">
         {w.days.map((d, i) => (
           <Link
+            prefetch={false}
             key={d}
             href={`${base}&semaine=${monday}&vue=jour&jour=${d}`}
             aria-current={d === jour ? "page" : undefined}
@@ -48,7 +49,7 @@ export function PhoneDay({ v }: { v: PlanningView }) {
           if (!people.length && !open.length) return null;
           return (
             <section key={team}>
-              <h3 className="mb-1.5 text-meta font-semibold text-muted">{team}</h3>
+              <h2 className="mb-1.5 text-meta font-semibold text-muted">{team}</h2>
               <ul className="divide-y divide-border rounded-2xl border border-border bg-surface">
                 {people.map((r) => {
                   const mine = dayShifts
@@ -80,6 +81,7 @@ export function PhoneDay({ v }: { v: PlanningView }) {
                           {mine.map((x) =>
                             canManage ? (
                               <Link
+                                prefetch={false}
                                 key={x.id}
                                 href={`${here}&shift=${x.id}`}
                                 scroll={false}
@@ -100,6 +102,7 @@ export function PhoneDay({ v }: { v: PlanningView }) {
                       {!mine.length && !abs && !canManage && <span className="text-meta text-muted">Repos</span>}
                       {canManage && (
                         <Link
+                          prefetch={false}
                           href={`${here}&ajout=${r.employee.id}&date=${jour}`}
                           scroll={false}
                           aria-label={`Ajouter un shift à ${r.employee.firstName}`}
@@ -116,7 +119,12 @@ export function PhoneDay({ v }: { v: PlanningView }) {
                     <span className="flex-1 text-sm text-warning">À pourvoir</span>
                     {canManage && <Replacements v={v} team={team} />}
                     {canManage ? (
-                      <Link href={`${here}&shift=${x.id}`} scroll={false} className={cn(tap, shiftColor(x).cls)}>
+                      <Link
+                        prefetch={false}
+                        href={`${here}&shift=${x.id}`}
+                        scroll={false}
+                        className={cn(tap, shiftColor(x).cls)}
+                      >
                         {hm(x.startTime)}-{hm(x.endTime)}
                       </Link>
                     ) : (
@@ -145,6 +153,7 @@ function Replacements({ v, team }: { v: PlanningView; team: string }) {
       Libres :
       {free.map((f) => (
         <Link
+          prefetch={false}
           key={f.id}
           href={`${base}&semaine=${monday}&vue=jour&jour=${jour}&ajout=${f.id}&date=${jour}`}
           scroll={false}

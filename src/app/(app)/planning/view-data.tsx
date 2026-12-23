@@ -1,4 +1,4 @@
-import { headers } from "next/headers";
+import { estTelephone } from "@/lib/web/telephone";
 import { requirePage } from "@/lib/auth/session";
 import { canReadPayroll, hasPermission } from "@/lib/auth/permissions";
 import { weekSignatures } from "@/lib/services/team/planning-signatures";
@@ -51,7 +51,7 @@ export async function loadPlanningView(
   const today = todayParis();
   const monday = mondayOf(isDate(sp.semaine) ? sp.semaine : isDate(sp.jour) ? sp.jour : today);
   // RH-005 (audit 13/12/2026) : sur téléphone, /planning ouvre la vue Jour en cartes légères (pas la grille de 7 jours).
-  const phone = /iPhone|iPod|Android.*Mobile|Windows Phone/i.test((await headers()).get("user-agent") ?? "");
+  const phone = await estTelephone();
   const vue: "jour" | "semaine" | "heures" =
     sp.vue === "jour" || (phone && !sp.vue && !isDate(sp.semaine))
       ? "jour"

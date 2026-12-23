@@ -9,6 +9,7 @@ import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { FinancialInputError } from "@/lib/finance";
 import {
   StockError,
+  countsAlreadyValidated,
   createInventory,
   deleteDraftInventory,
   saveInventoryCounts,
@@ -21,6 +22,7 @@ import { RecipeCategoryError } from "@/lib/services/purchasing/recipe-categories
 import { ProductError, setProductZone } from "@/lib/services/purchasing/products";
 import { pluriel } from "@/lib/format/pluriel";
 import { asForm } from "@/lib/web/action-args";
+import { logged } from "@/lib/fallback";
 
 export type StockState = { status: "idle" | "success" | "error"; message: string | null };
 
@@ -77,7 +79,14 @@ export async function saveCountsAction(_p: StockState, f: FormData): Promise<Sto
     revalidatePath(`/stocks/inventaires/${id}`);
     return { status: "success", message: `Brouillon enregistré : ${pluriel(n, "article compté")}.` };
   } catch (e) {
-    return toError(e, "stocks");
+    // Renvoi d'un comptage déjà validé (la réponse s'était perdue) : c'est fait, pas un refus.
+    const n =
+      e instanceof StockError
+        ? await countsAlreadyValidated(s.ctx, id, counts).catch(logged("inventaire", null))
+        : null;
+    if (n === null) return toError(e, "stocks");
+    revalidatePath("/stocks", "layout");
+    return { status: "success", message: `Inventaire validé : ${pluriel(n, "article")}.` };
   }
 }
 

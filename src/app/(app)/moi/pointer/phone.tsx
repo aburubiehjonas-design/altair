@@ -2,14 +2,16 @@
 import { useCallback, useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { MapPin } from "lucide-react";
-import { CLOCK_KIND_LABEL, type ClockKind } from "@/lib/team/clock";
-import { phoneOfflineAction, phonePunchAction } from "../actions";
+import { CLOCK_KIND_LABEL, allowedNext, type ClockKind } from "@/lib/team/clock";
 import { readStored, useStored, writeStored } from "@/lib/react/use-stored";
 import { SignaturePad } from "@/components/ui/signature-pad";
-import { avecDelai } from "@/lib/web/coupure-reseau";
+import { SessionPerdue, demanderJson } from "@/lib/web/demande-json";
+import { PUNCH_WAIT_MS, ROUTE_POINTAGE, type EnvoiGarde, type EnvoiPointage } from "./types";
 
-/** Au-delà, le réseau est tenu pour coupé : le pointage est gardé sur le téléphone. */
-const PUNCH_WAIT_MS = 12_000;
+/** Envoi des pointages gardés : plus long, il porte plusieurs signatures. */
+const FLUSH_WAIT_MS = 30_000;
+/** Après un pointage réussi, l'écran repropose les boutons : l'appli reste souvent ouverte jusqu'à la pause ou au départ. */
+const DONE_MS = 60_000;
 
 const KIND_CLASS: Record<ClockKind, string> = {
   in: "bg-success",
@@ -44,6 +46,13 @@ const readKept = (key: string): Kept[] => {
   }
 };
 
+const SESSION =
+  "Vous êtes déconnecté : votre pointage est gardé sur ce téléphone. Reconnectez-vous ici pour l'envoyer.";
+const heure = (iso: string) =>
+  new Date(iso)
+    .toLocaleTimeString("fr-FR", { timeZone: "Europe/Paris", hour: "2-digit", minute: "2-digit" })
+    .replace(":", " h ");
+
 /** Lit la position du téléphone (GPS précis, sans cache). Rien n'est envoyé si la zone n'est pas demandée. */
 function locate(): Promise<Pos | null> {
   return new Promise((resolve) => {
@@ -74,21 +83,70 @@ export function PhonePunch({
   const [result, setResult] = useState<{ ok: boolean; message: string } | null>(null);
   // RH-08 (v0.542) : signature au doigt à chaque pointage, comme à la borne.
   const [signature, setSignature] = useState("");
+  const kept = useStored(keptKey(userId));
+  const queue = kept ? readKept(keptKey(userId)) : [];
+  const waiting = queue.length;
+  // Un pointage gardé compte déjà : après une arrivée sans réseau, la suite est la pause ou le départ, pas une 2e arrivée.
+  const lastKept = queue.filter((x) => x.establishmentId === establishmentId).at(-1);
+  const choices = lastKept ? allowedNext(lastKept.kind) : next;
+  const flushing = useRef<Promise<void> | null>(null);
+  const flush = useCallback((): Promise<void> => {
+    // Minuterie et retour du réseau peuvent tomber ensemble : un seul envoi à la fois.
+    if (flushing.current) return flushing.current;
+    const list = readKept(keptKey(userId));
+    if (!list.length || !navigator.onLine) return Promise.resolve();
+    const run = async () => {
+      try {
+        const r = await demanderJson<EnvoiGarde>(
+          ROUTE_POINTAGE,
+          { demande: "file", userId, items: list.slice(0, 20) },
+          FLUSH_WAIT_MS,
+        );
+        const gone = new Set([...r.done, ...r.rejected.map((x) => x.id)]);
+        writeStored(keptKey(userId), JSON.stringify(readKept(keptKey(userId)).filter((x) => !gone.has(x.id))));
+        if (r.rejected.length) {
+          const x = r.rejected[0]!;
+          const k = list.find((y) => y.id === x.id);
+          setResult({
+            ok: false,
+            message: `Pointage gardé hors ligne refusé${k ? ` (« ${CLOCK_KIND_LABEL[k.kind]} » de ${heure(k.at)})` : ""} : ${x.message}`,
+          });
+        } else if (r.done.length)
+          setResult({ ok: true, message: "Pointage gardé hors ligne envoyé : à valider par votre responsable." });
+        if (gone.size) router.refresh();
+      } catch (e) {
+        // Toujours sans réseau : on réessaiera. Session expirée : il faut se reconnecter, le pointage attend.
+        if (e instanceof SessionPerdue) setResult({ ok: false, message: SESSION });
+      } finally {
+        flushing.current = null;
+      }
+    };
+    flushing.current = run();
+    return flushing.current;
+  }, [router, userId]);
   const punch = (kind: ClockKind) =>
     start(async () => {
       setResult(null);
+      // L'heure du geste, pas celle de la fin de la recherche de position.
+      const at = new Date().toISOString();
       let position: Pos | null = null;
       if (zoneRadius !== null) {
         setStep("Vérification de votre position…");
         position = await locate();
       }
       setStep("Enregistrement…");
-      const at = new Date().toISOString();
-      let r: { ok: boolean; message: string };
+      let r: EnvoiPointage;
       try {
-        if (typeof navigator !== "undefined" && !navigator.onLine) throw new Error("hors ligne");
-        r = await avecDelai(phonePunchAction({ establishmentId, kind, position, signature }), PUNCH_WAIT_MS);
-      } catch {
+        if (!navigator.onLine) throw new Error("hors ligne");
+        // Les pointages gardés partent d'abord : l'ordre arrivée, pause, départ est conservé.
+        await flush();
+        if (readKept(keptKey(userId)).length) throw new Error("file en attente");
+        r = await demanderJson<EnvoiPointage>(
+          ROUTE_POINTAGE,
+          { demande: "pointer", userId, establishmentId, kind, position, signature },
+          PUNCH_WAIT_MS,
+        );
+      } catch (e) {
         // Réseau coupé (ou réponse perdue) : le pointage est gardé et envoyé dès le retour du réseau.
         const id = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
         writeStored(
@@ -96,10 +154,14 @@ export function PhonePunch({
           JSON.stringify([...readKept(keptKey(userId)), { id, establishmentId, kind, at, position, signature }]),
         );
         // Mémoire du téléphone pleine ou refusée (navigation privée) : jamais « gardée » quand elle ne l'est pas.
-        r = readKept(keptKey(userId)).some((x) => x.id === id)
+        const saved = readKept(keptKey(userId)).some((x) => x.id === id);
+        const lost = e instanceof SessionPerdue;
+        r = saved
           ? {
-              ok: true,
-              message: `Pas de réseau : « ${CLOCK_KIND_LABEL[kind]} » gardée sur le téléphone à ${new Date(at).toLocaleTimeString("fr-FR", { timeZone: "Europe/Paris", hour: "2-digit", minute: "2-digit" })}, envoyée au retour du réseau (à valider par votre responsable).`,
+              ok: !lost,
+              message: lost
+                ? SESSION
+                : `Pas de réseau : « ${CLOCK_KIND_LABEL[kind]} » gardée sur le téléphone à ${heure(at)}, envoyée au retour du réseau (à valider par votre responsable).`,
             }
           : {
               ok: false,
@@ -109,44 +171,41 @@ export function PhonePunch({
       }
       setStep(null);
       setResult(r);
+      if (r.ok) setSignature(""); // la zone de signature repart vide
       if (r.ok && navigator.onLine) router.refresh();
     });
-  const kept = useStored(keptKey(userId));
-  const waiting = kept ? readKept(keptKey(userId)).length : 0;
-  const flushing = useRef(false);
-  const flush = useCallback(async () => {
-    const list = readKept(keptKey(userId));
-    // Minuterie et retour du réseau peuvent tomber ensemble : un seul envoi à la fois.
-    if (!list.length || !navigator.onLine || flushing.current) return;
-    flushing.current = true;
-    try {
-      const r = await phoneOfflineAction(list, userId);
-      const gone = new Set([...r.done, ...r.rejected.map((x) => x.id)]);
-      writeStored(keptKey(userId), JSON.stringify(readKept(keptKey(userId)).filter((x) => !gone.has(x.id))));
-      if (r.rejected.length)
-        setResult({ ok: false, message: `Pointage gardé hors ligne refusé : ${r.rejected[0]!.message}` });
-      else if (r.done.length) {
-        setResult({ ok: true, message: "Pointage gardé hors ligne envoyé : à valider par votre responsable." });
-        router.refresh();
+  useEffect(() => {
+    if (!result?.ok) return;
+    const t = setTimeout(() => setResult(null), DONE_MS);
+    return () => clearTimeout(t);
+  }, [result]);
+  useEffect(() => {
+    // Appli rouverte après une veille : l'état affiché peut dater de plusieurs heures.
+    let hiddenAt = 0;
+    const onVisible = () => {
+      if (document.visibilityState === "hidden") hiddenAt = Date.now();
+      else if (hiddenAt && Date.now() - hiddenAt > DONE_MS) {
+        setResult(null);
+        void flush();
+        if (navigator.onLine) router.refresh();
       }
-    } catch {
-      /* toujours sans réseau : on réessaiera */
-    } finally {
-      flushing.current = false;
-    }
-  }, [router, userId]);
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => document.removeEventListener("visibilitychange", onVisible);
+  }, [flush, router]);
   useEffect(() => {
     // Pointages gardés avant la v0.866 (file commune au téléphone) : repris une fois.
     const old = readKept(LEGACY);
     if (old.length) writeStored(keptKey(userId), JSON.stringify([...old, ...readKept(keptKey(userId))]));
     if (readStored(LEGACY) !== null) writeStored(LEGACY, null);
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- envoi des pointages gardés dès l'ouverture (système externe : réseau)
+
     void flush();
-    window.addEventListener("online", flush);
+    const go = () => void flush();
+    window.addEventListener("online", go);
     // Wi-Fi affiché mais sans internet : le téléphone n'annonce aucun retour du réseau, on réessaie donc chaque minute.
-    const retry = setInterval(flush, 60_000);
+    const retry = setInterval(go, 60_000);
     return () => {
-      window.removeEventListener("online", flush);
+      window.removeEventListener("online", go);
       clearInterval(retry);
     };
   }, [flush, userId]);
@@ -183,11 +242,11 @@ export function PhonePunch({
           {step}
         </p>
       )}
-      {!result?.ok && next.length > 0 && (
+      {!result?.ok && choices.length > 0 && (
         <SignaturePad name="signature" label="Signez pour pointer" onChange={setSignature} />
       )}
       {!result?.ok &&
-        next.map((k) => (
+        choices.map((k) => (
           <button
             key={k}
             type="button"
@@ -198,7 +257,7 @@ export function PhonePunch({
             {CLOCK_KIND_LABEL[k]}
           </button>
         ))}
-      {!next.length && (
+      {!choices.length && (
         <p className="text-sm text-muted">Journée terminée : plus de pointage possible aujourd&apos;hui.</p>
       )}
     </div>

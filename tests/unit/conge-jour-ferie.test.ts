@@ -1,6 +1,8 @@
 /** Congé payé posé sur un jour férié : signalé dans le planning (audit 360°, C02-011). */
 import { describe, expect, it } from "vitest";
-import { holidaysInLeave, leaveHolidayWarning } from "@/lib/team/leave-holidays";
+import { horsAlphabetLatin } from "@/lib/format/sans-accent";
+import { cpDaysBetween } from "@/lib/team/leave";
+import { holidaysInLeave, leaveDaysText, leaveHalfDays, leaveHolidayWarning } from "@/lib/team/leave-holidays";
 
 const cp = { kind: "conge_paye", part: "journee", startDate: "2026-12-21", endDate: "2027-01-02" };
 
@@ -26,5 +28,35 @@ describe("jours fériés dans un congé payé", () => {
     expect(leaveHolidayWarning(holidaysInLeave(cp, "ouvrables", "75"))).toContain(
       "vendredi 25 décembre (Noël) et vendredi 1er janvier",
     );
+  });
+});
+
+describe("décompte montré au salarié avant sa demande (C02-012)", () => {
+  it("est toujours celui du compteur de congés", () => {
+    for (const unit of ["ouvrables", "ouvres"] as const)
+      for (const part of ["journee", "matin"])
+        for (let from = 1; from <= 9; from++)
+          for (const endDate of ["2027-01-10", "2027-01-23", `2027-01-0${from}`]) {
+            const r = { part, startDate: `2027-01-0${from}`, endDate };
+            expect((leaveHalfDays(r, unit) / 2).toFixed(2)).toBe(cpDaysBetween(r, unit));
+          }
+  });
+  it("s'écrit en français", () => {
+    expect([0, 1, 2, 3, 4, 12].map(leaveDaysText)).toEqual([
+      "0 jour de congés",
+      "0,5 jour de congés",
+      "1 jour de congés",
+      "1,5 jour de congés",
+      "2 jours de congés",
+      "6 jours de congés",
+    ]);
+  });
+});
+
+describe("noms que les PDF écriraient « ? » (C02-013)", () => {
+  it("signale un autre alphabet, jamais un accent", () => {
+    for (const n of ["王伟", "Иван Петров", "محمد", "Anna 王"]) expect(horsAlphabetLatin(n)).toBe(true);
+    for (const n of ["Łukasz Lefèvre", "Nguyễn Thị", "Jean-Marc O'Neill 2", "Yiğit"])
+      expect(horsAlphabetLatin(n)).toBe(false);
   });
 });

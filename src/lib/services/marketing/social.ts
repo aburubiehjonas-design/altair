@@ -9,6 +9,7 @@
  * Droits : `marketing.view` (voir), `marketing.manage` (programmer, valider, régler), `connect.manage` (connexion Meta).
  * Aucune publication pour une organisation de démonstration ou suspendue.
  */
+import { PHOTO_LIBRARY_MAX } from "@/lib/social/photo-order";
 import { randomBytes } from "node:crypto";
 import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, lte, lt, ne, or, sql } from "drizzle-orm";
 import { z } from "zod";
@@ -1893,10 +1894,13 @@ export async function generateAutoPosts(now = new Date(), dbx: DB = defaultDb): 
  * jamais publiées sur les réseaux pour cet établissement, puis celles dont la dernière publication est la plus ancienne.
  */
 async function socialPhotoQueue(organizationId: string, establishmentId: string, dbx: DB, limit: number) {
-  const lastUse = sql<Date | null>`(SELECT max(sp.scheduled_at) FROM social_posts sp WHERE "media_assets"."id" = ANY(sp.media_ids) AND sp.establishment_id = ${establishmentId} AND sp.status <> 'annule')`;
+  // Dernière publication de chaque photo, calculée une fois pour toutes (et non photo par photo).
+  const uses = sql`(SELECT u.media_id, max(sp.scheduled_at) AS last_use FROM social_posts sp CROSS JOIN LATERAL unnest(sp.media_ids) AS u(media_id) WHERE sp.organization_id = ${organizationId} AND sp.establishment_id = ${establishmentId} AND sp.status <> 'annule' GROUP BY u.media_id) AS uses`;
+  const lastUse = sql<Date | null>`uses.last_use`;
   return dbx
-    .select({ id: M.id, title: M.title, lastUse })
+    .select({ id: M.id, title: M.title, createdAt: M.createdAt, lastUse })
     .from(M)
+    .leftJoin(uses, sql`uses.media_id = ${M.id}`)
     .where(
       and(
         eq(M.organizationId, organizationId),
@@ -1914,13 +1918,14 @@ async function socialPhotoQueue(organizationId: string, establishmentId: string,
 export async function socialPhotoLibrary(ctx: AccessContext, establishmentId: string, dbx: DB = defaultDb) {
   assertPermission(ctx, "marketing.view");
   const e = await requireEstablishment(ctx, establishmentId, dbx);
-  const rows = await socialPhotoQueue(ctx.organizationId, e.id, dbx, 200);
+  const rows = await socialPhotoQueue(ctx.organizationId, e.id, dbx, PHOTO_LIBRARY_MAX);
   const photos = rows.map((r, i) => ({
     id: r.id,
     title: r.title,
     subject: photoSubject(r.title),
     url: `/media/${r.id}`,
     lastUse: r.lastUse ? new Date(r.lastUse) : null,
+    createdAt: r.createdAt,
     rank: i + 1,
   }));
   return { photos, unused: photos.filter((p) => !p.lastUse).length };

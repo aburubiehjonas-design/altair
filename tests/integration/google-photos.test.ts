@@ -137,6 +137,31 @@ describe("photos des actualités Google", () => {
     expect(lib.unused).toBe(1);
   });
 
+  it("page « Mes photos » : au-delà de 200 photos, la dernière ajoutée est lue et comptée", async () => {
+    const before = await googlePhotoLibrary(A.ctx, est);
+    const data = Buffer.from("x");
+    const rows = Array.from({ length: 230 }, (_, i) => ({
+      organizationId: A.org.id,
+      establishmentId: est,
+      title: `Volume ${i}`,
+      source: "upload" as const,
+      mime: "image/jpeg",
+      data,
+      size: 1,
+      sha256: `volume-${i}`,
+      createdAt: new Date(Date.UTC(2030, 0, 1, 0, i)),
+    }));
+    const added = await db.insert(M).values(rows).returning({ id: M.id });
+    try {
+      const lib = await googlePhotoLibrary(A.ctx, est);
+      expect(lib.photos).toHaveLength(before.photos.length + 230);
+      expect(lib.unused).toBe(before.unused + 230);
+      expect(lib.photos.some((p) => p.title === "Volume 229")).toBe(true);
+    } finally {
+      for (const { id } of added) await db.delete(M).where(eq(M.id, id));
+    }
+  });
+
   it("réglage « Mes photos » coupé : aucune photo jointe", async () => {
     await saveGooglePostSettings(A.ctx, est, { ...SETTINGS, srcPhotos: false }, T);
     expect(await generateGooglePostDrafts(runOn("2026-12-06"))).toBe(1);
