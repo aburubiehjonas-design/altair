@@ -530,6 +530,9 @@ export function operatingResultFromInputs(
     days: pi.days.filter((d) => ests.has(d.establishmentId)),
     bonuses: (pi.bonuses ?? []).filter((x) => ests.has(x.establishmentId)),
     contextDays: (pi.contextDays ?? []).filter((d) => ests.has(d.establishmentId)),
+    // Heures faites hors de ces établissements : elles ne servent qu'au seuil des heures supplémentaires (C19-021).
+    siblingDays: [...pi.days, ...pi.contextDays, ...pi.siblingDays].filter((d) => !ests.has(d.establishmentId)),
+    companyOf: pi.companyOf,
     leaveDays: pi.leaveDays,
     versions: pi.versions.filter((v) => ests.has(v.establishmentId)),
     notes: pi.notes.filter((n) => ests.has(n.establishmentId)),

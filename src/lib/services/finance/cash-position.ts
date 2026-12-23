@@ -475,7 +475,8 @@ export async function cashPosition(
         amount: Money.of(left(r)).toFixed(),
         label: `${r.thirdParty ?? r.label ?? "Client"}${r.number ? ` · ${r.number}` : ""}`,
         kind: "client",
-        overdue: d < today,
+        // Un avoir client est une somme à rendre, pas une facture à relancer.
+        overdue: d < today && !Money.of(left(r)).isNegative(),
         source: "Pennylane",
         estimated: !r.dueDate,
         ref: r.externalId,
@@ -546,6 +547,11 @@ export async function cashPosition(
       const custTax = customers.filter(inP);
       let collected: Money | null = s?.v ? Money.of(s.v) : null;
       if (!collected) w.push("Aucune vente de caisse sur la période : TVA collectée sur les ventes inconnue.");
+      const custNoTax = custTax.filter((r) => !r.tax).length;
+      if (custNoTax)
+        w.push(
+          `${pluriel(custNoTax, "facture client", "factures client")} sans TVA lue dans Pennylane : TVA collectée et TVA à payer peut-être sous-estimées.`,
+        );
       if (custTax.length)
         collected = (collected ?? Money.zero()).add(Money.sum(custTax.map((r) => Money.of(r.tax ?? "0"))));
       let deductible: Money | null = null;

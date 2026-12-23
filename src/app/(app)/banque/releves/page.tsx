@@ -291,6 +291,11 @@ export default async function StatementsPage({
                   <span className="num font-medium">{eur(p.amount)}</span>
                 </li>
               ))}
+              {t.plans.length > 30 && (
+                <li className="py-2 text-xs text-muted">
+                  Les 30 premiers sont affichés ; les {t.plans.length - 30} suivants sont comptés dans le total.
+                </li>
+              )}
             </ul>
           ) : (
             <p className="text-sm text-muted">

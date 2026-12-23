@@ -346,6 +346,14 @@ export default async function PennylanePage({
                 )}
               </li>
             ))}
+            {o.supplierRows.length > 100 && (
+              <li className="py-2 text-xs text-muted">
+                Les 100 plus récentes sont affichées, sur {o.supplierRows.length}.{" "}
+                <Link href="/finance/factures" className="font-medium text-accent hover:underline">
+                  Voir toutes les factures
+                </Link>
+              </li>
+            )}
           </ul>
         </Card>
       )}
@@ -364,6 +372,11 @@ export default async function PennylanePage({
                 <span className="num font-medium">{eur(a.ttc)}</span>
               </li>
             ))}
+            {o.notInPennylane.length > 50 && (
+              <li className="py-2 text-xs text-muted">
+                Les 50 plus récentes sont affichées ; il en reste {o.notInPennylane.length - 50}.
+              </li>
+            )}
           </ul>
         </Card>
       )}

@@ -49,6 +49,10 @@ export interface PayrollCostInputs {
   contextDays: PayrollDayInput[];
   /** Congés payés posés dans ces mêmes semaines : comptés dans le seuil des heures supplémentaires (C02-001). */
   leaveDays: { employeeId: string; date: string; part: string }[];
+  /** Heures validées ou pointées des mêmes salariés hors des établissements demandés : seuils seulement (C19-021). */
+  siblingDays: PayrollDayInput[];
+  /** Société de chaque établissement de l'organisation. */
+  companyOf: Record<string, string>;
 }
 
 const fullName = (e: { firstName: string; lastName: string; birthName: string }) =>
@@ -120,7 +124,17 @@ async function payrollCostInputsUncached(
   dbx: DB = defaultDb,
 ): Promise<PayrollCostInputs> {
   if (!establishmentIds.length)
-    return { days: [], versions: [], notes: [], employeeNames: {}, bonuses: [], contextDays: [], leaveDays: [] };
+    return {
+      days: [],
+      versions: [],
+      notes: [],
+      employeeNames: {},
+      bonuses: [],
+      contextDays: [],
+      leaveDays: [],
+      siblingDays: [],
+      companyOf: {},
+    };
   const inPeriod = (d: string) => d >= period.from && d <= period.to;
   // Semaines entières (lundi → dimanche) qui touchent la période : une semaine coupée par la fin du mois garde ses heures
   // supplémentaires (FIN-011) ; les jours hors période ne sont jamais chiffrés.
@@ -221,7 +235,6 @@ async function payrollCostInputsUncached(
                 eq(s.organizationId, ctx.organizationId),
                 notInArray(s.establishmentId, establishmentIds),
                 inArray(s.employeeId, ids),
-                isNotNull(s.validatedAt),
                 gte(s.date, wide.from),
                 lte(s.date, wide.to),
               ),
@@ -243,7 +256,7 @@ async function payrollCostInputsUncached(
             .orderBy(asc(c.at)),
       ])
     : [[], []];
-  const [contracts, people, leaveDays] = ids.length
+  const [contracts, people, leaveDays, companies] = ids.length
     ? await allFor(dbx, [
         () =>
           dbx
@@ -284,8 +297,13 @@ async function payrollCostInputsUncached(
                 lte(schema.planningAbsences.date, wide.to),
               ),
             ),
+        () =>
+          dbx
+            .select({ id: schema.establishments.id, companyId: schema.establishments.companyId })
+            .from(schema.establishments)
+            .where(eq(schema.establishments.organizationId, ctx.organizationId)),
       ])
-    : [[], [], []];
+    : [[], [], [], []];
 
   // Audit RH v0.631 (P1-6) : contrats rangés par salarié (dans l'ordre des dates de début) ; avant, chaque journée
   // reparcourait tous les contrats (22,9 s pour 3 000 salariés sur un mois, 63 000 journées).
@@ -339,9 +357,23 @@ async function payrollCostInputsUncached(
     g.events.push(e);
     elsewhere.set(k, g);
   }
-  for (const [k, g] of elsewhere)
-    if (isReal(chooseDayMinutes(g.shifts, g.events, { plannedFallback: "published", published: false })))
-      real.add(k.split("|").slice(1).join("|"));
+  const siblingDays: PayrollDayInput[] = [];
+  for (const [k, g] of elsewhere) {
+    const h = chooseDayMinutes(g.shifts, g.events, { plannedFallback: "published", published: false });
+    if (!isReal(h)) continue;
+    const [est, emp, day] = k.split("|") as [string, string, string];
+    real.add(`${emp}|${day}`);
+    siblingDays.push({
+      establishmentId: est,
+      employeeId: emp,
+      date: day,
+      minutes: h.minutes,
+      method: h.method!,
+      rate: null,
+      rateMethod: null,
+      contractWeeklyMinutes: null,
+    });
+  }
   // Repas validés (avantage en nature, FIN-011) : valeur du repas en vigueur ce jour-là, sinon signalés non valorisés.
   const meals: PayrollBonusInput[] = [];
   const unvaluedMeals = new Map<string, number>();
@@ -428,6 +460,8 @@ async function payrollCostInputsUncached(
     employeeNames: Object.fromEntries(people.map((x) => [x.id, fullName(x)])),
     contextDays,
     leaveDays,
+    siblingDays,
+    companyOf: Object.fromEntries(companies.map((x) => [x.id, x.companyId])),
     bonuses: [
       ...bonuses.map((x): PayrollBonusInput => ({
         establishmentId: x.establishmentId,
