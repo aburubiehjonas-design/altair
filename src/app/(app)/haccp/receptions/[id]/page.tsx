@@ -1,3 +1,4 @@
+import { ReceptionDraftDone } from "../reception-form";
 import { Img } from "@/components/ui/img";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -51,6 +52,7 @@ export default async function ReceptionPage({
       {sp.ok === "1" && (
         <div className="mb-4">
           <Alert tone="success" title="Contrôle enregistré." />
+          {!c.replacesId && <ReceptionDraftDone establishmentId={c.establishmentId} />}
         </div>
       )}
       {c.cancelledAt && (

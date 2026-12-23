@@ -1,4 +1,5 @@
 "use server";
+import { uneSeuleFois } from "@/lib/web/une-seule-fois";
 import { quietAction } from "@/lib/actions/quiet";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
@@ -340,7 +341,12 @@ export async function createReceptionAction(_p: FormState, f: FormData): Promise
     const name = (payload.supplierName ?? "").trim();
     if (!payload.supplierId && name.length >= 2 && hasPermission(s.ctx, "purchases.manage"))
       payload = { ...payload, supplierId: (await findOrCreateSupplierByName(s.ctx, name)).id, supplierName: null };
-    id = (await createReceptionControl(s.ctx, payload, new Date(), undefined, photo)).id;
+    const input = payload;
+    id = await uneSeuleFois(
+      f,
+      s.ctx.userId,
+      async () => (await createReceptionControl(s.ctx, input, new Date(), undefined, photo)).id,
+    );
   } catch (e) {
     return toError(e);
   }
@@ -361,6 +367,16 @@ export async function cancelReceptionAction(_p: FormState, f: FormData): Promise
 }
 
 /* ──────────────── Étape 2 : nettoyage, listes de contrôle, huiles ──────────────── */
+
+/** Comme `run`, mais un renvoi après une coupure (même clé d'envoi) rend le premier résultat sans refaire l'écriture. */
+async function runUneFois(
+  f: FormData,
+  perm: "haccp.record" | "haccp.manage",
+  fn: (ctx: Awaited<ReturnType<typeof requirePage>>["ctx"]) => Promise<string>,
+): Promise<FormState> {
+  const s = await requirePage(perm);
+  return uneSeuleFois(f, s.ctx.userId, () => run(perm, fn));
+}
 
 async function run(
   perm: "haccp.record" | "haccp.manage",
@@ -599,7 +615,7 @@ export async function cancelOilAction(_p: FormState, f: FormData): Promise<FormS
 
 export async function recordTraceAction(_p: FormState, f: FormData): Promise<FormState> {
   f = asForm(f);
-  return run("haccp.record", async (ctx) => {
+  return runUneFois(f, "haccp.record", async (ctx) => {
     const photo = await photosOf(f);
     await recordTrace(
       ctx,
@@ -682,7 +698,7 @@ export async function removeTracePhotoAction(_p: FormState, f: FormData): Promis
 /** Rafale (v0.159) : une photo d'étiquette enregistrée tout de suite, sans choisir le produit ; à compléter plus tard si besoin. */
 export async function recordTraceQuickAction(f: FormData): Promise<FormState> {
   f = asForm(f);
-  return run("haccp.record", async (ctx) => {
+  return runUneFois(f, "haccp.record", async (ctx) => {
     const file = f.get("photo");
     if (!(file instanceof File) || !file.size) throw new HaccpError("Photo manquante.");
     await recordTrace(
@@ -725,7 +741,7 @@ export async function cancelTraceAction(_p: FormState, f: FormData): Promise<For
 }
 export async function startProductTempAction(_p: FormState, f: FormData): Promise<FormState> {
   f = asForm(f);
-  return run("haccp.record", async (ctx) => {
+  return runUneFois(f, "haccp.record", async (ctx) => {
     const r = await startProductTemperature(ctx, {
       establishmentId: str(f, "establishmentId"),
       kind: str(f, "kind") as "refroidissement",
