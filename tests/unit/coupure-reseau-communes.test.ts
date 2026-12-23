@@ -67,4 +67,14 @@ describe("Coupure de réseau : Administratif, réglages, profil et pages publiqu
       }
     expect(nus).toEqual([]);
   });
+  it("liens reçus par e-mail : un réseau coupé à l'ouverture propose de réessayer, jamais « Chargement… » sans fin", () => {
+    for (const d of ["desabonnement", "demande-de-prix"]) {
+      const code = readFileSync(join("src/app", d, "view.tsx"), "utf8");
+      expect(code, d).not.toMatch(/InfoAction\(token\)\.then\(setInfo\)/);
+      expect(code, d).toContain("<PublicLinkOffline");
+    }
+    const prix = readFileSync("src/app/demande-de-prix/view.tsx", "utf8");
+    expect(prix).toContain("sansCoupure");
+    expect(prix).not.toContain("<form action=");
+  });
 });
