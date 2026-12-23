@@ -7,7 +7,7 @@ import { createHash } from "node:crypto";
  *   priorité haute, traverse un mode Concentration sur iPhone ;
  * - « normal » : son habituel ;
  * - « discret » : résumés, rapports, avis : ni son ni écran allumé.
- * Avant la v0.899, tout le sujet Hygiène était « urgent », y compris « thermomètre à vérifier » ou une relance d'écart.
+ * Avant la v0.901, tout le sujet Hygiène était « urgent », y compris « thermomètre à vérifier » ou une relance d'écart.
  */
 export type PushLevel = "urgent" | "normal" | "discret";
 
@@ -103,7 +103,7 @@ export function nightDeferral(kind: string, now: Date): Date | null {
 
 /**
  * Étiquette de remplacement sur le téléphone : la même alerte envoyée deux fois n'occupe qu'une place, deux alertes
- * différentes restent affichées toutes les deux. Avant la v0.899, l'étiquette était le sujet : sur Android et dans les
+ * différentes restent affichées toutes les deux. Avant la v0.901, l'étiquette était le sujet : sur Android et dans les
  * navigateurs, une deuxième chambre froide hors plage effaçait la première, sans sonner.
  */
 export function pushTag(category: string, title: string, href: string | null): string {

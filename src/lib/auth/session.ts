@@ -128,7 +128,7 @@ export async function takePushDeviceCookie(): Promise<string | null> {
   return v;
 }
 
-/* Navigateur retiré par la déconnexion (v0.899) : la personne dont il était l'appareil, pour le lui remettre à sa prochaine
+/* Navigateur retiré par la déconnexion (v0.901) : la personne dont il était l'appareil, pour le lui remettre à sa prochaine
    connexion. Le bouton « Retirer » n'en laisse pas : un appareil retiré à la main ne revient jamais tout seul. */
 const PUSH_BACK_COOKIE = PROD ? "__Host-altair_push_back" : "altair_push_back";
 export async function setPushBackCookie(userId: string) {

@@ -832,7 +832,7 @@ export const pushSubscriptionSchema = z.object({
 /**
  * Appareil passé d'une société à une autre (audit ChatGPT SEC-08) : l'isolation empêche de réécrire la ligne de l'ancienne
  * société ; ce traitement de plateforme, limité à CETTE adresse, la retire d'abord (trace dans l'ancienne société). Depuis la
- * v0.899, aussi pour les navigateurs : activer les notifications dans sa deuxième société répondait « Erreur technique ».
+ * v0.901, aussi pour les navigateurs : activer les notifications dans sa deuxième société répondait « Erreur technique ».
  */
 async function releaseFromOtherOrg(endpoint: string, organizationId: string, dbx: DB) {
   await withoutTenant(() =>

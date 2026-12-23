@@ -16,7 +16,7 @@ const SHORT: Record<string, string> = { in_app: "ALTAIR", email: "E-mail", push:
 
 /**
  * Réglages des notifications, partagés par ALTAIR et « Mon espace » (audit 360°, chantier 16). Une ligne par sujet : au
- * téléphone, les cases sont sous le sujet, avec leur nom ; avant la v0.899, un tableau de 4 colonnes cachait E-mail et
+ * téléphone, les cases sont sous le sujet, avec leur nom ; avant la v0.901, un tableau de 4 colonnes cachait E-mail et
  * Téléphone hors de l'écran.
  */
 export async function NotificationSettings({

@@ -8,7 +8,7 @@ import { pluriel } from "@/lib/format/pluriel";
 type LiveBell = { page: () => void; stop: () => void };
 
 /**
- * Cloche de l'en-tête (audit 360°, chantier 16). Avant la v0.899, son nombre était celui de l'ouverture du site : une alerte
+ * Cloche de l'en-tête (audit 360°, chantier 16). Avant la v0.901, son nombre était celui de l'ouverture du site : une alerte
  * arrivée ensuite restait invisible, et le nombre ne baissait pas après lecture, jusqu'au rechargement complet.
  * Elle se remet à jour en changeant de page, en revenant sur l'onglet, et chaque minute tant que la personne se sert du
  * site (jamais sur un écran laissé ouvert : la déconnexion automatique doit rester possible).
