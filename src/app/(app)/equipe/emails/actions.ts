@@ -14,6 +14,7 @@ import {
 } from "@/lib/services/core/mail";
 import type { FormState } from "@/components/ui/action-form";
 import { pluriel } from "@/lib/format/pluriel";
+import { asForm } from "@/lib/web/action-args";
 
 async function origin() {
   const h = await headers();
@@ -28,6 +29,7 @@ function fail(e: unknown, where: string): FormState {
 }
 
 export async function saveMailAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("connect.manage");
   try {
     const r = await saveMailSettings(
@@ -77,6 +79,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** Renvoie un e-mail en échec (champ `id`) ou tous ceux des 7 derniers jours (sans `id`). */
 export async function retryMailAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("connect.manage");
   const id = String(f.get("id") ?? "");
   if (id && !UUID.test(id)) return { status: "error", message: "E-mail introuvable." };

@@ -55,7 +55,16 @@ export function unreadablePath(pathname: string): boolean {
   }
 }
 
+/** Adresse d'une route /api (et pas une page dont le nom commence par « api »). */
+export const isApiPath = (pathname: string): boolean => pathname === "/api" || pathname.startsWith("/api/");
+
 export function proxy(request: NextRequest) {
+  // Routes /api (chantier sécurité v0.878) : seulement le contrôle d'adresse illisible, le reste du proxy (pages, CSP,
+  // établissement) ne les concerne pas. Une adresse illisible répond 400 en texte, comme une requête mal formée.
+  if (isApiPath(request.nextUrl.pathname))
+    return unreadablePath(request.nextUrl.pathname)
+      ? new NextResponse("Requête invalide.", { status: 400, headers: { "Content-Type": "text/plain; charset=utf-8" } })
+      : NextResponse.next();
   if (unreadablePath(request.nextUrl.pathname)) return proxyRedirectTo(request, "/page-introuvable", 307);
   // Ancienne adresse (altair.klencio.fr) : un visiteur sans session part sur altair.paris (301, v0.342).
   const moved = legacyRedirect({
@@ -116,5 +125,6 @@ export function proxy(request: NextRequest) {
 
 export const config = {
   // Préchargements compris : chaque rendu de page doit recevoir un chemin signé par le proxy.
-  matcher: ["/((?!api|_next/static|_next/image|favicon.ico|icon.svg|manifest.webmanifest).*)"],
+  // « /api/:path* » : seulement pour refuser proprement une adresse illisible (v0.878).
+  matcher: ["/((?!api|_next/static|_next/image|favicon.ico|icon.svg|manifest.webmanifest).*)", "/api/:path*"],
 };

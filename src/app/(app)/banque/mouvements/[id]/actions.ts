@@ -10,6 +10,7 @@ import {
   matchInvoiceToTransaction,
   unmatchInvoiceFromTransaction,
 } from "@/lib/services/finance/pennylane-write";
+import { asForm } from "@/lib/web/action-args";
 
 /** Chaque geste : un clic, une seule écriture dans Pennylane, retour sur l'opération avec un code fixe. */
 async function run(
@@ -33,6 +34,7 @@ async function run(
 }
 
 export async function categoryAction(f: FormData): Promise<void> {
+  f = asForm(f);
   await run(f, "categorie", async (id, s) => {
     const d = await operationDetail(s.ctx, id);
     const list = d ? await pennylaneAllCategories(s.ctx, d.record.establishmentId) : null;
@@ -43,10 +45,12 @@ export async function categoryAction(f: FormData): Promise<void> {
 }
 
 export async function matchAction(f: FormData): Promise<void> {
+  f = asForm(f);
   await run(f, "justifiee", (id, s) => matchInvoiceToTransaction(s.ctx, id, String(f.get("invoice") ?? "")));
 }
 
 export async function unmatchAction(f: FormData): Promise<void> {
+  f = asForm(f);
   await run(f, "defait", (id, s) =>
     unmatchInvoiceFromTransaction(s.ctx, id, {
       type: f.get("type") === "customer" ? "customer" : "supplier",

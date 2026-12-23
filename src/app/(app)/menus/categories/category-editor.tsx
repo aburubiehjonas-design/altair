@@ -7,14 +7,15 @@ import { cn } from "@/components/ui/cn";
 import { IconPicker } from "@/components/ui/icon-picker";
 import { changeRecipeCategoryAction, saveRecipeCategoryAction } from "./actions";
 import { confirmClick } from "@/components/ui/confirm-dialog";
+import { sansCoupure } from "@/lib/web/coupure-reseau";
 
 type Cat = { id: string; name: string; icon: string };
 const iconBtn =
   "grid h-10 w-10 shrink-0 place-items-center rounded-btn text-muted hover:bg-surface-2 hover:text-fg disabled:opacity-30 touch-manipulation";
 
 function Row({ cat, icons, first, last }: { cat: Cat; icons: string[]; first: boolean; last: boolean }) {
-  const [s, save, saving] = useActionState(saveRecipeCategoryAction, IDLE);
-  const [m, change, changing] = useActionState(changeRecipeCategoryAction, IDLE);
+  const [s, save, saving] = useActionState(sansCoupure(saveRecipeCategoryAction), IDLE);
+  const [m, change, changing] = useActionState(sansCoupure(changeRecipeCategoryAction), IDLE);
   const [icon, setIcon] = useState(cat.icon);
   const [name, setName] = useState(cat.name);
   const dirty = icon !== cat.icon || name.trim() !== cat.name;
@@ -92,7 +93,7 @@ function Row({ cat, icons, first, last }: { cat: Cat; icons: string[]; first: bo
 }
 
 function AddRow({ icons }: { icons: string[] }) {
-  const [s, save, saving] = useActionState(saveRecipeCategoryAction, IDLE);
+  const [s, save, saving] = useActionState(sansCoupure(saveRecipeCategoryAction), IDLE);
   const [icon, setIcon] = useState("fork-and-knife-with-plate");
   const [name, setName] = useState("");
   return (

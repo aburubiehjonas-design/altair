@@ -13,6 +13,7 @@ import {
   disableTotp,
   regenerateRecoveryCodes,
 } from "@/lib/services/account/account";
+import { asForm } from "@/lib/web/action-args";
 
 export type FormState = { status: "idle" | "success" | "error"; message: string | null };
 export type EnrollState = FormState & {
@@ -35,6 +36,7 @@ async function guard<T extends FormState>(fn: () => Promise<T>, fallback: T): Pr
 const pw = z.string().min(1, "Mot de passe actuel obligatoire").max(256);
 
 export async function changePasswordAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage();
   const next = String(f.get("next") ?? "");
   if (next !== String(f.get("confirm") ?? ""))
@@ -52,6 +54,7 @@ export async function changePasswordAction(_p: FormState, f: FormData): Promise<
 }
 
 export async function changeLoginAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage();
   const cur = pw.safeParse(f.get("current"));
   if (!cur.success) return { status: "error", message: cur.error.issues[0]!.message };
@@ -84,6 +87,7 @@ async function qr(uri: string) {
 }
 
 export async function enrollAction(prev: EnrollState, f: FormData): Promise<EnrollState> {
+  f = asForm(f);
   const s = await requirePage();
   const intent = String(f.get("intent") ?? "");
   const meta = await requestMeta();
@@ -111,6 +115,7 @@ export async function enrollAction(prev: EnrollState, f: FormData): Promise<Enro
 export type CodesState = FormState & { codes?: string[] };
 
 export async function regenerateCodesAction(_p: CodesState, f: FormData): Promise<CodesState> {
+  f = asForm(f);
   const s = await requirePage();
   const p = pw.safeParse(f.get("password"));
   if (!p.success) return { status: "error", message: p.error.issues[0]!.message };
@@ -128,6 +133,7 @@ export async function regenerateCodesAction(_p: CodesState, f: FormData): Promis
 }
 
 export async function disableMfaAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage();
   const p = pw.safeParse(f.get("password"));
   if (!p.success) return { status: "error", message: p.error.issues[0]!.message };

@@ -8,6 +8,7 @@
  * 3) sinon prévision ALTAIR du jour (FIN-FORECAST-001, avec « finance.view ») ; 4) sinon budget CA du mois ÷ nombre de
  * jours du mois ; 5) sinon ventes réelles du même jour de semaine N-1 (J-364).
  */
+import { heuresSaisies } from "@/lib/format/heures-saisies";
 import { and, eq, gte, inArray, isNotNull, lte, desc, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
@@ -450,7 +451,8 @@ const objectiveNum = (label: string, re: RegExp, example: string) =>
     .trim()
     .optional()
     .nullable()
-    .transform((v) => (v ? v.replace(/[\s€%h/]/g, "").replace(",", ".") : null))
+    .transform((v) => (v ? v.replace(/[€%/]/g, "") : null))
+    .transform((v) => (v ? heuresSaisies(v) : null))
     .refine((v) => v === null || (re.test(v) && new D(v).gt(0)), `${label} : nombre positif (ex. ${example})`);
 const objectivesSchema = z.object({
   maxCostPct: objectiveNum("Masse salariale max", /^\d{1,3}(\.\d{1,2})?$/, "25").refine(

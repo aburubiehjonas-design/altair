@@ -1,4 +1,5 @@
 "use client";
+import { copyText } from "@/components/ui/copy-text";
 import { sansCoupure } from "@/lib/web/coupure-reseau";
 import { useActionState, useState } from "react";
 import { CircleX, Download, Eye, History, IdCard, Printer, QrCode, Send } from "lucide-react";
@@ -66,7 +67,7 @@ export function GivePanel({
               <button
                 type="button"
                 className={linkButton("secondary", "shrink-0")}
-                onClick={() => void navigator.clipboard?.writeText(s.link!)}
+                onClick={() => void copyText(s.link!, "Lien copié.")}
               >
                 Copier
               </button>

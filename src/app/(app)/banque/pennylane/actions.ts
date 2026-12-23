@@ -17,6 +17,7 @@ import { summarize } from "@/lib/pennylane/diagnostic";
 import { todayParis } from "@/lib/web/scope";
 import type { FormState } from "@/components/ui/action-form";
 import { pluriel } from "@/lib/format/pluriel";
+import { asForm } from "@/lib/web/action-args";
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "");
 function fail(e: unknown): FormState {
@@ -38,6 +39,7 @@ const refresh = () => {
 };
 
 export async function saveTokenAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("connect.manage");
   try {
     const r = await savePennylaneToken(s.ctx, str(f, "establishmentId"), str(f, "token"));
@@ -64,6 +66,7 @@ export async function saveTokenAction(_p: FormState, f: FormData): Promise<FormS
 }
 
 export async function syncAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("bank.manage");
   try {
     // FIN-03 : une lecture complète peut dépasser la minute (limite du serveur web) : au-delà de 40 s, elle continue
@@ -85,6 +88,7 @@ export async function syncAction(_p: FormState, f: FormData): Promise<FormState>
 }
 
 export async function testAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("connect.manage");
   try {
     const r = await testPennylane(s.ctx, str(f, "establishmentId"));
@@ -98,6 +102,7 @@ export async function testAction(_p: FormState, f: FormData): Promise<FormState>
 }
 
 export async function diagnoseAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("connect.manage");
   try {
     const d = await diagnosePennylane(s.ctx, str(f, "establishmentId"), todayParis());
@@ -113,6 +118,7 @@ export async function diagnoseAction(_p: FormState, f: FormData): Promise<FormSt
 }
 
 export async function disconnectAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("connect.manage");
   const establishmentId = str(f, "establishmentId");
   let deleted: number;

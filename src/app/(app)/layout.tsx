@@ -54,6 +54,8 @@ import { Breadcrumbs } from "@/components/shell/breadcrumbs";
 import { AppPushBridge } from "@/components/shell/app-push";
 import { StoreAppUpdate } from "@/components/shell/store-app-update";
 import { PullToRefresh } from "@/components/shell/pull-to-refresh";
+import { RefusalNotice } from "@/components/shell/refusal-notice";
+import { REFUSAL_COOKIE } from "@/lib/actions/refusal";
 import { StoreAppFiles } from "@/components/shell/store-app-files";
 import { isPlanningOnly } from "@/lib/team/access-parts";
 import { ScrollRegions } from "@/components/shell/scroll-regions";
@@ -74,6 +76,7 @@ const initials = (name: string) =>
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const s = await requirePage();
+  const refusal = (await cookies()).get(REFUSAL_COOKIE)?.value ?? null;
   // Tablette ou téléphone appairé (HACCP ou Achats) : son module seul, sans menu ni compte.
   if (s.tablet) {
     const people = s.tablet.device.mode === "haccp" ? await haccpPeople(s.tablet, todayParis()) : [];
@@ -117,6 +120,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           {/* AP2-13 (v0.741) : la tablette ou la borne appairée dans une appli des stores voit aussi « Mettez à jour ». */}
           <StoreAppUpdate />
           <StoreAppFiles />
+          <RefusalNotice name={REFUSAL_COOKIE} value={refusal} />
           {/* AP2-11 (v0.776) : la tablette HACCP de l'appli des stores reçoit les alertes de sonde hors plage. */}
           {s.tablet.device.mode === "haccp" &&
             storeAppFromUserAgent((await headers()).get("user-agent"))?.code === "haccp" && <AppPushBridge tablette />}
@@ -468,6 +472,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
             {storeApp && <AppPushBridge />}
             {storeApp && <StoreAppLinkGuard code={storeApp.code} />}
             {storeApp && <StoreAppFiles />}
+            <RefusalNotice name={REFUSAL_COOKIE} value={refusal} />
             <Breadcrumbs categories={categories} />
             {children}
           </main>

@@ -32,9 +32,11 @@ import {
 import type { FormState } from "@/components/ui/action-form";
 import { headers } from "next/headers";
 import { storeAppFromUserAgent, storeAppPairingMode } from "@/lib/pwa/store-apps";
+import { asForm } from "@/lib/web/action-args";
 
 /** Appairage : le code tapé sur la tablette. Ferme aussi le compte éventuellement ouvert sur ce navigateur. */
 export async function pairAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   let paired: { token: string; mode: TabletMode };
   try {
     // Dans l'application POINTEUSE, COMMANDE ou HACCP, seul un code de son module est accepté (v0.343).
@@ -67,6 +69,7 @@ export async function pairAction(_p: FormState, f: FormData): Promise<FormState>
  * Retour à l'écran d'appairage, d'où « Se connecter avec un compte » reste possible.
  */
 export async function unpairDeviceAction(form: FormData) {
+  form = asForm(form);
   const raw = String(form.get("mode") ?? "");
   const mode = (TABLET_MODES as readonly string[]).includes(raw) ? (raw as TabletMode) : null;
   if (mode) {
@@ -89,6 +92,7 @@ export async function unpairDeviceAction(form: FormData) {
 
 /** « Qui enregistre ? » sur la tablette HACCP (audit 60 métiers A-08) : un appui sur un prénom, sans code. */
 export async function chooseHaccpPersonAction(f: FormData): Promise<void> {
+  f = asForm(f);
   const t = await currentTablet();
   if (!t || t.device.mode !== "haccp") return;
   const id = String(f.get("employeeId") ?? "");

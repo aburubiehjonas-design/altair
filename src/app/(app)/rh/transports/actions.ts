@@ -6,6 +6,7 @@ import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { TransportError, addPass, deletePass, reviewPass, sendTransportRequests } from "@/lib/services/team/transport";
 import { todayParis } from "@/lib/web/scope";
 import type { FormState } from "@/components/ui/action-form";
+import { asForm } from "@/lib/web/action-args";
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
 const PATHS = ["/rh/transports", "/rh/fin-de-mois", "/rh"];
@@ -28,6 +29,7 @@ async function run(fn: (ctx: Awaited<ReturnType<typeof requirePage>>["ctx"]) => 
 
 /** Ajouter un abonnement depuis la direction (justificatif facultatif, « vérifié » si coché). */
 export async function addPassAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   return run(async (ctx) => {
     const file = f.get("file");
     const r = await addPass(
@@ -52,6 +54,7 @@ export async function addPassAction(_p: FormState, f: FormData): Promise<FormSta
 
 /** Valider un justificatif (prix, dates et taux corrigeables au passage). */
 export async function validatePassAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   return run(async (ctx) => {
     const changes = Object.fromEntries(
       (["amount", "coverStart", "coverEnd"] as const).map((k) => [k, str(f, k)]).filter(([, v]) => v),
@@ -66,6 +69,7 @@ export async function validatePassAction(_p: FormState, f: FormData): Promise<Fo
 }
 
 export async function refusePassAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   return run(async (ctx) => {
     await reviewPass(ctx, str(f, "passId"), { accept: false, reason: str(f, "reason") });
     return "Justificatif refusé : le salarié voit le motif.";
@@ -73,6 +77,7 @@ export async function refusePassAction(_p: FormState, f: FormData): Promise<Form
 }
 
 export async function deletePassAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   return run(async (ctx) => {
     await deletePass(ctx, str(f, "passId"));
     return "Abonnement supprimé.";
@@ -81,6 +86,7 @@ export async function deletePassAction(_p: FormState, f: FormData): Promise<Form
 
 /** Relancer : un salarié (bouton de la ligne) ou tous ceux à qui il manque un justificatif. */
 export async function sendRequestsAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   return run(async (ctx) => {
     const one = str(f, "employeeId");
     const r = await sendTransportRequests(

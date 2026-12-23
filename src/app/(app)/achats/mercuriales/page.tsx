@@ -30,6 +30,7 @@ import { MercurialeExport } from "@/components/purchasing/mercuriale-export";
 import { familyOf } from "@/lib/purchasing/mercuriale-export";
 import { OfferBulkSelection, OfferCheckCell, OfferCheckHead } from "@/components/purchasing/offer-bulk";
 import { PRODUCT_CATEGORIES } from "@/lib/stock/inventory-groups";
+import { param } from "@/lib/web/params";
 
 export const metadata: Metadata = { title: "Mercuriales" };
 /** Lignes par page (v0.257, demande du porteur) : 50, avec Précédent · n / N · Suivant. */
@@ -49,10 +50,17 @@ const PHONE_ROWS =
 export default async function MercurialesPage({
   searchParams,
 }: {
-  searchParams: Promise<{ vue?: string; q?: string; fournisseur?: string; famille?: string; page?: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const s = await requirePage("purchases.view");
-  const sp = await searchParams;
+  // Tour 15 (v0.872) : « ?q=a&q=b » donnait un tableau et « .trim() » plantait ; un seul texte par paramètre.
+  const sp = Object.fromEntries(Object.entries(await searchParams).map(([k, v]) => [k, param(v) || undefined])) as {
+    vue?: string;
+    q?: string;
+    fournisseur?: string;
+    famille?: string;
+    page?: string;
+  };
   const view = sp.vue === "references" ? "references" : "produits";
   const q = (sp.q ?? "").trim();
   const [offers, suppliers, logos, own, familyIcons, familySettings] = await Promise.all([

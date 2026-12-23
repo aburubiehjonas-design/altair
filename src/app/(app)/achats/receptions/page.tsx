@@ -52,7 +52,7 @@ export default async function ReceptionsPage({
     en_retard: (st: ReceptionState) => st === "en_retard",
     recue: (st: ReceptionState) => st === "recue",
   } as const;
-  const etat = (typeof sp.etat === "string" && sp.etat in FILTERS ? sp.etat : "") as keyof typeof FILTERS;
+  const etat = (typeof sp.etat === "string" && Object.hasOwn(FILTERS, sp.etat) ? sp.etat : "") as keyof typeof FILTERS;
   const days = allDays
     .map((d) => ({ ...d, orders: d.orders.filter((o) => FILTERS[etat](o.state)) }))
     .filter((d) => d.orders.length);

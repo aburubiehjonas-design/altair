@@ -7,6 +7,7 @@ import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { FeedbackError, addComment, submitFeedback, withdrawFeedback } from "@/lib/services/core/feedback";
 import { deliverAfterResponse } from "@/lib/web/mail-after";
 import type { FormState } from "@/components/ui/action-form";
+import { asForm } from "@/lib/web/action-args";
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "");
 function toError(e: unknown): FormState {
@@ -18,6 +19,7 @@ function toError(e: unknown): FormState {
 }
 
 export async function submitFeedbackAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage();
   const file = f.get("screenshot");
   let id: string;
@@ -45,6 +47,7 @@ export async function submitFeedbackAction(_p: FormState, f: FormData): Promise<
 }
 
 export async function commentAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage();
   try {
     const r = await addComment(s.ctx, str(f, "id"), { body: str(f, "body") });
@@ -57,6 +60,7 @@ export async function commentAction(_p: FormState, f: FormData): Promise<FormSta
 }
 
 export async function withdrawAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage();
   try {
     await withdrawFeedback(s.ctx, str(f, "id"));

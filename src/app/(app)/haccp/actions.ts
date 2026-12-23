@@ -63,6 +63,7 @@ import { todayParis } from "@/lib/web/scope";
 import type { OfflineAction } from "@/lib/haccp/offline-actions";
 import { addCoolingPoint, finishCooling } from "@/lib/services/haccp/haccp-cooling";
 import { pluriel } from "@/lib/format/pluriel";
+import { asForm, asText } from "@/lib/web/action-args";
 
 function toError(e: unknown): FormState {
   if (e instanceof ZodError)
@@ -221,6 +222,7 @@ export async function syncOfflineHaccpAction(item: OfflineAction): Promise<Offli
 }
 
 export async function cancelReadingAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("haccp.manage");
   try {
     await cancelReading(s.ctx, str(f, "id"), str(f, "reason"));
@@ -232,6 +234,7 @@ export async function cancelReadingAction(_p: FormState, f: FormData): Promise<F
 }
 
 export async function saveEquipmentAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("haccp.manage");
   const id = str(f, "id") || null;
   const input: EquipmentInput = {
@@ -261,6 +264,7 @@ export async function saveEquipmentAction(_p: FormState, f: FormData): Promise<F
  * suivi en température, avec la plage de repère de son type. Même service que le formulaire (droits, établissement, journal).
  */
 export async function addStarterEquipmentAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("haccp.manage");
   const establishmentId = str(f, "establishmentId");
   const codes = new Set(f.getAll("preset").map(String));
@@ -294,6 +298,7 @@ export async function addStarterEquipmentAction(_p: FormState, f: FormData): Pro
 }
 
 export async function archiveEquipmentAction(f: FormData): Promise<void> {
+  f = asForm(f);
   return quietAction("archiveEquipmentAction", async () => {
     const s = await requirePage("haccp.manage");
     await setEquipmentArchived(s.ctx, str(f, "id"), f.get("archived") === "1");
@@ -302,6 +307,7 @@ export async function archiveEquipmentAction(f: FormData): Promise<void> {
 }
 
 export async function deleteEquipmentAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("haccp.manage");
   let r: "deleted" | "archived";
   try {
@@ -317,6 +323,7 @@ export async function deleteEquipmentAction(_p: FormState, f: FormData): Promise
 }
 
 export async function createReceptionAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("haccp.record");
   let payload: ReceptionInput;
   try {
@@ -342,6 +349,7 @@ export async function createReceptionAction(_p: FormState, f: FormData): Promise
 }
 
 export async function cancelReceptionAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("haccp.manage");
   try {
     await cancelReceptionControl(s.ctx, str(f, "id"), str(f, "reason"));
@@ -370,6 +378,7 @@ async function run(
 }
 
 export async function recordCleaningAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   return run("haccp.record", async (ctx) => {
     const taskIds = f.getAll("taskId").map(String);
     const photos: Record<string, Uint8Array> = {};
@@ -392,12 +401,14 @@ export async function recordCleaningAction(_p: FormState, f: FormData): Promise<
   });
 }
 export async function cancelCleaningAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   return run("haccp.manage", async (ctx) => {
     await cancelCleaningRecord(ctx, str(f, "id"), str(f, "reason"));
     return "Acte de nettoyage annulé (il reste visible avec le motif).";
   });
 }
 export async function saveZoneAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   return run("haccp.manage", async (ctx) => {
     const z = await saveZone(ctx, str(f, "id") || null, {
       establishmentId: str(f, "establishmentId"),
@@ -407,6 +418,7 @@ export async function saveZoneAction(_p: FormState, f: FormData): Promise<FormSt
   });
 }
 export async function saveCleaningTaskAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   return run("haccp.manage", async (ctx) => {
     const t = await saveCleaningTask(ctx, str(f, "id") || null, {
       zoneId: str(f, "zoneId"),
@@ -419,6 +431,7 @@ export async function saveCleaningTaskAction(_p: FormState, f: FormData): Promis
   });
 }
 export async function archiveCleaningAction(f: FormData): Promise<void> {
+  f = asForm(f);
   return quietAction("archiveCleaningAction", async () => {
     const s = await requirePage("haccp.manage");
     await archiveCleaning(s.ctx, str(f, "kind") === "zone" ? "zone" : "task", str(f, "id"), f.get("archived") === "1");
@@ -427,6 +440,7 @@ export async function archiveCleaningAction(f: FormData): Promise<void> {
 }
 /** Modifier un poste ou renommer une zone depuis « Modifier le plan », puis revenir au plan. */
 export async function editCleaningAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("haccp.manage");
   const est = str(f, "establishmentId");
   try {
@@ -446,6 +460,7 @@ export async function editCleaningAction(_p: FormState, f: FormData): Promise<Fo
   redirect(`/haccp/nettoyage/plan?e=${est}`);
 }
 export async function deleteCleaningAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   return run("haccp.manage", async (ctx) => {
     const kind = str(f, "kind") === "zone" ? "zone" : "task";
     const r = await deleteCleaning(ctx, kind, str(f, "id"));
@@ -457,6 +472,7 @@ export async function deleteCleaningAction(_p: FormState, f: FormData): Promise<
   });
 }
 export async function moveCleaningAction(f: FormData): Promise<void> {
+  f = asForm(f);
   return quietAction("moveCleaningAction", async () => {
     const s = await requirePage("haccp.manage");
     await moveCleaning(
@@ -469,6 +485,7 @@ export async function moveCleaningAction(f: FormData): Promise<void> {
   });
 }
 export async function cleaningPresetAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   return run("haccp.manage", async (ctx) => {
     await createCleaningPreset(ctx, str(f, "establishmentId"));
     return "Plan de nettoyage type créé : adaptez les zones, postes et produits.";
@@ -476,6 +493,7 @@ export async function cleaningPresetAction(_p: FormState, f: FormData): Promise<
 }
 
 export async function submitChecklistAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("haccp.record");
   const n = Number(str(f, "count"));
   const answers = Array.from({ length: Number.isFinite(n) ? Math.min(n, 100) : 0 }, (_, i) => ({
@@ -507,12 +525,14 @@ export async function submitChecklistAction(_p: FormState, f: FormData): Promise
   redirect(`/haccp/checklists/resultats/${id}?ok=1`);
 }
 export async function cancelChecklistAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   return run("haccp.manage", async (ctx) => {
     await cancelChecklistRun(ctx, str(f, "id"), str(f, "reason"));
     return "Liste de contrôle annulée (elle reste visible avec le motif).";
   });
 }
 export async function saveChecklistTemplateAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("haccp.manage");
   const id = str(f, "id") || null;
   const est = str(f, "establishmentId");
@@ -538,6 +558,7 @@ export async function saveChecklistTemplateAction(_p: FormState, f: FormData): P
   redirect(`/haccp/checklists?e=${est}`);
 }
 export async function archiveChecklistTemplateAction(f: FormData): Promise<void> {
+  f = asForm(f);
   return quietAction("archiveChecklistTemplateAction", async () => {
     const s = await requirePage("haccp.manage");
     await archiveChecklistTemplate(s.ctx, str(f, "id"), f.get("archived") === "1");
@@ -546,6 +567,7 @@ export async function archiveChecklistTemplateAction(f: FormData): Promise<void>
 }
 
 export async function recordOilAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   return run("haccp.record", async (ctx) => {
     const r = await recordOilCheck(ctx, {
       establishmentId: str(f, "establishmentId"),
@@ -561,6 +583,7 @@ export async function recordOilAction(_p: FormState, f: FormData): Promise<FormS
   });
 }
 export async function cancelOilAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   return run("haccp.manage", async (ctx) => {
     await cancelOilCheck(ctx, str(f, "id"), str(f, "reason"));
     return "Contrôle d'huile annulé (il reste visible avec le motif).";
@@ -570,6 +593,7 @@ export async function cancelOilAction(_p: FormState, f: FormData): Promise<FormS
 /* ── Traçabilité et températures produit ── */
 
 export async function recordTraceAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   return run("haccp.record", async (ctx) => {
     const photo = await photosOf(f);
     await recordTrace(
@@ -600,6 +624,7 @@ export async function recordTraceAction(_p: FormState, f: FormData): Promise<For
 export async function readTraceLabelAction(
   f: FormData,
 ): Promise<{ lot: string | null; dlc: string | null; dateKind: "dlc" | "ddm" | null }> {
+  f = asForm(f);
   const s = await requirePage("haccp.record");
   try {
     return await readTraceLabel(
@@ -615,6 +640,7 @@ export async function readTraceLabelAction(
 }
 /** H-16 : produit retrouvé par son code-barres (traçabilité). */
 export async function traceItemByBarcodeAction(code: string): Promise<{ name: string | null; message: string }> {
+  code = asText(code);
   const s = await requirePage("haccp.record");
   const r = await traceItemByBarcode(s.ctx, String(code ?? ""));
   if (r.error) return { name: null, message: r.error };
@@ -632,6 +658,7 @@ async function photosOf(f: FormData) {
 }
 /** Ajouter des photos à une étiquette déjà enregistrée (v0.249). */
 export async function addTracePhotosAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   return run("haccp.record", async (ctx) => {
     const rows = await addTracePhotos(ctx, str(f, "id"), await photosOf(f));
     revalidatePath("/haccp/tracabilite");
@@ -640,6 +667,7 @@ export async function addTracePhotosAction(_p: FormState, f: FormData): Promise<
 }
 /** Retirer une photo (masquée, gardée en base). */
 export async function removeTracePhotoAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   return run("haccp.record", async (ctx) => {
     await removeTracePhoto(ctx, str(f, "photoId"));
     revalidatePath("/haccp/tracabilite");
@@ -648,6 +676,7 @@ export async function removeTracePhotoAction(_p: FormState, f: FormData): Promis
 }
 /** Rafale (v0.159) : une photo d'étiquette enregistrée tout de suite, sans choisir le produit ; à compléter plus tard si besoin. */
 export async function recordTraceQuickAction(f: FormData): Promise<FormState> {
+  f = asForm(f);
   return run("haccp.record", async (ctx) => {
     const file = f.get("photo");
     if (!(file instanceof File) || !file.size) throw new HaccpError("Photo manquante.");
@@ -665,6 +694,7 @@ export async function recordTraceQuickAction(f: FormData): Promise<FormState> {
 }
 /** Compléter une étiquette prise en rafale : nouvel enregistrement détaillé avec la même photo, la rafale est annulée « Complétée ». */
 export async function completeTraceAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   return run("haccp.record", async (ctx) => {
     await completeTrace(ctx, str(f, "completeId"), {
       productLabel: str(f, "productLabel"),
@@ -682,12 +712,14 @@ export async function completeTraceAction(_p: FormState, f: FormData): Promise<F
   });
 }
 export async function cancelTraceAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   return run("haccp.manage", async (ctx) => {
     await cancelTrace(ctx, str(f, "id"), str(f, "reason"));
     return "Enregistrement annulé (il reste visible avec le motif).";
   });
 }
 export async function startProductTempAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   return run("haccp.record", async (ctx) => {
     const r = await startProductTemperature(ctx, {
       establishmentId: str(f, "establishmentId"),
@@ -703,6 +735,7 @@ export async function startProductTempAction(_p: FormState, f: FormData): Promis
   });
 }
 export async function finishProductTempAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const id = str(f, "id"),
     e = str(f, "e");
   const r = await run("haccp.record", async (ctx) => {
@@ -719,6 +752,7 @@ export async function finishProductTempAction(_p: FormState, f: FormData): Promi
   redirect(`/haccp/temperatures-produit?${new URLSearchParams({ ...(e ? { e } : {}), fin: id })}`);
 }
 export async function cancelProductTempAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   return run("haccp.manage", async (ctx) => {
     await cancelProductTemperature(ctx, str(f, "id"), str(f, "reason"));
     return "Contrôle annulé (il reste visible avec le motif).";
@@ -727,6 +761,7 @@ export async function cancelProductTempAction(_p: FormState, f: FormData): Promi
 
 /** Heures des tournées de relevés et rappel des tâches en retard (v0.383, « À faire maintenant »). */
 export async function saveHaccpDaySettingsAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   return run("haccp.manage", async (ctx) => {
     const alert = str(f, "alertAfterMinutes");
     await saveHaccpDaySettings(ctx, {
@@ -741,6 +776,7 @@ export async function saveHaccpDaySettingsAction(_p: FormState, f: FormData): Pr
 
 /** Plats témoins (H-17) : option cachée par défaut. */
 export async function saveWitnessSamplesAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   return run("haccp.manage", async (ctx) => {
     const on = f.get("witnessSamples") === "on";
     await saveWitnessSamples(ctx, str(f, "establishmentId"), on);
@@ -750,6 +786,7 @@ export async function saveWitnessSamplesAction(_p: FormState, f: FormData): Prom
 
 /** Jours de fermeture habituels (H-06) : « planning » rend la décision au planning. */
 export async function saveClosedWeekdaysAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   return run("haccp.manage", async (ctx) => {
     const planning = str(f, "mode") !== "fixe";
     await saveClosedWeekdays(ctx, str(f, "establishmentId"), planning ? null : f.getAll("closed").map(Number));
@@ -759,6 +796,7 @@ export async function saveClosedWeekdaysAction(_p: FormState, f: FormData): Prom
 
 /** Fermeture exceptionnelle (HACCP-01) : congés, travaux, jour férié. */
 export async function saveClosureAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   return run("haccp.manage", async (ctx) => {
     const from = str(f, "from");
     await saveClosure(ctx, str(f, "establishmentId"), { from, to: str(f, "to") || from, label: str(f, "label") });
@@ -767,6 +805,7 @@ export async function saveClosureAction(_p: FormState, f: FormData): Promise<For
 }
 
 export async function removeClosureAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   return run("haccp.manage", async (ctx) => {
     await removeClosure(ctx, str(f, "establishmentId"), str(f, "from"));
     return "Fermeture retirée.";
@@ -775,6 +814,7 @@ export async function removeClosureAction(_p: FormState, f: FormData): Promise<F
 
 /** « On est ouvert » (H-06) : la journée compte comme ouverte, les tâches du jour reviennent. */
 export async function markOpenTodayAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   return run("haccp.record", async (ctx) => {
     await markOpenToday(ctx, str(f, "establishmentId"));
     return "Journée ouverte.";
