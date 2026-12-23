@@ -88,16 +88,20 @@ export async function closeCreditRequestAction(_p: CreditState, f: FormData): Pr
 export async function addCreditPhotoAction(_p: CreditState, f: FormData): Promise<CreditState> {
   f = asForm(f);
   const s = await requirePage("purchases.manage");
-  const id = str(f, "id");
-  const file = f.get("photo");
-  if (!(file instanceof File) || file.size === 0) return { status: "error", message: "Choisissez une photo." };
-  try {
-    await addCreditPhoto(s.ctx, id, new Uint8Array(await file.arrayBuffer()));
-  } catch (e) {
-    return toError(e);
-  }
-  revalidatePath(`/achats/avoirs/${id}`);
-  return { status: "success", message: "Photo ajoutée à la demande." };
+  const r = await uneSeuleFois(f, s.ctx.userId, async (): Promise<CreditState> => {
+    const id = str(f, "id");
+    const file = f.get("photo");
+    if (!(file instanceof File) || file.size === 0) return { status: "error", message: "Choisissez une photo." };
+    try {
+      await addCreditPhoto(s.ctx, id, new Uint8Array(await file.arrayBuffer()));
+    } catch (e) {
+      return toError(e);
+    }
+    return { status: "success", message: "Photo ajoutée à la demande." };
+  });
+  // Aussi pour un renvoi déjà traité : après une coupure, la page n'a pas encore montré le résultat.
+  revalidatePath(`/achats/avoirs/${str(f, "id")}`);
+  return r;
 }
 
 export async function removeCreditPhotoAction(f: FormData): Promise<void> {

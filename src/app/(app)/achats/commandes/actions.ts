@@ -256,27 +256,31 @@ export async function reorderAction(_p: OrderState, f: FormData): Promise<OrderS
 export async function scanDeliveryNoteAction(_p: OrderState, f: FormData): Promise<OrderState> {
   f = asForm(f);
   const s = await requirePage("purchases.manage");
-  const id = str(f, "id");
-  const file = f.get("file");
-  if (!(file instanceof File) || !file.size)
-    return { status: "error", message: "Choisissez ou prenez une photo du bon de livraison." };
-  let r: Awaited<ReturnType<typeof scanDeliveryNote>>;
-  try {
-    r = await scanDeliveryNote(s.ctx, id, new Uint8Array(await file.arrayBuffer()));
-  } catch (e) {
-    return toError(e);
-  }
-  revalidatePath(`/achats/commandes/${id}`);
-  if (r.status !== "lu") return { status: "error", message: r.error ?? "Lecture impossible." };
-  const m = r.control?.match;
-  return {
-    status: "success",
-    message: !m
-      ? "Bon de livraison lu."
-      : m.status === "ok"
-        ? "Bon de livraison lu : conforme à la commande, au détail près."
-        : `Bon de livraison lu : ${m.gapCount} écart${m.gapCount > 1 ? "s" : ""} détecté${m.gapCount > 1 ? "s" : ""} (détail ci-dessous).`,
-  };
+  const etat = await uneSeuleFois(f, s.ctx.userId, async (): Promise<OrderState> => {
+    const id = str(f, "id");
+    const file = f.get("file");
+    if (!(file instanceof File) || !file.size)
+      return { status: "error", message: "Choisissez ou prenez une photo du bon de livraison." };
+    let r: Awaited<ReturnType<typeof scanDeliveryNote>>;
+    try {
+      r = await scanDeliveryNote(s.ctx, id, new Uint8Array(await file.arrayBuffer()));
+    } catch (e) {
+      return toError(e);
+    }
+    if (r.status !== "lu") return { status: "error", message: r.error ?? "Lecture impossible." };
+    const m = r.control?.match;
+    return {
+      status: "success",
+      message: !m
+        ? "Bon de livraison lu."
+        : m.status === "ok"
+          ? "Bon de livraison lu : conforme à la commande, au détail près."
+          : `Bon de livraison lu : ${m.gapCount} écart${m.gapCount > 1 ? "s" : ""} détecté${m.gapCount > 1 ? "s" : ""} (détail ci-dessous).`,
+    };
+  });
+  // Aussi pour un renvoi déjà traité : après une coupure, la page n'a pas encore montré le résultat.
+  revalidatePath(`/achats/commandes/${str(f, "id")}`);
+  return etat;
 }
 
 /** Retirer le bon de livraison lu (mauvaise photo, mauvais document). */

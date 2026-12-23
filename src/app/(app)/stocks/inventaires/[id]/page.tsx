@@ -165,7 +165,8 @@ export default async function InventoryPage({
               return (
                 <>
                   <div
-                    className="mb-5 grid grid-cols-[repeat(auto-fit,minmax(min(100%,8.5rem),1fr))] gap-3 lg:grid-cols-4"
+                    className="mb-5 grid gap-3"
+                    style={{ gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 9.5rem), 1fr))" }}
                     data-inventory-totals
                   >
                     <div className="rounded-2xl border border-accent/30 bg-accent-soft px-4 py-3" data-total="complet">

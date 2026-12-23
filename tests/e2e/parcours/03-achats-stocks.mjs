@@ -160,7 +160,7 @@ export default async function parcours({ step, shot, owner, state }) {
       await p.getByText("Réceptionner la livraison").waitFor();
       // Bon de livraison photographié : lu sans clé d'IA (OCR local, simulé en CI), comparé à la commande, réception préremplie.
       await p.locator("[data-supplier-control]").getByText("Aucun bon de livraison lu pour cette commande.").waitFor();
-      await p.setInputFiles('[aria-label="Photo ou PDF du bon de livraison"]', {
+      await p.setInputFiles("[data-delivery-note-form] [data-photo-choose] input", {
         name: "bl.png",
         mimeType: "image/png",
         buffer: Buffer.concat([
@@ -219,7 +219,11 @@ export default async function parcours({ step, shot, owner, state }) {
         "iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAIAAABLbSncAAAAEUlEQVR4nGM4EWCAFTEMLQkAMKhSAe3LdZMAAAAASUVORK5CYII=",
         "base64",
       );
-      await p.setInputFiles("#cr-photo", { name: "tomates.png", mimeType: "image/png", buffer: crPng });
+      await p.setInputFiles("[data-credit-photo-form] [data-photo-choose] input", {
+        name: "tomates.png",
+        mimeType: "image/png",
+        buffer: crPng,
+      });
       await p.getByRole("button", { name: "Joindre la photo" }).click();
       await p.getByText("Photo ajoutée à la demande.").waitFor();
       const crImg = p.locator("[data-credit-photos] img").first();

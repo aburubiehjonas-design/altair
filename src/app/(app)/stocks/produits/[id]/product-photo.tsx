@@ -2,9 +2,10 @@
 import { sansCoupure } from "@/lib/web/coupure-reseau";
 import { Img } from "@/components/ui/img";
 import { startTransition, useActionState, useState } from "react";
-import { ImagePlus, Trash2 } from "lucide-react";
+import { Trash2 } from "lucide-react";
 import { Alert } from "@/components/ui/primitives";
 import { IDLE } from "@/components/ui/action-form";
+import { PhotoButtons } from "@/components/purchasing/photo-buttons";
 import { shrinkPhoto } from "@/lib/web/shrink-photo";
 import { setItemPhotoAction } from "./photo-actions";
 
@@ -29,8 +30,7 @@ export function ProductPhoto({
   const [busy, setBusy] = useState(false);
   const photo =
     src.startsWith("/media/") || src.startsWith("/produits/photo/") || src.startsWith("/produits/phototheque/");
-  const send = async (file: File | undefined) => {
-    if (!file) return;
+  const send = async (file: File) => {
     setBusy(true);
     let blob: Blob = file;
     try {
@@ -61,35 +61,29 @@ export function ProductPhoto({
             : "Photo trouvée automatiquement d'après le nom."}
       </p>
       {canManage && (
-        <div className="mt-3 flex flex-wrap items-center gap-2">
-          <label className={small}>
-            <ImagePlus size={16} aria-hidden />{" "}
-            {busy ? "Réduction…" : pending ? "Envoi…" : own ? "Changer la photo" : "Mettre ma photo"}
-            <input
-              type="file"
-              accept="image/jpeg,image/png,image/webp"
-              capture="environment"
-              className="sr-only"
-              disabled={busy || pending}
-              onChange={(e) => void send(e.target.files?.[0])}
-              data-product-photo-input
-            />
-          </label>
-          {own && (
-            <button
-              type="button"
-              className={small}
-              disabled={pending}
-              onClick={() => {
-                const fd = new FormData();
-                fd.set("id", itemId);
-                fd.set("remove", "1");
-                startTransition(() => action(fd));
-              }}
-            >
-              <Trash2 size={16} aria-hidden /> Revenir à la photo automatique
-            </button>
-          )}
+        <div className="mt-3">
+          <PhotoButtons
+            onFile={(f) => void send(f)}
+            busy={busy ? "Réduction…" : pending ? "Envoi…" : null}
+            message={s.message}
+            choose={own ? "Changer la photo" : "Mettre ma photo"}
+          >
+            {own && (
+              <button
+                type="button"
+                className={small}
+                disabled={pending}
+                onClick={() => {
+                  const fd = new FormData();
+                  fd.set("id", itemId);
+                  fd.set("remove", "1");
+                  startTransition(() => action(fd));
+                }}
+              >
+                <Trash2 size={16} aria-hidden /> Revenir à la photo automatique
+              </button>
+            )}
+          </PhotoButtons>
         </div>
       )}
       <div aria-live="polite" className="mt-2 empty:hidden">
