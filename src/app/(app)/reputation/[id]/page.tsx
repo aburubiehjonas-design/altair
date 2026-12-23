@@ -1,3 +1,4 @@
+import { Img } from "@/components/ui/img";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { requirePage } from "@/lib/auth/session";
@@ -14,7 +15,7 @@ import {
 } from "@/lib/reputation/rules";
 import { reviewAssignees } from "@/lib/services/marketing/reputation-policy";
 import { ReviewError, getReview } from "@/lib/services/marketing/reputation";
-import { canPublishReply, publicationsFor } from "@/lib/services/marketing/review-autopublish";
+import { REPLY_CHANGED, canPublishReply, publicationsFor } from "@/lib/services/marketing/review-autopublish";
 import { cancelScheduledAction, editScheduledAction, publishNowAction, publishReplyAction } from "../google-actions";
 import { splitTranslation } from "@/lib/google/moderation";
 import { ActionForm } from "@/components/ui/action-form";
@@ -53,12 +54,14 @@ export default async function ReviewPage({ params }: { params: Promise<{ id: str
   const people = manage ? await reviewAssignees(s.ctx, r.establishmentId) : [];
   const pub = (await publicationsFor(s.ctx, [r.id])).get(r.id) ?? null;
   const { original, translation } = splitTranslation(r.text);
-  /** Avis lu sur une fiche reliée, encore sans réponse : la réponse relue part sur Google d'ici, sans copier-coller. */
-  const canPublish = manage && !r.replyText && (await canPublishReply(s.ctx, r));
+  /** Avis lu sur une fiche reliée : la réponse relue (ou modifiée) part sur Google d'ici, sans copier-coller. */
+  const canPublish = manage && (await canPublishReply(s.ctx, r));
+  /** Réponse gardée dans ALTAIR seulement (saisie à la main) : on propose de la publier, pas de « modifier » une réponse en ligne. */
+  const online = !!r.replyText && r.replyOrigin !== "manuel";
   /** Déjà en route : « Publier au prochain passage » n'apporterait rien. */
   const leaving = !!pub?.nextAttemptAt && pub.nextAttemptAt.getTime() <= new Date().getTime() + 120_000;
   const rejected = pub?.status === "blocked" && pub.googleReplyState === "REJECTED";
-  const editable = !!pub && ["scheduled", "blocked", "failed"].includes(pub.status) && !r.replyText;
+  const editable = !!pub && ["scheduled", "blocked", "failed"].includes(pub.status) && (!r.replyText || !!pub.replaces);
   /** Réponse déjà prête à publier : une seule carte pour la relire, pas un deuxième formulaire. */
   const ready = canPublish && editable;
   return (
@@ -99,6 +102,23 @@ export default async function ReviewPage({ params }: { params: Promise<{ id: str
               )}
             </div>
             <p className="whitespace-pre-line text-sm">{original ?? "Avis sans texte."}</p>
+            {!!r.photos?.length && (
+              <ul className="mt-3 flex flex-wrap gap-2" data-review-photos>
+                {r.photos.map((p, i) => (
+                  <li key={i}>
+                    <Img
+                      src={`/reputation/${r.id}/photo/${i}`}
+                      alt={p.label ?? `${p.video ? "Vidéo" : "Photo"} du client ${i + 1}`}
+                      width={128}
+                      height={128}
+                      loading="lazy"
+                      className="size-28 rounded-lg border border-border bg-surface-3 object-cover text-xs sm:size-32"
+                    />
+                    {p.video && <span className="block text-xs text-muted">Vidéo, à voir sur Google</span>}
+                  </li>
+                ))}
+              </ul>
+            )}
             {translation && (
               <p className="mt-3 whitespace-pre-line border-l-2 border-border pl-3 text-sm text-muted" data-translation>
                 <span className="block text-xs font-semibold">Traduit par Google</span>
@@ -139,6 +159,11 @@ export default async function ReviewPage({ params }: { params: Promise<{ id: str
                   Contrôle par Google en cours : elle peut mettre un moment à s&apos;afficher.
                 </p>
               )}
+              {pub?.status === "skipped" && pub.lastError === REPLY_CHANGED && (
+                <div className="mt-3">
+                  <Alert tone="warning" title={REPLY_CHANGED} />
+                </div>
+              )}
               {pub?.status === "published" && pub.lastError && (
                 <div className="mt-3">
                   <Alert tone="warning" title={pub.lastError} />
@@ -159,7 +184,11 @@ export default async function ReviewPage({ params }: { params: Promise<{ id: str
                         : `Publication prévue le ${stamp(pub.nextAttemptAt ?? pub.scheduledFor ?? new Date())} (entre 8 h et 22 h).`
                 }
               >
-                {rejected ? "Réponse refusée par Google" : "Réponse prévue sur Google"}
+                {rejected
+                  ? "Réponse refusée par Google"
+                  : pub.replaces
+                    ? "Modification prévue sur Google"
+                    : "Réponse prévue sur Google"}
               </CardTitle>
               {manage ? (
                 <div className="space-y-3">
@@ -217,27 +246,50 @@ export default async function ReviewPage({ params }: { params: Promise<{ id: str
                 <>
                   <ActionForm
                     action={publishReplyAction}
-                    hidden={{ id: r.id }}
-                    submit="Publier sur Google"
+                    hidden={{ id: r.id, replaces: r.replyText ?? "" }}
+                    submit={online ? "Remplacer sur Google" : "Publier sur Google"}
                     pending="Envoi…"
-                    confirm="Publier cette réponse sur Google ? Elle sera visible de tous."
+                    confirm={
+                      online
+                        ? "Remplacer votre réponse sur Google par ce texte ? Il sera visible de tous."
+                        : "Publier cette réponse sur Google ? Elle sera visible de tous."
+                    }
                     buttonClass={primary}
                   >
-                    <ReplyBox name="reply" initial={g.draft} forbiddenWords={g.forbiddenWords} />
-                    <p className="text-xs text-muted" data-draft-method={g.draftMethod}>
-                      Brouillon préparé selon vos{" "}
-                      <Link href="/reputation/reponses" className="text-accent underline">
-                        réponses aux avis
-                      </Link>{" "}
-                      ({r.rating} ★), sans IA. Relisez-le : il part dans la minute, entre 8 h et 22 h.
-                    </p>
+                    <ReplyBox name="reply" initial={r.replyText ?? g.draft} forbiddenWords={g.forbiddenWords} />
+                    {r.replyText ? (
+                      <p className="text-xs text-muted">
+                        {online
+                          ? "Votre texte remplace la réponse en ligne dans la minute, entre 8 h et 22 h."
+                          : "Réponse gardée dans ALTAIR seulement. Publiée, elle part dans la minute, entre 8 h et 22 h."}
+                      </p>
+                    ) : (
+                      <p className="text-xs text-muted" data-draft-method={g.draftMethod}>
+                        Brouillon préparé selon vos{" "}
+                        <Link href="/reputation/reponses" className="text-accent underline">
+                          réponses aux avis
+                        </Link>{" "}
+                        ({r.rating} ★), sans IA. Relisez-le : il part dans la minute, entre 8 h et 22 h.
+                      </p>
+                    )}
                   </ActionForm>
-                  <div className="mt-4 border-t border-border pt-4">
-                    <p className="mb-2 text-xs text-muted">
+                  {r.replyText && !online && (
+                    <div className="mt-4 border-t border-border pt-4">
+                      <ActionForm
+                        action={replyAction}
+                        hidden={{ id: r.id, reply: "" }}
+                        submit="Effacer cette réponse d'ALTAIR"
+                        buttonClass={btn}
+                        confirm="Effacer cette réponse d'ALTAIR ? L'avis redevient « à répondre ». Rien ne change sur Google."
+                      />
+                    </div>
+                  )}
+                  {!r.replyText && (
+                    <p className="mt-4 border-t border-border pt-4 text-xs text-muted">
                       Déjà répondu directement sur Google ? ALTAIR reprend votre réponse tout seul à la prochaine
                       lecture.
                     </p>
-                  </div>
+                  )}
                 </>
               ) : (
                 <ActionForm

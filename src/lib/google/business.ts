@@ -15,6 +15,11 @@
  *   LocalPost : languageCode, summary ≤ 1 500 caractères, topicType STANDARD | EVENT | OFFER, callToAction {actionType, url},
  *   event {title, schedule}, offer {couponCode, redeemOnlineUrl, termsConditions}, media [{mediaFormat, sourceUrl}]) → name, state,
  *   searchUrl ; liste GET …/localPosts (pageSize ≤ 100) ; lecture GET {name} ; suppression DELETE {name}.
+ * - Photos de la fiche (v0.916, référence v4 accounts.locations.media et guide « Upload media », lus le 23/12/2026) :
+ *   POST {accounts/*\/locations/*}/media:startUpload → {resourceName} ; octets par POST /upload/v1/media/{resourceName}?upload_type=media ;
+ *   création POST …/media {mediaFormat, locationAssociation {category}, dataRef {resourceName}} → name ; retrait DELETE {name}.
+ *   Image d'au moins 250 pixels de côté et 10 240 octets.
+ * - Photos des avis : reviewMediaItems [{thumbnailUrl, thumbnailLabel, videoUrl}] (lecture seule).
  * Accès aux API accordé par Google le 10/12/2026 (300 requêtes par minute) ; avis, réponses, Réserver et actualités appelés en
  * vrai (K-221 à K-223, K-230). Documentation v4 relue le 23/12/2026. Les tests n'appellent jamais Google.
  */
@@ -27,7 +32,7 @@ export const REPLY_MAX_BYTES = 4096;
 export type GoogleMethod = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
 export type GoogleFetcher = (
   url: string,
-  init: { method: GoogleMethod; headers: Record<string, string>; body?: string },
+  init: { method: GoogleMethod; headers: Record<string, string>; body?: string; bytes?: Uint8Array },
 ) => Promise<{ status: number; headers: { get(n: string): string | null }; text(): Promise<string> }>;
 
 /** Erreur à montrer telle quelle (français, jamais de jeton). `retryable` : un nouvel essai plus tard a un sens. */
@@ -51,7 +56,7 @@ export function defaultFetcher(): GoogleFetcher {
     const r = await fetch(url, {
       method: init.method,
       headers: init.headers,
-      body: init.body,
+      body: init.bytes ? new Uint8Array(init.bytes) : init.body,
       signal: AbortSignal.timeout(20_000),
       cache: "no-store",
     });
@@ -108,6 +113,7 @@ export async function call(
   url: string,
   f: GoogleFetcher,
   body?: unknown,
+  file?: { bytes: Uint8Array; mime: string },
 ): Promise<Record<string, unknown>> {
   let res, text;
   try {
@@ -116,9 +122,10 @@ export async function call(
       headers: {
         Authorization: `Bearer ${token}`,
         Accept: "application/json",
-        ...(body ? { "Content-Type": "application/json" } : {}),
+        ...(file ? { "Content-Type": file.mime } : body ? { "Content-Type": "application/json" } : {}),
       },
       body: body ? JSON.stringify(body) : undefined,
+      ...(file ? { bytes: file.bytes } : {}),
     });
     text = await res.text();
   } catch {
@@ -289,6 +296,25 @@ export interface MappedReview {
   createdAt: Date;
   externalUpdatedAt: Date;
   reply: { text: string; at: Date } | null;
+  photos: ReviewPhoto[];
+}
+export interface ReviewPhoto {
+  url: string;
+  label: string | null;
+  video: boolean;
+}
+/** Miniatures servies par Google seulement : ALTAIR ne va jamais chercher une image à une autre adresse. */
+export const isGooglePhotoUrl = (u: string) => /^https:\/\/[a-z0-9-]+\.googleusercontent\.com\/[^\s]{1,2000}$/i.test(u);
+export const REVIEW_PHOTOS_MAX = 10;
+function reviewPhotos(v: unknown): ReviewPhoto[] {
+  return arr(v)
+    .flatMap((m) => {
+      const url = str(m.thumbnailUrl);
+      return url && isGooglePhotoUrl(url)
+        ? [{ url, label: str(m.thumbnailLabel)?.slice(0, 200) ?? null, video: !!str(m.videoUrl) }]
+        : [];
+    })
+    .slice(0, REVIEW_PHOTOS_MAX);
 }
 
 /** Avis Google → avis ALTAIR (lecture tolérante) ; null si la note n'est pas précisée ou l'identifiant absent. */
@@ -325,6 +351,7 @@ export function mapReview(o: Record<string, unknown>): MappedReview | null {
     reply: replyText
       ? { text: replyText.slice(0, 5000), at: replyAt && !Number.isNaN(replyAt.getTime()) ? replyAt : updated }
       : null,
+    photos: reviewPhotos(o.reviewMediaItems),
   };
 }
 
@@ -465,4 +492,52 @@ export async function deleteLocalPost(
 ): Promise<void> {
   if (!POST_RE.test(postName)) throw new GoogleError("Actualité Google invalide.");
   await call(token, "DELETE", `${GBP_V4}/${postName}`, f);
+}
+
+/* ───────── Photos de la fiche (media, v0.916) ───────── */
+
+const MEDIA_RE = /^accounts\/[\w-]+\/locations\/[\w-]+\/media\/[\w-]+$/;
+/** Taille minimale d'une photo de fiche acceptée par Google (octets). */
+export const LISTING_PHOTO_MIN_BYTES = 10_240;
+
+/**
+ * Ajoute une photo à la fiche : réservation, envoi des octets, puis création. Seule la dernière étape la rend publique :
+ * une coupure avant n'a rien publié ; `onCreate` est appelé juste avant elle.
+ */
+export async function createListingPhoto(
+  token: string,
+  locationName: string,
+  photo: { bytes: Uint8Array; mime: string; category: string },
+  f: GoogleFetcher = defaultFetcher(),
+  onCreate: () => void = () => {},
+): Promise<string | null> {
+  if (!LOCATION_RE.test(locationName)) throw new GoogleError("Établissement Google invalide.");
+  if (photo.bytes.length < LISTING_PHOTO_MIN_BYTES)
+    throw new GoogleError("Photo trop légère pour Google (10 Ko au moins).");
+  const start = await call(token, "POST", `${GBP_V4}/${locationName}/media:startUpload`, f);
+  const resourceName = str(start.resourceName);
+  if (!resourceName || !/^[\w\-./:=~%+]{1,1000}$/.test(resourceName) || resourceName.includes(".."))
+    throw new GoogleError("Réponse illisible de Google.");
+  await call(
+    token,
+    "POST",
+    `https://mybusiness.googleapis.com/upload/v1/media/${resourceName}?upload_type=media`,
+    f,
+    undefined,
+    photo,
+  );
+  onCreate();
+  const o = await call(token, "POST", `${GBP_V4}/${locationName}/media`, f, {
+    mediaFormat: "PHOTO",
+    locationAssociation: { category: photo.category },
+    dataRef: { resourceName },
+  });
+  const name = str(o.name);
+  return name && MEDIA_RE.test(name) ? name : null;
+}
+
+/** Retire une photo de la fiche (DELETE {name}). */
+export async function deleteListingPhoto(token: string, mediaName: string, f: GoogleFetcher = defaultFetcher()) {
+  if (!MEDIA_RE.test(mediaName)) throw new GoogleError("Photo Google invalide.");
+  await call(token, "DELETE", `${GBP_V4}/${mediaName}`, f);
 }

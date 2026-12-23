@@ -1,5 +1,5 @@
 {
-  "id": "e0833594-3401-4f6c-b2cc-2d682f6a4d8e",
+  "id": "e3227d5d-29c3-4f00-af72-d98ebc2c45d1",
   "prevId": "000b2343-1709-4d3c-860e-00ebc968a447",
   "version": "7",
   "dialect": "postgresql",
@@ -4288,221 +4288,6 @@
         "organizations_demo_or_test_ck": {
           "name": "organizations_demo_or_test_ck",
           "value": "NOT (\"organizations\".\"is_demo\" AND \"organizations\".\"is_test\")"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.platform_costs": {
-      "name": "platform_costs",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "label": {
-          "name": "label",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "category": {
-          "name": "category",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "amount": {
-          "name": "amount",
-          "type": "numeric(19, 4)",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "period": {
-          "name": "period",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "started_on": {
-          "name": "started_on",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "ended_on": {
-          "name": "ended_on",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "created_by": {
-          "name": "created_by",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "platform_costs_created_by_fkx": {
-          "name": "platform_costs_created_by_fkx",
-          "columns": [
-            {
-              "expression": "created_by",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "platform_costs_created_by_users_id_fk": {
-          "name": "platform_costs_created_by_users_id_fk",
-          "tableFrom": "platform_costs",
-          "tableTo": "users",
-          "columnsFrom": [
-            "created_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "platform_costs_amount_ck": {
-          "name": "platform_costs_amount_ck",
-          "value": "\"platform_costs\".\"amount\" >= 0"
-        },
-        "platform_costs_category_ck": {
-          "name": "platform_costs_category_ck",
-          "value": "\"platform_costs\".\"category\" IN ('serveur', 'domaine', 'emails', 'applications', 'ia', 'autre')"
-        },
-        "platform_costs_period_ck": {
-          "name": "platform_costs_period_ck",
-          "value": "\"platform_costs\".\"period\" IN ('mois', 'an')"
-        },
-        "platform_costs_dates_ck": {
-          "name": "platform_costs_dates_ck",
-          "value": "\"platform_costs\".\"ended_on\" IS NULL OR \"platform_costs\".\"ended_on\" >= \"platform_costs\".\"started_on\""
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.platform_incidents": {
-      "name": "platform_incidents",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "code": {
-          "name": "code",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "label": {
-          "name": "label",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "status": {
-          "name": "status",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "detail": {
-          "name": "detail",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "started_at": {
-          "name": "started_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "ended_at": {
-          "name": "ended_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "notified_at": {
-          "name": "notified_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        }
-      },
-      "indexes": {
-        "platform_incidents_open_uq": {
-          "name": "platform_incidents_open_uq",
-          "columns": [
-            {
-              "expression": "code",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "where": "\"platform_incidents\".\"ended_at\" IS NULL",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "platform_incidents_started_idx": {
-          "name": "platform_incidents_started_idx",
-          "columns": [
-            {
-              "expression": "started_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {},
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "platform_incidents_status_ck": {
-          "name": "platform_incidents_status_ck",
-          "value": "\"platform_incidents\".\"status\" IN ('attention', 'panne')"
         }
       },
       "isRLSEnabled": false
@@ -44835,6 +44620,229 @@
       },
       "isRLSEnabled": false
     },
+    "public.google_listing_photos": {
+      "name": "google_listing_photos",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "organization_id": {
+          "name": "organization_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "establishment_id": {
+          "name": "establishment_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "media_id": {
+          "name": "media_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "location_name": {
+          "name": "location_name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "category": {
+          "name": "category",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "google_name": {
+          "name": "google_name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "last_error": {
+          "name": "last_error",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "sent_by": {
+          "name": "sent_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "google_listing_photos_uq": {
+          "name": "google_listing_photos_uq",
+          "columns": [
+            {
+              "expression": "establishment_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "location_name",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "media_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "google_listing_photos_org_idx": {
+          "name": "google_listing_photos_org_idx",
+          "columns": [
+            {
+              "expression": "organization_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "google_listing_photos_media_idx": {
+          "name": "google_listing_photos_media_idx",
+          "columns": [
+            {
+              "expression": "media_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "google_listing_photos_sent_by_idx": {
+          "name": "google_listing_photos_sent_by_idx",
+          "columns": [
+            {
+              "expression": "sent_by",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "google_listing_photos_organization_id_organizations_id_fk": {
+          "name": "google_listing_photos_organization_id_organizations_id_fk",
+          "tableFrom": "google_listing_photos",
+          "tableTo": "organizations",
+          "columnsFrom": [
+            "organization_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "google_listing_photos_establishment_id_establishments_id_fk": {
+          "name": "google_listing_photos_establishment_id_establishments_id_fk",
+          "tableFrom": "google_listing_photos",
+          "tableTo": "establishments",
+          "columnsFrom": [
+            "establishment_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "google_listing_photos_media_id_media_assets_id_fk": {
+          "name": "google_listing_photos_media_id_media_assets_id_fk",
+          "tableFrom": "google_listing_photos",
+          "tableTo": "media_assets",
+          "columnsFrom": [
+            "media_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "google_listing_photos_sent_by_users_id_fk": {
+          "name": "google_listing_photos_sent_by_users_id_fk",
+          "tableFrom": "google_listing_photos",
+          "tableTo": "users",
+          "columnsFrom": [
+            "sent_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "google_listing_photos_status_ck": {
+          "name": "google_listing_photos_status_ck",
+          "value": "\"google_listing_photos\".\"status\" IN ('envoi', 'envoyee', 'echec')"
+        },
+        "google_listing_photos_category_ck": {
+          "name": "google_listing_photos_category_ck",
+          "value": "\"google_listing_photos\".\"category\" IN ('FOOD_AND_DRINK', 'MENU', 'INTERIOR', 'EXTERIOR', 'AT_WORK', 'TEAMS', 'ADDITIONAL')"
+        }
+      },
+      "isRLSEnabled": false
+    },
     "public.google_post_settings": {
       "name": "google_post_settings",
       "schema": "",
@@ -51382,6 +51390,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "replaces": {
+          "name": "replaces",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -51742,6 +51756,12 @@
         "reply_origin": {
           "name": "reply_origin",
           "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "photos": {
+          "name": "photos",
+          "type": "jsonb",
           "primaryKey": false,
           "notNull": false
         },
