@@ -6,6 +6,7 @@
  * Rien n'est créé sans la validation d'une personne habilitée : ALTAIR propose, la direction coche et valide.
  * Les fiches créées n'ont pas d'ingrédients : leur coût matière reste « Donnée manquante » jusqu'à ce qu'on les complète.
  */
+import { heuresSaisies } from "@/lib/format/heures-saisies";
 import { and, desc, eq, isNotNull, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
@@ -395,7 +396,7 @@ function importedContract(v: Record<string, string>) {
   if (!startDate) return `Date d'entrée illisible : « ${v.startDate} » (JJ/MM/AAAA).`;
   const endDate = parseFrDate(v.endDate ?? "");
   if (endDate === undefined) return `Date de fin illisible : « ${v.endDate} » (JJ/MM/AAAA).`;
-  const weeklyHours = parseFrDecimal(v.weeklyHours ?? "");
+  const weeklyHours = parseFrDecimal(heuresSaisies(v.weeklyHours ?? ""));
   if (weeklyHours === undefined) return `Heures par semaine illisibles : « ${v.weeklyHours} ».`;
   const hourlyRateGross = parseFrDecimal(v.hourlyRateGross ?? "");
   if (hourlyRateGross === undefined) return `Taux horaire illisible : « ${v.hourlyRateGross} ».`;

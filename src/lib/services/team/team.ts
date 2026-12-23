@@ -319,7 +319,7 @@ export const contractSchema = z
       ctx.addIssue({
         code: "custom",
         path: ["hourlyRateGross"],
-        message: `Taux horaire brut : ${MAX_HOURLY_GROSS} € au plus. Vérifiez la virgule, ou saisissez le salaire du mois dans « Salaire mensuel brut »`,
+        message: `Taux horaire brut : ${MAX_HOURLY_GROSS} € au plus. Vérifiez la virgule (12,50) : c'est le salaire d'une heure, pas du mois`,
       });
     if (c.monthlyGross && Number(c.monthlyGross) > MAX_MONTHLY_GROSS)
       ctx.addIssue({
