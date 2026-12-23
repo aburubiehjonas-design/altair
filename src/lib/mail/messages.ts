@@ -132,7 +132,10 @@ export function planningMail(o: {
   link: string;
   sender: string;
   changedDays?: string[];
+  /** Restaurant d'accueil d'un salarié en prêt. */
+  place?: string | null;
 }) {
+  const at = o.place ? ` à ${o.place}` : "";
   // v0.395 : les jours changés sont marqués « (modifié) » pour que le salarié les repère d'un coup d'œil.
   const mark = new Set(o.changedDays ?? []);
   const off = [...mark]
@@ -144,16 +147,23 @@ export function planningMail(o: {
     : "- Aucun shift cette semaine.";
   return {
     subject: o.changed
-      ? `Planning modifié : semaine du ${frDate(o.monday)}`
-      : `Votre planning de la semaine du ${frDate(o.monday)}`,
-    text: `Bonjour ${o.firstName},\n\n${o.changed ? "Le planning de la semaine a été modifié. Voici vos horaires à jour" : "Le planning de la semaine est publié. Voici vos horaires"} (du ${frDate(o.monday)} au ${frDate(o.sunday)}) :\n\n${days}\n\nTotal : ${o.total}\n\nLe planning complet est dans votre espace : ${o.link}${sign(o.sender)}`,
+      ? `Planning modifié${at} : semaine du ${frDate(o.monday)}`
+      : `Votre planning${at} de la semaine du ${frDate(o.monday)}`,
+    text: `Bonjour ${o.firstName},\n\n${o.changed ? "Le planning de la semaine a été modifié. Voici vos horaires à jour" : "Le planning de la semaine est publié. Voici vos horaires"}${at} (du ${frDate(o.monday)} au ${frDate(o.sunday)}) :\n\n${days}\n\nTotal : ${o.total}\n\nLe planning complet est dans votre espace : ${o.link}${sign(o.sender)}`,
   };
 }
 
-export function planningWithdrawnMail(o: { firstName: string; monday: string; sunday: string; sender: string }) {
+export function planningWithdrawnMail(o: {
+  firstName: string;
+  monday: string;
+  sunday: string;
+  sender: string;
+  place?: string | null;
+}) {
+  const at = o.place ? ` à ${o.place}` : "";
   return {
-    subject: `Planning retiré : semaine du ${frDate(o.monday)}`,
-    text: `Bonjour ${o.firstName},\n\nLe planning de la semaine du ${frDate(o.monday)} au ${frDate(o.sunday)} a été retiré pour être corrigé. Les horaires reçus précédemment ne sont plus valables : vous recevrez la nouvelle version dès sa publication.${sign(o.sender)}`,
+    subject: `Planning retiré${at} : semaine du ${frDate(o.monday)}`,
+    text: `Bonjour ${o.firstName},\n\nLe planning${at} de la semaine du ${frDate(o.monday)} au ${frDate(o.sunday)} a été retiré pour être corrigé. Les horaires reçus précédemment ne sont plus valables : vous recevrez la nouvelle version dès sa publication.${sign(o.sender)}`,
   };
 }
 

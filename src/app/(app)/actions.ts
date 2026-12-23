@@ -1,6 +1,8 @@
 "use server";
+import { COOKIE_ANNONCE_ERREURS, SUIVI_ERREURS_DEBUT } from "@/lib/site/legal";
 import { quietAction } from "@/lib/actions/quiet";
 import { switchBack } from "@/lib/web/switch-back";
+import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import {
@@ -123,4 +125,19 @@ export async function saveModulePacksAction(_p: FormState, form: FormData): Prom
     if (e instanceof ModulePacksError) return { status: "error", message: e.message };
     throw e;
   }
+}
+
+/** Annonce du suivi des erreurs lue : le bandeau ne revient plus sur cet appareil. */
+export async function annonceErreursLueAction() {
+  return quietAction("annonceErreursLueAction", async () => {
+    if (!(await currentSession())) redirect("/login");
+    (await cookies()).set(COOKIE_ANNONCE_ERREURS, "1", {
+      httpOnly: true,
+      sameSite: "lax",
+      secure: process.env.NODE_ENV === "production",
+      path: "/",
+      expires: SUIVI_ERREURS_DEBUT,
+    });
+    revalidatePath("/", "layout");
+  });
 }

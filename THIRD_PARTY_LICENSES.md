@@ -8,7 +8,7 @@ Le code d'ALTAIR lui-même est sous licence propriétaire : voir [LICENSE](LICEN
 
 | Licence | Paquets |
 |---|---|
-| MIT | 168 |
+| MIT | 170 |
 | ISC | 19 |
 | Apache-2.0 | 9 |
 | BSD-3-Clause | 6 |
@@ -61,6 +61,8 @@ Le code d'ALTAIR lui-même est sous licence propriétaire : voir [LICENSE](LICEN
 | @pdf-lib/upng | 1.0.1 | MIT | photopea |
 | @pinojs/redact | 0.4.0 | MIT | Matteo Collina |
 | @selderee/plugin-htmlparser2 | 0.12.0 | MIT | KillyMXI |
+| @sentry/conventions | 0.38.0 | MIT |  |
+| @sentry/core | 11.29.0 | MIT | Sentry |
 | @stablelib/base64 | 1.0.1 | MIT | Dmitry Chestnykh |
 | @swc/helpers | 0.5.24 | Apache-2.0 | 강동윤 |
 | @types/emscripten | 1.41.6 | MIT |  |

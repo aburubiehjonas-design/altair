@@ -620,4 +620,8 @@ main:has([data-subnav-here]) [data-breadcrumbs] { display: none; }
   [data-phone-more="closed"][data-step="10"] tbody > tr:nth-child(n + 11) {
     display: none;
   }
+  [data-phone-more="closed"][data-step="5"] ul > li:nth-child(n + 6),
+  [data-phone-more="closed"][data-step="5"] tbody > tr:nth-child(n + 6) {
+    display: none;
+  }
 }
