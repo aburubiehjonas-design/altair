@@ -1,5 +1,6 @@
 # Feuille de route
 
+**23/12/2026 (v0.881)** : Achats et Finance, tour 17 : demandes d'avoir, compte de résultat et paramètres de masse salariale en cartes au téléphone (plus de colonne hors de l'écran).
 **23/12/2026 (v0.871)** : HACCP, cases de l'arbre de décision du plan sanitaire assez grandes au doigt ; import de l'historique et accès contrôleur revérifiés.
 **23/12/2026 (v0.869)** : RH et Planning : plus de doublon après un double appui ou une coupure ; noms très longs lisibles partout.
 
