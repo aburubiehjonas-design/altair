@@ -83,7 +83,8 @@ export default async function CampaignPage({ params }: { params: Promise<{ id: s
                   <span className="num font-semibold" data-sms-audience>
                     {c.smsAudienceCount}
                   </span>{" "}
-                  client(s) d&apos;accord SMS avec un numéro dans ce segment.{" "}
+                  {(c.smsAudienceCount ?? 0) >= 2 ? "clients" : "client"} d&apos;accord SMS avec un numéro dans ce
+                  segment.{" "}
                   {c.smsAudienceCount ? (
                     <a href={`/marketing/${c.id}/sms`} className="text-accent hover:underline">
                       Exporter les numéros et messages (CSV)
@@ -184,7 +185,7 @@ export default async function CampaignPage({ params }: { params: Promise<{ id: s
                 <span className="num font-semibold" data-audience>
                   {c.audienceCount}
                 </span>{" "}
-                client(s) d&apos;accord dans ce segment aujourd&apos;hui.
+                {(c.audienceCount ?? 0) >= 2 ? "clients" : "client"} d&apos;accord dans ce segment aujourd&apos;hui.
               </p>
               {!mail && (
                 <Alert tone="warning" title="Boîte d'envoi non configurée">

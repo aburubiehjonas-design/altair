@@ -265,7 +265,8 @@ export function statFigures(
       }
     }
     const warnings: string[] = [];
-    if (seen && seen < expected) warnings.push(`Lu pour ${seen} publication(s) sur ${expected} : total partiel.`);
+    if (seen && seen < expected)
+      warnings.push(`Lu pour ${seen} publication${seen >= 2 ? "s" : ""} sur ${expected} : total partiel.`);
     if (!expected) warnings.push("Aucune publication publiée sur la période.");
     return {
       key: `social.${m.code}`,

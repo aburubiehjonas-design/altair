@@ -157,7 +157,9 @@ export default async function LoyaltyPage({
                         <span className="block text-xs text-muted">
                           {pluriel(m.visits, "visite")}
                           {m.adjustments ? ` · ajustement ${m.adjustments > 0 ? "+" : ""}${m.adjustments}` : ""}
-                          {m.rewards ? ` · ${pluriel(m.rewards, "récompense")} déjà remise(s)` : ""}
+                          {m.rewards
+                            ? ` · ${pluriel(m.rewards, "récompense déjà remise", "récompenses déjà remises")}`
+                            : ""}
                         </span>
                       </Link>
                       <span className="w-28" aria-label={`${m.state.progress} visites sur ${p.visitsPerReward}`}>

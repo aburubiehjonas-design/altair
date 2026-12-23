@@ -81,7 +81,9 @@ export async function saveGooglePostSettingsAction(_p: FormState, f: FormData): 
     return fail(e);
   }
   const extra = [
-    r.cancelled ? `${pluriel(r.cancelled, "actualité")} hors du nouveau rythme annulée(s)` : "",
+    r.cancelled
+      ? `${pluriel(r.cancelled, "actualité hors du nouveau rythme annulée", "actualités hors du nouveau rythme annulées")}`
+      : "",
     r.backToDraft ? `${pluriel(r.backToDraft, "actualité automatique remise")} à valider` : "",
   ]
     .filter(Boolean)
