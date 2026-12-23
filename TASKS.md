@@ -54,6 +54,8 @@
 - [x] Audits jamais faits, tour 32 (v0.888) : valeurs copiées-collées ; caractères invisibles retirés, « +33 (0)6 » et IBAN recopiés d'un relevé reconnus.
 - [x] Audits jamais faits, tour 33 (v0.888) : clavier du téléphone et remplissage automatique ; coordonnées d'un tiers jamais remplies avec celles de l'utilisateur.
 - [x] Audits jamais faits, tour 34 (v0.888) : bouton « retour » sur 272 pages ; la recherche dans la page est gardée comme la position.
+- [x] Audits jamais faits, tour 35 (v0.888) : 3 924 adresses abîmées ; journal, son export, Instagram et Facebook ne tombent plus en erreur.
+- [x] Audits jamais faits, tour 36 (v0.888) : année de date mal tapée (« 0026 ») arrêtée avant l'envoi dans tous les formulaires.
 - [ ] Audits jamais faits, suite : HACCP hors réseau sur une vraie tablette (matériel).
 - [x] Audit Marketing du 23/12 (v0.818) : 84 pages × 4 rôles et tailles propres ; pluriels, carte de fidélité par lien, droit du rapport mensuel. Reste : essais réels (K-776, App Review Meta).
 - [x] Chantier 5 du 23/12 (v0.813) : Administratif, pages communes, Admin ALTAIR, site ; 7 défauts corrigés (compteur « À faire », titre sans copie, liens refusés aide/profil, 117 liens morts des Nouveautés, tableau du site au clavier).
