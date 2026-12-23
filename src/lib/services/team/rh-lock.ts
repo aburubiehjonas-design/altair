@@ -19,7 +19,7 @@ import { monthBounds, monthLabel } from "@/lib/services/finance/period-guard";
 
 export class RhLockError extends DomainError {}
 
-const MONTH = /^\d{4}-(0[1-9]|1[0-2])$/;
+const MONTH = /^(19|20|21)\d{2}-(0[1-9]|1[0-2])$/;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 /** Marque d'une clôture posée depuis RH (dans l'instantané, qui reste au format Finance). */
 export const RH_LOCK_SOURCE = "rh";

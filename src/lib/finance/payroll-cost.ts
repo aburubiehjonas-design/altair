@@ -6,6 +6,7 @@
  * Ce n'est ni une paie ni une écriture comptable : les bulletins restent établis par le cabinet de paie ou
  * l'expert-comptable, la comptabilité dans Pennylane.
  */
+import { pluriel } from "@/lib/format/pluriel";
 import { D, toDecimal } from "./decimal";
 import { Money } from "./money";
 import type { Figure, Period, Reliability } from "./data-status";
@@ -442,10 +443,12 @@ export function computePayrollEstimate(input: PayrollEstimateInput): PayrollEsti
         `${fmtPayrollHours(superseded)} planifiées non comptées : le salarié a des heures validées ou pointées dans un autre établissement le même jour.`,
       );
     if (pendingClock > 0)
-      warnings.push(`${pendingClock} pointage(s) à valider ignoré(s) : à valider dans la pointeuse.`);
+      warnings.push(
+        `${pluriel(pendingClock, "pointage à valider ignoré", "pointages à valider ignorés")} : à valider dans la pointeuse.`,
+      );
     if (missingRate.length)
       warnings.push(
-        `${fmtPayrollHours(missingRate.reduce((t, m) => t + m.minutes, 0))} sans taux horaire (${missingRate.length} salarié(s) : contrat sans taux ni salaire mensuel, dirigeant, stagiaire ou aucun contrat ce jour-là) : Donnée manquante pour ces heures, masse salariale sous-estimée.`,
+        `${fmtPayrollHours(missingRate.reduce((t, m) => t + m.minutes, 0))} sans taux horaire (${pluriel(missingRate.length, "salarié")} : contrat sans taux ni salaire mensuel, dirigeant, stagiaire ou aucun contrat ce jour-là) : Donnée manquante pour ces heures, masse salariale sous-estimée.`,
       );
     if (hours.planning > 0)
       warnings.push(`${fmtPayrollHours(hours.planning)} reprises du planning publié (ni validées, ni pointées).`);
@@ -465,7 +468,7 @@ export function computePayrollEstimate(input: PayrollEstimateInput): PayrollEsti
       );
     }
     if (replaced.size)
-      warnings.push(`${replaced.size} jour(s) remplacé(s) par une charge « salaires et cotisations » saisie.`);
+      warnings.push(`${pluriel(replaced.size, "jour remplacé")} par une charge « salaires et cotisations » saisie.`);
     if (bonusTotal.gt(0))
       warnings.push(`Primes saisies comprises : ${Money.of(bonusTotal).round().toFixed().replace(".", ",")} € brut.`);
     if (mealTotal.gt(0))
@@ -474,7 +477,7 @@ export function computePayrollEstimate(input: PayrollEstimateInput): PayrollEsti
       );
     if (note?.unvaluedMeals)
       warnings.push(
-        `${note.unvaluedMeals} repas validé(s) non valorisé(s) : renseignez la valeur du repas dans les paramètres de masse salariale.`,
+        `${pluriel(note.unvaluedMeals, "repas validé non valorisé", "repas validés non valorisés")} : renseignez la valeur du repas dans les paramètres de masse salariale.`,
       );
     if (hasGross && leave.gt(0))
       warnings.push(
@@ -633,7 +636,7 @@ export function computePayrollEstimate(input: PayrollEstimateInput): PayrollEsti
   const totalWarnings = [
     ...(lacking
       ? [
-          `${lacking} établissement(s) sans coefficient de charges patronales : leur masse salariale chargée est « Donnée manquante » et n'est pas injectée.`,
+          `${pluriel(lacking, "établissement")} sans coefficient de charges patronales : leur masse salariale chargée est « Donnée manquante » et n'est pas injectée.`,
         ]
       : []),
     ...[...new Set(byEstablishment.flatMap((e) => e.warnings))],

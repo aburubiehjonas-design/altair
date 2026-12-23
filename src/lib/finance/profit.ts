@@ -13,6 +13,7 @@
  *   sur les heures ouvertes (présence ou ventes). Répartition au centime par la méthode du plus fort reste.
  * - FIN-PROFIT-004 : comparaison au choix : même jour de semaine un an avant (J − 364), même date un an avant, période précédente.
  */
+import { pluriel } from "@/lib/format/pluriel";
 import { D, toDecimal } from "./decimal";
 import { Money } from "./money";
 import { allocate } from "./allocation";
@@ -311,7 +312,7 @@ export function profitLineFromResult(r: OperatingResult, tax: EffectiveTaxRate):
           : []),
         ...(tax.partial && tax.covered
           ? [
-              `Exercice partiel : ALTAIR n'a des ventes que depuis le ${frDate(tax.covered.from)}. Le bénéfice de ces ${daysInPeriod(tax.covered)} jour(s) est ramené à une année : taux fragile, à confirmer par l'expert-comptable.`,
+              `Exercice partiel : ALTAIR n'a des ventes que depuis le ${frDate(tax.covered.from)}. Le bénéfice de ces ${pluriel(daysInPeriod(tax.covered), "jour")} est ramené à une année : taux fragile, à confirmer par l'expert-comptable.`,
             ]
           : []),
       ];
@@ -443,7 +444,7 @@ export function sumProfitLines(lines: readonly ProfitLine[]): ProfitLine {
         ...new Set([
           ...figs.flatMap((f) => f.warnings),
           ...(known.length && known.length < figs.length
-            ? [`${figs.length - known.length} société(s) sans donnée pour ce montant.`]
+            ? [`${pluriel(figs.length - known.length, "société")} sans donnée pour ce montant.`]
             : []),
         ]),
       ],
@@ -674,7 +675,7 @@ export function computeHourlyProfit(input: HourlyInput): HourlyProfit {
         o,
         what === "sans heure"
           ? "Autres charges du jour × part du CA sans heure"
-          : `Autres charges du jour × part du CA horodaté ÷ ${open.length} heure(s) ouverte(s)`,
+          : `Autres charges du jour × part du CA horodaté ÷ ${pluriel(open.length, "heure ouverte")}`,
         day.otherCharges,
       ),
       profitBeforeTax: f(

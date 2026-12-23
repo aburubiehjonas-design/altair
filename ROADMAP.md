@@ -1,5 +1,10 @@
 # Feuille de route
 
+**23/12/2026 (v0.869)** : RH et Planning : plus de doublon après un double appui ou une coupure ; noms très longs lisibles partout.
+
+**23/12/2026 (v0.868)** : Marketing, tour 7 : page Avis trois fois plus rapide avec beaucoup d'avis (0,8 s → 0,27 s), mêmes chiffres ; tour 8 : adresses modifiées à la main sans erreur 500.
+**23/12/2026 (v0.867)** : Achats et Finance, tour 14 : un bouton vide d'un geste les produits sans prix pour valider un inventaire.
+**23/12/2026 (v0.865)** : Achats et Finance, tour 13 : noms très longs de restaurant, fournisseur et produit sur 2 ou 3 lignes au téléphone (établissements, avoirs, comparatif, mercuriale).
 **23/12/2026 (v0.863)** : HACCP, sécurité de chaque fonction vérifiée ; aide « Qui êtes-vous ? » sur la tablette ; dossier PDF refusé affiché sur sa page ; températures des alertes écrites à la française.
 **23/12/2026 (v0.861)** : RH : Fin de mois plus rapide ; heures exactes d'un salarié qui travaille dans deux restaurants le même jour ; bande d'heures prête pour le passage à 2027.
 

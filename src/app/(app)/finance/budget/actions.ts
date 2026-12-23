@@ -86,7 +86,7 @@ export async function applyHistoryAction(_p: FormState, f: FormData): Promise<Fo
       return { status: "error", message: "Aucune donnée sur la période de base : rien n'a été enregistré." };
     return {
       status: "success",
-      message: `Objectifs calculés enregistrés pour ${r.written} mois${r.skipped ? ` (${r.skipped} mois sans historique laissé(s) tel(s) quel(s))` : ""}.`,
+      message: `Objectifs calculés enregistrés pour ${r.written} mois${r.skipped ? ` (${r.skipped} mois sans historique, sans changement)` : ""}.`,
     };
   } catch (e) {
     if (e instanceof BudgetError || e instanceof PermissionDeniedError || e instanceof FinancialInputError)

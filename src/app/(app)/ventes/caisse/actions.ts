@@ -1,4 +1,5 @@
 "use server";
+import { pluriel } from "@/lib/format/pluriel";
 import { revalidatePath } from "next/cache";
 import { requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
@@ -29,7 +30,7 @@ const tested = (r: { ok: boolean; error: string | null; closures: number; sample
     ? { status: "error", message: `Accès enregistré, mais Cashpad ne répond pas : ${r.error}` }
     : {
         status: "success",
-        message: `Cashpad répond (${r.closures} clôture(s) trouvée(s)).${
+        message: `Cashpad répond (${pluriel(r.closures, "clôture trouvée")}).${
           r.sample ? ` ${r.sample} : vérifiez que ce chiffre est le même dans votre Cashpad.` : ""
         }`,
       };

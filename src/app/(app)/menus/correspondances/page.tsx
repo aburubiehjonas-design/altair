@@ -439,7 +439,7 @@ export default async function MappingsPage({
         {sold.rows.length > 0 && (
           <p className="mt-3 text-xs text-muted">
             Période du {day(period.from)} au {day(period.to)} · {pluriel(sold.rows.length, "produit vendu")} dont{" "}
-            {sold.rows.filter((r) => r.state === "mapped").length} associé(s),{" "}
+            {pluriel(sold.rows.filter((r) => r.state === "mapped").length, "associé")},{" "}
             {sold.rows.filter((r) => r.state === "ignored").length} hors stock · {STATE_LABEL.failed.toLowerCase()} :{" "}
             {failed.length}.
           </p>

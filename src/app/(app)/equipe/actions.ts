@@ -18,6 +18,7 @@ import {
   setEmployeePlanningHidden,
   updateEmployee,
 } from "@/lib/services/team/team";
+import { pluriel } from "@/lib/format/pluriel";
 import type { FormState } from "@/components/ui/action-form";
 import type { ExitOutcome } from "@/lib/services/team/employee-exit";
 import { parseWorkPermitsField } from "@/lib/team/work-permits";
@@ -301,7 +302,15 @@ export async function endContractAction(_p: ActionState, f: FormData): Promise<A
     return {
       ...idle,
       status: "success",
-      message: r.exited ? `Fin de contrat enregistrée. ${exitMessage(r.exited)}` : "Fin de contrat enregistrée.",
+      message: [
+        "Fin de contrat enregistrée.",
+        r.exited ? exitMessage(r.exited) : "",
+        r.shiftsLeft
+          ? `Encore ${pluriel(r.shiftsLeft.count, "shift prévu", "shifts prévus")} après cette date, à partir du ${r.shiftsLeft.first.split("-").reverse().join("/")} : à supprimer ou à confier à quelqu'un d'autre au planning.`
+          : "",
+      ]
+        .filter(Boolean)
+        .join(" "),
     };
   } catch (e) {
     return toError(e);

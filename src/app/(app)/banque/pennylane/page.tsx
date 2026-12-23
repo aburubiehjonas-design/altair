@@ -283,7 +283,10 @@ export default async function PennylanePage({
               <ul className="space-y-1 text-sm">
                 <li>{pluriel(o.gaps.paid, "facture payée")} dans Pennylane mais à payer dans ALTAIR</li>
                 <li>{pluriel(o.gaps.amount, "facture")} au montant différent</li>
-                <li>{pluriel(o.notInPennylane.length, "facture")} d&apos;ALTAIR introuvable(s) dans Pennylane</li>
+                <li>
+                  {pluriel(o.notInPennylane.length, "facture")} d&apos;ALTAIR introuvable
+                  {o.notInPennylane.length > 1 ? "s" : ""} dans Pennylane
+                </li>
               </ul>
             </Card>
           )}

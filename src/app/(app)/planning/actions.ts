@@ -137,7 +137,7 @@ export async function duplicateWeekAction(_p: ActionState, f: FormData): Promise
     revalidatePath("/planning");
     return {
       status: "success",
-      message: `${pluriel(r.copied, "shift copié")} depuis la semaine précédente${r.skipped ? `, ${pluriel(r.skipped, "ignoré")} (absence, conflit, salarié prêté ou sans contrat)` : ""}.`,
+      message: `${pluriel(r.copied, "shift copié")} depuis la semaine précédente${r.skipped ? `, ${pluriel(r.skipped, "ignoré")} (déjà là, absence, conflit, salarié prêté ou sans contrat)` : ""}.`,
       fieldErrors: {},
     };
   } catch (e) {

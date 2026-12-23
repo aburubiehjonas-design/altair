@@ -10,6 +10,7 @@ import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { assertPeriod, type Period } from "@/lib/finance";
 import { writeAudit } from "@/lib/services/core/audit";
+import { dejaSaisi } from "@/lib/services/core/double-geste";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { DomainError } from "@/lib/errors";
 import { isCalendarDay } from "@/lib/format/date-heure";
@@ -86,10 +87,10 @@ export async function createPayrollBonus(
     .where(and(eq(schema.employees.id, data.employeeId), eq(schema.employees.organizationId, ctx.organizationId)));
   if (!emp) throw new PayrollBonusError("Salarié introuvable.", { code: "introuvable" });
   return dbx.transaction(async (tx) => {
-    const [row] = await tx
-      .insert(schema.payrollBonuses)
-      .values({ ...data, organizationId: ctx.organizationId, createdBy: ctx.userId })
-      .returning();
+    const saisie = { ...data, organizationId: ctx.organizationId, createdBy: ctx.userId };
+    const deja = await dejaSaisi(tx, schema.payrollBonuses, `prime:${data.employeeId}`, saisie);
+    if (deja) return deja;
+    const [row] = await tx.insert(schema.payrollBonuses).values(saisie).returning();
     await writeAudit(tx, {
       organizationId: ctx.organizationId,
       userId: ctx.userId,

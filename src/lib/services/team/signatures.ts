@@ -23,6 +23,7 @@ import {
   signatureRequestMail,
 } from "@/lib/mail/messages";
 import { writeAudit } from "@/lib/services/core/audit";
+import { unSeulGeste } from "@/lib/services/core/double-geste";
 import { dispatchNotification } from "@/lib/services/core/notification-center";
 import { hashToken } from "@/lib/services/core/auth";
 import { requireEstablishment } from "@/lib/services/core/scope";
@@ -151,6 +152,8 @@ export async function sendForSignature(
     .from(schema.organizations)
     .where(eq(schema.organizations.id, ctx.organizationId));
   const id = await dbx.transaction(async (tx) => {
+    // Double appui : le second envoi voit la première demande et l'annule, au lieu de laisser deux liens valables.
+    await unSeulGeste(tx, `signature:${employeeId}:${kind}`);
     const prior = await tx
       .select({
         id: schema.signatureRequests.id,

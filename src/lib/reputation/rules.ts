@@ -612,13 +612,14 @@ export function replyDraft(
 
 /* ───────── Analyse : courbe mensuelle, délais de réponse, comparatif ───────── */
 
-const parisDay = (d: Date) =>
-  new Intl.DateTimeFormat("en-CA", {
-    timeZone: "Europe/Paris",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  }).format(d);
+// Un seul formateur (tour 7 Marketing) : en créer un par avis coûtait ~0,4 s au comparatif sur 13 000 avis.
+const PARIS_DAY = new Intl.DateTimeFormat("en-CA", {
+  timeZone: "Europe/Paris",
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+});
+const parisDay = (d: Date) => PARIS_DAY.format(d);
 const dayNum = (iso: string) => Date.parse(`${iso}T00:00:00Z`) / 86_400_000;
 
 /** Jours entiers (≥ 0) entre la date de l'avis et la date (heure de Paris) d'enregistrement de la réponse. */
@@ -938,9 +939,10 @@ export function themesOf(text: string | null): ReviewTheme[] {
 
 /** Par thème : nombre d'avis, dont négatifs (1-2 ★) et positifs (4-5 ★), sur les avis qui ont un texte. Thèmes jamais cités exclus ; les plus critiqués d'abord. */
 export function themeStats(reviews: { rating: number; text: string | null }[]) {
-  const withText = reviews.filter((r) => r.text?.trim());
+  // Thèmes cherchés une seule fois par avis (tour 7 Marketing : 8 fois moins de travail, page Avis plus rapide).
+  const withText = reviews.filter((r) => r.text?.trim()).map((r) => ({ rating: r.rating, t: themesOf(r.text) }));
   const rows = REVIEW_THEMES.map((t) => {
-    const hits = withText.filter((r) => themesOf(r.text).includes(t.code));
+    const hits = withText.filter((r) => r.t.includes(t.code));
     const negative = hits.filter((r) => r.rating <= 2).length,
       positive = hits.filter((r) => r.rating >= 4).length;
     return { code: t.code as ReviewTheme, label: t.label, count: hits.length, negative, positive };

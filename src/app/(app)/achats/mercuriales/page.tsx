@@ -390,13 +390,15 @@ export default async function MercurialesPage({
                             <span className="min-w-0">
                               <Link
                                 href={`/stocks/produits/${r.offer.itemId}`}
-                                className="font-semibold hover:text-accent"
+                                className="line-clamp-3 font-semibold break-words hover:text-accent"
+                                title={r.itemName}
                                 data-product-link
                               >
                                 {r.itemName}
                               </Link>
                               {r.family && <p className="text-xs text-muted">{r.family}</p>}
-                              <p className="text-xs text-muted md:hidden" data-mercuriale-phone-supplier>
+                              {/* Tour 13 (v0.865) : nom de produit sur 3 lignes au plus, fournisseur sur 2 (noms de 80 caractères). */}
+                              <p className="line-clamp-2 text-xs text-muted md:hidden" data-mercuriale-phone-supplier>
                                 {r.supplierName}
                                 {count > 1 && (
                                   <>
@@ -467,7 +469,8 @@ export default async function MercurialesPage({
                             <span className="min-w-0">
                               <Link
                                 href={`/stocks/produits/${r.offer.itemId}?offre=${r.offer.id}#offre-${r.offer.id}`}
-                                className="font-medium hover:text-accent"
+                                className="line-clamp-3 font-medium break-words hover:text-accent"
+                                title={r.offer.label ?? r.itemName}
                                 data-offer-link
                               >
                                 {r.offer.label ?? r.itemName}

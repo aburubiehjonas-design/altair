@@ -31,7 +31,8 @@ export default async function MonthlyReportPage({
   if (!est) return <EmptyState title="Aucun établissement accessible" />;
   const current = todayParis().slice(0, 7);
   const asked = one(sp.mois);
-  const month = MONTH_RE.test(asked) && asked <= current ? asked : previousMonth(current);
+  // Mois réaliste seulement (« ?mois=0001-01 » donnait une erreur 500, tour 8 Marketing).
+  const month = MONTH_RE.test(asked) && asked >= "2000-01" && asked <= current ? asked : previousMonth(current);
   const [r, setting] = await Promise.all([
     marketingMonthlyReport(s.ctx, est.id, month),
     monthlyReportSetting(s.ctx, est.id),

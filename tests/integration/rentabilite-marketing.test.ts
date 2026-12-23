@@ -322,7 +322,7 @@ describe("Commissions des plateformes et redevances dans les charges", () => {
     });
     const r = await getOperatingResult(A.ctx, [est], nov);
     expect(r.chargesByCategory.find((x) => x.category === "platform_commissions")?.amountHt).toBe("45.00");
-    expect(r.operatingResult.warnings.join(" ")).toMatch(/remplacée\(s\) par les charges réelles/);
+    expect(r.operatingResult.warnings.join(" ")).toMatch(/remplacées? par les charges réelles/);
     await expect(
       saveFeeRule(A.ctx, null, {
         establishmentId: est,

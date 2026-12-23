@@ -152,11 +152,11 @@ export default async function HourBankPage({
                         <Link
                           href={`/planning/bande-heures?e=${est.id}&salarie=${e.id}${past ? `&annee=${year}` : ""}`}
                           scroll={false}
-                          className="font-medium hover:underline"
+                          className="font-medium [overflow-wrap:anywhere] hover:underline"
                         >
                           {e.name}
                         </Link>
-                        <span className="block text-xs text-muted">{e.team}</span>
+                        <span className="block text-xs text-muted [overflow-wrap:anywhere]">{e.team}</span>
                       </td>
                       <td className="num text-right">{e.contractMinutes ? fmtHours(e.contractMinutes) : "—"}</td>
                       <td className="text-right">
@@ -195,7 +195,7 @@ export default async function HourBankPage({
             <p className="text-sm text-muted">Aucune semaine planifiée cette année.</p>
           ) : (
             <div data-hour-bank-detail>
-              <h2 className="text-lead font-semibold">
+              <h2 className="text-lead font-semibold [overflow-wrap:anywhere]">
                 {sel.name}
                 {sel.contractMinutes ? ` · contrat ${fmtHours(sel.contractMinutes)}` : ""}
               </h2>
@@ -237,7 +237,7 @@ export default async function HourBankPage({
                                 key={d.date}
                                 title={`${d.date.slice(8)}/${d.date.slice(5, 7)}`}
                                 className={cn(
-                                  "w-11 rounded-md border border-border px-1 py-0.5 text-center text-xs leading-tight",
+                                  "w-11 whitespace-nowrap rounded-md border border-border py-0.5 text-center text-xs leading-tight",
                                   d.absence && "bg-surface-2",
                                 )}
                               >

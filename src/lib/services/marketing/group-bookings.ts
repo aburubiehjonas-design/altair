@@ -377,8 +377,11 @@ export async function listGroupBookings(
 }
 
 /** Fiche d'un groupe et son historique ; l'ouvrir efface la pastille « nouveau / modifié ». */
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export async function getGroupBooking(ctx: AccessContext, id: string, dbx: DB = defaultDb) {
   assertPermission(ctx, "reservations.view");
+  // Adresse tapée à la main (« /groupes/abc ») : « introuvable », jamais une erreur 500 (tour 8 Marketing).
+  if (!UUID_RE.test(id)) throw new GroupBookingError("Groupe introuvable.", { code: "introuvable" });
   const [r] = await dbx
     .select()
     .from(G)
@@ -449,6 +452,7 @@ export async function getGroupBooking(ctx: AccessContext, id: string, dbx: DB = 
 /** Fiche PDF d'origine (tarifs confidentiels : reservations.manage). */
 export async function groupBookingPdf(ctx: AccessContext, id: string, dbx: DB = defaultDb) {
   assertPermission(ctx, "reservations.manage");
+  if (!UUID_RE.test(id)) throw new GroupBookingError("Fiche PDF absente.");
   const [r] = await dbx
     .select({ pdf: G.pdf, name: G.pdfName, est: G.establishmentId })
     .from(G)

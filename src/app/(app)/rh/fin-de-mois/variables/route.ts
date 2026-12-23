@@ -22,7 +22,7 @@ export async function GET(req: Request) {
     version = q.get("version");
   if (
     !/^[0-9a-f-]{36}$/i.test(est) ||
-    !/^\d{4}-(0[1-9]|1[0-2])$/.test(month) ||
+    !/^(19|20|21)\d{2}-(0[1-9]|1[0-2])$/.test(month) ||
     (version !== null && !/^\d{1,4}$/.test(version))
   )
     return new Response("Paramètres invalides", { status: 400 });

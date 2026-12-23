@@ -191,7 +191,7 @@ export async function validateMatchingAction(_p: FormState, f: FormData): Promis
     async (ctx) => {
       const r = await validateMatching(ctx, str(f, "establishmentId"), str(f, "from"), str(f, "to"));
       if (!r.validated && !r.errors.length) return "Aucune journée à valider : tout est déjà fait.";
-      return `${pluriel(r.validated, "journée validée")} avec les heures pointées.${r.errors.length ? ` ${r.errors.length} non validée(s) : ${r.errors[0]}` : ""}`;
+      return `${pluriel(r.validated, "journée validée")} avec les heures pointées.${r.errors.length ? ` ${pluriel(r.errors.length, "non validée", "non validées")} : ${r.errors[0]}` : ""}`;
     },
     ["/rh/fin-de-mois", "/pointeuse/emargement", "/rh"],
   );

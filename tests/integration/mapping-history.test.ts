@@ -95,7 +95,7 @@ describe("Correspondances Ventes ↔ fiches datées", () => {
     expect(mappingAt("c", h, "2026-11-20", (x) => x.v)).toBe("b");
     expect(mappingAt("c", h, "2026-11-25", (x) => x.v)).toBe("c");
     expect(parseMappingScope("")).toBe("toujours");
-    expect(() => parseMappingScope("2999-01-01")).toThrow(SalesRecipeError);
+    expect(() => parseMappingScope("2199-01-01")).toThrow(SalesRecipeError);
   });
 
   it("une association créée vaut pour toutes les ventes ; un changement daté garde l'ancienne pour les ventes d'avant", async () => {

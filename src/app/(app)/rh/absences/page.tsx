@@ -27,7 +27,8 @@ export default async function RhAbsencesPage({
   const est = pickEstablishment(scope.establishments, scope.selection);
   if (!est) return <EmptyState title="Aucun établissement" />;
   const today = todayParis();
-  const month = typeof sp.mois === "string" && /^\d{4}-(0[1-9]|1[0-2])$/.test(sp.mois) ? sp.mois : today.slice(0, 7);
+  const month =
+    typeof sp.mois === "string" && /^(19|20|21)\d{2}-(0[1-9]|1[0-2])$/.test(sp.mois) ? sp.mois : today.slice(0, 7);
   const { lines, kinds, pending } = await absencesOfMonth(s.ctx, est.id, month);
   const nav = (m: string, label: string) => (
     <Link

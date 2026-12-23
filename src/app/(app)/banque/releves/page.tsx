@@ -192,8 +192,8 @@ export default async function StatementsPage({
           </h2>
           {overdue.length > 0 && (
             <p className="mb-2 text-xs text-warning">
-              {pluriel(overdue.length, "facture")} dont l&apos;échéance est passée : payée(s) par chèque ou espèces ?
-              Marquez-la(les) payée(s), elle(s) sortira(ont) de la prévision.
+              {pluriel(overdue.length, "facture")} dont l&apos;échéance est passée. Si le paiement a été fait par chèque
+              ou en espèces, marquez la facture payée : elle sort alors de la prévision.
             </p>
           )}
           {t.invoices.length ? (
