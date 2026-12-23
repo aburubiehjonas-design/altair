@@ -25,12 +25,13 @@ import { hasPermission } from "@/lib/auth/permissions";
 import { listDevices } from "@/lib/services/account/connected-devices";
 import { listEstablishments } from "@/lib/services/account/structure";
 import { PACKS, pathHidden, viewOf } from "@/lib/modules/packs";
+import { Avatar, photoUrl } from "@/components/shell/avatar";
 import { InstallCard } from "@/components/shell/install-hint";
 import { AccountSubNav } from "@/components/shell/account-sub-nav";
 import { DisableMfa, EnrollMfa, LoginForm, PasswordForm, RegenerateCodes } from "./forms";
 import { mfaAvailableFor } from "@/lib/auth/permissions";
 import { accountOverview } from "@/lib/services/account/my-account";
-import { LogoutButton, MyDataGroup, NameRow, DevicesRow } from "./compte-lignes";
+import { LogoutButton, MyDataGroup, NameRow, PhotoRow, DevicesRow } from "./compte-lignes";
 import { pluriel } from "@/lib/format/pluriel";
 
 export const metadata: Metadata = { title: "Mon compte" };
@@ -118,12 +119,7 @@ export default async function ProfilePage({
           className="flex items-start gap-4 rounded-[var(--radius-card)] border border-border bg-surface p-4 sm:items-center sm:p-5 shadow-xs"
           data-identity
         >
-          <span
-            aria-hidden
-            className="grid h-14 w-14 shrink-0 place-items-center rounded-full bg-accent text-lg font-semibold text-white"
-          >
-            {initials}
-          </span>
+          <Avatar initials={initials} photo={photoUrl(s.user.id, s.user.photoAt)} className="h-14 w-14 text-lg" />
           <div className="min-w-0 flex-1">
             <p className="text-lg font-semibold leading-tight text-fg [overflow-wrap:anywhere]">{st.displayName}</p>
             <p className="text-sm text-muted [overflow-wrap:anywhere]">{st.email}</p>
@@ -172,6 +168,7 @@ export default async function ProfilePage({
           >
             <LoginForm email={st.email} username={st.username} />
           </SettingsDisclosure>
+          <PhotoRow photo={photoUrl(s.user.id, s.user.photoAt)} />
           <NameRow name={st.displayName} employee={account.employee} />
           <SettingsDisclosure
             icon={KeyRound}

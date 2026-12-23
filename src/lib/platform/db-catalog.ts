@@ -13,7 +13,7 @@ export const DB_DOMAINS: { key: DomainKey; label: string; hint: string; match: R
     label: "Comptes et sécurité",
     hint: "Connexions, appareils, journal « qui a fait quoi », conservation",
     match: [
-      /^(users|sessions|known_devices|auth_throttle|mfa_challenges|recovery_codes|account_invites|push_subscriptions|tablet_devices|clock_pins)$/,
+      /^(users|user_photos|sessions|known_devices|auth_throttle|mfa_challenges|recovery_codes|account_invites|push_subscriptions|tablet_devices|clock_pins)$/,
       /^audit_/,
       /^db_/,
       /^(sensitive_views|file_downloads|retention_|privacy_requests|envois_uniques)/,

@@ -17,7 +17,8 @@ import {
 } from "@/lib/pdf-engine/jobs";
 import { wordRetention } from "@/lib/pdf-engine/parse";
 import { pageRuns } from "@/lib/pdf-engine/qc";
-import { leftoverTerms, redactionHits, scrubStrings, unturn } from "@/lib/pdf-engine/redact";
+import { drawings, dropHiddenAppearances, layersOff } from "@/lib/pdf-engine/hidden";
+import { distinct, leftoverTerms, pageList, redactionHits, scrubStrings, unturn } from "@/lib/pdf-engine/redact";
 
 const words = (s: string) => s.split(" ").map((text) => ({ text }));
 
@@ -254,5 +255,47 @@ describe("AltairPDF, traitements longs", () => {
     await Promise.all([long, second]);
     expect(order).toEqual(["court", "long", "second"]);
     expect(steps).toEqual(["En attente d'un autre traitement"]);
+  });
+});
+
+describe("caviarder : ce qui échappe à la lecture du texte (contre-audit)", () => {
+  it("les confusions de lecture OCR ne font pas échapper un mot, sans toucher au texte exact", () => {
+    const words = ["C0rnelia", "DUP0NTEI", "beurre"].map((text) => ({ text }));
+    expect(redactionHits(words, ["Dupontel"], true)).toEqual([1]);
+    expect(redactionHits(words, ["Comelia"], true)).toEqual([0]);
+    expect(redactionHits(words, ["Dupontel"])).toEqual([]);
+  });
+  it("image incorporée et tracés repérés dans un contenu", () => {
+    expect(drawings("q BI /W 10 /H 10 ID xx EI Q").inlineImage).toBe(true);
+    expect(drawings("0 0 m 1 1 2 2 3 3 c 4 4 5 5 v S").curves).toBe(2);
+    expect(drawings("BT (BI et ID) Tj ET")).toEqual({ inlineImage: false, curves: 0 });
+  });
+  it("calques éteints : liste, état de base et réglage d'affichage", async () => {
+    const d = await PDFDocument.create();
+    const layer = (extra = {}) => d.context.register(d.context.obj({ Type: "OCG", Name: PDFString.of("L"), ...extra }));
+    const [a, b, c] = [layer(), layer(), layer({ Usage: { View: { ViewState: "OFF" } } })];
+    const set = (D: object) =>
+      d.catalog.set(PDFName.of("OCProperties"), d.context.obj({ OCGs: [a, b, c], D } as never));
+    expect(layersOff(d).size).toBe(0);
+    set({ OFF: [a] });
+    expect([...layersOff(d)].sort()).toEqual([a, c].map(String).sort());
+    set({ BaseState: "OFF", ON: [a] });
+    expect([...layersOff(d)].sort()).toEqual([b, c].map(String).sort());
+  });
+  it("aspect retiré des seules annotations cachées", async () => {
+    const d = await PDFDocument.create();
+    const note = (F: number) => d.context.obj({ Type: "Annot", Rect: [0, 0, 1, 1], F, AP: {} });
+    const [hidden, shown] = [note(2), note(4)];
+    d.addPage().node.set(PDFName.of("Annots"), d.context.obj([hidden, shown]));
+    dropHiddenAppearances(d);
+    expect(hidden.has(PDFName.of("AP"))).toBe(false);
+    expect(shown.has(PDFName.of("AP"))).toBe(true);
+  });
+  it("liste de pages et mots comptés une seule fois", () => {
+    expect(pageList([3])).toBe("page 3");
+    expect(pageList([3, 5, 9])).toBe("pages 3, 5 et 9");
+    expect(pageList(Array.from({ length: 20 }, (_, i) => i + 1))).toMatch(/12…$/);
+    const box = { x0: 0.1, y0: 0.1, x1: 0.3, y1: 0.2 };
+    expect(distinct([box, { ...box, x0: 0.11 }, { ...box, y0: 0.5, y1: 0.6 }])).toBe(2);
   });
 });

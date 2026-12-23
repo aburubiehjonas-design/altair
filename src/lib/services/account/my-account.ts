@@ -159,6 +159,7 @@ export async function exportMyAccount(
       ["Compte", "E-mail", u.email, null],
       ["Compte", "Nom d'utilisateur", u.username ?? "Aucun", null],
       ["Compte", "Téléphone des notifications", u.notificationPhone ?? "Aucun", null],
+      ["Compte", "Photo de profil", u.photoAt ? null : "Aucune", d(u.photoAt)],
       ["Compte", "Créé", null, d(u.createdAt)],
       ["Compte", "Mot de passe changé", u.passwordChangedAt ? null : "Jamais", d(u.passwordChangedAt)],
       ["Compte", "Dernière connexion", null, d(u.lastLoginAt)],
