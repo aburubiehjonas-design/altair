@@ -179,7 +179,9 @@ export function shiftMeals(shifts: { meals: number; noShow?: boolean | null }[])
   return shifts.reduce((n, s) => n + (s.noShow ? 0 : s.meals), 0);
 }
 export const absenceLabel = (k: string) => ABSENCE_KINDS.find((a) => a.code === k)?.label ?? k;
-export const absenceShort = (k: string) => ABSENCE_KINDS.find((a) => a.code === k)?.short ?? k;
+/** « absent » : absence d'un collègue vue par un salarié, sans le motif. */
+export const absenceShort = (k: string) =>
+  k === "absent" ? "Absent" : (ABSENCE_KINDS.find((a) => a.code === k)?.short ?? k);
 export const ABSENCE_PARTS = [
   { code: "journee", label: "Toute la journée" },
   { code: "matin", label: "Matin" },

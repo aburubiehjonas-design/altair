@@ -326,7 +326,8 @@ export async function resendSignature(ctx: AccessContext, id: string, dbx: DB = 
   const token = randomBytes(32).toString("base64url");
   const expiresAt = new Date(Date.now() + LINK_DAYS * 86_400_000);
   await dbx.transaction(async (tx) => {
-    await tx
+    // Garde sur le statut : une signature validée entre-temps garde son journal de preuve intact.
+    const [open] = await tx
       .update(schema.signatureRequests)
       .set({
         tokenHash: hashToken(token),
@@ -334,9 +335,11 @@ export async function resendSignature(ctx: AccessContext, id: string, dbx: DB = 
         codeHash: null,
         codesSent: 0,
         codeAttempts: 0,
-        events: [...r.events, event("renvoi")],
+        events: appendEvent(event("renvoi")),
       })
-      .where(eq(schema.signatureRequests.id, r.id));
+      .where(and(eq(schema.signatureRequests.id, r.id), eq(schema.signatureRequests.status, "en_attente")))
+      .returning({ id: schema.signatureRequests.id });
+    if (!open) throw new SignatureError("Cette demande n'est plus en attente.");
     const m = signatureRequestMail({
       firstName: e.firstName,
       title: HR_DOC_LABELS[r.kind as HrDocKind] ?? r.title,
@@ -566,7 +569,7 @@ async function addEvent(r: Row, name: string, meta: Meta, dbx: DB, once = false)
   if (once && r.events.some((e) => e.event === name)) return;
   await dbx
     .update(schema.signatureRequests)
-    .set({ events: [...r.events, event(name, meta)] })
+    .set({ events: appendEvent(event(name, meta)) })
     .where(eq(schema.signatureRequests.id, r.id));
 }
 
@@ -615,7 +618,8 @@ export async function sendSignatureCode(loc: Locator, meta: Meta, dbx: DB = defa
   if (!cfg) throw new SignatureError("L'envoi d'e-mails est momentanément indisponible. Réessayez plus tard.");
   const code = String(randomInt(0, 1_000_000)).padStart(6, "0");
   await dbx.transaction(async (tx) => {
-    await tx
+    // Garde sur le statut et le compteur : deux appuis simultanés n'envoient qu'un seul code.
+    const [slot] = await tx
       .update(schema.signatureRequests)
       .set({
         codeHash: hashToken(`${r.id}:${code}`),
@@ -623,9 +627,17 @@ export async function sendSignatureCode(loc: Locator, meta: Meta, dbx: DB = defa
         codeSentAt: new Date(),
         codesSent: r.codesSent + 1,
         codeAttempts: 0,
-        events: [...r.events, event("code_envoye", meta)],
+        events: appendEvent(event("code_envoye", meta)),
       })
-      .where(eq(schema.signatureRequests.id, r.id));
+      .where(
+        and(
+          eq(schema.signatureRequests.id, r.id),
+          eq(schema.signatureRequests.status, "en_attente"),
+          eq(schema.signatureRequests.codesSent, r.codesSent),
+        ),
+      )
+      .returning({ id: schema.signatureRequests.id });
+    if (!slot) throw new SignatureError("Un code vient d'être envoyé : utilisez-le pour signer.");
     await enqueueMail(
       tx,
       r.organizationId,

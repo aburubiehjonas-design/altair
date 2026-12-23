@@ -2,7 +2,7 @@
  * Documents RH générés (lot 4, étape 4) : contrat, avenant, attestation employeur, certificat de travail.
  * Générés à la demande depuis la fiche salarié, sans saisie supplémentaire ; génération tracée dans l'audit.
  */
-import { and, desc, eq, gte, lte, ne } from "drizzle-orm";
+import { and, desc, eq, gte, lte, ne, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
@@ -660,7 +660,7 @@ export async function generateOwnDocument(
     .select({ id: schema.employees.id })
     .from(schema.employees)
     .where(and(eq(schema.employees.organizationId, ctx.organizationId), eq(schema.employees.userId, ctx.userId)))
-    .orderBy(desc(schema.employees.createdAt))
+    .orderBy(sql`${schema.employees.archivedAt} IS NULL DESC`, desc(schema.employees.createdAt))
     .limit(1);
   if (!me) throw new HrDocumentError("Votre compte n'est relié à aucune fiche salarié.");
   let contractId: string | null = null;
@@ -682,7 +682,7 @@ export async function ownAttestationBlocker(ctx: AccessContext, dbx: DB = defaul
     .select({ id: schema.employees.id })
     .from(schema.employees)
     .where(and(eq(schema.employees.organizationId, ctx.organizationId), eq(schema.employees.userId, ctx.userId)))
-    .orderBy(desc(schema.employees.createdAt))
+    .orderBy(sql`${schema.employees.archivedAt} IS NULL DESC`, desc(schema.employees.createdAt))
     .limit(1);
   if (!me) return "Votre compte n'est relié à aucune fiche salarié.";
   const { employer, person, chains } = await load(ctx, me.id, dbx);

@@ -2977,7 +2977,8 @@ export async function restoreShifts(
   if (current.some((c) => c.organizationId !== ctx.organizationId || c.establishmentId !== establishmentId))
     throw new PlanningError("Shift introuvable.", { code: "introuvable" });
   const byId = new Map(current.map((c) => [c.id, c]));
-  for (const id of remove) {
+  // Date d'origine comprise : remettre un shift ailleurs ne le retire pas d'un mois déjà clos.
+  for (const id of ids) {
     const c = byId.get(id);
     if (c) await openPeriod(dbx, ctx, c.establishmentId, c.date);
   }
