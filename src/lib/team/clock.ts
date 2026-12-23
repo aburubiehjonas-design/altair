@@ -78,10 +78,10 @@ export function parisDate(d: Date): string {
   return `${p.y}-${p.m}-${p.d}`;
 }
 
-/** Journée de service d'un pointage (avant 5 h : la veille). */
-export function serviceDay(at: Date): string {
+/** Journée de service d'un pointage (avant 5 h : la veille). L'HACCP a sa propre limite (src/lib/haccp/service-time.ts). */
+export function serviceDay(at: Date, cutoffHour: number = SERVICE_DAY_CUTOFF_HOUR): string {
   const p = parts(at);
-  if (p.h >= SERVICE_DAY_CUTOFF_HOUR) return `${p.y}-${p.m}-${p.d}`;
+  if (p.h >= cutoffHour) return `${p.y}-${p.m}-${p.d}`;
   const prev = new Date(Date.UTC(Number(p.y), Number(p.m) - 1, Number(p.d) - 1));
   return prev.toISOString().slice(0, 10);
 }

@@ -90,6 +90,19 @@ describe("une seule exécution par envoi, toutes copies du serveur confondues", 
     expect(run).toHaveBeenCalledTimes(4);
   });
 
+  it("un refus n'est pas gardé : la même saisie renvoyée est retentée, puis la réussite est gardée", async () => {
+    const run = vi
+      .fn<() => Promise<{ status: string }>>()
+      .mockResolvedValueOnce({ status: "error" })
+      .mockResolvedValue({ status: "success" });
+    const f = saisie(crypto.randomUUID());
+    const envoyer = () => withTenant(A.org.id, () => uneSeuleFois(f, A.ctx.userId, run));
+    expect((await envoyer()).status).toBe("error");
+    expect((await envoyer()).status).toBe("success");
+    expect((await envoyer()).status).toBe("success");
+    expect(run).toHaveBeenCalledTimes(2);
+  });
+
   it("un autre compte avec la même clé n'hérite pas de la réponse", async () => {
     const B = await makeTenant("Envois B");
     const f = saisie(crypto.randomUUID());

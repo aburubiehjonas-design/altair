@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requirePage } from "@/lib/auth/session";
-import { hasPermission } from "@/lib/auth/permissions";
+import { PermissionDeniedError, hasPermission } from "@/lib/auth/permissions";
 import { checklistRunPhotoIndexes, getChecklistRun } from "@/lib/services/haccp/haccp-routines";
 import { HaccpError } from "@/lib/haccp/errors";
 import { Alert, Badge, Card, PageHeader } from "@/components/ui/primitives";
@@ -30,7 +30,7 @@ export default async function ChecklistResultPage({
   try {
     row = await getChecklistRun(s.ctx, id);
   } catch (e) {
-    if (e instanceof HaccpError) notFound();
+    if (e instanceof HaccpError || e instanceof PermissionDeniedError) notFound();
     throw e;
   }
   const r = row.run;

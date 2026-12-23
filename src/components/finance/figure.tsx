@@ -11,6 +11,7 @@ import { Badge } from "@/components/ui/primitives";
 import { ArrowDownRight, ArrowUpRight, ChevronRight, Minus } from "lucide-react";
 import { cn } from "@/components/ui/cn";
 import { fmtMinutes } from "@/lib/team/clock";
+import { termForFigure } from "@/lib/help/figure-terms";
 import { pluriel } from "@/lib/format/pluriel";
 
 const STATUS_TONE: Record<DataStatus, "success" | "info" | "warning" | "accent" | "neutral" | "danger"> = {
@@ -138,6 +139,7 @@ export function FigureCard({
   previous2Label?: string;
 }) {
   const negative = figure.value?.startsWith("-");
+  const term = termForFigure(figure.label);
   return (
     <article
       className={cn(
@@ -216,6 +218,12 @@ export function FigureCard({
             D&apos;où vient ce chiffre ?
           </summary>
           <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1.5 rounded-lg bg-surface-2 p-3 text-xs leading-snug">
+            {term && (
+              <>
+                <dt className="font-semibold text-muted">En clair</dt>
+                <dd data-figure-term={term.slug}>{term.text}</dd>
+              </>
+            )}
             <dt className="font-semibold text-muted">Statut</dt>
             <dd>
               {DATA_STATUS_LABEL[figure.status]} · fiabilité {RELIABILITY_LABEL[figure.reliability]}

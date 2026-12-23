@@ -176,9 +176,9 @@ export default async function HaccpDailyPage({
             </table>
           </div>
           <p className="mt-3 text-xs text-muted">
-            Vert : tout est fait · orange : en partie · rouge : rien de fait. Les relevés sont comptés jusqu&apos;au
-            nombre prévu par équipement ; huiles et étiquettes : nombre d&apos;enregistrements (aucun objectif
-            paramétré). « — » : rien de prévu ce jour-là.
+            Vert&nbsp;: tout est fait · orange&nbsp;: en partie · rouge&nbsp;: rien de fait. Les relevés sont comptés
+            jusqu&apos;au nombre prévu par équipement&nbsp;; huiles et étiquettes&nbsp;: nombre d&apos;enregistrements
+            (aucun objectif paramétré). «&nbsp;—&nbsp;»&nbsp;: rien de prévu ce jour-là.
           </p>
         </Card>
       )}
@@ -215,16 +215,24 @@ export default async function HaccpDailyPage({
                   return (
                     <tr key={b.establishmentId}>
                       <td className="font-medium">{b.name}</td>
-                      {cells.map((m, i) => (
-                        <td key={i} data-label={BOARD_COLUMNS[i]}>
-                          <FreshBadge f={m.freshness} />
-                          {m.last && (
-                            <p className="mt-1 text-xs text-muted">
-                              {fmtDateTime(m.last)} · total {m.total}
-                            </p>
-                          )}
+                      {cells.every((m) => !m.last) ? (
+                        // Aucun registre commencé : dit une fois, pas sept (C01-038).
+                        <td colSpan={cells.length}>
+                          <FreshBadge f={cells[0]!.freshness} />
+                          <span className="ml-2 text-xs text-muted">aucun enregistrement pour l&apos;instant</span>
                         </td>
-                      ))}
+                      ) : (
+                        cells.map((m, i) => (
+                          <td key={i} data-label={BOARD_COLUMNS[i]}>
+                            <FreshBadge f={m.freshness} />
+                            {m.last && (
+                              <p className="mt-1 text-xs text-muted">
+                                {fmtDateTime(m.last)} · total {m.total}
+                              </p>
+                            )}
+                          </td>
+                        ))
+                      )}
                       <td data-label="Relevés du jour" className="num">
                         {b.today.equipment ? `${b.today.done}/${b.today.expected}` : "—"}
                       </td>

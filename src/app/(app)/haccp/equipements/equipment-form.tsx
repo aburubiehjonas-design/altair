@@ -34,7 +34,7 @@ export function EquipmentForm({
   foods: readonly Food[];
   initial: EquipmentInitial;
 }) {
-  const [s, a, p] = useActionState(sansCoupure(saveEquipmentAction), idle);
+  const [s, a, p] = useActionState(sansCoupure(saveEquipmentAction, { uneFois: true }), idle);
   const aSubmit = useKeptSubmit(s, a);
   const [min, setMin] = useState(initial.tempMin);
   const [max, setMax] = useState(initial.tempMax);

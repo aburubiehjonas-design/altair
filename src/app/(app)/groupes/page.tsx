@@ -124,7 +124,7 @@ export default async function GroupesPage({
                       <li key={g.id} data-group={g.externalRef}>
                         <Link
                           href={`/groupes/${g.id}`}
-                          className={`grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-3 gap-y-1 px-5 py-3 text-sm hover:bg-surface-2 sm:flex sm:items-center ${g.state === "annulee" ? "opacity-60" : ""}`}
+                          className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-3 gap-y-1 px-5 py-3 text-sm hover:bg-surface-2 sm:flex sm:items-center"
                         >
                           <span className="w-28 shrink-0">
                             <span

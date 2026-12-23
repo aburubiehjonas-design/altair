@@ -4,6 +4,7 @@ import {
   correctiveTextProblem,
   IMMEDIATE_ACTIONS,
   isImmediateAction,
+  splitSteps,
 } from "@/lib/haccp/corrective-text";
 import { reminderStep } from "@/lib/services/haccp/haccp-corrective";
 
@@ -31,4 +32,19 @@ describe("paliers de relance (HX-11)", () => {
     expect(reminderStep(t0, at(25))?.key).toBe("24h");
     expect(reminderStep(t0, at(80))?.key).toBe("72h");
   });
+});
+
+describe("consignes numérotées lisibles (C01-037)", () => {
+  it("sépare le constat et les étapes", () => {
+    expect(
+      splitSteps("3 malades signalés. 1. Ne rien jeter : garder à 3 °C. 2. Prévenir l'ARS. 3. Préparer l'enquête."),
+    ).toEqual({
+      intro: "3 malades signalés.",
+      steps: ["Ne rien jeter : garder à 3 °C.", "Prévenir l'ARS.", "Préparer l'enquête."],
+    });
+  });
+  it.each(["Mesure de 9 °C. 2 produits jetés.", "Lot 1. Frigo du bas", "Livraison du 3. Colis ouvert", ""])(
+    "ne coupe jamais un texte ordinaire : « %s »",
+    (t) => expect(splitSteps(t)).toEqual({ intro: t, steps: [] }),
+  );
 });

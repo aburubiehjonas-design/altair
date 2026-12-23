@@ -53,14 +53,14 @@ export function StartForm({
       <input type="hidden" name="kind" value={kind} />
       <fieldset className="min-w-0">
         <legend className="mb-1.5 text-meta font-medium text-fg">Contrôle</legend>
-        <div className="grid grid-cols-2 gap-2">
+        <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
           {kinds.map((k) => (
             <button
               key={k.code}
               type="button"
               aria-pressed={kind === k.code}
               onClick={() => setKind(k.code)}
-              className={`flex min-h-16 flex-col items-start justify-start rounded-btn border px-3 py-2.5 text-left text-meta leading-snug text-fg ${kind === k.code ? "border-accent bg-accent-soft" : "border-border bg-surface hover:border-border-strong hover:bg-surface-2"}`}
+              className={`flex min-h-14 flex-col sm:min-h-16 items-start justify-start rounded-btn border px-3 py-2.5 text-left text-meta leading-snug text-fg ${kind === k.code ? "border-accent bg-accent-soft" : "border-border bg-surface hover:border-border-strong hover:bg-surface-2"}`}
             >
               <span className="block font-semibold">{k.label}</span>
               <span className="mt-0.5 block text-xs leading-snug text-muted">{k.rule}</span>
@@ -125,8 +125,8 @@ export function StartForm({
       </div>
       {def.twoStep && (
         <p className="text-xs text-muted">
-          L'heure de départ est enregistrée maintenant. Revenez prendre la température de fin : la durée est calculée
-          automatiquement.
+          L'heure de départ est enregistrée maintenant. Revenez prendre la température de fin&nbsp;: la durée est
+          calculée automatiquement.
         </p>
       )}
       <div aria-live="polite">

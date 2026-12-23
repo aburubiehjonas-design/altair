@@ -71,7 +71,7 @@ export async function DevicesPanel({
                 </span>
                 <div className="min-w-0 flex-1 max-sm:basis-48">
                   <p className="flex flex-wrap items-center gap-2 font-medium">
-                    {t.name}
+                    <span className="min-w-0 break-words">{t.name}</span>
                     {t.paired ? (
                       online(t.lastSeenAt, now) ? (
                         <Badge tone="success">En ligne</Badge>

@@ -4,6 +4,8 @@ import { hasPermission } from "@/lib/auth/permissions";
 import { TOOLS, TOOL_CATEGORIES } from "@/lib/pdf-engine/catalog";
 import { PDF_MAX_FILE_BYTES, PDF_MAX_FILES } from "@/lib/pdf-engine/limits";
 import { FILE_KINDS } from "@/lib/fichiers/rules";
+import { loadStudioRecent } from "@/lib/services/marketing/altair-pdf";
+import { frDateTime } from "@/lib/format/date-heure";
 import { PageHeader } from "@/components/ui/primitives";
 import { loadScope } from "../scope-data";
 import { Studio } from "./studio";
@@ -22,7 +24,7 @@ export default async function AltairPdfPage({
 }) {
   const s = await requirePage("marketing.view");
   const sp = await searchParams;
-  const scope = await loadScope(s.ctx, sp, { allowAll: false });
+  const [scope, recent] = await Promise.all([loadScope(s.ctx, sp, { allowAll: false }), loadStudioRecent(s.ctx)]);
   const tool = typeof sp.outil === "string" && TOOLS.some((t) => t.id === sp.outil) ? sp.outil : null;
   return (
     <>
@@ -31,6 +33,8 @@ export default async function AltairPdfPage({
         tools={TOOLS}
         categories={TOOL_CATEGORIES}
         initialTool={tool}
+        recent={recent.files}
+        history={recent.history.map((h) => ({ ...h, at: frDateTime(h.at) }))}
         maxFileBytes={PDF_MAX_FILE_BYTES}
         maxFiles={PDF_MAX_FILES}
         canSave={hasPermission(s.ctx, "marketing.manage")}

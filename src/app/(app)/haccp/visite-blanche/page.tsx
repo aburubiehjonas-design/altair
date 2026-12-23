@@ -124,7 +124,7 @@ export default async function VisiteBlanchePage({
                     </div>
                     <p className="mt-2 font-semibold">{g.title}</p>
                     <details className="mt-1 text-sm">
-                      <summary className="cursor-pointer text-xs font-semibold text-muted">Pourquoi ?</summary>
+                      <summary className="cursor-pointer text-xs font-semibold text-muted">Pourquoi&nbsp;?</summary>
                       <p className="mt-1">{g.todo}</p>
                       <p className="mt-1 text-xs text-muted">{g.why}</p>
                     </details>

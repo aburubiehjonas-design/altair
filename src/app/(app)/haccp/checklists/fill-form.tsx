@@ -105,7 +105,7 @@ export function ChecklistFillForm({
         onClick={() => setAnswers((a) => a.map((x) => x ?? "oui"))}
         className="h-11 w-full rounded-xl border border-border text-sm text-muted hover:text-fg bg-surface shadow-xs font-semibold hover:border-border-strong hover:bg-surface-2"
       >
-        Tout le reste en « Oui »
+        Tout le reste en «&nbsp;Oui&nbsp;»
       </button>
       <ol className="space-y-3">
         {items.map((label, i) => (
@@ -179,7 +179,7 @@ export function ChecklistFillForm({
         className="h-12 w-full rounded-xl border border-border px-3 text-sm text-fg"
       />
       {/* AP2-06 (v0.741) : message sur fond plein, le texte des cartes ne passe plus au travers. */}
-      <div className="sticky bottom-[calc(var(--tabbar-h)+0.5rem)] z-10 space-y-2 lg:bottom-4">
+      <div className="sticky bottom-[calc(var(--tabbar-h)+0.5rem)] z-10 space-y-2 lg:bottom-[calc(var(--tabbar-h)+1rem)]">
         <div aria-live="polite" className="rounded-tile bg-surface empty:hidden">
           {offlineMsg ? (
             <Alert tone="warning" title={offlineMsg} />

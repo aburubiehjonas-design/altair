@@ -3,7 +3,9 @@
  *
  * - Températures : chaque équipement suivi attend `readings_per_day` relevés par jour (relevés de sonde compris) ;
  *   au-delà, un relevé de plus ne comble pas le manque d'un autre équipement.
- * - Nettoyage : chaque poste « chaque jour » ou « après chaque service » attend au moins un passage par jour.
+ * - Nettoyage : chaque poste « chaque jour » ou « après chaque service » attend au moins un passage par jour, et un passage
+ *   du soir après chaque service quand il y avait un service du soir (même règle que l'action corrective automatique).
+ * - Jour = journée de service, de 4 h à 4 h (C01-001). Un contrôle refait après un écart n'est pas une tournée (C01-002).
  * - Jours fermés exclus, même règle que la détection automatique (`openOnDay`) ; un équipement ou un poste compte à partir
  *   du lendemain de sa création et jusqu'à son retrait. Le jour en cours n'est pas jugé (journée pas finie).
  * - « En retard » : relevé reçu plus de 15 minutes après l'heure indiquée (HX-02).
@@ -15,11 +17,13 @@ import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import type { Period } from "@/lib/finance";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { openOnDay } from "@/lib/services/haccp/haccp-corrective";
+import { countsAsRound } from "@/lib/db/reading-rounds";
+import { serviceDayBetween, serviceDayOf, serviceTimeOf } from "@/lib/db/service-day";
+import { serviceDay } from "@/lib/haccp/service-time";
+import { SERVICE_SPLIT } from "@/lib/haccp/rules";
 import { LATE_ENTRY_MINUTES } from "@/lib/haccp/offline-time";
 
-const parisDay = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(d);
 const nextDay = (iso: string) => new Date(Date.parse(`${iso}T00:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
-const dayOf = (col: unknown) => sql`(${col} AT TIME ZONE 'Europe/Paris')::date`;
 
 export type RegisterTotals = { expected: number; done: number; late: number; missing: number };
 export type IncompleteDay = {
@@ -39,7 +43,7 @@ export type Completeness = {
 };
 
 const activeOn = (created: Date, archived: Date | null, day: string) =>
-  parisDay(created) < day && (!archived || parisDay(archived) > day);
+  serviceDay(created) < day && (!archived || serviceDay(archived) > day);
 
 export async function registerCompleteness(
   ctx: AccessContext,
@@ -50,7 +54,7 @@ export async function registerCompleteness(
 ): Promise<Completeness> {
   assertPermission(ctx, "haccp.view");
   await requireEstablishment(ctx, establishmentId, dbx);
-  const today = parisDay(now);
+  const today = serviceDay(now);
   const days: string[] = [];
   for (let d = period.from; d <= period.to && d < today; d = nextDay(d)) days.push(d);
   const out: Completeness = {
@@ -72,13 +76,13 @@ export async function registerCompleteness(
     .where(
       and(eq(E.organizationId, ctx.organizationId), eq(E.establishmentId, establishmentId), eq(E.tempTracked, true)),
     );
-  const readDay = sql<string>`${dayOf(R.readAt)}::text`;
+  const readDay = sql<string>`${serviceDayOf(R.readAt)}::text`;
   const readings = eqs.length
     ? await dbx
         .select({
           eq: R.equipmentId,
           day: readDay,
-          n: sql<number>`count(*)::int`,
+          n: sql<number>`(count(*) filter (where ${countsAsRound(R)}))::int`,
           late: sql<number>`count(*) filter (where ${R.createdAt} > ${R.readAt} + make_interval(mins => ${LATE_ENTRY_MINUTES}))::int`,
         })
         .from(R)
@@ -87,7 +91,7 @@ export async function registerCompleteness(
             eq(R.organizationId, ctx.organizationId),
             eq(R.establishmentId, establishmentId),
             sql`${R.cancelledAt} IS NULL`,
-            sql`${dayOf(R.readAt)} BETWEEN ${first}::date AND ${last}::date`,
+            serviceDayBetween(R.readAt, first, last),
           ),
         )
         .groupBy(R.equipmentId, readDay)
@@ -101,6 +105,7 @@ export async function registerCompleteness(
     .select({
       id: T.id,
       name: T.name,
+      freq: T.frequency,
       zone: Z.name,
       createdAt: T.createdAt,
       archivedAt: T.archivedAt,
@@ -115,10 +120,15 @@ export async function registerCompleteness(
         inArray(T.frequency, ["jour", "service"]),
       ),
     );
-  const doneDay = sql<string>`${dayOf(C.doneAt)}::text`;
+  const doneDay = sql<string>`${serviceDayOf(C.doneAt)}::text`;
   const cleaned = tasks.length
     ? await dbx
-        .select({ task: C.taskId, day: doneDay, n: sql<number>`count(*)::int` })
+        .select({
+          task: C.taskId,
+          day: doneDay,
+          n: sql<number>`count(*)::int`,
+          evening: sql<number>`(count(*) filter (where ${serviceTimeOf(C.doneAt)} >= ${SERVICE_SPLIT}))::int`,
+        })
         .from(C)
         .where(
           and(
@@ -128,12 +138,32 @@ export async function registerCompleteness(
               tasks.map((t) => t.id),
             ),
             sql`${C.cancelledAt} IS NULL`,
-            sql`${dayOf(C.doneAt)} BETWEEN ${first}::date AND ${last}::date`,
+            serviceDayBetween(C.doneAt, first, last),
           ),
         )
         .groupBy(C.taskId, doneDay)
     : [];
-  const ck = new Set(cleaned.filter((c) => Number(c.n) > 0).map((c) => `${c.task}|${c.day}`));
+  const ck = new Map(cleaned.map((c) => [`${c.task}|${c.day}`, c]));
+  // Même règle que la détection automatique (HACCP-03) : « après chaque service » attend aussi un passage du soir quand
+  // quelqu'un était au planning après 18 h.
+  const SH = schema.shifts;
+  const evenings = new Set(
+    tasks.some((t) => t.freq === "service")
+      ? (
+          await dbx
+            .selectDistinct({ day: sql<string>`${SH.date}::text` })
+            .from(SH)
+            .where(
+              and(
+                eq(SH.organizationId, ctx.organizationId),
+                eq(SH.establishmentId, establishmentId),
+                sql`${SH.date} BETWEEN ${first}::date AND ${last}::date`,
+                sql`(${SH.endTime} > '18:00' OR ${SH.endTime} < ${SH.startTime})`,
+              ),
+            )
+        ).map((s) => s.day)
+      : [],
+  );
 
   const CA = schema.haccpCorrectiveActions;
   const keys = days.flatMap((d) => [
@@ -176,10 +206,12 @@ export async function registerCompleteness(
     for (const t of tasks) {
       if (!activeOn(t.createdAt, t.archivedAt ?? t.zoneArchivedAt, day)) continue;
       out.cleaning.expected += 1;
-      if (ck.has(`${t.id}|${day}`)) out.cleaning.done += 1;
+      const c = ck.get(`${t.id}|${day}`);
+      const eveningMissing = !!c && t.freq === "service" && evenings.has(day) && Number(c.evening) === 0;
+      if (c && !eveningMissing) out.cleaning.done += 1;
       else {
         cMissing += 1;
-        details.push(`nettoyage ${t.zone} › ${t.name}`);
+        details.push(`nettoyage ${t.zone} › ${t.name}${eveningMissing ? " (soir)" : ""}`);
       }
     }
     out.temperatures.missing += tMissing;
