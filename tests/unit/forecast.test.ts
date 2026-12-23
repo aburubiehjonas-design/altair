@@ -55,7 +55,7 @@ describe("FIN-FORECAST-001 : prévision du CA par jour", () => {
     expect(d.low).toBe("858.58");
     expect(d.high).toBe("1141.42");
     expect(d.byEstablishment[0]!.sampleSize).toBe(4);
-    expect(d.revenue.warnings.some((w) => w.includes("4 jour(s) de référence"))).toBe(true);
+    expect(d.revenue.warnings.some((w) => w.includes("4 jours de référence"))).toBe(true);
     expect(f.total).toMatchObject({ value: "1000.00", status: "forecast" });
     expect(f.totalLow).toBe("858.58");
   });

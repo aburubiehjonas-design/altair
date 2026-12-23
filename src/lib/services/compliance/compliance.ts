@@ -15,6 +15,7 @@
  *   personnelle sensible : sur la fiche salarié, elle reste lisible avec team.view et saisie avec team.manage (team.ts, recordDpae).
  *   Ces alertes ne sont jamais transmises à l'assistant IA (assistant.ts) et n'ouvrent aucun déclencheur d'automatisation.
  */
+import { pluriel } from "@/lib/format/pluriel";
 import { and, asc, eq, gte, inArray, isNotNull, isNull, lte, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
@@ -701,7 +702,7 @@ export async function hrComplianceAlerts(
     out.push({
       kind: "conformite_rh",
       severity: "warning",
-      title: `${g.name} : ${g.people.length} contrat(s) commencé(s) sans DPAE enregistrée`,
+      title: `${g.name} : ${pluriel(g.people.length, "contrat commencé")} sans DPAE enregistrée`,
       detail: `${g.people.join(", ")} · ${suffix}`,
       href: `/conformite/rh?e=${estId}`,
       date: null,

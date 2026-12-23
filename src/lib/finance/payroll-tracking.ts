@@ -12,6 +12,7 @@
  * - **Ratio** : masse salariale chargée ÷ CA HT importé, sur les jours qui ont les deux.
  * Aucun flottant ; arrondi au centime sur les totaux seulement. Ce n'est ni une paie ni une écriture comptable.
  */
+import { pluriel } from "@/lib/format/pluriel";
 import { D, toDecimal } from "./decimal";
 import { Money } from "./money";
 import type { Figure, Period, Reliability } from "./data-status";
@@ -410,9 +411,10 @@ export function computePayrollTracking(input: PayrollTrackingInput): PayrollTrac
     warnings.push(`${fmtPayrollHours(premiumMinutes)} réalisées avec majoration. ${PREMIUM_NOTE}`);
   if (input.unvaluedMeals)
     warnings.push(
-      `${input.unvaluedMeals} repas validé(s) non valorisé(s) : valeur du repas (avantage en nature) non renseignée dans les paramètres de masse salariale.`,
+      `${pluriel(input.unvaluedMeals, "repas validé non valorisé", "repas validés non valorisés")} : valeur du repas (avantage en nature) non renseignée dans les paramètres de masse salariale.`,
     );
-  if (input.pendingClock > 0) warnings.push(`${input.pendingClock} pointage(s) à valider ignoré(s).`);
+  if (input.pendingClock > 0)
+    warnings.push(`${pluriel(input.pendingClock, "pointage à valider ignoré", "pointages à valider ignorés")}.`);
   if (!sales) warnings.push("Ventes non visibles avec votre rôle : ratios « Donnée manquante ».");
 
   const relOf = (a: Acc, kind: "planned" | "actual"): Reliability =>
@@ -523,7 +525,7 @@ export function computePayrollTracking(input: PayrollTrackingInput): PayrollTrac
     sources: ["Ventes importées — module ALTAIR Ventes"],
     evidence: [],
     warnings: salesValue
-      ? [`${salesDays.length} jour(s) avec des ventes sur ${window.length}.`]
+      ? [`${pluriel(salesDays.length, "jour")} avec des ventes sur ${window.length}.`]
       : [sales ? "Aucune vente importée sur la période." : "Ventes non visibles avec votre rôle."],
   };
   // Ratios sur les jours qui ont à la fois le réel chargé et le CA (sinon le ratio mélangerait des jours différents).
@@ -557,7 +559,7 @@ export function computePayrollTracking(input: PayrollTrackingInput): PayrollTrac
     warnings:
       value === null
         ? ["Il faut, sur au moins un jour, la masse salariale chargée et des ventes importées."]
-        : [`Calculé sur ${n} jour(s) qui ont les deux.`, TRACKING_NOT_INCLUDED],
+        : [`Calculé sur ${pluriel(n, "jour")} qui ont les deux.`, TRACKING_NOT_INCLUDED],
   });
   const ratioActual = pctFig(
     "labor_ratio_actual",
@@ -607,7 +609,7 @@ export function computePayrollTracking(input: PayrollTrackingInput): PayrollTrac
     {
       warnings: extras.length
         ? [
-            `${primes} prime(s), ${meals} service(s) avec repas.`,
+            `${pluriel(primes, "prime")}, ${pluriel(meals, "service")} avec repas.`,
             "Valeur du repas et traitement des primes à valider par l'expert-comptable.",
             PAYROLL_ESTIMATE_DISCLAIMER,
           ]

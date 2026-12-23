@@ -210,7 +210,8 @@ export default async function AccountantPage({
                 ))}
               {v.notLinked > 0 && (
                 <p className="mt-2 text-xs text-muted">
-                  {pluriel(v.notLinked, "établissement")} sans Pennylane laissé(s) hors de la comparaison.
+                  {pluriel(v.notLinked, "établissement")} sans Pennylane laissé{v.notLinked > 1 ? "s" : ""} hors de la
+                  comparaison.
                 </p>
               )}
               <p className="mt-3 text-xs">

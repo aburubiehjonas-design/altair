@@ -68,7 +68,7 @@ export default async function PennylaneCategoriesPage({
             <div className="mb-4">
               <Alert
                 tone="warning"
-                title={`${pluriel(o.unsorted.length, "facture")} non comptée(s) dans le résultat : ${formatEUR(Money.of(o.unsortedHt))} HT sur 12 mois`}
+                title={`${pluriel(o.unsorted.length, "facture non comptée", "factures non comptées")} dans le résultat : ${formatEUR(Money.of(o.unsortedHt))} HT sur 12 mois`}
               >
                 <p className="text-xs">
                   Factures « Non catégorisé » ou dont la catégorie n&apos;a pas encore de poste ALTAIR. Catégorisez-les

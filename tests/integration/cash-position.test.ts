@@ -266,8 +266,8 @@ describe("trésorerie automatique depuis Pennylane", () => {
     const alerts = cashAlertsOf(p, est);
     expect(alerts.map((a) => a.title)).toEqual([
       "Le Comptoir : trésorerie sous le seuil le 19/12/2026",
-      "Le Comptoir : 1 facture(s) fournisseur en retard de paiement",
-      "Le Comptoir : 1 facture(s) client non encaissée(s) après l'échéance",
+      "Le Comptoir : 1 facture fournisseur en retard de paiement",
+      "Le Comptoir : 1 facture client non encaissée après l'échéance",
     ]);
     expect(alerts[0]!.severity).toBe("warning");
     expect((await treasuryAlerts(A.ctx, [est], TODAY)).length).toBe(3);

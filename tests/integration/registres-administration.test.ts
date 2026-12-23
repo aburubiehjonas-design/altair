@@ -315,7 +315,7 @@ describe("registres de conformité", () => {
     expect(sum.vigilanceMissing).toEqual([]);
     const alerts = await listAlerts(A.ctx, [est], today);
     expect(alerts.filter((a) => a.kind === "registre").map((a) => a.title)).toEqual([
-      "Brasserie : 1 contrôle(s) réglementaire(s) échu(s)",
+      "Brasserie : 1 contrôle réglementaire échu",
     ]);
   });
 });
@@ -518,7 +518,7 @@ describe("immobilisations et crédit-bail", () => {
     expect(cat(after, "rent")).toBe("2400.00");
     expect(cat(await getOperatingResult(A.ctx, [est], year), "rent")).toBe(rentYear);
     expect(after.chargesHt.warnings.join(" ")).toMatch(
-      /1 bien\(s\) du registre des immobilisations sans pièce d'achat liée \(Trancheuse\) : amorti\(s\)\. Si sa facture est aussi saisie en charge .* comptée deux fois : liez-la/,
+      /1 bien du registre des immobilisations sans pièce d'achat liée \(Trancheuse\), mais amorti\. Si la facture est aussi saisie en charge .* comptée deux fois : liez-la/,
     );
   });
 

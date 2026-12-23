@@ -169,7 +169,7 @@ export async function applyJobProfileAction(_p: FormState, f: FormData): Promise
     revalidatePath(`/administration/membres/${str(f, "id")}`);
     return {
       status: "success",
-      message: `Profil appliqué : ${r.added.length} accès ajouté(s), ${pluriel(r.removed.length, "retiré")} par rapport au rôle.`,
+      message: `Profil appliqué : ${pluriel(r.added.length, "accès ajouté")}, ${pluriel(r.removed.length, "retiré")} par rapport au rôle.`,
     };
   } catch (e) {
     return fail(e);

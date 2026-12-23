@@ -130,6 +130,6 @@ describe("verrou du mois RH", () => {
       breakMinutes: 0,
     });
     await validateShift(A.ctx, s.id, {});
-    await expect(deleteEmployee(A.ctx, e.id)).rejects.toThrow(/shift\(s\) validé/);
+    await expect(deleteEmployee(A.ctx, e.id)).rejects.toThrow(/shifts? validé/);
   });
 });

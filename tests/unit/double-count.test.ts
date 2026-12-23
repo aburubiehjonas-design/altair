@@ -180,9 +180,7 @@ describe("Double comptage charge / facture d'achat (FIN-RESULT-002)", () => {
     expect(res.excludedExpenses).toEqual([
       expect.objectContaining({ id: "C1", amountHt: "300.00", confidence: "probable", invoiceIds: ["F1"] }),
     ]);
-    expect(res.operatingResult.warnings.join(" ")).toMatch(
-      /1 charge\(s\) exclue\(s\) pour double comptage probable.*300,00 €/,
-    );
+    expect(res.operatingResult.warnings.join(" ")).toMatch(/1 charge exclue pour double comptage probable.*300,00 €/);
     expect(res.chargesHt.warnings.join(" ")).toMatch(/exclue/);
   });
 

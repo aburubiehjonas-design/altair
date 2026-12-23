@@ -224,7 +224,7 @@ export default async function ResultPage({
                   )}
                   {d.pendingClock > 0 && (
                     <span className="block text-xs text-warning">
-                      {pluriel(d.pendingClock, "pointage")} à valider ignoré(s).
+                      {pluriel(d.pendingClock, "pointage")} à valider ignoré{d.pendingClock > 1 ? "s" : ""}.
                     </span>
                   )}
                   {d.missingRate.length > 0 && (

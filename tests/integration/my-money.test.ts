@@ -96,7 +96,7 @@ describe("Finance › Mon argent", () => {
       "4.0",
       "low",
     ]);
-    expect(c.losses!.amount.warnings.join(" ")).toMatch(/1 perte\(s\) sans prix/);
+    expect(c.losses!.amount.warnings.join(" ")).toMatch(/1 perte sans prix/);
     expect(m.years[1]!.cards.find((x) => x.key === "revenue")!.amount.value).toBe("800.00");
     expect(m.years[2]!.cards.find((x) => x.key === "revenue")!.amount.value).toBe("500.00");
     expect(m.years[1]!.cards.find((x) => x.key === "losses")!.amount.value).toBeNull();

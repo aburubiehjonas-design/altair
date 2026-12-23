@@ -1,3 +1,4 @@
+import { pluriel } from "@/lib/format/pluriel";
 import { and, desc, eq, gte, inArray, isNull, lte, ne, or } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
@@ -499,8 +500,8 @@ export async function doubleCountWarning(
   const message =
     n > 0
       ? recurring
-        ? `Double comptage probable : ${n} facture(s) d'achat « ${label} » existent déjà sur la durée de cette charge récurrente et sont comptées dans le résultat estimé. Chaque échéance dont la période contient une de ces factures sera exclue du résultat estimé tant que vous n'avez pas confirmé qu'il s'agit d'un autre achat.`
-        : `Double comptage probable : ${n} facture(s) d'achat « ${label} » existent déjà sur cette période et sont comptées dans le résultat estimé. Cette charge sera exclue du résultat estimé tant que vous n'avez pas confirmé qu'il s'agit d'un autre achat.`
+        ? `Double comptage probable : ${pluriel(n, "facture")} d'achat « ${label} » existent déjà sur la durée de cette charge récurrente et sont comptées dans le résultat estimé. Chaque échéance dont la période contient une de ces factures sera exclue du résultat estimé tant que vous n'avez pas confirmé qu'il s'agit d'un autre achat.`
+        : `Double comptage probable : ${pluriel(n, "facture")} d'achat « ${label} » existent déjà sur cette période et sont comptées dans le résultat estimé. Cette charge sera exclue du résultat estimé tant que vous n'avez pas confirmé qu'il s'agit d'un autre achat.`
       : `« ${label} » : ces achats sont aussi comptés via le module Achats. Si une facture « ${label} » est saisie dans Achats sur la même période, cette charge sera signalée et exclue automatiquement du résultat estimé (double comptage), sans être supprimée.`;
   return { category: input.category as ExpenseCategory, purchaseInvoices: n, message };
 }

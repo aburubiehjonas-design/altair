@@ -7,6 +7,7 @@
  * - en attente : l'éditeur n'a pas encore ouvert l'accès (registre des intégrations), le mode de secours est proposé ;
  * - secours actif : en attendant l'accès, les données arrivent déjà par le mode de secours (fichier exporté, lien).
  */
+import { pluriel } from "@/lib/format/pluriel";
 import { and, eq, inArray, isNotNull, isNull, or, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
@@ -264,7 +265,7 @@ export async function accountsToConnect(
     ],
     state: boxOk.length && !boxBad.length ? "connected" : boxes.length ? "failing" : gcfg.ok ? "ready" : "waiting",
     detail: boxes.length
-      ? `${boxOk.length} boîte(s) reliée(s)${boxBad.length ? `, ${boxBad.length} en échec : ${boxBad[0]!.lastError ?? "à relier à nouveau"}` : ""}.`
+      ? `${pluriel(boxOk.length, "boîte reliée")}${boxBad.length ? `, ${boxBad.length} en échec : ${boxBad[0]!.lastError ?? "à relier à nouveau"}` : ""}.`
       : gcfg.ok
         ? "Lecture Gmail en attente de validation par Google : en mode test, adresses testeuses seulement."
         : gcfg.reason,

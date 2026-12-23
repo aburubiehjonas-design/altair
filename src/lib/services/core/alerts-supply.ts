@@ -1,3 +1,4 @@
+import { pluriel } from "@/lib/format/pluriel";
 import { D, Money, fmtThreshold, formatEUR } from "@/lib/finance";
 import { listCreditRequests } from "@/lib/services/finance/credit-requests";
 import { lateOrders, receptionGaps, RECEPTION_ALERT_DAYS } from "@/lib/services/purchasing/orders";
@@ -144,7 +145,7 @@ export async function purchaseOrderAlerts(a: AlertScope, out: AlertItem[]): Prom
       detail:
         o.daysLate > 14
           ? `${o.daysLate} jours de retard : réceptionnez-la si elle est arrivée, sinon annulez-la`
-          : `Livraison prévue le ${o.order.expectedDate.split("-").reverse().join("/")} · ${o.daysLate} jour(s) de retard`,
+          : `Livraison prévue le ${o.order.expectedDate.split("-").reverse().join("/")} · ${pluriel(o.daysLate, "jour")} de retard`,
       href: `/achats/commandes/${o.order.id}`,
       date: o.order.expectedDate,
     });

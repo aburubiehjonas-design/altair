@@ -1,3 +1,4 @@
+import { pluriel } from "@/lib/format/pluriel";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
@@ -83,7 +84,10 @@ export default async function RhPayslipsPage({
                   {b.fileName}
                 </Link>{" "}
                 · {monthLabel(b.period)} ·{" "}
-                {b.pages.filter((p) => (!p.employeeId && p.reason !== "recap") || p.reason === "suite").length} page(s)
+                {pluriel(
+                  b.pages.filter((p) => (!p.employeeId && p.reason !== "recap") || p.reason === "suite").length,
+                  "page",
+                )}
                 à vérifier
               </li>
             ))}

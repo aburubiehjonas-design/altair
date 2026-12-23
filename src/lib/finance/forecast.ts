@@ -15,6 +15,7 @@
  *
  * Aucun flottant : montants en `Money`, ratios en décimal.
  */
+import { pluriel } from "@/lib/format/pluriel";
 import { D, FinancialInputError, toDecimal } from "./decimal";
 import { Money } from "./money";
 import { type DataStatus, type Figure, type Period, type Reliability, weakestStatus } from "./data-status";
@@ -238,11 +239,11 @@ export function computeRevenueForecast(input: RevenueForecastInput): RevenueFore
     const warnings = [
       ...(missing.length
         ? [
-            `Aucune vente importée sur les jours de référence (${fmtDay(refs[0]!)} → ${fmtDay(refs[refs.length - 1]!)}) pour ${missing.length} établissement(s) : prévision impossible.`,
+            `Aucune vente importée sur les jours de référence (${fmtDay(refs[0]!)} → ${fmtDay(refs[refs.length - 1]!)}) pour ${pluriel(missing.length, "établissement")} : prévision impossible.`,
           ]
         : []),
       ...(central !== null && !closed && minSample < 5
-        ? [`Seulement ${minSample} jour(s) de référence : fourchette peu significative.`]
+        ? [`Seulement ${pluriel(minSample, "jour")} de référence : fourchette peu significative.`]
         : []),
       ...(per.some((p) => p.closed)
         ? ["Fermeture exceptionnelle saisie dans les réservations : CA prévu à zéro pour l'établissement fermé."]
@@ -310,7 +311,9 @@ export function computeRevenueForecast(input: RevenueForecastInput): RevenueFore
     validation: "not_applicable",
     evidence: [],
     warnings: [
-      ...(complete ? [] : [`${days.length - known.length} jour(s) sans prévision possible : total non calculé.`]),
+      ...(complete
+        ? []
+        : [`${pluriel(days.length - known.length, "jour")} sans prévision possible : total non calculé.`]),
       FORECAST_DISCLAIMER,
     ],
     isDemo,

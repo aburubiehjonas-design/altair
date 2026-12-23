@@ -11,6 +11,7 @@
  * - Arrêt d'urgence : aucune préparation (vérifié au début de la passe et dans chaque transaction) ; valider ou écarter reste
  *   possible (actions humaines).
  */
+import { pluriel } from "@/lib/format/pluriel";
 import { and, eq, inArray, isNull, ne, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { canAccessEstablishment, hasPermission, type AccessContext } from "@/lib/auth/permissions";
@@ -333,7 +334,7 @@ async function creditCandidates(ctx: AccessContext, ests: string[], today: strin
       keys: [key],
       build: () => ({
         title: `Demande d'avoir : ${g.supplierName}${g.order.number ? ` (commande ${g.order.number})` : ""}`,
-        summary: `${g.establishmentName} · reçue le ${frDay(g.order.receivedDate)} · ${lines.length} ligne(s) · ${formatEUR(creditTotal(lines))} HT demandés`,
+        summary: `${g.establishmentName} · reçue le ${frDay(g.order.receivedDate)} · ${pluriel(lines.length, "ligne")} · ${formatEUR(creditTotal(lines))} HT demandés`,
         payload: {
           establishmentId: g.order.establishmentId,
           supplierId: g.order.supplierId,

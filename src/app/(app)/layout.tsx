@@ -1,3 +1,4 @@
+import { pluriel } from "@/lib/format/pluriel";
 import "../globals.css";
 import Link from "next/link";
 import { closureDate } from "@/lib/services/account/account-closure";
@@ -234,7 +235,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           href="/notifications"
           className="relative grid h-9 w-9 place-items-center rounded-full text-muted hover:bg-surface/70 hover:text-fg pointer-coarse:h-11 pointer-coarse:w-11"
           title="Notifications"
-          aria-label={notes ? `Notifications : ${notes} non lue(s)` : "Notifications"}
+          aria-label={notes ? `Notifications : ${pluriel(notes, "non lue", "non lues")}` : "Notifications"}
         >
           <Bell className="h-[18px] w-[18px]" aria-hidden />
           {notes > 0 && (

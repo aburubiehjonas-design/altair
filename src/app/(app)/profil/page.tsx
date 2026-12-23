@@ -199,7 +199,8 @@ export default async function ProfilePage({
                 <div className="space-y-5">
                   <div>
                     <p className="mb-2 text-meta font-medium text-fg">
-                      Codes de secours : <span className="num">{st.recoveryCodesRemaining}</span> restant(s) sur 10
+                      Codes de secours : <span className="num">{st.recoveryCodesRemaining}</span> restant
+                      {st.recoveryCodesRemaining > 1 ? "s" : ""} sur 10
                     </p>
                     <RegenerateCodes />
                   </div>
