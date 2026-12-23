@@ -8,15 +8,15 @@
  *   crée OU REMPLACE la réponse existante (ALTAIR vérifie donc lui-même qu'aucune réponse n'existe) ; 4096 octets au plus ;
  * - comptes : GET https://mybusinessaccountmanagement.googleapis.com/v1/accounts (pageSize ≤ 20) ;
  * - établissements : GET https://mybusinessbusinessinformation.googleapis.com/v1/{accounts/*}/locations (readMask obligatoire, pageSize ≤ 100),
- *   `name` = « locations/{id} » sans le compte : le chemin v4 est reconstitué « {compte}/locations/{id} » (à vérifier au premier appel réel, K-222) ;
+ *   `name` = « locations/{id} » sans le compte : le chemin v4 est reconstitué « {compte}/locations/{id} » (vérifié en vrai, K-222) ;
  * - accès : jeton du compte Google relié par l'unique connexion Google d'ALTAIR (google-account.ts, droit business.manage) ;
  *   aucune connexion OAuth propre à ce client (ADR-142).
- * - Actualités Google (v0.133, ADR-144), d'après la référence v4 accounts.locations.localPosts (NON relue depuis le conteneur :
- *   réseau bloqué le 30/11/2026, à relire au premier appel réel, K-230) : création POST {accounts/*\/locations/*}/localPosts (corps
+ * - Actualités Google (v0.133, ADR-144), d'après la référence v4 accounts.locations.localPosts : création POST {accounts/*\/locations/*}/localPosts (corps
  *   LocalPost : languageCode, summary ≤ 1 500 caractères, topicType STANDARD | EVENT | OFFER, callToAction {actionType, url},
  *   event {title, schedule}, offer {couponCode, redeemOnlineUrl, termsConditions}, media [{mediaFormat, sourceUrl}]) → name, state,
  *   searchUrl ; liste GET …/localPosts (pageSize ≤ 100) ; lecture GET {name} ; suppression DELETE {name}.
- * L'accès aux API n'est PAS accordé à ce jour (K-221) : aucun appel réel n'a jamais été fait. Les tests n'appellent jamais Google.
+ * Accès aux API accordé par Google le 10/12/2026 (300 requêtes par minute) ; avis, réponses, Réserver et actualités appelés en
+ * vrai (K-221 à K-223, K-230). Documentation v4 relue le 23/12/2026. Les tests n'appellent jamais Google.
  */
 export const GBP_V4 = "https://mybusiness.googleapis.com/v4";
 export const GBP_ACCOUNTS = "https://mybusinessaccountmanagement.googleapis.com/v1";
@@ -75,6 +75,9 @@ export function classifyError(status: number, body: string): GoogleError {
   }
   if (status === 401) return new GoogleError("Jeton d'accès Google refusé.", 401, true);
   if (status === 403) {
+    // Débit dépassé (passager) : à distinguer d'une API fermée, sinon une réponse prévue échouait pour de bon.
+    if (/RATE_LIMIT|rateLimitExceeded/i.test(reason) && !/limit 0\b/i.test(message))
+      return new GoogleError("Trop de requêtes vers Google : nouvel essai plus tard.", 403, true);
     if (/quota|RATE_LIMIT|RESOURCE_EXHAUSTED|SERVICE_DISABLED/i.test(`${reason} ${message}`))
       return new GoogleError(
         "Accès API non accordé par Google (quota 0 ou API non activée) : demande d'accès Business Profile à faire ou en attente.",
@@ -300,7 +303,13 @@ export function mapReview(o: Record<string, unknown>): MappedReview | null {
   const reviewer = (o.reviewer ?? {}) as { displayName?: unknown; isAnonymous?: unknown };
   const author = reviewer.isAnonymous === true ? null : str(reviewer.displayName)?.trim().slice(0, 120) || null;
   const text = str(o.comment)?.trim().slice(0, 5000) || null;
-  const rr = (o.reviewReply ?? null) as { comment?: unknown; updateTime?: unknown } | null;
+  // Réponse refusée par Google : invisible des clients, l'avis reste « à répondre ».
+  const sent = (o.reviewReply ?? null) as {
+    comment?: unknown;
+    updateTime?: unknown;
+    reviewReplyState?: unknown;
+  } | null;
+  const rr = sent?.reviewReplyState === "REJECTED" ? null : sent;
   const replyText = rr ? str(rr.comment)?.trim() : null;
   const replyAt = rr ? new Date(str(rr.updateTime) ?? "") : null;
   const name = str(o.name);

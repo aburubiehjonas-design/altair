@@ -390,9 +390,32 @@ describe("Réseaux sociaux : horaires, idées et anti-répétition", () => {
     expect(idea).toMatchObject({ title: "Mettre en avant « Bourguignon »" });
     // MKT-03 : une idée mène à « Programmer » à partir d'une photo (choix de Jonas du 17/12).
     expect(idea!.href).toMatch(/^\/instagram\/programmer\?e=/);
+    // Audit 360° (C04-005) : « Préparer » retrouve l'idée, son texte cite le plat et le restaurant.
+    expect(new URL(idea!.href!, "https://altair.test").searchParams.get("idee")).toBe(idea!.key);
+    expect(idea!.caption).toMatch(/^Bourguignon, l'un des plats les plus demandés chez /);
     expect(r.ideas.some((i) => i.key === "rythme")).toBe(true);
     await expect(socialInsights({ ...A.ctx, role: "viewer" }, est, NOW)).resolves.toBeTruthy();
     await expect(socialInsights(B.ctx, est, NOW)).rejects.toBeInstanceOf(PermissionDeniedError);
+  });
+
+  it("plat déjà publié en photo : sa légende suffit pour ne plus le proposer (C04-004)", async () => {
+    const [m] = await db
+      .insert(schema.socialPosts)
+      .values({
+        organizationId: A.org.id,
+        establishmentId: est,
+        source: "manuel",
+        kind: "post",
+        networks: ["instagram"],
+        caption: "Notre BOURGUIGNON du jour, mijoté 6 h",
+        scheduledAt: new Date(NOW.getTime() - 86_400_000),
+        status: "publie",
+        publicToken: "t".repeat(32),
+      })
+      .returning({ id: schema.socialPosts.id });
+    expect((await socialInsights(A.ctx, est, NOW)).ideas.some((i) => i.kind === "plat")).toBe(false);
+    await db.delete(schema.socialPosts).where(eq(schema.socialPosts.id, m!.id));
+    expect((await socialInsights(A.ctx, est, NOW)).ideas.some((i) => i.kind === "plat")).toBe(true);
   });
 
   it("même plat publié deux fois trop près : avertissement et plus d'idée pour ce plat", async () => {

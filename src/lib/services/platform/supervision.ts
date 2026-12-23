@@ -18,12 +18,14 @@
 import { pluriel } from "@/lib/format/pluriel";
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import { and, count, eq, gt, lt, sql } from "drizzle-orm";
+import { and, count, eq, gt, isNull, lt, or, sql } from "drizzle-orm";
 import { db as defaultDb, pool, schema, type DB } from "@/lib/db/pool";
 import { withoutTenant } from "@/lib/db/tenant";
 import { MAX_AUTO_FAILURES } from "@/lib/integrations/health";
 import { assertPlatformAdmin } from "@/lib/services/platform/platform";
 import { dbGuardCheck } from "@/lib/services/platform/db-guard";
+import { serverResources } from "@/lib/platform/server-resources";
+import { CONNECTORS } from "@/lib/integrations/registry";
 import { schedulerPlacement } from "@/lib/scheduler-placement";
 
 export type CheckStatus = "ok" | "attention" | "panne" | "inconnu";
@@ -32,6 +34,8 @@ export interface Check {
   label: string;
   status: CheckStatus;
   detail: string;
+  /** Ce qui ne va pas, nommé : quel restaurant, quoi, depuis quand (C14-011). */
+  items?: { label: string; detail: string; organizationId: string }[];
 }
 
 /* ── Planificateur : état de la dernière passe (même processus que le site) ── */
@@ -159,6 +163,9 @@ export async function coreChecks(): Promise<Check[]> {
   return checks;
 }
 
+const when = (d: Date) =>
+  d.toLocaleString("fr-FR", { timeZone: "Europe/Paris", dateStyle: "short", timeStyle: "short" });
+
 /** Tous les contrôles (console de la plateforme). Traverse les organisations : hors isolation des restaurants. */
 export async function systemChecks(
   adminUserId: string,
@@ -215,37 +222,65 @@ export async function systemChecks(
           gt(O.createdAt, new Date(now.getTime() - 7 * 86_400_000)),
         ),
       );
-    const [failed] = await dbx
-      .select({ n: count() })
+    // Échecs définitifs : quelqu'un n'a pas reçu son e-mail. Rangés par restaurant (C14-011 : comptés mais sans alerte).
+    const org = schema.organizations;
+    const failedBy = await dbx
+      .select({ id: org.id, name: org.name, n: count(), last: sql<string>`max(${O.createdAt})` })
       .from(O)
-      .where(and(eq(O.status, "echec"), gt(O.createdAt, new Date(now.getTime() - 86_400_000))));
+      .innerJoin(org, eq(org.id, O.organizationId))
+      .where(and(eq(O.status, "echec"), gt(O.createdAt, new Date(now.getTime() - 86_400_000))))
+      .groupBy(org.id, org.name)
+      .orderBy(sql`count(*) DESC`, org.name);
+    const failed = failedBy.reduce((n, r) => n + r.n, 0);
     checks.push({
       code: "emails",
       label: "E-mails",
-      status: (late?.n ?? 0) > 0 ? "attention" : "ok",
-      detail: `${late?.n ?? 0} en file depuis plus d'une heure, ${failed?.n ?? 0} en échec définitif sur 24 h.`,
+      status: (late?.n ?? 0) > 0 || failed > 0 ? "attention" : "ok",
+      detail: `${late?.n ?? 0} en file depuis plus d'une heure, ${failed} en échec définitif sur 24 h.`,
+      items: failedBy.slice(0, 10).map((r) => ({
+        label: r.name,
+        detail: `${pluriel(r.n, "e-mail")} non envoyé${r.n > 1 ? "s" : ""}, dernier le ${when(new Date(r.last))}`,
+        organizationId: r.id,
+      })),
     });
-    // Connecteurs
+    // Connecteurs : une connexion compte une fois, dans son état le plus grave (elle était comptée deux fois).
     const IC = schema.integrationConnections;
-    const [conn] = await dbx
+    const down = await dbx
       .select({
-        failing: sql<number>`count(*) filter (where ${IC.consecutiveFailures} > 0 and ${IC.consecutiveFailures} < ${MAX_AUTO_FAILURES})::int`,
-        suspended: sql<number>`count(*) filter (where ${IC.consecutiveFailures} >= ${MAX_AUTO_FAILURES})::int`,
-        errors: sql<number>`count(*) filter (where ${IC.status} = 'error')::int`,
+        id: org.id,
+        name: org.name,
+        provider: IC.provider,
+        failures: IC.consecutiveFailures,
+        status: IC.status,
+        lastSyncAt: IC.lastSyncAt,
       })
-      .from(IC);
-    const bad = (conn?.failing ?? 0) + (conn?.suspended ?? 0) + (conn?.errors ?? 0);
+      .from(IC)
+      .innerJoin(org, eq(org.id, IC.organizationId))
+      .where(and(isNull(org.deletedAt), or(gt(IC.consecutiveFailures, 0), eq(IC.status, "error"))))
+      .orderBy(sql`${IC.consecutiveFailures} DESC`, org.name);
+    const suspended = down.filter((c) => c.failures >= MAX_AUTO_FAILURES);
+    const failing = down.filter((c) => c.failures > 0 && c.failures < MAX_AUTO_FAILURES);
+    const errors = down.length - suspended.length - failing.length;
     checks.push({
       code: "connecteurs",
-      label: "Connecteurs (toutes organisations)",
-      status: (conn?.suspended ?? 0) > 0 ? "attention" : bad ? "attention" : "ok",
-      detail: `${conn?.failing ?? 0} en reprise espacée, ${pluriel(conn?.suspended ?? 0, "suspendu")}, ${conn?.errors ?? 0} en erreur.`,
+      label: "Connecteurs (tous les restaurants)",
+      status: down.length ? "attention" : "ok",
+      detail: `${failing.length} en reprise espacée, ${pluriel(suspended.length, "suspendu")}, ${errors} en erreur.`,
+      items: down.slice(0, 10).map((c) => ({
+        label: c.name,
+        detail: `${CONNECTORS.find((x) => x.provider === c.provider)?.name ?? c.provider} ${
+          c.failures >= MAX_AUTO_FAILURES ? "suspendu" : c.failures > 0 ? "en reprise espacée" : "en erreur"
+        }, ${c.lastSyncAt ? `dernière lecture le ${when(c.lastSyncAt)}` : "jamais lu"}`,
+        organizationId: c.id,
+      })),
     });
     // Taille de la base (TECH-004) : les photos et documents sont dans la base ; au-delà du seuil, les passer en stockage objet.
     const size = await dbSizeCheck(dbx);
     checks.push(size);
     // Garde de la base (v0.497) : cloisonnement des restaurants et croissance des tables, contrôlés chaque nuit.
     checks.push(await dbGuardCheck(dbx, now));
+    // Ressources de la machine (C14-013) : disque, mémoire et charge.
+    checks.push(...(await serverResources()));
     // Surveillance extérieure
     const hb = !!env.ALTAIR_HEARTBEAT_URL?.trim();
     checks.push({

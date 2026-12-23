@@ -1,5 +1,22 @@
-@import "tailwindcss";
+@import "tailwindcss" source("..");
 @import "./teintes-anciennes.css";
+
+/*
+ * Couleurs de la palette Tailwind utilisées ici, en hexadécimal (v0.909) : sinon chacune est livrée deux fois, en clair puis
+ * en `lab()` (0,6 Ko de plus sur chaque écran). Une couleur ajoutée sans figurer ici marche quand même.
+ */
+@theme {
+  --color-red-500: #fb2c36; --color-red-600: #e40014; --color-orange-500: #fe6e00;
+  --color-orange-700: #c53c00; --color-amber-500: #f99c00; --color-amber-800: #953d00;
+  --color-yellow-500: #edb200; --color-green-700: #008138; --color-green-800: #016630;
+  --color-emerald-500: #00bb7f; --color-emerald-600: #009767; --color-emerald-700: #007956;
+  --color-emerald-800: #005f46; --color-sky-500: #00a5ef; --color-sky-600: #0084cc;
+  --color-sky-700: #0069a4; --color-sky-800: #005986; --color-violet-500: #8d54ff;
+  --color-violet-800: #5d0ec0; --color-pink-500: #f6339a; --color-rose-500: #ff2357;
+  --color-rose-800: #a30037; --color-slate-500: #62748e; --color-slate-700: #314158;
+  --color-gray-200: #e5e7eb; --color-gray-300: #d1d5dc; --color-gray-400: #99a1af;
+  --color-gray-600: #4a5565; --color-zinc-500: #71717b;
+}
 
 /*
  * ALTAIR Design System v4 — « Aigle tricolore » : ivoire, bleu marine et rouge du logo (DESIGN_SYSTEM.md).
@@ -502,10 +519,17 @@ a[data-hors-appli="texte"] { pointer-events: none; color: inherit; text-decorati
 /* Moins de texte au téléphone (audit UX du 19/12/2026, lot 4, D2) : la phrase d'en-tête d'une page tient en deux lignes au
    plus ; le titre et le contenu montent d'un écran. La phrase entière reste lue par les lecteurs d'écran. */
 @media (max-width: 639px) { [data-page-desc] { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; } }
+/* Appli HACCP, tour 4 : sur la tablette, l'en-tête et la barre des prénoms cachaient le champ que le navigateur réclame. */
+[data-tablet] [data-haccp] :is(button, input, select, textarea, summary) { scroll-margin-top: 9rem; }
 /* HACCP au doigt (H-19, audit v0.429) : sur écran tactile, chaque champ, bouton et lien-bouton fait au moins 44 px. */
 @media (pointer: coarse) {
   [data-haccp] :is(input:not([type=checkbox]):not([type=radio]):not([type=file]):not([type=hidden]), select, button, a.inline-flex) { min-height: 44px; }
   [data-haccp] summary { min-height: 44px; display: flex; align-items: center; }
+  /* Appli HACCP, tour 3 : les règles à 44 px écrasaient les gros boutons prévus plus hauts (icône des onglets d'étiquettes
+     coupée en haut) ; 44 px reste un minimum, la hauteur choisie par la page l'emporte. */
+  [data-haccp] :is(button, a, summary).min-h-12:not([class*="sm:min-h"]) { min-height: 3rem !important; }
+  [data-haccp] :is(button, a, summary).min-h-14:not([class*="sm:min-h"]) { min-height: 3.5rem !important; }
+  [data-haccp] :is(button, a, summary).min-h-16:not([class*="sm:min-h"]) { min-height: 4rem !important; }
 }
 /* Au doigt, partout dans l'application (UX-12/13, audit UX v0.462) : téléphone ET tablette, quelle que soit la largeur
    (iPad paysage compris), chaque bouton, lien-bouton, champ, liste et onglet offre au moins 44 × 44 px ; cases à cocher
@@ -531,37 +555,6 @@ a[data-hors-appli="texte"] { pointer-events: none; color: inherit; text-decorati
   .app-grid main a:not(:is(p, li, td, dd, label, h1, h2, h3) a):not([class~=block], [class~=flex], [class~=inline-flex], [class~=grid], [class~=inline-grid], [class~=inline-block], [class~=contents], [class~=hidden], [class~=absolute]) { padding-block: 12px; }
   /* Nom ou chiffre cliquable dans une case de tableau (tablette) : même zone de 44 px, sans changer la hauteur des lignes. */
   .app-grid main td > a:not([class~=block], [class~=flex], [class~=inline-flex], [class~=grid], [class~=inline-grid], [class~=inline-block], [class~=contents], [class~=hidden], [class~=absolute]):not([data-dense] *) { padding-block: 15px; }
-}
-
-/* ── Planning : cartes de shift, poignées et bouton « + » des cases (audit performance PERF-12, v0.642) ──── */
-/* Une classe courte au lieu des mêmes longues listes répétées sur les ~200 shifts et ~160 cases d'une semaine
-   (page et données envoyées au navigateur). Couche « components » : un utilitaire posé à côté garde la priorité. */
-@layer components {
-  .pl-card { @apply block rounded-md border border-l-[3px] px-1.5 py-1 text-xs leading-tight; }
-  .pl-card-head { @apply flex items-center justify-between gap-1; }
-  .pl-card-name { @apply truncate font-semibold; }
-  .pl-card-time { display: block; }
-  .pl-cell { @apply border-l border-border/60 px-1; }
-  .pl-drag { cursor: grab; }
-  .pl-drag:active { cursor: grabbing; }
-  .pl-hover:hover { @apply ring-1 ring-accent/60; }
-  .pl-edge { @apply absolute inset-y-0 w-2 cursor-ew-resize touch-none opacity-0 transition-opacity hover:bg-fg/20; }
-  .pl-edge::after { content: ""; @apply absolute inset-y-1.5 w-0.5 rounded bg-fg/40; }
-  .pl-edge-s { @apply left-0 rounded-l-md; }
-  .pl-edge-s::after { @apply left-0.5; }
-  .pl-edge-e { @apply right-0 rounded-r-md; }
-  .pl-edge-e::after { @apply right-0.5; }
-  [data-shift-id]:hover > .pl-edge { opacity: 1; }
-  @media (pointer: coarse) { .pl-edge { opacity: 1; } }
-  .pl-add { @apply mt-auto self-start rounded px-1 text-muted opacity-0 transition-opacity hover:bg-surface-2 hover:text-fg; }
-  td:hover .pl-add, .pl-add:focus { opacity: 1; }
-  .pl-add::before {
-    content: "";
-    display: block;
-    @apply h-3.5 w-3.5;
-    background: currentColor;
-    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M5 12h14M12 5v14'/%3E%3C/svg%3E") center / contain no-repeat;
-  }
 }
 
 /* Fil d'Ariane masqué dès le rendu serveur sur une page qui figure dans ses propres sous-pages (PERF-19, v0.642). */
@@ -597,7 +590,7 @@ main:has([data-subnav-here]) [data-breadcrumbs] { display: none; }
 .phone-fold-summary::-webkit-details-marker { display: none; }
 @supports selector(::details-content) {
   @media (min-width: 640px) {
-    .phone-fold > .phone-fold-summary { display: none; }
+    .phone-fold > .phone-fold-summary, .app-grid .phone-fold > summary.phone-fold-summary:not([data-dense] *) { display: none; }
     .phone-fold::details-content { content-visibility: visible; display: block; height: auto; }
     .phone-fold > div { margin-top: 0; }
   }
@@ -628,6 +621,108 @@ main:has([data-subnav-here]) [data-breadcrumbs] { display: none; }
 [data-role-scope]:has(option[value="staff"]:checked) [data-role-summary-for="staff"],
 [data-role-scope]:has(option[value="cuisine"]:checked) [data-role-summary-for="cuisine"] { display: block; }
 
+/* Appli HACCP (chantier du 23/12, tour 2) : au téléphone, chaque ligne d'un registre devient une carte. La première cellule
+   sert de titre, les autres portent le nom de leur colonne (data-label). Avant, la moitié des colonnes sortait de l'écran. */
+@media (max-width: 639.98px) {
+  table[data-cartes],
+  table[data-cartes] tbody {
+    display: block;
+    overflow: visible;
+  }
+  table[data-cartes] thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  table[data-cartes] tbody > tr {
+    display: block;
+    padding: 0.75rem 0;
+    border-bottom: 1px solid var(--border);
+  }
+  table[data-cartes] tbody > tr:last-child {
+    border-bottom: 0;
+  }
+  table[data-cartes] tbody > tr > td {
+    display: block;
+    min-width: 0;
+    padding: 0.125rem 0;
+    border: 0;
+    text-align: left;
+    white-space: normal;
+  }
+  table[data-cartes] tbody > tr > td:first-child {
+    font-weight: 600;
+  }
+  table[data-cartes] tbody > tr > td[data-label] {
+    position: relative;
+    padding-left: 8.25rem;
+  }
+  table[data-cartes] tbody > tr > td[data-label]::before {
+    content: attr(data-label);
+    position: absolute;
+    left: 0;
+    width: 7.5rem;
+    font-size: 0.75rem;
+    line-height: 1.25rem;
+    color: var(--muted);
+  }
+  table[data-cartes] tbody > tr > td:empty {
+    display: none;
+  }
+}
+/* Même présentation jusqu'à 1024 px pour un tableau trop large pour une tablette tenue debout. */
+@media (max-width: 1023.98px) {
+  table[data-cartes="tablette"],
+  table[data-cartes="tablette"] tbody {
+    display: block;
+    overflow: visible;
+  }
+  table[data-cartes="tablette"] thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  table[data-cartes="tablette"] tbody > tr {
+    display: block;
+    padding: 0.75rem 0;
+    border-bottom: 1px solid var(--border);
+  }
+  table[data-cartes="tablette"] tbody > tr:last-child {
+    border-bottom: 0;
+  }
+  table[data-cartes="tablette"] tbody > tr > td {
+    display: block;
+    min-width: 0;
+    padding: 0.125rem 0;
+    border: 0;
+    text-align: left;
+    white-space: normal;
+  }
+  table[data-cartes="tablette"] tbody > tr > td:first-child {
+    font-weight: 600;
+  }
+  table[data-cartes="tablette"] tbody > tr > td[data-label] {
+    position: relative;
+    padding-left: 8.25rem;
+  }
+  table[data-cartes="tablette"] tbody > tr > td[data-label]::before {
+    content: attr(data-label);
+    position: absolute;
+    left: 0;
+    width: 7.5rem;
+    font-size: 0.75rem;
+    line-height: 1.25rem;
+    color: var(--muted);
+  }
+  table[data-cartes="tablette"] tbody > tr > td:empty {
+    display: none;
+  }
+}
+
 /* Audit design D-06 (v0.754) : longues listes au téléphone, 20 lignes puis « Afficher les N suivantes » (PhoneMore). */
 @media (max-width: 639.98px) {
   [data-phone-more="closed"] ul > li:nth-child(n + 21),
@@ -643,3 +738,92 @@ main:has([data-subnav-here]) [data-breadcrumbs] { display: none; }
     display: none;
   }
 }
+/* Registres très longs de l'appli HACCP : même repli sur tablette (PhoneMore tablet). Dépliées, les lignes hors de l'écran ne
+   sont dessinées qu'en arrivant dessus (« Afficher les 350 suivantes » figeait l'écran sur un téléphone modeste) ; la ligne
+   dont l'annulation est ouverte est toujours dessinée, sinon son formulaire serait coupé. */
+[data-phone-more][data-more-tablet] ul > li {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 150px;
+}
+[data-phone-more][data-more-tablet] ul > li:has(details[open]) {
+  content-visibility: visible;
+}
+@media (max-width: 1199.98px) {
+  [data-phone-more="closed"][data-more-tablet] ul > li:nth-child(n + 21) {
+    display: none;
+  }
+}
+
+/*
+ * Tableau en cartes (composant PhoneTable) : posé par une requête de conteneur, donc selon la place réelle du tableau.
+ * `!important` : l'emporte sur les marges, largeurs minimales et alignements écrits sur chaque cellule.
+ */
+@utility table-cartes {
+  display: block !important;
+  min-width: 0 !important;
+  overflow: visible !important;
+  & > thead {
+    position: absolute !important;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  & > tbody,
+  & > tfoot {
+    display: block;
+  }
+  & > * > tr {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(max(7rem, 22%), 1fr));
+    gap: 0.375rem 1rem;
+    padding-block: 0.75rem;
+    border-bottom: 1px solid var(--border);
+  }
+  & > tbody:last-child > tr:last-child,
+  & > tfoot > tr:last-child {
+    border-bottom: 0;
+  }
+  & > :not(thead) > tr > * {
+    display: block !important;
+    min-width: 0 !important;
+    max-width: none !important;
+    width: auto !important;
+    padding: 0 !important;
+    border: 0 !important;
+    background: transparent !important;
+    text-align: left !important;
+    white-space: normal !important;
+    overflow-wrap: anywhere;
+  }
+  & > :not(thead) > tr > * a {
+    white-space: normal !important;
+  }
+  /* Pastilles et listes déroulantes longues : elles passent à la ligne ou se resserrent au lieu de sortir de la carte. */
+  & > :not(thead) > tr > * :is(span, select) {
+    max-width: 100%;
+    white-space: normal !important;
+  }
+  & > :not(thead) > tr > :first-child,
+  & > :not(thead) > tr > [colspan] {
+    grid-column: 1 / -1;
+  }
+  & > :not(thead) > tr > :first-child {
+    font-weight: 500;
+  }
+  & > :not(thead) > tr > :empty {
+    display: none !important;
+  }
+  & > :not(thead) > tr > [data-label]::before {
+    content: attr(data-label);
+    display: block;
+    font-size: 0.75rem;
+    line-height: 1rem;
+    font-weight: 400;
+    color: var(--text-muted);
+  }
+}
+
+/* Planning (audit 360°, C02-004) : la grille prend toute la largeur des grands écrans. */
+main:has([data-planning-toolbar]) { max-width: none; }

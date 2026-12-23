@@ -1,4 +1,5 @@
 "use client";
+import { useEffect, useRef } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Building2, Globe, Images, Lightbulb, Megaphone, Network, Wrench, type LucideIcon } from "lucide-react";
@@ -23,11 +24,12 @@ export function adminSections(baseAchats: boolean): Section[] {
       key: "clients",
       label: "Clients",
       icon: Building2,
-      hint: "Restaurants inscrits, fiche, assistance, chiffres clés",
+      hint: "Restaurants inscrits, comptes à aider, chiffres clés",
       groups: [
         {
           pages: [
             { href: "/plateforme", label: "Clients" },
+            { href: "/plateforme/comptes", label: "Comptes" },
             { href: "/plateforme/chiffres", label: "Chiffres clés" },
           ],
         },
@@ -93,6 +95,7 @@ export function adminSections(baseAchats: boolean): Section[] {
           label: "Code et surveillance",
           pages: [
             { href: "/plateforme/developpeurs", label: "Développeurs" },
+            { href: "/plateforme/journal", label: "Journal" },
             { href: "/plateforme/securite", label: "Sécurité" },
             { href: "/plateforme/vitesse", label: "Vitesse réelle" },
           ],
@@ -134,9 +137,17 @@ export function AdminNav({ baseAchats, requests }: { baseAchats: boolean; reques
   const path = usePathname() ?? "/plateforme";
   const sections = adminSections(baseAchats);
   const { section, page } = activeAdminPage(sections, path);
+  // Téléphone : l'onglet ouvert est amené dans la partie visible (C14-006), sans faire bouger la page.
+  const header = useRef<HTMLElement>(null);
+  useEffect(() => {
+    header.current?.querySelectorAll<HTMLElement>("nav").forEach((nav) => {
+      const on = nav.querySelector<HTMLElement>('[aria-current="page"]');
+      if (on) nav.scrollLeft = on.offsetLeft - nav.offsetLeft - (nav.clientWidth - on.offsetWidth) / 2;
+    });
+  }, [path]);
   const subPages = section.groups.flatMap((g) => g.pages);
   return (
-    <header className="mb-5 sm:mb-6" data-admin-nav>
+    <header ref={header} className="mb-5 sm:mb-6" data-admin-nav>
       <div className="mb-3 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
         <h1 className="text-xl font-semibold leading-tight tracking-[-0.02em] text-fg sm:text-2xl">
           Administration ALTAIR

@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import type { Metadata } from "next";
 import { isCentralPurchasing } from "@/lib/purchasing/central";
@@ -5,27 +6,29 @@ import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { listEstablishments } from "@/lib/services/account/structure";
 import { landingFor } from "@/lib/shell/navigation";
-import { viewOf } from "@/lib/modules/packs";
+import { pathHidden, viewOf } from "@/lib/modules/packs";
 import { ServiceBriefingCard } from "@/components/home/service-briefing";
-import { serviceBriefing } from "@/lib/services/steering/service-briefing";
+import { serviceBriefing, type ServiceBriefing } from "@/lib/services/steering/service-briefing";
 import { PacksHome } from "./packs-home";
 import { homeTodo } from "@/lib/services/steering/home-todo";
 import { parseTimeChoice } from "@/lib/home/todo";
 import { ModuleChooser } from "./module-chooser";
 import { chooserSummary } from "@/lib/services/account/module-packs";
 import { homeSetup } from "@/lib/services/steering/home-setup";
-import { setupNeeded } from "@/lib/home/setup";
+import { setupNeeded, setupProgress } from "@/lib/home/setup";
+import { homeHidden } from "@/lib/services/steering/home-prefs";
+import { canSeeHomeFigures, homeFigures, type HomeFigures } from "@/lib/services/steering/home-figures";
+import { homeBrief, type BriefInput } from "@/lib/home/figures";
+import type { HomeItemKey } from "@/lib/home/prefs";
+import { frDate } from "@/lib/home/dates";
+import { todayParis } from "@/lib/web/scope";
+import { logged } from "@/lib/fallback";
+import { BriefCard, FiguresSkeleton, KeyFigures } from "@/components/home/key-figures";
+import { DisplayForm } from "@/components/home/display-form";
+import { Alert } from "@/components/ui/primitives";
+import { loadScope } from "./scope-data";
 import { SetupCard } from "@/components/home/setup-card";
-/** « mardi 1 décembre 2026 » à partir d'une date ISO (affichage seul). */
-const longDay = (iso: string) =>
-  new Date(`${iso}T12:00:00Z`).toLocaleDateString("fr-FR", {
-    weekday: "long",
-    day: "numeric",
-    month: "long",
-    year: "numeric",
-    timeZone: "UTC",
-  });
-export const metadata: Metadata = { title: "Centre de commande" };
+export const metadata: Metadata = { title: "Accueil" };
 
 export default async function Dashboard({
   searchParams,
@@ -51,14 +54,36 @@ export default async function Dashboard({
   const sp = await searchParams;
   // « Bien démarrer avec ALTAIR » retiré du site (demande du porteur, 05/12/2026).
   // Accueil « À faire » (v0.448) : les tâches des modules cochés, rangées par importance.
+  // Audit 360° (v0.891) : l'accueil suit le restaurant choisi dans l'en-tête, comme toutes les autres pages.
+  const scope = await loadScope(s0.ctx, sp, { allowEmpty: true });
+  const one = scope.selection === "all" ? null : scope.establishments.find((e) => e.id === scope.selection);
+  const ids = scope.establishmentIds;
+  const today = todayParis();
+  // Lancé tout de suite, attendu un court instant : prêts, les chiffres partent avec la page ; trop longs, ils arrivent
+  // ensuite à leur place sans retarder les tâches.
+  const figures = homeFigures(s0.ctx, view.packs, ids, today).catch(logged("accueil-chiffres", "error" as const));
+  const ready = Promise.race([figures, new Promise<null>((r) => setTimeout(r, FIGURES_WAIT_MS, null))]);
   // « Mise en place » (audit nouveau membre, 21/12/2026) : tant que l'essentiel des modules n'est pas paramétré, une carte
-  // en tête de l'accueil remplace « Rien à faire, tout est à jour ».
-  const [todo, briefing, setup] = await Promise.all([
-    homeTodo(s0.ctx, view.packs),
-    serviceBriefing(s0.ctx, view.packs).catch(() => ({})),
-    homeSetup(s0.ctx, view.packs).catch(() => null),
+  // remplace « Rien à faire, tout est à jour ».
+  const [todo, briefing, setup, hidden, early] = await Promise.all([
+    homeTodo(s0.ctx, view.packs, new Date(), ids),
+    serviceBriefing(s0.ctx, view.packs, new Date(), undefined, ids).catch(
+      logged("accueil-jour", {} as ServiceBriefing),
+    ),
+    homeSetup(s0.ctx, view.packs).catch(logged("accueil-mise-en-place", null)),
+    homeHidden(s0.ctx).catch(logged("accueil-affichage", new Set<HomeItemKey>())),
+    ready,
   ]);
   const showSetup = !!setup && setupNeeded(setup.steps);
+  const progress = showSetup ? setupProgress(setup.steps) : null;
+  const withFigures = canSeeHomeFigures(s0.ctx, view.packs) && ids.length > 0;
+  // Un restaurant qui a déjà des ventes voit ses chiffres d'abord, même si sa mise en place est peu avancée.
+  const hasNumbers = !!early && early !== "error" && !early.noSales;
+  const urgent = todo.tasks.filter((t) => t.level === "urgent");
+  const bookingsHref =
+    !pathHidden("/reservations-google", view) && hasPermission(s0.ctx, "marketing.view")
+      ? "/reservations-google"
+      : null;
   return (
     <PacksHome
       ctx={s0.ctx}
@@ -67,15 +92,72 @@ export default async function Dashboard({
       hiddenNotice={sp.masque === "1"}
       todo={todo}
       time={parseTimeChoice(sp.temps)}
-      longDay={longDay(todo.today).replace(/ \d{4}$/, "")}
+      longDay={frDate(today, "long")}
+      placeName={scope.establishments.length > 1 ? (one?.name ?? "Tous les restaurants") : null}
       manageOpen={sp.modules === "1"}
       central={isCentralPurchasing(s0.user)}
-      briefing={<ServiceBriefingCard b={briefing} />}
+      hidden={hidden}
+      displayOpen={sp.affichage === "1"}
+      display={<DisplayForm hidden={hidden} withFigures={withFigures} />}
+      figures={
+        <Suspense fallback={withFigures && !hidden.has("chiffres") ? <FiguresSkeleton count={8} /> : null}>
+          <FiguresBlock
+            figures={figures}
+            hidden={hidden}
+            brief={{
+              urgent: { count: urgent.length, first: urgent[0]?.title ?? null },
+              openShifts: briefing.team?.open ?? 0,
+              lateDeliveries: briefing.deliveries?.late ?? 0,
+            }}
+            connectHref={hasPermission(s0.ctx, "structure.manage") ? "/administration/connexions" : null}
+          />
+        </Suspense>
+      }
+      briefing={
+        hidden.has("jour") ? null : <ServiceBriefingCard b={briefing} haccp={todo.haccp} bookingsHref={bookingsHref} />
+      }
       setup={
         showSetup ? (
           <SetupCard steps={setup.steps} establishmentName={setup.multi ? setup.establishmentName : null} />
         ) : null
       }
+      setupFirst={!!progress && progress.done * 2 < progress.total && !hasNumbers}
     />
+  );
+}
+
+/** Attente maximale des chiffres avant d'envoyer la page sans eux (ils suivent dans la même réponse). */
+const FIGURES_WAIT_MS = 400;
+
+/** « En bref » puis « Chiffres clés », selon ce que la personne a choisi d'afficher. */
+async function FiguresBlock({
+  figures,
+  hidden,
+  brief,
+  connectHref,
+}: {
+  figures: Promise<HomeFigures | null | "error">;
+  hidden: ReadonlySet<HomeItemKey>;
+  brief: Pick<BriefInput, "urgent" | "openShifts" | "lateDeliveries">;
+  connectHref: string | null;
+}) {
+  const f = await figures;
+  const known = f && f !== "error" ? f : null;
+  const lines = homeBrief({ ...brief, tiles: known?.tiles ?? [], monthName: known?.monthName ?? "" });
+  const tiles = known?.tiles.filter((t) => !hidden.has(t.key)) ?? [];
+  return (
+    <>
+      {!hidden.has("bref") && <BriefCard lines={lines} />}
+      {f === "error" && !hidden.has("chiffres") && (
+        <div className="mb-6" data-home-figures-error>
+          <Alert tone="warning" title="Les chiffres clés n'ont pas pu être calculés.">
+            Rechargez la page dans un instant. Le reste de l&apos;accueil est à jour.
+          </Alert>
+        </div>
+      )}
+      {known && !hidden.has("chiffres") && (known.noSales || tiles.length > 0) && (
+        <KeyFigures f={known} tiles={tiles} connectHref={connectHref} />
+      )}
+    </>
   );
 }

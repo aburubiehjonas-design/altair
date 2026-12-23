@@ -1,5 +1,5 @@
 "use client";
-import { useActionState, useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type FormEvent, type ReactNode } from "react";
 import { CloudOff } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -13,7 +13,9 @@ import {
   writeActions,
   type OfflineAction,
 } from "@/lib/haccp/offline-actions";
+import { HACCP_OFFLINE_PAGES } from "@/lib/haccp/offline-pages";
 import { pendingCount, readQueue, writeQueue, type OfflineBatch } from "@/lib/haccp/offline-queue";
+import { useEnvoiGarde } from "@/lib/react/use-envoi-garde";
 import { notifyStored } from "@/lib/react/use-stored";
 import type { FormState } from "@/components/ui/action-form";
 import { pluriel } from "@/lib/format/pluriel";
@@ -63,8 +65,14 @@ export const TECHNICAL_FAILURE = "Erreur technique : rien n'a été enregistré.
  * dont le serveur écarte les doublons par l'identifiant d'appareil (tournées, nettoyage, saisies gardées).
  */
 export const HACCP_WAIT_MS = 15_000;
+/** Avec des photos, l'envoi a le temps de passer sur une 4G faible (20 ko/s) avant d'être gardé sans elles. */
+export function haccpWait(f: FormData): number {
+  let bytes = 0;
+  for (const v of f.values()) if (typeof v !== "string") bytes += v.size;
+  return HACCP_WAIT_MS + Math.min(105_000, Math.ceil(bytes / 20));
+}
 
-export { useEnvoiGarde } from "@/lib/react/use-envoi-garde";
+export { useEnvoiGarde };
 
 /**
  * HACCP-08 : envoi d'un nettoyage avec repli sur l'appareil. Wi-Fi sans Internet ou serveur injoignable : la saisie est
@@ -81,12 +89,39 @@ export function cleaningWithFallback(
       return { status: "idle", message: null };
     };
     try {
-      const r = await avecDelai(recordCleaningAction(prev, fd), HACCP_WAIT_MS);
+      const r = await avecDelai(recordCleaningAction(prev, fd), haccpWait(fd));
       return r.status === "error" && r.message === TECHNICAL_FAILURE ? keep() : r;
     } catch {
       return keep();
     }
   };
+}
+
+const onNetwork = (fn: () => void) => {
+  window.addEventListener("online", fn);
+  window.addEventListener("offline", fn);
+  return () => {
+    window.removeEventListener("online", fn);
+    window.removeEventListener("offline", fn);
+  };
+};
+/**
+ * Appli HACCP (v0.896) : demande au service worker de préparer les écrans du jour, pour qu'une tuile touchée en chambre
+ * froide s'ouvre même si l'écran n'a pas encore servi. Les liens de la page donnent l'établissement affiché (« ?e= »).
+ */
+async function prepareOfflinePages() {
+  if (!("serviceWorker" in navigator) || isOffline()) return;
+  // Navigateur sans service worker (site ouvert sur ordinateur) : rien à préparer.
+  const reg = await navigator.serviceWorker.getRegistration();
+  if (!reg?.active) return;
+  const links = [...document.querySelectorAll<HTMLAnchorElement>("a[href^='/haccp']")].map(
+    (a) => a.getAttribute("href") ?? "",
+  );
+  const e = links.map((h) => /[?&]e=([0-9a-f-]{36})/.exec(h)?.[1]).find(Boolean);
+  reg.active.postMessage({
+    type: "altair-haccp-preparer",
+    paths: HACCP_OFFLINE_PAGES.map((p) => (e ? `${p}?e=${e}` : p)),
+  });
 }
 
 let readingsBusy = false;
@@ -134,7 +169,14 @@ export function HaccpOfflineSync() {
   /** Saisies d'un autre compte de cet appareil : gardées, jamais envoyées ni retirées par ce compte-ci. */
   const [others, setOthers] = useState<string[]>([]);
   // La page Relevés envoie et affiche elle-même ses tournées gardées.
-  const onReadings = usePathname() === "/haccp/releves";
+  const path = usePathname();
+  const onReadings = path === "/haccp/releves";
+  const offline = useSyncExternalStore(onNetwork, isOffline, () => false);
+  useEffect(() => {
+    // Après l'affichage de la page, pour ne pas la ralentir.
+    const t = window.setTimeout(() => void prepareOfflinePages().catch(() => {}), 4000);
+    return () => window.clearTimeout(t);
+  }, [path, offline]);
   const busy = useRef(false);
   const flush = useCallback(async () => {
     setQueue(readActions(store()));
@@ -195,7 +237,19 @@ export function HaccpOfflineSync() {
     failed = failedActions(queue),
     badTemps = pendingCount(temps.filter((b) => b.error));
   const foreign = others.length;
-  if (!pending && !failed.length && !badTemps && !foreign && !note) return null;
+  if (!pending && !failed.length && !badTemps && !foreign && !note) {
+    if (!offline) return null;
+    return (
+      <p
+        role="status"
+        data-haccp-sans-reseau
+        className="mb-4 flex items-center gap-2 rounded-2xl border border-warning/30 bg-warning/8 px-4 py-3 text-sm font-medium"
+      >
+        <CloudOff className="h-4 w-4 shrink-0" aria-hidden />
+        Pas de réseau : vous voyez la dernière copie de cet écran.
+      </p>
+    );
+  }
   const drop = () => {
     writeActions(
       store(),
@@ -276,7 +330,8 @@ export function NowCleaningButton({
 }) {
   const [kept, setKept] = useState(false);
   const [ref] = useState(() => crypto.randomUUID());
-  const [s, action, pending] = useActionState(
+  // v0.896 : comme le nettoyage, « gardé sur l'appareil » s'affiche sans attendre la requête en suspens (Wi-Fi sans Internet).
+  const [s, action, pending] = useEnvoiGarde(
     cleaningWithFallback(
       () => ref,
       (_a, ok) => setKept(ok),

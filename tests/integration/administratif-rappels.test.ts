@@ -1,0 +1,178 @@
+/** v0.897 (audit 360°, chantier 05) : rappels, préavis gardé, modification, archives, versions, lecture, recherche. Données fictives. */
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { and, eq } from "drizzle-orm";
+import { db, pool, schema } from "@/lib/db/pool";
+import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
+import { createCompany, createEstablishment } from "@/lib/services/account/structure";
+import { adminBoard } from "@/lib/services/administratif/administratif-board";
+import {
+  depositPiece,
+  documentExtras,
+  editDocument,
+  setDocumentDates,
+} from "@/lib/services/administratif/administratif-documents";
+import { readDeposit } from "@/lib/services/administratif/administratif-lecture";
+import { runDocumentReminders } from "@/lib/services/administratif/administratif-rappels";
+import { globalSearch } from "@/lib/services/core/search";
+import { getDocument, readDocumentFile, setDocumentArchived } from "@/lib/services/finance/business-docs";
+import { makeTenant, resetTestDatabase } from "./helpers";
+
+const NOW = new Date("2026-12-23T10:00:00Z"),
+  T = "2026-12-23";
+let A: Awaited<ReturnType<typeof makeTenant>>, B: Awaited<ReturnType<typeof makeTenant>>;
+let est: string, estB: string;
+const pdf = (tag: string) => ({ fileName: `${tag}.pdf`, bytes: new TextEncoder().encode(`%PDF-1.4\n% ${tag}\n`) });
+const deposit = (piece: string, tag: string, more: Partial<Parameters<typeof depositPiece>[1]> = {}) =>
+  depositPiece(A.ctx, { establishmentId: est, piece, ...more }, pdf(tag));
+const place = async (t: typeof A, name: string) =>
+  (
+    await createEstablishment(t.ctx, {
+      companyId: (await createCompany(t.ctx, { legalName: `${name} SAS` })).id,
+      name,
+    })
+  ).id;
+const bell = (org: string) =>
+  db
+    .select()
+    .from(schema.notifications)
+    .where(and(eq(schema.notifications.organizationId, org), eq(schema.notifications.kind, "document_echeance")));
+const as = (role: AccessContext["role"]): AccessContext => ({ ...A.ctx, role });
+
+beforeAll(async () => {
+  await resetTestDatabase();
+  A = await makeTenant("Rappels");
+  B = await makeTenant("RappelsVoisin");
+  est = await place(A, "Bistrot Rappels");
+  estB = await place(B, "Voisin");
+});
+afterAll(async () => {
+  await pool.end();
+});
+
+describe("rappels d'échéance", () => {
+  it("une fois par étape et par date, regroupés, jamais la nuit ni chez le voisin", async () => {
+    const { id } = await deposit("bail", "bail", { expiresOn: "2027-01-10" });
+    expect(await runDocumentReminders(NOW, { hour: 5 })).toEqual({ establishments: 0, reminders: 0 });
+    expect(await runDocumentReminders(NOW, { hour: 10 })).toEqual({ establishments: 1, reminders: 1 });
+    expect(await runDocumentReminders(NOW, { hour: 11 })).toEqual({ establishments: 0, reminders: 0 });
+    const [n] = await bell(A.ctx.organizationId);
+    expect(n).toMatchObject({
+      title: "Bail commercial : expire le 10/01/2027",
+      href: `/administratif/documents?e=${est}&doc=${id}`,
+    });
+    expect(await bell(B.ctx.organizationId)).toHaveLength(0);
+    // Étape suivante (7 jours), puis date passée.
+    expect((await runDocumentReminders(new Date("2027-01-05T10:00:00Z"))).reminders).toBe(1);
+    expect((await runDocumentReminders(new Date("2027-01-12T10:00:00Z"))).reminders).toBe(1);
+    expect((await runDocumentReminders(new Date("2027-01-13T10:00:00Z"))).reminders).toBe(0);
+    // Une date corrigée relance les rappels ; un document archivé se tait.
+    await setDocumentDates(A.ctx, id, { expiresOn: "2027-01-15" });
+    expect((await runDocumentReminders(NOW)).reminders).toBe(1);
+    await setDocumentDates(A.ctx, id, { expiresOn: "2027-01-16" });
+    await setDocumentArchived(A.ctx, id, true);
+    expect((await runDocumentReminders(NOW)).reminders).toBe(0);
+  });
+
+  it("deux passages en même temps : un seul envoi", async () => {
+    await deposit("kbis", "kbis-double", { expiresOn: "2026-12-28" });
+    const before = (await bell(A.ctx.organizationId)).length;
+    const r = await Promise.all([runDocumentReminders(NOW), runDocumentReminders(NOW)]);
+    expect(r[0].reminders + r[1].reminders).toBe(1);
+    expect((await bell(A.ctx.organizationId)).length).toBe(before + 1);
+  });
+
+  it("organisation de démonstration ou suspendue : rien", async () => {
+    await depositPiece(B.ctx, { establishmentId: estB, piece: "bail", expiresOn: "2026-12-30" }, pdf("b"));
+    const set = (v: { isDemo?: boolean; suspendedAt?: Date | null }) =>
+      db.update(schema.organizations).set(v).where(eq(schema.organizations.id, B.ctx.organizationId));
+    await set({ isDemo: true });
+    expect((await runDocumentReminders(NOW)).reminders).toBe(0);
+    await set({ isDemo: false, suspendedAt: new Date() });
+    expect((await runDocumentReminders(NOW)).reminders).toBe(0);
+    await set({ suspendedAt: null });
+    expect((await runDocumentReminders(NOW)).reminders).toBe(1);
+  });
+});
+
+describe("modifier un document", () => {
+  it("le préavis survit à un remplacement et à une correction de dates ; il tombe s'il devient impossible", async () => {
+    const { id } = await deposit("assur", "assur-1", { expiresOn: "2027-12-31" });
+    await editDocument(A.ctx, id, {
+      title: "Multirisque Démo",
+      party: "Assureur Démo",
+      reference: "AB-12",
+      expiresOn: "2027-12-31",
+      noticeOn: "2027-10-31",
+      reminderDays: "",
+      annualCost: "1 250,50",
+      notes: "Note",
+    });
+    await setDocumentDates(A.ctx, id, { expiresOn: "2028-01-15" });
+    expect((await getDocument(A.ctx, id, T)).noticeOn).toBe("2027-10-31");
+    await deposit("assur", "assur-2", { expiresOn: "2028-02-15", mode: "remplacer" });
+    expect(await getDocument(A.ctx, id, T)).toMatchObject({
+      noticeOn: "2027-10-31",
+      title: "Multirisque Démo",
+      party: "Assureur Démo",
+      reminderDays: 60,
+    });
+    const extra = (await documentExtras(A.ctx, est)).get(id)!;
+    expect(extra).toMatchObject({ annualCost: "1250.50", notes: "Note" });
+    expect(extra.versions.map((v) => v.fileName)).toEqual(["assur-1.pdf"]);
+    const old = await readDocumentFile(A.ctx, id, { versionId: extra.versions[0]!.id });
+    expect(old.fileName).toBe("assur-1.pdf");
+    await setDocumentDates(A.ctx, id, { expiresOn: "2027-06-01" });
+    expect((await getDocument(A.ctx, id, T)).noticeOn).toBeNull();
+  });
+  it("droits, voisin et délai hors bornes", async () => {
+    const { id } = await deposit("autre", "x".repeat(140));
+    expect((await getDocument(A.ctx, id, T)).title).toHaveLength(120);
+    const input = { title: "Autre nom", reminderDays: 10 };
+    await expect(editDocument(as("viewer"), id, input)).rejects.toThrow(PermissionDeniedError);
+    await expect(editDocument(B.ctx, id, input)).rejects.toThrow("introuvable");
+    await expect(editDocument(A.ctx, id, { ...input, reminderDays: 900 })).rejects.toThrow();
+    await expect(documentExtras(B.ctx, est)).rejects.toThrow();
+  });
+});
+
+describe("archives", () => {
+  it("remettre en place, même si la pièce a été redéposée entre-temps", async () => {
+    const first = await deposit("terr", "terrasse-1");
+    await setDocumentArchived(A.ctx, first.id, true);
+    await deposit("terr", "terrasse-2");
+    await setDocumentArchived(A.ctx, first.id, false);
+    const p = (await adminBoard(A.ctx, est, { only: ["terr"] })).pieces.find((x) => x.code === "terr")!;
+    expect(p.docs.map((d) => d.fileName).sort()).toEqual(["terrasse-1.pdf", "terrasse-2.pdf"]);
+  });
+});
+
+describe("lecture avant dépôt et recherche", () => {
+  it("photo lue sur le serveur, doublon signalé, rien d'enregistré", async () => {
+    const transport = process.env.ALTAIR_OCR_TRANSPORT;
+    process.env.ALTAIR_OCR_TRANSPORT = "mock";
+    try {
+      const bytes = Buffer.concat([
+        Buffer.from([0xff, 0xd8, 0xff, 0xe0]),
+        Buffer.from("ALTAIR-OCR:ATTESTATION D'ASSURANCE multirisque\nvalable jusqu'au 31/12/2027", "utf8"),
+      ]);
+      const file = { fileName: "IMG_0001.jpg", bytes: new Uint8Array(bytes) };
+      expect(await readDeposit(A.ctx, file)).toMatchObject({
+        piece: "assur",
+        expiresOn: "2027-12-31",
+        duplicate: null,
+      });
+      const { id } = await depositPiece(A.ctx, { establishmentId: est, piece: "autre", title: "Photo" }, file);
+      expect((await readDeposit(A.ctx, file)).duplicate).toEqual({ id, title: "Photo" });
+      expect((await readDeposit(B.ctx, file)).duplicate).toBeNull();
+      await expect(readDeposit(as("viewer"), file)).rejects.toThrow(PermissionDeniedError);
+    } finally {
+      if (transport === undefined) delete process.env.ALTAIR_OCR_TRANSPORT;
+      else process.env.ALTAIR_OCR_TRANSPORT = transport;
+    }
+  });
+  it("la recherche générale ouvre le document, aussi par le nom du fichier", async () => {
+    const { id } = await deposit("autre", "courrier-mairie-2026", { title: "Courrier reçu" });
+    const items = (await globalSearch(A.ctx, "courrier-mairie", T)).groups.find((g) => g.key === "documents")!.items;
+    expect(items.map((x) => x.href)).toEqual([`/administratif/documents?e=${est}&doc=${id}`]);
+  });
+});

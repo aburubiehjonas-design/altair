@@ -1,6 +1,6 @@
 "use client";
 import { UtensilsCrossed } from "lucide-react";
-import { useActionState } from "react";
+import { useActionState, useState } from "react";
 import {
   addFromTemplateAction,
   bulkDeleteAction,
@@ -26,6 +26,7 @@ import { useKeptSubmit } from "@/components/ui/kept-submit";
 import { cn } from "@/components/ui/cn";
 import { confirmSubmit } from "@/components/ui/confirm-dialog";
 import { pluriel } from "@/lib/format/pluriel";
+import { HolidayHint, type LeaveRule } from "./holiday-hint";
 import { sansCoupure } from "@/lib/web/coupure-reseau";
 
 const init: ActionState = { status: "idle", message: null, fieldErrors: {} };
@@ -35,7 +36,7 @@ const Msg = ({ s }: { s: ActionState }) => (
   </div>
 );
 
-type Ctx = { establishmentId: string; vue: string };
+type Ctx = { establishmentId: string; vue: string; leaveRule?: LeaveRule };
 const Hidden = ({ c }: { c: Ctx }) => (
   <>
     <input type="hidden" name="establishmentId" value={c.establishmentId} />
@@ -200,6 +201,7 @@ export function AbsenceEditor({
   const aSubmit = useKeptSubmit(s, a);
   const [rs, ra, rp] = useActionState(sansCoupure(removeAbsenceAction), init);
   const raSubmit = useKeptSubmit(rs, ra);
+  const [v, setV] = useState({ kind: "repos_hebdo", part: "journee", date, until: "" });
   return (
     <div className="space-y-3">
       {existing.length > 0 && (
@@ -220,7 +222,20 @@ export function AbsenceEditor({
           <Msg s={rs} />
         </ul>
       )}
-      <form action={a} onSubmit={aSubmit} className="space-y-3">
+      <form
+        action={a}
+        onSubmit={aSubmit}
+        onChange={(e) => {
+          const f = new FormData(e.currentTarget);
+          setV({
+            kind: String(f.get("kind")),
+            part: String(f.get("part")),
+            date: String(f.get("date")),
+            until: String(f.get("until")),
+          });
+        }}
+        className="space-y-3"
+      >
         <Hidden c={c} />
         <input type="hidden" name="employeeId" value={employee.id} />
         <div className="grid gap-3 sm:grid-cols-2">
@@ -261,6 +276,7 @@ export function AbsenceEditor({
             <Input id="ab-note" name="note" />
           </div>
         </div>
+        <HolidayHint kind={v.kind} part={v.part} from={v.date} until={v.until || v.date} rule={c.leaveRule ?? null} />
         <Button type="submit" size="sm" variant="secondary" disabled={p}>
           Poser pour {employee.name}
         </Button>

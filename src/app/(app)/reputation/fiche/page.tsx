@@ -349,7 +349,9 @@ export default async function GoogleFichePage({
                   ).map(([k, v]) => (
                     <div key={k} className="grid grid-cols-[6.5rem_1fr] gap-2">
                       <dt className="text-muted">{k}</dt>
-                      <dd className={v ? "" : "text-muted"}>{v ?? "Non renseigné"}</dd>
+                      <dd className={`min-w-0 [overflow-wrap:anywhere] ${v ? "" : "text-muted"}`}>
+                        {v ?? "Non renseigné"}
+                      </dd>
                     </div>
                   ))}
                 </dl>

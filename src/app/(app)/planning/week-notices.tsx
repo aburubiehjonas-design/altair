@@ -4,6 +4,7 @@ import { absenceLabel, shiftColor, templateHours } from "@/lib/team/planning";
 import { cn } from "@/components/ui/cn";
 import { DraggableAbsence, DraggableTemplate } from "./dnd";
 import { pluriel } from "@/lib/format/pluriel";
+import { LatinNamesNotice } from "@/components/team/latin-names-notice";
 import { hm } from "./format";
 import type { PlanningView } from "./view-data";
 
@@ -46,6 +47,11 @@ export function WeekNotices({ v }: { v: PlanningView }) {
             })()}
         </p>
       }
+      {canManage && (
+        <LatinNamesNotice
+          people={w.rows.map((r) => ({ id: r.employee.id, name: `${r.employee.firstName} ${r.employee.lastName}` }))}
+        />
+      )}
       {canManage && unsigned.length > 0 && (
         <div
           className="mb-2 rounded-xl border border-wait-line-3 bg-wait-cream px-3 py-2 text-meta text-wait-ink print:hidden"

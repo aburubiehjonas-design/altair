@@ -16,6 +16,7 @@ import {
 import { allergenLabel } from "@/lib/recipes/allergens";
 import { todayParis } from "@/lib/web/scope";
 import { Badge, Card, CardTitle, EmptyState, PageHeader } from "@/components/ui/primitives";
+import { PhoneMore } from "@/components/ui/phone-more";
 import { loadScope } from "../../scope-data";
 import { CancelForm } from "../cancel-form";
 import { EstablishmentPicker } from "@/components/ui/establishment-picker";
@@ -157,63 +158,65 @@ export default async function LabelsPage({
                   : "La première étiquette apparaîtra ici avec son lot et sa DLC."}
               </EmptyState>
             ) : (
-              <ul className="divide-y divide-border">
-                {rows.map((r) => {
-                  const expired =
-                    !r.cancelledAt && r.dlc < today && !(r.kind === "ouverture" && r.originalDateKind === "ddm");
-                  return (
-                    <li
-                      key={r.id}
-                      className={`flex flex-wrap items-start gap-3 py-3 ${r.cancelledAt ? "opacity-50" : ""}`}
-                    >
-                      <div className="min-w-0 flex-1 text-sm">
-                        <p className="font-medium text-fg">
-                          {r.productLabel} <Badge className="ml-1">{kitchenLabelKindLabel(r.kind)}</Badge>
-                          {expired && (
-                            <Badge tone="danger" className="ml-1">
-                              DLC dépassée
-                            </Badge>
-                          )}
-                        </p>
-                        <p className="text-xs text-muted">
-                          <span className="font-mono">{r.lotNumber}</span> ·{" "}
-                          {r.kind === "temoin" ? "garder jusqu'au" : labelDateShort(r.kind, r.originalDateKind)}{" "}
-                          <strong className="text-fg">{frDay(r.dlc)}</strong>
-                          {r.kind !== "temoin" && ` (J+${r.shelfLifeDays})`}
-                          {r.service && ` · ${r.service}`}
-                          {r.quantity && ` · ${r.quantity}`}
-                          {r.supplierLot && ` · lot fournisseur ${r.supplierLot}`}
-                          {r.originalDlc &&
-                            ` · ${r.originalDateKind === "ddm" ? "DDM" : "DLC"} d'origine ${frDay(r.originalDlc)}`}
-                        </p>
-                        {r.allergens.length > 0 && (
-                          <p className="text-xs">
-                            <span className="text-muted">Allergènes </span>
-                            <strong>{r.allergens.map(allergenLabel).join(", ")}</strong>
+              <PhoneMore count={rows.length} tablet>
+                <ul className="divide-y divide-border">
+                  {rows.map((r) => {
+                    const expired =
+                      !r.cancelledAt && r.dlc < today && !(r.kind === "ouverture" && r.originalDateKind === "ddm");
+                    return (
+                      <li
+                        key={r.id}
+                        className={`flex flex-wrap items-start gap-3 py-3 ${r.cancelledAt ? "opacity-50" : ""}`}
+                      >
+                        <div className="min-w-0 flex-1 text-sm">
+                          <p className="font-medium text-fg">
+                            {r.productLabel} <Badge className="ml-1">{kitchenLabelKindLabel(r.kind)}</Badge>
+                            {expired && (
+                              <Badge tone="danger" className="ml-1">
+                                DLC dépassée
+                              </Badge>
+                            )}
                           </p>
-                        )}
-                        <p className="text-xs text-muted">
-                          {fmtDateTime(r.producedAt)} · {r.by} · {labelFormat(r.format).label.split(" · ")[0]} ×{" "}
-                          {r.copies}
-                        </p>
-                        {r.cancelledAt && <p className="text-xs text-danger">Annulée : {r.cancelReason}</p>}
-                      </div>
-                      {!r.cancelledAt && (
-                        <div className="flex shrink-0 flex-col items-end gap-1">
-                          <ReprintButton
-                            ids={[r.id]}
-                            copies={1}
-                            format={fmtOf(r.format)}
-                            label="Réimprimer"
-                            className="inline-flex h-10 items-center gap-1.5 rounded-btn border border-border bg-surface px-3 text-sm font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2"
-                          />
-                          {canManage && <CancelForm id={r.id} action={cancelLabelAction} />}
+                          <p className="text-xs text-muted">
+                            <span className="font-mono">{r.lotNumber}</span> ·{" "}
+                            {r.kind === "temoin" ? "garder jusqu'au" : labelDateShort(r.kind, r.originalDateKind)}{" "}
+                            <strong className="text-fg">{frDay(r.dlc)}</strong>
+                            {r.kind !== "temoin" && ` (J+${r.shelfLifeDays})`}
+                            {r.service && ` · ${r.service}`}
+                            {r.quantity && ` · ${r.quantity}`}
+                            {r.supplierLot && ` · lot fournisseur ${r.supplierLot}`}
+                            {r.originalDlc &&
+                              ` · ${r.originalDateKind === "ddm" ? "DDM" : "DLC"} d'origine ${frDay(r.originalDlc)}`}
+                          </p>
+                          {r.allergens.length > 0 && (
+                            <p className="text-xs">
+                              <span className="text-muted">Allergènes </span>
+                              <strong>{r.allergens.map(allergenLabel).join(", ")}</strong>
+                            </p>
+                          )}
+                          <p className="text-xs text-muted">
+                            {fmtDateTime(r.producedAt)} · {r.by} · {labelFormat(r.format).label.split(" · ")[0]} ×{" "}
+                            {r.copies}
+                          </p>
+                          {r.cancelledAt && <p className="text-xs text-danger">Annulée : {r.cancelReason}</p>}
                         </div>
-                      )}
-                    </li>
-                  );
-                })}
-              </ul>
+                        {!r.cancelledAt && (
+                          <div className="flex shrink-0 flex-col items-end gap-1">
+                            <ReprintButton
+                              ids={[r.id]}
+                              copies={1}
+                              format={fmtOf(r.format)}
+                              label="Réimprimer"
+                              className="inline-flex h-10 items-center gap-1.5 rounded-btn border border-border bg-surface px-3 text-sm font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2"
+                            />
+                            {canManage && <CancelForm id={r.id} action={cancelLabelAction} />}
+                          </div>
+                        )}
+                      </li>
+                    );
+                  })}
+                </ul>
+              </PhoneMore>
             )}
           </Card>
         </div>

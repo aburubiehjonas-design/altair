@@ -1,3 +1,4 @@
+import { PhoneTable } from "@/components/ui/phone-table";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
@@ -6,6 +7,7 @@ import {
   budgetFromHistory,
   budgetVsActual,
   budgetYear,
+  budgetYearGoal,
   BudgetError,
   type BudgetLine,
   type HistoryPreview,
@@ -87,6 +89,7 @@ export default async function BudgetPage({
         ? scope.establishments[0]
         : undefined;
   const year = single ? await budgetYear(s.ctx, single.id, Number(month.slice(0, 4))) : null;
+  const goal = await budgetYearGoal(s.ctx, scope.establishmentIds, Number(month.slice(0, 4)), today);
   const hb: BudgetBasis = isBudgetBasis(sp.hb) ? sp.hb : "last_year";
   const hg = typeof sp.hg === "string" ? sp.hg : "";
   let preview: HistoryPreview | null = null;
@@ -203,7 +206,7 @@ export default async function BudgetPage({
           </div>
         )}
         <div className="overflow-x-auto">
-          <table className={tableClass}>
+          <PhoneTable className={tableClass}>
             <thead>
               <tr>
                 <th>Indicateur</th>
@@ -249,7 +252,7 @@ export default async function BudgetPage({
                 </tr>
               ))}
             </tbody>
-          </table>
+          </PhoneTable>
         </div>
         <p className="mt-2 text-xs text-muted">
           Vert : objectif tenu (CA et couverts atteints, charges et ratios de coût sous l&apos;objectif). Coût
@@ -325,7 +328,7 @@ export default async function BudgetPage({
                 )}
               </p>
               <div className="overflow-x-auto">
-                <table className={tableClass}>
+                <PhoneTable className={tableClass}>
                   <thead>
                     <tr>
                       <th>Indicateur</th>
@@ -380,7 +383,7 @@ export default async function BudgetPage({
                       target={preview.targets.laborCostPct && pctFr(preview.targets.laborCostPct)}
                     />
                   </tbody>
-                </table>
+                </PhoneTable>
               </div>
               {preview.targets.chargesHt && (
                 <p className="text-xs text-muted">
@@ -422,7 +425,7 @@ export default async function BudgetPage({
                   </p>
                 )}
                 <div className="mt-2 overflow-x-auto">
-                  <table className={tableClass}>
+                  <PhoneTable className={tableClass}>
                     <thead>
                       <tr>
                         <th>Jour</th>
@@ -449,7 +452,7 @@ export default async function BudgetPage({
                         </tr>
                       ))}
                     </tbody>
-                  </table>
+                  </PhoneTable>
                 </div>
               </details>
               <p className="text-xs text-muted">
@@ -457,6 +460,37 @@ export default async function BudgetPage({
                 officielle reste Pennylane.
               </p>
             </div>
+          )}
+        </Card>
+      )}
+
+      {goal.any && (
+        <Card className="mt-6" data-budget-goal-year={goal.year}>
+          <CardTitle hint="Somme des objectifs mensuels saisis. Le mois en cours compte au prorata des jours écoulés. Le réalisé est l'estimation d'ALTAIR.">
+            Objectif de chiffre d&apos;affaires {goal.year}
+          </CardTitle>
+          <dl className="grid grid-cols-2 gap-4 text-sm lg:grid-cols-4">
+            {(
+              [
+                ["Objectif de l'année", goal.target && eur(goal.target)],
+                ["Objectif à ce jour", goal.targetToDate && eur(goal.targetToDate)],
+                ["Réalisé estimé", goal.actual?.value ? eur(goal.actual.value) : null],
+                ["Objectif atteint", goal.attainment && pctFr(goal.attainment)],
+              ] as const
+            ).map(([label, value]) => (
+              <div key={label}>
+                <dt className="text-muted">{label}</dt>
+                <dd className="num mt-0.5 text-lg font-semibold">
+                  {value ?? <span className="text-sm font-normal text-muted">Donnée manquante</span>}
+                </dd>
+              </div>
+            ))}
+          </dl>
+          {goal.missingMonths.length > 0 && (
+            <p className="mt-3 text-sm text-muted" data-goal-missing>
+              Objectif à compléter :{" "}
+              {goal.missingMonths.map((m) => MONTHS[Number(m.slice(5, 7)) - 1]!.toLowerCase()).join(", ")}.
+            </p>
           )}
         </Card>
       )}

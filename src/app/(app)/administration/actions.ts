@@ -3,7 +3,7 @@ import { uneSeuleFois } from "@/lib/web/une-seule-fois";
 import { revalidatePath } from "next/cache";
 import { ZodError } from "zod";
 import { requirePage } from "@/lib/auth/session";
-import { PermissionDeniedError } from "@/lib/auth/permissions";
+import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
 import {
   createCompany,
   updateCompany,
@@ -11,17 +11,19 @@ import {
   createHolding,
   deleteHolding,
   updateEstablishment,
+  sameSiretName,
 } from "@/lib/services/account/structure";
 import { parseIdccChoice } from "@/lib/structure/identifiers";
+import { logged } from "@/lib/fallback";
 import { asForm } from "@/lib/web/action-args";
 
 export type AdminState = { status: "idle" | "success" | "error"; message: string | null };
 
-async function run(fn: () => Promise<unknown>, ok: string): Promise<AdminState> {
+async function run<T>(fn: () => Promise<T>, ok: string | ((r: T) => string)): Promise<AdminState> {
   try {
-    await fn();
+    const r = await fn();
     revalidatePath("/", "layout");
-    return { status: "success", message: ok };
+    return { status: "success", message: typeof ok === "string" ? ok : ok(r) };
   } catch (e) {
     if (e instanceof PermissionDeniedError)
       return { status: "error", message: "Vous n'avez pas le droit de faire cette modification." };
@@ -59,10 +61,21 @@ export async function updateCompanyAction(_p: AdminState, f: FormData): Promise<
   f = asForm(f);
   const s = await requirePage("structure.manage");
   return run(
-    () => updateCompany(s.ctx, String(f.get("companyId") ?? ""), companyFields(f)),
+    () =>
+      updateCompany(s.ctx, String(f.get("companyId") ?? ""), {
+        ...companyFields(f),
+        // Une page ouverte avant ce champ ne l'envoie pas : l'information reste alors inchangée.
+        ...(f.has("holdingField") ? { isHolding: f.get("isHolding") === "on" } : {}),
+      }),
     "Fiche de la société enregistrée.",
   );
 }
+
+/** « Établissement créé. » et, si un autre restaurant du compte porte le même SIRET, un avertissement (rien n'est refusé). */
+const siretTwin = async (ctx: AccessContext, e: { id: string; siret: string | null }) =>
+  sameSiretName(ctx, e).catch(logged("administration/siret", null));
+const siretNote = (twin: string | null) => (twin ? ` Attention : « ${twin} » porte déjà ce SIRET.` : "");
+
 /** Champs communs à la création et à la modification d'un établissement (IDCC : liste courte ou « autre » + numéro). */
 function establishmentFields(f: FormData) {
   const idcc = parseIdccChoice(String(f.get("idccChoice") ?? ""), String(f.get("idccOther") ?? ""));
@@ -86,8 +99,12 @@ export async function createEstablishmentAction(_p: AdminState, f: FormData): Pr
   const s = await requirePage("structure.manage");
   return uneSeuleFois(f, s.ctx.userId, () =>
     run(
-      () => createEstablishment(s.ctx, { companyId: String(f.get("companyId") ?? ""), ...establishmentFields(f) }),
-      "Établissement créé.",
+      async () =>
+        siretTwin(
+          s.ctx,
+          await createEstablishment(s.ctx, { companyId: String(f.get("companyId") ?? ""), ...establishmentFields(f) }),
+        ),
+      (twin) => `Établissement créé.${siretNote(twin)}`,
     ),
   );
 }
@@ -96,8 +113,12 @@ export async function updateEstablishmentAction(_p: AdminState, f: FormData): Pr
   f = asForm(f);
   const s = await requirePage("structure.manage");
   return run(
-    () => updateEstablishment(s.ctx, String(f.get("establishmentId") ?? ""), establishmentFields(f)),
-    "Fiche de l'établissement enregistrée.",
+    async () =>
+      siretTwin(
+        s.ctx,
+        await updateEstablishment(s.ctx, String(f.get("establishmentId") ?? ""), establishmentFields(f)),
+      ),
+    (twin) => `Fiche de l'établissement enregistrée.${siretNote(twin)}`,
   );
 }
 export async function createHoldingAction(_p: AdminState, f: FormData): Promise<AdminState> {

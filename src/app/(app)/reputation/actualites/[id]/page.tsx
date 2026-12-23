@@ -16,6 +16,7 @@ import {
   type PostFacts,
 } from "@/lib/google-posts/rules";
 import { GooglePostError, accessState, getGooglePost, publishReadiness } from "@/lib/services/marketing/google-posts";
+import { postStateLabel } from "@/lib/google/moderation";
 import { todayParis } from "@/lib/web/scope";
 import { ActionForm } from "@/components/ui/action-form";
 import { Alert, Badge, Card, CardTitle, PageHeader } from "@/components/ui/primitives";
@@ -237,7 +238,7 @@ export default async function GooglePostPage({
             {p.publishedAt && (
               <p className="mt-3 text-xs">
                 Publiée le {stamp(p.publishedAt)}
-                {p.googleState ? ` (état Google : ${p.googleState})` : ""}.
+                {postStateLabel(p.googleState) ? ` (${postStateLabel(p.googleState)})` : ""}.
                 {p.searchUrl && (
                   <>
                     {" "}

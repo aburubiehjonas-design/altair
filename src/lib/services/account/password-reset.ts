@@ -19,6 +19,7 @@ import { and, asc, eq, gt, isNull, ne, or, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { userColumns } from "@/lib/db/user-columns";
 import { passwordResetMail } from "@/lib/mail/messages";
+import { PURGED_SIGNUP_NAME } from "@/lib/platform/client-filters";
 import { writeAudit } from "@/lib/services/core/audit";
 import {
   clearAccountFailures,
@@ -31,6 +32,7 @@ import {
 import { PLATFORM_RESET_KIND, activeMailConfig, enqueueMail, type MailConfig } from "@/lib/services/core/mail";
 import { platformMail } from "@/lib/services/core/mail";
 import { DomainError } from "@/lib/errors";
+import { noticeAccountChange } from "@/lib/services/account/security-alerts";
 
 export class ResetError extends DomainError {}
 export const RESET_EMAIL_MINUTES = 60;
@@ -87,7 +89,7 @@ async function releasePendingSignup(
     await dbx.delete(schema.memberships).where(eq(schema.memberships.id, o.membershipId));
     await dbx
       .update(schema.organizations)
-      .set({ name: "Inscription non confirmée (effacée)" })
+      .set({ name: PURGED_SIGNUP_NAME })
       .where(eq(schema.organizations.id, o.orgId));
     await writeAudit(dbx, {
       organizationId: o.orgId,
@@ -365,7 +367,7 @@ export async function completePasswordReset(token: string, password: string, met
   const r = await loadReset(token, dbx);
   if (!r) throw new ResetError("Ce lien n'est plus valable. Refaites une demande de nouveau mot de passe.");
   const passwordHash = await hashPassword(password);
-  await dbx.transaction(async (tx) => {
+  return dbx.transaction(async (tx) => {
     const [used] = await tx
       .update(schema.accountInvites)
       .set({ usedAt: new Date() })
@@ -397,5 +399,6 @@ export async function completePasswordReset(token: string, password: string, met
       entityId: r.user.id,
       ip: meta.ip,
     });
+    return { mailOrganizationId: await noticeAccountChange(tx, r.user.id, { kind: "mot_de_passe" }, meta) };
   });
 }

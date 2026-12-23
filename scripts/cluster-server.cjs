@@ -3,6 +3,7 @@
  * Node n'utilise qu'un cœur, saturé en rush. ALTAIR_APP_WORKERS copies du serveur Next partagent le port 3000.
  * - Planificateur : chaque copie le démarre, le verrou PostgreSQL (TEC-010) n'en laisse passer qu'une à la fois ;
  *   l'état de la dernière passe est relayé à toutes les copies (console de supervision juste, quelle que soit la copie).
+ * - Caches en mémoire : une copie qui écrit prévient les autres d'oublier la valeur (src/lib/cache/oubli-partage.ts).
  * - Une copie qui s'arrête est relancée (délai croissant) ; SIGTERM arrête proprement toutes les copies.
  * ALTAIR_APP_WORKERS=1 : comportement d'avant (server.js seul, sans processus parent).
  */
@@ -57,7 +58,7 @@ if (require.main !== module) {
   const start = (slot) => {
     const w = cluster.fork({ ALTAIR_WORKER_SLOT: String(slot) });
     w.on("message", (m) => {
-      if (m && typeof m === "object" && "altairSchedulerTick" in m) {
+      if (m && typeof m === "object" && ("altairSchedulerTick" in m || "altairOubli" in m)) {
         for (const other of Object.values(cluster.workers ?? {})) if (other && other.id !== w.id) other.send(m);
       }
     });

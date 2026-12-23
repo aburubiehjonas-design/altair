@@ -1,15 +1,17 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
-import { globalSearch } from "@/lib/services/core/search";
+import { SEARCH_LIMIT, globalSearch } from "@/lib/services/core/search";
+import { pluriel } from "@/lib/format/pluriel";
 import { todayParis } from "@/lib/web/scope";
 import { viewOf } from "@/lib/modules/packs";
 import { isCentralPurchasing } from "@/lib/purchasing/central";
 import { openSearchGroups } from "@/lib/search/visible";
 import { searchPages } from "@/lib/search/pages";
-import { menuCategories } from "../menu-categories";
+import { searchSettings, withSettings } from "@/lib/shell/settings-index";
+import { menuCategories, settingEntries } from "../menu-categories";
 import { hasPermission } from "@/lib/auth/permissions";
-import { Card, CardTitle, EmptyState, PageHeader } from "@/components/ui/primitives";
+import { Alert, Card, CardTitle, EmptyState, PageHeader } from "@/components/ui/primitives";
 
 export const metadata: Metadata = { title: "Recherche" };
 
@@ -29,14 +31,18 @@ export default async function SearchPage({
   const pages = searchPages(menuCategories(s), found.q, (permission) =>
     hasPermission(s.ctx, permission as Parameters<typeof hasPermission>[1]),
   );
-  const groups = openSearchGroups(pages ? [pages, ...found.groups] : found.groups, viewOf(s.org), central);
+  const groups = openSearchGroups(
+    withSettings(pages, searchSettings(settingEntries(s), found.q), found.groups),
+    viewOf(s.org),
+    central,
+  );
   const total = groups.reduce((a, g) => a + g.items.length, 0);
   return (
     <>
       <PageHeader
         eyebrow="ALTAIR"
         title="Recherche"
-        description="Une page, un nom, un produit, une facture, un frigo ou un lot : ALTAIR cherche partout où votre rôle a accès."
+        description="Une page, un réglage, un nom, un produit, une facture ou un lot : ALTAIR cherche partout où votre rôle a accès."
       />
       <form method="get" action="/recherche" role="search" className="mb-6 flex gap-2">
         <label htmlFor="search-q" className="sr-only">
@@ -66,6 +72,13 @@ export default async function SearchPage({
       <p className="-mt-4 mb-6 hidden text-xs text-muted lg:block">
         Astuce : Ctrl K (ou ⌘ K) ouvre la recherche depuis n&apos;importe quelle page.
       </p>
+      {found.incomplete && (
+        <div className="mb-4" data-search-incomplete>
+          <Alert tone="warning" title="Résultats incomplets">
+            Une partie de la recherche n&apos;a pas répondu. Relancez-la dans un instant.
+          </Alert>
+        </div>
+      )}
       {q.length < 2 ? (
         <p className="text-sm text-muted">
           Tapez au moins 2 caractères, ou ouvrez un module depuis la page{" "}
@@ -83,25 +96,30 @@ export default async function SearchPage({
           .
         </EmptyState>
       ) : (
-        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3" data-search-results>
-          {groups.map((g) => (
-            <Card key={g.key} className="p-0" data-search-group={g.key}>
-              <div className="px-4 pt-4">
-                <CardTitle hint={g.items.length >= 6 ? "6 premiers résultats" : undefined}>{g.label}</CardTitle>
-              </div>
-              <ul className="divide-y divide-border">
-                {g.items.map((it) => (
-                  <li key={it.id}>
-                    <Link href={it.href} className="block px-4 py-2.5 hover:bg-surface-2">
-                      <span className="block truncate text-sm font-medium">{it.title}</span>
-                      {it.detail && <span className="block truncate text-xs text-muted">{it.detail}</span>}
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            </Card>
-          ))}
-        </div>
+        <>
+          <p className="mb-3 text-meta text-muted" role="status" data-search-count>
+            {pluriel(total, "résultat")} pour « {q} »
+          </p>
+          <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3" data-search-results>
+            {groups.map((g) => (
+              <Card key={g.key} data-search-group={g.key}>
+                <CardTitle hint={g.items.length >= SEARCH_LIMIT ? `${SEARCH_LIMIT} premiers résultats` : undefined}>
+                  {g.label}
+                </CardTitle>
+                <ul className="divide-y divide-border">
+                  {g.items.map((it) => (
+                    <li key={it.id}>
+                      <Link href={it.href} className="-mx-2 block rounded-btn px-2 py-2.5 hover:bg-surface-2">
+                        <span className="line-clamp-2 text-sm font-medium">{it.title}</span>
+                        {it.detail && <span className="line-clamp-2 text-meta text-muted">{it.detail}</span>}
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </Card>
+            ))}
+          </div>
+        </>
       )}
     </>
   );

@@ -530,6 +530,7 @@ async function payrollTotals(
     establishmentIds: [establishmentId],
     days: pi.days,
     contextDays: pi.contextDays,
+    leaveDays: pi.leaveDays,
     bonuses: pi.bonuses,
     versions: pi.versions,
     notes: pi.notes,

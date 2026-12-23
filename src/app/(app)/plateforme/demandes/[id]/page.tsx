@@ -30,7 +30,11 @@ export default async function RequestPage({ params }: { params: Promise<{ id: st
   const context: [string, React.ReactNode][] = [
     [
       "Client",
-      <Link key="c" href={`/plateforme/${r.organizationId}`} className="font-medium text-accent hover:underline">
+      <Link
+        key="c"
+        href={`/plateforme/${r.organizationId}`}
+        className="inline-flex min-h-6 items-center font-medium text-accent hover:underline pointer-coarse:min-h-11"
+      >
         {r.organization}
       </Link>,
     ],

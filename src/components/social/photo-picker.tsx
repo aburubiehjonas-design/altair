@@ -16,12 +16,15 @@ export function PhotoPicker({
   photos,
   multiple,
   establishmentId,
+  initial = [],
 }: {
   photos: Photo[];
   multiple: boolean;
   establishmentId: string;
+  /** Photos déjà choisies à l'ouverture (publication partie d'une idée). */
+  initial?: string[];
 }) {
-  const [picked, setPicked] = useState<string[]>([]);
+  const [picked, setPicked] = useState<string[]>(initial);
   const [added, setAdded] = useState<string[]>([]);
   const [shown, setShown] = useState(PAGE);
   const max = multiple ? CAROUSEL_MAX : 1;
