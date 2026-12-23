@@ -27,6 +27,7 @@ import { cn } from "@/components/ui/cn";
 import { confirmSubmit } from "@/components/ui/confirm-dialog";
 import { pluriel } from "@/lib/format/pluriel";
 import { HolidayHint, type LeaveRule } from "./holiday-hint";
+import { useAnnulable } from "./grid";
 import { sansCoupure } from "@/lib/web/coupure-reseau";
 
 const init: ActionState = { status: "idle", message: null, fieldErrors: {} };
@@ -70,9 +71,13 @@ export function ShiftEditor({
   defaults?: { employeeId?: string; team?: string; date: string };
   templates?: { id: string; name: string; startTime: string; endTime: string; team: string | null }[];
 }) {
-  const [s, a, p] = useActionState(sansCoupure(saveShiftAction), init);
+  const annulable = useAnnulable();
+  const [s, a, p] = useActionState(
+    sansCoupure(annulable(saveShiftAction, shift ? "Shift modifié" : "Shift ajouté")),
+    init,
+  );
   const aSubmit = useKeptSubmit(s, a);
-  const [ds, da, dp] = useActionState(sansCoupure(deleteShiftAction), init);
+  const [ds, da, dp] = useActionState(sansCoupure(annulable(deleteShiftAction, "Shift supprimé")), init);
   const daSubmit = useKeptSubmit(ds, da);
   const fe = s.fieldErrors;
   const v = shift ?? {
@@ -620,7 +625,8 @@ function TemplateQuickAdd({
   templates: { id: string; name: string; startTime: string; endTime: string; team: string | null }[];
   defaults: { employeeId?: string; team?: string; date: string };
 }) {
-  const [s, a, p] = useActionState(sansCoupure(addFromTemplateAction), init);
+  const annulable = useAnnulable();
+  const [s, a, p] = useActionState(sansCoupure(annulable(addFromTemplateAction, "Shift ajouté")), init);
   const aSubmit = useKeptSubmit(s, a);
   return (
     <form
