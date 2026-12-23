@@ -244,7 +244,11 @@ export default async function PlanningProposalPage({
                             </span>
                             <span className="min-w-0">
                               <span className="block">
-                                {x.employeeName ?? <Badge tone="warning">À pourvoir · {x.team}</Badge>}
+                                {x.employeeName ?? (
+                                  <Badge tone="warning" className="!whitespace-normal">
+                                    À pourvoir · {x.team}
+                                  </Badge>
+                                )}
                               </span>
                               <span className="block text-xs text-muted">
                                 {x.team} · {fmtHours(workedMinutes(x))}

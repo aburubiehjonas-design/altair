@@ -1,5 +1,7 @@
 # Feuille de route
 
+**23/12/2026 (v0.869)** : RH et Planning : plus de doublon après un double appui ou une coupure ; noms très longs lisibles partout.
+
 **23/12/2026 (v0.861)** : RH : Fin de mois plus rapide ; heures exactes d'un salarié qui travaille dans deux restaurants le même jour ; bande d'heures prête pour le passage à 2027.
 
 **23/12/2026 (v0.860)** : Marketing, tour 5 : chiffres d'avis, fidélité, newsletter et rapport vérifiés contre la base ; note « 3,0 » partout, espace des milliers, plus de codes internes ; tour 6 : plus d'actualité Google ni de publication Instagram/Facebook en double, note sur 90 jours exacte, fidélité à l'heure de Paris, accès Meta illisible sans erreur 500.

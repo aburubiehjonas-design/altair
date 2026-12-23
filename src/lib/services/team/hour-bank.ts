@@ -19,6 +19,7 @@ import { dayMinutesAcross } from "@/lib/team/day-hours";
 import { CONTRACT_EXEMPT_ABSENCE_KINDS, addDays, isoWeekNumber, mondayOf, weekDates } from "@/lib/team/planning";
 import { gridStyle } from "@/lib/team/planning-month-pdf";
 import { writeAudit } from "@/lib/services/core/audit";
+import { dejaSaisi, unSeulGeste } from "@/lib/services/core/double-geste";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { DomainError } from "@/lib/errors";
 
@@ -430,20 +431,19 @@ export async function addHourBankCorrection(
   await employeeIn(ctx, input.establishmentId, input.employeeId, dbx);
   const reason = cleanReason(input.reason);
   await dbx.transaction(async (tx) => {
-    const [row] = await tx
-      .insert(schema.hourBankAdjustments)
-      .values({
-        organizationId: ctx.organizationId,
-        establishmentId: input.establishmentId,
-        employeeId: input.employeeId,
-        kind: "correction",
-        year: hourBankYear(input.date),
-        effectiveDate: input.date,
-        minutes: input.minutes,
-        reason,
-        createdBy: ctx.userId,
-      })
-      .returning();
+    const saisie = {
+      organizationId: ctx.organizationId,
+      establishmentId: input.establishmentId,
+      employeeId: input.employeeId,
+      kind: "correction",
+      year: hourBankYear(input.date),
+      effectiveDate: input.date,
+      minutes: input.minutes,
+      reason,
+      createdBy: ctx.userId,
+    };
+    if (await dejaSaisi(tx, schema.hourBankAdjustments, `bande_heures:${input.employeeId}`, saisie)) return;
+    const [row] = await tx.insert(schema.hourBankAdjustments).values(saisie).returning();
     await writeAudit(tx, {
       organizationId: ctx.organizationId,
       userId: ctx.userId,
@@ -474,6 +474,7 @@ export async function reportHourBank(
   const reason = cleanReason(input.reason);
   const H = schema.hourBankAdjustments;
   await dbx.transaction(async (tx) => {
+    await unSeulGeste(tx, `bande_heures:${input.employeeId}`);
     const [before] = await tx
       .select()
       .from(H)

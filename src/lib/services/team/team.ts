@@ -5,7 +5,7 @@
  */
 import { canonicalNationality } from "@/lib/team/nationalities";
 import { legacyWorkPermitFields, workPermitsSchema } from "@/lib/team/work-permits";
-import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, lte, max, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, lte, max, notInArray, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { trouve } from "@/lib/format/sans-accent";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
@@ -28,6 +28,7 @@ import {
   type ContractKind,
 } from "@/lib/team/hr";
 import { writeAudit } from "@/lib/services/core/audit";
+import { dejaSaisi, unSeulGeste } from "@/lib/services/core/double-geste";
 import { inAssistance } from "@/lib/services/core/assistance-guard";
 import { belowSmic } from "@/lib/team/minimum-wage";
 import { requireEstablishment, resolveEstablishmentScope } from "@/lib/services/core/scope";
@@ -355,7 +356,18 @@ export async function createEmployee(
   const fields = withWorkPermits(rawFields);
   return dbx
     .transaction(async (tx) => {
-      await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${"employees:" + ctx.organizationId}))`);
+      const deja = await dejaSaisi(tx, schema.employees, `employees:${ctx.organizationId}`, {
+        organizationId: ctx.organizationId,
+        establishmentId: fields.establishmentId,
+        firstName: fields.firstName,
+        birthName: fields.birthName,
+        lastName: fields.lastName ?? fields.birthName,
+        birthDate: fields.birthDate,
+        team: fields.team,
+        email: fields.email,
+        phone: fields.phone,
+      });
+      if (deja) return deja;
       const [m] = await tx
         .select({ n: max(schema.employees.registryNumber) })
         .from(schema.employees)
@@ -547,6 +559,24 @@ export async function addContract(
   if (retroReason && retroReason.length > 500) throw new TeamError("Motif : 500 caractères au plus.");
   return dbx
     .transaction(async (tx) => {
+      await unSeulGeste(tx, `contrat:${employeeId}`);
+      const [enregistre] = await tx
+        .select({ startDate: schema.employeeContracts.startDate })
+        .from(schema.employeeContracts)
+        .where(
+          and(
+            eq(schema.employeeContracts.employeeId, employeeId),
+            contracts.length
+              ? notInArray(
+                  schema.employeeContracts.id,
+                  contracts.map((c) => c.id),
+                )
+              : undefined,
+          ),
+        )
+        .limit(1);
+      if (enregistre)
+        throw new TeamError("Un contrat vient d'être enregistré pour ce salarié : rouvrez sa fiche pour le voir.");
       const before = retro ? await payrollTotals(ctx, emp.establishmentId, retro, tx) : null;
       if (amended) {
         const dayBefore = new Date(Date.parse(`${data.startDate}T00:00:00Z`) - 86_400_000).toISOString().slice(0, 10);

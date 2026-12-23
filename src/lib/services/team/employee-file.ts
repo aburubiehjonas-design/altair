@@ -8,6 +8,7 @@ import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { writeAudit } from "@/lib/services/core/audit";
+import { dejaSaisi } from "@/lib/services/core/double-geste";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { assertEmployeePeriodOpen } from "@/lib/services/finance/period-guard";
 import { timesheetDays, timesheetTotals, monthDays } from "@/lib/team/timesheet";
@@ -618,23 +619,23 @@ export async function addCoverage(
     if (!c) throw new EmployeeFileError("Contrat introuvable.", { code: "introuvable" });
   }
   return dbx.transaction(async (tx) => {
-    const [row] = await tx
-      .insert(schema.employeeHealthCoverages)
-      .values({
-        organizationId: ctx.organizationId,
-        employeeId: e.id,
-        contractId: d.contractId,
-        kind: d.kind,
-        insurer: d.kind === "adhesion" ? d.insurer : null,
-        employerShare: d.kind === "adhesion" ? d.employerShare : null,
-        employeeShare: d.kind === "adhesion" ? d.employeeShare : null,
-        dispenseReason: d.kind === "dispense" ? d.dispenseReason : null,
-        startDate: d.startDate,
-        endDate: d.endDate,
-        note: d.note,
-        createdBy: ctx.userId,
-      })
-      .returning();
+    const saisie = {
+      organizationId: ctx.organizationId,
+      employeeId: e.id,
+      contractId: d.contractId,
+      kind: d.kind,
+      insurer: d.kind === "adhesion" ? d.insurer : null,
+      employerShare: d.kind === "adhesion" ? d.employerShare : null,
+      employeeShare: d.kind === "adhesion" ? d.employeeShare : null,
+      dispenseReason: d.kind === "dispense" ? d.dispenseReason : null,
+      startDate: d.startDate,
+      endDate: d.endDate,
+      note: d.note,
+      createdBy: ctx.userId,
+    };
+    const deja = await dejaSaisi(tx, schema.employeeHealthCoverages, `mutuelle:${e.id}`, saisie);
+    if (deja) return deja;
+    const [row] = await tx.insert(schema.employeeHealthCoverages).values(saisie).returning();
     await writeAudit(tx, {
       organizationId: ctx.organizationId,
       userId: ctx.userId,

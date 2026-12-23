@@ -73,7 +73,7 @@ export async function ContractTramesCard({
             <tbody>
               {rows.map((r) => (
                 <tr key={r.position} data-trame-poste={r.position}>
-                  <td className="text-muted">{String(r.number).padStart(2, "0")}</td>
+                  <td className="!min-w-0 text-muted">{String(r.number).padStart(2, "0")}</td>
                   <td>
                     <p className="font-medium">{r.position}</p>
                     <p className="text-xs text-muted">{r.pole}</p>

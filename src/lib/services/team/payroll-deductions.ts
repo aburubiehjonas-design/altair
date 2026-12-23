@@ -11,6 +11,7 @@ import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, canAccessEstablishment, type AccessContext } from "@/lib/auth/permissions";
 import { writeAudit } from "@/lib/services/core/audit";
+import { dejaSaisi, unSeulGeste } from "@/lib/services/core/double-geste";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { dispatchNotification, membersWith } from "@/lib/services/core/notification-center";
 import { DomainError } from "@/lib/errors";
@@ -97,13 +98,13 @@ export async function createDeduction(ctx: AccessContext, input: z.input<typeof 
     );
   if (!emp) throw new PayrollDeductionError("Salarié introuvable dans cet établissement.", { code: "introuvable" });
   return dbx.transaction(async (tx) => {
+    const saisie = { organizationId: ctx.organizationId, ...d, status: "accepte", createdBy: ctx.userId };
+    const deja = await dejaSaisi(tx, schema.payrollDeductions, `retenue:${d.employeeId}`, saisie);
+    if (deja) return deja;
     const [row] = await tx
       .insert(schema.payrollDeductions)
       .values({
-        organizationId: ctx.organizationId,
-        ...d,
-        status: "accepte",
-        createdBy: ctx.userId,
+        ...saisie,
         decidedBy: ctx.userId,
         decidedAt: new Date(),
       })
@@ -130,19 +131,20 @@ export async function requestAdvance(
   const me = await myEmployee(ctx, dbx);
   if (!me || me.archivedAt) throw new PayrollDeductionError("Votre compte n'est relié à aucune fiche salarié.");
   const v = advanceRequestSchema.parse(input);
-  const open = await dbx
-    .select({ id: schema.payrollDeductions.id })
-    .from(schema.payrollDeductions)
-    .where(
-      and(
-        eq(schema.payrollDeductions.employeeId, me.id),
-        eq(schema.payrollDeductions.kind, "acompte"),
-        eq(schema.payrollDeductions.status, "demande"),
-        eq(schema.payrollDeductions.monthFrom, v.month),
-      ),
-    );
-  if (open.length) throw new PayrollDeductionError("Une demande d'acompte pour ce mois attend déjà une réponse.");
   return dbx.transaction(async (tx) => {
+    await unSeulGeste(tx, `retenue:${me.id}`);
+    const open = await tx
+      .select({ id: schema.payrollDeductions.id })
+      .from(schema.payrollDeductions)
+      .where(
+        and(
+          eq(schema.payrollDeductions.employeeId, me.id),
+          eq(schema.payrollDeductions.kind, "acompte"),
+          eq(schema.payrollDeductions.status, "demande"),
+          eq(schema.payrollDeductions.monthFrom, v.month),
+        ),
+      );
+    if (open.length) throw new PayrollDeductionError("Une demande d'acompte pour ce mois attend déjà une réponse.");
     const [row] = await tx
       .insert(schema.payrollDeductions)
       .values({

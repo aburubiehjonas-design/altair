@@ -348,7 +348,7 @@ export function ShiftKiosk({
           {c.initials}
         </span>
         <span className="min-w-0 flex-1">
-          <span className="block truncate text-base font-semibold text-fg">{c.name}</span>
+          <span className="block text-base font-semibold text-fg [overflow-wrap:anywhere]">{c.name}</span>
           <span className="block text-sm text-muted sm:truncate">
             {plannedText(c)
               ? `Planifié : ${plannedText(c)} | Pause : ${plannedBreak(c)} min`
@@ -387,7 +387,7 @@ export function ShiftKiosk({
           >
             {time}
           </p>
-          <p className="mt-1 truncate text-xs text-muted">{establishmentName}</p>
+          <p className="mt-1 text-xs text-muted [overflow-wrap:anywhere]">{establishmentName}</p>
           {eve && (
             <p className="mt-2 rounded-xl bg-surface px-3 py-1.5 text-sm font-medium text-fg" data-kiosk-eve>
               Service du {eve}, jusqu&apos;à {SERVICE_DAY_CUTOFF_HOUR} h
@@ -416,7 +416,7 @@ export function ShiftKiosk({
                   >
                     {c.initials}
                   </span>
-                  <p className="text-sm text-fg">
+                  <p className="min-w-0 text-sm text-fg [overflow-wrap:anywhere]">
                     <span className="font-semibold">{c.name}</span>{" "}
                     {c.missed && c.status !== "en_retard"
                       ? `n'a pas pointé pour le service de ${c.missed.replace(":", " h ")}`
@@ -623,7 +623,7 @@ function Detail({
           {c.initials}
         </span>
         <div className="min-w-0 flex-1">
-          <p className="truncate text-lg font-semibold">{c.name}</p>
+          <p className="text-lg font-semibold [overflow-wrap:anywhere]">{c.name}</p>
           <span className={`inline-block rounded-full px-2.5 py-0.5 text-xs font-semibold ${STATUS_CLASS[c.status]}`}>
             {KIOSK_STATUS_LABEL[c.status]}
           </span>

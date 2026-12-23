@@ -29,6 +29,7 @@ import {
 } from "@/lib/team/clock";
 import { assignSessions, shiftRange } from "@/lib/team/emargement";
 import { writeAudit } from "@/lib/services/core/audit";
+import { dejaSaisi } from "@/lib/services/core/double-geste";
 import { validateShift } from "@/lib/services/team/planning";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { loadAccessContext } from "@/lib/services/core/access";
@@ -1081,19 +1082,24 @@ export async function addManualEvent(
   // Mois clos (FIN-004) : les pointages d'un mois clôturé ne bougent plus (ils comptent dans sa masse salariale).
   await assertPeriodOpen(dbx, ctx.organizationId, establishmentId, v.day, (m) => new ClockError(m));
   return dbx.transaction(async (tx) => {
+    const saisie = {
+      organizationId: ctx.organizationId,
+      establishmentId,
+      employeeId: e.id,
+      kind: v.kind,
+      at,
+      day: v.day,
+      source: "manuel",
+      status: "ok",
+      reason: v.reason,
+      createdBy: ctx.userId,
+    };
+    const deja = await dejaSaisi(tx, schema.clockEvents, `clock:${e.id}`, saisie);
+    if (deja) return deja;
     const [row] = await tx
       .insert(schema.clockEvents)
       .values({
-        organizationId: ctx.organizationId,
-        establishmentId,
-        employeeId: e.id,
-        kind: v.kind,
-        at,
-        day: v.day,
-        source: "manuel",
-        status: "ok",
-        reason: v.reason,
-        createdBy: ctx.userId,
+        ...saisie,
         reviewedBy: ctx.userId,
         reviewedAt: now,
       })
