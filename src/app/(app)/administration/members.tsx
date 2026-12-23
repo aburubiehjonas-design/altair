@@ -12,10 +12,11 @@ import {
   type ModuleRoles,
 } from "@/lib/auth/module-roles";
 import type { PackCode } from "@/lib/modules/packs";
+import { cn } from "@/components/ui/cn";
 import { ActionForm } from "@/components/ui/action-form";
 import { Badge, Input, Label, Select } from "@/components/ui/primitives";
 import { ChevronRight, Plus } from "lucide-react";
-import { MemberList } from "./member-list";
+import { LongList } from "@/components/ui/long-list";
 import { inviteMemberAction } from "./member-actions";
 
 export type Est = { id: string; name: string };
@@ -238,7 +239,8 @@ export function RoleScope({
             </label>
           </>
         )}
-        <div className="flex flex-wrap gap-2 pl-6">
+        {/* Grand groupe : la liste défile dans son cadre, « Enregistrer » reste à portée (audit 360° C07-015). */}
+        <div className={cn("flex flex-wrap gap-2 pl-6", ests.length > 12 && "max-h-72 overflow-y-auto py-1")}>
           {ests.map((e) => (
             <label
               key={e.id}
@@ -331,10 +333,13 @@ export function MembersCard({
           </ActionForm>
         </div>
       </details>
-      <MemberList
+      <LongList
+        placeholder="Chercher un membre"
+        empty="Aucun membre ne correspond."
+        itemClassName="py-3 sm:py-4"
         rows={members.map((m) => ({
           id: m.id,
-          email: m.email,
+          member: m.email,
           search: `${m.name} ${m.email} ${ROLE_LABEL[m.role]} ${m.establishments.map((e) => e.name).join(" ")}`,
           node: (
             <div className="relative flex items-center gap-3 sm:gap-4">

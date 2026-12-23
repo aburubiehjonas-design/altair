@@ -8,6 +8,7 @@ import { listCompanies, listEstablishments } from "@/lib/services/account/struct
 import { getEmployer } from "@/lib/services/team/hr-documents";
 import { contractMentionsMissing } from "@/lib/team/documents";
 import { Alert, Badge, PageHeader } from "@/components/ui/primitives";
+import { LongList } from "@/components/ui/long-list";
 import { SettingsDisclosure, SettingsGroup, SettingsLink, SettingsPage } from "@/components/ui/settings-list";
 import { CompanyEditForm, CompanyForm, DeleteHoldingButton, EstablishmentForm, HoldingForm } from "./forms";
 import { canDeleteHolding, canDeleteStructure } from "@/lib/services/account/structure-deletion-rights";
@@ -71,66 +72,73 @@ export default async function AdminPage({
       )}
       <SettingsGroup title="Restaurants" icon={Store} tone="reglages" data-establishments>
         {ests.length === 0 && <p className="px-4 py-4 text-sm text-muted">Aucun établissement</p>}
-        {ests.map(({ e, companyName }) => {
-          const needs = contractNeeds.get(e.id) ?? [];
-          const address = [e.addressLine, e.postalCode, e.city].filter(Boolean).join(", ") || "Adresse non renseignée";
-          const where = (
-            <>
-              <span className="block truncate">
-                {address} · {companyName} <span className="capitalize">· {e.kind}</span>
-              </span>
-              <span className="num block truncate">
-                SIRET {e.siret ?? "non renseigné"} · APE {e.apeCode ?? "non renseigné"} ·{" "}
-                {e.idcc ? `IDCC ${e.idcc}` : "convention non renseignée"}
-              </span>
-              {needs.length > 0 && (
-                <span className="block whitespace-normal text-wait-deep">
-                  {/* Audit design D-16 (v0.755) : au téléphone, une ligne ; la liste complète reste sur la fiche du
-                      restaurant (un toucher) et sur ordinateur. */}
-                  <span className="sm:hidden">Contrats : {pluriel(needs.length, "information")} à compléter</span>
-                  <span className="max-sm:hidden">Pour remplir les contrats, il manque : {needs.join(", ")}.</span>
+        <LongList
+          placeholder="Chercher un restaurant"
+          empty="Aucun restaurant ne correspond."
+          filterClassName="p-3"
+          rows={ests.map(({ e, companyName }) => {
+            const needs = contractNeeds.get(e.id) ?? [];
+            const address =
+              [e.addressLine, e.postalCode, e.city].filter(Boolean).join(", ") || "Adresse non renseignée";
+            const where = (
+              <>
+                <span className="block truncate">
+                  {address} · {companyName} <span className="capitalize">· {e.kind}</span>
                 </span>
-              )}
-            </>
-          );
-          const value = needs.length ? (
-            <span className="inline-flex items-center gap-1.5 text-wait-deep" data-contract-needs={e.name}>
-              <span aria-hidden className="h-1.5 w-1.5 rounded-full bg-wait" />À compléter
-            </span>
-          ) : null;
-          return canManage ? (
-            <div key={e.id}>
-              <SettingsLink
-                href={`/administration/etablissements/${e.id}${needs.length ? "?onglet=employeur" : ""}`}
-                label={e.name}
-                hint={where}
-                value={value}
-                data-edit-establishment={e.name}
-              />
-              {/* Audit 360° C07-001 : chaque partie de la fiche à un toucher (avant : ouvrir la fiche, puis l'onglet). */}
-              {canTeam && (
-                <nav aria-label={`Fiche de ${e.name}`} className="flex flex-wrap gap-x-4 px-4 pb-2" data-fiche-links>
-                  {FICHE_PARTS.map((p) => (
-                    <Link
-                      key={p.label}
-                      href={`/administration/etablissements/${e.id}${p.query}`}
-                      className="inline-flex min-h-8 items-center text-meta font-semibold text-accent no-underline hover:underline pointer-coarse:min-h-11"
-                    >
-                      {p.label}
-                    </Link>
-                  ))}
-                </nav>
-              )}
-            </div>
-          ) : (
-            <div key={e.id} className="flex min-h-[52px] items-center gap-3 px-4 py-2">
-              <span className="min-w-0 flex-1">
-                <span className="block text-body font-medium text-fg">{e.name}</span>
-                <span className="block text-meta text-muted">{where}</span>
+                <span className="num block truncate">
+                  SIRET {e.siret ?? "non renseigné"} · APE {e.apeCode ?? "non renseigné"} ·{" "}
+                  {e.idcc ? `IDCC ${e.idcc}` : "convention non renseignée"}
+                </span>
+                {needs.length > 0 && (
+                  <span className="block whitespace-normal text-wait-deep">
+                    {/* Audit design D-16 (v0.755) : au téléphone, une ligne ; la liste complète reste sur la fiche du
+                      restaurant (un toucher) et sur ordinateur. */}
+                    <span className="sm:hidden">Contrats : {pluriel(needs.length, "information")} à compléter</span>
+                    <span className="max-sm:hidden">Pour remplir les contrats, il manque : {needs.join(", ")}.</span>
+                  </span>
+                )}
+              </>
+            );
+            const value = needs.length ? (
+              <span className="inline-flex items-center gap-1.5 text-wait-deep" data-contract-needs={e.name}>
+                <span aria-hidden className="h-1.5 w-1.5 rounded-full bg-wait" />À compléter
               </span>
-            </div>
-          );
-        })}
+            ) : null;
+            const node = canManage ? (
+              <div>
+                <SettingsLink
+                  href={`/administration/etablissements/${e.id}${needs.length ? "?onglet=employeur" : ""}`}
+                  label={e.name}
+                  hint={where}
+                  value={value}
+                  data-edit-establishment={e.name}
+                />
+                {/* Audit 360° C07-001 : chaque partie de la fiche à un toucher (avant : ouvrir la fiche, puis l'onglet). */}
+                {canTeam && (
+                  <nav aria-label={`Fiche de ${e.name}`} className="flex flex-wrap gap-x-4 px-4 pb-2" data-fiche-links>
+                    {FICHE_PARTS.map((p) => (
+                      <Link
+                        key={p.label}
+                        href={`/administration/etablissements/${e.id}${p.query}`}
+                        className="inline-flex min-h-8 items-center text-meta font-semibold text-accent no-underline hover:underline pointer-coarse:min-h-11"
+                      >
+                        {p.label}
+                      </Link>
+                    ))}
+                  </nav>
+                )}
+              </div>
+            ) : (
+              <div className="flex min-h-[52px] items-center gap-3 px-4 py-2">
+                <span className="min-w-0 flex-1">
+                  <span className="block text-body font-medium text-fg">{e.name}</span>
+                  <span className="block text-meta text-muted">{where}</span>
+                </span>
+              </div>
+            );
+            return { id: e.id, search: `${e.name} ${e.city ?? ""} ${e.siret ?? ""} ${companyName}`, node };
+          })}
+        />
         {canManage && (
           <SettingsDisclosure icon={Plus} tone="reglages" label="Nouvel établissement" data-add="establishment">
             <EstablishmentForm companies={companies} />
@@ -148,71 +156,87 @@ export default async function AdminPage({
         }
       >
         {companies.length === 0 && <p className="px-4 py-4 text-sm text-muted">Aucune société</p>}
-        {companies.map((c) => {
-          const owns = holdings.filter((h) => h.parentCompanyId === c.id);
-          const label = (
-            <span className="flex items-center gap-2">
-              {c.legalName}
-              {c.isHolding && <Badge tone="accent">Holding</Badge>}
-            </span>
-          );
-          const hint = [c.legalForm, c.siren ? `SIREN ${c.siren}` : "SIREN non renseigné"].filter(Boolean).join(" · ");
-          const parts = owns.map((h) => {
-            const pct = h.ownershipPct.replace(/\.?0+$/, "").replace(".", ",");
-            return (
-              <div key={h.id} className="text-meta text-muted">
-                détient <span className="num">{pct} %</span> de {name.get(h.childCompanyId)}
-                {mayDeleteHolding && (
-                  <DeleteHoldingButton
-                    id={h.id}
-                    label={`${c.legalName} détient ${pct} % de ${name.get(h.childCompanyId) ?? "—"}`}
-                  />
-                )}
-              </div>
+        <LongList
+          placeholder="Chercher une société"
+          empty="Aucune société ne correspond."
+          filterClassName="p-3"
+          rows={companies.map((c) => {
+            const search = `${c.legalName} ${c.siren ?? ""}`;
+            const owns = holdings.filter((h) => h.parentCompanyId === c.id);
+            const label = (
+              <span className="flex items-center gap-2">
+                {c.legalName}
+                {c.isHolding && <Badge tone="accent">Holding</Badge>}
+              </span>
             );
-          });
-          if (!canManage)
-            return (
-              <div key={c.id} className="px-4 py-2.5">
-                <span className="block text-body font-medium text-fg">{label}</span>
-                <span className="block text-meta text-muted">{hint}</span>
-                {parts}
-              </div>
-            );
-          return (
-            <SettingsDisclosure key={c.id} label={label} hint={hint} data-company-edit-toggle={c.legalName}>
-              {parts.length > 0 && <div className="mb-4 space-y-1">{parts}</div>}
-              <CompanyEditForm
-                company={{
-                  id: c.id,
-                  legalName: c.legalName,
-                  legalForm: c.legalForm,
-                  siren: c.siren,
-                  vatNumber: c.vatNumber,
-                  representativeName: c.hrSettings?.representativeName ?? null,
-                  representativeTitle: c.hrSettings?.representativeTitle ?? null,
-                  registeredAddress: c.hrSettings?.registeredAddress ?? null,
-                  isHolding: c.isHolding,
-                }}
-              />
-              {/* RG-10 : suppression à part, en bas de la fiche de la société. */}
-              {mayDelete && (
-                <div className="mt-4 border-t border-border pt-3" data-danger-zone>
-                  <p className="mb-1 text-meta text-muted">
-                    Supprimer la société efface aussi ses établissements et toutes leurs données.
-                  </p>
-                  <Link
-                    href={`/administration/societes/${c.id}/supprimer`}
-                    className="text-meta font-semibold text-danger hover:underline"
-                    data-delete-company={c.legalName}
-                  >
-                    Supprimer cette société…
-                  </Link>
+            const hint = [c.legalForm, c.siren ? `SIREN ${c.siren}` : "SIREN non renseigné"]
+              .filter(Boolean)
+              .join(" · ");
+            const parts = owns.map((h) => {
+              const pct = h.ownershipPct.replace(/\.?0+$/, "").replace(".", ",");
+              return (
+                <div key={h.id} className="text-meta text-muted">
+                  détient <span className="num">{pct} %</span> de {name.get(h.childCompanyId)}
+                  {mayDeleteHolding && (
+                    <DeleteHoldingButton
+                      id={h.id}
+                      label={`${c.legalName} détient ${pct} % de ${name.get(h.childCompanyId) ?? "—"}`}
+                    />
+                  )}
                 </div>
-              )}
-            </SettingsDisclosure>
-          );
-        })}
+              );
+            });
+            if (!canManage)
+              return {
+                id: c.id,
+                search,
+                node: (
+                  <div className="px-4 py-2.5">
+                    <span className="block text-body font-medium text-fg">{label}</span>
+                    <span className="block text-meta text-muted">{hint}</span>
+                    {parts}
+                  </div>
+                ),
+              };
+            return {
+              id: c.id,
+              search,
+              node: (
+                <SettingsDisclosure label={label} hint={hint} data-company-edit-toggle={c.legalName}>
+                  {parts.length > 0 && <div className="mb-4 space-y-1">{parts}</div>}
+                  <CompanyEditForm
+                    company={{
+                      id: c.id,
+                      legalName: c.legalName,
+                      legalForm: c.legalForm,
+                      siren: c.siren,
+                      vatNumber: c.vatNumber,
+                      representativeName: c.hrSettings?.representativeName ?? null,
+                      representativeTitle: c.hrSettings?.representativeTitle ?? null,
+                      registeredAddress: c.hrSettings?.registeredAddress ?? null,
+                      isHolding: c.isHolding,
+                    }}
+                  />
+                  {/* RG-10 : suppression à part, en bas de la fiche de la société. */}
+                  {mayDelete && (
+                    <div className="mt-4 border-t border-border pt-3" data-danger-zone>
+                      <p className="mb-1 text-meta text-muted">
+                        Supprimer la société efface aussi ses établissements et toutes leurs données.
+                      </p>
+                      <Link
+                        href={`/administration/societes/${c.id}/supprimer`}
+                        className="text-meta font-semibold text-danger hover:underline"
+                        data-delete-company={c.legalName}
+                      >
+                        Supprimer cette société…
+                      </Link>
+                    </div>
+                  )}
+                </SettingsDisclosure>
+              ),
+            };
+          })}
+        />
         {/* RG-01 et C07-002 : sociétés et participations concernent tout le groupe, réservées à l'accès à tous les restaurants. */}
         {wholeGroup && (
           <SettingsDisclosure icon={Plus} tone="reglages" label="Nouvelle société" data-add="company">
