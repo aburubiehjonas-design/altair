@@ -1,4 +1,5 @@
 "use client";
+import { sansCoupure } from "@/lib/web/coupure-reseau";
 import { Img } from "@/components/ui/img";
 import { useActionState, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -51,15 +52,16 @@ export function DocStrip({
     if (!list.length) return;
     setBusy(true);
     setError(null);
+    const envoyer = sansCoupure(addAction);
     for (const f of list) {
       const { blob, name } = await prepare(f);
       const fd = new FormData();
       fd.set("kind", kind);
       fd.set("targetId", targetId);
       fd.append("doc", blob, name);
-      const res = await addAction(idle, fd);
+      const res = await envoyer(idle, fd);
       if (res.status === "error") {
-        setError(`${f.name} : ${res.message}`);
+        setError(res.message?.startsWith(`« ${name} »`) ? res.message : `${f.name} : ${res.message}`);
         break;
       }
     }

@@ -1,4 +1,5 @@
 "use client";
+import { formulaireRefuse } from "@/lib/web/poids-envoi";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { retouchePhoto } from "@/lib/web/retouche-photo";
@@ -22,6 +23,11 @@ export function GooglePhotoUpload({ establishmentId }: { establishmentId: string
       const f = new FormData();
       f.set("photo", retouch ? await retouchePhoto(file) : file);
       f.set("establishmentId", establishmentId);
+      const refus = formulaireRefuse(f);
+      if (refus) {
+        errors.push(refus);
+        continue;
+      }
       try {
         const r = await uploadGooglePhotoAction(f);
         if (r.ok) ok++;

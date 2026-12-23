@@ -26,7 +26,10 @@ export default async function SignupPage() {
         <div role="status" className="space-y-3 text-sm" data-signup-unavailable>
           <p>{UNAVAILABLE_MESSAGE[avail.reason]}</p>
           <p className="text-muted">Aucun compte n&apos;a été créé et aucune information n&apos;a été enregistrée.</p>
-          <Link href="/login" className="text-accent hover:underline">
+          <Link
+            href="/login"
+            className="text-accent hover:underline inline-flex min-h-6 items-center pointer-coarse:min-h-11"
+          >
             Retour à la connexion
           </Link>
         </div>
