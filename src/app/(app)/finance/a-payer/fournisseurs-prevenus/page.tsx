@@ -77,8 +77,8 @@ export default async function SupplierNoticesPage() {
                   type="submit"
                   className={
                     settings.enabled
-                      ? "inline-flex h-10 items-center rounded-btn border border-border bg-surface px-4 text-sm font-semibold shadow-xs hover:bg-surface-2"
-                      : "inline-flex h-10 items-center rounded-btn bg-accent px-4 text-sm font-semibold text-white shadow-accent hover:bg-accent-strong"
+                      ? "inline-flex min-h-10 max-w-full items-center rounded-btn border border-border bg-surface px-4 text-sm font-semibold shadow-xs hover:bg-surface-2"
+                      : "inline-flex min-h-10 max-w-full items-center rounded-btn bg-accent px-4 text-sm font-semibold text-white shadow-accent hover:bg-accent-strong"
                   }
                 >
                   {settings.enabled ? "Arrêter les e-mails" : "Prévenir mes fournisseurs"}

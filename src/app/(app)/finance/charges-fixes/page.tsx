@@ -209,7 +209,7 @@ export default async function FixedChargesPage({
             {shown.map((x) => (
               <li key={x.category} className="flex items-start justify-between gap-3 py-2" data-category={x.category}>
                 <div>
-                  <p className="font-medium">{x.label}</p>
+                  <p className="font-medium [overflow-wrap:anywhere]">{x.label}</p>
                   {x.pennylane.length > 0 ? (
                     <p className="text-xs text-muted">
                       <Badge tone="success">Pennylane</Badge>{" "}
@@ -329,7 +329,7 @@ export default async function FixedChargesPage({
             {data.manual.map((x) => (
               <li key={x.id} className="flex flex-wrap items-center justify-between gap-3 py-2">
                 <div>
-                  <p className="font-medium">{x.label}</p>
+                  <p className="font-medium [overflow-wrap:anywhere]">{x.label}</p>
                   <p className="text-xs text-muted">
                     {/* Audit 100/100 C-08 : la fréquence exacte et les dates réellement couvertes. */}
                     {x.recurrence === "none"
