@@ -35,9 +35,12 @@ export default async function PlatformSecurityPage() {
           <p className="mb-2 text-xs text-muted">
             Essais refusés sur la page de connexion, toutes adresses confondues.
           </p>
-          <ul className="grid grid-cols-3 gap-3">
+          <ul className="grid gap-3 sm:grid-cols-3">
             {tiles.map(([n, label]) => (
-              <li key={label} className="rounded-[var(--radius-card)] border border-border bg-surface px-4 py-3">
+              <li
+                key={label}
+                className="flex items-baseline gap-3 rounded-[var(--radius-card)] border border-border bg-surface px-4 py-3 sm:block"
+              >
                 <span className="num block text-2xl font-semibold text-fg">{nf.format(n)}</span>
                 <span className="block text-xs leading-snug text-muted">{label}</span>
               </li>
