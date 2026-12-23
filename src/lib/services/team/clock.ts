@@ -48,6 +48,7 @@ import {
 import { assertPeriodOpen } from "@/lib/services/finance/period-guard";
 import { DomainError } from "@/lib/errors";
 import { isCalendarDay } from "@/lib/format/date-heure";
+import { motifSaisi } from "@/lib/format/motif";
 
 export class ClockError extends DomainError {}
 
@@ -1156,7 +1157,7 @@ export async function cancelEvent(
   const before = await loadEvent(ctx, id, dbx);
   if (before.status === "annule") throw new ClockError("Pointage déjà annulé.");
   await assertPeriodOpen(dbx, ctx.organizationId, before.establishmentId, before.day, (m) => new ClockError(m));
-  const r = reason.trim();
+  const r = motifSaisi(reason);
   if (r.length < 3) throw new ClockError("Motif obligatoire (3 caractères au moins).");
   await dbx.transaction(async (tx) => {
     const [row] = await tx

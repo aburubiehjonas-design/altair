@@ -39,6 +39,7 @@ import { dispatchNotification, membersWith } from "@/lib/services/core/notificat
 
 import { HaccpError } from "@/lib/haccp/errors";
 import { pluriel } from "@/lib/format/pluriel";
+import { motifSaisi } from "@/lib/format/motif";
 export { HaccpError };
 
 const isUuid = (v: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
@@ -497,7 +498,7 @@ export async function recordTemperatures(
 
 export async function cancelReading(ctx: AccessContext, id: string, reason: string, dbx: DB = defaultDb) {
   assertPermission(ctx, "haccp.manage");
-  const why = reason.trim();
+  const why = motifSaisi(reason);
   if (why.length < 3) throw new HaccpError("Indiquez le motif de l'annulation.");
   if (!isUuid(id)) throw new HaccpError("Relevé introuvable.", { code: "introuvable" });
   const [r] = await dbx
@@ -1165,7 +1166,7 @@ async function linkReceptionLots(
 
 export async function cancelReceptionControl(ctx: AccessContext, id: string, reason: string, dbx: DB = defaultDb) {
   assertPermission(ctx, "haccp.manage");
-  const why = reason.trim();
+  const why = motifSaisi(reason);
   if (why.length < 3) throw new HaccpError("Indiquez le motif de l'annulation.");
   const c = await getReceptionControl(ctx, id, dbx);
   if (c.control.cancelledAt) throw new HaccpError("Ce contrôle est déjà annulé.");
