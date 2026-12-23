@@ -190,7 +190,7 @@ export function ChecklistFillForm({
         <button
           type="submit"
           disabled={pending || done < items.length}
-          className="h-14 w-full rounded-xl bg-accent text-base font-semibold text-white shadow-accent hover:bg-accent-strong disabled:opacity-50"
+          className="h-14 w-full rounded-xl bg-accent text-base font-semibold text-white shadow-accent hover:bg-accent-strong disabled:border disabled:border-border disabled:bg-surface-2 disabled:text-muted disabled:shadow-none"
         >
           {pending
             ? "Enregistrement…"

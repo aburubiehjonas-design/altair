@@ -1,6 +1,6 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { createElement } from "react";
+import { createElement, type FC, type PropsWithChildren } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { PHONE_MORE_STEP, PhoneMore } from "@/components/ui/phone-more";
@@ -13,7 +13,9 @@ const pages = readdirSync(dir, { recursive: true, encoding: "utf8" })
   .map((f) => ({ f, src: readFileSync(join(dir, f), "utf8") }));
 
 const more = (count: number, props = {}) =>
-  renderToStaticMarkup(createElement(PhoneMore, { count, children: createElement("ul"), ...props }));
+  renderToStaticMarkup(
+    createElement(PhoneMore as FC<PropsWithChildren<{ count: number }>>, { count, ...props }, createElement("ul")),
+  );
 
 describe("PhoneMore", () => {
   it("replie au-delà du pas et dit combien de lignes restent", () => {
