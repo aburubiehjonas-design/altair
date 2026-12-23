@@ -30,6 +30,7 @@ import { isMoment } from "@/lib/ops/service";
 import { proofPhoto } from "@/lib/services/haccp/photo-proof";
 
 import { offlineTime, type OfflineMark } from "@/lib/haccp/offline-time";
+import { correctiveTextProblem } from "@/lib/haccp/corrective-text";
 export type { OfflineMark };
 
 const isUuid = (v: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
@@ -1175,7 +1176,7 @@ export async function recordOilCheck(
   now: Date = new Date(),
 ) {
   assertPermission(ctx, "haccp.record");
-  const checkedAt = input.offline ? offlineTime(input.offline, now) : null;
+  const checkedAt = input.offline ? offlineTime(input.offline, now, hasPermission(ctx, "haccp.manage")) : null;
   const clientRef = input.offline?.clientRef ?? null;
   const data = oilCheckSchema.parse(input);
   await requireEstablishment(ctx, data.establishmentId, dbx);
@@ -1200,6 +1201,8 @@ export async function recordOilCheck(
     throw new HaccpError(
       `Non conforme (${check.problems.join(", ")}) : indiquez l'action corrective (huile changée, thermostat baissé…).`,
     );
+  if (!check.conform && correctiveTextProblem(data.correctiveAction))
+    throw new HaccpError(`Action corrective : ${correctiveTextProblem(data.correctiveAction)}`);
   return dbx.transaction(async (tx) => {
     const [row] = await tx
       .insert(schema.oilChecks)
