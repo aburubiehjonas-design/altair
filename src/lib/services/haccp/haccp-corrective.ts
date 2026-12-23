@@ -5,7 +5,7 @@
  * - Le planning sert de calendrier d'ouverture : un jour sans personne au planning (alors que l'établissement en a un) est réputé fermé.
  * Rien ici n'est un seuil réglementaire : « à valider par un professionnel » (K-060).
  */
-import { parisDayBetween, parisDayIs } from "@/lib/db/paris-day";
+import { parisDayBetween } from "@/lib/db/paris-day";
 import { serviceDayIs, serviceDayOf, serviceTimeOf } from "@/lib/db/service-day";
 import { serviceDay } from "@/lib/haccp/service-time";
 import { and, desc, eq, gt, gte, inArray, isNotNull, isNull, lt, sql } from "drizzle-orm";
@@ -480,7 +480,7 @@ async function activityOnDay(dbx: DB, establishmentId: string, day: string): Pro
       exists (select 1 from ${R} where ${R.establishmentId} = ${establishmentId} and ${R.cancelledAt} is null and ${serviceDayIs(R.readAt, day)})
       or exists (select 1 from ${C} where ${C.establishmentId} = ${establishmentId} and ${C.cancelledAt} is null and ${serviceDayIs(C.doneAt, day)})
       or exists (select 1 from ${K} where ${K.establishmentId} = ${establishmentId} and ${K.cancelledAt} is null and ${serviceDayIs(K.doneAt, day)})
-      or exists (select 1 from ${RC} where ${RC.establishmentId} = ${establishmentId} and ${RC.cancelledAt} is null and ${parisDayIs(RC.receivedAt, day)})
+      or exists (select 1 from ${RC} where ${RC.establishmentId} = ${establishmentId} and ${RC.cancelledAt} is null and ${serviceDayIs(RC.receivedAt, day)})
       or exists (select 1 from ${CE} where ${CE.establishmentId} = ${establishmentId} and ${CE.day} = ${day}::date)
       or exists (select 1 from ${S} where ${S.establishmentId} = ${establishmentId} and ${S.businessDate} = ${day}::date)
     ) as any`);

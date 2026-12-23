@@ -1,11 +1,10 @@
 /**
  * Suivi HACCP jour par jour (v0.159) : pour chaque jour, ce qui est fait sur ce qui est attendu, module par module,
  * calculé à partir des enregistrements et du paramétrage (équipements, plan de nettoyage, listes de contrôle). Rien à saisir.
- * Le jour est la journée de service (4 h à 4 h, C01-001) : un nettoyage de fermeture à 0 h 30 compte pour la veille. Les
- * livraisons restent au jour civil, comme la date prévue de la commande.
+ * Le jour est la journée de service (4 h à 4 h, C01-001) : un nettoyage de fermeture à 0 h 30 compte pour la veille.
+ * Livraisons : le contrôle suit la même journée ; le bon de commande garde sa date prévue.
  * Un jour sans personne au planning (alors que l'établissement en a un) est marqué fermé.
  */
-import { parisDayBetween } from "@/lib/db/paris-day";
 import { serviceDayBetween, serviceDayOf } from "@/lib/db/service-day";
 import { serviceDay } from "@/lib/haccp/service-time";
 import { and, eq, isNull, sql } from "drizzle-orm";
@@ -18,7 +17,6 @@ import { cleaningDueOn } from "@/lib/services/haccp/haccp-routines";
 
 const addDays = (day: string, n: number) =>
   new Date(Date.parse(`${day}T12:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
-const dayOf = (col: unknown) => sql`(${col} AT TIME ZONE 'Europe/Paris')::date`;
 
 export type DailyModule = "temperatures" | "receptions" | "nettoyage" | "checklists" | "huiles" | "tracabilite";
 /** expected null : pas d'objectif paramétré, seul le nombre fait est affiché. */
@@ -159,14 +157,14 @@ export async function haccpDailyGrid(
       )
       .groupBy(sql`1`),
     dbx
-      .select({ day: sql<string>`${dayOf(RC.receivedAt)}::text`, n: sql<number>`count(*)::int` })
+      .select({ day: sql<string>`${serviceDayOf(RC.receivedAt)}::text`, n: sql<number>`count(*)::int` })
       .from(RC)
       .where(
         and(
           eq(RC.organizationId, org),
           eq(RC.establishmentId, establishmentId),
           isNull(RC.cancelledAt),
-          parisDayBetween(RC.receivedAt, from, to),
+          serviceDayBetween(RC.receivedAt, from, to),
         ),
       )
       .groupBy(sql`1`),

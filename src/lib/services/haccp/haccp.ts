@@ -4,7 +4,6 @@
  * une erreur s'annule avec un motif (trace conservée, garde en base) ; une non-conformité exige une action corrective.
  */
 import { typedNumber } from "@/lib/format/nombre-saisi";
-import { parisDayBetween } from "@/lib/db/paris-day";
 import { serviceDayBetween, serviceDayIs, serviceDayOf } from "@/lib/db/service-day";
 import { serviceDay } from "@/lib/haccp/service-time";
 import { countsAsRound } from "@/lib/db/reading-rounds";
@@ -1376,7 +1375,7 @@ export async function listReceptionControls(
       and(
         eq(c.organizationId, ctx.organizationId),
         inArray(c.establishmentId, establishmentIds),
-        parisDayBetween(c.receivedAt, period.from, period.to),
+        serviceDayBetween(c.receivedAt, period.from, period.to),
       ),
     )
     .orderBy(desc(c.receivedAt))

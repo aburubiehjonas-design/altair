@@ -9,6 +9,7 @@ import { equipmentKindLabel, formatRange, formatTemperature } from "@/lib/haccp/
 import { Alert, Badge, Card, EmptyState, PageHeader, tableClass } from "@/components/ui/primitives";
 import { PhoneMore } from "@/components/ui/phone-more";
 import { ScopeFilter } from "@/components/shell/period-filter";
+import { serviceDay } from "@/lib/haccp/service-time";
 import { loadScope } from "../../scope-data";
 import { cancelReadingAction } from "../actions";
 import { CancelForm } from "../cancel-form";
@@ -29,7 +30,7 @@ export default async function TemperaturesPage({
   const s = await requirePage("haccp.view");
   const sp = await searchParams;
   const one = (k: string) => (Array.isArray(sp[k]) ? sp[k]![0] : sp[k]) ?? "";
-  const scope = await loadScope(s.ctx, sp);
+  const scope = await loadScope(s.ctx, sp, { today: serviceDay(new Date()) });
   const canManage = hasPermission(s.ctx, "haccp.manage");
   const equipmentId = one("eq") || null;
   const nc = one("nc") === "1";
