@@ -3,6 +3,7 @@
  * où l'équipe doit les faire, calculée à partir du paramétrage (heures des relevés, plan de nettoyage, listes de contrôle,
  * livraisons attendues) et de ce qui est déjà enregistré. Fonctions pures : aucune lecture de base ici.
  */
+import { SERVICE_DAY_CUTOFF_HOUR } from "@/lib/team/clock";
 import { whyFor, type WhyText } from "./why";
 
 export type NowKind = "releve" | "nettoyage" | "liste" | "reception";
@@ -28,7 +29,11 @@ export const SOON_MINUTES = 60;
 
 const HHMM = /^([01]\d|2[0-3]):([0-5]\d)$/;
 export const isHHMM = (s: string) => HHMM.test(s);
-export const toMinutes = (s: string) => Number(s.slice(0, 2)) * 60 + Number(s.slice(3, 5));
+/** Minutes dans la journée de service : 00:30 (avant 5 h) vient après 23:30, comme « 24:30 » (service-day.ts). */
+export const toMinutes = (s: string) => {
+  const h = Number(s.slice(0, 2));
+  return (h < SERVICE_DAY_CUTOFF_HOUR ? h + 24 : h) * 60 + Number(s.slice(3, 5));
+};
 
 /** Heures des tournées par défaut, selon le nombre de relevés par jour : avant le service de midi, puis du soir. */
 export const DEFAULT_READING_TIMES: Record<number, string[]> = {
@@ -208,7 +213,7 @@ export function buildNowList(i: NowInput): NowTask[] {
   return out.sort(
     (a, b) =>
       rank[a.state] - rank[b.state] ||
-      (a.dueBy ?? "99:99").localeCompare(b.dueBy ?? "99:99") ||
+      (a.dueBy ? toMinutes(a.dueBy) : 9999) - (b.dueBy ? toMinutes(b.dueBy) : 9999) ||
       a.title.localeCompare(b.title, "fr"),
   );
 }

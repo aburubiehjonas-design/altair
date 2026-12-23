@@ -6,6 +6,8 @@ describe("catégorie de contrôle à réception devinée (v0.250)", () => {
     expect(guessReceptionCategory("Saumon frais", null)).toBe("poisson");
     expect(guessReceptionCategory("Steak haché 15 %", "Boucherie")).toBe("viande_hachee");
     expect(guessReceptionCategory("Entrecôte", "Boucherie")).toBe("viande");
+    expect(guessReceptionCategory("Foie de veau", "Boucherie")).toBe("abats");
+    expect(guessReceptionCategory("Rognons de veau")).toBe("abats");
     expect(guessReceptionCategory("Suprême de poulet", null)).toBe("volaille");
     expect(guessReceptionCategory("Beurre doux", "Crèmerie")).toBe("laitier");
     expect(guessReceptionCategory("Frites", "Surgelés")).toBe("surgele");

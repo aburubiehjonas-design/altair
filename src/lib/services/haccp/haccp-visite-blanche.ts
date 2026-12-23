@@ -4,6 +4,7 @@
  */
 import { db as defaultDb, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
+import { serviceDay } from "@/lib/haccp/service-time";
 import { visiteBlanche, type Completion, type VisiteInput, type VisiteResult } from "@/lib/haccp/visite-blanche";
 import { haccpDashboard } from "@/lib/services/haccp/haccp";
 import { haccpDailyGrid, type DailyGrid, type DailyModule } from "@/lib/services/haccp/haccp-daily";
@@ -17,7 +18,6 @@ import { requireEstablishment } from "@/lib/services/core/scope";
 
 export const VISITE_WINDOW_DAYS = 30;
 
-const parisDay = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(d);
 const addDays = (day: string, n: number) =>
   new Date(Date.parse(`${day}T12:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
 const ageDays = (last: Date | null, now: Date) =>
@@ -50,7 +50,7 @@ export async function haccpVisiteBlanche(
 ): Promise<VisiteBlancheReport> {
   assertPermission(ctx, "haccp.view");
   await requireEstablishment(ctx, establishmentId, dbx);
-  const yesterday = addDays(parisDay(now), -1);
+  const yesterday = addDays(serviceDay(now), -1);
   const [grid, [board], routines, traces, opened, corrective, pest, lab] = await Promise.all([
     haccpDailyGrid(ctx, establishmentId, { days: VISITE_WINDOW_DAYS, endDay: yesterday, now }, dbx),
     haccpDashboard(ctx, [establishmentId], now, dbx),

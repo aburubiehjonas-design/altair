@@ -12,7 +12,7 @@ import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { HaccpError } from "@/lib/haccp/errors";
 import { DrawnSignatureError, parseDrawnSignature } from "@/lib/documents/drawn-signature";
 import { hashToken } from "@/lib/services/core/auth";
-import { openCorrectiveActionTx } from "@/lib/services/haccp/haccp-corrective";
+import { closeForCancelledSourceTx, openCorrectiveActionTx } from "@/lib/services/haccp/haccp-corrective";
 import { dispatchNotification, membersWith } from "@/lib/services/core/notification-center";
 import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
@@ -534,6 +534,7 @@ export async function cancelVisit(ctx: AccessContext, visitId: string, reason: s
       before: { ...v, signature: undefined },
       after: { ...after!, signature: undefined },
     });
+    await closeForCancelledSourceTx(tx, ctx, { source: "nuisibles", sourceIds: [v.id], why });
   });
 }
 

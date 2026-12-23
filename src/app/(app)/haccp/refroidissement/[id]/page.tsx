@@ -175,11 +175,11 @@ export default async function CoolingDetailPage({
                 <dd>{p.comment}</dd>
               </div>
             )}
-            <p className="border-t border-border pt-3 text-xs leading-relaxed text-muted">
-              Heures posées par le serveur à chaque mesure. Aucun point n&apos;est calculé entre deux mesures. Un
-              enregistrement ne se modifie pas : une erreur est annulée avec un motif et reste visible.
-            </p>
           </dl>
+          <p className="mt-3 border-t border-border pt-3 text-xs leading-relaxed text-muted">
+            Heures posées par le serveur à chaque mesure. Aucun point n&apos;est calculé entre deux mesures. Un
+            enregistrement ne se modifie pas : une erreur est annulée avec un motif et reste visible.
+          </p>
         </Card>
       </div>
     </>

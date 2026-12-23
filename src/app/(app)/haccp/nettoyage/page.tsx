@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { PhoneMore } from "@/components/ui/phone-more";
 import { Camera } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
@@ -106,53 +107,93 @@ export default async function CleaningPage({
             {!history.length ? (
               <EmptyState title="Aucun nettoyage enregistré">Rien pour l&apos;instant.</EmptyState>
             ) : (
-              <div className="overflow-x-auto">
-                <table className={tableClass}>
-                  <thead>
-                    <tr>
-                      <th>Date et heure</th>
-                      <th>Poste</th>
-                      <th>Fait par</th>
-                      <th></th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {history.map(({ record: r, task, zone, by, hasPhoto }) => (
-                      <tr key={r.id} className={r.cancelledAt ? "opacity-50" : undefined}>
-                        <td className="num whitespace-nowrap">{fmtDateTime(r.doneAt)}</td>
-                        <td>
-                          {task}
-                          {hasPhoto && (
-                            <a
-                              href={`/haccp/nettoyage/photo/${r.id}`}
-                              target="_blank"
-                              rel="noopener"
-                              className="ml-2 inline-flex items-center gap-1 text-xs font-semibold text-accent underline underline-offset-2"
-                              data-cleaning-photo-link
-                            >
-                              <Camera className="h-3.5 w-3.5" aria-hidden />
-                              photo
-                            </a>
-                          )}
-                          <p className="text-xs text-muted">
-                            {zone}
-                            {r.comment ? ` · ${r.comment}` : ""}
-                          </p>
-                          {r.cancelledAt && (
-                            <p className="text-xs">
-                              <Badge>annulé</Badge> {r.cancelReason}
+              <>
+                {/* Téléphone (audit 360° C01-008) : une ligne par nettoyage, « Fait par » n'était plus lisible dans le tableau. */}
+                <div className="sm:hidden">
+                  <PhoneMore count={history.length} step={10}>
+                    <ul className="divide-y divide-border" data-cleaning-list>
+                      {history.map(({ record: r, task, zone, by, hasPhoto }) => (
+                        <li key={r.id} className={`flex items-start gap-3 py-3 ${r.cancelledAt ? "opacity-50" : ""}`}>
+                          <div className="min-w-0 flex-1">
+                            <p className="font-medium text-fg">{task}</p>
+                            <p className="text-xs text-muted">
+                              {zone}
+                              {r.comment ? ` · ${r.comment}` : ""}
                             </p>
-                          )}
-                        </td>
-                        <td className="text-xs">{by}</td>
-                        <td className="text-right">
+                            <p className="mt-0.5 text-xs text-muted">
+                              <span className="num">{fmtDateTime(r.doneAt)}</span> · {by}
+                            </p>
+                            {hasPhoto && (
+                              <a
+                                href={`/haccp/nettoyage/photo/${r.id}`}
+                                target="_blank"
+                                rel="noopener"
+                                className="inline-flex min-h-11 items-center gap-1 text-xs font-semibold text-accent underline underline-offset-2"
+                              >
+                                <Camera className="h-3.5 w-3.5" aria-hidden />
+                                Voir la photo
+                              </a>
+                            )}
+                            {r.cancelledAt && (
+                              <p className="text-xs">
+                                <Badge>annulé</Badge> {r.cancelReason}
+                              </p>
+                            )}
+                          </div>
                           {canManage && !r.cancelledAt && <CancelForm id={r.id} action={cancelCleaningAction} />}
-                        </td>
+                        </li>
+                      ))}
+                    </ul>
+                  </PhoneMore>
+                </div>
+                <div className="hidden overflow-x-auto sm:block">
+                  <table className={tableClass}>
+                    <thead>
+                      <tr>
+                        <th>Date et heure</th>
+                        <th>Poste</th>
+                        <th>Fait par</th>
+                        <th></th>
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+                    </thead>
+                    <tbody>
+                      {history.map(({ record: r, task, zone, by, hasPhoto }) => (
+                        <tr key={r.id} className={r.cancelledAt ? "opacity-50" : undefined}>
+                          <td className="num whitespace-nowrap">{fmtDateTime(r.doneAt)}</td>
+                          <td>
+                            {task}
+                            {hasPhoto && (
+                              <a
+                                href={`/haccp/nettoyage/photo/${r.id}`}
+                                target="_blank"
+                                rel="noopener"
+                                className="ml-2 inline-flex items-center gap-1 text-xs font-semibold text-accent underline underline-offset-2"
+                                data-cleaning-photo-link
+                              >
+                                <Camera className="h-3.5 w-3.5" aria-hidden />
+                                photo
+                              </a>
+                            )}
+                            <p className="text-xs text-muted">
+                              {zone}
+                              {r.comment ? ` · ${r.comment}` : ""}
+                            </p>
+                            {r.cancelledAt && (
+                              <p className="text-xs">
+                                <Badge>annulé</Badge> {r.cancelReason}
+                              </p>
+                            )}
+                          </td>
+                          <td className="text-xs">{by}</td>
+                          <td className="text-right">
+                            {canManage && !r.cancelledAt && <CancelForm id={r.id} action={cancelCleaningAction} />}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </>
             )}
           </Card>
         </div>

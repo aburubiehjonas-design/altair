@@ -8,7 +8,7 @@ import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import { dispatchNotification, membersWith } from "@/lib/services/core/notification-center";
-import { openCorrectiveActionTx } from "@/lib/services/haccp/haccp-corrective";
+import { closeForCancelledSourceTx, openCorrectiveActionTx } from "@/lib/services/haccp/haccp-corrective";
 import { HaccpError } from "@/lib/haccp/errors";
 import { sniffMime } from "@/lib/services/team/employee-space";
 import { writeAudit } from "@/lib/services/core/audit";
@@ -295,6 +295,7 @@ export async function cancelLabVisit(ctx: AccessContext, visitId: string, reason
       entityId: v.id,
       after: { cancelReason: why },
     });
+    await closeForCancelledSourceTx(tx, ctx, { source: "laboratoire", sourceIds: [v.id], why });
   });
 }
 

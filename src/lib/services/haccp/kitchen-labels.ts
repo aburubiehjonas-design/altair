@@ -8,6 +8,7 @@
  */
 import { and, asc, desc, eq, gte, inArray, isNull, or, sql } from "drizzle-orm";
 import { z } from "zod";
+import { isCalendarDay } from "@/lib/format/date-heure";
 import { contient } from "@/lib/db/contient";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
@@ -250,14 +251,14 @@ export const printLabelSchema = z.object({
     .optional()
     .nullable()
     .transform((v) => v || null)
-    .refine((v) => v === null || /^\d{4}-\d{2}-\d{2}$/.test(v), "Date invalide"),
+    .refine((v) => v === null || isCalendarDay(v), "Date invalide"),
   days: optDays(90),
   originalDlc: z
     .string()
     .optional()
     .nullable()
     .transform((v) => v || null)
-    .refine((v) => v === null || /^\d{4}-\d{2}-\d{2}$/.test(v), "Date d'origine invalide"),
+    .refine((v) => v === null || isCalendarDay(v), "Date d'origine invalide"),
   /** Nature de la date d'origine (v0.399) : DLC (par défaut) ou DDM. */
   originalDateKind: z
     .string()
