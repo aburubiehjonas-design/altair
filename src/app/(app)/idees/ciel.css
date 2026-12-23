@@ -34,6 +34,7 @@
   background: radial-gradient(120% 90% at 18% 0%, hsl(var(--hue) 90% 58% / 0.55), transparent 70%), linear-gradient(165deg, hsl(var(--hue) 70% 45% / 0.5), rgb(10 32 74 / 0.75));
   box-shadow: 0 1px 0 rgb(255 255 255 / 0.45) inset, 0 5px 0 hsl(var(--hue) 60% 20% / 0.9), 0 24px 40px -10px hsl(var(--hue) 90% 50% / 0.65);
 }
+.tile:has(:checked) > .text-muted { color: #f2f6ff; }
 .tile:has(:focus-visible) { outline: 2px solid #ffffff; outline-offset: 3px; }
 /* Astre de chaque type : une planète éclairée, l'icône posée dessus, un anneau qui tourne autour. */
 .orb { position: relative; display: grid; place-items: center; width: 3rem; height: 3rem; margin-bottom: 0.3rem; transform-style: preserve-3d; perspective: 240px; }
@@ -76,7 +77,8 @@
 @media (pointer: fine) { .glass:not(:focus-within) { transform: rotateY(calc(var(--tilt-x, 0) * 1deg)) rotateX(calc(var(--tilt-y, 0) * 1deg)); } }
 @media (prefers-reduced-motion: no-preference) {
   .glass { animation: glass-in 900ms var(--ease-out-soft) backwards; }
-  .glass::before { animation: turn 9s linear infinite; }
+  /* Trois tours puis repos : ce liseré est redessiné par le processeur, pas par la carte graphique. */
+  .glass::before { animation: turn 9s linear 3; }
   .orb::after { animation: orbit 7s linear infinite; }
   .tile:has(:checked) .orb::after { animation-duration: 2.4s; }
   .launch::after { animation: launch-gleam 5s ease-in-out infinite; }

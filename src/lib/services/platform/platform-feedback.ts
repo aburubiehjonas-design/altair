@@ -1,9 +1,9 @@
 /**
  * Admin ALTAIR › Demandes (v0.800) : idées, demandes de modification, problèmes et questions de tous les restaurants
- * (écrits depuis l'ampoule, voir core/feedback.ts). Réservé aux administrateurs ALTAIR, droit relu en base à chaque appel.
+ * (écrits depuis le logo IA.LTAIR, voir core/feedback.ts). Réservé aux administrateurs ALTAIR, droit relu en base à chaque appel.
  * Seules les demandes que les restaurants ont eux-mêmes envoyées à ALTAIR sont lues, jamais une donnée métier.
  */
-import { and, asc, desc, eq, isNull, sql, type SQL } from "drizzle-orm";
+import { and, asc, desc, eq, isNull, ne, sql, type SQL } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { withoutTenant } from "@/lib/db/tenant";
@@ -11,7 +11,7 @@ import { STATUS_CODES, statusDef, type AdminFilter, KIND_CODES } from "@/lib/fee
 import { feedbackAnswerMail } from "@/lib/mail/messages";
 import { CURRENT_RELEASE } from "@/lib/releases";
 import { writeAudit } from "@/lib/services/core/audit";
-import { dispatchNotification } from "@/lib/services/core/notification-center";
+import { dispatchNotification, type NotificationInput } from "@/lib/services/core/notification-center";
 import { PlatformActionError, assertPlatformAdmin } from "@/lib/services/platform/platform";
 
 const F = schema.feedbackItems,
@@ -229,7 +229,7 @@ async function answerRequestUnscoped(
       ip: meta.ip,
     });
     const st = statusDef(d.status);
-    const sent = await dispatchNotification(tx, it.organizationId, [it.authorId], {
+    const notice: NotificationInput = {
       category: "feedback_reponse",
       kind: changed ? (delivered ? "feedback_livree" : "feedback_statut") : "feedback_reponse",
       title: changed ? `${st.label} : ${it.title}` : `ALTAIR vous a répondu : ${it.title}`,
@@ -243,12 +243,24 @@ async function answerRequestUnscoped(
           note: d.message,
           link: `${cfg.appUrl}/idees/${id}`,
         }),
-    });
+    };
+    const sent = await dispatchNotification(tx, it.organizationId, [it.authorId], notice);
+    // La direction qui a écrit dans l'échange attend aussi la réponse.
+    const others = await tx
+      .selectDistinct({ id: C.userId })
+      .from(C)
+      .where(and(eq(C.feedbackId, id), eq(C.kind, "commentaire"), ne(C.userId, it.authorId)));
+    const more = await dispatchNotification(
+      tx,
+      it.organizationId,
+      others.map((o) => o.id),
+      notice,
+    );
     return {
       organizationId: it.organizationId,
       changed,
       notified: sent.inApp + sent.email + sent.push > 0,
-      email: sent.email > 0,
+      email: sent.email + more.email > 0,
     };
   });
 }

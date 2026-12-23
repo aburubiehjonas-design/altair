@@ -1,6 +1,7 @@
 # Feuille de route
 
 **23/12/2026 (v0.813)** : RH, tour 1 : pointeuse juste pour les services coupés, de nuit et en prêt ; motifs d'absence des collègues privés.
+**23/12/2026 (v0.808)** : audit complet d'IA.LTAIR : ciel plus fluide, saisie gardée en cas de coupure de réseau (tous les formulaires), limite d'envois infaillible.
 **23/12/2026 (v0.807)** : HACCP, actions correctives vagues refusées aussi sur huiles, températures produit et refroidissements ; huile hors ligne 72 h pour un responsable ; lien des températures souligné, recherches par période plus rapides.
 **22/12/2026 (v0.803)** : IA.LTAIR en relief : petit logo animé dans la barre du haut, formulaire dans le ciel 3D.
 **22/12/2026 (v0.800)** : ampoule « idées et demandes » pour chaque compte, page IA.LTAIR, avancement et réponses, suivi dans Admin ALTAIR › Demandes (K-797).
