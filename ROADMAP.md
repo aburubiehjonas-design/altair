@@ -1,5 +1,6 @@
 # Feuille de route
 
+**23/12/2026 (v0.871)** : HACCP, cases de l'arbre de décision du plan sanitaire assez grandes au doigt ; import de l'historique et accès contrôleur revérifiés.
 **23/12/2026 (v0.863)** : HACCP, sécurité de chaque fonction vérifiée ; aide « Qui êtes-vous ? » sur la tablette ; dossier PDF refusé affiché sur sa page ; températures des alertes écrites à la française.
 **23/12/2026 (v0.861)** : RH : Fin de mois plus rapide ; heures exactes d'un salarié qui travaille dans deux restaurants le même jour ; bande d'heures prête pour le passage à 2027.
 
