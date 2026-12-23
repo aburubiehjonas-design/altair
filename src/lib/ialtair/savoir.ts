@@ -1,0 +1,255 @@
+/**
+ * Ce que IA.LTAIR explique et calcule sans lire aucune donnée (v0.893) : définitions de la restauration, règles HCR déjà
+ * sourcées dans l'aide (`RULE_HELP`), conversions HT/TTC, pourcentages et prix de vente. Aucun flottant : `Money`/`D`.
+ */
+import { D, Money, formatEUR, toDecimal } from "@/lib/finance";
+import { RULE_HELP } from "@/lib/help/rules";
+
+export interface Definition {
+  titre: string;
+  texte: string;
+  formule?: string;
+  source?: { label: string; url: string };
+  page?: { href: string; label: string };
+}
+
+interface Entree extends Definition {
+  mots: RegExp;
+}
+const mots = (re: string) => new RegExp(`(?<= |^)(?:${re})(?= |$)`);
+
+const DEFINITIONS: readonly Entree[] = [
+  {
+    mots: mots("prime cost"),
+    titre: "Prime cost",
+    texte:
+      "Vos deux plus gros coûts réunis : les marchandises et le personnel. Repère usuel en restauration : 65 % du CA HT au plus (un repère, pas une norme).",
+    formule: "(coût des marchandises + coût du personnel) ÷ CA HT × 100",
+    page: { href: "/finance/resultat", label: "Résultat" },
+  },
+  {
+    mots: mots("food cost|cout matiere|ratio matiere"),
+    titre: "Coût matière (food cost)",
+    texte:
+      "La part du chiffre d'affaires dépensée en nourriture. Repère usuel : 30 % du CA HT, variable selon la carte (un repère, pas une norme).",
+    formule: "coût des marchandises consommées ÷ CA HT × 100",
+    page: { href: "/finance/resultat", label: "Résultat" },
+  },
+  {
+    mots: mots("masse salariale|cout du personnel"),
+    titre: "Masse salariale",
+    texte:
+      "Les salaires bruts et les cotisations patronales de l'équipe. Repère usuel : 35 % du CA HT (un repère, pas une norme).",
+    formule: "(salaires bruts + cotisations patronales) ÷ CA HT × 100",
+    page: { href: "/finance/masse-salariale", label: "Masse salariale" },
+  },
+  {
+    mots: mots("tickets? moyens?"),
+    titre: "Ticket moyen",
+    texte: "Ce que dépense en moyenne un client, ou une table si l'on compte par ticket.",
+    formule: "CA TTC ÷ nombre de couverts (ou de tickets)",
+    page: { href: "/ventes", label: "Ventes" },
+  },
+  {
+    mots: mots("seuil de rentabilite|point mort"),
+    titre: "Seuil de rentabilité",
+    texte: "Le chiffre d'affaires à partir duquel vous ne perdez plus d'argent. Au-dessus, vous en gagnez.",
+    formule: "charges fixes ÷ taux de marge sur coûts variables",
+    page: { href: "/finance/previsions", label: "Prévisions" },
+  },
+  {
+    mots: mots("marges? brutes?"),
+    titre: "Marge brute",
+    texte: "Ce qu'il reste des ventes une fois les marchandises payées, avant salaires, loyer et énergie.",
+    formule: "CA HT − coût des marchandises",
+    page: { href: "/finance/resultat", label: "Résultat" },
+  },
+  {
+    mots: mots("coefficients?(?: multiplicateurs?)?"),
+    titre: "Coefficient multiplicateur",
+    texte: "Le nombre par lequel vous multipliez le coût matière d'un plat pour obtenir son prix de vente.",
+    formule: "prix de vente HT ÷ coût matière HT",
+    page: { href: "/menus", label: "Fiches techniques" },
+  },
+  {
+    mots: mots("ebe|excedent brut d exploitation"),
+    titre: "Excédent brut d'exploitation (EBE)",
+    texte:
+      "Ce que l'activité rapporte avant les amortissements, les intérêts d'emprunt et l'impôt sur les bénéfices.",
+    formule: "marge brute − autres achats et charges externes − impôts et taxes − personnel",
+    page: { href: "/finance/pre-bilan", label: "Pré-bilan" },
+  },
+  {
+    mots: mots("couverts?"),
+    titre: "Couvert",
+    texte: "Une personne servie. Une table de quatre personnes compte quatre couverts et un seul ticket.",
+  },
+  {
+    mots: mots("demarque|pertes? (?:de )?stock"),
+    titre: "Démarque",
+    texte:
+      "La différence entre le stock qui devrait rester et le stock compté : casse, produits périmés, erreurs de portion, vol.",
+    formule: "stock théorique − stock compté",
+    page: { href: "/stocks", label: "Stocks" },
+  },
+  {
+    mots: mots("dlc|date limite de consommation"),
+    titre: "DLC",
+    texte:
+      "Date limite de consommation, « à consommer jusqu'au ». Passée cette date, un produit fragile ne se sert plus et se jette.",
+    page: { href: "/haccp/etiquettes", label: "Étiquettes HACCP" },
+  },
+  {
+    mots: mots("ddm|dluo|date de durabilite minimale"),
+    titre: "DDM",
+    texte:
+      "Date de durabilité minimale, « à consommer de préférence avant ». Passée cette date, le produit peut perdre en goût sans être dangereux.",
+    page: { href: "/haccp/etiquettes", label: "Étiquettes HACCP" },
+  },
+  {
+    mots: mots("pms|plan de maitrise sanitaire"),
+    titre: "Plan de maîtrise sanitaire (PMS)",
+    texte:
+      "Le dossier qui décrit comment votre cuisine maîtrise l'hygiène : bonnes pratiques, points HACCP, traçabilité. Il est demandé lors d'un contrôle.",
+    page: { href: "/haccp/pms", label: "PMS" },
+  },
+  {
+    mots: mots("haccp"),
+    titre: "HACCP",
+    texte:
+      "La méthode qui repère les dangers en cuisine (froid, cuisson, contamination) et fixe les contrôles à faire et à noter.",
+    page: { href: "/haccp", label: "HACCP" },
+  },
+  {
+    mots: mots("ht|ttc|hors taxes?"),
+    titre: "HT et TTC",
+    texte:
+      "HT : le prix sans la TVA, votre vrai revenu. TTC : ce que paie le client. La TVA encaissée est ensuite reversée à l'État.",
+    formule: "TTC = HT × (1 + taux de TVA)",
+  },
+];
+
+/** Règles du travail HCR : la phrase et la source officielle de l'aide, jamais reformulées. */
+const REGLES: readonly { mots: RegExp; code: keyof typeof RULE_HELP; titre: string }[] = [
+  {
+    mots: mots("(?:heures?|duree|temps) (?:\\w+ ){0,4}(?:max|maximum|maximale?|par semaine)|48 ?h(?:eures)?"),
+    code: "semaine_max",
+    titre: "Durée maximale par semaine",
+  },
+  { mots: mots("(?:heures?|duree) (?:\\w+ ){0,4}par jour"), code: "jour_max", titre: "Durée maximale par jour" },
+  { mots: mots("heures? sup(?:plementaires?)?"), code: "heures_sup", titre: "Heures supplémentaires" },
+  { mots: mots("heures? complementaires?"), code: "heures_complementaires", titre: "Heures complémentaires" },
+  { mots: mots("repos (?:hebdomadaire|hebdo|par semaine)|jours? de repos"), code: "repos_hebdo", titre: "Repos de la semaine" },
+  { mots: mots("repos(?: quotidien| entre)?|11 ?h(?:eures)?"), code: "repos_quotidien", titre: "Repos entre deux journées" },
+  { mots: mots("(?:temps de |duree de |la |une )?pauses?"), code: "pause", titre: "Pause" },
+  { mots: mots("amplitude"), code: "amplitude", titre: "Amplitude de la journée" },
+  { mots: mots("coupures?"), code: "temps_partiel", titre: "Coupures à temps partiel" },
+  { mots: mots("titres? de (?:travail|sejour)"), code: "titre_travail", titre: "Titre de travail" },
+];
+
+const DEMANDE =
+  /^(?:c est quoi|qu est ce (?:que|qu)(?: c est(?: que)?)?(?: le| la| les| un| une| l)? |que (?:veut dire|signifie)|definition|definis|explique|ca veut dire quoi|a quoi (?:sert|correspond)|comment (?:se )?(?:calcule|calculer|est calcule))|(?:veut dire|c est quoi|signifie)(?: quoi)?$/;
+
+/** « C'est quoi le prime cost ? » ; `null` si la question demande un chiffre et non une explication. */
+export function definir(texte: string): Definition | null {
+  if (!DEMANDE.test(texte)) return null;
+  return DEFINITIONS.find((d) => d.mots.test(texte)) ?? null;
+}
+
+/** Règle HCR demandée (« combien d'heures sup », « temps de pause »). */
+export function regleDuTravail(texte: string): Definition | null {
+  const r = REGLES.find((x) => x.mots.test(texte));
+  if (!r) return null;
+  const h = RULE_HELP[r.code];
+  return { titre: r.titre, texte: h.text, source: h.source };
+}
+
+/* ───────── Calculs ───────── */
+
+const TAUX = [
+  { taux: "10", dit: "sur place et plats à emporter à consommer tout de suite" },
+  { taux: "20", dit: "alcool" },
+  { taux: "5.5", dit: "produits à conserver" },
+] as const;
+const NOMBRE = "(\\d{1,9}(?:,\\d{1,4})?)";
+const lire = (s: string) => toDecimal(s.replace(",", "."), "nombre");
+const pc = (d: D) => `${d.toDecimalPlaces(2, D.ROUND_HALF_UP).toString().replace(".", ",")} %`;
+
+export interface Calcul {
+  titre: string;
+  texte: string;
+  detail: string[];
+}
+
+/** « 1200 HT en TTC à 10 % », « 15 % de 2300 », « prix de vente pour un coût de 4,50 à 30 % », « vendu 18 HT, coût 4,50 ». */
+export function calculer(texte: string): Calcul | null {
+  const q = texte.replace(/€/g, " € ").replace(/euros?/g, "€").replace(/ ?%/g, " %").replace(/\s+/g, " ").trim();
+  let m = new RegExp(`${NOMBRE}(?: €)? (ht|ttc)(?: (?:en|vers|=|font|fait|combien|ca fait))*(?: combien)?(?: en)?(?: (ht|ttc))?`).exec(q);
+  if (m && (m[3] || /tva|ht (?:en|vers)|ttc (?:en|vers)|combien/.test(q)) && m[2] !== m[3] && !/cout|vendu/.test(q)) {
+    const de = m[2]!,
+      base = Money.of(lire(m[1]!));
+    const ecrit = new RegExp(`(?:a|tva(?: a| de)?|taux(?: de)?) ${NOMBRE} %`).exec(q) ?? new RegExp(`${NOMBRE} %`).exec(q);
+    const taux = ecrit ? [{ taux: lire(ecrit[1]!).toString(), dit: "taux demandé" }] : TAUX;
+    const lignes = taux.map(({ taux: t, dit }) => {
+      const k = lire(String(t).replace(".", ",")).div(100).plus(1);
+      const autre = de === "ht" ? base.mul(k).round() : base.div(k).round();
+      const tva = de === "ht" ? autre.sub(base) : base.sub(autre);
+      return {
+        autre,
+        texte: `TVA ${String(t).replace(".", ",")} % (${dit}) : ${formatEUR(autre)} ${de === "ht" ? "TTC" : "HT"}, dont ${formatEUR(tva)} de TVA`,
+      };
+    });
+    return {
+      titre: de === "ht" ? "Du HT au TTC" : "Du TTC au HT",
+      texte: ecrit
+        ? `${formatEUR(base)} ${de.toUpperCase()} font ${formatEUR(lignes[0]!.autre)} ${de === "ht" ? "TTC" : "HT"}.`
+        : `${formatEUR(base)} ${de.toUpperCase()}, selon le taux de TVA :`,
+      detail: lignes.map((l) => l.texte),
+    };
+  }
+  m = new RegExp(`(?:cout(?: matiere)?|coute)(?: de| est| a)? ${NOMBRE}`).exec(q);
+  if (m) {
+    const cout = Money.of(lire(m[1]!));
+    const vendu = new RegExp(`(?:vendu|vente|prix de vente|vends)(?: a| de| est)? ${NOMBRE}(?: €)?(?: (ht|ttc))?`).exec(q);
+    if (vendu && !cout.isZero()) {
+      const ttc = vendu[2] === "ttc";
+      const prix = Money.of(lire(vendu[1]!));
+      const ht = ttc ? prix.div(new D("1.1")).round() : prix;
+      if (ht.isZero()) return null;
+      const marge = ht.sub(cout);
+      return {
+        titre: "Marge d'un plat",
+        texte: `Marge : ${formatEUR(marge)} HT par portion, soit ${pc(marge.amount.div(ht.amount).times(100))} du prix.`,
+        detail: [
+          ttc
+            ? `Prix de vente : ${formatEUR(prix)} TTC, soit ${formatEUR(ht)} HT avec une TVA de 10 %`
+            : `Prix de vente : ${formatEUR(ht)} HT`,
+          `Coût matière : ${formatEUR(cout)}, soit ${pc(cout.amount.div(ht.amount).times(100))} du prix HT`,
+          `Coefficient : ${ht.amount.div(cout.amount).toDecimalPlaces(2, D.ROUND_HALF_UP).toString().replace(".", ",")}`,
+        ],
+      };
+    }
+    const ratio = new RegExp(`${NOMBRE} %`).exec(q);
+    const coef = new RegExp(`coef(?:ficient)?(?: de)? ${NOMBRE}`).exec(q);
+    const p = ratio ? lire(ratio[1]!) : null,
+      c = coef ? lire(coef[1]!) : null;
+    if ((p && p.gt(0) && p.lt(100)) || (c && c.gt(0))) {
+      const ht = (c ? cout.mul(c) : cout.div(p!.div(100))).round();
+      return {
+        titre: "Prix de vente conseillé",
+        texte: `Prix de vente : ${formatEUR(ht)} HT, soit ${formatEUR(ht.mul(new D("1.1")).round())} TTC avec une TVA de 10 %.`,
+        detail: [
+          c
+            ? `${formatEUR(cout)} × coefficient ${coef![1]} = ${formatEUR(ht)} HT`
+            : `${formatEUR(cout)} ÷ ${ratio![1]} % = ${formatEUR(ht)} HT`,
+        ],
+      };
+    }
+  }
+  m = new RegExp(`${NOMBRE} % (?:de|sur) ${NOMBRE}(?: |$)`).exec(q);
+  if (m && !/(?:janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre)/.test(q)) {
+    const r = Money.of(lire(m[2]!).times(lire(m[1]!)).div(100)).round();
+    return { titre: "Pourcentage", texte: `${m[1]} % de ${m[2]} font ${formatEUR(r).replace(/\s?€$/, "")}.`, detail: [] };
+  }
+  return null;
+}

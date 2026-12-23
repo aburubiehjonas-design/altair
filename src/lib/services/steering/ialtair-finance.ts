@@ -1,0 +1,781 @@
+/** Réponses d'IA.LTAIR sur les ventes, les coûts, le résultat, la banque et les prévisions (v0.893). Lecture seule. */
+import {
+  BENCHMARKS,
+  D,
+  FORECAST_MAX_DAYS,
+  Money,
+  NOT_PROVIDED,
+  UNCLASSIFIED,
+  daysInPeriod,
+  figureChange,
+  formatEUR,
+  toDecimal,
+  type Figure,
+  type OperatingResult,
+  type Period,
+} from "@/lib/finance";
+import { hasPermission } from "@/lib/auth/permissions";
+import { pluriel } from "@/lib/format/pluriel";
+import { addDaysIso, monthOf } from "@/lib/reports/period";
+import { JOURS_FR, lirePeriode, nomJour, periodeTexte, rangJour, type PeriodeLue } from "@/lib/ialtair/periode";
+import { monthPace } from "@/lib/ialtair/regles";
+import { chiffre, evolution, minuscule, valeur, type Chiffre } from "@/lib/ialtair/reponse";
+import { listSalesTotals } from "@/lib/services/finance/sales";
+import { profitability } from "@/lib/services/finance/forecast";
+import { calendarForecast } from "@/lib/services/finance/forecast-calendar";
+import { budgetVsActual } from "@/lib/services/finance/budget";
+import { payableTotals, payables } from "@/lib/services/finance/payables";
+import { treasury } from "@/lib/services/finance/bank";
+import { laborAlertThresholds } from "@/lib/services/team/payroll-cost";
+import { getOperatingResult, getSalesMetrics } from "@/lib/services/steering/reporting";
+import {
+  ACHATS_INCOMPLETS,
+  LIGNES_MAX,
+  achatsIncomplets,
+  aVenir,
+  absent,
+  blocChiffres,
+  lienPeriode,
+  lienSite,
+  periodeDe,
+  references,
+  type Demande,
+  type Reponseur,
+} from "@/lib/services/steering/ialtair-commun";
+
+const frDate = (d: string) => d.split("-").reverse().join("/");
+const pct1 = (d: D) => `${d.toDecimalPlaces(1, D.ROUND_HALF_UP).toFixed(1).replace(".", ",")} %`;
+
+/** CA HT, TTC et couverts d'une période depuis les ventes : le seul droit nécessaire est « Voir les ventes ». */
+async function ventes(d: Demande, period: Period) {
+  const rows = await listSalesTotals(d.ctx, d.ids, period);
+  const base = { period, isDemo: d.isDemo, sources: ["Ventes importées dans ALTAIR (la caisse reste la référence)"] };
+  const vide = !rows.length;
+  const sansCouverts = rows.some((r) => r.covers === null);
+  const couverts = rows.reduce((n, r) => n + (r.covers ?? 0), 0);
+  const parSite = new Map<string, Money>();
+  const parJour = new Map<string, Money>();
+  for (const r of rows) {
+    parSite.set(r.establishmentId, (parSite.get(r.establishmentId) ?? Money.zero()).add(Money.of(r.amountHt)));
+    parJour.set(r.businessDate, (parJour.get(r.businessDate) ?? Money.zero()).add(Money.of(r.amountHt)));
+  }
+  const jours = parJour.size,
+    attendus = daysInPeriod(period);
+  const rien = vide ? ["Aucune vente importée sur la période."] : [];
+  const ht = Money.sum(rows.map((r) => Money.of(r.amountHt))),
+    ttc = Money.sum(rows.map((r) => Money.of(r.amountTtc)));
+  const fiable = vide ? ("none" as const) : ("high" as const);
+  const ca = chiffre({
+    ...base,
+    key: "ialtair.ca_ht",
+    label: "CA HT",
+    value: vide ? null : ht.toFixed(),
+    unit: "EUR",
+    formula: "Somme des ventes HT importées de la période",
+    reliability: fiable,
+    warnings: rien,
+  });
+  return {
+    ca,
+    caTtc: chiffre({
+      ...base,
+      key: "ialtair.ca_ttc",
+      label: "CA TTC",
+      value: vide ? null : ttc.toFixed(),
+      unit: "EUR",
+      formula: "Somme des ventes TTC importées de la période",
+      reliability: fiable,
+      warnings: rien,
+    }),
+    couverts: chiffre({
+      ...base,
+      key: "ialtair.couverts",
+      label: "Couverts",
+      value: vide || couverts === 0 ? null : String(couverts),
+      unit: "count",
+      formula: "Somme des couverts des ventes importées",
+      reliability: sansCouverts ? "medium" : fiable,
+      warnings: vide
+        ? rien
+        : couverts === 0
+          ? ["Votre caisse ne transmet pas le nombre de couverts."]
+          : sansCouverts
+            ? ["Des ventes n'ont pas de nombre de couverts : le total réel est plus élevé."]
+            : [],
+    }),
+    ticket: chiffre({
+      ...base,
+      key: "ialtair.ticket_moyen",
+      label: "Ticket moyen TTC par couvert",
+      // Des couverts manquent : diviser tout le CA par une partie des clients gonflerait le ticket.
+      value: vide || couverts === 0 || sansCouverts ? null : ttc.div(couverts).round().toFixed(),
+      unit: "EUR_per_cover",
+      formula: "CA TTC ÷ couverts",
+      reliability: fiable,
+      warnings: vide ? rien : sansCouverts ? ["Couverts incomplets : le ticket moyen par couvert serait faux."] : [],
+    }),
+    parSite,
+    parJour,
+    jours,
+    attendus,
+  };
+}
+
+export const ca: Reponseur = async (d) => {
+  const p = periodeDe(d, "ca");
+  if (aVenir(d, p)) return prevision(d);
+  const c = references(d, p);
+  const [v, avant, an] = await Promise.all([ventes(d, p.period), ventes(d, c.avant), ventes(d, c.an)]);
+  const dit = p.period.from === p.period.to ? p.dit : periodeTexte(p.period);
+  const points = [
+    evolution(v.ca, avant.ca, `${minuscule(c.avantDit)} (${periodeTexte(c.avant)})`),
+    evolution(v.ca, an.ca, `l'an dernier (${periodeTexte(c.an)})`),
+  ]
+    .filter((x) => x !== null)
+    .map((t) => `CA HT ${t}.`);
+  // D'où vient l'écart : plus de clients, ou des clients qui dépensent plus.
+  const dc = figureChange(v.couverts, avant.couverts),
+    dt = figureChange(v.ticket, avant.ticket);
+  if (dc.text && dt.text)
+    points.push(
+      `D'où vient l'écart (${minuscule(c.avantDit)}) : couverts ${dc.text.replace(/^-/, "−")}, ticket moyen ${dt.text.replace(/^-/, "−")}.`,
+    );
+  const meilleur = [...v.parJour].sort((a, b) => b[1].compare(a[1]))[0];
+  if (v.parJour.size >= 5 && meilleur)
+    points.push(`Meilleure journée : ${nomJour(meilleur[0])} ${frDate(meilleur[0])}, ${formatEUR(meilleur[1])} HT.`);
+  const compare = (k: "ca" | "couverts" | "ticket"): Chiffre => ({
+    figure: v[k],
+    avant: avant[k],
+    avantDit: c.avantDit,
+    an: an[k],
+    anDit: c.anDit,
+  });
+  return blocChiffres("ca", d, p, {
+    texte: absent(v.ca)
+      ? `Je n'ai aucune vente (${dit}) : je ne peux pas donner de chiffre d'affaires.`
+      : `${valeur(v.ca)} HT, soit ${valeur(v.caTtc)} TTC (${dit}).`,
+    points,
+    chiffres: absent(v.ca) ? [] : [compare("ca"), compare("couverts"), compare("ticket")],
+    certitude: absent(v.ca) ? "absente" : v.jours < v.attendus && v.jours < 0.6 * v.attendus ? "partielle" : "sure",
+    aSavoir: [
+      ...(!absent(v.ca) && v.jours < v.attendus
+        ? [`Ventes trouvées sur ${v.jours} des ${v.attendus} jours : les autres sont fermés ou pas encore importés.`]
+        : []),
+      ...(absent(v.ca) ? ["Vérifiez que votre caisse est reliée et que les ventes de ces jours sont importées."] : []),
+    ],
+    ...(d.ids.length > 1 && !absent(v.ca) && d.ids.length <= 40
+      ? {
+          tableau: {
+            titre: "Par établissement",
+            colonnes: ["Établissement", "CA HT", "Avant"],
+            nombres: [1, 2],
+            lignes: d.sites
+              .map((s) => ({ s, x: v.parSite.get(s.id) ?? null, y: avant.parSite.get(s.id) ?? null }))
+              .sort((a, b) => (b.x ?? Money.zero()).compare(a.x ?? Money.zero()))
+              .slice(0, LIGNES_MAX)
+              .map(({ s, x, y }) => [
+                s.name,
+                x ? formatEUR(x) : "Donnée manquante",
+                y ? formatEUR(y) : "Donnée manquante",
+              ]),
+            ...(d.sites.length > LIGNES_MAX ? { reste: `${d.sites.length - LIGNES_MAX} autres établissements.` } : {}),
+          },
+        }
+      : {}),
+    liens: [
+      absent(v.ca) && hasPermission(d.ctx, "connect.view")
+        ? { href: "/ventes/caisse", label: "Relier ma caisse" }
+        : lienPeriode(d, "/ventes", "Voir les ventes", p),
+    ],
+  });
+};
+
+export const couverts: Reponseur = async (d) => {
+  const p = periodeDe(d, "couverts");
+  const c = references(d, p);
+  const [v, avant, an] = await Promise.all([ventes(d, p.period), ventes(d, c.avant), ventes(d, c.an)]);
+  const k = (x: "couverts" | "ticket"): Chiffre => ({
+    figure: v[x],
+    avant: avant[x],
+    avantDit: c.avantDit,
+    an: an[x],
+    anDit: c.anDit,
+  });
+  let texte = `${valeur(v.couverts)} couverts, ${valeur(v.ticket)} TTC par couvert.`;
+  if (absent(v.couverts))
+    texte = absent(v.ca)
+      ? "Je n'ai aucune vente sur cette période."
+      : "Votre caisse ne transmet pas les couverts : je ne peux pas calculer de ticket moyen par personne.";
+  else if (absent(v.ticket)) texte = `${valeur(v.couverts)} couverts au moins. Des couverts manquent : je ne donne pas de ticket moyen.`;
+  return blocChiffres("couverts", d, p, {
+    texte,
+    chiffres: [k("couverts"), k("ticket")],
+    liens: [lienPeriode(d, "/ventes", "Voir les ventes", p)],
+  });
+};
+
+const metriques = (d: Demande, period: Period) => getSalesMetrics(d.ctx, d.ids, period);
+
+export const ventesDetail: Reponseur = async (d) => {
+  // « Le meilleur jour de la semaine » parle d'un jour type, pas de la semaine en cours : 8 semaines entières.
+  const parJour = /jours?/.test(d.texte) && !/(?:hier|aujourd)/.test(d.texte);
+  if (parJour) {
+    const texte = d.texte.replace(/(?:jours?|par jour) (?:de |dans )?la semaine/g, "jour");
+    const p = lirePeriode(texte, d.today) ?? lirePeriode("8 dernieres semaines", d.today)!;
+    const v = await ventes(d, p.period);
+    const sommes = JOURS_FR.map((nom, i) => {
+      const xs = [...v.parJour].filter(([j]) => rangJour(j) === i).map(([, m]) => m);
+      return { nom, n: xs.length, moyenne: xs.length ? Money.sum(xs).div(xs.length).round() : null };
+    });
+    const connus = sommes.filter((s) => s.moyenne).sort((a, b) => b.moyenne!.compare(a.moyenne!));
+    const premier = connus[0],
+      dernier = connus.at(-1);
+    return blocChiffres("ventes_detail", d, p, {
+      titre: "Ventes par jour de la semaine",
+      texte:
+        premier && dernier && connus.length > 1
+          ? `Votre meilleur jour est le ${premier.nom} (${formatEUR(premier.moyenne!)} HT en moyenne), le plus calme le ${dernier.nom} (${formatEUR(dernier.moyenne!)} HT).`
+          : "Il n'y a pas assez de jours de vente pour comparer les jours de la semaine.",
+      chiffres: [],
+      certitude: connus.length > 1 ? "sure" : "absente",
+      sources: v.ca.sources,
+      tableau: {
+        colonnes: ["Jour", "CA HT moyen", "Jours comptés"],
+        nombres: [1, 2],
+        lignes: sommes.map((s) => [s.nom, s.moyenne ? formatEUR(s.moyenne) : "Aucune vente", String(s.n)]),
+      },
+      liens: [lienPeriode(d, "/ventes/analyse", "Analyser les ventes", p)],
+    });
+  }
+  const p = periodeDe(d, "ventes_detail");
+  const m = await metriques(d, p.period);
+  const choix = /heure|pointe/.test(d.texte)
+    ? { b: m.byHour, nom: "heure" }
+    : /canal|canaux|emporter|sur place|uber|deliveroo/.test(d.texte)
+      ? { b: m.byChannel, nom: "canal" }
+      : /categorie/.test(d.texte)
+        ? { b: m.byCategory, nom: "catégorie" }
+        : /famille/.test(d.texte)
+          ? { b: m.byFamily, nom: "famille" }
+          : { b: m.byService, nom: "service" };
+  const rows = choix.b.rows.filter((r) => r.ht.value !== null);
+  // « Non renseigné » n'est pas un service : il ne peut pas être « le plus fort ».
+  const connues = rows.filter((r) => r.label !== NOT_PROVIDED && r.label !== UNCLASSIFIED);
+  const tete = [...connues].sort((a, b) => toDecimal(b.ht.value!).comparedTo(toDecimal(a.ht.value!)))[0];
+  const couvre = choix.b.coverage.value === null ? new D(0) : toDecimal(choix.b.coverage.value);
+  return blocChiffres("ventes_detail", d, p, {
+    titre: `Ventes par ${choix.nom}`,
+    texte: tete
+      ? `Le plus fort : ${tete.label}, ${valeur(tete.ht)} HT, soit ${valeur(tete.sharePct)} du CA.`
+      : `Vos ventes importées ne donnent pas le détail par ${choix.nom}.`,
+    chiffres: [],
+    certitude: tete ? (couvre.gte(90) ? "sure" : "partielle") : "absente",
+    sources: tete ? tete.ht.sources : [],
+    ...(rows.length
+      ? {
+          tableau: {
+            colonnes: [choix.nom.charAt(0).toUpperCase() + choix.nom.slice(1), "CA HT", "Part"],
+            nombres: [1, 2],
+            lignes: rows.slice(0, 12).map((r) => [r.label, valeur(r.ht), valeur(r.sharePct)]),
+          },
+        }
+      : {}),
+    aSavoir: choix.b.coverage.warnings.slice(0, 2),
+    liens: [lienPeriode(d, "/ventes/analyse", "Analyser les ventes", p)],
+  });
+};
+
+export const meilleuresVentes: Reponseur = async (d) => {
+  const p = periodeDe(d, "meilleures_ventes");
+  const m = await metriques(d, p.period);
+  const moins = /le moins|moins vendu/.test(d.texte);
+  const n = Math.min(20, Math.max(3, Number(/top (\d+)/.exec(d.texte)?.[1] ?? 5)));
+  const rows = m.topProducts.rows.filter((r) => r.ht.value !== null);
+  const liste = (moins ? [...rows].reverse() : rows).slice(0, n);
+  return blocChiffres("meilleures_ventes", d, p, {
+    titre: moins ? "Produits les moins vendus" : "Produits les plus vendus",
+    texte: liste.length
+      ? `${moins ? "En bas de la liste" : "En tête"} : ${liste[0]!.label}, ${valeur(liste[0]!.ht)} HT.`
+      : "Aucun produit vendu n'est connu sur cette période.",
+    chiffres: [],
+    certitude: liste.length ? "sure" : "absente",
+    sources: liste[0]?.ht.sources ?? [],
+    ...(liste.length
+      ? {
+          tableau: {
+            colonnes: ["Produit", "Quantité", "CA HT", "Part"],
+            nombres: [1, 2, 3],
+            lignes: liste.map((r) => [r.label, r.quantity ? valeur(r.quantity) : "—", valeur(r.ht), valeur(r.sharePct)]),
+          },
+        }
+      : {}),
+    aSavoir: ["Classement par chiffre d'affaires HT."],
+    liens: [lienPeriode(d, "/ventes/analyse", "Analyser les ventes", p)],
+  });
+};
+
+export const tva: Reponseur = async (d) => {
+  const p = periodeDe(d, "tva");
+  const m = await metriques(d, p.period);
+  return blocChiffres("tva", d, p, {
+    texte: absent(m.vatCollected)
+      ? "Aucune vente importée sur cette période : pas de TVA à calculer."
+      : `${valeur(m.vatCollected)} de TVA encaissée sur vos ventes.`,
+    chiffres: absent(m.vatCollected) ? [] : [{ figure: m.vatCollected }],
+    certitude: absent(m.vatCollected) ? "absente" : "sure",
+    ...(m.vatByRate.length
+      ? {
+          tableau: {
+            colonnes: ["Taux", "Ventes HT", "TVA"],
+            nombres: [1, 2],
+            lignes: m.vatByRate.map((r) => [r.label, valeur(r.ht), valeur(r.vat)]),
+          },
+        }
+      : {}),
+    aSavoir: [
+      "C'est la TVA des ventes seulement. La TVA à déclarer retire celle de vos achats : elle se lit dans Pennylane, votre comptabilité officielle.",
+    ],
+    liens: [lienPeriode(d, "/ventes", "Voir les ventes", p)],
+  });
+};
+
+export const paiements: Reponseur = async (d) => {
+  const p = periodeDe(d, "paiements");
+  const m = await metriques(d, p.period);
+  const rows = m.paymentSplit.filter((r) => r.ttc.value !== null);
+  const connu = rows.length > 0 && m.paymentCoverage.value !== null;
+  const tete = [...rows].sort((a, b) => toDecimal(b.ttc.value!).comparedTo(toDecimal(a.ttc.value!)))[0];
+  return blocChiffres("paiements", d, p, {
+    texte:
+      connu && tete
+        ? `Moyen le plus utilisé : ${tete.method}, ${valeur(tete.ttc)} TTC (${valeur(tete.sharePct)}).`
+        : "Vos ventes importées ne disent pas comment les clients ont payé.",
+    chiffres: [],
+    certitude: connu ? "sure" : "absente",
+    sources: tete?.ttc.sources ?? [],
+    ...(connu
+      ? {
+          tableau: {
+            colonnes: ["Paiement", "Montant TTC", "Part"],
+            nombres: [1, 2],
+            lignes: rows.map((r) => [r.method, valeur(r.ttc), valeur(r.sharePct)]),
+          },
+        }
+      : {}),
+    liens: [lienPeriode(d, "/ventes", "Voir les ventes", p)],
+  });
+};
+
+/* ───────── Coûts et résultat ───────── */
+
+type Cle = {
+  [K in keyof OperatingResult]-?: OperatingResult[K] extends Figure ? K : never;
+}[keyof OperatingResult];
+
+async function resultats(d: Demande, p: PeriodeLue) {
+  const c = references(d, p);
+  const [r, avant, an] = await Promise.all([
+    getOperatingResult(d.ctx, d.ids, p.period),
+    getOperatingResult(d.ctx, d.ids, c.avant),
+    getOperatingResult(d.ctx, d.ids, c.an),
+  ]);
+  const k = (cle: Cle, baisseBonne = false): Chiffre => ({
+    figure: r[cle],
+    avant: avant[cle],
+    avantDit: c.avantDit,
+    an: an[cle],
+    anDit: c.anDit,
+    baisseBonne,
+  });
+  return { r, avant, an, c, k };
+}
+
+/** « au-dessus du repère » : le repère est celui de l'établissement s'il existe, sinon l'usage de la restauration. */
+function repere(f: Figure, seuil: D, nom: string): string | null {
+  if (f.value === null) return null;
+  const ecart = toDecimal(f.value).minus(seuil);
+  const s = `${seuil.toString().replace(".", ",")} %`;
+  if (ecart.abs().lt("0.5")) return `Vous êtes au niveau du repère de ${s} (${nom}).`;
+  return `${pct1(ecart.abs()).replace(" %", ecart.abs().gte(2) ? " points" : " point")} ${ecart.isPositive() ? "au-dessus" : "en dessous"} du repère de ${s} (${nom}).`;
+}
+const USAGE = "usage courant en restauration, pas une norme";
+
+/** Des charges ou des factures d'achat manquent : tout chiffre qui en dépend est trop beau, et la réponse le dit. */
+const manque = (r: OperatingResult) => [
+  ...(r.missingCategories.length
+    ? [
+        "Des charges manquent encore sur la période (salaires, loyer, factures…) : le résultat réel sera plus bas. Le détail est dans la page Résultat.",
+      ]
+    : []),
+  ...(achatsIncomplets(r) ? [ACHATS_INCOMPLETS] : []),
+];
+const douteux = (r: OperatingResult) => r.missingCategories.length > 0 || achatsIncomplets(r);
+
+export const personnel: Reponseur = async (d) => {
+  const p = periodeDe(d, "personnel");
+  const [{ r, avant, c, k }, seuils] = await Promise.all([
+    resultats(d, p),
+    laborAlertThresholds(d.ctx, d.ids, d.today),
+  ]);
+  const perso = d.ids.length === 1 ? seuils.get(d.ids[0]!) : undefined;
+  const seuil = perso ? toDecimal(perso.pct) : BENCHMARKS.laborPct;
+  const connu = !absent(r.payrollChargesHt);
+  const points: string[] = [];
+  if (connu) {
+    const x = repere(r.laborCostRatio, seuil, perso ? "votre propre seuil" : USAGE);
+    if (x) points.push(x);
+    const e = evolution(r.payrollChargesHt, avant.payrollChargesHt, minuscule(c.avantDit));
+    if (e) points.push(`Coût du personnel ${e}.`);
+    if (r.laborCostRatio.value !== null && !absent(r.revenueHt)) {
+      const trop = Money.of(r.payrollChargesHt.value!).sub(Money.of(r.revenueHt.value!).mul(seuil).div(100)).round();
+      if (trop.amount.gt(0))
+        points.push(`Pour revenir au repère avec ce CA, il faudrait ${formatEUR(trop)} de coût en moins sur la période.`);
+    }
+  }
+  return blocChiffres("personnel", d, p, {
+    texte: connu
+      ? `Le personnel a coûté ${valeur(r.payrollChargesHt)}${absent(r.laborCostRatio) ? "" : `, soit ${valeur(r.laborCostRatio)} du CA HT`}.`
+      : "Je n'ai pas de coût du personnel sur cette période : aucun salaire comptable, ni heures planifiées avec un taux horaire.",
+    points,
+    chiffres: connu ? [k("payrollChargesHt", true), k("laborCostRatio", true), k("revenueHt")] : [],
+    certitude: connu ? (absent(r.laborCostRatio) ? "partielle" : "sure") : "absente",
+    liens: [
+      lienPeriode(d, "/finance/masse-salariale", "Voir la masse salariale", p),
+      ...(connu ? [] : [{ href: "/planning", label: "Ouvrir le planning" }]),
+    ],
+  });
+};
+
+export const matiere: Reponseur = async (d) => {
+  const p = periodeDe(d, "matiere");
+  const { r, avant, c, k } = await resultats(d, p);
+  const connu = !absent(r.costOfGoods);
+  return blocChiffres("matiere", d, p, {
+    texte: connu
+      ? `Les marchandises ont coûté ${valeur(r.costOfGoods)} : nourriture ${valeur(r.foodCostRatio)} et boissons ${valeur(r.beverageCostRatio)} du CA HT.`
+      : "Je n'ai pas de coût des marchandises : aucune facture d'achat sur cette période.",
+    points: [
+      achatsIncomplets(r) ? ACHATS_INCOMPLETS : repere(r.foodCostRatio, BENCHMARKS.materialPct, USAGE),
+      ((e) => (e ? `Coût des marchandises ${e}.` : null))(
+        evolution(r.costOfGoods, avant.costOfGoods, minuscule(c.avantDit)),
+      ),
+      connu ? `Méthode : ${minuscule(r.cogsMethod.label)}.` : null,
+    ].filter((x) => x !== null),
+    chiffres: connu ? [k("foodCostRatio", true), k("beverageCostRatio", true), k("costOfGoods", true)] : [],
+    certitude: connu ? (absent(r.foodCostRatio) || achatsIncomplets(r) ? "partielle" : "sure") : "absente",
+    liens: [lienPeriode(d, "/finance/resultat", "Voir le résultat", p)],
+  });
+};
+
+export const primeCost: Reponseur = async (d) => {
+  const p = periodeDe(d, "prime_cost");
+  const { r, k } = await resultats(d, p);
+  return blocChiffres("prime_cost", d, p, {
+    texte: absent(r.primeCostRatio)
+      ? "Je ne peux pas calculer le prime cost : il faut les ventes, les achats et le personnel de la période."
+      : `Marchandises et personnel réunis prennent ${valeur(r.primeCostRatio)} du CA HT.`,
+    points: [achatsIncomplets(r) ? ACHATS_INCOMPLETS : repere(r.primeCostRatio, BENCHMARKS.primePct, USAGE)].filter(
+      (x) => x !== null,
+    ),
+    ...(achatsIncomplets(r) && !absent(r.primeCostRatio) ? { certitude: "partielle" as const } : {}),
+    chiffres: [k("primeCostRatio", true), k("foodCostRatio", true), k("laborCostRatio", true)],
+    liens: [lienPeriode(d, "/finance/resultat", "Voir le résultat", p)],
+  });
+};
+
+export const marge: Reponseur = async (d) => {
+  const p = periodeDe(d, "marge");
+  const { r, avant, c, k } = await resultats(d, p);
+  const e = evolution(r.grossMargin, avant.grossMargin, minuscule(c.avantDit));
+  return blocChiffres("marge", d, p, {
+    texte: absent(r.grossMargin)
+      ? "Je ne peux pas calculer la marge brute : il manque les ventes ou les achats de la période."
+      : `Marge brute : ${valeur(r.grossMargin)}, soit ${valeur(r.grossMarginRate)} du CA HT, une fois les marchandises payées.`,
+    points: [...(e ? [`Marge brute ${e}.`] : []), ...(achatsIncomplets(r) ? [ACHATS_INCOMPLETS] : [])],
+    ...(achatsIncomplets(r) && !absent(r.grossMargin) ? { certitude: "partielle" as const } : {}),
+    chiffres: [k("grossMargin"), k("grossMarginRate"), k("costOfGoods", true)],
+    liens: [lienPeriode(d, "/finance/resultat", "Voir le résultat", p)],
+  });
+};
+
+export const resultat: Reponseur = async (d) => {
+  const p = periodeDe(d, "resultat");
+  const { r, avant, c, k } = await resultats(d, p);
+  const connu = !absent(r.operatingResult) && !absent(r.revenueHt);
+  const perte = connu && r.operatingResult.value!.startsWith("-");
+  const e = evolution(r.operatingResult, avant.operatingResult, minuscule(c.avantDit));
+  return blocChiffres("resultat", d, p, {
+    texte: connu
+      ? perte
+        ? `Perte estimée de ${valeur(r.operatingResult).replace(/^[−-]/, "")} : les charges connues dépassent les ventes.`
+        : `Résultat estimé : ${valeur(r.operatingResult)}, soit ${valeur(r.operatingMargin)} du CA HT.`
+      : "Je ne peux pas estimer le résultat : aucune vente sur cette période.",
+    points: connu ? [`${valeur(r.revenueHt)} de ventes HT moins ${valeur(r.chargesHt)} de charges.`, ...(e ? [`Résultat ${e}.`] : [])] : [],
+    chiffres: connu ? [k("operatingResult"), k("revenueHt"), k("chargesHt", true)] : [],
+    certitude: connu ? (douteux(r) ? "partielle" : "sure") : "absente",
+    aSavoir: [
+      ...manque(r),
+      "Estimation de gestion d'ALTAIR, avant impôt sur les bénéfices. Votre comptabilité officielle reste Pennylane.",
+    ],
+    liens: [
+      lienPeriode(d, "/finance/resultat", "Voir le résultat", p),
+      lienPeriode(d, "/finance/benefice", "Bénéfice par jour", p),
+    ],
+  });
+};
+
+export const charges: Reponseur = async (d) => {
+  const p = periodeDe(d, "charges");
+  const { r, avant, k } = await resultats(d, p);
+  const avantPar = new Map(avant.chargesByCategory.map((x) => [x.category, x.amountHt]));
+  const rows = [...r.chargesByCategory].sort((a, b) => toDecimal(b.amountHt).comparedTo(toDecimal(a.amountHt)));
+  const total = r.chargesHt.value === null ? null : Money.of(r.chargesHt.value);
+  return blocChiffres("charges", d, p, {
+    texte: rows.length
+      ? `${valeur(r.chargesHt)} de charges. La plus grosse : ${minuscule(rows[0]!.label)}, ${formatEUR(Money.of(rows[0]!.amountHt))}.`
+      : "Aucune charge n'est connue sur cette période.",
+    chiffres: rows.length ? [k("chargesHt", true)] : [],
+    certitude: rows.length ? (douteux(r) ? "partielle" : "sure") : "absente",
+    ...(rows.length
+      ? {
+          tableau: {
+            colonnes: ["Charge", "Montant HT", "Part", "Avant"],
+            nombres: [1, 2, 3],
+            lignes: rows.slice(0, LIGNES_MAX).map((x) => {
+              const a = avantPar.get(x.category);
+              return [
+                x.label,
+                formatEUR(Money.of(x.amountHt)),
+                total && !total.isZero() ? pct1(Money.of(x.amountHt).amount.div(total.amount).times(100)) : "—",
+                a ? formatEUR(Money.of(a)) : "—",
+              ];
+            }),
+          },
+        }
+      : {}),
+    aSavoir: manque(r),
+    liens: [lienPeriode(d, "/finance/charges", "Voir les charges", p)],
+  });
+};
+
+/* ───────── Banque et factures ───────── */
+
+export const tresorerie: Reponseur = async (d) => {
+  const lus = await Promise.all(d.sites.map(async (s) => ({ s, t: await treasury(d.ctx, s.id, d.today, 30) })));
+  const connus = lus.flatMap(({ s, t }) => (t.hasData ? [{ s, t }] : []));
+  if (!connus.length)
+    return blocChiffres("tresorerie", d, null, {
+      texte: "Aucun compte bancaire n'est relié : je ne connais pas votre solde.",
+      chiffres: [],
+      certitude: "absente",
+      liens: [{ href: "/banque", label: "Relier la banque" }],
+    });
+  const seul = connus.length === 1 ? connus[0]! : null;
+  const somme = (cle: "balance" | "end", label: string) =>
+    seul
+      ? seul.t.figures[cle]
+      : chiffre({
+          key: `ialtair.${cle}`,
+          label,
+          value: Money.sum(connus.map((x) => Money.of(x.t.figures[cle].value ?? "0"))).toFixed(),
+          unit: "EUR",
+          formula: "Somme des comptes de chaque établissement",
+          sources: connus[0]!.t.figures[cle].sources,
+          period: connus[0]!.t.figures[cle].period,
+          status: cle === "end" ? "forecast" : "real_unvalidated",
+          isDemo: d.isDemo,
+          warnings: connus.flatMap((x) => x.t.figures[cle].warnings.map((w) => `${x.s.name} : ${w}`)),
+        });
+  const solde = somme("balance", "Solde bancaire"),
+    fin = somme("end", "Solde prévu dans 30 jours");
+  const alertes = connus.filter((x) => x.t.breach);
+  const manquants = d.sites.length - connus.length;
+  return blocChiffres("tresorerie", d, null, {
+    texte: `${valeur(solde)} en banque. Solde prévu dans 30 jours : ${valeur(fin)}.`,
+    points: alertes.map(
+      (x) => `${x.s.name} passerait sous son seuil d'alerte (${formatEUR(Money.of(x.t.threshold))}) le ${frDate(x.t.breach!.date)}.`,
+    ),
+    chiffres: [{ figure: solde }, { figure: fin }],
+    ...(manquants ? { certitude: "partielle" as const } : {}),
+    aSavoir: [
+      ...(manquants ? [`${pluriel(manquants, "établissement")} sans compte bancaire relié.`] : []),
+      ...solde.warnings.slice(0, 2),
+      `La prévision compte les factures à payer et les mouvements prévus. ${connus[0]!.t.salesNote ?? ""}`.trim(),
+    ],
+    liens: [lienSite(d, "/banque/previsions", "Voir la prévision"), lienSite(d, "/banque", "Voir la banque")],
+  });
+};
+
+const BORNES = { retard: "En retard", semaine: "Sous 7 jours", plus_tard: "Plus tard", sans_echeance: "Sans échéance" };
+
+export const aPayer: Reponseur = async (d) => {
+  const liste = await payables(d.ctx, d.ids, d.today);
+  const t = payableTotals(liste);
+  const horizon: PeriodeLue["period"] = { from: d.today, to: d.today };
+  const f = (key: string, label: string, m: Money, formula: string) =>
+    chiffre({
+      key: `ialtair.a_payer_${key}`,
+      label,
+      value: m.toFixed(),
+      unit: "EUR",
+      formula,
+      sources: ["Factures fournisseurs lues dans Pennylane"],
+      period: horizon,
+      isDemo: d.isDemo,
+      reliability: "high",
+    });
+  const aRegler = liste
+    .filter((x) => x.decision === "pay" && !x.onItsWay)
+    .sort((a, b) => (a.dueDate ?? "9999").localeCompare(b.dueDate ?? "9999"));
+  return blocChiffres("a_payer", d, null, {
+    titre: "Factures à payer",
+    certitude: liste.length ? "sure" : "absente",
+    texte: aRegler.length
+      ? `${formatEUR(t.total)} TTC à payer en ${pluriel(aRegler.length, "facture")}${t.lateCount ? `, dont ${formatEUR(t.late)} en retard` : ", aucune en retard"}.`
+      : "Aucune facture à payer n'est connue.",
+    chiffres: aRegler.length
+      ? [
+          { figure: f("total", "Total à payer TTC", t.total, "Somme des restes à payer TTC des factures à régler") },
+          { figure: f("retard", "En retard", t.late, "Factures dont l'échéance est passée") },
+          { figure: f("semaine", "À payer sous 7 jours", t.week, "Factures dont l'échéance tombe dans les 7 jours") },
+        ]
+      : [],
+    ...(aRegler.length
+      ? {
+          tableau: {
+            colonnes: ["Fournisseur", "Échéance", "Reste TTC", "État"],
+            nombres: [2],
+            lignes: aRegler
+              .slice(0, LIGNES_MAX)
+              .map((x) => [
+                x.supplier ?? "Fournisseur inconnu",
+                x.dueDate ? frDate(x.dueDate) : "Non précisée",
+                formatEUR(x.remainingTtc),
+                BORNES[x.bucket],
+              ]),
+            ...(aRegler.length > LIGNES_MAX ? { reste: `${aRegler.length - LIGNES_MAX} autres factures.` } : {}),
+          },
+        }
+      : {}),
+    aSavoir: [
+      ...(t.heldCount ? [`${pluriel(t.heldCount, "facture mise", "factures mises")} de côté : ${formatEUR(t.held)}, non comptés.`] : []),
+      ...(liste.length ? [] : ["Les factures à payer viennent de Pennylane : vérifiez qu'il est relié."]),
+      "Je ne paie rien : le règlement se fait depuis votre banque ou Pennylane.",
+    ],
+    liens: [lienSite(d, "/finance/a-payer", "Voir les factures à payer")],
+  });
+};
+
+/* ───────── Avenir ───────── */
+
+export const prevision: Reponseur = async (d) => {
+  const p = d.periode ?? lirePeriode("semaine prochaine", d.today)!;
+  // Seuls les jours à venir se prévoient : une période en cours commence aujourd'hui.
+  const from = p.entiere.from < d.today ? d.today : p.entiere.from;
+  if (p.entiere.to < d.today) return ca(d);
+  const max = addDaysIso(from, FORECAST_MAX_DAYS - 1);
+  const period = { from, to: p.entiere.to > max ? max : p.entiere.to };
+  const lue: PeriodeLue = { ...p, period, entiere: period, enCours: false, parDefaut: false };
+  const f = await calendarForecast(d.ctx, d.ids, period);
+  const total = f.total;
+  const partiel = absent(total) && f.knownTotal !== null;
+  const montre = f.days.slice(0, 14);
+  return blocChiffres("prevision_ca", d, lue, {
+    texte: absent(total)
+      ? partiel
+        ? `Prévision incomplète : ${formatEUR(Money.of(f.knownTotal!))} HT sur ${pluriel(f.knownDays, "jour connu", "jours connus")} de la période. Les autres jours n'ont pas assez de ventes passées.`
+        : "Il n'y a pas assez de ventes passées pour prévoir cette période."
+      : `Environ ${valeur(total)} HT prévus${f.totalLow && f.totalHigh ? `, entre ${formatEUR(Money.of(f.totalLow))} et ${formatEUR(Money.of(f.totalHigh))}` : ""}.`,
+    chiffres: absent(total) ? [] : [{ figure: total }],
+    certitude: absent(total) ? (partiel ? "partielle" : "absente") : "partielle",
+    ...(montre.length > 1
+      ? {
+          tableau: {
+            colonnes: ["Jour", "CA HT prévu", "Fourchette", "À noter"],
+            nombres: [1, 2],
+            lignes: montre.map((j) => [
+              `${nomJour(j.date)} ${frDate(j.date).slice(0, 5)}`,
+              j.closed ? "Fermé" : j.revenue.value === null ? "Donnée manquante" : valeur(j.revenue),
+              j.low && j.high && !j.closed ? `${formatEUR(Money.of(j.low))} à ${formatEUR(Money.of(j.high))}` : "—",
+              j.labels.join(", ") || "—",
+            ]),
+            ...(f.days.length > montre.length ? { reste: `${f.days.length - montre.length} autres jours.` } : {}),
+          },
+        }
+      : {}),
+    aSavoir: [
+      "C'est une prévision, pas un résultat : elle part des mêmes jours des semaines passées, des réservations, des jours fériés et des vacances.",
+      ...(p.entiere.to > max ? [`Prévision limitée à ${FORECAST_MAX_DAYS} jours.`] : []),
+    ],
+    liens: [lienPeriode(d, "/finance/previsions", "Voir les prévisions", lue)],
+  });
+};
+
+export const objectif: Reponseur = async (d) => {
+  const p = periodeDe(d, "objectif");
+  const mois = p.entiere.to.slice(0, 7) > d.today.slice(0, 7) ? d.today.slice(0, 7) : p.entiere.to.slice(0, 7);
+  const b = await budgetVsActual(d.ctx, d.ids, mois, d.today);
+  const lue: PeriodeLue = { ...p, nature: "mois", period: b.period, entiere: monthOf(`${mois}-01`), enCours: false };
+  const l = b.lines.find((x) => x.key === "revenueHt");
+  if (!l?.target)
+    return blocChiffres("objectif", d, lue, {
+      texte: "Aucun objectif de chiffre d'affaires n'est fixé pour ce mois.",
+      chiffres: [],
+      certitude: "absente",
+      aSavoir: ["Un objectif se fixe une fois, ou se calcule depuis l'an dernier dans la page Budget."],
+      liens: [{ href: "/finance/budget", label: "Fixer un objectif" }],
+    });
+  const rythme = monthPace({
+    target: l.target,
+    actualToDate: l.actual.value,
+    elapsed: b.elapsed,
+    daysInMonth: b.daysInMonth,
+  });
+  const cible = Money.of(l.target);
+  return blocChiffres("objectif", d, lue, {
+    texte: absent(l.actual)
+      ? `Objectif : ${formatEUR(cible)} HT. Aucune vente n'est encore importée ce mois-ci.`
+      : rythme
+        ? `${valeur(l.actual)} HT réalisés sur ${formatEUR(cible)}. Il reste ${formatEUR(rythme.remaining)}, soit ${formatEUR(rythme.perDay)} par jour pendant ${pluriel(rythme.daysLeft, "jour")}.`
+        : `${valeur(l.actual)} HT réalisés pour un objectif de ${formatEUR(cible)}.`,
+    points: l.attainment
+      ? [
+          `Vous êtes à ${l.attainment.replace(".", ",")} % de l'objectif attendu à ce jour${l.favourable === null ? "" : l.favourable ? ", en avance ou dans les temps" : ", en retard"}.`,
+        ]
+      : [],
+    chiffres: [{ figure: l.actual }],
+    certitude: absent(l.actual) || !b.complete ? "partielle" : "sure",
+    tableau: {
+      colonnes: ["", "Objectif", "Réalisé"],
+      nombres: [1, 2],
+      lignes: b.lines
+        .filter((x) => x.target !== null)
+        .map((x) => [
+          x.label,
+          valeur({ ...x.actual, value: x.target, unit: x.unit }),
+          x.actual.value === null ? "Donnée manquante" : valeur(x.actual),
+        ]),
+    },
+    aSavoir: b.complete ? [] : ["Au moins un établissement n'a pas d'objectif ce mois-ci : le total est partiel."],
+    liens: [lienSite(d, "/finance/budget", "Voir le budget")],
+  });
+};
+
+export const seuil: Reponseur = async (d) => {
+  const p = periodeDe(d, "seuil");
+  const { breakEven: s, result } = await profitability(d.ctx, d.ids, p.period, {});
+  const connu = !absent(s.breakEvenRevenue);
+  return blocChiffres("seuil", d, p, {
+    texte: connu
+      ? `Il faut ${valeur(s.breakEvenRevenue)} HT de ventes sur la période pour ne rien perdre. ${s.reached ? `C'est atteint${s.breakEvenDate ? ` depuis le ${frDate(s.breakEvenDate)}` : ""}.` : "Ce n'est pas encore atteint."}`
+      : "Je ne peux pas calculer le seuil de rentabilité : il faut des ventes et des charges sur la période.",
+    points: connu ? [`Vos ventes sur la période : ${valeur(result.revenueHt)} HT.`] : [],
+    chiffres: connu ? [{ figure: s.breakEvenRevenue }, { figure: s.fixedCharges }, { figure: s.contributionMarginRate }] : [],
+    certitude: connu ? "partielle" : "absente",
+    aSavoir: [
+      ...manque(result),
+      "Marchandises et commissions suivent les ventes ; loyer, énergie et salaires sont comptés comme fixes.",
+    ],
+    liens: [lienPeriode(d, "/finance/previsions", "Voir le calcul", p)],
+  });
+};
