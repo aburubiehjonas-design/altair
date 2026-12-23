@@ -70,7 +70,8 @@ export async function startSupplierRecall(
     return s.receptions + s.labels + s.lots + s.preparations.length > 0;
   });
   const fallback = ests.filter((e) => e.id === data.fallbackEstablishmentId);
-  const targets = touched.length ? touched : fallback.length ? fallback : ests;
+  // Recherche coupée (trop de résultats) : un site peut manquer, tous les sites choisis sont donc prévenus.
+  const targets = found.incomplete ? ests : touched.length ? touched : fallback.length ? fallback : ests;
   const opened = await dbx.transaction(async (tx) => {
     const out: { establishmentId: string; establishmentName: string; actionId: string }[] = [];
     for (const e of targets) {
@@ -79,6 +80,9 @@ export async function startSupplierRecall(
       const lines = [
         `${data.product}, lot ${data.lot}${data.supplier ? `, fournisseur ${data.supplier}` : ""}${data.reason ? ` : ${data.reason}` : ""}.`,
         `Trouvé ici : ${pluriel(s.receptions, "livraison")}, ${pluriel(s.labels, "étiquette")}, ${pluriel(s.lots, "lot")} en stock, ${pluriel(s.preparations.length, "préparation")}${preps ? ` : ${preps}`.slice(0, 300) : ""}.`,
+        ...(found.incomplete
+          ? ["Recherche incomplète : trop de résultats pour ce n° de lot. Vérifiez aussi les registres à la main."]
+          : []),
       ];
       const actionId = await openCorrectiveActionTx(tx, {
         organizationId: ctx.organizationId,

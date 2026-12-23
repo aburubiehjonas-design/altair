@@ -23,11 +23,30 @@ function lotWindow(at: Date, dlc: string | null): { from: Date; to: Date } {
 export type PreparationLink = "lot" | "ingredient" | "production";
 const like = (q: string) => `%${q.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
 
-export async function searchLot(ctx: AccessContext, establishmentIds: string[], query: string, dbx: DB = defaultDb) {
+/** Lignes lues par registre. Au-delà, `incomplete` le dit : un rappel ne doit jamais oublier un site en silence. */
+const MAX_PER_REGISTER = 1000;
+/** Lots trouvés dont on cherche les préparations liées, en une seule requête. */
+const MAX_SOURCES = 200;
+
+export async function searchLot(
+  ctx: AccessContext,
+  establishmentIds: string[],
+  query: string,
+  dbx: DB = defaultDb,
+  max: number = MAX_PER_REGISTER,
+) {
   assertPermission(ctx, "haccp.view");
   const q = query.trim().slice(0, 60);
   if (q.length < 2 || !establishmentIds.length)
-    return { query: q, receptions: [], labels: [], lots: [], preparations: [], sites: [] as string[] };
+    return {
+      query: q,
+      receptions: [],
+      labels: [],
+      lots: [],
+      preparations: [],
+      sites: [] as string[],
+      incomplete: false,
+    };
   for (const id of establishmentIds) await requireEstablishment(ctx, id, dbx);
   const RL = schema.receptionControlLines,
     RC = schema.receptionControls,
@@ -45,6 +64,14 @@ export async function searchLot(ctx: AccessContext, establishmentIds: string[], 
     dlc: K.dlc,
     establishmentName: schema.establishments.name,
   };
+  // Une ligne de plus que le plafond pour savoir si la liste est coupée ; les n° de lot passent avant les noms de produit.
+  let incomplete = false;
+  const cut = <T>(rows: T[]): T[] => {
+    if (rows.length > max) incomplete = true;
+    return rows.slice(0, max);
+  };
+  const byLot = (col: typeof RL.lotNumber | typeof TL.lotNumber | typeof L.lotNumber) =>
+    sql`CASE WHEN ${ilike(col, like(q))} THEN 0 ELSE 1 END`;
   const [receptions, labels, lots, direct] = await Promise.all([
     dbx
       .select({
@@ -67,8 +94,8 @@ export async function searchLot(ctx: AccessContext, establishmentIds: string[], 
           or(ilike(RL.lotNumber, like(q)), ilike(RL.label, like(q))),
         ),
       )
-      .orderBy(desc(RC.receivedAt))
-      .limit(100),
+      .orderBy(byLot(RL.lotNumber), desc(RC.receivedAt))
+      .limit(max + 1),
     dbx
       .select({
         id: TL.id,
@@ -94,8 +121,8 @@ export async function searchLot(ctx: AccessContext, establishmentIds: string[], 
           or(ilike(TL.lotNumber, like(q)), ilike(TL.productLabel, like(q))),
         ),
       )
-      .orderBy(desc(TL.takenAt))
-      .limit(100),
+      .orderBy(byLot(TL.lotNumber), desc(TL.takenAt))
+      .limit(max + 1),
     dbx
       .select({
         id: L.id,
@@ -118,8 +145,8 @@ export async function searchLot(ctx: AccessContext, establishmentIds: string[], 
           or(ilike(L.lotNumber, like(q)), ilike(schema.purchaseItems.name, like(q))),
         ),
       )
-      .orderBy(desc(L.receivedOn))
-      .limit(100),
+      .orderBy(byLot(L.lotNumber), desc(L.receivedOn))
+      .limit(max + 1),
     dbx
       .select(kitchenCols)
       .from(K)
@@ -133,13 +160,13 @@ export async function searchLot(ctx: AccessContext, establishmentIds: string[], 
         ),
       )
       .orderBy(desc(K.producedAt))
-      .limit(100),
-  ]);
+      .limit(max + 1),
+  ]).then(([a, b, c, d]) => [cut(a), cut(b), cut(c), cut(d)] as const);
 
   // Lots trouvés par leur n° (pas par le nom) : chacun donne un produit, un site et une fenêtre de fabrication.
   const hit = (v: string | null) => !!v && v.toLowerCase().includes(q.toLowerCase());
   type Source = { establishmentId: string; product: string; production: string | null; at: Date; dlc: string | null };
-  const sources: Source[] = [
+  const found: Source[] = [
     ...receptions
       .filter((r) => hit(r.line.lotNumber))
       .map((r) => ({
@@ -176,7 +203,20 @@ export async function searchLot(ctx: AccessContext, establishmentIds: string[], 
         at: new Date(k.producedAt),
         dlc: k.dlc,
       })),
-  ].slice(0, 30);
+  ];
+  // Même produit, même site, même jour : une seule recherche de préparations.
+  const distinct = [
+    ...new Map(
+      found.map((x) => [
+        [x.establishmentId, x.product.trim().toLowerCase(), x.production, x.at.toISOString().slice(0, 10), x.dlc].join(
+          "|",
+        ),
+        x,
+      ]),
+    ).values(),
+  ];
+  if (distinct.length > MAX_SOURCES) incomplete = true;
+  const sources = distinct.slice(0, MAX_SOURCES);
 
   const directIds = new Set(direct.map((k) => k.id));
   const preparations: ((typeof direct)[number] & { link: PreparationLink; via: string | null })[] = direct.map((k) => ({
@@ -199,21 +239,23 @@ export async function searchLot(ctx: AccessContext, establishmentIds: string[], 
         or(byIngredient, byProduction),
       )!;
     });
-    const linked = await dbx
-      .select({ ...kitchenCols, ingredients: K.ingredients })
-      .from(K)
-      .innerJoin(schema.establishments, eq(schema.establishments.id, K.establishmentId))
-      .where(
-        and(
-          eq(K.organizationId, ctx.organizationId),
-          inArray(K.establishmentId, establishmentIds),
-          isNull(K.cancelledAt),
-          eq(K.kind, "production"),
-          or(...conds),
-        ),
-      )
-      .orderBy(desc(K.producedAt))
-      .limit(200);
+    const linked = cut(
+      await dbx
+        .select({ ...kitchenCols, ingredients: K.ingredients })
+        .from(K)
+        .innerJoin(schema.establishments, eq(schema.establishments.id, K.establishmentId))
+        .where(
+          and(
+            eq(K.organizationId, ctx.organizationId),
+            inArray(K.establishmentId, establishmentIds),
+            isNull(K.cancelledAt),
+            eq(K.kind, "production"),
+            or(...conds),
+          ),
+        )
+        .orderBy(desc(K.producedAt))
+        .limit(max + 1),
+    );
     for (const { ingredients, ...k } of linked) {
       if (directIds.has(k.id)) continue;
       const names = JSON.stringify(ingredients).toLowerCase();
@@ -234,5 +276,5 @@ export async function searchLot(ctx: AccessContext, establishmentIds: string[], 
   const sites = [
     ...new Set([...receptions, ...labels, ...lots, ...preparations].map((x) => x.establishmentName).filter(Boolean)),
   ].sort((a, b) => a.localeCompare(b, "fr"));
-  return { query: q, receptions, labels, lots, preparations, sites };
+  return { query: q, receptions, labels, lots, preparations, sites, incomplete };
 }

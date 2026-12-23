@@ -5,7 +5,7 @@ import { hasPermission } from "@/lib/auth/permissions";
 import { searchLot } from "@/lib/services/haccp/haccp-lot-search";
 import { importedMoment, importKindLabel, searchImportedLot } from "@/lib/services/haccp/haccp-import";
 import { decisionLabel } from "@/lib/services/haccp/haccp";
-import { Badge, Card, CardTitle, EmptyState, PageHeader, tableClass } from "@/components/ui/primitives";
+import { Alert, Badge, Card, CardTitle, EmptyState, PageHeader, tableClass } from "@/components/ui/primitives";
 import { loadScope } from "../../../scope-data";
 import { fmtDateTime } from "@/lib/format/date-heure";
 import { pluriel } from "@/lib/format/pluriel";
@@ -66,6 +66,11 @@ export default async function LotSearchPage({
         </EmptyState>
       ) : (
         <div className="space-y-6">
+          {r.incomplete && (
+            <Alert tone="warning" title="Trop de résultats : la liste est incomplète">
+              Un site ou une livraison peut manquer. Tapez le n° de lot complet, ou choisissez un seul établissement.
+            </Alert>
+          )}
           <Card data-testid="lot-sites">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <p className="text-sm">
