@@ -131,6 +131,11 @@ describe("informations manquantes", () => {
 
   it("missingFor : contrat complet, puis chaque manque", () => {
     expect(missingFor("contrat", em, person(), contract())).toEqual([]);
+    // Alphabet que le PDF ne sait pas écrire : signalé au lieu de « ?? » sur le contrat ; « Łukasz » passe.
+    expect(missingFor("contrat", em, { ...person(), firstName: "伟" }, contract())).toEqual([
+      expect.stringContaining("lettres latines"),
+    ]);
+    expect(missingFor("contrat", em, { ...person(), firstName: "Łukasz" }, contract())).toEqual([]);
     const all = missingFor(
       "contrat",
       bare,
