@@ -306,7 +306,7 @@ export async function recallOverview(
     .from(RC)
     .where(and(...where))
     .orderBy(desc(RC.publishedAt))
-    .limit(s ? 100 : 60);
+    .limit(500);
   const [state] = await dbx.select().from(schema.contextSources).where(eq(schema.contextSources.source, SOURCE));
   const [cnt] = await dbx
     .select({ n: sql<number>`count(*)::int` })

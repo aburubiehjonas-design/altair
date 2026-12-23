@@ -1,4 +1,5 @@
 "use client";
+import { sansCoupure } from "@/lib/web/coupure-reseau";
 import { Img } from "@/components/ui/img";
 import { useActionState, useMemo, useState, type FormEvent } from "react";
 import { useChanged } from "@/lib/react/use-changed";
@@ -483,7 +484,7 @@ export function CloseCreditForm({ id, partial = false }: { id: string; partial?:
 
 /** Ajouter une photo à la demande (au téléphone : appareil photo directement), réduite avant l'envoi. */
 export function CreditPhotoForm({ id }: { id: string }) {
-  const [s, dispatch, pending] = useActionState(addCreditPhotoAction, idle);
+  const [s, dispatch, pending] = useActionState(sansCoupure(addCreditPhotoAction), idle);
   const [photo, setPhoto] = useState<Blob | null>(null);
   const [preview, setPreview] = useState<string | null>(null);
   if (useChanged(s) && s.status === "success") {

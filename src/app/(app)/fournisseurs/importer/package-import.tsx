@@ -1,4 +1,5 @@
 "use client";
+import { envoiRefuse } from "@/lib/web/poids-envoi";
 import { useState, useTransition } from "react";
 import Link from "next/link";
 import { Building2, CheckCircle2, FileArchive, Upload, X } from "lucide-react";
@@ -32,6 +33,8 @@ export function PackageImport() {
       setState({ status: "idle" });
       return;
     }
+    const refus = envoiRefuse([f]);
+    if (refus) return setState({ status: "error", message: refus });
     const fd = new FormData();
     fd.append("file", f);
     start(async () => {
