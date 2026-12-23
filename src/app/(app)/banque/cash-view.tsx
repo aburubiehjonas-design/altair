@@ -179,6 +179,12 @@ export async function CashView({
                   </span>
                 </li>
               ))}
+              {p.due.length > 60 && (
+                <li className="py-2.5 text-xs text-muted">
+                  Les 60 premières échéances sont affichées ; les {p.due.length - 60} suivantes sont comptées dans le
+                  solde prévu.
+                </li>
+              )}
             </ul>
           ) : (
             <p className="text-sm text-muted">Aucune échéance sur la période.</p>

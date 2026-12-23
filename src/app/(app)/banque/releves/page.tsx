@@ -129,8 +129,25 @@ export default async function StatementsPage({
         </h2>
         <p className="mb-3 text-xs text-muted">
           Prévision : solde des relevés + factures fournisseurs à payer à leur échéance + flux prévus
-          {t.salesTotal ? ` + ${eur(t.salesTotal)} d'encaissements de ventes estimés` : ""}. {t.salesNote}
+          {t.salesTotal ? ` + ${eur(t.salesTotal)} d'encaissements de ventes estimés` : ""}.{" "}
+          {t.habitualTotal &&
+            `Sorties habituelles déduites (salaires, cotisations, loyer, achats à venir…) : ${eur(Money.of(t.habitualTotal).negate().toFixed())}. `}
+          {t.salesNote}
         </p>
+        {t.missingOutflows.length > 0 && (
+          <div className="mb-3" data-missing-outflows>
+            <Alert tone="warning" title="Solde prévu trop optimiste">
+              Les ventes à venir sont comptées, mais pas ces sorties : {t.missingOutflows.join(", ")}. ALTAIR ne les
+              reconnaît ni dans vos relevés ni dans vos prévisions.{" "}
+              <Link
+                href={`/banque/previsions?e=${est.id}`}
+                className="font-medium text-accent underline underline-offset-2"
+              >
+                Les ajouter dans Flux prévus
+              </Link>
+            </Alert>
+          </div>
+        )}
         <TreasuryChart series={t.series} threshold={t.threshold} />
       </Card>
 
@@ -218,9 +235,42 @@ export default async function StatementsPage({
                   )}
                 </li>
               ))}
+              {t.invoices.length > 30 && (
+                <li className="py-2 text-xs text-muted">
+                  Les 30 premières sont affichées ; les {t.invoices.length - 30} suivantes sont comptées dans le total.
+                </li>
+              )}
             </ul>
           ) : (
             <p className="text-sm text-muted">Aucune facture à payer sur la période.</p>
+          )}
+          {t.credits.length > 0 && (
+            <div className="mt-4 border-t border-border pt-3" data-supplier-credits>
+              <h3 className="text-sm font-semibold text-fg">Avoirs à déduire</h3>
+              <p className="mt-0.5 text-xs text-muted">
+                Chaque avoir diminue les factures à payer du même fournisseur. Déjà remboursé ou déjà déduit d&apos;un
+                paiement : marquez-le utilisé.
+              </p>
+              <ul className="divide-y divide-border text-sm">
+                {t.credits.map((c) => (
+                  <li key={c.id} className="flex flex-wrap items-center gap-2 py-2">
+                    <Link href={`/achats/factures/${c.id}`} className="min-w-0 flex-1 truncate py-1 hover:text-accent">
+                      {c.supplier} · avoir {c.number}
+                    </Link>
+                    <span className="num font-medium">{eur(c.amount)}</span>
+                    {manage && (
+                      <ActionForm
+                        action={paidAction}
+                        hidden={{ invoiceId: c.id, paidAt: today, kind: "avoir" }}
+                        submit="Utilisé"
+                        className="space-y-1"
+                        buttonClass="h-10 rounded-btn border border-border bg-surface font-semibold shadow-xs hover:border-border-strong hover:bg-surface-2 px-3 text-xs"
+                      />
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </div>
           )}
         </Card>
 

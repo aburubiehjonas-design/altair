@@ -90,7 +90,7 @@ export function habitualOutflows(txs: PastTx[], today: string, end: string, skip
       addMonths(key, monthStart(on) === keyOf(on) ? 0 : 1, Number(on.slice(8, 10)));
     if (last && covered(m1) && covered(m2) && byMonth.has(m2)) {
       const amount = mean([last.total, byMonth.get(m2)!.total]);
-      for (let key = current, i = 0; i < 6; key = addMonths(key, 1, 1), i++) {
+      for (let key = current, i = 0; i < 13; key = addMonths(key, 1, 1), i++) {
         let date = dateIn(key, last.on);
         let due = amount;
         if (key === current) {
@@ -110,7 +110,7 @@ export function habitualOutflows(txs: PastTx[], today: string, end: string, skip
       b = keys.at(-1)!;
     if (!a || addMonths(a, 3, 1) !== b) continue;
     const ref = byMonth.get(b)!;
-    for (let key = addMonths(b, 3, 1), i = 0; i < 3; key = addMonths(key, 3, 1), i++) {
+    for (let key = addMonths(b, 3, 1), i = 0; i < 5; key = addMonths(key, 3, 1), i++) {
       const date = dateIn(key, ref.on);
       if (date > end) break;
       out.push({
