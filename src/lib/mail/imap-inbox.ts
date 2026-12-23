@@ -19,6 +19,14 @@ const MAX_MESSAGES = 60;
 /** Taille d'un e-mail téléchargé au plus (pièces jointes comprises). */
 const MAX_SOURCE_BYTES = 12 * 1024 * 1024;
 
+/** Options de lecture : aucune conversion du corps (HTML → texte, texte → HTML, liens). */
+export const SAFE_PARSE = {
+  skipHtmlToText: true,
+  skipTextToHtml: true,
+  skipTextLinks: true,
+  skipImageLinks: true,
+} as const;
+
 const addresses = (a: AddressObject | AddressObject[] | undefined): string[] =>
   (Array.isArray(a) ? a : a ? [a] : []).flatMap((x) => x.value.map((v) => v.address ?? "")).filter(Boolean);
 
@@ -55,7 +63,9 @@ export async function fetchInboxMessages(box: { user: string; pass: string }, si
       for (const uid of wanted.slice(-MAX_MESSAGES)) {
         const msg = await client.fetchOne(String(uid), { source: true }, { uid: true });
         if (!msg || !msg.source) continue;
-        const p = await simpleParser(msg.source);
+        // Le corps HTML n'est jamais lu (seules les pièces jointes servent) : mailparser ne le convertit pas,
+        // htmlparser2/domutils ne voient donc jamais un HTML piégé envoyé par un inconnu (GHSA-42h4-gpjh-8xhf).
+        const p = await simpleParser(msg.source, SAFE_PARSE);
         out.push({
           messageId: p.messageId ?? `uid-${uid}`,
           from: p.from?.text ?? null,
