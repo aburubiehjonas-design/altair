@@ -1,3 +1,5 @@
+import { pageZoom } from "@/lib/web/page-zoom";
+
 /**
  * Petits volets « <details> » posés par-dessus la page (Annuler, Retirer, Exporter…), audit 360°, chantier 11.
  * Ils ne se refermaient qu'en touchant de nouveau leur bouton : ouverts, ils cachaient le bouton de la ligne suivante.
@@ -17,4 +19,21 @@ export function aRefermer<T extends Volet>(
   position: (e: Element) => string,
 ): T[] {
   return ouverts.filter((d) => !(cible && d.contains(cible)) && estFlottant(d, position));
+}
+
+/** Décalage horizontal qui ramène un volet entier dans l'écran, à 8 px du bord (0 s'il y est déjà). */
+export function decalage(gauche: number, droite: number, ecran: number, marge = 8): number {
+  if (droite > ecran - marge) return Math.max(ecran - marge - droite, marge - gauche);
+  if (gauche < marge) return marge - gauche;
+  return 0;
+}
+
+/** Ramène un volet flottant dans l'écran : ouvert près d'un bord, son contenu était coupé au téléphone. */
+export function garderDansEcran(volet: HTMLElement): void {
+  volet.style.translate = "";
+  const r = volet.getBoundingClientRect();
+  // Position à l'échelle de l'écran, `translate` avant le zoom de densité de l'ordinateur.
+  const z = pageZoom(volet);
+  const dx = decalage(r.left, r.right, document.documentElement.clientWidth * pageZoom());
+  if (dx) volet.style.translate = `${dx / z}px 0`;
 }

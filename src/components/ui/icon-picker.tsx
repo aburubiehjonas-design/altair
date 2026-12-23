@@ -2,6 +2,7 @@
 import { Img } from "@/components/ui/img";
 import { useEffect, useRef, useState } from "react";
 import { iconSrc } from "@/lib/purchasing/product-images";
+import { garderDansEcran } from "@/lib/web/volets-flottants";
 import { cn } from "./cn";
 
 /**
@@ -57,6 +58,9 @@ export function IconPicker({
       </button>
       {open && (
         <div
+          ref={(grille) => {
+            if (grille) garderDansEcran(grille);
+          }}
           className="absolute left-0 top-14 z-20 grid max-h-80 w-[min(22rem,80vw)] grid-cols-6 gap-1 overflow-y-auto rounded-2xl border border-border bg-surface p-2 shadow-float sm:grid-cols-8"
           role="listbox"
           aria-label="Icônes"

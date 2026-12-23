@@ -4,7 +4,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { Input } from "@/components/ui/primitives";
-import { aRefermer } from "@/lib/web/volets-flottants";
+import { aRefermer, decalage } from "@/lib/web/volets-flottants";
 import { MOIS, anneesProposees, moisChoisi } from "@/lib/format/mois-saisi";
 
 /** Audit 360°, chantier 11 : ce qui marche dans Chrome doit marcher dans Safari et Firefox. */
@@ -73,5 +73,13 @@ describe("petits volets flottants", () => {
     const repli = volet("static");
     expect(aRefermer([utilise, autre, repli], cible, position)).toEqual([autre]);
     expect(aRefermer([utilise, autre, repli], null, position)).toEqual([utilise, autre]);
+  });
+
+  it("reviennent dans l'écran quand ils s'ouvrent près d'un bord", () => {
+    expect(decalage(100, 300, 390)).toBe(0);
+    expect(decalage(-69, 170, 390)).toBe(77);
+    expect(decalage(150, 461, 390)).toBe(-79);
+    // Plus large que l'écran : le bord gauche reste visible.
+    expect(decalage(20, 500, 390)).toBe(-12);
   });
 });

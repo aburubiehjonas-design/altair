@@ -1,8 +1,8 @@
 "use client";
 import { useEffect } from "react";
-import { aRefermer } from "@/lib/web/volets-flottants";
+import { aRefermer, estFlottant, garderDansEcran } from "@/lib/web/volets-flottants";
 
-/** Referme les petits volets flottants quand on touche ailleurs ou qu'on appuie sur Échap (la saisie qu'ils contiennent est gardée). */
+/** Garde les petits volets flottants dans l'écran et les referme quand on touche ailleurs ou qu'on appuie sur Échap (la saisie qu'ils contiennent est gardée). */
 export function FloatingDetails() {
   useEffect(() => {
     const position = (e: Element) => getComputedStyle(e).position;
@@ -19,9 +19,17 @@ export function FloatingDetails() {
     const touche = (e: KeyboardEvent) => {
       if (e.key === "Escape" && !e.defaultPrevented && !document.querySelector("dialog[open]")) fermer(null);
     };
+    // « toggle » ne remonte pas : écoute à la descente.
+    const ouvrir = (e: Event) => {
+      const d = e.target;
+      if (!(d instanceof HTMLDetailsElement) || !d.open || !estFlottant(d, position)) return;
+      for (const c of d.children) if (c instanceof HTMLElement && c.tagName !== "SUMMARY") garderDansEcran(c);
+    };
+    document.addEventListener("toggle", ouvrir, true);
     document.addEventListener("pointerdown", toucher);
     document.addEventListener("keydown", touche);
     return () => {
+      document.removeEventListener("toggle", ouvrir, true);
       document.removeEventListener("pointerdown", toucher);
       document.removeEventListener("keydown", touche);
     };
