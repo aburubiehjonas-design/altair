@@ -5,6 +5,7 @@ import { Alert, Button, buttonClass } from "@/components/ui/primitives";
 import { cn } from "@/components/ui/cn";
 import { showToast } from "@/components/ui/toast";
 import { CREATOR_SITE, FIRST_COMMENT, FIRST_COMMENT_FR } from "@/lib/xiaohongshu/rules";
+import { envoiSansCoupure } from "@/lib/web/coupure-reseau";
 import { xhsDoneAction } from "@/app/(app)/xiaohongshu/actions";
 
 const COARSE = "(pointer: coarse)";
@@ -95,7 +96,10 @@ export function XhsPublishSteps({
   };
   const finish = (what: "publiee" | "programmee" | "plus_tard") =>
     start(async () => {
-      const r = await xhsDoneAction(id, what);
+      const r = await envoiSansCoupure(xhsDoneAction(id, what), {
+        status: "error" as const,
+        message: "Pas de connexion : rien n'a été noté. Vérifiez le réseau, puis touchez de nouveau.",
+      });
       if (r.status === "error") {
         setMsg({ ok: false, text: r.message ?? "Erreur technique." });
         return;

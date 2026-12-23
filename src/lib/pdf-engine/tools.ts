@@ -13,6 +13,7 @@
  * Chaque fichier produit passe par le contrôle qualité (`qc.ts`) avant d'être proposé.
  */
 import { pluriel } from "@/lib/format/pluriel";
+import { randomBytes } from "node:crypto";
 import { readFile, writeFile, stat } from "node:fs/promises";
 import { basename, join } from "node:path";
 import { zipSync } from "fflate";
@@ -44,49 +45,41 @@ import {
 import { EDIT_COLORS, parseEdits, shownSize, toPdfPoint, type Edit } from "./annotate";
 import { alignShift, docFonts, encodeWith, fontVerdict, textFreeCopy, textWidth, type FontVerdict } from "./text-edit";
 import { checkFinancialText, type FinanceReport } from "./finance-check";
-import { PdfEngineError, oneJobAtATime, qpdfArgFile, runEngine, withWorkDir } from "./exec";
-import { inspectPdf, passwordArgs, type PdfInspection } from "./inspect";
+import { PdfEngineError, oneJobAtATime, qpdfArgFile, reportStep, runEngine, withWorkDir } from "./exec";
+import { fullPagePlacement, jpegOrientation, pageView } from "./geometry";
 import {
-  IMAGE_MAX_PIXELS,
-  IMAGE_MAX_SIDE,
-  OCR_MAX_PAGES_PER_JOB,
-  RENDER_MAX_PAGES,
-  TARGET_SIZE_MAX_ATTEMPTS,
-  frBytes,
-} from "./limits";
-import { hasActiveContent, normalizedWords, parsePageRanges, splitPages } from "./parse";
+  PDF_MIME,
+  assertLang,
+  decodeImage,
+  imageForOcr,
+  ocrImageFile,
+  pageForOcr,
+  parseTesseractTsv,
+  pdfOut,
+  qpdfOk,
+  rewriteClean,
+  stem,
+  stripMetadata,
+  uprightCanvas,
+  uprightForOcr,
+  withPdfLib,
+  type OcrWord,
+  type Opts,
+  type Produced,
+  type ToolRun,
+} from "./helpers";
+import { caviarder } from "./redact";
+import { inspectPdf, passwordArgs, type PdfInspection } from "./inspect";
+import { OCR_MAX_PAGES_PER_JOB, RENDER_MAX_PAGES, TARGET_SIZE_MAX_ATTEMPTS, frBytes } from "./limits";
+import { hasActiveContent, parsePageRanges, splitPages } from "./parse";
 import { prepareFile, preparePdf, requirePdfPermission, type InputFile, type PreparedPdf } from "./prepare";
 import { checkImage, checkPdf, listFiles, pageInk, qcVerdict, samplePages, type QcCheck } from "./qc";
 import { verifySignatures, type SignatureReport } from "./signatures";
 import { lineDiff, type DiffLine } from "./diff";
 import { OFFICE_RUNNERS } from "./office";
 import { isImageFormat, type RealFormat } from "./sniff";
-import { loadImageSafe, readImageHeader } from "@/lib/images/safe-image";
-import { pdfLibCanLoad } from "@/lib/files/pdf-sandbox";
+import { loadImageSafe } from "@/lib/images/safe-image";
 
-export interface Produced {
-  name: string;
-  path: string;
-  mime: string;
-  checks: QcCheck[];
-}
-
-export interface ToolRun {
-  outputs: Produced[];
-  /** Phrases courtes montrées à côté du résultat (limites, choix du moteur, ce qui n'a pas pu être fait). */
-  notes: string[];
-  /** Données de rapport (analyse, OCR, vérification, comparaison). */
-  data?: unknown;
-  /** Moteurs réellement utilisés. */
-  engines: string[];
-}
-
-type Opts = Record<string, string>;
-const PDF_MIME = "application/pdf";
-const stem = (name: string) =>
-  basename(name)
-    .replace(/\.[^.]+$/, "")
-    .slice(0, 80) || "document";
 const optBool = (o: Opts, k: string, d: boolean) => (o[k] === undefined ? d : o[k] === "1" || o[k] === "true");
 const optNum = (o: Opts, k: string, d: number, min: number, max: number) => {
   const n = Number(o[k]);
@@ -107,28 +100,6 @@ async function inkOf(dir: string, p: PreparedPdf): Promise<(number | null)[]> {
   const all: (number | null)[] = Array(p.info.pages).fill(null);
   pages.forEach((pg, i) => (all[pg - 1] = ink[i]!));
   return all;
-}
-
-async function qpdfOk(dir: string, args: string[], what: string) {
-  const r = await runEngine("qpdf", args, { cwd: dir });
-  if (r.code !== 0 && r.code !== 3)
-    throw new PdfEngineError(
-      `${what} : qpdf a échoué (code ${r.code}${r.stderr.trim() ? `, ${r.stderr.trim().split("\n")[0]!.slice(0, 160)}` : ""}).`,
-    );
-}
-
-async function pdfOut(
-  dir: string,
-  path: string,
-  name: string,
-  src: PreparedPdf | null,
-  expect: Parameters<typeof checkPdf>[2] = {},
-): Promise<Produced> {
-  const checks = await checkPdf(dir, path, {
-    sourceTextPages: src?.textPages ?? null,
-    ...expect,
-  });
-  return { name, path, mime: PDF_MIME, checks };
 }
 
 function zipOut(dir: string, files: { name: string; data: Uint8Array }[], name: string): Promise<Produced> {
@@ -154,6 +125,43 @@ function zipOut(dir: string, files: { name: string; data: Uint8Array }[], name: 
       },
     ] as QcCheck[],
   }));
+}
+
+/** Fichiers proposés un par un au plus ; au-delà, seulement l'archive (une liste de 1 000 liens ne sert à personne). */
+const SEPARATE_FILES_MAX = 100;
+
+/**
+ * Ajoute l'archive de tous les fichiers. Un fichier refusé par le contrôle n'y entre jamais : il reste dans la liste,
+ * avec son problème expliqué, et l'archive dit qu'il manque.
+ */
+async function withZip(dir: string, outputs: Produced[], name: string): Promise<Produced[]> {
+  if (outputs.length < 2) return outputs;
+  const failed = outputs.filter((x) => qcVerdict(x.checks) === "echec");
+  const good = outputs.filter((x) => !failed.includes(x));
+  if (good.length < 2) return outputs;
+  const zip = await zipOut(
+    dir,
+    await Promise.all(good.map(async (x) => ({ name: x.name, data: await readFile(x.path) }))),
+    name,
+  );
+  const warned = good.filter((x) => qcVerdict(x.checks) === "attention");
+  if (failed.length || warned.length)
+    zip.checks.push({
+      label: "Contrôle des fichiers",
+      status: "attention",
+      detail: [
+        failed.length ? `${pluriel(failed.length, "fichier")} en échec, absents de l'archive` : "",
+        warned.length
+          ? `à relire : ${warned
+              .slice(0, 5)
+              .map((x) => x.name)
+              .join(", ")}`
+          : "",
+      ]
+        .filter(Boolean)
+        .join(" ; "),
+    });
+  return outputs.length > SEPARATE_FILES_MAX ? [...failed, zip] : [...outputs, zip];
 }
 
 // ───────────────────────────── Organiser ─────────────────────────────
@@ -190,6 +198,7 @@ async function diviser(dir: string, inputs: InputFile[], o: Opts): Promise<ToolR
   for (const [i, path] of parts.entries()) {
     const from = i * size + 1;
     const to = Math.min(p.info.pages, from + size - 1);
+    reportStep(`Contrôle du fichier ${i + 1} sur ${parts.length}`);
     const map = Array.from({ length: to - from + 1 }, (_, k) => from + k);
     outputs.push(
       await pdfOut(dir, path, `${stem(p.name)}-p${from}${to > from ? `-${to}` : ""}.pdf`, p, {
@@ -198,16 +207,8 @@ async function diviser(dir: string, inputs: InputFile[], o: Opts): Promise<ToolR
       }),
     );
   }
-  if (outputs.length > 1)
-    outputs.push(
-      await zipOut(
-        dir,
-        await Promise.all(outputs.map(async (x) => ({ name: x.name, data: await readFile(x.path) }))),
-        `${stem(p.name)}-pages.zip`,
-      ),
-    );
   return {
-    outputs,
+    outputs: await withZip(dir, outputs, `${stem(p.name)}-pages.zip`),
     notes: [`${parts.length} fichiers de ${size} page${size > 1 ? "s" : ""} au plus.`],
     engines: ["qpdf"],
   };
@@ -272,29 +273,6 @@ async function pivoter(dir: string, inputs: InputFile[], o: Opts): Promise<ToolR
   };
 }
 
-async function withPdfLib(
-  dir: string,
-  p: PreparedPdf,
-  edit: (doc: PDFDocument) => Promise<void> | void,
-): Promise<string> {
-  let doc: PDFDocument;
-  const bytes = await readFile(p.path);
-  // Flux compressés bornés avant pdf-lib (audit cyber CX-08) : une « bombe » PDF ne gonfle plus la mémoire du serveur.
-  if (!pdfLibCanLoad(bytes))
-    throw new PdfEngineError(
-      "Ce PDF est trop lourd à ouvrir dans l'éditeur : essayez d'abord « Compresser » ou « Réparer ».",
-    );
-  try {
-    doc = await PDFDocument.load(bytes, { updateMetadata: false });
-  } catch {
-    throw new PdfEngineError("Ce PDF a une structure que l'éditeur ne sait pas lire : essayez d'abord « Réparer ».");
-  }
-  await edit(doc);
-  const out = join(dir, `edit-${Date.now()}.pdf`);
-  await writeFile(out, await doc.save({ useObjectStreams: true }));
-  return out;
-}
-
 async function pagesBlanches(dir: string, inputs: InputFile[], o: Opts): Promise<ToolRun> {
   const p = await preparePdf(dir, 0, inputs[0]!);
   requirePdfPermission(p, "assemble");
@@ -302,8 +280,8 @@ async function pagesBlanches(dir: string, inputs: InputFile[], o: Opts): Promise
   const out = await withPdfLib(dir, p, (doc) => {
     for (const a of after) {
       const ref = doc.getPage(a - 1);
-      const { width, height } = ref.getSize();
-      doc.insertPage(a, [width, height]);
+      const v = pageView(ref);
+      doc.insertPage(a, [v.box.width, v.box.height]).setRotation(degrees(v.rot));
     }
   });
   const map: number[] = [];
@@ -334,12 +312,14 @@ async function numeroter(dir: string, inputs: InputFile[], o: Opts): Promise<Too
     const total = doc.getPageCount();
     doc.getPages().forEach((page, i) => {
       const label = fmt === "n" ? `${i + 1}` : fmt === "page" ? `Page ${i + 1} sur ${total}` : `${i + 1} / ${total}`;
-      const { width, height } = page.getSize();
+      const v = pageView(page);
+      const { w: width, h: height } = v.shown;
       const size = 9;
       const w = font.widthOfTextAtSize(label, size);
       const x = pos === "bas-centre" ? (width - w) / 2 : width - w - 28;
       const y = pos === "haut-droite" ? height - 24 : 18;
-      page.drawText(label, { x, y, size, font, color: rgb(0.25, 0.25, 0.3) });
+      const o = v.at(x, y);
+      page.drawText(label, { x: o.x, y: o.y, size, font, color: rgb(0.25, 0.25, 0.3), rotate: degrees(v.rot) });
     });
   });
   return {
@@ -362,18 +342,23 @@ async function filigrane(dir: string, inputs: InputFile[], o: Opts): Promise<Too
       throw new PdfEngineError("Ce texte contient des caractères que la police du filigrane ne sait pas écrire.");
     }
     for (const page of doc.getPages()) {
-      const { width, height } = page.getSize();
+      const v = pageView(page);
+      const { w: width, h: height } = v.shown;
       const size = Math.min(96, (Math.hypot(width, height) * 0.7) / Math.max(4, text.length * 0.6));
       const w = font.widthOfTextAtSize(text, size);
       const ang = Math.atan2(height, width);
+      const at = v.at(
+        width / 2 - (w / 2) * Math.cos(ang) + (size / 3) * Math.sin(ang),
+        height / 2 - (w / 2) * Math.sin(ang) - (size / 3) * Math.cos(ang),
+      );
       page.drawText(text, {
-        x: width / 2 - (w / 2) * Math.cos(ang) + (size / 3) * Math.sin(ang),
-        y: height / 2 - (w / 2) * Math.sin(ang) - (size / 3) * Math.cos(ang),
+        x: at.x,
+        y: at.y,
         size,
         font,
         color: rgb(0.55, 0.1, 0.12),
         opacity,
-        rotate: degrees((ang * 180) / Math.PI),
+        rotate: degrees((ang * 180) / Math.PI + v.rot),
       });
     }
   });
@@ -457,8 +442,7 @@ export async function applyEdits(
     let fontKey = 0;
     for (const e of edits) {
       const page = pages[e.p - 1]!;
-      const box = page.getCropBox();
-      const rot = page.getRotation().angle;
+      const { box, rot } = pageView(page);
       const at = (fx: number, fy: number) => toPdfPoint(fx, fy, box, rot);
       const rect = (b: { x: number; y: number; w: number; h: number }) => {
         const a = at(b.x, b.y);
@@ -586,29 +570,31 @@ export async function applyEdits(
  * l'enregistrement, rendue par Poppler à 100 ppp (même taille que la page affichée). Rien n'est gardé.
  */
 export async function previewTextEdits(f: InputFile, page: number, modifs: string): Promise<string> {
-  return oneJobAtATime(() =>
-    withWorkDir(async (dir) => {
-      const src = await preparePdf(dir, 0, f);
-      requirePdfPermission(src, "modify");
-      const n = Math.min(Math.max(1, Math.floor(page) || 1), src.info.pages);
-      const edits = parseEdits(modifs, src.info.pages).filter((e) => e.t === "remplacer" && e.p === n);
-      if (!edits.length) throw new PdfEngineError("Aucune ligne corrigée sur cette page.");
-      const single = join(dir, "page-seule.pdf");
-      await qpdfOk(dir, [src.path, "--pages", ".", String(n), "--", single], "Aperçu");
-      const p = await preparePdf(dir, 1, { name: src.name, bytes: await readFile(single) });
-      const { out } = await applyEdits(
-        dir,
-        p,
-        edits.map((e) => ({ ...e, p: 1 })),
-      );
-      const r = await runEngine(
-        "pdftoppm",
-        ["-q", "-r", "100", "-singlefile", "-jpeg", "-jpegopt", "quality=80", out, join(dir, "apercu")],
-        { cwd: dir },
-      );
-      if (r.code !== 0) throw new PdfEngineError("L'aperçu n'a pas pu être affiché.");
-      return `data:image/jpeg;base64,${(await readFile(join(dir, "apercu.jpg"))).toString("base64")}`;
-    }),
+  return oneJobAtATime(
+    () =>
+      withWorkDir(async (dir) => {
+        const src = await preparePdf(dir, 0, f);
+        requirePdfPermission(src, "modify");
+        const n = Math.min(Math.max(1, Math.floor(page) || 1), src.info.pages);
+        const edits = parseEdits(modifs, src.info.pages).filter((e) => e.t === "remplacer" && e.p === n);
+        if (!edits.length) throw new PdfEngineError("Aucune ligne corrigée sur cette page.");
+        const single = join(dir, "page-seule.pdf");
+        await qpdfOk(dir, [src.path, "--pages", ".", String(n), "--", single], "Aperçu");
+        const p = await preparePdf(dir, 1, { name: src.name, bytes: await readFile(single) });
+        const { out } = await applyEdits(
+          dir,
+          p,
+          edits.map((e) => ({ ...e, p: 1 })),
+        );
+        const r = await runEngine(
+          "pdftoppm",
+          ["-q", "-r", "100", "-singlefile", "-jpeg", "-jpegopt", "quality=80", out, join(dir, "apercu")],
+          { cwd: dir },
+        );
+        if (r.code !== 0) throw new PdfEngineError("L'aperçu n'a pas pu être affiché.");
+        return `data:image/jpeg;base64,${(await readFile(join(dir, "apercu.jpg"))).toString("base64")}`;
+      }),
+    "court",
   );
 }
 
@@ -621,7 +607,7 @@ async function recadrer(dir: string, inputs: InputFile[], o: Opts): Promise<Tool
   const out = await withPdfLib(dir, p, (doc) => {
     doc.getPages().forEach((page, i) => {
       if (!pages.has(i + 1)) return;
-      const box = page.getCropBox();
+      const { box } = pageView(page);
       if (box.width <= pts * 2 + 36 || box.height <= pts * 2 + 36)
         throw new PdfEngineError(`Page ${i + 1} trop petite pour rogner ${mm} mm de chaque côté.`);
       page.setCropBox(box.x + pts, box.y + pts, box.width - 2 * pts, box.height - 2 * pts);
@@ -630,7 +616,7 @@ async function recadrer(dir: string, inputs: InputFile[], o: Opts): Promise<Tool
   return {
     outputs: [await pdfOut(dir, out, `${stem(p.name)}-recadre.pdf`, p, { pages: p.info.pages, minRetention: 0.6 })],
     notes: [
-      `${mm} mm rognés de chaque côté sur ${pluriel(pages.size, "page")}. Le contenu hors cadre reste dans le fichier (masqué) : pour l'effacer vraiment, utilisez « Caviarder ».`,
+      `${mm} mm rognés de chaque côté sur ${pluriel(pages.size, "page")}. Le contenu hors cadre reste dans le fichier (masqué) : pour l'effacer vraiment, passez par « PDF vers images » puis « Images vers PDF ».`,
     ],
     engines: ["pdf-lib"],
   };
@@ -696,11 +682,13 @@ async function pdfVersImage(dir: string, inputs: InputFile[], o: Opts): Promise<
   const outputs: Produced[] = [];
   const { loadImage, createCanvas } =
     format === "webp" ? await import("@napi-rs/canvas") : { loadImage: null, createCanvas: null };
-  for (const pg of [...new Set(pages)]) {
+  const wanted = [...new Set(pages)];
+  for (const [i, pg] of wanted.entries()) {
+    reportStep(`Page ${i + 1} sur ${wanted.length}`);
     const prefix = join(dir, `rendu-${pg}`);
     const r = await runEngine(
       "pdftoppm",
-      ["-q", "-r", dpi, ...flag, "-f", String(pg), "-l", String(pg), "-singlefile", p.path, prefix],
+      ["-q", "-r", dpi, ...flag, "-f", String(pg), "-l", String(pg), "-singlefile", p.viewPath, prefix],
       { cwd: dir },
     );
     const ext = format === "jpeg" ? "jpg" : format === "tiff" ? "tif" : "png";
@@ -723,84 +711,50 @@ async function pdfVersImage(dir: string, inputs: InputFile[], o: Opts): Promise<
       checks: await checkImage(path, { format: fmt }),
     });
   }
-  if (outputs.length > 1)
-    outputs.push(
-      await zipOut(
-        dir,
-        await Promise.all(outputs.map(async (x) => ({ name: x.name, data: await readFile(x.path) }))),
-        `${stem(p.name)}-images.zip`,
-      ),
-    );
   return {
-    outputs,
+    outputs: await withZip(dir, outputs, `${stem(p.name)}-images.zip`),
     notes: [`${pluriel(pages.length, "page")} en ${format.toUpperCase()} à ${dpi} ppp.`],
     engines: ["Poppler"],
   };
 }
 
-/** Décode une image (tout format lu par @napi-rs/canvas) en contrôlant sa taille ; HEIC refusé clairement. */
-async function decodeImage(bytes: Uint8Array, name: string, format: RealFormat) {
-  if (format === "heic")
-    throw new PdfEngineError(
-      `${name} : le format HEIC (iPhone) n'est pas encore lu par ALTAÏR. Sur iPhone, Réglages › Appareil photo › Formats › « Le plus compatible ».`,
-    );
-  if (format === "tiff")
-    throw new PdfEngineError(
-      `${name} : les images TIFF ne sont pas encore lues en entrée (elles sont produites depuis un PDF).`,
-    );
-  // En-tête lu avant décodage (audit cyber CX-05) : une image « bombe » est refusée sans être ouverte.
-  const head = readImageHeader(bytes);
-  if (!head) throw new PdfEngineError(`${name} : image illisible.`);
-  if (head.width > IMAGE_MAX_SIDE || head.height > IMAGE_MAX_SIDE || head.width * head.height > IMAGE_MAX_PIXELS)
-    throw new PdfEngineError(
-      `${name} : ${head.width} × ${head.height} px, trop grande (${IMAGE_MAX_SIDE} px de côté au plus).`,
-    );
-  const { loadImage } = await import("@napi-rs/canvas");
-  let img;
-  try {
-    img = await loadImage(Buffer.from(bytes));
-  } catch {
-    throw new PdfEngineError(`${name} : image illisible.`);
-  }
-  if (img.width > IMAGE_MAX_SIDE || img.height > IMAGE_MAX_SIDE || img.width * img.height > IMAGE_MAX_PIXELS)
-    throw new PdfEngineError(
-      `${name} : ${img.width} × ${img.height} px, trop grande (${IMAGE_MAX_SIDE} px de côté au plus).`,
-    );
-  return img;
-}
-
 async function imagesVersPdf(dir: string, inputs: InputFile[], o: Opts): Promise<ToolRun> {
   const doc = await PDFDocument.create();
   const a4 = o.page !== "image";
-  const { createCanvas } = await import("@napi-rs/canvas");
   for (const [i, f] of inputs.entries()) {
     const file = await prepareFile(dir, i, f);
     if (!isImageFormat(file.format)) throw new PdfEngineError(`${f.name} n'est pas une image.`);
+    reportStep(`Image ${i + 1} sur ${inputs.length}`);
     const img = await decodeImage(f.bytes, f.name, file.format);
+    // Photo de téléphone : l'image est souvent rangée couchée avec une consigne d'orientation (EXIF) que le PDF ignore.
+    const exif = file.format === "jpeg" ? jpegOrientation(f.bytes) : 1;
     let embedded;
-    if (file.format === "jpeg") embedded = await doc.embedJpg(f.bytes);
-    else if (file.format === "png") embedded = await doc.embedPng(f.bytes);
-    else {
-      const c = createCanvas(img.width, img.height);
-      c.getContext("2d").drawImage(img, 0, 0);
-      embedded = await doc.embedPng(await c.encode("png"));
-    }
+    // Quart de tour simple : le JPEG d'origine est gardé tel quel (aucune perte) et posé tourné.
+    let turn = 0;
+    if (file.format === "jpeg" && [1, 3, 6, 8].includes(exif)) {
+      embedded = await doc.embedJpg(f.bytes);
+      turn = { 1: 0, 3: 180, 6: 270, 8: 90 }[exif]!;
+    } else if (file.format === "png") embedded = await doc.embedPng(f.bytes);
+    else embedded = await doc.embedPng(await (await uprightCanvas(img, 1)).encode("png"));
+    // Taille telle que vue ; `loadImage` applique déjà l'orientation, d'où les mesures prises sur le fichier incorporé.
+    const [w, h] = turn === 90 || turn === 270 ? [embedded.height, embedded.width] : [embedded.width, embedded.height];
+    let s = 72 / 150;
+    let [x, y] = [0, 0];
+    let page;
     if (a4) {
-      const [W, H] = img.width > img.height ? [841.89, 595.28] : [595.28, 841.89];
+      const [W, H] = w > h ? [841.89, 595.28] : [595.28, 841.89];
       const m = 28;
-      const s = Math.min((W - 2 * m) / img.width, (H - 2 * m) / img.height);
-      const page = doc.addPage([W, H]);
-      page.drawImage(embedded, {
-        x: (W - img.width * s) / 2,
-        y: (H - img.height * s) / 2,
-        width: img.width * s,
-        height: img.height * s,
-      });
-    } else {
-      const s = 72 / 150;
-      const page = doc.addPage([img.width * s, img.height * s]);
-      page.drawImage(embedded, { x: 0, y: 0, width: img.width * s, height: img.height * s });
-    }
+      s = Math.min((W - 2 * m) / w, (H - 2 * m) / h);
+      page = doc.addPage([W, H]);
+      [x, y] = [(W - w * s) / 2, (H - h * s) / 2];
+    } else page = doc.addPage([w * s, h * s]);
+    page.drawImage(embedded, {
+      x: turn === 90 || turn === 180 ? x + w * s : x,
+      y: turn === 180 || turn === 270 ? y + h * s : y,
+      width: embedded.width * s,
+      height: embedded.height * s,
+      rotate: degrees(turn),
+    });
   }
   const out = join(dir, "images.pdf");
   await writeFile(out, await doc.save());
@@ -820,7 +774,7 @@ async function imagesVersPdf(dir: string, inputs: InputFile[], o: Opts): Promise
 async function pdfVersTexte(dir: string, inputs: InputFile[]): Promise<ToolRun> {
   const p = await preparePdf(dir, 0, inputs[0]!);
   requirePdfPermission(p, "copy");
-  const r = await runEngine("pdftotext", ["-q", "-layout", "-enc", "UTF-8", p.path, "-"], {
+  const r = await runEngine("pdftotext", ["-q", "-layout", "-enc", "UTF-8", p.viewPath, "-"], {
     cwd: dir,
     maxOutputBytes: 128 * 1024 * 1024,
   });
@@ -850,72 +804,6 @@ async function pdfVersTexte(dir: string, inputs: InputFile[]): Promise<ToolRun> 
 
 // ───────────────────────────── OCR ─────────────────────────────
 
-const INSTALLED_LANGS = new Map<string, boolean>();
-async function assertLang(dir: string, lang: string) {
-  if (!/^[a-z]{3}(\+[a-z]{3})*$/.test(lang)) throw new PdfEngineError("Langue inconnue.");
-  if (!INSTALLED_LANGS.size) {
-    const r = await runEngine("tesseract", ["--list-langs"], { cwd: dir });
-    for (const l of (r.stdout.toString("utf8") + r.stderr).split("\n").slice(1))
-      if (l.trim()) INSTALLED_LANGS.set(l.trim(), true);
-  }
-  const missing = lang.split("+").filter((l) => !INSTALLED_LANGS.has(l));
-  if (missing.length) throw new PdfEngineError(`Langue non installée sur le serveur : ${missing.join(", ")}.`);
-}
-
-export interface OcrWord {
-  text: string;
-  conf: number;
-  page: number;
-  line: number;
-}
-
-/** Sortie TSV de Tesseract → texte par lignes + mots avec confiance. Règle pure. */
-export function parseTesseractTsv(tsv: string, page: number): { text: string; words: OcrWord[] } {
-  const rows = tsv.split("\n").slice(1);
-  const lines = new Map<string, string[]>();
-  const words: OcrWord[] = [];
-  const order: string[] = [];
-  for (const r of rows) {
-    const c = r.split("\t");
-    if (c.length < 12 || c[0] !== "5") continue;
-    const text = c.slice(11).join("\t").trim();
-    if (!text) continue;
-    const key = `${c[2]}-${c[3]}-${c[4]}`;
-    if (!lines.has(key)) {
-      lines.set(key, []);
-      order.push(key);
-    }
-    lines.get(key)!.push(text);
-    words.push({ text, conf: Math.round(Number(c[10])), page, line: order.indexOf(key) + 1 });
-  }
-  return { text: order.map((k) => lines.get(k)!.join(" ")).join("\n"), words };
-}
-
-async function ocrImageFile(dir: string, img: string, lang: string, page: number) {
-  const r = await runEngine("tesseract", [img, "stdout", "-l", lang, "--psm", "3", "tsv"], {
-    cwd: dir,
-    maxOutputBytes: 32 * 1024 * 1024,
-  });
-  if (r.code !== 0) throw new PdfEngineError("La lecture (OCR) a échoué sur cette image.");
-  return parseTesseractTsv(r.stdout.toString("utf8"), page);
-}
-
-/** Normalise une image d'entrée en PNG lisible par Tesseract (WebP, GIF, AVIF, BMP passent par le décodeur). */
-async function imageForOcr(dir: string, f: InputFile, i: number): Promise<string> {
-  const file = await prepareFile(dir, i, f);
-  if (file.format === "jpeg" || file.format === "png") return file.path;
-  const img = await decodeImage(f.bytes, f.name, file.format);
-  const { createCanvas } = await import("@napi-rs/canvas");
-  const c = createCanvas(img.width, img.height);
-  const ctx = c.getContext("2d");
-  ctx.fillStyle = "#fff";
-  ctx.fillRect(0, 0, img.width, img.height);
-  ctx.drawImage(img, 0, 0);
-  const out = join(dir, `ocr-entree-${i}.png`);
-  await writeFile(out, await c.encode("png"));
-  return out;
-}
-
 interface ReadResult {
   text: string;
   words: OcrWord[];
@@ -929,7 +817,7 @@ async function readDocument(dir: string, f: InputFile, lang: string): Promise<Re
   const head = await prepareFile(dir, 99, f);
   if (head.format !== "pdf") {
     await assertLang(dir, lang);
-    const r = await ocrImageFile(dir, await imageForOcr(dir, f, 0), lang, 1);
+    const r = await ocrImageFile(dir, (await uprightForOcr(dir, await imageForOcr(dir, f, 0))).path, lang, 1);
     return { ...r, nativePages: [], ocrPages: [1], meanConf: mean(r.words) };
   }
   const p = await preparePdf(dir, 0, f);
@@ -947,13 +835,8 @@ async function readDocument(dir: string, f: InputFile, lang: string): Promise<Re
       texts.push(p.textPages[pg - 1] ?? "");
       continue;
     }
-    const prefix = join(dir, `ocr-${pg}`);
-    await runEngine(
-      "pdftoppm",
-      ["-q", "-r", "300", "-gray", "-png", "-f", String(pg), "-l", String(pg), "-singlefile", p.path, prefix],
-      { cwd: dir },
-    );
-    const r = await ocrImageFile(dir, `${prefix}.png`, lang, pg);
+    reportStep(`Lecture de la page ${toOcr.indexOf(pg) + 1} sur ${toOcr.length}`);
+    const r = await ocrImageFile(dir, (await pageForOcr(dir, p, pg)).path, lang, pg);
     texts.push(r.text);
     words.push(...r.words);
   }
@@ -1026,16 +909,15 @@ async function ocrPdf(dir: string, inputs: InputFile[], o: Opts): Promise<ToolRu
   // Couche de texte seule (textonly_pdf), posée ensuite sur la page d'origine : l'image ne change pas.
   const layers: string[] = [];
   const words: OcrWord[] = [];
-  for (const pg of toOcr) {
+  const turns: number[] = [];
+  for (const [i, pg] of toOcr.entries()) {
+    reportStep(`Lecture de la page ${i + 1} sur ${toOcr.length}`);
     const prefix = join(dir, `ocr-${pg}`);
-    await runEngine(
-      "pdftoppm",
-      ["-q", "-r", "300", "-gray", "-png", "-f", String(pg), "-l", String(pg), "-singlefile", p.path, prefix],
-      { cwd: dir },
-    );
+    const img = await pageForOcr(dir, p, pg);
+    turns.push(img.turn);
     const r = await runEngine(
       "tesseract",
-      [`${prefix}.png`, `${prefix}-texte`, "-l", lang, "--psm", "3", "-c", "textonly_pdf=1", "pdf", "tsv"],
+      [img.path, `${prefix}-texte`, "-l", lang, "--psm", "3", "-c", "textonly_pdf=1", "pdf", "tsv"],
       { cwd: dir },
     );
     if (r.code !== 0) throw new PdfEngineError(`La lecture de la page ${pg} a échoué.`);
@@ -1054,15 +936,7 @@ async function ocrPdf(dir: string, inputs: InputFile[], o: Opts): Promise<ToolRu
     const embedded = await doc.embedPdf(src, src.getPageIndices());
     toOcr.forEach((pg, i) => {
       const page = doc.getPage(pg - 1);
-      const box = page.getMediaBox();
-      const rot = page.getRotation().angle % 360;
-      const swap = rot === 90 || rot === 270;
-      page.drawPage(embedded[i]!, {
-        x: box.x,
-        y: box.y,
-        width: swap ? box.height : box.width,
-        height: swap ? box.width : box.height,
-      });
+      page.drawPage(embedded[i]!, fullPagePlacement(page, turns[i]));
     });
   });
   const res = await pdfOut(dir, out, `${stem(p.name)}-cherchable.pdf`, p, {
@@ -1168,7 +1042,7 @@ async function proteger(dir: string, inputs: InputFile[], o: Opts): Promise<Tool
     );
   const user = o.ouverture ?? "";
   strongEnough(user, "Mot de passe d'ouverture");
-  const owner = o.proprietaire || `${user}#${Math.random().toString(36).slice(2)}${Date.now().toString(36)}`;
+  const owner = o.proprietaire || randomBytes(24).toString("base64url");
   if (o.proprietaire) strongEnough(owner, "Mot de passe propriétaire");
   const out = join(dir, "protege.pdf");
   await encryptTo(dir, p.path, out, user, owner, o);
@@ -1302,25 +1176,6 @@ function stripActive(doc: PDFDocument, removeAttachments: boolean): number {
   return n;
 }
 
-function stripMetadata(doc: PDFDocument): void {
-  doc.catalog.delete(PDFName.of("Metadata"));
-  doc.catalog.delete(PDFName.of("PieceInfo"));
-  for (const page of doc.getPages()) {
-    page.node.delete(PDFName.of("Metadata"));
-    page.node.delete(PDFName.of("PieceInfo"));
-  }
-  // Dictionnaire Info (auteur, logiciel, dates…) vidé ; la réécriture par qpdf retire ensuite les objets orphelins.
-  const info = (doc as unknown as { getInfoDict(): PDFDict }).getInfoDict();
-  for (const k of info.keys()) info.delete(k);
-}
-
-/** Réécriture par qpdf : seuls les objets encore utilisés sont gardés (scripts ou métadonnées détachés disparus). */
-async function rewriteClean(dir: string, src: string): Promise<string> {
-  const out = join(dir, `propre-${Date.now()}.pdf`);
-  await qpdfOk(dir, [src, "--object-streams=generate", "--remove-unreferenced-resources=yes", out], "Nettoyage");
-  return out;
-}
-
 async function verifyClean(dir: string, path: string, size: number) {
   const info = await inspectPdf(dir, path, { size });
   return info;
@@ -1393,133 +1248,6 @@ async function metadonnees(dir: string, inputs: InputFile[]): Promise<ToolRun> {
   const res = await pdfOut(dir, out, `${stem(p.name)}-sans-metadonnees.pdf`, p, { pages: p.info.pages });
   res.checks.push(await metadataCheck(dir, out));
   return { outputs: [res], notes: [], engines: ["pdf-lib", "qpdf"] };
-}
-
-/** Mots (positions) d'une page, depuis `pdftotext -bbox`. Règle pure. */
-export function parseBbox(
-  html: string,
-): { width: number; height: number; words: { x0: number; y0: number; x1: number; y1: number; text: string }[] }[] {
-  const pages: ReturnType<typeof parseBbox> = [];
-  const decode = (s: string) =>
-    s
-      .replace(/&amp;/g, "&")
-      .replace(/&lt;/g, "<")
-      .replace(/&gt;/g, ">")
-      .replace(/&quot;/g, '"')
-      .replace(/&#39;/g, "'");
-  for (const pm of html.matchAll(/<page width="([\d.]+)" height="([\d.]+)">([\s\S]*?)<\/page>/g)) {
-    const words = [
-      ...pm[3]!.matchAll(/<word xMin="([\d.]+)" yMin="([\d.]+)" xMax="([\d.]+)" yMax="([\d.]+)">([\s\S]*?)<\/word>/g),
-    ].map((w) => ({
-      x0: Number(w[1]),
-      y0: Number(w[2]),
-      x1: Number(w[3]),
-      y1: Number(w[4]),
-      text: decode(w[5]!),
-    }));
-    pages.push({ width: Number(pm[1]), height: Number(pm[2]), words });
-  }
-  return pages;
-}
-
-/** Mots à masquer d'une page : suites de mots égales (sans accents ni casse) à l'un des termes. Règle pure. */
-export function redactionHits(words: { text: string }[], terms: string[]): number[] {
-  const norm = (s: string) => normalizedWords(s).join(" ");
-  const nw = words.map((w) => norm(w.text));
-  const hits = new Set<number>();
-  for (const t of terms) {
-    const tw = normalizedWords(t);
-    if (!tw.length) continue;
-    for (let i = 0; i + tw.length <= nw.length; i++) {
-      let ok = true;
-      for (let k = 0; k < tw.length && ok; k++)
-        ok = nw[i + k] === tw[k] || (tw.length === 1 && nw[i + k]!.includes(tw[0]!) && tw[0]!.length >= 4);
-      if (ok) for (let k = 0; k < tw.length; k++) hits.add(i + k);
-    }
-  }
-  return [...hits];
-}
-
-async function caviarder(dir: string, inputs: InputFile[], o: Opts): Promise<ToolRun> {
-  const p = await preparePdf(dir, 0, inputs[0]!);
-  requirePdfPermission(p, "modify");
-  const terms = (o.termes ?? "")
-    .split(";")
-    .map((t) => t.trim())
-    .filter((t) => t.length >= 2)
-    .slice(0, 40);
-  if (!terms.length) throw new PdfEngineError("Indiquez au moins un mot ou un nombre à masquer.");
-  const bb = await runEngine("pdftotext", ["-q", "-bbox", "-enc", "UTF-8", p.path, "-"], {
-    cwd: dir,
-    maxOutputBytes: 256 * 1024 * 1024,
-  });
-  const pages = parseBbox(bb.stdout.toString("utf8"));
-  const targets = pages.map((pg, i) => ({ i, pg, hits: redactionHits(pg.words, terms) })).filter((x) => x.hits.length);
-  if (!targets.length)
-    return {
-      outputs: [],
-      notes: [
-        "Aucun de ces mots n'a été trouvé dans le texte du document (une page scannée doit d'abord passer par l'OCR).",
-      ],
-      engines: ["Poppler"],
-    };
-  const { createCanvas } = await import("@napi-rs/canvas");
-  const DPI = 200;
-  const out = await withPdfLib(dir, p, async (doc) => {
-    for (const t of targets) {
-      const prefix = join(dir, `cav-${t.i + 1}`);
-      await runEngine(
-        "pdftoppm",
-        ["-q", "-r", String(DPI), "-png", "-f", String(t.i + 1), "-l", String(t.i + 1), "-singlefile", p.path, prefix],
-        { cwd: dir },
-      );
-      const img = await loadImageSafe(await readFile(`${prefix}.png`)).catch(() => {
-        throw new PdfEngineError(`La page ${t.i + 1} est trop grande pour être traitée.`);
-      });
-      const c = createCanvas(img.width, img.height);
-      const ctx = c.getContext("2d");
-      ctx.drawImage(img, 0, 0);
-      ctx.fillStyle = "#000";
-      const sx = img.width / t.pg.width,
-        sy = img.height / t.pg.height;
-      for (const h of t.hits) {
-        const w = t.pg.words[h]!;
-        ctx.fillRect(w.x0 * sx - 2, w.y0 * sy - 2, (w.x1 - w.x0) * sx + 4, (w.y1 - w.y0) * sy + 4);
-      }
-      const png = await doc.embedPng(await c.encode("png"));
-      const page = doc.getPage(t.i);
-      const box = page.getMediaBox();
-      // La page caviardée est remplacée par son image : plus aucun texte, objet ou calque caché sous le rectangle noir.
-      const fresh = doc.insertPage(t.i, [box.width, box.height]);
-      fresh.drawImage(png, { x: 0, y: 0, width: box.width, height: box.height });
-      doc.removePage(t.i + 1);
-    }
-  });
-  const res = await pdfOut(dir, out, `${stem(p.name)}-caviarde.pdf`, p, { pages: p.info.pages, textMayChange: true });
-  const after = await runEngine("pdftotext", ["-q", "-enc", "UTF-8", out, "-"], {
-    cwd: dir,
-    maxOutputBytes: 128 * 1024 * 1024,
-  });
-  const leftover = terms.filter((t) =>
-    normalizedWords(after.stdout.toString("utf8")).join(" ").includes(normalizedWords(t).join(" ")),
-  );
-  res.checks.push({
-    label: "Mots introuvables dans le fichier produit",
-    status: leftover.length ? "echec" : "ok",
-    detail: leftover.length
-      ? `Encore présents : ${leftover.join(", ")}`
-      : `${pluriel(
-          targets.reduce((s, t) => s + t.hits.length, 0),
-          "mot masqué",
-        )}`,
-  });
-  return {
-    outputs: [res],
-    notes: [
-      `${targets.length > 1 ? "Pages" : "Page"} ${targets.map((t) => t.i + 1).join(", ")} : ${targets.length > 1 ? "transformées" : "transformée"} en image avec les mots noircis : leur texte n'est plus sélectionnable (c'est ce qui rend le masquage définitif).`,
-    ],
-    engines: ["Poppler", "pdf-lib"],
-  };
 }
 
 async function signatures(dir: string, inputs: InputFile[]): Promise<ToolRun> {
@@ -1727,16 +1455,17 @@ async function comparer(dir: string, inputs: InputFile[]): Promise<ToolRun> {
   const visual: { page: number; ratio: number | null }[] = [];
   const n = Math.min(a.info.pages, b.info.pages, 60);
   for (let pg = 1; pg <= n; pg++) {
+    reportStep(`Comparaison de la page ${pg} sur ${n}`);
     const pa = join(dir, `va-${pg}`),
       pb = join(dir, `vb-${pg}`);
     await runEngine(
       "pdftoppm",
-      ["-q", "-r", "40", "-png", "-f", String(pg), "-l", String(pg), "-singlefile", a.path, pa],
+      ["-q", "-r", "40", "-png", "-f", String(pg), "-l", String(pg), "-singlefile", a.viewPath, pa],
       { cwd: dir },
     );
     await runEngine(
       "pdftoppm",
-      ["-q", "-r", "40", "-png", "-f", String(pg), "-l", String(pg), "-singlefile", b.path, pb],
+      ["-q", "-r", "40", "-png", "-f", String(pg), "-l", String(pg), "-singlefile", b.viewPath, pb],
       { cwd: dir },
     );
     try {

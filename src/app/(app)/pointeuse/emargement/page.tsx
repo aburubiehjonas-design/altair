@@ -123,11 +123,7 @@ export default async function EmargementPage({
               tone="warning"
               title={`${pluriel(b.pendingOffline, "pointage fait")} hors ligne attendent votre accord`}
             >
-              Ils ne comptent pas encore. Validez-les dans{" "}
-              <Link className="underline" href={`/pointeuse?e=${est.id}&d=${day}`}>
-                Aujourd&apos;hui
-              </Link>
-              , puis revenez ici.
+              Ils ne comptent pas encore. Ouvrez « Voir » sur la ligne du salarié, puis « Accepter ».
             </Alert>
           )}
           {!b.canValidate && (

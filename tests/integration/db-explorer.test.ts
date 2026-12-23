@@ -82,7 +82,7 @@ describe("Admin ALTAIR › Base de données", () => {
   it("santé : les règles de rangement sont toutes respectées sur une base neuve", async () => {
     const h = await dbHealth(admin.userId);
     const bad = h.rules.filter(
-      (r) => ["index", "float", "argent", "fuseau", "date", "rls", "domaine"].includes(r.key) && r.count,
+      (r) => ["index", "float", "argent", "fuseau", "date", "rls", "restaurants", "domaine"].includes(r.key) && r.count,
     );
     expect(bad.map((r) => `${r.key}: ${r.examples.join(", ")}`)).toEqual([]);
     expect(h.personal).toBeGreaterThan(100);

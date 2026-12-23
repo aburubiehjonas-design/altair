@@ -29,7 +29,7 @@ export function StartForm({
   kinds: readonly Kind[];
   products: string[];
 }) {
-  const [s, action, pending] = useActionState(sansCoupure(startProductTempAction), idle);
+  const [s, action, pending] = useActionState(sansCoupure(startProductTempAction, { uneFois: true }), idle);
   const actionSubmit = useKeptSubmit(s, action);
   const [kind, setKind] = useState(kinds[0]!.code);
   const [temp, setTemp] = useState("");

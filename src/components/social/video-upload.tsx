@@ -1,5 +1,6 @@
 "use client";
 import { useState } from "react";
+import { estCoupureReseau } from "@/lib/web/coupure-reseau";
 import { finishVideoAction, putVideoPartAction, startVideoAction } from "@/app/(app)/reseaux-sociaux/actions";
 
 /**
@@ -15,8 +16,35 @@ export function VideoUpload({ establishmentId }: { establishmentId: string }) {
     | { s: "error"; message: string }
   >({ s: "idle" });
 
+  /** Trois essais espacés : une coupure de 4G de quelques secondes ne fait pas recommencer 100 Mo. */
+  async function putPart(f: FormData) {
+    for (let n = 1; ; n++) {
+      try {
+        const r = await putVideoPartAction(f);
+        if (r.ok || n >= 3) return r;
+      } catch (e) {
+        if (!estCoupureReseau(e) || n >= 3) throw e;
+      }
+      await new Promise((ok) => setTimeout(ok, n * 2000));
+    }
+  }
+
   async function send(file: File) {
     setState({ s: "sending", pct: 0 });
+    try {
+      await sendParts(file);
+    } catch (e) {
+      // Sans ce message, l'écran restait bloqué sur « Envoi… 40 % », bouton éteint (audit de l'appli MARKETING, 23/12).
+      setState({
+        s: "error",
+        message: estCoupureReseau(e)
+          ? "Pas de connexion : la vidéo n'est pas partie. Vérifiez le réseau, puis choisissez-la de nouveau."
+          : "L'envoi a été interrompu : choisissez de nouveau la vidéo.",
+      });
+    }
+  }
+
+  async function sendParts(file: File) {
     const mime = file.type || (file.name.toLowerCase().endsWith(".mov") ? "video/quicktime" : "video/mp4");
     const start = await startVideoAction(establishmentId, file.name, mime, file.size);
     if (!start.ok || !start.id || !start.parts || !start.partBytes)
@@ -26,8 +54,7 @@ export function VideoUpload({ establishmentId }: { establishmentId: string }) {
       f.set("id", start.id);
       f.set("idx", String(i));
       f.set("part", file.slice(i * start.partBytes, (i + 1) * start.partBytes));
-      let r = await putVideoPartAction(f);
-      if (!r.ok) r = await putVideoPartAction(f); // un nouvel essai si le réseau a coupé
+      const r = await putPart(f);
       if (!r.ok) return setState({ s: "error", message: r.message });
       setState({ s: "sending", pct: Math.round(((i + 1) / start.parts) * 100) });
     }
@@ -47,6 +74,8 @@ export function VideoUpload({ establishmentId }: { establishmentId: string }) {
           disabled={state.s === "sending"}
           onChange={(e) => {
             const f = e.target.files?.[0];
+            // Remis à zéro : la même vidéo peut être choisie de nouveau après une coupure.
+            e.target.value = "";
             if (f) void send(f);
           }}
         />

@@ -79,6 +79,7 @@ import {
   checkTextEditAction,
   previewTextEditsAction,
   putPdfChunkAction,
+  cancelPdfJobAction,
   runPdfToolAction,
   saveToFilesAction,
   startPdfUploadAction,
@@ -355,7 +356,8 @@ export function Studio(props: {
               type="search"
               value={q}
               onChange={(e) => setQ(e.target.value)}
-              placeholder="Chercher un outil (touche /)"
+              placeholder="Chercher un outil"
+              title="Raccourci clavier : touche /"
               aria-label="Chercher un outil"
               className="pl-9"
               data-pdf-search
@@ -461,6 +463,8 @@ function ToolPanel({
   const [step, setStep] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<PdfToolResult | null>(null);
+  const [jobId, setJobId] = useState<string | null>(null);
+  const [seconds, setSeconds] = useState(0);
   const [over, setOver] = useState(false);
   const [order, setOrder] = useState<number[] | null>(null);
   const [thumbs, setThumbs] = useState<string[]>([]);
@@ -616,11 +620,21 @@ function ToolPanel({
         setError(r.message);
         return;
       }
-      setResult(r.result);
+      if ("result" in r) return setResult(r.result);
+      setJobId(r.jobId);
+      const end = await followJob(r.jobId, (s, n) => {
+        setStep(s);
+        setSeconds(n);
+      });
+      if (end.ok) return setResult(end.result);
+      if (end.reason === "mot_de_passe") setNeedPassword(true);
+      setError(end.message);
     } catch {
       setError("Le traitement a été interrompu : vérifiez votre connexion et réessayez.");
     } finally {
       setStep(null);
+      setJobId(null);
+      setSeconds(0);
     }
   };
 
@@ -886,10 +900,24 @@ function ToolPanel({
                     tool.label
                   )}
                 </Button>
-                {busy && step?.startsWith("Traitement") && (
-                  <p className="text-xs text-muted" role="status">
-                    Vous pouvez continuer à utiliser ALTAIR dans un autre onglet.
-                  </p>
+                {busy && jobId && (
+                  <div className="space-y-2" data-pdf-job>
+                    <p className="text-xs text-muted" role="status">
+                      En cours depuis {duration(seconds)}. Vous pouvez continuer à utiliser ALTAIR dans un autre onglet.
+                    </p>
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      className="w-full"
+                      data-pdf-cancel
+                      onClick={() => {
+                        setStep("Annulation");
+                        void cancelPdfJobAction(jobId);
+                      }}
+                    >
+                      Annuler
+                    </Button>
+                  </div>
                 )}
                 {!busy && (files.length > 0 || result) && (
                   <EraseNow
@@ -898,6 +926,7 @@ function ToolPanel({
                       setResult(null);
                       setOrder(null);
                       setThumbs([]);
+                      setEdits([]);
                     }}
                   />
                 )}
@@ -909,6 +938,34 @@ function ToolPanel({
       )}
     </div>
   );
+}
+
+const duration = (s: number) => (s < 60 ? `${s} s` : `${Math.floor(s / 60)} min ${s % 60} s`);
+
+type JobEnd = { ok: true; result: PdfToolResult } | { ok: false; message: string; reason?: string | null };
+
+/**
+ * Suit un traitement long jusqu'à sa fin. Une coupure de réseau (métro, veille du téléphone) n'arrête pas le travail :
+ * la page redemande, et n'abandonne qu'après une minute sans réponse.
+ */
+async function followJob(id: string, onStep: (step: string, seconds: number) => void): Promise<JobEnd> {
+  let failures = 0;
+  for (;;) {
+    await new Promise((r) => setTimeout(r, 1200));
+    try {
+      const res = await fetch(`/altair-pdf/travail?id=${encodeURIComponent(id)}`, { cache: "no-store" });
+      if (!res.ok) throw new Error(String(res.status));
+      const j = (await res.json()) as
+        { state: "cours"; step: string; seconds: number } | { state: "fini"; value: JobEnd } | { state: "perdu" };
+      failures = 0;
+      if (j.state === "fini") return j.value;
+      if (j.state === "perdu")
+        return { ok: false, message: "Le traitement a été interrompu sur le serveur : relancez-le." };
+      onStep(j.step, j.seconds);
+    } catch {
+      if (++failures > 50) return { ok: false, message: "Connexion perdue : vérifiez le réseau, puis relancez." };
+    }
+  }
 }
 
 const ACCEPTS_LABEL: Record<ToolDef["accepts"], string> = {

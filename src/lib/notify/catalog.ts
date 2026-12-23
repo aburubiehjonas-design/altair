@@ -229,6 +229,16 @@ export const CATEGORIES: readonly Category[] = [
     modules: ["haccp"],
     channels: { in_app: on, email: on, push: on, sms: off },
   },
+  // v0.897 (audit 360°) : une fois par étape, jamais chaque jour. L'e-mail reste au choix de la personne.
+  {
+    code: "papiers",
+    label: "Papiers à renouveler",
+    description:
+      "Assurance, bail, licence, contrôle, contrat : l'échéance ou la date de préavis approche (délai du document, 30 jours, 7 jours) ou vient de passer.",
+    kinds: ["document_echeance"],
+    modules: ["administratif"],
+    channels: { in_app: on, email: off, push: on, sms: none },
+  },
   {
     code: "courrier",
     label: "Boîte mail (factures reçues)",

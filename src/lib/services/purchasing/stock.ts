@@ -525,6 +525,35 @@ export async function saveInventoryCounts(
   });
 }
 
+/**
+ * Comptage renvoyé alors que cette personne vient de valider cet inventaire avec les mêmes quantités (la réponse s'était
+ * perdue, chantier appli Commande) : rend le nombre d'articles comptés, ou `null` si la saisie est vraiment différente.
+ */
+export async function countsAlreadyValidated(
+  ctx: AccessContext,
+  id: string,
+  counts: { itemId: string; quantity: string }[],
+  dbx: DB = defaultDb,
+): Promise<number | null> {
+  assertPermission(ctx, "stock.manage");
+  const inv = await loadInventory(ctx, id, dbx);
+  if (!inv || inv.status !== "validated" || inv.validatedBy !== ctx.userId) return null;
+  const lines = await dbx
+    .select({ itemId: schema.inventoryLines.itemId, quantity: schema.inventoryLines.quantity })
+    .from(schema.inventoryLines)
+    .where(
+      and(eq(schema.inventoryLines.inventoryId, id), eq(schema.inventoryLines.organizationId, ctx.organizationId)),
+    );
+  const saved = new Map(lines.map((l) => [l.itemId, l.quantity]));
+  const same = counts.every((c) => {
+    const kept = saved.get(c.itemId);
+    if (c.quantity.trim() === "") return kept === undefined;
+    const q = qtyStr.safeParse(c.quantity);
+    return kept !== undefined && q.success && new D(kept).eq(q.data);
+  });
+  return same ? lines.length : null;
+}
+
 /** Valide : chaque ligne est valorisée selon la méthode de l'organisation (dernier prix, CUMP ou FIFO) à la date d'inventaire, puis l'inventaire est figé. */
 export async function validateInventory(ctx: AccessContext, id: string, dbx: DB = defaultDb) {
   assertPermission(ctx, "stock.manage");

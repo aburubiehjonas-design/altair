@@ -90,7 +90,7 @@ export default async function LotSearchPage({
             <Card>
               <CardTitle hint="Étiquettes cuisine">{pluriel(r.preparations.length, "préparation")}</CardTitle>
               <div className="overflow-x-auto">
-                <table className={tableClass}>
+                <table data-cartes className={tableClass}>
                   <thead>
                     <tr>
                       <th>Faite le</th>
@@ -107,10 +107,12 @@ export default async function LotSearchPage({
                           {fmtDateTime(new Date(x.producedAt))}
                           <p className="text-xs text-muted">{x.establishmentName}</p>
                         </td>
-                        <td>{x.productLabel}</td>
-                        <td className="font-mono text-xs">{x.lotNumber}</td>
-                        <td>{fr(x.dlc)}</td>
-                        <td className="text-sm">
+                        <td data-label="Préparation">{x.productLabel}</td>
+                        <td data-label="Lot" className="font-mono text-xs">
+                          {x.lotNumber}
+                        </td>
+                        <td data-label="DLC">{fr(x.dlc)}</td>
+                        <td data-label="Lien avec le lot" className="text-sm">
                           {x.link === "lot" ? (
                             <Badge tone="danger">lot noté sur l&apos;étiquette</Badge>
                           ) : (
@@ -133,7 +135,7 @@ export default async function LotSearchPage({
             <Card>
               <CardTitle hint="Contrôles à réception">{pluriel(r.receptions.length, "livraison")}</CardTitle>
               <div className="overflow-x-auto">
-                <table className={tableClass}>
+                <table data-cartes className={tableClass}>
                   <thead>
                     <tr>
                       <th>Reçu le</th>
@@ -153,7 +155,7 @@ export default async function LotSearchPage({
                           </Link>
                           <p className="text-xs text-muted">{x.establishmentName}</p>
                         </td>
-                        <td>
+                        <td data-label="Produit">
                           {x.line.label}
                           {!x.line.conform && (
                             <>
@@ -162,10 +164,14 @@ export default async function LotSearchPage({
                             </>
                           )}
                         </td>
-                        <td className="font-mono text-xs">{x.line.lotNumber ?? "—"}</td>
-                        <td>{fr(x.line.dlc)}</td>
-                        <td>{x.supplierName}</td>
-                        <td className="text-sm">{decisionLabel(x.decision)}</td>
+                        <td data-label="Lot" className="font-mono text-xs">
+                          {x.line.lotNumber ?? "—"}
+                        </td>
+                        <td data-label="DLC">{fr(x.line.dlc)}</td>
+                        <td data-label="Fournisseur">{x.supplierName}</td>
+                        <td data-label="Décision" className="text-sm">
+                          {decisionLabel(x.decision)}
+                        </td>
                       </tr>
                     ))}
                   </tbody>
@@ -177,7 +183,7 @@ export default async function LotSearchPage({
             <Card>
               <CardTitle hint="Photos d'étiquettes">{pluriel(r.labels.length, "étiquette")}</CardTitle>
               <div className="overflow-x-auto">
-                <table className={tableClass}>
+                <table data-cartes className={tableClass}>
                   <thead>
                     <tr>
                       <th>Prise le</th>
@@ -194,7 +200,7 @@ export default async function LotSearchPage({
                           {fmtDateTime(new Date(x.takenAt))}
                           <p className="text-xs text-muted">{x.establishmentName}</p>
                         </td>
-                        <td>
+                        <td data-label="Produit">
                           {x.productLabel}
                           {x.brand ? ` · ${x.brand}` : ""}
                           {x.hasPhoto ? (
@@ -207,9 +213,13 @@ export default async function LotSearchPage({
                             </>
                           ) : null}
                         </td>
-                        <td className="font-mono text-xs">{x.lotNumber ?? "—"}</td>
-                        <td>{fr(x.dlc)}</td>
-                        <td className="text-sm">{x.usage}</td>
+                        <td data-label="Lot" className="font-mono text-xs">
+                          {x.lotNumber ?? "—"}
+                        </td>
+                        <td data-label="DLC">{fr(x.dlc)}</td>
+                        <td data-label="Usage" className="text-sm">
+                          {x.usage}
+                        </td>
                       </tr>
                     ))}
                   </tbody>
@@ -221,7 +231,7 @@ export default async function LotSearchPage({
             <Card>
               <CardTitle hint="Inventaire › Dates limites">{pluriel(r.lots.length, "lot")} en stock</CardTitle>
               <div className="overflow-x-auto">
-                <table className={tableClass}>
+                <table data-cartes className={tableClass}>
                   <thead>
                     <tr>
                       <th>Produit</th>
@@ -238,12 +248,14 @@ export default async function LotSearchPage({
                           {x.item}
                           <p className="text-xs text-muted">{x.establishmentName}</p>
                         </td>
-                        <td className="font-mono text-xs">{x.lotNumber ?? "—"}</td>
-                        <td>
+                        <td data-label="Lot" className="font-mono text-xs">
+                          {x.lotNumber ?? "—"}
+                        </td>
+                        <td data-label="Date limite">
                           {x.kind.toUpperCase()} {fr(x.expiresOn)}
                         </td>
-                        <td>{fr(x.receivedOn)}</td>
-                        <td>
+                        <td data-label="Reçu le">{fr(x.receivedOn)}</td>
+                        <td data-label="État">
                           {x.closedReason ? (
                             <Badge>clos ({x.closedReason})</Badge>
                           ) : (

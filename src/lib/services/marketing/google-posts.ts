@@ -15,6 +15,7 @@
  *   rien n'est envoyé ; l'actualité reste « planifiée, en attente d'accès » sans consommer d'essai.
  * Droits : `reviews.view` (voir), `reviews.manage` (régler, rédiger, valider, publier). Chaque écriture est auditée.
  */
+import { PHOTO_LIBRARY_MAX } from "@/lib/social/photo-order";
 import { randomBytes } from "node:crypto";
 import { focusKeyword } from "@/lib/seo/keyword-plan";
 import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, lt, lte, ne, or, sql } from "drizzle-orm";
@@ -283,7 +284,7 @@ export function publishReadiness(s: GoogleAccessState): {
   return {
     ready: true,
     code: "ready",
-    text: "Google relié : les actualités validées partent à leur heure (accès aux API à confirmer au premier envoi réel).",
+    text: "Google relié : les actualités validées partent à leur heure.",
     href: null,
   };
 }
@@ -1337,7 +1338,7 @@ async function photoQueue(
 ) {
   const lastUse = sql<Date | null>`(SELECT max(gp.scheduled_for) FROM google_posts gp WHERE gp.photo_media_id = ${M.id} AND gp.establishment_id = ${establishmentId} AND gp.status <> 'annule')`;
   return dbx
-    .select({ id: M.id, title: M.title, tags: M.tags })
+    .select({ id: M.id, title: M.title, tags: M.tags, createdAt: M.createdAt })
     .from(M)
     .where(
       and(
@@ -1360,7 +1361,10 @@ async function photoQueue(
 export async function googlePhotoLibrary(ctx: AccessContext, establishmentId: string, dbx: DB = defaultDb) {
   assertPermission(ctx, "reviews.view");
   await requireEstablishment(ctx, establishmentId, dbx);
-  const order = await photoQueue(ctx.organizationId, establishmentId, dbx, { unusedOnly: false, limit: 200 });
+  const order = await photoQueue(ctx.organizationId, establishmentId, dbx, {
+    unusedOnly: false,
+    limit: PHOTO_LIBRARY_MAX,
+  });
   const ids = order.map((p) => p.id);
   const uses = ids.length
     ? await dbx
@@ -1387,7 +1391,7 @@ export async function googlePhotoLibrary(ctx: AccessContext, establishmentId: st
     next: string[] = [];
   for (const p of order) {
     if (next.length >= 3 || rejected.size >= 10) break;
-    if (await photoImage(ctx.organizationId, p.id, dbx)) next.push(p.id);
+    if (await photoUsable(ctx.organizationId, p.id, dbx)) next.push(p.id);
     else rejected.add(p.id);
   }
   const photos = order.map((p) => {
@@ -1399,6 +1403,7 @@ export async function googlePhotoLibrary(ctx: AccessContext, establishmentId: st
       tags: p.tags,
       url: `/media/${p.id}`,
       subject: photoSubject(p.title),
+      createdAt: p.createdAt,
       rank: rank < 0 ? null : rank + 1,
       unusable: rejected.has(p.id),
       posts: u?.n ?? 0,
@@ -1407,6 +1412,17 @@ export async function googlePhotoLibrary(ctx: AccessContext, establishmentId: st
     };
   });
   return { photos, unused: photos.filter((p) => !p.posts).length };
+}
+
+/** L'image d'une photo ne change jamais : la réponse est gardée, au lieu de décoder trois photos à chaque ouverture. */
+const usable = new Map<string, boolean>();
+async function photoUsable(organizationId: string, mediaId: string, dbx: DB) {
+  const known = usable.get(mediaId);
+  if (known !== undefined) return known;
+  const ok = !!(await photoImage(organizationId, mediaId, dbx));
+  if (usable.size >= 5000) usable.clear();
+  usable.set(mediaId, ok);
+  return ok;
 }
 
 /** Photo prête pour Google : JPEG ou PNG de 5 Mo au plus ; WebP et grandes photos convertis en JPEG. null si illisible. */
