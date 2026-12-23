@@ -2,7 +2,7 @@
  * Dossier HACCP (lot 5, étape 3) : tous les enregistrements d'un établissement sur une période, en un PDF à présenter
  * lors d'un contrôle sanitaire (DDPP). Les enregistrements annulés restent présents, marqués avec leur motif.
  */
-import { parisDayBetween } from "@/lib/db/paris-day";
+import { serviceDayBetween } from "@/lib/db/service-day";
 import { and, asc as ascOrder, between, eq, inArray, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
@@ -156,7 +156,7 @@ export async function haccpDossier(
         eq(K.organizationId, ctx.organizationId),
         eq(K.establishmentId, establishmentId),
         inArray(K.kind, ["decongelation", "temoin"]),
-        parisDayBetween(K.producedAt, period.from, period.to),
+        serviceDayBetween(K.producedAt, period.from, period.to),
       ),
     )
     .orderBy(ascOrder(K.producedAt))

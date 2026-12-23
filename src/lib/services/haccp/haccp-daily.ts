@@ -1,7 +1,7 @@
 /**
  * Suivi HACCP jour par jour (v0.159) : pour chaque jour, ce qui est fait sur ce qui est attendu, module par module,
  * calculé à partir des enregistrements et du paramétrage (équipements, plan de nettoyage, listes de contrôle). Rien à saisir.
- * Le jour est la journée de service (5 h à 5 h, C01-001) : un nettoyage de fermeture à 0 h 30 compte pour la veille. Les
+ * Le jour est la journée de service (4 h à 4 h, C01-001) : un nettoyage de fermeture à 0 h 30 compte pour la veille. Les
  * livraisons restent au jour civil, comme la date prévue de la commande.
  * Un jour sans personne au planning (alors que l'établissement en a un) est marqué fermé.
  */

@@ -503,7 +503,7 @@ export type AutomationReport = {
  */
 export async function runHaccpAutomation(now: Date = new Date(), dbx: DB = defaultDb): Promise<AutomationReport> {
   const today = parisDay(now),
-    // Journée de service (C01-001) : avant 5 h, l'équipe du soir ferme encore ; la veille n'est jugée qu'à partir de 5 h.
+    // Journée de service (C01-001) : avant 4 h, l'équipe du soir ferme encore ; la veille n'est jugée qu'à partir de 4 h.
     yesterday = previousDay(serviceDay(now));
   const rep: AutomationReport = { opened: 0, silent: 0, missingReadings: 0, missingCleaning: 0, expired: 0 };
   const open = async (o: OpenInput) => {

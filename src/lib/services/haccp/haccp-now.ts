@@ -314,7 +314,7 @@ async function computeNow(
   now: Date,
   query: string,
 ): Promise<{ open: boolean; settings: DaySettings; tasks: NowTask[]; nowHHMM: string; doneToday: number }> {
-  // Journée de service (5 h à 5 h) : à 0 h 30, l'écran montre encore la fermeture de la veille.
+  // Journée de service (4 h à 4 h) : à 0 h 30, l'écran montre encore la fermeture de la veille.
   const today = serviceDay(now),
     nowHHMM = serviceHHMM(now);
   const E = schema.equipment,

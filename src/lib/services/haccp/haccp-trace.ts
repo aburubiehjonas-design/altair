@@ -3,7 +3,7 @@
  * Mêmes règles : horodatage serveur, auteur enregistré, jamais modifié ni supprimé, annulation avec motif.
  * Exception encadrée en base : la fin d'un refroidissement ou d'une remise en température s'ajoute une seule fois.
  */
-import { parisDayBetween } from "@/lib/db/paris-day";
+import { serviceDayBetween } from "@/lib/db/service-day";
 import { and, asc, desc, eq, inArray, isNull, ne, or, sql } from "drizzle-orm";
 import { makeThumbnail, thumbnailCache } from "@/lib/files/thumb";
 import { z } from "zod";
@@ -307,7 +307,7 @@ export async function listTraces(
       and(
         eq(t.organizationId, ctx.organizationId),
         inArray(t.establishmentId, establishmentIds),
-        parisDayBetween(t.takenAt, period.from, period.to),
+        serviceDayBetween(t.takenAt, period.from, period.to),
         like
           ? or(
               contient(t.productLabel, like),
@@ -667,7 +667,7 @@ export async function listProductTemperatures(
         opts.excludeKind ? ne(p.kind, opts.excludeKind) : undefined,
         opts.inProgressOnly
           ? and(eq(p.status, "en_cours"), isNull(p.cancelledAt))
-          : parisDayBetween(p.startAt, period.from, period.to),
+          : serviceDayBetween(p.startAt, period.from, period.to),
       ),
     )
     .orderBy(desc(p.startAt))

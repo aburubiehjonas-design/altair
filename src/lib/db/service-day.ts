@@ -1,13 +1,13 @@
 import { sql, type SQL } from "drizzle-orm";
-import { SERVICE_DAY_CUTOFF_HOUR } from "@/lib/team/clock";
+import { HACCP_DAY_CUTOFF_HOUR } from "@/lib/haccp/service-time";
 
 /**
- * Journée de service en SQL (audit 360° HACCP, C01-001) : de 5 h à 5 h le lendemain, heure de Paris, comme la pointeuse
- * (`serviceDay`, src/lib/team/clock.ts). Un nettoyage de fermeture coché à 0 h 30 appartient au service de la veille.
+ * Journée HACCP en SQL (audit 360° HACCP, C01-001) : de 4 h à 4 h le lendemain, heure de Paris
+ * (`serviceDay`, src/lib/haccp/service-time.ts). Un nettoyage de fermeture coché à 0 h 30 appartient au service de la veille.
  * Sert à savoir ce qui est attendu et fait ; l'heure enregistrée et affichée reste toujours l'heure réelle.
  * Les filtres comparent la colonne à des bornes : l'index sur la colonne horodatée sert (voir paris-day.ts).
  */
-const CUT = sql.raw(`interval '${SERVICE_DAY_CUTOFF_HOUR} hours'`);
+const CUT = sql.raw(`interval '${HACCP_DAY_CUTOFF_HOUR} hours'`);
 const bound = (day: unknown, plus: 0 | 1) =>
   sql`(((${day})::date + ${sql.raw(String(plus))})::timestamp + ${CUT}) AT TIME ZONE 'Europe/Paris'`;
 

@@ -5,7 +5,7 @@
  *   au-delà, un relevé de plus ne comble pas le manque d'un autre équipement.
  * - Nettoyage : chaque poste « chaque jour » ou « après chaque service » attend au moins un passage par jour, et un passage
  *   du soir après chaque service quand il y avait un service du soir (même règle que l'action corrective automatique).
- * - Jour = journée de service, de 5 h à 5 h (C01-001). Un contrôle refait après un écart n'est pas une tournée (C01-002).
+ * - Jour = journée de service, de 4 h à 4 h (C01-001). Un contrôle refait après un écart n'est pas une tournée (C01-002).
  * - Jours fermés exclus, même règle que la détection automatique (`openOnDay`) ; un équipement ou un poste compte à partir
  *   du lendemain de sa création et jusqu'à son retrait. Le jour en cours n'est pas jugé (journée pas finie).
  * - « En retard » : relevé reçu plus de 15 minutes après l'heure indiquée (HX-02).

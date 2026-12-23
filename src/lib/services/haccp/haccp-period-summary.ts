@@ -5,6 +5,7 @@
  * Interne : l'appelant a vérifié les droits et l'établissement.
  */
 import { parisDayBetween } from "@/lib/db/paris-day";
+import { serviceDayBetween } from "@/lib/db/service-day";
 import { sql } from "drizzle-orm";
 import { db as defaultDb, type DB } from "@/lib/db/pool";
 import { HaccpError } from "@/lib/haccp/errors";
@@ -33,7 +34,10 @@ export async function haccpPeriodSummary(
 ) {
   if (!DAY_RE.test(period.from) || !DAY_RE.test(period.to)) throw new HaccpError("Période invalide.");
   // Noms de colonnes fixes (ci-dessous) ; dates passées en paramètres (vérifiées au format AAAA-MM-JJ juste au-dessus).
-  const between = (col: string) => parisDayBetween(sql.raw(col), period.from, period.to);
+  // Mêmes jours que les registres : la journée HACCP (4 h à 4 h), sauf les réceptions, les écarts et l'historique importé.
+  const CALENDAR = ["received_at", "detected_at", "occurred_at"];
+  const between = (col: string) =>
+    (CALENDAR.includes(col) ? parisDayBetween : serviceDayBetween)(sql.raw(col), period.from, period.to);
   const q = async (table: string, at: string, nc: string | null, extra: string | null) => {
     const r =
       await dbx.execute(sql`SELECT count(*)::int AS total, ${nc ? sql.raw(`count(*) FILTER (WHERE ${nc})::int`) : sql`NULL::int`} AS nc

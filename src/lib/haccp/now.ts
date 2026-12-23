@@ -3,7 +3,7 @@
  * où l'équipe doit les faire, calculée à partir du paramétrage (heures des relevés, plan de nettoyage, listes de contrôle,
  * livraisons attendues) et de ce qui est déjà enregistré. Fonctions pures : aucune lecture de base ici.
  */
-import { SERVICE_DAY_CUTOFF_HOUR } from "@/lib/team/clock";
+import { HACCP_DAY_CUTOFF_HOUR } from "./service-time";
 import { whyFor, type WhyText } from "./why";
 
 export type NowKind = "releve" | "nettoyage" | "liste" | "reception";
@@ -29,10 +29,10 @@ export const SOON_MINUTES = 60;
 
 const HHMM = /^([01]\d|2[0-3]):([0-5]\d)$/;
 export const isHHMM = (s: string) => HHMM.test(s);
-/** Minutes dans la journée de service : 00:30 (avant 5 h) vient après 23:30, comme « 24:30 » (service-day.ts). */
+/** Minutes dans la journée de service : 00:30 (avant 4 h) vient après 23:30, comme « 24:30 » (service-day.ts). */
 export const toMinutes = (s: string) => {
   const h = Number(s.slice(0, 2));
-  return (h < SERVICE_DAY_CUTOFF_HOUR ? h + 24 : h) * 60 + Number(s.slice(3, 5));
+  return (h < HACCP_DAY_CUTOFF_HOUR ? h + 24 : h) * 60 + Number(s.slice(3, 5));
 };
 
 /** Heures des tournées par défaut, selon le nombre de relevés par jour : avant le service de midi, puis du soir. */

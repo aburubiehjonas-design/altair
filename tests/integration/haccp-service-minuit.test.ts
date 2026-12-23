@@ -10,6 +10,7 @@ import {
   cancelReading,
   cancelReceptionControl,
   createReceptionControl,
+  listReadings,
   recordTemperatures,
   saveEquipment,
   todayRound,
@@ -19,6 +20,7 @@ import { closeForCancelledSourceTx, openOnDay, runHaccpAutomation } from "@/lib/
 import { haccpDailyGrid } from "@/lib/services/haccp/haccp-daily";
 import { haccpGroupBoard } from "@/lib/services/haccp/haccp-group";
 import { haccpNow, saveClosedWeekdays } from "@/lib/services/haccp/haccp-now";
+import { haccpPeriodSummary } from "@/lib/services/haccp/haccp-period-summary";
 import { openedProductsWatch } from "@/lib/services/haccp/haccp-opened";
 import {
   cancelOilCheck,
@@ -161,6 +163,48 @@ describe("C01-001 : service qui finit après minuit", () => {
       at("2026-12-09", "09:00"),
     );
     expect(c.incompleteDays[0]!.details).toContain("nettoyage Cuisine › Plans (soir)");
+  });
+});
+
+describe("Journée HACCP jusqu'à 4 h du matin (Jonas, 23/12/2026)", () => {
+  it("0 h 30 et 3 h 59 comptent pour la veille, 4 h pour le jour même, partout pareil", async () => {
+    const releve = async (hhmm: string, temperature: string) =>
+      recordTemperatures(
+        A.ctx,
+        {
+          establishmentId: est,
+          entries: [{ equipmentId: frigo, temperature, clientRef: crypto.randomUUID() }],
+          offline: { readAt: at("2026-12-11", hhmm).toISOString() },
+        },
+        db,
+        at("2026-12-11", hhmm),
+      );
+    await releve("00:30", "1.1");
+    await releve("03:59", "1.2");
+    await releve("04:00", "1.3");
+    const temps = async (day: string) =>
+      (await listReadings(A.ctx, [est], { from: day, to: day })).map((x) => Number(x.reading.temperature)).sort();
+    expect(await temps("2026-12-10")).toEqual([1.1, 1.2]);
+    expect(await temps("2026-12-11")).toEqual([1.3]);
+    // La tournée de l'écran bascule à 4 h, pas à minuit.
+    const count = async (hhmm: string) => (await todayRound(A.ctx, est, at("2026-12-11", hhmm)))[0]!.todayCount;
+    expect(await count("03:59")).toBe(2);
+    expect(await count("04:00")).toBe(1);
+    // Synthèse du contrôleur et jours complets : mêmes jours que le registre.
+    const jour = { from: "2026-12-10", to: "2026-12-10" };
+    const total = (await haccpPeriodSummary(A.ctx.organizationId, est, jour)).counts[0]!;
+    expect(total).toMatchObject({ label: "Relevés de température", total: 2 });
+    const c = await registerCompleteness(A.ctx, est, jour, at("2026-12-13", "09:00"));
+    expect(c.temperatures).toMatchObject({ expected: 2, done: 2, missing: 0 });
+    // Le contrôle automatique de la veille attend 4 h : à 3 h 30, l'équipe peut encore finir.
+    const oublis = async () =>
+      (await openOf("nettoyage_manquant")).filter((a) => a.dedupKey?.endsWith("2026-12-10")).length;
+    await saveClosedWeekdays(A.ctx, est, []);
+    await runHaccpAutomation(at("2026-12-11", "03:59"));
+    expect(await oublis()).toBe(0);
+    await runHaccpAutomation(at("2026-12-11", "04:00"));
+    expect(await oublis()).toBe(1);
+    await saveClosedWeekdays(A.ctx, est, null);
   });
 });
 
