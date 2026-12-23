@@ -10,6 +10,9 @@ export const DUREE_SAISIE_MS = 30 * 60_000;
 /** Un envoi suivi de la page de connexion dans ce délai : c'est lui qui a été refusé. */
 export const DELAI_REFUS_MS = 60_000;
 
+/** Envoi coupé par le réseau : l'écran d'erreur s'efface et demande à `KeepInput` de remettre la saisie. */
+export const SAISIE_A_REMETTRE = "altair:saisie-a-remettre";
+
 export type Champ = { name: string; type: string; value: string; checked?: boolean };
 export type Saisie = { path: string; owner: string; at: number; ids: string; bouton: string; champs: Champ[] };
 
@@ -18,11 +21,14 @@ type Element = HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement;
 const IGNORES = new Set(["hidden", "password", "file", "submit", "button", "reset", "image"]);
 const SECRET = 'input[type="password"], input[autocomplete="one-time-code"], [data-secret]';
 
+/** Un champ suivi par React n'a pas toujours de nom : son étiquette ou son texte d'aide le désigne aussi bien. */
+const nomDe = (e: Element) => e.name || e.getAttribute("aria-label") || e.getAttribute("placeholder") || "";
+
 function champsDe(form: HTMLFormElement): Element[] {
   return Array.from(form.elements).filter(
     (e): e is Element =>
       (e instanceof HTMLInputElement || e instanceof HTMLTextAreaElement || e instanceof HTMLSelectElement) &&
-      !!e.name &&
+      !!nomDe(e) &&
       !IGNORES.has(e.type) &&
       !e.matches(SECRET),
   );
@@ -45,7 +51,7 @@ export function lireFormulaire(form: HTMLFormElement): Formulaire {
     ids: idsDe(form),
     bouton: boutonDe(form),
     champs: champsDe(form).map((e) => ({
-      name: e.name,
+      name: nomDe(e),
       type: e.type,
       value: e instanceof HTMLSelectElement && e.multiple ? "" : e.value,
       ...(e.type === "checkbox" || e.type === "radio" ? { checked: (e as HTMLInputElement).checked } : {}),
@@ -54,6 +60,7 @@ export function lireFormulaire(form: HTMLFormElement): Formulaire {
 }
 
 type Cle = Pick<Champ, "name" | "type">;
+const cleDe = (e: Element): Cle => ({ name: nomDe(e), type: e.type });
 /** Clé de chaque champ : son nom, son type et son rang parmi les champs du même nom. */
 export function cles(champs: Cle[]): string[] {
   const vus = new Map<string, number>();
@@ -75,7 +82,10 @@ export function ressemblance(a: Cle[], b: Cle[]): number {
 /** Le formulaire de la saisie, seulement s'il est le seul possible sur la page : au moindre doute, rien n'est rempli. */
 export function trouverFormulaire(saisie: Formulaire, doc: Document): HTMLFormElement | null {
   const trouves = Array.from(doc.forms).filter(
-    (f) => idsDe(f) === saisie.ids && boutonDe(f) === saisie.bouton && ressemblance(champsDe(f), saisie.champs) >= 0.6,
+    (f) =>
+      idsDe(f) === saisie.ids &&
+      boutonDe(f) === saisie.bouton &&
+      ressemblance(champsDe(f).map(cleDe), saisie.champs) >= 0.6,
   );
   return trouves.length === 1 ? trouves[0]! : null;
 }
@@ -84,7 +94,7 @@ export function trouverFormulaire(saisie: Formulaire, doc: Document): HTMLFormEl
 export function remplir(form: HTMLFormElement, champs: Champ[]): void {
   const voulus = new Map(cles(champs).map((k, i) => [k, champs[i]!]));
   const presents = champsDe(form);
-  const k = cles(presents);
+  const k = cles(presents.map(cleDe));
   presents.forEach((e, i) => {
     const c = voulus.get(k[i]!);
     if (!c) return;

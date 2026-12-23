@@ -2,7 +2,13 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { eq } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
-import { createInvoice, createSupplier, getSupplier, updateSupplier } from "@/lib/services/purchasing/purchases";
+import {
+  createInvoice,
+  createSupplier,
+  getSupplier,
+  setSupplierArchived,
+  updateSupplier,
+} from "@/lib/services/purchasing/purchases";
 import {
   createInventory,
   saveInventoryCounts,
@@ -15,6 +21,7 @@ import {
   confirmOrder,
   createOrder,
   deleteDraftOrder,
+  draftsToFinish,
   getOrder,
   lateOrders,
   listOrders,
@@ -389,5 +396,25 @@ describe("Bon de commande : actions concurrentes", () => {
       other.release();
     }
     expect((await getOrder(A.ctx, id))!.order.status).toBe("received");
+  });
+});
+
+describe("Brouillon chez un fournisseur archivé (audits, tour 40)", () => {
+  it("n'est plus proposé à finir et ne part pas ; le fournisseur restauré, tout revient", async () => {
+    const ferme = (await createSupplier(A.ctx, { name: "Ferme du Test" })).id;
+    const id = (await createOrder(A.ctx, { establishmentId: est, supplierId: ferme, expectedDate: "2026-12-28" })).id;
+    await saveOrderDraft(A.ctx, id, {
+      expectedDate: "2026-12-28",
+      lines: [{ itemId: sel, amount: "2", unitPriceHt: "0.80" }],
+    });
+    const proposes = async () => (await draftsToFinish(A.ctx, [est])).some((d) => d.id === id);
+    expect(await proposes()).toBe(true);
+    await setSupplierArchived(A.ctx, ferme, true);
+    expect(await proposes()).toBe(false);
+    await expect(sendOrder(A.ctx, id)).rejects.toThrow(/Ferme du Test est archivé/);
+    expect((await getOrder(A.ctx, id))!.order.status).toBe("draft");
+    await setSupplierArchived(A.ctx, ferme, false);
+    expect(await proposes()).toBe(true);
+    expect(await sendOrder(A.ctx, id)).toMatch(/^BC-/);
   });
 });
