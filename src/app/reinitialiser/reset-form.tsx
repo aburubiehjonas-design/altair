@@ -1,5 +1,5 @@
 "use client";
-import { sansCoupureErreur } from "@/lib/web/coupure-reseau";
+import { estCoupureReseau, sansCoupureErreur } from "@/lib/web/coupure-reseau";
 import Link from "next/link";
 import { useActionState, useEffect, useState } from "react";
 import { hideUrlToken, useUrlToken } from "@/lib/react/use-url-token";
@@ -13,14 +13,21 @@ export function ResetForm() {
   const token = urlToken ?? "";
   const [loaded, setInfo] = useState<{ name: string; email: string } | null | undefined>(undefined);
   const info = urlToken === null ? null : loaded;
+  // Coupure pendant la vérification : le jeton n'est plus dans l'adresse (recharger le perdrait), on propose de refaire.
+  const [coupure, setCoupure] = useState(false);
+  const [essai, setEssai] = useState(0);
   useEffect(() => {
     if (!token) return;
     hideUrlToken();
-    void resetInfoAction(token).then(setInfo);
-  }, [token]);
+    resetInfoAction(token).then(setInfo, (e: unknown) => {
+      if (estCoupureReseau(e)) setCoupure(true);
+      else setInfo(null);
+    });
+  }, [token, essai]);
   const [state, action, pending] = useActionState<ResetState, FormData>(sansCoupureErreur(resetAction), {
     error: null,
   });
+  if (info === undefined && coupure) return <CoupureLien onRetry={() => (setCoupure(false), setEssai((n) => n + 1))} />;
   if (info === undefined)
     return (
       <p role="status" className="text-sm text-muted">
@@ -61,5 +68,19 @@ export function ResetForm() {
         {pending ? "Enregistrement…" : "Enregistrer le mot de passe"}
       </Button>
     </form>
+  );
+}
+
+/** Lien ouvert sans réseau : message et bouton pour refaire la vérification, le lien reste valable. */
+export function CoupureLien({ onRetry }: { onRetry: () => void }) {
+  return (
+    <div className="space-y-3">
+      <p role="alert" className="text-sm text-muted">
+        Pas de connexion : le lien n&apos;a pas pu être vérifié. Il reste valable : vérifiez le réseau, puis réessayez.
+      </p>
+      <Button type="button" variant="secondary" className="h-11 w-full" onClick={onRetry}>
+        Réessayer
+      </Button>
+    </div>
   );
 }

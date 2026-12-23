@@ -17,6 +17,7 @@ import { pendingCount, readQueue, writeQueue, type OfflineBatch } from "@/lib/ha
 import { notifyStored } from "@/lib/react/use-stored";
 import type { FormState } from "@/components/ui/action-form";
 import { pluriel } from "@/lib/format/pluriel";
+import { avecDelai } from "@/lib/web/coupure-reseau";
 
 /**
  * H-12 (audit HACCP v0.429) : nettoyage et listes de contrôle validés sans réseau. La saisie est gardée sur l'appareil
@@ -57,6 +58,57 @@ export function keepOffline(a: OfflineAction): boolean {
 export const TECHNICAL_FAILURE = "Erreur technique : rien n'a été enregistré.";
 
 /**
+ * Tour 11 HACCP (v0.874) : Wi-Fi affiché sans Internet, l'envoi restait en suspens plusieurs minutes (bouton bloqué sur
+ * « Enregistrement… », bandeau d'envoi figé). Passé ce délai, la saisie est gardée sur l'appareil. Réservé aux envois
+ * dont le serveur écarte les doublons par l'identifiant d'appareil (tournées, nettoyage, saisies gardées).
+ */
+export const HACCP_WAIT_MS = 15_000;
+
+/**
+ * Tour 12 HACCP (v0.880) : comme `useActionState`, mais l'état s'affiche dès que l'envoi rend la main. Avec
+ * `useActionState`, la réponse « gardé sur l'appareil » attendait la fin de la requête en suspens (même transition que
+ * l'envoi au serveur) : le délai `avecDelai` ne se voyait pas. Une erreur (redirection après « Terminer ») remonte
+ * comme avec `useActionState`.
+ */
+export function useEnvoiGarde<S>(
+  fn: (prev: S, fd: FormData) => Promise<S>,
+  initial: S,
+): [S, (fd: FormData) => void, boolean] {
+  const [s, setS] = useState(initial);
+  const [pending, setPending] = useState(false);
+  const [failure, setFailure] = useState<{ e: unknown } | null>(null);
+  const latest = useRef(fn);
+  useEffect(() => {
+    latest.current = fn;
+  });
+  const last = useRef(initial);
+  const busy = useRef(false);
+  const dispatch = useCallback((fd: FormData) => {
+    if (busy.current) return;
+    busy.current = true;
+    // Hors de la transition de l'appelant (startTransition) : l'état n'attend pas la requête restée en suspens.
+    window.setTimeout(() => {
+      setPending(true);
+      latest
+        .current(last.current, fd)
+        .then(
+          (r) => {
+            last.current = r;
+            setS(r);
+          },
+          (e: unknown) => setFailure({ e }),
+        )
+        .finally(() => {
+          busy.current = false;
+          setPending(false);
+        });
+    }, 0);
+  }, []);
+  if (failure) throw failure.e;
+  return [s, dispatch, pending];
+}
+
+/**
  * HACCP-08 : envoi d'un nettoyage avec repli sur l'appareil. Wi-Fi sans Internet ou serveur injoignable : la saisie est
  * gardée (avec son identifiant d'appareil, donc jamais en double) et envoyée au retour du réseau.
  */
@@ -71,7 +123,7 @@ export function cleaningWithFallback(
       return { status: "idle", message: null };
     };
     try {
-      const r = await recordCleaningAction(prev, fd);
+      const r = await avecDelai(recordCleaningAction(prev, fd), HACCP_WAIT_MS);
       return r.status === "error" && r.message === TECHNICAL_FAILURE ? keep() : r;
     } catch {
       return keep();
@@ -93,11 +145,10 @@ export async function flushReadings(): Promise<{ sent: number; refused: string |
       if (b.error) continue;
       let r: Awaited<ReturnType<typeof syncOfflineReadingsAction>>;
       try {
-        r = await syncOfflineReadingsAction({
-          establishmentId: b.establishmentId,
-          readAt: b.readAt,
-          entries: b.entries,
-        });
+        r = await avecDelai(
+          syncOfflineReadingsAction({ establishmentId: b.establishmentId, readAt: b.readAt, entries: b.entries }),
+          HACCP_WAIT_MS,
+        );
       } catch {
         break;
       }
@@ -139,7 +190,7 @@ export function HaccpOfflineSync() {
         if (a.error) continue;
         let r: Awaited<ReturnType<typeof syncOfflineHaccpAction>>;
         try {
-          r = await syncOfflineHaccpAction(a);
+          r = await avecDelai(syncOfflineHaccpAction(a), HACCP_WAIT_MS);
         } catch {
           break;
         }
