@@ -40,7 +40,7 @@ export default async function DatabaseTablePage({ params }: { params: Promise<{ 
     <>
       <Link
         href="/plateforme/base-de-donnees#tables"
-        className="mb-3 inline-flex items-center gap-1.5 text-sm text-accent hover:underline"
+        className="mb-3 inline-flex min-h-6 items-center gap-1.5 text-sm text-accent hover:underline pointer-coarse:min-h-11"
       >
         <ArrowLeft className="size-4" aria-hidden />
         Toutes les tables
@@ -93,7 +93,10 @@ export default async function DatabaseTablePage({ params }: { params: Promise<{ 
                     <td>{c.required ? "Oui" : <span className="text-muted">Non</span>}</td>
                     <td>
                       {c.link ? (
-                        <Link className="text-accent hover:underline" href={`/plateforme/base-de-donnees/${c.link}`}>
+                        <Link
+                          className="inline-flex min-h-6 items-center text-accent hover:underline"
+                          href={`/plateforme/base-de-donnees/${c.link}`}
+                        >
                           {c.link}
                         </Link>
                       ) : (
@@ -123,7 +126,10 @@ export default async function DatabaseTablePage({ params }: { params: Promise<{ 
               <ul className="grid gap-1 text-sm">
                 {t.inLinks.map((l) => (
                   <li key={`${l.src}.${l.col}`}>
-                    <Link className="text-accent hover:underline" href={`/plateforme/base-de-donnees/${l.src}`}>
+                    <Link
+                      className="inline-flex min-h-6 items-center text-accent hover:underline"
+                      href={`/plateforme/base-de-donnees/${l.src}`}
+                    >
                       {l.src}
                     </Link>{" "}
                     <span className="text-muted">par {l.col}</span>
@@ -140,7 +146,10 @@ export default async function DatabaseTablePage({ params }: { params: Promise<{ 
                   {t.outLinks.map((l) => (
                     <li key={l.col}>
                       <span className="font-mono text-xs">{l.col}</span> →{" "}
-                      <Link className="text-accent hover:underline" href={`/plateforme/base-de-donnees/${l.dst}`}>
+                      <Link
+                        className="inline-flex min-h-6 items-center text-accent hover:underline"
+                        href={`/plateforme/base-de-donnees/${l.dst}`}
+                      >
                         {l.dst}
                       </Link>{" "}
                       <span className="text-muted">({ON_DELETE[l.rule] ?? "rien"})</span>
