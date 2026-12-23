@@ -17,7 +17,8 @@ const isDate = (v: string | null): v is string =>
  */
 export type DossierRefus = "etablissement" | "periode" | "longue" | "trop" | "introuvable";
 function refuse(req: Request, code: DossierRefus, text: string, status: number) {
-  const nav = req.headers.get("sec-fetch-mode") === "navigate" || (req.headers.get("accept") ?? "").includes("text/html");
+  const nav =
+    req.headers.get("sec-fetch-mode") === "navigate" || (req.headers.get("accept") ?? "").includes("text/html");
   if (nav) {
     const sp = new URL(req.url).searchParams;
     const back = new URLSearchParams({ refus: code });
@@ -25,9 +26,15 @@ function refuse(req: Request, code: DossierRefus, text: string, status: number) 
       const v = sp.get(k);
       if (v && /^[0-9a-zA-Z-]{1,36}$/.test(v)) back.set(k, v);
     }
-    return new Response(null, { status: 303, headers: { Location: `/haccp/dossier?${back}`, "Cache-Control": "no-store" } });
+    return new Response(null, {
+      status: 303,
+      headers: { Location: `/haccp/dossier?${back}`, "Cache-Control": "no-store" },
+    });
   }
-  return new Response(text, { status, headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" } });
+  return new Response(text, {
+    status,
+    headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" },
+  });
 }
 const slug = (s: string) =>
   s
