@@ -49,6 +49,9 @@ export function SiteHeader({
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
+        // Le focus était dans le menu : il revient sur le bouton qui l'a ouvert, pas en haut de la page.
+        const panel = document.activeElement?.closest("[data-site-menu]");
+        if (panel) document.querySelector<HTMLElement>(`[aria-controls="${panel.id}"]`)?.focus();
         setOpen(null);
         setDrawer(false);
       }
@@ -88,6 +91,14 @@ export function SiteHeader({
     if (closeTimer.current) clearTimeout(closeTimer.current);
     setOpen(id);
   };
+  // Au survol seulement avec une souris : un doigt envoie aussi un « survol » juste avant l'appui, qui refermait le menu.
+  const pointer = useRef<string | null>(null);
+  const press = (id: MenuId) => {
+    const byMouse = pointer.current === "mouse";
+    pointer.current = null;
+    // Souris : le survol a déjà ouvert le menu, le clic le garde ouvert. Clavier et doigt : ouvrir ou refermer.
+    setOpen(!byMouse && open === id ? null : id);
+  };
   const hoverClose = () => {
     closeTimer.current = setTimeout(() => setOpen(null), 160);
   };
@@ -95,7 +106,14 @@ export function SiteHeader({
   const solid = scrolled || open !== null || drawer;
 
   return (
-    <header className="st-head ink fixed inset-x-0 top-0 z-50" onMouseLeave={hoverClose}>
+    <header
+      className="st-head ink fixed inset-x-0 top-0 z-50"
+      onPointerLeave={(e) => e.pointerType === "mouse" && hoverClose()}
+      onBlur={(e) => {
+        // Au clavier, sortir de l'en-tête referme le menu (il restait ouvert par-dessus la page).
+        if (e.relatedTarget && !e.currentTarget.contains(e.relatedTarget)) setOpen(null);
+      }}
+    >
       {/* Le flou est porté par un calque à part : posé sur l'en-tête, il enfermerait le tiroir « fixed » dans ses 64 px. */}
       <div
         aria-hidden
@@ -117,9 +135,11 @@ export function SiteHeader({
               type="button"
               aria-expanded={open === m.id}
               aria-controls={`menu-${m.id}`}
-              onMouseEnter={() => hoverOpen(m.id)}
-              onFocus={() => hoverOpen(m.id)}
-              onClick={() => setOpen(open === m.id ? null : m.id)}
+              onPointerEnter={(e) => e.pointerType === "mouse" && hoverOpen(m.id)}
+              onPointerDown={(e) => {
+                pointer.current = e.pointerType;
+              }}
+              onClick={() => press(m.id)}
               className={`inline-flex h-10 shrink-0 items-center gap-1 rounded-full px-2.5 text-sm font-medium transition-colors ${open === m.id ? "bg-white/10 text-white" : "text-white/80 hover:bg-white/8 hover:text-white"}`}
             >
               {m.label}
@@ -135,7 +155,7 @@ export function SiteHeader({
             <Link
               key={p.href}
               href={p.href}
-              onMouseEnter={hoverClose}
+              onPointerEnter={(e) => e.pointerType === "mouse" && hoverClose()}
               aria-current={pathname === p.href ? "page" : undefined}
               className="inline-flex h-10 shrink-0 items-center rounded-full px-2.5 text-sm font-medium text-white/80 transition-colors hover:bg-white/8 hover:text-white aria-[current=page]:text-white"
             >
@@ -173,8 +193,9 @@ export function SiteHeader({
       {open && (
         <div
           id={`menu-${open}`}
+          data-site-menu
           className="st-menu-in absolute inset-x-0 top-full hidden border-b border-white/10 bg-night xl:block"
-          onMouseEnter={() => hoverOpen(open)}
+          onPointerEnter={(e) => e.pointerType === "mouse" && hoverOpen(open)}
         >
           <div className="st-wrap py-8">
             {open === "ecosysteme" && (

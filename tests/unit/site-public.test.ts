@@ -472,6 +472,11 @@ describe("site public : audit 360° (chantier 09)", () => {
     expect(read("src/components/site/explorers.tsx")).toContain("phoneVariant(mod.shots.desktop.src)");
     for (const m of MODULES) expect(phoneVariant(m.shots.desktop.src), m.slug).toBeDefined();
   });
+  it("menu du haut : ni le focus ni le « survol » d'un doigt n'ouvrent le menu (l'appui le refermait aussitôt)", () => {
+    const h = read("src/components/site/header.tsx");
+    expect(h).not.toMatch(/onFocus=|onMouseEnter=/);
+    expect(h).toContain('e.pointerType === "mouse" && hoverOpen(m.id)');
+  });
   it("les tirets gardent leur largeur : pas de chiffres fixes dans les textes à lire", () => {
     expect(read("src/app/decouvrir/site.css")).toMatch(/\.site \{ font-feature-settings: "cv11" 1, "ss01" 1; \}/);
     expect(read("src/app/globals.css")).toMatch(/\.texte-courant \{ font-feature-settings: "cv11" 1, "ss01" 1; \}/);
