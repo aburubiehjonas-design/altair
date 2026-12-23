@@ -156,7 +156,7 @@ export default async function StocksPage({
                           </span>
                           <span className="w-full shrink-0 sm:w-48">
                             <span className="block text-meta font-semibold">
-                              {lines} / {Math.max(lines, totalItems)} produit{lines > 1 ? "s" : ""} compté
+                              {lines} / {Math.max(lines, totalItems)} {lines > 1 ? "produits comptés" : "produit compté"}
                               {lines > 1 ? "s" : ""}
                             </span>
                             <span className="mt-1.5 block h-1.5 overflow-hidden rounded-full bg-surface-2" aria-hidden>
