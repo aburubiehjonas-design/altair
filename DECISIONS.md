@@ -1067,6 +1067,13 @@ Conséquences : ALTAIR n'envoie rien sur WhatsApp ; le compteur montre seulement
 - Textes chinois écrits par des règles et un dictionnaire, sans IA payante. Un fait absent d'ALTAIR n'est pas écrit.
 - Écarté : API non officielles, extension ou robot de navigateur (risque de fermeture du compte du restaurant).
 
+## ADR-385 : protections valables pour plusieurs processus, liens entre restaurants verrouillés (v0.895, 23/12/2026)
+- Contexte : la production tourne avec deux processus (`scripts/cluster-server.cjs`), mais les gardes « déjà en cours », les clés d'envoi et l'oubli des caches étaient écrits en mémoire, donc pour un seul.
+- Décision : une protection qui doit tenir partout passe par PostgreSQL. `siLibre` (`src/lib/db/verrou.ts`, verrou consultatif sur une connexion à part) pour « une seule fois en même temps » ; la table `envois_uniques` pour « une seule fois tout court ». Un simple cache peut rester en mémoire s'il est vidé par `oublierPartout`.
+- Décision : chaque lien entre deux tables de restaurant a sa clé composée (406), contrôlée par un test qui lit la base. Les clés simples restent pour la règle de suppression.
+- Écarté : Redis (un service de plus à héberger, sans besoin avant plusieurs serveurs) ; clés composées déclarées dans Drizzle (406 blocs sans gain, le test suffit).
+- Seuils mesurés en local (2 cœurs pour l'application, données fictives) : 1 000 restaurants et 12,7 M de lignes, pages p95 103 ms sans charge ; 300 personnes actives, p95 856 ms à 35 requêtes par seconde. Au-delà : plusieurs serveurs et fichiers hors de la base.
+
 ## ADR-399 : la nuit, seulement les urgences sur le téléphone (v0.901, 23/12/2026)
 De 23 h à 7 h (Paris), un push qui peut attendre est gardé et part à 7 h ; la cloche et l'e-mail ne changent pas. Passent
 toujours : température hors plage, panne, sécurité du compte, et ce dont la personne a choisi l'heure. Activé par défaut,
