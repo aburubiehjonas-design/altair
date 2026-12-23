@@ -9,7 +9,6 @@
  * « clock.manage » (comme l'émargement).
  */
 import { withVisibleKinds } from "@/lib/team/absence-privacy";
-
 import { groupBy } from "@/lib/cache/memo";
 import { isCalendarDay } from "@/lib/format/date-heure";
 import { pluriel } from "@/lib/format/pluriel";
