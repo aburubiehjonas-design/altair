@@ -58,7 +58,11 @@ export async function saveProductAction(_p: ProductState, f: FormData): Promise<
   const id = str(f, "id");
   let saved: string;
   try {
-    const other = await changedByOther(s.ctx, { entityType: "purchase_item", entityId: id, action: "product.update" }, f);
+    const other = await changedByOther(
+      s.ctx,
+      { entityType: "purchase_item", entityId: id, action: "product.update" },
+      f,
+    );
     if (other) return { status: "error", message: other };
     saved = id
       ? (await updateProduct(s.ctx, id, productInput(f))).id
