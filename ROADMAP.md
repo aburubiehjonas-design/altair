@@ -1,6 +1,6 @@
 # Feuille de route
 
-**23/12/2026 (v0.863)** : HACCP, sécurité de chaque fonction vérifiée ; phrase d'aide « Qui êtes-vous ? » sur la tablette ; le dossier PDF refusé revient sur sa page avec le message.
+**23/12/2026 (v0.863)** : HACCP, sécurité de chaque fonction vérifiée ; aide « Qui êtes-vous ? » sur la tablette ; dossier PDF refusé affiché sur sa page ; températures des alertes écrites à la française.
 **23/12/2026 (v0.857)** : HACCP, tablette et téléphone passés page par page ; titre de l'accueil de la tablette, liens du suivi assez grands au doigt, profil sans débordement au téléphone.
 **23/12/2026 (v0.855)** : RH : les heures d'un salarié sont les mêmes sur toutes les pages et dans les exports (validées, sinon pointées, sinon prévues).
 

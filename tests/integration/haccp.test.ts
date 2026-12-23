@@ -269,12 +269,15 @@ describe("suivi des températures hors plage", () => {
     ).filter((a) => !before.some((b) => b.id === a.id));
     expect(open).toHaveLength(1);
     expect(open[0]).toMatchObject({ establishmentId: est, closedAt: null, createdBy: cookUser });
-    expect(open[0]!.title).toContain("9.0 °C hors plage");
+    // Tour 8 HACCP (v0.863) : nombres à la française et plage lisible (avant : « 9.0 °C hors plage (0.0 à 4.0 °C) »).
+    expect(open[0]!.title).toMatch(/ : 9 °C hors plage \(\S+ à \S+ °C\)$/);
+    expect(open[0]!.title).not.toMatch(/\d\.\d/);
     const notes = await db
       .select()
       .from(schema.notifications)
       .where(eq(schema.notifications.kind, "temperature_hors_plage"));
     expect(notes.some((n) => n.userId === A.ctx.userId && n.title.includes("Frigo cuisine 1"))).toBe(true);
+    expect(notes.some((n) => n.title.endsWith(" : 9 °C hors plage"))).toBe(true);
     expect(notes.some((n) => n.userId === cookUser)).toBe(false);
   });
 });
