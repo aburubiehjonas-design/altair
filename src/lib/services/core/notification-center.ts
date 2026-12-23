@@ -19,6 +19,7 @@ import {
   type Permission,
 } from "@/lib/auth/permissions";
 import { encryptionAvailable, open, seal } from "@/lib/auth/secret-box";
+import { pathRemoved } from "@/lib/modules/removed";
 import {
   CATEGORIES,
   CHANNEL_CODES,
@@ -109,7 +110,8 @@ export async function dispatchNotification(
   const cat = categoryOf(n.category);
   const title = n.title.slice(0, 200),
     body = (n.body ?? "").slice(0, 500),
-    href = n.href ?? null;
+    // Page retirée d'ALTAIR : la notification part sans lien, au lieu d'ouvrir l'accueil sans explication.
+    href = n.href && !pathRemoved(n.href.split(/[?#]/)[0]!) ? n.href : null;
   const people = await dbx
     .select({
       id: schema.users.id,

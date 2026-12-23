@@ -125,7 +125,7 @@ export async function monthCloseView(ctx: AccessContext, establishmentId: string
  * le 1er janvier (salariés à temps plein), tous établissements de l'organisation. Shift validé : heures réelles ; sinon
  * prévues. Semaines du lundi au dimanche, rattachées à l'année de leur lundi.
  */
-async function yearCounters(
+export async function yearCounters(
   ctx: AccessContext,
   ids: string[],
   staff: { id: string; firstName: string; lastName: string | null; birthName: string | null }[],
@@ -140,7 +140,8 @@ async function yearCounters(
   dbx: DB,
 ) {
   if (!ids.length) return { extrasDays: [], overtimeYear: [] };
-  const year = last.slice(0, 4);
+  const year = last.slice(0, 4),
+    yearStart = `${year}-01-01`;
   const qStart = `${year}-${String(Math.floor((Number(last.slice(5, 7)) - 1) / 3) * 3 + 1).padStart(2, "0")}-01`;
   const S = schema.shifts;
   const shifts = await dbx
@@ -161,11 +162,9 @@ async function yearCounters(
       and(
         eq(S.organizationId, ctx.organizationId),
         inArray(S.employeeId, ids),
-        gte(
-          S.date,
-          mondayOf(`${year}-01-01`) < `${year}-01-01` ? addDays(mondayOf(`${year}-01-01`), 7) : `${year}-01-01`,
-        ),
-        lte(S.date, last),
+        gte(S.date, yearStart),
+        // Clôture de décembre : la semaine du 31 est lue jusqu'au dimanche, sinon ses heures de janvier ne comptent nulle part.
+        lte(S.date, last === `${year}-12-31` ? addDays(mondayOf(last), 6) : last),
       ),
     );
   const nameOf = new Map(staff.map((e) => [e.id, `${e.firstName} ${e.lastName || e.birthName || ""}`.trim()]));
@@ -176,7 +175,7 @@ async function yearCounters(
   for (const x of shifts) {
     if (!x.employeeId || x.noShow) continue;
     const c = active(x.employeeId, x.date);
-    if (c?.kind === "extra" && x.date >= qStart) {
+    if (c?.kind === "extra" && x.date >= qStart && x.date <= last) {
       const set = extraDays.get(x.employeeId) ?? new Set<string>();
       set.add(x.date);
       extraDays.set(x.employeeId, set);
@@ -185,6 +184,7 @@ async function yearCounters(
     const m = x.validatedAt ? (realWorkedMinutes(x) ?? workedMinutes(x)) : workedMinutes(x);
     const w = weekly.get(x.employeeId) ?? new Map<string, number>();
     const k = mondayOf(x.date);
+    if (k < yearStart) continue;
     w.set(k, (w.get(k) ?? 0) + m);
     weekly.set(x.employeeId, w);
   }

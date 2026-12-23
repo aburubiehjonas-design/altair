@@ -1,4 +1,5 @@
 "use client";
+import { OpenedSince } from "@/components/ui/opened-since";
 import { Img } from "@/components/ui/img";
 import { useActionState, useCallback, useMemo, useRef, useState } from "react";
 import { ArrowDown, ArrowUp, ImagePlus, Plus, Trash2 } from "lucide-react";
@@ -288,6 +289,7 @@ export function RecipeForm({
   return (
     <form action={action} onSubmit={actionSubmit} className="space-y-8">
       {initial.id && <input type="hidden" name="id" value={initial.id} />}
+      {initial.id && <OpenedSince />}
       <input type="hidden" name="payload" value={payload} />
       {!initial.id && (
         <div className="flex items-center gap-4">
