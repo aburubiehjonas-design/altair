@@ -101,7 +101,7 @@ export default async function MarketingPage({
                   </span>
                   <span className="num shrink-0 text-right">
                     <span className="block font-semibold">{count}</span>
-                    <span className="block text-xs text-muted">client(s)</span>
+                    <span className="block text-xs text-muted">{count >= 2 ? "clients" : "client"}</span>
                   </span>
                 </Link>
               </li>

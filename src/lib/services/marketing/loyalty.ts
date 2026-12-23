@@ -22,6 +22,7 @@ import { loadCustomer } from "@/lib/services/reservations/customers";
 import { requireEstablishment, resolveEstablishmentScope } from "@/lib/services/core/scope";
 import { DomainError } from "@/lib/errors";
 import { isCalendarDay } from "@/lib/format/date-heure";
+import { pluriel } from "@/lib/format/pluriel";
 
 export class LoyaltyError extends DomainError {}
 const isoDate = z
@@ -430,7 +431,7 @@ export async function redeemRewardChecked(
       rewards: 0,
     };
     const st = loyaltyState(x, p.visitsPerReward);
-    if (st.available < 1) throw new LoyaltyError(`Pas encore de récompense : ${st.toNext} visite(s) à venir.`);
+    if (st.available < 1) throw new LoyaltyError(`Pas encore de récompense : ${pluriel(st.toNext, "visite")} à venir.`);
     const [row] = await tx
       .insert(schema.loyaltyEvents)
       .values({

@@ -1798,7 +1798,7 @@ export async function generateGooglePostDrafts(now = new Date(), dbx: DB = defau
         await notify(dbx, st.organizationId, to, {
           kind: "google_post_a_valider",
           title: `${toApprove} actualité${toApprove > 1 ? "s" : ""} Google à valider`,
-          body: "Préparée(s) par ALTAIR : relisez, modifiez si besoin, puis validez ou écartez.",
+          body: `${toApprove > 1 ? "Préparées" : "Préparée"} par ALTAIR : relisez, modifiez si besoin, puis validez ou écartez.`,
           href: "/reputation/actualites",
         });
       } catch (e) {
