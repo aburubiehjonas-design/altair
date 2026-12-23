@@ -1,10 +1,11 @@
+import { unitCount } from "@/lib/format/quantite";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { OTHER, OtherEstablishment, unlessOtherEstablishment } from "@/components/purchasing/other-establishment";
 import { requirePage } from "@/lib/auth/session";
 import { getOrder } from "@/lib/services/purchasing/orders";
-import { Money, formatEUR, formatQuantity, formatUnitPrice } from "@/lib/finance";
+import { Money, formatEUR, formatUnitPrice } from "@/lib/finance";
 import { PrintButton } from "../../order-forms";
 import { formatPhone } from "@/lib/contact";
 import { todayParis } from "@/lib/web/scope";
@@ -74,8 +75,8 @@ export default async function PrintOrderPage({ params }: { params: Promise<{ id:
               <td>{l.name}</td>
               <td className="text-right">
                 {l.line.packs
-                  ? `${formatQuantity(l.line.packs)} ${l.line.packLabel} de ${formatQuantity(l.line.packSize!)} ${l.unit}`
-                  : `${formatQuantity(l.line.quantity)} ${l.unit}`}
+                  ? `${unitCount(l.line.packs, l.line.packLabel)} de ${unitCount(l.line.packSize!, l.unit)}`
+                  : unitCount(l.line.quantity, l.unit)}
               </td>
               <td className="text-right">
                 {formatUnitPrice(l.line.unitPriceHt)} / {l.unit}

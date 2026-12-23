@@ -1,3 +1,4 @@
+import { unitCount } from "@/lib/format/quantite";
 import type { Metadata } from "next";
 import type { ComponentProps, ReactNode } from "react";
 import { searchRank } from "@/lib/purchasing/product-search";
@@ -492,7 +493,7 @@ export default async function MercurialesPage({
                                     ? `${formatUnitPrice(r.normalized)} ${per(r.base.label)}`
                                     : "Donnée manquante"}
                                 </span>
-                                {` · ${formatEUR(Money.of(r.offer.priceHt))} / ${formatQuantity(r.offer.contentQuantity)} ${r.offer.contentUnit}`}
+                                {` · ${formatEUR(Money.of(r.offer.priceHt))} / ${unitCount(r.offer.contentQuantity, r.offer.contentUnit)}`}
                                 {` · ${r.supplierName} · ${day(r.offer.priceDate)}`}
                               </p>
                               {r.offer.hiddenAt && (
@@ -525,7 +526,7 @@ export default async function MercurialesPage({
                           </span>
                         </td>
                         <td className="num px-3 py-3 text-xs max-md:hidden">
-                          1 conditionnement = {formatQuantity(r.offer.contentQuantity)} {r.offer.contentUnit}
+                          1 conditionnement = {unitCount(r.offer.contentQuantity, r.offer.contentUnit)}
                         </td>
                         <td className="px-3 py-3 text-xs text-muted max-md:hidden">
                           {day(r.offer.priceDate)}

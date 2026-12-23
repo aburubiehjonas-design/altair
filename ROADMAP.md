@@ -1,5 +1,6 @@
 # Feuille de route
 
+**23/12/2026 (v0.926)** : Achats (audit 360°, tour 2) : tous les tableaux lisibles au téléphone sans glisser, historique des prix par 30 avec recherche, comparatif entier sur tablette.
 **23/12/2026 (v0.920)** : Administration ALTAIR : page Coûts (serveur, domaine, applications, IA), consommation par restaurant, incidents du site gardés un an et signalés dans la cloche.
 **23/12/2026 (v0.918)** : AltairPDF, « Caviarder » lit les images des pages qui ont aussi du texte et retire notes cachées et calques éteints (contre-audit du chantier 20).
 

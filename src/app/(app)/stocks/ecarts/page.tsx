@@ -1,3 +1,5 @@
+import { PHONE_CARDS } from "@/components/ui/phone-cards";
+import { unitCount } from "@/lib/format/quantite";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
@@ -21,13 +23,13 @@ import { loadScope } from "../../scope-data";
 export const metadata: Metadata = { title: "Théorique / réel" };
 const day = (d: string) => d.split("-").reverse().join("/");
 const missing = <span className="text-xs text-muted">Donnée manquante</span>;
-const q = (d: D | null, unit: string) => (d === null ? missing : `${formatQuantity(d)} ${unit}`);
+const q = (d: D | null, unit: string) => (d === null ? missing : unitCount(d, unit));
 const eur = (m: Money | null) => (m === null ? missing : formatEUR(m));
 /**
  * Lignes par page (audit Achats du 21/12/2026, ACH100-02) : 900 produits faisaient une page de 2,8 Mo et bloquaient un
  * téléphone lent 0,7 s. Les plus gros écarts restent en tête (tri par écart valorisé) ; « Tout afficher » garde la liste entière.
  */
-const GAP_PAGE = 100;
+const GAP_PAGE = 30;
 
 export default async function GapPage({
   searchParams,
@@ -189,7 +191,7 @@ export default async function GapPage({
           <p className="text-sm text-muted">Aucun produit compté ni mouvement sur la période.</p>
         ) : (
           <div className="overflow-x-auto">
-            <table className={tableClass}>
+            <table className={`${tableClass} ${PHONE_CARDS}`}>
               <thead>
                 <tr>
                   <th>Produit</th>
@@ -226,31 +228,47 @@ export default async function GapPage({
                         </ul>
                       )}
                     </td>
-                    <td className="num text-right">{q(r.opening, r.item.unit)}</td>
-                    <td className="num text-right">{q(r.purchased, r.item.unit)}</td>
-                    <td className="num text-right text-muted">
+                    <td data-label="Stock initial" className="num text-right">
+                      {q(r.opening, r.item.unit)}
+                    </td>
+                    <td data-label="Entrées" className="num text-right">
+                      {q(r.purchased, r.item.unit)}
+                    </td>
+                    <td data-label="dont transferts" className="num text-right text-muted">
                       {r.transfers.isZero() ? "—" : q(r.transfers, r.item.unit)}
                     </td>
-                    <td className="num text-right">{q(r.closing, r.item.unit)}</td>
-                    <td className="num text-right">{q(r.actual, r.item.unit)}</td>
-                    <td className="num text-right">{q(r.lost, r.item.unit)}</td>
-                    <td className="num text-right">
-                      {r.covered ? (
-                        q(r.theoretical, r.item.unit)
-                      ) : (
-                        <span className="text-xs text-muted">non couvert</span>
-                      )}
+                    <td data-label="Stock final" className="num text-right">
+                      {q(r.closing, r.item.unit)}
                     </td>
-                    <td className="num text-right font-medium">
-                      {r.covered ? q(r.unexplained, r.item.unit) : <span className="text-xs text-muted">—</span>}
+                    <td data-label="Réel" className="num text-right">
+                      {q(r.actual, r.item.unit)}
                     </td>
-                    <td className="num text-right text-muted">
+                    <td data-label="Pertes" className="num text-right">
+                      {q(r.lost, r.item.unit)}
+                    </td>
+                    <td data-label="Théorique" className="num text-right">
+                      <div className="min-w-0 max-md:text-right">
+                        {r.covered ? (
+                          q(r.theoretical, r.item.unit)
+                        ) : (
+                          <span className="text-xs text-muted">non couvert</span>
+                        )}
+                      </div>
+                    </td>
+                    <td data-label="Écart inexpliqué" className="num text-right font-medium">
+                      <div className="min-w-0 max-md:text-right">
+                        {r.covered ? q(r.unexplained, r.item.unit) : <span className="text-xs text-muted">—</span>}
+                      </div>
+                    </td>
+                    <td data-label="Coût unitaire" className="num text-right text-muted">
                       {r.unitCost ? `${formatQuantity(r.unitCost.toDecimalPlaces(4))} €` : missing}
                     </td>
-                    <td className="num text-right">
-                      {r.covered ? eur(r.values.unexplained) : <span className="text-xs text-muted">—</span>}
+                    <td data-label="Écart valorisé" className="num text-right">
+                      <div className="min-w-0 max-md:text-right">
+                        {r.covered ? eur(r.values.unexplained) : <span className="text-xs text-muted">—</span>}
+                      </div>
                     </td>
-                    <td className="num text-right text-muted">
+                    <td data-label="Rotation" className="num text-right text-muted">
                       {r.rotation
                         ? `${r.rotation.toString().replace(".", ",")} (${r.daysOfStock!.toString().replace(".", ",")} j)`
                         : missing}

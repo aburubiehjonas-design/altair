@@ -1,3 +1,4 @@
+import { PHONE_CARDS } from "@/components/ui/phone-cards";
 import { pluriel } from "@/lib/format/pluriel";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -119,7 +120,7 @@ export default async function PriceRiseAlertsPage() {
                       <p className="text-sm text-muted">Aucune fiche.</p>
                     ) : (
                       <div className="overflow-x-auto">
-                        <table className={tableClass}>
+                        <table className={`${tableClass} ${PHONE_CARDS}`}>
                           <thead>
                             <tr>
                               <th>Fiche</th>
@@ -141,29 +142,35 @@ export default async function PriceRiseAlertsPage() {
                                     <Badge tone="neutral">Préparation</Badge>
                                   )}
                                 </td>
-                                <td className="num text-right whitespace-nowrap">
-                                  {eur(r.impact.costBefore)} → {eur(r.impact.costAfter)}
-                                  <br />
-                                  <span className="text-xs text-danger">+{eur(r.impact.extraPerPortion)}</span>
+                                <td data-label="Coût / portion" className="num text-right whitespace-nowrap">
+                                  <div className="min-w-0 max-md:text-right">
+                                    {eur(r.impact.costBefore)} → {eur(r.impact.costAfter)}
+                                    <br />
+                                    <span className="text-xs text-danger">+{eur(r.impact.extraPerPortion)}</span>
+                                  </div>
                                 </td>
-                                <td className="num text-right whitespace-nowrap">
-                                  {r.impact.marginBefore ? (
-                                    <>
-                                      {eur(r.impact.marginBefore)} →{" "}
-                                      <span className="font-semibold">{eur(r.impact.marginAfter)}</span>
-                                    </>
-                                  ) : (
-                                    <span className="text-xs text-muted">Sans prix de vente</span>
-                                  )}
+                                <td data-label="Marge HT / portion" className="num text-right whitespace-nowrap">
+                                  <div className="min-w-0 max-md:text-right">
+                                    {r.impact.marginBefore ? (
+                                      <>
+                                        {eur(r.impact.marginBefore)} →{" "}
+                                        <span className="font-semibold">{eur(r.impact.marginAfter)}</span>
+                                      </>
+                                    ) : (
+                                      <span className="text-xs text-muted">Sans prix de vente</span>
+                                    )}
+                                  </div>
                                 </td>
-                                <td className="num text-right whitespace-nowrap">
-                                  {r.impact.foodCostBefore ? (
-                                    <>
-                                      {pct(r.impact.foodCostBefore)} → {pct(r.impact.foodCostAfter)}
-                                    </>
-                                  ) : (
-                                    "—"
-                                  )}
+                                <td data-label="Coût matière" className="num text-right whitespace-nowrap">
+                                  <div className="min-w-0 max-md:text-right">
+                                    {r.impact.foodCostBefore ? (
+                                      <>
+                                        {pct(r.impact.foodCostBefore)} → {pct(r.impact.foodCostAfter)}
+                                      </>
+                                    ) : (
+                                      "—"
+                                    )}
+                                  </div>
                                 </td>
                               </tr>
                             ))}

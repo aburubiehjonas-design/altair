@@ -9,15 +9,31 @@ import { EXPENSE_CATEGORIES, fmtThreshold, formatUnitPrice } from "@/lib/finance
 import { todayParis } from "@/lib/web/scope";
 import { ChangeBadge } from "@/components/purchases/change-badge";
 import { FigureInline } from "@/components/finance/figure";
-import { Card, CardTitle, EmptyState, PageHeader, tableClass } from "@/components/ui/primitives";
+import { Button, Card, CardTitle, EmptyState, Input, PageHeader, tableClass } from "@/components/ui/primitives";
+import { Pager } from "@/components/ui/pager";
+import { pageParam, param } from "@/lib/web/params";
+import { trouve } from "@/lib/format/sans-accent";
 import { pluriel } from "@/lib/format/pluriel";
 
 export const metadata: Metadata = { title: "Historique des prix" };
 const day = (d: string) => d.split("-").reverse().join("/");
-export default async function PricesPage() {
+/** 30 articles par page (C03-022) : 97 articles faisaient 31 000 px au téléphone. */
+const PAGE = 30;
+
+export default async function PricesPage({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
   const s = await requirePage("purchases.view");
-  const [items, rises] = await Promise.all([listTrackedItems(s.ctx), organizationPriceRises(s.ctx, todayParis())]);
+  const sp = await searchParams;
+  const q = param(sp.q).trim();
+  const [tracked, rises] = await Promise.all([listTrackedItems(s.ctx), organizationPriceRises(s.ctx, todayParis())]);
   const { control } = rises;
+  const items = q ? tracked.filter((i) => trouve(i.name, q) || trouve(i.last.supplier, q)) : tracked;
+  const pages = Math.max(1, Math.ceil(items.length / PAGE));
+  const page = pageParam(sp.p, pages);
+  const shown = items.slice((page - 1) * PAGE, page * PAGE);
   const threshold = control.riseThresholdPct;
   const rising = rises.rows.filter((r) => r.alert);
   const hint = `Hausse de plus de ${fmtThreshold(threshold)} % sur ${control.riseWindowDays} jours`;
@@ -81,29 +97,55 @@ export default async function PricesPage() {
         </Card>
       )}
       <Card>
-        <CardTitle hint={`${pluriel(items.length, "article suivi")}`}>Articles</CardTitle>
-        {!items.length ? (
+        <CardTitle
+          hint={
+            q
+              ? `${items.length} sur ${pluriel(tracked.length, "article suivi")}`
+              : pluriel(tracked.length, "article suivi")
+          }
+        >
+          Articles
+        </CardTitle>
+        {tracked.length > PAGE && (
+          <form method="get" className="mb-4 flex max-w-xl gap-2" role="search">
+            <Input
+              name="q"
+              type="search"
+              defaultValue={q}
+              placeholder="Article ou fournisseur"
+              aria-label="Rechercher un article"
+            />
+            <Button type="submit" variant="secondary">
+              Rechercher
+            </Button>
+          </form>
+        )}
+        {tracked.length > 0 && !items.length ? (
+          <EmptyState title="Aucun article trouvé">
+            <Link href="/achats/prix" className="underline">
+              Voir tous les articles
+            </Link>
+          </EmptyState>
+        ) : !items.length ? (
           <EmptyState title="Aucun prix relevé">
             Il se remplit tout seul à chaque livraison reçue et à chaque facture.
           </EmptyState>
         ) : (
           <div className="overflow-x-auto">
-            <table className={`${tableClass} ${PHONE_CARDS}`}>
+            <table className={`${tableClass} ${PHONE_CARDS} md:max-xl:[&_td]:px-2 md:max-xl:[&_th]:px-2`}>
               <thead>
                 <tr>
                   <th>Article</th>
-                  <th>Catégorie</th>
                   <th className="text-right">Dernier prix HT</th>
                   <th>Fournisseur, date</th>
                   <th className="text-right">Précédent</th>
                   <th className="text-right">Dernier achat</th>
                   <th className="text-right">Sur {control.riseWindowDays} jours</th>
                   <th className="text-right">Impact annuel</th>
-                  <th className="text-right">Relevés</th>
                 </tr>
               </thead>
               <tbody>
-                {items.map((i) => {
+                {shown.map((i) => {
                   const r = rises.byItem.get(i.itemId);
                   return (
                     <tr key={i.itemId}>
@@ -115,9 +157,9 @@ export default async function PricesPage() {
                         >
                           {i.name}
                         </Link>
-                      </td>
-                      <td className="text-xs text-muted" data-label="Catégorie">
-                        {EXPENSE_CATEGORIES.find((c) => c.code === i.category)?.label}
+                        <span className="block text-xs text-muted">
+                          {EXPENSE_CATEGORIES.find((c) => c.code === i.category)?.label}
+                        </span>
                       </td>
                       <td className="num text-right whitespace-nowrap" data-label="Dernier prix HT">
                         {formatUnitPrice(i.last.price)} / {i.unit}
@@ -127,7 +169,9 @@ export default async function PricesPage() {
                           <span className="line-clamp-2 break-words" title={i.last.supplier ?? undefined}>
                             {i.last.supplier}
                           </span>
-                          <span className="block text-muted">{day(i.last.date)}</span>
+                          <span className="block text-muted">
+                            {day(i.last.date)} · {pluriel(i.purchases, "relevé")}
+                          </span>
                         </span>
                       </td>
                       <td className="num text-right text-muted whitespace-nowrap" data-label="Précédent">
@@ -154,14 +198,16 @@ export default async function PricesPage() {
                           <span className="text-xs text-muted">Donnée manquante</span>
                         )}
                       </td>
-                      <td className="num text-right" data-label="Achats">
-                        {i.purchases}
-                      </td>
                     </tr>
                   );
                 })}
               </tbody>
             </table>
+            <Pager
+              page={page}
+              pages={pages}
+              href={(p) => `/achats/prix?${new URLSearchParams({ ...(q ? { q } : {}), p: String(p) })}`}
+            />
           </div>
         )}
       </Card>

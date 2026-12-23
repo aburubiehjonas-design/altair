@@ -1,3 +1,5 @@
+import { PHONE_CARDS } from "@/components/ui/phone-cards";
+import { unitCount } from "@/lib/format/quantite";
 import { FormPending } from "@/components/ui/form-pending";
 import { isCentralPurchasing, isCentralPurchasingPath } from "@/lib/purchasing/central";
 import { productCategories } from "@/lib/stock/inventory-groups";
@@ -79,7 +81,7 @@ export default async function ProductPage({
           item.family,
           item.storageZone,
           `unité : ${item.unit}`,
-          item.packLabel && item.packSize ? `${item.packLabel} de ${formatQuantity(item.packSize)} ${item.unit}` : null,
+          item.packLabel && item.packSize ? `${item.packLabel} de ${unitCount(item.packSize, item.unit)}` : null,
           item.archivedAt ? "archivé" : null,
         ]
           .filter(Boolean)
@@ -107,7 +109,7 @@ export default async function ProductPage({
         <div className="mb-4" data-content-unit-done>
           <Alert
             tone="success"
-            title={`Compté en ${item.unit} : 1 ${item.packLabel ?? "colis"} = ${formatQuantity(item.packSize ?? "1")} ${item.unit}.`}
+            title={`Compté en ${item.unit} : 1 ${item.packLabel ?? "colis"} = ${unitCount(item.packSize ?? "1", item.unit)}.`}
           >
             Les commandes pas encore reçues sont converties. Les inventaires et réceptions passés gardent leur nombre.
           </Alert>
@@ -236,20 +238,14 @@ export default async function ProductPage({
             <dl className="grid grid-cols-[1fr_auto] gap-y-2 text-sm">
               <dt className="text-muted">Dernier inventaire{r.baseline ? ` (${day(r.baseline.date)})` : ""}</dt>
               <dd className="num text-right">
-                {r.baseline ? `${formatQuantity(r.baseline.quantity)} ${item.unit}` : `0 ${item.unit} (non compté)`}
+                {r.baseline ? unitCount(r.baseline.quantity, item.unit) : `0 ${item.unit} (non compté)`}
               </dd>
               <dt className="text-muted">+ Achats nets depuis</dt>
-              <dd className="num text-right">
-                {formatQuantity(r.purchased)} {item.unit}
-              </dd>
+              <dd className="num text-right">{unitCount(r.purchased, item.unit)}</dd>
               <dt className="text-muted">− Pertes depuis</dt>
-              <dd className="num text-right">
-                {formatQuantity(r.lost)} {item.unit}
-              </dd>
+              <dd className="num text-right">{unitCount(r.lost, item.unit)}</dd>
               <dt className="font-semibold">= En stock</dt>
-              <dd className="num text-right font-semibold">
-                {formatQuantity(r.quantity)} {item.unit}
-              </dd>
+              <dd className="num text-right font-semibold">{unitCount(r.quantity, item.unit)}</dd>
               <dt className="text-muted">Valeur HT</dt>
               <dd className="num text-right">{r.value ? formatEUR(r.value) : "Donnée manquante"}</dd>
             </dl>
@@ -278,7 +274,7 @@ export default async function ProductPage({
                 title={r.status === "rupture" ? "Rupture de stock" : "Sous le stock minimum"}
               >
                 {r.toOrder?.gt(0)
-                  ? `Commander ${formatQuantity(r.toOrder)} ${item.unit} pour revenir au stock cible.`
+                  ? `Commander ${unitCount(r.toOrder, item.unit)} pour revenir au stock cible.`
                   : "Définissez un stock cible pour obtenir la quantité à commander."}
               </Alert>
             </div>
@@ -309,7 +305,7 @@ export default async function ProductPage({
             <p className="text-sm text-muted">Aucun mouvement.</p>
           ) : (
             <div className="max-h-[28rem] overflow-auto">
-              <table className={tableClass}>
+              <table className={`${tableClass} ${PHONE_CARDS}`}>
                 <thead>
                   <tr>
                     <th>Date</th>
@@ -321,7 +317,9 @@ export default async function ProductPage({
                 <tbody>
                   {moves.map((m, i) => (
                     <tr key={i} className={m.cancelled ? "opacity-50 line-through" : undefined}>
-                      <td className="num">{day(m.date)}</td>
+                      <td data-label="Date" className="num">
+                        {day(m.date)}
+                      </td>
                       <td>
                         {m.href && (isCentralPurchasing(s.user) || !isCentralPurchasingPath(m.href)) ? (
                           <Link href={m.href} className="hover:text-accent">
@@ -332,10 +330,12 @@ export default async function ProductPage({
                         )}
                         {m.cancelled && <Badge className="ml-2">annulé</Badge>}
                       </td>
-                      <td className="text-xs text-muted">{m.establishment}</td>
-                      <td className="num text-right">
+                      <td data-label="Établissement" className="text-xs text-muted">
+                        {m.establishment}
+                      </td>
+                      <td data-label="Quantité" className="num text-right">
                         {m.kind === "inventaire" ? "= " : m.quantity.isNegative() ? "" : "+"}
-                        {formatQuantity(m.quantity)} {item.unit}
+                        {unitCount(m.quantity, item.unit)}
                       </td>
                     </tr>
                   ))}

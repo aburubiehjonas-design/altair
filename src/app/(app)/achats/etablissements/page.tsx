@@ -129,7 +129,9 @@ export default async function CompareEstablishmentsPage({
                     </td>
                     {/* Tour 13 (v0.865) : un nom de restaurant de 80 caractères prenait 10 lignes au téléphone ; 2 au plus. */}
                     <td className="font-medium" title={r.name}>
-                      <span className="line-clamp-2 min-w-32 break-words max-md:py-1 max-md:text-base">{r.name}</span>
+                      <span className="line-clamp-2 min-w-32 break-words max-md:py-1 max-md:text-base md:max-lg:min-w-20">
+                        {r.name}
+                      </span>
                     </td>
                     <Cell label="CA HT" f={r.revenue} />
                     <Cell label={short("foodCost")} f={r.figures.foodCost} flag={f.foodCost.get(r.establishmentId)} />

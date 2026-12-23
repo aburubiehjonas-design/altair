@@ -1,10 +1,12 @@
+import { PHONE_CARDS } from "@/components/ui/phone-cards";
+import { unitCount } from "@/lib/format/quantite";
 import type { Metadata } from "next";
 import { AutoForm } from "@/components/purchasing/auto-form";
 import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
 import { supplierComparison } from "@/lib/services/purchasing/supplier-offers";
 import { suppliersWithLogo } from "@/lib/services/purchasing/supplier-directory";
-import { D, Money, formatEUR, formatQuantity, formatUnitPrice } from "@/lib/finance";
+import { D, Money, formatEUR, formatUnitPrice } from "@/lib/finance";
 import { FigureInline } from "@/components/finance/figure";
 import { SupplierAvatar } from "@/components/purchasing/supplier-avatar";
 import { StatusTabs } from "@/components/purchasing/status-tabs";
@@ -182,19 +184,19 @@ export default async function OffersComparisonPage({
           ) : (
             <>
               <div className="overflow-x-auto">
-                <table className={tableClass} data-comparatif-fournisseurs>
+                <table
+                  className={`${tableClass} ${PHONE_CARDS} md:max-xl:[&_td]:px-2 md:max-xl:[&_th]:px-2`}
+                  data-comparatif-fournisseurs
+                >
                   <thead>
                     <tr>
                       <th>Fournisseur</th>
-                      <th className="text-right">Références</th>
                       <th>Le moins cher sur</th>
                       <th className="text-right">Écart moyen</th>
                       {/* Économies juste après les prix : sur tablette, la dernière colonne sortait de l'écran (audit 23/12). */}
                       <th className="text-right">Économies possibles</th>
-                      <th>Frais de livraison</th>
-                      <th className="text-right">Franco</th>
-                      <th>Jours de livraison</th>
-                      <th className="text-center">Heure limite</th>
+                      {/* Frais, franco, jours et heure limite réunis (C03-034) : dix colonnes sortaient de l'écran d'une tablette. */}
+                      <th>Livraison</th>
                       <th>Mercuriale</th>
                     </tr>
                   </thead>
@@ -215,12 +217,14 @@ export default async function OffersComparisonPage({
                                 <span className="line-clamp-2 font-semibold break-words" title={sup.name}>
                                   {sup.name}
                                 </span>
-                                {sup.family && <span className="block text-xs text-muted">{sup.family}</span>}
+                                <span className="block text-xs text-muted">
+                                  {sup.family ? `${sup.family} · ` : ""}
+                                  {pluriel(r.references, "référence")}
+                                </span>
                               </span>
                             </Link>
                           </td>
-                          <td className="num text-right">{r.references}</td>
-                          <td>
+                          <td data-label="Le moins cher sur">
                             {r.compared ? (
                               <span
                                 className="flex items-center gap-2"
@@ -241,14 +245,16 @@ export default async function OffersComparisonPage({
                             )}
                           </td>
                           <td
+                            data-label="Écart moyen"
                             className={cn(
-                              "num text-right font-semibold",
+                              "num text-right font-semibold whitespace-nowrap",
                               r.avgGapPct?.gt(0) ? "text-danger" : "text-success",
                             )}
                           >
                             {r.avgGapPct === null ? "—" : r.avgGapPct.isZero() ? "0 %" : pct(r.avgGapPct)}
                           </td>
                           <td
+                            data-label="Économies possibles"
                             className="num text-right font-semibold"
                             title={
                               r.savingProducts
@@ -258,35 +264,44 @@ export default async function OffersComparisonPage({
                           >
                             {r.saving.amount.gt(0) ? eur0(r.saving.amount) : <span className="text-success">0 €</span>}
                           </td>
-                          <td className="text-meta">{fee ?? missing}</td>
-                          <td className="num text-right">{sup.minOrderHt ? eur0(new D(sup.minOrderHt)) : missing}</td>
-                          <td>
-                            <span
-                              className="flex gap-0.5"
-                              aria-label={
-                                sup.deliveryDays.length
-                                  ? `Livre : ${sup.deliveryDays.map((d) => ["lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche"][d - 1]).join(", ")}`
-                                  : "Tous les jours"
-                              }
-                            >
-                              {DAYS.map((d, i) => {
-                                const on = !sup.deliveryDays.length || sup.deliveryDays.includes(i + 1);
-                                return (
-                                  <span
-                                    key={i}
-                                    className={cn(
-                                      "grid h-5 w-5 place-items-center rounded text-xs font-semibold",
-                                      on ? "bg-accent-soft text-accent" : "bg-surface-2 text-muted",
-                                    )}
-                                  >
-                                    {d}
-                                  </span>
-                                );
-                              })}
-                            </span>
+                          <td data-label="Livraison">
+                            <div className="space-y-1 text-xs text-muted max-md:justify-items-end max-md:text-right md:min-w-40">
+                              <p>Frais : {fee ?? "donnée manquante"}</p>
+                              <p>
+                                Franco :{" "}
+                                <span className="num">
+                                  {sup.minOrderHt ? eur0(new D(sup.minOrderHt)) : "donnée manquante"}
+                                </span>
+                              </p>
+                              <span
+                                className="flex gap-0.5 max-md:justify-end"
+                                aria-label={
+                                  sup.deliveryDays.length
+                                    ? `Livre : ${sup.deliveryDays.map((d) => ["lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche"][d - 1]).join(", ")}`
+                                    : "Tous les jours"
+                                }
+                              >
+                                {DAYS.map((d, i) => {
+                                  const on = !sup.deliveryDays.length || sup.deliveryDays.includes(i + 1);
+                                  return (
+                                    <span
+                                      key={i}
+                                      className={cn(
+                                        "grid h-5 w-5 place-items-center rounded text-xs font-semibold",
+                                        on ? "bg-accent-soft text-accent" : "bg-surface-2 text-muted",
+                                      )}
+                                    >
+                                      {d}
+                                    </span>
+                                  );
+                                })}
+                              </span>
+                              <p>
+                                Heure limite : <span className="num">{sup.orderCutoff ?? "donnée manquante"}</span>
+                              </p>
+                            </div>
                           </td>
-                          <td className="num text-center">{sup.orderCutoff ?? missing}</td>
-                          <td>
+                          <td data-label="Mercuriale">
                             {r.lastPriceDate ? (
                               <Badge
                                 tone={r.stale ? "warning" : "success"}
@@ -372,7 +387,7 @@ export default async function OffersComparisonPage({
           ) : (
             <>
               <div className="overflow-x-auto">
-                <table className={tableClass} data-comparatif-produits>
+                <table className={`${tableClass} ${PHONE_CARDS}`} data-comparatif-produits>
                   <thead>
                     <tr>
                       <th>Produit</th>
@@ -393,9 +408,9 @@ export default async function OffersComparisonPage({
                           </Link>
                           <details className="text-xs text-muted">
                             <summary className="min-h-8 cursor-pointer py-1.5">
-                              {p.base.label.replace("par ", "comparé au ").replace("au L", "au litre")}
+                              {`comparé ${p.base.label.replace("par L", "par litre")}`}
                               {p.base.content
-                                ? ` (1 ${p.base.itemUnit} = ${formatQuantity(p.base.content.quantity)} ${p.base.content.unit})`
+                                ? ` (1 ${p.base.itemUnit} = ${unitCount(p.base.content.quantity, p.base.content.unit)})`
                                 : ""}{" "}
                               · {p.prices.length} fournisseurs
                             </summary>
@@ -415,50 +430,57 @@ export default async function OffersComparisonPage({
                             )}
                           </details>
                         </td>
-                        <td>
-                          <span className="num font-semibold text-success">
-                            {unitPrice(p.best!.normalized)} {p.base.label.replace("par ", "/ ")}
-                          </span>
-                          <span className="line-clamp-2 text-xs text-muted" title={p.best!.supplierName}>
-                            {p.best!.supplierName}
-                          </span>
-                        </td>
-                        <td>
-                          {p.second ? (
-                            <>
-                              <span className="num">
-                                {unitPrice(p.second.normalized)} {p.base.label.replace("par ", "/ ")}
-                              </span>
-                              <span className="line-clamp-2 text-xs text-muted" title={p.second.supplierName}>
-                                {p.second.supplierName}
-                                {p.second.gapPct && !p.second.gapPct.isZero()
-                                  ? ` · ${pct(p.second.gapPct)}`
-                                  : " · même prix"}
-                              </span>
-                            </>
-                          ) : (
-                            "—"
-                          )}
-                        </td>
-                        <td>
-                          {p.lastPaid?.normalized ? (
-                            <>
-                              <span className="num">
-                                {unitPrice(p.lastPaid.normalized)} {p.base.label.replace("par ", "/ ")}
-                              </span>
-                              <span className="block text-xs text-muted">
-                                {p.lastPaid.supplier}, le {day(p.lastPaid.date)}
-                              </span>
-                            </>
-                          ) : p.lastPaid ? (
-                            <span className="text-xs text-muted" title="Unité du prix payé impossible à comparer">
-                              Donnée manquante
+                        <td data-label="Meilleur prix">
+                          <div className="min-w-0 max-md:text-right">
+                            <span className="num font-semibold text-success">
+                              {unitPrice(p.best!.normalized)} {p.base.label.replace("par ", "/ ")}
                             </span>
-                          ) : (
-                            <span className="text-xs text-muted">Jamais acheté</span>
-                          )}
+                            <span className="line-clamp-2 text-xs text-muted" title={p.best!.supplierName}>
+                              {p.best!.supplierName}
+                            </span>
+                          </div>
+                        </td>
+                        <td data-label="2e offre">
+                          <div className="min-w-0 max-md:text-right">
+                            {p.second ? (
+                              <>
+                                <span className="num">
+                                  {unitPrice(p.second.normalized)} {p.base.label.replace("par ", "/ ")}
+                                </span>
+                                <span className="line-clamp-2 text-xs text-muted" title={p.second.supplierName}>
+                                  {p.second.supplierName}
+                                  {p.second.gapPct && !p.second.gapPct.isZero()
+                                    ? ` · ${pct(p.second.gapPct)}`
+                                    : " · même prix"}
+                                </span>
+                              </>
+                            ) : (
+                              "—"
+                            )}
+                          </div>
+                        </td>
+                        <td data-label="Vous payez">
+                          <div className="min-w-0 max-md:text-right">
+                            {p.lastPaid?.normalized ? (
+                              <>
+                                <span className="num">
+                                  {unitPrice(p.lastPaid.normalized)} {p.base.label.replace("par ", "/ ")}
+                                </span>
+                                <span className="block text-xs text-muted">
+                                  {p.lastPaid.supplier}, le {day(p.lastPaid.date)}
+                                </span>
+                              </>
+                            ) : p.lastPaid ? (
+                              <span className="text-xs text-muted" title="Unité du prix payé impossible à comparer">
+                                Donnée manquante
+                              </span>
+                            ) : (
+                              <span className="text-xs text-muted">Jamais acheté</span>
+                            )}
+                          </div>
                         </td>
                         <td
+                          data-label="Écart"
                           className={cn(
                             "num text-right font-semibold",
                             p.paidGapPct?.gt(0) ? "text-danger" : "text-success",
@@ -466,12 +488,18 @@ export default async function OffersComparisonPage({
                         >
                           {p.paidGapPct === null ? "—" : p.paidGapPct.gt(0) ? pct(p.paidGapPct) : "0 %"}
                         </td>
-                        <td className="num text-right">
+                        <td data-label="Acheté sur 12 mois" className="num text-right">
                           {p.quantity12mInBase && p.quantity12mInBase.gt(0)
-                            ? `${formatQuantity(p.quantity12mInBase.toDecimalPlaces(p.quantity12mInBase.gte(10) ? 0 : 1, D.ROUND_HALF_UP))} ${p.base.unit}`
+                            ? unitCount(
+                                p.quantity12mInBase.toDecimalPlaces(
+                                  p.quantity12mInBase.gte(10) ? 0 : 1,
+                                  D.ROUND_HALF_UP,
+                                ),
+                                p.base.unit,
+                              )
                             : "—"}
                         </td>
-                        <td className="text-right font-semibold">
+                        <td data-label="Économie possible" className="text-right font-semibold">
                           <FigureInline figure={p.saving} />
                         </td>
                       </tr>
@@ -520,7 +548,7 @@ function Kpi({
         {estimate && <Badge tone="warning">estimation</Badge>}
       </p>
       <p className={cn("num mt-1 text-2xl font-bold", tone === "warning" && "text-warning")}>
-        {value ?? <span className="text-base font-normal text-muted">Donnée manquante</span>}
+        {value ?? <span className="block text-base font-normal leading-tight text-muted">Donnée manquante</span>}
       </p>
       <p className="mt-0.5 text-xs text-muted">{hint}</p>
     </div>

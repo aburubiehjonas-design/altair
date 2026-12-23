@@ -1,8 +1,9 @@
+import { PHONE_CARDS } from "@/components/ui/phone-cards";
+import { unitCount } from "@/lib/format/quantite";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
-import { formatQuantity } from "@/lib/finance";
 import {
   CLOSE_REASONS,
   EXPIRY_KINDS,
@@ -136,7 +137,7 @@ export default async function ExpiryPage({
           </EmptyState>
         ) : (
           <div className="overflow-x-auto">
-            <table className={tableClass}>
+            <table className={`${tableClass} ${PHONE_CARDS}`}>
               <thead>
                 <tr>
                   <th>Produit</th>
@@ -157,30 +158,38 @@ export default async function ExpiryPage({
                         {r.item.name}
                       </Link>
                     </td>
-                    <td className="num">
-                      <span className="text-xs text-muted">{expiryKindLabel(r.lot.kind)}</span> {day(r.lot.expiresOn)}
+                    <td data-label="Date limite" className="num">
+                      <div className="min-w-0 max-md:text-right">
+                        <span className="text-xs text-muted">{expiryKindLabel(r.lot.kind)}</span> {day(r.lot.expiresOn)}
+                      </div>
                     </td>
-                    <td>{stateBadge(r)}</td>
-                    <td className="num text-right">
-                      {formatQuantity(r.lot.quantity)} {r.item.unit}
+                    <td data-label="État">{stateBadge(r)}</td>
+                    <td data-label="Reçu" className="num text-right">
+                      {unitCount(r.lot.quantity, r.item.unit)}
                     </td>
-                    <td className="num text-right">
-                      {r.remaining === null ? (
-                        <span
-                          className="text-xs text-muted"
-                          title="Produit jamais compté, ou laissé vide au dernier inventaire : stock inconnu"
-                        >
-                          Donnée manquante
-                        </span>
-                      ) : (
-                        `${formatQuantity(r.remaining)} ${r.item.unit}`
-                      )}
+                    <td data-label="Reste estimé" className="num text-right">
+                      <div className="min-w-0 max-md:text-right">
+                        {r.remaining === null ? (
+                          <span
+                            className="text-xs text-muted"
+                            title="Produit jamais compté, ou laissé vide au dernier inventaire : stock inconnu"
+                          >
+                            Donnée manquante
+                          </span>
+                        ) : (
+                          unitCount(r.remaining, r.item.unit)
+                        )}
+                      </div>
                     </td>
-                    <td className="text-muted">
-                      {day(r.lot.receivedOn)}
-                      {r.lot.orderLineId && <span className="ml-1 text-xs">commande</span>}
+                    <td data-label="Réception" className="text-muted">
+                      <div className="min-w-0 max-md:text-right">
+                        {day(r.lot.receivedOn)}
+                        {r.lot.orderLineId && <span className="ml-1 text-xs">commande</span>}
+                      </div>
                     </td>
-                    <td className="text-muted">{r.lot.lotNumber ?? "—"}</td>
+                    <td data-label="Lot" className="text-muted">
+                      {r.lot.lotNumber ?? "—"}
+                    </td>
                     {canManage && (
                       <td>
                         <div className="flex flex-wrap items-center gap-2">
