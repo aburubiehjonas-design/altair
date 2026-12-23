@@ -186,7 +186,7 @@ export function measureRise(input: {
       ? "Hausse : Donnée manquante (aucun prix de référence ou aucun prix courant)."
       : sameDay
         ? `Hausse : Donnée manquante (deux prix du même jour, ${fr(current.date)} : ${reference.source} et ${current.source}).`
-      : `P0 = ${insideRef ? "premier prix connu dans la fenêtre" : `dernier prix connu au ${fr(input.windowStart)}`} (${fr(reference.date)}, ${reference.source}) ; P1 = dernier prix connu (${fr(current.date)}, ${current.source}) ; hausse = (P1 − P0) ÷ P0 × 100.`;
+        : `P0 = ${insideRef ? "premier prix connu dans la fenêtre" : `dernier prix connu au ${fr(input.windowStart)}`} (${fr(reference.date)}, ${reference.source}) ; P1 = dernier prix connu (${fr(current.date)}, ${current.source}) ; hausse = (P1 − P0) ÷ P0 × 100.`;
   return { reference, current, pct, currentInWindow, referenceInsideWindow: insideRef, method };
 }
 
