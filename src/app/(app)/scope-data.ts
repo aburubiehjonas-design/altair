@@ -10,7 +10,7 @@ import { ESTABLISHMENT_COOKIE, rememberedEstablishment } from "@/lib/web/establi
 export async function loadScope(
   ctx: AccessContext,
   sp: Record<string, string | string[] | undefined>,
-  opts: { allowAll?: boolean; allowEmpty?: boolean; closedDays?: boolean } = {},
+  opts: { allowAll?: boolean; allowEmpty?: boolean; closedDays?: boolean; today?: string } = {},
 ) {
   const ests = (await listEstablishments(ctx)).map((r) => ({
     id: r.e.id,
@@ -33,7 +33,7 @@ export async function loadScope(
   const parsed = parseScope(
     remembered ? { ...sp, e: remembered } : sp,
     ests.map((e) => e.id),
-    { closedDays: opts.closedDays },
+    { closedDays: opts.closedDays, today: opts.today },
   );
   let selection = parsed.selection;
   if (opts.allowAll === false && selection === "all") selection = ests[0]?.id ?? "all";

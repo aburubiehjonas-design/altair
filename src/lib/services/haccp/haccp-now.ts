@@ -3,7 +3,6 @@
  * des tournées de relevés de l'établissement, et le rappel le jour même au responsable quand une tâche a dépassé son heure.
  * Avant ce lot, un oubli n'était signalé que le lendemain (action corrective de la passe HACCP).
  */
-import { parisDayIs } from "@/lib/db/paris-day";
 import { serviceDayIs, serviceDayOf, serviceTimeOf } from "@/lib/db/service-day";
 import { and, eq, inArray, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
@@ -424,7 +423,7 @@ async function computeNow(
           eq(RC.organizationId, organizationId),
           eq(RC.establishmentId, establishmentId),
           isNull(RC.cancelledAt),
-          parisDayIs(RC.receivedAt, today),
+          serviceDayIs(RC.receivedAt, today),
         ),
       ),
     // HACCP-03 : service du soir si quelqu'un est au planning après 18 h (ou de nuit).

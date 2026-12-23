@@ -8,6 +8,7 @@ import { receptionGoodsLabel } from "@/lib/haccp/rules";
 import { Alert, Badge, Card, EmptyState, PageHeader, buttonClass, tableClass } from "@/components/ui/primitives";
 import { PhoneMore } from "@/components/ui/phone-more";
 import { ScopeFilter } from "@/components/shell/period-filter";
+import { serviceDay } from "@/lib/haccp/service-time";
 import { loadScope } from "../../scope-data";
 import { fmtDateTime } from "@/lib/format/date-heure";
 import { pluriel } from "@/lib/format/pluriel";
@@ -20,7 +21,7 @@ export default async function ReceptionsPage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const s = await requirePage("haccp.view");
-  const scope = await loadScope(s.ctx, await searchParams);
+  const scope = await loadScope(s.ctx, await searchParams, { today: serviceDay(new Date()) });
   const rows = await listReceptionControls(s.ctx, scope.establishmentIds, scope.period);
   const qs = new URLSearchParams({ e: scope.selection, from: scope.period.from, to: scope.period.to }).toString();
   const newHref = `/haccp/receptions/nouvelle${scope.selection !== "all" ? `?e=${scope.selection}` : ""}`;

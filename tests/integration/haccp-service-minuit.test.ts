@@ -11,6 +11,7 @@ import {
   cancelReceptionControl,
   createReceptionControl,
   listReadings,
+  listReceptionControls,
   recordTemperatures,
   saveEquipment,
   todayRound,
@@ -196,6 +197,24 @@ describe("Journée HACCP jusqu'à 4 h du matin (Jonas, 23/12/2026)", () => {
     expect(total).toMatchObject({ label: "Relevés de température", total: 2 });
     const c = await registerCompleteness(A.ctx, est, jour, at("2026-12-13", "09:00"));
     expect(c.temperatures).toMatchObject({ expected: 2, done: 2, missing: 0 });
+    // Une réception saisie à 0 h 30 suit la même journée que le reste.
+    const [rc] = await db
+      .insert(schema.receptionControls)
+      .values({
+        organizationId: A.ctx.organizationId,
+        establishmentId: est,
+        supplierName: "Primeur",
+        decision: "accepte",
+        conform: true,
+        receivedAt: at("2026-12-11", "00:30"),
+        recordedBy: A.userId,
+      } as never)
+      .returning();
+    const recu = async (day: string) => (await listReceptionControls(A.ctx, [est], { from: day, to: day })).length;
+    expect([await recu("2026-12-10"), await recu("2026-12-11")]).toEqual([1, 0]);
+    const grid = await haccpDailyGrid(A.ctx, est, { days: 1, endDay: "2026-12-10", now: at("2026-12-13", "09:00") });
+    expect(grid.rows.find((r) => r.module === "receptions")!.cells[0]!.done).toBe(1);
+    await cancelReceptionControl(A.ctx, rc!.id, "essai");
     // Le contrôle automatique de la veille attend 4 h : à 3 h 30, l'équipe peut encore finir.
     const oublis = async () =>
       (await openOf("nettoyage_manquant")).filter((a) => a.dedupKey?.endsWith("2026-12-10")).length;
