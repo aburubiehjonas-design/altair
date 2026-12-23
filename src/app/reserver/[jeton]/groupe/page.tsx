@@ -38,7 +38,7 @@ export default async function GroupPage({ params }: { params: Promise<{ jeton: s
               <GroupRequest token={jeton} info={info} />
             </div>
             <p className="mt-4 text-center text-sm">
-              <Link href={`/reserver/${jeton}`} className="text-accent underline">
+              <Link href={`/reserver/${jeton}`} className="inline-block py-3 text-accent underline">
                 Réserver une table classique
               </Link>
             </p>

@@ -127,7 +127,7 @@ export default async function PresencePage({
                       href={x.href}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1 text-accent hover:underline"
+                      className="inline-flex min-h-6 items-center gap-1 text-accent underline underline-offset-2"
                     >
                       Ouvrir le site <ExternalLink className="h-3 w-3" aria-hidden />
                     </a>
