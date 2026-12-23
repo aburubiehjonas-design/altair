@@ -6,6 +6,7 @@ import type { FormState } from "@/components/ui/action-form";
 import { LABEL_PHOTO, shrinkPhoto } from "@/lib/web/shrink-photo";
 import { confirmSubmit } from "@/components/ui/confirm-dialog";
 import { pluriel } from "@/lib/format/pluriel";
+import { sansCoupure } from "@/lib/web/coupure-reseau";
 
 /** Photos par envoi : réduites à ~300 Ko chacune, elles tiennent dans la limite d'envoi du serveur (5 Mo). Ajouter ensuite pour aller au-delà. */
 export const MAX_PER_SEND = 8;
@@ -157,8 +158,8 @@ export function TracePhotos({
   label: string;
   canEdit: boolean;
 }) {
-  const [s, add, adding] = useActionState(addTracePhotosAction, idle);
-  const [r, remove, removing] = useActionState(removeTracePhotoAction, idle);
+  const [s, add, adding] = useActionState(sansCoupure(addTracePhotosAction), idle);
+  const [r, remove, removing] = useActionState(sansCoupure(removeTracePhotoAction), idle);
   const [busy, setBusy] = useState(false);
   const input = useRef<HTMLInputElement>(null);
   const form = useRef<HTMLFormElement>(null);

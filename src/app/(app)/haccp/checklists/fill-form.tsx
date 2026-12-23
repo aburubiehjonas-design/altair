@@ -8,6 +8,7 @@ import type { FormState } from "@/components/ui/action-form";
 import { useKeptSubmit } from "@/components/ui/kept-submit";
 import { checklistFromForm } from "@/lib/haccp/offline-actions";
 import { isOffline, keepOffline, useOfflineSent } from "../offline-sync";
+import { sansCoupure } from "@/lib/web/coupure-reseau";
 
 const idle: FormState = { status: "idle", message: null };
 type A = "oui" | "non" | "na";
@@ -31,7 +32,7 @@ export function ChecklistFillForm({
   establishmentId?: string;
   name?: string;
 }) {
-  const [s, action, pending] = useActionState(submitChecklistAction, idle);
+  const [s, action, pending] = useActionState(sansCoupure(submitChecklistAction), idle);
   const keptSubmit = useKeptSubmit(s, action);
   const [offlineMsg, setOfflineMsg] = useState<string | null>(null);
   useOfflineSent(() => setOfflineMsg(null));

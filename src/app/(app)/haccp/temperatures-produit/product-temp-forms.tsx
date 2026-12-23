@@ -6,6 +6,7 @@ import { Alert, Input, Label } from "@/components/ui/primitives";
 import { TemperatureInput, signedTemperature } from "@/components/haccp/temperature-input";
 import type { FormState } from "@/components/ui/action-form";
 import { useKeptSubmit } from "@/components/ui/kept-submit";
+import { sansCoupure } from "@/lib/web/coupure-reseau";
 
 const idle: FormState = { status: "idle", message: null };
 /** Aides à la saisie uniquement : la conformité officielle est recalculée par le serveur. */
@@ -28,7 +29,7 @@ export function StartForm({
   kinds: readonly Kind[];
   products: string[];
 }) {
-  const [s, action, pending] = useActionState(startProductTempAction, idle);
+  const [s, action, pending] = useActionState(sansCoupure(startProductTempAction), idle);
   const actionSubmit = useKeptSubmit(s, action);
   const [kind, setKind] = useState(kinds[0]!.code);
   const [temp, setTemp] = useState("");
@@ -153,7 +154,7 @@ export function FinishForm({
   startAt: string;
   establishmentId: string;
 }) {
-  const [s, action, pending] = useActionState(finishProductTempAction, idle);
+  const [s, action, pending] = useActionState(sansCoupure(finishProductTempAction), idle);
   const actionSubmit = useKeptSubmit(s, action);
   const [temp, setTemp] = useState("");
   const [now, setNow] = useState(() => Date.now());

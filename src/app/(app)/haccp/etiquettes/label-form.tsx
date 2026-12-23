@@ -22,6 +22,7 @@ import { allergenLabel } from "@/lib/recipes/allergens";
 import { printLabelAction, type LabelPrintState } from "./actions";
 import { pushRecent, saveLastPreparer, useLastPreparer, usePrinter, useRecents, type PrinterSettings } from "./printer";
 import { PrinterPanel } from "./printer-panel";
+import { sansCoupure } from "@/lib/web/coupure-reseau";
 
 const idle: LabelPrintState = { status: "idle", message: null };
 const WEEKDAY = ["dim.", "lun.", "mar.", "mer.", "jeu.", "ven.", "sam."];
@@ -122,7 +123,7 @@ export function LabelForm({
   initialKind?: KitchenLabelKind;
   initialRecipeId?: string;
 }) {
-  const [s, dispatch, pending] = useActionState(printLabelAction, idle);
+  const [s, dispatch, pending] = useActionState(sansCoupure(printLabelAction), idle);
   const [printer, setPrinter] = usePrinter();
   const [kind, setKind] = useState<KitchenLabelKind>(initialKind);
   const [q, setQ] = useState("");
