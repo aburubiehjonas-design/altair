@@ -173,12 +173,12 @@ export const CONNECTORS: readonly ConnectorDef[] = [
     category: "Google",
     priority: 2,
     phase: 6,
-    officialApi: "Calendar API (OAuth 2.0).",
+    officialApi: "Calendar API v3 (OAuth 2.0, droits calendar.events ou calendar.readonly).",
     verification: "documented_unverified",
-    verificationNote: "Non configuré.",
-    source:
-      "Aucune documentation relue : état « non configuré » constaté dans ALTAIR (aucun accès demandé, aucun appel).",
-    checkedOn: "2026-11-29",
+    verificationNote:
+      "Non configuré : aucun code dans ALTAIR. Demande l'activation de l'API et un droit de plus sur l'écran de Google, à faire approuver par Google avant ouverture à d'autres comptes (catégorie du droit à confirmer dans la console Google).",
+    source: "https://developers.google.com/calendar (lu le 23/12/2026) ; aucun accès demandé, aucun appel",
+    checkedOn: "2026-12-23",
     auth: "OAuth 2.0",
     dataScope: "Événements.",
     fallback: null,
@@ -193,12 +193,13 @@ export const CONNECTORS: readonly ConnectorDef[] = [
     category: "Google",
     priority: 2,
     phase: 6,
-    officialApi: "Drive API (OAuth 2.0).",
+    officialApi:
+      "Drive API v3 (OAuth 2.0). Droit conseillé : drive.file (fichiers créés ou choisis par la personne), non sensible. Les droits drive et drive.readonly sont restreints.",
     verification: "documented_unverified",
-    verificationNote: "Non configuré.",
-    source:
-      "Aucune documentation relue : état « non configuré » constaté dans ALTAIR (aucun accès demandé, aucun appel).",
-    checkedOn: "2026-11-29",
+    verificationNote:
+      "Non configuré : aucun code dans ALTAIR. Avec drive.file : activation de l'API seulement. Avec drive ou drive.readonly : audit de sécurité externe payant exigé par Google (CASA), à écarter.",
+    source: "https://developers.google.com/drive (lu le 23/12/2026) ; aucun accès demandé, aucun appel",
+    checkedOn: "2026-12-23",
     auth: "OAuth 2.0",
     dataScope: "Fichiers autorisés.",
     fallback: null,
@@ -217,15 +218,15 @@ export const CONNECTORS: readonly ConnectorDef[] = [
       "Business Profile APIs : avis (mybusiness.googleapis.com/v4 accounts.locations.reviews list, get, updateReply), actualités (v4 accounts.locations.localPosts create, list, get, delete, v0.136), comptes (mybusinessaccountmanagement v1 accounts.list), établissements (mybusinessbusinessinformation v1 accounts.locations.list et locations.get, readMask obligatoire), chiffres de la fiche (businessprofileperformance v1 locations.fetchMultiDailyMetricsTimeSeries et searchkeywords.impressions.monthly, v0.293), modification de la fiche (mybusinessbusinessinformation v1 locations.patch : description, téléphone, site, horaires, v0.304), lien d'avis (metadata.newReviewUri, v0.303), liens de la fiche (Business Information v1 locations.getAttributes uriValues et Place Actions v1 locations.placeActionLinks.list, v0.430, pages des sites d'avis retrouvées ; bouton « Réserver une table » de la fiche : Place Actions v1 locations.placeActionLinks create et patch, placeActionType DINING_RESERVATION, isPreferred, v0.447) ; accès par le compte Google relié (connexion unique google_account, scope business.manage), aucun flux OAuth propre (ADR-142).",
     verification: "documented_unverified",
     verificationNote:
-      "Documentation officielle lue le 30/11/2026 ; accès API accordé par Google le 10/12/2026 (projet du porteur, 300 requêtes par minute). Appelés en vrai sur la fiche du porteur : bouton « Réserver une table » le 15/12/2026 (placeActionLinks, écriture) ; liste et lecture des avis, réponses publiées (`updateReply`) le 20/12/2026 (2 815 réponses corrigées, chemin v4 et renouvellement du jeton confirmés : K-222 et K-223 résolus ; 404 = avis supprimé chez Google, v0.654.3). Actualités Google appelées en vrai le 22/12/2026 (localPosts create, photo + texte, K-230 résolu). Jamais appelés en vrai à ce jour : chiffres de la fiche (API Performance, v0.293). Revu le 21/12/2026 (audit Marketing MKA-07).",
+      "Documentation officielle lue le 30/11/2026 ; accès API accordé par Google le 10/12/2026 (projet du porteur, 300 requêtes par minute). Appelés en vrai sur la fiche du porteur : bouton « Réserver une table » le 15/12/2026 (placeActionLinks, écriture) ; liste et lecture des avis, réponses publiées (`updateReply`) le 20/12/2026 (2 815 réponses corrigées, chemin v4 et renouvellement du jeton confirmés : K-222 et K-223 résolus ; 404 = avis supprimé chez Google, v0.654.3). Actualités Google appelées en vrai le 22/12/2026 (localPosts create, photo + texte, K-230 résolu). Jamais appelés en vrai à ce jour : chiffres de la fiche (API Performance, v0.293). Référence v4.9 relue le 23/12/2026 : une réponse ou une actualité peut être refusée après l'envoi (reviewReplyState, policyViolation, state) ; ALTAIR relit les publications de moins de 7 jours et signale un refus (v0.899). Possible mais pas fait : photos des avis (reviewMediaItems), envoi de photos sur la fiche (media). Fermé par Google : questions et réponses (03/11/2025), statistiques par actualité (2023).",
     source:
       "https://developers.google.com/my-business/reference/placeactions/rest/v1/locations.placeActionLinks (create, patch, list, lus le 14/12/2026) (lus le 14/12/2026) ; https://developers.google.com/my-business/content/prereqs ; https://developers.google.com/my-business/reference/rest/v4/accounts.locations.reviews/list ; https://developers.google.com/my-business/reference/rest/v4/accounts.locations.reviews/updateReply ; https://developers.google.com/my-business/reference/rest/v4/accounts.locations.reviews ; https://developers.google.com/my-business/reference/accountmanagement/rest/v1/accounts/list ; https://developers.google.com/my-business/reference/businessinformation/rest/v1/accounts.locations/list ; https://developers.google.com/identity/protocols/oauth2/web-server ; https://developers.google.com/my-business/reference/rest/v4/accounts.locations.localPosts ; https://developers.google.com/my-business/content/posts-data (actualités : non relues depuis le conteneur, 30/11/2026) ; https://developers.google.com/my-business/reference/performance/rest/v1/locations/fetchMultiDailyMetricsTimeSeries ; https://developers.google.com/my-business/reference/performance/rest/v1/locations.searchkeywords.impressions.monthly/list ; https://developers.google.com/my-business/reference/businessinformation/rest/v1/locations/get (chiffres de la fiche, lues le 08/12/2026)",
-    checkedOn: "2026-12-21",
+    checkedOn: "2026-12-23",
     auth: "Jetons du compte Google relié (google_account : OAuth 2.0 de l'application Google d'ALTAIR, une pour tous les restaurants), chiffrés AES-256-GCM, jeton d'accès renouvelé et ré-enregistré chiffré",
     dataScope:
-      "Lecture : avis (note, texte, auteur, dates, réponse existante). Écriture : réponse aux avis (updateReply), seulement si la publication automatique est activée pour la note ; actualités de la fiche (localPosts create et delete, v0.136), seulement après validation d'une personne ou publication automatique confirmée ; lien du bouton « Réserver une table » (placeActionLinks create/patch, v0.447), seulement au clic « Poser le bouton sur Google » d'une personne de la direction.",
+      "Lecture : avis (note, texte, auteur, dates, réponse existante). Écriture : réponse aux avis (updateReply), après relecture et clic d'une personne, ou publication automatique activée pour la note ; actualités de la fiche (localPosts create et delete, v0.136), seulement après validation d'une personne ou publication automatique confirmée ; lien du bouton « Réserver une table » (placeActionLinks create/patch, v0.447), seulement au clic « Poser le bouton sur Google » d'une personne de la direction.",
     fallback:
-      "Avis saisis ou importés (CSV), réponses préparées par modèle à copier ; lecture dès l'accès accordé, avec le compte Google relié (Comptes à relier)",
+      "Réponses préparées par modèle à copier sur Google tant que la fiche n'est pas reliée (Réglages › Connexions)",
     fallbackHref: "/administration/connexions",
     docsUrl: "https://developers.google.com/my-business/content/prereqs",
   },
@@ -237,12 +238,12 @@ export const CONNECTORS: readonly ConnectorDef[] = [
     category: "Google",
     priority: 3,
     phase: 8,
-    officialApi: "GA4 Data API.",
+    officialApi: "Google Analytics Data API v1 (GA4), droit analytics.readonly.",
     verification: "documented_unverified",
-    verificationNote: "Non configuré.",
-    source:
-      "Aucune documentation relue : état « non configuré » constaté dans ALTAIR (aucun accès demandé, aucun appel).",
-    checkedOn: "2026-11-29",
+    verificationNote:
+      "Non configuré : aucun code dans ALTAIR. Demande l'activation de l'API, un droit de plus et une propriété GA4 sur le site du restaurant (catégorie du droit à confirmer dans la console Google).",
+    source: "https://developers.google.com/analytics (lu le 23/12/2026) ; aucun accès demandé, aucun appel",
+    checkedOn: "2026-12-23",
     auth: "OAuth 2.0",
     dataScope: "Audiences et conversions.",
     fallback: null,
@@ -257,12 +258,12 @@ export const CONNECTORS: readonly ConnectorDef[] = [
     category: "Google",
     priority: 3,
     phase: 8,
-    officialApi: "Search Console API.",
+    officialApi: "Search Console API (searchanalytics.query), droit webmasters.readonly.",
     verification: "documented_unverified",
-    verificationNote: "Non configuré.",
-    source:
-      "Aucune documentation relue : état « non configuré » constaté dans ALTAIR (aucun accès demandé, aucun appel).",
-    checkedOn: "2026-11-29",
+    verificationNote:
+      "Non configuré : aucun code dans ALTAIR. Demande l'activation de l'API, un droit de plus et un site validé dans Search Console (catégorie du droit à confirmer dans la console Google).",
+    source: "https://developers.google.com/webmaster-tools (lu le 23/12/2026) ; aucun accès demandé, aucun appel",
+    checkedOn: "2026-12-23",
     auth: "OAuth 2.0",
     dataScope: "Performances de recherche.",
     fallback: null,
@@ -1016,12 +1017,12 @@ export const CONNECTORS: readonly ConnectorDef[] = [
     phase: 8,
     officialApi:
       "Google Identity : OAuth 2.0 pour applications web (code d'autorisation + PKCE), jeton de rafraîchissement hors ligne ; droits openid, email, profile et business.manage.",
-    verification: "documented_unverified",
+    verification: "verified",
     verificationNote:
-      "Flux codé en v0.126 selon la documentation (30/11/2026). Aucun appel réel : l'application Google d'ALTAIR (identifiants OAuth) n'est pas encore créée par le porteur, le bouton reste « en attente » tant que GOOGLE_OAUTH_CLIENT_ID et GOOGLE_OAUTH_CLIENT_SECRET ne sont pas déclarés sur le serveur. Le droit business.manage n'ouvre la lecture de la fiche et des avis qu'après accord de Google sur l'accès aux Business Profile APIs (demande distincte). Seule connexion Google d'ALTAIR (ADR-142) : elle sert aussi à la Réputation (v0.132) ; elle publie seulement les réponses aux avis et les actualités Google, et uniquement après validation par une personne ou publication automatique confirmée (désactivée par défaut, v0.132 et v0.136). Rien d'autre n'est publié.",
+      "En service : compte du porteur relié en vrai le 10/12/2026, jeton renouvelé sans nouvelle connexion (2 815 réponses envoyées sur une douzaine d'heures le 20/12/2026). Application Google publiée et identité validée par Google le 17/12/2026 (nom et logo visibles). Le droit business.manage n'est pas classé sensible par Google : ni vidéo, ni audit, ni limite de 100 comptes. Seule connexion Google d'ALTAIR (ADR-142) ; rien n'est publié sans validation d'une personne ou publication automatique confirmée.",
     source:
-      "developers.google.com/identity/protocols/oauth2/web-server (non relue depuis le conteneur, réseau bloqué) ; aucun appel réel",
-    checkedOn: "2026-11-30",
+      "Appels réels depuis la production (10 au 22/12/2026) ; https://developers.google.com/identity/protocols/oauth2/web-server",
+    checkedOn: "2026-12-23",
     auth: "OAuth 2.0 (Se connecter avec Google), jetons chiffrés AES-256-GCM dans ALTAIR",
     dataScope:
       "Identité du compte (e-mail) ; fiche d'établissement et avis une fois l'accès Google accordé ; réponses aux avis et actualités Google seulement après validation ou publication automatique confirmée (v0.132, v0.136).",
