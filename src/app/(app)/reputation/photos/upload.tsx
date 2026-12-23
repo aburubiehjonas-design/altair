@@ -1,6 +1,7 @@
 "use client";
 import { estCoupureReseau } from "@/lib/web/coupure-reseau";
 import { formulaireRefuse } from "@/lib/web/poids-envoi";
+import { PHOTO_COUPEE, photoCoupee } from "@/lib/images/photo-coupee";
 import { useRouter } from "next/navigation";
 import { useState, type ChangeEvent } from "react";
 import { retouchePhoto } from "@/lib/web/retouche-photo";
@@ -32,6 +33,11 @@ export function GooglePhotoUpload({
     const list = [...files];
     for (const [i, file] of list.entries()) {
       setMsg({ tone: "ok", text: `Envoi ${i + 1} sur ${list.length}…` });
+      // Avant la retouche : le navigateur réenregistre une photo coupée comme une image normale, le bas en gris.
+      if (photoCoupee(new Uint8Array(await file.arrayBuffer().catch(() => new ArrayBuffer(0))))) {
+        errors.push(`${file.name} : ${PHOTO_COUPEE}`);
+        continue;
+      }
       const f = new FormData();
       if (retouch) f.set("photo", await retouchePhoto(file));
       // Sans retouche non plus, la position GPS de la photo ne part pas (elle est destinée à être publiée).
