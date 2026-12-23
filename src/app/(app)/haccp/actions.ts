@@ -2,8 +2,9 @@
 import { quietAction } from "@/lib/actions/quiet";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { ZodError } from "zod";
-import { requirePage } from "@/lib/auth/session";
+import { ZodError, z } from "zod";
+import { currentSession, requirePage } from "@/lib/auth/session";
+import { requireEstablishment } from "@/lib/services/core/scope";
 import { PermissionDeniedError, hasPermission } from "@/lib/auth/permissions";
 import { PurchaseError, findOrCreateSupplierByName } from "@/lib/services/purchasing/purchases";
 import {
@@ -102,15 +103,36 @@ export async function submitRoundAction(
   }
 }
 
+/**
+ * Saisie gardée sur l'appareil par un autre compte (autre restaurant, ou droit d'enregistrer que ce compte n'a pas) : elle
+ * reste sur l'appareil jusqu'à la connexion d'un compte qui peut l'envoyer. Avant, elle était marquée « refusée », et un
+ * compte en lecture seule était renvoyé vers « Accès refusé » à chaque page HACCP (audit du 23/12, tour 22).
+ */
+async function keptByAnother(establishmentId: string): Promise<boolean> {
+  const s = await currentSession();
+  if (!s?.ctx) return false;
+  if (!hasPermission(s.ctx, "haccp.record")) return true;
+  // Identifiant abîmé : refusé par le service, jamais gardé sans fin.
+  if (!z.string().uuid().safeParse(establishmentId).success) return false;
+  try {
+    await requireEstablishment(s.ctx, establishmentId);
+    return false;
+  } catch (e) {
+    if (e instanceof PermissionDeniedError) return true;
+    throw e;
+  }
+}
+type OfflineReply = { ok: boolean; retry: boolean; other?: boolean; message: string };
+const FOR_ANOTHER: OfflineReply = { ok: false, retry: false, other: true, message: "Saisie d'un autre compte." };
+
 /** Envoi d'une tournée saisie hors ligne et gardée sur l'appareil (v0.172). `retry` : l'appareil la garde et réessaiera. */
 export type OfflineBatch = {
   establishmentId: string;
   readAt: string;
   entries: { equipmentId: string; temperature: string; correctiveAction: string; comment: string; clientRef: string }[];
 };
-export async function syncOfflineReadingsAction(
-  batch: OfflineBatch,
-): Promise<{ ok: boolean; retry: boolean; message: string }> {
+export async function syncOfflineReadingsAction(batch: OfflineBatch): Promise<OfflineReply> {
+  if (await keptByAnother(String(batch?.establishmentId ?? ""))) return FOR_ANOTHER;
   const s = await requirePage("haccp.record", { horsLigne: true });
   try {
     const r = await recordTemperatures(s.ctx, {
@@ -140,9 +162,8 @@ export async function syncOfflineReadingsAction(
  * H-12 : nettoyage ou liste de contrôle validés sans réseau, envoyés au retour du réseau avec leur heure réelle et leur
  * identifiant d'appareil (un renvoi ne compte jamais deux fois). retry = réessayer plus tard (serveur injoignable).
  */
-export async function syncOfflineHaccpAction(
-  item: OfflineAction,
-): Promise<{ ok: boolean; retry: boolean; message: string }> {
+export async function syncOfflineHaccpAction(item: OfflineAction): Promise<OfflineReply> {
+  if (await keptByAnother(String(item?.establishmentId ?? ""))) return FOR_ANOTHER;
   const s = await requirePage("haccp.record", { horsLigne: true });
   try {
     const offline = { at: String(item?.at ?? ""), clientRef: String(item?.id ?? "") };

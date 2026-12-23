@@ -1,7 +1,8 @@
 "use client";
-import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import { notifyStored, useStored } from "@/lib/react/use-stored";
-import { submitRoundAction, syncOfflineReadingsAction } from "./actions";
+import { submitRoundAction } from "./actions";
+import { flushReadings } from "./offline-sync";
 import { CORRECTIVE_ACTIONS } from "@/lib/haccp/corrective-text";
 import {
   batchFromForm,
@@ -194,7 +195,6 @@ function useOfflineQueue(establishmentId: string) {
   const raw = useStored(OFFLINE_KEY);
   const queue = useMemo(() => readQueue({ getItem: () => raw, setItem: () => {} }), [raw]);
   const [notice, setNotice] = useState<{ tone: "success" | "danger" | "warning"; text: string } | null>(null);
-  const busy = useRef(false);
   const store = () => {
     try {
       return window.localStorage;
@@ -202,42 +202,20 @@ function useOfflineQueue(establishmentId: string) {
       return null;
     }
   };
+  const [others, setOthers] = useState<string[]>([]);
   const flush = useCallback(async () => {
-    if (busy.current || (typeof navigator !== "undefined" && navigator.onLine === false)) return;
-    busy.current = true;
-    try {
-      let sent = 0;
-      for (const b of readQueue(store())) {
-        if (b.error) continue;
-        let r: Awaited<ReturnType<typeof syncOfflineReadingsAction>>;
-        try {
-          r = await syncOfflineReadingsAction({
-            establishmentId: b.establishmentId,
-            readAt: b.readAt,
-            entries: b.entries,
-          });
-        } catch {
-          break;
-        }
-        if (r.retry) break;
-        const rest = readQueue(store()).flatMap((x) =>
-          x.id !== b.id ? [x] : r.ok ? [] : [{ ...x, error: r.message }],
-        );
-        writeQueue(store(), rest);
-        if (r.ok) sent += b.entries.length;
-        else setNotice({ tone: "danger", text: `Relevé hors ligne refusé : ${r.message}` });
-      }
-      if (sent)
-        setNotice({
-          tone: "success",
-          text: `${pluriel(sent, "relevé saisi hors ligne envoyé", "relevés saisis hors ligne envoyés")}.`,
-        });
-    } finally {
-      busy.current = false;
-      notifyStored();
-    }
+    if (typeof navigator !== "undefined" && navigator.onLine === false) return;
+    const r = await flushReadings();
+    setOthers(r.others);
+    if (r.refused) setNotice({ tone: "danger", text: `Relevé hors ligne refusé : ${r.refused}` });
+    else if (r.sent)
+      setNotice({
+        tone: "success",
+        text: `${pluriel(r.sent, "relevé saisi hors ligne envoyé", "relevés saisis hors ligne envoyés")}.`,
+      });
   }, []);
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- envoi des relevés gardés hors ligne dès l'ouverture (système externe : réseau)
     void flush();
     const on = () => void flush();
     window.addEventListener("online", on);
@@ -270,7 +248,7 @@ function useOfflineQueue(establishmentId: string) {
     notifyStored();
     setNotice(null);
   };
-  const mine = queue.filter((b) => b.establishmentId === establishmentId);
+  const mine = queue.filter((b) => b.establishmentId === establishmentId && !others.includes(b.id));
   const failedN = pendingCount(mine.filter((b) => b.error));
   return {
     pending: pendingCount(mine),
