@@ -245,6 +245,8 @@ export function tableLabel(table: string): { group: string; label: string } | nu
   return m ? { group: GROUP_LABEL.get(m.group)!, label: m.label } : null;
 }
 /** Hors résumé : la fiche de l'établissement (évidente) et les accès des membres (comptés à part). */
+/** Clé de la ligne qui regroupe les tables sans libellé dans le résumé. */
+export const OTHER_ITEM = "autres";
 export const INTERNAL = new Set(["establishments", "membership_establishments"]);
 
 export interface DeletionGroup {
@@ -408,8 +410,15 @@ export function summarize(counts: Map<string, number>, internal: Set<string> = I
     if (!n || internal.has(table)) continue;
     const meta = TABLE_GROUP.get(table);
     const g = groups.get(meta?.group ?? "other")!;
-    g.items.push({ table, label: meta?.label ?? table.replace(/_/g, " "), count: n });
     g.total += n;
+    // Table non décrite ici : jamais son nom technique (anglais) à l'écran, un seul « autres éléments » par groupe.
+    if (!meta) {
+      const rest = g.items.find((i) => i.table === OTHER_ITEM);
+      if (rest) rest.count += n;
+      else g.items.push({ table: OTHER_ITEM, label: "autres éléments enregistrés", count: n });
+      continue;
+    }
+    g.items.push({ table, label: meta.label, count: n });
   }
   const list = [...groups.values()].filter((g) => g.total > 0);
   return {
