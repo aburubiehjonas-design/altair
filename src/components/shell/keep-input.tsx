@@ -2,10 +2,12 @@
 import { useEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
 import { showToast } from "@/components/ui/toast";
+import { MESSAGE_COUPURE } from "@/lib/web/coupure-reseau";
 import { AuthNotice } from "@/app/inscription/shell";
 import {
   CLE_SAISIE,
   DELAI_REFUS_MS,
+  SAISIE_A_REMETTRE,
   lireFormulaire,
   lireSaisie,
   remplir,
@@ -68,6 +70,43 @@ export function KeepInput({ owner }: { owner: string }) {
     },
     [path],
   );
+
+  // Envoi coupé par le réseau : la page est réaffichée vide par React, la saisie y revient (jamais renvoyée toute seule).
+  useEffect(() => {
+    let t: ReturnType<typeof setTimeout>;
+    const remettre = (e: Event) => {
+      const s = dernier.current;
+      if (!s || s.path !== location.pathname) return;
+      e.preventDefault();
+      const discret = (e as CustomEvent).detail === "discret"; // le formulaire affiche déjà son message
+      const essayer = (reste: number) => {
+        const form = trouverFormulaire(s, document);
+        if (!form && reste) {
+          t = setTimeout(() => essayer(reste - 1), 100);
+          return;
+        }
+        if (form) {
+          for (let d = form.closest("details"); d; d = d.parentElement?.closest("details") ?? null) d.open = true;
+          remplir(form, s.champs);
+          t = setTimeout(() => form.isConnected && remplir(form, s.champs), 300);
+        }
+        if (discret) return;
+        const fichier = form?.querySelector('input[type="file"]') ? " Un fichier joint est à choisir de nouveau." : "";
+        showToast(
+          form
+            ? MESSAGE_COUPURE + fichier
+            : "Pas de connexion : l'envoi n'a pas abouti. Vérifiez le réseau, puis réessayez.",
+          "erreur",
+        );
+      };
+      t = setTimeout(() => essayer(15), 50);
+    };
+    window.addEventListener(SAISIE_A_REMETTRE, remettre);
+    return () => {
+      clearTimeout(t);
+      window.removeEventListener(SAISIE_A_REMETTRE, remettre);
+    };
+  }, []);
 
   useEffect(() => {
     const s = lire();
