@@ -35,7 +35,7 @@ export function LoginForm({ suite }: { suite?: string | null }) {
           <Label htmlFor="password">Mot de passe</Label>
           <Link
             href="/mot-de-passe-oublie"
-            className="text-meta font-medium text-accent hover:underline"
+            className="text-meta font-medium text-accent hover:underline inline-flex min-h-6 items-center pointer-coarse:min-h-11"
             aria-label="Mot de passe oublié ?"
             data-forgot-link
           >
