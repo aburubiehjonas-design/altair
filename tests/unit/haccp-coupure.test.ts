@@ -32,4 +32,10 @@ describe("HACCP : saisie gardée en cas de coupure de réseau", () => {
       "sansCoupure(saveShelfLifeAction)",
     );
   });
+  it("Wi-Fi sans Internet : tournée, nettoyage et saisies gardées partent avec un délai (tour 11)", () => {
+    const sync = readFileSync(`${ROOT}/offline-sync.tsx`, "utf8");
+    for (const a of ["recordCleaningAction", "syncOfflineHaccpAction", "syncOfflineReadingsAction"])
+      expect(sync).toMatch(new RegExp(String.raw`avecDelai\(\s*${a}\(`));
+    expect(readFileSync(`${ROOT}/round-form.tsx`, "utf8")).toMatch(/avecDelai\(\s*submitRoundAction\(/);
+  });
 });
