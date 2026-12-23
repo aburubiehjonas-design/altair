@@ -12,7 +12,7 @@ export const RH_GUIDES: readonly HelpGuide[] = [
       "Indiquez les heures, puis touchez « Ajouter le shift ».",
       "Recommencez pour chaque jour. Le planning s'enregistre au fur et à mesure.",
     ],
-    tip: "Le même planning revient souvent ? « Dupliquer la semaine précédente » recopie tout.",
+    tip: "Le même planning revient souvent ? Dans le menu « ⋯ », « Dupliquer la semaine précédente » recopie tout.",
     href: "/planning",
     open: "Planning",
     needs: ["team.view", "team.manage"],

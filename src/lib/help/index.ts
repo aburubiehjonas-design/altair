@@ -63,7 +63,7 @@ export function guidesForPage(path: string, guides: readonly HelpGuide[], limit 
 }
 
 /** Mots de la page ouverte, dans l'ordre du lexique. */
-export function termsForPage(path: string, limit = 4): GlossaryTerm[] {
+export function termsForPage(path: string, limit = 6): GlossaryTerm[] {
   const p = cleanPath(path);
   const exact = GLOSSARY.filter((t) => t.pages?.includes(p));
   const under = GLOSSARY.filter((t) => !exact.includes(t) && t.pages?.some((x) => pageMatches(x, p)));

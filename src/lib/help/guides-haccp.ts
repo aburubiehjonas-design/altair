@@ -40,7 +40,7 @@ export const HACCP_GUIDES: readonly HelpGuide[] = [
     area: "haccp",
     title: "Contrôler une livraison",
     steps: [
-      "Touchez « Photographier le bon de livraison » et prenez le papier en photo.",
+      "Touchez l'appareil photo à côté de « Bon de livraison ou facture » et prenez le papier en photo.",
       "Choisissez le fournisseur et ce qui est livré : frais, surgelé, sec ou autre.",
       "Répondez « Conforme » ou « Non conforme », puis touchez « Étape suivante ».",
       "Indiquez les températures demandées et validez.",

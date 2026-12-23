@@ -72,7 +72,7 @@ export const COMPTE_GUIDES: readonly HelpGuide[] = [
     area: "reglages",
     title: "Changer son mot de passe",
     steps: [
-      "Tapez votre mot de passe actuel.",
+      "Ouvrez « Mot de passe », puis tapez votre mot de passe actuel.",
       "Choisissez le nouveau : 12 caractères au moins, par exemple trois mots sans rapport.",
       "Touchez « Changer le mot de passe ».",
     ],

@@ -72,8 +72,8 @@ export function PageHelp({ tablet = false }: { tablet?: boolean }) {
       if (!d) return;
       back.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
       if (!d.open) {
-        // Écran large : la page reste utilisable à côté du volet. Sinon : fenêtre par-dessus, fond inactif.
-        if (window.matchMedia("(min-width: 1024px)").matches) d.show();
+        // Écran large : la page se resserre et reste utilisable à côté du volet (globals.css, `data-page-help`). Sinon : fenêtre par-dessus, fond inactif.
+        if (window.matchMedia("(min-width: 1280px)").matches) d.show();
         else d.showModal();
       }
       heading.current?.focus();
@@ -113,7 +113,7 @@ export function PageHelp({ tablet = false }: { tablet?: boolean }) {
       onClick={(e) => {
         if (e.target === dialog.current) close();
       }}
-      className="print:hidden fixed inset-x-0 bottom-0 top-auto z-50 m-0 max-h-[85dvh] w-full max-w-none overflow-hidden rounded-t-3xl border border-border bg-surface p-0 text-fg shadow-float backdrop:bg-fg/40 open:flex open:flex-col lg:bottom-4 lg:left-auto lg:right-4 lg:top-20 lg:max-h-none lg:w-[380px] lg:rounded-3xl"
+      className="print:hidden fixed inset-x-0 bottom-0 top-auto z-50 m-0 max-h-[85dvh] w-full max-w-none overflow-hidden rounded-t-3xl border border-border bg-surface p-0 text-fg shadow-float backdrop:bg-fg/40 open:flex open:flex-col sm:inset-x-auto sm:bottom-4 sm:right-4 sm:w-[380px] sm:rounded-3xl xl:top-4 xl:max-h-none"
     >
       <div className="flex items-center gap-2 border-b border-border py-3 pl-5 pr-3">
         <h2

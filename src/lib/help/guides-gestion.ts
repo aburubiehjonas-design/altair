@@ -13,11 +13,11 @@ export const GESTION_GUIDES: readonly HelpGuide[] = [
       "Les factures et la trésorerie arrivent ensuite toutes seules.",
     ],
     tip: "Pennylane reste votre comptabilité officielle : ALTAIR la lit et ne remplace pas votre comptable.",
-    href: "/finance",
+    href: "/banque/pennylane",
     open: "Pennylane",
-    needs: ["finance.view", "connect.manage"],
+    needs: ["bank.view", "connect.manage"],
     words: ["pennylane", "comptabilité", "clé API", "jeton", "connexion", "banque"],
-    pages: ["/banque", "/banque/pennylane", "/finance/comptable", "/administration/connexions", "/finance/factures"],
+    pages: ["/banque", "/finance", "/finance/comptable", "/administration/connexions", "/finance/factures"],
   },
   {
     slug: "relier-la-caisse",
@@ -327,7 +327,7 @@ export const GESTION_GUIDES: readonly HelpGuide[] = [
     area: "administratif",
     title: "Fixer l'objectif de ventes du mois",
     steps: [
-      "Touchez « Fixer l'objectif » et tapez un seul chiffre : les ventes visées.",
+      "Touchez « Fixer l'objectif » (ou « Changer l'objectif ») et tapez un seul chiffre : les ventes visées.",
       "Touchez « Enregistrer l'objectif ».",
       "ALTAIR le découpe jour par jour et vous dit où vous en êtes.",
     ],

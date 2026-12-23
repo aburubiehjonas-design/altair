@@ -217,7 +217,7 @@ export const ACHATS_GUIDES: readonly HelpGuide[] = [
     title: "Afficher les allergènes de la carte",
     steps: [
       "Le tableau se remplit tout seul avec vos fiches techniques.",
-      "Vérifiez chaque plat, surtout ceux marqués « Donnée manquante ».",
+      "Vérifiez chaque plat, surtout ceux marqués « à vérifier ».",
       "Touchez « Imprimer la matrice » pour la garder en salle.",
     ],
     tip: "« Activer la page publique » donne une page que vos clients ouvrent sur leur téléphone.",

@@ -107,8 +107,10 @@ export default async function AidePage({
                     href={p.href}
                     className="flex min-h-12 items-center gap-3 rounded-xl px-2 py-2 text-body font-medium text-fg hover:bg-surface-2 hover:text-accent"
                   >
-                    <span className="min-w-0 flex-1">{p.title}</span>
-                    {p.detail && <span className="truncate text-meta text-muted">{p.detail}</span>}
+                    <span className="min-w-0 flex-1">
+                      {p.title}
+                      {p.detail && <span className="block truncate text-meta font-normal text-muted">{p.detail}</span>}
+                    </span>
                     <ArrowRight className="h-4 w-4 shrink-0 text-muted" aria-hidden />
                   </Link>
                 </li>
