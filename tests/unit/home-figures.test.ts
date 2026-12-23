@@ -7,6 +7,7 @@ import {
   goalShare,
   homeBrief,
   lastSalesDay,
+  lateSales,
   monthLanding,
   tileChange,
   tileValue,
@@ -76,6 +77,16 @@ describe("Accueil › dernier jour reçu", () => {
     expect(dayFigure(rows, "2026-12-21", META).value).toBe("150.30");
     expect(lastSalesDay([sale("a", "2026-12-23", "5")], "2026-12-23", META)).toBeNull();
     expect(dayFigure([], "2026-12-21", META)).toMatchObject({ value: null, status: "missing", reliability: "none" });
+  });
+});
+
+describe("Accueil › ventes en retard", () => {
+  const period = { from: "2026-12-01", to: "2026-12-22" }; // le 22 est un mardi
+  it("un jour habituel de fermeture n'est pas un retard, un jour ouvert manquant en est un", () => {
+    const rows = [sale("a", "2026-12-20", "1"), sale("b", "2026-12-22", "1"), sale("b", "2026-12-23", "1")];
+    const closed = (days: number[]) => new Map([["a", new Set(days)]]);
+    expect(lateSales(rows, ["a", "b", "vide"], period, closed([1, 2]))).toEqual([]);
+    expect(lateSales(rows, ["a", "b", "vide"], period, closed([1]))).toEqual([{ id: "a", until: "2026-12-20" }]);
   });
 });
 
@@ -152,7 +163,7 @@ describe("Accueil › En bref", () => {
       openShifts: 1,
       lateDeliveries: 3,
       tiles: [
-        tile("resultat", { figure: fig("-1500.40") }),
+        tile("resultat", { figure: fig("-1500.40"), alert: true }),
         tile("salaires", { alert: true, figure: fig("41.2", "percent") }),
       ],
     });
@@ -166,6 +177,17 @@ describe("Accueil › En bref", () => {
     expect(homeBrief({ ...calm, tiles: [tile("resultat", { note: "sans les salaires" })] })).toEqual([]);
     expect(homeBrief({ ...calm, tiles: [tile("resultat", {})] }).map((l) => l.key)).toEqual(["resultat"]);
     expect(homeBrief({ ...calm, tiles: [] })).toEqual([]);
+  });
+
+  it("caisse en retard : le mois incomplet est annoncé, jamais une fausse perte", () => {
+    const lines = homeBrief({
+      ...calm,
+      tiles: [
+        tile("ca-mois", { note: "ventes reçues jusqu'au 10 déc.", alert: true }),
+        tile("resultat", { figure: fig("-9000"), note: "ventes incomplètes" }),
+      ],
+    });
+    expect(lines.map((l) => l.text)).toEqual(["Chiffres du mois incomplets : ventes reçues jusqu'au 10 déc."]);
   });
 
   it("équipe, livraisons et ventes", () => {

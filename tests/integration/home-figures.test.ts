@@ -134,6 +134,11 @@ describe("Accueil › chiffres clés", () => {
     const { tile } = await tiles([bistrot]);
     expect(tile("ca-jour").label).toBe("Ventes du dimanche 20");
     expect(tile("ca-mois")).toMatchObject({ note: "ventes reçues jusqu'au 20 déc.", alert: true });
+    // Vingt jours face à vingt-deux : aucune évolution ni alerte tirée d'un mois incomplet.
+    for (const k of ["ca-mois", "resultat", "salaires", "achats", "prime"]) expect(tile(k).change).toBeNull();
+    expect(tile("resultat")).toMatchObject({ note: "ventes incomplètes", alert: false });
+    const both = await tiles([cafe, bistrot]);
+    expect(both.tile("ca-mois").note).toBe("ventes en retard pour 1 restaurant sur 2");
   });
 
   it("aucune vente : une seule invitation à relier la caisse", async () => {

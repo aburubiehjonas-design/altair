@@ -25,6 +25,7 @@ import {
   dayFigure,
   goalShare,
   lastSalesDay,
+  lateSales,
   monthLanding,
   tileChange,
   tileValue,
@@ -117,31 +118,36 @@ export async function homeFigures(
 
   /* 2 à 5. Le mois, jours terminés seulement */
   const revenue = card(now, "revenue").amount;
-  const late = last && last.date < period.to ? `ventes reçues jusqu'au ${frDate(last.date, "court")}` : null;
+  const closed = new Map(establishmentIds.map((id) => [id, closedWeekdays(rows, id, today)] as const));
+  const lateOnes = lateSales(rows, establishmentIds, period, closed);
+  const late = !lateOnes.length
+    ? null
+    : establishmentIds.length === 1
+      ? `ventes reçues jusqu'au ${frDate(lateOnes[0]!.until, "court")}`
+      : `ventes en retard pour ${pluriel(lateOnes.length, "restaurant")} sur ${establishmentIds.length}`;
   const monthName = frDate(period.from, "mois");
   tiles.push({
     key: "ca-mois",
     label: `Ventes de ${monthName}`,
     figure: revenue,
     second: null,
-    change: tileChange(revenue, card(before, "revenue").amount),
+    change: late ? null : tileChange(revenue, card(before, "revenue").amount),
     note: late,
     alert: !!late,
     href: money,
   });
   // Factures d'achat pas encore toutes arrivées : résultat, achats et coûts principaux ne se comparent pas à l'an dernier.
   const gap = purchasesIncomplete(now, before);
-  const incomplete = "factures d'achat incomplètes";
   const profit = card(now, "profit");
   tiles.push({
     key: "resultat",
     label: "Résultat estimé",
     figure: profit.amount,
     second: profit.share,
-    change: gap ? null : tileChange(profit.amount, card(before, "profit").amount),
+    change: gap || late ? null : tileChange(profit.amount, card(before, "profit").amount),
     // Un résultat calculé sans les salaires ou sans toutes les factures est trop beau : la tuile le dit.
-    note: gap ? incomplete : resultCaveat(cur),
-    alert: profit.amount.value !== null && Money.of(profit.amount.value).isNegative(),
+    note: late ? "ventes incomplètes" : gap ? "factures d'achat incomplètes" : resultCaveat(cur),
+    alert: !late && profit.amount.value !== null && Money.of(profit.amount.value).isNegative(),
     href: `/finance/resultat?${q}`,
   });
 
@@ -169,16 +175,16 @@ export async function homeFigures(
   const limit = commonThreshold(establishmentIds, thresholds);
   const over = limit !== null && pay.share?.value != null && toDecimal(pay.share.value).gt(toDecimal(limit));
   tiles.push(
-    ratioTile("salaires", "Masse salariale", pay, card(before, "payroll"), {
+    ratioTile("salaires", "Masse salariale", pay, late ? null : card(before, "payroll"), {
       href: `/finance/masse-salariale?${q}`,
-      alert: over,
+      alert: over && !late,
       note: limit === null ? null : `seuil ${tileValue({ ...pay.share!, value: trim(limit) })}`,
     }),
-    ratioTile("achats", "Achats", card(now, "purchases"), gap ? null : card(before, "purchases"), {
+    ratioTile("achats", "Achats", card(now, "purchases"), gap || late ? null : card(before, "purchases"), {
       href: money,
       note: gap ? "factures incomplètes" : null,
     }),
-    primeTile(cur, gap ? null : prev, money),
+    primeTile(cur, gap || late ? null : prev, money),
   );
 
   /* Fin de mois */
@@ -192,7 +198,6 @@ export async function homeFigures(
       return [id, received ? addDaysIso(received, 1) : month.from] as const;
     }),
   );
-  const closed = new Map(establishmentIds.map((id) => [id, closedWeekdays(rows, id, today)] as const));
   const landing = monthLanding({ month, from, actuals: rows, forecast, closed });
   const share = goalShare(landing.value, goals);
   tiles.push({

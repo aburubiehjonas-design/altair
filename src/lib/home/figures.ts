@@ -162,6 +162,30 @@ export function closedWeekdays(
 }
 
 /**
+ * Restaurants dont les ventes n'arrivent pas jusqu'à la fin de la période (jours habituels de fermeture mis à part), avec
+ * leur dernier jour reçu. Un mois incomplet face à un mois entier annoncerait une fausse baisse, une fausse perte et une
+ * masse salariale trop haute : l'accueil le dit au lieu de comparer. Un restaurant sans aucune vente lue n'est pas compté.
+ */
+export function lateSales(
+  rows: readonly DailyActual[],
+  establishmentIds: readonly string[],
+  period: Period,
+  closed: ReadonlyMap<string, ReadonlySet<number>>,
+): { id: string; until: string }[] {
+  return establishmentIds.flatMap((id) => {
+    const until = rows
+      .filter((r) => r.establishmentId === id && r.date <= period.to)
+      .map((r) => r.date)
+      .sort()
+      .at(-1);
+    if (!until) return [];
+    for (let d = addDaysIso(until, 1); d <= period.to; d = addDaysIso(d, 1))
+      if (!closed.get(id)?.has(weekdayOf(d))) return [{ id, until }];
+    return [];
+  });
+}
+
+/**
  * CA HT prévu à la fin du mois = ventes reçues depuis le 1er + prévision des jours restants, restaurant par restaurant. Un
  * jour habituel de fermeture compte zéro ; un autre jour sans prévision possible rend le total « manquant ».
  */
@@ -261,8 +285,17 @@ export function homeBrief(i: BriefInput): BriefLine[] {
           ? `${i.urgent.count} tâches urgentes, d'abord : ${i.urgent.first}.`
           : `Une tâche urgente : ${i.urgent.first}.`,
     });
+  const month = tile("ca-mois");
+  // Ventes en retard : le résultat et les parts du mois sont faussés, c'est la première chose à savoir.
+  if (month?.alert && month.note)
+    out.push({
+      key: "ventes-retard",
+      tone: "warning",
+      href: month.href,
+      text: `Chiffres du mois incomplets : ${month.note.replace(/\.$/, "")}.`,
+    });
   const result = tile("resultat");
-  if (result?.figure.value != null && Money.of(result.figure.value).isNegative())
+  if (result?.alert && result.figure.value !== null)
     out.push({
       key: "perte",
       tone: "danger",
@@ -291,7 +324,6 @@ export function homeBrief(i: BriefInput): BriefLine[] {
       href: "/achats/receptions",
       text: `${pluriel(i.lateDeliveries, "livraison")} en retard.`,
     });
-  const month = tile("ca-mois");
   if (month?.change && month.figure.value !== null)
     out.push({
       key: "ventes",
