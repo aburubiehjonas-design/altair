@@ -65,7 +65,7 @@ export function SiteFooter({
             </ul>
           )}
         </div>
-        <nav aria-label="Pied de page" className="grid grid-cols-2 gap-8 sm:grid-cols-4">
+        <nav aria-label="Pied de page" className="grid grid-cols-2 gap-8 sm:grid-cols-3">
           {cols.map((c) => (
             <div key={c.title}>
               <p className="text-xs font-semibold uppercase tracking-[0.16em] text-white/45">{c.title}</p>

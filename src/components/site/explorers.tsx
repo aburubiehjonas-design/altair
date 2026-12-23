@@ -8,6 +8,9 @@ import type { ExplorerModule, RoleModule } from "@/lib/site/explorer-data";
 import { shotSrcSet } from "@/lib/site/shots";
 import { SiteIcon } from "./icons";
 
+/** Défilement automatique : grand écran, souris, et animations acceptées. */
+const AUTO_OK = "(min-width: 1024px) and (hover: hover) and (prefers-reduced-motion: no-preference)";
+
 /**
  * Explorateur de l'écosystème (accueil) : un onglet par module en service, la capture réelle change avec lui.
  * Défilement automatique doux, arrêté dès que le visiteur survole, touche ou choisit un onglet.
@@ -17,7 +20,8 @@ export function ModuleExplorer({ modules: MODULES }: { modules: readonly Explore
   const [auto, setAuto] = useState(true);
   const count = MODULES.length;
   useEffect(() => {
-    if (!auto || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    // Au doigt, jamais : chaque module a sa hauteur, et la page bougeait sous les yeux du lecteur toutes les 5 secondes.
+    if (!auto || !window.matchMedia(AUTO_OK).matches) return;
     const t = setInterval(() => setI((v) => (v + 1) % count), 5200);
     return () => clearInterval(t);
   }, [auto, count]);
@@ -27,7 +31,7 @@ export function ModuleExplorer({ modules: MODULES }: { modules: readonly Explore
       <div
         role="tablist"
         aria-label="Modules ALTAIR"
-        className="mx-auto flex max-w-full flex-wrap justify-center gap-1.5 rounded-3xl border border-border bg-surface p-1.5 shadow-xs lg:w-fit lg:flex-nowrap lg:overflow-x-auto lg:rounded-full"
+        className="mx-auto flex max-w-full flex-wrap justify-center gap-1.5 rounded-3xl border border-border bg-surface p-1.5 shadow-xs xl:w-fit xl:flex-nowrap xl:overflow-x-auto xl:rounded-full"
       >
         {MODULES.map((mod, k) => (
           <button
@@ -112,7 +116,7 @@ export function ModuleExplorer({ modules: MODULES }: { modules: readonly Explore
               <i />
               <i />
               <i />
-              <span>altair</span>
+              <span>altair.paris</span>
             </div>
             {/* Toutes les captures sont empilées : le changement d'onglet est un fondu, sans image blanche. */}
             <div className="relative aspect-[16/10]">

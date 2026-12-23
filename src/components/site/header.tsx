@@ -12,11 +12,10 @@ import { SiteIcon } from "./icons";
 /** Ce que le menu montre d'un module : le catalogue complet reste sur le serveur (il pesait 40 Ko dans chaque page). */
 export type HeaderModule = Pick<SiteModule, "slug" | "name" | "color" | "icon" | "tagline">;
 
-type MenuId = "ecosysteme" | "solutions" | "comparer";
+type MenuId = "ecosysteme" | "solutions";
 const MENUS: { id: MenuId; label: string }[] = [
   { id: "ecosysteme", label: "Écosystème" },
   { id: "solutions", label: "Solutions" },
-  { id: "comparer", label: "Essayer" },
 ];
 
 /**
@@ -227,7 +226,7 @@ export function SiteHeader({
                   </ul>
                   <p className="mt-5 text-meta leading-relaxed text-white/55">
                     ALTAIR est mis à jour chaque semaine. Chaque nouveau module arrive dans le compte des membres, sans
-                    rien payer.
+                    rien réinstaller.
                   </p>
                 </div>
               </div>
@@ -235,7 +234,6 @@ export function SiteHeader({
             {open === "solutions" && (
               <MenuCards items={[...GUIDE_LINKS, PAGES.metiers, PAGES.groupes, PAGES.conseils, PAGES.pourquoi]} />
             )}
-            {open === "comparer" && <MenuCards items={[PAGES.demonstration]} />}
           </div>
         </div>
       )}
@@ -254,8 +252,10 @@ export function SiteHeader({
               ]}
             />
             <DrawerGroup title="Solutions" links={[...GUIDE_LINKS, PAGES.metiers, PAGES.groupes, PAGES.pourquoi]} />
-            <DrawerGroup title="Essayer" links={[PAGES.demonstration]} />
-            <DrawerGroup title="En savoir plus" links={[PAGES.conseils, PAGES.securite, PAGES.faq]} />
+            <DrawerGroup
+              title="En savoir plus"
+              links={[PAGES.demonstration, PAGES.conseils, PAGES.securite, PAGES.faq]}
+            />
             <div className="grid gap-3 pb-10 pt-2">
               <Link href={cta.href} className="st-btn st-btn-red">
                 {cta.label}

@@ -11,7 +11,7 @@ import { siteSignupOpen } from "@/lib/site/signup";
 export const metadata: Metadata = sitePageMeta({
   title: "L'écosystème ALTAIR : tous les modules",
   description:
-    "HACCP, RH & Planning, Achats, Marketing, Finance, multi-établissements : tous les modules ouverts aux membres d'ALTAIR, et ceux qui arrivent bientôt.",
+    "HACCP, RH & Planning, Achats, Marketing, Finance, Administratif, multi-établissements : tous les modules d'ALTAIR, et ceux qui arrivent bientôt.",
   path: "/decouvrir/ecosysteme",
 });
 
@@ -99,6 +99,14 @@ export default async function EcosystemPage() {
               [
                 "Achats → Finance",
                 "La facture Pennylane est rapprochée de la commande et de la livraison : un écart de prix ou de quantité ressort tout seul.",
+              ],
+              [
+                "Pointeuse → Comptable",
+                "Les heures pointées, les absences et les congés rejoignent l'export du mois, prêt à transmettre au cabinet.",
+              ],
+              [
+                "HACCP et RH → Administratif",
+                "Les relevés, les contrats et le registre du personnel entrent tout seuls dans le dossier de contrôle.",
               ],
               [
                 "Administration → tout",

@@ -9,7 +9,7 @@ import { explorerModules, roleModules } from "@/lib/site/explorer-data";
 import { SiteIcon } from "@/components/site/icons";
 import { Captured, DeviceTrio, FinalCta, SectionHead, delay } from "@/components/site/parts";
 import { ControlCenter, EcosystemOrbit, FaqList } from "@/components/site/scenes";
-import { COMING_SOON, FAQ, MODULES, SECURITY } from "@/lib/site/catalog";
+import { COMING_SOON, HOME_FAQ, MODULES, SECURITY } from "@/lib/site/catalog";
 import { siteSignupOpen } from "@/lib/site/signup";
 
 export const metadata: Metadata = sitePageMeta({
@@ -49,8 +49,8 @@ export default async function SiteHome() {
             <span className="st-grad">Zéro papier.</span>
           </h1>
           <p className="st-lead mx-auto mt-7 max-w-2xl">
-            Découvrez ALTAIR, l&apos;écosystème qui réunit l&apos;hygiène, les équipes, les achats, la communication et
-            les finances de vos établissements dans une seule plateforme, pour tous les restaurants.
+            Découvrez ALTAIR, l&apos;écosystème qui réunit l&apos;hygiène, les équipes, les achats, les papiers, la
+            communication et les finances de vos établissements dans une seule plateforme, pour tous les restaurants.
           </p>
           <div className="mt-9 flex flex-wrap items-center justify-center gap-3">
             <Link href={start.href} className="st-btn st-btn-red">
@@ -276,7 +276,7 @@ export default async function SiteHome() {
       <section className="st-wrap py-16 sm:py-20">
         <SectionHead eyebrow="Questions fréquentes" title="Les questions que l'on nous pose." />
         <div className="mt-10" data-reveal>
-          <FaqList items={FAQ.slice(0, 5)} />
+          <FaqList items={HOME_FAQ} />
         </div>
         <div className="mt-8 flex flex-wrap justify-center gap-x-8 gap-y-3">
           <Link href="/decouvrir/faq" className="st-link">
