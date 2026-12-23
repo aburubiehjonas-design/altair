@@ -2075,7 +2075,7 @@ Dernière version du planning envoyée à chaque salarié pour une semaine publi
 
 Clés étrangères : `employee_id` → employees(id), suppression en cascade ; `establishment_id` → establishments(id), suppression en cascade ; `organization_id` → organizations(id), suppression en cascade ; `organization_id, employee_id` → employees(organization_id, id), suppression en cascade.
 
-Index : `planning_notices_est_idx` `btree (establishment_id, week_start)` ; `planning_notices_org_idx` `btree (organization_id, week_start)` ; `planning_notices_pkey` (clé primaire) `btree (id)` ; `planning_notices_uq` (unique) `btree (employee_id, week_start)`.
+Index : `planning_notices_est_idx` `btree (establishment_id, week_start)` ; `planning_notices_org_idx` `btree (organization_id, week_start)` ; `planning_notices_pkey` (clé primaire) `btree (id)` ; `planning_notices_uq` (unique) `btree (employee_id, week_start, establishment_id)`.
 
 <a id="t-planning_rest_prefills"></a>
 

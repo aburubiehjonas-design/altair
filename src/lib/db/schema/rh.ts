@@ -627,7 +627,8 @@ export const planningNotices = pgTable(
     notifiedAt: timestamp("notified_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [
-    uniqueIndex("planning_notices_uq").on(t.employeeId, t.weekStart),
+    // v0.814 : une version par restaurant : le salarié prêté est prévenu aussi par le restaurant qui l'accueille.
+    uniqueIndex("planning_notices_uq").on(t.employeeId, t.weekStart, t.establishmentId),
     index("planning_notices_org_idx").on(t.organizationId, t.weekStart),
     index("planning_notices_est_idx").on(t.establishmentId, t.weekStart),
   ],

@@ -68,6 +68,10 @@ Services techniques d'ALTAIR (pas des connecteurs de restaurant, absents de `/co
   tableau de bord ([blog.healthchecks.io, auto-provisioning](https://blog.healthchecks.io/2023/07/new-feature-check-auto-provisioning), lu le 13/12/2026).
   **Jamais appelé réellement** tant que le secret GitHub `HEALTHCHECKS_PING_KEY` n'existe pas. UptimeRobot (gratuit, usage commercial
   permis selon son centre d'aide lu le 13/12/2026) n'est pas utilisé : la sonde GitHub suffit et évite un second compte.
+- **Sentry** (suivi des erreurs, v0.840.1) : offre gratuite Developer, 5 000 erreurs par mois, 1 utilisateur, 30 jours
+  ([sentry.io/pricing](https://sentry.io/pricing/), lu le 23/12/2026) ; projet `altair-site` créé le 23/12/2026, région Allemagne
+  (`ingest.de.sentry.io`). Envoi au format « envelope » par `@sentry/core` 11.29, depuis le serveur seulement. Vérifié contre un
+  récepteur local ; **premier envoi réel en production à confirmer** (hôte non joignable depuis l'environnement de développement).
 - **Stockage objet compatible S3** (copie chiffrée hors serveur, TECH-007) : rien n'est ouvert ni acheté. Prix relevés le
   13/12/2026 : Scaleway Object Storage Standard ~0,0146 €/Go/mois HT, 75 Go de sortie gratuits par mois
   ([scaleway.com/fr/tarifs/storage](https://www.scaleway.com/fr/tarifs/storage)) ; Backblaze B2 6,95 $/To/mois, 10 Go gratuits

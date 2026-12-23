@@ -23,7 +23,7 @@ COPY . .
 # dans une couche de l'image ni dans les journaux) ; absente (construction locale), Next.js en tire une comme avant.
 RUN --mount=type=secret,id=actions_key \
   if [ -s /run/secrets/actions_key ]; then export NEXT_SERVER_ACTIONS_ENCRYPTION_KEY="$(cat /run/secrets/actions_key)"; fi; \
-  pnpm build
+  ALTAIR_CARTES=1 pnpm build && node scripts/cartes-erreurs.mjs /app/cartes-erreurs
 # Carte du code pour Admin ALTAIR › Développeurs (v0.485) : mesurée ici, jamais commitée.
 RUN node_modules/.bin/tsx scripts/code-map.ts /app/code-map.json
 # Modèle de détourage des photos (v0.239, U²-Netp, Apache-2.0) : téléchargé ici, empreinte vérifiée.
@@ -57,6 +57,8 @@ COPY --from=build --chown=node:node /app/.next/static ./.next/static
 COPY --from=build --chown=node:node /app/public ./public
 COPY --from=build --chown=node:node /app/models ./models
 COPY --from=build --chown=node:node /app/code-map.json ./code-map.json
+# Cartes du code (v0.806) : pile d'une erreur ramenée au vrai fichier, lues par le serveur, jamais servies (~13 Mo).
+COPY --from=build --chown=node:node /app/cartes-erreurs ./cartes-erreurs
 # Fiches de version de la page Nouveautés (v0.644, audit de propreté PR-03), lues au démarrage du serveur.
 COPY --from=build --chown=node:node /app/versions ./versions
 # Journal des migrations : la sonde de santé vérifie que toutes sont appliquées en base (ADR-185).
