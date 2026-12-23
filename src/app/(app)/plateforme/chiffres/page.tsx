@@ -164,9 +164,11 @@ export default async function PlatformDataRoomPage() {
                   <span>{f.label}</span>
                   <span className="shrink-0">
                     <span className="num font-semibold text-fg">{nf.format(f.n)}</span>
-                    <span className="num ml-2 inline-block w-12 text-right text-xs text-muted">
-                      {signups ? `${Math.round((f.n / signups) * 100)} %` : "—"}
-                    </span>
+                    {signups > 0 && (
+                      <span className="num ml-2 inline-block w-12 text-right text-xs text-muted">
+                        {Math.round((f.n / signups) * 100)} %
+                      </span>
+                    )}
                   </span>
                 </p>
                 <span className="mt-1 block h-2 rounded-full bg-surface-2" aria-hidden>

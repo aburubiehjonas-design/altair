@@ -173,8 +173,17 @@ export async function systemChecks(
   env: Record<string, string | undefined> = process.env,
   dbx: DB = defaultDb,
 ): Promise<Check[]> {
+  await assertPlatformAdmin(adminUserId, dbx);
+  return collectChecks(now, env, dbx);
+}
+
+/** Les mêmes contrôles sans personne connectée, pour le relevé des incidents par le planificateur (platform-incidents.ts). */
+export async function collectChecks(
+  now: Date = new Date(),
+  env: Record<string, string | undefined> = process.env,
+  dbx: DB = defaultDb,
+): Promise<Check[]> {
   return withoutTenant(async () => {
-    await assertPlatformAdmin(adminUserId, dbx);
     const checks = await coreChecks();
     // Planificateur
     const s = state();

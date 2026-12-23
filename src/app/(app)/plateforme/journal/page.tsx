@@ -78,7 +78,7 @@ export default async function PlatformJournalPage({
                       ) : (
                         <Link
                           href={`/plateforme/${l.client.id}`}
-                          className="inline-flex min-h-6 items-center text-accent hover:underline"
+                          className="inline-flex min-h-6 items-center text-accent underline underline-offset-2"
                         >
                           {l.client.name}
                         </Link>
