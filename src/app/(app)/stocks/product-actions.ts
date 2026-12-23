@@ -1,4 +1,5 @@
 "use server";
+import { changedByOther } from "@/lib/services/core/edit-conflict";
 import { quietAction } from "@/lib/actions/quiet";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
@@ -57,6 +58,8 @@ export async function saveProductAction(_p: ProductState, f: FormData): Promise<
   const id = str(f, "id");
   let saved: string;
   try {
+    const other = await changedByOther(s.ctx, { entityType: "purchase_item", entityId: id, action: "product.update" }, f);
+    if (other) return { status: "error", message: other };
     saved = id
       ? (await updateProduct(s.ctx, id, productInput(f))).id
       : (await createProduct(s.ctx, productInput(f))).id;

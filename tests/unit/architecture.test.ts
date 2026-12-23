@@ -44,6 +44,8 @@ const NO_PERMISSION: Record<string, string> = {
   "setup.ts": "installation initiale, protégée par ALTAIR_SETUP_TOKEN et refusée dès qu'un compte existe",
   "signup.ts": "inscription publique d'un nouveau restaurant",
   "stock-expiry-auto.ts": "tâche planifiée du serveur (dates limites), aucune personne derrière",
+  "edit-conflict.ts":
+    "lit seulement le nom et l'heure du dernier changement d'une fiche, appelé par des actions déjà gardées",
   "sync-journal.ts": "journal technique des synchronisations, appelé par des services déjà gardés",
   "client-measures.ts":
     "mesures de vitesse anonymes envoyées par les navigateurs (/api/mesures, limitées par IP) et purge planifiée ; le rapport est lu par une page réservée à l'administrateur de la plateforme",

@@ -1,4 +1,5 @@
 "use client";
+import { OpenedSince } from "@/components/ui/opened-since";
 import { FamilySelect } from "@/components/ui/family-select";
 import { startTransition, useActionState, useState } from "react";
 import { useChanged } from "@/lib/react/use-changed";
@@ -78,6 +79,7 @@ export function ProductForm({
   return (
     <form action={a} onSubmit={onSubmit} className="space-y-5">
       {initial.id && <input type="hidden" name="id" value={initial.id} />}
+      {initial.id && <OpenedSince />}
       <datalist id="p-zones">
         {zones.map((z) => (
           <option key={z} value={z} />
