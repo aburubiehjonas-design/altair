@@ -24,6 +24,7 @@ import { cn } from "@/components/ui/cn";
 import { platformPurchasingRole, supplierHiddenRestaurants } from "@/lib/services/platform/platform-catalog";
 import { OfferHiddenRestaurants } from "@/components/purchasing/offer-hidden-restaurants";
 import { formatPhone } from "@/lib/contact";
+import { param } from "@/lib/web/params";
 
 export const metadata: Metadata = { title: "Fournisseurs" };
 
@@ -62,10 +63,17 @@ function planningSections(list: SupplierRow[]) {
 export default async function SuppliersPage({
   searchParams,
 }: {
-  searchParams: Promise<{ archives?: string; vue?: string; q?: string; nouveau?: string; famille?: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const s = await requirePage("purchases.view");
-  const sp = await searchParams;
+  // Tour 15 (v0.872) : « ?q=a&q=b » donnait un tableau et « .trim() » plantait ; un seul texte par paramètre.
+  const sp = Object.fromEntries(Object.entries(await searchParams).map(([k, v]) => [k, param(v) || undefined])) as {
+    archives?: string;
+    vue?: string;
+    q?: string;
+    nouveau?: string;
+    famille?: string;
+  };
   const showArchived = sp.archives === "1";
   const view = sp.vue === "planning" ? "planning" : "panel";
   const q = (sp.q ?? "").trim();

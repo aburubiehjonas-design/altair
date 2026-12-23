@@ -1,5 +1,6 @@
 # Feuille de route
 
+**23/12/2026 (v0.872)** : Achats et Finance, tour 15 : une adresse modifiée à la main n'affiche plus d'erreur serveur (Banque, prévisions, budget, exports, avoirs, réceptions, mercuriale, fournisseurs).
 **23/12/2026 (v0.871)** : HACCP, cases de l'arbre de décision du plan sanitaire assez grandes au doigt ; import de l'historique et accès contrôleur revérifiés.
 **23/12/2026 (v0.869)** : RH et Planning : plus de doublon après un double appui ou une coupure ; noms très longs lisibles partout.
 
