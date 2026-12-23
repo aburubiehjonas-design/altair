@@ -134,7 +134,7 @@ export default async function ChecklistsPage({
                     <FormPending />
                     <input type="hidden" name="id" value={t.template.id} />
                     <input type="hidden" name="archived" value="0" />
-                    {t.template.name} <button className="text-accent hover:underline">réactiver</button>
+                    {t.template.name} <button className="text-accent underline underline-offset-2">réactiver</button>
                   </form>
                 ))}
             </p>

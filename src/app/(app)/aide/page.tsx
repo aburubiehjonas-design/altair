@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowRight, LayoutGrid, Mail, Search, Smartphone, Sparkles, UserRound } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
+import { hasPermission } from "@/lib/auth/permissions";
 import { EDITOR } from "@/lib/site/legal";
 import { Card, CardTitle, PageHeader } from "@/components/ui/primitives";
 import { menuCategories } from "../menu-categories";
@@ -17,8 +18,19 @@ export default async function AidePage() {
   const s = await requirePage();
   const modules = menuCategories(s).filter((c) => c.code !== "reglages" && c.code !== "espace");
   const mail = EDITOR.email;
+  // Audit du 23/12 (CO-01) : la recherche suit le même droit que la loupe de l'en-tête (sinon « Accès refusé »).
+  const search = hasPermission(s.ctx, "dashboard.view");
   const links = [
-    { href: "/recherche", icon: Search, label: "Chercher", text: "Une page, un salarié, un produit, un appareil." },
+    ...(search
+      ? [
+          {
+            href: "/recherche",
+            icon: Search,
+            label: "Chercher",
+            text: "Une page, un salarié, un produit, un appareil.",
+          },
+        ]
+      : []),
     { href: "/modules", icon: LayoutGrid, label: "Mes modules", text: "Tous les modules de votre abonnement." },
     {
       href: "/aide/applications",
@@ -32,10 +44,15 @@ export default async function AidePage() {
       : []),
   ];
   const faq = [
-    {
-      q: "Comment trouver une page rapidement ?",
-      a: "Touchez la loupe en haut de l'écran ou appuyez sur Ctrl K (⌘ K sur Mac), puis tapez quelques lettres : « frigo », « commande », « planning ».",
-    },
+    search
+      ? {
+          q: "Comment trouver une page rapidement ?",
+          a: "Touchez la loupe en haut de l'écran ou appuyez sur Ctrl K (⌘ K sur Mac), puis tapez quelques lettres : « frigo », « commande », « planning ».",
+        }
+      : {
+          q: "Comment trouver une page rapidement ?",
+          a: "Ouvrez le menu : il ne montre que les pages de votre rôle. La personne qui gère le restaurant peut vous ouvrir d'autres pages.",
+        },
     {
       q: "Que veut dire « Donnée manquante » ?",
       a: "ALTAIR n'invente jamais un chiffre : quand une information n'a pas encore été reçue ou saisie, elle est marquée « Donnée manquante » au lieu d'afficher 0. Une liste vide indique « Rien pour l'instant ».",

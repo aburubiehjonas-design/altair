@@ -1,5 +1,5 @@
 "use client";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { notifyStored, readStored, useStored, writeStored } from "@/lib/react/use-stored";
 import { CloudOff } from "lucide-react";
 
@@ -15,7 +15,10 @@ export function useOfflineQueue(key: string, send: (prev: never, f: FormData) =>
   const storeKey = PREFIX + key;
   const waiting = useStored(storeKey) !== null;
   const [sent, setSent] = useState<Result | null>(null);
+  // Un seul envoi à la fois : le retour du réseau et l'essai régulier partaient ensemble sur une connexion lente.
+  const busy = useRef(false);
   const flush = useCallback(async () => {
+    if (busy.current) return;
     let raw: string | null = null;
     raw = readStored(storeKey);
     // AC-08 : on essaie même si le navigateur se croit en ligne (Wi-Fi sans Internet) ; un échec garde le formulaire.
@@ -27,12 +30,16 @@ export function useOfflineQueue(key: string, send: (prev: never, f: FormData) =>
       writeStored(storeKey, null);
       return;
     }
+    busy.current = true;
     try {
       const r = await send({ status: "idle", message: null } as never, f);
-      writeStored(storeKey, null);
+      // Un formulaire gardé pendant l'envoi reste en attente : seul celui qui vient de partir est retiré.
+      if (readStored(storeKey) === raw) writeStored(storeKey, null);
       setSent(r);
     } catch {
       /* toujours sans réseau : on réessaiera */
+    } finally {
+      busy.current = false;
     }
   }, [send, storeKey]);
   useEffect(() => {

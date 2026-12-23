@@ -1,6 +1,9 @@
 # Feuille de route
 
-**23/12/2026 (v0.812)** : audits jamais faits, tour 1 : doubles clics, e-mails, PDF et exports corrigés (K-812).
+**23/12/2026 (v0.817)** : audits jamais faits, tours 1 à 3 : doubles clics, e-mails, PDF, exports, reprise après sinistre, effacement RGPD complet, plusieurs établissements, clavier (K-817, K-818).
+**23/12/2026 (v0.813)** : Administratif, aide, Mon compte et Nouveautés sans lien refusé ni mort ; titre de travail sans copie plus proposé à l'ouverture.
+**23/12/2026 (v0.808)** : audit complet d'IA.LTAIR : ciel plus fluide, saisie gardée en cas de coupure de réseau (tous les formulaires), limite d'envois infaillible.
+**23/12/2026 (v0.807)** : HACCP, actions correctives vagues refusées aussi sur huiles, températures produit et refroidissements ; huile hors ligne 72 h pour un responsable ; lien des températures souligné, recherches par période plus rapides.
 **22/12/2026 (v0.803)** : IA.LTAIR en relief : petit logo animé dans la barre du haut, formulaire dans le ciel 3D.
 **22/12/2026 (v0.800)** : ampoule « idées et demandes » pour chaque compte, page IA.LTAIR, avancement et réponses, suivi dans Admin ALTAIR › Demandes (K-797).
 **22/12/2026 (v0.799)** : caisse Cashpad lue selon sa documentation officielle (montants, quantités et TVA × 1 000, repas du personnel hors CA) ; formules et remises réparties sur les plats (K-671).

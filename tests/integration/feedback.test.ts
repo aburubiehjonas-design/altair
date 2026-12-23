@@ -111,13 +111,17 @@ describe("Idées et demandes à ALTAIR", () => {
     const send = () => as(B.ctx, () => submitFeedback(B.ctx, { kind: "idee", title: "Un mode plein écran" }, null));
     const [a, b] = await Promise.all([send(), send()]);
     expect(a.id).toBe(b.id);
-    expect(await listFeedback(B.ctx)).toHaveLength(1);
+    expect((await listFeedback(B.ctx)).items).toHaveLength(1);
+    // Renvoyée aussitôt avec l'image oubliée : elle est ajoutée à la même demande.
+    const c = await as(B.ctx, () => submitFeedback(B.ctx, { kind: "idee", title: "Un mode plein écran" }, PNG));
+    expect(c.id).toBe(a.id);
+    expect((await as(B.ctx, () => readScreenshot(B.ctx, a.id))).mime).toBe("image/png");
   });
 
   it("visible par son auteur et la direction de l'établissement, jamais par un collègue ni un autre restaurant", async () => {
-    expect((await as(staff, () => listFeedback(staff))).map((x) => x.id)).toEqual([id]);
-    expect(await as(A.ctx, () => listFeedback(A.ctx))).toHaveLength(2);
-    expect(await as(chefE1, () => listFeedback(chefE1))).toEqual([]); // directeur de Soleil Centre, demande de Soleil Gare
+    expect((await as(staff, () => listFeedback(staff))).items.map((x) => x.id)).toEqual([id]);
+    expect((await as(A.ctx, () => listFeedback(A.ctx))).items).toHaveLength(2);
+    expect((await as(chefE1, () => listFeedback(chefE1))).items).toEqual([]); // directeur de Soleil Centre, demande de Soleil Gare
     for (const c of [seul, chefE1, B.ctx]) {
       await rejects(
         as(c, () => getFeedback(c, id)),
@@ -159,7 +163,7 @@ describe("Idées et demandes à ALTAIR", () => {
     const r = await as(chefE1, () => submitFeedback(chefE1, { ...base, pagePath: "https://evil.example" }, null));
     expect((await getFeedback(chefE1, r.id)).item.pagePath).toBeNull();
     await as(chefE1, () => withdrawFeedback(chefE1, r.id));
-    expect(await listFeedback(chefE1)).toEqual([]);
+    expect((await listFeedback(chefE1)).items).toEqual([]);
   });
 
   it("Admin ALTAIR : réservé aux administrateurs, toutes les demandes avec leur restaurant", async () => {
@@ -235,6 +239,48 @@ describe("Idées et demandes à ALTAIR", () => {
     for (let i = 0; i < DAILY_LIMIT; i++) await submitFeedback(spam, { kind: "idee", title: `Idée numéro ${i}` }, null);
     await rejects(submitFeedback(spam, { kind: "idee", title: "Encore une idée" }, null), "24 heures");
     await expect(submitFeedback(B.ctx, { kind: "idee", title: "Un autre membre" }, null)).resolves.toBeTruthy();
+  });
+
+  it("envoyer puis retirer en boucle compte aussi dans la limite, et rien ne reste d'une demande retirée", async () => {
+    const loop = await member(B.org.id, "Boucle", "staff");
+    const secret = "Un texte que je préfère effacer";
+    for (let i = 0; i < DAILY_LIMIT; i++) {
+      const r = await as(loop, () => submitFeedback(loop, { kind: "idee", title: `${secret} ${i}` }, null));
+      await as(loop, () => withdrawFeedback(loop, r.id));
+    }
+    await rejects(
+      as(loop, () => submitFeedback(loop, { kind: "idee", title: "Encore une idée" }, null)),
+      "24 heures",
+    );
+    expect(JSON.stringify(await db.select().from(schema.auditLog))).not.toContain(secret);
+    expect(JSON.stringify(await listNotifications(altair.ctx, 500))).not.toContain(secret);
+  });
+
+  it("texte nettoyé, message envoyé deux fois gardé une fois, direction qui a écrit prévenue de la réponse", async () => {
+    const lina = await member(A.org.id, "Lina", "staff");
+    const r = await as(lina, () =>
+      submitFeedback(lina, { kind: "idee", title: "  Un\u0000 titre\r\nsur\u202e deux lignes ", body: "\u200b" }, null),
+    );
+    const f = await as(lina, () => getFeedback(lina, r.id));
+    expect(f).toMatchObject({ mine: true, item: { title: "Un titre sur deux lignes", body: null } });
+    expect(f.item).not.toHaveProperty("screenshot");
+    await rejects(
+      as(lina, () => submitFeedback(lina, { kind: "idee", title: "\u200b\u200b\u200b\u200b\u200b\u200b" }, null)),
+      "au moins 5",
+    );
+    const say = () => as(A.ctx, () => addComment(A.ctx, r.id, { body: "Utile aussi en salle" }));
+    await Promise.all([say(), say()]);
+    expect((await as(A.ctx, () => getFeedback(A.ctx, r.id))).thread).toHaveLength(1);
+    await answerRequest(altair.userId, r.id, { status: "etude", seenStatus: "recue" });
+    for (const c of [lina, A.ctx])
+      expect((await as(c, () => listNotifications(c)))[0]).toMatchObject({ href: `/idees/${r.id}` });
+  });
+
+  it("la liste se lit par pages", async () => {
+    const p = await listFeedback(B.ctx, undefined, 99);
+    expect(p.pages).toBeGreaterThan(1);
+    expect(p.page).toBe(p.pages);
+    expect((await listFeedback(B.ctx, undefined, Number.NaN)).page).toBe(1);
   });
 
   it("la demande est gardée même si ALTAIR ne peut pas être prévenue", async () => {

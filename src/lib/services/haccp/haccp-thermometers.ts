@@ -8,7 +8,8 @@
  *   (cloche, e-mail, téléphone selon leurs préférences), au plus une fois par semaine et par thermomètre.
  * Droits : assertPermission, filtrage organization_id, requireEstablishment, audit de chaque écriture.
  */
-import { and, asc, between, desc, eq, inArray, isNull, sql } from "drizzle-orm";
+import { parisDayBetween } from "@/lib/db/paris-day";
+import { and, asc, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
@@ -404,11 +405,7 @@ export async function listThermometerChecks(
       and(
         eq(C.organizationId, ctx.organizationId),
         inArray(C.establishmentId, establishmentIds),
-        between(
-          sql`(${C.checkedAt} AT TIME ZONE 'Europe/Paris')::date`,
-          sql`${period.from}::date`,
-          sql`${period.to}::date`,
-        ),
+        parisDayBetween(C.checkedAt, period.from, period.to),
       ),
     )
     .orderBy(desc(C.checkedAt))

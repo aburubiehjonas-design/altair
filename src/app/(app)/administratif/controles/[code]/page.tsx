@@ -87,8 +87,8 @@ export default async function ControlePage({
     return q.toString();
   };
   const here = `/administratif/controles/${control.code}`;
-  const file = (list: string[]) =>
-    `/administratif/controles/dossier?${query({ pieces: list })}&c=${control.code}&p=${n}`;
+  // La période est déjà dans query() (sauf la période par défaut, que le dossier reprend) : un seul « p » (AD-04).
+  const file = (list: string[]) => `/administratif/controles/dossier?${query({ pieces: list })}&c=${control.code}`;
   const families = [...new Set([...b.pieces, ...b.others].map((x) => x.family))];
   return (
     <AdminShell
