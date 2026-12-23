@@ -5,6 +5,7 @@ import { isPlatformAdmin } from "@/lib/services/platform/platform";
 import { dbOverview } from "@/lib/services/platform/db-explorer";
 import { DB_DOMAINS, domainLabel } from "@/lib/platform/db-catalog";
 import { Badge, Card, CardTitle, Input, Select, buttonClass, tableClass } from "@/components/ui/primitives";
+import { PhoneFold } from "@/components/ui/phone-fold";
 import { READ_ONLY_NOTE, bytes, num } from "./format";
 import { pageParam, param } from "@/lib/web/params";
 import { pluriel } from "@/lib/format/pluriel";
@@ -107,15 +108,17 @@ export default async function DatabasePage({
             ))}
           </ul>
           <h3 className="mt-5 mb-2 text-sm font-semibold text-fg">Liens entre domaines</h3>
-          <ul className="flex flex-wrap gap-2" data-db-links>
-            {o.links.slice(0, 16).map((l) => (
-              <li key={`${l.a}-${l.b}`}>
-                <Badge tone="neutral" className="!whitespace-normal">
-                  {domainLabel(l.a)} ↔ {domainLabel(l.b)} · {num(l.n)}
-                </Badge>
-              </li>
-            ))}
-          </ul>
+          <PhoneFold label="Voir les liens">
+            <ul className="flex flex-wrap gap-2" data-db-links>
+              {o.links.slice(0, 16).map((l) => (
+                <li key={`${l.a}-${l.b}`}>
+                  <Badge tone="neutral" className="!whitespace-normal">
+                    {domainLabel(l.a)} ↔ {domainLabel(l.b)} · {num(l.n)}
+                  </Badge>
+                </li>
+              ))}
+            </ul>
+          </PhoneFold>
         </Card>
 
         <Card id="tables">

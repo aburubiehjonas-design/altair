@@ -259,7 +259,14 @@ export const CATEGORIES: readonly Category[] = [
     // Reçu par les administrateurs ALTAIR seulement (Admin ALTAIR › Demandes) : jamais proposé aux restaurants.
     label: "Demandes des restaurants",
     description: "Une idée, une demande ou un message d'un restaurant arrive dans Admin ALTAIR › Demandes.",
-    kinds: ["feedback_nouveau", "feedback_commentaire", "feedback_fusion", "feedback_testeurs", "feedback_testeur"],
+    kinds: [
+      "feedback_nouveau",
+      "feedback_commentaire",
+      "feedback_fusion",
+      "feedback_testeurs",
+      "feedback_testeur",
+      "incident_site",
+    ],
     retired: true,
     channels: { in_app: on, email: on, push: on, sms: none },
   },
