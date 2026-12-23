@@ -12,5 +12,3 @@ export const RestaurantWatch = dynamic(() => import("./restaurant-watch").then((
 export const FloatingDetails = dynamic(() => import("./floating-details").then((m) => m.FloatingDetails), {
   ssr: false,
 });
-/** Zones qui défilent rendues atteignables au clavier : calcul fait une fois la page posée. */
-export const ScrollRegions = dynamic(() => import("./scroll-regions").then((m) => m.ScrollRegions), { ssr: false });
