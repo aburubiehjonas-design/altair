@@ -143,6 +143,8 @@ export async function replyToPostComment(
     const list = await listComments(c.conn, network, p.external[network]!.id, c.igUsername, fetcher);
     const target = list.find((x) => x.id === input.commentId);
     if (!target) throw new SocialError("Commentaire introuvable sous cette publication (supprimé ?).");
+    // Deux clics, deux onglets ou deux personnes : jamais deux réponses de la page au même commentaire (tour 6 Marketing).
+    if (target.answered) throw new SocialError("Ce commentaire a déjà une réponse de votre page : rechargez la page.");
     const id = await replyToComment(c.conn, network, target.id, message, fetcher);
     await writeAudit(dbx, {
       organizationId: ctx.organizationId,
