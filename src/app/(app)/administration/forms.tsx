@@ -224,7 +224,7 @@ export function EstablishmentForm({ companies }: { companies: { id: string; lega
       <div className="grid grid-cols-2 gap-3">
         <div>
           <Label htmlFor="e-cp">Code postal</Label>
-          <Input id="e-cp" name="postalCode" />
+          <Input id="e-cp" name="postalCode" inputMode="numeric" autoComplete="off" />
         </div>
         <div>
           <Label htmlFor="e-city">Ville</Label>
@@ -455,7 +455,13 @@ export function EstablishmentEditForm({ establishment: e }: { establishment: Est
       <div className="grid grid-cols-2 gap-3">
         <div>
           <Label htmlFor="ee-cp">Code postal</Label>
-          <Input id="ee-cp" name="postalCode" defaultValue={e.postalCode ?? ""} />
+          <Input
+            id="ee-cp"
+            name="postalCode"
+            inputMode="numeric"
+            autoComplete="off"
+            defaultValue={e.postalCode ?? ""}
+          />
         </div>
         <div>
           <Label htmlFor="ee-city">Ville</Label>

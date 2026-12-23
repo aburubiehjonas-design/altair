@@ -32,6 +32,7 @@ import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { DomainError } from "@/lib/errors";
 import { isCalendarDay } from "@/lib/format/date-heure";
+import { motifSaisi } from "@/lib/format/motif";
 
 export class RegisterError extends DomainError {}
 const isUuid = (v: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
@@ -188,7 +189,7 @@ async function ownDocument(ctx: AccessContext, documentId: string, establishment
 export async function cancelRegisterEntry(ctx: AccessContext, id: string, reason: string, dbx: DB = defaultDb) {
   assertPermission(ctx, "compliance.manage");
   if (!isUuid(id)) throw new RegisterError("Ligne introuvable.", { code: "introuvable" });
-  const why = reason.trim();
+  const why = motifSaisi(reason);
   if (why.length < 3) throw new RegisterError("Indiquez le motif de l'annulation.");
   const r = schema.registerEntries;
   const [row] = await dbx
