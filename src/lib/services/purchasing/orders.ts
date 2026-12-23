@@ -403,6 +403,13 @@ export async function sendOrder(
     throw new OrderError(
       "Ce bon fait partie d'une commande groupée : envoyez-la depuis la commande groupée (un seul envoi au fournisseur).",
     );
+  // Brouillon resté ouvert alors que le fournisseur a été archivé depuis (audit du 23/12, tour 40) : rien ne part chez lui.
+  const [sup] = await dbx
+    .select({ name: schema.suppliers.name, archivedAt: schema.suppliers.archivedAt })
+    .from(schema.suppliers)
+    .where(and(eq(schema.suppliers.id, o.supplierId), eq(schema.suppliers.organizationId, ctx.organizationId)));
+  if (sup?.archivedAt)
+    throw new OrderError(`${sup.name} est archivé : restaurez ce fournisseur avant de lui envoyer une commande.`);
   const [{ n }] = (await dbx
     .select({ n: sql<number>`count(*)::int` })
     .from(schema.purchaseOrderLines)
@@ -1078,6 +1085,7 @@ export async function draftsToFinish(
         inArray(O.establishmentId, establishmentIds),
         eq(O.status, "draft"),
         isNull(O.groupId),
+        isNull(schema.suppliers.archivedAt),
       ),
     )
     .orderBy(desc(O.updatedAt));
