@@ -11,6 +11,7 @@ import {
   previewHaccpImport,
   type ImportPreview,
 } from "@/lib/services/haccp/haccp-import";
+import { asForm } from "@/lib/web/action-args";
 
 type Failure = { ok: false; message: string };
 export type PreviewResult = { ok: true; preview: ImportPreview } | Failure;
@@ -36,6 +37,7 @@ async function readInput(f: FormData) {
 
 /** Un fichier par appel : chacun est lu, montré et enregistré séparément, un refus n'arrête pas les autres. */
 export async function previewImportAction(f: FormData): Promise<PreviewResult> {
+  f = asForm(f);
   const s = await requirePage("haccp.manage");
   try {
     return { ok: true, preview: await previewHaccpImport(s.ctx, await readInput(f)) };
@@ -45,6 +47,7 @@ export async function previewImportAction(f: FormData): Promise<PreviewResult> {
 }
 
 export async function commitImportAction(f: FormData): Promise<CommitResult> {
+  f = asForm(f);
   const s = await requirePage("haccp.manage");
   try {
     const r = await commitHaccpImport(s.ctx, await readInput(f));
@@ -56,6 +59,7 @@ export async function commitImportAction(f: FormData): Promise<CommitResult> {
 }
 
 export async function cancelImportAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("haccp.manage");
   try {
     await cancelHaccpImport(s.ctx, String(f.get("id") ?? ""), String(f.get("reason") ?? ""));

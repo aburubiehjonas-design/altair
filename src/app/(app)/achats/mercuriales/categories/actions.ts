@@ -12,6 +12,7 @@ import {
   setFamilyIcon,
   setFamilyImage,
 } from "@/lib/services/purchasing/purchase-families";
+import { asForm, asText, asTexts } from "@/lib/web/action-args";
 
 export type FamilyActionResult = { ok: true; message?: string } | { ok: false; message: string };
 
@@ -34,6 +35,7 @@ async function run(label: string, task: () => Promise<string | void>): Promise<F
 const text = (v: unknown, max = 120) => (typeof v === "string" ? v.slice(0, max) : "");
 
 export async function saveFamilyOrderAction(order: string[]): Promise<FamilyActionResult> {
+  order = asTexts(order);
   const s = await requirePage();
   return run("ordre", async () => {
     await saveFamilyOrder(
@@ -44,6 +46,8 @@ export async function saveFamilyOrderAction(order: string[]): Promise<FamilyActi
 }
 
 export async function renameFamilyAction(from: string, to: string): Promise<FamilyActionResult> {
+  to = asText(to);
+  from = asText(from);
   const s = await requirePage();
   return run("renommer", async () => {
     const r = await renameFamily(s.ctx, { from: text(from), to: text(to) });
@@ -52,6 +56,8 @@ export async function renameFamilyAction(from: string, to: string): Promise<Fami
 }
 
 export async function setFamilyIconAction(family: string, icon: string): Promise<FamilyActionResult> {
+  icon = asText(icon);
+  family = asText(family);
   const s = await requirePage();
   return run("icône", async () => {
     await setFamilyIcon(s.ctx, { family: text(family), icon: text(icon, 60) });
@@ -59,6 +65,7 @@ export async function setFamilyIconAction(family: string, icon: string): Promise
 }
 
 export async function setFamilyImageAction(f: FormData): Promise<FamilyActionResult> {
+  f = asForm(f);
   const s = await requirePage();
   const file = f.get("image");
   if (!(file instanceof File)) return { ok: false, message: "Choisissez une image." };
@@ -69,6 +76,7 @@ export async function setFamilyImageAction(f: FormData): Promise<FamilyActionRes
 }
 
 export async function createFamilyAction(name: string): Promise<FamilyActionResult> {
+  name = asText(name);
   const s = await requirePage();
   return run("ajouter", async () => {
     const r = await createFamily(s.ctx, { name: text(name) });
@@ -77,6 +85,8 @@ export async function createFamilyAction(name: string): Promise<FamilyActionResu
 }
 
 export async function deleteFamilyAction(family: string, to: string): Promise<FamilyActionResult> {
+  to = asText(to);
+  family = asText(family);
   const s = await requirePage();
   return run("supprimer", async () => {
     const r = await deleteFamily(s.ctx, { family: text(family), to: text(to) });

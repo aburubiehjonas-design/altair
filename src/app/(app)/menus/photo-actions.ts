@@ -4,6 +4,7 @@ import { requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { MediaError, removeRecipePhoto, setRecipePhoto } from "@/lib/services/marketing/media";
 import type { FormState } from "@/components/ui/action-form";
+import { asForm } from "@/lib/web/action-args";
 
 function fail(e: unknown): FormState {
   if (e instanceof MediaError || e instanceof PermissionDeniedError) return { status: "error", message: e.message };
@@ -12,6 +13,7 @@ function fail(e: unknown): FormState {
 }
 
 export async function setRecipePhotoAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("recipes.manage");
   const id = String(f.get("id") ?? "");
   try {

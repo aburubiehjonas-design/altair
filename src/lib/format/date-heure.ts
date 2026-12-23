@@ -29,9 +29,11 @@ export const frDateTime = (d: Date) =>
 /**
  * Jour civil réel « AAAA-MM-JJ » (refuse le 2026-13-45 ou le 31/02). Le motif seul laissait passer une date impossible
  * jusqu'à la base, qui répondait par une erreur serveur (audit des bugs du 20/12/2026).
+ * Années 1900 à 2199 : une date tapée « 0026 » ou « 9999 » est refusée. Au-delà de 9999, « 10000-01-01 » passe avant
+ * « 9999-12-31 » dans l'ordre du texte, et une boucle jour par jour ne s'arrêtait plus (chantier RH, tour 7).
  */
 export function isCalendarDay(v: unknown): v is string {
-  if (typeof v !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(v)) return false;
+  if (typeof v !== "string" || !/^(19|20|21)\d{2}-\d{2}-\d{2}$/.test(v)) return false;
   const t = Date.parse(`${v}T00:00:00Z`);
   return !Number.isNaN(t) && new Date(t).toISOString().slice(0, 10) === v;
 }

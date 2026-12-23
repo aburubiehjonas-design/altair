@@ -4,7 +4,7 @@ import { PriceListError, readXlsxSheets } from "@/lib/imports/price-list";
 import { isCashpadSynthese, readCashpadSynthese } from "@/lib/imports/cashpad-synthese";
 import { importSalesHistory, type HistoryImportResult } from "@/lib/services/finance/sales-history";
 import { revalidatePath } from "next/cache";
-import { DomainError } from "@/lib/errors";
+import { DomainError, isMalformedId } from "@/lib/errors";
 import { requirePage } from "@/lib/auth/session";
 import { SalesError, revertImport } from "@/lib/services/finance/sales";
 import {
@@ -26,6 +26,7 @@ import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { todayParis } from "@/lib/web/scope";
 import { ServerLinkError, setServerLink } from "@/lib/services/team/server-productivity";
 import { pluriel } from "@/lib/format/pluriel";
+import { asForm } from "@/lib/web/action-args";
 
 export type ImportState =
   | { status: "idle" }
@@ -75,6 +76,7 @@ function historyMessage(r: HistoryImportResult): string {
 }
 
 export async function importSalesAction(_prev: ImportState, form: FormData): Promise<ImportState> {
+  form = asForm(form);
   const s = await requirePage("sales.import");
   const file = form.get("file");
   const establishmentId = String(form.get("establishmentId") ?? "");
@@ -223,6 +225,7 @@ export async function importSalesAction(_prev: ImportState, form: FormData): Pro
 }
 
 export async function revertImportAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("sales.import");
   try {
     const r = await revertImport(s.ctx, String(f.get("id") ?? ""), String(f.get("reason") ?? ""));
@@ -239,6 +242,7 @@ export async function revertImportAction(_p: FormState, f: FormData): Promise<Fo
 }
 
 export async function deleteImportProfileAction(_prev: FormState, form: FormData): Promise<FormState> {
+  form = asForm(form);
   const s = await requirePage("sales.import");
   try {
     await deleteImportProfile(s.ctx, String(form.get("id") ?? ""));
@@ -250,12 +254,14 @@ export async function deleteImportProfileAction(_prev: FormState, form: FormData
   } catch (e) {
     if (e instanceof ImportProfileError || e instanceof PermissionDeniedError)
       return { status: "error", message: e.message };
+    if (isMalformedId(e)) return { status: "error", message: "Profil introuvable." };
     throw e;
   }
 }
 
 /** Association d'un nom de serveur de caisse à un salarié (FIN-SALES-010). Valeurs : id salarié, « aucun » ou « auto ». */
 export async function setServerLinkAction(_prev: FormState, form: FormData): Promise<FormState> {
+  form = asForm(form);
   const s = await requirePage("team.manage");
   const raw = String(form.get("employeeId") ?? "auto");
   const employeeId = raw === "auto" ? "auto" : raw === "aucun" ? null : raw;

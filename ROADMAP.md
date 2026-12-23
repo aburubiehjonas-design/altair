@@ -1,6 +1,12 @@
 # Feuille de route
 
 **23/12/2026 (v0.875)** : Achats et Finance, tour 16 : 44 formulaires (Achats, Stocks, Fournisseurs, Menus, Maintenance, Finance, Banque) gardent la saisie et affichent « Pas de connexion » si le réseau coupe pendant l'envoi.
+**23/12/2026 (v0.872)** : Achats et Finance, tour 15 : une adresse modifiée à la main n'affiche plus d'erreur serveur (Banque, prévisions, budget, exports, avoirs, réceptions, mercuriale, fournisseurs).
+**23/12/2026 (v0.871)** : HACCP, cases de l'arbre de décision du plan sanitaire assez grandes au doigt ; import de l'historique et accès contrôleur revérifiés.
+**23/12/2026 (v0.869)** : RH et Planning : plus de doublon après un double appui ou une coupure ; noms très longs lisibles partout.
+
+**23/12/2026 (v0.868)** : Marketing, tour 7 : page Avis trois fois plus rapide avec beaucoup d'avis (0,8 s → 0,27 s), mêmes chiffres ; tour 8 : adresses modifiées à la main sans erreur 500.
+**23/12/2026 (v0.867)** : Achats et Finance, tour 14 : un bouton vide d'un geste les produits sans prix pour valider un inventaire.
 **23/12/2026 (v0.865)** : Achats et Finance, tour 13 : noms très longs de restaurant, fournisseur et produit sur 2 ou 3 lignes au téléphone (établissements, avoirs, comparatif, mercuriale).
 **23/12/2026 (v0.863)** : HACCP, sécurité de chaque fonction vérifiée ; aide « Qui êtes-vous ? » sur la tablette ; dossier PDF refusé affiché sur sa page ; températures des alertes écrites à la française.
 **23/12/2026 (v0.861)** : RH : Fin de mois plus rapide ; heures exactes d'un salarié qui travaille dans deux restaurants le même jour ; bande d'heures prête pour le passage à 2027.
@@ -21,6 +27,7 @@
 **23/12/2026 (v0.841)** : RH : un salarié prêté est prévenu des horaires publiés par le restaurant qui l'accueille.
 
 **23/12/2026 (v0.840.1)** : suivi des erreurs dans Sentry (offre gratuite, Allemagne) : chaque panne arrive avec le fichier et la ligne, sans compte, restaurant ni contenu saisi (K-826).
+**23/12/2026 (v0.870)** : plus de doublon après un double toucher ou une coupure de réseau (Administratif et réglages).
 **23/12/2026 (v0.862)** : résumé avant suppression en français, bandeau plus court au téléphone.
 **23/12/2026 (v0.856)** : bandeau et Admin ALTAIR plus faciles à toucher sur iPad.
 **23/12/2026 (v0.849)** : liens des pages de connexion plus faciles à toucher au téléphone.

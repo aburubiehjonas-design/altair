@@ -21,7 +21,7 @@ export { PeriodClosedError, monthLabel } from "@/lib/services/finance/period-gua
 
 export class PeriodCloseError extends DomainError {}
 
-const MONTH = /^\d{4}-(0[1-9]|1[0-2])$/;
+const MONTH = /^(19|20|21)\d{2}-(0[1-9]|1[0-2])$/;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** Clés figées à la clôture (valeurs des Figure du résultat estimé du mois). */

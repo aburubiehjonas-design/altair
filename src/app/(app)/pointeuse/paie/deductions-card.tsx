@@ -34,7 +34,7 @@ export async function DeductionsCard({
               key={r.d.id}
               className="flex flex-wrap items-center justify-between gap-2 rounded-btn border border-wait-line bg-wait-soft px-3 py-2 text-sm"
             >
-              <span>
+              <span className="min-w-0 [overflow-wrap:anywhere]">
                 <b>
                   {r.firstName} {r.lastName}
                 </b>{" "}
@@ -63,7 +63,7 @@ export async function DeductionsCard({
         <ul className="mb-4 divide-y divide-border text-sm">
           {active.map((r) => (
             <li key={r.d.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
-              <span>
+              <span className="min-w-0 [overflow-wrap:anywhere]">
                 <span
                   className={`mr-2 rounded-full px-2 py-0.5 text-xs font-bold ${r.d.kind === "saisie" ? "bg-violet-soft text-violet-ink" : "bg-ok-soft text-ok"}`}
                 >

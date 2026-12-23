@@ -14,6 +14,7 @@ import {
 } from "@/lib/services/account/tablets";
 import type { FormState } from "@/components/ui/action-form";
 import { pairingState, type PairingState } from "./pairing";
+import { asForm } from "@/lib/web/action-args";
 
 /**
  * « Tablettes et téléphones » de chaque module (v0.202) : une seule page par module (HACCP, Pointeuse, Achats), chacune
@@ -48,6 +49,7 @@ async function requireManager(mode: TabletMode) {
 }
 
 export async function addDeviceAction(_p: PairingState, f: FormData): Promise<PairingState> {
+  f = asForm(f);
   try {
     const mode = modeOf(f);
     const s = await requireManager(mode);
@@ -60,6 +62,7 @@ export async function addDeviceAction(_p: PairingState, f: FormData): Promise<Pa
 }
 
 export async function renewDeviceAction(_p: PairingState, f: FormData): Promise<PairingState> {
+  f = asForm(f);
   try {
     const mode = modeOf(f);
     const s = await requireManager(mode);
@@ -72,6 +75,7 @@ export async function renewDeviceAction(_p: PairingState, f: FormData): Promise<
 }
 
 export async function revokeDeviceAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   try {
     const mode = modeOf(f);
     const s = await requireManager(mode);

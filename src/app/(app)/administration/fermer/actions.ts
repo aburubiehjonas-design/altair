@@ -9,6 +9,7 @@ import {
 } from "@/lib/services/account/account-closure";
 import { ArchiveRequiredError } from "@/lib/services/account/export-archive-gate";
 import type { FormState } from "@/components/ui/action-form";
+import { asForm } from "@/lib/web/action-args";
 
 const fail = (e: unknown): FormState => {
   if (e instanceof AccountClosureError || e instanceof ArchiveRequiredError)
@@ -20,6 +21,7 @@ const fail = (e: unknown): FormState => {
 };
 
 export async function requestClosureAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage();
   try {
     const r = await requestAccountClosure(s.ctx, { confirmName: String(f.get("confirmName") ?? "") });

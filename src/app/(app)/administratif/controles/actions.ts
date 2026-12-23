@@ -1,4 +1,5 @@
 "use server";
+import { uneSeuleFois } from "@/lib/web/une-seule-fois";
 import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
 import QRCode from "qrcode";
@@ -12,6 +13,7 @@ import { saveActivity, type activitySchema } from "@/lib/services/administratif/
 import { createAdminShare, revokeAdminShare } from "@/lib/services/administratif/administratif-share";
 import type { FormState } from "@/components/ui/action-form";
 import type { z } from "zod";
+import { asForm } from "@/lib/web/action-args";
 
 export type GiveState = {
   status: "idle" | "success" | "error";
@@ -31,38 +33,42 @@ function fail(e: unknown): { status: "error"; message: string } {
 
 /** Donne l'accès au dossier : QR code et lien montrés une seule fois, ou envoi par e-mail au contrôleur (bouton cliqué). */
 export async function giveDossierAction(_p: GiveState, f: FormData): Promise<GiveState> {
+  f = asForm(f);
   const s = await requirePage("compliance.view");
-  const byMail = str(f, "intent") === "email";
-  const email = str(f, "email").trim();
-  if (byMail && !email) return { status: "error", message: "Écrivez l'adresse e-mail du contrôleur." };
-  try {
-    const r = await createAdminShare(s.ctx, {
-      establishmentId: str(f, "establishmentId"),
-      control: str(f, "control"),
-      pieces: str(f, "pieces").split(","),
-      period: { from: str(f, "from"), to: str(f, "to") },
-      hours: Number(str(f, "hours")),
-      consent: str(f, "consent") === "1",
-      authorName: s.user.displayName || s.user.email,
-      email: byMail ? email : null,
-      origin: publicOrigin(await headers()),
-    });
-    if (r.emailed) deliverAfterResponse(s.ctx.organizationId);
-    revalidatePath("/administratif/controles", "layout");
-    return {
-      status: "success",
-      message: r.emailed ? `Lien envoyé à ${email}.` : null,
-      id: r.id,
-      link: r.link,
-      qr: await QRCode.toDataURL(r.link, { margin: 1, width: 400, errorCorrectionLevel: "M" }),
-      until: r.until,
-    };
-  } catch (e) {
-    return fail(e);
-  }
+  return uneSeuleFois(f, s.ctx.userId, async () => {
+    const byMail = str(f, "intent") === "email";
+    const email = str(f, "email").trim();
+    if (byMail && !email) return { status: "error", message: "Écrivez l'adresse e-mail du contrôleur." };
+    try {
+      const r = await createAdminShare(s.ctx, {
+        establishmentId: str(f, "establishmentId"),
+        control: str(f, "control"),
+        pieces: str(f, "pieces").split(","),
+        period: { from: str(f, "from"), to: str(f, "to") },
+        hours: Number(str(f, "hours")),
+        consent: str(f, "consent") === "1",
+        authorName: s.user.displayName || s.user.email,
+        email: byMail ? email : null,
+        origin: publicOrigin(await headers()),
+      });
+      if (r.emailed) deliverAfterResponse(s.ctx.organizationId);
+      revalidatePath("/administratif/controles", "layout");
+      return {
+        status: "success",
+        message: r.emailed ? `Lien envoyé à ${email}.` : null,
+        id: r.id,
+        link: r.link,
+        qr: await QRCode.toDataURL(r.link, { margin: 1, width: 400, errorCorrectionLevel: "M" }),
+        until: r.until,
+      };
+    } catch (e) {
+      return fail(e);
+    }
+  });
 }
 
 export async function revokeDossierAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("compliance.view");
   try {
     await revokeAdminShare(s.ctx, str(f, "establishmentId"), str(f, "id"));
@@ -74,6 +80,7 @@ export async function revokeDossierAction(_p: FormState, f: FormData): Promise<F
 }
 
 export async function saveActivityAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("compliance.manage");
   try {
     await saveActivity(s.ctx, str(f, "establishmentId"), {

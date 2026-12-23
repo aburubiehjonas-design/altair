@@ -6,7 +6,24 @@
 import { pluriel } from "@/lib/format/pluriel";
 import { canonicalNationality } from "@/lib/team/nationalities";
 import { legacyWorkPermitFields, workPermitsSchema } from "@/lib/team/work-permits";
-import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, lte, max, or, sql } from "drizzle-orm";
+import {
+  and,
+  asc,
+  count,
+  desc,
+  eq,
+  gt,
+  gte,
+  inArray,
+  isNotNull,
+  isNull,
+  lte,
+  max,
+  min,
+  notInArray,
+  or,
+  sql,
+} from "drizzle-orm";
 import { z } from "zod";
 import { trouve } from "@/lib/format/sans-accent";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
@@ -29,6 +46,7 @@ import {
   type ContractKind,
 } from "@/lib/team/hr";
 import { writeAudit } from "@/lib/services/core/audit";
+import { dejaSaisi, unSeulGeste } from "@/lib/services/core/double-geste";
 import { inAssistance } from "@/lib/services/core/assistance-guard";
 import { belowSmic } from "@/lib/team/minimum-wage";
 import { requireEstablishment, resolveEstablishmentScope } from "@/lib/services/core/scope";
@@ -101,7 +119,7 @@ const optDate = z
   .optional()
   .nullable()
   .transform((v) => v || null)
-  .refine((v) => v === null || /^\d{4}-\d{2}-\d{2}$/.test(v), "Date invalide");
+  .refine((v) => v === null || isCalendarDay(v), "Date invalide");
 const optDecimal = (label: string, scale: number) =>
   z
     .string()
@@ -202,7 +220,7 @@ export const employeeSchema = z.object({
   medicalVisitNextDue: z
     .string()
     .optional()
-    .refine((v) => v === undefined || v === "" || /^\d{4}-\d{2}-\d{2}$/.test(v), "Date de prochaine visite invalide"),
+    .refine((v) => v === undefined || v === "" || isCalendarDay(v), "Date de prochaine visite invalide"),
 });
 export type EmployeeInput = z.input<typeof employeeSchema>;
 
@@ -356,7 +374,18 @@ export async function createEmployee(
   const fields = withWorkPermits(rawFields);
   return dbx
     .transaction(async (tx) => {
-      await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${"employees:" + ctx.organizationId}))`);
+      const deja = await dejaSaisi(tx, schema.employees, `employees:${ctx.organizationId}`, {
+        organizationId: ctx.organizationId,
+        establishmentId: fields.establishmentId,
+        firstName: fields.firstName,
+        birthName: fields.birthName,
+        lastName: fields.lastName ?? fields.birthName,
+        birthDate: fields.birthDate,
+        team: fields.team,
+        email: fields.email,
+        phone: fields.phone,
+      });
+      if (deja) return deja;
       const [m] = await tx
         .select({ n: max(schema.employees.registryNumber) })
         .from(schema.employees)
@@ -548,6 +577,24 @@ export async function addContract(
   if (retroReason && retroReason.length > 500) throw new TeamError("Motif : 500 caractères au plus.");
   return dbx
     .transaction(async (tx) => {
+      await unSeulGeste(tx, `contrat:${employeeId}`);
+      const [enregistre] = await tx
+        .select({ startDate: schema.employeeContracts.startDate })
+        .from(schema.employeeContracts)
+        .where(
+          and(
+            eq(schema.employeeContracts.employeeId, employeeId),
+            contracts.length
+              ? notInArray(
+                  schema.employeeContracts.id,
+                  contracts.map((c) => c.id),
+                )
+              : undefined,
+          ),
+        )
+        .limit(1);
+      if (enregistre)
+        throw new TeamError("Un contrat vient d'être enregistré pour ce salarié : rouvrez sa fiche pour le voir.");
       const before = retro ? await payrollTotals(ctx, emp.establishmentId, retro, tx) : null;
       if (amended) {
         const dayBefore = new Date(Date.parse(`${data.startDate}T00:00:00Z`) - 86_400_000).toISOString().slice(0, 10);
@@ -906,7 +953,7 @@ export async function recordDpae(ctx: AccessContext, contractId: string, input: 
   if (status === null) values = { dpaeStatus: null, dpaeDeclaredOn: null, dpaeReference: null, dpaeNote: null };
   else if (status === "enregistree") {
     const declaredOn = input.declaredOn?.trim() || "";
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(declaredOn)) throw new TeamError("Indiquez la date de la DPAE (AAAA-MM-JJ).");
+    if (!isCalendarDay(declaredOn)) throw new TeamError("Indiquez la date de la DPAE (AAAA-MM-JJ).");
     if (declaredOn > today()) throw new TeamError("La date de la DPAE ne peut pas être dans le futur.");
     values = {
       dpaeStatus: status,
@@ -990,38 +1037,54 @@ export async function endContract(
       [emp.establishmentId],
       (m) => new TeamError(m),
     );
-  return dbx.transaction(async (tx): Promise<{ exited: ExitOutcome | null }> => {
-    const [row] = await tx
-      .update(schema.employeeContracts)
-      .set({ endDate, endReason: input.endReason, updatedAt: new Date() })
-      .where(eq(schema.employeeContracts.id, contractId))
-      .returning();
-    const later = await tx
-      .select({ id: schema.employeeContracts.id })
-      .from(schema.employeeContracts)
-      .where(
-        and(
-          eq(schema.employeeContracts.employeeId, c.employeeId),
-          sql`${schema.employeeContracts.startDate} > ${endDate}`,
-        ),
-      );
-    await writeAudit(tx, {
-      organizationId: ctx.organizationId,
-      userId: ctx.userId,
-      action: "contract.end",
-      entityType: "employee_contract",
-      entityId: contractId,
-      before: c,
-      after: row,
-    });
-    // Fin passée sans contrat suivant : sortie des effectifs, accès ALTAIR et code PIN retirés (une fin à venir est traitée par le planificateur).
-    if (later.length || endDate >= today()) return { exited: null };
-    await tx
-      .update(schema.employees)
-      .set({ archivedAt: new Date(), updatedAt: new Date() })
-      .where(eq(schema.employees.id, c.employeeId));
-    return { exited: emp.archivedAt ? null : await offboardEmployee(tx, ctx, emp) };
-  });
+  return dbx.transaction(
+    async (tx): Promise<{ exited: ExitOutcome | null; shiftsLeft: { count: number; first: string } | null }> => {
+      const [row] = await tx
+        .update(schema.employeeContracts)
+        .set({ endDate, endReason: input.endReason, updatedAt: new Date() })
+        .where(eq(schema.employeeContracts.id, contractId))
+        .returning();
+      const later = await tx
+        .select({ id: schema.employeeContracts.id })
+        .from(schema.employeeContracts)
+        .where(
+          and(
+            eq(schema.employeeContracts.employeeId, c.employeeId),
+            sql`${schema.employeeContracts.startDate} > ${endDate}`,
+          ),
+        );
+      await writeAudit(tx, {
+        organizationId: ctx.organizationId,
+        userId: ctx.userId,
+        action: "contract.end",
+        entityType: "employee_contract",
+        entityId: contractId,
+        before: c,
+        after: row,
+      });
+      // Shifts déjà posés après le dernier jour, sans contrat suivant : ils restent au planning, le responsable est prévenu.
+      const [left] = later.length
+        ? []
+        : await tx
+            .select({ count: count(), first: min(schema.shifts.date) })
+            .from(schema.shifts)
+            .where(
+              and(
+                eq(schema.shifts.organizationId, ctx.organizationId),
+                eq(schema.shifts.employeeId, c.employeeId),
+                gt(schema.shifts.date, endDate),
+              ),
+            );
+      const shiftsLeft = left?.count && left.first ? { count: left.count, first: left.first } : null;
+      // Fin passée sans contrat suivant : sortie des effectifs, accès ALTAIR et code PIN retirés (une fin à venir est traitée par le planificateur).
+      if (later.length || endDate >= today()) return { exited: null, shiftsLeft };
+      await tx
+        .update(schema.employees)
+        .set({ archivedAt: new Date(), updatedAt: new Date() })
+        .where(eq(schema.employees.id, c.employeeId));
+      return { exited: emp.archivedAt ? null : await offboardEmployee(tx, ctx, emp), shiftsLeft };
+    },
+  );
 }
 
 /** Réintègre un salarié sorti (nouveau contrat à venir) ou le sort des effectifs (accès et code PIN retirés, voir employee-exit.ts). */

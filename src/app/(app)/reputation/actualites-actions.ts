@@ -20,6 +20,7 @@ import {
 } from "@/lib/services/marketing/google-posts";
 import type { FormState } from "@/components/ui/action-form";
 import { pluriel } from "@/lib/format/pluriel";
+import { asForm } from "@/lib/web/action-args";
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "");
 const on = (f: FormData, k: string) => f.get(k) === "on" || f.get(k) === "1";
@@ -55,6 +56,7 @@ function content(f: FormData): GooglePostContent & { scheduledFor: string } {
 }
 
 export async function saveGooglePostSettingsAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("reviews.manage");
   let r: Awaited<ReturnType<typeof saveGooglePostSettings>>;
   try {
@@ -92,6 +94,7 @@ export async function saveGooglePostSettingsAction(_p: FormState, f: FormData): 
 }
 
 export async function setGooglePostAutopublishAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("reviews.manage");
   const enable = str(f, "on") === "1";
   try {
@@ -107,6 +110,7 @@ export async function setGooglePostAutopublishAction(_p: FormState, f: FormData)
 }
 
 export async function createGooglePostAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("reviews.manage");
   let id: string;
   try {
@@ -119,6 +123,7 @@ export async function createGooglePostAction(_p: FormState, f: FormData): Promis
 }
 
 export async function updateGooglePostAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("reviews.manage");
   try {
     await updateGooglePost(s.ctx, str(f, "id"), content(f));
@@ -129,6 +134,7 @@ export async function updateGooglePostAction(_p: FormState, f: FormData): Promis
 }
 
 export async function approveGooglePostAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("reviews.manage");
   try {
     await approveGooglePost(s.ctx, str(f, "id"));
@@ -139,6 +145,7 @@ export async function approveGooglePostAction(_p: FormState, f: FormData): Promi
 }
 
 export async function cancelGooglePostAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("reviews.manage");
   try {
     await cancelGooglePost(s.ctx, str(f, "id"));
@@ -149,6 +156,7 @@ export async function cancelGooglePostAction(_p: FormState, f: FormData): Promis
 }
 
 export async function retryGooglePostAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("reviews.manage");
   try {
     await retryGooglePost(s.ctx, str(f, "id"));
@@ -159,6 +167,7 @@ export async function retryGooglePostAction(_p: FormState, f: FormData): Promise
 }
 
 export async function publishGooglePostNowAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("reviews.manage");
   try {
     await publishGooglePostNow(s.ctx, str(f, "id"));
@@ -169,6 +178,7 @@ export async function publishGooglePostNowAction(_p: FormState, f: FormData): Pr
 }
 
 export async function regenerateGooglePostAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("reviews.manage");
   try {
     const r = await regenerateSuggestion(s.ctx, str(f, "id"));
@@ -185,6 +195,7 @@ export async function regenerateGooglePostAction(_p: FormState, f: FormData): Pr
 }
 
 export async function removeFromGoogleAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("reviews.manage");
   try {
     await removeFromGoogle(s.ctx, str(f, "id"));

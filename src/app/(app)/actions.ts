@@ -24,6 +24,7 @@ import { moveSessionToOrganization, organizationModulePacks } from "@/lib/servic
 import { ModulePacksError, setModulePacks } from "@/lib/services/account/module-packs";
 import { PACK_LABEL } from "@/lib/modules/packs";
 import type { FormState } from "@/components/ui/action-form";
+import { asForm } from "@/lib/web/action-args";
 
 /**
  * Rubrique d'arrivée : celle en cours si le restaurant choisi a ce module, sinon l'accueil. Évite une seconde redirection
@@ -42,6 +43,7 @@ async function landing(back: string, organizationId: string) {
  * société, sa session d'administrateur est reprise. Le droit est relu en base à chaque fois.
  */
 export async function switchOrganizationAction(form: FormData) {
+  form = asForm(form);
   return quietAction("switchOrganizationAction", async () => {
     const s = await currentSession();
     if (!s) redirect("/login");
@@ -116,6 +118,7 @@ export async function switchOrganizationAction(form: FormData) {
 
 /** Packs de modules de l'organisation (HACCP, RH & Planning, Achats), choisis depuis l'accueil par la direction. */
 export async function saveModulePacksAction(_p: FormState, form: FormData): Promise<FormState> {
+  form = asForm(form);
   const s = await requirePage("structure.manage");
   try {
     const packs = await setModulePacks(s.ctx, form.getAll("packs").map(String).slice(0, 10));

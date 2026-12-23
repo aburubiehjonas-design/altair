@@ -55,7 +55,8 @@ export default async function ReputationPage({
   const perPage =
     PER_PAGE_CHOICES.find((n) => String(n) === (typeof sp.n === "string" ? sp.n : "")) ?? DEFAULT_PER_PAGE;
   const showAll = sp.p === "tout";
-  const askedPage = Math.max(1, Number.parseInt(typeof sp.p === "string" ? sp.p : "1", 10) || 1);
+  // Plafond : un numéro de page géant (« ?p=99999999999999999999 ») dépassait la base (erreur 500, tour 8 Marketing).
+  const askedPage = Math.min(1_000_000, Math.max(1, Number.parseInt(typeof sp.p === "string" ? sp.p : "1", 10) || 1));
   const [{ rows, total, stats, themes, themeTrend, isDemo }, monthly, cmp] = await Promise.all([
     listReviews(s.ctx, { selection: scope.selection, filter, theme, page: askedPage, perPage, all: showAll }, today),
     reputationMonthly(s.ctx, { selection: scope.selection }, today),

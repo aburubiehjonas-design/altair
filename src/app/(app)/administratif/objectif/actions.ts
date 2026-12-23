@@ -1,4 +1,5 @@
 "use server";
+import { uneSeuleFois } from "@/lib/web/une-seule-fois";
 import { revalidatePath } from "next/cache";
 import { ZodError } from "zod";
 import { requirePage } from "@/lib/auth/session";
@@ -14,6 +15,7 @@ import { deliverAfterResponse } from "@/lib/web/mail-after";
 import { todayParis } from "@/lib/web/scope";
 import { DomainError } from "@/lib/errors";
 import type { FormState } from "@/components/ui/action-form";
+import { asForm } from "@/lib/web/action-args";
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "");
 async function run(
@@ -34,6 +36,7 @@ async function run(
 }
 
 export async function saveGoalAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   return run("budget.manage", async (ctx) => {
     const month = str(f, "month");
     await saveObjective(
@@ -46,6 +49,7 @@ export async function saveGoalAction(_p: FormState, f: FormData): Promise<FormSt
   });
 }
 export async function removeGoalAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   return run("budget.manage", async (ctx) => {
     await saveObjective(
       ctx,
@@ -57,6 +61,7 @@ export async function removeGoalAction(_p: FormState, f: FormData): Promise<Form
   });
 }
 export async function goalToPlanningAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   return run("team.manage", async (ctx) => {
     await goalToPlanning(ctx, str(f, "establishmentId"), str(f, "monday"), todayParis());
     revalidatePath("/planning");
@@ -64,6 +69,7 @@ export async function goalToPlanningAction(_p: FormState, f: FormData): Promise<
   });
 }
 export async function saveSendingsAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   return run("budget.manage", async (ctx) => {
     const input = {
       week: f.has("week"),
@@ -78,13 +84,16 @@ export async function saveSendingsAction(_p: FormState, f: FormData): Promise<Fo
   });
 }
 export async function mailPdfAction(_p: FormState, f: FormData): Promise<FormState> {
-  return run("sales.view", async (ctx) => {
-    const kind = str(f, "kind") as ObjectivePdf;
-    const at = str(f, "at");
-    if (!["semaine", "bilan", "plan"].includes(kind) || !/^\d{4}-\d{2}(-\d{2})?$/.test(at))
-      throw new DomainError("Document inconnu.");
-    const to = await mailObjectivePdf(ctx, str(f, "establishmentId"), kind, at, todayParis());
-    deliverAfterResponse(ctx.organizationId);
-    return `PDF en route vers ${to}.`;
-  });
+  f = asForm(f);
+  return run("sales.view", (ctx) =>
+    uneSeuleFois(f, ctx.userId, async () => {
+      const kind = str(f, "kind") as ObjectivePdf;
+      const at = str(f, "at");
+      if (!["semaine", "bilan", "plan"].includes(kind) || !/^\d{4}-\d{2}(-\d{2})?$/.test(at))
+        throw new DomainError("Document inconnu.");
+      const to = await mailObjectivePdf(ctx, str(f, "establishmentId"), kind, at, todayParis());
+      deliverAfterResponse(ctx.organizationId);
+      return `PDF en route vers ${to}.`;
+    }),
+  );
 }

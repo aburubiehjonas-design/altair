@@ -6,10 +6,12 @@ import { DELETE_RIGHT_MESSAGE } from "@/lib/services/account/structure-deletion-
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { ArchiveRequiredError } from "@/lib/services/account/export-archive-gate";
 import { EstablishmentDeletionError, deleteEstablishment } from "@/lib/services/account/establishment-deletion";
+import { asForm } from "@/lib/web/action-args";
 
 export type DeleteState = { status: "idle" | "error"; message: string | null };
 
 export async function deleteEstablishmentAction(_p: DeleteState, f: FormData): Promise<DeleteState> {
+  f = asForm(f);
   const s = await requirePage(); // droits vérifiés par le service (propriétaire, ou super-administrateur dans une organisation de test)
   try {
     await deleteEstablishment(s.ctx, {

@@ -5,9 +5,11 @@ import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { submitMyQuiz } from "@/lib/services/administratif/administratif-qcm";
 import { DomainError } from "@/lib/errors";
 import type { FormState } from "@/components/ui/action-form";
+import { asText } from "@/lib/web/action-args";
 
 /** Rend le QCM du salarié connecté (v0.804). */
 export async function submitQuizAction(quizId: string, choices: number[]): Promise<FormState> {
+  quizId = asText(quizId);
   const s = await requirePage("self.view");
   try {
     const { mark } = await submitMyQuiz(s.ctx, String(quizId), Array.isArray(choices) ? choices : []);

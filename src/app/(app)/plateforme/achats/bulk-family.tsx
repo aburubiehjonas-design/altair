@@ -1,4 +1,5 @@
 "use client";
+import { sansCoupure } from "@/lib/web/coupure-reseau";
 import { useActionState, useEffect, useState } from "react";
 import { useChanged } from "@/lib/react/use-changed";
 import { FolderInput, X } from "lucide-react";
@@ -14,7 +15,7 @@ const boxes = () => [...document.querySelectorAll<HTMLInputElement>(`input[form=
  * (attribut `form`) ; la barre apparaît en bas dès qu'un produit est coché.
  */
 export function BulkFamily({ families }: { families: string[] }) {
-  const [state, save, pending] = useActionState(setCatalogItemsFamilyAction, IDLE);
+  const [state, save, pending] = useActionState(sansCoupure(setCatalogItemsFamilyAction), IDLE);
   const [count, setCount] = useState(0);
   useEffect(() => {
     const update = () => setCount(boxes().filter((b) => b.checked).length);

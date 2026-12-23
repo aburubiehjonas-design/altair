@@ -6,6 +6,7 @@ import { DpaeError, sendDpae } from "@/lib/services/team/dpae";
 import { SpaceError } from "@/lib/services/team/employee-space";
 import { TeamError } from "@/lib/services/team/team";
 import type { FormState } from "@/components/ui/action-form";
+import { asForm } from "@/lib/web/action-args";
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "");
 function fail(e: unknown): FormState {
@@ -22,6 +23,7 @@ function refresh() {
 
 /** v0.338 : « Envoyer la DPAE » à l'URSSAF par l'API ; la DPAE et son accusé se rangent seuls dans le dossier du salarié. */
 export async function sendDpaeAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("team.manage");
   let r;
   try {

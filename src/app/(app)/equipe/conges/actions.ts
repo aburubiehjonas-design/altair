@@ -5,6 +5,7 @@ import { requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { LeaveError, addLeaveAdjustment, deleteLeaveAdjustment, saveLeaveSettings } from "@/lib/services/team/leave";
 import type { FormState } from "@/components/ui/action-form";
+import { asForm } from "@/lib/web/action-args";
 
 function fail(e: unknown): FormState {
   if (e instanceof LeaveError || e instanceof PermissionDeniedError) return { status: "error", message: e.message };
@@ -15,6 +16,7 @@ function fail(e: unknown): FormState {
 const str = (f: FormData, k: string) => String(f.get(k) ?? "");
 
 export async function saveLeaveSettingsAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("team.manage");
   try {
     await saveLeaveSettings(s.ctx, {
@@ -30,6 +32,7 @@ export async function saveLeaveSettingsAction(_p: FormState, f: FormData): Promi
 }
 
 export async function addAdjustmentAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("team.manage");
   const id = str(f, "employeeId");
   try {
@@ -48,6 +51,7 @@ export async function addAdjustmentAction(_p: FormState, f: FormData): Promise<F
 }
 
 export async function deleteAdjustmentAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("team.manage");
   try {
     await deleteLeaveAdjustment(s.ctx, str(f, "id"));

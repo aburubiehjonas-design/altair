@@ -3,6 +3,7 @@ import { PACKS, type PackCode } from "@/lib/modules/packs";
 import { Alert, PageHeader, buttonClass } from "@/components/ui/primitives";
 import { ActionForm } from "@/components/ui/action-form";
 import { saveModulePacksAction } from "./actions";
+import { RemonteEnHaut } from "./remonte-en-haut";
 
 const PACK_ICON: Record<PackCode, LucideIcon> = {
   haccp: ShieldCheck,
@@ -26,10 +27,11 @@ export type ChooserSummary = {
 export function ModuleChooser({ firstName, summary }: { firstName: string; summary: ChooserSummary }) {
   return (
     <div data-module-chooser>
+      <RemonteEnHaut />
       <PageHeader
         eyebrow={summary.companyName}
         title={`Bienvenue${firstName ? `, ${firstName}` : ""}. Quels modules voulez-vous utiliser ?`}
-        description="Cochez un, plusieurs ou tous les modules. Vous pourrez en ajouter ou en retirer quand vous voulez depuis l'accueil."
+        description="Cochez un, plusieurs ou tous les modules. Modifiable ensuite depuis l'accueil."
       />
       <div className="mb-6">
         <Alert tone="success" title="Votre compte est prêt.">

@@ -70,7 +70,7 @@ export function ContactDialog({
     return r;
   };
   const [s, save, saving] = useActionState(
-    async (p: FormState, f: FormData) => done(await sansCoupure(saveContactAction)(p, f)),
+    async (p: FormState, f: FormData) => done(await sansCoupure(saveContactAction, { uneFois: true })(p, f)),
     IDLE,
   );
   const [a, archive, archiving] = useActionState(

@@ -6,11 +6,13 @@ import { TeamError } from "@/lib/services/team/team";
 import { transferEmployee, transferTargets } from "@/lib/services/team/employee-transfer";
 import type { FormState } from "@/components/ui/action-form";
 import { pluriel } from "@/lib/format/pluriel";
+import { asForm } from "@/lib/web/action-args";
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "");
 
 /** Transfert d'un salarié vers un autre établissement du même groupe (v0.343). */
 export async function transferEmployeeAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("team.manage");
   const id = str(f, "employeeId");
   try {

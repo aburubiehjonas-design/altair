@@ -6,9 +6,11 @@ import { SeoError } from "@/lib/services/marketing/seo";
 import { copyPresence } from "@/lib/services/marketing/presence";
 import { COPY_FIELDS, isCopyField } from "@/lib/seo/presence";
 import type { FormState } from "@/components/ui/action-form";
+import { asForm } from "@/lib/web/action-args";
 
 /** Copie des infos de la fiche Référencement d'un autre établissement (champs cochés). */
 export async function copyPresenceAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("marketing.manage");
   const fields = f.getAll("fields").map(String);
   try {

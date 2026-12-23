@@ -10,6 +10,7 @@ import {
   deleteDeduction,
 } from "@/lib/services/team/payroll-deductions";
 import type { FormState } from "@/components/ui/action-form";
+import { asForm } from "@/lib/web/action-args";
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "");
 async function run(fn: (ctx: Awaited<ReturnType<typeof requirePage>>["ctx"]) => Promise<string>): Promise<FormState> {
@@ -31,6 +32,7 @@ async function run(fn: (ctx: Awaited<ReturnType<typeof requirePage>>["ctx"]) => 
 
 /** Acompte accordé ou saisie sur salaire saisis par la direction (v0.268). */
 export async function createDeductionAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   return run(async (ctx) => {
     const kind = str(f, "kind") === "saisie" ? "saisie" : "acompte";
     await createDeduction(ctx, {
@@ -47,6 +49,7 @@ export async function createDeductionAction(_p: FormState, f: FormData): Promise
   });
 }
 export async function decideAdvanceAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   return run(async (ctx) => {
     const ok = str(f, "accept") === "1";
     await decideAdvance(ctx, str(f, "id"), ok);
@@ -54,6 +57,7 @@ export async function decideAdvanceAction(_p: FormState, f: FormData): Promise<F
   });
 }
 export async function deleteDeductionAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   return run(async (ctx) => {
     await deleteDeduction(ctx, str(f, "id"));
     return "Ligne supprimée.";

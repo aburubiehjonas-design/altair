@@ -46,10 +46,16 @@ export function ConfirmBox() {
           Si votre adresse est déjà confirmée, connectez-vous simplement. Sinon, demandez un nouveau lien.
         </p>
         <div className="flex flex-wrap gap-4">
-          <Link href="/login" className="text-accent hover:underline">
+          <Link
+            href="/login"
+            className="text-accent hover:underline inline-flex min-h-6 items-center pointer-coarse:min-h-11"
+          >
             Se connecter
           </Link>
-          <Link href="/inscription/renvoyer" className="text-accent hover:underline">
+          <Link
+            href="/inscription/renvoyer"
+            className="text-accent hover:underline inline-flex min-h-6 items-center pointer-coarse:min-h-11"
+          >
             Recevoir un nouveau lien
           </Link>
         </div>

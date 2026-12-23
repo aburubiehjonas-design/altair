@@ -6,6 +6,7 @@ import { listEstablishments } from "@/lib/services/account/structure";
 import { switchBack } from "@/lib/web/switch-back";
 import { ESTABLISHMENT_COOKIE } from "@/lib/web/establishment-choice";
 import { switchOrganizationAction } from "./actions";
+import { asForm } from "@/lib/web/action-args";
 
 /**
  * Bouton « Restaurant » des applications (v0.333, demande du porteur du 11/12/2026 : « lier les mêmes restaurants d'un seul
@@ -14,6 +15,7 @@ import { switchOrganizationAction } from "./actions";
  * quand l'adresse n'en précise pas. Seuls les établissements accessibles au compte sont acceptés.
  */
 export async function switchRestaurantAction(form: FormData) {
+  form = asForm(form);
   const choice = String(form.get("restaurant") ?? "");
   const back = switchBack(form.get("back"));
   if (choice.startsWith("o:")) {

@@ -4,6 +4,7 @@ import { useActionState, useState, type ReactNode } from "react";
 import { createEmployeeAction, updateEmployeeAction, type ActionState } from "./actions";
 import { Alert, Button, Input, Label, Select } from "@/components/ui/primitives";
 import { ContractFields } from "./contract-fields";
+import { sansCoupure } from "@/lib/web/coupure-reseau";
 import { useKeptSubmit } from "@/components/ui/kept-submit";
 import { AddressField } from "./address-field";
 import { CountryField } from "@/components/ui/country-field";
@@ -70,11 +71,14 @@ export function EmployeeForm({
   canSensitive: boolean;
   masked?: { socialSecurity: string | null; iban: string | null };
 }) {
-  const [s, a, p] = useActionState<ActionState, FormData>(employee ? updateEmployeeAction : createEmployeeAction, {
-    status: "idle",
-    message: null,
-    fieldErrors: {},
-  });
+  const [s, a, p] = useActionState<ActionState, FormData>(
+    sansCoupure(employee ? updateEmployeeAction : createEmployeeAction),
+    {
+      status: "idle",
+      message: null,
+      fieldErrors: {},
+    },
+  );
   const aSubmit = useKeptSubmit(s, a);
   const [withContract, setWithContract] = useState(true);
   const fe = s.fieldErrors;
