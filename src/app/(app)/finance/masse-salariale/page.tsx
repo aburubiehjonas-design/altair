@@ -1,3 +1,4 @@
+import { PhoneTable } from "@/components/ui/phone-table";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
@@ -175,7 +176,7 @@ export default async function PayrollSettingsPage({
           <CardTitle hint="Estimation par les heures : planning et pointeuse × taux horaire × (1 + charges patronales). Choisissez un établissement pour le détail jour par jour et le taux de charges.">
             Par établissement
           </CardTitle>
-          <table className={`${tableClass} ${TABLET_TIGHT}`}>
+          <PhoneTable className={`${tableClass} ${TABLET_TIGHT}`}>
             <thead>
               <tr>
                 <th>Établissement</th>
@@ -204,7 +205,7 @@ export default async function PayrollSettingsPage({
                 </tr>
               ))}
             </tbody>
-          </table>
+          </PhoneTable>
         </Card>
       ) : !est ? (
         <Alert tone="info" title="Aucun établissement accessible." />

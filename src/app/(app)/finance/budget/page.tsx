@@ -1,3 +1,4 @@
+import { PhoneTable } from "@/components/ui/phone-table";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
@@ -203,7 +204,7 @@ export default async function BudgetPage({
           </div>
         )}
         <div className="overflow-x-auto">
-          <table className={tableClass}>
+          <PhoneTable className={tableClass}>
             <thead>
               <tr>
                 <th>Indicateur</th>
@@ -249,7 +250,7 @@ export default async function BudgetPage({
                 </tr>
               ))}
             </tbody>
-          </table>
+          </PhoneTable>
         </div>
         <p className="mt-2 text-xs text-muted">
           Vert : objectif tenu (CA et couverts atteints, charges et ratios de coût sous l&apos;objectif). Coût
@@ -325,7 +326,7 @@ export default async function BudgetPage({
                 )}
               </p>
               <div className="overflow-x-auto">
-                <table className={tableClass}>
+                <PhoneTable className={tableClass}>
                   <thead>
                     <tr>
                       <th>Indicateur</th>
@@ -380,7 +381,7 @@ export default async function BudgetPage({
                       target={preview.targets.laborCostPct && pctFr(preview.targets.laborCostPct)}
                     />
                   </tbody>
-                </table>
+                </PhoneTable>
               </div>
               {preview.targets.chargesHt && (
                 <p className="text-xs text-muted">
@@ -422,7 +423,7 @@ export default async function BudgetPage({
                   </p>
                 )}
                 <div className="mt-2 overflow-x-auto">
-                  <table className={tableClass}>
+                  <PhoneTable className={tableClass}>
                     <thead>
                       <tr>
                         <th>Jour</th>
@@ -449,7 +450,7 @@ export default async function BudgetPage({
                         </tr>
                       ))}
                     </tbody>
-                  </table>
+                  </PhoneTable>
                 </div>
               </details>
               <p className="text-xs text-muted">

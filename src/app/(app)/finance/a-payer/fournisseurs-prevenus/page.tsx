@@ -1,3 +1,4 @@
+import { PhoneTable } from "@/components/ui/phone-table";
 import { FormPending } from "@/components/ui/form-pending";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -162,7 +163,7 @@ export default async function SupplierNoticesPage() {
           Journal des envois
         </CardTitle>
         {log.length ? (
-          <table className={`${tableClass} mt-2`}>
+          <PhoneTable className={`${tableClass} mt-2`}>
             <thead>
               <tr>
                 <th>Vu le</th>
@@ -204,7 +205,7 @@ export default async function SupplierNoticesPage() {
                 </tr>
               ))}
             </tbody>
-          </table>
+          </PhoneTable>
         ) : (
           <EmptyState title="Aucune facture payée vue pour l'instant">
             {settings.enabled

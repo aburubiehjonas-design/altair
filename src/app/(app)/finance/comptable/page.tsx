@@ -1,3 +1,4 @@
+import { PhoneTable } from "@/components/ui/phone-table";
 import Link from "next/link";
 import type { Metadata } from "next";
 import { requirePage } from "@/lib/auth/session";
@@ -144,7 +145,7 @@ export default async function AccountantPage({
                 Soldes intermédiaires de gestion
               </CardTitle>
               <div className="overflow-x-auto">
-                <table className={tableClass}>
+                <PhoneTable className={tableClass}>
                   <thead>
                     <tr>
                       <th>Solde</th>
@@ -168,7 +169,7 @@ export default async function AccountantPage({
                       </tr>
                     ))}
                   </tbody>
-                </table>
+                </PhoneTable>
               </div>
             </Card>
 
@@ -177,7 +178,7 @@ export default async function AccountantPage({
                 Comptable et ALTAIR
               </CardTitle>
               <div className="overflow-x-auto">
-                <table className={tableClass}>
+                <PhoneTable className={tableClass}>
                   <thead>
                     <tr>
                       <th />
@@ -196,7 +197,7 @@ export default async function AccountantPage({
                       </tr>
                     ))}
                   </tbody>
-                </table>
+                </PhoneTable>
               </div>
               {v.compare
                 .filter((c) => c.diff !== null && !Money.of(c.diff).isZero())

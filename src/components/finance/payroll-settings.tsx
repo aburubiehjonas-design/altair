@@ -1,3 +1,4 @@
+import { PhoneTable } from "@/components/ui/phone-table";
 import { ActionForm } from "@/components/ui/action-form";
 import { Alert, Card, CardTitle, Input, Label, Select, tableClass } from "@/components/ui/primitives";
 import { Money, formatEUR } from "@/lib/finance";
@@ -78,7 +79,7 @@ export function PayrollSettings({
               </p>
             ) : (
               <div className="overflow-x-auto">
-                <table className={tableClass}>
+                <PhoneTable className={tableClass}>
                   <thead>
                     <tr>
                       <th>Date</th>
@@ -121,7 +122,7 @@ export function PayrollSettings({
                       </tr>
                     ))}
                   </tbody>
-                </table>
+                </PhoneTable>
               </div>
             )}
             <ActionForm

@@ -1,3 +1,4 @@
+import { PhoneTable } from "@/components/ui/phone-table";
 import { Fragment } from "react";
 import Link from "next/link";
 import type { Metadata } from "next";
@@ -150,7 +151,7 @@ export default async function PreBilanPage({
               Compte de résultat estimé {year}
             </CardTitle>
             <div className="overflow-x-auto">
-              <table className={tableClass}>
+              <PhoneTable className={tableClass}>
                 <thead>
                   <tr>
                     <th>Rubrique</th>
@@ -184,14 +185,14 @@ export default async function PreBilanPage({
                     </Fragment>
                   ))}
                 </tbody>
-              </table>
+              </PhoneTable>
             </div>
           </Card>
 
           <Card className="mt-6" data-section="prebilan-months">
             <CardTitle>Mois par mois</CardTitle>
             <div className="overflow-x-auto">
-              <table className={tableClass}>
+              <PhoneTable className={tableClass}>
                 <thead>
                   <tr>
                     <th>Mois</th>
@@ -216,7 +217,7 @@ export default async function PreBilanPage({
                     </tr>
                   ))}
                 </tbody>
-              </table>
+              </PhoneTable>
             </div>
             <p className="mt-2 text-xs">
               <Link

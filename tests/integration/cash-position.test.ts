@@ -386,6 +386,23 @@ describe("trésorerie automatique depuis Pennylane", () => {
       ["2026-12-31", "-1500.00"],
     ]);
     expect(p.missingOutflows).toEqual(["Loyer et charges locatives"]);
+    // Loyer saisi en octobre : repris au 1er de chaque mois, au montant HT saisi.
+    await createExpense(B.ctx, {
+      establishmentId: e,
+      category: "rent",
+      label: "Loyer octobre",
+      periodStart: "2026-10-01",
+      periodEnd: "2026-10-31",
+      amountHt: "1000",
+      vatRate: "0.20",
+      dataStatus: "real_unvalidated",
+    });
+    const withRent = await cashPosition(B.ctx, e, TODAY, 60);
+    expect(withRent.due.filter((d) => d.label.startsWith("Loyer")).map((d) => [d.date, d.amount])).toEqual([
+      ["2026-12-01", "-1000.00"],
+      ["2027-01-01", "-1000.00"],
+    ]);
+    expect(withRent.missingOutflows).toEqual([]);
   });
 
   it("déconnexion : toutes les données Pennylane disparaissent de la trésorerie", async () => {

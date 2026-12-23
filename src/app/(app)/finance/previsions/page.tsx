@@ -1,3 +1,4 @@
+import { PhoneTable } from "@/components/ui/phone-table";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
@@ -258,7 +259,7 @@ export default async function PrevisionsPage({
           </div>
         )}
         <div className="overflow-x-auto">
-          <table className={tableClass}>
+          <PhoneTable className={tableClass}>
             <thead>
               <tr>
                 <th>Jour</th>
@@ -316,7 +317,7 @@ export default async function PrevisionsPage({
                 );
               })}
             </tbody>
-          </table>
+          </PhoneTable>
         </div>
         <p className="mt-2 text-xs text-muted">
           {FORECAST_DISCLAIMER} Les non-venues ne sont pas déduites ; la météo n&apos;est pas encore prise en compte.
@@ -529,7 +530,7 @@ export default async function PrevisionsPage({
           </div>
         </form>
         <div className="overflow-x-auto">
-          <table className={tableClass}>
+          <PhoneTable className={tableClass}>
             <thead>
               <tr>
                 <th>Indicateur</th>
@@ -565,7 +566,7 @@ export default async function PrevisionsPage({
                 );
               })}
             </tbody>
-          </table>
+          </PhoneTable>
         </div>
         <p className="mt-2 text-xs text-muted">
           Hypothèses : une hausse de prix ne change pas le coût matière ; une hausse de couverts l&apos;augmente en

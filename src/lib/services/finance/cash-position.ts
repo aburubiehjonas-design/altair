@@ -697,8 +697,11 @@ export async function cashPosition(
     const seen = new Set<string>([...planned, ...habitual.map((f) => f.category)]);
     // Une sortie reconnue dont l'échéance tombe après la période, ou déjà réglée ce mois-ci, n'est pas « absente ».
     for (const f of habitualOutflows(past, today, addDays(today, 100), planned)) seen.add(f.category);
-    if (!seen.has("salaires") && !seen.has("charges_sociales") && hasPermission(ctx, "finance.view")) {
-      // Secours sans historique bancaire : salaires et cotisations du dernier mois complet, saisis ou lus dans les charges.
+    const needPay = !seen.has("salaires") && !seen.has("charges_sociales");
+    // Loyer : seulement sans achats lus dans la banque (un loyer payé sur facture y est déjà compté avec les fournisseurs).
+    const needRent = !seen.has("loyer") && !purchases;
+    if ((needPay || needRent) && hasPermission(ctx, "finance.view")) {
+      // Secours sans historique bancaire : salaires, cotisations et loyer du dernier mois complet, saisis ou lus dans les charges.
       const month = addMonths(`${today.slice(0, 7)}-01`, -1, 1);
       const books = await getOperatingResult(
         ctx,
@@ -706,23 +709,45 @@ export async function cashPosition(
         { from: month, to: addDays(addMonths(month, 1, 1), -1) },
         dbx,
       );
-      const payroll = books.payrollChargesHt.value;
-      if (payroll && Money.of(payroll).compare(Money.zero()) > 0) {
+      const add = (date: string, amount: Money, label: string) =>
+        due.push({
+          date,
+          amount: amount.round().negate().toFixed(),
+          label,
+          kind: "habituel",
+          overdue: false,
+          source: "Charges de la période (Mon argent)",
+          estimated: true,
+          ref: null,
+        });
+      const payroll = Money.of(books.payrollChargesHt.value ?? "0");
+      if (needPay && payroll.compare(Money.zero()) > 0) {
         for (let k = 1; k <= 4; k++) {
           const date = addDays(addMonths(month, k + 1, 1), -1);
           if (date > end) break;
-          due.push({
-            date,
-            amount: Money.of(payroll).round().negate().toFixed(),
-            label: "Salaires et cotisations (dernier mois complet)",
-            kind: "habituel",
-            overdue: false,
-            source: "Charges de la période (Mon argent)",
-            estimated: true,
-            ref: null,
-          });
+          add(date, payroll, "Salaires et cotisations (dernier mois complet)");
         }
         seen.add("salaires").add("charges_sociales");
+      }
+      const rent = Money.of(books.chargesByCategory.find((c) => c.category === "rent")?.amountHt ?? "0");
+      if (needRent && rent.compare(Money.zero()) > 0) {
+        // Payé en début de mois ; une facture du bailleur déjà à l'échéancier ce mois-là (HT à TTC) n'est pas doublée.
+        const invoiced = (m: string) =>
+          due.some((d) => {
+            const v = Money.of(d.amount).negate();
+            return (
+              d.kind === "fournisseur" &&
+              d.date.slice(0, 7) === m.slice(0, 7) &&
+              v.compare(rent.round()) >= 0 &&
+              v.compare(rent.mul("1.2").round()) <= 0
+            );
+          });
+        for (let k = 2; k <= 5; k++) {
+          const date = addMonths(month, k, 1);
+          if (date > end) break;
+          if (!invoiced(date)) add(date, rent, "Loyer HT (dernier mois complet)");
+        }
+        seen.add("loyer");
       }
     }
     missingOutflows = ESSENTIAL_CATEGORIES.filter((c) => !seen.has(c)).map((c) => bankCategoryLabel(c));

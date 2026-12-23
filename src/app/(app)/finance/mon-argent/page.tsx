@@ -1,3 +1,4 @@
+import { PhoneTable } from "@/components/ui/phone-table";
 import Link from "next/link";
 import { pennylaneAnswers } from "@/lib/services/finance/pennylane";
 import { Fragment } from "react";
@@ -565,7 +566,7 @@ export default async function MyMoneyPage({
           )}
           {b && (
             <div className="hidden overflow-x-auto sm:block">
-              <table className={tableClass}>
+              <PhoneTable className={tableClass}>
                 <thead>
                   <tr>
                     <th>{unit}</th>
@@ -648,7 +649,7 @@ export default async function MyMoneyPage({
                     </>
                   )}
                 </tbody>
-              </table>
+              </PhoneTable>
             </div>
           )}
           <p className="mt-3 text-xs">
@@ -670,7 +671,7 @@ export default async function MyMoneyPage({
               {links.losses.length === 0 ? (
                 <p className="text-sm text-muted">Aucune perte déclarée.</p>
               ) : (
-                <table className={tableClass}>
+                <PhoneTable className={tableClass}>
                   <thead>
                     <tr>
                       <th>Motif</th>
@@ -694,13 +695,13 @@ export default async function MyMoneyPage({
                       </tr>
                     ))}
                   </tbody>
-                </table>
+                </PhoneTable>
               )}
             </Card>
           )}
           <Card data-section="money-marketing">
             <CardTitle hint="Dépenses Marketing face au CA et aux tickets.">Marketing</CardTitle>
-            <table className={tableClass}>
+            <PhoneTable className={tableClass}>
               <thead>
                 <tr>
                   <th />
@@ -745,7 +746,7 @@ export default async function MyMoneyPage({
                   );
                 })}
               </tbody>
-            </table>
+            </PhoneTable>
           </Card>
           {links.dishes && (
             <Card data-section="money-dishes">

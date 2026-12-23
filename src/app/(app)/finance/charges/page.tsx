@@ -1,3 +1,4 @@
+import { PhoneTable } from "@/components/ui/phone-table";
 import { FormPending } from "@/components/ui/form-pending";
 import type { Metadata } from "next";
 import { requirePage } from "@/lib/auth/session";
@@ -106,7 +107,7 @@ export default async function ChargesPage({
             </EmptyState>
           ) : (
             <div className="overflow-x-auto">
-              <table className={tableClass}>
+              <PhoneTable className={tableClass}>
                 <thead>
                   <tr>
                     <th>Période</th>
@@ -258,7 +259,7 @@ export default async function ChargesPage({
                     </tr>
                   ))}
                 </tbody>
-              </table>
+              </PhoneTable>
             </div>
           )}
         </Card>
