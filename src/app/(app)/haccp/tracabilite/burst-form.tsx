@@ -3,6 +3,8 @@ import { Img } from "@/components/ui/img";
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { recordTraceQuickAction } from "../actions";
+import { sansCoupure } from "@/lib/web/coupure-reseau";
+import type { FormState } from "@/components/ui/action-form";
 import { Alert } from "@/components/ui/primitives";
 import { LABEL_PHOTO, shrinkPhoto as shrink } from "@/lib/web/shrink-photo";
 import { askConfirm } from "@/components/ui/confirm-dialog";
@@ -97,7 +99,11 @@ export function BurstForm({
       fd.set("establishmentId", establishmentId);
       fd.set("usage", usage);
       fd.set("photo", s.blob, "etiquette.jpg");
-      const r = await recordTraceQuickAction(fd);
+      // Coupure réseau : les photos restent à l'écran, le bouton se libère (audit HACCP du 23/12).
+      const r = await sansCoupure((_: FormState, f: FormData) => recordTraceQuickAction(f))(
+        { status: "idle", message: null },
+        fd,
+      );
       if (r.status !== "success") {
         setError(r.message ?? "Enregistrement impossible.");
         break;

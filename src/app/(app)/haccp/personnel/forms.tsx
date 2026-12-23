@@ -10,6 +10,7 @@ import { SignaturePad } from "@/components/ui/signature-pad";
 import { shrinkPhoto } from "@/lib/web/shrink-photo";
 import { HYGIENE_PROOFS, RENEWAL_CHOICES } from "@/lib/haccp/personnel";
 import { addHygieneProofAction, setHygieneRenewalAction, signHygieneRulesAction } from "./actions";
+import { sansCoupure } from "@/lib/web/coupure-reseau";
 
 const big =
   "inline-flex h-12 items-center justify-center rounded-xl bg-accent px-5 text-base font-semibold text-white shadow-accent hover:bg-accent-strong disabled:opacity-50 touch-manipulation";
@@ -26,7 +27,7 @@ export function ProofForm({
   today: string;
   defaultEmployeeId?: string;
 }) {
-  const [s, action, pending] = useActionState(addHygieneProofAction, IDLE);
+  const [s, action, pending] = useActionState(sansCoupure(addHygieneProofAction), IDLE);
   const [shot, setShot] = useState<{ blob: Blob; url: string; name: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const [renew, setRenew] = useState("0");

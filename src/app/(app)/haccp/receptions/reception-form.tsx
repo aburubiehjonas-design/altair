@@ -14,6 +14,7 @@ import { Alert } from "@/components/ui/primitives";
 import { TemperatureInput, signedTemperature } from "@/components/haccp/temperature-input";
 import type { FormState } from "@/components/ui/action-form";
 import { useKeptSubmit } from "@/components/ui/kept-submit";
+import { sansCoupure } from "@/lib/web/coupure-reseau";
 
 const idle: FormState = { status: "idle", message: null };
 type Goods = "frais" | "surgele" | "sec" | "autres";
@@ -106,7 +107,7 @@ export function ReceptionForm({
   canManageSuppliers: boolean;
   initial?: ReceptionInitial | null;
 }) {
-  const [s, action, pending] = useActionState(createReceptionAction, idle);
+  const [s, action, pending] = useActionState(sansCoupure(createReceptionAction), idle);
   const actionSubmit = useKeptSubmit(s, action);
   const [step, setStep] = useState<1 | 2>(1);
   const [stepError, setStepError] = useState<string | null>(null);

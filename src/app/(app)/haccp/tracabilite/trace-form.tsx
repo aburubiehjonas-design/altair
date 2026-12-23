@@ -7,6 +7,7 @@ import { BarcodeScan } from "@/components/stock/barcode-scan";
 import { Alert, Input, Label } from "@/components/ui/primitives";
 import type { FormState } from "@/components/ui/action-form";
 import { PhotoPicker, usePhotoPicker } from "./photo-picker";
+import { estCoupureReseau, MESSAGE_COUPURE, sansCoupure } from "@/lib/web/coupure-reseau";
 
 const idle: FormState = { status: "idle", message: null };
 export function TraceForm({
@@ -25,7 +26,7 @@ export function TraceForm({
   /** Compléter une étiquette prise en rafale : la photo d'origine est reprise. */
   complete?: { id: string; usage: string; photoIds: string[] };
 }) {
-  const [s, dispatch, pending] = useActionState(complete ? completeTraceAction : recordTraceAction, idle);
+  const [s, dispatch, pending] = useActionState(sansCoupure(complete ? completeTraceAction : recordTraceAction), idle);
   const [usage, setUsage] = useState(complete?.usage ?? "reception");
   const [busy, setBusy] = useState(false);
   const [picked, setPicked] = useState<string[]>([]);
@@ -38,7 +39,10 @@ export function TraceForm({
   // H-16 : code-barres scanné (caméra ou douchette) → produit retrouvé dans les produits de l'organisation.
   const [scanMsg, setScanMsg] = useState<string | null>(null);
   const onScan = async (code: string) => {
-    const r = await traceItemByBarcodeAction(code);
+    const r = await traceItemByBarcodeAction(code).catch((e: unknown) => {
+      if (estCoupureReseau(e)) return { name: null, message: MESSAGE_COUPURE };
+      throw e;
+    });
     if (r.name && productRef.current) productRef.current.value = r.name;
     setScanMsg(r.message);
   };
