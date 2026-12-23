@@ -1,6 +1,6 @@
 # Feuille de route
 
-**22/12/2026 (v0.801)** : offre payante prête : 6 mois gratuits aux 10 premiers membres avec les vraies places restantes, 2 mois d'essai ensuite, tarifs sur le site, page Abonnement (prélèvement SEPA ou carte, une facture par établissement, remise automatique, résiliation), nouvelles conditions d'utilisation, facture électronique prête (éteinte sans jeton). Reste K-790.
+**22/12/2026 (v0.886)** : offre payante prête : 6 mois gratuits aux 10 premiers membres avec les vraies places restantes, 2 mois d'essai ensuite, tarifs sur le site, page Abonnement (prélèvement SEPA ou carte, une facture par établissement, remise automatique, résiliation), nouvelles conditions d'utilisation, facture électronique prête (éteinte sans jeton). Reste K-790.
 
 **22/12/2026 (v0.800)** : ampoule « idées et demandes » pour chaque compte, page IA.LTAIR, avancement et réponses, suivi dans Admin ALTAIR › Demandes (K-797).
 
