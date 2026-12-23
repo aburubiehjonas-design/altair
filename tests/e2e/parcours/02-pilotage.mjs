@@ -340,8 +340,13 @@ export default async function parcours({ step, shot, loginAs, owner }) {
     await p.locator('[data-bloc="ca"] [data-figure]').first().waitFor();
     assert.match(await p.locator('[data-bloc="ca"] [data-sources]').first().innerText(), /Sources dans ALTAIR/);
     const pose = async (q, bloc) => {
+      const n = await p.locator("[data-conversation] > li").count();
       await p.fill("#question", q);
       await p.press("#question", "Enter");
+      await p
+        .locator("[data-conversation] > li")
+        .nth(n + 1)
+        .waitFor();
       await p.locator(`[data-conversation] > li:last-child [data-bloc="${bloc}"]`).waitFor();
     };
     await pose("et la semaine dernière ?", "ca");

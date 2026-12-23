@@ -36,7 +36,8 @@ export function Saisie({
 }) {
   const [s, envoyer, occupe] = useActionState(sansCoupure(demanderAction), IDLE);
   const garde = useKeptSubmit(s, envoyer);
-  const [posee, setPosee] = useState("");
+  const [dite, setDite] = useState("");
+  const posee = useRef("");
   const champ = useRef<HTMLTextAreaElement>(null);
   const attente = useRef<HTMLDivElement>(null);
   const accueil = !dernier;
@@ -44,7 +45,8 @@ export function Saisie({
   // Réponse arrivée : champ vidé, écran placé sur la question.
   useEffect(() => {
     if (!dernier) return;
-    if (champ.current) {
+    // Une question commencée pendant le calcul reste dans le champ.
+    if (champ.current && champ.current.value.trim() === posee.current) {
       champ.current.value = "";
       champ.current.style.height = "";
     }
@@ -79,7 +81,8 @@ export function Saisie({
           champ.current?.focus();
           return;
         }
-        setPosee(propre.trim());
+        posee.current = propre.trim();
+        setDite(posee.current);
         garde(e);
       }}
       className={accueil ? "block space-y-5" : "contents"}
@@ -88,11 +91,11 @@ export function Saisie({
       <input type="hidden" name="conversation" value={conversation} />
       {!accueil && (
         <div ref={attente} role="status" className="scroll-mb-40">
-          {posee && !occupe && <span className="sr-only">Réponse affichée.</span>}
+          {dite && !occupe && <span className="sr-only">Réponse affichée.</span>}
           {occupe && (
             <div className="space-y-3">
               <p className="ml-auto w-fit max-w-[85%] whitespace-pre-wrap break-words rounded-[1.1rem] rounded-br-md bg-accent px-4 py-2.5 text-body text-white">
-                {posee}
+                {dite}
               </p>
               <p className="flex items-center gap-2 text-sm text-muted">
                 <LoaderCircle className="h-4 w-4 motion-safe:animate-spin" aria-hidden /> Je lis vos données…
