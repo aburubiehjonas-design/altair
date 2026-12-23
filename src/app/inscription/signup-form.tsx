@@ -1,4 +1,5 @@
 "use client";
+import { apeExample } from "@/lib/structure/naf";
 import Link from "next/link";
 import { useActionState, useEffect, useState, type ReactNode } from "react";
 import { signupAction, signupSiretAction, type SignupState } from "./actions";
@@ -170,7 +171,7 @@ export function SignupForm({ stamp }: { stamp: string }) {
 
   return (
     <form action={action} onSubmit={submit} className="space-y-5" data-signup-form>
-      <input type="hidden" name="stamp" value={stamp} />
+      <input type="hidden" name="stamp" value={state.stamp ?? stamp} />
       {/* Champ piège invisible : laissé vide par une personne, rempli par les robots. */}
       <div aria-hidden="true" className="absolute -left-[10000px] top-auto h-px w-px overflow-hidden">
         <label htmlFor="website">Site web (ne pas remplir)</label>
@@ -253,7 +254,7 @@ export function SignupForm({ stamp }: { stamp: string }) {
             Code APE et convention collective (facultatif)
           </summary>
           <div className="mt-3 grid gap-3 sm:grid-cols-2">
-            {field("apeCode", "Code APE", 6, { placeholder: "Ex. 56.10A" })}
+            {field("apeCode", "Code APE", 6, { placeholder: `Ex. ${apeExample()}` })}
             {field(
               "idcc",
               "Convention collective (IDCC)",

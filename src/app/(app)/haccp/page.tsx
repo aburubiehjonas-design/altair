@@ -68,7 +68,7 @@ export default async function HaccpPage({
    * s'il demande une action (rappel, refroidissement en cours, produit entamé à DLC, hors plage). Le tableau d'état de
    * chaque établissement est dans « Suivi par jour ».
    */
-  const [board, tr, tasksToday, [opened, grid, recalls, now, th, fryers], staff, starter, official] = cur
+  const [board, tr, tasksToday, [opened, grid, recalls, now, th, fryers], staff, starter, official, rt] = cur
     ? await Promise.all([
         haccpDashboard(s.ctx, [cur.id]),
         traceStats(s.ctx, cur.id),
@@ -86,9 +86,11 @@ export default async function HaccpPage({
         hygieneInspectionsFor(s.ctx, cur.id)
           .then((h) => h.inspections[0] ?? null)
           .catch(() => null), // repère d'appoint : jamais bloquant
+        // Chantier HACCP 23/12 : lu en même temps que le reste (était attendu après, un aller-retour de plus).
+        routineStats(s.ctx, cur.id),
       ])
-    : ([null, null, null, [[], null, [], null, null, []] as const, null, null, null] as const);
-  if (!cur || !grid || !tr || !now || !th || !board || !staff || !starter) {
+    : ([null, null, null, [[], null, [], null, null, []] as const, null, null, null, null] as const);
+  if (!cur || !grid || !tr || !now || !th || !board || !staff || !starter || !rt) {
     return (
       <>
         <PageHeader eyebrow="ALTAIR HACCP" title="HACCP du jour" />
@@ -96,7 +98,6 @@ export default async function HaccpPage({
       </>
     );
   }
-  const rt = await routineStats(s.ctx, cur.id);
   const showStarter = starterNeeded(starter);
   const q = `?e=${cur.id}`;
   const nc = (board[0]?.nonConform7d ?? 0) + rt.nonConform7d + tr.nonConform7d;

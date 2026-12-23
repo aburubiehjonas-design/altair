@@ -230,6 +230,17 @@
 @layer base { .overflow-x-auto, .overflow-auto { position: relative; } }
 /* Un champ ne dépasse jamais son conteneur (liste à libellé long, sélecteur de fichier), un groupe de champs non plus. */
 @layer base { select, input, textarea { max-width: 100%; } fieldset { min-width: 0; } }
+/* Nom très long sans espace (fournisseur, produit, restaurant) : coupé au bord de son bloc au lieu d'élargir la page. `break-word` et non
+   `anywhere` : celui-ci couperait aussi les mots ordinaires des colonnes étroites (mesuré sur 329 pages le 23/12/2026). */
+@layer base {
+  main { overflow-wrap: break-word; }
+  main h1 { overflow-wrap: anywhere; }
+  @media (max-width: 639px) {
+    main .grid:not([class^="grid-cols"], [class*=" grid-cols"]) > * { min-width: 0; }
+    main :is(form, .flex, .grid) > :is(.establishment-picker, :has(> select, > .establishment-picker), form) { min-width: 0; max-width: 100%; }
+    main .flex-wrap > a { max-width: 100%; }
+  }
+}
 
 /* Accessibilité (WCAG 2.1 AA, ADR-186) : `--accent` est la teinte des aplats (texte blanc lisible), `--accent-text` celle des liens ;
    `--accent-fill` reste disponible pour le code qui le nomme. Un lien placé dans une phrase se distingue autrement que par sa couleur (souligné). */
@@ -245,6 +256,8 @@ body { font-family: var(--font-sans); -webkit-font-smoothing: antialiased; -moz-
 h1, h2 { font-family: var(--font-display); letter-spacing: -0.018em; text-wrap: balance; }
 ::selection { background: var(--accent-soft); }
 :focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; border-radius: 8px; }
+/* Clavier (audit du 23/12/2026) : un champ atteint avec Tab ne reste pas sous une barre collée en haut ou en bas de l'écran. */
+:where(a, button, input, select, textarea, summary) { scroll-margin-block: 5.5rem; }
 .num { font-variant-numeric: tabular-nums; }
 details > summary { list-style: none; cursor: pointer; }
 details > summary::-webkit-details-marker { display: none; }
@@ -261,6 +274,8 @@ hr { border-color: var(--border); }
 :where(input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"], [type="submit"], [type="button"], [type="image"]), select, textarea):hover:not(:disabled, :focus) { border-color: var(--border-strong); }
 :where(input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"], [type="submit"], [type="button"], [type="image"]), select, textarea):focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--ring-soft); }
 :where(input, select, textarea)[aria-invalid="true"] { border-color: var(--danger); }
+/* Liste sans bordure (nom du restaurant en haut de page) : l'anneau pâle seul ne se voit pas au clavier. */
+select.border-0:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
 :where(input, select, textarea)[aria-invalid="true"]:focus { box-shadow: 0 0 0 3px color-mix(in srgb, var(--danger) 22%, transparent); }
 :where(input, select, textarea):disabled { cursor: not-allowed; opacity: 0.6; }
 :where(input, textarea)::placeholder { color: var(--text-muted); }
@@ -496,6 +511,8 @@ a[data-hors-appli="texte"] { pointer-events: none; color: inherit; text-decorati
    qui ne change pas la mise en page (élément en ligne). Un lien dans une phrase (p, li, td, dd, label) n'est pas touché. */
 @media (pointer: coarse) {
   .app-grid main a:not(:is(p, li, td, dd, label, h1, h2, h3) a):not([class~=block], [class~=flex], [class~=inline-flex], [class~=grid], [class~=inline-grid], [class~=inline-block], [class~=contents], [class~=hidden], [class~=absolute]) { padding-block: 12px; }
+  /* Nom ou chiffre cliquable dans une case de tableau (tablette) : même zone de 44 px, sans changer la hauteur des lignes. */
+  .app-grid main td > a:not([class~=block], [class~=flex], [class~=inline-flex], [class~=grid], [class~=inline-grid], [class~=inline-block], [class~=contents], [class~=hidden], [class~=absolute]):not([data-dense] *) { padding-block: 15px; }
 }
 
 /* ── Planning : cartes de shift, poignées et bouton « + » des cases (audit performance PERF-12, v0.642) ──── */
@@ -601,6 +618,10 @@ main:has([data-subnav-here]) [data-breadcrumbs] { display: none; }
   }
   [data-phone-more="closed"][data-step="10"] ul > li:nth-child(n + 11),
   [data-phone-more="closed"][data-step="10"] tbody > tr:nth-child(n + 11) {
+    display: none;
+  }
+  [data-phone-more="closed"][data-step="5"] ul > li:nth-child(n + 6),
+  [data-phone-more="closed"][data-step="5"] tbody > tr:nth-child(n + 6) {
     display: none;
   }
 }

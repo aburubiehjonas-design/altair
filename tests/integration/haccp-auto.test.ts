@@ -403,6 +403,14 @@ describe("traçabilité reliée au stock", () => {
     expect((await searchLot(cuisine, [est], "x")).receptions).toHaveLength(0);
     await expect(searchLot(B.ctx, [est], "L2311A")).rejects.toThrow(PermissionDeniedError);
   });
+  it("rappel : une recherche coupée le dit, au lieu d'oublier une livraison en silence", async () => {
+    const tout = await searchLot(cuisine, [est], "Saumon");
+    expect(tout.receptions.length).toBeGreaterThan(1);
+    expect(tout.incomplete).toBe(false);
+    const coupe = await searchLot(cuisine, [est], "Saumon", undefined, 1);
+    expect(coupe.receptions).toHaveLength(1);
+    expect(coupe.incomplete).toBe(true);
+  });
 });
 
 describe("DLC des entamés et préparations maison", () => {

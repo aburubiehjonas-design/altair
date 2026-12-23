@@ -1,11 +1,12 @@
 "use client";
+import { DialogKeyboard } from "@/components/ui/dialog-keyboard";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLatest } from "@/lib/react/use-latest";
 import { useClientValue, useNowSecond } from "@/lib/react/use-client-value";
 import { Camera, Clock3, Coffee, Info, Maximize, RefreshCw, UtensilsCrossed, Wifi, WifiOff, X } from "lucide-react";
 import { SignaturePad } from "@/components/ui/signature-pad";
-import { CLOCK_KIND_LABEL, allowedNext, type ClockKind } from "@/lib/team/clock";
-import { KIOSK_STATUS_LABEL, type KioskStatus } from "@/lib/team/emargement";
+import { CLOCK_KIND_LABEL, SERVICE_DAY_CUTOFF_HOUR, allowedNext, type ClockKind } from "@/lib/team/clock";
+import { KIOSK_STATUS_LABEL, kioskEveLabel, type KioskStatus } from "@/lib/team/emargement";
 import type { KioskCard } from "@/lib/services/team/emargement";
 import { kioskBoardAction, kioskOfflineAction, kioskPhotoNeededAction, kioskPunchAction } from "../actions";
 import { pluriel } from "@/lib/format/pluriel";
@@ -16,7 +17,14 @@ type Board = { cards: KioskCard[]; late: number; syncedAt: string; photoMode: Ph
 /** Part des pointages photographiés en mode « hasard » (même valeur que PHOTO_RANDOM_SHARE côté serveur). */
 const RANDOM_SHARE = 0.2;
 /** Pointage gardé hors ligne, avec la signature dessinée (RH-06, v0.542) pour ne pas la perdre. */
-type Queued = { establishmentId: string; employeeId: string; kind: ClockKind; at: string; signature?: string };
+type Queued = {
+  establishmentId: string;
+  employeeId: string;
+  kind: ClockKind;
+  at: string;
+  signature?: string;
+  mealTaken?: boolean;
+};
 type Step = "detail" | "photo" | "signature";
 type Flow = {
   card: KioskCard;
@@ -110,6 +118,7 @@ export function ShiftKiosk({
   const resultTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const idleTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const listRef = useRef<HTMLDivElement | null>(null);
+  const flushing = useRef(false);
 
   const refresh = useCallback(async () => {
     setSyncing(true);
@@ -129,11 +138,15 @@ export function ShiftKiosk({
       setQueued(0);
       return;
     }
+    // Minuterie, retour du réseau et bouton « Actualiser » peuvent tomber ensemble : un seul envoi à la fois.
+    if (flushing.current) return;
+    flushing.current = true;
     try {
       // PEO-01 (v0.563) : par paquets de 200, et seuls les pointages envoyés quittent la tablette.
       const batch = q.slice(0, 200);
       const r = await kioskOfflineAction(batch);
-      const left = readQueue().filter((x) => !batch.some((b) => sameQueued(b, x)));
+      const settled = batch.filter((_, i) => !r.retry.includes(i));
+      const left = readQueue().filter((x) => !settled.some((b) => sameQueued(b, x)));
       writeQueue(left);
       setQueued(left.filter((x) => x.establishmentId === establishmentId).length);
       setOnline(true);
@@ -145,6 +158,8 @@ export function ShiftKiosk({
     } catch {
       setOnline(false);
       setQueued(q.length);
+    } finally {
+      flushing.current = false;
     }
   }, [establishmentId, refresh]);
 
@@ -187,10 +202,10 @@ export function ShiftKiosk({
     resultTimer.current = setTimeout(() => setResult(null), r?.tone === "error" ? 6000 : 4000);
   };
 
-  const keepOffline = (card: KioskCard, kind: ClockKind, signature?: string) => {
+  const keepOffline = (card: KioskCard, kind: ClockKind, signature?: string, mealTaken?: boolean) => {
     const q = [
       ...readQueue(),
-      { establishmentId, employeeId: card.employeeId, kind, at: new Date().toISOString(), signature },
+      { establishmentId, employeeId: card.employeeId, kind, at: new Date().toISOString(), signature, mealTaken },
     ];
     const kept = writeQueue(q);
     setQueued(q.filter((x) => x.establishmentId === establishmentId).length);
@@ -255,7 +270,7 @@ export function ShiftKiosk({
     setBusy(true);
     const { card, kind } = flow;
     if (!online) {
-      keepOffline(card, kind, signature);
+      keepOffline(card, kind, signature, kind === "out" ? flow.mealTaken : undefined);
       return;
     }
     try {
@@ -285,7 +300,7 @@ export function ShiftKiosk({
         done({ tone: "error", text: r.message });
       }
     } catch {
-      keepOffline(card, kind, signature);
+      keepOffline(card, kind, signature, kind === "out" ? flow.mealTaken : undefined);
     }
   };
 
@@ -311,6 +326,7 @@ export function ShiftKiosk({
         month: "long",
       }).format(now)
     : "";
+  const eve = now ? kioskEveLabel(now) : null;
   const syncAgo = now ? Math.max(0, Math.floor((now.getTime() - new Date(board.syncedAt).getTime()) / 60_000)) : 0;
 
   const renderCard = (c: KioskCard, firstOfLetter: boolean) => (
@@ -372,6 +388,11 @@ export function ShiftKiosk({
             {time}
           </p>
           <p className="mt-1 truncate text-xs text-muted">{establishmentName}</p>
+          {eve && (
+            <p className="mt-2 rounded-xl bg-surface px-3 py-1.5 text-sm font-medium text-fg" data-kiosk-eve>
+              Service du {eve}, jusqu&apos;à {SERVICE_DAY_CUTOFF_HOUR} h
+            </p>
+          )}
         </div>
         <p className="flex items-start gap-2 rounded-2xl border border-info/40 bg-info/8 p-3 text-sm text-fg">
           <Info className="mt-0.5 h-4 w-4 shrink-0 text-info" aria-hidden />
@@ -505,17 +526,17 @@ export function ShiftKiosk({
             </>
           )}
         </div>
+        {/* Seulement les initiales présentes : les 26 lettres à 44 px dépassaient l'écran d'une tablette. */}
         <nav
           aria-label="Index alphabétique"
-          className="absolute inset-y-4 right-1.5 hidden flex-col sm:flex items-center justify-between"
+          className="absolute inset-y-4 right-0 hidden flex-col items-center overflow-y-auto sm:flex"
         >
-          {LETTERS.map((l) => (
+          {LETTERS.filter((l) => letters.has(l)).map((l) => (
             <button
               key={l}
               type="button"
-              disabled={!letters.has(l)}
               onClick={() => jump(l)}
-              className="flex min-h-[1.75rem] w-11 items-center justify-center text-sm font-semibold leading-none text-fg disabled:text-muted/50"
+              className="flex min-h-11 w-9 shrink-0 items-center justify-center text-sm font-semibold leading-none text-fg touch-manipulation"
             >
               {l}
             </button>
@@ -539,6 +560,7 @@ export function ShiftKiosk({
           aria-modal="true"
           aria-labelledby="kiosk-dialog-title"
         >
+          <DialogKeyboard />
           <div className="max-h-[92dvh] w-full max-w-xl overflow-y-auto rounded-3xl bg-surface p-5 shadow-card">
             <div className="mb-4 flex items-center justify-between gap-3">
               <h2 id="kiosk-dialog-title" className="font-display text-2xl font-bold tracking-[-0.02em]">

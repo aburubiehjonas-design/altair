@@ -6,6 +6,7 @@
  * Une étape dont l'accès externe n'existe pas encore (Cashpad, réseaux sociaux, WhatsApp) est « en attente d'accès »,
  * une étape réglementaire non validée par un professionnel est « en attente de validation » : jamais cochée, jamais comptée.
  */
+import { apeExample } from "@/lib/structure/naf";
 import { and, eq, gte, isNotNull, isNull, ne, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
@@ -304,7 +305,7 @@ export async function setupGuide(ctx: AccessContext, dbx: DB = defaultDb): Promi
       spec: 4,
       phase: "structure",
       label: "Identifier son activité (code APE)",
-      hint: "Format NN.NNL, ex. 56.10A pour la restauration traditionnelle. Figure sur votre avis de situation INSEE.",
+      hint: `Format NN.NNL, ex. ${apeExample()} pour la restauration traditionnelle. Figure sur votre avis de situation INSEE.`,
       href: estHref(ests.find((r) => !r.ape)?.id ?? firstEst?.id),
       status: doneIf(ests.length > 0 && missingApe.length === 0),
       optional: false,

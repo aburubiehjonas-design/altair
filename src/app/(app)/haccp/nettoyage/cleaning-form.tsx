@@ -1,4 +1,5 @@
 "use client";
+import { formulaireRefuse } from "@/lib/web/poids-envoi";
 import { heure } from "@/lib/haccp/now";
 import { Img } from "@/components/ui/img";
 import { startTransition, useActionState, useMemo, useState, type FormEvent } from "react";
@@ -113,6 +114,8 @@ export function CleaningForm({ establishmentId, zones }: { establishmentId: stri
     for (const [id, x] of shots)
       if (checked.has(id))
         fd.append(`p:${id}`, new File([x.blob], `nettoyage-${id}.jpg`, { type: x.blob.type || "image/jpeg" }));
+    const refus = formulaireRefuse(fd);
+    if (refus) return setOfflineMsg(refus);
     startTransition(() => action(fd));
   };
   const due = zones.reduce((n, z) => n + z.tasks.filter((t) => t.due).length, 0);

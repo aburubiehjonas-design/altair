@@ -14,7 +14,10 @@ export default async function MyAvailabilityPage() {
   const days = await getMyAvailability(s.ctx);
   return (
     <>
-      <Link href="/mon-planning/moi" className="mb-2 inline-flex items-center gap-1 text-sm text-muted hover:text-fg">
+      <Link
+        href="/mon-planning/moi"
+        className="-mt-3 inline-flex min-h-11 items-center gap-1 pr-3 text-sm text-muted hover:text-fg"
+      >
         <ChevronLeft className="h-4 w-4" aria-hidden /> Moi
       </Link>
       <h1 className="text-h3 font-bold tracking-[-0.02em] text-fg">Mes disponibilités</h1>

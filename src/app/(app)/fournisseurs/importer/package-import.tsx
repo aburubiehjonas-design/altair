@@ -1,10 +1,12 @@
 "use client";
+import { envoiRefuse } from "@/lib/web/poids-envoi";
 import { useState, useTransition } from "react";
 import Link from "next/link";
 import { Building2, CheckCircle2, FileArchive, Upload, X } from "lucide-react";
 import { importPackageAction, previewPackageAction, type PackageState } from "../actions";
 import { Alert, Badge, Button } from "@/components/ui/primitives";
 import { cn } from "@/components/ui/cn";
+import { envoiSansCoupure, MESSAGE_COUPURE } from "@/lib/web/coupure-reseau";
 
 const DAY_SHORT = ["lun", "mar", "mer", "jeu", "ven", "sam", "dim"];
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n > 1 ? many : one}`;
@@ -31,10 +33,15 @@ export function PackageImport() {
       setState({ status: "idle" });
       return;
     }
+    const refus = envoiRefuse([f]);
+    if (refus) return setState({ status: "error", message: refus });
     const fd = new FormData();
     fd.append("file", f);
     start(async () => {
-      const r = await previewPackageAction(fd);
+      const r = await envoiSansCoupure(previewPackageAction(fd), {
+        status: "error" as const,
+        message: MESSAGE_COUPURE,
+      });
       if (r.status === "preview") setEst(r.preview.establishments[0]?.id ?? "");
       setState(r);
     });
@@ -47,7 +54,9 @@ export function PackageImport() {
     for (const [k, v] of Object.entries(refs)) if (v.trim() && !skip.has(k)) fd.append(`ref-${k}`, v);
     if (mercuriale) fd.append("mercuriale", "1");
     if (est) fd.append("establishmentId", est);
-    start(async () => setState(await importPackageAction(fd)));
+    start(async () =>
+      setState(await envoiSansCoupure(importPackageAction(fd), { status: "error" as const, message: MESSAGE_COUPURE })),
+    );
   };
 
   if (state.status === "done") {

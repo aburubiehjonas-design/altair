@@ -7,6 +7,23 @@ const compose = readFileSync("deploy/docker-compose.prod.yml", "utf8");
 const appBlock = compose.slice(compose.indexOf("\n  app:"), compose.indexOf("\n  caddy:"));
 const dbBlock = compose.slice(compose.indexOf("\n  db:"), compose.indexOf("\n  migrate:"));
 
+// Audit du 23/12/2026 : sauvegarde restaurée pour de vrai sur un serveur PostgreSQL vierge.
+describe("reprise après sinistre", () => {
+  const restore = readFileSync("deploy/restore.sh", "utf8");
+  it("le rôle d'isolation est créé avant la restauration, qui s'arrête à la première erreur", () => {
+    expect(restore.indexOf("CREATE ROLE altair_tenant")).toBeGreaterThan(0);
+    expect(restore.indexOf("CREATE ROLE altair_tenant")).toBeLessThan(restore.indexOf("pg_restore --no-owner"));
+    expect(restore).toContain("--exit-on-error --single-transaction");
+  });
+  it("le script part sur le serveur et le RUNBOOK l'utilise", () => {
+    expect(readFileSync(".github/workflows/ci.yml", "utf8")).toContain("deploy/restore.sh");
+    expect(readFileSync("docs/exploitation/RUNBOOK.md", "utf8")).toContain("/opt/altair/restore.sh base.dump");
+  });
+  it("la sauvegarde continue quand il n'y a aucune sauvegarde d'avant mise en ligne", () => {
+    expect(readFileSync("deploy/backup.sh", "utf8")).toContain("pre-deploy.dump 2>/dev/null || true; }");
+  });
+});
+
 describe("déploiement : variables d'exploitation transmises à l'application", () => {
   it.each([
     "ALTAIR_RLS",

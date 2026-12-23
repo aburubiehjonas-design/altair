@@ -4,6 +4,7 @@
  * code coloré pour une absence (« AM » arrêt maladie, « CP » congé payé…), « - » hors contrat. Légende en bas de page.
  * Polices standard de pdf-lib : caractères hors WinAnsi remplacés.
  */
+import { pdfCompose, pdfFallback } from "@/lib/documents/pdf-text";
 import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFPage, type RGB } from "pdf-lib";
 import { payRule } from "./absence-rules";
 import { embedPngSafe } from "@/lib/images/safe-image";
@@ -116,8 +117,8 @@ export const gridStyle = (s: CellStyle) =>
 export function cleaner(font: PDFFont) {
   const charset = new Set(font.getCharacterSet());
   return (t: string) =>
-    [...t.replace(/[   ]/g, " ").replace(/[‘’]/g, "'").replace(/[«»]/g, '"').replace(/[–—−]/g, "-")]
-      .map((c) => (charset.has(c.codePointAt(0)!) ? c : "?"))
+    [...pdfCompose(t).replace(/[   ]/g, " ").replace(/[‘’]/g, "'").replace(/[«»]/g, '"').replace(/[–—−]/g, "-")]
+      .map((c) => (charset.has(c.codePointAt(0)!) ? c : pdfFallback(c, charset)))
       .join("");
 }
 /** Découpe un texte en lignes d'au plus `width` points. */
@@ -639,7 +640,7 @@ export async function renderMonthPlanningPdf(p: MonthGridInput): Promise<Uint8Ar
     }
     put(
       pg,
-      `Heures : planifiées, pauses déduites ; réelles pour un shift validé. Colonnes de droite : nombre de jours par type dans le mois${hasBank ? " ; Bande d'heures : solde du compteur en fin de mois" : ""}. Document de gestion établi à partir du planning, pour préparer la paie.`,
+      `Heures : validées, sinon pointées, sinon planifiées (pauses déduites). Colonnes de droite : nombre de jours par type dans le mois${hasBank ? " ; Bande d'heures : solde du compteur en fin de mois" : ""}. Document de gestion établi à partir du planning, pour préparer la paie.`,
       M,
       M,
       { size: 6.5, color: MUTED, width: W - 2 * M - 150 },

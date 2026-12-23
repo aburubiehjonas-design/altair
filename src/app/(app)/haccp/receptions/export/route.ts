@@ -1,14 +1,20 @@
+import { DomainError } from "@/lib/errors";
 import { routeSession } from "@/lib/auth/session";
 import { logGeneratedDownload } from "@/lib/services/core/file-downloads";
 import { requestIp } from "@/lib/web/request-ip";
 import { hasPermission } from "@/lib/auth/permissions";
-import { decisionLabel, getReceptionControl, listReceptionControls } from "@/lib/services/haccp/haccp";
+import {
+  decisionLabel,
+  listReceptionControls,
+  receptionLinesFor,
+  receptionPhotosFor,
+} from "@/lib/services/haccp/haccp";
 import { receptionCategoryLabel, receptionGoodsLabel } from "@/lib/haccp/rules";
 import { fmtDateTime } from "@/lib/format/date-heure";
 import { resolveEstablishmentScope } from "@/lib/services/core/scope";
 import { listEstablishments } from "@/lib/services/account/structure";
 import { parseScope, todayParis } from "@/lib/web/scope";
-import { csvCell as cell, csvNum as num } from "@/lib/web/csv";
+import { csvCell as cell, csvNum as num, EXPORT_MAX_ROWS, exportCutLine } from "@/lib/web/csv";
 
 /** Export CSV : une ligne par température relevée (une seule pour une réception sans température), avec les informations de la livraison. */
 export async function GET(req: Request) {
@@ -52,8 +58,12 @@ export async function GET(req: Request) {
   const out: string[] = [];
   try {
     const ids = ests.length ? await resolveEstablishmentScope(s.ctx, scope.selection) : [];
-    for (const row of await listReceptionControls(s.ctx, ids, scope.period)) {
-      const { control: c, lines, by, establishmentName, hasPhoto } = await getReceptionControl(s.ctx, row.control.id);
+    const rows = await receptionLinesFor(
+      await listReceptionControls(s.ctx, ids, scope.period, undefined, EXPORT_MAX_ROWS),
+    );
+    const photos = await receptionPhotosFor(rows);
+    for (const { control: c, lines, by, establishmentName } of rows) {
+      const hasPhoto = photos.has(c.id);
       // Une réception sans température (produits secs) garde sa ligne dans l'export.
       for (const l of lines.length ? lines : [null])
         out.push(
@@ -74,7 +84,7 @@ export async function GET(req: Request) {
                   cell(receptionCategoryLabel(l.category)),
                   num(l.temperature),
                   num(l.tempMax),
-                  l.dlc ?? "",
+                  l.dlc ? l.dlc.split("-").reverse().join("/") : "",
                   cell(l.lotNumber),
                   l.packagingOk ? "ok" : "abîmé",
                   l.labelOk ? "ok" : "absent",
@@ -91,7 +101,10 @@ export async function GET(req: Request) {
           ].join(";"),
         );
     }
-  } catch {
+    out.push(...exportCutLine(rows.length));
+  } catch (e) {
+    // Un refus attendu seulement : une panne de base remonte au lieu de passer pour un manque de droits.
+    if (!(e instanceof DomainError)) throw e;
     return new Response("Accès refusé", { status: 403 });
   }
   const body = "﻿" + [head.join(";"), ...out].join("\r\n");

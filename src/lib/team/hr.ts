@@ -144,3 +144,25 @@ export function contractChains<C extends { id: string; amendsId: string | null; 
   for (const ch of chains.values()) ch.versions.sort((a, b) => a.startDate.localeCompare(b.startDate));
   return [...chains.values()].sort((a, b) => b.root.startDate.localeCompare(a.root.startDate));
 }
+
+/**
+ * Embauche à prendre pour un document daté du jour : celle en cours, sinon la dernière commencée, sinon la prochaine.
+ * Un contrat déjà saisi pour plus tard (CDI après un CDD, par exemple) ne remplace pas celui d'aujourd'hui.
+ */
+export function chainToday<Ch extends { root: { startDate: string }; versions: { endDate: string | null }[] }>(
+  chains: Ch[],
+  today: string,
+): Ch | undefined {
+  const started = chains.filter((ch) => ch.root.startDate <= today);
+  const running = started.find((ch) => {
+    const end = ch.versions[ch.versions.length - 1]!.endDate;
+    return !end || end >= today;
+  });
+  return running ?? started[0] ?? chains[0];
+}
+
+/** Version du contrat applicable ce jour-là : un avenant qui prend effet plus tard n'est pas encore le contrat. */
+export function versionToday<V extends { startDate: string; endDate: string | null }>(versions: V[], today: string): V {
+  const started = versions.filter((v) => v.startDate <= today);
+  return started[started.length - 1] ?? versions[0]!;
+}

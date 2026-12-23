@@ -15,13 +15,13 @@ import { addMonthsClamped } from "@/lib/finance/recurrence";
 import { addDays as addDaysIso } from "@/lib/finance";
 import {
   ASSET_CATEGORIES,
+  ASSET_THRESHOLD_HT,
   FINANCINGS,
   defaultLifeMonths,
   depreciationSchedule,
   dotationForYear,
   leaseRemaining,
   netBookValueAt,
-  reachesAssetThreshold,
   type AssetCategory,
   type Financing,
 } from "@/lib/admin/assets";
@@ -621,32 +621,32 @@ export async function assetSuggestions(
     .select({ id: pl.invoiceId })
     .from(pl)
     .where(inArray(pl.category, ["food", "beverage"]));
-  const purchases = (
-    await dbx
-      .select({
-        id: pi.id,
-        number: pi.invoiceNumber,
-        date: pi.invoiceDate,
-        totalHt: pi.totalHt,
-        supplierId: pi.supplierId,
-        supplierName: s.name,
-      })
-      .from(pi)
-      .innerJoin(s, eq(s.id, pi.supplierId))
-      .where(
-        and(
-          eq(pi.organizationId, ctx.organizationId),
-          eq(pi.establishmentId, establishmentId),
-          eq(pi.kind, "invoice"),
-          isNull(pi.cancelledAt),
-          gte(pi.invoiceDate, since),
-          notInArray(pi.id, linked as never),
-          notInArray(pi.id, foodInvoices as never),
-        ),
-      )
-      .orderBy(desc(pi.invoiceDate))
-      .limit(200)
-  ).filter((x) => reachesAssetThreshold(x.totalHt));
+  const purchases = await dbx
+    .select({
+      id: pi.id,
+      number: pi.invoiceNumber,
+      date: pi.invoiceDate,
+      totalHt: pi.totalHt,
+      supplierId: pi.supplierId,
+      supplierName: s.name,
+    })
+    .from(pi)
+    .innerJoin(s, eq(s.id, pi.supplierId))
+    .where(
+      and(
+        eq(pi.organizationId, ctx.organizationId),
+        eq(pi.establishmentId, establishmentId),
+        eq(pi.kind, "invoice"),
+        isNull(pi.cancelledAt),
+        gte(pi.invoiceDate, since),
+        // Seuil dans la requête : filtré après coup, les petites factures récentes cachaient les grosses plus anciennes.
+        gte(pi.totalHt, ASSET_THRESHOLD_HT),
+        notInArray(pi.id, linked as never),
+        notInArray(pi.id, foodInvoices as never),
+      ),
+    )
+    .orderBy(desc(pi.invoiceDate))
+    .limit(200);
   const pr = schema.pennylaneRecords;
   const linkedPl = new Set(
     (
@@ -675,6 +675,7 @@ export async function assetSuggestions(
           eq(pr.establishmentId, establishmentId),
           eq(pr.kind, "supplier_invoice"),
           gte(pr.date, since),
+          sql`${pr.categories}::text ILIKE '%immobilis%'`,
         ),
       )
       .orderBy(desc(pr.date))

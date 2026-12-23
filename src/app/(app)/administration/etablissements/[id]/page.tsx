@@ -13,6 +13,7 @@ import { ContractTramesCard } from "@/components/team/contract-trames-card";
 import { getDpaeLogin, getDpaeMandate } from "@/lib/services/team/dpae-login";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { establishmentIdentityMissing, idccLabel, isValidSiret } from "@/lib/structure/identifiers";
+import { isOutdatedApe } from "@/lib/structure/naf";
 import { Alert, Card, CardTitle, PageHeader } from "@/components/ui/primitives";
 import { EstablishmentEditForm } from "../../forms";
 import { canDeleteStructure } from "@/lib/services/account/structure-deletion-rights";
@@ -128,7 +129,14 @@ export default async function EstablishmentPage({
                   : "Donnée manquante"}
               </dd>
               <dt className="text-muted">Code APE</dt>
-              <dd className="num">{e.apeCode ?? "Donnée manquante"}</dd>
+              <dd>
+                <span className="num">{e.apeCode ?? "Donnée manquante"}</span>
+                {isOutdatedApe(e.apeCode) && (
+                  <span className="block text-xs text-muted">
+                    Code d'avant 2027. ALTAIR reprend le nouveau chaque jour dans l'annuaire public, dès qu'il y paraît.
+                  </span>
+                )}
+              </dd>
               <dt className="text-muted">Convention</dt>
               <dd>
                 {idccLabel(e.idcc) ?? "Donnée manquante"}

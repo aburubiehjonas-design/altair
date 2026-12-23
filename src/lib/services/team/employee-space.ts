@@ -81,6 +81,9 @@ async function requireMe(ctx: AccessContext, dbx: DB) {
   return me;
 }
 
+/** Absence d'un collègue vue par un salarié : jamais le motif. */
+const COLLEAGUE_ABSENT = "absent";
+
 /* ── Planning publié ───────────────────────────────────────────────────── */
 
 /**
@@ -201,7 +204,13 @@ export async function publishedWeek(ctx: AccessContext, anyDate: string, dbx: DB
         shifts,
         absences: absences
           .filter((a) => a.employeeId === e.id)
-          .map((a) => ({ date: a.date, kind: a.kind, part: a.part })),
+          .map((a) => ({
+            date: a.date,
+            // Le motif d'absence d'un collègue (maladie, accident, mise à pied…) ne regarde que lui et la direction :
+            // l'équipe voit seulement « Absent ». Le repos hebdomadaire reste écrit, comme sur tout planning affiché.
+            kind: e.id === me.id || a.kind === "repos_hebdo" ? a.kind : COLLEAGUE_ABSENT,
+            part: a.part,
+          })),
         minutes: shifts.reduce((n, s) => n + s.minutes, 0),
       };
     })
@@ -294,6 +303,7 @@ export async function myPlanningWeek(ctx: AccessContext, anyDate: string, dbx: D
         and(
           eq(schema.planningNotices.organizationId, ctx.organizationId),
           eq(schema.planningNotices.employeeId, w.me.id),
+          eq(schema.planningNotices.establishmentId, w.me.establishmentId),
           eq(schema.planningNotices.weekStart, w.monday),
         ),
       );
@@ -850,6 +860,7 @@ export async function requestAbsence(
   dbx: DB = defaultDb,
 ) {
   const me = await requireMe(ctx, dbx);
+  if (me.archivedAt) throw new SpaceError("Votre fiche n'est plus active : adressez-vous à votre responsable.");
   const v = absenceRequestSchema.parse(input);
   const end = v.endDate ? isoDate.parse(v.endDate) : v.startDate;
   if (end < v.startDate) throw new SpaceError("La fin précède le début.");
@@ -857,6 +868,24 @@ export async function requestAbsence(
   const days = Math.round((Date.parse(end) - Date.parse(v.startDate)) / 86_400_000) + 1;
   if (days > 62) throw new SpaceError("62 jours au maximum par demande.");
   if (v.part !== "journee" && end !== v.startDate) throw new SpaceError("Une demi-journée porte sur un seul jour.");
+  // Même demande déjà envoyée (double appui, réseau lent) : une seule suffit au responsable.
+  const A = schema.absenceRequests;
+  const [same] = await dbx
+    .select({ id: A.id })
+    .from(A)
+    .where(
+      and(
+        eq(A.organizationId, ctx.organizationId),
+        eq(A.employeeId, me.id),
+        eq(A.status, "en_attente"),
+        eq(A.kind, v.kind as AbsenceKindCode),
+        eq(A.part, v.part),
+        eq(A.startDate, v.startDate),
+        eq(A.endDate, end),
+      ),
+    )
+    .limit(1);
+  if (same) throw new SpaceError("Vous avez déjà envoyé cette demande : elle attend la réponse de votre responsable.");
   return dbx.transaction(async (tx) => {
     const [row] = await tx
       .insert(schema.absenceRequests)

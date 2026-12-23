@@ -1,3 +1,4 @@
+import { FormPending } from "@/components/ui/form-pending";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
@@ -70,13 +71,14 @@ export default async function SupplierNoticesPage() {
           action={
             canManage ? (
               <form action={toggleNoticesAction}>
+                <FormPending />
                 <input type="hidden" name="enabled" value={settings.enabled ? "0" : "1"} />
                 <button
                   type="submit"
                   className={
                     settings.enabled
-                      ? "inline-flex h-10 items-center rounded-btn border border-border bg-surface px-4 text-sm font-semibold shadow-xs hover:bg-surface-2"
-                      : "inline-flex h-10 items-center rounded-btn bg-accent px-4 text-sm font-semibold text-white shadow-accent hover:bg-accent-strong"
+                      ? "inline-flex min-h-10 max-w-full items-center rounded-btn border border-border bg-surface px-4 text-sm font-semibold shadow-xs hover:bg-surface-2"
+                      : "inline-flex min-h-10 max-w-full items-center rounded-btn bg-accent px-4 text-sm font-semibold text-white shadow-accent hover:bg-accent-strong"
                   }
                 >
                   {settings.enabled ? "Arrêter les e-mails" : "Prévenir mes fournisseurs"}
@@ -132,6 +134,7 @@ export default async function SupplierNoticesPage() {
                 </div>
                 {canManage ? (
                   <form action={toggleSupplierAction}>
+                    <FormPending />
                     <input type="hidden" name="id" value={x.id} />
                     <input type="hidden" name="enabled" value={x.enabled ? "0" : "1"} />
                     <button

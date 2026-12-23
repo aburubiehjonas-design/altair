@@ -84,7 +84,8 @@ describe("demandes de groupe en ligne", () => {
       .from(schema.notifications)
       .where(and(eq(schema.notifications.organizationId, A.org.id), eq(schema.notifications.kind, "groupe_en_ligne")));
     expect(notes).toHaveLength(1);
-    expect(notes[0]!.href).toBe(`/commercial/${r.leadId}`);
+    // La page Commercial est retirée depuis la v0.747 : la cloche prévient, sans lien mort.
+    expect(notes[0]!.href).toBeNull();
     const audit = await db
       .select()
       .from(schema.auditLog)

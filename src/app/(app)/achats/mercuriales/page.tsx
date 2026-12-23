@@ -343,15 +343,17 @@ export default async function MercurialesPage({
           canClassify={canEditCategories}
         >
           <div className="overflow-x-auto rounded-2xl border border-border bg-surface shadow-xs" data-mercuriale={view}>
-            <table className="w-full min-w-[720px] text-sm">
+            {/* Vue Produits au téléphone : fournisseur et nombre d'offres sous le nom, le prix reste à l'écran (audit Achats
+                du 23/12, tour 7 : prix coupé, fournisseur et offres hors de l'écran). */}
+            <table className={`w-full text-sm ${view === "produits" ? "md:min-w-[720px]" : "min-w-[720px]"}`}>
               <thead>
                 <tr className="border-b border-border text-left text-xs text-muted">
                   {view === "produits" ? (
                     <>
                       <th className="px-4 py-3 font-medium">Produit</th>
                       <th className="px-3 py-3 font-medium">Meilleur prix HT</th>
-                      <th className="px-3 py-3 font-medium">Fournisseur</th>
-                      <th className="px-3 py-3 text-right font-medium">Offres</th>
+                      <th className="px-3 py-3 font-medium max-md:hidden">Fournisseur</th>
+                      <th className="px-3 py-3 text-right font-medium max-md:hidden">Offres</th>
                     </>
                   ) : (
                     <>
@@ -389,6 +391,20 @@ export default async function MercurialesPage({
                                 {r.itemName}
                               </Link>
                               {r.family && <p className="text-xs text-muted">{r.family}</p>}
+                              <p className="text-xs text-muted md:hidden" data-mercuriale-phone-supplier>
+                                {r.supplierName}
+                                {count > 1 && (
+                                  <>
+                                    {" · "}
+                                    <Link
+                                      href={`/achats/mercuriales?vue=references&q=${encodeURIComponent(r.itemName)}`}
+                                      className="font-medium text-accent"
+                                    >
+                                      {count} offres{hidden ? ` · ${hidden} masquée${hidden > 1 ? "s" : ""}` : ""}
+                                    </Link>
+                                  </>
+                                )}
+                              </p>
                             </span>
                           </span>
                         </td>
@@ -403,7 +419,7 @@ export default async function MercurialesPage({
                             {r.offer.contentUnit}
                           </p>
                         </td>
-                        <td className="px-3 py-3">
+                        <td className="px-3 py-3 max-md:hidden">
                           <span className="flex items-center gap-2">
                             <SupplierAvatar
                               id={r.offer.supplierId}
@@ -414,7 +430,7 @@ export default async function MercurialesPage({
                             {r.supplierName}
                           </span>
                         </td>
-                        <td className="num px-3 py-3 text-right">
+                        <td className="num px-3 py-3 text-right max-md:hidden">
                           {count > 1 ? (
                             <Link
                               href={`/achats/mercuriales?vue=references&q=${encodeURIComponent(r.itemName)}`}
@@ -434,7 +450,8 @@ export default async function MercurialesPage({
                   : pageRows.map((r) => (
                       <tr key={r.offer.id} className="border-b border-border last:border-0">
                         <OfferCheckCell id={r.offer.id} label={r.offer.label ?? r.itemName} />
-                        <td className="px-4 py-3">
+                        {/* Largeur minimale : au téléphone le nom tombait à 48 px (« Prod / uit »), audit 23/12. */}
+                        <td className="min-w-56 px-4 py-3">
                           <span className="flex items-center gap-3">
                             <ProductThumb
                               src={productImage(r.itemName, r.family, null, own.get(r.offer.itemId))}

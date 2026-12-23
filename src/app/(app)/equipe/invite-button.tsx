@@ -3,10 +3,11 @@ import { useActionState } from "react";
 import { SendHorizontal } from "lucide-react";
 import { IDLE } from "@/components/ui/action-form";
 import { grantAccessAction } from "./space-actions";
+import { sansCoupure } from "@/lib/web/coupure-reseau";
 
 /** Envoie l'invitation (accès Espace salarié) d'un collaborateur depuis la liste Équipe. */
 export function InviteButton({ employeeId, name }: { employeeId: string; name: string }) {
-  const [s, action, pending] = useActionState(grantAccessAction, IDLE);
+  const [s, action, pending] = useActionState(sansCoupure(grantAccessAction), IDLE);
   if (s.status === "success")
     return (
       <span role="status" className="inline-flex flex-col gap-1">

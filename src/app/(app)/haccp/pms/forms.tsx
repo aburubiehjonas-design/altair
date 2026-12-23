@@ -1,4 +1,5 @@
 "use client";
+import { sansCoupure } from "@/lib/web/coupure-reseau";
 import { useActionState, useState } from "react";
 import { Alert, Badge } from "@/components/ui/primitives";
 import { CCP_QUESTIONS, CCP_QUESTIONS_SHORT, decideCcp, type CcpClass } from "@/lib/haccp/ccp-tree";
@@ -47,7 +48,7 @@ export function PmsSettingsForm({
   settings: Settings;
   waterSources: readonly { code: string; label: string }[];
 }) {
-  const [s, action, pending] = useActionState(savePmsSettingsAction, idle);
+  const [s, action, pending] = useActionState(sansCoupure(savePmsSettingsAction), idle);
   return (
     <form action={action} className="space-y-4" data-testid="pms-settings">
       <input type="hidden" name="establishmentId" value={establishmentId} />
@@ -114,7 +115,7 @@ export function PmsSettingsForm({
 
 /** Le responsable valide le plan tel qu'il est affiché. */
 export function PmsValidateButton({ establishmentId, label }: { establishmentId: string; label: string }) {
-  const [s, action, pending] = useActionState(validatePmsAction, idle);
+  const [s, action, pending] = useActionState(sansCoupure(validatePmsAction), idle);
   return (
     <form action={action} data-testid="pms-validate">
       <input type="hidden" name="establishmentId" value={establishmentId} />
@@ -152,7 +153,7 @@ export function PmsFamiliesForm({
   families: readonly { code: string; label: string }[];
   selected: readonly string[];
 }) {
-  const [s, action, pending] = useActionState(savePmsFamiliesAction, idle);
+  const [s, action, pending] = useActionState(sansCoupure(savePmsFamiliesAction), idle);
   return (
     <form action={action} className="space-y-3" data-testid="pms-families">
       <input type="hidden" name="establishmentId" value={establishmentId} />
@@ -190,7 +191,7 @@ export function PmsCcpForm({
   family: string;
   steps: { step: string; label: string; answers: boolean[] }[];
 }) {
-  const [s, action, pending] = useActionState(savePmsCcpAction, idle);
+  const [s, action, pending] = useActionState(sansCoupure(savePmsCcpAction), idle);
   const [answers, setAnswers] = useState(() => Object.fromEntries(steps.map((x) => [x.step, x.answers])));
   return (
     <form action={action} className="space-y-3" data-testid={`pms-ccp-${family}`}>

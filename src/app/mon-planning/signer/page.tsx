@@ -33,7 +33,10 @@ export default async function SignPage({
   const list = focus ? [focus, ...all.filter((p) => p !== focus)] : all;
   return (
     <>
-      <Link href="/mon-planning" className="mb-3 inline-flex items-center gap-1 text-sm font-medium text-accent">
+      <Link
+        href="/mon-planning"
+        className="-mt-3 inline-flex min-h-11 items-center gap-1 pr-3 text-sm font-medium text-accent"
+      >
         <ChevronLeft className="h-4 w-4" />
         Mon planning
       </Link>

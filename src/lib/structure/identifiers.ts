@@ -1,9 +1,10 @@
 /**
- * Identifiants d'un établissement : SIRET, code APE (NAF rév. 2) et convention collective (IDCC).
+ * Identifiants d'un établissement : SIRET, code APE (NAF rév. 2, puis NAF 2025 : voir `naf.ts`) et convention collective (IDCC).
  * Contrôles de forme uniquement : ALTAIR ne consulte pas le répertoire Sirene (aucun appel externe).
  * Un SIRET bien formé n'est donc pas la preuve que l'établissement existe ou est actif.
  */
 import { z } from "zod";
+import { apeExample } from "./naf";
 
 /** Retire espaces, points et tirets ; null si vide. */
 export const compactDigits = (v: string | null | undefined) => {
@@ -64,15 +65,6 @@ export function normalizeApe(raw: string | null | undefined): string | null {
 }
 export const isValidApe = (raw: string | null | undefined) => normalizeApe(raw) !== null;
 
-/** Codes APE fréquents en restauration (libellés NAF rév. 2, INSEE). Aide à la saisie seulement. */
-export const COMMON_APE = [
-  { code: "56.10A", label: "Restauration traditionnelle" },
-  { code: "56.10B", label: "Cafétérias et autres libres-services" },
-  { code: "56.10C", label: "Restauration de type rapide" },
-  { code: "56.21Z", label: "Services des traiteurs" },
-  { code: "56.30Z", label: "Débits de boissons" },
-] as const;
-
 /**
  * Conventions collectives proposées. Le choix reste celui du restaurateur :
  * ALTAIR ne détermine pas la convention applicable (à confirmer avec l'expert-comptable).
@@ -128,7 +120,7 @@ export const apeField = z
     if (!v || !v.trim()) return null;
     const n = normalizeApe(v);
     if (!n) {
-      c.addIssue({ code: "custom", message: "Code APE : format NN.NNL attendu (ex. 56.10A)." });
+      c.addIssue({ code: "custom", message: `Code APE : format NN.NNL attendu (ex. ${apeExample()}).` });
       return z.NEVER;
     }
     return n;

@@ -98,7 +98,8 @@ export async function noteLoginDevice(
   const token = randomBytes(32).toString("base64url");
   return dbx.transaction(async (tx) => {
     // Verrou du compte : deux connexions simultanées depuis deux nouveaux appareils ne sont pas toutes deux « le premier ».
-    // « no key update » (K-806) : ne bloque pas la vérification de clé étrangère du journal d'audit écrit en parallèle.
+    // « no key » : le journal d'audit (clé étrangère vers users) écrit pendant ce temps n'attend pas ce verrou, sinon les deux
+    // connexions se bloquaient l'une l'autre (« deadlock », K-806).
     await tx.execute(sql`select 1 from ${schema.users} where ${schema.users.id} = ${userId} for no key update`);
     const [{ n } = { n: 0 }] = await tx
       .select({ n: sql<number>`count(*)::int` })

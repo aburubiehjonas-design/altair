@@ -1,5 +1,27 @@
 # Feuille de route
 
+**23/12/2026 (v0.855)** : RH : les heures d'un salarié sont les mêmes sur toutes les pages et dans les exports (validées, sinon pointées, sinon prévues).
+
+**23/12/2026 (v0.853)** : Marketing, tour 4 : réservation en ligne lisible sur petit iPhone, carte de fidélité mieux lue, liens soulignés sur iPad, journal Apple Wallet protégé ; vitesse au téléphone et liens publics vérifiés.
+
+**23/12/2026 (v0.852)** : Achats et Finance, tour 11 : compteur des inventaires corrigé (« produits comptés »), numéro de commande et réceptions lisibles sur iPad.
+**23/12/2026 (v0.850)** : HACCP, notifications d'écarts rangées dans « Hygiène », pluriel juste dans le plan de maîtrise sanitaire.
+**23/12/2026 (v0.846)** : Marketing, tour 3 : anonymiser un client efface aussi sa carte de fidélité ; saisie gardée en cas de coupure de réseau (Xiaohongshu, catégories Google, carte d'avis, réservation).
+
+**23/12/2026 (v0.845)** : Achats et Finance, tours 9 et 10 : planning des fournisseurs, comptabilité et masse salariale lisibles sur iPad en paysage ; textes écrasés au téléphone corrigés (commandes récurrentes, factures Pennylane).
+**23/12/2026 (v0.843)** : HACCP, la saisie reste à l'écran quand le réseau coupe pendant un envoi (toutes les pages HACCP).
+**23/12/2026 (v0.841)** : RH : un salarié prêté est prévenu des horaires publiés par le restaurant qui l'accueille.
+
+**23/12/2026 (v0.840.1)** : suivi des erreurs dans Sentry (offre gratuite, Allemagne) : chaque panne arrive avec le fichier et la ligne, sans compte, restaurant ni contenu saisi (K-826).
+**23/12/2026 (v0.856)** : bandeau et Admin ALTAIR plus faciles à toucher sur iPad.
+**23/12/2026 (v0.849)** : liens des pages de connexion plus faciles à toucher au téléphone.
+**23/12/2026 (v0.840)** : Administratif et fiche employeur plus courts au téléphone.
+**23/12/2026 (v0.837)** : Achats et Finance, tour 8 : comparatif, bénéfice, établissements et masse salariale lisibles sur tablette.
+**23/12/2026 (v0.829)** : Achats et Finance, tour 7 : mercuriale, demande d'avoir et opérations bancaires lisibles au téléphone ; réglages Achats sans jargon.
+**23/12/2026 (v0.827)** : Achats et Finance, audit du 23/12 : Commander lisible sur iPad panier ouvert, fiche fournisseur repliée au-delà de 20 produits, inventaire rapide avec 1 000 produits, contrôle des commandes par 30, alerte « achats incomplets » dans le Budget, libellé de tolérance corrigé, contenance « 33 cl x24 » lue, franco en litres avec le ml, réceptions « à transmettre » signalées.
+**23/12/2026 (v0.826)** : HACCP, une huile, une température produit ou un refroidissement non conforme ouvre une action corrective suivie et prévient les responsables (K-808).
+**23/12/2026 (v0.825)** : audits jamais faits, tours 1 à 3 : doubles clics, e-mails, PDF, exports, reprise après sinistre, effacement RGPD complet, plusieurs établissements, clavier (K-817, K-818).
+**23/12/2026 (v0.824)** : RH, tour 1 : pointeuse juste pour les services coupés, de nuit et en prêt ; motifs d'absence des collègues privés.
 **23/12/2026 (v0.813)** : Administratif, aide, Mon compte et Nouveautés sans lien refusé ni mort ; titre de travail sans copie plus proposé à l'ouverture.
 **23/12/2026 (v0.808)** : audit complet d'IA.LTAIR : ciel plus fluide, saisie gardée en cas de coupure de réseau (tous les formulaires), limite d'envois infaillible.
 **23/12/2026 (v0.807)** : HACCP, actions correctives vagues refusées aussi sur huiles, températures produit et refroidissements ; huile hors ligne 72 h pour un responsable ; lien des températures souligné, recherches par période plus rapides.

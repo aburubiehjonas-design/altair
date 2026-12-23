@@ -1,4 +1,6 @@
 "use client";
+import { sansCoupure } from "@/lib/web/coupure-reseau";
+import { DialogKeyboard } from "@/components/ui/dialog-keyboard";
 import { inPacks, stockQuantity, stockUnitPrice, type PackedLine } from "@/lib/purchasing/reception-packs";
 import { francoAmount, francoStatus, type Franco } from "@/lib/purchasing/franco";
 import { startTransition, useActionState, useMemo, useRef, useState } from "react";
@@ -673,7 +675,7 @@ export function ReceptionForm({
       }}
       className="space-y-4"
     >
-      <OfflineNotice waiting={offline.waiting} sent={offline.sent} what="la réception" />
+      <OfflineNotice queue={offline} what="la réception" />
       <input type="hidden" name="id" value={orderId} />
       {/* A-05 (audit Achats 14/12) : la réception commence par les produits ; date, heure et BL sont déjà remplis. */}
       <details className="rounded-xl border border-border px-4 py-2 text-sm" data-reception-details>
@@ -802,6 +804,7 @@ export function ReceptionForm({
                 if (e.target === e.currentTarget) setOpenId(null);
               }}
             >
+              <DialogKeyboard />
               <div className="max-h-[92vh] w-full max-w-md overflow-y-auto rounded-3xl bg-surface p-5 shadow-2xl">
                 <h3 className="text-lg font-bold">{l.name}</h3>
                 <p className="mb-4 text-xs text-muted">
@@ -958,7 +961,7 @@ export function ReceptionForm({
                   </div>
                 </details>
                 <div className="mt-4 grid grid-cols-2 gap-2">
-                  <Button type="button" variant="secondary" onClick={() => setOpenId(null)}>
+                  <Button type="button" variant="secondary" onClick={() => setOpenId(null)} data-dialog-close>
                     Annuler
                   </Button>
                   <Button
@@ -1125,7 +1128,7 @@ async function shrink(file: File): Promise<Blob> {
 }
 
 export function DeliveryNoteForm({ orderId, hasScan }: { orderId: string; hasScan: boolean }) {
-  const [s, a, p] = useActionState(scanDeliveryNoteAction, idle);
+  const [s, a, p] = useActionState(sansCoupure(scanDeliveryNoteAction), idle);
   const [busy, setBusy] = useState(false);
   const input = useRef<HTMLInputElement>(null);
   const onFile = async (f: File | undefined) => {

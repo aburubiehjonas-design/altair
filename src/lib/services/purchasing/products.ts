@@ -1246,10 +1246,12 @@ export async function cancelLoss(ctx: AccessContext, id: string, reason: string,
   if (loss.cancelledAt) throw new ProductError("Perte déjà annulée.");
   await assertStockPeriodOpen(dbx, ctx.organizationId, loss.establishmentId, loss.lossDate, (m) => new ProductError(m));
   await dbx.transaction(async (tx) => {
-    await tx
+    const [done] = await tx
       .update(schema.stockLosses)
       .set({ cancelledAt: new Date(), cancelledBy: ctx.userId, cancelReason: why.slice(0, 300) })
-      .where(eq(schema.stockLosses.id, id));
+      .where(and(eq(schema.stockLosses.id, id), isNull(schema.stockLosses.cancelledAt)))
+      .returning({ id: schema.stockLosses.id });
+    if (!done) throw new ProductError("Perte déjà annulée.");
     const reopenedLots = await reopenLotsForLossUnchecked(tx, ctx, id);
     await writeAudit(tx, {
       organizationId: ctx.organizationId,

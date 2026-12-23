@@ -1,13 +1,14 @@
 "use client";
 import { useEffect, useSyncExternalStore } from "react";
-import { CircleCheck, X } from "lucide-react";
+import { CircleCheck, TriangleAlert, X } from "lucide-react";
 
 /**
  * Accusé de réception unique (UX-22, lot 3 UX) : après une action, le message s'affiche à côté du bouton ; s'il est hors
  * de l'écran (formulaire en bas de page, fenêtre fermée), le même message apparaît aussi en bas de l'écran, au-dessus de
  * la barre du téléphone, 5 secondes. `ToastHost` est posé une fois dans la mise en page racine.
  */
-type Toast = { id: number; text: string };
+type Ton = "ok" | "erreur";
+type Toast = { id: number; text: string; ton: Ton };
 let current: Toast | null = null;
 let seq = 0;
 const listeners = new Set<() => void>();
@@ -21,8 +22,8 @@ const subscribe = (l: () => void) => {
   };
 };
 
-export function showToast(text: string): void {
-  current = { id: ++seq, text };
+export function showToast(text: string, ton: Ton = "ok"): void {
+  current = { id: ++seq, text, ton };
   emit();
 }
 
@@ -48,7 +49,7 @@ export function ToastHost() {
   );
   useEffect(() => {
     if (!t) return;
-    const timer = setTimeout(() => hide(t.id), 5000);
+    const timer = setTimeout(() => hide(t.id), t.ton === "erreur" ? 12_000 : 5000);
     return () => clearTimeout(timer);
   }, [t]);
   return (
@@ -64,7 +65,11 @@ export function ToastHost() {
           data-toast
           className="pointer-events-auto flex max-w-[min(560px,100%)] animate-pop items-center gap-3 rounded-2xl bg-fg px-4 py-3 text-sm font-medium text-white shadow-float"
         >
-          <CircleCheck aria-hidden className="h-5 w-5 shrink-0 text-ok-soft" />
+          {t.ton === "erreur" ? (
+            <TriangleAlert aria-hidden className="h-5 w-5 shrink-0 text-ok-soft" />
+          ) : (
+            <CircleCheck aria-hidden className="h-5 w-5 shrink-0 text-ok-soft" />
+          )}
           {/* Texte en contenu CSS : la même phrase reste une seule fois dans la page (le message à côté du bouton). */}
           <span data-toast-text={t.text} className="min-w-0 flex-1 before:content-[attr(data-toast-text)]" />
           <button

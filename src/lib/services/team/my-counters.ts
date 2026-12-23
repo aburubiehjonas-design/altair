@@ -1,7 +1,8 @@
 /**
  * « Mes heures » (v0.395, lot RH E, regard du salarié) : dans l'appli « Mon planning », le salarié voit en direct ses heures
  * du mois, son compteur de bande d'heures et ses congés. Uniquement sa fiche et les semaines publiées pour son équipe :
- * un brouillon du responsable n'apparaît jamais. Heures d'un shift validé = heures réelles, sinon heures prévues.
+ * un brouillon du responsable n'apparaît jamais. Mêmes heures que la préparation de la paie : validées, sinon pointées,
+ * sinon prévues.
  * Indicateurs de suivi établis à partir du planning : le bulletin de paie fait foi.
  */
 import { and, asc, eq, gte, inArray, lte } from "drizzle-orm";
@@ -10,7 +11,7 @@ import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { allFor } from "@/lib/db/concurrency";
 import { isActiveOn } from "@/lib/team/hr";
 import { chooseDayMinutes } from "@/lib/team/day-hours";
-import { absenceLabel, addDays, isoWeekNumber, mondayOf, realWorkedMinutes, workedMinutes } from "@/lib/team/planning";
+import { absenceLabel, addDays, isoWeekNumber, mondayOf, realWorkedMinutes } from "@/lib/team/planning";
 import { myEmployee, todayParis } from "@/lib/services/team/employee-space";
 import { myHourBank } from "@/lib/services/team/hour-bank";
 import { myLeaveBalance } from "@/lib/services/team/leave";
@@ -52,7 +53,7 @@ export interface MyMonthHours {
   label: string;
   /** Heures validées par le responsable (heures réelles). */
   validated: number;
-  /** Heures prévues pas encore validées (passées ou à venir). */
+  /** Heures prévues, ni validées ni pointées (passées ou à venir). */
   planned: number;
   total: number;
   /** Heures du contrat mensualisées (base × 52 / 12), null sans contrat horaire. */
@@ -64,8 +65,8 @@ export interface MyMonthHours {
   /** Semaines du mois pas encore publiées (leurs heures prévues ne sont pas comptées). */
   unpublished: number;
   /**
-   * Heures déjà faites dans une semaine pas encore publiée (audit RH du 21/12, RH-06) : services validés par le responsable
-   * ou pointages enregistrés. Elles sont réelles, donc comptées dans le total, même si le planning n'est pas encore publié.
+   * Heures pointées pas encore validées par le responsable, comptées à la place des heures prévues comme pour la paie
+   * (v0.855) ; et heures déjà faites dans une semaine pas encore publiée (audit RH du 21/12, RH-06).
    */
   clocked: number;
 }
@@ -85,12 +86,17 @@ export async function myMonthHours(ctx: AccessContext, ym: string, dbx: DB = def
   const [weeks, shifts, absences, contracts, clock] = await allFor(dbx, [
     () =>
       dbx
-        .select({ weekStart: W.weekStart, publishedAt: W.publishedAt, teams: W.publishedTeams })
+        .select({
+          est: W.establishmentId,
+          weekStart: W.weekStart,
+          publishedAt: W.publishedAt,
+          teams: W.publishedTeams,
+        })
         .from(W)
         .where(
           and(
+            // Toutes les semaines de l'organisation : un shift en prêt suit la publication du restaurant où il est.
             eq(W.organizationId, ctx.organizationId),
-            eq(W.establishmentId, me.establishmentId),
             gte(W.weekStart, firstMonday),
             lte(W.weekStart, to),
           ),
@@ -127,6 +133,7 @@ export async function myMonthHours(ctx: AccessContext, ym: string, dbx: DB = def
     () =>
       dbx
         .select({
+          est: schema.clockEvents.establishmentId,
           day: schema.clockEvents.day,
           kind: schema.clockEvents.kind,
           at: schema.clockEvents.at,
@@ -143,36 +150,49 @@ export async function myMonthHours(ctx: AccessContext, ym: string, dbx: DB = def
         )
         .orderBy(asc(schema.clockEvents.at)),
   ]);
-  const visible = new Set(
-    weeks.filter((w) => w.publishedAt && (!w.teams || w.teams.includes(me.team))).map((w) => w.weekStart),
-  );
-  const shown = (d: string) => visible.has(mondayOf(d));
-  const minutesOf = (s: (typeof shifts)[number]) => (s.validatedAt ? (realWorkedMinutes(s) ?? 0) : workedMinutes(s));
+  const open = (est: string, monday: string, team: string) =>
+    weeks.some((w) => w.est === est && w.weekStart === monday && w.publishedAt && (!w.teams || w.teams.includes(team)));
+  const shown = (d: string) => open(me.establishmentId, mondayOf(d), me.team);
+  // Shift en prêt : visible quand l'autre restaurant a publié (même règle que Mon planning), pas quand le sien l'a fait.
+  const shownShift = (s: (typeof shifts)[number]) =>
+    s.establishmentId === me.establishmentId ? shown(s.date) : open(s.establishmentId, mondayOf(s.date), s.team);
+  const shownDays = new Set(shifts.filter(shownShift).map((s) => s.date));
   const contractOn = (d: string) =>
     contracts.filter((c) => isActiveOn(c, d)).sort((a, b) => (a.startDate < b.startDate ? 1 : -1))[0] ?? null;
 
-  const inMonth = shifts.filter((s) => s.date >= from && s.date <= to && shown(s.date));
-  const validated = inMonth.filter((s) => s.validatedAt).reduce((n, s) => n + minutesOf(s), 0);
-  const planned = inMonth.filter((s) => !s.validatedAt).reduce((n, s) => n + minutesOf(s), 0);
-  // Semaines pas encore publiées : seules les heures déjà faites (validées ou pointées) comptent, jamais le brouillon.
-  const doneByDay = new Map<string, number>();
-  const draftDays = new Set([
-    ...shifts.filter((s) => !shown(s.date)).map((s) => s.date),
-    ...clock.filter((e) => !shown(e.day)).map((e) => e.day),
+  // Journée par journée et par restaurant (un service en prêt se pointe là où il a lieu), comme la préparation de la paie.
+  const days: { date: string; validated: number; clocked: number; planned: number }[] = [];
+  const groups = new Set([
+    ...shifts.map((s) => `${s.date}|${s.establishmentId}`),
+    ...clock.map((e) => `${e.day}|${e.est}`),
   ]);
-  for (const d of draftDays) {
-    const h = chooseDayMinutes(
-      shifts.filter((s) => s.date === d),
-      clock.filter((e) => e.day === d),
-      { plannedFallback: "published", published: false },
-    );
-    if (h.minutes > 0) doneByDay.set(d, h.minutes);
+  for (const key of groups) {
+    const [date, est] = key.split("|") as [string, string];
+    const all = shifts.filter((s) => s.date === date && s.establishmentId === est);
+    const visible = all.filter(shownShift);
+    // Pointages isolés d'un autre restaurant : la journée est déjà comptée par le shift visible.
+    if (!all.length && shownDays.has(date)) continue;
+    const events = clock.filter((e) => e.day === date && e.est === est);
+    // Semaine pas encore publiée : seules les heures déjà faites comptent, jamais le brouillon.
+    const h = visible.length
+      ? chooseDayMinutes(visible, events, { plannedFallback: "any" })
+      : chooseDayMinutes(all, events, { plannedFallback: "published", published: false });
+    if (!h.method) continue;
+    // Journée en partie validée et sans pointage : les services validés restent dans « Validées ».
+    const real = visible.reduce((n, s) => n + (realWorkedMinutes(s) ?? 0), 0);
+    days.push({
+      date,
+      validated: visible.length && h.method !== "clock" ? real : 0,
+      clocked: h.method === "clock" || !visible.length ? h.minutes : 0,
+      planned: h.method === "planning" ? h.minutes - real : 0,
+    });
   }
-  const clocked = [...doneByDay].filter(([d]) => d >= from && d <= to).reduce((n, [, m]) => n + m, 0);
-  const workedDays = new Set([
-    ...inMonth.filter((s) => minutesOf(s) > 0).map((s) => s.date),
-    ...[...doneByDay.keys()].filter((d) => d >= from && d <= to),
-  ]).size;
+  const minutesOf = (d: (typeof days)[number]) => d.validated + d.clocked + d.planned;
+  const inMonth = days.filter((d) => d.date >= from && d.date <= to);
+  const validated = inMonth.reduce((n, d) => n + d.validated, 0);
+  const planned = inMonth.reduce((n, d) => n + d.planned, 0);
+  const clocked = inMonth.reduce((n, d) => n + d.clocked, 0);
+  const workedDays = new Set(inMonth.filter((d) => minutesOf(d) > 0).map((d) => d.date)).size;
   const absByKind = new Map<string, number>();
   for (const a of absences) {
     if (a.date < from || a.date > to || !shown(a.date)) continue;
@@ -188,16 +208,15 @@ export async function myMonthHours(ctx: AccessContext, ym: string, dbx: DB = def
   const weekRows: MyWeekHours[] = [];
   let unpublished = 0;
   for (let m = firstMonday; m <= to; m = addDays(m, 7)) {
-    const published = visible.has(m);
+    const mine = shifts.filter((s) => mondayOf(s.date) === m && shownShift(s));
+    const published = shown(m) || mine.length > 0;
     if (!published) unpublished++;
     const c = contractOn(addDays(m, 6) > to ? to : addDays(m, 6)) ?? contractOn(m);
     weekRows.push({
       monday: m,
       label: `S${isoWeekNumber(m)}`,
       published,
-      minutes: published
-        ? shifts.filter((s) => mondayOf(s.date) === m).reduce((n, s) => n + minutesOf(s), 0)
-        : [...doneByDay].filter(([d]) => mondayOf(d) === m).reduce((n, [, x]) => n + x, 0),
+      minutes: days.filter((d) => mondayOf(d.date) === m).reduce((n, d) => n + minutesOf(d), 0),
       contract: c?.weeklyHours ? Math.round(Number(c.weeklyHours) * 60) : null,
     });
   }

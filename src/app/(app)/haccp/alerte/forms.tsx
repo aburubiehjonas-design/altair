@@ -3,6 +3,7 @@ import Link from "next/link";
 import { useActionState } from "react";
 import { Alert } from "@/components/ui/primitives";
 import { supplierRecallAction, tiacAction, type AlertState } from "./actions";
+import { sansCoupure } from "@/lib/web/coupure-reseau";
 
 const idle: AlertState = { status: "idle", message: null, steps: [], items: [] };
 const input = "h-12 w-full rounded-btn border border-border bg-field px-3 text-base text-fg";
@@ -49,7 +50,7 @@ export function RecallForm({
   fallbackId: string;
   lot: string;
 }) {
-  const [s, action, pending] = useActionState(supplierRecallAction, idle);
+  const [s, action, pending] = useActionState(sansCoupure(supplierRecallAction), idle);
   return (
     <form action={action} className="space-y-3" data-testid="alerte-rappel">
       {establishmentIds.map((id) => (
@@ -98,7 +99,7 @@ export function TiacForm({
   selected: string;
   today: string;
 }) {
-  const [s, action, pending] = useActionState(tiacAction, idle);
+  const [s, action, pending] = useActionState(sansCoupure(tiacAction), idle);
   return (
     <form action={action} className="space-y-3" data-testid="alerte-tiac">
       {establishments.length > 1 ? (

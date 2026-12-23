@@ -14,6 +14,7 @@ import { useKeptSubmit } from "@/components/ui/kept-submit";
 import { kgText } from "@/lib/haccp/cooling-text";
 import { TECHNICAL_FAILURE, isOffline, keepOffline } from "../offline-sync";
 import { coolingFromForm } from "@/lib/haccp/offline-actions";
+import { sansCoupure } from "@/lib/web/coupure-reseau";
 
 const idle: FormState = { status: "idle", message: null };
 /** Aides à l'écran seulement : la conformité officielle est recalculée par le serveur. */
@@ -47,7 +48,7 @@ export function StartCoolingForm({
   methods: MethodChoice[];
   products: string[];
 }) {
-  const [s, action, pending] = useActionState(startCoolingAction, idle);
+  const [s, action, pending] = useActionState(sansCoupure(startCoolingAction), idle);
   const submit = useKeptSubmit(s, action);
   const [methodId, setMethodId] = useState(methods[0]?.id ?? "");
   const [temp, setTemp] = useState("");
@@ -192,22 +193,25 @@ export function MeasureForm({
 }) {
   // HACCP-09 : sans réseau (ou serveur injoignable), la mesure est gardée sur l'appareil avec son heure réelle et
   // envoyée toute seule au retour du réseau (bandeau en haut des pages HACCP).
-  const [s, action, pending] = useActionState(async (prev: FormState, fd: FormData): Promise<FormState> => {
-    const keep = (): FormState => {
-      const a = coolingFromForm(fd, establishmentId, productLabel, () => crypto.randomUUID(), new Date());
-      return a && keepOffline(a)
-        ? { status: "success", message: "Pas de réseau : mesure gardée sur l'appareil, envoyée au retour du réseau." }
-        : { status: "error", message: "Pas de réseau et stockage indisponible : notez la mesure et refaites-la." };
-    };
-    if (isOffline()) return keep();
-    try {
-      const r = await coolingMeasureAction(prev, fd);
-      return r?.status === "error" && r.message === TECHNICAL_FAILURE ? keep() : r;
-    } catch (e) {
-      if (e instanceof TypeError) return keep(); // envoi impossible (réseau coupé)
-      throw e; // redirection après « Terminer », autres erreurs
-    }
-  }, idle);
+  const [s, action, pending] = useActionState(
+    sansCoupure(async (prev: FormState, fd: FormData): Promise<FormState> => {
+      const keep = (): FormState => {
+        const a = coolingFromForm(fd, establishmentId, productLabel, () => crypto.randomUUID(), new Date());
+        return a && keepOffline(a)
+          ? { status: "success", message: "Pas de réseau : mesure gardée sur l'appareil, envoyée au retour du réseau." }
+          : { status: "error", message: "Pas de réseau et stockage indisponible : notez la mesure et refaites-la." };
+      };
+      if (isOffline()) return keep();
+      try {
+        const r = await coolingMeasureAction(prev, fd);
+        return r?.status === "error" && r.message === TECHNICAL_FAILURE ? keep() : r;
+      } catch (e) {
+        if (e instanceof TypeError) return keep(); // envoi impossible (réseau coupé)
+        throw e; // redirection après « Terminer », autres erreurs
+      }
+    }),
+    idle,
+  );
   const submit = useKeptSubmit(s, action);
   const [temp, setTemp] = useState("");
   const [note, setNote] = useState("");
@@ -364,7 +368,7 @@ export function MethodForm({
   equipment: { id: string; name: string }[];
   initial?: MethodRow;
 }) {
-  const [s, action, pending] = useActionState(saveCoolingMethodAction, idle);
+  const [s, action, pending] = useActionState(sansCoupure(saveCoolingMethodAction), idle);
   const submit = useKeptSubmit(s, action);
   const [kind, setKind] = useState(initial?.method ?? "cellule");
   const p = initial?.id ?? "new";
@@ -491,7 +495,7 @@ export function MethodForm({
 }
 
 export function ArchiveMethod({ id, archived }: { id: string; archived: boolean }) {
-  const [s, action, pending] = useActionState(archiveCoolingMethodAction, idle);
+  const [s, action, pending] = useActionState(sansCoupure(archiveCoolingMethodAction), idle);
   const submit = useKeptSubmit(s, action);
   return (
     <form action={action} onSubmit={submit} className="inline">

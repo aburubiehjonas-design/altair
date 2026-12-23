@@ -8,6 +8,7 @@
  * Chaque action passe par une action serveur qui refait tous les contrôles (droits, établissement, mois clos, HCR),
  * puis la grille se met à jour sans remonter en haut de la page.
  */
+import { DialogKeyboard } from "@/components/ui/dialog-keyboard";
 import {
   createContext,
   useContext,
@@ -47,6 +48,7 @@ import {
   type DndResult,
 } from "./actions";
 import { askConfirm } from "@/components/ui/confirm-dialog";
+import { gesteSansCoupure } from "@/lib/web/coupure-reseau";
 
 const SHIFT_MIME = "application/x-altair-shift";
 const TEMPLATE_MIME = "application/x-altair-template";
@@ -283,7 +285,7 @@ function useRun() {
   const run = (p: Promise<DndResult>, after?: (r: DndResult) => void) => {
     const token = h?.arm();
     start(async () => {
-      const r = await p;
+      const r = await gesteSansCoupure(p);
       toast(r);
       if (token) h?.settle(token, r);
       // v0.572 : plus de router.refresh() ici — l'action appelle déjà revalidatePath("/planning"), dont la réponse
@@ -357,6 +359,7 @@ function Popover({
       className="fixed z-50 w-[300px] rounded-tile border border-border bg-surface p-3 text-meta text-fg shadow-pop"
       style={{ top: pos?.top ?? -9999, left: pos?.left ?? -9999 }}
     >
+      <DialogKeyboard escape={false} />
       <div className="mb-2 flex items-center justify-between gap-2">
         <p className="font-semibold">{label}</p>
         <button
@@ -682,6 +685,7 @@ function CreateDrawer({ cell, onClose, onType }: { cell: CellInfo; onClose: () =
         aria-label={tab === "shift" ? "Créer un shift" : "Créer une absence"}
         className="absolute inset-y-0 right-0 flex w-full max-w-[440px] flex-col border-l border-border bg-surface shadow-pop"
       >
+        <DialogKeyboard escape={false} />
         <header className="flex items-start justify-between gap-3 px-5 pt-5">
           <div>
             <h2 className="font-display text-xl font-semibold text-fg">
@@ -1695,7 +1699,8 @@ function ReplacementPicker({ shift, onDone }: { shift: ShiftView; onDone: () => 
           className={cn(btnGhost, "text-accent")}
           onClick={() =>
             startLoading(async () => {
-              const r = await replacementsDnd(shift.id);
+              setErr(null);
+              const r = await gesteSansCoupure(replacementsDnd(shift.id));
               if (r.ok) setList(r.suggestions);
               else setErr(r.message);
             })
@@ -1782,7 +1787,7 @@ export function DayTrack({
       data-day-track={`${cell.employeeId ?? `equipe:${cell.team}`}|${cell.date}`}
       title={canEdit ? "Glisser sur une zone vide pour dessiner un shift, clic pour en ajouter un" : undefined}
       className={cn(
-        "relative h-8 touch-none rounded-md bg-surface-2",
+        "relative h-8 touch-pan-y rounded-md bg-surface-2",
         canEdit && "cursor-crosshair",
         pending && "opacity-60",
       )}
@@ -2077,6 +2082,8 @@ export function WeekPicker({
         {label}
       </button>
       <input
+        // Semaine changée par les flèches : le calendrier repart de la semaine affichée.
+        key={value}
         ref={ref}
         type="date"
         defaultValue={value}
@@ -2171,8 +2178,9 @@ function useHistory(establishmentId: string, state: ShiftState[], enabled: boole
     const keep = new Set(put.map((x) => x.id));
     const remove = (redo ? e.before : e.after).filter((x) => !keep.has(x.id)).map((x) => x.id);
     start(async () => {
-      const r = await undoShiftsDnd({ establishmentId, put, remove, redo });
-      busy.current = false;
+      const r = await gesteSansCoupure(undoShiftsDnd({ establishmentId, put, remove, redo })).finally(() => {
+        busy.current = false;
+      });
       toast(r);
       if (!r.ok) return;
       if (redo) {

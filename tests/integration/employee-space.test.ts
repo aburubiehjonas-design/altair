@@ -245,6 +245,20 @@ describe("Planning publié et annuaire", () => {
       ["Inès", true, 330],
       ["Lou", false, 330],
     ]);
+    // Motif d'absence d'un collègue : jamais transmis ; le sien, si ; le repos hebdomadaire reste écrit.
+    await db.insert(schema.planningAbsences).values(
+      [
+        { employeeId: waiter, date: "2026-11-24", kind: "maladie" as const },
+        { employeeId: waiter, date: "2026-11-25", kind: "repos_hebdo" as const },
+        { employeeId: cook, date: "2026-11-24", kind: "conge_paye" as const },
+      ].map((a) => ({ ...a, organizationId: A.org.id, part: "journee" as const, createdBy: A.ctx.userId })),
+    );
+    const withAbs = await publishedWeek(cookCtx, "2026-11-25");
+    const kindsOf = (first: string) => withAbs.people.find((p) => p.firstName === first)!.absences.map((a) => a.kind);
+    expect(kindsOf("Lou").sort()).toEqual(["absent", "repos_hebdo"]);
+    expect(kindsOf("Inès")).toEqual(["conge_paye"]);
+    expect(JSON.stringify(withAbs)).not.toContain("maladie");
+    await db.delete(schema.planningAbsences).where(eq(schema.planningAbsences.organizationId, A.org.id));
     // Horodatages retirés (publishedAt, changedAt) : « …:12.5xxZ » faisait échouer le test au hasard des secondes.
     expect(JSON.stringify(w).replace(/\d{4}-\d{2}-\d{2}T[\d:.]+Z/g, "")).not.toMatch(/hourlyRate|cost|12\.5/);
   });
@@ -456,6 +470,10 @@ describe("Demandes d'absence", () => {
       endDate: future(12),
       comment: "Vacances",
     });
+    // Double appui : la même demande n'est pas envoyée deux fois.
+    await expect(
+      requestAbsence(cookCtx, { kind: "conge_paye", startDate: future(10), endDate: future(12) }),
+    ).rejects.toThrow(/déjà envoyé/);
     const r2 = await requestAbsence(cookCtx, { kind: "indisponibilite", startDate: future(20), part: "matin" });
     const r3 = await requestAbsence(cookCtx, { kind: "recuperation", startDate: future(30) });
     expect(await pendingRequestCount(A.ctx)).toBe(3);

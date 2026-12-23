@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { AuthNotice, AuthShell } from "../inscription/shell";
 import { currentSession } from "@/lib/auth/session";
 import { signupAvailability } from "@/lib/services/account/signup";
+import { KeptInputNotice } from "@/components/shell/keep-input";
 import { LoginForm } from "./login-form";
 import { safeReturnPath } from "@/lib/auth/return-path";
 import { headers } from "next/headers";
@@ -46,7 +47,10 @@ export default async function LoginPage({
           )}
           {!storeApp && (
             <p>
-              <Link href="/decouvrir" className="text-muted hover:text-fg">
+              <Link
+                href="/decouvrir"
+                className="text-muted hover:text-fg inline-flex min-h-6 items-center pointer-coarse:min-h-11"
+              >
                 ← Retour au site ALTAIR
               </Link>
             </p>
@@ -77,6 +81,7 @@ export default async function LoginPage({
       {acces && <AuthNotice tone="success">Votre accès est prêt. Connectez-vous.</AuthNotice>}
       {nouveau && <AuthNotice tone="success">Mot de passe enregistré.</AuthNotice>}
       <ClearOfflineCopy />
+      {suite && <KeptInputNotice />}
       <LoginForm suite={suite} />
       {/* POINTEUSE, COMMANDE et HACCP (v0.343) : appareil partagé du restaurant, appairé sans compte personnel. La connexion
           par compte reste la première proposée. PLANNING et MARKETING : compte seulement. */}

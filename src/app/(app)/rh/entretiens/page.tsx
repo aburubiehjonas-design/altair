@@ -1,3 +1,4 @@
+import { FormPending } from "@/components/ui/form-pending";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
@@ -178,6 +179,7 @@ export default async function RhInterviewsPage({
                 {row.hiredOn && (
                   <div className="flex flex-wrap items-start gap-2">
                     <form action={startInterviewAction}>
+                      <FormPending />
                       <input type="hidden" name="employeeId" value={row.employee.id} />
                       <input
                         type="hidden"

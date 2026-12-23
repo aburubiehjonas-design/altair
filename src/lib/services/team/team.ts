@@ -29,7 +29,7 @@ import {
 import { writeAudit } from "@/lib/services/core/audit";
 import { inAssistance } from "@/lib/services/core/assistance-guard";
 import { belowSmic } from "@/lib/team/minimum-wage";
-import { requireEstablishment } from "@/lib/services/core/scope";
+import { requireEstablishment, resolveEstablishmentScope } from "@/lib/services/core/scope";
 import { offboardEmployee, type ExitOutcome } from "@/lib/services/team/employee-exit";
 import { assertEmployeePeriodOpen } from "@/lib/services/finance/period-guard";
 import { D, addDays, computePayrollEstimate } from "@/lib/finance";
@@ -1322,12 +1322,18 @@ export async function getEmployee(
   };
 }
 
+/** Équipes proposées : celles des établissements accessibles seulement (audit multi-établissements du 23/12/2026). */
 export async function teamNames(ctx: AccessContext, dbx: DB = defaultDb) {
   assertPermission(ctx, "team.view");
   const rows = await dbx
     .selectDistinct({ team: schema.employees.team })
     .from(schema.employees)
-    .where(eq(schema.employees.organizationId, ctx.organizationId));
+    .where(
+      and(
+        eq(schema.employees.organizationId, ctx.organizationId),
+        inArray(schema.employees.establishmentId, await resolveEstablishmentScope(ctx, "all", dbx)),
+      ),
+    );
   return rows.map((r) => r.team).sort((a, b) => a.localeCompare(b, "fr"));
 }
 

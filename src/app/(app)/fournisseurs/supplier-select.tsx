@@ -7,6 +7,7 @@ import { cn } from "@/components/ui/cn";
 import type { SupplierDeletionPreview } from "@/lib/services/purchasing/supplier-deletion";
 import { deleteSuppliersAction, previewSupplierDeletionAction, setSuppliersFamilyAction } from "./actions";
 import { FamilyPicker } from "./family-picker";
+import { envoiSansCoupure, GESTE_COUPURE } from "@/lib/web/coupure-reseau";
 
 const plural = (n: number, one: string, many: string) => `${n.toLocaleString("fr-FR")} ${n > 1 ? many : one}`;
 
@@ -55,7 +56,10 @@ export function SupplierSelectList({
     start(async () => {
       setError(null);
       setDone(null);
-      const r = await previewSupplierDeletionAction([...selected]);
+      const r = await envoiSansCoupure(previewSupplierDeletionAction([...selected]), {
+        ok: false as const,
+        error: GESTE_COUPURE,
+      });
       if (!r.ok) {
         setError(r.error);
         return;
@@ -66,9 +70,12 @@ export function SupplierSelectList({
   const confirm = () =>
     start(async () => {
       if (!preview) return;
-      const r = await deleteSuppliersAction(
-        preview.lines.map((l) => l.id),
-        preview.totals.prices,
+      const r = await envoiSansCoupure(
+        deleteSuppliersAction(
+          preview.lines.map((l) => l.id),
+          preview.totals.prices,
+        ),
+        { ok: false as const, error: GESTE_COUPURE },
       );
       if (!r.ok) {
         setError(r.error);
@@ -90,7 +97,10 @@ export function SupplierSelectList({
   };
   const applyFamily = () =>
     start(async () => {
-      const r = await setSuppliersFamilyAction([...selected], family);
+      const r = await envoiSansCoupure(setSuppliersFamilyAction([...selected], family), {
+        ok: false as const,
+        error: GESTE_COUPURE,
+      });
       if (!r.ok) {
         setError(r.error);
         famDialog.current?.close();
