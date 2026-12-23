@@ -122,7 +122,7 @@ export default async function OperationsPage({
                     <span className="shrink-0 text-xs text-muted num sm:w-20">{day(t.bookingDate)}</span>
                     <Link
                       href={`/banque/operations/${t.id}?e=${est.id}`}
-                      className="min-w-0 flex-1 max-sm:basis-3/5 hover:text-accent"
+                      className="min-w-0 flex-1 max-sm:basis-full hover:text-accent"
                     >
                       <span className="block break-words sm:truncate">{t.label}</span>
                       <span className="block text-xs text-muted">
