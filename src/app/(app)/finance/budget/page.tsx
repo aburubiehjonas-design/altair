@@ -469,7 +469,7 @@ export default async function BudgetPage({
           <CardTitle hint="Somme des objectifs mensuels saisis. Le mois en cours compte au prorata des jours écoulés. Le réalisé est l'estimation d'ALTAIR.">
             Objectif de chiffre d&apos;affaires {goal.year}
           </CardTitle>
-          <dl className="grid gap-4 text-sm sm:grid-cols-2 lg:grid-cols-4">
+          <dl className="grid grid-cols-2 gap-4 text-sm lg:grid-cols-4">
             {(
               [
                 ["Objectif de l'année", goal.target && eur(goal.target)],

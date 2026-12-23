@@ -68,7 +68,7 @@ export async function EstablishmentComparison({
               <th className="text-right">Personnel</th>
               <th className="text-right">Achats</th>
               <th className="text-right">Bénéfice avant impôt</th>
-              <th className="text-right">Part du CA</th>
+              <th className="text-right">Bénéfice en % du CA</th>
             </tr>
           </thead>
           <tbody>

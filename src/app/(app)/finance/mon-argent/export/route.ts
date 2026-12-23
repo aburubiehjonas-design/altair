@@ -34,6 +34,8 @@ export async function GET(req: Request) {
       scopeName: scope.establishments.find((e) => e.id === scope.selection)?.name ?? "Tous les établissements",
       today: todayParis(),
       granularity,
+      // Le PDF porte l'alerte en bas de page ; Excel n'a pas de bas de page, elle suit le total.
+      withNote: format === "xlsx",
     });
     if (!table) return new Response(data.breakdownError ?? "Période invalide", { status: 400 });
     const bytes =

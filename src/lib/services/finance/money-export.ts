@@ -5,6 +5,7 @@
 import { Money, type Figure, type ProfitLine } from "@/lib/finance";
 import type { MyMoney } from "@/lib/services/team/my-money";
 import type { ExportTable } from "@/lib/purchasing/mercuriale-export";
+import { purchasesGap } from "@/lib/finance/purchases-check";
 import { fileSlug } from "@/lib/web/csv";
 
 export const MONEY_EXPORT_FORMATS = ["xlsx", "pdf"] as const;
@@ -31,7 +32,7 @@ const fr = (iso: string) => iso.split("-").reverse().join("/");
 
 export function buildMoneyExport(
   data: MyMoney,
-  opts: { scopeName: string; today: string; granularity: string },
+  opts: { scopeName: string; today: string; granularity: string; withNote?: boolean },
 ): ExportTable | null {
   const b = data.breakdown;
   if (!b) return null;
@@ -68,14 +69,24 @@ export function buildMoneyExport(
     opts.granularity === "hour" && b.hourly
       ? row(`Journée du ${fr(b.hourly.date)}`, b.rows[0]!.line, b.rows[0]!.compare?.line)
       : row("Total", totalLine(b.total.line, cur), b.total.compare?.line);
+  // Même alerte que la page : sans elle, un fichier transmis seul ferait croire à un bénéfice trop beau.
+  const value = (y: MyMoney["years"][number] | undefined, k: string) =>
+    y?.cards.find((c) => c.key === k)?.amount.value ?? null;
+  const gap = purchasesGap(
+    { purchasesHt: value(cur, "purchases"), revenueHt: value(cur, "revenue") },
+    { purchasesHt: value(before, "purchases"), revenueHt: value(before, "revenue") },
+  );
+  const note = gap
+    ? `Achats sans doute incomplets : ${gap.currentPct.replace(".", ",")} % du CA, contre ${gap.usualPct.replace(".", ",")} % en ${previous}. Bénéfice trop haut.`
+    : null;
   return {
     title: `Mon argent - ${opts.scopeName}`,
     subtitle: `Du ${fr(data.period.from)} au ${fr(data.period.to)}, montants HT. Estimation de gestion : la comptabilité officielle est dans Pennylane.`,
     fileBase: `mon-argent-${fileSlug(opts.scopeName)}-${data.period.from}-${data.period.to}`,
     head: HEAD,
-    rows: [...lines, total],
+    rows: [...lines, total, ...(note && opts.withNote ? [[note, ...HEAD.slice(1).map(() => "")]] : [])],
     money: HEAD.slice(1),
     widths: [16, 12, 12, 12, 12, 14, 12, 12],
-    footer: `Estimation ALTAIR du ${fr(opts.today)}`,
+    footer: [`Estimation ALTAIR du ${fr(opts.today)}`, note].filter(Boolean).join(" · "),
   };
 }

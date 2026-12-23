@@ -149,6 +149,23 @@ describe("export de Mon argent (C19-015)", () => {
     expect(xml).toContain("Donnée manquante");
   });
 
+  it("achats incomplets : l'alerte de la page suit le fichier", () => {
+    const year = (label: string, purchases: string) => ({
+      label,
+      cards: [
+        { key: "revenue", amount: f("10000") },
+        { key: "purchases", amount: f(purchases) },
+      ],
+    });
+    const gap = { ...data, years: [year("2026", "100"), year("2025", "3000")] } as unknown as MyMoney;
+    const opts = { scopeName: "x", today: "2026-12-23", granularity: "day" };
+    expect(buildMoneyExport(gap, opts)!.footer).toMatch(
+      /Achats sans doute incomplets : 1(,0)? % du CA, contre 30(,0)? % en 2025/,
+    );
+    expect(buildMoneyExport(gap, { ...opts, withNote: true })!.rows.at(-1)![0]).toMatch(/Bénéfice trop haut/);
+    expect(table.footer).toBe("Estimation ALTAIR du 23/12/2026");
+  });
+
   it("PDF lisible, et rien sans détail", async () => {
     const bytes = await renderExportPdf(table);
     expect(Buffer.from(bytes.slice(0, 5)).toString()).toBe("%PDF-");
