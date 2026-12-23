@@ -189,12 +189,13 @@ export default async function OffersComparisonPage({
                       <th className="text-right">Références</th>
                       <th>Le moins cher sur</th>
                       <th className="text-right">Écart moyen</th>
+                      {/* Économies juste après les prix : sur tablette, la dernière colonne sortait de l'écran (audit 23/12). */}
+                      <th className="text-right">Économies possibles</th>
                       <th>Frais de livraison</th>
                       <th className="text-right">Franco</th>
                       <th>Jours de livraison</th>
                       <th className="text-center">Heure limite</th>
                       <th>Mercuriale</th>
-                      <th className="text-right">Économies possibles</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -245,6 +246,16 @@ export default async function OffersComparisonPage({
                           >
                             {r.avgGapPct === null ? "—" : r.avgGapPct.isZero() ? "0 %" : pct(r.avgGapPct)}
                           </td>
+                          <td
+                            className="num text-right font-semibold"
+                            title={
+                              r.savingProducts
+                                ? `${pluriel(r.savingProducts, "produit")} achetés chez lui moins chers ailleurs · estimation`
+                                : undefined
+                            }
+                          >
+                            {r.saving.amount.gt(0) ? eur0(r.saving.amount) : <span className="text-success">0 €</span>}
+                          </td>
                           <td className="text-meta">{fee ?? missing}</td>
                           <td className="num text-right">{sup.minOrderHt ? eur0(new D(sup.minOrderHt)) : missing}</td>
                           <td>
@@ -284,16 +295,6 @@ export default async function OffersComparisonPage({
                             ) : (
                               missing
                             )}
-                          </td>
-                          <td
-                            className="num text-right font-semibold"
-                            title={
-                              r.savingProducts
-                                ? `${pluriel(r.savingProducts, "produit")} achetés chez lui moins chers ailleurs · estimation`
-                                : undefined
-                            }
-                          >
-                            {r.saving.amount.gt(0) ? eur0(r.saving.amount) : <span className="text-success">0 €</span>}
                           </td>
                         </tr>
                       );
