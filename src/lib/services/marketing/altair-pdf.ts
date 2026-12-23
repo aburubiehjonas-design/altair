@@ -8,7 +8,9 @@
  */
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { db as defaultDb, type DB } from "@/lib/db/pool";
+import { withTenant } from "@/lib/db/tenant";
 import { PdfEngineError } from "@/lib/pdf-engine/exec";
+import { cancelJob, deleteOwnerJobs, readJob, runJob, type JobView } from "@/lib/pdf-engine/jobs";
 import { qcVerdict } from "@/lib/pdf-engine/qc";
 import { deleteOwnerResults, readResult } from "@/lib/pdf-engine/results";
 import { deleteOwnerUploads } from "@/lib/fichiers/upload-staging";
@@ -47,6 +49,39 @@ export async function runStudioTool(
     },
   });
   return r;
+}
+
+/** Fin d'un traitement suivi : le résultat, ou le message d'erreur à montrer. */
+export type StudioOutcome =
+  { ok: true; result: PdfToolResult } | { ok: false; message: string; reason?: string | null };
+
+/**
+ * Lance un outil ; au-delà de quelques secondes, rend le numéro du travail à suivre (`readStudioJob`). `onError` écrit
+ * le message lisible. L'isolation de l'organisation est posée ici : le travail continue après la fin de la requête.
+ */
+export async function startStudioTool(
+  ctx: AccessContext,
+  tool: string,
+  inputs: InputFile[],
+  options: Record<string, string>,
+  onError: (e: unknown) => StudioOutcome,
+): Promise<{ value: StudioOutcome } | { jobId: string }> {
+  assertPermission(ctx, "marketing.view");
+  return runJob<StudioOutcome>(owner(ctx), () =>
+    withTenant(ctx.organizationId, () => runStudioTool(ctx, tool, inputs, options))
+      .then((result): StudioOutcome => ({ ok: true, result }))
+      .catch(onError),
+  );
+}
+
+export async function readStudioJob(ctx: AccessContext, id: string): Promise<JobView<StudioOutcome>> {
+  assertPermission(ctx, "marketing.view");
+  return readJob<StudioOutcome>(owner(ctx), id);
+}
+
+export async function cancelStudioJob(ctx: AccessContext, id: string): Promise<boolean> {
+  assertPermission(ctx, "marketing.view");
+  return cancelJob(owner(ctx), id);
 }
 
 export async function previewStudioPages(ctx: AccessContext, input: InputFile): Promise<PagePreview> {
@@ -110,6 +145,7 @@ export async function saveStudioResult(
 /** « Effacer maintenant » : tous les fichiers déposés et produits de l'utilisateur sont supprimés du serveur. */
 export async function eraseStudioFiles(ctx: AccessContext, dbx: DB = defaultDb): Promise<{ effaces: number }> {
   assertPermission(ctx, "marketing.view");
+  await deleteOwnerJobs(owner(ctx));
   const [produits, deposes] = await Promise.all([deleteOwnerResults(owner(ctx)), deleteOwnerUploads(owner(ctx))]);
   await writeAudit(dbx, {
     organizationId: ctx.organizationId,

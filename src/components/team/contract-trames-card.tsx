@@ -1,6 +1,7 @@
 import type { AccessContext } from "@/lib/auth/permissions";
 import { listTrames } from "@/lib/services/team/contract-trames";
 import { ActionForm } from "@/components/ui/action-form";
+import { PhoneFold } from "@/components/ui/phone-fold";
 import { PhoneMore } from "@/components/ui/phone-more";
 import { Badge, Card, CardTitle, tableClass } from "@/components/ui/primitives";
 import { deleteTrameAction, uploadTramesAction } from "@/app/(app)/equipe/employeur/trames-actions";
@@ -55,72 +56,74 @@ export async function ContractTramesCard({
           et la trame déposée remplace celle du même poste.
         </p>
       </ActionForm>
-      {/* 21 postes : au téléphone, les 10 premiers puis « Afficher les 11 suivantes » (audit du 23/12, page de 6 écrans). */}
-      <PhoneMore count={rows.length} step={10}>
-        <div className="mt-4 overflow-x-auto">
-          <table className={tableClass} data-trames>
-            <thead>
-              <tr>
-                <th>N°</th>
-                <th>Poste</th>
-                <th>Classification</th>
-                <th>Trame</th>
-                <th>
-                  <span className="sr-only">Actions</span>
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((r) => (
-                <tr key={r.position} data-trame-poste={r.position}>
-                  <td className="!min-w-0 text-muted">{String(r.number).padStart(2, "0")}</td>
-                  <td>
-                    <p className="font-medium">{r.position}</p>
-                    <p className="text-xs text-muted">{r.pole}</p>
-                  </td>
-                  <td className="text-xs">{r.expected}</td>
-                  <td>
-                    {r.trame ? (
-                      <>
-                        <Badge tone="success">Déposée</Badge>
-                        <p className="mt-1 text-xs text-muted">
-                          {r.trame.fileName} · {when(r.trame.uploadedAt)}
-                        </p>
-                        {r.trame.trameTitle !== r.position && (
-                          <p className="text-xs text-muted">Intitulé de la trame : {r.trame.trameTitle}</p>
-                        )}
-                      </>
-                    ) : (
-                      <Badge tone="neutral">Modèle ALTAIR</Badge>
-                    )}
-                  </td>
-                  <td>
-                    {r.trame && (
-                      <div className="flex gap-1.5">
-                        <a
-                          href={`/equipe/employeur/trame?${new URLSearchParams({ e: establishmentId, poste: r.position }).toString()}`}
-                          className={small}
-                        >
-                          Word
-                        </a>
-                        <ActionForm
-                          action={deleteTrameAction}
-                          hidden={{ establishmentId, position: r.position }}
-                          submit="Retirer"
-                          pending="…"
-                          buttonClass={small}
-                          className="space-y-0"
-                          confirm={`Retirer la trame de ${r.position} ? Ce poste reprendra le modèle ALTAIR.`}
-                        />
-                      </div>
-                    )}
-                  </td>
+      {/* 21 postes : au téléphone, la liste est repliée et son titre dit où en est l'établissement (audit 360° C07-014). */}
+      <PhoneFold label={`Les ${rows.length} postes : ${done} avec votre trame`} className="mt-4">
+        <PhoneMore count={rows.length} step={10}>
+          <div className="overflow-x-auto">
+            <table className={tableClass} data-trames>
+              <thead>
+                <tr>
+                  <th>N°</th>
+                  <th>Poste</th>
+                  <th>Classification</th>
+                  <th>Trame</th>
+                  <th>
+                    <span className="sr-only">Actions</span>
+                  </th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </PhoneMore>
+              </thead>
+              <tbody>
+                {rows.map((r) => (
+                  <tr key={r.position} data-trame-poste={r.position}>
+                    <td className="!min-w-0 text-muted">{String(r.number).padStart(2, "0")}</td>
+                    <td>
+                      <p className="font-medium">{r.position}</p>
+                      <p className="text-xs text-muted">{r.pole}</p>
+                    </td>
+                    <td className="text-xs">{r.expected}</td>
+                    <td>
+                      {r.trame ? (
+                        <>
+                          <Badge tone="success">Déposée</Badge>
+                          <p className="mt-1 text-xs text-muted">
+                            {r.trame.fileName} · {when(r.trame.uploadedAt)}
+                          </p>
+                          {r.trame.trameTitle !== r.position && (
+                            <p className="text-xs text-muted">Intitulé de la trame : {r.trame.trameTitle}</p>
+                          )}
+                        </>
+                      ) : (
+                        <Badge tone="neutral">Modèle ALTAIR</Badge>
+                      )}
+                    </td>
+                    <td>
+                      {r.trame && (
+                        <div className="flex gap-1.5">
+                          <a
+                            href={`/equipe/employeur/trame?${new URLSearchParams({ e: establishmentId, poste: r.position }).toString()}`}
+                            className={small}
+                          >
+                            Word
+                          </a>
+                          <ActionForm
+                            action={deleteTrameAction}
+                            hidden={{ establishmentId, position: r.position }}
+                            submit="Retirer"
+                            pending="…"
+                            buttonClass={small}
+                            className="space-y-0"
+                            confirm={`Retirer la trame de ${r.position} ? Ce poste reprendra le modèle ALTAIR.`}
+                          />
+                        </div>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </PhoneMore>
+      </PhoneFold>
     </Card>
   );
 }

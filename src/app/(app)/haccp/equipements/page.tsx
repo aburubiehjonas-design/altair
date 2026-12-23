@@ -94,13 +94,15 @@ export default async function EquipmentPage({
               )
             ) : (
               <div className="overflow-x-auto">
-                <table className={tableClass}>
+                <table data-cartes className={tableClass}>
                   <thead>
                     <tr>
                       <th>Équipement</th>
                       <th>Plage (repère)</th>
                       <th>Relevés / jour</th>
-                      <th></th>
+                      <th>
+                        <span className="sr-only">Actions</span>
+                      </th>
                     </tr>
                   </thead>
                   <tbody>
@@ -115,21 +117,23 @@ export default async function EquipmentPage({
                           </p>
                           {e.archivedAt && <Badge>retiré</Badge>}
                         </td>
-                        <td className="whitespace-nowrap text-sm">
+                        <td data-label="Plage (repère)" className="whitespace-nowrap text-sm">
                           {e.tempTracked ? (
                             formatRange(e.tempMin, e.tempMax)
                           ) : (
                             <span className="text-muted">non suivi</span>
                           )}
                         </td>
-                        <td className="num">{e.tempTracked ? e.readingsPerDay : "—"}</td>
+                        <td data-label="Relevés / jour" className="num">
+                          {e.tempTracked ? e.readingsPerDay : "—"}
+                        </td>
                         <td className="text-right whitespace-nowrap">
                           {canManage && (
-                            <span className="inline-flex items-center gap-1 text-xs">
+                            <span className="inline-flex items-start gap-1 text-xs max-sm:-ml-2.5">
                               {!e.archivedAt && (
                                 <Link
                                   href={`/haccp/equipements?e=${est.id}&edit=${e.id}`}
-                                  className="inline-flex h-8 items-center rounded-btn px-2.5 text-meta font-semibold text-accent hover:bg-accent-soft"
+                                  className="inline-flex h-8 items-center rounded-btn px-2.5 max-sm:h-11 text-meta font-semibold text-accent hover:bg-accent-soft"
                                 >
                                   Modifier
                                 </Link>
@@ -141,7 +145,7 @@ export default async function EquipmentPage({
                                   <input type="hidden" name="archived" value="0" />
                                   <button
                                     type="submit"
-                                    className="inline-flex h-8 items-center rounded-btn px-2.5 text-meta font-semibold text-muted hover:bg-surface-2 hover:text-fg"
+                                    className="inline-flex h-8 items-center rounded-btn px-2.5 max-sm:h-11 text-meta font-semibold text-muted hover:bg-surface-2 hover:text-fg"
                                   >
                                     Réactiver
                                   </button>
@@ -154,7 +158,7 @@ export default async function EquipmentPage({
                                   submit="Supprimer"
                                   pending="…"
                                   confirm={`Supprimer « ${e.name} » ? S'il a déjà des relevés, ils restent dans les registres.`}
-                                  buttonClass="inline-flex h-8 items-center rounded-btn px-2.5 text-meta font-semibold text-danger hover:bg-danger/10 disabled:opacity-50"
+                                  buttonClass="inline-flex h-8 items-center rounded-btn px-2.5 max-sm:h-11 text-meta font-semibold text-danger hover:bg-danger/10 disabled:opacity-50"
                                 />
                               )}
                             </span>

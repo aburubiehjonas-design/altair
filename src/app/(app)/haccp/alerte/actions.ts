@@ -1,4 +1,5 @@
 "use server";
+import { uneSeuleFois } from "@/lib/web/une-seule-fois";
 import { revalidatePath } from "next/cache";
 import { ZodError } from "zod";
 import { requirePage } from "@/lib/auth/session";
@@ -32,14 +33,16 @@ export async function supplierRecallAction(_p: AlertState, f: FormData): Promise
   f = asForm(f);
   const s = await requirePage("haccp.record");
   try {
-    const r = await startSupplierRecall(s.ctx, {
-      establishmentIds: f.getAll("establishmentId").map(String),
-      fallbackEstablishmentId: str(f, "fallbackId") || null,
-      product: str(f, "product"),
-      lot: str(f, "lot"),
-      supplier: str(f, "supplier"),
-      reason: str(f, "reason"),
-    });
+    const r = await uneSeuleFois(f, s.ctx.userId, () =>
+      startSupplierRecall(s.ctx, {
+        establishmentIds: f.getAll("establishmentId").map(String),
+        fallbackEstablishmentId: str(f, "fallbackId") || null,
+        product: str(f, "product"),
+        lot: str(f, "lot"),
+        supplier: str(f, "supplier"),
+        reason: str(f, "reason"),
+      }),
+    );
     revalidatePath("/haccp/actions-correctives");
     const items: AlertItem[] = [
       ...r.found.preparations.map((p) => ({
@@ -66,13 +69,15 @@ export async function tiacAction(_p: AlertState, f: FormData): Promise<AlertStat
   f = asForm(f);
   const s = await requirePage("haccp.record");
   try {
-    const r = await startTiacSuspicion(s.ctx, {
-      establishmentId: str(f, "establishmentId"),
-      mealDate: str(f, "mealDate"),
-      dishes: str(f, "dishes"),
-      sickCount: str(f, "sickCount"),
-      symptoms: str(f, "symptoms"),
-    });
+    const r = await uneSeuleFois(f, s.ctx.userId, () =>
+      startTiacSuspicion(s.ctx, {
+        establishmentId: str(f, "establishmentId"),
+        mealDate: str(f, "mealDate"),
+        dishes: str(f, "dishes"),
+        sickCount: str(f, "sickCount"),
+        symptoms: str(f, "symptoms"),
+      }),
+    );
     revalidatePath("/haccp/actions-correctives");
     const items: AlertItem[] = [
       ...r.witnesses.map((w) => ({

@@ -475,7 +475,7 @@ export async function setupGuide(ctx: AccessContext, dbx: DB = defaultDb): Promi
       phase: "pilotage",
       label: "Importer ses documents administratifs",
       hint: "Bail, assurances, licence, Kbis : avec leur date d'échéance pour être prévenu.",
-      href: "/documents",
+      href: "/administratif/documents",
       status: doneIf(docs),
       optional: false,
       missing: [],

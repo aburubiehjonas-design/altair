@@ -42,7 +42,7 @@ beforeAll(async () => {
   await resetTestDatabase();
   A = await makeTenant("DpaeSociete");
   B = await makeTenant("Autre");
-  const co = await createCompany(A.ctx, { legalName: "Dpae Restauration SAS", legalForm: "SAS", siren: "123456789" });
+  const co = await createCompany(A.ctx, { legalName: "Dpae Restauration SAS", legalForm: "SAS", siren: "123456782" });
   est = (
     await createEstablishment(A.ctx, {
       companyId: co.id,

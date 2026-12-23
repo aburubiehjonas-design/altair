@@ -1,3 +1,4 @@
+import { MonthInput } from "@/components/ui/month-input";
 import Link from "next/link";
 import { AlertTriangle, ChevronLeft, ChevronRight, PenLine, Printer } from "lucide-react";
 import { StatsDockToggle } from "@/components/planning/stats-dock";
@@ -121,9 +122,8 @@ export function PlanningToolbar({ v }: { v: PlanningView }) {
                 Planning du mois (tableau)
               </label>
               <div className="flex gap-1.5">
-                <input
+                <MonthInput
                   id="export-mois"
-                  type="month"
                   name="mois"
                   required
                   defaultValue={addDays(monday, 3).slice(0, 7)}

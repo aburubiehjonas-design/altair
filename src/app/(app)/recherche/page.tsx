@@ -7,7 +7,8 @@ import { viewOf } from "@/lib/modules/packs";
 import { isCentralPurchasing } from "@/lib/purchasing/central";
 import { openSearchGroups } from "@/lib/search/visible";
 import { searchPages } from "@/lib/search/pages";
-import { menuCategories } from "../menu-categories";
+import { searchSettings, withSettings } from "@/lib/shell/settings-index";
+import { menuCategories, settingEntries } from "../menu-categories";
 import { hasPermission } from "@/lib/auth/permissions";
 import { Card, CardTitle, EmptyState, PageHeader } from "@/components/ui/primitives";
 
@@ -29,14 +30,18 @@ export default async function SearchPage({
   const pages = searchPages(menuCategories(s), found.q, (permission) =>
     hasPermission(s.ctx, permission as Parameters<typeof hasPermission>[1]),
   );
-  const groups = openSearchGroups(pages ? [pages, ...found.groups] : found.groups, viewOf(s.org), central);
+  const groups = openSearchGroups(
+    withSettings(pages, searchSettings(settingEntries(s), found.q), found.groups),
+    viewOf(s.org),
+    central,
+  );
   const total = groups.reduce((a, g) => a + g.items.length, 0);
   return (
     <>
       <PageHeader
         eyebrow="ALTAIR"
         title="Recherche"
-        description="Une page, un nom, un produit, une facture, un frigo ou un lot : ALTAIR cherche partout où votre rôle a accès."
+        description="Une page, un réglage, un nom, un produit, une facture ou un lot : ALTAIR cherche partout où votre rôle a accès."
       />
       <form method="get" action="/recherche" role="search" className="mb-6 flex gap-2">
         <label htmlFor="search-q" className="sr-only">

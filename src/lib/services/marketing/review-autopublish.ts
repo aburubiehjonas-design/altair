@@ -12,7 +12,7 @@
  * - Arrêt d'urgence des automatisations, organisation de démonstration : rien n'est publié. 5 essais au plus.
  * - Audit de chaque essai de publication (au nom de la personne qui a activé la publication automatique).
  */
-import { and, desc, eq, inArray, isNotNull, isNull, lt, lte, or, sql } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, isNotNull, isNull, lt, lte, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import {
@@ -56,6 +56,7 @@ import {
   RETRY_DELAYS_MIN,
   parisHourOf,
 } from "@/lib/google/publishing";
+import { isRejected, replyStateOf, splitTranslation } from "@/lib/google/moderation";
 import { writeAudit } from "@/lib/services/core/audit";
 import { replyKeywords } from "@/lib/services/marketing/reply-keywords";
 import { notify } from "@/lib/services/core/feedback";
@@ -188,7 +189,8 @@ async function draftFor(
   const name = est?.name ?? "notre établissement";
   const level = pol.levels[Number(levelOf(review.rating)) as Level];
   // v0.611.4 : sans modèle du porteur, ALTAIR répond dans la langue de l'avis (français ou anglais).
-  const detected = reviewLanguage(review.text);
+  const original = splitTranslation(review.text).original;
+  const detected = reviewLanguage(original);
   const language = !level.template && detected ? detected : pol.language;
   const d = buildReplyDraft(review, {
     establishment: name,
@@ -200,7 +202,7 @@ async function draftFor(
     language,
     forbiddenWords: pol.forbiddenWords,
   });
-  const check = checkAutoReply(review, d.text, language);
+  const check = checkAutoReply({ ...review, text: original }, d.text, language);
   return {
     text: d.text,
     blocked: d.blocked,
@@ -971,6 +973,24 @@ export async function publishDueReplies(
         lt(P.attempts, MAX_ATTEMPTS),
       ),
     );
+  // Interrompue au dernier essai : elle restait « en cours » pour toujours, sans possibilité de la reprendre.
+  await dbx
+    .update(P)
+    .set({
+      status: "failed",
+      lastError:
+        "Publication interrompue au dernier essai : vérifiez l'avis sur Google, puis publiez de nouveau si besoin.",
+      nextAttemptAt: null,
+      updatedAt: now,
+    })
+    .where(
+      and(
+        eq(P.organizationId, organizationId),
+        eq(P.status, "publishing"),
+        lt(P.updatedAt, new Date(now.getTime() - 30 * 60_000)),
+        gte(P.attempts, MAX_ATTEMPTS),
+      ),
+    );
   const due = await dbx
     .select()
     .from(P)
@@ -1244,6 +1264,8 @@ async function publishOne(
       existing &&
       typeof existing.comment === "string" &&
       existing.comment.trim() &&
+      // Réponse refusée par Google (invisible) : la nouvelle la remplace.
+      !isRejected(replyStateOf(g)) &&
       !(correcting && hasLeftoverMarker(existing.comment))
     ) {
       const at = new Date(typeof existing.updateTime === "string" ? existing.updateTime : now.toISOString());
@@ -1333,6 +1355,23 @@ async function loadPublication(ctx: AccessContext, reviewId: string, dbx: DB) {
 }
 const EDITABLE = ["scheduled", "blocked", "failed"];
 
+/** Réponse écrite par une personne : taille, mots interdits et marqueurs vérifiés avant de la prévoir. */
+async function checkReplyText(ctx: AccessContext, establishmentId: string, text: string, dbx: DB) {
+  const t = text.replace(/\r\n?/g, "\n").trim();
+  if (t.length < 5) throw new AutopublishError("Réponse trop courte.");
+  if (bytes(t) > REPLY_MAX_BYTES)
+    throw new AutopublishError(`Réponse trop longue pour Google (${REPLY_MAX_BYTES} octets au plus).`);
+  const bad = findForbiddenWords(
+    t,
+    (await reputationPolicyFor(ctx, [establishmentId], dbx)).get(establishmentId)!.forbiddenWords,
+  );
+  if (bad.length) throw new AutopublishError(`La réponse contient un mot interdit : « ${bad[0]} ».`);
+  const markers = leftoverMarkers(t);
+  if (markers.length)
+    throw new AutopublishError(`« ${markers[0]} » ne sera pas remplacé : écrivez le prénom du client ou retirez-le.`);
+  return t;
+}
+
 /** Modifier la réponse prévue (ou bloquée) : mots interdits et taille revérifiés ; une réponse bloquée corrigée redevient prévue. */
 export async function editScheduledReply(
   ctx: AccessContext,
@@ -1343,18 +1382,7 @@ export async function editScheduledReply(
 ) {
   const p = await loadPublication(ctx, reviewId, dbx);
   if (!EDITABLE.includes(p.status)) throw new AutopublishError("Cette réponse n'est plus modifiable.");
-  const t = text.trim();
-  if (t.length < 5) throw new AutopublishError("Réponse trop courte.");
-  if (bytes(t) > REPLY_MAX_BYTES)
-    throw new AutopublishError(`Réponse trop longue pour Google (${REPLY_MAX_BYTES} octets au plus).`);
-  const bad = findForbiddenWords(
-    t,
-    (await reputationPolicyFor(ctx, [p.establishmentId], dbx)).get(p.establishmentId)!.forbiddenWords,
-  );
-  if (bad.length) throw new AutopublishError(`La réponse contient un mot interdit : « ${bad[0]} ».`);
-  const markers = leftoverMarkers(t);
-  if (markers.length)
-    throw new AutopublishError(`« ${markers[0]} » ne sera pas remplacé : écrivez le prénom du client ou retirez-le.`);
+  const t = await checkReplyText(ctx, p.establishmentId, text, dbx);
   const when = p.scheduledFor && p.scheduledFor > now ? p.scheduledFor : now;
   await dbx.transaction(async (tx) => {
     await tx
@@ -1379,6 +1407,80 @@ export async function editScheduledReply(
       entityType: "review",
       entityId: reviewId,
       before: { status: p.status },
+      after: { status: "scheduled" },
+    });
+  });
+}
+
+/** Une personne peut-elle publier sa réponse sur Google depuis la page de l'avis ? (fiche reliée, avis lu chez Google) */
+export async function canPublishReply(
+  ctx: AccessContext,
+  review: Pick<typeof V.$inferSelect, "source" | "externalName" | "establishmentId">,
+  dbx: DB = defaultDb,
+) {
+  assertPermission(ctx, "reviews.view");
+  if (review.source !== "google" || !review.externalName) return false;
+  if (await orgIsDemo(ctx.organizationId, dbx)) return false;
+  return (
+    isConnected(await orgConnection(ctx.organizationId, dbx)) &&
+    !!locationOf(await establishmentConnection(ctx.organizationId, review.establishmentId, dbx))
+  );
+}
+
+/**
+ * « Publier sur Google » (K-224) : la réponse relue par une personne part au prochain passage, avec ses droits et les mêmes
+ * contrôles que les autres (mots interdits, taille, jamais par-dessus une réponse déjà en ligne, arrêt d'urgence, 8 h – 22 h).
+ */
+export async function publishReply(
+  ctx: AccessContext,
+  reviewId: string,
+  text: string,
+  now: Date = new Date(),
+  dbx: DB = defaultDb,
+) {
+  assertPermission(ctx, "reviews.manage");
+  const introuvable = () => new AutopublishError("Avis introuvable.", { code: "introuvable" });
+  if (!/^[0-9a-f-]{36}$/i.test(reviewId)) throw introuvable();
+  const [r] = await dbx
+    .select()
+    .from(V)
+    .where(and(eq(V.id, reviewId), eq(V.organizationId, ctx.organizationId)));
+  if (!r) throw introuvable();
+  await requireEstablishment(ctx, r.establishmentId, dbx);
+  if (await orgIsDemo(ctx.organizationId, dbx))
+    throw new AutopublishError("Organisation de démonstration : rien n'est publié sur Google.");
+  if (!(await canPublishReply(ctx, r, dbx)))
+    throw new AutopublishError("Reliez d'abord la fiche Google de cet établissement (Réglages › Connexions).");
+  if (r.replyText) throw new AutopublishError("Cet avis a déjà une réponse.");
+  const t = await checkReplyText(ctx, r.establishmentId, text, dbx);
+  const values = {
+    status: "scheduled",
+    rating: r.rating,
+    text: t,
+    scheduledFor: now,
+    nextAttemptAt: now,
+    attempts: 0,
+    blockedWords: null,
+    lastError: null,
+    requestedBy: ctx.userId,
+    publishedAt: null,
+    googleReplyState: null,
+    updatedAt: now,
+  };
+  await dbx.transaction(async (tx) => {
+    const [done] = await tx
+      .insert(P)
+      .values({ organizationId: ctx.organizationId, establishmentId: r.establishmentId, reviewId, ...values })
+      .onConflictDoUpdate({ target: P.reviewId, set: values, setWhere: sql`${P.status} <> 'publishing'` })
+      .returning({ id: P.id });
+    if (!done)
+      throw new AutopublishError("Une réponse est en cours de publication : rechargez la page dans une minute.");
+    await writeAudit(tx, {
+      organizationId: ctx.organizationId,
+      userId: ctx.userId,
+      action: "review.reply_publish",
+      entityType: "review",
+      entityId: reviewId,
       after: { status: "scheduled" },
     });
   });
