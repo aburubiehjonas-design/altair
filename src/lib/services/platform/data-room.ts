@@ -12,6 +12,7 @@
  */
 import { sql } from "drizzle-orm";
 import { db as defaultDb, type DB } from "@/lib/db/pool";
+import { PURGED_SIGNUP_NAME } from "@/lib/platform/client-filters";
 import { withoutTenant } from "@/lib/db/tenant";
 import { assertPlatformAdmin } from "@/lib/services/platform/platform";
 
@@ -196,6 +197,18 @@ export function addMonths(month: string, n: number): string {
   return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}`;
 }
 
+/** Départs par mois : part des comptes ouverts au 1er du mois ; null quand aucun compte n'était ouvert. */
+export function churnByMonth(
+  accounts: { joined: string; left: string | null }[],
+  months: readonly string[],
+): { month: string; openAtStart: number; left: number; rate: number | null }[] {
+  return months.map((month) => {
+    const open = accounts.filter((a) => a.joined < month && (a.left === null || a.left >= month)).length;
+    const left = accounts.filter((a) => a.joined < month && a.left === month).length;
+    return { month, openAtStart: open, left, rate: open ? Math.round((left / open) * 1000) / 10 : null };
+  });
+}
+
 export type DataRoom = {
   generatedAt: Date;
   accounts: { open: number; deleted: number; closing: number; establishments: number; people: number };
@@ -206,6 +219,10 @@ export type DataRoom = {
   signups: { month: string; n: number }[];
   /** Cohortes mensuelles (12 derniers mois) : taille et rétention à M+1, M+3, M+6. */
   cohorts: { month: string; size: number; retention: (number | null)[] }[];
+  /** Parcours des inscriptions en ligne des 90 derniers jours : du formulaire à l'usage régulier. */
+  funnel: { key: string; label: string; n: number }[];
+  /** Départs par mois (12 derniers mois) : fermetures demandées ou comptes supprimés, part des comptes ouverts au 1er. */
+  churn: { month: string; openAtStart: number; left: number; rate: number | null }[];
   /** Usage par module sur 30 jours : comptes distincts et nombre d'actions. */
   modules: { module: DataRoomModule; orgs: number; actions: number }[];
 };
@@ -218,7 +235,9 @@ export async function dataRoom(adminUserId: string, dbx: DB = defaultDb, now: Da
   await assertPlatformAdmin(adminUserId, dbx);
   // Lecture de toutes les organisations : console du super-administrateur (voir l'en-tête).
   return withoutTenant(async () => {
-    const real = sql`o.is_demo = false AND o.is_test = false`;
+    // Une inscription jamais confirmée puis effacée n'a jamais été un client (C14-004) : comptée dans le parcours seulement.
+    const accountsOnly = sql`o.is_demo = false AND o.is_test = false`;
+    const real = sql`${accountsOnly} AND o.name <> ${PURGED_SIGNUP_NAME}`;
     const excluded = sql.raw(NOT_ACTIVITY.map((f) => `'${f}'`).join(","));
     // Actions qui comptent comme usage réel, pour les comptes réels.
     const activity = sql`
@@ -235,7 +254,7 @@ export async function dataRoom(adminUserId: string, dbx: DB = defaultDb, now: Da
         count(*) FILTER (WHERE o.deleted_at IS NOT NULL)::int AS deleted,
         count(*) FILTER (WHERE o.deleted_at IS NULL AND o.closure_requested_at IS NOT NULL)::int AS closing,
         (SELECT count(*)::int FROM establishments e JOIN organizations o2 ON o2.id = e.organization_id
-          WHERE o2.is_demo = false AND o2.is_test = false AND o2.deleted_at IS NULL) AS establishments,
+          WHERE o2.is_demo = false AND o2.is_test = false AND o2.deleted_at IS NULL AND o2.name <> ${PURGED_SIGNUP_NAME}) AS establishments,
         (SELECT count(DISTINCT m.user_id)::int FROM memberships m JOIN organizations o3 ON o3.id = m.organization_id
           WHERE o3.is_demo = false AND o3.is_test = false AND o3.deleted_at IS NULL) AS people
       FROM organizations o WHERE ${real}`,
@@ -270,6 +289,30 @@ export async function dataRoom(adminUserId: string, dbx: DB = defaultDb, now: Da
       dbx,
       sql`SELECT split_part(action, '.', 1) AS family, org::text AS org, count(*)::int AS actions
       FROM (${activity} AND l.created_at > ${t(30)}) a GROUP BY 1, 2`,
+    );
+
+    const [fun] = await rows(
+      dbx,
+      sql`SELECT count(*)::int AS signups,
+        count(*) FILTER (WHERE confirmed)::int AS confirmed,
+        count(*) FILTER (WHERE confirmed AND chosen)::int AS chosen,
+        count(*) FILTER (WHERE confirmed AND chosen AND used)::int AS used,
+        count(*) FILTER (WHERE confirmed AND chosen AND used AND recent)::int AS recent
+      FROM (
+        SELECT o.name <> ${PURGED_SIGNUP_NAME} AND NOT EXISTS (
+            SELECT 1 FROM memberships m JOIN users u ON u.id = m.user_id
+            WHERE m.organization_id = o.id AND m.role = 'owner' AND u.email_verification_pending) AS confirmed,
+          o.modules_chosen_at IS NOT NULL AS chosen,
+          EXISTS (SELECT 1 FROM (${activity}) a WHERE a.org = o.id) AS used,
+          EXISTS (SELECT 1 FROM (${activity} AND l.created_at > ${t(7)}) a WHERE a.org = o.id) AS recent
+        FROM organizations o WHERE ${accountsOnly} AND o.created_via = 'inscription' AND o.created_at > ${t(90)}
+      ) s`,
+    );
+    const lifeRows = await rows(
+      dbx,
+      sql`SELECT to_char(o.created_at AT TIME ZONE 'Europe/Paris', 'YYYY-MM') AS joined,
+        to_char(coalesce(o.closure_requested_at, o.deleted_at) AT TIME ZONE 'Europe/Paris', 'YYYY-MM') AS left_month
+      FROM organizations o WHERE ${real}`,
     );
 
     // Semaines : les 12 dernières, une ligne même vide (0 = mesuré, aucune action).
@@ -330,6 +373,17 @@ export async function dataRoom(adminUserId: string, dbx: DB = defaultDb, now: Da
       weekly,
       signups: months.map((month) => ({ month, n: n(signupBy.get(month)?.n) })),
       cohorts,
+      funnel: [
+        { key: "inscrits", label: "Inscriptions en ligne", n: n(fun?.signups) },
+        { key: "confirmes", label: "Compte ouvert (adresse confirmée si demandé)", n: n(fun?.confirmed) },
+        { key: "modules", label: "Modules choisis", n: n(fun?.chosen) },
+        { key: "premiere", label: "Première action enregistrée", n: n(fun?.used) },
+        { key: "actifs", label: "Encore actifs ces 7 derniers jours", n: n(fun?.recent) },
+      ],
+      churn: churnByMonth(
+        lifeRows.map((r) => ({ joined: String(r.joined), left: r.left_month ? String(r.left_month) : null })),
+        months,
+      ),
       modules: DATA_ROOM_MODULES.map((module) => ({
         module,
         orgs: modAgg.get(module)?.orgs.size ?? 0,
@@ -361,6 +415,12 @@ export function dataRoomCsv(d: DataRoom): string {
   L.push("");
   L.push(`Mois d'inscription;Comptes inscrits;${RETENTION_OFFSETS.map((k) => `Actifs à M+${k} (%)`).join(";")}`);
   for (const c of d.cohorts) L.push(`${c.month};${c.size};${c.retention.map(pct).join(";")}`);
+  L.push("");
+  L.push("Parcours des inscriptions en ligne (90 jours);Comptes");
+  for (const f of d.funnel) L.push(`${f.label};${f.n}`);
+  L.push("");
+  L.push("Mois;Comptes ouverts au 1er;Départs;Taux de départ (%)");
+  for (const c of d.churn) L.push(`${c.month};${c.openAtStart};${c.left};${pct(c.rate)}`);
   L.push("");
   L.push("Module (30 jours);Comptes;Actions");
   for (const m of d.modules) L.push(`${m.module};${m.orgs};${m.actions}`);

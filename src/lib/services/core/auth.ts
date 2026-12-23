@@ -145,6 +145,45 @@ export async function clearAccountFailures(
   }
 }
 
+/**
+ * Connexion bloquée en ce moment, par compte (Admin ALTAIR › Comptes) : « verrou » après trop d'essais depuis une même
+ * connexion, « protection » quand le compte est visé depuis plusieurs adresses IP. Mêmes compteurs et seuils que `login`.
+ */
+export async function accountLocks(
+  users: { id: string; email: string; username: string | null }[],
+  dbx: DB = defaultDb,
+): Promise<Map<string, "verrou" | "protection">> {
+  const out = new Map<string, "verrou" | "protection">();
+  if (!users.length) return out;
+  const t = schema.authThrottle;
+  const rows = await dbx
+    .select({ key: t.ip, kind: t.kind, n: sql<number>`count(*)::int` })
+    .from(t)
+    .where(
+      sql`(${t.kind} = 'login_account' AND ${t.createdAt} > ${new Date(Date.now() - LOCK_MINUTES * 60_000)})
+        OR (${t.kind} = 'login_global' AND ${t.createdAt} > ${new Date(Date.now() - ACCOUNT_GLOBAL_WINDOW_MINUTES * 60_000)})`,
+    )
+    .groupBy(t.ip, t.kind)
+    .having(sql`count(*) >= ${Math.min(MAX_FAILED_LOGINS, ACCOUNT_GLOBAL_MAX_FAILURES)}`);
+  for (const u of users) {
+    const global = rows.find((r) => r.kind === "login_global" && r.key === globalAccountKey(u.id, ""));
+    if ((global?.n ?? 0) >= ACCOUNT_GLOBAL_MAX_FAILURES) {
+      out.set(u.id, "protection");
+      continue;
+    }
+    const prefixes = [u.email, u.username]
+      .filter((l): l is string => !!l)
+      .map((l) => accountKey(l.trim().toLowerCase(), null).replace(/\|\?$/, "|"));
+    if (
+      rows.some(
+        (r) => r.kind === "login_account" && r.n >= MAX_FAILED_LOGINS && prefixes.some((x) => r.key.startsWith(x)),
+      )
+    )
+      out.set(u.id, "verrou");
+  }
+  return out;
+}
+
 async function isKnownDevice(userId: string, token: string | null | undefined, dbx: DB): Promise<boolean> {
   if (!token || !/^[A-Za-z0-9_-]{20,100}$/.test(token)) return false;
   const [d] = await dbx

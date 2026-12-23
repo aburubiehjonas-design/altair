@@ -5,6 +5,7 @@
 **23/12/2026 (v0.898)** : Réglages (audit 360°) : chaque réglage se trouve par son mot dans la recherche, sociétés et participations contrôlées, membres plus lisibles au téléphone.
 **23/12/2026 (v0.899)** : Google plus fiable : une fiche refusée n'arrête plus les autres restaurants, réponses et actualités refusées par Google signalées, bouton « Publier sur Google » sur un avis.
 **23/12/2026 (v0.903)** : Audit 360° Finance, lot A : trésorerie prévue avec salaires, cotisations, loyer et achats habituels ; TVA à venir, masse salariale du mois en cours, prévisions des jours fermés, comparaison au comptable et SIG corrigés.
+**23/12/2026 (v0.905)** : Administration ALTAIR (audit 360°) : Comptes, Journal, modules par client, conversion, résiliations, ressources du serveur ; inscriptions et boîte d'envoi de nouveau modifiables.
 **23/12/2026 (v0.887)** : Achats et Finance, tour 18 : prix unitaire sur une ligne dans la fiche commande (tablette), « Donnée manquante » serré sous un grand chiffre.
 **23/12/2026 (v0.884)** : Marketing, tour 10 : accessibilité (axe) des 59 pages Marketing, 3 défauts corrigés (graphique des notes au clavier, QR Fidélité).
 **23/12/2026 (v0.881)** : Achats et Finance, tour 17 : demandes d'avoir, compte de résultat et paramètres de masse salariale en cartes au téléphone (plus de colonne hors de l'écran).
