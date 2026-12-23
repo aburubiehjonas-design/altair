@@ -3,6 +3,8 @@ import Link from "next/link";
 import { Download, FileText, Printer } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
+import { photoPage } from "@/lib/social/photo-order";
+import { Pager } from "@/components/ui/pager";
 import { listMarketingFiles } from "@/lib/services/marketing/marketing-files";
 import { FILE_KINDS, frSize, isFileKind, kindLabel, searchKey } from "@/lib/fichiers/rules";
 import { ActionForm } from "@/components/ui/action-form";
@@ -42,6 +44,7 @@ export default async function MesFichiersPage({
   const rows = all.filter(
     (f) => (!kind || f.kind === kind) && (!key || searchKey(`${f.title} ${f.fileName}`).includes(key)),
   );
+  const { items, page, pages } = photoPage(rows, sp.p);
   const count = (k: string | null) => all.filter((f) => !k || f.kind === k).length;
   const href = (t: string | null) => {
     const p = new URLSearchParams({ e: est.id });
@@ -109,8 +112,12 @@ export default async function MesFichiersPage({
             : "Déposez vos menus, affiches et visuels d'événement en PDF ou en image : vous les retrouverez ici pour les réimprimer."}
         </EmptyState>
       ) : (
-        <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4" data-files-list>
-          {rows.map((f) => (
+        <ul
+          id="fichiers"
+          className="grid scroll-mt-20 grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4"
+          data-files-list
+        >
+          {items.map((f) => (
             <li
               key={f.id}
               className="flex min-w-0 flex-col overflow-hidden rounded-card border border-border bg-surface shadow-xs"
@@ -200,6 +207,13 @@ export default async function MesFichiersPage({
           ))}
         </ul>
       )}
+      <Pager
+        page={page}
+        pages={pages}
+        href={(n) => `${href(kind)}${n > 1 ? `&p=${n}` : ""}#fichiers`}
+        label="Pages des fichiers"
+        className="mt-4"
+      />
     </>
   );
 }

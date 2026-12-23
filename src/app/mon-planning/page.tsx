@@ -188,7 +188,10 @@ export default async function MyPlanningApp({
           {thisWeek ? (
             <p className="text-xs text-muted">Cette semaine</p>
           ) : (
-            <Link href="/mon-planning" className="text-xs font-medium text-accent">
+            <Link
+              href="/mon-planning"
+              className="-my-3 inline-flex min-h-11 items-center px-3 text-xs font-medium text-accent"
+            >
               Revenir à cette semaine
             </Link>
           )}
@@ -316,20 +319,23 @@ export default async function MyPlanningApp({
           </ul>
           {/* v0.276 : compte « Espace salarié » (pas « Mon espace » seul) : le planning de l'équipe reste consultable. */}
           {!isPlanningOnly(s.ctx) && (
-            <p className="mt-3 text-center text-sm">
-              <Link href={`/mon-planning/equipe?vue=semaine&date=${monday}`} className="font-medium text-accent">
+            <p className="mt-1 text-center text-sm">
+              <Link
+                href={`/mon-planning/equipe?vue=semaine&date=${monday}`}
+                className="inline-flex min-h-11 items-center px-3 font-medium text-accent"
+              >
                 Voir le planning de l&apos;équipe
               </Link>
             </p>
           )}
-          <p className="mt-4 text-center text-sm text-muted">
+          <p className="mt-1 text-center text-sm text-muted">
             Total de la semaine : <strong className="text-fg">{fmtHours(w.minutes)}</strong>
           </p>
           {/* v0.632 (audit RH, lot 3) : la semaine en cours et les 4 suivantes dans l'agenda du téléphone, rappel 1 h avant. */}
-          <p className="mt-2 text-center text-sm">
+          <p className="text-center text-sm">
             <a
               href="/mon-planning/agenda"
-              className="inline-flex items-center gap-1.5 font-medium text-accent"
+              className="inline-flex min-h-11 items-center gap-1.5 px-3 font-medium text-accent"
               data-agenda
             >
               <CalendarPlus className="h-4 w-4" aria-hidden />

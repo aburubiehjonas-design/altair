@@ -80,8 +80,18 @@ export default async function MyPlanningAppLayout({ children }: { children: Reac
       );
     }
   }
+  // Heure de préparation de la page, gardée avec la copie lue sans réseau.
+  const savedAt = new Date()
+    .toLocaleString("fr-FR", {
+      timeZone: "Europe/Paris",
+      day: "2-digit",
+      month: "2-digit",
+      hour: "2-digit",
+      minute: "2-digit",
+    })
+    .replace(" ", " à ");
   const logout = (
-    <form action={logoutAction}>
+    <form action={logoutAction} data-deconnexion>
       <InstalledAppField />
       <button
         type="submit"
@@ -117,7 +127,7 @@ export default async function MyPlanningAppLayout({ children }: { children: Reac
             <NavProgress />
             <DayWatch />
           </Suspense>
-          <OfflinePlanning />
+          <OfflinePlanning savedAt={savedAt} />
           {storeApp && <StoreAppUpdate />}
           {storeApp && <PullToRefresh />}
           {ctx && storeApp && <AppPushBridge />}
