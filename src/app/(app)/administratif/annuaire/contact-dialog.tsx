@@ -1,4 +1,5 @@
 "use client";
+import { MESSAGE_COUPURE, estCoupureReseau, sansCoupure } from "@/lib/web/coupure-reseau";
 import { useActionState, useEffect, useId, useRef, useState, useTransition } from "react";
 import { Search, X } from "lucide-react";
 import { CONTACT_TRADES, TRADE_GROUPS, tradeOf } from "@/lib/administratif/directory";
@@ -69,18 +70,21 @@ export function ContactDialog({
     return r;
   };
   const [s, save, saving] = useActionState(
-    async (p: FormState, f: FormData) => done(await saveContactAction(p, f)),
+    async (p: FormState, f: FormData) => done(await sansCoupure(saveContactAction)(p, f)),
     IDLE,
   );
   const [a, archive, archiving] = useActionState(
-    async (p: FormState, f: FormData) => done(await archiveContactAction(p, f)),
+    async (p: FormState, f: FormData) => done(await sansCoupure(archiveContactAction)(p, f)),
     IDLE,
   );
   const submit = useKeptSubmit(s, save);
   const submitArchive = useKeptSubmit(a, archive);
   const find = () =>
     startSearch(async () => {
-      const r = await findCompaniesAction(v.name);
+      const r = await findCompaniesAction(v.name).catch((e: unknown) => {
+        if (estCoupureReseau(e)) return { rows: [], error: MESSAGE_COUPURE };
+        throw e;
+      });
       setRows(r.rows);
       setInfo(r.error ?? (r.rows.length ? null : "Aucune société à ce nom : remplissez la fiche à la main."));
     });

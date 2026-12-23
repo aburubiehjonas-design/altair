@@ -1,4 +1,5 @@
 "use client";
+import { GESTE_COUPURE, estCoupureReseau } from "@/lib/web/coupure-reseau";
 import { PublicLinkInvalid } from "@/components/brand/public-link";
 import { useEffect, useState, useTransition } from "react";
 import { useUrlToken } from "@/lib/react/use-url-token";
@@ -6,6 +7,13 @@ import { Alert, Button } from "@/components/ui/primitives";
 import { stopTrackingAction, unsubscribeAction, unsubscribeInfoAction } from "./actions";
 
 /** Désabonnement en un clic : le jeton reste dans l'ancre de l'URL (jamais envoyé dans l'adresse au serveur). */
+/** Coupure de réseau : `null` (rien n'a changé, on peut refaire) au lieu de la page d'erreur. */
+const horsCoupure = (p: Promise<boolean>) =>
+  p.catch((e: unknown) => {
+    if (estCoupureReseau(e)) return null;
+    throw e;
+  });
+
 export function UnsubscribeView() {
   const token = useUrlToken();
   const [loaded, setInfo] = useState<{ establishment: string; done: boolean; measured: boolean } | null | undefined>(
@@ -14,7 +22,7 @@ export function UnsubscribeView() {
   const info = token === null ? null : loaded;
   const [done, setDone] = useState(false);
   const [untracked, setUntracked] = useState(false);
-  const [failed, setFailed] = useState(false);
+  const [failed, setFailed] = useState<false | "erreur" | "coupure">(false);
   const [pending, start] = useTransition();
   useEffect(() => {
     if (token) void unsubscribeInfoAction(token).then(setInfo);
@@ -52,16 +60,21 @@ export function UnsubscribeView() {
           seulement cette mesure.
         </p>
       )}
-      {failed && <Alert tone="danger" title="Erreur technique : réessayez dans un instant." />}
+      {failed && (
+        <Alert
+          tone="danger"
+          title={failed === "coupure" ? GESTE_COUPURE : "Erreur technique : réessayez dans un instant."}
+        />
+      )}
       <Button
         type="button"
         className="h-11 w-full"
         disabled={pending}
         onClick={() =>
           start(async () => {
-            const ok = await unsubscribeAction(token);
-            setDone(ok);
-            setFailed(!ok);
+            const ok = await horsCoupure(unsubscribeAction(token));
+            setDone(ok === true);
+            setFailed(ok === null ? "coupure" : ok ? false : "erreur");
           })
         }
       >
@@ -76,9 +89,9 @@ export function UnsubscribeView() {
           data-stop-tracking
           onClick={() =>
             start(async () => {
-              const ok = await stopTrackingAction(token);
-              setUntracked(ok);
-              setFailed(!ok);
+              const ok = await horsCoupure(stopTrackingAction(token));
+              setUntracked(ok === true);
+              setFailed(ok === null ? "coupure" : ok ? false : "erreur");
             })
           }
         >

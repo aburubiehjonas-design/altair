@@ -1,4 +1,5 @@
 "use client";
+import { sansCoupure } from "@/lib/web/coupure-reseau";
 import { useActionState, useEffect, useId, useRef, type ReactNode } from "react";
 import { X } from "lucide-react";
 import { confirmSubmit } from "@/components/ui/confirm-dialog";
@@ -37,7 +38,7 @@ export function EditDialog({
   }, []);
   const close = () => dialog.current?.close();
   const [s, a, pending] = useActionState(async (p: FormState, f: FormData) => {
-    const r = await save(p, f);
+    const r = await sansCoupure(save)(p, f);
     if (r.status === "success") {
       if (r.message) showToast(r.message);
       close();
@@ -96,7 +97,7 @@ function RemoveForm({
   done: () => void;
 }) {
   const [s, a, pending] = useActionState(async (p: FormState, f: FormData) => {
-    const r = await action(p, f);
+    const r = await sansCoupure(action)(p, f);
     if (r.status === "success") {
       if (r.message) showToast(r.message);
       done();
