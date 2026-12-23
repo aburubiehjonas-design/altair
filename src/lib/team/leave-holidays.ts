@@ -1,5 +1,5 @@
 /**
- * Jours fériés compris dans un congé payé et décomptés comme un congé (v0.889, étendu au planning en v0.899). Un férié
+ * Jours fériés compris dans un congé payé et décomptés comme un congé (v0.889, étendu au planning en v0.898). Un férié
  * chômé n'est pas un jour de congé ; un férié travaillé par le restaurant en est un : seul le responsable le sait.
  * Fichier sans calcul décimal, lisible aussi par les formulaires du navigateur.
  */

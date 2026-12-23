@@ -2366,7 +2366,7 @@ export async function monthPlanningData(
   ctx: AccessContext,
   establishmentId: string,
   month: string,
-  /** `screen` : vue Mois à l'écran (v0.899), sans les colonnes du comptable (bande d'heures, acomptes, signatures). */
+  /** `screen` : vue Mois à l'écran (v0.898), sans les colonnes du comptable (bande d'heures, acomptes, signatures). */
   opts: { now?: Date; screen?: boolean } = {},
   dbx: DB = defaultDb,
 ) {
