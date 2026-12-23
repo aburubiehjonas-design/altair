@@ -284,6 +284,7 @@ export const CATEGORIES: readonly Category[] = [
       "journal_altere",
       "conservation_preavis",
       "acces_conserve",
+      "compte_supprime",
     ],
     channels: { in_app: { mode: "always" }, email: on, push: on, sms: off },
   },
