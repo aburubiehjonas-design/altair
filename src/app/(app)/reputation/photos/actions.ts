@@ -14,21 +14,23 @@ function fail(e: unknown, what: string): FormState {
 }
 
 /** Une photo par appel (limite de 5 Mo des envois) : la page envoie les photos choisies l'une après l'autre. */
-export async function uploadGooglePhotoAction(f: FormData): Promise<{ ok: true } | { ok: false; message: string }> {
+export async function uploadGooglePhotoAction(
+  f: FormData,
+): Promise<{ ok: true; id: string } | { ok: false; message: string }> {
   f = asForm(f);
   const s = await requirePage("marketing.manage");
   const file = f.get("photo");
   if (!(file instanceof File) || !file.size) return { ok: false, message: "Choisissez une photo." };
   try {
     const title = (file.name || "Photo").replace(/\.[a-z0-9]+$/i, "").slice(0, 120) || "Photo";
-    await uploadMedia(s.ctx, {
+    const { id } = await uploadMedia(s.ctx, {
       bytes: new Uint8Array(await file.arrayBuffer()),
       title,
       tags: "google",
       establishmentId: str(f, "establishmentId") || null,
     });
     revalidatePath("/reputation/photos");
-    return { ok: true };
+    return { ok: true, id };
   } catch (e) {
     const r = fail(e, "la photo n'a pas été ajoutée.");
     return { ok: false, message: (r.status === "error" && r.message) || "Erreur." };
