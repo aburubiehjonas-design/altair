@@ -5,6 +5,7 @@ import Link from "next/link";
 import { EmptyState, PageHeader } from "@/components/ui/primitives";
 import { loadScope } from "../../scope-data";
 import { EstablishmentPicker } from "@/components/ui/establishment-picker";
+import { CURRENT_RELEASE } from "@/lib/releases";
 import { ShiftKiosk } from "./shift-kiosk";
 import { KioskQr } from "./qr";
 import { KeepAwake } from "@/components/pwa/keep-awake";
@@ -39,7 +40,8 @@ export default async function KioskPage({
           key={est.id}
           establishmentId={est.id}
           establishmentName={r.establishment.name}
-          initial={{ cards: r.cards, late: r.late, syncedAt: r.syncedAt, photoMode: r.photoMode }}
+          initial={{ cards: r.cards, day: r.day, syncedAt: r.syncedAt, photoMode: r.photoMode }}
+          version={CURRENT_RELEASE.version}
         />
         <KioskQr key={`qr-${est.id}`} establishmentId={est.id} />
       </div>
@@ -76,7 +78,8 @@ export default async function KioskPage({
           key={est.id}
           establishmentId={est.id}
           establishmentName={r.establishment.name}
-          initial={{ cards: r.cards, late: r.late, syncedAt: r.syncedAt, photoMode: r.photoMode }}
+          initial={{ cards: r.cards, day: r.day, syncedAt: r.syncedAt, photoMode: r.photoMode }}
+          version={CURRENT_RELEASE.version}
         />
       )}
       {est && r && <KioskQr key={`qr-${est.id}`} establishmentId={est.id} />}
