@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { buildSessions } from "@/lib/team/clock";
 import {
   missedShift,
+  kioskEveLabel,
   assignSessions,
   emargementStatus,
   initials,
@@ -124,5 +125,16 @@ describe("Borne : service manqué (AP-12, audit applis v0.571)", () => {
         now: new Date("2026-12-18T15:30:00Z"),
       }),
     ).toBeNull();
+  });
+});
+
+describe("kioskEveLabel (borne la nuit)", () => {
+  it("nomme la journée de service de la veille entre minuit et 5 h (heure de Paris)", () => {
+    expect(kioskEveLabel(new Date("2026-12-23T00:27:00Z"))).toBe("mardi 22 décembre");
+    expect(kioskEveLabel(new Date("2027-01-01T03:59:00Z"))).toBe("jeudi 31 décembre");
+  });
+  it("ne dit rien en journée", () => {
+    expect(kioskEveLabel(new Date("2026-12-23T04:00:00Z"))).toBeNull();
+    expect(kioskEveLabel(new Date("2026-12-23T22:30:00Z"))).toBeNull();
   });
 });

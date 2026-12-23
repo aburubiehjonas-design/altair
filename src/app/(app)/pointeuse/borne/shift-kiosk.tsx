@@ -4,8 +4,8 @@ import { useLatest } from "@/lib/react/use-latest";
 import { useClientValue, useNowSecond } from "@/lib/react/use-client-value";
 import { Camera, Clock3, Coffee, Info, Maximize, RefreshCw, UtensilsCrossed, Wifi, WifiOff, X } from "lucide-react";
 import { SignaturePad } from "@/components/ui/signature-pad";
-import { CLOCK_KIND_LABEL, allowedNext, type ClockKind } from "@/lib/team/clock";
-import { KIOSK_STATUS_LABEL, type KioskStatus } from "@/lib/team/emargement";
+import { CLOCK_KIND_LABEL, SERVICE_DAY_CUTOFF_HOUR, allowedNext, type ClockKind } from "@/lib/team/clock";
+import { KIOSK_STATUS_LABEL, kioskEveLabel, type KioskStatus } from "@/lib/team/emargement";
 import type { KioskCard } from "@/lib/services/team/emargement";
 import { kioskBoardAction, kioskOfflineAction, kioskPhotoNeededAction, kioskPunchAction } from "../actions";
 import { pluriel } from "@/lib/format/pluriel";
@@ -311,6 +311,7 @@ export function ShiftKiosk({
         month: "long",
       }).format(now)
     : "";
+  const eve = now ? kioskEveLabel(now) : null;
   const syncAgo = now ? Math.max(0, Math.floor((now.getTime() - new Date(board.syncedAt).getTime()) / 60_000)) : 0;
 
   const renderCard = (c: KioskCard, firstOfLetter: boolean) => (
@@ -372,6 +373,11 @@ export function ShiftKiosk({
             {time}
           </p>
           <p className="mt-1 truncate text-xs text-muted">{establishmentName}</p>
+          {eve && (
+            <p className="mt-2 rounded-xl bg-surface px-3 py-1.5 text-sm font-medium text-fg" data-kiosk-eve>
+              Service du {eve}, jusqu&apos;à {SERVICE_DAY_CUTOFF_HOUR} h
+            </p>
+          )}
         </div>
         <p className="flex items-start gap-2 rounded-2xl border border-info/40 bg-info/8 p-3 text-sm text-fg">
           <Info className="mt-0.5 h-4 w-4 shrink-0 text-info" aria-hidden />
