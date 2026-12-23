@@ -1,3 +1,4 @@
+import { PhoneTable } from "@/components/ui/phone-table";
 import type { Metadata } from "next";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
@@ -143,7 +144,7 @@ export default async function SalesPage({
               </li>
             </ul>
             <div className="mt-2 overflow-x-auto">
-              <table className={tableClass} data-testid="sales-v2-columns">
+              <PhoneTable className={tableClass} data-testid="sales-v2-columns">
                 <thead>
                   <tr>
                     <th>Colonne</th>
@@ -172,7 +173,7 @@ export default async function SalesPage({
                     </tr>
                   ))}
                 </tbody>
-              </table>
+              </PhoneTable>
             </div>
           </details>
           <p className="mt-3 text-xs text-warning">
@@ -192,7 +193,7 @@ export default async function SalesPage({
           </p>
         ) : (
           <div className="overflow-x-auto">
-            <table className={`${tableClass} [&_th.text-right]:text-right`}>
+            <PhoneTable className={`${tableClass} [&_th.text-right]:text-right`}>
               <thead>
                 <tr>
                   <th>Profil</th>
@@ -239,7 +240,7 @@ export default async function SalesPage({
                   );
                 })}
               </tbody>
-            </table>
+            </PhoneTable>
           </div>
         )}
       </Card>
@@ -249,7 +250,9 @@ export default async function SalesPage({
           <EmptyState title="Aucun import pour le moment" />
         ) : (
           <div className="overflow-x-auto">
-            <table className={`${tableClass} [&_tbody_td]:px-2.5 [&_thead_th]:px-2.5 [&_th.text-right]:text-right`}>
+            <PhoneTable
+              className={`${tableClass} [&_tbody_td]:px-2.5 [&_thead_th]:px-2.5 [&_th.text-right]:text-right`}
+            >
               <thead>
                 <tr>
                   <th>Date</th>
@@ -335,7 +338,7 @@ export default async function SalesPage({
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </PhoneTable>
           </div>
         )}
       </Card>

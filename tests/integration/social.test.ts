@@ -373,6 +373,24 @@ describe("réseaux sociaux : publication sans accès Meta puis avec accès véri
     expect(p.lastError).toMatch(/peut-être déjà en ligne/);
     const told = await db.select().from(schema.notifications).where(eq(schema.notifications.kind, "social_echec"));
     expect(told.filter((x) => x.href === `/reseaux-sociaux/${id}`).length).toBeGreaterThan(0);
+
+    // Audit 360° (C04-003) : une publication parue sur un seul réseau se reprend, sans republier l'autre.
+    await expect(retryPost(as("viewer"), id)).rejects.toBeInstanceOf(PermissionDeniedError);
+    await retryPost(A.ctx, id);
+    // Abandonner le réseau manquant : la publication reste « en partie », car elle est visible sur Instagram.
+    await cancelPost(A.ctx, id);
+    expect((await getPost(A.ctx, id)).status).toBe("partiel");
+    await retryPost(A.ctx, id);
+    live.length = 0;
+    const back: MetaFetcher = async (url, init) =>
+      init.method === "GET"
+        ? { status: 200, text: async () => JSON.stringify({ permalink_url: "https://www.facebook.com/x" }) }
+        : (live.push(new URL(url).pathname.split("/").pop()!),
+          { status: 200, text: async () => JSON.stringify({ id: "55556666", post_id: "1_2" }) });
+    await runSocialPublisher(t, "https://altair.test", db, back);
+    expect(live).not.toContain("media_publish");
+    expect(live).toContain("photos");
+    expect((await getPost(A.ctx, id)).status).toBe("publie");
   });
 
   it("déconnexion : jeton effacé, retour en attente d'accès", async () => {
@@ -856,6 +874,13 @@ describe("Instagram et Facebook (v0.449) : connexion en un clic, photothèque, c
       },
       NOW,
     );
+    // Audit 360° (C04-002) : une story, sans légende, se déplace ; une photo garde sa légende obligatoire.
+    const later = local(new Date(NOW.getTime() + 3.5 * 3_600_000));
+    await updatePost(A.ctx, story, { networks: ["instagram"], caption: "", scheduledAt: later }, NOW);
+    expect(local((await getPost(A.ctx, story)).scheduledAt)).toBe(later);
+    await expect(
+      updatePost(A.ctx, car, { networks: ["instagram"], caption: "", scheduledAt: later }, NOW),
+    ).rejects.toThrow(/légende est vide/);
     const [row] = await db
       .select({ token: schema.socialPosts.publicToken })
       .from(schema.socialPosts)
@@ -923,6 +948,7 @@ describe("Instagram et Facebook (v0.449) : connexion en un clic, photothèque, c
     expect(r.published).toBeGreaterThanOrEqual(1);
     const post = await getPost(A.ctx, id);
     expect(post).toMatchObject({ status: "publie", kind: "reel" });
+    expect(post.video).toMatchObject({ fileName: "plat.mp4", seconds: 8, status: "pret" });
     expect(Object.keys(post.external).sort()).toEqual(["facebook", "instagram"]);
     // Données gardées 2 jours après la publication, puis effacées ; la vidéo n'est plus servie.
     expect(await purgeSocialVideos(new Date(NOW.getTime() + 86_400_000))).toBe(0);

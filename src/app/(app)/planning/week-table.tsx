@@ -14,7 +14,7 @@ export function WeekTable({ v }: { v: PlanningView }) {
   return (
     <>
       <div
-        className="overflow-x-auto rounded-tile border border-border bg-surface"
+        className="relative overflow-x-auto rounded-tile border border-border bg-surface"
         tabIndex={0}
         role="region"
         aria-label="Planning de la semaine (défilement horizontal)"

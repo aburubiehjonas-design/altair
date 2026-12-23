@@ -54,6 +54,8 @@ export interface ExportTable {
   money: string[];
   /** Largeurs relatives des colonnes pour le PDF. */
   widths: number[];
+  /** Mention du bas de page du PDF ; « prix HT · exporté via ALTAIR » par défaut. */
+  footer?: string;
 }
 
 const MISSING = "Donnée manquante";
@@ -325,7 +327,7 @@ export async function renderExportPdf(t: ExportTable): Promise<Uint8Array> {
     if (n % 2 === 1) page.drawRectangle({ x: MX, y: y - 5, width: W, height: 15, color: SOFT });
     r.forEach((v, i) =>
       cell(
-        v && money.has(i) && /^\d+(,\d+)?$/.test(v) ? pdfEuros(v) : (v ?? "-"),
+        v && money.has(i) && /^-?\d+(,\d+)?$/.test(v) ? pdfEuros(v) : (v ?? "-"),
         i,
         y,
         7.5,
@@ -339,13 +341,16 @@ export async function renderExportPdf(t: ExportTable): Promise<Uint8Array> {
     p.drawLine({ start: { x: MX, y: 30 }, end: { x: A4L.w - MX, y: 30 }, thickness: 0.5, color: RULE });
     const n = `${i + 1} / ${pages.length}`;
     p.drawText(n, { x: A4L.w - MX - reg.widthOfTextAtSize(n, 8), y: 18, size: 8, font: reg, color: INK });
-    p.drawText(clean(`${t.rows.length} ligne${t.rows.length > 1 ? "s" : ""} · prix HT · exporté via ALTAIR`), {
-      x: MX,
-      y: 18,
-      size: 7.5,
-      font: reg,
-      color: MUTED,
-    });
+    p.drawText(
+      clean(`${t.rows.length} ligne${t.rows.length > 1 ? "s" : ""} · ${t.footer ?? "prix HT · exporté via ALTAIR"}`),
+      {
+        x: MX,
+        y: 18,
+        size: 7.5,
+        font: reg,
+        color: MUTED,
+      },
+    );
   });
   return doc.save();
 }

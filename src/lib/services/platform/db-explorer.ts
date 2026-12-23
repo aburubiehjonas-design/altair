@@ -421,11 +421,12 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 /** Qui a fait quoi, toutes organisations (valeurs personnelles déjà masquées à l'écriture du journal). */
 export async function dbActivity(
   userId: string,
-  filter: { org?: string; q?: string; limit?: number } = {},
+  filter: { org?: string; q?: string; limit?: number; page?: number } = {},
   dbx: DB = defaultDb,
 ) {
   await assertDbAdmin(userId, dbx);
   const limit = Math.min(Math.max(filter.limit ?? 100, 1), 300);
+  const offset = (Math.max(1, Math.trunc(filter.page ?? 1) || 1) - 1) * limit;
   const conds: SQL[] = [];
   if (filter.org && UUID.test(filter.org)) conds.push(sql`l.organization_id = ${filter.org}::uuid`);
   const q = (filter.q ?? "").trim().slice(0, 60);
@@ -450,7 +451,7 @@ export async function dbActivity(
         o.name AS org, l.organization_id AS "orgId", l.source,
         (SELECT array_agg(k ORDER BY k) FROM jsonb_object_keys(CASE WHEN jsonb_typeof(l.after) = 'object' THEN l.after ELSE '{}'::jsonb END) k) AS changed
       FROM audit_log l LEFT JOIN users u ON u.id = l.user_id LEFT JOIN organizations o ON o.id = l.organization_id
-      ${where} ORDER BY l.created_at DESC LIMIT ${limit}`,
+      ${where} ORDER BY l.created_at DESC, l.id DESC LIMIT ${limit + 1} OFFSET ${offset}`,
     );
     const orgs = await rows<{ id: string; name: string }>(
       tx,
@@ -463,7 +464,9 @@ export async function dbActivity(
       ORDER BY c.organization_id, c.checked_at DESC`,
     );
     return {
-      events: events.map((e) => ({ ...e, who: whoLabel(e.who) })),
+      events: events.slice(0, limit).map((e) => ({ ...e, who: whoLabel(e.who) })),
+      /** Une ligne de plus a été lue : il y a une page suivante. */
+      more: events.length > limit,
       orgs,
       chains: {
         total: chains.length,

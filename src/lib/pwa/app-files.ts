@@ -23,6 +23,7 @@ export const APP_FILE_ROUTES: readonly RegExp[] = [
   /^\/fichiers\/[^/]+$/,
   /^\/finance\/factures\/[^/]+\/fichier$/,
   /^\/administratif\/(affichage\/pdf|annuaire\/urgences|postes\/[^/]+\/pdf|ventes\/(affiche|qcm\/note|resultats\/pdf)|objectif\/((semaine|bilan)\/)?pdf|controles\/dossier|documents\/fichier\/[^/]+)$/,
+  /^\/finance\/mon-argent\/export$/,
   /^\/fournisseurs\/exporter$/,
   /^\/groupes\/[^/]+\/pdf$/,
   /^\/haccp\/(archives\/pdf|dossier\/pdf|etiquettes\/pdf|historique\/export|importer\/fichier|pms\/pdf|pms\/version|receptions\/export|temperatures\/export)$/,
@@ -38,6 +39,7 @@ export const APP_FILE_ROUTES: readonly RegExp[] = [
   /^\/pointeuse\/paie\/export$/,
   // R4-01 (tour 4, v0.776) : photo de pointage ouverte depuis Pointeuse et Émargement (lien « nouvel onglet »).
   /^\/pointeuse\/photo\/[^/]+$/,
+  /^\/profil\/mes-donnees$/,
   /^\/reputation\/lien\/carte-pdf$/,
   /^\/rh\/acomptes\/[^/]+\/attestation$/,
   /^\/rh\/(controle\/dossier|duerp\/pdf|fin-de-mois\/variables|presence\/pdf)$/,
