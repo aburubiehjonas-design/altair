@@ -6,7 +6,7 @@
 import { pluriel } from "@/lib/format/pluriel";
 import { and, asc, desc, eq, inArray, isNull, or, sql } from "drizzle-orm";
 import { readableLevels } from "@/lib/business-docs/rules";
-import { contient } from "@/lib/db/contient";
+import { contient, contientCode } from "@/lib/db/contient";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import { listCustomers } from "@/lib/services/reservations/customers";
@@ -52,7 +52,10 @@ export async function globalSearch(
   today: string,
   dbx: DB = defaultDb,
 ): Promise<{ q: string; groups: SearchGroup[]; incomplete: boolean }> {
-  const q = rawQuery.replace(/\s+/g, " ").trim().slice(0, 60);
+  const q = rawQuery
+    .replace(/[\s\p{Cc}]+/gu, " ")
+    .trim()
+    .slice(0, 60);
   if (q.length < 2) return { q, groups: [], incomplete: false };
   const like = likePattern(q);
   const can = (p: Parameters<typeof hasPermission>[1]) => hasPermission(ctx, p);
@@ -301,7 +304,7 @@ export async function globalSearch(
           lines: sql<number>`count(*)::int`,
         })
         .from(e)
-        .where(and(eq(e.organizationId, org), estIn(e.establishmentId), contient(e.ticketRef, like)))
+        .where(and(eq(e.organizationId, org), estIn(e.establishmentId), contientCode(e.ticketRef, like)))
         .groupBy(e.establishmentId, e.businessDate, e.ticketRef)
         .orderBy(desc(e.businessDate), asc(e.ticketRef))
         .limit(SEARCH_LIMIT)

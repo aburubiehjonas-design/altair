@@ -67,9 +67,9 @@ export function SetupCard({ steps, establishmentName }: { steps: SetupStep[]; es
           href={next.href}
           style={tone(next.module)}
           data-setup-next={next.key}
-          className="mt-3 flex min-h-16 items-center gap-3 rounded-2xl bg-accent px-4 py-3 text-white shadow-xs touch-manipulation hover:opacity-95"
+          className="mt-3 flex min-h-16 flex-wrap items-center gap-x-3 gap-y-1 rounded-2xl bg-accent px-4 py-3 text-white shadow-xs touch-manipulation hover:opacity-95"
         >
-          <span className="min-w-0 flex-1">
+          <span className="min-w-0 flex-1 basis-[7.5rem]">
             <span className="block text-xs font-semibold uppercase tracking-[0.08em] text-white/80">
               Prochaine étape · {SETUP_LABEL[next.module]}
             </span>

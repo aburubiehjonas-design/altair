@@ -10,5 +10,11 @@ const FORMATS = {
   mois: { month: "long" },
 } as const satisfies Record<string, Intl.DateTimeFormatOptions>;
 
+/** Le premier du mois s'écrit « 1er » : « mardi 1er décembre », « 1er déc. ». */
 export const frDate = (iso: string, format: keyof typeof FORMATS) =>
-  new Date(`${iso}T12:00:00Z`).toLocaleDateString("fr-FR", { ...FORMATS[format], timeZone: "UTC" });
+  new Date(`${iso}T12:00:00Z`)
+    .toLocaleDateString("fr-FR", { ...FORMATS[format], timeZone: "UTC" })
+    .replace(/(^|\s)1(?=\s|$)/, "$11er");
+
+/** « de décembre », « d'avril », « d'août », « d'octobre ». */
+export const deMois = (mois: string) => (/^[aeiouyàâéèêëîïôöùûü]/i.test(mois) ? `d'${mois}` : `de ${mois}`);

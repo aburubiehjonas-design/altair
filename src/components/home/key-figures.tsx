@@ -87,7 +87,7 @@ export function KeyFigures({
         </div>
       ) : (
         <>
-          <ul className="grid grid-cols-2 gap-2.5 lg:grid-cols-4">
+          <ul className="grid grid-cols-[repeat(auto-fit,minmax(max(8rem,40%),1fr))] gap-2.5 lg:grid-cols-[repeat(auto-fit,minmax(max(11rem,22%),1fr))]">
             {tiles.map((t) => (
               <li key={t.key}>
                 <Tile t={t} />
@@ -166,7 +166,7 @@ export function FiguresSkeleton({ count }: { count: number }) {
   return (
     <div aria-hidden className="mb-6 animate-pulse" data-home-figures-loading>
       <div className="mb-2 h-6 w-32 rounded bg-surface-2" />
-      <div className="grid grid-cols-2 gap-2.5 lg:grid-cols-4">
+      <div className="grid grid-cols-[repeat(auto-fit,minmax(max(8rem,40%),1fr))] gap-2.5 lg:grid-cols-[repeat(auto-fit,minmax(max(11rem,22%),1fr))]">
         {Array.from({ length: count }, (_, i) => (
           <div key={i} className="h-24 rounded-xl bg-surface-2" />
         ))}
