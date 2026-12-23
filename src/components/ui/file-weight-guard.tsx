@@ -2,7 +2,6 @@
 import { useEffect } from "react";
 import { showToast } from "@/components/ui/toast";
 import { envoiRefuse } from "@/lib/web/poids-envoi";
-import { preparePhotos } from "@/lib/web/shrink-photo";
 
 /**
  * Tous les formulaires d'ALTAIR : un envoi trop lourd est arrêté avant de partir, avec un message. Posé une fois dans la mise
@@ -25,7 +24,10 @@ export function FileWeightGuard() {
       enCours.set(form, (enCours.get(form) ?? 0) + 1);
       // Après les gestes de la page : un écran qui réduit lui-même ses photos garde sa propre taille.
       window.setTimeout(() => {
-        void (x.dataset.photoReduite ? Promise.resolve() : preparePhotos(x))
+        // Chargé au premier choix d'un fichier : aucune page n'en porte le poids.
+        void (
+          x.dataset.photoReduite ? Promise.resolve() : import("@/lib/web/shrink-photo").then((m) => m.preparePhotos(x))
+        )
           .catch(() => {})
           .finally(() => {
             const n = (enCours.get(form) ?? 1) - 1;
