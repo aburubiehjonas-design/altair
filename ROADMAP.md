@@ -2,6 +2,7 @@
 
 **23/12/2026 (v0.876)** : RH et Planning : heures tapées en « 35h30 » lues juste, taux horaire invraisemblable refusé.
 
+**23/12/2026 (v0.875)** : Achats et Finance, tour 16 : 44 formulaires (Achats, Stocks, Fournisseurs, Menus, Maintenance, Finance, Banque) gardent la saisie et affichent « Pas de connexion » si le réseau coupe pendant l'envoi.
 **23/12/2026 (v0.872)** : Achats et Finance, tour 15 : une adresse modifiée à la main n'affiche plus d'erreur serveur (Banque, prévisions, budget, exports, avoirs, réceptions, mercuriale, fournisseurs).
 **23/12/2026 (v0.871)** : HACCP, cases de l'arbre de décision du plan sanitaire assez grandes au doigt ; import de l'historique et accès contrôleur revérifiés.
 **23/12/2026 (v0.869)** : RH et Planning : plus de doublon après un double appui ou une coupure ; noms très longs lisibles partout.
