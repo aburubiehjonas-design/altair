@@ -25,6 +25,7 @@ import {
 import type { FormState } from "@/components/ui/action-form";
 import { VideoError, finishVideoUpload, putVideoPart, startVideoUpload } from "@/lib/services/marketing/social-video";
 import { parseHashtags, withHashtags } from "@/lib/social/rules";
+import { asForm, asNumber, asText } from "@/lib/web/action-args";
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "");
 const on = (f: FormData, k: string) => f.get(k) === "on" || f.get(k) === "1";
@@ -61,6 +62,10 @@ export async function startVideoAction(
   mime: string,
   size: number,
 ): Promise<VideoStep> {
+  size = asNumber(size);
+  mime = asText(mime);
+  fileName = asText(fileName);
+  establishmentId = asText(establishmentId);
   const s = await requirePage("marketing.manage");
   try {
     const r = await startVideoUpload(s.ctx, establishmentId, { fileName, mime, size });
@@ -72,6 +77,7 @@ export async function startVideoAction(
 
 /** Un morceau de 4 Mo (FormData : id, idx, part). */
 export async function putVideoPartAction(f: FormData): Promise<VideoStep> {
+  f = asForm(f);
   const s = await requirePage("marketing.manage");
   try {
     const part = f.get("part");
@@ -85,6 +91,7 @@ export async function putVideoPartAction(f: FormData): Promise<VideoStep> {
 
 /** Fin d'envoi : vérification de la vidéo. */
 export async function finishVideoAction(id: string): Promise<VideoStep> {
+  id = asText(id);
   const s = await requirePage("marketing.manage");
   try {
     const r = await finishVideoUpload(s.ctx, id);
@@ -96,6 +103,7 @@ export async function finishVideoAction(id: string): Promise<VideoStep> {
 
 /** Programme la vidéo envoyée (reel Instagram et / ou vidéo Facebook). */
 export async function scheduleVideoAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("marketing.manage");
   try {
     if (!str(f, "videoId")) return { status: "error", message: "Envoyez d'abord la vidéo." };
@@ -117,6 +125,7 @@ export async function scheduleVideoAction(_p: FormState, f: FormData): Promise<F
 
 /** Publication à partir de photos de la photothèque : photo, carrousel ou story. */
 export async function schedulePhotoAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("marketing.manage");
   try {
     const id = str(f, "establishmentId");
@@ -150,6 +159,7 @@ export async function schedulePhotoAction(_p: FormState, f: FormData): Promise<F
 
 /** Ma photothèque publiée seule : interrupteur, nombre par semaine et heure (les autres réglages restent tels quels). */
 export async function savePhotoAutoAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("marketing.manage");
   try {
     const id = str(f, "establishmentId");
@@ -168,6 +178,7 @@ export async function savePhotoAutoAction(_p: FormState, f: FormData): Promise<F
 
 /** Choix de la page Facebook quand la personne en administre plusieurs. */
 export async function chooseMetaPageAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("connect.manage");
   try {
     const name = await chooseMetaPage(s.ctx, str(f, "establishmentId"), str(f, "pageId"));
@@ -179,6 +190,7 @@ export async function chooseMetaPageAction(_p: FormState, f: FormData): Promise<
 
 /** Infos de la page Facebook modifiées depuis ALTAIR. */
 export async function saveFacebookPageAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("marketing.manage");
   try {
     const days: Record<string, string> = {};
@@ -197,6 +209,7 @@ export async function saveFacebookPageAction(_p: FormState, f: FormData): Promis
 }
 
 export async function updatePostAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("marketing.manage");
   try {
     await updatePost(s.ctx, str(f, "id"), {
@@ -211,6 +224,7 @@ export async function updatePostAction(_p: FormState, f: FormData): Promise<Form
 }
 
 export async function approvePostAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("marketing.manage");
   try {
     await approvePost(s.ctx, str(f, "id"));
@@ -221,6 +235,7 @@ export async function approvePostAction(_p: FormState, f: FormData): Promise<For
 }
 
 export async function cancelPostAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("marketing.manage");
   try {
     await cancelPost(s.ctx, str(f, "id"));
@@ -231,6 +246,7 @@ export async function cancelPostAction(_p: FormState, f: FormData): Promise<Form
 }
 
 export async function retryPostAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("marketing.manage");
   try {
     await retryPost(s.ctx, str(f, "id"));
@@ -242,6 +258,8 @@ export async function retryPostAction(_p: FormState, f: FormData): Promise<FormS
 
 /** Image PNG dessinée par le navigateur (rendu automatique du calendrier). */
 export async function attachImageAction(id: string, f: FormData): Promise<{ ok: boolean; message: string | null }> {
+  f = asForm(f);
+  id = asText(id);
   const s = await requirePage("marketing.manage");
   try {
     const file = f.get("image");
@@ -256,6 +274,7 @@ export async function attachImageAction(id: string, f: FormData): Promise<{ ok: 
 }
 
 export async function connectMetaAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("connect.manage");
   let r: { ok: boolean; error: string | null };
   try {
@@ -270,6 +289,7 @@ export async function connectMetaAction(_p: FormState, f: FormData): Promise<For
 }
 
 export async function disconnectMetaAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("connect.manage");
   try {
     await disconnectMeta(s.ctx, str(f, "establishmentId"));

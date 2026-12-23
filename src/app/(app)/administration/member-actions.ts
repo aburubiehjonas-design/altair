@@ -23,6 +23,7 @@ import { deliverAfterResponse } from "@/lib/web/mail-after";
 import { verifyAuditChain } from "@/lib/services/core/audit-chain";
 import type { FormState } from "@/components/ui/action-form";
 import { pluriel } from "@/lib/format/pluriel";
+import { asForm } from "@/lib/web/action-args";
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "");
 function fail(e: unknown): FormState {
@@ -46,6 +47,7 @@ const scope = (f: FormData) => ({
 const LINK_LABEL = "Lien à transmettre (valable 7 jours, une seule utilisation) :";
 
 export async function inviteMemberAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("members.manage");
   return uneSeuleFois(f, s.ctx.userId, async () => {
     try {
@@ -75,6 +77,7 @@ export async function inviteMemberAction(_p: FormState, f: FormData): Promise<Fo
 }
 
 export async function updateMemberAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("members.manage");
   try {
     await updateMember(s.ctx, str(f, "id"), scope(f));
@@ -86,6 +89,7 @@ export async function updateMemberAction(_p: FormState, f: FormData): Promise<Fo
 }
 
 export async function resendInviteAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("members.manage");
   try {
     const r = await resendInvite(s.ctx, str(f, "id"));
@@ -105,6 +109,7 @@ export async function resendInviteAction(_p: FormState, f: FormData): Promise<Fo
 }
 
 export async function removeMemberAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("members.manage");
   try {
     await removeMember(s.ctx, str(f, "id"));
@@ -119,6 +124,7 @@ export async function removeMemberAction(_p: FormState, f: FormData): Promise<Fo
 
 /** Transférer la direction : les deux comptes sont déconnectés, la page de connexion s'ouvre. */
 export async function transferOwnershipAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("members.manage");
   try {
     await transferOwnership(s.ctx, str(f, "id"));
@@ -129,6 +135,7 @@ export async function transferOwnershipAction(_p: FormState, f: FormData): Promi
 }
 
 export async function resetLinkAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("members.manage");
   try {
     const r = await memberResetLink(s.ctx, str(f, "id"));
@@ -144,6 +151,7 @@ export async function resetLinkAction(_p: FormState, f: FormData): Promise<FormS
 }
 
 export async function setMemberPermissionsAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("members.manage");
   try {
     const r = await setMemberPermissions(s.ctx, str(f, "id"), f.getAll("permissions").map(String));
@@ -162,6 +170,7 @@ export async function setMemberPermissionsAction(_p: FormState, f: FormData): Pr
 }
 
 export async function applyJobProfileAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("members.manage");
   try {
     const r = await applyJobProfile(s.ctx, str(f, "id"), str(f, "profile"));
@@ -177,6 +186,7 @@ export async function applyJobProfileAction(_p: FormState, f: FormData): Promise
 }
 
 export async function resetMemberPermissionsAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("members.manage");
   try {
     await resetMemberPermissions(s.ctx, str(f, "id"));

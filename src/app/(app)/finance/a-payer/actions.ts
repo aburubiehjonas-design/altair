@@ -6,9 +6,12 @@ import { requirePage } from "@/lib/auth/session";
 import { PayableError, setPayDecision } from "@/lib/services/finance/payables";
 import { PennylaneError } from "@/lib/pennylane/client";
 import { markPaidInPennylane } from "@/lib/services/finance/pennylane-write";
+import { asForm } from "@/lib/web/action-args";
+import { isMissingResource, refusalText } from "@/lib/actions/quiet";
 
 /** « Bon à payer », « Ne pas payer » ou « Auto » sur une facture : un clic, retour à la même liste. */
 export async function payDecisionAction(f: FormData): Promise<void> {
+  f = asForm(f);
   const s = await requirePage("bank.manage");
   const id = String(f.get("id") ?? "");
   const d = String(f.get("decision") ?? "");
@@ -21,8 +24,8 @@ export async function payDecisionAction(f: FormData): Promise<void> {
       d === "hold" ? String(f.get("reason") ?? "") : null,
     );
   } catch (e) {
-    if (!(e instanceof PayableError)) throw e;
-    await noteRefusal(e.message);
+    if (!(e instanceof PayableError) && !isMissingResource(e)) throw e;
+    await noteRefusal(refusalText(e));
   }
   revalidatePath("/finance/a-payer");
   redirect(back.startsWith("/finance/a-payer") ? back : "/finance/a-payer");
@@ -30,6 +33,7 @@ export async function payDecisionAction(f: FormData): Promise<void> {
 
 /** « Payée hors Pennylane » (chèque, espèces) : marque la facture payée dans Pennylane, sur un clic (lot 6). */
 export async function markPaidAction(f: FormData): Promise<void> {
+  f = asForm(f);
   const s = await requirePage("pennylane.write");
   const back = String(f.get("back") ?? "/finance/a-payer");
   let code = "payee";

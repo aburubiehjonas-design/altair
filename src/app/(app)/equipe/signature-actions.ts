@@ -7,6 +7,7 @@ import { HrDocumentError } from "@/lib/services/team/hr-documents";
 import { SignatureError, cancelSignature, resendSignature } from "@/lib/services/team/signatures";
 import { deliverAfterResponse } from "@/lib/web/mail-after";
 import type { FormState } from "@/components/ui/action-form";
+import { asForm } from "@/lib/web/action-args";
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "");
 const known = (e: unknown) =>
@@ -29,6 +30,7 @@ async function run(fn: () => Promise<unknown>, ok: string, employeeId: string): 
 }
 
 export async function cancelSignatureAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("team.manage");
   return run(
     () => cancelSignature(s.ctx, str(f, "id")),
@@ -38,6 +40,7 @@ export async function cancelSignatureAction(_p: FormState, f: FormData): Promise
 }
 
 export async function resendSignatureAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("team.manage");
   return run(
     async () => {

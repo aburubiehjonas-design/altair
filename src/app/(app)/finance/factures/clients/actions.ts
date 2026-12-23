@@ -10,6 +10,7 @@ import {
   customerInvoiceAction,
   type SaleAction,
 } from "@/lib/services/finance/pennylane-write";
+import { asForm } from "@/lib/web/action-args";
 
 const UUID = /^[0-9a-f-]{36}$/i;
 const code = (e: PennylaneError) =>
@@ -29,6 +30,7 @@ const code = (e: PennylaneError) =>
 
 /** Finaliser, envoyer au client ou marquer payée : un clic, une écriture dans Pennylane, retour avec un code fixe. */
 export async function saleAction(f: FormData): Promise<void> {
+  f = asForm(f);
   const s = await requirePage("pennylane.write");
   const id = String(f.get("id") ?? "");
   const action = String(f.get("action") ?? "") as SaleAction;
@@ -49,6 +51,7 @@ export async function saleAction(f: FormData): Promise<void> {
 
 /** Nouvelle facture client (brouillon ou finalisée), avec au besoin un nouveau client créé dans Pennylane. */
 export async function newSaleAction(f: FormData): Promise<void> {
+  f = asForm(f);
   const s = await requirePage("pennylane.write");
   const est = String(f.get("e") ?? "");
   if (!UUID.test(est)) redirect("/finance/factures/clients");

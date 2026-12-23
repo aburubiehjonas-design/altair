@@ -6,6 +6,7 @@ import { requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { RhInspectionError, createRhShare, revokeRhShare } from "@/lib/services/team/rh-inspection";
 import { publicOrigin } from "@/lib/http/public-origin";
+import { asForm } from "@/lib/web/action-args";
 
 export type RhShareState = {
   status: "idle" | "success" | "error";
@@ -24,6 +25,7 @@ function fail(e: unknown): RhShareState {
 
 /** Lien contrôleur (et QR code) montré une seule fois : le jeton n'est pas conservé. */
 export async function createRhShareAction(_p: RhShareState, f: FormData): Promise<RhShareState> {
+  f = asForm(f);
   const s = await requirePage("team.manage");
   try {
     const r = await createRhShare(s.ctx, {
@@ -51,6 +53,7 @@ export async function createRhShareAction(_p: RhShareState, f: FormData): Promis
 }
 
 export async function revokeRhShareAction(_p: RhShareState, f: FormData): Promise<RhShareState> {
+  f = asForm(f);
   const s = await requirePage("team.manage");
   try {
     await revokeRhShare(s.ctx, str(f, "establishmentId"), str(f, "id"));

@@ -5,6 +5,7 @@ import { requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { createForecastEvent, deleteForecastEvent, ForecastEventError } from "@/lib/services/finance/forecast-calendar";
 import type { FormState } from "@/components/ui/action-form";
+import { asForm } from "@/lib/web/action-args";
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "");
 
@@ -18,6 +19,7 @@ function toError(e: unknown, tag: string): FormState {
 }
 
 export async function addForecastEventAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("budget.manage");
   try {
     const r = await createForecastEvent(s.ctx, {
@@ -37,6 +39,7 @@ export async function addForecastEventAction(_p: FormState, f: FormData): Promis
 }
 
 export async function deleteForecastEventAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("budget.manage");
   try {
     await deleteForecastEvent(s.ctx, str(f, "id"));

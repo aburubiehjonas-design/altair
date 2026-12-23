@@ -12,10 +12,11 @@ import { CategorySelect } from "./category-select";
 import { pluriel } from "@/lib/format/pluriel";
 import { isCalendarDay } from "@/lib/format/date-heure";
 import { PhoneMore } from "@/components/ui/phone-more";
+import { pageParam, param } from "@/lib/web/params";
 
 export const metadata: Metadata = { title: "Opérations bancaires" };
 const day = (iso: string) => iso.split("-").reverse().join("/");
-const one = (v: string | string[] | undefined) => (typeof v === "string" ? v : "");
+const one = param;
 
 export default async function OperationsPage({
   searchParams,
@@ -35,7 +36,7 @@ export default async function OperationsPage({
     from: isCalendarDay(one(sp.from)) ? one(sp.from) : "",
     to: isCalendarDay(one(sp.to)) ? one(sp.to) : "",
   };
-  const page = Math.max(1, Number(sp.p) || 1);
+  const page = pageParam(sp.p);
   const [accounts, list] = await Promise.all([
     listAccounts(s.ctx, est.id, { includeArchived: true }),
     listTransactions(s.ctx, {

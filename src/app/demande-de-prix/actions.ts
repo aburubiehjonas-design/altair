@@ -2,10 +2,12 @@
 import { ZodError } from "zod";
 import { PriceRequestError, answerPriceRequest, publicPriceRequest } from "@/lib/services/purchasing/price-requests";
 import { deliverAfterResponse } from "@/lib/web/mail-after";
+import { asForm, asText } from "@/lib/web/action-args";
 
 export type AnswerState = { status: "idle" | "success" | "error"; message: string | null };
 
 export async function priceRequestInfoAction(token: string) {
+  token = asText(token);
   try {
     return await publicPriceRequest(String(token));
   } catch {
@@ -15,6 +17,8 @@ export async function priceRequestInfoAction(token: string) {
 
 /** Réponse du fournisseur : price:<ligne> = prix HT par unité (vide = ne peut pas fournir). */
 export async function answerAction(token: string, _p: AnswerState, f: FormData): Promise<AnswerState> {
+  f = asForm(f);
+  token = asText(token);
   const prices = Object.fromEntries(
     [...f.keys()].filter((k) => k.startsWith("price:")).map((k) => [k.slice(6), String(f.get(k) ?? "")]),
   );

@@ -4,9 +4,11 @@ import { requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { setProductCiqual } from "@/lib/services/purchasing/recipe-nutrition";
 import type { FormState } from "@/components/ui/action-form";
+import { asForm } from "@/lib/web/action-args";
 
 /** Aliment Ciqual choisi pour un produit (v0.764), ou retour à la recherche automatique. */
 export async function setProductCiqualAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("stock.manage");
   const itemId = String(f.get("itemId") ?? "");
   const recipeId = String(f.get("recipeId") ?? "");

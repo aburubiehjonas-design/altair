@@ -11,6 +11,7 @@ import {
   updateMarketingFile,
 } from "@/lib/services/marketing/marketing-files";
 import type { FormState } from "@/components/ui/action-form";
+import { asForm } from "@/lib/web/action-args";
 
 type Result<T> = ({ ok: true } & T) | { ok: false; message: string };
 const str = (f: FormData, k: string) => String(f.get(k) ?? "");
@@ -37,6 +38,7 @@ export async function startFileUploadAction(input: {
 }
 
 export async function putFileChunkAction(f: FormData): Promise<Result<object>> {
+  f = asForm(f);
   const s = await requirePage("marketing.manage");
   try {
     const chunk = f.get("chunk");
@@ -82,6 +84,7 @@ export async function finishFileUploadAction(input: {
 }
 
 export async function updateFileAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("marketing.manage");
   try {
     await updateMarketingFile(s.ctx, str(f, "id"), {
@@ -97,6 +100,7 @@ export async function updateFileAction(_p: FormState, f: FormData): Promise<Form
 }
 
 export async function archiveFileAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("marketing.manage");
   try {
     await archiveMarketingFile(s.ctx, str(f, "id"));

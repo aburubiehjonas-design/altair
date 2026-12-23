@@ -13,6 +13,7 @@ import {
 import { DirectoryError } from "@/lib/structure/company-directory";
 import { DomainError } from "@/lib/errors";
 import type { FormState } from "@/components/ui/action-form";
+import { asForm, asText } from "@/lib/web/action-args";
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "");
 function fail(e: unknown): FormState {
@@ -23,6 +24,7 @@ function fail(e: unknown): FormState {
 }
 
 export async function saveContactAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("compliance.manage");
   return uneSeuleFois(f, s.ctx.userId, async () => {
     const id = str(f, "id") || null;
@@ -54,6 +56,7 @@ export async function saveContactAction(_p: FormState, f: FormData): Promise<For
 }
 
 export async function archiveContactAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("compliance.manage");
   try {
     await archiveContact(s.ctx, str(f, "id"));
@@ -66,6 +69,7 @@ export async function archiveContactAction(_p: FormState, f: FormData): Promise<
 
 /** Recherche dans l'annuaire public des entreprises (nom ou SIRET) : seul le texte tapé est envoyé. */
 export async function findCompaniesAction(q: string) {
+  q = asText(q);
   const s = await requirePage("compliance.manage");
   try {
     return { rows: await findCompanies(s.ctx, String(q).slice(0, 80)), error: null };

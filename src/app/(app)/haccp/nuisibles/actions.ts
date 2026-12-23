@@ -15,6 +15,7 @@ import {
 import type { FormState } from "@/components/ui/action-form";
 import { toHygieneError } from "../hygiene-actions";
 import { publicOrigin } from "@/lib/http/public-origin";
+import { asForm } from "@/lib/web/action-args";
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "");
 async function signUrl(token: string) {
@@ -26,6 +27,7 @@ const LINK_LABEL =
   "Lien à ouvrir par le technicien (valable 7 jours, une seule signature) : envoyez-le par SMS ou ouvrez-le sur la tablette.";
 
 export async function saveContractAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("haccp.manage");
   try {
     const c = await saveContract(s.ctx, str(f, "id") || null, {
@@ -52,6 +54,7 @@ export async function saveContractAction(_p: FormState, f: FormData): Promise<Fo
 }
 
 export async function recordVisitAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("haccp.record");
   const withSignLink = f.get("signLink") === "1";
   let token: string | null;
@@ -88,6 +91,7 @@ export async function recordVisitAction(_p: FormState, f: FormData): Promise<For
 }
 
 export async function renewSignLinkAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("haccp.record");
   let token: string;
   try {
@@ -105,6 +109,7 @@ export async function renewSignLinkAction(_p: FormState, f: FormData): Promise<F
 }
 
 export async function cancelVisitAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("haccp.manage");
   try {
     await cancelVisit(s.ctx, str(f, "id"), str(f, "reason"));
@@ -123,6 +128,7 @@ async function docsOf(f: FormData) {
 
 /** Joindre le bon de passage ou le contrat (v0.249). Le client envoie un fichier par requête (limite d'envoi 5 Mo). */
 export async function addPestDocAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const kind: PestDocKind = str(f, "kind") === "contrat" ? "contrat" : "bon_passage";
   const s = await requirePage(kind === "contrat" ? "haccp.manage" : "haccp.record");
   try {
@@ -135,6 +141,7 @@ export async function addPestDocAction(_p: FormState, f: FormData): Promise<Form
 }
 
 export async function removePestDocAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("haccp.record");
   try {
     await removePestDocument(s.ctx, str(f, "id"));

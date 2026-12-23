@@ -11,6 +11,7 @@ import {
 } from "@/lib/services/team/payroll-cost";
 import { PayrollBonusError, createPayrollBonus, deletePayrollBonus } from "@/lib/services/team/payroll-bonuses";
 import type { FormState } from "@/components/ui/action-form";
+import { asForm } from "@/lib/web/action-args";
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "");
 
@@ -30,6 +31,7 @@ function fail(e: unknown): FormState {
 
 /** Enregistre une version des paramètres de masse salariale (droit « budget.manage », audit côté service). */
 export async function savePayrollParametersAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("budget.manage");
   try {
     await savePayrollParameters(s.ctx, {
@@ -50,6 +52,7 @@ export async function savePayrollParametersAction(_p: FormState, f: FormData): P
 
 /** Supprime une version (motif obligatoire, audit côté service). */
 export async function deletePayrollParametersAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("budget.manage");
   try {
     await deletePayrollParameterVersion(s.ctx, { id: str(f, "id"), reason: str(f, "reason") });
@@ -62,6 +65,7 @@ export async function deletePayrollParametersAction(_p: FormState, f: FormData):
 
 /** Ajoute une prime (droit « team.sensitive », audit côté service). */
 export async function createPayrollBonusAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("team.sensitive");
   try {
     await createPayrollBonus(s.ctx, {
@@ -81,6 +85,7 @@ export async function createPayrollBonusAction(_p: FormState, f: FormData): Prom
 
 /** Supprime une prime (motif obligatoire, audit côté service). */
 export async function deletePayrollBonusAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("team.sensitive");
   try {
     await deletePayrollBonus(s.ctx, { id: str(f, "id"), reason: str(f, "reason") });

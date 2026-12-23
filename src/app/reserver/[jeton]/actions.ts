@@ -10,8 +10,12 @@ import {
 import { LeadError } from "@/lib/services/marketing/commercial";
 import { ReservationError } from "@/lib/services/reservations/reservations";
 import { deliverAfterResponse } from "@/lib/web/mail-after";
+import { asForm, asNumber, asText } from "@/lib/web/action-args";
 
 export async function timesAction(token: string, day: string, covers: number) {
+  covers = asNumber(covers);
+  day = asText(day);
+  token = asText(token);
   try {
     return await publicTimes(String(token), String(day), Number(covers));
   } catch (e) {
@@ -23,6 +27,7 @@ export async function timesAction(token: string, day: string, covers: number) {
 export type BookState = { status: "idle" | "done" | "error"; message: string | null; confirmed?: boolean };
 
 export async function bookAction(_p: BookState, f: FormData): Promise<BookState> {
+  f = asForm(f);
   const s = (k: string) => String(f.get(k) ?? "");
   try {
     const r = await publicBook(
@@ -60,6 +65,7 @@ export async function bookAction(_p: BookState, f: FormData): Promise<BookState>
 export type GroupState = { status: "idle" | "done" | "error"; message: string | null };
 
 export async function groupAction(_p: GroupState, f: FormData): Promise<GroupState> {
+  f = asForm(f);
   const s = (k: string) => String(f.get(k) ?? "");
   try {
     const r = await publicGroupRequest(

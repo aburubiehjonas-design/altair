@@ -5,6 +5,7 @@ import { requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { FeeRuleError, saveFeeRule, setFeeRuleArchived } from "@/lib/services/purchasing/fee-rules";
 import type { FormState } from "@/components/ui/action-form";
+import { asForm } from "@/lib/web/action-args";
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "");
 function fail(e: unknown): FormState {
@@ -16,6 +17,7 @@ function fail(e: unknown): FormState {
 }
 
 export async function saveFeeRuleAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("expenses.create");
   try {
     await saveFeeRule(s.ctx, str(f, "id") || null, {
@@ -41,6 +43,7 @@ export async function saveFeeRuleAction(_p: FormState, f: FormData): Promise<For
 }
 
 export async function archiveFeeRuleAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("expenses.create");
   try {
     await setFeeRuleArchived(s.ctx, str(f, "id"), str(f, "archived") === "1");
