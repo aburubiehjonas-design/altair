@@ -1,6 +1,6 @@
 {
-  "id": "75e3e241-9acb-49a9-86a8-974ba52784b8",
-  "prevId": "000b2343-1709-4d3c-860e-00ebc968a447",
+  "id": "fab2c68c-88ed-4f91-897b-3add0b97428e",
+  "prevId": "e3227d5d-29c3-4f00-af72-d98ebc2c45d1",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -44672,6 +44672,229 @@
       },
       "isRLSEnabled": false
     },
+    "public.google_listing_photos": {
+      "name": "google_listing_photos",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "organization_id": {
+          "name": "organization_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "establishment_id": {
+          "name": "establishment_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "media_id": {
+          "name": "media_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "location_name": {
+          "name": "location_name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "category": {
+          "name": "category",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "google_name": {
+          "name": "google_name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "last_error": {
+          "name": "last_error",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "sent_by": {
+          "name": "sent_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "google_listing_photos_uq": {
+          "name": "google_listing_photos_uq",
+          "columns": [
+            {
+              "expression": "establishment_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "location_name",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "media_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "google_listing_photos_org_idx": {
+          "name": "google_listing_photos_org_idx",
+          "columns": [
+            {
+              "expression": "organization_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "google_listing_photos_media_idx": {
+          "name": "google_listing_photos_media_idx",
+          "columns": [
+            {
+              "expression": "media_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "google_listing_photos_sent_by_idx": {
+          "name": "google_listing_photos_sent_by_idx",
+          "columns": [
+            {
+              "expression": "sent_by",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "google_listing_photos_organization_id_organizations_id_fk": {
+          "name": "google_listing_photos_organization_id_organizations_id_fk",
+          "tableFrom": "google_listing_photos",
+          "tableTo": "organizations",
+          "columnsFrom": [
+            "organization_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "google_listing_photos_establishment_id_establishments_id_fk": {
+          "name": "google_listing_photos_establishment_id_establishments_id_fk",
+          "tableFrom": "google_listing_photos",
+          "tableTo": "establishments",
+          "columnsFrom": [
+            "establishment_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "google_listing_photos_media_id_media_assets_id_fk": {
+          "name": "google_listing_photos_media_id_media_assets_id_fk",
+          "tableFrom": "google_listing_photos",
+          "tableTo": "media_assets",
+          "columnsFrom": [
+            "media_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "google_listing_photos_sent_by_users_id_fk": {
+          "name": "google_listing_photos_sent_by_users_id_fk",
+          "tableFrom": "google_listing_photos",
+          "tableTo": "users",
+          "columnsFrom": [
+            "sent_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "google_listing_photos_status_ck": {
+          "name": "google_listing_photos_status_ck",
+          "value": "\"google_listing_photos\".\"status\" IN ('envoi', 'envoyee', 'echec')"
+        },
+        "google_listing_photos_category_ck": {
+          "name": "google_listing_photos_category_ck",
+          "value": "\"google_listing_photos\".\"category\" IN ('FOOD_AND_DRINK', 'MENU', 'INTERIOR', 'EXTERIOR', 'AT_WORK', 'TEAMS', 'ADDITIONAL')"
+        }
+      },
+      "isRLSEnabled": false
+    },
     "public.google_post_settings": {
       "name": "google_post_settings",
       "schema": "",
@@ -51219,6 +51442,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "replaces": {
+          "name": "replaces",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -51579,6 +51808,12 @@
         "reply_origin": {
           "name": "reply_origin",
           "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "photos": {
+          "name": "photos",
+          "type": "jsonb",
           "primaryKey": false,
           "notNull": false
         },

@@ -27,7 +27,9 @@ async function squareJpeg(bytes: Uint8Array): Promise<Buffer> {
     g.drawImage(img, (img.width - side) / 2, (img.height - side) / 2, side, side, 0, 0, PHOTO_SIDE, PHOTO_SIDE);
     return await c.encode("jpeg", 85);
   } catch (e) {
-    if (!(e instanceof UnsafeImageError)) console.error("[photo de profil]", e);
+    // Image refusée par le décodeur (`InvalidArg`) : une réponse normale, pas une panne à signaler.
+    const refused = e instanceof UnsafeImageError || (e as { code?: string }).code === "InvalidArg";
+    if (!refused) console.error("[photo de profil]", e);
     throw new AccountError("Photo illisible. Choisissez une image JPEG, PNG ou WebP.");
   }
 }
