@@ -418,7 +418,10 @@ export async function syncGoogleReviews(
             (same.replyOrigin === "auto" || same.replyOrigin === "google") &&
             same.replyText !== g.reply.text &&
             (!same.repliedAt || g.reply.at > same.repliedAt);
-          const newPhotos = g.photos.length !== (same.photos?.length ?? 0);
+          // Photo ajoutée, retirée ou remplacée par le client : l'adresse enregistrée suit celle de Google.
+          const photoKey = (l: typeof g.photos | null) =>
+            JSON.stringify((l ?? []).map((x) => [x.url, x.label, x.video]));
+          const newPhotos = photoKey(g.photos) !== photoKey(same.photos);
           if (!changed && !copyReply && !newerReply && !newPhotos) continue;
           await tx
             .update(V)

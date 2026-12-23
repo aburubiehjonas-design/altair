@@ -17,7 +17,7 @@ import {
   removePhotoFromListing,
   sendPhotoToListing,
 } from "@/lib/services/marketing/google-listing-photos";
-import { uploadMedia } from "@/lib/services/marketing/media";
+import { setMediaArchived, uploadMedia } from "@/lib/services/marketing/media";
 import { REPLY_CHANGED, cancelScheduledReply, publishReply } from "@/lib/services/marketing/review-autopublish";
 import { readReviewPhoto } from "@/lib/services/marketing/review-photos";
 import { makeTenant, resetTestDatabase } from "./helpers";
@@ -147,6 +147,19 @@ describe("photos jointes aux avis", () => {
       { url: "https://lh3.googleusercontent.com/p/abc=w400", label: "Pizza", video: false },
       { url: "https://lh3.googleusercontent.com/p/film", label: null, video: true },
     ]);
+  });
+
+  it("photo remplacée par le client, sans changer leur nombre : la nouvelle adresse est reprise", async () => {
+    const first = greview.reviewMediaItems[0];
+    for (const url of [
+      "https://lh3.googleusercontent.com/p/neuve=w400",
+      "https://lh3.googleusercontent.com/p/abc=w400",
+    ]) {
+      greview.reviewMediaItems[0] = { thumbnailUrl: url, thumbnailLabel: "Pizza" };
+      await runGoogleReviews(at(url.includes("neuve") ? "2026-12-20T10:10:00Z" : "2026-12-20T10:20:00Z"), db, fake);
+      expect((await review()).photos?.[0]?.url).toBe(url);
+    }
+    expect(greview.reviewMediaItems[0]).toEqual(first);
   });
 
   it("servies avec les droits de l'avis ; absente, trop lourde ou pas une image : rien", async () => {
@@ -284,6 +297,12 @@ describe("photos de la fiche", () => {
     expect(await state()).toMatchObject({ state: "envoyee", removable: true });
     await expect(send()).rejects.toThrow(/déjà sur votre fiche/);
 
+    // « Ne plus utiliser » : la photo reste visible à l'écran tant qu'elle est en ligne, sinon plus rien ne permet de la retirer.
+    const left = async () => (await listingPhotos(A.ctx, est, at("2026-12-20T12:05:00Z"))).leftOnline;
+    expect(await left()).toEqual([]);
+    await setMediaArchived(A.ctx, photo, true);
+    expect(await left()).toEqual([{ id: photo, title: "Pizza maison", category: "FOOD_AND_DRINK", removable: true }]);
+
     const remove = (ctx = A.ctx) =>
       removePhotoFromListing(ctx, { establishmentId: est, mediaId: photo }, at("2026-12-20T12:10:00Z"), db, fake);
     await expect(remove(B.ctx)).rejects.toThrow();
@@ -293,6 +312,8 @@ describe("photos de la fiche", () => {
     deletion = 404; // déjà retirée directement sur Google
     await remove();
     expect(await state()).toBeNull();
+    expect(await left()).toEqual([]);
+    await setMediaArchived(A.ctx, photo, false);
     await expect(remove()).rejects.toThrow(/pas été ajoutée/);
   });
 
