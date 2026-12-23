@@ -3,6 +3,7 @@
  * réglés pour l'organisation et, au besoin, surchargés par établissement. Champ vide = hériter (établissement → organisation
  * → défaut du cahier des charges, 5 % sur 90 jours, tolérance 0).
  */
+import { typedNumber } from "@/lib/format/nombre-saisi";
 import { and, eq, inArray, isNull } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
@@ -72,7 +73,7 @@ const pctField = (label: string, max: number, min0: boolean) =>
   z
     .union([z.string(), z.null()])
     .optional()
-    .transform((v) => (v === undefined || v === null ? null : v.replace(/[\s %]/g, "").replace(",", ".")))
+    .transform((v) => (v === undefined || v === null ? null : typedNumber(v, "%")))
     .transform((v) => (v === "" ? null : v))
     .refine((v) => v === null || /^\d{1,3}(\.\d{1,2})?$/.test(v), `${label} : nombre attendu (ex. 5 ou 2,5)`)
     // Une valeur mal formée a déjà son message : ne pas la passer à Decimal (qui lèverait).

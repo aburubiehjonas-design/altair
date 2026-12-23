@@ -6,6 +6,7 @@
  * Montants individuels : droit « team.sensitive » (direction, comptable) ; audit de chaque écriture. ALTAIR ne calcule
  * pas la quotité saisissable : le montant vient de l'acte de saisie transmis par le greffe ou le créancier.
  */
+import { typedNumber } from "@/lib/format/nombre-saisi";
 import { isCalendarDay } from "@/lib/format/date-heure";
 import { and, asc, desc, eq, gte, inArray, isNull, lte, or, sql } from "drizzle-orm";
 import { z } from "zod";
@@ -34,7 +35,7 @@ const month = z.string().regex(/^(19|20|21)\d{2}-(0[1-9]|1[0-2])$/, "Mois au for
 const amount = z
   .string()
   .trim()
-  .transform((v) => v.replace(/[\s €]/g, "").replace(",", "."))
+  .transform((v) => typedNumber(v))
   .refine(
     (v) => /^\d{1,6}(\.\d{1,2})?$/.test(v) && Number(v.replace(".", "")) > 0,
     "Montant : nombre positif en € (ex. 300 ou 152,40)",

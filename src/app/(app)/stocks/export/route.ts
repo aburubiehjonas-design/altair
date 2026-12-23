@@ -53,11 +53,11 @@ export async function GET(req: Request) {
       num(r.minStock),
       num(r.targetStock),
       num(r.toOrder),
-      r.price ? num(r.price.price) : "",
-      r.price?.source ?? "",
+      r.price ? num(String(r.price.price).replace(/(\.\d{2}\d*?)0+$/, "$1")) : "",
+      cell(r.price?.source === "reception" ? "réception" : r.price?.source),
       r.value ? num(r.value.toFixed()) : "",
       cell(r.item.supplierRef),
-      r.lastMovement ?? "",
+      (r.lastMovement ?? "").split("-").reverse().join("/"),
     ].join(";"),
   );
   const body = "﻿" + [head.join(";"), ...lines].join("\r\n");

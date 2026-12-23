@@ -6,6 +6,7 @@
  * - À la fin, le serveur calcule la sortie de zone de danger (première mesure sous la cible) et la conformité ; un écart exige
  *   l'action corrective (contrainte en base).
  */
+import { typedNumber } from "@/lib/format/nombre-saisi";
 import { parisDayBetween } from "@/lib/db/paris-day";
 import { and, asc, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
@@ -52,7 +53,7 @@ const methodCodes = COOLING_METHODS.map((m) => m.code) as [CoolingMethodKind, ..
 
 /** Quantité en kg (« 4,5 », « 12 ») : chaîne décimale positive, jamais de flottant. */
 function parseKg(raw: string | null | undefined): string | null {
-  const v = (raw ?? "").trim().replace(/\s/g, "").replace(",", ".").replace(/kg$/i, "");
+  const v = typedNumber((raw ?? "").trim().replace(/\s*kg$/i, ""), "");
   if (!v) return null;
   if (!/^\d{1,5}(\.\d{1,2})?$/.test(v)) throw new HaccpError(`Quantité illisible : « ${raw} » (en kg, ex. 4,5).`);
   const d = toDecimal(v);

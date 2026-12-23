@@ -3,6 +3,7 @@
  * pannes signalées par l'équipe (photo facultative), interventions avec coût HT et prochaine échéance d'entretien.
  * Coûts en Decimal (jamais de flottant) ; une intervention ne se modifie pas, elle s'annule avec un motif.
  */
+import { typedNumber } from "@/lib/format/nombre-saisi";
 import { and, asc, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
@@ -64,7 +65,7 @@ export const cost = z
   .optional()
   .nullable()
   .transform((v, c) => {
-    const s = (v ?? "").replace(/[\s €]/g, "").replace(",", ".");
+    const s = typedNumber(v ?? "");
     if (!s) return null;
     try {
       const d = toDecimal(s, "Coût");

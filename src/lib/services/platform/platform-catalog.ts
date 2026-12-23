@@ -15,6 +15,7 @@
  * - Import d'un fichier (exports produits / références / articles) : ajoute et met à jour ; « remplacer » supprime ce qui manque.
  * Chaque action est au journal d'audit de la plateforme ; chaque restaurant touché reçoit sa ligne d'audit.
  */
+import { typedNumber } from "@/lib/format/nombre-saisi";
 import { and, asc, eq, inArray, isNull, ne, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
@@ -82,9 +83,7 @@ const packSize = z
   .union([z.string(), z.number()])
   .optional()
   .nullable()
-  .transform((v) =>
-    v === undefined || v === null || String(v).trim() === "" ? null : String(v).replace(/\s/g, "").replace(",", "."),
-  )
+  .transform((v) => (v === undefined || v === null || String(v).trim() === "" ? null : typedNumber(String(v), "")))
   .refine(
     (v) => v === null || (/^\d{1,9}(\.\d{1,4})?$/.test(v) && new D(v).gt(0)),
     "Contenu du colis invalide (ex. 2,5)",

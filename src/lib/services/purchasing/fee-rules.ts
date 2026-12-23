@@ -5,6 +5,7 @@
  * détectées seules et proposées : il ne reste qu'à confirmer le taux du contrat.
  * Droits : voir = finance.view ; régler = expenses.create. Filtrage organization_id, établissement vérifié, audit.
  */
+import { typedNumber } from "@/lib/format/nombre-saisi";
 import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, lte, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
@@ -38,7 +39,7 @@ export const KNOWN_PLATFORMS = [
 const dec = z
   .string()
   .trim()
-  .transform((v) => v.replace(/[\s%€ ]/g, "").replace(",", "."));
+  .transform((v) => typedNumber(v, "€%"));
 export const feeRuleSchema = z
   .object({
     establishmentId: z.string().uuid("Établissement obligatoire"),
@@ -63,7 +64,7 @@ export const feeRuleSchema = z
       .string()
       .optional()
       .nullable()
-      .transform((v) => (v ? v.replace(/[\s€ ]/g, "").replace(",", ".") : null))
+      .transform((v) => (v ? typedNumber(v) : null))
       .refine((v) => v === null || /^\d{1,9}(\.\d{1,2})?$/.test(v), "Forfait mensuel invalide (ex. 350,00)"),
     validFrom: z
       .string()

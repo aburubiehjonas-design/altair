@@ -6,6 +6,7 @@
  *   l'expert-comptable (Pennylane), jamais remplacé.
  * Droits : lecture finance.view ; écriture purchases.manage (personne qui tient les achats et les factures).
  */
+import { typedNumber } from "@/lib/format/nombre-saisi";
 import { and, desc, eq, gte, inArray, isNull, lte, notInArray, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
@@ -53,7 +54,7 @@ const optMoney = (label: string) =>
     .string()
     .optional()
     .nullable()
-    .transform((v) => (v ? v.replace(/\s/g, "").replace(",", ".") : null))
+    .transform((v) => (v ? typedNumber(v, "") : null))
     .refine((v) => v === null || /^\d{1,13}(\.\d{1,4})?$/.test(v), `${label} : montant invalide`);
 const optUuid = (msg: string) =>
   z

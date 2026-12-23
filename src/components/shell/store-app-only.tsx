@@ -1,0 +1,10 @@
+"use client";
+import dynamic from "next/dynamic";
+
+/**
+ * Parties de la mise en page qui ne servent que dans les applications des stores : chargées à part (v0.882), pour que le site
+ * ouvert dans un navigateur n'en porte pas le poids.
+ */
+export const StoreAppFiles = dynamic(() => import("./store-app-files").then((m) => m.StoreAppFiles));
+export const PullToRefresh = dynamic(() => import("./pull-to-refresh").then((m) => m.PullToRefresh));
+export const AppPushBridge = dynamic(() => import("./app-push").then((m) => m.AppPushBridge));

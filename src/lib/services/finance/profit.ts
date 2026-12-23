@@ -5,6 +5,7 @@
  * pointages et contrats, charges) : aucune saisie dans cette vue, sauf les paramètres de l'impôt (repli à valider par
  * l'expert-comptable). Ce n'est ni le résultat comptable (Pennylane) ni l'impôt déclaré.
  */
+import { typedNumber } from "@/lib/format/nombre-saisi";
 import { and, eq, inArray, lt, max } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
@@ -91,7 +92,7 @@ const decimal = (label: string, max: string) =>
   z
     .string()
     .trim()
-    .transform((v) => v.replace(/[\s %€]/g, "").replace(",", "."))
+    .transform((v) => typedNumber(v, "€%"))
     .refine((v) => /^\d{1,9}(\.\d{1,2})?$/.test(v) && new D(v).lte(max), `${label} : nombre positif (au plus ${max})`);
 
 export const corporateTaxSchema = z.object({

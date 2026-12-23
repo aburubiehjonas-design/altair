@@ -3,6 +3,7 @@
  * suivies par étape jusqu'au devis accepté, avec relances datées et historique.
  * Droits : ceux des devis (`quotes.view`, `quotes.manage`).
  */
+import { typedNumber } from "@/lib/format/nombre-saisi";
 import type { LEAD_ACTIVITY_KIND_CODES } from "@/lib/db/value-lists";
 import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import { z } from "zod";
@@ -58,7 +59,7 @@ export const leadSchema = z.object({
     .trim()
     .optional()
     .nullable()
-    .transform((v) => (v ? v.replace(/[\s  €]/g, "").replace(",", ".") : null))
+    .transform((v) => (v ? typedNumber(v) : null))
     .refine((v) => v === null || /^\d{1,9}(\.\d{1,2})?$/.test(v), "Budget invalide (ex. 2500 ou 2 500,00)"),
   contactName: z.string().trim().min(2, "Nom du contact obligatoire").max(120),
   company: opt(120),

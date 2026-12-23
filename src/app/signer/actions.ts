@@ -18,6 +18,8 @@ export type ClientLocator = { token: string } | { id: string };
 export type SignState = { status: "idle" | "success" | "error"; message: string | null };
 
 async function toLocator(l: ClientLocator): Promise<Locator> {
+  // Envoi fabriqué (texte, nombre, null) : lien invalide, pas une erreur du serveur (v0.883).
+  if (typeof l !== "object" || l === null) throw new SignatureError("Lien invalide.");
   if ("token" in l) {
     if (typeof l.token !== "string" || !l.token || l.token.length > 256) throw new SignatureError("Lien invalide.");
     return { token: l.token };

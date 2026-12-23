@@ -8,7 +8,7 @@
  * Chaque action passe par une action serveur qui refait tous les contrôles (droits, établissement, mois clos, HCR),
  * puis la grille se met à jour sans remonter en haut de la page.
  */
-import { trouve } from "@/lib/format/sans-accent";
+import { sansAccent, trouve } from "@/lib/format/sans-accent";
 import { DialogKeyboard } from "@/components/ui/dialog-keyboard";
 import {
   createContext,
@@ -1958,12 +1958,7 @@ export function AbsenceBar({ a, className, children }: { a: AbsenceView; classNa
 /** Recherche d'un collaborateur : masque les autres lignes (filtre CSS, aucun rechargement). */
 export function EmployeeSearch() {
   const [q, setQ] = useState("");
-  const norm = q
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .toLowerCase()
-    .trim()
-    .replace(/["\\]/g, "");
+  const norm = sansAccent(q).trim().replace(/["\\]/g, "");
   return (
     <>
       <input
