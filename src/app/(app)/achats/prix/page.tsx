@@ -132,7 +132,7 @@ export default async function PricesPage({
           </EmptyState>
         ) : (
           <div className="overflow-x-auto">
-            <table className={`${tableClass} ${PHONE_CARDS} md:max-xl:[&_td]:px-2 md:max-xl:[&_th]:px-2`}>
+            <table className={`${tableClass} ${PHONE_CARDS} md:max-xl:[&_td]:px-1.5 md:max-xl:[&_th]:px-1.5`}>
               <thead>
                 <tr>
                   <th>Article</th>

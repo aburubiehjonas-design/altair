@@ -185,7 +185,7 @@ export default async function OffersComparisonPage({
             <>
               <div className="overflow-x-auto">
                 <table
-                  className={`${tableClass} ${PHONE_CARDS} md:max-xl:[&_td]:px-2 md:max-xl:[&_th]:px-2`}
+                  className={`${tableClass} ${PHONE_CARDS} md:max-xl:[&_td]:px-1.5 md:max-xl:[&_th]:px-1.5`}
                   data-comparatif-fournisseurs
                 >
                   <thead>
@@ -265,7 +265,7 @@ export default async function OffersComparisonPage({
                             {r.saving.amount.gt(0) ? eur0(r.saving.amount) : <span className="text-success">0 €</span>}
                           </td>
                           <td data-label="Livraison">
-                            <div className="space-y-1 text-xs text-muted max-md:justify-items-end max-md:text-right md:min-w-40">
+                            <div className="space-y-1 text-xs text-muted max-md:text-right min-w-40">
                               <p>Frais : {fee ?? "donnée manquante"}</p>
                               <p>
                                 Franco :{" "}

@@ -59,7 +59,7 @@ export function Breadcrumbs({ categories }: { categories: readonly NavCategory[]
             <Link
               prefetch={false}
               href={c.href}
-              className="rounded px-0.5 py-1 hover:text-fg hover:underline pointer-coarse:-my-2 pointer-coarse:py-3"
+              className="rounded px-0.5 py-1 hover:text-fg hover:underline pointer-coarse:-my-3 pointer-coarse:py-3"
             >
               {c.label}
             </Link>
