@@ -58,7 +58,31 @@ export function unreadablePath(pathname: string): boolean {
 /** Adresse d'une route /api (et pas une page dont le nom commence par « api »). */
 export const isApiPath = (pathname: string): boolean => pathname === "/api" || pathname.startsWith("/api/");
 
+/**
+ * Action serveur envoyée depuis un autre site (v0.886, tour 8 du chantier sécurité) : Next la refuse déjà (protection
+ * contre les envois d'un autre site), mais répond par une erreur 500 inscrite au journal. Même règle que Next
+ * (`action-handler`, origine comparée à `x-forwarded-host` puis `host`), refusée ici en 403 avant tout rendu.
+ */
+export function foreignActionOrigin(headers: Headers): boolean {
+  if (!headers.get("next-action")) return false;
+  const origin = headers.get("origin");
+  if (origin === null) return false;
+  let originHost: string;
+  try {
+    originHost = origin === "null" ? "null" : new URL(origin).host;
+  } catch {
+    return true;
+  }
+  const host = headers.get("x-forwarded-host")?.split(",")[0]?.trim() || headers.get("host");
+  return !host || originHost !== host;
+}
+
 export function proxy(request: NextRequest) {
+  if (request.method === "POST" && foreignActionOrigin(request.headers))
+    return new NextResponse("Envoi refusé : il ne vient pas d'ALTAIR.", {
+      status: 403,
+      headers: { "Content-Type": "text/plain; charset=utf-8" },
+    });
   // Routes /api (chantier sécurité v0.878) : seulement le contrôle d'adresse illisible, le reste du proxy (pages, CSP,
   // établissement) ne les concerne pas. Une adresse illisible répond 400 en texte, comme une requête mal formée.
   if (isApiPath(request.nextUrl.pathname))
