@@ -1,5 +1,22 @@
-@import "tailwindcss";
+@import "tailwindcss" source("..");
 @import "./teintes-anciennes.css";
+
+/*
+ * Couleurs de la palette Tailwind utilisées ici, en hexadécimal (v0.909) : sinon chacune est livrée deux fois, en clair puis
+ * en `lab()` (0,6 Ko de plus sur chaque écran). Une couleur ajoutée sans figurer ici marche quand même.
+ */
+@theme {
+  --color-red-500: #fb2c36; --color-red-600: #e40014; --color-orange-500: #fe6e00;
+  --color-orange-700: #c53c00; --color-amber-500: #f99c00; --color-amber-800: #953d00;
+  --color-yellow-500: #edb200; --color-green-700: #008138; --color-green-800: #016630;
+  --color-emerald-500: #00bb7f; --color-emerald-600: #009767; --color-emerald-700: #007956;
+  --color-emerald-800: #005f46; --color-sky-500: #00a5ef; --color-sky-600: #0084cc;
+  --color-sky-700: #0069a4; --color-sky-800: #005986; --color-violet-500: #8d54ff;
+  --color-violet-800: #5d0ec0; --color-pink-500: #f6339a; --color-rose-500: #ff2357;
+  --color-rose-800: #a30037; --color-slate-500: #62748e; --color-slate-700: #314158;
+  --color-gray-200: #e5e7eb; --color-gray-300: #d1d5dc; --color-gray-400: #99a1af;
+  --color-gray-600: #4a5565; --color-zinc-500: #71717b;
+}
 
 /*
  * ALTAIR Design System v4 — « Aigle tricolore » : ivoire, bleu marine et rouge du logo (DESIGN_SYSTEM.md).
