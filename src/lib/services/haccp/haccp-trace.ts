@@ -32,6 +32,7 @@ import { requireEstablishment } from "@/lib/services/core/scope";
 import { OcrError, ocrDocument, type OcrMime } from "@/lib/ocr/tesseract";
 import { parseLabelText, type LabelRead } from "@/lib/haccp/label-text";
 import { BarcodeError, normalizeBarcode } from "@/lib/stock/barcode";
+import { motifSaisi } from "@/lib/format/motif";
 
 const isUuid = (v: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
 const parisDay = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(d);
@@ -380,7 +381,7 @@ export async function readTracePhotoThumb(ctx: AccessContext, id: string, dbx: D
 
 export async function cancelTrace(ctx: AccessContext, id: string, reason: string, dbx: DB = defaultDb) {
   assertPermission(ctx, "haccp.manage");
-  const why = reason.trim();
+  const why = motifSaisi(reason);
   if (why.length < 3) throw new HaccpError("Indiquez le motif de l'annulation.");
   if (!isUuid(id)) throw new HaccpError("Enregistrement introuvable.", { code: "introuvable" });
   const [r] = await dbx
@@ -675,7 +676,7 @@ export async function listProductTemperatures(
 
 export async function cancelProductTemperature(ctx: AccessContext, id: string, reason: string, dbx: DB = defaultDb) {
   assertPermission(ctx, "haccp.manage");
-  const why = reason.trim();
+  const why = motifSaisi(reason);
   if (why.length < 3) throw new HaccpError("Indiquez le motif de l'annulation.");
   if (!isUuid(id)) throw new HaccpError("Contrôle introuvable.", { code: "introuvable" });
   const [r] = await dbx

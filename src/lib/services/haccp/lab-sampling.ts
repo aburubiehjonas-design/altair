@@ -14,6 +14,7 @@ import { sniffMime } from "@/lib/services/team/employee-space";
 import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { isCalendarDay } from "@/lib/format/date-heure";
+import { motifSaisi } from "@/lib/format/motif";
 
 const C = schema.labContracts,
   V = schema.labVisits,
@@ -277,7 +278,7 @@ export async function setLabResult(
 
 export async function cancelLabVisit(ctx: AccessContext, visitId: string, reason: string, dbx: DB = defaultDb) {
   assertPermission(ctx, "haccp.manage");
-  const why = reason.trim();
+  const why = motifSaisi(reason);
   if (why.length < 3) throw new HaccpError("Indiquez le motif de l'annulation.");
   const v = await loadVisit(ctx, visitId, dbx);
   await dbx.transaction(async (tx) => {

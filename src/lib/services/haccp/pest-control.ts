@@ -19,6 +19,7 @@ import { requireEstablishment } from "@/lib/services/core/scope";
 import { sniffMime } from "@/lib/services/team/employee-space";
 import { isCalendarDay } from "@/lib/format/date-heure";
 import { pluriel } from "@/lib/format/pluriel";
+import { motifSaisi } from "@/lib/format/motif";
 
 const C = schema.pestControlContracts,
   V = schema.pestControlVisits,
@@ -509,7 +510,7 @@ export async function renewSignLink(ctx: AccessContext, visitId: string, now = n
 
 export async function cancelVisit(ctx: AccessContext, visitId: string, reason: string, dbx: DB = defaultDb) {
   assertPermission(ctx, "haccp.manage");
-  const why = reason.trim();
+  const why = motifSaisi(reason);
   if (why.length < 3) throw new HaccpError("Indiquez le motif de l'annulation.");
   if (!isUuid(visitId)) throw new HaccpError("Passage introuvable.", { code: "introuvable" });
   const [v] = await dbx
