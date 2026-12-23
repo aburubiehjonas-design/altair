@@ -22,7 +22,7 @@ export function NavProgress() {
       const a = (e.target as Element | null)?.closest?.("a[href]");
       if (!(a instanceof HTMLAnchorElement) || (a.target && a.target !== "_self") || a.hasAttribute("download")) return;
       // Ouvre l'aide par-dessus la page : l'adresse ne change pas.
-      if (a.dataset.helpTrigger && document.querySelector("[data-page-help]")) return;
+      if (a.dataset.helpTrigger && document.querySelector("[data-help-ready]")) return;
       const url = new URL(a.href, window.location.href);
       if (url.origin !== window.location.origin) return;
       if (url.pathname === window.location.pathname && url.search === window.location.search) return;

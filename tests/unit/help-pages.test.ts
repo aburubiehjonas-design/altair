@@ -101,9 +101,13 @@ describe("aide de la page ouverte", () => {
   });
   it("le déclencheur est un vrai lien, un bouton sur tablette", async () => {
     const { HelpTrigger, PageHelp } = await import("@/components/help/page-help");
+    const { PageHelpPanel } = await import("@/components/help/page-help-panel");
     const { createElement } = await import("react");
     expect(renderToStaticMarkup(createElement(HelpTrigger, { variant: "line" }))).toContain("/aide?depuis=%2Fhaccp");
     expect(renderToStaticMarkup(createElement(HelpTrigger, { variant: "icon", tablet: true }))).toContain("<button");
-    expect(renderToStaticMarkup(createElement(PageHelp, { tablet: true }))).not.toContain("/idees");
+    expect(renderToStaticMarkup(createElement(PageHelpPanel, { tablet: true }))).not.toContain("/idees");
+    expect(renderToStaticMarkup(createElement(PageHelpPanel))).toContain("/idees");
+    // Le volet ne pèse sur aucun écran tant qu'il n'est pas ouvert.
+    expect(renderToStaticMarkup(createElement(PageHelp))).toBe('<span hidden="" data-help-ready="true"></span>');
   });
 });
