@@ -23,6 +23,7 @@ import {
   tableClass,
 } from "@/components/ui/primitives";
 import { addEstablishmentAction, cancelGroupAction, sendGroupAction } from "../actions";
+import { francoAmount } from "@/lib/purchasing/franco";
 import { lineQuantityText } from "@/lib/purchasing/order-note";
 import { orderMailboxes } from "@/lib/services/purchasing/purchases";
 import { pluriel } from "@/lib/format/pluriel";
@@ -85,11 +86,28 @@ export default async function OrderGroupPage({ params }: { params: Promise<{ id:
           </div>
         }
       />
+      {mailto && orders.every(({ order: o }) => o.status === "sent") && (
+        <div className="mb-4">
+          <Alert
+            tone="info"
+            title="Commande validée, pas encore chez le fournisseur : envoyez-lui l'e-mail prérempli (bouton ci-dessus)."
+          />
+        </div>
+      )}
       {g.status === "sent" && !boxes.length && (
         <div className="mb-4">
           <Alert
             tone="info"
             title="Pas d'adresse e-mail sur la fiche du fournisseur : transmettez les bons imprimables de chaque établissement."
+          />
+        </div>
+      )}
+
+      {d.franco && !d.franco.ok && (
+        <div className="mb-4">
+          <Alert
+            tone="warning"
+            title={`Minimum de ${supplier.name} non atteint : ${francoAmount(d.franco.franco.unit, d.franco.franco.min)} pour l'ensemble des établissements, encore ${francoAmount(d.franco.franco.unit, d.franco.missing)}.`}
           />
         </div>
       )}

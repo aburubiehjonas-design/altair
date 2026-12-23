@@ -392,7 +392,7 @@ export async function assertFranco(
 }
 
 /** Lignes d'un bon (ou de tous les bons d'une commande groupée) pour le calcul du franco (quantité en unités de stock, unité et contenance du produit). */
-async function francoLinesOf(dbx: DB, orderId: string | readonly string[]): Promise<FrancoLine[]> {
+export async function francoLinesOf(dbx: DB, orderId: string | readonly string[]): Promise<FrancoLine[]> {
   const rows = await dbx
     .select({
       qty: schema.purchaseOrderLines.quantity,

@@ -64,7 +64,8 @@ export default async function OrderGroupsPage({
                   <Label htmlFor="g-s" required>
                     Fournisseur
                   </Label>
-                  <Select id="g-s" name="supplierId">
+                  <Select id="g-s" name="supplierId" required defaultValue="">
+                    <option value="">Choisir un fournisseur…</option>
                     {suppliers.map((x) => (
                       <option key={x.id} value={x.id}>
                         {x.name}

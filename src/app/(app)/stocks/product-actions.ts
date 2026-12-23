@@ -6,7 +6,7 @@ import { redirect } from "next/navigation";
 import { ZodError } from "zod";
 import { requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
-import { D, FinancialInputError } from "@/lib/finance";
+import { D, FinancialInputError, Money, formatEUR } from "@/lib/finance";
 import { unitCount } from "@/lib/format/quantite";
 import { convertItemToContentUnit } from "@/lib/services/purchasing/product-content-unit";
 import {
@@ -154,7 +154,7 @@ export async function recordLossAction(_p: ProductState, f: FormData): Promise<P
       status: "success",
       message:
         (l.value
-          ? `Perte enregistrée : ${l.value.replace(/(\.\d{2})\d*$/, "$1").replace(".", ",")} € HT.`
+          ? `Perte enregistrée : ${formatEUR(Money.of(l.value))} HT.`
           : "Perte enregistrée (sans prix connu : non valorisée).") +
         lots +
         (l.beyondStock

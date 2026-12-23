@@ -87,6 +87,7 @@ describe("Commande groupée", () => {
     await fill(await orderOf(e2), "10"); // 50 € : 80 € au total pour 100 € demandés
     await expect(sendOrderGroup(A.ctx, gid, DAY)).rejects.toThrow(/Franco non atteint.*commande groupée 80,00.*20,00/);
     const g = await getOrderGroup(A.ctx, gid);
+    expect([g.franco!.ok, g.franco!.missing.toString()]).toEqual([false, "20"]);
     expect(g.group.status).toBe("draft");
     expect(g.orders.map((o) => [o.order.status, o.order.number])).toEqual([
       ["draft", null],

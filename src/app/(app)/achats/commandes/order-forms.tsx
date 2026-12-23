@@ -30,6 +30,7 @@ import {
   type ReceptionDraft,
   type ReceptionExtra as Extra,
 } from "@/lib/purchasing/reception-draft";
+import { addDays } from "@/lib/reservations/rules";
 import { MinimumBar } from "@/components/purchasing/minimum-bar";
 
 const idle: OrderState = { status: "idle", message: null };
@@ -57,6 +58,9 @@ export function NewOrderForm({
   const aSubmit = useKeptSubmit(s, a);
   const [sup, setSup] = useState(defaults.supplierId);
   const cur = suppliers.find((x) => x.id === sup);
+  // Date proposée d'après le délai du fournisseur choisi, tant que la personne n'a pas tapé la sienne.
+  const [typedDate, setTypedDate] = useState<string | null>(null);
+  const date = typedDate ?? (cur ? addDays(defaults.today, Math.max(cur.lead ?? 1, 1)) : defaults.expectedDate);
   return (
     <form action={a} onSubmit={aSubmit} className="space-y-4">
       <div className="grid gap-4 sm:grid-cols-2">
@@ -64,7 +68,8 @@ export function NewOrderForm({
           <Label htmlFor="o-sup" required>
             Fournisseur
           </Label>
-          <Select id="o-sup" name="supplierId" value={sup} onChange={(e) => setSup(e.target.value)}>
+          <Select id="o-sup" name="supplierId" required value={sup} onChange={(e) => setSup(e.target.value)}>
+            <option value="">Choisir un fournisseur…</option>
             {suppliers.map((x) => (
               <option key={x.id} value={x.id}>
                 {x.name}
@@ -99,7 +104,8 @@ export function NewOrderForm({
             id="o-date"
             type="date"
             name="expectedDate"
-            defaultValue={defaults.expectedDate}
+            value={date}
+            onChange={(e) => setTypedDate(e.target.value)}
             min={defaults.today}
             required
           />

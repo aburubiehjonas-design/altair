@@ -19,6 +19,7 @@ import {
   assertFranco,
   createOrder,
   deleteDraftOrder,
+  francoLinesOf,
   orderCatalog,
   orderCustomerRef,
   orderLineRefs,
@@ -26,6 +27,7 @@ import {
   saveOrderDraft,
   sendOrder,
 } from "@/lib/services/purchasing/orders";
+import { francoOf, francoStatus } from "@/lib/purchasing/franco";
 import { lineQuantityText, supplierComment } from "@/lib/purchasing/order-note";
 import { unpricedNote } from "@/lib/purchasing/unpriced-note";
 import { purchaseControlForUnchecked } from "@/lib/services/purchasing/purchase-settings";
@@ -312,8 +314,19 @@ export async function getOrderGroup(ctx: AccessContext, id: string, dbx: DB = de
     feeHt: Money.sum(orders.map((o) => Money.of(o.order.deliveryFeeHt))),
     totalHt: Money.sum(orders.map((o) => Money.of(o.order.totalHt))),
   };
+  // Minimum du fournisseur, mesuré sur le groupe entier : affiché pendant la saisie, avant le refus de l'envoi.
+  const franco = g.status === "draft" ? francoOf(supplier!) : null;
   return {
     group: g,
+    franco: franco
+      ? francoStatus(
+          franco,
+          await francoLinesOf(
+            dbx,
+            orders.map((o) => o.order.id),
+          ),
+        )
+      : null,
     supplier: supplier!,
     orders,
     items: [...byItem.values()].sort((a, b) => a.name.localeCompare(b.name, "fr")),

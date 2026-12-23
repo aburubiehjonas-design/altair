@@ -23,6 +23,7 @@ export function ProductPicker({
   id?: string;
   /** Nom lu par les lecteurs d'écran quand le champ n'a pas d'étiquette visible. */
   label?: string;
+  /** Vide : champ hors du formulaire (liste « Ajouter un produit »). */
   name?: string;
   items: readonly { id: string; name: string; unit?: string }[];
   value?: string;
@@ -75,7 +76,7 @@ export function ProductPicker({
       <Select
         ref={select}
         id={id}
-        name={name}
+        name={name || undefined}
         aria-label={label}
         required={required}
         value={selected}
