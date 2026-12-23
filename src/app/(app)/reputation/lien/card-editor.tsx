@@ -210,10 +210,10 @@ export function CardEditor({
           )}
           <div className="flex flex-wrap justify-center gap-6">
             {(["recto", ...(verso ? ["verso"] : [])] as CardSide[]).map((side) => (
-              <figure key={side} className="flex flex-col items-center gap-2">
+              <figure key={side} className="flex max-w-full flex-col items-center gap-2">
                 <div
                   className="overflow-hidden rounded-md shadow-md ring-1 ring-border"
-                  style={{ width: size.w * scale, height: size.h * scale }}
+                  style={{ width: size.w * scale, maxWidth: "100%", aspectRatio: `${size.w} / ${size.h}` }}
                 >
                   <CardFace
                     card={card}

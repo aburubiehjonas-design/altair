@@ -1,4 +1,5 @@
 import { formulaireRefuse } from "@/lib/web/poids-envoi";
+import { SAISIE_A_REMETTRE } from "@/lib/web/saisie-gardee";
 
 /**
  * Coupure de réseau pendant un envoi (cave, cuisine, 4G faible) : la saisie reste à l'écran avec un message, au lieu de la
@@ -17,6 +18,16 @@ export function estCoupureReseau(e: unknown): boolean {
 }
 
 /**
+ * React vide un formulaire après chaque envoi, même refusé (sauf avec `useKeptSubmit`) : le message disait « votre saisie est
+ * gardée » sur des champs vides (tour 38). `KeepInput` remet les champs, sans second message.
+ */
+function garder<S>(etat: S): S {
+  if (typeof window !== "undefined")
+    window.dispatchEvent(new CustomEvent(SAISIE_A_REMETTRE, { cancelable: true, detail: "discret" }));
+  return etat;
+}
+
+/**
  * Enveloppe une action de formulaire : une coupure devient un message, toute autre erreur (et les redirections) passe.
  * `{ uneFois: true }` (création, envoi d'e-mail) : joint une clé d'envoi `CLE_ENVOI` que le serveur lit avec
  * `uneSeuleFois` (src/lib/web/une-seule-fois.ts). Même saisie renvoyée après une coupure, ou envoyée deux fois de suite
@@ -29,16 +40,16 @@ export const sansCoupure =
   ) =>
   async (s: S, f: FormData): Promise<S> => {
     const refus = formulaireRefuse(f);
-    if (refus) return { ...s, status: "error", message: refus };
+    if (refus) return garder({ ...s, status: "error", message: refus });
     const cle = options?.uneFois ? cleEnvoi(f) : null;
     try {
       const r = await action(s, f);
       if (cle) finEnvoi(cle, false);
-      return r;
+      return r?.status === "error" ? garder(r) : r;
     } catch (e) {
       if (estCoupureReseau(e)) {
         if (cle) finEnvoi(cle, true);
-        return { ...s, status: "error", message: MESSAGE_COUPURE };
+        return garder({ ...s, status: "error", message: MESSAGE_COUPURE });
       }
       if (cle) finEnvoi(cle, false);
       throw e;
