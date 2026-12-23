@@ -123,7 +123,7 @@ export default async function HaccpHistoryPage({
             {q ? (
               <>
                 Rien ne correspond à « {q} » sur la période.{" "}
-                <Link href={href({ q: "" })} className="text-accent hover:underline">
+                <Link href={href({ q: "" })} className="text-accent underline underline-offset-2">
                   Effacer la recherche
                 </Link>
               </>
