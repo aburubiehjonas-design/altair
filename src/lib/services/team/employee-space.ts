@@ -1526,7 +1526,11 @@ export async function setEmployeePassword(
     if (!isAccessKind(m.role))
       throw new SpaceError("Ce compte a un rôle de responsable : il change son mot de passe lui-même.");
     assertCanGive(ctx, effectivePermissions(m.role, m.permissionsAdded, m.permissionsRemoved));
-    const [u] = await tx.select(userColumns).from(schema.users).where(eq(schema.users.id, e.userId!)).for("no key update");
+    const [u] = await tx
+      .select(userColumns)
+      .from(schema.users)
+      .where(eq(schema.users.id, e.userId!))
+      .for("no key update");
     const foreign = await hasMembershipOutside(tx, e.userId!, ctx.organizationId);
     if (!u || !canSetPassword(u, ctx.organizationId, foreign))
       throw new SpaceError(
