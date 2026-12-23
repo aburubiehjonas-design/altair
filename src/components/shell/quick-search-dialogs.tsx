@@ -1,0 +1,307 @@
+"use client";
+import { useRouter } from "next/navigation";
+import { useEffect, useId, useMemo, useRef, useState, useTransition } from "react";
+import { ArrowRight, Clock3, FileText, Keyboard, Search, X } from "lucide-react";
+import { quickSearchAction } from "@/app/(app)/recherche/actions";
+import { parseStringList, useStored } from "@/lib/react/use-stored";
+import type { NavCategory } from "@/lib/shell/categories";
+import { GO_KEYS, matchPages, recentPages, type QuickPage } from "@/lib/shell/quick";
+import type { SearchGroup } from "@/lib/services/core/search";
+
+type Row = {
+  id: string;
+  href: string;
+  label: string;
+  detail: string;
+  section: string;
+  kind: "page" | "recent" | "result" | "all";
+};
+
+/** Fenêtre demandée ; `n` change à chaque demande (rouvrir la même fenêtre). */
+export type QuickAsk = { kind: "search" | "help"; n: number };
+
+/** Fenêtres de recherche et d'aide des raccourcis, chargées à part par `QuickSearch` (quick-search.tsx) à leur première ouverture. */
+export function QuickSearchDialogs({
+  ask,
+  pages,
+  storageKey,
+  categories,
+  ctrl,
+}: {
+  ask: QuickAsk;
+  pages: QuickPage[];
+  storageKey: string;
+  categories: NavCategory[];
+  ctrl: string;
+}) {
+  const router = useRouter();
+  const dialog = useRef<HTMLDialogElement>(null);
+  const help = useRef<HTMLDialogElement>(null);
+  const input = useRef<HTMLInputElement>(null);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [query, setQuery] = useState("");
+  const [found, setFound] = useState<{ q: string; groups: SearchGroup[] }>({ q: "", groups: [] });
+  const [active, setActive] = useState(0);
+  const [pending, startTransition] = useTransition();
+  const listId = useId();
+
+  const recent = useStored(storageKey);
+  const rows = useMemo<Row[]>(() => {
+    const q = query.trim();
+    if (!q)
+      return recentPages(parseStringList(recent), pages, 6).map((p) => ({
+        id: `r-${p.href}`,
+        href: p.href,
+        label: p.label,
+        detail: p.group === p.label ? "" : p.group,
+        section: "Vos pages",
+        kind: "recent",
+      }));
+    const out: Row[] = matchPages(pages, q).map((p) => ({
+      id: `p-${p.href}`,
+      href: p.href,
+      label: p.label,
+      detail: p.group,
+      section: "Pages",
+      kind: "page",
+    }));
+    if (found.q === q)
+      for (const g of found.groups)
+        for (const it of g.items) {
+          if (g.key === "pages" && out.some((r) => r.href.split("?")[0] === it.href.split("?")[0])) continue;
+          out.push({
+            id: `${g.key}-${it.id}`,
+            href: it.href,
+            label: it.title,
+            detail: it.detail,
+            section: g.label,
+            kind: "result",
+          });
+        }
+    if (q.length >= 2)
+      out.push({
+        id: "all",
+        href: `/recherche?q=${encodeURIComponent(q)}`,
+        label: `Tous les résultats pour « ${q} »`,
+        detail: "",
+        section: "",
+        kind: "all",
+      });
+    return out;
+  }, [query, found, pages, recent]);
+  const current = Math.min(active, Math.max(rows.length - 1, 0));
+
+  const onQuery = (v: string) => {
+    setQuery(v);
+    setActive(0);
+    if (timer.current) clearTimeout(timer.current);
+    const q = v.trim();
+    if (q.length < 2) return;
+    timer.current = setTimeout(
+      () =>
+        startTransition(async () => {
+          const groups = await quickSearchAction(q).catch(() => [] as SearchGroup[]);
+          setFound({ q, groups });
+        }),
+      200,
+    );
+  };
+  useEffect(() => {
+    if (ask.kind === "help") {
+      if (!help.current?.open) help.current?.showModal();
+      return;
+    }
+    help.current?.close();
+    if (!dialog.current?.open) dialog.current?.showModal();
+    input.current?.select();
+  }, [ask]);
+  const go = (href: string) => {
+    dialog.current?.close();
+    router.push(href);
+  };
+
+  const onListKey = (e: React.KeyboardEvent) => {
+    if (e.key === "ArrowDown") {
+      e.preventDefault();
+      setActive((current + 1) % Math.max(rows.length, 1));
+    } else if (e.key === "ArrowUp") {
+      e.preventDefault();
+      setActive((current - 1 + rows.length) % Math.max(rows.length, 1));
+    } else if (e.key === "Enter") {
+      const row = rows[current];
+      if (row) {
+        e.preventDefault();
+        go(row.href);
+      }
+    }
+  };
+
+  const box =
+    "m-auto rounded-3xl border border-border bg-surface p-0 text-fg shadow-float backdrop:bg-fg/30 backdrop:backdrop-blur-sm";
+  return (
+    <>
+      <dialog
+        ref={dialog}
+        aria-label="Rechercher"
+        data-quick-search
+        className={`${box} mt-[12vh] w-[min(640px,calc(100vw-2rem))]`}
+        onClick={(e) => {
+          if (e.target === dialog.current) dialog.current?.close();
+        }}
+      >
+        <div className="flex items-center gap-2 border-b border-border px-4">
+          <Search aria-hidden className="h-5 w-5 shrink-0 text-muted" />
+          <input
+            ref={input}
+            type="text"
+            enterKeyHint="search"
+            value={query}
+            onChange={(e) => onQuery(e.target.value)}
+            onKeyDown={onListKey}
+            autoComplete="off"
+            spellCheck={false}
+            role="combobox"
+            aria-expanded={rows.length > 0}
+            aria-controls={listId}
+            aria-activedescendant={rows[current] ? `${listId}-${rows[current]!.id}` : undefined}
+            aria-autocomplete="list"
+            placeholder="Une page, un salarié, un fournisseur, un produit…"
+            aria-label="Rechercher"
+            maxLength={60}
+            className="h-14 min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-muted focus-visible:outline-none focus-visible:ring-0"
+          />
+          {pending && (
+            <span className="text-xs text-muted" role="status">
+              Recherche…
+            </span>
+          )}
+          <button
+            type="button"
+            onClick={() => dialog.current?.close()}
+            aria-label="Fermer"
+            className="grid h-10 w-10 shrink-0 place-items-center rounded-full hover:bg-surface-2"
+          >
+            <X className="h-5 w-5" aria-hidden />
+          </button>
+        </div>
+        <ul
+          id={listId}
+          role="listbox"
+          aria-label="Résultats"
+          className="max-h-[60vh] overflow-y-auto p-2"
+          data-quick-results
+        >
+          {rows.length === 0 && (
+            <li className="px-3 py-6 text-center text-sm text-muted" role="presentation">
+              {query.trim()
+                ? pending
+                  ? "Recherche…"
+                  : "Aucun résultat."
+                : "Tapez le nom d'une page, d'un salarié, d'un fournisseur, d'un produit ou d'une fiche."}
+            </li>
+          )}
+          {rows.map((row, i) => {
+            const head = row.section && row.section !== rows[i - 1]?.section ? row.section : null;
+            const Icon = row.kind === "recent" ? Clock3 : row.kind === "all" ? ArrowRight : FileText;
+            return (
+              <li key={row.id} role="presentation">
+                {head && (
+                  <p
+                    className="px-3 pb-1 pt-3 text-xs font-bold uppercase tracking-[0.08em] text-muted"
+                    role="presentation"
+                  >
+                    {head}
+                  </p>
+                )}
+                <a
+                  id={`${listId}-${row.id}`}
+                  role="option"
+                  aria-selected={i === current}
+                  href={row.href}
+                  data-quick-row={row.kind}
+                  onClick={(e) => {
+                    if (e.metaKey || e.ctrlKey || e.shiftKey) return;
+                    e.preventDefault();
+                    go(row.href);
+                  }}
+                  onMouseMove={() => {
+                    if (i !== current) setActive(i);
+                  }}
+                  className={`flex min-h-11 items-center gap-3 rounded-xl px-3 py-2 ${i === current ? "bg-surface-2" : ""}`}
+                >
+                  <Icon aria-hidden className="h-4 w-4 shrink-0 text-muted" />
+                  <span className="min-w-0 flex-1">
+                    <span
+                      className={`block truncate text-sm ${row.kind === "all" ? "font-semibold text-accent" : "font-medium"}`}
+                    >
+                      {row.label}
+                    </span>
+                    {row.detail && <span className="block truncate text-xs text-muted">{row.detail}</span>}
+                  </span>
+                </a>
+              </li>
+            );
+          })}
+        </ul>
+        <p className="hidden items-center gap-3 border-t border-border px-4 py-2.5 text-xs text-muted sm:flex">
+          <span>↑ ↓ pour choisir · Entrée pour ouvrir · Échap pour fermer</span>
+          <button
+            type="button"
+            className="ml-auto inline-flex min-h-6 items-center gap-1 font-medium hover:text-fg"
+            onClick={() => {
+              dialog.current?.close();
+              help.current?.showModal();
+            }}
+          >
+            <Keyboard className="h-3.5 w-3.5" aria-hidden />
+            Raccourcis
+          </button>
+        </p>
+      </dialog>
+
+      <dialog
+        ref={help}
+        aria-label="Raccourcis clavier"
+        data-shortcuts-help
+        className={`${box} w-[min(460px,calc(100vw-2rem))]`}
+        onClick={(e) => {
+          if (e.target === help.current) help.current?.close();
+        }}
+      >
+        <div className="flex items-center justify-between border-b border-border px-5 py-4">
+          <h2 className="text-lg font-bold">Raccourcis clavier</h2>
+          <button
+            type="button"
+            onClick={() => help.current?.close()}
+            aria-label="Fermer"
+            className="grid h-10 w-10 place-items-center rounded-full hover:bg-surface-2"
+          >
+            <X className="h-5 w-5" aria-hidden />
+          </button>
+        </div>
+        <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 px-5 py-4 text-sm">
+          {[
+            [`${ctrl} ou /`, "Rechercher"],
+            ["N", "Nouveau (le bouton « Nouveau… » de la page)"],
+            ...GO_KEYS.filter((k) => k.code === "accueil" || categories.some((c) => c.code === k.code)).map((k) => [
+              `G puis ${k.key.toUpperCase()}`,
+              k.label,
+            ]),
+            ["?", "Cette aide"],
+            ["Échap", "Fermer une fenêtre"],
+          ].map(([k, v]) => (
+            <div key={k} className="contents">
+              <dt>
+                <kbd className="rounded-md border border-border bg-surface-2 px-1.5 py-0.5 font-mono text-xs">{k}</kbd>
+              </dt>
+              <dd className="text-muted">{v}</dd>
+            </div>
+          ))}
+        </dl>
+        <p className="border-t border-border px-5 py-3 text-xs text-muted">
+          Facultatifs, à l&apos;ordinateur seulement ; inactifs pendant la saisie dans un champ.
+        </p>
+      </dialog>
+    </>
+  );
+}

@@ -32,7 +32,6 @@ import { OperatorBar } from "../tablette/operator-bar";
 import { HaccpWhoBar, HaccpWhoGate } from "../tablette/haccp-who-bar";
 import { haccpPeople } from "@/lib/services/account/tablets";
 import { todayParis } from "@/lib/web/scope";
-import { DeviceLogout } from "@/components/shell/device-logout";
 import { Suspense } from "react";
 import { KeepSearch } from "@/components/shell/keep-search";
 import { KeepInput } from "@/components/shell/keep-input";
@@ -44,7 +43,6 @@ import { TabletTabs } from "../tablette/tablet-tabs";
 import { KeepAwake } from "@/components/pwa/keep-awake";
 import { headers, cookies } from "next/headers";
 import { storeAppAllows, storeAppFromUserAgent } from "@/lib/pwa/store-apps";
-import { StoreAppLinkGuard } from "@/components/shell/store-app-link-guard";
 import { listEstablishments } from "@/lib/services/account/structure";
 import {
   ESTABLISHMENT_COOKIE,
@@ -53,7 +51,14 @@ import {
 } from "@/lib/web/establishment-choice";
 import { RestaurantSwitcher, type RestaurantGroup } from "@/components/shell/restaurant-switcher";
 import { Breadcrumbs } from "@/components/shell/breadcrumbs";
-import { DayWatch, AppPushBridge, PullToRefresh, StoreAppFiles } from "@/components/shell/store-app-only";
+import {
+  DayWatch,
+  AppPushBridge,
+  DeviceLogout,
+  PullToRefresh,
+  StoreAppFiles,
+  StoreAppLinkGuard,
+} from "@/components/shell/store-app-only";
 import { StoreAppUpdate } from "@/components/shell/store-app-update";
 import { RefusalNotice } from "@/components/shell/refusal-notice";
 import { REFUSAL_COOKIE } from "@/lib/actions/refusal";

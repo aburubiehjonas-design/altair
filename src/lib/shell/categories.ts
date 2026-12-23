@@ -6,7 +6,7 @@
  * Règle pure, sans base : la liste des entrées vient de `navigationFor` (droits réels, offres et interrupteurs),
  * cette table ne fait que les ranger. Un module absent de la table rejoint la catégorie de son groupe.
  */
-import { MENU_ALSO } from "@/lib/shell/navigation";
+import { MENU_ALSO } from "@/lib/shell/menu-also";
 import { MODULES, type ModuleDef } from "@/lib/modules/registry";
 import { isCentralPurchasingPath } from "@/lib/purchasing/central";
 
