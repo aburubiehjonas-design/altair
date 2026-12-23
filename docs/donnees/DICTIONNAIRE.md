@@ -5,7 +5,7 @@ Fichier généré par `pnpm db:dictionnaire` (scripts/dictionnaire-donnees.ts) d
 `src/lib/db/schema/`. Colonnes « personnel » et « secret » : même classement qu'Admin ALTAIR › Base de données
 (jamais affichées en clair).
 
-316 tables, 4217 colonnes, 1432 clés étrangères, 1506 index, 584 contrôles, 141 déclencheurs.
+316 tables, 4217 colonnes, 1432 clés étrangères, 1507 index, 584 contrôles, 141 déclencheurs.
 
 | Domaine | Tables | Schéma des relations |
 |---|---|---|
@@ -7286,7 +7286,7 @@ Photos envoyées par une personne dans la galerie de la fiche Google (`accounts.
 
 Clés étrangères : `establishment_id` → establishments(id), suppression en cascade ; `media_id` → media_assets(id), suppression en cascade ; `organization_id` → organizations(id), suppression en cascade ; `organization_id, establishment_id` → establishments(organization_id, id), suppression en cascade ; `organization_id, media_id` → media_assets(organization_id, id), suppression en cascade ; `sent_by` → users(id), suppression mise à vide.
 
-Index : `google_listing_photos_media_idx` `btree (media_id)` ; `google_listing_photos_org_idx` `btree (organization_id)` ; `google_listing_photos_pkey` (clé primaire) `btree (id)` ; `google_listing_photos_uq` (unique) `btree (establishment_id, location_name, media_id)`.
+Index : `google_listing_photos_media_idx` `btree (media_id)` ; `google_listing_photos_org_idx` `btree (organization_id)` ; `google_listing_photos_pkey` (clé primaire) `btree (id)` ; `google_listing_photos_sent_by_idx` `btree (sent_by)` ; `google_listing_photos_uq` (unique) `btree (establishment_id, location_name, media_id)`.
 
 Contrôles : `google_listing_photos_category_ck` `CHECK ((category = ANY (ARRAY['FOOD_AND_DRINK'::text, 'MENU'::text, 'INTERIOR'::text, 'EXTERIOR'::text, 'AT_WORK'::text, 'TEAMS'::text, 'ADDITIONAL'::text])))` ; `google_listing_photos_status_ck` `CHECK ((status = ANY (ARRAY['envoi'::text, 'envoyee'::text, 'echec'::text])))`.
 

@@ -1,5 +1,5 @@
 {
-  "id": "f0c523b2-64f7-4ec1-8ba9-8b4bb600bfd3",
+  "id": "e3227d5d-29c3-4f00-af72-d98ebc2c45d1",
   "prevId": "000b2343-1709-4d3c-860e-00ebc968a447",
   "version": "7",
   "dialect": "postgresql",
@@ -44748,6 +44748,21 @@
           "columns": [
             {
               "expression": "media_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "google_listing_photos_sent_by_idx": {
+          "name": "google_listing_photos_sent_by_idx",
+          "columns": [
+            {
+              "expression": "sent_by",
               "isExpression": false,
               "asc": true,
               "nulls": "last"

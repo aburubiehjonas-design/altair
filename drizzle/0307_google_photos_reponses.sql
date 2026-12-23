@@ -24,6 +24,7 @@ ALTER TABLE "google_listing_photos" ADD CONSTRAINT "google_listing_photos_sent_b
 CREATE UNIQUE INDEX "google_listing_photos_uq" ON "google_listing_photos" USING btree ("establishment_id","location_name","media_id");--> statement-breakpoint
 CREATE INDEX "google_listing_photos_org_idx" ON "google_listing_photos" USING btree ("organization_id");--> statement-breakpoint
 CREATE INDEX "google_listing_photos_media_idx" ON "google_listing_photos" USING btree ("media_id");--> statement-breakpoint
+CREATE INDEX "google_listing_photos_sent_by_idx" ON "google_listing_photos" USING btree ("sent_by");--> statement-breakpoint
 -- Clés « même restaurant » (règle de la migration 0305, src/lib/db/org-keys.ts).
 CREATE UNIQUE INDEX IF NOT EXISTS "media_assets_id_org_uq" ON "media_assets" ("id","organization_id");--> statement-breakpoint
 ALTER TABLE "google_listing_photos" ADD CONSTRAINT "google_listing_photos_establishment_id_org_fk" FOREIGN KEY ("organization_id","establishment_id") REFERENCES "public"."establishments"("organization_id","id") ON DELETE cascade;--> statement-breakpoint

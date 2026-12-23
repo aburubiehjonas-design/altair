@@ -2146,6 +2146,7 @@ export const googleListingPhotos = pgTable(
     uniqueIndex("google_listing_photos_uq").on(t.establishmentId, t.locationName, t.mediaId),
     index("google_listing_photos_org_idx").on(t.organizationId),
     index("google_listing_photos_media_idx").on(t.mediaId),
+    index("google_listing_photos_sent_by_idx").on(t.sentBy),
     check("google_listing_photos_status_ck", sql`${t.status} IN ('envoi', 'envoyee', 'echec')`),
     check(
       "google_listing_photos_category_ck",
