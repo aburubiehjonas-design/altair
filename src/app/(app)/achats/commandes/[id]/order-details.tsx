@@ -52,7 +52,7 @@ export function OrderDetails({ v }: { v: OrderView }) {
                     <th>Produit</th>
                     <th className="text-right">Commandé</th>
                     <th className="text-right">Prix HT</th>
-                    <th className="text-right">Montant HT</th>
+                    <th className="text-right whitespace-nowrap">Montant HT</th>
                     {status === "received" && (
                       <>
                         <th className="text-right">Reçu</th>
@@ -64,7 +64,7 @@ export function OrderDetails({ v }: { v: OrderView }) {
                 <tbody>
                   {receivedRows.map((l) => (
                     <tr key={l.line.id}>
-                      <td>
+                      <td className="min-w-40 break-words">
                         {l.name}
                         {l.line.receptionNote && <p className="text-xs text-warning">{l.line.receptionNote}</p>}
                       </td>
@@ -76,12 +76,13 @@ export function OrderDetails({ v }: { v: OrderView }) {
                           </p>
                         )}
                       </td>
-                      <td className="num text-right">
+                      {/* Tour 18 (v0.887) : « 4,20 € / kg » sur une ligne (coupé en 3 sur iPad à côté d'un nom long). */}
+                      <td className="num text-right whitespace-nowrap">
                         {formatUnitPrice(l.line.unitPriceHt)}
                         {/* Audit Achats 21/12 (4 tours) : unité du prix, sinon « 4,14 € » se lit comme le prix du colis commandé. */}
                         {l.unit && <span className="text-xs text-muted"> / {l.unit}</span>}
                       </td>
-                      <td className="num text-right">{formatEUR(Money.of(l.line.lineHt))}</td>
+                      <td className="num text-right whitespace-nowrap">{formatEUR(Money.of(l.line.lineHt))}</td>
                       {status === "received" && (
                         <>
                           <td className={`num text-right ${l.gap ? "text-warning" : ""}`}>
