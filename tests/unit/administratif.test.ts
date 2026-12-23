@@ -1,4 +1,4 @@
-/** v0.797 : catalogue Administratif (40 pièces, 13 contrôles), états et lecture d'un document. */
+/** v0.797 : catalogue Administratif (42 pièces, 13 contrôles), états et lecture d'un document. */
 import { describe, expect, it } from "vitest";
 import {
   CONTROLS,
@@ -19,6 +19,7 @@ import {
   teamVerdict,
   type AdminDoc,
 } from "@/lib/services/administratif/administratif-board";
+import { oldControls } from "@/lib/services/administratif/administratif-securite";
 import { consentedPieces } from "@/lib/services/administratif/administratif-share";
 
 const doc = (o: Partial<AdminDoc> = {}): AdminDoc => ({
@@ -38,10 +39,10 @@ const doc = (o: Partial<AdminDoc> = {}): AdminDoc => ({
 const T = "2026-12-22";
 
 describe("catalogue Administratif", () => {
-  it("40 pièces et 13 contrôles, codes uniques, tout ce qui est cité existe", () => {
-    expect(PIECES).toHaveLength(40);
+  it("42 pièces et 13 contrôles, codes uniques, tout ce qui est cité existe", () => {
+    expect(PIECES).toHaveLength(42);
     expect(CONTROLS).toHaveLength(13);
-    expect(new Set(PIECES.map((p) => p.code)).size).toBe(40);
+    expect(new Set(PIECES.map((p) => p.code)).size).toBe(42);
     for (const c of CONTROLS)
       for (const p of c.pieces)
         expect(
@@ -76,6 +77,59 @@ describe("catalogue Administratif", () => {
     expect(isComplete(progressOf(["pret", "na"]))).toBe(true);
     expect(isComplete(progressOf(["pret", "reserve"]))).toBe(false);
     expect(isComplete(progressOf(["na"]))).toBe(false);
+  });
+});
+
+describe("sécurité (audit 360°, chantier 06)", () => {
+  const ext = PIECES.find((p) => p.code === "ext")!;
+  const old = (o: Partial<AdminDoc> = {}) =>
+    doc({ title: "Extincteurs", checklistCode: ext.slots[0]!, issuedOn: "2019-03-10", ...o });
+  it("un rapport de contrôle de plus d'un an sans date d'expiration n'est plus « Prêt »", () => {
+    expect(documentVerdict(ext, [old()], T)).toMatchObject({ state: "verifier", available: true });
+    expect(documentVerdict(ext, [old()], T).detail).toMatch(/10\/03\/2019/);
+    expect(documentVerdict(ext, [old({ issuedOn: "2026-10-01" })], T).state).toBe("pret");
+    // Date d'expiration saisie : c'est elle qui compte (contrôle triennal, par exemple).
+    expect(documentVerdict(ext, [old({ expiresOn: "2028-01-01" })], T).state).toBe("pret");
+  });
+  it("un Kbis de plus de trois mois reste à vérifier, même avec une date d'expiration", () => {
+    const kbis = PIECES.find((p) => p.code === "kbis")!;
+    expect(kbis.recurring).toBeFalsy();
+    expect(documentVerdict(kbis, [doc({ issuedOn: "2025-01-01", expiresOn: "2030-01-01" })], T).state).toBe("verifier");
+  });
+  it("commission de sécurité : alarme demandée, avis seulement si la commission est passée", () => {
+    expect(controlByCode("securite")!.pieces).toEqual(expect.arrayContaining(["alarme", "avis"]));
+    expect(
+      documentVerdict(
+        PIECES.find((p) => p.code === "alarme")!,
+        [],
+        T,
+      ).state,
+    ).toBe("manquant");
+    expect(
+      documentVerdict(
+        PIECES.find((p) => p.code === "avis")!,
+        [],
+        T,
+      ).state,
+    ).toBe("na");
+  });
+  it("rappel : seulement les contrôles trop anciens et déjà déposés, sans date d'expiration", () => {
+    expect(oldControls([], "e1", T)).toEqual([]);
+    expect(oldControls([old()], "e1", T)).toEqual([
+      expect.objectContaining({
+        key: "controle-ext",
+        href: "/administratif/documents?e=e1&piece=ext#deposer",
+        late: false,
+      }),
+    ]);
+    expect(oldControls([old({ expiresOn: "2026-01-01" })], "e1", T)).toEqual([]);
+    expect(oldControls([old(), old({ id: "2", issuedOn: "2026-11-02" })], "e1", T)).toEqual([]);
+    expect(oldControls([doc({ checklistCode: "kbis", issuedOn: "2020-01-01" })], "e1", T)).toEqual([]);
+  });
+  it("lecture d'un document : alarme et avis de la commission reconnus", () => {
+    const guess = (t: string) => guessDocument(t, T).piece;
+    expect(guess("Rapport de vérification du système d'alarme incendie et des blocs BAES")).toBe("alarme");
+    expect(guess("Procès-verbal de visite de la commission de sécurité")).toBe("avis");
   });
 });
 

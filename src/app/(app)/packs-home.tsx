@@ -1,6 +1,7 @@
 import Link from "next/link";
 import {
   Boxes,
+  BriefcaseBusiness,
   CalendarRange,
   Check,
   ChevronRight,
@@ -52,6 +53,7 @@ const MODULE_ICON: Record<TodoModule, LucideIcon> = {
   achats: Boxes,
   marketing: Megaphone,
   finance: LineChart,
+  administratif: BriefcaseBusiness,
 };
 const timeHref = (m: number | null) => (m === null ? "/" : `/?temps=${m}`);
 

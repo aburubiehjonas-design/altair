@@ -95,8 +95,12 @@ export const periodDays = (p: MonthPeriod, today: string) => ({
 /* ── Documents déposés ─────────────────────────────────────────────── */
 
 /** État d'une pièce déposée : la plus mauvaise de ses lignes ; une date dépassée la rend manquante. */
-export function documentVerdict(def: Pick<PieceDef, "maxAgeDays">, docs: AdminDoc[], today: string): Verdict {
-  if (!docs.length) return v("manquant", "À déposer");
+export function documentVerdict(
+  def: Pick<PieceDef, "maxAgeDays" | "recurring" | "optional">,
+  docs: AdminDoc[],
+  today: string,
+): Verdict {
+  if (!docs.length) return def.optional ? v("na", def.optional) : v("manquant", "À déposer");
   const files = docs.filter((d) => d.fileName);
   if (!files.length) return v("verifier", "Fichier à joindre", false);
   const dated = files.filter((d) => d.expiresOn).sort((a, b) => a.expiresOn!.localeCompare(b.expiresOn!));
@@ -107,8 +111,15 @@ export function documentVerdict(def: Pick<PieceDef, "maxAgeDays">, docs: AdminDo
     if (due === "soon") return v("verifier", `Expire le ${fr(first.expiresOn!)}`);
   }
   const last = files.map((d) => d.issuedOn ?? d.createdOn).sort((a, b) => b.localeCompare(a))[0]!;
-  if (def.maxAgeDays && (Date.parse(today) - Date.parse(last)) / 86_400_000 > def.maxAgeDays)
-    return v("verifier", `Date du ${fr(last)}, à renouveler`);
+  if (
+    def.maxAgeDays &&
+    !(def.recurring && first) &&
+    (Date.parse(today) - Date.parse(last)) / 86_400_000 > def.maxAgeDays
+  )
+    return v(
+      "verifier",
+      def.recurring ? `Dernier passage le ${fr(last)}, il y a plus d'un an` : `Date du ${fr(last)}, à renouveler`,
+    );
   const n = files.length > 1 ? `${files.length} fichiers, ` : "";
   const text = first
     ? `${n}valable jusqu'au ${fr(first.expiresOn!)}`
@@ -118,7 +129,11 @@ export function documentVerdict(def: Pick<PieceDef, "maxAgeDays">, docs: AdminDo
   return v("pret", text.charAt(0).toUpperCase() + text.slice(1));
 }
 
-async function loadDocs(ctx: AccessContext, establishmentId: string, dbx: DB): Promise<AdminDoc[]> {
+export async function loadDocs(
+  ctx: Pick<AccessContext, "organizationId">,
+  establishmentId: string,
+  dbx: DB,
+): Promise<AdminDoc[]> {
   const B = schema.businessDocuments;
   const rows = await dbx
     .select({
@@ -189,7 +204,7 @@ export interface AdminBoard {
   activity: Activity;
   period: MonthPeriod;
   pieces: PieceView[];
-  /** Documents déposés hors des 40 pièces. */
+  /** Documents déposés hors des 42 pièces. */
   others: PieceView[];
   modules: { haccp: boolean; rh: boolean };
 }

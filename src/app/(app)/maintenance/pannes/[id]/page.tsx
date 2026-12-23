@@ -1,6 +1,5 @@
 import { Img } from "@/components/ui/img";
 import type { Metadata } from "next";
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
@@ -129,11 +128,6 @@ export default async function IssuePage({
               <IssueStatusForm id={issue.id} status={issue.status} />
             </div>
           )}
-          <p className="mt-4 text-sm">
-            <Link href={`/maintenance/equipements/${issue.equipmentId}`} className="text-accent hover:underline">
-              Fiche de l&apos;équipement
-            </Link>
-          </p>
         </Card>
 
         <Card className="min-w-0" data-quotes>

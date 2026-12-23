@@ -4,6 +4,7 @@ import { hasPermission } from "@/lib/auth/permissions";
 import {
   ACTION_STATUSES,
   DUERP_DISCLAIMER,
+  DUERP_UPDATE_RULE,
   GRAVITY,
   HAZARDS,
   PRIORITY_LABEL,
@@ -14,18 +15,7 @@ import {
 } from "@/lib/compliance/duerp";
 import { getDuerp } from "@/lib/services/compliance/compliance-duerp";
 import { ActionForm } from "@/components/ui/action-form";
-import {
-  Alert,
-  Badge,
-  Card,
-  CardTitle,
-  EmptyState,
-  Input,
-  Label,
-  PageHeader,
-  Select,
-  buttonClass,
-} from "@/components/ui/primitives";
+import { Alert, Badge, Card, CardTitle, EmptyState, Input, Label, Select } from "@/components/ui/primitives";
 import { loadScope } from "../../scope-data";
 import {
   archiveRiskAction,
@@ -36,19 +26,82 @@ import {
   saveUnitAction,
 } from "./actions";
 import { pluriel } from "@/lib/format/pluriel";
-import { SubmitOnChange } from "@/components/ui/submit-on-change";
+import { PhoneFold } from "@/components/ui/phone-fold";
+import { RhShell, pickEstablishment } from "../rh-shell";
 
 export const metadata: Metadata = { title: "DUERP" };
 const small =
-  "inline-flex h-8 items-center rounded-btn border border-border bg-surface px-3 text-xs font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2";
+  "inline-flex h-11 items-center lg:h-9 rounded-btn border border-border bg-surface px-3 text-xs font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2";
+const opener = "flex min-h-11 cursor-pointer items-center text-sm font-medium text-accent lg:min-h-8 lg:text-xs";
 const area = "w-full rounded-btn border border-border px-3 py-2 text-sm text-fg";
 const fr = (iso: string) => iso.split("-").reverse().join("/");
 
+type Duerp = Awaited<ReturnType<typeof getDuerp>>;
 type Risk = Awaited<ReturnType<typeof getDuerp>>["units"][number]["risks"][number];
+
+/** Où en est le document : jamais publié, modifié depuis, plus d'un an, ou à jour. Le rythme est celui de service-public. */
+function StateCard({ d, manage }: { d: Duerp; manage: boolean }) {
+  const last = d.versions[0];
+  const on = last?.publishedAt.toLocaleDateString("fr-FR", { timeZone: "Europe/Paris" });
+  const text = {
+    jamais: {
+      title: "Aucune version publiée",
+      body: "Un contrôleur demande une version publiée : le brouillon ci-dessous ne suffit pas.",
+    },
+    a_publier: {
+      title: "Modifié depuis la dernière version",
+      body: `La version ${last?.versionNo} du ${on} ne contient pas vos derniers changements.`,
+    },
+    a_relire: { title: "À relire", body: `La version ${last?.versionNo} date du ${on}, il y a plus d'un an.` },
+    a_jour: { title: "À jour", body: `Version ${last?.versionNo} publiée le ${on}.` },
+  }[d.state];
+  return (
+    <div className="mb-5" data-duerp-state={d.state}>
+      <Alert tone={d.state === "a_jour" ? "success" : "warning"} title={text.title}>
+        <p>{text.body}</p>
+        <p className="mt-1 text-xs">{DUERP_UPDATE_RULE}</p>
+        <div className="mt-2 flex flex-wrap gap-2">
+          {last && (
+            <a href={`/rh/duerp/pdf?e=${d.establishment.id}&v=${last.versionNo}`} className={small}>
+              Télécharger la version {last.versionNo}
+            </a>
+          )}
+          {manage && d.state !== "a_jour" && d.counts.risks > 0 && (
+            <a href="#publier" className={small}>
+              Publier une version
+            </a>
+          )}
+        </div>
+      </Alert>
+    </div>
+  );
+}
 
 function RiskFields({ k, r }: { k: string; r?: Risk }) {
   return (
     <div className="grid gap-2 md:grid-cols-2">
+      <div>
+        <Label htmlFor={`g-${k}`}>Gravité (évaluée par l&apos;établissement)</Label>
+        <Select id={`g-${k}`} name="gravity" defaultValue={r?.gravity ? String(r.gravity) : ""}>
+          <option value="">À évaluer</option>
+          {GRAVITY.map((g, i) => (
+            <option key={g} value={i + 1}>
+              {i + 1} · {g}
+            </option>
+          ))}
+        </Select>
+      </div>
+      <div>
+        <Label htmlFor={`p-${k}`}>Probabilité</Label>
+        <Select id={`p-${k}`} name="probability" defaultValue={r?.probability ? String(r.probability) : ""}>
+          <option value="">À évaluer</option>
+          {PROBABILITY.map((p, i) => (
+            <option key={p} value={i + 1}>
+              {i + 1} · {p}
+            </option>
+          ))}
+        </Select>
+      </div>
       <div>
         <Label htmlFor={`hz-${k}`} required>
           Famille de danger
@@ -77,28 +130,6 @@ function RiskFields({ k, r }: { k: string; r?: Risk }) {
           className={area}
           defaultValue={r?.existingMeasures ?? ""}
         />
-      </div>
-      <div>
-        <Label htmlFor={`g-${k}`}>Gravité (évaluée par l&apos;établissement)</Label>
-        <Select id={`g-${k}`} name="gravity" defaultValue={r?.gravity ? String(r.gravity) : ""}>
-          <option value="">À évaluer</option>
-          {GRAVITY.map((g, i) => (
-            <option key={g} value={i + 1}>
-              {i + 1} · {g}
-            </option>
-          ))}
-        </Select>
-      </div>
-      <div>
-        <Label htmlFor={`p-${k}`}>Probabilité</Label>
-        <Select id={`p-${k}`} name="probability" defaultValue={r?.probability ? String(r.probability) : ""}>
-          <option value="">À évaluer</option>
-          {PROBABILITY.map((p, i) => (
-            <option key={p} value={i + 1}>
-              {i + 1} · {p}
-            </option>
-          ))}
-        </Select>
       </div>
       <div className="md:col-span-2">
         <Label htmlFor={`a-${k}`}>Action de prévention prévue</Label>
@@ -138,297 +169,284 @@ export default async function DuerpPage({
   const s = await requirePage("compliance.view");
   const scope = await loadScope(s.ctx, await searchParams, { allowAll: false });
   const manage = hasPermission(s.ctx, "compliance.manage");
-  const est = scope.establishments.find((e) => e.id === scope.selection);
-  const d = est ? await getDuerp(s.ctx, est.id) : null;
+  const est = pickEstablishment(scope.establishments, scope.selection);
+  if (!est)
+    return (
+      <EmptyState title="Aucun établissement">Créez d&apos;abord un établissement dans Administration.</EmptyState>
+    );
+  const d = await getDuerp(s.ctx, est.id);
   return (
-    <>
-      <PageHeader
-        eyebrow="ALTAIR Conformité"
-        title="Document unique (DUERP)"
-        description="Évaluation des risques professionnels par unité de travail, avec l'historique des versions publiées."
-        actions={
-          scope.establishments.length > 1 ? (
-            <form method="get" className="flex items-end gap-2">
-              <div>
-                <label htmlFor="du-e" className="mb-1.5 block text-meta font-medium text-fg">
-                  Établissement
-                </label>
-                <Select id="du-e" name="e" defaultValue={scope.selection} className="h-9 min-w-48 text-meta">
-                  {scope.establishments.map((e) => (
-                    <option key={e.id} value={e.id}>
-                      {e.name}
-                    </option>
-                  ))}
-                </Select>
-              </div>
-              <SubmitOnChange />
-              <button data-soc-fallback className={buttonClass("secondary", "sm") + " h-9"}>
-                Afficher
-              </button>
-            </form>
-          ) : undefined
-        }
-      />
+    <RhShell
+      ctx={s.ctx}
+      est={est}
+      ests={scope.establishments}
+      active="duerp"
+      title="Document unique (DUERP)"
+      description="Évaluation des risques professionnels par unité de travail, avec l'historique des versions publiées."
+    >
       <div className="mb-5">
         <Alert tone="warning" title="Modèle à valider par un professionnel">
           {DUERP_DISCLAIMER}
         </Alert>
       </div>
-      {!d ? (
-        <EmptyState title="Aucun établissement">Créez d&apos;abord un établissement dans Administration.</EmptyState>
-      ) : (
-        <>
-          <div className="mb-5 grid gap-3 sm:grid-cols-4" data-testid="duerp-counts">
-            {[
-              ["Risques", d.counts.risks],
-              ["À évaluer", d.counts.toEvaluate],
-              ["Priorité élevée", d.counts.high],
-              ["Actions ouvertes", d.counts.openActions],
-            ].map(([l, n]) => (
-              <Card key={String(l)}>
-                <p className="text-xs text-muted">{l}</p>
-                <p className="num mt-2 text-h2 font-bold leading-none tracking-[-0.035em]">{n}</p>
-              </Card>
-            ))}
-          </div>
-
-          {!d.units.length && (
-            <Card className="mb-5">
-              <CardTitle hint="Unités et dangers génériques d'un restaurant, sans cotation : à revoir un par un">
-                Démarrer
-              </CardTitle>
-              {manage ? (
-                <ActionForm
-                  action={loadTemplateAction}
-                  hidden={{ establishmentId: d.establishment.id }}
-                  submit="Charger le modèle restaurant"
-                >
-                  <p className="text-sm text-muted">
-                    Cuisine, plonge, salle et terrasse, bar, réserve et livraisons, administration. Vous pourrez ensuite
-                    modifier, supprimer ou ajouter chaque ligne.
-                  </p>
-                </ActionForm>
-              ) : (
-                <p className="text-sm text-muted">
-                  Aucune unité de travail. Demandez au responsable de l&apos;établissement de commencer le DUERP.
-                </p>
-              )}
-            </Card>
-          )}
-
-          {d.units.map((u) => (
-            <Card key={u.id} className="mb-5" data-unit={u.name}>
-              <CardTitle
-                hint={
-                  [u.description, u.headcount !== null ? `${pluriel(u.headcount, "personne exposée")}` : null]
-                    .filter(Boolean)
-                    .join(" · ") || undefined
-                }
-              >
-                {u.name}
-              </CardTitle>
-              {u.risks.length ? (
-                <ul className="divide-y divide-border">
-                  {u.risks.map((r) => (
-                    <li key={r.id} className="py-3 text-sm" data-risk={r.situation}>
-                      <div className="flex flex-wrap items-start justify-between gap-2">
-                        <div className="min-w-0 flex-1">
-                          <p className="font-medium">
-                            {hazardLabel(r.hazard)} <span className="font-normal text-muted">· {r.situation}</span>
-                          </p>
-                          <p className="mt-0.5 text-xs text-muted">
-                            Mesures existantes : {r.existingMeasures ?? "à compléter"}
-                          </p>
-                          {r.plannedAction && (
-                            <p className="mt-0.5 text-xs">
-                              Action : {r.plannedAction}
-                              {r.actionOwner ? ` · ${r.actionOwner}` : ""}
-                              {r.actionDue ? ` · ${fr(r.actionDue)}` : ""} · {actionStatusLabel(r.actionStatus)}
-                            </p>
-                          )}
-                        </div>
-                        <div className="flex flex-wrap gap-1.5">
-                          {r.fromTemplate && <Badge tone="neutral">Proposé par le modèle</Badge>}
-                          <Badge tone={PRIORITY_TONE[r.priority]}>
-                            {PRIORITY_LABEL[r.priority]}
-                            {r.score !== null ? ` (${r.gravity}×${r.probability})` : ""}
-                          </Badge>
-                        </div>
-                      </div>
-                      {manage && (
-                        <details className="mt-2">
-                          <summary className="cursor-pointer text-xs text-accent">Évaluer ou modifier</summary>
-                          <div className="mt-2 grid gap-3 lg:grid-cols-[1fr_auto]">
-                            <ActionForm
-                              action={saveRiskAction}
-                              hidden={{ id: r.id, unitId: u.id }}
-                              submit="Enregistrer"
-                              className="rounded-xl border border-border bg-surface-2/60 p-4"
-                              buttonClass={small}
-                            >
-                              <RiskFields k={r.id} r={r} />
-                            </ActionForm>
-                            <ActionForm
-                              action={archiveRiskAction}
-                              hidden={{ id: r.id }}
-                              submit="Retirer ce risque"
-                              buttonClass={small}
-                              confirm="Retirer ce risque du brouillon ? Les versions publiées restent intactes."
-                            />
-                          </div>
-                        </details>
-                      )}
-                    </li>
-                  ))}
-                </ul>
-              ) : (
-                <p className="text-sm text-muted">Aucun risque saisi pour cette unité.</p>
-              )}
-              {manage && (
-                <div className="mt-3 grid gap-3 lg:grid-cols-2">
-                  <details>
-                    <summary className="cursor-pointer text-xs text-accent">Ajouter un risque</summary>
-                    <ActionForm
-                      action={saveRiskAction}
-                      hidden={{ unitId: u.id }}
-                      submit="Ajouter"
-                      reset
-                      className="mt-2 rounded-xl border border-border bg-surface-2/60 p-4"
-                      buttonClass={small}
-                    >
-                      <RiskFields k={`new-${u.id}`} />
-                    </ActionForm>
-                  </details>
-                  <details>
-                    <summary className="cursor-pointer text-xs text-accent">Modifier ou supprimer l&apos;unité</summary>
-                    <div className="mt-2 space-y-2">
-                      <ActionForm
-                        action={saveUnitAction}
-                        hidden={{ establishmentId: d.establishment.id, id: u.id }}
-                        submit="Enregistrer"
-                        className="rounded-xl border border-border bg-surface-2/60 p-4"
-                        buttonClass={small}
-                      >
-                        <div>
-                          <Label htmlFor={`un-${u.id}`} required>
-                            Nom
-                          </Label>
-                          <Input id={`un-${u.id}`} name="name" maxLength={80} required defaultValue={u.name} />
-                        </div>
-                        <div>
-                          <Label htmlFor={`ud-${u.id}`}>Description</Label>
-                          <Input
-                            id={`ud-${u.id}`}
-                            name="description"
-                            maxLength={300}
-                            defaultValue={u.description ?? ""}
-                          />
-                        </div>
-                        <div>
-                          <Label htmlFor={`uh-${u.id}`}>Personnes exposées</Label>
-                          <Input
-                            id={`uh-${u.id}`}
-                            name="headcount"
-                            type="number"
-                            min={0}
-                            defaultValue={u.headcount ?? ""}
-                          />
-                        </div>
-                      </ActionForm>
-                      <ActionForm
-                        action={archiveUnitAction}
-                        hidden={{ id: u.id }}
-                        submit="Supprimer l'unité et ses risques"
-                        buttonClass={small}
-                        confirm="Supprimer cette unité et ses risques du brouillon ? Les versions publiées restent intactes."
-                      />
-                    </div>
-                  </details>
-                </div>
-              )}
-            </Card>
-          ))}
-
-          {manage && d.units.length > 0 && (
-            <Card className="mb-5">
-              <CardTitle>Ajouter une unité de travail</CardTitle>
-              <ActionForm
-                action={saveUnitAction}
-                hidden={{ establishmentId: d.establishment.id }}
-                submit="Ajouter l'unité"
-                reset
-                className="grid gap-2 md:grid-cols-3"
-                buttonClass={small}
-              >
-                <div>
-                  <Label htmlFor="nu-name" required>
-                    Nom
-                  </Label>
-                  <Input id="nu-name" name="name" maxLength={80} required />
-                </div>
-                <div>
-                  <Label htmlFor="nu-desc">Description</Label>
-                  <Input id="nu-desc" name="description" maxLength={300} />
-                </div>
-                <div>
-                  <Label htmlFor="nu-h">Personnes exposées</Label>
-                  <Input id="nu-h" name="headcount" type="number" min={0} />
-                </div>
-              </ActionForm>
-            </Card>
-          )}
-
-          <Card>
-            <CardTitle hint="Chaque version publiée est figée et reste téléchargeable">Versions publiées</CardTitle>
-            {manage && d.counts.risks > 0 && (
-              <ActionForm
-                action={publishAction}
-                hidden={{ establishmentId: d.establishment.id }}
-                submit="Publier une nouvelle version"
-                reset
-                className="mb-4 rounded-xl border border-border bg-surface-2/60 p-4"
-                buttonClass={small}
-              >
-                <div>
-                  <Label htmlFor="pub-note" required>
-                    Motif de cette version
-                  </Label>
-                  <Input
-                    id="pub-note"
-                    name="note"
-                    maxLength={500}
-                    required
-                    placeholder="Création, mise à jour annuelle, accident, nouvel équipement…"
-                  />
-                </div>
-                {d.counts.toEvaluate > 0 && (
-                  <p className="text-xs text-warning">
-                    {pluriel(d.counts.toEvaluate, "risque")} encore « à évaluer » : ils seront publiés tels quels.
-                  </p>
-                )}
-              </ActionForm>
+      {d.units.length > 0 && <StateCard d={d} manage={manage} />}
+      <div className="mb-5 grid grid-cols-2 gap-3 sm:grid-cols-4" data-testid="duerp-counts">
+        {[
+          ["Risques", d.counts.risks],
+          ["À évaluer", d.counts.toEvaluate],
+          ["Priorité élevée", d.counts.high],
+          ["Actions ouvertes", d.counts.openActions],
+        ].map(([l, n]) => (
+          <Card key={String(l)}>
+            <p className="text-xs text-muted">{l}</p>
+            <p className="num mt-2 text-h2 font-bold leading-none tracking-[-0.035em]">{n}</p>
+            {l === "Actions ouvertes" && d.counts.lateActions > 0 && (
+              <p className="mt-1 text-xs font-semibold text-danger" data-late-actions>
+                dont {d.counts.lateActions} en retard
+              </p>
             )}
-            {d.versions.length ? (
-              <ul className="divide-y divide-border text-sm" data-testid="duerp-versions">
-                {d.versions.map((v) => (
-                  <li key={v.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
-                    <span>
-                      <span className="font-medium">Version {v.versionNo}</span> ·{" "}
-                      {v.publishedAt.toLocaleDateString("fr-FR", { timeZone: "Europe/Paris" })} · {v.publishedByName} ·{" "}
-                      <span className="text-muted">{v.note}</span>
-                    </span>
-                    <a href={`/rh/duerp/pdf?e=${d.establishment.id}&v=${v.versionNo}`} className={small}>
-                      PDF
-                    </a>
+          </Card>
+        ))}
+      </div>
+
+      {!d.units.length && (
+        <Card className="mb-5">
+          <CardTitle hint="Unités et dangers génériques d'un restaurant, sans cotation : à revoir un par un">
+            Démarrer
+          </CardTitle>
+          {manage ? (
+            <ActionForm
+              action={loadTemplateAction}
+              hidden={{ establishmentId: d.establishment.id }}
+              submit="Charger le modèle restaurant"
+            >
+              <p className="text-sm text-muted">
+                Cuisine, plonge, salle et terrasse, bar, réserve et livraisons, administration. Vous pourrez ensuite
+                modifier, supprimer ou ajouter chaque ligne.
+              </p>
+            </ActionForm>
+          ) : (
+            <p className="text-sm text-muted">
+              Aucune unité de travail. Demandez au responsable de l&apos;établissement de commencer le DUERP.
+            </p>
+          )}
+        </Card>
+      )}
+
+      {d.units.map((u) => (
+        <Card key={u.id} className="mb-5" data-unit={u.name}>
+          <CardTitle
+            hint={
+              [u.description, u.headcount !== null ? `${pluriel(u.headcount, "personne exposée")}` : null]
+                .filter(Boolean)
+                .join(" · ") || undefined
+            }
+          >
+            {u.name}
+          </CardTitle>
+          <PhoneFold
+            label={`${pluriel(u.risks.length, "risque")}${u.risks.some((r) => r.priority === "a_evaluer") ? ` · ${u.risks.filter((r) => r.priority === "a_evaluer").length} à évaluer` : ""}${u.risks.some((r) => r.late) ? " · action en retard" : ""}`}
+          >
+            {u.risks.length ? (
+              <ul className="divide-y divide-border">
+                {u.risks.map((r) => (
+                  <li key={r.id} className="py-3 text-sm" data-risk={r.situation}>
+                    <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
+                      <div className="min-w-0 sm:flex-1">
+                        <p className="font-medium">
+                          {hazardLabel(r.hazard)} <span className="font-normal text-muted">· {r.situation}</span>
+                        </p>
+                        <p className="mt-0.5 text-xs text-muted">
+                          Mesures existantes : {r.existingMeasures ?? "à compléter"}
+                          {r.fromTemplate ? " · Proposé par le modèle" : ""}
+                        </p>
+                        {r.plannedAction && (
+                          <p className="mt-0.5 text-xs">
+                            Action : {r.plannedAction}
+                            {r.actionOwner ? ` · ${r.actionOwner}` : ""}
+                            {r.actionDue ? ` · ${fr(r.actionDue)}` : ""} · {actionStatusLabel(r.actionStatus)}
+                          </p>
+                        )}
+                      </div>
+                      <div className="flex flex-wrap gap-1.5">
+                        {r.late && <Badge tone="danger">En retard</Badge>}
+                        <Badge tone={PRIORITY_TONE[r.priority]}>
+                          {PRIORITY_LABEL[r.priority]}
+                          {r.score !== null ? ` (${r.gravity}×${r.probability})` : ""}
+                        </Badge>
+                      </div>
+                    </div>
+                    {manage && (
+                      <details className="mt-1">
+                        <summary className={opener}>Évaluer ou modifier</summary>
+                        <div className="mt-2 grid gap-3 lg:grid-cols-[1fr_auto]">
+                          <ActionForm
+                            action={saveRiskAction}
+                            hidden={{ id: r.id, unitId: u.id }}
+                            submit="Enregistrer"
+                            className="rounded-xl border border-border bg-surface-2/60 p-4"
+                          >
+                            <RiskFields k={r.id} r={r} />
+                          </ActionForm>
+                          <ActionForm
+                            action={archiveRiskAction}
+                            hidden={{ id: r.id }}
+                            submit="Retirer ce risque"
+                            buttonClass={small}
+                            confirm="Retirer ce risque du brouillon ? Les versions publiées restent intactes."
+                          />
+                        </div>
+                      </details>
+                    )}
                   </li>
                 ))}
               </ul>
             ) : (
-              <p className="text-sm text-muted">Aucune version publiée.</p>
+              <p className="text-sm text-muted">Aucun risque saisi pour cette unité.</p>
             )}
-          </Card>
-        </>
+            {manage && (
+              <div className="mt-3 grid gap-3 lg:grid-cols-2">
+                <details>
+                  <summary className={opener}>Ajouter un risque</summary>
+                  <ActionForm
+                    action={saveRiskAction}
+                    hidden={{ unitId: u.id }}
+                    submit="Ajouter"
+                    reset
+                    className="mt-2 rounded-xl border border-border bg-surface-2/60 p-4"
+                  >
+                    <RiskFields k={`new-${u.id}`} />
+                  </ActionForm>
+                </details>
+                <details>
+                  <summary className={opener}>Modifier ou supprimer l&apos;unité</summary>
+                  <div className="mt-2 space-y-2">
+                    <ActionForm
+                      action={saveUnitAction}
+                      hidden={{ establishmentId: d.establishment.id, id: u.id }}
+                      submit="Enregistrer"
+                      className="rounded-xl border border-border bg-surface-2/60 p-4"
+                      buttonClass={small}
+                    >
+                      <div>
+                        <Label htmlFor={`un-${u.id}`} required>
+                          Nom
+                        </Label>
+                        <Input id={`un-${u.id}`} name="name" maxLength={80} required defaultValue={u.name} />
+                      </div>
+                      <div>
+                        <Label htmlFor={`ud-${u.id}`}>Description</Label>
+                        <Input
+                          id={`ud-${u.id}`}
+                          name="description"
+                          maxLength={300}
+                          defaultValue={u.description ?? ""}
+                        />
+                      </div>
+                      <div>
+                        <Label htmlFor={`uh-${u.id}`}>Personnes exposées</Label>
+                        <Input
+                          id={`uh-${u.id}`}
+                          name="headcount"
+                          type="number"
+                          min={0}
+                          defaultValue={u.headcount ?? ""}
+                        />
+                      </div>
+                    </ActionForm>
+                    <ActionForm
+                      action={archiveUnitAction}
+                      hidden={{ id: u.id }}
+                      submit="Supprimer l'unité et ses risques"
+                      buttonClass={small}
+                      confirm="Supprimer cette unité et ses risques du brouillon ? Les versions publiées restent intactes."
+                    />
+                  </div>
+                </details>
+              </div>
+            )}
+          </PhoneFold>
+        </Card>
+      ))}
+
+      {manage && d.units.length > 0 && (
+        <Card className="mb-5">
+          <CardTitle>Ajouter une unité de travail</CardTitle>
+          <ActionForm
+            action={saveUnitAction}
+            hidden={{ establishmentId: d.establishment.id }}
+            submit="Ajouter l'unité"
+            reset
+            className="grid gap-2 md:grid-cols-3"
+            buttonClass={small}
+          >
+            <div>
+              <Label htmlFor="nu-name" required>
+                Nom
+              </Label>
+              <Input id="nu-name" name="name" maxLength={80} required />
+            </div>
+            <div>
+              <Label htmlFor="nu-desc">Description</Label>
+              <Input id="nu-desc" name="description" maxLength={300} />
+            </div>
+            <div>
+              <Label htmlFor="nu-h">Personnes exposées</Label>
+              <Input id="nu-h" name="headcount" type="number" min={0} />
+            </div>
+          </ActionForm>
+        </Card>
       )}
-    </>
+
+      <Card>
+        <CardTitle hint="Chaque version publiée est figée et reste téléchargeable">Versions publiées</CardTitle>
+        <span id="publier" className="block scroll-mt-24" />
+        {manage && d.counts.risks > 0 && (
+          <ActionForm
+            action={publishAction}
+            hidden={{ establishmentId: d.establishment.id }}
+            submit="Publier une nouvelle version"
+            reset
+            className="mb-4 rounded-xl border border-border bg-surface-2/60 p-4"
+          >
+            <div>
+              <Label htmlFor="pub-note" required>
+                Motif de cette version
+              </Label>
+              <Input
+                id="pub-note"
+                name="note"
+                maxLength={500}
+                required
+                placeholder="Création, mise à jour annuelle, accident, nouvel équipement…"
+              />
+            </div>
+            {d.counts.toEvaluate > 0 && (
+              <p className="text-xs text-warning">
+                {pluriel(d.counts.toEvaluate, "risque")} encore « à évaluer » : ils seront publiés tels quels.
+              </p>
+            )}
+          </ActionForm>
+        )}
+        {d.versions.length ? (
+          <ul className="divide-y divide-border text-sm" data-testid="duerp-versions">
+            {d.versions.map((v) => (
+              <li key={v.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
+                <span>
+                  <span className="font-medium">Version {v.versionNo}</span> ·{" "}
+                  {v.publishedAt.toLocaleDateString("fr-FR", { timeZone: "Europe/Paris" })} · {v.publishedByName} ·{" "}
+                  <span className="text-muted">{v.note}</span>
+                </span>
+                <a href={`/rh/duerp/pdf?e=${d.establishment.id}&v=${v.versionNo}`} className={small}>
+                  PDF
+                </a>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="text-sm text-muted">Aucune version publiée.</p>
+        )}
+      </Card>
+    </RhShell>
   );
 }

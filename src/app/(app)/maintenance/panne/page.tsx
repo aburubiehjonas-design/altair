@@ -27,7 +27,7 @@ export default async function ReportIssuePage({
       <PageHeader
         eyebrow="ALTAIR Maintenance"
         title="Signaler une panne"
-        description="Choisissez l'équipement, la gravité, et ajoutez une photo si besoin : la direction est prévenue sur la page Alertes."
+        description="Choisissez l'équipement, la gravité, et ajoutez une photo si besoin. La direction reçoit une notification."
         actions={
           <EstablishmentPicker
             action="/maintenance/panne"

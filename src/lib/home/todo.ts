@@ -14,7 +14,7 @@ import type { WatchItem } from "@/lib/team/rh";
 import type { NowTask } from "@/lib/haccp/now";
 
 export type TodoLevel = "urgent" | "semaine" | "temps";
-export type TodoModule = "haccp" | "rh" | "achats" | "marketing" | "finance";
+export type TodoModule = "haccp" | "rh" | "achats" | "marketing" | "finance" | "administratif";
 
 export const LEVELS: readonly { code: TodoLevel; label: string; hint: string | null }[] = [
   { code: "urgent", label: "Urgent", hint: "la loi ou de l'argent en jeu" },
@@ -97,8 +97,8 @@ export interface DayMoment {
   order: readonly TodoModule[];
 }
 
-const SERVICE_ORDER: readonly TodoModule[] = ["haccp", "rh", "achats", "marketing", "finance"];
-const OFFICE_ORDER: readonly TodoModule[] = ["rh", "finance", "achats", "haccp", "marketing"];
+const SERVICE_ORDER: readonly TodoModule[] = ["haccp", "rh", "achats", "marketing", "finance", "administratif"];
+const OFFICE_ORDER: readonly TodoModule[] = ["rh", "administratif", "finance", "achats", "haccp", "marketing"];
 
 /** Heure de Paris (0-23) d'un instant. */
 export const parisHourOf = (now: Date) =>
@@ -113,7 +113,7 @@ export function dayMoment(hour: number): DayMoment {
     return {
       code: "matin",
       label: "Trié pour le matin : réceptions et relevés d'abord",
-      order: ["achats", "haccp", "rh", "marketing", "finance"],
+      order: ["achats", "haccp", "rh", "marketing", "finance", "administratif"],
     };
   if (hour >= 11 && hour < 15)
     return { code: "midi", label: "Trié pour le service du midi : HACCP et équipe d'abord", order: SERVICE_ORDER };

@@ -187,7 +187,7 @@ function Group({
   );
 }
 
-/** Administratif › Documents (v0.797) : les 40 pièces par famille, leur état, le dépôt et les échéances. */
+/** Administratif › Documents (v0.797) : les 42 pièces par famille, leur état, le dépôt et les échéances. */
 export default async function DocumentsPage({
   searchParams,
 }: {

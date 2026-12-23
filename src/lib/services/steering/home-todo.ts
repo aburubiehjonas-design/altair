@@ -30,6 +30,7 @@ import { receptionsByDate } from "@/lib/services/purchasing/order-catalog";
 import { pendingApprovals } from "@/lib/services/purchasing/purchase-budgets";
 import { pendingCredits } from "@/lib/services/purchasing/order-control";
 import { priceRiseAlerts } from "@/lib/services/purchasing/price-rise-alerts";
+import { safetyTodos } from "@/lib/services/administratif/administratif-securite";
 import { listReviews } from "@/lib/services/marketing/reputation";
 
 /** Au-delà, l'accueil ne parcourt pas tous les établissements un par un (les pages des modules restent complètes). */
@@ -267,6 +268,11 @@ export async function homeTodo(
     );
   }
 
+  // Sécurité (audit 360°, chantier 06) : module Administratif, commun à tous les comptes.
+  if (can("compliance.view") && (can("documents.manage") || can("compliance.manage")))
+    for (const e of ests)
+      jobs.push(safe("securite", () => safetyTodos(ctx, e, { rh: packs.includes("rh"), multi, today }), []));
+
   if (packs.includes("marketing") && can("reviews.manage")) {
     jobs.push(
       safe(
@@ -300,7 +306,14 @@ export async function homeTodo(
   // UX-28 (lot 4) : la même tâche dans plusieurs restaurants, une seule ligne.
   const moment = dayMoment(parisHourOf(now));
   const tasks = groupAcrossPlaces(rankTodos((await Promise.all(jobs)).flat(), moment));
-  const byModule: Record<TodoModule, number> = { haccp: 0, rh: 0, achats: 0, marketing: 0, finance: 0 };
+  const byModule: Record<TodoModule, number> = {
+    haccp: 0,
+    rh: 0,
+    achats: 0,
+    marketing: 0,
+    finance: 0,
+    administratif: 0,
+  };
   for (const t of tasks) byModule[t.module] += 1;
   return { tasks, byModule, today, moment, sites: { read: ests.length, total: allEsts.length } };
 }
