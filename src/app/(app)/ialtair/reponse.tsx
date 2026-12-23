@@ -132,7 +132,7 @@ function BlocReponse({ b }: { b: Bloc }) {
         </ul>
       )}
       {!!b.chiffres?.length && (
-        <div className="mt-4 grid grid-cols-2 gap-2.5 sm:gap-3 xl:grid-cols-3">
+        <div className="mt-4 grid grid-cols-2 gap-2.5 sm:gap-3 xl:grid-cols-3 max-xl:[&>:last-child:nth-child(odd)]:col-span-2">
           {b.chiffres.map((c) => (
             <FigureCard
               key={c.figure.key}

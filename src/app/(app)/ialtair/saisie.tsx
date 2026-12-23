@@ -13,8 +13,7 @@ export interface Exemple {
 }
 
 /**
- * Champ de question d'IA.LTAIR, avec ses exemples ou ses questions suivantes : chaque bouton envoie sa question, sans
- * JavaScript aussi. Entrée envoie, Maj + Entrée va à la ligne. Une coupure réseau garde le texte.
+ * Champ de question d'IA.LTAIR, avec ses exemples ou ses questions suivantes : chaque bouton envoie sa question. Entrée envoie, Maj + Entrée va à la ligne. Une coupure réseau garde le texte.
  */
 export function Saisie({
   conversation = "",
@@ -47,6 +46,8 @@ export function Saisie({
       champ.current.style.height = "";
     }
     document.getElementById(`q-${dernier}`)?.scrollIntoView({ block: "start" });
+    // À la souris, la question suivante se tape tout de suite ; au doigt, le clavier ne s'ouvre pas sur la réponse.
+    if (matchMedia("(pointer: fine)").matches) champ.current?.focus({ preventScroll: true });
   }, [dernier]);
   useEffect(() => {
     if (occupe && !accueil) attente.current?.scrollIntoView({ block: "center" });
@@ -84,6 +85,7 @@ export function Saisie({
       <input type="hidden" name="conversation" value={conversation} />
       {!accueil && (
         <div ref={attente} role="status" className="scroll-mb-40">
+          {posee && !occupe && <span className="sr-only">Réponse affichée.</span>}
           {occupe && (
             <div className="space-y-3">
               <p className="ml-auto w-fit max-w-[85%] whitespace-pre-wrap break-words rounded-[1.1rem] rounded-br-md bg-accent px-4 py-2.5 text-body text-white">

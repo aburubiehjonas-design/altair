@@ -150,7 +150,10 @@ export default async function IaltairPage({
         />
         <p className="text-xs text-muted">{HONNETE}</p>
       </div>
-      <aside className="print:hidden lg:sticky lg:top-24 lg:max-h-[calc(100dvh-8rem)] lg:self-start lg:overflow-y-auto">
+      <aside
+        aria-label="Vos conversations"
+        className="print:hidden lg:sticky lg:top-24 lg:max-h-[calc(100dvh-8rem)] lg:self-start lg:overflow-y-auto"
+      >
         <h2 className="mb-2 px-3 text-sm font-semibold text-fg">Vos conversations</h2>
         {historique}
         <p className="mt-3 px-3 text-sm">
