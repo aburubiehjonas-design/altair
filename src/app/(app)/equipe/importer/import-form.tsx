@@ -3,6 +3,7 @@ import { startTransition, useActionState, type FormEvent, type ReactNode } from 
 import { Alert, Badge, Input, Label, tableClass } from "@/components/ui/primitives";
 import type { ImportReport } from "@/lib/services/account/setup-autofill";
 import { pluriel } from "@/lib/format/pluriel";
+import { sansCoupure } from "@/lib/web/coupure-reseau";
 
 export type ImportState = {
   status: "idle" | "success" | "error" | "preview";
@@ -23,7 +24,7 @@ export function SetupImportForm({
   children?: ReactNode;
   hint: ReactNode;
 }) {
-  const [s, dispatch, pending] = useActionState(action, IDLE);
+  const [s, dispatch, pending] = useActionState(sansCoupure(action), IDLE);
   const submit = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const submitter = (e.nativeEvent as SubmitEvent).submitter as HTMLElement | null;
