@@ -220,6 +220,11 @@ describe("journal : n'ouvre pas ce que les écrans cachent (C13-009)", () => {
     expect(out).not.toContain("jeton-clair");
     expect(out).toContain('"readOnlyToken":true');
   });
+  it("l'empreinte d'un fichier ou d'un contenu signé reste lisible : ce n'est pas un secret (FI-18)", () => {
+    const after = { fileHash: "abc", contentHash: "def", hash: "012" };
+    expect(maskPersonalData("pennylane_record", after)).toEqual(after);
+    expect(JSON.stringify(maskPersonalData("invite", { tokenHash: "abc", codeHash: "def" }))).not.toMatch(/abc|def/);
+  });
   it("contrôleur de gestion : salaires et absences réservés ; un ancien jeton en clair n'est montré à personne", async () => {
     await db.insert(schema.auditLog).values({
       organizationId: A.org.id,

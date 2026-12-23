@@ -49,8 +49,13 @@ const ALWAYS_MASKED = new Set([
  * puisse pas entrer en clair dans un journal qui ne s'efface pas.
  */
 const SECRET_FIELD = /(token|secret|password|apikey|privatekey|hash|enc)$/i;
+/**
+ * Empreintes d'un contenu, pas d'un secret : elles restent lisibles. `fileHash` évite de déposer deux fois le même fichier
+ * chez Pennylane (FI-18), les autres prouvent ce qui a été signé.
+ */
+const CONTENT_HASH = new Set(["fileHash", "contentHash", "hoursHash", "hash"]);
 export const isSecretField = (field: string, value: unknown): boolean =>
-  typeof value === "string" && SECRET_FIELD.test(field);
+  typeof value === "string" && SECRET_FIELD.test(field) && !CONTENT_HASH.has(field);
 /** Textes libres écrits sur une personne : masqués pour les objets « personne ». */
 const FREE_TEXT = new Set(["notes", "internalNote", "request"]);
 /** Coordonnées : masquées pour les personnes suivies dans ALTAIR (salariés, clients, candidats, réservations). */
