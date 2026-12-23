@@ -6,8 +6,9 @@
  * Droits : haccp.record pour imprimer (comptes cuisine compris, sans accès aux coûts), haccp.manage pour annuler et régler
  * les durées de conservation. Filtrage organization_id, établissement contrôlé, audit de chaque écriture.
  */
-import { and, asc, desc, eq, gte, ilike, inArray, isNull, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, isNull, or, sql } from "drizzle-orm";
 import { z } from "zod";
+import { contient } from "@/lib/db/contient";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { HaccpError } from "@/lib/haccp/errors";
@@ -525,7 +526,9 @@ export async function listKitchenLabels(
         eq(K.establishmentId, establishmentId),
         opts.kind ? eq(K.kind, opts.kind) : undefined,
         gte(K.producedAt, new Date(now.getTime() - (opts.days ?? (q ? 3 * 365 : 30)) * 86_400_000)),
-        q ? or(ilike(K.productLabel, like(q)), ilike(K.lotNumber, like(q)), ilike(K.supplierLot, like(q))) : undefined,
+        q
+          ? or(contient(K.productLabel, like(q)), contient(K.lotNumber, like(q)), contient(K.supplierLot, like(q)))
+          : undefined,
       ),
     )
     .orderBy(desc(K.producedAt), desc(K.lotNumber))

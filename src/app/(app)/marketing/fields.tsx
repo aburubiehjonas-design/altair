@@ -1,3 +1,4 @@
+import { nombre } from "@/lib/format/nombre";
 import { MAX_SMS_LENGTH, SEGMENTS, segmentLabel } from "@/lib/marketing/rules";
 import { segmentTag } from "@/lib/customers/tags";
 import { Input, Label, Select } from "@/components/ui/primitives";
@@ -93,7 +94,7 @@ export function CampaignFields({
                   {s.label}
                   {counts ? (
                     <span className="num ml-1 text-muted" data-segment-count={s.code}>
-                      · {counts[s.code] ?? 0}
+                      · {nombre(counts[s.code] ?? 0)}
                     </span>
                   ) : null}
                 </span>
