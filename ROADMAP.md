@@ -1,5 +1,6 @@
 # Feuille de route
 
+**23/12/2026 (v0.852)** : Achats et Finance, tour 11 : compteur des inventaires corrigé (« produits comptés »), numéro de commande et réceptions lisibles sur iPad.
 **23/12/2026 (v0.850)** : HACCP, notifications d'écarts rangées dans « Hygiène », pluriel juste dans le plan de maîtrise sanitaire.
 **23/12/2026 (v0.846)** : Marketing, tour 3 : anonymiser un client efface aussi sa carte de fidélité ; saisie gardée en cas de coupure de réseau (Xiaohongshu, catégories Google, carte d'avis, réservation).
 

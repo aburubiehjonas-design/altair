@@ -126,7 +126,7 @@ export function PageHeader({
   meta,
   actions,
 }: {
-  title: string;
+  title: ReactNode;
   description?: ReactNode;
   meta?: ReactNode;
   actions?: ReactNode;
