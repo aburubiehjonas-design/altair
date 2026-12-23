@@ -1,6 +1,7 @@
 # Feuille de route
 
-**23/12/2026 (v0.821)** : audits jamais faits, tours 1 à 3 : doubles clics, e-mails, PDF, exports, reprise après sinistre, effacement RGPD complet, plusieurs établissements, clavier (K-817, K-818).
+**23/12/2026 (v0.827)** : audits jamais faits, tours 1 à 3 : doubles clics, e-mails, PDF, exports, reprise après sinistre, effacement RGPD complet, plusieurs établissements, clavier (K-817, K-818).
+**23/12/2026 (v0.824)** : RH, tour 1 : pointeuse juste pour les services coupés, de nuit et en prêt ; motifs d'absence des collègues privés.
 **23/12/2026 (v0.813)** : Administratif, aide, Mon compte et Nouveautés sans lien refusé ni mort ; titre de travail sans copie plus proposé à l'ouverture.
 **23/12/2026 (v0.808)** : audit complet d'IA.LTAIR : ciel plus fluide, saisie gardée en cas de coupure de réseau (tous les formulaires), limite d'envois infaillible.
 **23/12/2026 (v0.807)** : HACCP, actions correctives vagues refusées aussi sur huiles, températures produit et refroidissements ; huile hors ligne 72 h pour un responsable ; lien des températures souligné, recherches par période plus rapides.

@@ -269,6 +269,17 @@ export async function payslipBatchPage(
   return { bytes, fileName };
 }
 
+/** Passe un dépôt « à vérifier » à distribué ou annulé, une seule fois, et efface le PDF d'origine. */
+async function claimBatch(tx: DB, id: string, status: "distribue" | "annule") {
+  const B = schema.payslipBatches;
+  const [row] = await tx
+    .update(B)
+    .set({ status, data: null })
+    .where(and(eq(B.id, id), eq(B.status, "a_verifier")))
+    .returning({ id: B.id });
+  if (!row) throw new PayslipBatchError("Ce dépôt a déjà été distribué ou annulé.");
+}
+
 const distributeSchema = z.object({
   period: z.string().regex(PERIOD_RE, "Mois invalide."),
   /** Numéro de page → salarié ("" = ne pas distribuer cette page). */
@@ -314,21 +325,8 @@ export async function distributePayslipBatch(
   const label = monthLabel(v.period);
   const [mm, yy] = [v.period.slice(5), v.period.slice(0, 4)];
   return dbx.transaction(async (tx) => {
-    // Le dépôt est réservé avant tout : un double clic ne range pas chaque bulletin deux fois et ne prévient qu'une fois.
-    const [mine] = await tx
-      .update(schema.payslipBatches)
-      .set({
-        status: "distribue",
-        period: v.period,
-        pages,
-        data: null,
-        distributedCount: files.length,
-        distributedBy: ctx.userId,
-        distributedAt: new Date(),
-      })
-      .where(and(eq(schema.payslipBatches.id, b.id), eq(schema.payslipBatches.status, "a_verifier")))
-      .returning({ id: schema.payslipBatches.id });
-    if (!mine) throw new PayslipBatchError("Ce dépôt a déjà été distribué ou annulé.");
+    // Dépôt pris d'abord : deux appuis simultanés ne rangent pas deux fois les bulletins.
+    await claimBatch(tx, b.id, "distribue");
     const created: string[] = [];
     for (const f of files) {
       const e = people.get(f.employeeId)!;
@@ -361,6 +359,18 @@ export async function distributePayslipBatch(
           email: false,
         });
     }
+    await tx
+      .update(schema.payslipBatches)
+      .set({
+        status: "distribue",
+        period: v.period,
+        pages,
+        data: null,
+        distributedCount: files.length,
+        distributedBy: ctx.userId,
+        distributedAt: new Date(),
+      })
+      .where(eq(schema.payslipBatches.id, b.id));
     await writeAudit(tx, {
       organizationId: ctx.organizationId,
       userId: ctx.userId,
@@ -386,12 +396,7 @@ export async function cancelPayslipBatch(ctx: AccessContext, id: string, dbx: DB
   const b = await loadBatch(ctx, id, dbx);
   if (b.status !== "a_verifier") throw new PayslipBatchError("Ce dépôt a déjà été distribué ou annulé.");
   await dbx.transaction(async (tx) => {
-    const [done] = await tx
-      .update(schema.payslipBatches)
-      .set({ status: "annule", data: null })
-      .where(and(eq(schema.payslipBatches.id, b.id), eq(schema.payslipBatches.status, "a_verifier")))
-      .returning({ id: schema.payslipBatches.id });
-    if (!done) throw new PayslipBatchError("Ce dépôt a déjà été distribué ou annulé.");
+    await claimBatch(tx, b.id, "annule");
     await writeAudit(tx, {
       organizationId: ctx.organizationId,
       userId: ctx.userId,

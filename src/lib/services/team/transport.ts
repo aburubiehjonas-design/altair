@@ -8,7 +8,7 @@
  * faite après l'envoi ne réécrit rien, elle apparaît comme une correction à transmettre.
  */
 import { createHash } from "node:crypto";
-import { and, asc, desc, eq, gte, inArray, isNull, lte } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, isNull, lte, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
@@ -762,7 +762,10 @@ async function me(ctx: AccessContext, dbx: DB) {
   const [e] = await dbx
     .select()
     .from(schema.employees)
-    .where(and(eq(schema.employees.organizationId, ctx.organizationId), eq(schema.employees.userId, ctx.userId)));
+    .where(and(eq(schema.employees.organizationId, ctx.organizationId), eq(schema.employees.userId, ctx.userId)))
+    // Ancien contrat archivé puis réembauche : la fiche active, comme partout dans Mon espace.
+    .orderBy(sql`${schema.employees.archivedAt} IS NULL DESC`, desc(schema.employees.createdAt))
+    .limit(1);
   if (!e) throw new TransportError("Votre fiche salarié n'est pas reliée à ce compte.");
   return e;
 }

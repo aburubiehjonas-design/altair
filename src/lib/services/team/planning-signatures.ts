@@ -844,7 +844,7 @@ export async function sendForSignature(
 /** Journal de preuve des signatures de planning d'un salarié : période, date, compte, IP, appareil, empreinte. */
 export async function signatureLog(ctx: AccessContext, employeeId: string, dbx: DB = defaultDb) {
   assertPermission(ctx, "team.view");
-  // Adresse IP et compte du signataire : jamais pour un salarié d'un établissement hors du périmètre (audit du 23/12/2026).
+  // Adresse e-mail, IP et appareil : seulement pour les salariés d'un établissement accessible.
   const [e] = await dbx
     .select({ est: schema.employees.establishmentId })
     .from(schema.employees)
