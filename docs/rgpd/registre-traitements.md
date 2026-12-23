@@ -1,6 +1,6 @@
 # Registre des traitements d'ALTAIR en tant que sous-traitant (RGPD art. 30.2)
 
-À relire et dater par Jonas. Dernière préparation : 23/12/2026, à partir du code v0.902.
+À relire et dater par Jonas. Dernière préparation : 23/12/2026, à partir du code v0.905.
 
 **Sous-traitant :** AJM, éditeur d'ALTAIR, président Jonas. Contact : adresse indiquée sur `/confidentialite`.
 **Délégué à la protection des données :** non désigné (pas obligatoire à ce jour : pas de suivi régulier et systématique à
