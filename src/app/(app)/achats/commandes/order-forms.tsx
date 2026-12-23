@@ -674,7 +674,7 @@ export function ReceptionForm({
       }}
       className="space-y-4"
     >
-      <OfflineNotice waiting={offline.waiting} sent={offline.sent} what="la réception" />
+      <OfflineNotice queue={offline} what="la réception" />
       <input type="hidden" name="id" value={orderId} />
       {/* A-05 (audit Achats 14/12) : la réception commence par les produits ; date, heure et BL sont déjà remplis. */}
       <details className="rounded-xl border border-border px-4 py-2 text-sm" data-reception-details>

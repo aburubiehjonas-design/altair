@@ -129,7 +129,8 @@ export function HaccpOfflineSync() {
   const drop = () => {
     writeActions(
       store(),
-      readActions(store()).filter((a) => !a.error),
+      // Seule la saisie refusée affichée est retirée : les autres refus s'affichent ensuite un par un.
+      readActions(store()).filter((a) => a.id !== failed[0]?.id),
     );
     setQueue(readActions(store()));
   };
@@ -141,10 +142,10 @@ export function HaccpOfflineSync() {
     >
       <span className="inline-flex items-center gap-2 font-medium">
         {(pending > 0 || failed.length > 0) && <CloudOff className="h-4 w-4 shrink-0" aria-hidden />}
-        {pending > 0
-          ? `${pluriel(pending, "saisie gardée")} sur l'appareil : envoi dès le retour du réseau.`
-          : failed.length
-            ? `Refusé : ${failed[0]!.label} (${failed[0]!.error})`
+        {failed.length
+          ? `Refusé : ${failed[0]!.label} (${failed[0]!.error})${failed.length > 1 ? `, et ${pluriel(failed.length - 1, "autre refus", "autres refus")}` : ""}`
+          : pending > 0
+            ? `${pluriel(pending, "saisie gardée")} sur l'appareil : envoi dès le retour du réseau.`
             : note}
       </span>
       <span className="flex gap-2">
