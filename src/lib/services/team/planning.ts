@@ -2,6 +2,7 @@
  * Planning (lot 4, étape 2) : shifts, repos et absences, duplication et publication de semaine, contrôles HCR, compteurs.
  * Lecture : team.view. Écriture : team.manage. Toute écriture est auditée et marque la semaine « modifiée depuis publication ».
  */
+import { withVisibleKinds } from "@/lib/team/absence-privacy";
 import { nomFichier } from "@/lib/format/sans-accent";
 import { typedNumber } from "@/lib/format/nombre-saisi";
 import { heuresSaisies } from "@/lib/format/heures-saisies";
@@ -12,7 +13,7 @@ import { allFor } from "@/lib/db/concurrency";
 import { and, asc, eq, gte, inArray, isNull, lte, ne, or, sql, type SQL } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
-import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
+import { assertPermission, canReadPayroll, hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import { D, chargeRateAt } from "@/lib/finance";
 import { contractChains, isActiveOn } from "@/lib/team/hr";
 import {
@@ -710,6 +711,31 @@ function permitCheck(e: Parameters<typeof employeeWorkPermits>[0]): string | nul
 
 /** Semaine complète d'un établissement : salariés présents, shifts, absences, alertes HCR, compteurs et coût brut estimé. */
 export async function getWeek(ctx: AccessContext, establishmentId: string, anyDate: string, dbx: DB = defaultDb) {
+  return hidePay(ctx, await fullWeek(ctx, establishmentId, anyDate, dbx));
+}
+
+/**
+ * Paie d'une personne (chantier 13, C13-008) : coût ÷ heures donnait le taux horaire de chacun à qui voit seulement
+ * l'équipe. Sans lecture de la paie, ni taux, ni coût par salarié, ni montants du contrat ; les totaux restent.
+ */
+function hidePay<W extends Awaited<ReturnType<typeof fullWeek>>>(ctx: AccessContext, w: W) {
+  const paySeen = canReadPayroll(ctx);
+  if (paySeen) return { ...w, paySeen };
+  const bare = <C extends object | null>(c: C): C => (c ? { ...c, hourlyRateGross: null, monthlyGross: null } : c);
+  return {
+    ...w,
+    paySeen,
+    rows: w.rows.map((r) => ({
+      ...r,
+      rate: null,
+      cost: null,
+      contract: bare(r.contract),
+      contractByDay: Object.fromEntries(Object.entries(r.contractByDay).map(([d, c]) => [d, bare(c)])),
+    })),
+  };
+}
+
+async function fullWeek(ctx: AccessContext, establishmentId: string, anyDate: string, dbx: DB) {
   assertPermission(ctx, "team.view");
   await requireEstablishment(ctx, establishmentId, dbx);
   const monday = mondayOf(isoDate.parse(anyDate)),
@@ -787,7 +813,7 @@ export async function getWeek(ctx: AccessContext, establishmentId: string, anyDa
         .orderBy(...empOrder)
     : localEmps;
   const empIds = emps.map((e) => e.id);
-  const [contracts, absences] = empIds.length
+  const [contracts, allAbsences] = empIds.length
     ? await allFor(dbx, [
         () => dbx.select().from(schema.employeeContracts).where(inArray(schema.employeeContracts.employeeId, empIds)),
         () =>
@@ -803,6 +829,7 @@ export async function getWeek(ctx: AccessContext, establishmentId: string, anyDa
             ),
       ])
     : [[], []];
+  const absences = withVisibleKinds(ctx, allAbsences);
   // Présents : sous contrat au moins un jour de la semaine, ou déjà planifiés.
   const all = emps.map((e) => {
     const own = contracts.filter((c) => c.employeeId === e.id);
@@ -1672,7 +1699,9 @@ export async function weekPerformance(
   anyDate: string,
   dbx: DB = defaultDb,
 ) {
-  const w = await getWeek(ctx, establishmentId, anyDate, dbx);
+  const w = await fullWeek(ctx, establishmentId, anyDate, dbx);
+  // Coût d'un jour : un jour où une seule personne travaille donne son taux ; réservé à la paie ou à la finance (C13-008).
+  const laborSeen = canReadPayroll(ctx) || hasPermission(ctx, "finance.view");
   const canSales = hasPermission(ctx, "sales.view");
   const sales = canSales
     ? await dbx
@@ -1785,9 +1814,10 @@ export async function weekPerformance(
       : null,
   };
   return {
-    week: w,
+    week: hidePay(ctx, w),
     canSales,
-    days,
+    laborSeen,
+    days: laborSeen ? days : days.map((d) => ({ ...d, plannedCost: null, realCost: null, costPct: null })),
     salesDaysCount: salesDays.length,
     loaded,
     totals: {
@@ -2440,7 +2470,7 @@ export async function monthPlanningData(
       ]
     : local;
   const ids = emps.map((e) => e.id);
-  const [contracts, absences] = ids.length
+  const [contracts, allAbsences] = ids.length
     ? await allFor(dbx, [
         () => dbx.select().from(schema.employeeContracts).where(inArray(schema.employeeContracts.employeeId, ids)),
         () =>
@@ -2457,6 +2487,7 @@ export async function monthPlanningData(
             ),
       ])
     : [[], []];
+  const absences = withVisibleKinds(ctx, allAbsences);
   const fr = (d: string, o: Intl.DateTimeFormatOptions) =>
     new Intl.DateTimeFormat("fr-FR", { timeZone: "UTC", ...o }).format(new Date(`${d}T12:00:00Z`));
   const now = opts.now ?? new Date();

@@ -4,6 +4,7 @@
  * Côté salarié, l'accès repose sur le lien fiche ↔ compte (`employees.user_id`) : on ne voit que soi.
  * Côté direction : team.view / team.manage, filtrage organisation et établissement, audit de chaque écriture.
  */
+import { withVisibleKinds } from "@/lib/team/absence-privacy";
 import { trouve } from "@/lib/format/sans-accent";
 import { openFileData, sealFileData } from "@/lib/team/file-crypt";
 import type { ABSENCE_KIND_CODES } from "@/lib/db/value-lists";
@@ -1062,7 +1063,7 @@ export async function listAbsenceRequests(ctx: AccessContext, establishmentIds: 
   assertPermission(ctx, "team.view");
   const allowed = establishmentIds.filter((id) => canAccessEstablishment(ctx, id));
   if (!allowed.length) return { pending: [], decided: [] };
-  const rows = await dbx
+  const found = await dbx
     .select({
       r: schema.absenceRequests,
       firstName: schema.employees.firstName,
@@ -1080,6 +1081,7 @@ export async function listAbsenceRequests(ctx: AccessContext, establishmentIds: 
       ),
     )
     .orderBy(asc(schema.absenceRequests.startDate));
+  const rows = found.map((x) => ({ ...x, r: withVisibleKinds(ctx, [x.r])[0]! }));
   return {
     pending: rows.filter((x) => x.r.status === "en_attente"),
     decided: rows

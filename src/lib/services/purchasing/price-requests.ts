@@ -600,7 +600,7 @@ export async function answerPriceRequest(token: string, input: z.input<typeof an
       .where(eq(schema.suppliers.id, rs.supplierId));
     try {
       const to = (await membersWithAccess(tx, r.organizationId, r.establishmentId))
-        .filter((m) => m.access && hasPermission(m.role, "purchases.manage"))
+        .filter((m) => m.access && hasPermission(m.subject, "purchases.manage"))
         .map((m) => m.id);
       await notify(tx, r.organizationId, to, {
         kind: "demande_prix_reponse",

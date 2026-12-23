@@ -677,7 +677,7 @@ export async function runGoogleReviews(now: Date = new Date(), dbx: DB = default
         (await connectedByFromAudit(c.organizationId, c.id, dbx));
       const ctx = by ? await activeContext(by, c.organizationId, dbx) : null;
       // Droits relus : gérer les avis ET accès à tous les établissements (sinon des établissements seraient ignorés en silence).
-      if (!ctx || !hasPermission(ctx.role, "reviews.manage") || ctx.establishmentIds !== null) {
+      if (!ctx || !hasPermission(ctx, "reviews.manage") || ctx.establishmentIds !== null) {
         const lastError = by
           ? "La personne qui a relié le compte Google n'a plus les droits nécessaires (avis et accès à tous les établissements) : une personne qui les a doit relier à nouveau le compte Google."
           : "Personne connue pour le compte Google relié : une personne ayant les droits sur les avis et l'accès à tous les établissements doit relier à nouveau le compte Google pour lire les avis.";
