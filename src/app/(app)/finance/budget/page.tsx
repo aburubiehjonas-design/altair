@@ -7,6 +7,7 @@ import {
   budgetFromHistory,
   budgetVsActual,
   budgetYear,
+  budgetYearGoal,
   BudgetError,
   type BudgetLine,
   type HistoryPreview,
@@ -88,6 +89,7 @@ export default async function BudgetPage({
         ? scope.establishments[0]
         : undefined;
   const year = single ? await budgetYear(s.ctx, single.id, Number(month.slice(0, 4))) : null;
+  const goal = await budgetYearGoal(s.ctx, scope.establishmentIds, Number(month.slice(0, 4)), today);
   const hb: BudgetBasis = isBudgetBasis(sp.hb) ? sp.hb : "last_year";
   const hg = typeof sp.hg === "string" ? sp.hg : "";
   let preview: HistoryPreview | null = null;
@@ -458,6 +460,37 @@ export default async function BudgetPage({
                 officielle reste Pennylane.
               </p>
             </div>
+          )}
+        </Card>
+      )}
+
+      {goal.any && (
+        <Card className="mt-6" data-budget-goal-year={goal.year}>
+          <CardTitle hint="Somme des objectifs mensuels saisis. Le mois en cours compte au prorata des jours écoulés. Le réalisé est l'estimation d'ALTAIR.">
+            Objectif de chiffre d&apos;affaires {goal.year}
+          </CardTitle>
+          <dl className="grid gap-4 text-sm sm:grid-cols-2 lg:grid-cols-4">
+            {(
+              [
+                ["Objectif de l'année", goal.target && eur(goal.target)],
+                ["Objectif à ce jour", goal.targetToDate && eur(goal.targetToDate)],
+                ["Réalisé estimé", goal.actual?.value ? eur(goal.actual.value) : null],
+                ["Objectif atteint", goal.attainment && pctFr(goal.attainment)],
+              ] as const
+            ).map(([label, value]) => (
+              <div key={label}>
+                <dt className="text-muted">{label}</dt>
+                <dd className="num mt-0.5 text-lg font-semibold">
+                  {value ?? <span className="text-sm font-normal text-muted">Donnée manquante</span>}
+                </dd>
+              </div>
+            ))}
+          </dl>
+          {goal.missingMonths.length > 0 && (
+            <p className="mt-3 text-sm text-muted" data-goal-missing>
+              Objectif à compléter :{" "}
+              {goal.missingMonths.map((m) => MONTHS[Number(m.slice(5, 7)) - 1]!.toLowerCase()).join(", ")}.
+            </p>
           )}
         </Card>
       )}

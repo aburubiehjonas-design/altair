@@ -1,6 +1,9 @@
 import { PhoneTable } from "@/components/ui/phone-table";
 import Link from "next/link";
 import type { Metadata } from "next";
+import { Suspense } from "react";
+import { hasPermission } from "@/lib/auth/permissions";
+import { LoansCard } from "./loans";
 import { requirePage } from "@/lib/auth/session";
 import { Money, SIG_ROWS, formatEUR, yearLabel, type Figure, type Period, type Sig } from "@/lib/finance";
 import { accountingView, type AccountingView } from "@/lib/services/finance/accounting-balance";
@@ -226,6 +229,16 @@ export default async function AccountantPage({
             </Card>
           </div>
         </>
+      )}
+      {v?.connected && (
+        <Suspense fallback={<p className="mt-6 text-sm text-muted">Lecture des emprunts…</p>}>
+          <LoansCard
+            ctx={s.ctx}
+            establishmentIds={scope.establishmentIds}
+            to={scope.period.to}
+            canBank={hasPermission(s.ctx, "bank.view")}
+          />
+        </Suspense>
       )}
       {v?.connected && !v.sig && !v.companies.some((c) => c.error) && (
         <Alert tone="info" title="Aucune écriture dans Pennylane sur la période." />

@@ -6,7 +6,8 @@
  * aucune écriture (ni dans ALTAIR ni dans Pennylane), donc aucun audit.
  */
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
-import { db as defaultDb, type DB } from "@/lib/db/pool";
+import { and, eq } from "drizzle-orm";
+import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { open } from "@/lib/auth/secret-box";
 import { PennylaneError, type Fetcher } from "@/lib/pennylane/client";
 import { readTrialBalance } from "@/lib/pennylane/trial-balance";
@@ -14,7 +15,10 @@ import {
   Money,
   addMonthsClamped,
   computeSig,
+  fiscalYearToDate,
+  loansFromBalance,
   type Figure,
+  type LoansSummary,
   type Period,
   type Sig,
   type TrialBalanceLine,
@@ -56,21 +60,20 @@ export interface AccountingView {
   notLinked: number;
 }
 
-export async function accountingView(
+interface PennylaneCompany {
+  name: string;
+  secret: string;
+  connId: string;
+  ids: string[];
+}
+
+/** Une société Pennylane = un identifiant de société (sinon l'établissement seul) : son jeton n'est lu qu'une fois. */
+async function pennylaneCompanies(
   ctx: AccessContext,
   establishmentIds: string[],
-  period: Period,
-  opts: { fetcher?: Fetcher; now?: number } = {},
-  dbx: DB = defaultDb,
-): Promise<AccountingView> {
-  assertPermission(ctx, "accounting.view");
-  for (const id of establishmentIds) await requireEstablishment(ctx, id, dbx);
-  const previousPeriod: Period = { from: addMonthsClamped(period.from, -12), to: addMonthsClamped(period.to, -12) };
-  const previousPeriod2: Period = { from: addMonthsClamped(period.from, -24), to: addMonthsClamped(period.to, -24) };
-  const now = opts.now ?? Date.now();
-
-  // Une société Pennylane = un identifiant de société (sinon l'établissement seul).
-  const groups = new Map<string, { name: string; secret: string; connId: string; ids: string[] }>();
+  dbx: DB,
+): Promise<PennylaneCompany[]> {
+  const groups = new Map<string, PennylaneCompany>();
   for (const id of establishmentIds) {
     const c = await connection(ctx, id, dbx);
     if (!c?.secretEnc || c.status === "disabled") continue;
@@ -86,7 +89,81 @@ export async function accountingView(
         ids: [id],
       });
   }
-  if (!groups.size)
+  return [...groups.values()];
+}
+
+async function readBalance(ctx: AccessContext, g: PennylaneCompany, p: Period, now: number, fetcher?: Fetcher) {
+  const k = `${ctx.organizationId}:${g.connId}:${p.from}:${p.to}`;
+  const hit = fetcher ? undefined : cache.get(k, now);
+  if (hit) return hit;
+  const r = await readTrialBalance(open(g.secret), p, fetcher);
+  if (r.truncated) throw new PennylaneError("Balance trop longue : lue en partie seulement.");
+  if (!fetcher) cache.set(k, r.lines, now);
+  return r.lines;
+}
+
+export interface CompanyLoans {
+  name: string;
+  /** Du premier jour de l'exercice à la fin de la période affichée. */
+  period: Period;
+  /** Mois de clôture non renseigné : exercice civil supposé, signalé à l'écran. */
+  assumedCalendarYear: boolean;
+  error: string | null;
+  summary: LoansSummary | null;
+}
+
+/**
+ * Emprunts de chaque société, lus dans la balance de l'exercice en cours (C19-012). Mêmes droits que les chiffres du
+ * comptable ; lecture seule, aucune écriture dans ALTAIR ni dans Pennylane.
+ */
+export async function companyLoans(
+  ctx: AccessContext,
+  establishmentIds: string[],
+  to: string,
+  opts: { fetcher?: Fetcher; now?: number } = {},
+  dbx: DB = defaultDb,
+): Promise<CompanyLoans[]> {
+  assertPermission(ctx, "accounting.view");
+  for (const id of establishmentIds) await requireEstablishment(ctx, id, dbx);
+  const now = opts.now ?? Date.now();
+  const out: CompanyLoans[] = [];
+  for (const g of await pennylaneCompanies(ctx, establishmentIds, dbx)) {
+    const [row] = await dbx
+      .select({ calendar: schema.companies.calendarSettings })
+      .from(schema.establishments)
+      .innerJoin(schema.companies, eq(schema.companies.id, schema.establishments.companyId))
+      .where(
+        and(eq(schema.establishments.organizationId, ctx.organizationId), eq(schema.establishments.id, g.ids[0]!)),
+      );
+    const endMonth = row?.calendar?.fiscalYearEndMonth ?? null;
+    const period = fiscalYearToDate(to, endMonth);
+    const base = { name: g.name, period, assumedCalendarYear: endMonth === null };
+    try {
+      const lines = await readBalance(ctx, g, period, now, opts.fetcher);
+      out.push({ ...base, error: null, summary: loansFromBalance(lines) });
+    } catch (e) {
+      if (!(e instanceof PennylaneError)) throw e;
+      out.push({ ...base, error: e.message, summary: null });
+    }
+  }
+  return out;
+}
+
+export async function accountingView(
+  ctx: AccessContext,
+  establishmentIds: string[],
+  period: Period,
+  opts: { fetcher?: Fetcher; now?: number } = {},
+  dbx: DB = defaultDb,
+): Promise<AccountingView> {
+  assertPermission(ctx, "accounting.view");
+  for (const id of establishmentIds) await requireEstablishment(ctx, id, dbx);
+  const previousPeriod: Period = { from: addMonthsClamped(period.from, -12), to: addMonthsClamped(period.to, -12) };
+  const previousPeriod2: Period = { from: addMonthsClamped(period.from, -24), to: addMonthsClamped(period.to, -24) };
+  const now = opts.now ?? Date.now();
+
+  const groups = await pennylaneCompanies(ctx, establishmentIds, dbx);
+  if (!groups.length)
     return {
       period,
       previousPeriod,
@@ -101,22 +178,14 @@ export async function accountingView(
       notLinked: establishmentIds.length,
     };
 
-  const read = async (g: { secret: string; connId: string }, p: Period) => {
-    const k = `${ctx.organizationId}:${g.connId}:${p.from}:${p.to}`;
-    const hit = opts.fetcher ? undefined : cache.get(k, now);
-    if (hit) return hit;
-    const r = await readTrialBalance(open(g.secret), p, opts.fetcher);
-    if (r.truncated) throw new PennylaneError("Balance trop longue : lue en partie seulement.");
-    if (!opts.fetcher) cache.set(k, r.lines, now);
-    return r.lines;
-  };
+  const read = (g: PennylaneCompany, p: Period) => readBalance(ctx, g, p, now, opts.fetcher);
   // C19-004 : une société illisible sort des deux côtés de la comparaison, sinon ses ventes ALTAIR créent un faux écart.
   const compared: string[] = [];
   const companies: AccountingCompany[] = [];
   const cur: TrialBalanceLine[] = [],
     prev: TrialBalanceLine[] = [],
     prev2: TrialBalanceLine[] = [];
-  for (const g of groups.values()) {
+  for (const g of groups) {
     try {
       const [a, b, c] = await Promise.all([read(g, period), read(g, previousPeriod), read(g, previousPeriod2)]);
       cur.push(...a);

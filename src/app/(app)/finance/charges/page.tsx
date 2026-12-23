@@ -235,7 +235,7 @@ export default async function ChargesPage({
                             <summary className={buttonClass("ghost", "sm")}>Supprimer</summary>
                             <form
                               action={deleteExpenseAction}
-                              className="absolute right-0 z-10 mt-1 w-64 space-y-2 rounded-2xl border border-border bg-surface p-4 shadow-pop"
+                              className="mt-1 w-64 max-w-full space-y-2 rounded-2xl border border-border bg-surface p-4"
                             >
                               <FormPending />
                               <input type="hidden" name="id" value={r.id} />

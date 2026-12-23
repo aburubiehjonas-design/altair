@@ -689,6 +689,11 @@ main:has([data-subnav-here]) [data-breadcrumbs] { display: none; }
   & > :not(thead) > tr > * a {
     white-space: normal !important;
   }
+  /* Pastilles et listes déroulantes longues : elles passent à la ligne ou se resserrent au lieu de sortir de la carte. */
+  & > :not(thead) > tr > * :is(span, select) {
+    max-width: 100%;
+    white-space: normal !important;
+  }
   & > :not(thead) > tr > :first-child,
   & > :not(thead) > tr > [colspan] {
     grid-column: 1 / -1;

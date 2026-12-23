@@ -415,7 +415,14 @@ Toute valeur de ce chapitre est une prévision de gestion : statut « Donnée pr
 - Sortie mensuelle = moyenne des deux derniers mois complets, au même jour ; mois en cours : le reste à payer, nul à partir de 80 % payés. Salaires payés du 1er au 7 : rattachés au mois précédent. Trimestrielle : deux paiements à trois mois d'écart.
 - Achats à venir = achats payés sur 8 semaines ÷ 8, au prorata de la période, moins les factures non échues déjà connues.
 - TVA d'une période à venir ou commencée depuis moins de 7 jours = TVA estimée de la période précédente ÷ ses jours × jours de la période.
+- Loyer jamais vu en banque ni dans les achats lus : loyer HT du dernier mois complet, au 1er du mois, avec le droit « finance.view ». Salaires : même secours, en fin de mois.
 - Statut « Donnée prévisionnelle », jamais un résultat comptable.
+
+### FIN-LOAN-001 — Emprunts (v0.899)
+
+- Source : balance Pennylane du premier jour de l'exercice à la fin de la période. Comptes d'emprunt = classe 16 hors 165, 169 et 1688.
+- Capital remboursé = débits ; reste à rembourser = crédits − débits ; intérêts = débits − crédits des comptes 661.
+- Sans solde créditeur au compte 10 (soldes d'ouverture non repris) ou avec un prêt débiteur : reste à rembourser « Donnée manquante », total compris.
 
 ### FIN-FORECAST-002 — seuil de rentabilité et point mort
 - Sur une période passée (un mois), depuis le résultat opérationnel estimé (§7) : charges variables = achats alimentaires + boissons + frais bancaires et commissions CB ; charges fixes = toutes les autres catégories, masse salariale comprise (hypothèse de classement à valider avec l'expert-comptable, K-166).
@@ -516,6 +523,10 @@ Estimations de gestion : hors charges financières et éléments exceptionnels, 
 - Catégories des transactions montrées (montant × poids) pour voir les entrées et sorties ; jamais ajoutées au résultat (les factures y sont déjà).
 
 ## 23. Objectifs depuis l'historique (v0.140, `src/lib/finance/budget-growth.ts`)
+
+### FIN-BUDGET-003 — objectif annuel (v0.899)
+- Objectif de l'année = somme des 12 objectifs mensuels de CA HT de tous les établissements choisis ; un seul mois sans objectif : « Donnée manquante ».
+- Objectif à ce jour = mois écoulés entiers + mois en cours × jours écoulés ÷ jours du mois. Atteint = réalisé estimé ÷ objectif à ce jour × 100.
 
 ### FIN-BUDGET-002 — base et évolution
 - Base : même mois de l'année précédente ou mois précédent, réalisé estimé d'ALTAIR (même moteur que le résultat). Facteur jours f = jours du mois visé ÷ jours de la base ; g = évolution choisie (−90 % à +500 %).

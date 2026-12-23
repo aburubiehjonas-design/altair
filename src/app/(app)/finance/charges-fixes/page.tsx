@@ -345,7 +345,7 @@ export default async function FixedChargesPage({
                       <summary className={buttonClass("ghost", "sm")}>Retirer</summary>
                       <form
                         action={deleteFixedChargeAction}
-                        className="absolute right-0 z-10 mt-1 w-56 rounded-2xl border border-border bg-surface p-3 shadow-pop"
+                        className="mt-1 w-56 max-w-full rounded-2xl border border-border bg-surface p-3"
                       >
                         <FormPending />
                         <input type="hidden" name="id" value={x.id} />

@@ -1,7 +1,7 @@
 import { PhoneTable } from "@/components/ui/phone-table";
 import Link from "next/link";
 import { pennylaneAnswers } from "@/lib/services/finance/pennylane";
-import { Fragment } from "react";
+import { Fragment, Suspense } from "react";
 import type { Metadata } from "next";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
@@ -17,6 +17,8 @@ import {
 } from "@/lib/finance";
 import { moneyLinks, myMoney, type MoneyLinks, type MyMoney } from "@/lib/services/team/my-money";
 import { todayParis } from "@/lib/web/scope";
+import { totalLine } from "@/lib/services/finance/money-export";
+import { EstablishmentComparison } from "./comparison";
 import { purchasesGap } from "@/lib/finance/purchases-check";
 import { Alert, Card, CardTitle, Input, PageHeader, tableClass } from "@/components/ui/primitives";
 import { FigureCard } from "@/components/finance/figure";
@@ -144,21 +146,6 @@ function Row({
       </td>
     </>
   );
-}
-
-/** Audit Finance F-13 (v0.459) : le total du tableau reprend les cartes du haut (même période), au centime près. */
-function totalLine(line: ProfitLine, cur: MyMoney["years"][number] | undefined): ProfitLine {
-  if (!cur) return line;
-  const card = (k: string) => cur.cards.find((c) => c.key === k)?.amount;
-  const pick = (f: Figure | undefined, fallback: Figure) =>
-    f && f.value !== null ? { ...fallback, value: Money.of(f.value).round().toFixed() } : fallback;
-  return {
-    ...line,
-    revenueHt: pick(card("revenue"), line.revenueHt),
-    profitBeforeTax: pick(card("profit"), line.profitBeforeTax),
-    payroll: pick(card("payroll"), line.payroll),
-    costOfGoods: pick(card("purchases"), line.costOfGoods),
-  };
 }
 
 /**
@@ -420,6 +407,24 @@ export default async function MyMoneyPage({
         </>
       )}
 
+      {data && scope.establishmentIds.length > 1 && (
+        <Suspense
+          fallback={
+            <Card className="mt-6">
+              <CardTitle>Par restaurant</CardTitle>
+              <p className="text-sm text-muted">Calcul en cours…</p>
+            </Card>
+          }
+        >
+          <EstablishmentComparison
+            ctx={s.ctx}
+            establishments={scope.establishments.filter((e) => scope.establishmentIds.includes(e.id))}
+            period={scope.period}
+            previousLabel={y1?.label ?? "un an avant"}
+          />
+        </Suspense>
+      )}
+
       {data && (
         <Card className="mt-6" data-section="money-table">
           <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
@@ -474,6 +479,24 @@ export default async function MyMoneyPage({
               </form>
             )}
           </div>
+          {b && (
+            <p className="mb-3 flex flex-wrap gap-2" data-section="money-export">
+              {(
+                [
+                  ["xlsx", "Excel"],
+                  ["pdf", "PDF"],
+                ] as const
+              ).map(([format, label]) => (
+                <a
+                  key={format}
+                  href={q({ format }).replace("/finance/mon-argent?", "/finance/mon-argent/export?")}
+                  className="inline-flex h-11 items-center rounded-btn border border-border bg-surface px-3 text-sm font-semibold shadow-xs hover:border-border-strong hover:bg-surface-2 lg:h-9"
+                >
+                  Télécharger en {label}
+                </a>
+              ))}
+            </p>
+          )}
           {data.breakdownError && <Alert tone="warning" title={data.breakdownError} />}
           {b && (
             // Téléphone (audit Finance F-20) : une ligne par jour, CA et bénéfice ; le détail en touchant.

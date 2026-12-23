@@ -5,7 +5,7 @@ import { createCompany, createEstablishment } from "@/lib/services/account/struc
 import { importSalesFile } from "@/lib/services/finance/sales";
 import { seal } from "@/lib/auth/secret-box";
 import { savePennylaneToken } from "@/lib/services/finance/pennylane";
-import { accountingView } from "@/lib/services/finance/accounting-balance";
+import { accountingView, companyLoans } from "@/lib/services/finance/accounting-balance";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import type { Fetcher } from "@/lib/pennylane/client";
 import { makeTenant, resetTestDatabase } from "./helpers";
@@ -133,6 +133,37 @@ describe("Finance › Chiffres du comptable (SIG)", () => {
     expect([v.compareEstablishments, v.notLinked]).toEqual([2, 1]);
     const ca = v.compare.find((c) => c.key === "revenue")!;
     expect([ca.altair, ca.diff]).toEqual(["9500.00", "-500.00"]);
+  });
+
+  it("emprunts : balance lue depuis le début de l'exercice, une fois par société (C19-012)", async () => {
+    const asked: string[] = [];
+    const books: Fetcher = async (url, init) => {
+      const u = new URL(url);
+      if (init.headers.Authorization !== `Bearer ${TOKEN}`) return res(401, {});
+      asked.push(`${u.searchParams.get("period_start")}|${u.searchParams.get("period_end")}`);
+      return res(200, {
+        has_more: false,
+        next_cursor: null,
+        items: [
+          { number: "101000", label: "Capital", debits: "0", credits: "10000.00" },
+          { number: "164100", label: "Prêt travaux", debits: "7500.60", credits: "80000.00" },
+          { number: "661100", label: "Intérêts", debits: "800.00", credits: "0" },
+        ],
+      });
+    };
+    const loans = await companyLoans(A.ctx, [e1, e2, e3], "2026-11-30", { fetcher: books });
+    expect(asked).toEqual(["2026-01-01|2026-11-30"]);
+    expect(loans).toHaveLength(1);
+    expect(loans[0]).toMatchObject({
+      name: "Groupe SAS",
+      assumedCalendarYear: true,
+      error: null,
+      summary: { repaid: "7500.60", remaining: "72499.40", interest: "800.00" },
+    });
+    // Pennylane refuse : l'erreur est dite, aucun chiffre inventé.
+    const refused = await companyLoans(A.ctx, [e1], "2026-11-30", { fetcher: async () => res(403, {}) });
+    expect([refused[0]!.summary, !!refused[0]!.error]).toEqual([null, true]);
+    await expect(companyLoans(B.ctx, [e1], "2026-11-30", { fetcher: books })).rejects.toThrow();
   });
 
   it("sans Pennylane : rien d'inventé ; droits et isolation", async () => {
