@@ -6,7 +6,7 @@ import { calculer, definir, regleDuTravail } from "@/lib/ialtair/savoir";
 function compris(question: string): string {
   const l = lireQuestion(question);
   if (calculer(l.texte) || definir(l.texte)) return "savoir";
-  if (regleDuTravail(l.texte, l.intentions.length)) return "savoir";
+  if (regleDuTravail(l.texte, l.devine ? 0 : l.intentions.length)) return "savoir";
   if (l.ordre) return "ordre";
   return l.intentions[0] ?? "rien";
 }

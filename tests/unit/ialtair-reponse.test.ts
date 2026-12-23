@@ -96,6 +96,12 @@ describe("calculs et définitions", () => {
     const c = calculer(normaliser(q));
     return c ? plat(`${c.texte} ${c.detail.join(" ")}`) : null;
   };
+  it("opérations simples, au centime", () => {
+    expect(calc("combien font 12,5 fois 48")).toContain("font 600,00");
+    expect(calc("100 divisé par 3")).toContain("33,33");
+    expect(calc("100 divisé par 0")).toBeNull();
+    expect(calc("prix TTC de 120 euros HT à 10 %")).toContain("132,00 €");
+  });
   it("TVA et pourcentages exacts", () => {
     expect(calc("combien fait 120 ht en ttc")).toContain("132,00 €");
     expect(calc("350 ttc ça fait combien hors taxe")).toContain("318,18 €");

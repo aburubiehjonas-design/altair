@@ -189,6 +189,12 @@ describe("exactitude", () => {
 });
 
 describe("droits et isolation", () => {
+  it("question incertaine : les sujets proches sont proposés, sauf ceux que la personne ne peut pas voir", async () => {
+    const exemple = (id: IntentionId) => INTENTIONS.find((i) => i.id === id)!.exemples[0]!;
+    const q = "quel souci de poubelle et de contrat";
+    expect((await poser(q)).suites).toContain(exemple("stock"));
+    expect((await poser(q, seul(["sales.view"]))).suites).not.toContain(exemple("stock"));
+  });
   it("un sujet interdit est refusé sans aucun chiffre", async () => {
     const caisse = seul(["sales.view"]);
     expect((await poser("CA d'hier", caisse)).blocs[0]!.chiffres![0]!.figure.value).toBe("1500.00");

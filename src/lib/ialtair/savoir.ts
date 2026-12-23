@@ -146,7 +146,7 @@ const REGLES: readonly { mots: RegExp; code: keyof typeof RULE_HELP; titre: stri
   { mots: mots("heures? sup(?:plementaires?)?"), code: "heures_sup", titre: "Heures supplémentaires" },
   { mots: mots("heures? complementaires?"), code: "heures_complementaires", titre: "Heures complémentaires" },
   {
-    mots: mots("repos (?:hebdomadaire|hebdo|par semaine)|jours? de repos"),
+    mots: mots("repos (?:hebdomadaire|hebdo|par semaine)|jours? de repos|jours? (?:d affilee|de suite|consecutifs)"),
     code: "repos_hebdo",
     titre: "Repos de la semaine",
   },
@@ -162,7 +162,7 @@ const REGLES: readonly { mots: RegExp; code: keyof typeof RULE_HELP; titre: stri
 ];
 
 const DEMANDE =
-  /^(?:c est quoi|qu est ce (?:que|qu)(?: c est(?: que)?)?(?: le| la| les| un| une| l)? |que (?:veut dire|signifie)|definition|definis|explique|ca veut dire quoi|a quoi (?:sert|correspond)|comment (?:se )?(?:calcule|calculer|est calcule))|(?:veut dire|c est quoi|signifie)(?: quoi)?$/;
+  /^(?:c est quoi|qu est ce (?:que|qu)(?: c est(?: que)?)?(?: le| la| les| un| une| l)? |que (?:veut dire|signifie)|definition|definis|explique|(?:quelle )?(?:est la )?difference entre|ca veut dire quoi|a quoi (?:sert|correspond)|comment (?:se )?(?:calcule|calculer|est calcule))|(?:veut dire|c est quoi|signifie)(?: quoi)?$/;
 
 /** « C'est quoi le prime cost ? » ; `null` si la question demande un chiffre et non une explication. */
 export function definir(texte: string): Definition | null {
@@ -211,7 +211,12 @@ export function calculer(texte: string): Calcul | null {
   let m = new RegExp(
     `${NOMBRE}(?: €)? (ht|ttc)(?: (?:en|vers|=|font|fait|combien|ca fait))*(?: combien)?(?: en)?(?: (ht|ttc))?`,
   ).exec(q);
-  if (m && (m[3] || /tva|ht (?:en|vers)|ttc (?:en|vers)|combien/.test(q)) && m[2] !== m[3] && !/cout|vendu/.test(q)) {
+  if (
+    m &&
+    (m[3] || /tva|prix (?:ht|ttc) |ht (?:en|vers)|ttc (?:en|vers)|combien/.test(q)) &&
+    m[2] !== m[3] &&
+    !/cout|vendu/.test(q)
+  ) {
     const de = m[2]!,
       base = Money.of(lire(m[1]!));
     const ecrit =
@@ -281,6 +286,19 @@ export function calculer(texte: string): Calcul | null {
     return {
       titre: "Pourcentage",
       texte: `${m[1]} % de ${m[2]} font ${formatEUR(r).replace(/\s?€$/, "")}.`,
+      detail: [],
+    };
+  }
+  m = new RegExp(`(?:^| )${NOMBRE}(?: €)? (fois|x|plus|moins|divise par) ${NOMBRE}(?: |$)`).exec(q);
+  if (m) {
+    const a = lire(m[1]!),
+      b = lire(m[3]!);
+    if (m[2] === "divise par" && b.isZero()) return null;
+    const r =
+      m[2] === "plus" ? a.plus(b) : m[2] === "moins" ? a.minus(b) : m[2] === "divise par" ? a.div(b) : a.times(b);
+    return {
+      titre: "Calcul",
+      texte: `${m[1]} ${m[2] === "x" ? "fois" : m[2]} ${m[3]} font ${formatEUR(Money.of(r).round()).replace(/\s?€$/, "")}.`,
       detail: [],
     };
   }

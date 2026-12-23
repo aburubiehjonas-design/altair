@@ -268,6 +268,12 @@ export async function repondre(
     suites: [...suites],
     contexte,
   });
+  /** Sujets proches d'abord : une question mal lue se rattrape en un clic. */
+  const proches = () =>
+    l.autres
+      .filter((i) => !SANS_SUITE.has(i) && sujetPermis(ctx, vue.view, i) === "oui")
+      .slice(0, 3)
+      .map((i) => INTENTION[i].exemples[0]!);
   const propose = () => exemples(ctx, vue.view, 4).map((e) => e.question);
   if (!l.texte)
     return fin([bloc({ sujet: "incompris", titre: "Question vide", texte: "Écrivez votre question." })], propose());
@@ -280,7 +286,7 @@ export async function repondre(
     );
   const def = definir(l.texte);
   if (def) return fin([blocDefinition(def, vue.view)], []);
-  const regle = regleDuTravail(l.texte, l.intentions.length);
+  const regle = regleDuTravail(l.texte, l.devine ? 0 : l.intentions.length);
   if (regle) return fin([blocDefinition(regle, vue.view)], []);
 
   const pages = (q: string) =>
@@ -341,7 +347,7 @@ export async function repondre(
   const sites = choisi && tousSites.some((s) => s.id === choisi) ? tousSites.filter((s) => s.id === choisi) : tousSites;
 
   if (!sujets.length) {
-    const proches = pages(motsUtiles(l.texte));
+    const trouvees = pages(motsUtiles(l.texte));
     return fin(
       [
         bloc({
@@ -350,10 +356,10 @@ export async function repondre(
           texte: aPeriode
             ? "J'ai compris la période, mais pas ce que vous voulez savoir. Précisez par exemple « le CA » ou « la masse salariale »."
             : "Je préfère le dire plutôt que d'inventer une réponse. Essayez avec d'autres mots, ou une des questions ci-dessous.",
-          liens: [...proches, ECRIRE],
+          liens: [...trouvees, ECRIRE],
         }),
       ],
-      propose(),
+      uniquesTexte([...proches(), ...propose()]).slice(0, 4),
     );
   }
   if (sujets[0] === "politesse")
@@ -437,9 +443,9 @@ export async function repondre(
       }
     }),
   );
-  const suites = uniquesTexte(sujets.flatMap((s) => SUITES[s] ?? []))
+  const suites = uniquesTexte([...proches().slice(0, l.incertain ? 2 : 1), ...sujets.flatMap((s) => SUITES[s] ?? [])])
     .filter((q) => lireQuestion(q).intentions.every((x) => sujetPermis(ctx, vue.view, x) === "oui"))
-    .slice(0, 3);
+    .slice(0, l.autres.length ? 4 : 3);
   const gardes = sujets.filter((s) => !SANS_SUITE.has(s));
   return fin(blocs.flat(), suites, {
     sujets: gardes,
