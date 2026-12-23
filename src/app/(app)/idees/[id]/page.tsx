@@ -54,7 +54,7 @@ export default async function IdeaPage({
         <h1 className="mt-2 max-w-2xl break-words text-h3 font-semibold leading-snug text-fg sm:text-h2">{it.title}</h1>
         <p className="mb-7 mt-2 max-w-xl text-sm text-muted" data-status-promise>
           {statusDef(it.status).promise}
-          {it.status === "recue" && !it.firstResponseAt && " Vous serez prévenu par la cloche et par e-mail."}
+          {f.mine && it.status === "recue" && !it.firstResponseAt && " Vous serez prévenu ici dès qu'elle répond."}
         </p>
         <StarPath status={it.status} />
       </Sky>

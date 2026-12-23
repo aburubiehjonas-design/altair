@@ -16,7 +16,10 @@ import { Img } from "@/components/ui/img";
 import { IDLE } from "@/components/ui/action-form";
 import { useKeptSubmit } from "@/components/ui/kept-submit";
 import { FEEDBACK_KINDS, type FeedbackKind } from "@/lib/feedback/rules";
+import { sansCoupure } from "@/lib/web/coupure-reseau";
 import { shrinkPhoto } from "@/lib/web/shrink-photo";
+
+const submitKept = sansCoupure(submitFeedbackAction);
 
 const COPY: Record<FeedbackKind, { hue: number; icon: LucideIcon; title: string; example: string; details: string }> = {
   idee: {
@@ -59,7 +62,7 @@ export function SubmitForm({
   establishments: { id: string; name: string }[];
   defaultEstablishment: string;
 }) {
-  const [s, dispatch, pending] = useActionState(submitFeedbackAction, IDLE);
+  const [s, dispatch, pending] = useActionState(submitKept, IDLE);
   const [kind, setKind] = useState<FeedbackKind>("idee");
   const [shot, setShot] = useState<{ blob: Blob; url: string } | null>(null);
   const [shotError, setShotError] = useState<string | null>(null);
@@ -87,8 +90,7 @@ export function SubmitForm({
   const onFile = async (f?: File) => {
     if (!f) return;
     setReading(true);
-    const blob = await shrinkPhoto(f);
-    setReading(false);
+    const blob = await shrinkPhoto(f).finally(() => setReading(false));
     // Format que le navigateur ne sait pas lire, ou image d'origine trop lourde : dit tout de suite, le texte est gardé.
     if (blob === f && (!/^image\/(jpeg|png|webp)$/.test(f.type) || f.size > 5 * 1024 * 1024))
       return setShotError("Cette image ne peut pas être lue. Choisissez une photo JPEG, PNG ou WebP de moins de 5 Mo.");
