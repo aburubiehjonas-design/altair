@@ -2,7 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
-- [x] Audit Marketing du 23/12 (v0.808) : 84 pages × 4 rôles et tailles propres ; pluriels, carte de fidélité par lien, droit du rapport mensuel. Reste : essais réels (K-776, App Review Meta).
+- [x] Audit Marketing du 23/12 (v0.809) : 84 pages × 4 rôles et tailles propres ; pluriels, carte de fidélité par lien, droit du rapport mensuel. Reste : essais réels (K-776, App Review Meta).
 - [x] Idées et demandes à ALTAIR (v0.800, migration 0298) : ampoule, page IA.LTAIR, suivi dans Admin ALTAIR › Demandes, 6 audits.
 - [x] Page vide après déconnexion puis connexion, corrigée en actualisant (v0.798.2).
 - [x] Assistance chez un client : déconnexion à l'enregistrement et « Accès refusé » au changement de restaurant (v0.798.1).

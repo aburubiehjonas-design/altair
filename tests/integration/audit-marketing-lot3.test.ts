@@ -105,7 +105,9 @@ describe("audit Marketing lot 3 (v0.583)", () => {
       subject: "Carte d'hiver",
       body: "Bonjour {prénom}",
     });
-    await expect(sendCampaign(A.ctx, c.id, TODAY)).rejects.toThrow(/2 destinataires possibles.*448 e-mails déjà partis/);
+    await expect(sendCampaign(A.ctx, c.id, TODAY)).rejects.toThrow(
+      /2 destinataires possibles.*448 e-mails déjà partis/,
+    );
     await db.execute(
       sql`DELETE FROM email_outbox WHERE organization_id = ${A.ctx.organizationId} AND kind = 'reservation_confirmee' AND to_email IN ('x1@example.com', 'x2@example.com')`,
     );
