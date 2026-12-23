@@ -19,7 +19,20 @@ const small =
 
 type Post = Awaited<ReturnType<typeof listGooglePosts>>[number];
 
-function PostCard({ p, manage, showEst, today }: { p: Post; manage: boolean; showEst: boolean; today: string }) {
+function PostCard({
+  p,
+  manage,
+  showEst,
+  today,
+  inDay = false,
+}: {
+  p: Post;
+  manage: boolean;
+  showEst: boolean;
+  today: string;
+  /** Dans le calendrier : le jour est déjà le titre de la case. */
+  inDay?: boolean;
+}) {
   const st = statusInfo(p.status);
   return (
     <div
@@ -29,7 +42,7 @@ function PostCard({ p, manage, showEst, today }: { p: Post; manage: boolean; sho
     >
       <Link href={`/reputation/actualites/${p.id}`} className="block hover:text-accent">
         <span className="block text-xs font-semibold">
-          {frLongDay(p.day, today)} · {p.time}
+          {inDay ? p.time : `${frLongDay(p.day, today)} · ${p.time}`}
           {showEst ? ` · ${p.establishmentName}` : ""}
         </span>
         <span className="mt-0.5 line-clamp-3 block text-sm leading-snug">{p.summary}</span>
@@ -221,7 +234,7 @@ export default async function GooglePostsPage({
                 {list.length ? (
                   <div className="space-y-2">
                     {list.map((p) => (
-                      <PostCard key={p.id} p={p} manage={manage} showEst={showEst} today={today} />
+                      <PostCard key={p.id} p={p} manage={manage} showEst={showEst} today={today} inDay />
                     ))}
                   </div>
                 ) : (

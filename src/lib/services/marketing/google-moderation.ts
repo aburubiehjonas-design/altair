@@ -122,9 +122,10 @@ export async function recheckPublished(
     try {
       const st = replyStateOf(await getReview(token, name!, f));
       // Réponse absente juste après l'envoi : Google peut mettre un moment à la montrer, on attend une heure avant de conclure.
-      const gone = !st && now.getTime() - p.publishedAt!.getTime() > HOUR;
-      const rejected = isRejected(st);
-      const message = rejected ? rejectedReplyMessage(st!.violation) : gone ? REPLY_GONE : null;
+      const gone = !st && p.googleReplyState !== "REJECTED" && now.getTime() - p.publishedAt!.getTime() > HOUR;
+      // Refus donné dès l'envoi puis réponse absente à la relecture : c'est toujours un refus, pas un retrait.
+      const rejected = isRejected(st) || (!st && p.googleReplyState === "REJECTED");
+      const message = rejected ? rejectedReplyMessage(st?.violation) : gone ? REPLY_GONE : null;
       const state = rejected ? "REJECTED" : gone ? "DELETED" : (st?.state ?? p.googleReplyState);
       await dbx.transaction(async (tx) => {
         const [done] = await tx
