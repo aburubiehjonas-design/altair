@@ -1,5 +1,6 @@
 # Feuille de route
 
+**23/12/2026 (v0.877)** : Marketing, tour 9 : rôles et accès vérifiés (lecture seule, gérant d'un seul établissement), carte Apple Wallet sans erreur sur un appel mal formé.
 **23/12/2026 (v0.876)** : RH et Planning : heures tapées en « 35h30 » lues juste, taux horaire invraisemblable refusé.
 
 **23/12/2026 (v0.875)** : Achats et Finance, tour 16 : 44 formulaires (Achats, Stocks, Fournisseurs, Menus, Maintenance, Finance, Banque) gardent la saisie et affichent « Pas de connexion » si le réseau coupe pendant l'envoi.
