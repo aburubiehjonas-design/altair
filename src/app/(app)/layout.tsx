@@ -1,8 +1,7 @@
-import { pluriel } from "@/lib/format/pluriel";
 import "../globals.css";
 import Link from "next/link";
 import { closureDate } from "@/lib/services/account/account-closure";
-import { Bell, FlaskConical, LifeBuoy, LogOut } from "lucide-react";
+import { FlaskConical, LifeBuoy, LogOut } from "lucide-react";
 import { AssistanceTimeLeft } from "@/components/shell/assistance-time-left";
 import { requestPath, requirePage } from "@/lib/auth/session";
 import { ROLE_LABEL, hasPermission } from "@/lib/auth/permissions";
@@ -42,6 +41,7 @@ import { NavProgress } from "@/components/shell/nav-progress";
 import { TabletTabs } from "../tablette/tablet-tabs";
 import { KeepAwake } from "@/components/pwa/keep-awake";
 import { headers, cookies } from "next/headers";
+import { peutDemander } from "@/lib/ialtair/droits";
 import { storeAppAllows, storeAppFromUserAgent } from "@/lib/pwa/store-apps";
 import { StoreAppLinkGuard } from "@/components/shell/store-app-link-guard";
 import { listEstablishments } from "@/lib/services/account/structure";
@@ -56,6 +56,8 @@ import { DayWatch, AppPushBridge, PullToRefresh, StoreAppFiles } from "@/compone
 import { StoreAppUpdate } from "@/components/shell/store-app-update";
 import { RefusalNotice } from "@/components/shell/refusal-notice";
 import { REFUSAL_COOKIE } from "@/lib/actions/refusal";
+import { NotificationBell } from "@/components/notifications/bell";
+import { WebPushKeep } from "@/components/notifications/web-push-keep";
 import { isPlanningOnly } from "@/lib/team/access-parts";
 import { ScrollRegions } from "@/components/shell/scroll-regions";
 import { AccountMenu } from "@/components/shell/account-menu";
@@ -233,27 +235,10 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     <div className="flex shrink-0 items-center gap-0.5">
       {/* Recherche discrète (UX-05, accord du porteur 15/12/2026) : loupe + Ctrl K, pages et fiches selon les droits ; rien pour un salarié ni dans une application des stores. */}
       {!storeApp && nav.search && <QuickSearch categories={categories} userId={s.user.id} />}
-      <IdeaLink />
+      <IdeaLink assistant={!storeApp && !planningOnly && !s.tablet && peutDemander(s.ctx)} />
       {/* Application Commande des stores : pas de cloche en haut à droite (demande du porteur, 12/12/2026, v0.381). */}
       {/* Compte « Mon planning » seul (audit des applis AP-09) : les notifications le renverraient à son pointage. */}
-      {storeApp?.code !== "commande" && !planningOnly && (
-        <Link
-          href="/notifications"
-          className="relative grid h-9 w-9 place-items-center rounded-full text-muted hover:bg-surface/70 hover:text-fg pointer-coarse:h-11 pointer-coarse:w-11"
-          title="Notifications"
-          aria-label={notes ? `Notifications : ${pluriel(notes, "non lue", "non lues")}` : "Notifications"}
-        >
-          <Bell className="h-[18px] w-[18px]" aria-hidden />
-          {notes > 0 && (
-            <span
-              aria-hidden
-              className="absolute right-0.5 top-0.5 grid h-5 min-w-5 place-items-center rounded-full bg-aube px-1 text-xs font-bold text-white"
-            >
-              {notes > 99 ? "99+" : notes}
-            </span>
-          )}
-        </Link>
-      )}
+      {storeApp?.code !== "commande" && !planningOnly && <NotificationBell initial={notes} />}
       <AccountMenu
         initials={initials(s.user.displayName)}
         name={s.user.displayName}
@@ -476,6 +461,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
             {storeApp && <StoreAppUpdate />}
             {storeApp && <PullToRefresh />}
             {storeApp && <AppPushBridge />}
+            {!storeApp && !s.assistance && <WebPushKeep userId={s.user.id} orgId={s.org.id} />}
             {storeApp && <StoreAppLinkGuard code={storeApp.code} />}
             {storeApp && <StoreAppFiles />}
             <RefusalNotice name={REFUSAL_COOKIE} value={refusal} />
