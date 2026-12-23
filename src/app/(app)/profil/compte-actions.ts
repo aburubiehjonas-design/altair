@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { clearSessionCookie, requestMeta, requirePage, takePushDeviceCookie } from "@/lib/auth/session";
 import { AccountError } from "@/lib/services/account/account";
 import { deleteMyAccount, renameAccount } from "@/lib/services/account/my-account";
+import { PHOTO_MAX_BYTES, removeProfilePhoto, saveProfilePhoto } from "@/lib/services/account/profile-photo";
 import type { FormState } from "@/components/ui/action-form";
 import { asForm } from "@/lib/web/action-args";
 import { deliverAfterResponse } from "@/lib/web/mail-after";
@@ -25,6 +26,32 @@ export async function renameAccountAction(_p: FormState, f: FormData): Promise<F
   }
   revalidatePath("/", "layout");
   return { status: "success", message: "Votre nom est enregistré." };
+}
+
+export async function savePhotoAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
+  const s = await requirePage();
+  const file = f.get("photo");
+  if (!(file instanceof File) || !file.size) return { status: "error", message: "Choisissez une photo." };
+  if (file.size > PHOTO_MAX_BYTES) return { status: "error", message: "Photo trop lourde : 5 Mo au plus." };
+  try {
+    await saveProfilePhoto(s.user.id, new Uint8Array(await file.arrayBuffer()), await requestMeta());
+  } catch (e) {
+    return refused(e);
+  }
+  revalidatePath("/", "layout");
+  return { status: "success", message: "Photo enregistrée." };
+}
+
+export async function removePhotoAction(_p: FormState, _f: FormData): Promise<FormState> {
+  const s = await requirePage();
+  try {
+    await removeProfilePhoto(s.user.id, await requestMeta());
+  } catch (e) {
+    return refused(e);
+  }
+  revalidatePath("/", "layout");
+  return { status: "success", message: "Photo retirée." };
 }
 
 export async function deleteAccountAction(_p: FormState, f: FormData): Promise<FormState> {
