@@ -12,7 +12,8 @@ import {
 import { SiretAutofill } from "@/components/structure/siret-autofill";
 import { AddressField } from "@/app/(app)/equipe/address-field";
 import { lookupStructureAddressAction } from "./siret-actions";
-import { COMMON_APE, IDCC_DISCLAIMER, IDCC_OPTIONS } from "@/lib/structure/identifiers";
+import { IDCC_DISCLAIMER, IDCC_OPTIONS } from "@/lib/structure/identifiers";
+import { apeExample, commonApe } from "@/lib/structure/naf";
 import { Alert, Button, Input, Label, Select } from "@/components/ui/primitives";
 import { useKeptSubmit } from "@/components/ui/kept-submit";
 import { formatPhone } from "@/lib/contact";
@@ -333,18 +334,18 @@ export function IdentityFields({ prefix, values = {} }: { prefix: string; values
           <Input
             id={`${prefix}-ape`}
             name="apeCode"
-            placeholder="Ex. 56.10A"
+            placeholder={`Ex. ${apeExample()}`}
             list={`${prefix}-ape-list`}
             defaultValue={values.apeCode ?? ""}
           />
           <datalist id={`${prefix}-ape-list`}>
-            {COMMON_APE.map((a) => (
+            {commonApe().map((a) => (
               <option key={a.code} value={a.code}>
                 {a.label}
               </option>
             ))}
           </datalist>
-          <p className="mt-1 text-xs text-muted">Format NN.NNL (ex. 56.10A, restauration traditionnelle).</p>
+          <p className="mt-1 text-xs text-muted">Format NN.NNL (ex. {apeExample()}, restauration traditionnelle).</p>
         </div>
       </div>
       <div className="-mt-2">
