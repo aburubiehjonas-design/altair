@@ -13,6 +13,7 @@ import {
 import { addQuote, attachInvoice, decideQuote, detachInvoice } from "@/lib/services/compliance/maintenance-repairs";
 import { Money, formatEUR } from "@/lib/finance";
 import type { FormState } from "@/components/ui/action-form";
+import { asForm } from "@/lib/web/action-args";
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "");
 function toError(e: unknown): FormState {
@@ -39,6 +40,7 @@ async function run(
 }
 
 export async function reportIssueAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("maintenance.report");
   const file = f.get("photo");
   let id: string;
@@ -63,6 +65,7 @@ export async function reportIssueAction(_p: FormState, f: FormData): Promise<For
   redirect(`/maintenance/pannes/${id}?ok=1`);
 }
 export async function setIssueStatusAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   return run("maintenance.manage", async (ctx) => {
     const r = await setIssueStatus(ctx, {
       id: str(f, "id"),
@@ -77,6 +80,7 @@ export async function setIssueStatusAction(_p: FormState, f: FormData): Promise<
   });
 }
 export async function recordInterventionAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   return run("maintenance.manage", async (ctx) => {
     const r = await recordIntervention(ctx, {
       equipmentId: str(f, "equipmentId"),
@@ -105,6 +109,7 @@ async function fileOf(f: FormData, key: string) {
 const euros = (v: string | null) => (v ? formatEUR(Money.of(v)) : null);
 
 export async function addQuoteAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   return run("maintenance.manage", async (ctx) => {
     const r = await addQuote(
       ctx,
@@ -126,6 +131,7 @@ export async function addQuoteAction(_p: FormState, f: FormData): Promise<FormSt
   });
 }
 export async function decideQuoteAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   return run("maintenance.approve", async (ctx) => {
     const decision = str(f, "decision");
     await decideQuote(ctx, { id: str(f, "id"), decision, note: str(f, "note") });
@@ -135,6 +141,7 @@ export async function decideQuoteAction(_p: FormState, f: FormData): Promise<For
   });
 }
 export async function attachInvoiceAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   return run("maintenance.manage", async (ctx) => {
     const r = await attachInvoice(
       ctx,
@@ -155,6 +162,7 @@ export async function attachInvoiceAction(_p: FormState, f: FormData): Promise<F
   });
 }
 export async function detachInvoiceAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   return run("maintenance.manage", async (ctx) => {
     await detachInvoice(ctx, str(f, "id"), str(f, "reason"));
     return "Facture détachée (reste visible avec le motif).";

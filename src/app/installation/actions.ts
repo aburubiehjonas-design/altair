@@ -4,6 +4,7 @@ import { z } from "zod";
 import { checkSetupToken, createFirstOwner } from "@/lib/services/account/setup";
 import { login } from "@/lib/services/core/auth";
 import { requestMeta, setSessionCookie } from "@/lib/auth/session";
+import { asForm } from "@/lib/web/action-args";
 
 export type SetupState = { error: string | null; values: { orgName: string; email: string; displayName: string } };
 
@@ -17,6 +18,7 @@ const schema = z.object({
 });
 
 export async function setupAction(_prev: SetupState, form: FormData): Promise<SetupState> {
+  form = asForm(form);
   const raw = Object.fromEntries(
     ["token", "orgName", "email", "displayName", "password", "confirm"].map((k) => [k, String(form.get(k) ?? "")]),
   );

@@ -21,6 +21,7 @@ import {
 import { deliverAfterResponse } from "@/lib/web/mail-after";
 import type { FormState } from "@/components/ui/action-form";
 import { adminCodeError } from "../admin-code";
+import { asForm } from "@/lib/web/action-args";
 
 /** Groupes d'établissements (v0.343) : super-administrateur seulement, droit relu en base à chaque action. */
 async function admin() {
@@ -45,6 +46,7 @@ const refresh = () => {
 };
 
 export async function createGroupAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const a = await admin();
   let id: string;
   try {
@@ -57,6 +59,7 @@ export async function createGroupAction(_p: FormState, f: FormData): Promise<For
 }
 
 export async function renameGroupAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const a = await admin();
   try {
     await renameEstablishmentGroup(a.userId, str(f, "groupId"), str(f, "name"), a.meta);
@@ -68,6 +71,7 @@ export async function renameGroupAction(_p: FormState, f: FormData): Promise<For
 }
 
 export async function setGroupEstablishmentsAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const a = await admin();
   const refused = await adminCodeError(a.userId, f, a.meta);
   if (refused) return refused;
@@ -91,6 +95,7 @@ export async function setGroupEstablishmentsAction(_p: FormState, f: FormData): 
 }
 
 export async function addGroupManagerAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const a = await admin();
   const refused = await adminCodeError(a.userId, f, a.meta);
   if (refused) return refused;
@@ -123,6 +128,7 @@ export async function addGroupManagerAction(_p: FormState, f: FormData): Promise
 }
 
 export async function removeGroupManagerAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const a = await admin();
   try {
     await removeGroupManager(a.userId, str(f, "groupId"), str(f, "userId"), a.meta);
@@ -134,6 +140,7 @@ export async function removeGroupManagerAction(_p: FormState, f: FormData): Prom
 }
 
 export async function deleteGroupAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const a = await admin();
   try {
     await deleteEstablishmentGroup(a.userId, str(f, "groupId"), a.meta);
@@ -165,14 +172,17 @@ async function establishmentGroup(f: FormData, inGroup: boolean): Promise<FormSt
   return { status: "success", message: inGroup ? "Ajouté au groupe." : "Retiré du groupe." };
 }
 export async function addEstablishmentToGroupAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   return establishmentGroup(f, true);
 }
 export async function removeEstablishmentFromGroupAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   return establishmentGroup(f, false);
 }
 
 /** Adresse de réception des mercuriales du groupe (v0.694). */
 export async function createGroupPriceListInboxAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const a = await admin();
   try {
     await createGroupPriceListInbox(a.userId, str(f, "groupId"));
@@ -185,6 +195,7 @@ export async function createGroupPriceListInboxAction(_p: FormState, f: FormData
 }
 
 export async function disableGroupPriceListInboxAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const a = await admin();
   try {
     await disableGroupPriceListInbox(a.userId, str(f, "groupId"));

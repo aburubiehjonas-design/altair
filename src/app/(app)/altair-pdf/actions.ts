@@ -19,6 +19,7 @@ import {
   runStudioTool,
   saveStudioResult,
 } from "@/lib/services/marketing/altair-pdf";
+import { asForm } from "@/lib/web/action-args";
 
 type Result<T> = ({ ok: true } & T) | { ok: false; message: string; reason?: PdfErrorReason | null };
 
@@ -50,6 +51,7 @@ export async function startPdfUploadAction(input: {
 }
 
 export async function putPdfChunkAction(f: FormData): Promise<Result<object>> {
+  f = asForm(f);
   const s = await requirePage("marketing.view");
   try {
     const chunk = f.get("chunk");

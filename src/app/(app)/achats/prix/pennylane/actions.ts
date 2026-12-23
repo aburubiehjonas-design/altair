@@ -12,6 +12,7 @@ import {
 } from "@/lib/services/finance/pennylane-prices";
 import { ProductError } from "@/lib/services/purchasing/products";
 import { pluriel } from "@/lib/format/pluriel";
+import { asForm } from "@/lib/web/action-args";
 
 const str = (f: FormData, k: string) => {
   const v = f.get(k);
@@ -30,6 +31,7 @@ function message(e: unknown): string {
 
 /** Relie un libellé de facture à un article (ou le marque « pas un produit stocké »). */
 export async function linkLabelAction(f: FormData) {
+  f = asForm(f);
   return quietAction("linkLabelAction", async () => {
     const s = await requirePage("purchases.manage");
     const est = str(f, "establishmentId");
@@ -61,6 +63,7 @@ export async function linkLabelAction(f: FormData) {
 
 /** Crée l'article d'un libellé encore inconnu et le relie. */
 export async function createItemAction(f: FormData) {
+  f = asForm(f);
   return quietAction("createItemAction", async () => {
     const s = await requirePage("purchases.manage");
     const est = str(f, "establishmentId");

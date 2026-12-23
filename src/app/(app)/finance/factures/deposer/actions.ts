@@ -10,11 +10,13 @@ import {
   importInvoiceToPennylane,
   matchInvoiceToTransaction,
 } from "@/lib/services/finance/pennylane-write";
+import { asForm } from "@/lib/web/action-args";
 
 const MAX = 5 * 1024 * 1024;
 
 /** Déposer une facture fournisseur dans Pennylane : un clic, une écriture, retour avec un code fixe. */
 export async function depositAction(f: FormData): Promise<void> {
+  f = asForm(f);
   const s = await requirePage("pennylane.write");
   const est = String(f.get("e") ?? "");
   if (!/^[0-9a-f-]{36}$/i.test(est)) redirect("/finance/factures/deposer");

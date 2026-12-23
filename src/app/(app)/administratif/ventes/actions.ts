@@ -18,6 +18,7 @@ import { deliverAfterResponse } from "@/lib/web/mail-after";
 import { pluriel } from "@/lib/format/pluriel";
 import { DomainError } from "@/lib/errors";
 import type { FormState } from "@/components/ui/action-form";
+import { asForm } from "@/lib/web/action-args";
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "");
 async function run(
@@ -38,6 +39,7 @@ async function run(
 }
 
 export async function saveStepAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const id = str(f, "id") || null;
   return run("compliance.manage", (ctx) =>
     uneSeuleFois(f, ctx.userId, async () => {
@@ -57,12 +59,14 @@ export async function saveStepAction(_p: FormState, f: FormData): Promise<FormSt
   );
 }
 export async function moveStepAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   return run("compliance.manage", async (ctx) => {
     await moveStep(ctx, str(f, "establishmentId"), str(f, "id"), str(f, "by") === "-1" ? -1 : 1);
     return "Ordre des étapes changé.";
   });
 }
 export async function removeStepAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   return run("compliance.manage", async (ctx) => {
     await removeStep(ctx, str(f, "establishmentId"), str(f, "id"));
     return "Étape retirée.";
@@ -70,6 +74,7 @@ export async function removeStepAction(_p: FormState, f: FormData): Promise<Form
 }
 
 export async function saveQuizAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const enable = str(f, "enable") === "1";
   return run("compliance.manage", async (ctx) => {
     await saveQuizSettings(
@@ -82,12 +87,14 @@ export async function saveQuizAction(_p: FormState, f: FormData): Promise<FormSt
   });
 }
 export async function redrawAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   return run("compliance.manage", async (ctx) => {
     await redrawQuiz(ctx, str(f, "establishmentId"));
     return "Nouvelles questions tirées.";
   });
 }
 export async function saveQuestionAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   return run("compliance.manage", (ctx) =>
     uneSeuleFois(f, ctx.userId, async () => {
       const key = str(f, "key") || null;
@@ -102,12 +109,14 @@ export async function saveQuestionAction(_p: FormState, f: FormData): Promise<Fo
   );
 }
 export async function removeQuestionAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   return run("compliance.manage", async (ctx) => {
     await removeQuestion(ctx, str(f, "establishmentId"), str(f, "key"));
     return "Question retirée.";
   });
 }
 export async function sendNotesAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   return run("team.manage", (ctx) =>
     uneSeuleFois(f, ctx.userId, async () => {
       const { sent, noMail } = await sendQuizNotes(ctx, str(f, "establishmentId"));

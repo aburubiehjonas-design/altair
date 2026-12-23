@@ -13,6 +13,7 @@ import {
 } from "@/lib/services/purchasing/price-list-inbox";
 import { PriceImportError } from "@/lib/services/purchasing/price-import";
 import { DomainError } from "@/lib/errors";
+import { asForm } from "@/lib/web/action-args";
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "");
 function fail(e: unknown): FormState {
@@ -28,6 +29,7 @@ const refresh = () => {
 };
 
 export async function createInboxAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("stock.manage");
   try {
     await createEstablishmentPriceListInbox(s.ctx, str(f, "establishmentId"));
@@ -39,6 +41,7 @@ export async function createInboxAction(_p: FormState, f: FormData): Promise<For
 }
 
 export async function disableInboxAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("stock.manage");
   try {
     await disableEstablishmentPriceListInbox(s.ctx, str(f, "establishmentId"));
@@ -50,6 +53,7 @@ export async function disableInboxAction(_p: FormState, f: FormData): Promise<Fo
 }
 
 export async function applyPendingAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("stock.manage");
   const lines = f
     .getAll("line")
@@ -68,6 +72,7 @@ export async function applyPendingAction(_p: FormState, f: FormData): Promise<Fo
 }
 
 export async function dismissPendingAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("stock.manage");
   try {
     await dismissPendingPriceLines(s.ctx, str(f, "resultId"));

@@ -8,6 +8,7 @@ import {
   planPhotoLot,
   type LotMatch,
 } from "@/lib/services/purchasing/product-photo-lot";
+import { asBoolean, asForm, asTexts } from "@/lib/web/action-args";
 
 export type PlanResult = { ok: true; matches: LotMatch[] } | { ok: false; message: string };
 export type ApplyResult =
@@ -34,6 +35,8 @@ export async function planPhotoLotAction(
   replaceOwn: boolean,
   hashes: Record<string, string> = {},
 ): Promise<PlanResult> {
+  replaceOwn = asBoolean(replaceOwn);
+  names = asTexts(names);
   const s = await requirePage();
   try {
     return {
@@ -50,6 +53,7 @@ export async function planPhotoLotAction(
 
 /** Une partie des images du lot (moins de 5 Mo par envoi) ; le rapprochement est refait côté serveur. */
 export async function applyPhotoLotAction(f: FormData): Promise<ApplyResult> {
+  f = asForm(f);
   const s = await requirePage();
   let all: string[] = [];
   try {

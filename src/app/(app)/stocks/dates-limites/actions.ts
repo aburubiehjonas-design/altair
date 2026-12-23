@@ -5,6 +5,7 @@ import { requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import type { FormState } from "@/components/ui/action-form";
 import { ExpiryError, addExpiryLot, closeExpiryLot } from "@/lib/services/haccp/stock-expiry";
+import { asForm } from "@/lib/web/action-args";
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "");
 function toError(e: unknown): FormState {
@@ -16,6 +17,7 @@ function toError(e: unknown): FormState {
 }
 
 export async function addExpiryLotAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("stock.manage");
   try {
     await addExpiryLot(s.ctx, {
@@ -36,6 +38,7 @@ export async function addExpiryLotAction(_p: FormState, f: FormData): Promise<Fo
 }
 
 export async function closeExpiryLotAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("stock.manage");
   try {
     await closeExpiryLot(s.ctx, str(f, "id"), str(f, "reason"));

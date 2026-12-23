@@ -12,10 +12,12 @@ import {
   type SharedCart,
   type SharedCartLine,
 } from "@/lib/services/purchasing/purchase-cart";
+import { asForm, asText } from "@/lib/web/action-args";
 
 export type CartState = { status: "idle" | "success" | "error"; message: string | null; results: CartResult[] };
 
 export async function submitCartAction(_p: CartState, f: FormData): Promise<CartState> {
+  f = asForm(f);
   const s = await requirePage("purchases.manage");
   let payload: CartInput;
   try {
@@ -70,6 +72,7 @@ export async function submitCartAction(_p: CartState, f: FormData): Promise<Cart
 
 /** Panier partagé (lot 2, A-16) : lecture et enregistrement depuis la tablette ou le téléphone. Hors ligne, l'appel échoue et le panier reste sur l'appareil. */
 export async function loadSharedCartAction(establishmentId: string): Promise<SharedCart | null> {
+  establishmentId = asText(establishmentId);
   const s = await requirePage("purchases.manage");
   try {
     return await getSharedCart(s.ctx, establishmentId);

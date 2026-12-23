@@ -151,7 +151,7 @@ export async function createExpense(ctx: AccessContext, input: z.input<typeof ex
 export async function deleteExpense(ctx: AccessContext, input: { id: string; reason: string }, dbx: DB = defaultDb) {
   assertPermission(ctx, "expenses.delete");
   const reason = input.reason.trim();
-  if (reason.length < 3) throw new Error("Un motif de suppression est obligatoire.");
+  if (reason.length < 3) throw new DomainError("Un motif de suppression est obligatoire.");
   const [before] = await dbx
     .select()
     .from(schema.expenseEntries)

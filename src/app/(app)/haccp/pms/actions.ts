@@ -6,6 +6,7 @@ import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { HaccpError } from "@/lib/haccp/errors";
 import { savePmsCcpAnswers, savePmsFamilies, savePmsSettings, validatePms } from "@/lib/services/haccp/haccp-pms";
 import { parseFamilyAnswers } from "@/lib/haccp/ccp";
+import { asForm } from "@/lib/web/action-args";
 
 export type PmsFormState = { status: "idle" | "success" | "error"; message: string | null };
 const str = (f: FormData, k: string) => String(f.get(k) ?? "");
@@ -18,6 +19,7 @@ function fail(e: unknown): PmsFormState {
 
 /** Réglages du plan : responsable, activité, eau, déchets. */
 export async function savePmsSettingsAction(_p: PmsFormState, f: FormData): Promise<PmsFormState> {
+  f = asForm(f);
   const s = await requirePage("haccp.manage");
   try {
     await savePmsSettings(s.ctx, {
@@ -39,6 +41,7 @@ export async function savePmsSettingsAction(_p: PmsFormState, f: FormData): Prom
 
 /** Validation du plan tel qu'il est affiché. */
 export async function validatePmsAction(_p: PmsFormState, f: FormData): Promise<PmsFormState> {
+  f = asForm(f);
   const s = await requirePage("haccp.manage");
   try {
     const r = await validatePms(s.ctx, str(f, "establishmentId"), s.user.displayName || s.user.email);
@@ -56,6 +59,7 @@ export async function validatePmsAction(_p: PmsFormState, f: FormData): Promise<
 
 /** HX-06 : familles de production retenues (cases cochées ; aucune = déduites des réglages). */
 export async function savePmsFamiliesAction(_p: PmsFormState, f: FormData): Promise<PmsFormState> {
+  f = asForm(f);
   const s = await requirePage("haccp.manage");
   try {
     await savePmsFamilies(s.ctx, {
@@ -71,6 +75,7 @@ export async function savePmsFamiliesAction(_p: PmsFormState, f: FormData): Prom
 
 /** HX-06 : réponses à l'arbre de décision CCP d'une famille (case cochée = oui). */
 export async function savePmsCcpAction(_p: PmsFormState, f: FormData): Promise<PmsFormState> {
+  f = asForm(f);
   const s = await requirePage("haccp.manage");
   try {
     const family = str(f, "family");

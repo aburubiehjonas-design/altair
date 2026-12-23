@@ -6,6 +6,7 @@ import { requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { FinancialInputError } from "@/lib/finance";
 import { StockTransferError, cancelTransfer, createTransfer } from "@/lib/services/purchasing/stock-transfers";
+import { asForm } from "@/lib/web/action-args";
 
 export type TransferState = { status: "idle" | "success" | "error"; message: string | null };
 
@@ -21,6 +22,7 @@ function toError(e: unknown): TransferState {
 }
 
 export async function createTransferAction(_p: TransferState, f: FormData): Promise<TransferState> {
+  f = asForm(f);
   const s = await requirePage("stock.manage");
   let id: string;
   try {
@@ -48,6 +50,7 @@ export async function createTransferAction(_p: TransferState, f: FormData): Prom
 }
 
 export async function cancelTransferAction(_p: TransferState, f: FormData): Promise<TransferState> {
+  f = asForm(f);
   const s = await requirePage("stock.manage");
   try {
     await cancelTransfer(s.ctx, String(f.get("id") ?? ""), String(f.get("reason") ?? ""));

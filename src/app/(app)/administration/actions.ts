@@ -13,6 +13,7 @@ import {
   updateEstablishment,
 } from "@/lib/services/account/structure";
 import { parseIdccChoice } from "@/lib/structure/identifiers";
+import { asForm } from "@/lib/web/action-args";
 
 export type AdminState = { status: "idle" | "success" | "error"; message: string | null };
 
@@ -47,6 +48,7 @@ const companyFields = (f: FormData) => ({
 });
 
 export async function createCompanyAction(_p: AdminState, f: FormData): Promise<AdminState> {
+  f = asForm(f);
   const s = await requirePage("structure.manage");
   return uneSeuleFois(f, s.ctx.userId, () =>
     run(() => createCompany(s.ctx, { ...companyFields(f), isHolding: f.get("isHolding") === "on" }), "Société créée."),
@@ -54,6 +56,7 @@ export async function createCompanyAction(_p: AdminState, f: FormData): Promise<
 }
 
 export async function updateCompanyAction(_p: AdminState, f: FormData): Promise<AdminState> {
+  f = asForm(f);
   const s = await requirePage("structure.manage");
   return run(
     () => updateCompany(s.ctx, String(f.get("companyId") ?? ""), companyFields(f)),
@@ -79,6 +82,7 @@ function establishmentFields(f: FormData) {
 }
 
 export async function createEstablishmentAction(_p: AdminState, f: FormData): Promise<AdminState> {
+  f = asForm(f);
   const s = await requirePage("structure.manage");
   return uneSeuleFois(f, s.ctx.userId, () =>
     run(
@@ -89,6 +93,7 @@ export async function createEstablishmentAction(_p: AdminState, f: FormData): Pr
 }
 
 export async function updateEstablishmentAction(_p: AdminState, f: FormData): Promise<AdminState> {
+  f = asForm(f);
   const s = await requirePage("structure.manage");
   return run(
     () => updateEstablishment(s.ctx, String(f.get("establishmentId") ?? ""), establishmentFields(f)),
@@ -96,6 +101,7 @@ export async function updateEstablishmentAction(_p: AdminState, f: FormData): Pr
   );
 }
 export async function createHoldingAction(_p: AdminState, f: FormData): Promise<AdminState> {
+  f = asForm(f);
   const s = await requirePage("structure.manage");
   return uneSeuleFois(f, s.ctx.userId, () =>
     run(
@@ -112,6 +118,7 @@ export async function createHoldingAction(_p: AdminState, f: FormData): Promise<
 
 /** Retirer une participation (confirmation simple côté navigateur). Les droits sont vérifiés par deleteHolding. */
 export async function deleteHoldingAction(_p: AdminState, f: FormData): Promise<AdminState> {
+  f = asForm(f);
   const s = await requirePage();
   return run(() => deleteHolding(s.ctx, String(f.get("holdingId") ?? "")), "Participation retirée.");
 }

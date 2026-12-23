@@ -1,4 +1,5 @@
 import { format } from "node:util";
+import { isMalformedId } from "./errors";
 
 /**
  * Journal du serveur (audit du code C-14) : une ligne JSON par événement en production
@@ -68,7 +69,11 @@ export function installStructuredConsole(surErreur?: (erreur: Error, module?: st
       stream.write(formatLogLine(level, args) + "\n");
     };
   const ecrireErreur = write("error", process.stderr);
+  const ecrireAvertissement = write("warn", process.stderr);
   console.error = (...args: unknown[]) => {
+    // Identifiant mal formé (K-864) : toujours une donnée reçue (envoi fabriqué, lien abîmé), jamais une panne du serveur.
+    // Gardé au journal comme avertissement, sans alerte Sentry.
+    if (args.some((a) => isMalformedId(a))) return ecrireAvertissement(...args);
     ecrireErreur(...args);
     const e = surErreur && erreurDuJournal(args);
     if (e) surErreur(e.erreur, e.module);

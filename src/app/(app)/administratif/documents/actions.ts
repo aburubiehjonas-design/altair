@@ -10,6 +10,7 @@ import { depositPiece, setDocumentDates } from "@/lib/services/administratif/adm
 import { DomainError } from "@/lib/errors";
 import type { FormState } from "@/components/ui/action-form";
 import { ZodError } from "zod";
+import { asForm } from "@/lib/web/action-args";
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "");
 function fail(e: unknown): FormState {
@@ -22,6 +23,7 @@ const refresh = () => revalidatePath("/administratif", "layout");
 
 /** Lit le document choisi pour proposer son nom et ses dates (rien n'est enregistré, rien ne sort d'ALTAIR). */
 export async function readDocumentAction(f: FormData): Promise<DocumentGuess> {
+  f = asForm(f);
   await requirePage("documents.manage");
   const file = f.get("file");
   if (!(file instanceof File) || !file.size || file.size > MAX_DOC_BYTES)
@@ -34,6 +36,7 @@ export async function readDocumentAction(f: FormData): Promise<DocumentGuess> {
 }
 
 export async function depositAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("documents.manage");
   return uneSeuleFois(f, s.ctx.userId, async () => {
     const file = f.get("file");
@@ -64,6 +67,7 @@ export async function depositAction(_p: FormState, f: FormData): Promise<FormSta
 }
 
 export async function saveDatesAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("documents.manage");
   try {
     await setDocumentDates(s.ctx, str(f, "id"), { issuedOn: str(f, "issuedOn"), expiresOn: str(f, "expiresOn") });
@@ -75,6 +79,7 @@ export async function saveDatesAction(_p: FormState, f: FormData): Promise<FormS
 }
 
 export async function archiveDocumentAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("documents.manage");
   try {
     await setDocumentArchived(s.ctx, str(f, "id"), true);
