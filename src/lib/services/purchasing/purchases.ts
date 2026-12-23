@@ -7,7 +7,7 @@ import { typedNumber } from "@/lib/format/nombre-saisi";
 import type { PURCHASE_UNIT_CODES } from "@/lib/db/value-lists";
 type PurchaseUnit = (typeof PURCHASE_UNIT_CODES)[number];
 import { FRANCO_UNITS } from "@/lib/purchasing/franco";
-import { and, asc, desc, eq, gte, inArray, isNull, lte, ne, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, isNull, lte, ne, sql, type SQL } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
@@ -1095,6 +1095,33 @@ export async function priceHistory(ctx: AccessContext, itemId: string, dbx: DB =
       ),
     )
     .orderBy(asc(schema.purchaseInvoices.invoiceDate), asc(schema.purchaseInvoiceLines.createdAt));
+  // Livraisons reçues dont la facture n'est pas saisie (C03-035) : même règle que la liste des articles suivis.
+  const O = schema.purchaseOrders,
+    OL = schema.purchaseOrderLines;
+  const received = await dbx
+    .select({
+      date: sql<string>`${O.receivedDate}::text`,
+      unitPriceHt: sql<string>`${OL.receivedUnitPriceHt}::text`,
+      supplier: schema.suppliers.name,
+      invoiceId: O.id,
+      invoiceNumber: O.number,
+      establishment: schema.establishments.name,
+    })
+    .from(OL)
+    .innerJoin(O, eq(O.id, OL.orderId))
+    .innerJoin(schema.suppliers, eq(schema.suppliers.id, O.supplierId))
+    .innerJoin(schema.establishments, eq(schema.establishments.id, O.establishmentId))
+    .where(
+      and(
+        eq(O.organizationId, ctx.organizationId),
+        eq(OL.itemId, itemId),
+        eq(O.status, "received"),
+        sql`${O.receivedDate} is not null and ${OL.receivedQuantity} > 0 and ${OL.receivedUnitPriceHt} is not null`,
+        sql`not exists (select 1 from purchase_invoices f where f.purchase_order_id = ${O.id} and f.cancelled_at is null and f.kind = 'invoice')`,
+        scope ? inArray(O.establishmentId, scope.length ? scope : ["00000000-0000-0000-0000-000000000000"]) : undefined,
+      ),
+    )
+    .orderBy(asc(O.receivedDate), asc(OL.createdAt));
   // Factures fournisseurs lues dans Pennylane (prix ramené à l'unité de stock), intercalées par date.
   const P = schema.pennylaneItemPrices,
     R = schema.pennylaneRecords;
@@ -1119,6 +1146,7 @@ export async function priceHistory(ctx: AccessContext, itemId: string, dbx: DB =
     )
     .orderBy(asc(P.invoiceDate), asc(P.lineIndex));
   const all = [
+    ...received.map((r) => ({ ...r, source: "reception" as const })),
     ...rows.map((r) => ({ ...r, source: "facture" as const })),
     ...pl.map((r) => ({
       ...r,
@@ -1134,76 +1162,74 @@ export async function priceHistory(ctx: AccessContext, itemId: string, dbx: DB =
   return { item, points };
 }
 
-/** Articles suivis avec dernier prix, prix précédent et variation. */
+/**
+ * Articles suivis avec dernier prix, prix précédent, variation et nombre de relevés. Les prix viennent des factures saisies, des
+ * factures Pennylane et des livraisons reçues (C03-035 : sans facture saisie, la page restait vide pour un restaurant relié à
+ * Pennylane). Une livraison dont la facture est saisie ne compte qu'une fois, au prix de la facture.
+ */
 export async function listTrackedItems(ctx: AccessContext, dbx: DB = defaultDb) {
   assertPermission(ctx, "purchases.view");
   const scope = ctx.establishmentIds;
-  const rows = await dbx
-    .select({
-      itemId: schema.purchaseItems.id,
-      name: schema.purchaseItems.name,
-      unit: schema.purchaseItems.unit,
-      category: schema.purchaseItems.category,
-      date: schema.purchaseInvoices.invoiceDate,
-      price: schema.purchaseInvoiceLines.unitPriceHt,
-      supplier: schema.suppliers.name,
-    })
-    .from(schema.purchaseItems)
-    .innerJoin(schema.purchaseInvoiceLines, eq(schema.purchaseInvoiceLines.itemId, schema.purchaseItems.id))
-    .innerJoin(schema.purchaseInvoices, eq(schema.purchaseInvoices.id, schema.purchaseInvoiceLines.invoiceId))
-    .innerJoin(schema.suppliers, eq(schema.suppliers.id, schema.purchaseInvoices.supplierId))
-    .where(
-      and(
-        eq(schema.purchaseItems.organizationId, ctx.organizationId),
-        isNull(schema.purchaseItems.archivedAt),
-        isNull(schema.purchaseInvoices.cancelledAt),
-        eq(schema.purchaseInvoices.kind, "invoice"),
-        scope
-          ? inArray(
-              schema.purchaseInvoices.establishmentId,
-              scope.length ? scope : ["00000000-0000-0000-0000-000000000000"],
-            )
-          : undefined,
-      ),
+  if (scope && !scope.length) return [];
+  const within = (col: SQL) =>
+    scope
+      ? sql`and ${col} in (${sql.join(
+          scope.map((x) => sql`${x}::uuid`),
+          sql`, `,
+        )})`
+      : sql``;
+  const r = await dbx.execute<{
+    item_id: string;
+    name: string;
+    unit: string;
+    category: string;
+    n: number;
+    date: string;
+    price: string;
+    supplier: string;
+    previous_date: string | null;
+    previous_price: string | null;
+  }>(sql`
+    with releves as (
+      select l.item_id, o.received_date as date, l.received_unit_price_ht as price, s.name as supplier, 0 as rang, l.created_at
+      from purchase_order_lines l
+      join purchase_orders o on o.id = l.order_id
+      join suppliers s on s.id = o.supplier_id
+      where o.organization_id = ${ctx.organizationId} and o.status = 'received' and o.received_date is not null
+        and l.received_quantity > 0 and l.received_unit_price_ht is not null ${within(sql`o.establishment_id`)}
+        and not exists (select 1 from purchase_invoices f where f.purchase_order_id = o.id and f.cancelled_at is null
+          and f.kind = 'invoice')
+      union all
+      select l.item_id, f.invoice_date, l.unit_price_ht, s.name, 1, l.created_at
+      from purchase_invoice_lines l
+      join purchase_invoices f on f.id = l.invoice_id
+      join suppliers s on s.id = f.supplier_id
+      where f.organization_id = ${ctx.organizationId} and f.cancelled_at is null and f.kind = 'invoice'
+        and l.item_id is not null ${within(sql`f.establishment_id`)}
+      union all
+      select p.item_id, p.invoice_date, p.unit_price_ht, coalesce(p.supplier_name, 'Facture Pennylane'), 2, p.created_at
+      from pennylane_item_prices p
+      where p.organization_id = ${ctx.organizationId} ${within(sql`p.establishment_id`)}
+    ), ordre as (
+      select *, count(*) over (partition by item_id)::int as n,
+        row_number() over (partition by item_id order by date desc, rang desc, created_at desc) as pos
+      from releves
     )
-    .orderBy(
-      asc(schema.purchaseItems.name),
-      asc(schema.purchaseInvoices.invoiceDate),
-      asc(schema.purchaseInvoiceLines.createdAt),
-    );
-  const out = new Map<
-    string,
-    {
-      itemId: string;
-      name: string;
-      unit: string;
-      category: string;
-      purchases: number;
-      last: { date: string; price: string; supplier: string };
-      previous: { date: string; price: string } | null;
-      changePct: string | null;
-    }
-  >();
-  for (const r of rows) {
-    const cur = out.get(r.itemId);
-    const last = { date: r.date, price: r.price, supplier: r.supplier };
-    if (!cur) {
-      out.set(r.itemId, {
-        itemId: r.itemId,
-        name: r.name,
-        unit: r.unit,
-        category: r.category,
-        purchases: 1,
-        last,
-        previous: null,
-        changePct: null,
-      });
-      continue;
-    }
-    cur.previous = { date: cur.last.date, price: cur.last.price };
-    cur.last = last;
-    cur.purchases++;
-    cur.changePct = priceChangePct(cur.previous.price, last.price)?.toFixed(1) ?? null;
-  }
-  return [...out.values()];
+    select i.id as item_id, i.name, i.unit, i.category, a.n, a.date::text as date, a.price::text as price, a.supplier,
+      b.date::text as previous_date, b.price::text as previous_price
+    from ordre a
+    join purchase_items i on i.id = a.item_id and i.organization_id = ${ctx.organizationId} and i.archived_at is null
+    left join ordre b on b.item_id = a.item_id and b.pos = 2
+    where a.pos = 1
+    order by i.name`);
+  return r.rows.map((x) => ({
+    itemId: x.item_id,
+    name: x.name,
+    unit: x.unit,
+    category: x.category,
+    purchases: x.n,
+    last: { date: x.date, price: x.price, supplier: x.supplier },
+    previous: x.previous_price ? { date: x.previous_date!, price: x.previous_price } : null,
+    changePct: x.previous_price ? (priceChangePct(x.previous_price, x.price)?.toFixed(1) ?? null) : null,
+  }));
 }

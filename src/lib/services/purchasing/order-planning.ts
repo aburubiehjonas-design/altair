@@ -1,8 +1,7 @@
 /**
  * Commandes du jour (v0.171, FIN-PURCH-010) : quels fournisseurs commander aujourd'hui (jours de livraison, heure limite,
  * délai) et quelles quantités (consommation prévue = ventes prévues × fiches techniques, stock, déjà en commande, colis).
- * Rappel du matin dans la cloche (et par e-mail ou sur le téléphone selon les préférences) pour les acheteurs.
- * Aucun envoi au fournisseur : « Préparer le bon » crée un brouillon que la personne relit puis envoie elle-même.
+ * Lecture seule : sert les quantités proposées de Commander (order-catalog.ts), qui prépare le bon.
  */
 import { and, asc, eq, gte, inArray, isNull, lte, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
@@ -19,12 +18,11 @@ import {
   type ItemNeed,
   type OrderDayPlan,
 } from "@/lib/purchasing/order-day";
-import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
+import { orderPack } from "@/lib/purchasing/pack-count";
 import { stockLevels, type StockRow } from "@/lib/services/purchasing/products";
+import { offerPricesForSuppliers, type OfferPrice } from "@/lib/services/purchasing/supplier-offers";
 import { computeTheoreticalUnchecked } from "@/lib/services/purchasing/sales-recipes";
-import { createOrder, saveOrderDraft, OrderError } from "@/lib/services/purchasing/orders";
-import { unpricedNote } from "@/lib/purchasing/unpriced-note";
 
 /** Fenêtre de ventes qui sert de base à la prévision de consommation. */
 export const ORDER_FORECAST_WINDOW_DAYS = 28;
@@ -88,7 +86,7 @@ export async function orderPlan(
   now = new Date(),
   dbx: DB = defaultDb,
   /** Niveaux de stock déjà lus par l'appelant pour le même jour (Commander, v0.572) : évite de tout relire une seconde fois. */
-  pre?: { levels?: StockRow[] },
+  pre?: { levels?: StockRow[]; offers?: Map<string, Map<string, OfferPrice>> },
 ): Promise<{
   today: string;
   time: string;
@@ -172,6 +170,16 @@ export async function orderPlan(
   const incoming = new Map<string, D>();
   for (const r of open) incoming.set(r.itemId, (incoming.get(r.itemId) ?? new D(0)).plus(r.quantity));
 
+  const planned = levels.filter((r) => r.item.defaultSupplierId);
+  const offers =
+    pre?.offers ??
+    (await offerPricesForSuppliers(
+      ctx,
+      [...new Set(planned.map((r) => r.item.defaultSupplierId!))],
+      planned.map((r) => ({ id: r.item.id, unit: r.item.unit, supplierRef: r.item.supplierRef })),
+      dbx,
+    ));
+
   const out: SupplierPlan[] = [];
   for (const s of suppliers) {
     const rows = levels.filter((r) => r.item.defaultSupplierId === s.id);
@@ -185,7 +193,10 @@ export async function orderPlan(
         const consumption =
           used && used.gt(0) ? forecastConsumption(used, windowRevenue, coverage, byWeekday, closed) : null;
         const inc = incoming.get(r.item.id) ?? new D(0);
-        const packSize = r.item.packSize ? new D(r.item.packSize) : null;
+        // Colis et prix de CE fournisseur (C03-007) : le dernier prix payé peut venir d'un autre fournisseur.
+        const offer = offers.get(s.id)?.get(r.item.id);
+        const pack = orderPack(r.item, offer);
+        const packSize = pack.size ? new D(pack.size) : null;
         const need = itemNeed({
           consumption,
           stock: r.levelQuantity,
@@ -194,14 +205,14 @@ export async function orderPlan(
           targetStock: r.targetStock,
           packSize,
         });
-        const price = r.price?.price ?? r.item.catalogPriceHt ?? null;
+        const price = offer?.price ?? r.price?.price ?? r.item.catalogPriceHt ?? null;
         const qty = need.packs ? (packSize ? need.packs.times(packSize) : need.packs) : null;
         return {
           itemId: r.item.id,
           name: r.item.name,
           unit: r.item.unit,
-          packLabel: r.item.packLabel,
-          packSize: r.item.packSize,
+          packLabel: pack.label,
+          packSize: pack.size,
           stock: fx(r.levelQuantity),
           incoming: fx(inc)!,
           consumption: fx(consumption),
@@ -256,60 +267,6 @@ export async function orderPlan(
     suppliers: out,
     forecastBasis: { from, to, revenueDays: revenue.length, hasConsumption: !!byItem?.size },
   };
-}
-
-/**
- * « Préparer le bon » : brouillon chez ce fournisseur pour la livraison visée, avec les quantités proposées (colis) et le
- * dernier prix connu. Rien n'est envoyé : la personne relit, ajuste puis envoie.
- */
-export async function prepareOrderFromPlan(
-  ctx: AccessContext,
-  establishmentId: string,
-  supplierId: string,
-  now = new Date(),
-  dbx: DB = defaultDb,
-) {
-  assertPermission(ctx, "purchases.manage");
-  const p = (await orderPlan(ctx, establishmentId, now, dbx)).suppliers.find((x) => x.supplier.id === supplierId);
-  if (!p)
-    throw new OrderError("Fournisseur introuvable ou sans produit habituel dans cet établissement.", {
-      code: "introuvable",
-    });
-  if (p.draftId) return { id: p.draftId, lines: null };
-  const lines = p.lines
-    .filter((l) => l.need.packs)
-    .map((l) => ({
-      itemId: l.itemId,
-      amount: l.need.packs!.toFixed(4),
-      unitPriceHt: new D(l.unitPriceHt ?? "0").toFixed(6),
-    }));
-  if (!lines.length) throw new OrderError("Rien à commander chez ce fournisseur d'après le stock et la prévision.");
-  const expectedDate = p.plan.delivery ?? dayAdd(todayParis(now), Math.max(1, p.supplier.leadTimeDays ?? 1));
-  return dbx.transaction(async (tx) => {
-    const t = tx;
-    const o = await createOrder(
-      ctx,
-      {
-        establishmentId,
-        supplierId,
-        expectedDate,
-        comment: `Préparée depuis « Commandes du jour » (quantités proposées par ALTAIR, à vérifier).${unpricedNote(
-          p.lines.filter((l) => l.need.packs && l.unitPriceHt === null).map((l) => l.name),
-        )}`,
-      },
-      t,
-    );
-    await saveOrderDraft(ctx, o.id, { expectedDate, comment: o.comment, lines }, t);
-    await writeAudit(tx, {
-      organizationId: ctx.organizationId,
-      userId: ctx.userId,
-      action: "purchase_order.from_plan",
-      entityType: "purchase_order",
-      entityId: o.id,
-      after: { supplierId, lines: lines.length, coverage: p.coverage.length },
-    });
-    return { id: o.id, lines: lines.length };
-  });
 }
 
 // Rappel du matin « à commander » supprimé (AC-13, audit Achats du 18/12/2026) : Jonas ne veut plus aucun rappel de commande

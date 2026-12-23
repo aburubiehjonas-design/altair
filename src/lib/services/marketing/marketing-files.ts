@@ -11,6 +11,7 @@ import { makeThumbnail } from "@/lib/files/thumb";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { MAX_FILE_BYTES, frSize, isFileKind, titleFromFileName, type FileKind } from "@/lib/fichiers/rules";
+import { PHOTO_COUPEE, photoCoupee } from "@/lib/images/photo-coupee";
 import { sniffMime } from "@/lib/services/team/employee-space";
 import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
@@ -102,6 +103,7 @@ export async function addMarketingFile(
     throw new MarketingFileError(`Le fichier fait ${frSize(input.bytes.length)} : ${frSize(MAX_FILE_BYTES)} au plus.`);
   const mime = sniffMime(input.bytes);
   if (!mime) throw new MarketingFileError("Format non pris en charge : PDF, JPEG, PNG ou WebP.");
+  if (mime !== "application/pdf" && photoCoupee(input.bytes)) throw new MarketingFileError(PHOTO_COUPEE);
   const title = v.title || titleFromFileName(v.fileName);
   const sha256 = createHash("sha256").update(input.bytes).digest("hex");
   const thumb = await makeThumb(input.bytes, mime);

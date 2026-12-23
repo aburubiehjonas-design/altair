@@ -20,6 +20,7 @@ import {
   setDeviceCookie,
   setMfaCookie,
   setSessionCookie,
+  setPushBackCookie,
   takePushDeviceCookie,
 } from "@/lib/auth/session";
 import { linkSessionDevice, noteLoginDevice } from "@/lib/services/account/login-devices";
@@ -174,7 +175,7 @@ export async function logoutAction(form?: FormData) {
   const pushDevice = await takePushDeviceCookie();
   if (token && pushDevice) {
     const current = await getSession(token);
-    if (current) await forgetNativeDevice(pushDevice, current.user.id);
+    if (current && (await forgetNativeDevice(pushDevice, current.user.id))) await setPushBackCookie(current.user.id);
   }
   if (token) {
     const admin = await endAssistance(token, { ip: (await requestMeta()).ip });

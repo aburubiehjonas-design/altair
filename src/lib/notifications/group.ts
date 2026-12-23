@@ -8,12 +8,13 @@
  * La liste reçue est triée de la plus récente à la plus ancienne ; le groupe garde la plus récente comme modèle et sa
  * place dans la liste.
  */
-export type GroupedNotification<T> = { first: T; count: number; oldestAt: Date; unread: boolean };
+export type GroupedNotification<T> = { first: T; count: number; oldestAt: Date; unread: boolean; ids: string[] };
 
+/** Jour de Paris « AAAA-MM-JJ ». */
 const parisDay = new Intl.DateTimeFormat("fr-CA", { timeZone: "Europe/Paris" });
 
 export function groupNotifications<
-  T extends { title: string; href: string | null; createdAt: Date; readAt: Date | null },
+  T extends { id: string; title: string; href: string | null; createdAt: Date; readAt: Date | null },
 >(list: readonly T[]): GroupedNotification<T>[] {
   const out: GroupedNotification<T>[] = [];
   const byKey = new Map<string, GroupedNotification<T>>();
@@ -22,13 +23,31 @@ export function groupNotifications<
     const g = byKey.get(key);
     if (g) {
       g.count += 1;
+      g.ids.push(n.id);
       if (n.createdAt < g.oldestAt) g.oldestAt = n.createdAt;
       g.unread ||= !n.readAt;
     } else {
-      const created = { first: n, count: 1, oldestAt: n.createdAt, unread: !n.readAt };
+      const created = { first: n, count: 1, oldestAt: n.createdAt, unread: !n.readAt, ids: [n.id] };
       byKey.set(key, created);
       out.push(created);
     }
   }
   return out;
+}
+
+const longDay = new Intl.DateTimeFormat("fr-FR", {
+  timeZone: "Europe/Paris",
+  weekday: "long",
+  day: "numeric",
+  month: "long",
+});
+
+/** Titre du jour d'une notification : « Aujourd'hui », « Hier », sinon « lundi 21 décembre ». */
+export function notificationDay(at: Date, now: Date = new Date()): string {
+  const day = parisDay.format(at),
+    today = parisDay.format(now);
+  if (day === today) return "Aujourd'hui";
+  const yesterday = new Date(`${today}T12:00:00Z`);
+  yesterday.setUTCDate(yesterday.getUTCDate() - 1);
+  return day === yesterday.toISOString().slice(0, 10) ? "Hier" : longDay.format(at);
 }

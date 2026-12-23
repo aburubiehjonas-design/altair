@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { headers } from "next/headers";
 import { Camera, MapPin, Megaphone, MessageSquareText, QrCode } from "lucide-react";
 import { monthShort } from "@/lib/reputation/trend";
@@ -33,6 +34,9 @@ export default async function MarketingTodayPage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const s = await requirePage();
+  // Ni les avis ni le marketing : page « Accès refusé » au lieu d'une erreur (chantier 13, C13-004).
+  if (!hasPermission(s.ctx, "reviews.view") && !hasPermission(s.ctx, "marketing.view"))
+    redirect("/acces-refuse?permission=marketing.view");
   const sp = await searchParams;
   const scope = await loadScope(s.ctx, sp, { allowAll: false });
   const est = scope.establishments.find((e) => e.id === scope.selection) ?? scope.establishments[0];

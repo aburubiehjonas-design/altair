@@ -8,11 +8,18 @@ import { and, asc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
-import { D } from "@/lib/finance";
+import { D, packsFor } from "@/lib/finance";
 import { deliveryFor, isoWeekdayOf, normalizeDays } from "@/lib/purchasing/order-day";
 import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
-import { createOrder, orderCatalog, saveOrderDraft, otherOrderableItems } from "@/lib/services/purchasing/orders";
+import {
+  createOrder,
+  orderCatalog,
+  orderPacksUnchecked,
+  otherOrderableItems,
+  saveOrderDraft,
+} from "@/lib/services/purchasing/orders";
+import { orderPack } from "@/lib/purchasing/pack-count";
 import { loadAccessContext } from "@/lib/services/core/access";
 import { dispatchNotification } from "@/lib/services/core/notification-center";
 import { logged } from "@/lib/fallback";
@@ -245,7 +252,14 @@ export async function prepareFromTemplate(ctx: AccessContext, id: string, now = 
     );
   if (existing) return { id: existing.id, created: false, skipped: 0 };
   const activeRows = await dbx
-    .select({ id: schema.purchaseItems.id, name: schema.purchaseItems.name })
+    .select({
+      id: schema.purchaseItems.id,
+      name: schema.purchaseItems.name,
+      unit: schema.purchaseItems.unit,
+      supplierRef: schema.purchaseItems.supplierRef,
+      packSize: schema.purchaseItems.packSize,
+      packLabel: schema.purchaseItems.packLabel,
+    })
     .from(schema.purchaseItems)
     .where(
       and(
@@ -282,6 +296,16 @@ export async function prepareFromTemplate(ctx: AccessContext, id: string, now = 
         ...(await otherOrderableItems(ctx, [], x, t.supplierId)).map((r) => [r.id, r.price] as const),
       ].reverse(),
     );
+    // La quantité du modèle est comptée dans le colis montré à l'écran du modèle (fiche ou nom) ; ce fournisseur peut avoir le
+    // sien (C03-001) : même quantité en unités de stock, arrondie au colis supérieur.
+    const supplierPacks = await orderPacksUnchecked(ctx, t.supplierId, activeRows, x);
+    const itemOf = new Map(activeRows.map((r) => [r.id, r]));
+    const amountFor = (l: { itemId: string; amount: string }) => {
+      const shown = orderPack(itemOf.get(l.itemId)!).size,
+        pack = supplierPacks.get(l.itemId) ?? null;
+      if ((shown ? new D(shown) : new D(1)).eq(pack ?? 1)) return new D(l.amount);
+      return packsFor(new D(l.amount).times(shown ?? 1), pack);
+    };
     const unpriced = kept.filter((l) => !known.get(l.itemId)).map((l) => names.get(l.itemId) ?? "produit");
     await saveOrderDraft(
       ctx,
@@ -291,7 +315,7 @@ export async function prepareFromTemplate(ctx: AccessContext, id: string, now = 
         comment: `${o.comment ?? ""}${unpricedNote(unpriced)}`,
         lines: kept.map((l) => ({
           itemId: l.itemId,
-          amount: new D(l.amount).toFixed(4),
+          amount: amountFor(l).toFixed(4),
           unitPriceHt: new D(known.get(l.itemId) ?? "0").toFixed(6),
         })),
       },

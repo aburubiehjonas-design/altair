@@ -10,6 +10,7 @@ import { and, asc, desc, eq, gte, inArray, lt, or, sql, type SQL } from "drizzle
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, canAccessEstablishment, hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import { csvDoc } from "@/lib/reports/period";
+import { isSecretField } from "@/lib/services/core/audit";
 import {
   JOURNAL_MODULES,
   describeAction,
@@ -143,6 +144,45 @@ export function auditAuthor(r: { who: string | null; userId: string | null; sour
   return r.source === "assistance" ? `Équipe ALTAIR (pour ${who})` : who;
 }
 
+/** Valeurs retirées à la lecture ; le reste de la ligne (qui, quand, quoi, sur quelle fiche) reste. */
+export const RESERVED_AUDIT_DATA = "Réservé : votre accès ne permet pas de lire ces données";
+const RH_ENTITY = /^(employee|absence|contract|payroll|leave|candidate|signature)/;
+
+/** Jetons et secrets écrits en clair par d'anciennes versions : jamais montrés, à personne (C13-009). */
+function withoutSecrets(v: unknown, depth = 0): unknown {
+  if (v === null || typeof v !== "object" || v instanceof Date || depth > 8) return v;
+  if (Array.isArray(v)) return v.map((x) => withoutSecrets(x, depth + 1));
+  return Object.fromEntries(
+    Object.entries(v).map(([k, x]) => [
+      k,
+      isSecretField(k, x) && !(x as string).startsWith("[masqué") ? "[masqué]" : withoutSecrets(x, depth + 1),
+    ]),
+  );
+}
+
+/**
+ * Le journal ne doit pas ouvrir ce que les écrans cachent (chantier 13, C13-009) : salaires, absences et acomptes pour qui
+ * lit les données RH sensibles, clients et réservations pour qui y a accès.
+ */
+export function readableAuditData<
+  T extends { action: string; entityType: string; before: unknown; after: unknown; reason: string | null },
+>(ctx: AccessContext, r: T): T {
+  const m = moduleOfAction(r.action);
+  const rh = m === "rh" || m === "pointeuse" || RH_ENTITY.test(r.entityType);
+  const client = m === "reservations" || r.entityType === "customer" || r.entityType === "reservation";
+  const closed =
+    (rh && !hasPermission(ctx, "team.sensitive")) ||
+    (client && !hasPermission(ctx, "reservations.view") && !hasPermission(ctx, "customers.view"));
+  if (closed)
+    return {
+      ...r,
+      before: r.before === null ? null : { info: RESERVED_AUDIT_DATA },
+      after: r.after === null ? null : { info: RESERVED_AUDIT_DATA },
+      reason: null,
+    };
+  return { ...r, before: withoutSecrets(r.before), after: withoutSecrets(r.after) };
+}
+
 function select(dbx: DB) {
   const A = schema.auditLog;
   return dbx
@@ -257,7 +297,8 @@ export async function readableRows(
   dbx: DB = defaultDb,
 ): Promise<ReadableAuditRow[]> {
   const names = await entityNames(ctx, rows, dbx);
-  return rows.map((r) => {
+  return rows.map((raw) => {
+    const r = readableAuditData(ctx, raw);
     const d = describeAction(r.action);
     const m = moduleOfAction(r.action);
     return {
@@ -343,12 +384,15 @@ export async function exportAuditLogCsv(
     .orderBy(desc(A.createdAt), desc(A.chainSeq))
     .limit(AUDIT_EXPORT_MAX + 1);
   const truncated = rows.length > AUDIT_EXPORT_MAX;
-  const kept = rows.slice(0, AUDIT_EXPORT_MAX).map((r) => ({
-    ...r,
-    module: moduleLabel(moduleOfAction(r.action)),
-    summary: journalSummary(r),
-    name: nameFromData(r.before, r.after),
-  }));
+  const kept = rows.slice(0, AUDIT_EXPORT_MAX).map((raw) => {
+    const r = readableAuditData(ctx, raw);
+    return {
+      ...r,
+      module: moduleLabel(moduleOfAction(r.action)),
+      summary: journalSummary(r),
+      name: nameFromData(r.before, r.after),
+    };
+  });
   // Un seul format réutilisé (PERF-13) : `toLocaleString` recrée le format à chaque ligne (44 µs contre 1,3 µs, ~2 s
   // sur 50 000 lignes). Texte identique, vérifié sur 100 000 dates.
   const fmt = (d: Date) => PARIS_DATE_TIME.format(d);
@@ -482,10 +526,11 @@ export async function auditEntryDetail(
 ): Promise<AuditEntryDetail | null> {
   assertPermission(ctx, "audit.view");
   if (!UUID.test(id)) return null;
-  const [r] = await select(dbx)
+  const [found] = await select(dbx)
     .where(and(...conditions(ctx, {}), eq(schema.auditLog.id, id)))
     .limit(1);
-  if (!r) return null;
+  if (!found) return null;
+  const r = readableAuditData(ctx, found);
   return {
     action: r.action,
     entityType: r.entityType,

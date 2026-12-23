@@ -4,6 +4,7 @@
  * repas pris sur place, absences par motif, pointages à valider. Export CSV pour le cabinet de paie.
  * Ce n'est pas un bulletin : les montants ne sont pas calculés ici.
  */
+import { groupBy } from "@/lib/cache/memo";
 import { and, asc, eq, gte, inArray, lte, ne } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPayrollRead, canAccessEstablishment, type AccessContext } from "@/lib/auth/permissions";
@@ -246,6 +247,11 @@ export async function payrollMonth(ctx: AccessContext, establishmentId: string, 
         ])
       : [[], []];
 
+  // Audit vitesse du 23/12/2026 : rangés une fois par établissement, salarié et jour (avant : le mois refiltré à chaque case).
+  const cell = (est: string, employeeId: string | null, day: string) => `${est}|${employeeId}|${day}`;
+  const shiftsBy = groupBy([...shifts, ...otherShifts], (s) => cell(s.establishmentId, s.employeeId, s.date)),
+    eventsBy = groupBy([...events, ...otherEvents], (e) => cell(e.establishmentId, e.employeeId, e.day));
+
   // Congés payés des semaines entières (pas du mois civil) : comptés dans le seuil des heures supplémentaires (C02-001).
   const weekLeave = peopleIds.length
     ? await dbx
@@ -303,10 +309,10 @@ export async function payrollMonth(ctx: AccessContext, establishmentId: string, 
         const parts: { date: string; establishmentId: string; minutes: number }[] = [];
         for (let i = 0; i < 7; i++) {
           const day = addDays(monday, i);
-          const mine = shifts.filter((s) => s.employeeId === p.id && s.date === day);
+          const mine = shiftsBy.get(cell(establishmentId, p.id, day)) ?? [];
           row.meals += mine.reduce((t, s) => t + (s.validatedAt ? s.meals : 0), 0);
           row.noShows += mine.filter((s) => s.validatedAt && s.noShow).length;
-          const ev = events.filter((e) => e.employeeId === p.id && e.day === day);
+          const ev = eventsBy.get(cell(establishmentId, p.id, day)) ?? [];
           // Même choix que la masse salariale estimée (FIN-PAYROLL-001), planning pris même non publié ici (préparation, signalé).
           const h = chooseDayMinutes(mine, ev, { plannedFallback: "any" });
           row.plannedMin += h.plannedMin;
@@ -352,8 +358,8 @@ export async function payrollMonth(ctx: AccessContext, establishmentId: string, 
           // shift resté après une mutation, ne déplace pas le seuil des heures supplémentaires ; il est signalé).
           for (const est of siblings) {
             const o = chooseDayMinutes(
-              otherShifts.filter((s) => s.establishmentId === est && s.employeeId === p.id && s.date === day),
-              otherEvents.filter((e) => e.establishmentId === est && e.employeeId === p.id && e.day === day),
+              shiftsBy.get(cell(est, p.id, day)) ?? [],
+              eventsBy.get(cell(est, p.id, day)) ?? [],
               { plannedFallback: "any" },
             );
             if (o.minutes <= 0) continue;

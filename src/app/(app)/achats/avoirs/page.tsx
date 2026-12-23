@@ -121,7 +121,7 @@ export default async function CreditRequestsPage({
         ) : (
           <div className="overflow-x-auto">
             {/* Tour 17 (v0.881) : au téléphone, une carte par demande (montants et statut étaient hors de l'écran, à droite). */}
-            <table className={`${tableClass} ${PHONE_CARDS}`}>
+            <table className={`${tableClass} ${PHONE_CARDS} md:max-xl:[&_td]:px-1.5 md:max-xl:[&_th]:px-1.5`}>
               <thead>
                 <tr>
                   <th>N°</th>

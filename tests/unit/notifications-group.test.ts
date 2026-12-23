@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { groupNotifications } from "@/lib/notifications/group";
 
 const n = (title: string, min: number, read = true, href: string | null = "/profil") => ({
+  id: `${title}-${min}`,
   title,
   href,
   createdAt: new Date(Date.UTC(2026, 11, 21, 12, min)),
@@ -28,6 +29,7 @@ describe("groupNotifications", () => {
   it("ne regroupe ni des liens différents, ni deux jours différents (heure de Paris)", () => {
     expect(groupNotifications([n("A", 3, true, "/x"), n("A", 2, true, "/y")])).toHaveLength(2);
     const day = (d: number, h: number) => ({
+      id: `${d}-${h}`,
       title: "A",
       href: null,
       createdAt: new Date(Date.UTC(2026, 11, d, h)),

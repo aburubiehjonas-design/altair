@@ -373,16 +373,13 @@ async function listGroupableUnscoped(adminUserId: string, dbx: DB = defaultDb): 
       ),
     )
     .orderBy(asc(schema.organizations.name), asc(schema.establishments.name));
-  const out: GroupableClient[] = [];
+  const byOrg = new Map<string, GroupableClient>();
   for (const r of rows) {
-    let c = out.find((x) => x.id === r.orgId);
-    if (!c) {
-      c = { id: r.orgId, name: r.orgName, establishments: [] };
-      out.push(c);
-    }
+    const c = byOrg.get(r.orgId) ?? { id: r.orgId, name: r.orgName, establishments: [] };
     c.establishments.push({ id: r.id, name: r.name });
+    byOrg.set(r.orgId, c);
   }
-  return out;
+  return [...byOrg.values()];
 }
 
 /** Noms des groupes dont une personne est gérante (sélecteur sous le logo). */

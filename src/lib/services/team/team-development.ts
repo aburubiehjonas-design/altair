@@ -1,7 +1,7 @@
 import { and, asc, desc, eq, inArray, isNull, ne, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
-import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
+import { assertPermission, hasPermission, memberSubject, type AccessContext } from "@/lib/auth/permissions";
 import {
   REVIEW_KINDS,
   addDays,
@@ -229,12 +229,20 @@ export async function reviewerCandidates(ctx: AccessContext, dbx: DB = defaultDb
   const m = schema.memberships,
     u = schema.users;
   const rows = await dbx
-    .select({ id: u.id, name: u.displayName, role: m.role })
+    .select({
+      id: u.id,
+      name: u.displayName,
+      role: m.role,
+      permissionsAdded: m.permissionsAdded,
+      permissionsRemoved: m.permissionsRemoved,
+    })
     .from(m)
     .innerJoin(u, eq(u.id, m.userId))
     .where(and(eq(m.organizationId, ctx.organizationId), isNull(u.disabledAt)))
     .orderBy(asc(u.displayName));
-  return rows.filter((r) => hasPermission(r.role, "team.manage"));
+  return rows
+    .filter((r) => hasPermission(memberSubject(r), "team.manage"))
+    .map(({ id, name, role }) => ({ id, name, role }));
 }
 
 /** Le compte rendu, rangé dans les documents du salarié (visible dans son espace). Retourne l'identifiant du fichier. */

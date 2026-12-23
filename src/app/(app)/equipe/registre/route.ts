@@ -1,7 +1,7 @@
 import { DomainError } from "@/lib/errors";
 import { routeSession } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
-import { personnelRegister } from "@/lib/services/team/team";
+import { personnelRegister, seesCivilStatus } from "@/lib/services/team/team";
 import { resolveEstablishmentScope } from "@/lib/services/core/scope";
 import { listEstablishments } from "@/lib/services/account/structure";
 import { registerCsv } from "@/lib/team/register-csv";
@@ -26,7 +26,7 @@ export async function GET(req: Request) {
   }
   const rows = await personnelRegister(s.ctx, ids);
   // Titre de travail (ADR-095) : colonnes présentes pour tous, renseignées seulement pour team.sensitive (le service rend null sinon).
-  const body = registerCsv(rows, !hasPermission(s.ctx, "team.sensitive"));
+  const body = registerCsv(rows, !hasPermission(s.ctx, "team.sensitive"), !seesCivilStatus(s.ctx));
   const fileName = `altair-registre-du-personnel-${todayParis()}.csv`;
   // Journal des fichiers générés (ADR-110) : inscrit avant de remettre le fichier.
   await logGeneratedDownload(s.ctx, {

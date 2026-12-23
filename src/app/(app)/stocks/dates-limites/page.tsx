@@ -166,7 +166,10 @@ export default async function ExpiryPage({
                     </td>
                     <td className="num text-right">
                       {r.remaining === null ? (
-                        <span className="text-xs text-muted" title="Aucun inventaire validé : stock du produit inconnu">
+                        <span
+                          className="text-xs text-muted"
+                          title="Produit jamais compté, ou laissé vide au dernier inventaire : stock inconnu"
+                        >
                           Donnée manquante
                         </span>
                       ) : (

@@ -5,17 +5,17 @@ Fichier généré par `pnpm db:dictionnaire` (scripts/dictionnaire-donnees.ts) d
 `src/lib/db/schema/`. Colonnes « personnel » et « secret » : même classement qu'Admin ALTAIR › Base de données
 (jamais affichées en clair).
 
-315 tables, 4203 colonnes, 1426 clés étrangères, 1502 index, 582 contrôles, 141 déclencheurs.
+319 tables, 4238 colonnes, 1434 clés étrangères, 1513 index, 589 contrôles, 141 déclencheurs.
 
 | Domaine | Tables | Schéma des relations |
 |---|---|---|
-| [Comptes et sécurité](#securite) | 20 | [erd/securite.mmd](erd/securite.mmd) |
-| [Structure](#structure) | 19 | [erd/structure.mmd](erd/structure.mmd) |
+| [Comptes et sécurité](#securite) | 21 | [erd/securite.mmd](erd/securite.mmd) |
+| [Structure](#structure) | 21 | [erd/structure.mmd](erd/structure.mmd) |
 | [RH et planning](#rh) | 48 | [erd/rh.mmd](erd/rh.mmd) |
 | [HACCP et hygiène](#haccp) | 57 | [erd/haccp.mmd](erd/haccp.mmd) |
 | [Achats et stocks](#achats) | 61 | [erd/achats.mmd](erd/achats.mmd) |
 | [Finance et ventes](#finance) | 35 | [erd/finance.mmd](erd/finance.mmd) |
-| [Clients et marketing](#clients) | 51 | [erd/clients.mmd](erd/clients.mmd) |
+| [Clients et marketing](#clients) | 52 | [erd/clients.mmd](erd/clients.mmd) |
 | [Outils et automatisations](#outils) | 24 | [erd/outils.mmd](erd/outils.mmd) |
 
 <a id="securite"></a>
@@ -45,7 +45,8 @@ Connexions, appareils, journal « qui a fait quoi », conservation.
 | [sensitive_views](#t-sensitive_views) | Journal des consultations sensibles (P0 §24, ADR-182) : qui a ouvert une page de finances, de banque, de salaires ou de documents confidentiels, et quand. | 6 | RLS par organisation |
 | [sessions](#t-sessions) | — | 10 | organization_id, sans RLS |
 | [tablet_devices](#t-tablet_devices) | Tablettes de l'établissement (v0.154) : borne de pointage ou tablette HACCP appairée depuis l'administration, sans compte de gérant ouvert dessus. | 19 | RLS par organisation |
-| [users](#t-users) | — | 21 | RLS par organisation |
+| [user_photos](#t-user_photos) | Photo de profil : 256 px, JPEG refait par ALTAIR (aucune position). | 3 | RLS par organisation |
+| [users](#t-users) | — | 22 | RLS par organisation |
 
 <a id="t-account_invites"></a>
 
@@ -492,6 +493,22 @@ Index : `tablet_devices_created_by_fkx` `btree (created_by)` ; `tablet_devices_e
 
 Contrôles : `tablet_devices_mode_ck` `CHECK ((mode = ANY (ARRAY['pointeuse'::text, 'haccp'::text, 'achats'::text])))`.
 
+<a id="t-user_photos"></a>
+
+### user_photos
+
+Photo de profil : 256 px, JPEG refait par ALTAIR (aucune position).
+
+| Colonne | Type | Vide permis | Défaut | Classe |
+|---|---|---|---|---|
+| `user_id` | uuid | non |  |  |
+| `data` | bytea | non |  |  |
+| `updated_at` | timestamptz | non | `now()` |  |
+
+Clés étrangères : `user_id` → users(id), suppression en cascade.
+
+Index : `user_photos_pkey` (clé primaire) `btree (user_id)`.
+
 <a id="t-users"></a>
 
 ### users
@@ -521,6 +538,7 @@ Rôle non décrit dans le schéma.
 | `platform_purchasing` | boolean | non | `false` |  |
 | `username` | text | oui |  |  |
 | `password_must_change` | boolean | non | `false` | secret |
+| `photo_at` | timestamptz | oui |  |  |
 
 Clés étrangères : `created_by_organization_id` → organizations(id), suppression mise à vide.
 
@@ -554,6 +572,8 @@ Organisations, sociétés, établissements, membres, réglages.
 | [notification_templates](#t-notification_templates) | Modèles personnalisés par l'organisation (un par sujet et par canal) ; sans ligne : modèle par défaut. | 7 | RLS par organisation |
 | [notifications](#t-notifications) | Notifications dans l'application (cloche de l'en-tête) ; lues quand la personne ouvre la page des notifications. | 9 | RLS par organisation |
 | [organizations](#t-organizations) | — | 18 | RLS par organisation |
+| [platform_costs](#t-platform_costs) | Coûts d'ALTAIR (serveur, domaine, applications, IA…), saisis par l'administrateur de la plateforme (audit 360°, C14-020). | 9 | commune |
+| [platform_incidents](#t-platform_incidents) | Incidents du site ALTAIR (audit 360°, C14-025) : relevés à chaque passe du planificateur, du premier contrôle en défaut au retour à la normale. | 8 | commune |
 | [platform_settings](#t-platform_settings) | Réglages de la plateforme (une seule ligne, id = 1), communs à toutes les organisations. | 8 | commune |
 
 <a id="t-client_measures"></a>
@@ -991,6 +1011,51 @@ Rôle non décrit dans le schéma.
 Index : `organizations_pkey` (clé primaire) `btree (id)` ; `organizations_slug_unique` (unique) `btree (slug)`.
 
 Contrôles : `organizations_demo_or_test_ck` `CHECK ((NOT (is_demo AND is_test)))` ; `organizations_stock_valuation_ck` `CHECK ((stock_valuation = ANY (ARRAY['dernier_prix'::text, 'cump'::text, 'fifo'::text])))`.
+
+<a id="t-platform_costs"></a>
+
+### platform_costs
+
+Coûts d'ALTAIR (serveur, domaine, applications, IA…), saisis par l'administrateur de la plateforme (audit 360°, C14-020).
+
+| Colonne | Type | Vide permis | Défaut | Classe |
+|---|---|---|---|---|
+| `id` | uuid | non | `gen_random_uuid()` |  |
+| `label` | text | non |  |  |
+| `category` | text | non |  |  |
+| `amount` | numeric(19,4) | non |  |  |
+| `period` | text | non |  |  |
+| `started_on` | date | non |  |  |
+| `ended_on` | date | oui |  |  |
+| `created_by` | uuid | oui |  |  |
+| `created_at` | timestamptz | non | `now()` |  |
+
+Clés étrangères : `created_by` → users(id), suppression mise à vide.
+
+Index : `platform_costs_created_by_fkx` `btree (created_by)` ; `platform_costs_pkey` (clé primaire) `btree (id)`.
+
+Contrôles : `platform_costs_amount_ck` `CHECK ((amount >= (0)::numeric))` ; `platform_costs_category_ck` `CHECK ((category = ANY (ARRAY['serveur'::text, 'domaine'::text, 'emails'::text, 'applications'::text, 'ia'::text, 'autre'::text])))` ; `platform_costs_dates_ck` `CHECK (((ended_on IS NULL) OR (ended_on >= started_on)))` ; `platform_costs_period_ck` `CHECK ((period = ANY (ARRAY['mois'::text, 'an'::text])))`.
+
+<a id="t-platform_incidents"></a>
+
+### platform_incidents
+
+Incidents du site ALTAIR (audit 360°, C14-025) : relevés à chaque passe du planificateur, du premier contrôle en défaut au retour à la normale.
+
+| Colonne | Type | Vide permis | Défaut | Classe |
+|---|---|---|---|---|
+| `id` | uuid | non | `gen_random_uuid()` |  |
+| `code` | text | non |  |  |
+| `label` | text | non |  |  |
+| `status` | text | non |  |  |
+| `detail` | text | non |  |  |
+| `started_at` | timestamptz | non |  |  |
+| `ended_at` | timestamptz | oui |  |  |
+| `notified_at` | timestamptz | oui |  |  |
+
+Index : `platform_incidents_open_uq` (unique) `btree (code) WHERE (ended_at IS NULL)` ; `platform_incidents_pkey` (clé primaire) `btree (id)` ; `platform_incidents_started_idx` `btree (started_at)`.
+
+Contrôles : `platform_incidents_status_ck` `CHECK ((status = ANY (ARRAY['attention'::text, 'panne'::text])))`.
 
 <a id="t-platform_settings"></a>
 
@@ -6992,6 +7057,7 @@ Réservations, clients, avis, réseaux, affichage, carte.
 | [customers](#t-customers) | Fiche client (commune aux établissements de l'organisation). | 28 | RLS par organisation |
 | [floor_items](#t-floor_items) | Élément d'une salle : table (ronde, carrée, rectangulaire) ou structure (mur, bar, porte, fenêtre, pilier, plante, zone, texte). | 17 | RLS par organisation |
 | [floor_rooms](#t-floor_rooms) | Salle d'un établissement (salle principale, terrasse, étage…). | 12 | RLS par organisation |
+| [google_listing_photos](#t-google_listing_photos) | Photos envoyées par une personne dans la galerie de la fiche Google (`accounts.locations.media`) : une ligne par photo et par fiche. | 12 | RLS par organisation |
 | [google_post_settings](#t-google_post_settings) | Réglages des Actualités Google d'un établissement : rythme (jours précis ou N par semaine, à l'heure choisie), sources utilisées par ALTAIR pour préparer les brouillons, bouton d'action par défaut. | 27 | RLS par organisation |
 | [google_posts](#t-google_posts) | Actualité Google (publication sur la fiche Google Business Profile) : préparée par ALTAIR (IA ou modèle) ou saisie à la main, validée par une personne ou publiée automatiquement (si activée). | 41 | RLS par organisation |
 | [group_booking_changes](#t-group_booking_changes) | Historique d'un groupe : création, modification (champs avant/après), annulation, reprise. | 8 | RLS par organisation |
@@ -7020,9 +7086,9 @@ Réservations, clients, avis, réseaux, affichage, carte.
 | [review_autopublish](#t-review_autopublish) | Publication automatique des réponses aux avis Google (v0.132, ADR-141) : par établissement et par note, désactivée par défaut (sans ligne : rien n'est publié). | 9 | RLS par organisation |
 | [review_platform_ratings](#t-review_platform_ratings) | Relevé de note par plateforme et par jour : recopié (« saisie ») ou lu chez Google (« google »). | 10 | RLS par organisation |
 | [review_platforms](#t-review_platforms) | « Mes notes partout » (v0.383) : page et lien « laisser un avis » de l'établissement sur chaque plateforme. | 8 | RLS par organisation |
-| [review_publications](#t-review_publications) | Publication d'une réponse sur Google (une ligne par avis au plus : jamais deux publications). | 17 | RLS par organisation |
+| [review_publications](#t-review_publications) | Publication d'une réponse sur Google (une ligne par avis au plus : jamais deux publications). | 18 | RLS par organisation |
 | [review_qr_scans](#t-review_qr_scans) | Scans du QR code « équilibré » par jour et plateforme de destination. | 5 | RLS par organisation |
-| [reviews](#t-reviews) | Avis client saisi, importé ou lu chez Google (v0.132) ; réponse publiée sur Google seulement par la publication automatique (ADR-141). | 25 | RLS par organisation |
+| [reviews](#t-reviews) | Avis client saisi, importé ou lu chez Google (v0.132) ; réponse publiée sur Google seulement par la publication automatique (ADR-141). | 26 | RLS par organisation |
 | [seo_listings](#t-seo_listings) | Présence sur un annuaire : vérifiée par une personne (aucune API d'annuaire n'est reliée). | 11 | RLS par organisation |
 | [seo_profiles](#t-seo_profiles) | Référencement (v0.112) : fiche publique d'un établissement, source unique des informations à reprendre partout (Google, Apple Plans, Bing, TheFork, Tripadvisor, réseaux, site, assistants IA). | 18 | RLS par organisation |
 | [social_posts](#t-social_posts) | — | 28 | RLS par organisation |
@@ -7261,6 +7327,33 @@ Clés étrangères : `created_by` → users(id), suppression aucune action ; `es
 Index : `floor_rooms_created_by_fkx` `btree (created_by)` ; `floor_rooms_est_idx` `btree (organization_id, establishment_id)` ; `floor_rooms_establishment_id_fk_idx` `btree (establishment_id)` ; `floor_rooms_id_org_uq` (unique) `btree (id, organization_id)` ; `floor_rooms_pkey` (clé primaire) `btree (id)`.
 
 Contrôles : `floor_rooms_size_ck` `CHECK ((((width_cm >= 200) AND (width_cm <= 10000)) AND ((height_cm >= 200) AND (height_cm <= 10000))))`.
+
+<a id="t-google_listing_photos"></a>
+
+### google_listing_photos
+
+Photos envoyées par une personne dans la galerie de la fiche Google (`accounts.locations.media`) : une ligne par photo et par fiche.
+
+| Colonne | Type | Vide permis | Défaut | Classe |
+|---|---|---|---|---|
+| `id` | uuid | non | `gen_random_uuid()` |  |
+| `organization_id` | uuid | non |  |  |
+| `establishment_id` | uuid | non |  |  |
+| `media_id` | uuid | non |  |  |
+| `location_name` | text | non |  |  |
+| `category` | text | non |  |  |
+| `status` | text | non |  |  |
+| `google_name` | text | oui |  |  |
+| `last_error` | text | oui |  |  |
+| `sent_by` | uuid | oui |  |  |
+| `created_at` | timestamptz | non | `now()` |  |
+| `updated_at` | timestamptz | non | `now()` |  |
+
+Clés étrangères : `establishment_id` → establishments(id), suppression en cascade ; `media_id` → media_assets(id), suppression en cascade ; `organization_id` → organizations(id), suppression en cascade ; `organization_id, establishment_id` → establishments(organization_id, id), suppression en cascade ; `organization_id, media_id` → media_assets(organization_id, id), suppression en cascade ; `sent_by` → users(id), suppression mise à vide.
+
+Index : `google_listing_photos_media_idx` `btree (media_id)` ; `google_listing_photos_org_idx` `btree (organization_id)` ; `google_listing_photos_pkey` (clé primaire) `btree (id)` ; `google_listing_photos_sent_by_idx` `btree (sent_by)` ; `google_listing_photos_uq` (unique) `btree (establishment_id, location_name, media_id)`.
+
+Contrôles : `google_listing_photos_category_ck` `CHECK ((category = ANY (ARRAY['FOOD_AND_DRINK'::text, 'MENU'::text, 'INTERIOR'::text, 'EXTERIOR'::text, 'AT_WORK'::text, 'TEAMS'::text, 'ADDITIONAL'::text])))` ; `google_listing_photos_status_ck` `CHECK ((status = ANY (ARRAY['envoi'::text, 'envoyee'::text, 'echec'::text])))`.
 
 <a id="t-google_post_settings"></a>
 
@@ -8168,6 +8261,7 @@ Publication d'une réponse sur Google (une ligne par avis au plus : jamais deux 
 | `created_at` | timestamptz | non | `now()` |  |
 | `updated_at` | timestamptz | non | `now()` |  |
 | `requested_by` | uuid | oui |  |  |
+| `replaces` | text | oui |  |  |
 
 Clés étrangères : `establishment_id` → establishments(id), suppression en cascade ; `organization_id` → organizations(id), suppression en cascade ; `organization_id, establishment_id` → establishments(organization_id, id), suppression en cascade ; `organization_id, review_id` → reviews(organization_id, id), suppression en cascade ; `requested_by` → users(id), suppression mise à vide ; `review_id` → reviews(id), suppression en cascade.
 
@@ -8226,6 +8320,7 @@ Avis client saisi, importé ou lu chez Google (v0.132) ; réponse publiée sur G
 | `external_name` | text | oui |  |  |
 | `external_updated_at` | timestamptz | oui |  |  |
 | `reply_origin` | text | oui |  |  |
+| `photos` | jsonb | oui |  | personnel |
 
 Clés étrangères : `assigned_by` → users(id), suppression mise à vide ; `assigned_to` → users(id), suppression mise à vide ; `created_by` → users(id), suppression aucune action ; `establishment_id` → establishments(id), suppression en cascade ; `organization_id` → organizations(id), suppression en cascade ; `organization_id, establishment_id` → establishments(organization_id, id), suppression en cascade ; `replied_by` → users(id), suppression aucune action.
 

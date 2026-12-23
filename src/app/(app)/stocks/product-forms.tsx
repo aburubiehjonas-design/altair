@@ -1,4 +1,5 @@
 "use client";
+import { PHONE_CARDS } from "@/components/ui/phone-cards";
 import { OpenedSince } from "@/components/ui/opened-since";
 import { FamilySelect } from "@/components/ui/family-select";
 import { startTransition, useActionState, useState } from "react";
@@ -281,6 +282,10 @@ export function ProductForm({
   );
 }
 
+/** Seuils au téléphone : le nom, puis les cases côte à côte avec leur libellé au-dessus. */
+const THRESHOLDS_PHONE =
+  "max-md:[&_tbody_tr]:grid max-md:[&_tbody_tr]:grid-cols-3 max-md:[&_tbody_tr]:gap-x-3 max-md:[&_td:first-child]:col-span-3 max-md:[&_td[data-label]]:flex-col max-md:[&_td[data-label]]:justify-start! max-md:[&_td[data-label]]:items-start max-md:[&_td[data-label]]:gap-1 max-md:[&_td_input]:w-full max-md:[&_td>div]:flex-col max-md:[&_td>div]:items-start max-md:[&_td>div]:gap-0.5";
+
 export function SettingsForm({
   establishmentId,
   rows,
@@ -305,7 +310,7 @@ export function SettingsForm({
     <form action={a} onSubmit={aSubmit} className="space-y-4">
       <input type="hidden" name="establishmentId" value={establishmentId} />
       <div className="overflow-x-auto">
-        <table className="w-full text-sm">
+        <table className={`w-full text-sm ${compact ? "" : `${PHONE_CARDS} ${THRESHOLDS_PHONE}`}`}>
           <thead className="text-xs font-semibold text-muted">
             <tr>
               {!compact && <th className="py-2 text-left">Produit</th>}
@@ -325,12 +330,12 @@ export function SettingsForm({
             {rows.map((r) => (
               <tr key={r.itemId} className="border-t border-border/70">
                 {!compact && (
-                  <td className="py-2 pr-3">
+                  <td className="py-2 pr-3 max-md:font-medium">
                     {r.name}
                     {r.family && <span className="ml-2 text-xs text-muted">{r.family}</span>}
                   </td>
                 )}
-                <td className="py-2 pr-3">
+                <td className="py-2 pr-3" data-label="Stock minimum">
                   <div className="flex items-center gap-2">
                     <Input
                       aria-label={`Stock minimum ${r.name}`}
@@ -343,7 +348,7 @@ export function SettingsForm({
                     <span className="text-xs text-muted">{r.unit}</span>
                   </div>
                 </td>
-                <td className="py-2">
+                <td className="py-2" data-label="Stock cible">
                   <div className="flex items-center gap-2">
                     <Input
                       aria-label={`Stock cible ${r.name}`}
@@ -357,7 +362,7 @@ export function SettingsForm({
                   </div>
                 </td>
                 {withOverstock && (
-                  <td className="py-2 pl-3">
+                  <td className="py-2 pl-3" data-label="Surstock (jours)">
                     <Input
                       aria-label={`Surstock ${r.name}`}
                       name={`overstock:${r.itemId}`}

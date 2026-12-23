@@ -1,4 +1,5 @@
 "use client";
+import { unitCount } from "@/lib/format/quantite";
 import { trouve } from "@/lib/format/sans-accent";
 import { sansCoupure } from "@/lib/web/coupure-reseau";
 import { DialogKeyboard } from "@/components/ui/dialog-keyboard";
@@ -828,13 +829,13 @@ export function ReceptionForm({
                 <span className="min-w-0 flex-1">
                   <span className="block font-semibold">{l.name}</span>
                   <span className="num block text-xs text-muted">
-                    Commandé {fmtQ(l.quantity)} {l.unit}
-                    {l.size && ` de ${fmtQ(l.size.toString())} ${l.base.unit}`} · {formatUnitPrice(l.unitPriceHt)} HT
-                    {l.size && ` le ${l.unit}`}
+                    Commandé {unitCount(l.quantity, l.unit)}
+                    {l.size && ` de ${unitCount(l.size.toString(), l.base.unit)}`} · {formatUnitPrice(l.unitPriceHt)} HT
+                    {l.size && ` le ${l.unit.toLowerCase()}`}
                     {(gap || priceGap) && (
                       <>
                         {" "}
-                        · reçu {v.q} {l.unit}
+                        · reçu {okNum(v.q) ? unitCount(norm(v.q), l.unit) : `${v.q} ${l.unit}`}
                         {priceGap && ` à ${v.p.trim() || "…"} €`}
                       </>
                     )}
@@ -896,15 +897,13 @@ export function ReceptionForm({
                 <h3 className="text-lg font-bold">{l.name}</h3>
                 <p className="mb-4 text-xs text-muted">
                   {l.size
-                    ? `Reçu en ${l.unit} de ${fmtQ(l.size.toString())} ${l.base.unit}, prix du ${l.unit}`
+                    ? `Reçu par ${l.unit.toLowerCase()} de ${fmtQ(l.size.toString())} ${l.base.unit}, prix par ${l.unit.toLowerCase()}`
                     : `unité : ${l.unit}`}
                 </p>
                 <div className="grid grid-cols-2 gap-2.5">
                   <div className="rounded-2xl border border-border p-3">
                     <p className="text-xs font-bold uppercase tracking-wider text-muted">Quantité commandée</p>
-                    <p className="num mt-1.5 text-xl font-extrabold">
-                      {fmtQ(l.quantity)} {l.unit}
-                    </p>
+                    <p className="num mt-1.5 text-xl font-extrabold">{unitCount(l.quantity, l.unit)}</p>
                   </div>
                   <div
                     className={`rounded-2xl border p-3 ${diffQ?.lt(0) ? "border-danger bg-danger/8" : "border-border"}`}
@@ -928,7 +927,7 @@ export function ReceptionForm({
                         inputMode="decimal"
                         value={v.q}
                         onChange={(e) => setV({ q: e.target.value })}
-                        className={`num w-16 bg-transparent text-center text-xl font-extrabold outline-none focus-visible:rounded focus-visible:ring-2 focus-visible:ring-accent ${diffQ?.lt(0) ? "text-danger" : ""}`}
+                        className={`num w-full min-w-0 bg-transparent text-center text-xl font-extrabold outline-none focus-visible:rounded focus-visible:ring-2 focus-visible:ring-accent ${diffQ?.lt(0) ? "text-danger" : ""}`}
                       />
                       <button
                         type="button"
@@ -947,8 +946,8 @@ export function ReceptionForm({
                   >
                     {diffQ.lt(0) && <AlertTriangle className="h-4 w-4" aria-hidden />}
                     {diffQ.lt(0)
-                      ? `${fmtQ(diffQ.abs().toString())} ${l.unit} en moins : ajouté à la demande d'avoir`
-                      : `${fmtQ(diffQ.toString())} ${l.unit} en plus`}
+                      ? `${unitCount(diffQ.abs().toString(), l.unit)} en moins : ajouté à la demande d'avoir`
+                      : `${unitCount(diffQ.toString(), l.unit)} en plus`}
                   </p>
                 )}
                 <div className="mt-3 grid grid-cols-2 gap-2.5">
@@ -982,8 +981,8 @@ export function ReceptionForm({
                   >
                     {diffP.gt(0) && <AlertTriangle className="h-4 w-4" aria-hidden />}
                     {diffP.gt(0)
-                      ? `${formatUnitPrice(diffP.toString())} de plus par ${l.unit} : ajouté à la demande d'avoir`
-                      : `${formatUnitPrice(diffP.abs().toString())} de moins par ${l.unit}`}
+                      ? `${formatUnitPrice(diffP.toString())} de plus par ${l.size ? l.unit.toLowerCase() : l.unit} : ajouté à la demande d'avoir`
+                      : `${formatUnitPrice(diffP.abs().toString())} de moins par ${l.size ? l.unit.toLowerCase() : l.unit}`}
                   </p>
                 )}
                 {haccp && l.temp && (

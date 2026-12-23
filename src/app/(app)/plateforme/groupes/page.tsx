@@ -87,11 +87,11 @@ export default async function GroupsPage() {
                     </span>
                     <span className="text-sm">
                       <span className="block text-xs text-muted">Établissements</span>
-                      {g.establishments.length ? g.establishments.map((e) => e.name).join(", ") : "—"}
+                      {g.establishments.length ? g.establishments.map((e) => e.name).join(", ") : "Aucun"}
                     </span>
                     <span className="text-sm">
                       <span className="block text-xs text-muted">Gérants</span>
-                      {g.managers.length ? g.managers.map((m) => m.displayName).join(", ") : "—"}
+                      {g.managers.length ? g.managers.map((m) => m.displayName).join(", ") : "Aucun"}
                     </span>
                   </Link>
                 </Card>

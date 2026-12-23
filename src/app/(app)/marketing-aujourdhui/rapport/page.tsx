@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { todayParis } from "@/lib/web/scope";
@@ -25,6 +26,9 @@ export default async function MonthlyReportPage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const s = await requirePage();
+  // Ni les avis ni le marketing : page « Accès refusé » au lieu d'une erreur (chantier 13, C13-004).
+  if (!hasPermission(s.ctx, "reviews.view") && !hasPermission(s.ctx, "marketing.view"))
+    redirect("/acces-refuse?permission=marketing.view");
   const sp = await searchParams;
   const scope = await loadScope(s.ctx, sp, { allowAll: false });
   const est = scope.establishments.find((e) => e.id === scope.selection) ?? scope.establishments[0];

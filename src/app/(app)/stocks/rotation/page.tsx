@@ -21,10 +21,14 @@ import { ActionForm } from "@/components/ui/action-form";
 import { FigureCard } from "@/components/finance/figure";
 import { loadScope } from "../../scope-data";
 import { saveRotationAction } from "./actions";
+import { Pager } from "@/components/ui/pager";
+import { PHONE_CARDS } from "@/components/ui/phone-cards";
 import { SubmitOnChange } from "@/components/ui/submit-on-change";
 
 export const metadata: Metadata = { title: "Rotation du stock" };
 const day = (d: string) => d.split("-").reverse().join("/");
+/** Produits par page : 210 lignes faisaient 15 500 px au téléphone (C03-022). */
+const PAGE = 50;
 const missing = <span className="text-xs text-muted">Donnée manquante</span>;
 const STATE: Record<RotationRow["state"], React.ReactNode> = {
   ok: <Badge tone="success">OK</Badge>,
@@ -61,6 +65,8 @@ export default async function RotationPage({
     );
   const canManage = hasPermission(s.ctx, "stock.manage");
   const r = await stockRotation(s.ctx, est, todayParis());
+  const pages = Math.max(1, Math.ceil(r.rows.length / PAGE));
+  const page = Math.min(pages, Math.max(1, Math.floor(Number(sp.p)) || 1));
   const surstock = r.rows.filter((x) => x.state === "surstock").length,
     dormant = r.rows.filter((x) => x.state === "dormant").length;
   return (
@@ -164,7 +170,7 @@ export default async function RotationPage({
           <EmptyState title="Aucun produit" />
         ) : (
           <div className="overflow-x-auto">
-            <table className={`${tableClass} [&_th.text-right]:text-right`}>
+            <table className={`${tableClass} ${PHONE_CARDS} [&_th.text-right]:text-right`}>
               <thead>
                 <tr>
                   <th>Produit</th>
@@ -177,7 +183,7 @@ export default async function RotationPage({
                 </tr>
               </thead>
               <tbody>
-                {r.rows.map((x) => (
+                {r.rows.slice((page - 1) * PAGE, page * PAGE).map((x) => (
                   <tr key={x.row.item.id} data-rotation={x.row.item.name}>
                     <td className="min-w-40">
                       <Link
@@ -187,7 +193,7 @@ export default async function RotationPage({
                         {x.row.item.name}
                       </Link>
                     </td>
-                    <td className="num whitespace-nowrap text-right">
+                    <td data-label="Stock" className="num whitespace-nowrap text-right">
                       {x.stock === null ? (
                         missing
                       ) : (
@@ -203,7 +209,7 @@ export default async function RotationPage({
                         </span>
                       )}
                     </td>
-                    <td className="num text-right">
+                    <td data-label="Conso. théorique / jour" className="num text-right">
                       {x.state === "non_couvert" ? (
                         <span className="text-xs text-muted">non couvert</span>
                       ) : x.daily === null ? (
@@ -212,7 +218,7 @@ export default async function RotationPage({
                         `${formatQuantity(x.daily)} ${x.row.item.unit}`
                       )}
                     </td>
-                    <td className="num text-right font-medium">
+                    <td data-label="Jours de couverture" className="num text-right font-medium">
                       {x.state === "dormant" ? (
                         <span className="text-xs font-normal text-muted">aucune consommation théorique</span>
                       ) : x.state === "non_couvert" ? (
@@ -223,13 +229,18 @@ export default async function RotationPage({
                         `${x.days.toString().replace(".", ",")} j`
                       )}
                     </td>
-                    <td className="num text-right text-muted">{x.threshold === null ? "—" : `${x.threshold} j`}</td>
-                    <td className="num text-right">{x.row.value ? formatEUR(x.row.value) : "—"}</td>
-                    <td>{STATE[x.state]}</td>
+                    <td data-label="Seuil" className="num text-right text-muted">
+                      {x.threshold === null ? "—" : `${x.threshold} j`}
+                    </td>
+                    <td data-label="Valeur HT" className="num text-right">
+                      {x.row.value ? formatEUR(x.row.value) : "—"}
+                    </td>
+                    <td data-label="État">{STATE[x.state]}</td>
                   </tr>
                 ))}
               </tbody>
             </table>
+            <Pager page={page} pages={pages} href={(p) => `/stocks/rotation?e=${est}&p=${p}`} />
             <p className="mt-3 text-xs text-muted">
               Jours de couverture = stock (théorique s&apos;il est connu, sinon compté) ÷ consommation théorique moyenne
               par jour, arrondis à 0,1. « Non couvert » : aucune fiche associée à un produit vendu n&apos;utilise ce

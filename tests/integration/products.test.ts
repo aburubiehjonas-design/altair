@@ -179,8 +179,8 @@ describe("Stock en continu", () => {
     expect(r.value!.toFixed()).toBe("42.35"); // 38,5 × 1,10
     expect(r.price!.source).toBe("facture");
     expect(r.lastMovement).toBe("2026-11-08");
-    expect((await row(A.ctx, est, creme, "2026-11-30")).quantity!.toString()).toBe("0"); // non compté = 0
-    expect((await row(A.ctx, est, creme, "2026-11-30")).status).toBe("rupture");
+    expect((await row(A.ctx, est, creme, "2026-11-30")).quantity).toBeNull(); // vide = non compté, pas 0 (C03-002)
+    expect((await row(A.ctx, est, creme, "2026-11-30")).status).toBe("inconnu");
     expect((await row(A.ctx, est, farine, "2026-11-05")).quantity!.toString()).toBe("45"); // à une date passée
     await expect(saveStockSettings(A.ctx, est, [{ itemId: farine, minStock: "10", targetStock: "5" }])).rejects.toThrow(
       /cible/,

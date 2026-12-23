@@ -178,6 +178,20 @@ describe("inscription : création et confirmation de l'adresse e-mail", () => {
     expect((await login("camille@test.local", PW, META)).ok).toBe(true);
   });
 
+  it("lien de confirmation : 20 essais ensemble, 5 mots de passe examinés au plus (C13-013)", async () => {
+    const ip = "10.13.1.1";
+    const form = { stamp: formStamp(Date.now() - 10_000, ip), honeypot: "" };
+    await registerRestaurant(input("rafale-lien@test.local"), { ...META, ip }, form);
+    const token = await linkToken("rafale-lien@test.local");
+    const r = await Promise.all(
+      Array.from({ length: 20 }, (_, i) => confirmSignupEmail(token, `faux-${i}`, { ...META, ip: `10.13.2.${i}` })),
+    );
+    expect(r.every((x) => !x.ok)).toBe(true);
+    const [u] = await db.select().from(schema.users).where(eq(schema.users.email, "rafale-lien@test.local"));
+    const seen = await db.select().from(schema.auditLog).where(eq(schema.auditLog.entityId, u!.id));
+    expect(seen.filter((x) => x.action === "auth.email_verify_failed").length).toBeLessThanOrEqual(5);
+  });
+
   it("modules à choisir à la première connexion : le choix les enregistre et ferme l'écran", async () => {
     const r = await registerRestaurant(input("packs@test.local", { modulePacks: ["rh"] }), META, guard());
     expect(r).toMatchObject({ ok: true, outcome: "created" });

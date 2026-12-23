@@ -20,6 +20,7 @@ import {
 } from "@/lib/auth/permissions";
 import { encryptionAvailable, open, seal } from "@/lib/auth/secret-box";
 import { pathRemoved } from "@/lib/modules/removed";
+import { moduleVisible, viewOf } from "@/lib/modules/packs";
 import {
   CATEGORIES,
   CHANNEL_CODES,
@@ -45,11 +46,20 @@ import {
   parseNativeEndpoint,
   sendNativePush,
 } from "@/lib/notify/native-push";
+import { NIGHT_PREF, nightDeferral, pushLevel, pushTag } from "@/lib/notify/priority";
+import { devicesForHref } from "@/lib/notify/devices";
+import { createFlusher } from "@/lib/notify/flusher";
 import { STORE_APPS } from "@/lib/pwa/store-apps";
 import { withoutTenant } from "@/lib/db/tenant";
 import { writeAudit } from "@/lib/services/core/audit";
 import { loadAccessContext } from "@/lib/services/core/access";
-import { activeMailConfig, teamMailConfig, enqueueMailId, type MailConfig } from "@/lib/services/core/mail";
+import {
+  deliverOutbox,
+  enqueueMailId,
+  mailLimitReached,
+  teamMailConfig,
+  type MailConfig,
+} from "@/lib/services/core/mail";
 import { DomainError } from "@/lib/errors";
 
 type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
@@ -77,6 +87,8 @@ export interface NotificationInput {
     | false;
   /** Modèle de SMS préparé par le module (variables {{…}} acceptées), sinon le modèle par défaut. Un modèle de l'organisation l'emporte. */
   sms?: string | null;
+  /** Ne peut pas attendre la fin de la nuit (horaires changés pour aujourd'hui ou demain matin). */
+  nightOk?: boolean;
 }
 export interface DispatchResult {
   inApp: number;
@@ -84,6 +96,14 @@ export interface DispatchResult {
   push: number;
   sms: number;
 }
+
+/**
+ * La même notification (même personne, même texte, même lien) n'est pas renvoyée dans ce délai. Jamais quand l'e-mail porte un
+ * contenu à lui (horaires d'un planning) : deux textes identiques dans la cloche peuvent annoncer deux changements.
+ */
+const REPEAT_MS = 10 * 60_000;
+/** Silence de la nuit coupé pour les tests, qui tournent à n'importe quelle heure. */
+const nightSilence = () => process.env.ALTAIR_PUSH_NIGHT !== "off";
 
 const firstName = (name: string) => name.trim().split(/\s+/)[0] ?? name;
 const maskPhone = (p: string) => `${p.slice(0, 3)} •• •• ${p.slice(-2)}`;
@@ -129,28 +149,67 @@ export async function dispatchNotification(
       ),
     );
   if (!people.length) return res;
+  const [org] = await dbx
+    .select({
+      name: schema.organizations.name,
+      isDemo: schema.organizations.isDemo,
+      modulePacks: schema.organizations.modulePacks,
+    })
+    .from(schema.organizations)
+    .where(eq(schema.organizations.id, organizationId));
+  // Module fermé par le restaurant : plus aucune notification de ce sujet (il n'est plus dans « Mes notifications », la
+  // personne ne pouvait donc pas la couper, et son lien ramenait à l'accueil).
+  // Sauf les réservations : un client peut annuler une table déjà prise après la fermeture du module.
+  if (org && cat.modules?.length && cat.code !== "reservations") {
+    const view = viewOf(org);
+    if (!cat.modules.some((m) => moduleVisible(m, view))) return res;
+  }
+  const kind = n.kind ?? cat.code;
+  const now = new Date();
+  const repeated = new Set(
+    kind === "test" || typeof n.email === "function"
+      ? []
+      : (
+          await dbx
+            .select({ userId: N.userId })
+            .from(N)
+            .where(
+              and(
+                eq(N.organizationId, organizationId),
+                inArray(
+                  N.userId,
+                  people.map((p) => p.id),
+                ),
+                eq(N.kind, kind),
+                eq(N.title, title),
+                body ? eq(N.body, body) : isNull(N.body),
+                href ? eq(N.href, href) : isNull(N.href),
+                gte(N.createdAt, new Date(now.getTime() - REPEAT_MS)),
+              ),
+            )
+        ).map((r) => r.userId),
+  );
   const prefs = await dbx
     .select()
     .from(P)
     .where(
       and(
         eq(P.organizationId, organizationId),
-        eq(P.category, cat.code),
+        inArray(P.category, [cat.code, NIGHT_PREF]),
         inArray(
           P.userId,
           people.map((p) => p.id),
         ),
       ),
     );
-  const saved = (u: string, c: Channel) => prefs.find((p) => p.userId === u && p.channel === c)?.enabled;
+  const saved = (u: string, c: Channel) =>
+    prefs.find((p) => p.userId === u && p.category === cat.code && p.channel === c)?.enabled;
+  const quietNight = (u: string) => prefs.find((p) => p.userId === u && p.category === NIGHT_PREF)?.enabled ?? true;
+  const later = nightSilence() && !n.nightOk ? nightDeferral(kind, now) : null;
   const want = (u: string, c: Channel) => resolveEnabled(cat.code, c, saved(u, c));
   // Personnalisation des modèles retirée (v0.569, demande du porteur du 18/12/2026) : le texte par défaut part toujours ;
   // les modèles déjà enregistrés sont gardés en base mais plus utilisés.
   const tpl = (_c: TemplateChannel): Template | null => null;
-  const [org] = await dbx
-    .select({ name: schema.organizations.name, isDemo: schema.organizations.isDemo })
-    .from(schema.organizations)
-    .where(eq(schema.organizations.id, organizationId));
   const mailByCentre = cat.channels.email.mode === "choice" && n.email !== false;
   const needsMail = mailByCentre && people.some((p) => want(p.id, "email"));
   const cfg = needsMail ? await teamMailConfig(organizationId, dbx) : null;
@@ -158,7 +217,7 @@ export async function dispatchNotification(
   const pushUsers = org?.isDemo && !pushLogTransport() ? [] : people.filter((p) => want(p.id, "push")).map((p) => p.id);
   const subs = pushUsers.length
     ? await dbx
-        .select({ id: S.id, userId: S.userId })
+        .select({ id: S.id, userId: S.userId, endpoint: S.endpoint, label: S.label })
         .from(S)
         .where(and(eq(S.organizationId, organizationId), inArray(S.userId, pushUsers)))
     : [];
@@ -166,6 +225,7 @@ export async function dispatchNotification(
   const base = { organizationId, category: cat.code, title };
 
   for (const p of people) {
+    if (repeated.has(p.id)) continue;
     const link = href ? `${cfg?.appUrl ?? appUrlFallback() ?? ""}${href}` : null;
     const vars: TemplateVars = {
       prenom: firstName(p.name),
@@ -179,7 +239,7 @@ export async function dispatchNotification(
     if (want(p.id, "in_app")) {
       const [row] = await dbx
         .insert(N)
-        .values({ organizationId, userId: p.id, kind: n.kind ?? cat.code, title, body: body || null, href })
+        .values({ organizationId, userId: p.id, kind, title, body: body || null, href })
         .returning({ id: N.id });
       await dbx.insert(D).values({
         ...base,
@@ -214,7 +274,12 @@ export async function dispatchNotification(
         const id = await enqueueMailId(
           dbx,
           organizationId,
-          { kind: n.kind ?? cat.code, to: p.email, subject: m.subject, text: m.text },
+          {
+            kind,
+            to: p.email,
+            subject: m.subject,
+            text: `${m.text}\n\n—\nChoisir les e-mails que je reçois : ${cfg.appUrl}/notifications/preferences`,
+          },
           cfg,
         );
         await dbx.insert(D).values({
@@ -231,14 +296,16 @@ export async function dispatchNotification(
     // Push : une ligne par appareil, envoyée après la transaction
     if (cat.channels.push.mode !== "none" && cat.channels.push.mode !== "elsewhere" && want(p.id, "push")) {
       const m = renderFor("push", tpl("push") ?? DEFAULT_TEMPLATES.push, vars);
-      for (const s of subs.filter((x) => x.userId === p.id)) {
+      const mine = subs.filter((x) => x.userId === p.id);
+      for (const s of pushLevel(cat.code, kind) === "urgent" ? mine : devicesForHref(mine, href)) {
         await dbx.insert(D).values({
           ...base,
           userId: p.id,
           channel: "push",
           status: "en_attente",
           pushSubscriptionId: s.id,
-          payload: { body: m.body || m.subject, href },
+          payload: { body: m.body || m.subject, href, kind },
+          nextAttemptAt: quietNight(p.id) ? later : null,
           title: (m.subject || title).slice(0, 200),
         });
         res.push++;
@@ -262,6 +329,7 @@ export async function dispatchNotification(
     }
   }
   if (res.push) schedulePushFlush();
+  if (res.email) scheduleMailFlush(organizationId);
   return res;
 }
 
@@ -331,6 +399,77 @@ const vapidSubject = () => {
   return u?.startsWith("https://") ? u : "mailto:notifications@altair.invalid";
 };
 
+const PUSH_BATCH = 50;
+const PUSH_PARALLEL = 10;
+const PUSH_ROUNDS = 40;
+
+/** Un push réservé : envoi, puis résultat écrit (parti, refusé pour de bon, ou nouvel essai plus tard). */
+async function deliverOnePush(
+  dbx: DB,
+  d: typeof D.$inferSelect,
+  s: typeof S.$inferSelect | null,
+  keys: PushKeys | null,
+  now: Date,
+): Promise<"envoye" | "echec" | "plus_tard"> {
+  if (!s || !d.payload) {
+    await dbx
+      .update(D)
+      .set({ status: "echec", error: "Appareil retiré avant l'envoi.", payload: null, nextAttemptAt: null })
+      .where(eq(D.id, d.id));
+    return "echec";
+  }
+  // Téléphone partagé passé à un autre compte entre-temps (un push de nuit attend jusqu'à 8 h) : rien de l'ancien ne s'y affiche.
+  if (s.userId !== d.userId || s.organizationId !== d.organizationId) {
+    await dbx
+      .update(D)
+      .set({ status: "echec", error: "Appareil passé à un autre compte.", payload: null, nextAttemptAt: null })
+      .where(eq(D.id, d.id));
+    return "echec";
+  }
+  const message = {
+    title: d.title,
+    body: d.payload.body,
+    href: d.payload.href,
+    tag: pushTag(d.category, d.title, d.payload.href),
+    category: d.category,
+    level: pushLevel(d.category, d.payload.kind),
+  };
+  const isNative = isNativeEndpoint(s.endpoint);
+  const native = isNative ? parseNativeEndpoint(s.endpoint) : null;
+  if (!isNative && !keys) return "plus_tard"; // Web Push sans clé de chiffrement : reste en attente (abandonné après 24 h).
+  const out = isNative
+    ? native
+      ? await sendNativePush(native, message, pushLogTransport())
+      : { ok: false as const, gone: true, error: "Adresse d'appareil illisible." }
+    : await sendPush({ endpoint: s.endpoint, p256dh: s.p256dh, auth: s.auth }, message, keys!, vapidSubject());
+  const attempts = d.attempts + 1;
+  if (out.ok) {
+    await dbx
+      .update(D)
+      .set({ status: "envoye", attempts, sentAt: new Date(), payload: null, error: null, nextAttemptAt: null })
+      .where(eq(D.id, d.id));
+    await dbx.update(S).set({ lastSuccessAt: new Date() }).where(eq(S.id, s.id));
+    return "envoye";
+  }
+  if (out.gone || attempts >= PUSH_MAX_ATTEMPTS) {
+    await dbx
+      .update(D)
+      .set({ status: "echec", attempts, error: out.error, payload: null, nextAttemptAt: null })
+      .where(eq(D.id, d.id));
+    if (out.gone) await dbx.delete(S).where(eq(S.id, s.id));
+    return "echec";
+  }
+  await dbx
+    .update(D)
+    .set({
+      attempts,
+      error: out.error,
+      nextAttemptAt: new Date(now.getTime() + (PUSH_RETRY_MIN[attempts - 1] ?? 30) * 60_000),
+    })
+    .where(eq(D.id, d.id));
+  return "plus_tard";
+}
+
 /** Envoie les push en attente (toutes organisations). Ne lève jamais d'erreur. Réservation des lignes comme la file d'e-mails. */
 export async function deliverPendingPush(
   dbx: DB = defaultDb,
@@ -352,76 +491,47 @@ export async function deliverPendingPush(
       );
     // Clés VAPID : seulement pour le Web Push (navigateurs) ; les applications des stores ont leurs propres clés (v0.414).
     const keys = await pushKeys(dbx);
-    const lease = new Date(now.getTime() + 2 * 60_000);
-    const rows = await dbx.transaction(async (tx) => {
-      const r = await tx
-        .select({ d: D, s: S })
-        .from(D)
-        .leftJoin(S, eq(S.id, D.pushSubscriptionId))
-        .where(
-          and(
-            eq(D.channel, "push"),
-            eq(D.status, "en_attente"),
-            or(isNull(D.nextAttemptAt), lte(D.nextAttemptAt, now)),
-          ),
-        )
-        .orderBy(asc(D.createdAt))
-        .limit(200)
-        .for("update", { of: D, skipLocked: true });
-      if (r.length)
-        await tx
-          .update(D)
-          .set({ nextAttemptAt: lease })
+    // Par paquets, 10 envois à la fois : l'un après l'autre, 200 envois dépassaient la réservation de 2 minutes, et la
+    // passe suivante renvoyait les mêmes notifications (audit 360°, chantier 16).
+    for (let round = 0; round < PUSH_ROUNDS; round++) {
+      const lease = new Date(Date.now() + 2 * 60_000);
+      const rows = await dbx.transaction(async (tx) => {
+        const r = await tx
+          .select({ d: D, s: S })
+          .from(D)
+          .leftJoin(S, eq(S.id, D.pushSubscriptionId))
           .where(
-            inArray(
-              D.id,
-              r.map((x) => x.d.id),
+            and(
+              eq(D.channel, "push"),
+              eq(D.status, "en_attente"),
+              or(isNull(D.nextAttemptAt), lte(D.nextAttemptAt, now)),
             ),
-          );
-      return r;
-    });
-    for (const { d, s } of rows) {
-      if (!s || !d.payload) {
-        await dbx
-          .update(D)
-          .set({ status: "echec", error: "Appareil retiré avant l'envoi.", payload: null })
-          .where(eq(D.id, d.id));
-        failed++;
-        continue;
-      }
-      const message = { title: d.title, body: d.payload.body, href: d.payload.href, tag: d.category };
-      const native = isNativeEndpoint(s.endpoint) ? parseNativeEndpoint(s.endpoint) : null;
-      if (!isNativeEndpoint(s.endpoint) && !keys) continue; // Web Push sans clé de chiffrement : reste en attente (abandonné après 24 h).
-      const out = isNativeEndpoint(s.endpoint)
-        ? native
-          ? await sendNativePush(native, message, pushLogTransport())
-          : { ok: false as const, gone: true, error: "Adresse d'appareil illisible." }
-        : await sendPush({ endpoint: s.endpoint, p256dh: s.p256dh, auth: s.auth }, message, keys!, vapidSubject());
-      const attempts = d.attempts + 1;
-      if (out.ok) {
-        await dbx
-          .update(D)
-          .set({ status: "envoye", attempts, sentAt: new Date(), payload: null, error: null, nextAttemptAt: null })
-          .where(eq(D.id, d.id));
-        await dbx.update(S).set({ lastSuccessAt: new Date() }).where(eq(S.id, s.id));
-        sent++;
-      } else if (out.gone || attempts >= PUSH_MAX_ATTEMPTS) {
-        await dbx
-          .update(D)
-          .set({ status: "echec", attempts, error: out.error, payload: null, nextAttemptAt: null })
-          .where(eq(D.id, d.id));
-        if (out.gone) await dbx.delete(S).where(eq(S.id, s.id));
-        failed++;
-      } else {
-        await dbx
-          .update(D)
-          .set({
-            attempts,
-            error: out.error,
-            nextAttemptAt: new Date(now.getTime() + (PUSH_RETRY_MIN[attempts - 1] ?? 30) * 60_000),
-          })
-          .where(eq(D.id, d.id));
-      }
+          )
+          .orderBy(asc(D.createdAt))
+          .limit(PUSH_BATCH)
+          .for("update", { of: D, skipLocked: true });
+        if (r.length)
+          await tx
+            .update(D)
+            .set({ nextAttemptAt: lease })
+            .where(
+              inArray(
+                D.id,
+                r.map((x) => x.d.id),
+              ),
+            );
+        return r;
+      });
+      const queue = [...rows];
+      const worker = async () => {
+        for (let x = queue.shift(); x; x = queue.shift()) {
+          const out = await deliverOnePush(dbx, x.d, x.s, keys, now);
+          if (out === "envoye") sent++;
+          else if (out === "echec") failed++;
+        }
+      };
+      await Promise.all(Array.from({ length: Math.min(PUSH_PARALLEL, rows.length) }, worker));
+      if (rows.length < PUSH_BATCH) break;
     }
   } catch (e) {
     console.error("[notifications push]", e);
@@ -429,15 +539,51 @@ export async function deliverPendingPush(
   return { sent, failed };
 }
 
-const g = globalThis as { __altairPushFlush?: NodeJS.Timeout | null };
-/** Envoi des push juste après la transaction qui les a créés (2 s), sans attendre la passe du planificateur. */
+/** Prochain nouvel essai prévu dans la demi-heure (échec passager), en millisecondes ; null : aucun. */
+async function nextPushRetryMs(dbx: DB = defaultDb): Promise<number | null> {
+  const [r] = await dbx
+    .select({ at: sql<string | null>`min(${D.nextAttemptAt})` })
+    .from(D)
+    .where(and(eq(D.channel, "push"), eq(D.status, "en_attente"), gte(D.nextAttemptAt, new Date())));
+  const ms = r?.at ? new Date(r.at).getTime() - Date.now() : null;
+  return ms !== null && ms < 35 * 60_000 ? Math.max(1000, ms + 1000) : null;
+}
+
+const g = globalThis as { __altairPushFlush?: () => void; __altairMailFlush?: Map<string, () => void> };
+
+/**
+ * Envoi des push juste après la transaction qui les a créés, sans attendre la passe du planificateur (15 minutes) ; un échec
+ * passager est retenté à son heure (1, 5 puis 30 minutes). Hors isolation de la requête (ADR-180) : la file est commune à
+ * toutes les organisations.
+ */
 function schedulePushFlush() {
-  if (process.env.ALTAIR_ENV === "test" || g.__altairPushFlush) return;
-  g.__altairPushFlush = setTimeout(() => {
-    g.__altairPushFlush = null;
-    void deliverPendingPush();
-  }, 2000);
-  g.__altairPushFlush.unref?.();
+  if (process.env.ALTAIR_ENV === "test") return;
+  g.__altairPushFlush ??= createFlusher({
+    first: 2000,
+    run: () => withoutTenant(() => deliverPendingPush()),
+    next: () => withoutTenant(() => nextPushRetryMs()),
+    onError: (e) => console.error("[notifications push]", e),
+  });
+  g.__altairPushFlush();
+}
+
+/** E-mails de notification envoyés juste après, comme les push : une alerte de température attendait jusqu'à 15 minutes. */
+function scheduleMailFlush(organizationId: string) {
+  if (process.env.ALTAIR_ENV === "test") return;
+  const all = (g.__altairMailFlush ??= new Map());
+  let flush = all.get(organizationId);
+  if (!flush) {
+    flush = createFlusher({
+      first: 3000,
+      run: () =>
+        withoutTenant(async () => {
+          for (let i = 0; i < 10; i++) if ((await deliverOutbox(organizationId)).sent < 50) break;
+        }),
+      onError: (e) => console.error("[notifications e-mail]", e),
+    });
+    all.set(organizationId, flush);
+  }
+  flush();
 }
 
 /**
@@ -450,7 +596,7 @@ export async function pushToHaccpTablets(
   dbx: DB | Tx,
   organizationId: string,
   establishmentId: string,
-  n: { title: string; body?: string | null; href?: string | null; category?: string },
+  n: { title: string; body?: string | null; href?: string | null; category?: string; kind?: string },
 ): Promise<number> {
   const T = schema.tabletDevices;
   const [org] = await dbx
@@ -483,7 +629,7 @@ export async function pushToHaccpTablets(
       channel: "push",
       status: "en_attente",
       pushSubscriptionId: r.id,
-      payload: { body: (n.body ?? "").slice(0, 500), href: n.href ?? null },
+      payload: { body: (n.body ?? "").slice(0, 500), href: n.href ?? null, kind: n.kind },
     });
   if (rows.length) schedulePushFlush();
   return rows.length;
@@ -498,10 +644,19 @@ export async function purgeOldDeliveries(now = new Date(), dbx: DB = defaultDb):
   return r.length;
 }
 
+/** Cloche : notifications de plus d'un an effacées (planificateur), pour qu'elle ne grossisse pas sans fin. */
+export async function purgeOldNotifications(now = new Date(), dbx: DB = defaultDb): Promise<number> {
+  const r = await dbx
+    .delete(N)
+    .where(lt(N.createdAt, new Date(now.getTime() - 365 * 86_400_000)))
+    .returning({ id: N.id });
+  return r.length;
+}
+
 /* ──────────────── Préférences (chaque personne pour elle-même) ──────────────── */
 
 export async function getPreferences(ctx: AccessContext, dbx: DB = defaultDb) {
-  const [prefs, [me], subs, cfg] = await Promise.all([
+  const [prefs, [me], subs, cfg, mailLimit, [mailFailure]] = await Promise.all([
     dbx
       .select()
       .from(P)
@@ -518,7 +673,26 @@ export async function getPreferences(ctx: AccessContext, dbx: DB = defaultDb) {
       .from(S)
       .where(and(eq(S.organizationId, ctx.organizationId), eq(S.userId, ctx.userId)))
       .orderBy(asc(S.createdAt)),
-    activeMailConfig(ctx.organizationId, dbx),
+    // Même règle que l'envoi : boîte du restaurant, sinon boîte ALTAIR de secours. La page disait « aucune boîte connectée »
+    // alors que les e-mails partaient par la boîte ALTAIR.
+    teamMailConfig(ctx.organizationId, dbx),
+    mailLimitReached(ctx.organizationId, dbx),
+    // Dernier e-mail de notification définitivement refusé depuis 7 jours, pour cette personne.
+    dbx
+      .select({ title: D.title, at: D.createdAt })
+      .from(D)
+      .innerJoin(schema.emailOutbox, eq(schema.emailOutbox.id, D.emailOutboxId))
+      .where(
+        and(
+          eq(D.organizationId, ctx.organizationId),
+          eq(D.userId, ctx.userId),
+          eq(D.channel, "email"),
+          eq(schema.emailOutbox.status, "echec"),
+          gte(D.createdAt, new Date(Date.now() - 7 * 86_400_000)),
+        ),
+      )
+      .orderBy(desc(D.createdAt))
+      .limit(1),
   ]);
   const sms = activeSmsProvider();
   // Lot 3 de l'audit Achats (A-19) : pour chaque appareil, le dernier refus d'envoi plus récent que le dernier envoi réussi
@@ -576,6 +750,9 @@ export async function getPreferences(ctx: AccessContext, dbx: DB = defaultDb) {
       endpointHint: isNativeEndpoint(endpoint) ? "application des stores" : new URL(endpoint).hostname,
     })),
     mailActive: !!cfg,
+    mailLimit,
+    mailFailure: mailFailure ?? null,
+    quietNight: prefs.find((p) => p.category === NIGHT_PREF && p.channel === "push")?.enabled ?? true,
     pushAvailable: encryptionAvailable(),
     sms: { provider: sms.label, real: sms.real },
   };
@@ -589,9 +766,10 @@ const prefSchema = z.object({
 
 export async function setPreference(ctx: AccessContext, input: z.input<typeof prefSchema>, dbx: DB = defaultDb) {
   const v = prefSchema.parse(input);
+  const night = v.category === NIGHT_PREF && v.channel === "push";
   const cat = CATEGORIES.find((c) => c.code === v.category);
-  if (!cat) throw new NotificationError("Sujet inconnu.");
-  if (cat.channels[v.channel].mode !== "choice")
+  if (!cat && !night) throw new NotificationError("Sujet inconnu.");
+  if (cat && cat.channels[v.channel].mode !== "choice")
     throw new NotificationError("Ce canal ne se règle pas ici pour ce sujet.");
   await dbx.transaction(async (tx) => {
     await tx
@@ -651,6 +829,31 @@ export const pushSubscriptionSchema = z.object({
   label: z.string().trim().max(60).optional(),
 });
 
+/**
+ * Appareil passé d'une société à une autre (audit ChatGPT SEC-08) : l'isolation empêche de réécrire la ligne de l'ancienne
+ * société ; ce traitement de plateforme, limité à CETTE adresse, la retire d'abord (trace dans l'ancienne société). Depuis la
+ * v0.901, aussi pour les navigateurs : activer les notifications dans sa deuxième société répondait « Erreur technique ».
+ */
+async function releaseFromOtherOrg(endpoint: string, organizationId: string, dbx: DB) {
+  await withoutTenant(() =>
+    dbx.transaction(async (tx) => {
+      const gone = await tx
+        .delete(S)
+        .where(and(eq(S.endpoint, endpoint), sql`${S.organizationId} <> ${organizationId}`))
+        .returning({ id: S.id, organizationId: S.organizationId, userId: S.userId });
+      for (const x of gone)
+        await writeAudit(tx, {
+          organizationId: x.organizationId,
+          userId: x.userId,
+          action: "notification.device_remove",
+          entityType: "push_subscription",
+          entityId: x.id,
+          after: { reason: "appareil relié à une autre société" },
+        });
+    }),
+  );
+}
+
 export async function savePushSubscription(
   ctx: AccessContext,
   input: z.input<typeof pushSubscriptionSchema>,
@@ -659,6 +862,7 @@ export async function savePushSubscription(
   const v = pushSubscriptionSchema.parse(input);
   if (!safeEndpoint(v.endpoint)) throw new NotificationError("Adresse de notification refusée.");
   const label = v.label || "Appareil";
+  await releaseFromOtherOrg(v.endpoint, ctx.organizationId, dbx);
   return dbx.transaction(async (tx) => {
     // Même navigateur : l'abonnement passe à la personne connectée (un appareil partagé ne prévient que la dernière).
     const [row] = await tx
@@ -695,6 +899,28 @@ export async function savePushSubscription(
 }
 
 /**
+ * Navigateur déjà abonné, à l'ouverture d'ALTAIR. Renvoie son identifiant s'il est enregistré pour cette personne ici ; sinon
+ * le remet quand `mine` (sa propre déconnexion l'a retiré, jamais le bouton « Retirer ») et qu'il n'est rattaché nulle part :
+ * jamais pris à une autre personne, ni déplacé d'une société à l'autre par une simple visite.
+ */
+export async function keepPushDevice(
+  ctx: AccessContext,
+  input: z.input<typeof pushSubscriptionSchema>,
+  mine: boolean,
+  dbx: DB = defaultDb,
+): Promise<string | null> {
+  const v = pushSubscriptionSchema.parse(input);
+  const [r] = await withoutTenant(() =>
+    dbx
+      .select({ id: S.id, organizationId: S.organizationId, userId: S.userId })
+      .from(S)
+      .where(eq(S.endpoint, v.endpoint)),
+  );
+  if (r) return r.organizationId === ctx.organizationId && r.userId === ctx.userId ? r.id : null;
+  return mine ? savePushSubscription(ctx, input, dbx) : null;
+}
+
+/**
  * Appareil d'une application des stores (v0.414, APP-003) : jeton Firebase (Android) ou APNs (iPhone) donné par l'application
  * native. Comme le Web Push : un appareil partagé ne prévient que la dernière personne connectée.
  */
@@ -716,25 +942,7 @@ export async function saveNativePushSubscription(
   const endpoint = nativeEndpoint(v.platform, v.token, app.bundleId);
   if (!endpoint) throw new NotificationError("Jeton de notification refusé.");
   const label = v.label || `${app.storeName} sur ${v.platform === "ios" ? "iPhone/iPad" : "Android"}`;
-  // Téléphone passé d'une société à une autre (audit ChatGPT SEC-08) : l'isolation empêche de réécrire la ligne de
-  // l'ancienne société ; ce traitement de plateforme, limité à CE jeton, la retire d'abord (trace dans l'ancienne société).
-  await withoutTenant(() =>
-    dbx.transaction(async (tx) => {
-      const gone = await tx
-        .delete(S)
-        .where(and(eq(S.endpoint, endpoint), sql`${S.organizationId} <> ${ctx.organizationId}`))
-        .returning({ id: S.id, organizationId: S.organizationId, userId: S.userId });
-      for (const g of gone)
-        await writeAudit(tx, {
-          organizationId: g.organizationId,
-          userId: g.userId,
-          action: "notification.device_remove",
-          entityType: "push_subscription",
-          entityId: g.id,
-          after: { reason: "appareil relié à une autre société" },
-        });
-    }),
-  );
+  await releaseFromOtherOrg(endpoint, ctx.organizationId, dbx);
   return dbx.transaction(async (tx) => {
     const [prev] = await tx
       .select({ userId: S.userId, organizationId: S.organizationId })

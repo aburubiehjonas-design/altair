@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { PURGED_SIGNUP_NAME } from "@/lib/platform/client-filters";
 import { eq } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { PlatformAccessError, platformAccess } from "@/lib/services/platform/platform";
@@ -53,6 +54,15 @@ describe("sélecteur de restaurant de l'équipe ALTAIR", () => {
     await db.update(schema.organizations).set({ suspendedAt: new Date() }).where(eq(schema.organizations.id, M.org.id));
     expect((await listSwitchTargets(A.userId)).find((x) => x.id === M.org.id)?.available).toBe(false);
     await db.update(schema.organizations).set({ suspendedAt: null }).where(eq(schema.organizations.id, M.org.id));
+  });
+
+  it("une inscription effacée n'y figure pas (C14-027)", async () => {
+    await db
+      .update(schema.organizations)
+      .set({ name: PURGED_SIGNUP_NAME })
+      .where(eq(schema.organizations.id, M.org.id));
+    expect((await listSwitchTargets(A.userId)).map((x) => x.id)).not.toContain(M.org.id);
+    await db.update(schema.organizations).set({ name: "Café" }).where(eq(schema.organizations.id, M.org.id));
   });
 
   it("refusé à un compte client", async () => {

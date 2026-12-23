@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { PHONE_CARDS } from "@/components/ui/phone-cards";
 import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
@@ -101,7 +102,7 @@ export default async function OrderGroupsPage({
           <EmptyState title="Aucune commande groupée" />
         ) : (
           <div className="overflow-x-auto">
-            <table className={tableClass}>
+            <table className={`${tableClass} ${PHONE_CARDS}`}>
               <thead>
                 <tr>
                   <th>Commande</th>
@@ -120,11 +121,17 @@ export default async function OrderGroupsPage({
                         {g.number ?? "Brouillon"}
                       </Link>
                     </td>
-                    <td>{supplierName}</td>
-                    <td className="text-xs">{day(g.expectedDate)}</td>
-                    <td className="num text-right">{orders}</td>
-                    <td className="num text-right">{formatEUR(Money.of(totalHt))}</td>
-                    <td>
+                    <td data-label="Fournisseur">{supplierName}</td>
+                    <td data-label="Livraison" className="text-xs">
+                      {day(g.expectedDate)}
+                    </td>
+                    <td data-label="Établissements" className="num text-right">
+                      {orders}
+                    </td>
+                    <td data-label="Total HT" className="num text-right">
+                      {formatEUR(Money.of(totalHt))}
+                    </td>
+                    <td data-label="Statut">
                       <Badge tone={g.status === "sent" ? "warning" : g.status === "cancelled" ? "danger" : "neutral"}>
                         {GROUP_STATUS[g.status]}
                       </Badge>

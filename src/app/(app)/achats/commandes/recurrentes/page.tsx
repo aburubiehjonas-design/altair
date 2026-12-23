@@ -34,7 +34,7 @@ export default async function OrderTemplatesPage({
         title="Commandes récurrentes"
         description="Votre liste habituelle chez un fournisseur, saisie une fois. Les jours choisis, ALTAIR prépare le brouillon au prix du jour et vous prévient : vous relisez, ajustez puis validez. Rien n'est envoyé au fournisseur sans vous."
         actions={
-          <Link href="/achats/commandes" className="text-sm text-muted hover:text-fg">
+          <Link href="/achats/commandes" className="text-sm text-muted hover:text-fg max-sm:hidden">
             ← Commandes
           </Link>
         }
