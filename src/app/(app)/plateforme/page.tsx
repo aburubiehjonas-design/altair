@@ -209,7 +209,10 @@ export default async function PlatformPage({
             {orgs.map((o) => (
               <li key={o.id} className="px-4 py-3.5">
                 <div className="flex flex-wrap items-center gap-1.5">
-                  <Link href={`/plateforme/${o.id}`} className="font-semibold text-fg hover:text-accent">
+                  <Link
+                    href={`/plateforme/${o.id}`}
+                    className="inline-flex min-h-6 items-center font-semibold text-fg hover:text-accent"
+                  >
                     {o.name}
                   </Link>
                   {badges(o)}
@@ -266,7 +269,10 @@ export default async function PlatformPage({
                   <tr key={o.id}>
                     <td className="min-w-56">
                       <span className="flex flex-wrap items-center gap-1.5">
-                        <Link href={`/plateforme/${o.id}`} className="font-semibold text-fg hover:text-accent">
+                        <Link
+                          href={`/plateforme/${o.id}`}
+                          className="inline-flex min-h-6 items-center font-semibold text-fg hover:text-accent"
+                        >
                           {o.name}
                         </Link>
                         {badges(o)}

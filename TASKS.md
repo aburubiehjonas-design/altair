@@ -2,6 +2,8 @@
 
 ## V2 · Préparation du restaurant pilote
 
+- [x] Chantier HACCP, tour 5 (v0.857) : tablette et application HACCP passées page par page (80 pages), titre de l'accueil tablette, cibles au doigt, débordement du profil.
+- [x] Chantier RH, tour 3 (v0.855) : heures d'un salarié identiques entre paie, Mon espace, feuille de présence et planning du mois de la comptable.
 - [x] Marketing, tour 4 (v0.853) : téléphone ralenti, iPad paysage, pages publiques sur petit iPhone, liens publics.
 - [x] Chantier HACCP, tour 4 (v0.850) : liens des notifications HACCP vérifiés, nouvelles alertes rangées dans « Hygiène », pluriel du PMS.
 - [x] Marketing, tour 3 (v0.846) : carte de fidélité effacée avec le client, saisie gardée hors réseau sur 4 écrans ; formulaires, chiffres, charge 3 ans et appli vérifiés.
@@ -10,6 +12,7 @@
 - [x] Chantier RH du 23/12, tour 1 (v0.824) : pointeuse par service, salariés prêtés, motifs d'absence privés, bulletins et signatures sans doublon.
 - [x] Suivi des erreurs dans Sentry (v0.840.1) : site, applis des stores et tâches de nuit, données personnelles masquées.
 - [ ] Sentry : poser le secret `SENTRY_DSN` et compléter la confidentialité des 5 applis dans les stores (Jonas), puis confirmer le premier envoi réel à partir du 22/01/2027 (activation automatique) (K-826).
+- [x] Chantier 5, tour 5 (v0.856) : vitesse au téléphone ralenti, iPad paysage et sécurité vérifiés ; bandeau et Admin ALTAIR plus faciles à toucher.
 - [x] Chantier 5, tour 4 (v0.849) : liens des pages de connexion plus faciles à toucher, un seul titre sur « Supprimer un client ».
 - [x] Chantier 5, tour 2 (v0.840) : pages Administratif et fiche employeur plus courtes au téléphone, « Contrôles » en double retiré.
 - [x] Audits jamais faits, tour 1 (v0.825) : actions simultanées, e-mails, PDF et exports.

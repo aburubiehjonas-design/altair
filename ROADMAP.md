@@ -1,5 +1,8 @@
 # Feuille de route
 
+**23/12/2026 (v0.857)** : HACCP, tablette et téléphone passés page par page ; titre de l'accueil de la tablette, liens du suivi assez grands au doigt, profil sans débordement au téléphone.
+**23/12/2026 (v0.855)** : RH : les heures d'un salarié sont les mêmes sur toutes les pages et dans les exports (validées, sinon pointées, sinon prévues).
+
 **23/12/2026 (v0.853)** : Marketing, tour 4 : réservation en ligne lisible sur petit iPhone, carte de fidélité mieux lue, liens soulignés sur iPad, journal Apple Wallet protégé ; vitesse au téléphone et liens publics vérifiés.
 
 **23/12/2026 (v0.852)** : Achats et Finance, tour 11 : compteur des inventaires corrigé (« produits comptés »), numéro de commande et réceptions lisibles sur iPad.
@@ -11,6 +14,7 @@
 **23/12/2026 (v0.841)** : RH : un salarié prêté est prévenu des horaires publiés par le restaurant qui l'accueille.
 
 **23/12/2026 (v0.840.1)** : suivi des erreurs dans Sentry (offre gratuite, Allemagne) : chaque panne arrive avec le fichier et la ligne, sans compte, restaurant ni contenu saisi (K-826).
+**23/12/2026 (v0.856)** : bandeau et Admin ALTAIR plus faciles à toucher sur iPad.
 **23/12/2026 (v0.849)** : liens des pages de connexion plus faciles à toucher au téléphone.
 **23/12/2026 (v0.840)** : Administratif et fiche employeur plus courts au téléphone.
 **23/12/2026 (v0.837)** : Achats et Finance, tour 8 : comparatif, bénéfice, établissements et masse salariale lisibles sur tablette.

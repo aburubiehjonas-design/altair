@@ -131,7 +131,11 @@ export default async function HaccpDailyPage({
                       scope="row"
                       className="sticky left-0 z-[1] bg-surface pr-2 text-left font-medium max-sm:text-meta"
                     >
-                      <Link href={canRecord ? r.href : readHref(r.href)} className="hover:underline">
+                      {/* Tour 5 HACCP (v0.857) : 17 px de haut sur la tablette ; au doigt, la ligne entière devient touchable (44 px). */}
+                      <Link
+                        href={canRecord ? r.href : readHref(r.href)}
+                        className="hover:underline pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:items-center"
+                      >
                         {r.label}
                       </Link>
                     </th>
