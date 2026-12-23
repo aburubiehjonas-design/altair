@@ -34,6 +34,7 @@ import { haccpPeople } from "@/lib/services/account/tablets";
 import { todayParis } from "@/lib/web/scope";
 import { DeviceLogout } from "@/components/shell/device-logout";
 import { Suspense } from "react";
+import { KeepSearch } from "@/components/shell/keep-search";
 import { KeepInput } from "@/components/shell/keep-input";
 import { SessionWatch } from "@/components/shell/session-watch";
 import { RestaurantWatch } from "@/components/shell/restaurant-watch";
@@ -460,6 +461,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
             className="mx-auto w-full max-w-[1600px] flex-1 px-4 py-5 outline-none lg:px-8 lg:py-7"
           >
             <Suspense fallback={null}>
+              <KeepSearch />
               <KeepInput owner={`${s.user.id}:${s.org.id}`} />
               {/* Applis des stores : session de 30 à 90 jours, et pas d'onglet à côté pour se reconnecter. */}
               {!storeApp && <SessionWatch owner={`${s.user.id}:${s.org.id}`} />}
