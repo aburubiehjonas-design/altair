@@ -128,12 +128,23 @@ export const users = pgTable(
       onDelete: "set null",
     }),
     createdAt: createdAt(),
+    /** Photo de profil (audit 360°) : date du dépôt, pour savoir sans autre lecture qu'il y en a une. L'image est dans user_photos. */
+    photoAt: timestamp("photo_at", { withTimezone: true }),
   },
   (t) => [
     uniqueIndex("users_email_lower_uq").on(sql`lower(${t.email})`),
     uniqueIndex("users_username_lower_uq").on(sql`lower(${t.username})`),
   ],
 );
+
+/** Photo de profil : 256 px, JPEG refait par ALTAIR (aucune position). Une par compte ; RLS sans règle (0309) : lue hors isolation seulement, pour son titulaire. */
+export const userPhotos = pgTable("user_photos", {
+  userId: uuid("user_id")
+    .primaryKey()
+    .references(() => users.id, { onDelete: "cascade" }),
+  data: bytea("data").notNull(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});
 
 export const sessions = pgTable(
   "sessions",
