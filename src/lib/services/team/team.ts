@@ -101,7 +101,7 @@ const optDate = z
   .optional()
   .nullable()
   .transform((v) => v || null)
-  .refine((v) => v === null || /^\d{4}-\d{2}-\d{2}$/.test(v), "Date invalide");
+  .refine((v) => v === null || isCalendarDay(v), "Date invalide");
 const optDecimal = (label: string, scale: number) =>
   z
     .string()
@@ -202,7 +202,7 @@ export const employeeSchema = z.object({
   medicalVisitNextDue: z
     .string()
     .optional()
-    .refine((v) => v === undefined || v === "" || /^\d{4}-\d{2}-\d{2}$/.test(v), "Date de prochaine visite invalide"),
+    .refine((v) => v === undefined || v === "" || isCalendarDay(v), "Date de prochaine visite invalide"),
 });
 export type EmployeeInput = z.input<typeof employeeSchema>;
 
@@ -935,7 +935,7 @@ export async function recordDpae(ctx: AccessContext, contractId: string, input: 
   if (status === null) values = { dpaeStatus: null, dpaeDeclaredOn: null, dpaeReference: null, dpaeNote: null };
   else if (status === "enregistree") {
     const declaredOn = input.declaredOn?.trim() || "";
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(declaredOn)) throw new TeamError("Indiquez la date de la DPAE (AAAA-MM-JJ).");
+    if (!isCalendarDay(declaredOn)) throw new TeamError("Indiquez la date de la DPAE (AAAA-MM-JJ).");
     if (declaredOn > today()) throw new TeamError("La date de la DPAE ne peut pas être dans le futur.");
     values = {
       dpaeStatus: status,

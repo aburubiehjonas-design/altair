@@ -8,7 +8,7 @@ export async function GET(req: Request) {
   if (!s?.ctx) return new Response("Non authentifié", { status: 401 });
   const sp = new URL(req.url).searchParams;
   try {
-    const t = await downloadTrame(s.ctx, sp.get("e") ?? "", sp.get("poste") ?? "");
+    const t = await downloadTrame(s.ctx, sp.get("e") ?? "", (sp.get("poste") ?? "").replaceAll("\0", ""));
     if (!t) return new Response("Introuvable", { status: 404 });
     const name = t.fileName.replace(/[^\w.\- ]+/g, "_");
     return new Response(Buffer.from(t.bytes), {

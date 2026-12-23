@@ -7,6 +7,7 @@
  * délivrées sous un ancien intitulé (« Compétences et talents ») restent dans la liste : des salariés les présentent encore.
  * Le CESEDA évolue : ajouter un intitulé ici suffit, rien n'est figé en base (texte libre contrôlé à l'enregistrement).
  */
+import { isCalendarDay } from "@/lib/format/date-heure";
 import { z } from "zod";
 
 export interface WorkPermitType {
@@ -167,7 +168,7 @@ const date = z
   .optional()
   .nullable()
   .transform((v) => v || null)
-  .refine((v) => v === null || /^\d{4}-\d{2}-\d{2}$/.test(v), "Date invalide");
+  .refine((v) => v === null || isCalendarDay(v), "Date invalide");
 const text = (max: number, label: string) =>
   z
     .string()

@@ -5,6 +5,7 @@
  * tant que le porteur ne l'a pas ouvert (audit 60 métiers A-36).
  * Chaque fonction : permission, filtrage organization_id, contrôle d'établissement, audit pour toute écriture.
  */
+import { isCalendarDay } from "@/lib/format/date-heure";
 import { and, desc, eq, gte, inArray, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
@@ -286,7 +287,7 @@ export async function attachDpaeReceipt(
   const { c, e } = await loadContract(ctx, contractId, dbx);
   if (DPAE_NOT_APPLICABLE[c.kind]) throw new DpaeError(DPAE_NOT_APPLICABLE[c.kind]);
   const declaredOn = input.declaredOn?.trim() || todayParis();
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(declaredOn) || declaredOn > todayParis())
+  if (!isCalendarDay(declaredOn) || declaredOn > todayParis())
     throw new DpaeError("Date de l'accusé invalide (passée ou du jour).");
   const file = await uploadEmployeeFileDetailed(
     ctx,

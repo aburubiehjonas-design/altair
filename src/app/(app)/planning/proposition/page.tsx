@@ -1,3 +1,4 @@
+import { isCalendarDay } from "@/lib/format/date-heure";
 import type { Metadata } from "next";
 import { SubmitOnChange } from "@/components/ui/submit-on-change";
 import Link from "next/link";
@@ -26,8 +27,7 @@ import { pluriel } from "@/lib/format/pluriel";
 
 export const metadata: Metadata = { title: "Planning proposé" };
 
-const isDate = (v: unknown): v is string =>
-  typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(v));
+const isDate = (v: unknown): v is string => typeof v === "string" && isCalendarDay(v);
 const SOURCE: Record<string, string> = {
   budget: "ventes budgétées",
   prevision: "prévision ALTAIR",

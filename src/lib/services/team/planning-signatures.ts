@@ -623,7 +623,7 @@ export async function monthSignatures(
 ): Promise<Map<string, MonthSignature>> {
   assertPermission(ctx, "team.view");
   const out = new Map<string, MonthSignature>();
-  if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month) || !employeeIds.length) return out;
+  if (!/^(19|20|21)\d{2}-(0[1-9]|1[0-2])$/.test(month) || !employeeIds.length) return out;
   const { start, end } = periodBounds("mois", `${month}-01`);
   const mondays: string[] = [];
   for (let d = mondayOf(start); d <= end; d = addDays(d, 7)) mondays.push(d);

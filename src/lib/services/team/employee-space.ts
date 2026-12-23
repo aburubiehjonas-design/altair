@@ -536,7 +536,7 @@ export async function uploadEmployeeFileDetailed(
   const mime = sniffMime(input.bytes);
   if (!mime) throw new SpaceError("Format accepté : PDF, JPEG, PNG ou WebP.");
   const period = input.period?.trim() || null;
-  if (period && !/^\d{4}-(0[1-9]|1[0-2])$/.test(period)) throw new SpaceError("Mois invalide.");
+  if (period && !/^(19|20|21)\d{2}-(0[1-9]|1[0-2])$/.test(period)) throw new SpaceError("Mois invalide.");
   if (input.category === "bulletin" && !period) throw new SpaceError("Indiquez le mois du bulletin.");
   // Un fichier de santé ne se dépose que si on peut le relire (team.sensitive, ADR-095/096). Les autres pièces restreintes
   // (contrat, DPAE, identité…) se déposent sans pouvoir être relues : le manager qui embauche range, la direction consulte.

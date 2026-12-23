@@ -2339,7 +2339,7 @@ export async function monthPlanningData(
   dbx: DB = defaultDb,
 ) {
   assertPermission(ctx, "team.view");
-  if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) throw new Error("Mois invalide");
+  if (!/^(19|20|21)\d{2}-(0[1-9]|1[0-2])$/.test(month)) throw new Error("Mois invalide");
   await requireEstablishment(ctx, establishmentId, dbx);
   const first = `${month}-01`;
   const [yy, mm] = month.split("-").map(Number) as [number, number];

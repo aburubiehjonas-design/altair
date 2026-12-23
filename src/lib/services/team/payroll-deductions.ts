@@ -6,6 +6,7 @@
  * Montants individuels : droit « team.sensitive » (direction, comptable) ; audit de chaque écriture. ALTAIR ne calcule
  * pas la quotité saisissable : le montant vient de l'acte de saisie transmis par le greffe ou le créancier.
  */
+import { isCalendarDay } from "@/lib/format/date-heure";
 import { and, asc, desc, eq, gte, inArray, isNull, lte, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
@@ -29,7 +30,7 @@ async function myEmployee(ctx: AccessContext, dbx: DB) {
   return rows[0] ?? null;
 }
 const isUuid = (v: string) => z.string().uuid().safeParse(v).success;
-const month = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, "Mois au format AAAA-MM");
+const month = z.string().regex(/^(19|20|21)\d{2}-(0[1-9]|1[0-2])$/, "Mois au format AAAA-MM");
 const amount = z
   .string()
   .trim()
@@ -58,7 +59,7 @@ export const deductionSchema = z
       .optional()
       .nullable()
       .transform((v) => v || null)
-      .refine((v) => v === null || /^\d{4}-(0[1-9]|1[0-2])$/.test(v), "Mois de fin au format AAAA-MM"),
+      .refine((v) => v === null || /^(19|20|21)\d{2}-(0[1-9]|1[0-2])$/.test(v), "Mois de fin au format AAAA-MM"),
     amount,
     creditor: optText(160),
     note: optText(500),
@@ -272,8 +273,7 @@ export async function deleteDeduction(ctx: AccessContext, id: string, dbx: DB = 
 export async function markAdvancePaid(ctx: AccessContext, id: string, paidOn: string | null, dbx: DB = defaultDb) {
   assertPermission(ctx, "team.sensitive");
   if (!isUuid(id)) throw new PayrollDeductionError("Acompte introuvable.", { code: "introuvable" });
-  if (paidOn !== null && !/^\d{4}-\d{2}-\d{2}$/.test(paidOn))
-    throw new PayrollDeductionError("Date de versement invalide.");
+  if (paidOn !== null && !isCalendarDay(paidOn)) throw new PayrollDeductionError("Date de versement invalide.");
   const T = schema.payrollDeductions;
   const [r] = await dbx
     .select()
