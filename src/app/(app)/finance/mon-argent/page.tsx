@@ -663,89 +663,96 @@ export default async function MyMoneyPage({
       )}
 
       {links && (
-        <div className="mt-6 grid items-start gap-6 lg:grid-cols-3" data-section="money-links">
+        <div className="mt-6 grid items-start gap-6 xl:grid-cols-3" data-section="money-links">
           {links.losses && (
             <Card data-section="money-losses">
               <CardTitle hint="Au prix d'achat, hors retours fournisseur.">Pertes par motif</CardTitle>
               {links.losses.length === 0 ? (
                 <p className="text-sm text-muted">Aucune perte déclarée.</p>
               ) : (
-                <table className={tableClass}>
-                  <thead>
-                    <tr>
-                      <th>Motif</th>
-                      <th className="text-right">{cur?.label}</th>
-                      <th className="text-right">{y1?.label}</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {links.losses.map((l) => (
-                      <tr key={l.reason} data-loss={l.reason}>
-                        <td>
-                          {l.label}
-                          <span className="block text-xs text-muted">{l.count} fois</span>
-                        </td>
-                        <td className="num text-right">
-                          {l.amountHt === null ? missing : formatEUR(Money.of(l.amountHt))}
-                        </td>
-                        <td className="num text-right text-muted">
-                          {l.previousHt === null ? "—" : formatEUR(Money.of(l.previousHt))}
-                        </td>
+                <div className="overflow-x-auto">
+                  <table className={tableClass}>
+                    <thead>
+                      <tr>
+                        <th>Motif</th>
+                        <th className="text-right">{cur?.label}</th>
+                        <th className="text-right">{y1?.label}</th>
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
+                    </thead>
+                    <tbody>
+                      {links.losses.map((l) => (
+                        <tr key={l.reason} data-loss={l.reason}>
+                          <td>
+                            {l.label}
+                            <span className="block text-xs text-muted">{l.count} fois</span>
+                          </td>
+                          <td className="num text-right">
+                            {l.amountHt === null ? missing : formatEUR(Money.of(l.amountHt))}
+                          </td>
+                          <td className="num text-right text-muted">
+                            {l.previousHt === null ? "—" : formatEUR(Money.of(l.previousHt))}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
               )}
             </Card>
           )}
           <Card data-section="money-marketing">
             <CardTitle hint="Dépenses Marketing face au CA et aux tickets.">Marketing</CardTitle>
-            <table className={tableClass}>
-              <thead>
-                <tr>
-                  <th />
-                  <th className="text-right">Dépensé</th>
-                  <th className="text-right">CA HT</th>
-                  <th className="text-right">Tickets</th>
-                </tr>
-              </thead>
-              <tbody>
-                {links.marketing.map((m) => {
-                  const sh =
-                    m.spendHt && m.revenueHt && !Money.of(m.revenueHt).isZero()
-                      ? `${Money.of(m.spendHt).amount.div(Money.of(m.revenueHt).amount).times(100).toDecimalPlaces(1).toFixed(1).replace(".", ",")} %`
-                      : null;
-                  return (
-                    <tr key={m.label} data-marketing={m.label}>
-                      <td>{m.label}</td>
-                      <td className="num text-right">
-                        {m.spendHt === null ? "—" : formatEUR(Money.of(m.spendHt))}
-                        {sh && <span className="block text-xs text-muted">{sh} du CA</span>}
-                      </td>
-                      <td className="num text-right text-muted">
-                        {m.revenueHt === null ? "—" : formatEUR(Money.of(m.revenueHt))}
-                      </td>
-                      <td className="num text-right text-muted" data-tickets={m.groupedSales ? "groupees" : undefined}>
-                        {m.tickets === null ? (
-                          m.groupedSales ? (
-                            <span
-                              className="text-xs"
-                              title="La caisse envoie des ventes regroupées, pas un ticket par client."
-                            >
-                              Donnée manquante
-                            </span>
+            <div className="overflow-x-auto">
+              <table className={tableClass}>
+                <thead>
+                  <tr>
+                    <th />
+                    <th className="text-right">Dépensé</th>
+                    <th className="text-right">CA HT</th>
+                    <th className="text-right">Tickets</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {links.marketing.map((m) => {
+                    const sh =
+                      m.spendHt && m.revenueHt && !Money.of(m.revenueHt).isZero()
+                        ? `${Money.of(m.spendHt).amount.div(Money.of(m.revenueHt).amount).times(100).toDecimalPlaces(1).toFixed(1).replace(".", ",")} %`
+                        : null;
+                    return (
+                      <tr key={m.label} data-marketing={m.label}>
+                        <td>{m.label}</td>
+                        <td className="num text-right">
+                          {m.spendHt === null ? "—" : formatEUR(Money.of(m.spendHt))}
+                          {sh && <span className="block text-xs text-muted">{sh} du CA</span>}
+                        </td>
+                        <td className="num text-right text-muted">
+                          {m.revenueHt === null ? "—" : formatEUR(Money.of(m.revenueHt))}
+                        </td>
+                        <td
+                          className="num text-right text-muted"
+                          data-tickets={m.groupedSales ? "groupees" : undefined}
+                        >
+                          {m.tickets === null ? (
+                            m.groupedSales ? (
+                              <span
+                                className="text-xs"
+                                title="La caisse envoie des ventes regroupées, pas un ticket par client."
+                              >
+                                Donnée manquante
+                              </span>
+                            ) : (
+                              "—"
+                            )
                           ) : (
-                            "—"
-                          )
-                        ) : (
-                          m.tickets.toLocaleString("fr-FR")
-                        )}
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
+                            m.tickets.toLocaleString("fr-FR")
+                          )}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
           </Card>
           {links.dishes && (
             <Card data-section="money-dishes">
