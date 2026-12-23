@@ -215,6 +215,11 @@ erDiagram
     boolean signature_on_punch
     uuid service_user_id FK
   }
+  user_photos {
+    uuid user_id PK
+    bytea data
+    timestamptz updated_at
+  }
   users {
     uuid id PK
     text email
@@ -237,6 +242,7 @@ erDiagram
     boolean platform_purchasing
     text username
     boolean password_must_change
+    timestamptz photo_at
   }
   customers ||--o{ privacy_requests : "customer_id"
   customers ||--o{ privacy_requests : "organization_id, customer_id"
@@ -283,3 +289,4 @@ erDiagram
   users ||--o{ sessions : "user_id"
   users ||--o{ tablet_devices : "created_by"
   users ||--o{ tablet_devices : "service_user_id"
+  users ||--o{ user_photos : "user_id"

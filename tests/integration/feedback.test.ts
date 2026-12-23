@@ -179,6 +179,8 @@ describe("Idées et demandes à ALTAIR", () => {
     expect(r.counts).toMatchObject({ "a-traiter": 3, toutes: 3, faites: 0 });
     expect(r.items[0]).toMatchObject({ organization: "Soleil", establishment: "Soleil Gare", author: "Lea" });
     expect((await listRequests(altair.userId, { filter: "toutes", q: "gare" })).items).toHaveLength(1);
+    // Sans tenir compte des accents (C14-026).
+    expect((await listRequests(altair.userId, { filter: "toutes", q: "GÀRE" })).items).toHaveLength(1);
     expect((await listRequests(altair.userId, { filter: "toutes", q: "100%_" })).items).toHaveLength(0);
     expect((await listRequests(altair.userId, { filter: "toutes", kind: "idee", page: 99 })).items).toHaveLength(1);
     expect((await readRequestScreenshot(altair.userId, id)).mime).toBe("image/png");

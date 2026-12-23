@@ -251,7 +251,7 @@ export default async function DatabaseTablePage({ params }: { params: Promise<{ 
                       <td>{e.who ?? "Système"}</td>
                       <td>{e.org ?? "Plateforme"}</td>
                       <td className="font-mono text-xs">{e.action}</td>
-                      <td className="text-muted">{e.source ?? "—"}</td>
+                      <td className="text-muted">{e.source ?? "Non précisé"}</td>
                     </tr>
                   ))}
                 </tbody>
