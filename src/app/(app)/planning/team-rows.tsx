@@ -131,7 +131,7 @@ export function TeamRows({ v, team }: { v: PlanningView; team: string }) {
                       </Link>
                     ) : b ? (
                       <span
-                        title={`Compteur : écart cumulé avec le contrat depuis le ${b.since.split("-").reverse().join("/")} (heures validées, sinon planifiées). Indicateur de gestion, pas la paie.`}
+                        title={`Compteur : écart cumulé avec le contrat depuis le ${b.since.split("-").reverse().join("/")} (heures validées, sinon pointées, sinon planifiées). Indicateur de gestion, pas la paie.`}
                         data-cumul
                       >
                         Cumul {signed(b.minutes)}

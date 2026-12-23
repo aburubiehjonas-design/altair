@@ -234,6 +234,12 @@ export const frShort = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`
 export const frDate = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}`;
 const inDays = (n: number) => (n === 0 ? "aujourd'hui" : n === 1 ? "demain" : n < 0 ? `il y a ${-n} j` : `dans ${n} j`);
 const plural = (n: number, w: string) => `${n} ${w}${n > 1 ? "s" : ""}`;
+/** Six noms au plus, puis « et N autres » : une équipe de 40 ne remplit pas l'écran. */
+const names = (l: { name: string }[]) =>
+  l
+    .slice(0, 6)
+    .map((x) => x.name)
+    .join(", ") + (l.length > 6 ? ` et ${plural(l.length - 6, "autre")}` : "");
 const daysFr = (v: D) => `${v.toDecimalPlaces(1).toString().replace(".", ",")} j`;
 
 /**
@@ -340,7 +346,7 @@ export function watchItems(
         key: "visites-retard",
         severity: "rouge",
         title: "Visite médicale en retard",
-        detail: `${plural(late.length, "salarié")} sans visite à jour (${late.map((v) => v.name).join(", ")}) : à convoquer auprès du service de santé au travail`,
+        detail: `${plural(late.length, "salarié")} sans visite à jour (${names(late)}) : à convoquer auprès du service de santé au travail`,
         href: late.length === 1 ? fiche(late[0]!.id) : "/equipe",
         action: "Voir",
       });
@@ -349,7 +355,7 @@ export function watchItems(
         key: "visites",
         severity: "orange",
         title: "Visite médicale",
-        detail: `${plural(visits.length, "salarié")} à convoquer (${visits.map((v) => v.name).join(", ")})`,
+        detail: `${plural(visits.length, "salarié")} à convoquer (${names(visits)})`,
         href: visits.length === 1 ? fiche(visits[0]!.id) : "/equipe",
         action: "Voir",
       });
@@ -399,7 +405,7 @@ export function watchItems(
       detail: `${plural(
         unsigned.reduce((n, e) => n + e.pendingSignatures, 0),
         "document",
-      )} en attente (${unsigned.map((e) => e.name).join(", ")})`,
+      )} en attente (${names(unsigned)})`,
       // Pas de page « signatures » : la fiche de la personne, ou l'équipe quand il y en a plusieurs (noms dans le détail).
       href: unsigned.length === 1 ? `${fiche(unsigned[0]!.id)}?onglet=documents` : "/equipe",
       action: "Voir",

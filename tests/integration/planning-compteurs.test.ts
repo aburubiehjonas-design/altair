@@ -131,4 +131,35 @@ describe("compteurs d'heures du planning", () => {
     const b = await cumulativeBalances(A.ctx, est, "2026-03-23");
     expect(b.get(spring)).toEqual({ minutes: reference(SPRING) - 35 * 60, since: "2026-03-23" });
   });
+
+  it("journée pointée pas encore validée : heures pointées, comme la paie (K-830)", async () => {
+    const before = (await cumulativeBalances(A.ctx, est, "2026-10-26")).get(autumn)!.minutes;
+    const punch = (day: string, kind: "in" | "out", at: string, status = "ok") =>
+      db.insert(schema.clockEvents).values({
+        organizationId: A.ctx.organizationId,
+        establishmentId: est,
+        employeeId: autumn,
+        kind,
+        at: new Date(at),
+        day,
+        source: "borne",
+        status,
+        createdBy: A.ctx.userId,
+      });
+    // Prévu 5 h le 27/10, pointé 7 h : + 2 h.
+    await punch("2026-10-27", "in", "2026-10-27T10:00:00+01:00");
+    await punch("2026-10-27", "out", "2026-10-27T17:00:00+01:00");
+    // Journée validée (8 h) : le pointage ne change rien.
+    await punch("2026-10-22", "in", "2026-10-22T09:00:00+02:00");
+    await punch("2026-10-22", "out", "2026-10-22T12:00:00+02:00");
+    // Venu sans être prévu : + 3 h.
+    await punch("2026-10-28", "in", "2026-10-28T18:00:00+01:00");
+    await punch("2026-10-28", "out", "2026-10-28T21:00:00+01:00");
+    // Pas de départ pointé, ou pointage à valider : les heures prévues restent.
+    await punch("2026-10-20", "in", "2026-10-20T09:00:00+02:00");
+    await punch("2026-10-21", "in", "2026-10-21T20:00:00+02:00", "a_valider");
+    await punch("2026-10-21", "out", "2026-10-21T21:00:00+02:00", "a_valider");
+    const after = (await cumulativeBalances(A.ctx, est, "2026-10-26")).get(autumn)!.minutes;
+    expect(after - before).toBe(5 * 60);
+  });
 });
