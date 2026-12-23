@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import { estErreurNouvelleVersion, rechargerSiNouvelleVersion } from "@/lib/web/nouvelle-version";
+import { signalerErreur } from "@/lib/web/signaler-erreur";
 
 /**
  * Dernier filet (erreur dans la mise en page racine) : page autonome, sans le design d'ALTAIR qui n'a pas pu se charger.
@@ -13,6 +14,7 @@ export default function GlobalError({ error, reset }: { error: Error & { digest?
     if (estErreurNouvelleVersion(error) && rechargerSiNouvelleVersion(error)) return;
     // eslint-disable-next-line react-hooks/set-state-in-effect -- rechargement refusé (déjà fait il y a moins d'une minute, sessionStorage) : écran d'erreur habituel
     setMiseAJour(false);
+    signalerErreur(error);
   }, [error]);
   return (
     <html lang="fr">

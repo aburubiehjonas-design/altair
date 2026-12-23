@@ -5,6 +5,7 @@ import { saveEquipmentAction } from "../actions";
 import { Alert, Button, Input, Label, Select } from "@/components/ui/primitives";
 import type { FormState } from "@/components/ui/action-form";
 import { useKeptSubmit } from "@/components/ui/kept-submit";
+import { sansCoupure } from "@/lib/web/coupure-reseau";
 
 const idle: FormState = { status: "idle", message: null };
 type Kind = { code: string; label: string; min: string | null; max: string | null };
@@ -33,7 +34,7 @@ export function EquipmentForm({
   foods: readonly Food[];
   initial: EquipmentInitial;
 }) {
-  const [s, a, p] = useActionState(saveEquipmentAction, idle);
+  const [s, a, p] = useActionState(sansCoupure(saveEquipmentAction), idle);
   const aSubmit = useKeptSubmit(s, a);
   const [min, setMin] = useState(initial.tempMin);
   const [max, setMax] = useState(initial.tempMax);

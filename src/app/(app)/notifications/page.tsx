@@ -5,6 +5,7 @@ import { listNotifications, markNotificationsRead } from "@/lib/services/core/fe
 import { EmptyState, PageHeader } from "@/components/ui/primitives";
 import { ActionForm } from "@/components/ui/action-form";
 import { clearNotificationsAction } from "./actions";
+import { pathHidden, viewOf } from "@/lib/modules/packs";
 import { frDateTime } from "@/lib/format/date-heure";
 import { groupNotifications } from "@/lib/notifications/group";
 
@@ -16,6 +17,7 @@ export default async function NotificationsPage() {
   // Ouvrir la page vaut lecture : les non lues restent mises en avant pour cet affichage.
   if (list.some((n) => !n.readAt)) await markNotificationsRead(s.ctx);
   const groups = groupNotifications(list);
+  const view = viewOf(s.org);
   return (
     <div className="max-w-3xl">
       {/* Refonte du 20/12/2026 : une seule liste, une ligne par notification (titre, deux lignes de texte au plus, heure),
@@ -85,7 +87,7 @@ export default async function NotificationsPage() {
             );
             return (
               <li key={n.id}>
-                {n.href ? (
+                {n.href && !pathHidden(n.href.split(/[?#]/)[0]!, view) ? (
                   <Link href={n.href} className="block hover:bg-surface-2/60">
                     {inner}
                   </Link>

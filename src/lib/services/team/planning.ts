@@ -53,7 +53,14 @@ import {
 import { fmtCents, monthDeductions } from "@/lib/services/team/payroll-deductions";
 import { departmentOf, publicHolidayOn } from "@/lib/forecast/calendar";
 import { writeAudit } from "@/lib/services/core/audit";
-import { clearNotices, employeeWeek, loadWeek, saveNotice, sendWeekNotice } from "@/lib/services/team/planning-notices";
+import {
+  clearNotices,
+  employeeWeek,
+  guestWeek,
+  loadWeek,
+  saveNotice,
+  sendWeekNotice,
+} from "@/lib/services/team/planning-notices";
 import { changedDays } from "@/lib/team/planning-notices";
 import { teamMailConfig, enqueueMail } from "@/lib/services/core/mail";
 import { requireEstablishment } from "@/lib/services/core/scope";
@@ -1133,22 +1140,16 @@ export async function setWeekPublished(
       .onConflictDoUpdate({ target: [schema.planningWeeks.establishmentId, schema.planningWeeks.weekStart], set });
     const wasPublishedForTeam = !!prior?.publishedAt && (wasAll || (team ? wasTeams.includes(team) : true));
     if (published)
-      emailed = await notifyWeek(tx, ctx.organizationId, establishmentId, monday, wasPublishedForTeam, team);
+      emailed = await notifyWeek(tx, ctx.organizationId, establishmentId, monday, wasPublishedForTeam, team, teams);
     else if (wasPublishedForTeam) {
       emailed = await notifyWithdrawn(tx, ctx.organizationId, establishmentId, monday, team);
-      const out = team
-        ? (
-            await tx
-              .select({ id: schema.employees.id })
-              .from(schema.employees)
-              .where(
-                and(
-                  eq(schema.employees.organizationId, ctx.organizationId),
-                  eq(schema.employees.establishmentId, establishmentId),
-                  eq(schema.employees.team, team),
-                ),
-              )
-          ).map((x) => x.id)
+      const week = team ? await loadWeek(tx, ctx.organizationId, establishmentId, monday) : null;
+      const out = week
+        ? [
+            ...week.emps.filter((e) => e.team === team),
+            // Salarié prêté : sa version part avec l'équipe retirée s'il ne lui reste aucun shift publié ici.
+            ...week.guests.filter((e) => guestWeek(monday, e, week.shifts, teams).empty),
+          ].map((e) => e.id)
         : undefined;
       await clearNotices(tx, ctx.organizationId, establishmentId, monday, out);
     }
@@ -1279,45 +1280,18 @@ async function notifyWithdrawn(
   const cfg = await teamMailConfig(organizationId, tx);
   if (!cfg) return 0;
   const sunday = addDays(monday, 6);
-  const [ss, abs, emps] = await allFor(tx, [
-    () =>
-      tx
-        .select({ e: schema.shifts.employeeId })
-        .from(schema.shifts)
-        .where(
-          and(
-            eq(schema.shifts.establishmentId, establishmentId),
-            gte(schema.shifts.date, monday),
-            lte(schema.shifts.date, sunday),
-          ),
-        ),
-    () =>
-      tx
-        .select({ e: schema.planningAbsences.employeeId })
-        .from(schema.planningAbsences)
-        .where(
-          and(
-            eq(schema.planningAbsences.organizationId, organizationId),
-            gte(schema.planningAbsences.date, monday),
-            lte(schema.planningAbsences.date, sunday),
-          ),
-        ),
-    () =>
-      tx
-        .select()
-        .from(schema.employees)
-        .where(
-          and(
-            eq(schema.employees.organizationId, organizationId),
-            eq(schema.employees.establishmentId, establishmentId),
-          ),
-        ),
-  ]);
-  const concerned = new Set([...ss.map((x) => x.e), ...abs.map((x) => x.e)]);
+  const { shifts, absences, emps, guests, place } = await loadWeek(tx, organizationId, establishmentId, monday);
+  const concerned = [
+    ...emps
+      .filter((e) => !e.archivedAt && (!team || e.team === team) && !employeeWeek(monday, e, shifts, absences).empty)
+      .map((e) => ({ e, place: null })),
+    // Salariés prêtés : seulement ceux qui avaient un shift dans ce qui est retiré.
+    ...guests.filter((e) => !guestWeek(monday, e, shifts, team ? [team] : null).empty).map((e) => ({ e, place })),
+  ];
   let n = 0;
-  for (const e of emps) {
-    if (!e.email || e.archivedAt || !concerned.has(e.id) || (team && e.team !== team)) continue;
-    const m = planningWithdrawnMail({ firstName: e.firstName, monday, sunday, sender: cfg.senderName });
+  for (const { e, place: at } of concerned) {
+    if (!e.email) continue;
+    const m = planningWithdrawnMail({ firstName: e.firstName, monday, sunday, sender: cfg.senderName, place: at });
     if (await enqueueMail(tx, organizationId, { kind: "planning", to: e.email, ...m }, cfg)) n++;
   }
   return n;
@@ -1328,16 +1302,29 @@ async function notifyWeek(
   organizationId: string,
   establishmentId: string,
   monday: string,
-  changed: boolean,
+  already: boolean,
   team: string | null = null,
+  publishedTeams: string[] | null = null,
 ) {
   const cfg = await teamMailConfig(organizationId, tx);
-  const { shifts, absences, emps, notices } = await loadWeek(tx, organizationId, establishmentId, monday);
+  const week = await loadWeek(tx, organizationId, establishmentId, monday);
+  const { shifts, absences, notices } = week;
+  const versionOf = (id: string) => notices.find((x) => x.employeeId === id);
   let n = 0;
-  for (const e of emps) {
-    if (e.archivedAt || (team && e.team !== team)) continue;
-    const cur = employeeWeek(monday, e, shifts, absences);
-    const prev = notices.find((x) => x.employeeId === e.id);
+  const people = [
+    ...week.emps
+      .filter((e) => !e.archivedAt && (!team || e.team === team))
+      .map((e) => ({ e, place: null, changed: already, cur: employeeWeek(monday, e, shifts, absences) })),
+    // Salariés prêtés par un autre restaurant : leurs shifts ici, dans les équipes publiées ; déjà prévenus = « modifié ».
+    ...week.guests.map((e) => ({
+      e,
+      place: week.place,
+      changed: !!versionOf(e.id),
+      cur: guestWeek(monday, e, shifts, publishedTeams),
+    })),
+  ];
+  for (const { e, place, changed, cur } of people) {
+    const prev = versionOf(e.id);
     // v0.395 : la version envoyée est gardée ; à une republication, seuls les salariés dont les horaires ont changé sont prévenus.
     if (cur.empty && !prev?.lines.length) continue;
     const days = changed && prev ? changedDays(prev.lines, cur.lines) : [];
@@ -1358,6 +1345,7 @@ async function notifyWeek(
         changed,
         changedDays: days,
         cfg,
+        place,
       })
     )
       n++;

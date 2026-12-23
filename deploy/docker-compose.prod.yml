@@ -126,6 +126,8 @@ services:
       APP_URL: ${APP_URL:-}
       GOOGLE_OAUTH_CLIENT_ID: ${GOOGLE_OAUTH_CLIENT_ID:-}
       GOOGLE_OAUTH_CLIENT_SECRET: ${GOOGLE_OAUTH_CLIENT_SECRET:-}
+      # Suivi des erreurs (Sentry, v0.840.1) : vide = éteint, rien n'est envoyé.
+      SENTRY_DSN: ${SENTRY_DSN:-}
       META_APP_ID: ${META_APP_ID:-}
       META_APP_SECRET: ${META_APP_SECRET:-}
       # Cartes de fidélité dans les Wallet (v0.571), valeurs longues en base64.
