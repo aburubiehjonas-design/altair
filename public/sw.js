@@ -52,6 +52,8 @@ self.addEventListener("push", (event) => {
   }));
 });
 
+// Pages sans saisie : relues pour montrer l'alerte qui vient d'arriver.
+const LIVE_PAGES = new Set(["/notifications", "/mon-planning/notifications", "/haccp"]);
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
   const href = (event.notification.data && event.notification.data.href) || "/notifications";
@@ -61,7 +63,7 @@ self.addEventListener("notificationclick", (event) => {
     const mine = all.filter((c) => new URL(c.url).origin === self.location.origin && "focus" in c);
     // Page déjà ouverte : on y revient. Sinon une nouvelle fenêtre, pour ne pas effacer une saisie en cours ailleurs.
     const same = mine.find((c) => new URL(c.url).pathname === new URL(url).pathname);
-    if (same) { await same.focus(); if (same.url !== url && "navigate" in same) await same.navigate(url); return; }
+    if (same) { await same.focus(); if ((same.url !== url || LIVE_PAGES.has(new URL(url).pathname)) && "navigate" in same) await same.navigate(url); return; }
     try { if (await self.clients.openWindow(url)) return; } catch { /* ouverture refusée : la fenêtre déjà ouverte */ }
     if (mine[0]) { await mine[0].focus(); if ("navigate" in mine[0]) await mine[0].navigate(url); }
   })());

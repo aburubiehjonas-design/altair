@@ -110,6 +110,8 @@ export async function setDeviceCookie(token: string) {
 /* Jeton de notification de l'application des stores enregistré par ce téléphone (APP-05) : oublié à la déconnexion. */
 const PUSH_DEVICE_COOKIE = PROD ? "__Host-altair_push_device" : "altair_push_device";
 export async function setPushDeviceCookie(id: string) {
+  // Inchangé : ne rien écrire, un témoin posé par une action fait redessiner toute la page.
+  if ((await cookies()).get(PUSH_DEVICE_COOKIE)?.value === id) return;
   (await cookies()).set(PUSH_DEVICE_COOKIE, id, {
     httpOnly: true,
     secure: PROD,
@@ -124,6 +126,26 @@ export async function takePushDeviceCookie(): Promise<string | null> {
   const v = c.get(PUSH_DEVICE_COOKIE)?.value ?? null;
   if (v) c.delete(PUSH_DEVICE_COOKIE);
   return v;
+}
+
+/* Navigateur retiré par la déconnexion (v0.899) : la personne dont il était l'appareil, pour le lui remettre à sa prochaine
+   connexion. Le bouton « Retirer » n'en laisse pas : un appareil retiré à la main ne revient jamais tout seul. */
+const PUSH_BACK_COOKIE = PROD ? "__Host-altair_push_back" : "altair_push_back";
+export async function setPushBackCookie(userId: string) {
+  (await cookies()).set(PUSH_BACK_COOKIE, userId, {
+    httpOnly: true,
+    secure: PROD,
+    sameSite: "lax",
+    path: "/",
+    maxAge: 90 * 86400,
+  });
+}
+/** Vrai une seule fois si la déconnexion de cette personne a retiré ce navigateur. */
+export async function takePushBack(userId: string): Promise<boolean> {
+  const c = await cookies();
+  if (c.get(PUSH_BACK_COOKIE)?.value !== userId) return false;
+  c.delete(PUSH_BACK_COOKIE);
+  return true;
 }
 
 /* Tablette appairée (borne de pointage, tablette HACCP) : jeton longue durée, et jeton court du salarié identifié par PIN. */

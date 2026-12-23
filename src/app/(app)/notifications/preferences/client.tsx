@@ -4,7 +4,7 @@ import { useEffect, useState, useTransition } from "react";
 import { showToast } from "@/components/ui/toast";
 import { useClientValue } from "@/lib/react/use-client-value";
 import { pushPublicKeyAction, savePushAction, togglePreferenceAction } from "../actions";
-import { b64ToBytes, keepWebPush, webPushInput } from "@/lib/notify/web-push-client";
+import { b64ToBytes, webPushInput } from "@/lib/notify/web-push-client";
 import { activateNativePush, nativePushAvailable } from "@/components/shell/app-push";
 
 /** Interrupteur d'un canal pour un sujet (enregistré tout de suite). */
@@ -118,11 +118,7 @@ export function PushActivate() {
           (await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64ToBytes(key) }));
         const r = await savePushAction(webPushInput(sub));
         setMsg(r.message);
-        if (r.status === "success") {
-          setState("on");
-          // La déconnexion retire cet appareil ; à la prochaine connexion de la même personne, il revient tout seul.
-          await keepWebPush(true);
-        }
+        if (r.status === "success") setState("on");
       } catch (e) {
         setMsg(
           estCoupureReseau(e) ? GESTE_COUPURE : `Activation impossible : ${(e as Error).message ?? "erreur inconnue"}.`,

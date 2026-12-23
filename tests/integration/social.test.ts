@@ -78,8 +78,8 @@ const local = (d: Date) =>
 
 beforeAll(async () => {
   await resetTestDatabase();
-  A = await makeTenant("Social");
-  B = await makeTenant("Autre");
+  A = await makeTenant("Social", "owner", ["marketing"]);
+  B = await makeTenant("Autre", "owner", ["marketing"]);
   const co = await createCompany(A.ctx, { legalName: "Social SAS" });
   est = (await createEstablishment(A.ctx, { companyId: co.id, name: "Le Soleil Test", city: "Paris" })).id;
 });

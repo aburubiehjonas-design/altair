@@ -19,14 +19,14 @@ import { Pager } from "@/components/ui/pager";
 import { EmptyState, PageHeader } from "@/components/ui/primitives";
 import { clearNotificationsAction, readAllNotificationsAction } from "@/app/(app)/notifications/actions";
 import type { AccessContext } from "@/lib/auth/permissions";
-import { listNotifications, markNotificationsRead } from "@/lib/services/core/feedback";
+import { listNotifications } from "@/lib/services/core/feedback";
 import { groupNotifications, notificationDay } from "@/lib/notifications/group";
 import { categoryOf } from "@/lib/notify/catalog";
 import { showsUrgent } from "@/lib/notify/priority";
 import { fmtTime, frDateTime } from "@/lib/format/date-heure";
 import { pluriel } from "@/lib/format/pluriel";
-import { BellCount } from "./bell";
-import { DeleteLine } from "./delete-line";
+import { MarkRead } from "./bell";
+import { NotificationLine } from "./line";
 
 const ICON: Record<string, LucideIcon> = {
   planning: CalendarDays,
@@ -73,7 +73,6 @@ export async function NotificationList({
     filter: onlyUnread ? "non_lues" : "toutes",
   });
   const fresh = l.items.filter((n) => !n.readAt).map((n) => n.id);
-  await markNotificationsRead(ctx, fresh);
   const left = l.unread - fresh.length;
   const now = new Date();
   const days = new Map<string, ReturnType<typeof groupNotifications<(typeof l.items)[number]>>>();
@@ -83,7 +82,7 @@ export async function NotificationList({
   }
   return (
     <div className="max-w-3xl" data-notifications>
-      <BellCount n={left} />
+      <MarkRead ids={fresh} left={left} />
       <PageHeader
         title="Notifications"
         meta={
@@ -107,7 +106,7 @@ export async function NotificationList({
                 action={clearNotificationsAction}
                 submit="Tout supprimer"
                 pending="Suppression…"
-                confirm={`Supprimer ${l.total > 1 ? `vos ${l.total} notifications` : "votre notification"} ? Elles ne pourront pas être retrouvées.`}
+                confirm="Supprimer toutes vos notifications ? Elles ne pourront pas être retrouvées."
                 className="space-y-0"
                 buttonClass={`${quiet} text-danger hover:bg-danger/8`}
               />
@@ -134,7 +133,7 @@ export async function NotificationList({
       ) : (
         <div className="space-y-5">
           {[...days].map(([day, groups]) => (
-            <section key={day}>
+            <section key={day} className="[&:not(:has(li))]:hidden">
               <h2 className="mb-1.5 px-1 text-sm font-semibold text-muted first-letter:uppercase">{day}</h2>
               <ul className="divide-y divide-border overflow-hidden rounded-[var(--radius-card)] border border-border bg-surface">
                 {groups.map(({ first: n, count, oldestAt, unread, ids }) => {
@@ -181,7 +180,7 @@ export async function NotificationList({
                     </div>
                   );
                   return (
-                    <li key={n.id} className="flex items-start" data-notif>
+                    <NotificationLine key={n.id} ids={ids} title={n.title}>
                       {href ? (
                         <Link href={href} prefetch={false} className="min-w-0 flex-1 hover:bg-surface-2/60">
                           {inner}
@@ -189,8 +188,7 @@ export async function NotificationList({
                       ) : (
                         <div className="min-w-0 flex-1">{inner}</div>
                       )}
-                      <DeleteLine ids={ids} title={n.title} />
-                    </li>
+                    </NotificationLine>
                   );
                 })}
               </ul>

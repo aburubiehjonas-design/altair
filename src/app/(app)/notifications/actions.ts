@@ -2,7 +2,7 @@
 import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
 import { storeAppFromUserAgent } from "@/lib/pwa/store-apps";
-import { requirePage, setPushDeviceCookie } from "@/lib/auth/session";
+import { requirePage, setPushDeviceCookie, takePushBack } from "@/lib/auth/session";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import {
   NotificationError,
@@ -17,7 +17,7 @@ import {
 } from "@/lib/services/core/notification-center";
 import { clearNotifications, deleteNotifications, markNotificationsRead } from "@/lib/services/core/feedback";
 import type { FormState } from "@/components/ui/action-form";
-import { asBoolean, asForm, asText } from "@/lib/web/action-args";
+import { asBoolean, asForm, asText, asTexts } from "@/lib/web/action-args";
 
 async function guard(fn: () => Promise<string>, path: string): Promise<FormState> {
   try {
@@ -86,29 +86,26 @@ export async function savePushAction(sub: {
 }
 
 /**
- * Navigateur déjà abonné, à l'ouverture d'ALTAIR (audit 360°, chantier 16). `mine` : la personne connectée est celle qui a
- * activé les notifications ici ; son appareil, retiré à la déconnexion, est remis. Sinon rien n'est enregistré : une autre
- * personne connectée sur cet ordinateur n'est jamais abonnée sans l'avoir demandé.
+ * Navigateur déjà abonné, à l'ouverture d'ALTAIR (audit 360°, chantier 16) : retiré par la déconnexion de cette personne, il
+ * lui est remis. Jamais remis après « Retirer », ni donné à une autre personne connectée sur cet ordinateur.
  */
 export async function keepWebPushAction(sub: {
   endpoint: string;
   keys: { p256dh: string; auth: string };
   label: string;
-  mine: boolean;
-}): Promise<{ active: boolean; userId: string }> {
+}): Promise<void> {
   const s = await requirePage();
+  if (s.assistance) return;
   try {
     const id = await keepPushDevice(
       s.ctx,
       { endpoint: asText(sub?.endpoint), keys: sub?.keys, label: asText(sub?.label) },
-      asBoolean(sub?.mine),
+      await takePushBack(s.user.id),
     );
     if (id) await setPushDeviceCookie(id);
-    return { active: !!id, userId: s.user.id };
   } catch (e) {
     if (!(e instanceof NotificationError) && (e as { name?: string }).name !== "ZodError")
       console.error("[notifications navigateur]", e);
-    return { active: false, userId: s.user.id };
   }
 }
 
@@ -156,14 +153,24 @@ export async function clearNotificationsAction(_p: FormState): Promise<FormState
   }, "/notifications");
 }
 
-/** Supprime une ligne de la cloche (et ses répétitions du jour). */
-export async function deleteNotificationAction(_p: FormState, f: FormData): Promise<FormState> {
-  f = asForm(f);
+/** Supprime une ligne de la cloche (et ses répétitions du jour). La page n'est pas redessinée : la ligne se retire seule. */
+export async function deleteNotificationAction(ids: string[]): Promise<FormState> {
+  ids = asTexts(ids);
   const s = await requirePage();
-  return guard(async () => {
-    const n = await deleteNotifications(s.ctx, String(f.get("ids") ?? "").split(","));
-    return n ? "Notification supprimée." : "Déjà supprimée.";
-  }, "/notifications");
+  try {
+    const n = await deleteNotifications(s.ctx, ids);
+    return { status: "success", message: n ? "Notification supprimée." : "Déjà supprimée." };
+  } catch (e) {
+    console.error("[notifications]", e);
+    return { status: "error", message: "Erreur technique : rien n'a été supprimé." };
+  }
+}
+
+/** Lignes affichées à l'écran : marquées comme lues sans redessiner la page (« Pas encore lues » se viderait sous les yeux). */
+export async function readNotificationsAction(ids: string[]): Promise<void> {
+  ids = asTexts(ids);
+  const s = await requirePage();
+  await markNotificationsRead(s.ctx, ids.filter((x) => /^[0-9a-f-]{36}$/i.test(x)).slice(0, 100));
 }
 
 export async function readAllNotificationsAction(_p: FormState): Promise<FormState> {

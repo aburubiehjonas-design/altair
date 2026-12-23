@@ -10,7 +10,7 @@ export function WebPushKeep({ userId, orgId }: { userId: string; orgId: string }
   useEffect(() => {
     if (/\bAltairApp\//.test(navigator.userAgent)) return;
     if (!("Notification" in window) || Notification.permission !== "granted" || !("serviceWorker" in navigator)) return;
-    void import("@/lib/notify/web-push-client").then((m) => m.keepWebPush(false, userId)).catch(() => undefined);
+    void import("@/lib/notify/web-push-client").then((m) => m.keepWebPush()).catch(() => undefined);
   }, [userId, orgId]);
   return null;
 }

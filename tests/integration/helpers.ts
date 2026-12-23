@@ -76,7 +76,8 @@ export async function resetTestDatabase() {
 }
 
 let n = 0;
-export async function makeTenant(name: string, role: Role = "owner") {
+/** `packs` : modules ouverts, sinon ceux par défaut de la base (HACCP, RH, Achats). Un module fermé n'envoie aucune notification. */
+export async function makeTenant(name: string, role: Role = "owner", packs?: string[]) {
   n++;
   const userId = await createUser({
     email: `${name.toLowerCase()}-${n}@test.local`,
@@ -85,7 +86,7 @@ export async function makeTenant(name: string, role: Role = "owner") {
   });
   const [org] = await db
     .insert(schema.organizations)
-    .values({ name, slug: `${name.toLowerCase()}-${n}` })
+    .values({ name, slug: `${name.toLowerCase()}-${n}`, ...(packs && { modulePacks: packs }) })
     .returning();
   await db.insert(schema.memberships).values({ userId, organizationId: org!.id, role });
   await db.update(schema.users).set({ createdByOrganizationId: org!.id }).where(eq(schema.users.id, userId));

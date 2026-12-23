@@ -4,16 +4,23 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Bell } from "lucide-react";
 import { pluriel } from "@/lib/format/pluriel";
+import { readNotificationsAction } from "@/app/(app)/notifications/actions";
 import { bellMayAsk } from "@/lib/notifications/bell-refresh";
 
 const EVENT = "altair:non-lues";
 const TICK_MS = 60_000;
 
-/** Posé par la page des notifications : la cloche affiche tout de suite ce qui reste à lire, sans attendre. */
-export function BellCount({ n }: { n: number }) {
+/** Posé par la liste : une fois affichées, ses lignes sont marquées comme lues et la cloche dit ce qui reste. */
+export function MarkRead({ ids, left }: { ids: string[]; left: number }) {
+  const key = ids.join(",");
   useEffect(() => {
-    window.dispatchEvent(new CustomEvent(EVENT, { detail: n }));
-  }, [n]);
+    const tell = () => {
+      window.dispatchEvent(new CustomEvent(EVENT, { detail: left }));
+    };
+    if (!key) return tell();
+    // Coupure de réseau : elles restent non lues, la cloche garde son nombre.
+    void readNotificationsAction(key.split(",")).then(tell, () => undefined);
+  }, [key, left]);
   return null;
 }
 
@@ -26,16 +33,20 @@ export function BellCount({ n }: { n: number }) {
 export function NotificationBell({ initial, href = "/notifications" }: { initial: number; href?: string }) {
   const path = usePathname();
   // Un nouveau rendu du serveur (autre société, action) l'emporte sur la dernière valeur lue ici.
-  const [live, setLive] = useState<{ base: number; n: number } | null>(null);
-  const n = live && live.base === initial ? live.n : initial;
+  const [seen, setSeen] = useState(initial);
+  const [live, setLive] = useState<number | null>(null);
+  if (seen !== initial) {
+    setSeen(initial);
+    setLive(null);
+  }
+  const n = live ?? initial;
   const [news, setNews] = useState("");
-  const now = useRef({ base: initial, n, asked: 0, active: 0, path });
+  const now = useRef({ n, asked: 0, active: 0, path });
   const link = useRef<HTMLAnchorElement>(null);
   const askNow = useRef<(() => void) | null>(null);
   useEffect(() => {
-    now.current.base = initial;
     now.current.n = n;
-  }, [initial, n]);
+  }, [n]);
 
   useEffect(() => {
     const r = now.current;
@@ -44,7 +55,7 @@ export function NotificationBell({ initial, href = "/notifications" }: { initial
     const shown = () => !!link.current?.getClientRects().length;
     const show = (v: number) => {
       if (v > r.n) setNews(pluriel(v - r.n, "nouvelle notification", "nouvelles notifications"));
-      setLive({ base: r.base, n: v });
+      setLive(v);
       r.asked = Date.now();
     };
     const ask = async (why: "page" | "retour" | "minute") => {

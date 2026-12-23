@@ -45,11 +45,14 @@ export async function NotificationSettings({
         Pas de bouton à cliquer : chaque case est enregistrée dès que vous la touchez.
       </p>
       <div className="mt-3 space-y-3 empty:hidden">
-        {!p.mailActive && (
+        {!p.mailActive && !p.mailLimit && (
           <Alert tone="warning" title="Aucun e-mail ne part en ce moment : aucune boîte d'envoi n'est connectée." />
         )}
-        {p.mailActive && p.mailLimit && (
-          <Alert tone="warning" title="La limite d'e-mails du jour est atteinte : les suivants partiront demain." />
+        {p.mailLimit && (
+          <Alert
+            tone="warning"
+            title="La limite d'e-mails du jour est atteinte : jusqu'à demain, vos notifications arrivent dans ALTAIR et sur vos appareils, pas par e-mail."
+          />
         )}
         {p.mailFailure && (
           <Alert
@@ -133,8 +136,9 @@ export async function NotificationSettings({
               La nuit, seulement les urgences
             </p>
             <p className="mt-0.5 text-xs leading-snug text-muted">
-              De {NIGHT_FROM} h à {NIGHT_TO} h, seules une température hors plage, une panne ou une alerte de sécurité
-              font sonner vos appareils. Le reste arrive à {NIGHT_TO} h.
+              De {NIGHT_FROM} h à {NIGHT_TO} h, vos appareils ne sonnent que pour ce qui ne peut pas attendre :
+              température hors plage, panne, alerte de sécurité, pointage oublié, horaires changés pour le lendemain. Le
+              reste arrive à {NIGHT_TO} h.
             </p>
           </div>
         </div>

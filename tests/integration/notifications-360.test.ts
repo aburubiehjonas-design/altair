@@ -87,6 +87,46 @@ describe("doublons", () => {
   });
 });
 
+describe("contre-audit", () => {
+  it("deux changements de planning au même texte : les deux partent, l'e-mail porte les vrais horaires", async () => {
+    const change = (hours: string) =>
+      dispatchNotification(db, A.org.id, [staff.userId], {
+        category: "planning",
+        title: "Planning modifié : semaine du 21/12",
+        body: "Jours changés : lundi. 35 h prévues.",
+        href: "/mon-planning",
+        email: () => ({ subject: "Planning modifié", text: hours }),
+      });
+    await change("lundi 10 h à 18 h");
+    await change("lundi 11 h à 19 h");
+    expect((await listNotifications(staff)).total).toBe(2);
+  });
+  it("téléphone passé à un autre compte : ce qui attendait pour l'ancien ne s'y affiche pas", async () => {
+    await savePushSubscription(staff, web("partage"));
+    await alert("Écart de Sam", "ecart_en_retard");
+    await savePushSubscription(A.ctx, web("partage"));
+    expect(await deliverPendingPush()).toEqual({ sent: 0, failed: 1 });
+    expect(sentPushLog).toHaveLength(0);
+  });
+  it("une urgence prévient toutes les applications, le reste seulement la bonne", async () => {
+    const { saveNativePushSubscription } = await import("@/lib/services/core/notification-center");
+    await saveNativePushSubscription(staff, { platform: "ios", token: "a".repeat(64), app: "haccp" });
+    await saveNativePushSubscription(staff, { platform: "ios", token: "b".repeat(64), app: "planning" });
+    expect((await alert("Chambre froide hors plage")).push).toBe(2);
+    expect((await alert("Thermomètre à vérifier", "thermometre_a_verifier")).push).toBe(1);
+  });
+  it("horaires changés pour demain matin : envoyés même la nuit", async () => {
+    await savePushSubscription(staff, web("demain"));
+    process.env.ALTAIR_PUSH_NIGHT = "on";
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-12-23T01:10:00Z") });
+    const n = { category: "planning", title: "Planning modifié", href: "/mon-planning" };
+    await dispatchNotification(db, A.org.id, [staff.userId], { ...n, nightOk: true });
+    await dispatchNotification(db, A.org.id, [staff.userId], { ...n, title: "Planning publié" });
+    await deliverPendingPush();
+    expect(sentPushLog.map((x) => x.payload.title)).toEqual(["Planning modifié"]);
+  });
+});
+
 describe("silence de la nuit", () => {
   const night = () => {
     process.env.ALTAIR_PUSH_NIGHT = "on";

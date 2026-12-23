@@ -48,6 +48,7 @@ import {
 } from "@/lib/notify/native-push";
 import { NIGHT_PREF, nightDeferral, pushLevel, pushTag } from "@/lib/notify/priority";
 import { devicesForHref } from "@/lib/notify/devices";
+import { createFlusher } from "@/lib/notify/flusher";
 import { STORE_APPS } from "@/lib/pwa/store-apps";
 import { withoutTenant } from "@/lib/db/tenant";
 import { writeAudit } from "@/lib/services/core/audit";
@@ -86,6 +87,8 @@ export interface NotificationInput {
     | false;
   /** Modèle de SMS préparé par le module (variables {{…}} acceptées), sinon le modèle par défaut. Un modèle de l'organisation l'emporte. */
   sms?: string | null;
+  /** Ne peut pas attendre la fin de la nuit (horaires changés pour aujourd'hui ou demain matin). */
+  nightOk?: boolean;
 }
 export interface DispatchResult {
   inApp: number;
@@ -94,7 +97,10 @@ export interface DispatchResult {
   sms: number;
 }
 
-/** La même notification (même personne, même texte, même lien) n'est pas renvoyée dans ce délai : double clic, deux passes. */
+/**
+ * La même notification (même personne, même texte, même lien) n'est pas renvoyée dans ce délai. Jamais quand l'e-mail porte un
+ * contenu à lui (horaires d'un planning) : deux textes identiques dans la cloche peuvent annoncer deux changements.
+ */
 const REPEAT_MS = 10 * 60_000;
 /** Silence de la nuit coupé pour les tests, qui tournent à n'importe quelle heure. */
 const nightSilence = () => process.env.ALTAIR_PUSH_NIGHT !== "off";
@@ -153,14 +159,15 @@ export async function dispatchNotification(
     .where(eq(schema.organizations.id, organizationId));
   // Module fermé par le restaurant : plus aucune notification de ce sujet (il n'est plus dans « Mes notifications », la
   // personne ne pouvait donc pas la couper, et son lien ramenait à l'accueil).
-  if (org && cat.modules?.length) {
+  // Sauf les réservations : un client peut annuler une table déjà prise après la fermeture du module.
+  if (org && cat.modules?.length && cat.code !== "reservations") {
     const view = viewOf(org);
     if (!cat.modules.some((m) => moduleVisible(m, view))) return res;
   }
   const kind = n.kind ?? cat.code;
   const now = new Date();
   const repeated = new Set(
-    kind === "test"
+    kind === "test" || typeof n.email === "function"
       ? []
       : (
           await dbx
@@ -198,7 +205,7 @@ export async function dispatchNotification(
   const saved = (u: string, c: Channel) =>
     prefs.find((p) => p.userId === u && p.category === cat.code && p.channel === c)?.enabled;
   const quietNight = (u: string) => prefs.find((p) => p.userId === u && p.category === NIGHT_PREF)?.enabled ?? true;
-  const later = nightSilence() ? nightDeferral(kind, now) : null;
+  const later = nightSilence() && !n.nightOk ? nightDeferral(kind, now) : null;
   const want = (u: string, c: Channel) => resolveEnabled(cat.code, c, saved(u, c));
   // Personnalisation des modèles retirée (v0.569, demande du porteur du 18/12/2026) : le texte par défaut part toujours ;
   // les modèles déjà enregistrés sont gardés en base mais plus utilisés.
@@ -290,7 +297,7 @@ export async function dispatchNotification(
     if (cat.channels.push.mode !== "none" && cat.channels.push.mode !== "elsewhere" && want(p.id, "push")) {
       const m = renderFor("push", tpl("push") ?? DEFAULT_TEMPLATES.push, vars);
       const mine = subs.filter((x) => x.userId === p.id);
-      for (const s of devicesForHref(mine, href)) {
+      for (const s of pushLevel(cat.code, kind) === "urgent" ? mine : devicesForHref(mine, href)) {
         await dbx.insert(D).values({
           ...base,
           userId: p.id,
@@ -411,6 +418,14 @@ async function deliverOnePush(
       .where(eq(D.id, d.id));
     return "echec";
   }
+  // Téléphone partagé passé à un autre compte entre-temps (un push de nuit attend jusqu'à 8 h) : rien de l'ancien ne s'y affiche.
+  if (s.userId !== d.userId || s.organizationId !== d.organizationId) {
+    await dbx
+      .update(D)
+      .set({ status: "echec", error: "Appareil passé à un autre compte.", payload: null, nextAttemptAt: null })
+      .where(eq(D.id, d.id));
+    return "echec";
+  }
   const message = {
     title: d.title,
     body: d.payload.body,
@@ -524,13 +539,6 @@ export async function deliverPendingPush(
   return { sent, failed };
 }
 
-const g = globalThis as {
-  __altairPushFlush?: NodeJS.Timeout | null;
-  __altairMailFlush?: Map<string, NodeJS.Timeout>;
-};
-/** Nouvelles passes quand la première ne trouve rien : la transaction qui a créé l'alerte n'était pas finie. */
-const FLUSH_AGAIN_MS = [15_000, 60_000] as const;
-
 /** Prochain nouvel essai prévu dans la demi-heure (échec passager), en millisecondes ; null : aucun. */
 async function nextPushRetryMs(dbx: DB = defaultDb): Promise<number | null> {
   const [r] = await dbx
@@ -541,39 +549,41 @@ async function nextPushRetryMs(dbx: DB = defaultDb): Promise<number | null> {
   return ms !== null && ms < 35 * 60_000 ? Math.max(1000, ms + 1000) : null;
 }
 
+const g = globalThis as { __altairPushFlush?: () => void; __altairMailFlush?: Map<string, () => void> };
+
 /**
- * Envoi des push juste après la transaction qui les a créés (2 s), sans attendre la passe du planificateur (15 minutes) ;
- * un échec passager est retenté à son heure (1, 5 puis 30 minutes). Hors isolation de la requête (ADR-180) : la file est
- * commune à toutes les organisations.
+ * Envoi des push juste après la transaction qui les a créés, sans attendre la passe du planificateur (15 minutes) ; un échec
+ * passager est retenté à son heure (1, 5 puis 30 minutes). Hors isolation de la requête (ADR-180) : la file est commune à
+ * toutes les organisations.
  */
-function schedulePushFlush(delay = 2000, again = 0) {
-  if (process.env.ALTAIR_ENV === "test" || g.__altairPushFlush) return;
-  g.__altairPushFlush = setTimeout(() => {
-    g.__altairPushFlush = null;
-    void withoutTenant(async () => {
-      const r = await deliverPendingPush();
-      const wait = FLUSH_AGAIN_MS[again];
-      if (!r.sent && !r.failed && wait) return schedulePushFlush(wait, again + 1);
-      const retry = await nextPushRetryMs();
-      if (retry !== null) schedulePushFlush(retry, FLUSH_AGAIN_MS.length);
-    }).catch((e) => console.error("[notifications push]", e));
-  }, delay);
-  g.__altairPushFlush.unref?.();
+function schedulePushFlush() {
+  if (process.env.ALTAIR_ENV === "test") return;
+  g.__altairPushFlush ??= createFlusher({
+    first: 2000,
+    run: () => withoutTenant(() => deliverPendingPush()),
+    next: () => withoutTenant(() => nextPushRetryMs()),
+    onError: (e) => console.error("[notifications push]", e),
+  });
+  g.__altairPushFlush();
 }
 
-/** E-mails de notification envoyés 3 s après, comme les push : une alerte de température attendait jusqu'à 15 minutes. */
+/** E-mails de notification envoyés juste après, comme les push : une alerte de température attendait jusqu'à 15 minutes. */
 function scheduleMailFlush(organizationId: string) {
   if (process.env.ALTAIR_ENV === "test") return;
-  const timers = (g.__altairMailFlush ??= new Map());
-  if (timers.has(organizationId)) return;
-  const t = setTimeout(() => {
-    timers.delete(organizationId);
-    void withoutTenant(async () => {
-      for (let i = 0; i < 10; i++) if ((await deliverOutbox(organizationId)).sent < 50) break;
-    }).catch((e) => console.error("[notifications e-mail]", e));
-  }, 3000);
-  t.unref?.();
-  timers.set(organizationId, t);
+  const all = (g.__altairMailFlush ??= new Map());
+  let flush = all.get(organizationId);
+  if (!flush) {
+    flush = createFlusher({
+      first: 3000,
+      run: () =>
+        withoutTenant(async () => {
+          for (let i = 0; i < 10; i++) if ((await deliverOutbox(organizationId)).sent < 50) break;
+        }),
+      onError: (e) => console.error("[notifications e-mail]", e),
+    });
+    all.set(organizationId, flush);
+  }
+  flush();
 }
 
 /**
@@ -890,7 +900,7 @@ export async function savePushSubscription(
 
 /**
  * Navigateur déjà abonné, à l'ouverture d'ALTAIR. Renvoie son identifiant s'il est enregistré pour cette personne ici ; sinon
- * le remet quand `mine` (la même personne l'avait activé, sa déconnexion l'a retiré) et qu'il n'est rattaché nulle part :
+ * le remet quand `mine` (sa propre déconnexion l'a retiré, jamais le bouton « Retirer ») et qu'il n'est rattaché nulle part :
  * jamais pris à une autre personne, ni déplacé d'une société à l'autre par une simple visite.
  */
 export async function keepPushDevice(

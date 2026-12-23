@@ -83,13 +83,22 @@ const parisClock = new Intl.DateTimeFormat("en-GB", {
   hourCycle: "h23",
 });
 
+/** Jours que concerne une nuit en cours : horaires changés pour l'un d'eux, le salarié doit le savoir avant de dormir. */
+export function nightDays(now: Date): string[] {
+  const day = new Intl.DateTimeFormat("fr-CA", { timeZone: "Europe/Paris" });
+  return [...new Set([day.format(now), day.format(new Date(now.getTime() + NIGHT_TO * 3600_000))])];
+}
+
 /** Heure à laquelle envoyer le push s'il tombe la nuit et peut attendre ; null : tout de suite. */
 export function nightDeferral(kind: string, now: Date): Date | null {
   if (NIGHT_OK.has(kind)) return null;
   const [h = 0, m = 0] = parisClock.format(now).split(":").map(Number);
   if (h >= NIGHT_TO && h < NIGHT_FROM) return null;
   const minutes = ((NIGHT_TO + 24 - h) % 24) * 60 - m;
-  return new Date(now.getTime() + minutes * 60_000);
+  const at = new Date(now.getTime() + minutes * 60_000);
+  // Nuit du changement d'heure : une heure de plus ou de moins pour tomber sur 7 h.
+  const got = Number(parisClock.format(at).slice(0, 2));
+  return new Date(at.getTime() + (NIGHT_TO - got) * 3600_000);
 }
 
 /**

@@ -1,10 +1,11 @@
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { CATEGORIES } from "@/lib/notify/catalog";
 import { devicesForHref, deviceApp } from "@/lib/notify/devices";
 import { nativeEndpoint } from "@/lib/notify/native-push";
-import { nightDeferral, pushLevel, pushTag, showsUrgent } from "@/lib/notify/priority";
+import { createFlusher } from "@/lib/notify/flusher";
+import { nightDays, nightDeferral, pushLevel, pushTag, showsUrgent } from "@/lib/notify/priority";
 import { STORE_APPS } from "@/lib/pwa/store-apps";
 import { bellMayAsk } from "@/lib/notifications/bell-refresh";
 import { notificationDay } from "@/lib/notifications/group";
@@ -44,6 +45,57 @@ describe("priorité des notifications (audit 360°, chantier 16)", () => {
     expect(at("2026-12-23T06:00:00Z")).toBeNull();
     expect(at("2026-12-22T21:59:00Z")).toBeNull();
     expect(at("2026-12-23T01:10:00Z", "temperature_hors_plage")).toBeNull();
+  });
+  it("nuits du changement d'heure : 7 h à Paris, ni 6 h ni 8 h", () => {
+    expect(nightDeferral("ecart_ouvert", new Date("2026-10-24T21:30:00Z"))?.toISOString()).toBe(
+      "2026-10-25T06:00:00.000Z",
+    );
+    expect(nightDeferral("ecart_ouvert", new Date("2027-03-27T22:30:00Z"))?.toISOString()).toBe(
+      "2027-03-28T05:00:00.000Z",
+    );
+  });
+  it("horaires changés la nuit : le jour même et, après 17 h, le lendemain", () => {
+    expect(nightDays(new Date("2026-12-22T22:30:00Z"))).toEqual(["2026-12-22", "2026-12-23"]);
+    expect(nightDays(new Date("2026-12-23T01:00:00Z"))).toEqual(["2026-12-23"]);
+  });
+});
+
+describe("passes d'envoi", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+  const setup = (next: () => Promise<number | null> = async () => null, run = vi.fn(async () => {})) => {
+    vi.useFakeTimers();
+    return { run, ask: createFlusher({ run, next, first: 2000, onError: () => {} }) };
+  };
+  it("trois passes après une demande, pour une transaction finie en retard, puis plus rien", async () => {
+    const { run, ask } = setup();
+    ask();
+    ask();
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(run).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(3600_000);
+    expect(run).toHaveBeenCalledTimes(3);
+  });
+  it("une alerte urgente n'attend pas le nouvel essai déjà prévu dans 30 minutes", async () => {
+    const { run, ask } = setup(async () => 30 * 60_000);
+    ask();
+    await vi.advanceTimersByTimeAsync(100_000);
+    expect(run).toHaveBeenCalledTimes(3);
+    ask();
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(run).toHaveBeenCalledTimes(4);
+  });
+  it("une passe en erreur n'arrête pas les demandes suivantes", async () => {
+    const run = vi.fn(async () => {
+      throw new Error("base coupée");
+    });
+    const { ask } = setup(undefined, run as never);
+    ask();
+    await vi.advanceTimersByTimeAsync(2000);
+    ask();
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(run).toHaveBeenCalledTimes(2);
   });
 });
 

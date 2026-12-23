@@ -333,9 +333,12 @@ describe("centre de notifications", () => {
   });
 
   it("module fermé par le restaurant : plus aucune notification de ce sujet", async () => {
-    await notify(db, A.org.id, [staff.userId], { kind: "reservation_en_ligne", title: "Réservation : module fermé" });
-    const rows = await db.select().from(D).where(eq(D.title, "Réservation : module fermé"));
+    await notify(db, A.org.id, [staff.userId], { kind: "avis_alerte", title: "Avis : module fermé" });
+    const rows = await db.select().from(D).where(eq(D.title, "Avis : module fermé"));
     expect(rows).toHaveLength(0);
+    // Une table annulée par le client reste à savoir.
+    await notify(db, A.org.id, [staff.userId], { kind: "reservation_annulee_client", title: "Table annulée" });
+    expect(await db.select().from(D).where(eq(D.title, "Table annulée"))).not.toHaveLength(0);
   });
 
   it("modules branchés : notify (idées, avis, réservations) passe par les préférences", async () => {
