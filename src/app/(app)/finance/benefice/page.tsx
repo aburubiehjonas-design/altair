@@ -109,6 +109,9 @@ const moneySigned = (v: string | null) =>
   );
 const qty = (v: string) => Number(v).toLocaleString("fr-FR", { maximumFractionDigits: 2 });
 
+/** Tablette en portrait : colonnes resserrées, la dernière (marge nette, avoirs en attente) sortait de l'écran (audit 23/12). */
+const TABLET_TIGHT = "md:max-lg:[&_td]:px-1.5 md:max-lg:[&_th]:px-1.5";
+
 const HEAD = (first: string, compare: boolean) => (
   <thead>
     <tr>
@@ -382,7 +385,7 @@ export default async function ProfitPage({
               ))}
               {data.hourly.current.available && (
                 <div className="overflow-x-auto">
-                  <table className={tableClass}>
+                  <table className={`${tableClass} ${TABLET_TIGHT}`}>
                     {HEAD("Heure", !!data.hourly.previous)}
                     <tbody>
                       {data.hourly.current.rows.map((r) => {
@@ -423,7 +426,7 @@ export default async function ProfitPage({
               </CardTitle>
               <PhoneFold label="Voir le tableau détaillé">
                 <div className="overflow-x-auto">
-                  <table className={tableClass}>
+                  <table className={`${tableClass} ${TABLET_TIGHT}`}>
                     {HEAD(
                       granularity === "day" ? "Jour" : granularity === "week" ? "Semaine" : "Mois",
                       !!data.comparePeriod,
@@ -503,7 +506,7 @@ export default async function ProfitPage({
                     )}
                   </p>
                   <div className="overflow-x-auto">
-                    <table className={tableClass}>
+                    <table className={`${tableClass} ${TABLET_TIGHT}`}>
                       <thead>
                         <tr>
                           <th>Plat</th>
