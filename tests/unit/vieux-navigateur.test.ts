@@ -44,3 +44,9 @@ describe("anciens navigateurs", () => {
     expect([...used].filter((c) => !css.includes(`[class~="${c}"]`))).toEqual([]);
   });
 });
+
+describe("page traduite par le navigateur", () => {
+  it("le suivi de la traduction est lancé avant l'affichage interactif", () => {
+    expect(readFileSync("src/instrumentation-client.ts", "utf8")).toContain("followTranslation(window)");
+  });
+});
