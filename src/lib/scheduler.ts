@@ -47,6 +47,7 @@ import { purgeSocialVideos } from "@/lib/services/marketing/social-video";
 import { runPriceListInbox } from "@/lib/services/purchasing/price-list-inbox";
 import { todayParis } from "@/lib/web/scope";
 import { noteSchedulerTick, pingHeartbeat } from "@/lib/services/platform/supervision";
+import { recordIncidents } from "@/lib/services/platform/platform-incidents";
 import { runDbGuard, runRegistryGuardCheck } from "@/lib/services/platform/db-guard";
 import { pool } from "@/lib/db/pool";
 import { prepareXhsPosts, runXhsReminders } from "@/lib/services/marketing/xiaohongshu";
@@ -662,6 +663,8 @@ export async function tick(now = new Date()) {
       info(`suspendues tant que leur module est masqué : ${paused.join(", ")}`);
     }
     const r = await runSchedulerSteps(run);
+    // Incidents du site (C14-025) : relevés à la fin de chaque passe, étapes en échec comprises.
+    await recordIncidents(r.failed, now).catch((e) => console.error("[planificateur] relevé des incidents", e));
     if (r.failed.length)
       failure = new Error(`Étape(s) en échec : ${r.failed.map((f) => `${f.name} (${f.error})`).join(" ; ")}`);
   } catch (e) {

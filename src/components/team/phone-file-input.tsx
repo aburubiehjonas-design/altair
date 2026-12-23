@@ -12,12 +12,15 @@ export function PhoneFileInput({
   accept = "application/pdf,image/*",
   title = "Prendre une photo ou choisir un PDF",
   hint,
+  prepare,
 }: {
   id: string;
   name: string;
   accept?: string;
   title?: string;
   hint: string;
+  /** Allège la photo avant l'envoi (facultatif). */
+  prepare?: (input: HTMLInputElement) => void;
 }) {
   const [file, setFile] = useState<string | null>(null);
   const ref = useRef<HTMLInputElement>(null);
@@ -65,7 +68,10 @@ export function PhoneFileInput({
           accept={accept}
           required
           className="sr-only"
-          onChange={(e) => setFile(e.target.files?.[0]?.name ?? null)}
+          onChange={(e) => {
+            setFile(e.target.files?.[0]?.name ?? null);
+            prepare?.(e.currentTarget);
+          }}
         />
       </label>
     </div>

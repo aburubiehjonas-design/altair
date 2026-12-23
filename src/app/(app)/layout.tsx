@@ -26,6 +26,7 @@ import { COOKIE_ANNONCE_ERREURS, SUIVI_ERREURS_DEBUT, SUIVI_ERREURS_DEBUT_LABEL 
 import { OrgSwitcher } from "@/components/shell/org-switcher";
 import { organizationSwitchGroups } from "./switch-groups";
 import { logoutAction } from "../login/actions";
+import { Avatar, photoUrl } from "@/components/shell/avatar";
 import { InstalledAppField } from "@/components/shell/installed-app-field";
 import { OperatorBar } from "../tablette/operator-bar";
 import { HaccpWhoBar, HaccpWhoGate } from "../tablette/haccp-who-bar";
@@ -251,6 +252,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       {storeApp?.code !== "commande" && !planningOnly && <NotificationBell initial={notes} />}
       <AccountMenu
         initials={initials(s.user.displayName)}
+        photo={photoUrl(s.user.id, s.user.photoAt)}
         name={s.user.displayName}
         role={ROLE_LABEL[s.ctx.role]}
         pagesOpen={!planningOnly}
@@ -281,12 +283,11 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         className="flex min-w-0 flex-1 items-center gap-2 rounded-xl px-1 py-1 hover:bg-surface/70"
         title="Mon compte"
       >
-        <span
-          aria-hidden
-          className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-accent font-display text-xs font-bold text-white"
-        >
-          {initials(s.user.displayName)}
-        </span>
+        <Avatar
+          initials={initials(s.user.displayName)}
+          photo={photoUrl(s.user.id, s.user.photoAt)}
+          className="h-8 w-8 font-display text-xs"
+        />
         <span className="nav-label min-w-0">
           <span className="block truncate text-meta font-semibold text-fg">{s.user.displayName}</span>
           <span className="block truncate text-xs text-muted">{ROLE_LABEL[s.ctx.role]}</span>

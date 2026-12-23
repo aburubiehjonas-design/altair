@@ -19,7 +19,7 @@ export const DOMAINES = {
     "administratif-activity administratif-annuaire administratif-board administratif-documents administratif-dossier administratif-lecture administratif-objectifs administratif-objectifs-envois administratif-postes administratif-qcm administratif-rappels administratif-share administratif-ventes",
   core: "assistance-guard double-geste audit audit-chain scope access auth notification-center mail file-downloads sync-journal search alerts alerts-common alerts-operations alerts-supply feedback edit-conflict",
   account:
-    "account account-closure account-erasure accounts-setup ape-refresh company-autofill company-deletion connect establishment-comparison establishment-deletion establishment-groups export-archive-gate getting-started google-account login-devices members module-packs my-account connected-devices onboarding organization-export password-reset security-alerts session-organization setup setup-autofill setup-guide signup structure structure-deletion-rights tablets",
+    "account account-closure account-erasure accounts-setup ape-refresh company-autofill company-deletion connect establishment-comparison establishment-deletion establishment-groups export-archive-gate getting-started google-account login-devices members module-packs my-account profile-photo connected-devices onboarding organization-export password-reset security-alerts session-organization setup setup-autofill setup-guide signup structure structure-deletion-rights tablets",
   haccp:
     "allergen-matrix haccp haccp-access haccp-alerts haccp-archive haccp-completeness haccp-cooling haccp-corrective haccp-daily haccp-dossier haccp-group haccp-history haccp-import haccp-import-file haccp-inspector-share haccp-lot-search haccp-now haccp-period-summary haccp-opened haccp-personnel haccp-pms haccp-routines haccp-seal haccp-sensors haccp-starter haccp-thermometers haccp-trace haccp-visite-blanche haccp-weekly kitchen-labels lab-sampling pest-control photo-proof product-recalls reception-haccp staff-meals stock-expiry stock-expiry-auto",
   purchasing:
@@ -36,7 +36,7 @@ export const DOMAINES = {
   steering:
     "ai-budget automation-drafts automation-triggers automations context-data dashboard dashboard-layout home-figures home-prefs home-setup home-todo ialtair ialtair-commun ialtair-finance ialtair-synthese ialtair-terrain public-data reporting service-briefing tasks weather",
   platform:
-    "admin-journal client-measures data-room promotion db-cube db-explorer db-guard db-speed platform platform-accounts platform-admin platform-feedback platform-catalog platform-catalog-common platform-catalog-suppliers platform-family-icons platform-price-list platform-settings security-overview supervision",
+    "admin-journal client-measures data-room promotion db-cube db-explorer db-guard db-speed platform platform-accounts platform-admin platform-feedback platform-catalog platform-catalog-common platform-catalog-suppliers platform-costs platform-family-icons platform-incidents platform-price-list platform-settings security-overview supervision",
 };
 
 const ROOT = process.cwd();

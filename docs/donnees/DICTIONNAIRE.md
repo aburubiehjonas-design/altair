@@ -5,12 +5,12 @@ Fichier généré par `pnpm db:dictionnaire` (scripts/dictionnaire-donnees.ts) d
 `src/lib/db/schema/`. Colonnes « personnel » et « secret » : même classement qu'Admin ALTAIR › Base de données
 (jamais affichées en clair).
 
-316 tables, 4217 colonnes, 1432 clés étrangères, 1507 index, 584 contrôles, 141 déclencheurs.
+319 tables, 4238 colonnes, 1434 clés étrangères, 1513 index, 589 contrôles, 141 déclencheurs.
 
 | Domaine | Tables | Schéma des relations |
 |---|---|---|
-| [Comptes et sécurité](#securite) | 20 | [erd/securite.mmd](erd/securite.mmd) |
-| [Structure](#structure) | 19 | [erd/structure.mmd](erd/structure.mmd) |
+| [Comptes et sécurité](#securite) | 21 | [erd/securite.mmd](erd/securite.mmd) |
+| [Structure](#structure) | 21 | [erd/structure.mmd](erd/structure.mmd) |
 | [RH et planning](#rh) | 48 | [erd/rh.mmd](erd/rh.mmd) |
 | [HACCP et hygiène](#haccp) | 57 | [erd/haccp.mmd](erd/haccp.mmd) |
 | [Achats et stocks](#achats) | 61 | [erd/achats.mmd](erd/achats.mmd) |
@@ -45,7 +45,8 @@ Connexions, appareils, journal « qui a fait quoi », conservation.
 | [sensitive_views](#t-sensitive_views) | Journal des consultations sensibles (P0 §24, ADR-182) : qui a ouvert une page de finances, de banque, de salaires ou de documents confidentiels, et quand. | 6 | RLS par organisation |
 | [sessions](#t-sessions) | — | 10 | organization_id, sans RLS |
 | [tablet_devices](#t-tablet_devices) | Tablettes de l'établissement (v0.154) : borne de pointage ou tablette HACCP appairée depuis l'administration, sans compte de gérant ouvert dessus. | 19 | RLS par organisation |
-| [users](#t-users) | — | 21 | RLS par organisation |
+| [user_photos](#t-user_photos) | Photo de profil : 256 px, JPEG refait par ALTAIR (aucune position). | 3 | RLS par organisation |
+| [users](#t-users) | — | 22 | RLS par organisation |
 
 <a id="t-account_invites"></a>
 
@@ -492,6 +493,22 @@ Index : `tablet_devices_created_by_fkx` `btree (created_by)` ; `tablet_devices_e
 
 Contrôles : `tablet_devices_mode_ck` `CHECK ((mode = ANY (ARRAY['pointeuse'::text, 'haccp'::text, 'achats'::text])))`.
 
+<a id="t-user_photos"></a>
+
+### user_photos
+
+Photo de profil : 256 px, JPEG refait par ALTAIR (aucune position).
+
+| Colonne | Type | Vide permis | Défaut | Classe |
+|---|---|---|---|---|
+| `user_id` | uuid | non |  |  |
+| `data` | bytea | non |  |  |
+| `updated_at` | timestamptz | non | `now()` |  |
+
+Clés étrangères : `user_id` → users(id), suppression en cascade.
+
+Index : `user_photos_pkey` (clé primaire) `btree (user_id)`.
+
 <a id="t-users"></a>
 
 ### users
@@ -521,6 +538,7 @@ Rôle non décrit dans le schéma.
 | `platform_purchasing` | boolean | non | `false` |  |
 | `username` | text | oui |  |  |
 | `password_must_change` | boolean | non | `false` | secret |
+| `photo_at` | timestamptz | oui |  |  |
 
 Clés étrangères : `created_by_organization_id` → organizations(id), suppression mise à vide.
 
@@ -554,6 +572,8 @@ Organisations, sociétés, établissements, membres, réglages.
 | [notification_templates](#t-notification_templates) | Modèles personnalisés par l'organisation (un par sujet et par canal) ; sans ligne : modèle par défaut. | 7 | RLS par organisation |
 | [notifications](#t-notifications) | Notifications dans l'application (cloche de l'en-tête) ; lues quand la personne ouvre la page des notifications. | 9 | RLS par organisation |
 | [organizations](#t-organizations) | — | 18 | RLS par organisation |
+| [platform_costs](#t-platform_costs) | Coûts d'ALTAIR (serveur, domaine, applications, IA…), saisis par l'administrateur de la plateforme (audit 360°, C14-020). | 9 | commune |
+| [platform_incidents](#t-platform_incidents) | Incidents du site ALTAIR (audit 360°, C14-025) : relevés à chaque passe du planificateur, du premier contrôle en défaut au retour à la normale. | 8 | commune |
 | [platform_settings](#t-platform_settings) | Réglages de la plateforme (une seule ligne, id = 1), communs à toutes les organisations. | 8 | commune |
 
 <a id="t-client_measures"></a>
@@ -991,6 +1011,51 @@ Rôle non décrit dans le schéma.
 Index : `organizations_pkey` (clé primaire) `btree (id)` ; `organizations_slug_unique` (unique) `btree (slug)`.
 
 Contrôles : `organizations_demo_or_test_ck` `CHECK ((NOT (is_demo AND is_test)))` ; `organizations_stock_valuation_ck` `CHECK ((stock_valuation = ANY (ARRAY['dernier_prix'::text, 'cump'::text, 'fifo'::text])))`.
+
+<a id="t-platform_costs"></a>
+
+### platform_costs
+
+Coûts d'ALTAIR (serveur, domaine, applications, IA…), saisis par l'administrateur de la plateforme (audit 360°, C14-020).
+
+| Colonne | Type | Vide permis | Défaut | Classe |
+|---|---|---|---|---|
+| `id` | uuid | non | `gen_random_uuid()` |  |
+| `label` | text | non |  |  |
+| `category` | text | non |  |  |
+| `amount` | numeric(19,4) | non |  |  |
+| `period` | text | non |  |  |
+| `started_on` | date | non |  |  |
+| `ended_on` | date | oui |  |  |
+| `created_by` | uuid | oui |  |  |
+| `created_at` | timestamptz | non | `now()` |  |
+
+Clés étrangères : `created_by` → users(id), suppression mise à vide.
+
+Index : `platform_costs_created_by_fkx` `btree (created_by)` ; `platform_costs_pkey` (clé primaire) `btree (id)`.
+
+Contrôles : `platform_costs_amount_ck` `CHECK ((amount >= (0)::numeric))` ; `platform_costs_category_ck` `CHECK ((category = ANY (ARRAY['serveur'::text, 'domaine'::text, 'emails'::text, 'applications'::text, 'ia'::text, 'autre'::text])))` ; `platform_costs_dates_ck` `CHECK (((ended_on IS NULL) OR (ended_on >= started_on)))` ; `platform_costs_period_ck` `CHECK ((period = ANY (ARRAY['mois'::text, 'an'::text])))`.
+
+<a id="t-platform_incidents"></a>
+
+### platform_incidents
+
+Incidents du site ALTAIR (audit 360°, C14-025) : relevés à chaque passe du planificateur, du premier contrôle en défaut au retour à la normale.
+
+| Colonne | Type | Vide permis | Défaut | Classe |
+|---|---|---|---|---|
+| `id` | uuid | non | `gen_random_uuid()` |  |
+| `code` | text | non |  |  |
+| `label` | text | non |  |  |
+| `status` | text | non |  |  |
+| `detail` | text | non |  |  |
+| `started_at` | timestamptz | non |  |  |
+| `ended_at` | timestamptz | oui |  |  |
+| `notified_at` | timestamptz | oui |  |  |
+
+Index : `platform_incidents_open_uq` (unique) `btree (code) WHERE (ended_at IS NULL)` ; `platform_incidents_pkey` (clé primaire) `btree (id)` ; `platform_incidents_started_idx` `btree (started_at)`.
+
+Contrôles : `platform_incidents_status_ck` `CHECK ((status = ANY (ARRAY['attention'::text, 'panne'::text])))`.
 
 <a id="t-platform_settings"></a>
 

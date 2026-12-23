@@ -1,13 +1,26 @@
-import { Download, LogOut, MonitorSmartphone, ShieldCheck, Trash2, UserRound } from "lucide-react";
+import { Camera, Download, LogOut, MonitorSmartphone, ShieldCheck, Trash2, UserRound } from "lucide-react";
 import { logoutAction } from "@/app/login/actions";
 import { InstalledAppField } from "@/components/shell/installed-app-field";
 import { buttonClass } from "@/components/ui/primitives";
 import { SettingsDisclosure, SettingsGroup, SettingsLink } from "@/components/ui/settings-list";
 import { DELETE_WORD, type AccountOverview } from "@/lib/services/account/my-account";
 import { pluriel } from "@/lib/format/pluriel";
-import { DeleteAccountForm, NameForm } from "./compte-formulaires";
+import { DeleteAccountForm, NameForm, PhotoForm } from "./compte-formulaires";
 
 /** Lignes communes à Mon compte (/profil) et au compte d'un salarié (/mon-planning/compte), audit 360° du 23/12/2026. */
+export function PhotoRow({ photo }: { photo: string | null }) {
+  return (
+    <SettingsDisclosure
+      icon={Camera}
+      label="Photo de profil"
+      hint={photo ? "Vous seul la voyez" : "Aucune photo : vos initiales sont affichées"}
+      data-photo-card
+    >
+      <PhotoForm photo={photo} />
+    </SettingsDisclosure>
+  );
+}
+
 export function NameRow({ name, employee }: { name: string; employee: boolean }) {
   return (
     <SettingsDisclosure icon={UserRound} label="Nom affiché" hint={name} data-name-card>
