@@ -1,0 +1,90 @@
+import { describe, expect, it } from "vitest";
+import {
+  correspond,
+  lieuDemande,
+  nonPrisEnCompte,
+  produitsVendus,
+  salaireDUnePersonne,
+  serviceDemande,
+} from "@/lib/ialtair/precision";
+import { periodeImpossible } from "@/lib/ialtair/periode";
+import { normaliser } from "@/lib/ialtair/texte";
+
+const TODAY = "2026-12-23";
+const n = normaliser;
+
+describe("ce que la question précise", () => {
+  it("produits nommés, jamais une période ou un mot du métier", () => {
+    for (const [q, attendu] of [
+      ["Combien de vin ai-je vendu hier", ["vin"]],
+      ["CA des desserts en novembre", ["desserts"]],
+      ["combien de côtes de bœuf vendues samedi", ["cotes de boeuf"]],
+      ["on vend plus de vin ou de bière", ["vin", "biere"]],
+      ["le dessert le plus vendu", ["dessert"]],
+      ["CA de novembre", []],
+      ["ventes de la semaine dernière", []],
+      ["chiffre d'affaires du restaurant", []],
+      ["les plats les plus vendus", []],
+      ["combien de clients hier", []],
+      ["recettes du week-end", []],
+    ] as const)
+      expect(produitsVendus(n(q)), q).toEqual(attendu);
+  });
+  it("service et lieu ; midi et soir ensemble demandent une comparaison", () => {
+    expect(serviceDemande(n("on a fait combien hier soir"))).toBe("soir");
+    expect(serviceDemande(n("ventes midi et soir"))).toBeNull();
+    expect(lieuDemande(n("couverts en terrasse"))).toBe("terrasse");
+    expect(nonPrisEnCompte(n("marge du midi"), "marge")).toEqual(["midi"]);
+    expect(nonPrisEnCompte(n("marge de novembre"), "marge")).toEqual([]);
+    expect(nonPrisEnCompte(n("qui travaille ce soir"), "equipe_jour")).toEqual([]);
+  });
+  it("« vins » trouve « Vin rouge », pas « Vinaigrette »", () => {
+    expect(correspond("Vin rouge", "vins")).toBe(true);
+    expect(correspond("Vinaigrette", "vin")).toBe(false);
+    expect(correspond("Côte de bœuf 1 kg", "cotes de boeuf")).toBe(true);
+    expect(correspond(null, "vin")).toBe(false);
+  });
+  it("salaire d'une personne, mais pas la masse salariale", () => {
+    for (const q of [
+      "combien gagne mon serveur",
+      "Alex gagne combien",
+      "le salaire de Camille",
+      "mon chef est payé combien",
+    ])
+      expect(salaireDUnePersonne(n(q)), q).toBe(true);
+    for (const q of [
+      "salaires de décembre",
+      "combien gagne le restaurant",
+      "masse salariale du mois",
+      "on gagne combien",
+    ])
+      expect(salaireDUnePersonne(n(q)), q).toBe(false);
+  });
+});
+
+describe("périodes impossibles", () => {
+  it("signale une date qui n'existe pas ou une fin avant le début", () => {
+    for (const q of [
+      "CA du 31 février",
+      "CA du 31/04/2026",
+      "CA du 29 février",
+      "du 10 au 5 décembre",
+      "du 10 décembre au 5 décembre",
+      "du 31 au 30 novembre",
+      "du 01/12/2026 au 01/11/2026",
+    ])
+      expect(periodeImpossible(n(q), TODAY), q).not.toBeNull();
+    expect(periodeImpossible(n("du 10 au 5 décembre"), TODAY)).toContain("du 05/12/2026 au 10/12/2026");
+  });
+  it("laisse passer les périodes justes, même à cheval sur deux années", () => {
+    for (const q of [
+      "CA du 28 février",
+      "CA du 29/02/2024",
+      "du 1er au 15 novembre",
+      "du 20 décembre au 5 janvier",
+      "moitié 50/50",
+      "hier",
+    ])
+      expect(periodeImpossible(n(q), TODAY), q).toBeNull();
+  });
+});

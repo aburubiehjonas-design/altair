@@ -16,8 +16,16 @@ import {
 } from "@/lib/auth/permissions";
 import { DomainError, NotFoundError, isMalformedId } from "@/lib/errors";
 import { INTENTION, INTENTIONS, lireQuestion, type IntentionId } from "@/lib/ialtair/intentions";
-import { lirePeriode, nbJours, type PeriodeLue } from "@/lib/ialtair/periode";
+import { lirePeriode, nbJours, periodeImpossible, type PeriodeLue } from "@/lib/ialtair/periode";
 import { peutDemander } from "@/lib/ialtair/droits";
+import {
+  lieuDemande,
+  nonPrisEnCompte,
+  produitsVendus,
+  quantiteVendue,
+  salaireDUnePersonne,
+  serviceDemande,
+} from "@/lib/ialtair/precision";
 import { calculer, definir, regleDuTravail, type Definition } from "@/lib/ialtair/savoir";
 import { QUESTION_MAX, normaliser } from "@/lib/ialtair/texte";
 import { enTexte, relireReponse, type Bloc, type Contexte, type Lien, type Reponse } from "@/lib/ialtair/reponse";
@@ -29,6 +37,7 @@ import { CONVERSATION_DAYS } from "@/lib/privacy/retention";
 import { todayParis } from "@/lib/web/scope";
 import { AI_DELETE_ACTION } from "@/lib/services/steering/ai-budget";
 import * as finance from "@/lib/services/steering/ialtair-finance";
+import { ventesDe, ventesDuService } from "@/lib/services/steering/ialtair-precision";
 import * as terrain from "@/lib/services/steering/ialtair-terrain";
 import { anomalies, compteRendu, rentabilite, type DemandeVue } from "@/lib/services/steering/ialtair-synthese";
 
@@ -248,6 +257,38 @@ const BANALS = new Set(
   ),
 );
 
+/** Une question de ventes qui précise un produit, un endroit ou un service ne reçoit pas le total à la place. */
+const VENTES_FILTRABLES = new Set<IntentionId>(["ca", "meilleures_ventes", "ventes_detail"]);
+async function repondreSujet(id: IntentionId, d: DemandeVue): Promise<Bloc[]> {
+  if (VENTES_FILTRABLES.has(id)) {
+    const produits = produitsVendus(d.texte),
+      lieu = lieuDemande(d.texte),
+      service =
+        id === "ca" || (id === "ventes_detail" && !/quel|heure|jour|meilleur|pire/.test(d.texte))
+          ? serviceDemande(d.texte)
+          : null;
+    if (produits.length) {
+      const blocs = await Promise.all(produits.map((x) => ventesDe(d, x, x === lieu ? "endroit" : "article")));
+      return service ? blocs.map((b) => sansPrecision(b, [service])) : blocs;
+    }
+    if (lieu) return [await ventesDe(d, lieu, "endroit")];
+    if (service) return [await ventesDuService(d, service)];
+  }
+  const r = await REPONSEURS[id]!(d);
+  const blocs = Array.isArray(r) ? r : [r];
+  const ignores = nonPrisEnCompte(d.texte, id);
+  return ignores.length ? blocs.map((b, i) => (i ? b : sansPrecision(b, ignores))) : blocs;
+}
+/** Le chiffre donné est un total : la réponse écrit ce qu'elle n'a pas su séparer. */
+const sansPrecision = (b: Bloc, mots: readonly string[]): Bloc =>
+  b.certitude === "absente"
+    ? b
+    : {
+        ...b,
+        texte: `${b.texte} Attention : ce chiffre compte tout, je ne sais pas isoler ${mots.map((m) => `« ${m} »`).join(" ni ")}.`,
+        certitude: "partielle",
+      };
+
 const SANS_SUITE = new Set<IntentionId>(["capacites", "politesse", "definition", "calcul", "page", "action"]);
 
 /** Répond à une question. Aucune écriture : l'historique est tenu par `demander`. */
@@ -336,10 +377,30 @@ export async function repondre(
       );
   }
 
+  if (salaireDUnePersonne(l.texte))
+    return fin(
+      [
+        bloc({
+          sujet: "page",
+          titre: "Salaire d'une personne",
+          texte:
+            "Je ne donne pas la rémunération d'une seule personne : c'est une donnée personnelle. Elle est dans sa fiche, ouverte aux comptes qui en ont le droit.",
+          liens: [
+            ...(hasPermission(ctx, "team.view") && !pathHidden("/equipe", vue.view)
+              ? [{ href: "/equipe", label: "Ouvrir l'équipe" }]
+              : []),
+          ],
+        }),
+      ],
+      sujetPermis(ctx, vue.view, "personnel") === "oui" ? [INTENTION.personnel.exemples[0]!] : [],
+    );
+  const impossible = periodeImpossible(l.texte, today);
+  if (impossible) return fin([bloc({ sujet: "incompris", titre: "Date à vérifier", texte: impossible })], []);
+
   // Sujets, période et établissement ; « et la semaine dernière ? » reprend ce qui n'est pas redit.
   const { principal, contre } = separerComparaison(l.texte);
   const aPeriode = lirePeriode(principal, today) !== null;
-  let sujets = l.intentions;
+  let sujets: IntentionId[] = !l.intentions.length && quantiteVendue(l.texte) ? ["ca"] : l.intentions;
   const reprend = !!avant && (l.suite || !sujets.length) && (aPeriode || !!site.id || site.tous || sujets.length > 0);
   if (!sujets.length && reprend) sujets = avant!.sujets;
   const textePeriode = aPeriode ? principal : reprend ? (avant!.periode ?? null) : null;
@@ -406,7 +467,7 @@ export async function repondre(
         ];
       const periode = lire(textePeriode, id);
       try {
-        const r = await REPONSEURS[id]!({
+        return await repondreSujet(id, {
           ctx,
           sites,
           ids: sites.map((s) => s.id),
@@ -420,7 +481,6 @@ export async function repondre(
           view: vue.view,
           isDemo: vue.isDemo,
         });
-        return Array.isArray(r) ? r : [r];
       } catch (e) {
         if (e instanceof PermissionDeniedError)
           return [

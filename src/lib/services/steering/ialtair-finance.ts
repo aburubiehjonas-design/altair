@@ -19,13 +19,14 @@ import { pluriel } from "@/lib/format/pluriel";
 import { addDaysIso, monthOf } from "@/lib/reports/period";
 import { JOURS_FR, lirePeriode, nomJour, periodeTexte, rangJour, type PeriodeLue } from "@/lib/ialtair/periode";
 import { monthPace } from "@/lib/ialtair/regles";
-import { chiffre, evolution, minuscule, valeur, type Chiffre } from "@/lib/ialtair/reponse";
+import { avertissements, chiffre, evolution, minuscule, valeur, type Chiffre } from "@/lib/ialtair/reponse";
 import { listSalesTotals } from "@/lib/services/finance/sales";
 import { profitability } from "@/lib/services/finance/forecast";
 import { calendarForecast } from "@/lib/services/finance/forecast-calendar";
+import { getProfitBreakdown } from "@/lib/services/finance/profit";
 import { budgetVsActual } from "@/lib/services/finance/budget";
 import { payableTotals, payables } from "@/lib/services/finance/payables";
-import { treasury } from "@/lib/services/finance/bank";
+import { cashPosition } from "@/lib/services/finance/cash-position";
 import { laborAlertThresholds } from "@/lib/services/team/payroll-cost";
 import { getOperatingResult, getSalesMetrics } from "@/lib/services/steering/reporting";
 import {
@@ -506,7 +507,27 @@ export const marge: Reponseur = async (d) => {
   });
 };
 
+/** Impôt sur les bénéfices : l'estimation de la page Bénéfice, société par société. La TVA et la CFE n'y sont pas. */
+async function impot(d: Demande, p: PeriodeLue) {
+  const { total } = await getProfitBreakdown(d.ctx, d.ids, p.period, { granularity: "month", compare: "none" });
+  const { tax, profitBeforeTax } = total.line;
+  return blocChiffres("resultat", d, p, {
+    titre: "Impôt sur les bénéfices estimé",
+    texte: absent(tax)
+      ? "Je ne peux pas estimer l'impôt sur les bénéfices : il manque des ventes ou des charges."
+      : `Environ ${valeur(tax)} d'impôt sur les bénéfices, pour un bénéfice estimé de ${valeur(profitBeforeTax)}.`,
+    chiffres: absent(tax) ? [] : [{ figure: tax }, { figure: profitBeforeTax }],
+    certitude: absent(tax) ? "absente" : "partielle",
+    aSavoir: [
+      ...avertissements([tax], 2),
+      "La TVA et les autres taxes n'y sont pas. Le montant à payer est celui de votre expert-comptable.",
+    ],
+    liens: [lienPeriode(d, "/finance/benefice", "Voir le bénéfice", p)],
+  });
+}
+
 export const resultat: Reponseur = async (d) => {
+  if (/(?<= |^)impots?(?= |$)/.test(d.texte)) return impot(d, periodeDe(d, "resultat"));
   const p = periodeDe(d, "resultat");
   const { r, avant, c, k } = await resultats(d, p);
   const connu = !absent(r.operatingResult) && !absent(r.revenueHt);
@@ -574,13 +595,17 @@ export const charges: Reponseur = async (d) => {
 /* ───────── Banque et factures ───────── */
 
 export const tresorerie: Reponseur = async (d) => {
-  const lus = await Promise.all(d.sites.map(async (s) => ({ s, t: await treasury(d.ctx, s.id, d.today, 30) })));
-  const connus = lus.flatMap(({ s, t }) => (t.hasData ? [{ s, t }] : []));
+  // La position de la page Trésorerie : Pennylane d'abord, relevés importés en secours.
+  const lus = await Promise.all(d.sites.map(async (s) => ({ s, t: await cashPosition(d.ctx, s.id, d.today, 30) })));
+  const connus = lus.filter(({ t }) => t.figures.balance.value !== null);
   if (!connus.length)
     return blocChiffres("tresorerie", d, null, {
-      texte: "Aucun compte bancaire n'est relié : je ne connais pas votre solde.",
+      texte: lus.some(({ t }) => t.connected)
+        ? "Pennylane est relié, mais il ne me donne aucun solde bancaire."
+        : "Aucun compte bancaire n'est relié : je ne connais pas votre solde.",
       chiffres: [],
       certitude: "absente",
+      aSavoir: avertissements(lus.map(({ t }) => t.figures.balance)),
       liens: [{ href: "/banque", label: "Relier la banque" }],
     });
   const seul = connus.length === 1 ? connus[0]! : null;
@@ -612,9 +637,10 @@ export const tresorerie: Reponseur = async (d) => {
     chiffres: [{ figure: solde }, { figure: fin }],
     ...(manquants ? { certitude: "partielle" as const } : {}),
     aSavoir: [
-      ...(manquants ? [`${pluriel(manquants, "établissement")} sans compte bancaire relié.`] : []),
+      ...(manquants ? [`${pluriel(manquants, "établissement")} sans solde bancaire connu.`] : []),
       ...solde.warnings.slice(0, 2),
-      `La prévision compte les factures à payer et les mouvements prévus. ${connus[0]!.t.salesNote ?? ""}`.trim(),
+      "La prévision compte les factures à payer et à encaisser, les mouvements prévus, la TVA estimée, les ventes attendues et les sorties habituelles.",
+      ...fin.warnings.slice(0, 2),
     ],
     liens: [lienSite(d, "/banque/previsions", "Voir la prévision"), lienSite(d, "/banque", "Voir la banque")],
   });
@@ -748,12 +774,14 @@ export const objectif: Reponseur = async (d) => {
     daysInMonth: b.daysInMonth,
   });
   const cible = Money.of(l.target);
+  // Le budget compte la journée en cours, les autres réponses s'arrêtent à hier : l'écart est expliqué ici.
+  const jusquA = mois === d.today.slice(0, 7) ? ", journée d'aujourd'hui comprise" : "";
   return blocChiffres("objectif", d, lue, {
     texte: absent(l.actual)
       ? `Objectif : ${formatEUR(cible)} HT. Aucune vente n'est encore importée ce mois-ci.`
       : rythme
-        ? `${valeur(l.actual)} HT réalisés sur ${formatEUR(cible)}. Il reste ${formatEUR(rythme.remaining)}, soit ${formatEUR(rythme.perDay)} par jour pendant ${pluriel(rythme.daysLeft, "jour")}.`
-        : `${valeur(l.actual)} HT réalisés pour un objectif de ${formatEUR(cible)}.`,
+        ? `${valeur(l.actual)} HT réalisés sur ${formatEUR(cible)}${jusquA}. Il reste ${formatEUR(rythme.remaining)}, soit ${formatEUR(rythme.perDay)} par jour pendant ${pluriel(rythme.daysLeft, "jour")}.`
+        : `${valeur(l.actual)} HT réalisés pour un objectif de ${formatEUR(cible)}${jusquA}.`,
     points: l.attainment
       ? [
           b.elapsed >= b.daysInMonth

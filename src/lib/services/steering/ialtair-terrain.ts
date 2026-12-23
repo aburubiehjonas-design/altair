@@ -40,6 +40,15 @@ import {
 
 const frDate = (d: string) => d.split("-").reverse().join("/");
 const nb = (d: D | string) => toDecimal(d).toDecimalPlaces(2, D.ROUND_HALF_UP).toString().replace(".", ",");
+/** Prix : toujours deux décimales, jusqu'à quatre sous un euro (« 0,0125 € le gramme »). */
+const prix = (d: D | string) => {
+  const x = toDecimal(d);
+  const [e, c = ""] = x
+    .toDecimalPlaces(x.abs().lt(1) ? 4 : 2, D.ROUND_HALF_UP)
+    .toString()
+    .split(".");
+  return `${e},${c.padEnd(2, "0")} €`;
+};
 const reste = (n: number, mot: string) => (n > LIGNES_MAX ? { reste: `${n - LIGNES_MAX} autres ${mot}.` } : {});
 /** Établissements lus un par un ; la réponse dit ceux qui n'ont pas été lus. */
 const lus = (d: Demande) => d.sites.slice(0, SITES_MAX);
@@ -127,8 +136,8 @@ export const hausses: Reponseur = async (d) => {
               .slice(0, LIGNES_MAX)
               .map(({ row, cheaper }) => [
                 row.item.name,
-                `${nb(row.measure.reference!.price)} €`,
-                `${nb(row.measure.current!.price)} €`,
+                prix(row.measure.reference!.price),
+                prix(row.measure.current!.price),
                 row.measure.pct ? `+${nb(row.measure.pct)} %` : "—",
                 cheaper ? `${cheaper.supplierName} (−${nb(cheaper.gapPct.abs())} %)` : "—",
               ]),
@@ -200,7 +209,7 @@ export const prixProduit: Reponseur = async (d) => {
     const [hist, cmp] = await Promise.all([priceHistory(d.ctx, it.id), offerComparison(d.ctx, it.id)]);
     const dernier = [...(hist?.points ?? [])].sort((a, b) => b.date.localeCompare(a.date))[0];
     const offre = cmp?.rows.find((r) => r.best);
-    const achete = dernier ? `${nb(dernier.unitPriceHt)} € / ${it.unit}` : null;
+    const achete = dernier ? `${prix(dernier.unitPriceHt)} / ${it.unit}` : null;
     if (it === items[0])
       tete = achete
         ? `${it.name} : dernier achat à ${achete} HT chez ${dernier!.supplier}, le ${frDate(dernier!.date)}.`
@@ -211,7 +220,7 @@ export const prixProduit: Reponseur = async (d) => {
       it.name,
       achete ?? "Donnée manquante",
       dernier ? `${dernier.supplier}, ${frDate(dernier.date)}` : "—",
-      offre?.normalized ? `${offre.offer.supplierName} : ${nb(offre.normalized)} € ${cmp!.base.label}` : "—",
+      offre?.normalized ? `${offre.offer.supplierName} : ${prix(offre.normalized)} ${cmp!.base.label}` : "—",
     ]);
   }
   return blocChiffres("prix_produit", d, null, {

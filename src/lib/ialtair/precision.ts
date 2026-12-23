@@ -1,0 +1,144 @@
+/**
+ * Ce que la question précise en plus de son sujet (IA.LTAIR) : un produit (« CA des desserts »), un service (« hier soir »),
+ * un lieu (« en terrasse »), une personne (« le salaire de Camille »). Un total donné à la place, sans le dire, serait faux :
+ * la réponse filtre les ventes sur ce mot, ou écrit qu'elle n'a pas pu en tenir compte.
+ */
+import { VOCABULAIRE, type IntentionId } from "./intentions";
+import { normaliser } from "./texte";
+
+/** Fin d'un nom de produit : verbe, temps, lieu ou petit mot de liaison. */
+const FIN =
+  "ai|as|a|ont|avons|on|je|j|nous|vous|il|ils|est|sont|vend|vends|vendons|vendu|vendus|vendue|vendues|fait|faites|faits|encaisse|servi|servis|achete|achetes|depense|hier|avant|aujourd|demain|en|dans|au|aux|par|pour|sur|depuis|entre|du|ce|cet|cette|ces|la|le|les|l|chez|qui|que|qu|et|ou|avec|pendant|cumule|total|svp|stp|merci|contre|vs|combien|represente|rapporte|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre|dernier|derniere|derniers|dernieres|prochain|prochaine|moyen|moyenne|ht|ttc";
+/** Mots qui suivent « ventes de » sans désigner un produit. */
+const PAS_UN_PRODUIT = new Set(
+  `${FIN.replaceAll("|", " ")} restaurant resto etablissement etablissements boite affaire affaires brasserie bistrot groupe site sites tous toutes tout moi jour jours journee semaine semaines mois annee annees an ans week trimestre periode moment noel ferie feries saint reveillon midi midis soir soirs matin matins service services dejeuner diner heure heures monde gens personnes personne client clients couvert couverts table tables ticket tickets argent sous temps euro euros tva taxe taxes ca chiffre chiffres vente ventes d de des plus moins mieux baisse hausse cours detail details argent marge marges resultat achat achats mes mon ma nos notre leur sa son ses plats plat produit produits article articles carte menus equipe personnel salaire salaires charges fin debut assiettes assiette food matiere matieres affair affairs un une deux trois quatre cinq six sept huit neuf dix premier premiere`.split(
+    " ",
+  ),
+);
+const MOT = `(?!(?:${FIN})(?= |$))[a-z]{2,}`;
+/** Un à quatre mots, avec leurs liaisons : « cote de boeuf », « tarte au citron », « vin ». */
+const NOM = `(${MOT}(?: (?:de |d |au |aux |a la )?${MOT}){0,3})`;
+const DE = "(?:des|du|de la|de l|de|d)";
+const VENDRE = "(?:vend|vends|vendons|vendu|vendus|vendue|vendues|servi|servis|sorti|sortis)";
+const ici = (re: string) => new RegExp(`(?<= |^)(?:${re})(?= |$)`);
+
+const PRODUIT = [
+  ici(`combien ${DE} ${NOM}(?= .*${VENDRE}|$)`),
+  ici(`${VENDRE}(?: t on| on)? (?:combien |plus |beaucoup )?${DE} ${NOM}`),
+  ici(
+    `(?:ca|chiffres?(?: d affaires?)?|ventes?|recettes?|couverts?|marges?(?: brutes?)?|tva|quantites?)(?: ht| ttc)? (?:${DE}|sur (?:les|le|la|l)) ${NOM}`,
+  ),
+];
+/** « Le dessert le plus vendu » : le classement ne porte que sur cette famille. */
+const FAMILLE_CLASSEE = ici(
+  `(${MOT})(?: (?:qui )?(?:se )?(?:le|la|les))? (?:plus|moins|mieux|bien) (?:vendue?s?|commandee?s?|demandee?s?)|(${MOT}) (?:se vend(?:ent)?|marchent?|partent|sortent|plaisent)`,
+);
+
+/** « vin », « cote de boeuf » : le produit ou la famille demandés, ou `null` si la question porte sur tout. */
+export function produitVendu(texte: string): string | null {
+  for (const re of PRODUIT) {
+    const nom = re.exec(texte)?.[1];
+    if (nom && !PAS_UN_PRODUIT.has(nom.split(" ")[0]!)) return nom;
+  }
+  const m = FAMILLE_CLASSEE.exec(texte);
+  const famille = m?.[1] ?? m?.[2];
+  return famille && !PAS_UN_PRODUIT.has(famille) ? famille : null;
+}
+
+/** « Plus de vin ou de bière » : chaque produit nommé après le premier a droit à sa réponse. */
+export function produitsVendus(texte: string): string[] {
+  const premier = produitVendu(texte);
+  if (!premier) return [];
+  const suite = texte.slice(texte.indexOf(premier) + premier.length);
+  const autres = new RegExp(
+    `^(?: (?:et|ou|vs|contre) (?:${DE} |les |la |le |l )?${NOM})(?: (?:et|ou) (?:${DE} |les |la |le |l )?${NOM})?`,
+  ).exec(suite);
+  return [premier, ...(autres?.slice(1) ?? []).filter((x) => x && !PAS_UN_PRODUIT.has(x.split(" ")[0]!))];
+}
+
+const DEMANDE_QUANTITE = ici(`combien ${DE} ${NOM}(?= .*${VENDRE})`);
+/** « Combien de tiramisu vendus » : une question de ventes, même sans aucun mot de vente connu. */
+export const quantiteVendue = (texte: string) => DEMANDE_QUANTITE.test(texte) && produitVendu(texte) !== null;
+
+const racines = (texte: string) =>
+  texte
+    .split(" ")
+    .filter((w) => w.length > 1 && !/^(?:de|du|des|au|aux|la|le|les)$/.test(w))
+    .map((w) => w.replace(/(?:s|x)$/, ""));
+/** « vins » désigne « Vin rouge » et la catégorie « Vins », jamais « Vinaigrette ». */
+export function correspond(nom: string | null, demande: string): boolean {
+  if (!nom) return false;
+  const mots = new Set(racines(normaliser(nom)));
+  const voulus = racines(demande);
+  return voulus.length > 0 && voulus.every((w) => mots.has(w));
+}
+
+/** « hier soir », « le midi » : le service demandé. Les deux ensemble demandent une comparaison, pas un filtre. */
+export function serviceDemande(texte: string): "midi" | "soir" | null {
+  const midi = ici("(?:ce |le |du |au |hier |les )?midis?|dejeuners?").test(texte),
+    soir = ici("soirs?|soirees?|diners?").test(texte);
+  return midi === soir ? null : midi ? "midi" : "soir";
+}
+
+/** Endroit du restaurant : « en terrasse », « au bar ». */
+export function lieuDemande(texte: string): string | null {
+  return (
+    ici(
+      "(?:en|a la|au|a l|de la|du|de l|la|le|l) (terrasse|salle|bar|comptoir|etage|jardin|rooftop|patio|cuisine|plonge)",
+    ).exec(texte)?.[1] ?? null
+  );
+}
+
+/** Sujets qui répondent par un total : une précision non prise en compte doit y être écrite. */
+const TOTAUX = new Set<IntentionId>([
+  "ca",
+  "couverts",
+  "tva",
+  "paiements",
+  "personnel",
+  "matiere",
+  "prime_cost",
+  "marge",
+  "resultat",
+  "charges",
+  "prevision_ca",
+  "objectif",
+  "seuil",
+  "compte_rendu",
+]);
+/** Ce que le total donné ne sépare pas : « vin », « le soir », « terrasse ». Vide si la question porte sur tout. */
+export function nonPrisEnCompte(texte: string, sujet: IntentionId): string[] {
+  if (!TOTAUX.has(sujet)) return [];
+  const service = serviceDemande(texte);
+  const lieu = lieuDemande(texte);
+  const produit = produitVendu(texte);
+  return [produit === lieu ? null : produit, service, lieu].filter((x) => x !== null);
+}
+
+const POSTE =
+  "serveu(?:r|se)|cuisinier|cuisiniere|chef|cheffe|commis|plongeu(?:r|se)|second|barman|barmaid|manager|manageuse|employee?|salariee?|apprentie?|extra|runner|patissier|patissiere|responsable|directeur|directrice|gerant|gerante|stagiaire|alternante?";
+const A_QUI = "(?:mon |ma |le |la |un |une |l |notre |ce |cette )?";
+const PAYE = "(?:gagne|touche|percoit|est(?: il| elle)? payee?)";
+const PERSONNE = [
+  ici(`${PAYE} ${A_QUI}(${POSTE})|(?:un |une |mon |ma |le |la |l )(${POSTE}) (?:\\w+ )?${PAYE}`),
+  ici(
+    `(?:salaire|paie|paye|fiche de paie|bulletin|taux horaire|remuneration|prime)s? (?:brut |net |mensuel )?(?:de|du|d) ${A_QUI}(${POSTE})`,
+  ),
+];
+const NOMMEE = [
+  ici(
+    `(?:salaire|paie|paye|fiche de paie|bulletin|taux horaire|remuneration|prime) (?:brut |net |mensuel )?(?:de|d) ([a-z]{2,})`,
+  ),
+  ici("combien (?:gagne|touche|percoit) ([a-z]{2,})"),
+  ici("([a-z]{2,})(?: [a-z]{2,})? (?:gagne|touche|percoit|est paye|est payee) combien"),
+];
+
+/** « Combien gagne mon serveur », « le salaire de Camille » : la rémunération d'une seule personne. */
+export function salaireDUnePersonne(texte: string): boolean {
+  if (PERSONNE.some((re) => re.test(texte))) return true;
+  return NOMMEE.some((re) => {
+    const nom = re.exec(texte)?.[1];
+    // Un prénom n'est ni un mot du métier, ni un mot de temps ou de liaison.
+    return !!nom && !PAS_UN_PRODUIT.has(nom) && !VOCABULAIRE.has(nom);
+  });
+}
