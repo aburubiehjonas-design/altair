@@ -1,16 +1,17 @@
 /**
  * Oubli de pointage signalé (audit RH R-18, v0.436).
  *
- * Passe du planificateur : un quart d'heure après le début d'un shift publié, si le salarié n'a aucun pointage ce jour-là,
+ * Passe du planificateur : un quart d'heure après le début d'un shift publié, si le salarié n'a pas pointé pour ce service
+ * (en coupure, le pointage du midi ne vaut pas pour le soir ; un pointage annulé ne compte pas),
  * il reçoit un rappel (cloche, téléphone ou e-mail selon ses préférences « Planning ») et les responsables de la pointeuse
  * de l'établissement une ligne « oubli de pointage ». Une seule fois par shift (`shifts.missed_clock_alert_at`). Seulement
  * dans les établissements qui se servent de la pointeuse (au moins un pointage sur les 30 derniers jours), jamais pour une
  * organisation de démonstration. Rien n'est pointé à la place du salarié.
  */
-import { and, eq, gte, inArray, isNull } from "drizzle-orm";
+import { and, asc, eq, gte, inArray, isNull, ne } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
-import { parisHHMM, serviceDay } from "@/lib/team/clock";
-import { missedClockDue } from "@/lib/team/emargement";
+import { parisHHMM, serviceDay, type ClockKind } from "@/lib/team/clock";
+import { kioskStatus, missedClockDue } from "@/lib/team/emargement";
 import { mondayOf } from "@/lib/team/planning";
 import { dispatchNotification, membersWith } from "@/lib/services/core/notification-center";
 
@@ -34,6 +35,7 @@ export async function runMissedClockAlerts(
       employeeId: S.employeeId,
       team: S.team,
       start: S.startTime,
+      end: S.endTime,
     })
     .from(S)
     .innerJoin(schema.organizations, eq(schema.organizations.id, S.organizationId))
@@ -67,23 +69,28 @@ export async function runMissedClockAlerts(
     weeks.some((w) => w.e === est && w.at && (!w.teams || w.teams.includes(team)));
   const candidates = due.filter((s) => using.has(s.est) && published(s.est, s.team));
   if (!candidates.length) return { sent: 0, establishments: 0 };
-  const clocked = new Set(
-    (
-      await dbx
-        .selectDistinct({ e: CE.employeeId })
-        .from(CE)
-        .where(
-          and(
-            eq(CE.day, day),
-            inArray(
-              CE.employeeId,
-              candidates.map((s) => s.employeeId!),
-            ),
-          ),
-        )
-    ).map((r) => r.e),
-  );
-  const missed = candidates.filter((s) => !clocked.has(s.employeeId!));
+  // Dernier pointage non annulé de chacun ce jour-là.
+  const last = new Map<string, { kind: ClockKind; at: Date }>();
+  for (const r of await dbx
+    .select({ e: CE.employeeId, kind: CE.kind, at: CE.at })
+    .from(CE)
+    .where(
+      and(
+        eq(CE.day, day),
+        ne(CE.status, "annule"),
+        inArray(
+          CE.employeeId,
+          candidates.map((s) => s.employeeId!),
+        ),
+      ),
+    )
+    .orderBy(asc(CE.at)))
+    last.set(r.e, { kind: r.kind as ClockKind, at: r.at });
+  const missed = candidates.filter((s) => {
+    const shift = { id: s.id, startTime: s.start, endTime: s.end, breakMinutes: 0 };
+    const status = kioskStatus({ shifts: [shift], last: last.get(s.employeeId!) ?? null, now });
+    return status === "en_retard" || status === "absent";
+  });
   if (!missed.length) return { sent: 0, establishments: 0 };
 
   const people = await dbx

@@ -91,3 +91,44 @@ describe("pointeuse : écarts structurés avec le planning (planGaps)", () => {
     expect(compareWithPlan([shift], onTime, at("2026-11-28T12:00:00+01:00"), "2026-11-28")).toEqual([]);
   });
 });
+
+describe("coupure et service de nuit (audit RH 23/12)", () => {
+  const t = (s: string) => new Date(`2026-11-28T${s}:00+01:00`);
+  const midi = { startTime: "10:00", endTime: "15:00", breakMinutes: 0 };
+  const soir = { startTime: "18:00", endTime: "23:00", breakMinutes: 0 };
+  const day = "2026-11-28";
+  const made = (...l: [string, string | null][]) =>
+    buildSessions(
+      l.flatMap(([a, b]) => [{ kind: "in" as const, at: t(a) }, ...(b ? [{ kind: "out" as const, at: t(b) }] : [])]),
+    ).sessions;
+
+  it("départ normal entre deux services : aucun écart, ni avant ni pendant la coupure", () => {
+    const s = made(["10:00", "15:00"]);
+    expect(compareWithPlan([midi, soir], s, t("16:00"), day)).toEqual([]);
+    expect(compareWithPlan([soir, midi], s, t("16:00"), day)).toEqual([]);
+    expect(planGaps([midi, soir], s, t("16:00"), day).earlyMinutes).toBe(0);
+  });
+  it("chaque service a son retard, son départ anticipé ou son oubli", () => {
+    expect(compareWithPlan([midi, soir], made(["10:00", "14:00"]), t("19:00"), day)).toEqual([
+      "Départ 60 min avant la fin prévue (service de 10:00)",
+      "Service de 18:00 sans pointage",
+    ]);
+    const g = planGaps([midi, soir], made(["10:00", "15:00"], ["18:30", null]), t("19:00"), day);
+    expect([g.lateMinutes, g.lateStart]).toEqual([30, "18:00"]);
+    // Midi manqué, soir à l'heure : plus de « Retard de 480 min ».
+    expect(compareWithPlan([midi, soir], made(["18:00", "23:00"]), t("23:30"), day)).toEqual([
+      "Service de 10:00 sans pointage",
+    ]);
+  });
+  it("une période sans interruption couvre les deux services", () => {
+    expect(compareWithPlan([midi, soir], made(["10:00", "23:00"]), t("23:30"), day)).toEqual([]);
+  });
+  it("service de nuit fini après 5 h : pas de départ anticipé", () => {
+    const night = { startTime: "22:00", endTime: "06:00", breakMinutes: 0 };
+    const s = buildSessions([
+      { kind: "in", at: t("22:00") },
+      { kind: "out", at: new Date("2026-11-29T06:00:00+01:00") },
+    ]).sessions;
+    expect(compareWithPlan([night], s, new Date("2026-11-29T10:00:00+01:00"), day)).toEqual([]);
+  });
+});
