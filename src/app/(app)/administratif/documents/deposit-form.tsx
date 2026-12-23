@@ -1,7 +1,7 @@
 "use client";
 import { sansCoupure } from "@/lib/web/coupure-reseau";
 import { formulaireRefuse } from "@/lib/web/poids-envoi";
-import { useActionState, useEffect, useRef, useState, useTransition } from "react";
+import { useActionState, useEffect, useEffectEvent, useRef, useState, useTransition } from "react";
 import { Upload } from "lucide-react";
 import { IDLE, type FormState } from "@/components/ui/action-form";
 import { Alert, Input, Label, Select, buttonClass } from "@/components/ui/primitives";
@@ -57,7 +57,7 @@ export function DepositForm({
             ? null
             : "hidden" in g.duplicate
               ? "Ce fichier est déjà dans ALTAIR, dans un document que votre accès ne montre pas."
-              : `Ce fichier est déjà dans ALTAIR : « ${g.duplicate.title} ». L'enregistrer en fera un second exemplaire.`),
+              : `Ce fichier est déjà dans ALTAIR : « ${g.duplicate.title} ». Inutile de le déposer à nouveau.`),
       );
       const known = g?.piece && pieces.some((p) => p.code === g.piece) ? g.piece : null;
       if (known && (!wanted || !first)) setPiece(known);
@@ -79,6 +79,12 @@ export function DepositForm({
     if (first) put(first);
     else pick();
   };
+  const loadNext = useEffectEvent(() => {
+    const next = waiting.current.shift();
+    if (!next) return;
+    setLeft(waiting.current.length);
+    put(next);
+  });
   const [s, action, pending] = useActionState(async (p: FormState, f: FormData) => {
     const r = await sansCoupure(depositAction, { uneFois: true })(p, f);
     if (r.status === "success") {
@@ -87,14 +93,14 @@ export function DepositForm({
       setPiece("");
       setDates(EMPTY);
       setWarn(null);
-      const next = waiting.current.shift();
-      setLeft(waiting.current.length);
-      if (next) put(next);
     }
     return r;
   }, IDLE);
   useEffect(() => {
-    if (s.status === "success" && s.message) showToast(s.message);
+    if (s.status !== "success") return;
+    if (s.message) showToast(s.message);
+    // Fichier suivant : après la remise à zéro du formulaire que React fait à la fin de l'envoi, sinon elle le viderait.
+    loadNext();
   }, [s]);
 
   return (
@@ -121,12 +127,10 @@ export function DepositForm({
         </span>
         <span className="min-w-0 max-w-lg text-sm">
           <span className="block break-words font-semibold">
-            {file ?? (chosen ? `Déposer : ${chosen.label}` : "Glissez vos fichiers ou prenez une photo.")}
+            {file ?? (chosen ? `Déposer : ${chosen.label}` : "Déposez des PDF ou des photos.")}
           </span>
           <span className="block text-muted">
-            {file
-              ? "Touchez pour choisir un autre fichier."
-              : "ALTAIR lit les PDF et les photos, propose le document et ses dates. Vous confirmez."}
+            {file ? "Touchez pour choisir un autre fichier." : "ALTAIR propose le nom et les dates, vous confirmez."}
           </span>
         </span>
         <input
