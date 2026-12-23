@@ -97,7 +97,7 @@ export async function forgetSyncedReviews(tx: Tx, organizationId: string, where:
       );
     await tx
       .update(V)
-      .set({ externalId: null, externalName: null, externalUpdatedAt: null })
+      .set({ externalId: null, externalName: null, externalUpdatedAt: null, photos: null })
       .where(
         inArray(
           V.id,

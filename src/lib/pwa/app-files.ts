@@ -41,6 +41,7 @@ export const APP_FILE_ROUTES: readonly RegExp[] = [
   /^\/pointeuse\/photo\/[^/]+$/,
   /^\/profil\/mes-donnees$/,
   /^\/reputation\/lien\/carte-pdf$/,
+  /^\/reputation\/[^/]+\/photo\/\d+$/,
   /^\/rh\/acomptes\/[^/]+\/attestation$/,
   /^\/rh\/(controle\/dossier|duerp\/pdf|fin-de-mois\/variables|presence\/pdf)$/,
   /^\/rh\/bulletins\/[^/]+\/page\/[^/]+$/,
