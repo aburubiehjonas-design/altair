@@ -4,6 +4,7 @@ V2 : le traitement des réponses Gmail illisibles est couvert par des tests simu
 
 | Id | Gravité | Description | Contournement / plan |
 |---|---|---|---|
+| K-807 | Faible | Failles `domutils` du 22/12/2026 (6 GHSA, via mailparser → htmlparser2 10) : aucune version corrigée compatible ; le corps des e-mails reçus n'est plus analysé (v0.806), les identifiants sont ignorés par `pnpm audit` (`package.json`, `pnpm.auditConfig`). | Retirer l'exception dès que mailparser embarque domutils ≥ 4.1 |
 | K-797 | Faible | Idées et demandes v0.800 : les tables de l'ancienne boîte à idées `feedback_votes`, `feedback_pulses` et `feedback_testers` ne servent plus mais sont gardées. La liste d'un membre s'arrête aux 200 demandes les plus récentes. | Suppression des tables dans une migration à part, sur accord de Jonas |
 | K-778 | Faible | Import de l'historique HACCP (v0.798) : réglé sur de vrais exports de températures, listes de contrôle et huiles ; nettoyage et réceptions seulement sur leurs titres de colonnes ; traçabilité et PDF sur des exemples fictifs. Les photos de l'ancien logiciel ne sont pas dans ses exports, donc pas reprises. | Un registre mal reconnu se choisit à la main ; un PDF illisible est gardé comme document ; un import s'annule en entier. |
 | K-801 | Faible | Administratif v0.801 : les modèles de fiches de poste sont des textes de travail d'ALTAIR à adapter par la direction ; l'envoi à signer demande l'envoi d'e-mails activé et l'e-mail du salarié ; un intitulé de contrat hors modèles se rattache à la main sur la fiche. | Ouvert |
