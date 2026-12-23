@@ -328,7 +328,11 @@ export async function adminBoard(
         const x = teamVerdict(team.rows, RH_CODES[d.code]!);
         // Donner une pièce du personnel demande le droit de gérer l'équipe ; les fichiers, l'accès aux données sensibles.
         const sensitive = ["dpae", "contrats", "titres", "med"].includes(d.code);
-        return { ...x, available: x.available && can.give && (!sensitive || team.sensitive) };
+        // Audit du 23/12 (AD-03) : un titre « à vérifier » (nationalité, date) n'a pas encore de copie rangée ; seul
+        // un titre complet en a une, sinon « Voir » ouvrait « Aucun fichier disponible ».
+        const copy =
+          d.code !== "titres" || team.rows.some((r) => r.pieces.some((p) => p.code === "titre" && p.status === "ok"));
+        return { ...x, available: x.available && copy && can.give && (!sensitive || team.sensitive) };
       }
     }
   };
