@@ -6,6 +6,7 @@ import { Alert } from "@/components/ui/primitives";
 import { importAction, type ImportResult } from "../actions";
 import { useKeptSubmit } from "@/components/ui/kept-submit";
 import { pluriel } from "@/lib/format/pluriel";
+import { sansCoupure } from "@/lib/web/coupure-reseau";
 
 export function ImportForm({
   accounts,
@@ -14,7 +15,10 @@ export function ImportForm({
   accounts: { id: string; name: string }[];
   establishmentId: string;
 }) {
-  const [s, action, pending] = useActionState(importAction, { status: "idle", message: null } as ImportResult);
+  const [s, action, pending] = useActionState(sansCoupure(importAction), {
+    status: "idle",
+    message: null,
+  } as ImportResult);
   const actionSubmit = useKeptSubmit(s, action);
   return (
     <form action={action} onSubmit={actionSubmit} className="space-y-4">

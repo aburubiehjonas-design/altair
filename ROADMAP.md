@@ -1,5 +1,6 @@
 # Feuille de route
 
+**23/12/2026 (v0.875)** : Achats et Finance, tour 16 : 44 formulaires (Achats, Stocks, Fournisseurs, Menus, Maintenance, Finance, Banque) gardent la saisie et affichent « Pas de connexion » si le réseau coupe pendant l'envoi.
 **23/12/2026 (v0.865)** : Achats et Finance, tour 13 : noms très longs de restaurant, fournisseur et produit sur 2 ou 3 lignes au téléphone (établissements, avoirs, comparatif, mercuriale).
 **23/12/2026 (v0.863)** : HACCP, sécurité de chaque fonction vérifiée ; aide « Qui êtes-vous ? » sur la tablette ; dossier PDF refusé affiché sur sa page ; températures des alertes écrites à la française.
 **23/12/2026 (v0.861)** : RH : Fin de mois plus rapide ; heures exactes d'un salarié qui travaille dans deux restaurants le même jour ; bande d'heures prête pour le passage à 2027.
