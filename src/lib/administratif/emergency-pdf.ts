@@ -30,7 +30,7 @@ export async function emergencyPdf(s: EmergencySheet, updatedOn: string): Promis
   const w = W - 2 * M;
   let page: PDFPage = doc.addPage([W, H]);
   const text = (t: string, x: number, y: number, size: number, font: PDFFont = reg, color = INK) =>
-    page.drawText(clean(t), { x, y, size, font, color });
+    page.drawText(clean(t).replaceAll("\n", " "), { x, y, size, font, color });
   const foot = () =>
     text(`Mis à jour le ${updatedOn.split("-").reverse().join("/")} · ${s.establishment}`, M, 28, 9, reg, GREY);
 
@@ -70,7 +70,7 @@ export async function emergencyPdf(s: EmergencySheet, updatedOn: string): Promis
     }
     page.drawLine({ start: { x: M, y }, end: { x: W - M, y }, thickness: 0.8, color: LINE });
     const phone = c.phone ?? "Donnée manquante";
-    const pw = bold.widthOfTextAtSize(clean(phone), 21);
+    const pw = bold.widthOfTextAtSize(clean(phone).replaceAll("\n", " "), 21);
     const left = w - pw - 16;
     text(wrap(clean(tradeOf(c.trade).label), bold, 14, left)[0]!, M, y - 22, 14, bold);
     text(wrap(clean([c.name, c.note].filter(Boolean).join(" · ")), reg, 11, left)[0]!, M, y - 40, 11, reg, GREY);

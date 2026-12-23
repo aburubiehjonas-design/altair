@@ -170,7 +170,7 @@ export function SignupForm({ stamp }: { stamp: string }) {
 
   return (
     <form action={action} onSubmit={submit} className="space-y-5" data-signup-form>
-      <input type="hidden" name="stamp" value={stamp} />
+      <input type="hidden" name="stamp" value={state.stamp ?? stamp} />
       {/* Champ piège invisible : laissé vide par une personne, rempli par les robots. */}
       <div aria-hidden="true" className="absolute -left-[10000px] top-auto h-px w-px overflow-hidden">
         <label htmlFor="website">Site web (ne pas remplir)</label>

@@ -123,7 +123,7 @@ export default async function RhAffichagesPage({
     >
       <Card className="mb-5" data-affichages-top>
         <div className="flex flex-wrap items-center gap-3">
-          <div className="min-w-0 flex-1">
+          <div className="min-w-40 flex-1">
             <p className="text-base font-semibold">
               {ready}/{due.length} affiches prêtes
             </p>

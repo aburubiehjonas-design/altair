@@ -1,3 +1,4 @@
+import { FormPending } from "@/components/ui/form-pending";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Mail, MailCheck, Trophy, TriangleAlert } from "lucide-react";
@@ -60,6 +61,7 @@ export default async function CompareEstablishmentsPage({
         meta={`${periodLabel(period)} · du meilleur au moins bon ratio matière.`}
         actions={
           <form action={toggleDigestAction}>
+            <FormPending />
             <input type="hidden" name="on" value={digestOn ? "0" : "1"} />
             <button
               className={buttonClass(digestOn ? "secondary" : "primary", "sm") + " h-9"}

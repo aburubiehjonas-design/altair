@@ -1,7 +1,8 @@
 /** Textes des e-mails envoyés par ALTAIR (texte brut, en français, sans donnée sensible : ni NIR, ni IBAN, ni salaire). */
 
-const sign = (sender: string) =>
-  `\n\n${sender}\n— Envoyé avec ALTAIR. Pour répondre, répondez simplement à cet e-mail.`;
+/** Retirée quand l'e-mail part de la boîte ALTAIR de secours, qui ne transmet pas les réponses (mail.ts). */
+export const REPLY_HINT = " Pour répondre, répondez simplement à cet e-mail.";
+const sign = (sender: string) => `\n\n${sender}\n— Envoyé avec ALTAIR.${REPLY_HINT}`;
 const frDate = (iso: string) =>
   new Date(`${iso}T12:00:00Z`).toLocaleDateString("fr-FR", {
     weekday: "long",

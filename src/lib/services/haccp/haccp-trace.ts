@@ -393,10 +393,12 @@ export async function cancelTrace(ctx: AccessContext, id: string, reason: string
   await requireEstablishment(ctx, r.establishmentId, dbx);
   if (r.cancelledAt) throw new HaccpError("Cet enregistrement est déjà annulé.");
   await dbx.transaction(async (tx) => {
-    await tx
+    const [done] = await tx
       .update(schema.traceLabels)
       .set({ cancelledAt: new Date(), cancelledBy: ctx.userId, cancelReason: why.slice(0, 300) })
-      .where(eq(schema.traceLabels.id, id));
+      .where(and(eq(schema.traceLabels.id, id), isNull(schema.traceLabels.cancelledAt)))
+      .returning({ id: schema.traceLabels.id });
+    if (!done) throw new HaccpError("Cet enregistrement est déjà annulé.");
     await writeAudit(tx, {
       organizationId: ctx.organizationId,
       userId: ctx.userId,
@@ -606,8 +608,15 @@ export async function finishProductTemperature(
         completedBy: ctx.userId,
         comment,
       })
-      .where(eq(schema.productTemperatures.id, r.id))
+      .where(
+        and(
+          eq(schema.productTemperatures.id, r.id),
+          eq(schema.productTemperatures.status, "en_cours"),
+          isNull(schema.productTemperatures.cancelledAt),
+        ),
+      )
       .returning();
+    if (!row) throw new HaccpError("Ce contrôle est déjà terminé.");
     await writeAudit(tx, {
       organizationId: ctx.organizationId,
       userId: ctx.userId,
@@ -679,8 +688,9 @@ export async function cancelProductTemperature(ctx: AccessContext, id: string, r
     const [row] = await tx
       .update(schema.productTemperatures)
       .set({ cancelledAt: new Date(), cancelledBy: ctx.userId, cancelReason: why.slice(0, 300) })
-      .where(eq(schema.productTemperatures.id, id))
+      .where(and(eq(schema.productTemperatures.id, id), isNull(schema.productTemperatures.cancelledAt)))
       .returning();
+    if (!row) throw new HaccpError("Ce contrôle est déjà annulé.");
     await writeAudit(tx, {
       organizationId: ctx.organizationId,
       userId: ctx.userId,

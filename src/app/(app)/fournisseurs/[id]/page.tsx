@@ -1,3 +1,4 @@
+import { FormPending } from "@/components/ui/form-pending";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -268,6 +269,7 @@ export default async function SupplierPage({
           )}
           {canManage && !sup.deletedAt && (
             <form action={archiveSupplierAction} className="mt-6 border-t border-border pt-4">
+              <FormPending />
               <input type="hidden" name="id" value={sup.id} />
               <input type="hidden" name="archived" value={sup.archivedAt ? "0" : "1"} />
               <Button type="submit" variant="ghost" size="sm">

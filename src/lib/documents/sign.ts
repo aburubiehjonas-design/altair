@@ -3,6 +3,7 @@
  * mention de signature en bas de chaque page et page « Certificat de signature » ajoutée à la fin
  * (empreinte SHA-256 du document d'origine, signataire, méthode, journal horodaté).
  */
+import { pdfCompose, pdfFallback } from "@/lib/documents/pdf-text";
 import { createHash } from "node:crypto";
 import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
 import { signedAtCaption } from "./drawn-signature";
@@ -57,7 +58,9 @@ export async function sealSignedPdf(original: Uint8Array, s: SealInput): Promise
     bold = await doc.embedFont(StandardFonts.HelveticaBold);
   const charset = new Set(reg.getCharacterSet());
   const clean = (t: string) =>
-    [...t.replace(/[   ]/g, " ").replace(/[‘’]/g, "'")].map((c) => (charset.has(c.codePointAt(0)!) ? c : "?")).join("");
+    [...pdfCompose(t).replace(/[   ]/g, " ").replace(/[‘’]/g, "'")]
+      .map((c) => (charset.has(c.codePointAt(0)!) ? c : pdfFallback(c, charset)))
+      .join("");
   const stamp = clean(
     `Signé électroniquement par ${s.signer.name} le ${paris(s.signedAt)} · réf. ${s.requestId.slice(0, 8)}`,
   );

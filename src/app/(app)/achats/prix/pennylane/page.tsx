@@ -1,3 +1,4 @@
+import { FormPending } from "@/components/ui/form-pending";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
@@ -175,6 +176,7 @@ export default async function PennylanePricesPage({
                             {canEdit ? (
                               <>
                                 <form action={linkLabelAction} className="flex flex-wrap items-center gap-2">
+                                  <FormPending />
                                   <input type="hidden" name="establishmentId" value={est!} />
                                   <input type="hidden" name="supplier" value={r.supplier ?? ""} />
                                   <input type="hidden" name="label" value={r.label} />
@@ -192,6 +194,7 @@ export default async function PennylanePricesPage({
                                 <details className="mt-2 text-xs">
                                   <summary className="cursor-pointer text-accent">Créer l&apos;article</summary>
                                   <form action={createItemAction} className="mt-2 flex flex-wrap items-center gap-2">
+                                    <FormPending />
                                     <input type="hidden" name="establishmentId" value={est!} />
                                     <input type="hidden" name="supplier" value={r.supplier ?? ""} />
                                     <input type="hidden" name="label" value={r.label} />
