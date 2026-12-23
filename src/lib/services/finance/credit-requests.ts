@@ -20,6 +20,7 @@ import { sniffMime } from "@/lib/services/team/employee-space";
 import { DomainError } from "@/lib/errors";
 import { isCalendarDay } from "@/lib/format/date-heure";
 import { creditReceiptsUnchecked, pennylaneCreditCandidatesUnchecked } from "@/lib/services/finance/credit-receipts";
+import { motifSaisi } from "@/lib/format/motif";
 
 export class CreditRequestError extends DomainError {}
 
@@ -381,7 +382,7 @@ export async function closeCreditRequest(
   assertPermission(ctx, "purchases.manage");
   // Avoir partiel déjà reçu : le fournisseur peut refuser le reste, mais la demande ne s'annule plus (argent déjà reçu).
   const r = await mustLoad(ctx, id, dbx, outcome === "refused" ? ["open", "sent", "partial"] : ["open", "sent"]);
-  const why = reason.trim();
+  const why = motifSaisi(reason);
   if (why.length < 3)
     throw new CreditRequestError(
       outcome === "refused" ? "Indiquez la réponse du fournisseur." : "Indiquez le motif de l'annulation.",
