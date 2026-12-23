@@ -27,6 +27,7 @@ import { fileSensitivity, managerCanReadFile } from "@/lib/team/file-rules";
 import { mask, isActiveOn } from "@/lib/team/hr";
 import { ABSENCE_KINDS, addDays, mondayOf, weekDates, workedMinutes, realWorkedMinutes } from "@/lib/team/planning";
 import { open } from "@/lib/auth/secret-box";
+import { isErasedEmail } from "@/lib/services/account/account-erasure";
 import { writeAudit } from "@/lib/services/core/audit";
 import { unSeulGeste } from "@/lib/services/core/double-geste";
 import { assertNotAssistance } from "@/lib/services/core/assistance-guard";
@@ -1206,6 +1207,8 @@ export async function employeeAccess(ctx: AccessContext, employeeId: string, dbx
     })
     .from(schema.users)
     .where(eq(schema.users.id, e.userId));
+  // Compte supprimé par le salarié lui-même (ADR-418) : un nouvel accès peut être ouvert.
+  if (u0 && isErasedEmail(u0.email)) return { linked: false as const, email: e.email };
   // Compte partagé créé par une autre organisation : sa dernière connexion et son état ne regardent pas cette organisation.
   const shared =
     !!u0 && u0.createdBy !== ctx.organizationId && (await hasMembershipOutside(dbx, e.userId, ctx.organizationId));
@@ -1359,7 +1362,13 @@ export async function grantEmployeeAccess(
       .where(sql`lower(${schema.users.email}) = ${email}`)
       .limit(1)
       .for("no key update");
-    if (e.userId && u && e.userId !== u.id) throw new SpaceError("La fiche est déjà reliée à un autre compte.");
+    if (e.userId && u && e.userId !== u.id) {
+      const [old] = await tx
+        .select({ email: schema.users.email })
+        .from(schema.users)
+        .where(eq(schema.users.id, e.userId));
+      if (old && !isErasedEmail(old.email)) throw new SpaceError("La fiche est déjà reliée à un autre compte.");
+    }
     const created = !u;
     if (!u) {
       u = await insertUser(tx, {

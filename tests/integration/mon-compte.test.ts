@@ -12,6 +12,9 @@ import {
   renameAccount,
 } from "@/lib/services/account/my-account";
 import { completePasswordReset, createResetToken } from "@/lib/services/account/password-reset";
+import { createCompany, createEstablishment } from "@/lib/services/account/structure";
+import { createEmployee } from "@/lib/services/team/team";
+import { acceptInvite, employeeAccess, grantEmployeeAccess } from "@/lib/services/team/employee-space";
 import { connectPlatformMailbox, makeTenant, resetTestDatabase } from "./helpers";
 
 // Audit 360° du 23/12/2026, chantier 18 : ce que chacun fait sur son propre compte.
@@ -258,6 +261,43 @@ describe("Supprimer mon compte", () => {
     // L'adresse redevient libre : la personne peut être réinvitée.
     await changeLogin(second.userId, { current: PW, email, username: "" }, meta);
   });
+});
+
+it("un salarié : nom tenu par sa fiche, compte supprimé par lui, puis nouvel accès ouvert par l'employeur", async () => {
+  const boss = await makeTenant("Employeur");
+  const co = await createCompany(boss.ctx, { legalName: "Société fictive" });
+  const { id: establishmentId } = await createEstablishment(boss.ctx, { companyId: co.id, name: "Restaurant fictif" });
+  const { id: fiche } = await createEmployee(boss.ctx, {
+    establishmentId,
+    team: "Salle",
+    firstName: "Lina",
+    birthName: "Exemple",
+    email: "lina@exemple.test",
+    contract: {
+      kind: "cdi",
+      startDate: "2026-01-05",
+      position: "Serveuse",
+      weeklyHours: "35",
+      hourlyRateGross: "13",
+    },
+  });
+  const g = await grantEmployeeAccess(boss.ctx, fiche);
+  const { userId } = await acceptInvite(g.token!, PW, meta);
+  await db.insert(schema.aiConversations).values({ organizationId: boss.org.id, userId, title: "Ma question" });
+  expect((await accountOverview(userId, userId)).employee).toBe(true);
+  await expect(renameAccount(userId, { name: "Autre Nom" }, meta)).rejects.toThrow(/fiche salarié/);
+  expect(JSON.stringify((await exportMyAccount(userId, meta)).rows)).toContain("Ma question");
+
+  await deleteMyAccount(userId, { password: PW, confirm: "SUPPRIMER" }, meta);
+  expect(await db.select().from(schema.aiConversations).where(eq(schema.aiConversations.userId, userId))).toEqual([]);
+  // La fiche garde son lien (fin de conservation) mais l'employeur voit « pas d'accès », sans l'adresse technique.
+  const [e] = await db.select().from(schema.employees).where(eq(schema.employees.id, fiche));
+  expect(e!.userId).toBe(userId);
+  expect(await employeeAccess(boss.ctx, fiche)).toEqual({ linked: false, email: "lina@exemple.test" });
+  const again = await grantEmployeeAccess(boss.ctx, fiche);
+  const next = await acceptInvite(again.token!, NEW, meta);
+  expect(next.userId).not.toBe(userId);
+  expect((await login("lina@exemple.test", NEW, meta)).ok).toBe(true);
 });
 
 it("rien de tout cela pendant une assistance ALTAIR", async () => {

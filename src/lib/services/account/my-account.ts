@@ -179,7 +179,7 @@ export async function exportMyAccount(
       P = schema.pushSubscriptions,
       N = schema.notificationPreferences,
       L = schema.auditLog;
-    const [members, sessions, devices, pushes, prefs, logs] = await Promise.all([
+    const [members, sessions, devices, pushes, prefs, talks, logs] = await Promise.all([
       dbx
         .select({ role: M.role, since: M.createdAt, org: schema.organizations.name })
         .from(M)
@@ -194,6 +194,11 @@ export async function exportMyAccount(
       dbx.select().from(K).where(eq(K.userId, userId)).orderBy(desc(K.lastSeenAt)),
       dbx.select({ label: P.label, at: P.createdAt }).from(P).where(eq(P.userId, userId)).orderBy(desc(P.createdAt)),
       dbx.select().from(N).where(eq(N.userId, userId)).orderBy(asc(N.category), asc(N.channel)),
+      dbx
+        .select({ title: schema.aiConversations.title, at: schema.aiConversations.updatedAt })
+        .from(schema.aiConversations)
+        .where(eq(schema.aiConversations.userId, userId))
+        .orderBy(desc(schema.aiConversations.updatedAt)),
       dbx
         .select({ action: L.action, at: L.createdAt, ip: L.ip })
         .from(L)
@@ -223,6 +228,7 @@ export async function exportMyAccount(
       ...devices.map((x) => ["Appareil connu", x.label, x.lastIp, d(x.lastSeenAt)]),
       ...pushes.map((x) => ["Notifications sur appareil", x.label, null, d(x.at)]),
       ...prefs.map((x) => ["Choix de notification", `${x.category} · ${x.channel}`, x.enabled ? "Oui" : "Non", null]),
+      ...talks.map((x) => ["Conversation avec IA.LTAIR", x.title, null, d(x.at)]),
       ...logs.map((x) => ["Journal", describeAction(x.action).label, x.ip, d(x.at)]),
     ];
     return { head: ["Rubrique", "Élément", "Détail", "Date"], rows };
@@ -300,8 +306,7 @@ export async function deleteMyAccount(
         .update(schema.accountInvites)
         .set({ usedAt: new Date() })
         .where(and(eq(schema.accountInvites.userId, userId), isNull(schema.accountInvites.usedAt)));
-      // Fiche salarié détachée, jamais effacée : l'employeur peut lui rouvrir un accès avec un nouveau compte.
-      await tx.update(schema.employees).set({ userId: null }).where(eq(schema.employees.userId, userId));
+      // La fiche salarié garde son lien : à la fin de sa conservation, le nom du compte est effacé avec elle (retention.ts).
       await anonymizeAccounts(tx, [userId], new Date(), { keepName: true });
       return { mailOrganizationIds };
     });
