@@ -1407,3 +1407,6 @@
 - [x] Avoirs fournisseurs déduits de la trésorerie prévue ; relevés importés avec salaires, loyer et achats
 - [x] Catégories Pennylane par mots entiers ; heures supplémentaires sur deux établissements de la même société
 - [ ] Vrai compte Pennylane et Cashpad : essais réels à faire
+
+## Finance, audit 360° chantier 19, lot C (v0.944, 24/12/2026)
+- [x] Achats manquants : même période de comparaison dans Budget et Mon argent ; Ventes et Serveurs à 320 px

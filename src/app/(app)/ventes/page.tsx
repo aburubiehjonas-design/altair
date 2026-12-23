@@ -72,7 +72,7 @@ export default async function SalesPage({
             <Alert tone="info" title="Votre rôle permet la consultation mais pas l'import." />
           )}
         </Card>
-        <Card>
+        <Card className="max-sm:[&>header]:flex-col">
           <CardTitle
             action={
               <span className="flex shrink-0 gap-2">
