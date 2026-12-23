@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ideaCaption, mentionsSubject } from "@/lib/social/insights";
 import { monthGrid, monthName, monthOf, shiftMonth } from "@/lib/social/month";
 import { MEMBERS_PER_PAGE, pickMembers } from "@/lib/loyalty/members";
@@ -69,5 +69,52 @@ describe("fiche d'un autre établissement", () => {
   ])("%s : le refus d'accès est traité, pas laissé en erreur", (page) => {
     const src = readFileSync(`src/app/(app)/${page}/page.tsx`, "utf8");
     expect(src).toMatch(/e instanceof PermissionDeniedError/);
+  });
+});
+
+describe("inscription publique à la carte de fidélité", () => {
+  // C04-024 : React vide un formulaire après chaque action ; un e-mail oublié effaçait aussi le nom et le prénom.
+  it("garde la saisie après un refus et supporte une coupure réseau", () => {
+    const src = readFileSync("src/app/fidelite/[code]/signup.tsx", "utf8");
+    expect(src).toMatch(/onSubmit=\{keptSubmit\}/);
+    expect(src).toMatch(/sansCoupure\(signupAction/);
+  });
+});
+
+describe("Scanner une carte", () => {
+  // C04-026 : un numéro inconnu envoyait le personnel sur la page publique « Demandez au restaurant », sans retour.
+  const requirePage = vi.fn();
+  const publicCard = vi.fn();
+  const ouvrir = async (code: string) => {
+    const { openLoyaltyCardAction } = await import("@/app/(app)/marketing-aujourdhui/carte/actions");
+    const f = new FormData();
+    f.set("code", code);
+    return openLoyaltyCardAction({ status: "idle", message: null }, f);
+  };
+  beforeEach(() => {
+    vi.resetModules();
+    requirePage.mockResolvedValue({ ctx: { organizationId: "org-1" } });
+    vi.doMock("@/lib/auth/session", () => ({ requirePage }));
+    vi.doMock("next/navigation", () => ({
+      redirect: (u: string) => {
+        throw new Error(`vers ${u}`);
+      },
+    }));
+    vi.doMock("@/lib/services/marketing/loyalty-cards", () => ({
+      canStampCards: () => true,
+      isCode: (c: string) => c.length === 10,
+      publicCard,
+    }));
+  });
+  afterEach(() => vi.doUnmock("@/lib/auth/session"));
+
+  it("numéro inconnu ou d'un autre restaurant : message sur place ; carte du restaurant : ouverte", async () => {
+    publicCard.mockResolvedValueOnce(null);
+    expect((await ouvrir("K7QD-M2XP-9A")).message).toMatch(/Aucune carte/);
+    publicCard.mockResolvedValueOnce({ organizationId: "org-2" });
+    expect((await ouvrir("K7QD-M2XP-9A")).message).toMatch(/autre restaurant/);
+    publicCard.mockResolvedValueOnce({ organizationId: "org-1" });
+    await expect(ouvrir("k7qd-m2xp-9a")).rejects.toThrow("vers /carte/K7QDM2XP9A");
+    expect((await ouvrir("K7")).message).toMatch(/incomplet/);
   });
 });

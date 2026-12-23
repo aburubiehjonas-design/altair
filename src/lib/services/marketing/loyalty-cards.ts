@@ -113,6 +113,8 @@ export const signupSchema = z
       .max(30)
       .optional()
       .nullable()
+      // Un numéro inexploitable était ignoré en silence : le client croyait son téléphone enregistré.
+      .refine((v) => !v || normalizePhone(v) !== null, { message: "Numéro de téléphone incomplet." })
       .transform((v) => (v ? normalizePhone(v) : null)),
     consentEmail: z.boolean().optional(),
     /** Champ piège invisible : rempli seulement par les robots. */
