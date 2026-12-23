@@ -97,7 +97,7 @@ export default async function LabPage({
               </Card>
               <Card>
                 <p className="text-xs font-medium text-muted">Prochain passage</p>
-                <p className="num mt-2 text-lg font-bold tracking-tight text-fg">
+                <p className="num mt-2 text-sm font-bold tracking-tight sm:text-lg text-fg">
                   {o.nextDue ? fr(o.nextDue) : "Donnée manquante"}
                 </p>
               </Card>

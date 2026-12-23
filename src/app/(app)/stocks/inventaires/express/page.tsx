@@ -122,7 +122,7 @@ export default async function ExpressCountPage({
                       className="w-24 text-right"
                       aria-label={`Quantité comptée de ${i.name} (${i.unit})`}
                     />
-                    <span className="w-10 text-xs text-muted">{i.unit}</span>
+                    <span className="min-w-10 text-xs text-muted">{i.unit}</span>
                   </span>
                 </li>
               ))}

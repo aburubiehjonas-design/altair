@@ -150,6 +150,11 @@ describe("refroidissement tracé : départ, points, fin", () => {
     const f = await finishCooling(cook, { id: s.id, temperature: "9", correctiveAction: "Produit jeté" }, at(140));
     expect(f.conform).toBe(false);
     expect(f.dangerMinutes).toBe(140);
+    const ca = await pool.query(
+      `select source from haccp_corrective_actions where source_id = $1 and source = 'refroidissement'`,
+      [s.id],
+    );
+    expect(ca.rows).toHaveLength(1);
   });
 
   it("HACCP-09 : mesures faites sans réseau, heure de l'appareil gardée, jamais comptées deux fois", async () => {

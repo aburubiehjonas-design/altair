@@ -31,6 +31,7 @@ import { proofPhoto } from "@/lib/services/haccp/photo-proof";
 
 import { offlineTime, type OfflineMark } from "@/lib/haccp/offline-time";
 import { correctiveTextProblem } from "@/lib/haccp/corrective-text";
+import { openRecordedNcTx } from "@/lib/services/haccp/haccp-corrective";
 export type { OfflineMark };
 
 const isUuid = (v: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
@@ -74,8 +75,9 @@ async function cancelRow(
     const [row] = await tx
       .update(table)
       .set({ cancelledAt: new Date(), cancelledBy: ctx.userId, cancelReason: why.slice(0, 300) })
-      .where(eq(table.id, id))
+      .where(and(eq(table.id, id), isNull(table.cancelledAt)))
       .returning();
+    if (!row) throw new HaccpError("Cet enregistrement est déjà annulé.");
     await writeAudit(tx, {
       organizationId: ctx.organizationId,
       userId: ctx.userId,
@@ -1240,6 +1242,16 @@ export async function recordOilCheck(
       entityId: row.id,
       after: row,
     });
+    if (!row.conform)
+      await openRecordedNcTx(tx, ctx, {
+        establishmentId: data.establishmentId,
+        source: "huile",
+        sourceId: row.id,
+        title: `Friteuse « ${fryer.name} » : huile non conforme (${check.problems.join(", ")})`,
+        action: row.correctiveAction,
+        href: `/haccp/huiles?e=${data.establishmentId}`,
+        detectedAt: row.checkedAt,
+      });
     return row;
   });
 }

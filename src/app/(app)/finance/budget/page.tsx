@@ -190,6 +190,17 @@ export default async function BudgetPage({
             </Alert>
           </div>
         )}
+        {b.purchasesGap && (
+          <div className="mb-3" data-purchases-gap>
+            <Alert tone="warning" title="Achats sans doute incomplets : les coûts paraissent trop bas">
+              Achats de marchandises à {b.purchasesGap.currentPct.replace(".", ",")} % du CA, contre{" "}
+              {b.purchasesGap.usualPct.replace(".", ",")} % l&apos;an dernier sur la même période. Des factures
+              d&apos;achat ne sont pas encore arrivées : un coût nourriture ou boissons « tenu » ici peut ne pas
+              l&apos;être. Avec la part habituelle, il manquerait environ{" "}
+              {formatEUR(Money.of(b.purchasesGap.missingHt))} HT d&apos;achats (estimation).
+            </Alert>
+          </div>
+        )}
         <div className="overflow-x-auto">
           <table className={tableClass}>
             <thead>

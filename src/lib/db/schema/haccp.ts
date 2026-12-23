@@ -210,7 +210,7 @@ export const haccpCorrectiveActions = pgTable(
       .where(sql`${t.closedAt} IS NULL`),
     check(
       "haccp_corrective_actions_source_ck",
-      sql`${t.source} IN ('sonde_hors_plage', 'sonde_muette', 'releves_manquants', 'nettoyage_manquant', 'date_limite', 'manuel', 'rappel_produit', 'nuisibles', 'releve_hors_plage', 'thermometre', 'reception', 'laboratoire', 'rappel_fournisseur', 'tiac')`,
+      sql`${t.source} IN ('sonde_hors_plage', 'sonde_muette', 'releves_manquants', 'nettoyage_manquant', 'date_limite', 'manuel', 'rappel_produit', 'nuisibles', 'releve_hors_plage', 'thermometre', 'reception', 'laboratoire', 'rappel_fournisseur', 'tiac', 'huile', 'temperature_produit', 'refroidissement')`,
     ),
     check(
       "haccp_corrective_actions_proposal_ck",

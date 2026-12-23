@@ -44,6 +44,8 @@ import {
 import { COST_CENTERS } from "@/lib/purchasing/cost-centers";
 import { writeAudit } from "@/lib/services/core/audit";
 import { isCalendarDay } from "@/lib/format/date-heure";
+import { orderMailStates } from "@/lib/services/purchasing/order-mail";
+import { needsTransmission } from "@/lib/purchasing/order-mail-state";
 
 export type CatalogPriceSource = "mercuriale" | "dernier_prix" | "catalogue";
 export interface CatalogOffer {
@@ -700,6 +702,13 @@ export async function receptionsByDate(
       ),
     )
     .orderBy(asc(O.expectedDate), asc(schema.suppliers.name));
+  // Une commande « À transmettre » (aucun e-mail parti) ne doit pas paraître simplement « Prévue » : le fournisseur ne
+  // l'a peut-être pas (audit Achats 23/12).
+  const mail = await orderMailStates(
+    ctx,
+    rows.filter((r) => r.o.status !== "received").map((r) => r.o),
+    dbx,
+  );
   const days = new Map<string, ReceptionRow[]>();
   for (const r of rows) {
     const d = r.o.status === "received" ? String(r.o.receivedDate) : String(r.o.expectedDate);
@@ -717,6 +726,7 @@ export async function receptionsByDate(
       state,
       confirmed: r.o.status === "confirmed",
       emailed: !!r.o.emailedTo,
+      toTransmit: needsTransmission(mail.get(r.o.id)),
       expectedDate: String(r.o.expectedDate),
       orderedOn: r.o.orderedAt ? todayParis(r.o.orderedAt) : null,
     });
@@ -751,6 +761,8 @@ export interface ReceptionRow {
   state: ReceptionState;
   confirmed: boolean;
   emailed: boolean;
+  /** Aucun e-mail parti chez le fournisseur et commande non confirmée : à lui transmettre soi-même. */
+  toTransmit: boolean;
   expectedDate: string;
   orderedOn: string | null;
 }

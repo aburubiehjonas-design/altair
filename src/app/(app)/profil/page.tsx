@@ -126,7 +126,7 @@ export default async function ProfilePage({
             <p className="truncate text-sm text-muted">{st.email}</p>
             <p className="mt-1.5 flex flex-wrap items-center gap-1.5">
               {s.ctx.role !== "module" && <Badge tone="accent">{ROLE_LABEL[s.ctx.role]}</Badge>}
-              <Badge>{s.org.name}</Badge>
+              <Badge className="max-w-full !whitespace-normal">{s.org.name}</Badge>
               {s.user.platformAdmin && <Badge tone="info">Administrateur ALTAIR</Badge>}
             </p>
             {/* Audit rôles RO-09 (21/12) : chacun voit ce que son accès lui ouvre, module par module. */}

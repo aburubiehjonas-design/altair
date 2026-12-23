@@ -1,3 +1,4 @@
+import { DomainError } from "@/lib/errors";
 import { routeSession } from "@/lib/auth/session";
 import { logGeneratedDownload } from "@/lib/services/core/file-downloads";
 import { requestIp } from "@/lib/web/request-ip";
@@ -6,14 +7,7 @@ import { stockLevels } from "@/lib/services/purchasing/products";
 import { listEstablishments } from "@/lib/services/account/structure";
 import { EXPENSE_CATEGORIES } from "@/lib/finance";
 import { todayParis } from "@/lib/web/scope";
-
-const cell = (v: string | null | undefined) => {
-  const s = v ?? "";
-  // Neutralise les formules (injection CSV) et échappe les guillemets.
-  const safe = /^[=+\-@\t\r]/.test(s) ? `'${s}` : s;
-  return /[;"\n]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
-};
-const num = (v: { toString(): string } | null | undefined) => (v == null ? "" : v.toString().replace(".", ","));
+import { csvCell as cell, csvNum as num, fileSlug } from "@/lib/web/csv";
 
 export async function GET(req: Request) {
   const s = await routeSession();
@@ -26,7 +20,9 @@ export async function GET(req: Request) {
   let rows;
   try {
     rows = await stockLevels(s.ctx, est.e.id);
-  } catch {
+  } catch (e) {
+    // Un refus attendu seulement : une panne de base remonte au lieu de passer pour un manque de droits.
+    if (!(e instanceof DomainError)) throw e;
     return new Response("Accès refusé", { status: 403 });
   }
   const cat = (c: string) => EXPENSE_CATEGORIES.find((x) => x.code === c)?.label ?? c;
@@ -65,7 +61,7 @@ export async function GET(req: Request) {
     ].join(";"),
   );
   const body = "﻿" + [head.join(";"), ...lines].join("\r\n");
-  const name = `altair-stock-${est.e.name.toLowerCase().replace(/[^a-z0-9]+/g, "-")}-${todayParis()}.csv`;
+  const name = `altair-stock-${fileSlug(est.e.name)}-${todayParis()}.csv`;
   await logGeneratedDownload(s.ctx, {
     permission: "stock.view",
     source: "data_export",

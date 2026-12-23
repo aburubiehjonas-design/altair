@@ -31,5 +31,9 @@ COUNTS=$(echo "SELECT (SELECT count(*) FROM organizations) || ' ' || (SELECT cou
   | $COMPOSE exec -T db sh -c "psql -At -U \"\$POSTGRES_USER\" -d $TEST_DB") || fail "lecture de la base restaurée"
 read -r ORGS ESTS USERS MIGS <<< "$COUNTS"
 [ "${ORGS:-0}" -ge 1 ] && [ "${USERS:-0}" -ge 1 ] && [ "${MIGS:-0}" -ge 1 ] || fail "base restaurée incomplète ($COUNTS)"
-echo "$(date -u +%FT%TZ) OK : $LATEST restaurée (organisations $ORGS, établissements $ESTS, comptes $USERS, migrations $MIGS)" | tee -a backups/restore-test.log
+# Les règles qui séparent les restaurants doivent revenir toutes : aucune table protégée ne reste sans règle.
+POLICIES="SELECT (SELECT count(*) FROM pg_policies) || ' ' || (SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace WHERE n.nspname = 'public' AND c.relrowsecurity AND NOT EXISTS (SELECT 1 FROM pg_policy p WHERE p.polrelid = c.oid));"
+read -r POL OPEN <<< "$(echo "$POLICIES" | $COMPOSE exec -T db sh -c "psql -At -U \"\$POSTGRES_USER\" -d $TEST_DB")"
+[ "${POL:-0}" -ge 1 ] && [ "${OPEN:-1}" = 0 ] || fail "séparation des restaurants incomplète (règles ${POL:-0}, tables sans règle ${OPEN:-?})"
+echo "$(date -u +%FT%TZ) OK : $LATEST restaurée (organisations $ORGS, établissements $ESTS, comptes $USERS, migrations $MIGS, règles $POL)" | tee -a backups/restore-test.log
 ping_hb ""

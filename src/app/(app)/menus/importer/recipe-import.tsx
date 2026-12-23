@@ -5,6 +5,7 @@ import { CheckCircle2, Download, FileSpreadsheet, Upload } from "lucide-react";
 import { importRecipesAction, previewRecipeImportAction, type RecipeImportState } from "./actions";
 import { Alert, Badge, Button } from "@/components/ui/primitives";
 import { cn } from "@/components/ui/cn";
+import { envoiSansCoupure, MESSAGE_COUPURE } from "@/lib/web/coupure-reseau";
 
 const fr = (v: string | null) => (v ?? "").replace(".", ",");
 const MATCH_LABEL = { item: "produit", recipe: "fiche", file: "fiche du fichier", new: "à créer" } as const;
@@ -33,13 +34,22 @@ export function RecipeImport() {
       setState({ status: "idle" });
       return;
     }
-    start(async () => setState(await previewRecipeImportAction(form(f, missing))));
+    start(async () =>
+      setState(
+        await envoiSansCoupure(previewRecipeImportAction(form(f, missing)), {
+          status: "error" as const,
+          message: MESSAGE_COUPURE,
+        }),
+      ),
+    );
   };
   const doImport = () => {
     if (!file || state.status !== "preview") return;
     const fd = form(file, createMissing);
     for (const r of state.plan.recipes) if (r.status === "ready" && !skip.has(r.name)) fd.append("only", r.name);
-    start(async () => setState(await importRecipesAction(fd)));
+    start(async () =>
+      setState(await envoiSansCoupure(importRecipesAction(fd), { status: "error" as const, message: MESSAGE_COUPURE })),
+    );
   };
 
   if (state.status === "done") {

@@ -27,6 +27,7 @@ import { historyTotalsFor } from "@/lib/services/finance/sales-history";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { revenueSplit } from "@/lib/services/team/my-money";
 import { DomainError } from "@/lib/errors";
+import { purchasesGap } from "@/lib/finance/purchases-check";
 
 export class BudgetError extends DomainError {}
 
@@ -287,9 +288,11 @@ export async function budgetVsActual(
   // Mois en cours : réalisé sur les jours écoulés, comme l'objectif au prorata ; sinon les charges mensuelles
   // (loyer, salaires) compteraient en entier face à un chiffre d'affaires partiel.
   const actualPeriod = current ? { from: period.from, to: today } : period;
-  const [r, split] = await Promise.all([
+  // Même période l'an dernier : repère de la part des achats (C-02, comme Mon argent et Bénéfice).
+  const [r, split, lastYear] = await Promise.all([
     getOperatingResult(ctx, establishmentIds, actualPeriod, dbx),
     revenueSplit(ctx, establishmentIds, actualPeriod, dbx),
+    getOperatingResult(ctx, establishmentIds, sameYearsBack(actualPeriod, 1), dbx),
   ]);
   // C-03 (audit 21/12) : même base que Mon argent. Coût nourriture en % du CA nourriture, boissons en % du CA boissons,
   // quand la caisse range les ventes ; sinon le CA total, comme avant.
@@ -381,9 +384,19 @@ export async function budgetVsActual(
     ratio("beverageCostPct", "Coût boissons", drinkRatio),
     ratio("laborCostPct", "Coût du personnel", r.laborCostRatio),
   ];
+  // Achats bien plus bas que d'habitude = factures sans doute pas encore arrivées : les coûts « tenus » sont trompeurs.
+  const goods = (x: typeof r) => {
+    const v = x.chargesByCategory.filter((c) => c.category === "food" || c.category === "beverage");
+    return v.length ? v.reduce<D>((a, c) => a.plus(toDecimal(c.amountHt, c.category)), new D(0)).toFixed(2) : null;
+  };
+  const gap = purchasesGap(
+    { purchasesHt: goods(r), revenueHt: r.revenueHt.value },
+    { purchasesHt: goods(lastYear), revenueHt: lastYear.revenueHt.value },
+  );
   return {
     month,
     period,
+    purchasesGap: gap,
     elapsed,
     daysInMonth,
     current,
