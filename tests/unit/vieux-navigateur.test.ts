@@ -1,0 +1,46 @@
+import { readdirSync, readFileSync } from "node:fs";
+import { describe, expect, it, vi } from "vitest";
+import { completeForms } from "@/lib/web/vieux-navigateur";
+
+/** Audit du 23/12, tour 23 : les iPad et iPhone restés sous iOS 15 lisent ALTAIR (tablettes de cuisine souvent anciennes). */
+describe("anciens navigateurs", () => {
+  it("la construction vise iOS 15 : sans cela, un fichier commun est illisible sous Safari 15 et plus rien ne réagit", () => {
+    const { browserslist } = JSON.parse(readFileSync("package.json", "utf8")) as { browserslist: string[] };
+    expect(browserslist).toContain("ios_saf 15.4");
+    expect(browserslist).toContain("safari 15.4");
+  });
+  it("requestSubmit absent : le formulaire part par un vrai bouton d'envoi, retiré ensuite", () => {
+    const button = { type: "", hidden: false, click: vi.fn(), remove: vi.fn() };
+    const proto: { requestSubmit?: (b?: unknown) => void } = {};
+    completeForms(proto);
+    const form = { ownerDocument: { createElement: () => button }, append: vi.fn() };
+    proto.requestSubmit!.call(form);
+    expect(button.type).toBe("submit");
+    expect(form.append).toHaveBeenCalledWith(button);
+    expect(button.click).toHaveBeenCalledOnce();
+    expect(button.remove).toHaveBeenCalledOnce();
+    const chosen = { click: vi.fn() };
+    proto.requestSubmit!.call(form, chosen);
+    expect(chosen.click).toHaveBeenCalledOnce();
+  });
+  it("requestSubmit présent : rien n'est remplacé", () => {
+    const own = () => {};
+    const proto = { requestSubmit: own };
+    completeForms(proto);
+    expect(proto.requestSubmit).toBe(own);
+  });
+  it("chaque teinte pâle des écrans a sa couleur de secours (sinon fond plein, texte illisible)", () => {
+    const css = readFileSync("src/app/teintes-anciennes.css", "utf8");
+    const used = new Set<string>();
+    for (const f of readdirSync("src", { recursive: true, encoding: "utf8" })) {
+      if (!/\.tsx?$/.test(f)) continue;
+      const src = readFileSync(`src/${f}`, "utf8");
+      for (const m of src.matchAll(
+        /(?<![\w:-])(?:hover:|peer-checked:|backdrop:)?bg-(?:accent|danger|warning|success|info|demo|fg|muted|coal)\/\d+/g,
+      ))
+        used.add(m[0]);
+    }
+    expect(used.size).toBeGreaterThan(30);
+    expect([...used].filter((c) => !css.includes(`[class~="${c}"]`))).toEqual([]);
+  });
+});
