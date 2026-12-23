@@ -144,7 +144,7 @@ describe("accès contrôleur HACCP (v0.263)", () => {
   it("refuse rôle sans droit, autre organisation, période invalide ou future, durée hors liste", async () => {
     await expect(createHaccpShare(cook, input(), T)).rejects.toThrow(PermissionDeniedError);
     await expect(createHaccpShare(B.ctx, input(), T)).rejects.toThrow(PermissionDeniedError);
-    await expect(createHaccpShare(A.ctx, input({ to: "2999-01-01" }), T)).rejects.toThrow(/après aujourd'hui/);
+    await expect(createHaccpShare(A.ctx, input({ to: "2199-01-01" }), T)).rejects.toThrow(/après aujourd'hui/);
     await expect(createHaccpShare(A.ctx, input({ from: T, to: minus(3) }), T)).rejects.toThrow();
     await expect(createHaccpShare(A.ctx, input({ hours: 1000 }), T)).rejects.toThrow(/Durée/);
   });

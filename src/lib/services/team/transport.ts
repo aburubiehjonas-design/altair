@@ -44,7 +44,7 @@ import { todayParis } from "@/lib/web/scope";
 export class TransportError extends DomainError {}
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const MONTH = /^\d{4}-(0[1-9]|1[0-2])$/;
+const MONTH = /^(19|20|21)\d{2}-(0[1-9]|1[0-2])$/;
 const P = schema.employeeTransportPasses;
 const R = schema.employeeTransportRequests;
 

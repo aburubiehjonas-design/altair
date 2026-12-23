@@ -31,7 +31,7 @@ import { DomainError } from "@/lib/errors";
 export class PayslipBatchError extends DomainError {}
 
 const isUuid = (v: string) => z.string().uuid().safeParse(v).success;
-const PERIOD_RE = /^\d{4}-(0[1-9]|1[0-2])$/;
+const PERIOD_RE = /^(19|20|21)\d{2}-(0[1-9]|1[0-2])$/;
 export const MAX_BATCH_PAGES = 400;
 
 /** Mois précédent (AAAA-MM) : le cas courant, la paie de novembre arrive début décembre. */

@@ -116,6 +116,9 @@ describe("compte du Club", () => {
     expect(d.clubRead!.lastSyncAt).toEqual(new Date("2026-12-15T10:21:00Z"));
     const [r1] = await db.select({ id: G.id }).from(G).where(eq(G.externalRef, "EX-1"));
     expect((await getGroupBooking(A.ctx, r1!.id)).clubRead).toBeNull();
+    // Adresse tapée à la main : « introuvable », jamais une erreur de la base (tour 8 Marketing).
+    await expect(getGroupBooking(A.ctx, "abc")).rejects.toThrow(/introuvable/);
+    await expect(getGroupBooking(A.ctx, "'")).rejects.toThrow(/introuvable/);
     // L'identifiant de connexion reste dans la configuration publique, à côté des motifs.
     const [c] = await db
       .select()

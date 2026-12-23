@@ -57,7 +57,8 @@ export default async function RhPayslipsPage({
   const est = pickEstablishment(scope.establishments, scope.selection);
   if (!est) return <EmptyState title="Aucun établissement" />;
   const today = todayParis();
-  const month = typeof sp.mois === "string" && /^\d{4}-(0[1-9]|1[0-2])$/.test(sp.mois) ? sp.mois : previousMonth(today);
+  const month =
+    typeof sp.mois === "string" && /^(19|20|21)\d{2}-(0[1-9]|1[0-2])$/.test(sp.mois) ? sp.mois : previousMonth(today);
   const [batches, status, control] = await Promise.all([
     listPayslipBatches(s.ctx, est.id),
     payslipMonthStatus(s.ctx, est.id, month),
