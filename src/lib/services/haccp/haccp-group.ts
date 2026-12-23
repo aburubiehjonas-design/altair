@@ -10,9 +10,10 @@
 import { and, eq, gte, inArray, isNull, lte, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
+import { serviceDayIs } from "@/lib/db/service-day";
+import { serviceDay } from "@/lib/haccp/service-time";
 import { listEstablishments } from "@/lib/services/account/structure";
-
-const parisDay = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(d);
+import { countsAsRound } from "@/lib/db/reading-rounds";
 
 export type GroupLevel = "rouge" | "orange" | "vert";
 export type GroupSite = {
@@ -69,7 +70,7 @@ export async function haccpGroupBoard(
     C = schema.receptionControls,
     E = schema.equipment;
   const since = new Date(now.getTime() - 7 * 86_400_000);
-  const today = parisDay(now);
+  const today = serviceDay(now);
   const [open, ncReadings, ncControls, round] = await Promise.all([
     dbx
       .select({
@@ -116,7 +117,7 @@ export async function haccpGroupBoard(
         done: sql<number>`coalesce(sum(least(${E.readingsPerDay}, (
           SELECT count(*) FROM temperature_readings r
           WHERE r.equipment_id = "equipment"."id" AND r.cancelled_at IS NULL
-            AND (r.read_at AT TIME ZONE 'Europe/Paris')::date = ${today}::date
+            AND ${serviceDayIs(sql`r.read_at`, today)} AND ${countsAsRound("r")}
         ))), 0)::int`,
       })
       .from(E)

@@ -1,4 +1,5 @@
 "use server";
+import { uneSeuleFois } from "@/lib/web/une-seule-fois";
 import { revalidatePath } from "next/cache";
 import { ZodError } from "zod";
 import { requirePage } from "@/lib/auth/session";
@@ -135,15 +136,17 @@ export async function decideCorrectiveActionAction(_p: FormState, f: FormData): 
 export async function reportCorrectiveActionAction(_p: FormState, f: FormData): Promise<FormState> {
   f = asForm(f);
   const s = await requirePage("haccp.record");
-  try {
-    await reportCorrectiveAction(s.ctx, {
-      establishmentId: str(f, "establishmentId"),
-      title: str(f, "title"),
-      detail: str(f, "detail"),
-    });
-  } catch (e) {
-    return toError(e);
-  }
-  revalidatePath("/haccp", "layout");
-  return { status: "success", message: "Écart enregistré au registre des actions correctives." };
+  return uneSeuleFois(f, s.ctx.userId, async () => {
+    try {
+      await reportCorrectiveAction(s.ctx, {
+        establishmentId: str(f, "establishmentId"),
+        title: str(f, "title"),
+        detail: str(f, "detail"),
+      });
+    } catch (e) {
+      return toError(e);
+    }
+    revalidatePath("/haccp", "layout");
+    return { status: "success", message: "Écart enregistré au registre des actions correctives." };
+  });
 }

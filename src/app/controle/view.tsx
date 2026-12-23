@@ -38,7 +38,7 @@ export function InspectionShareView() {
     <div className="space-y-5" data-testid="share-view">
       <header className="text-center">
         <p className="text-xs uppercase tracking-[0.25em] text-muted">{info.establishment}</p>
-        <h1 className="mt-2 text-2xl font-semibold">Dossier de contrôle : {info.inspector}</h1>
+        <h1 className="mt-2 text-2xl font-semibold">Dossier de contrôle&nbsp;: {info.inspector}</h1>
         <p className="mt-1 text-sm text-muted">
           Transmis par {info.createdByName}
           {info.label ? ` pour ${info.label}` : ""} · lien valable jusqu&apos;au {when(info.expiresAt)}
@@ -109,7 +109,7 @@ function HaccpShareView({ info, token }: { info: Extract<ShareInfo, { kind: "hac
             <tr className="text-left text-xs text-muted">
               <th className="py-1.5 font-medium">Enregistrements</th>
               <th className="py-1.5 text-right font-medium">Nombre</th>
-              <th className="py-1.5 text-right font-medium">Non conformes</th>
+              <th className="w-20 py-1.5 pl-3 text-right align-bottom font-medium sm:w-auto">Non conformes</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-border">
@@ -137,10 +137,12 @@ function HaccpShareView({ info, token }: { info: Extract<ShareInfo, { kind: "hac
         </table>
         <div className="mt-4 rounded-xl border border-border bg-surface-2/60 p-3" data-testid="haccp-share-cooling">
           <h3 className="text-sm font-semibold">
-            Refroidissement rapide : en combien de temps le produit a quitté la zone de danger ?
+            Refroidissement rapide&nbsp;: en combien de temps le produit a quitté la zone de danger&nbsp;?
           </h3>
           {info.cooling.done === 0 ? (
-            <p className="mt-1 text-xs text-muted">Aucun refroidissement terminé sur la période : donnée manquante.</p>
+            <p className="mt-1 text-xs text-muted">
+              Aucun refroidissement terminé sur la période&nbsp;: donnée manquante.
+            </p>
           ) : (
             <p className="mt-1 text-xs leading-relaxed">
               {n(info.cooling.done)} refroidissement{info.cooling.done > 1 ? "s" : ""} terminé
@@ -167,8 +169,8 @@ function HaccpShareView({ info, token }: { info: Extract<ShareInfo, { kind: "hac
               )}
               .
               <span className="block text-muted">
-                Mesures réelles horodatées (départ, points intermédiaires, fin) : le détail heure par heure est dans le
-                PDF.
+                Mesures réelles horodatées (départ, points intermédiaires, fin)&nbsp;: le détail heure par heure est
+                dans le PDF.
               </span>
             </p>
           )}
@@ -179,7 +181,7 @@ function HaccpShareView({ info, token }: { info: Extract<ShareInfo, { kind: "hac
             type="submit"
             className="inline-flex h-11 w-full items-center justify-center rounded-xl bg-accent px-4 text-sm font-semibold text-white shadow-accent hover:bg-accent-strong"
           >
-            Télécharger le dossier HACCP (PDF scellé)
+            Dossier HACCP (PDF scellé)
           </button>
         </form>
         <form method="post" action="/controle/pms" className="mt-2">
@@ -188,13 +190,13 @@ function HaccpShareView({ info, token }: { info: Extract<ShareInfo, { kind: "hac
             type="submit"
             className="inline-flex h-11 w-full items-center justify-center rounded-xl border border-border bg-surface px-4 text-sm font-semibold text-fg hover:border-accent"
           >
-            Télécharger le plan de maîtrise sanitaire (PDF)
+            Plan de maîtrise sanitaire (PDF)
           </button>
         </form>
         <p className="mt-3 text-xs leading-relaxed text-muted">
-          Le PDF détaille chaque enregistrement : heure enregistrée par le serveur, auteur, résultat et action
-          corrective. Aucun enregistrement ne peut être modifié ou supprimé ; une erreur est annulée avec un motif et
-          reste visible. Un QR code permet de vérifier que le fichier n&apos;a pas été retouché.
+          Le PDF détaille chaque enregistrement&nbsp;: heure enregistrée par le serveur, auteur, résultat et action
+          corrective. Aucun enregistrement ne peut être modifié ou supprimé&nbsp;; une erreur est annulée avec un motif
+          et reste visible. Un QR code permet de vérifier que le fichier n&apos;a pas été retouché.
         </p>
       </section>
       <p className="text-center text-xs text-muted">
@@ -214,7 +216,7 @@ function AdminShareView({ info, token }: { info: Extract<ShareInfo, { kind: "adm
         <h1 className="mt-2 text-2xl font-semibold">Dossier de contrôle</h1>
         <p className="text-lg font-semibold">{info.establishment}</p>
         <p className="mt-1 text-sm text-muted">
-          Période : {info.period} · transmis par {info.createdByName} · lien valable jusqu&apos;au{" "}
+          Période&nbsp;: {info.period} · transmis par {info.createdByName} · lien valable jusqu&apos;au{" "}
           {when(info.expiresAt)}
         </p>
       </header>
@@ -267,7 +269,7 @@ function RhShareView({ info, token }: { info: Extract<ShareInfo, { kind: "rh" }>
         <p className="text-xs uppercase tracking-[0.25em] text-muted">{info.inspector} · lecture seule</p>
         <h1 className="mt-2 text-2xl font-semibold">Dossier du personnel · {info.establishment}</h1>
         <p className="mt-1 text-sm text-muted">
-          Période : {info.period} · transmis par {info.createdByName}
+          Période&nbsp;: {info.period} · transmis par {info.createdByName}
           {info.label ? ` pour ${info.label}` : ""} · lien valable jusqu&apos;au {when(info.expiresAt)}
         </p>
       </header>

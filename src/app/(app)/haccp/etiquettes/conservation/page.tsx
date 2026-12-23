@@ -86,8 +86,8 @@ export default async function ShelfLifePage({
           )}
           <p className="mt-3 text-xs leading-relaxed text-muted">
             La date après ouverture n&apos;est jamais imprimée au-delà de la date d&apos;origine (DLC ou DDM) indiquée à
-            l&apos;ouverture. Respectez aussi la mention du fabricant (« à consommer dans les X jours après ouverture
-            »).
+            l&apos;ouverture. Respectez aussi la mention du fabricant («&nbsp;à consommer dans les X jours après
+            ouverture »).
           </p>
         </Card>
         <Card className="min-w-0" id="decongelation">
@@ -108,9 +108,9 @@ export default async function ShelfLifePage({
             />
           )}
           <p className="mt-3 text-xs leading-relaxed text-muted">
-            Décongélation au froid (0 à +4 °C), jamais à température ambiante ; un produit décongelé ne se recongèle
-            jamais. Respectez la mention du fabricant si elle existe (« après décongélation, à consommer dans les X
-            jours »).
+            Décongélation au froid (0 à +4&nbsp;°C), jamais à température ambiante&nbsp;; un produit décongelé ne se
+            recongèle jamais. Respectez la mention du fabricant si elle existe («&nbsp;après décongélation, à consommer
+            dans les X jours&nbsp;»).
           </p>
         </Card>
       </div>

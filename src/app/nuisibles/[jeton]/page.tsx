@@ -33,7 +33,7 @@ export default async function TechnicianSignPage({ params }: { params: Promise<{
               Le {v.visitOn.split("-").reverse().join("/")}
               {v.providerName ? ` · ${v.providerName}` : ""}
               {v.certibiocideNumber ? ` · Certibiocide n° ${v.certibiocideNumber}` : ""}. Complétez le constat puis
-              signez : le restaurant reçoit le rapport aussitôt.
+              signez&nbsp;: le restaurant reçoit le rapport aussitôt.
             </p>
           </header>
           <TechnicianForm token={jeton} pre={v} pests={PESTS} activities={ACTIVITIES} />

@@ -14,9 +14,14 @@ const RULES: readonly [string, ReceptionCategory][] = [
     "poisson|poissons|maree|saumon|cabillaud|thon|bar|dorade|daurade|sole|lieu|merlu|lotte|turbot|truite|maquereau|sardine|colin|crevette|gambas|langoustine|homard|crabe|moule|huitre|coquillage|crustace|saint jacques|calamar|encornet|seiche|poulpe|bulot|fruits de mer|aile de raie|raie",
     "poisson",
   ],
+  // Avant « viande » et « volaille » : les abats ont leur propre maximum (3 °C, arrêté du 21/12/2009).
+  [
+    "abat|abats|foie de veau|foie de boeuf|foie de porc|foie d agneau|rognon|ris de veau|ris d agneau|tripe|langue de boeuf",
+    "abats",
+  ],
   ["volaille|volailles|poulet|poularde|pintade|canard|magret|dinde|caille|coquelet|lapin|chapon", "volaille"],
   [
-    "boucherie|viande|viandes|boeuf|veau|porc|agneau|mouton|entrecote|bavette|onglet|faux filet|rumsteck|filet mignon|cote de|cotelette|epaule|gigot|jarret|joue|abat|abats|foie|rognon|ris de veau|travers|poitrine|lardon|lardons|jambon|charcuterie|saucisson|chorizo|pancetta|bacon",
+    "boucherie|viande|viandes|boeuf|veau|porc|agneau|mouton|entrecote|bavette|onglet|faux filet|rumsteck|filet mignon|cote de|cotelette|epaule|gigot|jarret|joue|foie|travers|poitrine|lardon|lardons|jambon|charcuterie|saucisson|chorizo|pancetta|bacon",
     "viande",
   ],
   ["plat cuisine|plats cuisines|traiteur|plat prepare|lasagne|quiche|sandwich", "plat_prepare"],

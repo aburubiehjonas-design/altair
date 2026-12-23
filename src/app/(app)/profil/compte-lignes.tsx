@@ -103,7 +103,7 @@ export function MyDataGroup({ account }: { account: AccountOverview }) {
 
 export function LogoutButton() {
   return (
-    <form action={logoutAction} data-account-logout>
+    <form action={logoutAction} data-account-logout data-deconnexion>
       <InstalledAppField />
       <button type="submit" className={`${buttonClass("secondary", "md")} w-full gap-2 sm:w-auto`}>
         <LogOut aria-hidden className="h-4 w-4" />

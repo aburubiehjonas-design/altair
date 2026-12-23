@@ -219,7 +219,7 @@ function NextRow({ t, nowHHMM, canRecord }: { t: NowTask; nowHHMM: string; canRe
     <>
       <Icon className={cn("h-5 w-5 shrink-0", t.state === "en_retard" ? "text-danger" : "text-accent")} aria-hidden />
       <span className="min-w-0 flex-1">
-        <span className="block truncate text-sm font-semibold">{t.title}</span>
+        <span className="line-clamp-2 text-sm font-semibold">{t.title}</span>
         {t.detail && <span className="block truncate text-xs text-muted">{t.detail}</span>}
       </span>
       <span className={cn("shrink-0 text-xs font-semibold", tone.text)}>{dueLabel(t, nowHHMM)}</span>
@@ -249,7 +249,7 @@ function Why({ task }: { task: NowTask }) {
       <details className="rounded-xl border border-border bg-surface px-3 py-2 text-sm">
         <summary className="flex min-h-10 cursor-pointer items-center gap-2 font-semibold">
           <HelpCircle className="h-4 w-4 text-accent" aria-hidden />
-          Pourquoi ?
+          Pourquoi&nbsp;?
         </summary>
         <p className="pb-2 text-muted">{task.why.why}</p>
       </details>

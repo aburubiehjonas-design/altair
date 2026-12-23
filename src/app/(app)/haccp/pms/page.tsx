@@ -60,7 +60,7 @@ function BlockView({ b }: { b: PmsBlock }) {
     case "team":
       return (
         <p className="rounded-xl border border-border bg-surface-2/60 p-3 text-sm leading-relaxed text-fg">
-          <strong>Pour l&apos;équipe :</strong> {b.text}
+          <strong>Pour l&apos;équipe&nbsp;:</strong> {b.text}
         </p>
       );
     case "list":
@@ -175,16 +175,18 @@ export default async function PmsPage({
               </div>
             </div>
             {canManage && plan.counts.manquant > 0 && (
-              <p className="mt-3 text-sm text-danger">Complétez les sections « Donnée manquante » pour valider.</p>
+              <p className="mt-3 text-sm text-danger">
+                Complétez les sections «&nbsp;Donnée manquante&nbsp;» pour valider.
+              </p>
             )}
             {plan.todo.length > 0 && (
-              <div className="mt-4 flex flex-wrap gap-2" data-testid="pms-todo">
+              <div className="mt-4 grid grid-cols-2 gap-2 sm:flex sm:flex-wrap" data-testid="pms-todo">
                 {plan.todo.map((t, i) => (
                   <Link
                     key={i}
                     href={t.href}
                     title={t.text}
-                    className="inline-flex min-h-11 items-center rounded-full border border-danger/40 bg-danger/8 px-4 text-sm font-medium text-fg hover:border-danger"
+                    className="inline-flex min-h-11 items-center rounded-btn border border-border bg-surface px-3.5 text-sm font-medium text-accent shadow-xs hover:border-border-strong hover:bg-surface-2"
                   >
                     {t.action}
                   </Link>
@@ -225,7 +227,7 @@ export default async function PmsPage({
               <div className="space-y-6 border-t border-border px-5 py-4">
                 <p className="text-sm text-muted">
                   Cochez vos familles de production{plan.method.deduced ? " (proposées d'après vos équipements)" : ""},
-                  puis confirmez les réponses : case cochée = oui. ALTAIR classe chaque étape.
+                  puis confirmez les réponses&nbsp;: case cochée = oui. ALTAIR classe chaque étape.
                 </p>
                 <PmsFamiliesForm
                   establishmentId={est.id}

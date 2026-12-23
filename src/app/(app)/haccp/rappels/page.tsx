@@ -72,25 +72,25 @@ function RecallCard({ r, canRecord }: { r: RecallRow; canRecord: boolean }) {
       <dl className="mt-2 grid gap-1 text-sm text-muted">
         {r.reason && (
           <div>
-            <dt className="inline font-medium text-fg">Motif : </dt>
+            <dt className="inline font-medium text-fg">Motif&nbsp;: </dt>
             <dd className="inline">{r.reason}</dd>
           </div>
         )}
         {r.risks && (
           <div>
-            <dt className="inline font-medium text-fg">Risque : </dt>
+            <dt className="inline font-medium text-fg">Risque&nbsp;: </dt>
             <dd className="inline">{r.risks}</dd>
           </div>
         )}
         {r.references && (
           <div>
-            <dt className="inline font-medium text-fg">Références : </dt>
+            <dt className="inline font-medium text-fg">Références&nbsp;: </dt>
             <dd className="inline">{r.references.replace(/¤/g, " · ")}</dd>
           </div>
         )}
         {r.lots.length > 0 && (
           <div>
-            <dt className="inline font-medium text-fg">Lots : </dt>
+            <dt className="inline font-medium text-fg">Lots&nbsp;: </dt>
             <dd className="inline">
               {r.lots.slice(0, 12).join(", ")}
               {r.lots.length > 12 ? "…" : ""}
@@ -99,7 +99,7 @@ function RecallCard({ r, canRecord }: { r: RecallRow; canRecord: boolean }) {
         )}
         {r.gtins.length > 0 && (
           <div>
-            <dt className="inline font-medium text-fg">Codes-barres : </dt>
+            <dt className="inline font-medium text-fg">Codes-barres&nbsp;: </dt>
             <dd className="inline">
               {r.gtins
                 .slice(0, 6)
@@ -111,7 +111,7 @@ function RecallCard({ r, canRecord }: { r: RecallRow; canRecord: boolean }) {
         )}
         {r.distributors && (
           <div>
-            <dt className="inline font-medium text-fg">Distributeurs : </dt>
+            <dt className="inline font-medium text-fg">Distributeurs&nbsp;: </dt>
             <dd className="inline">{r.distributors}</dd>
           </div>
         )}
@@ -129,7 +129,7 @@ function RecallCard({ r, canRecord }: { r: RecallRow; canRecord: boolean }) {
       {r.action &&
         (r.action.closedAt ? (
           <p className="mt-3 rounded-xl border border-border bg-surface-2/60 p-3 text-sm text-fg">
-            <span className="font-medium">Action menée :</span> {r.action.actionTaken}
+            <span className="font-medium">Action menée&nbsp;:</span> {r.action.actionTaken}
             <span className="mt-1 block text-xs text-muted">{fmtDateTime(new Date(r.action.closedAt))}</span>
           </p>
         ) : (
@@ -139,7 +139,7 @@ function RecallCard({ r, canRecord }: { r: RecallRow; canRecord: boolean }) {
             >
               <ol className="list-decimal space-y-0.5 pl-5 font-medium">
                 <li>Chercher le produit et le lot.</li>
-                <li>Trouvé : à part, ne pas servir.</li>
+                <li>Trouvé&nbsp;: à part, ne pas servir.</li>
                 <li>Toucher ce que vous avez fait.</li>
               </ol>
             </div>
@@ -249,7 +249,7 @@ export default async function RecallsPage({
             ) : (
               [...open, ...closed].map((r) => <RecallCard key={r.id} r={r} canRecord={canRecord} />)
             )}
-            <h2 id="rappels-recents" className="scroll-mt-4 pt-2 text-body font-semibold text-fg">
+            <h2 id="rappels-recents" className="scroll-mt-20 pt-2 text-body font-semibold text-fg">
               {data.search ? `Résultats pour « ${data.search} »` : "Rappels alimentaires des 30 derniers jours"} (
               {data.recent.length})
             </h2>
@@ -273,7 +273,7 @@ export default async function RecallsPage({
               <CardTitle>Veille</CardTitle>
               <ul className="space-y-1 text-sm text-fg">
                 <li>
-                  Dernière lecture réussie :{" "}
+                  Dernière lecture réussie&nbsp;:{" "}
                   <span className="font-medium">
                     {data.state?.lastSuccessAt ? fmtDateTime(new Date(data.state.lastSuccessAt)) : "Donnée manquante"}
                   </span>
@@ -283,11 +283,12 @@ export default async function RecallsPage({
                   <li className="text-danger" title={data.state.lastError}>
                     Le site RappelConso n&apos;a pas répondu
                     {data.state.lastAttemptAt ? ` le ${fmtDateTime(new Date(data.state.lastAttemptAt))}` : ""} : nouvel
-                    essai tout seul, ou « Vérifier maintenant ».
+                    essai tout seul, ou «&nbsp;Vérifier maintenant&nbsp;».
                   </li>
                 )}
                 <li>
-                  Rappels alimentaires publiés sur 30 jours : <span className="font-medium">{data.last30}</span>
+                  Rappels alimentaires publiés sur 30&nbsp;jours&nbsp;:{" "}
+                  <span className="font-medium">{data.last30}</span>
                 </li>
               </ul>
               {canRecord && (
@@ -299,7 +300,9 @@ export default async function RecallsPage({
                   className="mt-3"
                 />
               )}
-              <p className="mt-3 text-xs leading-relaxed text-muted">Source : RappelConso (data.economie.gouv.fr).</p>
+              <p className="mt-3 text-xs leading-relaxed text-muted">
+                Source&nbsp;: RappelConso (data.economie.gouv.fr).
+              </p>
             </Card>
             <Card>
               <CardTitle>Chercher un produit</CardTitle>
@@ -327,7 +330,7 @@ export default async function RecallsPage({
                   Effacer la recherche
                 </Link>
               )}
-              <p className="mt-2 text-xs text-muted">Recherche dans les rappels de 30 jours lus par ALTAIR.</p>
+              <p className="mt-2 text-xs text-muted">Recherche dans les rappels de 30&nbsp;jours lus par ALTAIR.</p>
             </Card>
           </div>
         </div>

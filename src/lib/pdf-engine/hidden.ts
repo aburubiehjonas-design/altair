@@ -22,7 +22,7 @@ import {
   type PDFObject,
   type PDFPage,
 } from "pdf-lib";
-import { runEngine } from "./exec";
+import { PdfEngineError, runEngine } from "./exec";
 import { splitPages } from "./parse";
 
 const N = (s: string) => PDFName.of(s);
@@ -34,6 +34,8 @@ const HIDDEN_FLAGS = 2 | 32;
 export interface PageLook {
   /** Quelque chose de visible n'est pas du texte lisible par la machine : image, tracé, police sans correspondance. */
   toRead: boolean;
+  /** Image écrite dans le contenu même de la page : elle ne peut pas être lue à part. */
+  inlineImage: boolean;
   /** La page utilise un calque éteint. */
   hiddenLayer: boolean;
 }
@@ -45,6 +47,15 @@ interface Block {
   pages: Set<number>;
   resources: PDFDict | undefined;
 }
+
+/** Image rangée dans le fichier, telle qu'elle est stockée : ce qui la recouvre ou la rogne à l'affichage ne compte pas. */
+export interface StoredImage {
+  /** Pages (à partir de 1) qui s'en servent. */
+  pages: number[];
+  /** Numéro de sa page dans la copie de travail. */
+  at: number;
+}
+type Pictures = Map<string, { stream: PDFRawStream; pages: Set<number> }>;
 
 export const isHiddenAnnot = (a: PDFDict) => {
   const flags = a.lookup(N("F"));
@@ -98,16 +109,23 @@ function opaqueFont(font: PDFDict): boolean {
   return sub === "/Type3" || (sub === "/Type0" && /Identity/.test(font.lookup(N("Encoding"))?.toString() ?? ""));
 }
 
-function look(page: PDFPage, index: number, off: Set<string>, blocks: Map<string, Block>): PageLook {
+function look(
+  page: PDFPage,
+  index: number,
+  off: Set<string>,
+  blocks: Map<string, Block>,
+  pictures: Pictures,
+): PageLook {
   const resources = page.node.Resources();
   let curves = 0;
   let toRead = false;
+  let inlineImage = false;
   let hiddenLayer = false;
   const content = (s: PDFStream) => {
     const text = decoded(s);
     const d = text === null ? { inlineImage: true, curves: 0 } : drawings(text);
     curves += d.curves;
-    if (d.inlineImage) toRead = true;
+    if (d.inlineImage) toRead = inlineImage = true;
   };
   const seen = new Set<string>();
   const block = (key: string, s: PDFStream, hidden: boolean) => {
@@ -126,6 +144,10 @@ function look(page: PDFPage, index: number, off: Set<string>, blocks: Map<string
       if (off.has(String(o))) hiddenLayer = true;
       const target = page.doc.context.lookup(o);
       if (target instanceof PDFStream && target.dict.has(N("BBox"))) block(String(o), target, hidden);
+      if (!hidden && target instanceof PDFRawStream && target.dict.lookup(N("Subtype")) === N("Image")) {
+        const known = pictures.get(String(o)) ?? { stream: target, pages: new Set<number>() };
+        pictures.set(String(o), { ...known, pages: known.pages.add(index) });
+      }
       return walk(target, hidden, depth + 1);
     }
     if (o instanceof PDFArray) {
@@ -159,7 +181,7 @@ function look(page: PDFPage, index: number, off: Set<string>, blocks: Map<string
       const s = c.lookup(i);
       if (s instanceof PDFStream) content(s);
     }
-  return { toRead: toRead || curves >= CURVES_TO_READ, hiddenLayer };
+  return { toRead: toRead || curves >= CURVES_TO_READ, inlineImage, hiddenLayer };
 }
 
 /** Marge ajoutée autour d'une page ou d'un bloc : ce qui est dessiné hors du cadre est lu aussi. */
@@ -189,12 +211,47 @@ function exposeBlock(doc: PDFDocument, b: Block) {
   page.node.set(N("Contents"), doc.context.register(doc.context.stream("/Bloc Do")));
 }
 
+/** Trop petite pour contenir un mot lisible (puce, filet, point). */
+const MIN_IMAGE = { w: 24, h: 8 };
+
+/** L'image entière, sans masque de transparence, sur une page à elle seule. */
+function exposeImage(doc: PDFDocument, stream: PDFRawStream): boolean {
+  const px = (k: string) => {
+    const v = stream.dict.lookup(N(k));
+    return v instanceof PDFNumber ? v.asNumber() : 0;
+  };
+  const [w, h] = [px("Width"), px("Height")];
+  if (Math.max(w, h) < MIN_IMAGE.w || Math.min(w, h) < MIN_IMAGE.h) return false;
+  const dict = stream.dict.clone(doc.context);
+  for (const k of ["SMask", "Mask", "OC"]) dict.delete(N(k));
+  // Côté le plus long entre 1 000 et 3 000 pixels une fois rendu à 200 ppp : lisible par l'OCR, sans image géante.
+  const k = ((Math.min(3000, Math.max(1000, Math.max(w, h))) / Math.max(w, h)) * 72) / IMAGE_DPI;
+  const page = doc.addPage([w * k, h * k]);
+  const ref = doc.context.register(PDFRawStream.of(dict, stream.contents));
+  page.node.set(N("Resources"), doc.context.obj({ XObject: { Image: ref } }));
+  page.node.set(N("Contents"), doc.context.register(doc.context.stream(`${w * k} 0 0 ${h * k} 0 0 cm /Image Do`)));
+  return true;
+}
+const IMAGE_DPI = 200;
+
+/** Image rendue seule depuis la copie de travail, prête pour l'OCR. */
+export async function storedImage(dir: string, copy: string, at: number): Promise<string> {
+  const prefix = join(dir, `image-${at}`);
+  const args = ["-q", "-r", String(IMAGE_DPI), "-gray", "-png", "-f", String(at), "-l", String(at), "-singlefile"];
+  const r = await runEngine("pdftoppm", [...args, copy, prefix], { cwd: dir });
+  if (r.code !== 0) throw new PdfEngineError("Une image du document n'a pas pu être lue.");
+  return `${prefix}.png`;
+}
+
 export interface Exposed {
   looks: PageLook[];
   /** Tout le texte pouvant s'afficher sur chaque page : calques éteints, hors cadre et aspects de secours compris. */
   pages: string[];
   /** Texte des annotations cachées. */
   hiddenAnnots: string;
+  images: StoredImage[];
+  /** Copie de travail, où chaque image a sa page. */
+  copy: string;
 }
 
 /** Lit tout le texte d'un PDF, y compris ce qu'aucun lecteur n'affiche. Le fichier d'origine n'est pas modifié. */
@@ -202,8 +259,9 @@ export async function exposeText(dir: string, path: string): Promise<Exposed> {
   const doc = await PDFDocument.load(await readFile(path), { updateMetadata: false });
   const off = layersOff(doc);
   const blocks = new Map<string, Block>();
+  const pictures: Pictures = new Map();
   const source = doc.getPages();
-  const looks = source.map((page, i) => look(page, i, off, blocks));
+  const looks = source.map((page, i) => look(page, i, off, blocks, pictures));
   doc.catalog.delete(N("OCProperties"));
   for (const page of source) {
     const { x, y, width, height } = page.getMediaBox();
@@ -212,6 +270,9 @@ export async function exposeText(dir: string, path: string): Promise<Exposed> {
   }
   const list = [...blocks.values()];
   for (const b of list) exposeBlock(doc, b);
+  const images: StoredImage[] = [];
+  for (const { stream, pages } of pictures.values())
+    if (exposeImage(doc, stream)) images.push({ pages: [...pages].map((i) => i + 1), at: doc.getPageCount() });
   const copy = join(dir, `tout-visible-${randomBytes(6).toString("hex")}.pdf`);
   await writeFile(
     copy,
@@ -229,7 +290,7 @@ export async function exposeText(dir: string, path: string): Promise<Exposed> {
     if (!b.pages.size) hiddenAnnots.push(t);
     for (const i of b.pages) pages[i] += `\n\n${t}`;
   }
-  return { looks, pages, hiddenAnnots: hiddenAnnots.join("\n\n") };
+  return { looks, pages, hiddenAnnots: hiddenAnnots.join("\n\n"), images, copy };
 }
 
 /** Retire l'aspect dessiné des annotations cachées : invisible, il peut contenir le mot en texte ou en image. */

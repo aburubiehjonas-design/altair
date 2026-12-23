@@ -71,6 +71,10 @@ const PAGES = [
   "/mes-fichiers",
   "/notifications/preferences",
   "/aide/applications",
+  "/aide?depuis=/planning",
+  "/aide?q=frigo",
+  "/aide/lexique",
+  "/aide/relever-les-temperatures",
   "/ventes/analyse",
 ];
 /** Format téléphone (UX-007) : écrans de terrain, direction puis gérant. */

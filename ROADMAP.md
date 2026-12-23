@@ -1,9 +1,13 @@
 # Feuille de route
 
 **23/12/2026 (v0.936)** : site public (audit 360°, chantier 09, tour 1) : page Administratif, captures refaites, démonstration et pages légales plus lisibles, textes faux corrigés.
+**23/12/2026 (v0.930)** : appli Planning (Mon espace) : s'ouvre sans réseau sur le planning gardé, tient en très grand texte.
+**23/12/2026 (v0.924)** : AltairPDF : images, formulaires, notes, annuler et rétablir, PDF vers Excel, lecture d'un PDF ; une ligne corrigée quitte vraiment le fichier.
 **23/12/2026 (v0.920)** : Administration ALTAIR : page Coûts (serveur, domaine, applications, IA), consommation par restaurant, incidents du site gardés un an et signalés dans la cloche.
 **23/12/2026 (v0.918)** : AltairPDF, « Caviarder » lit les images des pages qui ont aussi du texte et retire notes cachées et calques éteints (contre-audit du chantier 20).
 
+**23/12/2026 (v0.927)** : HACCP, audit 360°, lot 1 : journée de service de 5 h à 5 h, écarts clos avec la saisie annulée, réceptions corrigées sans doublon, poissons et viande hachée reconnus, historiques lisibles au téléphone.
+**23/12/2026 (v0.920)** : HACCP, audit 360°, lot 1 : journée jusqu'à 4 h du matin (saisie après minuit comptée pour la soirée), écarts clos avec la saisie annulée, réceptions corrigées sans doublon, poissons et viande hachée reconnus, historiques lisibles au téléphone.
 **23/12/2026 (v0.916)** : Google : photos ajoutées à la fiche en un appui, réponse déjà en ligne modifiable, photos des clients affichées avec leur avis.
 **23/12/2026 (v0.904)** : Marketing, audit 360° (chantier 04), tour 1 : publications vues par mois, idées qui préparent le texte et la photo, reprise d'un seul réseau, story modifiable, recherche des membres fidélité, doublons de clients justes.
 **23/12/2026 (v0.902)** : base de données : effacer un client fonctionne aussi après la restauration d'une sauvegarde.
@@ -12,7 +16,11 @@
 **23/12/2026 (v0.913)** : IA.LTAIR répond aux questions de la direction avec les chiffres d'ALTAIR, leur calcul et leur source ; ni clé payante ni envoi à un service d'IA.
 **23/12/2026 (v0.911)** : Achats (audit 360°) : quantités commandées justes quel que soit le colis, stock « Non compté » au lieu d'une fausse rupture, prix et factures rattachés au bon fournisseur et à la bonne livraison.
 **23/12/2026 (v0.916)** : Google : photos ajoutées à la fiche en un appui, réponse déjà en ligne modifiable, photos des clients affichées avec leur avis.
+**23/12/2026 (v0.931)** : Marketing, audit 360° (chantier 04), tour 3 : fiche client certaine à l'inscription fidélité et accessibilité.
+
 **23/12/2026 (v0.904)** : Marketing, audit 360° (chantier 04), tour 1 : publications vues par mois, idées qui préparent le texte et la photo, reprise d'un seul réseau, story modifiable, recherche des membres fidélité, doublons de clients justes.
+**23/12/2026 (v0.929.0)** : centre d'aide (audit 360°, chantier 17) : 94 guides pas à pas, 36 mots expliqués, aide sur chaque page, tablette et Mon espace compris. Règle : un bouton renommé doit l'être aussi dans `src/lib/help/` (un test le dit).
+
 **23/12/2026 (v0.902)** : base de données : effacer un client fonctionne aussi après la restauration d'une sauvegarde.
 **23/12/2026 (v0.895)** : base de données : envois jamais enregistrés deux fois, données de deux restaurants impossibles à mélanger, tâches de nuit prêtes pour 1 000 restaurants.
 **23/12/2026 (v0.910)** : audit 360°, chantier 13 (cybersécurité) : accès individuels appliqués partout, état civil réservé aux personnes qui gèrent les dossiers, limite d'essais de connexion tenue même sous une rafale.

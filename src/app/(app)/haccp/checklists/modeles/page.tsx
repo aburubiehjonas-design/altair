@@ -84,8 +84,8 @@ export default async function ChecklistTemplatePage({
                 className="w-full rounded-btn border border-border bg-field p-3 text-sm text-fg shadow-xs placeholder:text-muted"
               />
               <p className="mt-1 text-xs text-muted">
-                Ajoutez « [photo] » à la fin d&apos;un point pour exiger une photo de preuve (prise avec le téléphone au
-                moment du contrôle).
+                Ajoutez «&nbsp;[photo]&nbsp;» à la fin d&apos;un point pour exiger une photo de preuve (prise avec le
+                téléphone au moment du contrôle).
               </p>
             </div>
           </ActionForm>

@@ -1,0 +1,59 @@
+"use client";
+import { useRouter } from "next/navigation";
+import { useEffect, useRef, useTransition } from "react";
+import { Search } from "lucide-react";
+import { buttonClass } from "@/components/ui/primitives";
+
+/**
+ * Recherche de la page Aide. Les réponses arrivent pendant qu'on tape ; sans JavaScript, le bouton « Chercher » envoie le
+ * même formulaire. `from` : la page d'où l'on vient, gardée pour y revenir.
+ */
+export function HelpSearch({ q, from }: { q: string; from: string | null }) {
+  const router = useRouter();
+  const [pending, start] = useTransition();
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => () => void (timer.current && clearTimeout(timer.current)), []);
+  const search = (value: string) => {
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = setTimeout(() => {
+      const sp = new URLSearchParams();
+      if (value.trim()) sp.set("q", value.trim());
+      if (from) sp.set("depuis", from);
+      start(() => router.replace(sp.size ? `/aide?${sp}` : "/aide", { scroll: false }));
+    }, 250);
+  };
+  return (
+    <form method="get" action="/aide" role="search" className="mb-6 max-w-3xl" data-help-search>
+      <label htmlFor="aide-q" className="mb-2 block text-lead font-semibold text-fg">
+        Que voulez-vous faire ?
+      </label>
+      {from && <input type="hidden" name="depuis" value={from} />}
+      <div className="flex gap-2">
+        <div className="relative min-w-0 flex-1">
+          <Search
+            aria-hidden
+            className="pointer-events-none absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-muted"
+          />
+          <input
+            id="aide-q"
+            name="q"
+            type="search"
+            enterKeyHint="search"
+            autoComplete="off"
+            maxLength={100}
+            defaultValue={q}
+            onChange={(e) => search(e.target.value)}
+            placeholder="Ex. ajouter un frigo"
+            className="h-12 w-full rounded-2xl border border-border-strong bg-surface pl-12 pr-3 text-base text-fg shadow-xs placeholder:text-muted"
+          />
+        </div>
+        <button type="submit" className={`${buttonClass("primary")} min-h-12 rounded-2xl px-5`}>
+          Chercher
+        </button>
+      </div>
+      <p className="mt-2 min-h-5 text-meta text-muted" role="status">
+        {pending ? "Recherche…" : "Écrivez comme vous parlez, même avec des fautes."}
+      </p>
+    </form>
+  );
+}

@@ -112,7 +112,8 @@ export default function AssistancePage() {
         </p>
         <p>
           <strong>Supprimer mon compte et mes données.</strong> Salarié : demandez-le à votre restaurant, ou
-          écrivez-nous. Restaurant : depuis Administration › Fermer mon compte, ou par e-mail. Détails dans la{" "}
+          écrivez-nous. Restaurant : depuis Réglages › Journal et données › Fermer mon compte, ou par e-mail. Détails
+          dans la{" "}
           <Link href="/confidentialite" className="text-accent hover:underline">
             politique de confidentialité
           </Link>

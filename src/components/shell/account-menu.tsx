@@ -76,7 +76,12 @@ export function AccountMenu({
                 <UserRound className="h-4 w-4 text-muted" aria-hidden />
                 Mon compte
               </Link>
-              <Link prefetch={false} role="menuitem" href="/aide" className={row}>
+              <Link
+                prefetch={false}
+                role="menuitem"
+                href={path && !path.startsWith("/aide") ? `/aide?${new URLSearchParams({ depuis: path })}` : "/aide"}
+                className={row}
+              >
                 <CircleHelp className="h-4 w-4 text-muted" aria-hidden />
                 Aide
               </Link>

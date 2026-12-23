@@ -6,7 +6,7 @@
  *
  * Réseau : API publique sans clé (data.economie.gouv.fr). Jamais appelée pendant les tests sans lecture simulée fournie.
  */
-import { and, desc, eq, gte, inArray, isNull, or, sql } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, isNotNull, isNull, or, sql } from "drizzle-orm";
 import { contient } from "@/lib/db/contient";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
@@ -109,6 +109,24 @@ export async function establishmentProducts(
         or(isNull(L.closedAt), gte(L.receivedOn, sinceDay)),
       ),
     );
+  // C01-026 : produits notés au contrôle de réception (nom, lot), même sans photo d'étiquette ni lot en stock.
+  const RL = schema.receptionControlLines,
+    R = schema.receptionControls;
+  const received = await dbx
+    .select({ id: RL.id, name: RL.label, lot: RL.lotNumber, when: R.receivedAt, barcode: I.barcode })
+    .from(RL)
+    .innerJoin(R, eq(R.id, RL.controlId))
+    .leftJoin(I, eq(I.id, RL.itemId))
+    .where(
+      and(
+        eq(R.organizationId, organizationId),
+        eq(R.establishmentId, establishmentId),
+        isNull(R.cancelledAt),
+        gte(R.receivedAt, since),
+        isNull(RL.stockLotId),
+        or(isNotNull(RL.lotNumber), isNotNull(I.barcode)),
+      ),
+    );
   const items = await dbx
     .select({ id: I.id, name: I.name, barcode: I.barcode })
     .from(I)
@@ -130,6 +148,14 @@ export async function establishmentProducts(
       lot: l.lot,
       barcode: l.barcode,
       when: l.when,
+    })),
+    ...received.map((l) => ({
+      kind: "reception" as const,
+      id: l.id,
+      name: l.name,
+      lot: l.lot,
+      barcode: l.barcode,
+      when: new Date(l.when).toISOString().slice(0, 10),
     })),
     ...items.map((i) => ({ kind: "produit" as const, id: i.id, name: i.name, barcode: i.barcode })),
   ];
@@ -153,7 +179,11 @@ function detailOf(r: typeof RC.$inferSelect, m: RecallMatch) {
  * Croise les rappels récents avec chaque établissement (toutes organisations, planificateur) : ouvre une action corrective
  * par rappel et par établissement concerné, et prévient les responsables HACCP. Idempotent (clé de déduplication).
  */
-export async function matchRecallsForAll(now = new Date(), dbx: DB = defaultDb, only?: { organizationId: string }) {
+export async function matchRecallsForAll(
+  now = new Date(),
+  dbx: DB = defaultDb,
+  only?: { organizationId: string; establishmentId?: string },
+) {
   const recent = await dbx
     .select()
     .from(RC)
@@ -166,7 +196,14 @@ export async function matchRecallsForAll(now = new Date(), dbx: DB = defaultDb, 
     })
     .from(schema.establishments)
     .innerJoin(schema.organizations, eq(schema.organizations.id, schema.establishments.organizationId))
-    .where(only ? eq(schema.establishments.organizationId, only.organizationId) : sql`true`);
+    .where(
+      only
+        ? and(
+            eq(schema.establishments.organizationId, only.organizationId),
+            only.establishmentId ? eq(schema.establishments.id, only.establishmentId) : undefined,
+          )
+        : sql`true`,
+    );
   let opened = 0;
   if (!recent.length) return { opened, checked: 0 };
   for (const e of ests) {
@@ -337,7 +374,7 @@ export async function checkRecallsNow(
     throw new HaccpError(
       "Aucun rappel lu pour l'instant : la veille RappelConso lit les fiches chaque matin (Donnée manquante).",
     );
-  return matchRecallsForAll(now, dbx, { organizationId: ctx.organizationId });
+  return matchRecallsForAll(now, dbx, { organizationId: ctx.organizationId, establishmentId });
 }
 
 export { strengthOfTitle };

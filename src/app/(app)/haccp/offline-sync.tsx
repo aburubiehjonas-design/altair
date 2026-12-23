@@ -21,6 +21,8 @@ import type { FormState } from "@/components/ui/action-form";
 import { pluriel } from "@/lib/format/pluriel";
 import { avecDelai } from "@/lib/web/coupure-reseau";
 
+export { useEnvoiGarde };
+
 /**
  * H-12 (audit HACCP v0.429) : nettoyage et listes de contrôle validés sans réseau. La saisie est gardée sur l'appareil
  * avec son heure réelle, puis envoyée toute seule au retour du réseau (bandeau en haut des pages HACCP).
@@ -71,8 +73,6 @@ export function haccpWait(f: FormData): number {
   for (const v of f.values()) if (typeof v !== "string") bytes += v.size;
   return HACCP_WAIT_MS + Math.min(105_000, Math.ceil(bytes / 20));
 }
-
-export { useEnvoiGarde };
 
 /**
  * HACCP-08 : envoi d'un nettoyage avec repli sur l'appareil. Wi-Fi sans Internet ou serveur injoignable : la saisie est
@@ -246,7 +246,7 @@ export function HaccpOfflineSync() {
         className="mb-4 flex items-center gap-2 rounded-2xl border border-warning/30 bg-warning/8 px-4 py-3 text-sm font-medium"
       >
         <CloudOff className="h-4 w-4 shrink-0" aria-hidden />
-        Pas de réseau : vous voyez la dernière copie de cet écran.
+        Pas de réseau&nbsp;: vous voyez la dernière copie de cet écran.
       </p>
     );
   }

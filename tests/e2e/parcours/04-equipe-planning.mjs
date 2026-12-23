@@ -503,6 +503,16 @@ export default async function parcours({ browser, step, shot, owner, state }) {
       await m.getByRole("link", { name: "Voir le planning de l'équipe" }).waitFor();
       await m.goto(BASE + "/");
       await m.waitForURL(/\/mon-planning$/);
+      // Appli PLANNING sans réseau : elle s'ouvre sur « /planning » et doit montrer le planning gardé dès la première connexion.
+      await m.waitForFunction(async () => !!(await caches.match("/mon-planning")), null, { timeout: 30000 });
+      await ctx.setOffline(true);
+      const cold = await ctx.newPage();
+      await cold.goto(BASE + "/planning");
+      await cold.locator("[data-offline-banner]").waitFor();
+      await cold.goto(BASE + "/mon-planning/heures");
+      await cold.getByRole("link", { name: "Voir mon planning gardé" }).waitFor();
+      await cold.close();
+      await ctx.setOffline(false);
       await m.goto(BASE + "/equipe");
       await m.waitForURL(/acces-refuse/);
       // v0.376 : jamais enfermé sur ce refus (application PLANNING) : compte nommé, déconnexion et son propre planning.

@@ -9,6 +9,7 @@ import { equipmentKindLabel, formatRange, formatTemperature } from "@/lib/haccp/
 import { Alert, Badge, Card, EmptyState, PageHeader, tableClass } from "@/components/ui/primitives";
 import { PhoneMore } from "@/components/ui/phone-more";
 import { ScopeFilter } from "@/components/shell/period-filter";
+import { serviceDay } from "@/lib/haccp/service-time";
 import { loadScope } from "../../scope-data";
 import { cancelReadingAction } from "../actions";
 import { CancelForm } from "../cancel-form";
@@ -29,7 +30,7 @@ export default async function TemperaturesPage({
   const s = await requirePage("haccp.view");
   const sp = await searchParams;
   const one = (k: string) => (Array.isArray(sp[k]) ? sp[k]![0] : sp[k]) ?? "";
-  const scope = await loadScope(s.ctx, sp);
+  const scope = await loadScope(s.ctx, sp, { today: serviceDay(new Date()) });
   const canManage = hasPermission(s.ctx, "haccp.manage");
   const equipmentId = one("eq") || null;
   const nc = one("nc") === "1";
@@ -123,7 +124,7 @@ export default async function TemperaturesPage({
         </p>
         {!rows.length ? (
           <EmptyState title="Aucun relevé sur la période">
-            Rien pour l&apos;instant : aucun relevé n&apos;a été enregistré.{" "}
+            Rien pour l&apos;instant&nbsp;: aucun relevé n&apos;a été enregistré.{" "}
             <Link href="/haccp/releves" className="text-accent underline underline-offset-2">
               Faire les relevés
             </Link>
@@ -149,9 +150,11 @@ export default async function TemperaturesPage({
                       {lateEntryText(r.readAt, r.createdAt) && <Badge tone="warning">en retard</Badge>}
                     </p>
                     {!r.conform && (
-                      <p className="mt-1 text-xs text-muted">Plage : {formatRange(r.tempMin, r.tempMax)}</p>
+                      <p className="mt-1 text-xs text-muted">Plage&nbsp;: {formatRange(r.tempMin, r.tempMax)}</p>
                     )}
-                    {r.correctiveAction && <p className="mt-1 text-xs text-muted">Action : {r.correctiveAction}</p>}
+                    {r.correctiveAction && (
+                      <p className="mt-1 text-xs text-muted">Action&nbsp;: {r.correctiveAction}</p>
+                    )}
                     {r.comment && <p className="mt-1 text-xs text-muted">{r.comment}</p>}
                     {(r.enteredOffline || lateEntryText(r.readAt, r.createdAt)) && (
                       <p className="mt-1 text-xs text-muted">
@@ -206,7 +209,7 @@ export default async function TemperaturesPage({
                       <td>
                         {r.conform ? <Badge tone="success">Conforme</Badge> : <Badge tone="danger">Hors plage</Badge>}
                         {r.correctiveAction && (
-                          <p className="mt-1 max-w-64 text-xs text-muted">Action : {r.correctiveAction}</p>
+                          <p className="mt-1 max-w-64 text-xs text-muted">Action&nbsp;: {r.correctiveAction}</p>
                         )}
                         {r.comment && <p className="mt-1 max-w-64 text-xs text-muted">{r.comment}</p>}
                         {lateEntryText(r.readAt, r.createdAt) ? (
