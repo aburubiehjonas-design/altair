@@ -2,7 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
-- [x] Audit 360°, chantier 11, lot 1 (v0.904) : 317 pages vues dans les moteurs de Safari, Firefox et Chrome à 9 tailles, chaque commande actionnée ; Réceptions sur Safari, champ « mois », volets flottants, débordements tablette et petit téléphone.
+- [x] Audit 360°, chantier 11, lot 1 (v0.895) : 317 pages vues dans les moteurs de Safari, Firefox et Chrome à 9 tailles, chaque commande actionnée ; Réceptions sur Safari, champ « mois », volets flottants, débordements tablette et petit téléphone.
 - [x] Marketing, tour 10 (v0.884) : accessibilité axe des pages Marketing (QR Fidélité, graphique des notes).
 - [x] Chantier HACCP, tours 11 et 12 (v0.880) : délai `avecDelai` sur la tournée, le nettoyage, l'huile, le refroidissement et l'envoi des saisies gardées ; identifiant d'appareil aussi sur l'envoi en ligne de l'huile et du refroidissement ; `useEnvoiGarde`.
 - [x] Marketing, tour 9 (v0.877) : rôles et accès des pages Marketing, adresses publiques, Apple Wallet corps `null`.
@@ -54,6 +54,17 @@
 - [x] Audits jamais faits, tour 29 (v0.882) : e-mails lus sur téléphone avec images bloquées ; bouton pour le lien du planning, code de signature en grand.
 - [x] Audits jamais faits, tour 30 (v0.882) : 27 fichiers exportés relus comme Excel les ouvre ; SIRET et codes-barres en entier, export du stock à la française.
 - [x] Audits jamais faits, tour 31 (v0.882) : deux restaurants dans deux onglets ; l'onglet dépassé prévient avant la saisie.
+- [x] Audits jamais faits, tour 32 (v0.888) : valeurs copiées-collées ; caractères invisibles retirés, « +33 (0)6 » et IBAN recopiés d'un relevé reconnus.
+- [x] Audits jamais faits, tour 33 (v0.888) : clavier du téléphone et remplissage automatique ; coordonnées d'un tiers jamais remplies avec celles de l'utilisateur.
+- [x] Audits jamais faits, tour 34 (v0.888) : bouton « retour » sur 272 pages ; la recherche dans la page est gardée comme la position.
+- [x] Audits jamais faits, tour 35 (v0.888) : 3 924 adresses abîmées ; journal, son export, Instagram et Facebook ne tombent plus en erreur.
+- [x] Audits jamais faits, tour 36 (v0.888) : année de date mal tapée (« 0026 ») arrêtée avant l'envoi dans tous les formulaires.
+- [x] Audits jamais faits, tour 37 (v0.888) : 272 pages et 50 fenêtres au téléphone couché et à 320 px ; choix d'icône, export des mercuriales et carte d'avis tiennent dans l'écran.
+- [x] Audits jamais faits, tour 38 (v0.888) : 97 formulaires envoyés sans réseau ; la saisie reste, plus d'écran « une erreur est survenue ».
+- [x] Audits jamais faits, tour 39 (v0.888) : page restée ouverte après minuit ; rechargée seule, ou bandeau si une saisie est commencée.
+- [x] Audits jamais faits, tour 40 (v0.888) : fiches archivées encore utilisées ; une commande ne part plus chez un fournisseur archivé.
+- [x] Audits jamais faits, tour 41 (v0.888) : valeurs extrêmes ; messages de refus en français, motifs et budget publicité bornés.
+- [x] Audits jamais faits, tour 42 (v0.888) : téléchargements appelés avec cinq comptes différents ; aucune fuite, test permanent.
 - [ ] Audits jamais faits, suite : HACCP hors réseau sur une vraie tablette (matériel).
 - [x] Audit Marketing du 23/12 (v0.818) : 84 pages × 4 rôles et tailles propres ; pluriels, carte de fidélité par lien, droit du rapport mensuel. Reste : essais réels (K-776, App Review Meta).
 - [x] Chantier 5 du 23/12 (v0.813) : Administratif, pages communes, Admin ALTAIR, site ; 7 défauts corrigés (compteur « À faire », titre sans copie, liens refusés aide/profil, 117 liens morts des Nouveautés, tableau du site au clavier).

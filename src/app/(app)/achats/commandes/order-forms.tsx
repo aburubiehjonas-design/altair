@@ -422,7 +422,7 @@ export function OrderEditor({
                   <span className="num hidden text-right xl:block">
                     {r.suggested ? `${fmtQ(r.suggested)} ${r.packSize ? (r.packLabel ?? "colis") : r.unit}` : "—"}
                   </span>
-                  <div className="order-3 min-w-0 xl:order-none">
+                  <div className="order-3 min-w-0 max-[359px]:col-span-2 xl:order-none">
                     <Stepper
                       label={`Quantité ${r.name}`}
                       value={v.amount}
@@ -431,7 +431,7 @@ export function OrderEditor({
                     />
                     <p className="mt-0.5 text-xs text-muted">{orderUnit}</p>
                   </div>
-                  <div className="order-4 flex items-center justify-end gap-1 xl:order-none xl:justify-start">
+                  <div className="order-4 flex items-center justify-end gap-1 max-[359px]:col-span-2 xl:order-none xl:justify-start">
                     <Input
                       aria-label={`Prix ${r.name}`}
                       value={v.price}

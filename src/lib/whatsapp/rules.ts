@@ -11,6 +11,8 @@ export function waNumber(raw: string | null | undefined, defaultCountry = "33"):
   if (v.startsWith("+")) v = v.slice(1);
   else if (v.startsWith("00")) v = v.slice(2);
   else if (/^0[1-9]\d{8}$/.test(v)) v = defaultCountry + v.slice(1);
+  // « +33 (0)6 12… » : le zéro entre parenthèses ne se compose pas.
+  if (/^330[1-9]\d{8}$/.test(v)) v = `33${v.slice(3)}`;
   if (!/^[1-9]\d{7,14}$/.test(v)) return null;
   return v;
 }

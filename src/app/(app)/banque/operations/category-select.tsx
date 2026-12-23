@@ -43,7 +43,7 @@ export function CategorySelect({
             }
           });
         }}
-        className={`h-10 w-full rounded-btn border px-2 text-xs sm:w-auto sm:max-w-56 lg:h-8 ${v ? "border-border" : "border-warning text-warning"}`}
+        className={`h-10 w-full truncate rounded-btn border px-2 text-xs sm:w-auto sm:max-w-56 lg:h-8 ${v ? "border-border" : "border-warning text-warning"}`}
       >
         <option value="">À classer</option>
         {options.map((c) => (

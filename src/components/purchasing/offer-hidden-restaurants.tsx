@@ -38,7 +38,7 @@ export function OfferHiddenRestaurants({
         {n ? `Masqué pour ${n}/${clients.length}` : "Masquer…"}
       </summary>
       <div
-        className="fixed inset-x-4 top-[15vh] z-50 mx-auto max-w-sm rounded-2xl border border-border bg-surface p-4 text-sm shadow-float"
+        className="fixed inset-x-4 top-[15vh] z-50 mx-auto max-h-[80dvh] max-w-sm overflow-y-auto rounded-2xl border border-border bg-surface p-4 text-sm shadow-float"
         role="dialog"
         aria-label="Masquer pour certains restaurants"
       >

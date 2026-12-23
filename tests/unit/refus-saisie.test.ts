@@ -1,0 +1,46 @@
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { z } from "zod";
+import { installerRefusEnFrancais } from "@/lib/format/refus-saisie";
+import { MOTIF_MAX, motifSaisi } from "@/lib/format/motif";
+import { parseEuro } from "@/lib/ops/service";
+
+const message = (schema: z.ZodType, v: unknown) => schema.safeParse(v).error?.issues[0]?.message;
+
+describe("Refus de saisie en français (audits, tour 41)", () => {
+  const avant = z.config().customError;
+  beforeAll(installerRefusEnFrancais);
+  afterAll(() => void z.config({ customError: avant }));
+
+  it("textes, nombres, listes et formats sans message écrit dans le schéma", () => {
+    expect(message(z.string().max(120), "é".repeat(3000))).toBe(
+      "Texte trop long : 120 caractères au plus (3\u00a0000 tapés).",
+    );
+    expect(message(z.string().min(1), "")).toBe("Un champ obligatoire est vide.");
+    expect(message(z.string().min(3), "ab")).toBe("Texte trop court : 3 caractères au moins.");
+    expect(message(z.string(), undefined)).toBe("Un champ obligatoire est vide.");
+    expect(message(z.number().max(240), 500)).toBe("Nombre trop grand : 240 au plus.");
+    expect(message(z.coerce.number().int(), "99999999999999999999")).toBe("Nombre trop grand.");
+    expect(message(z.number().min(1), 0)).toBe("Nombre trop petit : 1 au moins.");
+    expect(message(z.array(z.string()).min(1), [])).toBe("Choisissez au moins un élément.");
+    expect(message(z.email(), "abc")).toBe("Adresse e-mail invalide.");
+    expect(message(z.enum(["a", "b"]), "c")).toBe("Une valeur n'est pas valide.");
+  });
+  it("le message écrit dans le schéma garde la priorité", () => {
+    expect(message(z.string().max(2, "Deux lettres au plus"), "abc")).toBe("Deux lettres au plus");
+    expect(
+      message(
+        z.string().refine(() => false, "Date invalide"),
+        "x",
+      ),
+    ).toBe("Date invalide");
+  });
+  it("un motif trop long est coupé, la coupure se voit", () => {
+    expect(motifSaisi("  jeté  ")).toBe("jeté");
+    const m = motifSaisi("é".repeat(30_000));
+    expect([m.length, m.endsWith("…")]).toEqual([MOTIF_MAX, true]);
+  });
+  it("un budget démesuré est refusé clairement", () => {
+    expect(parseEuro("999999999,99", "Budget")).toBe("999999999.99");
+    expect(() => parseEuro("99999999999999999999", "Budget")).toThrow("Budget : montant trop grand.");
+  });
+});

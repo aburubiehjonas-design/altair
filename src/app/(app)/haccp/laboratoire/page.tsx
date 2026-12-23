@@ -324,6 +324,8 @@ export default async function LabPage({
                         <Input
                           id="lc-tel"
                           name="contactPhone"
+                          type="tel"
+                          autoComplete="off"
                           maxLength={40}
                           defaultValue={formatPhone(c?.contactPhone)}
                         />
@@ -333,6 +335,7 @@ export default async function LabPage({
                         <Input
                           id="lc-mail"
                           name="contactEmail"
+                          autoComplete="off"
                           type="email"
                           maxLength={160}
                           defaultValue={c?.contactEmail ?? ""}
