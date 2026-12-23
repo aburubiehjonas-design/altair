@@ -60,6 +60,7 @@ import { isPlanningOnly } from "@/lib/team/access-parts";
 import { ScrollRegions } from "@/components/shell/scroll-regions";
 import { AccountMenu } from "@/components/shell/account-menu";
 import { IdeaLink } from "@/components/shell/idea-link";
+import { HelpTrigger, PageHelp } from "@/components/help/page-help";
 import { QuickSearch } from "@/components/shell/quick-search";
 import { switchRestaurantAction } from "./restaurant-actions";
 
@@ -92,6 +93,8 @@ export default async function AppLayout({ children }: { children: React.ReactNod
             {s.tablet.device.mode === "achats" ? "Achats" : "HACCP"}
           </span>
           <span className="ml-auto" />
+          {/* Audit 360° (chantier 17) : la cuisine a aussi l'aide de sa page, sans quitter la tablette. */}
+          {!needPerson && <HelpTrigger variant="icon" tablet />}
           <div className="hidden min-w-0 sm:block">
             <OperatorBar
               name={s.tablet.operator?.name ?? s.user.displayName}
@@ -131,6 +134,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         ) : (
           <TabletTabs />
         )}
+        <PageHelp tablet />
       </div>
     );
   }
@@ -232,6 +236,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       {/* Recherche discrète (UX-05, accord du porteur 15/12/2026) : loupe + Ctrl K, pages et fiches selon les droits ; rien pour un salarié ni dans une application des stores. */}
       {!storeApp && nav.search && <QuickSearch categories={categories} userId={s.user.id} />}
       <IdeaLink />
+      {!planningOnly && <HelpTrigger variant="icon" />}
       {/* Application Commande des stores : pas de cloche en haut à droite (demande du porteur, 12/12/2026, v0.381). */}
       {/* Compte « Mon planning » seul (audit des applis AP-09) : les notifications le renverraient à son pointage. */}
       {storeApp?.code !== "commande" && !planningOnly && (
@@ -476,11 +481,18 @@ export default async function AppLayout({ children }: { children: React.ReactNod
             <RefusalNotice name={REFUSAL_COOKIE} value={refusal} />
             <Breadcrumbs categories={categories} />
             {children}
+            {/* Audit 360° (chantier 17) : au téléphone, l'en-tête est plein ; l'aide de la page est au bout de la page. */}
+            {!planningOnly && (
+              <div className="mt-8 flex justify-center print:hidden sm:hidden">
+                <HelpTrigger variant="line" />
+              </div>
+            )}
           </main>
           {/* Jamais de numéro de version en bas des pages (demande de Jonas, v0.508) : il reste seulement dans le menu « Nouveautés » du super-admin. */}
           <div aria-hidden className="print:hidden pb-[calc(var(--tabbar-h)+3.5rem)]" />
         </div>
       </div>
+      {!planningOnly && <PageHelp />}
       {platformConsole ? (
         <TabBar tabs={[]} />
       ) : (

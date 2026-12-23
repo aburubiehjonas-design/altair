@@ -1,7 +1,7 @@
 import "../globals.css";
 import { Suspense, type ReactNode } from "react";
 import { NavProgress } from "@/components/shell/nav-progress";
-import { LogOut } from "lucide-react";
+import { CircleHelp, LogOut } from "lucide-react";
 import { moduleAppMetadata } from "@/lib/pwa/module-apps";
 import { AltairMark } from "@/components/brand/logo";
 import { ManifestSync } from "@/components/shell/manifest-sync";
@@ -102,14 +102,38 @@ export default async function MyPlanningAppLayout({ children }: { children: Reac
           <span className="font-display text-base font-bold tracking-[-0.01em] text-fg">Mon espace</span>
         </div>
         <MyAppTabs variant="rail" toSign={toSign} otherTools={other} showPointer={showPointer} />
-        <div className="mt-auto">{logout}</div>
+        <div className="mt-auto">
+          {self && (
+            <Link
+              prefetch={false}
+              href="/mon-planning/aide"
+              className="flex h-11 items-center gap-1.5 rounded-btn px-3 text-xs font-medium text-muted hover:bg-surface hover:text-fg"
+            >
+              <CircleHelp className="h-4 w-4" aria-hidden />
+              Aide
+            </Link>
+          )}
+          {logout}
+        </div>
       </aside>
       <div className="min-w-0 flex-1">
         {/* Téléphone : bandeau en haut, onglets en bas. */}
         <header className="sticky top-0 z-20 flex h-[calc(3.5rem+env(safe-area-inset-top))] items-center gap-2.5 border-b border-border bg-bg/90 px-4 pt-[env(safe-area-inset-top)] backdrop-blur md:hidden">
           <AltairMark className="h-7 w-7" title="ALTAIR" />
           <span className="font-display text-body font-bold tracking-[-0.01em] text-fg">Mon espace</span>
-          <div className="ml-auto">{logout}</div>
+          <div className="ml-auto flex items-center">
+            {self && (
+              <Link
+                prefetch={false}
+                href="/mon-planning/aide"
+                aria-label="Aide"
+                className="grid h-11 w-11 place-items-center rounded-full text-muted hover:text-fg"
+              >
+                <CircleHelp className="h-5 w-5" aria-hidden />
+              </Link>
+            )}
+            {logout}
+          </div>
         </header>
         <main className="mx-auto w-full max-w-xl px-4 pb-[calc(env(safe-area-inset-bottom)+5.5rem)] pt-5 md:max-w-5xl md:px-8 md:pb-10 md:pt-8">
           <Suspense fallback={null}>

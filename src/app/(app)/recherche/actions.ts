@@ -9,6 +9,8 @@ import { isPlanningOnly } from "@/lib/team/access-parts";
 import { todayParis } from "@/lib/web/scope";
 import { searchPages } from "@/lib/search/pages";
 import { menuCategories } from "../menu-categories";
+import { helpGroup } from "@/lib/help";
+import { guidesOf } from "@/lib/help/access";
 import { asText } from "@/lib/web/action-args";
 
 /**
@@ -26,5 +28,10 @@ export async function quickSearchAction(raw: string): Promise<SearchGroup[]> {
   const pages = searchPages(menuCategories({ ...s, ctx, org: s.org }), q, (permission) =>
     hasPermission(ctx, permission as Parameters<typeof hasPermission>[1]),
   );
-  return openSearchGroups(pages ? [pages, ...groups] : groups, viewOf(s.org), isCentralPurchasing(s.user));
+  const help = helpGroup(q, await guidesOf({ ...s, ctx, org: s.org }));
+  return openSearchGroups(
+    [...(pages ? [pages] : []), ...groups, ...(help ? [help] : [])],
+    viewOf(s.org),
+    isCentralPurchasing(s.user),
+  );
 }

@@ -7,6 +7,8 @@ import { viewOf } from "@/lib/modules/packs";
 import { isCentralPurchasing } from "@/lib/purchasing/central";
 import { openSearchGroups } from "@/lib/search/visible";
 import { searchPages } from "@/lib/search/pages";
+import { helpGroup } from "@/lib/help";
+import { guidesOf } from "@/lib/help/access";
 import { menuCategories } from "../menu-categories";
 import { hasPermission } from "@/lib/auth/permissions";
 import { Card, CardTitle, EmptyState, PageHeader } from "@/components/ui/primitives";
@@ -29,7 +31,12 @@ export default async function SearchPage({
   const pages = searchPages(menuCategories(s), found.q, (permission) =>
     hasPermission(s.ctx, permission as Parameters<typeof hasPermission>[1]),
   );
-  const groups = openSearchGroups(pages ? [pages, ...found.groups] : found.groups, viewOf(s.org), central);
+  const help = helpGroup(found.q, await guidesOf(s));
+  const groups = openSearchGroups(
+    [...(pages ? [pages] : []), ...found.groups, ...(help ? [help] : [])],
+    viewOf(s.org),
+    central,
+  );
   const total = groups.reduce((a, g) => a + g.items.length, 0);
   return (
     <>

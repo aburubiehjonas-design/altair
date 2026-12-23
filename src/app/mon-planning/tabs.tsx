@@ -27,7 +27,7 @@ const TABS = [
     href: "/mon-planning/moi",
     label: "Moi",
     icon: UserRound,
-    match: ["/mon-planning/moi", "/mon-planning/signature", "/mon-planning/disponibilites"],
+    match: ["/mon-planning/moi", "/mon-planning/signature", "/mon-planning/disponibilites", "/mon-planning/aide"],
   },
 ] as const;
 

@@ -5,6 +5,14 @@ import { Button, buttonClass } from "@/components/ui/primitives";
 import { estErreurNouvelleVersion, rechargerSiNouvelleVersion } from "@/lib/web/nouvelle-version";
 import { signalerErreur } from "@/lib/web/signaler-erreur";
 
+/** Demande déjà remplie : la page en cause et la référence, pour que la personne n'ait rien à recopier. */
+const reportHref = (digest?: string) =>
+  `/idees?${new URLSearchParams({
+    depuis: window.location.pathname,
+    type: "probleme",
+    sujet: `Une erreur s'affiche${digest ? ` (référence ${digest})` : ""}`,
+  })}`;
+
 /**
  * Erreur dans un module (audit du code C-25) : le reste d'ALTAIR reste utilisable, le menu reste affiché,
  * et la personne peut réessayer ou revenir à l'accueil du module. La référence (digest) permet de retrouver
@@ -61,6 +69,12 @@ export function ModuleError({
         <Link href={home} className={buttonClass("ghost")}>
           Retour à {module}
         </Link>
+        {/* Une tablette appairée n'ouvre pas la page des demandes : la référence suffit au responsable. */}
+        {!document.querySelector("[data-tablet]") && (
+          <Link href={reportHref(error.digest)} className={buttonClass("ghost")} data-report-error>
+            Signaler ce problème
+          </Link>
+        )}
       </div>
     </div>
   );
