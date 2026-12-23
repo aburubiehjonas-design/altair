@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { ChevronLeft } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
 import { myEmployee } from "@/lib/services/team/employee-space";
 import { myTransport } from "@/lib/services/team/transport";
@@ -36,6 +37,13 @@ export default async function MyTransport() {
   const card = "mb-4 rounded-2xl border border-border bg-surface px-4 py-3 shadow-xs";
   return (
     <>
+      <Link
+        href="/mon-planning/documents"
+        className="-mt-3 inline-flex min-h-11 items-center gap-1 pr-3 text-sm font-medium text-muted hover:text-fg"
+      >
+        <ChevronLeft className="h-4 w-4" aria-hidden />
+        Documents
+      </Link>
       <h1 className="mb-4 text-h3 font-bold tracking-[-0.02em] text-fg">Mon transport</h1>
       {ask && (
         <section
@@ -52,7 +60,7 @@ export default async function MyTransport() {
       )}
       <section className={card} data-transport-upload>
         <h2 className="mb-2 text-body font-bold text-fg">Déposer un justificatif</h2>
-        <ActionForm action={submitMyPassAction} submit="Envoyer" reset className="space-y-3">
+        <ActionForm action={submitMyPassAction} submit="Envoyer" uneFois reset className="space-y-3">
           <div>
             <Label htmlFor="p-file" required>
               Photo ou PDF
@@ -135,15 +143,6 @@ export default async function MyTransport() {
           </p>
         )}
       </section>
-      <Link
-        href="/mon-planning/documents"
-        className="flex items-center justify-between rounded-2xl border border-border bg-surface px-4 py-3 text-sm font-semibold text-fg shadow-xs hover:border-border-strong"
-      >
-        Mes documents
-        <span aria-hidden className="text-muted">
-          ›
-        </span>
-      </Link>
     </>
   );
 }

@@ -17,6 +17,7 @@ import { EmployeeFileError, saveMyAvailability } from "@/lib/services/team/emplo
 import type { FormState } from "@/components/ui/action-form";
 import { AddressDirectoryError, searchAddresses, type AddressKind } from "@/lib/structure/address-directory";
 import { asForm, asText } from "@/lib/web/action-args";
+import { uneSeuleFois } from "@/lib/web/une-seule-fois";
 
 /** Actions de « Mon espace » (v0.276) reprises de l'Espace salarié : absences et coordonnées. */
 async function run(fn: () => Promise<unknown>, ok: string, path: string): Promise<FormState> {
@@ -50,17 +51,19 @@ export async function requestMyAbsenceAction(_p: FormState, f: FormData): Promis
   f = asForm(f);
   const s = await requirePage("self.view");
   deliverAfterResponse(s.ctx.organizationId);
-  return run(
-    () =>
-      requestAbsence(s.ctx, {
-        kind: str(f, "kind"),
-        part: (str(f, "part") || "journee") as "journee",
-        startDate: str(f, "startDate"),
-        endDate: str(f, "endDate"),
-        comment: str(f, "comment"),
-      }),
-    "Demande envoyée à votre responsable.",
-    "/mon-planning/absences",
+  return uneSeuleFois(f, s.ctx.userId, () =>
+    run(
+      () =>
+        requestAbsence(s.ctx, {
+          kind: str(f, "kind"),
+          part: (str(f, "part") || "journee") as "journee",
+          startDate: str(f, "startDate"),
+          endDate: str(f, "endDate"),
+          comment: str(f, "comment"),
+        }),
+      "Demande envoyée à votre responsable.",
+      "/mon-planning/absences",
+    ),
   );
 }
 export async function cancelMyRequestAction(_p: FormState, f: FormData): Promise<FormState> {
@@ -91,10 +94,12 @@ export async function updateMyContactAction(_p: FormState, f: FormData): Promise
 export async function requestCorrectionAction(_p: FormState, f: FormData): Promise<FormState> {
   f = asForm(f);
   const s = await requirePage("self.view");
-  return run(
-    () => requestProfileCorrection(s.ctx, { field: str(f, "field"), message: str(f, "message") }),
-    "Demande envoyée à votre responsable.",
-    "/mon-planning/moi",
+  return uneSeuleFois(f, s.ctx.userId, () =>
+    run(
+      () => requestProfileCorrection(s.ctx, { field: str(f, "field"), message: str(f, "message") }),
+      "Demande envoyée à votre responsable.",
+      "/mon-planning/moi",
+    ),
   );
 }
 
