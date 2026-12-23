@@ -129,7 +129,7 @@ export async function runAccountClosures(
                 lte(schema.organizations.closureRequestedAt, limit),
               ),
             )
-            .for("update");
+            .for("no key update");
           if (!org) return;
           await eraseOrganization(tx, org, { userId: org.closureRequestedBy, action: "organization.closed", ip: null });
           closed++;
