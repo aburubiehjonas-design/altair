@@ -8,6 +8,9 @@ import { GROUP_SOURCE_LABEL, serviceLabel, type GroupService } from "@/lib/group
 import { Money, formatEUR } from "@/lib/finance";
 import { Alert, Badge, Card, EmptyState, PageHeader } from "@/components/ui/primitives";
 import { loadScope } from "../scope-data";
+import { listLeads } from "@/lib/services/marketing/commercial";
+import { getOnlineSettings } from "@/lib/services/reservations/online-booking";
+import { GroupRequests } from "./requests";
 import { EstablishmentPicker } from "@/components/ui/establishment-picker";
 import { pluriel } from "@/lib/format/pluriel";
 
@@ -49,12 +52,16 @@ export default async function GroupesPage({
         Demandez à la direction le droit de voir les réservations.
       </EmptyState>
     );
-  const scope = await loadScope(s.ctx, await searchParams, { allowAll: false });
+  const sp = await searchParams;
+  const scope = await loadScope(s.ctx, sp, { allowAll: false });
   const est = scope.establishments.find((e) => e.id === scope.selection) ?? scope.establishments[0];
   if (!est) return <EmptyState title="Aucun établissement accessible" />;
-  const [list, conn] = await Promise.all([
+  const canLeads = hasPermission(s.ctx, "quotes.view");
+  const [list, conn, leads, online] = await Promise.all([
     listGroupBookings(s.ctx, est.id, todayParis()),
     getClubConnection(s.ctx, est.id),
+    canLeads ? listLeads(s.ctx, est.id) : Promise.resolve([]),
+    getOnlineSettings(s.ctx, est.id),
   ]);
   const months = new Map<string, GroupListItem[]>();
   for (const g of list.items) months.set(g.day.slice(0, 7), [...(months.get(g.day.slice(0, 7)) ?? []), g]);
@@ -67,6 +74,14 @@ export default async function GroupesPage({
         description={`Les groupes du ${GROUP_SOURCE_LABEL} arrivent ici tout seuls : nouveaux, modifiés, annulés. Les couverts s'affichent sous chaque jour du planning.`}
         actions={<EstablishmentPicker action="/groupes" establishments={scope.establishments} selected={est.id} />}
       />
+
+      {canLeads && (leads.length > 0 || (online.enabled && online.groups)) && (
+        <GroupRequests
+          leads={leads}
+          manage={hasPermission(s.ctx, "quotes.manage")}
+          focus={typeof sp.demande === "string" ? sp.demande : null}
+        />
+      )}
 
       <div className="mb-6 grid grid-cols-2 gap-4 sm:grid-cols-4">
         <Card>

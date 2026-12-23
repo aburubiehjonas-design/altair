@@ -212,7 +212,11 @@ export default async function LoyaltyPage({
                         </span>
                         <span className="block text-xs text-muted">
                           {pluriel(m.visits, "visite")}
-                          {m.adjustments ? ` · ajustement ${m.adjustments > 0 ? "+" : ""}${m.adjustments}` : ""}
+                          {m.adjustments > 0
+                            ? ` · ${pluriel(m.adjustments, "tampon")}`
+                            : m.adjustments < 0
+                              ? ` · ${pluriel(-m.adjustments, "visite retirée", "visites retirées")}`
+                              : ""}
                           {m.rewards
                             ? ` · ${pluriel(m.rewards, "récompense déjà remise", "récompenses déjà remises")}`
                             : ""}
