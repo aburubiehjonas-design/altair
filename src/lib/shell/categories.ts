@@ -423,8 +423,9 @@ export function purchasingEntries(modules: readonly string[], central = true, ma
 
 /** Longueur du chemin d'entrée qui correspond à la page (0 : aucune). */
 function matchLength(path: string, e: NavEntry): number {
-  if (e.exact) return path === e.href ? e.href.length + 1 : 0;
-  let best = path === e.href || path.startsWith(`${e.href}/`) ? e.href.length : 0;
+  // Adresse exacte : ses sous-pages ne comptent pas, mais ses pages liées (`also`) oui (« Factures et avoirs », C03-031).
+  if (e.exact && path === e.href) return e.href.length + 1;
+  let best = !e.exact && (path === e.href || path.startsWith(`${e.href}/`)) ? e.href.length : 0;
   for (const a of e.also) if (path === a || path.startsWith(`${a}/`)) best = Math.max(best, a.length);
   return best;
 }

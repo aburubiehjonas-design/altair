@@ -1429,7 +1429,6 @@ export function CatalogShop({
                 type="button"
                 disabled={current <= 1}
                 onClick={() => goPage(current - 1)}
-                aria-label="Page précédente"
                 className="inline-flex h-12 items-center gap-1.5 rounded-2xl border border-border bg-surface px-4 text-body font-semibold shadow-xs touch-manipulation disabled:opacity-40"
               >
                 <ArrowLeft className="h-5 w-5" aria-hidden />
@@ -1451,7 +1450,6 @@ export function CatalogShop({
                 type="button"
                 disabled={current >= pages}
                 onClick={() => goPage(current + 1)}
-                aria-label="Page suivante"
                 className="inline-flex h-12 items-center gap-1.5 rounded-2xl border border-border bg-surface px-4 text-body font-semibold shadow-xs touch-manipulation disabled:opacity-40"
               >
                 Suivant

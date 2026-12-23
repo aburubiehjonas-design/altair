@@ -261,7 +261,7 @@ export async function coverageFigure(
     reliability: value === null ? "none" : c!.reliability,
     formula: COVERAGE_FORMULA,
     sources: [
-      "Ventes importées (format ALTAIR v2 : produit et quantité)",
+      "Ventes importées (produit et quantité)",
       "Correspondances Ventes ↔ fiches",
       "Fiches techniques (composition en vigueur le jour de la vente)",
     ],

@@ -631,11 +631,11 @@ export async function stockRotation(
   const staleDays = lastV2 ? daysBetween(lastV2, asOf) : null;
   if (!firstV2)
     warnings.push(
-      "Aucune vente au format v2 (produit et quantité) importée : consommation théorique « Donnée manquante ».",
+      "Aucune vente détaillée par produit n'est importée : la consommation théorique reste « Donnée manquante ».",
     );
   else {
     if (firstV2 > from) from = firstV2;
-    if (staleDays) warnings.push(`Dernières ventes v2 importées le ${day(lastV2!)} : fenêtre arrêtée à cette date.`);
+    if (staleDays) warnings.push(`Dernières ventes importées le ${day(lastV2!)} : fenêtre arrêtée à cette date.`);
     if (daysBetween(from, to) + 1 < settings.lookbackDays)
       warnings.push(
         `Fenêtre raccourcie aux ventes importées : ${daysBetween(from, to) + 1} jours au lieu de ${settings.lookbackDays}.`,

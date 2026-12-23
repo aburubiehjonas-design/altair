@@ -234,16 +234,19 @@ export default async function PurchasingHome({
                 <span className={`min-w-0 flex-1 font-semibold ${st.done ? "text-muted line-through" : ""}`}>
                   {st.title}
                 </span>
-                {!st.done &&
-                  st.links.map((l) => (
-                    <Link
-                      key={l.href}
-                      href={l.href}
-                      className="rounded-btn bg-accent px-3 py-1.5 text-sm font-semibold text-white touch-manipulation"
-                    >
-                      {l.label}
-                    </Link>
-                  ))}
+                {!st.done && st.links.length > 0 && (
+                  <div className="flex gap-2 max-sm:w-full max-sm:pl-10">
+                    {st.links.map((l) => (
+                      <Link
+                        key={l.href}
+                        href={l.href}
+                        className="inline-flex min-h-11 items-center rounded-btn bg-accent px-3 text-sm font-semibold text-white touch-manipulation"
+                      >
+                        {l.label}
+                      </Link>
+                    ))}
+                  </div>
+                )}
               </li>
             ))}
           </ol>
