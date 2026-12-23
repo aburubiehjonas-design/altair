@@ -37,6 +37,8 @@ const PAGES = [
   "/administration",
   "/profil",
   "/notifications",
+  "/mon-planning/notifications",
+  "/mon-planning/notifications/reglages",
   "/aide",
   "/idees",
   // Pages visibles où l'audit UX v0.462 a mesuré le plus de petits textes, de petites cibles ou une violation axe.

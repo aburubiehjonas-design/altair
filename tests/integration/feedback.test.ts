@@ -90,7 +90,7 @@ describe("Idées et demandes à ALTAIR", () => {
     );
     id = r.id;
     expect(r).toMatchObject({ number: 1, mailOrganizations: [altair.org.id] });
-    const [n] = await listNotifications(altair.ctx);
+    const [n] = (await listNotifications(altair.ctx)).items;
     expect(n).toMatchObject({
       title: "Soleil · Modification : Trier l'inventaire par rayon",
       href: `/plateforme/demandes/${id}`,
@@ -203,7 +203,7 @@ describe("Idées et demandes à ALTAIR", () => {
       as(staff, () => withdrawFeedback(staff, id)),
       "déjà répondu",
     );
-    expect((await listNotifications(staff))[0]).toMatchObject({
+    expect((await listNotifications(staff)).items[0]).toMatchObject({
       title: expect.stringContaining("Prévue"),
       href: `/idees/${id}`,
     });
@@ -253,7 +253,7 @@ describe("Idées et demandes à ALTAIR", () => {
       "24 heures",
     );
     expect(JSON.stringify(await db.select().from(schema.auditLog))).not.toContain(secret);
-    expect(JSON.stringify(await listNotifications(altair.ctx, 500))).not.toContain(secret);
+    expect(JSON.stringify(await listNotifications(altair.ctx, { perPage: 500 }))).not.toContain(secret);
   });
 
   it("texte nettoyé, message envoyé deux fois gardé une fois, direction qui a écrit prévenue de la réponse", async () => {
@@ -273,7 +273,7 @@ describe("Idées et demandes à ALTAIR", () => {
     expect((await as(A.ctx, () => getFeedback(A.ctx, r.id))).thread).toHaveLength(1);
     await answerRequest(altair.userId, r.id, { status: "etude", seenStatus: "recue" });
     for (const c of [lina, A.ctx])
-      expect((await as(c, () => listNotifications(c)))[0]).toMatchObject({ href: `/idees/${r.id}` });
+      expect((await as(c, () => listNotifications(c))).items[0]).toMatchObject({ href: `/idees/${r.id}` });
   });
 
   it("la liste se lit par pages", async () => {

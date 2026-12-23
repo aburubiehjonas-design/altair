@@ -257,6 +257,12 @@ export default async function MyProfilePage() {
               minute.
             </p>
             <ActionForm action={testNotificationAction} submit="M'envoyer une notification d'essai" pending="Envoi…" />
+            <Link
+              href="/mon-planning/notifications/reglages"
+              className="mt-2 inline-flex min-h-11 items-center text-sm font-semibold text-accent hover:underline"
+            >
+              Choisir ce que je reçois
+            </Link>
           </section>
           {password}
           {other && (

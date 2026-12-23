@@ -1,6 +1,7 @@
 import { clientIpFrom } from "@/lib/web/request-ip";
 import "server-only";
 import { isPlanningOnly } from "@/lib/team/access-parts";
+import { PHONE_PUNCH, PLANNING_APP, planningOnlyPath } from "@/lib/team/planning-only";
 import { loginUrlFor } from "./return-path";
 import { moduleAppForPath } from "@/lib/pwa/module-apps";
 import { storeAppFromUserAgent } from "@/lib/pwa/store-apps";
@@ -280,14 +281,6 @@ export async function routeSession() {
 }
 
 /** Garde de page : connexion obligatoire, organisation active, permission éventuelle. */
-/** Application salarié « Mon planning » (v0.235). */
-export const PLANNING_APP = "/mon-planning";
-/** Pointage du salarié depuis son téléphone (QR code de la borne ou pointage direct). */
-export const PHONE_PUNCH = "/moi/pointer";
-/** Pages ouvertes à un compte « Mon planning seulement » : son planning et son pointage. */
-/** « /idees » (v0.800) : tout compte, même « Mon planning » seul, peut écrire à l'équipe ALTAIR. */
-const PLANNING_ONLY_PATHS = [PLANNING_APP, PHONE_PUNCH, "/idees"] as const;
-
 /** Où va « / » quand le témoin de session ne correspond plus à rien : le site public. */
 export const STALE_HOME = "/decouvrir";
 
@@ -323,9 +316,10 @@ export async function requirePage(permission?: Permission, opts?: { horsLigne?: 
   // Mon planning : le salarié y restait bloqué sur « page d'un autre module », audit du 17/12/2026, APP-02).
   if (!s.tablet && isPlanningOnly(s.ctx)) {
     const path = await requestPath();
-    if (!PLANNING_ONLY_PATHS.some((p) => path === p || path.startsWith(`${p}/`))) {
+    const open = planningOnlyPath(path);
+    if (open !== path) {
       const app = storeAppFromUserAgent((await headers()).get("user-agent"));
-      redirect(app?.code === "pointeuse" ? PHONE_PUNCH : PLANNING_APP);
+      redirect(app?.code === "pointeuse" ? PHONE_PUNCH : (open ?? PLANNING_APP));
     }
   }
   // Module masqué (pack non choisi, ou côté Finance et Pilotage coupé) : retour à l'accueil, jamais une page à moitié vide.

@@ -424,22 +424,72 @@ export async function unreadNotificationCount(ctx: AccessContext, dbx: DB = defa
   return Number(r?.n ?? 0);
 }
 
-export async function listNotifications(ctx: AccessContext, limit = 50, dbx: DB = defaultDb) {
+export const NOTIFICATIONS_PER_PAGE = 30;
+export type NotificationFilter = "toutes" | "non_lues";
+
+/** Une page de MES notifications, de la plus récente à la plus ancienne, avec le nombre total et le nombre de non lues. */
+export async function listNotifications(
+  ctx: AccessContext,
+  opts: { page?: number; filter?: NotificationFilter; perPage?: number } = {},
+  dbx: DB = defaultDb,
+) {
   const N = schema.notifications;
-  return dbx
-    .select()
+  const mine = and(eq(N.organizationId, ctx.organizationId), eq(N.userId, ctx.userId));
+  const perPage = opts.perPage ?? NOTIFICATIONS_PER_PAGE;
+  const [c] = await dbx
+    .select({
+      all: sql<number>`count(*)::int`,
+      unread: sql<number>`(count(*) filter (where ${N.readAt} is null))::int`,
+    })
     .from(N)
-    .where(and(eq(N.organizationId, ctx.organizationId), eq(N.userId, ctx.userId)))
-    .orderBy(desc(N.createdAt))
-    .limit(limit);
+    .where(mine);
+  const total = Number(c?.all ?? 0),
+    unread = Number(c?.unread ?? 0);
+  const shown = opts.filter === "non_lues" ? unread : total;
+  const pages = Math.max(1, Math.ceil(shown / perPage));
+  const page = Math.min(Math.max(1, Math.trunc(opts.page ?? 1) || 1), pages);
+  const items = shown
+    ? await dbx
+        .select()
+        .from(N)
+        .where(opts.filter === "non_lues" ? and(mine, isNull(N.readAt)) : mine)
+        .orderBy(desc(N.createdAt), desc(N.id))
+        .limit(perPage)
+        .offset((page - 1) * perPage)
+    : [];
+  return { items, total, unread, page, pages };
 }
 
-export async function markNotificationsRead(ctx: AccessContext, dbx: DB = defaultDb) {
+/**
+ * Marque MES notifications comme lues : celles données (la page affichée), ou toutes sans liste. Avant la v0.896, ouvrir la
+ * page marquait tout comme lu, y compris les notifications au-delà des 50 affichées, que personne n'avait vues.
+ */
+export async function markNotificationsRead(ctx: AccessContext, ids?: readonly string[], dbx: DB = defaultDb) {
+  if (ids && !ids.length) return;
   const N = schema.notifications;
   await dbx
     .update(N)
     .set({ readAt: new Date() })
-    .where(and(eq(N.organizationId, ctx.organizationId), eq(N.userId, ctx.userId), isNull(N.readAt)));
+    .where(
+      and(
+        eq(N.organizationId, ctx.organizationId),
+        eq(N.userId, ctx.userId),
+        isNull(N.readAt),
+        ids ? inArray(N.id, [...ids]) : undefined,
+      ),
+    );
+}
+
+/** Supprime une ligne de MA cloche (toutes ses répétitions du jour). Renvoie le nombre effacé. */
+export async function deleteNotifications(ctx: AccessContext, ids: readonly string[], dbx: DB = defaultDb) {
+  const N = schema.notifications;
+  const valid = ids.filter(isUuid).slice(0, 100);
+  if (!valid.length) return 0;
+  const gone = await dbx
+    .delete(N)
+    .where(and(eq(N.organizationId, ctx.organizationId), eq(N.userId, ctx.userId), inArray(N.id, valid)))
+    .returning({ id: N.id });
+  return gone.length;
 }
 
 /** « Tout supprimer » : efface toutes MES notifications de la cloche (jamais celles des autres). Renvoie le nombre effacé. */

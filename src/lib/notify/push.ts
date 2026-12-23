@@ -1,4 +1,5 @@
 import webpush from "web-push";
+import type { PushLevel } from "./priority";
 
 /**
  * Canal « push » (Web Push, norme W3C Push API + VAPID, RFC 8292) : gratuit, passe par le service de notification
@@ -18,7 +19,11 @@ export interface PushPayload {
   title: string;
   body: string;
   href: string | null;
+  /** Étiquette de remplacement : une par alerte (voir pushTag). */
   tag?: string;
+  /** Sujet : regroupe les notifications sur iPhone. */
+  category?: string;
+  level?: PushLevel;
 }
 export type PushOutcome = { ok: true } | { ok: false; gone: boolean; error: string };
 

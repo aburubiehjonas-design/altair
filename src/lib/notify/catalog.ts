@@ -5,7 +5,7 @@
 
 export const CHANNELS = [
   { code: "in_app", label: "Dans ALTAIR", hint: "La cloche en haut de l'écran." },
-  { code: "email", label: "E-mail", hint: "Envoyé par la boîte Gmail connectée de l'organisation." },
+  { code: "email", label: "E-mail", hint: "À l'adresse de votre compte." },
   {
     code: "push",
     label: "Téléphone / ordinateur",
@@ -53,10 +53,18 @@ export const CATEGORIES: readonly Category[] = [
   },
   {
     code: "absences",
-    label: "Congés et absences",
+    label: "Congés, absences et acomptes",
     description:
-      "Demande d'absence reçue (l'e-mail part à la boîte de l'organisation), réponse à votre demande, fiche complétée par un salarié ou correction demandée.",
-    kinds: ["absence_demande", "absence_reponse", "fiche_completee", "fiche_correction"],
+      "Demande d'absence reçue (l'e-mail part à la boîte de l'organisation), réponse à votre demande, demande d'acompte et sa réponse, document déposé, fiche complétée par un salarié ou correction demandée.",
+    kinds: [
+      "absence_demande",
+      "absence_reponse",
+      "fiche_completee",
+      "fiche_correction",
+      "document_salarie",
+      "acompte_demande",
+      "acompte_reponse",
+    ],
     modules: ["rh", "planning"],
     channels: { in_app: on, email: on, push: on, sms: off },
   },
@@ -111,9 +119,10 @@ export const CATEGORIES: readonly Category[] = [
   },
   {
     code: "commandes",
-    label: "Commandes récurrentes",
-    description: "Brouillon de commande récurrente prêt à relire, les jours choisis.",
-    kinds: ["commandes_du_jour", "commande_recurrente"],
+    label: "Commandes récurrentes et mercuriales reçues",
+    description:
+      "Brouillon de commande récurrente prêt à relire, les jours choisis ; mercuriale reçue par e-mail, avec les hausses ou les lignes à vérifier.",
+    kinds: ["commandes_du_jour", "commande_recurrente", "mercuriale_recue"],
     modules: ["achats"],
     channels: { in_app: on, email: on, push: on, sms: off },
   },
@@ -122,7 +131,7 @@ export const CATEGORIES: readonly Category[] = [
     code: "achats",
     label: "Achats : livraisons, écarts et commandes à valider",
     description:
-      "Livraison attendue aujourd'hui ou en retard, écart lu sur un bon de livraison, commande à valider (dépassement du budget), commande validée ou refusée.",
+      "Livraison attendue aujourd'hui ou en retard, écart lu sur un bon de livraison, réponse d'un fournisseur à une demande de prix, commande à valider (dépassement du budget), commande validée ou refusée.",
     kinds: [
       "livraison_du_jour",
       "livraison_en_retard",
@@ -130,6 +139,7 @@ export const CATEGORIES: readonly Category[] = [
       "commande_a_valider",
       "commande_validee",
       "commande_refusee",
+      "demande_prix_reponse",
     ],
     modules: ["achats"],
     channels: { in_app: on, email: off, push: on, sms: off },
@@ -257,8 +267,14 @@ export const CATEGORIES: readonly Category[] = [
     code: "securite",
     label: "Sécurité du compte",
     description:
-      "Connexion à votre compte depuis un appareil ou un navigateur jamais utilisé ; nombreux essais de mot de passe sur votre compte ; journal d'audit abîmé au contrôle de la nuit ; données personnelles arrivées au bout de leur durée de conservation.",
-    kinds: ["connexion_nouvel_appareil", "essais_mot_de_passe", "journal_altere", "conservation_preavis"],
+      "Connexion à votre compte depuis un appareil ou un navigateur jamais utilisé ; nombreux essais de mot de passe sur votre compte ; journal d'audit abîmé au contrôle de la nuit ; données personnelles arrivées au bout de leur durée de conservation ; accès encore ouvert pour un salarié sorti.",
+    kinds: [
+      "connexion_nouvel_appareil",
+      "essais_mot_de_passe",
+      "journal_altere",
+      "conservation_preavis",
+      "acces_conserve",
+    ],
     channels: { in_app: { mode: "always" }, email: on, push: on, sms: off },
   },
   {

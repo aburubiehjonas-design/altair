@@ -6,6 +6,7 @@ import { requirePage, setPushDeviceCookie } from "@/lib/auth/session";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import {
   NotificationError,
+  keepPushDevice,
   removePushSubscription,
   saveNativePushSubscription,
   savePushSubscription,
@@ -14,7 +15,7 @@ import {
   setPreference,
   pushKeys,
 } from "@/lib/services/core/notification-center";
-import { clearNotifications } from "@/lib/services/core/feedback";
+import { clearNotifications, deleteNotifications, markNotificationsRead } from "@/lib/services/core/feedback";
 import type { FormState } from "@/components/ui/action-form";
 import { asBoolean, asForm, asText } from "@/lib/web/action-args";
 
@@ -78,9 +79,37 @@ export async function savePushAction(sub: {
 }): Promise<FormState> {
   const s = await requirePage();
   return guard(async () => {
-    await savePushSubscription(s.ctx, sub);
+    // Retenu sur ce navigateur : la déconnexion le retire, comme dans les applications des stores (APP-05).
+    await setPushDeviceCookie(await savePushSubscription(s.ctx, sub));
     return "Cet appareil recevra les notifications.";
   }, "/notifications/preferences");
+}
+
+/**
+ * Navigateur déjà abonné, à l'ouverture d'ALTAIR (audit 360°, chantier 16). `mine` : la personne connectée est celle qui a
+ * activé les notifications ici ; son appareil, retiré à la déconnexion, est remis. Sinon rien n'est enregistré : une autre
+ * personne connectée sur cet ordinateur n'est jamais abonnée sans l'avoir demandé.
+ */
+export async function keepWebPushAction(sub: {
+  endpoint: string;
+  keys: { p256dh: string; auth: string };
+  label: string;
+  mine: boolean;
+}): Promise<{ active: boolean; userId: string }> {
+  const s = await requirePage();
+  try {
+    const id = await keepPushDevice(
+      s.ctx,
+      { endpoint: asText(sub?.endpoint), keys: sub?.keys, label: asText(sub?.label) },
+      asBoolean(sub?.mine),
+    );
+    if (id) await setPushDeviceCookie(id);
+    return { active: !!id, userId: s.user.id };
+  } catch (e) {
+    if (!(e instanceof NotificationError) && (e as { name?: string }).name !== "ZodError")
+      console.error("[notifications navigateur]", e);
+    return { active: false, userId: s.user.id };
+  }
 }
 
 /**
@@ -124,5 +153,23 @@ export async function clearNotificationsAction(_p: FormState): Promise<FormState
   return guard(async () => {
     const n = await clearNotifications(s.ctx);
     return n ? `${n} notification${n > 1 ? "s" : ""} supprimée${n > 1 ? "s" : ""}.` : "Rien à supprimer.";
+  }, "/notifications");
+}
+
+/** Supprime une ligne de la cloche (et ses répétitions du jour). */
+export async function deleteNotificationAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
+  const s = await requirePage();
+  return guard(async () => {
+    const n = await deleteNotifications(s.ctx, String(f.get("ids") ?? "").split(","));
+    return n ? "Notification supprimée." : "Déjà supprimée.";
+  }, "/notifications");
+}
+
+export async function readAllNotificationsAction(_p: FormState): Promise<FormState> {
+  const s = await requirePage();
+  return guard(async () => {
+    await markNotificationsRead(s.ctx);
+    return "Tout est marqué comme lu.";
   }, "/notifications");
 }
