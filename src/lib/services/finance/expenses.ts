@@ -1,3 +1,4 @@
+import { typedNumber } from "@/lib/format/nombre-saisi";
 import { pluriel } from "@/lib/format/pluriel";
 import { and, desc, eq, gte, inArray, isNull, lte, ne, or } from "drizzle-orm";
 import { z } from "zod";
@@ -41,7 +42,7 @@ const isoDate = z
 const decimalStr = z
   .string()
   .trim()
-  .transform((v) => v.replace(/[\s€]/g, "").replace(",", "."))
+  .transform((v) => typedNumber(v))
   .refine(
     (v) => /^\d{1,13}(\.\d{1,2})?$/.test(v),
     "Montant positif invalide (ex. 1250,00, sans point pour les milliers)",

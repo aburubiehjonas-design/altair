@@ -6,9 +6,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { ZodError } from "zod";
 import { requirePage } from "@/lib/auth/session";
-import { PermissionDeniedError } from "@/lib/auth/permissions";
 import {
-  PlanningError,
   addShiftFromTemplate,
   setPlanningFavoriteAbsence,
   createShift,
@@ -37,6 +35,7 @@ import { addDays, mondayOf } from "@/lib/team/planning";
 import { pluriel } from "@/lib/format/pluriel";
 import type { ReplacementSuggestion } from "@/lib/team/replacement";
 import { asForm, asText, asTexts } from "@/lib/web/action-args";
+import { DomainError } from "@/lib/errors";
 
 export type ActionState = {
   status: "idle" | "success" | "error";
@@ -50,8 +49,7 @@ function toError(e: unknown): ActionState {
     for (const i of e.issues) fieldErrors[i.path.join(".") || "form"] ??= i.message;
     return { status: "error", message: [...new Set(Object.values(fieldErrors))].slice(0, 3).join(" · "), fieldErrors };
   }
-  if (e instanceof PlanningError || e instanceof PermissionDeniedError)
-    return { status: "error", message: e.message, fieldErrors: {} };
+  if (e instanceof DomainError) return { status: "error", message: e.message, fieldErrors: {} };
   console.error("[planning]", e);
   return { status: "error", message: "Erreur technique : rien n'a été enregistré.", fieldErrors: {} };
 }

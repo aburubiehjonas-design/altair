@@ -577,6 +577,7 @@ export async function recordOilAction(_p: FormState, f: FormData): Promise<FormS
       polarPct: str(f, "polarPct"),
       correctiveAction: str(f, "correctiveAction"),
       comment: str(f, "comment"),
+      clientRef: str(f, "clientRef"),
     });
     return r.conform ? "Enregistré : conforme." : "Enregistré : non conforme, avec l'action corrective.";
   });

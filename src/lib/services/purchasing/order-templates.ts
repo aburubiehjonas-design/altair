@@ -3,6 +3,7 @@
  * préparée en brouillon les jours choisis au prix du jour (offre, dernier prix, catalogue). Jamais envoyée toute seule :
  * le brouillon attend la relecture de la personne qui commande (rien ne part chez le fournisseur sans elle).
  */
+import { typedNumber } from "@/lib/format/nombre-saisi";
 import { and, asc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
@@ -24,7 +25,7 @@ const todayParis = (now: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "
 const qty = z
   .string()
   .trim()
-  .transform((v) => v.replace(/\s/g, "").replace(",", "."))
+  .transform((v) => typedNumber(v, ""))
   .refine((v) => /^\d{1,9}(\.\d{1,4})?$/.test(v), "Quantité invalide");
 
 export const orderTemplateSchema = z.object({

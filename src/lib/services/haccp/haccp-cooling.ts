@@ -6,6 +6,7 @@
  * - À la fin, le serveur calcule la sortie de zone de danger (première mesure sous la cible) et la conformité ; un écart exige
  *   l'action corrective (contrainte en base).
  */
+import { typedNumber } from "@/lib/format/nombre-saisi";
 import { parisDayBetween } from "@/lib/db/paris-day";
 import { and, asc, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
@@ -52,7 +53,7 @@ const methodCodes = COOLING_METHODS.map((m) => m.code) as [CoolingMethodKind, ..
 
 /** Quantité en kg (« 4,5 », « 12 ») : chaîne décimale positive, jamais de flottant. */
 function parseKg(raw: string | null | undefined): string | null {
-  const v = (raw ?? "").trim().replace(/\s/g, "").replace(",", ".").replace(/kg$/i, "");
+  const v = typedNumber((raw ?? "").trim().replace(/\s*kg$/i, ""), "");
   if (!v) return null;
   if (!/^\d{1,5}(\.\d{1,2})?$/.test(v)) throw new HaccpError(`Quantité illisible : « ${raw} » (en kg, ex. 4,5).`);
   const d = toDecimal(v);
@@ -327,21 +328,26 @@ function offlineCoolingTime(r: { startAt: Date }, o: OfflineMark, now: Date, can
 /** Ajoute un point intermédiaire (heure serveur, ou heure de l'appareil si la mesure a été faite sans réseau). */
 export async function addCoolingPoint(
   ctx: AccessContext,
-  input: { id: string; temperature: string; note?: string | null; offline?: OfflineMark | null },
+  input: {
+    id: string;
+    temperature: string;
+    note?: string | null;
+    offline?: OfflineMark | null;
+    clientRef?: string | null;
+  },
   now: Date = new Date(),
   dbx: DB = defaultDb,
 ) {
   assertPermission(ctx, "haccp.record");
-  if (input.offline) {
-    // Renvoi d'une mesure déjà reçue : rien de plus (jamais deux fois).
-    const ref = input.offline.clientRef;
-    if (isUuid(ref)) {
-      const [done] = await dbx
-        .select()
-        .from(PT)
-        .where(and(eq(PT.organizationId, ctx.organizationId), eq(PT.clientRef, ref)));
-      if (done) return done;
-    }
+  // Renvoi d'une mesure déjà reçue : rien de plus (jamais deux fois). Tour 12 HACCP (v0.880) : aussi pour l'envoi en
+  // ligne, qui porte l'identifiant d'appareil de la copie gardée si le délai est dépassé.
+  const ref = input.offline?.clientRef ?? input.clientRef ?? "";
+  if (isUuid(ref)) {
+    const [done] = await dbx
+      .select()
+      .from(PT)
+      .where(and(eq(PT.organizationId, ctx.organizationId), eq(PT.clientRef, ref)));
+    if (done) return done;
   }
   const r = await loadRunning(ctx, input.id, dbx);
   const t = temp(input.temperature);
@@ -359,7 +365,7 @@ export async function addCoolingPoint(
         temperature: t,
         note,
         recordedBy: ctx.userId,
-        clientRef: input.offline?.clientRef ?? null,
+        clientRef: isUuid(ref) ? ref : null,
       })
       .returning();
     await writeAudit(tx, {

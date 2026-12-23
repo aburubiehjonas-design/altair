@@ -1,5 +1,6 @@
 "use server";
 import { revalidatePath } from "next/cache";
+import { unstable_rethrow } from "next/navigation";
 import { requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import type { FormState } from "@/components/ui/action-form";
@@ -23,6 +24,8 @@ async function run(label: string, fn: () => Promise<string>): Promise<FormState>
     revalidatePath("/stocks", "layout");
     return { status: "success", message };
   } catch (e) {
+    // Redirection de requirePage (session expirée, droit manquant) : elle doit passer, pas devenir une erreur.
+    unstable_rethrow(e);
     if (e instanceof SalesRecipeError) return { status: "error", message: e.message };
     if (e instanceof PermissionDeniedError) {
       return {

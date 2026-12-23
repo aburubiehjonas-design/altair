@@ -5,6 +5,7 @@
  * Une demande n'a aucun effet comptable ni sur le stock : seul l'avoir saisi dans Achats compte.
  * Envoi : e-mail prérempli, ou depuis la boîte d'envoi du restaurant (v0.250, `credit-auto.ts`) ; création automatique à la réception avec écart.
  */
+import { typedNumber } from "@/lib/format/nombre-saisi";
 import { and, asc, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
@@ -50,7 +51,7 @@ const num = (label: string, scale: number) =>
   z
     .string()
     .trim()
-    .transform((v) => v.replace(/[\s €]/g, "").replace(",", "."))
+    .transform((v) => typedNumber(v))
     .refine((v) => new RegExp(`^\\d{1,13}(\\.\\d{1,${scale}})?$`).test(v), `${label} invalide`)
     .refine((v) => !/^\d{1,13}(\.\d+)?$/.test(v) || new D(v).gt(0), `${label} : doit être supérieur à 0`);
 const optUuid = (msg: string) =>
@@ -61,8 +62,7 @@ const optUuid = (msg: string) =>
     .transform((v) => v || null)
     .refine((v) => v === null || isUuid(v), msg);
 
-const decimalText = (v: unknown) =>
-  (typeof v === "string" ? v : typeof v === "number" ? String(v) : "").replace(/[\s €]/g, "").replace(",", ".");
+const decimalText = (v: unknown) => typedNumber(typeof v === "string" ? v : typeof v === "number" ? String(v) : "");
 /**
  * Erreur de prix (v0.250, demande du porteur : « prix mercuriale, prix du BL et automatiquement le calcul de la différence ») :
  * avec les deux prix, le prix unitaire réclamé est leur différence, calculée ici (le prix saisi est ignoré). Un prix du BL

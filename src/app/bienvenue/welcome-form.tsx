@@ -1,5 +1,6 @@
 "use client";
-import { sansCoupureErreur } from "@/lib/web/coupure-reseau";
+import { estCoupureReseau, sansCoupureErreur } from "@/lib/web/coupure-reseau";
+import { CoupureLien } from "@/app/reinitialiser/reset-form";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useActionState, useEffect, useState } from "react";
@@ -36,19 +37,29 @@ export function WelcomeForm() {
   const token = urlToken ?? "";
   const router = useRouter();
   const [loaded, setLoaded] = useState<LinkStatus | undefined>(undefined);
+  const [coupure, setCoupure] = useState(false);
+  const [essai, setEssai] = useState(0);
   useEffect(() => {
     if (!token) return;
     hideUrlToken();
-    void inviteInfoAction(token).then((r) => {
-      // Accès déjà créé : la page de connexion habituelle, pas un message d'erreur.
-      if (r.status === "active") router.replace("/login?acces=actif");
-      setLoaded(r);
-    });
-  }, [token, router]);
+    inviteInfoAction(token).then(
+      (r) => {
+        // Accès déjà créé : la page de connexion habituelle, pas un message d'erreur.
+        if (r.status === "active") router.replace("/login?acces=actif");
+        setLoaded(r);
+      },
+      (e: unknown) => {
+        if (estCoupureReseau(e)) setCoupure(true);
+        else setLoaded({ status: "invalid" });
+      },
+    );
+  }, [token, router, essai]);
   const [state, action, pending] = useActionState<WelcomeState, FormData>(sansCoupureErreur(acceptInviteAction), {
     error: null,
   });
   if (urlToken === null) return <DeadLink status="missing" />;
+  if (loaded === undefined && coupure)
+    return <CoupureLien onRetry={() => (setCoupure(false), setEssai((n) => n + 1))} />;
   if (loaded === undefined || loaded.status === "active")
     return (
       <p role="status" className="text-sm text-muted">

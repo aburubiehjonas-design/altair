@@ -3,6 +3,7 @@
  * pointages), des contrats et des paramètres versionnés par établissement (coefficient de charges patronales, seuil
  * d'alerte). Le calcul est fait par le moteur pur `computePayrollEstimate` ; ce n'est ni la paie ni la comptabilité.
  */
+import { typedNumber } from "@/lib/format/nombre-saisi";
 import { mealValueFor } from "@/lib/team/meal-value";
 import { allFor } from "@/lib/db/concurrency";
 import { and, asc, desc, eq, gt, gte, inArray, isNotNull, lte, notInArray } from "drizzle-orm";
@@ -449,7 +450,7 @@ const pctField = (label: string) =>
     .trim()
     .optional()
     .nullable()
-    .transform((v) => (v ? v.replace(/[\s %]/g, "").replace(",", ".") : null))
+    .transform((v) => (v ? typedNumber(v, "%") : null))
     .refine(
       (v) => v === null || (/^\d{1,3}(\.\d{1,2})?$/.test(v) && new D(v).lte(100)),
       `${label} : pourcentage entre 0 et 100 (ex. 42 ou 42,5)`,
@@ -476,7 +477,7 @@ export const payrollParametersSchema = z
       .trim()
       .optional()
       .nullable()
-      .transform((v) => (v ? v.replace(/[\s €/h]/g, "").replace(",", ".") : null))
+      .transform((v) => (v ? typedNumber(v, "€/h") : null))
       .refine(
         (v) => v === null || (/^\d{1,8}(\.\d{1,2})?$/.test(v) && new D(v).gt(0)),
         "Productivité minimale : montant positif en € HT par heure (ex. 60)",
@@ -486,7 +487,7 @@ export const payrollParametersSchema = z
       .trim()
       .optional()
       .nullable()
-      .transform((v) => (v ? v.replace(/[\s €]/g, "").replace(",", ".") : null))
+      .transform((v) => (v ? typedNumber(v) : null))
       .refine((v) => v === null || /^\d{1,4}(\.\d{1,4})?$/.test(v), "Valeur du repas : montant en € (ex. 4,22)"),
   })
   .refine(

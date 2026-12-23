@@ -4,6 +4,7 @@
  * le mois, les fermetures et les événements saisis, au centime près : la somme des jours redonne toujours l'objectif.
  * Une vente ou un couvert absent reste null (« Donnée manquante »), jamais zéro.
  */
+import { typedNumber } from "@/lib/format/nombre-saisi";
 import { D, Money, addDays, allocate, type DataStatus } from "@/lib/finance";
 import { mondayOf } from "@/lib/team/planning";
 
@@ -368,7 +369,7 @@ export function monthInsights(o: {
 
 /** Saisie de l'objectif : « 132 000 », « 132000,50 ». */
 export const amountInput = (v: string): string | null => {
-  const s = v.replace(/[\s\u202f\u00a0€]/g, "").replace(",", ".");
+  const s = typedNumber(v);
   return /^\d{1,9}(\.\d{1,2})?$/.test(s) && new D(s).gt(0) ? s : null;
 };
 

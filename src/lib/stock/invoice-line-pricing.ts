@@ -6,6 +6,7 @@
  * (kg, g, L, pièce, colis via le conditionnement) : montant HT ÷ quantité en unité de stock, à défaut prix unitaire ÷ facteur.
  * Aucun flottant : chaînes décimales et `D`.
  */
+import { typedNumber } from "@/lib/format/nombre-saisi";
 import { D, labelSimilarity, normalizeLabel, toStock } from "@/lib/finance";
 
 /** Ressemblance minimale pour relier sans confirmation, et avance minimale sur le deuxième article le plus proche. */
@@ -44,7 +45,7 @@ export function linkKey(supplier: string | null | undefined, label: string): str
 const dec = (v: string | null | undefined) => {
   if (v === null || v === undefined || String(v).trim() === "") return null;
   try {
-    return new D(String(v).replace(/\s/g, "").replace(",", "."));
+    return new D(typedNumber(String(v), ""));
   } catch {
     return null;
   }

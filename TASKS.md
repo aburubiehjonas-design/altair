@@ -3,6 +3,7 @@
 ## V2 · Préparation du restaurant pilote
 
 - [x] Marketing, tour 10 (v0.884) : accessibilité axe des pages Marketing (QR Fidélité, graphique des notes).
+- [x] Chantier HACCP, tours 11 et 12 (v0.880) : délai `avecDelai` sur la tournée, le nettoyage, l'huile, le refroidissement et l'envoi des saisies gardées ; identifiant d'appareil aussi sur l'envoi en ligne de l'huile et du refroidissement ; `useEnvoiGarde`.
 - [x] Marketing, tour 9 (v0.877) : rôles et accès des pages Marketing, adresses publiques, Apple Wallet corps `null`.
 - [x] Chantier RH, tour 10 (v0.876) : durées « 35h30 » lues juste partout, taux et salaires invraisemblables refusés avec une explication ; tour 11 : pointage retardé jamais compté deux fois.
 - [x] Chantier HACCP, tours 9 et 10 (v0.871) : accès contrôleur et import de l'historique revérifiés en vrai, 142 vues sans erreur, cases de l'arbre CCP agrandies au doigt.
@@ -21,6 +22,7 @@
 - [x] Chantier RH du 23/12, tour 1 (v0.824) : pointeuse par service, salariés prêtés, motifs d'absence privés, bulletins et signatures sans doublon.
 - [x] Suivi des erreurs dans Sentry (v0.840.1) : site, applis des stores et tâches de nuit, données personnelles masquées.
 - [ ] Sentry : poser le secret `SENTRY_DSN` et compléter la confidentialité des 5 applis dans les stores (Jonas), puis confirmer le premier envoi réel à partir du 22/01/2027 (activation automatique) (K-826).
+- [x] Chantier 5, tour 8 (v0.879) : lien de mot de passe ou d'invitation ouvert sans réseau (bouton Réessayer), préférences de notification sans page d'erreur sur coupure.
 - [x] Chantier 5, tour 7 (v0.870) : plus de doublon après un double toucher ou une coupure (Administratif, sociétés, établissements, invitations) ; parcours d'un nouveau restaurant vérifié.
 - [x] Chantier 5, tour 6 (v0.862) : textes et cas limites vérifiés ; résumé avant suppression en français, bandeau plus court au téléphone.
 - [x] Chantier 5, tour 5 (v0.856) : vitesse au téléphone ralenti, iPad paysage et sécurité vérifiés ; bandeau et Admin ALTAIR plus faciles à toucher.
@@ -44,6 +46,12 @@
 - [x] Audits jamais faits, tour 23 (v0.874) : appareils restés sous iOS 15 ; construction visant iOS 15.4, `requestSubmit` ajouté, teintes pâles lisibles, 273 pages ouvertes sans erreur.
 - [x] Audits jamais faits, tour 24 (v0.874) : fiche supprimée ou modifiée par un collègue pendant qu'on l'a à l'écran ; les boutons simples affichent maintenant la raison du refus.
 - [x] Audits jamais faits, tour 25 (v0.874) : pages traduites par Chrome (plantage du catalogue Achats, chiffres figés) ; boutons « Copier » qui confirment toujours.
+- [x] Audits jamais faits, tour 26 : base de données coupée puis relancée en plein usage (page claire, reprise seule en 2,5 s), rien à corriger.
+- [x] Audits jamais faits, tour 27 (v0.882) : photos de téléphone réduites avant l'envoi, position GPS retirée, HEIC expliqué.
+- [x] Audits jamais faits, tour 28 (v0.882) : nombres tapés ou collés (« 12€50 », « 35h30 », « 1.234,50 ») lus par une seule fonction.
+- [x] Audits jamais faits, tour 29 (v0.882) : e-mails lus sur téléphone avec images bloquées ; bouton pour le lien du planning, code de signature en grand.
+- [x] Audits jamais faits, tour 30 (v0.882) : 27 fichiers exportés relus comme Excel les ouvre ; SIRET et codes-barres en entier, export du stock à la française.
+- [x] Audits jamais faits, tour 31 (v0.882) : deux restaurants dans deux onglets ; l'onglet dépassé prévient avant la saisie.
 - [ ] Audits jamais faits, suite : HACCP hors réseau sur une vraie tablette (matériel).
 - [x] Audit Marketing du 23/12 (v0.818) : 84 pages × 4 rôles et tailles propres ; pluriels, carte de fidélité par lien, droit du rapport mensuel. Reste : essais réels (K-776, App Review Meta).
 - [x] Chantier 5 du 23/12 (v0.813) : Administratif, pages communes, Admin ALTAIR, site ; 7 défauts corrigés (compteur « À faire », titre sans copie, liens refusés aide/profil, 117 liens morts des Nouveautés, tableau du site au clavier).

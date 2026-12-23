@@ -2,7 +2,7 @@
 import { formulaireRefuse } from "@/lib/web/poids-envoi";
 import { heure } from "@/lib/haccp/now";
 import { Img } from "@/components/ui/img";
-import { startTransition, useActionState, useMemo, useState, type FormEvent } from "react";
+import { startTransition, useMemo, useState, type FormEvent } from "react";
 import { useChanged } from "@/lib/react/use-changed";
 import { useRevokeDropped } from "@/lib/react/use-object-urls";
 import { Camera, Check } from "lucide-react";
@@ -10,7 +10,7 @@ import { Alert } from "@/components/ui/primitives";
 import type { FormState } from "@/components/ui/action-form";
 import { shrinkPhoto } from "@/lib/web/shrink-photo";
 import { cleaningFromForm } from "@/lib/haccp/offline-actions";
-import { cleaningWithFallback, isOffline, keepOffline, useOfflineSent } from "../offline-sync";
+import { cleaningWithFallback, isOffline, keepOffline, useEnvoiGarde, useOfflineSent } from "../offline-sync";
 import { pluriel } from "@/lib/format/pluriel";
 
 const idle: FormState = { status: "idle", message: null };
@@ -35,7 +35,7 @@ type Shot = { blob: Blob; url: string };
 export function CleaningForm({ establishmentId, zones }: { establishmentId: string; zones: CleaningZoneView[] }) {
   // HACCP-08 : un identifiant par envoi (renvoi sans doublon) ; échec réseau ou serveur : gardé sur l'appareil.
   const [ref, setRef] = useState(() => crypto.randomUUID());
-  const [s, action, pending] = useActionState(
+  const [s, action, pending] = useEnvoiGarde(
     cleaningWithFallback(
       () => ref,
       (a, ok) => {

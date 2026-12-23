@@ -4,6 +4,7 @@
  * coefficient du jour. Montants individuels : droit « team.sensitive » (direction, comptable) en lecture comme en
  * écriture ; audit `payroll.bonus.create` et `payroll.bonus.delete`.
  */
+import { typedNumber } from "@/lib/format/nombre-saisi";
 import { and, desc, eq, gte, lte } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
@@ -32,7 +33,7 @@ export const payrollBonusSchema = z.object({
   amountGross: z
     .string()
     .trim()
-    .transform((v) => v.replace(/[\s €]/g, "").replace(",", "."))
+    .transform((v) => typedNumber(v))
     .refine(
       (v) => /^\d{1,7}(\.\d{1,2})?$/.test(v) && Number(v.replace(".", "")) > 0,
       "Montant brut : nombre positif en € (ex. 150 ou 150,50)",

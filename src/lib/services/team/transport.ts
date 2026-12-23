@@ -7,6 +7,7 @@
  * « Transmis » et « À régulariser » viennent de la dernière fin de mois envoyée (payroll_month_closings) : une validation
  * faite après l'envoi ne réécrit rien, elle apparaît comme une correction à transmettre.
  */
+import { typedNumber } from "@/lib/format/nombre-saisi";
 import { createHash } from "node:crypto";
 import { and, asc, desc, eq, gte, inArray, isNull, lte, sql } from "drizzle-orm";
 import { z } from "zod";
@@ -74,7 +75,7 @@ export const passInput = z.object({
   amount: z
     .string()
     .trim()
-    .transform((v) => v.replace(/\s/g, "").replace(",", "."))
+    .transform((v) => typedNumber(v, ""))
     .pipe(z.string().regex(/^\d{1,5}(\.\d{1,2})?$/, "Prix invalide.")),
   coverStart: z
     .string()

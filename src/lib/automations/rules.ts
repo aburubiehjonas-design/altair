@@ -5,6 +5,7 @@
  * Un brouillon (bon de commande, demande d'avoir, demande d'intervention) n'existe dans son module qu'une fois validé
  * par une personne qui en a le droit (v0.88) : rien n'est commandé, envoyé ni payé automatiquement.
  */
+import { typedNumber } from "@/lib/format/nombre-saisi";
 import { D, toDecimal } from "@/lib/finance";
 import { LATE_TOLERANCE_MINUTES } from "@/lib/team/clock";
 
@@ -227,9 +228,7 @@ export class RuleParamsError extends Error {}
 
 const decimalText = (v: unknown, label: string): D => {
   if (typeof v === "number") return toDecimal(v, label); // un flottant (0.1) lève : c'est voulu
-  const s = String(v ?? "")
-    .replace(/[\s €%]/g, "")
-    .replace(",", ".");
+  const s = typedNumber(String(v ?? ""), "€%");
   return toDecimal(s, label);
 };
 
