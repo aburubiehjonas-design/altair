@@ -5,18 +5,13 @@
  */
 import {
   LATE_TOLERANCE_MINUTES,
-<<<<<<< HEAD
-  SERVICE_DAY_CUTOFF_HOUR,
-  parisDate,
-  parisHHMM,
-  serviceDay,
-=======
   NIGHT_SERVICE_MAX_MS,
   SERVICE_DAY_CUTOFF_HOUR,
   bestShift,
+  parisDate,
   parisHHMM,
+  serviceDay,
   sessionRange,
->>>>>>> origin/main
   type ClockKind,
   type ClockSession,
 } from "./clock";
