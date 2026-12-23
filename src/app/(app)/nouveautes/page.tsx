@@ -14,6 +14,7 @@ import {
 } from "@/lib/releases";
 import { Badge, PageHeader } from "@/components/ui/primitives";
 import { Pager } from "@/components/ui/pager";
+import { releaseHref } from "@/lib/releases/links";
 import { MarkReleasesSeen } from "@/components/shell/whats-new";
 import { markReleaseSeen } from "@/lib/services/account/account";
 
@@ -73,19 +74,22 @@ export default async function NouveautesPage({ searchParams }: { searchParams: P
                         <span className="ml-auto text-xs text-muted">{formatReleaseDate(r.date)}</span>
                       </div>
                       <ul className="list-disc space-y-1.5 pl-5 text-sm text-fg">
-                        {r.highlights.map((h) => (
-                          <li key={h.text}>
-                            {h.text}
-                            {h.href && (
-                              <>
-                                {" "}
-                                <Link href={h.href} className="text-accent underline-offset-2 hover:underline">
-                                  Ouvrir
-                                </Link>
-                              </>
-                            )}
-                          </li>
-                        ))}
+                        {r.highlights.map((h) => {
+                          const href = releaseHref(h.href);
+                          return (
+                            <li key={h.text}>
+                              {h.text}
+                              {href && (
+                                <>
+                                  {" "}
+                                  <Link href={href} className="text-accent underline-offset-2 hover:underline">
+                                    Ouvrir
+                                  </Link>
+                                </>
+                              )}
+                            </li>
+                          );
+                        })}
                       </ul>
                       {r.fixes?.length ? (
                         <>
