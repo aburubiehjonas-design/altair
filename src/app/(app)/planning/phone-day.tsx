@@ -68,27 +68,32 @@ export function PhoneDay({ v }: { v: PlanningView }) {
                       data-phone-row={r.employee.id}
                     >
                       {/* RHP-13 (v0.596) : le prénom reste lisible ; les shifts passent à la ligne s'il le faut. */}
-                      <span className="min-w-[7rem] flex-1 truncate text-sm">
+                      <span className="min-w-[4rem] flex-1 truncate text-sm">
                         {r.employee.firstName} {r.employee.lastName.slice(0, 1)}.
                         {alert && (
                           <AlertTriangle className="ml-1 inline h-3.5 w-3.5 text-warning" aria-label="Alerte" />
                         )}
                       </span>
-                      {mine.map((x) =>
-                        canManage ? (
-                          <Link
-                            key={x.id}
-                            href={`${here}&shift=${x.id}`}
-                            scroll={false}
-                            className={cn(tap, shiftColor(x).cls)}
-                          >
-                            {hm(x.startTime)}-{hm(x.endTime)}
-                          </Link>
-                        ) : (
-                          <span key={x.id} className={cn(tap, shiftColor(x).cls)}>
-                            {hm(x.startTime)}-{hm(x.endTime)}
-                          </span>
-                        ),
+                      {/* Coupure : les deux services l'un sous l'autre, alignés à droite (audit 360°, C02-003). */}
+                      {mine.length > 0 && (
+                        <span className="flex shrink-0 flex-col gap-1.5" data-phone-shifts>
+                          {mine.map((x) =>
+                            canManage ? (
+                              <Link
+                                key={x.id}
+                                href={`${here}&shift=${x.id}`}
+                                scroll={false}
+                                className={cn(tap, shiftColor(x).cls)}
+                              >
+                                {hm(x.startTime)}-{hm(x.endTime)}
+                              </Link>
+                            ) : (
+                              <span key={x.id} className={cn(tap, shiftColor(x).cls)}>
+                                {hm(x.startTime)}-{hm(x.endTime)}
+                              </span>
+                            ),
+                          )}
+                        </span>
                       )}
                       {!mine.length && abs && <span className="text-meta text-muted">{abs}</span>}
                       {canManage && !mine.length && abs && <Replacements v={v} team={team} />}

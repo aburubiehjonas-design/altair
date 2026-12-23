@@ -102,7 +102,6 @@ export function TeamRows({ v, team }: { v: PlanningView; team: string }) {
                     </span>
                     <span aria-hidden>·</span>
                     <span title="Heures réalisées (validées, sinon pointées)">Fait {fmtHours(worked)}</span>
-                    <span aria-hidden>·</span>
                     {r.diffMinutes !== null ? (
                       <span
                         title={`Écart avec le contrat (${fmtHours(r.contractMinutes!)} par semaine)`}

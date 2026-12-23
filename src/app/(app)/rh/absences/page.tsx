@@ -1,8 +1,12 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { ChevronRight } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
+import { hasPermission } from "@/lib/auth/permissions";
 import { absencesOfMonth } from "@/lib/services/team/rh-overview";
-import { absenceLabel } from "@/lib/team/planning";
+import { latenessOfMonth } from "@/lib/services/team/lateness";
+import { pluriel } from "@/lib/format/pluriel";
+import { absenceLabel, fmtHours } from "@/lib/team/planning";
 import { gridStyle } from "@/lib/team/planning-month-pdf";
 import { frShort, monthShort, nextMonth } from "@/lib/team/rh";
 import { todayParis } from "@/lib/web/scope";
@@ -29,7 +33,10 @@ export default async function RhAbsencesPage({
   const today = todayParis();
   const month =
     typeof sp.mois === "string" && /^(19|20|21)\d{2}-(0[1-9]|1[0-2])$/.test(sp.mois) ? sp.mois : today.slice(0, 7);
-  const { lines, kinds, pending } = await absencesOfMonth(s.ctx, est.id, month);
+  const [{ lines, kinds, pending }, lateness] = await Promise.all([
+    absencesOfMonth(s.ctx, est.id, month),
+    hasPermission(s.ctx, "clock.manage") ? latenessOfMonth(s.ctx, est.id, month) : null,
+  ]);
   const nav = (m: string, label: string) => (
     <Link
       href={`/rh/absences?e=${est.id}&mois=${m}`}
@@ -45,8 +52,8 @@ export default async function RhAbsencesPage({
       est={est}
       ests={scope.establishments}
       active="absences"
-      title="Absences"
-      description="Demandes d'absence à traiter et absences du mois, par salarié et par type, reprises du planning."
+      title="Absences et retards"
+      description="Demandes d'absence à traiter et absences du mois, reprises du planning, et retards à l'arrivée, repris de la pointeuse."
     >
       {pending.length > 0 && (
         <Card className="mb-4" data-absence-requests>
@@ -71,7 +78,7 @@ export default async function RhAbsencesPage({
       <Card>
         <div className="mb-3 flex items-center gap-2">
           {nav(nextMonth(month, -1), "←")}
-          <span className="text-sm font-semibold capitalize" data-absence-month>
+          <span className="inline-block text-sm font-semibold first-letter:uppercase" data-absence-month>
             {monthShort(month)} {month.slice(0, 4)}
           </span>
           {nav(nextMonth(month), "→")}
@@ -118,6 +125,71 @@ export default async function RhAbsencesPage({
           </p>
         )}
       </Card>
+      {lateness && (
+        <Card className="mt-4" data-lateness>
+          <CardTitle>Retards du mois</CardTitle>
+          {!lateness.length ? (
+            <p className="text-sm text-muted">Aucun retard de plus de 5 minutes ni shift manqué ce mois-ci.</p>
+          ) : (
+            <ul className="divide-y divide-border text-sm">
+              {lateness.map((l) => (
+                <li key={l.id} data-lateness-row={l.name}>
+                  <details className="group py-1">
+                    <summary className="flex min-h-11 flex-wrap items-center justify-between gap-x-4 gap-y-1">
+                      <span className="flex items-center gap-1.5 font-medium">
+                        <ChevronRight
+                          className="h-4 w-4 text-muted transition-transform group-open:rotate-90"
+                          aria-hidden
+                        />
+                        {l.name}
+                      </span>
+                      <span className="num text-muted">
+                        {l.late.length > 0 && (
+                          <>
+                            <b className="text-fg">{pluriel(l.late.length, "retard")}</b>,{" "}
+                            {l.totalMinutes < 60 ? `${l.totalMinutes} min` : fmtHours(l.totalMinutes)} au total
+                          </>
+                        )}
+                        {l.late.length > 0 && l.noShows.length > 0 && " · "}
+                        {l.noShows.length > 0 && (
+                          <span className="font-medium text-danger">{pluriel(l.noShows.length, "shift manqué")}</span>
+                        )}
+                      </span>
+                    </summary>
+                    <ul className="num mb-2 space-y-1 pl-5 text-muted">
+                      {l.late.map((x) => (
+                        <li key={`${x.date}${x.planned}`}>
+                          <Link
+                            href={`/pointeuse/emargement?e=${est.id}&d=${x.date}`}
+                            className="inline-flex min-h-9 items-center hover:underline"
+                          >
+                            {frShort(x.date)} : prévu {x.planned.replace(":", "h")}, arrivé{" "}
+                            {x.arrived.replace(":", "h")} ({x.minutes} min)
+                          </Link>
+                        </li>
+                      ))}
+                      {l.noShows.map((x, i) => (
+                        <li key={`n${x}${i}`}>
+                          <Link
+                            href={`/pointeuse/emargement?e=${est.id}&d=${x}`}
+                            className="inline-flex min-h-9 items-center hover:underline"
+                          >
+                            {frShort(x)} : pas venu
+                          </Link>
+                        </li>
+                      ))}
+                    </ul>
+                  </details>
+                </li>
+              ))}
+            </ul>
+          )}
+          <p className="mt-3 text-xs text-muted">
+            Arrivée pointée plus de 5 minutes après l&apos;heure prévue. Si vous avez validé d&apos;autres heures, ce
+            sont elles qui comptent. Aucune retenue n&apos;est faite sur la paie.
+          </p>
+        </Card>
+      )}
     </RhShell>
   );
 }

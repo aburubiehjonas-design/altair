@@ -57,6 +57,7 @@ import {
 } from "@/lib/team/planning-month-pdf";
 import { fmtCents, monthDeductions } from "@/lib/services/team/payroll-deductions";
 import { departmentOf, publicHolidayOn } from "@/lib/forecast/calendar";
+import { holidaysInLeave, type LeaveHoliday } from "@/lib/team/leave-holidays";
 import { writeAudit } from "@/lib/services/core/audit";
 import { dejaSaisi, unSeulGeste } from "@/lib/services/core/double-geste";
 import {
@@ -401,6 +402,26 @@ export async function setAbsence(
       after: { from, until, kind: input.kind, part },
     });
   });
+  // Congé payé posé sur un jour férié : compté comme un congé, le responsable en est averti (audit 360°, C02-011).
+  return { holidays: await countedHolidays(ctx, e.establishmentId, { ...input, part, from, until }, dbx) };
+}
+
+async function countedHolidays(
+  ctx: AccessContext,
+  establishmentId: string,
+  a: { kind: string; part: string; from: string; until: string },
+  dbx: DB,
+): Promise<LeaveHoliday[]> {
+  const range = { kind: a.kind, part: a.part, startDate: a.from, endDate: a.until };
+  if (a.kind !== "conge_paye" || a.part !== "journee") return [];
+  const [r] = await dbx
+    .select({ postalCode: schema.establishments.postalCode, unit: schema.leaveSettings.cpUnit })
+    .from(schema.establishments)
+    .leftJoin(schema.leaveSettings, eq(schema.leaveSettings.establishmentId, schema.establishments.id))
+    .where(
+      and(eq(schema.establishments.id, establishmentId), eq(schema.establishments.organizationId, ctx.organizationId)),
+    );
+  return holidaysInLeave(range, r?.unit === "ouvres" ? "ouvres" : "ouvrables", departmentOf(r?.postalCode));
 }
 
 export async function removeAbsence(ctx: AccessContext, id: string, dbx: DB = defaultDb) {
@@ -2345,7 +2366,8 @@ export async function monthPlanningData(
   ctx: AccessContext,
   establishmentId: string,
   month: string,
-  opts: { now?: Date } = {},
+  /** `screen` : vue Mois à l'écran (v0.899), sans les colonnes du comptable (bande d'heures, acomptes, signatures). */
+  opts: { now?: Date; screen?: boolean } = {},
   dbx: DB = defaultDb,
 ) {
   assertPermission(ctx, "team.view");
@@ -2496,6 +2518,9 @@ export async function monthPlanningData(
         team: e.team,
         sort: `${e.lastName.toLowerCase()} ${e.firstName.toLowerCase()}`,
         row: {
+          id: e.id,
+          team: e.team,
+          minutes,
           bank: undefined as string | undefined,
           name: `${e.firstName} ${e.lastName}`,
           contract: covering[0]?.weeklyHours ? `${String(Number(covering[0].weeklyHours)).replace(".", ",")}h` : "",
@@ -2508,7 +2533,7 @@ export async function monthPlanningData(
     })
     .filter((x): x is NonNullable<typeof x> => !!x);
   // Bande d'heures activée : solde du compteur à la fin de la semaine du dernier jour du mois.
-  if (await hourBankEnabled(ctx, establishmentId, dbx)) {
+  if (!opts.screen && (await hourBankEnabled(ctx, establishmentId, dbx))) {
     const bank = new Map((await hourBankBalances(ctx, establishmentId, last, {}, dbx)).map((b) => [b.id, b.balance]));
     for (const x of rows) {
       const m = bank.get(x.id) ?? 0;
@@ -2516,7 +2541,7 @@ export async function monthPlanningData(
     }
   }
   // Acomptes et saisies sur salaire du mois (v0.267) : montants individuels, seulement pour la direction et la comptable.
-  if (hasPermission(ctx, "team.sensitive")) {
+  if (!opts.screen && hasPermission(ctx, "team.sensitive")) {
     const ded = await monthDeductions(ctx, [establishmentId], month, dbx);
     for (const x of rows) {
       const d = ded.get(x.id);
@@ -2525,12 +2550,14 @@ export async function monthPlanningData(
     }
   }
   // v0.323 : signature du mois par salarié (dernière colonne + page de preuve), demande de Jonas du 11/12 (contrôle URSSAF).
-  const sigs = await monthSignatures(
-    ctx,
-    rows.map((x) => x.id),
-    month,
-    dbx,
-  );
+  const sigs: Awaited<ReturnType<typeof monthSignatures>> = opts.screen
+    ? new Map()
+    : await monthSignatures(
+        ctx,
+        rows.map((x) => x.id),
+        month,
+        dbx,
+      );
   const at = (d: Date) =>
     d
       .toLocaleString("fr-FR", {

@@ -115,8 +115,8 @@ export default async function EmargementPage({
             )}
           </form>
           <p className="text-sm text-muted">
-            <span className="font-semibold capitalize text-fg">{label}</span> · {pluriel(b.rows.length, "ligne")} ·{" "}
-            {b.toProcess} à traiter
+            <span className="inline-block font-semibold text-fg first-letter:uppercase">{label}</span> ·{" "}
+            {pluriel(b.rows.length, "ligne")} · {b.toProcess} à traiter
           </p>
           {b.pendingOffline > 0 && (
             <Alert

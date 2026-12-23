@@ -112,6 +112,17 @@ export function EmargementTable({ rows, canValidate }: { rows: EmargementRow[]; 
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-border bg-surface-2/60 px-4 py-3">
+        {selectable.length > 0 && (
+          <label className="flex min-h-11 items-center gap-2 text-sm font-medium md:hidden">
+            <input
+              type="checkbox"
+              checked={allOn}
+              onChange={(e) => setChecked(e.target.checked ? new Set(selectable.map((r) => r.key)) : new Set())}
+              className="h-5 w-5 accent-[var(--accent)]"
+            />
+            Tout sélectionner
+          </label>
+        )}
         <p className="text-sm text-muted">
           {chosen.length ? `${pluriel(chosen.length, "shift sélectionné")}` : "0 shift sélectionné"}
           {blocked.length ? ` · ${blocked.length} sans heures réelles` : ""}
@@ -131,9 +142,9 @@ export function EmargementTable({ rows, canValidate }: { rows: EmargementRow[]; 
         </button>
       </div>
 
-      <div className="min-w-0 overflow-x-auto rounded-2xl border border-border bg-surface shadow-xs">
-        <table className="w-full min-w-[1080px] text-sm">
-          <thead className="bg-surface-2 text-left text-xs font-semibold text-muted">
+      <div className="relative min-w-0 overflow-x-auto rounded-2xl border border-border bg-surface shadow-xs">
+        <table className="w-full text-sm max-md:block md:min-w-[1080px]" data-emargement>
+          <thead className="max-md:hidden bg-surface-2 text-left text-xs font-semibold text-muted">
             <tr>
               <th className="w-10 px-3 py-3">
                 <input
@@ -159,29 +170,35 @@ export function EmargementTable({ rows, canValidate }: { rows: EmargementRow[]; 
               </th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-border">
+          <tbody className="divide-y divide-border max-md:block">
             {rows.map((r) => {
               const d = draftOf(r);
               const editable = canValidate && !!r.shiftId && r.status === "a_traiter";
               const minutes = r.status === "valide" ? r.duration : draftMinutes(d);
               return (
-                <tr key={r.key} className="align-top">
-                  <td className="px-3 py-3">
+                <tr
+                  key={r.key}
+                  className="align-top max-md:flex max-md:flex-wrap max-md:gap-x-3 max-md:gap-y-3 max-md:p-4"
+                >
+                  <td className="px-3 py-3 max-md:p-0 max-md:order-1 max-md:empty:hidden">
                     {editable && (
                       <input
                         type="checkbox"
                         aria-label={`Sélectionner ${r.employee.name}`}
                         checked={checked.has(r.key)}
                         onChange={(e) => toggle(r.key, e.target.checked)}
-                        className="h-4 w-4 accent-[var(--accent)]"
+                        className="h-4 w-4 accent-[var(--accent)] max-md:h-5 max-md:w-5"
                       />
                     )}
                   </td>
-                  <td className="px-3 py-3">
+                  <td className="px-3 py-3 max-md:p-0 max-md:order-2 max-md:min-w-0 max-md:grow max-md:basis-[55%]">
                     <p className="font-medium text-fg">{r.employee.name}</p>
                     <p className="text-xs text-muted">{r.employee.team}</p>
                   </td>
-                  <td className="whitespace-nowrap px-3 py-3">
+                  <td
+                    data-label="Planifié"
+                    className="whitespace-nowrap px-3 py-3 max-md:p-0 max-md:basis-[calc(50%-0.375rem)] max-md:order-4 max-md:before:mb-0.5 max-md:before:block max-md:before:text-xs max-md:before:font-medium max-md:before:text-muted max-md:before:content-[attr(data-label)]"
+                  >
                     {r.planned ? (
                       <>
                         <p>
@@ -193,7 +210,10 @@ export function EmargementTable({ rows, canValidate }: { rows: EmargementRow[]; 
                       <span className="text-xs font-medium text-danger">Pas de shift prévu</span>
                     )}
                   </td>
-                  <td className="whitespace-nowrap px-3 py-3">
+                  <td
+                    data-label="Émargé"
+                    className="whitespace-nowrap px-3 py-3 max-md:p-0 max-md:basis-[calc(50%-0.375rem)] max-md:order-5 max-md:before:mb-0.5 max-md:before:block max-md:before:text-xs max-md:before:font-medium max-md:before:text-muted max-md:before:content-[attr(data-label)]"
+                  >
                     {r.clocked.in ? (
                       <p>
                         <PunchTime p={r.clocked.in} /> -{" "}
@@ -211,7 +231,10 @@ export function EmargementTable({ rows, canValidate }: { rows: EmargementRow[]; 
                           : "0 min"}
                     </p>
                   </td>
-                  <td className="px-3 py-3">
+                  <td
+                    data-label="Contrôle"
+                    className="px-3 py-3 max-md:p-0 max-md:basis-[calc(50%-0.375rem)] max-md:order-6 max-md:before:mb-0.5 max-md:before:block max-md:before:text-xs max-md:before:font-medium max-md:before:text-muted max-md:before:content-[attr(data-label)]"
+                  >
                     {!r.clocked.in && !r.clocked.out ? (
                       <span className="text-xs text-muted" data-no-punch>
                         Pas encore pointé
@@ -223,7 +246,10 @@ export function EmargementTable({ rows, canValidate }: { rows: EmargementRow[]; 
                       </div>
                     )}
                   </td>
-                  <td className="px-3 py-3">
+                  <td
+                    data-label="Réel renseigné"
+                    className="px-3 py-3 max-md:p-0 max-md:order-8 max-md:basis-full max-md:before:mb-0.5 max-md:before:block max-md:before:text-xs max-md:before:font-medium max-md:before:text-muted max-md:before:content-[attr(data-label)]"
+                  >
                     {r.status === "valide" && r.real ? (
                       <>
                         <p>
@@ -276,7 +302,7 @@ export function EmargementTable({ rows, canValidate }: { rows: EmargementRow[]; 
                             value={d.start}
                             onChange={(e) => set(r.key, { start: e.target.value })}
                             aria-label={`Début réel ${r.employee.name}`}
-                            className={`${field} w-[92px]`}
+                            className={`${field} w-[92px] max-md:min-w-0 max-md:flex-1`}
                           />
                           <span aria-hidden>-</span>
                           <input
@@ -284,7 +310,7 @@ export function EmargementTable({ rows, canValidate }: { rows: EmargementRow[]; 
                             value={d.end}
                             onChange={(e) => set(r.key, { end: e.target.value })}
                             aria-label={`Fin réelle ${r.employee.name}`}
-                            className={`${field} w-[92px]`}
+                            className={`${field} w-[92px] max-md:min-w-0 max-md:flex-1`}
                           />
                         </div>
                         <div className="flex flex-wrap items-center gap-2 text-xs text-muted">
@@ -324,21 +350,24 @@ export function EmargementTable({ rows, canValidate }: { rows: EmargementRow[]; 
                       </div>
                     )}
                   </td>
-                  <td className="whitespace-nowrap px-3 py-3 font-medium">
+                  <td
+                    data-label="Durée"
+                    className="whitespace-nowrap px-3 py-3 font-medium max-md:p-0 max-md:basis-[calc(50%-0.375rem)] max-md:order-7 max-md:before:mb-0.5 max-md:before:block max-md:before:text-xs max-md:before:font-medium max-md:before:text-muted max-md:before:content-[attr(data-label)]"
+                  >
                     {minutes !== null && minutes !== undefined ? dur(minutes) : "-"}
                   </td>
-                  <td className="px-3 py-3">
+                  <td className="px-3 py-3 max-md:p-0 max-md:order-3">
                     <span
                       className={`whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-semibold ${STATUS_CLASS[r.status]}`}
                     >
                       {EMARGEMENT_STATUS_LABEL[r.status]}
                     </span>
                   </td>
-                  <td className="px-3 py-3">
+                  <td className="px-3 py-3 max-md:p-0 max-md:order-9 max-md:basis-full">
                     <button
                       type="button"
                       onClick={() => setOpen(r)}
-                      className="h-10 rounded-btn border border-border bg-surface px-4 text-sm font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2"
+                      className="h-10 rounded-btn border border-border bg-surface px-4 text-sm font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2 max-md:w-full"
                     >
                       Voir
                     </button>
