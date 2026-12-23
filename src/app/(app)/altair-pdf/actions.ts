@@ -102,7 +102,7 @@ export async function runPdfToolAction(
 
 /** « Annuler » : arrête le traitement en cours de l'utilisateur. */
 export async function cancelPdfJobAction(id: string): Promise<Result<object>> {
-id = asText(id);
+  id = asText(id);
   const s = await requirePage("marketing.view");
   try {
     await cancelStudioJob(s.ctx, String(id));
