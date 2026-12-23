@@ -28,6 +28,7 @@ import { deliverAfterResponse } from "@/lib/web/mail-after";
 import { loginUrlFor, logoutDestination, safeReturnPath } from "@/lib/auth/return-path";
 import { storeAppFromUserAgent } from "@/lib/pwa/store-apps";
 import { moduleAppForPath } from "@/lib/pwa/module-apps";
+import { asForm } from "@/lib/web/action-args";
 
 /** Connexion réussie : appareil reconnu ou appris, alerte si l'appareil est nouveau (jamais bloquant pour la connexion). */
 async function checkDevice(userId: string, sessionToken: string) {
@@ -76,6 +77,7 @@ const schema = z.object({
 });
 
 export async function loginAction(_prev: LoginState, form: FormData): Promise<LoginState> {
+  form = asForm(form);
   const parsed = schema.safeParse({ email: form.get("email"), password: form.get("password") });
   const email = String(form.get("email") ?? "");
   if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Saisie invalide", email };
@@ -125,6 +127,7 @@ export type MfaState = { error: string | null };
 const codeSchema = z.string().trim().min(6, "Saisissez le code à 6 chiffres ou un code de secours.").max(20);
 
 export async function verifyMfaAction(_prev: MfaState, form: FormData): Promise<MfaState> {
+  form = asForm(form);
   const token = await readMfaToken();
   if (!token) redirect("/login?expire=1");
   const parsed = codeSchema.safeParse(form.get("code"));

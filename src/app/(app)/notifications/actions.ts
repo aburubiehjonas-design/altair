@@ -16,6 +16,7 @@ import {
 } from "@/lib/services/core/notification-center";
 import { clearNotifications } from "@/lib/services/core/feedback";
 import type { FormState } from "@/components/ui/action-form";
+import { asBoolean, asForm, asText } from "@/lib/web/action-args";
 
 async function guard(fn: () => Promise<string>, path: string): Promise<FormState> {
   try {
@@ -32,6 +33,9 @@ async function guard(fn: () => Promise<string>, path: string): Promise<FormState
 }
 
 export async function togglePreferenceAction(category: string, channel: string, enabled: boolean): Promise<FormState> {
+  enabled = asBoolean(enabled);
+  channel = asText(channel);
+  category = asText(category);
   const s = await requirePage();
   return guard(async () => {
     await setPreference(s.ctx, { category, channel: channel as "email", enabled });
@@ -40,6 +44,7 @@ export async function togglePreferenceAction(category: string, channel: string, 
 }
 
 export async function phoneAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage();
   return guard(async () => {
     const p = await setNotificationPhone(s.ctx, String(f.get("phone") ?? "").slice(0, 40));
@@ -106,6 +111,7 @@ export async function saveNativePushAction(input: { platform: string; token: str
 }
 
 export async function removePushAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage();
   return guard(async () => {
     await removePushSubscription(s.ctx, String(f.get("id") ?? ""));

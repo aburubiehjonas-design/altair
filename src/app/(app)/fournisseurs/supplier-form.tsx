@@ -11,6 +11,7 @@ import { AddressField } from "../equipe/address-field";
 import { lookupSupplierAddressAction } from "./actions";
 import { FamilyPicker } from "./family-picker";
 import { FRANCO_UNITS, FRANCO_UNIT_LABELS } from "@/lib/purchasing/franco";
+import { sansCoupure } from "@/lib/web/coupure-reseau";
 
 type Values = Partial<
   Record<
@@ -236,11 +237,14 @@ function OrderConditions({ supplier }: { supplier?: Values }) {
 }
 
 export function SupplierForm({ supplier, families }: { supplier?: Values & { id: string }; families: string[] }) {
-  const [s, a, p] = useActionState<ActionState, FormData>(supplier ? updateSupplierAction : createSupplierAction, {
-    status: "idle",
-    message: null,
-    fieldErrors: {},
-  });
+  const [s, a, p] = useActionState<ActionState, FormData>(
+    sansCoupure(supplier ? updateSupplierAction : createSupplierAction),
+    {
+      status: "idle",
+      message: null,
+      fieldErrors: {},
+    },
+  );
   const aSubmit = useKeptSubmit(s, a);
   const v = (k: keyof Values) => (supplier?.[k] ?? "") as string;
   const fe = s.fieldErrors;

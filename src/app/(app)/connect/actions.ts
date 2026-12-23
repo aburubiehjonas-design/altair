@@ -9,6 +9,7 @@ import { PENNYLANE_KINDS } from "@/lib/pennylane/client";
 import type { FormState } from "@/components/ui/action-form";
 import { CASHPAD_PROVIDER, CashpadError, syncCashpad } from "@/lib/services/finance/cashpad";
 import { cashpadSummary } from "@/lib/cashpad/summary";
+import { asForm } from "@/lib/web/action-args";
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "");
 const PROVIDER_RE = /^[a-z_]{2,40}$/;
@@ -30,6 +31,7 @@ const refresh = (provider: string) => {
 };
 
 export async function syncNowAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("bank.manage");
   const provider = str(f, "provider");
   if (!PROVIDER_RE.test(provider)) return { status: "error", message: "Service inconnu." };
@@ -53,6 +55,7 @@ export async function syncNowAction(_p: FormState, f: FormData): Promise<FormSta
 }
 
 export async function autoSyncAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("connect.manage");
   const provider = str(f, "provider");
   if (!PROVIDER_RE.test(provider)) return { status: "error", message: "Service inconnu." };
@@ -74,6 +77,7 @@ export async function autoSyncAction(_p: FormState, f: FormData): Promise<FormSt
 }
 
 export async function disconnectConnectorAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("connect.manage");
   const provider = str(f, "provider");
   if (!PROVIDER_RE.test(provider)) return { status: "error", message: "Service inconnu." };

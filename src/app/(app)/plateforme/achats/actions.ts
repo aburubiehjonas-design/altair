@@ -32,6 +32,7 @@ import {
 import { setFamilyIcon } from "@/lib/services/platform/platform-family-icons";
 import type { FormState } from "@/components/ui/action-form";
 import { logged } from "@/lib/fallback";
+import { asForm } from "@/lib/web/action-args";
 
 /** Chaque action relit le droit en base (super-administrateur ou responsable des achats) ; sinon « introuvable ». */
 async function manager() {
@@ -63,6 +64,7 @@ const values = (f: FormData): CatalogItemInput => ({
 const restos = (n: number) => (n ? ` ${n} restaurant${n > 1 ? "s" : ""} mis à jour.` : "");
 
 export async function createCatalogItemAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const a = await manager();
   try {
     const r = await createCatalogItem(a.userId, values(f), a.meta);
@@ -72,6 +74,7 @@ export async function createCatalogItemAction(_p: FormState, f: FormData): Promi
   }
 }
 export async function updateCatalogItemAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const a = await manager();
   try {
     const r = await updateCatalogItem(a.userId, String(f.get("id") ?? ""), values(f), a.meta);
@@ -81,6 +84,7 @@ export async function updateCatalogItemAction(_p: FormState, f: FormData): Promi
   }
 }
 export async function setCatalogItemHiddenAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const a = await manager();
   const hidden = f.get("hidden") === "1";
   try {
@@ -91,6 +95,7 @@ export async function setCatalogItemHiddenAction(_p: FormState, f: FormData): Pr
   }
 }
 export async function deleteCatalogItemAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const a = await manager();
   try {
     const r = await deleteCatalogItem(a.userId, String(f.get("id") ?? ""), a.meta);
@@ -102,6 +107,7 @@ export async function deleteCatalogItemAction(_p: FormState, f: FormData): Promi
   }
 }
 export async function importCatalogAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const a = await manager();
   const list = f
     .getAll("files")
@@ -174,6 +180,7 @@ function supplierValues(f: FormData): CatalogSupplierInput {
   };
 }
 export async function createCatalogSupplierAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const a = await manager();
   try {
     const r = await createCatalogSupplier(a.userId, supplierValues(f), a.meta);
@@ -183,6 +190,7 @@ export async function createCatalogSupplierAction(_p: FormState, f: FormData): P
   }
 }
 export async function updateCatalogSupplierAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const a = await manager();
   try {
     const r = await updateCatalogSupplier(a.userId, text(f, "id"), supplierValues(f), a.meta);
@@ -192,6 +200,7 @@ export async function updateCatalogSupplierAction(_p: FormState, f: FormData): P
   }
 }
 export async function setCatalogSupplierHiddenAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const a = await manager();
   const hidden = f.get("hidden") === "1";
   try {
@@ -203,6 +212,7 @@ export async function setCatalogSupplierHiddenAction(_p: FormState, f: FormData)
 }
 /** Pastille d'un établissement sur un fournisseur (v0.302) : l'utilise ou non. */
 export async function setSupplierForAccountAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const a = await manager();
   const use = f.get("use") === "1";
   try {
@@ -218,6 +228,7 @@ export async function setSupplierForAccountAction(_p: FormState, f: FormData): P
 }
 /** Prix propre à un établissement (v0.302) ; vide = prix de la base. */
 export async function setAccountOfferPriceAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const a = await manager();
   try {
     await setAccountOfferPrice(a.userId, text(f, "id"), text(f, "org"), { priceHt: text(f, "priceHt") }, a.meta);
@@ -231,6 +242,7 @@ export async function setAccountOfferPriceAction(_p: FormState, f: FormData): Pr
   }
 }
 export async function deleteCatalogSupplierAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const a = await manager();
   try {
     const r = await deleteCatalogSupplier(a.userId, text(f, "id"), a.meta);
@@ -243,6 +255,7 @@ export async function deleteCatalogSupplierAction(_p: FormState, f: FormData): P
 }
 /** Prix : le produit est choisi par son libellé « Nom · unité » (liste de suggestions), retrouvé ici. */
 export async function saveCatalogOfferAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const a = await manager();
   try {
     let itemId = text(f, "itemId");
@@ -282,6 +295,7 @@ export async function saveCatalogOfferAction(_p: FormState, f: FormData): Promis
 }
 /** Restaurants qui peuvent utiliser ce prix (v0.259) : tous, ou seulement ceux cochés. */
 export async function setCatalogOfferRestaurantsAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const a = await manager();
   try {
     const r = await setCatalogOfferRestaurants(
@@ -302,6 +316,7 @@ export async function setCatalogOfferRestaurantsAction(_p: FormState, f: FormDat
 }
 /** Restaurants pour lesquels ce prix est masqué dans Commander (v0.262), depuis Mercuriales › Références fournisseurs. */
 export async function setOfferHiddenRestaurantsAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const a = await manager();
   try {
     const r = await setOfferHiddenRestaurants(a.userId, text(f, "id"), f.getAll("org").map(String), a.meta);
@@ -337,6 +352,7 @@ export async function fillCatalogVatAction(_p: FormState): Promise<FormState> {
 }
 /** Restaurants pour lesquels ce fournisseur de la base est masqué (v0.288), depuis Fournisseurs. */
 export async function setSupplierHiddenRestaurantsAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const a = await manager();
   try {
     const r = await setSupplierHiddenRestaurants(a.userId, text(f, "id"), f.getAll("org").map(String), a.meta);
@@ -352,6 +368,7 @@ export async function setSupplierHiddenRestaurantsAction(_p: FormState, f: FormD
   }
 }
 export async function deleteCatalogOfferAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const a = await manager();
   try {
     const r = await deleteCatalogOffer(a.userId, text(f, "id"), a.meta);
@@ -410,6 +427,7 @@ export async function cutoutPhotosAction(_p: FormState): Promise<FormState> {
 
 /** Icône d'une famille de produits (v0.308) : enregistrée dès le choix, visible chez tous les restaurants. */
 export async function setFamilyIconAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const a = await manager();
   try {
     await setFamilyIcon(a.userId, { family: String(f.get("family") ?? ""), icon: String(f.get("icon") ?? "") }, a.meta);
@@ -423,6 +441,7 @@ export async function setFamilyIconAction(_p: FormState, f: FormData): Promise<F
 
 /** Ranger les produits cochés dans une même famille (v0.315). */
 export async function setCatalogItemsFamilyAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const a = await manager();
   const ids = f.getAll("ids").map(String);
   try {

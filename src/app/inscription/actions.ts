@@ -12,6 +12,7 @@ import {
 import { DirectoryError } from "@/lib/structure/company-directory";
 import type { SiretLookupResult } from "@/app/(app)/administration/siret-actions";
 import { deliverAfterResponse } from "@/lib/web/mail-after";
+import { asForm, asText } from "@/lib/web/action-args";
 
 export type SignupState = { done: boolean; error: string | null; email?: string; stamp?: string };
 const FIELDS = [
@@ -43,6 +44,7 @@ const FIELDS = [
  * choisissent à la première connexion.
  */
 export async function signupAction(_p: SignupState, f: FormData): Promise<SignupState> {
+  f = asForm(f);
   const input: Record<string, unknown> = Object.fromEntries(
     FIELDS.map((k) => [k, String(f.get(k) ?? "").slice(0, 1000)]),
   );
@@ -71,6 +73,7 @@ export async function signupAction(_p: SignupState, f: FormData): Promise<Signup
 
 /** SIRET tapé sur la page d'inscription : fiche de l'annuaire public (lecture seule, limitée par adresse IP). */
 export async function signupSiretAction(raw: string): Promise<SiretLookupResult> {
+  raw = asText(raw);
   try {
     return { ok: true, facts: await lookupSiretForSignup(String(raw ?? "").slice(0, 30), await requestMeta()) };
   } catch (e) {
@@ -86,6 +89,7 @@ export async function signupSiretAction(raw: string): Promise<SiretLookupResult>
 export type ResendState = { done: boolean; error: string | null };
 
 export async function resendAction(_p: ResendState, f: FormData): Promise<ResendState> {
+  f = asForm(f);
   const email = String(f.get("email") ?? "").trim();
   if (email.length > 200 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))
     return { done: false, error: "Adresse e-mail invalide." };
@@ -107,6 +111,8 @@ export type ConfirmState = { result: "ok" | "invalid" | "password" | "throttled"
  * se connecter.
  */
 export async function confirmAction(token: string, password: string): Promise<ConfirmState> {
+  password = asText(password);
+  token = asText(token);
   if (typeof token !== "string" || !token || token.length > 256) return { result: "invalid" };
   if (typeof password !== "string" || password.length > 256) return { result: "password" };
   let session: { token: string; expiresAt: Date } | null = null;

@@ -1,8 +1,9 @@
 "use client";
-import { useActionState, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useChanged } from "@/lib/react/use-changed";
 import { recordOilAction } from "../actions";
-import { TECHNICAL_FAILURE, isOffline, keepOffline } from "../offline-sync";
+import { HACCP_WAIT_MS, TECHNICAL_FAILURE, isOffline, keepOffline, useEnvoiGarde } from "../offline-sync";
+import { avecDelai } from "@/lib/web/coupure-reseau";
 import { oilFromForm } from "@/lib/haccp/offline-actions";
 import { Alert, Input, Label } from "@/components/ui/primitives";
 import type { FormState } from "@/components/ui/action-form";
@@ -28,18 +29,21 @@ export function OilForm({
 }) {
   // HX-18 (v0.614) : sans réseau (ou serveur injoignable), le contrôle est gardé sur l'appareil avec son heure réelle
   // et envoyé tout seul au retour du réseau (bandeau en haut des pages HACCP), comme le refroidissement.
-  const [s, action, pending] = useActionState(
+  const [s, action, pending] = useEnvoiGarde(
     sansCoupure(async (prev: FormState, fd: FormData): Promise<FormState> => {
+      // Tour 12 HACCP (v0.880) : même identifiant d'appareil pour l'envoi et la copie gardée, jamais compté deux fois.
+      const clientRef = crypto.randomUUID();
+      fd.set("clientRef", clientRef);
       const keep = (): FormState => {
         const name = fryers.find((f) => f.id === String(fd.get("equipmentId") ?? ""))?.name ?? "friteuse";
-        const a = oilFromForm(fd, establishmentId, name, () => crypto.randomUUID(), new Date());
+        const a = oilFromForm(fd, establishmentId, name, () => clientRef, new Date());
         return a && keepOffline(a)
           ? { status: "success", message: "Pas de réseau : contrôle gardé sur l'appareil, envoyé au retour du réseau." }
           : { status: "error", message: "Pas de réseau et stockage indisponible : notez le contrôle et refaites-le." };
       };
       if (isOffline()) return keep();
       try {
-        const r = await recordOilAction(prev, fd);
+        const r = await avecDelai(recordOilAction(prev, fd), HACCP_WAIT_MS);
         return r?.status === "error" && r.message === TECHNICAL_FAILURE ? keep() : r;
       } catch (e) {
         if (e instanceof TypeError) return keep(); // envoi impossible (réseau coupé)

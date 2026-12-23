@@ -1,4 +1,5 @@
 "use client";
+import { copyText } from "@/components/ui/copy-text";
 import { Img } from "@/components/ui/img";
 import { useActionState, useState } from "react";
 import { Alert } from "@/components/ui/primitives";
@@ -103,7 +104,7 @@ export function HaccpShareForm({
                 <button
                   type="button"
                   className="h-9 rounded-md border border-border bg-surface px-3 hover:border-accent"
-                  onClick={() => void navigator.clipboard?.writeText(s.link!)}
+                  onClick={() => void copyText(s.link!, "Lien copié.")}
                 >
                   Copier
                 </button>

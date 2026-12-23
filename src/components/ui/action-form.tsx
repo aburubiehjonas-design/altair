@@ -1,4 +1,5 @@
 "use client";
+import { copyText } from "@/components/ui/copy-text";
 import { useActionState, useEffect, useRef, type ReactNode } from "react";
 import { Alert } from "./primitives";
 import { cn } from "./cn";
@@ -99,7 +100,7 @@ function CopyLink({
         <button
           type="button"
           className="h-8 rounded-md border border-border px-2 hover:border-accent"
-          onClick={() => void navigator.clipboard?.writeText(url)}
+          onClick={() => void copyText(url, "Lien copié.")}
         >
           Copier
         </button>

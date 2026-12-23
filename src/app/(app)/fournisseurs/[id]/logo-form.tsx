@@ -2,10 +2,14 @@
 import { useActionState } from "react";
 import { supplierLogoAction, type LogoState } from "../actions";
 import { Button } from "@/components/ui/primitives";
+import { sansCoupure } from "@/lib/web/coupure-reseau";
 
 /** Déposer ou retirer le logo du fournisseur (PNG, JPEG ou WebP, 300 Ko au plus). */
 export function SupplierLogoForm({ id, hasLogo }: { id: string; hasLogo: boolean }) {
-  const [s, a, p] = useActionState<LogoState, FormData>(supplierLogoAction, { status: "idle", message: null });
+  const [s, a, p] = useActionState<LogoState, FormData>(sansCoupure(supplierLogoAction), {
+    status: "idle",
+    message: null,
+  });
   return (
     <form action={a} className="flex flex-wrap items-center gap-2" data-logo-form>
       <input type="hidden" name="id" value={id} />

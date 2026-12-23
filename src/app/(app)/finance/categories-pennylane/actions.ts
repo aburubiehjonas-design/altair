@@ -13,9 +13,11 @@ import {
   undoPennylaneMatch,
 } from "@/lib/services/finance/pennylane-matches";
 import type { FormState } from "@/components/ui/action-form";
+import { asForm } from "@/lib/web/action-args";
 
 /** Poste ALTAIR d'une catégorie Pennylane, choisi à la main (droit « budget.manage », audit côté service). */
 export async function setCategoryTargetAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("budget.manage");
   try {
     await setPennylaneCategoryTarget(s.ctx, {
@@ -34,6 +36,7 @@ export async function setCategoryTargetAction(_p: FormState, f: FormData): Promi
 
 /** Étalement des factures d'une catégorie (1, 3, 6 ou 12 mois), droit « budget.manage », audit côté service. */
 export async function setCategorySpreadAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("budget.manage");
   try {
     await setPennylaneCategorySpread(s.ctx, {
@@ -52,6 +55,7 @@ export async function setCategorySpreadAction(_p: FormState, f: FormData): Promi
 
 /** Quasi-jumelle tranchée : même pièce qu'une facture d'achat ALTAIR, ou pièce distincte (NEW-002). Audit côté service. */
 export async function decideMatchAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("budget.manage");
   try {
     await decidePennylaneMatch(s.ctx, {
@@ -75,6 +79,7 @@ export async function decideMatchAction(_p: FormState, f: FormData): Promise<For
 
 /** Annule une décision sur une quasi-jumelle (NEW-002). */
 export async function undoMatchAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("budget.manage");
   try {
     await undoPennylaneMatch(s.ctx, String(f.get("recordId") ?? ""));

@@ -4,8 +4,10 @@ import { requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { AllergenPageError, setAllergenPage, setAllergenPageDishes } from "@/lib/services/haccp/allergen-matrix";
 import type { FormState } from "@/components/ui/action-form";
+import { asForm } from "@/lib/web/action-args";
 
 export async function setAllergenPageAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("recipes.manage");
   const a = String(f.get("do") ?? "");
   const action = a === "desactiver" || a === "nouvelle_adresse" ? a : "activer";
@@ -30,6 +32,7 @@ export async function setAllergenPageAction(_p: FormState, f: FormData): Promise
 
 /** A-20 (v0.561) : plats servis par cet établissement (les autres sont masqués de sa page publique). */
 export async function setAllergenPageDishesAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("recipes.manage");
   try {
     await setAllergenPageDishes(

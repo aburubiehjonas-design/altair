@@ -5,6 +5,11 @@ import { useKeptSubmit } from "@/components/ui/kept-submit";
 import { applyInventoryImportAction, previewInventoryImportAction, type ApplyState, type ImportState } from "./actions";
 import type { ApplyImportInput, ImportPreviewRow, ImportStatus } from "@/lib/services/purchasing/inventory-import";
 import { pluriel } from "@/lib/format/pluriel";
+import { MESSAGE_COUPURE, envoiSansCoupure, sansCoupure } from "@/lib/web/coupure-reseau";
+
+// Tour 16 (v0.875) : une coupure de réseau pendant la lecture du fichier affiche un message au lieu de la page d'erreur.
+const previewSansCoupure = (p: ImportState, f: FormData) =>
+  envoiSansCoupure(previewInventoryImportAction(p, f), { status: "error" as const, message: MESSAGE_COUPURE });
 
 const TONE: Record<ImportStatus, "success" | "info" | "warning" | "danger" | "neutral"> = {
   ok: "success",
@@ -38,7 +43,7 @@ export function InventoryImportForm({
   today: string;
   items: { id: string; name: string; unit: string }[];
 }) {
-  const [s, a, p] = useActionState(previewInventoryImportAction, { status: "idle" } as ImportState);
+  const [s, a, p] = useActionState(previewSansCoupure, { status: "idle" } as ImportState);
   const aSubmit = useKeptSubmit(s, a);
   return (
     <div className="space-y-6">
@@ -81,7 +86,10 @@ function Preview({
   today: string;
   items: { id: string; name: string; unit: string }[];
 }) {
-  const [s, a, p] = useActionState(applyInventoryImportAction, { status: "idle", message: null } as ApplyState);
+  const [s, a, p] = useActionState(sansCoupure(applyInventoryImportAction), {
+    status: "idle",
+    message: null,
+  } as ApplyState);
   const aSubmit = useKeptSubmit(s, a);
   const [est, setEst] = useState(defaultEstablishmentId);
   const [date, setDate] = useState(today);

@@ -4,9 +4,11 @@ import { requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import type { FormState } from "@/components/ui/action-form";
 import { setMonthlyReport } from "@/lib/services/marketing/monthly-report";
+import { asForm } from "@/lib/web/action-args";
 
 /** Recevoir (ou ne plus recevoir) le rapport marketing du mois par e-mail. */
 export async function setMonthlyReportAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("marketing.manage");
   const on = f.get("on") === "1";
   try {

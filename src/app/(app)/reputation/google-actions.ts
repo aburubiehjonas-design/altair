@@ -18,6 +18,7 @@ import {
 import { ReputationPolicyError, saveReplyTexts } from "@/lib/services/marketing/reputation-policy";
 import type { FormState } from "@/components/ui/action-form";
 import { pluriel } from "@/lib/format/pluriel";
+import { asForm } from "@/lib/web/action-args";
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "");
 function fail(e: unknown): FormState {
@@ -34,6 +35,7 @@ function fail(e: unknown): FormState {
 const refresh = () => revalidatePath("/reputation", "layout");
 
 export async function setLocationAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("connect.manage");
   const loc = str(f, "location");
   try {
@@ -51,6 +53,7 @@ export async function setLocationAction(_p: FormState, f: FormData): Promise<For
 }
 
 export async function syncNowAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("reviews.manage");
   try {
     const r = await syncGoogleReviews(s.ctx, str(f, "establishmentId"));
@@ -66,6 +69,7 @@ export async function syncNowAction(_p: FormState, f: FormData): Promise<FormSta
 }
 
 export async function editScheduledAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("reviews.manage");
   try {
     await editScheduledReply(s.ctx, str(f, "id"), str(f, "text"));
@@ -77,6 +81,7 @@ export async function editScheduledAction(_p: FormState, f: FormData): Promise<F
 }
 
 export async function cancelScheduledAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("reviews.manage");
   try {
     await cancelScheduledReply(s.ctx, str(f, "id"));
@@ -88,6 +93,7 @@ export async function cancelScheduledAction(_p: FormState, f: FormData): Promise
 }
 
 export async function publishNowAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("reviews.manage");
   try {
     await publishNow(s.ctx, str(f, "id"));
@@ -113,6 +119,7 @@ const parisTime = (d: Date) =>
  * Case cochée = chaque nouvel avis Google de cette note reçoit sa réponse personnalisée 1 h après son arrivée (8 h à 22 h).
  */
 export async function saveReplyRulesAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("reviews.manage");
   const establishmentId = str(f, "establishmentId");
   const on = (k: string) => f.get(`auto_${k}`) === "on";
@@ -151,6 +158,7 @@ export async function saveReplyRulesAction(_p: FormState, f: FormData): Promise<
 
 /** « Répondre à tous les anciens avis » (v0.329) : depuis la v0.611.4, après l'aperçu /reputation/anciens-avis. */
 export async function replyToOldReviewsAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("reviews.manage");
   try {
     const r = await replyToOldReviews(s.ctx, str(f, "establishmentId"));
@@ -167,6 +175,7 @@ export async function replyToOldReviewsAction(_p: FormState, f: FormData): Promi
 
 /** « Corriger ces réponses sur Google » (v0.611.4) : remplace les réponses publiées avec « @[Prénom] ». Envoi public. */
 export async function correctPublishedRepliesAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("reviews.manage");
   try {
     const r = await correctPublishedReplies(s.ctx, str(f, "establishmentId"));

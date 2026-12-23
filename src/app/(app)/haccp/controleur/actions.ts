@@ -8,6 +8,7 @@ import { createHaccpShare, revokeHaccpShare } from "@/lib/services/haccp/haccp-i
 import { publicOrigin } from "@/lib/http/public-origin";
 import { todayParis } from "@/lib/web/scope";
 import { headers } from "next/headers";
+import { asForm } from "@/lib/web/action-args";
 
 export type ShareFormState = {
   status: "idle" | "success" | "error";
@@ -25,6 +26,7 @@ function fail(e: unknown): ShareFormState {
 
 /** Accès contrôleur HACCP : le lien (et son QR code) n'est montré qu'une fois, le jeton n'étant pas conservé. */
 export async function createHaccpShareAction(_p: ShareFormState, f: FormData): Promise<ShareFormState> {
+  f = asForm(f);
   const s = await requirePage("haccp.manage");
   try {
     const r = await createHaccpShare(
@@ -55,6 +57,7 @@ export async function createHaccpShareAction(_p: ShareFormState, f: FormData): P
 }
 
 export async function revokeHaccpShareAction(_p: ShareFormState, f: FormData): Promise<ShareFormState> {
+  f = asForm(f);
   const s = await requirePage("haccp.manage");
   try {
     await revokeHaccpShare(s.ctx, str(f, "establishmentId"), str(f, "id"));
