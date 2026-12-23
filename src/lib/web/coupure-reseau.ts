@@ -94,3 +94,20 @@ export const envoiSansCoupure = <R>(envoi: Promise<R>, siCoupure: R): Promise<R>
     if (estCoupureReseau(e)) return siCoupure;
     throw e;
   });
+
+/**
+ * Même garde pour les formulaires publics (connexion, inscription, mot de passe) dont l'état porte `error` au lieu de
+ * `status` / `message`. `garde` remet dans l'état ce que la page réaffiche (l'e-mail tapé sur la connexion).
+ */
+export const sansCoupureErreur =
+  <S extends { error: string | null }>(action: (s: S, f: FormData) => Promise<S>, garde?: (s: S, f: FormData) => S) =>
+  async (s: S, f: FormData): Promise<S> => {
+    const refus = formulaireRefuse(f);
+    if (refus) return { ...(garde ? garde(s, f) : s), error: refus };
+    try {
+      return await action(s, f);
+    } catch (e) {
+      if (estCoupureReseau(e)) return { ...(garde ? garde(s, f) : s), error: MESSAGE_COUPURE };
+      throw e;
+    }
+  };

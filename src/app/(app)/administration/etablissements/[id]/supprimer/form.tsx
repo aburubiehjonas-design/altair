@@ -1,4 +1,5 @@
 "use client";
+import { sansCoupure } from "@/lib/web/coupure-reseau";
 import { useActionState, useState } from "react";
 import { deleteEstablishmentAction, type DeleteState } from "./actions";
 import { Alert, Input, Label } from "@/components/ui/primitives";
@@ -8,7 +9,7 @@ const init: DeleteState = { status: "idle", message: null };
 
 /** Confirmation forte : le bouton ne s'active qu'une fois le nom exact retapé. */
 export function DeleteEstablishmentForm({ id, name, archived }: { id: string; name: string; archived: boolean }) {
-  const [s, a, p] = useActionState(deleteEstablishmentAction, init);
+  const [s, a, p] = useActionState(sansCoupure(deleteEstablishmentAction), init);
   const [typed, setTyped] = useState("");
   const ok = archived && typed.trim() === name.trim();
   return (

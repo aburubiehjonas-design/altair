@@ -1,4 +1,5 @@
 "use client";
+import { sansCoupureErreur } from "@/lib/web/coupure-reseau";
 import { apeExample } from "@/lib/structure/naf";
 import Link from "next/link";
 import { useActionState, useEffect, useState, type ReactNode } from "react";
@@ -49,7 +50,10 @@ const Auto = () => (
  * Audit 60 métiers A-23 (v0.552) : seuls les champs obligatoires restent visibles ; le reste est replié (« facultatif »).
  */
 export function SignupForm({ stamp }: { stamp: string }) {
-  const [state, action, pending] = useActionState<SignupState, FormData>(signupAction, { done: false, error: null });
+  const [state, action, pending] = useActionState<SignupState, FormData>(sansCoupureErreur(signupAction), {
+    done: false,
+    error: null,
+  });
   const submit = useKeptSubmit(state, action);
   const [auto, setAuto] = useState<ReadonlySet<string>>(new Set());
 
