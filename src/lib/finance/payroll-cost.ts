@@ -6,6 +6,7 @@
  * Ce n'est ni une paie ni une écriture comptable : les bulletins restent établis par le cabinet de paie ou
  * l'expert-comptable, la comptabilité dans Pennylane.
  */
+import { memoize } from "@/lib/cache/memo";
 import { pluriel } from "@/lib/format/pluriel";
 import { D, toDecimal } from "./decimal";
 import { Money } from "./money";
@@ -199,11 +200,11 @@ export function premiumMinutePct(worked: number, contract: number | null): D {
 
 const ddmm = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}`;
 const pctLabel = (p: string) => `${new D(p).toString().replace(".", ",")} %`;
-const mondayKey = (iso: string) => {
+const mondayKey = memoize((iso: string): string => {
   const t = Date.parse(`${iso}T00:00:00Z`);
   const dow = new Date(t).getUTCDay();
   return new Date(t - ((dow + 6) % 7) * 86_400_000).toISOString().slice(0, 10);
-};
+});
 
 /**
  * Version du coefficient en vigueur un jour donné : la plus récente dont la date d'effet est ≤ ce jour ET qui renseigne
@@ -238,6 +239,31 @@ export function payrollInjectable(
     return valued.length > 0 && valued.every((d) => chargeRateAt(versions, est, d.date) !== null);
   };
 }
+
+/**
+ * PERF (audit vitesse 23/12/2026) : le brut d'une journée et son coût chargé ne dépendent que de trois valeurs (taux,
+ * minutes, coefficient), identiques d'un jour et d'un mois à l'autre. Même calcul à pleine précision, fait une seule fois.
+ */
+const chargeFactor = memoize((pct: string): D =>
+  new D(1).plus(toDecimal(pct, "coefficient de charges patronales").div(100)),
+);
+const grossByKey = memoize((key: string): D => {
+  const [rate, minutes] = key.split("|");
+  return toDecimal(rate!, "taux horaire").times(Number(minutes)).div(60);
+});
+const loadedByKey = memoize((key: string): D => {
+  const cut = key.lastIndexOf("|");
+  return grossByKey(key.slice(0, cut)).times(chargeFactor(key.slice(cut + 1)));
+});
+// La valeur d'origine est vérifiée avant de former la clé : un nombre à virgule JavaScript reste refusé.
+const dayGross = (rate: string, minutes: number): D => {
+  toDecimal(rate, "taux horaire");
+  return grossByKey(`${rate}|${minutes}`);
+};
+const dayLoaded = (rate: string, minutes: number, pct: string): D => {
+  chargeFactor(pct);
+  return loadedByKey(`${rate}|${minutes}|${pct}`);
+};
 
 export function computePayrollEstimate(input: PayrollEstimateInput): PayrollEstimate {
   const { period } = input;
@@ -280,7 +306,7 @@ export function computePayrollEstimate(input: PayrollEstimateInput): PayrollEsti
         continue;
       }
       // Taux × minutes ÷ 60 à pleine précision (FINANCIAL_RULES §2) : pas de `grossCost`, qui arrondit à chaque appel.
-      const g = toDecimal(d.rate, "taux horaire").times(d.minutes).div(60);
+      const g = dayGross(d.rate, d.minutes);
       gross = gross.plus(g);
       valued += d.minutes;
       pe.gross = pe.gross.plus(g);
@@ -292,7 +318,7 @@ export function computePayrollEstimate(input: PayrollEstimateInput): PayrollEsti
         continue;
       }
       usedVersions.set(v.effectiveFrom, v);
-      const l = g.times(new D(1).plus(toDecimal(v.employerChargePct, "coefficient de charges patronales").div(100)));
+      const l = dayLoaded(d.rate, d.minutes, v.employerChargePct);
       loaded = loaded.plus(l);
       loadedByDay.set(d.date, (loadedByDay.get(d.date) ?? new D(0)).plus(l));
     }
@@ -321,7 +347,7 @@ export function computePayrollEstimate(input: PayrollEstimateInput): PayrollEsti
         w.contract = d.contractWeeklyMinutes;
       }
       if (d.rate !== null) {
-        w.gross = w.gross.plus(toDecimal(d.rate, "taux horaire").times(d.minutes).div(60));
+        w.gross = w.gross.plus(dayGross(d.rate, d.minutes));
         w.valued += d.minutes;
       }
       weeks.set(wk, w);
@@ -337,9 +363,7 @@ export function computePayrollEstimate(input: PayrollEstimateInput): PayrollEsti
       gross = gross.plus(amount);
       const v = chargeRateAt(input.versions, est, w.lastDay);
       if (v && v.employerChargePct !== null) {
-        const l = amount.times(
-          new D(1).plus(toDecimal(v.employerChargePct, "coefficient de charges patronales").div(100)),
-        );
+        const l = amount.times(chargeFactor(v.employerChargePct));
         loaded = loaded.plus(l);
         loadedByDay.set(w.lastDay, (loadedByDay.get(w.lastDay) ?? new D(0)).plus(l));
       }
@@ -368,9 +392,7 @@ export function computePayrollEstimate(input: PayrollEstimateInput): PayrollEsti
       gross = gross.plus(amount);
       const v = chargeRateAt(input.versions, est, b.date);
       if (!v || v.employerChargePct === null) continue;
-      const l = amount.times(
-        new D(1).plus(toDecimal(v.employerChargePct, "coefficient de charges patronales").div(100)),
-      );
+      const l = amount.times(chargeFactor(v.employerChargePct));
       loaded = loaded.plus(l);
       loadedByDay.set(b.date, (loadedByDay.get(b.date) ?? new D(0)).plus(l));
     }

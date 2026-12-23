@@ -8,6 +8,7 @@
 import type { RuleCode } from "@/lib/help/rules";
 import { D } from "@/lib/finance";
 import { DomainError } from "@/lib/errors";
+import { memoize } from "@/lib/cache/memo";
 import { paidMonthlyHours } from "./salary";
 
 export const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
@@ -64,17 +65,20 @@ export const fmtHours = (min: number) => {
 };
 
 const dayMs = 86_400_000;
+// Gardées en mémoire (audit vitesse du 23/12/2026) : une page Équipe les demandait des dizaines de milliers de fois.
+const msOfDay = memoize((iso: string) => Date.parse(`${iso}T00:00:00Z`));
+const dayOfMs = memoize((t: number) => new Date(t).toISOString().slice(0, 10));
 export const addDays = (iso: string, n: number) => {
-  const t = Date.parse(`${iso}T00:00:00Z`) + n * dayMs;
+  const t = msOfDay(iso) + n * dayMs;
   // Date abîmée (lien modifié, envoi fabriqué) : refus lisible au lieu de « Invalid time value » (v0.883).
   if (!Number.isFinite(t)) throw new DomainError("Date invalide.");
-  return new Date(t).toISOString().slice(0, 10);
+  return dayOfMs(t);
 };
 /** Lundi de la semaine de `iso`. */
-export const mondayOf = (iso: string) => {
+export const mondayOf = memoize((iso: string): string => {
   const dow = new Date(`${iso}T00:00:00Z`).getUTCDay();
   return addDays(iso, -((dow + 6) % 7));
-};
+});
 export const weekDates = (monday: string) => Array.from({ length: 7 }, (_, i) => addDays(monday, i));
 export const DAY_LABELS = ["Lundi", "Mardi", "Mercredi", "Jeudi", "Vendredi", "Samedi", "Dimanche"] as const;
 export const shortDate = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
