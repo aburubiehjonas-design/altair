@@ -136,6 +136,28 @@ describe("Sortie d'un salarié : accès ALTAIR et code PIN retirés", () => {
     expect(await pinOf(e.id)).toBeDefined();
   });
 
+  it("shifts déjà posés après le dernier jour : comptés et signalés, jamais supprimés ; rien si un contrat suit", async () => {
+    const e = await employee();
+    for (const date of ["2099-06-30", "2099-07-02", "2099-07-05"])
+      await db.insert(schema.shifts).values({
+        organizationId: A.org.id,
+        establishmentId: est,
+        employeeId: e.id,
+        team: "Cuisine",
+        date,
+        startTime: "10:00",
+        endTime: "15:00",
+        breakMinutes: 0,
+        createdBy: A.ctx.userId,
+      });
+    const r = await endContract(A.ctx, e.contractId, { endDate: "2099-06-30", endReason: "demission" });
+    expect(r.shiftsLeft).toEqual({ count: 2, first: "2099-07-02" });
+    expect(await db.select().from(schema.shifts).where(eq(schema.shifts.employeeId, e.id))).toHaveLength(3);
+    await addContract(A.ctx, e.id, { ...cdi, startDate: "2099-07-01" });
+    const again = await endContract(A.ctx, e.contractId, { endDate: "2099-06-30", endReason: "demission" });
+    expect(again.shiftsLeft).toBeNull();
+  });
+
   it("planificateur : le lendemain de la fin, la fiche sort et l'accès et le PIN sont retirés (audit sans auteur), une seule fois", async () => {
     const e = await employee({ email: true });
     await grantEmployeeAccess(A.ctx, e.id);

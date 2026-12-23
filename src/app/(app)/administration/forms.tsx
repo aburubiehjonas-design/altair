@@ -1,5 +1,6 @@
 "use client";
 import { useActionState, useState } from "react";
+import { sansCoupure } from "@/lib/web/coupure-reseau";
 import {
   createCompanyAction,
   createEstablishmentAction,
@@ -138,7 +139,7 @@ function CompanyFields({ prefix, values = {} }: { prefix: string; values?: Compa
 }
 
 export function CompanyForm() {
-  const [s, a, p] = useActionState(createCompanyAction, init);
+  const [s, a, p] = useActionState(sansCoupure(createCompanyAction, { uneFois: true }), init);
   const aSubmit = useKeptSubmit(s, a);
   return (
     <form action={a} onSubmit={aSubmit} className="space-y-4">
@@ -156,7 +157,7 @@ export function CompanyForm() {
 
 /** Modifier une société existante (v0.282), dépliée sous sa ligne dans « Sociétés et participations ». */
 export function CompanyEditForm({ company }: { company: CompanyValues & { id: string } }) {
-  const [s, a, p] = useActionState(updateCompanyAction, init);
+  const [s, a, p] = useActionState(sansCoupure(updateCompanyAction), init);
   const aSubmit = useKeptSubmit(s, a);
   return (
     <form action={a} onSubmit={aSubmit} className="space-y-4" data-company-edit>
@@ -171,7 +172,7 @@ export function CompanyEditForm({ company }: { company: CompanyValues & { id: st
 }
 
 export function EstablishmentForm({ companies }: { companies: { id: string; legalName: string }[] }) {
-  const [s, a, p] = useActionState(createEstablishmentAction, init);
+  const [s, a, p] = useActionState(sansCoupure(createEstablishmentAction, { uneFois: true }), init);
   const aSubmit = useKeptSubmit(s, a);
   if (!companies.length) return <p className="text-sm text-muted">Créez d&apos;abord une société.</p>;
   return (
@@ -239,7 +240,7 @@ export function EstablishmentForm({ companies }: { companies: { id: string; lega
 }
 
 export function HoldingForm({ companies }: { companies: { id: string; legalName: string }[] }) {
-  const [s, a, p] = useActionState(createHoldingAction, init);
+  const [s, a, p] = useActionState(sansCoupure(createHoldingAction, { uneFois: true }), init);
   const aSubmit = useKeptSubmit(s, a);
   if (companies.length < 2) return <p className="text-sm text-muted">Au moins deux sociétés sont nécessaires.</p>;
   return (
@@ -286,7 +287,7 @@ export function HoldingForm({ companies }: { companies: { id: string; legalName:
 
 /** « Retirer » une participation : confirmation simple (aucune donnée métier ne dépend d'une participation). */
 export function DeleteHoldingButton({ id, label }: { id: string; label: string }) {
-  const [s, a, p] = useActionState(deleteHoldingAction, init);
+  const [s, a, p] = useActionState(sansCoupure(deleteHoldingAction), init);
   const aSubmit = useKeptSubmit(s, a);
   return (
     <form
@@ -415,7 +416,7 @@ type EstablishmentValues = Identity & {
 };
 
 export function EstablishmentEditForm({ establishment: e }: { establishment: EstablishmentValues }) {
-  const [s, a, p] = useActionState(updateEstablishmentAction, init);
+  const [s, a, p] = useActionState(sansCoupure(updateEstablishmentAction), init);
   const aSubmit = useKeptSubmit(s, a);
   return (
     <form action={a} onSubmit={aSubmit} className="space-y-4" data-establishment-edit>

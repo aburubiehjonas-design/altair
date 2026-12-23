@@ -134,6 +134,7 @@ export default async function QcmPage({
               {team && due > 0 && (
                 <ActionForm
                   action={sendNotesAction}
+                  uneFois
                   hidden={{ establishmentId: est.id }}
                   submit={`Envoyer à ${pluriel(due, "salarié")}`}
                   pending="Envoi…"

@@ -1,4 +1,5 @@
 "use client";
+import { sansCoupure } from "@/lib/web/coupure-reseau";
 import { useActionState, useState } from "react";
 import { FileText, Upload } from "lucide-react";
 import { SHEET_SECTIONS, positionKey, type SheetSections } from "@/lib/administratif/job-sheets";
@@ -35,7 +36,7 @@ export function SheetForm({
   /** Intitulés des contrats du restaurant et de la liste HCR. */
   positions: { label: string; mine: boolean }[];
 }) {
-  const [s, action, pending] = useActionState(saveSheetAction, IDLE);
+  const [s, action, pending] = useActionState(sansCoupure(saveSheetAction, { uneFois: true }), IDLE);
   const submit = useKeptSubmit(s, action);
   const [title, setTitle] = useState(draft.title);
   const [chosen, setChosen] = useState(draft.positions);

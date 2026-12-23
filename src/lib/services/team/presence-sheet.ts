@@ -8,6 +8,7 @@
  * Lecture seule : rien n'est modifié ici. Droit « team.view » ; photos et signatures de borne seulement avec
  * « clock.manage » (comme l'émargement).
  */
+import { isCalendarDay } from "@/lib/format/date-heure";
 import { pluriel } from "@/lib/format/pluriel";
 import { and, asc, eq, gte, inArray, lte, or } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
@@ -159,7 +160,7 @@ export async function presenceSheet(
 ): Promise<PresenceSheet> {
   assertPermission(ctx, "team.view");
   const est = await requireEstablishment(ctx, establishmentId, dbx);
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(anchor)) throw new Error("Date invalide");
+  if (!isCalendarDay(anchor)) throw new Error("Date invalide");
   const { start, end } = presenceBounds(view, anchor);
   const today = serviceDay(now);
   const canSeeProof = hasPermission(ctx, "clock.manage");

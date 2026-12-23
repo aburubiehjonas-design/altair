@@ -98,6 +98,7 @@ export default async function PostesPage({
           {manage && ready.length > 0 && (
             <ActionForm
               action={createMissingAction}
+              uneFois
               hidden={{ establishmentId: est.id }}
               submit="Créer les fiches depuis les modèles"
               pending="Création…"

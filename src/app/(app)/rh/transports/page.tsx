@@ -15,7 +15,7 @@ import { addPassAction, deletePassAction, refusePassAction, sendRequestsAction, 
 
 export const metadata: Metadata = { title: "RH · Navigo et transports" };
 
-const MONTH = /^\d{4}-(0[1-9]|1[0-2])$/;
+const MONTH = /^(19|20|21)\d{2}-(0[1-9]|1[0-2])$/;
 const fr = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}`;
 const euros = (v: string | null) =>
   v === null ? "—" : `${v.replace(".", ",").replace(/\B(?=(\d{3})+(?!\d))/g, " ")} €`;

@@ -3,6 +3,7 @@ import { useActionState, useState } from "react";
 import type { FormState } from "@/components/ui/action-form";
 import { CLOCK_KIND_LABEL, type ClockKind } from "@/lib/team/clock";
 import { qrPunchAction } from "../../pointeuse/actions";
+import { sansCoupure } from "@/lib/web/coupure-reseau";
 import { useKeptSubmit } from "@/components/ui/kept-submit";
 import { SignaturePad } from "@/components/ui/signature-pad";
 
@@ -22,7 +23,7 @@ export function QrPunch({
   token: string;
   next: ClockKind[];
 }) {
-  const [state, action, pending] = useActionState<FormState, FormData>(qrPunchAction, {
+  const [state, action, pending] = useActionState<FormState, FormData>(sansCoupure(qrPunchAction), {
     status: "idle",
     message: null,
   } as FormState);
