@@ -4,7 +4,8 @@ import { join } from "node:path";
 import { strFromU8, unzipSync } from "fflate";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { optionShown, searchTools, toolById } from "@/lib/pdf-engine/catalog";
-import { missingCells } from "@/lib/pdf-engine/excel";
+import { isOddNegative, missingCells, oneWordPerLine } from "@/lib/pdf-engine/excel";
+import { missingAmounts } from "@/lib/pdf-engine/parse";
 import { RESULT_TTL_MS } from "@/lib/pdf-engine/limits";
 import { listOwnerResults, storeResults } from "@/lib/pdf-engine/results";
 import { pageGrid, readAmount, type PlacedWord } from "@/lib/pdf-engine/tables";
@@ -156,6 +157,19 @@ describe("PDF en Excel : lignes et colonnes", () => {
       "A4",
     ])
       expect(readAmount(s), s).toBeNull();
+  });
+});
+
+describe("PDF en Excel : contrôle des montants", () => {
+  it("une quantité et un prix voisins ne se lisent pas comme un seul montant", () => {
+    const row = "Boeuf 3 150,00 450,00";
+    expect(missingAmounts("150,00\n450,00", row)).toEqual(["150,00"]);
+    expect(missingAmounts("150,00\n450,00", oneWordPerLine(row))).toEqual([]);
+    expect(missingAmounts(oneWordPerLine("150,00 450,00"), oneWordPerLine("3 450,00"))).toEqual(["150,00"]);
+  });
+  it("montants négatifs à la comptable repérés, le reste non", () => {
+    expect(["(20,00)", "5,00-", "(1 234,50 €)"].every(isOddNegative)).toBe(true);
+    expect(["-5,00", "(2)", "5 %", "0612345678", "20,00", "3-4"].some(isOddNegative)).toBe(false);
   });
 });
 

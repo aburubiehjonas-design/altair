@@ -37,6 +37,16 @@ export function missingCells(book: Uint8Array, sheets: (BookCell | null)[][][]):
   return missing;
 }
 
+/**
+ * Un mot par ligne : « 3 » (quantité) suivi de « 150,00 » (prix) ne se lit plus « 3 150,00 » dans la comparaison des
+ * montants, ni dans le PDF ni dans le classeur. Règle pure.
+ */
+export const oneWordPerLine = (text: string) => text.split(/\s+/).filter(Boolean).join("\n");
+
+/** Montant négatif écrit « (20,00) » ou « 5,00- » : laissé tel quel, et signalé. Règle pure. */
+export const isOddNegative = (text: string) =>
+  /^\(\s?\d[\d\s.]*[.,]\d{2}\s?€?\s?\)$|^\d[\d\s.]*[.,]\d{2}\s?€?\s?[-−]$/.test(text.trim());
+
 export async function pdfVersExcel(dir: string, inputs: InputFile[], o: Opts): Promise<ToolRun> {
   const p = await preparePdf(dir, 0, inputs[0]!);
   requirePdfPermission(p, "copy");
@@ -87,7 +97,7 @@ export async function pdfVersExcel(dir: string, inputs: InputFile[], o: Opts): P
       detail: lost ? `${pluriel(lost, "case")} mal écrite` : pluriel(cells.length, "feuille"),
     },
     // Un document entièrement scanné n'a pas de texte à comparer : la lecture OCR est alors signalée à relire.
-    ...(native.trim() ? contentChecks(native, written, 0.98) : []),
+    ...(native.trim() ? contentChecks(oneWordPerLine(native), oneWordPerLine(written), 0.98) : []),
     tables
       ? {
           label: "Tableaux",
@@ -100,6 +110,13 @@ export async function pdfVersExcel(dir: string, inputs: InputFile[], o: Opts): P
           detail: "Aucun tableau reconnu : le texte est rangé ligne par ligne.",
         },
   ];
+  const odd = sheets.flatMap((s) => s.rows.flat()).filter(isOddNegative);
+  if (odd.length)
+    checks.push({
+      label: "Montants à vérifier",
+      status: "attention",
+      detail: `${pluriel(odd.length, "montant laissé", "montants laissés")} en texte, à saisir en négatif si besoin : ${odd.slice(0, 5).join(" · ")}`,
+    });
   if (scanned.length)
     checks.push({
       label: "Pages scannées",
