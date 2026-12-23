@@ -1,6 +1,6 @@
 # Feuille de route
 
-**23/12/2026 (v0.807)** : suivi des erreurs dans Sentry (offre gratuite, Allemagne) : chaque panne arrive avec le fichier et la ligne, sans compte, restaurant ni contenu saisi (K-808).
+**23/12/2026 (v0.811)** : suivi des erreurs dans Sentry (offre gratuite, Allemagne) : chaque panne arrive avec le fichier et la ligne, sans compte, restaurant ni contenu saisi (K-808).
 **22/12/2026 (v0.803)** : IA.LTAIR en relief : petit logo animé dans la barre du haut, formulaire dans le ciel 3D.
 **22/12/2026 (v0.800)** : ampoule « idées et demandes » pour chaque compte, page IA.LTAIR, avancement et réponses, suivi dans Admin ALTAIR › Demandes (K-797).
 **22/12/2026 (v0.799)** : caisse Cashpad lue selon sa documentation officielle (montants, quantités et TVA × 1 000, repas du personnel hors CA) ; formules et remises réparties sur les plats (K-671).

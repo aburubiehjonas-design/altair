@@ -5,7 +5,7 @@ import { gunzipSync } from "node:zlib";
 import type { StackFrame } from "@sentry/core";
 
 /**
- * Pile d'une erreur ramenée au code source (v0.807). Le code en ligne est compacté : « chunks/0-kl7.js:1:48211 » ne dit rien.
+ * Pile d'une erreur ramenée au code source (v0.811). Le code en ligne est compacté : « chunks/0-kl7.js:1:48211 » ne dit rien.
  * `scripts/cartes-erreurs.mjs` range les cartes de la construction dans `cartes-erreurs/` (jamais servies au navigateur) ;
  * elles sont lues ici, seulement quand une erreur survient. Sans carte, la position compactée est gardée telle quelle.
  */

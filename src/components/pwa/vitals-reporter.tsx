@@ -7,7 +7,7 @@ import { signalerErreur } from "@/lib/web/signaler-erreur";
  * Mesures des vrais utilisateurs (audit performance PERF-15, v0.643) : LCP, INP, CLS, FCP, TTFB et erreurs du navigateur
  * ou de l'appli, gardées en mémoire puis envoyées à ALTAIR (`/api/mesures`) quand l'écran passe en arrière-plan.
  * Aucun service extérieur appelé d'ici, aucune personne identifiée : seulement l'écran (identifiants retirés côté serveur).
- * Les erreurs partent tout de suite (src/lib/web/signaler-erreur.ts) ; le serveur les transmet masquées à Sentry (v0.807).
+ * Les erreurs partent tout de suite (src/lib/web/signaler-erreur.ts) ; le serveur les transmet masquées à Sentry (v0.811).
  */
 type Item = { metric: string; path: string; value?: number | null };
 const queue: Item[] = [];

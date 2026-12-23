@@ -17,7 +17,7 @@ import {
   sentryActif,
 } from "@/lib/monitoring/sentry";
 
-// Suivi des erreurs (Sentry, v0.807, ADR-389) : ce qui part suffit à corriger, jamais à reconnaître une personne.
+// Suivi des erreurs (Sentry, v0.811, ADR-389) : ce qui part suffit à corriger, jamais à reconnaître une personne.
 describe("masquage avant l'envoi", () => {
   it("valeurs SQL, e-mails, numéros, adresses, identifiants et textes cités", () => {
     const t = masquerTexte(
