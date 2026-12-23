@@ -2,7 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
-- [x] Marketing, tour 9 (v0.876) : rôles et accès des pages Marketing, adresses publiques, Apple Wallet corps `null`.
+- [x] Marketing, tour 9 (v0.877) : rôles et accès des pages Marketing, adresses publiques, Apple Wallet corps `null`.
 - [x] Marketing, tour 7 (v0.868) : vitesse de la page Avis (thèmes et dates calculés une fois) ; tour 8 : fuzz des adresses Marketing.
 - [x] Chantier HACCP, tours 6 à 8 (v0.863) : sécurité des fonctions HACCP (rien à corriger), vitesse tablette, PDF relus, refus du dossier affiché sur la page, températures des alertes à la française, résumé du lundi.
 - [x] Chantier RH, tour 4 (v0.861) : 183 pages mesurées avec 42 salariés et 3 ans de données, Fin de mois plus rapide, journée partagée entre deux restaurants comptée en entier ; tour 5 : bande d'heures prête pour le passage à 2027, cumul du planning avec les pointages (K-830), grille mesurée sur appareil lent (K-674).
