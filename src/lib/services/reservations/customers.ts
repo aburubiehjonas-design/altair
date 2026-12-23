@@ -160,7 +160,8 @@ function statsQuery(ctx: AccessContext, dbx: DB, today: string) {
     .as("st");
 }
 
-/** Liste des clients avec leur historique (visites, non-venues, dernière visite). 50 par page. */
+const CUSTOMERS_PER_PAGE = 25;
+/** Liste des clients avec leur historique (visites, non-venues, dernière visite), par pages de 25. */
 export async function listCustomers(
   ctx: AccessContext,
   opts: {
@@ -229,7 +230,7 @@ export async function listCustomers(
         .leftJoin(st, eq(st.customerId, c.id))
         .where(where)
         .orderBy(sql`${st.lastVisit} desc nulls last`, asc(c.lastName), asc(c.id));
-      return opts.all ? q : q.limit(50).offset((page - 1) * 50);
+      return opts.all ? q : q.limit(CUSTOMERS_PER_PAGE).offset((page - 1) * CUSTOMERS_PER_PAGE);
     },
     () =>
       dbx
@@ -250,7 +251,7 @@ export async function listCustomers(
     })),
     total,
     page,
-    pages: Math.max(1, Math.ceil(total / 50)),
+    pages: Math.max(1, Math.ceil(total / CUSTOMERS_PER_PAGE)),
   };
 }
 

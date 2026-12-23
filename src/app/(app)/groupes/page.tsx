@@ -92,7 +92,9 @@ export default async function GroupesPage({
             <p className="mt-2 text-sm text-muted">Réservé à la direction</p>
           ) : (
             <>
-              <p className="num mt-2 text-h3 font-bold leading-none text-fg">{formatEUR(Money.of(list.stats.total))}</p>
+              <p className="num mt-2 whitespace-nowrap text-lg font-bold leading-none text-fg sm:text-h3">
+                {formatEUR(Money.of(list.stats.total))}
+              </p>
               {!list.stats.totalComplete && <p className="text-xs text-warning">Total manquant sur certains groupes</p>}
             </>
           )}

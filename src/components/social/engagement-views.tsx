@@ -90,26 +90,31 @@ export async function NetworkComments({ s, network, sp }: { s: Session; network:
                       </p>
                       <p className="mt-1 whitespace-pre-line">{c.text}</p>
                       {manage && !c.answered && (
-                        <ActionForm
-                          action={replyCommentAction}
-                          hidden={{ postId: p.postId, network: p.network, commentId: c.id }}
-                          submit="Répondre"
-                          pending="Envoi…"
-                          reset
-                          className="mt-2 grid gap-2"
-                        >
-                          <label htmlFor={`m-${c.id}`} className="sr-only">
-                            Votre réponse à {c.author ?? "ce client"}
-                          </label>
-                          <textarea
-                            id={`m-${c.id}`}
-                            name="message"
-                            required
-                            maxLength={2200}
-                            className={area}
-                            placeholder={c.author ? `Merci @${c.author} …` : "Votre réponse…"}
-                          />
-                        </ActionForm>
+                        <details className="group mt-1" data-reply>
+                          <summary className="inline-flex min-h-11 cursor-pointer list-none items-center rounded-btn border border-border bg-surface px-3 font-semibold shadow-xs hover:bg-surface-2 lg:min-h-9 [&::-webkit-details-marker]:hidden">
+                            Répondre
+                          </summary>
+                          <ActionForm
+                            action={replyCommentAction}
+                            hidden={{ postId: p.postId, network: p.network, commentId: c.id }}
+                            submit="Envoyer la réponse"
+                            pending="Envoi…"
+                            reset
+                            className="mt-2 space-y-2"
+                          >
+                            <label htmlFor={`m-${c.id}`} className="sr-only">
+                              Votre réponse à {c.author ?? "ce client"}
+                            </label>
+                            <textarea
+                              id={`m-${c.id}`}
+                              name="message"
+                              required
+                              maxLength={2200}
+                              className={area}
+                              placeholder={c.author ? `Merci @${c.author} …` : "Votre réponse…"}
+                            />
+                          </ActionForm>
+                        </details>
                       )}
                     </li>
                   ))}
