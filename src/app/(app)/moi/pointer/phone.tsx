@@ -201,7 +201,7 @@ export function PhonePunch({
     const old = readKept(LEGACY);
     if (old.length) writeStored(keptKey(userId), JSON.stringify([...old, ...readKept(keptKey(userId))]));
     if (readStored(LEGACY) !== null) writeStored(LEGACY, null);
-     
+
     void flush();
     const go = () => void flush();
     window.addEventListener("online", go);
