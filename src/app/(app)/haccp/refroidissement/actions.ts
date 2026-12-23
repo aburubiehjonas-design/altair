@@ -77,7 +77,12 @@ export async function coolingMeasureAction(_p: FormState, f: FormData): Promise<
     redirect(`/haccp/refroidissement?${new URLSearchParams({ ...(e ? { e } : {}), fin: id })}`);
   }
   return run("haccp.record", async (ctx) => {
-    const p = await addCoolingPoint(ctx, { id, temperature: str(f, "temperature"), note: str(f, "note") });
+    const p = await addCoolingPoint(ctx, {
+      id,
+      temperature: str(f, "temperature"),
+      note: str(f, "note"),
+      clientRef: str(f, "clientRef"),
+    });
     return `Point ajouté : ${p.temperature.replace(".", ",")} °C.`;
   });
 }
