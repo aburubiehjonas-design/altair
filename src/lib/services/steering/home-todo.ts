@@ -4,7 +4,7 @@
  * fin de mois, HACCP « À faire maintenant », Achats (commandes du jour, réceptions, commandes à valider, avoirs,
  * hausses de prix) et avis sans réponse. Chaque lecture passe par le service du module (droits, organisation, établissement).
  * Une source illisible ne bloque pas l'accueil : elle est signalée (`failed`), jamais passée sous silence.
- * Audit 360° (v0.900) : factures fournisseurs en retard de paiement (Finance) et échéances de documents (Administratif).
+ * Audit 360° (v0.895) : factures fournisseurs en retard de paiement (Finance) et échéances de documents (Administratif).
  */
 import { hasPermission, canReadPayroll, type AccessContext } from "@/lib/auth/permissions";
 import { Money, formatEUR } from "@/lib/finance";

@@ -29,6 +29,7 @@ import { toDecimal, type Period } from "@/lib/finance";
 import { writeAudit } from "@/lib/services/core/audit";
 import { offlineTime, type OfflineMark } from "@/lib/haccp/offline-time";
 import { requireEstablishment } from "@/lib/services/core/scope";
+import { motifSaisi } from "@/lib/format/motif";
 
 const isUuid = (v: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
 const optText = (max: number) =>
@@ -493,7 +494,7 @@ export async function finishCooling(
 /** Annule un point mal saisi (motif obligatoire, il reste visible barré). */
 export async function cancelCoolingPoint(ctx: AccessContext, pointId: string, reason: string, dbx: DB = defaultDb) {
   assertPermission(ctx, "haccp.manage");
-  const why = reason.trim();
+  const why = motifSaisi(reason);
   if (why.length < 3) throw new HaccpError("Indiquez le motif de l'annulation.");
   if (!isUuid(pointId)) throw new HaccpError("Mesure introuvable.", { code: "introuvable" });
   const [p] = await dbx
