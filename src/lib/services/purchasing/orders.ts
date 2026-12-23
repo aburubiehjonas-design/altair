@@ -45,6 +45,7 @@ import { approvalCheckUnchecked } from "@/lib/services/purchasing/purchase-budge
 import { dispatchNotification, membersWith } from "@/lib/services/core/notification-center";
 import { DomainError } from "@/lib/errors";
 import { isCalendarDay } from "@/lib/format/date-heure";
+import { motifSaisi } from "@/lib/format/motif";
 
 export class OrderError extends DomainError {}
 /** La commande dépasse le budget de la semaine de son poste et la personne n'a pas le droit de valider (v0.401). */
@@ -629,7 +630,7 @@ export async function rejectOrder(ctx: AccessContext, id: string, reason: string
   assertPermission(ctx, "purchases.approve");
   const o = await mustLoad(ctx, id, dbx, ["draft"]);
   if (!o.approvalRequestedAt) throw new OrderError("Cette commande n'attend pas de validation.");
-  const why = reason.trim();
+  const why = motifSaisi(reason);
   if (why.length < 3) throw new OrderError("Indiquez le motif du refus.");
   await dbx.transaction(async (tx) => {
     await lockOrder(tx, ctx, id, ["draft"]);
@@ -679,7 +680,7 @@ export async function confirmOrder(ctx: AccessContext, id: string, dbx: DB = def
 export async function cancelOrder(ctx: AccessContext, id: string, reason: string, dbx: DB = defaultDb) {
   assertPermission(ctx, "purchases.manage");
   await mustLoad(ctx, id, dbx, ["draft", "sent", "confirmed"]);
-  const why = reason.trim();
+  const why = motifSaisi(reason);
   if (why.length < 3) throw new OrderError("Indiquez le motif de l'annulation.");
   await dbx.transaction(async (tx) => {
     const status = await lockOrder(tx, ctx, id, ["draft", "sent", "confirmed"]);
