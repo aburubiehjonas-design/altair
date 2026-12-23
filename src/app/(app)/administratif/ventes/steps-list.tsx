@@ -1,4 +1,5 @@
 "use client";
+import { sansCoupure } from "@/lib/web/coupure-reseau";
 import { useId, useState, useTransition } from "react";
 import { ArrowDown, ArrowUp, Pencil, Plus } from "lucide-react";
 import type { SalesStep } from "@/lib/administratif/sales-steps";
@@ -32,7 +33,7 @@ export function StepsList({
       f.set("establishmentId", establishmentId);
       f.set("id", id);
       f.set("by", String(by));
-      const r = await moveStepAction(IDLE, f);
+      const r = await sansCoupure(moveStepAction)(IDLE, f);
       if (r.status === "error" && r.message) showToast(r.message);
     });
   return (

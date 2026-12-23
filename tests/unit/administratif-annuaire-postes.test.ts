@@ -30,6 +30,12 @@ describe("annuaire", () => {
     expect(tradeFromApe("43.22B")).toBe("froid");
     expect(tradeFromApe("62.02A")).toBe("informatique");
     expect(tradeFromApe("99.99Z")).toBeNull();
+    // NAF 2025 (codes Sirene à partir de janvier 2027), même métier que l'ancien code.
+    expect(tradeFromApe("43.22H")).toBe("froid");
+    expect(tradeFromApe("81.23G")).toBe("nuisibles");
+    expect(tradeFromApe("62.10Y")).toBe("informatique");
+    expect(tradeFromApe("69.20Y")).toBe("comptable");
+    expect(tradeFromApe("56.11J")).toBeNull();
     expect(tradeOf("inconnu").code).toBe("autre");
     expect(new Set(CONTACT_TRADES.map((t) => t.code)).size).toBe(CONTACT_TRADES.length);
   });
