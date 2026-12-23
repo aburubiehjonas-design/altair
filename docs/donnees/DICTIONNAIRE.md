@@ -5,11 +5,11 @@ Fichier généré par `pnpm db:dictionnaire` (scripts/dictionnaire-donnees.ts) d
 `src/lib/db/schema/`. Colonnes « personnel » et « secret » : même classement qu'Admin ALTAIR › Base de données
 (jamais affichées en clair).
 
-316 tables, 4217 colonnes, 1432 clés étrangères, 1507 index, 584 contrôles, 141 déclencheurs.
+317 tables, 4221 colonnes, 1433 clés étrangères, 1508 index, 584 contrôles, 141 déclencheurs.
 
 | Domaine | Tables | Schéma des relations |
 |---|---|---|
-| [Comptes et sécurité](#securite) | 20 | [erd/securite.mmd](erd/securite.mmd) |
+| [Comptes et sécurité](#securite) | 21 | [erd/securite.mmd](erd/securite.mmd) |
 | [Structure](#structure) | 19 | [erd/structure.mmd](erd/structure.mmd) |
 | [RH et planning](#rh) | 48 | [erd/rh.mmd](erd/rh.mmd) |
 | [HACCP et hygiène](#haccp) | 57 | [erd/haccp.mmd](erd/haccp.mmd) |
@@ -45,7 +45,8 @@ Connexions, appareils, journal « qui a fait quoi », conservation.
 | [sensitive_views](#t-sensitive_views) | Journal des consultations sensibles (P0 §24, ADR-182) : qui a ouvert une page de finances, de banque, de salaires ou de documents confidentiels, et quand. | 6 | RLS par organisation |
 | [sessions](#t-sessions) | — | 10 | organization_id, sans RLS |
 | [tablet_devices](#t-tablet_devices) | Tablettes de l'établissement (v0.154) : borne de pointage ou tablette HACCP appairée depuis l'administration, sans compte de gérant ouvert dessus. | 19 | RLS par organisation |
-| [users](#t-users) | — | 21 | RLS par organisation |
+| [user_photos](#t-user_photos) | Photo de profil : 256 px, JPEG refait par ALTAIR (aucune position). | 3 | RLS par organisation |
+| [users](#t-users) | — | 22 | RLS par organisation |
 
 <a id="t-account_invites"></a>
 
@@ -492,6 +493,22 @@ Index : `tablet_devices_created_by_fkx` `btree (created_by)` ; `tablet_devices_e
 
 Contrôles : `tablet_devices_mode_ck` `CHECK ((mode = ANY (ARRAY['pointeuse'::text, 'haccp'::text, 'achats'::text])))`.
 
+<a id="t-user_photos"></a>
+
+### user_photos
+
+Photo de profil : 256 px, JPEG refait par ALTAIR (aucune position).
+
+| Colonne | Type | Vide permis | Défaut | Classe |
+|---|---|---|---|---|
+| `user_id` | uuid | non |  |  |
+| `data` | bytea | non |  |  |
+| `updated_at` | timestamptz | non | `now()` |  |
+
+Clés étrangères : `user_id` → users(id), suppression en cascade.
+
+Index : `user_photos_pkey` (clé primaire) `btree (user_id)`.
+
 <a id="t-users"></a>
 
 ### users
@@ -521,6 +538,7 @@ Rôle non décrit dans le schéma.
 | `platform_purchasing` | boolean | non | `false` |  |
 | `username` | text | oui |  |  |
 | `password_must_change` | boolean | non | `false` | secret |
+| `photo_at` | timestamptz | oui |  |  |
 
 Clés étrangères : `created_by_organization_id` → organizations(id), suppression mise à vide.
 

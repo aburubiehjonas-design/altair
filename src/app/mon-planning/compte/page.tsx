@@ -1,3 +1,4 @@
+import { photoUrl } from "@/components/shell/avatar";
 import Link from "next/link";
 import { AtSign, KeyRound } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
@@ -6,7 +7,7 @@ import { accountOverview } from "@/lib/services/account/my-account";
 import { listDevices } from "@/lib/services/account/connected-devices";
 import { SettingsDisclosure, SettingsGroup, SettingsPage } from "@/components/ui/settings-list";
 import { LoginForm, PasswordForm } from "@/app/(app)/profil/forms";
-import { LogoutButton, MyDataGroup, NameRow, DevicesRow } from "@/app/(app)/profil/compte-lignes";
+import { LogoutButton, MyDataGroup, NameRow, PhotoRow, DevicesRow } from "@/app/(app)/profil/compte-lignes";
 
 export const metadata = { title: "Mon compte" };
 
@@ -37,6 +38,7 @@ export default async function MyAccountPage() {
           >
             <LoginForm email={st.email} username={st.username} />
           </SettingsDisclosure>
+          <PhotoRow photo={photoUrl(s.user.id, s.user.photoAt)} />
           <NameRow name={st.displayName} employee={account.employee} />
           <SettingsDisclosure icon={KeyRound} label="Mot de passe" hint="12 caractères au moins" data-password-card>
             <PasswordForm />
