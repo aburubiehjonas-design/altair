@@ -433,7 +433,7 @@ export default async function PrevisionsPage({
             <form
               method="get"
               action="/finance/previsions"
-              className="flex items-end gap-2"
+              className="flex flex-wrap items-end gap-2"
               aria-label="Choisir le mois de référence"
             >
               {Object.entries({ e: keep.e, d: keep.d, h: keep.h }).map(([k, v]) => (
