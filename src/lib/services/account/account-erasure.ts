@@ -34,12 +34,14 @@ export async function anonymizeAccounts(
         totpSecretEnc: null,
         totpEnabledAt: null,
         totpLastStep: null,
+        photoAt: null,
         disabledAt: now,
       })
       .where(eq(schema.users.id, id));
   await tx.delete(schema.sessions).where(inArray(schema.sessions.userId, userIds));
   await tx.delete(schema.recoveryCodes).where(inArray(schema.recoveryCodes.userId, userIds));
   await tx.delete(schema.knownDevices).where(inArray(schema.knownDevices.userId, userIds));
+  await tx.delete(schema.userPhotos).where(inArray(schema.userPhotos.userId, userIds));
   await tx.delete(schema.mfaChallenges).where(inArray(schema.mfaChallenges.userId, userIds));
   await tx.delete(schema.aiConversations).where(inArray(schema.aiConversations.userId, userIds));
   await tx.delete(schema.dashboardLayouts).where(inArray(schema.dashboardLayouts.userId, userIds));
