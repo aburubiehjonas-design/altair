@@ -10,6 +10,7 @@ import { useRouter } from "next/navigation";
 import { cn } from "@/components/ui/cn";
 import { moveShiftDnd, type DndResult } from "./actions";
 import { ValidatedMark } from "./validated-mark";
+import { gesteSansCoupure } from "@/lib/web/coupure-reseau";
 
 const TEMPLATE_MIME = "application/x-altair-template";
 const FAVORITE_ABSENCE_MIME = "application/x-altair-favorite-absence";
@@ -19,7 +20,7 @@ function useDrop() {
   const [msg, setMsg] = useState<DndResult | null>(null);
   const run = (p: Promise<DndResult>) =>
     start(async () => {
-      const r = await p;
+      const r = await gesteSansCoupure(p);
       setMsg(r);
       // v0.572 : plus de router.refresh() ici — l'action appelle déjà revalidatePath("/planning"), dont la réponse
       // apporte la page à jour ; le rafraîchissement en plus recalculait tout le planning une deuxième fois.

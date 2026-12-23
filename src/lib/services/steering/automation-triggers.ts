@@ -218,7 +218,7 @@ async function clockGaps(
             kind: "retard",
             severity: "warning",
             title: `${who} : arrivée ${g.lateMinutes} min après le shift prévu`,
-            detail: `${where} · prévu à ${g.firstStart} · seuil de la règle ${minutes} min`,
+            detail: `${where} · prévu à ${g.lateStart} · seuil de la règle ${minutes} min`,
             href,
             occurrenceKey: lateKey(row.employee.id, day),
           });

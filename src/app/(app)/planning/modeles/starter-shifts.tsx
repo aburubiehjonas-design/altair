@@ -4,6 +4,7 @@ import { Check } from "lucide-react";
 import { STARTER_SHIFTS, starterShiftHours } from "@/lib/team/starter-shifts";
 import { buttonClass } from "@/components/ui/primitives";
 import { saveStarterTemplatesAction, type ActionState } from "../actions";
+import { sansCoupure } from "@/lib/web/coupure-reseau";
 
 const init: ActionState = { status: "idle", message: null, fieldErrors: {} };
 
@@ -12,7 +13,7 @@ const init: ActionState = { status: "idle", message: null, fieldErrors: {} };
  * gardés en un clic. Rien n'est créé sans ce clic ; chacun se modifie ensuite.
  */
 export function StarterShifts({ establishmentId }: { establishmentId: string }) {
-  const [st, a, p] = useActionState(saveStarterTemplatesAction, init);
+  const [st, a, p] = useActionState(sansCoupure(saveStarterTemplatesAction), init);
   if (st.status === "success")
     return (
       <p role="status" className="text-sm font-semibold text-success">

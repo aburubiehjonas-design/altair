@@ -178,12 +178,14 @@ describe("Planning", () => {
 
   it("duplique la semaine en sautant les conflits", async () => {
     await setAbsence(A.ctx, { employeeId: waiter, date: NEXT, kind: "repos_hebdo" });
+    await db.update(schema.shifts).set({ meals: 1 }).where(eq(schema.shifts.id, s1));
     const r = await duplicateWeek(A.ctx, est, MON, NEXT);
     expect(r).toEqual({ copied: 3, skipped: 1 });
     const w = await getWeek(A.ctx, est, NEXT);
     expect(w.rows.find((x) => x.employee.id === cook)!.shifts.map((s) => [s.date, s.startTime, s.tag])).toEqual([
       [NEXT, "09:00", "Matin"],
     ]);
+    expect(w.rows.find((x) => x.employee.id === cook)!.shifts[0]!.meals).toBe(1);
     expect(w.unassigned).toHaveLength(1);
     await expect(duplicateWeek(A.ctx, est, "2026-12-14", "2026-12-21")).rejects.toThrow(/aucun shift/);
   });

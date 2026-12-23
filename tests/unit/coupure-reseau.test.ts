@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { MESSAGE_COUPURE, estCoupureReseau, sansCoupure } from "@/lib/web/coupure-reseau";
+import {
+  GESTE_COUPURE,
+  MESSAGE_COUPURE,
+  estCoupureReseau,
+  gesteSansCoupure,
+  sansCoupure,
+} from "@/lib/web/coupure-reseau";
 
 type S = { status: string; message: string | null };
 const idle: S = { status: "idle", message: null };
@@ -19,5 +25,25 @@ describe("Coupure de réseau pendant un envoi", () => {
   it("rend tel quel le retour d'une action qui aboutit", async () => {
     const done = { status: "success", message: "Enregistré" };
     expect(await sansCoupure<S>(async () => done)(idle, new FormData())).toBe(done);
+  });
+  it("garde les autres champs de l'état (erreurs par champ lues par les formulaires)", async () => {
+    const before = { ...idle, fieldErrors: {} };
+    const r = await sansCoupure<typeof before>(() => Promise.reject(new TypeError("Load failed")))(
+      before,
+      new FormData(),
+    );
+    expect(r).toEqual({ status: "error", message: MESSAGE_COUPURE, fieldErrors: {} });
+  });
+  it("geste du planning : la coupure devient un message, le reste passe", async () => {
+    expect(await gesteSansCoupure(Promise.reject(new TypeError("Failed to fetch")))).toEqual({
+      ok: false,
+      message: GESTE_COUPURE,
+    });
+    const e = new Error("panne");
+    await expect(gesteSansCoupure(Promise.reject(e))).rejects.toBe(e);
+    expect(await gesteSansCoupure(Promise.resolve({ ok: true, message: "Fait" }))).toEqual({
+      ok: true,
+      message: "Fait",
+    });
   });
 });

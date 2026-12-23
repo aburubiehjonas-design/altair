@@ -26,6 +26,7 @@ import { useKeptSubmit } from "@/components/ui/kept-submit";
 import { cn } from "@/components/ui/cn";
 import { confirmSubmit } from "@/components/ui/confirm-dialog";
 import { pluriel } from "@/lib/format/pluriel";
+import { sansCoupure } from "@/lib/web/coupure-reseau";
 
 const init: ActionState = { status: "idle", message: null, fieldErrors: {} };
 const Msg = ({ s }: { s: ActionState }) => (
@@ -68,9 +69,9 @@ export function ShiftEditor({
   defaults?: { employeeId?: string; team?: string; date: string };
   templates?: { id: string; name: string; startTime: string; endTime: string; team: string | null }[];
 }) {
-  const [s, a, p] = useActionState(saveShiftAction, init);
+  const [s, a, p] = useActionState(sansCoupure(saveShiftAction), init);
   const aSubmit = useKeptSubmit(s, a);
-  const [ds, da, dp] = useActionState(deleteShiftAction, init);
+  const [ds, da, dp] = useActionState(sansCoupure(deleteShiftAction), init);
   const daSubmit = useKeptSubmit(ds, da);
   const fe = s.fieldErrors;
   const v = shift ?? {
@@ -195,9 +196,9 @@ export function AbsenceEditor({
   date: string;
   existing: { id: string; label: string }[];
 }) {
-  const [s, a, p] = useActionState(setAbsenceAction, init);
+  const [s, a, p] = useActionState(sansCoupure(setAbsenceAction), init);
   const aSubmit = useKeptSubmit(s, a);
-  const [rs, ra] = useActionState(removeAbsenceAction, init);
+  const [rs, ra] = useActionState(sansCoupure(removeAbsenceAction), init);
   const raSubmit = useKeptSubmit(rs, ra);
   return (
     <div className="space-y-3">
@@ -269,7 +270,7 @@ export function AbsenceEditor({
 
 /** Publier, republier ou dépublier la semaine (barre du haut du planning). */
 export function WeekActions({ c, week, published }: { c: Ctx; week: string; published: boolean }) {
-  const [ps, pa, pp] = useActionState(publishWeekAction, init);
+  const [ps, pa, pp] = useActionState(sansCoupure(publishWeekAction), init);
   const paSubmit = useKeptSubmit(ps, pa);
   return (
     <div className="flex items-center gap-2" data-week-actions>
@@ -315,7 +316,7 @@ export function WeekActions({ c, week, published }: { c: Ctx; week: string; publ
 
 /** « Dupliquer la semaine précédente » (menu ⋯ du planning). */
 export function DuplicateWeekButton({ c, week }: { c: Ctx; week: string }) {
-  const [ds, da, dp] = useActionState(duplicateWeekAction, init);
+  const [ds, da, dp] = useActionState(sansCoupure(duplicateWeekAction), init);
   const daSubmit = useKeptSubmit(ds, da);
   return (
     <form action={da} onSubmit={daSubmit}>
@@ -349,7 +350,7 @@ export function TeamPublishButton({
   team: string;
   published: boolean;
 }) {
-  const [s, a, p] = useActionState(publishWeekAction, init);
+  const [s, a, p] = useActionState(sansCoupure(publishWeekAction), init);
   const aSubmit = useKeptSubmit(s, a);
   return (
     <form action={a} onSubmit={aSubmit} className="inline-flex items-center gap-2" data-team-publish={team}>
@@ -378,7 +379,7 @@ export function TeamPublishButton({
 
 /** Note du jour (ligne « Notes » du planning) : texte court, vide pour effacer. */
 export function DayNoteForm({ c, date, text }: { c: Ctx; date: string; text: string }) {
-  const [s, a, p] = useActionState(saveDayNoteAction, init);
+  const [s, a, p] = useActionState(sansCoupure(saveDayNoteAction), init);
   const aSubmit = useKeptSubmit(s, a);
   return (
     <form action={a} onSubmit={aSubmit} className="group/note flex items-center gap-1" data-day-note-form={date}>
@@ -428,9 +429,9 @@ export function ValidationForm({
     validated: boolean;
   };
 }) {
-  const [s, a, p] = useActionState(validateShiftAction, init);
+  const [s, a, p] = useActionState(sansCoupure(validateShiftAction), init);
   const aSubmit = useKeptSubmit(s, a);
-  const [us, ua, up] = useActionState(unvalidateShiftAction, init);
+  const [us, ua, up] = useActionState(sansCoupure(unvalidateShiftAction), init);
   const uaSubmit = useKeptSubmit(us, ua);
   return (
     <div className="space-y-3 border-t border-border pt-4">
@@ -505,7 +506,7 @@ export function ValidationForm({
 }
 
 export function ValidateDayButton({ c, date, pending }: { c: Ctx; date: string; pending: number }) {
-  const [s, a, p] = useActionState(validateDayAction, init);
+  const [s, a, p] = useActionState(sansCoupure(validateDayAction), init);
   const aSubmit = useKeptSubmit(s, a);
   return (
     <form action={a} onSubmit={aSubmit} className="space-y-1">
@@ -539,7 +540,7 @@ export function BudgetForm({
   salesForecastHt: string;
   hoursBudget: string;
 }) {
-  const [s, a, p] = useActionState(setBudgetAction, init);
+  const [s, a, p] = useActionState(sansCoupure(setBudgetAction), init);
   const aSubmit = useKeptSubmit(s, a);
   return (
     <form action={a} onSubmit={aSubmit} className="space-y-2">
@@ -601,7 +602,7 @@ function TemplateQuickAdd({
   templates: { id: string; name: string; startTime: string; endTime: string; team: string | null }[];
   defaults: { employeeId?: string; team?: string; date: string };
 }) {
-  const [s, a, p] = useActionState(addFromTemplateAction, init);
+  const [s, a, p] = useActionState(sansCoupure(addFromTemplateAction), init);
   const aSubmit = useKeptSubmit(s, a);
   return (
     <form
@@ -647,7 +648,7 @@ export function BulkDeleteForm({
   employees: { id: string; name: string; team: string }[];
   days: { date: string; label: string }[];
 }) {
-  const [s, a, p] = useActionState(bulkDeleteAction, init);
+  const [s, a, p] = useActionState(sansCoupure(bulkDeleteAction), init);
   const aSubmit = useKeptSubmit(s, a);
   const teams = [...new Set(employees.map((e) => e.team))];
   return (
@@ -724,7 +725,7 @@ export function TemplateForm({
     meals?: number;
   };
 }) {
-  const [s, a, p] = useActionState(saveTemplateAction, init);
+  const [s, a, p] = useActionState(sansCoupure(saveTemplateAction), init);
   const aSubmit = useKeptSubmit(s, a);
   const pre = template ? `tp-${template.id.slice(0, 8)}` : "tp-new";
   return (
@@ -825,7 +826,7 @@ export function TemplateForm({
 
 /** Étoile d'une absence dans « Absences en favori » (v0.318) : ajoute ou retire l'absence des favoris du planning. */
 export function FavoriteAbsenceToggle({ c, kind, label, on }: { c: Ctx; kind: string; label: string; on: boolean }) {
-  const [s, a, p] = useActionState(toggleFavoriteAbsenceAction, init);
+  const [s, a, p] = useActionState(sansCoupure(toggleFavoriteAbsenceAction), init);
   const aSubmit = useKeptSubmit(s, a);
   return (
     <form action={a} onSubmit={aSubmit} data-favorite-toggle={kind}>
@@ -853,7 +854,7 @@ export function FavoriteAbsenceToggle({ c, kind, label, on }: { c: Ctx; kind: st
 }
 
 export function DeleteTemplateButton({ c, id }: { c: Ctx; id: string }) {
-  const [s, a, p] = useActionState(deleteTemplateAction, init);
+  const [s, a, p] = useActionState(sansCoupure(deleteTemplateAction), init);
   const aSubmit = useKeptSubmit(s, a);
   return (
     <form action={a} onSubmit={aSubmit}>
