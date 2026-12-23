@@ -184,7 +184,10 @@ export function PayrollSettings({
           <p className="text-sm text-muted">Aucune version enregistrée.</p>
         ) : (
           <div className="overflow-x-auto">
-            <table className={tableClass}>
+            {/* Tour 17 (v0.881) : au téléphone, une carte par version (5 colonnes étaient hors de l'écran). */}
+            <table
+              className={`${tableClass} max-md:block max-md:w-full max-md:[&_tbody]:block max-md:[&_tbody_tr]:block max-md:[&_tbody_tr]:border-b max-md:[&_tbody_tr]:border-border max-md:[&_tbody_tr]:py-2 max-md:[&_td]:flex max-md:[&_td]:justify-between max-md:[&_td]:gap-3 max-md:[&_td]:border-0 max-md:[&_td]:py-0.5 max-md:[&_td]:text-right max-md:[&_td[data-label]]:before:shrink-0 max-md:[&_td[data-label]]:before:text-left max-md:[&_td[data-label]]:before:text-muted max-md:[&_td[data-label]]:before:content-[attr(data-label)] max-md:[&_thead]:sr-only`}
+            >
               <thead>
                 <tr>
                   <th>À partir du</th>
@@ -204,35 +207,39 @@ export function PayrollSettings({
               <tbody>
                 {versions.map((v) => (
                   <tr key={v.id} data-version={v.effectiveFrom}>
-                    <td>{frDate(v.effectiveFrom)}</td>
-                    <td className="num text-right">
+                    <td className="font-medium">{frDate(v.effectiveFrom)}</td>
+                    <td className="num text-right" data-label="Charges patronales">
                       {v.employerChargePct !== null ? (
                         pct(v.employerChargePct)
                       ) : (
                         <span className="text-muted">Version précédente</span>
                       )}
                     </td>
-                    <td className="num text-right">
+                    <td className="num text-right" data-label="Seuil d'alerte">
                       {v.laborAlertPct ? (
                         pct(v.laborAlertPct)
                       ) : (
                         <span className="text-muted">Version précédente, sinon objectif du budget</span>
                       )}
                     </td>
-                    <td className="num text-right">
+                    <td className="num text-right" data-label="Productivité min.">
                       {v.minProductivityHt ? (
                         `${v.minProductivityHt.replace(".", ",")} €/h`
                       ) : (
                         <span className="text-muted">Version précédente</span>
                       )}
                     </td>
-                    <td className="num text-right">
+                    <td className="num text-right" data-label="Repas">
                       {v.mealValue ? eur(v.mealValue) : <span className="text-muted">Version précédente</span>}
                     </td>
-                    <td className="text-xs">{v.sourceNote ?? "—"}</td>
-                    <td className="text-xs text-muted">{v.author}</td>
+                    <td className="text-xs" data-label="Origine du taux">
+                      {v.sourceNote ?? "—"}
+                    </td>
+                    <td className="text-xs text-muted" data-label="Saisi par">
+                      {v.author}
+                    </td>
                     {canEdit && (
-                      <td>
+                      <td className="max-md:justify-end max-md:pt-2">
                         <ActionForm
                           action={deletePayrollParametersAction}
                           hidden={{ id: v.id }}
