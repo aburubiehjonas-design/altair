@@ -36,7 +36,8 @@ function initialDraft(r: EmargementRow): Draft {
     };
   return {
     mode: "empty",
-    start: r.planned?.start ?? "",
+    // Départ oublié : l'arrivée pointée est gardée, il ne reste que la fin à saisir.
+    start: r.clocked.in?.time ?? r.planned?.start ?? "",
     end: r.planned?.end ?? "",
     pause: String(r.planned?.breakMinutes ?? 0),
     meal: false,

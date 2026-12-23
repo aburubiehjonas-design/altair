@@ -312,7 +312,12 @@ export default async function ClockDayPage({
                   Il est marqué « Saisie du responsable » avec votre nom et le motif.
                 </p>
                 {b.employees.length ? (
-                  <ActionForm action={manualEventAction} hidden={{ day }} submit="Ajouter" reset>
+                  <ActionForm
+                    action={manualEventAction}
+                    hidden={{ establishmentId: est.id, day }}
+                    submit="Ajouter"
+                    reset
+                  >
                     <div className="grid gap-2 sm:grid-cols-3">
                       <select
                         name="employeeId"

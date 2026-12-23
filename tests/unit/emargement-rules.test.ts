@@ -126,3 +126,22 @@ describe("Borne : service manqué (AP-12, audit applis v0.571)", () => {
     ).toBeNull();
   });
 });
+
+describe("départ oublié (audit RH 23/12)", () => {
+  it("la veille : « à traiter » ; service de nuit encore ouvert ou journée en cours : « en cours »", () => {
+    const shift = { id: "a", startTime: "10:00", endTime: "15:00", breakMinutes: 0 };
+    const base = { shift, validated: false, noShow: false, day: "2026-11-28", today: "2026-11-29" };
+    const open = (at: string) => buildSessions([{ kind: "in" as const, at: new Date(at) }]).sessions;
+    const now = new Date("2026-11-29T09:00:00+01:00");
+    expect(emargementStatus({ ...base, sessions: open("2026-11-28T10:00:00+01:00"), now })).toBe("a_traiter");
+    expect(emargementStatus({ ...base, sessions: open("2026-11-28T22:00:00+01:00"), now })).toBe("en_cours");
+    expect(
+      emargementStatus({
+        ...base,
+        today: base.day,
+        sessions: open("2026-11-28T10:00:00+01:00"),
+        now: new Date("2026-11-28T12:00:00+01:00"),
+      }),
+    ).toBe("en_cours");
+  });
+});

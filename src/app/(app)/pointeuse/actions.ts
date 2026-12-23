@@ -56,6 +56,7 @@ async function run(
 export async function manualEventAction(_p: FormState, f: FormData): Promise<FormState> {
   return run("clock.manage", "manual", async (ctx) => {
     const r = await addManualEvent(ctx, {
+      establishmentId: str(f, "establishmentId") || undefined,
       employeeId: str(f, "employeeId"),
       kind: str(f, "kind") as ClockKind,
       day: str(f, "day"),
