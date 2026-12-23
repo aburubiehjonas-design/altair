@@ -246,6 +246,30 @@ export async function lastPricesUnchecked(
     catalog.filter((c) => c.date && c.date > day).map((c) => c.id),
     dbx,
   );
+  // Prix posé à la création du produit, le jour même d'un achat : l'achat est forcément venu après, son prix l'emporte (C03-038).
+  const sameDay = opts.preferNewerCatalog
+    ? catalog.filter((c) => c.date && out.get(c.id)?.date === c.date && parisDate(c.createdAt) === c.date)
+    : [];
+  const H = schema.catalogPriceChanges;
+  const changed = new Set(
+    sameDay.length
+      ? (
+          await dbx
+            .selectDistinct({ id: H.itemId })
+            .from(H)
+            .where(
+              and(
+                eq(H.organizationId, ctx.organizationId),
+                anyUuid(
+                  H.itemId,
+                  sameDay.map((c) => c.id),
+                ),
+              ),
+            )
+        ).map((r) => r.id)
+      : [],
+  );
+  const typedAtCreation = new Set(sameDay.filter((c) => !changed.has(c.id)).map((c) => c.id));
   for (const c of catalog) {
     let cand: { price: string; date: string; supplier: string | null } | undefined;
     if ((c.date ?? "0001-01-01") <= day) cand = { price: c.price!, date: c.date ?? "", supplier: c.supplier };
@@ -257,7 +281,7 @@ export async function lastPricesUnchecked(
     if (!cand) continue;
     const cur = out.get(c.id);
     // À date égale, le prix catalogue l'emporte : une mercuriale appliquée le jour d'une réception est le prix du jour.
-    if (!cur || (opts.preferNewerCatalog && cand.date && cand.date >= cur.date))
+    if (!cur || (opts.preferNewerCatalog && cand.date && cand.date >= cur.date && !typedAtCreation.has(c.id)))
       out.set(c.id, {
         price: cand.price,
         date: cand.date,

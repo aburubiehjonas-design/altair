@@ -1,5 +1,6 @@
 "use client";
 import { trouve } from "@/lib/format/sans-accent";
+import { unitCount } from "@/lib/format/quantite";
 import { DialogKeyboard } from "@/components/ui/dialog-keyboard";
 import { searchRank } from "@/lib/purchasing/product-search";
 import Link from "next/link";
@@ -115,7 +116,9 @@ const lineHt = (it: CatalogItem, supplierId: string, amount: string) => {
 /** « Proposé : 2 colis de 12 » : la quantité et le colis que le bouton + ajoutera vraiment. */
 const proposedLabel = (it: CatalogItem, supplierId: string) => {
   const { size, label } = packOf(it, supplierId);
-  return `${formatQuantity(proposedFor(it, supplierId))} ${size ? `${(label ?? "Colis").toLowerCase()} de ${formatQuantity(size)}` : it.unit}`;
+  return size
+    ? `${unitCount(proposedFor(it, supplierId), label ?? "Colis")} de ${unitCount(size, it.unit)}`
+    : unitCount(proposedFor(it, supplierId), it.unit);
 };
 /** Produits par page (v0.257, demande du porteur) : 906 lignes d'un bloc rendaient le téléphone lent à chaque ajout. */
 const PAGE = 50;
@@ -963,8 +966,7 @@ export function CatalogShop({
                               </button>
                               <span className="w-24 text-center leading-tight">
                                 <span className="num block truncate text-body font-bold">
-                                  {formatQuantity(line.amount)}{" "}
-                                  {pk.size ? (pk.label ?? "colis").toLowerCase() : it.unit}
+                                  {unitCount(line.amount, pk.size ? (pk.label ?? "colis") : it.unit)}
                                 </span>
                                 {pk.size && (
                                   <span className="num block truncate text-xs text-muted">
@@ -1429,7 +1431,6 @@ export function CatalogShop({
                 type="button"
                 disabled={current <= 1}
                 onClick={() => goPage(current - 1)}
-                aria-label="Page précédente"
                 className="inline-flex h-12 items-center gap-1.5 rounded-2xl border border-border bg-surface px-4 text-body font-semibold shadow-xs touch-manipulation disabled:opacity-40"
               >
                 <ArrowLeft className="h-5 w-5" aria-hidden />
@@ -1451,7 +1452,6 @@ export function CatalogShop({
                 type="button"
                 disabled={current >= pages}
                 onClick={() => goPage(current + 1)}
-                aria-label="Page suivante"
                 className="inline-flex h-12 items-center gap-1.5 rounded-2xl border border-border bg-surface px-4 text-body font-semibold shadow-xs touch-manipulation disabled:opacity-40"
               >
                 Suivant
@@ -1664,7 +1664,7 @@ const ShopRow = memo(function ShopRow({
             {packPrice(offer.packSize, offer.unitPriceHt)}
             <span className="text-sm font-normal text-muted">
               {" "}
-              / {(offer.packLabel ?? "Colis").toLowerCase()} de {formatQuantity(offer.packSize)}
+              / {(offer.packLabel ?? "Colis").toLowerCase()} de {unitCount(offer.packSize, it.unit)}
             </span>
           </p>
           <p className="num text-meta text-muted">
@@ -1687,7 +1687,7 @@ const ShopRow = memo(function ShopRow({
     <div className="flex items-center gap-1" data-stepper>
       <button
         type="button"
-        aria-label="Retirer un"
+        aria-label={`Retirer un ${it.name}`}
         onClick={() => act.setLine(it.itemId, line.supplierId, step(line.amount, -1))}
         className="grid h-12 w-12 place-items-center rounded-2xl border border-border bg-surface touch-manipulation"
       >
@@ -1696,7 +1696,7 @@ const ShopRow = memo(function ShopRow({
       <CartQuantity name={it.name} amount={line.amount} onAmount={(v) => act.setLine(it.itemId, line.supplierId, v)} />
       <button
         type="button"
-        aria-label="Ajouter un"
+        aria-label={`Ajouter un ${it.name}`}
         onClick={() => act.setLine(it.itemId, line.supplierId, step(line.amount, 1))}
         className="grid h-12 w-12 place-items-center rounded-2xl bg-accent text-white touch-manipulation"
       >

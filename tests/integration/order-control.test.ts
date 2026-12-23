@@ -281,4 +281,17 @@ describe("Contrôle des commandes : commande, bon de livraison, facture Pennylan
     expect(row("ecart", "a_verifier")).toBe("ecart");
     expect(row("ok", "ecart")).toBe("ecart");
   });
+
+  it("demande d'avoir ouverte sans bon de livraison ni facture : « Avoir demandé », pas « à compléter » (C03-036)", () => {
+    const row = (open: number) =>
+      controlStatus({
+        orderStatus: "received",
+        bl: { state: "absent", status: null },
+        invoice: { state: "non_connecte", status: null },
+        credits: { open, creditedHt: Money.zero() },
+        acknowledged: false,
+      } as unknown as Parameters<typeof controlStatus>[0]).status;
+    expect(row(1)).toBe("avoir");
+    expect(row(0)).toBe("a_completer");
+  });
 });

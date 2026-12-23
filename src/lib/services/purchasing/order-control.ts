@@ -127,6 +127,8 @@ export function controlStatus(
       return { status: r.credits.open > 0 ? "avoir" : "traite", missing };
     return { status: r.acknowledged ? "traite" : "ecart", missing };
   }
+  // Demande d'avoir en cours sans document comparé (C03-036) : le litige est ouvert, la commande n'est pas « à compléter ».
+  if (r.credits.open > 0) return { status: "avoir", missing };
   const invoiceOk = r.invoice.status === "ok";
   return {
     status:

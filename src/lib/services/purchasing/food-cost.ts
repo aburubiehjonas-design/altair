@@ -15,8 +15,8 @@ import { getInventory } from "@/lib/services/purchasing/stock";
 import { theoreticalGap } from "@/lib/services/purchasing/theoretical-stock";
 
 const SOURCE_LABEL: Record<string, string> = {
-  csv_altair_v1: "Fichier de ventes importé (format ALTAIR v1)",
-  csv_altair_v2: "Fichier de ventes importé (format ALTAIR v2)",
+  csv_altair_v1: "Fichier de ventes importé",
+  csv_altair_v2: "Fichier de ventes importé",
   cashpad: "Caisse Cashpad",
 };
 

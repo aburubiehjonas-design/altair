@@ -275,7 +275,7 @@ export default async function CreditRequestPage({
             <p className="text-muted">
               Créée le {day(r.requestDate)}
               {r.sentAt ? ` · envoyée le ${day(todayParis(r.sentAt))}` : ""}
-              {!supplier.email && open ? " · aucun e-mail sur la fiche fournisseur" : ""}.
+              {!sendable && open ? " · aucun e-mail sur la fiche fournisseur" : ""}.
             </p>
             {receipts.length > 0 && (
               <ul className="space-y-1.5" data-credit-receipts>
