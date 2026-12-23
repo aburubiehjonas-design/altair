@@ -339,6 +339,7 @@ const EXACT: Record<string, string> = {
   "organization.stock_valuation": "Méthode de valorisation du stock modifiée",
   "org.require_mfa": "Double authentification exigée",
   "establishment.prefill_siret": "Fiche remplie depuis le SIRET",
+  "establishment.ape_naf2025": "Code APE mis à jour (nomenclature 2027)",
   "employer.signature_set": "Signature de l'employeur enregistrée",
   "employer.initials_set": "Paraphe de l'employeur enregistré",
   "employer.stamp_set": "Tampon de l'employeur enregistré",

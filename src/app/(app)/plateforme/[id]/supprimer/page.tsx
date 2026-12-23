@@ -41,7 +41,7 @@ export default async function DeleteClientPage({ params }: { params: Promise<{ i
         {c.name}
       </Link>
       <Card>
-        <h1 className="mb-4 text-xl font-bold text-fg">Supprimer « {c.name} »</h1>
+        <h2 className="mb-4 text-xl font-bold text-fg">Supprimer « {c.name} »</h2>
         {blocker ? (
           <Alert tone="warning" title={blocker} />
         ) : (

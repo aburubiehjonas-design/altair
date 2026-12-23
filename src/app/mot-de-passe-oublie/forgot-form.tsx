@@ -13,7 +13,10 @@ export function ForgotForm() {
       <div role="status" className="space-y-3 text-sm" data-forgot-done>
         <p>Si un compte existe avec cette adresse, un lien vient de partir (valable 1 heure).</p>
         <p className="text-muted">Rien reçu ? Regardez les indésirables ou demandez un lien à votre responsable.</p>
-        <Link href="/login" className="text-accent hover:underline">
+        <Link
+          href="/login"
+          className="text-accent hover:underline inline-flex min-h-6 items-center pointer-coarse:min-h-11"
+        >
           Retour à la connexion
         </Link>
       </div>
@@ -42,7 +45,10 @@ export function ForgotForm() {
         {pending ? "Envoi…" : "Recevoir le lien"}
       </Button>
       <p className="text-center text-sm">
-        <Link href="/login" className="text-accent hover:underline">
+        <Link
+          href="/login"
+          className="text-accent hover:underline inline-flex min-h-6 items-center pointer-coarse:min-h-11"
+        >
           Retour à la connexion
         </Link>
       </p>

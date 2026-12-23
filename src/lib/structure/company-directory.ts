@@ -5,6 +5,7 @@
  * Structure de la réponse relevée le 30/11/2026 sur un appel réel (voir INTEGRATION_REGISTRY.md, « sirene_public »).
  */
 import { compactDigits, isValidSiret } from "./identifiers";
+import { apeInForce, parisDay } from "./naf";
 
 export const DIRECTORY_URL = "https://recherche-entreprises.api.gouv.fr/search";
 
@@ -51,7 +52,7 @@ function streetOf(e: Obj, postal: string | null, city: string | null): string | 
 }
 
 /** Lit la réponse de l'annuaire pour le SIRET demandé. null si aucun établissement ne porte ce SIRET. */
-export function parseDirectoryResponse(json: unknown, siret: string): DirectoryRecord | null {
+export function parseDirectoryResponse(json: unknown, siret: string, today = parisDay()): DirectoryRecord | null {
   for (const r of arr(obj(json)?.results)) {
     const res = obj(r);
     if (!res) continue;
@@ -85,7 +86,7 @@ export function parseDirectoryResponse(json: unknown, siret: string): DirectoryR
       addressLine: streetOf(e, postalCode, city) ? title(streetOf(e, postalCode, city)!) : null,
       postalCode,
       city: city ? title(city) : null,
-      apeCode: ape && /^\d{2}\.\d{2}[A-Z]$/.test(ape) ? ape : null,
+      apeCode: apeInForce(ape, str(e.activite_principale_naf25), today),
       idcc,
       closed: str(e.etat_administratif) === "F",
       leader,
@@ -107,6 +108,7 @@ const defaultFetcher: DirectoryFetcher = async (url) => {
 export async function lookupSiret(
   raw: string,
   fetcher: DirectoryFetcher = defaultFetcher,
+  today = parisDay(),
 ): Promise<DirectoryRecord | null> {
   const siret = compactDigits(raw);
   if (!siret || !isValidSiret(siret))
@@ -123,7 +125,7 @@ export async function lookupSiret(
     throw new DirectoryError("Annuaire des entreprises très sollicité : réessayez dans une minute.");
   if (!res.ok)
     throw new DirectoryError(`Annuaire des entreprises indisponible (code ${res.status}) : réessayez plus tard.`);
-  return parseDirectoryResponse(await res.json(), siret);
+  return parseDirectoryResponse(await res.json(), siret, today);
 }
 
 /** Une entreprise proposée à la saisie d'un nom (fiche fournisseur, v0.196) : son siège, ou l'établissement qui porte le SIRET tapé. */
