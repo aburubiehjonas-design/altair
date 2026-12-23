@@ -8,9 +8,11 @@ import { FinancialInputError, fixedChargeKind, FIXED_FREQUENCIES } from "@/lib/f
 import { createExpense, deleteExpense } from "@/lib/services/finance/expenses";
 import { PeriodClosedError } from "@/lib/services/finance/period-guard";
 import type { FormState } from "@/components/ui/action-form";
+import { asForm } from "@/lib/web/action-args";
 
 /** Ajout d'une charge fixe en quatre champs : quoi, combien, à quelle fréquence, depuis quand (v0.568). */
 export async function createFixedChargeAction(_prev: FormState, form: FormData): Promise<FormState> {
+  form = asForm(form);
   const s = await requirePage("expenses.create");
   const kind = fixedChargeKind(String(form.get("kind") ?? ""));
   if (!kind) return { status: "error", message: "Choisissez le type de charge." };
@@ -43,6 +45,7 @@ export async function createFixedChargeAction(_prev: FormState, form: FormData):
 
 /** Retrait d'une charge fixe saisie : suppression logique tracée (motif conservé dans l'audit). */
 export async function deleteFixedChargeAction(form: FormData): Promise<void> {
+  form = asForm(form);
   return quietAction("deleteFixedChargeAction", async () => {
     const s = await requirePage("expenses.delete");
     await deleteExpense(s.ctx, { id: String(form.get("id") ?? ""), reason: "Retirée des charges fixes" });

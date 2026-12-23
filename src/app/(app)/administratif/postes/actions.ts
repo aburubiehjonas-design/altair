@@ -18,6 +18,7 @@ import { deliverAfterResponse } from "@/lib/web/mail-after";
 import { pluriel } from "@/lib/format/pluriel";
 import { DomainError } from "@/lib/errors";
 import type { FormState } from "@/components/ui/action-form";
+import { asForm } from "@/lib/web/action-args";
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "");
 function fail(e: unknown): FormState {
@@ -30,6 +31,7 @@ const refresh = () => revalidatePath("/administratif", "layout");
 
 /** Fiche écrite, ou importée en PDF quand un fichier est joint. */
 export async function saveSheetAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("compliance.manage");
   return uneSeuleFois(f, s.ctx.userId, async () => {
     const id = str(f, "id") || null;
@@ -76,6 +78,7 @@ export async function saveSheetAction(_p: FormState, f: FormData): Promise<FormS
 }
 
 export async function createMissingAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("compliance.manage");
   return uneSeuleFois(f, s.ctx.userId, async () => {
     try {
@@ -94,6 +97,7 @@ export async function createMissingAction(_p: FormState, f: FormData): Promise<F
 }
 
 export async function sendSheetAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("team.manage");
   return uneSeuleFois(f, s.ctx.userId, async () => {
     const employee = str(f, "employeeId");
@@ -118,6 +122,7 @@ export async function sendSheetAction(_p: FormState, f: FormData): Promise<FormS
 }
 
 export async function archiveSheetAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("compliance.manage");
   try {
     await archiveJobSheet(s.ctx, str(f, "id"));

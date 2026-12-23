@@ -6,6 +6,7 @@ import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { FinancialInputError } from "@/lib/finance";
 import { ProfitError, resetCorporateTaxSettings, saveCorporateTaxSettings } from "@/lib/services/finance/profit";
 import type { FormState } from "@/components/ui/action-form";
+import { asForm } from "@/lib/web/action-args";
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "");
 
@@ -20,6 +21,7 @@ function fail(e: unknown): FormState {
 
 /** Paramètres de l'impôt sur les sociétés estimé d'une société (droit « budget.manage », audit côté service). */
 export async function saveTaxSettingsAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("budget.manage");
   try {
     await saveCorporateTaxSettings(s.ctx, {
@@ -38,6 +40,7 @@ export async function saveTaxSettingsAction(_p: FormState, f: FormData): Promise
 }
 
 export async function resetTaxSettingsAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("budget.manage");
   try {
     await resetCorporateTaxSettings(s.ctx, str(f, "companyId"));

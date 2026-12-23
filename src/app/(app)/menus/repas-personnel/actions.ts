@@ -6,6 +6,7 @@ import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { FinancialInputError, formatEUR } from "@/lib/finance";
 import { StaffMealError, cancelStaffMeal, recordStaffMeals } from "@/lib/services/haccp/staff-meals";
 import type { FormState } from "@/components/ui/action-form";
+import { asForm } from "@/lib/web/action-args";
 
 function toError(e: unknown): FormState {
   if (e instanceof ZodError)
@@ -18,6 +19,7 @@ function toError(e: unknown): FormState {
 const str = (f: FormData, k: string) => String(f.get(k) ?? "");
 
 export async function recordStaffMealAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("stock.manage");
   try {
     const r = await recordStaffMeals(s.ctx, {
@@ -44,6 +46,7 @@ export async function recordStaffMealAction(_p: FormState, f: FormData): Promise
 }
 
 export async function cancelStaffMealAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("stock.manage");
   try {
     await cancelStaffMeal(s.ctx, str(f, "id"), str(f, "reason"));

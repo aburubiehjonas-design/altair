@@ -5,11 +5,13 @@ import { DirectoryError, lookupCompanyForForm } from "@/lib/services/account/com
 import type { CompanyFacts } from "@/lib/structure/company-facts";
 import { AddressDirectoryError, searchAddresses, type AddressKind } from "@/lib/structure/address-directory";
 import type { AddressLookupState } from "@/app/(app)/equipe/actions";
+import { asText } from "@/lib/web/action-args";
 
 export type SiretLookupResult = { ok: true; facts: CompanyFacts } | { ok: false; error: string };
 
 /** Fiche de l'annuaire public pour un SIRET ou un SIREN tapé (Structure et administration, Mentions employeur). */
 export async function lookupSiretAction(raw: string): Promise<SiretLookupResult> {
+  raw = asText(raw);
   const s = await requirePage();
   try {
     return { ok: true, facts: await lookupCompanyForForm(s.ctx, String(raw ?? "").slice(0, 30)) };
@@ -30,6 +32,7 @@ export async function lookupStructureAddressAction(
   q: string,
   kind: AddressKind = "address",
 ): Promise<AddressLookupState> {
+  q = asText(q);
   await requirePage("structure.manage");
   try {
     return {

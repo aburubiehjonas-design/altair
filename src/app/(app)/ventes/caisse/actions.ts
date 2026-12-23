@@ -12,6 +12,7 @@ import {
 } from "@/lib/services/finance/cashpad";
 import { cashpadSummary } from "@/lib/cashpad/summary";
 import type { FormState } from "@/components/ui/action-form";
+import { asForm } from "@/lib/web/action-args";
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "");
 function fail(e: unknown): FormState {
@@ -35,6 +36,7 @@ const tested = (r: { ok: boolean; error: string | null; closures: number; sample
       };
 
 export async function saveCashpadAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("connect.manage");
   try {
     const r = await saveCashpadAccess(s.ctx, str(f, "establishmentId"), {
@@ -51,6 +53,7 @@ export async function saveCashpadAction(_p: FormState, f: FormData): Promise<For
 }
 
 export async function testCashpadAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("connect.manage");
   try {
     const r = await testCashpad(s.ctx, str(f, "establishmentId"));
@@ -62,6 +65,7 @@ export async function testCashpadAction(_p: FormState, f: FormData): Promise<For
 }
 
 export async function syncCashpadAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("sales.import");
   try {
     const r = await syncCashpad(s.ctx, str(f, "establishmentId"));
@@ -73,6 +77,7 @@ export async function syncCashpadAction(_p: FormState, f: FormData): Promise<For
 }
 
 export async function disconnectCashpadAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("connect.manage");
   try {
     await disconnectCashpad(s.ctx, str(f, "establishmentId"));

@@ -4,6 +4,7 @@ import { requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { MediaError, setMediaArchived, updateMedia, uploadMedia } from "@/lib/services/marketing/media";
 import type { FormState } from "@/components/ui/action-form";
+import { asForm } from "@/lib/web/action-args";
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "");
 function fail(e: unknown, what: string): FormState {
@@ -14,6 +15,7 @@ function fail(e: unknown, what: string): FormState {
 
 /** Une photo par appel (limite de 5 Mo des envois) : la page envoie les photos choisies l'une après l'autre. */
 export async function uploadGooglePhotoAction(f: FormData): Promise<{ ok: true } | { ok: false; message: string }> {
+  f = asForm(f);
   const s = await requirePage("marketing.manage");
   const file = f.get("photo");
   if (!(file instanceof File) || !file.size) return { ok: false, message: "Choisissez une photo." };
@@ -34,6 +36,7 @@ export async function uploadGooglePhotoAction(f: FormData): Promise<{ ok: true }
 }
 
 export async function renameGooglePhotoAction(_: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("marketing.manage");
   try {
     await updateMedia(s.ctx, str(f, "id"), { title: str(f, "title"), tags: str(f, "tags") });
@@ -45,6 +48,7 @@ export async function renameGooglePhotoAction(_: FormState, f: FormData): Promis
 }
 
 export async function archiveGooglePhotoAction(_: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("marketing.manage");
   try {
     await setMediaArchived(s.ctx, str(f, "id"), true);

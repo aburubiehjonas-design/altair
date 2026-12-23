@@ -35,6 +35,7 @@ import {
   type OrderLinesInput,
   type ReceptionInput,
 } from "@/lib/services/purchasing/orders";
+import { asForm } from "@/lib/web/action-args";
 
 export type OrderState = { status: "idle" | "success" | "error"; message: string | null };
 
@@ -54,6 +55,7 @@ function toError(e: unknown): OrderState {
 const str = (f: FormData, k: string) => String(f.get(k) ?? "");
 
 export async function createOrderAction(_p: OrderState, f: FormData): Promise<OrderState> {
+  f = asForm(f);
   const s = await requirePage("purchases.manage");
   let id: string;
   try {
@@ -74,6 +76,7 @@ export async function createOrderAction(_p: OrderState, f: FormData): Promise<Or
 
 /** Brouillon : payload JSON { expectedDate, comment, lines } ; intent save | send. */
 export async function saveOrderAction(_p: OrderState, f: FormData): Promise<OrderState> {
+  f = asForm(f);
   const s = await requirePage("purchases.manage");
   const id = str(f, "id");
   let payload: OrderLinesInput;
@@ -119,6 +122,7 @@ export async function saveOrderAction(_p: OrderState, f: FormData): Promise<Orde
 }
 
 export async function confirmOrderAction(f: FormData): Promise<void> {
+  f = asForm(f);
   return quietAction("confirmOrderAction", async () => {
     const s = await requirePage("purchases.manage");
     await confirmOrder(s.ctx, str(f, "id"));
@@ -127,6 +131,7 @@ export async function confirmOrderAction(f: FormData): Promise<void> {
 }
 
 export async function cancelOrderAction(_p: OrderState, f: FormData): Promise<OrderState> {
+  f = asForm(f);
   const s = await requirePage("purchases.manage");
   try {
     await cancelOrder(s.ctx, str(f, "id"), str(f, "reason"));
@@ -138,6 +143,7 @@ export async function cancelOrderAction(_p: OrderState, f: FormData): Promise<Or
 }
 
 export async function deleteDraftOrderAction(f: FormData): Promise<void> {
+  f = asForm(f);
   return quietAction("deleteDraftOrderAction", async () => {
     const s = await requirePage("purchases.manage");
     await deleteDraftOrder(s.ctx, str(f, "id"));
@@ -148,6 +154,7 @@ export async function deleteDraftOrderAction(f: FormData): Promise<void> {
 
 /** Réception : champs rq:<lineId>, rp:<lineId>, rn:<lineId>. */
 export async function receiveOrderAction(_p: OrderState, f: FormData): Promise<OrderState> {
+  f = asForm(f);
   const s = await requirePage("purchases.manage");
   const ids = [...new Set([...f.keys()].filter((k) => k.startsWith("rq:")).map((k) => k.slice(3)))];
   const input: ReceptionInput = {
@@ -221,6 +228,7 @@ export async function receiveOrderAction(_p: OrderState, f: FormData): Promise<O
 
 /** Commander à nouveau : nouveau brouillon prérempli depuis une commande précédente. */
 export async function reorderAction(_p: OrderState, f: FormData): Promise<OrderState> {
+  f = asForm(f);
   const s = await requirePage("purchases.manage");
   let id: string;
   try {
@@ -234,6 +242,7 @@ export async function reorderAction(_p: OrderState, f: FormData): Promise<OrderS
 
 /** Photo (réduite dans le navigateur) ou PDF du bon de livraison : lecture automatique et comparaison avec la commande. */
 export async function scanDeliveryNoteAction(_p: OrderState, f: FormData): Promise<OrderState> {
+  f = asForm(f);
   const s = await requirePage("purchases.manage");
   const id = str(f, "id");
   const file = f.get("file");
@@ -260,6 +269,7 @@ export async function scanDeliveryNoteAction(_p: OrderState, f: FormData): Promi
 
 /** Retirer le bon de livraison lu (mauvaise photo, mauvais document). */
 export async function removeDeliveryNoteScanAction(f: FormData): Promise<void> {
+  f = asForm(f);
   return quietAction("removeDeliveryNoteScanAction", async () => {
     const s = await requirePage("purchases.manage");
     const id = str(f, "id");
@@ -269,6 +279,7 @@ export async function removeDeliveryNoteScanAction(f: FormData): Promise<void> {
 }
 
 export async function acknowledgeSupplierGapsAction(f: FormData): Promise<void> {
+  f = asForm(f);
   return quietAction("acknowledgeSupplierGapsAction", async () => {
     const s = await requirePage("purchases.manage");
     await acknowledgeSupplierGaps(s.ctx, str(f, "id"));
@@ -278,6 +289,7 @@ export async function acknowledgeSupplierGapsAction(f: FormData): Promise<void> 
 
 /** Validation en un clic (v0.401) : la commande part chez le fournisseur, par e-mail si sa fiche a une adresse. */
 export async function approveOrderAction(_p: OrderState, f: FormData): Promise<OrderState> {
+  f = asForm(f);
   const s = await requirePage("purchases.approve");
   const id = str(f, "id");
   let number: string,
@@ -298,6 +310,7 @@ export async function approveOrderAction(_p: OrderState, f: FormData): Promise<O
 }
 
 export async function rejectOrderAction(_p: OrderState, f: FormData): Promise<OrderState> {
+  f = asForm(f);
   const s = await requirePage("purchases.approve");
   try {
     await rejectOrder(s.ctx, str(f, "id"), str(f, "reason"));
@@ -310,6 +323,7 @@ export async function rejectOrderAction(_p: OrderState, f: FormData): Promise<Or
 
 /** Budgets de la semaine par poste (v0.401) : champs cuisine, bar, salle, entretien ; vide = pas de budget. */
 export async function saveBudgetsAction(_p: OrderState, f: FormData): Promise<OrderState> {
+  f = asForm(f);
   const s = await requirePage("purchases.view");
   try {
     await saveBudgets(s.ctx, str(f, "establishmentId"), {

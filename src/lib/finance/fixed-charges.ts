@@ -55,7 +55,7 @@ export const fixedChargeKind = (code: string) => FIXED_CHARGE_KINDS.find((k) => 
 
 /** Mois « AAAA-MM » valide ou null. */
 export function parseMonth(v: string | undefined | null): string | null {
-  if (!v || !/^\d{4}-(0[1-9]|1[0-2])$/.test(v)) return null;
+  if (!v || !/^(19|20|21)\d{2}-(0[1-9]|1[0-2])$/.test(v)) return null;
   const y = Number(v.slice(0, 4));
   return y >= 2000 && y <= 2100 ? v : null;
 }

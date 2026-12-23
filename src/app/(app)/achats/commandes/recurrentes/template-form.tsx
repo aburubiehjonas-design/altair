@@ -7,6 +7,7 @@ import { useKeptSubmit } from "@/components/ui/kept-submit";
 import { WEEKDAYS } from "@/lib/purchasing/order-day";
 import { frNum, isNum, normNum } from "@/lib/ui/quantity-input";
 import { saveTemplateAction } from "./actions";
+import { sansCoupure } from "@/lib/web/coupure-reseau";
 
 type Item = { id: string; name: string; unit: string; packSize: string | null; packLabel: string | null };
 
@@ -29,7 +30,7 @@ export function TemplateForm({
     lines: { itemId: string; amount: string }[];
   };
 }) {
-  const [s, a, p] = useActionState(saveTemplateAction, IDLE);
+  const [s, a, p] = useActionState(sansCoupure(saveTemplateAction), IDLE);
   const aSubmit = useKeptSubmit(s, a);
   const [head, setHead] = useState({
     establishmentId: initial.establishmentId,

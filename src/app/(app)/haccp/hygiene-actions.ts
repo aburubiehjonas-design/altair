@@ -7,6 +7,7 @@ import { HaccpError } from "@/lib/haccp/errors";
 import { checkRecallsNow } from "@/lib/services/haccp/product-recalls";
 import type { FormState } from "@/components/ui/action-form";
 import { pluriel } from "@/lib/format/pluriel";
+import { asForm } from "@/lib/web/action-args";
 
 export async function toHygieneError(e: unknown): Promise<FormState> {
   if (e instanceof ZodError)
@@ -17,6 +18,7 @@ export async function toHygieneError(e: unknown): Promise<FormState> {
 }
 
 export async function checkRecallsNowAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("haccp.record");
   let r: { opened: number; checked: number };
   try {

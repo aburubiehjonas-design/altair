@@ -7,10 +7,11 @@ import { Pager } from "@/components/ui/pager";
 import { Badge, Card, EmptyState, PageHeader } from "@/components/ui/primitives";
 import { OPERATIONS_PAGE, listOperations, type OperationFilter } from "@/lib/services/finance/bank-operations";
 import { loadScope } from "../../scope-data";
+import { pageParam, param } from "@/lib/web/params";
 
 export const metadata: Metadata = { title: "Opérations" };
 const day = (d: string | null) => (d ? d.split("-").reverse().join("/") : "—");
-const one = (v: string | string[] | undefined) => (typeof v === "string" ? v : "");
+const one = param;
 
 /** Opérations bancaires lues dans Pennylane : celles à justifier d'abord (lot 3 « Pennylane dans ALTAIR »). */
 export default async function MovementsPage({
@@ -25,7 +26,7 @@ export default async function MovementsPage({
   if (!est) return <EmptyState title="Aucun établissement accessible" />;
   const filter: OperationFilter = one(sp.voir) === "toutes" ? "toutes" : "a_justifier";
   const q = one(sp.q).slice(0, 60);
-  const list = await listOperations(s.ctx, est, { filter, q, page: Number(sp.p) || 1 });
+  const list = await listOperations(s.ctx, est, { filter, q, page: pageParam(sp.p) });
   const href = (o: Record<string, string>) =>
     `/banque/mouvements?${new URLSearchParams(Object.fromEntries(Object.entries({ e: est, voir: filter, q, ...o }).filter(([, v]) => v)))}`;
   return (

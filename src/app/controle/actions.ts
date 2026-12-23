@@ -7,6 +7,7 @@ import type { HaccpCoolingSummary, HaccpShareCount } from "@/lib/services/haccp/
 import { publicAdminShareView } from "@/lib/services/administratif/administratif-share";
 import { publicRhShareView } from "@/lib/services/team/rh-inspection";
 import { todayParis } from "@/lib/web/scope";
+import { asText } from "@/lib/web/action-args";
 
 /** Jetons invalides tolérés par adresse IP sur 15 minutes avant blocage (choix ALTAIR). */
 const MAX_BAD_TOKENS = 10;
@@ -57,6 +58,7 @@ export type ShareInfo =
     };
 
 export async function shareInfoAction(token: string): Promise<ShareInfo | null> {
+  token = asText(token);
   const { ip } = await requestMeta();
   if ((await countRecent(ip, "share", 15)) >= MAX_BAD_TOKENS) return null;
   try {

@@ -9,12 +9,14 @@ import { isPlanningOnly } from "@/lib/team/access-parts";
 import { todayParis } from "@/lib/web/scope";
 import { searchPages } from "@/lib/search/pages";
 import { menuCategories } from "../menu-categories";
+import { asText } from "@/lib/web/action-args";
 
 /**
  * Recherche rapide (Ctrl K, UX-05) : mêmes droits que la page /recherche (« dashboard.view », organisation et
  * établissements de la personne). Rien pour une tablette, un compte « Mon planning seulement » ou une session expirée.
  */
 export async function quickSearchAction(raw: string): Promise<SearchGroup[]> {
+  raw = asText(raw);
   const s = await currentSession();
   if (!s?.ctx || !s.org || s.tablet || isPlanningOnly(s.ctx) || !hasPermission(s.ctx, "dashboard.view")) return [];
   const ctx = s.ctx;

@@ -4,6 +4,7 @@ import { requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import type { FormState } from "@/components/ui/action-form";
 import { AdsError, chooseMetaAdAccount, disconnectMetaAds, setAdBudget } from "@/lib/services/marketing/ads";
+import { asForm } from "@/lib/web/action-args";
 
 const fail = (e: unknown, what: string): FormState => {
   if (e instanceof AdsError || e instanceof PermissionDeniedError) return { status: "error", message: e.message };
@@ -13,6 +14,7 @@ const fail = (e: unknown, what: string): FormState => {
 
 /** Budget mensuel prévu (comparaison et alertes seulement : ALTAIR ne dépense rien). */
 export async function setAdBudgetAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("marketing.manage");
   const platform = f.get("platform") === "google" ? "google" : "meta";
   try {
@@ -25,6 +27,7 @@ export async function setAdBudgetAction(_p: FormState, f: FormData): Promise<For
 }
 
 export async function chooseAdAccountAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("connect.manage");
   try {
     await chooseMetaAdAccount(s.ctx, String(f.get("establishmentId") ?? ""), String(f.get("accountId") ?? ""));
@@ -36,6 +39,7 @@ export async function chooseAdAccountAction(_p: FormState, f: FormData): Promise
 }
 
 export async function disconnectAdsAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("connect.manage");
   try {
     await disconnectMetaAds(s.ctx, String(f.get("establishmentId") ?? ""));

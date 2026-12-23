@@ -5,11 +5,13 @@ import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { SeoError } from "@/lib/services/marketing/seo";
 import { setChosenKeyword } from "@/lib/services/marketing/keywords";
 import type { FormState } from "@/components/ui/action-form";
+import { asForm } from "@/lib/web/action-args";
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "");
 
 /** Ajoute ou retire un mot-clé de « Mes mots-clés » (fiche Référencement). */
 export async function toggleKeywordAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("marketing.manage");
   const on = str(f, "on") === "1";
   try {

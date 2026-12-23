@@ -4,9 +4,11 @@ import { redirect } from "next/navigation";
 import { requirePage } from "@/lib/auth/session";
 import { remindCreditRequest } from "@/lib/services/finance/credit-auto";
 import { CreditRequestError } from "@/lib/services/finance/credit-requests";
+import { asForm } from "@/lib/web/action-args";
 
 /** « Relancer » (ou « Envoyer » si la demande n'est pas encore partie) depuis le contrôle des commandes : un seul clic. */
 export async function remindCreditAction(f: FormData): Promise<void> {
+  f = asForm(f);
   const s = await requirePage("purchases.manage");
   const id = String(f.get("id") ?? "");
   const back = String(f.get("back") ?? "/achats/controle");

@@ -1,4 +1,5 @@
 "use client";
+import { heuresSaisies } from "@/lib/format/heures-saisies";
 import { useState } from "react";
 import { Input, Label, Select } from "@/components/ui/primitives";
 import { hourlyFromMonthly, monthlyFromHourly } from "@/lib/team/salary";
@@ -153,7 +154,7 @@ export function ContractFields({
     const next = { ...pay, [k]: v };
     // Taux ou salaire saisi avant la durée : 35 h par défaut (affiché et modifiable), pour que le calcul se fasse aussitôt.
     if (k !== "weeklyHours" && v.trim() && !next.weeklyHours.trim()) next.weeklyHours = "35";
-    const w = raw(next.weeklyHours);
+    const w = heuresSaisies(next.weeklyHours);
     if (k === "monthlyGross")
       next.hourlyRateGross = v.trim() ? fr(hourlyFromMonthly(raw(v), w)) || next.hourlyRateGross : "";
     else if (k === "hourlyRateGross")
