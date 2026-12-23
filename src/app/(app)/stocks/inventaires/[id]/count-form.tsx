@@ -417,7 +417,8 @@ export function CountForm({
 }
 
 const EMPTY_ENTRY: Entry = { packs: "", units: "" };
-const entryTotal = (e: Entry | undefined, packSize: string | null) => (e ? packTotal(e.packs, e.units, packSize) : null);
+const entryTotal = (e: Entry | undefined, packSize: string | null) =>
+  e ? packTotal(e.packs, e.units, packSize) : null;
 const entryInvalid = (e: Entry | undefined) =>
   !!e && ((e.packs.trim() !== "" && !isNum(e.packs)) || (e.units.trim() !== "" && !isNum(e.units)));
 

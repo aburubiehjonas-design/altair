@@ -67,7 +67,8 @@ function DocStatus({ status, gapCount }: { status: DocCheck; gapCount: number })
 
 const PAGE = 30;
 /** Sur téléphone : intitulé à gauche, contenu à droite (une ligne par document) ; côte à côte dès la tablette. */
-const DOC = "rounded-lg bg-muted/5 p-3 max-md:flex max-md:items-baseline max-md:justify-between max-md:gap-3 max-md:py-2";
+const DOC =
+  "rounded-lg bg-muted/5 p-3 max-md:flex max-md:items-baseline max-md:justify-between max-md:gap-3 max-md:py-2";
 const DOC_BODY = "max-md:text-right";
 
 export function OrderCards({ rows, canManage }: { rows: OrderControlView[]; canManage: boolean }) {
