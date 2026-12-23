@@ -24,6 +24,8 @@
 **23/12/2026 (v0.841)** : RH : un salarié prêté est prévenu des horaires publiés par le restaurant qui l'accueille.
 
 **23/12/2026 (v0.840.1)** : suivi des erreurs dans Sentry (offre gratuite, Allemagne) : chaque panne arrive avec le fichier et la ligne, sans compte, restaurant ni contenu saisi (K-826).
+**23/12/2026 (v0.879)** : un lien reçu par e-mail ouvert sans réseau se vérifie à nouveau d'un bouton.
+
 **23/12/2026 (v0.870)** : plus de doublon après un double toucher ou une coupure de réseau (Administratif et réglages).
 **23/12/2026 (v0.862)** : résumé avant suppression en français, bandeau plus court au téléphone.
 **23/12/2026 (v0.856)** : bandeau et Admin ALTAIR plus faciles à toucher sur iPad.
