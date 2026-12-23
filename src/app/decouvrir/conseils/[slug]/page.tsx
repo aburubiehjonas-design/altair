@@ -92,7 +92,13 @@ export default async function ConseilPage({ params }: Props) {
                 </p>
               ))}
               {s.table && (
-                <div className="mt-6 overflow-x-auto rounded-2xl border border-border bg-surface shadow-xs">
+                // Tableau plus large que le téléphone : la zone défilante se prend au clavier (axe, audit du 23/12).
+                <div
+                  tabIndex={0}
+                  role="region"
+                  aria-label={`Tableau : ${s.h2}`}
+                  className="mt-6 overflow-x-auto rounded-2xl border border-border bg-surface shadow-xs focus-visible:outline-2 focus-visible:outline-accent"
+                >
                   <table className="w-full text-left text-base">
                     <thead className="bg-bg">
                       <tr>

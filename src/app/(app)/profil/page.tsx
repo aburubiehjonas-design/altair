@@ -271,12 +271,15 @@ export default async function ProfilePage({
                 hint="Qui se connecte, et à quoi"
               />
             )}
-            <SettingsLink
-              href="/administration/modules"
-              icon={LayoutGrid}
-              label="Modules"
-              hint={openPacks.length ? openPacks.join(", ") : "Réglages de chaque module"}
-            />
+            {/* Audit du 23/12 (CO-02) : la page Modules demande le droit de voir la structure. */}
+            {canStructure && (
+              <SettingsLink
+                href="/administration/modules"
+                icon={LayoutGrid}
+                label="Modules"
+                hint={openPacks.length ? openPacks.join(", ") : "Réglages de chaque module"}
+              />
+            )}
             <SettingsLink
               href="/administration/connexions"
               icon={Plug}
