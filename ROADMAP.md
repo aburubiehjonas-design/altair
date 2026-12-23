@@ -1,6 +1,6 @@
 # Feuille de route
 
-**23/12/2026 (v0.920)** : HACCP, audit 360°, lot 1 : journée de service de 5 h à 5 h, écarts clos avec la saisie annulée, réceptions corrigées sans doublon, poissons et viande hachée reconnus, historiques lisibles au téléphone.
+**23/12/2026 (v0.927)** : HACCP, audit 360°, lot 1 : journée de service de 5 h à 5 h, écarts clos avec la saisie annulée, réceptions corrigées sans doublon, poissons et viande hachée reconnus, historiques lisibles au téléphone.
 **23/12/2026 (v0.916)** : Google : photos ajoutées à la fiche en un appui, réponse déjà en ligne modifiable, photos des clients affichées avec leur avis.
 **23/12/2026 (v0.904)** : Marketing, audit 360° (chantier 04), tour 1 : publications vues par mois, idées qui préparent le texte et la photo, reprise d'un seul réseau, story modifiable, recherche des membres fidélité, doublons de clients justes.
 **23/12/2026 (v0.902)** : base de données : effacer un client fonctionne aussi après la restauration d'une sauvegarde.
