@@ -22,7 +22,7 @@ export async function transferEmployeeAction(_p: FormState, f: FormData): Promis
     if (r.mode === "meme_compte")
       return {
         status: "success",
-        message: `Salarié transféré à ${name?.name ?? "l'établissement choisi"}.${r.futureShifts ? ` ${pluriel(r.futureShifts, "shift")} déjà posé(s) dans l'ancien établissement à partir de cette date : à déplacer ou supprimer au planning.` : ""}`,
+        message: `Salarié transféré à ${name?.name ?? "l'établissement choisi"}.${r.futureShifts ? ` ${pluriel(r.futureShifts, "shift déjà posé", "shifts déjà posés")} dans l'ancien établissement à partir de cette date : à déplacer ou supprimer au planning.` : ""}`,
       };
     return {
       status: "success",

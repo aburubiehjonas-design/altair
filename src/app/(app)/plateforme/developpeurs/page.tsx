@@ -83,7 +83,7 @@ export default async function PlatformDevelopersPage() {
 
         <Card data-quality>
           <CardTitle
-            hint={`Évaluation du ${new Date(last.date).toLocaleDateString("fr-FR")} (v${last.version}), mêmes dix axes que l'audit.`}
+            hint={`Évaluation du ${new Date(last.date).toLocaleDateString("fr-FR", { timeZone: "Europe/Paris" })} (v${last.version}), mêmes dix axes que l'audit.`}
             action={
               <Badge tone={last.total >= 85 ? "success" : last.total >= 70 ? "warning" : "danger"}>
                 {last.total}/100

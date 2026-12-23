@@ -1,3 +1,4 @@
+import { pluriel } from "@/lib/format/pluriel";
 import { D } from "./decimal";
 
 /**
@@ -88,25 +89,25 @@ export function scoreSupplier(input: {
       rate: rate(onTime, pTotal),
       good: onTime,
       total: pTotal,
-      detail: `${onTime} livraison(s) à l'heure sur ${pTotal}${overdue.length ? ` (dont ${overdue.length} commande(s) attendue(s) et pas encore reçue(s))` : ""}`,
+      detail: `${pluriel(onTime, "livraison")} à l'heure sur ${pTotal}${overdue.length ? ` (dont ${pluriel(overdue.length, "commande attendue et pas encore reçue", "commandes attendues et pas encore reçues")})` : ""}`,
     },
     conformity: {
       rate: rate(conform, counted.length),
       good: conform,
       total: counted.length,
-      detail: `${conform} ligne(s) conforme(s) sur ${counted.length} reçue(s) (quantité dans la tolérance de ${input.tolerancePct.replace(".", ",")} %, prix non relevé)`,
+      detail: `${pluriel(conform, "ligne conforme")} sur ${pluriel(counted.length, "reçue")} (quantité dans la tolérance de ${input.tolerancePct.replace(".", ",")} %, prix non relevé)`,
     },
     prices: {
       rate: rate(stable, input.prices.length),
       good: stable,
       total: input.prices.length,
-      detail: `${stable} produit(s) sans hausse de plus de ${input.riseThresholdPct.replace(".", ",")} % sur ${input.prices.length} acheté(s) au moins deux fois`,
+      detail: `${pluriel(stable, "produit")} sans hausse de plus de ${input.riseThresholdPct.replace(".", ",")} % sur ${pluriel(input.prices.length, "acheté")} au moins deux fois`,
     },
     disputes: {
       rate: disputesTotal ? rate(disputesGood, disputesTotal) : null,
       good: disputesGood,
       total: disputesTotal,
-      detail: `${input.disputes} demande(s) d'avoir pour ${disputesTotal} commande(s) reçue(s)`,
+      detail: `${pluriel(input.disputes, "demande")} d'avoir pour ${pluriel(disputesTotal, "commande reçue")}`,
     },
   };
   let weight = new D(0),

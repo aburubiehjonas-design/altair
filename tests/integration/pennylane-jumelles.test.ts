@@ -114,7 +114,7 @@ describe("Pennylane et achats ALTAIR : chaque pièce comptée une fois", () => {
     const r = await getOperatingResult(A.ctx, [est], { from: "2026-03-01", to: "2026-03-31" });
     expect(r.costOfGoods.value === null ? null : Money.of(r.costOfGoods.value).toFixed()).toBe("418.40");
     expect(r.operatingResult.warnings.join(" ")).toMatch(
-      /1 facture\(s\) Pennylane à confirmer \(420,00 € HT\) : Facture \(Primeurs Martin SARL\) du 05\/03\/2026, 420,00 € HT/,
+      /1 facture Pennylane à confirmer \(420,00 € HT\) : Facture \(Primeurs Martin SARL\) du 05\/03\/2026, 420,00 € HT/,
     );
   });
 

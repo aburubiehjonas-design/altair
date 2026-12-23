@@ -3,6 +3,7 @@
  * Chaque fonction : permission, filtrage organization_id, contrôle d'établissement, audit pour toute écriture.
  * NIR et IBAN sont chiffrés au repos (AES-256-GCM) et ne sont lisibles qu'avec la permission team.sensitive.
  */
+import { pluriel } from "@/lib/format/pluriel";
 import { canonicalNationality } from "@/lib/team/nationalities";
 import { legacyWorkPermitFields, workPermitsSchema } from "@/lib/team/work-permits";
 import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, lte, max, or, sql } from "drizzle-orm";
@@ -1154,16 +1155,17 @@ export async function employeeDeletionBlockers(ctx: AccessContext, id: string, d
     .from(schema.shifts)
     .where(and(eq(schema.shifts.employeeId, id), isNotNull(schema.shifts.validatedAt)));
   const out: string[] = [];
-  if (contracts) out.push(`${contracts} contrat(s) (registre du personnel)`);
-  if (worked) out.push(`${worked} shift(s) validé(s) (heures faites)`);
-  if (clocks) out.push(`${clocks} pointage(s)`);
-  if (files) out.push(`${files} document(s)`);
-  if (signatures) out.push(`${signatures} signature(s) électronique(s)`);
-  if (privacy) out.push(`${privacy} demande(s) RGPD`);
-  if (published) out.push(`${published} shift(s) d'un planning publié`);
-  if (bonuses || deductions) out.push(`${bonuses + deductions} prime(s) ou retenue(s) de paie`);
-  if (leave || hourBank) out.push(`${leave + hourBank} ajustement(s) de compteur (congés, heures)`);
-  if (planningSigned) out.push(`${planningSigned} signature(s) de planning`);
+  if (contracts) out.push(`${pluriel(contracts, "contrat")} (registre du personnel)`);
+  if (worked) out.push(`${pluriel(worked, "shift validé")} (heures faites)`);
+  if (clocks) out.push(`${pluriel(clocks, "pointage")}`);
+  if (files) out.push(`${pluriel(files, "document")}`);
+  if (signatures) out.push(`${pluriel(signatures, "signature électronique")}`);
+  if (privacy) out.push(`${pluriel(privacy, "demande")} RGPD`);
+  if (published) out.push(`${pluriel(published, "shift")} d'un planning publié`);
+  if (bonuses || deductions)
+    out.push(`${pluriel(bonuses + deductions, "prime ou retenue", "primes ou retenues")} de paie`);
+  if (leave || hourBank) out.push(`${pluriel(leave + hourBank, "ajustement")} de compteur (congés, heures)`);
+  if (planningSigned) out.push(`${pluriel(planningSigned, "signature")} de planning`);
   if (e.userId) out.push("un accès ALTAIR relié (retirez-le d'abord)");
   return out;
 }

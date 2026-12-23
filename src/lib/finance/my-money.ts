@@ -1,3 +1,4 @@
+import { pluriel } from "@/lib/format/pluriel";
 import { D } from "./decimal";
 import { Money } from "./money";
 import type { Figure } from "./data-status";
@@ -193,7 +194,9 @@ export function moneyCards(r: OperatingResult, losses: LossTotal, split: Revenue
     warnings: [
       ...(losses.amountHt === null ? ["Aucune perte déclarée sur la période."] : []),
       ...(losses.unvalued
-        ? [`${losses.unvalued} perte(s) sans prix d'achat connu, non comptée(s) dans le montant.`]
+        ? [
+            `${pluriel(losses.unvalued, "perte sans prix d'achat connu, non comptée", "pertes sans prix d'achat connu, non comptées")} dans le montant.`,
+          ]
         : []),
       "Les pertes font déjà partie du coût d'achat : ce montant les montre à part, il ne s'y ajoute pas.",
     ],

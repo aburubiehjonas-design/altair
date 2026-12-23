@@ -122,7 +122,7 @@ export default async function DatabaseCubePage({ searchParams }: { searchParams:
 
         <Card>
           <CardTitle
-            hint={`${c.measure.label} · ${c.rowDim.label} en lignes, ${c.colDim.label} en colonnes · depuis le ${c.since.toLocaleDateString("fr-FR")}`}
+            hint={`${c.measure.label} · ${c.rowDim.label} en lignes, ${c.colDim.label} en colonnes · depuis le ${c.since.toLocaleDateString("fr-FR", { timeZone: "Europe/Paris" })}`}
           >
             {`Total : ${c.total === null ? "0" : fmt(c.total)}`}
           </CardTitle>

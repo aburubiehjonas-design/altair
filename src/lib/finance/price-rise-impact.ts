@@ -1,3 +1,4 @@
+import { pluriel } from "@/lib/format/pluriel";
 import { D, toDecimal, type DecimalInput } from "./decimal";
 import { Money } from "./money";
 import type { Figure, Period } from "./data-status";
@@ -54,7 +55,9 @@ export function totalRiseImpact(
     status: "estimated",
     reliability: unknown || low ? "medium" : "high",
     warnings: [
-      ...(unknown ? [`${unknown} produit(s) en hausse sans quantité achetée sur 12 mois : non compté(s).`] : []),
+      ...(unknown
+        ? [`${pluriel(unknown, "produit")} en hausse sans quantité achetée sur 12 mois : hors du compte.`]
+        : []),
       "À volume constant.",
       ANNUAL_IMPACT_DISCLAIMER,
     ],

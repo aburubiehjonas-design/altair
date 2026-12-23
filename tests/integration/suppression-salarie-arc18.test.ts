@@ -48,7 +48,7 @@ describe("suppression d'une fiche salarié (ARC-18)", () => {
       amountGross: "50.00",
       createdBy: A.ctx.userId!,
     });
-    expect((await employeeDeletionBlockers(A.ctx, id)).join(" ")).toContain("prime(s) ou retenue(s)");
+    expect((await employeeDeletionBlockers(A.ctx, id)).join(" ")).toContain("prime ou retenue");
     await expect(deleteEmployee(A.ctx, id)).rejects.toThrow(/Suppression impossible/);
   });
 
@@ -62,7 +62,7 @@ describe("suppression d'une fiche salarié (ARC-18)", () => {
       weekStart: "2026-03-02",
       publishedAt: new Date(),
     });
-    expect((await employeeDeletionBlockers(A.ctx, id)).join(" ")).toContain("1 shift(s) d'un planning publié");
+    expect((await employeeDeletionBlockers(A.ctx, id)).join(" ")).toContain("1 shift d'un planning publié");
   });
 
   it("une fiche créée par erreur, avec un shift de brouillon, se supprime toujours", async () => {

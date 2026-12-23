@@ -5,6 +5,7 @@
  * ALTAIR ne fait pas la paie : ces lignes sont ce que la ou le comptable reçoit pour établir les bulletins. Aucun contrôle
  * n'empêche l'envoi ni la modification du planning après l'envoi : une modification est seulement tracée et montrée.
  */
+import { pluriel } from "@/lib/format/pluriel";
 
 /** Colonnes d'une ligne de variables, dans l'ordre du tableau et du fichier Excel. `sensitive` : montants réservés (team.sensitive). */
 export const VARIABLE_FIELDS = [
@@ -136,7 +137,7 @@ const names = (l: { name: string }[]) =>
   l
     .slice(0, 6)
     .map((x) => x.name)
-    .join(", ") + (l.length > 6 ? ` et ${l.length - 6} autre(s)` : "");
+    .join(", ") + (l.length > 6 ? ` et ${pluriel(l.length - 6, "autre")}` : "");
 
 /**
  * Contrôle avant l'envoi : ce qui rend les variables incomplètes ou à confirmer. Rouge : à corriger avant d'envoyer ;
@@ -154,7 +155,7 @@ export function monthChecks(i: CheckInput): MonthCheck[] {
       detail: `${plural(
         planned.reduce((t, x) => t + x.days, 0),
         "journée",
-      )} comptée(s) d'après le planning, sans shift validé ni pointage (${names(planned)})`,
+      )} d'après le planning seul, sans shift validé ni pointage (${names(planned)})`,
       href: `/pointeuse/emargement${e}`,
       action: "Émargement",
     });
@@ -163,7 +164,7 @@ export function monthChecks(i: CheckInput): MonthCheck[] {
       key: "pointages",
       severity: "rouge",
       title: "Pointages à valider",
-      detail: `${plural(i.pendingClock, "pointage")} hors ligne non compté(s)`,
+      detail: `${plural(i.pendingClock, "pointage")} hors ligne à valider, hors du compte`,
       href: `/pointeuse${e}`,
       action: "Pointeuse",
     });
@@ -178,7 +179,7 @@ export function monthChecks(i: CheckInput): MonthCheck[] {
         .map((x) => `${x.name} (${x.days.map(fr).join(", ")})`)
         .join(
           ", ",
-        )}${incomplete.length > 6 ? ` et ${incomplete.length - 6} autre(s)` : ""} : départ non pointé, heures non comptées`,
+        )}${incomplete.length > 6 ? ` et ${pluriel(incomplete.length - 6, "autre")}` : ""} : départ non pointé, heures non comptées`,
       href: `/pointeuse/emargement${e}`,
       action: "Émargement",
     });
@@ -408,7 +409,8 @@ export function compareWithPrevious(
     if (a !== null && b !== null && a > 0 && Math.abs(b - a) >= 20 && Math.abs(b - a) / a >= 0.4)
       swings.push(`${n.name} (${p.values.heures} h → ${n.values.heures} h)`);
   }
-  const list = (l: string[]) => l.slice(0, 6).join(" ; ") + (l.length > 6 ? ` et ${l.length - 6} autre(s)` : "");
+  const list = (l: string[]) =>
+    l.slice(0, 6).join(" ; ") + (l.length > 6 ? ` et ${pluriel(l.length - 6, "autre")}` : "");
   if (lost.length)
     out.push({
       key: "variable-disparue",

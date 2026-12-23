@@ -64,6 +64,9 @@ export function saveUrl(card: WalletCard, cfg: GoogleWalletConfig, origin: strin
   return `https://pay.google.com/gp/v/save/${jwt}`;
 }
 
+/** 8 s au plus : la carte se met à jour pendant qu'une personne attend son tampon. */
+const walletFetch: typeof fetch = (url, init) => fetch(url, { ...init, signal: AbortSignal.timeout(8_000) });
+
 /** Jeton d'accès OAuth du compte de service (portée wallet_object.issuer). */
 async function accessToken(cfg: GoogleWalletConfig, fetchFn: typeof fetch): Promise<string> {
   const now = Math.floor(Date.now() / 1000);
@@ -87,7 +90,7 @@ async function accessToken(cfg: GoogleWalletConfig, fetchFn: typeof fetch): Prom
 }
 
 /** Met à jour les tampons d'une carte déjà ajoutée à Google Wallet. */
-export async function updateObject(card: WalletCard, cfg: GoogleWalletConfig, fetchFn: typeof fetch = fetch) {
+export async function updateObject(card: WalletCard, cfg: GoogleWalletConfig, fetchFn: typeof fetch = walletFetch) {
   const token = await accessToken(cfg, fetchFn);
   const o = loyaltyObject(card, cfg);
   const r = await fetchFn(

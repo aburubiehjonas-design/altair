@@ -8,6 +8,7 @@
  * - CA absent (aucune vente de caisse sur la période) : ratios « Donnée manquante », jamais 0 ni une valeur inventée.
  * Estimation de gestion : Pennylane reste la comptabilité officielle, Cashpad la caisse officielle.
  */
+import { pluriel } from "@/lib/format/pluriel";
 import { D, Money, type DataStatus, type Figure, type Period, type Reliability } from "@/lib/finance";
 import { inventoryGroupOf, type InventoryGroup } from "./inventory-groups";
 
@@ -158,7 +159,9 @@ export function foodCostFigures(input: {
   const extra = input.extraStockWarnings ?? [];
   const unvaluedWarn = (s: Sum) => [
     ...extra,
-    ...(s.unvalued ? [`${s.unvalued} produit(s) sans coût connu exclu(s) du total.`] : []),
+    ...(s.unvalued
+      ? [`${pluriel(s.unvalued, "produit sans coût connu exclu", "produits sans coût connu exclus")} du total.`]
+      : []),
   ];
 
   const salesWarnings: string[] = [];
@@ -166,7 +169,7 @@ export function foodCostFigures(input: {
   const revenue = input.sales?.amountHt ?? null;
   if (input.sales && revenue === null) salesWarnings.push("Aucune vente de caisse : Cashpad pas encore branché.");
   if (input.sales && revenue !== null && input.sales.daysWithSales < periodDays) {
-    salesWarnings.push(`Ventes connues sur ${input.sales.daysWithSales} jour(s) sur ${periodDays}.`);
+    salesWarnings.push(`Ventes connues sur ${pluriel(input.sales.daysWithSales, "jour")} sur ${periodDays}.`);
     if (input.sales.daysWithSales * 2 < periodDays) salesReliability = "low";
     else salesReliability = "medium";
   }
