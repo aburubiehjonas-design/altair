@@ -1,5 +1,7 @@
 # Feuille de route
 
+**23/12/2026 (v0.868)** : Marketing, tour 7 : page Avis trois fois plus rapide avec beaucoup d'avis (0,8 s → 0,27 s), mêmes chiffres.
+
 **23/12/2026 (v0.860)** : Marketing, tour 5 : chiffres d'avis, fidélité, newsletter et rapport vérifiés contre la base ; note « 3,0 » partout, espace des milliers, plus de codes internes ; tour 6 : plus d'actualité Google ni de publication Instagram/Facebook en double, note sur 90 jours exacte, fidélité à l'heure de Paris, accès Meta illisible sans erreur 500.
 **23/12/2026 (v0.859)** : Achats et Finance, tour 12 : chiffres lisibles sur petit téléphone, mercuriale Références au téléphone (boutons à l'écran).
 **23/12/2026 (v0.857)** : HACCP, tablette et téléphone passés page par page ; titre de l'accueil de la tablette, liens du suivi assez grands au doigt, profil sans débordement au téléphone.
