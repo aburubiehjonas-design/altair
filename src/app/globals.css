@@ -695,7 +695,16 @@ main:has([data-subnav-here]) [data-breadcrumbs] { display: none; }
     display: none;
   }
 }
-/* Registres très longs de l'appli HACCP : même repli sur tablette (PhoneMore tablet). */
+/* Registres très longs de l'appli HACCP : même repli sur tablette (PhoneMore tablet). Dépliées, les lignes hors de l'écran ne
+   sont dessinées qu'en arrivant dessus (« Afficher les 350 suivantes » figeait l'écran sur un téléphone modeste) ; la ligne
+   dont l'annulation est ouverte est toujours dessinée, sinon son formulaire serait coupé. */
+[data-phone-more][data-more-tablet] ul > li {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 150px;
+}
+[data-phone-more][data-more-tablet] ul > li:has(details[open]) {
+  content-visibility: visible;
+}
 @media (max-width: 1199.98px) {
   [data-phone-more="closed"][data-more-tablet] ul > li:nth-child(n + 21) {
     display: none;
