@@ -169,13 +169,10 @@ export default async function LabelsPage({
                         className={`flex flex-wrap items-start gap-3 py-3 ${r.cancelledAt ? "opacity-50" : ""}`}
                       >
                         <div className="min-w-0 flex-1 text-sm">
-                          <p className="font-medium text-fg">
-                            {r.productLabel} <Badge className="ml-1">{kitchenLabelKindLabel(r.kind)}</Badge>
-                            {expired && (
-                              <Badge tone="danger" className="ml-1">
-                                DLC dépassée
-                              </Badge>
-                            )}
+                          <p className="flex flex-wrap items-center gap-x-2 gap-y-1 font-medium text-fg">
+                            <span>{r.productLabel}</span>
+                            <Badge>{kitchenLabelKindLabel(r.kind)}</Badge>
+                            {expired && <Badge tone="danger">DLC dépassée</Badge>}
                           </p>
                           <p className="text-xs text-muted">
                             <span className="font-mono">{r.lotNumber}</span> ·{" "}
@@ -198,7 +195,7 @@ export default async function LabelsPage({
                             {fmtDateTime(r.producedAt)} · {r.by} · {labelFormat(r.format).label.split(" · ")[0]} ×{" "}
                             {r.copies}
                           </p>
-                          {r.cancelledAt && <p className="text-xs text-danger">Annulée : {r.cancelReason}</p>}
+                          {r.cancelledAt && <p className="text-xs text-danger">Annulée&nbsp;: {r.cancelReason}</p>}
                         </div>
                         {!r.cancelledAt && (
                           <div className="flex shrink-0 flex-col items-end gap-1">

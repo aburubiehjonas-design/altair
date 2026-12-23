@@ -395,6 +395,9 @@ button:not(:disabled), [role="button"], summary, label[for] { cursor: pointer; }
 /* ── Menu latéral (design v4) : colonne ivoire 212 px (−20 % le 05/12/2026, demande du porteur), repliable en rail d'icônes (data-nav sur <html>) ─── */
 :root { --ease-out-soft: cubic-bezier(0.22, 1, 0.36, 1); --nav-w: 212px; --tabbar-h: calc(3.75rem + env(safe-area-inset-bottom)); }
 .nav-rail-only { display: none; }
+/* Barre du bas de la tablette HACCP reliée (C01-033) : présente à TOUTES les largeurs, donc aussi en paysage (≥ 1024 px), où
+   --tabbar-h vaut 0 pour les comptes. Sans cette règle, « Enregistrer les relevés » se cachait dessous. 4 rem + trait + encoche. */
+@media screen { :root:has([data-tablet-tabs]) { --tabbar-h: calc(4rem + 1px + env(safe-area-inset-bottom)); } }
 /* Barre flottante du module Achats (v0.257) : posée 0,5 rem au-dessus de la zone du geste iPhone, 4,5 rem de haut.
    Tout ce qui se colle en bas (« Voir mon panier », barres d'action) doit passer AU-DESSUS : --tabbar-h vaut alors son bord haut. */
 @media (max-width: 1023px) { :root:has([data-module-tabbar]) { --tabbar-h: calc(4.25rem + env(safe-area-inset-bottom)); } }
@@ -514,7 +517,8 @@ a[data-hors-appli="texte"] { pointer-events: none; color: inherit; text-decorati
 
 /* HACCP (H-03, audit v0.429) : phrase d'en-tête sur une ligne à l'ordinateur, aucune sur téléphone et tablette ;
    pas de surtitre « ALTAIR HACCP » sur la tablette appairée. */
-[data-haccp] [data-page-desc] { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 1; overflow: hidden; }
+/* Audit 360° C01-035 : la phrase prend la largeur de la page (deux lignes au plus) au lieu d'être coupée par « … » à mi-page. */
+[data-haccp] [data-page-desc] { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; max-width: none; overflow: hidden; }
 @media (max-width: 1023px) { [data-haccp] [data-page-desc] { display: none; } }
 [data-tablet] [data-haccp] [data-page-desc], [data-tablet] [data-haccp] [data-page-eyebrow] { display: none; }
 /* Moins de texte au téléphone (audit UX du 19/12/2026, lot 4, D2) : la phrase d'en-tête d'une page tient en deux lignes au
@@ -640,6 +644,15 @@ main:has([data-subnav-here]) [data-breadcrumbs] { display: none; }
   }
   table[data-cartes] tbody > tr > td:first-child {
     font-weight: 600;
+  }
+  /* « Annuler » en haut à droite de la carte, sans prendre une ligne (C01-036). */
+  table[data-cartes] tbody > tr:has(> td[data-coin]) {
+    position: relative;
+  }
+  table[data-cartes] tbody > tr > td[data-coin] {
+    position: absolute;
+    top: 0.125rem;
+    right: 0;
   }
   table[data-cartes] tbody > tr > td[data-label] {
     position: relative;

@@ -154,7 +154,7 @@ const proofSchema = z.object({
     .optional()
     .nullable()
     .transform((v) => v || null)
-    .refine((v) => v === null || /^\d{4}-\d{2}-\d{2}$/.test(v), "Date de rappel invalide"),
+    .refine((v) => v === null || isCalendarDay(v), "Date de rappel invalide"),
 });
 
 /**
@@ -244,7 +244,7 @@ export async function setHygieneRenewal(
   assertPermission(ctx, "haccp.manage");
   await requireEstablishment(ctx, establishmentId, dbx);
   if (!isUuid(trainingId)) throw new HaccpError("Formation introuvable.", { code: "introuvable" });
-  if (validUntil !== null && !/^\d{4}-\d{2}-\d{2}$/.test(validUntil)) throw new HaccpError("Date de rappel invalide.");
+  if (validUntil !== null && !isCalendarDay(validUntil)) throw new HaccpError("Date de rappel invalide.");
   const T = schema.employeeTrainings,
     E = schema.employees;
   const [t] = await dbx

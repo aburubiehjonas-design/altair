@@ -1,17 +1,21 @@
 /**
  * Suivi HACCP jour par jour (v0.159) : pour chaque jour, ce qui est fait sur ce qui est attendu, module par module,
  * calculé à partir des enregistrements et du paramétrage (équipements, plan de nettoyage, listes de contrôle). Rien à saisir.
+ * Le jour est la journée de service (5 h à 5 h, C01-001) : un nettoyage de fermeture à 0 h 30 compte pour la veille. Les
+ * livraisons restent au jour civil, comme la date prévue de la commande.
  * Un jour sans personne au planning (alors que l'établissement en a un) est marqué fermé.
  */
 import { parisDayBetween } from "@/lib/db/paris-day";
+import { serviceDayBetween, serviceDayOf } from "@/lib/db/service-day";
+import { serviceDay } from "@/lib/haccp/service-time";
 import { and, eq, isNull, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { openOnDay } from "@/lib/services/haccp/haccp-corrective";
+import { countsAsRound } from "@/lib/db/reading-rounds";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { cleaningDueOn } from "@/lib/services/haccp/haccp-routines";
 
-const parisDay = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(d);
 const addDays = (day: string, n: number) =>
   new Date(Date.parse(`${day}T12:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
 const dayOf = (col: unknown) => sql`(${col} AT TIME ZONE 'Europe/Paris')::date`;
@@ -41,7 +45,7 @@ export async function haccpDailyGrid(
   assertPermission(ctx, "haccp.view");
   await requireEstablishment(ctx, establishmentId, dbx);
   const n = Math.min(Math.max(opts.days ?? 7, 1), 31);
-  const today = parisDay(opts.now ?? new Date());
+  const today = serviceDay(opts.now ?? new Date());
   const end = opts.endDay && opts.endDay <= today ? opts.endDay : today;
   const days = Array.from({ length: n }, (_, i) => addDays(end, i - n + 1));
   const from = days[0]!,
@@ -63,7 +67,7 @@ export async function haccpDailyGrid(
 
   const [equip, readings, tasks, cleaned, templates, runs, oils, labels, controls, deliveries] = await Promise.all([
     dbx
-      .select({ id: E.id, perDay: E.readingsPerDay, created: sql<string>`${dayOf(E.createdAt)}::text` })
+      .select({ id: E.id, perDay: E.readingsPerDay, created: sql<string>`${serviceDayOf(E.createdAt)}::text` })
       .from(E)
       .where(
         and(
@@ -75,19 +79,20 @@ export async function haccpDailyGrid(
       ),
     // Relevés comptés par équipement et par jour, plafonnés au nombre attendu (un relevé de trop ne compense pas un oubli).
     dbx
-      .select({ day: sql<string>`${dayOf(R.readAt)}::text`, eq: R.equipmentId, n: sql<number>`count(*)::int` })
+      .select({ day: sql<string>`${serviceDayOf(R.readAt)}::text`, eq: R.equipmentId, n: sql<number>`count(*)::int` })
       .from(R)
       .where(
         and(
           eq(R.organizationId, org),
           eq(R.establishmentId, establishmentId),
           isNull(R.cancelledAt),
-          parisDayBetween(R.readAt, from, to),
+          serviceDayBetween(R.readAt, from, to),
+          countsAsRound(R),
         ),
       )
       .groupBy(sql`1`, R.equipmentId),
     dbx
-      .select({ id: T.id, created: sql<string>`${dayOf(T.createdAt)}::text` })
+      .select({ id: T.id, created: sql<string>`${serviceDayOf(T.createdAt)}::text` })
       .from(T)
       .innerJoin(Z, eq(Z.id, T.zoneId))
       .where(
@@ -100,7 +105,7 @@ export async function haccpDailyGrid(
         ),
       ),
     dbx
-      .select({ day: sql<string>`${dayOf(C.doneAt)}::text`, task: C.taskId })
+      .select({ day: sql<string>`${serviceDayOf(C.doneAt)}::text`, task: C.taskId })
       .from(C)
       .innerJoin(T, eq(T.id, C.taskId))
       .where(
@@ -109,47 +114,47 @@ export async function haccpDailyGrid(
           eq(C.establishmentId, establishmentId),
           isNull(C.cancelledAt),
           sql`${T.frequency} IN ('jour', 'service')`,
-          parisDayBetween(C.doneAt, from, to),
+          serviceDayBetween(C.doneAt, from, to),
         ),
       )
       .groupBy(sql`1`, C.taskId),
     dbx
-      .select({ id: CT.id, created: sql<string>`${dayOf(CT.createdAt)}::text` })
+      .select({ id: CT.id, created: sql<string>`${serviceDayOf(CT.createdAt)}::text` })
       .from(CT)
       .where(and(eq(CT.organizationId, org), eq(CT.establishmentId, establishmentId), isNull(CT.archivedAt))),
     dbx
-      .select({ day: sql<string>`${dayOf(CR.doneAt)}::text`, t: CR.templateId })
+      .select({ day: sql<string>`${serviceDayOf(CR.doneAt)}::text`, t: CR.templateId })
       .from(CR)
       .where(
         and(
           eq(CR.organizationId, org),
           eq(CR.establishmentId, establishmentId),
           isNull(CR.cancelledAt),
-          parisDayBetween(CR.doneAt, from, to),
+          serviceDayBetween(CR.doneAt, from, to),
         ),
       )
       .groupBy(sql`1`, CR.templateId),
     dbx
-      .select({ day: sql<string>`${dayOf(O.checkedAt)}::text`, n: sql<number>`count(*)::int` })
+      .select({ day: sql<string>`${serviceDayOf(O.checkedAt)}::text`, n: sql<number>`count(*)::int` })
       .from(O)
       .where(
         and(
           eq(O.organizationId, org),
           eq(O.establishmentId, establishmentId),
           isNull(O.cancelledAt),
-          parisDayBetween(O.checkedAt, from, to),
+          serviceDayBetween(O.checkedAt, from, to),
         ),
       )
       .groupBy(sql`1`),
     dbx
-      .select({ day: sql<string>`${dayOf(L.takenAt)}::text`, n: sql<number>`count(*)::int` })
+      .select({ day: sql<string>`${serviceDayOf(L.takenAt)}::text`, n: sql<number>`count(*)::int` })
       .from(L)
       .where(
         and(
           eq(L.organizationId, org),
           eq(L.establishmentId, establishmentId),
           isNull(L.cancelledAt),
-          parisDayBetween(L.takenAt, from, to),
+          serviceDayBetween(L.takenAt, from, to),
         ),
       )
       .groupBy(sql`1`),

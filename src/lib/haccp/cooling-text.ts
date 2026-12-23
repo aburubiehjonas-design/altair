@@ -1,4 +1,5 @@
 /** Textes du registre de refroidissement rapide (historique, export Excel, dossier PDF, vue contrôleur). */
+import { toDecimal } from "@/lib/finance";
 import { fmtTime } from "@/lib/format/date-heure";
 import { coolingMethodLabel, formatMinutes, sortCurve, type CurvePoint } from "./cooling";
 
@@ -13,6 +14,7 @@ type CoolingFields = {
   dangerExitAt: Date | string | null;
   status: string;
   endAt: Date | string | null;
+  endTemp?: string | null;
 };
 
 const c = (v: string) => v.replace(".", ",");
@@ -38,6 +40,9 @@ export function dangerExitText(p: CoolingFields): string {
   if (p.dangerMinutes !== null && p.dangerExitAt)
     return `sous ${target} °C en ${formatMinutes(p.dangerMinutes)} (à ${fmtTime(p.dangerExitAt)})`;
   if (p.status === "en_cours") return "en cours";
+  // Refroidissement noté en deux mesures (départ et fin) : la fin sous la consigne répond, sans durée calculée entre les deux.
+  if (p.endAt && p.endTemp && toDecimal(p.endTemp).lt(toDecimal(p.targetTemp ?? "10")))
+    return `sous ${target} °C à la dernière mesure (${fmtTime(p.endAt)})`;
   return p.endAt ? `jamais mesuré sous ${target} °C` : "Donnée manquante";
 }
 

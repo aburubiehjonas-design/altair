@@ -6,6 +6,8 @@
  * Rien ici n'est un seuil réglementaire : « à valider par un professionnel » (K-060).
  */
 import { parisDayBetween, parisDayIs } from "@/lib/db/paris-day";
+import { serviceDayIs, serviceDayOf, serviceTimeOf } from "@/lib/db/service-day";
+import { serviceDay } from "@/lib/haccp/service-time";
 import { and, desc, eq, gt, gte, inArray, isNotNull, isNull, lt, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
@@ -16,13 +18,13 @@ import { cleaningDue, SERVICE_SPLIT } from "@/lib/haccp/rules";
 import { previousDay, sensorSilent, SENSOR_SILENT_MINUTES, type CorrectiveSource } from "@/lib/haccp/automation";
 import { HaccpError } from "@/lib/haccp/errors";
 import { openFromSettings } from "@/lib/haccp/opening";
+import { countsAsRound } from "@/lib/db/reading-rounds";
 import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
 
 type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
 const isUuid = (v: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
 const parisDay = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(d);
-const dayOf = (col: unknown) => sql`(${col} AT TIME ZONE 'Europe/Paris')::date`;
 const CA = schema.haccpCorrectiveActions;
 
 export type OpenInput = {
@@ -110,6 +112,52 @@ export async function openRecordedNcTx(
     href: o.href,
   });
   return id;
+}
+
+/**
+ * C01-003 : l'enregistrement à l'origine d'un écart vient d'être annulé (faute de frappe : 40 au lieu de 4,0) ou corrigé en
+ * conforme. L'écart encore ouvert est clos avec le motif ; sans cela il était relancé à 2 h, 24 h et 72 h pour rien.
+ * Rien n'est effacé : l'écart et sa raison de clôture restent au registre et au journal d'audit.
+ */
+export async function closeForCancelledSourceTx(
+  tx: Tx | DB,
+  ctx: AccessContext,
+  o: { source: CorrectiveSource; sourceIds: string[]; why: string; label?: string },
+): Promise<number> {
+  if (!o.sourceIds.length) return 0;
+  const open = await tx
+    .select()
+    .from(CA)
+    .where(
+      and(
+        eq(CA.organizationId, ctx.organizationId),
+        eq(CA.source, o.source),
+        inArray(CA.sourceId, o.sourceIds),
+        isNull(CA.closedAt),
+      ),
+    );
+  for (const before of open) {
+    const [after] = await tx
+      .update(CA)
+      .set({
+        actionTaken: `${o.label ?? "Enregistrement annulé"} : ${o.why}`.slice(0, 1000),
+        closedAt: new Date(),
+        closedBy: ctx.userId,
+      })
+      .where(and(eq(CA.id, before.id), isNull(CA.closedAt)))
+      .returning();
+    if (after)
+      await writeAudit(tx, {
+        organizationId: ctx.organizationId,
+        userId: ctx.userId,
+        action: "haccp_corrective.close_source_cancelled",
+        entityType: "haccp_corrective_action",
+        entityId: before.id,
+        before,
+        after,
+      });
+  }
+  return open.length;
 }
 
 export const manualSchema = z.object({
@@ -429,9 +477,9 @@ async function activityOnDay(dbx: DB, establishmentId: string, day: string): Pro
     CE = schema.clockEvents,
     S = schema.salesEntries;
   const res = await dbx.execute<{ any: boolean }>(sql`select (
-      exists (select 1 from ${R} where ${R.establishmentId} = ${establishmentId} and ${R.cancelledAt} is null and ${parisDayIs(R.readAt, day)})
-      or exists (select 1 from ${C} where ${C.establishmentId} = ${establishmentId} and ${C.cancelledAt} is null and ${parisDayIs(C.doneAt, day)})
-      or exists (select 1 from ${K} where ${K.establishmentId} = ${establishmentId} and ${K.cancelledAt} is null and ${parisDayIs(K.doneAt, day)})
+      exists (select 1 from ${R} where ${R.establishmentId} = ${establishmentId} and ${R.cancelledAt} is null and ${serviceDayIs(R.readAt, day)})
+      or exists (select 1 from ${C} where ${C.establishmentId} = ${establishmentId} and ${C.cancelledAt} is null and ${serviceDayIs(C.doneAt, day)})
+      or exists (select 1 from ${K} where ${K.establishmentId} = ${establishmentId} and ${K.cancelledAt} is null and ${serviceDayIs(K.doneAt, day)})
       or exists (select 1 from ${RC} where ${RC.establishmentId} = ${establishmentId} and ${RC.cancelledAt} is null and ${parisDayIs(RC.receivedAt, day)})
       or exists (select 1 from ${CE} where ${CE.establishmentId} = ${establishmentId} and ${CE.day} = ${day}::date)
       or exists (select 1 from ${S} where ${S.establishmentId} = ${establishmentId} and ${S.businessDate} = ${day}::date)
@@ -455,7 +503,8 @@ export type AutomationReport = {
  */
 export async function runHaccpAutomation(now: Date = new Date(), dbx: DB = defaultDb): Promise<AutomationReport> {
   const today = parisDay(now),
-    yesterday = previousDay(today);
+    // Journée de service (C01-001) : avant 5 h, l'équipe du soir ferme encore ; la veille n'est jugée qu'à partir de 5 h.
+    yesterday = previousDay(serviceDay(now));
   const rep: AutomationReport = { opened: 0, silent: 0, missingReadings: 0, missingCleaning: 0, expired: 0 };
   const open = async (o: OpenInput) => {
     const before = await dbx
@@ -501,10 +550,10 @@ export async function runHaccpAutomation(now: Date = new Date(), dbx: DB = defau
       est: E.establishmentId,
       name: E.name,
       per: E.readingsPerDay,
-      n: sql<number>`(select count(*)::int from ${R} r where r.equipment_id = ${E.id} and r.cancelled_at is null and (r.read_at at time zone 'Europe/Paris')::date = ${yesterday}::date)`,
+      n: sql<number>`(select count(*)::int from ${R} r where r.equipment_id = ${E.id} and r.cancelled_at is null and ${serviceDayIs(sql`r.read_at`, yesterday)} and ${countsAsRound("r")})`,
     })
     .from(E)
-    .where(and(isNull(E.archivedAt), eq(E.tempTracked, true), sql`${dayOf(E.createdAt)} < ${yesterday}::date`));
+    .where(and(isNull(E.archivedAt), eq(E.tempTracked, true), sql`${serviceDayOf(E.createdAt)} < ${yesterday}::date`));
   const missingByEst = new Map<string, { org: string; items: string[] }>();
   for (const e of eqs) {
     if (Number(e.n) >= e.per) continue;
@@ -542,10 +591,10 @@ export async function runHaccpAutomation(now: Date = new Date(), dbx: DB = defau
       zone: Z.name,
       lastBefore: sql<
         string | null
-      >`(select max((c.done_at at time zone 'Europe/Paris')::date)::text from ${C} c where c.task_id = ${T.id} and c.cancelled_at is null and (c.done_at at time zone 'Europe/Paris')::date < ${yesterday}::date)`,
-      onDay: sql<number>`(select count(*)::int from ${C} c where c.task_id = ${T.id} and c.cancelled_at is null and (c.done_at at time zone 'Europe/Paris')::date = ${yesterday}::date)`,
+      >`(select max(${serviceDayOf(sql`c.done_at`)})::text from ${C} c where c.task_id = ${T.id} and c.cancelled_at is null and ${serviceDayOf(sql`c.done_at`)} < ${yesterday}::date)`,
+      onDay: sql<number>`(select count(*)::int from ${C} c where c.task_id = ${T.id} and c.cancelled_at is null and ${serviceDayIs(sql`c.done_at`, yesterday)})`,
       // HACCP-03 : passage du soir (à partir de 17 h) attendu si quelqu'un était au planning après 18 h ce jour-là.
-      evening: sql<number>`(select count(*)::int from ${C} c where c.task_id = ${T.id} and c.cancelled_at is null and (c.done_at at time zone 'Europe/Paris')::date = ${yesterday}::date and to_char(c.done_at at time zone 'Europe/Paris', 'HH24:MI') >= ${SERVICE_SPLIT})`,
+      evening: sql<number>`(select count(*)::int from ${C} c where c.task_id = ${T.id} and c.cancelled_at is null and ${serviceDayIs(sql`c.done_at`, yesterday)} and ${serviceTimeOf(sql`c.done_at`)} >= ${SERVICE_SPLIT})`,
       eveningShift: sql<boolean>`exists (select 1 from ${schema.shifts} s where s.establishment_id = ${Z.establishmentId} and s.date = ${yesterday}::date and (s.end_time > '18:00' or s.end_time < s.start_time))`,
     })
     .from(T)
@@ -555,7 +604,7 @@ export async function runHaccpAutomation(now: Date = new Date(), dbx: DB = defau
         isNull(T.archivedAt),
         isNull(Z.archivedAt),
         inArray(T.frequency, ["jour", "service"]),
-        sql`${dayOf(T.createdAt)} < ${yesterday}::date`,
+        sql`${serviceDayOf(T.createdAt)} < ${yesterday}::date`,
       ),
     );
   const cleanByEst = new Map<string, { org: string; items: string[] }>();

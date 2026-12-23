@@ -29,17 +29,24 @@ const PROBES: { table: string; col: string }[] = [
   { table: "checklist_runs", col: "done_at" },
   { table: "oil_checks", col: "checked_at" },
   { table: "product_temperatures", col: "start_at" },
-  { table: "trace_labels", col: "created_at" },
+  { table: "trace_labels", col: "taken_at" },
+  { table: "kitchen_labels", col: "produced_at" },
   { table: "haccp_corrective_actions", col: "detected_at" },
   { table: "thermometer_checks", col: "checked_at" },
   { table: "haccp_imported_records", col: "occurred_at" },
 ];
+/** C01-024 : registres tenus au jour (colonne date) : sans eux, un site suivi seulement par ses prestataires perdait tout. */
+const DAY_PROBES = ["pest_control_visits", "lab_visits"];
 
 async function hasRecords(tx: DB, establishmentId: string, from: string, to: string): Promise<boolean> {
   const parts = PROBES.map(
     (p) =>
       sql`EXISTS (SELECT 1 FROM ${sql.identifier(p.table)} WHERE establishment_id = ${establishmentId} AND (${sql.identifier(p.col)} AT TIME ZONE 'Europe/Paris')::date BETWEEN ${from}::date AND ${to}::date)`,
   );
+  for (const t of DAY_PROBES)
+    parts.push(
+      sql`EXISTS (SELECT 1 FROM ${sql.identifier(t)} WHERE establishment_id = ${establishmentId} AND visit_on BETWEEN ${from}::date AND ${to}::date)`,
+    );
   const r = await tx.execute(sql`SELECT (${sql.join(parts, sql` OR `)}) AS any`);
   return !!(r.rows[0] as { any: boolean } | undefined)?.any;
 }

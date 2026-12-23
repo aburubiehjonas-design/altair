@@ -73,7 +73,7 @@ export default async function HaccpHoursPage({
       {!est || !settings ? (
         <EmptyState title="Aucun établissement accessible" />
       ) : (
-        <div className="max-w-2xl space-y-5">
+        <div className="max-w-2xl space-y-5 xl:max-w-none xl:columns-2 xl:gap-5 xl:space-y-0 xl:[&>*]:mb-5 xl:[&>*]:break-inside-avoid">
           <Card>
             <CardTitle>Heures des relevés</CardTitle>
             <ActionForm action={saveHaccpDaySettingsAction} submit="Enregistrer" hidden={{ establishmentId: est.id }}>
@@ -105,7 +105,7 @@ export default async function HaccpHoursPage({
                 <p className="mt-1 text-xs text-muted">Sur le téléphone des responsables HACCP, une fois par oubli.</p>
               </div>
               <div className="max-w-xs" data-default-due>
-                <Label htmlFor="defaultDueBy">Nettoyage et listes sans heure : avant</Label>
+                <Label htmlFor="defaultDueBy">Nettoyage et listes sans heure&nbsp;: avant</Label>
                 <Input
                   id="defaultDueBy"
                   name="defaultDueBy"

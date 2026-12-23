@@ -24,6 +24,10 @@ const fmt = (d: Date) =>
  * Allergènes pour l'équipe (v0.383) : un client demande « il y a du gluten ? », le serveur ou le cuisinier
  * touche l'allergène sur la tablette et lit la réponse plat par plat. Données des fiches techniques, jamais saisies ici.
  */
+/** « Velouté (fiche technique sans ingrédient) » sous le plat « Velouté » : le nom n'est pas répété. */
+const missing = (d: { name: string; undeclared: string[] }) =>
+  d.undeclared.map((u) => (u.startsWith(`${d.name} (`) ? u.slice(d.name.length + 2, -1) : u));
+
 export default async function HaccpAllergensPage({
   searchParams,
 }: {
@@ -54,15 +58,20 @@ export default async function HaccpAllergensPage({
         <div className="space-y-5">
           {toComplete.length > 0 && (
             <Alert tone="warning" title={`${pluriel(toComplete.length, "plat")} à compléter`}>
-              <ul className="mt-1 space-y-0.5" data-allergens-missing>
-                {toComplete.slice(0, 8).map((d) => (
-                  <li key={d.id}>
-                    <strong>{d.name}</strong> : {d.undeclared.slice(0, 4).join(", ")}
-                    {d.undeclared.length > 4 ? "…" : ""}
-                  </li>
-                ))}
-                {toComplete.length > 8 && <li>et {pluriel(toComplete.length - 8, "autre")}.</li>}
-              </ul>
+              {/* Repliée : en salle, le choix « Sans » passe avant la liste des fiches à finir (chaque plat le dit déjà). */}
+              <details data-allergens-missing>
+                <summary className="inline-flex min-h-11 cursor-pointer items-center underline underline-offset-2">
+                  Voir ce qui manque
+                </summary>
+                <ul className="mt-1 space-y-0.5">
+                  {toComplete.map((d) => (
+                    <li key={d.id}>
+                      <strong>{d.name}</strong>&nbsp;: {missing(d).slice(0, 4).join(", ")}
+                      {d.undeclared.length > 4 ? "…" : ""}
+                    </li>
+                  ))}
+                </ul>
+              </details>
               <p className="mt-2">
                 {canFix ? (
                   <Link href="/menus/allergenes" className="font-semibold underline underline-offset-2">
@@ -81,7 +90,7 @@ export default async function HaccpAllergensPage({
               courseLabel,
               contains,
               traces,
-              undeclared,
+              undeclared: missing({ name, undeclared }),
             }))}
           />
           <p className="text-xs text-muted">

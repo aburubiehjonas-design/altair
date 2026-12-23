@@ -89,7 +89,7 @@ export default async function EquipmentPage({
                 <StarterEquipment establishmentId={est.id} />
               ) : (
                 <EmptyState title="Aucun équipement">
-                  Ajoutez vos frigos et congélateurs : ils apparaîtront dans la tournée des relevés.
+                  Ajoutez vos frigos et congélateurs&nbsp;: ils apparaîtront dans la tournée des relevés.
                 </EmptyState>
               )
             ) : (
@@ -217,8 +217,8 @@ export default async function EquipmentPage({
                 />
                 <p className="mt-4 text-xs text-muted">
                   Plages proposées = repères à adapter. L&apos;arrêté du 21 décembre 2009 fixe une température maximale
-                  par denrée, pas par appareil : réglez la plage sur la denrée la plus sensible stockée. Cellule : 63 →
-                  10 °C en 2 h, obligatoire en restauration collective, recommandé sinon.
+                  par denrée, pas par appareil&nbsp;: réglez la plage sur la denrée la plus sensible stockée.
+                  Cellule&nbsp;: 63 → 10&nbsp;°C en 2&nbsp;h, obligatoire en restauration collective, recommandé sinon.
                 </p>
                 {editing && history.length > 0 && (
                   <div className="mt-4" data-testid="equipment-threshold-history">

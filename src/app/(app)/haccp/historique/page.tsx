@@ -157,7 +157,7 @@ export default async function HaccpHistoryPage({
                         <Badge tone="danger">Non conforme</Badge>
                       )}
                     </p>
-                    {r.action && <p className="mt-1 text-xs text-muted">Action : {r.action}</p>}
+                    {r.action && <p className="mt-1 text-xs text-muted">Action&nbsp;: {r.action}</p>}
                     {r.comment && <p className="mt-1 text-xs text-muted">{r.comment}</p>}
                     {r.cancelledAt && (
                       <p className="mt-1 text-xs">
@@ -199,7 +199,7 @@ export default async function HaccpHistoryPage({
                         ) : (
                           <Badge tone="danger">Non conforme</Badge>
                         )}
-                        {r.action && <p className="mt-1 max-w-64 text-xs text-muted">Action : {r.action}</p>}
+                        {r.action && <p className="mt-1 max-w-64 text-xs text-muted">Action&nbsp;: {r.action}</p>}
                         {r.comment && <p className="mt-1 max-w-64 text-xs text-muted">{r.comment}</p>}
                         {r.cancelledAt && (
                           <p className="mt-1 text-xs">
