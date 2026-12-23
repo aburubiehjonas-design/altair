@@ -1,6 +1,6 @@
 # Feuille de route
 
-**23/12/2026 (v0.832)** : RH : un salarié prêté est prévenu des horaires publiés par le restaurant qui l'accueille.
+**23/12/2026 (v0.841)** : RH : un salarié prêté est prévenu des horaires publiés par le restaurant qui l'accueille.
 
 **23/12/2026 (v0.826)** : HACCP, une huile, une température produit ou un refroidissement non conforme ouvre une action corrective suivie et prévient les responsables (K-808).
 **23/12/2026 (v0.825)** : audits jamais faits, tours 1 à 3 : doubles clics, e-mails, PDF, exports, reprise après sinistre, effacement RGPD complet, plusieurs établissements, clavier (K-817, K-818).

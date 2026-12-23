@@ -2,7 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
-- [x] Chantier RH du 23/12 (v0.832) : alertes de planning pour un salarié prêté (K-816 clos).
+- [x] Chantier RH du 23/12 (v0.841) : alertes de planning pour un salarié prêté (K-816 clos).
 - [x] Chantier RH du 23/12, tour 1 (v0.824) : pointeuse par service, salariés prêtés, motifs d'absence privés, bulletins et signatures sans doublon.
 - [x] Audits jamais faits, tour 1 (v0.825) : actions simultanées, e-mails, PDF et exports.
 - [x] Audits jamais faits, tour 2 (v0.825) : sauvegarde restaurée sur un serveur vierge, RGPD en pratique, plusieurs établissements.
