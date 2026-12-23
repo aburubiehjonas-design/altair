@@ -207,8 +207,10 @@ export function monthLanding(input: {
     for (const day of forecast.days) {
       if (day.date < start || day.date > month.to) continue;
       const one = day.byEstablishment.find((x) => x.establishmentId === id);
-      if (one?.central != null) total = total.add(Money.of(one.central));
-      else if (closed.get(id)?.has(weekdayOf(day.date))) closedDays++;
+      const planned = one?.central == null ? null : Money.of(one.central);
+      // Les Prévisions rendent zéro (et non plus « manquant ») pour un jour habituel de fermeture : il reste signalé.
+      if (closed.get(id)?.has(weekdayOf(day.date)) && (!planned || planned.isZero())) closedDays++;
+      else if (planned) total = total.add(planned);
       else missing++;
     }
   }
