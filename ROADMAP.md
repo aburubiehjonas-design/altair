@@ -1,5 +1,7 @@
 # Feuille de route
 
+**23/12/2026 (v0.876)** : RH et Planning : heures tapées en « 35h30 » lues juste, taux horaire invraisemblable refusé.
+
 **23/12/2026 (v0.869)** : RH et Planning : plus de doublon après un double appui ou une coupure ; noms très longs lisibles partout.
 
 **23/12/2026 (v0.868)** : Marketing, tour 7 : page Avis trois fois plus rapide avec beaucoup d'avis (0,8 s → 0,27 s), mêmes chiffres ; tour 8 : adresses modifiées à la main sans erreur 500.
