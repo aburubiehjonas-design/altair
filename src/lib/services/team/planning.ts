@@ -1042,6 +1042,8 @@ export async function duplicateWeek(
       startTime: s.startTime,
       endTime: s.endTime,
       breakMinutes: s.breakMinutes,
+      // Repas prévus : recopiés comme les horaires (sinon l'avantage en nature de la semaine copiée tombait à 0).
+      meals: s.meals,
       tag: s.tag,
       note: s.note,
       color: s.color,
