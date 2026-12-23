@@ -36,11 +36,15 @@ const isoDate = z
   .string()
   .regex(/^\d{4}-\d{2}-\d{2}$/, "Date au format AAAA-MM-JJ")
   .refine(isCalendarDay, "Date au format AAAA-MM-JJ");
+// Deux décimales au plus : « 1.200 » (point des milliers) devenait 1,20 € sans rien dire.
 const decimalStr = z
   .string()
   .trim()
-  .transform((v) => v.replace(/[\s ]/g, "").replace(",", "."))
-  .refine((v) => /^\d{1,13}(\.\d{1,4})?$/.test(v), "Montant positif invalide (ex. 1250,00)");
+  .transform((v) => v.replace(/[\s€]/g, "").replace(",", "."))
+  .refine(
+    (v) => /^\d{1,13}(\.\d{1,2})?$/.test(v),
+    "Montant positif invalide (ex. 1250,00, sans point pour les milliers)",
+  );
 
 export const expenseSchema = z
   .object({

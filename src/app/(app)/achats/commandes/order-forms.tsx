@@ -1,4 +1,5 @@
 "use client";
+import { sansCoupure } from "@/lib/web/coupure-reseau";
 import { DialogKeyboard } from "@/components/ui/dialog-keyboard";
 import { inPacks, stockQuantity, stockUnitPrice, type PackedLine } from "@/lib/purchasing/reception-packs";
 import { francoAmount, francoStatus, type Franco } from "@/lib/purchasing/franco";
@@ -1127,7 +1128,7 @@ async function shrink(file: File): Promise<Blob> {
 }
 
 export function DeliveryNoteForm({ orderId, hasScan }: { orderId: string; hasScan: boolean }) {
-  const [s, a, p] = useActionState(scanDeliveryNoteAction, idle);
+  const [s, a, p] = useActionState(sansCoupure(scanDeliveryNoteAction), idle);
   const [busy, setBusy] = useState(false);
   const input = useRef<HTMLInputElement>(null);
   const onFile = async (f: File | undefined) => {

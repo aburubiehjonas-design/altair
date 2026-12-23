@@ -1,4 +1,5 @@
 "use client";
+import { envoiRefuse } from "@/lib/web/poids-envoi";
 import { useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { CheckCircle2, Download, FileSpreadsheet, Upload } from "lucide-react";
@@ -34,6 +35,8 @@ export function RecipeImport() {
       setState({ status: "idle" });
       return;
     }
+    const refus = envoiRefuse([f]);
+    if (refus) return setState({ status: "error", message: refus });
     start(async () =>
       setState(
         await envoiSansCoupure(previewRecipeImportAction(form(f, missing)), {

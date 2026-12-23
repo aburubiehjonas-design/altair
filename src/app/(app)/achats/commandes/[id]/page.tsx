@@ -40,7 +40,16 @@ export default async function OrderPage({
     <>
       <PageHeader
         eyebrow="ALTAIR Achats"
-        title={o.number ? `Commande ${o.number}` : "Bon de commande (brouillon)"}
+        // Tour 11 (v0.846) : le numéro « BC-2026-0094 » se coupait au trait d'union sur iPad ; il reste sur une ligne.
+        title={
+          o.number ? (
+            <>
+              Commande <span className="whitespace-nowrap">{o.number}</span>
+            </>
+          ) : (
+            "Bon de commande (brouillon)"
+          )
+        }
         meta={`${supplier.name} · ${data.establishmentName}${isCostCenter(o.costCenter) ? ` · ${COST_CENTER_LABELS[o.costCenter]}` : ""} · livraison souhaitée le ${day(o.expectedDate)}`}
         actions={
           <div className="flex flex-wrap items-center gap-2">
