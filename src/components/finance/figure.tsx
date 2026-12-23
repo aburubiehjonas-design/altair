@@ -225,7 +225,7 @@ export function FigureCard({
                 <dt className="font-semibold text-muted">À savoir</dt>
                 <dd>
                   <ul className="list-disc pl-4">
-                    {figure.warnings.map((w) => (
+                    {[...new Set(figure.warnings)].map((w) => (
                       <li key={w}>{w}</li>
                     ))}
                   </ul>
@@ -284,7 +284,7 @@ export function FigureInline({
     <span className="num" title={title} data-figure={figure.key}>
       {prefix}
       {formatFigure(figure)}
-      {estimate && <span className="ml-1 text-xs text-muted">estim.</span>}
+      {estimate && <span className="ml-1 inline-block text-xs text-muted">estim.</span>}
     </span>
   );
 }

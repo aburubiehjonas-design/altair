@@ -120,8 +120,11 @@ export default async function OperationsPage({
                 return (
                   <li key={t.id} className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3 text-sm">
                     <span className="shrink-0 text-xs text-muted num sm:w-20">{day(t.bookingDate)}</span>
-                    <Link href={`/banque/operations/${t.id}?e=${est.id}`} className="min-w-0 flex-1 hover:text-accent">
-                      <span className="block truncate">{t.label}</span>
+                    <Link
+                      href={`/banque/operations/${t.id}?e=${est.id}`}
+                      className="min-w-0 flex-1 max-sm:basis-3/5 hover:text-accent"
+                    >
+                      <span className="block break-words sm:truncate">{t.label}</span>
                       <span className="block text-xs text-muted">
                         {t.account}
                         {t.invoice ? (

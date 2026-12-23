@@ -16,9 +16,12 @@ const stepOf = (columns: number, roomy: boolean) =>
     : STEPS[Math.min(STEPS.length - 1, (columns <= 5 ? 0 : columns <= 7 ? 1 : columns <= 9 ? 2 : 3) + (roomy ? 1 : 0))];
 
 type AnyProps = { children?: ReactNode; colSpan?: number; "data-label"?: string };
+/** Les lignes d'un fragment gardent la clé du fragment devant la leur : sans elle, deux groupes donnaient la même clé. */
 const flat = (node: ReactNode): ReactNode[] =>
   Children.toArray(node).flatMap((c) =>
-    isValidElement<AnyProps>(c) && c.type === Fragment ? flat(c.props.children) : [c],
+    isValidElement<AnyProps>(c) && c.type === Fragment
+      ? flat(c.props.children).map((x) => (isValidElement(x) ? cloneElement(x, { key: `${c.key}/${x.key}` }) : x))
+      : [c],
   );
 const elements = (node: ReactNode) => flat(node).filter((c): c is ReactElement<AnyProps> => isValidElement(c));
 

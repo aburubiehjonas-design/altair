@@ -173,7 +173,7 @@ export default async function ResultPage({
                     {f.reason}.
                   </span>
                 ))}
-                {d.warnings.map((w) => (
+                {[...new Set(d.warnings)].map((w) => (
                   <span key={w} className="block text-xs text-warning">
                     {w}
                   </span>

@@ -380,7 +380,7 @@ export default async function ProfitPage({
                   <span className="font-normal text-muted"> · comparé au {frDate(data.hourly.compareDate)}</span>
                 )}
               </CardTitle>
-              {data.hourly.current.warnings.map((w) => (
+              {[...new Set(data.hourly.current.warnings)].map((w) => (
                 <p key={w} className="mb-1 text-xs text-warning">
                   {w}
                 </p>
@@ -829,7 +829,7 @@ export default async function ProfitPage({
                 </li>
                 <li>{PROFIT_DISCLAIMER}</li>
               </ul>
-              {t.line.profitBeforeTax.warnings
+              {[...new Set(t.line.profitBeforeTax.warnings)]
                 .filter((w) => w !== PROFIT_DISCLAIMER)
                 .slice(0, 6)
                 .map((w) => (
