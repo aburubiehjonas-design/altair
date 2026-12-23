@@ -8,3 +8,5 @@ import dynamic from "next/dynamic";
 export const StoreAppFiles = dynamic(() => import("./store-app-files").then((m) => m.StoreAppFiles));
 export const PullToRefresh = dynamic(() => import("./pull-to-refresh").then((m) => m.PullToRefresh));
 export const AppPushBridge = dynamic(() => import("./app-push").then((m) => m.AppPushBridge));
+/** Ne sert qu'à une page restée ouverte après minuit : rien à charger avant l'affichage. */
+export const DayWatch = dynamic(() => import("./day-watch").then((m) => m.DayWatch), { ssr: false });
