@@ -1,6 +1,7 @@
 /** Petits formats du planning (sortis de page.tsx, audit d'architecture ARC-03, v0.621). */
 import { fmtHours } from "@/lib/team/planning";
 import { isCalendarDay } from "@/lib/format/date-heure";
+import { sansAccent } from "@/lib/format/sans-accent";
 
 export const isDate = (v: unknown): v is string => typeof v === "string" && isCalendarDay(v);
 /** 07:00 → 7h00, comme sur un planning papier. */
@@ -16,7 +17,7 @@ export const deltaLabel = (m: number) => {
 };
 export const PART: Record<string, string> = { matin: " (matin)", apres_midi: " (après-midi)", journee: "" };
 export const DAY3 = ["Lun", "Mar", "Mer", "Jeu", "Ven", "Sam", "Dim"];
-export const norm = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+export const norm = sansAccent;
 export const fmtDay = (iso: string, withYear = false) =>
   new Date(`${iso}T12:00:00Z`).toLocaleDateString("fr-FR", {
     day: "numeric",

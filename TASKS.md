@@ -2,8 +2,10 @@
 
 ## V2 · Préparation du restaurant pilote
 
+- [x] Marketing, tour 10 (v0.884) : accessibilité axe des pages Marketing (QR Fidélité, graphique des notes).
 - [x] Chantier HACCP, tours 11 et 12 (v0.880) : délai `avecDelai` sur la tournée, le nettoyage, l'huile, le refroidissement et l'envoi des saisies gardées ; identifiant d'appareil aussi sur l'envoi en ligne de l'huile et du refroidissement ; `useEnvoiGarde`.
 - [x] Marketing, tour 9 (v0.877) : rôles et accès des pages Marketing, adresses publiques, Apple Wallet corps `null`.
+- [x] Chantier RH, tours 12 et 13 (v0.885) : 183 pages reparcourues sans défaut ; noms polonais, turcs, vietnamiens et chinois reconnus (bulletins, DPAE, import, signature, recherche).
 - [x] Chantier RH, tour 10 (v0.876) : durées « 35h30 » lues juste partout, taux et salaires invraisemblables refusés avec une explication ; tour 11 : pointage retardé jamais compté deux fois.
 - [x] Chantier HACCP, tours 9 et 10 (v0.871) : accès contrôleur et import de l'historique revérifiés en vrai, 142 vues sans erreur, cases de l'arbre CCP agrandies au doigt.
 - [x] Chantier RH, tour 6 (v0.869) : un geste répété (double appui, nouvel essai après coupure) n'enregistre qu'une ligne ; noms très longs lisibles sur toutes les pages RH et Planning ; tour 7 : dates impossibles refusées, plus de calcul sans fin ; tour 8 : départ d'un salarié relu de bout en bout, shifts restants signalés à la fin de contrat ; tour 9 : Wi-Fi sans internet à la borne et au téléphone.

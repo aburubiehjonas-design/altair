@@ -1,3 +1,4 @@
+import { trouve } from "@/lib/format/sans-accent";
 import type { Metadata } from "next";
 import { SubmitOnChange } from "@/components/ui/submit-on-change";
 import Link from "next/link";
@@ -35,8 +36,7 @@ export default async function EmargementPage({
   const day = typeof sp.d === "string" && isCalendarDay(sp.d) ? sp.d : today;
   const q = typeof sp.q === "string" ? sp.q.trim().slice(0, 60) : "";
   const b = est ? await emargementDay(s.ctx, est.id, day) : null;
-  const fold = (v: string) => v.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
-  const rows = b ? (q ? b.rows.filter((r) => fold(r.employee.name).includes(fold(q))) : b.rows) : [];
+  const rows = b ? (q ? b.rows.filter((r) => trouve(r.employee.name, q)) : b.rows) : [];
   const href = (d: string) =>
     `/pointeuse/emargement?e=${est?.id ?? ""}&d=${d}${q ? `&q=${encodeURIComponent(q)}` : ""}`;
   const label = new Intl.DateTimeFormat("fr-FR", {

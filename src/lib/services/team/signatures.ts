@@ -6,6 +6,7 @@
  * 4. ALTAIR scelle le PDF (mention sur chaque page + certificat), le range sur sa fiche et l'envoie aux deux parties.
  * Chaque étape est horodatée dans le journal de preuve de la demande et dans l'audit.
  */
+import { sansAccent } from "@/lib/format/sans-accent";
 import { randomBytes, randomInt, timingSafeEqual } from "node:crypto";
 import { and, desc, eq, gt, lt, sql } from "drizzle-orm";
 import { z } from "zod";
@@ -73,12 +74,10 @@ const maskEmail = (e: string) =>
 /** Ajoute un événement au journal de preuve sans réécrire le tableau lu plus tôt (pas de perte en cas d'accès simultanés). */
 const appendEvent = (ev: ReturnType<typeof event>) =>
   sql`${schema.signatureRequests.events} || ${JSON.stringify([ev])}::jsonb`;
+/** Nom comparé sans accents ni ponctuation. Les autres alphabets sont gardés : sinon « 李伟 » devenait vide et tout était accepté. */
 const norm = (s: string) =>
-  s
-    .normalize("NFD")
-    .replace(/[̀-ͯ]/g, "")
-    .toLowerCase()
-    .replace(/[^a-z]+/g, " ")
+  sansAccent(s)
+    .replace(/[^\p{L}]+/gu, " ")
     .trim();
 
 async function requireMail(organizationId: string, dbx: DB): Promise<MailConfig> {

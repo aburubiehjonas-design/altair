@@ -1,4 +1,5 @@
 "use client";
+import { sansAccent } from "@/lib/format/sans-accent";
 import { DialogKeyboard } from "@/components/ui/dialog-keyboard";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLatest } from "@/lib/react/use-latest";
@@ -58,7 +59,7 @@ const fmtTime = (d: Date) =>
 const plannedText = (c: KioskCard) =>
   c.planned.length ? c.planned.map((p) => `${p.start} - ${p.end}`).join(" et ") : null;
 const plannedBreak = (c: KioskCard) => c.planned.reduce((t, p) => t + p.breakMinutes, 0);
-const fold = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toUpperCase();
+const fold = (s: string) => sansAccent(s).toUpperCase();
 
 function readQueue(): Queued[] {
   try {

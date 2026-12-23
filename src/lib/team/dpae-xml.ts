@@ -10,6 +10,7 @@
  *  - FAQ API DPAE (https://www.dpae-edi.urssaf.fr/5493-API-DPAE-FAQ.pdf) : indicateur de test 1, dépôt réel 120.
  * Un fichier de test (indicateur 1) est contrôlé par l'URSSAF mais n'enregistre aucune embauche.
  */
+import { sansAccent } from "@/lib/format/sans-accent";
 
 /** Données d'une DPAE, déjà structurées (aucune valeur inventée : un champ absent reste null et bloque). */
 export interface DpaeXmlInput {
@@ -51,7 +52,7 @@ export interface DpaeAnomaly {
 
 /** Majuscules sans accents, caractères hors liste remplacés par une espace, espaces réduites. */
 export function urssafText(v: string | null | undefined, allowed: RegExp): string {
-  const s = (v ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[Œœ]/g, "OE").replace(/[Ææ]/g, "AE").toUpperCase();
+  const s = sansAccent(v ?? "").toUpperCase();
   return s
     .split("")
     .map((ch) => (allowed.test(ch) ? ch : " "))
@@ -80,6 +81,12 @@ const isDate = (d: string | null) =>
   !!d && /^\d{4}-\d{2}-\d{2}$/.test(d) && !Number.isNaN(Date.parse(`${d}T12:00:00Z`));
 const addYears = (d: string, y: number) => `${Number(d.slice(0, 4)) + y}${d.slice(4)}`;
 
+/** Un nom écrit seulement en chinois, arabe ou cyrillique n'a aucune lettre acceptée par l'URSSAF : on dit quoi faire. */
+const manque = (champ: string, v: string | null | undefined) =>
+  v?.trim()
+    ? `${champ} du salarié à écrire en lettres latines, comme sur la pièce d'identité ou le titre de séjour.`
+    : `${champ} du salarié absent.`;
+
 /** Contrôles de norme de l'URSSAF appliqués avant l'envoi, avec le code d'erreur que renverrait l'URSSAF. */
 export function dpaeXmlCheck(x: DpaeXmlInput, today: string): DpaeAnomaly[] {
   const a: DpaeAnomaly[] = [];
@@ -100,8 +107,8 @@ export function dpaeXmlCheck(x: DpaeXmlInput, today: string): DpaeAnomaly[] {
   if (!em.postalCode || !/^\d{5}$/.test(em.postalCode) || em.postalCode === "00000")
     add("07", "postalCode", "Code postal de l'établissement invalide (5 chiffres).");
   if (!urssafText(em.city, ORG_CHARS)) add("08", "city", "Commune de l'établissement absente.");
-  if (!urssafText(p.birthName, NAME_CHARS)) add("31", "birthName", "Nom de naissance du salarié absent.");
-  if (!urssafText(p.firstName, NAME_CHARS)) add("32", "firstName", "Prénom du salarié absent.");
+  if (!urssafText(p.birthName, NAME_CHARS)) add("31", "birthName", manque("Nom de naissance", p.birthName));
+  if (!urssafText(p.firstName, NAME_CHARS)) add("32", "firstName", manque("Prénom", p.firstName));
   if (!isDate(p.birthDate) || p.birthDate! >= today)
     add("33", "birthDate", "Date de naissance du salarié absente ou invalide.");
   if (!urssafText(p.birthPlace, PLACE_CHARS)) add("34", "birthPlace", "Commune de naissance du salarié absente.");

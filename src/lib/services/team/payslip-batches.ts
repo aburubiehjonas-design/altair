@@ -6,6 +6,7 @@
  * Réservé aux rôles qui voient les données sensibles (team.sensitive) : le PDF groupé montre la paie de toute l'équipe.
  * ALTAIR ne fait pas la paie et ne lit aucun montant. Le PDF d'origine est effacé dès la distribution ou l'annulation.
  */
+import { nomFichier } from "@/lib/format/sans-accent";
 import { createHash } from "node:crypto";
 import { and, desc, eq, gte, inArray, isNull, lte, or } from "drizzle-orm";
 import { z } from "zod";
@@ -333,11 +334,7 @@ export async function distributePayslipBatch(
     const created: string[] = [];
     for (const f of files) {
       const e = people.get(f.employeeId)!;
-      const slug = `${e.lastName}-${e.firstName}`
-        .normalize("NFD")
-        .replace(/[̀-ͯ]/g, "")
-        .replace(/[^A-Za-z0-9]+/g, "-")
-        .toLowerCase();
+      const slug = nomFichier(`${e.lastName}-${e.firstName}`);
       const r = await uploadEmployeeFileDetailed(
         ctx,
         f.employeeId,

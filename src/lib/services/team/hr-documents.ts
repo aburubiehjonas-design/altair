@@ -2,6 +2,7 @@
  * Documents RH générés (lot 4, étape 4) : contrat, avenant, attestation employeur, certificat de travail.
  * Générés à la demande depuis la fiche salarié, sans saisie supplémentaire ; génération tracée dans l'audit.
  */
+import { nomFichier } from "@/lib/format/sans-accent";
 import { typedNumber } from "@/lib/format/nombre-saisi";
 import { isCalendarDay } from "@/lib/format/date-heure";
 import { and, desc, eq, gte, lte, ne, sql } from "drizzle-orm";
@@ -971,14 +972,7 @@ async function generate(
       now,
     );
   }
-  const slug = (s: string) =>
-    s
-      .normalize("NFD")
-      .replace(/[̀-ͯ]/g, "")
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, "-")
-      .replace(/^-|-$/g, "");
-  const fileName = `${slug(HR_DOC_LABELS[kind])}-${slug(`${e.firstName}-${e.lastName}`)}-${titleSuffix ? slug(titleSuffix) : t}.pdf`;
+  const fileName = `${nomFichier(HR_DOC_LABELS[kind])}-${nomFichier(`${e.firstName}-${e.lastName}`)}-${titleSuffix ? nomFichier(titleSuffix) : t}.pdf`;
   const marked = await withCompanyMarks(ctx.organizationId, loaded.companyId, blocks, options, dbx);
   blocks = marked.blocks;
   const sig = marked.sig;
@@ -1063,14 +1057,7 @@ export async function generateContractDocx(
     if (err instanceof TrameError) throw new HrDocumentError(err.message);
     throw err;
   }
-  const slug = (s: string) =>
-    s
-      .normalize("NFD")
-      .replace(/[̀-ͯ]/g, "")
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, "-")
-      .replace(/^-|-$/g, "");
-  const fileName = `contrat-${slug(`${e.firstName}-${e.lastName}`)}-${t}.docx`;
+  const fileName = `contrat-${nomFichier(`${e.firstName}-${e.lastName}`)}-${t}.docx`;
   await writeAudit(dbx, {
     organizationId: ctx.organizationId,
     userId: ctx.userId,
