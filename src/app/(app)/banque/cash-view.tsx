@@ -238,7 +238,10 @@ export async function CashView({
           </p>
           {p.txs.length ? (
             <div className="overflow-x-auto">
-              <table className={`${tableClass} min-w-[640px]`}>
+              {/* Téléphone : une fiche par opération, montant visible sans glisser (audit du 23/12, tour 7). */}
+              <table
+                className={`${tableClass} md:min-w-[640px] max-md:block max-md:w-full max-md:[&_tbody]:block max-md:[&_tbody_tr]:block max-md:[&_tbody_tr]:py-2 max-md:[&_td]:flex max-md:[&_td]:max-w-none max-md:[&_td]:justify-between max-md:[&_td]:gap-3 max-md:[&_td]:py-0.5 max-md:[&_td[data-label]]:before:text-xs max-md:[&_td[data-label]]:before:text-muted max-md:[&_td[data-label]]:before:content-[attr(data-label)] max-md:[&_thead]:sr-only`}
+              >
                 <thead>
                   <tr className="text-left text-xs text-muted">
                     <th className="py-1.5 pr-2 font-medium">Date</th>
@@ -251,41 +254,54 @@ export async function CashView({
                 <tbody className="divide-y divide-border">
                   {p.txs.slice(0, 80).map((t) => (
                     <tr key={t.id}>
-                      <td className="whitespace-nowrap py-2 pr-2 text-xs text-muted">{fr(t.date)}</td>
-                      <td className="max-w-[260px] truncate pr-2" title={t.label ?? ""}>
+                      <td className="whitespace-nowrap py-2 pr-2 text-xs text-muted" data-label="Date">
+                        {fr(t.date)}
+                      </td>
+                      <td
+                        className="max-w-[260px] truncate pr-2 max-md:!block max-md:font-medium"
+                        title={t.label ?? ""}
+                      >
                         {t.label ?? "—"}
                         {t.account && <span className="block text-xs text-muted">{t.account}</span>}
                       </td>
-                      <td className={`pr-2 text-xs ${t.category ? "" : "text-warning"}`}>
-                        {bankCategoryLabel(t.category)}
-                        {t.categorySource === "pennylane" && <span className="text-muted"> · Pennylane</span>}
+                      <td
+                        className={`pr-2 text-xs max-md:text-right ${t.category ? "" : "text-warning"}`}
+                        data-label="Catégorie"
+                      >
+                        <span>
+                          {bankCategoryLabel(t.category)}
+                          {t.categorySource === "pennylane" && <span className="text-muted"> · Pennylane</span>}
+                        </span>
                       </td>
-                      <td className="pr-2 text-xs">
-                        {t.match?.kind === "invoice" ? (
-                          <>
-                            {t.match.invoice.label}
-                            {t.match.confidence === "probable" && (
-                              <Badge tone="warning" className="ml-1">
-                                probable
-                              </Badge>
-                            )}
-                          </>
-                        ) : t.match?.kind === "sales" ? (
-                          <>
-                            Ventes {t.match.method === "card" ? "carte" : "espèces"} du {fr(t.match.date)} (
-                            {eur(t.match.expected)})
-                            {t.match.confidence === "probable" && (
-                              <Badge tone="warning" className="ml-1">
-                                commission ?
-                              </Badge>
-                            )}
-                          </>
-                        ) : (
-                          <span className="text-muted">—</span>
-                        )}
+                      <td className="pr-2 text-xs max-md:text-right" data-label="Rapprochement">
+                        <span>
+                          {t.match?.kind === "invoice" ? (
+                            <>
+                              {t.match.invoice.label}
+                              {t.match.confidence === "probable" && (
+                                <Badge tone="warning" className="ml-1">
+                                  probable
+                                </Badge>
+                              )}
+                            </>
+                          ) : t.match?.kind === "sales" ? (
+                            <>
+                              Ventes {t.match.method === "card" ? "carte" : "espèces"} du {fr(t.match.date)} (
+                              {eur(t.match.expected)})
+                              {t.match.confidence === "probable" && (
+                                <Badge tone="warning" className="ml-1">
+                                  commission ?
+                                </Badge>
+                              )}
+                            </>
+                          ) : (
+                            <span className="text-muted">—</span>
+                          )}
+                        </span>
                       </td>
                       <td
                         className={`num text-right font-medium ${Money.of(t.amount).isNegative() ? "" : "text-success"}`}
+                        data-label="Montant"
                       >
                         {eur(t.amount)}
                       </td>

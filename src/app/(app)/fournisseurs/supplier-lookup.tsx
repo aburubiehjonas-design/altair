@@ -10,6 +10,7 @@ import {
   type SupplierFillKey,
 } from "@/lib/purchasing/supplier-fill";
 import { compactDigits, isValidSiret } from "@/lib/structure/identifiers";
+import { envoiSansCoupure, MESSAGE_COUPURE } from "@/lib/web/coupure-reseau";
 
 /**
  * Écrit une valeur dans un champ du formulaire, qu'il soit libre ou piloté par React (champ adresse à suggestions) :
@@ -155,7 +156,7 @@ export function SupplierLookup() {
     timer.current = setTimeout(
       () =>
         start(async () => {
-          const r = await lookupSupplierAction(q);
+          const r = await envoiSansCoupure(lookupSupplierAction(q), { ok: false as const, error: MESSAGE_COUPURE });
           if (n !== seq.current) return;
           if (r.ok) {
             setResults(r.results);
@@ -283,7 +284,7 @@ export function SiretLookup() {
         return;
       }
       start(async () => {
-        const r = await lookupSupplierAction(n);
+        const r = await envoiSansCoupure(lookupSupplierAction(n), { ok: false as const, error: MESSAGE_COUPURE });
         if (!r.ok) {
           last.current = null;
           setApplied(null);

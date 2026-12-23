@@ -5,6 +5,7 @@ import { CheckCircle2, FileSpreadsheet, Upload, X } from "lucide-react";
 import { importCatalogueAction, previewCatalogueAction, type CatalogueState } from "../actions";
 import { Alert, Badge, Button } from "@/components/ui/primitives";
 import { cn } from "@/components/ui/cn";
+import { envoiSansCoupure, MESSAGE_COUPURE } from "@/lib/web/coupure-reseau";
 
 const eur = (v: string | null) =>
   v === null || /^0+(\.0+)?$/.test(v) ? "—" : `${v.replace(/\.00$/, "").replace(".", ",")} €`;
@@ -35,7 +36,14 @@ export function CatalogueImport() {
       setState({ status: "idle" });
       return;
     }
-    start(async () => setState(await previewCatalogueAction(form(list))));
+    start(async () =>
+      setState(
+        await envoiSansCoupure(previewCatalogueAction(form(list)), {
+          status: "error" as const,
+          message: MESSAGE_COUPURE,
+        }),
+      ),
+    );
   };
   const add = (fl: FileList | null) =>
     read(
@@ -46,7 +54,11 @@ export function CatalogueImport() {
     const fd = form(files);
     for (const s of state.preview.suppliers) if (!skip.has(s.key)) fd.append("only", s.key);
     if (replace) fd.append("replace", "1");
-    start(async () => setState(await importCatalogueAction(fd)));
+    start(async () =>
+      setState(
+        await envoiSansCoupure(importCatalogueAction(fd), { status: "error" as const, message: MESSAGE_COUPURE }),
+      ),
+    );
   };
   if (state.status === "done") {
     const r = state.result;

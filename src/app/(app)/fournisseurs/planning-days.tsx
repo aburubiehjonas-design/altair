@@ -21,6 +21,7 @@ import {
   type Franco,
   type FrancoUnit,
 } from "@/lib/purchasing/franco";
+import { envoiSansCoupure, GESTE_COUPURE } from "@/lib/web/coupure-reseau";
 
 /** « 200.0000 » → « 200 », « 150.5000 » → « 150,50 » (saisie française, sans flottant). */
 const francoText = (v: string | null) => {
@@ -89,7 +90,10 @@ export function PlanningRowCells({
     setTermsError(null);
     setSaved(null);
     startTerms(async () => {
-      const r = await savePlanningTermsAction(supplierId, field, value, francoUnit);
+      const r = await envoiSansCoupure(savePlanningTermsAction(supplierId, field, value, francoUnit), {
+        ok: false as const,
+        error: GESTE_COUPURE,
+      });
       if (!r.ok) {
         rollback();
         setTermsError(r.error);
@@ -123,7 +127,10 @@ export function PlanningRowCells({
         : (all ? [1, 2, 3, 4, 5, 6, 7] : days).filter((d) => d !== day),
     );
     start(async () => {
-      const r = await toggleDeliveryDayAction(supplierId, day, on);
+      const r = await envoiSansCoupure(toggleDeliveryDayAction(supplierId, day, on), {
+        ok: false as const,
+        error: GESTE_COUPURE,
+      });
       if (r.ok) setDays(r.days);
       else {
         setDays(saved);
