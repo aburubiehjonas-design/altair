@@ -131,7 +131,7 @@ export default async function TemperaturesPage({
         ) : (
           <>
             {/* Appli HACCP, tour 2 : au téléphone, la température et la conformité étaient hors de l'écran, à droite. */}
-            <PhoneMore count={shown.length}>
+            <PhoneMore count={shown.length} tablet>
               <ul className="divide-y divide-border sm:hidden" data-readings-list>
                 {shown.map(({ reading: r, equipmentName, establishmentName, by }) => (
                   <li key={r.id} className={`py-3 ${r.cancelledAt ? "opacity-50" : ""}`}>
@@ -172,68 +172,70 @@ export default async function TemperaturesPage({
                   </li>
                 ))}
               </ul>
-            </PhoneMore>
-            <div className="hidden overflow-x-auto sm:block">
-              <table className={tableClass}>
-                <thead>
-                  <tr>
-                    <th>Date et heure</th>
-                    <th>Équipement</th>
-                    <th className="text-right">Température</th>
-                    <th>Plage</th>
-                    <th>Conformité</th>
-                    <th>Fait par</th>
-                    <th>
-                      <span className="sr-only">Actions</span>
-                    </th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {shown.map(({ reading: r, equipmentName, equipmentKind, establishmentName, by }) => (
-                    <tr key={r.id} className={r.cancelledAt ? "opacity-50" : undefined}>
-                      <td className="num whitespace-nowrap">
-                        {fmtDateTime(r.readAt)}
-                        {scope.establishments.length > 1 && <p className="text-xs text-muted">{establishmentName}</p>}
-                      </td>
-                      <td>
-                        {equipmentName}
-                        <p className="text-xs text-muted">{equipmentKindLabel(equipmentKind)}</p>
-                      </td>
-                      <td className={`num whitespace-nowrap text-right font-medium ${r.conform ? "" : "text-danger"}`}>
-                        {formatTemperature(r.temperature)}
-                      </td>
-                      <td className="whitespace-nowrap text-xs text-muted">{formatRange(r.tempMin, r.tempMax)}</td>
-                      <td>
-                        {r.conform ? <Badge tone="success">Conforme</Badge> : <Badge tone="danger">Hors plage</Badge>}
-                        {r.correctiveAction && (
-                          <p className="mt-1 max-w-64 text-xs text-muted">Action : {r.correctiveAction}</p>
-                        )}
-                        {r.comment && <p className="mt-1 max-w-64 text-xs text-muted">{r.comment}</p>}
-                        {lateEntryText(r.readAt, r.createdAt) ? (
-                          <p className="mt-1 text-xs text-warning">
-                            {r.enteredOffline ? "Saisi hors ligne (heure de l'appareil), " : ""}
-                            {lateEntryText(r.readAt, r.createdAt)}
-                          </p>
-                        ) : (
-                          r.enteredOffline && (
-                            <p className="mt-1 text-xs text-muted">Saisi hors ligne (heure de l&apos;appareil)</p>
-                          )
-                        )}
-                        {r.cancelledAt && (
-                          <p className="mt-1 text-xs">
-                            <Badge>annulé</Badge> {r.cancelReason}
-                          </p>
-                        )}
-                      </td>
-                      <td className="text-xs">{by}</td>
-                      <td className="text-right">
-                        {canManage && !r.cancelledAt && <CancelForm id={r.id} action={cancelReadingAction} />}
-                      </td>
+              <div className="hidden overflow-x-auto sm:block">
+                <table className={tableClass}>
+                  <thead>
+                    <tr>
+                      <th>Date et heure</th>
+                      <th>Équipement</th>
+                      <th className="text-right">Température</th>
+                      <th>Plage</th>
+                      <th>Conformité</th>
+                      <th>Fait par</th>
+                      <th>
+                        <span className="sr-only">Actions</span>
+                      </th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+                  </thead>
+                  <tbody>
+                    {shown.map(({ reading: r, equipmentName, equipmentKind, establishmentName, by }) => (
+                      <tr key={r.id} className={r.cancelledAt ? "opacity-50" : undefined}>
+                        <td className="num whitespace-nowrap">
+                          {fmtDateTime(r.readAt)}
+                          {scope.establishments.length > 1 && <p className="text-xs text-muted">{establishmentName}</p>}
+                        </td>
+                        <td>
+                          {equipmentName}
+                          <p className="text-xs text-muted">{equipmentKindLabel(equipmentKind)}</p>
+                        </td>
+                        <td
+                          className={`num whitespace-nowrap text-right font-medium ${r.conform ? "" : "text-danger"}`}
+                        >
+                          {formatTemperature(r.temperature)}
+                        </td>
+                        <td className="whitespace-nowrap text-xs text-muted">{formatRange(r.tempMin, r.tempMax)}</td>
+                        <td>
+                          {r.conform ? <Badge tone="success">Conforme</Badge> : <Badge tone="danger">Hors plage</Badge>}
+                          {r.correctiveAction && (
+                            <p className="mt-1 max-w-64 text-xs text-muted">Action : {r.correctiveAction}</p>
+                          )}
+                          {r.comment && <p className="mt-1 max-w-64 text-xs text-muted">{r.comment}</p>}
+                          {lateEntryText(r.readAt, r.createdAt) ? (
+                            <p className="mt-1 text-xs text-warning">
+                              {r.enteredOffline ? "Saisi hors ligne (heure de l'appareil), " : ""}
+                              {lateEntryText(r.readAt, r.createdAt)}
+                            </p>
+                          ) : (
+                            r.enteredOffline && (
+                              <p className="mt-1 text-xs text-muted">Saisi hors ligne (heure de l&apos;appareil)</p>
+                            )
+                          )}
+                          {r.cancelledAt && (
+                            <p className="mt-1 text-xs">
+                              <Badge>annulé</Badge> {r.cancelReason}
+                            </p>
+                          )}
+                        </td>
+                        <td className="text-xs">{by}</td>
+                        <td className="text-right">
+                          {canManage && !r.cancelledAt && <CancelForm id={r.id} action={cancelReadingAction} />}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </PhoneMore>
           </>
         )}
         <Pager
