@@ -5,7 +5,7 @@ import { CORRECTION_FIELDS, myProfile } from "@/lib/services/team/employee-space
 import { categoryLabel, contractKindLabel } from "@/lib/team/hr";
 import { otherToolsHref } from "@/lib/team/my-space";
 import { ActionForm } from "@/components/ui/action-form";
-import { EmptyState, Input, Label, Select } from "@/components/ui/primitives";
+import { Input, Label, Select } from "@/components/ui/primitives";
 import { PasswordForm } from "@/app/(app)/profil/forms";
 import { requestCorrectionAction, updateMyContactAction } from "../espace-actions";
 import { myMissingFields } from "@/lib/services/account/onboarding";
@@ -13,6 +13,7 @@ import { CompleteMyFile } from "./complete-file";
 import { formatPhone } from "@/lib/contact";
 import { logged } from "@/lib/fallback";
 import { testNotificationAction } from "@/app/(app)/notifications/actions";
+import { NotLinked } from "@/components/team/my-space/not-linked";
 
 export const metadata = { title: "Moi" };
 const day = (d: string | null | undefined) => (d ? d.split("-").reverse().join("/") : null);
@@ -66,9 +67,7 @@ export default async function MyProfilePage() {
   if (!p)
     return (
       <>
-        <EmptyState title="Votre compte n'est relié à aucune fiche salarié">
-          Demandez à votre responsable d&apos;ouvrir votre accès depuis votre fiche.
-        </EmptyState>
+        <NotLinked title="Moi" />
         <div className="mt-4">{ideas}</div>
         {password}
       </>

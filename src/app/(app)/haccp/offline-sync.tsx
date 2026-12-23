@@ -18,6 +18,7 @@ import { pendingCount, readQueue, writeQueue, type OfflineBatch } from "@/lib/ha
 import { notifyStored } from "@/lib/react/use-stored";
 import type { FormState } from "@/components/ui/action-form";
 import { pluriel } from "@/lib/format/pluriel";
+import { useEnvoiGarde } from "@/lib/react/use-envoi-garde";
 import { avecDelai } from "@/lib/web/coupure-reseau";
 
 /**
@@ -71,7 +72,7 @@ export function haccpWait(f: FormData): number {
   return HACCP_WAIT_MS + Math.min(105_000, Math.ceil(bytes / 20));
 }
 
-export { useEnvoiGarde } from "@/lib/react/use-envoi-garde";
+export { useEnvoiGarde };
 
 /**
  * HACCP-08 : envoi d'un nettoyage avec repli sur l'appareil. Wi-Fi sans Internet ou serveur injoignable : la saisie est

@@ -1,0 +1,171 @@
+import { randomUUID } from "node:crypto";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { and, eq } from "drizzle-orm";
+import { db, pool, schema } from "@/lib/db/pool";
+import { createCompany, createEstablishment } from "@/lib/services/account/structure";
+import { createEmployee } from "@/lib/services/team/team";
+import { acceptInvite, grantEmployeeAccess } from "@/lib/services/team/employee-space";
+import { loadAccessContext } from "@/lib/services/core/access";
+import { makeTenant, resetTestDatabase } from "./helpers";
+
+/** Chantier appli Planning du 23/12 : un formulaire de Mon espace renvoyé après une coupure ne s'enregistre qu'une fois. */
+const session = vi.hoisted(() => ({ ctx: null as unknown }));
+vi.mock("server-only", () => ({}));
+vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
+vi.mock("@/lib/web/mail-after", () => ({ deliverAfterResponse: vi.fn() }));
+vi.mock("@/lib/auth/session", () => ({
+  requirePage: async () => ({ ctx: session.ctx }),
+  requestMeta: async () => ({ ip: "203.0.113.9", userAgent: "vitest" }),
+}));
+import {
+  cancelMyRequestAction,
+  completeMyFileAction,
+  requestCorrectionAction,
+  requestMyAbsenceAction,
+  saveMyAvailabilityAction,
+  updateMyContactAction,
+} from "@/app/mon-planning/espace-actions";
+import {
+  declareNoPassAction,
+  requestAdvanceAction,
+  saveMySignatureAction,
+  signMyPeriodAction,
+  submitMyPassAction,
+  uploadMyFileAction,
+} from "@/app/mon-planning/actions";
+import { CLE_ENVOI } from "@/lib/web/coupure-reseau";
+import { oublierEnvois } from "@/lib/web/une-seule-fois";
+
+// Données fictives uniquement.
+let A: Awaited<ReturnType<typeof makeTenant>>;
+let me: string;
+const PDF = new Uint8Array([0x25, 0x50, 0x44, 0x46, 0x2d, 0x31, 0x2e, 0x34, 0x0a]);
+const future = (days: number) =>
+  new Date(Date.now() + days * 86_400_000).toLocaleDateString("sv-SE", { timeZone: "Europe/Paris" });
+const form = (values: Record<string, string | File>, key?: string) => {
+  const f = new FormData();
+  for (const [k, v] of Object.entries(values)) f.set(k, v);
+  if (key) f.set(CLE_ENVOI, key);
+  return f;
+};
+const audits = async (action: string) =>
+  (
+    await db
+      .select()
+      .from(schema.auditLog)
+      .where(and(eq(schema.auditLog.organizationId, A.org.id), eq(schema.auditLog.action, action)))
+  ).length;
+const requests = () =>
+  db.select().from(schema.absenceRequests).where(eq(schema.absenceRequests.organizationId, A.org.id));
+
+beforeAll(async () => {
+  await resetTestDatabase();
+  A = await makeTenant("Envois");
+  const co = await createCompany(A.ctx, { legalName: "Envois SAS" });
+  const est = (await createEstablishment(A.ctx, { companyId: co.id, name: "Envois Paris" })).id;
+  me = (
+    await createEmployee(A.ctx, {
+      establishmentId: est,
+      team: "Salle",
+      firstName: "Lou",
+      birthName: "Exemple",
+      email: "lou@test.local",
+      contract: {
+        kind: "cdi",
+        startDate: "2026-01-05",
+        position: "Serveuse",
+        weeklyHours: "35",
+        hourlyRateGross: "12,5",
+      },
+    })
+  ).id;
+  const access = await grantEmployeeAccess(A.ctx, me);
+  const s = await acceptInvite(access.token!, "MotDePasseSalarie-2026", { ip: "203.0.113.9", userAgent: "vitest" });
+  session.ctx = await loadAccessContext(s.userId, A.org.id);
+});
+beforeEach(() => oublierEnvois());
+afterAll(async () => {
+  await pool.end();
+});
+
+describe("Mon espace : renvoi après une coupure", () => {
+  it("une demande de correction renvoyée avec la même clé n'est faite qu'une fois", async () => {
+    const values = { field: "iban", message: "Nouvelle banque" };
+    const key = randomUUID();
+    const first = await requestCorrectionAction(null as never, form(values, key));
+    const again = await requestCorrectionAction(null as never, form(values, key));
+    expect(first).toEqual({ status: "success", message: "Demande envoyée à votre responsable." });
+    expect(again).toEqual(first);
+    expect(await audits("employee.correction_request")).toBe(1);
+    // Une nouvelle demande, volontaire, passe.
+    await requestCorrectionAction(null as never, form(values, randomUUID()));
+    expect(await audits("employee.correction_request")).toBe(2);
+  });
+
+  it("une demande d'absence renvoyée ne crée qu'une ligne, puis s'annule", async () => {
+    const f = () => form({ kind: "conge_paye", startDate: future(40), endDate: future(41), comment: "" }, key);
+    const key = randomUUID();
+    expect(await requestMyAbsenceAction(null as never, f())).toMatchObject({ status: "success" });
+    expect(await requestMyAbsenceAction(null as never, f())).toMatchObject({ status: "success" });
+    const rows = await requests();
+    expect(rows).toHaveLength(1);
+    expect(await cancelMyRequestAction(null as never, form({ id: rows[0]!.id }))).toMatchObject({ status: "success" });
+  });
+
+  it("un document renvoyé n'est déposé qu'une fois", async () => {
+    const key = randomUUID();
+    const f = () =>
+      form({ category: "sante", title: "Arrêt", file: new File([PDF], "arret.pdf", { type: "application/pdf" }) }, key);
+    const first = await uploadMyFileAction(null as never, f());
+    expect(await uploadMyFileAction(null as never, f())).toEqual(first);
+    const files = await db.select().from(schema.employeeFiles).where(eq(schema.employeeFiles.employeeId, me));
+    expect({ first, n: files.length }).toEqual({
+      first: { status: "success", message: "Document envoyé à votre responsable." },
+      n: 1,
+    });
+  });
+});
+
+describe("Mon espace : saisies refusées avec un message clair", () => {
+  it("sans fichier, sans montant, sans information choisie", async () => {
+    expect(await uploadMyFileAction(null as never, form({}))).toMatchObject({ message: /Choisissez un fichier/ });
+    expect(await submitMyPassAction(null as never, form({}))).toMatchObject({ message: /Prenez une photo/ });
+    const photo = new File([new Uint8Array([0xff, 0xd8, 0xff])], "navigo.jpg", { type: "image/jpeg" });
+    expect(await submitMyPassAction(null as never, form({ file: photo }))).toMatchObject({
+      message: /prix et les dates/,
+    });
+    expect(await requestAdvanceAction(null as never, form({ month: "2026-12", amount: "" }))).toMatchObject({
+      status: "error",
+    });
+    expect(await requestCorrectionAction(null as never, form({ field: "salaire" }))).toMatchObject({
+      message: "Choisissez l'information à corriger.",
+    });
+    expect(await requestMyAbsenceAction(null as never, form({ kind: "inconnu" }))).toMatchObject({ status: "error" });
+    expect(await cancelMyRequestAction(null as never, form({ id: "x" }))).toMatchObject({
+      message: "Demande introuvable.",
+    });
+    expect(await signMyPeriodAction(null as never, form({ periode: "x" }))).toMatchObject({ status: "error" });
+    expect(await saveMySignatureAction(null as never, form({}))).toMatchObject({ status: "error" });
+  });
+
+  it("coordonnées, disponibilités, fiche et transport enregistrés", async () => {
+    expect(await updateMyContactAction(null as never, form({ phone: "0600000000" }))).toMatchObject({
+      status: "success",
+    });
+    const [e] = await db.select().from(schema.employees).where(eq(schema.employees.id, me));
+    expect(e!.phone?.replace(/\D/g, "")).toMatch(/600000000$/);
+    const days = Object.fromEntries([1, 2, 3, 4, 5, 6, 7].map((d) => [`s${d}`, "disponible"]));
+    expect(await saveMyAvailabilityAction(null as never, form(days))).toMatchObject({ status: "success" });
+    expect(await completeMyFileAction(null as never, form({ birthPlace: "Paris" }))).toHaveProperty("status");
+    expect(await declareNoPassAction(null as never, form({ month: "2026-12" }))).toHaveProperty("status");
+  });
+
+  it("un compte sans fiche salarié ne peut pas demander d'acompte", async () => {
+    const mine = session.ctx;
+    session.ctx = A.ctx;
+    const r = await requestAdvanceAction(null as never, form({ month: "2026-12", amount: "100" }));
+    session.ctx = mine;
+    expect(r).toMatchObject({ status: "error" });
+    expect((r as { message: string }).message).not.toMatch(/Erreur technique/);
+  });
+});

@@ -99,7 +99,8 @@ export default async function MyPlanningAppLayout({ children }: { children: Reac
         aria-label="Se déconnecter"
       >
         <LogOut className="h-4 w-4" aria-hidden />
-        <span>Déconnexion</span>
+        {/* Très grand texte ou petit téléphone : l'icône seule, sinon le bouton sortait de l'écran. */}
+        <span className="@max-[16rem]:hidden">Déconnexion</span>
       </button>
     </form>
   );
@@ -117,8 +118,8 @@ export default async function MyPlanningAppLayout({ children }: { children: Reac
       </aside>
       <div className="min-w-0 flex-1">
         {/* Téléphone : bandeau en haut, onglets en bas. */}
-        <header className="sticky top-0 z-20 flex h-[calc(3.5rem+env(safe-area-inset-top))] items-center gap-2.5 border-b border-border bg-bg/90 px-4 pt-[env(safe-area-inset-top)] backdrop-blur md:hidden">
-          <AltairMark className="h-7 w-7" title="ALTAIR" />
+        <header className="@container sticky top-0 z-20 flex h-[calc(3.5rem+env(safe-area-inset-top))] items-center gap-2.5 border-b border-border bg-bg/90 px-4 pt-[env(safe-area-inset-top)] backdrop-blur md:hidden">
+          <AltairMark className="h-7 w-7 shrink-0" title="ALTAIR" />
           <span className="font-display text-body font-bold tracking-[-0.01em] text-fg">Mon espace</span>
           <div className="ml-auto">{logout}</div>
         </header>

@@ -7,6 +7,7 @@ import { DAY_LABELS, shortDate } from "@/lib/team/planning";
 import { EmptyState } from "@/components/ui/primitives";
 import { cn } from "@/components/ui/cn";
 import { SignPeriodForm } from "../sign-period";
+import { NotLinked } from "@/components/team/my-space/not-linked";
 
 const dayName = (d: string) => DAY_LABELS[(new Date(`${d}T12:00:00Z`).getUTCDay() + 6) % 7]!.slice(0, 3);
 const at = (d: Date) => d.toLocaleString("fr-FR", { timeZone: "Europe/Paris", dateStyle: "short", timeStyle: "short" });
@@ -22,12 +23,7 @@ export default async function SignPage({
 }) {
   const s = await requirePage("self.view");
   const sp = await searchParams;
-  if (!(await myEmployee(s.ctx)))
-    return (
-      <EmptyState title="Votre compte n'est relié à aucune fiche salarié">
-        Demandez à votre responsable d&apos;ouvrir votre accès.
-      </EmptyState>
-    );
+  if (!(await myEmployee(s.ctx))) return <NotLinked title="Signer mes horaires" />;
   const [all, onFile] = await Promise.all([myPendingSignatures(s.ctx), mySignatureOnFile(s.ctx)]);
   const focus = all.find((p) => p.period === sp.periode && p.start === sp.debut);
   const list = focus ? [focus, ...all.filter((p) => p !== focus)] : all;
