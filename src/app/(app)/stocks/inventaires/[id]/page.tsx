@@ -1,3 +1,4 @@
+import { FormPending } from "@/components/ui/form-pending";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -124,6 +125,7 @@ export default async function InventoryPage({
             <CountForm id={inv.id} rows={rows} zones={zones} />
           )}
           <form action={deleteDraftAction} className="mt-6 border-t border-border pt-4">
+            <FormPending />
             <input type="hidden" name="id" value={inv.id} />
             <Button type="submit" variant="ghost" size="sm">
               Supprimer ce brouillon

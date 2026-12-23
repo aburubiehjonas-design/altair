@@ -21,7 +21,7 @@ export const CONTROL_ORIGIN_LABEL: Record<ControlOrigin, string> = {
   cahier_des_charges: "cahier des charges",
   organisation: "tous les établissements",
   etablissement: "établissement",
-  defaut: "par défaut (aucune tolérance)",
+  defaut: "par défaut",
 };
 
 /** Ligne de réglage (organisation ou établissement) : null = hériter. */

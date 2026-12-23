@@ -2,11 +2,15 @@
 
 ## V2 · Préparation du restaurant pilote
 
+- [x] Audits jamais faits, tour 1 (v0.825) : actions simultanées, e-mails, PDF et exports.
+- [x] Audits jamais faits, tour 2 (v0.825) : sauvegarde restaurée sur un serveur vierge, RGPD en pratique, plusieurs établissements.
+- [x] Audits jamais faits, tour 3, première partie (v0.825) : clavier (304 pages) et fenêtres, envoi gardé sans réseau d'Achats, noms très longs, inscription.
+- [ ] Audits jamais faits, suite : centre de notifications, HACCP hors réseau sur une vraie tablette.
 - [x] Chantier RH du 23/12, tour 1 (v0.824) : pointeuse par service, salariés prêtés, motifs d'absence privés, bulletins et signatures sans doublon. Reste : K-816.
 - [x] Audit Marketing du 23/12 (v0.818) : 84 pages × 4 rôles et tailles propres ; pluriels, carte de fidélité par lien, droit du rapport mensuel. Reste : essais réels (K-776, App Review Meta).
 - [x] Chantier 5 du 23/12 (v0.813) : Administratif, pages communes, Admin ALTAIR, site ; 7 défauts corrigés (compteur « À faire », titre sans copie, liens refusés aide/profil, 117 liens morts des Nouveautés, tableau du site au clavier).
 - [x] Chantier HACCP du 23/12, lot 1 (v0.807) : actions correctives sérieuses sur huiles, températures produit, refroidissements ; huile hors ligne 72 h (responsable) ; lien souligné ; filtres de période indexés.
-- [ ] Chantier HACCP, lot 2 : écart d'huile, de température produit ou de refroidissement → action corrective au registre + alerte au responsable (migration, K-808).
+- [x] Chantier HACCP, lot 2 (v0.826, migration 0302) : écart d'huile, de température produit ou de refroidissement → action corrective au registre + alerte au responsable (migration, K-808).
 - [x] Idées et demandes à ALTAIR (v0.800, migration 0298) : ampoule, page IA.LTAIR, suivi dans Admin ALTAIR › Demandes, 6 audits.
 - [x] Page vide après déconnexion puis connexion, corrigée en actualisant (v0.798.2).
 - [x] Assistance chez un client : déconnexion à l'enregistrement et « Accès refusé » au changement de restaurant (v0.798.1).
@@ -411,7 +415,7 @@
 - [ ] Rapprocher un export Cashpad réel et des pièces Pennylane pilote, puis valider le parcours anti-impayés.
 - [ ] Ajouter preuve de règlement, clôture financière et relance, puis brouillons et validation du Flash.
 
-## Terminé (23/12/2026, v0.828 « Applis store, nouveau tour d'audit »)
+## Terminé (23/12/2026, v0.830 « Applis store, nouveau tour d'audit »)
 - [x] Audit des 5 applis sur v0.805 : 0 erreur, 0 débordement ; borne POINTEUSE la nuit indique le service de la veille.
 - [ ] Avec Jonas : position demandée une fois sur iPhone (AP2-14), empreinte SHA-256 Google Play, texte MARKETING (AP2-18), essai notification Android.
 

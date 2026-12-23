@@ -2,7 +2,7 @@
 # Usage : python3 -I loadtest/vieillir-12-mois.py clock_events,shifts,temperature_readings,cleaning_records,trace_labels,purchase_orders,purchase_order_lines,audit_log
 import subprocess, sys, time
 def q(sql):
-    return subprocess.run(["psql","-h","localhost","-U","altair","altair_dev","-tAc",sql],capture_output=True,text=True,env={"PGPASSWORD":"altairpw","PATH":"/usr/bin"})
+    return subprocess.run(["psql","-h","localhost","-U","altair","altair_dev","-tAc",sql],capture_output=True,text=True,env={"PGPASSWORD":__import__("os").environ["PGPASSWORD"],"PATH":"/usr/bin"})
 def cols(t):
     r=q(f"select column_name||':'||data_type from information_schema.columns where table_name='{t}' and table_schema='public' order by ordinal_position").stdout.splitlines()
     return [c.split(':',1) for c in r]

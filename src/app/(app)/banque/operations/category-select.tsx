@@ -2,6 +2,7 @@
 import { useState, useTransition } from "react";
 import { BANK_CATEGORIES } from "@/lib/bank/rules";
 import { categoryAction } from "../actions";
+import { envoiSansCoupure, GESTE_COUPURE } from "@/lib/web/coupure-reseau";
 
 /** Classement d'une opération en une touche (enregistré dès le choix). */
 export function CategorySelect({
@@ -32,7 +33,10 @@ export function CategorySelect({
           setV(next);
           setMsg(null);
           start(async () => {
-            const r = await categoryAction(id, next || null);
+            const r = await envoiSansCoupure(categoryAction(id, next || null), {
+              status: "error" as const,
+              message: GESTE_COUPURE,
+            });
             if (r.status === "error") {
               setMsg(r.message);
               setV(value ?? "");

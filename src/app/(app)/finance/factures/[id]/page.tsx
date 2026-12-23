@@ -1,3 +1,4 @@
+import { FormPending } from "@/components/ui/form-pending";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -333,6 +334,7 @@ export default async function InvoicePage({
               <details>
                 <summary className="cursor-pointer text-sm font-semibold text-fg">Modifier la facture</summary>
                 <form action={editAction} className="mt-3 space-y-3">
+                  <FormPending />
                   {hidden}
                   <div>
                     <Label htmlFor="f-number">Numéro</Label>

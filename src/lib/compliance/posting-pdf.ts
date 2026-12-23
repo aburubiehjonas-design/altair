@@ -4,6 +4,7 @@
  * v0.409 : texte long sur plusieurs pages (rien n'est coupé), références légales, QR codes vers le texte officiel à jour et
  * ligne « Date et signature » quand la loi la demande.
  */
+import { pdfCompose, pdfFallback } from "@/lib/documents/pdf-text";
 import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFImage, type PDFPage } from "pdf-lib";
 import QRCode from "qrcode";
 import { PAPER, POSTING_DISCLAIMER, type Paper } from "./postings";
@@ -23,8 +24,8 @@ export function cleaner(font: PDFFont) {
   const charset = new Set(font.getCharacterSet());
   // Les retours à la ligne des champs longs sont gardés (découpés ensuite par wrap) : ils ne font pas partie du jeu de la police.
   return (t: string) =>
-    [...t.replace(/\r\n?/g, "\n").replace(/[   ]/g, " ").replace(/[‘’]/g, "'").replace(/[«»]/g, '"')]
-      .map((c) => (c === "\n" || charset.has(c.codePointAt(0)!) ? c : "?"))
+    [...pdfCompose(t).replace(/\r\n?/g, "\n").replace(/[   ]/g, " ").replace(/[‘’]/g, "'").replace(/[«»]/g, '"')]
+      .map((c) => (c === "\n" || charset.has(c.codePointAt(0)!) ? c : pdfFallback(c, charset)))
       .join("");
 }
 

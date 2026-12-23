@@ -230,7 +230,7 @@ export function missedClockDue(start: string, nowHHMM: string): boolean {
 }
 
 /**
- * Audit applis 23/12 (v0.828) : entre minuit et 5 h, la borne montre encore les shifts de la veille (journée de
+ * Audit applis 23/12 (v0.830) : entre minuit et 5 h, la borne montre encore les shifts de la veille (journée de
  * service). Sans le dire, « Alex n'a pas pointé pour le service de 11 h 00 » à 1 h 30 se lisait comme une absence du
  * jour. Renvoie « mardi 22 décembre » dans ce cas, sinon null.
  */

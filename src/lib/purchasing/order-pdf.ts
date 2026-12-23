@@ -6,6 +6,7 @@
  * commentaire et pied « numéro · établi via ALTAIR » + « page x / y ».
  * Montants : chaînes décimales déjà calculées par le service (aucun flottant).
  */
+import { pdfCompose, pdfFallback } from "@/lib/documents/pdf-text";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFImage, type PDFPage } from "pdf-lib";
@@ -97,8 +98,8 @@ export async function renderOrderPdf(d: OrderPdfData): Promise<Uint8Array> {
   const logo: PDFImage | null = png ? await doc.embedPng(png).catch(logged("order-pdf", null)) : null;
   const charset = new Set(reg.getCharacterSet());
   const clean = (t: string) =>
-    [...t.replace(/[   ]/g, " ").replace(/[‘’]/g, "'").replace(/[–—−]/g, "-")]
-      .map((c) => (charset.has(c.codePointAt(0)!) ? c : "?"))
+    [...pdfCompose(t).replace(/[   ]/g, " ").replace(/[‘’]/g, "'").replace(/[–—−]/g, "-")]
+      .map((c) => (charset.has(c.codePointAt(0)!) ? c : pdfFallback(c, charset)))
       .join("");
   const pages: PDFPage[] = [];
   let page!: PDFPage;

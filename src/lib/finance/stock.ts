@@ -57,7 +57,7 @@ const NAME_UNIT: Record<string, string> = { kg: "kg", g: "g", l: "L", cl: "cl", 
 
 /**
  * Contenance lue dans le nom : « Vin rouge 75cl », « Coca 6x33 cl », « Huile d'olive 1 L », « Farine T55 25 kg ».
- * « 6x33 cl » vaut 33 cl pour une bouteille ou une pièce, 198 cl pour un carton, un colis ou un lot.
+ * « 6x33 cl » (ou « 33 cl x6 ») vaut 33 cl pour une bouteille ou une pièce, 198 cl pour un carton, un colis ou un lot.
  * Rien n'est inventé : sans quantité lisible dans le nom, null.
  */
 export function contentFromName(name: string, itemUnit: string): ItemContent | null {
@@ -67,7 +67,14 @@ export function contentFromName(name: string, itemUnit: string): ItemContent | n
   const unit = NAME_UNIT[m[3]!.toLowerCase()]!;
   let q = new D(m[2]!.replace(",", "."));
   if (q.lte(0)) return null;
-  if (m[1] && !PER_PIECE_UNITS.has(itemUnit)) q = q.times(m[1]);
+  // Multiplicateur écrit après la contenance (« Coca 33 cl x24 », « Lait 1L X 6 ») : même règle qu'avant (« 24x33 cl »).
+  const after = m[1]
+    ? null
+    : /^\s*[x×*]\s*(\d{1,3})(?![\d.,]|\s*(?:kg|g|litres?|l|cl|ml|%)(?![a-zà-ÿ]))/i.exec(
+        name.slice(m.index + m[0].length),
+      );
+  const times = m[1] ?? after?.[1];
+  if (times && !PER_PIECE_UNITS.has(itemUnit)) q = q.times(times);
   return { quantity: q.toString(), unit, detected: true };
 }
 

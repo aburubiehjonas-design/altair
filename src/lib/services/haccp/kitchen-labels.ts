@@ -624,10 +624,12 @@ export async function cancelKitchenLabel(ctx: AccessContext, id: string, reason:
   if (row.cancelledAt) throw new HaccpError("Étiquette déjà annulée.");
   await dbx.transaction(async (tx) => {
     const now = new Date();
-    await tx
+    const [done] = await tx
       .update(K)
       .set({ cancelledAt: now, cancelledBy: ctx.userId, cancelReason: why.slice(0, 300) })
-      .where(eq(K.id, id));
+      .where(and(eq(K.id, id), isNull(K.cancelledAt)))
+      .returning({ id: K.id });
+    if (!done) throw new HaccpError("Étiquette déjà annulée.");
     if (row.traceLabelId) {
       await tx
         .update(schema.traceLabels)

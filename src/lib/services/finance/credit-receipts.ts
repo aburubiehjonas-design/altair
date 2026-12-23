@@ -190,10 +190,12 @@ export async function cancelCreditReceipt(ctx: AccessContext, receiptId: string,
       throw new CreditReceiptError("Cet avoir est une pièce d'achat : annulez-la depuis la page de l'avoir.");
     if (r.status === "refused" || r.status === "cancelled")
       throw new CreditReceiptError("Demande refusée ou annulée : son historique est figé.");
-    await tx
+    const [done] = await tx
       .update(R())
       .set({ cancelledAt: new Date(), cancelledBy: ctx.userId, cancelReason: why.slice(0, 300) })
-      .where(eq(R().id, x.id));
+      .where(and(eq(R().id, x.id), isNull(R().cancelledAt)))
+      .returning({ id: R().id });
+    if (!done) throw new CreditReceiptError("Avoir introuvable ou déjà retiré.", { code: "introuvable" });
     await writeAudit(tx, {
       organizationId: ctx.organizationId,
       userId: ctx.userId,

@@ -103,6 +103,8 @@ describe("budget mensuel", () => {
     expect(line("chargesHt")).toMatchObject({ target: "300.00", attainment: "83.3", favourable: true });
     expect(line("foodCostPct")).toMatchObject({ target: "28.50", gapPts: "-3.50", favourable: true });
     expect(line("laborCostPct")).toMatchObject({ target: null, gapPts: null, favourable: null });
+    // Pas d'achats l'an dernier sur ce mois : aucune part de référence, aucune alerte « achats incomplets ».
+    expect(b.purchasesGap).toBeNull();
   });
 
   it("mois en cours : objectif au prorata des jours écoulés", async () => {

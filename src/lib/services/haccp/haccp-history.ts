@@ -60,6 +60,8 @@ export function matchesSearch(r: Pick<HistoryRow, "item" | "detail">, q: string 
   return norm(`${r.item} ${r.detail}`).includes(norm(n));
 }
 
+/** Lignes ALTAIR affichées au plus à l'écran ; l'export en demande davantage (EXPORT_MAX_ROWS). */
+const SCREEN_MAX = 5000;
 /** Lignes importées affichées au plus par période : un an de relevés d'un restaurant tient largement dessous. */
 const MAX_IMPORTED = 20_000;
 
@@ -71,11 +73,12 @@ export async function haccpHistory(
   period: Period,
   q?: string | null,
   dbx: DB = defaultDb,
+  max = SCREEN_MAX,
 ): Promise<HistoryRow[]> {
-  const own = await ownHistory(ctx, establishmentIds, module, period, q, dbx);
+  const own = await ownHistory(ctx, establishmentIds, module, period, q, dbx, max);
   if (module === "refroidissement") return own;
   const imported = (
-    await listImportedRecords(ctx, establishmentIds, period, { kind: module, limit: MAX_IMPORTED }, dbx)
+    await listImportedRecords(ctx, establishmentIds, period, { kind: module, limit: Math.max(MAX_IMPORTED, max) }, dbx)
   ).map(({ r, establishmentName }): HistoryRow => ({
     id: r.id,
     at: r.occurredAt,
@@ -103,11 +106,12 @@ async function ownHistory(
   period: Period,
   q?: string | null,
   dbx: DB = defaultDb,
+  max = SCREEN_MAX,
 ): Promise<HistoryRow[]> {
   let rows: HistoryRow[];
   switch (module) {
     case "temperatures":
-      rows = (await listReadings(ctx, establishmentIds, period, { limit: 5000 }, dbx)).map(
+      rows = (await listReadings(ctx, establishmentIds, period, { limit: max }, dbx)).map(
         ({ reading: r, equipmentName, equipmentKind, establishmentName, by }) => ({
           id: r.id,
           at: r.readAt,
@@ -126,7 +130,7 @@ async function ownHistory(
       break;
     case "tracabilite": {
       // La liste des étiquettes cherche déjà dans le produit, le lot, la marque, le fournisseur et la préparation.
-      const list = await listTraces(ctx, establishmentIds, period, { search: q, limit: 5000 }, dbx);
+      const list = await listTraces(ctx, establishmentIds, period, { search: q, limit: max }, dbx);
       return list.map((t) => ({
         id: t.id,
         at: t.takenAt,
@@ -145,7 +149,7 @@ async function ownHistory(
       }));
     }
     case "receptions":
-      rows = (await receptionLinesFor(await listReceptionControls(ctx, establishmentIds, period, dbx, 5000), dbx)).map(
+      rows = (await receptionLinesFor(await listReceptionControls(ctx, establishmentIds, period, dbx, max), dbx)).map(
         ({ control: c, lines, establishmentName, by }) => ({
           id: c.id,
           at: c.receivedAt,
@@ -168,7 +172,7 @@ async function ownHistory(
       );
       break;
     case "nettoyage":
-      rows = (await listCleaningRecords(ctx, establishmentIds, period, dbx)).map(
+      rows = (await listCleaningRecords(ctx, establishmentIds, period, dbx, max)).map(
         ({ record: r, task, frequency, zone, establishmentName, by }) => ({
           id: r.id,
           at: r.doneAt,
@@ -186,23 +190,25 @@ async function ownHistory(
       );
       break;
     case "checklists":
-      rows = (await listChecklistRuns(ctx, establishmentIds, period, dbx)).map(({ run: r, establishmentName, by }) => ({
-        id: r.id,
-        at: r.doneAt,
-        establishmentName,
-        item: r.templateName,
-        detail: `${r.yesCount} oui · ${r.noCount} non · ${r.naCount} sans objet`,
-        value: r.noCount ? `${r.noCount} « Non »` : "Tout « Oui »",
-        conform: r.noCount === 0,
-        action: null,
-        comment: r.comment,
-        by,
-        cancelledAt: r.cancelledAt,
-        cancelReason: r.cancelReason,
-      }));
+      rows = (await listChecklistRuns(ctx, establishmentIds, period, dbx, max)).map(
+        ({ run: r, establishmentName, by }) => ({
+          id: r.id,
+          at: r.doneAt,
+          establishmentName,
+          item: r.templateName,
+          detail: `${r.yesCount} oui · ${r.noCount} non · ${r.naCount} sans objet`,
+          value: r.noCount ? `${r.noCount} « Non »` : "Tout « Oui »",
+          conform: r.noCount === 0,
+          action: null,
+          comment: r.comment,
+          by,
+          cancelledAt: r.cancelledAt,
+          cancelReason: r.cancelReason,
+        }),
+      );
       break;
     case "huiles":
-      rows = (await listOilChecks(ctx, establishmentIds, period, dbx)).map(
+      rows = (await listOilChecks(ctx, establishmentIds, period, dbx, max)).map(
         ({ check: c, fryer, establishmentName, by }) => ({
           id: c.id,
           at: c.checkedAt,
@@ -225,7 +231,7 @@ async function ownHistory(
       );
       break;
     case "refroidissement":
-      rows = (await listCoolings(ctx, establishmentIds, period, { limit: 5000 }, dbx)).map(
+      rows = (await listCoolings(ctx, establishmentIds, period, { limit: max }, dbx)).map(
         ({ row: p, curve, establishmentName, by }) => ({
           id: p.id,
           at: p.startAt,
@@ -248,7 +254,7 @@ async function ownHistory(
           ctx,
           establishmentIds,
           period,
-          { limit: 5000, excludeKind: "refroidissement" },
+          { limit: max, excludeKind: "refroidissement" },
           dbx,
         )
       ).map(({ row: p, establishmentName, by }) => ({

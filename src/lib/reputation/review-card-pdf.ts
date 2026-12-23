@@ -9,6 +9,7 @@
 import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFImage, type PDFPage } from "pdf-lib";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
+import { pdfText } from "@/lib/documents/pdf-text";
 import fontkit from "@pdf-lib/fontkit";
 import { MARK_LENGTH, MARK_OFFSET, SLUG, fontFile, type FontFace } from "@/lib/typo/rules";
 import { cardSheet, cardSize, hasVerso, layoutCard, type CardOp, type CardSide, type ReviewCard } from "./review-card";
@@ -187,9 +188,11 @@ async function draw(
         if (!op.text) break;
         const font = await fontFor(op.face);
         const size = op.size * PT;
-        const w = font.widthOfTextAtSize(op.text, size);
+        // Émoji ou lettre que la police n'a pas (« Łódź 🍕 ») : sans ce filtre, le téléchargement de la carte échouait.
+        const line = pdfText(op.text, new Set(font.getCharacterSet()));
+        const w = font.widthOfTextAtSize(line, size);
         const x = op.align === "center" ? X(op.x) - w / 2 : op.align === "right" ? X(op.x) - w : X(op.x);
-        page.drawText(op.text, { x, y: Y(op.y), size, font, color: color(op.color) });
+        page.drawText(line, { x, y: Y(op.y), size, font, color: color(op.color) });
         break;
       }
     }

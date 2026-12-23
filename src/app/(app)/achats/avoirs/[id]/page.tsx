@@ -1,3 +1,4 @@
+import { FormPending } from "@/components/ui/form-pending";
 import { Img } from "@/components/ui/img";
 import { isCentralPurchasing } from "@/lib/purchasing/central";
 import type { Metadata } from "next";
@@ -323,6 +324,7 @@ export default async function CreditRequestPage({
               <>
                 {status === "open" && sendable && (
                   <form action={emailCreditAction}>
+                    <FormPending />
                     <input type="hidden" name="id" value={id} />
                     <Button type="submit" size="sm" data-credit-send>
                       <Mail className="h-4 w-4" /> Envoyer au fournisseur
@@ -331,6 +333,7 @@ export default async function CreditRequestPage({
                 )}
                 {status === "open" && (
                   <form action={markCreditSentAction}>
+                    <FormPending />
                     <input type="hidden" name="id" value={id} />
                     <Button type="submit" variant={sendable ? "ghost" : "secondary"} size="sm">
                       {sendable ? "Déjà envoyée autrement" : "Marquer comme envoyée"}
@@ -398,6 +401,7 @@ export default async function CreditRequestPage({
                   </a>
                   {open && canManage && (
                     <form action={removeCreditPhotoAction}>
+                      <FormPending />
                       <input type="hidden" name="photoId" value={p.id} />
                       <button type="submit" className="text-xs text-muted hover:text-danger">
                         Retirer
