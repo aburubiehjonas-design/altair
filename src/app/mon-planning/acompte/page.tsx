@@ -4,6 +4,8 @@ import { requirePage } from "@/lib/auth/session";
 import { fmtAmount, myAdvances } from "@/lib/services/team/payroll-deductions";
 import { ActionForm } from "@/components/ui/action-form";
 import { Input, Label, Select } from "@/components/ui/primitives";
+import { NotLinked } from "@/components/team/my-space/not-linked";
+import { myEmployee } from "@/lib/services/team/employee-space";
 import { requestAdvanceAction } from "../actions";
 
 export const metadata = { title: "Acompte" };
@@ -32,6 +34,8 @@ const STATUS: Record<string, { label: string; cls: string }> = {
 /** Application salarié « Mon planning », onglet Acompte (v0.267) : demander un acompte sur le salaire du mois et suivre la réponse. */
 export default async function MyAdvance() {
   const s = await requirePage("self.view");
+  // Sans fiche salarié, le formulaire ne pouvait mener nulle part : même explication que les autres pages.
+  if (!(await myEmployee(s.ctx))) return <NotLinked title="Demander un acompte" />;
   const list = await myAdvances(s.ctx);
   const now = new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Paris" }).slice(0, 7);
   const next = (() => {

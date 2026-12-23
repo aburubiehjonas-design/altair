@@ -126,14 +126,12 @@ export default async function ThawPage({
                       data-thaw-row
                     >
                       <div className="min-w-0 flex-1 text-sm">
-                        <p className="font-medium text-fg">
-                          {r.productLabel}
-                          {r.quantity && <span className="font-normal text-muted"> · {r.quantity}</span>}
-                          {state && (
-                            <Badge tone={state.tone} className="ml-2">
-                              {state.t}
-                            </Badge>
-                          )}
+                        <p className="flex flex-wrap items-center gap-x-2 gap-y-1 font-medium text-fg">
+                          <span>
+                            {r.productLabel}
+                            {r.quantity && <span className="font-normal text-muted"> · {r.quantity}</span>}
+                          </span>
+                          {state && <Badge tone={state.tone}>{state.t}</Badge>}
                         </p>
                         <p className="text-xs text-muted">
                           Mis à décongeler le {fmtDateTime(r.producedAt)} · à consommer jusqu&apos;au{" "}
@@ -145,7 +143,7 @@ export default async function ThawPage({
                           {r.originalDlc &&
                             ` · ${r.originalDateKind === "ddm" ? "DDM" : "DLC"} d'origine ${frDay(r.originalDlc)}`}
                         </p>
-                        {r.cancelledAt && <p className="text-xs text-danger">Annulée : {r.cancelReason}</p>}
+                        {r.cancelledAt && <p className="text-xs text-danger">Annulée&nbsp;: {r.cancelReason}</p>}
                       </div>
                       {!r.cancelledAt && (
                         <div className="flex shrink-0 flex-col items-end gap-1">

@@ -183,6 +183,8 @@ export async function renderPdfPageAction(input: {
   uploadId: string;
   page: number;
   password?: string;
+  /** Outil « Lire » : image plus fine, sans les éléments modifiables. */
+  reading?: boolean;
 }): Promise<Result<{ render: PageRender }>> {
   const s = await requirePage("marketing.view");
   try {
@@ -193,6 +195,7 @@ export async function renderPdfPageAction(input: {
         s.ctx,
         { name: fileName, bytes, password: input.password || null },
         Number(input.page),
+        input.reading === true,
       ),
     };
   } catch (e) {
@@ -206,10 +209,17 @@ export async function previewTextEditsAction(input: {
   password?: string;
   page: number;
   modifs: string;
+  /** Images ajoutées ou de remplacement, dans l'ordre où les modifications les désignent. */
+  imageIds?: string[];
 }): Promise<Result<{ image: string }>> {
   const s = await requirePage("marketing.view");
   try {
     const { bytes, fileName } = await takeUpload(owner(s), String(input.uploadId), { keep: true });
+    const images = [];
+    for (const id of z.array(z.string()).max(20).default([]).parse(input.imageIds)) {
+      const f = await takeUpload(owner(s), id, { keep: true });
+      images.push({ name: f.fileName, bytes: f.bytes });
+    }
     return {
       ok: true,
       image: await previewStudioTextEdits(
@@ -217,6 +227,7 @@ export async function previewTextEditsAction(input: {
         { name: fileName, bytes, password: input.password || null },
         Number(input.page),
         String(input.modifs),
+        images,
       ),
     };
   } catch (e) {

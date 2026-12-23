@@ -160,7 +160,10 @@ export function RoundForm({
       </ul>
       {/* Audit applis AP2-06 (v0.741) : les messages collés en bas reposent sur un fond plein ; le texte des cartes ne passe
           plus au travers (les fonds teintés d'Alert sont transparents à 92 %). */}
-      <div className="sticky bottom-[calc(var(--tabbar-h)+0.5rem)] z-10 space-y-2 lg:bottom-4" data-round-sticky>
+      <div
+        className="sticky bottom-[calc(var(--tabbar-h)+0.5rem)] z-10 space-y-2 lg:bottom-[calc(var(--tabbar-h)+1rem)]"
+        data-round-sticky
+      >
         <div aria-live="polite" className="rounded-tile bg-surface empty:hidden">
           {offline.notice && <Alert tone={offline.notice.tone} title={offline.notice.text} />}
           {!offline.notice && s.message && (
@@ -310,7 +313,7 @@ function Row({ r, hidden, canManage }: { r: RoundRow; hidden?: boolean; canManag
       <p className="mt-1 text-xs text-muted">
         {r.last ? (
           <>
-            Dernier relevé : {r.last}
+            Dernier relevé&nbsp;: {r.last}
             {r.lastConform === false && <span className="text-danger"> (hors plage)</span>}
           </>
         ) : (
@@ -344,8 +347,8 @@ function Row({ r, hidden, canManage }: { r: RoundRow; hidden?: boolean; canManag
         <div className="mt-3 rounded-xl border border-border bg-surface-2 p-3 text-sm" data-sensor-panel>
           {!r.sensor ? (
             <p className="text-muted">
-              Aucune sonde connectée reliée à cet équipement : le relevé se fera tout seul dès qu&apos;une sonde y sera
-              reliée.{" "}
+              Aucune sonde connectée reliée à cet équipement&nbsp;: le relevé se fera tout seul dès qu&apos;une sonde y
+              sera reliée.{" "}
               {canManage ? (
                 <a href="/haccp/sondes" className="font-semibold text-accent hover:underline">
                   Relier une sonde
@@ -353,7 +356,7 @@ function Row({ r, hidden, canManage }: { r: RoundRow; hidden?: boolean; canManag
               ) : (
                 "Demandez à votre responsable de la relier."
               )}{" "}
-              En attendant, passez en « Manuel ».
+              En attendant, passez en «&nbsp;Manuel&nbsp;».
             </p>
           ) : (
             <>
@@ -368,13 +371,15 @@ function Row({ r, hidden, canManage }: { r: RoundRow; hidden?: boolean; canManag
               <p className="mt-1 text-xs text-muted">
                 {r.sensor.at ? `Dernière mesure reçue le ${r.sensor.at}` : "Aucune mesure reçue pour l'instant"}
                 {r.sensor.conform === false && (
-                  <span className="text-danger"> (hors plage : action corrective ouverte)</span>
+                  <span className="text-danger"> (hors plage&nbsp;: action corrective ouverte)</span>
                 )}
               </p>
               {r.sensor.silent && (
-                <p className="mt-1 text-sm font-medium text-warning">Sonde muette : faites le relevé en « Manuel ».</p>
+                <p className="mt-1 text-sm font-medium text-warning">
+                  Sonde muette&nbsp;: faites le relevé en «&nbsp;Manuel&nbsp;».
+                </p>
               )}
-              <p className="mt-1 text-xs text-muted">Rien à saisir : la sonde enregistre elle-même le relevé.</p>
+              <p className="mt-1 text-xs text-muted">Rien à saisir&nbsp;: la sonde enregistre elle-même le relevé.</p>
             </>
           )}
         </div>
@@ -397,12 +402,12 @@ function Row({ r, hidden, canManage }: { r: RoundRow; hidden?: boolean; canManag
       </div>
       {mode === "manuel" && negative && !neg && value !== "" && (
         <p className="mt-2 text-sm font-medium text-warning" data-temp-sign-hint>
-          Température positive pour un froid négatif ? Touchez ± pour la passer en « − ».
+          Température positive pour un froid négatif&nbsp;? Touchez ± pour la passer en «&nbsp;−&nbsp;».
         </p>
       )}
       {out && (
         <div className="mt-3 space-y-1">
-          <p className="text-sm font-medium text-danger">Hors plage : que faites-vous ?</p>
+          <p className="text-sm font-medium text-danger">Hors plage&nbsp;: que faites-vous&nbsp;?</p>
           <input
             name={`a:${r.id}`}
             list="haccp-actions"

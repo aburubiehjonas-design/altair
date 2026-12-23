@@ -15,6 +15,7 @@ import {
 import { coolingSummaryText, dangerExitText, degText, kgText } from "@/lib/haccp/cooling-text";
 import { todayParis } from "@/lib/web/scope";
 import { Alert, Badge, Card, CardTitle, EmptyState, PageHeader, tableClass } from "@/components/ui/primitives";
+import { PhoneMore } from "@/components/ui/phone-more";
 import { loadScope } from "../../scope-data";
 import { cancelProductTempAction } from "../actions";
 import { CancelForm } from "../cancel-form";
@@ -232,8 +233,8 @@ export default async function CoolingPage({
                 <StartCoolingForm establishmentId={est.id} methods={choices} products={products} />
                 {!methods.length && canManage && (
                   <p className="mt-3 text-xs text-muted">
-                    Astuce : réglez vos méthodes (cellule, bain glacé, paliers), le volume conseillé et le rappel de
-                    mesure dans{" "}
+                    Astuce&nbsp;: réglez vos méthodes (cellule, bain glacé, paliers), le volume conseillé et le rappel
+                    de mesure dans{" "}
                     <Link href={`/haccp/refroidissement/methodes${q}`} className="underline underline-offset-2">
                       Méthodes et volumes
                     </Link>
@@ -248,64 +249,68 @@ export default async function CoolingPage({
             {!history.length ? (
               <EmptyState title="Aucun refroidissement terminé">Rien pour l&apos;instant.</EmptyState>
             ) : (
-              <div className="overflow-x-auto">
-                <table data-cartes className={tableClass} data-testid="cooling-register">
-                  <thead>
-                    <tr>
-                      <th>Début</th>
-                      <th>Produit, méthode</th>
-                      <th>Courbe mesurée</th>
-                      <th>Zone de danger quittée</th>
-                      <th>Conformité</th>
-                      <th>Par</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {history.map(({ row: p, by, curve }) => (
-                      <tr key={p.id} className={p.cancelledAt ? "opacity-50" : undefined}>
-                        <td className="num whitespace-nowrap">
-                          <Link href={`/haccp/refroidissement/${p.id}${q}`} className="underline underline-offset-2">
-                            {fmtDateTime(p.startAt)}
-                          </Link>
-                        </td>
-                        <td data-label="Produit, méthode" className="min-w-44">
-                          {p.productLabel}
-                          <p className="text-xs text-muted">{coolingSummaryText(p)}</p>
-                        </td>
-                        <td data-label="Courbe mesurée" className="min-w-28 text-xs leading-relaxed">
-                          {curve.map((x, i) => (
-                            <span key={i} className="num block whitespace-nowrap">
-                              {fmtTime(x.at)} · {x.temp.replace(".", ",")} °C
-                              {x.note ? <span className="text-muted"> · {x.note}</span> : null}
-                            </span>
-                          ))}
-                        </td>
-                        <td data-label="Zone de danger quittée" className="min-w-36 text-xs font-medium">
-                          {dangerExitText(p)}
-                        </td>
-                        <td data-label="Conformité">
-                          {p.conform === null ? (
-                            <Badge>non terminé</Badge>
-                          ) : p.conform ? (
-                            <Badge tone="success">Conforme</Badge>
-                          ) : (
-                            <Badge tone="danger">Non conforme</Badge>
-                          )}
-                          {p.correctiveAction && <p className="text-xs text-muted">Action : {p.correctiveAction}</p>}
-                          {p.cancelledAt && (
-                            <p className="text-xs">
-                              <Badge>annulé</Badge> {p.cancelReason}
-                            </p>
-                          )}
-                        </td>
-                        <td data-label="Par" className="text-xs">
-                          {by}
-                        </td>
+              <PhoneMore count={history.length} step={10}>
+                <div className="overflow-x-auto">
+                  <table data-cartes className={tableClass} data-testid="cooling-register">
+                    <thead>
+                      <tr>
+                        <th>Début</th>
+                        <th>Produit, méthode</th>
+                        <th>Courbe mesurée</th>
+                        <th>Zone de danger quittée</th>
+                        <th>Conformité</th>
+                        <th>Par</th>
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+                    </thead>
+                    <tbody>
+                      {history.map(({ row: p, by, curve }) => (
+                        <tr key={p.id} className={p.cancelledAt ? "opacity-50" : undefined}>
+                          <td className="num whitespace-nowrap">
+                            <Link href={`/haccp/refroidissement/${p.id}${q}`} className="underline underline-offset-2">
+                              {fmtDateTime(p.startAt)}
+                            </Link>
+                          </td>
+                          <td data-label="Produit, méthode" className="min-w-44">
+                            {p.productLabel}
+                            <p className="text-xs text-muted">{coolingSummaryText(p)}</p>
+                          </td>
+                          <td data-label="Courbe mesurée" className="min-w-28 text-xs leading-relaxed">
+                            {curve.map((x, i) => (
+                              <span key={i} className="num block whitespace-nowrap">
+                                {fmtTime(x.at)} · {x.temp.replace(".", ",")} °C
+                                {x.note ? <span className="text-muted"> · {x.note}</span> : null}
+                              </span>
+                            ))}
+                          </td>
+                          <td data-label="Zone de danger quittée" className="min-w-36 text-xs font-medium">
+                            {dangerExitText(p)}
+                          </td>
+                          <td data-label="Conformité">
+                            {p.conform === null ? (
+                              <Badge>non terminé</Badge>
+                            ) : p.conform ? (
+                              <Badge tone="success">Conforme</Badge>
+                            ) : (
+                              <Badge tone="danger">Non conforme</Badge>
+                            )}
+                            {p.correctiveAction && (
+                              <p className="text-xs text-muted">Action&nbsp;: {p.correctiveAction}</p>
+                            )}
+                            {p.cancelledAt && (
+                              <p className="text-xs">
+                                <Badge>annulé</Badge> {p.cancelReason}
+                              </p>
+                            )}
+                          </td>
+                          <td data-label="Par" className="text-xs">
+                            {by}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </PhoneMore>
             )}
           </Card>
         </div>

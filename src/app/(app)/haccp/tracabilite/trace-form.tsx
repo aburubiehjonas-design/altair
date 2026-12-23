@@ -132,7 +132,7 @@ export function TraceForm({
       )}
       <fieldset className="min-w-0">
         <legend className="mb-1.5 text-meta font-medium text-fg">Moment</legend>
-        <div className="grid grid-cols-3 gap-2">
+        <div className="grid grid-cols-2 gap-2">
           {usages.map((u) => (
             <button
               key={u.code}

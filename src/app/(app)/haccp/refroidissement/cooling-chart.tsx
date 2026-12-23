@@ -54,7 +54,7 @@ export function CoolingChart({
         />
         {!compact && (
           <text x={W - pad.r - 4} y={y(63) + 12} textAnchor="end" fontSize={12} fill="var(--text-muted)">
-            zone de danger ({degText(targetTemp)} à 63 °C)
+            zone de danger ({degText(targetTemp)} à 63&nbsp;°C)
           </text>
         )}
         {yTicks.map((v) => (

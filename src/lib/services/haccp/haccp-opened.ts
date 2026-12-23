@@ -8,6 +8,7 @@ import { and, asc, between, eq, gte, inArray, isNull } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { previousDay } from "@/lib/haccp/automation";
+import { openOnDay } from "@/lib/services/haccp/haccp-corrective";
 import { requireEstablishment } from "@/lib/services/core/scope";
 
 const parisDay = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(d);
@@ -24,6 +25,9 @@ export type OpenedProduct = {
   status: OpenedStatus;
 };
 
+/** Fermeture la plus longue remontée (congés compris) : l'étiquette elle-même n'est cherchée que sur 30 jours. */
+const CLOSED_LOOKBACK_DAYS = 30;
+
 /** Statut d'une DLC secondaire par rapport au jour (AAAA-MM-JJ). */
 export function openedStatus(dlc: string, today: string): OpenedStatus | null {
   if (dlc < today) return "depassee";
@@ -34,7 +38,8 @@ export function openedStatus(dlc: string, today: string): OpenedStatus | null {
 
 /**
  * Entamés et préparations à vérifier : DLC d'hier, d'aujourd'hui ou de demain, étiquette prise dans les 30 derniers jours
- * et non annulée. Au-delà d'un jour de dépassement, le produit n'est plus rappelé (il a été vu la veille).
+ * et non annulée. Un produit dépassé reste rappelé jusqu'au dernier jour ouvert compris : après deux jours de fermeture, celui
+ * qui a expiré le premier jour fermé est encore signalé (C01-006), alors qu'il disparaissait sans avoir été vu.
  */
 export async function openedProductsWatch(
   ctx: AccessContext,
@@ -45,6 +50,9 @@ export async function openedProductsWatch(
   assertPermission(ctx, "haccp.view");
   await requireEstablishment(ctx, establishmentId, dbx);
   const today = parisDay(now);
+  let from = previousDay(today);
+  for (let i = 0; i < CLOSED_LOOKBACK_DAYS && !(await openOnDay(dbx, establishmentId, from)); i++)
+    from = previousDay(from);
   const T = schema.traceLabels;
   const rows = await dbx
     .select({
@@ -62,7 +70,7 @@ export async function openedProductsWatch(
         eq(T.establishmentId, establishmentId),
         isNull(T.cancelledAt),
         inArray(T.usage, ["ouverture", "production", "decongelation"]),
-        between(T.dlc, previousDay(today), nextDay(today)),
+        between(T.dlc, from, nextDay(today)),
         gte(T.takenAt, new Date(now.getTime() - 30 * 86_400_000)),
       ),
     )

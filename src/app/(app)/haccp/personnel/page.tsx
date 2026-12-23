@@ -123,7 +123,7 @@ export default async function HaccpPersonnelPage({
                 </p>
               )}
               <p className="text-sm text-muted">
-                Règles signées : {st.signed}/{st.staff}
+                Règles signées&nbsp;: {st.signed}/{st.staff}
                 {st.withoutProof ? ` · ${pluriel(st.withoutProof, "attestation")} à photographier` : ""}
               </p>
             </div>

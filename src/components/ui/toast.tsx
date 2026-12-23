@@ -57,7 +57,7 @@ export function ToastHost() {
       role="status"
       aria-live="polite"
       data-toast-host
-      className="pointer-events-none fixed inset-x-0 bottom-[calc(var(--tabbar-h,0px)+1rem)] z-[60] flex justify-center px-4 lg:bottom-6 print:hidden"
+      className="pointer-events-none fixed inset-x-0 bottom-[calc(var(--tabbar-h,0px)+1rem)] z-[60] flex justify-center px-4 lg:bottom-[calc(var(--tabbar-h,0px)+1.5rem)] print:hidden"
     >
       {t && (
         <div

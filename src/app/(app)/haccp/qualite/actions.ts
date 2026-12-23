@@ -1,4 +1,5 @@
 "use server";
+import { uneSeuleFois } from "@/lib/web/une-seule-fois";
 import { revalidatePath } from "next/cache";
 import { ZodError } from "zod";
 import { requirePage } from "@/lib/auth/session";
@@ -33,25 +34,27 @@ async function run(
 export async function recordDishCheckAction(_p: FormState, f: FormData): Promise<FormState> {
   f = asForm(f);
   return run("haccp.record", async (ctx) => {
-    const file = f.get("photo");
-    const photo = file instanceof File && file.size > 0 ? new Uint8Array(await file.arrayBuffer()) : null;
-    const r = await recordDishCheck(
-      ctx,
-      {
-        establishmentId: str(f, "establishmentId"),
-        recipeId: str(f, "recipeId"),
-        weightG: str(f, "weightG"),
-        platingOk: str(f, "platingOk") as "oui",
-        temperatureOk: str(f, "temperatureOk") as "",
-        comment: str(f, "comment"),
-      },
-      photo,
-    );
-    const weight =
-      r.verdict === "non_pese" || r.verdict === "sans_cible"
-        ? VERDICT_LABEL[r.verdict]
-        : `${VERDICT_LABEL[r.verdict]} : ${deltaText(r.deltaG, r.deltaPermille)}`;
-    return `${r.recipeName} : ${r.conform ? "conforme" : "NON CONFORME"} · ${weight}.`;
+    return uneSeuleFois(f, ctx.userId, async () => {
+      const file = f.get("photo");
+      const photo = file instanceof File && file.size > 0 ? new Uint8Array(await file.arrayBuffer()) : null;
+      const r = await recordDishCheck(
+        ctx,
+        {
+          establishmentId: str(f, "establishmentId"),
+          recipeId: str(f, "recipeId"),
+          weightG: str(f, "weightG"),
+          platingOk: str(f, "platingOk") as "oui",
+          temperatureOk: str(f, "temperatureOk") as "",
+          comment: str(f, "comment"),
+        },
+        photo,
+      );
+      const weight =
+        r.verdict === "non_pese" || r.verdict === "sans_cible"
+          ? VERDICT_LABEL[r.verdict]
+          : `${VERDICT_LABEL[r.verdict]} : ${deltaText(r.deltaG, r.deltaPermille)}`;
+      return `${r.recipeName} : ${r.conform ? "conforme" : "NON CONFORME"} · ${weight}.`;
+    });
   });
 }
 

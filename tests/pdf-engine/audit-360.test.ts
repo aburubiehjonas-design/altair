@@ -6,7 +6,17 @@ import { execFileSync } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { PDFDocument, PDFName, PDFString, StandardFonts, degrees } from "pdf-lib";
+import {
+  PDFDocument,
+  PDFName,
+  PDFRawStream,
+  PDFString,
+  StandardFonts,
+  degrees,
+  rgb,
+  type PDFImage,
+  type PDFPage,
+} from "pdf-lib";
 import { describe, expect, it } from "vitest";
 import { readResult } from "@/lib/pdf-engine/results";
 import { runPdfTool, type PdfToolResult } from "@/lib/pdf-engine/run";
@@ -254,6 +264,61 @@ describe("caviarder, contenus moins visibles", () => {
     expect(pdftotext(b)).toMatch(/Page un gardée/);
     expect(r.notes.join(" ")).toMatch(/calque éteint.*page 2/);
   });
+  /** Page un avec le mot en texte, page deux avec une image dessinée par `draw`. */
+  const secondPage = async (draw: (page: PDFPage, image: PDFImage) => void, ...image: Parameters<typeof tilted>) => {
+    const d = await PDFDocument.create();
+    const font = await d.embedFont(StandardFonts.Helvetica);
+    d.addPage([595, 842]).drawText("Client Dupontel", { x: 60, y: 780, size: 18, font });
+    const page = d.addPage([595, 842]);
+    page.drawText("Page deux", { x: 60, y: 300, size: 18, font });
+    draw(page, await d.embedPng(await tilted(...image)));
+    return out(await run("caviarder", [f("a.pdf", await d.save())], { termes: "Dupontel" }));
+  };
+  const tilted = async (color = "#000", deg = 0) => {
+    const { createCanvas } = await import("@napi-rs/canvas");
+    const c = createCanvas(1200, 600);
+    const g = c.getContext("2d");
+    g.fillStyle = "#fff";
+    g.fillRect(0, 0, 1200, 600);
+    g.translate(600, 300);
+    g.rotate((deg * Math.PI) / 180);
+    g.fillStyle = color;
+    g.font = "64px sans-serif";
+    g.textAlign = "center";
+    g.fillText("Signature Dupontel", 0, 20);
+    return c.encode("png");
+  };
+  const box = { x: 50, y: 400, width: 480, height: 240 };
+  it("image recouverte d'un cache blanc ou hors du cadre : elle ne reste pas dans le fichier", async () => {
+    const covered = await secondPage((page, image) => {
+      page.drawImage(image, box);
+      page.drawRectangle({ x: 40, y: 390, width: 500, height: 260, color: rgb(1, 1, 1) });
+    });
+    const outside = await secondPage((page, image) => {
+      page.drawImage(image, { ...box, y: 580 });
+      page.setCropBox(0, 0, 595, 560);
+    });
+    for (const b of [covered, outside]) {
+      const doc = await PDFDocument.load(b);
+      const widths = doc.context
+        .enumerateIndirectObjects()
+        .flatMap(([, o]) => (o instanceof PDFRawStream ? [String(o.dict.get(PDFName.of("Width")))] : []));
+      expect(widths).not.toContain("1200");
+    }
+  }, 120_000);
+  it.each([
+    ["pâle", "#bbb", 0],
+    ["penché", "#000", 20],
+  ])(
+    "mot %s dans une image : noirci lui aussi",
+    async (_, color, deg) => {
+      const b = await secondPage((page, image) => page.drawImage(image, box), color, deg);
+      const g = gray(b, 2);
+      // Moitié droite de l'image, où se trouve le nom : un cadre noir et non plus des lettres.
+      expect(dark(g, 0.45, 0.24, 0.8, 0.52)).toBeGreaterThan(0.04);
+    },
+    90_000,
+  );
   it("au-delà de la limite de lecture : les pages non lues sont annoncées, sans contrôle vert", async () => {
     const d = await PDFDocument.create();
     const font = await d.embedFont(StandardFonts.Helvetica);

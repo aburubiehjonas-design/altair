@@ -140,7 +140,7 @@ function ReceptionTable({ rows, multi }: { rows: { o: ReceptionView; day: string
         <thead>
           <tr className="border-b border-border text-left text-xs font-semibold uppercase tracking-[0.08em] text-muted">
             <th className="px-5 py-3">Fournisseur et commande</th>
-            <th className="px-3 py-3">Commandée le</th>
+            <th className="hidden px-3 py-3 xl:table-cell">Commandée le</th>
             <th className="px-3 py-3">Livraison prévue</th>
             <th className="px-3 py-3">Statut</th>
             <th className="px-3 py-3 text-right">Montant HT</th>
@@ -163,8 +163,8 @@ function ReceptionTable({ rows, multi }: { rows: { o: ReceptionView; day: string
                 >
                   <SupplierAvatar id={o.supplierId} name={o.supplierName} logo={o.logo} />
                   <span className="min-w-0">
-                    <span className="block truncate text-body font-bold">{o.supplierName}</span>
-                    <span className="block truncate text-xs text-muted">
+                    <span className="line-clamp-2 text-body font-bold">{o.supplierName}</span>
+                    <span className="line-clamp-2 text-xs text-muted">
                       {[
                         o.number ?? "Sans numéro",
                         `${o.lines} référence${o.lines > 1 ? "s" : ""}`,
@@ -173,10 +173,14 @@ function ReceptionTable({ rows, multi }: { rows: { o: ReceptionView; day: string
                         .filter(Boolean)
                         .join(" · ")}
                     </span>
+                    {/* iPad en paysage : pas la place d'une colonne de plus, le nom du fournisseur passe avant. */}
+                    <span className="block text-xs text-muted xl:hidden">
+                      {o.ordered === "Non datée" ? "Commande non datée" : `Commandée le ${o.ordered}`}
+                    </span>
                   </span>
                 </Link>
               </td>
-              <td className="px-3 py-4 text-muted">{o.ordered}</td>
+              <td className="hidden px-3 py-4 text-muted xl:table-cell">{o.ordered}</td>
               <td className="px-3 py-4">
                 <span
                   className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-3 py-1 text-xs font-semibold ${CHIP[o.state]}`}

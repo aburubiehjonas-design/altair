@@ -12,7 +12,7 @@ import { jpegOrientation } from "./geometry";
 import { IMAGE_MAX_PIXELS, IMAGE_MAX_SIDE } from "./limits";
 import { prepareFile, type InputFile, type PreparedPdf } from "./prepare";
 import { checkPdf, type QcCheck } from "./qc";
-import type { RealFormat } from "./sniff";
+import { isImageFormat, type RealFormat } from "./sniff";
 
 export interface Produced {
   name: string;
@@ -199,6 +199,29 @@ export async function uprightCanvas(img: { width: number; height: number }, orie
   return c;
 }
 
+/**
+ * Incorpore une image dans un PDF. `turn` : quart de tour à appliquer au dessin pour la voir droite (photo de téléphone) ;
+ * le JPEG d'origine est alors gardé tel quel, sans perte. `upright` : pixels redressés, pour un placement sans rotation.
+ */
+export async function embedImage(doc: PDFDocument, dir: string, f: InputFile, i: number, upright = false) {
+  const file = await prepareFile(dir, i, f);
+  if (!isImageFormat(file.format)) throw new PdfEngineError(`${f.name} n'est pas une image.`);
+  const img = await decodeImage(f.bytes, f.name, file.format);
+  const exif = file.format === "jpeg" ? jpegOrientation(f.bytes) : 1;
+  if (file.format === "jpeg" && (exif === 1 || (!upright && [3, 6, 8].includes(exif))))
+    return { image: await doc.embedJpg(f.bytes), turn: { 1: 0, 3: 180, 6: 270, 8: 90 }[exif]! };
+  if (file.format === "png") return { image: await doc.embedPng(f.bytes), turn: 0 };
+  // `decodeImage` rend déjà l'image droite.
+  const c = await uprightCanvas(img, 1);
+  return {
+    image:
+      file.format === "jpeg"
+        ? await doc.embedJpg(await c.encode("jpeg", 92))
+        : await doc.embedPng(await c.encode("png")),
+    turn: 0,
+  };
+}
+
 /** Normalise une image d'entrée pour Tesseract : photo de téléphone redressée, WebP, GIF, AVIF et BMP décodés. */
 export async function imageForOcr(dir: string, f: InputFile, i: number): Promise<string> {
   const file = await prepareFile(dir, i, f);
@@ -230,8 +253,8 @@ export async function uprightForOcr(dir: string, path: string): Promise<{ path: 
   return { path: out, turn };
 }
 
-/** Page d'un PDF en image à 300 ppp, telle qu'affichée, remise droite si elle est scannée de travers. */
-export async function pageForOcr(dir: string, p: PreparedPdf, page: number) {
+/** Page d'un PDF en image à 300 ppp, telle qu'affichée. */
+export async function pageImage(dir: string, p: PreparedPdf, page: number): Promise<string> {
   const prefix = join(dir, `ocr-${page}`);
   const r = await runEngine(
     "pdftoppm",
@@ -239,8 +262,12 @@ export async function pageForOcr(dir: string, p: PreparedPdf, page: number) {
     { cwd: dir },
   );
   if (r.code !== 0) throw new PdfEngineError(`La page ${page} n'a pas pu être lue.`);
-  return uprightForOcr(dir, `${prefix}.png`);
+  return `${prefix}.png`;
 }
+
+/** Même image, remise droite si la page est scannée de travers. */
+export const pageForOcr = async (dir: string, p: PreparedPdf, page: number) =>
+  uprightForOcr(dir, await pageImage(dir, p, page));
 
 export function stripMetadata(doc: PDFDocument): void {
   doc.catalog.delete(PDFName.of("Metadata"));

@@ -40,6 +40,7 @@ describe("priorité des notifications (audit 360°, chantier 16)", () => {
 
   it("la nuit (Paris), le push qui peut attendre part à 7 h, hiver comme été", () => {
     const at = (iso: string, kind = "ecart_ouvert") => nightDeferral(kind, new Date(iso))?.toISOString() ?? null;
+    expect(["rappel_fournisseur", "tiac"].map((k) => at("2026-12-23T23:30:00Z", k))).toEqual([null, null]);
     expect(at("2026-12-23T01:10:00Z")).toBe("2026-12-23T06:00:00.000Z");
     expect(at("2026-12-22T22:30:00Z")).toBe("2026-12-23T06:00:00.000Z");
     expect(at("2026-07-01T22:00:00Z")).toBe("2026-07-02T05:00:00.000Z");
@@ -172,7 +173,7 @@ describe("cloche et liste", () => {
   });
 });
 
-describe("lien d'une alerte vers sa société (v0.925)", () => {
+describe("lien d'une alerte vers sa société (v0.935)", () => {
   it("garde la page et ses paramètres, accents compris", () => {
     const vers = new URLSearchParams(companyHref("org", "/planning?d=2026-12-24&q=cœur").split("?")[1]).get("vers");
     expect(openTarget(vers)).toBe("/planning?d=2026-12-24&q=c%C5%93ur");

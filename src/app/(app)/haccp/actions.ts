@@ -237,27 +237,29 @@ export async function cancelReadingAction(_p: FormState, f: FormData): Promise<F
 export async function saveEquipmentAction(_p: FormState, f: FormData): Promise<FormState> {
   f = asForm(f);
   const s = await requirePage("haccp.manage");
-  const id = str(f, "id") || null;
-  const input: EquipmentInput = {
-    establishmentId: str(f, "establishmentId"),
-    name: str(f, "name"),
-    kind: str(f, "kind") as EquipmentInput["kind"],
-    location: str(f, "location"),
-    tempTracked: f.get("tempTracked") === "on",
-    tempMin: str(f, "tempMin"),
-    tempMax: str(f, "tempMax"),
-    readingsPerDay: str(f, "readingsPerDay") || "2",
-    foodCategory: (str(f, "foodCategory") || null) as EquipmentInput["foodCategory"],
-    thresholdReason: str(f, "thresholdReason"),
-  };
-  try {
-    await saveEquipment(s.ctx, id, input);
-  } catch (e) {
-    return toError(e);
-  }
-  revalidatePath("/haccp", "layout");
-  if (id) redirect(`/haccp/equipements?e=${input.establishmentId}`);
-  return { status: "success", message: `« ${input.name.trim()} » ajouté.` };
+  return uneSeuleFois(f, s.ctx.userId, async () => {
+    const id = str(f, "id") || null;
+    const input: EquipmentInput = {
+      establishmentId: str(f, "establishmentId"),
+      name: str(f, "name"),
+      kind: str(f, "kind") as EquipmentInput["kind"],
+      location: str(f, "location"),
+      tempTracked: f.get("tempTracked") === "on",
+      tempMin: str(f, "tempMin"),
+      tempMax: str(f, "tempMax"),
+      readingsPerDay: str(f, "readingsPerDay") || "2",
+      foodCategory: (str(f, "foodCategory") || null) as EquipmentInput["foodCategory"],
+      thresholdReason: str(f, "thresholdReason"),
+    };
+    try {
+      await saveEquipment(s.ctx, id, input);
+    } catch (e) {
+      return toError(e);
+    }
+    revalidatePath("/haccp", "layout");
+    if (id) redirect(`/haccp/equipements?e=${input.establishmentId}`);
+    return { status: "success", message: `« ${input.name.trim()} » ajouté.` };
+  });
 }
 
 /**
@@ -267,35 +269,37 @@ export async function saveEquipmentAction(_p: FormState, f: FormData): Promise<F
 export async function addStarterEquipmentAction(_p: FormState, f: FormData): Promise<FormState> {
   f = asForm(f);
   const s = await requirePage("haccp.manage");
-  const establishmentId = str(f, "establishmentId");
-  const codes = new Set(f.getAll("preset").map(String));
-  const picked = STARTER_EQUIPMENT.filter((x) => codes.has(x.code));
-  if (!picked.length) return { status: "error", message: "Cochez au moins un équipement." };
-  try {
-    for (const x of picked) {
-      const k = EQUIPMENT_KINDS.find((e) => e.code === x.kind)!;
-      await saveEquipment(s.ctx, null, {
-        establishmentId,
-        name: x.name,
-        kind: x.kind,
-        location: x.location,
-        tempTracked: true,
-        tempMin: k.min ?? "",
-        tempMax: k.max ?? "",
-        readingsPerDay: "2",
-        foodCategory: null,
-        thresholdReason: "",
-      });
+  return uneSeuleFois(f, s.ctx.userId, async () => {
+    const establishmentId = str(f, "establishmentId");
+    const codes = new Set(f.getAll("preset").map(String));
+    const picked = STARTER_EQUIPMENT.filter((x) => codes.has(x.code));
+    if (!picked.length) return { status: "error", message: "Cochez au moins un équipement." };
+    try {
+      for (const x of picked) {
+        const k = EQUIPMENT_KINDS.find((e) => e.code === x.kind)!;
+        await saveEquipment(s.ctx, null, {
+          establishmentId,
+          name: x.name,
+          kind: x.kind,
+          location: x.location,
+          tempTracked: true,
+          tempMin: k.min ?? "",
+          tempMax: k.max ?? "",
+          readingsPerDay: "2",
+          foodCategory: null,
+          thresholdReason: "",
+        });
+      }
+    } catch (e) {
+      return toError(e);
     }
-  } catch (e) {
-    return toError(e);
-  }
-  revalidatePath("/haccp", "layout");
-  revalidatePath("/");
-  return {
-    status: "success",
-    message: picked.length > 1 ? `${picked.length} équipements ajoutés.` : `« ${picked[0]!.name} » ajouté.`,
-  };
+    revalidatePath("/haccp", "layout");
+    revalidatePath("/");
+    return {
+      status: "success",
+      message: picked.length > 1 ? `${picked.length} équipements ajoutés.` : `« ${picked[0]!.name} » ajouté.`,
+    };
+  });
 }
 
 export async function archiveEquipmentAction(f: FormData): Promise<void> {
@@ -681,9 +685,11 @@ async function photosOf(f: FormData) {
 export async function addTracePhotosAction(_p: FormState, f: FormData): Promise<FormState> {
   f = asForm(f);
   return run("haccp.record", async (ctx) => {
-    const rows = await addTracePhotos(ctx, str(f, "id"), await photosOf(f));
-    revalidatePath("/haccp/tracabilite");
-    return rows.length > 1 ? `${rows.length} photos ajoutées.` : "Photo ajoutée.";
+    return uneSeuleFois(f, ctx.userId, async () => {
+      const rows = await addTracePhotos(ctx, str(f, "id"), await photosOf(f));
+      revalidatePath("/haccp/tracabilite");
+      return rows.length > 1 ? `${rows.length} photos ajoutées.` : "Photo ajoutée.";
+    });
   });
 }
 /** Retirer une photo (masquée, gardée en base). */

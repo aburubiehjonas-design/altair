@@ -91,6 +91,8 @@ export interface NotificationInput {
   sms?: string | null;
   /** Ne peut pas attendre la fin de la nuit (horaires changés pour aujourd'hui ou demain matin). */
   nightOk?: boolean;
+  /** L'action qui prévient a déjà écarté les doublons (alerte sanitaire) : un texte identique annonce un nouvel écart. */
+  sansDoublon?: boolean;
 }
 export interface DispatchResult {
   inApp: number;
@@ -169,7 +171,7 @@ export async function dispatchNotification(
   const kind = n.kind ?? cat.code;
   const now = new Date();
   const repeated = new Set(
-    kind === "test" || typeof n.email === "function"
+    kind === "test" || n.sansDoublon || typeof n.email === "function"
       ? []
       : (
           await dbx

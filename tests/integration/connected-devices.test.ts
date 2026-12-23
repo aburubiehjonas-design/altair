@@ -136,7 +136,7 @@ describe("appareils connectés", () => {
     await disconnectDevices(client.userId, phone.id, null, PHONE, db, { endpoint: "https://push.test/ici", id: null });
     const left = await db.select().from(schema.pushSubscriptions);
     expect(left.map((p) => p.endpoint).sort()).toEqual(["https://push.test/ici", "https://push.test/voisin"]);
-    // Appareil connu par sa seule ligne (application des stores) : gardé dans toutes les sociétés de la personne (v0.925).
+    // Appareil connu par sa seule ligne (application des stores) : gardé dans toutes les sociétés de la personne (v0.935).
     const here = left.find((p) => p.userId === client.userId)!;
     await db
       .insert(schema.pushSubscriptions)

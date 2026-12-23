@@ -8,6 +8,8 @@ import { viewOf } from "@/lib/modules/packs";
 import { isCentralPurchasing } from "@/lib/purchasing/central";
 import { openSearchGroups } from "@/lib/search/visible";
 import { searchPages } from "@/lib/search/pages";
+import { helpGroup } from "@/lib/help";
+import { guidesOf } from "@/lib/help/access";
 import { searchSettings, withSettings } from "@/lib/shell/settings-index";
 import { menuCategories, settingEntries } from "../menu-categories";
 import { hasPermission } from "@/lib/auth/permissions";
@@ -31,8 +33,9 @@ export default async function SearchPage({
   const pages = searchPages(menuCategories(s), found.q, (permission) =>
     hasPermission(s.ctx, permission as Parameters<typeof hasPermission>[1]),
   );
+  const help = helpGroup(found.q, await guidesOf(s));
   const groups = openSearchGroups(
-    withSettings(pages, searchSettings(settingEntries(s), found.q), found.groups),
+    [...withSettings(pages, searchSettings(settingEntries(s), found.q), found.groups), ...(help ? [help] : [])],
     viewOf(s.org),
     central,
   );

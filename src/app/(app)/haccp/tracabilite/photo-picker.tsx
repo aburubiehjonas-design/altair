@@ -138,7 +138,7 @@ export function PhotoPicker({
       )}
       <p className="text-xs text-muted">
         {picker.photos.length ? `${pluriel(picker.photos.length, "photo prête")}. ` : ""}Jusqu&apos;à {MAX_PER_SEND}{" "}
-        photos par envoi ; vous pourrez en ajouter ou en retirer ensuite.
+        photos par envoi&nbsp;; vous pourrez en ajouter ou en retirer ensuite.
       </p>
     </div>
   );
@@ -158,7 +158,7 @@ export function TracePhotos({
   label: string;
   canEdit: boolean;
 }) {
-  const [s, add, adding] = useActionState(sansCoupure(addTracePhotosAction), idle);
+  const [s, add, adding] = useActionState(sansCoupure(addTracePhotosAction, { uneFois: true }), idle);
   const [r, remove, removing] = useActionState(sansCoupure(removeTracePhotoAction), idle);
   const [busy, setBusy] = useState(false);
   const input = useRef<HTMLInputElement>(null);
@@ -179,7 +179,7 @@ export function TracePhotos({
   };
   const msg = s.status === "error" ? s.message : r.status === "error" ? r.message : null;
   return (
-    <div className="mt-2" data-trace-photos={id}>
+    <div className={photoIds.length ? "mt-2" : undefined} data-trace-photos={id}>
       <ul className="flex flex-wrap gap-2">
         {photoIds.map((p, i) => (
           <li key={p} className="relative">
