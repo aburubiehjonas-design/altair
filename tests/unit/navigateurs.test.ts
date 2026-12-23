@@ -86,6 +86,14 @@ describe("petits volets flottants", () => {
   });
 });
 
+describe("bandeau du haut", () => {
+  it("garde sa place au défilement : aucune règle hors calque ne remplace « sticky »", () => {
+    const css = readFileSync("src/app/globals.css", "utf8");
+    expect(css).toMatch(/\.brand-stripe:not\(\.sticky\) \{ position: relative; \}/);
+    expect(css).not.toMatch(/\.brand-stripe \{[^}]*position/);
+  });
+});
+
 describe("page ouverte à plusieurs droits", () => {
   it("Marketing › Aujourd'hui et Rapport refusent clairement au lieu de planter (rôles RH, cuisine, chef, achats, salarié)", () => {
     const pages = tsx.filter(({ f }) => /marketing-aujourdhui\/(rapport\/)?page\.tsx$/.test(f));
