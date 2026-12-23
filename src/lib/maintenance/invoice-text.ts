@@ -4,6 +4,7 @@
  * Un montant non trouvé reste null (« Donnée manquante ») ; un total TTC n'est calculé que si HT et TVA sont lus.
  * Montants rendus en chaînes décimales à 2 chiffres (jamais de flottant).
  */
+import { euroCents } from "@/lib/format/nombre-saisi";
 import { toDecimal } from "@/lib/finance";
 
 export interface ReadDocument {
@@ -27,7 +28,7 @@ const AMOUNT = String.raw`(\d{1,3}(?:[ .  ]\d{3})+(?:,\d{1,2})?|\d{1,3}(?:,\d
 
 /** « 1 234,56 », « 1.234,56 », « 1,234.56 », « 1234.5 » → « 1234.56 » / « 1234.50 » ; null si illisible. */
 export function parseFrenchAmount(raw: string): string | null {
-  let s = raw.replace(/[\s  €]/g, "");
+  let s = euroCents(raw).replace(/[\s  €]/g, "");
   if (!s) return null;
   if (/^\d{1,3}(,\d{3})+\.\d{1,2}$/.test(s))
     s = s.replace(/,/g, ""); // 1,234.56

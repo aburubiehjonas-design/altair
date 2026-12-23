@@ -3,6 +3,7 @@
  * Une offre est archivée, jamais supprimée ; chaque écriture est auditée. Le comparatif exclut les transferts entre établissements.
  * Chaque fonction : permission, filtrage organization_id, contrôle d'établissement pour les quantités, audit pour toute écriture.
  */
+import { typedNumber } from "@/lib/format/nombre-saisi";
 import { and, asc, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
@@ -38,7 +39,7 @@ const dec = (label: string, scale: number) =>
   z
     .string()
     .trim()
-    .transform((v) => v.replace(/[\s € ]/g, "").replace(",", "."))
+    .transform((v) => typedNumber(v))
     .refine((v) => new RegExp(`^\\d{1,13}(\\.\\d{1,${scale}})?$`).test(v), `${label} invalide (ex. 12,50)`);
 
 /** Nature d'un prix d'offre (lot 2 de l'audit Achats du 20/12/2026). */

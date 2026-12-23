@@ -10,6 +10,7 @@
  *   fournisseur comme d'habitude) ou la refuse avec un motif (elle redevient un brouillon modifiable).
  * - Pas de budget réglé pour un poste = aucune jauge ni validation pour ce poste (rien ne change par rapport à avant).
  */
+import { typedNumber } from "@/lib/format/nombre-saisi";
 import { and, eq, inArray, isNotNull, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
@@ -142,7 +143,7 @@ export async function budgetBoard(
 const amountField = z
   .string()
   .trim()
-  .transform((v) => v.replace(/[\s €]/g, "").replace(",", "."))
+  .transform((v) => typedNumber(v))
   .refine(
     (v) => v === "" || /^\d{1,9}(\.\d{1,2})?$/.test(v),
     "Budget invalide : un montant en euros, par exemple 1500 ou 1500,50.",

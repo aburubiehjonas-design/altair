@@ -12,6 +12,9 @@ describe("export Excel natif", () => {
     expect(numericCell("0612345678")).toBeNull();
     expect(numericCell("10 %")).toBeNull();
     expect(numericCell("T1")).toBeNull();
+    // Code-barres et SIRET : du texte, sinon Excel affiche « 3,01762E+12 ».
+    expect(numericCell("3017620422003")).toBeNull();
+    expect(numericCell("12345678901,50")).toBe("12345678901.50");
     expect(numericCell(null)).toBeNull();
     expect(numericCell("12345678901234567")).toBeNull();
   });

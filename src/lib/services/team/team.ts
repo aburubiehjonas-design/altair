@@ -3,6 +3,7 @@
  * Chaque fonction : permission, filtrage organization_id, contrôle d'établissement, audit pour toute écriture.
  * NIR et IBAN sont chiffrés au repos (AES-256-GCM) et ne sont lisibles qu'avec la permission team.sensitive.
  */
+import { type TypedUnits, typedNumber } from "@/lib/format/nombre-saisi";
 import { heuresSaisies } from "@/lib/format/heures-saisies";
 import { pluriel } from "@/lib/format/pluriel";
 import { canonicalNationality } from "@/lib/team/nationalities";
@@ -132,12 +133,12 @@ const optHours = (label: string) =>
 /** Au-delà, c'est une virgule oubliée (1250 au lieu de 12,50) ou un salaire du mois tapé dans le taux horaire. */
 const MAX_HOURLY_GROSS = 500;
 const MAX_MONTHLY_GROSS = 100_000;
-const optDecimal = (label: string, scale: number) =>
+const optDecimal = (label: string, scale: number, units: TypedUnits) =>
   z
     .string()
     .optional()
     .nullable()
-    .transform((v) => (v ? v.replace(/[\s €h]/g, "").replace(",", ".") : null))
+    .transform((v) => (v ? typedNumber(v, units) : null))
     .refine((v) => v === null || new RegExp(`^\\d{1,10}(\\.\\d{1,${scale}})?$`).test(v), `${label} invalide`);
 
 export const employeeSchema = z.object({
@@ -259,8 +260,8 @@ export const contractSchema = z
       .transform((v) => v || null),
     category: z.enum(["employe", "agent_maitrise", "cadre"]).default("employe"),
     weeklyHours: optHours("Durée hebdomadaire"),
-    hourlyRateGross: optDecimal("Taux horaire brut", 4),
-    monthlyGross: optDecimal("Salaire mensuel brut", 2),
+    hourlyRateGross: optDecimal("Taux horaire brut", 4, "€/h"),
+    monthlyGross: optDecimal("Salaire mensuel brut", 2, "€"),
     cddReason: z
       .enum(CDD_REASONS.map((r) => r.code) as [string, ...string[]])
       .optional()

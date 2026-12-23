@@ -4,6 +4,7 @@
  * un en-tête contenant une colonne de prix et une colonne désignation ou référence.
  * Les .xls (Excel 97-2003) ne sont pas lus : il faut les réenregistrer en .xlsx ou .csv.
  */
+import { euroCents } from "@/lib/format/nombre-saisi";
 import Papa from "papaparse";
 import { unzipSync, strFromU8 } from "fflate";
 import { D } from "@/lib/finance";
@@ -318,7 +319,7 @@ function classify(header: string): { col: Col; score: number } | null {
 
 /** Prix texte (« 1 234,50 € », « 2.5 », « 1,2E-2 ») → décimal normalisé ≥ 0, ou null. */
 export function parsePriceCell(raw: string): string | null {
-  let s = raw
+  let s = euroCents(raw)
     .trim()
     .replace(/[\s  €]/g, "")
     .replace(/(HT|EUR)$/i, "");

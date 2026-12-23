@@ -3,6 +3,7 @@
  * Mouvement figé : sortie de A, entrée dans B, même date, valorisé au coût de sortie de la méthode de l'organisation dans A.
  * Annulable avec un motif, jamais modifié. Le responsable doit avoir accès aux DEUX établissements pour créer ou annuler.
  */
+import { typedNumber } from "@/lib/format/nombre-saisi";
 import { and, asc, desc, eq, gte, inArray, isNull, lte, or, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { z } from "zod";
@@ -88,7 +89,7 @@ export const transferSchema = z.object({
         quantity: z
           .string()
           .trim()
-          .transform((v) => v.replace(/[\s ]/g, "").replace(",", "."))
+          .transform((v) => typedNumber(v, ""))
           .refine((v) => /^\d{1,13}(\.\d{1,4})?$/.test(v) && new D(v).gt(0), "Quantité invalide (ex. 2,5)"),
         unit: z.string().trim().min(1, "Unité obligatoire"),
       }),

@@ -3,6 +3,7 @@
  * Générés à la demande depuis la fiche salarié, sans saisie supplémentaire ; génération tracée dans l'audit.
  */
 import { nomFichier } from "@/lib/format/sans-accent";
+import { typedNumber } from "@/lib/format/nombre-saisi";
 import { isCalendarDay } from "@/lib/format/date-heure";
 import { and, desc, eq, gte, lte, ne, sql } from "drizzle-orm";
 import { z } from "zod";
@@ -635,7 +636,7 @@ export const DOC_OPTION_KEYS = [
   "noStamp",
 ] as const;
 const parseAmount = (raw: string | undefined, label: string): D | null => {
-  const v = (raw ?? "").replace(/[\s\u00a0\u202f€]/g, "").replace(",", ".");
+  const v = typedNumber(raw ?? "");
   if (!v) return null;
   if (!/^\d{1,7}(\.\d{1,2})?$/.test(v)) throw new HrDocumentError(`Montant invalide : ${label}.`);
   return new D(v);
@@ -867,7 +868,7 @@ async function generate(
         blocks = trialEndDoc(employer, person, toData(root), options.endDate, now);
       } else blocks = trialRenewalDoc(employer, person, toData(root), now);
     } else {
-      const amount = options.amount ? options.amount.replace(/[\s€]/g, "").replace(",", ".") : "";
+      const amount = options.amount ? typedNumber(options.amount) : "";
       if (amount && !/^\d{1,6}(\.\d{1,2})?$/.test(amount)) throw new HrDocumentError("Montant invalide.");
       const month = options.month && /^(19|20|21)\d{2}-(0[1-9]|1[0-2])$/.test(options.month) ? options.month : null;
       blocks = advanceRequestDoc(
