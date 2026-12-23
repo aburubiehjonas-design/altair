@@ -9,6 +9,8 @@
  * « clock.manage » (comme l'émargement).
  */
 import { withVisibleKinds } from "@/lib/team/absence-privacy";
+
+import { groupBy } from "@/lib/cache/memo";
 import { isCalendarDay } from "@/lib/format/date-heure";
 import { pluriel } from "@/lib/format/pluriel";
 import { and, asc, eq, gte, inArray, lte, or } from "drizzle-orm";
@@ -235,14 +237,17 @@ export async function presenceSheet(
   const hasPhoto = new Set(photos.map((p) => p.id)),
     hasSign = new Set(signatures.map((p) => p.id));
 
+  // Audit vitesse du 23/12/2026 : rangés une fois par salarié et par jour (avant : tout le mois refiltré pour chaque case).
+  const cell = (employeeId: string | null, date: string) => `${employeeId}|${date}`;
+  const shiftsBy = groupBy(shifts, (s) => cell(s.employeeId, s.date)),
+    absencesBy = groupBy(absences, (a) => cell(a.employeeId, a.date)),
+    eventsBy = groupBy(events, (e) => cell(e.employeeId, e.day));
   const rows: PresenceRow[] = [];
   for (const p of people) {
     const days: PresenceDay[] = dates.map((date) => {
-      const sh = shifts.filter((s) => s.employeeId === p.id && s.date === date);
-      const ab = absences
-        .filter((a) => a.employeeId === p.id && a.date === date)
-        .map((a) => ({ kind: a.kind, part: a.part }));
-      const ev = events.filter((e) => e.employeeId === p.id && e.day === date);
+      const sh = shiftsBy.get(cell(p.id, date)) ?? [];
+      const ab = (absencesBy.get(cell(p.id, date)) ?? []).map((a) => ({ kind: a.kind, part: a.part }));
+      const ev = eventsBy.get(cell(p.id, date)) ?? [];
       const punches: PresencePunch[] = ev.map((e) => ({
         id: e.id,
         kind: e.kind as ClockKind,

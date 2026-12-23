@@ -381,7 +381,22 @@ async function walk(dbx: Conn, root: PurgeRoot, scope: string[], mode: "count" |
     if (mode === "delete") return { counts, blockers };
   }
   await visit(root.table, rootWhere, [root.table]);
-  for (const [table, wheres] of seen) counts.set(table, await count(table, wheres.map((w) => `(${w})`).join(" OR ")));
+  // Audit vitesse du 23/12/2026 : les tables sont comptées par paquets dans une même requête (avant : une requête par table).
+  const tables = [...seen];
+  for (let i = 0; i < tables.length; i += 25) {
+    const part = tables.slice(i, i + 25);
+    const r = await dbx.execute<{ i: number; n: number }>(
+      sql.raw(
+        part
+          .map(
+            ([table, wheres], k) =>
+              `SELECT ${k} AS i, count(*)::int AS n FROM ${q(table)} WHERE ${wheres.map((w) => `(${w})`).join(" OR ")}`,
+          )
+          .join(" UNION ALL "),
+      ),
+    );
+    for (const row of r.rows) counts.set(part[row.i]![0], row.n);
+  }
   return { counts, blockers };
 }
 
