@@ -563,7 +563,7 @@ V2 : le traitement des réponses Gmail illisibles est couvert par des tests simu
 | K-028 | Résolu | Pastille « Nouveautés » mémorisée par compte depuis v0.70.0 | — |
 | ~~K-029~~ | Résolu 29/11 | Photos jointes aux demandes d'avoir (v0.72.0), 4 au maximum ; l'e-mail prérempli ne peut pas les joindre (à ajouter à la main ou via le document imprimable) | — |
 | K-030 | Info | Une demande d'avoir créée depuis une facture sans réception pour un produit manquant : le stock reste surévalué jusqu'à la saisie de l'avoir | Saisir l'avoir dès réception, ou déclarer une perte |
-| K-026 | Corrigé v0.894 | Un produit laissé vide au dernier inventaire était considéré à 0 (fausse rupture) ; il est maintenant « Non compté », stock inconnu | Compter tous les produits stockés, avec 0 s'il n'y en a plus |
+| K-026 | Corrigé v0.889 | Un produit laissé vide au dernier inventaire était considéré à 0 (fausse rupture) ; il est maintenant « Non compté », stock inconnu | Compter tous les produits stockés, avec 0 s'il n'y en a plus |
 | K-031 | Info | Pas de mode hors ligne : sans réseau, la saisie reste sur l'appareil (inventaire) mais ne peut pas être enregistrée | Enregistrer dès le retour du réseau ; service worker à envisager |
 | K-032 | Info | Pas encore de commande multi-fournisseurs (« Commander à nouveau » depuis v0.73.0 ; scan de code-barres à l'inventaire depuis v0.74.0, caméra seulement sur les navigateurs qui savent lire les codes, sinon saisie ou douchette) | Suite de l'étape téléphone |
 | K-033 | Info | Les allergènes dépendent de ce qui est coché sur les fiches produits : ALTAIR ne les devine pas | Vérifier les étiquettes fournisseurs ; la fiche reste sous la responsabilité du restaurateur |
