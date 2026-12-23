@@ -8,7 +8,9 @@ import {
   NIGHT_SERVICE_MAX_MS,
   SERVICE_DAY_CUTOFF_HOUR,
   bestShift,
+  parisDate,
   parisHHMM,
+  serviceDay,
   sessionRange,
   type ClockKind,
   type ClockSession,
@@ -225,4 +227,17 @@ export function missedClockDue(start: string, nowHHMM: string): boolean {
   };
   const late = svc(nowHHMM) - svc(start);
   return late >= MISSED_CLOCK_AFTER_MINUTES && late <= MISSED_CLOCK_WINDOW_MINUTES;
+}
+
+/**
+ * Audit applis 23/12 (v0.839) : entre minuit et 5 h, la borne montre encore les shifts de la veille (journée de
+ * service). Sans le dire, « Alex n'a pas pointé pour le service de 11 h 00 » à 1 h 30 se lisait comme une absence du
+ * jour. Renvoie « mardi 22 décembre » dans ce cas, sinon null.
+ */
+export function kioskEveLabel(now: Date): string | null {
+  const day = serviceDay(now);
+  if (day === parisDate(now)) return null;
+  return new Intl.DateTimeFormat("fr-FR", { timeZone: "UTC", weekday: "long", day: "numeric", month: "long" }).format(
+    new Date(`${day}T12:00:00Z`),
+  );
 }
