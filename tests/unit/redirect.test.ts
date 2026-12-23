@@ -3,7 +3,7 @@ import { readdirSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
 import { NextRequest } from "next/server";
 import { proxyRedirectTo, redirectTo } from "@/lib/http/redirect";
-import { proxy, unreadablePath } from "@/proxy";
+import { foreignActionOrigin, proxy, unreadablePath } from "@/proxy";
 
 describe("redirections internes (v0.467)", () => {
   it("donne un en-tête Location relatif, jamais l'adresse d'écoute du serveur", () => {
@@ -68,5 +68,28 @@ describe("adresse illisible", () => {
     expect(ok.status).toBe(200);
     expect(ok.headers.get("x-middleware-next")).toBe("1");
     expect(ok.headers.get("content-security-policy")).toBeNull();
+  });
+});
+
+describe("action serveur envoyée depuis un autre site (v0.886)", () => {
+  const h = (o: Record<string, string>) => new Headers({ host: "altair.paris", "next-action": "abc", ...o });
+  it("même règle que Next : origine comparée à x-forwarded-host puis host", () => {
+    expect(foreignActionOrigin(h({ origin: "https://altair.paris" }))).toBe(false);
+    expect(foreignActionOrigin(h({}))).toBe(false);
+    expect(foreignActionOrigin(h({ origin: "https://evil.example" }))).toBe(true);
+    expect(foreignActionOrigin(h({ origin: "null" }))).toBe(true);
+    expect(
+      foreignActionOrigin(h({ origin: "https://altair.klencio.fr", "x-forwarded-host": "altair.klencio.fr" })),
+    ).toBe(false);
+    expect(foreignActionOrigin(new Headers({ host: "altair.paris", origin: "https://evil.example" }))).toBe(false);
+  });
+  it("le proxy répond 403 en texte, sans rendu", () => {
+    const r = proxy(
+      new NextRequest("https://altair.paris/achats", {
+        method: "POST",
+        headers: { host: "altair.paris", origin: "https://evil.example", "next-action": "abc" },
+      }),
+    );
+    expect(r.status).toBe(403);
   });
 });
