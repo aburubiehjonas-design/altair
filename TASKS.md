@@ -9,6 +9,7 @@
 - [x] Chantier appli Planning, tours 1 à 3 (v0.891) : 171 écrans parcourus, Masse salariale rétablie pour le rôle RH, liens retenus hors ligne, envois jamais en double, cibles de 44 px au doigt.
 - [x] Audit 360°, chantier 11, lot 1 (v0.903) : 317 pages vues dans les moteurs de Safari, Firefox et Chrome à 9 tailles, chaque commande actionnée ; Réceptions sur Safari, champ « mois », volets flottants, débordements tablette et petit téléphone.
 - [x] Audit 360°, chantier 21 Google, lot 1 (v0.899) : fiches en erreur isolées, relecture des publications chez Google, « Publier sur Google », corrections d'affichage.
+- [x] Audit 360°, chantier 21 Google, lot 2 (v0.916, migration 0307) : photos de la fiche, réponse en ligne modifiable, photos des avis.
 - [x] Audit 360° Finance, lot A (v0.909) : 8 calculs corrigés, chaque formule vérifiée contre un résultat calculé à la main.
 - [x] Audit 360° Finance, lot C (v0.909) : emprunts, objectif annuel, restaurants côte à côte, export Excel et PDF de Mon argent.
 - [x] Audit 360°, chantier 14, lot 1 (v0.905) : Administration ALTAIR, pages Comptes et Journal, modules et usage par client, conversion et résiliations, ressources du serveur, inscriptions de nouveau modifiables.
@@ -1064,7 +1065,7 @@
 - [ ] **Porteur** : dans le projet de l'application Google d'ALTAIR, déposer le formulaire « Application for Basic API Access » (fiche vérifiée depuis plus de 60 jours, site web renseigné) et attendre l'accord (quota 0 → 300 QPM)
 - [ ] **Porteur** : activer les API Business Profile (My Business Account Management, Business Information, Google My Business) dans ce même projet (DEPLOYMENT.md)
 - [ ] Premier appel réel : vérifier le chemin v4 (K-222), rafraîchissement du jeton (K-223), `reviewReplyState` (K-227)
-- [ ] Publier sur Google une réponse saisie à la main (K-224)
+- [x] Publier sur Google une réponse saisie à la main, et modifier une réponse en ligne (K-224, v0.899 et v0.916)
 - [ ] Étape e2e de `/reputation/google` (état « En attente d'accès Google »)
 - [x] Revue : note modifiée chez Google → réponse prévue retirée et refaite pour la nouvelle note (jamais publiée telle quelle, relecture de la note chez Google avant `updateReply`)
 - [x] Revue : déconnexion du compte Google réservée à une personne ayant accès à tous les établissements, synchronisation seulement avec ses droits relus (ADR-143) ; déconnexion : publications ouvertes annulées pour toute l'organisation ; avis saisis à la main rattachés à Google détachés, jamais supprimés
