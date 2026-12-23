@@ -177,7 +177,11 @@ export default async function GooglePhotosPage({
                       submit="Ne plus utiliser"
                       buttonClass={small}
                       hidden={{ id: p.id }}
-                      confirm="Retirer cette photo ? Elle ne sera plus utilisée (les actualités déjà préparées la gardent)."
+                      confirm={
+                        listing.byMedia.get(p.id)?.state === "envoyee"
+                          ? "Ne plus utiliser cette photo ? Elle reste sur votre fiche Google : vous pourrez l'en retirer en bas de cette page."
+                          : "Retirer cette photo ? Elle ne sera plus utilisée (les actualités déjà préparées la gardent)."
+                      }
                     />
                   </>
                 ) : (
@@ -198,6 +202,37 @@ export default async function GooglePhotosPage({
         label="Pages des photos"
         className="mt-4"
       />
+      {listing.leftOnline.length > 0 && (
+        <section className="mt-6" data-left-online>
+          <h2 className="text-base font-semibold">Encore sur votre fiche Google</h2>
+          <p className="mt-1 text-sm text-muted">
+            Vous n&apos;utilisez plus ces photos dans ALTAIR, mais les clients les voient toujours sur Google.
+          </p>
+          <ul className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {listing.leftOnline.map((p) => (
+              <li key={p.id} className="flex items-start gap-3 rounded-xl border border-border bg-surface p-3">
+                <Img
+                  src={`/media/${p.id}?vignette=1`}
+                  alt={p.title}
+                  className="size-20 shrink-0 rounded-lg object-cover"
+                  loading="lazy"
+                />
+                <div className="min-w-0 flex-1 space-y-2">
+                  <p className="text-sm font-semibold break-words">{p.title}</p>
+                  <p className="text-xs text-muted">{listingCategoryLabel(p.category)}</p>
+                  {publish && (
+                    <ListingPhotoForm
+                      establishmentId={est.id}
+                      mediaId={p.id}
+                      sent={{ ...listing.byMedia.get(p.id)!, removable: p.removable }}
+                    />
+                  )}
+                </div>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
     </>
   );
 }
@@ -210,7 +245,7 @@ function ListingPhotoForm({
 }: {
   establishmentId: string;
   mediaId: string;
-  sent?: { state: string; error: string | null; removable: boolean };
+  sent?: { state: string; error: string | null; removable: boolean; category: string };
 }) {
   if (sent?.state === "envoi") return <p className="text-xs text-muted">Envoi sur la fiche en cours…</p>;
   if (sent?.state === "envoyee")
@@ -222,19 +257,16 @@ function ListingPhotoForm({
         hidden={{ id: mediaId, establishmentId }}
         confirm="Retirer cette photo de votre fiche Google ? Elle reste dans ALTAIR."
       />
-    ) : null;
+    ) : (
+      <p className="text-xs text-muted">Pour la retirer, passez directement par votre fiche Google.</p>
+    );
   return (
     <div className="border-t border-border pt-2" data-listing-photo>
-      {sent?.error &&
-        (sent.error === LISTING_PHOTO_UNSURE ? (
-          <p className="mb-2 text-xs text-danger">{sent.error}</p>
-        ) : (
-          <p className="mb-2">
-            <Badge tone="danger" title={sent.error}>
-              Dernier envoi non abouti
-            </Badge>
-          </p>
-        ))}
+      {sent?.error && (
+        <p className="mb-2 text-xs text-danger" data-listing-error>
+          {sent.error === LISTING_PHOTO_UNSURE ? sent.error : `Dernier envoi non abouti : ${sent.error}`}
+        </p>
+      )}
       <ActionForm
         action={sendToListingAction}
         submit="Ajouter à ma fiche"
@@ -247,7 +279,7 @@ function ListingPhotoForm({
         <Select
           name="category"
           aria-label="Ce que montre la photo"
-          defaultValue="FOOD_AND_DRINK"
+          defaultValue={sent?.category ?? "FOOD_AND_DRINK"}
           className="min-w-36 flex-1"
         >
           {LISTING_CATEGORIES.map((c) => (
