@@ -355,7 +355,8 @@ export function Studio(props: {
               type="search"
               value={q}
               onChange={(e) => setQ(e.target.value)}
-              placeholder="Chercher un outil (touche /)"
+              placeholder="Chercher un outil"
+              title="Raccourci clavier : touche /"
               aria-label="Chercher un outil"
               className="pl-9"
               data-pdf-search

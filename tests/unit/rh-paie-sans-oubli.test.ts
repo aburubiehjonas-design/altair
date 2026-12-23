@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { dayNightMinutes, nightMinutesBetween } from "@/lib/team/day-hours";
+import { dayMinutesAfterMidnight, dayNightMinutes, nightMinutesBetween } from "@/lib/team/day-hours";
 import { monthChecks, VARIABLE_FIELDS } from "@/lib/team/month-close";
 import { compareYears, type YearSide } from "@/lib/finance/rh-payroll";
 
@@ -41,6 +41,17 @@ describe("audit RH 21/12 · heures de nuit (22 h - 7 h)", () => {
       { kind: "out", at: new Date("2026-12-20T23:30:00Z"), status: "ok" }, // 00:30 Paris
     ];
     expect(dayNightMinutes([], ev, { minutes: 210, method: "clock" })).toBe(150);
+  });
+  it("heures après minuit : fin le lendemain, minuit pile, et pointage commencé après minuit", () => {
+    const h = { minutes: 480, method: "planning" as const };
+    expect(dayMinutesAfterMidnight("2026-12-31", [shift("18:00", "02:00")], [], h)).toBe(120);
+    expect(dayMinutesAfterMidnight("2026-12-31", [shift("18:00", "00:00")], [], h)).toBe(0);
+    expect(dayMinutesAfterMidnight("2026-12-31", [shift("10:00", "15:00")], [], h)).toBe(0);
+    const ev = [
+      { kind: "in", at: new Date("2026-12-31T23:30:00Z"), status: "ok" }, // 00:30 le 1er janvier
+      { kind: "out", at: new Date("2027-01-01T02:00:00Z"), status: "ok" }, // 03:00
+    ];
+    expect(dayMinutesAfterMidnight("2026-12-31", [], ev, { minutes: 150, method: "clock" })).toBe(150);
   });
 });
 

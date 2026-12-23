@@ -69,7 +69,7 @@ export function ReceptionLists({
                 <li key={o.id}>
                   <Link
                     href={`/achats/commandes/${o.id}`}
-                    className="flex items-center gap-4 rounded-3xl border border-border bg-surface p-5 shadow-xs hover:border-border-strong touch-manipulation"
+                    className="flex items-start gap-4 rounded-3xl border border-border bg-surface p-4 shadow-xs hover:border-border-strong touch-manipulation sm:items-center sm:p-5"
                     data-reception={o.state}
                   >
                     <span className="relative shrink-0">
@@ -81,29 +81,34 @@ export function ReceptionLists({
                         <Truck className="h-3.5 w-3.5" />
                       </span>
                     </span>
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate text-lead font-bold">{o.supplierName}</p>
-                      <p className="truncate text-sm text-muted">
-                        {[o.number ?? "Sans numéro", multi ? o.establishmentName : null].filter(Boolean).join(" · ")}
-                        {o.emailed && <Mail className="ml-1 inline h-3.5 w-3.5" aria-label="envoyée par e-mail" />}
-                      </p>
-                      {o.toTransmit && (
-                        <p className="text-sm font-semibold text-warning" data-reception-to-transmit>
-                          À transmettre au fournisseur
+                    {/* Au téléphone, montant et date sous le nom : à côté, il ne restait que ~100 px au fournisseur. */}
+                    <div className="min-w-0 flex-1 sm:flex sm:items-center sm:gap-4">
+                      <div className="min-w-0 flex-1">
+                        <p className="line-clamp-2 break-words text-lead font-bold leading-snug" title={o.supplierName}>
+                          {o.supplierName}
                         </p>
-                      )}
-                      <span
-                        className={`mt-2 inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-meta font-semibold ${CHIP[o.state]}`}
-                      >
-                        <Clock className="h-4 w-4" aria-hidden />
-                        {o.chip}
-                      </span>
-                    </div>
-                    <div className="shrink-0 text-right">
-                      <p className="num text-lg font-bold">{o.total}</p>
-                      <p className="text-sm text-muted">
-                        {o.lines} référence{o.lines > 1 ? "s" : ""}
-                      </p>
+                        <p className="truncate text-sm text-muted">
+                          {[o.number ?? "Sans numéro", multi ? o.establishmentName : null].filter(Boolean).join(" · ")}
+                          {o.emailed && <Mail className="ml-1 inline h-3.5 w-3.5" aria-label="envoyée par e-mail" />}
+                        </p>
+                        {o.toTransmit && (
+                          <p className="text-sm font-semibold text-warning" data-reception-to-transmit>
+                            À transmettre au fournisseur
+                          </p>
+                        )}
+                        <span
+                          className={`mt-2 inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-meta font-semibold ${CHIP[o.state]}`}
+                        >
+                          <Clock className="h-4 w-4" aria-hidden />
+                          {o.chip}
+                        </span>
+                      </div>
+                      <div className="mt-2 flex shrink-0 items-baseline justify-between gap-3 sm:mt-0 sm:block sm:text-right">
+                        <p className="num text-lg font-bold">{o.total}</p>
+                        <p className="text-sm text-muted">
+                          {o.lines} référence{o.lines > 1 ? "s" : ""}
+                        </p>
+                      </div>
                     </div>
                   </Link>
                 </li>
