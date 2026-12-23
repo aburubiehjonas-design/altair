@@ -60,4 +60,13 @@ describe("adresse illisible", () => {
     expect(unreadablePath("/avis/caf%C3%A9")).toBe(false);
     expect(unreadablePath("/")).toBe(false);
   });
+  it("route /api illisible (%C0%AF) : 400 en texte, jamais une erreur serveur ; une route lisible passe (v0.878)", () => {
+    const bad = proxy(new NextRequest("https://altair.paris/api/social/image/%C0%AF"));
+    expect(bad.status).toBe(400);
+    expect(bad.headers.get("content-type")).toContain("text/plain");
+    const ok = proxy(new NextRequest("https://altair.paris/api/health"));
+    expect(ok.status).toBe(200);
+    expect(ok.headers.get("x-middleware-next")).toBe("1");
+    expect(ok.headers.get("content-security-policy")).toBeNull();
+  });
 });
