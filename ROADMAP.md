@@ -1,5 +1,6 @@
 # Feuille de route
 
+**23/12/2026 (v0.916)** : Google : photos ajoutées à la fiche en un appui, réponse déjà en ligne modifiable, photos des clients affichées avec leur avis.
 **23/12/2026 (v0.902)** : base de données : effacer un client fonctionne aussi après la restauration d'une sauvegarde.
 **23/12/2026 (v0.895)** : base de données : envois jamais enregistrés deux fois, données de deux restaurants impossibles à mélanger, tâches de nuit prêtes pour 1 000 restaurants.
 **23/12/2026 (v0.891)** : appli Planning (Mon espace) : planning gardé à l'écran sans réseau, envois jamais en double, liens plus grands au doigt.

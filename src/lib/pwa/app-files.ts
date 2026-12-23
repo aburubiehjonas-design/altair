@@ -39,6 +39,7 @@ export const APP_FILE_ROUTES: readonly RegExp[] = [
   // R4-01 (tour 4, v0.776) : photo de pointage ouverte depuis Pointeuse et Émargement (lien « nouvel onglet »).
   /^\/pointeuse\/photo\/[^/]+$/,
   /^\/reputation\/lien\/carte-pdf$/,
+  /^\/reputation\/[^/]+\/photo\/\d+$/,
   /^\/rh\/acomptes\/[^/]+\/attestation$/,
   /^\/rh\/(controle\/dossier|duerp\/pdf|fin-de-mois\/variables|presence\/pdf)$/,
   /^\/rh\/bulletins\/[^/]+\/page\/[^/]+$/,
