@@ -262,7 +262,13 @@ export async function loadActivity(
 export async function adminBoard(
   ctx: AccessContext,
   establishmentId: string,
-  opts: { period?: MonthPeriod; only?: readonly string[]; now?: Date } = {},
+  opts: {
+    period?: MonthPeriod;
+    only?: readonly string[];
+    /** Garde aussi les documents hors des pièces quand `only` est donné. */
+    withOthers?: boolean;
+    now?: Date;
+  } = {},
   dbx: DB = defaultDb,
 ): Promise<AdminBoard> {
   assertPermission(ctx, "compliance.view");
@@ -422,7 +428,7 @@ export async function adminBoard(
     activity,
     period,
     pieces,
-    others: opts.only ? others.filter((o) => opts.only!.includes(o.code)) : others,
+    others: opts.only && !opts.withOthers ? others.filter((o) => opts.only!.includes(o.code)) : others,
     modules,
   };
 }

@@ -13,6 +13,7 @@ import {
 } from "@/lib/services/administratif/administratif-documents";
 import { readDeposit } from "@/lib/services/administratif/administratif-lecture";
 import { runDocumentReminders } from "@/lib/services/administratif/administratif-rappels";
+import { groupPapers } from "@/lib/services/administratif/administratif-ensemble";
 import { globalSearch } from "@/lib/services/core/search";
 import { getDocument, readDocumentFile, setDocumentArchived } from "@/lib/services/finance/business-docs";
 import { makeTenant, resetTestDatabase } from "./helpers";
@@ -174,5 +175,17 @@ describe("lecture avant dépôt et recherche", () => {
     const { id } = await deposit("autre", "courrier-mairie-2026", { title: "Courrier reçu" });
     const items = (await globalSearch(A.ctx, "courrier-mairie", T)).groups.find((g) => g.key === "documents")!.items;
     expect(items.map((x) => x.href)).toEqual([`/administratif/documents?e=${est}&doc=${id}`]);
+  });
+});
+
+describe("papiers de tous les restaurants", () => {
+  it("le plus urgent d'abord, seulement les établissements visibles, droits vérifiés", async () => {
+    const second = await place(A, "Annexe Rappels");
+    await depositPiece(A.ctx, { establishmentId: second, piece: "elec", expiresOn: "2026-01-01" }, pdf("elec-vieux"));
+    const rows = await groupPapers(A.ctx, { now: NOW });
+    expect(rows[0]).toMatchObject({ id: second, expired: 1, first: { detail: "Expiré le 01/01/2026" } });
+    expect(rows.map((r) => r.id)).not.toContain(estB);
+    expect((await groupPapers({ ...A.ctx, establishmentIds: [est] }, { now: NOW })).map((r) => r.id)).toEqual([est]);
+    await expect(groupPapers(as("staff"))).rejects.toThrow(PermissionDeniedError);
   });
 });
