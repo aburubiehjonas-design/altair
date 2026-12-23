@@ -70,6 +70,9 @@ import {
 } from "@/app/(app)/reseaux-sociaux/actions";
 import { ImageRenderer } from "@/app/(app)/reseaux-sociaux/image-renderer";
 import { GooglePhotoUpload } from "@/app/(app)/reputation/photos/upload";
+import { Pager } from "@/components/ui/pager";
+import { nombre } from "@/lib/format/nombre";
+import { newestUnusedFirst, nextThenNewest, photoPage } from "@/lib/social/photo-order";
 import { PhotoPicker } from "@/components/social/photo-picker";
 import { VideoUpload } from "@/components/social/video-upload";
 
@@ -228,8 +231,8 @@ export async function NetworkHome({ s, network, sp }: { s: Session; network: Soc
         </div>
         <div className={kpi}>
           <p className="text-xs text-muted">Photos jamais publiées</p>
-          <p className="mt-1 text-2xl font-bold">{lib.unused}</p>
-          <p className="text-xs text-muted">sur {lib.photos.length}</p>
+          <p className="mt-1 text-2xl font-bold">{nombre(lib.unused)}</p>
+          <p className="text-xs text-muted">sur {nombre(lib.photos.length)}</p>
         </div>
       </div>
       {toApprove.length > 0 && (
@@ -395,7 +398,7 @@ export async function NetworkSchedule({ s, network, sp }: { s: Session; network:
               key={kind}
               multiple={kind === "carrousel"}
               establishmentId={est.id}
-              photos={lib.photos.map((p) => ({
+              photos={newestUnusedFirst(lib.photos).map((p) => ({
                 id: p.id,
                 title: p.title,
                 url: `${p.url}?vignette=1`,
@@ -471,6 +474,7 @@ export async function NetworkPhotos({ s, network, sp }: { s: Session; network: S
   const { est, filter } = await oneEstablishment(s, sp, `${base(network)}/photos`);
   const manage = hasPermission(s.ctx, "marketing.manage");
   const [lib, st] = await Promise.all([socialPhotoLibrary(s.ctx, est.id), getSocialSettings(s.ctx, est.id)]);
+  const { items, page, pages } = photoPage(nextThenNewest(lib.photos), sp.p);
   return (
     <>
       <PageHeader
@@ -482,7 +486,7 @@ export async function NetworkPhotos({ s, network, sp }: { s: Session; network: S
       <div className="mb-4 grid grid-cols-1 gap-4 lg:grid-cols-2">
         <Card>
           <CardTitle>
-            {lib.photos.length} photo{lib.photos.length > 1 ? "s" : ""} · {lib.unused} jamais publiée
+            {nombre(lib.photos.length)} photo{lib.photos.length > 1 ? "s" : ""} · {nombre(lib.unused)} jamais publiée
             {lib.unused > 1 ? "s" : ""}
           </CardTitle>
           {manage ? (
@@ -535,8 +539,12 @@ export async function NetworkPhotos({ s, network, sp }: { s: Session; network: S
         </Card>
       </div>
       {lib.photos.length > 0 && (
-        <ul className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-6" data-social-photos>
-          {lib.photos.map((p) => (
+        <ul
+          id="photos"
+          className="grid scroll-mt-20 grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-6"
+          data-social-photos
+        >
+          {items.map((p) => (
             <li key={p.id} className="overflow-hidden rounded-xl border border-border bg-surface">
               <Img
                 src={`${p.url}?vignette=1`}
@@ -556,6 +564,13 @@ export async function NetworkPhotos({ s, network, sp }: { s: Session; network: S
           ))}
         </ul>
       )}
+      <Pager
+        page={page}
+        pages={pages}
+        href={(n) => `${base(network)}/photos?e=${est.id}${n > 1 ? `&p=${n}` : ""}#photos`}
+        label="Pages des photos"
+        className="mt-4"
+      />
       {manage && (
         <p className="mt-3 text-xs">
           <Link href="/reputation/photos" className="text-accent underline underline-offset-2">

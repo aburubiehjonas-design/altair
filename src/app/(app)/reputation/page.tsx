@@ -206,7 +206,7 @@ export default async function ReputationPage({
             </EmptyState>
           ) : (
             <Card className="p-0! sm:p-0!">
-              <ul className="divide-y divide-border">
+              <ul id="avis" className="scroll-mt-20 divide-y divide-border">
                 {rows.map((r) => (
                   <li key={r.id}>
                     <Link
@@ -275,7 +275,7 @@ export default async function ReputationPage({
           <Pager
             page={page}
             pages={pages}
-            href={(n) => link(filter, theme, n)}
+            href={(n) => `${link(filter, theme, n)}#avis`}
             label="Pages des avis"
             className="mt-4"
             all={

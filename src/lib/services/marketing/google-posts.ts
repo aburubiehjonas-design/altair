@@ -15,6 +15,7 @@
  *   rien n'est envoyé ; l'actualité reste « planifiée, en attente d'accès » sans consommer d'essai.
  * Droits : `reviews.view` (voir), `reviews.manage` (régler, rédiger, valider, publier). Chaque écriture est auditée.
  */
+import { PHOTO_LIBRARY_MAX } from "@/lib/social/photo-order";
 import { randomBytes } from "node:crypto";
 import { focusKeyword } from "@/lib/seo/keyword-plan";
 import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, lt, lte, ne, or, sql } from "drizzle-orm";
@@ -1337,7 +1338,7 @@ async function photoQueue(
 ) {
   const lastUse = sql<Date | null>`(SELECT max(gp.scheduled_for) FROM google_posts gp WHERE gp.photo_media_id = ${M.id} AND gp.establishment_id = ${establishmentId} AND gp.status <> 'annule')`;
   return dbx
-    .select({ id: M.id, title: M.title, tags: M.tags })
+    .select({ id: M.id, title: M.title, tags: M.tags, createdAt: M.createdAt })
     .from(M)
     .where(
       and(
@@ -1360,7 +1361,10 @@ async function photoQueue(
 export async function googlePhotoLibrary(ctx: AccessContext, establishmentId: string, dbx: DB = defaultDb) {
   assertPermission(ctx, "reviews.view");
   await requireEstablishment(ctx, establishmentId, dbx);
-  const order = await photoQueue(ctx.organizationId, establishmentId, dbx, { unusedOnly: false, limit: 200 });
+  const order = await photoQueue(ctx.organizationId, establishmentId, dbx, {
+    unusedOnly: false,
+    limit: PHOTO_LIBRARY_MAX,
+  });
   const ids = order.map((p) => p.id);
   const uses = ids.length
     ? await dbx
@@ -1399,6 +1403,7 @@ export async function googlePhotoLibrary(ctx: AccessContext, establishmentId: st
       tags: p.tags,
       url: `/media/${p.id}`,
       subject: photoSubject(p.title),
+      createdAt: p.createdAt,
       rank: rank < 0 ? null : rank + 1,
       unusable: rejected.has(p.id),
       posts: u?.n ?? 0,
