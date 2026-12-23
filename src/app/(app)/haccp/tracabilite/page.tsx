@@ -7,6 +7,7 @@ import { TRACE_USAGES, traceUsageLabel } from "@/lib/haccp/rules";
 import { ALLERGENS, allergenLabel } from "@/lib/recipes/allergens";
 import { todayParis } from "@/lib/web/scope";
 import { Badge, Card, CardTitle, EmptyState, PageHeader } from "@/components/ui/primitives";
+import { PhoneMore } from "@/components/ui/phone-more";
 import { loadScope } from "../../scope-data";
 import { cancelTraceAction } from "../actions";
 import { CancelForm } from "../cancel-form";
@@ -161,63 +162,65 @@ export default async function TracePage({
                 Rien pour l&apos;instant.
               </EmptyState>
             ) : (
-              <ul className="divide-y divide-border">
-                {rows.map((t) => (
-                  <li key={t.id} className={`flex gap-3 py-3 ${t.cancelledAt ? "opacity-50" : ""}`}>
-                    <div className="min-w-0 flex-1 text-sm">
-                      <p className="font-medium">
-                        {t.productLabel}
-                        {t.brand && <span className="font-normal text-muted"> · {t.brand}</span>}
-                      </p>
-                      <p className="text-xs text-muted">
-                        {[
-                          t.lotNumber && `Lot ${t.lotNumber}`,
-                          t.dlc && `DLC ${frDate(t.dlc)}`,
-                          t.supplierName,
-                          t.weight,
-                        ]
-                          .filter(Boolean)
-                          .join(" · ") || "Lot et DLC : donnée manquante"}
-                      </p>
-                      <p className="mt-1 flex flex-wrap gap-1">
-                        <Badge>{traceUsageLabel(t.usage)}</Badge>
-                        {t.productionName && <Badge tone="accent">{t.productionName}</Badge>}
-                        {(t.allergens ?? []).map((a) => (
-                          <Badge key={a} tone="warning">
-                            {allergenLabel(a)}
-                          </Badge>
-                        ))}
-                      </p>
-                      <p className="mt-1 text-xs text-muted">
-                        {fmtDateTime(t.takenAt)} · {t.by}
-                        {t.comment && ` · ${t.comment}`}
-                      </p>
-                      {t.cancelledAt && (
-                        <p className="text-xs">
-                          <Badge>annulé</Badge> {t.cancelReason}
+              <PhoneMore count={rows.length} tablet>
+                <ul className="divide-y divide-border">
+                  {rows.map((t) => (
+                    <li key={t.id} className={`flex gap-3 py-3 ${t.cancelledAt ? "opacity-50" : ""}`}>
+                      <div className="min-w-0 flex-1 text-sm">
+                        <p className="font-medium">
+                          {t.productLabel}
+                          {t.brand && <span className="font-normal text-muted"> · {t.brand}</span>}
                         </p>
-                      )}
-                      <TracePhotos
-                        id={t.id}
-                        photoIds={t.photoIds}
-                        label={t.productLabel}
-                        canEdit={canRecord && !t.cancelledAt}
-                      />
-                    </div>
-                    <div className="flex shrink-0 flex-col items-end gap-2">
-                      {canRecord && !t.cancelledAt && t.productLabel === UNIDENTIFIED_TRACE_LABEL && (
-                        <Link
-                          href={`/haccp/tracabilite?e=${est.id}&completer=${t.id}`}
-                          className="inline-flex h-11 items-center rounded-btn border border-accent px-3 text-sm font-semibold text-accent hover:bg-accent-soft"
-                        >
-                          Compléter
-                        </Link>
-                      )}
-                      {canManage && !t.cancelledAt && <CancelForm id={t.id} action={cancelTraceAction} />}
-                    </div>
-                  </li>
-                ))}
-              </ul>
+                        <p className="text-xs text-muted">
+                          {[
+                            t.lotNumber && `Lot ${t.lotNumber}`,
+                            t.dlc && `DLC ${frDate(t.dlc)}`,
+                            t.supplierName,
+                            t.weight,
+                          ]
+                            .filter(Boolean)
+                            .join(" · ") || "Lot et DLC : donnée manquante"}
+                        </p>
+                        <p className="mt-1 flex flex-wrap gap-1">
+                          <Badge>{traceUsageLabel(t.usage)}</Badge>
+                          {t.productionName && <Badge tone="accent">{t.productionName}</Badge>}
+                          {(t.allergens ?? []).map((a) => (
+                            <Badge key={a} tone="warning">
+                              {allergenLabel(a)}
+                            </Badge>
+                          ))}
+                        </p>
+                        <p className="mt-1 text-xs text-muted">
+                          {fmtDateTime(t.takenAt)} · {t.by}
+                          {t.comment && ` · ${t.comment}`}
+                        </p>
+                        {t.cancelledAt && (
+                          <p className="text-xs">
+                            <Badge>annulé</Badge> {t.cancelReason}
+                          </p>
+                        )}
+                        <TracePhotos
+                          id={t.id}
+                          photoIds={t.photoIds}
+                          label={t.productLabel}
+                          canEdit={canRecord && !t.cancelledAt}
+                        />
+                      </div>
+                      <div className="flex shrink-0 flex-col items-end gap-2">
+                        {canRecord && !t.cancelledAt && t.productLabel === UNIDENTIFIED_TRACE_LABEL && (
+                          <Link
+                            href={`/haccp/tracabilite?e=${est.id}&completer=${t.id}`}
+                            className="inline-flex h-11 items-center rounded-btn border border-accent px-3 text-sm font-semibold text-accent hover:bg-accent-soft"
+                          >
+                            Compléter
+                          </Link>
+                        )}
+                        {canManage && !t.cancelledAt && <CancelForm id={t.id} action={cancelTraceAction} />}
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              </PhoneMore>
             )}
           </Card>
         </div>

@@ -79,7 +79,7 @@ export default async function OilsPage({
               <EmptyState title="Aucun contrôle d'huile">Rien pour l&apos;instant.</EmptyState>
             ) : (
               <div className="overflow-x-auto">
-                <table className={tableClass}>
+                <table data-cartes className={tableClass}>
                   <thead>
                     <tr>
                       <th>Date et heure</th>
@@ -89,20 +89,26 @@ export default async function OilsPage({
                       <th className="text-right">Polaires</th>
                       <th>Conformité</th>
                       <th>Fait par</th>
-                      <th></th>
+                      <th>
+                        <span className="sr-only">Actions</span>
+                      </th>
                     </tr>
                   </thead>
                   <tbody>
                     {rows.map(({ check: c, fryer, by }) => (
                       <tr key={c.id} className={c.cancelledAt ? "opacity-50" : undefined}>
                         <td className="num whitespace-nowrap">{fmtDateTime(c.checkedAt)}</td>
-                        <td>{fryer}</td>
-                        <td className="text-xs">{oilCheckKindLabel(c.kind).split(" (")[0]}</td>
-                        <td className="num text-right">{c.temperature ? formatTemperature(c.temperature) : "—"}</td>
-                        <td className="num text-right">
+                        <td data-label="Bac">{fryer}</td>
+                        <td data-label="Type" className="text-xs">
+                          {oilCheckKindLabel(c.kind).split(" (")[0]}
+                        </td>
+                        <td data-label="T°" className="num text-right">
+                          {c.temperature ? formatTemperature(c.temperature) : "—"}
+                        </td>
+                        <td data-label="Polaires" className="num text-right">
                           {c.polarPct ? `${c.polarPct.replace(/\.0$/, "").replace(".", ",")} %` : "—"}
                         </td>
-                        <td>
+                        <td data-label="Conformité">
                           {c.conform ? (
                             <Badge tone="success">Conforme</Badge>
                           ) : (
@@ -116,7 +122,9 @@ export default async function OilsPage({
                             </p>
                           )}
                         </td>
-                        <td className="text-xs">{by}</td>
+                        <td data-label="Fait par" className="text-xs">
+                          {by}
+                        </td>
                         <td className="text-right">
                           {canManage && !c.cancelledAt && <CancelForm id={c.id} action={cancelOilAction} />}
                         </td>
