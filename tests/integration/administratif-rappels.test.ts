@@ -14,6 +14,12 @@ import {
 import { readDeposit } from "@/lib/services/administratif/administratif-lecture";
 import { runDocumentReminders } from "@/lib/services/administratif/administratif-rappels";
 import { groupPapers } from "@/lib/services/administratif/administratif-ensemble";
+import { adminDossier } from "@/lib/services/administratif/administratif-dossier";
+import { controlByCode } from "@/lib/administratif/catalogue";
+import { collectStream, zipStream } from "@/lib/files/zip";
+import { createEmployee } from "@/lib/services/team/team";
+import { uploadEmployeeFile } from "@/lib/services/team/employee-space";
+import { unzipSync, strFromU8 } from "fflate";
 import { globalSearch } from "@/lib/services/core/search";
 import { getDocument, readDocumentFile, setDocumentArchived } from "@/lib/services/finance/business-docs";
 import { makeTenant, resetTestDatabase } from "./helpers";
@@ -187,5 +193,69 @@ describe("papiers de tous les restaurants", () => {
     expect(rows.map((r) => r.id)).not.toContain(estB);
     expect((await groupPapers({ ...A.ctx, establishmentIds: [est] }, { now: NOW })).map((r) => r.id)).toEqual([est]);
     await expect(groupPapers(as("staff"))).rejects.toThrow(PermissionDeniedError);
+  });
+});
+
+describe("bulletins repris de RH", () => {
+  it("sans second dépôt, seulement pour qui voit les données sensibles, tracés dans le dossier", async () => {
+    const site = await place(A, "Paie Rappels");
+    const period = { from: "2026-09", to: "2026-12" };
+    const paie = async (ctx: AccessContext) =>
+      (await adminBoard(ctx, site, { only: ["paie"], period, now: NOW })).pieces.find((p) => p.code === "paie")!;
+    expect((await paie(A.ctx)).state).toBe("manquant");
+    const { id } = await createEmployee(A.ctx, {
+      establishmentId: site,
+      team: "Salle",
+      firstName: "Ana",
+      birthName: "Exemple",
+      contract: {
+        kind: "cdi",
+        startDate: "2026-09-01",
+        position: "Serveur",
+        weeklyHours: "35",
+        hourlyRateGross: "13",
+      },
+    });
+    const slip = (month: string) =>
+      uploadEmployeeFile(A.ctx, id, {
+        category: "bulletin",
+        title: "Bulletin",
+        period: month,
+        fileName: `paie-${month}.pdf`,
+        bytes: new TextEncoder().encode(`%PDF-1.4\n% paie ${month}\n`),
+      });
+    await slip("2026-10");
+    // Septembre manque ; novembre et décembre ne sont pas encore réclamés.
+    expect(await paie(A.ctx)).toMatchObject({
+      state: "verifier",
+      detail: "1 bulletin repris de RH, aucun pour 09/2026",
+      available: true,
+    });
+    await slip("2026-09");
+    expect(await paie(A.ctx)).toMatchObject({ state: "pret", detail: "2 bulletins repris de RH" });
+    expect(await paie(as("viewer"))).toMatchObject({ state: "reserve", payslips: [], available: false });
+
+    const out = await adminDossier(A.ctx, {
+      establishmentId: site,
+      control: controlByCode("libre")!,
+      pieces: ["paie"],
+      period,
+      author: "Direction Fictive",
+      now: NOW,
+    });
+    const files = unzipSync(await collectStream(zipStream(out.entries)));
+    const names = Object.keys(files).filter((n) => n.includes("2026-"));
+    expect(names).toHaveLength(2);
+    expect(strFromU8(files[names[0]!]!)).toContain("% paie 2026-09");
+    const log = await db
+      .select()
+      .from(schema.fileDownloads)
+      .where(
+        and(
+          eq(schema.fileDownloads.organizationId, A.ctx.organizationId),
+          eq(schema.fileDownloads.source, "employee_file"),
+        ),
+      );
+    expect(log).toHaveLength(2);
   });
 });
