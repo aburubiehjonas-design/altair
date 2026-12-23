@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ideaCaption, mentionsSubject } from "@/lib/social/insights";
 import { monthGrid, monthName, monthOf, shiftMonth } from "@/lib/social/month";
@@ -125,5 +125,19 @@ describe("pages courtes au téléphone", () => {
     const fiche = readFileSync("src/app/(app)/clients/[id]/page.tsx", "utf8");
     expect(fiche.indexOf("Allergies : {c.allergies}")).toBeGreaterThan(0);
     expect(fiche.indexOf("Allergies : {c.allergies}")).toBeLessThan(fiche.indexOf("<PhoneFold"));
+  });
+});
+
+describe("formulaires publics : coupure réseau", () => {
+  // Signalé par le chantier Site : sans la garde, une coupure pendant l'envoi affichait l'écran d'erreur au client.
+  const publics = ["fidelite", "reserver", "ma-reservation"].flatMap((d) =>
+    (readdirSync(`src/app/${d}`, { recursive: true }) as string[])
+      .filter((f) => f.endsWith(".tsx"))
+      .map((f) => `src/app/${d}/${f}`),
+  );
+  const branches = publics.filter((f) => /= useActionState/.test(readFileSync(f, "utf8")));
+  it("trouve les quatre formulaires", () => expect(branches).toHaveLength(4));
+  it.each(branches)("%s passe par sansCoupure", (f) => {
+    expect(readFileSync(f, "utf8")).toMatch(/useActionState(<[^(]*>)?\(\s*sansCoupure\(/);
   });
 });
