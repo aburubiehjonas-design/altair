@@ -11,7 +11,8 @@ export type PageHelpContent = {
 
 /** Aide de la page ouverte, chargée seulement quand on la demande. Lecture seule, aucune donnée du restaurant. */
 export async function pageHelpAction(raw: string): Promise<PageHelpContent> {
-  const path = asText(raw).slice(0, 200);
+  raw = asText(raw);
+  const path = raw.slice(0, 200);
   const s = await currentSession();
   if (!s?.ctx || !s.org) return { guides: [], terms: [] };
   const guides = guidesForPage(path, await guidesOf({ ...s, ctx: s.ctx, org: s.org }));
