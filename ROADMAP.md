@@ -1,5 +1,7 @@
 # Feuille de route
 
+**23/12/2026 (v0.860)** : Marketing, tour 5 : chiffres d'avis, fidélité, newsletter et rapport vérifiés contre la base ; note « 3,0 » partout, espace des milliers, plus de codes internes.
+
 **23/12/2026 (v0.853)** : Marketing, tour 4 : réservation en ligne lisible sur petit iPhone, carte de fidélité mieux lue, liens soulignés sur iPad, journal Apple Wallet protégé ; vitesse au téléphone et liens publics vérifiés.
 
 **23/12/2026 (v0.852)** : Achats et Finance, tour 11 : compteur des inventaires corrigé (« produits comptés »), numéro de commande et réceptions lisibles sur iPad.

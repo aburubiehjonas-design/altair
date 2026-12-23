@@ -22,6 +22,7 @@ import { Stars } from "@/components/ui/stars";
 import { ComparisonCard, MonthlyRatingCard } from "./analysis-cards";
 import { FigureCard } from "@/components/finance/figure";
 import { reviewFigures } from "@/lib/reputation/figures";
+import { nombre } from "@/lib/format/nombre";
 
 export const metadata: Metadata = { title: "Avis" };
 /**
@@ -128,7 +129,7 @@ export default async function ReputationPage({
                         style={{ width: `${(d.count / max) * 100}%` }}
                       />
                     </span>
-                    <span className="num w-8 text-right">{d.count}</span>
+                    <span className="num min-w-8 text-right">{nombre(d.count)}</span>
                   </li>
                 ))}
               </ul>
@@ -248,8 +249,8 @@ export default async function ReputationPage({
             <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2">
               <p className="text-xs text-muted" data-reviews-range>
                 {showAll
-                  ? `${rows.length < total ? `${rows.length} avis sur ${total}` : `${total} avis`}`
-                  : `Avis ${(page - 1) * perPage + 1} à ${(page - 1) * perPage + rows.length} sur ${total}`}
+                  ? `${rows.length < total ? `${nombre(rows.length)} avis sur ${nombre(total)}` : `${nombre(total)} avis`}`
+                  : `Avis ${nombre((page - 1) * perPage + 1)} à ${nombre((page - 1) * perPage + rows.length)} sur ${nombre(total)}`}
               </p>
               <nav aria-label="Avis affichés" className="ml-auto flex items-center gap-1 text-xs" data-per-page>
                 <span className="mr-1 text-muted">Afficher</span>
@@ -311,23 +312,23 @@ export default async function ReputationPage({
                                 className={`block text-xs ${tr.trend === "hausse" ? "text-danger" : "text-success"}`}
                                 data-theme-trend={tr.trend}
                               >
-                                {tr.trend === "hausse" ? "↗ Plus de critiques" : "↘ Moins de critiques"} : {tr.negative}{" "}
-                                sur 90 jours, {tr.negativeBefore} avant
+                                {tr.trend === "hausse" ? "↗ Plus de critiques" : "↘ Moins de critiques"} :{" "}
+                                {nombre(tr.negative)} sur 90 jours, {nombre(tr.negativeBefore)} avant
                               </span>
                             );
                           })()}
                         </span>
-                        <span className="num text-xs text-muted">{t.count} avis</span>
+                        <span className="num text-xs text-muted">{nombre(t.count)} avis</span>
                         {/* Positif au-dessus du négatif, alignés (demande du porteur, 18/12/2026). */}
                         <span className="flex w-24 shrink-0 flex-col items-end gap-1" data-theme-split>
                           {t.positive > 0 && (
                             <Badge tone="success">
-                              {t.positive} positif{t.positive > 1 ? "s" : ""}
+                              {nombre(t.positive)} positif{t.positive > 1 ? "s" : ""}
                             </Badge>
                           )}
                           {t.negative > 0 && (
                             <Badge tone="danger">
-                              {t.negative} négatif{t.negative > 1 ? "s" : ""}
+                              {nombre(t.negative)} négatif{t.negative > 1 ? "s" : ""}
                             </Badge>
                           )}
                         </span>
@@ -338,8 +339,8 @@ export default async function ReputationPage({
               )}
               {themes.analysed > 0 && (
                 <p className="mt-2 text-xs text-muted">
-                  {themes.analysed} avis avec texte analysés. Les thèmes les plus critiqués sont en haut ; une flèche
-                  signale un thème plus ou moins critiqué sur les 90 derniers jours que sur les 90 d&apos;avant.
+                  {nombre(themes.analysed)} avis avec texte analysés. Les thèmes les plus critiqués sont en haut ; une
+                  flèche signale un thème plus ou moins critiqué sur les 90 derniers jours que sur les 90 d&apos;avant.
                 </p>
               )}
             </Card>
