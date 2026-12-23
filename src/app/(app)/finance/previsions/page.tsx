@@ -259,7 +259,7 @@ export default async function PrevisionsPage({
           </div>
         )}
         <div className="overflow-x-auto">
-          <PhoneTable className={tableClass}>
+          <PhoneTable roomy className={tableClass}>
             <thead>
               <tr>
                 <th>Jour</th>

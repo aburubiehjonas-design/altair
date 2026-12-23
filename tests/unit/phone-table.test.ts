@@ -44,11 +44,20 @@ describe("tableaux en cartes au téléphone (C19-008)", () => {
     expect(html).toContain('data-label="Après impôt (écart)"');
   });
 
-  it("trois colonnes, sans en-tête ou lignes illisibles : tableau ordinaire", () => {
+  it("le seuil suit le nombre de colonnes", () => {
+    const of = (n: number) =>
+      table(head(...Array.from({ length: n }, (_, i) => `C${i}`)), h("tbody", null, h("tr", null, h("td", null, "1"))));
+    expect(of(3)).toContain("@max-xs:table-cartes");
+    expect(of(5)).toContain("@max-lg:table-cartes");
+    expect(of(7)).toContain("@max-3xl:table-cartes");
+    expect(of(11)).toContain("@max-5xl:table-cartes");
+  });
+
+  it("deux colonnes, sans en-tête ou lignes illisibles : tableau ordinaire", () => {
     const Row = () => h("tr", null, h("td", null, "1"));
     const Cell = () => h("td", null, "1");
     for (const html of [
-      table(head("A", "B", "C"), h("tbody")),
+      table(head("A", "B"), h("tbody")),
       table(h("tbody", null, h("tr", null, h("td", null, "1")))),
       table(FOUR, h("tbody", null, h(Row))),
       table(FOUR, h("tbody", null, h("tr", null, h(Cell)))),
