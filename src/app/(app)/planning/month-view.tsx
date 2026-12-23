@@ -166,7 +166,10 @@ export function MonthView({ m, establishments, estId, canManage, today }: Props)
                   </Link>
                 </th>
               ))}
-              <th scope="col" className="min-w-14 border-l border-border px-2 py-2 text-right text-meta">
+              <th
+                scope="col"
+                className="sticky right-0 z-10 min-w-14 border-l border-border bg-surface-2 px-2 py-2 text-right text-meta"
+              >
                 Total
               </th>
             </tr>
@@ -207,7 +210,7 @@ export function MonthView({ m, establishments, estId, canManage, today }: Props)
                       <Cell r={r} c={c} team={s.name} href={canManage && c.style !== "off" ? cellHref(r, c) : null} />
                     </td>
                   ))}
-                  <td className="num whitespace-nowrap border-l border-border px-2 text-right">
+                  <td className="num sticky right-0 z-10 whitespace-nowrap border-l border-border bg-surface px-2 text-right">
                     <span className="block text-sm font-semibold">{r.hours}</span>
                     <span className="text-muted">{r.workedDays} j</span>
                   </td>
@@ -231,7 +234,9 @@ export function MonthView({ m, establishments, estId, canManage, today }: Props)
                   )}
                 </td>
               ))}
-              <td className="num border-l border-border px-2 text-right text-sm font-semibold">{m.totalHours}</td>
+              <td className="num sticky right-0 z-10 border-l border-border bg-surface-2 px-2 text-right text-sm font-semibold">
+                {m.totalHours}
+              </td>
             </tr>
           </tfoot>
         </table>
