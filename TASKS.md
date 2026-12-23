@@ -2,7 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
-- [x] Audit 360°, chantier 14, lot 1 (v0.900) : Administration ALTAIR, pages Comptes et Journal, modules et usage par client, conversion et résiliations, ressources du serveur, inscriptions de nouveau modifiables.
+- [x] Audit 360°, chantier 14, lot 1 (v0.905) : Administration ALTAIR, pages Comptes et Journal, modules et usage par client, conversion et résiliations, ressources du serveur, inscriptions de nouveau modifiables.
 - [ ] Audit 360°, chantier 14, lot 2 : coûts des services externes (migration, part seul).
 - [x] Marketing, tour 10 (v0.884) : accessibilité axe des pages Marketing (QR Fidélité, graphique des notes).
 - [x] Chantier HACCP, tours 11 et 12 (v0.880) : délai `avecDelai` sur la tournée, le nettoyage, l'huile, le refroidissement et l'envoi des saisies gardées ; identifiant d'appareil aussi sur l'envoi en ligne de l'huile et du refroidissement ; `useEnvoiGarde`.
