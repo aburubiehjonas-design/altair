@@ -411,7 +411,15 @@ export async function syncGoogleReviews(
             same.author !== g.author ||
             same.externalUpdatedAt?.getTime() !== g.externalUpdatedAt.getTime();
           const copyReply = !!g.reply && !same.replyText;
-          if (!changed && !copyReply) continue;
+          // Réponse changée directement sur Google depuis celle qu'ALTAIR connaît : la version en ligne fait foi.
+          const newerReply =
+            !!g.reply &&
+            !!same.replyText &&
+            (same.replyOrigin === "auto" || same.replyOrigin === "google") &&
+            same.replyText !== g.reply.text &&
+            (!same.repliedAt || g.reply.at > same.repliedAt);
+          const newPhotos = g.photos.length !== (same.photos?.length ?? 0);
+          if (!changed && !copyReply && !newerReply && !newPhotos) continue;
           await tx
             .update(V)
             .set({
@@ -420,7 +428,8 @@ export async function syncGoogleReviews(
               author: g.author,
               externalUpdatedAt: g.externalUpdatedAt,
               externalName: g.externalName ?? same.externalName,
-              ...(copyReply ? reply : {}),
+              photos: g.photos,
+              ...(copyReply || newerReply ? reply : {}),
             })
             .where(eq(V.id, same.id));
           if (copyReply) await cancelPending(tx, same.id, now);
@@ -486,6 +495,7 @@ export async function syncGoogleReviews(
               externalId: g.externalId,
               externalName: g.externalName,
               externalUpdatedAt: g.externalUpdatedAt,
+              photos: g.photos,
               ...(g.reply && !manual.replyText ? reply : {}),
             })
             .where(eq(V.id, manual.id));
@@ -507,6 +517,7 @@ export async function syncGoogleReviews(
             externalId: g.externalId,
             externalName: g.externalName,
             externalUpdatedAt: g.externalUpdatedAt,
+            photos: g.photos,
             createdBy: ctx.userId,
             ...reply,
           })
@@ -677,7 +688,7 @@ export async function runGoogleReviews(now: Date = new Date(), dbx: DB = default
         (await connectedByFromAudit(c.organizationId, c.id, dbx));
       const ctx = by ? await activeContext(by, c.organizationId, dbx) : null;
       // Droits relus : gérer les avis ET accès à tous les établissements (sinon des établissements seraient ignorés en silence).
-      if (!ctx || !hasPermission(ctx.role, "reviews.manage") || ctx.establishmentIds !== null) {
+      if (!ctx || !hasPermission(ctx, "reviews.manage") || ctx.establishmentIds !== null) {
         const lastError = by
           ? "La personne qui a relié le compte Google n'a plus les droits nécessaires (avis et accès à tous les établissements) : une personne qui les a doit relier à nouveau le compte Google."
           : "Personne connue pour le compte Google relié : une personne ayant les droits sur les avis et l'accès à tous les établissements doit relier à nouveau le compte Google pour lire les avis.";

@@ -11,7 +11,7 @@
 import type { GoogleInsights } from "@/lib/google/insights";
 import { and, eq, isNotNull, isNull } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
-import { hasPermission, type Role } from "@/lib/auth/permissions";
+import { hasPermission, memberSubject } from "@/lib/auth/permissions";
 import { GoogleError, defaultFetcher, type GoogleFetcher } from "@/lib/google/business";
 import {
   GOOGLE_ACCOUNT_PROVIDER,
@@ -188,11 +188,17 @@ async function markRevoked(organizationId: string, c: typeof C.$inferSelect, dbx
 /** Propriétaires et administrateurs actifs (droit connect.manage). */
 export async function connectManagers(dbx: DB | Tx, organizationId: string) {
   const rows = await dbx
-    .select({ id: schema.memberships.userId, role: schema.memberships.role, disabled: schema.users.disabledAt })
+    .select({
+      id: schema.memberships.userId,
+      role: schema.memberships.role,
+      permissionsAdded: schema.memberships.permissionsAdded,
+      permissionsRemoved: schema.memberships.permissionsRemoved,
+      disabled: schema.users.disabledAt,
+    })
     .from(schema.memberships)
     .innerJoin(schema.users, eq(schema.users.id, schema.memberships.userId))
     .where(eq(schema.memberships.organizationId, organizationId));
-  return rows.filter((r) => !r.disabled && hasPermission(r.role as Role, "connect.manage")).map((r) => r.id);
+  return rows.filter((r) => !r.disabled && hasPermission(memberSubject(r), "connect.manage")).map((r) => r.id);
 }
 
 /** Message d'erreur sûr (tronqué, jamais de jeton). */

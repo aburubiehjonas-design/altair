@@ -22,8 +22,8 @@ function Row({ cat, icons, first, last }: { cat: Cat; icons: string[]; first: bo
   const msg = m.status === "error" ? m : s.status === "error" ? s : null;
   return (
     <li className="border-b border-border/70 py-2 last:border-b-0" data-category-row={cat.name}>
-      <div className="flex items-center gap-2">
-        <form action={save} className="flex min-w-0 flex-1 items-center gap-2">
+      <div className="flex items-center gap-2 max-sm:flex-wrap max-sm:justify-end max-sm:gap-y-0">
+        <form action={save} className="flex min-w-0 flex-1 max-sm:basis-full items-center gap-2">
           <input type="hidden" name="id" value={cat.id} />
           <input type="hidden" name="icon" value={icon} />
           <IconPicker icons={icons} value={icon} onChange={setIcon} label={`Icône de ${cat.name}`} />

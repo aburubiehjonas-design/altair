@@ -113,6 +113,7 @@ describe("Import de mercuriale", () => {
       applied: 2,
       increases: 1,
       strongIncreases: 1,
+      outdated: 0,
       offerIds: [expect.any(String), expect.any(String)],
     });
     const c = (await getProduct(A.ctx, creme))!;
@@ -154,7 +155,7 @@ describe("Import de mercuriale", () => {
       basis: "pack",
       lines: [{ itemId: creme, priceHt: "0.95", offerPriceHt: "5.70", ref: "c35" }],
     });
-    expect(res).toEqual({ applied: 1, increases: 1, strongIncreases: 1, offerIds: [expect.any(String)] }); // +5,6 % > 5 % (seuil par défaut)
+    expect(res).toEqual({ applied: 1, increases: 1, strongIncreases: 1, outdated: 0, offerIds: [expect.any(String)] }); // +5,6 % > 5 % (seuil par défaut)
     expect((await offers())[1]).toEqual(["creme", "C35", "5.700000", "6.0000", "L", "import", "2026-11-22"]);
     const [audit] = await db
       .select()

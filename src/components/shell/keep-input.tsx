@@ -1,27 +1,19 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 import { usePathname } from "next/navigation";
 import { showToast } from "@/components/ui/toast";
 import { MESSAGE_COUPURE } from "@/lib/web/coupure-reseau";
-import { AuthNotice } from "@/app/inscription/shell";
 import {
   CLE_SAISIE,
   DELAI_REFUS_MS,
   SAISIE_A_REMETTRE,
   lireFormulaire,
-  lireSaisie,
   remplir,
+  saisieEnAttente,
   trouverFormulaire,
   type Saisie,
 } from "@/lib/web/saisie-gardee";
 
-const lire = () => {
-  try {
-    return lireSaisie(sessionStorage.getItem(CLE_SAISIE), Date.now());
-  } catch {
-    return null; // stockage refusé par le navigateur
-  }
-};
 const oublier = () => {
   try {
     sessionStorage.removeItem(CLE_SAISIE);
@@ -130,7 +122,7 @@ export function KeepInput({ owner }: { owner: string }) {
   }, []);
 
   useEffect(() => {
-    const s = lire();
+    const s = saisieEnAttente();
     if (!s) return;
     if (s.owner !== owner) return oublier();
     if (s.path !== path) return;
@@ -159,19 +151,4 @@ export function KeepInput({ owner }: { owner: string }) {
     };
   }, [owner, path]);
   return null;
-}
-
-/** Page de connexion : dit pourquoi on y est et que la saisie n'est pas perdue. */
-export function KeptInputNotice() {
-  const [garde, setGarde] = useState(false);
-  useEffect(() => {
-    const t = setTimeout(() => setGarde(!!lire()), 50);
-    return () => clearTimeout(t);
-  }, []);
-  if (!garde) return null;
-  return (
-    <AuthNotice tone="warning">
-      Votre session a expiré. Reconnectez-vous : votre saisie est gardée et sera remise dans le formulaire.
-    </AuthNotice>
-  );
 }

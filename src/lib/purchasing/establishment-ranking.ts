@@ -50,10 +50,19 @@ export function rankEstablishments<T extends ComparisonRow>(rows: readonly T[]):
   return sorted.map((r) => ({ ...r, rank: val(r.figures.foodCost) === null ? null : ++n }));
 }
 
+/** Montants qui dépendent de la taille du restaurant : affichés, jamais colorés « meilleur » ou « moins bon ». */
+const SIZE_AMOUNTS: ReadonlySet<ComparisonKpi> = new Set(["purchases", "losses"]);
+
 /** Meilleur et moins bon établissement par indicateur (au moins deux valeurs connues et différentes). */
 export function comparisonFlags(rows: readonly ComparisonRow[]): Record<ComparisonKpi, Map<string, Rank>> {
   const out = {} as Record<ComparisonKpi, Map<string, Rank>>;
   for (const k of COMPARISON_KPIS) {
+    // Un montant d'achats ou de pertes suit la taille du restaurant : le plus petit serait toujours « le meilleur ». Seuls les
+    // ratios (matière, pertes / CA) et les montants à récupérer se comparent (audit 360°, C03-019).
+    if (SIZE_AMOUNTS.has(k.key)) {
+      out[k.key] = new Map();
+      continue;
+    }
     // L'écart de stock se compare en valeur absolue : un écart négatif (moins consommé qu'attendu) n'est pas « meilleur ».
     const entries = rows.map((r) => {
       const f = r.figures[k.key];

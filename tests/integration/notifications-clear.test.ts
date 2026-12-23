@@ -26,8 +26,8 @@ describe("Notifications « Tout supprimer »", () => {
     });
     await db.insert(schema.notifications).values([row(A.ctx, "Un"), row(A.ctx, "Deux"), row(B.ctx, "Autre")]);
     expect(await clearNotifications(A.ctx)).toBe(2);
-    expect(await listNotifications(A.ctx)).toHaveLength(0);
-    expect(await listNotifications(B.ctx)).toHaveLength(1);
+    expect((await listNotifications(A.ctx)).items).toHaveLength(0);
+    expect((await listNotifications(B.ctx)).items).toHaveLength(1);
     const audit = await db
       .select()
       .from(schema.auditLog)

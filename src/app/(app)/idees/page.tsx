@@ -1,16 +1,20 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { ArrowLeft, ChevronRight } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
 import { listFeedback } from "@/lib/services/core/feedback";
 import { listEstablishments } from "@/lib/services/account/structure";
+import { peutDemander } from "@/lib/ialtair/droits";
+import { isPlanningOnly } from "@/lib/team/access-parts";
+import { storeAppFromUserAgent } from "@/lib/pwa/store-apps";
 import { frDate } from "@/lib/format/date-heure";
 import { safePagePath } from "@/lib/feedback/rules";
 import { ESTABLISHMENT_COOKIE, rememberedEstablishment } from "@/lib/web/establishment-choice";
 import { Alert, CardTitle } from "@/components/ui/primitives";
 import { Pager } from "@/components/ui/pager";
 import { SubmitForm } from "./forms";
+import { OngletsIaltair } from "../ialtair/onglets";
 import { Sky } from "./sky";
 import "./ciel.css";
 import { KindBadge, StatusBadge } from "@/components/feedback/thread";
@@ -31,6 +35,7 @@ export default async function IdeasPage({
     listEstablishments(s.ctx),
     cookies(),
   ]);
+  const ua = (await headers()).get("user-agent");
   const establishments = ests.map((r) => ({ id: r.e.id, name: r.e.name }));
   const remembered = rememberedEstablishment(
     jar.get(ESTABLISHMENT_COOKIE)?.value,
@@ -47,6 +52,11 @@ export default async function IdeasPage({
       {sp.retiree === "1" && (
         <div className="mb-4">
           <Alert tone="success" title="Demande retirée." />
+        </div>
+      )}
+      {!s.tablet && !isPlanningOnly(s.ctx) && !storeAppFromUserAgent(ua) && peutDemander(s.ctx) && (
+        <div className="mb-4">
+          <OngletsIaltair ici="equipe" depuis={from} />
         </div>
       )}
       <Sky grand className="px-3 pb-6 pt-24 sm:px-8 sm:pb-10 sm:pt-24">

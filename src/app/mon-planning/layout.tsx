@@ -27,6 +27,9 @@ import { myEmployee } from "@/lib/services/team/employee-space";
 import { accessAdmins } from "@/lib/services/account/members";
 import { AppNotIncluded } from "@/components/shell/app-not-included";
 import { logged } from "@/lib/fallback";
+import { unreadNotificationCount } from "@/lib/services/core/feedback";
+import { NotificationBell } from "@/components/notifications/bell";
+import { WebPushKeep } from "@/components/notifications/web-push-keep";
 
 /**
  * Application salarié « Mon espace » (v0.276) : Espace salarié et Mon planning réunis (demande du porteur, 08/12/2026).
@@ -44,7 +47,7 @@ export default async function MyPlanningAppLayout({ children }: { children: Reac
   const self = !!ctx && hasPermission(ctx, "self.view");
   const other = ctx ? otherToolsHref(ctx) : null;
   // v0.679 (« plus rapide ») : les quatre lectures du cadre partent ensemble au lieu de l'une après l'autre.
-  const [toSign, showPointer, hdrs, ownPassword] = await Promise.all([
+  const [toSign, showPointer, hdrs, ownPassword, notes] = await Promise.all([
     self
       ? mySignatures(ctx)
           .catch(logged("mon-planning", []))
@@ -61,6 +64,7 @@ export default async function MyPlanningAppLayout({ children }: { children: Reac
     headers(),
     // RHP-05 (v0.597) : mot de passe donné par le responsable, à remplacer avant de pouvoir signer.
     ctx && s ? mustChangePassword(s.user.id).catch(logged("mon-planning", false)) : false,
+    ctx ? unreadNotificationCount(ctx).catch(logged("mon-planning", 0)) : 0,
   ]);
   // Notifications dans l'appli PLANNING (AP-04, audit applis v0.571) : le pont n'était monté que dans les pages ALTAIR.
   const ua = hdrs.get("user-agent");
@@ -80,6 +84,8 @@ export default async function MyPlanningAppLayout({ children }: { children: Reac
       );
     }
   }
+  // Cloche (audit 360°, chantier 16) : un compte « Mon planning » seul recevait des notifications sans pouvoir les lire.
+  const bell = ctx ? <NotificationBell initial={notes} href="/mon-planning/notifications" /> : null;
   // Heure de préparation de la page, gardée avec la copie lue sans réseau.
   const savedAt = new Date()
     .toLocaleString("fr-FR", {
@@ -108,9 +114,12 @@ export default async function MyPlanningAppLayout({ children }: { children: Reac
       <ManifestSync prefix="/mon-planning" />
       {/* Tablette et ordinateur : menu à gauche. */}
       <aside className="hidden md:sticky md:top-0 md:flex md:h-dvh md:w-56 md:shrink-0 md:flex-col md:border-r md:border-border md:bg-bg md:px-3 md:py-5 lg:w-60">
-        <div className="mb-6 flex items-center gap-2.5 px-2">
+        <div className="mb-6 flex items-center gap-2 px-2">
           <AltairMark className="h-8 w-8" title="ALTAIR" />
-          <span className="font-display text-base font-bold tracking-[-0.01em] text-fg">Mon espace</span>
+          <span className="whitespace-nowrap font-display text-base font-bold tracking-[-0.01em] text-fg">
+            Mon espace
+          </span>
+          <span className="-mr-2 ml-auto">{bell}</span>
         </div>
         <MyAppTabs variant="rail" toSign={toSign} otherTools={other} showPointer={showPointer} />
         <div className="mt-auto">{logout}</div>
@@ -120,7 +129,10 @@ export default async function MyPlanningAppLayout({ children }: { children: Reac
         <header className="sticky top-0 z-20 flex h-[calc(3.5rem+env(safe-area-inset-top))] items-center gap-2.5 border-b border-border bg-bg/90 px-4 pt-[env(safe-area-inset-top)] backdrop-blur md:hidden">
           <AltairMark className="h-7 w-7" title="ALTAIR" />
           <span className="font-display text-body font-bold tracking-[-0.01em] text-fg">Mon espace</span>
-          <div className="ml-auto">{logout}</div>
+          <div className="ml-auto flex items-center">
+            {bell}
+            {logout}
+          </div>
         </header>
         <main className="mx-auto w-full max-w-xl px-4 pb-[calc(env(safe-area-inset-bottom)+5.5rem)] pt-5 md:max-w-5xl md:px-8 md:pb-10 md:pt-8">
           <Suspense fallback={null}>
@@ -131,6 +143,7 @@ export default async function MyPlanningAppLayout({ children }: { children: Reac
           {storeApp && <StoreAppUpdate />}
           {storeApp && <PullToRefresh />}
           {ctx && storeApp && <AppPushBridge />}
+          {ctx && s && !storeApp && !s.assistance && <WebPushKeep userId={s.user.id} orgId={ctx.organizationId} />}
           <StoreAppFiles />
           {ownPassword ? (
             <Link

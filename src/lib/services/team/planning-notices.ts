@@ -17,6 +17,7 @@ import { NOTICE_QUIET_MINUTES, changedDays, daysLabel, weekLines, type NoticeLin
 import { dispatchNotification } from "@/lib/services/core/notification-center";
 import { enqueueMail, teamMailConfig, type MailConfig } from "@/lib/services/core/mail";
 import { writeAudit } from "@/lib/services/core/audit";
+import { nightDays } from "@/lib/notify/priority";
 
 type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
 type Employee = typeof schema.employees.$inferSelect;
@@ -130,6 +131,9 @@ export async function sendWeekNotice(
         ? `Jours changés : ${daysLabel(o.changedDays)}. ${total} prévues.`
         : `${total} prévues.`,
       href,
+      nightOk: (o.changedDays.length ? o.changedDays : [0, 1, 2, 3, 4, 5, 6].map((i) => addDays(o.monday, i))).some(
+        (d) => nightDays(new Date()).includes(d),
+      ),
       email: ({ cfg: c }) => mail(`${c.appUrl}${href}`, c.senderName),
     });
     if (r.email) return true;

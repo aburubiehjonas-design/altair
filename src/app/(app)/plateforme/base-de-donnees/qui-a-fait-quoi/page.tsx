@@ -102,10 +102,10 @@ export default async function DatabaseActivityPage({
                     {e.entityId ? ` · ${e.entityId.slice(0, 8)}` : ""}
                   </td>
                   <td className="text-xs text-muted">
-                    {e.changed?.slice(0, 6).join(", ") ?? "—"}
+                    {e.changed?.slice(0, 6).join(", ") ?? "Aucun détail"}
                     {e.changed && e.changed.length > 6 ? "…" : ""}
                   </td>
-                  <td className="text-muted">{e.source ?? "—"}</td>
+                  <td className="text-muted">{e.source ?? "Non précisé"}</td>
                 </tr>
               ))}
             </tbody>

@@ -1,3 +1,4 @@
+import { createCanvas } from "@napi-rs/canvas";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { eq } from "drizzle-orm";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
@@ -18,7 +19,7 @@ let A: Awaited<ReturnType<typeof makeTenant>>, B: Awaited<ReturnType<typeof make
 let est: string, est2: string;
 const as = (role: AccessContext["role"]): AccessContext => ({ ...A.ctx, role });
 const PDF = new TextEncoder().encode("%PDF-1.4\n%%EOF\n");
-const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13]);
+const PNG = new Uint8Array(createCanvas(40, 30).toBuffer("image/png"));
 
 beforeAll(async () => {
   await resetTestDatabase();
@@ -63,6 +64,13 @@ describe("Mes fichiers", () => {
       .from(schema.auditLog)
       .where(eq(schema.auditLog.entityId, id));
     expect(audit.map((a) => a.action)).toContain("marketing_file.add");
+  });
+
+  it("refuse une image dont la copie a été interrompue", async () => {
+    const bytes = PNG.subarray(0, PNG.length - 20);
+    await expect(
+      addMarketingFile(A.ctx, { establishmentId: est, kind: "affiche", fileName: "coupee.png", bytes }),
+    ).rejects.toThrow(/incomplète/);
   });
 
   it("refuse les formats inconnus, les fichiers vides et les types inventés", async () => {

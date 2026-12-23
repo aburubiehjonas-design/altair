@@ -10,3 +10,6 @@ export const PullToRefresh = dynamic(() => import("./pull-to-refresh").then((m) 
 export const AppPushBridge = dynamic(() => import("./app-push").then((m) => m.AppPushBridge));
 /** Ne sert qu'à une page restée ouverte après minuit : rien à charger avant l'affichage. */
 export const DayWatch = dynamic(() => import("./day-watch").then((m) => m.DayWatch), { ssr: false });
+export const StoreAppLinkGuard = dynamic(() => import("./store-app-link-guard").then((m) => m.StoreAppLinkGuard));
+/** Tablette ou borne appairée seulement (v0.911) : un compte ouvert dans un navigateur n'en porte pas le poids. */
+export const DeviceLogout = dynamic(() => import("./device-logout").then((m) => m.DeviceLogout));

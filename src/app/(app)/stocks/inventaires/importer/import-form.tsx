@@ -52,7 +52,14 @@ export function InventoryImportForm({
           <Label htmlFor="i-file" required>
             Fichier d&apos;inventaire
           </Label>
-          <Input id="i-file" type="file" name="file" accept=".xlsx,.csv,.txt,.pdf" required className="h-11 pt-2" />
+          <Input
+            id="i-file"
+            type="file"
+            name="file"
+            accept=".xlsx,.csv,.txt,.pdf"
+            required
+            className="h-11 py-1 pl-1.5 file:mr-3 file:h-full file:cursor-pointer file:rounded-btn file:border-0 file:bg-surface-2 file:px-3 file:text-sm file:font-semibold file:text-fg"
+          />
         </div>
         <Button type="submit" disabled={p}>
           {p ? "Lecture…" : "Lire le fichier"}

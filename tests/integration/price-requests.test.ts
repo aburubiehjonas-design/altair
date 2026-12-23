@@ -33,6 +33,7 @@ import {
   sendPriceRequest,
   supplierLink,
 } from "@/lib/services/purchasing/price-requests";
+import { offerPricesForSuppliers } from "@/lib/services/purchasing/supplier-offers";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
@@ -227,6 +228,40 @@ describe("Demandes de prix à plusieurs fournisseurs", () => {
     expect(audit).toHaveLength(1);
   });
 
+  it("prix négocié reporté sur l'offre utilisée par les commandes, colis gardé, prix catalogue à jour (C03-029)", async () => {
+    const vin = (
+      await createProduct(A.ctx, { name: "Vin rouge", unit: "bouteille", category: "beverage", defaultSupplierId: s1 })
+    ).id;
+    await db.update(schema.purchaseItems).set({ supplierRef: "VR6" }).where(eq(schema.purchaseItems.id, vin));
+    await db.insert(schema.supplierOffers).values({
+      organizationId: A.org.id,
+      itemId: vin,
+      supplierId: s1,
+      supplierRef: "VR6",
+      priceHt: "60",
+      contentQuantity: "6",
+      contentUnit: "bouteille",
+      priceDate: "2026-11-01",
+      source: "manual",
+      createdBy: A.userId,
+    });
+    const base = { establishmentId: est, replyBy: "2026-12-03", supplierIds: [s1] };
+    await expect(
+      createPriceRequest(A.ctx, { ...base, neededBy: "2026-02-31", lines: [{ itemId: vin, amount: "6" }] }, TODAY),
+    ).rejects.toThrow(/Date de livraison invalide/);
+    const rid = await createPriceRequest(A.ctx, { ...base, lines: [{ itemId: vin, amount: "6" }] }, TODAY);
+    await sendPriceRequest(A.ctx, rid, "https://altair.test", { email: false });
+    const [line] = (await getPriceRequest(A.ctx, rid)).lines;
+    await recordPriceAnswer(A.ctx, rid, s1, { [line!.id]: "8" });
+    await awardPriceRequest(A.ctx, rid, { plan: "par_ligne", expectedDate: "2026-12-05" }, TODAY);
+    const offers = await db.select().from(schema.supplierOffers).where(eq(schema.supplierOffers.itemId, vin));
+    expect(offers.map((o) => [o.supplierRef, o.priceHt, o.contentQuantity])).toEqual([["VR6", "48.000000", "6.0000"]]);
+    const items = [{ id: vin, unit: "bouteille", supplierRef: "VR6" }];
+    expect((await offerPricesForSuppliers(A.ctx, [s1], items)).get(s1)!.get(vin)!.price).toBe("8.000000");
+    const [it] = await db.select().from(schema.purchaseItems).where(eq(schema.purchaseItems.id, vin));
+    expect(it!.catalogPriceHt).toBe("8.000000");
+  });
+
   it("annulation : les liens cessent de fonctionner", async () => {
     const id2 = await createPriceRequest(
       A.ctx,
@@ -239,7 +274,7 @@ describe("Demandes de prix à plusieurs fournisseurs", () => {
     await expect(
       awardPriceRequest(A.ctx, id2, { plan: "un_fournisseur", expectedDate: "2026-12-05" }, TODAY),
     ).rejects.toThrow(/envoyée/);
-    expect((await getPriceRequest(A.ctx, id2)).request.number).toBe("DP-2026-0002");
+    expect((await getPriceRequest(A.ctx, id2)).request.number).toBe("DP-2026-0003");
   });
 });
 

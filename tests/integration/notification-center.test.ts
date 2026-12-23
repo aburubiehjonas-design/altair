@@ -146,7 +146,9 @@ describe("centre de notifications", () => {
       .where(eq(schema.emailOutbox.toEmail, "sam.notif@test.local"))
       .orderBy(schema.emailOutbox.createdAt);
     expect(m!.subject).toBe("Pour Sam");
-    expect(m!.text).toBe("Lien https://altair.example/moi");
+    expect(m!.text).toBe(
+      "Lien https://altair.example/moi\n\n—\nChoisir les e-mails que je reçois : https://altair.example/notifications/preferences",
+    );
     await expect(
       saveTemplate(staff, { category: "planning", channel: "email", subject: "x", body: "y" }),
     ).rejects.toThrow(PermissionDeniedError);
@@ -170,7 +172,7 @@ describe("centre de notifications", () => {
     [m] = await db.select().from(schema.emailOutbox);
     // v0.569 : personnalisation des modèles retirée, le texte par défaut part même si un modèle avait été enregistré.
     expect(m!.subject).toBe("ignoré");
-    expect(m!.text).toBe("ignoré");
+    expect(m!.text).toMatch(/^ignoré\n\n—\nChoisir les e-mails/);
     const t = await listTemplates(A.ctx);
     expect(t.find((c) => c.code === "planning")!.channels.find((c) => c.channel === "email")!.custom).toBe(true);
     await resetTemplate(A.ctx, "planning", "email");
@@ -206,9 +208,21 @@ describe("centre de notifications", () => {
     sentPushLog.length = 0;
     const out = await deliverPendingPush();
     expect(out).toEqual({ sent: 2, failed: 0 });
-    expect(sentPushLog.map((x) => x.payload)).toEqual([
-      { title: "Absence acceptée", body: "Le 12/12", href: "/moi/profil", tag: "absences" },
-      { title: "Absence acceptée", body: "Le 12/12", href: "/moi/profil", tag: "absences" },
+    expect(sentPushLog.map((x) => x.payload)).toMatchObject([
+      {
+        title: "Absence acceptée",
+        body: "Le 12/12",
+        href: "/moi/profil",
+        tag: expect.stringMatching(/^absences-[0-9a-f]{16}$/),
+        level: "normal",
+      },
+      {
+        title: "Absence acceptée",
+        body: "Le 12/12",
+        href: "/moi/profil",
+        tag: expect.stringMatching(/^absences-[0-9a-f]{16}$/),
+        level: "normal",
+      },
     ]);
     const rows = await db
       .select()
@@ -262,14 +276,20 @@ describe("centre de notifications", () => {
       kind: "haccp_en_retard",
       title: "Relevé en retard",
       body: "Chambre froide",
-      href: "/haccp",
+      // Page d'aucune application : les deux sont prévenues (sinon, seulement l'application qui contient la page).
+      href: "/profil",
     });
     expect(await deliverPendingPush()).toEqual({ sent: 2, failed: 0 });
     expect(sentNativeLog.map((x) => x.target).sort((a, b) => a.kind.localeCompare(b.kind))).toEqual([
       { kind: "apns", topic: "fr.ajm.altair.haccp", token: apns },
       { kind: "fcm", token: fcm },
     ]);
-    expect(sentNativeLog[0]!.payload).toMatchObject({ title: "Relevé en retard", href: "/haccp", tag: "hygiene" });
+    expect(sentNativeLog[0]!.payload).toMatchObject({
+      title: "Relevé en retard",
+      href: "/profil",
+      tag: expect.stringMatching(/^hygiene-/),
+      level: "urgent",
+    });
     // Téléphone passé à une autre société (SEC-08) : l'ancienne ligne est retirée, isolation active comprise.
     await withTenant(B.ctx.organizationId, () =>
       saveNativePushSubscription(B.ctx, { platform: "android", token: fcm, app: "planning" }),
@@ -312,19 +332,28 @@ describe("centre de notifications", () => {
     expect(await setNotificationPhone(staff, "")).toBeNull();
   });
 
+  it("module fermé par le restaurant : plus aucune notification de ce sujet", async () => {
+    await notify(db, A.org.id, [staff.userId], { kind: "avis_alerte", title: "Avis : module fermé" });
+    const rows = await db.select().from(D).where(eq(D.title, "Avis : module fermé"));
+    expect(rows).toHaveLength(0);
+    // Une table annulée par le client reste à savoir.
+    await notify(db, A.org.id, [staff.userId], { kind: "reservation_annulee_client", title: "Table annulée" });
+    expect(await db.select().from(D).where(eq(D.title, "Table annulée"))).not.toHaveLength(0);
+  });
+
   it("modules branchés : notify (idées, avis, réservations) passe par les préférences", async () => {
-    await setPreference(staff, { category: "reservations", channel: "in_app", enabled: false });
+    await setPreference(staff, { category: "idees", channel: "in_app", enabled: false });
     await notify(db, A.org.id, [staff.userId], {
-      kind: "reservation_en_ligne",
-      title: "Réservation en ligne : Martin, 4 pers.",
+      kind: "feedback_reponse",
+      title: "Réponse à votre idée",
     });
     const n = await db
       .select()
       .from(schema.notifications)
-      .where(and(eq(schema.notifications.userId, staff.userId), eq(schema.notifications.kind, "reservation_en_ligne")));
+      .where(and(eq(schema.notifications.userId, staff.userId), eq(schema.notifications.kind, "feedback_reponse")));
     expect(n).toHaveLength(0);
     const [d] = await listDeliveries(staff, { channel: "in_app" });
-    expect([d!.category, d!.status]).toEqual(["Réservations en ligne", "desactive"]);
+    expect([d!.category, d!.status]).toEqual(["Mes demandes à ALTAIR", "desactive"]);
   });
 
   it("essai, droits sur l'historique d'équipe, destinataires par droit, purge à 180 jours", async () => {

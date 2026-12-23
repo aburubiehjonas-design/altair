@@ -169,8 +169,9 @@ export function parseTesseractTsv(tsv: string, page: number): { text: string; wo
   return { text: order.map((k) => lines.get(k)!.join(" ")).join("\n"), words };
 }
 
-export async function ocrImageFile(dir: string, img: string, lang: string, page: number) {
-  const r = await runEngine("tesseract", [img, "stdout", "-l", lang, "--psm", "3", "tsv"], {
+/** `mode` : découpage de Tesseract, 3 = page entière par paragraphes, 11 = mots isolés où qu'ils soient. */
+export async function ocrImageFile(dir: string, img: string, lang: string, page: number, mode: "3" | "11" = "3") {
+  const r = await runEngine("tesseract", [img, "stdout", "-l", lang, "--psm", mode, "tsv"], {
     cwd: dir,
     maxOutputBytes: 32 * 1024 * 1024,
   });

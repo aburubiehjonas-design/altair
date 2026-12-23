@@ -58,6 +58,20 @@ describe("classement des établissements", () => {
     expect(f.stockGap.get("A")).toBe("worst");
     expect(f.foodCost.size).toBe(0); // valeurs égales : ni meilleur ni moins bon
   });
+  it("C03-019 : un montant d'achats ou de pertes suit la taille du restaurant, il n'est jamais « meilleur »", () => {
+    const big = withFood("A", "30"),
+      small = withFood("B", "30");
+    const f = comparisonFlags([
+      { ...big, figures: { ...big.figures, purchases: fig("90000.00"), losses: fig("300.00"), lossRate: fig("0.3") } },
+      {
+        ...small,
+        figures: { ...small.figures, purchases: fig("9000.00"), losses: fig("90.00"), lossRate: fig("1.0") },
+      },
+    ]);
+    expect(f.purchases.size).toBe(0);
+    expect(f.losses.size).toBe(0);
+    expect(f.lossRate.get("A")).toBe("best"); // le ratio, lui, se compare
+  });
   it("part du CA : décimal exact, CA absent = Donnée manquante", () => {
     expect(shareOfRevenue("x", "Pertes / CA", fig("33.33"), fig("1000.00")).value).toBe("3.3");
     const m = shareOfRevenue("x", "Pertes / CA", fig("33.33"), fig(null));

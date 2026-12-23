@@ -908,8 +908,7 @@ async function enablerContext(row: typeof A.$inferSelect, dbx: DB): Promise<Acce
     .where(eq(schema.users.id, row.enabledBy));
   if (!u || u.disabledAt) return null;
   const ctx = await loadAccessContext(row.enabledBy, row.organizationId, dbx);
-  if (!ctx || !hasPermission(ctx.role, "reviews.manage") || !canAccessEstablishment(ctx, row.establishmentId))
-    return null;
+  if (!ctx || !hasPermission(ctx, "reviews.manage") || !canAccessEstablishment(ctx, row.establishmentId)) return null;
   return ctx;
 }
 
@@ -921,7 +920,7 @@ async function requesterContext(userId: string, organizationId: string, dbx: DB)
     .where(eq(schema.users.id, userId));
   if (!u || u.disabledAt) return null;
   const ctx = await loadAccessContext(userId, organizationId, dbx);
-  return ctx && hasPermission(ctx.role, "reviews.manage") ? ctx : null;
+  return ctx && hasPermission(ctx, "reviews.manage") ? ctx : null;
 }
 
 /**
@@ -1103,6 +1102,10 @@ async function pauseFor(dbx: DB, row: typeof A.$inferSelect, reason: string) {
 }
 
 /** Un essai de publication. Renvoie le compteur à incrémenter, null (rien fait) ou "stop" (arrêt d'urgence). */
+/** Modification non envoyée : la réponse en ligne n'est plus celle que la personne avait relue. */
+export const REPLY_CHANGED =
+  "La réponse a changé sur Google entre-temps : votre modification n'a pas été envoyée. Relisez la version en ligne.";
+
 async function publishOne(
   p: Pub,
   ctx: AccessContext,
@@ -1145,7 +1148,12 @@ async function publishOne(
     await dbx.transaction(async (tx) => {
       await tx
         .update(P)
-        .set({ status, updatedAt: new Date(), ...extra })
+        .set({
+          status,
+          updatedAt: new Date(),
+          ...(["published", "skipped", "cancelled"].includes(status) ? { replaces: null } : {}),
+          ...extra,
+        })
         .where(eq(P.id, p.id));
       // Jamais d'écrasement d'une réponse déjà enregistrée dans ALTAIR (saisie à la main pendant la publication, par exemple).
       if (review)
@@ -1188,9 +1196,15 @@ async function publishOne(
     return "skipped";
   }
   // Correction d'une réponse publiée avec un marqueur (« @[Prénom] ») : demandée par une personne, elle remplace l'ancienne.
-  const correcting = !!p.requestedBy && hasLeftoverMarker(review.replyText);
+  const marked = !!p.requestedBy && hasLeftoverMarker(review.replyText);
+  // Réponse en ligne modifiée par une personne : elle remplace celle qu'elle avait sous les yeux, jamais une autre.
+  const editing = !!p.requestedBy && !!p.replaces;
+  const correcting = marked || (editing && review.replyText === p.replaces);
   if (review.replyText && !correcting) {
-    await finish("skipped", { lastError: "Réponse déjà enregistrée dans ALTAIR.", nextAttemptAt: null });
+    await finish("skipped", {
+      lastError: editing ? REPLY_CHANGED : "Réponse déjà enregistrée dans ALTAIR.",
+      nextAttemptAt: null,
+    });
     return "skipped";
   }
   // Réponse rédigée pour une autre note (avis modifié) : jamais publiée telle quelle (la synchronisation la refait pour la nouvelle note).
@@ -1266,12 +1280,26 @@ async function publishOne(
       existing.comment.trim() &&
       // Réponse refusée par Google (invisible) : la nouvelle la remplace.
       !isRejected(replyStateOf(g)) &&
-      !(correcting && hasLeftoverMarker(existing.comment))
+      !(marked && hasLeftoverMarker(existing.comment)) &&
+      !(editing && sameReply(existing.comment, p.replaces!))
     ) {
+      // Modification déjà arrivée chez Google (essai interrompu juste après l'envoi) : c'est une réussite, pas un conflit.
+      if (editing && sameReply(existing.comment, p.text)) {
+        await finish(
+          "published",
+          { publishedAt: now, googleReplyState: replyStateOf(g)?.state ?? null, lastError: null, nextAttemptAt: null },
+          { replyText: p.text, repliedAt: now, repliedBy: ctx.userId, replyOrigin: "auto" },
+          correcting ? review.replyText : null,
+        );
+        return "published";
+      }
       const at = new Date(typeof existing.updateTime === "string" ? existing.updateTime : now.toISOString());
       await finish(
         "skipped",
-        { lastError: "Réponse déjà présente sur Google.", nextAttemptAt: null },
+        {
+          lastError: editing ? REPLY_CHANGED : "Réponse déjà présente sur Google.",
+          nextAttemptAt: null,
+        },
         {
           replyText: existing.comment.trim().slice(0, 5000),
           repliedAt: Number.isNaN(at.getTime()) ? now : at,
@@ -1354,6 +1382,11 @@ async function loadPublication(ctx: AccessContext, reviewId: string, dbx: DB) {
   return p;
 }
 const EDITABLE = ["scheduled", "blocked", "failed"];
+/** Même réponse, aux espaces de bord et aux retours à la ligne près. */
+const sameReply = (a: string, b: string) => {
+  const n = (t: string) => t.replace(/\r\n?/g, "\n").trim();
+  return n(a) === n(b);
+};
 
 /** Réponse écrite par une personne : taille, mots interdits et marqueurs vérifiés avant de la prévoir. */
 async function checkReplyText(ctx: AccessContext, establishmentId: string, text: string, dbx: DB) {
@@ -1429,7 +1462,8 @@ export async function canPublishReply(
 
 /**
  * « Publier sur Google » (K-224) : la réponse relue par une personne part au prochain passage, avec ses droits et les mêmes
- * contrôles que les autres (mots interdits, taille, jamais par-dessus une réponse déjà en ligne, arrêt d'urgence, 8 h – 22 h).
+ * contrôles que les autres (mots interdits, taille, arrêt d'urgence, 8 h – 22 h). Une réponse déjà en ligne n'est remplacée que si
+ * `replaces` est exactement celle que la personne avait sous les yeux, et si c'est encore elle chez Google au moment de l'envoi.
  */
 export async function publishReply(
   ctx: AccessContext,
@@ -1437,6 +1471,7 @@ export async function publishReply(
   text: string,
   now: Date = new Date(),
   dbx: DB = defaultDb,
+  replaces: string | null = null,
 ) {
   assertPermission(ctx, "reviews.manage");
   const introuvable = () => new AutopublishError("Avis introuvable.", { code: "introuvable" });
@@ -1451,8 +1486,15 @@ export async function publishReply(
     throw new AutopublishError("Organisation de démonstration : rien n'est publié sur Google.");
   if (!(await canPublishReply(ctx, r, dbx)))
     throw new AutopublishError("Reliez d'abord la fiche Google de cet établissement (Réglages › Connexions).");
-  if (r.replyText) throw new AutopublishError("Cet avis a déjà une réponse.");
+  // Le formulaire montre la réponse à remplacer : si elle a changé depuis, la personne la relit d'abord.
+  if (!sameReply(r.replyText ?? "", replaces ?? ""))
+    throw new AutopublishError(
+      r.replyText
+        ? "Cet avis a déjà une réponse : rechargez la page pour la relire avant de la modifier."
+        : "La réponse en ligne a changé : rechargez la page.",
+    );
   const t = await checkReplyText(ctx, r.establishmentId, text, dbx);
+  if (r.replyText && sameReply(r.replyText, t)) throw new AutopublishError("Cette réponse est déjà en ligne.");
   const values = {
     status: "scheduled",
     rating: r.rating,
@@ -1463,6 +1505,7 @@ export async function publishReply(
     blockedWords: null,
     lastError: null,
     requestedBy: ctx.userId,
+    replaces: r.replyText,
     publishedAt: null,
     googleReplyState: null,
     updatedAt: now,
@@ -1481,7 +1524,8 @@ export async function publishReply(
       action: "review.reply_publish",
       entityType: "review",
       entityId: reviewId,
-      after: { status: "scheduled" },
+      ...(r.replyText ? { before: { reply: r.replyText } } : {}),
+      after: { status: "scheduled", replaces: !!r.replyText },
     });
   });
 }
@@ -1497,7 +1541,13 @@ export async function cancelScheduledReply(
   await dbx.transaction(async (tx) => {
     await tx
       .update(P)
-      .set({ status: "cancelled", nextAttemptAt: null, lastError: "Annulée par une personne.", updatedAt: now })
+      .set({
+        status: "cancelled",
+        nextAttemptAt: null,
+        lastError: "Annulée par une personne.",
+        replaces: null,
+        updatedAt: now,
+      })
       .where(and(eq(P.id, p.id), inArray(P.status, EDITABLE)));
     await writeAudit(tx, {
       organizationId: ctx.organizationId,

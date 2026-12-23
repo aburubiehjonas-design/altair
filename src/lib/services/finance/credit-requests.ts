@@ -15,7 +15,7 @@ import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { lastPricesUnchecked } from "@/lib/services/purchasing/stock";
 import { receptionControlUnchecked } from "@/lib/services/purchasing/orders";
-import { pennylaneInvoiceUnchecked } from "@/lib/services/purchasing/supplier-control";
+import { orderInvoiceUnchecked } from "@/lib/services/purchasing/supplier-control";
 import { sniffMime } from "@/lib/services/team/employee-space";
 import { DomainError } from "@/lib/errors";
 import { isCalendarDay } from "@/lib/format/date-heure";
@@ -772,7 +772,7 @@ export async function suggestionsFromOrder(ctx: AccessContext, orderId: string, 
   }
   // Facture Pennylane rapprochée (v0.99) : prix facturé au-dessus du prix commandé, quantité facturée au-delà du reçu,
   // seulement pour un produit qui n'a pas déjà la même proposition (jamais deux fois le même écart).
-  const pl = await pennylaneInvoiceUnchecked(ctx, o, dbx);
+  const pl = await orderInvoiceUnchecked(ctx, o, dbx);
   const fromPennylane: CreditSuggestion[] = [];
   if (pl.match) {
     const ref = `Facture Pennylane ${pl.invoice!.number ?? ""}`.trim();

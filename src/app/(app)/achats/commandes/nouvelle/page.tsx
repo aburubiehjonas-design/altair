@@ -31,7 +31,7 @@ export default async function NewOrderPage({
         eyebrow="ALTAIR Achats"
         title="Nouveau bon de commande"
         actions={
-          <Link href="/achats/commandes" className="text-sm text-muted hover:text-fg">
+          <Link href="/achats/commandes" className="text-sm text-muted hover:text-fg max-sm:hidden">
             ← Commandes
           </Link>
         }
