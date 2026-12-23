@@ -205,62 +205,60 @@ export default async function HourBankPage({
               {!sel.weeks.length ? (
                 <p className="text-sm text-muted">Aucune semaine planifiée cette année.</p>
               ) : (
-                <div className="overflow-x-auto">
-                  <table className={tableClass}>
-                    <thead>
-                      <tr>
-                        <th>Semaine</th>
-                        <th>Jour par jour</th>
-                        <th className="!text-right">Base</th>
-                        <th className="!text-right">Heures réalisées</th>
-                        <th className="!text-right">Écart</th>
-                        <th className="!text-right">Solde cumulé</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {sel.weeks.map((w) => (
-                        <tr key={w.monday} data-week={w.label} className={cn(w.monday > today && "text-muted")}>
-                          <td className="whitespace-nowrap">
-                            {w.label}{" "}
-                            <span className="text-xs text-muted">
-                              {w.monday.slice(8)}/{w.monday.slice(5, 7)}
+                <table className={tableClass}>
+                  <thead>
+                    <tr>
+                      <th>Semaine</th>
+                      <th>Jour par jour</th>
+                      <th className="!text-right">Base</th>
+                      <th className="!text-right">Heures réalisées</th>
+                      <th className="!text-right">Écart</th>
+                      <th className="!text-right">Solde cumulé</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {sel.weeks.map((w) => (
+                      <tr key={w.monday} data-week={w.label} className={cn(w.monday > today && "text-muted")}>
+                        <td className="whitespace-nowrap">
+                          {w.label}{" "}
+                          <span className="text-xs text-muted">
+                            {w.monday.slice(8)}/{w.monday.slice(5, 7)}
+                          </span>
+                          {w.rbDays > 0 && (
+                            <span className="ml-1.5 rounded bg-navy-tint px-1 text-xs font-bold text-accent">
+                              RB{w.rbDays !== 1 ? ` ×${String(w.rbDays).replace(".", ",")}` : ""}
                             </span>
-                            {w.rbDays > 0 && (
-                              <span className="ml-1.5 rounded bg-navy-tint px-1 text-xs font-bold text-accent">
-                                RB{w.rbDays !== 1 ? ` ×${String(w.rbDays).replace(".", ",")}` : ""}
-                              </span>
-                            )}
-                          </td>
-                          <td>
-                            <div className="flex gap-1" data-week-days>
-                              {w.days.map((d, i) => (
-                                <span
-                                  key={d.date}
-                                  title={`${d.date.slice(8)}/${d.date.slice(5, 7)}`}
-                                  className={cn(
-                                    "w-11 whitespace-nowrap rounded-md border border-border py-0.5 text-center text-xs leading-tight",
-                                    d.absence && "bg-surface-2",
-                                  )}
-                                >
-                                  <span className="block text-xs text-muted">{WEEKDAYS[i]}</span>
-                                  <span className="num block font-semibold">
-                                    {d.absence && !d.done ? d.absence : d.done ? fmtHours(d.done) : "–"}
-                                  </span>
+                          )}
+                        </td>
+                        <td>
+                          <div className="flex gap-1" data-week-days>
+                            {w.days.map((d, i) => (
+                              <span
+                                key={d.date}
+                                title={`${d.date.slice(8)}/${d.date.slice(5, 7)}`}
+                                className={cn(
+                                  "w-11 whitespace-nowrap rounded-md border border-border py-0.5 text-center text-xs leading-tight",
+                                  d.absence && "bg-surface-2",
+                                )}
+                              >
+                                <span className="block text-xs text-muted">{WEEKDAYS[i]}</span>
+                                <span className="num block font-semibold">
+                                  {d.absence && !d.done ? d.absence : d.done ? fmtHours(d.done) : "–"}
                                 </span>
-                              ))}
-                            </div>
-                          </td>
-                          <td className="num text-right">{fmtHours(w.base)}</td>
-                          <td className="num text-right">{fmtHours(w.done)}</td>
-                          <td className={cn("num text-right", diffCls(w.diff))}>{signed(w.diff)}</td>
-                          <td className="text-right">
-                            <span className={pill(w.balance)}>{signed(w.balance)}</span>
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
+                              </span>
+                            ))}
+                          </div>
+                        </td>
+                        <td className="num text-right">{fmtHours(w.base)}</td>
+                        <td className="num text-right">{fmtHours(w.done)}</td>
+                        <td className={cn("num text-right", diffCls(w.diff))}>{signed(w.diff)}</td>
+                        <td className="text-right">
+                          <span className={pill(w.balance)}>{signed(w.balance)}</span>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
               )}
               <details className="mt-3 text-xs text-muted">
                 <summary className="cursor-pointer">Comment c&apos;est compté</summary>
