@@ -96,7 +96,7 @@ export default async function MyHoursPage({
             </div>
             {m.clocked > 0 && (
               <div className="flex justify-between py-1.5" data-my-clocked>
-                <dt>Pointées, semaine pas encore publiée</dt>
+                <dt>Pointées, à valider</dt>
                 <dd className="num font-semibold">{fmtHours(m.clocked)}</dd>
               </div>
             )}

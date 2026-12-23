@@ -1,5 +1,7 @@
 # Feuille de route
 
+**23/12/2026 (v0.855)** : RH : les heures d'un salarié sont les mêmes sur toutes les pages et dans les exports (validées, sinon pointées, sinon prévues).
+
 **23/12/2026 (v0.846)** : Marketing, tour 3 : anonymiser un client efface aussi sa carte de fidélité ; saisie gardée en cas de coupure de réseau (Xiaohongshu, catégories Google, carte d'avis, réservation).
 
 **23/12/2026 (v0.845)** : Achats et Finance, tours 9 et 10 : planning des fournisseurs, comptabilité et masse salariale lisibles sur iPad en paysage ; textes écrasés au téléphone corrigés (commandes récurrentes, factures Pennylane).

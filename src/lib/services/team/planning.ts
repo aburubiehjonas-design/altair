@@ -39,6 +39,7 @@ import {
 } from "@/lib/team/planning";
 import { planningWithdrawnMail } from "@/lib/mail/messages";
 import { buildSessions, parisHHMM, workedMinutes as clockWorkedMinutes, type ClockKind } from "@/lib/team/clock";
+import { chooseDayMinutes } from "@/lib/team/day-hours";
 import { renderPlanningPdf } from "@/lib/team/planning-pdf";
 import { hourBankBalances, hourBankEnabled } from "@/lib/services/team/hour-bank";
 import { renderMonthPlanningXlsx } from "@/lib/team/planning-month-xlsx";
@@ -2293,7 +2294,7 @@ export async function weekPlanningPdf(
 
 /**
  * Planning d'un mois (AAAA-MM) en PDF pour la ou le comptable : récapitulatif puis une page par salarié, chaque jour avec
- * horaires, pause, heures (réelles si le shift est validé, sinon planifiées), repos et absences. Exportable avant la fin
+ * heures (validées, sinon pointées, sinon planifiées : comme la préparation de la paie), repos et absences. Exportable avant la fin
  * du mois : les jours à venir reprennent le planning prévu. Salariés retenus : ceux qui ont un shift ou une absence dans
  * le mois, et ceux (non archivés) de l'établissement dont un contrat couvre le mois.
  */
@@ -2329,6 +2330,25 @@ export async function monthPlanningData(
       ),
     )
     .orderBy(asc(schema.shifts.date), asc(schema.shifts.startTime));
+  const events = await dbx
+    .select({
+      employeeId: schema.clockEvents.employeeId,
+      day: schema.clockEvents.day,
+      kind: schema.clockEvents.kind,
+      at: schema.clockEvents.at,
+      status: schema.clockEvents.status,
+    })
+    .from(schema.clockEvents)
+    .where(
+      and(
+        eq(schema.clockEvents.organizationId, ctx.organizationId),
+        eq(schema.clockEvents.establishmentId, establishmentId),
+        eq(schema.clockEvents.status, "ok"),
+        gte(schema.clockEvents.day, first),
+        lte(schema.clockEvents.day, last),
+      ),
+    )
+    .orderBy(asc(schema.clockEvents.at));
   const local = await dbx
     .select()
     .from(schema.employees)
@@ -2339,7 +2359,11 @@ export async function monthPlanningData(
       ),
     );
   const extraIds = [
-    ...new Set(shifts.map((s) => s.employeeId).filter((id): id is string => !!id && !local.some((e) => e.id === id))),
+    ...new Set(
+      [...shifts, ...events]
+        .map((s) => s.employeeId)
+        .filter((id): id is string => !!id && !local.some((e) => e.id === id)),
+    ),
   ];
   const emps = extraIds.length
     ? [
@@ -2376,11 +2400,12 @@ export async function monthPlanningData(
     .map((e) => {
       const own = contracts.filter((c) => c.employeeId === e.id);
       const mine = shifts.filter((s) => s.employeeId === e.id),
+        clocked = events.filter((x) => x.employeeId === e.id),
         abs = absences.filter((a) => a.employeeId === e.id);
       const covering = own
         .filter((c) => c.startDate <= last && (c.endDate === null || c.endDate >= first))
         .sort((a, b) => (a.startDate < b.startDate ? 1 : -1));
-      if (!mine.length && !abs.length && (e.archivedAt || !covering.length)) return null;
+      if (!mine.length && !clocked.length && !abs.length && (e.archivedAt || !covering.length)) return null;
       const inContract = (d: string) => !own.length || own.some((c) => isActiveOn(c, d));
       let minutes = 0,
         worked = 0,
@@ -2389,11 +2414,17 @@ export async function monthPlanningData(
         const ds = mine.filter((s) => s.date === d),
           da = abs.filter((a) => a.date === d && a.kind !== "repos_hebdo");
         const present = ds.filter((s) => !(s.validatedAt && s.noShow));
-        const m = ds.reduce((n, s) => n + (s.validatedAt ? (realWorkedMinutes(s) ?? 0) : workedMinutes(s)), 0);
+        // Mêmes heures que la préparation de la paie : validées, sinon pointées, sinon prévues (v0.855).
+        const h = chooseDayMinutes(
+          ds,
+          clocked.filter((x) => x.day === d),
+          { plannedFallback: "any" },
+        );
+        const m = h.minutes;
         minutes += m;
         // Absence de la journée (la journée entière d'abord) : son code, ou la moitié de la case si le salarié a aussi travaillé.
         const main = da.find((a) => a.part === "journee") ?? da[0];
-        if (present.length) {
+        if (present.length || (h.method === "clock" && m > 0)) {
           worked += 1;
           const dayMeals = shiftMeals(present);
           meals += dayMeals;
