@@ -1,3 +1,4 @@
+import { trouve } from "@/lib/format/sans-accent";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Plus, Search } from "lucide-react";
@@ -83,9 +84,7 @@ export default async function OrdersPage({
     listed.map((r) => r.order),
   );
   const orders = q
-    ? listed.filter((o) =>
-        `${o.supplierName} ${o.order.number ?? ""} ${o.order.deliveryNoteNumber ?? ""}`.toLowerCase().includes(q),
-      )
+    ? listed.filter((o) => trouve(`${o.supplierName} ${o.order.number ?? ""} ${o.order.deliveryNoteNumber ?? ""}`, q))
     : listed;
   const canManage = hasPermission(s.ctx, "purchases.manage");
   const today = parisDay(new Date());

@@ -1,3 +1,4 @@
+import { trouve } from "@/lib/format/sans-accent";
 import type { ReactNode } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -60,7 +61,7 @@ export default async function PlatformPage({
   ]);
   // Recherche par nom, e-mail du propriétaire, ville ou groupe (AD-10), puis filtre.
   const searched = q
-    ? all.filter((o) => [o.name, o.ownerEmail ?? "", ...o.cities, ...o.groups].some((v) => v.toLowerCase().includes(q)))
+    ? all.filter((o) => [o.name, o.ownerEmail ?? "", ...o.cities, ...o.groups].some((v) => trouve(v, q)))
     : all;
   const counts = countClientFilters(searched);
   const found = searched.filter((o) => matchesClientFilter(o, filter));

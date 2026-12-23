@@ -2,6 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
+- [x] Chantier HACCP, tour 5 (v0.857) : tablette et application HACCP passées page par page (80 pages), titre de l'accueil tablette, cibles au doigt, débordement du profil.
 - [x] Chantier RH, tour 3 (v0.855) : heures d'un salarié identiques entre paie, Mon espace, feuille de présence et planning du mois de la comptable.
 - [x] Marketing, tour 4 (v0.853) : téléphone ralenti, iPad paysage, pages publiques sur petit iPhone, liens publics.
 - [x] Chantier HACCP, tour 4 (v0.850) : liens des notifications HACCP vérifiés, nouvelles alertes rangées dans « Hygiène », pluriel du PMS.
@@ -21,6 +22,8 @@
 - [x] Audits jamais faits, tour 12 (v0.851) : fichiers vides, coupés, faux ou trop lourds sur toutes les pages avec un champ fichier.
 - [x] Audits jamais faits, tour 13 (v0.851) : listes longues coupées sans le dire (rappel de lot, à encaisser, immobilisations, acomptes).
 - [x] Audits jamais faits, tour 14 : nombres tapés à la française ; une charge « 1.200 » n'est plus enregistrée à 1,20 €.
+- [x] Audits jamais faits, tour 15 (v0.858) : recherches sans accent ni majuscule sur une vingtaine de pages.
+- [x] Audits jamais faits, tour 16 : code des exports CSV relu (accents, virgules, formules neutralisées), sans défaut à corriger. Limite connue : Excel retire les zéros au début d'un n° de lot en ouvrant un CSV.
 - [ ] Audits jamais faits, suite : HACCP hors réseau sur une vraie tablette.
 - [x] Audit Marketing du 23/12 (v0.818) : 84 pages × 4 rôles et tailles propres ; pluriels, carte de fidélité par lien, droit du rapport mensuel. Reste : essais réels (K-776, App Review Meta).
 - [x] Chantier 5 du 23/12 (v0.813) : Administratif, pages communes, Admin ALTAIR, site ; 7 défauts corrigés (compteur « À faire », titre sans copie, liens refusés aide/profil, 117 liens morts des Nouveautés, tableau du site au clavier).

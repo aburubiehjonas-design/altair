@@ -6,8 +6,9 @@
  */
 import { consentProof } from "@/lib/reservations/consent-proof";
 import { allFor } from "@/lib/db/concurrency";
-import { and, asc, desc, eq, ilike, inArray, isNull, ne, or, sql, type SQL } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNull, ne, or, sql, type SQL } from "drizzle-orm";
 import { z } from "zod";
+import { contient } from "@/lib/db/contient";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { normalizePhone } from "@/lib/reservations/rules";
@@ -186,10 +187,10 @@ export async function listCustomers(
   if (term.length >= 2)
     conds.push(
       or(
-        ilike(c.lastName, like),
-        ilike(c.firstName, like),
-        ilike(c.email, like),
-        digits.length >= 2 ? ilike(c.phone, `%${digits}%`) : undefined,
+        contient(c.lastName, like),
+        contient(c.firstName, like),
+        contient(c.email, like),
+        digits.length >= 2 ? contient(c.phone, `%${digits}%`) : undefined,
       ),
     );
   const tag = opts.tag ? opts.tag.replace(/\s+/g, " ").trim().toLocaleLowerCase("fr-FR").slice(0, 30) : "";
