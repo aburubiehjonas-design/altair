@@ -106,8 +106,8 @@ export default async function DossierPage({
               </div>
             </div>
             <p className="text-xs text-muted">
-              Un an au maximum ; pour une période très chargée (plus de 20 000 enregistrements dans une rubrique), le
-              téléchargement est refusé avec un message : découpez alors la période en plusieurs dossiers. Les
+              Un an au maximum&nbsp;; pour une période très chargée (plus de 20 000 enregistrements dans une rubrique),
+              le téléchargement est refusé avec un message&nbsp;: découpez alors la période en plusieurs dossiers. Les
               enregistrements annulés figurent avec leur motif. Les photos d'étiquettes restent consultables dans
               Traçabilité.
             </p>
@@ -120,8 +120,8 @@ export default async function DossierPage({
           </form>
           <p className="mt-4 rounded-xl border border-border bg-surface-2/60 p-3 text-xs leading-relaxed text-muted">
             <strong className="text-fg">Dossier scellé.</strong> Chaque PDF porte un numéro et un QR code de
-            vérification. ALTAIR garde l&apos;empreinte du fichier : l&apos;inspecteur scanne le QR, dépose le PDF et
-            voit tout de suite s&apos;il a été modifié après son édition.
+            vérification. ALTAIR garde l&apos;empreinte du fichier&nbsp;: l&apos;inspecteur scanne le QR, dépose le PDF
+            et voit tout de suite s&apos;il a été modifié après son édition.
           </p>
         </Card>
       )}

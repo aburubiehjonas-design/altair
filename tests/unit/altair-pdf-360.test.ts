@@ -18,6 +18,7 @@ import {
 import { wordRetention } from "@/lib/pdf-engine/parse";
 import { pageRuns } from "@/lib/pdf-engine/qc";
 import { drawings, dropHiddenAppearances, layersOff } from "@/lib/pdf-engine/hidden";
+import { turnedSize, untilt } from "@/lib/pdf-engine/ocr-variants";
 import { distinct, leftoverTerms, pageList, redactionHits, scrubStrings, unturn } from "@/lib/pdf-engine/redact";
 
 const words = (s: string) => s.split(" ").map((text) => ({ text }));
@@ -290,6 +291,21 @@ describe("caviarder : ce qui échappe à la lecture du texte (contre-audit)", ()
     dropHiddenAppearances(d);
     expect(hidden.has(PDFName.of("AP"))).toBe(false);
     expect(shown.has(PDFName.of("AP"))).toBe(true);
+  });
+  it("cadre lu dans une image inclinée : ramené à sa place", () => {
+    const size = { w: 200, h: 100 };
+    expect(turnedSize(size, 90)).toEqual({ w: 101, h: 200 });
+    for (const deg of [0, 90, 270, 20, -20]) {
+      const t = turnedSize(size, deg);
+      const middle = { x0: t.w / 2 - 1, y0: t.h / 2 - 1, x1: t.w / 2 + 1, y1: t.h / 2 + 1 };
+      const b = untilt(middle, size, deg);
+      expect((b.x0 + b.x1) / 2).toBeCloseTo(0.5, 5);
+      expect((b.y0 + b.y1) / 2).toBeCloseTo(0.5, 5);
+    }
+    // Quart de tour horaire : le haut à gauche de l'image tournée était en bas à gauche.
+    const b = untilt({ x0: 0, y0: 0, x1: 10, y1: 10 }, size, 90);
+    expect(b.x0).toBeLessThan(0.1);
+    expect(b.y1).toBeGreaterThan(0.95);
   });
   it("liste de pages et mots comptés une seule fois", () => {
     expect(pageList([3])).toBe("page 3");

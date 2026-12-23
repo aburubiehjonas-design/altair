@@ -32,11 +32,11 @@ import {
 import { loadImageSafe } from "@/lib/images/safe-image";
 import { PdfEngineError, reportStep, runEngine } from "./exec";
 import { pageView } from "./geometry";
-import { dropHiddenAppearances, exposeText } from "./hidden";
+import { dropHiddenAppearances, exposeText, storedImage, type StoredImage } from "./hidden";
 import {
   assertLang,
   ocrImageFile,
-  pageForOcr,
+  pageImage,
   pdfOut,
   rewriteClean,
   stem,
@@ -47,6 +47,7 @@ import {
   type ToolRun,
 } from "./helpers";
 import { OCR_MAX_PAGES_PER_JOB } from "./limits";
+import { variants } from "./ocr-variants";
 import { normalizedWords } from "./parse";
 import { preparePdf, requirePdfPermission, type InputFile, type PreparedPdf } from "./prepare";
 
@@ -130,7 +131,8 @@ export const leftoverTerms = (text: string, terms: string[]): string[] => {
 };
 
 /** Cadres à noircir d'une page, en fractions de la page affichée. */
-type Target = { page: number; boxes: { x0: number; y0: number; x1: number; y1: number }[] };
+type Box = { x0: number; y0: number; x1: number; y1: number };
+type Target = { page: number; boxes: Box[] };
 
 const decodeStr = (o: PDFString | PDFHexString) => {
   try {
@@ -302,36 +304,47 @@ async function findTargets(dir: string, p: PreparedPdf, terms: string[]) {
   const toRead = Array.from({ length: p.info.pages }, (_, i) => i + 1)
     .filter((n) => noText(n) || all.looks[n - 1]?.toRead || garbled(n - 1))
     .sort((a, b) => Number(noText(b)) - Number(noText(a)) || a - b);
-  return { targets, toRead, flattened, hiddenNote: leftoverTerms(all.hiddenAnnots, terms).length > 0 };
+  return { targets, toRead, flattened, all, hiddenNote: leftoverTerms(all.hiddenAnnots, terms).length > 0 };
 }
 
+/** Confiance (sur 100) à partir de laquelle un mot lu par l'OCR n'est pas relu autrement. */
+const SURE = 80;
+/** Autant de vrais mots lus avec certitude : l'image est à l'endroit, inutile de chercher son sens. */
+const UPRIGHT_WORDS = 5;
+
 /**
- * Cadres des mots cherchés dans une image, en fractions de la page affichée (quart de tour de lecture annulé). Deux
- * lectures : par paragraphes, puis mot à mot, qui trouve les mots isolés d'un tampon ou d'une signature.
+ * Cadres des mots cherchés dans une image, en fractions de l'image. Une lecture par paragraphes (remise droite si elle ne
+ * donne rien), puis ce qui n'a pas été lu avec certitude est relu mot à mot : tel quel (tampon, signature), contraste
+ * renforcé (écriture pâle), puis incliné. `thorough` : tout est relu, même ce qui paraît sûr (un mot penché se lit parfois
+ * en morceaux), quand on sait que le mot est là.
  */
-async function readBoxes(
-  dir: string,
-  { path, turn }: { path: string; turn: 0 | 90 | 180 | 270 },
-  page: number,
-  terms: string[],
-): Promise<Target["boxes"]> {
-  const boxes: Target["boxes"] = [];
-  let size: { width: number; height: number } | null = null;
-  for (const mode of ["3", "11"] as const) {
-    const { words } = await ocrImageFile(dir, path, "fra+eng", page, mode);
-    const hits = redactionHits(words, terms, true);
-    if (!hits.length) continue;
-    size ??= await loadImageSafe(await readFile(path)).catch(() => {
-      throw new PdfEngineError(`La page ${page} est trop grande pour être traitée.`);
-    });
-    const { width, height } = size;
-    for (const h of hits) {
-      const b = words[h]!.box;
-      boxes.push(
-        unturn({ x0: b.x / width, y0: b.y / height, x1: (b.x + b.w) / width, y1: (b.y + b.h) / height }, turn),
-      );
+async function readBoxes(dir: string, image: string, page: number, terms: string[], thorough = false): Promise<Box[]> {
+  const boxes: Box[] = [];
+  const known: Box[] = [];
+  let sure = 0;
+  const read = async (file: string, mode: "3" | "11", lang: string, back: (b: Box) => Box) => {
+    const { words } = await ocrImageFile(dir, file, lang, page, mode);
+    const place = ({ box }: (typeof words)[number]) =>
+      back({ x0: box.x, y0: box.y, x1: box.x + box.w, y1: box.y + box.h });
+    for (const w of words) {
+      if (w.conf < SURE || !/[\p{L}\d]{2}/u.test(w.text)) continue;
+      known.push(place(w));
+      if (/\p{L}{4}/u.test(w.text)) sure++;
     }
+    for (const h of redactionHits(words, terms, true)) boxes.push(place(words[h]!));
+  };
+  const { width, height } = await loadImageSafe(await readFile(image)).catch(() => {
+    throw new PdfEngineError(`La page ${page} est trop grande pour être traitée.`);
+  });
+  const share = (w: number, h: number) => (b: Box) => ({ x0: b.x0 / w, y0: b.y0 / h, x1: b.x1 / w, y1: b.y1 / h });
+  await read(image, "3", "fra+eng", share(width, height));
+  if (sure < UPRIGHT_WORDS) {
+    const { path, turn } = await uprightForOcr(dir, image);
+    const side = turn === 90 || turn === 270;
+    const back = share(side ? height : width, side ? width : height);
+    if (turn) await read(path, "3", "fra+eng", (b) => unturn(back(b), turn));
   }
+  for await (const v of variants(image, thorough ? [] : [...known])) await read(v.path, "11", "fra", v.back);
   return boxes;
 }
 
@@ -343,11 +356,30 @@ export function unturn(b: { x0: number; y0: number; x1: number; y1: number }, tu
   return b;
 }
 
+/**
+ * Images rangées dans le fichier, lues entières : un mot recouvert d'un cache blanc, rogné ou hors du cadre ne se voit pas
+ * à l'écran mais s'extrait. Rend les pages à transformer en image : celles qui le contiennent, et celles dont une image
+ * n'a pas pu être lue (trop nombreuses).
+ */
+async function hiddenInImages(dir: string, copy: string, images: StoredImage[], terms: string[]) {
+  const found: number[] = [];
+  const list = images.slice(0, OCR_MAX_PAGES_PER_JOB);
+  if (list.length) await assertLang(dir, "fra+eng");
+  for (const [i, m] of list.entries()) {
+    if (m.pages.every((n) => found.includes(n))) continue;
+    reportStep(`Lecture des images du fichier, ${i + 1} sur ${list.length}`);
+    const file = await storedImage(dir, copy, m.at);
+    if ((await readBoxes(dir, file, m.pages[0]!, terms)).length) found.push(...m.pages);
+  }
+  const skipped = images.slice(OCR_MAX_PAGES_PER_JOB).flatMap((m) => m.pages);
+  return { found: [...new Set(found)], skipped: [...new Set(skipped)].filter((n) => !found.includes(n)) };
+}
+
 const DPI = 200;
 
 /** Nombre de mots différents : un même mot trouvé par le texte et par l'OCR ne compte qu'une fois. Règle pure. */
-export function distinct(boxes: Target["boxes"]): number {
-  const kept: Target["boxes"] = [];
+export function distinct(boxes: Box[]): number {
+  const kept: Box[] = [];
   for (const b of boxes) {
     const [x, y] = [(b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2];
     if (!kept.some((k) => x > k.x0 && x < k.x1 && y > k.y0 && y < k.y1)) kept.push(b);
@@ -379,12 +411,27 @@ export async function caviarder(dir: string, inputs: InputFile[], o: Opts): Prom
   if (toRead.length) await assertLang(dir, "fra+eng");
   for (const [i, n] of toRead.entries()) {
     reportStep(`Lecture des images, page ${i + 1} sur ${toRead.length}`);
-    const boxes = await readBoxes(dir, await pageForOcr(dir, p, n), n, terms);
+    const boxes = await readBoxes(dir, await pageImage(dir, p, n), n, terms);
     if (!boxes.length) continue;
     const same = targets.find((x) => x.page === n);
     if (same) same.boxes.push(...boxes);
     else targets.push({ page: n, boxes });
   }
+  const isTarget = (n: number) => targets.some((t) => t.page === n);
+  const images = found.all.images
+    .map((m) => ({ ...m, pages: m.pages.filter((n) => !isTarget(n)) }))
+    .filter((m) => m.pages.length);
+  const inImages = await hiddenInImages(dir, found.all.copy, images, terms);
+  // Le mot est dans une image de ces pages sans avoir été vu à l'affichage : caché, ou lu en morceaux. Lecture complète.
+  for (const [i, page] of inImages.found.entries()) {
+    reportStep(`Seconde lecture, page ${i + 1} sur ${inImages.found.length}`);
+    targets.push({ page, boxes: await readBoxes(dir, await pageImage(dir, p, page), page, terms, true) });
+  }
+  const unseen = inImages.found.filter((n) => !targets.find((t) => t.page === n)?.boxes.length).sort((a, b) => a - b);
+  // Pages sans mot trouvé mais avec une image impossible à lire à part : aplaties par précaution si un fichier est produit.
+  const withInline = found.all.looks.flatMap((l, i) => (l.inlineImage ? [i + 1] : []));
+  const caution = [...new Set([...inImages.skipped, ...withInline])].filter((n) => !isTarget(n)).sort((a, b) => a - b);
+  if (targets.length) targets.push(...caution.map((page) => ({ page, boxes: [] })));
   targets.sort((a, b) => a.page - b.page);
 
   const { createCanvas } = await import("@napi-rs/canvas");
@@ -410,8 +457,8 @@ export async function caviarder(dir: string, inputs: InputFile[], o: Opts): Prom
       const c = createCanvas(img.width, img.height);
       const ctx = c.getContext("2d");
       ctx.drawImage(img, 0, 0);
-      ctx.fillStyle = "#000";
-      const black = (boxes: Target["boxes"]) => {
+      const cover = (boxes: Box[], color: string) => {
+        ctx.fillStyle = color;
         for (const b of boxes)
           ctx.fillRect(
             b.x0 * img.width - 3,
@@ -420,23 +467,25 @@ export async function caviarder(dir: string, inputs: InputFile[], o: Opts): Prom
             (b.y1 - b.y0) * img.height + 6,
           );
       };
-      black(t.boxes);
-      masked += distinct(t.boxes);
-      let bytes = await c.encode("png");
+      const done = [...t.boxes];
+      masked += distinct(done);
       // L'image qui sera livrée est relue : un mot encore lisible est noirci à son tour, sinon rien n'est livré.
-      for (let pass = 0; toRead.includes(t.page); pass++) {
+      const thorough = inImages.found.includes(t.page);
+      for (let pass = 0; thorough || toRead.includes(t.page); pass++) {
         const check = join(dir, `cav-relu-${t.page}-${pass}.png`);
-        await writeFile(check, bytes);
-        const left = await readBoxes(dir, await uprightForOcr(dir, check), t.page, terms);
+        // Cadres en blanc le temps de la relecture : ce qui est déjà masqué ne ralentit pas l'OCR.
+        cover(done, "#fff");
+        await writeFile(check, await c.encode("png"));
+        const left = await readBoxes(dir, check, t.page, terms, thorough);
         if (!left.length) break;
         if (pass === 3)
           throw new PdfEngineError(
             `Page ${t.page} : un mot reste lisible après masquage. Aucun fichier n'a été produit.`,
           );
-        black(left);
-        bytes = await c.encode("png");
+        done.push(...left);
       }
-      const png = await doc.embedPng(bytes);
+      cover(done, "#000");
+      const png = await doc.embedPng(await c.encode("png"));
       replaceByImage(doc, doc.getPage(t.page - 1), png.ref);
     }
     if (targets.length) pruneFields(doc);
@@ -463,8 +512,8 @@ export async function caviarder(dir: string, inputs: InputFile[], o: Opts): Prom
   const after = await exposeText(dir, out);
   const leftover = leftoverTerms([...after.pages, after.hiddenAnnots, await allStrings(dir, out)].join("\n\n"), terms);
   res.checks.push({
-    label: unread.length ? "Mots introuvables dans ce qui a pu être lu" : "Mots introuvables dans le fichier produit",
-    status: leftover.length ? "echec" : unread.length ? "attention" : "ok",
+    label: toRead.length ? "Mots introuvables dans ce qui a pu être lu" : "Mots introuvables dans le fichier produit",
+    status: leftover.length ? "echec" : toRead.length ? "attention" : "ok",
     detail: leftover.length
       ? `Encore présents : ${leftover.join(", ")}`
       : (unreadNote ?? (masked ? pluriel(masked, "mot masqué", "mots masqués") : "Mentions cachées retirées")),
@@ -473,7 +522,7 @@ export async function caviarder(dir: string, inputs: InputFile[], o: Opts): Prom
     res.checks.push({
       label: "Pages scannées ou avec image",
       status: "attention",
-      detail: `${pluriel(toRead.length, "page lue", "pages lues")} par OCR : relisez le résultat, un mot manuscrit, flou ou penché peut échapper à la lecture.`,
+      detail: `${pluriel(toRead.length, "page lue", "pages lues")} par OCR : relisez le résultat, un mot manuscrit, flou, très pâle ou très penché peut échapper à la lecture.`,
     });
   const many = targets.length > 1;
   return {
@@ -486,6 +535,11 @@ export async function caviarder(dir: string, inputs: InputFile[], o: Opts): Prom
         : []),
       ...(found.flattened.length
         ? [`Contenu caché retiré (calque éteint ou hors du cadre) : ${pageList(found.flattened)}.`]
+        : []),
+      ...(unseen.length
+        ? [
+            `Un mot à masquer était dans une image recouverte ou rognée, retirée du fichier : ${pageList(unseen)}. Vérifiez ${unseen.length > 1 ? "ces pages" : "cette page"} à l'œil.`,
+          ]
         : []),
       `Retirés aussi : titre, auteur et autres informations cachées${attached ? ", pièces jointes" : ""}${scrubbed ? `, ${pluriel(scrubbed, "mention")} dans les signets, notes ou champs` : ""}.`,
     ],

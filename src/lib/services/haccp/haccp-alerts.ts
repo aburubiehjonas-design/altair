@@ -8,13 +8,14 @@
  * Aucun envoi externe : les démarches officielles sont rappelées, l'établissement les fait lui-même.
  * Droits : haccp.record (tout salarié qui tient les registres). Filtrage organization_id + requireEstablishment.
  */
-import { and, asc, eq, gte, inArray, isNull, lt } from "drizzle-orm";
+import { and, asc, eq, gte, inArray, isNull, lt, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { alertDetail, lotKey, RECALL_STEPS, TIAC_STEPS } from "@/lib/haccp/alerts";
 import { openCorrectiveActionTx } from "@/lib/services/haccp/haccp-corrective";
+import { dispatchNotification, membersWith } from "@/lib/services/core/notification-center";
 import { searchLot } from "@/lib/services/haccp/haccp-lot-search";
 import { HaccpError } from "@/lib/haccp/errors";
 import { isCalendarDay } from "@/lib/format/date-heure";
@@ -41,6 +42,48 @@ const recallSchema = z.object({
   supplier: optText(120),
   reason: optText(300),
 });
+
+type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
+
+/**
+ * C01-022 : une deuxième déclaration pour le même repas ou le même lot n'est plus perdue. L'écart déjà ouvert suffit s'il
+ * dit déjà tout (double envoi) ; s'il est clos, ou si la déclaration apporte une information (plus de malades, autres
+ * plats, autre produit), un nouvel écart numéroté s'ouvre : le registre est en ajout seul, l'ancien n'est pas retouché.
+ */
+async function alertKeyTx(tx: Tx, organizationId: string, base: string, facts: (string | null)[]) {
+  await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${`${organizationId}:${base}`}))`);
+  const CA = schema.haccpCorrectiveActions;
+  const rows = await tx
+    .select({ key: CA.dedupKey, detail: CA.detail, closedAt: CA.closedAt })
+    .from(CA)
+    .where(
+      and(
+        eq(CA.organizationId, organizationId),
+        or(eq(CA.dedupKey, base), sql`starts_with(${CA.dedupKey}, ${`${base}#`})`),
+      ),
+    );
+  const said = facts.filter((f): f is string => !!f).map((f) => f.toLowerCase());
+  const same = rows.find((r) => !r.closedAt && said.every((f) => (r.detail ?? "").toLowerCase().includes(f)));
+  if (same) return { key: same.key!, fresh: false };
+  return { key: rows.length ? `${base}#${rows.length + 1}` : base, fresh: true };
+}
+
+/** C01-023 : les responsables HACCP du site sont prévenus tout de suite (avant : seulement à la relance de 2 h). */
+async function warnManagersTx(
+  tx: Tx,
+  ctx: AccessContext,
+  o: { establishmentId: string; kind: string; title: string; body: string },
+) {
+  const who = await membersWith(tx, ctx.organizationId, "haccp.manage", o.establishmentId, ctx.userId);
+  await dispatchNotification(tx, ctx.organizationId, who, {
+    category: "hygiene",
+    kind: o.kind,
+    title: o.title.slice(0, 200),
+    body: o.body.slice(0, 900),
+    href: `/haccp/actions-correctives?e=${o.establishmentId}`,
+    sansDoublon: true,
+  });
+}
 
 /** Rappel fournisseur : un écart par site concerné, avec ce qu'ALTAIR a retrouvé du lot. */
 export async function startSupplierRecall(
@@ -84,16 +127,30 @@ export async function startSupplierRecall(
           ? ["Recherche incomplète : trop de résultats pour ce n° de lot. Vérifiez aussi les registres à la main."]
           : []),
       ];
+      const { key, fresh } = await alertKeyTx(
+        tx,
+        ctx.organizationId,
+        `rappel_fournisseur:${e.id}:${lotKey(data.lot)}`,
+        [data.product, data.supplier, data.reason],
+      );
+      const title = `Rappel fournisseur : ${data.product} (lot ${data.lot})`;
       const actionId = await openCorrectiveActionTx(tx, {
         organizationId: ctx.organizationId,
         establishmentId: e.id,
         source: "rappel_fournisseur",
-        dedupKey: `rappel_fournisseur:${e.id}:${lotKey(data.lot)}`,
-        title: `Rappel fournisseur : ${data.product} (lot ${data.lot})`,
+        dedupKey: key,
+        title,
         detail: alertDetail(lines, RECALL_STEPS),
         detectedAt: now,
         createdBy: ctx.userId,
       });
+      if (fresh)
+        await warnManagersTx(tx, ctx, {
+          establishmentId: e.id,
+          kind: "rappel_fournisseur",
+          title: `${e.name} : ${title}`,
+          body: lines.join(" "),
+        });
       out.push({ establishmentId: e.id, establishmentName: e.name, actionId });
     }
     return out;
@@ -156,24 +213,39 @@ export async function startTiacSuspicion(
     .limit(200);
   const witnesses = labels.filter((l) => l.kind === "temoin");
   const productions = labels.filter((l) => l.kind === "production");
+  const sick = data.sickCount === null ? null : pluriel(data.sickCount, "malade signalé");
   const lines = [
     `Repas du ${frDay(data.mealDate)} : ${data.dishes}.`,
-    `${data.sickCount === null ? "Nombre de malades non renseigné" : `${pluriel(data.sickCount, "malade signalé")}`}${data.symptoms ? `, symptômes : ${data.symptoms}` : ""}.`,
+    `${sick ?? "Nombre de malades non renseigné"}${data.symptoms ? `, symptômes : ${data.symptoms}` : ""}.`,
     witnesses.length
       ? `Plats témoins : ${witnesses.map((w) => `${w.productLabel} (${w.lotNumber})`).join(", ")}.`.slice(0, 300)
       : "Aucun plat témoin étiqueté dans ALTAIR pour ces jours.",
   ];
-  const actionId = await dbx.transaction((tx) =>
-    openCorrectiveActionTx(tx, {
+  const title = `Suspicion d'intoxication (TIAC) : repas du ${frDay(data.mealDate)}`;
+  const actionId = await dbx.transaction(async (tx) => {
+    const { key, fresh } = await alertKeyTx(tx, ctx.organizationId, `tiac:${est.id}:${data.mealDate}`, [
+      data.dishes,
+      sick && `\n${sick}`,
+      data.symptoms,
+    ]);
+    const id = await openCorrectiveActionTx(tx, {
       organizationId: ctx.organizationId,
       establishmentId: est.id,
       source: "tiac",
-      dedupKey: `tiac:${est.id}:${data.mealDate}`,
-      title: `Suspicion d'intoxication (TIAC) : repas du ${frDay(data.mealDate)}`,
+      dedupKey: key,
+      title,
       detail: alertDetail(lines, TIAC_STEPS),
       detectedAt: now,
       createdBy: ctx.userId,
-    }),
-  );
+    });
+    if (fresh)
+      await warnManagersTx(tx, ctx, {
+        establishmentId: est.id,
+        kind: "tiac",
+        title: `${est.name} : ${title}`,
+        body: lines.join(" "),
+      });
+    return id;
+  });
   return { actionId, establishmentName: est.name, witnesses, productions, steps: TIAC_STEPS };
 }

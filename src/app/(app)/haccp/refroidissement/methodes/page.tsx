@@ -63,7 +63,7 @@ export default async function CoolingMethodsPage({
                 <Link href={`/haccp/equipements?e=${est.id}`} className="underline underline-offset-2">
                   Équipements
                 </Link>{" "}
-                (type « Cellule de refroidissement »).
+                (type «&nbsp;Cellule de refroidissement&nbsp;»).
               </p>
             )}
           </Card>
@@ -73,8 +73,8 @@ export default async function CoolingMethodsPage({
             </CardTitle>
             {!methods.length ? (
               <p className="text-sm text-muted">
-                Aucune méthode réglée : l&apos;équipe choisit pour l&apos;instant entre cellule, bain glacé et paliers,
-                avec la règle de base (moins de 10 °C en 2 h).
+                Aucune méthode réglée&nbsp;: l&apos;équipe choisit pour l&apos;instant entre cellule, bain glacé et
+                paliers, avec la règle de base (moins de 10&nbsp;°C en 2&nbsp;h).
               </p>
             ) : (
               <ul className="divide-y divide-border">
@@ -99,7 +99,7 @@ export default async function CoolingMethodsPage({
                         </span>
                         {m.steps && (
                           <span className="block text-xs text-muted">
-                            Étapes : {m.steps.split("\n").filter(Boolean).join(" → ")}
+                            Étapes&nbsp;: {m.steps.split("\n").filter(Boolean).join(" → ")}
                           </span>
                         )}
                       </p>

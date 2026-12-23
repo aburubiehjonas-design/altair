@@ -1,4 +1,5 @@
 "use server";
+import { uneSeuleFois } from "@/lib/web/une-seule-fois";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { ZodError } from "zod";
@@ -43,18 +44,20 @@ async function run(
 export async function startCoolingAction(_p: FormState, f: FormData): Promise<FormState> {
   f = asForm(f);
   return run("haccp.record", async (ctx) => {
-    const methodId = str(f, "methodId");
-    const r = await startCooling(ctx, {
-      establishmentId: str(f, "establishmentId"),
-      productLabel: str(f, "productLabel"),
-      methodId: methodId.startsWith("type:") ? null : methodId,
-      method: methodId.startsWith("type:") ? (methodId.slice(5) as "cellule") : null,
-      quantityKg: str(f, "quantityKg"),
-      container: str(f, "container"),
-      temperature: str(f, "temperature"),
-      comment: str(f, "comment"),
+    return uneSeuleFois(f, ctx.userId, async () => {
+      const methodId = str(f, "methodId");
+      const r = await startCooling(ctx, {
+        establishmentId: str(f, "establishmentId"),
+        productLabel: str(f, "productLabel"),
+        methodId: methodId.startsWith("type:") ? null : methodId,
+        method: methodId.startsWith("type:") ? (methodId.slice(5) as "cellule") : null,
+        quantityKg: str(f, "quantityKg"),
+        container: str(f, "container"),
+        temperature: str(f, "temperature"),
+        comment: str(f, "comment"),
+      });
+      return `Refroidissement démarré à ${r.startTemp.replace(".", ",")} °C : ajoutez les points dans « En cours ».${r.warning ? ` ${r.warning}` : ""}`;
     });
-    return `Refroidissement démarré à ${r.startTemp.replace(".", ",")} °C : ajoutez les points dans « En cours ».${r.warning ? ` ${r.warning}` : ""}`;
   });
 }
 

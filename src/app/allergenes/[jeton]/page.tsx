@@ -34,8 +34,8 @@ export default async function PublicAllergensPage({ params }: { params: Promise<
           </header>
           <AllergenFilter dishes={info.dishes} />
           <p className="mt-6 text-xs leading-relaxed text-muted">
-            Une recette ou un fournisseur peut changer : en cas d&apos;allergie, signalez-la toujours au personnel avant
-            de commander. « Traces » = peut contenir.
+            Une recette ou un fournisseur peut changer&nbsp;: en cas d&apos;allergie, signalez-la toujours au personnel
+            avant de commander. «&nbsp;Traces&nbsp;» = peut contenir.
           </p>
           <p className="mt-6 flex items-center gap-2 text-xs text-muted">
             <AltairMark className="h-4 w-4" /> Page tenue à jour par le restaurant avec ALTAIR.

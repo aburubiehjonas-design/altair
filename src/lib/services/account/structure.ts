@@ -436,9 +436,10 @@ export async function createHolding(ctx: AccessContext, input: z.input<typeof ho
     );
   if (owned.length !== 2) throw new NotFoundError("Sociétés introuvables dans cette organisation");
   return dbx.transaction(async (tx) => {
-    // Deux participations de la même société enregistrées en même temps passent l'une après l'autre.
+    // Total et boucle se lisent sur tout le groupe : les participations s'enregistrent l'une après l'autre (C07-016).
+    // Toutes les sociétés, dans le même ordre : deux participations croisées ne se bloquent pas entre elles.
     await tx.execute(
-      sql`SELECT id FROM companies WHERE id = ${data.childCompanyId} AND organization_id = ${ctx.organizationId} FOR NO KEY UPDATE`,
+      sql`SELECT id FROM companies WHERE organization_id = ${ctx.organizationId} ORDER BY id FOR NO KEY UPDATE`,
     );
     const all = await tx
       .select()

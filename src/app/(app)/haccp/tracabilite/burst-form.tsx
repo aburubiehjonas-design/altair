@@ -173,7 +173,7 @@ export function BurstForm({
 
       <fieldset className="min-w-0">
         <legend className="mb-1.5 text-meta font-medium text-fg">Moment</legend>
-        <div className="grid grid-cols-3 gap-2">
+        <div className="grid grid-cols-2 gap-2">
           {usages.map((u) => (
             <button
               key={u.code}
@@ -245,7 +245,7 @@ export function BurstForm({
           </ul>
           {full && (
             <p className="text-xs text-muted">
-              {MAX_BURST} photos au plus par série : enregistrez-les, puis continuez.
+              {MAX_BURST} photos au plus par série&nbsp;: enregistrez-les, puis continuez.
             </p>
           )}
         </div>
@@ -254,12 +254,13 @@ export function BurstForm({
       <div aria-live="polite">
         {saved > 0 && !shots.length && (
           <Alert tone="success" title={`${saved} étiquette${saved > 1 ? "s" : ""} enregistrée${saved > 1 ? "s" : ""}.`}>
-            Avec l&apos;heure et votre nom. Le produit peut être précisé plus tard depuis la liste (« Compléter »).
+            Avec l&apos;heure et votre nom. Le produit peut être précisé plus tard depuis la liste
+            («&nbsp;Compléter&nbsp;»).
           </Alert>
         )}
         {!shots.length && !saved && (
           <p className="text-xs text-muted">
-            Prenez les photos à la suite : elles s&apos;affichent ici, retirez les ratées, puis enregistrez.
+            Prenez les photos à la suite&nbsp;: elles s&apos;affichent ici, retirez les ratées, puis enregistrez.
           </p>
         )}
         {error && (

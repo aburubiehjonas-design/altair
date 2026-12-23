@@ -16,6 +16,7 @@ import { fmtMark } from "@/lib/administratif/sales-steps";
 import { logged } from "@/lib/fallback";
 import { signedHours } from "./heures/format";
 import { isCalendarDay } from "@/lib/format/date-heure";
+import { NotLinked } from "@/components/team/my-space/not-linked";
 
 const PART: Record<string, string> = { matin: " (matin)", apres_midi: " (après-midi)", journee: "" };
 const navBtn =
@@ -36,11 +37,7 @@ export default async function MyPlanningApp({
   const date = sp.date && isCalendarDay(sp.date) ? sp.date : today;
   const me = await myEmployee(s.ctx);
   if (!me) {
-    return (
-      <EmptyState title="Votre compte n'est relié à aucune fiche salarié">
-        Demandez à votre responsable d&apos;ouvrir votre accès depuis votre fiche (Équipe › fiche › Accès).
-      </EmptyState>
-    );
+    return <NotLinked title="Mon planning" />;
   }
   const [w, pending, counters, quiz] = await Promise.all([
     myPlanningWeek(s.ctx, date),
@@ -149,56 +146,60 @@ export default async function MyPlanningApp({
         </Link>
       )}
       {tiles.length > 0 && (
-        <Link
-          href="/mon-planning/heures"
-          className={cn(
-            "mb-3 grid gap-2",
-            tiles.length === 3 ? "grid-cols-3" : tiles.length === 2 ? "grid-cols-2" : "grid-cols-1",
-          )}
-          data-my-counters
-          aria-label="Voir mes heures et compteurs"
-        >
-          {tiles.map((t) => (
-            <span
-              key={t.label}
-              className="min-w-0 rounded-2xl border border-border bg-surface px-3 py-2 shadow-xs hover:border-border-strong"
-            >
-              <span className="block truncate text-xs font-medium text-muted">{t.label}</span>
+        <div className="@container mb-3">
+          <Link
+            href="/mon-planning/heures"
+            className={cn(
+              "grid gap-2 @max-[15rem]:grid-cols-1",
+              tiles.length === 3 ? "grid-cols-3" : tiles.length === 2 ? "grid-cols-2" : "grid-cols-1",
+            )}
+            data-my-counters
+            aria-label="Voir mes heures et compteurs"
+          >
+            {tiles.map((t) => (
               <span
-                className={cn(
-                  "num block text-lg font-bold leading-tight tracking-[-0.02em]",
-                  t.tone === "danger" ? "text-danger" : "text-fg",
-                )}
+                key={t.label}
+                className="min-w-0 rounded-2xl border border-border bg-surface px-3 py-2 shadow-xs hover:border-border-strong"
               >
-                {t.value}
+                <span className="block truncate text-xs font-medium text-muted">{t.label}</span>
+                <span
+                  className={cn(
+                    "num block text-lg font-bold leading-tight tracking-[-0.02em]",
+                    t.tone === "danger" ? "text-danger" : "text-fg",
+                  )}
+                >
+                  {t.value}
+                </span>
+                <span className="block truncate text-xs text-muted">{t.sub}</span>
               </span>
-              <span className="block truncate text-xs text-muted">{t.sub}</span>
-            </span>
-          ))}
-        </Link>
-      )}
-      <div className="mb-3 flex items-center gap-2">
-        <Link href={`/mon-planning?date=${addDays(monday, -7)}`} className={navBtn} aria-label="Semaine précédente">
-          <ChevronLeft className="h-4 w-4" />
-        </Link>
-        <div className="min-w-0 flex-1 text-center">
-          <p className="text-sm font-semibold text-fg">
-            Semaine du {shortDate(monday)} au {shortDate(addDays(monday, 6))}
-          </p>
-          {thisWeek ? (
-            <p className="text-xs text-muted">Cette semaine</p>
-          ) : (
-            <Link
-              href="/mon-planning"
-              className="-my-3 inline-flex min-h-11 items-center px-3 text-xs font-medium text-accent"
-            >
-              Revenir à cette semaine
-            </Link>
-          )}
+            ))}
+          </Link>
         </div>
-        <Link href={`/mon-planning?date=${addDays(monday, 7)}`} className={navBtn} aria-label="Semaine suivante">
-          <ChevronRight className="h-4 w-4" />
-        </Link>
+      )}
+      <div className="@container mb-3">
+        <div className="flex items-center gap-2 @max-[15rem]:flex-wrap @max-[15rem]:justify-between">
+          <Link href={`/mon-planning?date=${addDays(monday, -7)}`} className={navBtn} aria-label="Semaine précédente">
+            <ChevronLeft className="h-4 w-4" />
+          </Link>
+          <div className="min-w-0 flex-1 text-center @max-[15rem]:-order-1 @max-[15rem]:basis-full">
+            <p className="text-sm font-semibold text-fg">
+              Semaine du {shortDate(monday)} au {shortDate(addDays(monday, 6))}
+            </p>
+            {thisWeek ? (
+              <p className="text-xs text-muted">Cette semaine</p>
+            ) : (
+              <Link
+                href="/mon-planning"
+                className="-my-3 inline-flex min-h-11 items-center px-3 text-xs font-medium text-accent"
+              >
+                Revenir à cette semaine
+              </Link>
+            )}
+          </div>
+          <Link href={`/mon-planning?date=${addDays(monday, 7)}`} className={navBtn} aria-label="Semaine suivante">
+            <ChevronRight className="h-4 w-4" />
+          </Link>
+        </div>
       </div>
 
       {!w.published ? (
