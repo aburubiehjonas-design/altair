@@ -1,4 +1,5 @@
 "use client";
+import { unitCount } from "@/lib/format/quantite";
 import { trouve } from "@/lib/format/sans-accent";
 import { sansCoupure } from "@/lib/web/coupure-reseau";
 import { DialogKeyboard } from "@/components/ui/dialog-keyboard";
@@ -828,9 +829,9 @@ export function ReceptionForm({
                 <span className="min-w-0 flex-1">
                   <span className="block font-semibold">{l.name}</span>
                   <span className="num block text-xs text-muted">
-                    Commandé {fmtQ(l.quantity)} {l.unit}
-                    {l.size && ` de ${fmtQ(l.size.toString())} ${l.base.unit}`} · {formatUnitPrice(l.unitPriceHt)} HT
-                    {l.size && ` le ${l.unit}`}
+                    Commandé {unitCount(l.quantity, l.unit)}
+                    {l.size && ` de ${unitCount(l.size.toString(), l.base.unit)}`} · {formatUnitPrice(l.unitPriceHt)} HT
+                    {l.size && ` le ${l.unit.toLowerCase()}`}
                     {(gap || priceGap) && (
                       <>
                         {" "}

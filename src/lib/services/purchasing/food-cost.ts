@@ -12,7 +12,7 @@ import { D, Money, type Reliability } from "@/lib/finance";
 import { foodCostFigures, type FoodCostRow, type FoodCostSales } from "@/lib/stock/food-cost";
 import { totalsByZone } from "@/lib/stock/storage-zones";
 import { getInventory } from "@/lib/services/purchasing/stock";
-import { theoreticalGap, uncountedCloseWarning } from "@/lib/services/purchasing/theoretical-stock";
+import { theoreticalGap } from "@/lib/services/purchasing/theoretical-stock";
 
 const SOURCE_LABEL: Record<string, string> = {
   csv_altair_v1: "Fichier de ventes importé (format ALTAIR v1)",
@@ -94,7 +94,7 @@ export async function foodCostReport(ctx: AccessContext, openingId: string, clos
     stockReliability,
     theoreticalMissing: gap.figures.theoretical.value === null,
     isDemo: gap.figures.actual.isDemo,
-    extraStockWarnings: uncountedCloseWarning(gap.uncountedAtClose, gap.closing.countDate),
+    extraStockWarnings: gap.countWarnings,
     closingIncomplete: gap.closingIncomplete,
   });
   // Produits qui expliquent l'écart : plus gros écarts inexpliqués valorisés (positifs = surconsommation).

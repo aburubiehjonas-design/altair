@@ -82,7 +82,7 @@ import { logged } from "@/lib/fallback";
 import { noteEarlyGesture, replayEarlyGestures, type EarlyGestures } from "@/lib/purchasing/cart-early-gestures";
 import { avecDelai, sansCoupure } from "@/lib/web/coupure-reseau";
 import { useEnvoiGarde } from "@/lib/react/use-envoi-garde";
-import { amountAt, fromSheet, packOf, proposedFor, qtyOf } from "@/lib/purchasing/cart-packs";
+import { amountAt, fromUnits, packOf, proposedFor, qtyOf } from "@/lib/purchasing/cart-packs";
 import { mergeCarts, sameCart } from "@/lib/purchasing/cart-sync";
 import { CartQuantity } from "@/components/purchasing/cart-quantity";
 
@@ -112,10 +112,10 @@ const lineHt = (it: CatalogItem, supplierId: string, amount: string) => {
   const o = it.offers.find((x) => x.supplierId === supplierId);
   return o ? Money.of(qtyOf(it, supplierId, amount).times(o.unitPriceHt)).round() : null;
 };
-/** « 3 colis » ou « 2,5 kg » : la quantité proposée, dans les colis du fournisseur choisi. */
+/** « Proposé : 2 colis de 12 » : la quantité et le colis que le bouton + ajoutera vraiment. */
 const proposedLabel = (it: CatalogItem, supplierId: string) => {
-  const pk = packOf(it, supplierId);
-  return `${formatQuantity(proposedFor(it, supplierId))} ${pk.size ? (pk.label ?? "colis").toLowerCase() : it.unit}`;
+  const { size, label } = packOf(it, supplierId);
+  return `${formatQuantity(proposedFor(it, supplierId))} ${size ? `${(label ?? "Colis").toLowerCase()} de ${formatQuantity(size)}` : it.unit}`;
 };
 /** Produits par page (v0.257, demande du porteur) : 906 lignes d'un bloc rendaient le téléphone lent à chaque ajout. */
 const PAGE = 50;
@@ -300,7 +300,7 @@ export function CatalogShop({
       if (habit) {
         const add = items
           .filter((it) => it.usual?.supplierId === habit && !lines.some((l) => l.itemId === it.itemId))
-          .map((it) => ({ itemId: it.itemId, supplierId: habit, amount: fromSheet(it, habit, it.usual!.quantity) }));
+          .map((it) => ({ itemId: it.itemId, supplierId: habit, amount: fromUnits(it, habit, it.usual!.quantity) }));
         if (add.length) {
           lines = [...lines, ...add];
           sync.current.fromServer = false;
@@ -996,8 +996,7 @@ export function CatalogShop({
                         {missing.slice(0, 5).map((it) => (
                           <li key={it.itemId} className="flex items-center justify-between gap-2">
                             <span>
-                              {it.name} : {proposedLabel(it, g.s.id)} proposé
-                              {Number(proposedFor(it, g.s.id)) > 1 ? "s" : ""}
+                              {it.name} : {proposedLabel(it, g.s.id)}
                             </span>
                             <button
                               type="button"

@@ -14,6 +14,7 @@ import {
   addDays,
   consumptionGap,
   daysOfCover,
+  formatEUR,
   turnover,
   valueStock,
   valuationLabel,
@@ -131,6 +132,8 @@ export interface GapRow {
    * transformait tout le stock non recompté en consommation (ratio matière faux de plusieurs milliers d'euros).
    */
   uncountedAtClose: boolean;
+  countedAtOpen: boolean;
+  countedAtClose: boolean;
 }
 
 /**
@@ -144,6 +147,31 @@ export function uncountedCloseWarning(n: number, closingDate: string): string[] 
         `${pluriel(n, "produit compté à l'inventaire de début mais laissé vide", "produits comptés à l'inventaire de début mais laissés vides")} le ${day(closingDate)} : stock final inconnu, hors du total. À compter (0 si épuisé) pour un chiffre complet.`,
       ]
     : [];
+}
+
+/**
+ * Produits absents d'un inventaire dont l'absence fausse la consommation sans l'exclure des totaux (audit 360°, C03-003) :
+ * acheté mais compté ni au début ni à la fin (tout l'achat passe en consommation), ou compté à la fin sans l'être au début
+ * alors qu'il n'a pas été acheté (stock de départ pris à 0). Le montant concerné est dit, le total n'est pas corrigé.
+ */
+export function uncountedPurchaseWarnings(
+  rows: Pick<GapRow, "opening" | "closing" | "purchased" | "actual" | "countedAtOpen" | "countedAtClose" | "values">[],
+): string[] {
+  const never = rows.filter((r) => !r.countedAtOpen && !r.countedAtClose && r.purchased.gt(0));
+  const appeared = rows.filter((r) => !r.countedAtOpen && r.countedAtClose && r.actual.lt(0));
+  const value = Money.sum(never.map((r) => r.values.actual).filter((v): v is Money => v !== null)).round();
+  return [
+    ...(never.length
+      ? [
+          `${pluriel(never.length, "produit acheté mais compté dans aucun des deux inventaires", "produits achetés mais comptés dans aucun des deux inventaires")} : tout l'achat est pris comme consommé${value.isZero() ? "" : ` (${formatEUR(value)} HT)`}. Consommation surestimée s'il en reste en stock.`,
+        ]
+      : []),
+    ...(appeared.length
+      ? [
+          `${pluriel(appeared.length, "produit compté à la fin mais pas au début, sans achat suffisant", "produits comptés à la fin mais pas au début, sans achat suffisant")} : stock de départ pris à 0, consommation sous-estimée.`,
+        ]
+      : []),
+  ];
 }
 
 /** Inventaire de fin partiel : plus de la moitié des produits comptés au début laissés vides à la fin. */
@@ -263,6 +291,8 @@ export async function theoreticalGap(ctx: AccessContext, openingId: string, clos
         reliability,
         warnings,
         uncountedAtClose: !!al && !bl,
+        countedAtOpen: !!al,
+        countedAtClose: !!bl,
       };
     })
     .sort(
@@ -293,9 +323,9 @@ export async function theoreticalGap(ctx: AccessContext, openingId: string, clos
   const uncounted = rows.filter((r) => r.uncountedAtClose).length;
   // Plus de la moitié des produits du début non recomptés : l'inventaire de fin est partiel, aucun total n'est fiable.
   const closingIncomplete = isClosingIncomplete(uncounted, aLines.size);
-  const uncountedWarn = uncountedCloseWarning(uncounted, b.inv.countDate);
+  const countWarnings = [...uncountedCloseWarning(uncounted, b.inv.countDate), ...uncountedPurchaseWarnings(rows)];
   const unvaluedWarn = (u: number) => [
-    ...uncountedWarn,
+    ...countWarnings,
     ...(u ? [`${pluriel(u, "ligne sans coût connu exclue", "lignes sans coût connu exclues")} du total.`] : []),
   ];
   const actualT = sum((r) => r.values.actual),
@@ -407,6 +437,7 @@ export async function theoreticalGap(ctx: AccessContext, openingId: string, clos
     figures,
     closingIncomplete,
     uncountedAtClose: uncounted,
+    countWarnings,
     rotation: { ...valueTurn, figure: rotationFigure },
     theoretical: t,
   };

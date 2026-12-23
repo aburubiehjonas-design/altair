@@ -1,3 +1,4 @@
+import { PHONE_CARDS } from "@/components/ui/phone-cards";
 import { isCentralPurchasing } from "@/lib/purchasing/central";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -109,7 +110,7 @@ export default async function ItemPricePage({ params }: { params: Promise<{ item
             <Link href={`/stocks/produits/${itemId}`} className="text-sm text-muted hover:text-fg">
               Fiche produit
             </Link>
-            <Link href="/achats/prix" className="text-sm text-muted hover:text-fg">
+            <Link href="/achats/prix" className="text-sm text-muted hover:text-fg max-sm:hidden">
               ← Tous les articles
             </Link>
           </div>
@@ -126,7 +127,7 @@ export default async function ItemPricePage({ params }: { params: Promise<{ item
             <p className="text-sm text-muted">Hausse : Donnée manquante (aucun prix connu).</p>
           ) : (
             <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 text-sm" data-rise>
-              <dt className="text-muted">P0 (référence)</dt>
+              <dt className="text-muted">Prix de référence</dt>
               <dd>
                 {rise.measure.reference ? (
                   <>
@@ -142,7 +143,7 @@ export default async function ItemPricePage({ params }: { params: Promise<{ item
                   "Donnée manquante"
                 )}
               </dd>
-              <dt className="text-muted">P1 (dernier prix)</dt>
+              <dt className="text-muted">Dernier prix</dt>
               <dd>
                 {rise.measure.current ? (
                   <>
@@ -162,13 +163,13 @@ export default async function ItemPricePage({ params }: { params: Promise<{ item
                 <ChangeBadge pct={rise.measure.pct?.toFixed(1) ?? null} thresholdPct={threshold} />{" "}
                 {rise.alert && <Badge tone="danger">alerte</Badge>}
               </dd>
-              <dt className="text-muted">Q12</dt>
+              <dt className="text-muted">Acheté sur 12 mois</dt>
               <dd>
                 <span className="num">
                   {formatQuantity(rise.quantity12m)} {h.item.unit}
                 </span>{" "}
                 <span className="text-xs text-muted">
-                  achetés sur 12 mois (factures hors commande − avoirs + réceptions ; transferts exclus)
+                  factures hors commande et réceptions, avoirs déduits, sans les transferts
                 </span>
               </dd>
               <dt className="text-muted">Méthode</dt>
@@ -189,7 +190,7 @@ export default async function ItemPricePage({ params }: { params: Promise<{ item
           </p>
         ) : (
           <div className="mb-4 overflow-x-auto">
-            <table className={tableClass} data-offers>
+            <table className={`${tableClass} ${PHONE_CARDS}`} data-offers>
               <thead>
                 <tr>
                   <th>Fournisseur</th>
@@ -222,12 +223,16 @@ export default async function ItemPricePage({ params }: { params: Promise<{ item
                       )}
                       {r.offer.offer.label && <p className="text-xs text-muted">{r.offer.offer.label}</p>}
                     </td>
-                    <td className="text-xs">{r.offer.offer.supplierRef ?? "—"}</td>
-                    <td className="num text-right">{formatUnitPrice(r.offer.offer.priceHt)}</td>
-                    <td className="num text-right">
+                    <td className="text-xs" data-label="Référence">
+                      {r.offer.offer.supplierRef ?? "—"}
+                    </td>
+                    <td className="num text-right whitespace-nowrap" data-label="Prix HT">
+                      {formatUnitPrice(r.offer.offer.priceHt)}
+                    </td>
+                    <td className="num text-right whitespace-nowrap" data-label="Contenu">
                       {formatQuantity(r.offer.offer.contentQuantity)} {r.offer.offer.contentUnit}
                     </td>
-                    <td className="num text-right">
+                    <td className="num text-right" data-label={`Prix ${cmp.base.label}`}>
                       {r.normalized ? (
                         <>
                           {formatUnitPrice(r.normalized)} {r.best && <Badge tone="success">meilleure offre</Badge>}
@@ -238,14 +243,14 @@ export default async function ItemPricePage({ params }: { params: Promise<{ item
                         </span>
                       )}
                     </td>
-                    <td className="num text-right">
+                    <td className="num text-right whitespace-nowrap" data-label="Écart">
                       {r.gapPct === null
                         ? "—"
                         : r.gapPct.isZero()
                           ? "0 %"
                           : `${r.gapPct.gt(0) ? "+" : ""}${r.gapPct.toString().replace(".", ",")} %`}
                     </td>
-                    <td className="num text-xs">
+                    <td className="num text-xs" data-label="Date">
                       {r.offer.offer.priceDate ? day(r.offer.offer.priceDate) : "—"}
                       {(history.get(r.offer.offer.id)?.length ?? 0) > 1 && (
                         <details className="mt-1" data-offer-history>
@@ -414,7 +419,7 @@ export default async function ItemPricePage({ params }: { params: Promise<{ item
           <EmptyState title="Aucun achat de cet article" />
         ) : (
           <div className="overflow-x-auto">
-            <table className={tableClass}>
+            <table className={`${tableClass} ${PHONE_CARDS}`}>
               <thead>
                 <tr>
                   <th>Date</th>
@@ -428,11 +433,11 @@ export default async function ItemPricePage({ params }: { params: Promise<{ item
                 {[...pts].reverse().map((p, i) => (
                   <tr key={`${p.invoiceId}-${i}`}>
                     <td className="num">{day(p.date)}</td>
-                    <td>
+                    <td data-label="Fournisseur">
                       {p.supplier}
                       <p className="text-xs text-muted">{p.establishment}</p>
                     </td>
-                    <td>
+                    <td data-label="Pièce">
                       {p.source === "pennylane" ? (
                         <span>
                           n° {p.invoiceNumber} <span className="text-xs text-muted">(Pennylane)</span>
@@ -445,8 +450,10 @@ export default async function ItemPricePage({ params }: { params: Promise<{ item
                         <span>n° {p.invoiceNumber}</span>
                       )}
                     </td>
-                    <td className="num text-right">{formatUnitPrice(p.unitPriceHt)}</td>
-                    <td className="text-right">
+                    <td className="num text-right whitespace-nowrap" data-label="Prix unitaire HT">
+                      {formatUnitPrice(p.unitPriceHt)}
+                    </td>
+                    <td className="text-right" data-label="Variation">
                       <ChangeBadge pct={p.changePct} thresholdPct={threshold} />
                     </td>
                   </tr>

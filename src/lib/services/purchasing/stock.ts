@@ -238,21 +238,21 @@ export async function lastPricesUnchecked(
       ),
     );
   // La fiche produit ne garde que le dernier prix catalogue : pour une date passée, on relit l'historique des changements.
-  const history = asOf
-    ? await catalogPricesAsOf(
-        ctx,
-        asOf,
-        catalog.filter((c) => c.date && c.date > asOf).map((c) => c.id),
-        dbx,
-      )
-    : new Map<string, { price: string; date: string; supplier: string | null }>();
+  // Sans date demandée, c'est aujourd'hui : une mercuriale à venir n'est pas utilisée avant sa date (C03-025).
+  const day = asOf ?? parisToday();
+  const history = await catalogPricesAsOf(
+    ctx,
+    day,
+    catalog.filter((c) => c.date && c.date > day).map((c) => c.id),
+    dbx,
+  );
   for (const c of catalog) {
     let cand: { price: string; date: string; supplier: string | null } | undefined;
-    if (!asOf || (c.date ?? "0001-01-01") <= asOf) cand = { price: c.price!, date: c.date ?? "", supplier: c.supplier };
+    if ((c.date ?? "0001-01-01") <= day) cand = { price: c.price!, date: c.date ?? "", supplier: c.supplier };
     else {
       const h = history.get(c.id);
       // Ancien prix d'un changement manuel postérieur : retenu seulement si le produit existait déjà à cette date.
-      if (h && (h.date || parisDate(c.createdAt) <= asOf)) cand = h;
+      if (h && (h.date || parisDate(c.createdAt) <= day)) cand = h;
     }
     if (!cand) continue;
     const cur = out.get(c.id);

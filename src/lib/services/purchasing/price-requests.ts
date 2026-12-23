@@ -21,16 +21,23 @@ import {
   Money,
   compareRfq,
   deliveryFee,
+  offerUnitPrice,
   packsFor,
   stockQuantity,
   type DeliveryFeeMode,
   type RfqComparison,
 } from "@/lib/finance";
+import { convertQuantity } from "@/lib/finance/stock";
 import { priceRequestMail } from "@/lib/mail/messages";
 import { writeAudit } from "@/lib/services/core/audit";
 import { hashToken } from "@/lib/services/core/auth";
 import { notify } from "@/lib/services/core/feedback";
 import { enqueueMail, teamMailConfig } from "@/lib/services/core/mail";
+import {
+  pickOffer,
+  recordOfferPriceUnchecked,
+  syncCatalogFromOfferUnchecked,
+} from "@/lib/services/purchasing/supplier-offers";
 import { stockLevels } from "@/lib/services/purchasing/products";
 import { PURCHASE_UNITS } from "@/lib/services/purchasing/purchases";
 import { membersWithAccess } from "@/lib/services/marketing/reputation-policy";
@@ -81,7 +88,7 @@ export const priceRequestSchema = z.object({
     .optional()
     .nullable()
     .transform((v) => v || null)
-    .refine((v) => v === null || /^\d{4}-\d{2}-\d{2}$/.test(v), "Date de livraison invalide"),
+    .refine((v) => v === null || isCalendarDay(v), "Date de livraison invalide"),
   note: z
     .string()
     .trim()
@@ -906,7 +913,11 @@ export async function awardPriceRequest(
   });
 }
 
-/** Offre « sans référence » de chaque fournisseur ayant donné un prix : créée ou mise à jour, prix tracé dans l'historique. */
+/**
+ * Prix proposés reportés sur l'offre que les commandes utilisent (référence de la fiche, sinon la plus récente), en gardant son
+ * conditionnement ; créée s'il n'y en a pas. Le prix catalogue suit si c'est le fournisseur habituel (C03-029 : une deuxième offre
+ * sans référence était créée, et la commande suivante repartait à l'ancien prix).
+ */
 async function updateSupplierOffers(
   tx: Tx,
   ctx: AccessContext,
@@ -921,7 +932,7 @@ async function updateSupplierOffers(
       const p = prices.get(l.id);
       const it = itemById.get(l.itemId);
       if (p === undefined || p === null || !it || !(PURCHASE_UNITS as readonly string[]).includes(it.unit)) continue;
-      const [cur] = await tx
+      const mine = await tx
         .select()
         .from(SO)
         .where(
@@ -930,53 +941,42 @@ async function updateSupplierOffers(
             eq(SO.itemId, it.id),
             eq(SO.supplierId, supplierId),
             isNull(SO.archivedAt),
-            sql`coalesce(${SO.supplierRef}, '') = ''`,
           ),
-        )
-        .limit(1);
-      let offerId: string;
-      if (cur) {
-        if (new D(cur.priceHt).div(cur.contentQuantity).eq(p) && cur.contentUnit === it.unit) continue;
-        await tx
-          .update(SO)
-          .set({
-            priceHt: new D(p).toFixed(6),
-            contentQuantity: "1",
-            contentUnit: it.unit,
-            priceDate: today,
-            updatedBy: ctx.userId,
-            updatedAt: new Date(),
-          })
-          .where(eq(SO.id, cur.id));
-        offerId = cur.id;
-      } else {
-        const [ins] = await tx
-          .insert(SO)
-          .values({
-            organizationId: ctx.organizationId,
-            itemId: it.id,
-            supplierId,
-            label: `Demande de prix ${data.request.number}`,
-            priceHt: new D(p).toFixed(6),
-            contentQuantity: "1",
-            contentUnit: it.unit,
-            priceDate: today,
-            source: "demande_prix",
-            createdBy: ctx.userId,
-          })
-          .returning({ id: SO.id });
-        offerId = ins!.id;
-      }
-      await tx.insert(schema.supplierOfferPrices).values({
-        organizationId: ctx.organizationId,
-        offerId,
-        priceHt: new D(p).toFixed(6),
-        contentQuantity: "1",
-        contentUnit: it.unit,
-        effectiveDate: today,
-        source: "demande_prix",
-        createdBy: ctx.userId,
-      });
+        );
+      const visible = mine.filter((o) => !o.hiddenAt);
+      const cur = pickOffer(visible.length ? visible : mine, it.supplierRef);
+      const unit = cur && offerUnitPrice(cur, it.unit);
+      if (cur && unit?.eq(new D(p).toDecimalPlaces(6, D.ROUND_HALF_UP))) continue;
+      // Contenu de l'offre gardé (prix du colis = prix unitaire × contenu) ; contenu non convertible : prix pour une unité.
+      const price =
+        cur && unit
+          ? {
+              priceHt: new D(p).times(convertQuantity(cur.contentQuantity, cur.contentUnit, it.unit)).toFixed(6),
+              contentQuantity: cur.contentQuantity,
+              contentUnit: cur.contentUnit,
+            }
+          : { priceHt: new D(p).toFixed(6), contentQuantity: "1", contentUnit: it.unit };
+      const [offer] = cur
+        ? await tx
+            .update(SO)
+            .set({ ...price, priceDate: today, source: "demande_prix", updatedBy: ctx.userId, updatedAt: new Date() })
+            .where(eq(SO.id, cur.id))
+            .returning()
+        : await tx
+            .insert(SO)
+            .values({
+              ...price,
+              organizationId: ctx.organizationId,
+              itemId: it.id,
+              supplierId,
+              label: `Demande de prix ${data.request.number}`,
+              priceDate: today,
+              source: "demande_prix",
+              createdBy: ctx.userId,
+            })
+            .returning();
+      await recordOfferPriceUnchecked(tx, ctx, offer!, "demande_prix", cur);
+      await syncCatalogFromOfferUnchecked(tx, ctx, offer!);
       n++;
     }
   }

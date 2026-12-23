@@ -104,9 +104,8 @@ describe("comparer les établissements (lot 6 Achats)", () => {
     expect(row(nord).figures.stockGap.value).toBeNull();
     expect(row(nord).figures.stockGap.warnings[0]).toMatch(/Deux inventaires/);
     expect(row(nord).rank).toBeNull();
-    // Meilleur et moins bon : seulement entre valeurs connues et différentes.
-    expect(c.flags.purchases.get(sud)).toBe("best");
-    expect(c.flags.purchases.get(nord)).toBe("worst");
+    // Un montant d'achats suit la taille du restaurant : affiché, jamais classé (C03-019).
+    expect(c.flags.purchases.size).toBe(0);
     expect(c.flags.foodCost.size).toBe(0);
   });
 

@@ -5,7 +5,7 @@
  * (Réglages › E-mails) à l'adresse de la fiche fournisseur ; sinon e-mail prérempli ou bon imprimable.
  */
 import { typedNumber } from "@/lib/format/nombre-saisi";
-import { namePackSize } from "@/lib/purchasing/pack-count";
+import { orderPack } from "@/lib/purchasing/pack-count";
 import { earliestDelivery, hasRhythm, isDeliverable } from "@/lib/purchasing/order-day";
 import { todayParis } from "@/lib/web/scope";
 import { orderPdfFileName } from "@/lib/purchasing/order-pdf-link";
@@ -205,6 +205,29 @@ export const orderLinesSchema = z.object({
 });
 export type OrderLinesInput = z.input<typeof orderLinesSchema>;
 
+/** Taille du colis de commande par produit chez ce fournisseur (règle `orderPack`), null = à l'unité. Ne vérifie aucun droit. */
+export async function orderPacksUnchecked(
+  ctx: AccessContext,
+  supplierId: string,
+  items: {
+    id: string;
+    name: string;
+    unit: string;
+    supplierRef: string | null;
+    packSize: string | null;
+    packLabel: string | null;
+  }[],
+  dbx: DB = defaultDb,
+): Promise<Map<string, D | null>> {
+  const offers = await offerPricesFor(ctx, supplierId, items, dbx);
+  return new Map(
+    items.map((i) => {
+      const size = orderPack(i, offers.get(i.id)).size;
+      return [i.id, size ? new D(size) : null];
+    }),
+  );
+}
+
 /** Enregistre le brouillon : remplace toutes les lignes (quantité 0 = ligne retirée) et recalcule les montants. */
 export async function saveOrderDraft(ctx: AccessContext, id: string, input: OrderLinesInput, dbx: DB = defaultDb) {
   assertPermission(ctx, "purchases.manage");
@@ -239,20 +262,9 @@ export async function saveOrderDraft(ctx: AccessContext, id: string, input: Orde
   const lines = kept.map((l, i) => {
     const it = byId.get(l.itemId);
     if (!it) throw new OrderError(`Ligne ${i + 1} : produit inconnu.`);
-    const op = offerPacks.get(it.id);
-    const fromName = op?.packSize ? null : namePackSize(it);
-    const packSize = op?.packSize
-      ? new D(op.packSize)
-      : it.packSize
-        ? new D(it.packSize)
-        : fromName
-          ? new D(fromName)
-          : null;
-    const packLabel = op?.packSize
-      ? (op.packLabel ?? it.packLabel ?? "colis")
-      : fromName
-        ? "Pack"
-        : (it.packLabel ?? "colis");
+    const pack = orderPack(it, offerPacks.get(it.id));
+    const packSize = pack.size ? new D(pack.size) : null;
+    const packLabel = pack.label ?? "Colis";
     const quantity = packSize ? new D(l.amount).times(packSize) : new D(l.amount);
     const lineHt = Money.of(quantity.times(l.unitPriceHt)).round();
     return {
@@ -950,6 +962,9 @@ async function createBackorderUnchecked(
       totalHt: linesHt.toFixed(),
       orderedAt: order.orderedAt ?? new Date(),
       backorderOfId: order.id,
+      // Même poste (budget cuisine, bar…) et même numéro client que la commande d'origine (C03-006).
+      costCenter: order.costCenter,
+      sentCustomerRef: order.sentCustomerRef,
       createdBy: ctx.userId,
     })
     .returning({ id: schema.purchaseOrders.id });
@@ -1241,8 +1256,9 @@ export async function orderCatalog(ctx: AccessContext, orderId: string, dbx: DB 
     .map((r) => {
       const inc = incoming.get(r.item.id) ?? new D(0);
       const off = offers.get(r.item.id);
-      // Conditionnement de CE fournisseur s'il a le sien (v0.225), sinon celui de la fiche produit.
-      const packSize = off?.packSize ? new D(off.packSize) : r.item.packSize ? new D(r.item.packSize) : null;
+      // Conditionnement de CE fournisseur s'il a le sien (v0.225), sinon celui de la fiche produit, sinon le pack du nom.
+      const pack = orderPack(r.item, off);
+      const packSize = pack.size ? new D(pack.size) : null;
       const need =
         r.levelQuantity !== null && r.targetStock ? D.max(r.targetStock.minus(r.levelQuantity).minus(inc), 0) : null;
       const price: OrderLinePrice | null = off?.price
@@ -1263,7 +1279,7 @@ export async function orderCatalog(ctx: AccessContext, orderId: string, dbx: DB 
         netUnit: r.item.netUnit,
         family: r.item.family,
         supplierRef: r.item.supplierRef,
-        packLabel: off?.packSize ? (off.packLabel ?? r.item.packLabel ?? "Colis") : r.item.packLabel,
+        packLabel: pack.label,
         packSize,
         stock: r.quantity,
         incoming: inc,
@@ -1352,8 +1368,14 @@ export async function reorderOrder(ctx: AccessContext, sourceId: string, expecte
       t,
     );
     const prices = new Map((await orderCatalog(ctx, created.id, t)).map((c) => [c.itemId, c.price?.price ?? null]));
+    const packs = await orderPacksUnchecked(
+      ctx,
+      src.supplierId,
+      kept.map((r) => r.item),
+      t,
+    );
     const lines = kept.map(({ line: l, item }) => {
-      const packSize = item.packSize ? new D(item.packSize) : null;
+      const packSize = packs.get(item.id) ?? null;
       const amount = packSize
         ? l.packs && l.packSize && new D(l.packSize).eq(packSize)
           ? new D(l.packs)
@@ -1413,24 +1435,22 @@ export async function otherOrderableItems(
       ),
     )
     .orderBy(asc(sql`lower(${schema.purchaseItems.name})`));
-  const offers = supplierId ? await offerPricesFor(ctx, supplierId, rows, dbx) : new Map();
+  const offers: Awaited<ReturnType<typeof offerPricesFor>> = supplierId
+    ? await offerPricesFor(ctx, supplierId, rows, dbx)
+    : new Map();
   return rows.map((r) => {
     const off = offers.get(r.id);
+    const pack = orderPack(r, off);
+    const packed = { ...r, packSize: pack.size, packLabel: pack.label };
     return off?.price
       ? {
-          ...r,
-          ...(off.packSize
-            ? {
-                packSize: off.packSize as string,
-                packLabel: (off.packLabel as string | null) ?? r.packLabel ?? "Colis",
-              }
-            : {}),
-          price: off.price as string,
+          ...packed,
+          price: off.price,
           priceSource: "offre" as const,
-          priceDate: off.priceDate as string | null,
+          priceDate: off.priceDate,
         }
       : {
-          ...r,
+          ...packed,
           price: r.catalogPriceHt,
           priceSource: r.catalogPriceHt ? ("catalogue" as const) : null,
           priceDate: null,
