@@ -1,0 +1,117 @@
+/**
+ * Session expirée pendant une saisie : l'envoi renvoie à la page de connexion et tout ce qui était tapé disparaissait
+ * (audit du 23/12/2026). La saisie du dernier envoi est gardée dans l'onglet, puis remise dans le même formulaire une fois
+ * la même personne reconnectée dans la même société. Rien n'est jamais envoyé automatiquement ; ni mot de passe, ni code,
+ * ni fichier n'est gardé.
+ */
+export const CLE_SAISIE = "altair:saisie-gardee";
+/** Au-delà, la saisie est oubliée. */
+export const DUREE_SAISIE_MS = 30 * 60_000;
+/** Un envoi suivi de la page de connexion dans ce délai : c'est lui qui a été refusé. */
+export const DELAI_REFUS_MS = 60_000;
+
+export type Champ = { name: string; type: string; value: string; checked?: boolean };
+export type Saisie = { path: string; owner: string; at: number; ids: string; bouton: string; champs: Champ[] };
+
+type Formulaire = Pick<Saisie, "ids" | "bouton" | "champs">;
+type Element = HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement;
+const IGNORES = new Set(["hidden", "password", "file", "submit", "button", "reset", "image"]);
+const SECRET = 'input[type="password"], input[autocomplete="one-time-code"], [data-secret]';
+
+function champsDe(form: HTMLFormElement): Element[] {
+  return Array.from(form.elements).filter(
+    (e): e is Element =>
+      (e instanceof HTMLInputElement || e instanceof HTMLTextAreaElement || e instanceof HTMLSelectElement) &&
+      !!e.name &&
+      !IGNORES.has(e.type) &&
+      !e.matches(SECRET),
+  );
+}
+
+/** Fiche visée par le formulaire (champs cachés « …id ») : la saisie d'une fiche ne va jamais dans une autre. */
+function idsDe(form: HTMLFormElement): string {
+  return Array.from(form.querySelectorAll<HTMLInputElement>('input[type="hidden"]'))
+    .filter((e) => /id$/i.test(e.name) && !e.name.startsWith("$"))
+    .map((e) => `${e.name}=${e.value}`)
+    .sort()
+    .join("&");
+}
+
+const boutonDe = (form: HTMLFormElement) =>
+  form.querySelector('button[type="submit"], button:not([type])')?.textContent?.trim() ?? "";
+
+export function lireFormulaire(form: HTMLFormElement): Formulaire {
+  return {
+    ids: idsDe(form),
+    bouton: boutonDe(form),
+    champs: champsDe(form).map((e) => ({
+      name: e.name,
+      type: e.type,
+      value: e instanceof HTMLSelectElement && e.multiple ? "" : e.value,
+      ...(e.type === "checkbox" || e.type === "radio" ? { checked: (e as HTMLInputElement).checked } : {}),
+    })),
+  };
+}
+
+type Cle = Pick<Champ, "name" | "type">;
+/** Clé de chaque champ : son nom, son type et son rang parmi les champs du même nom. */
+export function cles(champs: Cle[]): string[] {
+  const vus = new Map<string, number>();
+  return champs.map((c) => {
+    const base = `${c.name}:${c.type}`;
+    const rang = vus.get(base) ?? 0;
+    vus.set(base, rang + 1);
+    return `${base}:${rang}`;
+  });
+}
+
+/** Part des champs en commun (1 = mêmes champs). Certains champs n'apparaissent qu'après un choix : « CDD » montre une date de fin. */
+export function ressemblance(a: Cle[], b: Cle[]): number {
+  const kb = new Set(cles(b));
+  const communs = cles(a).filter((k) => kb.has(k)).length;
+  return communs / Math.max(a.length, b.length, 1);
+}
+
+/** Le formulaire de la saisie, seulement s'il est le seul possible sur la page : au moindre doute, rien n'est rempli. */
+export function trouverFormulaire(saisie: Formulaire, doc: Document): HTMLFormElement | null {
+  const trouves = Array.from(doc.forms).filter(
+    (f) => idsDe(f) === saisie.ids && boutonDe(f) === saisie.bouton && ressemblance(champsDe(f), saisie.champs) >= 0.6,
+  );
+  return trouves.length === 1 ? trouves[0]! : null;
+}
+
+/** Remet les valeurs comme si la personne les tapait (les champs suivis par React reçoivent aussi l'événement). */
+export function remplir(form: HTMLFormElement, champs: Champ[]): void {
+  const voulus = new Map(cles(champs).map((k, i) => [k, champs[i]!]));
+  const presents = champsDe(form);
+  const k = cles(presents);
+  presents.forEach((e, i) => {
+    const c = voulus.get(k[i]!);
+    if (!c) return;
+    if (c.checked !== undefined) {
+      // Bouton radio : seul celui qui était choisi est touché.
+      if (e.type === "radio" && e.value !== c.value) return;
+      if ((e as HTMLInputElement).checked !== c.checked && (c.checked || e.type === "checkbox")) e.click();
+      return;
+    }
+    if (e instanceof HTMLSelectElement && (e.multiple || !Array.from(e.options).some((o) => o.value === c.value)))
+      return;
+    if (e.value === c.value) return;
+    const proto = Object.getPrototypeOf(e) as object;
+    Object.getOwnPropertyDescriptor(proto, "value")?.set?.call(e, c.value);
+    e.dispatchEvent(new Event("input", { bubbles: true }));
+    e.dispatchEvent(new Event("change", { bubbles: true }));
+  });
+}
+
+/** Saisie encore valable ? (forme lisible, moins de 30 minutes) */
+export function lireSaisie(brut: string | null, now: number): Saisie | null {
+  if (!brut) return null;
+  try {
+    const s = JSON.parse(brut) as Saisie;
+    if (typeof s.path !== "string" || typeof s.owner !== "string" || !Array.isArray(s.champs)) return null;
+    return now - s.at >= 0 && now - s.at < DUREE_SAISIE_MS ? s : null;
+  } catch {
+    return null;
+  }
+}

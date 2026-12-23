@@ -7,6 +7,7 @@ import { oilFromForm } from "@/lib/haccp/offline-actions";
 import { Alert, Input, Label } from "@/components/ui/primitives";
 import type { FormState } from "@/components/ui/action-form";
 import { useKeptSubmit } from "@/components/ui/kept-submit";
+import { sansCoupure } from "@/lib/web/coupure-reseau";
 
 const idle: FormState = { status: "idle", message: null };
 /** Aide à la saisie : la conformité officielle est recalculée par le serveur. */
@@ -27,23 +28,26 @@ export function OilForm({
 }) {
   // HX-18 (v0.614) : sans réseau (ou serveur injoignable), le contrôle est gardé sur l'appareil avec son heure réelle
   // et envoyé tout seul au retour du réseau (bandeau en haut des pages HACCP), comme le refroidissement.
-  const [s, action, pending] = useActionState(async (prev: FormState, fd: FormData): Promise<FormState> => {
-    const keep = (): FormState => {
-      const name = fryers.find((f) => f.id === String(fd.get("equipmentId") ?? ""))?.name ?? "friteuse";
-      const a = oilFromForm(fd, establishmentId, name, () => crypto.randomUUID(), new Date());
-      return a && keepOffline(a)
-        ? { status: "success", message: "Pas de réseau : contrôle gardé sur l'appareil, envoyé au retour du réseau." }
-        : { status: "error", message: "Pas de réseau et stockage indisponible : notez le contrôle et refaites-le." };
-    };
-    if (isOffline()) return keep();
-    try {
-      const r = await recordOilAction(prev, fd);
-      return r?.status === "error" && r.message === TECHNICAL_FAILURE ? keep() : r;
-    } catch (e) {
-      if (e instanceof TypeError) return keep(); // envoi impossible (réseau coupé)
-      throw e;
-    }
-  }, idle);
+  const [s, action, pending] = useActionState(
+    sansCoupure(async (prev: FormState, fd: FormData): Promise<FormState> => {
+      const keep = (): FormState => {
+        const name = fryers.find((f) => f.id === String(fd.get("equipmentId") ?? ""))?.name ?? "friteuse";
+        const a = oilFromForm(fd, establishmentId, name, () => crypto.randomUUID(), new Date());
+        return a && keepOffline(a)
+          ? { status: "success", message: "Pas de réseau : contrôle gardé sur l'appareil, envoyé au retour du réseau." }
+          : { status: "error", message: "Pas de réseau et stockage indisponible : notez le contrôle et refaites-le." };
+      };
+      if (isOffline()) return keep();
+      try {
+        const r = await recordOilAction(prev, fd);
+        return r?.status === "error" && r.message === TECHNICAL_FAILURE ? keep() : r;
+      } catch (e) {
+        if (e instanceof TypeError) return keep(); // envoi impossible (réseau coupé)
+        throw e;
+      }
+    }),
+    idle,
+  );
   const actionSubmit = useKeptSubmit(s, action);
   const [fryer, setFryer] = useState(fryers[0]?.id ?? "");
   const [kind, setKind] = useState("controle");

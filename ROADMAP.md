@@ -1,5 +1,9 @@
 # Feuille de route
 
+**23/12/2026 (v0.846)** : Marketing, tour 3 : anonymiser un client efface aussi sa carte de fidélité ; saisie gardée en cas de coupure de réseau (Xiaohongshu, catégories Google, carte d'avis, réservation).
+
+**23/12/2026 (v0.845)** : Achats et Finance, tours 9 et 10 : planning des fournisseurs, comptabilité et masse salariale lisibles sur iPad en paysage ; textes écrasés au téléphone corrigés (commandes récurrentes, factures Pennylane).
+**23/12/2026 (v0.843)** : HACCP, la saisie reste à l'écran quand le réseau coupe pendant un envoi (toutes les pages HACCP).
 **23/12/2026 (v0.841)** : RH : un salarié prêté est prévenu des horaires publiés par le restaurant qui l'accueille.
 
 **23/12/2026 (v0.840.1)** : suivi des erreurs dans Sentry (offre gratuite, Allemagne) : chaque panne arrive avec le fichier et la ligne, sans compte, restaurant ni contenu saisi (K-826).
