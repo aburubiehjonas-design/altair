@@ -71,6 +71,10 @@ import {
 } from "@/app/(app)/reseaux-sociaux/actions";
 import { ImageRenderer } from "@/app/(app)/reseaux-sociaux/image-renderer";
 import { GooglePhotoUpload } from "@/app/(app)/reputation/photos/upload";
+import { Pager } from "@/components/ui/pager";
+import { nombre } from "@/lib/format/nombre";
+import { newestUnusedFirst, nextThenNewest, photoPage } from "@/lib/social/photo-order";
+import { PhotoPicker } from "@/components/social/photo-picker";
 import { VideoUpload } from "@/components/social/video-upload";
 
 type SP = Record<string, string | string[] | undefined>;
@@ -96,14 +100,8 @@ export async function oneEstablishment(s: Session, sp: SP, action: string) {
   const est = scope.establishments.find((e) => e.id === scope.selection) ?? scope.establishments[0]!;
   const filter =
     scope.establishments.length > 1 ? (
-      <ScopeFilter
-        action={action}
-        establishments={scope.establishments}
-        selected={est.id}
-        from={scope.period.from}
-        to={scope.period.to}
-        allowAll={false}
-      />
+      // Ces écrans ne dépendent d'aucune période : « Du / Au » n'y changeait rien et prenait un tiers du téléphone.
+      <EstablishmentPicker action={action} establishments={scope.establishments} selected={est.id} />
     ) : undefined;
   return { scope, est, filter };
 }
@@ -134,7 +132,7 @@ export function NotLinked({ network, state }: { network: SocialNetwork; state: s
 type Post = Awaited<ReturnType<typeof listPosts>>[number];
 function Thumb({ p }: { p: Post }) {
   const src = p.mediaIds.length
-    ? `/media/${p.mediaIds[0]}`
+    ? `/media/${p.mediaIds[0]}?vignette=1`
     : p.hasImage
       ? `/reseaux-sociaux/image/${p.id}?v=${p.updatedAt.getTime()}`
       : null;
@@ -234,8 +232,8 @@ export async function NetworkHome({ s, network, sp }: { s: Session; network: Soc
         </div>
         <div className={kpi}>
           <p className="text-xs text-muted">Photos jamais publiées</p>
-          <p className="mt-1 text-2xl font-bold">{lib.unused}</p>
-          <p className="text-xs text-muted">sur {lib.photos.length}</p>
+          <p className="mt-1 text-2xl font-bold">{nombre(lib.unused)}</p>
+          <p className="text-xs text-muted">sur {nombre(lib.photos.length)}</p>
         </div>
       </div>
       {toApprove.length > 0 && (
@@ -357,7 +355,7 @@ export async function NetworkSchedule({ s, network, sp }: { s: Session; network:
   const [lib, settings] = await Promise.all([socialPhotoLibrary(s.ctx, est.id), getSocialSettings(s.ctx, est.id)]);
   const slot = nextSlot(new Date(requestNow().getTime() + 15 * 60_000), "12:00");
   const tab = (on: boolean) =>
-    `inline-flex h-10 items-center rounded-full border px-4 text-sm font-semibold ${on ? "border-accent bg-accent-soft text-accent" : "border-border bg-surface hover:border-border-strong"}`;
+    `inline-flex h-11 items-center rounded-full border px-4 lg:h-10 text-sm font-semibold ${on ? "border-accent bg-accent-soft text-accent" : "border-border bg-surface hover:border-border-strong"}`;
   const q = sp.e ? `&e=${est.id}` : "";
   return (
     <>
@@ -374,124 +372,97 @@ export async function NetworkSchedule({ s, network, sp }: { s: Session; network:
           </Link>
         ))}
       </nav>
-      {lib.photos.length === 0 && !reel ? (
-        <EmptyState
-          title="Aucune photo"
-          action={
-            <Link href={`${base(network)}/photos`} className="text-sm text-accent hover:underline">
-              Ajouter des photos
-            </Link>
-          }
-        >
-          Ajoutez vos photos une fois : elles servent à Google, Instagram et Facebook.
-        </EmptyState>
-      ) : (
-        <ActionForm
-          action={reel ? scheduleVideoAction : schedulePhotoAction}
-          hidden={{ establishmentId: est.id, kind, back: `${base(network)}/programmer` }}
-          submit="Programmer"
-          pending="Programmation…"
-          className="space-y-4"
-        >
-          {reel ? (
-            <Card>
-              <CardTitle hint="Reel sur Instagram, vidéo sur la page Facebook.">Vidéo</CardTitle>
-              <VideoUpload establishmentId={est.id} />
-            </Card>
-          ) : (
-            <Card>
-              <CardTitle
-                hint={kind === "carrousel" ? "Cochez 2 à 10 photos, dans l'ordre voulu." : "Cochez une photo."}
-              >
-                {kind === "carrousel" ? "Photos" : "Photo"}
-              </CardTitle>
-              <ul className="grid grid-cols-3 gap-2 sm:grid-cols-5 lg:grid-cols-8" data-pick-photos>
-                {lib.photos.slice(0, 80).map((p) => (
-                  <li key={p.id}>
-                    <label className="block cursor-pointer rounded-lg border border-border p-1 has-[:checked]:border-accent has-[:checked]:ring-2 has-[:checked]:ring-accent">
-                      <Img
-                        src={p.url}
-                        alt={p.title}
-                        className="aspect-square w-full rounded object-cover"
-                        loading="lazy"
-                      />
-                      <span className="mt-1 flex items-center gap-1 text-xs">
-                        <input
-                          type={kind === "carrousel" ? "checkbox" : "radio"}
-                          name="mediaIds"
-                          value={p.id}
-                          className="h-4 w-4"
-                          required={kind !== "carrousel"}
-                        />
-                        <span className="truncate">{p.lastUse ? p.title : "Jamais publiée"}</span>
-                      </span>
-                    </label>
-                  </li>
-                ))}
-              </ul>
-              <p className="mt-2 text-xs">
-                <Link href={`${base(network)}/photos`} className="text-accent underline underline-offset-2">
-                  Ajouter des photos
-                </Link>
-              </p>
-            </Card>
-          )}
+      <ActionForm
+        action={reel ? scheduleVideoAction : schedulePhotoAction}
+        hidden={{ establishmentId: est.id, kind, back: `${base(network)}/programmer` }}
+        submit="Programmer"
+        pending="Programmation…"
+        className="space-y-4"
+      >
+        {reel ? (
           <Card>
-            <fieldset className="mb-3">
-              <legend className="mb-1.5 text-meta font-medium text-fg">Réseaux</legend>
-              <div className="flex flex-wrap gap-4">
-                {SOCIAL_NETWORKS.map((n) => (
-                  <label key={n.code} className="flex items-center gap-2 text-sm">
-                    <input
-                      type="checkbox"
-                      name="networks"
-                      value={n.code}
-                      defaultChecked={n.code === network || settings.networks.includes(n.code)}
-                      className={box}
-                    />
-                    {n.label}
-                  </label>
-                ))}
-              </div>
-            </fieldset>
-            <div className="mb-3">
-              <Label htmlFor="scheduledAt" required>
-                Date et heure
-              </Label>
-              <Input
-                id="scheduledAt"
-                name="scheduledAt"
-                type="datetime-local"
-                required
-                defaultValue={`${parisDay(slot)}T${parisTime(slot)}`}
-                className="max-w-64"
-              />
-            </div>
-            {kind === "story" ? (
-              <input type="hidden" name="caption" value="" />
-            ) : (
-              <div>
-                <Label htmlFor="caption" required>
-                  Légende
-                </Label>
-                <textarea id="caption" name="caption" required maxLength={2200} className={area} />
-                <div className="mt-3">
-                  <Label htmlFor="hashtags">Hashtags</Label>
-                  <Input
-                    id="hashtags"
-                    name="hashtags"
-                    defaultValue={settings.hashtags ?? ""}
-                    placeholder="#bistrot #paris11"
-                  />
-                  <p className="mt-1 text-xs text-muted">
-                    Ajoutés à la fin de la légende, gardés pour la prochaine fois.
-                  </p>
-                </div>
-              </div>
-            )}
+            <CardTitle hint="Reel sur Instagram, vidéo sur la page Facebook.">Vidéo</CardTitle>
+            <VideoUpload establishmentId={est.id} />
           </Card>
-        </ActionForm>
-      )}
+        ) : (
+          <Card>
+            <CardTitle
+              hint={
+                kind === "carrousel"
+                  ? "Touchez 2 à 10 photos, dans l'ordre voulu."
+                  : "Touchez une photo, ou ajoutez-en une : elle servira aussi à vos autres réseaux."
+              }
+            >
+              {kind === "carrousel" ? "Photos" : "Photo"}
+            </CardTitle>
+            <PhotoPicker
+              key={kind}
+              multiple={kind === "carrousel"}
+              establishmentId={est.id}
+              photos={newestUnusedFirst(lib.photos).map((p) => ({
+                id: p.id,
+                title: p.title,
+                url: `${p.url}?vignette=1`,
+                used: !!p.lastUse,
+              }))}
+            />
+          </Card>
+        )}
+        <Card>
+          <fieldset className="mb-3">
+            <legend className="mb-1.5 text-meta font-medium text-fg">Réseaux</legend>
+            <div className="flex flex-wrap gap-4">
+              {SOCIAL_NETWORKS.map((n) => (
+                <label key={n.code} className="flex items-center gap-2 text-sm">
+                  <input
+                    type="checkbox"
+                    name="networks"
+                    value={n.code}
+                    defaultChecked={n.code === network || settings.networks.includes(n.code)}
+                    className={box}
+                  />
+                  {n.label}
+                </label>
+              ))}
+            </div>
+          </fieldset>
+          <div className="mb-3">
+            <Label htmlFor="scheduledAt" required>
+              Date et heure
+            </Label>
+            <Input
+              id="scheduledAt"
+              name="scheduledAt"
+              type="datetime-local"
+              required
+              defaultValue={`${parisDay(slot)}T${parisTime(slot)}`}
+              className="max-w-64"
+            />
+          </div>
+          {kind === "story" ? (
+            <input type="hidden" name="caption" value="" />
+          ) : (
+            <div>
+              <Label htmlFor="caption" required>
+                Légende
+              </Label>
+              <textarea id="caption" name="caption" required maxLength={2200} className={area} />
+              <div className="mt-3">
+                <Label htmlFor="hashtags">Hashtags</Label>
+                <Input
+                  id="hashtags"
+                  name="hashtags"
+                  defaultValue={settings.hashtags ?? ""}
+                  placeholder="#bistrot #paris11"
+                />
+                <p className="mt-1 text-xs text-muted">
+                  Ajoutés à la fin de la légende, gardés pour la prochaine fois.
+                </p>
+              </div>
+            </div>
+          )}
+        </Card>
+      </ActionForm>
     </>
   );
 }
@@ -504,6 +475,7 @@ export async function NetworkPhotos({ s, network, sp }: { s: Session; network: S
   const { est, filter } = await oneEstablishment(s, sp, `${base(network)}/photos`);
   const manage = hasPermission(s.ctx, "marketing.manage");
   const [lib, st] = await Promise.all([socialPhotoLibrary(s.ctx, est.id), getSocialSettings(s.ctx, est.id)]);
+  const { items, page, pages } = photoPage(nextThenNewest(lib.photos), sp.p);
   return (
     <>
       <PageHeader
@@ -515,7 +487,7 @@ export async function NetworkPhotos({ s, network, sp }: { s: Session; network: S
       <div className="mb-4 grid grid-cols-1 gap-4 lg:grid-cols-2">
         <Card>
           <CardTitle>
-            {lib.photos.length} photo{lib.photos.length > 1 ? "s" : ""} · {lib.unused} jamais publiée
+            {nombre(lib.photos.length)} photo{lib.photos.length > 1 ? "s" : ""} · {nombre(lib.unused)} jamais publiée
             {lib.unused > 1 ? "s" : ""}
           </CardTitle>
           {manage ? (
@@ -568,10 +540,19 @@ export async function NetworkPhotos({ s, network, sp }: { s: Session; network: S
         </Card>
       </div>
       {lib.photos.length > 0 && (
-        <ul className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-6" data-social-photos>
-          {lib.photos.map((p) => (
+        <ul
+          id="photos"
+          className="grid scroll-mt-20 grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-6"
+          data-social-photos
+        >
+          {items.map((p) => (
             <li key={p.id} className="overflow-hidden rounded-xl border border-border bg-surface">
-              <Img src={p.url} alt={p.title} className="aspect-square w-full object-cover" loading="lazy" />
+              <Img
+                src={`${p.url}?vignette=1`}
+                alt={p.title}
+                className="aspect-square w-full object-cover"
+                loading="lazy"
+              />
               <div className="space-y-1 p-2">
                 <p className="truncate text-xs font-medium">{p.title}</p>
                 {p.lastUse ? (
@@ -584,6 +565,13 @@ export async function NetworkPhotos({ s, network, sp }: { s: Session; network: S
           ))}
         </ul>
       )}
+      <Pager
+        page={page}
+        pages={pages}
+        href={(n) => `${base(network)}/photos?e=${est.id}${n > 1 ? `&p=${n}` : ""}#photos`}
+        label="Pages des photos"
+        className="mt-4"
+      />
       {manage && (
         <p className="mt-3 text-xs">
           <Link href="/reputation/photos" className="text-accent underline underline-offset-2">

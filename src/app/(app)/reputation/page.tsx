@@ -58,9 +58,13 @@ export default async function ReputationPage({
   // Plafond : un numéro de page géant (« ?p=99999999999999999999 ») dépassait la base (erreur 500, tour 8 Marketing).
   const askedPage = Math.min(1_000_000, Math.max(1, Number.parseInt(typeof sp.p === "string" ? sp.p : "1", 10) || 1));
   const [{ rows, total, stats, themes, themeTrend, isDemo }, monthly, cmp] = await Promise.all([
-    listReviews(s.ctx, { selection: scope.selection, filter, theme, page: askedPage, perPage, all: showAll }, today),
-    reputationMonthly(s.ctx, { selection: scope.selection }, today),
-    scope.selection === "all" && scope.establishments.length > 1
+    listReviews(
+      s.ctx,
+      { selection: scope.selection, filter, theme, page: askedPage, perPage, all: showAll, statistics: !inApp },
+      today,
+    ),
+    inApp ? [] : reputationMonthly(s.ctx, { selection: scope.selection }, today),
+    !inApp && scope.selection === "all" && scope.establishments.length > 1
       ? reputationComparison(s.ctx, { selection: scope.selection, preset: "12m" }, today)
       : Promise.resolve(null),
   ]);
@@ -201,8 +205,8 @@ export default async function ReputationPage({
               réponse écrite pour chacun.
             </EmptyState>
           ) : (
-            <Card className="p-0">
-              <ul className="divide-y divide-border">
+            <Card className="p-0! sm:p-0!">
+              <ul id="avis" className="scroll-mt-20 divide-y divide-border">
                 {rows.map((r) => (
                   <li key={r.id}>
                     <Link
@@ -271,7 +275,7 @@ export default async function ReputationPage({
           <Pager
             page={page}
             pages={pages}
-            href={(n) => link(filter, theme, n)}
+            href={(n) => `${link(filter, theme, n)}#avis`}
             label="Pages des avis"
             className="mt-4"
             all={

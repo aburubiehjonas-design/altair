@@ -107,6 +107,10 @@ describe("réputation", () => {
     expect(again.errors).toEqual([{ line: 4, message: "Note invalide (1 à 5)" }]);
     const { rows, stats } = await listReviews(A.ctx, { selection: est }, TODAY);
     expect(stats).toMatchObject({ count: 3, average: "3.7" });
+    // Appli MARKETING : la liste seule, mêmes avis, sans les chiffres.
+    const light = await listReviews(A.ctx, { selection: est, statistics: false }, TODAY);
+    expect(light.rows.map((r) => r.id)).toEqual(rows.map((r) => r.id));
+    expect(light.stats.count).toBe(0);
     const th = await listReviews(A.ctx, { selection: est, theme: "attente" }, TODAY);
     expect(th.rows.map((r) => r.author)).toEqual(["Marie Test"]);
     expect(th.rows[0]!.themes).toEqual(["service", "attente"]);

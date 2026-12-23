@@ -57,7 +57,7 @@ export default async function ReviewPage({ params }: { params: Promise<{ id: str
         title={`Avis de ${r.author ?? "un client anonyme"}`}
         meta={`${sourceLabel(r.source)} · ${frDay(r.reviewedOn)}`}
       />
-      <div className="grid gap-6 xl:grid-cols-[1fr_420px]">
+      <div className="grid gap-6 xl:grid-cols-[1fr_420px] xl:grid-rows-[auto_1fr]">
         <div className="min-w-0 space-y-6">
           <Card>
             <div className="mb-2 flex flex-wrap items-center gap-2">
@@ -171,7 +171,52 @@ export default async function ReviewPage({ params }: { params: Promise<{ id: str
               )}
             </Card>
           )}
-          {manage && (
+        </div>
+        {/* Au téléphone, la réponse vient juste après l'avis ; le suivi interne ensuite (audit de l'appli MARKETING, 23/12). */}
+        {manage && (
+          <div className="min-w-0 space-y-6 xl:col-start-2 xl:row-span-2 xl:row-start-1">
+            <Card>
+              <CardTitle>{r.repliedAt ? "Modifier la réponse" : "Répondre"}</CardTitle>
+              {!r.repliedAt && sent === "negatif" && (
+                <div className="mb-3">
+                  <Alert
+                    tone="warning"
+                    title="Répondez vite et avec calme : les futurs clients lisent surtout les réponses aux avis négatifs."
+                  />
+                </div>
+              )}
+              <ActionForm
+                action={replyAction}
+                hidden={{ id: r.id }}
+                submit={r.repliedAt ? "Enregistrer" : "J'ai publié cette réponse"}
+                buttonClass="inline-flex h-11 items-center rounded-btn bg-accent shadow-accent hover:bg-accent-strong px-4 text-sm font-semibold text-white disabled:opacity-50 lg:h-10"
+              >
+                <ReplyBox name="reply" initial={r.replyText ?? g.draft} forbiddenWords={g.forbiddenWords} />
+                {r.source !== "google" && platformOf(r.source) && (
+                  <a
+                    href={platformOf(r.source)!.manageUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    data-open-platform={r.source}
+                    className="inline-flex h-11 items-center justify-center rounded-btn border border-border px-3 text-sm font-semibold bg-surface shadow-xs hover:border-border-strong hover:bg-surface-2 lg:h-9"
+                  >
+                    Ouvrir {sourceLabel(r.source)}
+                  </a>
+                )}
+                <p className="text-xs text-muted" data-draft-method={g.draftMethod}>
+                  Brouillon préparé selon vos règles de réponses ({r.rating} ★), sans IA. Relisez, copiez sur{" "}
+                  {sourceLabel(r.source)}, puis enregistrez. Une réponse enregistrée ici n&apos;est pas publiée par
+                  ALTAIR (elle annule une publication automatique prévue).{" "}
+                  <Link href="/reputation/reponses" className="text-accent underline">
+                    Réponses aux avis
+                  </Link>
+                </p>
+              </ActionForm>
+            </Card>
+          </div>
+        )}
+        {manage && (
+          <div className="min-w-0 space-y-6 xl:col-start-1">
             <Card data-assign>
               <CardTitle hint="Prise en charge interne : la personne choisie est prévenue dans ALTAIR.">
                 Responsable de l&apos;avis
@@ -224,8 +269,6 @@ export default async function ReviewPage({ params }: { params: Promise<{ id: str
                 )}
               </div>
             </Card>
-          )}
-          {manage && (
             <Card>
               <CardTitle hint="Note visible seulement dans ALTAIR (cause, mesure prise, client recontacté…).">
                 Note interne
@@ -238,48 +281,6 @@ export default async function ReviewPage({ params }: { params: Promise<{ id: str
                   aria-label="Note interne"
                   className="min-h-20 w-full rounded-btn border border-border px-3 py-2 text-base text-fg lg:text-sm"
                 />
-              </ActionForm>
-            </Card>
-          )}
-        </div>
-        {manage && (
-          <div className="min-w-0 space-y-6">
-            <Card>
-              <CardTitle>{r.repliedAt ? "Modifier la réponse" : "Répondre"}</CardTitle>
-              {!r.repliedAt && sent === "negatif" && (
-                <div className="mb-3">
-                  <Alert
-                    tone="warning"
-                    title="Répondez vite et avec calme : les futurs clients lisent surtout les réponses aux avis négatifs."
-                  />
-                </div>
-              )}
-              <ActionForm
-                action={replyAction}
-                hidden={{ id: r.id }}
-                submit={r.repliedAt ? "Enregistrer" : "J'ai publié cette réponse"}
-                buttonClass="inline-flex h-11 items-center rounded-btn bg-accent shadow-accent hover:bg-accent-strong px-4 text-sm font-semibold text-white disabled:opacity-50 lg:h-10"
-              >
-                <ReplyBox name="reply" initial={r.replyText ?? g.draft} forbiddenWords={g.forbiddenWords} />
-                {r.source !== "google" && platformOf(r.source) && (
-                  <a
-                    href={platformOf(r.source)!.manageUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    data-open-platform={r.source}
-                    className="inline-flex h-11 items-center justify-center rounded-btn border border-border px-3 text-sm font-semibold bg-surface shadow-xs hover:border-border-strong hover:bg-surface-2 lg:h-9"
-                  >
-                    Ouvrir {sourceLabel(r.source)}
-                  </a>
-                )}
-                <p className="text-xs text-muted" data-draft-method={g.draftMethod}>
-                  Brouillon préparé selon vos règles de réponses ({r.rating} ★), sans IA. Relisez, copiez sur{" "}
-                  {sourceLabel(r.source)}, puis enregistrez. Une réponse enregistrée ici n&apos;est pas publiée par
-                  ALTAIR (elle annule une publication automatique prévue).{" "}
-                  <Link href="/reputation/reponses" className="text-accent underline">
-                    Réponses aux avis
-                  </Link>
-                </p>
               </ActionForm>
             </Card>
             <Card>

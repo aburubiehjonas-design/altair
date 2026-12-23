@@ -11,49 +11,54 @@ import { SignatureError, signWithMySignature } from "@/lib/services/team/signatu
 import { TransportError, declareNoPass, submitMyPass } from "@/lib/services/team/transport";
 import { readPassText } from "@/lib/team/transport";
 import { asForm } from "@/lib/web/action-args";
+import { uneSeuleFois } from "@/lib/web/une-seule-fois";
 
 /** Le salarié dépose un document sur sa fiche (arrêt maladie, pièce d'identité…). */
 export async function uploadMyFileAction(_p: FormState, f: FormData): Promise<FormState> {
   f = asForm(f);
   const s = await requirePage("self.view");
-  const file = f.get("file");
-  if (!(file instanceof File) || !file.size)
-    return { status: "error", message: "Choisissez un fichier ou prenez une photo." };
-  try {
-    await uploadMyFile(s.ctx, {
-      category: String(f.get("category") ?? ""),
-      title: String(f.get("title") ?? ""),
-      fileName: file.name,
-      bytes: new Uint8Array(await file.arrayBuffer()),
-    });
-  } catch (e) {
-    if (e instanceof SpaceError || e instanceof PermissionDeniedError) return { status: "error", message: e.message };
-    console.error("[mon planning, dépôt]", e);
-    return { status: "error", message: "Erreur technique : le document n'a pas été envoyé." };
-  }
-  revalidatePath("/mon-planning/documents");
-  return { status: "success", message: "Document envoyé à votre responsable." };
+  return uneSeuleFois(f, s.ctx.userId, async () => {
+    const file = f.get("file");
+    if (!(file instanceof File) || !file.size)
+      return { status: "error", message: "Choisissez un fichier ou prenez une photo." };
+    try {
+      await uploadMyFile(s.ctx, {
+        category: String(f.get("category") ?? ""),
+        title: String(f.get("title") ?? ""),
+        fileName: file.name,
+        bytes: new Uint8Array(await file.arrayBuffer()),
+      });
+    } catch (e) {
+      if (e instanceof SpaceError || e instanceof PermissionDeniedError) return { status: "error", message: e.message };
+      console.error("[mon planning, dépôt]", e);
+      return { status: "error", message: "Erreur technique : le document n'a pas été envoyé." };
+    }
+    revalidatePath("/mon-planning/documents");
+    return { status: "success", message: "Document envoyé à votre responsable." };
+  });
 }
 
 /** Demande d'acompte sur salaire (v0.268), envoyée à la direction de l'établissement. */
 export async function requestAdvanceAction(_p: FormState, f: FormData): Promise<FormState> {
   f = asForm(f);
   const s = await requirePage("self.view");
-  try {
-    await requestAdvance(s.ctx, {
-      month: String(f.get("month") ?? ""),
-      amount: String(f.get("amount") ?? ""),
-      note: String(f.get("note") ?? ""),
-    });
-  } catch (e) {
-    if (e instanceof PayrollDeductionError || e instanceof PermissionDeniedError)
-      return { status: "error", message: e.message };
-    if (e instanceof ZodError) return { status: "error", message: e.issues[0]?.message ?? "Saisie invalide." };
-    console.error("[mon planning, acompte]", e);
-    return { status: "error", message: "Erreur technique : la demande n'a pas été envoyée." };
-  }
-  revalidatePath("/mon-planning/acompte");
-  return { status: "success", message: "Demande envoyée à votre responsable." };
+  return uneSeuleFois(f, s.ctx.userId, async () => {
+    try {
+      await requestAdvance(s.ctx, {
+        month: String(f.get("month") ?? ""),
+        amount: String(f.get("amount") ?? ""),
+        note: String(f.get("note") ?? ""),
+      });
+    } catch (e) {
+      if (e instanceof PayrollDeductionError || e instanceof PermissionDeniedError)
+        return { status: "error", message: e.message };
+      if (e instanceof ZodError) return { status: "error", message: e.issues[0]?.message ?? "Saisie invalide." };
+      console.error("[mon planning, acompte]", e);
+      return { status: "error", message: "Erreur technique : la demande n'a pas été envoyée." };
+    }
+    revalidatePath("/mon-planning/acompte");
+    return { status: "success", message: "Demande envoyée à votre responsable." };
+  });
 }
 
 /**
@@ -128,48 +133,50 @@ export async function signWithMySignatureAction(_p: FormState, f: FormData): Pro
 export async function submitMyPassAction(_p: FormState, f: FormData): Promise<FormState> {
   f = asForm(f);
   const s = await requirePage("self.view");
-  const file = f.get("file");
-  if (!(file instanceof File) || !file.size)
-    return { status: "error", message: "Prenez une photo ou choisissez le PDF." };
-  const bytes = new Uint8Array(await file.arrayBuffer());
-  const v = (k: string) => String(f.get(k) ?? "").trim();
-  let read: ReturnType<typeof readPassText> = {};
-  if (bytes[0] === 0x25 && bytes[1] === 0x50) {
-    try {
-      // PDF lu dans un processus borné (audit cyber CX-08) : une « bombe » PDF ne peut plus arrêter le serveur.
-      const { readPdfSandboxed } = await import("@/lib/files/pdf-sandbox");
-      read = readPassText((await readPdfSandboxed(bytes, { merged: true })).merged ?? "");
-    } catch {
-      read = {};
+  return uneSeuleFois(f, s.ctx.userId, async () => {
+    const file = f.get("file");
+    if (!(file instanceof File) || !file.size)
+      return { status: "error", message: "Prenez une photo ou choisissez le PDF." };
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    const v = (k: string) => String(f.get(k) ?? "").trim();
+    let read: ReturnType<typeof readPassText> = {};
+    if (bytes[0] === 0x25 && bytes[1] === 0x50) {
+      try {
+        // PDF lu dans un processus borné (audit cyber CX-08) : une « bombe » PDF ne peut plus arrêter le serveur.
+        const { readPdfSandboxed } = await import("@/lib/files/pdf-sandbox");
+        read = readPassText((await readPdfSandboxed(bytes, { merged: true })).merged ?? "");
+      } catch {
+        read = {};
+      }
     }
-  }
-  const kind = v("kind") || read.kind || "";
-  const amount = v("amount") || read.amount?.replace(".", ",") || "";
-  const coverStart = v("coverStart") || read.coverStart || "";
-  const coverEnd = v("coverEnd") || read.coverEnd || "";
-  if (!amount || !coverStart || !coverEnd)
-    return { status: "error", message: "Indiquez le prix et les dates de validité écrits sur le justificatif." };
-  try {
-    const r = await submitMyPass(
-      s.ctx,
-      { kind: kind as never, amount, coverStart, coverEnd, employerRatePct: "50" },
-      { fileName: file.name, bytes },
-      read.holder ?? null,
-    );
-    revalidatePath("/mon-planning/transport");
-    revalidatePath("/mon-planning/documents");
-    if (r.holderOk === false)
-      return {
-        status: "success",
-        message: "Envoyé. Le nom lu sur le document ne semble pas être le vôtre : votre responsable vérifiera.",
-      };
-    return { status: "success", message: "Envoyé à votre responsable pour vérification." };
-  } catch (e) {
-    if (e instanceof TransportError || e instanceof PermissionDeniedError)
-      return { status: "error", message: e.message };
-    console.error("[mon planning, transport]", e);
-    return { status: "error", message: "Erreur technique : le justificatif n'a pas été envoyé." };
-  }
+    const kind = v("kind") || read.kind || "";
+    const amount = v("amount") || read.amount?.replace(".", ",") || "";
+    const coverStart = v("coverStart") || read.coverStart || "";
+    const coverEnd = v("coverEnd") || read.coverEnd || "";
+    if (!amount || !coverStart || !coverEnd)
+      return { status: "error", message: "Indiquez le prix et les dates de validité écrits sur le justificatif." };
+    try {
+      const r = await submitMyPass(
+        s.ctx,
+        { kind: kind as never, amount, coverStart, coverEnd, employerRatePct: "50" },
+        { fileName: file.name, bytes },
+        read.holder ?? null,
+      );
+      revalidatePath("/mon-planning/transport");
+      revalidatePath("/mon-planning/documents");
+      if (r.holderOk === false)
+        return {
+          status: "success",
+          message: "Envoyé. Le nom lu sur le document ne semble pas être le vôtre : votre responsable vérifiera.",
+        };
+      return { status: "success", message: "Envoyé à votre responsable pour vérification." };
+    } catch (e) {
+      if (e instanceof TransportError || e instanceof PermissionDeniedError)
+        return { status: "error", message: e.message };
+      console.error("[mon planning, transport]", e);
+      return { status: "error", message: "Erreur technique : le justificatif n'a pas été envoyé." };
+    }
+  });
 }
 
 /** « Je n'ai plus d'abonnement » : plus aucune demande jusqu'au prochain dépôt. */

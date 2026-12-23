@@ -110,6 +110,7 @@ export default async function MyAbsences() {
           <ActionForm
             action={requestMyAbsenceAction}
             submit="Envoyer la demande"
+            uneFois
             pending="Envoi…"
             reset
             className="space-y-3"
