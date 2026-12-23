@@ -6,6 +6,7 @@
  * lourd à la fois), travaille dans un dossier isolé effacé à la fin, contrôle chaque fichier produit et ne garde au
  * téléchargement que ceux qui passent le contrôle. Un fichier en échec n'est jamais proposé : son problème est expliqué.
  */
+import { pluriel } from "@/lib/format/pluriel";
 import { toolById } from "./catalog";
 import { PdfEngineError, oneJobAtATime, withWorkDir } from "./exec";
 import { PDF_MAX_FILES, PDF_MAX_TOTAL_BYTES, frBytes } from "./limits";
@@ -41,7 +42,7 @@ export async function runPdfTool(
       tool.minFiles > 1 ? `Choisissez au moins ${tool.minFiles} fichiers.` : "Choisissez un fichier.",
     );
   if (inputs.length > Math.min(tool.maxFiles, PDF_MAX_FILES))
-    throw new PdfEngineError(`${Math.min(tool.maxFiles, PDF_MAX_FILES)} fichier(s) au plus pour cet outil.`);
+    throw new PdfEngineError(`${pluriel(Math.min(tool.maxFiles, PDF_MAX_FILES), "fichier")} au plus pour cet outil.`);
   const total = inputs.reduce((s, f) => s + f.bytes.length, 0);
   if (total > PDF_MAX_TOTAL_BYTES)
     throw new PdfEngineError(`${frBytes(total)} au total, ${frBytes(PDF_MAX_TOTAL_BYTES)} au plus.`);

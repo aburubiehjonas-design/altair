@@ -3,6 +3,7 @@
  * une réservation, un devis, une demande commerciale, un document ou un ticket de caisse importé. Chaque famille n'est cherchée que si le rôle peut la
  * consulter ; tout est filtré par organisation et par établissements accessibles. Lecture seule, 6 résultats par famille.
  */
+import { pluriel } from "@/lib/format/pluriel";
 import { and, asc, desc, eq, inArray, isNull, or, sql } from "drizzle-orm";
 import { readableLevels } from "@/lib/business-docs/rules";
 import { contient } from "@/lib/db/contient";
@@ -73,7 +74,9 @@ export async function globalSearch(
         items: r.rows.slice(0, SEARCH_LIMIT).map((c) => ({
           id: c.id,
           title: [c.firstName, c.lastName].filter(Boolean).join(" "),
-          detail: [c.vip ? "VIP" : "", `${c.visits} visite(s)`, ...c.tags.slice(0, 3)].filter(Boolean).join(" · "),
+          detail: [c.vip ? "VIP" : "", `${pluriel(c.visits, "visite")}`, ...c.tags.slice(0, 3)]
+            .filter(Boolean)
+            .join(" · "),
           href: `/clients/${c.id}`,
         })),
       })),
@@ -184,7 +187,7 @@ export async function globalSearch(
           items: rows.map((x) => ({
             id: x.id,
             title: x.name,
-            detail: `${frDate(x.day)} à ${x.time} · ${x.covers} couvert(s)`,
+            detail: `${frDate(x.day)} à ${x.time} · ${pluriel(x.covers, "couvert")}`,
             href: `/reservations/${x.id}`,
           })),
         })),
@@ -302,7 +305,7 @@ export async function globalSearch(
           items: rows.map((x) => ({
             id: `${x.est}|${x.day}|${x.ref}`,
             title: `Ticket ${x.ref}`,
-            detail: `${frDate(x.day)} · ${x.lines} ligne(s) · ${Money.of(x.ttc).toFixed().replace(".", ",")} € TTC`,
+            detail: `${frDate(x.day)} · ${pluriel(x.lines, "ligne")} · ${Money.of(x.ttc).toFixed().replace(".", ",")} € TTC`,
             href: `/ventes/tickets/detail?${new URLSearchParams({ e: x.est, d: x.day, ref: x.ref })}`,
           })),
         })),

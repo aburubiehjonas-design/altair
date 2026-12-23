@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { ArrowLeft, ArrowRight, List } from "lucide-react";
 import { cn } from "./cn";
+import { nombre } from "@/lib/format/nombre";
 
 /** Lien « Tout afficher » / « Par pages » placé à côté des pages (v0.315, demande du porteur du 10/12/2026). */
 export type ShowAll = { href: string; active: boolean; pagedHref: string };
@@ -67,7 +68,7 @@ export function Pager({
         </span>
       )}
       <span className="text-body font-semibold tabular-nums text-fg" aria-current="page">
-        {page} / {pages}
+        {nombre(page)} / {nombre(pages)}
       </span>
       {all && <ShowAllLink all={all} />}
       {page < pages ? (

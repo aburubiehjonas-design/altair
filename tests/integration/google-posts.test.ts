@@ -561,6 +561,29 @@ describe("validation et publication", () => {
     expect(posts()).toBe(n + 1);
   });
 
+  it("Google ne répond pas pendant l'envoi : vérifié chez Google avant tout nouvel essai, jamais en double", async () => {
+    const at = new Date("2026-12-02T10:00:00Z");
+    const id = await createGooglePost(
+      A.ctx,
+      est2,
+      MANUAL("2026-12-02T09:00", "Actualité créée, réponse de Google perdue."),
+      T,
+    );
+    const n = posts();
+    const lost: typeof fake = async (url, init) => {
+      const r = await fake(url, init);
+      if (init.method === "POST" && url.endsWith("/localPosts")) throw new Error("délai dépassé");
+      return r;
+    };
+    await publishDueGooglePosts(at, null, db, lost);
+    expect(await postOf(id)).toMatchObject({ status: "publishing", attempts: 1 });
+    expect(posts()).toBe(n + 1);
+    // Une heure plus tard : retrouvée chez Google, pas de second envoi.
+    expect((await publishDueGooglePosts(later(60, at), null, db, fake)).reconciled).toBe(1);
+    expect((await postOf(id)).status).toBe("publie");
+    expect(posts()).toBe(n + 1);
+  });
+
   it("démonstration : jamais d'appel à Google, même avec une actualité planifiée et un compte relié", async () => {
     const id = await createGooglePost(D.ctx, estD, MANUAL("2026-12-02T10:00"), T);
     await publishDueGooglePosts(new Date("2026-12-02T10:00:00Z"), null, db, throwing);
@@ -879,5 +902,21 @@ describe("garde-fous : rythme, désactivation, annulation pendant l'envoi, retar
       .where(eq(schema.notifications.organizationId, C.ctx.organizationId));
     expect(notes.some((x) => x.title === "Échec de publication d'une actualité Google")).toBe(true);
     expect(notes.some((x) => /non publiée/.test(x.title))).toBe(true);
+  });
+});
+
+describe("double clic (tour 6 Marketing)", () => {
+  it("la même actualité enregistrée deux fois de suite n'est prévue qu'une fois", async () => {
+    const input = {
+      ...MANUAL("2026-12-04T10:00"),
+      summary: "Nouvelle carte d'hiver : soupe à l'oignon et pot-au-feu.",
+    };
+    const first = await createGooglePost(A.ctx, est1, input, T);
+    await expect(createGooglePost(A.ctx, est1, input, T)).rejects.toThrow(/déjà prévue/);
+    const n = await db
+      .select({ id: schema.googlePosts.id })
+      .from(schema.googlePosts)
+      .where(and(eq(schema.googlePosts.establishmentId, est1), eq(schema.googlePosts.summary, input.summary)));
+    expect(n.map((r) => r.id)).toEqual([first]);
   });
 });

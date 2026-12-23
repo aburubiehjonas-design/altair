@@ -19,6 +19,8 @@ import {
   receptionCategoryLabel,
   type ReceptionGoods,
   dlcExpired,
+  formatRange,
+  formatTemperature,
   freshness,
   isConform,
   parseTemperature,
@@ -445,7 +447,8 @@ export async function recordTemperatures(
     // Hors plage : une action corrective suivie est ouverte (à clôturer après retour en plage) et les responsables HACCP sont prévenus.
     const bad = inserted.filter((r) => !r.conform);
     if (bad.length) {
-      const fmt = (v: string | null) => (v === null ? "…" : v.replace("-", "−"));
+      // Tour 8 HACCP (v0.863) : « −20,0 °C hors plage (≤ −18 °C) » et non « -20.0 °C hors plage (… à −18.0 °C) » dans
+      // la cloche, l'e-mail et le registre des actions correctives.
       const who = await membersWith(tx, ctx.organizationId, "haccp.manage", data.establishmentId, ctx.userId);
       for (const r of bad) {
         const q = byId.get(r.equipmentId)!;
@@ -455,7 +458,7 @@ export async function recordTemperatures(
           source: "releve_hors_plage",
           sourceId: r.id,
           dedupKey: `releve:${r.id}`,
-          title: `${q.name} : ${fmt(r.temperature)} °C hors plage (${fmt(r.tempMin)} à ${fmt(r.tempMax)} °C)`,
+          title: `${q.name} : ${formatTemperature(r.temperature)} hors plage (${formatRange(r.tempMin, r.tempMax)})`,
           detail: `Action immédiate indiquée : ${r.correctiveAction ?? "—"}. À clôturer après un relevé revenu dans la plage ; en cas de panne, déclarez-la dans Maintenance.`,
           detectedAt: r.readAt,
           createdBy: ctx.userId,
@@ -463,7 +466,7 @@ export async function recordTemperatures(
         await dispatchNotification(tx, ctx.organizationId, who, {
           category: "hygiene",
           kind: "temperature_hors_plage",
-          title: `${q.name} : ${fmt(r.temperature)} °C hors plage`,
+          title: `${q.name} : ${formatTemperature(r.temperature)} hors plage`,
           body: `Action indiquée : ${r.correctiveAction ?? "—"}`,
           href: `/haccp/temperatures?e=${data.establishmentId}`,
         });

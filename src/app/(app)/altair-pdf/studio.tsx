@@ -278,7 +278,7 @@ export function Studio(props: {
         type="button"
         onClick={() => toggleFav(t.id)}
         aria-pressed={favs.includes(t.id)}
-        aria-label={favs.includes(t.id) ? `Retirer ${t.label} des favoris` : `Ajouter ${t.label} aux favoris`}
+        aria-label={favs.includes(t.id) ? `Retirer « ${t.label} » des favoris` : `Ajouter « ${t.label} » aux favoris`}
         className="absolute right-1 top-1/2 grid h-11 w-11 -translate-y-1/2 place-items-center rounded-full text-muted hover:text-warning lg:h-8 lg:w-8"
       >
         <Star className={`h-4 w-4 ${favs.includes(t.id) ? "fill-warning text-warning" : ""}`} aria-hidden />

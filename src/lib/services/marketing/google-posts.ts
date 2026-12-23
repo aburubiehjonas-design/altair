@@ -750,6 +750,24 @@ export async function createGooglePost(
   const at = parseLocalDateTime(input.scheduledFor);
   if (at.getTime() < now.getTime() - 60_000) throw new GooglePostError("La date de publication est passée.");
   return dbx.transaction(async (tx) => {
+    // Double clic ou deux onglets (tour 6 Marketing) : la même actualité enregistrée deux fois partirait deux fois sur
+    // Google. Verrou par établissement, puis refus d'un texte identique déjà prévu depuis moins de 10 minutes.
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`google_post:${establishmentId}`}))`);
+    const [twin] = await tx
+      .select({ id: P.id })
+      .from(P)
+      .where(
+        and(
+          eq(P.organizationId, ctx.organizationId),
+          eq(P.establishmentId, establishmentId),
+          eq(P.summary, content.summary),
+          eq(P.status, "planifie"),
+          gte(P.createdAt, new Date(now.getTime() - 10 * 60_000)),
+        ),
+      )
+      .limit(1);
+    if (twin)
+      throw new GooglePostError("Cette actualité est déjà prévue (enregistrée à l'instant) : rien n'est ajouté.");
     const [r] = await tx
       .insert(P)
       .values({
@@ -1990,7 +2008,7 @@ async function reconcile(
         }
       : {
           status: "echec",
-          lastError: "Publication interrompue et introuvable chez Google : nouvel essai.",
+          lastError: `Publication interrompue et introuvable chez Google${final ? "." : " : nouvel essai."}`,
           nextAttemptAt: final ? null : now,
         };
     await tx
@@ -2006,6 +2024,15 @@ async function reconcile(
       after: { found: !!found, googleName: found?.name ?? null },
     });
   });
+  if (!found && final)
+    await alert(
+      dbx,
+      p.organizationId,
+      p.establishmentId,
+      "Échec de publication d'une actualité Google",
+      "Google n'a pas répondu et l'actualité n'est pas en ligne.",
+      `/reputation/actualites/${p.id}`,
+    );
   return found ? "reconciled" : "failed";
 }
 
@@ -2205,6 +2232,18 @@ async function publishOne(
         }))
       )
         return null;
+      return "waiting";
+    }
+    // Pas de réponse de Google (délai dépassé, coupure, panne) : l'actualité est peut-être créée. Elle reste « en cours »
+    // et `reconcile` la cherche chez Google avant tout nouvel essai, pour ne jamais la publier deux fois.
+    if (e instanceof GoogleError && e.retryable && (e.status === null || e.status === 502 || e.status === 504)) {
+      await dbx
+        .update(P)
+        .set({
+          lastError: "Google n'a pas répondu : ALTAIR vérifie si l'actualité est en ligne avant de réessayer.",
+          updatedAt: now,
+        })
+        .where(and(eq(P.id, p.id), eq(P.status, "publishing")));
       return "waiting";
     }
     // Droits insuffisants sur la fiche (403) ou autre erreur définitive : échec, alerte, jamais d'attente sans fin.

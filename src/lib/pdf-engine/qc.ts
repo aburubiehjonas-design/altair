@@ -8,6 +8,7 @@
  * texte conservé (part des mots retrouvés), montants conservés, caractères spéciaux (€, accents).
  * Image : format réel, décodage complet, dimensions attendues.
  */
+import { pluriel } from "@/lib/format/pluriel";
 import { readFile, readdir, stat } from "node:fs/promises";
 import { join } from "node:path";
 import { runEngine, qpdfArgFile } from "./exec";
@@ -229,7 +230,10 @@ export async function checkPdf(dir: string, file: string, expect: PdfExpectation
         checks.push({
           label: "Caractères spéciaux (€, accents)",
           status: sa >= sb * 0.98 ? "ok" : "attention",
-          detail: sa >= sb * 0.98 ? undefined : `${sb - sa} caractère(s) spécial(aux) non retrouvé(s)`,
+          detail:
+            sa >= sb * 0.98
+              ? undefined
+              : `${pluriel(sb - sa, "caractère spécial non retrouvé", "caractères spéciaux non retrouvés")}`,
         });
     }
   }

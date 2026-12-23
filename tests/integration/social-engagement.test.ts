@@ -136,6 +136,13 @@ describe("commentaires (v0.699)", () => {
       .where(and(eq(schema.auditLog.organizationId, A.org.id), eq(schema.auditLog.action, "social.comment_reply")));
     expect(audit).toHaveLength(1);
   });
+
+  it("ne répond jamais deux fois au même commentaire (déjà répondu par la page)", async () => {
+    const done = (await listRecentComments(A.ctx, est, "instagram", NOW))!.posts[0]!.comments.find((c) => c.answered)!;
+    await expect(
+      replyToPostComment(A.ctx, { postId: post, network: "instagram", commentId: done.id, message: "Merci encore" }),
+    ).rejects.toThrow(/déjà une réponse/);
+  });
 });
 
 describe("recopier une publication (v0.699)", () => {
@@ -227,5 +234,21 @@ describe("comparer son compte Instagram (v0.699)", () => {
       error: expect.stringMatching(/non professionnel/),
     });
     expect(await getCompetitorBenchmark(A.ctx, est2)).toBeNull();
+  });
+});
+
+describe("accès Meta illisible (tour 6 Marketing)", () => {
+  it("la page s'affiche sans erreur et la connexion passe « en erreur, à relier »", async () => {
+    const IC = schema.integrationConnections;
+    await db
+      .update(IC)
+      .set({ secretEnc: "v1:illisible" })
+      .where(and(eq(IC.organizationId, A.org.id), eq(IC.provider, "meta"), eq(IC.establishmentId, est)));
+    expect(await listRecentComments(A.ctx, est, null, NOW)).toBeNull();
+    const [c] = await db
+      .select({ status: IC.status, lastError: IC.lastError })
+      .from(IC)
+      .where(and(eq(IC.organizationId, A.org.id), eq(IC.provider, "meta"), eq(IC.establishmentId, est)));
+    expect(c).toMatchObject({ status: "error", lastError: expect.stringMatching(/reliez de nouveau/) });
   });
 });

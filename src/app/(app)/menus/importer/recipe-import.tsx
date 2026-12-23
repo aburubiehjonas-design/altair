@@ -1,4 +1,5 @@
 "use client";
+import { pluriel } from "@/lib/format/pluriel";
 import { envoiRefuse } from "@/lib/web/poids-envoi";
 import { useRef, useState, useTransition } from "react";
 import Link from "next/link";
@@ -163,7 +164,8 @@ export function RecipeImport() {
         <div className="space-y-3">
           <p className="text-sm">
             <strong>{plan.recipes.length}</strong> fiche{plan.recipes.length > 1 ? "s" : ""} lue
-            {plan.recipes.length > 1 ? "s" : ""} : {plan.recipes.filter((r) => r.status === "ready").length} prête(s),{" "}
+            {plan.recipes.length > 1 ? "s" : ""} :{" "}
+            {pluriel(plan.recipes.filter((r) => r.status === "ready").length, "prête")},{" "}
             {plan.recipes.filter((r) => r.status === "blocked").length} à corriger,{" "}
             {plan.recipes.filter((r) => r.status === "exists").length} déjà dans ALTAIR.
             {plan.newProducts.length > 0 && (

@@ -2,6 +2,7 @@
  * Planning (lot 4, étape 2) : shifts, repos et absences, duplication et publication de semaine, contrôles HCR, compteurs.
  * Lecture : team.view. Écriture : team.manage. Toute écriture est auditée et marque la semaine « modifiée depuis publication ».
  */
+import { pluriel } from "@/lib/format/pluriel";
 import type { ABSENCE_KIND_CODES } from "@/lib/db/value-lists";
 type AbsenceKindCode = (typeof ABSENCE_KIND_CODES)[number];
 import { allFor } from "@/lib/db/concurrency";
@@ -41,7 +42,7 @@ import { planningWithdrawnMail } from "@/lib/mail/messages";
 import { buildSessions, parisHHMM, workedMinutes as clockWorkedMinutes, type ClockKind } from "@/lib/team/clock";
 import { chooseDayMinutes } from "@/lib/team/day-hours";
 import { renderPlanningPdf } from "@/lib/team/planning-pdf";
-import { hourBankBalances, hourBankEnabled } from "@/lib/services/team/hour-bank";
+import { hourBankBalances, hourBankEnabled, hourBankYear, hourBankYearStart } from "@/lib/services/team/hour-bank";
 import { renderMonthPlanningXlsx } from "@/lib/team/planning-month-xlsx";
 import { monthSignatures } from "@/lib/services/team/planning-signatures";
 import {
@@ -914,7 +915,7 @@ export async function getWeek(ctx: AccessContext, establishmentId: string, anyDa
             employeeId: r.employee.id,
             date: s.date,
             level: "warning",
-            message: `Temps partiel : horaire du ${s.date.split("-").reverse().slice(0, 2).join("/")} changé ${left === 0 ? "le jour même" : `${left} jour(s) avant`}, délai de prévenance de 7 jours (3 avec son accord écrit)`,
+            message: `Temps partiel : horaire du ${s.date.split("-").reverse().slice(0, 2).join("/")} changé ${left === 0 ? "le jour même" : `${pluriel(left, "jour")} avant`}, délai de prévenance de 7 jours (3 avec son accord écrit)`,
           });
       }
     for (const s of r.shifts)
@@ -2586,7 +2587,8 @@ export async function monthPlanningXlsx(
 
 /**
  * Écart cumulé (heures faites − heures du contrat) par salarié, du 1er janvier (ou du début du contrat) jusqu'à la fin
- * de la semaine affichée. Heures réelles si le shift est validé, sinon planifiées. Contrat sans durée hebdomadaire : null.
+ * de la semaine affichée. Même règle que la paie : heures validées, sinon pointées, sinon planifiées. Contrat sans durée
+ * hebdomadaire : null.
  * Indicateur de gestion : ni la paie, ni un décompte d'heures supplémentaires.
  */
 
@@ -2600,7 +2602,8 @@ export async function cumulativeBalances(
   await requireEstablishment(ctx, establishmentId, dbx);
   const monday = mondayOf(isoDate.parse(anyDate)),
     sunday = addDays(monday, 6);
-  const yearStart = `${sunday.slice(0, 4)}-01-01`;
+  // Semaines entières de l'année de leur lundi, comme la bande d'heures et la paie : la semaine du Nouvel An n'est pas coupée.
+  const yearStart = hourBankYearStart(hourBankYear(monday));
   const emps = await dbx
     .select({ id: schema.employees.id })
     .from(schema.employees)
@@ -2647,7 +2650,7 @@ export async function cumulativeBalances(
     noShow: boolean;
     validatedAt: Date | null;
   };
-  const [contracts, shiftRows, absences] = await allFor(dbx, [
+  const [contracts, shiftRows, absences, clockedDays] = await allFor(dbx, [
     () => dbx.select().from(schema.employeeContracts).where(inArray(schema.employeeContracts.employeeId, ids)),
     // Une année de shifts lue une fois et additionnée par salarié et par semaine dans la base (~1 000 lignes au lieu de
     // ~14 000 par page) ; les rares lignes à part (changement d'heure, heure mal formée) reviennent telles quelles.
@@ -2699,6 +2702,38 @@ export async function cumulativeBalances(
             lte(schema.planningAbsences.date, sunday),
           ),
         ),
+    // Journées pointées pas entièrement validées (ou sans shift) : pointages et shifts regroupés par jour dans la base, une
+    // ligne par journée au lieu d'une par pointage (K-830).
+    async () =>
+      (
+        await dbx.execute(sql`with p as materialized (
+          select employee_id, establishment_id, day,
+            json_agg(json_build_array(kind, extract(epoch from at) * 1000) order by at) as punches
+          from ${schema.clockEvents}
+          where organization_id = ${ctx.organizationId} and status = 'ok'
+            and employee_id in (${sql.join(
+              ids.map((i) => sql`${i}::uuid`),
+              sql`, `,
+            )})
+            and day >= ${yearStart}::date and day <= ${sunday}::date
+          group by 1, 2, 3), s as materialized (
+          select employee_id, establishment_id, date, bool_and(validated_at is not null) as done,
+            json_agg(json_build_object('date', to_char(date, 'YYYY-MM-DD'), 'startTime', start_time, 'endTime', end_time,
+              'breakMinutes', break_minutes, 'actualStart', actual_start, 'actualEnd', actual_end,
+              'actualBreakMinutes', actual_break_minutes, 'noShow', no_show, 'validatedAt', validated_at)) as shifts
+          from ${S}
+          where organization_id = ${ctx.organizationId}
+            and employee_id in (${sql.join(
+              ids.map((i) => sql`${i}::uuid`),
+              sql`, `,
+            )})
+            and date >= ${yearStart}::date and date <= ${sunday}::date
+          group by 1, 2, 3)
+        select p.employee_id as "employeeId", to_char(p.day, 'YYYY-MM-DD') as "day", p.punches as "punches",
+          coalesce(s.shifts, '[]'::json) as "shifts"
+        from p left join s on s.employee_id = p.employee_id and s.establishment_id = p.establishment_id and s.date = p.day
+        where s.done is not true`)
+      ).rows as { employeeId: string; day: string; punches: [ClockKind, number][]; shifts: Odd[] }[],
   ]);
   // Minutes faites par salarié et par lundi, et premier jour planifié de chaque salarié.
   const doneBy = new Map<string, Map<string, number>>(),
@@ -2717,6 +2752,18 @@ export async function cumulativeBalances(
     }
     const s = { ...r.odd, validatedAt: r.odd.validatedAt ? new Date(r.odd.validatedAt) : null };
     addDone(s.employeeId, mondayOf(s.date), s.validatedAt ? (realWorkedMinutes(s) ?? 0) : workedMinutes(s), s.date);
+  }
+  // Les heures pointées remplacent celles comptées ci-dessus pour la journée (même choix que `chooseDayMinutes`).
+  for (const d of clockedDays) {
+    const clocked = clockWorkedMinutes(
+      buildSessions(d.punches.map(([kind, at]) => ({ kind, at: new Date(at) }))).sessions,
+    );
+    if (!clocked) continue;
+    const counted = d.shifts.reduce((n, x) => {
+      const s = { ...x, validatedAt: x.validatedAt ? new Date(x.validatedAt) : null };
+      return n + (s.validatedAt ? (realWorkedMinutes(s) ?? 0) : workedMinutes(s));
+    }, 0);
+    addDone(d.employeeId, mondayOf(d.day), clocked - counted, d.day);
   }
   const absencesBy = new Map<string, Map<string, typeof absences>>();
   for (const a of absences) {

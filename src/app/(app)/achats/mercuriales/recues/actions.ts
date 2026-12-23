@@ -1,4 +1,5 @@
 "use server";
+import { pluriel } from "@/lib/format/pluriel";
 import { revalidatePath } from "next/cache";
 import { requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
@@ -59,7 +60,7 @@ export async function applyPendingAction(_p: FormState, f: FormData): Promise<Fo
     refresh();
     return {
       status: "success",
-      message: `${r.applied} prix appliqué${r.applied > 1 ? "s" : ""}${r.left ? `, ${r.left} ligne(s) encore à vérifier` : ""}.`,
+      message: `${r.applied} prix appliqué${r.applied > 1 ? "s" : ""}${r.left ? `, ${pluriel(r.left, "ligne")} encore à vérifier` : ""}.`,
     };
   } catch (e) {
     return fail(e);

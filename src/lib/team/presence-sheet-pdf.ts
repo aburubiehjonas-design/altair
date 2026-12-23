@@ -4,6 +4,7 @@
  * avec la signature tracée sur la borne à l'arrivée quand elle est encore gardée (31 jours). En bas : totaux et
  * signature du planning par le salarié (image, date et heure). Pensée pour un contrôle URSSAF.
  */
+import { pluriel } from "@/lib/format/pluriel";
 import { createHash } from "node:crypto";
 import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFImage, type PDFPage, type RGB } from "pdf-lib";
 import { cleaner, fit } from "./planning-month-pdf";
@@ -203,7 +204,7 @@ export async function renderPresenceSheetPdf(p: PresencePdfInput): Promise<Uint8
     put(page, r.employee.team, M, y - 24, { size: 8, color: MUTED });
     put(
       page,
-      `Prévu ${fmtHours(r.plannedMin)} · Réalisé ${fmtHours(r.workedMin)} · ${r.daysPresent} jour(s) de présence · ${r.daysEmarged} émargé(s)${r.daysMissing ? ` · ${r.daysMissing} sans pointage` : ""}`,
+      `Prévu ${fmtHours(r.plannedMin)} · Réalisé ${fmtHours(r.workedMin)} · ${pluriel(r.daysPresent, "jour")} de présence · ${pluriel(r.daysEmarged, "émargé")}${r.daysMissing ? ` · ${r.daysMissing} sans pointage` : ""}`,
       M,
       y - 12,
       { size: 8, color: MUTED, width: W - 2 * M, align: "right" },

@@ -58,11 +58,13 @@ export default async function RhMonthClosePage({
   if (!est) return <EmptyState title="Aucun établissement" />;
   const raw = typeof sp.mois === "string" ? sp.mois : "";
   const month = /^\d{4}-(0[1-9]|1[0-2])$/.test(raw) ? raw : defaultCloseMonth(todayParis());
-  const v = await monthCloseView(s.ctx, est.id, month);
-  // Audit RH v0.630 (RHA-P0-2) : verrou du mois, même sans le pack Finance.
-  const lock = await rhMonthLock(s.ctx, est.id, month);
-  // Audit RH du 20/12 (lot 3, maquette validée par Jonas) : suivi après l'envoi, sans rien saisir.
-  const follow = await monthFollowUp(s.ctx, est.id, month);
+  const [v, lock, follow] = await Promise.all([
+    monthCloseView(s.ctx, est.id, month),
+    // Audit RH v0.630 (RHA-P0-2) : verrou du mois, même sans le pack Finance.
+    rhMonthLock(s.ctx, est.id, month),
+    // Audit RH du 20/12 (lot 3, maquette validée par Jonas) : suivi après l'envoi, sans rien saisir.
+    monthFollowUp(s.ctx, est.id, month),
+  ]);
   const slips = follow.payslips;
   const canLock = canLockRhMonth(s.ctx);
   const monthOver = monthBounds(month).to < todayParis();
@@ -372,7 +374,7 @@ export default async function RhMonthClosePage({
                   title: "Bulletins déposés",
                   detail: !slips?.missing.length
                     ? "Tous dans le dossier des salariés"
-                    : `Manque : ${slips.missing.slice(0, 3).join(", ")}${slips.missing.length > 3 ? ` et ${slips.missing.length - 3} autre(s)` : ""}`,
+                    : `Manque : ${slips.missing.slice(0, 3).join(", ")}${slips.missing.length > 3 ? ` et ${pluriel(slips.missing.length - 3, "autre")}` : ""}`,
                   href: `/rh/bulletins?${q}`,
                 },
                 {

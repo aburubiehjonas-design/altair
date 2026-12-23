@@ -360,8 +360,9 @@ describe("heures réelles et compteurs", () => {
 
   it("cumul d'écart avec le contrat depuis la première semaine planifiée", async () => {
     const b = await cumulativeBalances(A.ctx, est, MON);
-    // Contrat de 35 h depuis le 02/11, mais rien n'est planifié avant la semaine du 16/11 : 1 semaine due (35 h), un shift de 9 h 30.
-    expect(b.get(cook)).toEqual({ minutes: 570 - 35 * 60, since: "2026-11-16" });
+    // Contrat de 35 h depuis le 02/11, mais rien n'est planifié avant la semaine du 16/11 : 1 semaine due (35 h) ;
+    // le shift de 9 h 30 pas encore validé a été pointé 9 h 58 : ce sont les heures pointées qui comptent (K-830).
+    expect(b.get(cook)).toEqual({ minutes: 598 - 35 * 60, since: "2026-11-16" });
   });
 
   it("couleurs : celle du shift, sinon celle de l'équipe", () => {

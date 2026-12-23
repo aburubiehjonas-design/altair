@@ -1,3 +1,4 @@
+import { pluriel } from "@/lib/format/pluriel";
 import Link from "next/link";
 import { Badge, Card, CardTitle, Input, tableClass } from "@/components/ui/primitives";
 import { ActionForm } from "@/components/ui/action-form";
@@ -76,9 +77,9 @@ export function NutritionCard({
           </table>
           <p className="mt-2 text-xs text-muted">
             {n.coveragePct !== null ? `${n.coveragePct} % du poids des ingrédients couvert. ` : ""}
-            {n.linesNoFood ? `${n.linesNoFood} ingrédient(s) sans aliment reconnu. ` : ""}
+            {n.linesNoFood ? `${pluriel(n.linesNoFood, "ingrédient")} sans aliment reconnu. ` : ""}
             {n.linesUnknownWeight
-              ? `${n.linesUnknownWeight} ingrédient(s) sans poids connu (pièce sans contenance). `
+              ? `${pluriel(n.linesUnknownWeight, "ingrédient")} sans poids connu (pièce sans contenance). `
               : ""}
             {n.volumeApprox ? "Volumes comptés 1 ml = 1 g. " : ""}
             {n.belowThreshold ? "Valeurs « traces » ou « < seuil » comptées 0. " : ""}

@@ -1,3 +1,4 @@
+import { pluriel } from "@/lib/format/pluriel";
 import { D, toDecimal } from "./decimal";
 import { Money } from "./money";
 import { type DataStatus, type Figure, type Period, type Reliability, weakestStatus } from "./data-status";
@@ -552,7 +553,7 @@ function kpisOf(fig: Fig, ls: readonly DetailLineInput[]): SalesDetail["kpis"] {
   const v1 = ls.filter((x) => (x.formatVersion ?? 1) !== 2).length;
   const ticketRel: Reliability = v1 === 0 ? "high" : "medium";
   const ticketWarn = v1
-    ? [`${v1} ligne(s) au format v1 : leur colonne « reference » est supposée être un numéro de ticket.`]
+    ? [`${pluriel(v1, "ligne")} au format v1 : leur colonne « reference » est supposée être un numéro de ticket.`]
     : [];
   const none = ls.length === 0;
   const avgTicket = !none && a.tickets > 0 ? a.ttc.div(a.tickets).round().toFixed() : null;
@@ -952,7 +953,9 @@ function productsOf(
   const allTickets = new Set(ls.map(ticketKeyOf)).size;
   const cov = new D(withProduct).div(ls.length);
   const rel = coverageReliability(cov);
-  const covWarn = cov.lt(1) ? [`${ls.length - withProduct} ligne(s) sans produit : exclues du classement.`] : [];
+  const covWarn = cov.lt(1)
+    ? [`${pluriel(ls.length - withProduct, "ligne")} sans produit : exclues du classement.`]
+    : [];
   const entries = [...cur.entries()].sort(
     (a, b) => b[1].ht.compare(a[1].ht) || a[1].label.localeCompare(b[1].label, "fr"),
   );
@@ -994,7 +997,7 @@ function productsOf(
           ? [V2_MISSING("« quantite »")]
           : qtyOk
             ? []
-            : [`${v.lines - v.qtyLines} ligne(s) sans quantité : total sous-estimé.`],
+            : [`${pluriel(v.lines - v.qtyLines, "ligne")} sans quantité : total sous-estimé.`],
       ),
       ht: fig(
         `${id}_ht`,
@@ -1195,7 +1198,7 @@ function heatmapOf(fig: Fig, ls: readonly DetailLineInput[]): Heatmap {
   }
   const cov = new D(timed.length).div(ls.length);
   const rel = coverageReliability(cov);
-  const warn = cov.lt(1) ? [`${ls.length - timed.length} ligne(s) sans heure : hors grille.`] : [];
+  const warn = cov.lt(1) ? [`${pluriel(ls.length - timed.length, "ligne")} sans heure : hors grille.`] : [];
   const cells = new Map<string, DetailLineInput[]>();
   for (const x of timed) {
     const k = `${isoWeekday(x.businessDate)}|${Number(x.soldTime!.slice(0, 2))}`;

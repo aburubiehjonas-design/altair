@@ -3,12 +3,21 @@ import type { Metadata } from "next";
 import { requirePage } from "@/lib/auth/session";
 import { listHaccpArchives } from "@/lib/services/haccp/haccp-archive";
 import { todayParis } from "@/lib/web/scope";
-import { Card, CardTitle, EmptyState, PageHeader } from "@/components/ui/primitives";
+import { Alert, Card, CardTitle, EmptyState, PageHeader } from "@/components/ui/primitives";
 import { loadScope } from "../../scope-data";
 import { listSealedExports } from "@/lib/services/haccp/haccp-seal";
 
 export const metadata: Metadata = { title: "Dossier HACCP" };
 const fr = (iso: string) => iso.split("-").reverse().join("/");
+/** Refus du téléchargement renvoyé par /haccp/dossier/pdf (tour 7 HACCP, v0.863) : codes fixes, jamais un texte de l'adresse. */
+const REFUS: Record<string, string> = {
+  etablissement: "Choisissez un établissement dans la liste.",
+  periode: "Période invalide : la date « Du » doit être avant la date « Au ».",
+  longue: "Période trop longue : un an au maximum par dossier. Découpez-la en plusieurs dossiers.",
+  trop: "Trop d'enregistrements sur la période pour un seul dossier. Découpez la période en plusieurs dossiers.",
+  introuvable: "Établissement introuvable ou inaccessible.",
+};
+const isDay = (v: unknown): v is string => typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v);
 const minus = (iso: string, n: number) =>
   new Date(Date.parse(`${iso}T00:00:00Z`) - n * 86_400_000).toISOString().slice(0, 10);
 
@@ -18,7 +27,9 @@ export default async function DossierPage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const s = await requirePage("haccp.view");
-  const scope = await loadScope(s.ctx, await searchParams, { allowAll: false });
+  const sp = await searchParams;
+  const scope = await loadScope(s.ctx, sp, { allowAll: false });
+  const refus = typeof sp.refus === "string" ? (REFUS[sp.refus] ?? null) : null;
   const today = todayParis();
   const estId = scope.selection ?? scope.establishments[0]?.id ?? null;
   const sealed = estId ? await listSealedExports(s.ctx, estId) : [];
@@ -44,6 +55,13 @@ export default async function DossierPage({
       ) : (
         <Card className="max-w-xl">
           <CardTitle>Éditer le dossier</CardTitle>
+          {refus && (
+            <div className="mb-4">
+              <Alert tone="danger" title="PDF non téléchargé">
+                {refus}
+              </Alert>
+            </div>
+          )}
           <form method="get" action="/haccp/dossier/pdf" className="space-y-4">
             <div>
               <label htmlFor="d-e" className="mb-1.5 block text-meta font-medium text-fg">
@@ -67,7 +85,7 @@ export default async function DossierPage({
                   name="from"
                   type="date"
                   required
-                  defaultValue={minus(today, 30)}
+                  defaultValue={isDay(sp.from) && sp.from <= today ? sp.from : minus(today, 30)}
                   max={today}
                   className={input}
                 />
@@ -76,7 +94,15 @@ export default async function DossierPage({
                 <label htmlFor="d-t" className="mb-1.5 block text-meta font-medium text-fg">
                   Au
                 </label>
-                <input id="d-t" name="to" type="date" required defaultValue={today} max={today} className={input} />
+                <input
+                  id="d-t"
+                  name="to"
+                  type="date"
+                  required
+                  defaultValue={isDay(sp.to) && sp.to <= today ? sp.to : today}
+                  max={today}
+                  className={input}
+                />
               </div>
             </div>
             <p className="text-xs text-muted">

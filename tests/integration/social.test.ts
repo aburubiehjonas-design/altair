@@ -340,6 +340,41 @@ describe("réseaux sociaux : publication sans accès Meta puis avec accès véri
     expect((await getPost(A.ctx, id)).status).toBe("annule");
   });
 
+  it("Meta ne répond pas à la mise en ligne : pas de second envoi automatique, l'équipe est prévenue", async () => {
+    const v = await saveVisual(A.ctx, {
+      establishmentId: est,
+      template: "plat",
+      format: "carre",
+      content: { name: "Tarte", description: "Maison" },
+    });
+    const at = new Date(NOW.getTime() + 3_600_000);
+    const id = await schedulePost(
+      A.ctx,
+      { visualId: v, networks: ["instagram", "facebook"], caption: "Tarte", scheduledAt: local(at) },
+      NOW,
+    );
+    await attachPostImage(A.ctx, id, png(1080, 1080));
+    const live: string[] = [];
+    const lost: MetaFetcher = async (url, init) => {
+      const path = new URL(url).pathname;
+      const reply = (body: unknown) => ({ status: 200, text: async () => JSON.stringify(body) });
+      if (init.method === "GET") return reply({ status_code: "FINISHED", permalink: "https://www.instagram.com/p/x" });
+      if (path.endsWith("/media")) return reply({ id: "11112222" });
+      live.push(path.split("/").pop()!);
+      if (path.endsWith("/media_publish")) return reply({ id: "33334444" });
+      throw new Error("délai dépassé");
+    };
+    const t = new Date(NOW.getTime() + 2 * 3_600_000);
+    await runSocialPublisher(t, "https://altair.test", db, lost);
+    await runSocialPublisher(t, "https://altair.test", db, lost);
+    expect(live).toEqual(["media_publish", "photos"]);
+    const p = await getPost(A.ctx, id);
+    expect(p).toMatchObject({ status: "partiel", attempts: 1 });
+    expect(p.lastError).toMatch(/peut-être déjà en ligne/);
+    const told = await db.select().from(schema.notifications).where(eq(schema.notifications.kind, "social_echec"));
+    expect(told.filter((x) => x.href === `/reseaux-sociaux/${id}`).length).toBeGreaterThan(0);
+  });
+
   it("déconnexion : jeton effacé, retour en attente d'accès", async () => {
     await disconnectMeta(A.ctx, est);
     expect((await getMetaStatus(A.ctx, est)).state).toBe("awaiting");
@@ -794,6 +829,21 @@ describe("Instagram et Facebook (v0.449) : connexion en un clic, photothèque, c
       },
       NOW,
     );
+    // Double clic (tour 6 Marketing) : la même publication n'est pas prévue deux fois.
+    await expect(
+      schedulePhotoPost(
+        A.ctx,
+        {
+          establishmentId: est,
+          mediaIds: [photos[0]!, photos[1]!, photos[2]!],
+          kind: "carrousel",
+          networks: ["facebook", "instagram"],
+          caption: "Trois moments",
+          scheduledAt: at,
+        },
+        NOW,
+      ),
+    ).rejects.toThrow(/déjà prévue/);
     const story = await schedulePhotoPost(
       A.ctx,
       {

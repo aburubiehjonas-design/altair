@@ -1,3 +1,4 @@
+import { pluriel } from "@/lib/format/pluriel";
 import { haccpDashboard } from "@/lib/services/haccp/haccp";
 import { openedProductsWatch } from "@/lib/services/haccp/haccp-opened";
 import { routineStats } from "@/lib/services/haccp/haccp-routines";
@@ -25,7 +26,7 @@ export async function haccpAlerts(a: AlertScope, out: AlertItem[]): Promise<void
       out.push({
         kind: "haccp",
         severity: "danger",
-        title: `${h.name} : ${h.nonConform7d} non-conformité(s) HACCP`,
+        title: `${h.name} : ${pluriel(h.nonConform7d, "non-conformité")} HACCP`,
         detail: "Relevés hors plage ou livraisons non conformes sur les 7 derniers jours.",
         href: `/haccp/temperatures?e=${h.establishmentId}&nc=1`,
         date: null,
@@ -35,7 +36,7 @@ export async function haccpAlerts(a: AlertScope, out: AlertItem[]): Promise<void
       out.push({
         kind: "haccp",
         severity: "danger",
-        title: `${h.name} : ${r.nonConform7d} liste(s) de contrôle avec « Non » ou huile(s) non conforme(s)`,
+        title: `${h.name} : ${pluriel(r.nonConform7d, "liste")} de contrôle avec « Non » ou huile non conforme`,
         detail: "Sur les 7 derniers jours.",
         href: `/haccp?e=${h.establishmentId}`,
         date: null,
@@ -45,7 +46,7 @@ export async function haccpAlerts(a: AlertScope, out: AlertItem[]): Promise<void
       out.push({
         kind: "haccp",
         severity: "danger",
-        title: `${h.name} : ${t.nonConform7d} température(s) produit non conforme(s)`,
+        title: `${h.name} : ${pluriel(t.nonConform7d, "température produit non conforme", "températures produit non conformes")}`,
         detail: "Refroidissement, remise en température ou contrôle à cœur, sur les 7 derniers jours.",
         href: `/haccp/temperatures-produit?e=${h.establishmentId}`,
         date: null,
@@ -54,7 +55,7 @@ export async function haccpAlerts(a: AlertScope, out: AlertItem[]): Promise<void
       out.push({
         kind: "haccp",
         severity: "danger",
-        title: `${h.name} : ${t.cooling.late} refroidissement(s) au-delà du délai`,
+        title: `${h.name} : ${pluriel(t.cooling.late, "refroidissement")} au-delà du délai`,
         detail: "Prendre la température : sous 10 °C ou action corrective.",
         href: `/haccp/refroidissement?e=${h.establishmentId}`,
         date: null,
@@ -63,7 +64,7 @@ export async function haccpAlerts(a: AlertScope, out: AlertItem[]): Promise<void
       out.push({
         kind: "haccp",
         severity: "warning",
-        title: `${h.name} : ${t.cooling.inProgress} refroidissement(s) en cours`,
+        title: `${h.name} : ${pluriel(t.cooling.inProgress, "refroidissement")} en cours`,
         detail: "Ajouter les mesures puis terminer.",
         href: `/haccp/refroidissement?e=${h.establishmentId}`,
         date: null,
@@ -72,7 +73,7 @@ export async function haccpAlerts(a: AlertScope, out: AlertItem[]): Promise<void
       out.push({
         kind: "haccp",
         severity: "warning",
-        title: `${h.name} : ${t.productTemps.inProgress} remise(s) en température à terminer`,
+        title: `${h.name} : ${pluriel(t.productTemps.inProgress, "remise")} en température à terminer`,
         detail: "Prendre la température de fin.",
         href: `/haccp/temperatures-produit?e=${h.establishmentId}`,
         date: null,
@@ -81,7 +82,7 @@ export async function haccpAlerts(a: AlertScope, out: AlertItem[]): Promise<void
       out.push({
         kind: "haccp",
         severity: "danger",
-        title: `${h.name} : liste(s) de contrôle en retard`,
+        title: `${h.name} : listes de contrôle en retard`,
         detail: r.checklists.lateToday.join(", "),
         href: `/haccp/checklists?e=${h.establishmentId}`,
         date: null,
@@ -90,7 +91,7 @@ export async function haccpAlerts(a: AlertScope, out: AlertItem[]): Promise<void
       out.push({
         kind: "haccp",
         severity: "warning",
-        title: `${h.name} : liste(s) de contrôle à faire aujourd'hui`,
+        title: `${h.name} : listes de contrôle à faire aujourd'hui`,
         detail: r.checklists.notDoneToday.join(", "),
         href: `/haccp/checklists?e=${h.establishmentId}`,
         date: null,
@@ -108,7 +109,7 @@ export async function haccpAlerts(a: AlertScope, out: AlertItem[]): Promise<void
       out.push({
         kind: "haccp",
         severity: "warning",
-        title: `${h.name} : ${r.cleaning.dueToday} poste(s) de nettoyage à faire`,
+        title: `${h.name} : ${pluriel(r.cleaning.dueToday, "poste")} de nettoyage à faire`,
         detail: "Selon la fréquence du plan de nettoyage.",
         href: `/haccp/nettoyage?e=${h.establishmentId}`,
         date: null,
@@ -117,7 +118,7 @@ export async function haccpAlerts(a: AlertScope, out: AlertItem[]): Promise<void
       out.push({
         kind: "haccp",
         severity: "warning",
-        title: `${h.name} : ${h.today.expected - h.today.done} relevé(s) de température à faire aujourd'hui`,
+        title: `${h.name} : ${pluriel(h.today.expected - h.today.done, "relevé")} de température à faire aujourd'hui`,
         detail: h.today.missing.join(", "),
         href: `/haccp/releves?e=${h.establishmentId}`,
         date: null,
@@ -130,7 +131,7 @@ export async function haccpAlerts(a: AlertScope, out: AlertItem[]): Promise<void
       out.push({
         kind: "haccp",
         severity: opened.some((o) => o.status === "depassee") ? "danger" : "warning",
-        title: `${h.name} : ${opened.length} produit(s) entamé(s) ou préparation(s) à DLC`,
+        title: `${h.name} : ${pluriel(opened.length, "produit entamé ou préparation", "produits entamés ou préparations")} à DLC`,
         detail: `À vérifier et jeter s'ils sont encore en cuisine : ${opened.map((o) => o.productionName ?? o.productLabel).join(", ")}.`,
         href: `/haccp?e=${h.establishmentId}#entames`,
         date: null,
@@ -156,7 +157,7 @@ export async function tasksMaintenanceAlerts(a: AlertScope, out: AlertItem[]): P
           out.push({
             kind: "tache",
             severity: "warning",
-            title: `${name} : ${t.today.late} tâche(s) en retard`,
+            title: `${name} : ${pluriel(t.today.late, "tâche")} en retard`,
             detail: t.today.lateTitles.join(", "),
             href: `/taches?e=${id}`,
             date: null,
@@ -168,7 +169,7 @@ export async function tasksMaintenanceAlerts(a: AlertScope, out: AlertItem[]): P
           out.push({
             kind: "maintenance",
             severity: "danger",
-            title: `${name} : ${m.blockingIssues} panne(s) bloquante(s)`,
+            title: `${name} : ${pluriel(m.blockingIssues, "panne bloquante")}`,
             detail: "Équipement à l'arrêt signalé par l'équipe.",
             href: `/maintenance?e=${id}`,
             date: null,
@@ -177,7 +178,7 @@ export async function tasksMaintenanceAlerts(a: AlertScope, out: AlertItem[]): P
           out.push({
             kind: "maintenance",
             severity: "warning",
-            title: `${name} : ${m.openIssues} panne(s) en cours`,
+            title: `${name} : ${pluriel(m.openIssues, "panne")} en cours`,
             detail: "Signalées par l'équipe, pas encore réparées.",
             href: `/maintenance?e=${id}`,
             date: null,
@@ -240,7 +241,7 @@ export async function complianceRegisterAlerts(a: AlertScope, out: AlertItem[]):
       out.push({
         kind: "registre",
         severity: "danger",
-        title: `${name} : ${r.controlsLate.length} contrôle(s) réglementaire(s) échu(s)`,
+        title: `${name} : ${pluriel(r.controlsLate.length, "contrôle réglementaire échu")}`,
         detail: r.controlsLate.join(", "),
         href: `/conformite/registres?e=${id}&r=controle`,
         date: null,
@@ -249,7 +250,7 @@ export async function complianceRegisterAlerts(a: AlertScope, out: AlertItem[]):
       out.push({
         kind: "registre",
         severity: "warning",
-        title: `${name} : ${r.vigilanceMissing.length} attestation(s) de vigilance à obtenir`,
+        title: `${name} : ${pluriel(r.vigilanceMissing.length, "attestation")} de vigilance à obtenir`,
         detail: r.vigilanceMissing.slice(0, 5).join(", "),
         href: `/conformite/registres?e=${id}&r=vigilance`,
         date: null,

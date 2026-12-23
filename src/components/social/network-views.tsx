@@ -113,11 +113,13 @@ export function NotLinked({ network, state }: { network: SocialNetwork; state: s
   return (
     <div className="mb-4" data-meta-awaiting>
       <Alert
-        tone="warning"
+        tone={state === "error" ? "danger" : "warning"}
         title={
           state === "choose"
             ? "Choisissez votre page Facebook."
-            : `${LABEL[network]} pas encore relié : rien n'est publié.`
+            : state === "error"
+              ? `${LABEL[network]} : connexion en erreur, rien ne se publie. Reliez de nouveau.`
+              : `${LABEL[network]} pas encore relié : rien n'est publié.`
         }
       >
         <Link href={CONNECTIONS_PATH} className="underline">
