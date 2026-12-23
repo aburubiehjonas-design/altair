@@ -117,6 +117,9 @@ export function globalAccountKey(userId: string | null, normalizedLogin: string)
     : `acct-all:${createHash("sha256").update(normalizedLogin).digest("hex").slice(0, 32)}`;
 }
 
+/** Clé des essais du mot de passe actuel dans Mon compte (audit 360° C18-002). */
+export const passwordCheckKey = (userId: string) => `acct-pw:user:${userId}`;
+
 /** Remet à zéro le compteur « toutes IP » d'un compte (nouveau mot de passe choisi par le lien reçu par e-mail). */
 export async function clearAccountFailures(
   userId: string,
@@ -126,6 +129,9 @@ export async function clearAccountFailures(
   await dbx
     .delete(schema.authThrottle)
     .where(and(eq(schema.authThrottle.ip, globalAccountKey(userId, "")), eq(schema.authThrottle.kind, "login_global")));
+  await dbx
+    .delete(schema.authThrottle)
+    .where(and(eq(schema.authThrottle.ip, passwordCheckKey(userId)), eq(schema.authThrottle.kind, "account_password")));
   // Verrous par couple (identifiant, IP) de cet e-mail ou nom d'utilisateur : le titulaire qui vient de prouver qu'il
   // reçoit ses e-mails peut se reconnecter tout de suite.
   for (const l of logins) {
@@ -190,7 +196,8 @@ export type ThrottleKind =
   | "signup_resend"
   | "signup_siret"
   | "share"
-  | "tablet_pair";
+  | "tablet_pair"
+  | "account_password";
 /** Types comptés comme échecs par isThrottled. */
 const FAILURE_KINDS: ThrottleKind[] = ["login", "mfa"];
 

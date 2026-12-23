@@ -1228,3 +1228,9 @@
 - [x] Guide `/aide/applications` (téléphones des salariés, borne, tablette HACCP) et bouton « Installer l'application »
 - [ ] Relevés HACCP hors ligne sur la tablette (K-259) ; badge QR personnel (K-261)
 - [x] v0.155 : pièces de l'établissement prêtes à remplir dans Documents (dépôt glisser-déposer, échéance lue, lien Conformité)
+
+## Mon compte, audit 360° chantier 18 (v0.902, 23/12/2026)
+- [x] Essais du mot de passe actuel limités, alertes au titulaire, liens en attente annulés
+- [x] Nom affiché, autres appareils, copie des données, suppression du compte, page Mon compte des salariés
+- [ ] Photo de profil (migration, lot à part)
+- [ ] Liste complète « Appareils connectés » pour tous : décision de Jonas

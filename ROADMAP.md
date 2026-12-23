@@ -565,3 +565,6 @@ Téléchargement réparé sur ordinateur, tablette et applications des stores ; 
 ## Finance lots 1 à 6 (v0.451, v0.453 à v0.457)
 - Fait : factures Pennylane reliées aux commandes (`/finance/factures`), lignes lues dans le fichier de la facture ; « À payer » par échéance avec bon à payer (`/finance/a-payer`) ; « Mon argent » sur un écran (`/finance/mon-argent`) ; chiffres du comptable et SIG (`/finance/comptable`) ; pertes, marketing et plats à revoir en euros dans Mon argent ; contester une facture ou la marquer payée dans Pennylane, sur un clic.
 - Suite : essai avec le vrai jeton Pennylane de Jonas.
+
+## Mon compte (v0.902)
+- Fait : compte autonome pour tous les rôles (audit 360°, chantier 18). Suite : photo de profil.

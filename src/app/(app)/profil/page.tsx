@@ -30,6 +30,8 @@ import { InstallCard } from "@/components/shell/install-hint";
 import { AccountSubNav } from "@/components/shell/account-sub-nav";
 import { DisableMfa, EnrollMfa, LoginForm, PasswordForm, RegenerateCodes } from "./forms";
 import { mfaAvailableFor } from "@/lib/auth/permissions";
+import { accountOverview } from "@/lib/services/account/my-account";
+import { LogoutButton, MyDataGroup, NameRow, OtherDevicesRow } from "./compte-lignes";
 import { pluriel } from "@/lib/format/pluriel";
 
 export const metadata: Metadata = { title: "Mon compte" };
@@ -49,6 +51,7 @@ export default async function ProfilePage({
   const secours = sp.secours;
   const forced = sp["2fa"] === "obligatoire";
   const st = await getSecurityStatus(s.user.id);
+  const account = await accountOverview(s.user.id, s.sessionId);
   const canEncrypt = encryptionAvailable();
   // Compte administrateur de la plateforme : code obligatoire à chaque connexion (ADR-2FA-ADMIN), même si ALTAIR_MFA est coupé.
   const adminMfa = s.user.platformAdmin;
@@ -112,7 +115,7 @@ export default async function ProfilePage({
 
         {/* Identité en une ligne : pastille, nom, e-mail, rôle (v0.636.1, demande de Jonas du 19/12). */}
         <section
-          className="flex items-center gap-4 rounded-[var(--radius-card)] border border-border bg-surface p-5 shadow-xs"
+          className="flex items-start gap-4 rounded-[var(--radius-card)] border border-border bg-surface p-4 sm:items-center sm:p-5 shadow-xs"
           data-identity
         >
           <span
@@ -122,10 +125,14 @@ export default async function ProfilePage({
             {initials}
           </span>
           <div className="min-w-0 flex-1">
-            <p className="truncate text-lg font-semibold leading-tight text-fg">{st.displayName}</p>
-            <p className="truncate text-sm text-muted">{st.email}</p>
+            <p className="text-lg font-semibold leading-tight text-fg [overflow-wrap:anywhere]">{st.displayName}</p>
+            <p className="text-sm text-muted [overflow-wrap:anywhere]">{st.email}</p>
             <p className="mt-1.5 flex flex-wrap items-center gap-1.5">
-              {s.ctx.role !== "module" && <Badge tone="accent">{ROLE_LABEL[s.ctx.role]}</Badge>}
+              {s.ctx.role !== "module" && (
+                <Badge tone="accent" className="max-w-full !whitespace-normal">
+                  {ROLE_LABEL[s.ctx.role]}
+                </Badge>
+              )}
               <Badge className="max-w-full !whitespace-normal">{s.org.name}</Badge>
               {s.user.platformAdmin && <Badge tone="info">Administrateur ALTAIR</Badge>}
             </p>
@@ -165,6 +172,7 @@ export default async function ProfilePage({
           >
             <LoginForm email={st.email} username={st.username} />
           </SettingsDisclosure>
+          <NameRow name={st.displayName} employee={account.employee} />
           <SettingsDisclosure
             icon={KeyRound}
             label="Mot de passe"
@@ -228,6 +236,7 @@ export default async function ProfilePage({
               )}
             </SettingsDisclosure>
           )}
+          <OtherDevicesRow account={account} />
           {devices && (
             <SettingsLink
               href="/profil/appareils"
@@ -298,6 +307,8 @@ export default async function ProfilePage({
           </SettingsGroup>
         )}
 
+        <MyDataGroup account={account} />
+
         <SettingsGroup title="Sur mon téléphone" data-install-group>
           <SettingsDisclosure
             icon={Smartphone}
@@ -315,6 +326,7 @@ export default async function ProfilePage({
             data-store-apps
           />
         </SettingsGroup>
+        <LogoutButton />
       </SettingsPage>
     </>
   );

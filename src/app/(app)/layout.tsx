@@ -282,7 +282,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       <Link
         href="/profil"
         className="flex min-w-0 flex-1 items-center gap-2 rounded-xl px-1 py-1 hover:bg-surface/70"
-        title="Mon profil"
+        title="Mon compte"
       >
         <span
           aria-hidden

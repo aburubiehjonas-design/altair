@@ -11,7 +11,13 @@ import { schema, type DB } from "@/lib/db/pool";
 type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
 
 /** À appeler dans une transaction, avec des comptes dont l'appelant a vérifié qu'ils n'ont plus d'autre société. */
-export async function anonymizeAccounts(tx: Tx, userIds: string[], now: Date): Promise<void> {
+export async function anonymizeAccounts(
+  tx: Tx,
+  userIds: string[],
+  now: Date,
+  /** Suppression demandée par la personne : son nom reste sur les relevés déjà faits (traçabilité sanitaire, RGPD art. 17.3 b). */
+  opts: { keepName?: boolean } = {},
+): Promise<void> {
   if (!userIds.length) return;
   for (const id of userIds)
     await tx
@@ -19,15 +25,17 @@ export async function anonymizeAccounts(tx: Tx, userIds: string[], now: Date): P
       .set({
         email: `supprime-${id}@altair.invalid`,
         username: null,
-        displayName: "Compte supprimé",
+        ...(opts.keepName ? {} : { displayName: "Compte supprimé" }),
         notificationPhone: null,
         passwordHash: `supprime:${randomBytes(16).toString("hex")}`,
         totpSecretEnc: null,
         totpEnabledAt: null,
+        totpLastStep: null,
         disabledAt: now,
       })
       .where(eq(schema.users.id, id));
   await tx.delete(schema.sessions).where(inArray(schema.sessions.userId, userIds));
+  await tx.delete(schema.recoveryCodes).where(inArray(schema.recoveryCodes.userId, userIds));
   await tx.delete(schema.knownDevices).where(inArray(schema.knownDevices.userId, userIds));
   await tx.delete(schema.pushSubscriptions).where(inArray(schema.pushSubscriptions.userId, userIds));
 }

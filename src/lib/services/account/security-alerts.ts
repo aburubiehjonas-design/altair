@@ -6,6 +6,9 @@
  * - Rafale sur la plateforme : au-delà de PLATFORM_BURST_FAILURES échecs de connexion en 10 minutes sur tout ALTAIR, les
  *   administrateurs de la plateforme reçoivent un e-mail par la boîte d'envoi d'ALTAIR, au plus un par heure.
  *
+ * - Compte modifié (audit 360° du 23/12/2026) : mot de passe, e-mail ou nom d'utilisateur changé, le titulaire est prévenu ; pour
+ *   un changement d'e-mail, à l'ANCIENNE adresse.
+ *
  * Ces alertes ne bloquent jamais la réponse de la page de connexion : une erreur est seulement journalisée. Aucun mot de passe
  * ni identifiant tapé n'apparaît dans les messages.
  */
@@ -16,6 +19,7 @@ import { writeAudit } from "@/lib/services/core/audit";
 import { enqueueMail } from "@/lib/services/core/mail";
 import { dispatchNotification } from "@/lib/services/core/notification-center";
 import { platformMail } from "@/lib/services/core/mail";
+import { deviceLabel } from "@/lib/services/account/login-devices";
 import {
   ACCOUNT_GLOBAL_MAX_FAILURES,
   ACCOUNT_GLOBAL_WINDOW_MINUTES,
@@ -46,7 +50,7 @@ async function alertAccountTargetedUnscoped(userId: string, dbx: DB = defaultDb)
       category: "securite",
       kind: "essais_mot_de_passe",
       title: "Nombreux essais de mot de passe sur votre compte",
-      body: `${ACCOUNT_GLOBAL_MAX_FAILURES} mots de passe faux en moins d'une heure, depuis d'autres appareils. Votre compte reste ouvert sur vos appareils habituels. Si ce n'était pas vous, changez votre mot de passe dans Mon profil.`,
+      body: `${ACCOUNT_GLOBAL_MAX_FAILURES} mots de passe faux en moins d'une heure, depuis d'autres appareils. Votre compte reste ouvert sur vos appareils habituels. Si ce n'était pas vous, changez votre mot de passe dans Mon compte.`,
       href: "/profil",
       email: ({ firstName, cfg }) => ({
         subject: "Essais de mot de passe sur votre compte ALTAIR",
@@ -56,7 +60,7 @@ async function alertAccountTargetedUnscoped(userId: string, dbx: DB = defaultDb)
           `Quelqu'un a essayé ${ACCOUNT_GLOBAL_MAX_FAILURES} mots de passe faux sur votre compte ALTAIR en moins d'une heure.`,
           "Par précaution, seuls vos appareils habituels peuvent se connecter pendant un moment. Vous n'avez rien à faire si c'était vous.",
           "",
-          "Si ce n'était pas vous, choisissez un mot de passe plus long dans Mon profil :",
+          "Si ce n'était pas vous, choisissez un mot de passe plus long dans Mon compte :",
           `${cfg.appUrl}/profil`,
           "",
           "ALTAIR ne vous demandera jamais votre mot de passe par e-mail.",
@@ -67,6 +71,73 @@ async function alertAccountTargetedUnscoped(userId: string, dbx: DB = defaultDb)
     });
     return r.email ? m.org : null;
   });
+}
+
+type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
+export type AccountChange = { kind: "mot_de_passe" } | { kind: "identifiant" } | { kind: "email"; newEmail: string };
+
+/**
+ * Prévient le titulaire que son compte vient de changer (cloche, e-mail et téléphone selon ses préférences). Dans la
+ * transaction du changement, sans isolation (l'organisation d'envoi peut ne pas être celle ouverte). Rend l'organisation dont la
+ * boîte doit envoyer l'e-mail, ou null.
+ */
+export async function noticeAccountChange(
+  tx: Tx,
+  userId: string,
+  change: AccountChange,
+  meta: { ip: string | null; userAgent: string | null },
+  now = new Date(),
+): Promise<string | null> {
+  const [m] = await tx
+    .select({ org: schema.memberships.organizationId })
+    .from(schema.memberships)
+    .innerJoin(schema.organizations, eq(schema.organizations.id, schema.memberships.organizationId))
+    .where(and(eq(schema.memberships.userId, userId), isNull(schema.organizations.suspendedAt)))
+    .orderBy(asc(schema.memberships.createdAt))
+    .limit(1);
+  if (!m) return null;
+  const when = new Intl.DateTimeFormat("fr-FR", {
+    timeZone: "Europe/Paris",
+    dateStyle: "full",
+    timeStyle: "short",
+  }).format(now);
+  const what = {
+    mot_de_passe: "Votre mot de passe a été changé",
+    identifiant: "Votre nom d'utilisateur a été changé",
+    email: "Votre e-mail de connexion a été changé",
+  }[change.kind];
+  // Nouvelle adresse masquée : l'alerte part à l'ancienne boîte, qui n'est peut-être plus celle de la personne.
+  const detail =
+    change.kind === "email" ? ` Nouvelle adresse : ${change.newEmail.replace(/^(.).*(@.*)$/, "$1…$2")}.` : "";
+  const from = `depuis ${deviceLabel(meta.userAgent)}`;
+  const r = await dispatchNotification(tx, m.org, [userId], {
+    category: "securite",
+    kind: `compte_${change.kind}`,
+    title: what,
+    body: `Le ${when}, ${from}.${detail} Si c'était vous, rien à faire. Sinon, prévenez tout de suite le responsable de votre restaurant.`,
+    href: "/profil",
+    email: ({ firstName, cfg }) => ({
+      subject: `${what} (ALTAIR)`,
+      text: [
+        `Bonjour ${firstName},`,
+        "",
+        `${what} le ${when}, ${from}.${detail}`,
+        "",
+        "Si c'était vous, il n'y a rien à faire.",
+        ...(change.kind === "email"
+          ? ["Si ce n'était pas vous, prévenez tout de suite le responsable de votre restaurant ou l'équipe ALTAIR."]
+          : [
+              "Si ce n'était pas vous, choisissez tout de suite un nouveau mot de passe ici :",
+              `${cfg.appUrl}/mot-de-passe-oublie`,
+            ]),
+        "",
+        "ALTAIR ne vous demandera jamais votre mot de passe par e-mail.",
+        "",
+        cfg.senderName,
+      ].join("\n"),
+    }),
+  });
+  return r.email ? m.org : null;
 }
 
 /** E-mail aux administrateurs de la plateforme lors d'une rafale d'échecs de connexion (au plus un par heure). */

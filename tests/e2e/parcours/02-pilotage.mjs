@@ -312,6 +312,15 @@ export default async function parcours({ step, shot, loginAs, owner }) {
     await p.getByRole("button", { name: "Changer le mot de passe" }).waitFor();
     assert.equal(await p.getByText("Appareils connus").count(), 0, "plus de liste des appareils");
     assert.equal(await p.getByText("Sessions ouvertes").count(), 0, "plus de liste des sessions");
+    // Audit 360° (chantier 18) : autres appareils, copie de mes données, fermeture pour le propriétaire, déconnexion.
+    await p.locator("[data-other-devices] summary").click();
+    await p.getByRole("button", { name: "Déconnecter mes autres appareils" }).waitFor();
+    await p.locator("[data-close-account]").waitFor();
+    assert.equal(await p.locator("[data-delete-account]").count(), 0, "le propriétaire ferme ou transfère");
+    await p.locator("[data-account-logout] button").waitFor();
+    const mine = await p.request.get(BASE + "/profil/mes-donnees");
+    assert.equal(mine.status(), 200);
+    assert.match(mine.headers()["content-type"] ?? "", /spreadsheetml/);
     await p.locator("[data-install-card] summary").click();
     await p.locator("[data-install-card] [data-install]").waitFor();
     const identityBox = await p.locator("[data-identity]").boundingBox();
