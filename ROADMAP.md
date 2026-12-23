@@ -1,6 +1,6 @@
 # Feuille de route
 
-**23/12/2026 (v0.918)** : Marketing, audit 360° (chantier 04), tour 3 : fiche client certaine à l'inscription fidélité et accessibilité.
+**23/12/2026 (v0.925)** : Marketing, audit 360° (chantier 04), tour 3 : fiche client certaine à l'inscription fidélité et accessibilité.
 
 **23/12/2026 (v0.904)** : Marketing, audit 360° (chantier 04), tour 1 : publications vues par mois, idées qui préparent le texte et la photo, reprise d'un seul réseau, story modifiable, recherche des membres fidélité, doublons de clients justes.
 **23/12/2026 (v0.902)** : base de données : effacer un client fonctionne aussi après la restauration d'une sauvegarde.
