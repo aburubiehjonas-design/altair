@@ -1,6 +1,7 @@
 # Feuille de route
 
 **24/12/2026 (v0.942)** : HACCP, audit 360° : plus de fausse alerte « relevés incomplets », écarts ouverts à tort clos d'un geste.
+**23/12/2026 (v0.935)** : notifications : un même téléphone reçoit les alertes de toutes les sociétés de la personne.
 **23/12/2026 (v0.930)** : appli Planning (Mon espace) : s'ouvre sans réseau sur le planning gardé, tient en très grand texte.
 **23/12/2026 (v0.924)** : AltairPDF : images, formulaires, notes, annuler et rétablir, PDF vers Excel, lecture d'un PDF ; une ligne corrigée quitte vraiment le fichier.
 **23/12/2026 (v0.920)** : Administration ALTAIR : page Coûts (serveur, domaine, applications, IA), consommation par restaurant, incidents du site gardés un an et signalés dans la cloche.
