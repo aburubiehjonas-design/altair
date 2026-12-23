@@ -37,7 +37,7 @@ async function pointer(ctx: AccessContext, body: Record<string, unknown>, qr: bo
     changed();
     return {
       ok: true,
-      message: `${r.firstName}, « ${CLOCK_KIND_LABEL[r.kind]} » enregistrée à ${r.time.replace(":", " h ")}.`,
+      message: `${r.firstName}, pointage « ${CLOCK_KIND_LABEL[r.kind]} » enregistré à ${r.time.replace(":", " h ")}.`,
     };
   } catch (e) {
     if (e instanceof ZodError) return { ok: false, message: "Pointage invalide : rechargez la page." };
