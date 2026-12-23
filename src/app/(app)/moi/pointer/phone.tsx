@@ -88,7 +88,7 @@ export function PhonePunch({
         r = readKept().some((x) => x.id === id)
           ? {
               ok: true,
-              message: `Pas de réseau : « ${CLOCK_KIND_LABEL[kind]} » gardée sur le téléphone à ${new Date(at).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })}, envoyée au retour du réseau (à valider par votre responsable).`,
+              message: `Pas de réseau : « ${CLOCK_KIND_LABEL[kind]} » gardée sur le téléphone à ${new Date(at).toLocaleTimeString("fr-FR", { timeZone: "Europe/Paris", hour: "2-digit", minute: "2-digit" })}, envoyée au retour du réseau (à valider par votre responsable).`,
             }
           : {
               ok: false,

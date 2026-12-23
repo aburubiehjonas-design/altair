@@ -3,6 +3,7 @@
  * présences du jour, écarts avec le planning, corrections tracées et report des heures dans le planning.
  * L'heure d'un pointage en ligne est celle du serveur ; hors ligne, celle de l'appareil, marquée « à valider ».
  */
+import { pluriel } from "@/lib/format/pluriel";
 import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import { and, asc, desc, eq, gte, inArray, isNull, lte, ne, or, sql } from "drizzle-orm";
 import { z } from "zod";
@@ -855,9 +856,9 @@ export async function clockDayRowsUnchecked(
         worked: workedMinutes(sessions),
         planned: mineShifts.reduce((t, s) => t + plannedMinutes(s), 0),
         state: stateAfter((counted[counted.length - 1]?.kind ?? null) as ClockKind | null),
-        issues: [...issues, ...gaps, ...(pending ? [`${pending} pointage(s) hors ligne à valider`] : [])],
+        issues: [...issues, ...gaps, ...(pending ? [`${pluriel(pending, "pointage")} hors ligne à valider`] : [])],
         /** Ce qui empêche un report automatique : pointages incohérents ou en attente (pas les simples écarts). */
-        blocking: [...issues, ...(pending ? [`${pending} pointage(s) hors ligne à valider`] : [])],
+        blocking: [...issues, ...(pending ? [`${pluriel(pending, "pointage")} hors ligne à valider`] : [])],
         pending,
         planGaps: planGaps(mineShifts, sessions, now, d),
       };

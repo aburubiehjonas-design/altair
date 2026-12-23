@@ -1,3 +1,4 @@
+import { pluriel } from "@/lib/format/pluriel";
 import { D, toDecimal } from "./decimal";
 import { ExactSum } from "./exact-sum";
 import { Money } from "./money";
@@ -269,7 +270,7 @@ export function computeSalesMetrics(input: {
     ? []
     : mixed
       ? [
-          `${v1Lines} ligne(s) au format v1 sur ${s.length} : pour elles, ${refWarning.charAt(0).toLowerCase()}${refWarning.slice(1)}`,
+          `${pluriel(v1Lines, "ligne")} au format v1 sur ${s.length} : pour elles, ${refWarning.charAt(0).toLowerCase()}${refWarning.slice(1)}`,
         ]
       : [refWarning];
   const ticketSuffix = allV2
@@ -323,7 +324,7 @@ export function computeSalesMetrics(input: {
   const paymentSingleMethodLimit = v1Lines > 0;
   const splitWarnings = [
     ...(withMethod < s.length
-      ? [`${s.length - withMethod} ligne(s) sans mode de paiement (« ${NO_PAYMENT_METHOD} »).`]
+      ? [`${pluriel(s.length - withMethod, "ligne")} sans mode de paiement (« ${NO_PAYMENT_METHOD} »).`]
       : []),
     ...(paymentSingleMethodLimit
       ? [
@@ -519,7 +520,7 @@ export function computeSalesMetrics(input: {
                 v.qtyLines === 0
                   ? ["Quantité absente des ventes importées : Donnée manquante."]
                   : v.qtyLines < v.lines
-                    ? [`${v.lines - v.qtyLines} ligne(s) sans quantité : total sous-estimé.`]
+                    ? [`${pluriel(v.lines - v.qtyLines, "ligne")} sans quantité : total sous-estimé.`]
                     : [],
               ),
             }
@@ -618,7 +619,7 @@ export function computeSalesMetrics(input: {
   if (deduced > 0)
     byService.coverage.warnings = [
       ...byService.coverage.warnings,
-      `${deduced} ligne(s) : service déduit de l'heure selon les horaires configurés (appliqués à la lecture).`,
+      `${pluriel(deduced, "ligne")} : service déduit de l'heure selon les horaires configurés (appliqués à la lecture).`,
     ];
 
   const byChannel = breakdown(
@@ -691,10 +692,10 @@ export function computeSalesMetrics(input: {
     const partial = withV.length < s.length;
     const rel: Reliability = partial ? "low" : "high";
     const w = [
-      `Information de gestion déclarée par la caisse : ${label.toLowerCase()} déjà déduit(e)s du montant encaissé, jamais retiré(e)s une seconde fois du chiffre d'affaires.`,
+      `Information de gestion déclarée par la caisse : ${label.toLowerCase()} : montant déjà déduit de l'encaissement, jamais retiré une seconde fois du chiffre d'affaires.`,
       ...(partial
         ? [
-            `${s.length - withV.length} ligne(s) (format v1 ou colonne absente) sans ${col} renseigné(e) : total sous-estimé.`,
+            `${pluriel(s.length - withV.length, "ligne")} (format v1 ou colonne absente) sans ${col} : total sous-estimé.`,
           ]
         : []),
     ];
@@ -746,7 +747,9 @@ export function computeSalesMetrics(input: {
               "percent",
               partial ? "low" : "high",
               formula,
-              partial ? [`${s.length - both.length} ligne(s) sans remise ou offert renseigné : exclues du taux.`] : [],
+              partial
+                ? [`${pluriel(s.length - both.length, "ligne")} sans remise ou offert renseigné : exclues du taux.`]
+                : [],
             );
     }
   }
@@ -904,7 +907,7 @@ export function ticketFiguresFromTotals(input: {
     ? []
     : mixed
       ? [
-          `${t.v1Lines} ligne(s) au format v1 sur ${t.lines} : pour elles, ${refWarning.charAt(0).toLowerCase()}${refWarning.slice(1)}`,
+          `${pluriel(t.v1Lines, "ligne")} au format v1 sur ${t.lines} : pour elles, ${refWarning.charAt(0).toLowerCase()}${refWarning.slice(1)}`,
         ]
       : [refWarning];
   const ticketSuffix = allV2

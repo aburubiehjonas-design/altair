@@ -6,6 +6,7 @@
  * - Anti double réservation : une table n'est jamais occupée deux fois au même moment (contrainte d'exclusion en base).
  * - E-mails de confirmation, de modification et d'annulation par la boîte Gmail d'ALTAIR, seulement si demandé.
  */
+import { pluriel } from "@/lib/format/pluriel";
 import { allFor } from "@/lib/db/concurrency";
 import { and, asc, desc, eq, gte, inArray, isNull, lte, or, sql } from "drizzle-orm";
 import { z } from "zod";
@@ -695,7 +696,7 @@ async function checkSlot(ctx: AccessContext, d: z.output<typeof reservationSchem
     const slot = svc.slots.find((s) => s.time === slotOf(d.time, svc.service));
     const left = slot?.left ?? svc.serviceLeft;
     if (left !== null && left !== undefined && left < d.covers)
-      problems.push(`il reste ${Math.max(left, 0)} place(s) sur ce créneau`);
+      problems.push(`il reste ${pluriel(Math.max(left, 0), "place")} sur ce créneau`);
   }
   if (problems.length && !d.force)
     throw new ReservationError(`Impossible : ${problems.join(", ")}. Cochez « Accepter quand même » pour forcer.`);

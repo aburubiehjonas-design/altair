@@ -143,7 +143,7 @@ describe("Ratio matière (v0.393)", () => {
     expect(r.figures.revenue!.value).toBe("80.00");
     expect(r.figures.actualRatio.value).toBe("20.0"); // 16 ÷ 80
     expect(r.figures.actualRatio.reliability).toBe("low"); // 1 jour de ventes sur 30
-    expect(r.figures.revenue!.warnings.join(" ")).toMatch(/1 jour\(s\) sur 30/);
+    expect(r.figures.revenue!.warnings.join(" ")).toMatch(/1 jour sur 30/);
     // Aucune vente reliée à une fiche : théorique non mesurable.
     expect(r.figures.theoreticalRatio.value).toBeNull();
   });

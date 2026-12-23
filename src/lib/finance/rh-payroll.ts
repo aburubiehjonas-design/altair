@@ -8,6 +8,7 @@
  *   absente d'un côté donne une évolution « Donnée manquante », jamais 0 %.
  * Aucun flottant ; montants arrondis au centime, pourcentages à 2 décimales (arrondi au plus proche).
  */
+import { pluriel } from "@/lib/format/pluriel";
 import { D } from "./decimal";
 import { Money } from "./money";
 import type { DataStatus, Figure, Period } from "./data-status";
@@ -84,7 +85,7 @@ export function bookedPayroll(
           "Aucune paie déclarée sur la période : ajoutez les bulletins ou le journal de paie du mois (charge « salaires et cotisations »).",
         ]
       : [
-          `${touching.length} charge(s) « salaires et cotisations ».`,
+          `${pluriel(touching.length, "charge")} « salaires et cotisations ».`,
           ...(partial
             ? ["Une charge déborde de la période : seule la part de ses jours dans la période est comptée."]
             : []),

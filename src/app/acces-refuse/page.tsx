@@ -25,7 +25,7 @@ export default async function Forbidden({ searchParams }: { searchParams: Promis
   const known = permission && (PERMISSIONS as readonly string[]).includes(permission) ? permission : null;
   const s = await currentSession().catch(logged("acces-refuse", null));
   const admins = s?.ctx ? await accessAdmins(s.ctx).catch(logged("acces-refuse", [])) : [];
-  const who = admins.length ? admins.join(", ") : "le propriétaire ou un administrateur de votre organisation";
+  const who = admins.length ? admins.join(", ") : "un administrateur de votre organisation";
   const ua = (await headers()).get("user-agent");
   const storeApp = storeAppFromUserAgent(ua);
   const ownPlanning = !!s?.ctx && !s.tablet && hasPermission(s.ctx, "self.view");

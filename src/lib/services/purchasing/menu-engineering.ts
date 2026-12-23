@@ -3,6 +3,7 @@
  * Marge au prix d'achat actuel, composition des fiches en vigueur le jour de chaque vente (K-115) : estimation de gestion, pas un résultat comptable.
  * Droits : « recipes.view » ET « sales.view » (les prix moyens et marges révèlent le CA), chaque établissement contrôlé.
  */
+import { pluriel } from "@/lib/format/pluriel";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { eq } from "drizzle-orm";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
@@ -173,7 +174,7 @@ export async function menuEngineering(
     warnings: fallbackItems.size
       ? [
           ...MENU_MENTIONS,
-          `${fallbackItems.size} article(s) sans prix d'achat connu à la date de vente : chiffré(s) au prix actuel.`,
+          `${pluriel(fallbackItems.size, "article")} sans prix d'achat connu à la date de vente : prix actuel utilisé.`,
         ]
       : MENU_MENTIONS,
     isDemo,

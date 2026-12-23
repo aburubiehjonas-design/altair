@@ -152,7 +152,7 @@ export function ShiftKiosk({
       setOnline(true);
       if (r.rejected.length)
         setRejected(
-          `${pluriel(r.rejected.length, "pointage")} hors ligne refusé(s) par ALTAIR (${r.rejected[0]}) : le responsable le saisit à la main.`,
+          `${pluriel(r.rejected.length, "pointage hors ligne refusé", "pointages hors ligne refusés")} par ALTAIR (${r.rejected[0]}) : le responsable le saisit à la main.`,
         );
       void refresh();
     } catch {

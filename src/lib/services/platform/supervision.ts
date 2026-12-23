@@ -15,6 +15,7 @@
  * Les adresses sont déduites d'une seule clé (secret GitHub HEALTHCHECKS_PING_KEY, deploy.sh, TECH-003). Rien n'est appelé sans elle.
  * Taille de la base : alerte au-delà de DB_SIZE_ALERT_GB, seuil où les fichiers sortent de la base (TECH-004, ADR-282).
  */
+import { pluriel } from "@/lib/format/pluriel";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { and, count, eq, gt, lt, sql } from "drizzle-orm";
@@ -238,7 +239,7 @@ export async function systemChecks(
       code: "connecteurs",
       label: "Connecteurs (toutes organisations)",
       status: (conn?.suspended ?? 0) > 0 ? "attention" : bad ? "attention" : "ok",
-      detail: `${conn?.failing ?? 0} en reprise espacée, ${conn?.suspended ?? 0} suspendu(s), ${conn?.errors ?? 0} en erreur.`,
+      detail: `${conn?.failing ?? 0} en reprise espacée, ${pluriel(conn?.suspended ?? 0, "suspendu")}, ${conn?.errors ?? 0} en erreur.`,
     });
     // Taille de la base (TECH-004) : les photos et documents sont dans la base ; au-delà du seuil, les passer en stockage objet.
     const size = await dbSizeCheck(dbx);

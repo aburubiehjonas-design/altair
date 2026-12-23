@@ -11,6 +11,7 @@
  *  - hausses de prix (résumé) : `priceRises`, au seuil de chaque établissement.
  * Lecture seule pour la page (aucun journal d'audit) ; l'envoi du lundi est réservé une fois par organisation et par semaine.
  */
+import { pluriel } from "@/lib/format/pluriel";
 import { and, eq, gte, inArray, isNull, lte, ne, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
@@ -189,14 +190,16 @@ async function lossesByEstablishment(
               "compare.losses",
               "Pertes déclarées",
               "EUR",
-              `${r.n} perte(s) déclarée(s) sans coût connu.`,
+              `${pluriel(r.n, "perte déclarée")} sans coût connu.`,
               o,
             )
           : eurFigure("compare.losses", "Pertes déclarées", r.total, {
               ...o,
               status: "estimated",
               reliability: r.unvalued ? "low" : "medium",
-              warnings: r.unvalued ? [`${r.unvalued} perte(s) sans coût connu exclue(s) du total.`] : [],
+              warnings: r.unvalued
+                ? [`${pluriel(r.unvalued, "perte sans coût connu exclue", "pertes sans coût connu exclues")} du total.`]
+                : [],
             }),
     );
   }
@@ -299,7 +302,7 @@ export async function compareEstablishments(ctx: AccessContext, period: Period, 
           isDemo,
           formula: `Σ impact HT des écarts bon de livraison ou facture ↔ commande non traités, ${COMPARISON_GAP_DAYS} derniers jours`,
           sources: ["Bons de livraison lus", "Factures Pennylane rapprochées"],
-          warnings: sg.length ? [`${sg.length} commande(s) concernée(s).`] : [],
+          warnings: sg.length ? [`${pluriel(sg.length, "commande concernée")}.`] : [],
         },
       ),
       pendingCredits: eurFigure("compare.pending_credits", "Avoirs en attente (HT)", pendingTotal(credits), {
@@ -309,7 +312,7 @@ export async function compareEstablishments(ctx: AccessContext, period: Period, 
         isDemo,
         formula: "Σ montant HT des demandes d'avoir à envoyer ou envoyées, sans réponse du fournisseur",
         sources: ["Demandes d'avoir"],
-        warnings: credits.length ? [`${credits.length} demande(s) en cours.`] : [],
+        warnings: credits.length ? [`${pluriel(credits.length, "demande")} en cours.`] : [],
       }),
     };
     rows.push({ establishmentId: e.id, name: e.name, revenue, figures, stockGapPeriod: gap.period });
