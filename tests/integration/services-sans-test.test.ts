@@ -247,15 +247,20 @@ describe("accueil « À faire » (home-todo)", () => {
     const empty = await homeTodo(A.ctx, [], now);
     expect(empty).toEqual({
       tasks: [],
-      byModule: { haccp: 0, rh: 0, achats: 0, marketing: 0, finance: 0 },
+      byModule: { haccp: 0, rh: 0, achats: 0, marketing: 0, finance: 0, administratif: 0 },
       today: "2026-12-16",
       moment: expect.objectContaining({ code: "matin" }),
       sites: { read: expect.any(Number), total: expect.any(Number) },
+      // Administratif ne dépend d'aucun module coché : ses échéances sont toujours lues.
+      covered: ["administratif"],
+      failed: [],
     });
     expect(empty.sites.read).toBe(Math.min(6, empty.sites.total));
     const all = await homeTodo(A.ctx, ["haccp", "rh", "achats", "marketing"], now);
     expect(all.today).toBe("2026-12-16");
-    expect(all.tasks.every((t) => ["haccp", "rh", "achats", "marketing"].includes(t.module))).toBe(true);
+    expect(all.tasks.every((t) => ["haccp", "rh", "achats", "marketing", "administratif"].includes(t.module))).toBe(
+      true,
+    );
     // Lecture seule : aucune action proposée.
     expect((await homeTodo({ ...A.ctx, role: "viewer" }, ["rh", "achats", "marketing"], now)).tasks).toEqual([]);
   });

@@ -1,0 +1,272 @@
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { and, desc, eq, isNull } from "drizzle-orm";
+import { db, pool, schema } from "@/lib/db/pool";
+import { withTenant } from "@/lib/db/tenant";
+import { createSession, login } from "@/lib/services/core/auth";
+import { PASSWORD_CHECK_MAX, changeLogin, changePassword } from "@/lib/services/account/account";
+import { accountOverview, deleteMyAccount, exportMyAccount, renameAccount } from "@/lib/services/account/my-account";
+import { disconnectDevices, listDevices } from "@/lib/services/account/connected-devices";
+import { completePasswordReset, createResetToken } from "@/lib/services/account/password-reset";
+import { createCompany, createEstablishment } from "@/lib/services/account/structure";
+import { createEmployee } from "@/lib/services/team/team";
+import { acceptInvite, employeeAccess, grantEmployeeAccess } from "@/lib/services/team/employee-space";
+import { connectPlatformMailbox, makeTenant, resetTestDatabase } from "./helpers";
+
+// Audit 360° du 23/12/2026, chantier 18 : ce que chacun fait sur son propre compte.
+const assistance = vi.hoisted(() => ({ on: false }));
+vi.mock("@/lib/services/core/assistance-guard", async (original) => ({
+  ...(await original<object>()),
+  assertNotAssistance: (make: (m: string) => Error) => {
+    if (assistance.on) throw make("assistance");
+  },
+}));
+
+const PW = "MotDePasseTest-123";
+const NEW = "UnAutreMotDePasse-456";
+const IPHONE = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Version/18.0 Safari/604.1";
+const meta = { ip: "203.0.113.9", userAgent: IPHONE };
+type Tenant = Awaited<ReturnType<typeof makeTenant>>;
+
+const userRow = async (id: string) => (await db.select().from(schema.users).where(eq(schema.users.id, id)))[0]!;
+const alerts = (id: string) =>
+  db
+    .select()
+    .from(schema.notifications)
+    .where(eq(schema.notifications.userId, id))
+    .orderBy(desc(schema.notifications.createdAt));
+const mails = (to: string) => db.select().from(schema.emailOutbox).where(eq(schema.emailOutbox.toEmail, to));
+const openLinks = (id: string) =>
+  db
+    .select()
+    .from(schema.accountInvites)
+    .where(and(eq(schema.accountInvites.userId, id), isNull(schema.accountInvites.usedAt)));
+const resetLink = (t: Tenant) => createResetToken(db, t.org.id, t.userId, t.userId, 60_000);
+const sessionOf = async (t: Tenant, ua: string) => {
+  const { token } = await createSession(t.userId, { ip: "203.0.113.9", userAgent: ua });
+  expect(token).toBeTruthy();
+  const [s] = await db
+    .select()
+    .from(schema.sessions)
+    .where(eq(schema.sessions.userId, t.userId))
+    .orderBy(desc(schema.sessions.createdAt))
+    .limit(1);
+  return s!.id;
+};
+
+beforeAll(async () => {
+  await resetTestDatabase();
+  const box = await makeTenant("Boite");
+  await db.update(schema.organizations).set({ isTest: true }).where(eq(schema.organizations.id, box.org.id));
+  await connectPlatformMailbox(box.org.id);
+});
+afterAll(async () => {
+  await pool.end();
+});
+
+describe("Mot de passe et identifiant", () => {
+  it("limite les essais du mot de passe actuel, même envoyés ensemble, puis une réinitialisation lève le blocage", async () => {
+    const t = await makeTenant("Essais");
+    const tries = await Promise.allSettled(
+      Array.from({ length: PASSWORD_CHECK_MAX + 3 }, () =>
+        changePassword(t.userId, { current: "faux", next: NEW, keepSessionId: t.userId }, meta),
+      ),
+    );
+    const said = tries.map((r) => (r.status === "rejected" ? String(r.reason.message) : "accepté"));
+    expect(said).not.toContain("accepté");
+    expect(said.filter((m) => /actuel incorrect/.test(m)).length).toBeLessThanOrEqual(PASSWORD_CHECK_MAX);
+    // Même le bon mot de passe attend : sinon la limite se devine.
+    await expect(changePassword(t.userId, { current: PW, next: NEW, keepSessionId: t.userId }, meta)).rejects.toThrow(
+      /Trop d'essais/,
+    );
+    const { token } = await resetLink(t);
+    await completePasswordReset(token, NEW, meta);
+    await changePassword(t.userId, { current: NEW, next: `${NEW}-bis`, keepSessionId: t.userId }, meta);
+  });
+
+  it("le bon mot de passe efface les essais ratés", async () => {
+    const t = await makeTenant("Distrait");
+    for (let round = 0; round < 2; round++) {
+      for (let i = 0; i < PASSWORD_CHECK_MAX - 1; i++)
+        await expect(
+          changeLogin(t.userId, { current: "faux", email: "x@test.local", username: "" }, meta),
+        ).rejects.toThrow(/actuel incorrect/);
+      await changeLogin(
+        t.userId,
+        { current: PW, email: (await userRow(t.userId)).email, username: `distrait${round}` },
+        meta,
+      );
+    }
+  });
+
+  it("changer le mot de passe annule les liens en attente et prévient le titulaire", async () => {
+    const t = await makeTenant("Liens");
+    const { token } = await resetLink(t);
+    expect(await openLinks(t.userId)).toHaveLength(1);
+    const r = await changePassword(t.userId, { current: PW, next: NEW, keepSessionId: t.userId }, meta);
+    expect(r.mailOrganizationId).toBe(t.org.id);
+    expect(await openLinks(t.userId)).toHaveLength(0);
+    await expect(completePasswordReset(token, `${NEW}-pirate`, meta)).rejects.toThrow();
+    const [n] = await alerts(t.userId);
+    expect(n!.title).toBe("Votre mot de passe a été changé");
+    expect(n!.body).toContain("iPhone");
+    const [m] = await mails((await userRow(t.userId)).email);
+    expect(m!.subject).toContain("mot de passe a été changé");
+    expect(m!.text).toContain("/mot-de-passe-oublie");
+  });
+
+  it("changer l'e-mail prévient l'ancienne adresse, sans écrire la nouvelle en clair", async () => {
+    const t = await makeTenant("Adresse");
+    const old = (await userRow(t.userId)).email;
+    await resetLink(t);
+    await changeLogin(t.userId, { current: PW, email: "nouvelle@test.local", username: "" }, meta);
+    const [m] = await mails(old);
+    expect(m!.subject).toContain("e-mail de connexion a été changé");
+    expect(m!.text).toContain("n…@test.local");
+    expect(m!.text).not.toContain("nouvelle@test.local");
+    expect(await mails("nouvelle@test.local")).toHaveLength(0);
+    expect(await openLinks(t.userId)).toHaveLength(0);
+  });
+
+  it("un e-mail pris dans une autre organisation donne un message clair, même sous l'isolation", async () => {
+    const t = await makeTenant("Isole"),
+      other = await makeTenant("Ailleurs");
+    const taken = (await userRow(other.userId)).email;
+    await expect(
+      withTenant(t.org.id, () => changeLogin(t.userId, { current: PW, email: taken, username: "" }, meta)),
+    ).rejects.toThrow(/déjà utilisée/);
+  });
+
+  it("deux comptes qui prennent la même adresse en même temps : un seul l'obtient, l'autre a un message clair", async () => {
+    const pair = await Promise.all([makeTenant("Course"), makeTenant("Vitesse")]);
+    const r = await Promise.allSettled(
+      pair.map((t) => changeLogin(t.userId, { current: PW, email: "convoitee@test.local", username: "" }, meta)),
+    );
+    expect(r.filter((x) => x.status === "fulfilled")).toHaveLength(1);
+    const lost = r.find((x) => x.status === "rejected")!;
+    expect(String(lost.reason.message)).toMatch(/déjà/);
+  });
+});
+
+describe("Nom affiché", () => {
+  it("se change et se journalise ; refusé s'il est vide, trop long ou s'il vient de la fiche salarié", async () => {
+    const t = await makeTenant("Ancien");
+    await renameAccount(t.userId, { name: "  Zoé   d'Été " }, meta);
+    expect((await userRow(t.userId)).displayName).toBe("Zoé d'Été");
+    for (const name of ["", "a", "1234", "x".repeat(81), "Zoé d'Été"])
+      await expect(renameAccount(t.userId, { name }, meta)).rejects.toThrow();
+    const logs = await db.select().from(schema.auditLog).where(eq(schema.auditLog.organizationId, t.org.id));
+    expect(logs.map((l) => l.action)).toContain("account.renamed");
+  });
+});
+
+describe("Mes données", () => {
+  it("rend les données du compte et rien d'un autre compte ni aucun secret", async () => {
+    const t = await makeTenant("Export"),
+      other = await makeTenant("Secret");
+    await sessionOf(t, IPHONE);
+    const { head, rows } = await withTenant(t.org.id, () => exportMyAccount(t.userId, meta));
+    expect(head).toHaveLength(4);
+    expect(rows.every((r) => r.length === head.length)).toBe(true);
+    const text = JSON.stringify(rows);
+    expect(text).toContain((await userRow(t.userId)).email);
+    expect(text).toContain("Propriétaire");
+    expect(text).toContain("iPhone");
+    expect(text).not.toContain((await userRow(other.userId)).email);
+    expect(text).not.toContain((await userRow(t.userId)).passwordHash);
+  });
+});
+
+describe("Supprimer mon compte", () => {
+  it("refuse sans le mot de confirmation, sans le bon mot de passe, au propriétaire et à l'équipe ALTAIR", async () => {
+    const owner = await makeTenant("Patronne"),
+      staff = await makeTenant("Equipe", "manager");
+    await expect(deleteMyAccount(staff.userId, { password: PW, confirm: "oui" }, meta)).rejects.toThrow(/SUPPRIMER/);
+    await expect(deleteMyAccount(staff.userId, { password: "faux", confirm: "SUPPRIMER" }, meta)).rejects.toThrow(
+      /actuel incorrect/,
+    );
+    await expect(deleteMyAccount(owner.userId, { password: PW, confirm: "SUPPRIMER" }, meta)).rejects.toThrow(
+      /propriétaire/,
+    );
+    await db.update(schema.users).set({ platformAdmin: true }).where(eq(schema.users.id, staff.userId));
+    await expect(deleteMyAccount(staff.userId, { password: PW, confirm: "SUPPRIMER" }, meta)).rejects.toThrow(
+      /équipe ALTAIR/,
+    );
+    expect((await userRow(staff.userId)).disabledAt).toBeNull();
+  });
+
+  it("retire l'accès partout, efface l'identifiant, garde le nom sur les relevés et prévient le propriétaire", async () => {
+    const boss = await makeTenant("Restaurant"),
+      second = await makeTenant("Deuxieme"),
+      staff = await makeTenant("Partante", "manager");
+    const email = (await userRow(staff.userId)).email;
+    for (const o of [boss, second])
+      await db.insert(schema.memberships).values({ userId: staff.userId, organizationId: o.org.id, role: "manager" });
+    await sessionOf(staff, IPHONE);
+    await withTenant(boss.org.id, () => deleteMyAccount(staff.userId, { password: PW, confirm: " supprimer " }, meta));
+    const u = await userRow(staff.userId);
+    expect(u.displayName).toBe("Partante");
+    expect(u.email).toMatch(/@altair\.invalid$/);
+    expect(u.disabledAt).not.toBeNull();
+    expect(await db.select().from(schema.memberships).where(eq(schema.memberships.userId, staff.userId))).toEqual([]);
+    expect(await db.select().from(schema.sessions).where(eq(schema.sessions.userId, staff.userId))).toEqual([]);
+    expect((await login(email, PW, meta)).ok).toBe(false);
+    for (const o of [boss, second]) {
+      expect((await alerts(o.userId))[0]!.title).toBe("Partante a supprimé son compte ALTAIR");
+      const logs = await db.select().from(schema.auditLog).where(eq(schema.auditLog.organizationId, o.org.id));
+      expect(logs.map((l) => l.action)).toContain("account.deleted");
+    }
+    // L'adresse redevient libre : la personne peut être réinvitée.
+    await changeLogin(second.userId, { current: PW, email, username: "" }, meta);
+  });
+});
+
+it("un salarié : nom tenu par sa fiche, compte supprimé par lui, puis nouvel accès ouvert par l'employeur", async () => {
+  const boss = await makeTenant("Employeur");
+  const co = await createCompany(boss.ctx, { legalName: "Société fictive" });
+  const { id: establishmentId } = await createEstablishment(boss.ctx, { companyId: co.id, name: "Restaurant fictif" });
+  const { id: fiche } = await createEmployee(boss.ctx, {
+    establishmentId,
+    team: "Salle",
+    firstName: "Lina",
+    birthName: "Exemple",
+    email: "lina@exemple.test",
+    contract: {
+      kind: "cdi",
+      startDate: "2026-01-05",
+      position: "Serveuse",
+      weeklyHours: "35",
+      hourlyRateGross: "13",
+    },
+  });
+  const g = await grantEmployeeAccess(boss.ctx, fiche);
+  const { userId } = await acceptInvite(g.token!, PW, meta);
+  await db.insert(schema.aiConversations).values({ organizationId: boss.org.id, userId, title: "Ma question" });
+  expect((await accountOverview(userId)).employee).toBe(true);
+  await expect(renameAccount(userId, { name: "Autre Nom" }, meta)).rejects.toThrow(/fiche salarié/);
+  expect(JSON.stringify((await exportMyAccount(userId, meta)).rows)).toContain("Ma question");
+
+  await deleteMyAccount(userId, { password: PW, confirm: "SUPPRIMER" }, meta);
+  expect(await db.select().from(schema.aiConversations).where(eq(schema.aiConversations.userId, userId))).toEqual([]);
+  // La fiche garde son lien (fin de conservation) mais l'employeur voit « pas d'accès », sans l'adresse technique.
+  const [e] = await db.select().from(schema.employees).where(eq(schema.employees.id, fiche));
+  expect(e!.userId).toBe(userId);
+  expect(await employeeAccess(boss.ctx, fiche)).toEqual({ linked: false, email: "lina@exemple.test" });
+  const again = await grantEmployeeAccess(boss.ctx, fiche);
+  const next = await acceptInvite(again.token!, NEW, meta);
+  expect(next.userId).not.toBe(userId);
+  expect((await login("lina@exemple.test", NEW, meta)).ok).toBe(true);
+});
+
+it("rien de tout cela pendant une assistance ALTAIR", async () => {
+  const t = await makeTenant("Aidee", "manager");
+  assistance.on = true;
+  try {
+    await expect(renameAccount(t.userId, { name: "Autre" }, meta)).rejects.toThrow(/assistance/);
+    await expect(exportMyAccount(t.userId, meta)).rejects.toThrow(/assistance/);
+    await expect(listDevices(t.userId, "x")).rejects.toThrow(/assistance/);
+    await expect(disconnectDevices(t.userId, "x", null, meta)).rejects.toThrow(/assistance/);
+    await expect(deleteMyAccount(t.userId, { password: PW, confirm: "SUPPRIMER" }, meta)).rejects.toThrow(/assistance/);
+  } finally {
+    assistance.on = false;
+  }
+});

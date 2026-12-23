@@ -179,7 +179,13 @@ export default async function RhPayrollPage({
           </section>
 
           <div className="mt-6 grid items-start gap-6 xl:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
-            <Card className="overflow-x-auto" data-section="rh-payroll-n1">
+            <Card
+              className="overflow-x-auto"
+              tabIndex={0}
+              role="region"
+              aria-label="Comparé à l'an dernier (défilement horizontal)"
+              data-section="rh-payroll-n1"
+            >
               <CardTitle hint={`${frDate(data.previousPeriod.from)} → ${frDate(data.previousPeriod.to)}`}>
                 Comparé à l&apos;an dernier
               </CardTitle>

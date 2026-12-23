@@ -1,6 +1,7 @@
+import { PhoneTable } from "@/components/ui/phone-table";
 import Link from "next/link";
 import { pennylaneAnswers } from "@/lib/services/finance/pennylane";
-import { Fragment } from "react";
+import { Fragment, Suspense } from "react";
 import type { Metadata } from "next";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
@@ -16,6 +17,8 @@ import {
 } from "@/lib/finance";
 import { moneyLinks, myMoney, type MoneyLinks, type MyMoney } from "@/lib/services/team/my-money";
 import { todayParis } from "@/lib/web/scope";
+import { totalLine } from "@/lib/services/finance/money-export";
+import { EstablishmentComparison } from "./comparison";
 import { purchasesGap } from "@/lib/finance/purchases-check";
 import { Alert, Card, CardTitle, Input, PageHeader, tableClass } from "@/components/ui/primitives";
 import { FigureCard } from "@/components/finance/figure";
@@ -143,21 +146,6 @@ function Row({
       </td>
     </>
   );
-}
-
-/** Audit Finance F-13 (v0.459) : le total du tableau reprend les cartes du haut (même période), au centime près. */
-function totalLine(line: ProfitLine, cur: MyMoney["years"][number] | undefined): ProfitLine {
-  if (!cur) return line;
-  const card = (k: string) => cur.cards.find((c) => c.key === k)?.amount;
-  const pick = (f: Figure | undefined, fallback: Figure) =>
-    f && f.value !== null ? { ...fallback, value: Money.of(f.value).round().toFixed() } : fallback;
-  return {
-    ...line,
-    revenueHt: pick(card("revenue"), line.revenueHt),
-    profitBeforeTax: pick(card("profit"), line.profitBeforeTax),
-    payroll: pick(card("payroll"), line.payroll),
-    costOfGoods: pick(card("purchases"), line.costOfGoods),
-  };
 }
 
 /**
@@ -419,6 +407,24 @@ export default async function MyMoneyPage({
         </>
       )}
 
+      {data && scope.establishmentIds.length > 1 && (
+        <Suspense
+          fallback={
+            <Card className="mt-6">
+              <CardTitle>Par restaurant</CardTitle>
+              <p className="text-sm text-muted">Calcul en cours…</p>
+            </Card>
+          }
+        >
+          <EstablishmentComparison
+            ctx={s.ctx}
+            establishments={scope.establishments.filter((e) => scope.establishmentIds.includes(e.id))}
+            period={scope.period}
+            previousLabel={y1?.label ?? "un an avant"}
+          />
+        </Suspense>
+      )}
+
       {data && (
         <Card className="mt-6" data-section="money-table">
           <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
@@ -473,6 +479,24 @@ export default async function MyMoneyPage({
               </form>
             )}
           </div>
+          {b && (
+            <p className="mb-3 flex flex-wrap gap-2" data-section="money-export">
+              {(
+                [
+                  ["xlsx", "Excel"],
+                  ["pdf", "PDF"],
+                ] as const
+              ).map(([format, label]) => (
+                <a
+                  key={format}
+                  href={q({ format }).replace("/finance/mon-argent?", "/finance/mon-argent/export?")}
+                  className="inline-flex h-11 items-center rounded-btn border border-border bg-surface px-3 text-sm font-semibold shadow-xs hover:border-border-strong hover:bg-surface-2 lg:h-9"
+                >
+                  Télécharger en {label}
+                </a>
+              ))}
+            </p>
+          )}
           {data.breakdownError && <Alert tone="warning" title={data.breakdownError} />}
           {b && (
             // Téléphone (audit Finance F-20) : une ligne par jour, CA et bénéfice ; le détail en touchant.
@@ -565,7 +589,7 @@ export default async function MyMoneyPage({
           )}
           {b && (
             <div className="hidden overflow-x-auto sm:block">
-              <table className={tableClass}>
+              <PhoneTable className={tableClass}>
                 <thead>
                   <tr>
                     <th>{unit}</th>
@@ -648,7 +672,7 @@ export default async function MyMoneyPage({
                     </>
                   )}
                 </tbody>
-              </table>
+              </PhoneTable>
             </div>
           )}
           <p className="mt-3 text-xs">
@@ -670,89 +694,82 @@ export default async function MyMoneyPage({
               {links.losses.length === 0 ? (
                 <p className="text-sm text-muted">Aucune perte déclarée.</p>
               ) : (
-                <div className="overflow-x-auto">
-                  <table className={tableClass}>
-                    <thead>
-                      <tr>
-                        <th>Motif</th>
-                        <th className="text-right">{cur?.label}</th>
-                        <th className="text-right">{y1?.label}</th>
+                <PhoneTable className={tableClass}>
+                  <thead>
+                    <tr>
+                      <th>Motif</th>
+                      <th className="text-right">{cur?.label}</th>
+                      <th className="text-right">{y1?.label}</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {links.losses.map((l) => (
+                      <tr key={l.reason} data-loss={l.reason}>
+                        <td>
+                          {l.label}
+                          <span className="block text-xs text-muted">{l.count} fois</span>
+                        </td>
+                        <td className="num text-right">
+                          {l.amountHt === null ? missing : formatEUR(Money.of(l.amountHt))}
+                        </td>
+                        <td className="num text-right text-muted">
+                          {l.previousHt === null ? "—" : formatEUR(Money.of(l.previousHt))}
+                        </td>
                       </tr>
-                    </thead>
-                    <tbody>
-                      {links.losses.map((l) => (
-                        <tr key={l.reason} data-loss={l.reason}>
-                          <td>
-                            {l.label}
-                            <span className="block text-xs text-muted">{l.count} fois</span>
-                          </td>
-                          <td className="num text-right">
-                            {l.amountHt === null ? missing : formatEUR(Money.of(l.amountHt))}
-                          </td>
-                          <td className="num text-right text-muted">
-                            {l.previousHt === null ? "—" : formatEUR(Money.of(l.previousHt))}
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
+                    ))}
+                  </tbody>
+                </PhoneTable>
               )}
             </Card>
           )}
           <Card data-section="money-marketing">
             <CardTitle hint="Dépenses Marketing face au CA et aux tickets.">Marketing</CardTitle>
-            <div className="overflow-x-auto">
-              <table className={tableClass}>
-                <thead>
-                  <tr>
-                    <th />
-                    <th className="text-right">Dépensé</th>
-                    <th className="text-right">CA HT</th>
-                    <th className="text-right">Tickets</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {links.marketing.map((m) => {
-                    const sh =
-                      m.spendHt && m.revenueHt && !Money.of(m.revenueHt).isZero()
-                        ? `${Money.of(m.spendHt).amount.div(Money.of(m.revenueHt).amount).times(100).toDecimalPlaces(1).toFixed(1).replace(".", ",")} %`
-                        : null;
-                    return (
-                      <tr key={m.label} data-marketing={m.label}>
-                        <td>{m.label}</td>
-                        <td className="num text-right">
-                          {m.spendHt === null ? "—" : formatEUR(Money.of(m.spendHt))}
-                          {sh && <span className="block text-xs text-muted">{sh} du CA</span>}
-                        </td>
-                        <td className="num text-right text-muted">
-                          {m.revenueHt === null ? "—" : formatEUR(Money.of(m.revenueHt))}
-                        </td>
-                        <td
-                          className="num text-right text-muted"
-                          data-tickets={m.groupedSales ? "groupees" : undefined}
-                        >
-                          {m.tickets === null ? (
-                            m.groupedSales ? (
-                              <span
-                                className="text-xs"
-                                title="La caisse envoie des ventes regroupées, pas un ticket par client."
-                              >
-                                Donnée manquante
-                              </span>
-                            ) : (
-                              "—"
-                            )
+            <PhoneTable className={tableClass}>
+              <thead>
+                <tr>
+                  <th />
+                  <th className="text-right">Dépensé</th>
+                  <th className="text-right">CA HT</th>
+                  <th className="text-right">Tickets</th>
+                </tr>
+              </thead>
+              <tbody>
+                {links.marketing.map((m) => {
+                  const sh =
+                    m.spendHt && m.revenueHt && !Money.of(m.revenueHt).isZero()
+                      ? `${Money.of(m.spendHt).amount.div(Money.of(m.revenueHt).amount).times(100).toDecimalPlaces(1).toFixed(1).replace(".", ",")} %`
+                      : null;
+                  return (
+                    <tr key={m.label} data-marketing={m.label}>
+                      <td>{m.label}</td>
+                      <td className="num text-right">
+                        {m.spendHt === null ? "—" : formatEUR(Money.of(m.spendHt))}
+                        {sh && <span className="block text-xs text-muted">{sh} du CA</span>}
+                      </td>
+                      <td className="num text-right text-muted">
+                        {m.revenueHt === null ? "—" : formatEUR(Money.of(m.revenueHt))}
+                      </td>
+                      <td className="num text-right text-muted" data-tickets={m.groupedSales ? "groupees" : undefined}>
+                        {m.tickets === null ? (
+                          m.groupedSales ? (
+                            <span
+                              className="text-xs"
+                              title="La caisse envoie des ventes regroupées, pas un ticket par client."
+                            >
+                              Donnée manquante
+                            </span>
                           ) : (
-                            m.tickets.toLocaleString("fr-FR")
-                          )}
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
+                            "—"
+                          )
+                        ) : (
+                          m.tickets.toLocaleString("fr-FR")
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </PhoneTable>
           </Card>
           {links.dishes && (
             <Card data-section="money-dishes">

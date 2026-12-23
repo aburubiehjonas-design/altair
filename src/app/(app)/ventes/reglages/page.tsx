@@ -1,3 +1,4 @@
+import { PhoneTable } from "@/components/ui/phone-table";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
@@ -152,7 +153,7 @@ export default async function SalesSettingsPage({
             <p className="text-sm text-muted">Aucune correspondance.</p>
           ) : (
             <div className="overflow-x-auto">
-              <table className={`${tableClass} [&_th.text-right]:text-right`}>
+              <PhoneTable className={`${tableClass} [&_th.text-right]:text-right`}>
                 <thead>
                   <tr>
                     <th>Type</th>
@@ -181,7 +182,7 @@ export default async function SalesSettingsPage({
                     </tr>
                   ))}
                 </tbody>
-              </table>
+              </PhoneTable>
             </div>
           )}
           {canFamilies && families.length > 0 && (

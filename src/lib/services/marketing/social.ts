@@ -958,6 +958,7 @@ const postCols = {
   source: P.source,
   kind: P.kind,
   mediaIds: P.mediaIds,
+  videoId: P.videoId,
   sourceKey: P.sourceKey,
   networks: P.networks,
   caption: P.caption,
@@ -998,7 +999,21 @@ export async function getPost(ctx: AccessContext, id: string, dbx: DB = defaultD
           .where(and(eq(V.id, r.visualId), eq(V.organizationId, ctx.organizationId)))
       )[0] ?? null)
     : null;
-  return { ...r, visual };
+  const V2 = schema.socialVideos;
+  const [video] =
+    r.kind === "reel" && r.videoId
+      ? await dbx
+          .select({
+            fileName: V2.fileName,
+            seconds: V2.seconds,
+            size: V2.size,
+            status: V2.status,
+            token: V2.publicToken,
+          })
+          .from(V2)
+          .where(and(eq(V2.id, r.videoId), eq(V2.organizationId, ctx.organizationId)))
+      : [];
+  return { ...r, visual, video: video ?? null };
 }
 
 /** « 2026-12-01T11:30 » (heure de Paris, champ datetime-local) → instant. */
@@ -1401,11 +1416,27 @@ export const approvePost = (ctx: AccessContext, id: string, dbx: DB = defaultDb)
     { approvedBy: ctx.userId, approvedAt: new Date() },
     dbx,
   );
-export const cancelPost = (ctx: AccessContext, id: string, dbx: DB = defaultDb) =>
-  setStatus(ctx, id, ["a_valider", "planifie", "echec"], "annule", "social.post_cancel", {}, dbx);
-/** Nouvel essai après un échec (compteur remis à zéro). */
+/**
+ * Annule une publication pas encore parue. Déjà en ligne sur un réseau (nouvel essai en attente sur l'autre) : seul ce qui
+ * reste est abandonné, la publication garde « Publiée en partie » car elle est bien visible.
+ */
+export async function cancelPost(ctx: AccessContext, id: string, dbx: DB = defaultDb) {
+  assertPermission(ctx, "marketing.manage");
+  const p = await getPostRow(ctx, id, dbx);
+  const online = p.networks.some((n) => p.external[n]);
+  await setStatus(
+    ctx,
+    id,
+    ["a_valider", "planifie", "echec"],
+    online ? "partiel" : "annule",
+    "social.post_cancel",
+    {},
+    dbx,
+  );
+}
+/** Nouvel essai après un échec, même partiel : un réseau déjà publié n'est jamais republié (compteur remis à zéro). */
 export const retryPost = (ctx: AccessContext, id: string, dbx: DB = defaultDb) =>
-  setStatus(ctx, id, ["echec"], "planifie", "social.post_retry", { attempts: 0, lastError: null }, dbx);
+  setStatus(ctx, id, ["echec", "partiel"], "planifie", "social.post_retry", { attempts: 0, lastError: null }, dbx);
 
 /** Image PNG dessinée par le navigateur à partir du visuel : taille exacte du format vérifiée sur les octets. */
 export async function attachPostImage(ctx: AccessContext, id: string, bytes: Uint8Array, dbx: DB = defaultDb) {

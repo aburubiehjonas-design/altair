@@ -35,6 +35,7 @@ import { addDays, mondayOf } from "@/lib/team/planning";
 import { pluriel } from "@/lib/format/pluriel";
 import type { ReplacementSuggestion } from "@/lib/team/replacement";
 import { asForm, asText, asTexts } from "@/lib/web/action-args";
+import { leaveHolidayWarning } from "@/lib/team/leave-holidays";
 import { DomainError } from "@/lib/errors";
 
 export type ActionState = {
@@ -55,7 +56,9 @@ function toError(e: unknown): ActionState {
 }
 const str = (f: FormData, k: string) => String(f.get(k) ?? "");
 const back = (f: FormData, date: string) =>
-  `/planning?e=${encodeURIComponent(str(f, "establishmentId"))}&semaine=${mondayOf(date)}${str(f, "vue") === "jour" ? `&vue=jour&jour=${date}` : str(f, "vue") === "heures" ? "&vue=heures" : ""}`;
+  str(f, "vue") === "mois"
+    ? `/planning?e=${encodeURIComponent(str(f, "establishmentId"))}&vue=mois&mois=${date.slice(0, 7)}`
+    : `/planning?e=${encodeURIComponent(str(f, "establishmentId"))}&semaine=${mondayOf(date)}${str(f, "vue") === "jour" ? `&vue=jour&jour=${date}` : str(f, "vue") === "heures" ? "&vue=heures" : ""}`;
 
 export async function saveShiftAction(_p: ActionState, f: FormData): Promise<ActionState> {
   f = asForm(f);
@@ -539,8 +542,9 @@ export async function quickSetAbsence(input: {
   note?: string;
 }): Promise<DndResult> {
   const s = await requirePage("team.manage");
+  let warning = "";
   try {
-    await setAbsence(s.ctx, {
+    const r = await setAbsence(s.ctx, {
       employeeId: String(input.employeeId),
       date: String(input.date),
       until: input.until ? String(input.until) : null,
@@ -548,11 +552,12 @@ export async function quickSetAbsence(input: {
       part: input.part ? String(input.part) : "journee",
       note: input.note ? String(input.note) : null,
     });
+    warning = leaveHolidayWarning(r.holidays);
   } catch (e) {
     return dndError(e);
   }
   revalidatePath("/planning");
-  return { ok: true, message: "Absence posée." };
+  return { ok: true, message: warning ? `Absence posée. ${warning}` : "Absence posée." };
 }
 
 export async function quickRemoveAbsences(ids: string[]): Promise<DndResult> {

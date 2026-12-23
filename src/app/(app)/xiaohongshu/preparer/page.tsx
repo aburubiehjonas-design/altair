@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { requirePage } from "@/lib/auth/session";
+import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { notFound } from "next/navigation";
 import { requestNow } from "@/lib/request-now";
 import { addDaysIso, parisDay, parisTime } from "@/lib/social/rules";
@@ -21,7 +22,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<SP>
   const editing =
     typeof sp.p === "string"
       ? await getXhsPost(s.ctx, sp.p).catch((e: unknown) => {
-          if (e instanceof XiaohongshuError) notFound();
+          if (e instanceof XiaohongshuError || e instanceof PermissionDeniedError) notFound();
           throw e;
         })
       : null;

@@ -24,6 +24,8 @@ import { moveSessionToOrganization, organizationModulePacks } from "@/lib/servic
 import { ModulePacksError, setModulePacks } from "@/lib/services/account/module-packs";
 import { PACK_LABEL } from "@/lib/modules/packs";
 import type { FormState } from "@/components/ui/action-form";
+import { HOME_ITEMS } from "@/lib/home/prefs";
+import { saveHomeVisible } from "@/lib/services/steering/home-prefs";
 import { asForm } from "@/lib/web/action-args";
 
 /**
@@ -128,6 +130,15 @@ export async function saveModulePacksAction(_p: FormState, form: FormData): Prom
     if (e instanceof ModulePacksError) return { status: "error", message: e.message };
     throw e;
   }
+}
+
+/** « Personnaliser » l'accueil : les blocs et les chiffres que la personne veut voir (sa ligne seulement). */
+export async function saveHomeDisplayAction(_p: FormState, form: FormData): Promise<FormState> {
+  form = asForm(form);
+  const s = await requirePage("dashboard.view");
+  await saveHomeVisible(s.ctx, form.getAll("voir").map(String).slice(0, HOME_ITEMS.length));
+  revalidatePath("/");
+  return { status: "success", message: "Affichage enregistré." };
 }
 
 /** Annonce du suivi des erreurs lue : le bandeau ne revient plus sur cet appareil. */

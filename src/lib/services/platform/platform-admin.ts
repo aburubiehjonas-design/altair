@@ -84,7 +84,7 @@ export type PlatformClient = {
   }[];
 };
 
-async function loadOrg(dbx: DB | Tx, organizationId: string, lock = false) {
+export async function loadOrg(dbx: DB | Tx, organizationId: string, lock = false) {
   const id = idSchema.safeParse(organizationId);
   if (!id.success) throw new PlatformActionError("Client introuvable.", { code: "introuvable" });
   const q = dbx

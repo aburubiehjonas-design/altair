@@ -137,8 +137,8 @@ describe("suspension d'une organisation", () => {
     expect(sess.ok).toBe(true);
 
     const r = await suspendOrganization(A.userId, R.org.id, { ip: META.ip });
-    expect(r).toEqual({ suspended: true, changed: true });
-    expect(await suspendOrganization(A.userId, R.org.id)).toEqual({ suspended: true, changed: false });
+    expect(r).toEqual({ suspended: true, changed: true, emailed: 0 });
+    expect(await suspendOrganization(A.userId, R.org.id)).toEqual({ suspended: true, changed: false, emailed: 0 });
 
     expect(await login(email, PW, META)).toEqual({ ok: false, reason: "suspended" });
     expect(await login(email, "mauvais-mot-de-passe-1", META)).toEqual({ ok: false, reason: "invalid" });

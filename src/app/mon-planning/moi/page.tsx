@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { CalendarCheck, ChevronRight, LayoutGrid, Lightbulb, PenLine } from "lucide-react";
+import { CalendarCheck, ChevronRight, LayoutGrid, Lightbulb, PenLine, UserCog } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
 import { CORRECTION_FIELDS, myProfile } from "@/lib/services/team/employee-space";
 import { categoryLabel, contractKindLabel } from "@/lib/team/hr";
@@ -63,13 +63,32 @@ export default async function MyProfilePage() {
       <ChevronRight className="h-4 w-4 text-muted" aria-hidden />
     </Link>
   );
+  // Audit 360° (C18-009) : identifiant, autres appareils, données et suppression du compte, aussi pour un salarié.
+  const account = (
+    <Link
+      href="/mon-planning/compte"
+      className="mb-4 flex items-center gap-3 rounded-2xl border border-border bg-surface px-4 py-3 shadow-xs hover:border-border-strong"
+      data-mon-compte-link
+    >
+      <span className="flex-1 text-sm">
+        <span className="block font-semibold text-fg">
+          <UserCog aria-hidden className="inline h-4 w-4 -mt-0.5 shrink-0" /> Mon compte
+        </span>
+        <span className="block text-xs text-muted">E-mail de connexion, autres appareils, mes données</span>
+      </span>
+      <ChevronRight className="h-4 w-4 text-muted" aria-hidden />
+    </Link>
+  );
   if (!p)
     return (
       <>
         <EmptyState title="Votre compte n'est relié à aucune fiche salarié">
           Demandez à votre responsable d&apos;ouvrir votre accès depuis votre fiche.
         </EmptyState>
-        <div className="mt-4">{ideas}</div>
+        <div className="mt-4">
+          {account}
+          {ideas}
+        </div>
         {password}
       </>
     );
@@ -114,6 +133,7 @@ export default async function MyProfilePage() {
         </span>
         <ChevronRight className="h-4 w-4 text-muted" aria-hidden />
       </Link>
+      {account}
       {ideas}
       <div className="grid gap-4 md:grid-cols-2 md:items-start">
         <section className={card}>
