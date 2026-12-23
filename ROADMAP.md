@@ -1,5 +1,6 @@
 # Feuille de route
 
+**23/12/2026 (v0.876)** : Marketing, tour 9 : rôles et accès vérifiés (lecture seule, gérant d'un seul établissement), carte Apple Wallet sans erreur sur un appel mal formé.
 **23/12/2026 (v0.868)** : Marketing, tour 7 : page Avis trois fois plus rapide avec beaucoup d'avis (0,8 s → 0,27 s), mêmes chiffres ; tour 8 : adresses modifiées à la main sans erreur 500.
 **23/12/2026 (v0.867)** : Achats et Finance, tour 14 : un bouton vide d'un geste les produits sans prix pour valider un inventaire.
 **23/12/2026 (v0.865)** : Achats et Finance, tour 13 : noms très longs de restaurant, fournisseur et produit sur 2 ou 3 lignes au téléphone (établissements, avoirs, comparatif, mercuriale).

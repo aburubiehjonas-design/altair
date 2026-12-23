@@ -14,6 +14,8 @@ export async function POST(req: Request, { params }: P) {
   } catch {
     return new Response(null, { status: 400 });
   }
+  // Corps JSON valide mais pas un objet (« null », « 3 ») : refusé comme un corps illisible, pas une erreur 500.
+  if (typeof body !== "object" || body === null) return new Response(null, { status: 400 });
   const status = await registerWalletDevice({
     deviceLibraryId: device,
     passTypeId: passType,
