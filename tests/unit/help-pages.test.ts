@@ -1,0 +1,109 @@
+import type { ReactElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { Role } from "@/lib/auth/permissions";
+
+/** Session simulée : un rôle, un abonnement, éventuellement une tablette ou une application des stores. */
+const state = vi.hoisted(() => ({ session: null as unknown, ua: "" }));
+vi.mock("server-only", () => ({}));
+vi.mock("@/lib/auth/session", () => ({
+  requirePage: async () => state.session,
+  currentSession: async () => state.session,
+}));
+vi.mock("next/headers", () => ({ headers: async () => new Headers({ "user-agent": state.ua }) }));
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ replace: () => {} }),
+  usePathname: () => "/haccp",
+  notFound: () => {
+    throw new Error("introuvable");
+  },
+}));
+
+const as = (role: Role, more: object = {}) => {
+  state.session = {
+    user: { platformAdmin: false, email: "x@exemple.invalid" },
+    org: { id: "o", name: "Démo", modulePacks: null, isTest: false },
+    ctx: { role, userId: "u", organizationId: "o", establishmentIds: null },
+    orgs: [],
+    tablet: null,
+    ...more,
+  };
+};
+const html = async (page: Promise<ReactElement>) => renderToStaticMarkup(await page);
+const sp = (v: Record<string, string> = {}) => ({ searchParams: Promise.resolve(v) });
+
+beforeEach(() => {
+  state.ua = "";
+  as("owner");
+});
+
+describe("page Aide", () => {
+  it("accueil : premiers pas, guides par module, questions, contact", async () => {
+    const { default: Page } = await import("@/app/(app)/aide/page");
+    const h = await html(Page(sp()));
+    for (const x of ["data-aide-depart", "data-aide-modules", "data-aide-faq", "data-aide-contact"])
+      expect(h).toContain(x);
+    expect(h).toContain("/aide/lexique");
+    expect(h).not.toContain("data-aide-ici");
+  });
+  it("depuis une page : ses guides d'abord, et le retour ; une adresse étrangère est ignorée", async () => {
+    const { default: Page } = await import("@/app/(app)/aide/page");
+    const h = await html(Page(sp({ depuis: "/planning" })));
+    expect(h).toContain("data-aide-ici");
+    expect(h).toContain('href="/planning"');
+    expect(await html(Page(sp({ depuis: "https://ailleurs.example" })))).not.toContain("ailleurs");
+  });
+  it("une question : des réponses, ou la question envoyée à ALTAIR", async () => {
+    const { default: Page } = await import("@/app/(app)/aide/page");
+    expect(await html(Page(sp({ q: "ajouter un frigo" })))).toContain("/aide/ajouter-un-frigo");
+    expect(await html(Page(sp({ q: "ebe" })))).toContain("excédent brut");
+    const none = await html(Page(sp({ q: "<b>xylophone" })));
+    expect(none).toContain("data-help-none");
+    expect(none).toContain("sujet=");
+    expect(none).not.toContain("<b>xylophone");
+  });
+});
+
+describe("guide et lexique", () => {
+  it("un guide permis ouvre sa page, un guide refusé l'explique, un inconnu est introuvable", async () => {
+    const { default: Page, generateMetadata } = await import("@/app/(app)/aide/[slug]/page");
+    const p = (slug: string) => ({ params: Promise.resolve({ slug }) });
+    expect(await html(Page(p("faire-le-planning")))).toContain("data-guide-open");
+    expect((await generateMetadata(p("faire-le-planning"))).title).toBe("Faire le planning de la semaine");
+    as("cuisine");
+    const refused = await html(Page(p("faire-le-planning")));
+    expect(refused).not.toContain("data-guide-open");
+    expect(refused).toContain("ouvre pas cette page");
+    await expect(Page(p("inconnu"))).rejects.toThrow("introuvable");
+  });
+  it("le lexique ouvre le mot demandé", async () => {
+    const { default: Page } = await import("@/app/(app)/aide/lexique/page");
+    expect(await html(Page(sp({ mot: "ebe" })))).toMatch(/<details[^>]*(open=""[^>]*id="ebe"|id="ebe"[^>]*open="")/);
+  });
+  it("Mon espace : les guides du salarié", async () => {
+    const { default: Page } = await import("@/app/mon-planning/aide/page");
+    expect(await html(Page())).toContain("/mon-planning/absences");
+  });
+});
+
+describe("aide de la page ouverte", () => {
+  it("selon les droits, l'application et la tablette ; rien sans session", async () => {
+    const { pageHelpAction } = await import("@/app/(app)/aide/actions");
+    const slugs = async (path: string) => (await pageHelpAction(path)).guides.map((g) => g.slug);
+    expect(await slugs("/haccp/releves")).toContain("ajouter-un-frigo");
+    as("owner", { tablet: { device: { mode: "haccp" } } });
+    expect(await slugs("/planning")).toEqual([]);
+    expect(await slugs("/haccp")).toContain("relever-les-temperatures");
+    state.session = null;
+    expect(await pageHelpAction("/haccp")).toEqual({ guides: [], terms: [] });
+    as("owner");
+    expect(await pageHelpAction({ faux: 1 } as unknown as string)).toBeTruthy();
+  });
+  it("le déclencheur est un vrai lien, un bouton sur tablette", async () => {
+    const { HelpTrigger, PageHelp } = await import("@/components/help/page-help");
+    const { createElement } = await import("react");
+    expect(renderToStaticMarkup(createElement(HelpTrigger, { variant: "line" }))).toContain("/aide?depuis=%2Fhaccp");
+    expect(renderToStaticMarkup(createElement(HelpTrigger, { variant: "icon", tablet: true }))).toContain("<button");
+    expect(renderToStaticMarkup(createElement(PageHelp, { tablet: true }))).not.toContain("/idees");
+  });
+});

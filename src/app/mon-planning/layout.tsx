@@ -17,6 +17,7 @@ import { MyAppTabs } from "./tabs";
 import { InstalledAppField } from "@/components/shell/installed-app-field";
 import { OfflinePlanning } from "@/components/pwa/offline-planning";
 import { StoreAppFiles } from "@/components/shell/store-app-files";
+import { DayWatch } from "@/components/shell/store-app-only";
 import { AppPushBridge } from "@/components/shell/app-push";
 import { StoreAppUpdate } from "@/components/shell/store-app-update";
 import { PullToRefresh } from "@/components/shell/pull-to-refresh";
@@ -138,6 +139,7 @@ export default async function MyPlanningAppLayout({ children }: { children: Reac
         <main className="mx-auto w-full max-w-xl px-4 pb-[calc(env(safe-area-inset-bottom)+5.5rem)] pt-5 md:max-w-5xl md:px-8 md:pb-10 md:pt-8">
           <Suspense fallback={null}>
             <NavProgress />
+            <DayWatch />
           </Suspense>
           <OfflinePlanning />
           {storeApp && <StoreAppUpdate />}

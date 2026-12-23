@@ -1,5 +1,8 @@
 # Feuille de route
 
+**23/12/2026 (v0.898.0)** : centre d'aide (audit 360°, chantier 17) : 94 guides pas à pas, 36 mots expliqués, aide sur chaque page, tablette et Mon espace compris. Règle : un bouton renommé doit l'être aussi dans `src/lib/help/` (un test le dit).
+
+**23/12/2026 (v0.887)** : Achats et Finance, tour 18 : prix unitaire sur une ligne dans la fiche commande (tablette), « Donnée manquante » serré sous un grand chiffre.
 **23/12/2026 (v0.884)** : Marketing, tour 10 : accessibilité (axe) des 59 pages Marketing, 3 défauts corrigés (graphique des notes au clavier, QR Fidélité).
 **23/12/2026 (v0.881)** : Achats et Finance, tour 17 : demandes d'avoir, compte de résultat et paramètres de masse salariale en cartes au téléphone (plus de colonne hors de l'écran).
 **23/12/2026 (v0.880)** : HACCP, tablette sur Wi-Fi sans Internet : tournée, nettoyage, huile et refroidissement gardés sur l'appareil au bout de 15 s (plus de bouton bloqué), envoyés au retour du réseau sans doublon.

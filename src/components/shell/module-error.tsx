@@ -3,6 +3,9 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Button, buttonClass } from "@/components/ui/primitives";
 import { estErreurNouvelleVersion, rechargerSiNouvelleVersion } from "@/lib/web/nouvelle-version";
+import { showToast } from "@/components/ui/toast";
+import { estCoupureReseau } from "@/lib/web/coupure-reseau";
+import { SAISIE_A_REMETTRE } from "@/lib/web/saisie-gardee";
 import { signalerErreur } from "@/lib/web/signaler-erreur";
 
 /** Demande déjà remplie : la page en cause et la référence, pour que la personne n'ait rien à recopier. */
@@ -12,6 +15,16 @@ const reportHref = (digest?: string) =>
     type: "probleme",
     sujet: `Une erreur s'affiche${digest ? ` (référence ${digest})` : ""}`,
   })}`;
+
+/** Une reprise automatique au plus toutes les 0,7 seconde : une page qui échoue encore montre l'écran, sans boucler. */
+let derniereReprise = 0;
+
+/** Réaffiche la page, puis `KeepInput` remet la saisie et prévient ; sans lui (Mon espace), le message suffit. */
+function reprendre(reset: () => void) {
+  reset();
+  if (window.dispatchEvent(new CustomEvent(SAISIE_A_REMETTRE, { cancelable: true })))
+    showToast("Pas de connexion : l'envoi n'a pas abouti. Vérifiez le réseau, puis réessayez.", "erreur");
+}
 
 /**
  * Erreur dans un module (audit du code C-25) : le reste d'ALTAIR reste utilisable, le menu reste affiché,
@@ -31,18 +44,38 @@ export function ModuleError({
 }) {
   // Onglet resté ouvert pendant une mise en ligne : la page se recharge seule (une fois) au lieu d'afficher une erreur.
   const [miseAJour, setMiseAJour] = useState(() => estErreurNouvelleVersion(error));
+  const coupure = estCoupureReseau(error);
   useEffect(() => {
+    // Envoi sans réseau (tour 38) : ce n'est pas une panne. La page revient aussitôt, avec la saisie (`KeepInput`) et un message.
+    if (coupure) {
+      if (Date.now() - derniereReprise < 700) return;
+      derniereReprise = Date.now();
+      reprendre(reset);
+      return;
+    }
     if (estErreurNouvelleVersion(error) && rechargerSiNouvelleVersion(error)) return;
     // eslint-disable-next-line react-hooks/set-state-in-effect -- rechargement refusé (déjà fait il y a moins d'une minute, sessionStorage) : écran d'erreur habituel
     setMiseAJour(false);
     signalerErreur(error);
     console.error(`[${module}] erreur d'affichage`, error.digest ?? error.message);
-  }, [error, module]);
+  }, [error, module, coupure, reset]);
   if (miseAJour)
     return (
       <div className="mx-auto max-w-lg rounded-2xl border border-border p-6" role="status" data-mise-a-jour>
         <h1 className="text-lg font-semibold">ALTAIR vient d&apos;être mis à jour</h1>
         <p className="mt-2 text-sm text-muted">La page se recharge pour afficher la nouvelle version.</p>
+      </div>
+    );
+  if (coupure)
+    return (
+      <div className="mx-auto max-w-lg rounded-2xl border border-border p-6" role="alert" data-module-coupure>
+        <h1 className="text-lg font-semibold">Pas de connexion</h1>
+        <p className="mt-2 text-sm text-muted">
+          La page n&apos;a pas pu joindre ALTAIR. Vérifiez le réseau, puis réessayez.
+        </p>
+        <Button variant="secondary" onClick={() => reprendre(reset)} className="mt-4">
+          Réessayer
+        </Button>
       </div>
     );
   return (
