@@ -13,7 +13,7 @@ import {
   type PestDocKind,
 } from "@/lib/services/haccp/pest-control";
 import type { FormState } from "@/components/ui/action-form";
-import { toHygieneError } from "../hygiene-actions";
+import { toHygieneError } from "../hygiene-errors";
 import { publicOrigin } from "@/lib/http/public-origin";
 import { asForm } from "@/lib/web/action-args";
 

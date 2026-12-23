@@ -16,6 +16,7 @@
  *   résultat mensuel avant financement.
  * - FIN-STRATEGY-003 (objectif de bénéfice) : levier par levier, l'effort qui suffirait seul à gagner le montant visé.
  */
+import { typedNumber } from "@/lib/format/nombre-saisi";
 import { D, toDecimal } from "./decimal";
 import { Money } from "./money";
 import type { Figure, Period, Reliability, DataStatus } from "./data-status";
@@ -110,7 +111,7 @@ function makeFig(
 }
 
 const parse = (v: string | null | undefined, label: string, opts: { min?: string; max?: string } = {}): D | null => {
-  const s = (v ?? "").toString().replace(/\s/g, "").replace(",", ".").replace("€", "").replace("%", "");
+  const s = typedNumber((v ?? "").toString(), "€%");
   if (!s) return null;
   if (!/^-?\d+(\.\d+)?$/.test(s)) throw new StrategyInputError(`${label} : nombre attendu.`);
   const d = new D(s);

@@ -1,5 +1,5 @@
 import { format } from "node:util";
-import { isMalformedId } from "./errors";
+import { DomainError, isMalformedId, type DomainErrorCode } from "./errors";
 
 /**
  * Journal du serveur (audit du code C-14) : une ligne JSON par événement en production
@@ -48,6 +48,24 @@ export function formatLogLine(level: LogLevel, args: unknown[], now: Date = new 
 
 let installed = false;
 
+const DOMAIN_CODES = ["refus", "introuvable", "mois_clos"] as const satisfies readonly DomainErrorCode[];
+
+/**
+ * Erreur qui n'est pas une panne du serveur (tour 7 du chantier sécurité, v0.883) : refus métier (`DomainError`),
+ * saisie refusée par zod, identifiant mal formé (PostgreSQL 22P02), ou redirection et « page introuvable » de Next
+ * attrapées par erreur. Elle reste au journal, en avertissement, sans alerte Sentry.
+ */
+export function attendue(e: unknown): boolean {
+  if (e instanceof DomainError || isMalformedId(e)) return true;
+  if (!(e instanceof Error)) return false;
+  // Même refus venu d'un autre morceau compilé (la classe y est une copie, `instanceof` échoue) : reconnu par son code.
+  const code = (e as { code?: unknown }).code;
+  if (typeof code === "string" && (DOMAIN_CODES as readonly string[]).includes(code)) return true;
+  if (e.name === "ZodError") return true;
+  const digest = (e as { digest?: unknown }).digest;
+  return typeof digest === "string" && (digest.startsWith("NEXT_REDIRECT") || digest.startsWith("NEXT_HTTP_ERROR"));
+}
+
 /** Erreur d'une ligne `console.error("[module] …", erreur)` : la première erreur et le module, pour le suivi des erreurs. */
 export function erreurDuJournal(args: unknown[]): { erreur: Error; module?: string } | null {
   const erreur = args.find((a): a is Error => a instanceof Error);
@@ -73,7 +91,7 @@ export function installStructuredConsole(surErreur?: (erreur: Error, module?: st
   console.error = (...args: unknown[]) => {
     // Identifiant mal formé (K-864) : toujours une donnée reçue (envoi fabriqué, lien abîmé), jamais une panne du serveur.
     // Gardé au journal comme avertissement, sans alerte Sentry.
-    if (args.some((a) => isMalformedId(a))) return ecrireAvertissement(...args);
+    if (args.some((a) => attendue(a))) return ecrireAvertissement(...args);
     ecrireErreur(...args);
     const e = surErreur && erreurDuJournal(args);
     if (e) surErreur(e.erreur, e.module);

@@ -15,6 +15,7 @@
  *   couverts        optionnelle  entier ≥ 0
  *   mode_paiement   optionnelle  ex. CB, Espèces
  */
+import { euroCents } from "@/lib/format/nombre-saisi";
 import Papa from "papaparse";
 import { createHash } from "node:crypto";
 import { D, Money, fromTTC, parseVatRate, FinancialInputError } from "@/lib/finance";
@@ -105,7 +106,9 @@ export const HEADER_ALIASES: Record<string, (typeof SALES_TEMPLATE_HEADERS)[numb
 };
 
 export function parseFrenchDecimal(raw: string): string {
-  let s = raw.trim().replace(/[\s  €]/g, "");
+  let s = euroCents(raw)
+    .trim()
+    .replace(/[\s  €]/g, "");
   if (s.includes(",") && s.includes(".")) {
     // Virgule ET point : le DERNIER est le séparateur décimal, l'autre sépare les milliers par groupes de 3
     // (« 1.234,50 » et « 1,234.50 » valent 1234.50 ; avant la revue v0.83, « 1,234.50 » était lu 1,2345 sans erreur).

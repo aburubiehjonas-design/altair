@@ -4,6 +4,7 @@
  * - Comptage de caisse en décimal (jamais de flottant) : billets et pièces, écart avec les espèces encaissées (pas de fond de caisse).
  * - Libellés du cahier de liaison et du registre des incidents.
  */
+import { typedNumber } from "@/lib/format/nombre-saisi";
 import { toDecimal } from "@/lib/finance";
 
 /* ──────────────── Moments du service ──────────────── */
@@ -18,7 +19,7 @@ export const isMoment = (v: unknown): v is ServiceMoment => SERVICE_MOMENTS.some
 
 /** Montant saisi à la française (« 150 », « 150,50 ») → chaîne décimale à 2 chiffres ; vide → null. Jamais de flottant. */
 export function parseEuro(input: string | null | undefined, label: string): string | null {
-  const s = (input ?? "").replace(/[\s €  ]/g, "").replace(",", ".");
+  const s = typedNumber(input ?? "");
   if (!s) return null;
   if (!/^\d+(\.\d{1,2})?$/.test(s)) throw new RangeError(`${label} : montant invalide (ex. 150,00)`);
   return toDecimal(s, label).toDecimalPlaces(2).toFixed(2);

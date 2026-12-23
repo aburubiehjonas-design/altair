@@ -48,7 +48,12 @@ export function RatingChart({ points }: { points: { month: string; count: number
       ? `${monthLabel(p.month, true)} : Donnée manquante`
       : `${monthLabel(p.month, true)} : ${fr(p.figure.value)} / 5 (${p.count.toLocaleString("fr-FR")} avis)`;
   return (
-    <figure className="max-sm:overflow-x-auto">
+    // tabIndex : sur téléphone le graphique défile de côté, il doit pouvoir se faire défiler au clavier (axe, tour 10).
+    <figure
+      className="rounded-md focus-visible:outline-2 focus-visible:outline-accent max-sm:overflow-x-auto"
+      tabIndex={0}
+      aria-label="Graphique de la note moyenne, défilable sur téléphone"
+    >
       <svg
         viewBox={`0 0 ${W} ${H + 36}`}
         className="h-auto w-full overflow-visible pr-4 max-sm:min-w-[640px]"

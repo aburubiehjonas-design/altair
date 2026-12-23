@@ -5,6 +5,7 @@
  * Les colonnes sont reconnues par leur titre ; une ligne sans nom de fiche continue la fiche du dessus (export fusionné).
  * Rien n'est écrit ici : la lecture produit un aperçu, l'écriture est dans `src/lib/services/purchasing/recipe-import.ts`.
  */
+import { euroCents } from "@/lib/format/nombre-saisi";
 import { MEASURE_UNITS } from "@/lib/finance/stock";
 import { PriceListError, normalizeLabel, readTable } from "./price-list";
 
@@ -73,7 +74,9 @@ function classify(header: string): RecipeColumn | null {
 
 /** Nombre décimal français ou anglais (« 0,25 », « 1 500 », « 12.5 ») ; null si illisible. */
 export function parseNumberCell(raw: string): string | null {
-  const v = raw.replace(/[\s  €%]/g, "").replace(",", ".");
+  const v = euroCents(raw)
+    .replace(/[\s  €%]/g, "")
+    .replace(",", ".");
   if (!v) return null;
   return /^\d{1,9}(\.\d{1,6})?$/.test(v) ? v.replace(/^0+(?=\d)/, "") : null;
 }

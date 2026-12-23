@@ -5,6 +5,7 @@
  * tant que le porteur ne l'a pas ouvert (audit 60 métiers A-36).
  * Chaque fonction : permission, filtrage organization_id, contrôle d'établissement, audit pour toute écriture.
  */
+import { nomFichier } from "@/lib/format/sans-accent";
 import { isCalendarDay } from "@/lib/format/date-heure";
 import { and, desc, eq, gte, inArray, sql } from "drizzle-orm";
 import { z } from "zod";
@@ -243,20 +244,13 @@ export async function declareDpae(
     author: employer.companyName,
     footer: `${employer.companyName} · DPAE préparée par ALTAIR · ${e.firstName} ${e.lastName}`,
   });
-  const slug = (s: string) =>
-    s
-      .normalize("NFD")
-      .replace(/[̀-ͯ]/g, "")
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, "-")
-      .replace(/^-|-$/g, "");
   const file = await uploadEmployeeFileDetailed(
     ctx,
     e.id,
     {
       category: "dpae_preparee",
       title: `DPAE prête à déposer · embauche le ${day(c.startDate)}`,
-      fileName: `dpae-${slug(`${e.firstName}-${e.lastName}`)}-${c.startDate}.pdf`,
+      fileName: `dpae-${nomFichier(`${e.firstName}-${e.lastName}`)}-${c.startDate}.pdf`,
       bytes,
       visibleToEmployee: false,
     },
@@ -444,13 +438,6 @@ export async function sendDpae(
   });
   if (!result.accepted) return { accepted: false, test: transport.test, fluxId: result.fluxId, registered: false };
   // La DPAE envoyée, rangée dans le dossier (non visible du salarié).
-  const slug = (x: string) =>
-    x
-      .normalize("NFD")
-      .replace(/[̀-ͯ]/g, "")
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, "-")
-      .replace(/^-|-$/g, "");
   const bytes = await renderPdf(
     dpaeDoc(employer, personOf(e, "clair"), c as DpaeContract, new Date(), {
       fluxId: result.fluxId,
@@ -468,7 +455,7 @@ export async function sendDpae(
     {
       category: "dpae_preparee",
       title: `${transport.test ? "DPAE d'essai envoyée" : "DPAE envoyée à l'URSSAF"} · embauche le ${day(c.startDate)}`,
-      fileName: `dpae-${slug(`${e.firstName}-${e.lastName}`)}-${c.startDate}.pdf`,
+      fileName: `dpae-${nomFichier(`${e.firstName}-${e.lastName}`)}-${c.startDate}.pdf`,
       bytes,
       visibleToEmployee: false,
     },

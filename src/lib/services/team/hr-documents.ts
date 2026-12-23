@@ -2,6 +2,8 @@
  * Documents RH générés (lot 4, étape 4) : contrat, avenant, attestation employeur, certificat de travail.
  * Générés à la demande depuis la fiche salarié, sans saisie supplémentaire ; génération tracée dans l'audit.
  */
+import { nomFichier } from "@/lib/format/sans-accent";
+import { typedNumber } from "@/lib/format/nombre-saisi";
 import { isCalendarDay } from "@/lib/format/date-heure";
 import { and, desc, eq, gte, lte, ne, sql } from "drizzle-orm";
 import { z } from "zod";
@@ -634,7 +636,7 @@ export const DOC_OPTION_KEYS = [
   "noStamp",
 ] as const;
 const parseAmount = (raw: string | undefined, label: string): D | null => {
-  const v = (raw ?? "").replace(/[\s\u00a0\u202f€]/g, "").replace(",", ".");
+  const v = typedNumber(raw ?? "");
   if (!v) return null;
   if (!/^\d{1,7}(\.\d{1,2})?$/.test(v)) throw new HrDocumentError(`Montant invalide : ${label}.`);
   return new D(v);
@@ -866,7 +868,7 @@ async function generate(
         blocks = trialEndDoc(employer, person, toData(root), options.endDate, now);
       } else blocks = trialRenewalDoc(employer, person, toData(root), now);
     } else {
-      const amount = options.amount ? options.amount.replace(/[\s€]/g, "").replace(",", ".") : "";
+      const amount = options.amount ? typedNumber(options.amount) : "";
       if (amount && !/^\d{1,6}(\.\d{1,2})?$/.test(amount)) throw new HrDocumentError("Montant invalide.");
       const month = options.month && /^(19|20|21)\d{2}-(0[1-9]|1[0-2])$/.test(options.month) ? options.month : null;
       blocks = advanceRequestDoc(
@@ -970,14 +972,7 @@ async function generate(
       now,
     );
   }
-  const slug = (s: string) =>
-    s
-      .normalize("NFD")
-      .replace(/[̀-ͯ]/g, "")
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, "-")
-      .replace(/^-|-$/g, "");
-  const fileName = `${slug(HR_DOC_LABELS[kind])}-${slug(`${e.firstName}-${e.lastName}`)}-${titleSuffix ? slug(titleSuffix) : t}.pdf`;
+  const fileName = `${nomFichier(HR_DOC_LABELS[kind])}-${nomFichier(`${e.firstName}-${e.lastName}`)}-${titleSuffix ? nomFichier(titleSuffix) : t}.pdf`;
   const marked = await withCompanyMarks(ctx.organizationId, loaded.companyId, blocks, options, dbx);
   blocks = marked.blocks;
   const sig = marked.sig;
@@ -1062,14 +1057,7 @@ export async function generateContractDocx(
     if (err instanceof TrameError) throw new HrDocumentError(err.message);
     throw err;
   }
-  const slug = (s: string) =>
-    s
-      .normalize("NFD")
-      .replace(/[̀-ͯ]/g, "")
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, "-")
-      .replace(/^-|-$/g, "");
-  const fileName = `contrat-${slug(`${e.firstName}-${e.lastName}`)}-${t}.docx`;
+  const fileName = `contrat-${nomFichier(`${e.firstName}-${e.lastName}`)}-${t}.docx`;
   await writeAudit(dbx, {
     organizationId: ctx.organizationId,
     userId: ctx.userId,

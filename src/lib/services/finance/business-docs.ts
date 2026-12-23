@@ -6,6 +6,7 @@
  * Lot 12 (v0.87, ADR-096/097) : un fichier remplacé est rangé dans business_document_versions (plus d'écrasement), doublon exact
  * signalé (SHA-256, même organisation), date de préavis saisie, niveau de sensibilité, journal des téléchargements et export ZIP.
  */
+import { typedNumber } from "@/lib/format/nombre-saisi";
 import { createHash } from "node:crypto";
 import { and, asc, count, desc, eq, inArray, isNull, ne, notInArray, or, sql } from "drizzle-orm";
 import { z } from "zod";
@@ -74,7 +75,7 @@ export const docSchema = z
       .trim()
       .optional()
       .nullable()
-      .transform((v) => (v ? v.replace(/[\s  €]/g, "").replace(",", ".") : null))
+      .transform((v) => (v ? typedNumber(v) : null))
       .refine((v) => v === null || /^\d{1,9}(\.\d{1,2})?$/.test(v), "Montant annuel invalide (ex. 1 250,00)"),
     notes: opt(2000),
     /** Date de préavis saisie (jamais calculée par ALTAIR). */

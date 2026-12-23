@@ -2,7 +2,8 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import { notifyStored, useStored } from "@/lib/react/use-stored";
 import { submitRoundAction } from "./actions";
-import { flushReadings } from "./offline-sync";
+import { HACCP_WAIT_MS, flushReadings } from "./offline-sync";
+import { avecDelai } from "@/lib/web/coupure-reseau";
 import { CORRECTIVE_ACTIONS } from "@/lib/haccp/corrective-text";
 import {
   batchFromForm,
@@ -82,11 +83,11 @@ export function RoundForm({
     }
     setPending(true);
     try {
-      const r = await submitRoundAction({
-        establishmentId: batch.establishmentId,
-        readAt: batch.readAt,
-        entries: batch.entries,
-      });
+      // Chaque relevé porte son identifiant d'appareil : un envoi parti malgré le délai n'est jamais compté deux fois.
+      const r = await avecDelai(
+        submitRoundAction({ establishmentId: batch.establishmentId, readAt: batch.readAt, entries: batch.entries }),
+        HACCP_WAIT_MS,
+      );
       if (r.ok) {
         offline.clearNotice();
         setS({ status: "success", message: r.message });

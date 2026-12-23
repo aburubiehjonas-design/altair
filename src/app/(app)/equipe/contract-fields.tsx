@@ -1,4 +1,5 @@
 "use client";
+import { typedNumber } from "@/lib/format/nombre-saisi";
 import { heuresSaisies } from "@/lib/format/heures-saisies";
 import { useState } from "react";
 import { Input, Label, Select } from "@/components/ui/primitives";
@@ -146,7 +147,7 @@ export function ContractFields({
     hourlyRateGross: dec(initial?.hourlyRateGross),
     monthlyGross: dec(initial?.monthlyGross),
   });
-  const raw = (v: string) => v.replace(/[\s €]/g, "").replace(",", ".");
+  const raw = typedNumber;
   // Taux : zéros finaux retirés (12,0000 → 12 ; 11,8800 → 11,88) ; salaire : deux décimales.
   const fr = (v: string | null) =>
     v ? (v.split(".")[1]?.length === 4 ? v.replace(/0+$/, "").replace(/\.$/, "") : v).replace(".", ",") : "";
@@ -343,7 +344,7 @@ export function ContractFields({
               type="button"
               onClick={() => onPay("weeklyHours", h)}
               data-hours={h}
-              className={`h-11 rounded-btn border px-4 text-sm font-semibold touch-manipulation ${raw(pay.weeklyHours) === h ? "border-accent bg-accent text-white" : "border-border bg-surface text-fg hover:bg-surface-2"}`}
+              className={`h-11 rounded-btn border px-4 text-sm font-semibold touch-manipulation ${heuresSaisies(pay.weeklyHours) === h ? "border-accent bg-accent text-white" : "border-border bg-surface text-fg hover:bg-surface-2"}`}
             >
               {h} h
             </button>
@@ -411,7 +412,7 @@ export function ContractFields({
         (kind === "cdd" || kind === "extra" || kind === "saisonnier") &&
         f("replacedPerson", "Personne remplacée (nom, poste)", {}, true)}
       {/* RH-003 : temps partiel, la répartition par jour est écrite dans le contrat (L3123-6). */}
-      {["cdi", "cdd", "saisonnier"].includes(kind) && Number(raw(pay.weeklyHours) || "35") < 35 && (
+      {["cdi", "cdd", "saisonnier"].includes(kind) && Number(heuresSaisies(pay.weeklyHours) || "35") < 35 && (
         <div className="sm:col-span-2">
           {f(
             "partTimeSchedule",

@@ -63,7 +63,14 @@ const step = async (name, fn) => {
   }
 };
 const shot = async (page, name) => {
-  if (SHOTS) await page.screenshot({ path: path.join(SHOTS, name + ".png"), fullPage: true });
+  if (!SHOTS) return;
+  const take = () => page.screenshot({ path: path.join(SHOTS, name + ".png"), fullPage: true });
+  // Image d'illustration, prise après les vérifications. Chromium échoue parfois (« Unable to capture screenshot », machine de CI
+  // chargée, 23/12) : une seconde prise, et une seconde seulement.
+  await take().catch(async () => {
+    await page.waitForTimeout(500);
+    await take();
+  });
 };
 
 async function loginAs(email, password = PW) {

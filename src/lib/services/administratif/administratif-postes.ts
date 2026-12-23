@@ -3,6 +3,7 @@
  * concernés se retrouvent par l'intitulé de leur contrat (RH) : rien n'est saisi deux fois. La signature passe par les demandes de
  * signature existantes (Mon espace › Documents) et ne vaut que pour la version signée.
  */
+import { nomFichier } from "@/lib/format/sans-accent";
 import { and, asc, desc, eq, inArray, isNull } from "drizzle-orm";
 import { PDFDocument } from "pdf-lib";
 import { z } from "zod";
@@ -395,14 +396,6 @@ export async function archiveJobSheet(ctx: AccessContext, id: string, dbx: DB = 
   });
 }
 
-const slug = (s: string) =>
-  s
-    .normalize("NFD")
-    .replace(/[̀-ͯ]/g, "")
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-|-$/g, "");
-
 async function sheetPdf(
   ctx: AccessContext,
   s: Sheet,
@@ -410,7 +403,7 @@ async function sheetPdf(
   dbx: DB,
 ) {
   const { employer, company } = await loadEmployer(ctx, s.establishmentId, dbx);
-  const fileName = `fiche-de-poste-${slug(s.title)}${employee ? `-${slug(`${employee.firstName}-${employee.lastName}`)}` : ""}.pdf`;
+  const fileName = `fiche-de-poste-${nomFichier(s.title)}${employee ? `-${nomFichier(`${employee.firstName}-${employee.lastName}`)}` : ""}.pdf`;
   if (s.pdfName) {
     const [f] = await dbx
       .select({ pdf: J.pdf })

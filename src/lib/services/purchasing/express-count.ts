@@ -5,6 +5,7 @@
  * attendu. Enregistrement : les quantités comptées et les écarts sont figés dans `express_counts`. Ce n'est pas un inventaire
  * validé : rien ne change dans le stock, la valorisation ou le coût matière.
  */
+import { typedNumber } from "@/lib/format/nombre-saisi";
 import { and, desc, eq } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
@@ -27,7 +28,7 @@ export class ExpressCountError extends DomainError {}
 const qty = z
   .string()
   .trim()
-  .transform((v) => v.replace(/\s/g, "").replace(",", "."))
+  .transform((v) => typedNumber(v, ""))
   .refine((v) => /^\d{1,9}(\.\d{1,4})?$/.test(v), "Quantité invalide (ex. 2,5).");
 
 export function candidateOf(r: StockRow): ExpressCandidate {

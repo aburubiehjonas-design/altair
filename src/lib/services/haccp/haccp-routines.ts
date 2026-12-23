@@ -1173,13 +1173,14 @@ export async function listFryers(ctx: AccessContext, establishmentId: string, db
  */
 export async function recordOilCheck(
   ctx: AccessContext,
-  input: z.input<typeof oilCheckSchema> & { offline?: OfflineMark | null },
+  input: z.input<typeof oilCheckSchema> & { offline?: OfflineMark | null; clientRef?: string | null },
   dbx: DB = defaultDb,
   now: Date = new Date(),
 ) {
   assertPermission(ctx, "haccp.record");
   const checkedAt = input.offline ? offlineTime(input.offline, now, hasPermission(ctx, "haccp.manage")) : null;
-  const clientRef = input.offline?.clientRef ?? null;
+  // Tour 12 HACCP (v0.880) : l'envoi en ligne porte aussi l'identifiant d'appareil (renvoi après un délai dépassé).
+  const clientRef = input.offline?.clientRef ?? (input.clientRef && isUuid(input.clientRef) ? input.clientRef : null);
   const data = oilCheckSchema.parse(input);
   await requireEstablishment(ctx, data.establishmentId, dbx);
   const [fryer] = await dbx
