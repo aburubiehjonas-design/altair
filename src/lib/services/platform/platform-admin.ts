@@ -29,6 +29,7 @@ import { anonymizeAccounts } from "@/lib/services/account/account-erasure";
 import { writeAudit } from "@/lib/services/core/audit";
 import { PlatformActionError, assertPlatformAdmin } from "@/lib/services/platform/platform";
 import { validRestaurantStyle } from "@/lib/etablissement/style";
+import { PURGED_SIGNUP_NAME } from "@/lib/platform/client-filters";
 import { cleanAssistanceReason, pairAssistanceVisits, type AssistanceVisit } from "@/lib/platform/assistance";
 
 type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
@@ -353,7 +354,7 @@ async function listSwitchTargetsUnscoped(adminUserId: string, dbx: DB = defaultD
   const orgs = await dbx
     .select({ id: o.id, name: o.name, suspendedAt: o.suspendedAt })
     .from(o)
-    .where(and(isNull(o.deletedAt), notInArray(o.id, mine)))
+    .where(and(isNull(o.deletedAt), ne(o.name, PURGED_SIGNUP_NAME), notInArray(o.id, mine)))
     .orderBy(sql`lower(${o.name})`);
   if (!orgs.length) return [];
   const ids = orgs.map((x) => x.id);
@@ -372,10 +373,12 @@ async function listSwitchTargetsUnscoped(adminUserId: string, dbx: DB = defaultD
       ),
   ]);
   const withOwner = new Set(owners.map((x) => x.org));
+  const names = new Map<string, string[]>();
+  for (const r of ests) names.set(r.org, [...(names.get(r.org) ?? []), r.name]);
   return orgs.map((x) => ({
     id: x.id,
     name: x.name,
-    establishments: ests.filter((r) => r.org === x.id).map((r) => r.name),
+    establishments: names.get(x.id) ?? [],
     available: !x.suspendedAt && withOwner.has(x.id),
   }));
 }
@@ -605,6 +608,7 @@ async function renameClientUnscoped(
   await assertPlatformAdmin(adminUserId, dbx);
   const name = input.name.replace(/\s+/g, " ").trim();
   if (name.length < 2 || name.length > 80) throw new PlatformActionError("Le nom doit faire entre 2 et 80 caractères.");
+  if (name === PURGED_SIGNUP_NAME) throw new PlatformActionError("Ce nom est réservé : choisissez-en un autre.");
   return dbx.transaction(async (tx) => {
     const org = await loadOrg(tx, input.organizationId, true);
     if (org.name === name) return { changed: false };

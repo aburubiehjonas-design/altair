@@ -21,7 +21,7 @@ export const ADMIN_JOURNAL_PREFIXES: Record<Exclude<AdminJournalKind, "actions">
   clients: ["client_", "organization_", "module_packs", "establishment_style"],
   comptes: ["account_"],
   groupes: ["group_"],
-  site: ["signup_", "mail_organization", "promotion_"],
+  site: ["signup_", "mail_organization", "promotion_", "cost_"],
   contenus: ["catalog_", "product_photo_", "family_icon"],
   consultations: ["db_", "data_room_"],
 };

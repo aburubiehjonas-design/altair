@@ -1106,6 +1106,67 @@ export const platformSettings = pgTable(
   (t) => [check("platform_settings_single_ck", sql`${t.id} = 1`)],
 );
 
+/**
+ * Coûts d'ALTAIR (serveur, domaine, applications, IA…), saisis par l'administrateur de la plateforme (audit 360°, C14-020).
+ * Commun à la plateforme : aucune organisation. Un changement de prix arrête la ligne et en ouvre une autre : l'historique
+ * des mois passés ne bouge pas. Montants TTC, tels que payés.
+ */
+export const platformCosts = pgTable(
+  "platform_costs",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    label: text("label").notNull(),
+    category: text("category").notNull(),
+    amount: numeric("amount", { precision: 19, scale: 4 }).notNull(),
+    /** mois ou an */
+    period: text("period").notNull(),
+    startedOn: date("started_on").notNull(),
+    /** Dernier jour payé ; null = toujours en cours. */
+    endedOn: date("ended_on"),
+    createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index("platform_costs_created_by_fkx").on(t.createdBy),
+    check("platform_costs_amount_ck", sql`${t.amount} >= 0`),
+    check(
+      "platform_costs_category_ck",
+      sql`${t.category} IN ('serveur', 'domaine', 'emails', 'applications', 'ia', 'autre')`,
+    ),
+    check("platform_costs_period_ck", sql`${t.period} IN ('mois', 'an')`),
+    check("platform_costs_dates_ck", sql`${t.endedOn} IS NULL OR ${t.endedOn} >= ${t.startedOn}`),
+  ],
+);
+
+/**
+ * Incidents du site ALTAIR (audit 360°, C14-025) : relevés à chaque passe du planificateur, du premier contrôle en défaut au
+ * retour à la normale. Commun à la plateforme : aucune organisation, aucune donnée d'un restaurant. Gardés un an.
+ */
+export const platformIncidents = pgTable(
+  "platform_incidents",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    /** Contrôle en défaut (code de la supervision). */
+    code: text("code").notNull(),
+    label: text("label").notNull(),
+    /** Le plus grave atteint : attention ou panne. */
+    status: text("status").notNull(),
+    detail: text("detail").notNull(),
+    startedAt: timestamp("started_at", { withTimezone: true }).notNull(),
+    /** Retour à la normale ; null = en cours. */
+    endedAt: timestamp("ended_at", { withTimezone: true }),
+    /** Administrateurs prévenus (cloche). */
+    notifiedAt: timestamp("notified_at", { withTimezone: true }),
+  },
+  (t) => [
+    uniqueIndex("platform_incidents_open_uq")
+      .on(t.code)
+      .where(sql`${t.endedAt} IS NULL`),
+    index("platform_incidents_started_idx").on(t.startedAt),
+    check("platform_incidents_status_ck", sql`${t.status} IN ('attention', 'panne')`),
+  ],
+);
+
 /** Profil réglementaire saisi par l'établissement (tous les champs facultatifs ; booléen null = non renseigné). */
 export const establishmentRegulatoryProfiles = pgTable(
   "establishment_regulatory_profiles",

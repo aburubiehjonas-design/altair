@@ -6,6 +6,7 @@
 import { and, asc, desc, eq, isNull, ne, sql, type SQL } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
+import { contient } from "@/lib/db/contient";
 import { withoutTenant } from "@/lib/db/tenant";
 import { STATUS_CODES, statusDef, type AdminFilter, KIND_CODES } from "@/lib/feedback/rules";
 import { feedbackAnswerMail } from "@/lib/mail/messages";
@@ -60,7 +61,7 @@ async function listRequestsUnscoped(
   if (q) {
     const like = `%${q.replace(/[%_\\]/g, "\\$&")}%`;
     conds.push(
-      sql`(${F.title} ilike ${like} or ${F.body} ilike ${like} or ${O.name} ilike ${like} or ${E.name} ilike ${like})`,
+      sql`(${contient(F.title, like)} or ${contient(F.body, like)} or ${contient(O.name, like)} or ${contient(sql`coalesce(${E.name}, '')`, like)})`,
     );
   }
   const base = and(...conds)!;
