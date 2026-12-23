@@ -425,6 +425,35 @@ async function salesTotalsUncached(ctx: AccessContext, establishmentIds: string[
     .groupBy(e.establishmentId, e.businessDate, e.dataStatus, e.batchId, e.channel, e.paymentMethod, coversMissing);
 }
 
+/**
+ * Ventes regroupées par article (produit et catégorie) ou par endroit (table et canal), additionnées en base : de quoi
+ * répondre « combien de vin vendu hier » sans lire chaque ligne. `quantity` est null si une ligne n'a pas de quantité.
+ */
+export async function salesGrouped(
+  ctx: AccessContext,
+  establishmentIds: string[],
+  period: Period,
+  par: "article" | "endroit",
+  dbx: DB = defaultDb,
+) {
+  assertPermission(ctx, "sales.view");
+  if (!establishmentIds.length) return [];
+  for (const id of establishmentIds) await requireEstablishment(ctx, id, dbx);
+  const e = schema.salesEntries;
+  const [nom, groupe] = par === "article" ? [e.product, e.category] : [e.tableLabel, e.channel];
+  return dbx
+    .select({
+      nom,
+      groupe,
+      quantity: sql<string | null>`CASE WHEN bool_and(${e.quantity} IS NOT NULL) THEN sum(${e.quantity})::text END`,
+      amountHt: sql<string>`sum(${e.amountHt})::text`,
+      amountTtc: sql<string>`sum(${e.amountTtc})::text`,
+    })
+    .from(e)
+    .where(salesWhere(ctx, establishmentIds, period))
+    .groupBy(nom, groupe);
+}
+
 function salesWhere(ctx: AccessContext, establishmentIds: string[], period: Period) {
   return and(
     eq(schema.salesEntries.organizationId, ctx.organizationId),
