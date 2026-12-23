@@ -505,6 +505,7 @@ Estimations de gestion : hors charges financières et éléments exceptionnels, 
 - Phrases calculées sur les chiffres affichés, jamais sur une donnée absente. Causes d'écart : variation de chaque composante × son sens sur le bénéfice (CA +, charges −), deux plus fortes en valeur absolue. Repères usuels (matière 30 %, masse salariale 35 %, prime cost 65 % du CA HT) présentés comme repères, pas comme normes.
 
 ### FIN-PREBILAN-001 — pré-bilan (v0.142)
+- Exercice (v0.899) : mois de clôture de la société ; inconnu ou sociétés aux clôtures différentes : année civile, dit à l'écran. « Exercice 2026 » = exercice clos en 2026.
 - Exercice supposé civil ; année en cours arrêtée à aujourd'hui, comparée à la même période N−1 (29/02 → 28/02).
 - Rubriques : 70 CA HT ; 60-603 achats consommés (méthode du coût des marchandises) ; 61-62 charges externes (loyer, énergie, assurances, télécoms et logiciels, entretien, honoraires, banque, marketing, autres) ; 63 impôts et taxes ; 64 personnel (masse salariale chargée estimée) ; dotations aux amortissements estimées (FIN-008) comprises dans les charges externes 61-62 (« Autres charges » du résultat estimé ; pas encore de rubrique 68 distincte, voir KNOWN_ISSUES) ; résultat d'exploitation = CA − ces rubriques ; 695 IS estimé (FIN-PROFIT-002) ; résultat net. Hors provisions, financier, exceptionnel.
 

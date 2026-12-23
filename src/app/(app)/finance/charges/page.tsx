@@ -107,7 +107,7 @@ export default async function ChargesPage({
             </EmptyState>
           ) : (
             <div className="overflow-x-auto">
-              <PhoneTable className={tableClass}>
+              <PhoneTable className={tableClass} roomy>
                 <thead>
                   <tr>
                     <th>Période</th>
@@ -142,7 +142,7 @@ export default async function ChargesPage({
                           </>
                         )}
                       </td>
-                      <td className="w-full min-w-56">
+                      <td className="w-full min-w-56 [grid-column:1/-1]">
                         <p className="font-medium">{r.label}</p>
                         {(() => {
                           const po = payrollFlags.get(r.id);
@@ -200,7 +200,7 @@ export default async function ChargesPage({
                               )}
                               <p className="mt-1 text-muted">{f.reason}</p>
                               {canCreate && (
-                                <form action={doubleCountDecisionAction} className="mt-1 flex gap-1">
+                                <form action={doubleCountDecisionAction} className="mt-1 flex flex-wrap gap-1">
                                   <FormPending />
                                   <input type="hidden" name="id" value={r.id} />
                                   {f.excluded && (
@@ -230,12 +230,12 @@ export default async function ChargesPage({
                         <StatusBadge status={r.dataStatus as DataStatus} />
                       </td>
                       {canDelete && (
-                        <td>
-                          <details className="relative">
+                        <td className="[grid-column:1/-1]">
+                          <details>
                             <summary className={buttonClass("ghost", "sm")}>Supprimer</summary>
                             <form
                               action={deleteExpenseAction}
-                              className="mt-1 w-64 max-w-full space-y-2 rounded-2xl border border-border bg-surface p-4"
+                              className="mt-1 w-56 max-w-full space-y-2 rounded-2xl border border-border bg-surface p-4"
                             >
                               <FormPending />
                               <input type="hidden" name="id" value={r.id} />

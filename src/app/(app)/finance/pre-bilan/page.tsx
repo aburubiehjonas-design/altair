@@ -5,7 +5,13 @@ import type { Metadata } from "next";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { Money, explainProfit, formatEUR } from "@/lib/finance";
-import { PreBilanError, getPreBilan, type PreBilan } from "@/lib/services/finance/pre-bilan";
+import {
+  PreBilanError,
+  currentFiscalYear,
+  fiscalYearEnd,
+  getPreBilan,
+  type PreBilan,
+} from "@/lib/services/finance/pre-bilan";
 import { Alert, Card, CardTitle, PageHeader, Select, tableClass } from "@/components/ui/primitives";
 import { todayParis } from "@/lib/web/scope";
 import { loadScope } from "../../scope-data";
@@ -31,6 +37,20 @@ const variation = (cur: string | null, prev: string | null) => {
   const pct = c.sub(p).amount.div(p.amount.abs()).times(100).toDecimalPlaces(1);
   return `${pct.isNegative() ? "" : "+"}${pct.toFixed(1).replace(".", ",")} %`;
 };
+const CLOSING = [
+  "janvier",
+  "février",
+  "mars",
+  "avril",
+  "mai",
+  "juin",
+  "juillet",
+  "août",
+  "septembre",
+  "octobre",
+  "novembre",
+  "décembre",
+];
 const CHARGE_KEYS = new Set(["cogs", "external", "taxes", "payroll", "tax"]);
 const TOTAL_KEYS = new Set(["operating", "net"]);
 
@@ -43,7 +63,8 @@ export default async function PreBilanPage({
   const sp = await searchParams;
   const scope = await loadScope(s.ctx, sp);
   const today = todayParis();
-  const thisYear = Number(today.slice(0, 4));
+  const fiscalEnd = await fiscalYearEnd(s.ctx, scope.establishmentIds);
+  const thisYear = currentFiscalYear(today, fiscalEnd.month);
   const raw = Number(typeof sp.annee === "string" ? sp.annee : thisYear);
   const year = Number.isInteger(raw) && raw >= thisYear - 5 && raw <= thisYear ? raw : thisYear;
   let data: PreBilan | null = null;
@@ -146,7 +167,13 @@ export default async function PreBilanPage({
 
           <Card className="mt-6" data-section="prebilan-result">
             <CardTitle
-              hint={`Exercice supposé civil (1er janvier – 31 décembre). ${data.finished ? "Année complète." : `À date : du ${frDate(data.period.from)} au ${frDate(data.period.to)}, comparé à la même période de ${year - 1}.`}`}
+              hint={`${
+                data.fiscalEnd.mixed
+                  ? "Vos sociétés n'ont pas le même mois de clôture : année civile affichée, choisissez un établissement pour voir son exercice."
+                  : data.fiscalEnd.known
+                    ? `Exercice clos fin ${CLOSING[data.fiscalEnd.month - 1]} ${year}.`
+                    : "Exercice supposé civil (1er janvier – 31 décembre)."
+              } ${data.finished ? "Année complète." : `À date : du ${frDate(data.period.from)} au ${frDate(data.period.to)}, comparé à la même période de ${year - 1}.`}`}
             >
               Compte de résultat estimé {year}
             </CardTitle>
