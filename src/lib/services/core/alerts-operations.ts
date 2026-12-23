@@ -6,11 +6,11 @@ import { traceStats } from "@/lib/services/haccp/haccp-trace";
 import { taskStats } from "@/lib/services/steering/tasks";
 import { maintenanceStats } from "@/lib/services/compliance/maintenance";
 import { pendingQuotes } from "@/lib/services/compliance/maintenance-repairs";
-import { dueDocuments, noticeToSignal } from "@/lib/services/finance/business-docs";
+import { dueDocuments } from "@/lib/services/finance/business-docs";
 import { registersSummary } from "@/lib/services/compliance/registers";
 import { adminCalendar } from "@/lib/services/finance/admin-calendar";
 import { addDays as addDaysIso } from "@/lib/finance/recurrence";
-import { docCategoryLabel, dueLabel, noticeLabel } from "@/lib/business-docs/rules";
+import { docCategoryLabel, dueLabel, noticeLabel, noticeToSignal } from "@/lib/business-docs/rules";
 import { immediateReviewAlerts, lateNegativeReviews } from "@/lib/services/marketing/reputation";
 import { sourceLabel as reviewSourceLabel } from "@/lib/reputation/rules";
 import { mapLimit } from "@/lib/db/concurrency";
@@ -279,7 +279,7 @@ export async function documentAlerts(a: AlertScope, out: AlertItem[]): Promise<v
         severity: d.due.state === "expired" ? "danger" : "warning",
         title: `${d.title} : ${dueLabel(d.due.state, d.due.days).toLowerCase()}`,
         detail: `${docCategoryLabel(d.category)}${d.party ? ` · ${d.party}` : ""} · ${d.establishment}`,
-        href: `/documents/${d.id}`,
+        href: `/administratif/documents?e=${d.establishmentId}&doc=${d.id}`,
         date: d.expiresOn,
       });
     // Préavis : date SAISIE dans le document (ALTAIR ne calcule aucun délai de préavis et ne sait pas s'il a été envoyé).
@@ -289,7 +289,7 @@ export async function documentAlerts(a: AlertScope, out: AlertItem[]): Promise<v
         severity: "warning",
         title: `${d.title} : ${d.notice.state === "passed" ? "date de préavis passée" : noticeLabel(d.notice.state, d.notice.days).replace(/^P/, "p")}`,
         detail: `Date de préavis saisie dans le document ; vérifiez les clauses du contrat · ${docCategoryLabel(d.category)} · ${d.establishment}`,
-        href: `/documents/${d.id}`,
+        href: `/administratif/documents?e=${d.establishmentId}&doc=${d.id}`,
         date: d.noticeOn,
       });
   }

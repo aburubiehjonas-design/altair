@@ -604,7 +604,7 @@ main:has([data-subnav-here]) [data-breadcrumbs] { display: none; }
 .phone-fold-summary::-webkit-details-marker { display: none; }
 @supports selector(::details-content) {
   @media (min-width: 640px) {
-    .phone-fold > .phone-fold-summary { display: none; }
+    .phone-fold > .phone-fold-summary, .app-grid .phone-fold > summary.phone-fold-summary:not([data-dense] *) { display: none; }
     .phone-fold::details-content { content-visibility: visible; display: block; height: auto; }
     .phone-fold > div { margin-top: 0; }
   }
