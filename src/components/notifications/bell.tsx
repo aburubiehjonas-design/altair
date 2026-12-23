@@ -4,25 +4,8 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Bell } from "lucide-react";
 import { pluriel } from "@/lib/format/pluriel";
-import { readNotificationsAction } from "@/app/(app)/notifications/actions";
-import { bellMayAsk } from "@/lib/notifications/bell-refresh";
 
-const EVENT = "altair:non-lues";
-const TICK_MS = 60_000;
-
-/** Posé par la liste : une fois affichées, ses lignes sont marquées comme lues et la cloche dit ce qui reste. */
-export function MarkRead({ ids, left }: { ids: string[]; left: number }) {
-  const key = ids.join(",");
-  useEffect(() => {
-    const tell = () => {
-      window.dispatchEvent(new CustomEvent(EVENT, { detail: left }));
-    };
-    if (!key) return tell();
-    // Coupure de réseau : elles restent non lues, la cloche garde son nombre.
-    void readNotificationsAction(key.split(",")).then(tell, () => undefined);
-  }, [key, left]);
-  return null;
-}
+type LiveBell = { page: () => void; stop: () => void };
 
 /**
  * Cloche de l'en-tête (audit 360°, chantier 16). Avant la v0.899, son nombre était celui de l'ouverture du site : une alerte
@@ -41,62 +24,44 @@ export function NotificationBell({ initial, href = "/notifications" }: { initial
   }
   const n = live ?? initial;
   const [news, setNews] = useState("");
-  const now = useRef({ n, asked: 0, active: 0, path });
   const link = useRef<HTMLAnchorElement>(null);
-  const askNow = useRef<(() => void) | null>(null);
+  const bell = useRef<LiveBell | null>(null);
+  const last = useRef({ n, path });
   useEffect(() => {
-    now.current.n = n;
+    last.current.n = n;
   }, [n]);
 
+  // La partie vivante se charge une fois la page affichée : l'ouverture du site n'attend pas son code.
   useEffect(() => {
-    const r = now.current;
-    r.asked = r.active = Date.now();
-    // Mon espace a deux cloches (bandeau du téléphone, menu de gauche) : seule celle qu'on voit interroge le serveur.
-    const shown = () => !!link.current?.getClientRects().length;
-    const show = (v: number) => {
-      if (v > r.n) setNews(pluriel(v - r.n, "nouvelle notification", "nouvelles notifications"));
-      setLive(v);
-      r.asked = Date.now();
-    };
-    const ask = async (why: "page" | "retour" | "minute") => {
-      const t = Date.now();
-      if (!bellMayAsk({ why, now: t, asked: r.asked, active: r.active, visible: !document.hidden && shown() })) return;
-      r.asked = t;
-      try {
-        const res = await fetch("/api/notifications/non-lues", { cache: "no-store" });
-        const v = res.ok ? ((await res.json()) as { n: number | null }).n : null;
-        // Une réponse partie avant la lecture de la page des notifications ne remet pas l'ancien nombre.
-        if (typeof v === "number" && r.asked === t) show(v);
-      } catch {
-        /* réseau coupé : la cloche garde son dernier nombre */
-      }
-    };
-    askNow.current = () => void ask("page");
-    const back = () => void ask("retour");
-    const used = () => {
-      r.active = Date.now();
-    };
-    const told = (e: Event) => show(Number((e as CustomEvent<number>).detail) || 0);
-    const timer = setInterval(() => void ask("minute"), TICK_MS);
-    document.addEventListener("visibilitychange", back);
-    window.addEventListener("focus", back);
-    window.addEventListener("pointerdown", used, { passive: true });
-    window.addEventListener("keydown", used, { passive: true });
-    window.addEventListener(EVENT, told);
+    let gone = false;
+    const opened = Date.now();
+    void import("./bell-live").then(
+      ({ startBell }) => {
+        if (gone) return;
+        bell.current = startBell({
+          opened,
+          // Mon espace a deux cloches (bandeau du téléphone, menu de gauche) : seule celle qu'on voit interroge le serveur.
+          shown: () => !!link.current?.getClientRects().length,
+          show: (v) => {
+            const more = v - last.current.n;
+            if (more > 0) setNews(pluriel(more, "nouvelle notification", "nouvelles notifications"));
+            setLive(v);
+          },
+        });
+      },
+      () => undefined, // réseau coupé : la cloche garde son nombre
+    );
     return () => {
-      clearInterval(timer);
-      document.removeEventListener("visibilitychange", back);
-      window.removeEventListener("focus", back);
-      window.removeEventListener("pointerdown", used);
-      window.removeEventListener("keydown", used);
-      window.removeEventListener(EVENT, told);
+      gone = true;
+      bell.current?.stop();
+      bell.current = null;
     };
   }, []);
 
   useEffect(() => {
-    if (now.current.path === path) return;
-    now.current.path = path;
-    askNow.current?.();
+    if (last.current.path === path) return;
+    last.current.path = path;
+    bell.current?.page();
   }, [path]);
 
   // Icône installée (site sur l'écran d'accueil) : le même nombre sur l'icône, quand le système le permet.

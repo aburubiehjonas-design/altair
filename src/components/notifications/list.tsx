@@ -25,7 +25,7 @@ import { categoryOf } from "@/lib/notify/catalog";
 import { showsUrgent } from "@/lib/notify/priority";
 import { fmtTime, frDateTime } from "@/lib/format/date-heure";
 import { pluriel } from "@/lib/format/pluriel";
-import { MarkRead } from "./bell";
+import { MarkRead } from "./mark-read";
 import { NotificationLine } from "./line";
 
 const ICON: Record<string, LucideIcon> = {
