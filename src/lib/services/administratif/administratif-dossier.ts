@@ -16,6 +16,7 @@ import { periodLabel } from "@/lib/team/inspection-pack";
 import { DomainError } from "@/lib/errors";
 import { siteUrl } from "@/lib/site/url";
 import { readPayslip } from "@/lib/services/administratif/administratif-paie";
+import { purchasesPdf } from "@/lib/services/administratif/administratif-achats";
 import { fileSensitivity } from "@/lib/team/file-rules";
 import { writeAudit } from "@/lib/services/core/audit";
 import { personnelBoard, hygieneProofFile } from "@/lib/services/haccp/haccp-personnel";
@@ -226,6 +227,13 @@ export async function adminDossier(ctx: AccessContext, o: DossierInput, dbx: DB 
   );
   for (const p of given) {
     if (p.source === "document") {
+      if (p.purchases.length) {
+        const days = periodDays(o.period, todayParis(now));
+        plan.push({
+          path: safeZipName([folderOf(p.code), `liste-factures-achat-${days.from}-${days.to}.pdf`], used),
+          load: () => purchasesPdf(p.purchases, days, b.establishment.name),
+        });
+      }
       for (const f of p.payslips)
         plan.push({
           path: safeZipName(
