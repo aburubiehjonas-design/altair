@@ -1,0 +1,33 @@
+/**
+ * Anonymisation d'un compte ALTAIR qui n'appartient plus à aucune société (audit RGPD du 23/12/2026).
+ * Partagé par la suppression d'une organisation et par la fin de conservation d'une fiche salarié : une seule liste de champs,
+ * pour qu'aucune donnée (identifiant de connexion, téléphone des notifications) ne reste d'un côté et pas de l'autre.
+ * La ligne `users` est gardée : le journal « qui a fait quoi » pointe dessus.
+ */
+import { randomBytes } from "node:crypto";
+import { eq, inArray } from "drizzle-orm";
+import { schema, type DB } from "@/lib/db/pool";
+
+type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
+
+/** À appeler dans une transaction, avec des comptes dont l'appelant a vérifié qu'ils n'ont plus d'autre société. */
+export async function anonymizeAccounts(tx: Tx, userIds: string[], now: Date): Promise<void> {
+  if (!userIds.length) return;
+  for (const id of userIds)
+    await tx
+      .update(schema.users)
+      .set({
+        email: `supprime-${id}@altair.invalid`,
+        username: null,
+        displayName: "Compte supprimé",
+        notificationPhone: null,
+        passwordHash: `supprime:${randomBytes(16).toString("hex")}`,
+        totpSecretEnc: null,
+        totpEnabledAt: null,
+        disabledAt: now,
+      })
+      .where(eq(schema.users.id, id));
+  await tx.delete(schema.sessions).where(inArray(schema.sessions.userId, userIds));
+  await tx.delete(schema.knownDevices).where(inArray(schema.knownDevices.userId, userIds));
+  await tx.delete(schema.pushSubscriptions).where(inArray(schema.pushSubscriptions.userId, userIds));
+}

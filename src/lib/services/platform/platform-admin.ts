@@ -25,6 +25,7 @@ import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { withoutTenant } from "@/lib/db/tenant";
 import { hashToken } from "@/lib/services/core/auth";
+import { anonymizeAccounts } from "@/lib/services/account/account-erasure";
 import { writeAudit } from "@/lib/services/core/audit";
 import { PlatformActionError, assertPlatformAdmin } from "@/lib/services/platform/platform";
 import { validRestaurantStyle } from "@/lib/etablissement/style";
@@ -573,20 +574,7 @@ export async function eraseOrganization(
 
   const counts = await purgeOrganizationData(tx, org.id);
   const now = new Date();
-  for (const id of orphans) {
-    await tx
-      .update(schema.users)
-      .set({
-        email: `supprime-${id}@altair.invalid`,
-        displayName: "Compte supprimé",
-        passwordHash: `supprime:${randomBytes(16).toString("hex")}`,
-        totpSecretEnc: null,
-        totpEnabledAt: null,
-        disabledAt: now,
-      })
-      .where(eq(schema.users.id, id));
-  }
-  if (orphans.length) await tx.delete(schema.sessions).where(inArray(schema.sessions.userId, orphans));
+  await anonymizeAccounts(tx, orphans, now);
   await tx.delete(schema.sessions).where(eq(schema.sessions.organizationId, org.id));
   await tx
     .update(schema.organizations)

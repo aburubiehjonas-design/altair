@@ -6,7 +6,7 @@
  */
 import { consentProof } from "@/lib/reservations/consent-proof";
 import { allFor } from "@/lib/db/concurrency";
-import { and, asc, desc, eq, ilike, inArray, isNull, or, sql, type SQL } from "drizzle-orm";
+import { and, asc, desc, eq, ilike, inArray, isNull, ne, or, sql, type SQL } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
@@ -485,9 +485,47 @@ export async function setConsent(
   });
 }
 
+type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
+
 /**
- * Anonymisation (droit à l'effacement, RGPD art. 17) : nom, coordonnées, notes, allergies et préférences sont effacés de la fiche
- * et de ses réservations. Les réservations restent (date, couverts, statut) pour les statistiques. Irréversible.
+ * Le reste de ce qui porte le nom ou l'adresse d'un client effacé (audit du 23/12/2026) : adresse des newsletters reçues, copies
+ * d'e-mails (ceux en attente ne partent plus), demandes commerciales et devis non acceptés. Un devis accepté est une pièce
+ * comptable (10 ans) : il est gardé, la règle de conservation « Devis acceptés » le traite à son terme.
+ */
+async function eraseCustomerTraces(tx: Tx, org: string, id: string, email: string | null, now: Date) {
+  const mine = <T extends { customerId: unknown; organizationId: unknown }>(t: T) =>
+    and(eq(t.customerId as never, id), eq(t.organizationId as never, org));
+  await tx.update(schema.campaignRecipients).set({ email: "" }).where(mine(schema.campaignRecipients));
+  await tx.delete(schema.leads).where(mine(schema.leads));
+  await tx
+    .update(schema.quotes)
+    .set({
+      clientName: "Client anonymisé",
+      clientCompany: null,
+      clientEmail: null,
+      clientPhone: null,
+      clientAddress: null,
+      updatedAt: now,
+    })
+    .where(and(mine(schema.quotes), ne(schema.quotes.status, "accepte")));
+  if (!email) return;
+  // Une adresse qui est aussi celle d'un compte ou d'un salarié garde ses e-mails de service (planning, contrats).
+  const O = schema.emailOutbox;
+  await tx
+    .delete(O)
+    .where(
+      and(
+        eq(O.organizationId, org),
+        sql`lower(${O.toEmail}) = lower(${email})`,
+        sql`NOT EXISTS (SELECT 1 FROM users u WHERE lower(u.email) = lower(${email}))`,
+        sql`NOT EXISTS (SELECT 1 FROM employees e WHERE e.organization_id = ${org} AND lower(e.email) = lower(${email}))`,
+      ),
+    );
+}
+
+/**
+ * Anonymisation (droit à l'effacement, RGPD art. 17) : nom, coordonnées, notes, allergies et préférences sont effacés de la fiche,
+ * de ses réservations et de ses échanges. Les réservations restent (date, couverts, statut) pour les statistiques. Irréversible.
  */
 export async function anonymizeCustomer(ctx: AccessContext, id: string, now: Date = new Date(), dbx: DB = defaultDb) {
   assertPermission(ctx, "customers.manage");
@@ -534,6 +572,7 @@ export async function anonymizeCustomer(ctx: AccessContext, id: string, now: Dat
         params: [],
       })
       .where(and(eq(WS.customerId, id), eq(WS.organizationId, ctx.organizationId)));
+    await eraseCustomerTraces(tx, ctx.organizationId, id, before.email, now);
     await writeAudit(tx, {
       organizationId: ctx.organizationId,
       userId: ctx.userId,
