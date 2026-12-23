@@ -1,4 +1,5 @@
 "use client";
+import { apeExample } from "@/lib/structure/naf";
 import { useActionState } from "react";
 import { updateEmployerAction, type ActionState } from "./actions";
 import { Alert, Button, Input, Label } from "@/components/ui/primitives";
@@ -101,7 +102,7 @@ export function EmployerForm({
               }}
             />
           </div>
-          {f("apeCode", "Code APE", { placeholder: "Ex. 56.10A" })}
+          {f("apeCode", "Code APE", { placeholder: `Ex. ${apeExample()}` })}
           {f("rcsCity", "Ville du RCS", { placeholder: "Ex. Paris" })}
           <div className="sm:col-span-2">
             <Label htmlFor="em-addressLine" required>

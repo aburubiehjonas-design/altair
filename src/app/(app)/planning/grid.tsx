@@ -1699,7 +1699,8 @@ function ReplacementPicker({ shift, onDone }: { shift: ShiftView; onDone: () => 
           className={cn(btnGhost, "text-accent")}
           onClick={() =>
             startLoading(async () => {
-              const r = await replacementsDnd(shift.id);
+              setErr(null);
+              const r = await gesteSansCoupure(replacementsDnd(shift.id));
               if (r.ok) setList(r.suggestions);
               else setErr(r.message);
             })
@@ -1786,7 +1787,7 @@ export function DayTrack({
       data-day-track={`${cell.employeeId ?? `equipe:${cell.team}`}|${cell.date}`}
       title={canEdit ? "Glisser sur une zone vide pour dessiner un shift, clic pour en ajouter un" : undefined}
       className={cn(
-        "relative h-8 touch-none rounded-md bg-surface-2",
+        "relative h-8 touch-pan-y rounded-md bg-surface-2",
         canEdit && "cursor-crosshair",
         pending && "opacity-60",
       )}
@@ -2081,6 +2082,8 @@ export function WeekPicker({
         {label}
       </button>
       <input
+        // Semaine changée par les flèches : le calendrier repart de la semaine affichée.
+        key={value}
         ref={ref}
         type="date"
         defaultValue={value}
