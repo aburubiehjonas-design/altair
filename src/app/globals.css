@@ -506,6 +506,11 @@ a[data-hors-appli="texte"] { pointer-events: none; color: inherit; text-decorati
 @media (pointer: coarse) {
   [data-haccp] :is(input:not([type=checkbox]):not([type=radio]):not([type=file]):not([type=hidden]), select, button, a.inline-flex) { min-height: 44px; }
   [data-haccp] summary { min-height: 44px; display: flex; align-items: center; }
+  /* Appli HACCP, tour 3 : les règles à 44 px écrasaient les gros boutons prévus plus hauts (icône des onglets d'étiquettes
+     coupée en haut) ; 44 px reste un minimum, la hauteur choisie par la page l'emporte. */
+  [data-haccp] :is(button, a, summary).min-h-12:not([class*="sm:min-h"]) { min-height: 3rem !important; }
+  [data-haccp] :is(button, a, summary).min-h-14:not([class*="sm:min-h"]) { min-height: 3.5rem !important; }
+  [data-haccp] :is(button, a, summary).min-h-16:not([class*="sm:min-h"]) { min-height: 4rem !important; }
 }
 /* Au doigt, partout dans l'application (UX-12/13, audit UX v0.462) : téléphone ET tablette, quelle que soit la largeur
    (iPad paysage compris), chaque bouton, lien-bouton, champ, liste et onglet offre au moins 44 × 44 px ; cases à cocher
@@ -676,6 +681,56 @@ main:has([data-subnav-here]) [data-breadcrumbs] { display: none; }
     color: var(--muted);
   }
   table[data-cartes] tbody > tr > td:empty {
+    display: none;
+  }
+}
+/* Même présentation jusqu'à 1024 px pour un tableau trop large pour une tablette tenue debout. */
+@media (max-width: 1023.98px) {
+  table[data-cartes="tablette"],
+  table[data-cartes="tablette"] tbody {
+    display: block;
+    overflow: visible;
+  }
+  table[data-cartes="tablette"] thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  table[data-cartes="tablette"] tbody > tr {
+    display: block;
+    padding: 0.75rem 0;
+    border-bottom: 1px solid var(--border);
+  }
+  table[data-cartes="tablette"] tbody > tr:last-child {
+    border-bottom: 0;
+  }
+  table[data-cartes="tablette"] tbody > tr > td {
+    display: block;
+    min-width: 0;
+    padding: 0.125rem 0;
+    border: 0;
+    text-align: left;
+    white-space: normal;
+  }
+  table[data-cartes="tablette"] tbody > tr > td:first-child {
+    font-weight: 600;
+  }
+  table[data-cartes="tablette"] tbody > tr > td[data-label] {
+    position: relative;
+    padding-left: 8.25rem;
+  }
+  table[data-cartes="tablette"] tbody > tr > td[data-label]::before {
+    content: attr(data-label);
+    position: absolute;
+    left: 0;
+    width: 7.5rem;
+    font-size: 0.75rem;
+    line-height: 1.25rem;
+    color: var(--muted);
+  }
+  table[data-cartes="tablette"] tbody > tr > td:empty {
     display: none;
   }
 }

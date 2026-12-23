@@ -190,7 +190,7 @@ export default async function HaccpHistoryPage({
                         {r.item}
                         {r.detail && <p className="text-xs text-muted">{r.detail}</p>}
                       </td>
-                      <td className="num">{r.value || "—"}</td>
+                      <td className="num whitespace-nowrap">{r.value || "—"}</td>
                       <td>
                         {r.conform === null ? (
                           <span className="text-xs text-muted">—</span>

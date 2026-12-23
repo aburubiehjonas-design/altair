@@ -45,6 +45,7 @@ export function ChecklistFillForm({
         if (!a || !keepOffline(a)) return { status: "error", message: MESSAGE_COUPURE };
         setOfflineMsg("Envoi impossible : liste gardée sur l'appareil, envoi au retour du réseau.");
         setAnswers(items.map(() => null));
+        setPhotos(items.map(() => false));
         setRef(crypto.randomUUID());
         return { status: "idle", message: null };
       };
@@ -79,11 +80,20 @@ export function ChecklistFillForm({
       setOfflineMsg("Pas de réseau et stockage indisponible : recommencez au retour du réseau.");
       return;
     }
-    setOfflineMsg("Pas de réseau : liste gardée sur l'appareil, envoi au retour du réseau.");
+    // Tour 3 : une photo facultative choisie n'est pas gardée ; on le dit, et le formulaire repart à vide (sinon l'ancienne
+    // photo partait avec la liste suivante).
+    setOfflineMsg(
+      photos.some(Boolean)
+        ? "Pas de réseau : liste gardée sur l'appareil sans les photos, envoi au retour du réseau."
+        : "Pas de réseau : liste gardée sur l'appareil, envoi au retour du réseau.",
+    );
+    e.currentTarget.reset();
     setAnswers(items.map(() => null));
+    setPhotos(items.map(() => false));
     setRef(crypto.randomUUID());
   };
   const [answers, setAnswers] = useState<(A | null)[]>(items.map(() => null));
+  const [photos, setPhotos] = useState<boolean[]>(items.map(() => false));
   const done = answers.filter(Boolean).length;
   return (
     <form action={action} onSubmit={actionSubmit} className="space-y-3">
@@ -123,11 +133,15 @@ export function ChecklistFillForm({
               ))}
             </div>
             <label
-              className={`mt-3 flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border border-dashed px-3 text-sm ${photoItems.includes(i) ? "border-accent text-fg" : "border-border text-muted"}`}
+              className={`relative mt-3 flex min-h-12 cursor-pointer items-center gap-2 rounded-xl border border-dashed px-3 text-sm touch-manipulation focus-within:ring-2 focus-within:ring-accent ${photos[i] ? "border-success bg-success/8 text-fg" : photoItems.includes(i) ? "border-accent text-fg" : "border-border text-muted"}`}
             >
-              <Camera className="h-4 w-4 shrink-0" aria-hidden />
-              <span className="flex-1">
-                {photoItems.includes(i) ? "Photo de preuve (obligatoire)" : "Ajouter une photo (facultatif)"}
+              <Camera className="h-5 w-5 shrink-0" aria-hidden />
+              <span className="flex-1" data-photo-point={i}>
+                {photos[i]
+                  ? "Photo prise : toucher pour la refaire"
+                  : photoItems.includes(i)
+                    ? "Photo de preuve (obligatoire)"
+                    : "Ajouter une photo (facultatif)"}
               </span>
               <input
                 type="file"
@@ -135,8 +149,13 @@ export function ChecklistFillForm({
                 accept="image/jpeg,image/png,image/webp"
                 capture="environment"
                 aria-label={`Photo : ${label}`}
-                className="max-w-40 text-xs"
-                onChange={(e) => void shrinkInputPhoto(e.currentTarget)}
+                // Tour 3 : « Choisir le fichier, aucun fichier… » du navigateur débordait sur le texte ; tout le cadre se touche.
+                className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
+                onChange={(e) => {
+                  const taken = Boolean(e.currentTarget.files?.length);
+                  setPhotos((x) => x.map((v, k) => (k === i ? taken : v)));
+                  void shrinkInputPhoto(e.currentTarget);
+                }}
               />
             </label>
             {answers[i] === "non" && (

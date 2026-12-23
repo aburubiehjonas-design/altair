@@ -51,7 +51,7 @@ export default async function OfficialInspectionsPage({
       <div className="space-y-5">
         {!h.siret ? (
           <Card>
-            <CardTitle>SIRET de l&apos;établissement : Donnée manquante</CardTitle>
+            <CardTitle>SIRET de l&apos;établissement&nbsp;: Donnée manquante</CardTitle>
             <p className="text-sm text-muted">
               Alim&apos;confiance publie les résultats par SIRET. Ajoutez le SIRET de {cur.name} sur sa fiche : ALTAIR
               lira ensuite les contrôles tout seul.

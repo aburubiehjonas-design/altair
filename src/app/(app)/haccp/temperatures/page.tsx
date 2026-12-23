@@ -197,10 +197,10 @@ export default async function TemperaturesPage({
                         {equipmentName}
                         <p className="text-xs text-muted">{equipmentKindLabel(equipmentKind)}</p>
                       </td>
-                      <td className={`num text-right font-medium ${r.conform ? "" : "text-danger"}`}>
+                      <td className={`num whitespace-nowrap text-right font-medium ${r.conform ? "" : "text-danger"}`}>
                         {formatTemperature(r.temperature)}
                       </td>
-                      <td className="text-xs text-muted">{formatRange(r.tempMin, r.tempMax)}</td>
+                      <td className="whitespace-nowrap text-xs text-muted">{formatRange(r.tempMin, r.tempMax)}</td>
                       <td>
                         {r.conform ? <Badge tone="success">Conforme</Badge> : <Badge tone="danger">Hors plage</Badge>}
                         {r.correctiveAction && (
@@ -209,7 +209,6 @@ export default async function TemperaturesPage({
                         {r.comment && <p className="mt-1 max-w-64 text-xs text-muted">{r.comment}</p>}
                         {lateEntryText(r.readAt, r.createdAt) ? (
                           <p className="mt-1 text-xs text-warning">
-                            <Badge tone="warning">en retard</Badge>{" "}
                             {r.enteredOffline ? "Saisi hors ligne (heure de l'appareil), " : ""}
                             {lateEntryText(r.readAt, r.createdAt)}
                           </p>

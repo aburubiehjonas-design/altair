@@ -80,7 +80,7 @@ export default async function ProductTempPage({
         <EmptyState title="Aucun établissement accessible" />
       ) : (
         <div className="grid grid-cols-1 gap-6 2xl:grid-cols-[minmax(0,26rem)_minmax(0,1fr)]">
-          <div className="min-w-0 max-w-2xl space-y-6 2xl:max-w-none">
+          <div className="min-w-0 space-y-6 lg:max-w-2xl 2xl:max-w-none">
             {running.length > 0 && (
               <Card className="min-w-0 border-warning/50">
                 <CardTitle hint="à terminer">En cours ({running.length})</CardTitle>

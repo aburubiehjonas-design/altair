@@ -106,7 +106,7 @@ export default async function HaccpDailyPage({
             )}
           </div>
           <div className="overflow-x-auto [direction:rtl]">
-            <table className="w-full min-w-[640px] border-separate border-spacing-1 text-sm [direction:ltr]">
+            <table className="w-full min-w-[500px] border sm:min-w-[640px]-separate border-spacing-1 text-sm [direction:ltr]">
               <thead>
                 <tr>
                   <th className="sticky left-0 z-[1] bg-surface text-left text-xs font-semibold text-muted">Module</th>
@@ -129,7 +129,7 @@ export default async function HaccpDailyPage({
                   <tr key={r.module}>
                     <th
                       scope="row"
-                      className="sticky left-0 z-[1] bg-surface pr-2 text-left font-medium max-sm:text-meta"
+                      className="sticky left-0 z-[1] bg-surface pr-2 text-left font-medium max-sm:max-w-24 max-sm:text-xs"
                     >
                       {/* Tour 5 HACCP (v0.857) : 17 px de haut sur la tablette ; au doigt, la ligne entière devient touchable (44 px). */}
                       <Link
@@ -193,17 +193,13 @@ export default async function HaccpDailyPage({
             role="region"
             aria-label="État des enregistrements HACCP (défilement horizontal)"
           >
-            <table className={tableClass}>
+            <table data-cartes="tablette" className={tableClass}>
               <thead>
                 <tr>
                   <th>Établissement</th>
-                  <th>Températures</th>
-                  <th>Livraisons</th>
-                  <th>Nettoyage</th>
-                  <th>Contrôles</th>
-                  <th>Huiles</th>
-                  <th>T° plats</th>
-                  <th>Traçabilité</th>
+                  {BOARD_COLUMNS.map((c) => (
+                    <th key={c}>{c}</th>
+                  ))}
                   <th>Relevés du jour</th>
                 </tr>
               </thead>
@@ -220,7 +216,7 @@ export default async function HaccpDailyPage({
                     <tr key={b.establishmentId}>
                       <td className="font-medium">{b.name}</td>
                       {cells.map((m, i) => (
-                        <td key={i}>
+                        <td key={i} data-label={BOARD_COLUMNS[i]}>
                           <FreshBadge f={m.freshness} />
                           {m.last && (
                             <p className="mt-1 text-xs text-muted">
@@ -229,7 +225,9 @@ export default async function HaccpDailyPage({
                           )}
                         </td>
                       ))}
-                      <td className="num">{b.today.equipment ? `${b.today.done}/${b.today.expected}` : "—"}</td>
+                      <td data-label="Relevés du jour" className="num">
+                        {b.today.equipment ? `${b.today.done}/${b.today.expected}` : "—"}
+                      </td>
                     </tr>
                   );
                 })}
@@ -241,6 +239,9 @@ export default async function HaccpDailyPage({
     </>
   );
 }
+
+/** Colonnes de « État des enregistrements », dans l'ordre des cellules ; servent d'étiquettes sur téléphone et tablette. */
+const BOARD_COLUMNS = ["Températures", "Livraisons", "Nettoyage", "Contrôles", "Huiles", "T° plats", "Traçabilité"];
 
 /** Accès en lecture seule (AP-10, audit applis v0.571) : la ligne mène à la page de consultation, pas à la saisie. */
 function readHref(href: string): string {
