@@ -1,6 +1,6 @@
 # Feuille de route
 
-**23/12/2026 (v0.813)** : HACCP, une huile, une température produit ou un refroidissement non conforme ouvre une action corrective suivie et prévient les responsables (K-808).
+**23/12/2026 (v0.815)** : HACCP, une huile, une température produit ou un refroidissement non conforme ouvre une action corrective suivie et prévient les responsables (K-808).
 **23/12/2026 (v0.807)** : HACCP, actions correctives vagues refusées aussi sur huiles, températures produit et refroidissements ; huile hors ligne 72 h pour un responsable ; lien des températures souligné, recherches par période plus rapides.
 **22/12/2026 (v0.803)** : IA.LTAIR en relief : petit logo animé dans la barre du haut, formulaire dans le ciel 3D.
 **22/12/2026 (v0.800)** : ampoule « idées et demandes » pour chaque compte, page IA.LTAIR, avancement et réponses, suivi dans Admin ALTAIR › Demandes (K-797).
