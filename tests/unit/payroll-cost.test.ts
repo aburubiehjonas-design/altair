@@ -297,7 +297,7 @@ describe("FIN-PAYROLL-002 : masse salariale chargée", () => {
     expect(b.reliability).toBe("low");
     const w = b.warnings.join(" | ");
     expect(w).toMatch(/5 h planifiées dans une semaine non publiée, non comptées/);
-    expect(w).toMatch(/2 pointage\(s\) à valider ignoré\(s\)/);
+    expect(w).toMatch(/2 pointages à valider ignorés/);
     expect(w).toMatch(/7 h sans taux horaire \(1 salarié/);
     expect(w).toMatch(/7 h valorisées au salaire mensuel converti/);
     expect(w).toMatch(

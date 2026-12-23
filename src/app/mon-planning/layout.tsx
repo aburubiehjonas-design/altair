@@ -71,7 +71,7 @@ export default async function MyPlanningAppLayout({ children }: { children: Reac
     const mine = storeAppsForAccess((p) => hasPermission(ctx, p), employee);
     if (!mine.some((a) => a.code === "planning")) {
       const admins = await accessAdmins(ctx).catch(logged("mon-planning", []));
-      const who = admins.length ? admins.join(", ") : "le propriétaire ou un administrateur de votre organisation";
+      const who = admins.length ? admins.join(", ") : "un administrateur de votre organisation";
       return (
         <main className="grid min-h-dvh place-items-center bg-canvas px-4 pb-[env(safe-area-inset-bottom)] pt-[env(safe-area-inset-top)]">
           <AppNotIncluded app={storeApp} mine={mine} ua={ua} account={s.user} who={who} />

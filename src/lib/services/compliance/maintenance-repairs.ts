@@ -4,6 +4,7 @@
  * déposée en PDF ou saisie, et tableau des coûts de réparation et d'entretien par mois, par équipement et par réparateur.
  * Montants en Decimal ; rien n'est jamais renvoyé vers Pennylane (comptabilité officielle).
  */
+import { pluriel } from "@/lib/format/pluriel";
 import { and, desc, eq, inArray, isNotNull, isNull, notInArray, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
@@ -976,9 +977,7 @@ export async function maintenanceCostReport(
   const src = ["maintenance_invoices", "maintenance_interventions"];
   const ttcNote = (b: { ttcOnlyCount: number; ttcOnly: string }) =>
     b.ttcOnlyCount
-      ? [
-          `${b.ttcOnlyCount} facture(s) sans montant HT connu (${eur(b.ttcOnly)} TTC) : non comptée(s) dans ce total HT.`,
-        ]
+      ? [`${pluriel(b.ttcOnlyCount, "facture")} sans montant HT connu (${eur(b.ttcOnly)} TTC), hors de ce total HT.`]
       : [];
   const has = (b: { count: number }) => b.count > 0;
   const totalFigure = figure(

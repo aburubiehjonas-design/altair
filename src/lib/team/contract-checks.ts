@@ -8,6 +8,7 @@
  * - temps partiel : 24 h par semaine au moins, sauf dérogation (étudiant de moins de 26 ans, demande écrite du salarié,
  *   accord de branche) (L3123-27 et suivants).
  */
+import { pluriel } from "@/lib/format/pluriel";
 
 export type CheckedContract = {
   kind: string;
@@ -55,7 +56,7 @@ export function contractWarnings(c: CheckedContract): string[] {
       const maxDays = span > 6 * 30.4 ? 30 : Math.min(14, Math.ceil(span / 7));
       if (days(c.startDate, c.trialEndDate) + 1 > maxDays)
         out.push(
-          `Période d'essai de CDD trop longue : ${maxDays} jour(s) au plus pour ce contrat (1 jour par semaine, art. L1242-10).`,
+          `Période d'essai de CDD trop longue : ${pluriel(maxDays, "jour")} au plus pour ce contrat (1 jour par semaine, art. L1242-10).`,
         );
     }
   }

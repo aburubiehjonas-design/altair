@@ -9,6 +9,7 @@
  * Aucun envoi sans action de l'utilisateur. Droits : voir = purchases.view ; préparer, envoyer, attribuer = purchases.manage.
  * Filtrage organization_id, établissement vérifié, audit de chaque écriture. Les liens ne sont gardés que sous forme d'empreinte.
  */
+import { pluriel } from "@/lib/format/pluriel";
 import { randomBytes } from "node:crypto";
 import { and, asc, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
@@ -603,7 +604,7 @@ export async function answerPriceRequest(token: string, input: z.input<typeof an
       await notify(tx, r.organizationId, to, {
         kind: "demande_prix_reponse",
         title: `${sup?.name ?? "Un fournisseur"} a répondu à la demande de prix ${r.number}`,
-        body: `${priced} prix proposé(s). Le comparatif est à jour.`,
+        body: `${pluriel(priced, "prix proposé")}. Le comparatif est à jour.`,
         href: `/achats/demandes-de-prix/${r.id}`,
       });
     } catch (e) {

@@ -635,7 +635,7 @@ export default async function SalesDetailPage({
                       <strong>
                         <V f={d.tables.rotation} />
                       </strong>{" "}
-                      ticket(s) par table et par service.
+                      ticket par table et par service.
                     </p>
                     <table className={`${tableClass} [&_th.text-right]:text-right [&_td]:whitespace-nowrap`}>
                       <thead>

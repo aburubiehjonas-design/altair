@@ -12,6 +12,7 @@
  *
  * Chaque fichier produit passe par le contrôle qualité (`qc.ts`) avant d'être proposé.
  */
+import { pluriel } from "@/lib/format/pluriel";
 import { readFile, writeFile, stat } from "node:fs/promises";
 import { basename, join } from "node:path";
 import { zipSync } from "fflate";
@@ -181,7 +182,8 @@ async function diviser(dir: string, inputs: InputFile[], o: Opts): Promise<ToolR
   const p = await preparePdf(dir, 0, inputs[0]!);
   requirePdfPermission(p, "assemble");
   const size = optNum(o, "taille", 1, 1, 1000);
-  if (p.info.pages <= size) throw new PdfEngineError(`Le document n'a que ${p.info.pages} page(s) : rien à diviser.`);
+  if (p.info.pages <= size)
+    throw new PdfEngineError(`Le document n'a que ${pluriel(p.info.pages, "page")} : rien à diviser.`);
   await qpdfOk(dir, [p.path, `--split-pages=${size}`, join(dir, "part-%d.pdf")], "Découpe");
   const parts = await listFiles(dir, "part-");
   const outputs: Produced[] = [];
@@ -225,7 +227,7 @@ async function reorder(dir: string, p: PreparedPdf, pages: number[], name: strin
 async function extraire(dir: string, inputs: InputFile[], o: Opts) {
   const p = await preparePdf(dir, 0, inputs[0]!);
   const pages = pagesOrThrow(o.pages, p.info.pages, false);
-  return reorder(dir, p, pages, `${stem(p.name)}-extrait.pdf`, `${pages.length} page(s) gardée(s).`);
+  return reorder(dir, p, pages, `${stem(p.name)}-extrait.pdf`, `${pluriel(pages.length, "page gardée")}.`);
 }
 
 async function supprimer(dir: string, inputs: InputFile[], o: Opts) {
@@ -238,7 +240,7 @@ async function supprimer(dir: string, inputs: InputFile[], o: Opts) {
     p,
     keep,
     `${stem(p.name)}-sans-pages.pdf`,
-    `${drop.size} page(s) retirée(s), ${keep.length} gardée(s).`,
+    `${pluriel(drop.size, "page retirée")}, ${pluriel(keep.length, "gardée")}.`,
   );
 }
 
@@ -252,7 +254,7 @@ async function organiser(dir: string, inputs: InputFile[], o: Opts) {
     p,
     pages,
     `${stem(p.name)}-organise.pdf`,
-    `${pages.length} page(s)${dup ? `, ${dup} dupliquée(s)` : ""}${gone ? `, ${gone} retirée(s)` : ""}.`,
+    `${pluriel(pages.length, "page")}${dup ? `, ${pluriel(dup, "dupliquée")}` : ""}${gone ? `, ${pluriel(gone, "retirée")}` : ""}.`,
   );
 }
 
@@ -265,7 +267,7 @@ async function pivoter(dir: string, inputs: InputFile[], o: Opts): Promise<ToolR
   await qpdfOk(dir, [p.path, `--rotate=+${angle}:${pages.join(",")}`, out], "Rotation");
   return {
     outputs: [await pdfOut(dir, out, `${stem(p.name)}-pivote.pdf`, p, { pages: p.info.pages })],
-    notes: [`${pages.length} page(s) tournée(s) de ${angle}°.`],
+    notes: [`${pluriel(pages.length, "page tournée")} de ${angle}°.`],
     engines: ["qpdf"],
   };
 }
@@ -317,7 +319,7 @@ async function pagesBlanches(dir: string, inputs: InputFile[], o: Opts): Promise
         pageMap: map,
       }),
     ],
-    notes: [`${after.length} page(s) blanche(s) ajoutée(s).`],
+    notes: [`${pluriel(after.length, "page blanche ajoutée")}.`],
     engines: ["pdf-lib"],
   };
 }
@@ -386,7 +388,7 @@ async function filigrane(dir: string, inputs: InputFile[], o: Opts): Promise<Too
 function fontNote(text: string, v: FontVerdict): string {
   const what = `« ${text.slice(0, 40)}${text.length > 40 ? "…" : ""} »`;
   if (v.mode === "meme") return `${what} : même police que le PDF (${v.police}).`;
-  const letters = v.manquantes.length ? ` (lettre(s) absente(s) du PDF : ${v.manquantes.join(" ")})` : "";
+  const letters = v.manquantes.length ? ` (absent du PDF : ${v.manquantes.join(" ")})` : "";
   return v.mode === "famille"
     ? `${what} : même famille de police, version complète ${v.police}${letters}.`
     : `${what} : police proche ${v.police}${letters}.`;
@@ -402,14 +404,14 @@ async function modifier(dir: string, inputs: InputFile[], o: Opts): Promise<Tool
   const { out, fontNotes } = await applyEdits(dir, p, edits);
   const count = (t: string) => edits.filter((e) => e.t === t).length;
   const parts = [
-    ["texte", "texte(s)"],
-    ["surligner", "surlignage(s)"],
-    ["dessin", "dessin(s) ou signature(s)"],
-    ["forme", "forme(s)"],
-    ["masquer", "masque(s)"],
-    ["remplacer", "ligne(s) de texte réécrite(s)"],
+    ["texte", "texte", "textes"],
+    ["surligner", "surlignage", "surlignages"],
+    ["dessin", "dessin ou signature", "dessins ou signatures"],
+    ["forme", "forme", "formes"],
+    ["masquer", "masque", "masques"],
+    ["remplacer", "ligne de texte réécrite", "lignes de texte réécrites"],
   ]
-    .map(([t, l]) => (count(t!) ? `${count(t!)} ${l}` : ""))
+    .map(([t, one, many]) => (count(t!) ? pluriel(count(t!), one!, many) : ""))
     .filter(Boolean)
     .join(", ");
   return {
@@ -628,7 +630,7 @@ async function recadrer(dir: string, inputs: InputFile[], o: Opts): Promise<Tool
   return {
     outputs: [await pdfOut(dir, out, `${stem(p.name)}-recadre.pdf`, p, { pages: p.info.pages, minRetention: 0.6 })],
     notes: [
-      `${mm} mm rognés de chaque côté sur ${pages.size} page(s). Le contenu hors cadre reste dans le fichier (masqué) : pour l'effacer vraiment, utilisez « Caviarder ».`,
+      `${mm} mm rognés de chaque côté sur ${pluriel(pages.size, "page")}. Le contenu hors cadre reste dans le fichier (masqué) : pour l'effacer vraiment, utilisez « Caviarder ».`,
     ],
     engines: ["pdf-lib"],
   };
@@ -646,7 +648,7 @@ async function extraireImages(dir: string, inputs: InputFile[]): Promise<ToolRun
   );
   return {
     outputs: [await zipOut(dir, data, `${stem(p.name)}-images.zip`)],
-    notes: [`${files.length} image(s) extraite(s) dans leur format d'origine (pas de recompression).`],
+    notes: [`${pluriel(files.length, "image extraite")} dans leur format d'origine (pas de recompression).`],
     engines: ["Poppler"],
   };
 }
@@ -668,7 +670,7 @@ async function extrairePiecesJointes(dir: string, inputs: InputFile[]): Promise<
   return {
     outputs: [await zipOut(dir, files, `${stem(p.name)}-pieces-jointes.zip`)],
     notes: [
-      `${files.length} pièce(s) jointe(s). ALTAÏR ne les ouvre pas : vérifiez leur provenance avant de les ouvrir (elles peuvent contenir un virus).`,
+      `${pluriel(files.length, "pièce jointe")}. ALTAÏR ne les ouvre pas : vérifiez leur provenance avant de les ouvrir (elles peuvent contenir un virus).`,
     ],
     engines: ["qpdf"],
   };
@@ -729,7 +731,11 @@ async function pdfVersImage(dir: string, inputs: InputFile[], o: Opts): Promise<
         `${stem(p.name)}-images.zip`,
       ),
     );
-  return { outputs, notes: [`${pages.length} page(s) en ${format.toUpperCase()} à ${dpi} ppp.`], engines: ["Poppler"] };
+  return {
+    outputs,
+    notes: [`${pluriel(pages.length, "page")} en ${format.toUpperCase()} à ${dpi} ppp.`],
+    engines: ["Poppler"],
+  };
 }
 
 /** Décode une image (tout format lu par @napi-rs/canvas) en contrôlant sa taille ; HEIC refusé clairement. */
@@ -805,7 +811,7 @@ async function imagesVersPdf(dir: string, inputs: InputFile[], o: Opts): Promise
       }),
     ],
     notes: [
-      `${inputs.length} image(s), une par page${a4 ? " (A4)" : ""}. Pour rendre le texte cherchable, passez ensuite le PDF dans « Rendre un scan cherchable ».`,
+      `${pluriel(inputs.length, "image")}, une par page${a4 ? " (A4)" : ""}. Pour rendre le texte cherchable, passez ensuite le PDF dans « Rendre un scan cherchable ».`,
     ],
     engines: ["pdf-lib"],
   };
@@ -833,7 +839,7 @@ async function pdfVersTexte(dir: string, inputs: InputFile[]): Promise<ToolRun> 
     checks.push({
       label: "Pages sans texte",
       status: "attention",
-      detail: `${empty} page(s) scannée(s) sans texte : utilisez « Lire le texte » (OCR).`,
+      detail: `${pluriel(empty, "page scannée")} sans texte : utilisez « Lire le texte » (OCR).`,
     });
   return {
     outputs: [{ name: `${stem(p.name)}.txt`, path: out, mime: "text/plain; charset=utf-8", checks }],
@@ -981,13 +987,13 @@ async function ocrTexte(dir: string, inputs: InputFile[], o: Opts): Promise<Tool
     checks.push({
       label: "Confiance de la lecture",
       status: (r.meanConf ?? 0) >= 85 && doubtful.length / Math.max(1, r.words.length) < 0.05 ? "ok" : "attention",
-      detail: `${r.meanConf ?? 0} % en moyenne, ${doubtful.length} mot(s) douteux à relire`,
+      detail: `${r.meanConf ?? 0} % en moyenne, ${pluriel(doubtful.length, "mot")} douteux à relire`,
     });
   return {
     outputs: [{ name: `${stem(inputs[0]!.name)}-texte.txt`, path: out, mime: "text/plain; charset=utf-8", checks }],
     notes: [
-      r.nativePages.length ? `${r.nativePages.length} page(s) avec texte natif, lues sans OCR.` : "",
-      r.ocrPages.length ? `${r.ocrPages.length} page(s) lues par OCR (Tesseract, ${lang}).` : "",
+      r.nativePages.length ? `${pluriel(r.nativePages.length, "page")} avec texte natif, lues sans OCR.` : "",
+      r.ocrPages.length ? `${pluriel(r.ocrPages.length, "page")} lues par OCR (Tesseract, ${lang}).` : "",
     ].filter(Boolean),
     data: {
       kind: "ocr",
@@ -1072,7 +1078,9 @@ async function ocrPdf(dir: string, inputs: InputFile[], o: Opts): Promise<ToolRu
   res.checks.push({
     label: "Texte cherchable ajouté",
     status: stillEmpty.length === toOcr.length ? "echec" : stillEmpty.length ? "attention" : "ok",
-    detail: stillEmpty.length ? `Aucun texte reconnu page(s) ${stillEmpty.join(", ")}` : `${toOcr.length} page(s)`,
+    detail: stillEmpty.length
+      ? `Aucun texte reconnu ${stillEmpty.length > 1 ? "pages" : "page"} ${stillEmpty.join(", ")}`
+      : `${pluriel(toOcr.length, "page")}`,
   });
   const m = mean(words);
   if (m !== null)
@@ -1084,7 +1092,7 @@ async function ocrPdf(dir: string, inputs: InputFile[], o: Opts): Promise<ToolRu
   return {
     outputs: [res],
     notes: [
-      `${toOcr.length} page(s) lue(s) par OCR (${lang}) ; l'aspect des pages est inchangé, seul un texte invisible est ajouté.`,
+      `${pluriel(toOcr.length, "page lue")} par OCR (${lang}) ; l'aspect des pages est inchangé, seul un texte invisible est ajouté.`,
     ],
     data: { kind: "ocr-pdf", ocrPages: toOcr, meanConf: m },
     engines: ["Poppler", "Tesseract", "qpdf", "pdf-lib"],
@@ -1338,7 +1346,7 @@ async function assainir(dir: string, inputs: InputFile[], o: Opts): Promise<Tool
     status: hasActiveContent(left) ? "echec" : "ok",
     detail: hasActiveContent(left)
       ? "Des scripts ou actions restent dans le fichier."
-      : `${removed} élément(s) retiré(s)`,
+      : `${pluriel(removed, "élément retiré")}`,
   });
   res.checks.push(await metadataCheck(dir, out));
   return {
@@ -1500,12 +1508,15 @@ async function caviarder(dir: string, inputs: InputFile[], o: Opts): Promise<Too
     status: leftover.length ? "echec" : "ok",
     detail: leftover.length
       ? `Encore présents : ${leftover.join(", ")}`
-      : `${targets.reduce((s, t) => s + t.hits.length, 0)} mot(s) masqué(s)`,
+      : `${pluriel(
+          targets.reduce((s, t) => s + t.hits.length, 0),
+          "mot masqué",
+        )}`,
   });
   return {
     outputs: [res],
     notes: [
-      `Page(s) ${targets.map((t) => t.i + 1).join(", ")} transformée(s) en image avec les mots noircis : le texte de ces pages n'est plus sélectionnable (c'est ce qui rend le masquage définitif).`,
+      `${targets.length > 1 ? "Pages" : "Page"} ${targets.map((t) => t.i + 1).join(", ")} : ${targets.length > 1 ? "transformées" : "transformée"} en image avec les mots noircis : leur texte n'est plus sélectionnable (c'est ce qui rend le masquage définitif).`,
     ],
     engines: ["Poppler", "pdf-lib"],
   };
@@ -1580,7 +1591,7 @@ async function reparer(dir: string, inputs: InputFile[]): Promise<ToolRun> {
     outputs: [{ name: `${stem(file.name)}-repare.pdf`, path: best.path, mime: PDF_MIME, checks: best.checks }],
     notes: [
       partial
-        ? `Récupération PARTIELLE : ${declared! - best.pages} page(s) perdue(s).`
+        ? `Récupération PARTIELLE : ${pluriel(declared! - best.pages, "page perdue")}.`
         : `Reconstruit par ${best.engine}, structure vérifiée, pages affichées.`,
     ],
     engines: attempts.map((a) => a.engine),
@@ -1769,7 +1780,7 @@ async function comparer(dir: string, inputs: InputFile[]): Promise<ToolRun> {
         name: "rapport-differences.txt",
         path: out,
         mime: "text/plain; charset=utf-8",
-        checks: [{ label: "Rapport", status: "ok", detail: `${changed.length} ligne(s) modifiée(s)` }],
+        checks: [{ label: "Rapport", status: "ok", detail: `${pluriel(changed.length, "ligne modifiée")}` }],
       },
     ],
     notes: [

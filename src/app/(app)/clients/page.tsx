@@ -29,11 +29,12 @@ export default async function CustomersPage({
 }) {
   const s = await requirePage("customers.view");
   const sp = await searchParams;
-  const q = typeof sp.q === "string" ? sp.q.trim().slice(0, 60) : "";
+  // Caractère nul retiré : PostgreSQL le refuse dans un texte (erreur 500 sinon, tour 8 Marketing).
+  const q = typeof sp.q === "string" ? sp.q.replace(/\0/g, "").trim().slice(0, 60) : "";
   const filter = (CUSTOMER_FILTERS.find((f) => f.code === sp.f)?.code ?? "tous") as CustomerFilter;
   const page = Math.max(1, Number(sp.p) || 1);
   const canManage = hasPermission(s.ctx, "customers.manage");
-  const tag = typeof sp.tag === "string" ? sp.tag.trim().slice(0, 30) : "";
+  const tag = typeof sp.tag === "string" ? sp.tag.replace(/\0/g, "").trim().slice(0, 30) : "";
   const [list, tags] = await Promise.all([
     listCustomers(s.ctx, { q, filter, tag, page, today: todayParis() }),
     customerTags(s.ctx),

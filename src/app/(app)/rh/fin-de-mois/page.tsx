@@ -374,7 +374,7 @@ export default async function RhMonthClosePage({
                   title: "Bulletins déposés",
                   detail: !slips?.missing.length
                     ? "Tous dans le dossier des salariés"
-                    : `Manque : ${slips.missing.slice(0, 3).join(", ")}${slips.missing.length > 3 ? ` et ${slips.missing.length - 3} autre(s)` : ""}`,
+                    : `Manque : ${slips.missing.slice(0, 3).join(", ")}${slips.missing.length > 3 ? ` et ${pluriel(slips.missing.length - 3, "autre")}` : ""}`,
                   href: `/rh/bulletins?${q}`,
                 },
                 {

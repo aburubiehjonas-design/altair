@@ -157,7 +157,7 @@ export function ShiftKiosk({
       setOnline(true);
       if (r.rejected.length)
         setRejected(
-          `${pluriel(r.rejected.length, "pointage")} hors ligne refusé(s) par ALTAIR (${r.rejected[0]}) : le responsable le saisit à la main.`,
+          `${pluriel(r.rejected.length, "pointage hors ligne refusé", "pointages hors ligne refusés")} par ALTAIR (${r.rejected[0]}) : le responsable le saisit à la main.`,
         );
       void refresh();
     } catch {
@@ -511,7 +511,7 @@ export function ShiftKiosk({
               role="tab"
               aria-selected={tab === k}
               onClick={() => setTab(k)}
-              className={`h-10 rounded-full px-5 text-sm font-semibold touch-manipulation ${tab === k ? "bg-surface text-fg shadow-xs" : "text-muted"}`}
+              className={`min-h-10 rounded-full px-5 text-sm font-semibold touch-manipulation ${tab === k ? "bg-surface text-fg shadow-xs" : "text-muted"}`}
             >
               {l}
             </button>
