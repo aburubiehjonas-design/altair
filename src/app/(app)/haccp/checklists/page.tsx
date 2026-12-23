@@ -131,7 +131,7 @@ export default async function ChecklistsPage({
                   <form key={t.template.id} action={archiveChecklistTemplateAction} className="mr-3 inline">
                     <input type="hidden" name="id" value={t.template.id} />
                     <input type="hidden" name="archived" value="0" />
-                    {t.template.name} <button className="text-accent hover:underline">réactiver</button>
+                    {t.template.name} <button className="text-accent underline underline-offset-2">réactiver</button>
                   </form>
                 ))}
             </p>
