@@ -168,6 +168,18 @@ describe("Stock en continu", () => {
       comment: "Sac percé",
     });
     expect([loss.quantity, loss.value]).toEqual(["1.5000", "1.6500"]); // au dernier prix facture 1,10
+    expect(loss.beyondStock).toBeNull();
+    // Faute de frappe (1 500 kg au lieu de 1 500 g) : enregistrée, mais signalée avec le stock connu. Annulée ensuite.
+    const typo = await recordLoss(A.ctx, {
+      establishmentId: est,
+      itemId: farine,
+      lossDate: "2026-11-08",
+      quantity: "1500",
+      unit: "kg",
+      reason: "casse",
+    });
+    expect([typo.beyondStock?.known.toString(), typo.beyondStock?.quantity.toString()]).toEqual(["43.5", "1500"]);
+    await cancelLoss(A.ctx, typo.id, "faute de frappe");
     await saveStockSettings(A.ctx, est, [
       { itemId: farine, minStock: "40", targetStock: "60" },
       { itemId: creme, minStock: "", targetStock: "" },

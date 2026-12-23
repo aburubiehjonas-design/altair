@@ -1,3 +1,4 @@
+import { ProductPicker } from "@/components/purchasing/product-picker";
 import { PHONE_CARDS } from "@/components/ui/phone-cards";
 import { unitCount } from "@/lib/format/quantite";
 import type { Metadata } from "next";
@@ -260,13 +261,11 @@ export default async function ExpiryPage({
                   <Label htmlFor="x-item" required>
                     Produit
                   </Label>
-                  <Select id="x-item" name="itemId" required>
-                    {items.map((i) => (
-                      <option key={i.id} value={i.id}>
-                        {i.name} ({i.unit})
-                      </option>
-                    ))}
-                  </Select>
+                  <ProductPicker
+                    id="x-item"
+                    items={items.map((i) => ({ id: i.id, name: i.name, unit: i.unit }))}
+                    required
+                  />
                 </div>
                 <div>
                   <Label htmlFor="x-kind" required>

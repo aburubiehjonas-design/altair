@@ -5,7 +5,7 @@
  * (Réglages › E-mails) à l'adresse de la fiche fournisseur ; sinon e-mail prérempli ou bon imprimable.
  */
 import { typedNumber } from "@/lib/format/nombre-saisi";
-import { orderPack } from "@/lib/purchasing/pack-count";
+import { amountInCurrentPack, orderPack } from "@/lib/purchasing/pack-count";
 import { lineQuantityText, supplierComment } from "@/lib/purchasing/order-note";
 import { earliestDelivery, hasRhythm, isDeliverable } from "@/lib/purchasing/order-day";
 import { todayParis } from "@/lib/web/scope";
@@ -1420,11 +1420,7 @@ export async function reorderOrder(ctx: AccessContext, sourceId: string, expecte
     );
     const lines = kept.map(({ line: l, item }) => {
       const packSize = packs.get(item.id) ?? null;
-      const amount = packSize
-        ? l.packs && l.packSize && new D(l.packSize).eq(packSize)
-          ? new D(l.packs)
-          : new D(l.quantity).div(packSize).ceil()
-        : new D(l.quantity);
+      const amount = amountInCurrentPack(l, packSize);
       const price = prices.get(item.id) ?? l.unitPriceHt;
       return { itemId: item.id, amount: amount.toFixed(4), unitPriceHt: new D(price).toFixed(6) };
     });

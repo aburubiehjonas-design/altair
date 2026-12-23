@@ -31,7 +31,16 @@ export async function createTransferAction(_p: TransferState, f: FormData): Prom
       units = f.getAll("unit").map(String);
     const lines = items
       .map((itemId, i) => ({ itemId, quantity: qty[i] ?? "", unit: units[i] ?? "" }))
-      .filter((l) => l.itemId && l.quantity.trim());
+      .filter((l) => l.itemId || l.quantity.trim());
+    // Ligne à moitié remplie : la dire, plutôt que d'enregistrer un transfert sans ce produit.
+    const half = lines.findIndex((l) => !l.itemId || !l.quantity.trim());
+    if (half >= 0)
+      return {
+        status: "error",
+        message: lines[half]!.itemId
+          ? "Un produit choisi n'a pas de quantité : complétez-la ou retirez la ligne."
+          : "Une quantité est saisie sans produit : choisissez le produit ou videz la ligne.",
+      };
     id = (
       await createTransfer(s.ctx, {
         fromEstablishmentId: String(f.get("fromEstablishmentId") ?? ""),

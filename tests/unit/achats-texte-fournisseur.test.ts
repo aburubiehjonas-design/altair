@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { lineQuantityText, supplierComment, templateNote } from "@/lib/purchasing/order-note";
+import { amountInCurrentPack } from "@/lib/purchasing/pack-count";
+import { filterProducts } from "@/lib/purchasing/product-filter";
 import { unpricedNote } from "@/lib/purchasing/unpriced-note";
 
 describe("Texte lu par le fournisseur", () => {
@@ -17,5 +19,28 @@ describe("Texte lu par le fournisseur", () => {
     expect(lineQuantityText(l, "bouteille")).toBe("2 cartons de 6 bouteilles");
     expect(lineQuantityText({ ...l, packs: null }, "kg")).toBe("12 kg");
     expect(lineQuantityText({ ...l, packs: null, quantity: "3" }, "bouteille")).toBe("3 bouteilles");
+  });
+});
+
+describe("Recherche d'un produit dans un formulaire", () => {
+  it("ignore accents, casse, œ et ordre des mots", () => {
+    const items = ["Œufs plein air", "Crème fraîche 30 %", "Bœuf haché"].map((name) => ({ name }));
+    const names = (q: string) => filterProducts(items, q).map((i) => i.name);
+    expect(names("oeuf")).toEqual(["Œufs plein air", "Bœuf haché"].filter((n) => /œuf/i.test(n)));
+    expect(names("FRAICHE creme")).toEqual(["Crème fraîche 30 %"]);
+    expect(names("  ")).toHaveLength(3);
+    expect(names("saumon")).toEqual([]);
+  });
+});
+
+describe("Quantité d'un brouillon dont le colis a changé", () => {
+  const amount = (l: { packs: string | null; packSize: string | null; quantity: string }, size: string | null) =>
+    amountInCurrentPack(l, size).toString();
+  it("garde la quantité commandée, arrondie au colis du jour", () => {
+    expect(amount({ packs: "2.0000", packSize: "6.0000", quantity: "12" }, "6")).toBe("2");
+    expect(amount({ packs: null, packSize: null, quantity: "24.0000" }, "12")).toBe("2");
+    expect(amount({ packs: "4.0000", packSize: "6.0000", quantity: "24" }, "12.0000")).toBe("2");
+    expect(amount({ packs: "3.0000", packSize: "6.0000", quantity: "18" }, "12")).toBe("2");
+    expect(amount({ packs: "3.0000", packSize: "6.0000", quantity: "18" }, null)).toBe("18");
   });
 });

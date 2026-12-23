@@ -1,4 +1,5 @@
 import { FormPending } from "@/components/ui/form-pending";
+import { amountInCurrentPack } from "@/lib/purchasing/pack-count";
 import { francoAmount } from "@/lib/purchasing/franco";
 import { orderMailboxes } from "@/lib/services/purchasing/purchases";
 import { hasPermission } from "@/lib/auth/permissions";
@@ -16,6 +17,11 @@ import type { OrderView } from "./view-data";
 /** Actions du brouillon et de la commande envoyée (saisie, envoi, réception). */
 export function OrderDraftActions({ v }: { v: OrderView }) {
   const { s, id, data, status, canManage, catalog, others, bl, pl, receiving, o, supplier, lines } = v;
+  // Colis d'aujourd'hui chez ce fournisseur (catalogue, puis autres produits) : la quantité du brouillon y est ramenée.
+  const packOf = new Map<string, string | null>([
+    ...others.map((i): [string, string | null] => [i[0], i[6]]),
+    ...catalog.map((c): [string, string | null] => [c.itemId, c.packSize]),
+  ]);
   return (
     <>
       {status === "draft" && canManage && (
@@ -59,7 +65,7 @@ export function OrderDraftActions({ v }: { v: OrderView }) {
               comment: o.comment ?? "",
               lines: lines.map((l) => ({
                 itemId: l.line.itemId,
-                amount: l.line.packs ?? l.line.quantity,
+                amount: amountInCurrentPack(l.line, packOf.get(l.line.itemId) ?? null).toString(),
                 unitPriceHt: l.line.unitPriceHt,
               })),
             }}
