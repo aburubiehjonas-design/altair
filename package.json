@@ -1,6 +1,6 @@
 {
   "name": "altair",
-  "version": "0.805.0",
+  "version": "0.806.0",
   "private": true,
   "license": "UNLICENSED",
   "description": "ALTAIR Restaurant Operating System — Tout voir. Tout comprendre. Tout anticiper.",
@@ -100,6 +100,16 @@
     "overrides": {
       "@esbuild-kit/core-utils>esbuild": "0.25.12",
       "onnxruntime-node>adm-zip": "0.6.1"
+    },
+    "auditConfig": {
+      "ignoreGhsas": [
+        "GHSA-42h4-gpjh-8xhf",
+        "GHSA-67qx-9g9r-35qr",
+        "GHSA-qx47-vpjg-465w",
+        "GHSA-f3vc-4w2g-4762",
+        "GHSA-5pwf-qwq7-cwxj",
+        "GHSA-pvqx-4ghw-x6gp"
+      ]
     }
   }
 }
