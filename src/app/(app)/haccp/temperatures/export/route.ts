@@ -7,6 +7,7 @@ import { listReadings } from "@/lib/services/haccp/haccp";
 import { equipmentKindLabel } from "@/lib/haccp/rules";
 import { resolveEstablishmentScope } from "@/lib/services/core/scope";
 import { listEstablishments } from "@/lib/services/account/structure";
+import { serviceDay } from "@/lib/haccp/service-time";
 import { parseScope, todayParis } from "@/lib/web/scope";
 import { csvCell as cell, csvNum as num, EXPORT_MAX_ROWS, exportCutLine } from "@/lib/web/csv";
 import { fmtDateTime } from "@/lib/format/date-heure";
@@ -21,6 +22,7 @@ export async function GET(req: Request) {
   const scope = parseScope(
     sp,
     ests.map((e) => e.e.id),
+    { today: serviceDay(new Date()) },
   );
   let rows;
   try {

@@ -6,6 +6,7 @@ import { HISTORY_MODULES, haccpHistory, isHistoryModule } from "@/lib/services/h
 import { Alert, Badge, Card, EmptyState, PageHeader, tableClass } from "@/components/ui/primitives";
 import { PhoneMore } from "@/components/ui/phone-more";
 import { ScopeFilter } from "@/components/shell/period-filter";
+import { serviceDay } from "@/lib/haccp/service-time";
 import { loadScope } from "../../scope-data";
 import { fmtDateTime } from "@/lib/format/date-heure";
 import { pluriel } from "@/lib/format/pluriel";
@@ -24,7 +25,7 @@ export default async function HaccpHistoryPage({
   const s = await requirePage("haccp.view");
   const sp = await searchParams;
   const one = (k: string) => (Array.isArray(sp[k]) ? sp[k]![0] : sp[k]) ?? "";
-  const scope = await loadScope(s.ctx, sp);
+  const scope = await loadScope(s.ctx, sp, { today: serviceDay(new Date()) });
   const m = isHistoryModule(one("m")) ? (one("m") as (typeof HISTORY_MODULES)[number]["code"]) : "temperatures";
   const mod = HISTORY_MODULES.find((x) => x.code === m)!;
   const q = one("q").trim().slice(0, 80);
