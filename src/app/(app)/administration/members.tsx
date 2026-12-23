@@ -1,3 +1,4 @@
+import "./roles.css";
 import Link from "next/link";
 import { ROLE_LABEL, ROLE_PERMISSIONS, type Role } from "@/lib/auth/permissions";
 import { GRANTABLE_ROLES } from "@/lib/services/account/members";
