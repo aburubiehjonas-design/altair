@@ -3,6 +3,7 @@ import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { exitKeepReason } from "@/lib/services/team/employee-exit";
 import type { Permission } from "@/lib/auth/permissions";
+import { RETENTION_RULES, durationLabel } from "@/lib/privacy/retention";
 
 /**
  * Chantier 13 (C13-001) : le propriétaire peut ajouter ou retirer un accès à une personne. Un contrôle fait sur le seul
@@ -45,5 +46,12 @@ describe("Droits individuels", () => {
       expect(readFileSync(`src/app/(app)/marketing-aujourdhui/${p}`, "utf8")).toMatch(
         /!hasPermission\(s\.ctx, "reviews\.view"\) && !hasPermission\(s\.ctx, "marketing\.view"\)\)\s*redirect\("\/acces-refuse/,
       );
+  });
+});
+
+describe("Registre des traitements (RGPD art. 30, C13-007)", () => {
+  it("les durées écrites sont celles que le code applique", () => {
+    const doc = readFileSync("docs/rgpd/registre-traitements.md", "utf8").replace(/ +/g, " ");
+    for (const r of RETENTION_RULES) expect(doc).toContain(`| ${r.label} | ${durationLabel(r.months)} | ${r.start} |`);
   });
 });
