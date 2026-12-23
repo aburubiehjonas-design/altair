@@ -1,5 +1,7 @@
 # Feuille de route
 
+**23/12/2026 (v0.825)** : RH : un salarié prêté est prévenu des horaires publiés par le restaurant qui l'accueille.
+
 **23/12/2026 (v0.824)** : RH, tour 1 : pointeuse juste pour les services coupés, de nuit et en prêt ; motifs d'absence des collègues privés.
 **23/12/2026 (v0.813)** : Administratif, aide, Mon compte et Nouveautés sans lien refusé ni mort ; titre de travail sans copie plus proposé à l'ouverture.
 **23/12/2026 (v0.808)** : audit complet d'IA.LTAIR : ciel plus fluide, saisie gardée en cas de coupure de réseau (tous les formulaires), limite d'envois infaillible.
