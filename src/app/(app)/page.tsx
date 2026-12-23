@@ -54,7 +54,7 @@ export default async function Dashboard({
   const sp = await searchParams;
   // « Bien démarrer avec ALTAIR » retiré du site (demande du porteur, 05/12/2026).
   // Accueil « À faire » (v0.448) : les tâches des modules cochés, rangées par importance.
-  // Audit 360° (v0.895) : l'accueil suit le restaurant choisi dans l'en-tête, comme toutes les autres pages.
+  // Audit 360° (v0.891) : l'accueil suit le restaurant choisi dans l'en-tête, comme toutes les autres pages.
   const scope = await loadScope(s0.ctx, sp, { allowEmpty: true });
   const one = scope.selection === "all" ? null : scope.establishments.find((e) => e.id === scope.selection);
   const ids = scope.establishmentIds;
