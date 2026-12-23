@@ -4,11 +4,13 @@ import { requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { DirectoryError, PREFILL_LABELS, prefillEstablishmentFromSiret } from "@/lib/services/account/company-autofill";
 import type { FormState } from "@/components/ui/action-form";
+import { asForm } from "@/lib/web/action-args";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** SIRET tapé une fois : la fiche de l'établissement et de la société se remplit depuis l'annuaire public des entreprises. */
 export async function prefillFromSiretAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("structure.manage");
   const establishmentId = String(f.get("establishmentId") ?? "");
   if (!UUID.test(establishmentId)) return { status: "error", message: "Établissement inconnu." };

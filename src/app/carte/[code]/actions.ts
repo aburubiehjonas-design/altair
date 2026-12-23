@@ -6,6 +6,7 @@ import { LoyaltyError } from "@/lib/services/marketing/loyalty";
 import { redeemCard, stampCard } from "@/lib/services/marketing/loyalty-cards";
 import { todayParis } from "@/lib/web/scope";
 import type { FormState } from "@/components/ui/action-form";
+import { asForm } from "@/lib/web/action-args";
 
 async function run(f: FormData, fn: typeof stampCard | typeof redeemCard, ok: string): Promise<FormState> {
   const s = await currentSession();
@@ -23,8 +24,10 @@ async function run(f: FormData, fn: typeof stampCard | typeof redeemCard, ok: st
 }
 
 export async function stampAction(_p: FormState, f: FormData) {
+  f = asForm(f);
   return run(f, stampCard, "Tampon ajouté.");
 }
 export async function redeemAction(_p: FormState, f: FormData) {
+  f = asForm(f);
   return run(f, redeemCard, "Récompense remise.");
 }

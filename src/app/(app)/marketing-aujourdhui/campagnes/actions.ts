@@ -4,9 +4,11 @@ import { requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import type { FormState } from "@/components/ui/action-form";
 import { CampaignError, createGroupCampaign } from "@/lib/services/marketing/group-campaigns";
+import { asForm } from "@/lib/web/action-args";
 
 /** Campagne du groupe (v0.638) : une publication « à valider » par établissement coché. */
 export async function createGroupCampaignAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("marketing.manage");
   const ids = f.getAll("site").map(String);
   try {

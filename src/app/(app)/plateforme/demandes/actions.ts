@@ -6,9 +6,11 @@ import { PlatformAccessError, PlatformActionError } from "@/lib/services/platfor
 import { answerRequest } from "@/lib/services/platform/platform-feedback";
 import { deliverAfterResponse } from "@/lib/web/mail-after";
 import type { FormState } from "@/components/ui/action-form";
+import { asForm } from "@/lib/web/action-args";
 
 /** Répond à un restaurant et/ou change le statut de sa demande (droit relu en base par le service). */
 export async function answerRequestAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage();
   const id = String(f.get("id") ?? "");
   try {

@@ -5,9 +5,11 @@ import { PermissionDeniedError } from "@/lib/auth/permissions";
 import type { FormState } from "@/components/ui/action-form";
 import { PlanningSignatureError, sendForSignature, setSignatureAuto } from "@/lib/services/team/planning-signatures";
 import { todayParis } from "@/lib/web/scope";
+import { asForm } from "@/lib/web/action-args";
 
 /** Envoie (ou renvoie) une semaine ou un mois à signer aux salariés cochés (v0.272). */
 export async function sendForSignatureAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("team.manage");
   try {
     const r = await sendForSignature(
@@ -33,6 +35,7 @@ export async function sendForSignatureAction(_p: FormState, f: FormData): Promis
 
 /** Envoi automatique chaque semaine, chaque mois, ou à la main (v0.322). */
 export async function setSignatureAutoAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("team.manage");
   try {
     const mode = await setSignatureAuto(

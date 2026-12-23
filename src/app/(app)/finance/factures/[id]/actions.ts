@@ -16,6 +16,7 @@ import {
 import { orderForPennylane } from "@/lib/services/finance/invoice-detail";
 import { pennylaneCategories } from "@/lib/services/finance/pennylane-lists";
 import { getInvoiceEstablishment } from "@/lib/services/finance/invoice-detail";
+import { asForm } from "@/lib/web/action-args";
 
 /**
  * Chaque geste : un clic d'une personne, une seule écriture dans Pennylane, puis retour sur la facture avec un code fixe.
@@ -60,6 +61,7 @@ async function run(
 }
 
 export async function editAction(f: FormData): Promise<void> {
+  f = asForm(f);
   await run(f, "modifiee", (id, s) =>
     updateInvoiceInPennylane(s.ctx, id, {
       number: String(f.get("number") ?? ""),
@@ -71,6 +73,7 @@ export async function editAction(f: FormData): Promise<void> {
 }
 
 export async function payStatusAction(f: FormData): Promise<void> {
+  f = asForm(f);
   const paid = f.get("status") === "paid";
   await run(
     f,
@@ -81,12 +84,14 @@ export async function payStatusAction(f: FormData): Promise<void> {
 }
 
 export async function matchAction(f: FormData): Promise<void> {
+  f = asForm(f);
   await run(f, "rapprochee", (id, s) => matchTransactionInPennylane(s.ctx, id, String(f.get("transaction") ?? "")), {
     confirm: true,
   });
 }
 
 export async function linkOrderAction(f: FormData): Promise<void> {
+  f = asForm(f);
   await run(
     f,
     "commande_reliee",
@@ -101,12 +106,14 @@ export async function linkOrderAction(f: FormData): Promise<void> {
 }
 
 export async function unmatchAction(f: FormData): Promise<void> {
+  f = asForm(f);
   await run(f, "defait", (id, s) => unmatchTransactionInPennylane(s.ctx, id, String(f.get("transaction") ?? "")), {
     confirm: true,
   });
 }
 
 export async function categoryAction(f: FormData): Promise<void> {
+  f = asForm(f);
   await run(f, "categorie", async (id, s) => {
     const est = await getInvoiceEstablishment(s.ctx, id);
     const list = est ? await pennylaneCategories(s.ctx, est) : null;
@@ -118,5 +125,6 @@ export async function categoryAction(f: FormData): Promise<void> {
 }
 
 export async function validateAction(f: FormData): Promise<void> {
+  f = asForm(f);
   await run(f, "validee", (id, s) => validateAccountingInPennylane(s.ctx, id), { confirm: true });
 }

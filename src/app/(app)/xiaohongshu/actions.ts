@@ -20,6 +20,7 @@ import {
   type XhsPostInput,
   type XhsSettings,
 } from "@/lib/services/marketing/xiaohongshu";
+import { asForm, asText } from "@/lib/web/action-args";
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "");
 
@@ -37,6 +38,7 @@ async function run(work: (s: Awaited<ReturnType<typeof requirePage>>) => Promise
 }
 
 export async function linkXhsAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const r = await run(async (s) => {
     await linkXhsAccount(s.ctx, {
       establishmentId: str(f, "establishmentId"),
@@ -49,6 +51,7 @@ export async function linkXhsAction(_p: FormState, f: FormData): Promise<FormSta
   return r;
 }
 export async function unlinkXhsAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const r = await run(async (s) => {
     await unlinkXhsAccount(s.ctx, str(f, "establishmentId"));
     return "Compte Xiaohongshu délié.";
@@ -64,18 +67,21 @@ export async function saveXhsPostAction(input: XhsPostInput): Promise<FormState>
   });
 }
 export async function approveXhsAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   return run(async (s) => {
     await approveXhsPost(s.ctx, str(f, "id"));
     return "Validée.";
   });
 }
 export async function cancelXhsAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   return run(async (s) => {
     await cancelXhsPost(s.ctx, str(f, "id"));
     return "Publication annulée.";
   });
 }
 export async function xhsDoneAction(id: string, what: "publiee" | "programmee" | "plus_tard"): Promise<FormState> {
+  id = asText(id);
   return run(async (s) => {
     if (what === "publiee") {
       await markXhsPublished(s.ctx, id);
@@ -90,12 +96,14 @@ export async function xhsDoneAction(id: string, what: "publiee" | "programmee" |
   });
 }
 export async function xhsSeenAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   return run(async (s) => {
     await xhsCommentsSeen(s.ctx, str(f, "id"));
     return "C'est noté.";
   });
 }
 export async function saveXhsStatsAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   return run(async (s) => {
     await saveXhsStats(s.ctx, str(f, "id"), {
       views: str(f, "views"),
@@ -108,6 +116,7 @@ export async function saveXhsStatsAction(_p: FormState, f: FormData): Promise<Fo
 }
 /** Cases à cocher : `keys` dit lesquelles sont dans le formulaire (une case décochée n'est pas envoyée par le navigateur). */
 export async function saveXhsSettingsAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   return run(async (s) => {
     const input: Record<string, boolean> = {};
     for (const k of str(f, "keys").split(",")) if (k) input[k] = f.get(k) === "on";

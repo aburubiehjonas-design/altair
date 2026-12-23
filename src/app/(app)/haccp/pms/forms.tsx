@@ -220,19 +220,22 @@ export function PmsCcpForm({
                   <td className="py-2 pr-2">{x.label}</td>
                   {a.map((v, i) => (
                     <td key={i} className="px-1 text-center">
-                      <input
-                        type="checkbox"
-                        name={`${x.step}.${i}`}
-                        checked={v}
-                        aria-label={`${x.label} : ${CCP_QUESTIONS[i]}`}
-                        onChange={(e) =>
-                          setAnswers((p) => ({
-                            ...p,
-                            [x.step]: p[x.step]!.map((w, j) => (j === i ? e.target.checked : w)),
-                          }))
-                        }
-                        className="size-6"
-                      />
+                      {/* Tour 10 HACCP (v0.871) : case de 24 px seule au téléphone ; toute la cellule (44 px) se touche. */}
+                      <label className="inline-grid min-h-11 min-w-11 cursor-pointer place-items-center">
+                        <input
+                          type="checkbox"
+                          name={`${x.step}.${i}`}
+                          checked={v}
+                          aria-label={`${x.label} : ${CCP_QUESTIONS[i]}`}
+                          onChange={(e) =>
+                            setAnswers((p) => ({
+                              ...p,
+                              [x.step]: p[x.step]!.map((w, j) => (j === i ? e.target.checked : w)),
+                            }))
+                          }
+                          className="size-6"
+                        />
+                      </label>
                     </td>
                   ))}
                   <td className="py-2 pl-2" title={d.why}>

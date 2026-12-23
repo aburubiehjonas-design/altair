@@ -14,11 +14,13 @@ import {
   updateLibraryPhoto,
   type LibraryAddResult,
 } from "@/lib/services/purchasing/product-photo-library";
+import { asForm } from "@/lib/web/action-args";
 
 export type LibraryAddState = ({ ok: true } & LibraryAddResult) | { ok: false; message: string };
 
 /** Une partie des images du ZIP (moins de 5 Mo par envoi), v0.366. */
 export async function addLibraryPhotosAction(f: FormData): Promise<LibraryAddState> {
+  f = asForm(f);
   const s = await requirePage();
   const images: { file: string; bytes: Uint8Array }[] = [];
   for (const [k, v] of f.entries())
@@ -55,35 +57,41 @@ const plural = (n: number, one: string, many: string) => `${n} ${n > 1 ? many : 
 const ids = (f: FormData) => f.getAll("ids").map(String);
 
 export async function moveLibraryPhotosAction(f: FormData) {
+  f = asForm(f);
   return manage(
     async (u) =>
       `${plural(await moveLibraryPhotos(u, ids(f), String(f.get("folder") ?? "")), "photo déplacée", "photos déplacées")}.`,
   );
 }
 export async function deleteLibraryPhotosAction(f: FormData) {
+  f = asForm(f);
   return manage(
     async (u) => `${plural(await deleteLibraryPhotos(u, ids(f)), "photo supprimée", "photos supprimées")}.`,
   );
 }
 export async function createLibraryFolderAction(f: FormData) {
+  f = asForm(f);
   return manage(async (u) => {
     await createLibraryFolder(u, String(f.get("label") ?? ""));
     return "Catégorie créée.";
   });
 }
 export async function renameLibraryFolderAction(f: FormData) {
+  f = asForm(f);
   return manage(async (u) => {
     await renameLibraryFolder(u, String(f.get("folder") ?? ""), String(f.get("label") ?? ""));
     return "Catégorie renommée.";
   });
 }
 export async function deleteLibraryFolderAction(f: FormData) {
+  f = asForm(f);
   return manage(async (u) => {
     const n = await deleteLibraryFolder(u, String(f.get("folder") ?? ""), String(f.get("moveTo") ?? ""));
     return n ? `Catégorie supprimée, ${plural(n, "photo déplacée", "photos déplacées")}.` : "Catégorie supprimée.";
   });
 }
 export async function updateLibraryPhotoAction(f: FormData) {
+  f = asForm(f);
   return manage(async (u) => {
     await updateLibraryPhoto(u, String(f.get("id") ?? ""), {
       name: String(f.get("name") ?? ""),
@@ -94,6 +102,7 @@ export async function updateLibraryPhotoAction(f: FormData) {
   });
 }
 export async function addLibraryProductAction(f: FormData) {
+  f = asForm(f);
   return manage(async (u) => {
     const photo = f.get("photo");
     if (!(photo instanceof File) || !photo.size) throw new LibraryError("Choisissez une photo.");

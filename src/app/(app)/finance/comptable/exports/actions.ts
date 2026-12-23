@@ -3,9 +3,11 @@ import { redirect } from "next/navigation";
 import { requirePage } from "@/lib/auth/session";
 import { PennylaneError } from "@/lib/pennylane/client";
 import { EXPORT_PERMISSION, requestExport, type ExportKind } from "@/lib/services/finance/accounting-ledger";
+import { asForm } from "@/lib/web/action-args";
 
 /** Demander un FEC ou un grand livre à Pennylane : un clic, puis retour sur la page qui suit sa préparation. */
 export async function exportAction(f: FormData): Promise<void> {
+  f = asForm(f);
   const s = await requirePage(EXPORT_PERMISSION);
   const est = String(f.get("e") ?? "");
   if (!/^[0-9a-f-]{36}$/i.test(est)) redirect("/finance/comptable/exports");

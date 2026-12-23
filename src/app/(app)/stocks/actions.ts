@@ -20,6 +20,7 @@ import { MediaError, setRecipePhoto } from "@/lib/services/marketing/media";
 import { RecipeCategoryError } from "@/lib/services/purchasing/recipe-categories";
 import { ProductError, setProductZone } from "@/lib/services/purchasing/products";
 import { pluriel } from "@/lib/format/pluriel";
+import { asForm } from "@/lib/web/action-args";
 
 export type StockState = { status: "idle" | "success" | "error"; message: string | null };
 
@@ -39,6 +40,7 @@ function toError(e: unknown, scope: string): StockState {
 }
 
 export async function createInventoryAction(_p: StockState, f: FormData): Promise<StockState> {
+  f = asForm(f);
   const s = await requirePage("stock.manage");
   let id: string;
   try {
@@ -56,6 +58,7 @@ export async function createInventoryAction(_p: StockState, f: FormData): Promis
 }
 
 export async function saveCountsAction(_p: StockState, f: FormData): Promise<StockState> {
+  f = asForm(f);
   const s = await requirePage("stock.manage");
   const id = String(f.get("id") ?? "");
   const counts = [...f.entries()]
@@ -80,6 +83,7 @@ export async function saveCountsAction(_p: StockState, f: FormData): Promise<Sto
 
 /** Range un produit dans une zone depuis l'écran d'inventaire (v0.393) ; une erreur ne bloque pas le comptage. */
 export async function setZoneAction(f: FormData): Promise<StockState> {
+  f = asForm(f);
   const s = await requirePage("stock.manage");
   try {
     await setProductZone(s.ctx, String(f.get("id") ?? ""), String(f.get("zone") ?? ""));
@@ -91,6 +95,7 @@ export async function setZoneAction(f: FormData): Promise<StockState> {
 }
 
 export async function deleteDraftAction(f: FormData): Promise<void> {
+  f = asForm(f);
   return quietAction("deleteDraftAction", async () => {
     const s = await requirePage("stock.manage");
     await deleteDraftInventory(s.ctx, String(f.get("id") ?? ""));
@@ -100,6 +105,7 @@ export async function deleteDraftAction(f: FormData): Promise<void> {
 }
 
 export async function saveRecipeAction(_p: StockState, f: FormData): Promise<StockState> {
+  f = asForm(f);
   const s = await requirePage("recipes.manage");
   const id = String(f.get("id") ?? "") || null;
   let payload: RecipeInput;
@@ -136,6 +142,7 @@ export async function saveRecipeAction(_p: StockState, f: FormData): Promise<Sto
 }
 
 export async function archiveRecipeAction(f: FormData): Promise<void> {
+  f = asForm(f);
   return quietAction("archiveRecipeAction", async () => {
     const s = await requirePage("recipes.manage");
     await setRecipeArchived(s.ctx, String(f.get("id") ?? ""), f.get("archived") === "1");
@@ -144,6 +151,7 @@ export async function archiveRecipeAction(f: FormData): Promise<void> {
 }
 
 export async function duplicateRecipeAction(f: FormData): Promise<void> {
+  f = asForm(f);
   return quietAction("duplicateRecipeAction", async () => {
     const s = await requirePage("recipes.manage");
     const copy = await duplicateRecipe(s.ctx, String(f.get("id") ?? ""));
@@ -153,6 +161,7 @@ export async function duplicateRecipeAction(f: FormData): Promise<void> {
 }
 
 export async function setValuationAction(_p: StockState, f: FormData): Promise<StockState> {
+  f = asForm(f);
   const s = await requirePage("structure.manage");
   try {
     await setValuationMethod(s.ctx, String(f.get("method") ?? ""));

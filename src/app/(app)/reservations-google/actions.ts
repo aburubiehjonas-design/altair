@@ -16,6 +16,7 @@ import {
 } from "@/lib/services/reservations/reservations";
 import { deliverAfterResponse } from "@/lib/web/mail-after";
 import type { FormState } from "@/components/ui/action-form";
+import { asForm } from "@/lib/web/action-args";
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "");
 const PATH = "/reservations-google";
@@ -30,6 +31,7 @@ function fail(e: unknown): FormState {
 
 /** Ouvrir ou fermer la page de réservation (les autres réglages restent tels quels). */
 export async function openPageAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("reservations.settings");
   const establishmentId = str(f, "establishmentId"),
     enabled = str(f, "enabled") === "1";
@@ -53,6 +55,7 @@ export async function openPageAction(_p: FormState, f: FormData): Promise<FormSt
 }
 
 export async function servicesAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("reservations.settings");
   try {
     const cap = Number.parseInt(str(f, "serviceCapacity"), 10);
@@ -67,6 +70,7 @@ export async function servicesAction(_p: FormState, f: FormData): Promise<FormSt
 }
 
 export async function googleButtonAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("marketing.manage");
   let r;
   try {
@@ -85,6 +89,7 @@ export async function googleButtonAction(_p: FormState, f: FormData): Promise<Fo
 }
 
 export async function confirmAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("reservations.manage");
   let r;
   try {
@@ -101,6 +106,7 @@ export async function confirmAction(_p: FormState, f: FormData): Promise<FormSta
 
 /** Ajouter ou modifier un service (jours, horaires, capacité) : formulaire de la page Réservations Google. */
 export async function saveServiceAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("reservations.settings");
   const id = str(f, "id") || null;
   try {

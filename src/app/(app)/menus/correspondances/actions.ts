@@ -14,6 +14,7 @@ import {
   parseMappingScope,
   setProductMapping,
 } from "@/lib/services/purchasing/sales-recipes";
+import { asForm } from "@/lib/web/action-args";
 
 async function run(label: string, fn: () => Promise<string>): Promise<FormState> {
   try {
@@ -40,6 +41,7 @@ async function run(label: string, fn: () => Promise<string>): Promise<FormState>
 const str = (f: FormData, k: string) => String(f.get(k) ?? "");
 
 export async function setMappingAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("recipes.manage");
   return run("association", async () => {
     const scope = parseMappingScope(str(f, "scope"));
@@ -55,6 +57,7 @@ export async function setMappingAction(_p: FormState, f: FormData): Promise<Form
 }
 
 export async function ignoreProductAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("recipes.manage");
   return run("hors stock", async () => {
     await ignoreProduct(
@@ -69,6 +72,7 @@ export async function ignoreProductAction(_p: FormState, f: FormData): Promise<F
 }
 
 export async function deleteMappingAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("recipes.manage");
   return run("suppression", async () => {
     await deleteProductMapping(s.ctx, str(f, "id"), undefined, parseMappingScope(str(f, "scope")));
@@ -78,6 +82,7 @@ export async function deleteMappingAction(_p: FormState, f: FormData): Promise<F
 
 /** Relie d'un clic les produits vendus sans fiche à la fiche du même nom (même période et établissements que la page). */
 export async function linkByNameAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("recipes.manage");
   return run("liaison par le nom", async () => {
     const sp = { e: str(f, "e") || undefined, from: str(f, "from") || undefined, to: str(f, "to") || undefined };
