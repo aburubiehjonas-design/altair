@@ -69,7 +69,6 @@ const optTemp = z
       return z.NEVER;
     }
   });
-/** Jour civil à Paris d'un horodatage (colonne timestamptz). */
 
 /* ──────────────── Équipements ──────────────── */
 
