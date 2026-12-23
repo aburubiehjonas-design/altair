@@ -1,3 +1,4 @@
+import { readForm } from "@/lib/web/read-form";
 import { clientIpFrom } from "@/lib/web/request-ip";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { zipStream } from "@/lib/files/zip";
@@ -19,7 +20,7 @@ const text = (body: string, status: number) =>
 export async function POST(req: Request) {
   const ip = clientIpFrom(req.headers.get("x-forwarded-for")) ?? null;
   if ((await countRecent(ip, "share", 15)) >= 10) return text("Trop de tentatives : réessayez plus tard.", 429);
-  const token = String((await req.formData()).get("token") ?? "");
+  const token = String((await readForm(req))?.get("token") ?? "");
   try {
     const out = await publicRhShareDossier(token, ip);
     return new Response(zipStream(out.entries), {
