@@ -4,7 +4,7 @@
  * Chaque fonction : permission, filtrage organization_id, contrôle d'établissement pour les quantités, audit pour toute écriture.
  */
 import { typedNumber } from "@/lib/format/nombre-saisi";
-import { and, asc, desc, eq, inArray, isNull, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNull, lte, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { PermissionDeniedError, assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
@@ -374,9 +374,36 @@ export async function offerPricesForSuppliers(
         isNull(schema.supplierOffers.archivedAt),
       ),
     );
+  // Prix daté du futur (mercuriale à venir) : jusqu'à ce jour, le prix d'avant reste celui des commandes (C03-025).
+  const now = today();
+  const upcoming = rows.filter((o) => o.priceDate && o.priceDate > now && wanted.has(o.itemId)).map((o) => o.id);
+  const inForce = new Map<string, typeof schema.supplierOfferPrices.$inferSelect>();
+  if (upcoming.length)
+    for (const h of await dbx
+      .select()
+      .from(schema.supplierOfferPrices)
+      .where(
+        and(
+          eq(schema.supplierOfferPrices.organizationId, ctx.organizationId),
+          inArray(schema.supplierOfferPrices.offerId, upcoming),
+          lte(schema.supplierOfferPrices.effectiveDate, now),
+        ),
+      )
+      .orderBy(asc(schema.supplierOfferPrices.effectiveDate), asc(schema.supplierOfferPrices.createdAt)))
+      inForce.set(h.offerId, h);
   const grouped = new Map<string, Map<string, (typeof rows)[number][]>>();
-  for (const o of rows) {
-    if (!wanted.has(o.itemId)) continue;
+  for (const row of rows) {
+    if (!wanted.has(row.itemId)) continue;
+    const h = inForce.get(row.id);
+    const o = h
+      ? {
+          ...row,
+          priceHt: h.priceHt,
+          contentQuantity: h.contentQuantity,
+          contentUnit: h.contentUnit,
+          priceDate: h.effectiveDate,
+        }
+      : row;
     const bySup = grouped.get(o.supplierId) ?? new Map<string, (typeof rows)[number][]>();
     grouped.set(o.supplierId, bySup);
     const l = bySup.get(o.itemId);

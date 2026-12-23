@@ -120,7 +120,7 @@ export default async function CompareEstablishmentsPage({
               <tbody>
                 {c.rows.map((r) => (
                   <tr key={r.establishmentId} data-establishment={r.name}>
-                    <td className="num">
+                    <td className={r.rank === null ? "num max-md:hidden" : "num"}>
                       {r.rank === 1 && c.rows.length > 1 ? (
                         <Trophy className="h-4 w-4 text-warning" aria-label="Premier" />
                       ) : (

@@ -147,7 +147,7 @@ export async function createTransfer(ctx: AccessContext, input: TransferInput, d
     if (!data.allowBeyondStock && (known === null || known.lt(quantity))) {
       throw new StockTransferError(
         known === null
-          ? `« ${it.name} » : stock inconnu à ${from.name} (aucun inventaire validé). Cochez « dépasser le stock connu » pour confirmer.`
+          ? `« ${it.name} » : stock inconnu à ${from.name} (${row?.uncounted ? "non compté au dernier inventaire" : "aucun inventaire validé"}). Cochez « dépasser le stock connu » pour confirmer.`
           : `« ${it.name} » : ${fmtQ(quantity)} ${it.unit} demandés pour ${fmtQ(known)} ${it.unit} en stock à ${from.name}. Cochez « dépasser le stock connu » pour confirmer.`,
       );
     }
