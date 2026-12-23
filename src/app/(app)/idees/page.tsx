@@ -9,6 +9,7 @@ import { frDate } from "@/lib/format/date-heure";
 import { safePagePath } from "@/lib/feedback/rules";
 import { ESTABLISHMENT_COOKIE, rememberedEstablishment } from "@/lib/web/establishment-choice";
 import { Alert, CardTitle } from "@/components/ui/primitives";
+import { Pager } from "@/components/ui/pager";
 import { SubmitForm } from "./forms";
 import { Sky } from "./sky";
 import "./ciel.css";
@@ -25,7 +26,11 @@ export default async function IdeasPage({
   const s = await requirePage();
   const sp = await searchParams;
   const from = safePagePath(typeof sp.depuis === "string" ? sp.depuis : null);
-  const [items, ests, jar] = await Promise.all([listFeedback(s.ctx), listEstablishments(s.ctx), cookies()]);
+  const [{ items, page, pages }, ests, jar] = await Promise.all([
+    listFeedback(s.ctx, undefined, Number.parseInt(String(sp.page), 10)),
+    listEstablishments(s.ctx),
+    cookies(),
+  ]);
   const establishments = ests.map((r) => ({ id: r.e.id, name: r.e.name }));
   const remembered = rememberedEstablishment(
     jar.get(ESTABLISHMENT_COOKIE)?.value,
@@ -84,6 +89,7 @@ export default async function IdeasPage({
               </li>
             ))}
           </ul>
+          <Pager page={page} pages={pages} href={(n) => `/idees?page=${n}`} className="mt-5" />
         </section>
       )}
     </div>

@@ -10,6 +10,7 @@ import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { HaccpError } from "@/lib/haccp/errors";
+import { correctiveTextProblem } from "@/lib/haccp/corrective-text";
 import {
   PRODUCT_TEMP_KINDS,
   TRACE_USAGES,
@@ -518,6 +519,8 @@ export async function startProductTemperature(
     throw new HaccpError(
       `Non conforme (${check.problems.join(", ")}) : indiquez l'action corrective (cuisson prolongée, produit jeté…).`,
     );
+  if (check && !check.conform && correctiveTextProblem(data.correctiveAction))
+    throw new HaccpError(`Action corrective : ${correctiveTextProblem(data.correctiveAction)}`);
   return dbx.transaction(async (tx) => {
     const [row] = await tx
       .insert(schema.productTemperatures)
@@ -578,6 +581,8 @@ export async function finishProductTemperature(
     throw new HaccpError(
       `Non conforme (${check.problems.join(", ")}) : indiquez l'action corrective (produit jeté, consommé immédiatement…).`,
     );
+  if (!check.conform && correctiveTextProblem(action))
+    throw new HaccpError(`Action corrective : ${correctiveTextProblem(action)}`);
   const comment = [r.comment, input.comment?.trim()].filter(Boolean).join(" · ") || null;
   return dbx.transaction(async (tx) => {
     const [row] = await tx

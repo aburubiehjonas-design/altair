@@ -380,7 +380,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
             <AltairMark className="h-8 w-8" title="" />
           </Link>
           {storeApp ? (
-            // Audit applis 23/12 (v0.810) : à 320 px (iPhone SE) ou en grand texte, pastille + sélecteur (6,5 rem mini)
+            // Audit applis 23/12 (v0.814) : à 320 px (iPhone SE) ou en grand texte, pastille + sélecteur (6,5 rem mini)
             // passaient sous le logo IA.LTAIR. La pastille se masque quand la zone fait moins de 11 rem (requête de conteneur,
             // donc aussi en grand texte ; l'appli se reconnaît à son icône) et le sélecteur ne dépasse plus la zone.
             <div className="@container flex min-w-0 flex-1 items-center gap-2">

@@ -12,6 +12,7 @@ import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import { HaccpError } from "@/lib/haccp/errors";
+import { correctiveTextProblem } from "@/lib/haccp/corrective-text";
 import { parseTemperature } from "@/lib/haccp/rules";
 import {
   COOLING_LIMIT,
@@ -437,6 +438,8 @@ export async function finishCooling(
     throw new HaccpError(
       `Non conforme (${a.problems.join(", ")}) : indiquez l'action corrective (produit jeté, consommé immédiatement…).`,
     );
+  if (!a.conform && correctiveTextProblem(action))
+    throw new HaccpError(`Action corrective : ${correctiveTextProblem(action)}`);
   const comment =
     [r.comment, input.comment?.trim(), input.offline ? `fin ${OFFLINE_NOTE}` : null].filter(Boolean).join(" · ") ||
     null;

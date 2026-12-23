@@ -4,6 +4,7 @@ import { Alert } from "./primitives";
 import { cn } from "./cn";
 import { useKeptSubmit } from "@/components/ui/kept-submit";
 import { confirmSubmit } from "@/components/ui/confirm-dialog";
+import { sansCoupure } from "@/lib/web/coupure-reseau";
 import { inViewport, showToast } from "@/components/ui/toast";
 
 export type FormState = {
@@ -36,7 +37,7 @@ export function ActionForm({
   hidden?: Record<string, string>;
   confirm?: string;
 }) {
-  const [s, a, p] = useActionState(action, IDLE);
+  const [s, a, p] = useActionState(sansCoupure(action), IDLE);
   const aSubmit = useKeptSubmit(s, a);
   const ref = useRef<HTMLFormElement>(null);
   const live = useRef<HTMLDivElement>(null);
