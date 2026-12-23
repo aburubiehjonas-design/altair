@@ -134,3 +134,7 @@ export const sansCoupureErreur =
       throw e;
     }
   };
+
+/** Redirection demandée par une action serveur : l'envoi a réussi. */
+export const isRedirect = (e: unknown): boolean =>
+  !!e && typeof e === "object" && String((e as { digest?: unknown }).digest ?? "").startsWith("NEXT_REDIRECT");

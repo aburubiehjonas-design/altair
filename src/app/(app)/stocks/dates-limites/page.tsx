@@ -239,6 +239,7 @@ export default async function ExpiryPage({
             ) : (
               <ActionForm
                 action={addExpiryLotAction}
+                uneFois
                 hidden={{ establishmentId: est }}
                 submit="Ajouter le lot"
                 reset

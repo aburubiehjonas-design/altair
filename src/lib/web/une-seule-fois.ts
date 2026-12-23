@@ -1,5 +1,5 @@
 import "server-only";
-import { CLE_ENVOI } from "@/lib/web/coupure-reseau";
+import { CLE_ENVOI, isRedirect } from "@/lib/web/coupure-reseau";
 
 /**
  * Une seule exécution par clé d'envoi (audit du 23/12, chantier 5, tour 7). Le formulaire joint une clé
@@ -28,8 +28,11 @@ export async function uneSeuleFois<T>(f: FormData, userId: string, run: () => Pr
   if (deja) return deja.resultat as Promise<T>;
   const resultat = run();
   vus.set(cle, { quand: now, resultat });
-  // Une panne (exception) ne bloque pas un nouvel essai : la clé est oubliée.
-  resultat.catch(() => vus.delete(cle));
+  // Une panne (exception) ne bloque pas un nouvel essai : la clé est oubliée. Une redirection est la réponse d'une création
+  // réussie (commande, inventaire, fiche) : elle est gardée, le renvoi ouvre la même page sans créer de double.
+  resultat.catch((e: unknown) => {
+    if (!isRedirect(e)) vus.delete(cle);
+  });
   return resultat;
 }
 

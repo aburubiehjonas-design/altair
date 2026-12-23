@@ -100,10 +100,13 @@ export function RecipeForm({
   defaultMarginPct: string;
   categories?: RecipeCategoryOption[];
 }) {
-  const [state, action, pending] = useActionState<StockState, FormData>(sansCoupure(saveRecipeAction), {
-    status: "idle",
-    message: null,
-  });
+  const [state, action, pending] = useActionState<StockState, FormData>(
+    sansCoupure(saveRecipeAction, { uneFois: true }),
+    {
+      status: "idle",
+      message: null,
+    },
+  );
   const actionSubmit = useKeptSubmit(state, action);
   const [head, setHead] = useState({
     name: initial.name,

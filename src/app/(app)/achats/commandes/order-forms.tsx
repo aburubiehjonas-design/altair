@@ -52,7 +52,7 @@ export function NewOrderForm({
   suppliers: { id: string; name: string; cutoff: string | null; lead: number | null }[];
   defaults: { establishmentId: string; supplierId: string; expectedDate: string; today: string };
 }) {
-  const [s, a, p] = useActionState(sansCoupure(createOrderAction), idle);
+  const [s, a, p] = useActionState(sansCoupure(createOrderAction, { uneFois: true }), idle);
   const aSubmit = useKeptSubmit(s, a);
   const [sup, setSup] = useState(defaults.supplierId);
   const cur = suppliers.find((x) => x.id === sup);
@@ -488,7 +488,7 @@ export function OrderEditor({
           )}
           <p className="border-t border-border px-3 py-2 text-xs text-muted">
             Prix prérempli : offre de ce fournisseur si elle existe (« offre »), sinon dernier prix connu (« dernier »),
-            sinon prix catalogue (« cat. »). Survolez l&apos;étiquette pour le détail.
+            sinon prix catalogue (« cat. »).
           </p>
         </div>
       )}
@@ -1180,7 +1180,7 @@ export function PrintButton() {
 
 /** Commander à nouveau : mêmes produits et quantités, derniers prix connus, nouveau brouillon à vérifier avant validation. */
 export function ReorderForm({ id, defaultDate, today }: { id: string; defaultDate: string; today: string }) {
-  const [s, action, pending] = useActionState(sansCoupure(reorderAction), idle);
+  const [s, action, pending] = useActionState(sansCoupure(reorderAction, { uneFois: true }), idle);
   const actionSubmit = useKeptSubmit(s, action);
   return (
     <form action={action} onSubmit={actionSubmit} className="space-y-2" data-reorder-form>

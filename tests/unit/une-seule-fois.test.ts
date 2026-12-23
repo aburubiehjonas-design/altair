@@ -42,6 +42,17 @@ describe("une seule exécution par envoi", () => {
     await expect(uneSeuleFois(h, "u1", boom)).resolves.toBe(2);
   });
 
+  it("une création qui ouvre sa page (redirection) n'est pas refaite au renvoi", async () => {
+    const f = saisie("Commande");
+    f.set(CLE_ENVOI, crypto.randomUUID());
+    const run = vi.fn(async () => {
+      throw Object.assign(new Error("NEXT_REDIRECT"), { digest: "NEXT_REDIRECT;push;/achats/commandes/1;307;" });
+    });
+    await expect(uneSeuleFois(f, "u1", run)).rejects.toThrow("NEXT_REDIRECT");
+    await expect(uneSeuleFois(f, "u1", run)).rejects.toThrow("NEXT_REDIRECT");
+    expect(run).toHaveBeenCalledTimes(1);
+  });
+
   it("le formulaire garde la même clé après une coupure et pour une saisie renvoyée aussitôt", async () => {
     const cles: string[] = [];
     let coupe = true;

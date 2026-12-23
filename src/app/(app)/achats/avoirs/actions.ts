@@ -1,4 +1,5 @@
 "use server";
+import { uneSeuleFois } from "@/lib/web/une-seule-fois";
 import { quietAction } from "@/lib/actions/quiet";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
@@ -44,20 +45,22 @@ const str = (f: FormData, k: string) => String(f.get(k) ?? "");
 export async function createCreditRequestAction(_p: CreditState, f: FormData): Promise<CreditState> {
   f = asForm(f);
   const s = await requirePage("purchases.manage");
-  let payload: CreditRequestInput;
-  try {
-    payload = JSON.parse(str(f, "payload")) as CreditRequestInput;
-  } catch {
-    return { status: "error", message: "Formulaire illisible : rechargez la page." };
-  }
-  let id: string;
-  try {
-    id = (await createCreditRequest(s.ctx, payload)).id;
-  } catch (e) {
-    return toError(e);
-  }
-  revalidatePath("/achats", "layout");
-  redirect(`/achats/avoirs/${id}?ok=creee`);
+  return uneSeuleFois(f, s.ctx.userId, async () => {
+    let payload: CreditRequestInput;
+    try {
+      payload = JSON.parse(str(f, "payload")) as CreditRequestInput;
+    } catch {
+      return { status: "error", message: "Formulaire illisible : rechargez la page." };
+    }
+    let id: string;
+    try {
+      id = (await createCreditRequest(s.ctx, payload)).id;
+    } catch (e) {
+      return toError(e);
+    }
+    revalidatePath("/achats", "layout");
+    redirect(`/achats/avoirs/${id}?ok=creee`);
+  });
 }
 
 export async function markCreditSentAction(f: FormData): Promise<void> {
@@ -127,26 +130,28 @@ export async function emailCreditAction(f: FormData): Promise<void> {
 export async function recordCreditReceiptAction(_p: CreditState, f: FormData): Promise<CreditState> {
   f = asForm(f);
   const s = await requirePage("purchases.manage");
-  const id = str(f, "id");
-  let status: string;
-  try {
-    status = (
-      await recordCreditReceipt(s.ctx, id, {
-        creditNoteNumber: str(f, "number"),
-        creditNoteDate: str(f, "date"),
-        amountHt: str(f, "amount"),
-        note: str(f, "note"),
-      })
-    ).status;
-  } catch (e) {
-    return toError(e);
-  }
-  revalidatePath("/achats", "layout");
-  return {
-    status: "success",
-    message:
-      status === "accepted" ? "Avoir noté : la demande est soldée." : "Avoir noté : il reste un montant à récupérer.",
-  };
+  return uneSeuleFois(f, s.ctx.userId, async () => {
+    const id = str(f, "id");
+    let status: string;
+    try {
+      status = (
+        await recordCreditReceipt(s.ctx, id, {
+          creditNoteNumber: str(f, "number"),
+          creditNoteDate: str(f, "date"),
+          amountHt: str(f, "amount"),
+          note: str(f, "note"),
+        })
+      ).status;
+    } catch (e) {
+      return toError(e);
+    }
+    revalidatePath("/achats", "layout");
+    return {
+      status: "success",
+      message:
+        status === "accepted" ? "Avoir noté : la demande est soldée." : "Avoir noté : il reste un montant à récupérer.",
+    };
+  });
 }
 
 export async function cancelCreditReceiptAction(_p: CreditState, f: FormData): Promise<CreditState> {

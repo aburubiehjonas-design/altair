@@ -1,4 +1,5 @@
 "use server";
+import { uneSeuleFois } from "@/lib/web/une-seule-fois";
 import { quietAction } from "@/lib/actions/quiet";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
@@ -59,21 +60,23 @@ const str = (f: FormData, k: string) => String(f.get(k) ?? "");
 export async function createOrderAction(_p: OrderState, f: FormData): Promise<OrderState> {
   f = asForm(f);
   const s = await requirePage("purchases.manage");
-  let id: string;
-  try {
-    await assertDeliveryDate(s.ctx, str(f, "supplierId"), str(f, "expectedDate"));
-    id = (
-      await createOrder(s.ctx, {
-        establishmentId: str(f, "establishmentId"),
-        supplierId: str(f, "supplierId"),
-        expectedDate: str(f, "expectedDate"),
-        comment: str(f, "comment"),
-      })
-    ).id;
-  } catch (e) {
-    return toError(e);
-  }
-  redirect(`/achats/commandes/${id}`);
+  return uneSeuleFois(f, s.ctx.userId, async () => {
+    let id: string;
+    try {
+      await assertDeliveryDate(s.ctx, str(f, "supplierId"), str(f, "expectedDate"));
+      id = (
+        await createOrder(s.ctx, {
+          establishmentId: str(f, "establishmentId"),
+          supplierId: str(f, "supplierId"),
+          expectedDate: str(f, "expectedDate"),
+          comment: str(f, "comment"),
+        })
+      ).id;
+    } catch (e) {
+      return toError(e);
+    }
+    redirect(`/achats/commandes/${id}`);
+  });
 }
 
 /** Brouillon : payload JSON { expectedDate, comment, lines } ; intent save | send. */
@@ -237,14 +240,16 @@ export async function receiveOrderAction(_p: OrderState, f: FormData): Promise<O
 export async function reorderAction(_p: OrderState, f: FormData): Promise<OrderState> {
   f = asForm(f);
   const s = await requirePage("purchases.manage");
-  let id: string;
-  try {
-    id = (await reorderOrder(s.ctx, str(f, "id"), str(f, "expectedDate"))).id;
-  } catch (e) {
-    return toError(e);
-  }
-  revalidatePath("/achats", "layout");
-  redirect(`/achats/commandes/${id}?ok=recommande`);
+  return uneSeuleFois(f, s.ctx.userId, async () => {
+    let id: string;
+    try {
+      id = (await reorderOrder(s.ctx, str(f, "id"), str(f, "expectedDate"))).id;
+    } catch (e) {
+      return toError(e);
+    }
+    revalidatePath("/achats", "layout");
+    redirect(`/achats/commandes/${id}?ok=recommande`);
+  });
 }
 
 /** Photo (réduite dans le navigateur) ou PDF du bon de livraison : lecture automatique et comparaison avec la commande. */

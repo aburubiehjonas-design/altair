@@ -66,7 +66,7 @@ export function ProductForm({
   zones: string[];
   unitLocked: boolean;
 }) {
-  const [s, a, p] = useActionState(sansCoupure(saveProductAction), idle);
+  const [s, a, p] = useActionState(sansCoupure(saveProductAction, { uneFois: true }), idle);
   const [unit, setUnit] = useState(initial.unit);
   // Unité jamais figée (porteur, 14/12/2026) : un produit déjà utilisé change d'unité, ses nombres enregistrés restent les mêmes.
   const warning = unitLocked ? unitChangeWarning(initial.unit, unit) : null;
@@ -392,7 +392,7 @@ export function LossForm({
   reasons: readonly Opt[];
   defaults: { establishmentId: string; lossDate: string; itemId?: string; reason?: string };
 }) {
-  const [s, a, p] = useActionState(sansCoupure(recordLossAction), idle);
+  const [s, a, p] = useActionState(sansCoupure(recordLossAction, { uneFois: true }), idle);
   const aSubmit = useKeptSubmit(s, a);
   const [itemId, setItemId] = useState(defaults.itemId ?? items[0]?.id ?? "");
   const [qty, setQty] = useState("");

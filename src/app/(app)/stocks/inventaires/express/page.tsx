@@ -97,6 +97,7 @@ export default async function ExpressCountPage({
           <CardTitle>{done ? "Recompter" : "Compter maintenant"}</CardTitle>
           <ActionForm
             action={saveExpressCountAction}
+            uneFois
             hidden={{ establishmentId: est.id }}
             submit="Voir les écarts"
             pending="Calcul…"

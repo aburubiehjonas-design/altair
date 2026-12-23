@@ -4,9 +4,7 @@ export const OFFLINE_SEND_PREFIX = "altair.achats.envoi.";
 const REFUSED = ".refus";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-/** Redirection demandée par une action serveur : l'envoi a réussi. */
-export const isRedirect = (e: unknown): boolean =>
-  !!e && typeof e === "object" && String((e as { digest?: unknown }).digest ?? "").startsWith("NEXT_REDIRECT");
+export { isRedirect } from "@/lib/web/coupure-reseau";
 
 export interface KeptSend {
   key: string;

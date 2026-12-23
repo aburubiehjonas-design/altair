@@ -57,7 +57,7 @@ export default async function OrderGroupsPage({
         ) : !suppliers.length ? null : (
           <Card className="mb-6">
             <CardTitle>Nouvelle commande groupée</CardTitle>
-            <ActionForm action={createGroupAction} submit="Créer et préremplir" pending="Préparation…">
+            <ActionForm action={createGroupAction} uneFois submit="Créer et préremplir" pending="Préparation…">
               <div className="grid gap-3 sm:grid-cols-3">
                 <div>
                   <Label htmlFor="g-s" required>
