@@ -1,5 +1,7 @@
 "use client";
 import { startTransition, useEffect, useRef, type FormEvent } from "react";
+import { showToast } from "@/components/ui/toast";
+import { MESSAGE_COUPURE } from "@/lib/web/coupure-reseau";
 
 /**
  * Envoi d'un formulaire à une action serveur sans la remise à zéro automatique de React :
@@ -30,6 +32,8 @@ export function useKeptSubmit(state: unknown, dispatch: (fd: FormData) => void) 
   return (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     form.current = e.currentTarget;
+    // Appareil hors ligne : rien ne part, la saisie reste (pour tous les formulaires d'ALTAIR).
+    if (navigator.onLine === false) return showToast(MESSAGE_COUPURE);
     const submitter = (e.nativeEvent as SubmitEvent).submitter as HTMLElement | null;
     const fd = submitter ? new FormData(e.currentTarget, submitter) : new FormData(e.currentTarget);
     startTransition(() => dispatch(fd));

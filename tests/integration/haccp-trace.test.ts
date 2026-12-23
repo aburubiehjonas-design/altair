@@ -175,6 +175,10 @@ describe("températures produit", () => {
     await expect(finishProductTemperature(cook, { id: s.id, temperature: "9" }, later(150))).rejects.toThrow(
       /plus de 2 h/,
     );
+    // Chantier HACCP 23/12 : « ok » ne prouve rien (HX-01), refusé ici comme partout.
+    await expect(
+      finishProductTemperature(cook, { id: s.id, temperature: "9", correctiveAction: "ok" }, later(150)),
+    ).rejects.toThrow(/Action corrective/);
     const f = await finishProductTemperature(
       cook,
       { id: s.id, temperature: "9", correctiveAction: "Produit jeté" },

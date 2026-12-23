@@ -144,6 +144,9 @@ describe("refroidissement tracé : départ, points, fin", () => {
     await cancelCoolingPoint(A.ctx, wrong.id, "Faute de frappe : 50 °C");
     await addCoolingPoint(cook, { id: s.id, temperature: "50" }, at(21));
     await expect(finishCooling(cook, { id: s.id, temperature: "9" }, at(140))).rejects.toThrow(/plus de 2 h/);
+    await expect(finishCooling(cook, { id: s.id, temperature: "9", correctiveAction: "vu" }, at(140))).rejects.toThrow(
+      /Action corrective/,
+    );
     const f = await finishCooling(cook, { id: s.id, temperature: "9", correctiveAction: "Produit jeté" }, at(140));
     expect(f.conform).toBe(false);
     expect(f.dangerMinutes).toBe(140);
