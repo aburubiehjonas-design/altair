@@ -33,6 +33,9 @@ export default async function PlatformDataRoomPage() {
   const d = await dataRoom(s.user.id);
   const maxWeek = Math.max(1, ...d.weekly.map((w) => w.orgs));
   const signups = d.funnel[0]?.n ?? 0;
+  // Mois d'avant le tout premier inscrit : dix lignes de « 0 » n'apprennent rien (l'export CSV garde les 12 mois).
+  const firstMonth = d.cohorts.findIndex((c) => c.size > 0);
+  const cohorts = firstMonth > 0 ? d.cohorts.slice(Math.min(firstMonth, d.cohorts.length - 3)) : d.cohorts;
   const maxModule = Math.max(1, ...d.modules.map((m) => m.actions));
 
   const tiles: [number, string][] = [
@@ -133,7 +136,7 @@ export default async function PlatformDataRoomPage() {
               </tr>
             </thead>
             <tbody>
-              {d.cohorts.map((c) => (
+              {cohorts.map((c) => (
                 <tr key={c.month} data-chiffres-cohorte={c.month}>
                   <td className="text-sm">{moisFr(c.month)}</td>
                   <td className="num text-right">{nf.format(c.size)}</td>

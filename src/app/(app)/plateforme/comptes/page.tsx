@@ -54,7 +54,7 @@ export default async function PlatformAccountsPage({
         <label htmlFor="cp-q" className="sr-only">
           Rechercher une personne
         </label>
-        <div className="flex h-11 items-center gap-2 rounded-btn border border-border bg-surface px-3 focus-within:border-accent">
+        <div className="flex min-h-11 items-center gap-2 overflow-hidden rounded-btn border border-border bg-surface px-3 focus-within:border-accent">
           <Search className="h-4 w-4 shrink-0 text-muted" aria-hidden />
           <input
             id="cp-q"
@@ -63,7 +63,7 @@ export default async function PlatformAccountsPage({
             defaultValue={q}
             maxLength={100}
             placeholder="Nom, e-mail ou restaurant de la personne"
-            className="h-full min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-muted"
+            className="h-11 min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-muted"
           />
         </div>
         {filter !== "tous" && <input type="hidden" name="filtre" value={filter} />}

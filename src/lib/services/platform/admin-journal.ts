@@ -3,7 +3,8 @@
  * tous les clients, du plus récent au plus ancien ; et la liste des administrateurs ALTAIR. Lecture seule : le journal
  * d'audit est en ajout seul et chaîné. Super-administrateur seulement, lu hors cloisonnement (withoutTenant).
  */
-import { and, asc, desc, eq, sql, type SQL } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, sql, type SQL } from "drizzle-orm";
+import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { contient } from "@/lib/db/contient";
 import { withoutTenant } from "@/lib/db/tenant";
@@ -65,6 +66,7 @@ export async function adminJournal(
         id: l.id,
         at: l.createdAt,
         action: l.action,
+        entityId: l.entityId,
         reason: l.reason,
         before: l.before,
         after: l.after,
@@ -80,6 +82,18 @@ export async function adminJournal(
       .orderBy(desc(l.createdAt), desc(l.id))
       .limit(ADMIN_JOURNAL_PER_PAGE)
       .offset((page - 1) * ADMIN_JOURNAL_PER_PAGE);
+    // Le journal d'un groupe ne garde que son identifiant : son nom est relu, pour que la ligne se comprenne seule.
+    const g = schema.establishmentGroups;
+    const groupIds = rows
+      .filter((r) => r.action.startsWith("platform.group_") && z.string().uuid().safeParse(r.entityId).success)
+      .map((r) => r.entityId!);
+    const groups = groupIds.length
+      ? await dbx.select({ id: g.id, name: g.name }).from(g).where(inArray(g.id, groupIds))
+      : [];
+    const groupName = (r: { action: string; entityId: string | null }) => {
+      const name = groups.find((x) => x.id === r.entityId)?.name;
+      return name ? `Groupe ${name}` : null;
+    };
     return {
       lines: rows.map((r) => ({
         id: String(r.id),
@@ -87,7 +101,7 @@ export async function adminJournal(
         label: describeAction(r.action).label,
         admin: r.admin ?? "Automatique",
         client: r.orgId ? { id: r.orgId, name: r.orgName ?? "Client", deleted: !!r.orgDeletedAt } : null,
-        detail: adminJournalDetail(r),
+        detail: adminJournalDetail(r) ?? groupName(r),
       })),
       total,
       page,

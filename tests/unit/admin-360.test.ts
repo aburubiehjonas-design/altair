@@ -40,7 +40,7 @@ describe("journal de l'administration", () => {
     expect(j(null, { motif: "appel du gérant" })).toBe("Motif : appel du gérant");
     expect(j({ suspendedAt: null }, { emailed: 1 }, "impayé")).toBe("Motif : impayé");
     expect(j({ name: "A" }, { name: "B" })).toBe("A → B");
-    expect(j({ packs: ["haccp"] }, { packs: ["haccp", "rh"] })).toBe("haccp → haccp, rh");
+    expect(j({ packs: ["haccp"] }, { packs: ["haccp", "rh"] })).toBe("HACCP → HACCP, RH & Planning");
     expect(j(null, { emailed: false })).toBe("Aucun e-mail envoyé");
     expect(j(null, null)).toBeNull();
     expect(parseAdminJournalKind("xx")).toBe("actions");

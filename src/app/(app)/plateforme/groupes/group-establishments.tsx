@@ -10,7 +10,8 @@ const SHOWN = 10;
 /**
  * Établissements d'un groupe (C14-009) : ceux du groupe d'abord, puis les autres clients par la recherche. Avec 130 clients,
  * la liste complète faisait 18 écrans de téléphone. Les cases masquées restent dans la page : ce qui est coché est
- * toujours envoyé, même quand la recherche le cache.
+ * toujours envoyé, même quand la recherche le cache. `defaultChecked` suit le choix en cours : React remet le formulaire à
+ * ses valeurs par défaut après chaque envoi, même refusé, et les cases cochées seraient perdues.
  */
 export function GroupEstablishments({
   clients,
@@ -34,7 +35,7 @@ export function GroupEstablishments({
   const visible = new Set((all ? found : found.slice(0, limit)).map((c) => c.id));
   return (
     <div className="space-y-3">
-      <div className="flex h-11 items-center gap-2 rounded-btn border border-border bg-surface px-3 focus-within:border-accent">
+      <div className="flex min-h-11 items-center gap-2 overflow-hidden rounded-btn border border-border bg-surface px-3 focus-within:border-accent">
         <Search className="h-4 w-4 shrink-0 text-muted" aria-hidden />
         <input
           type="search"
@@ -45,7 +46,7 @@ export function GroupEstablishments({
           }}
           aria-label="Chercher un client ou un établissement"
           placeholder="Chercher un client ou un établissement"
-          className="h-full min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-muted"
+          className="h-11 min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-muted"
           data-groupe-recherche
         />
       </div>
@@ -63,7 +64,7 @@ export function GroupEstablishments({
                     type="checkbox"
                     name="establishmentIds"
                     value={e.id}
-                    checked={checked.has(e.id)}
+                    defaultChecked={checked.has(e.id)}
                     onChange={(ev) => {
                       const next = new Set(checked);
                       if (ev.target.checked) next.add(e.id);

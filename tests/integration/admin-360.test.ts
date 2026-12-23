@@ -5,6 +5,11 @@ import { withTenant } from "@/lib/db/tenant";
 import { PURGED_SIGNUP_NAME } from "@/lib/platform/client-filters";
 import { ACCOUNT_GLOBAL_MAX_FAILURES, MAX_FAILED_LOGINS, login } from "@/lib/services/core/auth";
 import { writeAudit } from "@/lib/services/core/audit";
+import {
+  createEstablishmentGroup,
+  deleteEstablishmentGroup,
+  setGroupEstablishments,
+} from "@/lib/services/account/establishment-groups";
 import { adminJournal, listPlatformAdministrators } from "@/lib/services/platform/admin-journal";
 import { dataRoom, dataRoomCsv } from "@/lib/services/platform/data-room";
 import { dbActivity } from "@/lib/services/platform/db-explorer";
@@ -159,13 +164,22 @@ describe("journal de l'administration", () => {
       label: "Modules changés par ALTAIR",
       client: { id: R.org.id, name: "Crêperie Émile", deleted: false },
     });
-    expect(all.lines[0]!.detail).toContain("→ haccp, rh");
+    expect(all.lines[0]!.detail).toContain("→ HACCP, RH & Planning");
     expect((await adminJournal(A.userId, { kind: "consultations" })).total).toBe(1);
     expect((await adminJournal(A.userId, { kind: "comptes" })).total).toBe(3);
     expect((await adminJournal(A.userId, { kind: "clients", q: "emile" })).total).toBe(1);
     expect((await adminJournal(A.userId, { q: "cafe" })).lines.map((l) => l.label)).toEqual([
       "Connexion débloquée par ALTAIR",
     ]);
+  });
+
+  it("une ligne de groupe donne le nom du groupe", async () => {
+    const g = await createEstablishmentGroup(A.userId, "Groupe fictif");
+    await deleteEstablishmentGroup(A.userId, (await createEstablishmentGroup(A.userId, "Ancien")).id);
+    await setGroupEstablishments(A.userId, g.id, []);
+    const j = await adminJournal(A.userId, { kind: "groupes" });
+    expect(j.lines.map((l) => l.detail)).toEqual(expect.arrayContaining(["Groupe fictif", "Ancien"]));
+    expect(j.lines.every((l) => l.client === null)).toBe(true);
   });
 
   it("liste les administrateurs ALTAIR", async () => {
