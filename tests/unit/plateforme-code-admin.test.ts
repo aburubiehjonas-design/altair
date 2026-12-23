@@ -38,9 +38,13 @@ describe("code à 6 chiffres de l'administration", () => {
   });
   it.each(actions)("%s : chaque formulaire demande le code", (name) => {
     const forms = read(/\.tsx$/).flatMap(({ f, src }) =>
-      [...src.matchAll(/<ActionForm\b[\s\S]*?(?:<\/ActionForm>|\n\s*\/>)/g)]
-        .filter((m) => m[0].includes(`action={${name}}`))
-        .map((m) => ({ f: path.relative(ROOT, f), ok: m[0].includes("<AdminCodeField") })),
+      // Un formulaire = du « <ActionForm » à sa fin, ou au formulaire suivant quand il n'a pas de contenu.
+      src
+        .split(/(?=<ActionForm\b)/)
+        .slice(1)
+        .map((x) => x.split("</ActionForm>")[0]!)
+        .filter((x) => x.includes(`action={${name}}`))
+        .map((x) => ({ f: path.relative(ROOT, f), ok: x.includes("<AdminCodeField") })),
     );
     expect(forms.length).toBeGreaterThan(0);
     expect(forms.filter((x) => !x.ok)).toEqual([]);

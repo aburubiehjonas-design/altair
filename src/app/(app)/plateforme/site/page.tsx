@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requirePage } from "@/lib/auth/session";
 import { isPlatformAdmin, listPlatformMailboxes, platformMailState } from "@/lib/services/platform/platform";
@@ -62,13 +63,28 @@ export default async function PlatformSitePage() {
               .map((c) => (
                 <li key={c.code} className="flex items-start gap-3 py-2.5 first:pt-0 last:pb-0">
                   <span className={`mt-1.5 h-2.5 w-2.5 shrink-0 rounded-full ${DOT[c.status]}`} aria-hidden />
-                  <span className="min-w-0 flex-1">
+                  <div className="min-w-0 flex-1">
                     <span className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
                       <span className="text-sm font-medium text-fg">{c.label}</span>
                       <Badge tone={CHECK_TONE[c.status]}>{CHECK_LABEL[c.status]}</Badge>
                     </span>
                     <span className="block text-xs text-muted">{c.detail}</span>
-                  </span>
+                    {!!c.items?.length && (
+                      <ul className="mt-1.5 space-y-1" data-supervision-details={c.code}>
+                        {c.items.map((x, i) => (
+                          <li key={i} className="text-xs text-muted">
+                            <Link
+                              href={`/plateforme/${x.organizationId}`}
+                              className="inline-flex min-h-6 items-center font-medium text-accent hover:underline"
+                            >
+                              {x.label}
+                            </Link>{" "}
+                            : {x.detail}
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </div>
                 </li>
               ))}
           </ul>

@@ -19,6 +19,7 @@ import { and, asc, eq, gt, isNull, ne, or, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { userColumns } from "@/lib/db/user-columns";
 import { passwordResetMail } from "@/lib/mail/messages";
+import { PURGED_SIGNUP_NAME } from "@/lib/platform/client-filters";
 import { writeAudit } from "@/lib/services/core/audit";
 import {
   clearAccountFailures,
@@ -87,7 +88,7 @@ async function releasePendingSignup(
     await dbx.delete(schema.memberships).where(eq(schema.memberships.id, o.membershipId));
     await dbx
       .update(schema.organizations)
-      .set({ name: "Inscription non confirmée (effacée)" })
+      .set({ name: PURGED_SIGNUP_NAME })
       .where(eq(schema.organizations.id, o.orgId));
     await writeAudit(dbx, {
       organizationId: o.orgId,
