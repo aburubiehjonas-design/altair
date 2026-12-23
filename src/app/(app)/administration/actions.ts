@@ -1,4 +1,5 @@
 "use server";
+import { uneSeuleFois } from "@/lib/web/une-seule-fois";
 import { revalidatePath } from "next/cache";
 import { ZodError } from "zod";
 import { requirePage } from "@/lib/auth/session";
@@ -47,9 +48,8 @@ const companyFields = (f: FormData) => ({
 
 export async function createCompanyAction(_p: AdminState, f: FormData): Promise<AdminState> {
   const s = await requirePage("structure.manage");
-  return run(
-    () => createCompany(s.ctx, { ...companyFields(f), isHolding: f.get("isHolding") === "on" }),
-    "Société créée.",
+  return uneSeuleFois(f, s.ctx.userId, () =>
+    run(() => createCompany(s.ctx, { ...companyFields(f), isHolding: f.get("isHolding") === "on" }), "Société créée."),
   );
 }
 
@@ -80,9 +80,11 @@ function establishmentFields(f: FormData) {
 
 export async function createEstablishmentAction(_p: AdminState, f: FormData): Promise<AdminState> {
   const s = await requirePage("structure.manage");
-  return run(
-    () => createEstablishment(s.ctx, { companyId: String(f.get("companyId") ?? ""), ...establishmentFields(f) }),
-    "Établissement créé.",
+  return uneSeuleFois(f, s.ctx.userId, () =>
+    run(
+      () => createEstablishment(s.ctx, { companyId: String(f.get("companyId") ?? ""), ...establishmentFields(f) }),
+      "Établissement créé.",
+    ),
   );
 }
 
@@ -95,14 +97,16 @@ export async function updateEstablishmentAction(_p: AdminState, f: FormData): Pr
 }
 export async function createHoldingAction(_p: AdminState, f: FormData): Promise<AdminState> {
   const s = await requirePage("structure.manage");
-  return run(
-    () =>
-      createHolding(s.ctx, {
-        parentCompanyId: String(f.get("parentCompanyId") ?? ""),
-        childCompanyId: String(f.get("childCompanyId") ?? ""),
-        ownershipPct: String(f.get("ownershipPct") ?? ""),
-      }),
-    "Participation enregistrée.",
+  return uneSeuleFois(f, s.ctx.userId, () =>
+    run(
+      () =>
+        createHolding(s.ctx, {
+          parentCompanyId: String(f.get("parentCompanyId") ?? ""),
+          childCompanyId: String(f.get("childCompanyId") ?? ""),
+          ownershipPct: String(f.get("ownershipPct") ?? ""),
+        }),
+      "Participation enregistrée.",
+    ),
   );
 }
 

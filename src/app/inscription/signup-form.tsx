@@ -83,10 +83,16 @@ export function SignupForm({ stamp }: { stamp: string }) {
         </p>
         <p className="text-muted">{SIGNUP_NOT_RECEIVED}</p>
         <div className="flex flex-wrap gap-4">
-          <Link href="/inscription/renvoyer" className="text-accent hover:underline">
+          <Link
+            href="/inscription/renvoyer"
+            className="text-accent hover:underline inline-flex min-h-6 items-center pointer-coarse:min-h-11"
+          >
             Recevoir un nouveau lien
           </Link>
-          <Link href="/login" className="text-accent hover:underline">
+          <Link
+            href="/login"
+            className="text-accent hover:underline inline-flex min-h-6 items-center pointer-coarse:min-h-11"
+          >
             Aller à la connexion
           </Link>
         </div>
@@ -319,7 +325,10 @@ export function SignupForm({ stamp }: { stamp: string }) {
       </p>
       <p className="text-center text-sm text-muted">
         Déjà un compte ?{" "}
-        <Link href="/login" className="text-accent hover:underline">
+        <Link
+          href="/login"
+          className="text-accent hover:underline inline-flex min-h-6 items-center pointer-coarse:min-h-11"
+        >
           Se connecter
         </Link>
       </p>
