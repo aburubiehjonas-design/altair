@@ -175,8 +175,8 @@ export default async function ClockDayPage({
               même sans pointage.
             </EmptyState>
           ) : (
-            <>
-              <Card className="hidden min-w-0 overflow-x-auto p-0 sm:block">
+            <div className="@container">
+              <Card className="hidden min-w-0 overflow-x-auto p-0 @4xl:block">
                 <table className={tableClass}>
                   <thead>
                     <tr>
@@ -210,7 +210,9 @@ export default async function ClockDayPage({
                           )}
                         </td>
                         <td>{events(r)}</td>
-                        <td className="whitespace-nowrap">{r.sessions.length ? fmtMinutes(r.worked) : "—"}</td>
+                        <td className="whitespace-nowrap">
+                          {r.running ? "En cours" : r.sessions.length ? fmtMinutes(r.worked) : "—"}
+                        </td>
                         <td className="whitespace-nowrap">
                           {r.worked !== null && r.sessions.length && r.planned ? (
                             <span className={Math.abs(r.worked - r.planned) > 15 ? "font-medium text-warning" : ""}>
@@ -237,11 +239,11 @@ export default async function ClockDayPage({
                   </tbody>
                 </table>
               </Card>
-              {/* Téléphone (v0.365) : une carte par salarié, sans tableau qui déborde. */}
-              <ul className="space-y-2 sm:hidden">
+              {/* Téléphone (v0.365) et tablette (v0.894) : une carte par salarié, sans tableau qui déborde. */}
+              <ul className="grid items-start gap-2 @2xl:grid-cols-2 @2xl:gap-3 @4xl:hidden">
                 {b.rows.map((r) => (
                   <li key={r.employee.id}>
-                    <Card className="p-3.5">
+                    <Card className="p-3.5" data-clock-card>
                       <div className="flex items-start justify-between gap-2">
                         <div className="min-w-0">
                           <p className="font-semibold [overflow-wrap:anywhere]">{r.employee.name}</p>
@@ -264,7 +266,9 @@ export default async function ClockDayPage({
                         </div>
                         <div>
                           <p className="text-muted">Pointé</p>
-                          <p className="num font-semibold">{r.sessions.length ? fmtMinutes(r.worked) : "—"}</p>
+                          <p className="num font-semibold">
+                            {r.running ? "En cours" : r.sessions.length ? fmtMinutes(r.worked) : "—"}
+                          </p>
                         </div>
                         <div>
                           <p className="text-muted">Écart</p>
@@ -292,7 +296,7 @@ export default async function ClockDayPage({
                   </li>
                 ))}
               </ul>
-            </>
+            </div>
           )}
           {canManage && (
             <div className="grid gap-6 lg:grid-cols-2">

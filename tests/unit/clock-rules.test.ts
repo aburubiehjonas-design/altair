@@ -8,6 +8,7 @@ import {
   plannedMinutes,
   serviceDay,
   stateAfter,
+  stillWorking,
   workedMinutes,
 } from "@/lib/team/clock";
 
@@ -104,5 +105,39 @@ describe("changement d'heure à la saisie manuelle (RHP-23)", () => {
     expect(parisCandidates("2026-11-23", "11:00")[0]!.toISOString()).toBe("2026-11-23T10:00:00.000Z");
     expect(hasRepeatedHour("2026-10-24")).toBe(true);
     expect(hasRepeatedHour("2026-10-25")).toBe(false);
+  });
+});
+
+describe("pointeuse : service en cours ou départ oublié (stillWorking)", () => {
+  const jour = "2026-11-28";
+  const a = (h: string, d = jour) => new Date(`${d}T${h}:00+01:00`);
+  const ouvert = (h: string) => buildSessions([{ kind: "in", at: a(h) }]).sessions;
+  const midi = { startTime: "11:00", endTime: "15:00", breakMinutes: 0 };
+  const soir = { startTime: "18:00", endTime: "01:00", breakMinutes: 0 };
+
+  it("pendant le service, rien à signaler ; une demi-heure après la fin prévue, c'est un oubli", () => {
+    expect(stillWorking(ouvert("11:00"), [midi], jour, a("13:00"))).toBe(true);
+    expect(stillWorking(ouvert("11:00"), [midi], jour, a("15:30"))).toBe(true);
+    expect(stillWorking(ouvert("11:00"), [midi], jour, a("15:31"))).toBe(false);
+  });
+  it("coupure : le départ du midi oublié n'est pas caché par le service du soir", () => {
+    expect(stillWorking(ouvert("11:05"), [midi, soir], jour, a("19:00"))).toBe(false);
+    expect(stillWorking(ouvert("18:05"), [midi, soir], jour, a("23:00"))).toBe(true);
+  });
+  it("après minuit et après 5 h, le service de nuit de la veille est toujours suivi", () => {
+    const nuit = { startTime: "22:00", endTime: "06:00", breakMinutes: 0 };
+    expect(stillWorking(ouvert("18:00"), [soir], jour, a("00:45", "2026-11-29"))).toBe(true);
+    expect(stillWorking(ouvert("22:00"), [nuit], jour, a("05:45", "2026-11-29"))).toBe(true);
+    expect(stillWorking(ouvert("22:00"), [nuit], jour, a("07:00", "2026-11-29"))).toBe(false);
+  });
+  it("sans shift : en cours pendant 16 h au plus ; journée terminée ou départ plus ancien manquant : non", () => {
+    expect(stillWorking(ouvert("09:00"), [], jour, a("20:00"))).toBe(true);
+    expect(stillWorking(ouvert("09:00"), [], jour, a("09:00", "2026-11-29"))).toBe(false);
+    expect(stillWorking([], [midi], jour, a("12:00"))).toBe(false);
+    const deux = buildSessions([
+      { kind: "in", at: a("09:00") },
+      { kind: "in", at: a("18:00") },
+    ]).sessions;
+    expect(stillWorking(deux, [], jour, a("19:00"))).toBe(false);
   });
 });

@@ -9,7 +9,8 @@ import { useSyncExternalStore } from "react";
  */
 const listeners = new Set<() => void>();
 
-function subscribe(onChange: () => void) {
+/** Abonnement brut, pour lire plusieurs clés à la fois. */
+export function subscribeStored(onChange: () => void) {
   listeners.add(onChange);
   window.addEventListener("storage", onChange);
   return () => {
@@ -43,7 +44,7 @@ export function notifyStored(): void {
 
 export function useStored(key: string): string | null {
   return useSyncExternalStore(
-    subscribe,
+    subscribeStored,
     () => readStored(key),
     () => null,
   );

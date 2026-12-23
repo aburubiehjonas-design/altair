@@ -381,7 +381,12 @@ export function XhsComposer({
                       rank >= 0 ? "border-accent" : "border-transparent hover:border-border-strong",
                     )}
                   >
-                    <Img src={`/media/${p.id}`} alt="" loading="lazy" className="h-full w-full object-cover" />
+                    <Img
+                      src={`/media/${p.id}?vignette=1`}
+                      alt=""
+                      loading="lazy"
+                      className="h-full w-full object-cover"
+                    />
                     {rank >= 0 && (
                       <span className="absolute right-1 top-1 flex h-6 w-6 items-center justify-center rounded-full bg-accent text-xs font-bold text-white">
                         {rank + 1}

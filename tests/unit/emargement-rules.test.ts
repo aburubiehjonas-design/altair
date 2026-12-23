@@ -103,6 +103,10 @@ describe("Émargement : règles", () => {
     expect(emargementStatus({ ...base, now: t("16:00") })).toBe("a_traiter");
     expect(emargementStatus({ ...base, validated: true, now: t("16:00") })).toBe("valide");
     expect(emargementStatus({ ...base, validated: true, noShow: true, now: t("16:00") })).toBe("absent_valide");
+    // Pointé sans réseau : jamais « en retard » ni proposé en « pas venu » avant la décision du responsable.
+    expect(emargementStatus({ ...base, pending: true, now: t("12:00") })).toBe("pointage_a_valider");
+    expect(emargementStatus({ ...base, pending: true, now: t("16:00") })).toBe("pointage_a_valider");
+    expect(emargementStatus({ ...base, pending: true, validated: true, now: t("16:00") })).toBe("valide");
     expect(emargementStatus({ ...base, shift: null, now: t("16:00") })).toBe("sans_shift");
     expect(initials("Léa", "martin")).toBe("LM");
   });

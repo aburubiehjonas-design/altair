@@ -171,7 +171,12 @@ export default async function MyProfilePage() {
             <summary className="-my-3 cursor-pointer py-3 text-sm font-semibold text-accent">
               Demander une correction
             </summary>
-            <ActionForm action={requestCorrectionAction} submit="Envoyer à mon responsable" className="mt-3 space-y-3">
+            <ActionForm
+              action={requestCorrectionAction}
+              submit="Envoyer à mon responsable"
+              uneFois
+              className="mt-3 space-y-3"
+            >
               <div>
                 <Label htmlFor="cor-field" required>
                   Information à corriger

@@ -370,6 +370,7 @@ export async function emargementDay(
           validated: !!s?.validatedAt,
           noShow: !!s?.noShow,
           sessions: list,
+          pending: evs.some((e) => e.status === "a_valider"),
           day: d,
           today,
           now,
