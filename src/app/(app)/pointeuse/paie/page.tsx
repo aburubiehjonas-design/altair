@@ -230,6 +230,11 @@ export default async function PayrollPage({
                         </td>
                         <td className="num text-right font-medium">
                           {hh(r.workedMin)}
+                          {r.leaveThresholdMin > 0 && (
+                            <span className="block text-xs font-normal text-muted" data-paie-conges-seuil>
+                              + {hh(r.leaveThresholdMin)} de congés payés, comptées dans le seuil des heures sup.
+                            </span>
+                          )}
                           {r.elsewhereMin > 0 && (
                             <span className="block text-xs font-normal text-muted">
                               + {hh(r.elsewhereMin)} ailleurs
@@ -299,10 +304,12 @@ export default async function PayrollPage({
                 <summary className="cursor-pointer">Détails du calcul</summary>
                 <p className="mt-1">
                   Tranches de la convention HCR : 36e à 39e heure +10 %, 40e à 43e +20 %, au-delà +50 % ; temps partiel
-                  : heures complémentaires +10 % jusqu&apos;au dixième du contrat, +25 % au-delà. Une semaine faite dans
-                  plusieurs établissements de la même société est décomptée en entier (« ailleurs ») : les heures
-                  majorées reviennent à l&apos;établissement où elles tombent. Non traités : contingent annuel, repos
-                  compensateur, modulation, cadres au forfait. À faire vérifier par le cabinet de paie.
+                  : heures complémentaires +10 % jusqu&apos;au dixième du contrat, +25 % au-delà. Un jour de congé payé
+                  compte dans le seuil des heures supplémentaires de la semaine, pour 1/5 de la durée du contrat (Cour
+                  de cassation, 10 septembre 2025, n° 23-14.455). Une semaine faite dans plusieurs établissements de la
+                  même société est décomptée en entier (« ailleurs ») : les heures majorées reviennent à
+                  l&apos;établissement où elles tombent. Non traités : contingent annuel, repos compensateur,
+                  modulation, cadres au forfait. À faire vérifier par le cabinet de paie.
                 </p>
               </details>
             </Card>

@@ -15,6 +15,7 @@ import {
   EMPTY_SPLIT,
   addSplits,
   mondaysOfMonth,
+  paidLeaveThresholdMinutes,
   splitWeek,
   splitBeyondContract,
   splitWeekAcross,
@@ -60,6 +61,8 @@ export type PayrollRow = {
    * Les vraies heures supplémentaires à ajouter au bulletin sont `split − contractOt`.
    */
   contractOt: WeekSplit;
+  /** Congés payés des semaines du mois comptés dans le seuil des heures supplémentaires (ni travaillés, ni payés ici, C02-001). */
+  leaveThresholdMin: number;
   /** Heures sup converties en repos (réglage des congés) : hors des colonnes payées (RH-02). */
   restMin: number;
   /** Repos équivalent majoré de ces heures (PEO-09). */
@@ -243,6 +246,26 @@ export async function payrollMonth(ctx: AccessContext, establishmentId: string, 
         ])
       : [[], []];
 
+  // Congés payés des semaines entières (pas du mois civil) : comptés dans le seuil des heures supplémentaires (C02-001).
+  const weekLeave = peopleIds.length
+    ? await dbx
+        .select({
+          employeeId: schema.planningAbsences.employeeId,
+          date: schema.planningAbsences.date,
+          part: schema.planningAbsences.part,
+        })
+        .from(schema.planningAbsences)
+        .where(
+          and(
+            eq(schema.planningAbsences.organizationId, ctx.organizationId),
+            inArray(schema.planningAbsences.employeeId, peopleIds),
+            eq(schema.planningAbsences.kind, "conge_paye"),
+            gte(schema.planningAbsences.date, from),
+            lte(schema.planningAbsences.date, to),
+          ),
+        )
+    : [];
+
   const rows: PayrollRow[] = people
     .map((p) => {
       const own = contracts.filter((x) => x.employeeId === p.id);
@@ -259,6 +282,7 @@ export async function payrollMonth(ctx: AccessContext, establishmentId: string, 
         holidays: [],
         split: EMPTY_SPLIT,
         contractOt: EMPTY_SPLIT,
+        leaveThresholdMin: 0,
         restMin: 0,
         restCreditMin: 0,
         elsewhereMin: 0,
@@ -356,9 +380,17 @@ export async function payrollMonth(ctx: AccessContext, establishmentId: string, 
           }
         } else {
           const cm = wc?.kind === "extra" ? null : contractMin;
-          const ws = splitWeekAcross(parts, cm).get(establishmentId) ?? EMPTY_SPLIT;
+          const leaveMin = parts.length
+            ? paidLeaveThresholdMinutes(
+                cm,
+                weekLeave.filter((a) => a.employeeId === p.id && a.date >= monday && a.date <= sunday),
+                parts.map((x) => x.date),
+              )
+            : 0;
+          row.leaveThresholdMin += leaveMin;
+          const ws = splitWeekAcross(parts, cm, splitWeek, leaveMin).get(establishmentId) ?? EMPTY_SPLIT;
           // RHP-01 : part prévue au contrat = tout − ce qui dépasse la durée du contrat.
-          const beyond = splitWeekAcross(parts, cm, splitBeyondContract).get(establishmentId) ?? EMPTY_SPLIT;
+          const beyond = splitWeekAcross(parts, cm, splitBeyondContract, leaveMin).get(establishmentId) ?? EMPTY_SPLIT;
           row.contractOt = addSplits(row.contractOt, subSplits(ws, beyond));
           // RH-02 : heures sup converties en repos → jamais aussi dans les colonnes payées (pas de double compensation).
           if (overtimeAsRest && wc && wc.kind !== "extra") {

@@ -164,15 +164,18 @@ async function computeFor(
         ev = events.filter((e) => e.employeeId === p.id);
       for (let monday = rcFrom; monday <= today; monday = addDays(monday, 7)) {
         let worked = 0;
+        const workedDates: string[] = [];
         for (let i = 0; i < 7; i++) {
           const day = addDays(monday, i);
-          worked += dayMinutesAcross(
+          const minutes = dayMinutesAcross(
             mine.filter((s) => s.date === day),
             ev.filter((e) => e.day === day),
             { plannedFallback: "published", published: false },
           );
+          worked += minutes;
+          if (minutes > 0) workedDates.push(day);
         }
-        if (worked > 0) weeks.push({ monday, workedMin: worked });
+        if (worked > 0) weeks.push({ monday, workedMin: worked, workedDates });
       }
     }
     const current = !p.archivedAt && own.some((c) => c.startDate <= today && (!c.endDate || c.endDate >= today));
