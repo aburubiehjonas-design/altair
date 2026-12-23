@@ -31,6 +31,7 @@ import {
 import { PLATFORM_RESET_KIND, activeMailConfig, enqueueMail, type MailConfig } from "@/lib/services/core/mail";
 import { platformMail } from "@/lib/services/core/mail";
 import { DomainError } from "@/lib/errors";
+import { noticeAccountChange } from "@/lib/services/account/security-alerts";
 
 export class ResetError extends DomainError {}
 export const RESET_EMAIL_MINUTES = 60;
@@ -365,7 +366,7 @@ export async function completePasswordReset(token: string, password: string, met
   const r = await loadReset(token, dbx);
   if (!r) throw new ResetError("Ce lien n'est plus valable. Refaites une demande de nouveau mot de passe.");
   const passwordHash = await hashPassword(password);
-  await dbx.transaction(async (tx) => {
+  return dbx.transaction(async (tx) => {
     const [used] = await tx
       .update(schema.accountInvites)
       .set({ usedAt: new Date() })
@@ -397,5 +398,6 @@ export async function completePasswordReset(token: string, password: string, met
       entityId: r.user.id,
       ip: meta.ip,
     });
+    return { mailOrganizationId: await noticeAccountChange(tx, r.user.id, { kind: "mot_de_passe" }, meta) };
   });
 }

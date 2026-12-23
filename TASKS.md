@@ -1362,3 +1362,8 @@
 ## Terminé (v0.898, 23/12/2026, Réglages, audit 360° chantier 07)
 - [x] Recherche des réglages, garde-fous sociétés et participations, transferts annulés, membres au téléphone, journal en français
 - [x] Onglet Employeur plus court au téléphone (C07-014)
+## Mon compte, audit 360° chantier 18 (v0.902, 23/12/2026)
+- [x] Essais du mot de passe actuel limités, alertes au titulaire, liens en attente annulés
+- [x] Nom affiché, autres appareils, copie des données, suppression du compte, page Mon compte des salariés
+- [ ] Photo de profil (migration, lot à part)
+- [x] « Appareils connectés » ouvert à tous les comptes

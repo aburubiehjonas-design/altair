@@ -51,7 +51,7 @@ Le code d'ALTAIR lui-même est sous licence propriétaire : voir [LICENSE](LICEN
 | @jridgewell/resolve-uri | 3.1.3 | MIT | Justin Ridgewell |
 | @jridgewell/sourcemap-codec | 1.6.0 | MIT | Justin Ridgewell |
 | @jridgewell/trace-mapping | 0.3.31 | MIT | Justin Ridgewell |
-| @napi-rs/canvas | 0.1.80 | MIT |  |
+| @napi-rs/canvas | 1.0.13 | MIT |  |
 | @next/env | 16.5.3 | MIT | Next.js Team |
 | @next/safe-image-optimization | 0.0.5 | MIT |  |
 | @node-rs/argon2 | 2.2.2 | MIT |  |
