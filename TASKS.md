@@ -2,9 +2,9 @@
 
 ## V2 · Préparation du restaurant pilote
 
-- [x] Audits jamais faits, tour 1 (v0.827) : actions simultanées, e-mails, PDF et exports.
-- [x] Audits jamais faits, tour 2 (v0.827) : sauvegarde restaurée sur un serveur vierge, RGPD en pratique, plusieurs établissements.
-- [x] Audits jamais faits, tour 3, première partie (v0.827) : clavier (304 pages) et fenêtres, envoi gardé sans réseau d'Achats, noms très longs, inscription.
+- [x] Audits jamais faits, tour 1 (v0.825) : actions simultanées, e-mails, PDF et exports.
+- [x] Audits jamais faits, tour 2 (v0.825) : sauvegarde restaurée sur un serveur vierge, RGPD en pratique, plusieurs établissements.
+- [x] Audits jamais faits, tour 3, première partie (v0.825) : clavier (304 pages) et fenêtres, envoi gardé sans réseau d'Achats, noms très longs, inscription.
 - [ ] Audits jamais faits, suite : centre de notifications, HACCP hors réseau sur une vraie tablette.
 - [x] Chantier RH du 23/12, tour 1 (v0.824) : pointeuse par service, salariés prêtés, motifs d'absence privés, bulletins et signatures sans doublon. Reste : K-816.
 - [x] Audit Marketing du 23/12 (v0.818) : 84 pages × 4 rôles et tailles propres ; pluriels, carte de fidélité par lien, droit du rapport mensuel. Reste : essais réels (K-776, App Review Meta).
