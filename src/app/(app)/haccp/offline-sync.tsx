@@ -147,7 +147,7 @@ const onNetwork = (fn: () => void) => {
   };
 };
 /**
- * Appli HACCP (v0.892) : demande au service worker de préparer les écrans du jour, pour qu'une tuile touchée en chambre
+ * Appli HACCP (v0.893) : demande au service worker de préparer les écrans du jour, pour qu'une tuile touchée en chambre
  * froide s'ouvre même si l'écran n'a pas encore servi. Les liens de la page donnent l'établissement affiché (« ?e= »).
  */
 async function prepareOfflinePages() {
@@ -371,7 +371,7 @@ export function NowCleaningButton({
 }) {
   const [kept, setKept] = useState(false);
   const [ref] = useState(() => crypto.randomUUID());
-  // v0.892 : comme le nettoyage, « gardé sur l'appareil » s'affiche sans attendre la requête en suspens (Wi-Fi sans Internet).
+  // v0.893 : comme le nettoyage, « gardé sur l'appareil » s'affiche sans attendre la requête en suspens (Wi-Fi sans Internet).
   const [s, action, pending] = useEnvoiGarde(
     cleaningWithFallback(
       () => ref,

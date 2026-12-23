@@ -46,7 +46,7 @@ describe("HACCP : saisie gardée en cas de coupure de réseau", () => {
       expect(src).toContain('fd.set("clientRef", clientRef)');
     }
   });
-  it("listes de contrôle et « C'est fait » de l'accueil : même délai, sans attendre la requête en suspens (v0.892)", () => {
+  it("listes de contrôle et « C'est fait » de l'accueil : même délai, sans attendre la requête en suspens (v0.893)", () => {
     const list = readFileSync(`${ROOT}/checklists/fill-form.tsx`, "utf8");
     expect(list).toMatch(/avecDelai\(\s*submitChecklistAction\(/);
     expect(list).toContain("useEnvoiGarde(");

@@ -29,7 +29,7 @@ async function trimStatic() {
   const files = all.filter((r) => !inMyApp(new URL(r.url)));
   if (files.length <= MAX_STATIC) return;
   dernierMenage = Date.now();
-  // Les fichiers dont une page gardée a besoin restent (v0.892) : avant, les plus anciens partaient d'abord, donc ceux que
+  // Les fichiers dont une page gardée a besoin restent (v0.893) : avant, les plus anciens partaient d'abord, donc ceux que
   // toutes les pages partagent, et la copie s'ouvrait sans réseau avec des boutons morts.
   const needed = new Set();
   for (const r of all) if (inMyApp(new URL(r.url))) for (const f of filesOf(await (await c.match(r)).text())) needed.add(f);
@@ -44,7 +44,7 @@ function filesOf(html) {
   return out;
 }
 
-/* HACCP sans réseau (chantier appli HACCP du 23/12, v0.892). En chambre froide, une tuile touchée depuis l'accueil menait à
+/* HACCP sans réseau (chantier appli HACCP du 23/12, v0.893). En chambre froide, une tuile touchée depuis l'accueil menait à
  * une page d'erreur si l'écran n'avait pas déjà été ouvert ce jour-là. Les écrans qui savent garder une saisie sur l'appareil
  * sont donc préparés d'avance (message envoyé par les pages HACCP), et toute autre page HACCP demandée sans réseau rend une
  * page de secours qui propose ces écrans. Rangement : une copie par écran et par établissement (« ?e= »), la plus récente. */

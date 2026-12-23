@@ -32,7 +32,7 @@ export function ChecklistFillForm({
   establishmentId?: string;
   name?: string;
 }) {
-  // v0.892 : Wi-Fi sans Internet ou serveur injoignable, la liste est gardée sur l'appareil comme en mode avion. Le même
+  // v0.893 : Wi-Fi sans Internet ou serveur injoignable, la liste est gardée sur l'appareil comme en mode avion. Le même
   // identifiant sert à l'envoi et à la copie gardée : jamais comptée deux fois.
   const [ref, setRef] = useState(() => crypto.randomUUID());
   const [s, action, pending] = useEnvoiGarde(

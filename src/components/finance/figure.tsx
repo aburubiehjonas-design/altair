@@ -275,7 +275,8 @@ export function FigureInline({
   const title = [figure.formula, ...figure.warnings].join(" · ");
   if (figure.value === null)
     return (
-      <span className="text-xs text-muted" title={title} data-figure={figure.key}>
+      // Tour 18 (v0.887) : interligne serré, sinon « Donnée manquante » sur 2 lignes prend l'interligne d'un grand chiffre.
+      <span className="inline-block text-xs leading-tight text-muted" title={title} data-figure={figure.key}>
         Donnée manquante
       </span>
     );

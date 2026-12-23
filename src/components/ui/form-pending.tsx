@@ -7,7 +7,7 @@ import { GESTE_COUPURE } from "@/lib/web/coupure-reseau";
 /**
  * À placer dans un formulaire branché directement sur une action serveur (`<form action={…}>` sans ActionForm) : ses
  * boutons d'envoi sont désactivés tant que l'action n'a pas répondu, pour qu'un deuxième appui ne l'exécute pas deux fois.
- * Sans réseau (v0.892, appli HACCP) : l'envoi s'arrête avec un message. Avant, toucher un prénom sur la tablette en chambre
+ * Sans réseau (v0.893, appli HACCP) : l'envoi s'arrête avec un message. Avant, toucher un prénom sur la tablette en chambre
  * froide remplaçait tout l'écran par « ALTAIR est momentanément indisponible ».
  */
 export function FormPending() {
