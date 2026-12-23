@@ -23,7 +23,7 @@ export function CategorySelect({
     (c) => c.dir === "any" || c.dir === (negative ? "out" : "in") || c.code === value,
   );
   return (
-    <span className="inline-flex flex-col max-sm:order-last max-sm:basis-full">
+    <span className="inline-flex min-w-0 flex-col max-sm:order-last max-sm:basis-full">
       <select
         aria-label="Catégorie"
         value={v}

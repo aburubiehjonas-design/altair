@@ -34,6 +34,7 @@ import { haccpPeople } from "@/lib/services/account/tablets";
 import { todayParis } from "@/lib/web/scope";
 import { DeviceLogout } from "@/components/shell/device-logout";
 import { Suspense } from "react";
+import { FloatingDetails } from "@/components/shell/floating-details";
 import { KeepInput } from "@/components/shell/keep-input";
 import { SessionWatch } from "@/components/shell/session-watch";
 import { RestaurantWatch } from "@/components/shell/restaurant-watch";
@@ -113,6 +114,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         <main className="mx-auto max-w-[1400px] px-4 pb-24 pt-6 lg:px-8">
           <Suspense fallback={null}>
             <KeepScroll />
+            <FloatingDetails />
             <ScrollRegions />
             <KeepAwake />
             <NavProgress />
@@ -465,6 +467,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
               {!storeApp && <SessionWatch owner={`${s.user.id}:${s.org.id}`} />}
               {!storeApp && <RestaurantWatch owner={`${s.user.id}:${s.org.id}`} chosen={chosenRestaurant} />}
               <KeepScroll />
+              <FloatingDetails />
               <ScrollRegions />
               <NavProgress />
             </Suspense>

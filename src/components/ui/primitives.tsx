@@ -1,6 +1,7 @@
 import type { ComponentProps, ReactNode } from "react";
 import { CircleAlert, CircleCheck, FlaskConical, Inbox, Info, TriangleAlert } from "lucide-react";
 import { cn } from "./cn";
+import { MonthInput } from "./month-input";
 
 type Variant = "primary" | "secondary" | "ghost" | "danger";
 const variants: Record<Variant, string> = {
@@ -101,6 +102,15 @@ const field =
 /** Pleine largeur par défaut, sauf si l'appelant fixe une largeur (w-…) : pas de conflit de classes. */
 const width = (className?: string) => (className && /(^|\s)w-/.test(className) ? null : "w-full");
 export function Input({ className, ...props }: ComponentProps<"input">) {
+  // Firefox et Safari sur ordinateur n'ont pas de champ « mois » : deux listes prennent sa place.
+  if (props.type === "month")
+    return (
+      <MonthInput
+        {...props}
+        defaultValue={props.defaultValue === undefined ? undefined : String(props.defaultValue)}
+        className={cn(field, width(className), className)}
+      />
+    );
   return <input className={cn(field, width(className), className)} {...props} />;
 }
 export function Select({ className, ...props }: ComponentProps<"select">) {

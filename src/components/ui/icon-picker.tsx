@@ -1,6 +1,6 @@
 "use client";
 import { Img } from "@/components/ui/img";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { iconSrc } from "@/lib/purchasing/product-images";
 import { cn } from "./cn";
 
@@ -22,9 +22,30 @@ export function IconPicker({
   disabled?: boolean;
 }) {
   const [open, setOpen] = useState(false);
+  const box = useRef<HTMLDivElement>(null);
+  const button = useRef<HTMLButtonElement>(null);
+  // Échap ou un geste ailleurs referme la grille (audit 360°, chantier 11) : elle cachait les lignes du dessous.
+  useEffect(() => {
+    if (!open) return;
+    const close = (e: Event) => {
+      if (!(e instanceof KeyboardEvent)) {
+        if (!box.current?.contains(e.target as Node)) setOpen(false);
+      } else if (e.key === "Escape") {
+        setOpen(false);
+        button.current?.focus();
+      }
+    };
+    document.addEventListener("pointerdown", close);
+    document.addEventListener("keydown", close);
+    return () => {
+      document.removeEventListener("pointerdown", close);
+      document.removeEventListener("keydown", close);
+    };
+  }, [open]);
   return (
-    <div className="relative">
+    <div ref={box} className="relative">
       <button
+        ref={button}
         type="button"
         aria-label={label}
         aria-expanded={open}
