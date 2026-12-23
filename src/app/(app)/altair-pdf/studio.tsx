@@ -336,7 +336,7 @@ export function Studio(props: {
                     );
                   }
                 }}
-                className="flex h-full w-full flex-col items-start gap-2 rounded-card border border-border bg-surface p-4 text-left shadow-xs transition hover:border-border-strong hover:bg-surface-2 md:gap-3 md:p-5"
+                className="flex h-full w-full flex-col items-start gap-2 rounded-card border border-border bg-surface p-4 text-left shadow-xs transition hover:border-border-strong hover:bg-surface-2 sm:gap-3 sm:p-5"
               >
                 <span className="grid h-12 w-12 place-items-center rounded-btn bg-accent text-white">
                   <Icon name={e.icon} className="h-6 w-6" />
@@ -859,7 +859,7 @@ function ToolPanel({
   // Écran d'un outil (maquette validée par Jonas le 20/12) : d'abord un seul gros bouton pour choisir le fichier, puis
   // les fichiers et les pages au centre, les réglages à droite et le gros bouton en bas.
   return (
-    <div data-pdf-panel={tool.id} className="overflow-clip rounded-card border border-border bg-surface">
+    <div data-pdf-panel={tool.id} className="rounded-card border border-border bg-surface" style={{ overflow: "clip" }}>
       <div className="flex items-center gap-2 border-b border-border px-3 py-2">
         <button type="button" onClick={onBack} className={buttonClass("ghost", "sm")} data-pdf-back>
           <ChevronLeft className="h-4 w-4" aria-hidden /> Outils
@@ -867,7 +867,7 @@ function ToolPanel({
         <span className="grid h-8 w-8 place-items-center rounded-btn bg-accent-soft text-accent">
           <Icon name={tool.icon} />
         </span>
-        <h2 className="min-w-0 max-sm:flex-1 max-sm:truncate font-semibold">{tool.label}</h2>
+        <h2 className="min-w-0 truncate max-sm:flex-1 font-semibold">{tool.label}</h2>
         {files.length > 0 && (
           <span className="hidden min-w-0 truncate text-sm text-muted sm:block">
             {files.length === 1
@@ -1376,7 +1376,7 @@ function PageOrder({
             ) : (
               <div className="grid h-28 place-items-center text-xs text-muted">Page {p}</div>
             )}
-            <span className="num absolute left-1.5 top-1.5 rounded bg-surface/90 px-1.5 text-xs font-semibold shadow-xs">
+            <span className="num absolute left-1 top-1.5 rounded bg-surface/90 px-1.5 text-xs font-semibold shadow-xs">
               {p}
             </span>
             <div className="mt-1 grid grid-cols-2 sm:grid-cols-4">

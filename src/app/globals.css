@@ -63,7 +63,6 @@
   --elev-accent: none;
   --side-bg: #0b2147;         /* fond des bandeaux « encre » (marine profond) */
   --side-border: var(--border);
-  --ink-glow: rgb(222 58 58 / 0.32);
   --logo-surface: transparent;
   /* Couleur discrète de chaque catégorie (pictogrammes, pastilles) : texte AA sur sa teinte pâle. */
   --mod-espace: #4b5468;     --mod-espace-soft: #eceef3;
@@ -260,15 +259,12 @@
   }
 }
 
-/* Accessibilité (WCAG 2.1 AA, ADR-186) : `--accent` est la teinte des aplats (texte blanc lisible), `--accent-text` celle des liens ;
-   `--accent-fill` reste disponible pour le code qui le nomme. Un lien placé dans une phrase se distingue autrement que par sa couleur (souligné). */
-:root, .ink { --accent-fill: var(--accent); }
+/* Accessibilité (WCAG 2.1 AA, ADR-186) : `--accent` est la teinte des aplats (texte blanc lisible), `--accent-text` celle des liens.
+   Un lien placé dans une phrase se distingue autrement que par sa couleur (souligné). */
 :where(p, li, span, td, dd, label) > a.text-accent:not(.inline-flex):not(.flex):not(.block):not(.grid) { text-decoration: underline; text-underline-offset: 2px; }
 
 /* ── Base ──────────────────────────────────────────────────────────────────────────────────────────────── */
 html, body { background: var(--bg); color: var(--text); }
-/* Défilement doux réservé au site public (ancres) : dans l'application il fausserait les glisser-déposer et les défilements programmés. */
-html:has(.site-smooth) { scroll-behavior: smooth; }
 html { scrollbar-color: var(--border-strong) transparent; }
 body { font-family: var(--font-sans); -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; text-rendering: optimizeLegibility; font-feature-settings: "tnum" 1, "cv11" 1, "ss01" 1; }
 h1, h2 { font-family: var(--font-display); letter-spacing: -0.018em; text-wrap: balance; }
@@ -325,9 +321,7 @@ button:not(:disabled), [role="button"], summary, label[for] { cursor: pointer; }
 @keyframes rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
 @keyframes pop { from { opacity: 0; transform: translateY(-4px) scale(0.98); } to { opacity: 1; transform: none; } }
 @keyframes fade-in { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
-@keyframes grow-y { from { transform: scaleY(0); } to { transform: scaleY(1); } }
 @keyframes draw { from { stroke-dashoffset: var(--len, 1000); } to { stroke-dashoffset: 0; } }
-@keyframes shimmer { from { background-position: 200% 0; } to { background-position: -200% 0; } }
 @keyframes twinkle { 0%, 100% { opacity: 1; } 50% { opacity: 0.35; } }
 @keyframes star-in { from { opacity: 0; transform: scale(0); } 70% { opacity: 1; transform: scale(1.35); } to { opacity: 1; transform: scale(1); } }
 @keyframes shoot { 0% { opacity: 0; transform: rotate(24deg) translateX(0); } 2% { opacity: 1; } 9%, 100% { opacity: 0; transform: rotate(24deg) translateX(260px); } }
@@ -368,33 +362,27 @@ button:not(:disabled), [role="button"], summary, label[for] { cursor: pointer; }
   .star-twinkle { animation: twinkle 4.5s ease-in-out infinite; }
   .sky-line { stroke-dasharray: var(--len, 1000); animation: draw 1.8s var(--ease-out-soft) 200ms backwards; }
   .star-in { transform-box: fill-box; transform-origin: center; animation: star-in 700ms var(--ease-out-soft) backwards; }
-  .fade-in { animation: fade-in 280ms ease-out both; }
   /* Entrée de page : le contenu monte de quelques pixels à chaque changement d'écran. */
   /* « backwards » et non « both » : une fois l'animation finie, plus aucun contexte d'empilement ne retient les barres fixes et les menus de la page. */
   /* v0.232 : 160 ms au lieu de 360 ms, le site paraissait plus lent qu'il ne l'est. */
   .page-enter { animation: fade-in 160ms var(--ease-out-soft) backwards; }
   /* Cascade des cartes retirée (refonte du 20/12/2026) : le contenu arrive d'un bloc, sans effet. */
-  .bar-grow { transform-origin: bottom; transform-box: fill-box; animation: grow-y 360ms var(--ease-out-soft) backwards; }
   /* Enfants directs, jamais « summary ~ * » : un voisin universel fait recalculer toute la page au moindre ajout (v0.892). */
   details[open] > :not(summary) { animation: pop 180ms var(--ease-out-soft) backwards; }
-  .skeleton { background: linear-gradient(90deg, var(--surface-2) 25%, var(--surface-3) 37%, var(--surface-2) 63%); background-size: 400% 100%; animation: shimmer 1.6s linear infinite; }
 }
 @media (prefers-reduced-motion: reduce) {
-  html:has(.site-smooth) { scroll-behavior: auto; }
   *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
 }
-.skeleton { background-color: var(--surface-2); border-radius: 8px; }
 
 /* Carte cliquable (refonte du 20/12/2026) : au survol, le filet se renforce seulement ; plus de soulèvement ni d'ombre. */
 .lift { transition: border-color 140ms ease, background-color 140ms ease; }
 @media (hover: hover) { .lift:hover { border-color: var(--border-strong); } }
 
 /* Halo et quadrillage décoratifs retirés (refonte du 20/12/2026, « pas de dégradés gratuits ») : classes gardées vides. */
-.halo, .grain-grid { background-image: none; }
+.halo { background-image: none; }
 
 /* ── Menu latéral (design v4) : colonne ivoire 212 px (−20 % le 05/12/2026, demande du porteur), repliable en rail d'icônes (data-nav sur <html>) ─── */
 :root { --ease-out-soft: cubic-bezier(0.22, 1, 0.36, 1); --nav-w: 212px; --tabbar-h: calc(3.75rem + env(safe-area-inset-bottom)); }
-.nav-rail-only { display: none; }
 /* Barre flottante du module Achats (v0.257) : posée 0,5 rem au-dessus de la zone du geste iPhone, 4,5 rem de haut.
    Tout ce qui se colle en bas (« Voir mon panier », barres d'action) doit passer AU-DESSUS : --tabbar-h vaut alors son bord haut. */
 @media (max-width: 1023px) { :root:has([data-module-tabbar]) { --tabbar-h: calc(4.25rem + env(safe-area-inset-bottom)); } }
@@ -402,7 +390,6 @@ button:not(:disabled), [role="button"], summary, label[for] { cursor: pointer; }
   :root { --tabbar-h: 0px; }
   :root[data-nav="rail"] { --nav-w: 72px; }
   :root[data-nav="rail"] .nav-label, :root[data-nav="rail"] .nav-group-title, :root[data-nav="rail"] .nav-extra { display: none; }
-  :root[data-nav="rail"] .nav-rail-only { display: flex; }
   /* Une seule navigation (UX lot 2b) : les sous-pages vivent dans la colonne ; colonne repliée en icônes → onglets dans la page. */
   :root[data-nav="rail"] .page-subnav { display: block; }
   :root[data-nav="rail"] .nav-item { justify-content: center; padding-left: 0; padding-right: 0; }
@@ -417,7 +404,6 @@ button:not(:disabled), [role="button"], summary, label[for] { cursor: pointer; }
 @media (min-width: 1024px) and (max-width: 1279px) {
   :root:has([data-planning-grid]) { --nav-w: 72px; }
   :root:has([data-planning-grid]) .nav-label, :root:has([data-planning-grid]) .nav-group-title, :root:has([data-planning-grid]) .nav-extra { display: none; }
-  :root:has([data-planning-grid]) .nav-rail-only { display: flex; }
   :root:has([data-planning-grid]) .page-subnav { display: block; }
   :root:has([data-planning-grid]) .nav-item { justify-content: center; padding-left: 0; padding-right: 0; }
 }
