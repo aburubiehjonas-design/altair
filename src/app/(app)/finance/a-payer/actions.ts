@@ -1,4 +1,5 @@
 "use server";
+import { noteRefusal } from "@/lib/actions/refusal";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requirePage } from "@/lib/auth/session";
@@ -6,7 +7,7 @@ import { PayableError, setPayDecision } from "@/lib/services/finance/payables";
 import { PennylaneError } from "@/lib/pennylane/client";
 import { markPaidInPennylane } from "@/lib/services/finance/pennylane-write";
 import { asForm } from "@/lib/web/action-args";
-import { isMissingResource } from "@/lib/actions/quiet";
+import { isMissingResource, refusalText } from "@/lib/actions/quiet";
 
 /** « Bon à payer », « Ne pas payer » ou « Auto » sur une facture : un clic, retour à la même liste. */
 export async function payDecisionAction(f: FormData): Promise<void> {
@@ -24,6 +25,7 @@ export async function payDecisionAction(f: FormData): Promise<void> {
     );
   } catch (e) {
     if (!(e instanceof PayableError) && !isMissingResource(e)) throw e;
+    await noteRefusal(refusalText(e));
   }
   revalidatePath("/finance/a-payer");
   redirect(back.startsWith("/finance/a-payer") ? back : "/finance/a-payer");

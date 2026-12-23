@@ -1,4 +1,5 @@
 "use server";
+import { noteRefusal } from "@/lib/actions/refusal";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requirePage } from "@/lib/auth/session";
@@ -8,7 +9,7 @@ import {
   setSupplierPaymentNotice,
 } from "@/lib/services/purchasing/supplier-payment-notices";
 import { asForm } from "@/lib/web/action-args";
-import { isMissingResource } from "@/lib/actions/quiet";
+import { isMissingResource, refusalText } from "@/lib/actions/quiet";
 
 const PAGE = "/finance/a-payer/fournisseurs-prevenus";
 
@@ -29,6 +30,7 @@ export async function toggleSupplierAction(f: FormData): Promise<void> {
     await setSupplierPaymentNotice(s.ctx, String(f.get("id") ?? ""), f.get("enabled") === "1");
   } catch (e) {
     if (!(e instanceof PaymentNoticeError) && !isMissingResource(e)) throw e;
+    await noteRefusal(refusalText(e));
   }
   revalidatePath(PAGE);
   redirect(`${PAGE}#fournisseurs`);

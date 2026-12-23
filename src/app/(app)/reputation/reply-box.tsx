@@ -1,4 +1,5 @@
 "use client";
+import { copyText } from "@/components/ui/copy-text";
 import { useState } from "react";
 import { findForbiddenWords } from "@/lib/reputation/words";
 
@@ -47,7 +48,7 @@ export function ReplyBox({
         disabled={blocked.length > 0}
         className="inline-flex h-11 items-center justify-center rounded-btn border border-border px-3 text-sm font-semibold bg-surface shadow-xs hover:border-border-strong hover:bg-surface-2 disabled:cursor-not-allowed disabled:opacity-50 lg:h-9"
         onClick={() => {
-          void navigator.clipboard?.writeText(v).then(() => setCopied(true));
+          void copyText(v, null).then(setCopied);
         }}
       >
         {copied ? "Copiée" : "Copier la réponse"}

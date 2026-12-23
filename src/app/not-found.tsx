@@ -11,7 +11,7 @@ export default function NotFound() {
       <div>
         <AltairMark className="nf-mark" />
         <h1 className="nf-title">Page introuvable</h1>
-        <p className="nf-text">Cette adresse n&apos;existe pas ou a été déplacée.</p>
+        <p className="nf-text">Cette adresse n&apos;existe pas, ou la fiche a été supprimée ou déplacée.</p>
         <Link href="/" className="nf-btn">
           Retour à l&apos;accueil
         </Link>

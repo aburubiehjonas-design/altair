@@ -38,6 +38,9 @@
 - [x] Audits jamais faits, tour 20 (v0.866) : texte agrandi à 130 % (réglage Android) et 200 % sur 272 pages ; bandeau, blocs et boutons qui passent à la ligne. À 200 %, 11 pages débordent encore un peu (229 avant).
 - [x] Audits jamais faits, tour 21 (v0.866) : téléphone ou ordinateur partagé. Bouton Retour après déconnexion : aucune page privée ne revient. Corrigé : pointage gardé hors réseau rangé par compte (et plus perdu si un autre salarié se connecte pendant que la page est restée ouverte, essai réel avec deux comptes), copie hors réseau du planning effacée à la déconnexion.
 - [x] Audits jamais faits, tour 22 (v0.866) : HACCP hors réseau sur un appareil partagé (essai réel, 3 comptes). Corrigé : compte en lecture seule renvoyé vers « Accès refusé », saisie d'un autre restaurant marquée refusée, températures envoyées seulement depuis la page Relevés.
+- [x] Audits jamais faits, tour 23 (v0.874) : appareils restés sous iOS 15 ; construction visant iOS 15.4, `requestSubmit` ajouté, teintes pâles lisibles, 273 pages ouvertes sans erreur.
+- [x] Audits jamais faits, tour 24 (v0.874) : fiche supprimée ou modifiée par un collègue pendant qu'on l'a à l'écran ; les boutons simples affichent maintenant la raison du refus.
+- [x] Audits jamais faits, tour 25 (v0.874) : pages traduites par Chrome (plantage du catalogue Achats, chiffres figés) ; boutons « Copier » qui confirment toujours.
 - [ ] Audits jamais faits, suite : HACCP hors réseau sur une vraie tablette (matériel).
 - [x] Audit Marketing du 23/12 (v0.818) : 84 pages × 4 rôles et tailles propres ; pluriels, carte de fidélité par lien, droit du rapport mensuel. Reste : essais réels (K-776, App Review Meta).
 - [x] Chantier 5 du 23/12 (v0.813) : Administratif, pages communes, Admin ALTAIR, site ; 7 défauts corrigés (compteur « À faire », titre sans copie, liens refusés aide/profil, 117 liens morts des Nouveautés, tableau du site au clavier).
