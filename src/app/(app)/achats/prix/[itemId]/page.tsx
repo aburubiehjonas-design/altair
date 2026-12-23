@@ -104,7 +104,7 @@ export default async function ItemPricePage({ params }: { params: Promise<{ item
       <PageHeader
         eyebrow="Historique des prix"
         title={`${h.item.name} (${h.item.unit})`}
-        description="Chaque point est une ligne de facture d'achat non annulée (avoirs exclus)."
+        description="Chaque point est un prix payé : livraison reçue, facture saisie ou facture Pennylane (avoirs exclus)."
         actions={
           <div className="flex items-center gap-3">
             <Link href={`/stocks/produits/${itemId}`} className="text-sm text-muted hover:text-fg">
@@ -438,7 +438,11 @@ export default async function ItemPricePage({ params }: { params: Promise<{ item
                       <p className="text-xs text-muted">{p.establishment}</p>
                     </td>
                     <td data-label="Pièce">
-                      {p.source === "pennylane" ? (
+                      {p.source === "reception" ? (
+                        <Link href={`/achats/commandes/${p.invoiceId}`} className="hover:text-accent">
+                          {p.invoiceNumber} <span className="text-xs text-muted">(réception)</span>
+                        </Link>
+                      ) : p.source === "pennylane" ? (
                         <span>
                           n° {p.invoiceNumber} <span className="text-xs text-muted">(Pennylane)</span>
                         </span>
