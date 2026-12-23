@@ -1,3 +1,4 @@
+import { PhoneTable } from "@/components/ui/phone-table";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
@@ -57,7 +58,7 @@ function DetailTable({
     <Card>
       <CardTitle>{title}</CardTitle>
       <div className="mt-3 max-h-[28rem] overflow-auto">
-        <table className={tableClass} data-history-detail={testid}>
+        <PhoneTable className={tableClass} data-history-detail={testid}>
           <thead>
             <tr>
               <th>{vat ? "Taux" : "Libellé"}</th>
@@ -97,7 +98,7 @@ function DetailTable({
               </tr>
             ))}
           </tbody>
-        </table>
+        </PhoneTable>
       </div>
     </Card>
   );
@@ -176,7 +177,7 @@ export default async function SalesHistoryPage({
           <Card>
             <CardTitle>Mois par mois</CardTitle>
             <div className="mt-3 overflow-auto">
-              <table className={tableClass} data-history-months>
+              <PhoneTable className={tableClass} data-history-months>
                 <thead>
                   <tr>
                     <th>Mois</th>
@@ -225,7 +226,7 @@ export default async function SalesHistoryPage({
                     </tr>
                   ))}
                 </tbody>
-              </table>
+              </PhoneTable>
             </div>
           </Card>
           {current && detail && (

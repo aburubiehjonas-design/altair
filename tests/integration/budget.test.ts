@@ -4,7 +4,7 @@ import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { importSalesFile } from "@/lib/services/finance/sales";
 import { createExpense } from "@/lib/services/finance/expenses";
-import { budgetVsActual, budgetYear, saveBudget } from "@/lib/services/finance/budget";
+import { budgetVsActual, budgetYear, budgetYearGoal, saveBudget } from "@/lib/services/finance/budget";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
@@ -131,6 +131,18 @@ describe("budget mensuel", () => {
     expect(all.lines.find((l) => l.key === "foodCostPct")!.target).toBe("29.81");
     expect(await saveBudget(A.ctx, { establishmentId: est2, month: "2026-11" })).toEqual({ months: 1, deleted: true });
     expect((await budgetYear(A.ctx, est2, 2026))[10]!.budget).toBeNull();
+  });
+
+  it("objectif annuel : somme des mois, réalisé à ce jour, mois manquants nommés (C19-013)", async () => {
+    // Novembre seul a un objectif : l'année et le « à ce jour » restent inconnus.
+    const partial = await budgetYearGoal(A.ctx, [est1], 2026, "2026-11-30");
+    expect(partial).toMatchObject({ any: true, target: null, targetToDate: null, attainment: null });
+    expect(partial.missingMonths).not.toContain("2026-11");
+    await saveBudget(A.ctx, { establishmentId: est1, month: "2027-01", revenueHt: "1000,50" }, { untilDecember: true });
+    const next = await budgetYearGoal(A.ctx, [est1], 2027, "2026-12-23");
+    expect(next).toMatchObject({ target: "12006.00", targetToDate: null, missingMonths: [], actual: null });
+    expect(await budgetYearGoal(A.ctx, [est1], 2025, "2026-12-23")).toMatchObject({ any: false, actual: null });
+    await expect(budgetYearGoal(B.ctx, [est1], 2027, "2026-12-23")).rejects.toThrow();
   });
 
   it("aucune fuite entre organisations", async () => {

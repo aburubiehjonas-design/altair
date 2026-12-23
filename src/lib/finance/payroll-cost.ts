@@ -19,7 +19,14 @@ import {
   type PayrollInjectable,
   type PayrollOverlap,
 } from "./double-count";
-import { EMPTY_SPLIT, addSplits, splitWeek, type WeekSplit } from "@/lib/team/payroll";
+import {
+  EMPTY_SPLIT,
+  addSplits,
+  paidLeaveThresholdMinutes,
+  splitWeek,
+  subSplits,
+  type WeekSplit,
+} from "@/lib/team/payroll";
 import type { HoursMethod } from "@/lib/team/day-hours";
 import type { RateMethod } from "@/lib/team/planning";
 
@@ -140,6 +147,8 @@ export interface PayrollEstimateInput {
    * savoir où commencent les heures supplémentaires d'une semaine coupée par la fin du mois (mois A + mois B = A..B).
    */
   contextDays?: readonly PayrollDayInput[];
+  /** Congés payés posés dans les semaines de la période : comptés dans le seuil des heures supplémentaires (C02-001). */
+  leaveDays?: readonly { employeeId: string; date: string; part: string }[];
   /** Taux de provision des congés payés, en % (défaut : règle du dixième). "0" : sans provision (tests de la mécanique de base). */
   paidLeavePct?: string;
   versions: readonly ChargeRateVersion[];
@@ -181,14 +190,20 @@ export const fmtPayrollHours = (min: number) => {
   const m = Math.max(0, Math.round(min));
   return `${Math.floor(m / 60)} h${m % 60 ? ` ${String(m % 60).padStart(2, "0")}` : ""}`;
 };
+/** Tranches d'une semaine dont le seuil tient compte des congés payés ; ces congés ne sont pas eux-mêmes des heures. */
+const splitWithLeave = (worked: number, contract: number | null, leaveMin: number): WeekSplit =>
+  leaveMin > 0
+    ? subSplits(splitWeek(worked + leaveMin, contract), splitWeek(leaveMin, contract))
+    : splitWeek(worked, contract);
+
 /**
  * Majoration d'une semaine, en « minutes × % » (FIN-011, FIN-012). Le taux horaire est un taux de base (un salaire
  * mensuel de 39 h est divisé par 170,73 h « pondérées », `team/salary.ts`) : toute heure au-delà de 35 h est donc
  * majorée selon le barème HCR, +10 % (36e-39e), +20 % (40e-43e), +50 % ensuite. Temps partiel : heures
  * complémentaires +10 % jusqu'au dixième du contrat, +25 % au-delà.
  */
-export function premiumMinutePct(worked: number, contract: number | null): D {
-  const w = splitWeek(worked, contract);
+export function premiumMinutePct(worked: number, contract: number | null, leaveMin = 0): D {
+  const w = splitWithLeave(worked, contract, leaveMin);
   return new D(w.comp10)
     .times(10)
     .plus(new D(w.comp25).times(25))
@@ -251,6 +266,12 @@ export function computePayrollEstimate(input: PayrollEstimateInput): PayrollEsti
   const expenses: ExpenseInput[] = [];
   const detail: PayrollDetailRow[] = [];
 
+  const leaveByWeek = new Map<string, { date: string; part: string }[]>();
+  for (const a of input.leaveDays ?? []) {
+    const k = `${a.employeeId}|${mondayKey(a.date)}`;
+    leaveByWeek.set(k, [...(leaveByWeek.get(k) ?? []), a]);
+  }
+
   const byEstablishment = ests.map((est): PayrollEstablishmentEstimate => {
     const replaced = overlap.replacedDays.get(est) ?? new Set<string>();
     const counted = days.filter((d) => d.establishmentId === est && !replaced.has(d.date));
@@ -266,7 +287,7 @@ export function computePayrollEstimate(input: PayrollEstimateInput): PayrollEsti
       noCoefMinutes = 0;
     const weeks = new Map<
       string,
-      { minutes: number; contract: number | null; gross: D; valued: number; lastDay: string }
+      { minutes: number; contract: number | null; gross: D; valued: number; lastDay: string; dates: Set<string> }
     >();
     const perEmployee = new Map<string, { minutes: number; missing: number; gross: D; method: RateMethod | null }>();
     for (const d of counted) {
@@ -314,8 +335,16 @@ export function computePayrollEstimate(input: PayrollEstimateInput): PayrollEsti
       if (seen.has(id)) continue;
       seen.add(id);
       const wk = `${d.employeeId}|${mondayKey(d.date)}`;
-      const w = weeks.get(wk) ?? { minutes: 0, contract: null, gross: new D(0), valued: 0, lastDay: "" };
+      const w = weeks.get(wk) ?? {
+        minutes: 0,
+        contract: null,
+        gross: new D(0),
+        valued: 0,
+        lastDay: "",
+        dates: new Set<string>(),
+      };
       w.minutes += d.minutes;
+      w.dates.add(d.date);
       if (d.date >= w.lastDay) {
         w.lastDay = d.date;
         w.contract = d.contractWeeklyMinutes;
@@ -327,10 +356,12 @@ export function computePayrollEstimate(input: PayrollEstimateInput): PayrollEsti
       weeks.set(wk, w);
     }
     for (const [k, w] of weeks) if (!inWindow(w.lastDay) || replaced.has(w.lastDay)) weeks.delete(k);
+    const leaveOf = (key: string, w: { contract: number | null; dates: Set<string> }) =>
+      paidLeaveThresholdMinutes(w.contract, leaveByWeek.get(key) ?? [], w.dates);
     let premium = new D(0);
-    for (const w of weeks.values()) {
+    for (const [key, w] of weeks) {
       if (!w.valued) continue;
-      const pct = premiumMinutePct(w.minutes, w.contract);
+      const pct = premiumMinutePct(w.minutes, w.contract, leaveOf(key, w));
       if (pct.isZero()) continue;
       const amount = w.gross.div(w.valued).times(pct).div(100);
       premium = premium.plus(amount);
@@ -382,7 +413,10 @@ export function computePayrollEstimate(input: PayrollEstimateInput): PayrollEsti
     for (const [d, v] of loadedByDay) loadedByDay.set(d, v.times(new D(1).plus(cp)));
     loaded = loaded.plus(mealCharges);
     for (const [d, v] of mealChargesByDay) loadedByDay.set(d, (loadedByDay.get(d) ?? new D(0)).plus(v));
-    const overtime = [...weeks.values()].reduce((s, w) => addSplits(s, splitWeek(w.minutes, w.contract)), EMPTY_SPLIT);
+    const overtime = [...weeks].reduce(
+      (s, [key, w]) => addSplits(s, splitWithLeave(w.minutes, w.contract, leaveOf(key, w))),
+      EMPTY_SPLIT,
+    );
     const missingRate = [...missing.entries()]
       .map(([employeeId, minutes]) => ({ employeeId, minutes }))
       .sort((a, b) => b.minutes - a.minutes);

@@ -406,6 +406,24 @@ Toute valeur de ce chapitre est une prévision de gestion : statut « Donnée pr
 - Fermeture exceptionnelle d'une journée entière (exceptions de réservation) : prévision 0 € pour l'établissement.
 - Plusieurs établissements : somme ; un établissement sans jour de référence rend le jour « Donnée manquante ». Total de la période = somme des jours, « Donnée manquante » si un jour manque (la somme des jours connus est montrée à part) ; fourchette totale = somme des bornes (prudent, les écarts ne se compensent pas). Horizon : 92 jours au plus.
 
+- Fermeture habituelle (v0.899) : aucun jour de référence n'a de vente alors que chacun a des ventes à ±3 jours, aucune vente ce jour de semaine dans les 60 jours précédant la période et aucun couvert réservé → 0 €, signalé « Fermé d'habitude ». Sinon « Donnée manquante ».
+
+### FIN-CASH-001 — Trésorerie prévue (v0.899)
+
+- Solde prévu = solde + factures à leur échéance + flux prévus + TVA estimée + encaissements de ventes estimés + sorties habituelles. Les deux derniers vont ensemble : sans encaissements estimés, aucune sortie habituelle n'est ajoutée.
+- Encaissements d'un jour = moyenne du même jour de semaine sur les 4 à 8 dernières semaines entières.
+- Sortie mensuelle = moyenne des deux derniers mois complets, au même jour ; mois en cours : le reste à payer, nul à partir de 80 % payés. Salaires payés du 1er au 7 : rattachés au mois précédent. Trimestrielle : deux paiements à trois mois d'écart.
+- Achats à venir = achats payés sur 8 semaines ÷ 8, au prorata de la période, moins les factures non échues déjà connues.
+- TVA d'une période à venir ou commencée depuis moins de 7 jours = TVA estimée de la période précédente ÷ ses jours × jours de la période.
+- Loyer jamais vu en banque ni dans les achats lus : loyer HT du dernier mois complet, au 1er du mois, avec le droit « finance.view ». Salaires : même secours, en fin de mois.
+- Statut « Donnée prévisionnelle », jamais un résultat comptable.
+
+### FIN-LOAN-001 — Emprunts (v0.899)
+
+- Source : balance Pennylane du premier jour de l'exercice à la fin de la période. Comptes d'emprunt = classe 16 hors 165, 169 et 1688.
+- Capital remboursé = débits ; reste à rembourser = crédits − débits ; intérêts = débits − crédits des comptes 661.
+- Sans solde créditeur au compte 10 (soldes d'ouverture non repris) ou avec un prêt débiteur : reste à rembourser « Donnée manquante », total compris.
+
 ### FIN-FORECAST-002 — seuil de rentabilité et point mort
 - Sur une période passée (un mois), depuis le résultat opérationnel estimé (§7) : charges variables = achats alimentaires + boissons + frais bancaires et commissions CB ; charges fixes = toutes les autres catégories, masse salariale comprise (hypothèse de classement à valider avec l'expert-comptable, K-166).
 - Taux de marge sur coûts variables = (CA HT − variables) ÷ CA HT ; seuil = fixes ÷ taux ; marge de sécurité = (CA HT − seuil) ÷ CA HT. Taux nul ou négatif : seuil inatteignable, « Donnée manquante » avec avertissement.
@@ -487,7 +505,8 @@ Estimations de gestion : hors charges financières et éléments exceptionnels, 
 - Phrases calculées sur les chiffres affichés, jamais sur une donnée absente. Causes d'écart : variation de chaque composante × son sens sur le bénéfice (CA +, charges −), deux plus fortes en valeur absolue. Repères usuels (matière 30 %, masse salariale 35 %, prime cost 65 % du CA HT) présentés comme repères, pas comme normes.
 
 ### FIN-PREBILAN-001 — pré-bilan (v0.142)
-- Exercice supposé civil ; année en cours arrêtée à aujourd'hui, comparée à la même période N−1 (29/02 → 28/02).
+- Exercice (v0.899) : mois de clôture de la société ; inconnu ou sociétés aux clôtures différentes : année civile, dit à l'écran. « Exercice 2026 » = exercice clos en 2026.
+- Exercice en cours arrêté à aujourd'hui, comparée à la même période N−1 (29/02 → 28/02).
 - Rubriques : 70 CA HT ; 60-603 achats consommés (méthode du coût des marchandises) ; 61-62 charges externes (loyer, énergie, assurances, télécoms et logiciels, entretien, honoraires, banque, marketing, autres) ; 63 impôts et taxes ; 64 personnel (masse salariale chargée estimée) ; dotations aux amortissements estimées (FIN-008) comprises dans les charges externes 61-62 (« Autres charges » du résultat estimé ; pas encore de rubrique 68 distincte, voir KNOWN_ISSUES) ; résultat d'exploitation = CA − ces rubriques ; 695 IS estimé (FIN-PROFIT-002) ; résultat net. Hors provisions, financier, exceptionnel.
 
 ## 22. Catégories Pennylane (v0.139, `src/lib/pennylane/categories.ts`, `src/lib/services/finance/pennylane-categories.ts`)
@@ -505,6 +524,10 @@ Estimations de gestion : hors charges financières et éléments exceptionnels, 
 - Catégories des transactions montrées (montant × poids) pour voir les entrées et sorties ; jamais ajoutées au résultat (les factures y sont déjà).
 
 ## 23. Objectifs depuis l'historique (v0.140, `src/lib/finance/budget-growth.ts`)
+
+### FIN-BUDGET-003 — objectif annuel (v0.899)
+- Objectif de l'année = somme des 12 objectifs mensuels de CA HT de tous les établissements choisis ; un seul mois sans objectif : « Donnée manquante ».
+- Objectif à ce jour = mois écoulés entiers + mois en cours × jours écoulés ÷ jours du mois. Atteint = réalisé estimé ÷ objectif à ce jour × 100.
 
 ### FIN-BUDGET-002 — base et évolution
 - Base : même mois de l'année précédente ou mois précédent, réalisé estimé d'ALTAIR (même moteur que le résultat). Facteur jours f = jours du mois visé ÷ jours de la base ; g = évolution choisie (−90 % à +500 %).

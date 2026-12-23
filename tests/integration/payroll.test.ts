@@ -154,6 +154,41 @@ describe("préparation de la paie", () => {
   });
 });
 
+describe("congés payés dans le seuil des heures supplémentaires (audit 360°, C02-001)", () => {
+  it("3 jours de 9 h et 2 jours de congé, contrat 35 h : 41 h au seuil, 4 h à +10 % et 2 h à +20 %", async () => {
+    const ida = (
+      await createEmployee(A.ctx, {
+        establishmentId: est,
+        team: "Salle",
+        firstName: "Ida",
+        birthName: "Fictif",
+        contract: {
+          kind: "cdi",
+          startDate: "2026-01-01",
+          position: "Serveuse",
+          weeklyHours: "35",
+          hourlyRateGross: "13",
+        },
+      })
+    ).id;
+    // Semaine du 30 novembre, rattachée à novembre : le congé des 3 et 4 décembre est hors du mois civil mais compte.
+    for (const date of ["2026-11-30", "2026-12-01", "2026-12-02"]) {
+      const s = await createShift(A.ctx, {
+        establishmentId: est,
+        employeeId: ida,
+        date,
+        startTime: "10:00",
+        endTime: "19:00",
+      });
+      await validateShift(A.ctx, s.id, {});
+    }
+    await setAbsence(A.ctx, { employeeId: ida, date: "2026-12-03", until: "2026-12-04", kind: "conge_paye" });
+    const r = (await payrollMonth(A.ctx, est, "2026-11")).rows.find((x) => x.employee.id === ida)!;
+    expect(r).toMatchObject({ workedMin: 27 * 60, leaveThresholdMin: 14 * 60 });
+    expect(r.split).toMatchObject({ ot10: 4 * 60, ot20: 2 * 60, ot50: 0 });
+  });
+});
+
 describe("préparation de la paie : changements en cours de mois", () => {
   it("avenant en cours de mois : le seuil des heures complémentaires suit le contrat de chaque semaine", async () => {
     const ana = (

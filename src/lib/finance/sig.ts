@@ -54,39 +54,21 @@ const match = (n: string, r: Rule) => r.in.some((p) => n.startsWith(p)) && !(r.o
 export const SIG_POSTS = {
   ventesMarchandises: { in: ["707", "7097"] },
   achatsMarchandises: { in: ["607", "6097", "6037"] },
-  production: { in: ["70", "71", "72"], out: ["707", "7097"] },
-  consommations: {
-    in: [
-      "601",
-      "602",
-      "6031",
-      "6032",
-      "604",
-      "605",
-      "606",
-      "608",
-      "6091",
-      "6092",
-      "6094",
-      "6095",
-      "6096",
-      "6098",
-      "61",
-      "62",
-    ],
-  },
+  production: { in: ["70", "71", "72", "73"], out: ["707", "7097"] },
+  // C19-010 : tout le reste des comptes 60, sinon un compte général (600000, 603000, 609000) sortait du résultat sans bruit.
+  consommations: { in: ["60", "61", "62"], out: ["607", "6097", "6037"] },
   subventions: { in: ["74"] },
   impotsTaxes: { in: ["63"] },
   personnel: { in: ["64"] },
-  autresProduitsExpl: { in: ["75", "781", "791"] },
-  autresChargesExpl: { in: ["65", "681"] },
+  autresProduitsExpl: { in: ["75", "78", "79"], out: ["786", "787", "796", "797"] },
+  autresChargesExpl: { in: ["65", "68"], out: ["686", "687"] },
   produitsFinanciers: { in: ["76", "786", "796"] },
   chargesFinancieres: { in: ["66", "686"] },
   produitsExceptionnels: { in: ["77", "787", "797"] },
   chargesExceptionnelles: { in: ["67", "687"] },
   participationImpot: { in: ["69"] },
   /** Matières et marchandises consommées (repère restaurant : nourriture et boissons). */
-  matieres: { in: ["601", "602", "6031", "6032", "607", "6037", "6091", "6092", "6097"] },
+  matieres: { in: ["600", "601", "602", "603", "607", "6091", "6092", "6097"] },
 } satisfies Record<string, Rule>;
 
 export interface Sig {

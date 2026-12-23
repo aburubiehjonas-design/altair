@@ -34,7 +34,10 @@ export default async function CloseAccountPage() {
           }
         />
         <p className="mt-4 text-sm">
-          <Link href={hasPermission(s.ctx, "audit.view") ? "/administration/journal" : "/"} className="underline">
+          <Link
+            href={hasPermission(s.ctx, "audit.view") ? "/administration/journal" : "/"}
+            className="inline-flex min-h-6 items-center underline pointer-coarse:min-h-11"
+          >
             Retour
           </Link>
         </p>
@@ -96,7 +99,10 @@ export default async function CloseAccountPage() {
         </Card>
       </div>
       <p className="mt-4 text-sm">
-        <Link href={hasPermission(s.ctx, "audit.view") ? "/administration/journal" : "/"} className="underline">
+        <Link
+          href={hasPermission(s.ctx, "audit.view") ? "/administration/journal" : "/"}
+          className="inline-flex min-h-6 items-center underline pointer-coarse:min-h-11"
+        >
           Retour
         </Link>
       </p>

@@ -95,6 +95,35 @@ export const repeatKey = (title: string) =>
     .replace(/[^a-z0-9]+/g, " ")
     .trim();
 
+/** Une légende parle-t-elle de ce sujet (plat, moment de l'année) ? L'article du début est ignoré : « la Chandeleur » = « Chandeleur ». */
+export function mentionsSubject(caption: string, subject: string): boolean {
+  const k = repeatKey(subject).replace(/^(l|la|le|les|un|une) /, "");
+  return k.length >= 3 && ` ${repeatKey(caption)} `.includes(` ${k} `);
+}
+
+/** Texte proposé quand on part d'une idée : seulement des faits connus d'ALTAIR, à relire avant de programmer. */
+export function ideaCaption(
+  idea:
+    | { kind: "plat"; dish: string }
+    | { kind: "nouveau"; dish: string }
+    | { kind: "moment"; hint: string }
+    | { kind: "avis"; text: string },
+  restaurant: string,
+): string {
+  switch (idea.kind) {
+    case "plat":
+      return `${idea.dish}, l'un des plats les plus demandés chez ${restaurant}.\nEt vous, vous l'avez déjà goûté ?`;
+    case "nouveau":
+      return `Nouveau à la carte de ${restaurant} : ${idea.dish}.\nVenez le découvrir et dites-nous ce que vous en pensez.`;
+    case "moment":
+      return `${idea.hint}\nRéservez votre table chez ${restaurant}.`;
+    case "avis": {
+      const t = idea.text.trim().replace(/\s+/g, " ");
+      return `« ${t.length > 400 ? `${t.slice(0, 400).replace(/\s+\S*$/, "")}…` : t} »\nMerci pour cet avis 5 étoiles, à très vite chez ${restaurant}.`;
+    }
+  }
+}
+
 export interface PlannedPost {
   id: string;
   day: string;

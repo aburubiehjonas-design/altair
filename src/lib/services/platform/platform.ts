@@ -9,13 +9,14 @@
  * - Boîte d'envoi de la plateforme : seule une organisation de test (`is_test`, la société qui exploite ALTAIR) peut être choisie,
  *   et seulement si sa boîte Gmail est connectée et testée.
  */
-import { and, eq, inArray, isNull, sql } from "drizzle-orm";
+import { and, eq, inArray, isNull, ne, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { writeAudit } from "@/lib/services/core/audit";
 import { enqueueMail, mailboxSummary, platformMail, teamMailConfig } from "@/lib/services/core/mail";
 import { suspensionMail } from "@/lib/mail/messages";
 import { getPlatformSettings, platformMailOrganizationId } from "@/lib/services/platform/platform-settings";
+import { PURGED_SIGNUP_NAME } from "@/lib/platform/client-filters";
 import { withoutTenant } from "@/lib/db/tenant";
 import { DomainError, type DomainErrorOptions } from "@/lib/errors";
 
@@ -153,7 +154,8 @@ async function listPlatformOrganizationsUnscoped(
       modulePacks: o.modulePacks,
     })
     .from(o)
-    .where(isNull(o.deletedAt))
+    // Inscription jamais confirmée puis effacée : plus personne derrière, ce n'est pas un client (C14-004).
+    .where(and(isNull(o.deletedAt), ne(o.name, PURGED_SIGNUP_NAME)))
     .orderBy(o.createdAt);
   if (!orgs.length) return [];
   const ids = orgs.map((x) => x.id);
@@ -405,7 +407,7 @@ async function suspendOrganizationUnscoped(
   await assertPlatformAdmin(adminUserId, dbx);
   return dbx.transaction(async (tx) => {
     const org = await loadTarget(tx, organizationId);
-    if (org.suspendedAt) return { suspended: true, changed: false };
+    if (org.suspendedAt) return { suspended: true, changed: false, emailed: 0 };
     const [admin] = await tx
       .select({ id: schema.users.id })
       .from(schema.memberships)
@@ -479,7 +481,7 @@ async function suspendOrganizationUnscoped(
       reason,
       ip: meta.ip,
     });
-    return { suspended: true, changed: true };
+    return { suspended: true, changed: true, emailed };
   });
 }
 
