@@ -1,5 +1,6 @@
 import { FormPending } from "@/components/ui/form-pending";
 import type { Metadata } from "next";
+import { PHONE_CARDS } from "@/components/ui/phone-cards";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ChefHat, Copy, Pencil, UtensilsCrossed } from "lucide-react";
@@ -344,7 +345,7 @@ export default async function RecipePage({
               <p className="text-sm text-muted">Aucun ingrédient.</p>
             ) : (
               <div className="overflow-x-auto">
-                <table className={tableClass}>
+                <table className={`${tableClass} ${PHONE_CARDS}`}>
                   <thead>
                     <tr>
                       <th>Ingrédient</th>
@@ -367,7 +368,7 @@ export default async function RecipePage({
                           )}
                           {l.kind === "recipe" && <Badge className="ml-2">préparation</Badge>}
                         </td>
-                        <td className="num text-right">
+                        <td data-label="Quantité" className="num text-right">
                           {formatQuantity(l.line.quantity)} {unitLabel(l.line.unit, l.line.quantity)}
                           {l.line.wastePct && (
                             <span className="block text-xs text-muted" data-waste={l.line.wastePct}>
@@ -380,7 +381,7 @@ export default async function RecipePage({
                             </span>
                           )}
                         </td>
-                        <td className="num text-right">
+                        <td data-label="Prix HT" className="num text-right">
                           {l.kind === "recipe" ? (
                             <span className="text-xs text-muted">voir la fiche</span>
                           ) : l.price ? (
@@ -398,10 +399,10 @@ export default async function RecipePage({
                             <span className="text-warning">Donnée manquante</span>
                           )}
                         </td>
-                        <td className="num text-right">
+                        <td data-label="Coût" className="num text-right">
                           {cost.lineCosts[i] ? formatEUR(cost.lineCosts[i]!.round()) : "—"}
                         </td>
-                        <td className="num text-right">
+                        <td data-label="Part" className="num text-right">
                           {shares[i] ? (
                             <span className="inline-flex items-center gap-2">
                               <span className="hidden h-1.5 w-12 overflow-hidden rounded-full bg-surface-3 sm:inline-block">

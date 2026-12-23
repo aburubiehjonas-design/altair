@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { and, eq } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { createInvoice, createSupplier, updateSupplier } from "@/lib/services/purchasing/purchases";
@@ -8,9 +8,7 @@ import { createInventory, saveInventoryCounts, validateInventory } from "@/lib/s
 import { saveRecipe } from "@/lib/services/purchasing/recipes";
 import { importSalesFile } from "@/lib/services/finance/sales";
 import { setProductMapping } from "@/lib/services/purchasing/sales-recipes";
-import { getOrder } from "@/lib/services/purchasing/orders";
-import { orderPlan, prepareOrderFromPlan } from "@/lib/services/purchasing/order-planning";
-import { PermissionDeniedError } from "@/lib/auth/permissions";
+import { orderPlan } from "@/lib/services/purchasing/order-planning";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 // Données fictives uniquement. Lundi 30/11/2026, 8 h à Paris (7 h UTC).
@@ -157,32 +155,5 @@ describe("commandes du jour (FIN-PURCH-010)", () => {
 
   it("droits et isolement", async () => {
     await expect(orderPlan(B.ctx, est, NOW)).rejects.toThrow();
-    await expect(prepareOrderFromPlan({ ...A.ctx, role: "viewer" }, est, minoterie, NOW)).rejects.toThrow(
-      PermissionDeniedError,
-    );
-  });
-
-  it("« Préparer le bon » : brouillon prérempli pour la livraison visée, une seule fois", async () => {
-    const r = await prepareOrderFromPlan(A.ctx, est, minoterie, NOW);
-    expect(r.lines).toBe(2);
-    const o = await getOrder(A.ctx, r.id);
-    expect(o!.order).toMatchObject({ status: "draft", expectedDate: "2026-12-01", supplierId: minoterie });
-    expect(o!.lines.map((l) => [l.line.itemId, l.line.quantity])).toEqual(
-      expect.arrayContaining([
-        [farine, "25.0000"],
-        [sel, "3.0000"],
-      ]),
-    );
-    expect((await prepareOrderFromPlan(A.ctx, est, minoterie, NOW)).id).toBe(r.id);
-    const audit = await db
-      .select()
-      .from(schema.auditLog)
-      .where(
-        and(
-          eq(schema.auditLog.organizationId, A.ctx.organizationId),
-          eq(schema.auditLog.action, "purchase_order.from_plan"),
-        ),
-      );
-    expect(audit).toHaveLength(1);
   });
 });

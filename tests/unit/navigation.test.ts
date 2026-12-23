@@ -225,6 +225,11 @@ describe("Chaque restaurant gère seul ses achats (v0.336)", () => {
       ["/achats/commandes/1", "/achats/tableau-de-bord"],
     ] as const)
       expect(activeEntry(path, cats)?.href, path).toBe(href);
+    // C03-031 : avec la base Achats visible, une facture ou un avoir reste dans Achats (le menu affichait « Accueil »).
+    const central = [{ ...cats[0]!, entries: purchasingEntries(all, true) }];
+    for (const path of ["/achats", "/achats/factures/nouvelle", "/achats/avoirs", "/achats/avoirs/abc"])
+      expect(activeEntry(path, central)?.href, path).toBe("/achats");
+    expect(activeEntry("/achats/inconnu", central)).toBeNull();
     for (const h of [
       "/achats/controle",
       "/fournisseurs",

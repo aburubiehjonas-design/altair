@@ -1052,7 +1052,7 @@ export const notificationDeliveries = pgTable(
     status: text("status").notNull(),
     title: text("title").notNull(),
     /** Push en attente : texte et lien à envoyer (vidés après l'envoi). */
-    payload: jsonb("payload").$type<{ body: string; href: string | null } | null>(),
+    payload: jsonb("payload").$type<{ body: string; href: string | null; kind?: string } | null>(),
     notificationId: uuid("notification_id").references(() => notifications.id, { onDelete: "set null" }),
     emailOutboxId: uuid("email_outbox_id").references(() => emailOutbox.id, { onDelete: "set null" }),
     pushSubscriptionId: uuid("push_subscription_id").references(() => pushSubscriptions.id, { onDelete: "set null" }),

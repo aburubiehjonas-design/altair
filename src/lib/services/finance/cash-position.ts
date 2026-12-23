@@ -1080,7 +1080,7 @@ export async function treasuryAlerts(
   today: string,
   dbx: DB = defaultDb,
 ): Promise<(CashAlert & { establishmentId: string })[]> {
-  if (!hasPermission(ctx.role, "bank.view") || !establishmentIds.length) return [];
+  if (!hasPermission(ctx, "bank.view") || !establishmentIds.length) return [];
   const [conns, accs] = await Promise.all([
     dbx
       .select({ e: schema.integrationConnections.establishmentId })

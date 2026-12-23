@@ -25,6 +25,7 @@ export function WeekFooter({ v }: { v: PlanningView }) {
         monday={monday}
         today={today}
         canManage={canManage}
+        laborSeen={strip.laborSeen}
         budget={strip}
         real={realStrip}
         dayInputs={strip.dayInputs}

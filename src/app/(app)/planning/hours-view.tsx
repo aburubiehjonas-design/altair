@@ -10,6 +10,7 @@ export function HoursView({ v }: { v: PlanningView }) {
   const eur = (d: D | null) => (d ? formatEUR(Money.of(d.toFixed(2))) : "Donnée manquante");
   const pct = (d: D | null) => (d ? `${d.toString().replace(".", ",")} %` : "Donnée manquante");
   const eph = (d: D | null) => (d ? `${formatEUR(Money.of(d.toFixed(2)))}/h` : "Donnée manquante");
+  const reserved = <span className="text-muted">Réservé à la paie</span>;
   const t = perf.totals,
     f = perf.forecast;
   const missingSales = perf.canSales ? "Aucune vente importée" : "Ventes non visibles avec votre rôle";
@@ -108,7 +109,9 @@ export function HoursView({ v }: { v: PlanningView }) {
                   <td className="num text-right">
                     {d.salesHt ? eur(d.salesHt) : <span className="text-muted">Donnée manquante</span>}
                   </td>
-                  <td className="num text-right">{eur(d.allValidated ? d.realCost : d.plannedCost)}</td>
+                  <td className="num text-right">
+                    {!perf.laborSeen ? reserved : eur(d.allValidated ? d.realCost : d.plannedCost)}
+                  </td>
                   <td className="num text-right">{d.productivity ? eph(d.productivity) : "—"}</td>
                   <td className="num text-right">{d.costPct ? pct(d.costPct) : "—"}</td>
                 </tr>
@@ -145,7 +148,7 @@ export function HoursView({ v }: { v: PlanningView }) {
                   {r.validated}/{r.shifts.length}
                 </td>
                 <td className="num text-right">{r.meals || "—"}</td>
-                <td className="num text-right">{r.cost ? eur(r.cost) : "Donnée manquante"}</td>
+                <td className="num text-right">{!w.paySeen ? reserved : r.cost ? eur(r.cost) : "Donnée manquante"}</td>
               </tr>
             ))}
           </tbody>

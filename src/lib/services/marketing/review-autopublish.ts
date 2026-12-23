@@ -908,8 +908,7 @@ async function enablerContext(row: typeof A.$inferSelect, dbx: DB): Promise<Acce
     .where(eq(schema.users.id, row.enabledBy));
   if (!u || u.disabledAt) return null;
   const ctx = await loadAccessContext(row.enabledBy, row.organizationId, dbx);
-  if (!ctx || !hasPermission(ctx.role, "reviews.manage") || !canAccessEstablishment(ctx, row.establishmentId))
-    return null;
+  if (!ctx || !hasPermission(ctx, "reviews.manage") || !canAccessEstablishment(ctx, row.establishmentId)) return null;
   return ctx;
 }
 
@@ -921,7 +920,7 @@ async function requesterContext(userId: string, organizationId: string, dbx: DB)
     .where(eq(schema.users.id, userId));
   if (!u || u.disabledAt) return null;
   const ctx = await loadAccessContext(userId, organizationId, dbx);
-  return ctx && hasPermission(ctx.role, "reviews.manage") ? ctx : null;
+  return ctx && hasPermission(ctx, "reviews.manage") ? ctx : null;
 }
 
 /**

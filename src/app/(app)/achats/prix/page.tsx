@@ -29,7 +29,7 @@ export default async function PricesPage() {
         description={
           <>
             Prix unitaires HT relevés sur les factures, réceptions et mercuriales. « Dernier achat » compare les deux
-            dernières factures ; « Sur la fenêtre » compare au prix connu il y a {control.riseWindowDays} jours (seuil{" "}
+            derniers prix payés ; « Sur la fenêtre » compare au prix connu il y a {control.riseWindowDays} jours (seuil{" "}
             {fmtThreshold(threshold)} %,{" "}
             <Link href="/achats/reglages" className="underline">
               réglable
@@ -84,7 +84,7 @@ export default async function PricesPage() {
         <CardTitle hint={`${pluriel(items.length, "article suivi")}`}>Articles</CardTitle>
         {!items.length ? (
           <EmptyState title="Aucun prix relevé">
-            Chaque ligne de facture saisie avec « Suivi prix » coché alimente cet historique.
+            Il se remplit tout seul à chaque livraison reçue et à chaque facture.
           </EmptyState>
         ) : (
           <div className="overflow-x-auto">
@@ -99,7 +99,7 @@ export default async function PricesPage() {
                   <th className="text-right">Dernier achat</th>
                   <th className="text-right">Sur {control.riseWindowDays} jours</th>
                   <th className="text-right">Impact annuel</th>
-                  <th className="text-right">Achats</th>
+                  <th className="text-right">Relevés</th>
                 </tr>
               </thead>
               <tbody>

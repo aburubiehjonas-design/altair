@@ -9,11 +9,11 @@ import { cn } from "./cn";
  * Les titres viennent de l'en-tête du tableau : rien à répéter dans chaque page (styles : `table-cartes`, globals.css).
  * Deux colonnes ou moins, ou des lignes que ce composant ne peut pas lire : tableau ordinaire (il défile dans son cadre).
  */
-const STEPS = ["@max-lg:table-cartes", "@max-3xl:table-cartes", "@max-4xl:table-cartes", "@max-5xl:table-cartes"];
+const STEPS = ["@max-lg:table-cartes", "@max-3xl:table-cartes", "@max-5xl:table-cartes"];
 const stepOf = (columns: number, roomy: boolean) =>
   columns === 3
     ? "@max-xs:table-cartes"
-    : STEPS[Math.min(STEPS.length - 1, (columns <= 5 ? 0 : columns <= 7 ? 1 : columns <= 9 ? 2 : 3) + (roomy ? 1 : 0))];
+    : STEPS[Math.min(STEPS.length - 1, (columns <= 5 ? 0 : columns <= 7 ? 1 : 2) + (roomy ? 1 : 0))];
 
 type AnyProps = { children?: ReactNode; colSpan?: number; "data-label"?: string };
 /** Les lignes d'un fragment gardent la clé du fragment devant la leur : sans elle, deux groupes donnaient la même clé. */

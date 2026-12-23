@@ -55,8 +55,8 @@ export function OrderHistory({ groups }: { groups: { day: string; label: string;
                 >
                   <SupplierAvatar id={r.supplierId} name={r.supplierName} logo={r.logo} />
                   <div className="min-w-0">
-                    <p className="truncate font-semibold">{r.supplierName}</p>
-                    <p className="truncate text-xs text-muted">
+                    <p className="line-clamp-2 break-words font-semibold">{r.supplierName}</p>
+                    <p className="line-clamp-2 text-xs text-muted">
                       {r.sub}
                       {r.mailTo !== null && (
                         <Mail className="ml-1 inline h-3 w-3" aria-label={`envoyée par e-mail à ${r.mailTo}`} />

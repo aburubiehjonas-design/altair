@@ -95,6 +95,17 @@ describe("Seuil de hausse unifié (FIN-PURCH-004)", () => {
     });
     expect(inside.pct!.toString()).toBe("50");
     expect(inside.method).toMatch(/premier prix connu dans la fenêtre/);
+    // C03-037 : créé à 3,33 puis livré à 3,60 le même jour, l'ordre est inconnu : jamais une fausse baisse de 7,5 %.
+    const sameDay = (price: string) =>
+      measureRise({
+        reference: null,
+        firstInWindow: { price: "3.60", date: "2026-11-25", source: "reception" },
+        current: { price, date: "2026-11-25", source: "catalogue" },
+        windowStart: "2026-08-30",
+      });
+    expect(sameDay("3.33").pct).toBeNull();
+    expect(sameDay("3.33").method).toMatch(/deux prix du même jour/);
+    expect(sameDay("3.6").pct!.toString()).toBe("0");
     const old = measureRise({
       reference: { price: "10", date: "2026-01-01", source: "facture" },
       current: { price: "20", date: "2026-05-01", source: "facture" },

@@ -83,8 +83,8 @@ const bells = (kind: string) =>
 
 beforeAll(async () => {
   await resetTestDatabase();
-  A = await makeTenant("Xhs A");
-  B = await makeTenant("Xhs B");
+  A = await makeTenant("Xhs A", "owner", ["marketing"]);
+  B = await makeTenant("Xhs B", "owner", ["marketing"]);
   const co = await createCompany(A.ctx, { legalName: "Xhs SAS" });
   est = (await createEstablishment(A.ctx, { companyId: co.id, name: "Le Soleil", city: "Paris", postalCode: "75011" }))
     .id;

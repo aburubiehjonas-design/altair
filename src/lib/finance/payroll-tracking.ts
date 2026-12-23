@@ -12,6 +12,7 @@
  * - **Ratio** : masse salariale chargée ÷ CA HT importé, sur les jours qui ont les deux.
  * Aucun flottant ; arrondi au centime sur les totaux seulement. Ce n'est ni une paie ni une écriture comptable.
  */
+import { memoize } from "@/lib/cache/memo";
 import { pluriel } from "@/lib/format/pluriel";
 import { D, toDecimal } from "./decimal";
 import { Money } from "./money";
@@ -185,11 +186,11 @@ const ratio = (num: string | null, den: string | null) =>
   num !== null && den !== null && new D(den).gt(0)
     ? new D(num).div(den).times(100).toDecimalPlaces(2, D.ROUND_HALF_UP).toFixed(2)
     : null;
-const mondayKey = (iso: string) => {
+const mondayKey = memoize((iso: string): string => {
   const t = Date.parse(`${iso}T00:00:00Z`);
   const dow = new Date(t).getUTCDay();
   return new Date(t - ((dow + 6) % 7) * 86_400_000).toISOString().slice(0, 10);
-};
+});
 
 export function computePayrollTracking(input: PayrollTrackingInput): PayrollTracking {
   const { period, today } = input;

@@ -82,8 +82,8 @@ process.env.ALTAIR_REVIEW_ALERTS = "1";
 
 beforeAll(async () => {
   await resetTestDatabase();
-  A = await makeTenant("Regles");
-  B = await makeTenant("Autre");
+  A = await makeTenant("Regles", "owner", ["marketing"]);
+  B = await makeTenant("Autre", "owner", ["marketing"]);
   const co = await createCompany(A.ctx, { legalName: "Regles SAS" });
   est1 = (await createEstablishment(A.ctx, { companyId: co.id, name: "Brasserie" })).id;
   est2 = (await createEstablishment(A.ctx, { companyId: co.id, name: "Bistrot" })).id;
@@ -234,7 +234,7 @@ describe("alerte immédiate 1 ★", () => {
   });
 
   it("organisation de démonstration : jamais d'e-mail", async () => {
-    const D = await makeTenant("Demo");
+    const D = await makeTenant("Demo", "owner", ["marketing"]);
     await db
       .update(schema.organizations)
       .set({ isDemo: true })
@@ -489,7 +489,7 @@ describe("mots interdits et transmission manuelle", () => {
 describe("comparatif et courbe mensuelle", () => {
   let C: Awaited<ReturnType<typeof makeTenant>>, x: string, y: string, _z: string;
   beforeAll(async () => {
-    C = await makeTenant("Cmp");
+    C = await makeTenant("Cmp", "owner", ["marketing"]);
     const co = await createCompany(C.ctx, { legalName: "Cmp SAS" });
     x = (await createEstablishment(C.ctx, { companyId: co.id, name: "A Comptoir" })).id;
     y = (await createEstablishment(C.ctx, { companyId: co.id, name: "B Terrasse" })).id;

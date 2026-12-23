@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import type { AccessContext, Role } from "@/lib/auth/permissions";
-import { pushLevel } from "@/lib/notify/native-push";
+import { pushLevel } from "@/lib/notify/priority";
 import { QUICK_ACTIONS, quickActionsFor } from "@/lib/shell/quick-actions";
 
 const ctxOf = (role: Role): AccessContext => ({ userId: "u", organizationId: "o", role, establishmentIds: null });

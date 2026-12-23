@@ -236,9 +236,9 @@ beforeAll(async () => {
     throw new Error("Appel réseau réel interdit dans les tests");
   });
   await resetTestDatabase();
-  A = await makeTenant("Google");
-  B = await makeTenant("Autre");
-  D = await makeTenant("Demo");
+  A = await makeTenant("Google", "owner", ["marketing"]);
+  B = await makeTenant("Autre", "owner", ["marketing"]);
+  D = await makeTenant("Demo", "owner", ["marketing"]);
   await db.update(schema.organizations).set({ isDemo: true }).where(eq(schema.organizations.id, D.ctx.organizationId));
   const co = await createCompany(A.ctx, { legalName: "Avis SAS" });
   est1 = (await createEstablishment(A.ctx, { companyId: co.id, name: "Le Bistrot" })).id;

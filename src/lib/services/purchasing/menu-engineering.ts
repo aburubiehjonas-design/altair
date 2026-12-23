@@ -162,7 +162,7 @@ export async function menuEngineering(
     reliability: value === null ? "none" : coverage.reliability,
     formula,
     sources: [
-      "Ventes importées (format v2)",
+      "Ventes importées, détaillées par produit",
       "Correspondances Ventes ↔ fiches",
       "Fiches techniques (version en vigueur à la date de vente, prix d'achat du mois de la vente)",
     ],

@@ -786,7 +786,7 @@ const running = and(eq(O.isDemo, false), isNull(O.suspendedAt));
 
 async function managers(organizationId: string, establishmentId: string, dbx: DB | Tx) {
   return (await membersWithAccess(dbx, organizationId, establishmentId))
-    .filter((m) => m.access && hasPermission(m.role, "marketing.manage"))
+    .filter((m) => m.access && hasPermission(m.subject, "marketing.manage"))
     .map((m) => m.id);
 }
 

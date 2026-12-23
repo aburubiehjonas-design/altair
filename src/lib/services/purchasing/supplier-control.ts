@@ -9,7 +9,7 @@
  * Chaque fonction : permission, filtrage organization_id, contrôle d'établissement, audit pour toute écriture.
  */
 import { effectiveLines } from "@/lib/pennylane/invoice-file";
-import { and, desc, eq, gte, inArray, isNull, lte, sql } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, isNull, lte, ne, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import { open } from "@/lib/auth/secret-box";
@@ -650,6 +650,8 @@ export async function prefetchPennylaneInvoices(
           eq(R.kind, "supplier_invoice"),
           gte(R.date, addDays(refs[0]!, -INVOICE_WINDOW.before)),
           lte(R.date, addDays(refs[refs.length - 1]!, INVOICE_WINDOW.after)),
+          // Un avoir (montant négatif) n'est jamais la facture d'une commande (C03-027).
+          sql`coalesce(${R.amount}, 0) >= 0`,
           sql`${R.raw}->>'archived_at' IS NULL`,
         ),
       ),
@@ -734,6 +736,8 @@ export async function pennylaneInvoiceUnchecked(ctx: AccessContext, o: Order, db
           eq(R.kind, "supplier_invoice"),
           gte(R.date, from),
           lte(R.date, to),
+          // Un avoir (montant négatif) n'est jamais la facture d'une commande (C03-027).
+          sql`coalesce(${R.amount}, 0) >= 0`,
           sql`${R.raw}->>'archived_at' IS NULL`,
         ),
       );
@@ -801,12 +805,71 @@ export async function pennylaneInvoiceUnchecked(ctx: AccessContext, o: Order, db
   };
 }
 
+type PennylaneInvoiceMatch = Awaited<ReturnType<typeof pennylaneInvoiceUnchecked>>;
+const refDate = (o: Order) => o.receivedDate ?? o.expectedDate;
+
+/**
+ * Facture Pennylane de chaque commande ; une même facture n'est rattachée qu'à une commande : celle qui porte son numéro, sinon
+ * une commande reçue, sinon la plus proche en date (à égalité, la première de la liste). Les autres commandes du même fournisseur
+ * restent « facture pas encore dans Pennylane ». Règle unique du tableau de contrôle, des alertes, du bon de commande et des
+ * demandes d'avoir (C03-027 : les trois derniers réclamaient l'écart d'une facture qui concernait une autre livraison).
+ */
+export async function invoicesByOrderUnchecked(
+  ctx: AccessContext,
+  orders: readonly Order[],
+  dbx: DB,
+  pre?: InvoicePrefetch,
+): Promise<Map<string, PennylaneInvoiceMatch>> {
+  const data = pre ?? (await prefetchPennylaneInvoices(ctx, orders, dbx));
+  const out = new Map<string, PennylaneInvoiceMatch>();
+  const owner = new Map<string, { orderId: string; rank: number; dist: number }>();
+  for (const o of orders) {
+    const pl = await pennylaneInvoiceUnchecked(ctx, o, dbx, data);
+    out.set(o.id, pl);
+    if (!pl.invoice) continue;
+    const cand = {
+      orderId: o.id,
+      rank: pl.how === "numéro de facture" ? 2 : o.status === "received" ? 1 : 0,
+      dist: Math.abs(Date.parse(pl.invoice.date ?? o.expectedDate) - Date.parse(refDate(o))),
+    };
+    const cur = owner.get(pl.invoice.id);
+    if (!cur || cand.rank > cur.rank || (cand.rank === cur.rank && cand.dist < cur.dist))
+      owner.set(pl.invoice.id, cand);
+  }
+  for (const [orderId, pl] of out)
+    if (pl.invoice && owner.get(pl.invoice.id)!.orderId !== orderId)
+      out.set(orderId, { state: "aucune_facture", invoice: null, match: null, how: null });
+  return out;
+}
+
+/** Facture d'une seule commande, en tenant compte des autres livraisons du même fournisseur à la même période. */
+export async function orderInvoiceUnchecked(ctx: AccessContext, o: Order, dbx: DB): Promise<PennylaneInvoiceMatch> {
+  const O = schema.purchaseOrders;
+  const span = INVOICE_WINDOW.before + INVOICE_WINDOW.after;
+  const day = sql`coalesce(${O.receivedDate}, ${O.expectedDate})`;
+  const siblings = await dbx
+    .select()
+    .from(O)
+    .where(
+      and(
+        eq(O.organizationId, ctx.organizationId),
+        eq(O.establishmentId, o.establishmentId),
+        eq(O.supplierId, o.supplierId),
+        ne(O.id, o.id),
+        inArray(O.status, ["sent", "confirmed", "received"]),
+        sql`${day} >= ${addDays(refDate(o), -span)}`,
+        sql`${day} <= ${addDays(refDate(o), span)}`,
+      ),
+    );
+  return (await invoicesByOrderUnchecked(ctx, [o, ...siblings], dbx)).get(o.id)!;
+}
+
 /** Facture Pennylane de la commande comparée aux prix commandés et aux quantités reçues. */
 export async function pennylaneInvoiceControl(ctx: AccessContext, orderId: string, dbx: DB = defaultDb) {
   assertPermission(ctx, "purchases.view");
   const o = await loadOrder(ctx, orderId, dbx);
   if (!o) throw new SupplierControlError("Bon de commande introuvable.", { code: "introuvable" });
-  return pennylaneInvoiceUnchecked(ctx, o, dbx);
+  return orderInvoiceUnchecked(ctx, o, dbx);
 }
 
 /* ───────── Écarts traités, alertes ───────── */
@@ -884,11 +947,8 @@ export async function supplierGaps(
       toCheck.map((o) => o.id),
       dbx,
     ),
-    prefetchPennylaneInvoices(
-      ctx,
-      toCheck.filter((o) => o.status === "received" && !o.supplierGapsAckAt),
-      dbx,
-    ),
+    // Toutes les commandes, même déjà traitées : une facture qui leur appartient ne passe pas à une autre livraison.
+    invoicesByOrderUnchecked(ctx, toCheck, dbx),
   ]);
   const expected = await prefetchExpected(
     ctx,
@@ -916,7 +976,7 @@ export async function supplierGaps(
         impactHt: bl.match.impactHt,
       });
     if (o.status === "received" && !o.supplierGapsAckAt) {
-      const pl = await pennylaneInvoiceUnchecked(ctx, o, dbx, invoices);
+      const pl = invoices.get(o.id)!;
       if (pl.match && pl.match.status === "ecart")
         out.push({
           ...base,
