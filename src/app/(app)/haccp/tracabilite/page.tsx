@@ -7,13 +7,13 @@ import { TRACE_USAGES, traceUsageLabel } from "@/lib/haccp/rules";
 import { ALLERGENS, allergenLabel } from "@/lib/recipes/allergens";
 import { todayParis } from "@/lib/web/scope";
 import { Badge, Card, CardTitle, EmptyState, PageHeader } from "@/components/ui/primitives";
+import { PhoneMore } from "@/components/ui/phone-more";
 import { loadScope } from "../../scope-data";
 import { cancelTraceAction } from "../actions";
 import { CancelForm } from "../cancel-form";
 import { EstablishmentPicker } from "@/components/ui/establishment-picker";
 import { fmtDateTime } from "@/lib/format/date-heure";
 import Link from "next/link";
-import { PhoneMore } from "@/components/ui/phone-more";
 import { TraceForm } from "./trace-form";
 import { TracePhotos } from "./photo-picker";
 import { BurstForm } from "./burst-form";
@@ -162,7 +162,7 @@ export default async function TracePage({
                 Rien pour l&apos;instant.
               </EmptyState>
             ) : (
-              <PhoneMore key={q} count={rows.length} step={10}>
+              <PhoneMore count={rows.length} tablet>
                 <ul className="divide-y divide-border">
                   {rows.map((t) => (
                     <li key={t.id} className={`flex gap-3 py-3 ${t.cancelledAt ? "opacity-50" : ""}`}>
@@ -199,14 +199,16 @@ export default async function TracePage({
                             <Badge>annulé</Badge> {t.cancelReason}
                           </p>
                         )}
-                        <TracePhotos
-                          id={t.id}
-                          photoIds={t.photoIds}
-                          label={t.productLabel}
-                          canEdit={canRecord && !t.cancelledAt}
-                        />
+                        {t.photoIds.length > 0 && (
+                          <TracePhotos
+                            id={t.id}
+                            photoIds={t.photoIds}
+                            label={t.productLabel}
+                            canEdit={canRecord && !t.cancelledAt}
+                          />
+                        )}
                       </div>
-                      <div className="flex shrink-0 flex-col items-end gap-2">
+                      <div className="flex shrink-0 flex-col items-end gap-x-3 sm:flex-row-reverse sm:items-center">
                         {canRecord && !t.cancelledAt && t.productLabel === UNIDENTIFIED_TRACE_LABEL && (
                           <Link
                             href={`/haccp/tracabilite?e=${est.id}&completer=${t.id}`}
@@ -216,6 +218,15 @@ export default async function TracePage({
                           </Link>
                         )}
                         {canManage && !t.cancelledAt && <CancelForm id={t.id} action={cancelTraceAction} />}
+                        {/* Sans photo, le bouton « + Photo » se range à droite : la ligne perd un tiers de sa hauteur (C01-036). */}
+                        {!t.photoIds.length && (
+                          <TracePhotos
+                            id={t.id}
+                            photoIds={[]}
+                            label={t.productLabel}
+                            canEdit={canRecord && !t.cancelledAt}
+                          />
+                        )}
                       </div>
                     </li>
                   ))}

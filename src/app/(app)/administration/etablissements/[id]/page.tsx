@@ -1,7 +1,7 @@
 import { Check } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError, hasPermission } from "@/lib/auth/permissions";
 import { employerSignatureInfo, getEmployer } from "@/lib/services/team/hr-documents";
@@ -15,6 +15,8 @@ import { requireEstablishment } from "@/lib/services/core/scope";
 import { establishmentIdentityMissing, idccLabel, isValidSiret } from "@/lib/structure/identifiers";
 import { isOutdatedApe } from "@/lib/structure/naf";
 import { Alert, Card, CardTitle, PageHeader, buttonClass } from "@/components/ui/primitives";
+import { CURRENT_ESTABLISHMENT } from "@/lib/shell/settings-index";
+import { loadScope } from "../../../scope-data";
 import { EstablishmentEditForm } from "../../forms";
 import { canDeleteStructure } from "@/lib/services/account/structure-deletion-rights";
 import { logged } from "@/lib/fallback";
@@ -33,6 +35,14 @@ export default async function EstablishmentPage({
   const s = await requirePage("structure.manage");
   const { id } = await params;
   const asked = (await searchParams).onglet;
+  // Adresse de la recherche (audit 360° C07-001) : la fiche du restaurant retenu, ou du premier, au bon onglet.
+  if (id === CURRENT_ESTABLISHMENT) {
+    const { establishments, selection } = await loadScope(s.ctx, {}, { allowAll: false });
+    const current = selection === "all" ? establishments[0]?.id : selection;
+    if (!current) redirect("/administration");
+    const tab = asked === "employeur" || asked === "signature" ? `?onglet=${asked}` : "";
+    redirect(`/administration/etablissements/${current}${tab}`);
+  }
   if (!UUID.test(id)) notFound();
   let e: Awaited<ReturnType<typeof requireEstablishment>>;
   try {

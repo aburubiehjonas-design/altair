@@ -44,6 +44,8 @@ describe("Tout le HACCP clair et visuel (v0.507)", () => {
     expect(names("inspecteur")).toEqual(expect.arrayContaining(["Dossier PDF", "Accès contrôleur"]));
     expect(names("pdf dossier")).toEqual(["Dossier PDF"]);
     expect(names("zzz")).toEqual([]);
+    // C01-031 : clients malades ou lot rappelé, la page se trouve avec les mots de l'équipe.
+    for (const q of ["intoxication", "clients malades", "lot rappel"]) expect(names(q)).toContain("Alerte sanitaire");
   });
 
   it("vue par partie et vue « À reprendre »", () => {

@@ -87,7 +87,7 @@ export default async function CoolingDetailPage({
                 <tr>
                   <td className="num">{fmtTime(p.startAt)}</td>
                   <td className="num text-right">{p.startTemp.replace(".", ",")} °C</td>
-                  <td className="num text-right">0 min</td>
+                  <td className="num text-right">0&nbsp;min</td>
                   <td>Départ</td>
                   <td className="text-xs">{r.by}</td>
                 </tr>
@@ -132,7 +132,7 @@ export default async function CoolingDetailPage({
           <CardTitle>Réponse au contrôle</CardTitle>
           <dl className="space-y-3 text-sm">
             <div>
-              <dt className="text-xs text-muted">En combien de temps le produit a quitté la zone de danger ?</dt>
+              <dt className="text-xs text-muted">En combien de temps le produit a quitté la zone de danger&nbsp;?</dt>
               <dd className="mt-0.5 text-base font-semibold" data-testid="cooling-answer">
                 {dangerExitText(
                   p.status === "en_cours" ? { ...p, dangerExitAt: a.dangerExitAt, dangerMinutes: a.dangerMinutes } : p,
@@ -160,7 +160,7 @@ export default async function CoolingDetailPage({
                   <Badge tone="danger">Non conforme</Badge>
                 )}
                 {a.problems.length > 0 && <p className="mt-1 text-xs text-danger">{a.problems.join(" · ")}</p>}
-                {p.correctiveAction && <p className="mt-1 text-xs">Action corrective : {p.correctiveAction}</p>}
+                {p.correctiveAction && <p className="mt-1 text-xs">Action corrective&nbsp;: {p.correctiveAction}</p>}
               </dd>
             </div>
             {a.remarks.length > 0 && (
@@ -178,7 +178,7 @@ export default async function CoolingDetailPage({
           </dl>
           <p className="mt-3 border-t border-border pt-3 text-xs leading-relaxed text-muted">
             Heures posées par le serveur à chaque mesure. Aucun point n&apos;est calculé entre deux mesures. Un
-            enregistrement ne se modifie pas : une erreur est annulée avec un motif et reste visible.
+            enregistrement ne se modifie pas&nbsp;: une erreur est annulée avec un motif et reste visible.
           </p>
         </Card>
       </div>

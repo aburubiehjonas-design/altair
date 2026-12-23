@@ -256,7 +256,7 @@ export async function globalSearch(
     const b = schema.businessDocuments;
     tasks.push(
       dbx
-        .select({ id: b.id, title: b.title, party: b.party, expiresOn: b.expiresOn })
+        .select({ id: b.id, est: b.establishmentId, title: b.title, party: b.party, expiresOn: b.expiresOn })
         .from(b)
         .where(
           and(
@@ -264,7 +264,12 @@ export async function globalSearch(
             estIn(b.establishmentId),
             isNull(b.archivedAt),
             inArray(b.sensitivity, readableLevels(ctx)),
-            or(contient(b.title, like), contient(b.party, like), contient(b.reference, like)),
+            or(
+              contient(b.title, like),
+              contient(b.party, like),
+              contient(b.reference, like),
+              contient(b.fileName, like),
+            ),
           ),
         )
         .orderBy(asc(b.title))
@@ -276,7 +281,7 @@ export async function globalSearch(
             id: x.id,
             title: x.title,
             detail: [x.party, x.expiresOn ? `échéance ${frDate(x.expiresOn)}` : ""].filter(Boolean).join(" · "),
-            href: `/documents/${x.id}`,
+            href: `/administratif/documents?e=${x.est}&doc=${x.id}`,
           })),
         })),
     );

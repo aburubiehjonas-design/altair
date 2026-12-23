@@ -7,6 +7,7 @@ import { publishedWeek } from "@/lib/services/team/employee-space";
 import { requestMyEmployee } from "@/app/(app)/request-cache";
 import { mySignatures } from "@/lib/services/team/signatures";
 import { DAY_LABELS, absenceShort, addDays, mondayOf, shortDate } from "@/lib/team/planning";
+import { isCalendarDay } from "@/lib/format/date-heure";
 import { todayParis } from "@/lib/web/scope";
 import { Alert, Card, EmptyState, PageHeader } from "@/components/ui/primitives";
 import { cn } from "@/components/ui/cn";
@@ -40,11 +41,10 @@ export async function TeamPlanningScreen({
   // Compte « Mon planning seulement » : son planning, pas celui des collègues (comme avant à /moi).
   if (isPlanningOnly(s.ctx)) redirect("/mon-planning");
   const today = todayParis();
-  const date = sp.date && /^\d{4}-\d{2}-\d{2}$/.test(sp.date) ? sp.date : today;
+  const date = sp.date && isCalendarDay(sp.date) ? sp.date : today;
   const view: View = sp.vue === "jour" || sp.vue === "semaine" ? sp.vue : ("shifts" as View);
   // v0.276 : « Mes shifts » est dans l'application « Mon espace » ; ici ne restent que les vues de l'équipe (Jour, Semaine).
-  if (view === "shifts")
-    redirect(`/mon-planning${sp.date && /^\d{4}-\d{2}-\d{2}$/.test(sp.date) ? `?date=${sp.date}` : ""}`);
+  if (view === "shifts") redirect(`/mon-planning${sp.date && isCalendarDay(sp.date) ? `?date=${sp.date}` : ""}`);
   const me = await requestMyEmployee(s.ctx);
   if (!me) {
     return (
@@ -88,7 +88,7 @@ export async function TeamPlanningScreen({
             href={href(date, v.key)}
             aria-current={view === v.key ? "page" : undefined}
             className={cn(
-              "flex-1 rounded-lg px-3 py-1.5 text-center",
+              "flex-1 rounded-lg px-3 py-1.5 text-center pointer-coarse:py-3",
               view === v.key
                 ? "bg-accent-soft font-semibold text-fg"
                 : "font-medium text-muted hover:bg-surface-2 hover:text-fg",
@@ -101,7 +101,7 @@ export async function TeamPlanningScreen({
       <div className="mb-4 flex items-center gap-2">
         <Link
           href={href(addDays(date, -step))}
-          className="grid h-10 w-9 place-items-center rounded-btn border border-border bg-surface font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2"
+          className="grid h-10 w-9 shrink-0 place-items-center pointer-coarse:h-11 pointer-coarse:w-11 rounded-btn border border-border bg-surface font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2"
           aria-label="Période précédente"
         >
           <ChevronLeft className="h-4 w-4" />
@@ -113,7 +113,7 @@ export async function TeamPlanningScreen({
         </p>
         <Link
           href={href(addDays(date, step))}
-          className="grid h-10 w-9 place-items-center rounded-btn border border-border bg-surface font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2"
+          className="grid h-10 w-9 shrink-0 place-items-center pointer-coarse:h-11 pointer-coarse:w-11 rounded-btn border border-border bg-surface font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2"
           aria-label="Période suivante"
         >
           <ChevronRight className="h-4 w-4" />
@@ -121,7 +121,7 @@ export async function TeamPlanningScreen({
         {date !== today && (
           <Link
             href={href(today)}
-            className="inline-flex h-10 items-center rounded-btn border border-border px-3 text-xs bg-surface font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2"
+            className="inline-flex h-10 shrink-0 items-center rounded-btn border border-border px-3 text-xs pointer-coarse:h-11 bg-surface font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2"
           >
             Aujourd&apos;hui
           </Link>
@@ -179,7 +179,7 @@ export async function TeamPlanningScreen({
             </Card>
           )}
           {view === "semaine" && (
-            <Card className="overflow-x-auto p-0">
+            <Card className="overflow-x-auto p-0" tabIndex={0} role="region" aria-label="Planning de la semaine">
               <table className="w-full min-w-[720px] border-collapse text-xs">
                 <thead>
                   <tr className="bg-surface-2/70">

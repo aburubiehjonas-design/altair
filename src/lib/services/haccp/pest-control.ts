@@ -38,7 +38,7 @@ const optDay = z
   .optional()
   .nullable()
   .transform((v) => v || null)
-  .refine((v) => v === null || /^\d{4}-\d{2}-\d{2}$/.test(v), "Date invalide");
+  .refine((v) => v === null || isCalendarDay(v), "Date invalide");
 const parisDay = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(d);
 const addDays = (day: string, n: number) =>
   new Date(Date.parse(`${day}T12:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
@@ -624,6 +624,22 @@ async function visitByToken(token: string, now: Date, dbx: DB) {
   return row;
 }
 
+/**
+ * Réponse perdue (réseau coupé juste après l'écriture) : le technicien renvoie exactement la même signature dans le quart
+ * d'heure. Elle est déjà enregistrée : il reçoit la confirmation, pas « lien plus valable », et rien n'est réécrit.
+ */
+async function alreadySigned(token: string, name: string, png: Uint8Array, now: Date, dbx: DB) {
+  if (!/^[A-Za-z0-9_-]{20,64}$/.test(token)) return null;
+  const [row] = await dbx
+    .select({ v: V, est: schema.establishments.name })
+    .from(V)
+    .innerJoin(schema.establishments, eq(schema.establishments.id, V.establishmentId))
+    .where(eq(V.signTokenHash, hashToken(token)));
+  if (!row?.v.signedAt || !row.v.signature || row.v.cancelledAt || row.v.signerName !== name) return null;
+  if (now.getTime() - row.v.signedAt.getTime() > 15 * 60_000 || !Buffer.from(png).equals(row.v.signature)) return null;
+  return { establishmentName: row.est };
+}
+
 /** Ce que voit le technicien : établissement, prestataire, date, ce que l'équipe a déjà noté. */
 export async function publicVisitForSigning(token: string, now = new Date(), dbx: DB = defaultDb) {
   const row = await visitByToken(token, now, dbx);
@@ -679,10 +695,13 @@ export async function signVisit(
   }
   if (!png) throw new HaccpError("Tracez votre signature pour valider le passage.");
   const row = await visitByToken(token, now, dbx);
-  if (!row)
+  if (!row) {
+    const deja = await alreadySigned(token, data.technicianName, png, now, dbx);
+    if (deja) return deja;
     throw new HaccpError(
       "Ce lien n'est plus valable (déjà signé, annulé ou expiré). Demandez un nouveau lien au restaurant.",
     );
+  }
   return dbx.transaction(async (tx) => {
     const [after] = await tx
       .update(V)
@@ -697,12 +716,16 @@ export async function signVisit(
         signature: Buffer.from(png),
         signedAt: now,
         signerName: data.technicianName,
-        signTokenHash: null,
+        // Le lien est mort (signé, sans échéance) ; son empreinte reste pour reconnaître la même signature renvoyée.
         signTokenExpiresAt: null,
       })
       .where(and(eq(V.id, row.v.id), isNull(V.signedAt)))
       .returning();
-    if (!after) throw new HaccpError("Ce passage vient d'être signé.");
+    if (!after) {
+      const deja = await alreadySigned(token, data.technicianName, png, now, dbx);
+      if (deja) return deja;
+      throw new HaccpError("Ce passage vient d'être signé.");
+    }
     await writeAudit(tx, {
       organizationId: after.organizationId,
       userId: null,
@@ -732,10 +755,19 @@ export async function runPestReminders(now = new Date(), dbx: DB = defaultDb) {
   const contracts = await dbx.select().from(C).where(isNull(C.archivedAt));
   let opened = 0;
   for (const c of contracts) {
+    // C01-025 : passages de l'établissement (comme la page), pas du seul contrat : après un renouvellement, le passage fait
+    // sous l'ancien contrat compte encore et n'ouvre plus un faux retard.
     const [last] = await dbx
       .select({ d: V.visitOn })
       .from(V)
-      .where(and(eq(V.contractId, c.id), eq(V.kind, "contrat"), isNull(V.cancelledAt)))
+      .where(
+        and(
+          eq(V.organizationId, c.organizationId),
+          eq(V.establishmentId, c.establishmentId),
+          eq(V.kind, "contrat"),
+          isNull(V.cancelledAt),
+        ),
+      )
       .orderBy(desc(V.visitOn))
       .limit(1);
     const due = nextVisitDue(last?.d ?? null, c.startsOn, c.visitsPerYear);

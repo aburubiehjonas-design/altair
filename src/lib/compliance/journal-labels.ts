@@ -5,6 +5,7 @@
  * Module pur (aucune base) : utilisé par la page « Journal et données », son filtre « Module » et l'export CSV.
  * Le code d'origine reste visible dans le détail replié : rien n'est caché, seulement mis en mots.
  */
+import { UNKNOWN_FIELD, fieldLabel } from "./journal-fields";
 
 export type JournalModule =
   | "compte"
@@ -871,57 +872,6 @@ export function describeAction(action: string): { label: string; known: boolean 
   return { label: "Action technique", known: false };
 }
 
-/** Noms des informations les plus courantes, pour le résumé « Modifié : nom, prix ». */
-const FIELD: Record<string, string> = {
-  name: "nom",
-  label: "libellé",
-  title: "titre",
-  status: "état",
-  role: "rôle",
-  email: "e-mail",
-  phone: "téléphone",
-  address: "adresse",
-  price: "prix",
-  priceHt: "prix HT",
-  unitPrice: "prix unitaire",
-  quantity: "quantité",
-  qty: "quantité",
-  unit: "unité",
-  notes: "notes",
-  note: "note",
-  comment: "commentaire",
-  startsAt: "début",
-  endsAt: "fin",
-  startDate: "date de début",
-  endDate: "date de fin",
-  date: "date",
-  establishmentId: "établissement",
-  establishmentIds: "établissements",
-  allEstablishments: "tous les établissements",
-  moduleRoles: "accès par module",
-  permissionsAdded: "accès ajoutés",
-  permissionsRemoved: "accès retirés",
-  siret: "SIRET",
-  supplierId: "fournisseur",
-  team: "équipe",
-  position: "poste",
-  hourlyRate: "taux horaire",
-  weeklyHours: "heures par semaine",
-  active: "actif",
-  archived: "archivé",
-  enabled: "activé",
-  color: "couleur",
-  icon: "icône",
-  photo: "photo",
-  minTemp: "température minimale",
-  maxTemp: "température maximale",
-  temperature: "température",
-  deliveryDays: "jours de livraison",
-  orderEmail: "e-mail de commande",
-  francoHt: "franco",
-  reason: "motif",
-};
-
 function isPlainObject(v: unknown): v is Record<string, unknown> {
   return !!v && typeof v === "object" && !Array.isArray(v) && !(v instanceof Date);
 }
@@ -933,18 +883,11 @@ export function changedFields(before: unknown, after: unknown, max = 6): { names
   const changed: string[] = [];
   for (const k of keys) {
     if (k === "updatedAt" || k === "createdAt" || k === "id" || k === "organizationId") continue;
-    if (JSON.stringify(before[k] ?? null) !== JSON.stringify(after[k] ?? null)) changed.push(FIELD[k] ?? humanKey(k));
+    if (JSON.stringify(before[k] ?? null) !== JSON.stringify(after[k] ?? null)) changed.push(fieldLabel(k));
   }
-  const uniq = [...new Set(changed)];
+  // « autre information » en dernier, une seule fois.
+  const uniq = [...new Set(changed)].sort((a, b) => Number(a === UNKNOWN_FIELD) - Number(b === UNKNOWN_FIELD));
   return { names: uniq.slice(0, max), more: Math.max(0, uniq.length - max) };
-}
-
-/** « deliveryNoteNumber » → « delivery note number » : à défaut de traduction, au moins des mots séparés. */
-function humanKey(k: string): string {
-  return k
-    .replace(/_/g, " ")
-    .replace(/([a-z])([A-Z])/g, "$1 $2")
-    .toLowerCase();
 }
 
 /** Nom lisible porté par les données de l'événement (nom, libellé, titre…), sinon null. Jamais une valeur masquée. */

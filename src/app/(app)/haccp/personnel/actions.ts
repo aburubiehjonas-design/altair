@@ -1,4 +1,5 @@
 "use server";
+import { uneSeuleFois } from "@/lib/web/une-seule-fois";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requestMeta, requirePage } from "@/lib/auth/session";
@@ -12,37 +13,39 @@ const str = (f: FormData, k: string) => String(f.get(k) ?? "");
 export async function addHygieneProofAction(_p: FormState, f: FormData): Promise<FormState> {
   f = asForm(f);
   const s = await requirePage("haccp.manage");
-  let withFile = false;
-  try {
-    const photo = f.get("photo");
-    const file =
-      photo instanceof File && photo.size > 0
-        ? { fileName: photo.name || "attestation.jpg", bytes: new Uint8Array(await photo.arrayBuffer()) }
-        : null;
-    withFile = file !== null;
-    await addHygieneProof(
-      s.ctx,
-      {
-        establishmentId: str(f, "establishmentId"),
-        employeeId: str(f, "employeeId"),
-        proof: str(f, "proof") || undefined,
-        provider: str(f, "provider"),
-        doneOn: str(f, "doneOn"),
-        renewYears: str(f, "renewYears") || "0",
-        renewOn: str(f, "renewOn"),
-      },
-      file,
-    );
-  } catch (e) {
-    return toHygieneError(e);
-  }
-  revalidatePath("/haccp", "layout");
-  return {
-    status: "success",
-    message: withFile
-      ? "Attestation enregistrée. Elle est aussi rangée dans les documents du salarié."
-      : "Attestation enregistrée, sans document joint.",
-  };
+  return uneSeuleFois(f, s.ctx.userId, async () => {
+    let withFile = false;
+    try {
+      const photo = f.get("photo");
+      const file =
+        photo instanceof File && photo.size > 0
+          ? { fileName: photo.name || "attestation.jpg", bytes: new Uint8Array(await photo.arrayBuffer()) }
+          : null;
+      withFile = file !== null;
+      await addHygieneProof(
+        s.ctx,
+        {
+          establishmentId: str(f, "establishmentId"),
+          employeeId: str(f, "employeeId"),
+          proof: str(f, "proof") || undefined,
+          provider: str(f, "provider"),
+          doneOn: str(f, "doneOn"),
+          renewYears: str(f, "renewYears") || "0",
+          renewOn: str(f, "renewOn"),
+        },
+        file,
+      );
+    } catch (e) {
+      return toHygieneError(e);
+    }
+    revalidatePath("/haccp", "layout");
+    return {
+      status: "success",
+      message: withFile
+        ? "Attestation enregistrée. Elle est aussi rangée dans les documents du salarié."
+        : "Attestation enregistrée, sans document joint.",
+    };
+  });
 }
 
 export async function setHygieneRenewalAction(_p: FormState, f: FormData): Promise<FormState> {

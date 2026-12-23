@@ -22,8 +22,8 @@ import { listFryers, routineStats } from "@/lib/services/haccp/haccp-routines";
 import { traceStats } from "@/lib/services/haccp/haccp-trace";
 import { dayTasks } from "@/lib/services/steering/tasks";
 import { openedProductsWatch } from "@/lib/services/haccp/haccp-opened";
-import { OpenedList } from "./opened-list";
 import { Card, CardTitle, EmptyState, PageHeader } from "@/components/ui/primitives";
+import { PhoneMore } from "@/components/ui/phone-more";
 import { loadScope } from "../scope-data";
 import { EstablishmentPicker } from "@/components/ui/establishment-picker";
 import { ModuleTiles, lateModules, unusedTiles } from "./module-tiles";
@@ -244,7 +244,34 @@ export default async function HaccpPage({
         {opened.length > 0 && (
           <Card id="entames">
             <CardTitle>{`Entamés et préparations à DLC (${opened.length})`}</CardTitle>
-            <OpenedList rows={opened} />
+            <PhoneMore count={opened.length} step={10}>
+              <ul className="divide-y divide-border/60 text-sm">
+                {opened.map((o) => (
+                  <li key={o.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
+                    <span>
+                      <span className="font-medium">{o.productionName ?? o.productLabel}</span>
+                      <span className="ml-2 text-xs text-muted">
+                        {o.usage === "production"
+                          ? "préparation"
+                          : o.usage === "decongelation"
+                            ? "décongelé"
+                            : "entamé"}{" "}
+                        · DLC {o.dlc.split("-").reverse().join("/")}
+                      </span>
+                    </span>
+                    <span
+                      className={`text-xs font-semibold ${o.status === "demain" ? "text-muted" : o.status === "aujourdhui" ? "text-warning" : "text-danger"}`}
+                    >
+                      {o.status === "depassee"
+                        ? "DLC dépassée"
+                        : o.status === "aujourdhui"
+                          ? "DLC aujourd'hui"
+                          : "DLC demain"}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </PhoneMore>
           </Card>
         )}
       </div>

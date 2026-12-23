@@ -68,7 +68,10 @@ export default async function MotsClesPage({
 
       <div className="mb-6 grid grid-cols-1 items-start gap-4 lg:grid-cols-[280px_1fr]">
         <div className="space-y-4">
-          <FigureCard figure={k.scoreFigure} emphasis />
+          <div>
+            <h2 className="sr-only">Chiffres clés</h2>
+            <FigureCard figure={k.scoreFigure} emphasis />
+          </div>
           <FigureCard figure={k.views} />
         </div>
         <Card data-score-parts>
@@ -153,7 +156,12 @@ export default async function MotsClesPage({
                     )
                   )}
                 </div>
-                {months.length > 0 && (
+                {months.length > 0 && !kw.months.slice(-6).some((m) => searchesText(m)) && (
+                  <p className="mt-2 text-xs text-muted">
+                    Pas encore dans les recherches relevées par Google ces derniers mois.
+                  </p>
+                )}
+                {kw.months.slice(-6).some((m) => searchesText(m)) && (
                   <dl className="mt-2 grid grid-cols-3 gap-1 text-xs sm:grid-cols-6" aria-label="Recherches par mois">
                     {kw.months.slice(-6).map((m) => {
                       const t = searchesText(m);

@@ -91,7 +91,7 @@ export default async function GroupCampaignsPage({
                         >
                           <input type="radio" name="mediaId" value={p.id} className="sr-only" />
                           <Img
-                            src={`/media/${p.id}`}
+                            src={`/media/${p.id}?vignette=1`}
                             alt={p.title}
                             className="aspect-square w-full rounded object-cover"
                           />

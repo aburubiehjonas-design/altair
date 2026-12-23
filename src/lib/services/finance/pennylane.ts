@@ -7,6 +7,7 @@
  */
 import { and, desc, eq, gte, inArray, isNotNull, isNull, ne, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
+import { siLibre } from "@/lib/db/verrou";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { encryptionAvailable, open, seal } from "@/lib/auth/secret-box";
 import { Money, type BooksPayrollMonth, type Figure } from "@/lib/finance";
@@ -616,19 +617,16 @@ export async function runPennylaneSync(
   if (!c.secretEnc || !c.establishmentId || c.provider !== PENNYLANE_PROVIDER)
     throw new PennylaneError("Pennylane n'est pas connecté pour cet établissement.");
   // FIN-03 : jamais deux lectures en même temps pour une connexion (bouton manuel et lecture automatique).
-  if (RUNNING_SYNCS.has(c.id)) {
-    if (by.trigger === "manual")
-      throw new PennylaneError(
-        "Une lecture Pennylane est déjà en cours pour cet établissement : rechargez la page dans quelques minutes.",
-      );
-    return {} as Awaited<ReturnType<typeof runPennylaneSyncLocked>>;
-  }
-  RUNNING_SYNCS.add(c.id);
-  try {
-    return await runPennylaneSyncLocked(c, by, dbx, fetcher, now, fileFetcher, only);
-  } finally {
-    RUNNING_SYNCS.delete(c.id);
-  }
+  // Verrou en base, vu par toutes les copies du serveur (C12-002) : l'ancienne garde en mémoire n'en protégeait qu'une.
+  const r = await siLibre(`pennylane:${c.id}`, () =>
+    runPennylaneSyncLocked(c, by, dbx, fetcher, now, fileFetcher, only),
+  );
+  if (r.pris) return r.valeur;
+  if (by.trigger === "manual")
+    throw new PennylaneError(
+      "Une lecture Pennylane est déjà en cours pour cet établissement : rechargez la page dans quelques minutes.",
+    );
+  return {} as Awaited<ReturnType<typeof runPennylaneSyncLocked>>;
 }
 
 /**
@@ -656,9 +654,6 @@ export async function settleStoredPaid(
     .returning({ id: R.id });
   return fixed.length;
 }
-
-/** Lectures en cours (un seul processus serveur : un verrou en mémoire suffit). */
-const RUNNING_SYNCS = new Set<string>();
 
 async function runPennylaneSyncLocked(
   c: Connection,

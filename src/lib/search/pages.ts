@@ -39,6 +39,7 @@ export const PAGE_WORDS: Record<string, readonly string[]> = {
   "/haccp/pms": ["pms", "plan de maîtrise sanitaire"],
   "/haccp/personnel": ["formation", "hygiène", "visite médicale"],
   "/haccp/nuisibles": ["rat", "souris", "cafard", "dératisation", "désinsectisation"],
+  "/haccp/alerte": ["intoxication", "tiac", "clients malades", "rappel fournisseur", "lot rappelé"],
   "/haccp/laboratoire": ["analyse", "prélèvement", "labo"],
   "/haccp/historique": ["registre", "historique"],
   "/rh/bulletins": ["bulletin", "fiche de paie", "paie", "salaire"],
@@ -98,6 +99,7 @@ export const MODULE_PAGES: Record<string, readonly { href: string; label: string
     { href: "/haccp/huiles", label: "Huiles de friture", permission: "haccp.view" },
     { href: "/haccp/checklists", label: "Listes de contrôle", permission: "haccp.view" },
     { href: "/haccp/rappels", label: "Rappels de produits", permission: "haccp.view" },
+    { href: "/haccp/alerte", label: "Alerte sanitaire", permission: "haccp.record" },
     { href: "/haccp/pms", label: "Plan de maîtrise sanitaire", permission: "haccp.view" },
     { href: "/haccp/personnel", label: "Personnel et hygiène", permission: "haccp.view" },
     { href: "/haccp/nuisibles", label: "Nuisibles", permission: "haccp.view" },
@@ -151,6 +153,16 @@ export function nearWord(a: string, b: string): boolean {
   );
 }
 
+/** La recherche (déjà passée par `searchKey`) correspond-elle à ces mots ? « near » : à une faute de frappe près. */
+export function matchWords(rawWords: readonly string[], q: string): "exact" | "near" | null {
+  const words = rawWords.map(searchKey);
+  if (words.some((w) => w.includes(q) || (q.length >= 4 && q.includes(w) && w.length >= 4))) return "exact";
+  // Faute de frappe : chaque mot de 4 lettres et plus de la recherche doit ressembler à un mot de la page.
+  const long = q.split(" ").filter((x) => x.length >= 4);
+  const tokens = words.flatMap((w) => w.split(" "));
+  return long.length > 0 && long.every((x) => tokens.some((t) => t.includes(x) || nearWord(x, t))) ? "near" : null;
+}
+
 export function searchPages(
   categories: readonly NavCategory[],
   rawQuery: string,
@@ -165,15 +177,10 @@ export function searchPages(
   const consider = (href: string, label: string, where: string) => {
     const path = href.split("?")[0]!;
     if (seen.has(path)) return;
-    const words = [label, ...(PAGE_WORDS[path] ?? [])].map(searchKey);
-    const exact = words.some((w) => w.includes(q) || (q.length >= 4 && q.includes(w) && w.length >= 4));
-    // Faute de frappe : chaque mot de 4 lettres et plus de la recherche doit ressembler à un mot de la page.
-    const long = q.split(" ").filter((x) => x.length >= 4);
-    const tokens = words.flatMap((w) => w.split(" "));
-    const typo = !exact && long.length > 0 && long.every((x) => tokens.some((t) => t.includes(x) || nearWord(x, t)));
-    if (!exact && !typo) return;
+    const match = matchWords([label, ...(PAGE_WORDS[path] ?? [])], q);
+    if (!match) return;
     seen.add(path);
-    (exact ? items : near).push({ id: `page:${path}`, title: label, detail: where, href });
+    (match === "exact" ? items : near).push({ id: `page:${path}`, title: label, detail: where, href });
   };
   for (const c of categories)
     for (const e of c.entries) {

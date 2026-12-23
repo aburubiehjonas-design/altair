@@ -4,6 +4,8 @@
  * par établissement et par jeton, pour ne pas rappeler Pennylane à chaque page.
  */
 import { hash } from "node:crypto";
+import { TtlCache } from "@/lib/cache/ttl";
+import { cacheOubliable, oublierPartout } from "@/lib/cache/oubli-partage";
 import { db as defaultDb, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { open } from "@/lib/auth/secret-box";
@@ -22,9 +24,10 @@ export interface PlSupplier {
 }
 
 const TTL = 10 * 60 * 1000;
-const cache = new Map<string, { at: number; value: unknown }>();
-/** Vide le cache (tests, et après la création d'un fournisseur). */
-export const clearPennylaneLists = () => cache.clear();
+const cache = new TtlCache<{ value: unknown }>(TTL, 500);
+cacheOubliable("pennylane-listes", () => cache.clear());
+/** Vide le cache de toutes les copies du serveur (tests, et après la création d'un fournisseur ou d'un client). */
+export const clearPennylaneLists = () => oublierPartout("pennylane-listes");
 
 async function cached<T>(
   ctx: AccessContext,
@@ -40,9 +43,9 @@ async function cached<T>(
   const token = open(c.secretEnc);
   const key = `${what}:${establishmentId}:${hash("sha256", token).slice(0, 16)}`;
   const hit = cache.get(key);
-  if (hit && Date.now() - hit.at < TTL) return hit.value as T;
+  if (hit) return hit.value as T;
   const value = await read(token);
-  cache.set(key, { at: Date.now(), value });
+  cache.set(key, { value });
   return value;
 }
 

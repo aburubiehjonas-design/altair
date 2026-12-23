@@ -64,7 +64,8 @@ export default async function PestPage({
           <div className="space-y-4">
             {!c && (
               <Alert tone="warning" title="Aucun contrat enregistré">
-                Ajoutez le contrat de votre prestataire (à droite) pour suivre les passages prévus.
+                Ajoutez le contrat de votre prestataire dans «&nbsp;Contrat du prestataire&nbsp;» pour suivre les
+                passages prévus.
               </Alert>
             )}
             {o.late && (
@@ -79,7 +80,7 @@ export default async function PestPage({
             )}
             <div className="grid grid-cols-3 gap-3">
               <Card>
-                <p className="text-xs font-medium text-muted">Passages sur 12 mois</p>
+                <p className="text-xs font-medium text-muted">Passages sur 12&nbsp;mois</p>
                 <p className="num mt-2 text-h2 font-bold leading-none tracking-tight text-fg">
                   {o.last12}
                   {c?.visitsPerYear ? (
@@ -102,7 +103,7 @@ export default async function PestPage({
                 </p>
               </Card>
             </div>
-            <h2 className="pt-2 text-body font-semibold text-fg">Registre des passages (24 mois)</h2>
+            <h2 className="pt-2 text-body font-semibold text-fg">Registre des passages (24&nbsp;mois)</h2>
             {!o.visits.length ? (
               <EmptyState title="Aucun passage enregistré">
                 Notez le prochain passage du technicien avec le formulaire.
@@ -137,27 +138,27 @@ export default async function PestPage({
                   </div>
                   {v.pests.length > 0 && (
                     <p className="mt-2 text-sm text-fg">
-                      <span className="font-medium">Nuisibles :</span> {v.pests.map(pestLabel).join(", ")}
+                      <span className="font-medium">Nuisibles&nbsp;:</span> {v.pests.map(pestLabel).join(", ")}
                     </p>
                   )}
                   {v.findings && (
                     <p className="mt-1 text-sm text-muted">
-                      <span className="font-medium text-fg">Constat :</span> {v.findings}
+                      <span className="font-medium text-fg">Constat&nbsp;:</span> {v.findings}
                     </p>
                   )}
                   {v.actions && (
                     <p className="mt-1 text-sm text-muted">
-                      <span className="font-medium text-fg">Mesures prises :</span> {v.actions}
+                      <span className="font-medium text-fg">Mesures prises&nbsp;:</span> {v.actions}
                     </p>
                   )}
                   {v.recommendations && (
                     <p className="mt-1 text-sm text-muted">
-                      <span className="font-medium text-fg">Recommandations :</span> {v.recommendations}
+                      <span className="font-medium text-fg">Recommandations&nbsp;:</span> {v.recommendations}
                     </p>
                   )}
                   {v.products && (
                     <p className="mt-1 text-sm text-muted">
-                      <span className="font-medium text-fg">Produits utilisés :</span> {v.products}
+                      <span className="font-medium text-fg">Produits utilisés&nbsp;:</span> {v.products}
                     </p>
                   )}
                   {v.hasSignature && (
@@ -184,7 +185,7 @@ export default async function PestPage({
                       />
                     </div>
                   )}
-                  {v.cancelledAt && <p className="mt-2 text-xs text-muted">Annulé : {v.cancelReason}</p>}
+                  {v.cancelledAt && <p className="mt-2 text-xs text-muted">Annulé&nbsp;: {v.cancelReason}</p>}
                   {!v.cancelledAt && (
                     <div className="mt-3 flex flex-wrap items-start gap-3">
                       {!v.hasSignature && canRecord && (
@@ -210,6 +211,7 @@ export default async function PestPage({
                 <Card>
                   <CardTitle>Noter un passage</CardTitle>
                   <ActionForm
+                    uneFois
                     action={recordVisitAction}
                     hidden={{ establishmentId: est.id }}
                     submit="Enregistrer le passage"
@@ -252,7 +254,7 @@ export default async function PestPage({
                         className="h-auto py-2"
                       />
                       <p className="mt-1 text-xs text-muted">
-                        Facultatif, 5 Mo en tout ; vous pourrez en ajouter d&apos;autres sur le passage.
+                        Facultatif, 5&nbsp;Mo en tout&nbsp;; vous pourrez en ajouter d&apos;autres sur le passage.
                       </p>
                     </div>
                     <label className="flex items-start gap-2 rounded-xl border border-border bg-surface-2/60 p-3 text-sm text-fg">
@@ -341,7 +343,7 @@ export default async function PestPage({
                         Voir le plan des pièges
                       </a>
                     ) : (
-                      <span className="text-muted">Plan des pièges : Donnée manquante</span>
+                      <span className="text-muted">Plan des pièges&nbsp;: Donnée manquante</span>
                     )}
                   </li>
                   <li className="pt-1">
@@ -449,7 +451,7 @@ export default async function PestPage({
                       </div>
                     )}
                     <div>
-                      <Label htmlFor="pc-plan">Plan des pièges (photo ou PDF, 5 Mo)</Label>
+                      <Label htmlFor="pc-plan">Plan des pièges (photo ou PDF, 5&nbsp;Mo)</Label>
                       <Input
                         id="pc-plan"
                         name="trapPlan"
@@ -474,7 +476,7 @@ export default async function PestPage({
                 !c && <p className="text-sm text-muted">Donnée manquante.</p>
               )}
               <p className="mt-3 text-xs leading-relaxed text-muted">
-                Le n° Certibiocide figure sur le certificat du technicien ou de l&apos;entreprise : demandez-le au
+                Le n° Certibiocide figure sur le certificat du technicien ou de l&apos;entreprise&nbsp;: demandez-le au
                 prestataire. La fréquence des passages est celle du contrat, à valider avec votre plan de maîtrise
                 sanitaire.
               </p>

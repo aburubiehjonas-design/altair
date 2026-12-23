@@ -71,7 +71,7 @@ export function StarterCard({ facts, query, canManage }: { facts: StarterFacts; 
           href={`/haccp/importer${query}`}
           className="mt-3 inline-flex min-h-11 items-center text-sm font-medium text-accent hover:underline"
         >
-          Vous aviez un autre logiciel ? Importer l&apos;historique
+          Vous aviez un autre logiciel&nbsp;? Importer l&apos;historique
         </Link>
       )}
     </section>

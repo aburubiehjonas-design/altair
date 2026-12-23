@@ -27,6 +27,17 @@ describe("HACCP : saisie gardée en cas de coupure de réseau", () => {
     }
     expect(bad).toEqual([]);
   });
+  it("bon de passage nuisibles signé par lien public : constat et signature gardés, une seule signature", () => {
+    const form = readFileSync("src/app/nuisibles/[jeton]/form.tsx", "utf8");
+    expect(form).toMatch(
+      /sansCoupure\(\(p: TechState, f: FormData\) => avecDelai\(signVisitAction\(token, p, f\), 20_000\), \{ uneFois: true \}\)/,
+    );
+    expect(form).toContain("onSubmit={submit}");
+    // « Aucune activité » : la liste des nuisibles ne part pas, elle ne peut pas contredire le constat (C01-041).
+    expect(form).toContain('disabled={activity === "aucune"}');
+    // Sans compte ni organisation, la clé d'envoi ne protège pas : `signVisit` reconnaît la même signature renvoyée.
+    expect(readFileSync("src/lib/services/haccp/pest-control.ts", "utf8")).toContain("alreadySigned(token, ");
+  });
   it("durées de conservation : l'envoi ligne par ligne est protégé", () => {
     expect(readFileSync(`${ROOT}/etiquettes/conservation/shelf-row.tsx`, "utf8")).toContain(
       "sansCoupure(saveShelfLifeAction)",
@@ -45,5 +56,12 @@ describe("HACCP : saisie gardée en cas de coupure de réseau", () => {
       expect(src).toMatch(new RegExp(String.raw`avecDelai\(\s*${a}\(`));
       expect(src).toContain('fd.set("clientRef", clientRef)');
     }
+  });
+  it("listes de contrôle et « C'est fait » de l'accueil : même délai, sans attendre la requête en suspens (v0.896)", () => {
+    const list = readFileSync(`${ROOT}/checklists/fill-form.tsx`, "utf8");
+    expect(list).toMatch(/avecDelai\(\s*submitChecklistAction\(/);
+    expect(list).toContain("useEnvoiGarde(");
+    expect(list).toContain('name="clientRef"');
+    expect(readFileSync(`${ROOT}/offline-sync.tsx`, "utf8")).not.toContain("useActionState(");
   });
 });

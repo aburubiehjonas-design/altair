@@ -172,7 +172,9 @@ export async function decideRequestAction(_p: FormState, f: FormData): Promise<F
   const s = await requirePage("team.manage");
   const accept = str(f, "decision") === "accept";
   try {
-    await decideAbsenceRequest(s.ctx, str(f, "id"), accept, str(f, "note"));
+    await decideAbsenceRequest(s.ctx, str(f, "id"), accept, str(f, "note"), undefined, {
+      holidaysOff: str(f, "holidaysOff") === "1",
+    });
   } catch (e) {
     return fail(e);
   }

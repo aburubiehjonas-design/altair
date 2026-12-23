@@ -1,13 +1,13 @@
 import type { Metadata } from "next";
 import { lateEntryText } from "@/lib/haccp/offline-time";
 import Link from "next/link";
-import { PhoneMore } from "@/components/ui/phone-more";
 import { Download } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { listEquipment, listReadings } from "@/lib/services/haccp/haccp";
 import { equipmentKindLabel, formatRange, formatTemperature } from "@/lib/haccp/rules";
 import { Alert, Badge, Card, EmptyState, PageHeader, tableClass } from "@/components/ui/primitives";
+import { PhoneMore } from "@/components/ui/phone-more";
 import { ScopeFilter } from "@/components/shell/period-filter";
 import { loadScope } from "../../scope-data";
 import { cancelReadingAction } from "../actions";
@@ -92,7 +92,7 @@ export default async function TemperaturesPage({
             ))}
           </select>
         </div>
-        <label className="flex h-9 items-center gap-2 px-1 text-meta font-medium text-fg">
+        <label className="flex min-h-11 items-center gap-2 px-1 text-meta font-medium text-fg">
           <input
             type="checkbox"
             className="h-5 w-5 shrink-0 appearance-none rounded-md border-2 border-border-strong bg-field checked:border-accent checked:bg-accent checked:shadow-[inset_0_0_0_3px_var(--field)]"
@@ -123,61 +123,58 @@ export default async function TemperaturesPage({
         </p>
         {!rows.length ? (
           <EmptyState title="Aucun relevé sur la période">
-            Rien pour l&apos;instant : aucun relevé n&apos;a été enregistré.{" "}
+            Rien pour l&apos;instant&nbsp;: aucun relevé n&apos;a été enregistré.{" "}
             <Link href="/haccp/releves" className="text-accent underline underline-offset-2">
               Faire les relevés
             </Link>
           </EmptyState>
         ) : (
           <>
-            {/* Téléphone (audit 360° C01-007) : la température sortait de l'écran dans le tableau ; une ligne par relevé. */}
-            <div className="sm:hidden">
-              <PhoneMore key={`${qs}-${page}`} count={shown.length}>
-                <ul className="divide-y divide-border" data-readings-list>
-                  {shown.map(({ reading: r, equipmentName, establishmentName, by }) => {
-                    const late = lateEntryText(r.readAt, r.createdAt);
-                    return (
-                      <li key={r.id} className={`py-3 ${r.cancelledAt ? "opacity-50" : ""}`}>
-                        <div className="flex items-baseline justify-between gap-3">
-                          <p className="min-w-0 font-medium text-fg">{equipmentName}</p>
-                          <p className={`num shrink-0 font-semibold ${r.conform ? "text-fg" : "text-danger"}`}>
-                            {formatTemperature(r.temperature)}
-                          </p>
-                        </div>
-                        <p className="text-xs text-muted">
-                          <span className="num">{fmtDateTime(r.readAt)}</span>
-                          {scope.establishments.length > 1 && ` · ${establishmentName}`} · {by}
-                        </p>
-                        <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted">
-                          {r.conform ? <Badge tone="success">Conforme</Badge> : <Badge tone="danger">Hors plage</Badge>}
-                          <span>Plage {formatRange(r.tempMin, r.tempMax)}</span>
-                          {late && <Badge tone="warning">en retard</Badge>}
-                          {canManage && !r.cancelledAt && (
-                            <span className="ml-auto">
-                              <CancelForm id={r.id} action={cancelReadingAction} />
-                            </span>
-                          )}
-                        </div>
-                        {r.correctiveAction && <p className="mt-1 text-xs text-muted">Action : {r.correctiveAction}</p>}
-                        {r.comment && <p className="mt-1 text-xs text-muted">{r.comment}</p>}
-                        {(late || r.enteredOffline) && (
-                          <p className="mt-1 text-xs text-muted">
-                            {[r.enteredOffline && "Saisi hors ligne (heure de l'appareil)", late]
-                              .filter(Boolean)
-                              .join(", ")}
-                          </p>
-                        )}
-                        {r.cancelledAt && (
-                          <p className="mt-1 text-xs">
-                            <Badge>annulé</Badge> {r.cancelReason}
-                          </p>
-                        )}
-                      </li>
-                    );
-                  })}
-                </ul>
-              </PhoneMore>
-            </div>
+            {/* Appli HACCP, tour 2 : au téléphone, la température et la conformité étaient hors de l'écran, à droite. */}
+            <PhoneMore count={shown.length}>
+              <ul className="divide-y divide-border sm:hidden" data-readings-list>
+                {shown.map(({ reading: r, equipmentName, establishmentName, by }) => (
+                  <li key={r.id} className={`py-3 ${r.cancelledAt ? "opacity-50" : ""}`}>
+                    <div className="flex items-baseline justify-between gap-3">
+                      <p className="min-w-0 font-medium text-fg">{equipmentName}</p>
+                      <p className={`num shrink-0 font-semibold ${r.conform ? "text-fg" : "text-danger"}`}>
+                        {formatTemperature(r.temperature)}
+                      </p>
+                    </div>
+                    <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted">
+                      <span className="num">{fmtDateTime(r.readAt)}</span>
+                      {scope.establishments.length > 1 && <span>· {establishmentName}</span>}
+                      {by && <span>· {by}</span>}
+                      {r.conform ? <Badge tone="success">Conforme</Badge> : <Badge tone="danger">Hors plage</Badge>}
+                      {lateEntryText(r.readAt, r.createdAt) && <Badge tone="warning">en retard</Badge>}
+                    </p>
+                    {!r.conform && (
+                      <p className="mt-1 text-xs text-muted">Plage&nbsp;: {formatRange(r.tempMin, r.tempMax)}</p>
+                    )}
+                    {r.correctiveAction && (
+                      <p className="mt-1 text-xs text-muted">Action&nbsp;: {r.correctiveAction}</p>
+                    )}
+                    {r.comment && <p className="mt-1 text-xs text-muted">{r.comment}</p>}
+                    {(r.enteredOffline || lateEntryText(r.readAt, r.createdAt)) && (
+                      <p className="mt-1 text-xs text-muted">
+                        {[
+                          r.enteredOffline && "Saisi hors ligne (heure de l'appareil)",
+                          lateEntryText(r.readAt, r.createdAt),
+                        ]
+                          .filter(Boolean)
+                          .join(", ")}
+                      </p>
+                    )}
+                    {r.cancelledAt && (
+                      <p className="mt-1 text-xs">
+                        <Badge>annulé</Badge> {r.cancelReason}
+                      </p>
+                    )}
+                    {canManage && !r.cancelledAt && <CancelForm id={r.id} action={cancelReadingAction} />}
+                  </li>
+                ))}
+              </ul>
+            </PhoneMore>
             <div className="hidden overflow-x-auto sm:block">
               <table className={tableClass}>
                 <thead>
@@ -188,7 +185,9 @@ export default async function TemperaturesPage({
                     <th>Plage</th>
                     <th>Conformité</th>
                     <th>Fait par</th>
-                    <th></th>
+                    <th>
+                      <span className="sr-only">Actions</span>
+                    </th>
                   </tr>
                 </thead>
                 <tbody>
@@ -202,19 +201,18 @@ export default async function TemperaturesPage({
                         {equipmentName}
                         <p className="text-xs text-muted">{equipmentKindLabel(equipmentKind)}</p>
                       </td>
-                      <td className={`num text-right font-medium ${r.conform ? "" : "text-danger"}`}>
+                      <td className={`num whitespace-nowrap text-right font-medium ${r.conform ? "" : "text-danger"}`}>
                         {formatTemperature(r.temperature)}
                       </td>
-                      <td className="text-xs text-muted">{formatRange(r.tempMin, r.tempMax)}</td>
+                      <td className="whitespace-nowrap text-xs text-muted">{formatRange(r.tempMin, r.tempMax)}</td>
                       <td>
                         {r.conform ? <Badge tone="success">Conforme</Badge> : <Badge tone="danger">Hors plage</Badge>}
                         {r.correctiveAction && (
-                          <p className="mt-1 max-w-64 text-xs text-muted">Action : {r.correctiveAction}</p>
+                          <p className="mt-1 max-w-64 text-xs text-muted">Action&nbsp;: {r.correctiveAction}</p>
                         )}
                         {r.comment && <p className="mt-1 max-w-64 text-xs text-muted">{r.comment}</p>}
                         {lateEntryText(r.readAt, r.createdAt) ? (
                           <p className="mt-1 text-xs text-warning">
-                            <Badge tone="warning">en retard</Badge>{" "}
                             {r.enteredOffline ? "Saisi hors ligne (heure de l'appareil), " : ""}
                             {lateEntryText(r.readAt, r.createdAt)}
                           </p>

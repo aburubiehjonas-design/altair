@@ -26,7 +26,10 @@ export function TraceForm({
   /** Compléter une étiquette prise en rafale : la photo d'origine est reprise. */
   complete?: { id: string; usage: string; photoIds: string[] };
 }) {
-  const [s, dispatch, pending] = useActionState(sansCoupure(complete ? completeTraceAction : recordTraceAction), idle);
+  const [s, dispatch, pending] = useActionState(
+    sansCoupure(complete ? completeTraceAction : recordTraceAction, { uneFois: !complete }),
+    idle,
+  );
   const [usage, setUsage] = useState(complete?.usage ?? "reception");
   const [busy, setBusy] = useState(false);
   const [picked, setPicked] = useState<string[]>([]);
@@ -129,7 +132,7 @@ export function TraceForm({
       )}
       <fieldset className="min-w-0">
         <legend className="mb-1.5 text-meta font-medium text-fg">Moment</legend>
-        <div className="grid grid-cols-3 gap-2">
+        <div className="grid grid-cols-2 gap-2">
           {usages.map((u) => (
             <button
               key={u.code}

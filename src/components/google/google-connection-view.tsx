@@ -244,7 +244,9 @@ export async function GoogleConnectionView({ s, back }: { s: Session; back: stri
                   </div>
                   {e.location && (
                     <p className="text-xs text-muted">
-                      {e.lastSyncAt ? `Dernière lecture : ${stamp(e.lastSyncAt)}` : "Pas encore lue"}
+                      {e.lastSyncAt
+                        ? `${e.lastError ? "Dernier essai" : "Dernière lecture"} : ${stamp(e.lastSyncAt)}`
+                        : "Pas encore lue"}
                       {e.lastSync
                         ? ` · ${pluriel(e.lastSync.added, "ajouté")}, ${e.lastSync.updated} mis à jour, ${pluriel(e.lastSync.linked, "rattaché")}${e.lastSync.truncated ? " · anciens avis en cours d'import (1 000 de plus à chaque lecture, chaque minute)" : ""}`
                         : ""}
