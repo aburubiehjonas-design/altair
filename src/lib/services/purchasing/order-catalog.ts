@@ -428,11 +428,16 @@ export interface CartResult {
   pendingApproval?: string;
   /** Panier déjà reçu avec ce même identifiant d'envoi : rien n'a été recréé ni renvoyé (ACH100-05). */
   alreadySubmitted?: boolean;
+  /** Même contenu déjà commandé depuis moins de 5 minutes par un autre envoi : dit à la personne. */
+  sameCart?: boolean;
 }
 
 /** Panier déjà reçu (ACH100-05) : commandes créées par le premier envoi. */
 class CartAlreadySubmitted extends Error {
-  constructor(readonly orderIds: string[]) {
+  constructor(
+    readonly orderIds: string[],
+    readonly twin = false,
+  ) {
     super("Panier déjà envoyé");
   }
 }
@@ -602,7 +607,10 @@ export async function submitCart(
   try {
     created = await createCartOrders();
   } catch (e) {
-    if (e instanceof CartAlreadySubmitted) return alreadySubmittedResults(ctx, e.orderIds, dbx);
+    if (e instanceof CartAlreadySubmitted) {
+      const done = await alreadySubmittedResults(ctx, e.orderIds, dbx);
+      return e.twin ? done.map((x) => ({ ...x, sameCart: true })) : done;
+    }
     throw e;
   }
   async function createCartOrders() {
@@ -618,7 +626,7 @@ export async function submitCart(
           sql`select pg_advisory_xact_lock(hashtext(${`altair:cart:${data.establishmentId}:${fingerprint}`}))`,
         );
         const twin = await sameCartOrders(t, ctx.organizationId, data.establishmentId, fingerprint);
-        if (twin) throw new CartAlreadySubmitted(twin);
+        if (twin) throw new CartAlreadySubmitted(twin, true);
       }
       const out: { id: string; supplierId: string; expectedDate: string }[] = [];
       for (const [sid, lines] of groups) {
