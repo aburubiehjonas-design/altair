@@ -86,8 +86,18 @@ export default async function MyPlanningAppLayout({ children }: { children: Reac
   }
   // Cloche (audit 360°, chantier 16) : un compte « Mon planning » seul recevait des notifications sans pouvoir les lire.
   const bell = ctx ? <NotificationBell initial={notes} href="/mon-planning/notifications" /> : null;
+  // Heure de préparation de la page, gardée avec la copie lue sans réseau.
+  const savedAt = new Date()
+    .toLocaleString("fr-FR", {
+      timeZone: "Europe/Paris",
+      day: "2-digit",
+      month: "2-digit",
+      hour: "2-digit",
+      minute: "2-digit",
+    })
+    .replace(" ", " à ");
   const logout = (
-    <form action={logoutAction}>
+    <form action={logoutAction} data-deconnexion>
       <InstalledAppField />
       <button
         type="submit"
@@ -129,7 +139,7 @@ export default async function MyPlanningAppLayout({ children }: { children: Reac
             <NavProgress />
             <DayWatch />
           </Suspense>
-          <OfflinePlanning />
+          <OfflinePlanning savedAt={savedAt} />
           {storeApp && <StoreAppUpdate />}
           {storeApp && <PullToRefresh />}
           {ctx && storeApp && <AppPushBridge />}

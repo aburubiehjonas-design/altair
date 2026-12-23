@@ -17,6 +17,9 @@ export async function retouchePhoto(file: Blob, name = "photo"): Promise<File> {
     c.height = Math.round(bmp.height * k);
     const ctx = c.getContext("2d", { willReadFrequently: true });
     if (!ctx) return keep;
+    // Le JPEG n'a pas de transparence : sans ce fond, un grand PNG détouré arrivait sur fond noir.
+    ctx.fillStyle = "#fff";
+    ctx.fillRect(0, 0, c.width, c.height);
     ctx.drawImage(bmp, 0, 0, c.width, c.height);
     bmp.close();
     const img = ctx.getImageData(0, 0, c.width, c.height);

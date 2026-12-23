@@ -1,3 +1,4 @@
+import { PHONE_CARDS } from "@/components/ui/phone-cards";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Plus } from "lucide-react";
@@ -55,7 +56,7 @@ export default async function CreditRequestsPage({
           )
         }
       />
-      <div className="mb-6 grid gap-4 sm:grid-cols-2">
+      <div className="mb-6 grid grid-cols-2 gap-3 max-sm:[&>*]:p-4 sm:gap-4">
         <Card>
           <p className="text-meta font-medium text-muted">Reste à récupérer</p>
           <p className="num mt-2.5 text-h2 font-bold leading-none tracking-[-0.035em] text-fg">{formatEUR(pending)}</p>
@@ -120,9 +121,7 @@ export default async function CreditRequestsPage({
         ) : (
           <div className="overflow-x-auto">
             {/* Tour 17 (v0.881) : au téléphone, une carte par demande (montants et statut étaient hors de l'écran, à droite). */}
-            <table
-              className={`${tableClass} max-md:block max-md:w-full max-md:[&_tbody]:block max-md:[&_tbody_tr]:block max-md:[&_tbody_tr]:border-b max-md:[&_tbody_tr]:border-border max-md:[&_tbody_tr]:py-2 max-md:[&_td:empty]:hidden max-md:[&_td]:flex max-md:[&_td]:justify-between max-md:[&_td]:gap-3 max-md:[&_td]:border-0 max-md:[&_td]:py-0.5 max-md:[&_td[data-label]]:before:shrink-0 max-md:[&_td[data-label]]:before:text-muted max-md:[&_td[data-label]]:before:content-[attr(data-label)] max-md:[&_thead]:sr-only`}
-            >
+            <table className={`${tableClass} ${PHONE_CARDS}`}>
               <thead>
                 <tr>
                   <th>N°</th>

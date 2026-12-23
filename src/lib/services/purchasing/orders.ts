@@ -845,6 +845,34 @@ export async function receiveOrder(ctx: AccessContext, id: string, input: Recept
   return total;
 }
 
+/**
+ * Réception renvoyée après une réponse perdue (Wi-Fi sans Internet, chantier appli Commande du 23/12/2026) : la même
+ * personne, la même date et les mêmes quantités et prix reçus. Vrai : elle est déjà enregistrée, ce n'est pas un refus.
+ */
+export async function receptionAlreadySaved(
+  ctx: AccessContext,
+  id: string,
+  input: Pick<ReceptionInput, "receivedDate" | "lines">,
+  dbx: DB = defaultDb,
+): Promise<boolean> {
+  assertPermission(ctx, "purchases.manage");
+  const o = await loadOrder(ctx, id, dbx);
+  if (!o || o.status !== "received" || o.receivedBy !== ctx.userId || o.receivedDate !== input.receivedDate)
+    return false;
+  const lines = await dbx.select().from(schema.purchaseOrderLines).where(eq(schema.purchaseOrderLines.orderId, id));
+  const same = (a: string | null, b: string) => {
+    const n = b.trim().replace(",", ".");
+    return a !== null && /^\d+(\.\d+)?$/.test(n) && new D(a).minus(n).abs().lt("0.0001");
+  };
+  return (
+    lines.length === input.lines.length &&
+    lines.every((l) => {
+      const g = input.lines.find((x) => x.lineId === l.id);
+      return !!g && same(l.receivedQuantity, g.receivedQuantity) && same(l.receivedUnitPriceHt, g.receivedUnitPriceHt);
+    })
+  );
+}
+
 /** Quantité restant à livrer par ligne (commandé − reçu), seulement les lignes avec un manquant. */
 export function missingQuantities<L extends { id: string; quantity: string }>(
   lines: readonly L[],

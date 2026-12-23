@@ -2,14 +2,14 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
-import { REQUEST_STATUS_LABEL, listAbsenceRequests } from "@/lib/services/team/employee-space";
+import { REQUEST_STATUS_LABEL, holidaysInRequest, listAbsenceRequests } from "@/lib/services/team/employee-space";
 import { listEstablishments } from "@/lib/services/account/structure";
 import { absenceLabel } from "@/lib/team/planning";
 import { ActionForm } from "@/components/ui/action-form";
 import { Badge, Card, CardTitle, EmptyState, Input, PageHeader } from "@/components/ui/primitives";
 import { decideRequestAction } from "../space-actions";
 import { leaveBalancesFor, type LeaveRow } from "@/lib/services/team/leave";
-import { fmtDays, fmtRestHours, isNegative } from "@/lib/team/leave";
+import { cpDaysBetween, fmtDays, fmtRestHours, isNegative } from "@/lib/team/leave";
 
 export const metadata: Metadata = { title: "Demandes d'absence" };
 const day = (d: string) => d.split("-").reverse().join("/");
@@ -54,48 +54,69 @@ export default async function AbsenceRequests() {
         </EmptyState>
       ) : (
         <div className="grid gap-4 lg:grid-cols-2">
-          {pending.map(({ r, firstName, lastName, team }) => (
-            <Card key={r.id}>
-              <CardTitle
-                hint={`${team} · demandé le ${r.createdAt.toLocaleDateString("fr-FR", { timeZone: "Europe/Paris" })}`}
-              >
-                {firstName} {lastName}
-              </CardTitle>
-              <p className="text-sm">
-                <strong>{absenceLabel(r.kind)}</strong> {period(r)}
-              </p>
-              {r.comment && <p className="mt-1 text-sm text-muted">« {r.comment} »</p>}
-              <LeaveHint b={balances.get(r.employeeId)} kind={r.kind} />
-              {canManage && (
-                <div className="mt-3 flex flex-wrap items-start gap-2">
-                  <ActionForm
-                    action={decideRequestAction}
-                    hidden={{ id: r.id, decision: "accept" }}
-                    submit="Accepter"
-                    className="space-y-1"
-                  />
-                  <ActionForm
-                    action={decideRequestAction}
-                    hidden={{ id: r.id, decision: "refuse" }}
-                    submit="Refuser"
-                    className="flex flex-wrap items-start gap-2 space-y-0"
-                    buttonClass="inline-flex h-10 items-center rounded-btn border border-border bg-surface px-4 text-sm font-semibold text-fg shadow-xs hover:border-danger hover:text-danger"
-                  >
-                    <label htmlFor={`note-${r.id}`} className="sr-only">
-                      Motif du refus
-                    </label>
-                    <Input
-                      id={`note-${r.id}`}
-                      name="note"
-                      maxLength={500}
-                      placeholder="Motif du refus (facultatif)"
-                      className="h-9 w-56"
-                    />
-                  </ActionForm>
-                </div>
-              )}
-            </Card>
-          ))}
+          {pending.map(({ r, firstName, lastName, team, postalCode }) => {
+            const unit = balances.get(r.employeeId)?.cp.unit ?? "ouvrables";
+            const holidays = holidaysInRequest(r, unit, postalCode);
+            return (
+              <Card key={r.id}>
+                <CardTitle
+                  hint={`${team} · demandé le ${r.createdAt.toLocaleDateString("fr-FR", { timeZone: "Europe/Paris" })}`}
+                >
+                  {firstName} {lastName}
+                </CardTitle>
+                <p className="text-sm">
+                  <strong>{absenceLabel(r.kind)}</strong> {period(r)}
+                </p>
+                {r.comment && <p className="mt-1 text-sm text-muted">« {r.comment} »</p>}
+                {r.kind === "conge_paye" && (
+                  <p className="mt-1 text-xs text-muted" data-request-days>
+                    Compte pour {fmtDays(cpDaysBetween(r, unit))} de congés payés
+                    {holidays.length > 0 &&
+                      `, dont ${holidays.map((h) => `${h.label} (${day(h.date).slice(0, 5)})`).join(", ")}`}
+                  </p>
+                )}
+                <LeaveHint b={balances.get(r.employeeId)} kind={r.kind} />
+                {canManage && (
+                  <div className="mt-3 flex flex-wrap items-start gap-2">
+                    <ActionForm
+                      action={decideRequestAction}
+                      hidden={{ id: r.id, decision: "accept" }}
+                      submit="Accepter"
+                      className="space-y-2"
+                    >
+                      {holidays.length > 0 && (
+                        <label className="flex max-w-sm items-start gap-2 text-sm">
+                          <input type="checkbox" name="holidaysOff" value="1" className="mt-0.5 size-5 shrink-0" />
+                          <span>
+                            Restaurant fermé {holidays.length > 1 ? "ces jours fériés" : "ce jour férié"} : ne pas
+                            {holidays.length > 1 ? " les" : " le"} compter en congés
+                          </span>
+                        </label>
+                      )}
+                    </ActionForm>
+                    <ActionForm
+                      action={decideRequestAction}
+                      hidden={{ id: r.id, decision: "refuse" }}
+                      submit="Refuser"
+                      className="flex flex-wrap items-start gap-2 space-y-0"
+                      buttonClass="inline-flex h-10 items-center rounded-btn border border-border bg-surface px-4 text-sm font-semibold text-fg shadow-xs hover:border-danger hover:text-danger"
+                    >
+                      <label htmlFor={`note-${r.id}`} className="sr-only">
+                        Motif du refus
+                      </label>
+                      <Input
+                        id={`note-${r.id}`}
+                        name="note"
+                        maxLength={500}
+                        placeholder="Motif du refus (facultatif)"
+                        className="h-9 w-56"
+                      />
+                    </ActionForm>
+                  </div>
+                )}
+              </Card>
+            );
+          })}
         </div>
       )}
       {decided.length > 0 && (

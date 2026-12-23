@@ -21,6 +21,14 @@ import { Stepper } from "@/components/ui/stepper";
 import { D, Money, deliveryFee, formatEUR, formatUnitPrice, type DeliveryFeeRule } from "@/lib/finance";
 import { frNum, isNum, normNum } from "@/lib/ui/quantity-input";
 import { useKeptSubmit } from "@/components/ui/kept-submit";
+import { useEnvoiGarde } from "@/lib/react/use-envoi-garde";
+import { useStored, writeStored } from "@/lib/react/use-stored";
+import { isRedirect } from "@/lib/purchasing/offline-send";
+import {
+  parseReceptionDraft,
+  type ReceptionDraft,
+  type ReceptionExtra as Extra,
+} from "@/lib/purchasing/reception-draft";
 import { MinimumBar } from "@/components/purchasing/minimum-bar";
 
 const idle: OrderState = { status: "idle", message: null };
@@ -182,6 +190,9 @@ export function otherRow(o: OtherItem, supplierName: string): CatalogRow {
   };
 }
 
+/** Produits dessinés d'un coup dans un brouillon de commande. */
+const ORDER_STEP = 40;
+
 export function OrderEditor({
   orderId,
   catalog,
@@ -214,7 +225,10 @@ export function OrderEditor({
     const extra = others
       .filter((o) => initial.lines.some((l) => l.itemId === o[0]))
       .map((o) => otherRow(o, supplier.name));
-    return [...catalog, ...extra];
+    // Produits déjà commandés en tête (appli Commande) : avec 200 produits au catalogue, ils se perdaient dans la liste.
+    const ordered = new Set(initial.lines.map((l) => l.itemId));
+    const all = [...catalog, ...extra];
+    return [...all.filter((r) => ordered.has(r.itemId)), ...all.filter((r) => !ordered.has(r.itemId))];
   }, [catalog, others, initial.lines, supplier.name]);
   const [rows, setRows] = useState<CatalogRow[]>(startRows);
   const [values, setValues] = useState<Record<string, { amount: string; price: string }>>(() =>
@@ -224,6 +238,7 @@ export function OrderEditor({
     ]),
   );
   const [q, setQ] = useState("");
+  const [limit, setLimit] = useState(ORDER_STEP);
   const [onlyFilled, setOnlyFilled] = useState(false);
   const [toAdd, setToAdd] = useState("");
   const [showOthers, setShowOthers] = useState(false);
@@ -278,6 +293,8 @@ export function OrderEditor({
       })),
   });
   const shown = rows.filter((r) => (!q || trouve(r.name, q) || trouve(r.supplierRef, q)) && (!onlyFilled || lineHt(r)));
+  // Liste ouverte par pas (appli Commande) : 40 produits, les autres à la demande ; une ligne remplie reste toujours visible.
+  const drawn = shown.filter((r, i) => i < limit || !!values[r.itemId]?.amount);
   const loadSuggestions = () =>
     setValues((v) => {
       const n = { ...v };
@@ -290,7 +307,7 @@ export function OrderEditor({
     const found = others.find((x) => x[0] === toAdd);
     if (!found || rows.some((r) => r.itemId === found[0])) return;
     const o = otherRow(found, supplier.name);
-    setRows((rs) => [...rs, o]);
+    setRows((rs) => [o, ...rs]);
     set(o.itemId, { amount: "", price: o.price ? fmtQ(o.price) : "" });
     setToAdd("");
   };
@@ -360,7 +377,7 @@ export function OrderEditor({
             <span className="text-right">Montant HT</span>
           </div>
           <ul className="divide-y divide-border/60">
-            {shown.map((r) => {
+            {drawn.map((r) => {
               const v = values[r.itemId] ?? { amount: "", price: "" };
               const ht = lineHt(r);
               const orderUnit = r.packSize ? `${r.packLabel ?? "colis"} × ${fmtQ(r.packSize)} ${r.unit}` : r.unit;
@@ -456,6 +473,19 @@ export function OrderEditor({
               );
             })}
           </ul>
+          {shown.length > drawn.length && (
+            <div className="border-t border-border p-3">
+              <Button
+                type="button"
+                variant="secondary"
+                className="w-full"
+                onClick={() => setLimit((n) => n + ORDER_STEP)}
+                data-order-more
+              >
+                Afficher plus de produits ({shown.length - drawn.length})
+              </Button>
+            </div>
+          )}
           <p className="border-t border-border px-3 py-2 text-xs text-muted">
             Prix prérempli : offre de ce fournisseur si elle existe (« offre »), sinon dernier prix connu (« dernier »),
             sinon prix catalogue (« cat. »). Survolez l&apos;étiquette pour le détail.
@@ -569,8 +599,6 @@ export function OrderEditor({
   );
 }
 
-type Extra = { note?: string; kind?: string; dlc?: string; lot?: string };
-
 export function ReceptionForm({
   orderId,
   lines: rawLines,
@@ -598,8 +626,23 @@ export function ReceptionForm({
   prefill?: Record<string, { quantity: string; unitPriceHt: string | null }> | null;
   deliveryNoteNumber?: string | null;
 }) {
-  const [s, a, p] = useActionState(sansCoupure(receiveOrderAction), idle);
   const offline = useOfflineQueue(`reception.${orderId}`, receiveOrderAction);
+  const { guard } = offline;
+  // Brouillon de réception (chantier appli Commande, 23/12/2026) : appli fermée au milieu d'une livraison de 30 produits,
+  // tout était à refaire. La saisie reste sur l'appareil jusqu'à l'enregistrement.
+  const draftKey = `altair.reception.${orderId}`;
+  const send = useMemo(() => {
+    const guarded = guard(receiveOrderAction);
+    return async (prev: OrderState, f: FormData) => {
+      try {
+        return await guarded(prev, f);
+      } catch (e) {
+        if (isRedirect(e)) writeStored(draftKey, null);
+        throw e;
+      }
+    };
+  }, [guard, draftKey]);
+  const [s, a, p] = useEnvoiGarde(send, idle);
   const aSubmit = useKeptSubmit(s, a);
   const lines = rawLines.map(inPacks);
   const [vals, setVals] = useState(() =>
@@ -643,6 +686,23 @@ export function ReceptionForm({
   const [extra, setExtra] = useState<Record<string, Extra>>({});
   const [done, setDone] = useState<Set<string>>(() => new Set());
   const [openId, setOpenId] = useState<string | null>(null);
+  const storedDraft = useStored(draftKey);
+  const [draftSeen, setDraftSeen] = useState(false);
+  const found = useMemo(
+    () =>
+      draftSeen
+        ? null
+        : parseReceptionDraft(
+            storedDraft,
+            rawLines.map((l) => l.id),
+          ),
+    [draftSeen, storedDraft, rawLines],
+  );
+  /** Garde la saisie d'un produit (à la fermeture de sa fenêtre). */
+  const keepDraft = (doneIds: Set<string>) => {
+    setDraftSeen(true);
+    writeStored(draftKey, JSON.stringify({ vals, temps, extra, done: [...doneIds] } satisfies ReceptionDraft));
+  };
   const openLine = lines.find((l) => l.id === openId) ?? null;
   const cold = haccp ? lines.filter((l) => l.temp) : [];
   /** Surgelés et glaces : la valeur saisie est négative (clavier du téléphone sans signe moins). */
@@ -671,6 +731,36 @@ export function ReceptionForm({
       className="space-y-4"
     >
       <OfflineNotice queue={offline} what="la réception" />
+      {found && !offline.waiting && (
+        <Alert tone="warning" title="Une réception commencée a été retrouvée sur cet appareil">
+          <div className="mt-2 flex flex-wrap gap-2" data-reception-draft>
+            <Button
+              type="button"
+              size="sm"
+              onClick={() => {
+                setVals((v) => ({ ...v, ...found.vals }));
+                setTemps(found.temps);
+                setExtra(found.extra);
+                setDone(new Set(found.done));
+                setDraftSeen(true);
+              }}
+            >
+              Reprendre
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              variant="ghost"
+              onClick={() => {
+                writeStored(draftKey, null);
+                setDraftSeen(true);
+              }}
+            >
+              Recommencer
+            </Button>
+          </div>
+        </Alert>
+      )}
       <input type="hidden" name="id" value={orderId} />
       {/* A-05 (audit Achats 14/12) : la réception commence par les produits ; date, heure et BL sont déjà remplis. */}
       <details className="rounded-xl border border-border px-4 py-2 text-sm" data-reception-details>
@@ -743,7 +833,8 @@ export function ReceptionForm({
                     {(gap || priceGap) && (
                       <>
                         {" "}
-                        · reçu {v.q} {l.unit} à {v.p} €
+                        · reçu {v.q} {l.unit}
+                        {priceGap && ` à ${v.p.trim() || "…"} €`}
                       </>
                     )}
                     {x.note && <> · « {x.note} »</>}
@@ -963,7 +1054,9 @@ export function ReceptionForm({
                     type="button"
                     disabled={!okNum(v.q) || !okNum(v.p)}
                     onClick={() => {
-                      setDone((d) => new Set(d).add(l.id));
+                      const next = new Set(done).add(l.id);
+                      setDone(next);
+                      keepDraft(next);
                       setOpenId(null);
                     }}
                     data-reception-save
