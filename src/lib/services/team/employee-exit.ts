@@ -147,11 +147,11 @@ export async function offboardEmployee(
       .where(eq(schema.employees.id, employee.id));
     const name = emp ? `${emp.first} ${emp.last || emp.birth}`.trim() : "un salarié sorti";
     await dispatchNotification(tx, org, managers, {
-      category: "systeme",
+      category: "securite",
       kind: "acces_conserve",
       title: `Accès à retirer : ${name}`,
       body: "Ce salarié est sorti des effectifs mais garde son accès à ALTAIR. Retirez-le dans Administration › Membres.",
-      href: "/administration",
+      href: "/administration/membres",
     });
   }
   if (outcome.pinRemoved || membership !== "none") {

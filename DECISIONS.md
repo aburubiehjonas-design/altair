@@ -1079,3 +1079,9 @@ Conséquences : ALTAIR n'envoie rien sur WhatsApp ; le compteur montre seulement
 - Décision : chaque lien entre deux tables de restaurant a sa clé composée (406), contrôlée par un test qui lit la base. Les clés simples restent pour la règle de suppression.
 - Écarté : Redis (un service de plus à héberger, sans besoin avant plusieurs serveurs) ; clés composées déclarées dans Drizzle (406 blocs sans gain, le test suffit).
 - Seuils mesurés en local (2 cœurs pour l'application, données fictives) : 1 000 restaurants et 12,7 M de lignes, pages p95 103 ms sans charge ; 300 personnes actives, p95 856 ms à 35 requêtes par seconde. Au-delà : plusieurs serveurs et fichiers hors de la base.
+
+## ADR-399 : la nuit, seulement les urgences sur le téléphone (v0.912, 23/12/2026)
+De 23 h à 7 h (Paris), un push qui peut attendre est gardé et part à 7 h ; la cloche et l'e-mail ne changent pas. Passent
+toujours : température hors plage, panne, sécurité du compte, et ce dont la personne a choisi l'heure. Activé par défaut,
+parce que des relances partaient vers 2 h ; chaque personne peut l'arrêter. Rangé dans `notification_preferences`
+(catégorie `nuit`, canal `push`) : aucune migration. La liste des exceptions est dans `src/lib/notify/priority.ts`.

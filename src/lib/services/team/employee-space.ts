@@ -1190,14 +1190,15 @@ export async function decideAbsenceRequest(
         kind: "absence_reponse",
         title: `Demande d'absence ${accept ? "acceptée" : "refusée"}`,
         body: `${describeRequest(r.r)}${decisionNote ? ` · ${decisionNote}` : ""}`,
-        href: "/moi/profil",
+        // Absences de Mon espace : « /moi/profil » renvoyait un compte « Mon planning » à son planning, sans la réponse.
+        href: "/mon-planning/absences",
         email: ({ cfg: c }) =>
           absenceDecisionMail({
             firstName: e.firstName,
             what: describeRequest(r.r),
             accepted: accept,
             note: decisionNote,
-            link: `${c.appUrl}/moi/profil`,
+            link: `${c.appUrl}/mon-planning/absences`,
             sender: c.senderName,
           }),
       });

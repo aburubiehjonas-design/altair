@@ -1,0 +1,172 @@
+import { readFileSync, readdirSync, statSync } from "node:fs";
+import { join } from "node:path";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { CATEGORIES } from "@/lib/notify/catalog";
+import { devicesForHref, deviceApp } from "@/lib/notify/devices";
+import { nativeEndpoint } from "@/lib/notify/native-push";
+import { createFlusher } from "@/lib/notify/flusher";
+import { nightDays, nightDeferral, pushLevel, pushTag, showsUrgent } from "@/lib/notify/priority";
+import { STORE_APPS } from "@/lib/pwa/store-apps";
+import { bellMayAsk } from "@/lib/notifications/bell-refresh";
+import { notificationDay } from "@/lib/notifications/group";
+import { planningOnlyPath } from "@/lib/team/planning-only";
+import { deviceLabel } from "@/lib/notify/device-label";
+
+const files = (dir: string): string[] =>
+  readdirSync(dir).flatMap((f) => {
+    const p = join(dir, f);
+    return statSync(p).isDirectory() ? files(p) : /\.tsx?$/.test(f) ? [p] : [];
+  });
+
+describe("priorité des notifications (audit 360°, chantier 16)", () => {
+  it("urgent, normal ou discret selon ce qui se passe, l'essai sonne", () => {
+    expect(pushLevel("hygiene", "temperature_hors_plage")).toBe("urgent");
+    expect(pushLevel("hygiene", "thermometre_a_verifier")).toBe("normal");
+    expect(pushLevel("maintenance", "panne_reparee")).toBe("normal");
+    expect(pushLevel("systeme", "test")).toBe("normal");
+    expect(pushLevel("rapports", "rapport")).toBe("discret");
+    expect(pushLevel(undefined)).toBe("normal");
+    expect(showsUrgent("hygiene", "temperature_hors_plage")).toBe(true);
+    expect(showsUrgent("securite", "connexion_nouvel_appareil")).toBe(false);
+  });
+
+  it("deux alertes différentes ne se remplacent pas, la même oui", () => {
+    const a = pushTag("hygiene", "Frigo 1 hors plage", "/haccp");
+    expect(pushTag("hygiene", "Frigo 1 hors plage", "/haccp")).toBe(a);
+    expect(pushTag("hygiene", "Frigo 2 hors plage", "/haccp")).not.toBe(a);
+    expect(a.length).toBeLessThanOrEqual(64);
+  });
+
+  it("la nuit (Paris), le push qui peut attendre part à 7 h, hiver comme été", () => {
+    const at = (iso: string, kind = "ecart_ouvert") => nightDeferral(kind, new Date(iso))?.toISOString() ?? null;
+    expect(at("2026-12-23T01:10:00Z")).toBe("2026-12-23T06:00:00.000Z");
+    expect(at("2026-12-22T22:30:00Z")).toBe("2026-12-23T06:00:00.000Z");
+    expect(at("2026-07-01T22:00:00Z")).toBe("2026-07-02T05:00:00.000Z");
+    expect(at("2026-12-23T06:00:00Z")).toBeNull();
+    expect(at("2026-12-22T21:59:00Z")).toBeNull();
+    expect(at("2026-12-23T01:10:00Z", "temperature_hors_plage")).toBeNull();
+  });
+  it("nuits du changement d'heure : 7 h à Paris, ni 6 h ni 8 h", () => {
+    expect(nightDeferral("ecart_ouvert", new Date("2026-10-24T21:30:00Z"))?.toISOString()).toBe(
+      "2026-10-25T06:00:00.000Z",
+    );
+    expect(nightDeferral("ecart_ouvert", new Date("2027-03-27T22:30:00Z"))?.toISOString()).toBe(
+      "2027-03-28T05:00:00.000Z",
+    );
+  });
+  it("horaires changés la nuit : le jour même et, après 17 h, le lendemain", () => {
+    expect(nightDays(new Date("2026-12-22T22:30:00Z"))).toEqual(["2026-12-22", "2026-12-23"]);
+    expect(nightDays(new Date("2026-12-23T01:00:00Z"))).toEqual(["2026-12-23"]);
+  });
+});
+
+describe("passes d'envoi", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+  const setup = (next: () => Promise<number | null> = async () => null, run = vi.fn(async () => {})) => {
+    vi.useFakeTimers();
+    return { run, ask: createFlusher({ run, next, first: 2000, onError: () => {} }) };
+  };
+  it("trois passes après une demande, pour une transaction finie en retard, puis plus rien", async () => {
+    const { run, ask } = setup();
+    ask();
+    ask();
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(run).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(3600_000);
+    expect(run).toHaveBeenCalledTimes(3);
+  });
+  it("une alerte urgente n'attend pas le nouvel essai déjà prévu dans 30 minutes", async () => {
+    const { run, ask } = setup(async () => 30 * 60_000);
+    ask();
+    await vi.advanceTimersByTimeAsync(100_000);
+    expect(run).toHaveBeenCalledTimes(3);
+    ask();
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(run).toHaveBeenCalledTimes(4);
+  });
+  it("une passe en erreur n'arrête pas les demandes suivantes", async () => {
+    const run = vi.fn(async () => {
+      throw new Error("base coupée");
+    });
+    const { ask } = setup(undefined, run as never);
+    ask();
+    await vi.advanceTimersByTimeAsync(2000);
+    ask();
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(run).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe("catalogue des notifications", () => {
+  it("chaque type envoyé par le code a son sujet : aucun ne tombe dans « Tests et messages », impossible à couper", () => {
+    const known = new Set(CATEGORIES.flatMap((c) => [c.code, ...c.kinds]));
+    const missing = new Set<string>();
+    for (const f of files("src/lib")) {
+      const s = readFileSync(f, "utf8");
+      for (const m of s.matchAll(/(?:dispatchNotification|\bnotify)\(/g)) {
+        const call = s.slice(m.index, m.index + 700).split(/\n\s*\}\);/)[0]!;
+        const kind = /\bkind: "([a-z_]+)"/.exec(call)?.[1];
+        if (kind && !known.has(kind)) missing.add(`${kind} (${f})`);
+      }
+    }
+    expect([...missing]).toEqual([]);
+  });
+  it("un type n'appartient qu'à un sujet", () => {
+    const kinds = CATEGORIES.flatMap((c) => c.kinds);
+    expect(new Set(kinds).size).toBe(kinds.length);
+  });
+});
+
+describe("appareils prévenus", () => {
+  const app = (code: string) => STORE_APPS.find((a) => a.code === code)!;
+  const ios = (code: string) => ({
+    endpoint: nativeEndpoint("ios", "a".repeat(64), app(code).bundleId)!,
+    label: `${app(code).storeName} sur iPhone/iPad`,
+  });
+  const android = (code: string) => ({
+    endpoint: nativeEndpoint("android", `${"b".repeat(22)}:${"c".repeat(140)}`, app(code).bundleId)!,
+    label: `${app(code).storeName} sur Android`,
+  });
+  const web = { endpoint: "https://fcm.googleapis.com/fcm/send/x", label: "Chrome sur Windows" };
+
+  it("une alerte HACCP va dans l'application HACCP et les navigateurs, pas dans les autres applications", () => {
+    const all = [ios("haccp"), ios("planning"), android("commande"), web];
+    expect(devicesForHref(all, "/haccp/temperatures?e=1")).toEqual([all[0], web]);
+    expect(deviceApp(all[2]!)?.code).toBe("commande");
+    expect(deviceApp(web)).toBeNull();
+  });
+  it("aucune application ne contient la page, ou pas de lien : tous les appareils", () => {
+    const all = [ios("planning"), web];
+    expect(devicesForHref(all, "/haccp")).toEqual(all);
+    expect(devicesForHref(all, null)).toEqual(all);
+  });
+  it("nom du navigateur", () => {
+    expect(deviceLabel("Mozilla/5.0 (Windows NT 10.0) Chrome/140 Safari/537 Edg/140")).toBe("Edge sur Windows");
+    expect(deviceLabel("Mozilla/5.0 (iPhone) Version/18 Safari/604")).toBe("Safari sur iPhone/iPad");
+    expect(deviceLabel("x")).toBe("Navigateur sur appareil");
+  });
+});
+
+describe("cloche et liste", () => {
+  it("la cloche redemande son nombre en changeant de page, et chaque minute seulement si la personne est là", () => {
+    const v = { why: "page" as const, now: 1_000_000, asked: 900_000, active: 900_000, visible: true };
+    expect(bellMayAsk(v)).toBe(true);
+    expect(bellMayAsk({ ...v, asked: 998_000 })).toBe(false);
+    expect(bellMayAsk({ ...v, visible: false })).toBe(false);
+    expect(bellMayAsk({ ...v, why: "minute" })).toBe(true);
+    expect(bellMayAsk({ ...v, why: "minute", active: 1_000_000 - 6 * 60_000 })).toBe(false);
+  });
+  it("titre du jour à l'heure de Paris", () => {
+    const now = new Date("2026-12-23T09:00:00Z");
+    expect(notificationDay(new Date("2026-12-22T23:30:00Z"), now)).toBe("Aujourd'hui");
+    expect(notificationDay(new Date("2026-12-22T22:30:00Z"), now)).toBe("Hier");
+    expect(notificationDay(new Date("2026-12-21T12:00:00Z"), now)).toBe("lundi 21 décembre");
+  });
+  it("compte « Mon planning » seul : la page équivalente de Mon espace", () => {
+    expect(planningOnlyPath("/mon-planning/absences")).toBe("/mon-planning/absences");
+    expect(planningOnlyPath("/notifications/preferences")).toBe("/mon-planning/notifications/reglages");
+    expect(planningOnlyPath("/haccp")).toBeNull();
+  });
+});
