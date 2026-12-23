@@ -1,6 +1,7 @@
 "use client";
 import { ROUND_DRAFT_PREFIX } from "@/lib/haccp/round-draft";
 import { RECEPTION_DRAFT_PREFIX } from "@/lib/haccp/reception-draft";
+import { clearBurstPhotos } from "@/lib/haccp/burst-photos";
 import { useEffect, useState } from "react";
 import { showToast } from "@/components/ui/toast";
 
@@ -121,6 +122,7 @@ export function ClearOfflineCopy() {
     } catch {
       /* stockage indisponible */
     }
+    clearBurstPhotos();
   }, []);
   return null;
 }

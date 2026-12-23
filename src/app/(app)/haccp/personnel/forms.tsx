@@ -7,7 +7,7 @@ import { Camera } from "lucide-react";
 import { ActionForm, IDLE } from "@/components/ui/action-form";
 import { Alert, Input, Label, Select } from "@/components/ui/primitives";
 import { SignaturePad } from "@/components/ui/signature-pad";
-import { shrinkPhoto } from "@/lib/web/shrink-photo";
+import { photoFile, shrinkPhoto } from "@/lib/web/shrink-photo";
 import { HYGIENE_PROOFS, RENEWAL_CHOICES } from "@/lib/haccp/personnel";
 import { addHygieneProofAction, setHygieneRenewalAction, signHygieneRulesAction } from "./actions";
 import { sansCoupure } from "@/lib/web/coupure-reseau";
@@ -28,7 +28,7 @@ export function ProofForm({
   defaultEmployeeId?: string;
 }) {
   const [s, action, pending] = useActionState(sansCoupure(addHygieneProofAction, { uneFois: true }), IDLE);
-  const [shot, setShot] = useState<{ blob: Blob; url: string; name: string } | null>(null);
+  const [shot, setShot] = useState<{ blob: Blob; url: string; name: string; takenAt: number } | null>(null);
   const [busy, setBusy] = useState(false);
   const [renew, setRenew] = useState("0");
   const ref = useRef<HTMLFormElement>(null);
@@ -47,13 +47,18 @@ export function ProofForm({
     const isPdf = f.type === "application/pdf" || f.name.toLowerCase().endsWith(".pdf");
     const blob = isPdf ? f : await shrinkPhoto(f);
     setBusy(false);
-    setShot({ blob, url: URL.createObjectURL(blob), name: isPdf ? f.name : "attestation-hygiene.jpg" });
+    setShot({
+      blob,
+      url: URL.createObjectURL(blob),
+      name: isPdf ? f.name : "attestation-hygiene.jpg",
+      takenAt: f.lastModified,
+    });
   };
   const submit = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const fd = new FormData(e.currentTarget);
     fd.delete("photoInput");
-    if (shot) fd.set("photo", new File([shot.blob], shot.name, { type: shot.blob.type || "image/jpeg" }));
+    if (shot) fd.set("photo", photoFile(shot.blob, shot.name, shot.takenAt));
     startTransition(() => action(fd));
   };
   return (
