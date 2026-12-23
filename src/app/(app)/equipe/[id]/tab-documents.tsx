@@ -2,6 +2,7 @@
  * Onglet « Documents » (v0.211) : tous les documents du salarié dans un tableau (filtre par type, recherche), signature,
  * « Ajouter un document » → Générer (modèles ALTAIR remplis avec la fiche) ou Importer ; bulletins de paie à part ; dossier numérique.
  */
+import { trouve } from "@/lib/format/sans-accent";
 import Link from "next/link";
 import { FileText, FolderCheck, Plus, Receipt } from "lucide-react";
 import { hasPermission, type AccessContext } from "@/lib/auth/permissions";
@@ -80,15 +81,13 @@ export async function DocumentsTab({
   const signedBy = new Map(signatures.filter((s) => s.fileId).map((s) => [s.fileId!, s]));
   const others = fileList.files.filter((f) => f.category !== "bulletin");
   const payslips = fileList.files.filter((f) => f.category === "bulletin");
-  const shown = others.filter(
-    (f) => (!type || f.category === type) && (!q || `${f.title} ${f.fileName}`.toLowerCase().includes(q)),
-  );
+  const shown = others.filter((f) => (!type || f.category === type) && (!q || trouve(`${f.title} ${f.fileName}`, q)));
   const pending = signatures.filter(
     (s) =>
       !s.fileId &&
       s.status !== "signe" &&
       (!type || signatureFileCategory(s.kind) === type) &&
-      (!q || s.title.toLowerCase().includes(q)),
+      (!q || trouve(s.title, q)),
   );
   const usedTypes = new Set(others.map((f) => f.category)).size;
   // v0.298 : chaque information manquante mène à l'endroit où elle se saisit (établissement, contrat ou fiche du salarié).
