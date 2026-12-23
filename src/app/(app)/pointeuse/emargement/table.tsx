@@ -8,7 +8,7 @@ import { ActionForm } from "@/components/ui/action-form";
 import { CLOCK_KIND_LABEL, CLOCK_SOURCE_LABEL } from "@/lib/team/clock";
 import { EMARGEMENT_STATUS_LABEL, realDuration, type EmargementStatus } from "@/lib/team/emargement";
 import type { EmargementPunch, EmargementRow } from "@/lib/services/team/emargement";
-import { reopenEmargementAction, validateEmargementAction } from "../actions";
+import { approveEventAction, reopenEmargementAction, validateEmargementAction } from "../actions";
 import { pluriel } from "@/lib/format/pluriel";
 import { GESTE_COUPURE, gesteSansCoupure } from "@/lib/web/coupure-reseau";
 
@@ -17,6 +17,7 @@ const STATUS_CLASS: Record<EmargementStatus, string> = {
   valide: "bg-success/12 text-success",
   absent_valide: "bg-surface-3 text-muted",
   a_traiter: "bg-warning/12 text-warning",
+  pointage_a_valider: "bg-warning/12 text-warning",
   en_cours: "bg-info/12 text-info",
   en_retard: "bg-danger/12 text-danger",
   a_venir: "bg-surface-3 text-muted",
@@ -56,7 +57,8 @@ export function EmargementTable({ rows, canValidate }: { rows: EmargementRow[]; 
   // Seules les lignes touchées sont gardées : les autres suivent les pointages qui arrivent pendant que la page est ouverte.
   const [drafts, setDrafts] = useState<Record<string, Draft>>({});
   const [checked, setChecked] = useState<Set<string>>(new Set());
-  const [open, setOpen] = useState<EmargementRow | null>(null);
+  const [openKey, setOpen] = useState<string | null>(null);
+  const open = rows.find((r) => r.key === openKey) ?? null;
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [pending, start] = useTransition();
 
@@ -276,7 +278,7 @@ export function EmargementTable({ rows, canValidate }: { rows: EmargementRow[]; 
   const see = (r: EmargementRow) => (
     <button
       type="button"
-      onClick={() => setOpen(r)}
+      onClick={() => setOpen(r.key)}
       aria-label={`Voir les pointages de ${r.employee.name}`}
       className="h-10 rounded-btn border border-border bg-surface px-4 text-sm font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2"
     >
@@ -475,6 +477,15 @@ export function EmargementTable({ rows, canValidate }: { rows: EmargementRow[]; 
                         {p.reason ? ` · ${p.reason}` : ""}
                       </p>
                     </div>
+                    {p.status === "a_valider" && (
+                      <ActionForm
+                        action={approveEventAction}
+                        hidden={{ id: p.id }}
+                        submit="Accepter"
+                        className="order-last ml-auto space-y-0"
+                        buttonClass="h-10 rounded-btn border border-border bg-surface px-4 text-sm font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2"
+                      />
+                    )}
                     {p.photo && (
                       <a href={`/pointeuse/photo/${p.id}`} target="_blank" rel="noopener">
                         <Img

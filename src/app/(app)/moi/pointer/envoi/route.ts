@@ -2,7 +2,7 @@ import { revalidatePath } from "next/cache";
 import { ZodError } from "zod";
 import { routeSession } from "@/lib/auth/session";
 import { PermissionDeniedError, hasPermission, type AccessContext } from "@/lib/auth/permissions";
-import { ClockError, punchPhone, punchPhoneOffline } from "@/lib/services/team/clock";
+import { ClockError, punchPhone, punchPhoneOffline, punchQr } from "@/lib/services/team/clock";
 import { CLOCK_KIND_LABEL, type ClockKind } from "@/lib/team/clock";
 import { asText } from "@/lib/web/action-args";
 import type { EnvoiGarde, EnvoiPointage } from "../types";
@@ -26,9 +26,14 @@ const changed = () => {
   revalidatePath("/pointeuse", "layout");
 };
 
-async function pointer(ctx: AccessContext, body: Record<string, unknown>): Promise<EnvoiPointage> {
+/** Pointage direct, ou après avoir scanné le QR code de la borne (`token`). */
+async function pointer(ctx: AccessContext, body: Record<string, unknown>, qr: boolean): Promise<EnvoiPointage> {
   try {
-    const r = await punchPhone(ctx, champs(body), new Date(), undefined, signature(body.signature));
+    const { position, ...geste } = champs(body);
+    const sign = signature(body.signature);
+    const r = qr
+      ? await punchQr(ctx, { ...geste, token: asText(body.token) }, new Date(), undefined, sign)
+      : await punchPhone(ctx, { ...geste, position }, new Date(), undefined, sign);
     changed();
     return {
       ok: true,
@@ -92,7 +97,8 @@ export async function POST(req: Request) {
   const body = raw as Record<string, unknown>;
   // Page restée ouverte alors qu'un autre compte s'est connecté : rien n'est envoyé, le pointage attend son salarié.
   if (asText(body.userId) !== s.user.id) return json({ error: "session" }, 401);
-  if (body.demande === "pointer") return json(await pointer(s.ctx, body));
+  if (body.demande === "pointer") return json(await pointer(s.ctx, body, false));
+  if (body.demande === "qr") return json(await pointer(s.ctx, body, true));
   if (body.demande === "file") return json(await file(s.ctx, body.items));
   return json({ error: "demande" }, 400);
 }

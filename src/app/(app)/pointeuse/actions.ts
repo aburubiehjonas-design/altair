@@ -6,7 +6,6 @@ import {
   applyToPlanning,
   approveEvent,
   cancelEvent,
-  punchQr,
   setPhotoMode,
   setQrEnabled,
 } from "@/lib/services/team/clock";
@@ -87,12 +86,6 @@ export async function applyPlanningAction(_p: FormState, f: FormData): Promise<F
   });
 }
 
-/** Signature envoyée par un champ de formulaire (data URL PNG du SignaturePad), 82 000 caractères au plus. */
-function dataUrlBytes(v: string): Buffer | null {
-  const b64 = v.startsWith("data:image/png;base64,") ? v.slice(22) : "";
-  return b64 && b64.length <= 82_000 ? Buffer.from(b64, "base64") : null;
-}
-
 /*
  * Borne : l'écran passe par la route /tablette/borne depuis la v0.894. Ces actions restent pour les tablettes ouvertes
  * avant cette version, qui les appellent jusqu'à leur prochain rechargement.
@@ -152,30 +145,6 @@ export async function kioskQrAction(establishmentId: string): Promise<QrResult> 
   establishmentId = asText(establishmentId);
   const s = await requirePage("clock.kiosk");
   return kioskQrRequest(s.ctx, establishmentId);
-}
-
-export async function qrPunchAction(_p: FormState, f: FormData): Promise<FormState> {
-  f = asForm(f);
-  const s = await requirePage("self.view");
-  const kind = str(f, "kind") as ClockKind;
-  try {
-    const r = await punchQr(
-      s.ctx,
-      { establishmentId: str(f, "establishmentId"), token: str(f, "token"), kind },
-      new Date(),
-      undefined,
-      dataUrlBytes(str(f, "signature")),
-    );
-    revalidatePath("/pointeuse", "layout");
-    revalidatePath("/moi/pointer");
-    revalidatePath("/mon-planning/pointer");
-    return {
-      status: "success",
-      message: `${r.firstName}, pointage « ${CLOCK_KIND_LABEL[r.kind]} » enregistré à ${r.time.replace(":", " h ")}.`,
-    };
-  } catch (e) {
-    return { status: "error", message: clockErrorMessage(e, "qr") };
-  }
 }
 
 /* Émargement (v0.176) : validation des heures réelles, en lot. */

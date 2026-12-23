@@ -6,15 +6,12 @@ import { CLOCK_KIND_LABEL, allowedNext, type ClockKind } from "@/lib/team/clock"
 import { readStored, useStored, writeStored } from "@/lib/react/use-stored";
 import { SignaturePad } from "@/components/ui/signature-pad";
 import { SessionPerdue, demanderJson } from "@/lib/web/demande-json";
-import type { EnvoiGarde, EnvoiPointage } from "./types";
+import { PUNCH_WAIT_MS, ROUTE_POINTAGE, type EnvoiGarde, type EnvoiPointage } from "./types";
 
-/** Au-delà, le réseau est tenu pour coupé : le pointage est gardé sur le téléphone. */
-const PUNCH_WAIT_MS = 12_000;
 /** Envoi des pointages gardés : plus long, il porte plusieurs signatures. */
 const FLUSH_WAIT_MS = 30_000;
 /** Après un pointage réussi, l'écran repropose les boutons : l'appli reste souvent ouverte jusqu'à la pause ou au départ. */
 const DONE_MS = 60_000;
-const ROUTE = "/moi/pointer/envoi";
 
 const KIND_CLASS: Record<ClockKind, string> = {
   in: "bg-success",
@@ -101,7 +98,7 @@ export function PhonePunch({
     const run = async () => {
       try {
         const r = await demanderJson<EnvoiGarde>(
-          ROUTE,
+          ROUTE_POINTAGE,
           { demande: "file", userId, items: list.slice(0, 20) },
           FLUSH_WAIT_MS,
         );
@@ -145,7 +142,7 @@ export function PhonePunch({
         await flush();
         if (readKept(keptKey(userId)).length) throw new Error("file en attente");
         r = await demanderJson<EnvoiPointage>(
-          ROUTE,
+          ROUTE_POINTAGE,
           { demande: "pointer", userId, establishmentId, kind, position, signature },
           PUNCH_WAIT_MS,
         );

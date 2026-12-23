@@ -130,6 +130,20 @@ describe("téléphone", () => {
   });
 });
 
+describe("pointage gardé, vu par le responsable", () => {
+  it("la personne est présente, à valider, et le QR code inconnu est refusé avec un message", async () => {
+    const [ev] = await db.select().from(schema.clockEvents).where(eq(schema.clockEvents.employeeId, eva));
+    const row = (await dayBoard(A.ctx, est, ev!.day)).rows.find((r) => r.employee.id === eva)!;
+    expect(row.state).toBe("present");
+    expect(row.issues).toEqual(["1 pointage hors ligne à valider"]);
+    etat.session = session("owner");
+    const qr = { demande: "qr", userId: A.ctx.userId, establishmentId: est, kind: "in", token: "faux" };
+    const r = await envoyer("telephone", { ...qr, signature: `data:image/png;base64,${PNG}` });
+    expect(r.status).toBe(200);
+    expect(r.corps.ok).toBe(false);
+  });
+});
+
 describe("service en cours (jour et semaine)", () => {
   it("pas d'alerte de départ pendant le service, et le total de la semaine reste connu ; après, l'oubli ressort", async () => {
     // Shift prévu tout autour de l'arrivée de Max, pointée ci-dessus à l'heure du serveur.

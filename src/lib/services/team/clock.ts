@@ -869,12 +869,13 @@ export async function clockDayRowsUnchecked(
         sessions,
         worked: workedMinutes(sessions),
         planned: mineShifts.reduce((t, s) => t + plannedMinutes(s), 0),
-        state: stateAfter((counted[counted.length - 1]?.kind ?? null) as ClockKind | null),
+        // Pointé sans réseau : la personne est là, même si le responsable n'a pas encore accepté son pointage.
+        state: stateAfter((valid[valid.length - 1]?.kind ?? null) as ClockKind | null),
         /** Service en cours : le départ n'est pas encore attendu, il n'est donc pas « à regarder ». */
         running,
         issues: [
           ...issues.filter((i) => !running || i !== MISSING_OUT),
-          ...gaps,
+          ...(pending && !sessions.length ? [] : gaps),
           ...(pending ? [`${pluriel(pending, "pointage")} hors ligne à valider`] : []),
         ],
         /** Ce qui empêche un report automatique : pointages incohérents ou en attente (pas les simples écarts). */
