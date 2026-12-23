@@ -2,7 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
-- [x] Chantier 5, tour 2 (v0.830) : pages Administratif et fiche employeur plus courtes au téléphone, « Contrôles » en double retiré.
+- [x] Chantier 5, tour 2 (v0.840) : pages Administratif et fiche employeur plus courtes au téléphone, « Contrôles » en double retiré.
 - [x] Audits jamais faits, tour 1 (v0.825) : actions simultanées, e-mails, PDF et exports.
 - [x] Audits jamais faits, tour 2 (v0.825) : sauvegarde restaurée sur un serveur vierge, RGPD en pratique, plusieurs établissements.
 - [x] Audits jamais faits, tour 3, première partie (v0.825) : clavier (304 pages) et fenêtres, envoi gardé sans réseau d'Achats, noms très longs, inscription.
