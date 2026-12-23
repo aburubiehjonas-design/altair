@@ -81,16 +81,17 @@ export const MAX_ATTEMPTS = 3;
 export const isHHMM = (v: unknown): v is string => typeof v === "string" && /^([01][0-9]|2[0-3]):[0-5][0-9]$/.test(v);
 
 /** Décalage de Paris par rapport à UTC (minutes) à un instant donné. */
+const PARIS_PARTS = new Intl.DateTimeFormat("en-GB", {
+  timeZone: "Europe/Paris",
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+  hour: "2-digit",
+  minute: "2-digit",
+  hourCycle: "h23",
+});
 function parisOffsetMinutes(at: Date): number {
-  const p = new Intl.DateTimeFormat("en-GB", {
-    timeZone: "Europe/Paris",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-    hour: "2-digit",
-    minute: "2-digit",
-    hourCycle: "h23",
-  }).formatToParts(at);
+  const p = PARIS_PARTS.formatToParts(at);
   const g = (t: string) => Number(p.find((x) => x.type === t)?.value ?? 0);
   const asUtc = Date.UTC(g("year"), g("month") - 1, g("day"), g("hour"), g("minute"));
   return Math.round((asUtc - Math.floor(at.getTime() / 60_000) * 60_000) / 60_000);
@@ -107,20 +108,21 @@ export function parisInstant(day: string, hhmm: string): Date {
   return new Date(t);
 }
 
-export const parisDay = (at: Date) =>
-  new Intl.DateTimeFormat("en-CA", {
-    timeZone: "Europe/Paris",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  }).format(at);
-export const parisTime = (at: Date) =>
-  new Intl.DateTimeFormat("en-GB", {
-    timeZone: "Europe/Paris",
-    hour: "2-digit",
-    minute: "2-digit",
-    hourCycle: "h23",
-  }).format(at);
+// Formateurs créés une fois (tour 7 Marketing) : appelés dans des boucles sur les publications et les avis.
+const PARIS_DAY = new Intl.DateTimeFormat("en-CA", {
+  timeZone: "Europe/Paris",
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+});
+const PARIS_TIME = new Intl.DateTimeFormat("en-GB", {
+  timeZone: "Europe/Paris",
+  hour: "2-digit",
+  minute: "2-digit",
+  hourCycle: "h23",
+});
+export const parisDay = (at: Date) => PARIS_DAY.format(at);
+export const parisTime = (at: Date) => PARIS_TIME.format(at);
 
 export function addDaysIso(day: string, n: number): string {
   const d = new Date(`${day}T12:00:00Z`);
