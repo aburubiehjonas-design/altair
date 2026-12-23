@@ -751,6 +751,10 @@ main:has([data-subnav-here]) [data-breadcrumbs] { display: none; }
   [data-phone-more="closed"][data-step="5"] tbody > tr:nth-child(n + 6) {
     display: none;
   }
+  [data-phone-more="closed"][data-step="3"] ul > li:nth-child(n + 4),
+  [data-phone-more="closed"][data-step="3"] tbody > tr:nth-child(n + 4) {
+    display: none;
+  }
 }
 /* Registres très longs de l'appli HACCP : même repli sur tablette (PhoneMore tablet). Dépliées, les lignes hors de l'écran ne
    sont dessinées qu'en arrivant dessus (« Afficher les 350 suivantes » figeait l'écran sur un téléphone modeste) ; la ligne

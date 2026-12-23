@@ -15,8 +15,8 @@ export function PhoneMore({
   children,
 }: {
   count: number;
-  /** 20 par défaut ; 10 pour des lignes hautes (journal d'activité) ; 5 pour des cartes (affiches). Doit exister dans globals.css. */
-  step?: 5 | 10 | 20;
+  /** 20 par défaut ; 10 pour des lignes hautes (journal d'activité) ; 5 pour des cartes, 3 pour des cartes hautes (affiches). Doit exister dans globals.css. */
+  step?: 3 | 5 | 10 | 20;
   /** Replie aussi la liste sur tablette, jusqu'à 1200 px (registres HACCP de plusieurs centaines de lignes). */
   tablet?: boolean;
   children: React.ReactNode;

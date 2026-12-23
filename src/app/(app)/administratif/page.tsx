@@ -157,7 +157,7 @@ export default async function AdministratifPage({
           Choisissez le contrôle : les bons papiers sortent tout seuls, à montrer en QR code, à envoyer par e-mail ou à
           télécharger.
         </p>
-        <div className="mt-4 grid grid-cols-1 gap-2 sm:flex sm:flex-wrap">
+        <div className="mt-4 grid grid-cols-1 gap-2 min-[340px]:grid-cols-2 sm:flex sm:flex-wrap">
           {CONTROLS.filter((c) => QUICK.includes(c.code)).map((c) => (
             <Link
               key={c.code}
@@ -246,20 +246,22 @@ export default async function AdministratifPage({
         </Card>
       )}
 
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      <div className="grid gap-3 sm:grid-cols-2 sm:gap-4 lg:grid-cols-3">
         {tiles.map((t) => (
           <Link
             key={t.href}
             href={t.href}
-            className="rounded-[var(--radius-card)] border border-border bg-surface p-4 sm:last:odd:col-span-2 hover:border-border-strong sm:p-5 lg:last:odd:col-span-3"
+            className="rounded-[var(--radius-card)] border border-border bg-surface p-4 max-sm:grid max-sm:grid-cols-[auto_minmax(0,1fr)] max-sm:gap-x-3 max-sm:p-3 sm:last:odd:col-span-2 hover:border-border-strong sm:p-5 lg:last:odd:col-span-3"
           >
-            <span className="flex items-start justify-between gap-3">
+            <span className="flex items-start justify-between gap-3 max-sm:contents">
               <IconTile name={t.icon} />
-              {t.badge}
+              <span className="max-sm:order-last max-sm:col-start-2 max-sm:mt-1 max-sm:empty:hidden">{t.badge}</span>
             </span>
-            <span className="mt-3 block text-lead font-semibold">{t.title}</span>
-            <span className="mt-0.5 block text-sm text-muted">{t.sub}</span>
-            <span className="num mt-2 block text-xl font-semibold">{t.big}</span>
+            <span className="block min-w-0">
+              <span className="block text-lead font-semibold sm:mt-3">{t.title}</span>
+              <span className="mt-0.5 block text-sm text-muted">{t.sub}</span>
+              <span className="num mt-1 block text-lg font-semibold sm:mt-2 sm:text-xl">{t.big}</span>
+            </span>
           </Link>
         ))}
       </div>
