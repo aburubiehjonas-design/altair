@@ -31,6 +31,7 @@ import {
 import { writeAudit } from "@/lib/services/core/audit";
 import { dispatchNotification, membersWith } from "@/lib/services/core/notification-center";
 import { DomainError } from "@/lib/errors";
+import { ENVOI_GARDE_MS } from "@/lib/web/envoi-garde";
 import { anonymizeAccounts } from "@/lib/services/account/account-erasure";
 
 type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
@@ -325,6 +326,10 @@ export async function runRetention(
     const old = new Date(now.getTime() - EXPIRED_SESSION_DAYS * DAY).toISOString();
     const ses = await dbx.execute(sql`DELETE FROM sessions WHERE expires_at < ${old}`);
     const mfa = await dbx.execute(sql`DELETE FROM mfa_challenges WHERE expires_at < ${old}`);
+    // Réponses des envois de formulaire (15 minutes utiles) : elles peuvent citer un nom.
+    await dbx.execute(
+      sql`DELETE FROM envois_uniques WHERE created_at < ${new Date(now.getTime() - ENVOI_GARDE_MS).toISOString()}`,
+    );
     out.technical = (dev.rowCount ?? 0) + (thr.rowCount ?? 0) + (ses.rowCount ?? 0) + (mfa.rowCount ?? 0);
   } catch (e) {
     console.error("[conservation] traces techniques", e);

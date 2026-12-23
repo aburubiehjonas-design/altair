@@ -9,6 +9,7 @@
 import { pluriel } from "@/lib/format/pluriel";
 import { and, eq } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
+import { siLibre } from "@/lib/db/verrou";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { encryptionAvailable, open, seal } from "@/lib/auth/secret-box";
 import {
@@ -257,8 +258,6 @@ export async function syncCashpad(ctx: AccessContext, establishmentId: string, d
   return runCashpadSync(c, { userId: ctx.userId, trigger: "manual" }, dbx, fetcher);
 }
 
-const RUNNING = new Set<string>();
-
 export interface CashpadSyncResult {
   closures: number;
   imported: number;
@@ -281,17 +280,12 @@ export async function runCashpadSync(
 ): Promise<CashpadSyncResult> {
   if (!c.secretEnc || !c.establishmentId || c.provider !== CASHPAD_PROVIDER)
     throw new CashpadError("Cashpad n'est pas relié pour cet établissement.");
-  if (RUNNING.has(c.id)) {
-    if (by.trigger === "manual")
-      throw new CashpadError("Une lecture Cashpad est déjà en cours : rechargez la page dans une minute.");
-    return { closures: 0, imported: 0, tickets: 0, refused: 0, error: null };
-  }
-  RUNNING.add(c.id);
-  try {
-    return await runLocked(c, by, dbx, fetcher, now);
-  } finally {
-    RUNNING.delete(c.id);
-  }
+  // Verrou en base, vu par toutes les copies du serveur (C12-003).
+  const r = await siLibre(`cashpad:${c.id}`, () => runLocked(c, by, dbx, fetcher, now));
+  if (r.pris) return r.valeur;
+  if (by.trigger === "manual")
+    throw new CashpadError("Une lecture Cashpad est déjà en cours : rechargez la page dans une minute.");
+  return { closures: 0, imported: 0, tickets: 0, refused: 0, error: null };
 }
 
 async function runLocked(

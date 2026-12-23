@@ -280,15 +280,16 @@ describe("Refus", () => {
     );
     // Autre organisation : refusée dès l'accès aux établissements (avant tout contrôle d'inventaire).
     await expect(createTransfer(B.ctx, tr("1", { transferDate: "2026-11-27" }))).rejects.toThrow(PermissionDeniedError);
-    // Isolation du contrôle K-123 : un inventaire validé rattaché à une autre organisation (ligne forcée en base,
-    // même établissement) ne bloque pas un transfert de l'organisation A daté du même jour.
-    await db.insert(schema.inventories).values({
-      organizationId: B.ctx.organizationId,
-      establishmentId: L,
-      countDate: "2026-11-28",
-      status: "validated",
-      createdBy: B.ctx.userId,
-    });
+    // Un inventaire d'une autre organisation sur ce même établissement ne peut plus exister : la base le refuse (C12-007).
+    await expect(
+      db.insert(schema.inventories).values({
+        organizationId: B.ctx.organizationId,
+        establishmentId: L,
+        countDate: "2026-11-28",
+        status: "validated",
+        createdBy: B.ctx.userId,
+      }),
+    ).rejects.toMatchObject({ cause: { constraint: "inventories_establishment_id_org_fk" } });
     const ok = await createTransfer(A.ctx, tr("1", { transferDate: "2026-11-28" }));
     expect(ok.transferDate).toBe("2026-11-28");
     await cancelTransfer(A.ctx, ok.id, "test isolation K-123");
