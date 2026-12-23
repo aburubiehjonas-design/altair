@@ -17,13 +17,19 @@ export const TOOL_CATEGORIES: { code: ToolCategory; label: string; icon: string 
   { code: "comparer", label: "Comparer", icon: "GitCompare" },
 ];
 
-export type OptionSpec =
+/** Une option peut n'avoir de sens que pour un choix précis (« Taille cible » seulement si c'est le niveau choisi). */
+export type OptionSpec = (
   | { key: string; label: string; type: "select"; choices: { value: string; label: string }[]; default: string }
   | { key: string; label: string; type: "text"; placeholder?: string; default?: string; max?: number }
   | { key: string; label: string; type: "number"; min: number; max: number; default: number; unit?: string }
   | { key: string; label: string; type: "password"; optional?: boolean }
   | { key: string; label: string; type: "checkbox"; default: boolean }
-  | { key: string; label: string; type: "pages" };
+  | { key: string; label: string; type: "pages" }
+) & { when?: { key: string; value: string } };
+
+/** Option à montrer avec ces réglages ? */
+export const optionShown = (o: OptionSpec, values: Record<string, string>) =>
+  !o.when || values[o.when.key] === o.when.value;
 
 export interface ToolDef {
   id: string;
@@ -41,8 +47,12 @@ export interface ToolDef {
   keywords: string;
   /** La page montre les miniatures et permet le glisser-déposer des pages (ordre). */
   pageOrder?: boolean;
+  /** Images envoyées avec le document (ajoutées ou remplacées dans « Modifier »), en plus de `maxFiles`. */
+  extraImages?: number;
   /** Éditeur sur la page (outil « Modifier ») : les ajouts sont posés à la souris ou au doigt. */
   editor?: boolean;
+  /** Lecture à l'écran : rien n'est produit. */
+  reader?: boolean;
 }
 
 const LANGS = [
@@ -65,13 +75,25 @@ export const TOOLS: ToolDef[] = [
     id: "modifier",
     category: "organiser",
     label: "Modifier",
-    hint: "Corriger le texte, écrire, surligner, signer",
+    hint: "Texte, images, notes, formulaire, signature",
     icon: "Pencil",
     ...PDF1,
     options: [],
     keywords:
-      "éditer editer annoter annotation écrire texte ajouter surligner signer signature dessiner remplir corriger modifier remplacer prix police",
+      "image photo logo formulaire champ note commentaire éditer editer annoter annotation écrire texte ajouter surligner signer signature dessiner remplir corriger modifier remplacer prix police",
     editor: true,
+    extraImages: 20,
+  },
+  {
+    id: "lire",
+    category: "ocr",
+    label: "Lire un PDF",
+    hint: "Ouvrir, faire défiler, agrandir",
+    icon: "BookOpen",
+    ...PDF1,
+    options: [],
+    keywords: "ouvrir voir afficher visionner lecteur lecture consulter zoom",
+    reader: true,
   },
   {
     id: "fusionner",
@@ -92,7 +114,35 @@ export const TOOLS: ToolDef[] = [
     hint: "Un PDF en plusieurs",
     icon: "Scissors",
     ...PDF1,
-    options: [{ key: "taille", label: "Pages par fichier", type: "number", min: 1, max: 1000, default: 1 }],
+    options: [
+      {
+        key: "decoupe",
+        label: "Découper",
+        type: "select",
+        choices: [
+          { value: "taille", label: "Toutes les N pages" },
+          { value: "plages", label: "En morceaux choisis" },
+        ],
+        default: "taille",
+      },
+      {
+        key: "taille",
+        label: "Pages par fichier",
+        type: "number",
+        min: 1,
+        max: 1000,
+        default: 1,
+        when: { key: "decoupe", value: "taille" },
+      },
+      {
+        key: "plages",
+        label: "Morceaux, séparés par ;",
+        type: "text",
+        placeholder: "1-3 ; 4-8 ; 9-fin",
+        max: 400,
+        when: { key: "decoupe", value: "plages" },
+      },
+    ],
     keywords: "séparer couper découper split",
   },
   {
@@ -330,6 +380,27 @@ export const TOOLS: ToolDef[] = [
     keywords: "word docx modifier éditable convertir",
   },
   {
+    id: "pdf-vers-excel",
+    category: "convertir",
+    label: "PDF en Excel",
+    hint: "Tableaux, montants et dates",
+    icon: "Table",
+    ...PDF1,
+    options: [
+      {
+        key: "feuilles",
+        label: "Feuilles",
+        type: "select",
+        choices: [
+          { value: "page", label: "Une feuille par page" },
+          { value: "une", label: "Tout sur une feuille" },
+        ],
+        default: "page",
+      },
+    ],
+    keywords: "tableur xlsx tableau colonnes extraire tableaux chiffres csv releve bancaire",
+  },
+  {
     id: "pdf-vers-powerpoint",
     category: "convertir",
     label: "PDF en PowerPoint",
@@ -497,7 +568,16 @@ export const TOOLS: ToolDef[] = [
         ],
         default: "equilibre",
       },
-      { key: "cible", label: "Taille cible", type: "number", min: 1, max: 100, default: 2, unit: "Mo" },
+      {
+        key: "cible",
+        label: "Taille cible",
+        type: "number",
+        min: 1,
+        max: 100,
+        default: 2,
+        unit: "Mo",
+        when: { key: "niveau", value: "cible" },
+      },
     ],
     keywords: "réduire alléger poids taille optimiser compresser",
   },

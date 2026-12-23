@@ -1,5 +1,6 @@
 # Feuille de route
 
+**23/12/2026 (v0.924)** : AltairPDF : images, formulaires, notes, annuler et rétablir, PDF vers Excel, lecture d'un PDF ; une ligne corrigée quitte vraiment le fichier.
 **23/12/2026 (v0.918)** : AltairPDF, « Caviarder » lit les images des pages qui ont aussi du texte et retire notes cachées et calques éteints (contre-audit du chantier 20).
 
 **23/12/2026 (v0.916)** : Google : photos ajoutées à la fiche en un appui, réponse déjà en ligne modifiable, photos des clients affichées avec leur avis.

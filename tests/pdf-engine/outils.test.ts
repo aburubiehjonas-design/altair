@@ -87,7 +87,7 @@ beforeAll(async () => {
 
 describe("catalogue", () => {
   it("chaque outil affiché a son traitement réel, et chaque traitement est dans le catalogue", () => {
-    for (const t of TOOLS) expect(TOOL_RUNNERS[t.id], t.id).toBeTypeOf("function");
+    for (const t of TOOLS.filter((x) => !x.reader)) expect(TOOL_RUNNERS[t.id], t.id).toBeTypeOf("function");
     for (const id of Object.keys(TOOL_RUNNERS))
       expect(
         TOOLS.some((t) => t.id === id),
@@ -265,7 +265,7 @@ describe("organiser", () => {
       // Toutes les lettres sont dans la police du PDF : même police, rendu identique au menu refait à la main.
       const r = await run("modifier", [f("menu.pdf", src)], { modifs: edit("Espresso Martini 12,00") });
       okish(r);
-      expect(r.notes.join(" ")).toMatch(/fond exact/);
+      expect(r.notes.join(" ")).toMatch(/a quitté le fichier/);
       expect(r.notes.join(" ")).not.toMatch(/police proche|même famille/);
       const got = await out(r);
       expect(text(got)).toContain("12,00");
