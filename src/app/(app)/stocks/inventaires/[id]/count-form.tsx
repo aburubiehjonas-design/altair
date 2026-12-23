@@ -1,4 +1,5 @@
 "use client";
+import { trouve } from "@/lib/format/sans-accent";
 import { memo, useActionState, useCallback, useEffect, useMemo, useState } from "react";
 import { useStored, writeStored } from "@/lib/react/use-stored";
 import { Search } from "lucide-react";
@@ -189,7 +190,7 @@ export function CountForm({
     (r) =>
       (!cat || chipOf(r) === cat) &&
       (!onlyTodo || totalOf(r) === null) &&
-      (!needle || r.name.toLowerCase().includes(needle) || (r.family ?? "").toLowerCase().includes(needle)),
+      (!needle || trouve(r.name, needle) || trouve(r.family, needle)),
   );
   const groups = new Map<string, CountRow[]>();
   for (const r of shown) {

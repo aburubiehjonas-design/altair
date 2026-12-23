@@ -356,7 +356,7 @@ export function renderMonthPlanningXlsx(p: MonthGridInput): Uint8Array {
   row([
     {
       c: 0,
-      v: `Heures : planifiées, pauses déduites ; réelles pour un shift validé. Colonnes de droite : nombre de jours par type dans le mois${hasBank ? " ; Bande d'heures : solde du compteur en fin de mois" : ""}. Document de gestion établi à partir du planning, pour préparer la paie. ALTAIR · ${p.generatedAt}`,
+      v: `Heures : validées, sinon pointées, sinon planifiées (pauses déduites). Colonnes de droite : nombre de jours par type dans le mois${hasBank ? " ; Bande d'heures : solde du compteur en fin de mois" : ""}. Document de gestion établi à partir du planning, pour préparer la paie. ALTAIR · ${p.generatedAt}`,
       s: st.id({ fg: MUTED, size: 9 }),
     },
   ]);

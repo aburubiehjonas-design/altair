@@ -67,7 +67,10 @@ export default async function ProductTempPage({
       {est && (
         <div className="mb-6">
           <Alert tone="info" title="Refroidissement rapide : départ, points intermédiaires et fin, avec la courbe.">
-            <Link href={`/haccp/refroidissement?e=${est.id}`} className="underline underline-offset-2">
+            <Link
+              href={`/haccp/refroidissement?e=${est.id}`}
+              className="underline underline-offset-2 pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:items-center"
+            >
               Ouvrir le refroidissement rapide
             </Link>
           </Alert>

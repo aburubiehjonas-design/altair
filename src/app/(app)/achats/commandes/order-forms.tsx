@@ -1,4 +1,5 @@
 "use client";
+import { trouve } from "@/lib/format/sans-accent";
 import { sansCoupure } from "@/lib/web/coupure-reseau";
 import { DialogKeyboard } from "@/components/ui/dialog-keyboard";
 import { inPacks, stockQuantity, stockUnitPrice, type PackedLine } from "@/lib/purchasing/reception-packs";
@@ -276,13 +277,7 @@ export function OrderEditor({
         unitPriceHt: norm(values[r.itemId]!.price || "0"),
       })),
   });
-  const shown = rows.filter(
-    (r) =>
-      (!q ||
-        r.name.toLowerCase().includes(q.toLowerCase()) ||
-        (r.supplierRef ?? "").toLowerCase().includes(q.toLowerCase())) &&
-      (!onlyFilled || lineHt(r)),
-  );
+  const shown = rows.filter((r) => (!q || trouve(r.name, q) || trouve(r.supplierRef, q)) && (!onlyFilled || lineHt(r)));
   const loadSuggestions = () =>
     setValues((v) => {
       const n = { ...v };
