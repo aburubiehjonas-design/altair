@@ -5,6 +5,7 @@
  * événements de l'organisation sans établissement (comptes, structure, réglages) sont réservés aux accès complets.
  * Les données personnelles sont déjà masquées à l'écriture (TRA-004).
  */
+import { isCalendarDay } from "@/lib/format/date-heure";
 import { and, asc, desc, eq, gte, inArray, lt, or, sql, type SQL } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, canAccessEstablishment, hasPermission, type AccessContext } from "@/lib/auth/permissions";
@@ -53,7 +54,7 @@ export function parseAuditFilters(sp: Record<string, string | string[] | undefin
   };
   const day = (k: string) => {
     const v = one(k);
-    return v && DAY.test(v) ? v : null;
+    return v && DAY.test(v) && isCalendarDay(v) ? v : null;
   };
   const id = (k: string) => {
     const v = one(k);

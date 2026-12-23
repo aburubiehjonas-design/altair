@@ -33,7 +33,7 @@ export function useKeptSubmit(state: unknown, dispatch: (fd: FormData) => void) 
     e.preventDefault();
     form.current = e.currentTarget;
     // Appareil hors ligne : rien ne part, la saisie reste (pour tous les formulaires d'ALTAIR).
-    if (navigator.onLine === false) return showToast(MESSAGE_COUPURE);
+    if (navigator.onLine === false) return showToast(MESSAGE_COUPURE, "erreur");
     const submitter = (e.nativeEvent as SubmitEvent).submitter as HTMLElement | null;
     const fd = submitter ? new FormData(e.currentTarget, submitter) : new FormData(e.currentTarget);
     startTransition(() => dispatch(fd));
