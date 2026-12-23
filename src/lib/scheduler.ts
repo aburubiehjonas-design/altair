@@ -20,6 +20,7 @@ import { runThermometerReminders } from "@/lib/services/haccp/haccp-thermometers
 import { runHaccpLateAlerts } from "@/lib/services/haccp/haccp-now";
 import { runCorrectiveReminders } from "@/lib/services/haccp/haccp-corrective";
 import { runClockAutoApply } from "@/lib/services/team/clock";
+import { runApeRefresh } from "@/lib/services/account/ape-refresh";
 import { runAutoSyncs } from "@/lib/services/account/connect";
 import { CHANGES_EVERY_MS, runPennylaneChanges } from "@/lib/services/finance/pennylane-changes";
 import { runContextSync } from "@/lib/services/steering/context-data";
@@ -488,6 +489,14 @@ export function schedulerSteps(now: Date): SchedulerStep[] {
       run: async () => {
         const n = await syncTeamsFromContracts(todayParis(now), { daily: true });
         if (n) info(`équipe mise à jour selon le contrat : ${n}`);
+      },
+    },
+    // Codes APE de la NAF 2025 (à partir du 1er janvier 2027) : relus dans l'annuaire public, une fois par jour.
+    {
+      name: "codes APE 2027",
+      run: async () => {
+        const a = await runApeRefresh(todayParis(now));
+        if (a.updated) info(`codes APE mis à jour : ${a.updated} sur ${a.checked}`);
       },
     },
     // Navigo et transports (v0.656) : justificatif manquant ou abonnement qui finit, demandé seul une fois par mois.

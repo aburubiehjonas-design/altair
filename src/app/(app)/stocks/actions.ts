@@ -1,4 +1,5 @@
 "use server";
+import { changedByOther } from "@/lib/services/core/edit-conflict";
 import { quietAction } from "@/lib/actions/quiet";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
@@ -109,6 +110,8 @@ export async function saveRecipeAction(_p: StockState, f: FormData): Promise<Sto
   }
   let saved: string;
   try {
+    const other = await changedByOther(s.ctx, { entityType: "recipe", entityId: id ?? "", action: "recipe.update" }, f);
+    if (other) return { status: "error", message: other };
     saved = (await saveRecipe(s.ctx, id, payload)).id;
   } catch (e) {
     return toError(e, "menus");

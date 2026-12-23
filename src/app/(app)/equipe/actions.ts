@@ -1,4 +1,5 @@
 "use server";
+import { changedByOther } from "@/lib/services/core/edit-conflict";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { ZodError } from "zod";
@@ -198,6 +199,12 @@ export async function quickHireAction(_p: ActionState, f: FormData): Promise<Act
 export async function updateEmployeeAction(_p: ActionState, f: FormData): Promise<ActionState> {
   const s = await requirePage("team.manage");
   try {
+    const other = await changedByOther(
+      s.ctx,
+      { entityType: "employee", entityId: str(f, "id"), action: "employee.update" },
+      f,
+    );
+    if (other) return { ...idle, status: "error", message: other };
     await updateEmployee(s.ctx, str(f, "id"), employeeValues(f, "", hasPermission(s.ctx, "team.sensitive")) as never);
     revalidatePath("/equipe", "layout");
     return { ...idle, status: "success", message: "Fiche salarié enregistrée." };

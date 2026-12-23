@@ -9,6 +9,7 @@
  */
 import { DIRECTORY_URL, DirectoryError, type DirectoryFetcher } from "./company-directory";
 import { compactDigits, isValidSiren, isValidSiret } from "./identifiers";
+import { apeInForce, parisDay } from "./naf";
 
 export interface CompanyFacts {
   /** SIRET de l'établissement trouvé (celui tapé, ou le siège si un SIREN a été tapé). */
@@ -189,7 +190,7 @@ function representativeOf(res: Obj): CompanyFacts["representative"] {
 }
 
 /** Lit la réponse de l'annuaire : l'établissement au SIRET demandé, ou le siège pour un SIREN. null si rien ne correspond. */
-export function parseCompanyFacts(json: unknown, number: string): CompanyFacts | null {
+export function parseCompanyFacts(json: unknown, number: string, today = parisDay()): CompanyFacts | null {
   const wantSiren = number.length === 9;
   for (const r of arr(obj(json)?.results)) {
     const res = obj(r);
@@ -244,7 +245,7 @@ export function parseCompanyFacts(json: unknown, number: string): CompanyFacts |
       postalCode,
       city: city ? title(city) : null,
       department,
-      apeCode: ape && /^\d{2}\.\d{2}[A-Z]$/.test(ape) ? ape : null,
+      apeCode: apeInForce(ape, str(e.activite_principale_naf25), today),
       idcc,
       closed: str(e.etat_administratif) === "F",
       companyClosed: !!str(res.date_fermeture) || str(res.etat_administratif) === "C",

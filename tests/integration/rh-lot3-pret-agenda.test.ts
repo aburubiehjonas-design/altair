@@ -5,10 +5,11 @@ import { db, pool, schema } from "@/lib/db/pool";
 import { makeTenant, resetTestDatabase } from "./helpers";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { createEmployee } from "@/lib/services/team/team";
-import { createShift, setWeekPublished } from "@/lib/services/team/planning";
+import { createShift, deleteShift, setWeekPublished } from "@/lib/services/team/planning";
 import { grantEmployeeAccess, myCalendarShifts, myPlanningWeek } from "@/lib/services/team/employee-space";
 import { myMonthHours } from "@/lib/services/team/my-counters";
 import { kioskBoard } from "@/lib/services/team/emargement";
+import { runPlanningNotices } from "@/lib/services/team/planning-notices";
 import { punch } from "@/lib/services/team/clock";
 import { loadAccessContext } from "@/lib/services/core/access";
 import type { AccessContext } from "@/lib/auth/permissions";
@@ -109,6 +110,49 @@ describe("salarié prêté à un autre restaurant", () => {
     expect(m.total).toBe(300);
     expect(m.weeks.find((w) => w.monday === MON)).toMatchObject({ published: true, minutes: 300 });
     await setWeekPublished(A.ctx, a1, MON, true);
+  });
+
+  it("alerte : le restaurant d'accueil prévient le salarié prêté à la publication, à la modification et au retrait d'un shift", async () => {
+    const [e] = await db.select().from(schema.employees).where(eq(schema.employees.id, omar));
+    const titles = async () =>
+      (await db.select().from(schema.notifications).where(eq(schema.notifications.userId, e!.userId!)))
+        .filter((n) => n.kind === "planning")
+        .map((n) => n.title);
+    const count = async (t: string) => (await titles()).filter((x) => x === t).length;
+    const published = "Planning publié à Resto A2 : semaine du 11/01",
+      modified = "Planning modifié à Resto A2 : semaine du 11/01";
+    // Une version gardée par restaurant, sans mélange : la sienne ne contient pas le shift en prêt.
+    const versions = await db.select().from(schema.planningNotices).where(eq(schema.planningNotices.employeeId, omar));
+    expect(versions.map((v) => [v.establishmentId, v.lines.map((l) => l.date)]).sort()).toEqual(
+      [
+        [a1, ["2027-01-12"]],
+        [a2, ["2027-01-13"]],
+      ].sort(),
+    );
+    expect(await count(published)).toBeGreaterThan(0);
+    expect((await myPlanningWeek(await ctxOf(omar), MON)).myChange).toBeNull();
+    const before = await count(modified);
+    // Republier sans rien changer : pas de nouvelle alerte.
+    await setWeekPublished(A.ctx, a2, MON, true);
+    expect(await count(modified)).toBe(before);
+    const extra = await createShift(A.ctx, {
+      establishmentId: a2,
+      employeeId: omar,
+      team: "Salle",
+      date: "2027-01-14",
+      startTime: "18:00",
+      endTime: "23:00",
+      breakMinutes: 0,
+    });
+    const later = () => new Date(Date.now() + 11 * 60_000);
+    await runPlanningNotices(later());
+    expect(await count(modified)).toBe(before + 1);
+    await deleteShift(A.ctx, extra.id);
+    await runPlanningNotices(later());
+    expect(await count(modified)).toBe(before + 2);
+    // Un collègue qui ne travaille pas là-bas n'a aucune version de ce restaurant.
+    const zoeRows = await db.select().from(schema.planningNotices).where(eq(schema.planningNotices.employeeId, zoe));
+    expect(zoeRows.some((v) => v.establishmentId === a2)).toBe(false);
   });
 
   it("agenda : les deux shifts, lieu compris ; personne d'autre", async () => {

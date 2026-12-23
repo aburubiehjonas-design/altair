@@ -1,0 +1,46 @@
+import { and, desc, eq, gt, ne } from "drizzle-orm";
+import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
+import type { AccessContext } from "@/lib/auth/permissions";
+
+/** Champ caché posé par `<OpenedSince />` : temps écoulé, en millisecondes, depuis l'ouverture de la fiche ou le dernier envoi. */
+export const OPENED_SINCE = "ouvertDepuis";
+const MAX_MS = 7 * 86_400_000;
+
+/**
+ * Fiche modifiée par une autre personne pendant qu'on la remplissait (v0.844) : avant, le dernier enregistrement effaçait
+ * l'autre sans rien dire. Lu dans le journal d'audit, donc sans colonne ni migration. Rend le message à afficher, ou `null`.
+ * Un deuxième envoi passe : la personne a été prévenue et garde sa version.
+ */
+export async function changedByOther(
+  ctx: AccessContext,
+  what: { entityType: string; entityId: string; action: string },
+  form: FormData,
+  dbx: DB = defaultDb,
+): Promise<string | null> {
+  const elapsed = Number(form.get(OPENED_SINCE) ?? NaN);
+  if (!what.entityId || !Number.isFinite(elapsed) || elapsed < 0) return null;
+  const A = schema.auditLog;
+  const [last] = await dbx
+    .select({ at: A.createdAt, name: schema.users.displayName })
+    .from(A)
+    .innerJoin(schema.users, eq(schema.users.id, A.userId))
+    .where(
+      and(
+        eq(A.organizationId, ctx.organizationId),
+        eq(A.entityType, what.entityType),
+        eq(A.entityId, what.entityId),
+        eq(A.action, what.action),
+        ne(A.userId, ctx.userId),
+        gt(A.createdAt, new Date(Date.now() - Math.min(elapsed, MAX_MS))),
+      ),
+    )
+    .orderBy(desc(A.createdAt))
+    .limit(1);
+  if (!last) return null;
+  const hour = new Intl.DateTimeFormat("fr-FR", {
+    timeZone: "Europe/Paris",
+    hour: "2-digit",
+    minute: "2-digit",
+  }).format(last.at);
+  return `${last.name} a modifié cette fiche à ${hour}, pendant que vous la remplissiez. Rien n'est enregistré. Ouvrez-la dans un autre onglet pour voir ses changements, ou enregistrez à nouveau pour garder votre version.`;
+}
