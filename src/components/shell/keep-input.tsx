@@ -34,6 +34,7 @@ const oublier = () => {
 export function KeepInput({ owner }: { owner: string }) {
   const path = usePathname();
   const dernier = useRef<Saisie | null>(null);
+  const envoye = useRef<HTMLFormElement | null>(null);
 
   // Dernier envoi, en mémoire seulement : écrit dans l'onglet uniquement si la page suivante est la connexion.
   useEffect(() => {
@@ -44,6 +45,7 @@ export function KeepInput({ owner }: { owner: string }) {
       const lu = lireFormulaire(form);
       if (!lu.champs.some((c) => c.value.trim()) || trouverFormulaire(lu, document) !== form) return;
       dernier.current = { ...lu, path: location.pathname, owner, at: Date.now() };
+      envoye.current = form;
     };
     const garder = () => {
       const s = dernier.current;
@@ -74,11 +76,30 @@ export function KeepInput({ owner }: { owner: string }) {
   // Envoi coupé par le réseau : la page est réaffichée vide par React, la saisie y revient (jamais renvoyée toute seule).
   useEffect(() => {
     let t: ReturnType<typeof setTimeout>;
+    let finAttente = () => {};
     const remettre = (e: Event) => {
       const s = dernier.current;
       if (!s || s.path !== location.pathname) return;
       e.preventDefault();
-      const discret = (e as CustomEvent).detail === "discret"; // le formulaire affiche déjà son message
+      if ((e as CustomEvent).detail === "discret") {
+        // Le formulaire est encore là et affiche son message. Seulement si React le vide, et aussitôt : une correction
+        // tapée juste après le message n'est jamais remplacée par l'ancienne saisie.
+        const form = envoye.current; // son bouton dit encore « Envoi… » : impossible à reconnaître par son texte
+        finAttente();
+        const vide = (r: Event) => {
+          if (r.target !== form) return;
+          finAttente();
+          queueMicrotask(() => form && remplir(form, s.champs));
+        };
+        const limite = setTimeout(() => finAttente(), 3000);
+        finAttente = () => {
+          clearTimeout(limite);
+          document.removeEventListener("reset", vide, true);
+          finAttente = () => {};
+        };
+        document.addEventListener("reset", vide, true);
+        return;
+      }
       const essayer = (reste: number) => {
         const form = trouverFormulaire(s, document);
         if (!form && reste) {
@@ -90,7 +111,6 @@ export function KeepInput({ owner }: { owner: string }) {
           remplir(form, s.champs);
           t = setTimeout(() => form.isConnected && remplir(form, s.champs), 300);
         }
-        if (discret) return;
         const fichier = form?.querySelector('input[type="file"]') ? " Un fichier joint est à choisir de nouveau." : "";
         showToast(
           form
@@ -104,6 +124,7 @@ export function KeepInput({ owner }: { owner: string }) {
     window.addEventListener(SAISIE_A_REMETTRE, remettre);
     return () => {
       clearTimeout(t);
+      finAttente();
       window.removeEventListener(SAISIE_A_REMETTRE, remettre);
     };
   }, []);
