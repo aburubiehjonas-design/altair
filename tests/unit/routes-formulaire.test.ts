@@ -10,7 +10,7 @@ function routes(dir: string): string[] {
   });
 }
 
-describe("Routes : corps de formulaire illisible (v0.822)", () => {
+describe("Routes : corps de formulaire illisible (v0.864)", () => {
   it("un envoi JSON ou vide donne null, pas une exception", async () => {
     const json = new Request("http://x/controle/rh", {
       method: "POST",

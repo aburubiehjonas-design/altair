@@ -3,7 +3,7 @@ import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 
 /**
- * K-806 (v0.822) : `audit_log` référence `users` et `organizations`. Le déclencheur de chaîne prend un verrou par
+ * K-806 (v0.825, règle v0.864) : `audit_log` référence `users` et `organizations`. Le déclencheur de chaîne prend un verrou par
  * organisation, puis la clé étrangère demande un verrou KEY SHARE sur la ligne du compte ou de l'organisation.
  * Un `FOR UPDATE` sur ces lignes bloque ce KEY SHARE : deux connexions simultanées s'interbloquaient (« deadlock »).
  * Seul `FOR NO KEY UPDATE` est permis sur ces deux tables (il sérialise autant, sans bloquer les clés étrangères).
