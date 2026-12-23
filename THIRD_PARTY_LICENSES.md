@@ -106,7 +106,7 @@ Le code d'ALTAIR lui-même est sous licence propriétaire : voir [LICENSE](LICEN
 | domelementtype | 3.0.0 | BSD-2-Clause | Felix Boehm |
 | domhandler | 5.0.3 | BSD-2-Clause | Felix Boehm |
 | domhandler | 6.0.1 | BSD-2-Clause | Felix Boehm |
-| domutils | 4.1.2 | BSD-2-Clause | Felix Boehm |
+| domutils | 3.2.2 | BSD-2-Clause | Felix Boehm |
 | drizzle-orm | 0.45.4 | Apache-2.0 | Drizzle Team |
 | ecdsa-sig-formatter | 1.0.11 | Apache-2.0 | D2L Corporation |
 | electron-to-chromium | 1.5.507 | ISC | Kilian Valkhof |

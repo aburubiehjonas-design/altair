@@ -6,7 +6,7 @@ import { signalerErreurNavigateur } from "@/lib/monitoring/sentry";
 /**
  * Mesures des vrais utilisateurs (audit performance PERF-15, v0.643) : Core Web Vitals et erreurs envoyées par les écrans
  * (navigateur et applis des stores) à ALTAIR même, sans personne identifiée. Les erreurs partent aussi, depuis le serveur et
- * masquées, au suivi des erreurs (Sentry, v0.806) ; la pile n'est pas gardée en base. Lecture : Admin ALTAIR
+ * masquées, au suivi des erreurs (Sentry, v0.807) ; la pile n'est pas gardée en base. Lecture : Admin ALTAIR
  * › Technique › Vitesse réelle (P75 par écran sur 7 jours).
  */
 
@@ -58,7 +58,7 @@ const itemSchema = z.object({
   path: z.string().min(1).max(400),
   value: z.number().finite().nullable().optional(),
   message: z.string().max(2000).nullable().optional(),
-  /** Erreur seulement (v0.806) : type et pile, pour le suivi des erreurs. */
+  /** Erreur seulement (v0.807) : type et pile, pour le suivi des erreurs. */
   name: z.string().max(80).nullable().optional(),
   stack: z.string().max(4000).nullable().optional(),
 });

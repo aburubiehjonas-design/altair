@@ -1,5 +1,5 @@
 /**
- * Envoi d'une erreur d'écran à ALTAIR (`/api/mesures`), qui la range (30 jours) et la transmet masquée à Sentry (v0.806).
+ * Envoi d'une erreur d'écran à ALTAIR (`/api/mesures`), qui la range (30 jours) et la transmet masquée à Sentry (v0.807).
  * Utilisé par la mesure des écrans (erreurs non attrapées) et par les écrans d'erreur, que React attrape avant le navigateur.
  */
 const MAX_PAR_PAGE = 5;

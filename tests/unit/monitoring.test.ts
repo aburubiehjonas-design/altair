@@ -14,9 +14,10 @@ import {
   estBruitNavigateur,
   MAX_PAR_ERREUR,
   MAX_PAR_JOUR,
+  sentryActif,
 } from "@/lib/monitoring/sentry";
 
-// Suivi des erreurs (Sentry, v0.806, ADR-389) : ce qui part suffit à corriger, jamais à reconnaître une personne.
+// Suivi des erreurs (Sentry, v0.807, ADR-389) : ce qui part suffit à corriger, jamais à reconnaître une personne.
 describe("masquage avant l'envoi", () => {
   it("valeurs SQL, e-mails, numéros, adresses, identifiants et textes cités", () => {
     const t = masquerTexte(
@@ -62,6 +63,22 @@ describe("masquage avant l'envoi", () => {
       (f) => statSync(path.join("src/app", f)).isDirectory() && !connues.has(f) && dynamique(path.join("src/app", f)),
     );
     expect(oubliees).toEqual([]);
+  });
+});
+
+describe("activation", () => {
+  it("rien ne part avant la date annoncée aux restaurants, même avec la clé", () => {
+    const avant = process.env.SENTRY_DSN;
+    try {
+      process.env.SENTRY_DSN = "https://cle@o1.ingest.de.sentry.io/1";
+      expect(sentryActif(Date.parse("2027-01-21T22:59:59Z"))).toBe(false);
+      expect(sentryActif(Date.parse("2027-01-21T23:00:00Z"))).toBe(true);
+      delete process.env.SENTRY_DSN;
+      expect(sentryActif(Date.parse("2027-02-01T00:00:00Z"))).toBe(false);
+    } finally {
+      if (avant === undefined) delete process.env.SENTRY_DSN;
+      else process.env.SENTRY_DSN = avant;
+    }
   });
 });
 

@@ -2,18 +2,20 @@ import type { Event, Exception } from "@sentry/core";
 import type { ServerRuntimeClient } from "@sentry/core/server";
 import { DomainError } from "@/lib/errors";
 import { storeAppFromUserAgent, storeAppVersion } from "@/lib/pwa/store-apps";
+import { SUIVI_ERREURS_DEBUT } from "@/lib/site/legal";
 import { estErreurNouvelleVersion } from "@/lib/web/nouvelle-version";
 import { masquerEcran, masquerTexte } from "./masquer";
 import { pileSentry } from "./pile";
 
 /**
- * Suivi des erreurs dans Sentry (v0.806, demande de Jonas du 23/12/2026, ADR-389).
+ * Suivi des erreurs dans Sentry (v0.807, demande de Jonas du 23/12/2026, ADR-389).
  *
  * Tout part du serveur : le navigateur et les applis n'appellent jamais Sentry (rien à charger, rien à ouvrir dans la CSP,
  * l'adresse IP des personnes reste chez ALTAIR). L'événement est construit ici champ par champ : type et message masqué,
  * pile, écran, version, appareil. Ni compte, ni restaurant, ni requête, ni cookie, ni texte saisi.
  *
- * Éteint sans `SENTRY_DSN` (développement, tests, CI) : rien n'est chargé ni envoyé.
+ * Éteint sans `SENTRY_DSN` (développement, tests, CI) et avant `SUIVI_ERREURS_DEBUT` (30 jours d'annonce aux restaurants) :
+ * rien n'est chargé ni envoyé.
  */
 export type Origine = "serveur" | "navigateur" | "journal";
 export type Contexte = {
@@ -162,7 +164,8 @@ function ouvrir(): Promise<ServerRuntimeClient | null> {
   }));
 }
 
-export const sentryActif = () => !!process.env.SENTRY_DSN?.trim();
+export const sentryActif = (maintenant = Date.now()) =>
+  !!process.env.SENTRY_DSN?.trim() && maintenant >= SUIVI_ERREURS_DEBUT.getTime();
 
 function envoyer(e: ErreurSimple, c: Contexte): void {
   if (!sentryActif()) return;
