@@ -124,7 +124,7 @@ function checkFile(f: DocFile | null) {
     mime,
     size: f.bytes.length,
     data: Buffer.from(f.bytes),
-    sha256: createHash("sha256").update(f.bytes).digest("hex"),
+    sha256: fileSha256(f.bytes),
   };
 }
 
@@ -166,6 +166,9 @@ function assertCanWriteLevel(ctx: AccessContext, level: string) {
       "Document à accès restreint (banque, impôts…) : seuls la direction et le comptable peuvent l'ajouter ou le modifier.",
     );
 }
+
+/** Empreinte d'un fichier, celle que compare `findDuplicate`. */
+export const fileSha256 = (bytes: Uint8Array) => createHash("sha256").update(bytes).digest("hex");
 
 /**
  * Doublon exact : même empreinte SHA-256 dans la même organisation (fichier en cours ou fichier remplacé). Le titre n'est donné que

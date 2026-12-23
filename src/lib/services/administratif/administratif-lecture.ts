@@ -2,14 +2,13 @@
  * Lecture d'un fichier avant son dépôt (v0.897) : texte du PDF, sinon lecture optique sur le serveur (photo, scan), puis
  * proposition de la pièce et des dates. Signale aussi un fichier déjà rangé. Rien n'est enregistré, rien ne sort d'ALTAIR.
  */
-import { createHash } from "node:crypto";
 import { db as defaultDb, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { guessDocument, type DocumentGuess } from "@/lib/administratif/read-document";
 import { pdfText } from "@/lib/business-docs/date-detect";
 import { logged } from "@/lib/fallback";
 import { ocrDocument, type OcrMime } from "@/lib/ocr/tesseract";
-import { findDuplicate, type DocFile, type DuplicateInfo } from "@/lib/services/finance/business-docs";
+import { fileSha256, findDuplicate, type DocFile, type DuplicateInfo } from "@/lib/services/finance/business-docs";
 import { sniffMime } from "@/lib/services/team/employee-space";
 
 export interface DepositReading extends DocumentGuess {
@@ -19,7 +18,7 @@ export interface DepositReading extends DocumentGuess {
 export async function readDeposit(ctx: AccessContext, file: DocFile, dbx: DB = defaultDb): Promise<DepositReading> {
   assertPermission(ctx, "documents.manage");
   const mime = sniffMime(file.bytes);
-  const dup = await findDuplicate(ctx, createHash("sha256").update(file.bytes).digest("hex"), null, dbx);
+  const dup = await findDuplicate(ctx, fileSha256(file.bytes), null, dbx);
   let text = "";
   if (mime === "application/pdf") {
     try {
