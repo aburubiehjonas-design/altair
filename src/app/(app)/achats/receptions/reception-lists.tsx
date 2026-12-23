@@ -69,7 +69,7 @@ export function ReceptionLists({
                 <li key={o.id}>
                   <Link
                     href={`/achats/commandes/${o.id}`}
-                    className="flex items-center gap-4 rounded-3xl border border-border bg-surface p-5 shadow-xs hover:border-border-strong touch-manipulation"
+                    className="flex items-center gap-4 rounded-3xl border border-border bg-surface p-5 max-sm:gap-3 max-sm:p-4 shadow-xs hover:border-border-strong touch-manipulation"
                     data-reception={o.state}
                   >
                     <span className="relative shrink-0">
@@ -82,8 +82,8 @@ export function ReceptionLists({
                       </span>
                     </span>
                     <div className="min-w-0 flex-1">
-                      <p className="truncate text-lead font-bold">{o.supplierName}</p>
-                      <p className="truncate text-sm text-muted">
+                      <p className="line-clamp-2 break-words text-lead font-bold">{o.supplierName}</p>
+                      <p className="line-clamp-2 text-sm text-muted">
                         {[o.number ?? "Sans numéro", multi ? o.establishmentName : null].filter(Boolean).join(" · ")}
                         {o.emailed && <Mail className="ml-1 inline h-3.5 w-3.5" aria-label="envoyée par e-mail" />}
                       </p>

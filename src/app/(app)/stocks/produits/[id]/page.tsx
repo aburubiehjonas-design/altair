@@ -91,7 +91,7 @@ export default async function ProductPage({
             </Link>
             <Link
               href={isCentralPurchasing(s.user) ? `/stocks?e=${est ?? ""}` : "/achats/mercuriales"}
-              className="text-sm text-muted hover:text-fg"
+              className="text-sm text-muted hover:text-fg max-sm:hidden"
             >
               ← {isCentralPurchasing(s.user) ? "Stock" : "Mercuriales"}
             </Link>

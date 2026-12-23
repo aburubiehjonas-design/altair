@@ -153,7 +153,9 @@ export default async function StockPage({
       <div className="mb-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4 [&>section]:p-5">
         <Card>
           <p className="min-h-[22px] text-meta font-medium leading-snug text-muted">Valeur du stock HT</p>
-          <p className="num mt-2 text-h1 font-bold leading-none tracking-[-0.035em]">
+          <p
+            className={`num mt-2 font-bold ${known.length ? "text-h1 leading-none tracking-[-0.035em]" : "text-body"}`}
+          >
             {known.length ? formatEUR(totalValue) : "Donnée manquante"}
           </p>
           <p className="mt-1 text-xs text-muted">
@@ -177,7 +179,7 @@ export default async function StockPage({
         ) : (
           <Card>
             <p className="min-h-[22px] text-meta font-medium leading-snug text-muted">Couverture des ventes</p>
-            <p className="num mt-2 text-h1 font-bold leading-none tracking-[-0.035em]">Donnée manquante</p>
+            <p className="mt-2 text-body font-bold">Donnée manquante</p>
           </Card>
         )}
       </div>
@@ -341,6 +343,7 @@ export default async function StockPage({
                     <td className="num text-right">
                       {r.price ? (
                         <span
+                          className="whitespace-nowrap"
                           title={
                             r.price.source === "catalogue"
                               ? "Prix catalogue (aucune facture)"

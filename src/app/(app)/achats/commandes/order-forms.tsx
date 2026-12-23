@@ -1,4 +1,5 @@
 "use client";
+import { unitCount } from "@/lib/format/quantite";
 import { trouve } from "@/lib/format/sans-accent";
 import { sansCoupure } from "@/lib/web/coupure-reseau";
 import { DialogKeyboard } from "@/components/ui/dialog-keyboard";
@@ -33,7 +34,7 @@ const norm = normNum;
 const okNum = isNum;
 const fmtQ = frNum;
 /** Colonnes de la liste de commande sur ordinateur ; sur téléphone chaque produit devient une carte. */
-const GRID = "lg:grid-cols-[minmax(0,2fr)_6rem_6rem_7rem_13rem_8rem_7rem]";
+const GRID = "xl:grid-cols-[minmax(0,2fr)_6rem_6rem_7rem_13rem_8rem_7rem]";
 
 export function NewOrderForm({
   establishments,
@@ -348,7 +349,7 @@ export function OrderEditor({
       {rows.length > 0 && (
         <div className="rounded-xl border border-border">
           <div
-            className={`${GRID} hidden rounded-t-xl border-b border-border bg-surface-2/70 px-3 py-2.5 text-xs font-semibold text-muted lg:grid`}
+            className={`${GRID} hidden rounded-t-xl border-b border-border bg-surface-2/70 px-3 py-2.5 text-xs font-semibold text-muted xl:grid`}
             aria-hidden
           >
             <span>Produit</span>
@@ -370,11 +371,11 @@ export function OrderEditor({
                   key={r.itemId}
                   className={`${GRID} grid grid-cols-[1fr_auto] items-center gap-x-3 gap-y-2 px-3 py-2.5 ${ht ? "bg-success/8" : ""}`}
                 >
-                  <div className="order-1 min-w-0 lg:order-none">
+                  <div className="order-1 min-w-0 xl:order-none">
                     <span className="font-medium">{r.name}</span>
                     {r.supplierRef && <span className="ml-2 text-xs text-muted">{r.supplierRef}</span>}
                     {r.family && <p className="text-xs text-muted">{r.family}</p>}
-                    <p className="text-xs text-muted lg:hidden">
+                    <p className="text-xs text-muted xl:hidden">
                       Stock :{" "}
                       {r.stock === null ? (
                         "inconnu"
@@ -403,7 +404,7 @@ export function OrderEditor({
                       )}
                     </p>
                   </div>
-                  <span className="num hidden text-right lg:block">
+                  <span className="num hidden text-right xl:block">
                     {r.stock === null ? (
                       <span className="text-xs text-muted">inconnu</span>
                     ) : (
@@ -416,13 +417,13 @@ export function OrderEditor({
                       </span>
                     )}
                   </span>
-                  <span className="num hidden text-right text-muted lg:block">
+                  <span className="num hidden text-right text-muted xl:block">
                     {new D(r.incoming).isZero() ? "—" : `${fmtQ(r.incoming)} ${r.unit}`}
                   </span>
-                  <span className="num hidden text-right lg:block">
+                  <span className="num hidden text-right xl:block">
                     {r.suggested ? `${fmtQ(r.suggested)} ${r.packSize ? (r.packLabel ?? "colis") : r.unit}` : "—"}
                   </span>
-                  <div className="order-3 min-w-0 lg:order-none">
+                  <div className="order-3 min-w-0 xl:order-none">
                     <Stepper
                       label={`Quantité ${r.name}`}
                       value={v.amount}
@@ -431,13 +432,13 @@ export function OrderEditor({
                     />
                     <p className="mt-0.5 text-xs text-muted">{orderUnit}</p>
                   </div>
-                  <div className="order-4 flex items-center justify-end gap-1 lg:order-none lg:justify-start">
+                  <div className="order-4 flex items-center justify-end gap-1 xl:order-none xl:justify-start">
                     <Input
                       aria-label={`Prix ${r.name}`}
                       value={v.price}
                       onChange={(e) => set(r.itemId, { price: e.target.value })}
                       inputMode="decimal"
-                      className="h-11 w-20! text-right lg:h-8 lg:w-24!"
+                      className="h-11 w-20! text-right xl:h-8 xl:w-24!"
                       placeholder="0,00"
                     />
                     {r.priceSource && (
@@ -449,7 +450,7 @@ export function OrderEditor({
                       </span>
                     )}
                   </div>
-                  <span className="num order-2 self-start text-right text-sm font-medium lg:order-none lg:self-auto lg:font-normal">
+                  <span className="num order-2 self-start text-right text-sm font-medium xl:order-none xl:self-auto xl:font-normal">
                     {ht ? formatEUR(ht) : ""}
                   </span>
                 </li>
@@ -737,9 +738,9 @@ export function ReceptionForm({
                 <span className="min-w-0 flex-1">
                   <span className="block font-semibold">{l.name}</span>
                   <span className="num block text-xs text-muted">
-                    Commandé {fmtQ(l.quantity)} {l.unit}
-                    {l.size && ` de ${fmtQ(l.size.toString())} ${l.base.unit}`} · {formatUnitPrice(l.unitPriceHt)} HT
-                    {l.size && ` le ${l.unit}`}
+                    Commandé {unitCount(l.quantity, l.unit)}
+                    {l.size && ` de ${unitCount(l.size.toString(), l.base.unit)}`} · {formatUnitPrice(l.unitPriceHt)} HT
+                    {l.size && ` le ${l.unit.toLowerCase()}`}
                     {(gap || priceGap) && (
                       <>
                         {" "}

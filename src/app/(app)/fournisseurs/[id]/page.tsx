@@ -1,3 +1,4 @@
+import { phoneCardsClass } from "@/components/ui/phone-cards";
 import { FormPending } from "@/components/ui/form-pending";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -76,7 +77,7 @@ export default async function SupplierPage({
   );
   const offerTable = (rows: typeof offers) => (
     <div className="overflow-x-auto">
-      <table className={tableClass}>
+      <table className={`${tableClass} ${phoneCardsClass}`}>
         <thead>
           <tr>
             <th>Produit</th>
@@ -95,23 +96,29 @@ export default async function SupplierPage({
             return (
               <tr key={offer.id}>
                 <td>
-                  <Link href={`/achats/prix/${offer.itemId}`} className="hover:text-accent">
+                  <Link href={`/achats/prix/${offer.itemId}`} className="max-md:font-medium hover:text-accent">
                     {itemName}
                   </Link>
                 </td>
-                <td className="text-xs">{offer.supplierRef ?? "—"}</td>
-                <td className="num text-right">{formatUnitPrice(offer.priceHt)}</td>
-                <td className="num text-right">
+                <td className="text-xs" data-label="Référence">
+                  {offer.supplierRef ?? "—"}
+                </td>
+                <td className="num text-right whitespace-nowrap" data-label="Prix HT">
+                  {formatUnitPrice(offer.priceHt)}
+                </td>
+                <td className="num text-right whitespace-nowrap" data-label="Contenu">
                   {formatQuantity(offer.contentQuantity)} {offer.contentUnit}
                 </td>
-                <td className="num text-right">
+                <td className="num text-right" data-label="Prix normalisé">
                   {n.value ? (
                     `${formatUnitPrice(n.value)} ${base.label}`
                   ) : (
                     <span className="text-xs text-warning">Donnée manquante ({n.reason})</span>
                   )}
                 </td>
-                <td className="num text-xs">{offer.priceDate ? day(offer.priceDate) : "—"}</td>
+                <td className="num text-xs" data-label="Date">
+                  {offer.priceDate ? day(offer.priceDate) : "—"}
+                </td>
                 {canManage && (
                   <td className="text-right" data-supplier-product-delete>
                     <ActionForm
@@ -141,8 +148,8 @@ export default async function SupplierPage({
           "Coordonnées non renseignées"
         }
         actions={
-          <div className="flex items-center gap-3">
-            <Link href="/fournisseurs" className="text-sm text-muted hover:text-fg">
+          <div className="flex flex-wrap items-center gap-3">
+            <Link href="/fournisseurs" className="text-sm text-muted hover:text-fg max-sm:hidden">
               ← Fournisseurs
             </Link>
             {canPrices && !sup.archivedAt && (
