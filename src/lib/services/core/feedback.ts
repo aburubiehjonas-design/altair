@@ -135,7 +135,15 @@ export async function submitFeedback(
         ),
       )
       .limit(1);
-    if (same) return { ...same, created: false };
+    if (same) {
+      // Renvoyée avec une image oubliée la première fois : l'image rejoint la demande déjà créée.
+      if (mime)
+        await tx
+          .update(F)
+          .set({ screenshot: Buffer.from(screenshot!), screenshotMime: mime })
+          .where(and(eq(F.id, same.id), eq(F.organizationId, ctx.organizationId), isNull(F.screenshot)));
+      return { ...same, created: false };
+    }
     const [last] = await tx
       .select({ next: sql<number>`coalesce(max(${F.number}), 0)::int + 1` })
       .from(F)

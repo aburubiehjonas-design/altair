@@ -112,6 +112,10 @@ describe("Idées et demandes à ALTAIR", () => {
     const [a, b] = await Promise.all([send(), send()]);
     expect(a.id).toBe(b.id);
     expect((await listFeedback(B.ctx)).items).toHaveLength(1);
+    // Renvoyée aussitôt avec l'image oubliée : elle est ajoutée à la même demande.
+    const c = await as(B.ctx, () => submitFeedback(B.ctx, { kind: "idee", title: "Un mode plein écran" }, PNG));
+    expect(c.id).toBe(a.id);
+    expect((await as(B.ctx, () => readScreenshot(B.ctx, a.id))).mime).toBe("image/png");
   });
 
   it("visible par son auteur et la direction de l'établissement, jamais par un collègue ni un autre restaurant", async () => {
