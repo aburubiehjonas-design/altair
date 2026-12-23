@@ -1,3 +1,4 @@
+import { PhoneTable } from "@/components/ui/phone-table";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
@@ -137,7 +138,7 @@ export default async function ServersPage({
               Classement
             </CardTitle>
             <div className="overflow-x-auto">
-              <table className={`${tableClass} [&_th.text-right]:text-right`}>
+              <PhoneTable className={`${tableClass} [&_th.text-right]:text-right`}>
                 <thead>
                   <tr>
                     <th>Rang</th>
@@ -229,7 +230,7 @@ export default async function ServersPage({
                     );
                   })}
                 </tbody>
-              </table>
+              </PhoneTable>
             </div>
             <p className="mt-2 text-xs text-muted">
               ★ salarié dont le nom correspond. Un ticket partagé compte pour chaque serveur. Les heures sont celles du

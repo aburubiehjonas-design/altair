@@ -767,3 +767,74 @@ main:has([data-subnav-here]) [data-breadcrumbs] { display: none; }
     display: none;
   }
 }
+
+/*
+ * Tableau en cartes (composant PhoneTable) : posé par une requête de conteneur, donc selon la place réelle du tableau.
+ * `!important` : l'emporte sur les marges, largeurs minimales et alignements écrits sur chaque cellule.
+ */
+@utility table-cartes {
+  display: block !important;
+  min-width: 0 !important;
+  overflow: visible !important;
+  & > thead {
+    position: absolute !important;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  & > tbody,
+  & > tfoot {
+    display: block;
+  }
+  & > * > tr {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(max(7rem, 22%), 1fr));
+    gap: 0.375rem 1rem;
+    padding-block: 0.75rem;
+    border-bottom: 1px solid var(--border);
+  }
+  & > tbody:last-child > tr:last-child,
+  & > tfoot > tr:last-child {
+    border-bottom: 0;
+  }
+  & > :not(thead) > tr > * {
+    display: block !important;
+    min-width: 0 !important;
+    max-width: none !important;
+    width: auto !important;
+    padding: 0 !important;
+    border: 0 !important;
+    background: transparent !important;
+    text-align: left !important;
+    white-space: normal !important;
+    overflow-wrap: anywhere;
+  }
+  & > :not(thead) > tr > * a {
+    white-space: normal !important;
+  }
+  /* Pastilles et listes déroulantes longues : elles passent à la ligne ou se resserrent au lieu de sortir de la carte. */
+  & > :not(thead) > tr > * :is(span, select) {
+    max-width: 100%;
+    white-space: normal !important;
+  }
+  & > :not(thead) > tr > :first-child,
+  & > :not(thead) > tr > [colspan] {
+    grid-column: 1 / -1;
+  }
+  & > :not(thead) > tr > :first-child {
+    font-weight: 500;
+  }
+  & > :not(thead) > tr > :empty {
+    display: none !important;
+  }
+  & > :not(thead) > tr > [data-label]::before {
+    content: attr(data-label);
+    display: block;
+    font-size: 0.75rem;
+    line-height: 1rem;
+    font-weight: 400;
+    color: var(--text-muted);
+  }
+}

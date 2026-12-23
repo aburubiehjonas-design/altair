@@ -1,5 +1,9 @@
+import { PhoneTable } from "@/components/ui/phone-table";
 import Link from "next/link";
 import type { Metadata } from "next";
+import { Suspense } from "react";
+import { hasPermission } from "@/lib/auth/permissions";
+import { LoansCard } from "./loans";
 import { requirePage } from "@/lib/auth/session";
 import { Money, SIG_ROWS, formatEUR, yearLabel, type Figure, type Period, type Sig } from "@/lib/finance";
 import { accountingView, type AccountingView } from "@/lib/services/finance/accounting-balance";
@@ -144,7 +148,7 @@ export default async function AccountantPage({
                 Soldes intermédiaires de gestion
               </CardTitle>
               <div className="overflow-x-auto">
-                <table className={tableClass}>
+                <PhoneTable className={tableClass}>
                   <thead>
                     <tr>
                       <th>Solde</th>
@@ -168,7 +172,7 @@ export default async function AccountantPage({
                       </tr>
                     ))}
                   </tbody>
-                </table>
+                </PhoneTable>
               </div>
             </Card>
 
@@ -177,7 +181,7 @@ export default async function AccountantPage({
                 Comptable et ALTAIR
               </CardTitle>
               <div className="overflow-x-auto">
-                <table className={tableClass}>
+                <PhoneTable className={tableClass}>
                   <thead>
                     <tr>
                       <th />
@@ -196,7 +200,7 @@ export default async function AccountantPage({
                       </tr>
                     ))}
                   </tbody>
-                </table>
+                </PhoneTable>
               </div>
               {v.compare
                 .filter((c) => c.diff !== null && !Money.of(c.diff).isZero())
@@ -210,8 +214,8 @@ export default async function AccountantPage({
                 ))}
               {v.notLinked > 0 && (
                 <p className="mt-2 text-xs text-muted">
-                  {pluriel(v.notLinked, "établissement")} sans Pennylane laissé{v.notLinked > 1 ? "s" : ""} hors de la
-                  comparaison.
+                  {pluriel(v.notLinked, "établissement")} sans Pennylane lisible laissé{v.notLinked > 1 ? "s" : ""} hors
+                  de la comparaison.
                 </p>
               )}
               <p className="mt-3 text-xs">
@@ -225,6 +229,16 @@ export default async function AccountantPage({
             </Card>
           </div>
         </>
+      )}
+      {v?.connected && (
+        <Suspense fallback={<p className="mt-6 text-sm text-muted">Lecture des emprunts…</p>}>
+          <LoansCard
+            ctx={s.ctx}
+            establishmentIds={scope.establishmentIds}
+            to={scope.period.to}
+            canBank={hasPermission(s.ctx, "bank.view")}
+          />
+        </Suspense>
       )}
       {v?.connected && !v.sig && !v.companies.some((c) => c.error) && (
         <Alert tone="info" title="Aucune écriture dans Pennylane sur la période." />

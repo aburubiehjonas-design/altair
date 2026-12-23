@@ -1,3 +1,4 @@
+import { PhoneTable } from "@/components/ui/phone-table";
 import Link from "next/link";
 import { evolutionText } from "@/lib/finance/compare";
 import { purchasesGap } from "@/lib/finance/purchases-check";
@@ -68,7 +69,8 @@ function Delta({ cur, prev }: { cur: Figure; prev: Figure | undefined }) {
   );
 }
 
-function LineCells({ line, prev }: { line: ProfitLine; prev?: ProfitLine }) {
+/** Appelée comme une fonction (pas un composant) : PhoneTable lit ainsi les cellules et leur met le titre de colonne. */
+function lineCells({ line, prev }: { line: ProfitLine; prev?: ProfitLine }) {
   return (
     <>
       <td className="num text-right">
@@ -385,7 +387,7 @@ export default async function ProfitPage({
               ))}
               {data.hourly.current.available && (
                 <div className="overflow-x-auto">
-                  <table className={`${tableClass} ${TABLET_TIGHT}`}>
+                  <PhoneTable className={`${tableClass} ${TABLET_TIGHT}`}>
                     {HEAD("Heure", !!data.hourly.previous)}
                     <tbody>
                       {data.hourly.current.rows.map((r) => {
@@ -393,25 +395,25 @@ export default async function ProfitPage({
                         return (
                           <tr key={r.hour} data-hour={r.hour}>
                             <td className="whitespace-nowrap">{r.label}</td>
-                            <LineCells line={r.line} prev={prev} />
+                            {lineCells({ line: r.line, prev: prev })}
                           </tr>
                         );
                       })}
                       {data.hourly.current.untimedRow && (
                         <tr data-hour="untimed">
                           <td className="whitespace-nowrap">Ventes sans heure</td>
-                          <LineCells
-                            line={data.hourly.current.untimedRow}
-                            prev={data.hourly.previous?.untimedRow ?? undefined}
-                          />
+                          {lineCells({
+                            line: data.hourly.current.untimedRow,
+                            prev: data.hourly.previous?.untimedRow ?? undefined,
+                          })}
                         </tr>
                       )}
                       <tr className="font-semibold">
                         <td>Journée complète</td>
-                        <LineCells line={data.rows[0]!.line} prev={data.rows[0]!.compare?.line} />
+                        {lineCells({ line: data.rows[0]!.line, prev: data.rows[0]!.compare?.line })}
                       </tr>
                     </tbody>
-                  </table>
+                  </PhoneTable>
                 </div>
               )}
             </Card>
@@ -426,7 +428,7 @@ export default async function ProfitPage({
               </CardTitle>
               <PhoneFold label="Voir le tableau détaillé">
                 <div className="overflow-x-auto">
-                  <table className={`${tableClass} ${TABLET_TIGHT}`}>
+                  <PhoneTable className={`${tableClass} ${TABLET_TIGHT}`}>
                     {HEAD(
                       granularity === "day" ? "Jour" : granularity === "week" ? "Semaine" : "Mois",
                       !!data.comparePeriod,
@@ -463,15 +465,15 @@ export default async function ProfitPage({
                               </span>
                             )}
                           </td>
-                          <LineCells line={r.line} prev={r.compare?.line} />
+                          {lineCells({ line: r.line, prev: r.compare?.line })}
                         </tr>
                       ))}
                       <tr className="font-semibold">
                         <td>{t.label}</td>
-                        <LineCells line={t.line} prev={t.compare?.line} />
+                        {lineCells({ line: t.line, prev: t.compare?.line })}
                       </tr>
                     </tbody>
-                  </table>
+                  </PhoneTable>
                 </div>
               </PhoneFold>
             </Card>
@@ -506,7 +508,7 @@ export default async function ProfitPage({
                     )}
                   </p>
                   <div className="overflow-x-auto">
-                    <table className={`${tableClass} ${TABLET_TIGHT}`}>
+                    <PhoneTable className={`${tableClass} ${TABLET_TIGHT}`}>
                       <thead>
                         <tr>
                           <th>Plat</th>
@@ -552,7 +554,7 @@ export default async function ProfitPage({
                           <td />
                         </tr>
                       </tbody>
-                    </table>
+                    </PhoneTable>
                   </div>
                   {dishes.materialGap?.diff != null && (
                     <p className="mt-2 text-xs" data-material-gap>
