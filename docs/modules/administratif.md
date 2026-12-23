@@ -20,7 +20,7 @@ Les papiers du restaurant, un dossier prêt par contrôle, l'affichage obligatoi
 - Le contrôleur ne voit que les pièces disponibles, jamais ce qui manque ; les droits actuels de l'auteur du lien sont revérifiés à chaque ouverture.
 - Les bulletins de paie ne partent qu'après accord à l'écran.
 - Les listes de papiers sont des listes de travail à faire valider par un professionnel (K-781).
-- Contrôles de sécurité : sans date d'expiration, un rapport de plus d'un an passe « à vérifier » ; rappels à l'accueil et dans la cloche par `administratif-securite.ts` (v0.901, ADR-390).
+- Contrôles de sécurité : sans date d'expiration, un rapport de plus d'un an passe « à vérifier » ; rappels à l'accueil et dans la cloche par `administratif-securite.ts` (v0.899, ADR-390).
 - Annuaire : seuls les prestataires sont stockés ; fournisseurs et dératisation lus dans leur module.
 - Fiche de poste : rattachée à l'intitulé du contrat, une signature ne vaut que pour la version signée (K-801).
 - QCM : tirage sans IA depuis les étapes, en service seulement, après signature de la note d'information ; notes vues par le salarié et la direction, effacées après 12 mois (ADR-387, K-802).
