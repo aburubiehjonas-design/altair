@@ -663,13 +663,13 @@ export async function cardKpis(
   const [k] = await dbx
     .select({
       cards: sql<number>`count(*)::int`,
-      newThisMonth: sql<number>`count(*) filter (where ${lc.createdAt} >= ${month}::date)::int`,
+      newThisMonth: sql<number>`count(*) filter (where ${lc.createdAt} >= (${month}::date::timestamp at time zone 'Europe/Paris'))::int`,
       inWallet: sql<number>`count(*) filter (where ${lc.appleWalletAt} is not null or ${lc.googleWalletAt} is not null)::int`,
       active90: sql<number>`count(*) filter (where exists (
         select 1 from ${le} where ${le.customerId} = ${lc.customerId} and ${le.establishmentId} = ${lc.establishmentId}
-          and ${le.kind} = 'ajustement' and ${le.createdAt} >= ${today}::date - 90)
+          and ${le.kind} = 'ajustement' and ${le.createdAt} >= ((${today}::date - 89)::timestamp at time zone 'Europe/Paris'))
         or exists (select 1 from ${r} where ${r.customerId} = ${lc.customerId} and ${r.establishmentId} = ${lc.establishmentId}
-          and ${r.status} in ('arrivee','terminee') and ${r.day} >= ${today}::date - 90 and ${r.day} <= ${today}::date))::int`,
+          and ${r.status} in ('arrivee','terminee') and ${r.day} >= ${today}::date - 89 and ${r.day} <= ${today}::date))::int`,
       returning: sql<number>`count(*) filter (where (
         select count(*) from ${le} where ${le.customerId} = ${lc.customerId} and ${le.establishmentId} = ${lc.establishmentId}
           and ${le.kind} = 'ajustement' and ${le.visits} > 0) + (
@@ -688,7 +688,8 @@ export async function cardKpis(
       and(
         eq(le.organizationId, ctx.organizationId),
         eq(le.establishmentId, program.establishmentId),
-        gte(le.createdAt, sql`${month}::date`),
+        // Mois et 90 jours comptés à l'heure de Paris (une carte créée le 1er à 0 h 30 compte dans le mois, tour 6).
+        gte(le.createdAt, sql`(${month}::date::timestamp at time zone 'Europe/Paris')`),
       ),
     );
   return {

@@ -40,8 +40,12 @@ export function formatFigure(f: Figure): string {
       return formatEUR(Money.of(f.value));
     case "percent":
       return `${f.value.replace(".", ",")} %`;
-    case "count":
-      return Number(f.value).toLocaleString("fr-FR");
+    case "count": {
+      // Les décimales données sont gardées : une note « 3.0 » s'affiche « 3,0 », pas « 3 » (tour 5 Marketing).
+      const [int, dec] = f.value.split(".");
+      const n = Number(int).toLocaleString("fr-FR");
+      return dec ? `${n},${dec}` : n;
+    }
     case "minutes":
       return fmtMinutes(Number(f.value));
   }
@@ -149,8 +153,10 @@ export function FigureCard({
           className="pointer-events-none absolute inset-x-0 top-0 h-px bg-[linear-gradient(90deg,transparent,var(--accent),var(--aube),transparent)]"
         />
       )}
-      <div className="flex items-start justify-between gap-2">
-        <h3 className="text-meta font-medium leading-snug text-muted">{figure.label}</h3>
+      {/* Tour 12 (v0.859) : sur iPhone SE, le badge DÉMO laissait 50 px au libellé (« Nombre de / tickets » sur 3 lignes) ;
+          le badge passe dessous quand le libellé n'a pas 6rem. */}
+      <div className="flex flex-wrap items-start justify-between gap-x-2 gap-y-1">
+        <h3 className="min-w-0 flex-[1_1_6rem] text-meta font-medium leading-snug text-muted">{figure.label}</h3>
         {figure.isDemo && (
           <Badge tone="demo" title="Donnée de démonstration fictive">
             DÉMO

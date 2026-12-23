@@ -1,4 +1,5 @@
 "use client";
+import { trouve } from "@/lib/format/sans-accent";
 import { DialogKeyboard } from "@/components/ui/dialog-keyboard";
 import { searchRank } from "@/lib/purchasing/product-search";
 import Link from "next/link";
@@ -1823,7 +1824,7 @@ function SupplierDrawer({
 }) {
   const [ids, setIds] = useState(selected);
   const [q, setQ] = useState("");
-  const list = suppliers.filter((x) => !q.trim() || x.name.toLowerCase().includes(q.trim().toLowerCase()));
+  const list = suppliers.filter((x) => !q.trim() || trouve(x.name, q));
   return (
     <div
       className="fixed inset-0 z-50 flex justify-end"

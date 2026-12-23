@@ -10,7 +10,7 @@ import { and, asc, desc, eq, isNull, like } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
-import { isConform, parseTemperature, formatRange } from "@/lib/haccp/rules";
+import { isConform, parseTemperature, formatRange, formatTemperature } from "@/lib/haccp/rules";
 import {
   hashSensorToken,
   keepSensorReading,
@@ -305,7 +305,7 @@ async function ingestForSensor(
           source: "sonde_hors_plage",
           sourceId: reading!.id,
           dedupKey: `sonde_hors_plage:${s.id}:${reading!.id}`,
-          title: `${q.name} : ${t.replace(".", ",")} °C (plage ${formatRange(q.tempMin, q.tempMax)})`,
+          title: `${q.name} : ${formatTemperature(t)} (plage ${formatRange(q.tempMin, q.tempMax)})`,
           detail: `Mesure de la sonde « ${s.name} ». Vérifier la porte, le chargement et le groupe froid ; contrôler les produits (température à cœur) avant de décider de les garder ou de les jeter.`,
           detectedAt: at,
         });
@@ -313,7 +313,7 @@ async function ingestForSensor(
         // une seule fois par épisode (pas une alerte par mesure tant que l'action corrective est ouverte).
         const who = await membersWith(tx, s.organizationId, "haccp.manage", s.establishmentId);
         const alert = {
-          title: `${q.name} : ${t.replace(".", ",").replace("-", "−")} °C hors plage`,
+          title: `${q.name} : ${formatTemperature(t)} hors plage`,
           body: `Mesure de la sonde « ${s.name} » (plage ${formatRange(q.tempMin, q.tempMax)}). Vérifier la porte, le chargement et le groupe froid.`,
           href: `/haccp/actions-correctives?e=${s.establishmentId}`,
         };

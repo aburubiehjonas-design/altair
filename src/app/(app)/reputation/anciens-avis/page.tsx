@@ -58,7 +58,9 @@ export default async function OldReviewsPreviewPage({
             <p className="text-sm">
               <strong className="num">{p.ready}</strong> réponse{p.ready > 1 ? "s" : ""} prête
               {p.ready > 1 ? "s" : ""} · <strong className="num">{p.held}</strong> à relire
-              {p.total > p.examined ? ` (sur les ${p.examined} plus récents ; ${p.total} au total)` : ""}
+              {p.total > p.examined
+                ? ` (sur les ${p.examined.toLocaleString("fr-FR")} plus récents ; ${p.total.toLocaleString("fr-FR")} au total)`
+                : ""}
             </p>
             {p.ready > 0 && (
               <ActionForm

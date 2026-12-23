@@ -149,5 +149,7 @@ describe("bande d'heures", () => {
     await expect(hourBankBalances(B.ctx, est, "2026-03-01")).rejects.toThrow();
     expect(hourBankYearEndAlert("2026-10-31")).toBe(false);
     expect(hourBankYearEndAlert("2026-11-01")).toBe(true);
+    expect(hourBankYearEndAlert("2027-01-03")).toBe(true);
+    expect(hourBankYearEndAlert("2027-01-04")).toBe(false);
   });
 });

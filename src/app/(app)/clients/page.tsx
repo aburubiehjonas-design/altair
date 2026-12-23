@@ -14,6 +14,7 @@ import { formatPhone } from "@/lib/reservations/rules";
 import { todayParis } from "@/lib/web/scope";
 import { Alert, Badge, Card, EmptyState, PageHeader } from "@/components/ui/primitives";
 import { pluriel } from "@/lib/format/pluriel";
+import { nombre } from "@/lib/format/nombre";
 
 export const metadata: Metadata = { title: "Fiches clients" };
 const fmt = (iso: string) =>
@@ -46,7 +47,7 @@ export default async function CustomersPage({
       <PageHeader
         eyebrow="Marketing · Clients"
         title="Fiches clients"
-        meta={`${pluriel(list.total, "client")}${filter !== "tous" ? ` · ${CUSTOMER_FILTERS.find((f) => f.code === filter)!.label}` : ""}${tag ? ` · étiquette « ${tag} »` : ""} · créées à chaque réservation avec téléphone ou e-mail`}
+        meta={`${pluriel(nombre(list.total), "client")}${filter !== "tous" ? ` · ${CUSTOMER_FILTERS.find((f) => f.code === filter)!.label}` : ""}${tag ? ` · étiquette « ${tag} »` : ""} · créées à chaque réservation avec téléphone ou e-mail`}
         actions={
           canManage ? (
             <div className="flex flex-wrap gap-2">

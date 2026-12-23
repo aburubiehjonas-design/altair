@@ -85,6 +85,13 @@ export function HaccpWhoGate({
         Qui êtes-vous ?
       </h1>
       <p className="text-muted">Touchez votre prénom. Vos relevés seront signés à votre nom.</p>
+      {/* Tour 6 HACCP (v0.863) : les prénoms en couleur sont au planning du jour ; sans cette phrase, les autres
+          semblaient désactivés alors qu'ils se touchent aussi. */}
+      {people.some((p) => p.today) && people.some((p) => !p.today) && (
+        <p className="text-sm text-muted" data-haccp-gate-hint>
+          En couleur : au planning aujourd&apos;hui. Les autres prénoms se touchent aussi.
+        </p>
+      )}
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
         {people.map((p) => (
           <form key={p.id} action={chooseHaccpPersonAction}>

@@ -1,5 +1,6 @@
 "use client";
 /** Formulaires interactifs de la fiche salarié (v0.211) : disponibilités, mutuelle, document à générer. */
+import { trouve } from "@/lib/format/sans-accent";
 import { openAppFile } from "@/components/shell/store-app-files";
 import { PenLine } from "lucide-react";
 import { useMemo, useState } from "react";
@@ -261,10 +262,7 @@ export function GenerateDocumentForm({
   const m = models.find((x) => x.value === value) ?? null;
   const [title, setTitle] = useState("");
   const [cat, setCat] = useState("autre");
-  const shown = useMemo(
-    () => models.filter((x) => `${x.label} ${x.detail}`.toLowerCase().includes(q.trim().toLowerCase())),
-    [models, q],
-  );
+  const shown = useMemo(() => models.filter((x) => trouve(`${x.label} ${x.detail}`, q)), [models, q]);
   // v0.286 : signature et tampon de l'employeur à placer avant de signer (documents qui ont une colonne « Pour la Société »).
   const signs = !!m && !!marks && (!!marks.signature || !!marks.stamp) && m.kind !== "releve_heures";
   const pick = (v: string) => {
