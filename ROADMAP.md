@@ -1,5 +1,7 @@
 # Feuille de route
 
+**23/12/2026 (v0.861)** : RH : Fin de mois plus rapide ; heures exactes d'un salarié qui travaille dans deux restaurants le même jour.
+
 **23/12/2026 (v0.855)** : RH : les heures d'un salarié sont les mêmes sur toutes les pages et dans les exports (validées, sinon pointées, sinon prévues).
 
 **23/12/2026 (v0.853)** : Marketing, tour 4 : réservation en ligne lisible sur petit iPhone, carte de fidélité mieux lue, liens soulignés sur iPad, journal Apple Wallet protégé ; vitesse au téléphone et liens publics vérifiés.

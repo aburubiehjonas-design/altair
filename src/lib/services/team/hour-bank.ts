@@ -15,7 +15,7 @@ import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { allFor } from "@/lib/db/concurrency";
 import { isActiveOn } from "@/lib/team/hr";
 import { paidAbsenceTenths } from "@/lib/team/hour-bank-absences";
-import { chooseDayMinutes } from "@/lib/team/day-hours";
+import { dayMinutesAcross } from "@/lib/team/day-hours";
 import { CONTRACT_EXEMPT_ABSENCE_KINDS, addDays, isoWeekNumber, mondayOf, weekDates } from "@/lib/team/planning";
 import { gridStyle } from "@/lib/team/planning-month-pdf";
 import { writeAudit } from "@/lib/services/core/audit";
@@ -209,6 +209,7 @@ async function computeHourBank(
       dbx
         .select({
           employeeId: schema.clockEvents.employeeId,
+          establishmentId: schema.clockEvents.establishmentId,
           day: schema.clockEvents.day,
           kind: schema.clockEvents.kind,
           at: schema.clockEvents.at,
@@ -252,9 +253,9 @@ async function computeHourBank(
     const myEvents = eventsBy.get(e.id) ?? [];
     const shiftsOn = by(mine, (s) => s.date),
       eventsOn = by(myEvents, (x) => x.day);
-    /** Minutes d'une journée : même règle que la paie et la masse salariale (`chooseDayMinutes`, RH-15). */
+    /** Minutes d'une journée : même règle que la paie et la masse salariale (`dayMinutesAcross`, RH-15). */
     const dayMinutes = (d: string) =>
-      chooseDayMinutes(shiftsOn.get(d) ?? [], eventsOn.get(d) ?? [], { plannedFallback: "any" }).minutes;
+      dayMinutesAcross(shiftsOn.get(d) ?? [], eventsOn.get(d) ?? [], { plannedFallback: "any" });
     const dates = [...mine.map((s) => s.date), ...abs.map((a) => a.date)].sort();
     const current = own
       .filter((c) => isActiveOn(c, asOf) || c.startDate <= asOf)
