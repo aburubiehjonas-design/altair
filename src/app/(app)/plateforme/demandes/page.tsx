@@ -16,7 +16,7 @@ import { dateTimeFr } from "../tabs";
 export const generateMetadata = platformMetadata("Demandes · Administration ALTAIR");
 export const dynamic = "force-dynamic";
 
-/** Admin ALTAIR › Demandes (v0.800) : ce que les restaurants ont envoyé depuis l'ampoule, « À traiter » d'abord. */
+/** Admin ALTAIR › Demandes (v0.800) : ce que les restaurants ont envoyé depuis le logo IA.LTAIR, « À traiter » d'abord. */
 export default async function RequestsPage({
   searchParams,
 }: {
@@ -80,7 +80,7 @@ export default async function RequestsPage({
       </form>
       {!r.items.length ? (
         <EmptyState title={filter === "a-traiter" && !q && !kind ? "Rien à traiter" : "Aucune demande ici"}>
-          Les restaurants écrivent depuis l&apos;ampoule en haut de leur écran.
+          Les restaurants écrivent depuis le logo IA.LTAIR en haut de leur écran.
         </EmptyState>
       ) : (
         <ul className="divide-y divide-border overflow-hidden rounded-[var(--radius-card)] border border-border bg-surface">
