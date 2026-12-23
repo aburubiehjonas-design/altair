@@ -120,7 +120,10 @@ describe("refus d'accès dans une page", () => {
 describe("mesures de vitesse", () => {
   it("la fonction donnée à useReportWebVitals est fixe : recréée à chaque affichage, chaque mesure partait deux fois", () => {
     const usages = tsx.flatMap(({ code }) => [...code.matchAll(/useReportWebVitals\(([^)]*)/g)].map((m) => m[1]));
-    expect(usages).toEqual(["mesurer"]);
+    expect(usages).toEqual(["onMetric"]);
+    const { code } = tsx.find(({ f }) => f.endsWith("pwa/vitals-reporter.tsx"))!;
+    expect(code).toMatch(/^function onMetric\(/m); // au niveau du module, jamais dans le composant
+    expect(code).toContain("onMetric={onMetric}");
   });
 });
 
