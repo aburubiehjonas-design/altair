@@ -1,5 +1,6 @@
 # Feuille de route
 
+**23/12/2026 (v0.840)** : Administratif et fiche employeur plus courts au téléphone.
 **23/12/2026 (v0.837)** : Achats et Finance, tour 8 : comparatif, bénéfice, établissements et masse salariale lisibles sur tablette.
 **23/12/2026 (v0.829)** : Achats et Finance, tour 7 : mercuriale, demande d'avoir et opérations bancaires lisibles au téléphone ; réglages Achats sans jargon.
 **23/12/2026 (v0.827)** : Achats et Finance, audit du 23/12 : Commander lisible sur iPad panier ouvert, fiche fournisseur repliée au-delà de 20 produits, inventaire rapide avec 1 000 produits, contrôle des commandes par 30, alerte « achats incomplets » dans le Budget, libellé de tolérance corrigé, contenance « 33 cl x24 » lue, franco en litres avec le ml, réceptions « à transmettre » signalées.

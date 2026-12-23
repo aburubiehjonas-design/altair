@@ -123,7 +123,8 @@ export default async function RhAffichagesPage({
     >
       <Card className="mb-5" data-affichages-top>
         <div className="flex flex-wrap items-center gap-3">
-          <div className="min-w-40 flex-1">
+          {/* Au téléphone, le résumé prend toute la ligne (il se tassait mot par mot à côté des boutons, audit du 23/12). */}
+          <div className="min-w-0 flex-1 max-sm:basis-full">
             <p className="text-base font-semibold">
               {ready}/{due.length} affiches prêtes
             </p>
@@ -199,7 +200,7 @@ export default async function RhAffichagesPage({
       {groups.map((g) => (
         <Card key={g.title} className="mb-5">
           <h2 className="mb-1 text-lead font-semibold text-muted">{g.title}</h2>
-          <PhoneMore count={g.rows.length} step={10}>
+          <PhoneMore count={g.rows.length} step={5}>
             <ul className="divide-y divide-border">
               {g.rows.map((p) => {
                 const legal = p.model.legal;
