@@ -12,7 +12,14 @@ export const metadata = { title: "QCM" };
 export default async function MyQuizPage() {
   const s = await requirePage("self.view");
   const q = await myQuiz(s.ctx);
-  if (!q) return <EmptyState title="Pas de QCM pour le moment" />;
+  // Audit applis 23/12 (tour 5) : sans QCM, la page n'avait aucun titre (seulement la carte vide).
+  if (!q)
+    return (
+      <div className="max-w-xl">
+        <h1 className="mb-4 text-h3 font-bold tracking-[-0.02em] text-fg">QCM des étapes de vente</h1>
+        <EmptyState title="Pas de QCM pour le moment" />
+      </div>
+    );
   const history = q.history.filter((h) => h.day !== q.day);
   return (
     <div className="max-w-xl">
