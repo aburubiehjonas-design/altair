@@ -2,10 +2,14 @@
 
 ## V2 · Préparation du restaurant pilote
 
+- [x] AltairPDF, audit 360° (v0.903 et v0.924) : caviardage définitif, longs traitements suivis, images, formulaires, notes, PDF vers Excel, lecture, ligne corrigée retirée du fichier. Reste : images d'un objet groupé, photos HEIC et TIFF.
 - [x] Audit 360° chantier 10, vitesse, lot 3 (v0.914) : 11 Ko de JavaScript en moins sur chaque page, fenêtres de recherche et mesures chargées à la demande.
 - [x] Audit 360° chantier 10, vitesse, lot 2 (v0.914) : compteurs du planning gardés en mémoire avec empreinte des lignes, styles qui recalculaient toute la page ; en double rush, 4 % de pages au-dessus de 2 s au lieu de 18 à 21 %.
 - [x] Audit 360° chantier 10, vitesse, lot 1 (v0.914) : Pré-bilan, Bénéfice, Mon argent, Fin de mois, bande d'heures et planning plus rapides, contenu de 292 pages inchangé.
+- [x] Audit 360°, chantier 11, lots 2 à 4 (v0.928) : 317 adresses × 11 rôles, restaurant vide, 45 pages jamais ouvertes ; refus d'accès expliqué au lieu d'une panne, Masse salariale pour le rôle RH ; saisie faite pendant le chargement gardée ; texte du téléphone à 200 % sans débordement ; bandeau du haut en place au défilement.
 - [x] Audit 360°, chantier 20, correction du contre-audit (v0.918) : trois fuites de « Caviarder » fermées (image, note cachée, calque éteint), contrôle final sur tout le contenu.
+- [x] Audit 360° HACCP, lot 1 (v0.920) : service après minuit (jusqu'à 4 h), contrôle refait, écarts et lots des saisies annulées ou corrigées, reconnaissance des produits à 2 °C, abats, listes au téléphone.
+- [ ] Audit 360° HACCP, lot 2 : réponse « Non » d'une liste de contrôle suivie comme un écart (migration).
 - [x] Marketing, audit 360° tour 1 (v0.904) : 27 anomalies corrigées (publication, idées, fidélité, campagne, statistiques, groupes, téléphone). Reste : essais réels Meta et Xiaohongshu (K-776).
 - [x] Audit 360°, chantier 12, lot 4 (v0.902) : suppressions sûres après une restauration (76 clés), liens entre restaurants surveillés dans Admin Santé.
 - [x] Audit 360° Achats, lots 1 et 2 (v0.911) : une seule règle du colis de commande, produit non compté jamais annoncé en rupture, avoirs partiels relancés, reliquat dans le budget du poste.
@@ -14,12 +18,18 @@
 - [x] IA.LTAIR, assistant de direction (v0.913, chantier 15 de l'audit 360°) : questions, comptes rendus, points anormaux, pistes de rentabilité, historique privé ; ciel 3D allégé.
 - [ ] IA.LTAIR : enrichir les tournures comprises avec les questions réelles (K-915).
 - [x] Audit 360° Achats, lots 1 à 4 (v0.911) : une seule règle du colis de commande, produit non compté jamais annoncé en rupture, avoirs partiels relancés, reliquat dans le budget du poste.
+- [x] Marketing, audit 360° tour 3 (v0.931) : fiche client certaine à l'inscription fidélité, photos à valider nommées, groupes annulés lisibles.
+- [x] Audit 360° HACCP, lot 1 (v0.927) : service après minuit, contrôle refait, écarts et lots des saisies annulées ou corrigées, reconnaissance des produits à 2 °C, abats, listes au téléphone.
+- [ ] Audit 360° HACCP, lot 2 : réponse « Non » d'une liste de contrôle suivie comme un écart (migration).
+- [x] Audit 360°, chantier 11, lots 2 et 3 (v0.928) : 317 adresses × 11 rôles, restaurant vide, 45 pages jamais ouvertes ; refus d'accès expliqué au lieu d'une panne, Masse salariale pour le rôle RH ; saisie faite pendant le chargement gardée ; texte du téléphone à 200 % sans débordement.
 - [x] Marketing, audit 360° tour 1 (v0.904) : 27 anomalies corrigées (publication, idées, fidélité, campagne, statistiques, groupes, téléphone). Reste : essais réels Meta et Xiaohongshu (K-776).
+- [x] Audit 360°, chantier 17 (v0.929) : centre d'aide (94 guides, 36 mots, recherche, volet sur chaque page chargé à l'ouverture). Reste : essai par de vrais utilisateurs, appareils réels.
 - [x] Audit 360°, chantier 12, lot 4 (v0.902) : suppressions sûres après une restauration (76 clés), liens entre restaurants surveillés dans Admin Santé.
 - [x] Audit 360°, chantier 12, lots 2 et 3 (v0.895) : envois uniques sur tous les processus, vérification du journal bornée, 308 clés « même restaurant » de plus.
 - [x] Audit 360°, chantier 13 (v0.910) : cybersécurité, C13-001 à C13-006 (droits individuels, état civil, masse salariale du rôle RH, refus propre en Marketing, rafale de connexions).
 - [x] Appli POINTEUSE, tours 1 à 8 (v0.894) : écran toujours allumé, demandes indépendantes (route `/tablette/borne`), démarrage sans réseau, refus nommés, heure d'ALTAIR, tablette retirée expliquée ; pages du responsable en cartes, service en cours, pointages gardés acceptés depuis l'émargement, téléphone et QR code par la route `/moi/pointer/envoi`.
 - [x] Chantier appli Planning, tours 1 à 3 (v0.891) : 171 écrans parcourus, Masse salariale rétablie pour le rôle RH, liens retenus hors ligne, envois jamais en double, cibles de 44 px au doigt.
+- [x] Chantier appli Planning, tours 4 à 6 (v0.930) : ouverture sans réseau sur le planning gardé (deux semaines), Wi-Fi sans internet, très grand texte, compte sans fiche salarié.
 - [x] Audit 360°, chantier 11, lot 1 (v0.903) : 317 pages vues dans les moteurs de Safari, Firefox et Chrome à 9 tailles, chaque commande actionnée ; Réceptions sur Safari, champ « mois », volets flottants, débordements tablette et petit téléphone.
 - [x] Audit 360°, chantier 21 Google, lot 1 (v0.899) : fiches en erreur isolées, relecture des publications chez Google, « Publier sur Google », corrections d'affichage.
 - [x] Audit 360°, chantier 21 Google, lot 2 (v0.916, migration 0307) : photos de la fiche, réponse en ligne modifiable, photos des avis.
@@ -1385,7 +1395,7 @@
 ## Terminé (v0.898, 23/12/2026, Réglages, audit 360° chantier 07)
 - [x] Recherche des réglages, garde-fous sociétés et participations, transferts annulés, membres au téléphone, journal en français
 - [x] Onglet Employeur plus court au téléphone (C07-014)
-- [x] Participations croisées au même instant refusées (C07-016, v0.917)
+- [x] Participations croisées au même instant refusées (C07-016, v0.926)
 - [x] Réglages : saisies de deux personnes gardées, convention collective, accès inchangé, textes entiers (C07-017 à C07-021, v0.945)
 
 ## Mon compte, audit 360° chantier 18 (v0.908, 23/12/2026)

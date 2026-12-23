@@ -176,7 +176,7 @@ export function keywords(v: string | null | undefined): Set<string> {
 }
 
 export type RecallProduct = {
-  kind: "produit" | "etiquette" | "lot_stock";
+  kind: "produit" | "etiquette" | "lot_stock" | "reception";
   id: string;
   name: string;
   brand?: string | null;

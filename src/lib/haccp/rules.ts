@@ -6,6 +6,7 @@
  */
 import { typedNumber } from "@/lib/format/nombre-saisi";
 import { D } from "@/lib/finance";
+import { toMinutes } from "./now";
 
 export type EquipmentKind =
   | "refrigerateur"
@@ -63,6 +64,7 @@ export type ReceptionCategory =
   | "viande_hachee"
   | "poisson"
   | "viande"
+  | "abats"
   | "volaille"
   | "plat_prepare"
   | "frais"
@@ -86,7 +88,8 @@ export const RECEPTION_CATEGORIES: readonly {
 }[] = [
   { code: "viande_hachee", label: "Viande hachée, préparations de viande", max: "2", basis: "arrete" },
   { code: "poisson", label: "Poissons, crustacés, coquillages frais", max: "2", basis: "reference" },
-  { code: "viande", label: "Viandes fraîches, abats", max: "4", basis: "reference" },
+  { code: "viande", label: "Viandes fraîches (découpe)", max: "4", basis: "reference" },
+  { code: "abats", label: "Abats", max: "3", basis: "arrete" },
   { code: "volaille", label: "Volailles, lapins", max: "4", basis: "reference" },
   { code: "plat_prepare", label: "Plats cuisinés et préparations élaborés à l'avance", max: "3", basis: "arrete" },
   { code: "frais", label: "Ovoproduits, 4e et 5e gamme", max: "4", basis: "reference" },
@@ -127,14 +130,30 @@ export const RECEPTION_GOODS: readonly {
  * 21/12/2009 ; poisson frais ≤ 2 °C). Reconnus au nom du produit ; null si rien de tel.
  */
 const COLD_STRICT: readonly { category: "viande_hachee" | "poisson"; re: RegExp }[] = [
-  { category: "viande_hachee", re: /\bhach[ée]e?s?\b|\bsteaks? hach|\bchair [àa] saucisse|\btartare\b/i },
+  { category: "viande_hachee", re: /\bhache(e|s|es)?\b|\bchair a saucisse|\btartares?\b/ },
   {
     category: "poisson",
-    re: /\b(poissons?|saumons?|cabillauds?|thons?|dorades?|daurades?|merlus?|lieus?|soles?|maquereaux?|sardines?|truites?|crevettes?|moules?|hu[iî]tres?|langoustines?|saint[- ]jacques|crustac[ée]s?|coquillages?|bars?|loups?)\b/i,
+    re: /\b(poissons?|saumons?|cabillauds?|morues?|thons?|dorades?|daurades?|merlus?|merlans?|colins?|lieus?|eglefins?|haddocks?|lottes?|baudroies?|rougets?|raies?|turbots?|barbues?|limandes?|carrelets?|plies?|soles?|maquereaux?|sardines?|harengs?|anchois|truites?|omble|sandres?|brochets?|espadons?|bars?|loups?|mulets?|saint[- ]pierre|crevettes?|gambas|moules?|palourdes?|coques?|bulots?|bigorneaux?|huitres?|langoustines?|langoustes?|homards?|crabes?|tourteaux?|araignees? de mer|ecrevisses?|saint[- ]jacques|petoncles?|calamars?|encornets?|seiches?|poulpes?|pieuvres?|crustaces?|coquillages?)\b/,
   },
 ];
+/** Même nom, mais produit qui ne se garde pas à 2 °C : surgelé, conserve, sec, sauce, ou autre chose qu'un poisson. */
+const NOT_FRESH =
+  /surgel|congel|\bconserves?\b|\bboites?\b|\bbocal|\bbocaux\b|\bappertise|\bfume(e|s|es)?\b|\bseche(e|s|es)?\b|\ba l.huile\b|\bau naturel\b|\bsauce\b|\bfumet\b|\barome\b|\bterrines?\b|\brillettes?\b|\bmoules? a\b|\bmoules? (silicone|inox|papier|gateau|tarte)|\bcoques? (de|en|macaron|meringue|noix)|\bsoupes?\b|\bbouillons?\b|\bbisques?\b|\boeufs? de\b|\bpane(e|s|es)?\b|\bfromager\b|\bde boeuf merlan|\bmerlan de boeuf/;
+/** « Persil haché », « ail haché », « Tartare ail et fines herbes » : hachés, mais pas de la viande. */
+const NOT_MEAT =
+  /\b(ail|persil|oignons?|echalotes?|ciboulette|coriandre|basilic|herbes?|epinards?|legumes?|tomates?|champignons?|olives?|noix|noisettes?|amandes?|pistaches?|vegetal(e|es)?|vegetariens?|saumons?|thons?|dorades?|daurades?|bars?)\b/;
+const plainName = (n: string) =>
+  n
+    .toLowerCase()
+    .replace(/œ/g, "oe")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "");
+/** Le nom est comparé sans accents : « Bœuf haché » n'était pas reconnu (en JavaScript, « é » n'est pas une lettre pour `\b`). */
 export function strictColdCategories(names: readonly string[]): ("viande_hachee" | "poisson")[] {
-  return COLD_STRICT.filter((c) => names.some((n) => c.re.test(n) && !/surgel|congel/i.test(n))).map((c) => c.category);
+  const plain = names.map(plainName).filter((n) => !NOT_FRESH.test(n));
+  return COLD_STRICT.filter((c) =>
+    plain.some((n) => c.re.test(n) && !(c.category === "viande_hachee" && NOT_MEAT.test(n))),
+  ).map((c) => c.category);
 }
 export const receptionGoodsLabel = (c: string) => RECEPTION_GOODS.find((g) => g.code === c)?.label ?? c;
 export const EXTRA_CONTROL_LABELS: Record<string, string> = {
@@ -346,5 +365,5 @@ export type ChecklistDue = "faite" | "a_faire" | "en_retard";
 /** État du jour d'une liste de contrôle : faite, à faire, ou en retard si l'heure limite (« HH:MM », Paris) est passée. */
 export function checklistDue(dueBy: string | null, doneToday: boolean, nowHHMM: string): ChecklistDue {
   if (doneToday) return "faite";
-  return dueBy && nowHHMM >= dueBy ? "en_retard" : "a_faire";
+  return dueBy && toMinutes(nowHHMM) >= toMinutes(dueBy) ? "en_retard" : "a_faire";
 }

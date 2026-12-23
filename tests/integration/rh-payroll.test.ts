@@ -3,7 +3,7 @@ import { pool } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { createEmployee } from "@/lib/services/team/team";
 import { createShift, validateShift } from "@/lib/services/team/planning";
-import { savePayrollParameters } from "@/lib/services/team/payroll-cost";
+import { getPayrollParameters, savePayrollParameters } from "@/lib/services/team/payroll-cost";
 import { createExpense } from "@/lib/services/finance/expenses";
 import { getRhPayroll } from "@/lib/services/team/rh-payroll";
 import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
@@ -94,9 +94,12 @@ describe("RH › Masse salariale (v0.386)", () => {
     expect(r.current.actualLoaded.value).toBe("147.84");
     expect(r.canBooked).toBe(false);
     expect(r.bookedN).toBeNull();
+    // Audit 360°, chantier 11 : la page lit aussi les réglages ; elle plantait pour ce rôle.
+    expect((await getPayrollParameters(as("rh"), est))[0]?.employerChargePct).toBe("40.00");
   });
   it("refusé sans données sensibles ni Finance ; isolé par organisation", async () => {
     await expect(getRhPayroll(as("chef"), est, nov, today)).rejects.toBeInstanceOf(PermissionDeniedError);
+    await expect(getPayrollParameters(as("chef"), est)).rejects.toBeInstanceOf(PermissionDeniedError);
     await expect(getRhPayroll(B.ctx, est, nov, today)).rejects.toThrow();
   });
 });

@@ -8,11 +8,6 @@ import { sql, type SQL } from "drizzle-orm";
 const start = (day: unknown) => sql`((${day})::date::timestamp AT TIME ZONE 'Europe/Paris')`;
 const end = (day: unknown) => sql`(((${day})::date + 1)::timestamp AT TIME ZONE 'Europe/Paris')`;
 
-/** La colonne tombe le jour `day` (AAAA-MM-JJ), heure de Paris. */
-export function parisDayIs(col: unknown, day: unknown): SQL {
-  return sql`(${col} >= ${start(day)} AND ${col} < ${end(day)})`;
-}
-
 /** La colonne tombe entre les jours `from` et `to` inclus, heure de Paris. */
 export function parisDayBetween(col: unknown, from: unknown, to: unknown): SQL {
   return sql`(${col} >= ${start(from)} AND ${col} < ${end(to)})`;

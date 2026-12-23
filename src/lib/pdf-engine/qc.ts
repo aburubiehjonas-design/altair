@@ -102,6 +102,8 @@ export interface PdfExpectations {
   sourceTextPages?: string[] | null;
   /** Correspondance page produite → page source (1..n) ; par défaut identité. */
   pageMap?: number[] | null;
+  /** Lignes retirées exprès (« Modifier le texte ») : elles ne comptent pas comme perdues. */
+  removedLines?: { p: number; text: string }[];
   /** Part minimale des mots retrouvés (défaut 0,98). */
   minRetention?: number;
   /** Encre des pages source (même ordre que pageMap) : une page encrée devenue blanche est une erreur. */
@@ -211,7 +213,8 @@ export async function checkPdf(dir: string, file: string, expect: PdfExpectation
   }
 
   if (expect.sourceTextPages && !expect.textMayChange) {
-    const srcAll = expect.sourceTextPages;
+    const srcAll = [...expect.sourceTextPages];
+    for (const l of expect.removedLines ?? []) srcAll[l.p - 1] = withoutLine(srcAll[l.p - 1] ?? "", l.text);
     const map = expect.pageMap ?? Array.from({ length: pages }, (_, i) => i + 1);
     const before = map.map((p) => srcAll[p - 1] ?? "").join("\n");
     if (before.replace(/\s+/g, "").length >= 20) {
@@ -300,4 +303,18 @@ export async function listFiles(dir: string, prefix: string): Promise<string[]> 
     .filter((n) => n.startsWith(prefix))
     .sort((a, b) => a.localeCompare(b, "fr", { numeric: true }))
     .map((n) => join(dir, n));
+}
+
+/** Texte d'une page sans une de ses lignes (une seule occurrence, quels que soient les espaces). Règle pure. */
+export function withoutLine(page: string, line: string): string {
+  const words = line.split(/\s+/).filter(Boolean);
+  const cut = (parts: string[]) => {
+    const re = new RegExp(`(^|\\s)${parts.map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("\\s+")}(?=\\s|$)`);
+    const found = re.test(page);
+    page = page.replace(re, "$1");
+    return found;
+  };
+  // Poppler peut ranger les mots d'une ligne à d'autres endroits (colonnes) : on les retire alors un à un.
+  if (words.length && !cut(words)) for (const w of words) cut([w]);
+  return page;
 }

@@ -1,4 +1,5 @@
 "use server";
+import { uneSeuleFois } from "@/lib/web/une-seule-fois";
 import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
 import { ZodError } from "zod";
@@ -43,43 +44,45 @@ const frDay = (iso: string) => iso.split("-").reverse().join("/");
 export async function printLabelAction(_p: LabelPrintState, f: FormData): Promise<LabelPrintState> {
   f = asForm(f);
   const s = await requirePage("haccp.record");
-  if (s.tablet && !str(f, "preparedBy").trim())
-    return { status: "error", message: "Touchez le prénom du préparateur." };
-  try {
-    const r = await printKitchenLabel(s.ctx, {
-      establishmentId: str(f, "establishmentId"),
-      kind: str(f, "kind") as "production",
-      recipeId: str(f, "recipeId"),
-      itemId: str(f, "itemId"),
-      productLabel: str(f, "productLabel"),
-      day: str(f, "day"),
-      days: str(f, "days"),
-      originalDlc: str(f, "originalDlc"),
-      originalDateKind: str(f, "originalDateKind"),
-      supplierLot: str(f, "supplierLot"),
-      quantity: str(f, "quantity"),
-      service: str(f, "service"),
-      format: str(f, "format"),
-      copies: str(f, "copies"),
-      remember: f.get("remember") === "on",
-      preparedBy: str(f, "preparedBy"),
-    });
-    revalidatePath("/haccp", "layout");
-    const token = createPrintToken({ org: s.ctx.organizationId, ids: [r.id] });
-    return {
-      status: "success",
-      message: `Lot ${r.lotNumber} · ${r.kind === "decongelation" ? "à consommer jusqu'au" : "DLC"} ${frDay(r.dlc)}${r.capped ? " (date d'origine du fabricant, plus courte)" : ""} · ${r.copies} étiquette${r.copies > 1 ? "s" : ""}`,
-      link: `/haccp/etiquettes/pdf?ids=${r.id}`,
-      linkLabel: r.id,
-      pdf: `/haccp/etiquettes/pdf?ids=${r.id}`,
-      direct: `${publicOrigin(await headers())}/api/haccp/etiquettes/brother/${token}/etiquette.pdf`,
-      format: r.format,
-      lot: r.lotNumber,
-      dlc: r.dlc,
-    };
-  } catch (e) {
-    return toError(e);
-  }
+  return uneSeuleFois(f, s.ctx.userId, async () => {
+    if (s.tablet && !str(f, "preparedBy").trim())
+      return { status: "error", message: "Touchez le prénom du préparateur." };
+    try {
+      const r = await printKitchenLabel(s.ctx, {
+        establishmentId: str(f, "establishmentId"),
+        kind: str(f, "kind") as "production",
+        recipeId: str(f, "recipeId"),
+        itemId: str(f, "itemId"),
+        productLabel: str(f, "productLabel"),
+        day: str(f, "day"),
+        days: str(f, "days"),
+        originalDlc: str(f, "originalDlc"),
+        originalDateKind: str(f, "originalDateKind"),
+        supplierLot: str(f, "supplierLot"),
+        quantity: str(f, "quantity"),
+        service: str(f, "service"),
+        format: str(f, "format"),
+        copies: str(f, "copies"),
+        remember: f.get("remember") === "on",
+        preparedBy: str(f, "preparedBy"),
+      });
+      revalidatePath("/haccp", "layout");
+      const token = createPrintToken({ org: s.ctx.organizationId, ids: [r.id] });
+      return {
+        status: "success",
+        message: `Lot ${r.lotNumber} · ${r.kind === "decongelation" ? "à consommer jusqu'au" : "DLC"} ${frDay(r.dlc)}${r.capped ? " (date d'origine du fabricant, plus courte)" : ""} · ${r.copies} étiquette${r.copies > 1 ? "s" : ""}`,
+        link: `/haccp/etiquettes/pdf?ids=${r.id}`,
+        linkLabel: r.id,
+        pdf: `/haccp/etiquettes/pdf?ids=${r.id}`,
+        direct: `${publicOrigin(await headers())}/api/haccp/etiquettes/brother/${token}/etiquette.pdf`,
+        format: r.format,
+        lot: r.lotNumber,
+        dlc: r.dlc,
+      };
+    } catch (e) {
+      return toError(e);
+    }
+  });
 }
 
 /** Réimpression directe Brother d'étiquettes déjà enregistrées (lien signé de 10 minutes). */

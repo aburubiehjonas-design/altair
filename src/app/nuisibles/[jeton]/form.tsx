@@ -1,5 +1,8 @@
 "use client";
-import { useActionState } from "react";
+import { useState } from "react";
+import { useEnvoiGarde } from "@/lib/react/use-envoi-garde";
+import { useKeptSubmit } from "@/components/ui/kept-submit";
+import { avecDelai, sansCoupure } from "@/lib/web/coupure-reseau";
 import { SignaturePad } from "@/components/ui/signature-pad";
 import { signVisitAction, type TechState } from "./actions";
 
@@ -12,6 +15,9 @@ type Pre = {
   recommendations: string | null;
   products: string | null;
 };
+/** Choix à toucher avec le doigt (44 px), comme dans les autres saisies HACCP. */
+const choice =
+  "flex min-h-11 cursor-pointer items-center gap-2 rounded-btn border border-border px-3 py-1.5 leading-tight touch-manipulation has-[:checked]:border-accent has-[:checked]:bg-accent-soft has-[:checked]:font-medium";
 const field = "w-full rounded-btn border border-border px-3 py-2 text-base text-fg";
 
 export function TechnicianForm({
@@ -25,10 +31,15 @@ export function TechnicianForm({
   pests: readonly { code: string; label: string }[];
   activities: readonly { code: string; label: string }[];
 }) {
-  const [s, action, pending] = useActionState(signVisitAction.bind(null, token), {
-    status: "idle",
-    message: null,
-  } as TechState);
+  // C01-020 : au sous-sol, une coupure ou un refus faisait perdre le constat et la signature. Même saisie renvoyée après une
+  // réponse perdue : le passage est déjà signé, le serveur le confirme au lieu de dire « lien plus valable ».
+  const [s, action, pending] = useEnvoiGarde(
+    // C01-040 : Wi-Fi sans Internet, le bouton restait sur « Enregistrement… » sans rien dire. Passé 20 s, le message s'affiche.
+    sansCoupure((p: TechState, f: FormData) => avecDelai(signVisitAction(token, p, f), 20_000), { uneFois: true }),
+    { status: "idle", message: null } as TechState,
+  );
+  const submit = useKeptSubmit(s, action);
+  const [activity, setActivity] = useState(pre.activity);
   if (s.status === "success")
     return (
       <p
@@ -41,6 +52,7 @@ export function TechnicianForm({
   return (
     <form
       action={action}
+      onSubmit={submit}
       className="space-y-4 rounded-[var(--radius-card)] border border-border bg-surface p-5 shadow-xs sm:p-6"
     >
       <div>
@@ -58,21 +70,29 @@ export function TechnicianForm({
       </div>
       <fieldset>
         <legend className="text-meta font-medium text-fg">Activité constatée *</legend>
-        <div className="mt-1.5 flex flex-wrap gap-x-4 gap-y-2 text-sm text-fg">
+        <div className="mt-1.5 grid gap-2 text-sm text-fg sm:grid-cols-3">
           {activities.map((a) => (
-            <label key={a.code} className="flex items-center gap-2">
-              <input type="radio" name="activity" value={a.code} required defaultChecked={pre.activity === a.code} />{" "}
+            <label key={a.code} className={choice}>
+              <input
+                type="radio"
+                name="activity"
+                value={a.code}
+                required
+                defaultChecked={pre.activity === a.code}
+                onChange={() => setActivity(a.code)}
+              />
               {a.label}
             </label>
           ))}
         </div>
       </fieldset>
-      <fieldset>
+      {/* « Aucune activité » : la liste se replie et ne part pas, un nuisible coché par erreur ne contredit plus le constat. */}
+      <fieldset hidden={activity === "aucune"} disabled={activity === "aucune"}>
         <legend className="text-meta font-medium text-fg">Nuisibles concernés</legend>
-        <div className="mt-1.5 grid grid-cols-1 gap-2 text-sm text-fg sm:grid-cols-2">
+        <div className="mt-1.5 grid grid-cols-2 gap-2 text-sm text-fg">
           {pests.map((p) => (
-            <label key={p.code} className="flex items-center gap-2">
-              <input type="checkbox" name="pests" value={p.code} defaultChecked={pre.pests.includes(p.code)} />{" "}
+            <label key={p.code} className={choice}>
+              <input type="checkbox" name="pests" value={p.code} defaultChecked={pre.pests.includes(p.code)} />
               {p.label}
             </label>
           ))}

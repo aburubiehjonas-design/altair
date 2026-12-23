@@ -11,6 +11,7 @@ export async function signVisitAction(token: string, _p: TechState, f: FormData)
   f = asForm(f);
   token = asText(token);
   if (typeof token !== "string" || token.length > 80) return { status: "error", message: "Lien invalide." };
+  // Page sans compte : l'envoi répété est reconnu par `signVisit` (même lien, même signature), pas par une clé de compte.
   const s = (k: string) => String(f.get(k) ?? "");
   try {
     const meta = await requestMeta();

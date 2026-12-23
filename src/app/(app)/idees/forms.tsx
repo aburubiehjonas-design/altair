@@ -57,13 +57,18 @@ export function SubmitForm({
   pagePath,
   establishments,
   defaultEstablishment,
+  defaultKind = "idee",
+  defaultTitle = "",
 }: {
   pagePath: string | null;
   establishments: { id: string; name: string }[];
   defaultEstablishment: string;
+  /** Type et phrase déjà connus (page Aide, écran d'erreur) : la personne n'a plus qu'à compléter. */
+  defaultKind?: FeedbackKind | undefined;
+  defaultTitle?: string;
 }) {
   const [s, dispatch, pending] = useActionState(submitKept, IDLE);
-  const [kind, setKind] = useState<FeedbackKind>("idee");
+  const [kind, setKind] = useState<FeedbackKind>(defaultKind);
   const [shot, setShot] = useState<{ blob: Blob; url: string } | null>(null);
   const [shotError, setShotError] = useState<string | null>(null);
   const [reading, setReading] = useState(false);
@@ -133,6 +138,7 @@ export function SubmitForm({
         <Input
           id="fb-title"
           name="title"
+          defaultValue={defaultTitle}
           required
           minLength={5}
           maxLength={140}

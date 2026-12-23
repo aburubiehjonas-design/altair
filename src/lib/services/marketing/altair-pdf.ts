@@ -6,13 +6,15 @@
  * `marketing.manage` pour ranger un résultat dans Mes fichiers (établissement vérifié). Chaque traitement est journalisé
  * (outil, nombre de fichiers, verdict du contrôle qualité), jamais le contenu, les noms de fichiers ni les mots de passe.
  */
+import { and, desc, eq } from "drizzle-orm";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { db as defaultDb, type DB } from "@/lib/db/pool";
+import { auditLog } from "@/lib/db/schema";
 import { withTenant } from "@/lib/db/tenant";
 import { PdfEngineError } from "@/lib/pdf-engine/exec";
 import { cancelJob, deleteOwnerJobs, readJob, runJob, type JobView } from "@/lib/pdf-engine/jobs";
 import { qcVerdict } from "@/lib/pdf-engine/qc";
-import { deleteOwnerResults, readResult } from "@/lib/pdf-engine/results";
+import { deleteOwnerResults, listOwnerResults, readResult, type RecentResult } from "@/lib/pdf-engine/results";
 import { deleteOwnerUploads } from "@/lib/fichiers/upload-staging";
 import { runPdfTool, type PdfToolResult } from "@/lib/pdf-engine/run";
 import { previewTextEdits } from "@/lib/pdf-engine/tools";
@@ -89,9 +91,14 @@ export async function previewStudioPages(ctx: AccessContext, input: InputFile): 
   return previewPages(input);
 }
 
-export async function renderStudioPage(ctx: AccessContext, input: InputFile, page: number): Promise<PageRender> {
+export async function renderStudioPage(
+  ctx: AccessContext,
+  input: InputFile,
+  page: number,
+  reading = false,
+): Promise<PageRender> {
   assertPermission(ctx, "marketing.view");
-  return renderPage(input, page);
+  return renderPage(input, page, reading);
 }
 
 /** « Modifier le texte » : aperçu exact de la page corrigée (rien n'est gardé ni journalisé : aucun fichier produit). */
@@ -100,9 +107,10 @@ export async function previewStudioTextEdits(
   input: InputFile,
   page: number,
   modifs: string,
+  images: InputFile[],
 ): Promise<string> {
   assertPermission(ctx, "marketing.view");
-  return previewTextEdits(input, page, modifs);
+  return previewTextEdits(input, page, modifs, images);
 }
 
 /** « Modifier le texte » : police qui sera utilisée pour cette ligne, dite avant l'enregistrement. */
@@ -140,6 +148,47 @@ export async function saveStudioResult(
     { establishmentId: input.establishmentId, kind: input.kind, fileName: f.name, bytes: new Uint8Array(f.data) },
     dbx,
   );
+}
+
+export interface StudioHistoryLine {
+  at: Date;
+  tool: string;
+  verdict: string | null;
+  produced: number;
+}
+
+/**
+ * Derniers fichiers encore disponibles et derniers traitements de l'utilisateur. L'historique vient du journal : outil,
+ * date et verdict ; jamais les noms des fichiers, qui n'y sont pas écrits.
+ */
+export async function loadStudioRecent(
+  ctx: AccessContext,
+  dbx: DB = defaultDb,
+): Promise<{ files: RecentResult[]; history: StudioHistoryLine[] }> {
+  assertPermission(ctx, "marketing.view");
+  const [files, rows] = await Promise.all([
+    listOwnerResults(owner(ctx)),
+    dbx
+      .select({ at: auditLog.createdAt, after: auditLog.after })
+      .from(auditLog)
+      .where(
+        and(
+          eq(auditLog.organizationId, ctx.organizationId),
+          eq(auditLog.entityType, "pdf_studio"),
+          eq(auditLog.userId, ctx.userId),
+          eq(auditLog.action, "pdf_studio.run"),
+        ),
+      )
+      .orderBy(desc(auditLog.createdAt))
+      .limit(20),
+  ]);
+  return {
+    files,
+    history: rows.map((r) => {
+      const a = (r.after ?? {}) as { outil?: string; verdict?: string; produits?: number };
+      return { at: r.at, tool: a.outil ?? "", verdict: a.verdict ?? null, produced: a.produits ?? 0 };
+    }),
+  };
 }
 
 /** « Effacer maintenant » : tous les fichiers déposés et produits de l'utilisateur sont supprimés du serveur. */

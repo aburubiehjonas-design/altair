@@ -53,8 +53,8 @@ export default async function OfficialInspectionsPage({
           <Card>
             <CardTitle>SIRET de l&apos;établissement&nbsp;: Donnée manquante</CardTitle>
             <p className="text-sm text-muted">
-              Alim&apos;confiance publie les résultats par SIRET. Ajoutez le SIRET de {cur.name} sur sa fiche : ALTAIR
-              lira ensuite les contrôles tout seul.
+              Alim&apos;confiance publie les résultats par SIRET. Ajoutez le SIRET de {cur.name} sur sa fiche&nbsp;:
+              ALTAIR lira ensuite les contrôles tout seul.
             </p>
             {hasPermission(s.ctx, "structure.manage") ? (
               <Link
@@ -123,12 +123,12 @@ export default async function OfficialInspectionsPage({
           </Card>
         )}
         <p className="text-xs text-muted">
-          Source : {ALIMCONFIANCE_CREDIT}.{" "}
+          Source&nbsp;: {ALIMCONFIANCE_CREDIT}.{" "}
           <a href={ALIMCONFIANCE_PAGE} className="underline" target="_blank" rel="noopener noreferrer">
             alim-confiance.gouv.fr
           </a>
-          . Les quatre niveaux : très satisfaisant, satisfaisant, à améliorer, à corriger de manière urgente. ALTAIR
-          n&apos;ajoute ni ne modifie rien : c&apos;est le résultat officiel.
+          . Les quatre niveaux&nbsp;: très satisfaisant, satisfaisant, à améliorer, à corriger de manière urgente.
+          ALTAIR n&apos;ajoute ni ne modifie rien&nbsp;: c&apos;est le résultat officiel.
         </p>
       </div>
     </>

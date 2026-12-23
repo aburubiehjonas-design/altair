@@ -229,8 +229,8 @@ export async function searchLot(
   if (sources.length) {
     const conds: SQL[] = sources.map((src) => {
       const w = lotWindow(src.at, src.dlc);
-      const product = src.product.trim().toLowerCase();
-      const byIngredient = sql`EXISTS (SELECT 1 FROM jsonb_path_query(${K.ingredients}, 'lax $.**.name') AS n(v) WHERE position(${product} in lower(n.v #>> '{}')) > 0)`;
+      const product = `%${src.product.trim().replace(/[%_\\]/g, (c) => `\\${c}`)}%`;
+      const byIngredient = sql`EXISTS (SELECT 1 FROM jsonb_path_query(${K.ingredients}, 'lax $.**.name') AS n(v) WHERE ${contient(sql`(n.v #>> '{}')`, product)})`;
       const byProduction = src.production
         ? sql`lower(${K.productLabel}) = ${src.production.trim().toLowerCase()}`
         : sql`false`;

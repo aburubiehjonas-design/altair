@@ -8,6 +8,8 @@ import { globalSearch, type SearchGroup } from "@/lib/services/core/search";
 import { isPlanningOnly } from "@/lib/team/access-parts";
 import { todayParis } from "@/lib/web/scope";
 import { searchPages } from "@/lib/search/pages";
+import { helpGroup } from "@/lib/help";
+import { guidesOf } from "@/lib/help/access";
 import { searchSettings, withSettings } from "@/lib/shell/settings-index";
 import { menuCategories, settingEntries } from "../menu-categories";
 import { asText } from "@/lib/web/action-args";
@@ -28,8 +30,9 @@ export async function quickSearchAction(raw: string): Promise<SearchGroup[]> {
   const pages = searchPages(menuCategories(session), q, (permission) =>
     hasPermission(ctx, permission as Parameters<typeof hasPermission>[1]),
   );
+  const help = helpGroup(q, await guidesOf(session));
   return openSearchGroups(
-    withSettings(pages, searchSettings(settingEntries(session), q), groups),
+    [...withSettings(pages, searchSettings(settingEntries(session), q), groups), ...(help ? [help] : [])],
     viewOf(s.org),
     isCentralPurchasing(s.user),
   );

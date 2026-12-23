@@ -1,0 +1,140 @@
+/** AltairPDF, « PDF en Excel » : les tableaux d'un PDF, ou d'un scan, dans un classeur (chantier 20). Serveur seulement. */
+import { writeFile } from "node:fs/promises";
+import { join } from "node:path";
+import { unzipSync, strFromU8 } from "fflate";
+import { pluriel } from "@/lib/format/pluriel";
+import { dateSerial, xlsxBook, type BookCell } from "@/lib/reports/xlsx";
+import { contentChecks } from "./office";
+import { PdfEngineError, reportStep, runEngine } from "./exec";
+import { assertLang, ocrImageFile, pageForOcr, stem, type Opts, type ToolRun } from "./helpers";
+import { OCR_MAX_PAGES_PER_JOB } from "./limits";
+import { preparePdf, requirePdfPermission, type InputFile } from "./prepare";
+import type { QcCheck } from "./qc";
+import { parseBbox } from "./redact";
+import { pageGrid, readAmount, type PlacedWord } from "./tables";
+
+const toCell = (text: string): BookCell | null => {
+  if (!text) return null;
+  const date = dateSerial(text);
+  if (date !== null) return { date };
+  const n = readAmount(text);
+  return n ? { number: n.value, euros: n.euros } : { text };
+};
+
+/** Relit le classeur produit : chaque case attendue y est, avec sa valeur. Rend le nombre de cases manquantes. */
+export function missingCells(book: Uint8Array, sheets: (BookCell | null)[][][]): number {
+  const files = unzipSync(book);
+  let missing = 0;
+  sheets.forEach((rows, i) => {
+    const xml = strFromU8(files[`xl/worksheets/sheet${i + 1}.xml`] ?? new Uint8Array());
+    const found = [...xml.matchAll(/<(?:v|t)(?: [^>]*)?>([^<]*)<\/(?:v|t)>/g)].map((m) => m[1]!);
+    const want = rows.flat().filter((c): c is BookCell => !!c);
+    want.forEach((c, k) => {
+      const v = "text" in c ? null : "number" in c ? c.number : String(c.date);
+      if (found[k] === undefined || (v !== null && found[k] !== v)) missing++;
+    });
+  });
+  return missing;
+}
+
+/**
+ * Un mot par ligne : « 3 » (quantité) suivi de « 150,00 » (prix) ne se lit plus « 3 150,00 » dans la comparaison des
+ * montants, ni dans le PDF ni dans le classeur. Règle pure.
+ */
+export const oneWordPerLine = (text: string) => text.split(/\s+/).filter(Boolean).join("\n");
+
+/** Montant négatif écrit « (20,00) » ou « 5,00- » : laissé tel quel, et signalé. Règle pure. */
+export const isOddNegative = (text: string) =>
+  /^\(\s?\d[\d\s.]*[.,]\d{2}\s?€?\s?\)$|^\d[\d\s.]*[.,]\d{2}\s?€?\s?[-−]$/.test(text.trim());
+
+export async function pdfVersExcel(dir: string, inputs: InputFile[], o: Opts): Promise<ToolRun> {
+  const p = await preparePdf(dir, 0, inputs[0]!);
+  requirePdfPermission(p, "copy");
+  const bbox = await runEngine("pdftotext", ["-q", "-bbox", "-enc", "UTF-8", p.viewPath, "-"], {
+    cwd: dir,
+    maxOutputBytes: 256 * 1024 * 1024,
+  });
+  const pages: PlacedWord[][] = parseBbox(bbox.stdout.toString("utf8")).map((x) => x.words);
+  const scanned = pages.flatMap((w, i) => (w.length ? [] : [i + 1]));
+  if (scanned.length > OCR_MAX_PAGES_PER_JOB)
+    throw new PdfEngineError(
+      `${scanned.length} pages scannées à lire, ${OCR_MAX_PAGES_PER_JOB} au plus en une fois : divisez le document.`,
+    );
+  if (scanned.length) await assertLang(dir, "fra+eng");
+  for (const [i, n] of scanned.entries()) {
+    reportStep(`Lecture de la page scannée ${i + 1} sur ${scanned.length}`);
+    const { words } = await ocrImageFile(dir, (await pageForOcr(dir, p, n)).path, "fra+eng", n);
+    pages[n - 1] = words.map((w) => ({
+      x0: w.box.x,
+      y0: w.box.y,
+      x1: w.box.x + w.box.w,
+      y1: w.box.y + w.box.h,
+      text: w.text,
+    }));
+  }
+  reportStep("Écriture du classeur");
+  const grids = pages.map((w) => pageGrid(w));
+  if (!grids.some((g) => g.grid.length)) throw new PdfEngineError("Aucun texte lu dans ce document.");
+  const sheets =
+    o.feuilles === "une"
+      ? [{ name: "Document", rows: grids.flatMap((g, i) => (i && g.grid.length ? [[], ...g.grid] : g.grid)) }]
+      : grids.map((g, i) => ({ name: `Page ${i + 1}`, rows: g.grid }));
+  const cells = sheets.map((s) => ({ name: s.name, rows: s.rows.map((r) => r.map(toCell)) }));
+  const book = xlsxBook(cells);
+  const out = join(dir, "classeur.xlsx");
+  await writeFile(out, book);
+  const lost = missingCells(
+    book,
+    cells.map((c) => c.rows),
+  );
+  const tables = grids.reduce((n, g) => n + g.tables, 0);
+  const native = p.textPages.filter((_, i) => !scanned.includes(i + 1)).join("\n");
+  const written = sheets.flatMap((s) => s.rows.map((r) => r.join(" "))).join("\n");
+  const checks: QcCheck[] = [
+    {
+      label: "Classeur relu",
+      status: lost ? "echec" : "ok",
+      detail: lost ? `${pluriel(lost, "case")} mal écrite` : pluriel(cells.length, "feuille"),
+    },
+    // Un document entièrement scanné n'a pas de texte à comparer : la lecture OCR est alors signalée à relire.
+    ...(native.trim() ? contentChecks(oneWordPerLine(native), oneWordPerLine(written), 0.98) : []),
+    tables
+      ? {
+          label: "Tableaux",
+          status: "ok",
+          detail: `${pluriel(tables, "tableau", "tableaux")} reconnu${tables > 1 ? "s" : ""}`,
+        }
+      : {
+          label: "Tableaux",
+          status: "attention",
+          detail: "Aucun tableau reconnu : le texte est rangé ligne par ligne.",
+        },
+  ];
+  const odd = sheets.flatMap((s) => s.rows.flat()).filter(isOddNegative);
+  if (odd.length)
+    checks.push({
+      label: "Montants à vérifier",
+      status: "attention",
+      detail: `${pluriel(odd.length, "montant laissé", "montants laissés")} en texte, à saisir en négatif si besoin : ${odd.slice(0, 5).join(" · ")}`,
+    });
+  if (scanned.length)
+    checks.push({
+      label: "Pages scannées",
+      status: "attention",
+      detail: `${pluriel(scanned.length, "page")} lues par OCR : vérifiez les chiffres avant de les utiliser.`,
+    });
+  return {
+    outputs: [
+      {
+        name: `${stem(p.name)}.xlsx`,
+        path: out,
+        mime: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        checks,
+      },
+    ],
+    notes: [
+      "Les montants et les dates sont de vrais nombres et de vraies dates. Un numéro (téléphone, SIRET) ou une écriture ambiguë reste du texte.",
+    ],
+    engines: ["Poppler", ...(scanned.length ? ["Tesseract"] : [])],
+  };
+}
