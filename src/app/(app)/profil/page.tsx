@@ -138,7 +138,7 @@ export default async function ProfilePage({
                   <span>Mes accès :</span>
                   {myModules.length ? (
                     myModules.map((m) => (
-                      <Badge key={m.code} tone={m.tone}>
+                      <Badge key={m.code} tone={m.tone} className="max-w-full !whitespace-normal">
                         {m.label} · {MODULE_ACCESS_LABEL[m.level].toLowerCase()}
                       </Badge>
                     ))

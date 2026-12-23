@@ -77,7 +77,7 @@ export function PublicBooking({ token, info, via = null }: { token: string; info
           <input name="website" tabIndex={-1} autoComplete="off" />
         </label>
       </div>
-      <div className="grid grid-cols-2 gap-3">
+      <div className="grid grid-cols-1 gap-3 min-[360px]:grid-cols-2">
         <div>
           <Label htmlFor="bk-day" required>
             Date
@@ -171,19 +171,19 @@ export function PublicBooking({ token, info, via = null }: { token: string; info
             <Label htmlFor="bk-req">Une demande particulière ?</Label>
             <Input id="bk-req" name="request" maxLength={300} placeholder="Anniversaire, chaise haute, allergie…" />
           </div>
-          <fieldset className="space-y-2" data-consents>
+          <fieldset className="space-y-1" data-consents>
             <legend className="mb-1 text-meta font-medium text-fg">
               Les nouvelles du restaurant (soirées, menus, événements)
             </legend>
-            <label className="flex items-center gap-2 text-sm">
+            <label className="flex min-h-11 items-center gap-2 text-sm">
               <input type="checkbox" name="consentEmail" value="1" className="h-5 w-5 shrink-0" />
               Par e-mail
             </label>
-            <label className="flex items-center gap-2 text-sm">
+            <label className="flex min-h-11 items-center gap-2 text-sm">
               <input type="checkbox" name="consentWhatsapp" value="1" className="h-5 w-5 shrink-0" />
               Par WhatsApp
             </label>
-            <label className="flex items-start gap-2 text-sm" data-consent-tracking>
+            <label className="flex min-h-11 items-start gap-2 py-1 text-sm" data-consent-tracking>
               <input type="checkbox" name="consentEmailTracking" value="1" className="mt-0.5 h-5 w-5 shrink-0" />
               <span>
                 J&apos;accepte que le restaurant mesure si j&apos;ouvre ses e-mails et clique sur leurs liens
