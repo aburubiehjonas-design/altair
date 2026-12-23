@@ -1,0 +1,168 @@
+/**
+ * Rappels d'échéance des documents (v0.897, audit 360° chantier 05). La page Documents promettait un rappel, mais rien ne
+ * partait depuis le retrait des automatisations. À partir de 8 h (Paris), chaque personne qui gère les documents d'un
+ * établissement est prévenue une fois par étape (délai du document, 30 jours, 7 jours, date passée) pour l'échéance et
+ * pour la date de préavis, dans une seule notification par établissement.
+ *
+ * Mémoire des rappels : le journal d'audit (action document.reminder), sans nouvelle table. Une date corrigée change la
+ * clé, donc relance les rappels. Personne ne reçoit le nom d'un document que son rôle ne peut pas lire.
+ */
+import { and, eq, inArray, isNull, sql } from "drizzle-orm";
+import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
+import { hasPermission } from "@/lib/auth/permissions";
+import {
+  reminderKey,
+  reminderText,
+  remindersOf,
+  stillCurrent,
+  type DatedDoc,
+  type Reminder,
+} from "@/lib/administratif/echeances";
+import { canReadSensitivity } from "@/lib/business-docs/rules";
+import { loadAccessContext } from "@/lib/services/core/access";
+import { writeAudit } from "@/lib/services/core/audit";
+import { dispatchNotification, membersWith } from "@/lib/services/core/notification-center";
+import { todayParis } from "@/lib/web/scope";
+
+export const REMINDER_CATEGORY = "papiers";
+export const REMINDER_KIND = "document_echeance";
+const REMINDER_ACTION = "document.reminder";
+const FROM_HOUR = 8,
+  TO_HOUR = 20;
+const LISTED = 5;
+
+const B = schema.businessDocuments,
+  E = schema.establishments,
+  O = schema.organizations,
+  L = schema.auditLog;
+
+interface Row extends DatedDoc {
+  id: string;
+  organizationId: string;
+  establishmentId: string;
+  establishment: string;
+  sensitivity: string;
+}
+type Due = { doc: Row; reminder: Reminder };
+
+export async function runDocumentReminders(
+  now = new Date(),
+  opts: { hour?: number } = {},
+  dbx: DB = defaultDb,
+): Promise<{ establishments: number; reminders: number }> {
+  const out = { establishments: 0, reminders: 0 };
+  if (opts.hour !== undefined && (opts.hour < FROM_HOUR || opts.hour > TO_HOUR)) return out;
+  const today = todayParis(now);
+  const near = sql`(${B.expiresOn} <= ${today}::date + ${B.reminderDays} OR ${B.noticeOn} <= ${today}::date + ${B.reminderDays})`;
+  const places = await dbx
+    .selectDistinct({ org: B.organizationId, est: B.establishmentId })
+    .from(B)
+    .innerJoin(O, eq(O.id, B.organizationId))
+    .where(and(isNull(B.archivedAt), eq(O.isDemo, false), isNull(O.suspendedAt), near));
+  for (const p of places) {
+    try {
+      const sent = await remindEstablishment(p.org, p.est, today, dbx);
+      if (sent) out.establishments++;
+      out.reminders += sent;
+    } catch (e) {
+      // Un établissement en échec n'empêche pas les autres d'être prévenus.
+      console.error("[rappels documents]", p.est, e);
+    }
+  }
+  return out;
+}
+
+async function remindEstablishment(org: string, est: string, today: string, dbx: DB): Promise<number> {
+  return dbx.transaction(async (tx) => {
+    // Deux passages du planificateur en même temps : un seul envoie.
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`${REMINDER_ACTION}:${est}`}))`);
+    const rows: Row[] = await tx
+      .select({
+        id: B.id,
+        organizationId: B.organizationId,
+        establishmentId: B.establishmentId,
+        establishment: E.name,
+        title: B.title,
+        party: B.party,
+        checklistCode: B.checklistCode,
+        expiresOn: B.expiresOn,
+        noticeOn: B.noticeOn,
+        reminderDays: B.reminderDays,
+        sensitivity: B.sensitivity,
+      })
+      .from(B)
+      .innerJoin(E, eq(E.id, B.establishmentId))
+      .where(and(eq(B.organizationId, org), eq(B.establishmentId, est), isNull(B.archivedAt)));
+    const due: Due[] = stillCurrent(rows).flatMap((doc) =>
+      remindersOf(doc, today).map((reminder) => ({ doc, reminder })),
+    );
+    if (!due.length) return 0;
+    const seen = await tx
+      .select({ id: L.entityId, key: sql<string>`${L.after}->>'key'` })
+      .from(L)
+      .where(
+        and(
+          eq(L.organizationId, org),
+          eq(L.entityType, "document"),
+          eq(L.action, REMINDER_ACTION),
+          inArray(L.entityId, [...new Set(due.map((x) => x.doc.id))]),
+        ),
+      );
+    const done = new Set(seen.map((x) => `${x.id}|${x.key}`));
+    const fresh = due
+      .filter((x) => !done.has(`${x.doc.id}|${reminderKey(x.reminder)}`))
+      .sort((a, b) => a.reminder.days - b.reminder.days);
+    if (!fresh.length) return 0;
+
+    const told = new Set<Due>();
+    for (const userId of await membersWith(tx, org, "documents.manage", est)) {
+      const ctx = await loadAccessContext(userId, org, tx as unknown as DB);
+      if (!ctx || !hasPermission(ctx, "compliance.view")) continue;
+      const mine = fresh.filter((x) => canReadSensitivity(ctx, x.doc.sensitivity));
+      if (!mine.length) continue;
+      const { title, body, href } = reminderMessage(mine, est);
+      await dispatchNotification(tx, org, [userId], {
+        category: REMINDER_CATEGORY,
+        kind: REMINDER_KIND,
+        title,
+        body,
+        href,
+      });
+      for (const x of mine) told.add(x);
+    }
+    for (const { doc, reminder } of told)
+      await writeAudit(tx, {
+        organizationId: org,
+        userId: null,
+        action: REMINDER_ACTION,
+        entityType: "document",
+        entityId: doc.id,
+        establishmentId: est,
+        after: { key: reminderKey(reminder) },
+        source: "planificateur",
+      });
+    return told.size;
+  });
+}
+
+/** Texte d'une notification : un document nommé dans le titre, ou la liste des plus urgents. */
+export function reminderMessage(list: readonly Due[], est: string): { title: string; body: string; href: string } {
+  const first = list[0]!;
+  const docs = new Set(list.map((x) => x.doc.id));
+  if (docs.size === 1)
+    return {
+      title: `${first.doc.title} : ${list.map((x) => reminderText(x.reminder)).join(", ")}`,
+      body: `${first.doc.establishment}. Déposez le nouveau document, ou corrigez sa date.`,
+      href: `/administratif/documents?e=${est}&doc=${first.doc.id}`,
+    };
+  const more = list.length - LISTED;
+  return {
+    title: `${first.doc.establishment} : ${docs.size} documents à renouveler`,
+    body:
+      list
+        .slice(0, LISTED)
+        .map((x) => `${x.doc.title.slice(0, 60)} (${reminderText(x.reminder)})`)
+        .join(", ") + (more > 0 ? `, et ${more} autre${more > 1 ? "s" : ""}.` : "."),
+    href: `/administratif/documents?e=${est}&voir=traiter`,
+  };
+}

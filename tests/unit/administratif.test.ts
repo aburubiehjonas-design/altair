@@ -24,6 +24,10 @@ import { consentedPieces } from "@/lib/services/administratif/administratif-shar
 const doc = (o: Partial<AdminDoc> = {}): AdminDoc => ({
   id: "1",
   title: "Bail",
+  party: null,
+  reference: null,
+  noticeOn: null,
+  reminderDays: 30,
   fileName: "bail.pdf",
   issuedOn: null,
   expiresOn: null,

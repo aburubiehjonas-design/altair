@@ -16,7 +16,7 @@ import { pathToFileURL } from "node:url";
 /** Domaine de chaque service. Un nouveau service va directement dans son dossier (un test l'impose). */
 export const DOMAINES = {
   administratif:
-    "administratif-activity administratif-annuaire administratif-board administratif-documents administratif-dossier administratif-objectifs administratif-objectifs-envois administratif-postes administratif-qcm administratif-share administratif-ventes",
+    "administratif-activity administratif-annuaire administratif-board administratif-documents administratif-dossier administratif-lecture administratif-objectifs administratif-objectifs-envois administratif-postes administratif-qcm administratif-rappels administratif-share administratif-ventes",
   core: "assistance-guard double-geste audit audit-chain scope access auth notification-center mail file-downloads sync-journal search alerts alerts-common alerts-operations alerts-supply feedback edit-conflict",
   account:
     "account account-closure account-erasure accounts-setup ape-refresh company-autofill company-deletion connect establishment-comparison establishment-deletion establishment-groups export-archive-gate getting-started google-account login-devices members module-packs onboarding organization-export password-reset security-alerts session-organization setup setup-autofill setup-guide signup structure structure-deletion-rights tablets",
@@ -28,7 +28,7 @@ export const DOMAINES = {
   finance:
     "accounting-balance accounting-ledger admin-calendar pennylane-changes bank-operations customer-invoices invoice-detail pennylane-lists bank budget business-docs cashpad cash-position credit-auto credit-receipts credit-requests expenses fixed-assets fixed-charges forecast forecast-calendar invoice-board month-close payables pennylane pennylane-categories pennylane-diagnostic pennylane-matches pennylane-prices pennylane-write period-close period-guard pre-bilan profit sales sales-detail sales-history sales-import-profiles sales-settings strategy subscriptions",
   marketing:
-    "marketing-files group-bookings commercial google-booking-button google-business google-connection google-fiche google-fiche-edit google-posts google-review-cleanup loyalty loyalty-cards marketing media reply-keywords reputation reputation-policy review-autopublish review-card review-platforms seo social social-insights social-video studio today monthly-report attribution group-campaigns ads visibility whatsapp altair-pdf keywords presence social-engagement xiaohongshu",
+    "marketing-files group-bookings commercial google-booking-button google-business google-connection google-fiche google-fiche-edit google-moderation google-posts google-review-cleanup loyalty loyalty-cards marketing media reply-keywords reputation reputation-policy review-autopublish review-card review-platforms seo social social-insights social-video studio today monthly-report attribution group-campaigns ads visibility whatsapp altair-pdf keywords presence social-engagement xiaohongshu",
   reservations:
     "booking-channels customer-analytics customers floor-plan online-booking partner-bookings reservation-self-service reservations reservations-google waitlist waitlist-offer",
   compliance:

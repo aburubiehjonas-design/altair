@@ -6,8 +6,12 @@
  * (modification, assemblage, copie, impression) sont respectées : sans le mot de passe propriétaire, un traitement qui
  * les contournerait est refusé. Le fichier d'origine n'est jamais modifié.
  */
+import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
+import { PDFDocument } from "pdf-lib";
+import { pdfLibCanLoad } from "@/lib/files/pdf-sandbox";
 import { PdfEngineError, runEngine } from "./exec";
+import { croppedPages, pageView } from "./geometry";
 import { inspectPdf, passwordArgs, putInput, type PdfInspection, type PdfPermissions } from "./inspect";
 import { PDF_MAX_FILE_BYTES, PDF_MAX_PAGES, frBytes } from "./limits";
 import { splitPages } from "./parse";
@@ -23,6 +27,8 @@ export interface PreparedPdf {
   name: string;
   /** Copie de travail déchiffrée (ou le fichier tel quel s'il n'est pas chiffré). */
   path: string;
+  /** Copie limitée à la zone visible (/CropBox) pour l'affichage et la lecture ; `path` si aucune page n'est recadrée. */
+  viewPath: string;
   /** Fichier d'origine écrit tel quel (jamais modifié). */
   originalPath: string;
   info: PdfInspection;
@@ -92,11 +98,43 @@ export async function preparePdf(dir: string, i: number, f: InputFile): Promise<
   return {
     name: f.name,
     path,
+    viewPath: await visibleCopy(dir, i, path, info.pages),
     originalPath: file.path,
     info,
     textPages: splitPages(t.stdout.toString("utf8"), info.pages),
     ownerMatched,
   };
+}
+
+/**
+ * Un lecteur de PDF n'affiche que la zone visible (/CropBox) ; Poppler, lui, lit et rend la page entière. Quand des pages
+ * sont recadrées, on travaille sur une copie dont la page EST la zone visible : positions justes dans l'éditeur, et ce que
+ * l'utilisateur a rogné ne réapparaît ni dans une image, ni dans un texte, ni sous un caviardage.
+ */
+async function visibleCopy(dir: string, i: number, path: string, pages: number): Promise<string> {
+  const r = await runEngine("pdfinfo", ["-box", "-f", "1", "-l", String(pages), path], {
+    cwd: dir,
+    maxOutputBytes: 32 * 1024 * 1024,
+  });
+  const cropped = croppedPages(r.stdout.toString("utf8"));
+  if (!cropped.length) return path;
+  const bytes = await readFile(path);
+  if (!pdfLibCanLoad(bytes)) return path;
+  let doc: PDFDocument;
+  try {
+    doc = await PDFDocument.load(bytes, { updateMetadata: false });
+  } catch {
+    return path;
+  }
+  for (const n of cropped) {
+    const page = doc.getPage(n - 1);
+    const { box } = pageView(page);
+    page.setMediaBox(box.x, box.y, box.width, box.height);
+    page.setCropBox(box.x, box.y, box.width, box.height);
+  }
+  const out = join(dir, `vue-${i}.pdf`);
+  await writeFile(out, await doc.save({ useObjectStreams: true }));
+  return out;
 }
 
 const PERM_LABEL: Record<keyof PdfPermissions, string> = {

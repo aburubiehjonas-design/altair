@@ -72,7 +72,7 @@ beforeAll(async () => {
   const co = await createCompany(A.ctx, {
     legalName: "Courrier Restauration SAS",
     legalForm: "SAS",
-    siren: "123456789",
+    siren: "123456782",
   });
   est = (
     await createEstablishment(A.ctx, {

@@ -1,11 +1,12 @@
 import { randomUUID } from "node:crypto";
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { and, eq } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { createEmployee } from "@/lib/services/team/team";
 import { acceptInvite, grantEmployeeAccess } from "@/lib/services/team/employee-space";
 import { loadAccessContext } from "@/lib/services/core/access";
+import { withTenant } from "@/lib/db/tenant";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 /** Chantier appli Planning du 23/12 : un formulaire de Mon espace renvoyé après une coupure ne s'enregistre qu'une fois. */
@@ -34,7 +35,6 @@ import {
   uploadMyFileAction,
 } from "@/app/mon-planning/actions";
 import { CLE_ENVOI } from "@/lib/web/coupure-reseau";
-import { oublierEnvois } from "@/lib/web/une-seule-fois";
 
 // Données fictives uniquement.
 let A: Awaited<ReturnType<typeof makeTenant>>;
@@ -83,30 +83,33 @@ beforeAll(async () => {
   const s = await acceptInvite(access.token!, "MotDePasseSalarie-2026", { ip: "203.0.113.9", userAgent: "vitest" });
   session.ctx = await loadAccessContext(s.userId, A.org.id);
 });
-beforeEach(() => oublierEnvois());
 afterAll(async () => {
   await pool.end();
 });
+
+/** Comme `requirePage` : l'organisation de la session est posée avant l'action, la clé d'envoi est gardée pour elle. */
+const renvoyer = (action: typeof uploadMyFileAction, f: FormData) =>
+  withTenant(A.org.id, () => action(null as never, f));
 
 describe("Mon espace : renvoi après une coupure", () => {
   it("une demande de correction renvoyée avec la même clé n'est faite qu'une fois", async () => {
     const values = { field: "iban", message: "Nouvelle banque" };
     const key = randomUUID();
-    const first = await requestCorrectionAction(null as never, form(values, key));
-    const again = await requestCorrectionAction(null as never, form(values, key));
+    const first = await renvoyer(requestCorrectionAction, form(values, key));
+    const again = await renvoyer(requestCorrectionAction, form(values, key));
     expect(first).toEqual({ status: "success", message: "Demande envoyée à votre responsable." });
     expect(again).toEqual(first);
     expect(await audits("employee.correction_request")).toBe(1);
     // Une nouvelle demande, volontaire, passe.
-    await requestCorrectionAction(null as never, form(values, randomUUID()));
+    await renvoyer(requestCorrectionAction, form(values, randomUUID()));
     expect(await audits("employee.correction_request")).toBe(2);
   });
 
   it("une demande d'absence renvoyée ne crée qu'une ligne, puis s'annule", async () => {
     const f = () => form({ kind: "conge_paye", startDate: future(40), endDate: future(41), comment: "" }, key);
     const key = randomUUID();
-    expect(await requestMyAbsenceAction(null as never, f())).toMatchObject({ status: "success" });
-    expect(await requestMyAbsenceAction(null as never, f())).toMatchObject({ status: "success" });
+    expect(await renvoyer(requestMyAbsenceAction, f())).toMatchObject({ status: "success" });
+    expect(await renvoyer(requestMyAbsenceAction, f())).toMatchObject({ status: "success" });
     const rows = await requests();
     expect(rows).toHaveLength(1);
     expect(await cancelMyRequestAction(null as never, form({ id: rows[0]!.id }))).toMatchObject({ status: "success" });
@@ -116,8 +119,8 @@ describe("Mon espace : renvoi après une coupure", () => {
     const key = randomUUID();
     const f = () =>
       form({ category: "sante", title: "Arrêt", file: new File([PDF], "arret.pdf", { type: "application/pdf" }) }, key);
-    const first = await uploadMyFileAction(null as never, f());
-    expect(await uploadMyFileAction(null as never, f())).toEqual(first);
+    const first = await renvoyer(uploadMyFileAction, f());
+    expect(await renvoyer(uploadMyFileAction, f())).toEqual(first);
     const files = await db.select().from(schema.employeeFiles).where(eq(schema.employeeFiles.employeeId, me));
     expect({ first, n: files.length }).toEqual({
       first: { status: "success", message: "Document envoyé à votre responsable." },

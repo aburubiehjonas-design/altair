@@ -127,18 +127,31 @@ export function normalizedWords(text: string): string[] {
     .filter((w) => w.length > 0);
 }
 
-/** Part des mots de `before` retrouvés dans `after` (multiensemble), de 0 à 1. 1 si `before` est vide. */
+/**
+ * Part des mots de `before` retrouvés dans `after` (multiensemble), de 0 à 1. 1 si `before` est vide. Un mot collé à un
+ * ajout voisin (« Total » suivi d'un numéro de page lu « TotalPage ») compte comme retrouvé : il est toujours là.
+ */
 export function wordRetention(before: string, after: string): number {
   const a = normalizedWords(before);
   if (!a.length) return 1;
   const bag = new Map<string, number>();
   for (const w of normalizedWords(after)) bag.set(w, (bag.get(w) ?? 0) + 1);
   let kept = 0;
+  const lost: string[] = [];
   for (const w of a) {
     const n = bag.get(w) ?? 0;
     if (n > 0) {
       kept++;
       bag.set(w, n - 1);
+    } else lost.push(w);
+  }
+  if (lost.length && lost.length <= 200) {
+    const spare = [...bag].filter(([, n]) => n > 0).map(([w]) => w);
+    for (const w of lost) {
+      const i = w.length >= 4 ? spare.findIndex((s) => s.includes(w)) : -1;
+      if (i < 0) continue;
+      kept++;
+      spare[i] = spare[i]!.replace(w, " ");
     }
   }
   return kept / a.length;

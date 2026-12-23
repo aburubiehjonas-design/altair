@@ -75,7 +75,7 @@ describe("calendrier de synchronisation automatique", () => {
 });
 
 describe("catalogue du cahier des charges (§2)", () => {
-  it("contient les logiciels demandés, sans en déclarer aucun vérifié hors Gmail", () => {
+  it("contient les logiciels demandés, sans en déclarer aucun vérifié hors Gmail et compte Google", () => {
     const wanted = [
       "cashpad",
       "lightspeed",
@@ -110,7 +110,11 @@ describe("catalogue du cahier des charges (§2)", () => {
     ];
     const have = new Set(CONNECTORS.map((c) => c.provider));
     for (const p of wanted) expect(have.has(p), p).toBe(true);
-    expect(CONNECTORS.filter((c) => connectorAvailability(c) === "verified").map((c) => c.provider)).toEqual(["gmail"]);
+    // Compte Google : relié en vrai depuis le 10/12/2026, jeton renouvelé sans nouvelle connexion le 20/12/2026 (K-223).
+    expect(CONNECTORS.filter((c) => connectorAvailability(c) === "verified").map((c) => c.provider)).toEqual([
+      "gmail",
+      "google_account",
+    ]);
     // Cashpad (v0.635.2) : documenté par des sources tierces, codé, jamais appelé réellement.
     expect(CONNECTORS.find((c) => c.provider === "cashpad")!.verification).toBe("documented_unverified");
   });
