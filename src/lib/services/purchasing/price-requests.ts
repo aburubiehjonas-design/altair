@@ -9,6 +9,7 @@
  * Aucun envoi sans action de l'utilisateur. Droits : voir = purchases.view ; préparer, envoyer, attribuer = purchases.manage.
  * Filtrage organization_id, établissement vérifié, audit de chaque écriture. Les liens ne sont gardés que sous forme d'empreinte.
  */
+import { typedNumber } from "@/lib/format/nombre-saisi";
 import { pluriel } from "@/lib/format/pluriel";
 import { randomBytes } from "node:crypto";
 import { and, asc, desc, eq, inArray, isNull, sql } from "drizzle-orm";
@@ -52,13 +53,13 @@ const isoDate = z
 const amount = z
   .string()
   .trim()
-  .transform((v) => v.replace(/[\s ]/g, "").replace(",", "."))
+  .transform((v) => typedNumber(v, ""))
   .refine((v) => /^\d{1,9}(\.\d{1,4})?$/.test(v), "Quantité invalide");
 /** Prix proposé : vide = ne peut pas fournir. */
 const price = z
   .string()
   .trim()
-  .transform((v) => v.replace(/[\s € ]/g, "").replace(",", "."))
+  .transform((v) => typedNumber(v))
   .refine(
     (v) => v === "" || /^\d{1,9}(\.\d{1,6})?$/.test(v),
     "Prix invalide (ex. 12,50 ; vide si vous ne pouvez pas fournir)",

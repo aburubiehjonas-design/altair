@@ -119,7 +119,10 @@ export default async function CreditRequestsPage({
           </EmptyState>
         ) : (
           <div className="overflow-x-auto">
-            <table className={tableClass}>
+            {/* Tour 17 (v0.881) : au téléphone, une carte par demande (montants et statut étaient hors de l'écran, à droite). */}
+            <table
+              className={`${tableClass} max-md:block max-md:w-full max-md:[&_tbody]:block max-md:[&_tbody_tr]:block max-md:[&_tbody_tr]:border-b max-md:[&_tbody_tr]:border-border max-md:[&_tbody_tr]:py-2 max-md:[&_td:empty]:hidden max-md:[&_td]:flex max-md:[&_td]:justify-between max-md:[&_td]:gap-3 max-md:[&_td]:border-0 max-md:[&_td]:py-0.5 max-md:[&_td[data-label]]:before:shrink-0 max-md:[&_td[data-label]]:before:text-muted max-md:[&_td[data-label]]:before:content-[attr(data-label)] max-md:[&_thead]:sr-only`}
+            >
               <thead>
                 <tr>
                   <th>N°</th>
@@ -145,16 +148,26 @@ export default async function CreditRequestsPage({
                       </Link>
                       {scope.establishments.length > 1 && <p className="text-xs text-muted">{establishmentName}</p>}
                     </td>
-                    <td className="num">{day(r.requestDate)}</td>
-                    {/* Tour 13 (v0.865) : nom de fournisseur très long sur 2 lignes au plus (9 lignes et hors de l'écran avant). */}
-                    <td title={supplierName}>
-                      <span className="line-clamp-2 min-w-32 break-words">{supplierName}</span>
+                    <td className="num" data-label="Date">
+                      {day(r.requestDate)}
                     </td>
-                    <td className="whitespace-nowrap text-muted">{orderNumber ?? ""}</td>
-                    <td className="num text-right">{formatEUR(Money.of(r.totalHt))}</td>
-                    <td className="num text-right">{r.creditedHt ? formatEUR(Money.of(r.creditedHt)) : ""}</td>
-                    <td className="num text-right">{remainingOf(r).isZero() ? "" : formatEUR(remainingOf(r))}</td>
-                    <td>
+                    {/* Tour 13 (v0.865) : nom de fournisseur très long sur 2 lignes au plus (9 lignes et hors de l'écran avant). */}
+                    <td title={supplierName} data-label="Fournisseur">
+                      <span className="line-clamp-2 min-w-32 break-words max-md:text-right">{supplierName}</span>
+                    </td>
+                    <td className="whitespace-nowrap text-muted" data-label="Commande">
+                      {orderNumber ?? ""}
+                    </td>
+                    <td className="num text-right" data-label="Demandé HT">
+                      {formatEUR(Money.of(r.totalHt))}
+                    </td>
+                    <td className="num text-right" data-label="Reçu HT">
+                      {r.creditedHt ? formatEUR(Money.of(r.creditedHt)) : ""}
+                    </td>
+                    <td className="num text-right" data-label="Reste HT">
+                      {remainingOf(r).isZero() ? "" : formatEUR(remainingOf(r))}
+                    </td>
+                    <td data-label="Statut" className="max-md:flex-wrap">
                       <Badge tone={creditTone[r.status as CreditStatus]}>
                         {CREDIT_STATUS_LABELS[r.status as CreditStatus]}
                       </Badge>

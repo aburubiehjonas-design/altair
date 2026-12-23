@@ -4,6 +4,7 @@
  * Références : arrêté du 21 décembre 2009 (températures de conservation), guide de bonnes pratiques d'hygiène restauration.
  * Les valeurs proposées sont des valeurs par défaut modifiables équipement par équipement.
  */
+import { typedNumber } from "@/lib/format/nombre-saisi";
 import { D } from "@/lib/finance";
 
 export type EquipmentKind =
@@ -154,7 +155,7 @@ export class TemperatureInputError extends Error {}
 
 /** Lit une température saisie (« -18 », « −18,5 », « 3.2 », « +4 ») et la normalise au dixième : « -18.5 ». */
 export function parseTemperature(raw: string): string {
-  const v = raw.trim().replace(/\s/g, "").replace(/[−–]/g, "-").replace(",", ".").replace(/°C?$/i, "");
+  const v = typedNumber(raw.trim().replace(/\s*°\s*C?$/i, ""), "");
   if (!/^[+-]?\d{1,3}(\.\d{1,2})?$/.test(v)) throw new TemperatureInputError(`Température illisible : « ${raw} »`);
   const d = new D(v);
   if (d.lt(-60) || d.gt(300)) throw new TemperatureInputError(`Température hors limites (−60 à 300 °C) : « ${raw} »`);
@@ -266,7 +267,7 @@ export const oilCheckKindLabel = (c: string) => OIL_CHECK_KINDS.find((k) => k.co
 
 /** Lit un pourcentage de composés polaires (0 à 100, une décimale). */
 export function parsePercent(raw: string): string {
-  const v = raw.trim().replace(/\s|%/g, "").replace(",", ".");
+  const v = typedNumber(raw, "%");
   if (!/^\d{1,3}(\.\d{1,2})?$/.test(v)) throw new TemperatureInputError(`Pourcentage illisible : « ${raw} »`);
   const d = new D(v);
   if (d.gt(100)) throw new TemperatureInputError(`Pourcentage supérieur à 100 : « ${raw} »`);

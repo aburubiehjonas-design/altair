@@ -5,6 +5,7 @@
  * déclarée en perte automatiquement. Chaque fonction : permission, filtrage organization_id, contrôle d'établissement,
  * audit pour toute écriture.
  */
+import { typedNumber } from "@/lib/format/nombre-saisi";
 import { and, asc, eq, inArray, isNull } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
@@ -43,7 +44,7 @@ const daysBetween = (a: string, b: string) =>
 const qty = z
   .string()
   .trim()
-  .transform((v) => v.replace(/[\s ]/g, "").replace(",", "."))
+  .transform((v) => typedNumber(v, ""))
   .refine((v) => /^\d{1,13}(\.\d{1,4})?$/.test(v) && new D(v).gt(0), "Quantité invalide (ex. 2,5)");
 const lotNo = z
   .string()

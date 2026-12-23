@@ -6,6 +6,7 @@
  * - Prévision de trésorerie : solde actuel + factures fournisseurs à payer + flux prévus + encaissements estimés.
  *   Le solde vient des relevés (donnée réelle non validée) ; la prévision est toujours une donnée prévisionnelle.
  */
+import { typedNumber } from "@/lib/format/nombre-saisi";
 import { pluriel } from "@/lib/format/pluriel";
 import { type SQL, and, asc, desc, eq, gte, inArray, isNotNull, isNull, lte, sql } from "drizzle-orm";
 import { z } from "zod";
@@ -41,7 +42,7 @@ const amountStr = (signed: boolean) =>
   z
     .string()
     .trim()
-    .transform((v) => v.replace(/[\s  €]/g, "").replace(",", "."))
+    .transform((v) => typedNumber(v))
     .refine(
       (v) => (signed ? /^-?\d{1,13}(\.\d{1,2})?$/ : /^\d{1,13}(\.\d{1,2})?$/).test(v),
       signed ? "Montant invalide (ex. -1250,00)" : "Montant invalide (ex. 1250,00)",

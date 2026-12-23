@@ -3,6 +3,7 @@
  * et consommation réelle entre deux inventaires validés. ALTAIR Menus : fiches techniques et coût matière.
  * Chaque fonction : permission, filtrage organization_id, contrôle d'établissement, audit pour toute écriture.
  */
+import { typedNumber } from "@/lib/format/nombre-saisi";
 import { anyUuid } from "@/lib/db/uuid-list";
 import { and, asc, desc, eq, gt, inArray, isNull, lt, lte, sql } from "drizzle-orm";
 import { z } from "zod";
@@ -36,7 +37,7 @@ const isoDate = z
 export const qtyStr = z
   .string()
   .trim()
-  .transform((v) => v.replace(/[\s ]/g, "").replace(",", "."))
+  .transform((v) => typedNumber(v, ""))
   .refine((v) => /^\d{1,13}(\.\d{1,4})?$/.test(v), "Quantité invalide (ex. 2,5)");
 
 export type PriceSource = "facture" | "reception" | "catalogue" | "transfert" | "pennylane";

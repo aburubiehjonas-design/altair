@@ -4,6 +4,7 @@
  * Un objectif n'est jamais un chiffre réalisé ; le réalisé reste une estimation de gestion (Pennylane fait foi).
  * Mois en cours : l'objectif en montant est ramené au prorata des jours écoulés pour juger « à date ».
  */
+import { typedNumber } from "@/lib/format/nombre-saisi";
 import { and, eq, gte, inArray, lte, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
@@ -37,7 +38,7 @@ const amount = (label: string) =>
     .trim()
     .optional()
     .nullable()
-    .transform((v) => (v ? v.replace(/[\s  €]/g, "").replace(",", ".") : null))
+    .transform((v) => (v ? typedNumber(v) : null))
     .refine(
       (v) => v === null || /^\d{1,12}(\.\d{1,2})?$/.test(v),
       `${label} : montant invalide (ex. 85000 ou 85 000,00)`,
@@ -48,7 +49,7 @@ const pct = (label: string) =>
     .trim()
     .optional()
     .nullable()
-    .transform((v) => (v ? v.replace(/[\s%]/g, "").replace(",", ".") : null))
+    .transform((v) => (v ? typedNumber(v, "%") : null))
     .refine(
       (v) => v === null || (/^\d{1,3}(\.\d{1,2})?$/.test(v) && Number(v) <= 100),
       `${label} : pourcentage entre 0 et 100`,

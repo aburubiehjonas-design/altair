@@ -183,6 +183,11 @@ describe("refroidissement tracé : départ, points, fin", () => {
     expect(p.note).toBe("remué · saisi hors ligne");
     const again = await addCoolingPoint(cook, { id: s.id, temperature: "30", offline: off(30, ref) }, at(51));
     expect(again.id).toBe(p.id);
+    // Tour 12 (v0.880) : envoi en ligne parti malgré le délai, puis la copie gardée renvoyée : une seule mesure.
+    const ref2 = "8f0c1f8e-3c55-4c1b-9d6c-0a6f2f6f0a02";
+    const live = await addCoolingPoint(cook, { id: s.id, temperature: "25", clientRef: ref2 }, at(40));
+    const resent = await addCoolingPoint(cook, { id: s.id, temperature: "25", offline: off(40, ref2) }, at(41));
+    expect(resent.id).toBe(live.id);
     await expect(addCoolingPoint(cook, { id: s.id, temperature: "20", offline: off(-5) }, at(52))).rejects.toThrow(
       /avant le début/,
     );

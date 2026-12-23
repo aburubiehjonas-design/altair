@@ -9,6 +9,7 @@
  * Rien n'est écrit dans Pennylane ni dans les pièces lues : classements et rapprochements sont recalculés à chaque affichage.
  * La prévision et la TVA estimée ne sont jamais des résultats comptables (statut « forecast » / « estimated »).
  */
+import { typedNumber } from "@/lib/format/nombre-saisi";
 import { pluriel } from "@/lib/format/pluriel";
 import { and, asc, eq, gte, inArray, isNull, lte, sql } from "drizzle-orm";
 import { z } from "zod";
@@ -55,7 +56,7 @@ export const cashSettingsSchema = z
       .string()
       .trim()
       .optional()
-      .transform((v) => (v ? v.replace(/[\s  €]/g, "").replace(",", ".") : null))
+      .transform((v) => (v ? typedNumber(v) : null))
       .refine((v) => v === null || /^-?\d{1,13}(\.\d{1,2})?$/.test(v), "Seuil invalide (ex. 5000)"),
   })
   .refine((v) => !v.vatRegime || v.vatDueDay !== null, {

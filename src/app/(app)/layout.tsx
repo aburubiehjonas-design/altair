@@ -36,6 +36,7 @@ import { DeviceLogout } from "@/components/shell/device-logout";
 import { Suspense } from "react";
 import { KeepInput } from "@/components/shell/keep-input";
 import { SessionWatch } from "@/components/shell/session-watch";
+import { RestaurantWatch } from "@/components/shell/restaurant-watch";
 import { KeepScroll } from "@/components/shell/keep-scroll";
 import { NavProgress } from "@/components/shell/nav-progress";
 import { TabletTabs } from "../tablette/tablet-tabs";
@@ -51,12 +52,10 @@ import {
 } from "@/lib/web/establishment-choice";
 import { RestaurantSwitcher, type RestaurantGroup } from "@/components/shell/restaurant-switcher";
 import { Breadcrumbs } from "@/components/shell/breadcrumbs";
-import { AppPushBridge } from "@/components/shell/app-push";
+import { AppPushBridge, PullToRefresh, StoreAppFiles } from "@/components/shell/store-app-only";
 import { StoreAppUpdate } from "@/components/shell/store-app-update";
-import { PullToRefresh } from "@/components/shell/pull-to-refresh";
 import { RefusalNotice } from "@/components/shell/refusal-notice";
 import { REFUSAL_COOKIE } from "@/lib/actions/refusal";
-import { StoreAppFiles } from "@/components/shell/store-app-files";
 import { isPlanningOnly } from "@/lib/team/access-parts";
 import { ScrollRegions } from "@/components/shell/scroll-regions";
 import { AccountMenu } from "@/components/shell/account-menu";
@@ -77,6 +76,7 @@ const initials = (name: string) =>
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const s = await requirePage();
   const refusal = (await cookies()).get(REFUSAL_COOKIE)?.value ?? null;
+  const chosenRestaurant = (await cookies()).get(ESTABLISHMENT_COOKIE)?.value ?? "all";
   // Tablette ou téléphone appairé (HACCP ou Achats) : son module seul, sans menu ni compte.
   if (s.tablet) {
     const people = s.tablet.device.mode === "haccp" ? await haccpPeople(s.tablet, todayParis()) : [];
@@ -463,6 +463,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
               <KeepInput owner={`${s.user.id}:${s.org.id}`} />
               {/* Applis des stores : session de 30 à 90 jours, et pas d'onglet à côté pour se reconnecter. */}
               {!storeApp && <SessionWatch owner={`${s.user.id}:${s.org.id}`} />}
+              {!storeApp && <RestaurantWatch owner={`${s.user.id}:${s.org.id}`} chosen={chosenRestaurant} />}
               <KeepScroll />
               <ScrollRegions />
               <NavProgress />

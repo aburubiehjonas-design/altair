@@ -3,6 +3,7 @@
  * Règles : un relevé n'est jamais inventé ni modifié (spec §20) ; l'heure est celle de l'enregistrement ;
  * une erreur s'annule avec un motif (trace conservée, garde en base) ; une non-conformité exige une action corrective.
  */
+import { typedNumber } from "@/lib/format/nombre-saisi";
 import { parisDayBetween, parisDayIs } from "@/lib/db/paris-day";
 import { and, asc, desc, eq, gte, inArray, isNull, lte, sql } from "drizzle-orm";
 import { z } from "zod";
@@ -758,7 +759,7 @@ export const receptionSchema = z.object({
           .string()
           .optional()
           .nullable()
-          .transform((v) => (v ?? "").replace(/[\s\u00a0]/g, "").replace(",", ".") || null)
+          .transform((v) => typedNumber(v ?? "", "") || null)
           .refine(
             (v) => v === null || (/^\d{1,13}(\.\d{1,4})?$/.test(v) && Number(v) > 0),
             "Quantité invalide (ex. 2,5)",
