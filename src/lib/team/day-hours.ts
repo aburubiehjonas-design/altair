@@ -7,7 +7,7 @@
  *    est publiée pour la masse salariale (`"published"`) ; une semaine en brouillon n'est pas comptée (heures signalées).
  * Fonction pure : aucune lecture en base, aucun montant.
  */
-import { buildSessions, parisHHMM, plannedMinutes, workedMinutes, type ClockKind } from "./clock";
+import { buildSessions, parisDate, parisHHMM, plannedMinutes, workedMinutes, type ClockKind } from "./clock";
 import { realWorkedMinutes } from "./planning";
 
 export type HoursMethod = "validated" | "clock" | "planning";
@@ -121,26 +121,51 @@ export function nightMinutesBetween(start: string, end: string): number {
   return wins.reduce((t, [a, b]) => t + Math.max(0, Math.min(e, b) - Math.max(s, a)), 0);
 }
 
-/** Minutes de nuit d'une journée, selon la méthode retenue par `chooseDayMinutes` (mêmes heures que la paie). */
-export function dayNightMinutes(
+/** Minutes après minuit d'un service « HH:MM » → « HH:MM » : elles tombent le lendemain au calendrier. */
+export function minutesAfterMidnight(start: string, end: string): number {
+  return hm(end) <= hm(start) ? hm(end) : 0;
+}
+
+/** Minutes d'une journée de service qui tombent dans une plage, selon la méthode retenue par `chooseDayMinutes`. */
+function dayMinutesIn(
   shifts: readonly DayShift[],
   events: readonly DayClockEvent[],
   hours: Pick<DayHours, "minutes" | "method">,
+  between: (start: string, end: string, clockedFrom?: Date) => number,
 ): number {
   if (!hours.method || hours.minutes <= 0) return 0;
-  let night = 0;
+  let total = 0;
   const ofShift = (s: DayShift, real: boolean) =>
     s.noShow
       ? 0
-      : nightMinutesBetween(
-          real ? (s.actualStart ?? s.startTime) : s.startTime,
-          real ? (s.actualEnd ?? s.endTime) : s.endTime,
-        );
-  if (hours.method === "validated") night = shifts.reduce((t, s) => t + ofShift(s, true), 0);
+      : between(real ? (s.actualStart ?? s.startTime) : s.startTime, real ? (s.actualEnd ?? s.endTime) : s.endTime);
+  if (hours.method === "validated") total = shifts.reduce((t, s) => t + ofShift(s, true), 0);
   else if (hours.method === "clock") {
     const ok = events.filter((e) => e.status === "ok").map((e) => ({ kind: e.kind as ClockKind, at: e.at }));
     for (const x of buildSessions(ok).sessions)
-      if (x.end) night += Math.min(x.workedMinutes ?? 0, nightMinutesBetween(parisHHMM(x.start), parisHHMM(x.end)));
-  } else night = shifts.reduce((t, s) => t + ofShift(s, Boolean(s.validatedAt)), 0);
-  return Math.min(night, hours.minutes);
+      if (x.end) total += Math.min(x.workedMinutes ?? 0, between(parisHHMM(x.start), parisHHMM(x.end), x.start));
+  } else total = shifts.reduce((t, s) => t + ofShift(s, Boolean(s.validatedAt)), 0);
+  return Math.min(total, hours.minutes);
 }
+
+/** Minutes de nuit d'une journée (mêmes heures que la paie). */
+export const dayNightMinutes = (
+  shifts: readonly DayShift[],
+  events: readonly DayClockEvent[],
+  hours: Pick<DayHours, "minutes" | "method">,
+): number => dayMinutesIn(shifts, events, hours, nightMinutesBetween);
+
+/**
+ * Minutes d'une journée de service qui tombent le lendemain au calendrier (service qui passe minuit, veille ou soir d'un jour
+ * férié). La place de la pause n'est pas connue : au plus les heures du jour.
+ */
+export const dayMinutesAfterMidnight = (
+  day: string,
+  shifts: readonly DayShift[],
+  events: readonly DayClockEvent[],
+  hours: Pick<DayHours, "minutes" | "method">,
+): number =>
+  dayMinutesIn(shifts, events, hours, (start, end, from) =>
+    // Pointage commencé après minuit, rattaché à la journée de la veille : tout tombe le lendemain.
+    from && parisDate(from) > day ? Math.max(0, hm(end) - hm(start)) : minutesAfterMidnight(start, end),
+  );

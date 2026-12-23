@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
-import { kioskQrAction } from "../actions";
+import { demanderBorne } from "./envoi";
+import type { QrResult } from "./requetes";
 
 /** QR code de pointage : renouvelé toutes les 30 secondes, à scanner avec le téléphone du salarié. */
 export function KioskQr({ establishmentId }: { establishmentId: string }) {
@@ -11,7 +12,7 @@ export function KioskQr({ establishmentId }: { establishmentId: string }) {
     const load = async () => {
       let next = 30_000;
       try {
-        const r = await kioskQrAction(establishmentId);
+        const { qr: r } = await demanderBorne<{ qr: QrResult }>("qr", { establishmentId }, 10_000);
         if (!alive) return;
         setQr(r ? { svg: r.svg, url: r.url } : null);
         if (r) next = r.refreshInMs + 300;

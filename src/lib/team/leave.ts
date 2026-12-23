@@ -102,6 +102,14 @@ export function cpDayValue(a: LeaveAbsence, unit: LeaveUnit): D {
   return partValue(a.part);
 }
 
+/** Jours de CP décomptés pour une période posée d'un bloc (« 8.00 »). */
+export function cpDaysBetween(r: { startDate: string; endDate: string; part: string }, unit: LeaveUnit): string {
+  let total = ZERO;
+  for (let d = r.startDate; d <= r.endDate; d = addDays(d, 1))
+    total = total.plus(cpDayValue({ date: d, kind: "conge_paye", part: r.part }, unit));
+  return total.toFixed(2);
+}
+
 export interface CpMonth {
   month: string;
   acquired: string;

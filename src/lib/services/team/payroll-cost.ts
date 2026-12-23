@@ -423,7 +423,7 @@ async function payrollCostInputsUncached(
 
 /** Versions des paramètres d'un établissement, la plus récente d'abord. */
 export async function getPayrollParameters(ctx: AccessContext, establishmentId: string, dbx: DB = defaultDb) {
-  // Mêmes lecteurs que le suivi (getPayrollTracking) : le rôle RH ouvre RH › Masse salariale sans accès à la Finance.
+  // Même règle que getPayrollTracking : le rôle RH (« team.sensitive ») lit RH › Masse salariale sans la Finance.
   if (!hasPermission(ctx, "team.sensitive")) assertPermission(ctx, "finance.view");
   await requireEstablishment(ctx, establishmentId, dbx);
   const p = schema.payrollParameters;

@@ -49,6 +49,8 @@ import {
 } from "@/lib/team/access-parts";
 import { DomainError } from "@/lib/errors";
 import { isCalendarDay } from "@/lib/format/date-heure";
+import { departmentOf, publicHolidayOn } from "@/lib/forecast/calendar";
+import { cpDayValue, type LeaveUnit } from "@/lib/team/leave";
 
 const frDay = (d: string) => d.split("-").reverse().join("/");
 /** « Congé payé du 02/12 au 05/12 », « Repos hebdomadaire le 03/12 (matin) ». */
@@ -1042,6 +1044,25 @@ export async function cancelAbsenceRequest(ctx: AccessContext, id: string, dbx: 
   });
 }
 
+/**
+ * Jours fériés compris dans une demande de congés payés et décomptés comme un congé (v0.889). Un férié chômé n'est pas un
+ * jour de congé ; un férié travaillé par le restaurant en est un : c'est au responsable de le dire en acceptant.
+ */
+export function holidaysInRequest(
+  r: { kind: string; part: string; startDate: string; endDate: string },
+  unit: LeaveUnit,
+  postalCode: string | null,
+): { date: string; label: string }[] {
+  if (r.kind !== "conge_paye" || r.part !== "journee") return [];
+  const department = departmentOf(postalCode);
+  const out: { date: string; label: string }[] = [];
+  for (let d = r.startDate; d <= r.endDate; d = addDays(d, 1)) {
+    const label = publicHolidayOn(d, department);
+    if (label && !cpDayValue({ date: d, kind: r.kind, part: r.part }, unit).isZero()) out.push({ date: d, label });
+  }
+  return out;
+}
+
 /** Demandes des établissements accessibles : en attente d'abord, puis les 20 dernières décisions. */
 export async function listAbsenceRequests(ctx: AccessContext, establishmentIds: string[], dbx: DB = defaultDb) {
   assertPermission(ctx, "team.view");
@@ -1053,9 +1074,11 @@ export async function listAbsenceRequests(ctx: AccessContext, establishmentIds: 
       firstName: schema.employees.firstName,
       lastName: schema.employees.lastName,
       team: schema.employees.team,
+      postalCode: schema.establishments.postalCode,
     })
     .from(schema.absenceRequests)
     .innerJoin(schema.employees, eq(schema.employees.id, schema.absenceRequests.employeeId))
+    .innerJoin(schema.establishments, eq(schema.establishments.id, schema.employees.establishmentId))
     .where(
       and(
         eq(schema.absenceRequests.organizationId, ctx.organizationId),
@@ -1092,20 +1115,29 @@ export async function pendingRequestCount(ctx: AccessContext, dbx: DB = defaultD
   return rows.filter((r) => canAccessEstablishment(ctx, r.est)).length;
 }
 
-/** Accepter pose l'absence au planning (même règle que la saisie directe) ; refuser garde une trace avec le motif. */
+/**
+ * Accepter pose l'absence au planning (même règle que la saisie directe) ; refuser garde une trace avec le motif.
+ * `holidaysOff` : le restaurant est fermé les jours fériés de la période, posés « Jour férié chômé » et non en congés payés.
+ */
 export async function decideAbsenceRequest(
   ctx: AccessContext,
   id: string,
   accept: boolean,
   note?: string | null,
   dbx: DB = defaultDb,
+  opts: { holidaysOff?: boolean } = {},
 ) {
   assertPermission(ctx, "team.manage");
   if (!isUuid(id)) throw new SpaceError("Demande introuvable.", { code: "introuvable" });
   const [r] = await dbx
-    .select({ r: schema.absenceRequests, est: schema.employees.establishmentId })
+    .select({
+      r: schema.absenceRequests,
+      est: schema.employees.establishmentId,
+      postalCode: schema.establishments.postalCode,
+    })
     .from(schema.absenceRequests)
     .innerJoin(schema.employees, eq(schema.employees.id, schema.absenceRequests.employeeId))
+    .innerJoin(schema.establishments, eq(schema.establishments.id, schema.employees.establishmentId))
     .where(and(eq(schema.absenceRequests.id, id), eq(schema.absenceRequests.organizationId, ctx.organizationId)));
   if (!r) throw new SpaceError("Demande introuvable.", { code: "introuvable" });
   await requireEstablishment(ctx, r.est, dbx);
@@ -1139,13 +1171,17 @@ export async function decideAbsenceRequest(
         },
         tx,
       );
+    // Tous les fériés de la période, quel que soit le décompte (« ouvrables » : le plus large).
+    if (accept && opts.holidaysOff)
+      for (const h of holidaysInRequest(r.r, "ouvrables", r.postalCode))
+        await setAbsence(ctx, { employeeId: r.r.employeeId, date: h.date, kind: "ferie" }, tx);
     await writeAudit(tx, {
       organizationId: ctx.organizationId,
       userId: ctx.userId,
       action: accept ? "absence_request.accept" : "absence_request.refuse",
       entityType: "employee",
       entityId: r.r.employeeId,
-      after: { id, note: decisionNote },
+      after: { id, note: decisionNote, ...(accept && opts.holidaysOff ? { holidaysOff: true } : {}) },
     });
     const cfg = await teamMailConfig(ctx.organizationId, tx);
     const [e] = await tx

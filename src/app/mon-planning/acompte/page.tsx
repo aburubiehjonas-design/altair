@@ -1,3 +1,5 @@
+import Link from "next/link";
+import { ChevronLeft } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
 import { fmtAmount, myAdvances } from "@/lib/services/team/payroll-deductions";
 import { ActionForm } from "@/components/ui/action-form";
@@ -38,11 +40,19 @@ export default async function MyAdvance() {
   })();
   return (
     <>
+      <Link
+        href="/mon-planning/absences"
+        className="-mt-3 inline-flex min-h-11 items-center gap-1 pr-3 text-sm font-medium text-muted hover:text-fg"
+      >
+        <ChevronLeft className="h-4 w-4" aria-hidden />
+        Absences
+      </Link>
       <h1 className="mb-4 text-h3 font-bold tracking-[-0.02em] text-fg">Demander un acompte</h1>
       <section className="mb-4 rounded-2xl border border-border bg-surface px-4 py-4 shadow-xs">
         <ActionForm
           action={requestAdvanceAction}
           submit="Envoyer la demande"
+          uneFois
           className="space-y-3"
           buttonClass="inline-flex h-11 w-full items-center justify-center rounded-full bg-accent px-5 text-sm font-semibold text-white shadow-accent hover:bg-accent-strong disabled:opacity-50"
         >

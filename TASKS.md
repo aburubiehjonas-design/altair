@@ -3,9 +3,13 @@
 ## V2 · Préparation du restaurant pilote
 
 - [x] Audit 360°, chantier 13 (v0.902) : cybersécurité, C13-001 à C13-006 (droits individuels, état civil, masse salariale du rôle RH, refus propre en Marketing, rafale de connexions).
+- [x] Appli POINTEUSE, tours 1 à 8 (v0.894) : écran toujours allumé, demandes indépendantes (route `/tablette/borne`), démarrage sans réseau, refus nommés, heure d'ALTAIR, tablette retirée expliquée ; pages du responsable en cartes, service en cours, pointages gardés acceptés depuis l'émargement, téléphone et QR code par la route `/moi/pointer/envoi`.
+- [x] Chantier appli Planning, tours 1 à 3 (v0.891) : 171 écrans parcourus, Masse salariale rétablie pour le rôle RH, liens retenus hors ligne, envois jamais en double, cibles de 44 px au doigt.
 - [x] Marketing, tour 10 (v0.884) : accessibilité axe des pages Marketing (QR Fidélité, graphique des notes).
 - [x] Chantier HACCP, tours 11 et 12 (v0.880) : délai `avecDelai` sur la tournée, le nettoyage, l'huile, le refroidissement et l'envoi des saisies gardées ; identifiant d'appareil aussi sur l'envoi en ligne de l'huile et du refroidissement ; `useEnvoiGarde`.
 - [x] Marketing, tour 9 (v0.877) : rôles et accès des pages Marketing, adresses publiques, Apple Wallet corps `null`.
+- [x] Chantier RH, tour 16 (v0.889) : jours fériés compris dans une demande de congés signalés, et posés « férié chômé » si le restaurant est fermé.
+- [x] Chantier RH, tour 15 (v0.889) : nuit du 31 décembre et des veilles de fériés, heures après minuit précisées dans le fichier de la comptable.
 - [x] Chantier RH, tours 12 et 13 (v0.885) : 183 pages reparcourues sans défaut ; noms polonais, turcs, vietnamiens et chinois reconnus (bulletins, DPAE, import, signature, recherche).
 - [x] Chantier RH, tour 10 (v0.876) : durées « 35h30 » lues juste partout, taux et salaires invraisemblables refusés avec une explication ; tour 11 : pointage retardé jamais compté deux fois.
 - [x] Chantier HACCP, tours 9 et 10 (v0.871) : accès contrôleur et import de l'historique revérifiés en vrai, 142 vues sans erreur, cases de l'arbre CCP agrandies au doigt.

@@ -1,5 +1,6 @@
 "use client";
 import { FormPending } from "@/components/ui/form-pending";
+import { pluriel } from "@/lib/format/pluriel";
 import { useRef, useState } from "react";
 import { LogOut, X } from "lucide-react";
 import { unpairDeviceAction } from "@/app/tablette/actions";
@@ -12,6 +13,14 @@ import { unpairDeviceAction } from "@/app/tablette/actions";
  * salarié de passage ne débranche plus la borne d'un simple appui. Au clavier, l'activation reste directe.
  */
 const HOLD_MS = 2000;
+function waitingPunches(): number {
+  try {
+    const v: unknown = JSON.parse(localStorage.getItem("altair-pointeuse-file") ?? "[]");
+    return Array.isArray(v) ? v.length : 0;
+  } catch {
+    return 0;
+  }
+}
 export function DeviceLogout({
   mode,
   deviceName,
@@ -27,6 +36,8 @@ export function DeviceLogout({
   const formRef = useRef<HTMLFormElement>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [holding, setHolding] = useState(false);
+  /** Borne : pointages pas encore envoyés, à ne pas laisser derrière soi. */
+  const [waiting, setWaiting] = useState(0);
   const stop = () => {
     if (timer.current) clearTimeout(timer.current);
     timer.current = null;
@@ -44,7 +55,10 @@ export function DeviceLogout({
     <>
       <button
         type="button"
-        onClick={() => ref.current?.showModal()}
+        onClick={() => {
+          if (mode === "pointeuse") setWaiting(waitingPunches());
+          ref.current?.showModal();
+        }}
         data-device-logout
         className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-full border border-border bg-surface px-3 text-xs font-semibold text-muted touch-manipulation hover:text-fg"
       >
@@ -80,6 +94,19 @@ export function DeviceLogout({
           <span className="font-medium">Tablettes et téléphones</span>. Vous pourrez aussi vous connecter avec votre
           propre compte.
         </p>
+        {waiting > 0 && (
+          <p
+            role="alert"
+            className="mx-6 mt-3 rounded-xl border border-warning/40 bg-warning/8 px-4 py-3 text-sm"
+            data-device-waiting
+          >
+            <span className="font-semibold">
+              {pluriel(waiting, "pointage")} pas encore envoyé{waiting > 1 ? "s" : ""}.
+            </span>{" "}
+            Attendez le retour du réseau avant de déconnecter : après 24 heures, le responsable devra les saisir à la
+            main.
+          </p>
+        )}
         <form ref={formRef} action={unpairDeviceAction} className="grid gap-2 p-6">
           <FormPending />
           <input type="hidden" name="mode" value={mode} />
