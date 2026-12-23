@@ -46,7 +46,7 @@ export default async function LoginPage({
           )}
           {!storeApp && (
             <p>
-              <Link href="/decouvrir" className="text-muted hover:text-fg">
+              <Link href="/decouvrir" className="text-muted hover:text-fg inline-flex min-h-6 items-center pointer-coarse:min-h-11">
                 ← Retour au site ALTAIR
               </Link>
             </p>

@@ -16,7 +16,7 @@ export function ResendForm() {
           liens précédents ne fonctionnent plus.
         </p>
         <p className="text-muted">Pour éviter les abus, 3 liens au plus sont envoyés par heure.</p>
-        <Link href="/login" className="text-accent hover:underline">
+        <Link href="/login" className="text-accent hover:underline inline-flex min-h-6 items-center pointer-coarse:min-h-11">
           Aller à la connexion
         </Link>
       </div>
@@ -39,7 +39,7 @@ export function ResendForm() {
         {pending ? "Envoi…" : "Recevoir un nouveau lien"}
       </Button>
       <p className="text-center text-sm">
-        <Link href="/login" className="text-accent hover:underline">
+        <Link href="/login" className="text-accent hover:underline inline-flex min-h-6 items-center pointer-coarse:min-h-11">
           Retour à la connexion
         </Link>
       </p>
