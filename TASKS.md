@@ -2,6 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
+- [x] Chantier HACCP, tour 4 (v0.850) : liens des notifications HACCP vérifiés, nouvelles alertes rangées dans « Hygiène », pluriel du PMS.
 - [x] Marketing, tour 3 (v0.846) : carte de fidélité effacée avec le client, saisie gardée hors réseau sur 4 écrans ; formulaires, chiffres, charge 3 ans et appli vérifiés.
 - [x] Chantier HACCP, tour 3 (v0.843) : saisie gardée en cas de coupure de réseau sur toutes les pages HACCP.
 - [x] Chantier RH du 23/12 (v0.841) : alertes de planning pour un salarié prêté (K-816 clos).
