@@ -1,3 +1,4 @@
+import { ClearOfflineCopy } from "@/components/pwa/offline-planning";
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import Link from "next/link";
@@ -56,6 +57,8 @@ export default async function TabletPage({
               , valable 15 minutes.
             </p>
           </div>
+          {/* Appareil déconnecté : la réception commencée (et toute page gardée) ne se montre pas à la personne suivante. */}
+          {deconnecte === "1" && <ClearOfflineCopy />}
           {deconnecte === "1" && (
             <p role="status" className="mb-4 rounded-xl border border-border bg-surface px-4 py-3 text-center text-sm">
               Appareil déconnecté. Appairez-le à nouveau ou connectez-vous avec votre compte.

@@ -31,7 +31,9 @@ export default async function HaccpArchivesPage() {
                   <th>Établissement</th>
                   <th>Période</th>
                   <th>Archivé le</th>
-                  <th></th>
+                  <th>
+                    <span className="sr-only">PDF</span>
+                  </th>
                 </tr>
               </thead>
               <tbody>

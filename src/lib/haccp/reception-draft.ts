@@ -34,7 +34,8 @@ export type ReceptionDraft = {
 export const DRAFT_MAX_AGE_MS = 3 * 3_600_000;
 const VERSION = 1;
 
-export const receptionDraftKey = (establishmentId: string) => `altair-haccp-reception:${establishmentId}`;
+export const RECEPTION_DRAFT_PREFIX = "altair-haccp-reception:";
+export const receptionDraftKey = (establishmentId: string) => `${RECEPTION_DRAFT_PREFIX}${establishmentId}`;
 
 /** Rien de saisi : pas de brouillon à garder ni à proposer. */
 export function isEmptyDraft(d: ReceptionDraft): boolean {

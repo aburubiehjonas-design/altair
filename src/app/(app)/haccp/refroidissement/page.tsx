@@ -151,7 +151,7 @@ export default async function CoolingPage({
                           </p>
                           <Link
                             href={`/haccp/refroidissement/${p.id}${q}`}
-                            className="shrink-0 text-xs text-accent underline underline-offset-2"
+                            className="-my-3 -mr-2 inline-flex min-h-11 shrink-0 items-center px-2 text-xs text-accent underline underline-offset-2"
                           >
                             Détail
                           </Link>

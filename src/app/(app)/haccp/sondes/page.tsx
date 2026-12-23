@@ -158,7 +158,11 @@ export default async function SensorsPage({
                         <th>Équipement</th>
                         <th>Dernière mesure</th>
                         <th>État</th>
-                        {canManage && <th></th>}
+                        {canManage && (
+                          <th>
+                            <span className="sr-only">Actions</span>
+                          </th>
+                        )}
                       </tr>
                     </thead>
                     <tbody>

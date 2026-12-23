@@ -56,4 +56,8 @@ describe("Tableaux HACCP en cartes au téléphone", () => {
     expect(src).toContain("absolute inset-0 h-full w-full cursor-pointer opacity-0");
     expect(src).toContain("sans les photos");
   });
+
+  it("aucune colonne sans titre : le lecteur d'écran annonçait une colonne vide", () => {
+    for (const p of pages) expect(p.src, p.f).not.toMatch(/<th(\s[^>]*)?>\s*<\/th>|<th\s*\/>/);
+  });
 });

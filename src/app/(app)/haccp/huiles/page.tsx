@@ -89,7 +89,9 @@ export default async function OilsPage({
                       <th className="text-right">Polaires</th>
                       <th>Conformité</th>
                       <th>Fait par</th>
-                      <th></th>
+                      <th>
+                        <span className="sr-only">Actions</span>
+                      </th>
                     </tr>
                   </thead>
                   <tbody>

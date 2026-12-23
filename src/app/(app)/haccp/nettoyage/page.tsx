@@ -150,7 +150,9 @@ export default async function CleaningPage({
                         <th>Date et heure</th>
                         <th>Poste</th>
                         <th>Fait par</th>
-                        <th></th>
+                        <th>
+                          <span className="sr-only">Actions</span>
+                        </th>
                       </tr>
                     </thead>
                     <tbody>

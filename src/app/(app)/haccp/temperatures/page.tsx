@@ -92,7 +92,7 @@ export default async function TemperaturesPage({
             ))}
           </select>
         </div>
-        <label className="flex h-9 items-center gap-2 px-1 text-meta font-medium text-fg">
+        <label className="flex min-h-11 items-center gap-2 px-1 text-meta font-medium text-fg">
           <input
             type="checkbox"
             className="h-5 w-5 shrink-0 appearance-none rounded-md border-2 border-border-strong bg-field checked:border-accent checked:bg-accent checked:shadow-[inset_0_0_0_3px_var(--field)]"
@@ -183,7 +183,9 @@ export default async function TemperaturesPage({
                     <th>Plage</th>
                     <th>Conformité</th>
                     <th>Fait par</th>
-                    <th></th>
+                    <th>
+                      <span className="sr-only">Actions</span>
+                    </th>
                   </tr>
                 </thead>
                 <tbody>

@@ -141,7 +141,9 @@ export default async function ProductTempPage({
                       <th className="text-right">Durée</th>
                       <th>Conformité</th>
                       <th>Fait par</th>
-                      <th></th>
+                      <th>
+                        <span className="sr-only">Actions</span>
+                      </th>
                     </tr>
                   </thead>
                   <tbody>

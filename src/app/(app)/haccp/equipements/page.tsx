@@ -100,7 +100,9 @@ export default async function EquipmentPage({
                       <th>Équipement</th>
                       <th>Plage (repère)</th>
                       <th>Relevés / jour</th>
-                      <th></th>
+                      <th>
+                        <span className="sr-only">Actions</span>
+                      </th>
                     </tr>
                   </thead>
                   <tbody>
