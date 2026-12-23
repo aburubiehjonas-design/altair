@@ -34,12 +34,14 @@ function Cell({ f, label, flag, sub }: { f: Figure; label: string; flag?: "best"
   const tone = flag === "best" ? "text-success font-semibold" : flag === "worst" ? "text-danger font-semibold" : "";
   return (
     <td data-label={label} className="num text-right" title={tip(f)} data-flag={flag ?? ""}>
-      {f.value === null ? (
-        <span className="text-xs text-muted">Donnée manquante</span>
-      ) : (
-        <span className={tone}>{formatFigure(f)}</span>
-      )}
-      {sub && <p className="text-xs text-muted">{sub}</p>}
+      <div className="min-w-0 max-md:text-right">
+        {f.value === null ? (
+          <span className="text-xs text-muted">Donnée manquante</span>
+        ) : (
+          <span className={tone}>{formatFigure(f)}</span>
+        )}
+        {sub && <p className="text-xs text-muted">{sub}</p>}
+      </div>
     </td>
   );
 }
@@ -134,7 +136,12 @@ export default async function CompareEstablishmentsPage({
                       </span>
                     </td>
                     <Cell label="CA HT" f={r.revenue} />
-                    <Cell label={short("foodCost")} f={r.figures.foodCost} flag={f.foodCost.get(r.establishmentId)} />
+                    <Cell
+                      label={short("foodCost")}
+                      f={r.figures.foodCost}
+                      flag={f.foodCost.get(r.establishmentId)}
+                      sub={r.purchasesIncomplete ? "factures incomplètes" : null}
+                    />
                     <Cell label={short("purchases")} f={r.figures.purchases} />
                     <Cell label={short("losses")} f={r.figures.losses} />
                     <Cell label={short("lossRate")} f={r.figures.lossRate} flag={f.lossRate.get(r.establishmentId)} />
