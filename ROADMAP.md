@@ -11,6 +11,8 @@
 **23/12/2026 (v0.913)** : IA.LTAIR répond aux questions de la direction avec les chiffres d'ALTAIR, leur calcul et leur source ; ni clé payante ni envoi à un service d'IA.
 **23/12/2026 (v0.911)** : Achats (audit 360°) : quantités commandées justes quel que soit le colis, stock « Non compté » au lieu d'une fausse rupture, prix et factures rattachés au bon fournisseur et à la bonne livraison.
 **23/12/2026 (v0.916)** : Google : photos ajoutées à la fiche en un appui, réponse déjà en ligne modifiable, photos des clients affichées avec leur avis.
+**23/12/2026 (v0.925)** : Marketing, audit 360° (chantier 04), tour 3 : fiche client certaine à l'inscription fidélité et accessibilité.
+
 **23/12/2026 (v0.904)** : Marketing, audit 360° (chantier 04), tour 1 : publications vues par mois, idées qui préparent le texte et la photo, reprise d'un seul réseau, story modifiable, recherche des membres fidélité, doublons de clients justes.
 **23/12/2026 (v0.902)** : base de données : effacer un client fonctionne aussi après la restauration d'une sauvegarde.
 **23/12/2026 (v0.895)** : base de données : envois jamais enregistrés deux fois, données de deux restaurants impossibles à mélanger, tâches de nuit prêtes pour 1 000 restaurants.

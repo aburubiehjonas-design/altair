@@ -153,7 +153,8 @@ export async function publicSignup(
       if ((n?.n ?? 0) >= SIGNUP_IP_LIMIT) throw new LoyaltyError("Trop de demandes : réessayez dans quelques minutes.");
     }
     const org = r.p.organizationId,
-      c = schema.customers;
+      c = schema.customers,
+      lc = schema.loyaltyCards;
     return dbx.transaction(async (tx) => {
       if (meta.ip) await tx.insert(t).values({ ip: meta.ip, kind: "fidelite" });
       const match = [
@@ -164,6 +165,14 @@ export async function publicSignup(
         .select()
         .from(c)
         .where(and(eq(c.organizationId, org), isNull(c.anonymizedAt), or(...match)))
+        // Plusieurs fiches possibles (e-mail de l'une, téléphone de l'autre) : l'e-mail d'abord, car le lien de la carte y
+        // part ; puis la fiche qui a déjà sa carte ici, puis la plus ancienne. Jamais l'ordre de la base (C04-032).
+        .orderBy(
+          ...(d.email ? [sql`(lower(${c.email}) is not distinct from ${d.email}) desc`] : []),
+          sql`exists (select 1 from ${lc} where ${lc.customerId} = ${c.id} and ${lc.establishmentId} = ${r.p.establishmentId}) desc`,
+          c.createdAt,
+          c.id,
+        )
         .limit(1);
       const consent = !!(d.consentEmail && d.email);
       const customer =
