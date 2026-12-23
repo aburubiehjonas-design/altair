@@ -1970,7 +1970,7 @@ function CartDone({ s, kept }: { s: CartState; kept: string[] }) {
                 <span className="text-xs text-muted">{MAIL_REASON[r.mail?.reason ?? "aucun"]}</span>
                 {r.supplierPhone && (
                   <a
-                    href={`tel:${r.supplierPhone.replace(/[^\d+]/g, "")}`}
+                    href={`tel:${r.supplierPhone.replace(/\(0\)/, "").replace(/[^\d+]/g, "")}`}
                     className="inline-flex h-10 items-center gap-1.5 rounded-btn bg-accent px-3 text-sm font-semibold text-white"
                   >
                     <Phone className="h-4 w-4" aria-hidden /> Appeler

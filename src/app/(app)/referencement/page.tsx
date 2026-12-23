@@ -329,12 +329,18 @@ export default async function SeoPage({
                     {!gf && (
                       <div>
                         <Label htmlFor="s-phone">Téléphone public</Label>
-                        <Input id="s-phone" name="phone" type="tel" defaultValue={formatPhone(p?.phone)} />
+                        <Input
+                          id="s-phone"
+                          name="phone"
+                          type="tel"
+                          autoComplete="off"
+                          defaultValue={formatPhone(p?.phone)}
+                        />
                       </div>
                     )}
                     <div>
                       <Label htmlFor="s-email">E-mail public</Label>
-                      <Input id="s-email" name="email" type="email" defaultValue={p?.email ?? ""} />
+                      <Input id="s-email" name="email" type="email" autoComplete="off" defaultValue={p?.email ?? ""} />
                     </div>
                     {!gf && (
                       <div>

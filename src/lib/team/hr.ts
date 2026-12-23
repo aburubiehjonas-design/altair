@@ -104,7 +104,11 @@ export function normalizeNir(raw: string): string | null {
 
 /** IBAN : contrôle modulo 97 (ISO 13616). */
 export function normalizeIban(raw: string): string | null {
-  const s = raw.replace(/\s/g, "").toUpperCase();
+  // « IBAN : FR76 3000-… », comme sur un RIB copié.
+  const s = raw
+    .replace(/^\s*IBAN\s*:?/i, "")
+    .replace(/[\s.-]/g, "")
+    .toUpperCase();
   if (!/^[A-Z]{2}\d{2}[A-Z0-9]{10,30}$/.test(s)) return null;
   const moved = (s.slice(4) + s.slice(0, 4)).replace(/[A-Z]/g, (c) => String(c.charCodeAt(0) - 55));
   let rest = 0;

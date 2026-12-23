@@ -15,6 +15,7 @@ import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { assertPeriodOpen } from "@/lib/services/finance/period-guard";
 import { DomainError } from "@/lib/errors";
+import { motifSaisi } from "@/lib/format/motif";
 
 export type ImportOutcome =
   | {
@@ -488,7 +489,7 @@ export async function revertImport(
   dbx: DB = defaultDb,
 ) {
   assertPermission(ctx, "sales.import");
-  const why = reason.trim();
+  const why = motifSaisi(reason);
   if (why.length < 3) throw new SalesError("Indiquez le motif de l'annulation (3 caractères au moins).");
   const B = schema.salesImportBatches;
   const [b] = await dbx
