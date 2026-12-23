@@ -153,12 +153,15 @@ export function ReceptionForm(p: Props) {
           </button>
         </div>
       )}
-      <ReceptionFields
-        key={`${ready}-${round}`}
-        {...p}
-        draft={kept?.draft ?? null}
-        draftKey={ready && !p.initial ? key : null}
-      />
+      {/* Champs actifs une fois le brouillon lu : un choix fait plus tôt (téléphone lent) était effacé par cette lecture. */}
+      <fieldset disabled={!ready} className="contents">
+        <ReceptionFields
+          key={`${ready}-${round}`}
+          {...p}
+          draft={kept?.draft ?? null}
+          draftKey={ready && !p.initial ? key : null}
+        />
+      </fieldset>
     </>
   );
 }
