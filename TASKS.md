@@ -11,7 +11,7 @@
 - [x] Audit Marketing du 23/12 (v0.818) : 84 pages × 4 rôles et tailles propres ; pluriels, carte de fidélité par lien, droit du rapport mensuel. Reste : essais réels (K-776, App Review Meta).
 - [x] Chantier 5 du 23/12 (v0.813) : Administratif, pages communes, Admin ALTAIR, site ; 7 défauts corrigés (compteur « À faire », titre sans copie, liens refusés aide/profil, 117 liens morts des Nouveautés, tableau du site au clavier).
 - [x] Chantier HACCP du 23/12, lot 1 (v0.807) : actions correctives sérieuses sur huiles, températures produit, refroidissements ; huile hors ligne 72 h (responsable) ; lien souligné ; filtres de période indexés.
-- [ ] Chantier HACCP, lot 2 : écart d'huile, de température produit ou de refroidissement → action corrective au registre + alerte au responsable (migration, K-808).
+- [x] Chantier HACCP, lot 2 (v0.826, migration 0302) : écart d'huile, de température produit ou de refroidissement → action corrective au registre + alerte au responsable (migration, K-808).
 - [x] Idées et demandes à ALTAIR (v0.800, migration 0298) : ampoule, page IA.LTAIR, suivi dans Admin ALTAIR › Demandes, 6 audits.
 - [x] Page vide après déconnexion puis connexion, corrigée en actualisant (v0.798.2).
 - [x] Assistance chez un client : déconnexion à l'enregistrement et « Accès refusé » au changement de restaurant (v0.798.1).

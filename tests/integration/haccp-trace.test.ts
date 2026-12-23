@@ -186,6 +186,10 @@ describe("températures produit", () => {
     );
     expect(f.conform).toBe(false);
     expect(f.correctiveAction).toBe("Produit jeté");
+    const ca = await db.execute(
+      sql`select source from haccp_corrective_actions where source_id = ${s.id} and source = 'refroidissement'`,
+    );
+    expect(ca.rows).toHaveLength(1);
   });
   it("remise en température et contrôles à cœur", async () => {
     const s = await startProductTemperature(cook, {
@@ -219,6 +223,13 @@ describe("températures produit", () => {
       correctiveAction: "Remis en chambre froide",
     });
     expect(cold.conform).toBe(false);
+    const ca = (
+      await db.execute(
+        sql`select title from haccp_corrective_actions where source_id = ${cold.id} and source = 'temperature_produit'`,
+      )
+    ).rows as { title: string }[];
+    expect(ca).toHaveLength(1);
+    expect(ca[0]!.title).toContain("Taboulé");
     await expect(finishProductTemperature(cook, { id: hot.id, temperature: "70" })).rejects.toThrow(/déjà terminé/);
   });
   it("annulation, synthèse et cloisonnement", async () => {

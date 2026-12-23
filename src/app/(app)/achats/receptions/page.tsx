@@ -137,6 +137,7 @@ export default async function ReceptionsPage({
               state: o.state,
               confirmed: o.confirmed,
               emailed: o.emailed,
+              toTransmit: o.toTransmit,
               logo: logos.get(o.supplierId) ?? null,
               total: formatEUR(Money.of(o.totalHt)),
               chip: chipLabel(o.state, d.day, o.confirmed),
