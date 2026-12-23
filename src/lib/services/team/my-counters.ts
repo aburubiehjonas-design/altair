@@ -168,9 +168,9 @@ export async function myMonthHours(ctx: AccessContext, ym: string, dbx: DB = def
     ...shifts.filter((s) => !shownShift(s)).map((s) => s.date),
     ...clock.filter((e) => !shown(e.day)).map((e) => e.day),
   ]);
-  // Une journée déjà comptée par un shift visible ne l'est pas une seconde fois par ses pointages.
-  for (const d of shownDays) draftDays.delete(d);
   for (const d of draftDays) {
+    // Une journée déjà comptée par un shift visible ne l'est pas une seconde fois par ses pointages.
+    if (shownDays.has(d)) continue;
     const h = chooseDayMinutes(
       shifts.filter((s) => s.date === d),
       clock.filter((e) => e.day === d),

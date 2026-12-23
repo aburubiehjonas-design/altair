@@ -2,6 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
+- [x] Chantier RH du 23/12, tour 1 (v0.813) : pointeuse par service, salariés prêtés, motifs d'absence privés, bulletins et signatures sans doublon. Reste : K-813.
 - [x] Chantier HACCP du 23/12, lot 1 (v0.807) : actions correctives sérieuses sur huiles, températures produit, refroidissements ; huile hors ligne 72 h (responsable) ; lien souligné ; filtres de période indexés.
 - [ ] Chantier HACCP, lot 2 : écart d'huile, de température produit ou de refroidissement → action corrective au registre + alerte au responsable (migration, K-808).
 - [x] Idées et demandes à ALTAIR (v0.800, migration 0298) : ampoule, page IA.LTAIR, suivi dans Admin ALTAIR › Demandes, 6 audits.
