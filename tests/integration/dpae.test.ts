@@ -126,7 +126,7 @@ describe("DPAE en un clic", () => {
     pdf.addPage();
     const bytes = await pdf.save();
     await expect(
-      attachDpaeReceipt(A.ctx, contractId, { fileName: "ar.pdf", bytes, declaredOn: "2999-01-01" }),
+      attachDpaeReceipt(A.ctx, contractId, { fileName: "ar.pdf", bytes, declaredOn: "2199-01-01" }),
     ).rejects.toThrow(DpaeError);
     const r = await attachDpaeReceipt(A.ctx, contractId, { fileName: "ar.pdf", bytes, reference: "AR-TEST-1" });
     const [c] = await db.select().from(schema.employeeContracts).where(eq(schema.employeeContracts.id, contractId));

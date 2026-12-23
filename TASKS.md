@@ -2,6 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
+- [x] Chantier RH, tour 6 (v0.869) : un geste répété (double appui, nouvel essai après coupure) n'enregistre qu'une ligne ; noms très longs lisibles sur toutes les pages RH et Planning ; tour 7 : dates impossibles refusées, plus de calcul sans fin ; tour 8 : départ d'un salarié relu de bout en bout, shifts restants signalés à la fin de contrat ; tour 9 : Wi-Fi sans internet à la borne et au téléphone.
 - [x] Marketing, tour 7 (v0.868) : vitesse de la page Avis (thèmes et dates calculés une fois) ; tour 8 : fuzz des adresses Marketing.
 - [x] Chantier HACCP, tours 6 à 8 (v0.863) : sécurité des fonctions HACCP (rien à corriger), vitesse tablette, PDF relus, refus du dossier affiché sur la page, températures des alertes à la française, résumé du lundi.
 - [x] Chantier RH, tour 4 (v0.861) : 183 pages mesurées avec 42 salariés et 3 ans de données, Fin de mois plus rapide, journée partagée entre deux restaurants comptée en entier ; tour 5 : bande d'heures prête pour le passage à 2027, cumul du planning avec les pointages (K-830), grille mesurée sur appareil lent (K-674).

@@ -55,6 +55,7 @@ import {
 import { fmtCents, monthDeductions } from "@/lib/services/team/payroll-deductions";
 import { departmentOf, publicHolidayOn } from "@/lib/forecast/calendar";
 import { writeAudit } from "@/lib/services/core/audit";
+import { dejaSaisi, unSeulGeste } from "@/lib/services/core/double-geste";
 import {
   clearNotices,
   employeeWeek,
@@ -224,10 +225,13 @@ export async function createShift(ctx: AccessContext, input: ShiftInput, dbx: DB
   assertPermission(ctx, "team.manage");
   const data = await resolveShift(ctx, input, dbx);
   return dbx.transaction(async (tx) => {
-    const [row] = await tx
-      .insert(schema.shifts)
-      .values({ ...data, organizationId: ctx.organizationId, createdBy: ctx.userId })
-      .returning();
+    const saisie = { ...data, organizationId: ctx.organizationId, createdBy: ctx.userId };
+    // Shift à pourvoir : deux postes identiques sont normaux (deux serveurs à trouver), jamais écartés.
+    const deja = data.employeeId
+      ? await dejaSaisi(tx, schema.shifts, `shift:${data.employeeId}:${data.date}`, saisie)
+      : null;
+    if (deja) return deja;
+    const [row] = await tx.insert(schema.shifts).values(saisie).returning();
     await markChanged(tx, ctx, data.establishmentId, data.date);
     await writeAudit(tx, {
       organizationId: ctx.organizationId,
@@ -361,6 +365,7 @@ export async function setAbsence(
   for (let d = from; d <= until && days.length <= 62; d = addDays(d, 1)) days.push(d);
   if (days.length > 62) throw new PlanningError("62 jours au maximum en une fois.");
   await dbx.transaction(async (tx) => {
+    await unSeulGeste(tx, `absences:${e.id}`);
     await tx
       .delete(schema.planningAbsences)
       .where(
@@ -628,6 +633,7 @@ export async function moveAbsences(
   const dates = [...rows.map((r) => r.a.date), ...moves.map((m) => m.date)].sort();
   await openPeriod(dbx, ctx, from.est, { from: dates[0]!, to: dates[dates.length - 1]! });
   await dbx.transaction(async (tx) => {
+    await unSeulGeste(tx, `absences:${employeeId}`);
     if (!to.copy) await tx.delete(schema.planningAbsences).where(inArray(schema.planningAbsences.id, list));
     for (const m of moves) {
       await tx
@@ -1016,50 +1022,75 @@ export async function duplicateWeek(
       ),
     );
   if (!src.length) throw new PlanningError("La semaine source ne contient aucun shift.");
-  const target = await getWeek(ctx, establishmentId, to, dbx);
-  const active = new Map(
-    target.rows
-      .filter((r) => !r.employee.archivedAt && r.employee.establishmentId === establishmentId)
-      .map((r) => [r.employee.id, r]),
-  );
-  const existing = [...target.rows.flatMap((r) => r.shifts)];
-  const toInsert: (typeof schema.shifts.$inferInsert)[] = [];
-  let skipped = 0;
-  for (const s of src) {
-    const date = addDays(s.date, offset);
-    if (s.employeeId) {
-      const r = active.get(s.employeeId);
-      const sp = span(s);
-      const clash =
-        !r ||
-        !r.contractByDay[date] ||
-        r.absences.some((a) => a.date === date && a.part === "journee") ||
-        [...existing, ...toInsert.map((x) => x as typeof s)].some(
-          (x) => x.employeeId === s.employeeId && x.date === date && span(x).start < sp.end && sp.start < span(x).end,
-        );
-      if (clash) {
-        skipped++;
-        continue;
+  return dbx.transaction(async (tx) => {
+    await unSeulGeste(tx, `copie_semaine:${establishmentId}:${to}`);
+    const target = await getWeek(ctx, establishmentId, to, tx as unknown as DB);
+    // Shifts à pourvoir déjà là : une copie refaite (double appui, nouvel essai) n'ajoute que ceux qui manquent.
+    const poste = (x: { date: string; team: string; startTime: string; endTime: string }) =>
+      [x.date, x.team, x.startTime.slice(0, 5), x.endTime.slice(0, 5)].join("|");
+    const dejaLa = new Map<string, number>();
+    const ouverts = await tx
+      .select()
+      .from(schema.shifts)
+      .where(
+        and(
+          eq(schema.shifts.organizationId, ctx.organizationId),
+          eq(schema.shifts.establishmentId, establishmentId),
+          isNull(schema.shifts.employeeId),
+          gte(schema.shifts.date, to),
+          lte(schema.shifts.date, addDays(to, 6)),
+        ),
+      );
+    for (const o of ouverts) dejaLa.set(poste(o), (dejaLa.get(poste(o)) ?? 0) + 1);
+    const active = new Map(
+      target.rows
+        .filter((r) => !r.employee.archivedAt && r.employee.establishmentId === establishmentId)
+        .map((r) => [r.employee.id, r]),
+    );
+    const existing = [...target.rows.flatMap((r) => r.shifts)];
+    const toInsert: (typeof schema.shifts.$inferInsert)[] = [];
+    let skipped = 0;
+    for (const s of src) {
+      const date = addDays(s.date, offset);
+      if (s.employeeId) {
+        const r = active.get(s.employeeId);
+        const sp = span(s);
+        const clash =
+          !r ||
+          !r.contractByDay[date] ||
+          r.absences.some((a) => a.date === date && a.part === "journee") ||
+          [...existing, ...toInsert.map((x) => x as typeof s)].some(
+            (x) => x.employeeId === s.employeeId && x.date === date && span(x).start < sp.end && sp.start < span(x).end,
+          );
+        if (clash) {
+          skipped++;
+          continue;
+        }
+      } else {
+        const reste = dejaLa.get(poste({ ...s, date })) ?? 0;
+        if (reste > 0) {
+          dejaLa.set(poste({ ...s, date }), reste - 1);
+          skipped++;
+          continue;
+        }
       }
+      toInsert.push({
+        organizationId: ctx.organizationId,
+        establishmentId,
+        employeeId: s.employeeId,
+        team: s.team,
+        date,
+        startTime: s.startTime,
+        endTime: s.endTime,
+        breakMinutes: s.breakMinutes,
+        // Repas prévus : recopiés comme les horaires (sinon l'avantage en nature de la semaine copiée tombait à 0).
+        meals: s.meals,
+        tag: s.tag,
+        note: s.note,
+        color: s.color,
+        createdBy: ctx.userId,
+      });
     }
-    toInsert.push({
-      organizationId: ctx.organizationId,
-      establishmentId,
-      employeeId: s.employeeId,
-      team: s.team,
-      date,
-      startTime: s.startTime,
-      endTime: s.endTime,
-      breakMinutes: s.breakMinutes,
-      // Repas prévus : recopiés comme les horaires (sinon l'avantage en nature de la semaine copiée tombait à 0).
-      meals: s.meals,
-      tag: s.tag,
-      note: s.note,
-      color: s.color,
-      createdBy: ctx.userId,
-    });
-  }
-  await dbx.transaction(async (tx) => {
     if (toInsert.length) await tx.insert(schema.shifts).values(toInsert);
     await markChanged(tx, ctx, establishmentId, to);
     await writeAudit(tx, {
@@ -1070,8 +1101,8 @@ export async function duplicateWeek(
       entityId: establishmentId,
       after: { from, to, copied: toInsert.length, skipped },
     });
+    return { copied: toInsert.length, skipped };
   });
-  return { copied: toInsert.length, skipped };
 }
 
 /**
@@ -1113,6 +1144,8 @@ export async function setWeekPublished(
   let emailed = 0;
   let nowPublished = false;
   await dbx.transaction(async (tx) => {
+    // Deux appuis sur « Publier » : le second attend, puis ne trouve rien de nouveau à annoncer à l'équipe.
+    await unSeulGeste(tx, `publication:${establishmentId}:${monday}`);
     const [prior] = await tx
       .select({ publishedAt: schema.planningWeeks.publishedAt, publishedTeams: schema.planningWeeks.publishedTeams })
       .from(schema.planningWeeks)
@@ -2307,7 +2340,7 @@ export async function monthPlanningData(
   dbx: DB = defaultDb,
 ) {
   assertPermission(ctx, "team.view");
-  if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) throw new Error("Mois invalide");
+  if (!/^(19|20|21)\d{2}-(0[1-9]|1[0-2])$/.test(month)) throw new Error("Mois invalide");
   await requireEstablishment(ctx, establishmentId, dbx);
   const first = `${month}-01`;
   const [yy, mm] = month.split("-").map(Number) as [number, number];

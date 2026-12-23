@@ -2,6 +2,7 @@
  * Documents RH générés (lot 4, étape 4) : contrat, avenant, attestation employeur, certificat de travail.
  * Générés à la demande depuis la fiche salarié, sans saisie supplémentaire ; génération tracée dans l'audit.
  */
+import { isCalendarDay } from "@/lib/format/date-heure";
 import { and, desc, eq, gte, lte, ne, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
@@ -701,8 +702,6 @@ export async function ownAttestationBlocker(ctx: AccessContext, dbx: DB = defaul
   return notStarted(chain.root.startDate, t);
 }
 
-const isoDay = /^\d{4}-\d{2}-\d{2}$/;
-
 /** Signature et tampon de l'employeur (enregistrés une fois) apposés sur le bloc « L'Employeur » d'un document. */
 export async function withCompanyMarks(
   organizationId: string,
@@ -761,7 +760,7 @@ async function generate(
       chain.versions.find((v) => v.startDate <= t && (!v.endDate || v.endDate >= t)) ??
       chain.versions[chain.versions.length - 1]!;
     if (kind === "releve_heures") {
-      const month = options.month && /^\d{4}-(0[1-9]|1[0-2])$/.test(options.month) ? options.month : null;
+      const month = options.month && /^(19|20|21)\d{2}-(0[1-9]|1[0-2])$/.test(options.month) ? options.month : null;
       if (!month || month > t.slice(0, 7)) throw new HrDocumentError("Choisissez un mois passé ou le mois en cours.");
       const from = `${month}-01`,
         to = monthDays(month).at(-1)!;
@@ -847,7 +846,7 @@ async function generate(
     } else if (kind === "avertissement") {
       const wk = WARNING_KINDS.find((w) => w.code === options.warningKind)?.code ?? "retard";
       const rank = options.rank === "2" ? 2 : options.rank === "3" ? 3 : 1;
-      if (!options.date || !isoDay.test(options.date) || options.date > t)
+      if (!options.date || !isCalendarDay(options.date) || options.date > t)
         throw new HrDocumentError("Date des faits obligatoire (passée ou du jour).");
       const detail = (options.detail ?? "").trim().slice(0, 1500);
       if (wk !== "retard" && detail.length < 10) throw new HrDocumentError("Décrivez précisément les faits constatés.");
@@ -859,7 +858,7 @@ async function generate(
       if (kind === "fin_essai") {
         if (
           !options.endDate ||
-          !isoDay.test(options.endDate) ||
+          !isCalendarDay(options.endDate) ||
           options.endDate < t ||
           options.endDate > root.trialEndDate
         )
@@ -869,7 +868,7 @@ async function generate(
     } else {
       const amount = options.amount ? options.amount.replace(/[\s€]/g, "").replace(",", ".") : "";
       if (amount && !/^\d{1,6}(\.\d{1,2})?$/.test(amount)) throw new HrDocumentError("Montant invalide.");
-      const month = options.month && /^\d{4}-(0[1-9]|1[0-2])$/.test(options.month) ? options.month : null;
+      const month = options.month && /^(19|20|21)\d{2}-(0[1-9]|1[0-2])$/.test(options.month) ? options.month : null;
       blocks = advanceRequestDoc(
         employer,
         person,

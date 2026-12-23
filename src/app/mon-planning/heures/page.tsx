@@ -28,7 +28,7 @@ export default async function MyHoursPage({
   const s = await requirePage("self.view");
   const sp = await searchParams;
   const today = todayParis();
-  const month = sp.mois && /^\d{4}-(0[1-9]|1[0-2])$/.test(sp.mois) ? sp.mois : today.slice(0, 7);
+  const month = sp.mois && /^(19|20|21)\d{2}-(0[1-9]|1[0-2])$/.test(sp.mois) ? sp.mois : today.slice(0, 7);
   const c = await myCounters(s.ctx, { month, today });
   if (!c?.month)
     return (

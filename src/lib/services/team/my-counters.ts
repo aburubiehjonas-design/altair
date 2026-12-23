@@ -74,7 +74,7 @@ export interface MyMonthHours {
 /** Heures du mois `ym` (AAAA-MM) du salarié connecté, semaines publiées seulement. */
 export async function myMonthHours(ctx: AccessContext, ym: string, dbx: DB = defaultDb): Promise<MyMonthHours | null> {
   assertPermission(ctx, "self.view");
-  if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(ym)) throw new Error("Mois au format AAAA-MM");
+  if (!/^(19|20|21)\d{2}-(0[1-9]|1[0-2])$/.test(ym)) throw new Error("Mois au format AAAA-MM");
   const me = await myEmployee(ctx, dbx);
   if (!me) return null;
   await requireEstablishment(ctx, me.establishmentId, dbx);

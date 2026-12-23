@@ -28,7 +28,7 @@ export default async function RhLeavePage({
   const today = todayParis(),
     cur = today.slice(0, 7);
   const choices = cpMonthChoices(today);
-  const month = typeof sp.mois === "string" && /^\d{4}-(0[1-9]|1[0-2])$/.test(sp.mois) ? sp.mois : cur;
+  const month = typeof sp.mois === "string" && /^(19|20|21)\d{2}-(0[1-9]|1[0-2])$/.test(sp.mois) ? sp.mois : cur;
   const { lines, unit } = await cpMonthly(s.ctx, est.id, month, today);
   const when = month < cur ? "past" : month === cur ? "current" : "future";
   const label = monthShort(month);

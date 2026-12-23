@@ -516,65 +516,71 @@ function DayTable({ rows, date, proof }: { rows: PresenceRow[]; date: string; pr
   const shown = rows.filter((r) => r.days[0]!.proof !== "aucun");
   return (
     <Card>
-      <table className={tableClass} data-presence-day={date}>
-        <thead>
-          <tr>
-            <th>Salarié</th>
-            <th>Prévu</th>
-            <th>Arrivée</th>
-            <th>Départ</th>
-            <th className="!text-right">Pause</th>
-            <th className="!text-right">Heures</th>
-            <th>Preuve</th>
-            <th>Signature du planning</th>
-          </tr>
-        </thead>
-        <tbody>
-          {shown.map((r) => {
-            const d = r.days[0]!;
-            return (
-              <tr key={r.employee.id} data-presence-row={r.employee.name}>
-                <td>
-                  <p className="font-medium">{r.employee.name}</p>
-                  <p className="text-xs text-muted">{r.employee.team}</p>
-                </td>
-                <td className="text-xs">
-                  {d.planned.length
-                    ? d.planned.map((x) => `${x.start}–${x.end}`).join(" / ")
-                    : d.absences.map((a) => absenceLabel(a.kind)).join(", ") || "—"}
-                </td>
-                <td>{thumb(d.arrival)}</td>
-                <td>{thumb(d.departure)}</td>
-                <td className="num text-right text-xs">{d.breakMin != null ? `${d.breakMin} min` : "—"}</td>
-                <td className="num text-right font-semibold">
-                  {d.workedMin != null ? fmtHours(d.workedMin) : "—"}
-                  {d.validated && <p className="text-xs font-normal text-muted">validé</p>}
-                </td>
-                <td className="text-xs">
-                  <span
-                    className={cn(
-                      "inline-flex items-center gap-1.5 font-semibold",
-                      d.proof === "emarge"
-                        ? "text-ok"
-                        : d.proof === "manquant" || d.proof === "absent"
-                          ? "text-ko-bright"
-                          : "text-fg",
-                    )}
-                  >
-                    {PROOF_DOT[d.proof] && (
-                      <span className={cn("h-2 w-2 rounded-full", PROOF_DOT[d.proof])} aria-hidden />
-                    )}
-                    {PROOF_LABELS[d.proof]}
-                  </span>
-                </td>
-                <td>
-                  <SignatureCell sig={r.signature} />
-                </td>
-              </tr>
-            );
-          })}
-        </tbody>
-      </table>
+      <div className="overflow-x-auto">
+        <table className={tableClass} data-presence-day={date}>
+          <thead>
+            <tr>
+              <th>Salarié</th>
+              <th>Prévu</th>
+              <th>Arrivée</th>
+              <th>Départ</th>
+              <th className="!text-right">Pause</th>
+              <th className="!text-right">Heures</th>
+              <th>Preuve</th>
+              <th>Signature du planning</th>
+            </tr>
+          </thead>
+          <tbody>
+            {shown.map((r) => {
+              const d = r.days[0]!;
+              return (
+                <tr key={r.employee.id} data-presence-row={r.employee.name}>
+                  <td>
+                    <p className="font-medium [overflow-wrap:anywhere]">{r.employee.name}</p>
+                    <p className="text-xs text-muted [overflow-wrap:anywhere]">{r.employee.team}</p>
+                  </td>
+                  <td className="text-xs">
+                    {d.planned.length
+                      ? d.planned.map((x) => (
+                          <span key={x.start} className="num block whitespace-nowrap">
+                            {x.start}–{x.end}
+                          </span>
+                        ))
+                      : d.absences.map((a) => absenceLabel(a.kind)).join(", ") || "—"}
+                  </td>
+                  <td>{thumb(d.arrival)}</td>
+                  <td>{thumb(d.departure)}</td>
+                  <td className="num text-right text-xs">{d.breakMin != null ? `${d.breakMin} min` : "—"}</td>
+                  <td className="num text-right font-semibold">
+                    {d.workedMin != null ? fmtHours(d.workedMin) : "—"}
+                    {d.validated && <p className="text-xs font-normal text-muted">validé</p>}
+                  </td>
+                  <td className="text-xs">
+                    <span
+                      className={cn(
+                        "inline-flex items-center gap-1.5 font-semibold",
+                        d.proof === "emarge"
+                          ? "text-ok"
+                          : d.proof === "manquant" || d.proof === "absent"
+                            ? "text-ko-bright"
+                            : "text-fg",
+                      )}
+                    >
+                      {PROOF_DOT[d.proof] && (
+                        <span className={cn("h-2 w-2 rounded-full", PROOF_DOT[d.proof])} aria-hidden />
+                      )}
+                      {PROOF_LABELS[d.proof]}
+                    </span>
+                  </td>
+                  <td>
+                    <SignatureCell sig={r.signature} />
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
     </Card>
   );
 }

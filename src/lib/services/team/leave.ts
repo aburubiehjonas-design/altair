@@ -23,6 +23,7 @@ import {
   type RcWeek,
 } from "@/lib/team/leave";
 import { writeAudit } from "@/lib/services/core/audit";
+import { dejaSaisi } from "@/lib/services/core/double-geste";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { myEmployee } from "@/lib/services/team/employee-space";
 import { DomainError } from "@/lib/errors";
@@ -387,18 +388,17 @@ export async function addLeaveAdjustment(
   if (!e) throw new LeaveError("Salarié introuvable.", { code: "introuvable" });
   await requireEstablishment(ctx, e.establishmentId, dbx);
   await dbx.transaction(async (tx) => {
-    const [row] = await tx
-      .insert(schema.leaveAdjustments)
-      .values({
-        organizationId: ctx.organizationId,
-        employeeId: e.id,
-        counter: v.counter,
-        effectiveDate: v.effectiveDate,
-        amount: v.amount,
-        reason: v.reason,
-        createdBy: ctx.userId,
-      })
-      .returning();
+    const saisie = {
+      organizationId: ctx.organizationId,
+      employeeId: e.id,
+      counter: v.counter,
+      effectiveDate: v.effectiveDate,
+      amount: v.amount,
+      reason: v.reason,
+      createdBy: ctx.userId,
+    };
+    if (await dejaSaisi(tx, schema.leaveAdjustments, `compteur:${e.id}`, saisie)) return;
+    const [row] = await tx.insert(schema.leaveAdjustments).values(saisie).returning();
     await writeAudit(tx, {
       organizationId: ctx.organizationId,
       userId: ctx.userId,

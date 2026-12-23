@@ -199,7 +199,7 @@ describe("Fiches techniques versionnées (K-115)", () => {
       "2.5",
     );
     await expect(saveRecipe(A.ctx, tarte, tarteInput("120", "2026-11-04"))).rejects.toThrow(/05\/11\/2026 au plus tôt/);
-    await expect(saveRecipe(A.ctx, tarte, tarteInput("120", "2999-01-01"))).rejects.toThrow(StockError);
+    await expect(saveRecipe(A.ctx, tarte, tarteInput("120", "2199-01-01"))).rejects.toThrow(StockError);
     await saveRecipe(A.ctx, tarte, { ...tarteInput("150"), sellingPriceTtc: "7,00" });
     expect((await recipeVersionHistory(A.ctx, tarte)).length).toBe(2);
   });
@@ -353,7 +353,7 @@ describe("Dates limites (DLC / DDM) et alerte de péremption", () => {
         itemId: beurre,
         kind: "dlc",
         expiresOn: "2026-11-25",
-        receivedOn: "2999-11-01",
+        receivedOn: "2199-11-01",
         quantity: "3",
       }),
     ).rejects.toThrow(ExpiryError);
