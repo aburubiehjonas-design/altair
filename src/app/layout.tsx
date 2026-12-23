@@ -2,7 +2,7 @@ import { storeAppFromUserAgent } from "@/lib/pwa/store-apps";
 import type { Metadata, Viewport } from "next";
 import { cookies, headers } from "next/headers";
 import { Inter } from "next/font/google";
-import { themeInitScript } from "@/components/shell/theme-toggle";
+import { themeInitScript, vieillesTeintesScript } from "@/components/shell/theme-toggle";
 import { saisiePrecoceScript } from "@/lib/web/saisie-precoce";
 import { NoZoom } from "@/components/shell/no-zoom";
 import { ConfirmHost } from "@/components/ui/confirm-dialog";
@@ -72,7 +72,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   return (
     <html lang="fr" data-theme="light" suppressHydrationWarning>
       <head>
-        <script nonce={nonce} dangerouslySetInnerHTML={{ __html: themeInitScript }} />
+        <script nonce={nonce} dangerouslySetInnerHTML={{ __html: themeInitScript + vieillesTeintesScript }} />
         <script nonce={nonce} dangerouslySetInnerHTML={{ __html: saisiePrecoceScript }} />
         {iosApp && <script nonce={nonce} dangerouslySetInnerHTML={{ __html: iosTextSizeScript }} />}
       </head>

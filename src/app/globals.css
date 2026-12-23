@@ -1,5 +1,4 @@
 @import "tailwindcss" source("..");
-@import "./teintes-anciennes.css";
 
 /*
  * Couleurs de la palette Tailwind utilisées ici, en hexadécimal (v0.909) : sinon chacune est livrée deux fois, en clair puis
