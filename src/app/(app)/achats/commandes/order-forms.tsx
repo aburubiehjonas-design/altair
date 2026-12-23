@@ -190,6 +190,9 @@ export function otherRow(o: OtherItem, supplierName: string): CatalogRow {
   };
 }
 
+/** Produits dessinés d'un coup dans un brouillon de commande. */
+const ORDER_STEP = 40;
+
 export function OrderEditor({
   orderId,
   catalog,
@@ -222,7 +225,10 @@ export function OrderEditor({
     const extra = others
       .filter((o) => initial.lines.some((l) => l.itemId === o[0]))
       .map((o) => otherRow(o, supplier.name));
-    return [...catalog, ...extra];
+    // Produits déjà commandés en tête (appli Commande) : avec 200 produits au catalogue, ils se perdaient dans la liste.
+    const ordered = new Set(initial.lines.map((l) => l.itemId));
+    const all = [...catalog, ...extra];
+    return [...all.filter((r) => ordered.has(r.itemId)), ...all.filter((r) => !ordered.has(r.itemId))];
   }, [catalog, others, initial.lines, supplier.name]);
   const [rows, setRows] = useState<CatalogRow[]>(startRows);
   const [values, setValues] = useState<Record<string, { amount: string; price: string }>>(() =>
@@ -232,6 +238,7 @@ export function OrderEditor({
     ]),
   );
   const [q, setQ] = useState("");
+  const [limit, setLimit] = useState(ORDER_STEP);
   const [onlyFilled, setOnlyFilled] = useState(false);
   const [toAdd, setToAdd] = useState("");
   const [showOthers, setShowOthers] = useState(false);
@@ -286,6 +293,8 @@ export function OrderEditor({
       })),
   });
   const shown = rows.filter((r) => (!q || trouve(r.name, q) || trouve(r.supplierRef, q)) && (!onlyFilled || lineHt(r)));
+  // Liste ouverte par pas (appli Commande) : 40 produits, les autres à la demande ; une ligne remplie reste toujours visible.
+  const drawn = shown.filter((r, i) => i < limit || !!values[r.itemId]?.amount);
   const loadSuggestions = () =>
     setValues((v) => {
       const n = { ...v };
@@ -298,7 +307,7 @@ export function OrderEditor({
     const found = others.find((x) => x[0] === toAdd);
     if (!found || rows.some((r) => r.itemId === found[0])) return;
     const o = otherRow(found, supplier.name);
-    setRows((rs) => [...rs, o]);
+    setRows((rs) => [o, ...rs]);
     set(o.itemId, { amount: "", price: o.price ? fmtQ(o.price) : "" });
     setToAdd("");
   };
@@ -368,7 +377,7 @@ export function OrderEditor({
             <span className="text-right">Montant HT</span>
           </div>
           <ul className="divide-y divide-border/60">
-            {shown.map((r) => {
+            {drawn.map((r) => {
               const v = values[r.itemId] ?? { amount: "", price: "" };
               const ht = lineHt(r);
               const orderUnit = r.packSize ? `${r.packLabel ?? "colis"} × ${fmtQ(r.packSize)} ${r.unit}` : r.unit;
@@ -464,6 +473,19 @@ export function OrderEditor({
               );
             })}
           </ul>
+          {shown.length > drawn.length && (
+            <div className="border-t border-border p-3">
+              <Button
+                type="button"
+                variant="secondary"
+                className="w-full"
+                onClick={() => setLimit((n) => n + ORDER_STEP)}
+                data-order-more
+              >
+                Afficher plus de produits ({shown.length - drawn.length})
+              </Button>
+            </div>
+          )}
           <p className="border-t border-border px-3 py-2 text-xs text-muted">
             Prix prérempli : offre de ce fournisseur si elle existe (« offre »), sinon dernier prix connu (« dernier »),
             sinon prix catalogue (« cat. »). Survolez l&apos;étiquette pour le détail.
