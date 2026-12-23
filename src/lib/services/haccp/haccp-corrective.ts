@@ -550,7 +550,9 @@ export async function runHaccpAutomation(now: Date = new Date(), dbx: DB = defau
       est: E.establishmentId,
       name: E.name,
       per: E.readingsPerDay,
-      n: sql<number>`(select count(*)::int from ${R} r where r.equipment_id = ${E.id} and r.cancelled_at is null and ${serviceDayIs(sql`r.read_at`, yesterday)} and ${countsAsRound("r")})`,
+      // « equipment"."id » écrit en entier (C01-058) : sur une seule table, Drizzle écrit « id » tout court, que la
+      // sous-requête prenait pour celui du relevé. Le compte valait toujours 0 et l'écart s'ouvrait chaque jour.
+      n: sql<number>`(select count(*)::int from ${R} r where r.equipment_id = "equipment"."id" and r.cancelled_at is null and ${serviceDayIs(sql`r.read_at`, yesterday)} and ${countsAsRound("r")})`,
     })
     .from(E)
     .where(and(isNull(E.archivedAt), eq(E.tempTracked, true), sql`${serviceDayOf(E.createdAt)} < ${yesterday}::date`));

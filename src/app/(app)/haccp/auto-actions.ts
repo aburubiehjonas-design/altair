@@ -16,6 +16,8 @@ import {
   decideCorrectiveAction,
   reportCorrectiveAction,
 } from "@/lib/services/haccp/haccp-corrective";
+import { closeFalseReadingGaps } from "@/lib/services/haccp/haccp-false-gaps";
+import { pluriel } from "@/lib/format/pluriel";
 import type { FormState } from "@/components/ui/action-form";
 import { asForm } from "@/lib/web/action-args";
 
@@ -149,4 +151,21 @@ export async function reportCorrectiveActionAction(_p: FormState, f: FormData): 
     revalidatePath("/haccp", "layout");
     return { status: "success", message: "Écart enregistré au registre des actions correctives." };
   });
+}
+
+/** C01-058 : écarts « relevés incomplets » ouverts à tort, clos ensemble avec l'explication. */
+export async function closeFalseGapsAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
+  const s = await requirePage("haccp.manage");
+  let n: number;
+  try {
+    n = await closeFalseReadingGaps(s.ctx, str(f, "establishmentId"));
+  } catch (e) {
+    return toError(e);
+  }
+  revalidatePath("/haccp", "layout");
+  return {
+    status: "success",
+    message: n ? `${pluriel(n, "écart clos", "écarts clos")} avec l'explication.` : "Aucun écart ouvert à tort.",
+  };
 }
