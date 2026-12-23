@@ -29,6 +29,9 @@ import { pluriel } from "@/lib/format/pluriel";
 const str = (f: FormData, k: string) => String(f.get(k) ?? "");
 type Perm = "clock.kiosk" | "clock.manage";
 
+const isRefusal = (e: unknown) =>
+  e instanceof ZodError || e instanceof ClockError || e instanceof PlanningError || e instanceof PermissionDeniedError;
+
 function errorMessage(e: unknown, tag: string): string {
   if (e instanceof ZodError) return [...new Set(e.issues.map((i) => i.message))].slice(0, 3).join(" · ");
   if (e instanceof ClockError || e instanceof PlanningError || e instanceof PermissionDeniedError) return e.message;
@@ -146,12 +149,20 @@ export async function kioskPhotoNeededAction(input: {
 }
 
 export async function kioskOfflineAction(
-  items: { establishmentId: string; employeeId: string; kind: ClockKind; at: string; signature?: string }[],
-): Promise<{ sent: number; rejected: string[] }> {
+  items: {
+    establishmentId: string;
+    employeeId: string;
+    kind: ClockKind;
+    at: string;
+    signature?: string;
+    mealTaken?: boolean;
+  }[],
+): Promise<{ sent: number; rejected: string[]; retry: number[] }> {
   const s = await requirePage("clock.kiosk");
   let sent = 0;
   const rejected: string[] = [];
-  for (const it of items.slice(0, 200)) {
+  const retry: number[] = [];
+  for (const [i, it] of items.slice(0, 200).entries()) {
     try {
       const { signature, ...punchInput } = it;
       const sign =
@@ -159,11 +170,15 @@ export async function kioskOfflineAction(
       await punchOffline(s.ctx, punchInput, new Date(), undefined, sign);
       sent++;
     } catch (e) {
-      rejected.push(errorMessage(e, "hors_ligne"));
+      const message = errorMessage(e, "hors_ligne");
+      // Refus motivé : le responsable saisit à la main. Panne passagère (base, serveur) : le pointage reste sur la
+      // tablette et repart à l'envoi suivant, il n'est jamais effacé sans avoir été enregistré.
+      if (isRefusal(e)) rejected.push(message);
+      else retry.push(i);
     }
   }
   if (sent) revalidatePath("/pointeuse");
-  return { sent, rejected };
+  return { sent, rejected, retry };
 }
 
 export async function kioskBoardAction(establishmentId: string) {

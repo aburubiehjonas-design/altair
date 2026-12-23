@@ -95,6 +95,27 @@ describe("salarié prêté", () => {
     expect(rows.map((r) => r.establishmentId)).toEqual([a2, a2]);
   });
 
+  it("hors ligne : le repas pris est gardé, deux envois simultanés ne font qu'un pointage", async () => {
+    await shift(a2, omar, "18:00", "23:00");
+    await punch(tablet, { establishmentId: a2, employeeId: omar, kind: "in" }, at("18:00"), undefined, null, {
+      signature: PNG,
+    });
+    const out = {
+      establishmentId: a2,
+      employeeId: omar,
+      kind: "out" as const,
+      at: at("23:00").toISOString(),
+      mealTaken: true,
+    };
+    const sent = await Promise.all([1, 2, 3].map(() => punchOffline(tablet, out, at("23:30"), undefined, PNG)));
+    expect(sent.filter((r) => !r.duplicate)).toHaveLength(1);
+    const outs = await db
+      .select()
+      .from(schema.clockEvents)
+      .where(and(eq(schema.clockEvents.employeeId, omar), eq(schema.clockEvents.kind, "out")));
+    expect(outs.map((r) => r.mealTaken)).toEqual([true]);
+  });
+
   it("pointe par QR code dans le restaurant d'accueil", async () => {
     await shift(a2, omar, "18:00", "23:00");
     await setQrEnabled(A.ctx, a2, true);

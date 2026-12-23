@@ -680,6 +680,8 @@ const offlineSchema = z.object({
   employeeId: z.string().uuid(),
   kind: kindSchema,
   at: z.string().datetime({ offset: true, message: "Heure invalide" }),
+  /** « J'ai pris mon repas sur place », coché au départ : gardé hors ligne avec le pointage. */
+  mealTaken: z.boolean().nullish(),
 });
 
 /**
@@ -696,6 +698,7 @@ async function recordOfflineEvent(
   dbx: DB,
   sign: { data: Buffer; mime: string } | null,
   extra: Record<string, unknown>,
+  mealTaken: boolean | null = null,
 ) {
   if (Number.isNaN(at.getTime())) throw new ClockError("Heure invalide");
   if (at.getTime() > now.getTime() + 2 * 60_000)
@@ -704,22 +707,24 @@ async function recordOfflineEvent(
     throw new ClockError("Pointage hors ligne trop ancien : à saisir par le responsable.");
   const day = await punchDay(ctx, establishmentId, e.id, at, kind, dbx);
   await assertPeriodOpen(dbx, ctx.organizationId, establishmentId, day, (m) => new ClockError(m));
-  const [dup] = await dbx
-    .select({ id: schema.clockEvents.id })
-    .from(schema.clockEvents)
-    .where(
-      and(
-        eq(schema.clockEvents.employeeId, e.id),
-        eq(schema.clockEvents.kind, kind),
-        // RH-06 : le serveur a pu enregistrer sans répondre ; l'appareil renvoie alors le même pointage, à quelques
-        // secondes près. Même salarié, même type, à 2 minutes près = doublon.
-        gte(schema.clockEvents.at, new Date(at.getTime() - 2 * 60_000)),
-        lte(schema.clockEvents.at, new Date(at.getTime() + 2 * 60_000)),
-        ne(schema.clockEvents.status, "annule"),
-      ),
-    );
-  if (dup) return { id: dup.id, duplicate: true };
   return dbx.transaction(async (tx) => {
+    // Même verrou par salarié qu'en ligne : deux envois simultanés de la file ne créent pas deux pointages.
+    await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${`clock:${e.id}`}))`);
+    const [dup] = await tx
+      .select({ id: schema.clockEvents.id })
+      .from(schema.clockEvents)
+      .where(
+        and(
+          eq(schema.clockEvents.employeeId, e.id),
+          eq(schema.clockEvents.kind, kind),
+          // RH-06 : le serveur a pu enregistrer sans répondre ; l'appareil renvoie alors le même pointage, à quelques
+          // secondes près. Même salarié, même type, à 2 minutes près = doublon.
+          gte(schema.clockEvents.at, new Date(at.getTime() - 2 * 60_000)),
+          lte(schema.clockEvents.at, new Date(at.getTime() + 2 * 60_000)),
+          ne(schema.clockEvents.status, "annule"),
+        ),
+      );
+    if (dup) return { id: dup.id, duplicate: true };
     const [row] = await tx
       .insert(schema.clockEvents)
       .values({
@@ -732,6 +737,7 @@ async function recordOfflineEvent(
         source: "hors_ligne",
         status: "a_valider",
         createdBy: ctx.userId,
+        mealTaken: kind === "out" ? mealTaken : null,
       })
       .returning();
     await writeAudit(tx, {
@@ -767,7 +773,18 @@ export async function punchOffline(
   const at = new Date(v.at);
   // Salarié prêté : le shift du jour du geste, pas du jour où la tablette retrouve le réseau.
   const e = await loadPuncher(ctx, v.employeeId, v.establishmentId, at, dbx);
-  return recordOfflineEvent(ctx, e, v.establishmentId, v.kind as ClockKind, at, now, dbx, sign, {});
+  return recordOfflineEvent(
+    ctx,
+    e,
+    v.establishmentId,
+    v.kind as ClockKind,
+    at,
+    now,
+    dbx,
+    sign,
+    {},
+    v.mealTaken ?? null,
+  );
 }
 
 /* ───────────── Responsable : présences, corrections ───────────── */
