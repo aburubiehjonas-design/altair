@@ -119,6 +119,20 @@ erDiagram
     timestamptz created_at
     timestamptz updated_at
   }
+  google_listing_photos {
+    uuid id PK
+    uuid organization_id FK
+    uuid establishment_id FK
+    uuid media_id FK
+    text location_name
+    text category
+    text status
+    text google_name
+    text last_error
+    uuid sent_by FK
+    timestamptz created_at
+    timestamptz updated_at
+  }
   google_post_settings {
     uuid establishment_id PK
     uuid organization_id FK
@@ -648,6 +662,7 @@ erDiagram
     timestamptz created_at
     timestamptz updated_at
     uuid requested_by FK
+    text replaces
   }
   review_qr_scans {
     uuid establishment_id FK
@@ -682,6 +697,7 @@ erDiagram
     text external_name
     timestamptz external_updated_at
     text reply_origin
+    jsonb photos
   }
   seo_listings {
     uuid id PK
@@ -930,6 +946,8 @@ erDiagram
   establishments ||--o{ floor_items : "organization_id, establishment_id"
   establishments ||--o{ floor_rooms : "establishment_id"
   establishments ||--o{ floor_rooms : "organization_id, establishment_id"
+  establishments ||--o{ google_listing_photos : "establishment_id"
+  establishments ||--o{ google_listing_photos : "organization_id, establishment_id"
   establishments ||--o{ google_post_settings : "establishment_id"
   establishments ||--o{ google_post_settings : "organization_id, establishment_id"
   establishments ||--o{ google_posts : "establishment_id"
@@ -1024,6 +1042,8 @@ erDiagram
   loyalty_cards ||--o{ loyalty_wallet_registrations : "organization_id, card_id"
   marketing_campaigns ||--o{ campaign_recipients : "campaign_id"
   marketing_campaigns ||--o{ campaign_recipients : "organization_id, campaign_id"
+  media_assets ||--o{ google_listing_photos : "media_id"
+  media_assets ||--o{ google_listing_photos : "organization_id, media_id"
   media_assets ||--o{ google_posts : "organization_id, photo_media_id"
   media_assets ||--o{ google_posts : "photo_media_id"
   media_assets ||--o{ group_campaigns : "media_id"
@@ -1036,6 +1056,7 @@ erDiagram
   organizations ||--o{ customers : "organization_id"
   organizations ||--o{ floor_items : "organization_id"
   organizations ||--o{ floor_rooms : "organization_id"
+  organizations ||--o{ google_listing_photos : "organization_id"
   organizations ||--o{ google_post_settings : "organization_id"
   organizations ||--o{ google_posts : "organization_id"
   organizations ||--o{ group_booking_changes : "organization_id"
@@ -1112,6 +1133,7 @@ erDiagram
   users ||--o{ ad_budgets : "updated_by"
   users ||--o{ booking_channels : "updated_by"
   users ||--o{ floor_rooms : "created_by"
+  users ||--o{ google_listing_photos : "sent_by"
   users ||--o{ google_post_settings : "enabled_by"
   users ||--o{ google_post_settings : "updated_by"
   users ||--o{ google_posts : "approved_by"

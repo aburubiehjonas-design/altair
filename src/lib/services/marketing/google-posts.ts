@@ -1426,7 +1426,7 @@ async function photoUsable(organizationId: string, mediaId: string, dbx: DB) {
 }
 
 /** Photo prête pour Google : JPEG ou PNG de 5 Mo au plus ; WebP et grandes photos convertis en JPEG. null si illisible. */
-async function photoImage(
+export async function photoImage(
   organizationId: string,
   mediaId: string,
   dbx: DB,
