@@ -546,7 +546,8 @@ a[data-hors-appli="texte"] { pointer-events: none; color: inherit; text-decorati
   .pl-drag { cursor: grab; }
   .pl-drag:active { cursor: grabbing; }
   .pl-hover:hover { @apply ring-1 ring-accent/60; }
-  .pl-edge { @apply absolute inset-y-0 w-2 cursor-ew-resize touch-none opacity-0 transition-opacity hover:bg-fg/20; }
+  /* pan-y : un doigt posé sur le bord fait défiler la page de haut en bas ; seul un geste de côté étire le shift. */
+  .pl-edge { @apply absolute inset-y-0 w-2 cursor-ew-resize touch-pan-y opacity-0 transition-opacity hover:bg-fg/20; }
   .pl-edge::after { content: ""; @apply absolute inset-y-1.5 w-0.5 rounded bg-fg/40; }
   .pl-edge-s { @apply left-0 rounded-l-md; }
   .pl-edge-s::after { @apply left-0.5; }

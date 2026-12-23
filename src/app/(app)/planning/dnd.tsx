@@ -194,7 +194,7 @@ export function TimelineBar({
         setDelta(null);
       }}
       className={cn(
-        "absolute inset-y-0 z-[1] flex touch-none items-center overflow-hidden rounded-md border px-2.5 text-xs",
+        "absolute inset-y-0 z-[1] flex touch-pan-y items-center overflow-hidden rounded-md border px-2.5 text-xs",
         canEdit ? "cursor-grab active:cursor-grabbing" : "cursor-default",
         pending && "opacity-60",
         className,
