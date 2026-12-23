@@ -42,7 +42,7 @@ export default async function SearchPage({
       <PageHeader
         eyebrow="ALTAIR"
         title="Recherche"
-        description="Une page, un réglage, un nom, un produit, une facture ou un lot : ALTAIR cherche partout où votre rôle a accès."
+        description="Une page, un réglage, un nom, un produit, une facture ou un lot."
       />
       <form method="get" action="/recherche" role="search" className="mb-6 flex gap-2">
         <label htmlFor="search-q" className="sr-only">

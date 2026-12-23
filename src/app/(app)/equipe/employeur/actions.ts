@@ -1,4 +1,5 @@
 "use server";
+import { champsInchanges } from "@/lib/web/saisie-fusion";
 import { revalidatePath } from "next/cache";
 import { ZodError } from "zod";
 import { requirePage } from "@/lib/auth/session";
@@ -59,7 +60,7 @@ export async function updateEmployerAction(_p: ActionState, f: FormData): Promis
       String(f.get("establishmentId") ?? ""),
       Object.fromEntries(FIELDS.map((k) => [k, String(f.get(k) ?? "")])),
       undefined,
-      { keepEstablishment: f.get("keepEstablishment") === "1" },
+      { keepEstablishment: f.get("keepEstablishment") === "1", untouched: champsInchanges(f) },
     );
     revalidatePath("/equipe", "layout");
     revalidatePath("/administration", "layout");
