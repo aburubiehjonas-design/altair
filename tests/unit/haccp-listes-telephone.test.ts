@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
 import { PHONE_MORE_STEP, PhoneMore } from "@/components/ui/phone-more";
 
 /** Appli HACCP, tours 2 et 3 : un an de registres reste lisible et rapide au téléphone et sur la tablette. */
-const css = readFileSync("src/app/globals.css", "utf8");
+const css = ["src/app/globals.css", "src/app/(app)/haccp/haccp.css"].map((f) => readFileSync(f, "utf8")).join("\n");
 const dir = "src/app/(app)/haccp";
 const pages = readdirSync(dir, { recursive: true, encoding: "utf8" })
   .filter((f) => f.endsWith("page.tsx"))

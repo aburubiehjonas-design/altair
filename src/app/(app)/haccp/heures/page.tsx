@@ -73,7 +73,7 @@ export default async function HaccpHoursPage({
       {!est || !settings ? (
         <EmptyState title="Aucun établissement accessible" />
       ) : (
-        <div className="max-w-2xl space-y-5 xl:max-w-none xl:columns-2 xl:gap-5 xl:space-y-0 xl:[&>*]:mb-5 xl:[&>*]:break-inside-avoid">
+        <div className="colonnes-heures max-w-2xl space-y-5">
           <Card>
             <CardTitle>Heures des relevés</CardTitle>
             <ActionForm action={saveHaccpDaySettingsAction} submit="Enregistrer" hidden={{ establishmentId: est.id }}>

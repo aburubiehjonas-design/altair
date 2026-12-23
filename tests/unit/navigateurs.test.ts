@@ -2,7 +2,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { Input } from "@/components/ui/primitives";
 import { aRefermer, decalage } from "@/lib/web/volets-flottants";
 import { ModuleError } from "@/components/shell/module-error";
@@ -103,6 +103,7 @@ describe("page ouverte à plusieurs droits", () => {
 });
 
 describe("refus d'accès dans une page", () => {
+  afterEach(() => vi.unstubAllGlobals());
   const ecran = (error: Error) =>
     renderToStaticMarkup(createElement(ModuleError, { error, reset: () => {}, module: "HACCP", home: "/haccp" }));
   it("explique le refus au lieu d'annoncer une panne", () => {
@@ -113,6 +114,9 @@ describe("refus d'accès dans une page", () => {
     expect(ecran(new PermissionDeniedError("haccp.view"))).toContain("Accès réservé");
   });
   it("une vraie panne reste annoncée comme une panne", () => {
+    // L'écran d'erreur ne s'affiche que dans le navigateur : il lit la page courante pour « Signaler ce problème ».
+    vi.stubGlobal("window", { location: { pathname: "/haccp" } });
+    vi.stubGlobal("document", { querySelector: () => null });
     expect(ecran(new Error("base coupée"))).toContain("HACCP : une erreur est survenue");
   });
 });
