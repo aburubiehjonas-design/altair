@@ -48,11 +48,12 @@ describe("Coupure de réseau pendant un envoi", () => {
     });
   });
   it("action Achats à son propre type d'erreur : la coupure rend la valeur prévue, le reste passe", async () => {
-    const siCoupure = { ok: false as const, error: GESTE_COUPURE };
-    expect(await envoiSansCoupure(Promise.reject(new TypeError("Load failed")), siCoupure)).toBe(siCoupure);
+    type R = { ok: true; count: number } | { ok: false; error: string };
+    const siCoupure: R = { ok: false, error: GESTE_COUPURE };
+    expect(await envoiSansCoupure<R>(Promise.reject(new TypeError("Load failed")), siCoupure)).toBe(siCoupure);
     const e = new Error("panne");
-    await expect(envoiSansCoupure(Promise.reject(e), siCoupure)).rejects.toBe(e);
-    const ok = { ok: true as const, error: "" };
+    await expect(envoiSansCoupure<R>(Promise.reject(e), siCoupure)).rejects.toBe(e);
+    const ok: R = { ok: true, count: 3 };
     expect(await envoiSansCoupure(Promise.resolve(ok), siCoupure)).toBe(ok);
   });
 });
