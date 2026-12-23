@@ -8,7 +8,7 @@ import { masquerEcran, masquerTexte } from "./masquer";
 import { pileSentry } from "./pile";
 
 /**
- * Suivi des erreurs dans Sentry (v0.811, demande de Jonas du 23/12/2026, ADR-389).
+ * Suivi des erreurs dans Sentry (v0.818.1, demande de Jonas du 23/12/2026, ADR-389).
  *
  * Tout part du serveur : le navigateur et les applis n'appellent jamais Sentry (rien à charger, rien à ouvrir dans la CSP,
  * l'adresse IP des personnes reste chez ALTAIR). L'événement est construit ici champ par champ : type et message masqué,

@@ -95,6 +95,25 @@ describe("HX-18 : contrôle d'huile hors ligne", () => {
       ),
     ).rejects.toThrow();
   });
+  it("chantier HACCP 23/12 : responsable jusqu'à 72 h comme les autres registres ; action « ok » refusée", async () => {
+    const base = { establishmentId: est, equipmentId: fryer, kind: "changement" as const };
+    const late = await recordOilCheck(
+      A.ctx,
+      { ...base, offline: { at: "2026-12-14T09:00:00.000Z", clientRef: "66666666-6666-4666-8666-666666666666" } },
+      db,
+      now,
+    );
+    expect(late.checkedAt.toISOString()).toBe("2026-12-14T09:00:00.000Z");
+    await expect(
+      recordOilCheck(A.ctx, {
+        establishmentId: est,
+        equipmentId: fryer,
+        kind: "controle",
+        polarPct: "28",
+        correctiveAction: "ok",
+      }),
+    ).rejects.toThrow(/Action corrective/);
+  });
   it("en ligne, sans identifiant : comme avant", async () => {
     const r = await recordOilCheck(A.ctx, { establishmentId: est, equipmentId: fryer, kind: "filtrage" });
     expect(r.clientRef).toBeNull();

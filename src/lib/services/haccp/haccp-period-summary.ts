@@ -4,6 +4,7 @@
  * haccp-pms, haccp-seal et haccp-inspector-share ne s'importent plus en boucle.
  * Interne : l'appelant a vérifié les droits et l'établissement.
  */
+import { parisDayBetween } from "@/lib/db/paris-day";
 import { sql } from "drizzle-orm";
 import { db as defaultDb, type DB } from "@/lib/db/pool";
 import { HaccpError } from "@/lib/haccp/errors";
@@ -29,8 +30,7 @@ export async function haccpPeriodSummary(
 ) {
   if (!DAY_RE.test(period.from) || !DAY_RE.test(period.to)) throw new HaccpError("Période invalide.");
   // Noms de colonnes fixes (ci-dessous) ; dates passées en paramètres (vérifiées au format AAAA-MM-JJ juste au-dessus).
-  const between = (col: string) =>
-    sql`(${sql.raw(col)} AT TIME ZONE 'Europe/Paris')::date BETWEEN ${period.from}::date AND ${period.to}::date`;
+  const between = (col: string) => parisDayBetween(sql.raw(col), period.from, period.to);
   const q = async (table: string, at: string, nc: string | null, extra: string | null) => {
     const r =
       await dbx.execute(sql`SELECT count(*)::int AS total, ${nc ? sql.raw(`count(*) FILTER (WHERE ${nc})::int`) : sql`NULL::int`} AS nc

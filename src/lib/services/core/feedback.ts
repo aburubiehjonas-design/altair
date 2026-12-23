@@ -1,13 +1,13 @@
 /**
  * Idées et demandes (v0.800) : chaque membre d'un restaurant écrit à l'équipe ALTAIR (idée, demande de modification,
- * problème, question) depuis l'ampoule en haut de l'écran, suit l'avancement et répond. L'équipe ALTAIR traite tout dans
+ * problème, question) depuis le logo IA.LTAIR en haut de l'écran, suit l'avancement et répond. L'équipe ALTAIR traite tout dans
  * Admin ALTAIR › Demandes (`platform/platform-feedback.ts`).
  *
  * Remplace la boîte à idées interne (v0.34, retirée le 05/12/2026) : plus de votes, de testeurs ni de tri par la direction.
  * Visibilité dans le restaurant : l'auteur, et la direction (`feedback.manage`) pour ses établissements. Jamais les collègues.
  * Écrire à ALTAIR n'est lié à aucun droit : tout membre peut le faire, même un accès limité à un seul module.
  */
-import { and, asc, desc, eq, gte, inArray, isNull, or, sql, type SQL } from "drizzle-orm";
+import { and, asc, desc, eq, getTableColumns, gte, inArray, isNull, or, sql, type SQL } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { withoutTenant } from "@/lib/db/tenant";
@@ -37,22 +37,28 @@ function visibleTo(ctx: AccessContext): SQL {
   return ctx.establishmentIds.length ? or(mine, inArray(F.establishmentId, [...ctx.establishmentIds]))! : mine;
 }
 
+/** Tout sauf l'image (jusqu'à 5 Mo) : elle n'est lue que par la route qui l'affiche. */
+const { screenshot: _image, ...ITEM } = getTableColumns(F);
+
 /* ──────────────── Envoi ──────────────── */
+
+/** Texte propre : sans caractère de contrôle ni caractère invisible, qui casseraient l'enregistrement ou l'objet d'un e-mail. */
+const clean = (v: string) =>
+  v.replace(/[\u0000-\u0008\u000B-\u001F\u007F\u200B\u202A-\u202E\u2060\u2066-\u2069\uFEFF]/g, "");
 
 export const submitSchema = z.object({
   kind: z.enum(KIND_CODES, { message: "Choisissez : idée, modification, problème ou question" }),
   title: z
     .string()
-    .trim()
-    .min(5, "Le titre doit faire au moins 5 caractères")
-    .max(140, "Titre : 140 caractères au plus"),
+    .transform((v) => clean(v).replace(/\s+/g, " ").trim())
+    .pipe(z.string().min(5, "Le titre doit faire au moins 5 caractères").max(140, "Titre : 140 caractères au plus")),
   body: z
     .string()
     .trim()
     .max(4000, "Détails : 4 000 caractères au plus")
     .optional()
     .nullable()
-    .transform((v) => v || null),
+    .transform((v) => (v && clean(v).trim()) || null),
   /** Vide : la demande concerne tous les établissements du compte. */
   establishmentId: z
     .string()
@@ -67,18 +73,25 @@ export const submitSchema = z.object({
     .transform((v) => safePagePath(v)),
 });
 
-/** Au plus DAILY_LIMIT envois (demandes et messages) par personne et par 24 h : un compte ne peut pas noyer l'équipe ALTAIR. */
+/**
+ * Au plus DAILY_LIMIT envois (demandes et messages) par personne et par 24 h : un compte ne peut pas noyer l'équipe ALTAIR.
+ * Compté dans le journal, pas dans les demandes : envoyer puis retirer en boucle compte aussi (chaque envoi prévient ALTAIR).
+ */
 async function assertDailyLimit(tx: Tx, ctx: AccessContext, now = new Date()) {
-  const since = new Date(now.getTime() - 864e5);
-  const [a] = await tx
+  const A = schema.auditLog;
+  const [r] = await tx
     .select({ n: sql<number>`count(*)::int` })
-    .from(F)
-    .where(and(eq(F.organizationId, ctx.organizationId), eq(F.authorId, ctx.userId), gte(F.createdAt, since)));
-  const [b] = await tx
-    .select({ n: sql<number>`count(*)::int` })
-    .from(C)
-    .where(and(eq(C.organizationId, ctx.organizationId), eq(C.userId, ctx.userId), gte(C.createdAt, since)));
-  if (Number(a?.n ?? 0) + Number(b?.n ?? 0) >= DAILY_LIMIT)
+    .from(A)
+    .where(
+      and(
+        eq(A.organizationId, ctx.organizationId),
+        eq(A.entityType, "feedback"),
+        inArray(A.action, ["feedback.submit", "feedback.comment"]),
+        eq(A.userId, ctx.userId),
+        gte(A.createdAt, new Date(now.getTime() - 864e5)),
+      ),
+    );
+  if (Number(r?.n ?? 0) >= DAILY_LIMIT)
     throw new FeedbackError(
       `Vous avez déjà envoyé ${DAILY_LIMIT} messages en 24 heures. Réessayez demain, ou écrivez-nous depuis la page Assistance.`,
     );
@@ -122,7 +135,15 @@ export async function submitFeedback(
         ),
       )
       .limit(1);
-    if (same) return { ...same, created: false };
+    if (same) {
+      // Renvoyée avec une image oubliée la première fois : l'image rejoint la demande déjà créée.
+      if (mime)
+        await tx
+          .update(F)
+          .set({ screenshot: Buffer.from(screenshot!), screenshotMime: mime })
+          .where(and(eq(F.id, same.id), eq(F.organizationId, ctx.organizationId), isNull(F.screenshot)));
+      return { ...same, created: false };
+    }
     const [last] = await tx
       .select({ next: sql<number>`coalesce(max(${F.number}), 0)::int + 1` })
       .from(F)
@@ -152,7 +173,8 @@ export async function submitFeedback(
       action: "feedback.submit",
       entityType: "feedback",
       entityId: r!.id,
-      after: { ...d, module: moduleCode, screenshot: !!mime },
+      // Le texte n'est pas recopié : une demande retirée est vraiment effacée.
+      after: { kind: d.kind, establishmentId: d.establishmentId, module: moduleCode, screenshot: !!mime },
     });
     return { ...r!, created: true };
   });
@@ -207,9 +229,18 @@ async function notifyAltairTeam(organizationId: string, id: string, title: strin
 
 /* ──────────────── Lecture ──────────────── */
 
-/** Demandes visibles, les plus récentes d'abord. `answered` : le dernier mot est à l'équipe ALTAIR. */
-export async function listFeedback(ctx: AccessContext, dbx: DB = defaultDb) {
-  return dbx
+export const MY_REQUESTS_PER_PAGE = 20;
+
+/** Demandes visibles, les plus récentes d'abord, par pages. `answers` : nombre de réponses de l'équipe ALTAIR. */
+export async function listFeedback(ctx: AccessContext, dbx: DB = defaultDb, wanted = 1) {
+  const where = and(eq(F.organizationId, ctx.organizationId), visibleTo(ctx));
+  const [c] = await dbx
+    .select({ n: sql<number>`count(*)::int` })
+    .from(F)
+    .where(where);
+  const pages = Math.max(1, Math.ceil(Number(c?.n ?? 0) / MY_REQUESTS_PER_PAGE));
+  const page = Math.min(pages, Math.max(1, Math.trunc(wanted) || 1));
+  const items = await dbx
     .select({
       id: F.id,
       number: F.number,
@@ -225,15 +256,17 @@ export async function listFeedback(ctx: AccessContext, dbx: DB = defaultDb) {
     .from(F)
     .leftJoin(schema.users, eq(schema.users.id, F.authorId))
     .leftJoin(schema.establishments, eq(schema.establishments.id, F.establishmentId))
-    .where(and(eq(F.organizationId, ctx.organizationId), visibleTo(ctx)))
-    .orderBy(desc(F.createdAt))
-    .limit(200);
+    .where(where)
+    .orderBy(desc(F.createdAt), F.id)
+    .limit(MY_REQUESTS_PER_PAGE)
+    .offset((page - 1) * MY_REQUESTS_PER_PAGE);
+  return { items, page, pages };
 }
 
 async function loadItem(ctx: AccessContext, id: string, dbx: DB | Tx, lock = false) {
   if (!isUuid(id)) throw new FeedbackError("Demande introuvable.", { code: "introuvable" });
   const q = dbx
-    .select()
+    .select({ ...ITEM, hasScreenshot: sql<boolean>`${F.screenshot} is not null` })
     .from(F)
     .where(and(eq(F.id, id), eq(F.organizationId, ctx.organizationId), visibleTo(ctx)));
   const [it] = lock ? await q.for("update") : await q;
@@ -243,7 +276,7 @@ async function loadItem(ctx: AccessContext, id: string, dbx: DB | Tx, lock = fal
 
 /** Une demande et ses échanges. Les réponses sont signées « ALTAIR » : leur auteur n'est pas membre du restaurant. */
 export async function getFeedback(ctx: AccessContext, id: string, dbx: DB = defaultDb) {
-  const { screenshot, userAgent: _ua, ...item } = await loadItem(ctx, id, dbx);
+  const { userAgent: _ua, ...item } = await loadItem(ctx, id, dbx);
   const U = schema.users;
   const [[author], [est], thread] = await Promise.all([
     dbx.select({ name: U.displayName }).from(U).where(eq(U.id, item.authorId)),
@@ -268,7 +301,8 @@ export async function getFeedback(ctx: AccessContext, id: string, dbx: DB = defa
       .orderBy(asc(C.createdAt)),
   ]);
   return {
-    item: { ...item, hasScreenshot: !!screenshot },
+    item,
+    mine: item.authorId === ctx.userId,
     authorName: author?.name ?? "Ancien membre",
     establishment: est?.name ?? null,
     thread,
@@ -277,15 +311,22 @@ export async function getFeedback(ctx: AccessContext, id: string, dbx: DB = defa
 }
 
 export async function readScreenshot(ctx: AccessContext, id: string, dbx: DB = defaultDb) {
-  const it = await loadItem(ctx, id, dbx);
-  if (!it.screenshot || !it.screenshotMime) throw new FeedbackError("Pas de capture.");
-  return { data: it.screenshot, mime: it.screenshotMime };
+  await loadItem(ctx, id, dbx);
+  const [it] = await dbx
+    .select({ data: F.screenshot, mime: F.screenshotMime })
+    .from(F)
+    .where(and(eq(F.id, id), eq(F.organizationId, ctx.organizationId)));
+  if (!it?.data || !it.mime) throw new FeedbackError("Pas de capture.");
+  return { data: it.data, mime: it.mime };
 }
 
 /* ──────────────── Suite de l'échange ──────────────── */
 
 export const commentSchema = z.object({
-  body: z.string().trim().min(2, "Message trop court").max(2000, "2 000 caractères au plus"),
+  body: z
+    .string()
+    .transform((v) => clean(v).trim())
+    .pipe(z.string().min(2, "Message trop court").max(2000, "2 000 caractères au plus")),
 });
 
 /** Précision ou réponse du restaurant : la demande repasse dans « À traiter » chez ALTAIR, qui est prévenue. */
@@ -296,35 +337,51 @@ export async function addComment(
   dbx: DB = defaultDb,
 ) {
   const d = commentSchema.parse(input);
-  const it = await loadItem(ctx, id, dbx);
-  const mailOrganizations = await dbx
-    .transaction(async (tx) => {
-      await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${"feedback:" + ctx.organizationId}))`);
-      await loadItem(ctx, id, tx, true);
-      await assertDailyLimit(tx, ctx);
-      await tx.insert(C).values({
-        organizationId: ctx.organizationId,
-        feedbackId: id,
-        userId: ctx.userId,
-        kind: "commentaire",
-        body: d.body,
-      });
-      await writeAudit(tx, {
-        organizationId: ctx.organizationId,
-        userId: ctx.userId,
-        action: "feedback.comment",
-        entityType: "feedback",
-        entityId: id,
-        after: { body: d.body },
-      });
-    })
-    .then(() => notifyAltairTeam(ctx.organizationId, id, `Message sur « ${it.title} »`, d.body, dbx));
-  return { mailOrganizations };
+  const it = await dbx.transaction(async (tx) => {
+    await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${"feedback:" + ctx.organizationId}))`);
+    const item = await loadItem(ctx, id, tx, true);
+    // Double envoi (réseau lent) : le même message dans les deux minutes n'est pas ajouté deux fois.
+    const [same] = await tx
+      .select({ id: C.id })
+      .from(C)
+      .where(
+        and(
+          eq(C.feedbackId, id),
+          eq(C.organizationId, ctx.organizationId),
+          eq(C.userId, ctx.userId),
+          eq(C.body, d.body),
+          gte(C.createdAt, new Date(Date.now() - 120_000)),
+        ),
+      )
+      .limit(1);
+    if (same) return null;
+    await assertDailyLimit(tx, ctx);
+    await tx.insert(C).values({
+      organizationId: ctx.organizationId,
+      feedbackId: id,
+      userId: ctx.userId,
+      kind: "commentaire",
+      body: d.body,
+    });
+    await writeAudit(tx, {
+      organizationId: ctx.organizationId,
+      userId: ctx.userId,
+      action: "feedback.comment",
+      entityType: "feedback",
+      entityId: id,
+    });
+    return item;
+  });
+  return {
+    mailOrganizations: it
+      ? await notifyAltairTeam(ctx.organizationId, id, `Message sur « ${it.title} »`, d.body, dbx)
+      : [],
+  };
 }
 
 /** L'auteur retire sa demande tant qu'ALTAIR n'a pas répondu ; ensuite l'échange est gardé. */
 export async function withdrawFeedback(ctx: AccessContext, id: string, dbx: DB = defaultDb) {
-  return dbx.transaction(async (tx) => {
+  await dbx.transaction(async (tx) => {
     const it = await loadItem(ctx, id, tx, true);
     if (it.authorId !== ctx.userId) throw new FeedbackError("Seul l'auteur peut retirer cette demande.");
     if (it.firstResponseAt)
@@ -336,9 +393,13 @@ export async function withdrawFeedback(ctx: AccessContext, id: string, dbx: DB =
       action: "feedback.delete",
       entityType: "feedback",
       entityId: id,
-      before: { number: it.number, kind: it.kind, title: it.title, body: it.body, screenshot: !!it.screenshot },
+      before: { number: it.number, kind: it.kind },
     });
   });
+  // La cloche de l'équipe ALTAIR ne mène pas à une demande effacée.
+  await withoutTenant(() =>
+    dbx.delete(schema.notifications).where(eq(schema.notifications.href, `/plateforme/demandes/${id}`)),
+  ).catch((e) => console.error("[demandes] cloche ALTAIR non nettoyée", e));
 }
 
 /* ──────────────── Notifications ──────────────── */

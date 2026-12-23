@@ -184,6 +184,11 @@ describe("lié à HACCP et RH : une seule source", () => {
     });
     expect(await piece("dpae")).toMatchObject({ source: "rh", state: "pret", detail: "1 salarié sur 1" });
   });
+
+  it("titre de travail seulement « à vérifier » : aucune copie, donc rien à ouvrir (audit du 23/12, AD-03)", async () => {
+    // Ana n'a pas de nationalité sur sa fiche : à vérifier, sans copie de titre déposée.
+    expect(await piece("titres")).toMatchObject({ source: "rh", state: "verifier", available: false });
+  });
 });
 
 describe("activité", () => {
