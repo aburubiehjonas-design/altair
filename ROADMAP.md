@@ -1,5 +1,6 @@
 # Feuille de route
 
+**23/12/2026 (v0.904)** : Marketing, audit 360° (chantier 04), tour 1 : publications vues par mois, idées qui préparent le texte et la photo, reprise d'un seul réseau, story modifiable, recherche des membres fidélité, doublons de clients justes.
 **23/12/2026 (v0.891)** : appli Planning (Mon espace) : planning gardé à l'écran sans réseau, envois jamais en double, liens plus grands au doigt.
 **23/12/2026 (v0.898)** : Réglages (audit 360°) : chaque réglage se trouve par son mot dans la recherche, sociétés et participations contrôlées, membres plus lisibles au téléphone.
 **23/12/2026 (v0.899)** : Google plus fiable : une fiche refusée n'arrête plus les autres restaurants, réponses et actualités refusées par Google signalées, bouton « Publier sur Google » sur un avis.
