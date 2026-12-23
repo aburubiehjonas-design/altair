@@ -5,7 +5,7 @@
 - [x] Audits jamais faits, tour 1 (v0.825) : actions simultanées, e-mails, PDF et exports.
 - [x] Audits jamais faits, tour 2 (v0.825) : sauvegarde restaurée sur un serveur vierge, RGPD en pratique, plusieurs établissements.
 - [x] Audits jamais faits, tour 3, première partie (v0.825) : clavier (304 pages) et fenêtres, envoi gardé sans réseau d'Achats, noms très longs, inscription.
-- [x] Audits jamais faits, tours 4 à 8 (v0.825 et v0.838) : noms très longs, inscription, charge, hors réseau, chiffres entre pages, notifications, impression, liens publics abîmés, session expirée pendant une saisie.
+- [x] Audits jamais faits, tours 4 à 8 (v0.825 et v0.844) : noms très longs, inscription, charge, hors réseau, chiffres entre pages, notifications, impression, liens publics abîmés, session expirée pendant une saisie.
 - [ ] Audits jamais faits, suite : HACCP hors réseau sur une vraie tablette.
 - [x] Chantier RH du 23/12, tour 1 (v0.824) : pointeuse par service, salariés prêtés, motifs d'absence privés, bulletins et signatures sans doublon. Reste : K-816.
 - [x] Audit Marketing du 23/12 (v0.818) : 84 pages × 4 rôles et tailles propres ; pluriels, carte de fidélité par lien, droit du rapport mensuel. Reste : essais réels (K-776, App Review Meta).
@@ -415,6 +415,10 @@
 - [ ] Vérifier connexion, renouvellement et lecture avec une boîte Gmail pilote autorisée (K-269, K-270).
 - [ ] Rapprocher un export Cashpad réel et des pièces Pennylane pilote, puis valider le parcours anti-impayés.
 - [ ] Ajouter preuve de règlement, clôture financière et relance, puis brouillons et validation du Flash.
+
+## Terminé (23/12/2026, v0.839 « Applis store, nouveau tour d'audit »)
+- [x] Audit des 5 applis sur v0.805 : 0 erreur, 0 débordement ; borne POINTEUSE la nuit indique le service de la veille.
+- [ ] Avec Jonas : position demandée une fois sur iPhone (AP2-14), empreinte SHA-256 Google Play, texte MARKETING (AP2-18), essai notification Android.
 
 ## Terminé (21/12/2026, v0.775 « Mise en place d'un nouveau restaurant »)
 - [x] Audit des 4 parcours d'un nouveau membre (inscription et accueil, Achats, RH et Planning, HACCP) et corrections (carte « Mise en place », préréglages en un clic, retards HACCP, étape prix).
