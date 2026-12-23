@@ -113,7 +113,7 @@ export function PhonePunch({
     const list = readKept(keptKey(userId));
     if (!list.length || !navigator.onLine) return;
     try {
-      const r = await phoneOfflineAction(list);
+      const r = await phoneOfflineAction(list, userId);
       const gone = new Set([...r.done, ...r.rejected.map((x) => x.id)]);
       writeStored(keptKey(userId), JSON.stringify(readKept(keptKey(userId)).filter((x) => !gone.has(x.id))));
       if (r.rejected.length)
