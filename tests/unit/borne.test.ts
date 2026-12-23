@@ -92,4 +92,9 @@ describe("Borne de pointage : règles de l'écran", () => {
     for (const f of ["shift-kiosk.tsx", "qr.tsx"])
       expect(readFileSync(`src/app/(app)/pointeuse/borne/${f}`, "utf8")).not.toMatch(/from "\.\.\/actions"/);
   });
+
+  it("les bornes ouvertes avant la v0.893 gardent leurs actions sur les deux pages de la borne", () => {
+    for (const f of ["src/app/tablette/page.tsx", "src/app/(app)/pointeuse/borne/page.tsx"])
+      expect(readFileSync(f, "utf8")).toContain("compat={ANCIENNES_ACTIONS}");
+  });
 });

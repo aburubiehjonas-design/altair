@@ -147,6 +147,8 @@ export function ShiftKiosk({
   initial: Board;
   /** Version d'ALTAIR de la page : la borne se recharge la nuit quand une nouvelle est en ligne. */
   version: string;
+  /** Non lu : garde les anciennes actions servies par la page (voir compat.ts). */
+  compat?: readonly unknown[];
   /** Tablette appairée (et non le navigateur d'un responsable). */
   device?: boolean;
 }) {

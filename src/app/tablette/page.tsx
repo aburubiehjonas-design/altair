@@ -8,6 +8,7 @@ import { getQrEnabled } from "@/lib/services/team/clock";
 import { kioskBoard } from "@/lib/services/team/emargement";
 import { TABLET_HOME, TABLET_MODE_LABEL } from "@/lib/services/account/tablets";
 import { ShiftKiosk } from "../(app)/pointeuse/borne/shift-kiosk";
+import { ANCIENNES_ACTIONS } from "../(app)/pointeuse/borne/compat";
 import { KioskQr } from "../(app)/pointeuse/borne/qr";
 import { pairAction } from "./actions";
 import { QrScanner } from "@/components/scan/qr-scanner";
@@ -136,6 +137,7 @@ export default async function TabletPage({
         establishmentName={board.establishment.name}
         initial={{ cards: board.cards, day: board.day, syncedAt: board.syncedAt, photoMode: board.photoMode }}
         version={CURRENT_RELEASE.version}
+        compat={ANCIENNES_ACTIONS}
         device
       />
       {qr && <KioskQr establishmentId={t.device.establishmentId} />}
