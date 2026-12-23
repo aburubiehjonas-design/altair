@@ -154,12 +154,12 @@ export default async function MemberAccessPage({ params }: { params: Promise<{ i
                 className="flex flex-wrap items-end gap-3"
                 buttonClass={small}
               >
-                <label className="text-sm" htmlFor="profile">
+                <label className="min-w-0 max-w-full text-sm" htmlFor="profile">
                   Profil métier (remplit les cases d&apos;un coup)
                   <select
                     id="profile"
                     name="profile"
-                    className="mt-1 block h-10 rounded-btn border border-border bg-surface px-2 text-sm"
+                    className="mt-1 block h-10 w-full max-w-full rounded-btn border border-border bg-surface px-2 text-sm"
                   >
                     {profilesForRole(fine.role).map((p) => (
                       <option key={p.code} value={p.code}>

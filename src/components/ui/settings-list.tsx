@@ -90,8 +90,18 @@ function RowBody({
       )}
       <span className="min-w-0 flex-1">
         <span className="block text-body font-medium text-fg">{label}</span>
-        {/* Audit 360° C07-010 : au téléphone, l'explication passe à la ligne (deux au plus) au lieu d'être coupée. */}
-        {hint && <span className="line-clamp-2 text-meta text-muted sm:line-clamp-1">{hint}</span>}
+        {/* Audit 360° C07-010 : au téléphone, une explication passe à la ligne au lieu d'être coupée. Une explication
+            composée (adresse, SIRET…) garde sa propre mise en page. */}
+        {hint && (
+          <span
+            className={cn(
+              "text-meta text-muted",
+              typeof hint === "string" ? "line-clamp-3 sm:line-clamp-1" : "block truncate",
+            )}
+          >
+            {hint}
+          </span>
+        )}
       </span>
       {value && <span className="hidden max-w-[45%] truncate text-right text-meta text-muted sm:block">{value}</span>}
     </>

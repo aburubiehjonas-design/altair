@@ -79,7 +79,7 @@ function Row({
         </span>
         <span className="min-w-0 flex-1">
           <span className="block text-sm font-semibold text-fg">{title}</span>
-          <span className="line-clamp-2 text-xs text-muted sm:line-clamp-1">{hint}</span>
+          <span className="line-clamp-3 text-xs text-muted sm:line-clamp-1">{hint}</span>
         </span>
         {state && <Badge tone={state.tone}>{state.label}</Badge>}
         <ChevronDown aria-hidden className="h-4 w-4 shrink-0 text-muted transition-transform group-open:rotate-180" />
@@ -117,7 +117,7 @@ function LinkRow({
       </span>
       <span className="min-w-0 flex-1">
         <span className="block text-sm font-semibold">{title}</span>
-        <span className="line-clamp-2 text-xs text-muted sm:line-clamp-1">{hint}</span>
+        <span className="line-clamp-3 text-xs text-muted sm:line-clamp-1">{hint}</span>
       </span>
       {state && <Badge tone={state.tone}>{state.label}</Badge>}
       <ChevronRight aria-hidden className="h-4 w-4 shrink-0 text-muted" />

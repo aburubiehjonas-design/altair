@@ -284,7 +284,10 @@ export function MembersCard({
   return (
     <div className="space-y-4">
       {/* C07-007 : l'invitation en tête (avant : sous toute la liste). */}
-      <details className="rounded-xl border border-border bg-surface-2/60 p-4 sm:p-5" data-invite>
+      <details
+        className="open:rounded-xl open:border open:border-border open:bg-surface-2/60 open:p-4 sm:open:p-5"
+        data-invite
+      >
         <summary
           className="inline-flex h-10 cursor-pointer list-none items-center gap-2 rounded-btn bg-accent px-4 text-sm font-semibold text-white [&::-webkit-details-marker]:hidden"
           data-invite-open
