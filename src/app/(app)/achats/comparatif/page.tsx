@@ -212,7 +212,9 @@ export default async function OffersComparisonPage({
                             >
                               <SupplierAvatar id={sup.id} name={sup.name} logo={logos.get(sup.id)} size="sm" />
                               <span>
-                                <span className="block font-semibold">{sup.name}</span>
+                                <span className="line-clamp-2 font-semibold break-words" title={sup.name}>
+                                  {sup.name}
+                                </span>
                                 {sup.family && <span className="block text-xs text-muted">{sup.family}</span>}
                               </span>
                             </Link>
@@ -416,7 +418,9 @@ export default async function OffersComparisonPage({
                           <span className="num font-semibold text-success">
                             {unitPrice(p.best!.normalized)} {p.base.label.replace("par ", "/ ")}
                           </span>
-                          <span className="block text-xs text-muted">{p.best!.supplierName}</span>
+                          <span className="line-clamp-2 text-xs text-muted" title={p.best!.supplierName}>
+                            {p.best!.supplierName}
+                          </span>
                         </td>
                         <td>
                           {p.second ? (
@@ -424,7 +428,7 @@ export default async function OffersComparisonPage({
                               <span className="num">
                                 {unitPrice(p.second.normalized)} {p.base.label.replace("par ", "/ ")}
                               </span>
-                              <span className="block text-xs text-muted">
+                              <span className="line-clamp-2 text-xs text-muted" title={p.second.supplierName}>
                                 {p.second.supplierName}
                                 {p.second.gapPct && !p.second.gapPct.isZero()
                                   ? ` · ${pct(p.second.gapPct)}`
