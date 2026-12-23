@@ -657,7 +657,12 @@ export async function cancelPriceRequest(ctx: AccessContext, id: string, dbx: DB
   const r = await loadRequest(ctx, id, dbx);
   if (r.status !== "brouillon" && r.status !== "envoyee") throw new PriceRequestError("Cette demande est déjà close.");
   await dbx.transaction(async (tx) => {
-    await tx.update(R).set({ status: "annulee", updatedAt: new Date() }).where(eq(R.id, id));
+    const [done] = await tx
+      .update(R)
+      .set({ status: "annulee", updatedAt: new Date() })
+      .where(and(eq(R.id, id), inArray(R.status, ["brouillon", "envoyee"])))
+      .returning({ id: R.id });
+    if (!done) throw new PriceRequestError("Cette demande est déjà close.");
     await tx.update(RS).set({ tokenHash: null }).where(eq(RS.requestId, id));
     await writeAudit(tx, {
       organizationId: ctx.organizationId,

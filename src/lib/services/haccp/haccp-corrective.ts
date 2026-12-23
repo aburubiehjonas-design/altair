@@ -72,6 +72,46 @@ export async function openCorrectiveActionTx(tx: Tx | DB, o: OpenInput): Promise
   return existing!.id;
 }
 
+/**
+ * K-808 (chantier HACCP 23/12) : un contrôle saisi non conforme (huile, température produit, refroidissement) garde
+ * l'action immédiate sur sa ligne ET ouvre une action corrective suivie, comme un relevé hors plage : les responsables
+ * HACCP sont prévenus et la clôturent après vérification. Idempotent (une action par contrôle).
+ */
+export async function openRecordedNcTx(
+  tx: Tx | DB,
+  ctx: AccessContext,
+  o: {
+    establishmentId: string;
+    source: Extract<CorrectiveSource, "huile" | "temperature_produit" | "refroidissement">;
+    sourceId: string;
+    title: string;
+    action: string | null;
+    href: string;
+    detectedAt?: Date;
+  },
+): Promise<string> {
+  const id = await openCorrectiveActionTx(tx, {
+    organizationId: ctx.organizationId,
+    establishmentId: o.establishmentId,
+    source: o.source,
+    sourceId: o.sourceId,
+    dedupKey: `${o.source}:${o.sourceId}`,
+    title: o.title,
+    detail: `Action immédiate indiquée : ${o.action ?? "—"}. À clôturer par un responsable après vérification.`,
+    detectedAt: o.detectedAt,
+    createdBy: ctx.userId,
+  });
+  const who = await membersWith(tx, ctx.organizationId, "haccp.manage", o.establishmentId, ctx.userId);
+  await dispatchNotification(tx, ctx.organizationId, who, {
+    category: "hygiene",
+    kind: `${o.source}_non_conforme`,
+    title: o.title.slice(0, 200),
+    body: `Action indiquée : ${o.action ?? "—"}`,
+    href: o.href,
+  });
+  return id;
+}
+
 export const manualSchema = z.object({
   establishmentId: z.string().uuid("Établissement obligatoire"),
   title: z.string().trim().min(3, "Décrivez l'écart constaté").max(200),

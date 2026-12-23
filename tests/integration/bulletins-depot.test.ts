@@ -153,6 +153,24 @@ describe("Bulletins en un seul dépôt", () => {
     expect((await PDFDocument.load(openFileData(louFile!.data))).getPageCount()).toBe(2);
   });
 
+  it("deux appuis simultanés sur Distribuer : chaque bulletin rangé une seule fois", async () => {
+    const r = await createPayslipBatch(A.ctx, {
+      establishmentId: est,
+      fileName: "double.pdf",
+      bytes: await pdf([`${head.replaceAll("11/2026", "09/2026")}\nNom : LOU FICTIF`]),
+      period: "2026-09",
+      today: "2026-12-13",
+    });
+    const send = () => distributePayslipBatch(A.ctx, r.id, { period: "2026-09", assignments: { "1": lou } });
+    const done = await Promise.allSettled([send(), send()]);
+    expect(done.filter((x) => x.status === "fulfilled")).toHaveLength(1);
+    const files = await db
+      .select({ id: schema.employeeFiles.id })
+      .from(schema.employeeFiles)
+      .where(and(eq(schema.employeeFiles.employeeId, lou), eq(schema.employeeFiles.period, "2026-09")));
+    expect(files).toHaveLength(1);
+  });
+
   it("annulation efface le PDF ; suivi du mois : déposé, manquant", async () => {
     const r = await createPayslipBatch(A.ctx, {
       establishmentId: est,

@@ -9,7 +9,7 @@
 #     publique backup-public.pem. La clé privée n'est PAS sur le serveur : un vol du stockage ou du serveur ne livre rien ;
 #   - le fichier .env (clé de chiffrement des secrets d'ALTAIR, mots de passe) part aussi, chiffré de la même façon :
 #     un serveur perdu se reconstruit entièrement (docs/exploitation/RUNBOOK.md, « Reprise après sinistre ») ;
-#   - envoi par rclone (image Docker officielle, version figée) vers tout stockage compatible S3 ; 30 jours gardés là-bas.
+#   - envoi par rclone (image Docker officielle, version figée) vers tout stockage compatible S3 ; 14 jours gardés là-bas.
 # Signal de vie facultatif : BACKUP_HEARTBEAT_URL (ex. Healthchecks.io), appelé en cas de succès, /fail en cas d'échec.
 set -euo pipefail
 # Docker sans droits root (mode partagé) : socket propre à l'utilisateur altair.
@@ -38,7 +38,9 @@ chmod 600 "$FILE"
 # Conservation (test de charge 18 restaurants, 2026-12-13) : une sauvegarde complète par mise en ligne gardée 14 jours
 # remplissait le disque (22 Go pour une base de 0,5 Go). Désormais : les 3 dernières d'avant mise en ligne, les quotidiennes
 # 7 jours, les manuelles et anciennes (.sql.gz) 14 jours.
-ls -1t backups/altair-*-pre-deploy.dump 2>/dev/null | tail -n +4 | xargs -r rm -f --
+# « || true » : sans aucune sauvegarde d'avant mise en ligne (15 jours sans déploiement, serveur neuf), « ls » échoue et le script
+# s'arrêtait ici sans un mot, avant la copie hors serveur et le signal de vie (audit du 23/12/2026).
+{ ls -1t backups/altair-*-pre-deploy.dump 2>/dev/null || true; } | tail -n +4 | xargs -r rm -f --
 find backups -name 'altair-*-daily.dump' -mtime +6 -delete
 find backups \( -name '*.sql.gz' -o -name '*.dump' \) -mtime +14 -delete
 echo "Sauvegarde : $FILE"

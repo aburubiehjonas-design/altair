@@ -1,3 +1,4 @@
+import { FormPending } from "@/components/ui/form-pending";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Mail, MailCheck, Trophy, TriangleAlert } from "lucide-react";
@@ -22,6 +23,9 @@ const day = (d: string) => d.split("-").reverse().join("/").slice(0, 5);
 const tip = (f: Figure) => [f.formula, ...f.warnings].filter(Boolean).join(" · ");
 
 /** Une cellule : valeur ou « Donnée manquante », vert pour le meilleur, rouge pour le moins bon. */
+/** Tablette en portrait : colonnes resserrées, la dernière (marge nette, avoirs en attente) sortait de l'écran (audit 23/12). */
+const TABLET_TIGHT = "md:max-lg:[&_td]:px-1.5 md:max-lg:[&_th]:px-1.5";
+
 function Cell({ f, flag, sub }: { f: Figure; flag?: "best" | "worst"; sub?: string | null }) {
   const tone = flag === "best" ? "text-success font-semibold" : flag === "worst" ? "text-danger font-semibold" : "";
   return (
@@ -60,6 +64,7 @@ export default async function CompareEstablishmentsPage({
         meta={`${periodLabel(period)} · du meilleur au moins bon ratio matière.`}
         actions={
           <form action={toggleDigestAction}>
+            <FormPending />
             <input type="hidden" name="on" value={digestOn ? "0" : "1"} />
             <button
               className={buttonClass(digestOn ? "secondary" : "primary", "sm") + " h-9"}
@@ -95,7 +100,7 @@ export default async function CompareEstablishmentsPage({
           <EmptyState title="Aucun établissement">Ajoutez un établissement dans Administration.</EmptyState>
         ) : (
           <div className="overflow-x-auto">
-            <table className={tableClass} data-comparison>
+            <table className={`${tableClass} ${TABLET_TIGHT}`} data-comparison>
               <thead>
                 <tr>
                   <th>#</th>

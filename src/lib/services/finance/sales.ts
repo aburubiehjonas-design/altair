@@ -515,7 +515,7 @@ export async function revertImport(
       .where(and(eq(schema.salesPayments.batchId, b.id), eq(schema.salesPayments.organizationId, ctx.organizationId)))
       .returning({ id: schema.salesPayments.id });
     // L'empreinte du fichier est libérée (suffixée) pour permettre de réimporter une version corrigée ou le même fichier.
-    await tx
+    const [done] = await tx
       .update(B)
       .set({
         status: "reverted",
@@ -523,7 +523,9 @@ export async function revertImport(
         revertedBy: ctx.userId,
         fileSha256: `${b.fileSha256}:annule:${now.getTime()}`,
       })
-      .where(eq(B.id, b.id));
+      .where(and(eq(B.id, b.id), eq(B.status, "completed")))
+      .returning({ id: B.id });
+    if (!done) throw new SalesError("Cet import est déjà annulé.");
     await writeAudit(tx, {
       organizationId: ctx.organizationId,
       userId: ctx.userId,

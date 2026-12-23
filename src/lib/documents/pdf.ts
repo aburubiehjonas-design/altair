@@ -3,6 +3,7 @@
  * listes, tableaux, blocs de signature, sauts de page automatiques et pied de page « page x / y ».
  * Aucun fichier de police embarqué : les caractères hors WinAnsi sont remplacés.
  */
+import { pdfCompose, pdfFallback } from "@/lib/documents/pdf-text";
 import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFPage } from "pdf-lib";
 import { embedPngSafe } from "@/lib/images/safe-image";
 
@@ -67,7 +68,7 @@ export async function renderPdf(blocks: Block[], meta: PdfMeta): Promise<Uint8Ar
   const charset = new Set(reg.getCharacterSet());
   const clean = (t: string) =>
     [
-      ...t
+      ...pdfCompose(t)
         .replace(/[   ]/g, " ")
         .replace(/[‘’]/g, "'")
         .replace(/−/g, "-")
@@ -75,7 +76,7 @@ export async function renderPdf(blocks: Block[], meta: PdfMeta): Promise<Uint8Ar
         .replace(/≥/g, ">=")
         .replace(/→/g, "->"),
     ]
-      .map((c) => (charset.has(c.codePointAt(0)!) || c === "\n" ? c : "?"))
+      .map((c) => (charset.has(c.codePointAt(0)!) || c === "\n" ? c : pdfFallback(c, charset)))
       .join("");
   const width = A4.w - M.left - M.right;
   let page: PDFPage = doc.addPage([A4.w, A4.h]);
@@ -299,10 +300,10 @@ export async function renderPdf(blocks: Block[], meta: PdfMeta): Promise<Uint8Ar
   }
   const pages = doc.getPages();
   pages.forEach((p, i) => {
-    const t = clean(`${meta.footer ? `${meta.footer} · ` : ""}Page ${i + 1} / ${pages.length}`);
+    const t = clean(`${meta.footer ? `${meta.footer} · ` : ""}Page ${i + 1} / ${pages.length}`).replaceAll("\n", " ");
     p.drawText(t, { x: M.left, y: 32, size: 8, font: reg, color: rgb(0.45, 0.45, 0.5) });
     if (meta.initials) {
-      const ini = clean(`Paraphes : ${meta.initials}`);
+      const ini = clean(`Paraphes : ${meta.initials}`).replaceAll("\n", " ");
       p.drawText(ini, {
         x: A4.w - M.right - bold.widthOfTextAtSize(ini, 8),
         y: 20,

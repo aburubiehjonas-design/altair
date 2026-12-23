@@ -61,7 +61,8 @@ export function lineFrancoQuantity(unit: Exclude<FrancoUnit, "eur">, item: Franc
     if (item.unit === "pièce" && liquid) return q;
     return null;
   }
-  if (item.unit === "L" || item.unit === "cl") return q.times(LITRES_PER[item.unit]!);
+  // Produit compté en L, cl ou ml (le ml était oublié : il ne comptait pas au franco « en litres »).
+  if (item.unit in LITRES_PER) return q.times(LITRES_PER[item.unit]!);
   if (liquid) return q.times(item.netQuantity!).times(LITRES_PER[item.netUnit!]!);
   return null;
 }

@@ -634,10 +634,12 @@ export async function detachInvoice(ctx: AccessContext, id: string, reason: stri
   await requireEstablishment(ctx, r.establishmentId, dbx);
   if (r.cancelledAt) throw new MaintenanceError("Déjà détachée.");
   await dbx.transaction(async (tx) => {
-    await tx
+    const [done] = await tx
       .update(I)
       .set({ cancelledAt: new Date(), cancelledBy: ctx.userId, cancelReason: why.slice(0, 300) })
-      .where(eq(I.id, id));
+      .where(and(eq(I.id, id), isNull(I.cancelledAt)))
+      .returning({ id: I.id });
+    if (!done) throw new MaintenanceError("Déjà détachée.");
     await writeAudit(tx, {
       organizationId: ctx.organizationId,
       userId: ctx.userId,

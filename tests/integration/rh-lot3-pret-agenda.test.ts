@@ -7,6 +7,7 @@ import { createCompany, createEstablishment } from "@/lib/services/account/struc
 import { createEmployee } from "@/lib/services/team/team";
 import { createShift, setWeekPublished } from "@/lib/services/team/planning";
 import { grantEmployeeAccess, myCalendarShifts, myPlanningWeek } from "@/lib/services/team/employee-space";
+import { myMonthHours } from "@/lib/services/team/my-counters";
 import { kioskBoard } from "@/lib/services/team/emargement";
 import { punch } from "@/lib/services/team/clock";
 import { loadAccessContext } from "@/lib/services/core/access";
@@ -95,6 +96,19 @@ describe("salarié prêté à un autre restaurant", () => {
       ["2027-01-13", "Resto A2"],
     ]);
     expect(w.minutes).toBe(600);
+  });
+
+  it("Mes heures : le shift en prêt suit la publication du restaurant où il est", async () => {
+    const me = await ctxOf(omar);
+    expect((await myMonthHours(me, "2027-01"))!.total).toBe(600);
+    await setWeekPublished(A.ctx, a2, MON, false);
+    expect((await myMonthHours(me, "2027-01"))!.total).toBe(300);
+    await setWeekPublished(A.ctx, a2, MON, true);
+    await setWeekPublished(A.ctx, a1, MON, false);
+    const m = (await myMonthHours(me, "2027-01"))!;
+    expect(m.total).toBe(300);
+    expect(m.weeks.find((w) => w.monday === MON)).toMatchObject({ published: true, minutes: 300 });
+    await setWeekPublished(A.ctx, a1, MON, true);
   });
 
   it("agenda : les deux shifts, lieu compris ; personne d'autre", async () => {

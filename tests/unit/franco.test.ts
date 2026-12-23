@@ -21,6 +21,7 @@ describe("Franco en euros, bouteilles ou litres (v0.429)", () => {
     );
     expect(lineFrancoQuantity("bouteille", { unit: "kg" }, "3")).toBeNull();
     expect(lineFrancoQuantity("L", { unit: "cl" }, "150")?.toString()).toBe("1.5");
+    expect(lineFrancoQuantity("L", { unit: "ml" }, "2500")?.toString()).toBe("2.5");
     expect(lineFrancoQuantity("L", { unit: "bouteille", netQuantity: "75", netUnit: "cl" }, "6")?.toString()).toBe(
       "4.5",
     );

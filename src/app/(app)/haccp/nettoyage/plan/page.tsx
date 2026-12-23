@@ -1,3 +1,4 @@
+import { FormPending } from "@/components/ui/form-pending";
 import type { Metadata } from "next";
 import { heure } from "@/lib/haccp/now";
 import Link from "next/link";
@@ -47,6 +48,7 @@ function Controls({
   if (archived) {
     return (
       <form action={archiveCleaningAction} className="inline">
+        <FormPending />
         <input type="hidden" name="kind" value={kind} />
         <input type="hidden" name="id" value={id} />
         <input type="hidden" name="archived" value="0" />

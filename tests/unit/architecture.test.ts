@@ -20,6 +20,8 @@ const WRITES = /\.(insert|update|delete)\(/;
 const GUARD = /\bassert[A-Z]\w*\(|\bhasPermission\(/;
 
 const NO_PERMISSION: Record<string, string> = {
+  "account-erasure.ts":
+    "appelé dans la transaction d'un service déjà gardé (suppression d'un client par ALTAIR) ou du planificateur (fin de conservation)",
   "file-encryption.ts":
     "rechiffrement de nuit des pièces d'avant (planificateur, sans personne connectée), contenu inchangé",
   "account.ts": "compte de l'utilisateur connecté lui-même : chaque action sensible redemande son mot de passe",
@@ -48,6 +50,8 @@ const NO_PERMISSION: Record<string, string> = {
 };
 
 const NO_ORGANIZATION: Record<string, string> = {
+  "account-erasure.ts":
+    "compte de personne, sans organisation : l'appelant vérifie avant qu'il n'appartient plus à aucune société",
   "file-encryption.ts":
     "planificateur : rechiffre les pièces de toutes les organisations, sans en lire ni changer le sens",
   "context-data.ts": "données publiques (INSEE, Météo-France) communes à tous",

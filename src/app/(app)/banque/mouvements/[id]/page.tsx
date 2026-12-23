@@ -1,3 +1,4 @@
+import { FormPending } from "@/components/ui/form-pending";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -96,6 +97,7 @@ export default async function OperationPage({
               )}
               {write && (
                 <form action={unmatchAction}>
+                  <FormPending />
                   {hidden}
                   <input type="hidden" name="type" value={m.type} />
                   <input type="hidden" name="invoice" value={m.id} />
@@ -121,6 +123,7 @@ export default async function OperationPage({
               </div>
               {write && (
                 <form action={matchAction}>
+                  <FormPending />
                   {hidden}
                   <input type="hidden" name="invoice" value={c.id} />
                   <button className={btn}>Justifier</button>
@@ -148,6 +151,7 @@ export default async function OperationPage({
           </p>
           {write && cats && cats.length > 0 && (
             <form action={categoryAction} className="mt-3 flex gap-2">
+              <FormPending />
               {hidden}
               <select
                 name="category"

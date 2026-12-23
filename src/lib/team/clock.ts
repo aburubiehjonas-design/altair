@@ -168,6 +168,54 @@ export function serviceMinutes(hhmm: string): number {
 
 export type PlannedShift = { startTime: string; endTime: string; breakMinutes: number };
 
+/** Début et fin d'un shift en minutes de journée de service (fin après minuit : au-delà de 24 h). */
+const plannedRange = (s: PlannedShift) => {
+  const start = serviceMinutes(s.startTime);
+  let end = serviceMinutes(s.endTime);
+  if (end <= start) end += 1440;
+  return { start, end };
+};
+
+/**
+ * Période pointée en minutes de journée de service. Une fin plus petite que le début est le lendemain matin (service de
+ * nuit fini à 6 h) : sans cela, un départ à l'heure passait pour un départ avec 24 h d'avance.
+ * Période en cours : jusqu'à `openEnd` (maintenant).
+ */
+export function sessionRange(s: Pick<ClockSession, "start" | "end">, openEnd: number): { start: number; end: number } {
+  const start = serviceMinutes(parisHHMM(s.start));
+  if (!s.end) return { start, end: Math.max(start, openEnd) };
+  let end = serviceMinutes(parisHHMM(s.end));
+  // Période de moins de 2 h : heure vécue deux fois (passage à l'heure d'hiver), pas un lendemain.
+  if (end < start && s.end.getTime() - s.start.getTime() > 2 * 3600_000) end += 1440;
+  return { start, end: Math.max(start, end) };
+}
+
+/** Rang de la période → rang du shift qu'elle recouvre le plus ; sans recouvrement, celui dont le début est le plus proche. */
+export function bestShift(range: { start: number; end: number }, shifts: { start: number; end: number }[]): number {
+  let best = 0,
+    bestOverlap = -1,
+    bestGap = Infinity;
+  shifts.forEach((r, i) => {
+    const overlap = Math.max(0, Math.min(range.end, r.end) - Math.max(range.start, r.start));
+    const gap = Math.abs(range.start - r.start);
+    if (overlap > bestOverlap || (overlap === bestOverlap && gap < bestGap)) {
+      best = i;
+      bestOverlap = overlap;
+      bestGap = gap;
+    }
+  });
+  return best;
+}
+
+/** Écarts d'un service de la journée (une coupure en compte deux). */
+export interface ServiceGap {
+  startTime: string;
+  lateMinutes: number | null;
+  earlyMinutes: number | null;
+  /** Aucune période pointée ne touche ce service. */
+  unclocked: boolean;
+}
+
 /** Écarts structurés entre le prévu et le pointé d'une journée de service (minutes entières, jamais de montant). */
 export interface PlanGaps {
   /** Aucun shift prévu ce jour. */
@@ -178,10 +226,14 @@ export interface PlanGaps {
   firstStart: string | null;
   /** Fin du dernier shift en minutes de journée de service (après minuit : +24 h), null sans shift. */
   plannedEndMinutes: number | null;
-  /** Arrivée − début prévu (peut être négatif) ; null sans shift ou sans pointage. */
+  /** Arrivée − début prévu (peut être négatif) ; null sans shift ou sans pointage. En coupure : le plus grand retard. */
   lateMinutes: number | null;
-  /** Fin prévue − départ de la dernière période terminée ; null sinon. */
+  /** Début du service auquel se rapporte `lateMinutes` (« HH:MM ») ; null si `lateMinutes` l'est. */
+  lateStart: string | null;
+  /** Fin prévue − départ de la dernière période terminée ; null sinon. En coupure : la plus grande avance. */
   earlyMinutes: number | null;
+  /** Détail service par service, dans l'ordre de la journée. */
+  services: ServiceGap[];
   /** Une période de travail n'a pas de départ pointé. */
   openSession: boolean;
   /** Minutes travaillées, null si une période n'est pas terminée. */
@@ -206,7 +258,9 @@ export function planGaps(shifts: PlannedShift[], sessions: ClockSession[], now: 
       firstStart: null,
       plannedEndMinutes: null,
       lateMinutes: null,
+      lateStart: null,
       earlyMinutes: null,
+      services: [],
       openSession,
       workedMinutes: worked,
       plannedMinutes: 0,
@@ -214,15 +268,11 @@ export function planGaps(shifts: PlannedShift[], sessions: ClockSession[], now: 
       nowMinutes,
     };
   }
-  const first = [...shifts].sort((a, b) => serviceMinutes(a.startTime) - serviceMinutes(b.startTime))[0]!;
-  const lastEnd = Math.max(
-    ...shifts.map((x) => {
-      const st = serviceMinutes(x.startTime);
-      let en = serviceMinutes(x.endTime);
-      if (en <= st) en += 1440;
-      return en;
-    }),
-  );
+  const ordered = shifts
+    .map((x) => ({ startTime: x.startTime, ...plannedRange(x) }))
+    .sort((a, b) => a.start - b.start || a.end - b.end);
+  const first = ordered[0]!;
+  const lastEnd = Math.max(...ordered.map((x) => x.end));
   const planned = shifts.reduce((t, x) => t + plannedMinutes(x), 0);
   const base = {
     noShift: false,
@@ -236,20 +286,48 @@ export function planGaps(shifts: PlannedShift[], sessions: ClockSession[], now: 
   if (!sessions.length) {
     return {
       ...base,
-      noClock: nowMinutes > serviceMinutes(first.startTime) + LATE_TOLERANCE_MINUTES,
+      noClock: nowMinutes > first.start + LATE_TOLERANCE_MINUTES,
       lateMinutes: null,
+      lateStart: null,
       earlyMinutes: null,
+      services: ordered.map((x) => ({
+        startTime: x.startTime,
+        lateMinutes: null,
+        earlyMinutes: null,
+        unclocked: true,
+      })),
       overtimeMinutes: null,
     };
   }
-  const arrive = serviceMinutes(parisHHMM(sessions[0]!.start));
-  const lastSession = sessions[sessions.length - 1]!;
-  const earlyMinutes = lastSession.end ? lastEnd - serviceMinutes(parisHHMM(lastSession.end)) : null;
+  // Coupure (deux services) : chaque période est comparée au service qu'elle recouvre, jamais à la fin du dernier shift.
+  // Avant, un départ normal à 15 h après le midi s'affichait « Départ 480 min avant la fin prévue ».
+  const worn = sessions
+    .map((x) => {
+      const r = sessionRange(x, nowMinutes);
+      return { ...r, open: !x.end, best: bestShift(r, ordered) };
+    })
+    .sort((a, b) => a.start - b.start);
+  const services = ordered.map((x, i): ServiceGap => {
+    const mine = worn.filter((w) => w.best === i || (w.start < x.end && w.end > x.start));
+    if (!mine.length) return { startTime: x.startTime, lateMinutes: null, earlyMinutes: null, unclocked: true };
+    return {
+      startTime: x.startTime,
+      lateMinutes: mine[0]!.start - x.start,
+      earlyMinutes: mine.some((w) => w.open) ? null : x.end - Math.max(...mine.map((w) => w.end)),
+      unclocked: false,
+    };
+  });
+  const worst = services
+    .filter((x) => x.lateMinutes !== null)
+    .reduce<ServiceGap | null>((m, x) => (!m || x.lateMinutes! > m.lateMinutes! ? x : m), null);
+  const early = services.flatMap((x) => (x.earlyMinutes === null ? [] : [x.earlyMinutes]));
   return {
     ...base,
     noClock: false,
-    lateMinutes: arrive - serviceMinutes(first.startTime),
-    earlyMinutes,
+    lateMinutes: worst?.lateMinutes ?? null,
+    lateStart: worst?.startTime ?? null,
+    earlyMinutes: early.length ? Math.max(...early) : null,
+    services,
     overtimeMinutes: worked === null ? null : worked - planned,
   };
 }
@@ -266,9 +344,19 @@ export function compareWithPlan(shifts: PlannedShift[], sessions: ClockSession[]
     if (g.noClock) out.push(`Pas de pointage (prévu à ${g.firstStart})`);
     return out;
   }
-  if (g.lateMinutes !== null && g.lateMinutes > LATE_TOLERANCE_MINUTES) out.push(`Retard de ${g.lateMinutes} min`);
-  if (g.earlyMinutes !== null && g.earlyMinutes > LATE_TOLERANCE_MINUTES)
-    out.push(`Départ ${g.earlyMinutes} min avant la fin prévue`);
+  const several = g.services.length > 1;
+  for (const x of g.services) {
+    const of = several ? ` (service de ${x.startTime})` : "";
+    if (x.unclocked) {
+      if (g.nowMinutes > serviceMinutes(x.startTime) + LATE_TOLERANCE_MINUTES)
+        out.push(`Service de ${x.startTime} sans pointage`);
+      continue;
+    }
+    if (x.lateMinutes !== null && x.lateMinutes > LATE_TOLERANCE_MINUTES)
+      out.push(`Retard de ${x.lateMinutes} min${of}`);
+    if (x.earlyMinutes !== null && x.earlyMinutes > LATE_TOLERANCE_MINUTES)
+      out.push(`Départ ${x.earlyMinutes} min avant la fin prévue${of}`);
+  }
   return out;
 }
 
@@ -282,15 +370,13 @@ export function fmtMinutes(m: number | null | undefined): string {
 
 /** Durée prévue d'un shift (pause déduite), fin après minuit gérée. */
 export function plannedMinutes(s: PlannedShift): number {
-  const st = serviceMinutes(s.startTime);
-  let en = serviceMinutes(s.endTime);
-  if (en <= st) en += 1440;
-  return Math.max(0, en - st - s.breakMinutes);
+  const r = plannedRange(s);
+  return Math.max(0, r.end - r.start - s.breakMinutes);
 }
 
 const OPEN_KINDS: readonly ClockKind[] = ["in", "break_start", "break_end"];
 /** Au-delà, une période restée ouverte la veille est un oubli de départ, pas un service de nuit en cours. */
-const NIGHT_SERVICE_MAX_MS = 16 * 3600_000;
+export const NIGHT_SERVICE_MAX_MS = 16 * 3600_000;
 const dayBefore = (iso: string) => {
   const d = new Date(`${iso}T12:00:00Z`);
   d.setUTCDate(d.getUTCDate() - 1);

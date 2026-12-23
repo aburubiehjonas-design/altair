@@ -22,6 +22,8 @@ import {
 } from "@/lib/team/clock";
 import {
   assignSessions,
+  instantMinutes,
+  shiftRange,
   emargementStatus,
   initials,
   kioskStatus,
@@ -83,12 +85,14 @@ export async function kioskBoard(
         lastName: schema.employees.lastName,
         birthName: schema.employees.birthName,
         team: schema.employees.team,
+        home: schema.employees.establishmentId,
       })
       .from(schema.employees)
       .where(
         and(
           eq(schema.employees.organizationId, ctx.organizationId),
-          // Audit RH v0.632 : salariés de l'établissement, et ceux prêtés qui y ont un shift aujourd'hui.
+          // Audit RH v0.632 : salariés de l'établissement, et ceux prêtés qui y ont un shift aujourd'hui
+          // (ou hier, s'ils finissent leur service de nuit après 5 h : voir plus bas).
           or(
             eq(schema.employees.establishmentId, establishmentId),
             inArray(
@@ -100,7 +104,7 @@ export async function kioskBoard(
                   and(
                     eq(schema.shifts.organizationId, ctx.organizationId),
                     eq(schema.shifts.establishmentId, establishmentId),
-                    eq(schema.shifts.date, day),
+                    inArray(schema.shifts.date, [...new Set([day, ...punchDayCandidates(now)])]),
                     isNotNull(schema.shifts.employeeId),
                   ),
                 ),
@@ -143,6 +147,8 @@ export async function kioskBoard(
     });
     const ev = all.filter((e) => e.day === myDay);
     const last = ev[ev.length - 1] ?? null;
+    // Prêté hier seulement : gardé tant que son service est ouvert (il doit pouvoir pointer son départ), pas après.
+    if (p.home !== establishmentId && !mine.length && (!last || last.kind === "out")) continue;
     const { sessions } = buildSessions(ev.map((e) => ({ kind: e.kind as ClockKind, at: e.at })));
     const firstIn = ev.find((e) => e.kind === "in");
     const lastOut = last?.kind === "out" ? last : null;
@@ -374,9 +380,24 @@ export async function emargementDay(
       // Un seul shift : tous les pointages du jour s'y rattachent (y compris ceux à valider ou annulés, pour le contrôle).
       rows.push(build(mine[0]!, sessions, ev));
     } else {
-      for (const s of mine) rows.push(build(s, byShift.get(s.id) ?? [], within(byShift.get(s.id) ?? [])));
-      if (unassigned.length || (!mine.length && ev.length))
-        rows.push(build(null, unassigned, mine.length ? within(unassigned) : ev));
+      // Coupure : chaque pointage va sur un seul service. Ceux qui ne sont dans aucune période (à valider, annulés) vont
+      // au service le plus proche ; avant, ils n'apparaissaient sur aucune ligne.
+      const own = new Map<string, typeof ev>(mine.map((s) => [s.id, within(byShift.get(s.id) ?? [])]));
+      const placed = new Set([...own.values()].flat().map((e) => e.id));
+      const ranges = mine.map(shiftRange);
+      for (const e of ev) {
+        if (!mine.length || placed.has(e.id)) continue;
+        const at = instantMinutes(e.at);
+        // Distance au service : nulle pendant le service, sinon à la borne la plus proche.
+        const far = ranges.map((r) => Math.max(0, r.start - at, at - r.end));
+        const s = mine[far.indexOf(Math.min(...far))]!;
+        own.set(
+          s.id,
+          [...own.get(s.id)!, e].sort((a, b) => a.at.getTime() - b.at.getTime()),
+        );
+      }
+      for (const s of mine) rows.push(build(s, byShift.get(s.id) ?? [], own.get(s.id)!));
+      if (!mine.length && ev.length) rows.push(build(null, unassigned, ev));
     }
   }
   rows.sort(

@@ -281,10 +281,12 @@ export async function markAdvancePaid(ctx: AccessContext, id: string, paidOn: st
   if (r.status !== "accepte") throw new PayrollDeductionError("Seul un acompte accepté peut être marqué versé.");
   await requireEstablishment(ctx, r.establishmentId, dbx);
   await dbx.transaction(async (tx) => {
-    await tx
+    const [done] = await tx
       .update(T)
       .set({ paidOn, paidBy: paidOn ? ctx.userId : null })
-      .where(eq(T.id, id));
+      .where(and(eq(T.id, id), eq(T.status, "accepte")))
+      .returning({ id: T.id });
+    if (!done) throw new PayrollDeductionError("Seul un acompte accepté peut être marqué versé.");
     await writeAudit(tx, {
       organizationId: ctx.organizationId,
       userId: ctx.userId,

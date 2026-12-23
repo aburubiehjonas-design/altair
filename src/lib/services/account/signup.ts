@@ -60,7 +60,7 @@ export const SIGNUP_LIMITS = {
   noticePerEmailDay: 2,
   /** Temps de saisie minimum du formulaire (un robot le remplit en moins d'une seconde). */
   minFillMs: 3_000,
-  /** Au-delà, la page est trop ancienne : on demande de la recharger. */
+  /** Au-delà, la page est trop ancienne : une nouvelle marque est donnée, la saisie reste. */
   maxFormAgeMs: 24 * 3_600_000,
   verifyTtlHours: 24,
   /** Compte jamais confirmé : supprimé, avec son organisation, après ce délai. */
@@ -274,7 +274,7 @@ export type SignupResult =
       /** Boîte de la plateforme qui envoie le lien : la page déclenche l'envoi juste après la réponse. */
       mailOrganizationId?: string;
     }
-  | { ok: false; error: string; outcome?: "existing" };
+  | { ok: false; error: string; outcome?: "existing" | "expired" };
 
 async function userByEmail(dbx: DB | Tx, email: string) {
   const [u] = await dbx
@@ -494,7 +494,12 @@ export async function registerRestaurant(
   if (stamp === "fast")
     return { ok: false, error: "Formulaire validé trop vite : vérifiez vos informations, puis validez à nouveau." };
   if (stamp === "expired")
-    return { ok: false, error: "Cette page est trop ancienne : rechargez-la, puis validez à nouveau." };
+    return {
+      ok: false,
+      outcome: "expired",
+      error:
+        "Votre connexion a changé ou la page est ouverte depuis longtemps. Votre saisie est gardée : validez à nouveau.",
+    };
   const parsed = signupSchema.safeParse(input);
   if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? "Saisie invalide." };
   const v = parsed.data;

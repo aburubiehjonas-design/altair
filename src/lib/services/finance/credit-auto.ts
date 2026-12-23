@@ -246,6 +246,7 @@ export async function remindCreditRequest(
           eq(schema.creditRequests.id, id),
           eq(schema.creditRequests.organizationId, ctx.organizationId),
           inArray(schema.creditRequests.status, ["sent", "partial"]),
+          eq(schema.creditRequests.reminderCount, r.req.reminderCount), // double clic : une seule relance part
         ),
       )
       .returning({ id: schema.creditRequests.id });

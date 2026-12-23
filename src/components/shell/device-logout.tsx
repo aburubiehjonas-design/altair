@@ -1,4 +1,5 @@
 "use client";
+import { FormPending } from "@/components/ui/form-pending";
 import { useRef, useState } from "react";
 import { LogOut, X } from "lucide-react";
 import { unpairDeviceAction } from "@/app/tablette/actions";
@@ -80,6 +81,7 @@ export function DeviceLogout({
           propre compte.
         </p>
         <form ref={formRef} action={unpairDeviceAction} className="grid gap-2 p-6">
+          <FormPending />
           <input type="hidden" name="mode" value={mode} />
           <button
             type="submit"

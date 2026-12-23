@@ -1,3 +1,4 @@
+import { FormPending } from "@/components/ui/form-pending";
 import { Img } from "@/components/ui/img";
 import { isCentralPurchasing } from "@/lib/purchasing/central";
 import type { Metadata } from "next";
@@ -150,7 +151,11 @@ export default async function CreditRequestPage({
             Produits réclamés
           </CardTitle>
           <div className="overflow-x-auto">
-            <table className={tableClass}>
+            {/* Téléphone : une fiche par produit, chaque valeur avec son intitulé (le prix et le montant sortaient de
+                l'écran, audit Achats du 23/12, tour 7). */}
+            <table
+              className={`${tableClass} max-md:block max-md:w-full max-md:[&_tbody]:block max-md:[&_tbody_tr]:block max-md:[&_tbody_tr]:border-b max-md:[&_tbody_tr]:border-border max-md:[&_tbody_tr]:py-2 max-md:[&_td]:flex max-md:[&_td]:justify-between max-md:[&_td]:gap-3 max-md:[&_td]:border-0 max-md:[&_td]:py-0.5 max-md:[&_td[data-label]]:before:text-muted max-md:[&_td[data-label]]:before:content-[attr(data-label)] max-md:[&_thead]:sr-only`}
+            >
               <thead>
                 <tr>
                   <th>Produit</th>
@@ -169,26 +174,30 @@ export default async function CreditRequestPage({
               <tbody>
                 {lines.map(({ line: l }) => (
                   <tr key={l.id} data-credit-line={l.label}>
-                    <td>
+                    <td className="max-md:block max-md:font-medium">
                       {l.label}
-                      {l.note && <p className="text-xs text-muted">{l.note}</p>}
+                      {l.note && <p className="text-xs font-normal text-muted">{l.note}</p>}
                     </td>
-                    <td>{creditReasonLabel(l.reason)}</td>
-                    <td className="num text-right">
+                    <td data-label="Motif">{creditReasonLabel(l.reason)}</td>
+                    <td className="num text-right" data-label="Quantité">
                       {formatQuantity(l.quantity)} {l.unit}
                     </td>
                     {priceGaps && (
                       <>
-                        <td className="num text-right" data-credit-expected>
+                        <td className="num text-right" data-credit-expected data-label="Prix mercuriale">
                           {l.expectedUnitPriceHt ? formatUnitPrice(l.expectedUnitPriceHt) : "—"}
                         </td>
-                        <td className="num text-right" data-credit-delivered>
+                        <td className="num text-right" data-credit-delivered data-label="Prix du BL">
                           {l.deliveredUnitPriceHt ? formatUnitPrice(l.deliveredUnitPriceHt) : "—"}
                         </td>
                       </>
                     )}
-                    <td className="num text-right">{formatUnitPrice(l.unitPriceHt)}</td>
-                    <td className="num text-right">{formatEUR(Money.of(l.amountHt))}</td>
+                    <td className="num text-right" data-label={priceGaps ? "Différence HT" : "Prix HT"}>
+                      {formatUnitPrice(l.unitPriceHt)}
+                    </td>
+                    <td className="num text-right" data-label="Montant HT">
+                      {formatEUR(Money.of(l.amountHt))}
+                    </td>
                   </tr>
                 ))}
               </tbody>
@@ -323,6 +332,7 @@ export default async function CreditRequestPage({
               <>
                 {status === "open" && sendable && (
                   <form action={emailCreditAction}>
+                    <FormPending />
                     <input type="hidden" name="id" value={id} />
                     <Button type="submit" size="sm" data-credit-send>
                       <Mail className="h-4 w-4" /> Envoyer au fournisseur
@@ -331,6 +341,7 @@ export default async function CreditRequestPage({
                 )}
                 {status === "open" && (
                   <form action={markCreditSentAction}>
+                    <FormPending />
                     <input type="hidden" name="id" value={id} />
                     <Button type="submit" variant={sendable ? "ghost" : "secondary"} size="sm">
                       {sendable ? "Déjà envoyée autrement" : "Marquer comme envoyée"}
@@ -398,6 +409,7 @@ export default async function CreditRequestPage({
                   </a>
                   {open && canManage && (
                     <form action={removeCreditPhotoAction}>
+                      <FormPending />
                       <input type="hidden" name="photoId" value={p.id} />
                       <button type="submit" className="text-xs text-muted hover:text-danger">
                         Retirer

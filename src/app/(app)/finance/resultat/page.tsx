@@ -1,3 +1,4 @@
+import { FormPending } from "@/components/ui/form-pending";
 import Link from "next/link";
 import type { Metadata } from "next";
 import { requirePage } from "@/lib/auth/session";
@@ -387,6 +388,7 @@ export default async function ResultPage({
                     {canDecide && (
                       <td className="whitespace-nowrap">
                         <form action={resultDoubleCountAction} className="flex flex-col gap-1">
+                          <FormPending />
                           <input type="hidden" name="id" value={o.expenseId} />
                           {o.decision !== null && (
                             <button name="decision" value="" className={buttonClass("ghost", "sm")}>
@@ -544,6 +546,7 @@ export default async function ResultPage({
                     {canDecide && (
                       <td className="whitespace-nowrap">
                         <form action={resultDoubleCountAction} className="flex gap-1">
+                          <FormPending />
                           <input type="hidden" name="id" value={f.expenseId} />
                           {f.excluded && (
                             <button name="decision" value="keep" className={buttonClass("secondary", "sm")}>

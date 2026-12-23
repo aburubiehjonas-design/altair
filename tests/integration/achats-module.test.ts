@@ -257,8 +257,12 @@ describe("Commander au catalogue", () => {
     expect(rec.days.find((d) => d.day === "2026-12-08")!.orders.find((x) => x.id === g.orderId)).toMatchObject({
       state: "a_venir",
       emailed: true,
+      toTransmit: false,
       lines: 2,
     });
+    // Sans adresse e-mail : attendue aussi, mais signalée « à transmettre » (audit Achats 23/12).
+    const noMail = r.find((x) => x.supplierId === sansMail)!;
+    expect(rec.days.flatMap((d) => d.orders).find((x) => x.id === noMail.orderId)).toMatchObject({ toTransmit: true });
     await receiveOrder(A.ctx, g.orderId, {
       receivedDate: "2026-12-05",
       lines: o.lines.map((l) => ({

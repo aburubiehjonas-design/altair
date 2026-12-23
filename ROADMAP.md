@@ -1,6 +1,12 @@
 # Feuille de route
 
-**23/12/2026 (v0.818.1)** : suivi des erreurs dans Sentry (offre gratuite, Allemagne) : chaque panne arrive avec le fichier et la ligne, sans compte, restaurant ni contenu saisi (K-826).
+**23/12/2026 (v0.837.1)** : suivi des erreurs dans Sentry (offre gratuite, Allemagne) : chaque panne arrive avec le fichier et la ligne, sans compte, restaurant ni contenu saisi (K-826).
+**23/12/2026 (v0.837)** : Achats et Finance, tour 8 : comparatif, bénéfice, établissements et masse salariale lisibles sur tablette.
+**23/12/2026 (v0.829)** : Achats et Finance, tour 7 : mercuriale, demande d'avoir et opérations bancaires lisibles au téléphone ; réglages Achats sans jargon.
+**23/12/2026 (v0.827)** : Achats et Finance, audit du 23/12 : Commander lisible sur iPad panier ouvert, fiche fournisseur repliée au-delà de 20 produits, inventaire rapide avec 1 000 produits, contrôle des commandes par 30, alerte « achats incomplets » dans le Budget, libellé de tolérance corrigé, contenance « 33 cl x24 » lue, franco en litres avec le ml, réceptions « à transmettre » signalées.
+**23/12/2026 (v0.826)** : HACCP, une huile, une température produit ou un refroidissement non conforme ouvre une action corrective suivie et prévient les responsables (K-808).
+**23/12/2026 (v0.825)** : audits jamais faits, tours 1 à 3 : doubles clics, e-mails, PDF, exports, reprise après sinistre, effacement RGPD complet, plusieurs établissements, clavier (K-817, K-818).
+**23/12/2026 (v0.824)** : RH, tour 1 : pointeuse juste pour les services coupés, de nuit et en prêt ; motifs d'absence des collègues privés.
 **23/12/2026 (v0.813)** : Administratif, aide, Mon compte et Nouveautés sans lien refusé ni mort ; titre de travail sans copie plus proposé à l'ouverture.
 **23/12/2026 (v0.808)** : audit complet d'IA.LTAIR : ciel plus fluide, saisie gardée en cas de coupure de réseau (tous les formulaires), limite d'envois infaillible.
 **23/12/2026 (v0.807)** : HACCP, actions correctives vagues refusées aussi sur huiles, températures produit et refroidissements ; huile hors ligne 72 h pour un responsable ; lien des températures souligné, recherches par période plus rapides.

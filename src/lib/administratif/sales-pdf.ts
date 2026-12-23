@@ -36,7 +36,7 @@ export async function salesPosterPdf(o: {
     w = W - M - x;
   /** Lignes d'une étape à une échelle donnée ; `h` : hauteur occupée. */
   const lay = (s: SalesStep, k: number) => {
-    const t = clean(s.timing);
+    const t = clean(s.timing).replaceAll("\n", " ");
     const tw = t ? bold.widthOfTextAtSize(t, 11 * k) + 16 : 0;
     const title = wrap(clean(s.title), bold, 17 * k, w - tw),
       instruction = wrap(clean(s.instruction), reg, 12.5 * k, w),
@@ -52,7 +52,7 @@ export async function salesPosterPdf(o: {
   let page = doc.addPage([W, H]);
   let y = 0;
   const text = (t: string, tx: number, ty: number, size: number, font: PDFFont = reg, color = INK) =>
-    page.drawText(t, { x: tx, y: ty, size, font, color });
+    page.drawText(t.replaceAll("\n", " "), { x: tx, y: ty, size, font, color });
   const frame = () => {
     page.drawRectangle({ x: 0, y: H - HEAD, width: W, height: HEAD, color: NAVY });
     text("Nos étapes de vente", M, H - 48, 28, bold, WHITE);
