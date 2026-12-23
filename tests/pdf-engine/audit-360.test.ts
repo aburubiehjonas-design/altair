@@ -10,6 +10,7 @@ import { PDFDocument, PDFName, PDFString, StandardFonts, degrees } from "pdf-lib
 import { describe, expect, it } from "vitest";
 import { readResult } from "@/lib/pdf-engine/results";
 import { runPdfTool, type PdfToolResult } from "@/lib/pdf-engine/run";
+import { OCR_MAX_PAGES_PER_JOB } from "@/lib/pdf-engine/limits";
 import { renderPage } from "@/lib/pdf-engine/preview";
 import * as C from "./corpus";
 
@@ -173,9 +174,100 @@ describe("caviarder, contenus moins visibles", () => {
       const s = seen(await check.save());
       expect(s).not.toMatch(/Dupontel/);
       expect(s).toMatch(/Beurre/);
-      expect(r.files[0]!.checks.some((c) => c.label === "Pages scannées" && c.status === "attention")).toBe(true);
+      expect(
+        r.files[0]!.checks.some((c) => c.label === "Pages scannées ou avec image" && c.status === "attention"),
+      ).toBe(true);
     }
   });
+  /** Page avec du texte et, dessous, une image portant `mots`. */
+  const withImage = async (texte: string, mots: string[]) => {
+    const d = await PDFDocument.create();
+    const font = await d.embedFont(StandardFonts.Helvetica);
+    const page = d.addPage([595, 842]);
+    page.drawText(texte, { x: 60, y: 780, size: 18, font });
+    page.drawImage(await d.embedPng(await C.textImage(mots)), { x: 0, y: 450, width: 595, height: 200 });
+    return { d, page, font };
+  };
+  it.each([
+    ["dans l'image seulement", "Facture Restaurant Exemple"],
+    ["dans le texte et dans l'image", "Client Dupontel"],
+  ])("page qui a du texte et une image, mot %s : plus rien de lisible à l'œil", async (_, texte) => {
+    const { d } = await withImage(texte, ["Signature Dupontel", "Beurre doux 3 kg"]);
+    const r = await run("caviarder", [f("a.pdf", await d.save())], { termes: "Dupontel" });
+    const s = seen(await out(r));
+    expect(s).not.toMatch(/Dupontel/);
+    expect(s).toMatch(/Beurre/);
+    expect(r.files[0]!.checks.some((c) => /tout le fichier/.test(c.label))).toBe(false);
+  });
+  it("image d'un tampon (annotation) sur une page de texte : lue et noircie", async () => {
+    const { d, page } = await withImage("Page un", ["Beurre doux 3 kg"]);
+    const png = await d.embedPng(await C.textImage(["Tampon Dupontel"]));
+    const ap = d.context.register(
+      d.context.flateStream("q 400 0 0 130 0 0 cm /I Do Q", {
+        ...{ Type: "XObject", Subtype: "Form", BBox: [0, 0, 400, 130] },
+        Resources: { XObject: { I: png.ref } },
+      }),
+    );
+    const stamp = d.context.obj({ Type: "Annot", Subtype: "Stamp", Rect: [60, 100, 460, 230], F: 4, AP: { N: ap } });
+    page.node.set(PDFName.of("Annots"), d.context.obj([d.context.register(stamp)]));
+    const s = seen(await out(await run("caviarder", [f("a.pdf", await d.save())], { termes: "Dupontel" })));
+    expect(s).toMatch(/Tampon/);
+    expect(s).not.toMatch(/Dupontel/);
+  });
+  it.each([2, 32])("annotation cachée (indicateur %i) : son aspect ne garde pas le mot", async (flag) => {
+    for (const first of ["Client Dupontel", "Menu du jour"]) {
+      const d = await PDFDocument.create();
+      const font = await d.embedFont(StandardFonts.Helvetica);
+      d.addPage([595, 842]).drawText(first, { x: 60, y: 780, size: 18, font });
+      const page = d.addPage([595, 842]);
+      page.drawText("Page deux", { x: 60, y: 780, size: 18, font });
+      const ap = d.context.register(
+        d.context.flateStream("BT /F 12 Tf 5 5 Td (Note Dupontel) Tj ET", {
+          ...{ Type: "XObject", Subtype: "Form", BBox: [0, 0, 200, 30] },
+          Resources: { Font: { F: font.ref } },
+        }),
+      );
+      const note = { Type: "Annot", Subtype: "FreeText", Rect: [60, 600, 260, 630], F: flag, AP: { N: ap } };
+      page.node.set(PDFName.of("Annots"), d.context.obj([d.context.register(d.context.obj(note))]));
+      const b = await out(await run("caviarder", [f("a.pdf", await d.save())], { termes: "Dupontel" }));
+      expect(raw(b)).not.toMatch(/Dupontel|4475706f6e74656c/i);
+      expect(pdftotext(b)).toMatch(/Page deux/);
+    }
+  });
+  it("calque éteint : le mot qu'il cache ne reste pas dans le fichier", async () => {
+    const d = await PDFDocument.create();
+    const font = await d.embedFont(StandardFonts.Helvetica);
+    d.addPage([595, 842]).drawText("Page un gardée", { x: 60, y: 780, size: 18, font });
+    const page = d.addPage([595, 842]);
+    page.drawText("Page deux", { x: 60, y: 780, size: 18, font });
+    const layer = d.context.register(d.context.obj({ Type: "OCG", Name: PDFString.of("Notes") }));
+    d.catalog.set(PDFName.of("OCProperties"), d.context.obj({ OCGs: [layer], D: { OFF: [layer] } }));
+    page.node.normalizedEntries();
+    page.node.Resources()!.set(PDFName.of("Properties"), d.context.obj({ C: layer }));
+    page.node.Resources()!.set(PDFName.of("Font"), d.context.obj({ F: font.ref }));
+    const hidden = "/OC /C BDC BT /F 12 Tf 60 500 Td (Salaire Dupontel) Tj ET EMC";
+    page.node.addContentStream(d.context.register(d.context.flateStream(hidden)));
+    await d.flush();
+    const r = await run("caviarder", [f("a.pdf", await d.save())], { termes: "Dupontel" });
+    const b = await out(r);
+    expect(raw(b)).not.toMatch(/Dupontel|4475706f6e74656c/i);
+    expect(pdftotext(b)).toMatch(/Page un gardée/);
+    expect(r.notes.join(" ")).toMatch(/calque éteint.*page 2/);
+  });
+  it("au-delà de la limite de lecture : les pages non lues sont annoncées, sans contrôle vert", async () => {
+    const d = await PDFDocument.create();
+    const font = await d.embedFont(StandardFonts.Helvetica);
+    const png = await d.embedPng(await C.textImage(["Logo"]));
+    for (let i = 1; i <= OCR_MAX_PAGES_PER_JOB + 2; i++) {
+      const page = d.addPage([200, 200]);
+      page.drawText(i === 1 ? "Client Dupontel" : "Page", { x: 10, y: 150, size: 12, font });
+      page.drawImage(png, { x: 10, y: 10, width: 60, height: 20 });
+    }
+    const r = await run("caviarder", [f("a.pdf", await d.save())], { termes: "Dupontel" });
+    const check = r.files[0]!.checks.find((c) => /^Mots introuvables/.test(c.label))!;
+    expect(check.status).toBe("attention");
+    expect(check.detail).toMatch(/2 pages avec image non lues.*pages 61 et 62/);
+  }, 240_000);
   it("mot absent : aucun fichier, message clair", async () => {
     const r = await run("caviarder", [f("a.pdf", await C.textPdf(1, ["Menu du jour"]))], { termes: "Dupontel" });
     expect(r.files).toEqual([]);
