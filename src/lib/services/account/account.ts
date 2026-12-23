@@ -14,23 +14,26 @@ import { generateTotpSecret, otpauthUri, verifyTotp } from "@/lib/auth/totp";
 import { writeAudit } from "@/lib/services/core/audit";
 import {
   MFA_MAX_ATTEMPTS,
+  countRecent,
   createSession,
   hashPassword,
   hashToken,
   isThrottled,
+  passwordCheckKey,
   recordFailure,
   validatePasswordPolicy,
   verifyPassword,
 } from "@/lib/services/core/auth";
 import { logged } from "@/lib/fallback";
 import { DomainError } from "@/lib/errors";
+import { noticeAccountChange } from "@/lib/services/account/security-alerts";
 
 type Meta = { ip: string | null; userAgent: string | null };
 export const RECOVERY_CODE_COUNT = 10;
 
 export class AccountError extends DomainError {}
 
-async function loadUser(userId: string, dbx: DB) {
+export async function loadUser(userId: string, dbx: DB) {
   // Propre compte de la personne connectée, secrets compris (vérification du mot de passe et du code) : sous le rôle
   // propriétaire, car altair_tenant ne lit plus password_hash ni totp_secret_enc (K-644).
   const [u] = await withoutTenant(() => dbx.select().from(schema.users).where(eq(schema.users.id, userId)).limit(1));
@@ -38,8 +41,41 @@ async function loadUser(userId: string, dbx: DB) {
   return u;
 }
 
-async function requireCurrentPassword(user: { passwordHash: string }, password: string) {
-  if (!(await verifyPassword(user.passwordHash, password))) throw new AccountError("Mot de passe actuel incorrect.");
+/** Essais du mot de passe actuel dans Mon compte (audit 360° C18-002) : 5 en 15 minutes, comme à la connexion. */
+export const PASSWORD_CHECK_MAX = 5;
+export const PASSWORD_CHECK_MINUTES = 15;
+
+/**
+ * Redemande le mot de passe actuel. Une session laissée ouverte ne permet pas de le deviner : l'essai est compté avant la
+ * vérification (des envois simultanés ne dépassent pas la limite), puis le compteur est effacé par le bon mot de passe.
+ */
+export async function requireCurrentPassword(
+  user: { id: string; passwordHash: string },
+  password: string,
+  dbx: DB = defaultDb,
+) {
+  const key = passwordCheckKey(user.id);
+  await withoutTenant(async () => {
+    await recordFailure(key, "account_password", dbx);
+    if ((await countRecent(key, "account_password", PASSWORD_CHECK_MINUTES, dbx)) > PASSWORD_CHECK_MAX)
+      throw new AccountError(
+        `Trop d'essais. Réessayez dans ${PASSWORD_CHECK_MINUTES} minutes, ou déconnectez-vous et choisissez « Mot de passe oublié ».`,
+      );
+    if (!(await verifyPassword(user.passwordHash, password))) throw new AccountError("Mot de passe actuel incorrect.");
+    await dbx
+      .delete(schema.authThrottle)
+      .where(and(eq(schema.authThrottle.ip, key), eq(schema.authThrottle.kind, "account_password")));
+  });
+}
+
+type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
+
+/** Liens « mot de passe oublié » et invitations encore ouverts : annulés dès que le mot de passe ou l'e-mail change (C18-003). */
+async function cancelPendingLinks(tx: Tx, userId: string) {
+  await tx
+    .update(schema.accountInvites)
+    .set({ usedAt: new Date() })
+    .where(and(eq(schema.accountInvites.userId, userId), isNull(schema.accountInvites.usedAt)));
 }
 
 export async function getSecurityStatus(userId: string, dbx: DB = defaultDb) {
@@ -70,22 +106,24 @@ export async function getSecurityStatus(userId: string, dbx: DB = defaultDb) {
   };
 }
 
-/** Change le mot de passe et ferme toutes les autres sessions du compte. */
-export async function changePassword(
+/** Change le mot de passe, ferme toutes les autres sessions et prévient le titulaire. Rend l'organisation dont la boîte envoie l'e-mail. */
+export const changePassword = (...a: Parameters<typeof changePasswordUnscoped>) =>
+  withoutTenant(() => changePasswordUnscoped(...a));
+async function changePasswordUnscoped(
   userId: string,
   input: { current: string; next: string; keepSessionId: string },
   meta: Meta,
   dbx: DB = defaultDb,
-): Promise<void> {
+): Promise<{ mailOrganizationId: string | null }> {
   const u = await loadUser(userId, dbx);
-  await requireCurrentPassword(u, input.current);
+  await requireCurrentPassword(u, input.current, dbx);
   const policy = validatePasswordPolicy(input.next);
   if (policy) throw new AccountError(policy);
   if (input.next === input.current) throw new AccountError("Le nouveau mot de passe doit être différent de l'actuel.");
   if (input.next.toLowerCase().includes(u.email.split("@")[0]!.toLowerCase()))
     throw new AccountError("Le mot de passe ne doit pas contenir votre adresse e-mail.");
   const passwordHash = await hashPassword(input.next);
-  await dbx.transaction(async (tx) => {
+  return dbx.transaction(async (tx) => {
     await tx
       .update(schema.users)
       .set({
@@ -99,6 +137,7 @@ export async function changePassword(
     await tx
       .delete(schema.sessions)
       .where(and(eq(schema.sessions.userId, userId), ne(schema.sessions.id, input.keepSessionId)));
+    await cancelPendingLinks(tx, userId);
     await writeAudit(tx, {
       organizationId: null,
       userId,
@@ -107,6 +146,7 @@ export async function changePassword(
       entityId: userId,
       ip: meta.ip,
     });
+    return { mailOrganizationId: await noticeAccountChange(tx, userId, { kind: "mot_de_passe" }, meta) };
   });
 }
 
@@ -117,14 +157,25 @@ export const USERNAME_RE = /^[a-z0-9][a-z0-9._-]{2,29}$/;
  * Change l'e-mail et le nom d'utilisateur de connexion du compte (décision du porteur : aucun lien de validation).
  * Le mot de passe actuel est redemandé. Nom d'utilisateur vide = connexion par e-mail seulement.
  */
-export async function changeLogin(
+export const changeLogin = (...a: Parameters<typeof changeLoginUnscoped>) =>
+  // Sans isolation : l'e-mail doit être libre dans TOUT ALTAIR, pas seulement ici.
+  withoutTenant(() =>
+    changeLoginUnscoped(...a).catch((e: unknown) => {
+      // Pris par quelqu'un d'autre entre la vérification et l'enregistrement (index unique).
+      const x = e as { code?: string; cause?: { code?: string } };
+      if ((x.code ?? x.cause?.code) === "23505")
+        throw new AccountError("Cet e-mail ou ce nom d'utilisateur est déjà pris. Choisissez-en un autre.");
+      throw e;
+    }),
+  );
+async function changeLoginUnscoped(
   userId: string,
   input: { current: string; email: string; username: string },
   meta: Meta,
   dbx: DB = defaultDb,
-): Promise<{ emailChanged: boolean; usernameChanged: boolean }> {
+): Promise<{ emailChanged: boolean; usernameChanged: boolean; mailOrganizationId: string | null }> {
   const u = await loadUser(userId, dbx);
-  await requireCurrentPassword(u, input.current);
+  await requireCurrentPassword(u, input.current, dbx);
   const email = input.email.trim().toLowerCase();
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 200)
     throw new AccountError("Adresse e-mail invalide.");
@@ -153,7 +204,15 @@ export async function changeLogin(
       .limit(1);
     if (taken) throw new AccountError("Ce nom d'utilisateur est déjà pris : choisissez-en un autre.");
   }
-  await dbx.transaction(async (tx) => {
+  const mailOrganizationId = await dbx.transaction(async (tx) => {
+    // Prévenu AVANT le changement : l'e-mail d'alerte part à l'ancienne adresse, celle du vrai titulaire (C18-003).
+    const box = await noticeAccountChange(
+      tx,
+      userId,
+      emailChanged ? { kind: "email", newEmail: email } : { kind: "identifiant" },
+      meta,
+    );
+    if (emailChanged) await cancelPendingLinks(tx, userId);
     await tx
       .update(schema.users)
       .set({ email, username: username || null })
@@ -168,8 +227,9 @@ export async function changeLogin(
       before: { email: u.email, username: u.username },
       after: { email, username: username || null },
     });
+    return box;
   });
-  return { emailChanged, usernameChanged };
+  return { emailChanged, usernameChanged, mailOrganizationId };
 }
 
 /** Étape 1 : génère un secret (non actif tant qu'un code n'a pas été confirmé). */
@@ -178,7 +238,7 @@ export async function beginTotpEnrollment(userId: string, password: string, dbx:
   if (!mfaAvailableFor(u.platformAdmin))
     throw new AccountError("La double authentification n'est pas proposée dans ALTAIR.");
   if (u.totpEnabledAt) throw new AccountError("La double authentification est déjà active.");
-  await requireCurrentPassword(u, password);
+  await requireCurrentPassword(u, password, dbx);
   const secret = generateTotpSecret();
   await dbx
     .update(schema.users)
@@ -256,7 +316,7 @@ export async function cancelTotpEnrollment(userId: string, dbx: DB = defaultDb) 
 export async function disableTotp(userId: string, password: string, meta: Meta, dbx: DB = defaultDb) {
   const u = await loadUser(userId, dbx);
   if (!u.totpEnabledAt) throw new AccountError("La double authentification n'est pas active.");
-  await requireCurrentPassword(u, password);
+  await requireCurrentPassword(u, password, dbx);
   await dbx.transaction(async (tx) => {
     await tx
       .update(schema.users)
@@ -277,7 +337,7 @@ export async function disableTotp(userId: string, password: string, meta: Meta, 
 export async function regenerateRecoveryCodes(userId: string, password: string, meta: Meta, dbx: DB = defaultDb) {
   const u = await loadUser(userId, dbx);
   if (!u.totpEnabledAt) throw new AccountError("La double authentification n'est pas active.");
-  await requireCurrentPassword(u, password);
+  await requireCurrentPassword(u, password, dbx);
   return dbx.transaction(async (tx) => {
     const codes = await replaceRecoveryCodes(tx, userId);
     await writeAudit(tx, {

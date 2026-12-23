@@ -1,6 +1,6 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { ChevronDown, ChevronRight, type LucideIcon } from "lucide-react";
+import { ChevronDown, ChevronRight, Download, type LucideIcon } from "lucide-react";
 import { cn } from "./cn";
 
 /**
@@ -95,7 +95,7 @@ function RowBody({
         {hint && (
           <span
             className={cn(
-              "text-meta text-muted",
+              "text-meta text-muted [overflow-wrap:anywhere]",
               typeof hint === "string" ? "line-clamp-3 sm:line-clamp-1" : "block truncate",
             )}
           >
@@ -118,15 +118,25 @@ export function SettingsLink({
   label,
   hint,
   value,
+  download,
   ...data
 }: {
   href: string;
+  /** Fichier à télécharger : lien ordinaire, sans navigation interne ni préchargement. */
+  download?: boolean;
   icon?: LucideIcon;
   tone?: SettingsTone;
   label: ReactNode;
   hint?: ReactNode;
   value?: ReactNode;
 } & Record<`data-${string}`, string | boolean | undefined>) {
+  if (download)
+    return (
+      <a href={href} download className={rowClass} {...data}>
+        <RowBody icon={icon} tone={tone} label={label} hint={hint} value={value} />
+        <Download aria-hidden className="h-4 w-4 shrink-0 text-muted" />
+      </a>
+    );
   return (
     <Link href={href} className={rowClass} {...data}>
       <RowBody icon={icon} tone={tone} label={label} hint={hint} value={value} />

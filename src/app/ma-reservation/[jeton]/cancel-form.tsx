@@ -1,11 +1,12 @@
 "use client";
 import { useActionState, useState } from "react";
+import { sansCoupure } from "@/lib/web/coupure-reseau";
 import { cancelAction, type CancelState } from "./actions";
 
 const IDLE: CancelState = { status: "idle", message: null };
 
 export function CancelForm({ token, deadline }: { token: string; deadline: string }) {
-  const [state, action, pending] = useActionState(cancelAction, IDLE);
+  const [state, action, pending] = useActionState(sansCoupure(cancelAction), IDLE);
   const [sure, setSure] = useState(false);
   if (state.status === "done") {
     return (

@@ -17,7 +17,7 @@ import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import { Money, type Figure } from "@/lib/finance";
 import { awaitsProcessing } from "@/lib/pennylane/client";
-import { occurrences, projectBalance, type Flow } from "@/lib/bank/rules";
+import { addMonths, bankCategoryLabel, occurrences, projectBalance, type Flow } from "@/lib/bank/rules";
 import {
   classifyTransaction,
   matchTransaction,
@@ -29,11 +29,13 @@ import {
   type TxMatch,
   type VatRegime,
 } from "@/lib/bank/cash-rules";
+import { ESSENTIAL_CATEGORIES, habitualOutflows, upcomingPurchases, type PastTx } from "@/lib/bank/habitual";
 import { addDays } from "@/lib/reservations/rules";
 import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { getPennylaneSettings } from "@/lib/services/finance/pennylane";
 import { listAccounts, listPlanItems, listRules } from "@/lib/services/finance/bank";
+import { getOperatingResult } from "@/lib/services/steering/reporting";
 import { DomainError } from "@/lib/errors";
 import { parisDate } from "@/lib/team/clock";
 
@@ -197,7 +199,7 @@ export interface DueItem {
   date: string;
   amount: string;
   label: string;
-  kind: "fournisseur" | "client" | "tva" | "prevu";
+  kind: "fournisseur" | "client" | "tva" | "prevu" | "habituel";
   overdue: boolean;
   source: string;
   estimated: boolean;
@@ -359,16 +361,21 @@ export async function cashPosition(
     );
   const accName = new Map(banks.map((b) => [b.externalId, b.label]));
   const used = new Set<string>();
+  const txCategories = (r: Rec) => {
+    const cats = (r.raw as { categories?: unknown } | null)?.categories;
+    return Array.isArray(cats)
+      ? (cats as { label?: unknown }[]).map((c) => (typeof c?.label === "string" ? c.label : "")).filter(Boolean)
+      : [];
+  };
+  const displayFrom = addDays(today, -90);
   const txs: CashTx[] = plTx
-    .filter((r) => r.date && r.amount && r.date >= addDays(today, -90))
+    .filter((r) => r.date && r.amount && r.date >= displayFrom)
     .sort((a, b) => a.date!.localeCompare(b.date!))
     .map((r) => {
-      const cats = Array.isArray((r.raw as { categories?: unknown }).categories)
-        ? (r.raw as { categories: { label?: unknown }[] }).categories
-            .map((c) => (typeof c?.label === "string" ? c.label : ""))
-            .filter(Boolean)
-        : [];
-      let { category, source } = classifyTransaction({ label: r.label, amount: r.amount!, categories: cats }, rules);
+      let { category, source } = classifyTransaction(
+        { label: r.label, amount: r.amount!, categories: txCategories(r) },
+        rules,
+      );
       const match = matchTransaction(
         { amount: r.amount!, date: r.date!, label: r.label, category },
         invoiceCands,
@@ -452,7 +459,8 @@ export async function cashPosition(
         ref: a.id,
       });
   }
-  for (const p of await listPlanItems(ctx, establishmentId, dbx)) {
+  const planItems = await listPlanItems(ctx, establishmentId, dbx);
+  for (const p of planItems) {
     for (const d of occurrences(p, today, end))
       due.push({
         date: d,
@@ -478,7 +486,7 @@ export async function cashPosition(
   }[] = [];
   if (settings.vatRegime && settings.vatDueDay) {
     for (const p of vatPeriods(settings.vatRegime, settings.vatDueDay, today, end)) {
-      const w: string[] = [];
+      let w: string[] = [];
       const upTo = p.to < today ? p.to : addDays(today, -1);
       const elapsed = (Date.parse(upTo) - Date.parse(p.from)) / 86_400_000 + 1;
       const length = (Date.parse(p.to) - Date.parse(p.from)) / 86_400_000 + 1;
@@ -541,16 +549,30 @@ export async function cashPosition(
           w.push(
             `Période en cours : montant extrapolé sur ${pluriel(Math.round(elapsed), "jour écoulé")} sur ${Math.round(length)}.`,
           );
+        } else net = null;
+      }
+      // C19-003 : une période à venir (ou commencée depuis moins de 7 jours) reprend le rythme de la période estimée juste
+      // avant ; la laisser vide faisait disparaître une TVA à payer des prévisions à 60 et 90 jours.
+      if (elapsed < 7) {
+        const prev = vat.at(-1);
+        const prevLength = prev ? (Date.parse(prev.period.to) - Date.parse(prev.period.from)) / 86_400_000 + 1 : 0;
+        collected = null;
+        deductible = null;
+        if (prev?.net) {
+          net = Money.of(prev.net).mul(length).div(prevLength).round().toFixed();
+          w = [
+            `Période à venir ou trop récente : montant repris au prorata de la période du ${frDay(prev.period.from)} au ${frDay(prev.period.to)}.`,
+          ];
         } else {
           net = null;
-          w.push("Période trop récente pour estimer la TVA.");
+          w = ["Période trop récente pour estimer la TVA."];
         }
       }
       vat.push({
         period: { from: p.from, to: p.to },
         dueDate: p.dueDate,
         collected: collected?.toFixed() ?? null,
-        deductible: deductible.toFixed(),
+        deductible: deductible?.toFixed() ?? null,
         net,
         partial,
         warnings: w,
@@ -568,8 +590,6 @@ export async function cashPosition(
         });
     }
   }
-  due.sort((a, b) => a.date.localeCompare(b.date) || a.label.localeCompare(b.label));
-
   /* Encaissements de ventes estimés : moyenne par jour de la semaine (8 semaines) des transactions « ventes », sinon de la caisse décalée d'un jour. */
   const salesFlows: Flow[] = [];
   let salesNote: string;
@@ -591,8 +611,11 @@ export async function cashPosition(
   let unpaidHistory = false;
   const txSpan = span(salesTx.map((t) => t.date));
   if (txSpan >= 28) {
-    weeks = Math.max(1, Math.round(Math.min(56, txSpan) / 7));
-    for (const t of salesTx) byWd.set(wd(t.date), (byWd.get(wd(t.date)) ?? Money.zero()).add(Money.of(t.amount)));
+    // C19-002 : semaines entières seulement, sinon un jour de semaine compte une fois de plus que le diviseur.
+    weeks = Math.floor(Math.min(56, txSpan) / 7);
+    const from = addDays(today, -7 * weeks);
+    for (const t of salesTx.filter((x) => x.date >= from))
+      byWd.set(wd(t.date), (byWd.get(wd(t.date)) ?? Money.zero()).add(Money.of(t.amount)));
     basis = "transactions";
   } else {
     const hist = sales.filter((d) => d.date >= histFrom && d.date < today);
@@ -601,8 +624,9 @@ export async function cashPosition(
     const paid = hist.some((d) => !Money.of(d.card).add(Money.of(d.cash)).isZero());
     if (hSpan >= 28 && !paid) unpaidHistory = true;
     if (hSpan >= 28 && paid) {
-      weeks = Math.max(1, Math.round(Math.min(56, hSpan) / 7));
-      for (const d of hist) {
+      weeks = Math.floor(Math.min(56, hSpan) / 7);
+      const from = addDays(today, -7 * weeks);
+      for (const d of hist.filter((x) => x.date >= from)) {
         const k = wd(addDays(d.date, 1));
         byWd.set(k, (byWd.get(k) ?? Money.zero()).add(Money.of(d.card)).add(Money.of(d.cash)));
       }
@@ -625,6 +649,124 @@ export async function cashPosition(
       ? "Les ventes importées ne disent pas comment elles ont été payées : encaissements futurs non comptés, le solde réel sera plus haut."
       : "Pas assez d'historique (4 semaines d'encaissements ou de ventes de caisse) : encaissements futurs non comptés.";
 
+  /* Sorties habituelles (C19-001) : ajoutées seulement avec les encaissements estimés, pour ne pas compter un côté sans l'autre. */
+  const habitualWarnings: string[] = [];
+  let missingOutflows: string[] = [];
+  if (basis) {
+    const invoicedIds = new Set(txs.filter((t) => t.match?.kind === "invoice").map((t) => t.id));
+    const categoryOf = new Map(txs.map((t) => [t.id, t.category]));
+    // Sept mois lus pour reconnaître un loyer ou des cotisations trimestriels.
+    const past: PastTx[] = plTx
+      .filter((r) => r.date && r.amount && r.date >= addDays(today, -215))
+      .map((r) => ({
+        date: r.date!,
+        amount: r.amount!,
+        category: categoryOf.has(r.externalId)
+          ? categoryOf.get(r.externalId)!
+          : classifyTransaction({ label: r.label, amount: r.amount!, categories: txCategories(r) }, rules).category,
+        invoiced: invoicedIds.has(r.externalId),
+      }));
+    const planned = new Set(
+      planItems
+        .filter((p) => Money.of(p.amount).isNegative() && p.category && occurrences(p, today, end).length)
+        .map((p) => p.category!),
+    );
+    const habitual = habitualOutflows(past, today, end, planned);
+    const purchases = upcomingPurchases(
+      past,
+      [
+        ...due.filter((d) => d.kind === "fournisseur" && !d.overdue),
+        ...planItems
+          .filter((p) => p.category === "fournisseurs" && Money.of(p.amount).isNegative())
+          .flatMap((p) => occurrences(p, today, end).map((date) => ({ date, amount: p.amount }))),
+      ].map((d) => ({ date: d.date, amount: Money.of(d.amount).negate().toFixed() })),
+      today,
+      end,
+    );
+    for (const f of [...habitual, ...(purchases?.flows ?? [])])
+      due.push({
+        date: f.date,
+        amount: f.amount,
+        label: f.label,
+        kind: "habituel",
+        overdue: false,
+        source: "Moyenne des transactions Pennylane",
+        estimated: true,
+        ref: null,
+      });
+    const seen = new Set<string>([...planned, ...habitual.map((f) => f.category)]);
+    // Une sortie reconnue dont l'échéance tombe après la période, ou déjà réglée ce mois-ci, n'est pas « absente ».
+    for (const f of habitualOutflows(past, today, addDays(today, 100), planned)) seen.add(f.category);
+    const needPay = !seen.has("salaires") && !seen.has("charges_sociales");
+    // Loyer : seulement sans achats lus dans la banque (un loyer payé sur facture y est déjà compté avec les fournisseurs).
+    const needRent = !seen.has("loyer") && !purchases;
+    if ((needPay || needRent) && hasPermission(ctx, "finance.view")) {
+      // Secours sans historique bancaire : salaires, cotisations et loyer du dernier mois complet, saisis ou lus dans les charges.
+      const month = addMonths(`${today.slice(0, 7)}-01`, -1, 1);
+      const books = await getOperatingResult(
+        ctx,
+        [establishmentId],
+        { from: month, to: addDays(addMonths(month, 1, 1), -1) },
+        dbx,
+      );
+      const add = (date: string, amount: Money, label: string) =>
+        due.push({
+          date,
+          amount: amount.round().negate().toFixed(),
+          label,
+          kind: "habituel",
+          overdue: false,
+          source: "Charges de la période (Mon argent)",
+          estimated: true,
+          ref: null,
+        });
+      const payroll = Money.of(books.payrollChargesHt.value ?? "0");
+      if (needPay && payroll.compare(Money.zero()) > 0) {
+        for (let k = 1; k <= 4; k++) {
+          const date = addDays(addMonths(month, k + 1, 1), -1);
+          if (date > end) break;
+          add(date, payroll, "Salaires et cotisations (dernier mois complet)");
+        }
+        seen.add("salaires").add("charges_sociales");
+      }
+      const rent = Money.of(books.chargesByCategory.find((c) => c.category === "rent")?.amountHt ?? "0");
+      if (needRent && rent.compare(Money.zero()) > 0) {
+        // Payé en début de mois ; une facture du bailleur déjà à l'échéancier ce mois-là (HT à TTC) n'est pas doublée.
+        const invoiced = (m: string) =>
+          due.some((d) => {
+            const v = Money.of(d.amount).negate();
+            return (
+              d.kind === "fournisseur" &&
+              d.date.slice(0, 7) === m.slice(0, 7) &&
+              v.compare(rent.round()) >= 0 &&
+              v.compare(rent.mul("1.2").round()) <= 0
+            );
+          });
+        for (let k = 2; k <= 5; k++) {
+          const date = addMonths(month, k, 1);
+          if (date > end) break;
+          if (!invoiced(date)) add(date, rent, "Loyer HT (dernier mois complet)");
+        }
+        seen.add("loyer");
+      }
+    }
+    missingOutflows = ESSENTIAL_CATEGORIES.filter((c) => !seen.has(c)).map((c) => bankCategoryLabel(c));
+    if (missingOutflows.length)
+      habitualWarnings.push(
+        `Solde prévu trop optimiste : ces sorties ne sont ni reconnues dans la banque ni saisies dans Flux prévus : ${missingOutflows.join(", ")}.`,
+      );
+    const unknown = past.filter((t) => t.date >= addDays(today, -30) && !t.category && Money.of(t.amount).isNegative());
+    if (unknown.length)
+      habitualWarnings.push(
+        `${pluriel(unknown.length, "sortie non classée", "sorties non classées")} sur 30 jours (${Money.sum(
+          unknown.map((t) => Money.of(t.amount).negate()),
+        )
+          .toFixed()
+          .replace(".", ",")} €) : non prolongées dans la prévision.`,
+      );
+  }
+  due.sort((a, b) => a.date.localeCompare(b.date) || a.label.localeCompare(b.label));
+
   /* Prévision */
   const threshold =
     settings.alertThreshold ??
@@ -634,7 +776,7 @@ export async function cashPosition(
       date: x.date,
       amount: x.amount,
       label: x.label,
-      kind: (x.kind === "prevu" || x.kind === "tva" ? "prevu" : "facture") as Flow["kind"],
+      kind: (x.kind === "fournisseur" || x.kind === "client" ? "facture" : "prevu") as Flow["kind"],
     })),
     ...salesFlows,
   ];
@@ -699,7 +841,7 @@ export async function cashPosition(
       `Solde prévu dans ${horizon} jours`,
       proj?.end ?? null,
       "forecast",
-      "Solde actuel + factures à payer et à encaisser à leur échéance + flux prévus + TVA estimée + encaissements de ventes estimés",
+      "Solde actuel + factures à payer et à encaisser à leur échéance + flux prévus + TVA estimée + encaissements de ventes estimés + sorties habituelles (salaires, cotisations, loyer, achats…)",
       [
         ...srcBalance,
         "Factures Pennylane",
@@ -710,6 +852,7 @@ export async function cashPosition(
       {
         warnings: [
           salesNote,
+          ...habitualWarnings,
           ...(settings.vatRegime ? [] : ["Régime de TVA non renseigné : la TVA à payer n'est pas dans la prévision."]),
         ],
       },
@@ -788,6 +931,8 @@ export async function cashPosition(
     txs,
     txStats,
     salesNote,
+    missingOutflows,
+    habitualWarnings,
     salesTotal: salesFlows.length ? sum(salesFlows) : null,
     warnings,
     totals: {
@@ -795,6 +940,7 @@ export async function cashPosition(
       receivables: sum(receivables),
       planned: sum(due.filter((x) => x.kind === "prevu")),
       vat: sum(due.filter((x) => x.kind === "tva")),
+      habitual: due.some((x) => x.kind === "habituel") ? sum(due.filter((x) => x.kind === "habituel")) : null,
     },
   };
 }

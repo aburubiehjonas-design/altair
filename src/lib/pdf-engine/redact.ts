@@ -10,7 +10,7 @@
  * est effacé de toute chaîne restante ; (4) le fichier est réécrit sans les objets détachés ; (5) le contrôle relit TOUT le
  * fichier produit, pas seulement le texte affiché : un mot retrouvé bloque le téléchargement.
  *
- * Contre-audit (v0.917) : (6) toute page qui porte une image, un mot tracé ou une police illisible est lue à l'œil (OCR),
+ * Contre-audit (v0.918) : (6) toute page qui porte une image, un mot tracé ou une police illisible est lue à l'œil (OCR),
  * même si elle a aussi du texte ; (7) annotations cachées, calques éteints et contenus hors cadre sont lus et retirés ;
  * (8) une page qui n'a pas pu être lue est annoncée, et le contrôle ne se dit plus « introuvable dans tout le fichier ».
  */

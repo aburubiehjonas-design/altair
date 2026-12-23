@@ -1,3 +1,4 @@
+import { PhoneTable } from "@/components/ui/phone-table";
 import Link from "next/link";
 import { Alert, Card, CardTitle, tableClass } from "@/components/ui/primitives";
 import { PhoneFold } from "@/components/ui/phone-fold";
@@ -121,7 +122,9 @@ export function PayrollTrackingView({
               {!t.days.some((d) => d.planned.minutes > 0 || d.planned.gross !== null || d.actual || d.salesHt) ? (
                 <p className="text-sm text-muted">Aucune heure ni vente sur la période.</p>
               ) : (
-                <table className={`${tableClass} md:max-xl:[&_td]:px-1.5 md:max-xl:[&_th]:px-1.5 xl:min-w-[860px]`}>
+                <PhoneTable
+                  className={`${tableClass} md:max-xl:[&_td]:px-1.5 md:max-xl:[&_th]:px-1.5 xl:min-w-[860px]`}
+                >
                   <thead>
                     <tr>
                       <th>Jour</th>
@@ -178,7 +181,7 @@ export function PayrollTrackingView({
                         </tr>
                       ))}
                   </tbody>
-                </table>
+                </PhoneTable>
               )}
             </Card>
             {/* Côte à côte dès 1 280 px : sur iPad en paysage, « Heures réelles », « Part » et « CA HT » sortaient des cartes (audit 23/12). */}
@@ -239,7 +242,7 @@ function GroupTable({
     return pct(Money.of(v).mul(100).div(share).round().toFixed());
   };
   return (
-    <table className={`${tableClass} [&_td:first-child]:min-w-32`}>
+    <PhoneTable className={`${tableClass} [&_td:first-child]:min-w-32`}>
       <thead>
         <tr>
           <th>{head}</th>
@@ -268,6 +271,6 @@ function GroupTable({
           </tr>
         ))}
       </tbody>
-    </table>
+    </PhoneTable>
   );
 }

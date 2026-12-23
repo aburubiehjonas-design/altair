@@ -1,19 +1,20 @@
 /**
- * « Appareils connectés » du compte administrateur ALTAIR (Mon compte, v0.796, demande de Jonas du 22/12/2026 : voir où il est
- * connecté, comme sur WhatsApp). Super-administrateur seulement, droit relu en base à chaque appel.
+ * « Appareils connectés » de Mon compte (v0.796 pour l'administrateur ALTAIR ; ouvert à tous les comptes par l'audit 360° du
+ * 23/12/2026) : chacun voit où SON compte est ouvert, et le ferme.
  *
- * Un appareil = un navigateur (cookie « appareil », known_devices). Ses sessions ouvertes sont regroupées sur une ligne :
- * la sienne et les assistances ouvertes depuis cet appareil chez un client. Déconnecter un appareil les ferme toutes ; il
- * reste connu (« déjà utilisés »). L'oublier fait repartir l'alerte « nouvel appareil » à sa prochaine connexion.
- * Aucune position : seulement le navigateur, le système et l'adresse IP de la connexion.
+ * Un appareil = un navigateur (cookie « appareil », known_devices). Ses sessions ouvertes sont regroupées sur une ligne ; pour
+ * l'administrateur ALTAIR, aussi les assistances ouvertes depuis cet appareil chez un client. Déconnecter un appareil les ferme
+ * toutes ; il reste connu (« déjà utilisés »). L'oublier fait repartir l'alerte « nouvel appareil » à sa prochaine connexion.
+ * Aucune position : seulement le navigateur, le système et l'adresse IP de la connexion. Refusé pendant une assistance.
  */
-import { and, desc, eq, gt, inArray, or } from "drizzle-orm";
+import { and, desc, eq, gt, inArray, isNull, or, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { withoutTenant } from "@/lib/db/tenant";
 import { writeAudit } from "@/lib/services/core/audit";
 import { hashToken } from "@/lib/services/core/auth";
 import { deviceLabel, forgetKnownDevice } from "@/lib/services/account/login-devices";
-import { assertPlatformAdmin } from "@/lib/services/platform/platform";
+import { AccountError } from "@/lib/services/account/account";
+import { assertNotAssistance } from "@/lib/services/core/assistance-guard";
 
 type Meta = { ip: string | null };
 type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
@@ -35,8 +36,11 @@ export type PastDevice = { id: string; label: string; lastSeenAt: Date };
 
 const S = schema.sessions;
 
-/** Sessions ouvertes de l'administrateur : les siennes et ses assistances, regroupées par appareil. */
-async function openGroups(adminUserId: string, dbx: DB | Tx, now: Date) {
+/**
+ * Sessions ouvertes par la personne : les siennes et, pour l'administrateur ALTAIR, ses assistances, regroupées par appareil.
+ * Une assistance ouverte SUR son compte n'est pas un de ses appareils (elle est dans le journal du restaurant).
+ */
+async function openGroups(userId: string, dbx: DB | Tx, now: Date) {
   const rows = await dbx
     .select({
       id: S.id,
@@ -53,7 +57,14 @@ async function openGroups(adminUserId: string, dbx: DB | Tx, now: Date) {
     })
     .from(S)
     .leftJoin(schema.organizations, eq(schema.organizations.id, S.organizationId))
-    .where(and(or(eq(S.userId, adminUserId), eq(S.impersonatorUserId, adminUserId)), gt(S.expiresAt, now)))
+    .where(
+      and(
+        or(and(eq(S.userId, userId), isNull(S.impersonatorUserId)), eq(S.impersonatorUserId, userId)),
+        gt(S.expiresAt, now),
+        // Lecture d'un fichier dans une application (2 minutes) : pas un appareil.
+        sql`coalesce(${S.userAgent}, '') not like 'ALTAIR, fichier%'`,
+      ),
+    )
     .orderBy(desc(S.createdAt));
   const groups = new Map<string, typeof rows>();
   for (const r of rows) {
@@ -63,22 +74,22 @@ async function openGroups(adminUserId: string, dbx: DB | Tx, now: Date) {
   return groups;
 }
 
-export async function listAdminDevices(
-  adminUserId: string,
+export async function listDevices(
+  userId: string,
   currentSessionId: string,
   dbx: DB = defaultDb,
   now: Date = new Date(),
 ): Promise<{ connected: ConnectedDevice[]; past: PastDevice[] }> {
+  assertNotAssistance((m) => new AccountError(m));
   return withoutTenant(async () => {
-    await assertPlatformAdmin(adminUserId, dbx);
-    const groups = await openGroups(adminUserId, dbx, now);
+    const groups = await openGroups(userId, dbx, now);
     const known = await dbx
       .select()
       .from(schema.knownDevices)
-      .where(eq(schema.knownDevices.userId, adminUserId))
+      .where(eq(schema.knownDevices.userId, userId))
       .orderBy(desc(schema.knownDevices.lastSeenAt));
     const connected = [...groups].map(([ref, rows]): ConnectedDevice => {
-      // La plus récente connexion de l'administrateur lui-même ; une assistance seule en tient lieu.
+      // La plus récente connexion de la personne elle-même ; une assistance seule en tient lieu.
       const main = rows.find((r) => !r.impersonator) ?? rows[0]!;
       const max = (d: Date[]) => new Date(Math.max(...d.map((x) => x.getTime())));
       return {
@@ -104,33 +115,41 @@ export async function listAdminDevices(
 /**
  * Déconnecte un appareil (`ref`) ou tous les autres (`ref` null). La session en cours n'est jamais fermée ici (c'est le rôle
  * du bouton « Déconnexion »). Une assistance fermée est inscrite au journal du client, comme avec « Quitter ».
+ * « Tous les autres » coupe aussi les notifications qui partaient vers d'autres appareils ; `keepPush` désigne celles d'ici.
  * Rend le nombre d'appareils déconnectés.
  */
-export async function disconnectAdminDevices(
-  adminUserId: string,
+export async function disconnectDevices(
+  userId: string,
   currentSessionId: string,
   ref: string | null,
   meta: Meta,
   dbx: DB = defaultDb,
+  keepPush: { endpoint: string | null; id: string | null } = { endpoint: null, id: null },
 ): Promise<number> {
+  assertNotAssistance((m) => new AccountError(m));
   return withoutTenant(async () => {
-    await assertPlatformAdmin(adminUserId, dbx);
     return dbx.transaction(async (tx) => {
-      const groups = [...(await openGroups(adminUserId, tx, new Date()))].filter(
+      const groups = [...(await openGroups(userId, tx, new Date()))].filter(
         ([key, rows]) => (ref === null || key === ref) && !rows.some((r) => r.id === currentSessionId),
       );
       const rows = groups.flatMap(([, r]) => r);
-      if (!rows.length) return 0;
-      await tx.delete(S).where(
-        inArray(
-          S.id,
-          rows.map((r) => r.id),
-        ),
-      );
+      const P = schema.pushSubscriptions;
+      const subs =
+        ref === null ? await tx.select({ id: P.id, endpoint: P.endpoint }).from(P).where(eq(P.userId, userId)) : [];
+      const mute = subs.filter((x) => x.id !== keepPush.id && x.endpoint !== keepPush.endpoint).map((x) => x.id);
+      if (mute.length) await tx.delete(P).where(inArray(P.id, mute));
+      if (!rows.length && !mute.length) return 0;
+      if (rows.length)
+        await tx.delete(S).where(
+          inArray(
+            S.id,
+            rows.map((r) => r.id),
+          ),
+        );
       for (const r of rows.filter((x) => x.impersonator))
         await writeAudit(tx, {
           organizationId: r.organizationId,
-          userId: adminUserId,
+          userId: userId,
           action: "platform.assistance_end",
           entityType: "user",
           entityId: r.userId,
@@ -139,11 +158,11 @@ export async function disconnectAdminDevices(
         });
       await writeAudit(tx, {
         organizationId: null,
-        userId: adminUserId,
+        userId: userId,
         action: ref === null ? "account.sessions_revoked" : "account.device_disconnected",
         entityType: "user",
-        entityId: adminUserId,
-        after: { devices: groups.map(([, r]) => deviceLabel(r[0]!.userAgent)) },
+        entityId: userId,
+        after: { devices: groups.map(([, r]) => deviceLabel(r[0]!.userAgent)), notifications: mute.length },
         ip: meta.ip,
       });
       return groups.length;
@@ -152,16 +171,16 @@ export async function disconnectAdminDevices(
 }
 
 /** Oublie un appareil déjà utilisé et déconnecté ; un appareil encore connecté doit d'abord être déconnecté. */
-export async function forgetAdminDevice(
-  adminUserId: string,
+export async function forgetDevice(
+  userId: string,
   deviceId: string,
   meta: Meta & { userAgent: string | null },
   dbx: DB = defaultDb,
 ): Promise<boolean> {
+  assertNotAssistance((m) => new AccountError(m));
   return withoutTenant(async () => {
-    await assertPlatformAdmin(adminUserId, dbx);
-    const open = [...(await openGroups(adminUserId, dbx, new Date())).values()].flat();
+    const open = [...(await openGroups(userId, dbx, new Date())).values()].flat();
     if (open.some((r) => r.deviceId === deviceId)) return false;
-    return forgetKnownDevice(adminUserId, deviceId, meta, dbx);
+    return forgetKnownDevice(userId, deviceId, meta, dbx);
   });
 }

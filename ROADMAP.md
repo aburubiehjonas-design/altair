@@ -1,12 +1,16 @@
 # Feuille de route
 
-**23/12/2026 (v0.917)** : AltairPDF, « Caviarder » lit les images des pages qui ont aussi du texte et retire notes cachées et calques éteints (contre-audit du chantier 20).
+**23/12/2026 (v0.918)** : AltairPDF, « Caviarder » lit les images des pages qui ont aussi du texte et retire notes cachées et calques éteints (contre-audit du chantier 20).
 
+**23/12/2026 (v0.904)** : Marketing, audit 360° (chantier 04), tour 1 : publications vues par mois, idées qui préparent le texte et la photo, reprise d'un seul réseau, story modifiable, recherche des membres fidélité, doublons de clients justes.
 **23/12/2026 (v0.902)** : base de données : effacer un client fonctionne aussi après la restauration d'une sauvegarde.
 **23/12/2026 (v0.895)** : base de données : envois jamais enregistrés deux fois, données de deux restaurants impossibles à mélanger, tâches de nuit prêtes pour 1 000 restaurants.
 **23/12/2026 (v0.891)** : appli Planning (Mon espace) : planning gardé à l'écran sans réseau, envois jamais en double, liens plus grands au doigt.
 **23/12/2026 (v0.898)** : Réglages (audit 360°) : chaque réglage se trouve par son mot dans la recherche, sociétés et participations contrôlées, membres plus lisibles au téléphone.
 **23/12/2026 (v0.899)** : Google plus fiable : une fiche refusée n'arrête plus les autres restaurants, réponses et actualités refusées par Google signalées, bouton « Publier sur Google » sur un avis.
+**23/12/2026 (v0.909)** : Audit 360° Finance, lot A : trésorerie prévue avec salaires, cotisations, loyer et achats habituels ; TVA à venir, masse salariale du mois en cours, prévisions des jours fermés, comparaison au comptable et SIG corrigés.
+**23/12/2026 (v0.905)** : Administration ALTAIR (audit 360°) : Comptes, Journal, modules par client, conversion, résiliations, ressources du serveur ; inscriptions et boîte d'envoi de nouveau modifiables.
+**23/12/2026 (v0.906)** : Accueil (audit 360°, chantier 08) : chiffres clés comparés à l'an dernier, « En bref », journée, tâches Finance et Administratif, affichage personnel.
 **23/12/2026 (v0.887)** : Achats et Finance, tour 18 : prix unitaire sur une ligne dans la fiche commande (tablette), « Donnée manquante » serré sous un grand chiffre.
 **23/12/2026 (v0.884)** : Marketing, tour 10 : accessibilité (axe) des 59 pages Marketing, 3 défauts corrigés (graphique des notes au clavier, QR Fidélité).
 **23/12/2026 (v0.881)** : Achats et Finance, tour 17 : demandes d'avoir, compte de résultat et paramètres de masse salariale en cartes au téléphone (plus de colonne hors de l'écran).
@@ -606,3 +610,6 @@ Téléchargement réparé sur ordinateur, tablette et applications des stores ; 
 
 - Fait : factures Pennylane reliées aux commandes (`/finance/factures`), lignes lues dans le fichier de la facture ; « À payer » par échéance avec bon à payer (`/finance/a-payer`) ; « Mon argent » sur un écran (`/finance/mon-argent`) ; chiffres du comptable et SIG (`/finance/comptable`) ; pertes, marketing et plats à revoir en euros dans Mon argent ; contester une facture ou la marquer payée dans Pennylane, sur un clic.
 - Suite : essai avec le vrai jeton Pennylane de Jonas.
+
+## Mon compte (v0.908)
+- Fait : compte autonome pour tous les rôles (audit 360°, chantier 18). Suite : photo de profil.

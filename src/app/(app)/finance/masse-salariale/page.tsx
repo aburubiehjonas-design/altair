@@ -1,3 +1,4 @@
+import { PhoneTable } from "@/components/ui/phone-table";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
@@ -13,13 +14,14 @@ import { PayrollTrackingView } from "@/components/finance/payroll-tracking-view"
 import { PayrollSettings } from "@/components/finance/payroll-settings";
 import type { Figure } from "@/lib/finance";
 import { todayParis } from "@/lib/web/scope";
-import { payrollPeriod } from "@/lib/web/payroll-period";
+import { payrollPeriod, periodToDate } from "@/lib/web/payroll-period";
 import { loadScope } from "../../scope-data";
 import { SubmitOnChange } from "@/components/ui/submit-on-change";
 
 export const metadata: Metadata = { title: "Masse salariale" };
 /** Tablette en portrait : colonnes resserrées, « % CA prévu » sortait de l'écran (audit 23/12). */
 const TABLET_TIGHT = "md:max-xl:[&_td]:px-1.5 md:max-xl:[&_th]:px-1.5";
+const fr = (iso: string) => iso.split("-").reverse().join("/");
 const fig = (f: Figure | undefined) => (!f || f.value === null ? "Donnée manquante" : formatFigure(f));
 
 export default async function PayrollSettingsPage({
@@ -62,12 +64,16 @@ export default async function PayrollSettingsPage({
   const t = typeof tr === "string" ? null : tr;
   // Audit 100/100 C-04 : les salaires et cotisations lus dans les charges (saisies ou Pennylane), le même chiffre
   // que Mon argent et Résultat, s'affichent même sans coefficient ; aucun taux n'est jamais inventé.
-  const books = scope.establishmentIds.length
-    ? await getOperatingResult(s.ctx, est ? [est.id] : scope.establishmentIds, period).catch((e: unknown) => {
-        console.error("[masse salariale] charges illisibles", e);
-        return null;
-      })
-    : null;
+  // C19-005 : arrêté à aujourd'hui, comme Mon argent. Le mois entier de charges rapporté au CA des seuls jours passés
+  // gonflait le « Coût du personnel » (49 % au lieu de 37 % le 23 du mois).
+  const booksPeriod = periodToDate(period, today);
+  const books =
+    scope.establishmentIds.length && booksPeriod
+      ? await getOperatingResult(s.ctx, est ? [est.id] : scope.establishmentIds, booksPeriod).catch((e: unknown) => {
+          console.error("[masse salariale] charges illisibles", e);
+          return null;
+        })
+      : null;
   const noCoefficient = est !== null && !versions.some((v) => v.employerChargePct !== null);
   const overview = all
     ? await Promise.all(
@@ -140,8 +146,12 @@ export default async function PayrollSettingsPage({
             <FigureCard compact figure={books.laborCostRatio} lowerIsBetter />
           </div>
           <p className="mt-2 text-xs text-muted">
-            Charges « salaires et cotisations » de la période, saisies ou lues dans Pennylane : le même chiffre que Mon
-            argent et Résultat. Le suivi ci-dessous part, lui, des heures du planning et de la pointeuse.
+            Charges « salaires et cotisations »{" "}
+            {booksPeriod && booksPeriod.to !== period.to
+              ? `du ${fr(booksPeriod.from)} au ${fr(booksPeriod.to)}`
+              : "de la période"}
+            , saisies ou lues dans Pennylane : le même chiffre que Mon argent et Résultat. Le suivi ci-dessous part,
+            lui, des heures du planning et de la pointeuse.
           </p>
         </section>
       )}
@@ -166,7 +176,7 @@ export default async function PayrollSettingsPage({
           <CardTitle hint="Estimation par les heures : planning et pointeuse × taux horaire × (1 + charges patronales). Choisissez un établissement pour le détail jour par jour et le taux de charges.">
             Par établissement
           </CardTitle>
-          <table className={`${tableClass} ${TABLET_TIGHT}`}>
+          <PhoneTable className={`${tableClass} ${TABLET_TIGHT}`}>
             <thead>
               <tr>
                 <th>Établissement</th>
@@ -195,7 +205,7 @@ export default async function PayrollSettingsPage({
                 </tr>
               ))}
             </tbody>
-          </table>
+          </PhoneTable>
         </Card>
       ) : !est ? (
         <Alert tone="info" title="Aucun établissement accessible." />

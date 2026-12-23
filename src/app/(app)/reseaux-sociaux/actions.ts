@@ -11,6 +11,8 @@ import {
   cancelPost,
   chooseMetaPage,
   disconnectMeta,
+  getMetaStatus,
+  getPost,
   getSocialSettings,
   metaBack,
   pageHoursFrom,
@@ -226,12 +228,19 @@ export async function updatePostAction(_p: FormState, f: FormData): Promise<Form
 export async function approvePostAction(_p: FormState, f: FormData): Promise<FormState> {
   f = asForm(f);
   const s = await requirePage("marketing.manage");
+  let linked = false;
   try {
-    await approvePost(s.ctx, str(f, "id"));
+    const p = await getPost(s.ctx, str(f, "id"));
+    await approvePost(s.ctx, p.id);
+    linked = (await getMetaStatus(s.ctx, p.establishmentId)).state === "connected";
   } catch (e) {
     return fail(e);
   }
-  return done("Publication validée : elle partira à l'heure prévue dès que l'accès Meta sera actif.");
+  return done(
+    linked
+      ? "Publication validée : elle partira à l'heure prévue."
+      : "Publication validée : elle partira dès qu'Instagram et Facebook seront reliés (Réglages › Connexions).",
+  );
 }
 
 export async function cancelPostAction(_p: FormState, f: FormData): Promise<FormState> {

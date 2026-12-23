@@ -2,6 +2,7 @@
 import { redirect } from "next/navigation";
 import { requestMeta } from "@/lib/auth/session";
 import { ResetError, completePasswordReset, resetInfo } from "@/lib/services/account/password-reset";
+import { deliverAfterResponse } from "@/lib/web/mail-after";
 import { asForm, asText } from "@/lib/web/action-args";
 
 export type ResetState = { error: string | null };
@@ -20,7 +21,8 @@ export async function resetAction(_p: ResetState, f: FormData): Promise<ResetSta
   if (!token || token.length > 256) return { error: "Lien invalide." };
   if (password !== confirm) return { error: "Les mots de passe ne correspondent pas." };
   try {
-    await completePasswordReset(token, password, await requestMeta());
+    const r = await completePasswordReset(token, password, await requestMeta());
+    if (r.mailOrganizationId) deliverAfterResponse(r.mailOrganizationId);
   } catch (e) {
     if (e instanceof ResetError) return { error: e.message };
     console.error("[réinitialisation]", e);

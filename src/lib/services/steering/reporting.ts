@@ -530,6 +530,7 @@ export function operatingResultFromInputs(
     days: pi.days.filter((d) => ests.has(d.establishmentId)),
     bonuses: (pi.bonuses ?? []).filter((x) => ests.has(x.establishmentId)),
     contextDays: (pi.contextDays ?? []).filter((d) => ests.has(d.establishmentId)),
+    leaveDays: pi.leaveDays,
     versions: pi.versions.filter((v) => ests.has(v.establishmentId)),
     notes: pi.notes.filter((n) => ests.has(n.establishmentId)),
     // K-109 : sans « team.view », un établissement d'un seul salarié valorisé voit montants et heures masqués.

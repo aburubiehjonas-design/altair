@@ -14,6 +14,7 @@ import {
   regenerateRecoveryCodes,
 } from "@/lib/services/account/account";
 import { asForm } from "@/lib/web/action-args";
+import { deliverAfterResponse } from "@/lib/web/mail-after";
 
 export type FormState = { status: "idle" | "success" | "error"; message: string | null };
 export type EnrollState = FormState & {
@@ -45,9 +46,17 @@ export async function changePasswordAction(_p: FormState, f: FormData): Promise<
   if (!cur.success) return { status: "error", message: cur.error.issues[0]!.message };
   return guard(
     async () => {
-      await changePassword(s.user.id, { current: cur.data, next, keepSessionId: s.sessionId }, await requestMeta());
+      const r = await changePassword(
+        s.user.id,
+        { current: cur.data, next, keepSessionId: s.sessionId },
+        await requestMeta(),
+      );
+      if (r.mailOrganizationId) deliverAfterResponse(r.mailOrganizationId);
       revalidatePath("/profil");
-      return { status: "success", message: "Mot de passe modifié. Vos autres sessions ont été fermées." } as FormState;
+      return {
+        status: "success",
+        message: "Mot de passe modifié. Vos autres appareils ont été déconnectés.",
+      } as FormState;
     },
     { status: "idle", message: null },
   );
@@ -66,6 +75,7 @@ export async function changeLoginAction(_p: FormState, f: FormData): Promise<For
         await requestMeta(),
       );
       revalidatePath("/profil");
+      if (r.mailOrganizationId) deliverAfterResponse(r.mailOrganizationId);
       revalidatePath("/administration");
       const what = [r.emailChanged && "e-mail", r.usernameChanged && "nom d'utilisateur"].filter(Boolean).join(" et ");
       return {

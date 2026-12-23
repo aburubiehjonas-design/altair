@@ -3,6 +3,7 @@
  * Fonctions pures et testées. Les modèles s'appuient sur le Code du travail et la convention HCR (IDCC 1979) ;
  * ils doivent être relus une fois par l'expert-comptable ou le conseil de l'employeur avant usage.
  */
+import { horsAlphabetLatin } from "@/lib/format/sans-accent";
 import { D, Money, formatEUR } from "@/lib/finance";
 import type { Block } from "@/lib/documents/pdf";
 import { CDD_REASONS, categoryLabel, contractKindLabel } from "./hr";
@@ -239,7 +240,7 @@ export function missingFor(kind: HrDocKind, em: Employer, p: Person, c: Contract
   if (!em.siret && !em.siren) m.push("SIRET de l'établissement ou SIREN de la société");
   if (!em.address) m.push("Adresse de l'établissement");
   // Un nom en chinois, arabe ou cyrillique sortirait « ?? » dans le PDF (v0.885).
-  if (/(?!\p{Script=Latin})\p{L}/u.test(`${p.firstName}${p.lastName}${p.birthName}`))
+  if (horsAlphabetLatin(`${p.firstName}${p.lastName}${p.birthName}`))
     m.push("Nom et prénom du salarié en lettres latines, comme sur sa pièce d'identité ou son titre de séjour");
   if (kind === "contrat" || kind === "avenant") {
     if (!em.city) m.push("Ville de l'établissement");
