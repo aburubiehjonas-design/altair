@@ -1,4 +1,4 @@
-import { BellRing, Flame, PenLine, Snowflake, Tag, Thermometer, Wheat, Wind } from "lucide-react";
+import { BellRing, Flame, PenLine, Siren, Snowflake, Tag, Thermometer, Wheat, Wind } from "lucide-react";
 import { hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import { haccpNow } from "@/lib/services/haccp/haccp-now";
 import { haccpDailyGrid } from "@/lib/services/haccp/haccp-daily";
@@ -110,6 +110,18 @@ export async function TabletHome({
       icon: Wheat,
       alert: false,
     },
+    // C01-031 : un cuisinier devant sa tablette doit pouvoir signaler des clients malades ou un lot rappelé.
+    ...(hasPermission(ctx, "haccp.record")
+      ? [
+          {
+            href: `/haccp/alerte${q}`,
+            title: "Alerte sanitaire",
+            hint: "Clients malades, lot rappelé",
+            icon: Siren,
+            alert: false,
+          },
+        ]
+      : []),
   ];
   return (
     <div className="space-y-5" data-tablet-home>

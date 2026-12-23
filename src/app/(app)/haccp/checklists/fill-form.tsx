@@ -1,14 +1,14 @@
 "use client";
 import { shrinkInputPhoto } from "@/lib/web/shrink-photo";
-import { useActionState, useState } from "react";
+import { useState } from "react";
 import { Camera } from "lucide-react";
 import { submitChecklistAction } from "../actions";
 import { Alert } from "@/components/ui/primitives";
 import type { FormState } from "@/components/ui/action-form";
 import { useKeptSubmit } from "@/components/ui/kept-submit";
 import { checklistFromForm } from "@/lib/haccp/offline-actions";
-import { isOffline, keepOffline, useOfflineSent } from "../offline-sync";
-import { sansCoupure } from "@/lib/web/coupure-reseau";
+import { TECHNICAL_FAILURE, haccpWait, isOffline, keepOffline, useEnvoiGarde, useOfflineSent } from "../offline-sync";
+import { MESSAGE_COUPURE, avecDelai, estCoupureReseau, sansCoupure } from "@/lib/web/coupure-reseau";
 
 const idle: FormState = { status: "idle", message: null };
 type A = "oui" | "non" | "na";
@@ -32,7 +32,33 @@ export function ChecklistFillForm({
   establishmentId?: string;
   name?: string;
 }) {
-  const [s, action, pending] = useActionState(sansCoupure(submitChecklistAction), idle);
+  // v0.896 : Wi-Fi sans Internet ou serveur injoignable, la liste est gardée sur l'appareil comme en mode avion. Le même
+  // identifiant sert à l'envoi et à la copie gardée : jamais comptée deux fois.
+  const [ref, setRef] = useState(() => crypto.randomUUID());
+  const [s, action, pending] = useEnvoiGarde(
+    sansCoupure(async (prev: FormState, fd: FormData): Promise<FormState> => {
+      const hasPhoto = [...fd.values()].some((v) => typeof v !== "string" && v.size > 0);
+      const keep = (): FormState => {
+        // Une photo n'est pas gardée sur l'appareil : la liste reste à l'écran avec ses photos, à renvoyer.
+        if (hasPhoto || photoItems.length) return { status: "error", message: MESSAGE_COUPURE };
+        const a = checklistFromForm(fd, establishmentId, name, () => ref, new Date());
+        if (!a || !keepOffline(a)) return { status: "error", message: MESSAGE_COUPURE };
+        setOfflineMsg("Envoi impossible : liste gardée sur l'appareil, envoi au retour du réseau.");
+        setAnswers(items.map(() => null));
+        setPhotos(items.map(() => false));
+        setRef(crypto.randomUUID());
+        return { status: "idle", message: null };
+      };
+      try {
+        const r = await avecDelai(submitChecklistAction(prev, fd), haccpWait(fd));
+        return r?.status === "error" && r.message === TECHNICAL_FAILURE ? keep() : r;
+      } catch (e) {
+        if (estCoupureReseau(e)) return keep();
+        throw e;
+      }
+    }),
+    idle,
+  );
   const keptSubmit = useKeptSubmit(s, action);
   const [offlineMsg, setOfflineMsg] = useState<string | null>(null);
   useOfflineSent(() => setOfflineMsg(null));
@@ -48,33 +74,38 @@ export function ChecklistFillForm({
       );
       return;
     }
-    const a = checklistFromForm(
-      new FormData(e.currentTarget),
-      establishmentId,
-      name,
-      () => crypto.randomUUID(),
-      new Date(),
-    );
+    const a = checklistFromForm(new FormData(e.currentTarget), establishmentId, name, () => ref, new Date());
     if (!a) return;
     if (!keepOffline(a)) {
       setOfflineMsg("Pas de réseau et stockage indisponible : recommencez au retour du réseau.");
       return;
     }
-    setOfflineMsg("Pas de réseau : liste gardée sur l'appareil, envoi au retour du réseau.");
+    // Tour 3 : une photo facultative choisie n'est pas gardée ; on le dit, et le formulaire repart à vide (sinon l'ancienne
+    // photo partait avec la liste suivante).
+    setOfflineMsg(
+      photos.some(Boolean)
+        ? "Pas de réseau : liste gardée sur l'appareil sans les photos, envoi au retour du réseau."
+        : "Pas de réseau : liste gardée sur l'appareil, envoi au retour du réseau.",
+    );
+    e.currentTarget.reset();
     setAnswers(items.map(() => null));
+    setPhotos(items.map(() => false));
+    setRef(crypto.randomUUID());
   };
   const [answers, setAnswers] = useState<(A | null)[]>(items.map(() => null));
+  const [photos, setPhotos] = useState<boolean[]>(items.map(() => false));
   const done = answers.filter(Boolean).length;
   return (
     <form action={action} onSubmit={actionSubmit} className="space-y-3">
       <input type="hidden" name="templateId" value={templateId} />
+      <input type="hidden" name="clientRef" value={ref} />
       <input type="hidden" name="count" value={items.length} />
       <button
         type="button"
         onClick={() => setAnswers((a) => a.map((x) => x ?? "oui"))}
         className="h-11 w-full rounded-xl border border-border text-sm text-muted hover:text-fg bg-surface shadow-xs font-semibold hover:border-border-strong hover:bg-surface-2"
       >
-        Tout le reste en « Oui »
+        Tout le reste en «&nbsp;Oui&nbsp;»
       </button>
       <ol className="space-y-3">
         {items.map((label, i) => (
@@ -102,11 +133,15 @@ export function ChecklistFillForm({
               ))}
             </div>
             <label
-              className={`mt-3 flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border border-dashed px-3 text-sm ${photoItems.includes(i) ? "border-accent text-fg" : "border-border text-muted"}`}
+              className={`relative mt-3 flex min-h-12 cursor-pointer items-center gap-2 rounded-xl border border-dashed px-3 text-sm touch-manipulation focus-within:ring-2 focus-within:ring-accent ${photos[i] ? "border-success bg-success/8 text-fg" : photoItems.includes(i) ? "border-accent text-fg" : "border-border text-muted"}`}
             >
-              <Camera className="h-4 w-4 shrink-0" aria-hidden />
-              <span className="flex-1">
-                {photoItems.includes(i) ? "Photo de preuve (obligatoire)" : "Ajouter une photo (facultatif)"}
+              <Camera className="h-5 w-5 shrink-0" aria-hidden />
+              <span className="flex-1" data-photo-point={i}>
+                {photos[i]
+                  ? "Photo prise : toucher pour la refaire"
+                  : photoItems.includes(i)
+                    ? "Photo de preuve (obligatoire)"
+                    : "Ajouter une photo (facultatif)"}
               </span>
               <input
                 type="file"
@@ -114,8 +149,13 @@ export function ChecklistFillForm({
                 accept="image/jpeg,image/png,image/webp"
                 capture="environment"
                 aria-label={`Photo : ${label}`}
-                className="max-w-40 text-xs"
-                onChange={(e) => void shrinkInputPhoto(e.currentTarget)}
+                // Tour 3 : « Choisir le fichier, aucun fichier… » du navigateur débordait sur le texte ; tout le cadre se touche.
+                className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
+                onChange={(e) => {
+                  const taken = Boolean(e.currentTarget.files?.length);
+                  setPhotos((x) => x.map((v, k) => (k === i ? taken : v)));
+                  void shrinkInputPhoto(e.currentTarget);
+                }}
               />
             </label>
             {answers[i] === "non" && (
@@ -139,7 +179,7 @@ export function ChecklistFillForm({
         className="h-12 w-full rounded-xl border border-border px-3 text-sm text-fg"
       />
       {/* AP2-06 (v0.741) : message sur fond plein, le texte des cartes ne passe plus au travers. */}
-      <div className="sticky bottom-[calc(var(--tabbar-h)+0.5rem)] z-10 space-y-2 lg:bottom-4">
+      <div className="sticky bottom-[calc(var(--tabbar-h)+0.5rem)] z-10 space-y-2 lg:bottom-[calc(var(--tabbar-h)+1rem)]">
         <div aria-live="polite" className="rounded-tile bg-surface empty:hidden">
           {offlineMsg ? (
             <Alert tone="warning" title={offlineMsg} />
@@ -150,7 +190,7 @@ export function ChecklistFillForm({
         <button
           type="submit"
           disabled={pending || done < items.length}
-          className="h-14 w-full rounded-xl bg-accent text-base font-semibold text-white shadow-accent hover:bg-accent-strong disabled:opacity-50"
+          className="h-14 w-full rounded-xl bg-accent text-base font-semibold text-white shadow-accent hover:bg-accent-strong disabled:border disabled:border-border disabled:bg-surface-2 disabled:text-muted disabled:shadow-none"
         >
           {pending
             ? "Enregistrement…"

@@ -77,6 +77,13 @@ erDiagram
     bigint rows
     timestamptz created_at
   }
+  envois_uniques {
+    uuid cle
+    uuid user_id FK
+    uuid organization_id FK
+    jsonb resultat
+    timestamptz created_at
+  }
   file_downloads {
     uuid id PK
     uuid organization_id FK
@@ -208,6 +215,11 @@ erDiagram
     boolean signature_on_punch
     uuid service_user_id FK
   }
+  user_photos {
+    uuid user_id PK
+    bytea data
+    timestamptz updated_at
+  }
   users {
     uuid id PK
     text email
@@ -230,8 +242,10 @@ erDiagram
     boolean platform_purchasing
     text username
     boolean password_must_change
+    timestamptz photo_at
   }
   customers ||--o{ privacy_requests : "customer_id"
+  customers ||--o{ privacy_requests : "organization_id, customer_id"
   employees ||--o{ clock_pins : "employee_id"
   employees ||--o{ clock_pins : "organization_id, employee_id"
   employees ||--o{ privacy_requests : "employee_id"
@@ -239,12 +253,15 @@ erDiagram
   employees ||--o{ tablet_devices : "operator_employee_id"
   employees ||--o{ tablet_devices : "organization_id, operator_employee_id"
   establishments ||--o{ privacy_requests : "establishment_id"
+  establishments ||--o{ privacy_requests : "organization_id, establishment_id"
   establishments ||--o{ tablet_devices : "establishment_id"
+  establishments ||--o{ tablet_devices : "organization_id, establishment_id"
   known_devices ||--o{ sessions : "device_id"
   organizations ||--o{ account_invites : "organization_id"
   organizations ||--o{ audit_chain_checks : "organization_id"
   organizations ||--o{ audit_log : "organization_id"
   organizations ||--o{ clock_pins : "organization_id"
+  organizations ||--o{ envois_uniques : "organization_id"
   organizations ||--o{ file_downloads : "organization_id"
   organizations ||--o{ privacy_requests : "organization_id"
   organizations ||--o{ push_subscriptions : "organization_id"
@@ -258,6 +275,7 @@ erDiagram
   users ||--o{ account_invites : "user_id"
   users ||--o{ audit_log : "user_id"
   users ||--o{ clock_pins : "updated_by"
+  users ||--o{ envois_uniques : "user_id"
   users ||--o{ file_downloads : "user_id"
   users ||--o{ known_devices : "user_id"
   users ||--o{ mfa_challenges : "user_id"
@@ -271,3 +289,4 @@ erDiagram
   users ||--o{ sessions : "user_id"
   users ||--o{ tablet_devices : "created_by"
   users ||--o{ tablet_devices : "service_user_id"
+  users ||--o{ user_photos : "user_id"

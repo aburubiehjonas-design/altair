@@ -3,16 +3,17 @@
  * Mêmes règles : horodatage serveur, auteur enregistré, jamais modifié ni supprimé, annulation avec motif.
  * Exception encadrée en base : la fin d'un refroidissement ou d'une remise en température s'ajoute une seule fois.
  */
-import { parisDayBetween } from "@/lib/db/paris-day";
+import { serviceDayBetween } from "@/lib/db/service-day";
 import { and, asc, desc, eq, inArray, isNull, ne, or, sql } from "drizzle-orm";
 import { makeThumbnail, thumbnailCache } from "@/lib/files/thumb";
 import { z } from "zod";
+import { isCalendarDay } from "@/lib/format/date-heure";
 import { contient } from "@/lib/db/contient";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { HaccpError } from "@/lib/haccp/errors";
 import { correctiveTextProblem } from "@/lib/haccp/corrective-text";
-import { openRecordedNcTx } from "@/lib/services/haccp/haccp-corrective";
+import { closeForCancelledSourceTx, openRecordedNcTx } from "@/lib/services/haccp/haccp-corrective";
 import {
   PRODUCT_TEMP_KINDS,
   TRACE_USAGES,
@@ -73,7 +74,7 @@ export const traceSchema = z.object({
     .optional()
     .nullable()
     .transform((v) => v || null)
-    .refine((v) => v === null || /^\d{4}-\d{2}-\d{2}$/.test(v), "DLC invalide"),
+    .refine((v) => v === null || isCalendarDay(v), "DLC invalide"),
   usage: z.enum(TRACE_USAGES.map((u) => u.code) as [TraceUsage, ...TraceUsage[]], { message: "Utilisation invalide" }),
   lotNumber: optText(60),
   allergens: z.array(z.enum(ALLERGEN_CODES)).max(14).default([]),
@@ -306,7 +307,7 @@ export async function listTraces(
       and(
         eq(t.organizationId, ctx.organizationId),
         inArray(t.establishmentId, establishmentIds),
-        parisDayBetween(t.takenAt, period.from, period.to),
+        serviceDayBetween(t.takenAt, period.from, period.to),
         like
           ? or(
               contient(t.productLabel, like),
@@ -588,7 +589,8 @@ export async function finishProductTemperature(
   // Refroidissement rapide : courbe complète (points intermédiaires, sortie de zone de danger), v0.319.
   if (r.kind === "refroidissement") return finishCooling(ctx, input, now, dbx);
   const t = temp(input.temperature);
-  const minutes = Math.round((now.getTime() - new Date(r.startAt).getTime()) / 60_000);
+  // Minutes entamées comptées : 60 min 20 s dépasse une heure (arrondi au plus proche, c'était jugé conforme).
+  const minutes = Math.ceil((now.getTime() - new Date(r.startAt).getTime()) / 60_000);
   const check = productTempCheck(r.kind as ProductTempKind, r.startTemp, t, minutes);
   const action = input.correctiveAction?.trim() || null;
   if (!check.conform && !action)
@@ -665,7 +667,7 @@ export async function listProductTemperatures(
         opts.excludeKind ? ne(p.kind, opts.excludeKind) : undefined,
         opts.inProgressOnly
           ? and(eq(p.status, "en_cours"), isNull(p.cancelledAt))
-          : parisDayBetween(p.startAt, period.from, period.to),
+          : serviceDayBetween(p.startAt, period.from, period.to),
       ),
     )
     .orderBy(desc(p.startAt))
@@ -701,6 +703,11 @@ export async function cancelProductTemperature(ctx: AccessContext, id: string, r
       entityId: id,
       before: r,
       after: row,
+    });
+    await closeForCancelledSourceTx(tx, ctx, {
+      source: r.kind === "refroidissement" ? "refroidissement" : "temperature_produit",
+      sourceIds: [id],
+      why,
     });
   });
 }

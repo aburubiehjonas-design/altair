@@ -38,9 +38,9 @@ export default async function CustomerAnalysisPage({
         title="Analyse de la clientèle"
         description={`Sur les ${a.days} derniers jours (${fmt(a.period.from)} → ${fmt(a.period.to)}), calculée automatiquement sur les réservations rattachées aux fiches clients${f.identified ? " et croisée avec les ventes importées" : ""}. Aucune saisie.`}
       />
-      <div className="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="mb-6 grid grid-cols-2 gap-2 sm:gap-4 xl:grid-cols-4">
         {order.map((k) => (
-          <FigureCard key={k} figure={f[k]!} />
+          <FigureCard key={k} figure={f[k]!} compact />
         ))}
       </div>
 

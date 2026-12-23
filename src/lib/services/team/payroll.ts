@@ -4,17 +4,19 @@
  * repas pris sur place, absences par motif, pointages à valider. Export CSV pour le cabinet de paie.
  * Ce n'est pas un bulletin : les montants ne sont pas calculés ici.
  */
+import { groupBy } from "@/lib/cache/memo";
 import { and, asc, eq, gte, inArray, lte, ne } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPayrollRead, canAccessEstablishment, type AccessContext } from "@/lib/auth/permissions";
 import { ABSENCE_KINDS, addDays } from "@/lib/team/planning";
-import { chooseDayMinutes, dayNightMinutes } from "@/lib/team/day-hours";
+import { chooseDayMinutes, dayMinutesAfterMidnight, dayNightMinutes } from "@/lib/team/day-hours";
 import { departmentOf, publicHolidayOn } from "@/lib/forecast/calendar";
 import { serviceDay } from "@/lib/team/clock";
 import {
   EMPTY_SPLIT,
   addSplits,
   mondaysOfMonth,
+  paidLeaveThresholdMinutes,
   splitWeek,
   splitBeyondContract,
   splitWeekAcross,
@@ -48,14 +50,20 @@ export type PayrollRow = {
   upcomingMin: number;
   /** Minutes travaillées entre 22 h et 7 h (période de nuit HCR, RH-02). */
   nightMin: number;
-  /** Jours fériés travaillés (RH-02) : date, nom du jour, minutes. */
-  holidays: { date: string; label: string; minutes: number }[];
+  /**
+   * Jours fériés travaillés (RH-02) : date, nom du jour, minutes. Les heures suivent la journée où le service commence ;
+   * `afterMidnight` : minutes qui tombent le lendemain au calendrier. `eve` : service de la veille fini le jour férié
+   * (nuit du 31 décembre), donné à part pour que le cabinet décide.
+   */
+  holidays: { date: string; label: string; minutes: number; afterMidnight?: number; eve?: string }[];
   split: WeekSplit;
   /**
    * Part de `split` prévue au contrat et déjà payée dans le salaire mensuel (39 h : 36e à 39e heure, RHP-01, v0.596).
    * Les vraies heures supplémentaires à ajouter au bulletin sont `split − contractOt`.
    */
   contractOt: WeekSplit;
+  /** Congés payés des semaines du mois comptés dans le seuil des heures supplémentaires (ni travaillés, ni payés ici, C02-001). */
+  leaveThresholdMin: number;
   /** Heures sup converties en repos (réglage des congés) : hors des colonnes payées (RH-02). */
   restMin: number;
   /** Repos équivalent majoré de ces heures (PEO-09). */
@@ -239,6 +247,31 @@ export async function payrollMonth(ctx: AccessContext, establishmentId: string, 
         ])
       : [[], []];
 
+  // Audit vitesse du 23/12/2026 : rangés une fois par établissement, salarié et jour (avant : le mois refiltré à chaque case).
+  const cell = (est: string, employeeId: string | null, day: string) => `${est}|${employeeId}|${day}`;
+  const shiftsBy = groupBy([...shifts, ...otherShifts], (s) => cell(s.establishmentId, s.employeeId, s.date)),
+    eventsBy = groupBy([...events, ...otherEvents], (e) => cell(e.establishmentId, e.employeeId, e.day));
+
+  // Congés payés des semaines entières (pas du mois civil) : comptés dans le seuil des heures supplémentaires (C02-001).
+  const weekLeave = peopleIds.length
+    ? await dbx
+        .select({
+          employeeId: schema.planningAbsences.employeeId,
+          date: schema.planningAbsences.date,
+          part: schema.planningAbsences.part,
+        })
+        .from(schema.planningAbsences)
+        .where(
+          and(
+            eq(schema.planningAbsences.organizationId, ctx.organizationId),
+            inArray(schema.planningAbsences.employeeId, peopleIds),
+            eq(schema.planningAbsences.kind, "conge_paye"),
+            gte(schema.planningAbsences.date, from),
+            lte(schema.planningAbsences.date, to),
+          ),
+        )
+    : [];
+
   const rows: PayrollRow[] = people
     .map((p) => {
       const own = contracts.filter((x) => x.employeeId === p.id);
@@ -255,6 +288,7 @@ export async function payrollMonth(ctx: AccessContext, establishmentId: string, 
         holidays: [],
         split: EMPTY_SPLIT,
         contractOt: EMPTY_SPLIT,
+        leaveThresholdMin: 0,
         restMin: 0,
         restCreditMin: 0,
         elsewhereMin: 0,
@@ -275,10 +309,10 @@ export async function payrollMonth(ctx: AccessContext, establishmentId: string, 
         const parts: { date: string; establishmentId: string; minutes: number }[] = [];
         for (let i = 0; i < 7; i++) {
           const day = addDays(monday, i);
-          const mine = shifts.filter((s) => s.employeeId === p.id && s.date === day);
+          const mine = shiftsBy.get(cell(establishmentId, p.id, day)) ?? [];
           row.meals += mine.reduce((t, s) => t + (s.validatedAt ? s.meals : 0), 0);
           row.noShows += mine.filter((s) => s.validatedAt && s.noShow).length;
-          const ev = events.filter((e) => e.employeeId === p.id && e.day === day);
+          const ev = eventsBy.get(cell(establishmentId, p.id, day)) ?? [];
           // Même choix que la masse salariale estimée (FIN-PAYROLL-001), planning pris même non publié ici (préparation, signalé).
           const h = chooseDayMinutes(mine, ev, { plannedFallback: "any" });
           row.plannedMin += h.plannedMin;
@@ -306,7 +340,17 @@ export async function payrollMonth(ctx: AccessContext, establishmentId: string, 
           if (worked > 0) {
             row.nightMin += dayNightMinutes(mine, ev, h);
             const holiday = publicHolidayOn(day, department);
-            if (holiday) row.holidays.push({ date: day, label: holiday, minutes: worked });
+            const late = dayMinutesAfterMidnight(day, mine, ev, h);
+            if (holiday)
+              row.holidays.push({
+                date: day,
+                label: holiday,
+                minutes: worked,
+                ...(late > 0 ? { afterMidnight: late } : {}),
+              });
+            const next = addDays(day, 1);
+            const nextHoliday = late > 0 ? publicHolidayOn(next, department) : null;
+            if (nextHoliday) row.holidays.push({ date: next, label: nextHoliday, minutes: late, eve: day });
           }
           week += worked;
           if (worked > 0) parts.push({ date: day, establishmentId, minutes: worked });
@@ -314,8 +358,8 @@ export async function payrollMonth(ctx: AccessContext, establishmentId: string, 
           // shift resté après une mutation, ne déplace pas le seuil des heures supplémentaires ; il est signalé).
           for (const est of siblings) {
             const o = chooseDayMinutes(
-              otherShifts.filter((s) => s.establishmentId === est && s.employeeId === p.id && s.date === day),
-              otherEvents.filter((e) => e.establishmentId === est && e.employeeId === p.id && e.day === day),
+              shiftsBy.get(cell(est, p.id, day)) ?? [],
+              eventsBy.get(cell(est, p.id, day)) ?? [],
               { plannedFallback: "any" },
             );
             if (o.minutes <= 0) continue;
@@ -342,9 +386,17 @@ export async function payrollMonth(ctx: AccessContext, establishmentId: string, 
           }
         } else {
           const cm = wc?.kind === "extra" ? null : contractMin;
-          const ws = splitWeekAcross(parts, cm).get(establishmentId) ?? EMPTY_SPLIT;
+          const leaveMin = parts.length
+            ? paidLeaveThresholdMinutes(
+                cm,
+                weekLeave.filter((a) => a.employeeId === p.id && a.date >= monday && a.date <= sunday),
+                parts.map((x) => x.date),
+              )
+            : 0;
+          row.leaveThresholdMin += leaveMin;
+          const ws = splitWeekAcross(parts, cm, splitWeek, leaveMin).get(establishmentId) ?? EMPTY_SPLIT;
           // RHP-01 : part prévue au contrat = tout − ce qui dépasse la durée du contrat.
-          const beyond = splitWeekAcross(parts, cm, splitBeyondContract).get(establishmentId) ?? EMPTY_SPLIT;
+          const beyond = splitWeekAcross(parts, cm, splitBeyondContract, leaveMin).get(establishmentId) ?? EMPTY_SPLIT;
           row.contractOt = addSplits(row.contractOt, subSplits(ws, beyond));
           // RH-02 : heures sup converties en repos → jamais aussi dans les colonnes payées (pas de double compensation).
           if (overtimeAsRest && wc && wc.kind !== "extra") {

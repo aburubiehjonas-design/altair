@@ -6,11 +6,11 @@
 import { typedNumber } from "@/lib/format/nombre-saisi";
 import { mealValueFor } from "@/lib/team/meal-value";
 import { allFor } from "@/lib/db/concurrency";
-import { and, asc, desc, eq, gt, gte, inArray, isNotNull, lte, notInArray } from "drizzle-orm";
+import { and, asc, desc, eq, gt, gte, inArray, isNotNull, lte, notInArray, sql, type SQL } from "drizzle-orm";
 import { cache } from "react";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
-import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
+import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import {
   D,
   detectPayrollOverlap,
@@ -47,6 +47,8 @@ export interface PayrollCostInputs {
   bonuses: PayrollBonusInput[];
   /** Jours des semaines entières qui touchent la période, hors période : seuils des heures supplémentaires seulement. */
   contextDays: PayrollDayInput[];
+  /** Congés payés posés dans ces mêmes semaines : comptés dans le seuil des heures supplémentaires (C02-001). */
+  leaveDays: { employeeId: string; date: string; part: string }[];
 }
 
 const fullName = (e: { firstName: string; lastName: string; birthName: string }) =>
@@ -99,17 +101,35 @@ const shiftCols = () => {
     meals: s.meals,
   };
 };
-const eventCols = () => {
+/**
+ * Pointages d'une période, une ligne par salarié et par jour (PERF, audit vitesse 23/12/2026) : un restaurant de vingt
+ * personnes a 20 000 pointages par an ; regroupés par la base, il reste 6 000 lignes à transporter et à lire. L'heure est
+ * transmise en millisecondes, la précision d'une `Date` JavaScript.
+ */
+async function clockEventsByDay(
+  dbx: DB,
+  where: SQL | undefined,
+): Promise<{ establishmentId: string; employeeId: string; day: string; events: DayClockEvent[] }[]> {
   const c = schema.clockEvents;
-  return {
-    establishmentId: c.establishmentId,
-    employeeId: c.employeeId,
-    day: c.day,
-    kind: c.kind,
-    at: c.at,
-    status: c.status,
-  };
-};
+  const rows = await dbx
+    .select({
+      establishmentId: c.establishmentId,
+      employeeId: c.employeeId,
+      day: c.day,
+      packed: sql<string>`string_agg(floor(extract(epoch from ${c.at}) * 1000)::bigint || ',' || ${c.kind} || ',' || ${c.status}, ';' order by ${c.at})`,
+    })
+    .from(c)
+    .where(where)
+    .groupBy(c.establishmentId, c.employeeId, c.day)
+    .orderBy(sql`min(${c.at})`);
+  return rows.map(({ packed, ...r }) => ({
+    ...r,
+    events: packed.split(";").map((e) => {
+      const [ms, kind, status] = e.split(",") as [string, string, string];
+      return { at: new Date(Number(ms)), kind, status };
+    }),
+  }));
+}
 
 async function payrollCostInputsUncached(
   ctx: AccessContext,
@@ -118,7 +138,7 @@ async function payrollCostInputsUncached(
   dbx: DB = defaultDb,
 ): Promise<PayrollCostInputs> {
   if (!establishmentIds.length)
-    return { days: [], versions: [], notes: [], employeeNames: {}, bonuses: [], contextDays: [] };
+    return { days: [], versions: [], notes: [], employeeNames: {}, bonuses: [], contextDays: [], leaveDays: [] };
   const inPeriod = (d: string) => d >= period.from && d <= period.to;
   // Semaines entières (lundi → dimanche) qui touchent la période : une semaine coupée par la fin du mois garde ses heures
   // supplémentaires (FIN-011) ; les jours hors période ne sont jamais chiffrés.
@@ -156,19 +176,16 @@ async function payrollCostInputsUncached(
           ),
         ),
     () =>
-      dbx
-        .select(eventCols())
-        .from(c)
-        .where(
-          and(
-            eq(c.organizationId, ctx.organizationId),
-            inArray(c.establishmentId, establishmentIds),
-            gte(c.day, wide.from),
-            lte(c.day, wide.to),
-            inArray(c.status, ["ok", "a_valider"]),
-          ),
-        )
-        .orderBy(asc(c.at)),
+      clockEventsByDay(
+        dbx,
+        and(
+          eq(c.organizationId, ctx.organizationId),
+          inArray(c.establishmentId, establishmentIds),
+          gte(c.day, wide.from),
+          lte(c.day, wide.to),
+          inArray(c.status, ["ok", "a_valider"]),
+        ),
+      ),
     () =>
       dbx
         .select()
@@ -225,23 +242,20 @@ async function payrollCostInputsUncached(
               ),
             ),
         () =>
-          dbx
-            .select(eventCols())
-            .from(c)
-            .where(
-              and(
-                eq(c.organizationId, ctx.organizationId),
-                notInArray(c.establishmentId, establishmentIds),
-                inArray(c.employeeId, ids),
-                gte(c.day, wide.from),
-                lte(c.day, wide.to),
-                inArray(c.status, ["ok", "a_valider"]),
-              ),
-            )
-            .orderBy(asc(c.at)),
+          clockEventsByDay(
+            dbx,
+            and(
+              eq(c.organizationId, ctx.organizationId),
+              notInArray(c.establishmentId, establishmentIds),
+              inArray(c.employeeId, ids),
+              gte(c.day, wide.from),
+              lte(c.day, wide.to),
+              inArray(c.status, ["ok", "a_valider"]),
+            ),
+          ),
       ])
     : [[], []];
-  const [contracts, people] = ids.length
+  const [contracts, people, leaveDays] = ids.length
     ? await allFor(dbx, [
         () =>
           dbx
@@ -265,8 +279,25 @@ async function payrollCostInputsUncached(
             })
             .from(schema.employees)
             .where(and(eq(schema.employees.organizationId, ctx.organizationId), inArray(schema.employees.id, ids))),
+        () =>
+          dbx
+            .select({
+              employeeId: schema.planningAbsences.employeeId,
+              date: schema.planningAbsences.date,
+              part: schema.planningAbsences.part,
+            })
+            .from(schema.planningAbsences)
+            .where(
+              and(
+                eq(schema.planningAbsences.organizationId, ctx.organizationId),
+                inArray(schema.planningAbsences.employeeId, ids),
+                eq(schema.planningAbsences.kind, "conge_paye"),
+                gte(schema.planningAbsences.date, wide.from),
+                lte(schema.planningAbsences.date, wide.to),
+              ),
+            ),
       ])
-    : [[], []];
+    : [[], [], []];
 
   // Audit RH v0.631 (P1-6) : contrats rangés par salarié (dans l'ordre des dates de début) ; avant, chaque journée
   // reparcourait tous les contrats (22,9 s pour 3 000 salariés sur un mois, 63 000 journées).
@@ -278,6 +309,25 @@ async function payrollCostInputsUncached(
   }
   const contractOn = (emp: string, day: string) =>
     (contractsByEmp.get(emp) ?? []).filter((x) => isActiveOn(x, day)).at(-1) ?? null;
+  // PERF (audit vitesse 23/12/2026) : taux et durée ne dépendent que du contrat ; calculés une fois par contrat, pas par jour.
+  type Contract = (typeof contracts)[number];
+  type Pay = Pick<PayrollDayInput, "rate" | "rateMethod" | "contractWeeklyMinutes">;
+  const pays = new Map<Contract | null, Pay>();
+  const payOf = (k: Contract | null): Pay => {
+    const hit = pays.get(k);
+    if (hit) return hit;
+    const r = hourlyRateWithMethod(k);
+    const pay: Pay = {
+      rate: r ? r.rate.toFixed() : null,
+      rateMethod: r?.method ?? null,
+      contractWeeklyMinutes:
+        k && k.kind !== "extra" && k.weeklyHours
+          ? new D(k.weeklyHours).times(60).toDecimalPlaces(0, D.ROUND_HALF_UP).toNumber()
+          : null,
+    };
+    pays.set(k, pay);
+    return pay;
+  };
   const published = new Set(weeks.map((x) => `${x.establishmentId}|${x.weekStart}`));
   const groups = new Map<
     string,
@@ -290,7 +340,7 @@ async function payrollCostInputsUncached(
     return g;
   };
   for (const x of shifts) group(x.establishmentId, x.employeeId!, x.date).shifts.push(x);
-  for (const e of events) group(e.establishmentId, e.employeeId, e.day).events.push(e);
+  for (const e of events) group(e.establishmentId, e.employeeId, e.day).events.push(...e.events);
 
   const days: PayrollDayInput[] = [],
     contextDays: PayrollDayInput[] = [];
@@ -317,7 +367,7 @@ async function payrollCostInputsUncached(
   for (const e of otherEvents) {
     const k = `${e.establishmentId}|${e.employeeId}|${e.day}`;
     const g = elsewhere.get(k) ?? { shifts: [], events: [] };
-    g.events.push(e);
+    g.events.push(...e.events);
     elsewhere.set(k, g);
   }
   for (const [k, g] of elsewhere)
@@ -351,20 +401,14 @@ async function payrollCostInputsUncached(
     const target = inPeriod(g.day) ? days : contextDays;
     if (!inPeriod(g.day)) {
       if (!h.method || h.minutes <= 0 || (h.method === "planning" && real.has(`${g.emp}|${g.day}`))) continue;
-      const k = contractOn(g.emp, g.day);
-      const r = hourlyRateWithMethod(k);
+      const pay = payOf(contractOn(g.emp, g.day));
       contextDays.push({
         establishmentId: g.est,
         employeeId: g.emp,
         date: g.day,
         minutes: h.minutes,
         method: h.method,
-        rate: r ? r.rate.toFixed() : null,
-        rateMethod: r?.method ?? null,
-        contractWeeklyMinutes:
-          k && k.kind !== "extra" && k.weeklyHours
-            ? new D(k.weeklyHours).times(60).toDecimalPlaces(0, D.ROUND_HALF_UP).toNumber()
-            : null,
+        ...pay,
       });
       continue;
     }
@@ -378,20 +422,14 @@ async function payrollCostInputsUncached(
       continue;
     }
     // Contrat en vigueur ce jour-là (avenant : la version la plus récente qui couvre le jour).
-    const k = contractOn(g.emp, g.day);
-    const r = hourlyRateWithMethod(k);
+    const pay = payOf(contractOn(g.emp, g.day));
     target.push({
       establishmentId: g.est,
       employeeId: g.emp,
       date: g.day,
       minutes: h.minutes,
       method: h.method,
-      rate: r ? r.rate.toFixed() : null,
-      rateMethod: r?.method ?? null,
-      contractWeeklyMinutes:
-        k && k.kind !== "extra" && k.weeklyHours
-          ? new D(k.weeklyHours).times(60).toDecimalPlaces(0, D.ROUND_HALF_UP).toNumber()
-          : null,
+      ...pay,
     });
   }
   return {
@@ -408,6 +446,7 @@ async function payrollCostInputsUncached(
     })),
     employeeNames: Object.fromEntries(people.map((x) => [x.id, fullName(x)])),
     contextDays,
+    leaveDays,
     bonuses: [
       ...bonuses.map((x): PayrollBonusInput => ({
         establishmentId: x.establishmentId,
@@ -421,9 +460,13 @@ async function payrollCostInputsUncached(
   };
 }
 
-/** Versions des paramètres d'un établissement, la plus récente d'abord. */
+/**
+ * Versions des paramètres d'un établissement, la plus récente d'abord.
+ * Mêmes droits que le suivi de la masse salariale : « finance.view » ou « team.sensitive » (rôle RH, dont la page plantait).
+ */
 export async function getPayrollParameters(ctx: AccessContext, establishmentId: string, dbx: DB = defaultDb) {
-  assertPermission(ctx, "finance.view");
+  // Même règle que getPayrollTracking : le rôle RH (« team.sensitive ») lit RH › Masse salariale sans la Finance.
+  if (!hasPermission(ctx, "team.sensitive")) assertPermission(ctx, "finance.view");
   await requireEstablishment(ctx, establishmentId, dbx);
   const p = schema.payrollParameters;
   return dbx

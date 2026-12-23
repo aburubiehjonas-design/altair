@@ -1,11 +1,11 @@
 import Link from "next/link";
-import { CalendarCheck, ChevronRight, LayoutGrid, Lightbulb, PenLine } from "lucide-react";
+import { CalendarCheck, ChevronRight, CircleHelp, LayoutGrid, Lightbulb, PenLine, UserCog } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
 import { CORRECTION_FIELDS, myProfile } from "@/lib/services/team/employee-space";
 import { categoryLabel, contractKindLabel } from "@/lib/team/hr";
 import { otherToolsHref } from "@/lib/team/my-space";
 import { ActionForm } from "@/components/ui/action-form";
-import { EmptyState, Input, Label, Select } from "@/components/ui/primitives";
+import { Input, Label, Select } from "@/components/ui/primitives";
 import { PasswordForm } from "@/app/(app)/profil/forms";
 import { requestCorrectionAction, updateMyContactAction } from "../espace-actions";
 import { myMissingFields } from "@/lib/services/account/onboarding";
@@ -13,6 +13,7 @@ import { CompleteMyFile } from "./complete-file";
 import { formatPhone } from "@/lib/contact";
 import { logged } from "@/lib/fallback";
 import { testNotificationAction } from "@/app/(app)/notifications/actions";
+import { NotLinked } from "@/components/team/my-space/not-linked";
 
 export const metadata = { title: "Moi" };
 const day = (d: string | null | undefined) => (d ? d.split("-").reverse().join("/") : null);
@@ -49,16 +50,48 @@ export default async function MyProfilePage() {
   );
   // Idées et demandes à l'équipe ALTAIR : aussi pour un compte « Mon planning » seul, même sans fiche salarié reliée.
   const ideas = (
+    <>
+      {/* Audit 360° (chantier 17) : ce compte n'ouvre pas la page Aide d'ALTAIR, il a la sienne. */}
+      <Link
+        href="/mon-planning/aide"
+        className="mb-4 flex items-center gap-3 rounded-2xl border border-border bg-surface px-4 py-3 shadow-xs hover:border-border-strong"
+        data-mon-aide-link
+      >
+        <span className="flex-1 text-sm">
+          <span className="block font-semibold text-fg">
+            <CircleHelp aria-hidden className="inline h-4 w-4 -mt-0.5 shrink-0" /> Aide
+          </span>
+          <span className="block text-xs text-muted">Mes horaires, un congé, ma fiche de paie : comment faire</span>
+        </span>
+        <ChevronRight className="h-4 w-4 text-muted" aria-hidden />
+      </Link>
+      <Link
+        href="/idees?depuis=/mon-planning/moi"
+        className="mb-4 flex items-center gap-3 rounded-2xl border border-border bg-surface px-4 py-3 shadow-xs hover:border-border-strong"
+        data-idee-link
+      >
+        <span className="flex-1 text-sm">
+          <span className="block font-semibold text-fg">
+            <Lightbulb aria-hidden className="inline h-4 w-4 -mt-0.5 shrink-0" /> IA.LTAIR
+          </span>
+          <span className="block text-xs text-muted">Une fonction qui manque, un écran à changer</span>
+        </span>
+        <ChevronRight className="h-4 w-4 text-muted" aria-hidden />
+      </Link>
+    </>
+  );
+  // Audit 360° (C18-009) : identifiant, autres appareils, données et suppression du compte, aussi pour un salarié.
+  const account = (
     <Link
-      href="/idees?depuis=/mon-planning/moi"
+      href="/mon-planning/compte"
       className="mb-4 flex items-center gap-3 rounded-2xl border border-border bg-surface px-4 py-3 shadow-xs hover:border-border-strong"
-      data-idee-link
+      data-mon-compte-link
     >
       <span className="flex-1 text-sm">
         <span className="block font-semibold text-fg">
-          <Lightbulb aria-hidden className="inline h-4 w-4 -mt-0.5 shrink-0" /> IA.LTAIR
+          <UserCog aria-hidden className="inline h-4 w-4 -mt-0.5 shrink-0" /> Mon compte
         </span>
-        <span className="block text-xs text-muted">Une fonction qui manque, un écran à changer</span>
+        <span className="block text-xs text-muted">E-mail de connexion, autres appareils, mes données</span>
       </span>
       <ChevronRight className="h-4 w-4 text-muted" aria-hidden />
     </Link>
@@ -66,10 +99,11 @@ export default async function MyProfilePage() {
   if (!p)
     return (
       <>
-        <EmptyState title="Votre compte n'est relié à aucune fiche salarié">
-          Demandez à votre responsable d&apos;ouvrir votre accès depuis votre fiche.
-        </EmptyState>
-        <div className="mt-4">{ideas}</div>
+        <NotLinked title="Moi" />
+        <div className="mt-4">
+          {account}
+          {ideas}
+        </div>
         {password}
       </>
     );
@@ -114,6 +148,7 @@ export default async function MyProfilePage() {
         </span>
         <ChevronRight className="h-4 w-4 text-muted" aria-hidden />
       </Link>
+      {account}
       {ideas}
       <div className="grid gap-4 md:grid-cols-2 md:items-start">
         <section className={card}>
@@ -155,7 +190,12 @@ export default async function MyProfilePage() {
             <summary className="-my-3 cursor-pointer py-3 text-sm font-semibold text-accent">
               Demander une correction
             </summary>
-            <ActionForm action={requestCorrectionAction} submit="Envoyer à mon responsable" className="mt-3 space-y-3">
+            <ActionForm
+              action={requestCorrectionAction}
+              submit="Envoyer à mon responsable"
+              uneFois
+              className="mt-3 space-y-3"
+            >
               <div>
                 <Label htmlFor="cor-field" required>
                   Information à corriger
@@ -263,6 +303,12 @@ export default async function MyProfilePage() {
               minute.
             </p>
             <ActionForm action={testNotificationAction} submit="M'envoyer une notification d'essai" pending="Envoi…" />
+            <Link
+              href="/mon-planning/notifications/reglages"
+              className="mt-2 inline-flex min-h-11 items-center text-sm font-semibold text-accent hover:underline"
+            >
+              Choisir ce que je reçois
+            </Link>
           </section>
           {password}
           {other && (

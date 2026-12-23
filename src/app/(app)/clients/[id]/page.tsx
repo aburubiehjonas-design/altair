@@ -18,6 +18,7 @@ import { reservationsOpen } from "@/lib/reservations/links";
 import { viewOf } from "@/lib/modules/packs";
 import { formatPhone, sourceLabel, statusLabel, statusTone } from "@/lib/reservations/rules";
 import { todayParis } from "@/lib/web/scope";
+import { PhoneFold } from "@/components/ui/phone-fold";
 import { ActionForm } from "@/components/ui/action-form";
 import { Alert, Badge, Card, CardTitle, Input, Label, PageHeader } from "@/components/ui/primitives";
 import { fmtDateTime } from "@/lib/format/date-heure";
@@ -210,15 +211,17 @@ export default async function CustomerPage({
               Fiche
             </CardTitle>
             {canManage ? (
-              <ActionForm
-                action={updateCustomerAction}
-                hidden={{ id: c.id }}
-                submit="Enregistrer la fiche"
-                buttonClass={`${btn} w-full bg-accent text-white shadow-accent hover:bg-accent-strong sm:w-auto`}
-              >
-                <OpenedSince />
-                <CustomerFields c={c} knownTags={known.map((t) => t.tag)} />
-              </ActionForm>
+              <PhoneFold label="Modifier les coordonnées et les notes">
+                <ActionForm
+                  action={updateCustomerAction}
+                  hidden={{ id: c.id }}
+                  submit="Enregistrer la fiche"
+                  buttonClass={`${btn} w-full bg-accent text-white shadow-accent hover:bg-accent-strong sm:w-auto`}
+                >
+                  <OpenedSince />
+                  <CustomerFields c={c} knownTags={known.map((t) => t.tag)} />
+                </ActionForm>
+              </PhoneFold>
             ) : (
               <dl className="grid grid-cols-1 gap-3 text-sm sm:grid-cols-2">
                 {(

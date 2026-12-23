@@ -4,7 +4,9 @@ import { Download } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
 import { HISTORY_MODULES, haccpHistory, isHistoryModule } from "@/lib/services/haccp/haccp-history";
 import { Alert, Badge, Card, EmptyState, PageHeader, tableClass } from "@/components/ui/primitives";
+import { PhoneMore } from "@/components/ui/phone-more";
 import { ScopeFilter } from "@/components/shell/period-filter";
+import { serviceDay } from "@/lib/haccp/service-time";
 import { loadScope } from "../../scope-data";
 import { fmtDateTime } from "@/lib/format/date-heure";
 import { pluriel } from "@/lib/format/pluriel";
@@ -23,7 +25,7 @@ export default async function HaccpHistoryPage({
   const s = await requirePage("haccp.view");
   const sp = await searchParams;
   const one = (k: string) => (Array.isArray(sp[k]) ? sp[k]![0] : sp[k]) ?? "";
-  const scope = await loadScope(s.ctx, sp);
+  const scope = await loadScope(s.ctx, sp, { today: serviceDay(new Date()) });
   const m = isHistoryModule(one("m")) ? (one("m") as (typeof HISTORY_MODULES)[number]["code"]) : "temperatures";
   const mod = HISTORY_MODULES.find((x) => x.code === m)!;
   const q = one("q").trim().slice(0, 80);
@@ -134,37 +136,39 @@ export default async function HaccpHistoryPage({
         ) : (
           <>
             {/* Téléphone (v0.680) : une ligne par enregistrement au lieu d'un tableau où chaque nom passe sur 4 lignes. */}
-            <ul className="divide-y divide-border sm:hidden" data-history-list>
-              {shown.map((r) => (
-                <li key={r.id} className={`py-3 ${r.cancelledAt ? "opacity-50" : ""}`}>
-                  <div className="flex items-baseline justify-between gap-3">
-                    <p className="min-w-0 font-medium text-fg">{r.item}</p>
-                    <p className="num shrink-0 font-semibold text-fg">{r.value || "—"}</p>
-                  </div>
-                  {r.detail && <p className="text-xs text-muted">{r.detail}</p>}
-                  <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted">
-                    <span className="num">
-                      {r.hasTime === false ? fmtDateTime(r.at).slice(0, 10) : fmtDateTime(r.at)}
-                    </span>
-                    {scope.establishments.length > 1 && <span>· {r.establishmentName}</span>}
-                    {r.by && <span>· {r.by}</span>}
-                    {r.imported && <Badge tone="info">Importé</Badge>}
-                    {r.conform === null ? null : r.conform ? (
-                      <Badge tone="success">Conforme</Badge>
-                    ) : (
-                      <Badge tone="danger">Non conforme</Badge>
-                    )}
-                  </p>
-                  {r.action && <p className="mt-1 text-xs text-muted">Action : {r.action}</p>}
-                  {r.comment && <p className="mt-1 text-xs text-muted">{r.comment}</p>}
-                  {r.cancelledAt && (
-                    <p className="mt-1 text-xs">
-                      <Badge>annulé</Badge> {r.cancelReason}
+            <PhoneMore count={shown.length}>
+              <ul className="divide-y divide-border sm:hidden" data-history-list>
+                {shown.map((r) => (
+                  <li key={r.id} className={`py-3 ${r.cancelledAt ? "opacity-50" : ""}`}>
+                    <div className="flex items-baseline justify-between gap-3">
+                      <p className="min-w-0 font-medium text-fg">{r.item}</p>
+                      <p className="num shrink-0 font-semibold text-fg">{r.value || "—"}</p>
+                    </div>
+                    {r.detail && <p className="text-xs text-muted">{r.detail}</p>}
+                    <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted">
+                      <span className="num">
+                        {r.hasTime === false ? fmtDateTime(r.at).slice(0, 10) : fmtDateTime(r.at)}
+                      </span>
+                      {scope.establishments.length > 1 && <span>· {r.establishmentName}</span>}
+                      {r.by && <span>· {r.by}</span>}
+                      {r.imported && <Badge tone="info">Importé</Badge>}
+                      {r.conform === null ? null : r.conform ? (
+                        <Badge tone="success">Conforme</Badge>
+                      ) : (
+                        <Badge tone="danger">Non conforme</Badge>
+                      )}
                     </p>
-                  )}
-                </li>
-              ))}
-            </ul>
+                    {r.action && <p className="mt-1 text-xs text-muted">Action&nbsp;: {r.action}</p>}
+                    {r.comment && <p className="mt-1 text-xs text-muted">{r.comment}</p>}
+                    {r.cancelledAt && (
+                      <p className="mt-1 text-xs">
+                        <Badge>annulé</Badge> {r.cancelReason}
+                      </p>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </PhoneMore>
             <div className="hidden overflow-x-auto sm:block">
               <table className={tableClass}>
                 <thead>
@@ -187,7 +191,7 @@ export default async function HaccpHistoryPage({
                         {r.item}
                         {r.detail && <p className="text-xs text-muted">{r.detail}</p>}
                       </td>
-                      <td className="num">{r.value || "—"}</td>
+                      <td className="num whitespace-nowrap">{r.value || "—"}</td>
                       <td>
                         {r.conform === null ? (
                           <span className="text-xs text-muted">—</span>
@@ -196,7 +200,7 @@ export default async function HaccpHistoryPage({
                         ) : (
                           <Badge tone="danger">Non conforme</Badge>
                         )}
-                        {r.action && <p className="mt-1 max-w-64 text-xs text-muted">Action : {r.action}</p>}
+                        {r.action && <p className="mt-1 max-w-64 text-xs text-muted">Action&nbsp;: {r.action}</p>}
                         {r.comment && <p className="mt-1 max-w-64 text-xs text-muted">{r.comment}</p>}
                         {r.cancelledAt && (
                           <p className="mt-1 text-xs">

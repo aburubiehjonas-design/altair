@@ -99,7 +99,7 @@ export default async function ExpiryPage({
           Afficher
         </button>
       </form>
-      <div className="mb-6 grid gap-4 sm:grid-cols-3">
+      <div className="mb-6 grid grid-cols-2 gap-3 max-sm:[&>*]:p-4 max-sm:[&>*:last-child]:col-span-2 sm:grid-cols-3 sm:gap-4">
         <Card>
           <p className="text-xs text-muted">Dates dépassées</p>
           <p className="num mt-2 text-h2 font-bold leading-none tracking-[-0.035em]">
@@ -166,7 +166,10 @@ export default async function ExpiryPage({
                     </td>
                     <td className="num text-right">
                       {r.remaining === null ? (
-                        <span className="text-xs text-muted" title="Aucun inventaire validé : stock du produit inconnu">
+                        <span
+                          className="text-xs text-muted"
+                          title="Produit jamais compté, ou laissé vide au dernier inventaire : stock inconnu"
+                        >
                           Donnée manquante
                         </span>
                       ) : (

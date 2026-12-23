@@ -12,6 +12,7 @@ import {
   correctPublishedReplies,
   editScheduledReply,
   publishNow,
+  publishReply,
   replyToOldReviews,
   saveAutopublish,
 } from "@/lib/services/marketing/review-autopublish";
@@ -103,8 +104,21 @@ export async function publishNowAction(_p: FormState, f: FormData): Promise<Form
   refresh();
   return {
     status: "success",
-    message: "Publication au prochain passage (dans 15 minutes au plus, entre 8 h et 22 h).",
+    message: "Publication dans la minute, entre 8 h et 22 h.",
   };
+}
+
+/** « Publier sur Google » : la réponse relue par une personne part sur la fiche (K-224). Envoi public, confirmé à l'écran. */
+export async function publishReplyAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
+  const s = await requirePage("reviews.manage");
+  try {
+    await publishReply(s.ctx, str(f, "id"), str(f, "reply"), undefined, undefined, str(f, "replaces") || null);
+  } catch (e) {
+    return fail(e);
+  }
+  refresh();
+  return { status: "success", message: "Réponse en cours d'envoi : sur Google dans la minute, entre 8 h et 22 h." };
 }
 
 const parisTime = (d: Date) =>

@@ -64,17 +64,23 @@ function Promesses() {
           Capteurs connectés
         </h2>
         <p className="mt-1 text-sm text-muted">
-          La rigueur sur les huiles + les capteurs sur les frigos = un dossier HACCP solide.
+          Les sondes remplissent seules le registre des températures. Nettoyage, réceptions et huiles se notent toujours
+          à la main.
         </p>
       </div>
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 sm:gap-4 xl:grid-cols-4">
         {PROMESSES.map(({ icon: Icon, title, text }) => (
-          <div key={title} className="rounded-2xl border border-border bg-surface p-5 shadow-xs">
-            <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-accent-soft text-accent-text">
+          <div
+            key={title}
+            className="flex gap-3 rounded-2xl border border-border bg-surface p-3 shadow-xs sm:block sm:p-5"
+          >
+            <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-accent-soft text-accent-text">
               <Icon className="h-5 w-5" aria-hidden />
             </span>
-            <h3 className="mt-4 text-base font-semibold text-fg">{title}</h3>
-            <p className="mt-1.5 text-sm leading-relaxed text-muted">{text}</p>
+            <div>
+              <h3 className="text-base sm:mt-4 font-semibold text-fg">{title}</h3>
+              <p className="mt-1.5 text-sm leading-relaxed text-muted max-sm:mt-0.5 max-sm:leading-snug">{text}</p>
+            </div>
           </div>
         ))}
       </div>
@@ -109,7 +115,7 @@ export default async function SensorsPage({
         <EmptyState title="Aucun établissement accessible" />
       ) : (
         <div className="space-y-6">
-          <Promesses />
+          {!sensors.length && <Promesses />}
           <div className="flex flex-wrap gap-2">
             <a
               href={`/haccp/temperatures/export?e=${est.id}`}
@@ -136,9 +142,9 @@ export default async function SensorsPage({
           </div>
           <Alert tone="info" title="Connecteur prêt, aucun fabricant vérifié">
             ALTAIR reçoit les mesures sur une adresse sécurisée (une requête HTTPS par mesure, avec le jeton de la
-            sonde). Il faut une sonde ou une passerelle capable d&apos;envoyer ce type de requête : à vérifier sur la
-            documentation du fabricant avant tout achat. Une sonde muette depuis plus de {SENSOR_SILENT_MINUTES / 60} h
-            ouvre une action corrective.
+            sonde). Il faut une sonde ou une passerelle capable d&apos;envoyer ce type de requête&nbsp;: à vérifier sur
+            la documentation du fabricant avant tout achat. Une sonde muette depuis plus de {SENSOR_SILENT_MINUTES / 60}{" "}
+            h ouvre une action corrective.
           </Alert>
           <div className="grid grid-cols-1 gap-6 xl:grid-cols-[1.6fr_1fr]">
             <Card className="xl:self-start">
@@ -151,14 +157,18 @@ export default async function SensorsPage({
                 </EmptyState>
               ) : (
                 <div className="overflow-x-auto">
-                  <table className={tableClass}>
+                  <table data-cartes className={tableClass}>
                     <thead>
                       <tr>
                         <th>Sonde</th>
                         <th>Équipement</th>
                         <th>Dernière mesure</th>
                         <th>État</th>
-                        {canManage && <th></th>}
+                        {canManage && (
+                          <th>
+                            <span className="sr-only">Actions</span>
+                          </th>
+                        )}
                       </tr>
                     </thead>
                     <tbody>
@@ -170,11 +180,11 @@ export default async function SensorsPage({
                               jeton …{x.tokenHint} · 1 relevé conforme gardé / {x.keepEveryMinutes} min
                             </p>
                           </td>
-                          <td className="text-sm">
+                          <td data-label="Équipement" className="text-sm">
                             {equipmentName}
                             <p className="text-xs text-muted">{range}</p>
                           </td>
-                          <td className="text-sm">
+                          <td data-label="Dernière mesure" className="text-sm">
                             {x.lastSeenAt ? (
                               <>
                                 {x.lastTemperature?.replace(".", ",")} °C
@@ -184,7 +194,7 @@ export default async function SensorsPage({
                               <span className="text-muted">jamais reçue</span>
                             )}
                           </td>
-                          <td>
+                          <td data-label="État">
                             {x.archivedAt ? (
                               <Badge>archivée</Badge>
                             ) : silent ? (
@@ -269,7 +279,7 @@ export default async function SensorsPage({
                         <Input id="sn-keep" name="keepEveryMinutes" inputMode="numeric" defaultValue="15" />
                       </div>
                       <p className="text-xs text-muted">
-                        Toute mesure hors plage est toujours gardée. Adresse à donner à la passerelle :{" "}
+                        Toute mesure hors plage est toujours gardée. Adresse à donner à la passerelle&nbsp;:{" "}
                         <code>/api/haccp/sondes</code> (POST, JSON {'{ "temperature": "3.4" }'}).
                       </p>
                     </ActionForm>
@@ -278,6 +288,7 @@ export default async function SensorsPage({
               </PhoneFold>
             )}
           </div>
+          {sensors.length > 0 && <Promesses />}
         </div>
       )}
     </>

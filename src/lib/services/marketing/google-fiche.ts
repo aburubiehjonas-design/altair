@@ -3,7 +3,8 @@
  * - Chiffres de la fiche (vues Maps/Recherche, appels, itinéraires, site, réservations), recherches, infos : relevés par la
  *   synchronisation Google (API Performance et Information, au plus toutes les 12 h). Sans accès Google : « Donnée manquante ».
  * - Avis du mois face au mois dernier, répartition des étoiles, taux de réponse : avis Google enregistrés dans ALTAIR.
- * - Compteur « vers la note suivante » : note exacte (somme des avis lus quand ALTAIR les a tous, sinon note et total de Google).
+ * - Compteur « vers la note suivante » : note exacte (somme des avis lus quand ALTAIR les a tous, sinon note et total de Google,
+ *   y compris quand Google a supprimé des avis encore présents dans ALTAIR).
  * Lecture seule : `reviews.view`, établissement vérifié, aucune écriture.
  */
 import { and, eq, gte } from "drizzle-orm";
@@ -152,7 +153,7 @@ export async function getGoogleFiche(ctx: AccessContext, establishmentId: string
   const dbSum = allGoogle.reduce((a, r) => a + r.rating, 0);
   const g = location ? (cfg.rating ?? null) : null;
   const rating =
-    g && g.total > allGoogle.length
+    g && g.total !== allGoogle.length
       ? { average: g.average, total: g.total, source: "google" as const, at: g.at }
       : allGoogle.length
         ? { average: dbSum / allGoogle.length, total: allGoogle.length, source: "altair" as const, at: null }

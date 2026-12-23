@@ -22,6 +22,7 @@
 import { D } from "@/lib/finance/decimal";
 import { addDays } from "./planning";
 import { addMonths } from "./development";
+import { paidLeaveThresholdMinutes } from "./payroll";
 
 export type LeaveUnit = "ouvrables" | "ouvres";
 export const LEAVE_UNITS: { code: LeaveUnit; label: string; hint: string }[] = [
@@ -100,6 +101,14 @@ export function cpDayValue(a: LeaveAbsence, unit: LeaveUnit): D {
   const d = dow(a.date);
   if (d === 0 || (unit === "ouvres" && d === 6)) return ZERO;
   return partValue(a.part);
+}
+
+/** Jours de CP décomptés pour une période posée d'un bloc (« 8.00 »). */
+export function cpDaysBetween(r: { startDate: string; endDate: string; part: string }, unit: LeaveUnit): string {
+  let total = ZERO;
+  for (let d = r.startDate; d <= r.endDate; d = addDays(d, 1))
+    total = total.plus(cpDayValue({ date: d, kind: "conge_paye", part: r.part }, unit));
+  return total.toFixed(2);
 }
 
 export interface CpMonth {
@@ -206,12 +215,19 @@ export function computeCp(input: {
       if (last >= today) break;
       const days = Number(last.slice(8, 10));
       let weight = ZERO,
-        reduced = ZERO;
+        reduced = ZERO,
+        full = 0;
       for (let k = 1; k <= days; k++) {
         const day = `${month}-${String(k).padStart(2, "0")}`;
         if (!eligibleContracts.some((c) => covers(c, day))) continue;
+        // Jour sans absence : 1 entier, compté à part (audit vitesse du 23/12/2026, mêmes totaux).
+        const off = byDay.get(day);
+        if (!off) {
+          full++;
+          continue;
+        }
         let w = new D(1);
-        for (const a of byDay.get(day) ?? []) {
+        for (const a of off) {
           const part = partValue(a.part);
           if (CP_NOT_ACCRUING.has(a.kind)) w = w.minus(part);
           else if (a.kind === "maladie") w = w.minus(part.times(new D(1).minus(SICK_RATIO)));
@@ -219,6 +235,7 @@ export function computeCp(input: {
         if (w.lt(1)) reduced = reduced.plus(new D(1).minus(D.max(w, ZERO)));
         weight = weight.plus(D.max(w, ZERO));
       }
+      weight = weight.plus(full);
       const acquired = rate.times(weight).div(days);
       raw = raw.plus(acquired);
       countedThrough = last;
@@ -288,6 +305,8 @@ export function computeCp(input: {
 export interface RcWeek {
   monday: string;
   workedMin: number;
+  /** Jours où des heures ont été faites : un congé posé en plus de 5 jours travaillés ne compte pas dans le seuil. */
+  workedDates?: readonly string[];
 }
 export interface RcWeekCredit {
   monday: string;
@@ -320,9 +339,11 @@ const contractWeekMin = (contracts: readonly LeaveContract[], day: string) => {
 export function overtimeRestMinutes(
   workedMin: number,
   contractWeekMinutes: number | null = null,
+  leaveMin = 0,
 ): { overtimeMin: number; creditMin: number } {
-  const w = Math.max(0, Math.round(workedMin));
-  const from = Math.max(35 * 60, contractWeekMinutes ?? 0);
+  // Congés payés de la semaine : comptés dans le seuil, jamais crédités eux-mêmes (C02-001).
+  const w = Math.max(0, Math.round(workedMin)) + leaveMin;
+  const from = Math.max(35 * 60, contractWeekMinutes ?? 0, leaveMin);
   const part = (lo: number, hi: number) => Math.max(0, Math.min(w, hi) - Math.max(lo, from));
   const ot10 = part(35 * 60, 39 * 60);
   const ot20 = part(39 * 60, 43 * 60);
@@ -348,7 +369,13 @@ export function computeRc(input: {
       const contractMin =
         contractWeekMin(input.contracts, addDays(w.monday, 6)) ?? contractWeekMin(input.contracts, w.monday);
       if (contractMin === null) continue;
-      const r = overtimeRestMinutes(w.workedMin, contractMin);
+      const sunday = addDays(w.monday, 6);
+      const leaveMin = paidLeaveThresholdMinutes(
+        contractMin,
+        input.absences.filter((a) => a.kind === "conge_paye" && a.date >= w.monday && a.date <= sunday),
+        w.workedDates ?? [],
+      );
+      const r = overtimeRestMinutes(w.workedMin, contractMin, leaveMin);
       if (r.creditMin > 0) {
         weeks.push({ monday: w.monday, workedMin: w.workedMin, ...r });
         acquired += r.creditMin;

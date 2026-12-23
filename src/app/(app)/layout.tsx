@@ -1,8 +1,7 @@
-import { pluriel } from "@/lib/format/pluriel";
 import "../globals.css";
 import Link from "next/link";
 import { closureDate } from "@/lib/services/account/account-closure";
-import { Bell, FlaskConical, LifeBuoy, LogOut } from "lucide-react";
+import { FlaskConical, LifeBuoy, LogOut } from "lucide-react";
 import { AssistanceTimeLeft } from "@/components/shell/assistance-time-left";
 import { requestPath, requirePage } from "@/lib/auth/session";
 import { ROLE_LABEL, hasPermission } from "@/lib/auth/permissions";
@@ -27,24 +26,23 @@ import { COOKIE_ANNONCE_ERREURS, SUIVI_ERREURS_DEBUT, SUIVI_ERREURS_DEBUT_LABEL 
 import { OrgSwitcher } from "@/components/shell/org-switcher";
 import { organizationSwitchGroups } from "./switch-groups";
 import { logoutAction } from "../login/actions";
+import { Avatar, photoUrl } from "@/components/shell/avatar";
 import { InstalledAppField } from "@/components/shell/installed-app-field";
 import { OperatorBar } from "../tablette/operator-bar";
 import { HaccpWhoBar, HaccpWhoGate } from "../tablette/haccp-who-bar";
 import { haccpPeople } from "@/lib/services/account/tablets";
 import { todayParis } from "@/lib/web/scope";
-import { DeviceLogout } from "@/components/shell/device-logout";
 import { Suspense } from "react";
+import { FloatingDetails, RestaurantWatch, SessionWatch } from "@/components/shell/plus-tard";
 import { KeepSearch } from "@/components/shell/keep-search";
 import { KeepInput } from "@/components/shell/keep-input";
-import { SessionWatch } from "@/components/shell/session-watch";
-import { RestaurantWatch } from "@/components/shell/restaurant-watch";
 import { KeepScroll } from "@/components/shell/keep-scroll";
 import { NavProgress } from "@/components/shell/nav-progress";
 import { TabletTabs } from "../tablette/tablet-tabs";
 import { KeepAwake } from "@/components/pwa/keep-awake";
 import { headers, cookies } from "next/headers";
+import { peutDemander } from "@/lib/ialtair/droits";
 import { storeAppAllows, storeAppFromUserAgent } from "@/lib/pwa/store-apps";
-import { StoreAppLinkGuard } from "@/components/shell/store-app-link-guard";
 import { listEstablishments } from "@/lib/services/account/structure";
 import {
   ESTABLISHMENT_COOKIE,
@@ -53,14 +51,24 @@ import {
 } from "@/lib/web/establishment-choice";
 import { RestaurantSwitcher, type RestaurantGroup } from "@/components/shell/restaurant-switcher";
 import { Breadcrumbs } from "@/components/shell/breadcrumbs";
-import { DayWatch, AppPushBridge, PullToRefresh, StoreAppFiles } from "@/components/shell/store-app-only";
+import {
+  DayWatch,
+  AppPushBridge,
+  DeviceLogout,
+  PullToRefresh,
+  StoreAppFiles,
+  StoreAppLinkGuard,
+} from "@/components/shell/store-app-only";
 import { StoreAppUpdate } from "@/components/shell/store-app-update";
 import { RefusalNotice } from "@/components/shell/refusal-notice";
 import { REFUSAL_COOKIE } from "@/lib/actions/refusal";
+import { NotificationBell } from "@/components/notifications/bell";
+import { WebPushKeep } from "@/components/notifications/web-push-keep";
 import { isPlanningOnly } from "@/lib/team/access-parts";
 import { ScrollRegions } from "@/components/shell/scroll-regions";
 import { AccountMenu } from "@/components/shell/account-menu";
 import { IdeaLink } from "@/components/shell/idea-link";
+import { HelpTrigger, PageHelp } from "@/components/help/page-help";
 import { QuickSearch } from "@/components/shell/quick-search";
 import { switchRestaurantAction } from "./restaurant-actions";
 
@@ -93,6 +101,8 @@ export default async function AppLayout({ children }: { children: React.ReactNod
             {s.tablet.device.mode === "achats" ? "Achats" : "HACCP"}
           </span>
           <span className="ml-auto" />
+          {/* Audit 360° (chantier 17) : la cuisine a aussi l'aide de sa page, sans quitter la tablette. */}
+          {!needPerson && <HelpTrigger variant="icon" tablet />}
           <div className="hidden min-w-0 sm:block">
             <OperatorBar
               name={s.tablet.operator?.name ?? s.user.displayName}
@@ -114,6 +124,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         <main className="mx-auto max-w-[1400px] px-4 pb-24 pt-6 lg:px-8">
           <Suspense fallback={null}>
             <KeepScroll />
+            <FloatingDetails />
             <ScrollRegions />
             <KeepAwake />
             <DayWatch />
@@ -133,6 +144,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         ) : (
           <TabletTabs />
         )}
+        <PageHelp tablet />
       </div>
     );
   }
@@ -233,29 +245,14 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     <div className="flex shrink-0 items-center gap-0.5">
       {/* Recherche discrète (UX-05, accord du porteur 15/12/2026) : loupe + Ctrl K, pages et fiches selon les droits ; rien pour un salarié ni dans une application des stores. */}
       {!storeApp && nav.search && <QuickSearch categories={categories} userId={s.user.id} />}
-      <IdeaLink />
+      <IdeaLink assistant={!storeApp && !planningOnly && !s.tablet && peutDemander(s.ctx)} />
+      {!planningOnly && <HelpTrigger variant="icon" />}
       {/* Application Commande des stores : pas de cloche en haut à droite (demande du porteur, 12/12/2026, v0.381). */}
       {/* Compte « Mon planning » seul (audit des applis AP-09) : les notifications le renverraient à son pointage. */}
-      {storeApp?.code !== "commande" && !planningOnly && (
-        <Link
-          href="/notifications"
-          className="relative grid h-9 w-9 place-items-center rounded-full text-muted hover:bg-surface/70 hover:text-fg pointer-coarse:h-11 pointer-coarse:w-11"
-          title="Notifications"
-          aria-label={notes ? `Notifications : ${pluriel(notes, "non lue", "non lues")}` : "Notifications"}
-        >
-          <Bell className="h-[18px] w-[18px]" aria-hidden />
-          {notes > 0 && (
-            <span
-              aria-hidden
-              className="absolute right-0.5 top-0.5 grid h-5 min-w-5 place-items-center rounded-full bg-aube px-1 text-xs font-bold text-white"
-            >
-              {notes > 99 ? "99+" : notes}
-            </span>
-          )}
-        </Link>
-      )}
+      {storeApp?.code !== "commande" && !planningOnly && <NotificationBell initial={notes} />}
       <AccountMenu
         initials={initials(s.user.displayName)}
+        photo={photoUrl(s.user.id, s.user.photoAt)}
         name={s.user.displayName}
         role={ROLE_LABEL[s.ctx.role]}
         pagesOpen={!planningOnly}
@@ -284,14 +281,13 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       <Link
         href="/profil"
         className="flex min-w-0 flex-1 items-center gap-2 rounded-xl px-1 py-1 hover:bg-surface/70"
-        title="Mon profil"
+        title="Mon compte"
       >
-        <span
-          aria-hidden
-          className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-accent font-display text-xs font-bold text-white"
-        >
-          {initials(s.user.displayName)}
-        </span>
+        <Avatar
+          initials={initials(s.user.displayName)}
+          photo={photoUrl(s.user.id, s.user.photoAt)}
+          className="h-8 w-8 font-display text-xs"
+        />
         <span className="nav-label min-w-0">
           <span className="block truncate text-meta font-semibold text-fg">{s.user.displayName}</span>
           <span className="block truncate text-xs text-muted">{ROLE_LABEL[s.ctx.role]}</span>
@@ -469,22 +465,31 @@ export default async function AppLayout({ children }: { children: React.ReactNod
               {!storeApp && <SessionWatch owner={`${s.user.id}:${s.org.id}`} />}
               {!storeApp && <RestaurantWatch owner={`${s.user.id}:${s.org.id}`} chosen={chosenRestaurant} />}
               <KeepScroll />
+              <FloatingDetails />
               <ScrollRegions />
               <NavProgress />
             </Suspense>
             {storeApp && <StoreAppUpdate />}
             {storeApp && <PullToRefresh />}
             {storeApp && <AppPushBridge />}
+            {!storeApp && !s.assistance && <WebPushKeep userId={s.user.id} orgId={s.org.id} />}
             {storeApp && <StoreAppLinkGuard code={storeApp.code} />}
             {storeApp && <StoreAppFiles />}
             <RefusalNotice name={REFUSAL_COOKIE} value={refusal} />
             <Breadcrumbs categories={categories} />
             {children}
+            {/* Audit 360° (chantier 17) : au téléphone, l'en-tête est plein ; l'aide de la page est au bout de la page. */}
+            {!planningOnly && (
+              <div className="mt-8 flex justify-center print:hidden sm:hidden">
+                <HelpTrigger variant="line" />
+              </div>
+            )}
           </main>
           {/* Jamais de numéro de version en bas des pages (demande de Jonas, v0.508) : il reste seulement dans le menu « Nouveautés » du super-admin. */}
           <div aria-hidden className="print:hidden pb-[calc(var(--tabbar-h)+3.5rem)]" />
         </div>
       </div>
+      {!planningOnly && <PageHelp />}
       {platformConsole ? (
         <TabBar tabs={[]} />
       ) : (

@@ -2,6 +2,7 @@
  * Planning (lot 4, étape 2) : shifts, repos et absences, duplication et publication de semaine, contrôles HCR, compteurs.
  * Lecture : team.view. Écriture : team.manage. Toute écriture est auditée et marque la semaine « modifiée depuis publication ».
  */
+import { withVisibleKinds } from "@/lib/team/absence-privacy";
 import { nomFichier } from "@/lib/format/sans-accent";
 import { typedNumber } from "@/lib/format/nombre-saisi";
 import { heuresSaisies } from "@/lib/format/heures-saisies";
@@ -12,7 +13,7 @@ import { allFor } from "@/lib/db/concurrency";
 import { and, asc, eq, gte, inArray, isNull, lte, ne, or, sql, type SQL } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
-import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
+import { assertPermission, canReadPayroll, hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import { D, chargeRateAt } from "@/lib/finance";
 import { contractChains, isActiveOn } from "@/lib/team/hr";
 import {
@@ -57,6 +58,7 @@ import {
 } from "@/lib/team/planning-month-pdf";
 import { fmtCents, monthDeductions } from "@/lib/services/team/payroll-deductions";
 import { departmentOf, publicHolidayOn } from "@/lib/forecast/calendar";
+import { holidaysInLeave, type LeaveHoliday } from "@/lib/team/leave-holidays";
 import { writeAudit } from "@/lib/services/core/audit";
 import { dejaSaisi, unSeulGeste } from "@/lib/services/core/double-geste";
 import {
@@ -401,6 +403,26 @@ export async function setAbsence(
       after: { from, until, kind: input.kind, part },
     });
   });
+  // Congé payé posé sur un jour férié : compté comme un congé, le responsable en est averti (audit 360°, C02-011).
+  return { holidays: await countedHolidays(ctx, e.establishmentId, { ...input, part, from, until }, dbx) };
+}
+
+async function countedHolidays(
+  ctx: AccessContext,
+  establishmentId: string,
+  a: { kind: string; part: string; from: string; until: string },
+  dbx: DB,
+): Promise<LeaveHoliday[]> {
+  const range = { kind: a.kind, part: a.part, startDate: a.from, endDate: a.until };
+  if (a.kind !== "conge_paye" || a.part !== "journee") return [];
+  const [r] = await dbx
+    .select({ postalCode: schema.establishments.postalCode, unit: schema.leaveSettings.cpUnit })
+    .from(schema.establishments)
+    .leftJoin(schema.leaveSettings, eq(schema.leaveSettings.establishmentId, schema.establishments.id))
+    .where(
+      and(eq(schema.establishments.id, establishmentId), eq(schema.establishments.organizationId, ctx.organizationId)),
+    );
+  return holidaysInLeave(range, r?.unit === "ouvres" ? "ouvres" : "ouvrables", departmentOf(r?.postalCode));
 }
 
 export async function removeAbsence(ctx: AccessContext, id: string, dbx: DB = defaultDb) {
@@ -689,6 +711,31 @@ function permitCheck(e: Parameters<typeof employeeWorkPermits>[0]): string | nul
 
 /** Semaine complète d'un établissement : salariés présents, shifts, absences, alertes HCR, compteurs et coût brut estimé. */
 export async function getWeek(ctx: AccessContext, establishmentId: string, anyDate: string, dbx: DB = defaultDb) {
+  return hidePay(ctx, await fullWeek(ctx, establishmentId, anyDate, dbx));
+}
+
+/**
+ * Paie d'une personne (chantier 13, C13-008) : coût ÷ heures donnait le taux horaire de chacun à qui voit seulement
+ * l'équipe. Sans lecture de la paie, ni taux, ni coût par salarié, ni montants du contrat ; les totaux restent.
+ */
+function hidePay<W extends Awaited<ReturnType<typeof fullWeek>>>(ctx: AccessContext, w: W) {
+  const paySeen = canReadPayroll(ctx);
+  if (paySeen) return { ...w, paySeen };
+  const bare = <C extends object | null>(c: C): C => (c ? { ...c, hourlyRateGross: null, monthlyGross: null } : c);
+  return {
+    ...w,
+    paySeen,
+    rows: w.rows.map((r) => ({
+      ...r,
+      rate: null,
+      cost: null,
+      contract: bare(r.contract),
+      contractByDay: Object.fromEntries(Object.entries(r.contractByDay).map(([d, c]) => [d, bare(c)])),
+    })),
+  };
+}
+
+async function fullWeek(ctx: AccessContext, establishmentId: string, anyDate: string, dbx: DB) {
   assertPermission(ctx, "team.view");
   await requireEstablishment(ctx, establishmentId, dbx);
   const monday = mondayOf(isoDate.parse(anyDate)),
@@ -766,7 +813,7 @@ export async function getWeek(ctx: AccessContext, establishmentId: string, anyDa
         .orderBy(...empOrder)
     : localEmps;
   const empIds = emps.map((e) => e.id);
-  const [contracts, absences] = empIds.length
+  const [contracts, allAbsences] = empIds.length
     ? await allFor(dbx, [
         () => dbx.select().from(schema.employeeContracts).where(inArray(schema.employeeContracts.employeeId, empIds)),
         () =>
@@ -782,6 +829,7 @@ export async function getWeek(ctx: AccessContext, establishmentId: string, anyDa
             ),
       ])
     : [[], []];
+  const absences = withVisibleKinds(ctx, allAbsences);
   // Présents : sous contrat au moins un jour de la semaine, ou déjà planifiés.
   const all = emps.map((e) => {
     const own = contracts.filter((c) => c.employeeId === e.id);
@@ -1651,7 +1699,9 @@ export async function weekPerformance(
   anyDate: string,
   dbx: DB = defaultDb,
 ) {
-  const w = await getWeek(ctx, establishmentId, anyDate, dbx);
+  const w = await fullWeek(ctx, establishmentId, anyDate, dbx);
+  // Coût d'un jour : un jour où une seule personne travaille donne son taux ; réservé à la paie ou à la finance (C13-008).
+  const laborSeen = canReadPayroll(ctx) || hasPermission(ctx, "finance.view");
   const canSales = hasPermission(ctx, "sales.view");
   const sales = canSales
     ? await dbx
@@ -1764,9 +1814,10 @@ export async function weekPerformance(
       : null,
   };
   return {
-    week: w,
+    week: hidePay(ctx, w),
     canSales,
-    days,
+    laborSeen,
+    days: laborSeen ? days : days.map((d) => ({ ...d, plannedCost: null, realCost: null, costPct: null })),
     salesDaysCount: salesDays.length,
     loaded,
     totals: {
@@ -2345,7 +2396,8 @@ export async function monthPlanningData(
   ctx: AccessContext,
   establishmentId: string,
   month: string,
-  opts: { now?: Date } = {},
+  /** `screen` : vue Mois à l'écran (v0.898), sans les colonnes du comptable (bande d'heures, acomptes, signatures). */
+  opts: { now?: Date; screen?: boolean } = {},
   dbx: DB = defaultDb,
 ) {
   assertPermission(ctx, "team.view");
@@ -2418,7 +2470,7 @@ export async function monthPlanningData(
       ]
     : local;
   const ids = emps.map((e) => e.id);
-  const [contracts, absences] = ids.length
+  const [contracts, allAbsences] = ids.length
     ? await allFor(dbx, [
         () => dbx.select().from(schema.employeeContracts).where(inArray(schema.employeeContracts.employeeId, ids)),
         () =>
@@ -2435,6 +2487,7 @@ export async function monthPlanningData(
             ),
       ])
     : [[], []];
+  const absences = withVisibleKinds(ctx, allAbsences);
   const fr = (d: string, o: Intl.DateTimeFormatOptions) =>
     new Intl.DateTimeFormat("fr-FR", { timeZone: "UTC", ...o }).format(new Date(`${d}T12:00:00Z`));
   const now = opts.now ?? new Date();
@@ -2496,6 +2549,9 @@ export async function monthPlanningData(
         team: e.team,
         sort: `${e.lastName.toLowerCase()} ${e.firstName.toLowerCase()}`,
         row: {
+          id: e.id,
+          team: e.team,
+          minutes,
           bank: undefined as string | undefined,
           name: `${e.firstName} ${e.lastName}`,
           contract: covering[0]?.weeklyHours ? `${String(Number(covering[0].weeklyHours)).replace(".", ",")}h` : "",
@@ -2508,7 +2564,7 @@ export async function monthPlanningData(
     })
     .filter((x): x is NonNullable<typeof x> => !!x);
   // Bande d'heures activée : solde du compteur à la fin de la semaine du dernier jour du mois.
-  if (await hourBankEnabled(ctx, establishmentId, dbx)) {
+  if (!opts.screen && (await hourBankEnabled(ctx, establishmentId, dbx))) {
     const bank = new Map((await hourBankBalances(ctx, establishmentId, last, {}, dbx)).map((b) => [b.id, b.balance]));
     for (const x of rows) {
       const m = bank.get(x.id) ?? 0;
@@ -2516,7 +2572,7 @@ export async function monthPlanningData(
     }
   }
   // Acomptes et saisies sur salaire du mois (v0.267) : montants individuels, seulement pour la direction et la comptable.
-  if (hasPermission(ctx, "team.sensitive")) {
+  if (!opts.screen && hasPermission(ctx, "team.sensitive")) {
     const ded = await monthDeductions(ctx, [establishmentId], month, dbx);
     for (const x of rows) {
       const d = ded.get(x.id);
@@ -2525,12 +2581,14 @@ export async function monthPlanningData(
     }
   }
   // v0.323 : signature du mois par salarié (dernière colonne + page de preuve), demande de Jonas du 11/12 (contrôle URSSAF).
-  const sigs = await monthSignatures(
-    ctx,
-    rows.map((x) => x.id),
-    month,
-    dbx,
-  );
+  const sigs: Awaited<ReturnType<typeof monthSignatures>> = opts.screen
+    ? new Map()
+    : await monthSignatures(
+        ctx,
+        rows.map((x) => x.id),
+        month,
+        dbx,
+      );
   const at = (d: Date) =>
     d
       .toLocaleString("fr-FR", {
@@ -2627,40 +2685,69 @@ export async function monthPlanningXlsx(
 
 /* ───────────── Compteurs de la colonne salarié : cumul d'heures depuis le 1er janvier ───────────── */
 
+type YearDone = { byWeek: Map<string, number>; first: string | null };
 /**
- * Écart cumulé (heures faites − heures du contrat) par salarié, du 1er janvier (ou du début du contrat) jusqu'à la fin
- * de la semaine affichée. Même règle que la paie : heures validées, sinon pointées, sinon planifiées. Contrat sans durée
- * hebdomadaire : null.
- * Indicateur de gestion : ni la paie, ni un décompte d'heures supplémentaires.
+ * PERF (audit vitesse 23/12/2026, chantier 10) : additionner un an de shifts et de pointages était plus de la moitié du
+ * travail de la base sous la charge, refait à chaque ouverture du planning. Le résultat d'un salarié est gardé en mémoire
+ * avec l'empreinte de ses lignes (nombre et somme des `xmin`, le numéro de transaction que PostgreSQL change à chaque
+ * ajout ou modification) : une ligne ajoutée, modifiée ou supprimée change l'empreinte, et ce salarié est recalculé. Aucune
+ * durée de validité, aucun chiffre ancien affiché.
  */
+const YEAR_DONE = new Map<string, { print: string; done: YearDone }>();
+const YEAR_DONE_MAX = 3000;
 
-export async function cumulativeBalances(
-  ctx: AccessContext,
-  establishmentId: string,
-  anyDate: string,
-  dbx: DB = defaultDb,
-) {
-  assertPermission(ctx, "team.view");
-  await requireEstablishment(ctx, establishmentId, dbx);
-  const monday = mondayOf(isoDate.parse(anyDate)),
-    sunday = addDays(monday, 6);
-  // Semaines entières de l'année de leur lundi, comme la bande d'heures et la paie : la semaine du Nouvel An n'est pas coupée.
-  const yearStart = hourBankYearStart(hourBankYear(monday));
-  const emps = await dbx
-    .select({ id: schema.employees.id })
-    .from(schema.employees)
-    .where(
-      and(
-        eq(schema.employees.organizationId, ctx.organizationId),
-        eq(schema.employees.establishmentId, establishmentId),
-      ),
-    );
-  const ids = emps.map((e) => e.id);
-  const out = new Map<string, { minutes: number; since: string } | null>();
-  if (!ids.length) return out;
+async function yearDone(ctx: AccessContext, ids: string[], from: string, to: string, dbx: DB) {
+  // Dans une transaction, deux modifications portent le même numéro : calcul direct, sans mémoire.
+  if (dbx !== defaultDb) return yearDoneUncached(ctx, ids, from, to, dbx);
+  const S = schema.shifts,
+    C = schema.clockEvents;
+  // L'empreinte est lue AVANT les données : un changement entre les deux sera vu à la lecture suivante.
+  const print = sql<string>`count(*) || ':' || coalesce(sum(xmin::text::bigint), 0)`;
+  const [shiftPrints, clockPrints] = await allFor(dbx, [
+    () =>
+      dbx
+        .select({ id: S.employeeId, print })
+        .from(S)
+        .where(
+          and(eq(S.organizationId, ctx.organizationId), inArray(S.employeeId, ids), gte(S.date, from), lte(S.date, to)),
+        )
+        .groupBy(S.employeeId),
+    () =>
+      dbx
+        .select({ id: C.employeeId, print })
+        .from(C)
+        .where(
+          and(eq(C.organizationId, ctx.organizationId), inArray(C.employeeId, ids), gte(C.day, from), lte(C.day, to)),
+        )
+        .groupBy(C.employeeId),
+  ]);
+  const shiftBy = new Map(shiftPrints.map((r) => [r.id, r.print])),
+    clockBy = new Map(clockPrints.map((r) => [r.id, r.print]));
+  const out = new Map<string, YearDone>(),
+    stale: string[] = [];
+  const key = (id: string) => `${ctx.organizationId}|${from}|${id}`;
+  const printOf = (id: string) => `${shiftBy.get(id) ?? "-"}|${clockBy.get(id) ?? "-"}`;
+  for (const id of ids) {
+    const hit = YEAR_DONE.get(key(id));
+    if (hit?.print === printOf(id)) out.set(id, hit.done);
+    else stale.push(id);
+  }
+  if (!stale.length) return out;
+  const fresh = await yearDoneUncached(ctx, stale, from, to, dbx);
+  if (YEAR_DONE.size + stale.length > YEAR_DONE_MAX) YEAR_DONE.clear();
+  for (const id of stale) {
+    const done = fresh.get(id) ?? { byWeek: new Map<string, number>(), first: null };
+    YEAR_DONE.set(key(id), { print: printOf(id), done });
+    out.set(id, done);
+  }
+  return out;
+}
+
+/** Minutes faites par salarié et par lundi du `from` au `to`, et premier jour planifié ou pointé de chacun. */
+async function yearDoneUncached(ctx: AccessContext, ids: string[], from: string, to: string, dbx: DB) {
   const S = schema.shifts;
   // Jours d'un week-end de changement d'heure : la durée réelle d'un shift validé y suit le temps écoulé (calcul en JS).
-  const dst = dstWeekendDays(yearStart, sunday);
+  const dst = dstWeekendDays(from, to);
   // Heures murales "HH:MM" en minutes, comme toMinutes ; fin ≤ début = lendemain, comme span/workedMinutes.
   const tm = (c: SQL) => sql`(substr(${c},1,2)::int*60+substr(${c},4,2)::int)`;
   const wall = (a: SQL, b: SQL, brk: SQL) =>
@@ -2692,8 +2779,7 @@ export async function cumulativeBalances(
     noShow: boolean;
     validatedAt: Date | null;
   };
-  const [contracts, shiftRows, absences, clockedDays] = await allFor(dbx, [
-    () => dbx.select().from(schema.employeeContracts).where(inArray(schema.employeeContracts.employeeId, ids)),
+  const [shiftRows, clockedDays] = await allFor(dbx, [
     // Une année de shifts lue une fois et additionnée par salarié et par semaine dans la base (~1 000 lignes au lieu de
     // ~14 000 par page) ; les rares lignes à part (changement d'heure, heure mal formée) reviennent telles quelles.
     async () =>
@@ -2707,7 +2793,7 @@ export async function cumulativeBalances(
               ids.map((i) => sql`${i}::uuid`),
               sql`, `,
             )})
-            and date >= ${yearStart}::date and date <= ${sunday}::date)
+            and date >= ${from}::date and date <= ${to}::date)
         select employee_id as "employeeId", to_char(date_trunc('week', date)::date, 'YYYY-MM-DD') as "monday",
           to_char(min(date), 'YYYY-MM-DD') as "first",
           sum(case when validated_at is null then ${wall(st, en, sql`break_minutes`)} when no_show then 0
@@ -2727,23 +2813,6 @@ export async function cumulativeBalances(
         minutes: number | null;
         odd: Odd | null;
       }[],
-    () =>
-      dbx
-        .select({
-          employeeId: schema.planningAbsences.employeeId,
-          date: schema.planningAbsences.date,
-          kind: schema.planningAbsences.kind,
-          part: schema.planningAbsences.part,
-        })
-        .from(schema.planningAbsences)
-        .where(
-          and(
-            eq(schema.planningAbsences.organizationId, ctx.organizationId),
-            inArray(schema.planningAbsences.employeeId, ids),
-            gte(schema.planningAbsences.date, yearStart),
-            lte(schema.planningAbsences.date, sunday),
-          ),
-        ),
     // Journées pointées pas entièrement validées (ou sans shift) : pointages et shifts regroupés par jour dans la base, une
     // ligne par journée au lieu d'une par pointage (K-830).
     async () =>
@@ -2757,7 +2826,7 @@ export async function cumulativeBalances(
               ids.map((i) => sql`${i}::uuid`),
               sql`, `,
             )})
-            and day >= ${yearStart}::date and day <= ${sunday}::date
+            and day >= ${from}::date and day <= ${to}::date
           group by 1, 2, 3), s as materialized (
           select employee_id, establishment_id, date, bool_and(validated_at is not null) as done,
             json_agg(json_build_object('date', to_char(date, 'YYYY-MM-DD'), 'startTime', start_time, 'endTime', end_time,
@@ -2769,7 +2838,7 @@ export async function cumulativeBalances(
               ids.map((i) => sql`${i}::uuid`),
               sql`, `,
             )})
-            and date >= ${yearStart}::date and date <= ${sunday}::date
+            and date >= ${from}::date and date <= ${to}::date
           group by 1, 2, 3)
         select p.employee_id as "employeeId", to_char(p.day, 'YYYY-MM-DD') as "day", p.punches as "punches",
           coalesce(s.shifts, '[]'::json) as "shifts"
@@ -2807,6 +2876,66 @@ export async function cumulativeBalances(
     }, 0);
     addDone(d.employeeId, mondayOf(d.day), clocked - counted, d.day);
   }
+  const out = new Map<string, YearDone>();
+  for (const id of ids)
+    out.set(id, { byWeek: doneBy.get(id) ?? new Map<string, number>(), first: firstShift.get(id) ?? null });
+  return out;
+}
+
+/**
+ * Écart cumulé (heures faites − heures du contrat) par salarié, du 1er janvier (ou du début du contrat) jusqu'à la fin
+ * de la semaine affichée. Même règle que la paie : heures validées, sinon pointées, sinon planifiées. Contrat sans durée
+ * hebdomadaire : null.
+ * Indicateur de gestion : ni la paie, ni un décompte d'heures supplémentaires.
+ */
+
+export async function cumulativeBalances(
+  ctx: AccessContext,
+  establishmentId: string,
+  anyDate: string,
+  dbx: DB = defaultDb,
+) {
+  assertPermission(ctx, "team.view");
+  await requireEstablishment(ctx, establishmentId, dbx);
+  const monday = mondayOf(isoDate.parse(anyDate)),
+    sunday = addDays(monday, 6);
+  // Semaines entières de l'année de leur lundi, comme la bande d'heures et la paie : la semaine du Nouvel An n'est pas coupée.
+  const yearStart = hourBankYearStart(hourBankYear(monday)),
+    yearEnd = addDays(hourBankYearStart(hourBankYear(monday) + 1), -1);
+  const emps = await dbx
+    .select({ id: schema.employees.id })
+    .from(schema.employees)
+    .where(
+      and(
+        eq(schema.employees.organizationId, ctx.organizationId),
+        eq(schema.employees.establishmentId, establishmentId),
+      ),
+    );
+  const ids = emps.map((e) => e.id);
+  const out = new Map<string, { minutes: number; since: string } | null>();
+  if (!ids.length) return out;
+  // L'année entière (semaines à venir comprises) : changer de semaine relit la même mémoire ; la boucle s'arrête au lundi affiché.
+  const [contracts, doneOf, absences] = await allFor(dbx, [
+    () => dbx.select().from(schema.employeeContracts).where(inArray(schema.employeeContracts.employeeId, ids)),
+    () => yearDone(ctx, ids, yearStart, yearEnd, dbx),
+    () =>
+      dbx
+        .select({
+          employeeId: schema.planningAbsences.employeeId,
+          date: schema.planningAbsences.date,
+          kind: schema.planningAbsences.kind,
+          part: schema.planningAbsences.part,
+        })
+        .from(schema.planningAbsences)
+        .where(
+          and(
+            eq(schema.planningAbsences.organizationId, ctx.organizationId),
+            inArray(schema.planningAbsences.employeeId, ids),
+            gte(schema.planningAbsences.date, yearStart),
+            lte(schema.planningAbsences.date, sunday),
+          ),
+        ),
+  ]);
   const absencesBy = new Map<string, Map<string, typeof absences>>();
   for (const a of absences) {
     if (!a.employeeId) continue;
@@ -2818,13 +2947,14 @@ export async function cumulativeBalances(
   }
   for (const id of ids) {
     const own = contracts.filter((c) => c.employeeId === id);
-    const myDone = doneBy.get(id) ?? new Map<string, number>(),
+    const done = doneOf.get(id),
+      myDone = done?.byWeek ?? new Map<string, number>(),
       myAbs = absencesBy.get(id) ?? new Map<string, typeof absences>();
     let total = 0,
       since: string | null = null,
       unknown = false;
     // Le compteur démarre à la première semaine planifiée dans ALTAIR (shift ou absence) : avant, les heures ne sont pas connues.
-    const first = [...(firstShift.has(id) ? [firstShift.get(id)!] : []), ...myAbs.keys()].sort()[0];
+    const first = [...(done?.first ? [done.first] : []), ...myAbs.keys()].sort()[0];
     if (!first) {
       out.set(id, null);
       continue;

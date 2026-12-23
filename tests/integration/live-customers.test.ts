@@ -260,7 +260,17 @@ describe("fiches clients", () => {
       name: "Gerard",
       email: "anne.gerard@example.com",
     });
-    expect((await possibleDuplicates(A.ctx, a.id)).map((d) => d.id)).toContain(b.id);
+    // Audit 360° (C04-014) : même nom mais autre prénom = une autre personne ; même téléphone écrit autrement = doublon.
+    const other = await createCustomer(A.ctx, { lastName: "Gérard", firstName: "Paul" });
+    const initial = await createCustomer(A.ctx, { lastName: "Gerard", firstName: "A." });
+    // Fiche plus ancienne que le contrôle à la création : numéro écrit autrement.
+    const [samePhone] = await db
+      .insert(schema.customers)
+      .values({ organizationId: A.org.id, lastName: "Durand", phone: "+33 6 77 77 77 71" })
+      .returning({ id: schema.customers.id });
+    const twins = (await possibleDuplicates(A.ctx, a.id)).map((d) => d.id);
+    expect(twins).toEqual(expect.arrayContaining([b.id, initial.id, samePhone!.id]));
+    expect(twins).not.toContain(other.id);
     await expect(mergeCustomers(A.ctx, a.id, a.id)).rejects.toThrow(/différentes/);
     await expect(mergeCustomers(B.ctx, a.id, b.id)).rejects.toThrow(/introuvable/);
     const moved = await mergeCustomers(A.ctx, a.id, b.id);

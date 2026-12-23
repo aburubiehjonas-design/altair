@@ -9,7 +9,7 @@ export type ModuleSettingsLink = { href: string; label: string; hint: string; pe
 export type ModuleSettingsCard = {
   module: string;
   label: string;
-  tone: "haccp" | "achats" | "rh" | "marketing";
+  tone: "haccp" | "achats" | "rh" | "marketing" | "finance";
   links: readonly ModuleSettingsLink[];
 };
 
@@ -112,7 +112,34 @@ export const MODULE_SETTINGS: readonly ModuleSettingsCard[] = [
         href: "/reputation/actualites/reglages",
         label: "Actualités Google automatiques",
         hint: "Publications sur votre fiche Google",
-        permission: "marketing.view",
+        permission: "reviews.view",
+      },
+    ],
+  },
+  {
+    // Audit 360° C07-013 (23/12/2026) : ces deux pages de réglages n'étaient atteintes que depuis leur module.
+    module: "rh",
+    label: "RH",
+    tone: "rh",
+    links: [
+      {
+        href: "/rh/trames",
+        label: "Trames de contrat",
+        hint: "Vos modèles de CDI, CDD et extras",
+        permission: "team.view",
+      },
+    ],
+  },
+  {
+    module: "ventes",
+    label: "Ventes",
+    tone: "finance",
+    links: [
+      {
+        href: "/ventes/reglages",
+        label: "Familles et services",
+        hint: "Familles de produits, midi et soir",
+        permission: "sales.view",
       },
     ],
   },

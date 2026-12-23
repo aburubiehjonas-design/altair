@@ -1,3 +1,4 @@
+import { ClearOfflineCopy } from "@/components/pwa/offline-planning";
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import Link from "next/link";
@@ -8,12 +9,15 @@ import { getQrEnabled } from "@/lib/services/team/clock";
 import { kioskBoard } from "@/lib/services/team/emargement";
 import { TABLET_HOME, TABLET_MODE_LABEL } from "@/lib/services/account/tablets";
 import { ShiftKiosk } from "../(app)/pointeuse/borne/shift-kiosk";
+import { ANCIENNES_ACTIONS } from "../(app)/pointeuse/borne/compat";
 import { KioskQr } from "../(app)/pointeuse/borne/qr";
 import { pairAction } from "./actions";
 import { QrScanner } from "@/components/scan/qr-scanner";
 import { DeviceLogout } from "@/components/shell/device-logout";
 import { headers } from "next/headers";
 import { storeAppFromUserAgent, storeAppPairingMode } from "@/lib/pwa/store-apps";
+import { CURRENT_RELEASE } from "@/lib/releases";
+import { KeepAwake } from "@/components/pwa/keep-awake";
 import { StoreAppUpdate } from "@/components/shell/store-app-update";
 import { StoreAppFiles } from "@/components/shell/store-app-files";
 
@@ -56,6 +60,8 @@ export default async function TabletPage({
               , valable 15 minutes.
             </p>
           </div>
+          {/* Appareil déconnecté : la réception commencée (et toute page gardée) ne se montre pas à la personne suivante. */}
+          {deconnecte === "1" && <ClearOfflineCopy />}
           {deconnecte === "1" && (
             <p role="status" className="mb-4 rounded-xl border border-border bg-surface px-4 py-3 text-center text-sm">
               Appareil déconnecté. Appairez-le à nouveau ou connectez-vous avec votre compte.
@@ -112,6 +118,8 @@ export default async function TabletPage({
     >
       {/* R1-01 (audit applis tour 1, v0.776) : la borne de l'appli POINTEUSE vit ici, hors de la mise en page des
           modules : elle voit aussi « Mettez à jour » et enregistre la copie hors ligne (démarrage sans réseau). */}
+      {/* L'écran de la borne reste allumé, comme celui des tablettes HACCP et Achats (il s'éteignait tout seul). */}
+      <KeepAwake />
       {storeApp && <StoreAppUpdate />}
       {storeApp && <StoreAppFiles />}
       <TabletHeader
@@ -130,7 +138,10 @@ export default async function TabletPage({
       <ShiftKiosk
         establishmentId={t.device.establishmentId}
         establishmentName={board.establishment.name}
-        initial={{ cards: board.cards, late: board.late, syncedAt: board.syncedAt, photoMode: board.photoMode }}
+        initial={{ cards: board.cards, day: board.day, syncedAt: board.syncedAt, photoMode: board.photoMode }}
+        version={CURRENT_RELEASE.version}
+        compat={ANCIENNES_ACTIONS}
+        device
       />
       {qr && <KioskQr establishmentId={t.device.establishmentId} />}
     </main>

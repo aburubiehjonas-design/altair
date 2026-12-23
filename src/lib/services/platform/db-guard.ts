@@ -194,7 +194,7 @@ export async function runDbGuard(
     const sizes = await rows<{ t: string; bytes: string; rows: string }>(
       dbx,
       sql`
-      SELECT c.relname AS t, pg_total_relation_size(c.oid)::bigint AS bytes, greatest(coalesce(s.n_live_tup, 0), 0)::bigint AS rows
+      SELECT c.relname AS t, pg_total_relation_size(c.oid)::bigint AS bytes, greatest(coalesce(s.n_live_tup, 0), c.reltuples::bigint, 0)::bigint AS rows
       FROM pg_class c LEFT JOIN pg_stat_user_tables s ON s.relid = c.oid
       WHERE c.relnamespace = 'public'::regnamespace AND c.relkind = 'r' AND c.relname ~ '^[a-z][a-z0-9_]{0,62}$'`,
     );

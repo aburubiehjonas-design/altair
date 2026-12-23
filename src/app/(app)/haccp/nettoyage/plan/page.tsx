@@ -59,7 +59,7 @@ function Controls({
     );
   }
   return (
-    <span className="inline-flex items-center gap-0.5" data-plan-controls={name}>
+    <span className="inline-flex items-start gap-0.5" data-plan-controls={name}>
       <form action={moveCleaningAction}>
         <input type="hidden" name="kind" value={kind} />
         <input type="hidden" name="id" value={id} />
@@ -82,7 +82,7 @@ function Controls({
       <ActionForm
         action={deleteCleaningAction}
         hidden={{ kind, id }}
-        className="space-y-0"
+        className="flex flex-col space-y-0"
         submit="Supprimer"
         pending="…"
         confirm={

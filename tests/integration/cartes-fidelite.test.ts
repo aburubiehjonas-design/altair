@@ -54,6 +54,10 @@ describe("cartes de fidélité (v0.571)", () => {
     await expect(publicSignup(code, { firstName: "Léa", lastName: "Test" }, { ip: null })).rejects.toThrow(
       /e-mail ou votre téléphone/,
     );
+    // Audit 360° (C04-025) : un numéro inexploitable est refusé, jamais ignoré en silence.
+    await expect(
+      publicSignup(code, { firstName: "L", lastName: "T", email: "l.t@example.com", phone: "12" }, { ip: null }),
+    ).rejects.toThrow(/Numéro de téléphone incomplet/);
     await expect(
       publicSignup(code, { firstName: "R", lastName: "Bot", email: "bot@example.com", website: "x" }, { ip: null }),
     ).rejects.toThrow(/refusée/);
@@ -108,6 +112,40 @@ describe("cartes de fidélité (v0.571)", () => {
       .set({ createdAt: new Date("2026-11-30T23:30:00Z") })
       .where(eq(schema.loyaltyCards.establishmentId, est));
     expect((await cardKpis(A.ctx, p, TODAY)).newThisMonth).toBe(1);
+  });
+
+  it("e-mail d'un client et téléphone d'un autre : la fiche de l'e-mail est choisie, puis celle qui a déjà sa carte", async () => {
+    // Signalé par le chantier Base de données (audit 360°, C04-032) : sans tri, la fiche dépendait de l'ordre de la base.
+    const org = A.ctx.organizationId;
+    const at = (d: number) => new Date(`2026-11-0${d}T10:00:00Z`);
+    const add = async (v: { lastName: string; email?: string; phone?: string; createdAt: Date }) =>
+      (
+        await db
+          .insert(schema.customers)
+          .values({ organizationId: org, ...v })
+          .returning()
+      )[0]!;
+    await add({ lastName: "Telephone", phone: "+33655550101", email: "autre@example.com", createdAt: at(1) });
+    const ancien = await add({ lastName: "Mail", email: "double@example.com", createdAt: at(2) });
+    const avecCarte = await add({ lastName: "Mail", email: "Double@example.com", createdAt: at(3) });
+    const code = await ensureSignupCode(A.ctx, est);
+    const signup = () =>
+      publicSignup(
+        code,
+        { firstName: "D", lastName: "Mail", email: "double@example.com", phone: "0655550101" },
+        { ip: null },
+      );
+    const cartes = async () =>
+      (await db.select().from(schema.loyaltyCards).where(eq(schema.loyaltyCards.organizationId, org))).map(
+        (c) => c.customerId,
+      );
+    await createCardForCustomer(A.ctx, { customerId: avecCarte.id, establishmentId: est });
+    const avant = await cartes();
+    expect(await signup()).toEqual({ card: null });
+    expect(await cartes()).toEqual(avant); // ni la fiche du téléphone, ni une deuxième carte pour le même e-mail
+    await db.delete(schema.loyaltyCards).where(eq(schema.loyaltyCards.customerId, avecCarte.id));
+    await signup();
+    expect(await cartes()).toContain(ancien.id); // sans carte : la fiche la plus ancienne
   });
 
   it("carte créée depuis la fiche client, visible sur la fiche ; visite déjà comptée par la réservation", async () => {

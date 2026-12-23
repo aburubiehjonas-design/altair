@@ -1,10 +1,11 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { eq } from "drizzle-orm";
+import { and, eq, gte } from "drizzle-orm";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { createEmployee } from "@/lib/services/team/team";
 import { createShift, setAbsence, validateShift } from "@/lib/services/team/planning";
 import {
   decideAbsenceRequest,
+  holidaysInRequest,
   grantEmployeeAccess,
   requestAbsence,
   acceptInvite,
@@ -19,6 +20,7 @@ import {
   myLeaveBalance,
   saveLeaveSettings,
 } from "@/lib/services/team/leave";
+import { cpDaysBetween } from "@/lib/team/leave";
 import { loadAccessContext } from "@/lib/services/core/access";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { db, pool, schema } from "@/lib/db/pool";
@@ -186,5 +188,34 @@ describe("compteurs de congés payés", () => {
     expect(Number(after.cp.upcoming) - Number(before.cp.upcoming)).toBe(dow === 0 ? 0 : 1);
     expect((await leaveBalancesFor(A.ctx, [eva, max])).size).toBe(2);
     expect(await myLeaveBalance(A.ctx)).toBeNull();
+  });
+
+  it("férié dans la demande : annoncé, et posé « férié chômé » si le restaurant est fermé (v0.889)", async () => {
+    // Du lundi 20 décembre 2027 au dimanche 2 janvier 2028 : samedi 25 décembre et samedi 1er janvier.
+    const r = { kind: "conge_paye" as const, part: "journee" as const, startDate: "2027-12-20", endDate: "2028-01-02" };
+    expect(cpDaysBetween(r, "ouvrables")).toBe("12.00");
+    expect(holidaysInRequest(r, "ouvrables", "75004").map((h) => h.date)).toEqual(["2027-12-25", "2028-01-01"]);
+    // En jours ouvrés, un samedi n'est jamais décompté ; en Alsace, le 26 décembre tombe un dimanche.
+    expect(holidaysInRequest(r, "ouvres", "75004")).toEqual([]);
+    expect(holidaysInRequest(r, "ouvrables", "67000")).toHaveLength(2);
+    expect(holidaysInRequest({ ...r, kind: "sans_solde" }, "ouvrables", "75004")).toEqual([]);
+    const ask = async (employeeId: string, holidaysOff: boolean) => {
+      const [q] = await db
+        .insert(schema.absenceRequests)
+        .values({ ...r, organizationId: A.org.id, employeeId, createdBy: A.ctx.userId })
+        .returning({ id: schema.absenceRequests.id });
+      await decideAbsenceRequest(A.ctx, q!.id, true, null, undefined, { holidaysOff });
+      const rows = await db
+        .select({ d: schema.planningAbsences.date, k: schema.planningAbsences.kind })
+        .from(schema.planningAbsences)
+        .where(and(eq(schema.planningAbsences.employeeId, employeeId), gte(schema.planningAbsences.date, r.startDate)));
+      expect(rows).toHaveLength(14);
+      return rows
+        .filter((x) => x.k === "ferie")
+        .map((x) => x.d)
+        .sort();
+    };
+    expect(await ask(eva, true)).toEqual(["2027-12-25", "2028-01-01"]);
+    expect(await ask(max, false)).toEqual([]);
   });
 });

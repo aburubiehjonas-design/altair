@@ -8,6 +8,7 @@ import { hasPermission } from "@/lib/auth/permissions";
 import { listChecklistRuns, listChecklistTemplates } from "@/lib/services/haccp/haccp-routines";
 import { todayParis } from "@/lib/web/scope";
 import { Badge, Card, CardTitle, EmptyState, PageHeader, buttonClass, tableClass } from "@/components/ui/primitives";
+import { PhoneMore } from "@/components/ui/phone-more";
 import { loadScope } from "../../scope-data";
 import { archiveChecklistTemplateAction } from "../actions";
 import { EstablishmentPicker } from "@/components/ui/establishment-picker";
@@ -126,7 +127,7 @@ export default async function ChecklistsPage({
           )}
           {canManage && templates.some((t) => t.template.archivedAt) && (
             <p className="text-xs text-muted">
-              Archivées :{" "}
+              Archivées&nbsp;:{" "}
               {templates
                 .filter((t) => t.template.archivedAt)
                 .map((t) => (
@@ -144,45 +145,49 @@ export default async function ChecklistsPage({
             {!runs.length ? (
               <EmptyState title="Aucune liste de contrôle remplie">Rien pour l&apos;instant.</EmptyState>
             ) : (
-              <div className="overflow-x-auto">
-                <table className={tableClass}>
-                  <thead>
-                    <tr>
-                      <th>Date et heure</th>
-                      <th>Liste de contrôle</th>
-                      <th>Résumé</th>
-                      <th>Fait par</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {runs.map(({ run: r, by }) => (
-                      <tr key={r.id} className={r.cancelledAt ? "opacity-50" : undefined}>
-                        <td className="num whitespace-nowrap">
-                          <Link href={`/haccp/checklists/resultats/${r.id}`} className="hover:text-accent">
-                            {fmtDateTime(r.doneAt)}
-                          </Link>
-                        </td>
-                        <td>
-                          <Link href={`/haccp/checklists/resultats/${r.id}`} className="hover:text-accent">
-                            {r.templateName}
-                          </Link>
-                          {r.cancelledAt && (
-                            <p className="text-xs">
-                              <Badge>annulée</Badge> {r.cancelReason}
-                            </p>
-                          )}
-                        </td>
-                        <td className="text-xs">
-                          <span className="text-success">{r.yesCount} oui</span> ·{" "}
-                          <span className={r.noCount ? "text-danger" : ""}>{r.noCount} non</span> ·{" "}
-                          {pluriel(r.naCount, "non évalué", "non évalués")}
-                        </td>
-                        <td className="text-xs">{by}</td>
+              <PhoneMore count={runs.length} step={10}>
+                <div className="overflow-x-auto">
+                  <table data-cartes className={tableClass}>
+                    <thead>
+                      <tr>
+                        <th>Date et heure</th>
+                        <th>Liste de contrôle</th>
+                        <th>Résumé</th>
+                        <th>Fait par</th>
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+                    </thead>
+                    <tbody>
+                      {runs.map(({ run: r, by }) => (
+                        <tr key={r.id} className={r.cancelledAt ? "opacity-50" : undefined}>
+                          <td className="num whitespace-nowrap">
+                            <Link href={`/haccp/checklists/resultats/${r.id}`} className="hover:text-accent">
+                              {fmtDateTime(r.doneAt)}
+                            </Link>
+                          </td>
+                          <td data-label="Liste de contrôle">
+                            <Link href={`/haccp/checklists/resultats/${r.id}`} className="hover:text-accent">
+                              {r.templateName}
+                            </Link>
+                            {r.cancelledAt && (
+                              <p className="text-xs">
+                                <Badge>annulée</Badge> {r.cancelReason}
+                              </p>
+                            )}
+                          </td>
+                          <td data-label="Résumé" className="text-xs">
+                            <span className="text-success">{r.yesCount} oui</span> ·{" "}
+                            <span className={r.noCount ? "text-danger" : ""}>{r.noCount} non</span> ·{" "}
+                            {pluriel(r.naCount, "non évalué", "non évalués")}
+                          </td>
+                          <td data-label="Fait par" className="text-xs">
+                            {by}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </PhoneMore>
             )}
           </Card>
         </div>

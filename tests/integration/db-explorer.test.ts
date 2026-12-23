@@ -53,6 +53,13 @@ describe("Admin ALTAIR › Base de données", () => {
     expect(o.tables.find((t) => t.name === "employees")!.rls).toBe(true);
   });
 
+  it("compteurs de PostgreSQL perdus après un arrêt brutal : jamais « 0 ligne » pour une table remplie (C14-031)", async () => {
+    await pool.query("ANALYZE employees");
+    await pool.query("SELECT pg_stat_reset_single_table_counters('employees'::regclass)");
+    const o = await dbOverview(admin.userId);
+    expect(o.tables.find((t) => t.name === "employees")!.rows).toBe(1);
+  });
+
   it("fiche d'une table : jamais de valeur personnelle ni secrète, ouverture journalisée une fois par heure", async () => {
     const t = await dbTable(admin.userId, "employees");
     const flat = JSON.stringify(t.preview);
@@ -82,7 +89,7 @@ describe("Admin ALTAIR › Base de données", () => {
   it("santé : les règles de rangement sont toutes respectées sur une base neuve", async () => {
     const h = await dbHealth(admin.userId);
     const bad = h.rules.filter(
-      (r) => ["index", "float", "argent", "fuseau", "date", "rls", "domaine"].includes(r.key) && r.count,
+      (r) => ["index", "float", "argent", "fuseau", "date", "rls", "restaurants", "domaine"].includes(r.key) && r.count,
     );
     expect(bad.map((r) => `${r.key}: ${r.examples.join(", ")}`)).toEqual([]);
     expect(h.personal).toBeGreaterThan(100);

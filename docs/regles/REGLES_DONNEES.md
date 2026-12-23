@@ -2,18 +2,19 @@
 
 Ce document fixe les règles de la base et liste ce que le lot 4 a **laissé en place volontairement** (aucune suppression sans accord écrit de Jonas).
 
-## 1. Clés « même restaurant » (ARC-02, migration 0270)
+## 1. Clés « même restaurant » (ARC-02 et C12-007, migrations 0270 et 0305)
 
-Une ligne qui cite un salarié, un fournisseur, un produit, une fiche technique, un équipement, un bon de commande, une facture d'achat ou une société doit appartenir à la **même organisation** que la ligne citée. La base l'impose désormais par une clé composée :
+Une ligne qui cite une autre ligne d'un restaurant (établissement, salarié, fournisseur, client, réservation, document…) doit appartenir à la **même organisation** que la ligne citée. La base l'impose désormais par une clé composée :
 
 ```sql
 FOREIGN KEY (organization_id, <colonne>) REFERENCES <parent>(organization_id, id)
 ```
 
-- Liste exacte (96 clés) : `src/lib/db/org-keys.ts`, nommées `<table>_<colonne>_org_fk`.
-- La clé simple d'origine reste (elle porte `ON DELETE CASCADE / SET NULL / RESTRICT`). La clé composée ne fait que refuser le mélange : `CASCADE` si la clé simple cascade, sinon `NO ACTION`.
+- Liste exacte (406 clés) : `src/lib/db/org-keys.ts`, nommées `<table>_<colonne>_org_fk`.
+- La clé simple d'origine reste (elle porte `ON DELETE CASCADE / SET NULL / RESTRICT`). La clé composée ne fait que refuser le mélange : `CASCADE` si la clé simple cascade, `SET NULL (<colonne>)` si elle vide la colonne (migration 0306), sinon `NO ACTION`. Jamais `NO ACTION` à côté d'un `SET NULL` : l'ordre d'exécution change après une restauration et la suppression du parent serait refusée (test).
 - Migration auto-adaptative : posée `NOT VALID` puis validée ; si une ligne existante mélange deux organisations, la clé n'est pas posée (message NOTICE dans le journal de migration) et rien n'est modifié ni supprimé.
-- Pas encore couverts : `establishment_id` (162 relations ; les groupes lisent plusieurs organisations, à traiter dans un lot dédié), `company_holdings` et `intercompany_flows` (une participation peut viser une société d'un autre client).
+- Tout nouveau lien entre deux tables de restaurant pose sa clé dans sa migration et s'ajoute à `ORG_KEYS` : le test le refuse sinon. Exceptions écrites dans `ORG_KEYS_EXEMPT` : `company_holdings` (une participation peut viser une société d'un autre client).
+- Le parent a besoin d'un index unique : créer `<parent>_id_org_uq` sur `(id, organization_id)`, dans cet ordre. L'ordre inverse change le tri des listes lues sans `ORDER BY`.
 - Test : `tests/integration/cles-meme-restaurant.test.ts`.
 
 ## 2. Supprimer un salarié (ARC-18)

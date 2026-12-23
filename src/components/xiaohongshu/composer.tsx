@@ -381,7 +381,12 @@ export function XhsComposer({
                       rank >= 0 ? "border-accent" : "border-transparent hover:border-border-strong",
                     )}
                   >
-                    <Img src={`/media/${p.id}`} alt="" loading="lazy" className="h-full w-full object-cover" />
+                    <Img
+                      src={`/media/${p.id}?vignette=1`}
+                      alt=""
+                      loading="lazy"
+                      className="h-full w-full object-cover"
+                    />
                     {rank >= 0 && (
                       <span className="absolute right-1 top-1 flex h-6 w-6 items-center justify-center rounded-full bg-accent text-xs font-bold text-white">
                         {rank + 1}
@@ -490,7 +495,7 @@ export function XhsComposer({
         </Card>
       </div>
 
-      <aside className="grid min-w-0 gap-4 lg:sticky lg:top-4">
+      <aside className="grid min-w-0 gap-4 lg:sticky lg:top-20">
         <Card aria-label="Aperçu">
           <CardTitle>Aperçu</CardTitle>
           <div className="mx-auto flex aspect-3/4 max-h-96 max-w-full items-center justify-center overflow-hidden rounded-lg bg-surface-3">
@@ -513,7 +518,7 @@ export function XhsComposer({
               <li key={c.code} className="flex gap-3">
                 <strong
                   className={cn(
-                    "w-15 shrink-0",
+                    "w-20 shrink-0",
                     c.state === "bon" ? "text-success" : c.state === "voir" ? "text-warning" : "text-danger",
                   )}
                 >

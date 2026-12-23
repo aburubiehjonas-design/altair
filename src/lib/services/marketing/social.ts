@@ -9,6 +9,7 @@
  * Droits : `marketing.view` (voir), `marketing.manage` (programmer, valider, régler), `connect.manage` (connexion Meta).
  * Aucune publication pour une organisation de démonstration ou suspendue.
  */
+import { PHOTO_LIBRARY_MAX } from "@/lib/social/photo-order";
 import { randomBytes } from "node:crypto";
 import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, lte, lt, ne, or, sql } from "drizzle-orm";
 import { z } from "zod";
@@ -957,6 +958,7 @@ const postCols = {
   source: P.source,
   kind: P.kind,
   mediaIds: P.mediaIds,
+  videoId: P.videoId,
   sourceKey: P.sourceKey,
   networks: P.networks,
   caption: P.caption,
@@ -997,7 +999,21 @@ export async function getPost(ctx: AccessContext, id: string, dbx: DB = defaultD
           .where(and(eq(V.id, r.visualId), eq(V.organizationId, ctx.organizationId)))
       )[0] ?? null)
     : null;
-  return { ...r, visual };
+  const V2 = schema.socialVideos;
+  const [video] =
+    r.kind === "reel" && r.videoId
+      ? await dbx
+          .select({
+            fileName: V2.fileName,
+            seconds: V2.seconds,
+            size: V2.size,
+            status: V2.status,
+            token: V2.publicToken,
+          })
+          .from(V2)
+          .where(and(eq(V2.id, r.videoId), eq(V2.organizationId, ctx.organizationId)))
+      : [];
+  return { ...r, visual, video: video ?? null };
 }
 
 /** « 2026-12-01T11:30 » (heure de Paris, champ datetime-local) → instant. */
@@ -1400,11 +1416,27 @@ export const approvePost = (ctx: AccessContext, id: string, dbx: DB = defaultDb)
     { approvedBy: ctx.userId, approvedAt: new Date() },
     dbx,
   );
-export const cancelPost = (ctx: AccessContext, id: string, dbx: DB = defaultDb) =>
-  setStatus(ctx, id, ["a_valider", "planifie", "echec"], "annule", "social.post_cancel", {}, dbx);
-/** Nouvel essai après un échec (compteur remis à zéro). */
+/**
+ * Annule une publication pas encore parue. Déjà en ligne sur un réseau (nouvel essai en attente sur l'autre) : seul ce qui
+ * reste est abandonné, la publication garde « Publiée en partie » car elle est bien visible.
+ */
+export async function cancelPost(ctx: AccessContext, id: string, dbx: DB = defaultDb) {
+  assertPermission(ctx, "marketing.manage");
+  const p = await getPostRow(ctx, id, dbx);
+  const online = p.networks.some((n) => p.external[n]);
+  await setStatus(
+    ctx,
+    id,
+    ["a_valider", "planifie", "echec"],
+    online ? "partiel" : "annule",
+    "social.post_cancel",
+    {},
+    dbx,
+  );
+}
+/** Nouvel essai après un échec, même partiel : un réseau déjà publié n'est jamais republié (compteur remis à zéro). */
 export const retryPost = (ctx: AccessContext, id: string, dbx: DB = defaultDb) =>
-  setStatus(ctx, id, ["echec"], "planifie", "social.post_retry", { attempts: 0, lastError: null }, dbx);
+  setStatus(ctx, id, ["echec", "partiel"], "planifie", "social.post_retry", { attempts: 0, lastError: null }, dbx);
 
 /** Image PNG dessinée par le navigateur à partir du visuel : taille exacte du format vérifiée sur les octets. */
 export async function attachPostImage(ctx: AccessContext, id: string, bytes: Uint8Array, dbx: DB = defaultDb) {
@@ -1893,10 +1925,13 @@ export async function generateAutoPosts(now = new Date(), dbx: DB = defaultDb): 
  * jamais publiées sur les réseaux pour cet établissement, puis celles dont la dernière publication est la plus ancienne.
  */
 async function socialPhotoQueue(organizationId: string, establishmentId: string, dbx: DB, limit: number) {
-  const lastUse = sql<Date | null>`(SELECT max(sp.scheduled_at) FROM social_posts sp WHERE "media_assets"."id" = ANY(sp.media_ids) AND sp.establishment_id = ${establishmentId} AND sp.status <> 'annule')`;
+  // Dernière publication de chaque photo, calculée une fois pour toutes (et non photo par photo).
+  const uses = sql`(SELECT u.media_id, max(sp.scheduled_at) AS last_use FROM social_posts sp CROSS JOIN LATERAL unnest(sp.media_ids) AS u(media_id) WHERE sp.organization_id = ${organizationId} AND sp.establishment_id = ${establishmentId} AND sp.status <> 'annule' GROUP BY u.media_id) AS uses`;
+  const lastUse = sql<Date | null>`uses.last_use`;
   return dbx
-    .select({ id: M.id, title: M.title, lastUse })
+    .select({ id: M.id, title: M.title, createdAt: M.createdAt, lastUse })
     .from(M)
+    .leftJoin(uses, sql`uses.media_id = ${M.id}`)
     .where(
       and(
         eq(M.organizationId, organizationId),
@@ -1914,13 +1949,14 @@ async function socialPhotoQueue(organizationId: string, establishmentId: string,
 export async function socialPhotoLibrary(ctx: AccessContext, establishmentId: string, dbx: DB = defaultDb) {
   assertPermission(ctx, "marketing.view");
   const e = await requireEstablishment(ctx, establishmentId, dbx);
-  const rows = await socialPhotoQueue(ctx.organizationId, e.id, dbx, 200);
+  const rows = await socialPhotoQueue(ctx.organizationId, e.id, dbx, PHOTO_LIBRARY_MAX);
   const photos = rows.map((r, i) => ({
     id: r.id,
     title: r.title,
     subject: photoSubject(r.title),
     url: `/media/${r.id}`,
     lastUse: r.lastUse ? new Date(r.lastUse) : null,
+    createdAt: r.createdAt,
     rank: i + 1,
   }));
   return { photos, unused: photos.filter((p) => !p.lastUse).length };

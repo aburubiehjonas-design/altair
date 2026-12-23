@@ -19,7 +19,8 @@ import {
   type PieceSource,
   type PieceState,
 } from "@/lib/administratif/catalogue";
-import { canReadSensitivity, dueState } from "@/lib/business-docs/rules";
+import { remindersOf, reminderText, stillCurrent } from "@/lib/administratif/echeances";
+import { canReadSensitivity } from "@/lib/business-docs/rules";
 import { SERIES_PREFIX } from "@/lib/business-docs/checklist";
 import { viewOf } from "@/lib/modules/packs";
 import { pluriel } from "@/lib/format/pluriel";
@@ -37,6 +38,11 @@ import { todayParis } from "@/lib/web/scope";
 export interface AdminDoc {
   id: string;
   title: string;
+  party: string | null;
+  reference: string | null;
+  noticeOn: string | null;
+  /** Délai de rappel propre au document (bail 180 jours, assurance 60…). */
+  reminderDays: number;
   fileName: string | null;
   issuedOn: string | null;
   expiresOn: string | null;
@@ -57,6 +63,10 @@ export interface PieceView {
   sourceLabel: string;
   state: PieceState;
   detail: string;
+  /** Mot de la pastille quand il est plus juste que l'état (« Expiré »). */
+  badge?: string;
+  /** Jours avant la date qui demande d'agir (négatif : dépassée) ; null sans date. */
+  days: number | null;
   /** Page où la pièce se tient. */
   href: string;
   /** Il y a quelque chose à donner au contrôleur, avec les droits de l'utilisateur. */
@@ -73,11 +83,12 @@ const SOURCE_LABEL: Record<PieceSource, string> = {
   rh: "Module RH",
   affichage: "Affichage",
 };
-type Verdict = Pick<PieceView, "state" | "detail" | "available">;
+type Verdict = Pick<PieceView, "state" | "detail" | "available" | "badge" | "days">;
 const v = (state: PieceState, detail: string, available = state === "pret" || state === "verifier"): Verdict => ({
   state,
   detail,
   available,
+  days: null,
 });
 const RESERVED = v("reserve", "Votre accès ne permet pas de voir cette pièce", false);
 
@@ -94,21 +105,32 @@ export const periodDays = (p: MonthPeriod, today: string) => ({
 
 /* ── Documents déposés ─────────────────────────────────────────────── */
 
-/** État d'une pièce déposée : la plus mauvaise de ses lignes ; une date dépassée la rend manquante. */
+/** Papiers à durée limitée par nature : assurance, contrat Sacem, autorisation de vidéoprotection. */
+const NEEDS_EXPIRY = ["assur", "sacem", "cam"];
+
+/**
+ * État d'une pièce déposée : la plus mauvaise de ses lignes ; une date dépassée la rend manquante (« Expiré »). Un ancien
+ * fichier dont la suite est déposée à côté ne compte plus.
+ */
 export function documentVerdict(
-  def: Pick<PieceDef, "maxAgeDays" | "recurring" | "optional">,
+  def: Pick<PieceDef, "maxAgeDays" | "recurring" | "optional"> & { code?: string },
   docs: AdminDoc[],
   today: string,
 ): Verdict {
   if (!docs.length) return def.optional ? v("na", def.optional) : v("manquant", "À déposer");
   const files = docs.filter((d) => d.fileName);
   if (!files.length) return v("verifier", "Fichier à joindre", false);
-  const dated = files.filter((d) => d.expiresOn).sort((a, b) => a.expiresOn!.localeCompare(b.expiresOn!));
-  const first = dated[0];
-  if (first) {
-    const due = dueState(first.expiresOn, 30, today).state;
-    if (due === "expired") return v("manquant", `Expiré le ${fr(first.expiresOn!)}`, true);
-    if (due === "soon") return v("verifier", `Expire le ${fr(first.expiresOn!)}`);
+  const current = stillCurrent(files);
+  const first = current.filter((d) => d.expiresOn).sort((a, b) => a.expiresOn!.localeCompare(b.expiresOn!))[0];
+  const act = current.flatMap((d) => remindersOf(d, today)).sort((a, b) => a.days - b.days);
+  const due = act.find((r) => r.kind === "echeance"),
+    notice = act.find((r) => r.kind === "preavis");
+  if (due && due.days < 0)
+    return { ...v("manquant", `Expiré le ${fr(due.on)}`, true), badge: "Expiré", days: due.days };
+  const next = notice ?? due;
+  if (next) {
+    const text = reminderText(next);
+    return { ...v("verifier", text.charAt(0).toUpperCase() + text.slice(1)), days: next.days };
   }
   const last = files.map((d) => d.issuedOn ?? d.createdOn).sort((a, b) => b.localeCompare(a))[0]!;
   if (
@@ -120,6 +142,9 @@ export function documentVerdict(
       "verifier",
       def.recurring ? `Dernier passage le ${fr(last)}, il y a plus d'un an` : `Date du ${fr(last)}, à renouveler`,
     );
+  // Un papier qui se renouvelle toujours : sans échéance notée, aucun rappel ne pourrait partir.
+  if (def.code && NEEDS_EXPIRY.includes(def.code) && current.some((d) => !d.expiresOn))
+    return v("verifier", "Échéance à indiquer");
   const n = files.length > 1 ? `${files.length} fichiers, ` : "";
   const text = first
     ? `${n}valable jusqu'au ${fr(first.expiresOn!)}`
@@ -139,6 +164,10 @@ export async function loadDocs(
     .select({
       id: B.id,
       title: B.title,
+      party: B.party,
+      reference: B.reference,
+      noticeOn: B.noticeOn,
+      reminderDays: B.reminderDays,
       fileName: B.fileName,
       issuedOn: B.issuedOn,
       expiresOn: B.expiresOn,
@@ -380,7 +409,8 @@ export async function adminBoard(
       consent: !!d.consent,
     };
   });
-  const known = new Set(PIECES.flatMap((p) => p.slots));
+  // Fichier déposé avant l'ouverture du module qui tient la pièce : gardé dans « Autres documents », jamais caché.
+  const known = new Set(PIECES.filter((p) => !live(p.source)).flatMap((p) => p.slots));
   const others = (can.docs ? allDocs : [])
     .filter((x) => {
       const code = x.checklistCode?.replace(/^serie_/, "") ?? null;
@@ -408,11 +438,14 @@ export async function adminBoard(
   };
 }
 
-/** Pièces à traiter, les manquantes d'abord. */
-export const toHandle = (pieces: readonly PieceView[]): PieceView[] => [
-  ...pieces.filter((p) => p.state === "manquant"),
-  ...pieces.filter((p) => p.state === "verifier"),
-];
+/** Pièces à traiter, les plus urgentes d'abord : expirées, date proche, jamais déposées, puis le reste à vérifier. */
+export const toHandle = (pieces: readonly PieceView[]): PieceView[] => {
+  const rank = (p: PieceView) =>
+    p.days !== null && p.days < 0 ? 0 : p.days !== null && p.days <= 30 ? 1 : p.state === "manquant" ? 2 : 3;
+  return pieces
+    .filter((p) => p.state === "manquant" || p.state === "verifier")
+    .sort((a, b) => rank(a) - rank(b) || (a.days ?? 9999) - (b.days ?? 9999));
+};
 export const familyLabel = (code: string) => FAMILIES.find((f) => f.code === code)?.label ?? "Autres documents";
 /** Pièces d'un dossier, dans l'ordre demandé. */
 export const pickPieces = (b: AdminBoard, codes: readonly string[]): PieceView[] =>

@@ -8,12 +8,14 @@ import { UNIDENTIFIED_TRACE_LABEL, completeTrace, recordTrace } from "@/lib/serv
 import { haccpHistory, matchesSearch } from "@/lib/services/haccp/haccp-history";
 import { dailyStatus, haccpDailyGrid } from "@/lib/services/haccp/haccp-daily";
 import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
+import { serviceDay } from "@/lib/haccp/service-time";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 let A: Awaited<ReturnType<typeof makeTenant>>, B: Awaited<ReturnType<typeof makeTenant>>;
 let est: string, frigo: string, cuisine: AccessContext;
 const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, ...new Array(64).fill(0)]);
-const today = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(new Date());
+/** Journée HACCP (jusqu'à 4 h) : ces tests passent aussi la nuit. */
+const today = () => serviceDay(new Date());
 const period = () => ({ from: today(), to: today() });
 
 beforeAll(async () => {

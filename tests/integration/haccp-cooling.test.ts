@@ -17,6 +17,7 @@ import { finishProductTemperature, traceStats } from "@/lib/services/haccp/haccp
 import { haccpHistory } from "@/lib/services/haccp/haccp-history";
 import { haccpPeriodSummary } from "@/lib/services/haccp/haccp-period-summary";
 import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
+import { serviceDay } from "@/lib/haccp/service-time";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 // Données fictives uniquement.
@@ -25,10 +26,10 @@ let est: string, cook: AccessContext;
 const all = { from: "2020-01-01", to: "2030-12-31" };
 const t0 = new Date();
 const at = (min: number) => new Date(t0.getTime() + min * 60_000);
-const today = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(new Date());
-// La veille (Paris) : un refroidissement reculé de 3 h tombe sur la veille entre minuit et 3 h (heure de Paris).
-const yesterday = () =>
-  new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(new Date(Date.now() - 86_400_000));
+/** Journée HACCP (jusqu'à 4 h) : ces tests passent aussi la nuit. */
+const today = () => serviceDay(new Date());
+// La veille : un refroidissement reculé de 3 h tombe sur la journée HACCP d'avant entre 4 h et 7 h (heure de Paris).
+const yesterday = () => serviceDay(new Date(Date.now() - 86_400_000));
 
 beforeAll(async () => {
   await resetTestDatabase();

@@ -23,7 +23,13 @@ const QUICK = ["urssaf", "travail", "hygiene"];
 const TODO_MAX = 6;
 
 const action = (p: PieceView) =>
-  p.source === "affichage" ? "Préparer" : p.source === "document" && p.state === "manquant" ? "Ajouter" : "Voir";
+  p.source === "affichage"
+    ? "Préparer"
+    : p.source === "document" && p.state === "manquant"
+      ? p.badge
+        ? "Renouveler"
+        : "Ajouter"
+      : "Voir";
 
 /** Administratif (v0.797) : « Un contrôleur est là ? », ce qui reste à faire, et l'accès aux pages du module. */
 export default async function AdministratifPage({
@@ -179,7 +185,7 @@ export default async function AdministratifPage({
               {todo.slice(0, TODO_MAX).map((x) => (
                 <li key={x.code} className="flex items-center gap-3 py-2.5" data-piece={x.code}>
                   <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1">
-                    <StateBadge state={x.state} />
+                    <StateBadge state={x.state} label={x.badge} />
                     <p className="min-w-0 text-sm max-sm:basis-full">
                       <span className="font-semibold">{x.label}</span>
                       <span className="text-muted"> · {x.detail}</span>

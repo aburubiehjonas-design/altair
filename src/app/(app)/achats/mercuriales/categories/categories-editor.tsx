@@ -251,7 +251,7 @@ export function CategoriesEditor({
                 {r.family} <span className="num text-xs font-normal text-muted">{r.count}</span>
               </p>
             )}
-            <div className="flex items-center gap-1">
+            <div className="flex flex-wrap items-center justify-center gap-1">
               <button
                 type="button"
                 disabled={pending}

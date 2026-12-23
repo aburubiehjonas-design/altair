@@ -124,9 +124,9 @@ export default async function OrderControlPage({
           {flash.text}
         </p>
       )}
-      <div className="mb-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="mb-6 grid grid-cols-2 gap-3 max-sm:[&>*]:p-4 sm:gap-4 lg:grid-cols-4">
         <Card>
-          <p className="text-meta font-medium text-muted">À récupérer</p>
+          <p className="text-meta font-medium text-muted">Écarts à réclamer</p>
           <p className={`${kpi} ${totals.toRecover.isZero() ? "text-fg" : "text-warning"}`}>
             {formatEUR(totals.toRecover)}
           </p>

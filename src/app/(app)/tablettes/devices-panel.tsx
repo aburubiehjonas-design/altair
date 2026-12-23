@@ -69,9 +69,9 @@ export async function DevicesPanel({
                 <span className="grid h-10 w-10 place-items-center rounded-xl bg-accent-soft text-accent">
                   <Tablet className="h-5 w-5" aria-hidden />
                 </span>
-                <div className="min-w-0 flex-1">
+                <div className="min-w-0 flex-1 max-sm:basis-48">
                   <p className="flex flex-wrap items-center gap-2 font-medium">
-                    {t.name}
+                    <span className="min-w-0 break-words">{t.name}</span>
                     {t.paired ? (
                       online(t.lastSeenAt, now) ? (
                         <Badge tone="success">En ligne</Badge>
@@ -86,7 +86,7 @@ export async function DevicesPanel({
                   </p>
                   {t.paired && <p className="text-xs text-muted">Vu le {when(t.lastSeenAt)}</p>}
                 </div>
-                <div className="flex flex-wrap items-start gap-2">
+                <div className="flex flex-wrap items-start gap-2 max-sm:w-full max-sm:pl-13">
                   <PairingForm
                     action={renewDeviceAction}
                     hidden={{ id: t.id, mode }}

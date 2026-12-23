@@ -270,6 +270,13 @@ describe("HX-09 : alertes sanitaires", () => {
       lot: " lot-abc123 ",
     });
     expect(again.opened.map((o) => o.actionId).sort()).toEqual(r.opened.map((o) => o.actionId).sort());
+    // C01-022 : même n° de lot, autre produit : un écart de plus, l'ancien reste.
+    const other = await startSupplierRecall(cook, {
+      establishmentIds: [est],
+      product: "Bavette",
+      lot: "LOT-ABC123",
+    });
+    expect(r.opened.map((o) => o.actionId)).not.toContain(other.opened[0]!.actionId);
     // Lot inconnu : écart sur le site choisi seulement.
     const none = await startSupplierRecall(cook, {
       establishmentIds: [est, est2],
@@ -318,6 +325,21 @@ describe("HX-09 : alertes sanitaires", () => {
     expect(row!.detail).toContain("4 malades signalés");
     const again = await startTiacSuspicion(cook, { establishmentId: est, mealDate: meal, dishes: "Blanquette" });
     expect(again.actionId).toBe(r.actionId);
+    // C01-022 : d'autres malades signalés ensuite ne sont plus perdus, un écart numéroté s'ouvre (registre en ajout seul).
+    const more = await startTiacSuspicion(cook, {
+      establishmentId: est,
+      mealDate: meal,
+      dishes: "Blanquette",
+      sickCount: "14",
+    });
+    expect(more.actionId).not.toBe(r.actionId);
+    const sameMore = await startTiacSuspicion(cook, {
+      establishmentId: est,
+      mealDate: meal,
+      dishes: "blanquette",
+      sickCount: "14",
+    });
+    expect(sameMore.actionId).toBe(more.actionId);
     await expect(
       startTiacSuspicion(cook, { establishmentId: est, mealDate: day(ago(-2)), dishes: "Plat du jour" }),
     ).rejects.toThrow(/futur/);

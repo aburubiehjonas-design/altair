@@ -4,6 +4,7 @@
  * primes, transport et mutuelle ; contrôle avant l'envoi ; envoi enregistré en version (photo des variables) et
  * corrections faites après l'envoi montrées par comparaison. ALTAIR ne fait pas la paie et ne bloque rien.
  */
+import { groupBy } from "@/lib/cache/memo";
 import { and, asc, desc, eq, exists, gte, inArray, isNull, lte, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
@@ -205,15 +206,12 @@ export async function yearCounters(
       ),
     )
     .orderBy(asc(CE.at));
-  const eventsBy = new Map<string, typeof events>();
-  for (const e of events) {
-    const k = `${e.employeeId}|${e.day}|${e.establishmentId}`;
-    eventsBy.set(k, [...(eventsBy.get(k) ?? []), e]);
-  }
+  const eventsBy = groupBy(events, (e) => `${e.employeeId}|${e.day}|${e.establishmentId}`);
+  const contractsBy = groupBy(contracts, (c) => c.employeeId);
   const dayShifts = new Map<string, typeof shifts>();
   const nameOf = new Map(staff.map((e) => [e.id, `${e.firstName} ${e.lastName || e.birthName || ""}`.trim()]));
   const active = (id: string, d: string) =>
-    contracts.filter((c) => c.employeeId === id && c.startDate <= d && (!c.endDate || c.endDate >= d)).at(-1) ?? null;
+    (contractsBy.get(id) ?? []).findLast((c) => c.startDate <= d && (!c.endDate || c.endDate >= d)) ?? null;
   const extraDays = new Map<string, Set<string>>();
   const weekly = new Map<string, Map<string, number>>();
   for (const x of shifts) {
@@ -402,7 +400,13 @@ async function buildVariables(ctx: AccessContext, establishmentId: string, month
       repos: r?.restMin ? hh(r.restMin) : "",
       // RH-02 : heures de 22 h à 7 h et jours fériés travaillés (compensation HCR, 1er mai payé double) pour le cabinet.
       nuit: r?.nightMin ? hh(r.nightMin) : "",
-      feries: r?.holidays.length ? r.holidays.map((x) => `${fr(x.date)} ${x.label} ${hh(x.minutes)}`).join(" · ") : "",
+      feries: (r?.holidays ?? [])
+        .map((x) => {
+          const base = `${fr(x.date)} ${x.label} ${hh(x.minutes)}`;
+          if (x.eve) return `${base} (après minuit, service du ${fr(x.eve)})`;
+          return x.afterMidnight ? `${base} (dont ${hh(x.afterMidnight)} après minuit)` : base;
+        })
+        .join(" · "),
       repas: r?.meals ? String(r.meals) : "",
       absences,
       injustifiees: r?.noShows ? String(r.noShows) : "",

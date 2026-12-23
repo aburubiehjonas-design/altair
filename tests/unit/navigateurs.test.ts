@@ -1,0 +1,140 @@
+import { readFileSync, readdirSync } from "node:fs";
+import { join } from "node:path";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { Input } from "@/components/ui/primitives";
+import { aRefermer, decalage } from "@/lib/web/volets-flottants";
+import { ModuleError } from "@/components/shell/module-error";
+import { PermissionDeniedError } from "@/lib/auth/permissions";
+import { MOIS, anneesProposees, moisChoisi } from "@/lib/format/mois-saisi";
+
+/** Audit 360°, chantier 11 : ce qui marche dans Chrome doit marcher dans Safari et Firefox. */
+const tsx = readdirSync("src", { recursive: true, encoding: "utf8" })
+  .filter((f) => f.endsWith(".tsx"))
+  .map((f) => ({ f, code: readFileSync(join("src", f), "utf8") }));
+
+describe("mois choisi par deux listes (Firefox, Safari sur ordinateur)", () => {
+  it("donne « AAAA-MM » seulement quand les deux listes sont remplies", () => {
+    expect(MOIS).toHaveLength(12);
+    expect(moisChoisi("2026", "12")).toBe("2026-12");
+    expect(moisChoisi("2026", "")).toBe("");
+    expect(moisChoisi("", "03")).toBe("");
+    expect(moisChoisi("", "")).toBe("");
+  });
+
+  it("propose les années utiles, valeur déjà enregistrée et bornes comprises", () => {
+    expect(anneesProposees("", "", "", 2026)[0]).toBe("2028");
+    expect(anneesProposees("", "", "", 2026).at(-1)).toBe("2016");
+    expect(anneesProposees("2009-05", "", "", 2026).at(-1)).toBe("2009");
+    expect(anneesProposees("2026-12", "", "2026-12", 2026)[0]).toBe("2026");
+    expect(anneesProposees("2025-01", "2025-01", "2026-12", 2026)).toEqual(["2026", "2025"]);
+  });
+
+  it("garde le champ de l'appareil au premier affichage", () => {
+    const html = renderToStaticMarkup(
+      createElement(Input, { type: "month", name: "mois", id: "m", defaultValue: "2026-12", className: "w-40" }),
+    );
+    expect(html).toMatch(/^<input[^>]*type="month"/);
+    expect(html).toContain('name="mois"');
+    expect(html).toContain('value="2026-12"');
+    expect(html).toContain("w-40");
+  });
+
+  it("aucun champ « mois » écrit sans la solution de secours", () => {
+    const nus = tsx
+      .filter(({ f }) => !f.endsWith("ui/month-input.tsx"))
+      .filter(({ code }) => /<input\b(?:(?!\/>)[\s\S])*?type="(?:month|week)"/.test(code))
+      .map(({ f }) => f);
+    expect(nus).toEqual([]);
+  });
+});
+
+describe("Safari", () => {
+  it("aucune ligne de tableau ne sert de cadre : « relative » y est ignoré et le lien couvre toute la page", () => {
+    const lignes = tsx.filter(({ code }) => /<tr\b(?:=>|[^>])*?\brelative\b/.test(code)).map(({ f }) => f);
+    expect(lignes).toEqual([]);
+  });
+});
+
+describe("petits volets flottants", () => {
+  const volet = (position: string, dedans: unknown[] = []) => ({
+    open: true,
+    children: [
+      { tagName: "SUMMARY", position: "static" },
+      { tagName: "FORM", position },
+    ] as unknown as HTMLCollection,
+    contains: (n: Node | null) => dedans.includes(n),
+  });
+  const position = (e: Element) => (e as unknown as { position: string }).position;
+
+  it("se referment quand on touche ailleurs ou à Échap ; un repli ordinaire reste ouvert", () => {
+    const cible = {} as Node;
+    const utilise = volet("absolute", [cible]);
+    const autre = volet("absolute");
+    const repli = volet("static");
+    expect(aRefermer([utilise, autre, repli], cible, position)).toEqual([autre]);
+    expect(aRefermer([utilise, autre, repli], null, position)).toEqual([utilise, autre]);
+  });
+
+  it("reviennent dans l'écran quand ils s'ouvrent près d'un bord", () => {
+    expect(decalage(100, 300, 390)).toBe(0);
+    expect(decalage(-69, 170, 390)).toBe(77);
+    expect(decalage(150, 461, 390)).toBe(-79);
+    // Plus large que l'écran : le bord gauche reste visible.
+    expect(decalage(20, 500, 390)).toBe(-12);
+  });
+});
+
+describe("bandeau du haut", () => {
+  it("garde sa place au défilement : aucune règle hors calque ne remplace « sticky »", () => {
+    const css = readFileSync("src/app/globals.css", "utf8");
+    expect(css).toMatch(/\.brand-stripe:not\(\.sticky\) \{ position: relative; \}/);
+    expect(css).not.toMatch(/\.brand-stripe \{[^}]*position/);
+  });
+});
+
+describe("page ouverte à plusieurs droits", () => {
+  it("Marketing › Aujourd'hui et Rapport refusent clairement au lieu de planter (rôles RH, cuisine, chef, achats, salarié)", () => {
+    const pages = tsx.filter(({ f }) => /marketing-aujourdhui\/(rapport\/)?page\.tsx$/.test(f));
+    expect(pages).toHaveLength(2);
+    for (const { code } of pages) expect(code).toMatch(/redirect\("\/acces-refuse\?permission=marketing\.view"\)/);
+  });
+});
+
+describe("refus d'accès dans une page", () => {
+  afterEach(() => vi.unstubAllGlobals());
+  const ecran = (error: Error) =>
+    renderToStaticMarkup(createElement(ModuleError, { error, reset: () => {}, module: "HACCP", home: "/haccp" }));
+  it("explique le refus au lieu d'annoncer une panne", () => {
+    const autre = ecran(new PermissionDeniedError("establishment"));
+    expect(autre).toContain("appartient à un autre établissement");
+    expect(autre).toContain('href="/haccp"');
+    expect(autre).not.toContain("une erreur est survenue");
+    expect(ecran(new PermissionDeniedError("haccp.view"))).toContain("Accès réservé");
+  });
+  it("une vraie panne reste annoncée comme une panne", () => {
+    // L'écran d'erreur ne s'affiche que dans le navigateur : il lit la page courante pour « Signaler ce problème ».
+    vi.stubGlobal("window", { location: { pathname: "/haccp" } });
+    vi.stubGlobal("document", { querySelector: () => null });
+    expect(ecran(new Error("base coupée"))).toContain("HACCP : une erreur est survenue");
+  });
+});
+
+describe("mesures de vitesse", () => {
+  it("la fonction donnée à useReportWebVitals est fixe : recréée à chaque affichage, chaque mesure partait deux fois", () => {
+    const usages = tsx.flatMap(({ code }) => [...code.matchAll(/useReportWebVitals\(([^)]*)/g)].map((m) => m[1]));
+    expect(usages).toEqual(["onMetric"]);
+    const { code } = tsx.find(({ f }) => f.endsWith("pwa/vitals-reporter.tsx"))!;
+    expect(code).toMatch(/^function onMetric\(/m); // au niveau du module, jamais dans le composant
+    expect(code).toContain("onMetric={onMetric}");
+  });
+});
+
+describe("tablette en paysage (1024 px)", () => {
+  it("les tableaux de saisie à colonnes fixes des avoirs n'apparaissent qu'à partir de 1280 px : le produit n'avait plus de place", () => {
+    const { code } = tsx.find(({ f }) => f.endsWith("achats/avoirs/credit-forms.tsx"))!;
+    expect(code).toContain('const GRID = "xl:grid-cols-[');
+    expect(code).not.toMatch(/lg:col-span|lg:hidden|lg:grid"/);
+  });
+});

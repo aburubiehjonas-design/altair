@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import "./haccp.css";
 import { HaccpOfflineSync } from "./offline-sync";
 import { moduleAppMetadata } from "@/lib/pwa/module-apps";
 import { ManifestSync } from "@/components/shell/manifest-sync";

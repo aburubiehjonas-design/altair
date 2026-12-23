@@ -9,7 +9,7 @@
  * Image : format réel, décodage complet, dimensions attendues.
  */
 import { pluriel } from "@/lib/format/pluriel";
-import { readFile, readdir, stat } from "node:fs/promises";
+import { readFile, readdir, rm, stat } from "node:fs/promises";
 import { join } from "node:path";
 import { runEngine, qpdfArgFile } from "./exec";
 import { missingAmounts, parseCheckOutput, splitPages, wordRetention } from "./parse";
@@ -54,27 +54,37 @@ export function inkRatio(pgm: Uint8Array): number | null {
   return ink / data.length;
 }
 
-/** Rend les pages `pages` (1..n) en niveaux de gris basse définition et mesure leur encre. null = page illisible. */
+/** Regroupe des numéros de page croissants en plages continues : [1,2,3,7] → [[1,3],[7,7]]. Règle pure. */
+export function pageRuns(pages: number[], max = 60): [number, number][] {
+  const runs: [number, number][] = [];
+  for (const p of [...pages].sort((a, b) => a - b)) {
+    const last = runs.at(-1);
+    if (last && p === last[1] + 1 && p - last[0] < max) last[1] = p;
+    else if (!last || p > last[1]) runs.push([p, p]);
+  }
+  return runs;
+}
+
+/**
+ * Rend les pages `pages` (1..n) en niveaux de gris basse définition et mesure leur encre. null = page illisible.
+ * Un seul lancement de Poppler par suite de pages (un par page prenait plus de temps que le traitement lui-même).
+ */
 export async function pageInk(dir: string, file: string, pages: number[]): Promise<(number | null)[]> {
-  const out: (number | null)[] = [];
-  for (const p of pages) {
-    const prefix = join(dir, `qc-${p}-${Math.random().toString(36).slice(2, 8)}`);
-    const r = await runEngine(
+  const ink = new Map<number, number | null>();
+  for (const [from, to] of pageRuns(pages)) {
+    const prefix = `qc-${from}-${Math.random().toString(36).slice(2, 8)}`;
+    await runEngine(
       "pdftoppm",
-      ["-q", "-r", "24", "-gray", "-f", String(p), "-l", String(p), "-singlefile", file, prefix],
+      ["-q", "-cropbox", "-r", "24", "-gray", "-f", String(from), "-l", String(to), file, join(dir, prefix)],
       { cwd: dir },
     ).catch(() => null);
-    if (!r || r.code !== 0) {
-      out.push(null);
-      continue;
-    }
-    try {
-      out.push(inkRatio(new Uint8Array(await readFile(`${prefix}.pgm`))));
-    } catch {
-      out.push(null);
+    for (const path of await listFiles(dir, `${prefix}-`)) {
+      const n = Number(/-(\d+)\.pgm$/.exec(path)?.[1]);
+      if (n) ink.set(n, inkRatio(new Uint8Array(await readFile(path))));
+      await rm(path, { force: true });
     }
   }
-  return out;
+  return pages.map((p) => ink.get(p) ?? null);
 }
 
 /** Pages échantillonnées pour le rendu : toutes jusqu'à 40, sinon 40 réparties (première et dernière incluses). */
@@ -92,6 +102,8 @@ export interface PdfExpectations {
   sourceTextPages?: string[] | null;
   /** Correspondance page produite → page source (1..n) ; par défaut identité. */
   pageMap?: number[] | null;
+  /** Lignes retirées exprès (« Modifier le texte ») : elles ne comptent pas comme perdues. */
+  removedLines?: { p: number; text: string }[];
   /** Part minimale des mots retrouvés (défaut 0,98). */
   minRetention?: number;
   /** Encre des pages source (même ordre que pageMap) : une page encrée devenue blanche est une erreur. */
@@ -201,7 +213,8 @@ export async function checkPdf(dir: string, file: string, expect: PdfExpectation
   }
 
   if (expect.sourceTextPages && !expect.textMayChange) {
-    const srcAll = expect.sourceTextPages;
+    const srcAll = [...expect.sourceTextPages];
+    for (const l of expect.removedLines ?? []) srcAll[l.p - 1] = withoutLine(srcAll[l.p - 1] ?? "", l.text);
     const map = expect.pageMap ?? Array.from({ length: pages }, (_, i) => i + 1);
     const before = map.map((p) => srcAll[p - 1] ?? "").join("\n");
     if (before.replace(/\s+/g, "").length >= 20) {
@@ -290,4 +303,18 @@ export async function listFiles(dir: string, prefix: string): Promise<string[]> 
     .filter((n) => n.startsWith(prefix))
     .sort((a, b) => a.localeCompare(b, "fr", { numeric: true }))
     .map((n) => join(dir, n));
+}
+
+/** Texte d'une page sans une de ses lignes (une seule occurrence, quels que soient les espaces). Règle pure. */
+export function withoutLine(page: string, line: string): string {
+  const words = line.split(/\s+/).filter(Boolean);
+  const cut = (parts: string[]) => {
+    const re = new RegExp(`(^|\\s)${parts.map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("\\s+")}(?=\\s|$)`);
+    const found = re.test(page);
+    page = page.replace(re, "$1");
+    return found;
+  };
+  // Poppler peut ranger les mots d'une ligne à d'autres endroits (colonnes) : on les retire alors un à un.
+  if (words.length && !cut(words)) for (const w of words) cut([w]);
+  return page;
 }

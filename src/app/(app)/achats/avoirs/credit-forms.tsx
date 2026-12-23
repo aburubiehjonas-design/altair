@@ -25,8 +25,8 @@ import { useKeptSubmit } from "@/components/ui/kept-submit";
 const idle: CreditState = { status: "idle", message: null };
 const norm = (v: string) => typedNumber(v);
 const fr = (v: string) => v.replace(".", ",");
-const cell = "h-10 text-meta lg:h-9";
-const GRID = "lg:grid-cols-[minmax(0,2fr)_10rem_9.5rem_5rem_7rem_6.5rem_2.25rem]";
+const cell = "h-10 text-meta xl:h-9";
+const GRID = "xl:grid-cols-[minmax(0,2fr)_10rem_9.5rem_5rem_7rem_6.5rem_2.25rem]";
 
 export type CreditLineInit = {
   itemId: string | null;
@@ -242,7 +242,7 @@ export function CreditRequestForm({
 
       <div className="rounded-xl border border-border">
         <div
-          className={`${GRID} hidden gap-x-2 rounded-t-xl border-b border-border bg-surface-2/70 px-3 py-2.5 text-xs font-semibold text-muted lg:grid`}
+          className={`${GRID} hidden gap-x-2 rounded-t-xl border-b border-border bg-surface-2/70 px-3 py-2.5 text-xs font-semibold text-muted xl:grid`}
           aria-hidden
         >
           <span>Produit</span>
@@ -256,7 +256,7 @@ export function CreditRequestForm({
         <ul className="divide-y divide-border/60">
           {lines.map((l, i) => (
             <li key={l.key} className={`${GRID} grid grid-cols-2 items-start gap-x-2 gap-y-2 px-3 py-2.5`}>
-              <div className="col-span-2 lg:col-span-1">
+              <div className="col-span-2 xl:col-span-1">
                 <Input
                   aria-label={`Produit ${i + 1}`}
                   list="cr-items"
@@ -277,7 +277,7 @@ export function CreditRequestForm({
                 aria-label={`Motif ${i + 1}`}
                 value={l.reason}
                 onChange={(e) => pickReason(l.key, e.target.value)}
-                className={`${cell} col-span-2 lg:col-span-1`}
+                className={`${cell} col-span-2 xl:col-span-1`}
               >
                 {reasons.map((r) => (
                   <option key={r.code} value={r.code}>
@@ -296,11 +296,11 @@ export function CreditRequestForm({
                 value={l.unit}
                 disabled={!!l.itemId}
                 onChange={(e) => update(l.key, { unit: e.target.value })}
-                className={`${cell} w-20! justify-self-end lg:justify-self-auto`}
+                className={`${cell} w-20! justify-self-end xl:justify-self-auto`}
               />
               {l.reason === "erreur_prix" ? (
                 <p
-                  className="num self-center text-right text-meta text-muted lg:h-9 lg:self-start lg:leading-9"
+                  className="num self-center text-right text-meta text-muted xl:h-9 xl:self-start xl:leading-9"
                   data-credit-gap
                 >
                   {priceGap(l) ? `${fr(priceGap(l)!.toDecimalPlaces(4).toString())} €` : "—"}
@@ -312,24 +312,24 @@ export function CreditRequestForm({
                   value={l.unitPriceHt}
                   onChange={(e) => update(l.key, { unitPriceHt: e.target.value })}
                   placeholder="Prix HT"
-                  className={`${cell} w-28! text-right lg:w-full!`}
+                  className={`${cell} w-28! text-right xl:w-full!`}
                 />
               )}
-              <p className="num self-center text-right font-medium lg:h-9 lg:self-start lg:leading-9 lg:font-normal">
+              <p className="num self-center text-right font-medium xl:h-9 xl:self-start xl:leading-9 xl:font-normal">
                 {amounts[i] ? formatEUR(amounts[i]!) : "—"}
               </p>
               <button
                 type="button"
                 aria-label={`Retirer la ligne ${i + 1}`}
                 onClick={() => setLines((ls) => ls.filter((x) => x.key !== l.key))}
-                className="col-span-2 flex h-10 items-center justify-center gap-1 rounded-btn text-xs text-muted hover:bg-surface-2 hover:text-danger lg:col-span-1 lg:w-9"
+                className="col-span-2 flex h-10 items-center justify-center gap-1 rounded-btn text-xs text-muted hover:bg-surface-2 hover:text-danger xl:col-span-1 xl:w-9"
               >
                 <Trash2 className="h-4 w-4" aria-hidden />
-                <span className="lg:hidden">Retirer la ligne</span>
+                <span className="xl:hidden">Retirer la ligne</span>
               </button>
               {l.reason === "erreur_prix" && (
                 <div
-                  className="col-span-2 flex flex-wrap items-end gap-3 rounded-lg bg-surface-2/60 px-3 py-2 lg:col-span-7"
+                  className="col-span-2 flex flex-wrap items-end gap-3 rounded-lg bg-surface-2/60 px-3 py-2 xl:col-span-7"
                   data-credit-price-gap
                 >
                   <label className="text-xs text-muted">

@@ -1,4 +1,5 @@
 "use server";
+import { uneSeuleFois } from "@/lib/web/une-seule-fois";
 import { quietAction } from "@/lib/actions/quiet";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
@@ -236,27 +237,29 @@ export async function cancelReadingAction(_p: FormState, f: FormData): Promise<F
 export async function saveEquipmentAction(_p: FormState, f: FormData): Promise<FormState> {
   f = asForm(f);
   const s = await requirePage("haccp.manage");
-  const id = str(f, "id") || null;
-  const input: EquipmentInput = {
-    establishmentId: str(f, "establishmentId"),
-    name: str(f, "name"),
-    kind: str(f, "kind") as EquipmentInput["kind"],
-    location: str(f, "location"),
-    tempTracked: f.get("tempTracked") === "on",
-    tempMin: str(f, "tempMin"),
-    tempMax: str(f, "tempMax"),
-    readingsPerDay: str(f, "readingsPerDay") || "2",
-    foodCategory: (str(f, "foodCategory") || null) as EquipmentInput["foodCategory"],
-    thresholdReason: str(f, "thresholdReason"),
-  };
-  try {
-    await saveEquipment(s.ctx, id, input);
-  } catch (e) {
-    return toError(e);
-  }
-  revalidatePath("/haccp", "layout");
-  if (id) redirect(`/haccp/equipements?e=${input.establishmentId}`);
-  return { status: "success", message: `« ${input.name.trim()} » ajouté.` };
+  return uneSeuleFois(f, s.ctx.userId, async () => {
+    const id = str(f, "id") || null;
+    const input: EquipmentInput = {
+      establishmentId: str(f, "establishmentId"),
+      name: str(f, "name"),
+      kind: str(f, "kind") as EquipmentInput["kind"],
+      location: str(f, "location"),
+      tempTracked: f.get("tempTracked") === "on",
+      tempMin: str(f, "tempMin"),
+      tempMax: str(f, "tempMax"),
+      readingsPerDay: str(f, "readingsPerDay") || "2",
+      foodCategory: (str(f, "foodCategory") || null) as EquipmentInput["foodCategory"],
+      thresholdReason: str(f, "thresholdReason"),
+    };
+    try {
+      await saveEquipment(s.ctx, id, input);
+    } catch (e) {
+      return toError(e);
+    }
+    revalidatePath("/haccp", "layout");
+    if (id) redirect(`/haccp/equipements?e=${input.establishmentId}`);
+    return { status: "success", message: `« ${input.name.trim()} » ajouté.` };
+  });
 }
 
 /**
@@ -266,35 +269,37 @@ export async function saveEquipmentAction(_p: FormState, f: FormData): Promise<F
 export async function addStarterEquipmentAction(_p: FormState, f: FormData): Promise<FormState> {
   f = asForm(f);
   const s = await requirePage("haccp.manage");
-  const establishmentId = str(f, "establishmentId");
-  const codes = new Set(f.getAll("preset").map(String));
-  const picked = STARTER_EQUIPMENT.filter((x) => codes.has(x.code));
-  if (!picked.length) return { status: "error", message: "Cochez au moins un équipement." };
-  try {
-    for (const x of picked) {
-      const k = EQUIPMENT_KINDS.find((e) => e.code === x.kind)!;
-      await saveEquipment(s.ctx, null, {
-        establishmentId,
-        name: x.name,
-        kind: x.kind,
-        location: x.location,
-        tempTracked: true,
-        tempMin: k.min ?? "",
-        tempMax: k.max ?? "",
-        readingsPerDay: "2",
-        foodCategory: null,
-        thresholdReason: "",
-      });
+  return uneSeuleFois(f, s.ctx.userId, async () => {
+    const establishmentId = str(f, "establishmentId");
+    const codes = new Set(f.getAll("preset").map(String));
+    const picked = STARTER_EQUIPMENT.filter((x) => codes.has(x.code));
+    if (!picked.length) return { status: "error", message: "Cochez au moins un équipement." };
+    try {
+      for (const x of picked) {
+        const k = EQUIPMENT_KINDS.find((e) => e.code === x.kind)!;
+        await saveEquipment(s.ctx, null, {
+          establishmentId,
+          name: x.name,
+          kind: x.kind,
+          location: x.location,
+          tempTracked: true,
+          tempMin: k.min ?? "",
+          tempMax: k.max ?? "",
+          readingsPerDay: "2",
+          foodCategory: null,
+          thresholdReason: "",
+        });
+      }
+    } catch (e) {
+      return toError(e);
     }
-  } catch (e) {
-    return toError(e);
-  }
-  revalidatePath("/haccp", "layout");
-  revalidatePath("/");
-  return {
-    status: "success",
-    message: picked.length > 1 ? `${picked.length} équipements ajoutés.` : `« ${picked[0]!.name} » ajouté.`,
-  };
+    revalidatePath("/haccp", "layout");
+    revalidatePath("/");
+    return {
+      status: "success",
+      message: picked.length > 1 ? `${picked.length} équipements ajoutés.` : `« ${picked[0]!.name} » ajouté.`,
+    };
+  });
 }
 
 export async function archiveEquipmentAction(f: FormData): Promise<void> {
@@ -340,7 +345,12 @@ export async function createReceptionAction(_p: FormState, f: FormData): Promise
     const name = (payload.supplierName ?? "").trim();
     if (!payload.supplierId && name.length >= 2 && hasPermission(s.ctx, "purchases.manage"))
       payload = { ...payload, supplierId: (await findOrCreateSupplierByName(s.ctx, name)).id, supplierName: null };
-    id = (await createReceptionControl(s.ctx, payload, new Date(), undefined, photo)).id;
+    const input = payload;
+    id = await uneSeuleFois(
+      f,
+      s.ctx.userId,
+      async () => (await createReceptionControl(s.ctx, input, new Date(), undefined, photo)).id,
+    );
   } catch (e) {
     return toError(e);
   }
@@ -361,6 +371,16 @@ export async function cancelReceptionAction(_p: FormState, f: FormData): Promise
 }
 
 /* ──────────────── Étape 2 : nettoyage, listes de contrôle, huiles ──────────────── */
+
+/** Comme `run`, mais un renvoi après une coupure (même clé d'envoi) rend le premier résultat sans refaire l'écriture. */
+async function runUneFois(
+  f: FormData,
+  perm: "haccp.record" | "haccp.manage",
+  fn: (ctx: Awaited<ReturnType<typeof requirePage>>["ctx"]) => Promise<string>,
+): Promise<FormState> {
+  const s = await requirePage(perm);
+  return uneSeuleFois(f, s.ctx.userId, () => run(perm, fn));
+}
 
 async function run(
   perm: "haccp.record" | "haccp.manage",
@@ -512,7 +532,12 @@ export async function submitChecklistAction(_p: FormState, f: FormData): Promise
     id = (
       await submitChecklist(
         s.ctx,
-        { templateId: str(f, "templateId"), answers, comment: str(f, "comment") },
+        {
+          templateId: str(f, "templateId"),
+          answers,
+          comment: str(f, "comment"),
+          clientRef: str(f, "clientRef"),
+        },
         undefined,
         photos,
       )
@@ -594,7 +619,7 @@ export async function cancelOilAction(_p: FormState, f: FormData): Promise<FormS
 
 export async function recordTraceAction(_p: FormState, f: FormData): Promise<FormState> {
   f = asForm(f);
-  return run("haccp.record", async (ctx) => {
+  return runUneFois(f, "haccp.record", async (ctx) => {
     const photo = await photosOf(f);
     await recordTrace(
       ctx,
@@ -660,9 +685,11 @@ async function photosOf(f: FormData) {
 export async function addTracePhotosAction(_p: FormState, f: FormData): Promise<FormState> {
   f = asForm(f);
   return run("haccp.record", async (ctx) => {
-    const rows = await addTracePhotos(ctx, str(f, "id"), await photosOf(f));
-    revalidatePath("/haccp/tracabilite");
-    return rows.length > 1 ? `${rows.length} photos ajoutées.` : "Photo ajoutée.";
+    return uneSeuleFois(f, ctx.userId, async () => {
+      const rows = await addTracePhotos(ctx, str(f, "id"), await photosOf(f));
+      revalidatePath("/haccp/tracabilite");
+      return rows.length > 1 ? `${rows.length} photos ajoutées.` : "Photo ajoutée.";
+    });
   });
 }
 /** Retirer une photo (masquée, gardée en base). */
@@ -677,7 +704,7 @@ export async function removeTracePhotoAction(_p: FormState, f: FormData): Promis
 /** Rafale (v0.159) : une photo d'étiquette enregistrée tout de suite, sans choisir le produit ; à compléter plus tard si besoin. */
 export async function recordTraceQuickAction(f: FormData): Promise<FormState> {
   f = asForm(f);
-  return run("haccp.record", async (ctx) => {
+  return runUneFois(f, "haccp.record", async (ctx) => {
     const file = f.get("photo");
     if (!(file instanceof File) || !file.size) throw new HaccpError("Photo manquante.");
     await recordTrace(
@@ -720,7 +747,7 @@ export async function cancelTraceAction(_p: FormState, f: FormData): Promise<For
 }
 export async function startProductTempAction(_p: FormState, f: FormData): Promise<FormState> {
   f = asForm(f);
-  return run("haccp.record", async (ctx) => {
+  return runUneFois(f, "haccp.record", async (ctx) => {
     const r = await startProductTemperature(ctx, {
       establishmentId: str(f, "establishmentId"),
       kind: str(f, "kind") as "refroidissement",

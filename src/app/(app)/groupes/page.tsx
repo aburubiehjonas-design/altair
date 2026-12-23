@@ -92,7 +92,9 @@ export default async function GroupesPage({
             <p className="mt-2 text-sm text-muted">Réservé à la direction</p>
           ) : (
             <>
-              <p className="num mt-2 text-h3 font-bold leading-none text-fg">{formatEUR(Money.of(list.stats.total))}</p>
+              <p className="num mt-2 whitespace-nowrap text-lg font-bold leading-none text-fg sm:text-h3">
+                {formatEUR(Money.of(list.stats.total))}
+              </p>
               {!list.stats.totalComplete && <p className="text-xs text-warning">Total manquant sur certains groupes</p>}
             </>
           )}
@@ -122,7 +124,7 @@ export default async function GroupesPage({
                       <li key={g.id} data-group={g.externalRef}>
                         <Link
                           href={`/groupes/${g.id}`}
-                          className={`flex flex-wrap items-center gap-x-3 gap-y-1 px-5 py-3 text-sm hover:bg-surface-2 ${g.state === "annulee" ? "opacity-60" : ""}`}
+                          className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-3 gap-y-1 px-5 py-3 text-sm hover:bg-surface-2 sm:flex sm:items-center"
                         >
                           <span className="w-28 shrink-0">
                             <span
@@ -134,12 +136,12 @@ export default async function GroupesPage({
                               {g.time.replace(":", " h ")} · {serviceLabel(g.service as GroupService) || "—"}
                             </span>
                           </span>
-                          <span className="min-w-0 flex-1">
+                          <span className="min-w-0 max-sm:order-3 max-sm:row-start-2 sm:flex-1">
                             <span className="font-medium">{g.agency || "Agence non précisée"}</span>
                             {g.groupName && <span className="text-muted"> · {g.groupName}</span>}
                             {g.menuTitle && <span className="block truncate text-xs text-muted">{g.menuTitle}</span>}
                           </span>
-                          <span className="num text-right">
+                          <span className="num text-right max-sm:order-4 max-sm:row-start-2">
                             <b className={`text-lead ${g.state === "annulee" ? "line-through" : ""}`}>
                               {g.pax + g.childPax}
                             </b>
@@ -151,7 +153,7 @@ export default async function GroupesPage({
                             )}
                             {list.prices && <span className="block text-xs text-muted">{money(g.totalTtc)}</span>}
                           </span>
-                          <span className="flex w-24 flex-col items-end gap-1">
+                          <span className="flex items-end gap-1 max-sm:order-2 max-sm:justify-end sm:w-24 sm:flex-col">
                             <StateBadge g={g} />
                             {g.toValidate && <Badge tone="warning">À valider</Badge>}
                           </span>

@@ -3,6 +3,7 @@
  * Aucune saisie : « À surveiller », congés payés mois par mois, absences du mois. Droit team.view ; les données
  * réservées (titre de séjour, visite médicale) seulement avec team.sensitive.
  */
+import { seesAbsenceReason, withVisibleKinds } from "@/lib/team/absence-privacy";
 import { and, desc, eq, gte, inArray, isNotNull, lte, or } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, canReadPayroll, hasPermission, type AccessContext } from "@/lib/auth/permissions";
@@ -306,7 +307,7 @@ export async function rhWatch(
       pendingSignatures: pendingSigs.filter((s) => s.employeeId === e.id).length,
       cpPrevBalance: cp.eligible ? cp.balancePrev : null,
       bankYearEnd: b ? b.projected - (b.reportedOut ?? 0) : null,
-      sickReturn: cp.eligible ? sickReturnOf(ownAbs, today) : null,
+      sickReturn: cp.eligible && seesAbsenceReason(ctx) ? sickReturnOf(ownAbs, today) : null,
     });
   }
   // Upcoming contracts (embauche à venir) : DPAE à faire avant le premier jour.
@@ -506,7 +507,7 @@ export async function absencesOfMonth(ctx: AccessContext, establishmentId: strin
     };
   const first = `${month}-01`,
     last = monthEndOf(month);
-  const [absences, requests] = await allFor(dbx, [
+  const [allAbsences, allRequests] = await allFor(dbx, [
     () =>
       dbx
         .select()
@@ -532,6 +533,8 @@ export async function absencesOfMonth(ctx: AccessContext, establishmentId: strin
         )
         .orderBy(desc(schema.absenceRequests.createdAt)),
   ] as const);
+  const absences = withVisibleKinds(ctx, allAbsences),
+    requests = withVisibleKinds(ctx, allRequests);
   const lines: AbsenceMonthLine[] = [];
   const kinds = new Set<string>();
   for (const e of emps) {

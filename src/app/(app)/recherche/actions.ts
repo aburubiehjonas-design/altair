@@ -8,7 +8,10 @@ import { globalSearch, type SearchGroup } from "@/lib/services/core/search";
 import { isPlanningOnly } from "@/lib/team/access-parts";
 import { todayParis } from "@/lib/web/scope";
 import { searchPages } from "@/lib/search/pages";
-import { menuCategories } from "../menu-categories";
+import { helpGroup } from "@/lib/help";
+import { guidesOf } from "@/lib/help/access";
+import { searchSettings, withSettings } from "@/lib/shell/settings-index";
+import { menuCategories, settingEntries } from "../menu-categories";
 import { asText } from "@/lib/web/action-args";
 
 /**
@@ -23,8 +26,14 @@ export async function quickSearchAction(raw: string): Promise<SearchGroup[]> {
   const { q, groups } = await globalSearch(ctx, typeof raw === "string" ? raw : "", todayParis());
   // Tour 2 (pages communes 100/100) : comme /recherche, les pages qui ne sont pas dans la colonne du menu (onglets RH,
   // écrans HACCP) et les mots courants (« fiche de paie », « frigo ») ; la fenêtre retire celles qu'elle montre déjà.
-  const pages = searchPages(menuCategories({ ...s, ctx, org: s.org }), q, (permission) =>
+  const session = { ...s, ctx, org: s.org };
+  const pages = searchPages(menuCategories(session), q, (permission) =>
     hasPermission(ctx, permission as Parameters<typeof hasPermission>[1]),
   );
-  return openSearchGroups(pages ? [pages, ...groups] : groups, viewOf(s.org), isCentralPurchasing(s.user));
+  const help = helpGroup(q, await guidesOf(session));
+  return openSearchGroups(
+    [...withSettings(pages, searchSettings(settingEntries(session), q), groups), ...(help ? [help] : [])],
+    viewOf(s.org),
+    isCentralPurchasing(s.user),
+  );
 }

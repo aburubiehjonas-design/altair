@@ -1,4 +1,5 @@
 "use client";
+import { useRouter } from "next/navigation";
 import {
   useCallback,
   useEffect,
@@ -10,11 +11,15 @@ import {
   type ReactNode,
 } from "react";
 import {
+  BookOpen,
   ArrowDown,
+  ArrowLeft,
   ArrowLeftRight,
+  ArrowRight,
   ArrowUp,
   BadgeCheck,
   Calculator,
+  ChevronDown,
   ChevronLeft,
   CircleCheck,
   CircleX,
@@ -55,6 +60,7 @@ import {
   ShieldQuestion,
   Stamp,
   Star,
+  Table,
   TextSearch,
   Trash2,
   TriangleAlert,
@@ -65,8 +71,9 @@ import {
 } from "lucide-react";
 import { pluriel } from "@/lib/format/pluriel";
 import { Alert, Badge, Button, Card, Input, Label, Select, buttonClass } from "@/components/ui/primitives";
-import { searchTools, type OptionSpec, type ToolCategory, type ToolDef } from "@/lib/pdf-engine/catalog";
+import { optionShown, searchTools, type OptionSpec, type ToolCategory, type ToolDef } from "@/lib/pdf-engine/catalog";
 import type { PdfToolResult } from "@/lib/pdf-engine/run";
+import type { RecentResult } from "@/lib/pdf-engine/results";
 import type { CheckStatus, QcCheck } from "@/lib/pdf-engine/qc";
 import { signatureVerdict, type SignatureCheck } from "@/lib/pdf-engine/signature-verdict";
 import type { FinanceReport } from "@/lib/pdf-engine/finance-check";
@@ -79,14 +86,19 @@ import {
   checkTextEditAction,
   previewTextEditsAction,
   putPdfChunkAction,
+  cancelPdfJobAction,
   runPdfToolAction,
   saveToFilesAction,
   startPdfUploadAction,
 } from "./actions";
 import { PdfEditor, editLabel } from "./editor";
+import { packImages, type EditorImage } from "./editor-items";
+import { useHistory } from "./history";
+import { PdfReader } from "./reader";
 import type { Edit } from "@/lib/pdf-engine/annotate";
 
 const ICONS: Record<string, LucideIcon> = {
+  BookOpen,
   ArrowLeftRight,
   BadgeCheck,
   Calculator,
@@ -120,6 +132,7 @@ const ICONS: Record<string, LucideIcon> = {
   ShieldCheck,
   ShieldQuestion,
   Stamp,
+  Table,
   TextSearch,
   Wrench,
 };
@@ -197,7 +210,11 @@ export function Studio(props: {
   establishments: { id: string; name: string }[];
   defaultEstablishment: string | null;
   kinds: { code: string; label: string }[];
+  recent: RecentResult[];
+  history: HistoryLine[];
 }) {
+  const router = useRouter();
+  const [openFamilies, setOpenFamilies] = useState<ToolCategory[]>([]);
   const [toolId, setToolId] = useState<string | null>(props.initialTool);
   const [q, setQ] = useState("");
   const favs = useLocalList(FAV_KEY);
@@ -232,6 +249,8 @@ export function Studio(props: {
   const back = () => {
     setToolId(null);
     window.history.replaceState(null, "", "/altair-pdf");
+    // Les fichiers qui viennent d'être produits apparaissent dans « Vos derniers fichiers ».
+    router.refresh();
   };
 
   const tool = props.tools.find((t) => t.id === toolId) ?? null;
@@ -303,14 +322,21 @@ export function Studio(props: {
       <section aria-label="Outils de base">
         <ul className="grid grid-cols-2 gap-3 md:grid-cols-5" data-pdf-essentials>
           {essentials.map((e) => (
-            <li key={e.label}>
+            <li key={e.label} className="last:odd:col-span-2 md:last:odd:col-span-1">
               <button
                 type="button"
                 onClick={() => {
                   if (e.tool) open(e.tool.id);
-                  else document.getElementById(`famille-${e.family}`)?.scrollIntoView({ behavior: "smooth" });
+                  else {
+                    const family = e.family!;
+                    setOpenFamilies((c) => [...new Set([...c, family])]);
+                    setTimeout(
+                      () => document.getElementById(`famille-${family}`)?.scrollIntoView({ behavior: "smooth" }),
+                      0,
+                    );
+                  }
                 }}
-                className="flex h-full w-full flex-col items-start gap-3 rounded-card border border-border bg-surface p-5 text-left shadow-xs transition hover:border-border-strong hover:bg-surface-2"
+                className="flex h-full w-full flex-col items-start gap-2 rounded-card border border-border bg-surface p-4 text-left shadow-xs transition hover:border-border-strong hover:bg-surface-2 sm:gap-3 sm:p-5"
               >
                 <span className="grid h-12 w-12 place-items-center rounded-btn bg-accent text-white">
                   <Icon name={e.icon} className="h-6 w-6" />
@@ -340,6 +366,8 @@ export function Studio(props: {
         )}
       </section>
 
+      <RecentFiles recent={props.recent} tools={props.tools} />
+
       <section aria-label="Tous les outils">
         <div className="mb-4 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
           <h2 className="text-lg font-semibold">
@@ -355,7 +383,8 @@ export function Studio(props: {
               type="search"
               value={q}
               onChange={(e) => setQ(e.target.value)}
-              placeholder="Chercher un outil (touche /)"
+              placeholder="Chercher un outil"
+              title="Raccourci clavier : touche /"
               aria-label="Chercher un outil"
               className="pl-9"
               data-pdf-search
@@ -379,11 +408,34 @@ export function Studio(props: {
               return (
                 <div key={c.code} id={`famille-${c.code}`} className="scroll-mt-24" data-pdf-category={c.code}>
                   <h3
-                    className={`mb-2 break-after-avoid text-xs font-semibold uppercase tracking-wide text-muted ${i ? "mt-5" : ""}`}
+                    className={`mb-2 hidden break-after-avoid text-xs font-semibold uppercase tracking-wide text-muted sm:block ${i ? "mt-5" : ""}`}
                   >
                     {c.label}
                   </h3>
-                  <ul>{list.map((t) => card(t, "mb-2 break-inside-avoid"))}</ul>
+                  {/* Téléphone : une ligne par famille, ouverte au toucher ; la liste entière faisait quatre écrans. */}
+                  <button
+                    type="button"
+                    aria-expanded={openFamilies.includes(c.code)}
+                    onClick={() =>
+                      setOpenFamilies((cur) =>
+                        cur.includes(c.code) ? cur.filter((x) => x !== c.code) : [...cur, c.code],
+                      )
+                    }
+                    className="mb-2 flex min-h-14 w-full items-center gap-3 rounded-card border border-border bg-surface px-3 text-left sm:hidden"
+                  >
+                    <span className="grid h-8 w-8 shrink-0 place-items-center rounded-btn bg-accent-soft text-accent">
+                      <Icon name={c.icon} />
+                    </span>
+                    <span className="flex-1 text-sm font-semibold">{c.label}</span>
+                    <span className="num text-sm text-muted">{list.length}</span>
+                    <ChevronDown
+                      className={`h-4 w-4 text-muted transition ${openFamilies.includes(c.code) ? "rotate-180" : ""}`}
+                      aria-hidden
+                    />
+                  </button>
+                  <ul className={openFamilies.includes(c.code) ? "" : "max-sm:hidden"}>
+                    {list.map((t) => card(t, "mb-2 break-inside-avoid"))}
+                  </ul>
                 </div>
               );
             })}
@@ -397,9 +449,88 @@ export function Studio(props: {
           d&apos;être proposé ; il est effacé au bout de 30 minutes (vérifié toutes les 5 minutes). Fichiers de{" "}
           {frBytes(props.maxFileBytes)} au plus, {props.maxFiles} à la fois.
         </p>
-        <EraseNow />
+        <EraseNow onErased={() => router.refresh()} />
       </div>
+      <History lines={props.history} tools={props.tools} />
     </div>
+  );
+}
+
+type HistoryLine = { at: string; tool: string; verdict: string | null; produced: number };
+
+const minutesLeft = (until: number, now: number) => Math.max(1, Math.ceil((until - now) / 60_000));
+
+/** Fichiers produits encore sur le serveur : à retélécharger si l'écran a été quitté trop vite. */
+function RecentFiles({ recent, tools }: { recent: RecentResult[]; tools: ToolDef[] }) {
+  // Heure lue après l'affichage seulement : le serveur et le navigateur n'ont pas la même horloge.
+  const [now, setNow] = useState<number | null>(null);
+  useEffect(() => {
+    const tick = () => setNow(Date.now());
+    const first = setTimeout(tick, 0);
+    const t = setInterval(tick, 30_000);
+    return () => {
+      clearTimeout(first);
+      clearInterval(t);
+    };
+  }, []);
+  const live = recent.filter((r) => now === null || r.until > now);
+  if (!live.length) return null;
+  return (
+    <section aria-label="Vos derniers fichiers" data-pdf-recent>
+      <h2 className="mb-3 text-lg font-semibold">Vos derniers fichiers</h2>
+      <ul className="divide-y divide-border rounded-card border border-border bg-surface">
+        {live.slice(0, 6).map((r) => {
+          // Une archive est toujours le dernier fichier : elle contient les autres.
+          const i = r.files.length - 1;
+          const f = r.files[i];
+          if (!f) return null;
+          return (
+            <li key={r.token} className="flex items-center gap-3 py-2 pl-3 pr-2">
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-sm font-medium">{f.name}</span>
+                <span className="block text-xs text-muted">
+                  {tools.find((t) => t.id === r.tool)?.label ?? "Document"} · {frBytes(f.size)}
+                  {now !== null && ` · encore ${minutesLeft(r.until, now)} min`}
+                </span>
+              </span>
+              <a
+                href={`/altair-pdf/resultat?t=${r.token}&i=${i}`}
+                aria-label={`Télécharger ${f.name}`}
+                className={buttonClass("secondary", "sm")}
+              >
+                <Download className="h-4 w-4" aria-hidden /> <span className="max-sm:hidden">Télécharger</span>
+              </a>
+            </li>
+          );
+        })}
+      </ul>
+    </section>
+  );
+}
+
+const HISTORY_VERDICT: Record<string, string> = { ok: "réussi", attention: "à vérifier", echec: "refusé au contrôle" };
+
+/** Derniers traitements, lus dans le journal (sans nom de fichier : il n'y est jamais écrit). */
+function History({ lines, tools }: { lines: HistoryLine[]; tools: ToolDef[] }) {
+  if (!lines.length) return null;
+  return (
+    <details className="rounded-card border border-border bg-surface" data-pdf-history>
+      <summary className="flex min-h-12 cursor-pointer items-center px-4 text-sm font-semibold">
+        Vos derniers traitements
+      </summary>
+      <ul className="divide-y divide-border border-t border-border text-sm">
+        {lines.map((l, i) => (
+          <li key={i} className="flex flex-wrap items-baseline gap-x-3 px-4 py-2">
+            <span className="flex-1 font-medium">{tools.find((t) => t.id === l.tool)?.label ?? l.tool}</span>
+            <span className="text-muted">
+              {pluriel(l.produced, "fichier")}
+              {l.verdict ? `, ${HISTORY_VERDICT[l.verdict] ?? l.verdict}` : ""}
+            </span>
+            <span className="num text-xs text-muted">{l.at}</span>
+          </li>
+        ))}
+      </ul>
+    </details>
   );
 }
 
@@ -461,11 +592,25 @@ function ToolPanel({
   const [step, setStep] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<PdfToolResult | null>(null);
+  const [jobId, setJobId] = useState<string | null>(null);
+  const [seconds, setSeconds] = useState(0);
   const [over, setOver] = useState(false);
   const [order, setOrder] = useState<number[] | null>(null);
   const [thumbs, setThumbs] = useState<string[]>([]);
-  const [edits, setEdits] = useState<Edit[]>([]);
+  const history = useHistory<Edit[]>([]);
+  const { value: edits, set: setEdits, reset: resetEdits } = history;
+  const [images, setImages] = useState<EditorImage[]>([]);
+  const startOver = () => {
+    resetEdits([]);
+    for (const m of images) URL.revokeObjectURL(m.url);
+    setImages([]);
+  };
   const input = useRef<HTMLInputElement>(null);
+  const resultBox = useRef<HTMLDivElement>(null);
+  // Le résultat s'affiche au-dessus du bouton : sur un téléphone, il était hors de l'écran.
+  useEffect(() => {
+    if (result) resultBox.current?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+  }, [result]);
   const busy = step !== null;
 
   const addFiles = (list: FileList | File[]) => {
@@ -487,7 +632,7 @@ function ToolPanel({
     setResult(null);
     setOrder(null);
     setThumbs([]);
-    setEdits([]);
+    startOver();
   };
   const onDrop = (e: DragEvent) => {
     e.preventDefault();
@@ -495,43 +640,43 @@ function ToolPanel({
     if (e.dataTransfer.files.length) addFiles(e.dataTransfer.files);
   };
 
-  /** Envoie chaque fichier en morceaux de 3 Mo (une seule fois : il est gardé pour relancer). Progression réelle. */
-  const upload = useCallback(async (): Promise<string[] | null> => {
-    const ids: string[] = [];
-    const total = files.reduce((s, f) => s + (f.uploadId ? 0 : f.file.size), 0) || 1;
-    let sent = 0;
-    const next = [...files];
-    for (const [n, p] of next.entries()) {
-      if (p.uploadId) {
-        ids.push(p.uploadId);
-        continue;
-      }
-      const start = await startPdfUploadAction({ size: p.file.size, fileName: p.file.name });
-      if (!start.ok) {
-        setError(`${p.file.name} : ${start.message}`);
-        return null;
-      }
-      for (let i = 0; i < start.chunks; i++) {
-        const part = new FormData();
-        part.set("uploadId", start.uploadId);
-        part.set("index", String(i));
-        const a = i * start.chunkBytes,
-          b = Math.min(p.file.size, (i + 1) * start.chunkBytes);
-        part.set("chunk", p.file.slice(a, b), "part");
-        const r = await putPdfChunkAction(part);
-        if (!r.ok) {
-          setError(`${p.file.name} : ${r.message}`);
+  /** Envoie chaque fichier en morceaux (une seule fois : il est gardé pour relancer). Progression réelle. */
+  const upload = useCallback(
+    async (again = false): Promise<string[] | null> => {
+      const ids: string[] = [];
+      const todo = files.filter((f) => again || !f.uploadId);
+      const total = todo.reduce((s, f) => s + f.file.size, 0) || 1;
+      let sent = 0;
+      const next = [...files];
+      for (const [n, p] of next.entries()) {
+        if (p.uploadId && !again) {
+          ids.push(p.uploadId);
+          continue;
+        }
+        const got = await sendFile(p.file, (bytes) => {
+          sent += bytes;
+          setStep(`Envoi ${Math.round((sent / total) * 100)} %`);
+        });
+        if ("error" in got) {
+          setError(`${p.file.name} : ${got.error}`);
           return null;
         }
-        sent += b - a;
-        setStep(`Envoi ${Math.round((sent / total) * 100)} %`);
+        next[n] = { ...p, uploadId: got.uploadId };
+        ids.push(got.uploadId);
       }
-      next[n] = { ...p, uploadId: start.uploadId };
-      ids.push(start.uploadId);
-    }
-    setFiles(next);
-    return ids;
-  }, [files]);
+      setFiles(next);
+      return ids;
+    },
+    [files],
+  );
+
+  // Un envoi est effacé du serveur après une heure : le navigateur a encore le fichier, il le renvoie sans rien demander
+  // (sinon les ajouts en cours seraient perdus). Un seul renvoi à la fois.
+  const resending = useRef<Promise<string[] | null> | null>(null);
+  const resend = useCallback(
+    () => (resending.current ??= upload(true).finally(() => (resending.current = null))),
+    [upload],
+  );
 
   const loadThumbs = async () => {
     setError(null);
@@ -559,10 +704,30 @@ function ToolPanel({
   const loadPage = useCallback(
     async (page: number) => {
       if (!firstUpload) return "Rechargez le fichier.";
-      const r = await renderPdfPageAction({ uploadId: firstUpload, page, password: opts.password });
+      const ask = (uploadId: string) => renderPdfPageAction({ uploadId, page, password: opts.password });
+      let r = await ask(firstUpload);
+      const ids = expired(r) ? await resend() : null;
+      if (ids) {
+        setStep(null);
+        r = await ask(ids[0]!);
+      }
       return r.ok ? r.render : r.message;
     },
-    [firstUpload, opts.password],
+    [firstUpload, opts.password, resend],
+  );
+  const readPage = useCallback(
+    async (page: number) => {
+      if (!firstUpload) return "Rechargez le fichier.";
+      const ask = (uploadId: string) => renderPdfPageAction({ uploadId, page, password: opts.password, reading: true });
+      let r = await ask(firstUpload);
+      const ids = expired(r) ? await resend() : null;
+      if (ids) {
+        setStep(null);
+        r = await ask(ids[0]!);
+      }
+      return r.ok ? r.render : r.message;
+    },
+    [firstUpload, opts.password, resend],
   );
   const checkFont = useCallback(
     async (line: { font: string; text: string }, text: string) => {
@@ -579,17 +744,39 @@ function ToolPanel({
     [firstUpload, opts.password],
   );
   const previewEdits = useCallback(
-    async (page: number, modifs: string) => {
+    async (page: number, list: Edit[]) => {
       if (!firstUpload) return { error: "Rechargez le fichier." };
-      const r = await previewTextEditsAction({ uploadId: firstUpload, password: opts.password, page, modifs });
+      const packed = packImages(list, images);
+      const r = await previewTextEditsAction({
+        uploadId: firstUpload,
+        password: opts.password,
+        page,
+        modifs: JSON.stringify(packed.edits),
+        imageIds: packed.images.map((m) => m.uploadId),
+      });
       return r.ok ? { image: r.image } : { error: r.message };
     },
-    [firstUpload, opts.password],
+    [firstUpload, opts.password, images],
   );
+  const addImage = async (file: File) => {
+    const max = tool.extraImages ?? 0;
+    if (images.length >= max) return `${pluriel(max, "image")} au plus par document.`;
+    if (file.size > maxFileBytes) return `${file.name} : ${frBytes(maxFileBytes)} au plus.`;
+    const read = await readImage(file);
+    if (!read) return `${file.name} ne s'ouvre pas : choisissez une image JPEG, PNG ou WebP.`;
+    const sent = await sendFile(file).catch(() => ({ error: "envoi interrompu, vérifiez votre connexion." }));
+    if ("error" in sent) {
+      URL.revokeObjectURL(read.url);
+      return `${file.name} : ${sent.error}`;
+    }
+    const image = { ...read, uploadId: sent.uploadId };
+    setImages((c) => [...c, image]);
+    return { i: images.length, image };
+  };
   // « Modifier » ouvre le PDF tout de suite : envoi + miniatures dès que le fichier est choisi.
   const opening = useRef(false);
   useEffect(() => {
-    if (!tool.editor || files.length !== 1 || order || busy || error || opening.current) return;
+    if (!(tool.editor || tool.reader) || files.length !== 1 || order || busy || error || opening.current) return;
     opening.current = true;
     void loadThumbs().finally(() => (opening.current = false));
   });
@@ -609,18 +796,42 @@ function ToolPanel({
       setStep("Traitement sur le serveur…");
       const options = { ...opts };
       if (tool.pageOrder && order) options.ordre = order.join(",");
-      if (tool.editor) options.modifs = JSON.stringify(edits);
-      const r = await runPdfToolAction({ tool: tool.id, uploadIds: ids, options });
+      const packed = packImages(edits, images);
+      if (tool.editor) options.modifs = JSON.stringify(packed.edits);
+      const send = (uploadIds: string[]) => runPdfToolAction({ tool: tool.id, uploadIds, options });
+      let r = await send([...ids, ...packed.images.map((m) => m.uploadId)]);
+      if (expired(r)) {
+        const again = await resend();
+        if (!again) return;
+        for (const m of packed.images) {
+          const got = await sendFile(m.file);
+          if ("error" in got) return setError(`${m.file.name} : ${got.error}`);
+          again.push(got.uploadId);
+          setImages((c) => c.map((x) => (x.url === m.url ? { ...x, uploadId: got.uploadId } : x)));
+        }
+        setStep("Traitement sur le serveur…");
+        r = await send(again);
+      }
       if (!r.ok) {
         if (r.reason === "mot_de_passe") setNeedPassword(true);
         setError(r.message);
         return;
       }
-      setResult(r.result);
+      if ("result" in r) return setResult(r.result);
+      setJobId(r.jobId);
+      const end = await followJob(r.jobId, (s, n) => {
+        setStep(s);
+        setSeconds(n);
+      });
+      if (end.ok) return setResult(end.result);
+      if (end.reason === "mot_de_passe") setNeedPassword(true);
+      setError(end.message);
     } catch {
       setError("Le traitement a été interrompu : vérifiez votre connexion et réessayez.");
     } finally {
       setStep(null);
+      setJobId(null);
+      setSeconds(0);
     }
   };
 
@@ -648,17 +859,17 @@ function ToolPanel({
   // Écran d'un outil (maquette validée par Jonas le 20/12) : d'abord un seul gros bouton pour choisir le fichier, puis
   // les fichiers et les pages au centre, les réglages à droite et le gros bouton en bas.
   return (
-    <div data-pdf-panel={tool.id} className="overflow-hidden rounded-card border border-border bg-surface">
-      <div className="flex flex-wrap items-center gap-2 border-b border-border px-3 py-2">
+    <div data-pdf-panel={tool.id} className="rounded-card border border-border bg-surface" style={{ overflow: "clip" }}>
+      <div className="flex items-center gap-2 border-b border-border px-3 py-2">
         <button type="button" onClick={onBack} className={buttonClass("ghost", "sm")} data-pdf-back>
           <ChevronLeft className="h-4 w-4" aria-hidden /> Outils
         </button>
         <span className="grid h-8 w-8 place-items-center rounded-btn bg-accent-soft text-accent">
           <Icon name={tool.icon} />
         </span>
-        <h2 className="font-semibold">{tool.label}</h2>
+        <h2 className="min-w-0 truncate max-sm:flex-1 font-semibold">{tool.label}</h2>
         {files.length > 0 && (
-          <span className="min-w-0 truncate text-sm text-muted">
+          <span className="hidden min-w-0 truncate text-sm text-muted sm:block">
             {files.length === 1
               ? `${files[0]!.file.name} · ${frBytes(files[0]!.file.size)}`
               : `${files.length} fichiers · ${frBytes(files.reduce((n, f) => n + f.file.size, 0))}`}
@@ -716,7 +927,7 @@ function ToolPanel({
           </div>
         </div>
       ) : (
-        <div className="grid lg:grid-cols-[minmax(0,1fr)_22rem]">
+        <div className={tool.reader ? "" : "grid xl:grid-cols-[minmax(0,1fr)_22rem]"}>
           <div
             {...dropProps}
             className={`min-w-0 space-y-4 p-4 transition lg:p-6 ${over ? "bg-accent-soft" : "bg-surface-2"}`}
@@ -758,7 +969,7 @@ function ToolPanel({
                         setResult(null);
                         setOrder(null);
                         setThumbs([]);
-                        setEdits([]);
+                        startOver();
                       }}
                       aria-label={`Retirer ${p.file.name}`}
                       className="grid h-11 w-11 place-items-center rounded-btn text-muted hover:bg-surface-2 hover:text-danger lg:h-8 lg:w-8"
@@ -780,18 +991,36 @@ function ToolPanel({
                 pages={order.length}
                 thumbs={thumbs}
                 loadPage={loadPage}
-                edits={edits}
-                setEdits={setEdits}
+                history={history}
+                images={images}
+                addImage={addImage}
+                saveButton={
+                  <Button
+                    type="button"
+                    size="sm"
+                    className="h-11"
+                    onClick={run}
+                    disabled={busy || !edits.length}
+                    data-pdf-save
+                  >
+                    {busy ? (
+                      <LoaderCircle className="h-4 w-4 animate-spin" aria-label="Enregistrement" />
+                    ) : (
+                      "Enregistrer"
+                    )}
+                  </Button>
+                }
                 checkFont={checkFont}
                 previewEdits={previewEdits}
               />
             )}
-            {tool.editor && !order && busy && (
+            {tool.reader && order && <PdfReader pages={order.length} loadPage={readPage} />}
+            {(tool.editor || tool.reader) && !order && busy && (
               <p className="flex items-center gap-2 text-sm text-muted" role="status">
                 <LoaderCircle className="h-4 w-4 animate-spin" aria-hidden /> Ouverture du PDF…
               </p>
             )}
-            {!tool.editor && (tool.pageOrder || (tool.accepts === "pdf" && files.length === 1)) && (
+            {!tool.editor && !tool.reader && (tool.pageOrder || (tool.accepts === "pdf" && files.length === 1)) && (
               <PageOrder
                 thumbs={thumbs}
                 order={order}
@@ -803,18 +1032,23 @@ function ToolPanel({
             )}
             {error && <Alert tone="danger" title={error} />}
             {result && (
-              <ResultView
-                result={result}
-                canSave={canSave}
-                establishments={establishments}
-                defaultEstablishment={defaultEstablishment}
-                kinds={kinds}
-              />
+              <div ref={resultBox} className="scroll-mt-24">
+                <ResultView
+                  result={result}
+                  canSave={canSave}
+                  establishments={establishments}
+                  defaultEstablishment={defaultEstablishment}
+                  kinds={kinds}
+                />
+              </div>
             )}
           </div>
 
-          <aside className="border-t border-border p-5 lg:border-l lg:border-t-0" data-pdf-options>
-            <div className="flex flex-col gap-4 lg:sticky lg:top-24 lg:min-h-[28rem]">
+          <aside
+            className={`border-t border-border p-5 ${tool.reader ? "" : "xl:border-l xl:border-t-0"}`}
+            data-pdf-options
+          >
+            <div className={`flex flex-col gap-4 xl:sticky xl:top-24 ${tool.reader ? "" : "xl:min-h-[28rem]"}`}>
               <div className="flex-1 space-y-3">
                 {tool.editor && (
                   <div data-pdf-edits>
@@ -829,7 +1063,8 @@ function ToolPanel({
                           <li key={i} className="flex items-center gap-2 px-3 py-1.5">
                             <span className="min-w-0 flex-1 truncate">
                               {editLabel(e)}
-                              {(e.t === "texte" || e.t === "remplacer") && e.v ? ` · ${e.v}` : ""}
+                              {"v" in e && e.t !== "champ" && e.v ? ` · ${e.v}` : ""}
+                              {e.t === "champ" ? ` · ${e.n}` : ""}
                               {e.t === "remplacer" && !e.v ? " · ligne effacée" : ""}
                             </span>
                             <button
@@ -847,7 +1082,7 @@ function ToolPanel({
                   </div>
                 )}
                 {tool.options
-                  .filter((o) => !(tool.pageOrder && o.key === "ordre" && order))
+                  .filter((o) => optionShown(o, opts) && !(tool.pageOrder && o.key === "ordre" && order))
                   .map((o) => (
                     <OptionField
                       key={o.key}
@@ -865,31 +1100,48 @@ function ToolPanel({
                 )}
               </div>
               <div className="space-y-2">
-                <Button
-                  type="button"
-                  onClick={run}
-                  disabled={
-                    busy ||
-                    files.length < tool.minFiles ||
-                    (tool.editor && !edits.some((e) => e.t !== "texte" || e.v.trim()))
-                  }
-                  className="h-12 w-full text-base"
-                  data-pdf-run
-                >
-                  {busy ? (
-                    <>
-                      <LoaderCircle className="h-4 w-4 animate-spin" aria-hidden /> {step}
-                    </>
-                  ) : tool.editor ? (
-                    "Enregistrer le PDF"
-                  ) : (
-                    tool.label
-                  )}
-                </Button>
-                {busy && step?.startsWith("Traitement") && (
-                  <p className="text-xs text-muted" role="status">
-                    Vous pouvez continuer à utiliser ALTAIR dans un autre onglet.
-                  </p>
+                {!tool.reader && (
+                  <Button
+                    type="button"
+                    onClick={run}
+                    disabled={busy || files.length < tool.minFiles || (tool.editor && !edits.length)}
+                    className="h-12 w-full text-base"
+                    data-pdf-run
+                  >
+                    {busy ? (
+                      <>
+                        <LoaderCircle className="h-4 w-4 animate-spin" aria-hidden /> {step}
+                      </>
+                    ) : tool.editor ? (
+                      "Enregistrer le PDF"
+                    ) : (
+                      tool.label
+                    )}
+                  </Button>
+                )}
+                {tool.reader && needPassword && !order && (
+                  <Button type="button" onClick={loadThumbs} disabled={busy} className="h-12 w-full text-base">
+                    Ouvrir
+                  </Button>
+                )}
+                {busy && jobId && (
+                  <div className="space-y-2" data-pdf-job>
+                    <p className="text-xs text-muted" role="status">
+                      En cours depuis {duration(seconds)}. Vous pouvez continuer à utiliser ALTAIR dans un autre onglet.
+                    </p>
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      className="w-full"
+                      data-pdf-cancel
+                      onClick={() => {
+                        setStep("Annulation");
+                        void cancelPdfJobAction(jobId);
+                      }}
+                    >
+                      Annuler
+                    </Button>
+                  </div>
                 )}
                 {!busy && (files.length > 0 || result) && (
                   <EraseNow
@@ -898,6 +1150,7 @@ function ToolPanel({
                       setResult(null);
                       setOrder(null);
                       setThumbs([]);
+                      startOver();
                     }}
                   />
                 )}
@@ -909,6 +1162,72 @@ function ToolPanel({
       )}
     </div>
   );
+}
+
+const duration = (s: number) => (s < 60 ? `${s} s` : `${Math.floor(s / 60)} min ${s % 60} s`);
+
+/** Le fichier déposé n'est plus sur le serveur (effacé après une heure). */
+const expired = (r: { ok: boolean; message?: string }) => !r.ok && !!r.message?.startsWith("Envoi expiré");
+
+/** Envoie un fichier en morceaux ; `onSent` reçoit la taille de chaque morceau arrivé. */
+async function sendFile(
+  file: File,
+  onSent: (bytes: number) => void = () => {},
+): Promise<{ uploadId: string } | { error: string }> {
+  const start = await startPdfUploadAction({ size: file.size, fileName: file.name });
+  if (!start.ok) return { error: start.message };
+  for (let i = 0; i < start.chunks; i++) {
+    const part = new FormData();
+    part.set("uploadId", start.uploadId);
+    part.set("index", String(i));
+    const a = i * start.chunkBytes;
+    const b = Math.min(file.size, (i + 1) * start.chunkBytes);
+    part.set("chunk", file.slice(a, b), "part");
+    const r = await putPdfChunkAction(part);
+    if (!r.ok) return { error: r.message };
+    onSent(b - a);
+  }
+  return { uploadId: start.uploadId };
+}
+
+/** Image choisie dans l'éditeur : taille lue par le navigateur (orientation de la photo comprise). */
+async function readImage(file: File): Promise<Omit<EditorImage, "uploadId"> | null> {
+  const url = URL.createObjectURL(file);
+  try {
+    const img = new Image();
+    img.src = url;
+    await img.decode();
+    return { file, url, w: img.naturalWidth, h: img.naturalHeight };
+  } catch {
+    URL.revokeObjectURL(url);
+    return null;
+  }
+}
+
+type JobEnd = { ok: true; result: PdfToolResult } | { ok: false; message: string; reason?: string | null };
+
+/**
+ * Suit un traitement long jusqu'à sa fin. Une coupure de réseau (métro, veille du téléphone) n'arrête pas le travail :
+ * la page redemande, et n'abandonne qu'après une minute sans réponse.
+ */
+async function followJob(id: string, onStep: (step: string, seconds: number) => void): Promise<JobEnd> {
+  let failures = 0;
+  for (;;) {
+    await new Promise((r) => setTimeout(r, 1200));
+    try {
+      const res = await fetch(`/altair-pdf/travail?id=${encodeURIComponent(id)}`, { cache: "no-store" });
+      if (!res.ok) throw new Error(String(res.status));
+      const j = (await res.json()) as
+        { state: "cours"; step: string; seconds: number } | { state: "fini"; value: JobEnd } | { state: "perdu" };
+      failures = 0;
+      if (j.state === "fini") return j.value;
+      if (j.state === "perdu")
+        return { ok: false, message: "Le traitement a été interrompu sur le serveur : relancez-le." };
+      onStep(j.step, j.seconds);
+    } catch {
+      if (++failures > 50) return { ok: false, message: "Connexion perdue : vérifiez le réseau, puis relancez." };
+    }
+  }
 }
 
 const ACCEPTS_LABEL: Record<ToolDef["accepts"], string> = {
@@ -1029,9 +1348,11 @@ function PageOrder({
   return (
     <div>
       <p className="mb-2 text-xs text-muted">
-        Glissez les pages pour changer l&apos;ordre ({order.length} page{order.length > 1 ? "s" : ""}).
+        <span className="max-lg:hidden">Glissez les pages pour changer l&apos;ordre</span>
+        <span className="lg:hidden">Déplacez les pages avec les flèches</span> ({order.length} page
+        {order.length > 1 ? "s" : ""}).
       </p>
-      <ol className="grid grid-cols-3 gap-2 sm:grid-cols-5 lg:grid-cols-6" data-pdf-pages>
+      <ol className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-5" data-pdf-pages>
         {order.map((p, i) => (
           <li
             key={`${p}-${i}`}
@@ -1055,39 +1376,47 @@ function PageOrder({
             ) : (
               <div className="grid h-28 place-items-center text-xs text-muted">Page {p}</div>
             )}
-            <div className="mt-1 flex items-center justify-between text-xs">
-              <span className="num">{p}</span>
-              <span className="flex gap-0.5">
+            <span className="num absolute left-1 top-1.5 rounded bg-surface/90 px-1.5 text-xs font-semibold shadow-xs">
+              {p}
+            </span>
+            <div className="mt-1 grid grid-cols-2 sm:grid-cols-4">
+              {[
+                {
+                  label: `Avancer la page ${p}`,
+                  Icon: ArrowLeft,
+                  off: i === 0,
+                  act: () => moveTo(i, i - 1),
+                },
+                {
+                  label: `Reculer la page ${p}`,
+                  Icon: ArrowRight,
+                  off: i === order.length - 1,
+                  act: () => moveTo(i, i + 1),
+                },
+                {
+                  label: `Dupliquer la page ${p}`,
+                  Icon: Copy,
+                  off: false,
+                  act: () => setOrder([...order.slice(0, i + 1), p, ...order.slice(i + 1)]),
+                },
+                {
+                  label: `Retirer la page ${p}`,
+                  Icon: Trash2,
+                  off: order.length <= 1,
+                  act: () => setOrder(order.filter((_, k) => k !== i)),
+                },
+              ].map(({ label, Icon: I, off, act }) => (
                 <button
+                  key={label}
                   type="button"
-                  aria-label={`Avancer la page ${p}`}
-                  onClick={() => moveTo(i, Math.max(0, i - 1))}
-                  className="grid h-8 w-8 place-items-center rounded hover:bg-surface-2"
+                  aria-label={label}
+                  disabled={off}
+                  onClick={act}
+                  className="grid h-11 min-w-0 place-items-center rounded hover:bg-surface-2 disabled:opacity-30 lg:h-8"
                 >
-                  <ArrowUp className="h-3.5 w-3.5 -rotate-90" aria-hidden />
+                  <I className="h-4 w-4" aria-hidden />
                 </button>
-                <button
-                  type="button"
-                  aria-label={`Dupliquer la page ${p}`}
-                  onClick={() => {
-                    const n = [...order];
-                    n.splice(i + 1, 0, p);
-                    setOrder(n);
-                  }}
-                  className="grid h-8 w-8 place-items-center rounded hover:bg-surface-2"
-                >
-                  <Copy className="h-3.5 w-3.5" aria-hidden />
-                </button>
-                <button
-                  type="button"
-                  aria-label={`Retirer la page ${p}`}
-                  disabled={order.length <= 1}
-                  onClick={() => setOrder(order.filter((_, k) => k !== i))}
-                  className="grid h-8 w-8 place-items-center rounded hover:bg-surface-2 hover:text-danger disabled:opacity-30"
-                >
-                  <Trash2 className="h-3.5 w-3.5" aria-hidden />
-                </button>
-              </span>
+              ))}
             </div>
           </li>
         ))}

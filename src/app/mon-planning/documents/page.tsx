@@ -7,12 +7,13 @@ import { requirePage } from "@/lib/auth/session";
 import { SELF_UPLOAD_CATEGORIES, fileCategoryLabel, myEmployee, myFiles } from "@/lib/services/team/employee-space";
 import { contractKindLabel } from "@/lib/team/hr";
 import { ActionForm } from "@/components/ui/action-form";
-import { EmptyState, Input, Label, Select } from "@/components/ui/primitives";
+import { Input, Label, Select } from "@/components/ui/primitives";
 import { PhoneFileInput } from "@/components/team/phone-file-input";
 import { myEstablishmentPostings } from "@/lib/services/compliance/compliance-postings";
 import { uploadMyFileAction } from "../actions";
 import { ownAttestationBlocker } from "@/lib/services/team/hr-documents";
 import { logged } from "@/lib/fallback";
+import { NotLinked } from "@/components/team/my-space/not-linked";
 
 export const metadata = { title: "Mes documents" };
 
@@ -104,12 +105,7 @@ function Section({
 export default async function MyDocuments() {
   const s = await requirePage("self.view");
   const me = await myEmployee(s.ctx);
-  if (!me)
-    return (
-      <EmptyState title="Votre compte n'est relié à aucune fiche salarié">
-        Demandez à votre responsable d&apos;ouvrir votre accès depuis votre fiche.
-      </EmptyState>
-    );
+  if (!me) return <NotLinked title="Mes documents" />;
   const [files, signatures, profile, postings, blocker] = await Promise.all([
     myFiles(s.ctx),
     mySignatures(s.ctx),
@@ -272,6 +268,7 @@ export default async function MyDocuments() {
         <ActionForm
           action={uploadMyFileAction}
           submit="Envoyer"
+          uneFois
           pending="Envoi…"
           reset
           className="space-y-3"

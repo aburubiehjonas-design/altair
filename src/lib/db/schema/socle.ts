@@ -128,12 +128,23 @@ export const users = pgTable(
       onDelete: "set null",
     }),
     createdAt: createdAt(),
+    /** Photo de profil (audit 360°) : date du dépôt, pour savoir sans autre lecture qu'il y en a une. L'image est dans user_photos. */
+    photoAt: timestamp("photo_at", { withTimezone: true }),
   },
   (t) => [
     uniqueIndex("users_email_lower_uq").on(sql`lower(${t.email})`),
     uniqueIndex("users_username_lower_uq").on(sql`lower(${t.username})`),
   ],
 );
+
+/** Photo de profil : 256 px, JPEG refait par ALTAIR (aucune position). Une par compte ; RLS sans règle (0309) : lue hors isolation seulement, pour son titulaire. */
+export const userPhotos = pgTable("user_photos", {
+  userId: uuid("user_id")
+    .primaryKey()
+    .references(() => users.id, { onDelete: "cascade" }),
+  data: bytea("data").notNull(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});
 
 export const sessions = pgTable(
   "sessions",
@@ -485,6 +496,12 @@ export const auditLog = pgTable(
     uniqueIndex("audit_chain_idx").on(t.chainKey, t.chainSeq),
     // Historique d'une fiche (v0.462) : tous les événements d'un objet, du plus récent au plus ancien.
     index("audit_log_entity_idx").on(t.organizationId, t.entityType, t.entityId, t.createdAt),
+    // Recherche d'une action toutes sociétés confondues (accusés DPAE, rafales de connexion) : C12-006.
+    index("audit_log_action_idx").on(t.action, t.createdAt),
+    // Lignes non chaînées : toujours vide, il évite au contrôle de la nuit de relire tout le journal pour chaque société (C12-005).
+    index("audit_log_unchained_idx")
+      .on(t.id)
+      .where(sql`${t.chainKey} IS NULL OR ${t.chainSeq} IS NULL OR ${t.prevHash} IS NULL OR ${t.rowHash} IS NULL`),
   ],
 );
 
@@ -603,6 +620,31 @@ export const auditChainChecks = pgTable(
     index("audit_chain_checks_org_idx").on(t.organizationId, t.checkedAt),
     check("audit_chain_checks_ok_ck", sql`${t.ok} = (${t.reason} IS NULL)`),
     check("audit_chain_checks_lines_ck", sql`${t.lines} >= 0`),
+  ],
+);
+
+/**
+ * Envois de formulaire déjà exécutés (audit 360° C12-001) : la clé jointe par le navigateur et la réponse rendue,
+ * pour qu'un envoi répété (coupure de réseau, double toucher) reçoive la même réponse sans refaire l'écriture, quelle que
+ * soit la copie du serveur qui le reçoit. Gardés 15 minutes, puis effacés.
+ */
+export const envoisUniques = pgTable(
+  "envois_uniques",
+  {
+    cle: uuid("cle").notNull(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    organizationId: uuid("organization_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    resultat: jsonb("resultat").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.userId, t.cle] }),
+    index("envois_uniques_org_idx").on(t.organizationId),
+    index("envois_uniques_created_idx").on(t.createdAt),
   ],
 );
 
@@ -1010,7 +1052,7 @@ export const notificationDeliveries = pgTable(
     status: text("status").notNull(),
     title: text("title").notNull(),
     /** Push en attente : texte et lien à envoyer (vidés après l'envoi). */
-    payload: jsonb("payload").$type<{ body: string; href: string | null } | null>(),
+    payload: jsonb("payload").$type<{ body: string; href: string | null; kind?: string } | null>(),
     notificationId: uuid("notification_id").references(() => notifications.id, { onDelete: "set null" }),
     emailOutboxId: uuid("email_outbox_id").references(() => emailOutbox.id, { onDelete: "set null" }),
     pushSubscriptionId: uuid("push_subscription_id").references(() => pushSubscriptions.id, { onDelete: "set null" }),
@@ -1062,6 +1104,67 @@ export const platformSettings = pgTable(
     updatedBy: uuid("updated_by").references(() => users.id, { onDelete: "set null" }),
   },
   (t) => [check("platform_settings_single_ck", sql`${t.id} = 1`)],
+);
+
+/**
+ * Coûts d'ALTAIR (serveur, domaine, applications, IA…), saisis par l'administrateur de la plateforme (audit 360°, C14-020).
+ * Commun à la plateforme : aucune organisation. Un changement de prix arrête la ligne et en ouvre une autre : l'historique
+ * des mois passés ne bouge pas. Montants TTC, tels que payés.
+ */
+export const platformCosts = pgTable(
+  "platform_costs",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    label: text("label").notNull(),
+    category: text("category").notNull(),
+    amount: numeric("amount", { precision: 19, scale: 4 }).notNull(),
+    /** mois ou an */
+    period: text("period").notNull(),
+    startedOn: date("started_on").notNull(),
+    /** Dernier jour payé ; null = toujours en cours. */
+    endedOn: date("ended_on"),
+    createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index("platform_costs_created_by_fkx").on(t.createdBy),
+    check("platform_costs_amount_ck", sql`${t.amount} >= 0`),
+    check(
+      "platform_costs_category_ck",
+      sql`${t.category} IN ('serveur', 'domaine', 'emails', 'applications', 'ia', 'autre')`,
+    ),
+    check("platform_costs_period_ck", sql`${t.period} IN ('mois', 'an')`),
+    check("platform_costs_dates_ck", sql`${t.endedOn} IS NULL OR ${t.endedOn} >= ${t.startedOn}`),
+  ],
+);
+
+/**
+ * Incidents du site ALTAIR (audit 360°, C14-025) : relevés à chaque passe du planificateur, du premier contrôle en défaut au
+ * retour à la normale. Commun à la plateforme : aucune organisation, aucune donnée d'un restaurant. Gardés un an.
+ */
+export const platformIncidents = pgTable(
+  "platform_incidents",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    /** Contrôle en défaut (code de la supervision). */
+    code: text("code").notNull(),
+    label: text("label").notNull(),
+    /** Le plus grave atteint : attention ou panne. */
+    status: text("status").notNull(),
+    detail: text("detail").notNull(),
+    startedAt: timestamp("started_at", { withTimezone: true }).notNull(),
+    /** Retour à la normale ; null = en cours. */
+    endedAt: timestamp("ended_at", { withTimezone: true }),
+    /** Administrateurs prévenus (cloche). */
+    notifiedAt: timestamp("notified_at", { withTimezone: true }),
+  },
+  (t) => [
+    uniqueIndex("platform_incidents_open_uq")
+      .on(t.code)
+      .where(sql`${t.endedAt} IS NULL`),
+    index("platform_incidents_started_idx").on(t.startedAt),
+    check("platform_incidents_status_ck", sql`${t.status} IN ('attention', 'panne')`),
+  ],
 );
 
 /** Profil réglementaire saisi par l'établissement (tous les champs facultatifs ; booléen null = non renseigné). */

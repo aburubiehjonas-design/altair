@@ -2,7 +2,7 @@
  * HACCP (lot 5, étape 2) : plan de nettoyage, listes de contrôle, huiles de friture.
  * Mêmes règles que les relevés : horodatage serveur, auteur enregistré, jamais modifié ni supprimé, annulation avec motif.
  */
-import { parisDayBetween, parisDayIs } from "@/lib/db/paris-day";
+import { serviceDayBetween, serviceDayIs, serviceDayOf, serviceTimeOf } from "@/lib/db/service-day";
 import { and, asc, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
@@ -25,19 +25,17 @@ import {
 import type { Period } from "@/lib/finance";
 import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
-import { parisHHMM } from "@/lib/team/clock";
+import { serviceDay, serviceHHMM } from "@/lib/haccp/service-time";
 import { isMoment } from "@/lib/ops/service";
 import { proofPhoto } from "@/lib/services/haccp/photo-proof";
 
 import { offlineTime, type OfflineMark } from "@/lib/haccp/offline-time";
 import { correctiveTextProblem } from "@/lib/haccp/corrective-text";
-import { openRecordedNcTx } from "@/lib/services/haccp/haccp-corrective";
+import { closeForCancelledSourceTx, openRecordedNcTx } from "@/lib/services/haccp/haccp-corrective";
 import { motifSaisi } from "@/lib/format/motif";
 export type { OfflineMark };
 
 const isUuid = (v: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
-const parisDay = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(d);
-const dayOf = (col: unknown) => sql`(${col} AT TIME ZONE 'Europe/Paris')::date`;
 const optText = (max: number) =>
   z
     .string()
@@ -88,6 +86,7 @@ async function cancelRow(
       before: r,
       after: row,
     });
+    if (table === schema.oilChecks) await closeForCancelledSourceTx(tx, ctx, { source: "huile", sourceIds: [id], why });
   });
 }
 
@@ -527,8 +526,8 @@ export async function cleaningPlan(
     )
     .orderBy(asc(schema.cleaningTasks.position), asc(schema.cleaningTasks.name));
   const r = schema.cleaningRecords;
-  const today = parisDay(opts.now ?? new Date());
-  const nowHHMM = parisHHMM(opts.now ?? new Date());
+  const today = serviceDay(opts.now ?? new Date());
+  const nowHHMM = serviceHHMM(opts.now ?? new Date());
   const last = tasks.length
     ? await dbx
         .selectDistinctOn([r.taskId], { id: r.taskId, doneAt: r.doneAt, by: schema.users.displayName })
@@ -556,7 +555,7 @@ export async function cleaningPlan(
               tasks.map((t) => t.id),
             ),
             isNull(r.cancelledAt),
-            parisDayIs(r.doneAt, today),
+            serviceDayIs(r.doneAt, today),
           ),
         )
         .groupBy(r.taskId)
@@ -570,7 +569,7 @@ export async function cleaningPlan(
       .map((t): PlanTask => {
         const x = l.get(t.id);
         const lastDoneAt = x ? new Date(x.doneAt) : null;
-        const due = !t.archivedAt && cleaningDue(t.frequency, lastDoneAt ? parisDay(lastDoneAt) : null, today);
+        const due = !t.archivedAt && cleaningDue(t.frequency, lastDoneAt ? serviceDay(lastDoneAt) : null, today);
         return {
           ...t,
           lastDoneAt,
@@ -613,7 +612,7 @@ export async function cleaningDueOn(ctx: AccessContext, establishmentId: string,
           zones.map((z0) => z0.id),
         ),
         isNull(schema.cleaningTasks.archivedAt),
-        sql`${dayOf(schema.cleaningTasks.createdAt)} <= ${day}::date`,
+        sql`${serviceDayOf(schema.cleaningTasks.createdAt)} <= ${day}::date`,
       ),
     )
     .orderBy(asc(schema.cleaningTasks.position), asc(schema.cleaningTasks.name));
@@ -621,14 +620,14 @@ export async function cleaningDueOn(ctx: AccessContext, establishmentId: string,
   const r = schema.cleaningRecords,
     ids = tasks.map((t) => t.id);
   const before = await dbx
-    .select({ id: r.taskId, last: sql<string>`max(${dayOf(r.doneAt)})::text` })
+    .select({ id: r.taskId, last: sql<string>`max(${serviceDayOf(r.doneAt)})::text` })
     .from(r)
-    .where(and(inArray(r.taskId, ids), isNull(r.cancelledAt), sql`${dayOf(r.doneAt)} < ${day}::date`))
+    .where(and(inArray(r.taskId, ids), isNull(r.cancelledAt), sql`${serviceDayOf(r.doneAt)} < ${day}::date`))
     .groupBy(r.taskId);
   const onDay = await dbx
     .select({ id: r.taskId, n: sql<number>`count(*)::int` })
     .from(r)
-    .where(and(inArray(r.taskId, ids), isNull(r.cancelledAt), parisDayIs(r.doneAt, day)))
+    .where(and(inArray(r.taskId, ids), isNull(r.cancelledAt), serviceDayIs(r.doneAt, day)))
     .groupBy(r.taskId);
   const last = new Map(before.map((x) => [x.id, x.last])),
     n = new Map(onDay.map((x) => [x.id, Number(x.n)]));
@@ -687,14 +686,15 @@ export async function recordCleaning(
   // (à partir de SERVICE_SPLIT) quand le 1er a été fait avant. Une heure dans le futur est déjà refusée (offlineTime).
   // Qui et quand restent tracés poste par poste : une ligne et une entrée de journal par poste.
   const at = doneAt ?? now;
-  const day = parisDay(at),
-    hhmm = parisHHMM(at);
+  // Journée de service (C01-001) : à 0 h 30, l'équipe valide la fermeture de la veille.
+  const day = serviceDay(at),
+    hhmm = serviceHHMM(at);
   const R = schema.cleaningRecords;
   const sameDay = await dbx
     .select({
       taskId: R.taskId,
       clientRef: R.clientRef,
-      hhmm: sql<string>`to_char(${R.doneAt} AT TIME ZONE 'Europe/Paris', 'HH24:MI')`,
+      hhmm: sql<string>`${serviceTimeOf(R.doneAt)}`,
     })
     .from(R)
     .where(
@@ -702,7 +702,7 @@ export async function recordCleaning(
         eq(R.organizationId, ctx.organizationId),
         inArray(R.taskId, ids),
         isNull(R.cancelledAt),
-        parisDayIs(R.doneAt, day),
+        serviceDayIs(R.doneAt, day),
       ),
     );
   const freq = new Map(rows.map((r) => [r.task.id, r.task.frequency]));
@@ -806,7 +806,7 @@ export async function listCleaningRecords(
       and(
         eq(r.organizationId, ctx.organizationId),
         inArray(r.establishmentId, establishmentIds),
-        parisDayBetween(r.doneAt, period.from, period.to),
+        serviceDayBetween(r.doneAt, period.from, period.to),
       ),
     )
     .orderBy(desc(r.doneAt))
@@ -887,13 +887,13 @@ export async function listChecklistTemplates(
   assertPermission(ctx, "haccp.view");
   await requireEstablishment(ctx, establishmentId, dbx);
   const t = schema.checklistTemplates;
-  const today = parisDay(opts.now ?? new Date());
+  const today = serviceDay(opts.now ?? new Date());
   return dbx
     .select({
       template: t,
       // Colonnes écrites en entier : dans une requête sur une seule table, Drizzle ne préfixe pas les colonnes et la sous-requête les confondrait.
       lastDoneAt: sql<Date | null>`(select max(cr.done_at) from checklist_runs cr where cr.template_id = "checklist_templates"."id" and cr.cancelled_at is null)`,
-      doneToday: sql<number>`(select count(*)::int from checklist_runs cr where cr.template_id = "checklist_templates"."id" and cr.cancelled_at is null and (cr.done_at AT TIME ZONE 'Europe/Paris')::date = ${today}::date)`,
+      doneToday: sql<number>`(select count(*)::int from checklist_runs cr where cr.template_id = "checklist_templates"."id" and cr.cancelled_at is null and ${serviceDayIs(sql`cr.done_at`, today)})`,
     })
     .from(t)
     .where(and(eq(t.establishmentId, establishmentId), opts.includeArchived ? undefined : isNull(t.archivedAt)))
@@ -1001,7 +1001,7 @@ export const checklistRunSchema = z.object({
  */
 export async function submitChecklist(
   ctx: AccessContext,
-  input: z.input<typeof checklistRunSchema> & { offline?: OfflineMark | null },
+  input: z.input<typeof checklistRunSchema> & { offline?: OfflineMark | null; clientRef?: string | null },
   dbx: DB = defaultDb,
   photos: Record<number, Uint8Array> = {},
   now: Date = new Date(),
@@ -1009,7 +1009,7 @@ export async function submitChecklist(
   assertPermission(ctx, "haccp.record");
   const data = checklistRunSchema.parse(input);
   const doneAt = input.offline ? offlineTime(input.offline, now, hasPermission(ctx, "haccp.manage")) : null;
-  const clientRef = input.offline?.clientRef ?? null;
+  const clientRef = input.offline?.clientRef ?? (input.clientRef && isUuid(input.clientRef) ? input.clientRef : null);
   if (clientRef) {
     const [known] = await dbx
       .select()
@@ -1128,7 +1128,7 @@ export async function listChecklistRuns(
       and(
         eq(r.organizationId, ctx.organizationId),
         inArray(r.establishmentId, establishmentIds),
-        parisDayBetween(r.doneAt, period.from, period.to),
+        serviceDayBetween(r.doneAt, period.from, period.to),
       ),
     )
     .orderBy(desc(r.doneAt))
@@ -1284,7 +1284,7 @@ export async function listOilChecks(
       and(
         eq(o.organizationId, ctx.organizationId),
         inArray(o.establishmentId, establishmentIds),
-        parisDayBetween(o.checkedAt, period.from, period.to),
+        serviceDayBetween(o.checkedAt, period.from, period.to),
       ),
     )
     .orderBy(desc(o.checkedAt))
@@ -1373,7 +1373,7 @@ export async function routineStats(
       templates: templates.length,
       notDoneToday: templates.filter((t) => Number(t.doneToday) === 0).map((t) => t.template.name),
       lateToday: templates
-        .filter((t) => checklistDue(t.template.dueBy, Number(t.doneToday) > 0, parisHHMM(now)) === "en_retard")
+        .filter((t) => checklistDue(t.template.dueBy, Number(t.doneToday) > 0, serviceHHMM(now)) === "en_retard")
         .map((t) => `${t.template.name} (avant ${t.template.dueBy})`),
     },
     oils: { last: ol, total: Number(os!.total), freshness: freshness(ol, now), fryers: fryers.length },

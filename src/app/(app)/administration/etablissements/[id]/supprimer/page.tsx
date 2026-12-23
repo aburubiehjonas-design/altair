@@ -3,9 +3,15 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
-import { previewEstablishmentDeletion, type DeletionPreview } from "@/lib/services/account/establishment-deletion";
+import {
+  isTransferBlocker,
+  previewEstablishmentDeletion,
+  type DeletionPreview,
+} from "@/lib/services/account/establishment-deletion";
 import { Alert, Card, CardTitle, PageHeader } from "@/components/ui/primitives";
 import { DeleteEstablishmentForm } from "./form";
+import { TransferBlockerHelp } from "@/components/admin/transfer-blocker-help";
+import { isCentralPurchasing } from "@/lib/purchasing/central";
 import { ArchiveStep } from "@/components/admin/archive-step";
 import { recentExportAt } from "@/lib/services/account/export-archive-gate";
 import { canDeleteStructure, DELETE_RIGHT_MESSAGE } from "@/lib/services/account/structure-deletion-rights";
@@ -106,6 +112,7 @@ export default async function DeleteEstablishmentPage({ params }: { params: Prom
           {p.blockers.length > 0 ? (
             <Alert tone="danger" title="Suppression impossible pour le moment.">
               Des données d&apos;un autre établissement dépendent de celui-ci : {p.blockers.join(", ")}.
+              {p.blockers.some(isTransferBlocker) && <TransferBlockerHelp central={isCentralPurchasing(s.user)} />}
             </Alert>
           ) : (
             <DeleteEstablishmentForm id={p.establishment.id} name={p.establishment.name} archived={!!archivedAt} />

@@ -18,7 +18,7 @@ import { CATEGORIES, HCR_LEVELS, HCR_STEPS, MEAL_BENEFITS, CDD_REASONS, hcrPosit
 import { generateHrDocument, type DocOptions } from "@/lib/services/team/hr-documents";
 import { myEmployee, uploadEmployeeFile } from "@/lib/services/team/employee-space";
 import { signatureFileCategory } from "@/lib/services/team/signatures";
-import { syncTeamsFromContracts } from "@/lib/services/team/team";
+import { seesCivilStatus, syncTeamsFromContracts } from "@/lib/services/team/team";
 import { DomainError } from "@/lib/errors";
 import { isCalendarDay } from "@/lib/format/date-heure";
 
@@ -588,11 +588,13 @@ export async function listCoverages(ctx: AccessContext, employeeId: string, dbx:
   assertPermission(ctx, "team.view");
   const e = await loadEmployee(ctx, employeeId, dbx);
   const H = schema.employeeHealthCoverages;
-  return dbx
+  const rows = await dbx
     .select()
     .from(H)
     .where(and(eq(H.organizationId, ctx.organizationId), eq(H.employeeId, e.id)))
     .orderBy(desc(H.startDate));
+  // Motif de dispense : vie privée (couverture du conjoint, aide sociale), réservé à la gestion des dossiers (C13-011).
+  return seesCivilStatus(ctx) ? rows : rows.map((r) => ({ ...r, dispenseReason: null }));
 }
 
 export async function addCoverage(

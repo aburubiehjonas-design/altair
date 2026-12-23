@@ -1,3 +1,4 @@
+import { PHONE_CARDS } from "@/components/ui/phone-cards";
 import { isCentralPurchasing } from "@/lib/purchasing/central";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -28,7 +29,7 @@ export default async function PricesPage() {
         description={
           <>
             Prix unitaires HT relevés sur les factures, réceptions et mercuriales. « Dernier achat » compare les deux
-            dernières factures ; « Sur la fenêtre » compare au prix connu il y a {control.riseWindowDays} jours (seuil{" "}
+            derniers prix payés ; « Sur la fenêtre » compare au prix connu il y a {control.riseWindowDays} jours (seuil{" "}
             {fmtThreshold(threshold)} %,{" "}
             <Link href="/achats/reglages" className="underline">
               réglable
@@ -83,11 +84,11 @@ export default async function PricesPage() {
         <CardTitle hint={`${pluriel(items.length, "article suivi")}`}>Articles</CardTitle>
         {!items.length ? (
           <EmptyState title="Aucun prix relevé">
-            Chaque ligne de facture saisie avec « Suivi prix » coché alimente cet historique.
+            Il se remplit tout seul à chaque livraison reçue et à chaque facture.
           </EmptyState>
         ) : (
           <div className="overflow-x-auto">
-            <table className={tableClass}>
+            <table className={`${tableClass} ${PHONE_CARDS}`}>
               <thead>
                 <tr>
                   <th>Article</th>
@@ -98,7 +99,7 @@ export default async function PricesPage() {
                   <th className="text-right">Dernier achat</th>
                   <th className="text-right">Sur {control.riseWindowDays} jours</th>
                   <th className="text-right">Impact annuel</th>
-                  <th className="text-right">Achats</th>
+                  <th className="text-right">Relevés</th>
                 </tr>
               </thead>
               <tbody>
@@ -107,42 +108,55 @@ export default async function PricesPage() {
                   return (
                     <tr key={i.itemId}>
                       <td>
-                        <Link href={`/achats/prix/${i.itemId}`} className="font-medium hover:text-accent">
+                        <Link
+                          href={`/achats/prix/${i.itemId}`}
+                          className="line-clamp-2 min-w-32 break-words font-medium hover:text-accent max-md:py-2 max-md:text-base"
+                          title={i.name}
+                        >
                           {i.name}
                         </Link>
                       </td>
-                      <td className="text-xs text-muted">
+                      <td className="text-xs text-muted" data-label="Catégorie">
                         {EXPENSE_CATEGORIES.find((c) => c.code === i.category)?.label}
                       </td>
-                      <td className="num text-right whitespace-nowrap">
+                      <td className="num text-right whitespace-nowrap" data-label="Dernier prix HT">
                         {formatUnitPrice(i.last.price)} / {i.unit}
                       </td>
-                      <td className="text-xs">
-                        {i.last.supplier}
-                        <br />
-                        <span className="text-muted">{day(i.last.date)}</span>
+                      <td className="text-xs" data-label="Fournisseur, date">
+                        <span className="min-w-0 max-md:text-right">
+                          <span className="line-clamp-2 break-words" title={i.last.supplier ?? undefined}>
+                            {i.last.supplier}
+                          </span>
+                          <span className="block text-muted">{day(i.last.date)}</span>
+                        </span>
                       </td>
-                      <td className="num text-right text-muted whitespace-nowrap">
+                      <td className="num text-right text-muted whitespace-nowrap" data-label="Précédent">
                         {i.previous ? formatUnitPrice(i.previous.price) : "—"}
                       </td>
-                      <td className="text-right">
+                      <td className="text-right" data-label="Dernier achat">
                         <ChangeBadge pct={i.changePct} thresholdPct={threshold} />
                       </td>
-                      <td className="text-right" title={r?.measure.method}>
+                      <td
+                        className="text-right"
+                        title={r?.measure.method}
+                        data-label={`Sur ${control.riseWindowDays} jours`}
+                      >
                         {r ? (
                           <ChangeBadge pct={r.measure.pct?.toFixed(1) ?? null} thresholdPct={threshold} />
                         ) : (
                           <span className="text-xs text-muted">Donnée manquante</span>
                         )}
                       </td>
-                      <td className="text-right whitespace-nowrap">
+                      <td className="text-right whitespace-nowrap" data-label="Impact annuel">
                         {r ? (
                           <FigureInline figure={r.impact} prefix="+" />
                         ) : (
                           <span className="text-xs text-muted">Donnée manquante</span>
                         )}
                       </td>
-                      <td className="num text-right">{i.purchases}</td>
+                      <td className="num text-right" data-label="Achats">
+                        {i.purchases}
+                      </td>
                     </tr>
                   );
                 })}

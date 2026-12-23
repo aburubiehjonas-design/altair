@@ -123,7 +123,7 @@ export default async function HaccpPersonnelPage({
                 </p>
               )}
               <p className="text-sm text-muted">
-                Règles signées : {st.signed}/{st.staff}
+                Règles signées&nbsp;: {st.signed}/{st.staff}
                 {st.withoutProof ? ` · ${pluriel(st.withoutProof, "attestation")} à photographier` : ""}
               </p>
             </div>
@@ -187,7 +187,7 @@ export default async function HaccpPersonnelPage({
               <EmptyState title="Aucun salarié" />
             ) : (
               <div className="overflow-x-auto">
-                <table className={tableClass}>
+                <table data-cartes className={tableClass}>
                   <thead>
                     <tr>
                       <th>Salarié</th>
@@ -204,7 +204,7 @@ export default async function HaccpPersonnelPage({
                           <span className="font-medium">{r.name}</span>
                           <span className="block text-xs text-muted">{r.team}</span>
                         </td>
-                        <td>
+                        <td data-label="Formation">
                           {r.training ? (
                             <>
                               <Badge tone="success">Formé</Badge>
@@ -218,7 +218,7 @@ export default async function HaccpPersonnelPage({
                             <Badge tone="neutral">Non formé</Badge>
                           )}
                         </td>
-                        <td>
+                        <td data-label="Attestation">
                           {r.training?.fileTrainingId && s.tablet ? (
                             <span className="text-xs text-muted">Enregistrée</span>
                           ) : r.training?.fileTrainingId ? (
@@ -236,7 +236,7 @@ export default async function HaccpPersonnelPage({
                             <span className="text-xs text-muted">—</span>
                           )}
                         </td>
-                        <td>
+                        <td data-label="Rappel">
                           {r.training ? (
                             canManage ? (
                               <details>
@@ -261,7 +261,7 @@ export default async function HaccpPersonnelPage({
                             <span className="text-xs text-muted">—</span>
                           )}
                         </td>
-                        <td>
+                        <td data-label="Accueil (règles signées)">
                           {r.signedAt && r.signedVersion === board.version && s.tablet ? (
                             <span className="text-sm text-success">Signé {fmtSigned(r.signedAt)}</span>
                           ) : r.signedAt && r.signedVersion === board.version ? (

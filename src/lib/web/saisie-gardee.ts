@@ -125,3 +125,12 @@ export function lireSaisie(brut: string | null, now: number): Saisie | null {
     return null;
   }
 }
+
+/** Saisie gardée dans cet onglet, si elle est encore valable. */
+export function saisieEnAttente(): Saisie | null {
+  try {
+    return lireSaisie(sessionStorage.getItem(CLE_SAISIE), Date.now());
+  } catch {
+    return null; // stockage refusé par le navigateur
+  }
+}

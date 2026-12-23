@@ -1,5 +1,6 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
+import { vieillesTeintesScript } from "@/components/shell/theme-toggle";
 import { completeForms } from "@/lib/web/vieux-navigateur";
 
 /** Audit du 23/12, tour 23 : les iPad et iPhone restés sous iOS 15 lisent ALTAIR (tablettes de cuisine souvent anciennes). */
@@ -30,7 +31,7 @@ describe("anciens navigateurs", () => {
     expect(proto.requestSubmit).toBe(own);
   });
   it("chaque teinte pâle des écrans a sa couleur de secours (sinon fond plein, texte illisible)", () => {
-    const css = readFileSync("src/app/teintes-anciennes.css", "utf8");
+    const css = readFileSync("public/brand/teintes-anciennes.css", "utf8");
     const used = new Set<string>();
     for (const f of readdirSync("src", { recursive: true, encoding: "utf8" })) {
       if (!/\.tsx?$/.test(f)) continue;
@@ -42,6 +43,21 @@ describe("anciens navigateurs", () => {
     }
     expect(used.size).toBeGreaterThan(30);
     expect([...used].filter((c) => !css.includes(`[class~="${c}"]`))).toEqual([]);
+  });
+});
+
+describe("teintes de secours", () => {
+  const demande = (connue: boolean) => {
+    const head = { appendChild: vi.fn() };
+    new Function("CSS", "document", vieillesTeintesScript)(
+      { supports: () => connue },
+      { createElement: () => ({}) as Record<string, string>, head },
+    );
+    return head.appendChild.mock.calls.map(([l]) => (l as { href: string }).href);
+  };
+  it("sont demandées par un ancien Safari seulement", () => {
+    expect(demande(true)).toEqual([]);
+    expect(demande(false)).toEqual(["/brand/teintes-anciennes.css?v=1"]);
   });
 });
 

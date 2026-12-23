@@ -16,10 +16,11 @@ import {
   renderStudioPage,
   checkStudioTextEdit,
   previewStudioTextEdits,
-  runStudioTool,
+  cancelStudioJob,
+  startStudioTool,
   saveStudioResult,
 } from "@/lib/services/marketing/altair-pdf";
-import { asForm } from "@/lib/web/action-args";
+import { asForm, asText } from "@/lib/web/action-args";
 
 type Result<T> = ({ ok: true } & T) | { ok: false; message: string; reason?: PdfErrorReason | null };
 
@@ -80,7 +81,10 @@ const runSchema = z.object({
   keep: z.boolean().default(true),
 });
 
-export async function runPdfToolAction(input: z.input<typeof runSchema>): Promise<Result<{ result: PdfToolResult }>> {
+/** Résultat si le traitement est court ; sinon le numéro du travail, suivi par `/altair-pdf/travail`. */
+export async function runPdfToolAction(
+  input: z.input<typeof runSchema>,
+): Promise<Result<{ result: PdfToolResult } | { jobId: string }>> {
   const s = await requirePage("marketing.view");
   try {
     const v = runSchema.parse(input);
@@ -89,7 +93,20 @@ export async function runPdfToolAction(input: z.input<typeof runSchema>): Promis
       const { bytes, fileName } = await takeUpload(owner(s), id, { keep: v.keep });
       inputs.push({ name: fileName, bytes });
     }
-    return { ok: true, result: await runStudioTool(s.ctx, v.tool, inputs, v.options) };
+    const r = await startStudioTool(s.ctx, v.tool, inputs, v.options, fail);
+    return "jobId" in r ? { ok: true, jobId: r.jobId } : (r.value as Result<{ result: PdfToolResult }>);
+  } catch (e) {
+    return fail(e);
+  }
+}
+
+/** « Annuler » : arrête le traitement en cours de l'utilisateur. */
+export async function cancelPdfJobAction(id: string): Promise<Result<object>> {
+  id = asText(id);
+  const s = await requirePage("marketing.view");
+  try {
+    await cancelStudioJob(s.ctx, String(id));
+    return { ok: true };
   } catch (e) {
     return fail(e);
   }
@@ -166,6 +183,8 @@ export async function renderPdfPageAction(input: {
   uploadId: string;
   page: number;
   password?: string;
+  /** Outil « Lire » : image plus fine, sans les éléments modifiables. */
+  reading?: boolean;
 }): Promise<Result<{ render: PageRender }>> {
   const s = await requirePage("marketing.view");
   try {
@@ -176,6 +195,7 @@ export async function renderPdfPageAction(input: {
         s.ctx,
         { name: fileName, bytes, password: input.password || null },
         Number(input.page),
+        input.reading === true,
       ),
     };
   } catch (e) {
@@ -189,10 +209,17 @@ export async function previewTextEditsAction(input: {
   password?: string;
   page: number;
   modifs: string;
+  /** Images ajoutées ou de remplacement, dans l'ordre où les modifications les désignent. */
+  imageIds?: string[];
 }): Promise<Result<{ image: string }>> {
   const s = await requirePage("marketing.view");
   try {
     const { bytes, fileName } = await takeUpload(owner(s), String(input.uploadId), { keep: true });
+    const images = [];
+    for (const id of z.array(z.string()).max(20).default([]).parse(input.imageIds)) {
+      const f = await takeUpload(owner(s), id, { keep: true });
+      images.push({ name: f.fileName, bytes: f.bytes });
+    }
     return {
       ok: true,
       image: await previewStudioTextEdits(
@@ -200,6 +227,7 @@ export async function previewTextEditsAction(input: {
         { name: fileName, bytes, password: input.password || null },
         Number(input.page),
         String(input.modifs),
+        images,
       ),
     };
   } catch (e) {

@@ -91,7 +91,7 @@ export default async function ProductPage({
             </Link>
             <Link
               href={isCentralPurchasing(s.user) ? `/stocks?e=${est ?? ""}` : "/achats/mercuriales"}
-              className="text-sm text-muted hover:text-fg"
+              className="text-sm text-muted hover:text-fg max-sm:hidden"
             >
               ← {isCentralPurchasing(s.user) ? "Stock" : "Mercuriales"}
             </Link>
@@ -227,7 +227,11 @@ export default async function ProductPage({
         <Card>
           <CardTitle hint={`${estName} · au ${day(todayParis())}`}>Stock en continu</CardTitle>
           {!r || r.quantity === null ? (
-            <p className="text-sm text-muted">Donnée manquante : aucun inventaire validé pour cet établissement.</p>
+            <p className="text-sm text-muted">
+              {r?.uncounted
+                ? "Donnée manquante : ce produit n'a pas été compté au dernier inventaire (case laissée vide). Comptez-le au prochain, avec 0 s'il n'y en a plus."
+                : "Donnée manquante : aucun inventaire validé pour cet établissement."}
+            </p>
           ) : (
             <dl className="grid grid-cols-[1fr_auto] gap-y-2 text-sm">
               <dt className="text-muted">Dernier inventaire{r.baseline ? ` (${day(r.baseline.date)})` : ""}</dt>

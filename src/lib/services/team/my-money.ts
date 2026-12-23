@@ -259,6 +259,44 @@ export async function revenueSplit(
 
 const PAST_YEARS = new TtlCache<MoneyYear>(10 * 60 * 1000, 300);
 
+export interface EstablishmentMoney {
+  id: string;
+  current: MoneyCard[];
+  previous: MoneyCard[];
+}
+
+/**
+ * Les mêmes chiffres que les cartes de « Mon argent », restaurant par restaurant, avec la même période un an plus tôt
+ * (audit 360° C19-014). Trois restaurants lus à la fois au plus, pour ne pas prendre toutes les connexions à la base.
+ */
+export async function establishmentsMoney(
+  ctx: AccessContext,
+  establishmentIds: string[],
+  period: Period,
+  dbx: DB = defaultDb,
+): Promise<EstablishmentMoney[]> {
+  assertPermission(ctx, "finance.view");
+  assertPermission(ctx, "sales.view");
+  for (const id of establishmentIds) await requireEstablishment(ctx, id, dbx);
+  const before = comparisonPeriod(period, yearCompareMode(period))!;
+  const noLoss: LossTotal = { amountHt: null, count: 0, unvalued: 0, lastAt: null };
+  const cardsOf = async (id: string, p: Period) => {
+    const [r, split] = await Promise.all([getOperatingResult(ctx, [id], p, dbx), revenueSplit(ctx, [id], p, dbx)]);
+    return moneyCards(r, noLoss, split).filter((c) => c.key !== "losses");
+  };
+  const out: EstablishmentMoney[] = [];
+  for (let i = 0; i < establishmentIds.length; i += 3)
+    out.push(
+      ...(await Promise.all(
+        establishmentIds.slice(i, i + 3).map(async (id) => {
+          const [current, previous] = await Promise.all([cardsOf(id, period), cardsOf(id, before)]);
+          return { id, current, previous };
+        }),
+      )),
+    );
+  return out;
+}
+
 export async function myMoney(
   ctx: AccessContext,
   establishmentIds: string[],

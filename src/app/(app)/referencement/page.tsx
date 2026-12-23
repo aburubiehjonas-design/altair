@@ -162,7 +162,10 @@ export default async function SeoPage({
 
       <div className="mb-6 grid grid-cols-1 items-start gap-4 lg:grid-cols-[280px_1fr]">
         <div className="space-y-2">
-          <FigureCard figure={g.score} emphasis />
+          <div>
+            <h2 className="sr-only">Chiffres clés</h2>
+            <FigureCard figure={g.score} emphasis />
+          </div>
           <p className="px-1 text-sm text-muted">
             Compte pour 40 points de votre{" "}
             <Link href={`/referencement/mots-cles?e=${est.id}`} className="text-accent underline underline-offset-2">

@@ -60,7 +60,8 @@ export function ReceptionLists({
   return (
     <>
       <ReceptionTable rows={n < rows.length ? rows.slice(0, n) : rows} multi={multi} />
-      <div className="space-y-6 lg:hidden">
+      {/* Cartes jusqu'à 1280 px : sur iPad paysage, le tableau coupait le montant de la livraison (C03-021). */}
+      <div className="space-y-6 xl:hidden">
         {shownDays.map((d) => (
           <section key={d.day} aria-label={d.label} data-reception-day={d.day}>
             <h2 className="mb-3 text-body font-medium text-muted">{d.label}</h2>
@@ -69,7 +70,7 @@ export function ReceptionLists({
                 <li key={o.id}>
                   <Link
                     href={`/achats/commandes/${o.id}`}
-                    className="flex items-center gap-4 rounded-3xl border border-border bg-surface p-5 shadow-xs hover:border-border-strong touch-manipulation"
+                    className="flex items-start gap-4 rounded-3xl border border-border bg-surface p-4 shadow-xs hover:border-border-strong touch-manipulation sm:items-center sm:p-5"
                     data-reception={o.state}
                   >
                     <span className="relative shrink-0">
@@ -81,29 +82,34 @@ export function ReceptionLists({
                         <Truck className="h-3.5 w-3.5" />
                       </span>
                     </span>
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate text-lead font-bold">{o.supplierName}</p>
-                      <p className="truncate text-sm text-muted">
-                        {[o.number ?? "Sans numéro", multi ? o.establishmentName : null].filter(Boolean).join(" · ")}
-                        {o.emailed && <Mail className="ml-1 inline h-3.5 w-3.5" aria-label="envoyée par e-mail" />}
-                      </p>
-                      {o.toTransmit && (
-                        <p className="text-sm font-semibold text-warning" data-reception-to-transmit>
-                          À transmettre au fournisseur
+                    {/* Au téléphone, montant et date sous le nom : à côté, il ne restait que ~100 px au fournisseur. */}
+                    <div className="min-w-0 flex-1 sm:flex sm:items-center sm:gap-4">
+                      <div className="min-w-0 flex-1">
+                        <p className="line-clamp-2 break-words text-lead font-bold leading-snug" title={o.supplierName}>
+                          {o.supplierName}
                         </p>
-                      )}
-                      <span
-                        className={`mt-2 inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-meta font-semibold ${CHIP[o.state]}`}
-                      >
-                        <Clock className="h-4 w-4" aria-hidden />
-                        {o.chip}
-                      </span>
-                    </div>
-                    <div className="shrink-0 text-right">
-                      <p className="num text-lg font-bold">{o.total}</p>
-                      <p className="text-sm text-muted">
-                        {o.lines} référence{o.lines > 1 ? "s" : ""}
-                      </p>
+                        <p className="truncate text-sm text-muted">
+                          {[o.number ?? "Sans numéro", multi ? o.establishmentName : null].filter(Boolean).join(" · ")}
+                          {o.emailed && <Mail className="ml-1 inline h-3.5 w-3.5" aria-label="envoyée par e-mail" />}
+                        </p>
+                        {o.toTransmit && (
+                          <p className="text-sm font-semibold text-warning" data-reception-to-transmit>
+                            À transmettre au fournisseur
+                          </p>
+                        )}
+                        <span
+                          className={`mt-2 inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-meta font-semibold ${CHIP[o.state]}`}
+                        >
+                          <Clock className="h-4 w-4" aria-hidden />
+                          {o.chip}
+                        </span>
+                      </div>
+                      <div className="mt-2 flex shrink-0 items-baseline justify-between gap-3 sm:mt-0 sm:block sm:text-right">
+                        <p className="num text-lg font-bold">{o.total}</p>
+                        <p className="text-sm text-muted">
+                          {o.lines} référence{o.lines > 1 ? "s" : ""}
+                        </p>
+                      </div>
                     </div>
                   </Link>
                 </li>
@@ -127,14 +133,14 @@ const STATUS: Record<ReceptionState, { label: string; cls: string }> = {
 function ReceptionTable({ rows, multi }: { rows: { o: ReceptionView; day: string }[]; multi: boolean }) {
   return (
     <div
-      className="hidden overflow-hidden rounded-3xl border border-border bg-surface shadow-xs lg:block"
+      className="hidden overflow-hidden rounded-3xl border border-border bg-surface shadow-xs xl:block"
       data-reception-table
     >
       <table className="w-full text-sm">
         <thead>
           <tr className="border-b border-border text-left text-xs font-semibold uppercase tracking-[0.08em] text-muted">
             <th className="px-5 py-3">Fournisseur et commande</th>
-            <th className="px-3 py-3">Commandée le</th>
+            <th className="hidden px-3 py-3 xl:table-cell">Commandée le</th>
             <th className="px-3 py-3">Livraison prévue</th>
             <th className="px-3 py-3">Statut</th>
             <th className="px-3 py-3 text-right">Montant HT</th>
@@ -145,18 +151,20 @@ function ReceptionTable({ rows, multi }: { rows: { o: ReceptionView; day: string
           {rows.map(({ o }) => (
             <tr
               key={o.id}
-              className="group relative border-b border-border last:border-0 hover:bg-surface-2/50"
+              className="group border-b border-border last:border-0 hover:bg-surface-2/50"
               data-reception={o.state}
             >
-              <td className="px-5 py-4">
+              {/* La ligne entière ouvre la commande. Le cadre est la cellule, jamais la ligne : Safari ignore ce cadre sur
+                  un <tr>, et le lien couvrait alors toute la page (iPad, Mac). Le tableau coupe ce qui dépasse. */}
+              <td className="relative w-2/5 max-w-0 px-5 py-4">
                 <Link
                   href={`/achats/commandes/${o.id}`}
-                  className="flex items-center gap-3 after:absolute after:inset-0"
+                  className="flex items-center gap-3 after:absolute after:inset-y-0 after:left-0 after:w-[200vw]"
                 >
                   <SupplierAvatar id={o.supplierId} name={o.supplierName} logo={o.logo} />
                   <span className="min-w-0">
-                    <span className="block truncate text-body font-bold">{o.supplierName}</span>
-                    <span className="block truncate text-xs text-muted">
+                    <span className="line-clamp-2 text-body font-bold">{o.supplierName}</span>
+                    <span className="line-clamp-2 text-xs text-muted">
                       {[
                         o.number ?? "Sans numéro",
                         `${o.lines} référence${o.lines > 1 ? "s" : ""}`,
@@ -165,10 +173,14 @@ function ReceptionTable({ rows, multi }: { rows: { o: ReceptionView; day: string
                         .filter(Boolean)
                         .join(" · ")}
                     </span>
+                    {/* iPad en paysage : pas la place d'une colonne de plus, le nom du fournisseur passe avant. */}
+                    <span className="block text-xs text-muted xl:hidden">
+                      {o.ordered === "Non datée" ? "Commande non datée" : `Commandée le ${o.ordered}`}
+                    </span>
                   </span>
                 </Link>
               </td>
-              <td className="px-3 py-4 text-muted">{o.ordered}</td>
+              <td className="hidden px-3 py-4 text-muted xl:table-cell">{o.ordered}</td>
               <td className="px-3 py-4">
                 <span
                   className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-3 py-1 text-xs font-semibold ${CHIP[o.state]}`}

@@ -2,10 +2,49 @@
 
 ## V2 · Préparation du restaurant pilote
 
-- [x] Audit 360°, chantier 06 Sécurité (v0.899) : contrôles périodiques trop anciens, rappels de sécurité, état du DUERP et lecture au téléphone.
+- [x] Audit 360°, chantier 06 Sécurité (v0.943) : contrôles périodiques trop anciens, rappels de sécurité, état du DUERP et lecture au téléphone.
+- [x] AltairPDF, audit 360° (v0.903 et v0.924) : caviardage définitif, longs traitements suivis, images, formulaires, notes, PDF vers Excel, lecture, ligne corrigée retirée du fichier. Reste : images d'un objet groupé, photos HEIC et TIFF.
+- [x] Audit 360° chantier 10, vitesse, lot 3 (v0.914) : 11 Ko de JavaScript en moins sur chaque page, fenêtres de recherche et mesures chargées à la demande.
+- [x] Audit 360° chantier 10, vitesse, lot 2 (v0.914) : compteurs du planning gardés en mémoire avec empreinte des lignes, styles qui recalculaient toute la page ; en double rush, 4 % de pages au-dessus de 2 s au lieu de 18 à 21 %.
+- [x] Audit 360° chantier 10, vitesse, lot 1 (v0.914) : Pré-bilan, Bénéfice, Mon argent, Fin de mois, bande d'heures et planning plus rapides, contenu de 292 pages inchangé.
+- [x] Audit 360°, chantier 11, lots 2 à 4 (v0.928) : 317 adresses × 11 rôles, restaurant vide, 45 pages jamais ouvertes ; refus d'accès expliqué au lieu d'une panne, Masse salariale pour le rôle RH ; saisie faite pendant le chargement gardée ; texte du téléphone à 200 % sans débordement ; bandeau du haut en place au défilement.
+- [x] Audit 360°, chantier 20, correction du contre-audit (v0.918) : trois fuites de « Caviarder » fermées (image, note cachée, calque éteint), contrôle final sur tout le contenu.
+- [x] Audit 360° HACCP, lot 1 (v0.920) : service après minuit (jusqu'à 4 h), contrôle refait, écarts et lots des saisies annulées ou corrigées, reconnaissance des produits à 2 °C, abats, listes au téléphone.
+- [ ] Audit 360° HACCP, lot 2 : réponse « Non » d'une liste de contrôle suivie comme un écart (migration).
+- [x] Marketing, audit 360° tour 1 (v0.904) : 27 anomalies corrigées (publication, idées, fidélité, campagne, statistiques, groupes, téléphone). Reste : essais réels Meta et Xiaohongshu (K-776).
+- [x] Audit 360°, chantier 12, lot 4 (v0.902) : suppressions sûres après une restauration (76 clés), liens entre restaurants surveillés dans Admin Santé.
+- [x] Audit 360° Achats, lots 1 et 2 (v0.911) : une seule règle du colis de commande, produit non compté jamais annoncé en rupture, avoirs partiels relancés, reliquat dans le budget du poste.
+- [x] Audit 360°, chantier 16, notifications (v0.912) : cloche en direct, liste par jour, silence de la nuit, doublons, bonne application, réglages au téléphone, Mon espace.
+- [ ] Notifications : un téléphone rattaché à toutes les sociétés de la personne (migration, K-901).
+- [x] IA.LTAIR, assistant de direction (v0.913, chantier 15 de l'audit 360°) : questions, comptes rendus, points anormaux, pistes de rentabilité, historique privé ; ciel 3D allégé.
+- [ ] IA.LTAIR : enrichir les tournures comprises avec les questions réelles (K-915).
+- [x] Audit 360° Achats, lots 1 à 4 (v0.911) : une seule règle du colis de commande, produit non compté jamais annoncé en rupture, avoirs partiels relancés, reliquat dans le budget du poste.
+- [x] Marketing, audit 360° tour 3 (v0.931) : fiche client certaine à l'inscription fidélité, photos à valider nommées, groupes annulés lisibles.
+- [x] Audit 360° HACCP, lot 1 (v0.927) : service après minuit, contrôle refait, écarts et lots des saisies annulées ou corrigées, reconnaissance des produits à 2 °C, abats, listes au téléphone.
+- [ ] Audit 360° HACCP, lot 2 : réponse « Non » d'une liste de contrôle suivie comme un écart (migration).
+- [x] Audit 360°, chantier 11, lots 2 et 3 (v0.928) : 317 adresses × 11 rôles, restaurant vide, 45 pages jamais ouvertes ; refus d'accès expliqué au lieu d'une panne, Masse salariale pour le rôle RH ; saisie faite pendant le chargement gardée ; texte du téléphone à 200 % sans débordement.
+- [x] Marketing, audit 360° tour 1 (v0.904) : 27 anomalies corrigées (publication, idées, fidélité, campagne, statistiques, groupes, téléphone). Reste : essais réels Meta et Xiaohongshu (K-776).
+- [x] Audit 360°, chantier 17 (v0.929) : centre d'aide (94 guides, 36 mots, recherche, volet sur chaque page chargé à l'ouverture). Reste : essai par de vrais utilisateurs, appareils réels.
+- [x] Audit 360°, chantier 12, lot 4 (v0.902) : suppressions sûres après une restauration (76 clés), liens entre restaurants surveillés dans Admin Santé.
+- [x] Audit 360°, chantier 12, lots 2 et 3 (v0.895) : envois uniques sur tous les processus, vérification du journal bornée, 308 clés « même restaurant » de plus.
+- [x] Audit 360°, chantier 13 (v0.910) : cybersécurité, C13-001 à C13-006 (droits individuels, état civil, masse salariale du rôle RH, refus propre en Marketing, rafale de connexions).
+- [x] Appli POINTEUSE, tours 1 à 8 (v0.894) : écran toujours allumé, demandes indépendantes (route `/tablette/borne`), démarrage sans réseau, refus nommés, heure d'ALTAIR, tablette retirée expliquée ; pages du responsable en cartes, service en cours, pointages gardés acceptés depuis l'émargement, téléphone et QR code par la route `/moi/pointer/envoi`.
+- [x] Chantier appli Planning, tours 1 à 3 (v0.891) : 171 écrans parcourus, Masse salariale rétablie pour le rôle RH, liens retenus hors ligne, envois jamais en double, cibles de 44 px au doigt.
+- [x] Chantier appli Planning, tours 4 à 6 (v0.930) : ouverture sans réseau sur le planning gardé (deux semaines), Wi-Fi sans internet, très grand texte, compte sans fiche salarié.
+- [x] Audit 360°, chantier 11, lot 1 (v0.903) : 317 pages vues dans les moteurs de Safari, Firefox et Chrome à 9 tailles, chaque commande actionnée ; Réceptions sur Safari, champ « mois », volets flottants, débordements tablette et petit téléphone.
+- [x] Audit 360°, chantier 21 Google, lot 1 (v0.899) : fiches en erreur isolées, relecture des publications chez Google, « Publier sur Google », corrections d'affichage.
+- [x] Audit 360°, chantier 21 Google, lot 2 (v0.916, migration 0307) : photos de la fiche, réponse en ligne modifiable, photos des avis.
+- [x] Audit 360° Finance, lot A (v0.909) : 8 calculs corrigés, chaque formule vérifiée contre un résultat calculé à la main.
+- [x] Audit 360° Finance, lot C (v0.909) : emprunts, objectif annuel, restaurants côte à côte, export Excel et PDF de Mon argent.
+- [x] Audit 360°, chantier 14, lot 1 (v0.905) : Administration ALTAIR, pages Comptes et Journal, modules et usage par client, conversion et résiliations, ressources du serveur, inscriptions de nouveau modifiables.
+- [x] Audit 360°, chantier 14, lot 2 (v0.920) : page Coûts d'ALTAIR (saisie d'après facture, total, par restaurant, 12 mois, consommation) ; incidents du site gardés un an, alerte dans la cloche.
+- [x] Accueil et Recherche (v0.906, audit 360° chantier 08) : chiffres clés, « En bref », « Aujourd'hui », « Personnaliser », lectures en panne dites à l'écran.
+- [x] Audit 360° chantier 10, vitesse, lot 1 (v0.914) : Pré-bilan, Bénéfice, Mon argent, Fin de mois, bande d'heures et planning plus rapides, contenu de 292 pages inchangé.
 - [x] Marketing, tour 10 (v0.884) : accessibilité axe des pages Marketing (QR Fidélité, graphique des notes).
 - [x] Chantier HACCP, tours 11 et 12 (v0.880) : délai `avecDelai` sur la tournée, le nettoyage, l'huile, le refroidissement et l'envoi des saisies gardées ; identifiant d'appareil aussi sur l'envoi en ligne de l'huile et du refroidissement ; `useEnvoiGarde`.
 - [x] Marketing, tour 9 (v0.877) : rôles et accès des pages Marketing, adresses publiques, Apple Wallet corps `null`.
+- [x] Chantier RH, tour 16 (v0.889) : jours fériés compris dans une demande de congés signalés, et posés « férié chômé » si le restaurant est fermé.
+- [x] Chantier RH, tour 15 (v0.889) : nuit du 31 décembre et des veilles de fériés, heures après minuit précisées dans le fichier de la comptable.
 - [x] Chantier RH, tours 12 et 13 (v0.885) : 183 pages reparcourues sans défaut ; noms polonais, turcs, vietnamiens et chinois reconnus (bulletins, DPAE, import, signature, recherche).
 - [x] Chantier RH, tour 10 (v0.876) : durées « 35h30 » lues juste partout, taux et salaires invraisemblables refusés avec une explication ; tour 11 : pointage retardé jamais compté deux fois.
 - [x] Chantier HACCP, tours 9 et 10 (v0.871) : accès contrôleur et import de l'historique revérifiés en vrai, 142 vues sans erreur, cases de l'arbre CCP agrandies au doigt.
@@ -186,7 +225,7 @@
 - [x] Audit Achats du 18/12, lot 3 (v0.589) : inventaire sans réseau, rotation avec les réceptions, pertes en cl et colis et mois clos, franco en bouteilles, TVA sans alcool, lectures « Unchecked », test de volume (AC-08, AC-09, AC-16 à AC-21). Audit Achats terminé.
 - [x] Audit Achats du 18/12, lot 2 (v0.588) : refus clair entre établissements, dates de commande contrôlées, avoirs par la boîte ALTAIR, premier inventaire, « Fiches techniques », liens et textes (AC-04 à AC-07, AC-10 à AC-15).
 - [x] Audit Achats du 18/12, lot 1 (v0.587) : état réel de l'e-mail de commande, « À transmettre » avec téléphone et bon, panier qui continue après un bon refusé (AC-01 à AC-03). Restent les lots 2 (v0.588) et 3 (v0.589).
-- [x] Audit du site vitrine, lot 1 « Dire vrai partout » (v0.585) : SV-01, 02, 04, 05, 06, 10, 14. 
+- [x] Audit du site vitrine, lot 1 « Dire vrai partout » (v0.585) : SV-01, 02, 04, 05, 06, 10, 14.
 - [x] Audit du site vitrine, lot 2 « Vitesse et finitions » (v0.586) : SV-07, 08, 11, 13, 15, 16, 17, 21, 22, 23 (SV-19, SV-20 documentés sans changement). Pour Jonas : SV-03, 09, 12 (K-605).
 - [x] Audit Marketing lot 4 (v0.584) : MK-08, 09, 14. Reste hors code : examen Meta (MK-03), premier vrai appel Google (MK-04), accord Club (MK-18), essai Apple Wallet sur un vrai iPhone.
 - [x] Audit Marketing lot 3 (v0.583) : MK-10 à 13, 15, 17, 27 (MK-28 déjà couvert).
@@ -475,119 +514,152 @@
 - [ ] Ajouter preuve de règlement, clôture financière et relance, puis brouillons et validation du Flash.
 
 ## Terminé (23/12/2026, v0.839 « Applis store, nouveau tour d'audit »)
+
 - [x] Audit des 5 applis sur v0.805 : 0 erreur, 0 débordement ; borne POINTEUSE la nuit indique le service de la veille.
 - [ ] Avec Jonas : position demandée une fois sur iPhone (AP2-14), empreinte SHA-256 Google Play, texte MARKETING (AP2-18), essai notification Android.
 
 ## Terminé (21/12/2026, v0.775 « Mise en place d'un nouveau restaurant »)
+
 - [x] Audit des 4 parcours d'un nouveau membre (inscription et accueil, Achats, RH et Planning, HACCP) et corrections (carte « Mise en place », préréglages en un clic, retards HACCP, étape prix).
+
 ## Terminé (21/12/2026, v0.773-0.774 « Sécurité, 2 tours »)
+
 - [x] Tour 2 : RLS sur 9 tables annexes (mercuriales reçues, restaurants, appareils, codes…), robots rejoués.
 - [x] Comptes et appartenances cloisonnés entre restaurants (RLS `users`/`memberships`), allergies chiffrées (`sealedText`).
 - [ ] Restes K-773 : RLS `sessions`/`account_invites`, ClamAV et relecture serveur (accès root).
 
 ## Terminé (21/12/2026, v0.750 « Sécurité renforcée »)
+
 - [x] Audit sécurité complet : SEC-01 mercuriales par e-mail (expéditeur prouvé), SEC-02 K-644 (secrets des comptes), SEC-03 fonction SECURITY DEFINER, SEC-04 `x-middleware-rewrite`, SEC-05 type des pièces jointes.
 - [x] Restes K-703 repris en v0.773 (voir K-773).
 
 ## Terminé (18/12/2026, v0.566 « Site vitrine plus rapide »)
+
 - [x] Intro animée retirée, apparitions sans attente du script, effets allégés sur téléphone, capture du haut sans priorité haute.
 - [ ] Option : feuille de style dédiée au site public (K-585).
 
 ## Terminé (16/12/2026, v0.499 « Applications : plus d'écran blanc après la connexion »)
+
 - [x] Proxy : redirection absolue (500 « Invalid URL » depuis v0.471), page /assistance, fiches des stores sans lien d'inscription.
 - [ ] Jonas : recopier textes + Support URL dans App Store Connect / Play Console, renvoyer les 5 applis à Apple.
 
 ## Terminé (14/12/2026, v0.441 « Achats : télécharger le bon de commande »)
+
 - [x] Bouton « Télécharger le bon de commande » (navigateur : téléchargement direct ; applications des stores : navigateur du téléphone par lien signé 10 min), fichier « BC-numéro-Fournisseur-date.pdf » (K-501).
 
 ## Terminé (13/12/2026, v0.422 « Planning : valider un shift en un clic »)
+
 - [x] Bouton « Valider le shift » dans la petite fenêtre d'un shift sur la grille de la semaine (Jonas).
 
 ## Terminé (13/12/2026, v0.418 « RH : corrections de l'audit 360° »)
+
 - [x] RH-001 alertes légales du planning (mineurs, pauses, nuit, 12 semaines, 1er mai), RH-003 contrats (temps partiel, retraite CDD, caméras), RH-004 stagiaires dans le registre, RH-005 planning sur téléphone, RH-007 fin de mois comptable, REG-008 affichage A4 + « C'est au mur ».
 - [x] Rédaction conforme au droit français (HCR) des contrats, trames Word comprises, sans avocat (Jonas) : `docs/rh-conformite-contrats.md`.
 
 ## Terminé (13/12/2026, v0.403 « RH : Fin de mois pour la comptable »)
+
 - [x] Onglet RH › Fin de mois : contrôle avant l'envoi, variables de paie (heures, majorations, repas, absences, mouvements, acomptes, saisies, primes, transport, mutuelle), Excel, envoi enregistré en versions et corrections listées.
 - [x] Ouvrir la Fin de mois au rôle Comptable en lecture (v0.418, RH-007).
 - [ ] Envoi direct par e-mail à la comptable depuis ALTAIR (avec accord du porteur).
 
 ## Terminé (13/12/2026, v0.393 « Inventaire par zone et ratio matière », lot 4 Achats)
+
 - [x] Comptage zone par zone à plusieurs, valeur du stock par zone, ratio matière réel et théorique, pertes et écarts rouverts aux restaurants.
 - [ ] Ratio cuisine et bar séparés quand les ventes Cashpad seront réparties par famille (K-442).
+
 ## Terminé (13/12/2026, v0.392 « Achats : contrôle des commandes », lot Achats 3)
+
 - [x] Page Contrôle des commandes, écarts en €, avoirs en attente > 7 jours avec relance en un clic, argent récupéré.
 - [ ] Plus tard si Jonas le veut : relance automatique (sans clic) des avoirs sans réponse.
 
 ## Terminé (13/12/2026, v0.388 « Comparer les établissements, résumé du lundi »)
+
 - [x] Lot 6 Achats : classement des établissements (ratio matière, pertes, écarts de stock) et résumé Achats du lundi par e-mail, sur demande.
 
 ## Terminé (13/12/2026, v0.387 « HACCP : personnel formé et règles signées »)
+
 - [x] Page HACCP › Personnel : au moins une personne formée par établissement, attestation photographiée, rappel de recyclage au choix, règles d'hygiène signées au doigt (lot D).
 - [ ] Plus tard : règles d'hygiène modifiables par établissement ; attestations et signatures dans le dossier PDF de contrôle (avec le lot C « PMS »).
 
 ## Terminé (12/12/2026, v0.381 « Application Commande sans cloche »)
+
 - [x] Cloche « Notifications » masquée dans le bandeau de l'application des stores COMMANDE (demande de Jonas).
 
 ## Terminé (12/12/2026, v0.374 « Actualités Google : textes plus riches »)
+
 - [x] Plus jamais « Unnamed (1) » ni nom de fichier dans une actualité ; nom bien écrit, quartier, émojis, mots-dièse de recherche Google.
 
 ## Terminé (12/12/2026, v0.367 « Images des catégories »)
+
 - [x] 11 images de catégorie du porteur livrées avec ALTAIR, posées d'office sur les catégories du même nom, proposées dans le choix d'icône.
 
 ## Terminé (12/12/2026, v0.366 « Ajouter et supprimer des catégories »)
+
 - [x] Mercuriales › Catégories : ajouter une catégorie (vide), supprimer une catégorie en choisissant où vont ses produits (aucun perdu).
 
 ## Terminé (12/12/2026, v0.356 « Catégories de produits par restaurant »)
+
 - [x] Mercuriales › Catégories : flèches gauche/droite, renommer (renomme les produits), icône, image importée 128 px, retour à l'icône automatique ; ordre et vignettes dans Commander et Mercuriales.
 
 ## Terminé (11/12/2026, v0.341 « Référencement du site public »)
+
 - 6 pages Solutions, titres par requête, données structurées, llms.txt, canonical corrigé.
 - À faire par Jonas : propriété Search Console « altair.paris » (domaine, TXT DNS), envoi du sitemap, « Changement d'adresse » depuis altair.klencio.fr.
 
 ## Terminé (11/12/2026, v0.336 « Achats : chaque restaurant autonome »)
+
 - [x] Fournisseurs, mercuriales, meilleur prix, fiches produit et réglages ouverts à chaque compte ; départ vide ; Base Achats masquée ; numéros client saisis par le restaurant.
 - [ ] Effacer les données de la Base Achats et délier les anciennes copies (K-410) : seulement sur accord du porteur.
 
 ## Terminé (11/12/2026, v0.327 « Fiches techniques en L, cl et ml »)
+
 - [x] Unités L, cl, ml, kg, g pour tout ingrédient, contenance des produits achetés à l'unité, calcul automatique, kg ↔ L jamais inventé.
 - [x] Importer des fiches techniques déjà faites depuis un fichier Excel ou CSV (v0.331).
 
 ## Terminé (08/12/2026, v0.276 « Mon espace : espace salarié et Mon planning réunis »)
+
 - [x] Une application salarié à quatre onglets (Planning, Absences, Documents, Moi), adaptée au téléphone et à la tablette.
 
 ## Terminé (08/12/2026, v0.263 « HACCP : réceptions sur l'accueil, photo au nettoyage, accès contrôleur »)
+
 - [x] Tuile « Contrôle à réception » sur l'accueil HACCP (livraisons attendues d'après les commandes)
 - [x] Photo facultative sur chaque poste de nettoyage coché
 - [x] Accès contrôleur HACCP : lien et QR code, période, durée, lecture seule, PDF scellé, coupure
 
 ## Terminé (07/12/2026, v0.256 « Un e-mail par accès salarié »)
+
 - [x] E-mail avec le lien de l'application du module pour chaque accès ajouté sur la fiche salarié
 - [x] Lien de l'application à côté de chaque case d'accès
 
 ## Terminé (07/12/2026, v0.251 « Rôles par module pour les membres invités »)
+
 - [x] Invitation et modification d'un membre : Aucun / Lecture seule / Lecture et modification par module (HACCP, RH & Planning, Achats)
 - [x] Menu, téléphone et contrôles serveur limités aux modules donnés (rôle de base `module` + accès ajoutés)
 
 ## Terminé (06/12/2026, v0.224 « Une icône par module sur l'écran d'accueil »)
+
 - [x] Manifeste et icônes par module (HACCP, Achats, Planning, Pointeuse), installation depuis la page du module
 - [x] Retour sur la page demandée après connexion (`/login?suite=`)
 
 ## Terminé (05/12/2026, v0.214 « Fiche salarié refaite »)
+
 - [x] En-tête, six onglets, contrat en cours et ses actions, rectification sans avenant, mutuelle, transport, heures par mois, disponibilités, documents (générer, importer, bulletins).
 - [ ] À la fusion : renuméroter la migration 0143 et la version si d'autres lots passent avant (journal `when` croissant).
 
 ## Terminé (01/12/2026, v0.176 « Pointeuse sur tablette et émargement »)
+
 - [x] Borne : shifts du jour, retards, détail du shift, photo 3-2-1, signature, repas déclaré
 - [x] Émargement responsable : planifié / émargé / contrôle / réel / durée / statut, validation en lot vers la paie
 - [ ] Éventuel : borne sans code PIN (photo seule) si le porteur le décide
 - [ ] Éventuel : purge planifiée des photos et signatures (K-307)
 
 ## Terminé (01/12/2026, v0.169 « Réponses aux e-mails préparées pour vous »)
+
 - [x] Réponses automatiques aux e-mails : modèles, brouillons à relire, envoi sur clic (ADR-194)
 - [ ] Envoi dans le fil Gmail quand le scope gmail.send sera validé (K-296)
 
 ## Terminé (01/12/2026, v0.170 « Étiquettes cuisine et repas du personnel »)
+
 - [x] Étiquettes préparation (INCO, allergènes en gras), produit entamé (DLC secondaire), plat témoin ; lot automatique ; PDF Brother 62 / 102 mm, AirPrint
 - [x] Durées de conservation par fiche et par produit ; étiquettes versées à la traçabilité
 - [x] Repas du personnel depuis la fiche (offert, au coût, prix libre), récapitulatif mensuel et avantage en nature estimé
@@ -595,6 +667,7 @@
 - [ ] Éventuel : export des repas du personnel vers la paie à la place des repas cochés sur les shifts (décision du porteur)
 
 ## Terminé (01/12/2026, v0.171 « Coût des formules, commandes du jour, annulation par le client »)
+
 - [x] Formules à choix : étapes, plats au choix, suppléments, fourchette de coût, moyenne pondérée par les ventes, marges et food cost des cas extrêmes
 - [x] Commandes du jour : jours de livraison, heure limite, quantités prévues au colis, bon préparé en un clic, rappel du matin
 - [x] Annulation de réservation par le client depuis le lien des e-mails, délai réglable, liste d'attente prévenue
@@ -602,6 +675,7 @@
 - [ ] Porteur : renseigner les jours de livraison de chaque fournisseur et le fournisseur habituel des produits
 
 ## Terminé (01/12/2026, v0.172 « Hygiène : ce qu'Onrush avait en plus »)
+
 - [x] Veille RappelConso croisée avec traçabilité, stock et catalogue, action corrective et notification
 - [x] Matrice des allergènes imprimable, page client publique avec QR et filtre
 - [x] Nuisibles : contrat, n° Certibiocide, plan des pièges, passages signés par le technicien sur un lien, rappels de retard
@@ -611,6 +685,7 @@
 - [ ] Éventuel : mise en cache hors ligne de la tournée par le service worker (K-304)
 
 ## Terminé (01/12/2026, refonte graphique, v0.173)
+
 - [x] Design system v2 « Ciel d'encre, papier clair » (`DESIGN_SYSTEM.md`), composants de base, menu repliable, en-tête, centre de commande
 - [x] Page de présentation publique, connexion, inscription, 404
 - [x] Les 198 pages alignées et relues une par une en clair, sombre et téléphone (594 captures), accessibilité axe sans violation sérieuse
@@ -618,6 +693,7 @@
 - [ ] Éventuel : vraie zone de dépôt de fichier (le bouton natif affiche le texte du navigateur), disposition en cartes empilées des très grands tableaux sur téléphone, `tailwind-merge` dans `cn()`
 
 ## Terminé (01/12/2026, v0.160 « ALTAIR Mail »)
+
 - [x] Boîtes Gmail reliées par OAuth (plusieurs boîtes, par établissement ou organisation), lecture toutes les 30 minutes
 - [x] Boîte de réception centralisée triée, factures, devis et attestations lus, rapprochés (Pennylane, fournisseurs, pannes), vérifiés, classés dans Documents ou rattachés à une panne, notifications
 - [ ] Porteur : ajouter les adresses Gmail testeuses dans Google Cloud (Audience) et activer l'API Gmail dans le projet ALTAIR
@@ -625,6 +701,7 @@
 - [ ] Outlook (Microsoft Graph), modèles et réponses, envois programmés, transmission à Pennylane
 
 ## Terminé (01/12/2026, v0.161 « Équipe, flux entre sociétés, accueil par fonction »)
+
 - [x] Recrutement (postes, candidats par étape, embauche en un clic, conservation CNIL)
 - [x] Intégration (modèle d'étapes, contrôles automatiques), formations (attestations, échéances), entretiens (échéances légales, compte rendu PDF), compétences (grille, postes fragiles)
 - [x] Flux entre sociétés liées (repérage factures et banque, éliminations indicatives, encours)
@@ -633,6 +710,7 @@
 - [ ] Éventuel : dépôt du CV en fichier, entretien au retour d'absence longue
 
 ## Terminé (01/12/2026, v0.162 « Registres sans papier, calendrier fiscal, qualité des plats, liste d'attente »)
+
 - [x] Registres EPI, exercices incendie, contrôles (remplis depuis Documents), attestations de vigilance (fournisseurs repérés dans les achats)
 - [x] Immobilisations et crédit-bail proposés depuis les factures (Achats, Pennylane), amortissement indicatif
 - [x] Calendrier fiscal et social (TVA, DSN, IS, CFE, liasse), seuils d'effectif, durées de conservation, export .ics, alertes à 7 jours
@@ -641,6 +719,7 @@
 - [ ] Régime simplifié de TVA, effectif moyen sur 12 mois ; poids de portion calculé depuis la fiche technique
 
 ## Terminé (01/12/2026, v0.163 « Tablettes verrouillées, accès multiples »)
+
 - [x] Tablette appairée verrouillée sur son usage (connexion refusée, priorité sur un compte ouvert)
 - [x] Tablette HACCP : accueil en tuiles, compteurs Aujourd'hui / Semaine / Mois, onglets Accueil / Historique / Tâches / Paramètres
 - [x] Code à 4 chiffres fixé par le responsable ou choisi par le salarié (option par établissement)
@@ -648,6 +727,7 @@
 - [ ] Relevés HACCP hors ligne sur la tablette (K-243)
 
 ## Terminé (01/12/2026, v0.164 « Rentabilité et marketing : la suite »)
+
 - [x] Tuile Activité, pertes de préparation, photo du plat et médiathèque, note des fournisseurs
 - [x] Commissions des plateformes et redevances de franchise dans les charges
 - [x] Réseaux sociaux : meilleurs horaires, idées de contenu, anti-répétition
@@ -655,6 +735,7 @@
 - [ ] Éventuel : demande de prix au colis et référence fournisseur ; relance automatique des fournisseurs sans réponse
 
 ## Terminé (01/12/2026, v0.167 « Challenges serveurs, rapports sur mesure, automatisations avancées, abonnements »)
+
 - [x] Challenges des serveurs : modèles, classement, objectifs, récompenses, records, clôture et notifications (ADR-190)
 - [x] Rapports personnalisables : indicateurs, ordre, aperçu, public, envoi sur seuil (ADR-191)
 - [x] Éditeur d'automatisations avancé : conditions, délai, validation avant envoi (ADR-192)
@@ -662,20 +743,24 @@
 - [ ] Réponses automatiques aux e-mails (brouillons à valider) après la fusion d'ALTAIR Mail (PR #167)
 
 ## Terminé (01/12/2026, v0.166 « Prévisions avec le calendrier, planning proposé, simulations »)
+
 - [x] Jours fériés, vacances scolaires (zones A, B, C) et événements dans les prévisions, effets mesurés sur l'historique (ADR-187)
 - [x] Planning proposé d'après les prévisions, ajouté en brouillon (ADR-188)
 - [x] Simulations : embauche, deuxième restaurant, +5 000 € par mois (ADR-189)
 - [ ] Recouper la table des vacances scolaires avec education.gouv.fr avant la rentrée 2027 (K-289)
 
 ## Terminé (01/12/2026, v0.156 « Suppression de la dernière société et du dernier établissement »)
+
 - [x] Administration : lien « Supprimer » aussi pour la dernière société et le dernier établissement, avertissement à la confirmation (ADR-167)
 - [x] Compte sans établissement : direction conduite à l'administration, les autres à leur profil
 
 ## Terminé (01/12/2026, v0.157 « Bouton Démonstration »)
+
 - [x] Bouton « Démonstration » / « Quitter » du super-administrateur, organisation de démonstration du jour, tout affiché relié, contenu complet (ventes au ticket, achats, Pennylane, fiches, équipe, avis, réseaux sociaux), historique N-2 → jour, e-mails et push coupés
 - [x] ~~Éventuel : préparer la démonstration du jour en tâche de nuit~~ (sans objet : mode démonstration retiré en v0.199)
 
 ## Terminé (session du 27/11/2026)
+
 - [x] Inspection de l'environnement et vérification des versions
 - [x] Projet Next.js 16 / TypeScript strict / Tailwind 4 / Drizzle / PostgreSQL 16
 - [x] Migrations initiales + triggers d'intégrité (audit en ajout seul, ventes immuables)
@@ -692,6 +777,7 @@
 - [x] Documentation permanente (21 fichiers + docs/modules)
 
 ## Terminé (30/11/2026, v0.102 « Ventes détaillées »)
+
 - [x] Analyse par ticket, produit, jour × heure, service, serveur, table et canal (`/ventes/analyse`), comparaison période précédente / N-1
 - [x] Liste et fiche des tickets avec signaux à vérifier, tickets dans la recherche globale
 - [x] Import automatique des exports de caisse par profil de colonnes mémorisé
@@ -701,16 +787,19 @@
 - [ ] Cashpad (v0.635.2) : relier le premier établissement avec les accès donnés par Cashpad, comparer une clôture au Z de caisse, corriger la conversion si besoin (K-671) ; ensuite catégories produits (`products_summary`) et rapprochement CA Cashpad ↔ Pennylane.
 
 ## Terminé (28/11/2026)
+
 - [x] Pile de production VPS (Docker, Caddy, sauvegardes, déploiement continu) testée localement
 - [x] Dépôt GitHub privé et CI (T-002)
 - [x] Installation partagée sur le serveur de Klencio préparée : `install-shared.sh`, Docker rootless, page `/installation`
 - [x] T-011 Mise en service sur https://altair.klencio.fr avec déploiement automatique (28/11/2026)
 
 ## Terminé (28/11/2026, lot 5 « HACCP », étape 1)
+
 - [x] Équipements avec plages de température, tournée des relevés sur téléphone, action corrective obligatoire hors plage
 - [x] Contrôles à réception (seuils réglementaires, DLC, lot, décision), historique, exports CSV, tableau de bord et alertes HACCP
 
 ## À faire (lot 5)
+
 - [x] Étape 2 : plan de nettoyage (zones, postes, fréquences), check-lists (ouverture, fermeture…), contrôle des huiles de friture (v0.21.0)
 - [x] Étape 3 : traçabilité (étiquettes en photo, lots, DLC, allergènes), températures produit (refroidissement, remise en température, cœur), dossier HACCP en PDF (v0.22.0)
 - [x] Étape 4 : tâches planifiées, maintenance (registre, pannes, interventions), compte Cuisine HACCP seulement (v0.23.0)
@@ -718,30 +807,36 @@
 - [ ] Maintenance : lire les photos et PDF scannés de devis et factures avec l'OCR local (K-265) ; contrats de maintenance
 
 ## Terminé (28/11/2026, lot 1 « sécurité du compte »)
+
 - [x] Page Profil : changement de mot de passe, sessions ouvertes, fermeture des autres sessions
 - [x] T-003 Double authentification TOTP + 10 codes de secours, `pnpm db:disable-2fa`
 - [x] T-007 CSP avec nonce, HSTS, limitation de débit par IP
 
 ## Terminé (28/11/2026, lot 2 « achats et fournisseurs »)
+
 - [x] Fournisseurs : fiches, délais de paiement, archivage
 - [x] Factures et avoirs d'achat multi-lignes, TVA par taux, contrôle du TTC imprimé, annulation tracée, montants immuables en base
 - [x] Historique des prix par article, alertes de hausse ≥ 5 %
 - [x] Intégration des achats au résultat estimé (food/beverage cost)
 
 ## Terminé (28/11/2026, lot 3 « stocks et fiches techniques »)
+
 - [x] Inventaires valorisés et figés, consommation réelle entre deux inventaires
 - [x] Fiches techniques : coût par portion, food cost, coefficient, marge
 
 ## Terminé (28/11/2026, lot 3 bis étape 1)
+
 - [x] Produits (création sans facture, prix catalogue), stock en continu, seuils, pertes, export CSV
 
 ## Lot 6 « réservations, plan de salle, clientèle »
+
 - [x] Étape 1 : plan de salle modifiable (salles, tables rondes/carrées/rectangulaires au numéro libre, structure, téléphone) (v0.24.0)
 - [x] Étape 2 : réservations (agenda jour/semaine, créneaux et places restantes, horaires d'ouverture et exceptions, provenance, table attribuée sans double réservation, e-mail de confirmation) (v0.25.0)
 - [x] Étape 3 : service en direct sur le plan, fiches clients (historique, préférences, allergies, consentements) (v0.26.0)
 - [ ] Plus tard : acompte/empreinte (prestataire de paiement à valider), TheFork/OpenTable/Digichef (accès partenaire à vérifier), fusion de tables, fusion de fiches clients en double, campagnes marketing (lot marketing)
 
 ## Modules restants (nuit du 28 au 29/11)
+
 - [x] Pointeuse : borne avec code PIN, hors ligne, présences, écarts, corrections, report dans le planning (v0.34.0)
 - [x] Commercial : demandes de groupes et privatisations, étapes, relances, historique, devis créé depuis la demande, indicateurs (v0.36.0)
 - [x] Investissements : simulations de rachat, emprunt, EBE, DSCR, scénarios dégradés, variantes (v0.37.0)
@@ -758,7 +853,9 @@
 - [x] Créneaux : indication des tables réellement libres (v0.50.0)
 - [x] Annulation d'un import de ventes avec motif et trace (v0.51.0)
 - [x] Heure limite des postes du plan de nettoyage (v0.52.0)
+
 ## Boîte à idées (contribution des utilisateurs)
+
 - [x] Lot 1 : bouton « Une idée ? Un souci ? », tableau avec votes et statuts, doublons, notifications (cloche + e-mail), Nouveautés, file de tri de la direction (v0.35.0)
 - [x] Lot 2 : feuille de route (interne), micro-questions après usage, programme Testeurs ALTAIR (v0.39.0)
 - [ ] Groupe des restaurants pilotes (WhatsApp, hors logiciel) ; feuille de route publique quand ALTAIR ouvrira à d'autres restaurants
@@ -766,35 +863,42 @@
 - [ ] Décision du porteur sur l'open source (recommandation : après une v1 stable, licence AGPL-3.0) — non engagée sans son accord
 
 ## Lot « IA »
+
 - [x] Étape 1 : assistant en lecture seule sur les moteurs d'ALTAIR, clé Anthropic, plafond mensuel (v0.33.0)
 - [ ] Étape 2 : premier essai avec la clé réelle, outils stocks/équipe/achats, assistants spécialisés
 
 ## Lot « marketing »
+
 - [x] Étape 1 : campagnes e-mail aux clients d'accord, segments, désabonnement, résultats (v0.32.0)
 - [ ] Étape 2 : avis clients et réputation (saisie, réponses, note moyenne)
 
 ## Lot 8 « documents, devis, rapports »
+
 - [x] Étape 1 : devis (privatisations, groupes, séminaires) avec envoi, accord en ligne, acompte (v0.29.0)
 - [x] Étape 2 : documents et échéances (contrats, assurances, contrôles) (v0.30.0)
 - [x] Étape 3 : rapports (PDF, CSV) et envoi programmé (v0.31.0)
 
 ## Lot 7 « banque, trésorerie, Pennylane »
+
 - [x] Étape 1 : comptes, import des relevés CSV/OFX, classement par règles, rapprochement des factures fournisseurs, flux prévus, prévision 7/30/90/365 jours (v0.27.0)
 - [x] Étape 2 : Pennylane en lecture seule (v0.28.0) — à confirmer avec le premier jeton réel du Soleil d'Or (chemins et champs des listes)
 - [ ] Plus tard : connexion bancaire directe (agrégateur DSP2 payant, accord du porteur), rapprochement des encaissements avec les ventes Cashpad
 
 ## Studio de visuels (v0.79.0, 29/11/2026)
+
 - [x] Charte graphique par établissement, 4 modèles, 4 formats, export PNG et partage, légende proposée, reprise des fiches techniques et des avis
 - [x] Relier les visuels au module Réseaux sociaux (v0.124 : « Programmer la publication »)
 - [ ] Modèles supplémentaires (recrutement, carte complète) et vidéo courte ; la fermeture exceptionnelle est générée automatiquement depuis v0.124
 
 ## Réseaux sociaux (v0.124.0, 30/11/2026)
+
 - [x] Calendrier, programmation, validation, annulation, nouvel essai ; préparation automatique (menu du jour, événements, fermetures, avis) ; statistiques en Figures ; connexion Meta par jeton de page
 - [ ] Activer avec l'application Meta du porteur (K-207) : relier la page, publier une première fois en validation, dater la vérification
 - [x] Rendu des images côté serveur, cloche « à valider », tuile de l'accueil
 - [ ] Stories et carrousels (K-208) ; parcours « Se connecter avec Facebook »
 
 ## Résultat estimé fiable (v0.81)
+
 - [x] Coût des marchandises par variation de stock quand deux inventaires validés encadrent la période (FIN-RESULT-001, `src/lib/finance/cost-of-goods.ts`), proratisé si les inventaires débordent, repli motivé sur les achats à la date de facture (K-019)
 - [x] Double comptage charge / facture : charge suspecte exclue du résultat sans suppression, « certain » ou « probable », décision « Garder » / « Exclure » auditée (FIN-RESULT-002, `double-count.ts`, `setDoubleCountDecision`, migration 0062) (K-020)
 - [x] Marge brute et taux de marge brute en Figure (FIN-MARGIN-001), sur la page Résultat et le tableau de bord
@@ -806,6 +910,7 @@
 - [ ] Rapprocher la détection de double comptage ligne à ligne (article, quantité) plutôt qu'au total de catégorie
 
 ## Masse salariale estimée (v0.82)
+
 - [x] Table versionnée `payroll_parameters` (coefficient de charges patronales, seuil d'alerte, origine du taux), migration 0063, sans valeur par défaut ; groupe « Équipe et paie » de la suppression d'un établissement
 - [x] Choix des heures du jour extrait (`team/day-hours.ts` `chooseDayMinutes`) : validé > pointé > planning publié ; la préparation de paie garde le planning non publié
 - [x] `hourlyRateWithMethod` (taux horaire ou salaire mensuel converti, documenté FIN-PAYROLL-001)
@@ -822,6 +927,7 @@
 - [ ] Alimenter la prévision de trésorerie (K-073)
 
 ## Format de ventes enrichi (v0.83)
+
 - [x] Migration 0064 (`ventes_enrichies`) : colonnes ajoutées à `sales_entries` sans réécrire les lignes (`format_version` = 1 par défaut, `line_ref`, `sold_time`, `service`, `product`, `quantity`, `server_name`, `table_label`, `channel`, `discount_ttc`, `comp_ttc`, contrôles et index ticket), `sales_import_batches.payment_count`, tables `sales_payments` (immuable, trigger), `sales_families`, `sales_family_rules`, `sales_service_periods`
 - [x] Format pivot `csv_altair_v2` (`src/lib/imports/sales-csv-v2.ts`) : une ligne par article, lignes de paiement, couverts par ticket, remises et offerts, heure, canal (alias), quantité à 3 décimales, erreurs numérotées par ligne et colonne, empreinte compatible v1 (FIN-SALES-002, ADR-086)
 - [x] Détection du format par les en-têtes et choix forcé (`src/lib/imports/sales-format.ts`) ; `parseSalesCsv` (v1) inchangé, helpers exportés (`v1RowHash`)
@@ -839,6 +945,7 @@
 - [ ] Décisions du porteur : pourboires (K-112), masquage des ventes par serveur avec un seul serveur (K-114), droit dédié aux réglages (ADR-087)
 
 ## Stock théorique et menu engineering (v0.84)
+
 - [x] Migration 0065 (`stock_theorique`) : tables `sales_product_recipes` (correspondance produit vendu → fiche, niveau organisation) et `stock_rotation_settings` (seuil de surstock et fenêtre par établissement), colonne `item_stock_settings.overstock_days` ; aucune valeur théorique stockée (calcul à la lecture)
 - [x] Finance pure (`src/lib/finance/theoretical-stock.ts`, `menu-engineering.ts`) : éclatement récursif des fiches (portions, rendement, 5 niveaux, boucle / unité / introuvable = non calculable), consommation théorique et couverture des ventes, écart valorisé, jours de couverture, rotation, matrice Kasavana et Smith (FIN-STOCK-004 à 007, FIN-MENU-001) ; `coverageReliability` partagé avec les ventes
 - [x] Services : `sales-recipes.ts` (correspondances, produits vendus sans fiche, montants seulement avec « sales.view », écriture réservée aux membres sans restriction d'établissement, audit `sales.product_recipe.*`, ADR-088), `theoretical-stock.ts` (théorique, écart entre deux inventaires, rotation, réglages audités `stock.rotation_settings_saved`), `menu-engineering.ts` (« recipes.view » + « sales.view ») ; `stockLevels(…, { theoretical: true })` en opt-in, `quantity` / état / à commander inchangés (ADR-089) ; requêtes d'entrées et de pertes partagées (`stockMovementsUnchecked`) ; `loadRecipeGraphUnchecked` et `recipeGraphMaps` exportés
@@ -851,6 +958,7 @@
 - [ ] Décision du porteur : basculer l'état et les quantités à commander sur le théorique (K-118), dédupliquer les offerts déclarés en perte (K-119), droit dédié « menus.mapping » (ADR-088)
 
 ## Achats rentables (v0.85)
+
 - [x] Migration 0066 (`achats_rentables`) : tables `purchase_control_settings` (seuil de hausse, fenêtre, tolérance de réception ; organisation et établissement), `supplier_offers` (offres actives uniques par produit, fournisseur et référence ; reprise des fournisseurs par défaut et prix catalogue, source `migration`), `stock_transfers` et `stock_transfer_lines` (mouvement figé par déclencheurs, annulation unique avec motif)
 - [x] Finance pure : `price-rise.ts` (résolution du réglage, hausse sur fenêtre, impact annuel, FIN-PURCH-004 et 005), `supplier-offers.ts` (prix normalisé, meilleure offre, économie potentielle, FIN-PURCH-006), `reception-control.ts` (commandé / reçu / facturé, tolérance, propositions d'avoir, FIN-PURCH-007), `exitUnitCost` (FIN-STOCK-008), transferts dans le coût des marchandises et le résultat (source `stock_transfer`)
 - [x] Seuil unifié (ADR-090) : alertes par établissement au seuil de l'établissement, page des prix et fiche produit au seuil de l'organisation, aperçu et application de mercuriale ; anciens seuils fixes supprimés ; `/achats/reglages` avec l'origine de chaque valeur
@@ -865,6 +973,7 @@
 - [x] Refuser un transfert daté avant un inventaire validé (K-123, v0.99)
 
 ## Socle de conformité (v0.86)
+
 - [x] Migration 0067 (`conformite`) : `regulatory_obligations` (référentiel global, CHECK validation / activation), `establishment_regulatory_profiles`, `compliance_items`, `employees.medical_visit_next_due`, `employee_contracts.dpae_*` ; catalogue de 32 obligations inséré, toutes « à valider par un professionnel » et inactives (COMPLIANCE_REGISTER.md)
 - [x] Règles pures `src/lib/compliance/rules.ts` : applicabilité proposée (jamais « obligatoire »), présentation (source, URL, vérification, badge de validation, délai seulement si validée et active), état d'un élément (« non vérifiable » par défaut, jamais « conforme »), états RH sur les dates saisies, textes d'alerte neutres
 - [x] Service `compliance.ts` : référentiel, profil réglementaire (upsert audité), état par établissement (obligations activées / à valider, justificatif du module Documents suivi jusqu'à la version courante), suivi et alertes RH (`team.sensitive`), validation et activation par un super-administrateur (audit plateforme)
@@ -879,6 +988,7 @@
 - [ ] Déclencheur d'automatisation et notifications « Conformité RH » (K-128)
 
 ## Coffre documentaire et RGPD (v0.87)
+
 - [x] Migration 0068 (`coffre_rgpd`) : `business_documents` (`notice_on`, `sensitivity`, `file_version`, `duplicate_of_id`, index SHA-256), `business_document_versions` (ajout seul), `employee_files` (`sha256` rempli pour l'existant, `duplicate_of_id`), `file_downloads`, `privacy_requests` ; niveaux et numéros de fichier remplis pour l'existant
 - [x] Versions : un nouveau fichier ne remplace plus l'ancien (section « Fichiers remplacés », téléchargement de chaque version) ; renouvellement inchangé
 - [x] Doublon exact signalé (SHA-256, même organisation) sur les documents et les fichiers salariés, jamais bloquant
@@ -897,6 +1007,7 @@
 - [ ] Sous-traitants, registre des violations, durées de conservation appliquées (cahier des charges §15.13)
 
 ## Automatisations qui préparent (v0.88)
+
 - [x] Migration 0069 (`automatisations`) : `automation_rules.action` et `params`, `automation_drafts`, `automation_occurrences` (unique règle + occurrence), `report_schedules` (nom, heure, jours, PDF joint, notification), `email_attachments` et `email_outbox.attachment_id`
 - [x] Actions « préparer un bon de commande » (seuil de stock, quantité au stock cible, colis, fournisseur du dernier prix ou offre unique), « préparer une demande d'avoir » (écart de réception), « préparer une demande d'intervention » (problème ouvert, entretien en retard) ; aucune commande, aucun envoi, aucun paiement automatique
 - [x] `/automatisations/brouillons` : liste par statut et établissement, fiche modifiable (lignes, fournisseur, date), validation sous `purchases.manage` ou `maintenance.manage` (création du bon de commande en brouillon, de la demande d'avoir ou prise en charge du problème), écart avec motif, expiration à 14 jours
@@ -911,6 +1022,7 @@
 - [x] Rattrapage d'un rapport quotidien manqué (K-142, v0.99)
 
 ## Rapport journalier de fermeture (v0.89)
+
 - [x] Migration 0070 (`rapport_fermeture`) : `report_schedules.kind` (`gestion` par défaut, `fermeture` = quotidien et un établissement, contraintes `report_schedules_kind_ck` et `report_schedules_closing_ck`)
 - [x] Cœur pur `src/lib/reports/closing.ts` : J-1, J-364, même date N-1 (FIN-CLOSE-001), objectif du jour au prorata (FIN-CLOSE-002), journée en cours provisoire (FIN-CLOSE-003), Figures de comptes, de durées (unité `minutes`) et de notes en décimal, « Donnée manquante » partout
 - [x] Service `closing-report.ts` : ventes importées (CA, couverts, tickets, ticket moyen, par service et mode de paiement, remises, offerts), stocks (sous le minimum, pertes, écart inexpliqué, écarts de réception), HACCP (relevés faits / attendus, nettoyage dû, check-lists, non-conformités), tâches, pointage (présents, retards, absents, sorties non pointées, heures pointées / prévues), masse salariale estimée et labor cost, avis, échéances, brouillons ; aucun résultat du jour
@@ -925,6 +1037,7 @@
 - [ ] Étape e2e du rapport de fermeture (page, PDF)
 
 ## Réputation (v0.90)
+
 - [x] Migration 0071 (`reputation`) : table `reputation_policies` (organisation ou établissement, champ vide = hériter) ; colonnes `reviews.assigned_to/assigned_at/assigned_by/rule_action/alerted_at`, contrainte `reviews_rule_action_ck`, index `reviews_assigned_idx`
 - [x] Règles pures (`src/lib/reputation/rules.ts`, `words.ts`) : 5 actions par note (défaut 5 ★ remercier, 4 ★ inviter, 3 ★ demander un retour, 2 ★ transmettre, 1 ★ alerte), réglage effectif établissement > organisation > défaut, validation en français, mots interdits (mot entier, accents ignorés), brouillons déterministes par ton (chaleureux, formel, sobre) et langue (fr, en), modèles personnalisés `{prenom}`, `{etablissement}`, `{themes}` ; `replyDraft` inchangé pour 1, 2 et 5 ★
 - [x] Service `reputation-policy.ts` (lecture `reviews.view`, écriture `reviews.manage`, organisation refusée à un accès restreint, responsable validé, audit `review.policy`, signature par établissement)
@@ -941,6 +1054,7 @@
 - [ ] Étape e2e des règles de réponse et de l'analyse
 
 ## Suppression d'une société (v0.122)
+
 - [x] Service `company-deletion.ts` : propriétaire avec accès complet seulement (`structure.manage`, rôle `owner`, `establishmentIds === null`), société filtrée par `organization_id`, nom retapé exactement, une seule transaction avec verrou sur l'organisation
 - [x] Réutilisation du parcours de `establishment-deletion.ts`, généralisé à un périmètre d'établissements (`previewScope` / `purgeScope`) : la société est la racine, ses participations et tous ses établissements sont effacés ensemble (y compris DUERP, affichages, liens contrôleur, lots DLC et versions de fiches des v0.91 à v0.96)
 - [x] Migration 0090 : réglage `altair.purge_establishment` à plusieurs identifiants ; transferts de stock entre deux établissements effacés ensemble effaçables (`altair_purge_covers`)
@@ -951,7 +1065,9 @@
 - [x] Tests d'intégration `company-deletion.test.ts` (aperçu, droits, nom, transfert bloquant, suppression complète avec Pennylane, participation et tables récentes, dernière société, société vide)
 - [ ] Suppression complète du compte ou de l'organisation
 - [ ] Étape e2e de la suppression d'une société
+
 ## Qualité continue (v0.99)
+
 - [x] Suppression définitive d'un plan de salle (`deleteRoom`, bouton « Supprimer le plan ») : salle et éléments effacés, audit gardé ; refusée si une réservation a utilisé ses tables (archiver à la place). Demande du porteur du 30/11.
 - [x] K-123 : transfert de stock refusé s'il est daté du jour ou d'avant le dernier inventaire validé de l'établissement de départ ou d'arrivée (message avec la première date possible, contrôle relu dans la transaction, aide sous le champ date) ; FIN-STOCK-008 complété, reste K-172
 - [x] K-122 : bons de commande préremplis au prix de l'offre active du fournisseur de la commande (prix par unité de stock, référence de la fiche puis offre la plus récente), sinon dernier prix connu, sinon prix catalogue ; étiquette « offre / dernier / cat. » avec infobulle et légende ; « Commander à nouveau », ajout manuel et brouillons automatiques suivent la même règle (FIN-PURCH-006)
@@ -961,6 +1077,7 @@
 - [x] Tests : unitaires `supplier-offers`, `report-schedule`, `generated-downloads-routes` ; intégration `stock-transfers`, `order-offer-prices`, `automation-drafts`, `reports`, `closing-report`, `file-downloads`
 
 ## Avis Google automatiques (v0.132)
+
 - [x] Migration 0098 (`avis_google_auto`) : colonnes `reviews.external_id/external_name/external_updated_at/reply_origin`, index `reviews_external_uq`, contrainte `reviews_reply_origin_ck` ; tables `review_autopublish`, `review_publications` (avec `rating` : note pour laquelle la réponse a été rédigée)
 - [x] Client Google pur (`src/lib/google/business.ts`, sans OAuth) : comptes, établissements, avis, relecture, `updateReply` (4096 octets), lecture tolérante des avis, erreurs en français ; aucun appel réseau sous Vitest
 - [x] Une seule connexion Google (ADR-142) : jetons du compte Google relié (`google_account`), renouvelés et ré-enregistrés chiffrés (`googleAccountAccessToken`) ; flux OAuth propre (`oauth_states`, `/api/google/oauth/callback`, `GOOGLE_OAUTH_REDIRECT_URI`) supprimé
@@ -973,7 +1090,7 @@
 - [ ] **Porteur** : dans le projet de l'application Google d'ALTAIR, déposer le formulaire « Application for Basic API Access » (fiche vérifiée depuis plus de 60 jours, site web renseigné) et attendre l'accord (quota 0 → 300 QPM)
 - [ ] **Porteur** : activer les API Business Profile (My Business Account Management, Business Information, Google My Business) dans ce même projet (DEPLOYMENT.md)
 - [ ] Premier appel réel : vérifier le chemin v4 (K-222), rafraîchissement du jeton (K-223), `reviewReplyState` (K-227)
-- [ ] Publier sur Google une réponse saisie à la main (K-224)
+- [x] Publier sur Google une réponse saisie à la main, et modifier une réponse en ligne (K-224, v0.899 et v0.916)
 - [ ] Étape e2e de `/reputation/google` (état « En attente d'accès Google »)
 - [x] Revue : note modifiée chez Google → réponse prévue retirée et refaite pour la nouvelle note (jamais publiée telle quelle, relecture de la note chez Google avant `updateReply`)
 - [x] Revue : déconnexion du compte Google réservée à une personne ayant accès à tous les établissements, synchronisation seulement avec ses droits relus (ADR-143) ; déconnexion : publications ouvertes annulées pour toute l'organisation ; avis saisis à la main rattachés à Google détachés, jamais supprimés
@@ -983,6 +1100,7 @@
 - [x] Revue : avis des règles de réponse selon la connexion de l'organisation ; badge « Bloquée » avec le vrai motif ; intervalle affiché « environ toutes les 30 minutes » ; test démonstration avec publication due
 
 ## Actualités Google (v0.133)
+
 - [x] Migration 0099 (`actualites_google`) : `google_post_settings` (rythme, sources, bouton par défaut, publication automatique désactivée par défaut), `google_posts` (origine unique, IA / modèle / humain, contenu LocalPost, image, statuts, essais, coût IA)
 - [x] Client Google `localPosts` (création, liste, lecture, suppression), méthodes PATCH / DELETE ; règles communes `src/lib/google/publishing.ts`
 - [x] Règles pures `src/lib/google-posts/rules.ts` : créneaux (jours précis ou N par semaine, heure de Paris), contrôles, modèles déterministes, extrait d'avis anonyme, rotation des sources, moments de l'année
@@ -996,6 +1114,7 @@
 - [ ] Saisonnalité des fiches techniques pour la source « saison » (K-232)
 
 ## En cours / prochain
+
 - [x] Lot 3 bis étape 2 : bons de commande, conditions fournisseur, réceptions, facture préremplie (v0.8.0)
 - [x] Page « Nouveautés » alimentée à chaque version
 - [x] Lot 3 bis étape 3 : demandes d'avoir (v0.9.0)
@@ -1038,6 +1157,7 @@
 - [ ] T-010 Connecteur Pennylane lecture seule (bloqué : vérification d'accès)
 
 ## Inscription publique des restaurants (29/11/2026)
+
 - [x] Page /inscription (société, restaurant, ville, prénom, nom, e-mail, mot de passe, acceptation des CGU) : organisation, société, établissement, compte propriétaire et audit en une transaction
 - [x] Confirmation de l'adresse e-mail (lien 24 h à usage unique, /inscription/confirmer), renvoi limité (/inscription/renvoyer), connexion refusée avant confirmation
 - [x] Anti-abus : limites par IP et par adresse, champ piège, temps de saisie minimum, réponses identiques, inscription fermable (`platform_settings.signup_open`)
@@ -1048,6 +1168,7 @@
 - [ ] Écran de la console de la plateforme pour ouvrir/fermer l'inscription et choisir la boîte d'envoi
 
 ## Parcours de mise en route complet (29/11/2026, livré en v0.80)
+
 - [x] /connect : filtre par catégorie (caisse, comptabilité, banque, e-mail, réservation et livraison, réseaux sociaux) et état honnête par carte (vérifié, à vérifier, accès requis, non disponible)
 - [x] SIRET (clé de Luhn), code APE (NN.NNL) et convention collective (IDCC, « à confirmer avec votre expert-comptable ») à la création et sur la nouvelle fiche /administration/etablissements/[id]
 - [x] Charges fixes récurrentes (mensuelle, trimestrielle, annuelle) proratisées par le moteur ; avertissement de double comptage avec les factures d'achat (K-020)
@@ -1056,10 +1177,13 @@
 - [ ] Reprendre l'IDCC dans les documents RH après validation professionnelle (K-093)
 
 ## Garde-fous P0 (29/11/2026, livré en v0.80)
+
 - [x] Test unitaire des registres (`tests/unit/registries.test.ts`) : chaque module mène à une vraie page (ou à `/modules/[slug]` s'il n'est pas développé) avec l'un des 7 statuts ; chaque intégration a une source et une date de vérification (`source`, `checkedOn`)
 - [x] 7 statuts du cahier des charges dans `modules/registry.ts`, libellés sur `/modules/[slug]` et nouvelle page `/modules` (état de tous les modules)
 - [x] Refus du seed de démonstration en production, sur une base « prod » ou dans une organisation non démo (`src/lib/demo/seed-guard.ts`, tests unitaire et d'intégration)
+
 ## Rôles, planning et équipe (30/11/2026, fil parallèle)
+
 - [x] v0.149 : planning, notes du jour, publication par équipe, PDF publié archivé ; échanges de shift retirés (demande du porteur)
 - [x] v0.116 : masquer un salarié du planning, supprimer une fiche créée par erreur
 - [x] v0.114 : rôles RH et planning, contrôleur de gestion, achats ; accès personnalisés par personne (propriétaire) ; accès salarié HACCP seulement ou RH
@@ -1073,6 +1197,7 @@
 - [ ] Ajouter le job `e2e` aux conditions du déploiement après quelques exécutions vertes (K-100)
 
 ## Conformité §15, suite (30/11/2026, fil parallèle)
+
 - [x] v0.92 : score de préparation sur 100 (obligations validées seulement), code couleur, état « en cours », mode S.O.S. contrôle avec dossier ZIP
 - [x] v0.93 : modèle de DUERP versionné (à valider par un professionnel)
 - [x] v0.94 : générateur d'affichages (modèles à valider)
@@ -1080,6 +1205,7 @@
 - [x] v0.95 : lien temporaire en lecture seule pour le contrôleur
 
 ## Masse salariale (30/11/2026, fil parallèle)
+
 - [x] v0.134 : suivi prévu / réel chargé, écart, projection, ratio au CA jour par jour, détail par équipe et par semaine, coût chargé sur `/planning`
 - [x] v0.134 : bandeau du planning (ventes budgétées automatiques, heures max, productivité, coût par contrat avec majorations et charges, % des ventes), salaire ⇄ taux horaire
 - [x] Majorations dans la masse salariale prévue et réelle (Finance › Masse salariale, v0.134, FIN-PAYROLL-013)
@@ -1088,25 +1214,31 @@
 - [ ] Échéancier salaires et cotisations dans la prévision de trésorerie (K-073)
 
 ## Configuration guidée §20 (30/11/2026, fil parallèle)
+
 - [x] v0.108 : page `/configuration` en 5 phases (20 étapes du cahier), informations manquantes, prochaine étape, réglage express type + horaires, « pas concerné » tracé
 - [x] v0.108 : carte reprise des ventes, fournisseurs repris de Pennylane, import en masse salariés et fournisseurs (CSV / Excel, aperçu, dédoublonnage, tout ou rien)
 - [ ] Assistant de configuration IA (lecture de l'état de configuration, K-079)
 
 ## Marketing et fidélité (30/11/2026, fil parallèle)
+
 - [x] v0.109 : programme de fidélité par établissement (visites comptées sur les réservations, remise, ajustements, segments de campagne)
 - [x] v0.110 : analyse de la clientèle (taux de retour, fréquence, non-venues, habitués à faire revenir, meilleurs clients, couverts identifiés)
 - [x] v0.111 : campagnes suggérées pré-remplies, version SMS exportable (aucun envoi), chiffre estimé généré
 - [x] v0.112 : Référencement (fiche unique, balisage schema.org, fiche texte, score de visibilité, annuaires à corriger)
 - [x] v0.113 : menus prédéfinis (carte, groupe, événement datés), proposés aux demandes de groupe, devis pré-rempli, choix du menu sur le formulaire en ligne
 - [ ] Publication programmée des menus d'événement (réseaux sociaux) et campagne d'annonce (K-193)
+
 ## HACCP automatique (30/11/2026, fil parallèle)
+
 - [x] v0.136 : sondes connectées (point d'entrée générique), registre des actions correctives ouvert automatiquement, nettoyage réparti d'après le planning, réception HACCP reliée aux lots à DLC, « Retrouver un lot »
 - [ ] Choisir une sonde compatible (accord du porteur avant tout achat) et vérifier un envoi réel (K-242)
 - [x] v0.133 : DLC des produits entamés et des préparations maison rappelées d'après les étiquettes d'ouverture et de production (carte `/haccp`, alerte)
 - [ ] Faire valider plages, actions types et délais par un professionnel HACCP (K-060)
 - [x] v0.159 : suivi par jour (fait / prévu), traçabilité en rafale complétée plus tard, historique avec recherche et export Excel, filtre par zone (d'après l'appli tablette utilisée au Soleil d'Or)
 - [ ] Objectif de contrôles d'huile par friteuse et de traçabilité par jour (aujourd'hui : nombre seulement)
+
 ## Prévisions et simulateur (30/11/2026, livré en v0.97)
+
 - [x] CA prévu jour par jour (même jour de semaine N-1, réservations, fermetures), fourchette basse et haute (`forecast.ts`, FIN-FORECAST-001)
 - [x] Seuil de rentabilité, marge de sécurité et point mort (FIN-FORECAST-002)
 - [x] Simulateur « et si » : prix, couverts, food cost, masse salariale, charges (FIN-FORECAST-003)
@@ -1114,6 +1246,7 @@
 - [ ] Classement fixe / variable paramétrable (K-166), non-venues déduites (K-167), sources externes (K-169)
 
 ## Intelligence §16 (30/11/2026, fil parallèle)
+
 - [x] v0.98 : recommandations sans clé (achats, carte, ventes, objectifs) et outils assistant budget du mois, carte, recommandations
 - [x] v0.100 : file d'actions à valider, e-mail de négociation fournisseur
 - [x] v0.117 : nouveau prix d'un plat proposé puis appliqué à la fiche
@@ -1122,12 +1255,15 @@
 - [ ] Premier appel réel avec la clé Anthropic du porteur (K-079)
 
 ## Trésorerie et banque depuis Pennylane (01/12/2026, v0.144)
+
 - [x] Soldes des comptes bancaires lus dans Pennylane, relevés en secours
 - [x] Classement et rapprochement automatiques (factures fournisseurs et clients, journées de ventes)
 - [x] Prévision 30/60/90 jours, échéancier, TVA estimée, alertes « Trésorerie »
 - [ ] Premier jeton réel : confirmer les champs (K-074, K-253), utiliser `matched_invoices`
 - [ ] Salaires et URSSAF dans la prévision depuis le planning (K-073)
+
 ## Zéro papier : service du jour (30/11/2026, fil parallèle)
+
 - [x] v0.127 : « Mon service » attribué depuis le planning, check-lists d'ouverture et de fermeture par équipe, photos de preuve, tâches d'équipe, comptage de caisse, cahier de liaison, registre des incidents, section du rapport de fermeture
 - [x] Rappels automatiques dans la cloche d'une check-list en retard : à la personne désignée dès l'heure limite, aux responsables 30 minutes après
 - [x] v0.150 : check-lists d'ouverture et de fermeture retirées (demande du porteur), modèles existants archivés, rappels retirés
@@ -1136,6 +1272,7 @@
 - [x] Sorties d'espèces dans le comptage de caisse ; fond de caisse retiré (le restaurant n'en a pas)
 
 ## Tableau de bord groupe
+
 - [x] v0.119 : `/groupe` (établissements et sociétés côte à côte, totaux, comparaison, détail) et résumé hebdomadaire en aperçu
 - [x] Envoi automatique du résumé par e-mail (jour, heure, destinataires ; gérants autorisés)
 - [ ] Résumé par SMS via le centre de notifications (K-199)
@@ -1143,6 +1280,7 @@
 - [ ] Prévision de trésorerie consolidée et achats dans la vue groupe
 
 ## Application salarié et pointeuse (v0.121, 30/11/2026, fil parallèle)
+
 - [x] Pointage depuis le téléphone, zone GPS facultative (distance seulement), refus tracés
 - [x] Report automatique des heures pointées dans le planning chaque matin (droits de la personne qui l'active)
 - [x] Échanges de shift : proposition, acceptation du collègue, validation du responsable, expiration (retirés en v0.149 à la demande du porteur)
@@ -1151,19 +1289,23 @@
 - [ ] Bourse aux shifts ouverte, contrôles HCR à la validation d'un échange (K-177), notifications sur le téléphone
 
 ## Réservations des plateformes (30/11/2026, livré en v0.128)
+
 - [x] Connecteur TheFork / OpenTable / Réserver avec Google prêt (rapprochement, annulations, planificateur), « API non confirmée »
 - [x] Fichier de secours au format pivot
 - [ ] Obtenir l'accès partenaire TheFork (puis OpenTable) et écrire l'adaptateur réel (K-214)
 - [ ] Mappage de l'export natif TheFork dès qu'un export réel est fourni
 
 ## Bloqué
+
 - Cashpad API : existence non confirmée.
 - Pennylane API : accès du pilote non vérifié.
 
 ## Terminé (v0.131, 30/11/2026, résumé du groupe par SMS)
+
 - [x] Sujet « Résumé du groupe » du centre de notifications (cloche, push, SMS par défaut) ; SMS court (CA HT, évolution, alertes urgentes, lien) aux membres destinataires de l'envoi programmé ; modèle de SMS fourni par le module.
 
 ## Terminé (v0.130, 30/11/2026, centre de notifications)
+
 - [x] Point d'envoi unique `dispatchNotification` : cloche, e-mail Gmail, push (Web Push, VAPID), SMS par adaptateur (prestataire simulé)
 - [x] Préférences par sujet et par canal, appareils push, numéro SMS, notification d'essai (`/notifications/preferences`)
 - [x] Modèles de l'organisation (e-mail, push, SMS) et historique des envois (`/notifications/modeles`, `/notifications/historique`)
@@ -1173,6 +1315,7 @@
 - [ ] Ranger le rappel des messages non lus dans le centre (K-220)
 
 ## Terminé (v0.129, 30/11/2026, documents RH sans papier)
+
 - [x] Signature de l'employeur tracée une fois et apposée sur les documents générés
 - [x] Signature tracée du salarié sur `/signer`, reproduite sur l'exemplaire scellé
 - [x] Reçu pour solde de tout compte (signable)
@@ -1183,6 +1326,7 @@
 - [ ] Faire valider le modèle de solde de tout compte par l'expert-comptable
 
 ## Terminé (v0.101, 30/11/2026, centre des connexions)
+
 - [x] Fiche `/connect/[service]` : santé, dernière et prochaine synchro, erreurs, autorisations, données récupérées et manquantes, correspondances, historique
 - [x] Synchronisation automatique Pennylane (planificateur interne, reprise 15 min × 2ⁿ, suspension après 6 échecs)
 - [x] Déconnexion depuis le centre avec effacement de l'accès, des pièces lues et de l'historique
@@ -1191,6 +1335,7 @@
 - [ ] Activer la synchronisation automatique au premier jeton Pennylane réel (K-176)
 
 ## Terminé (v0.120, 30/11/2026, compteurs de congés)
+
 - [x] Compteurs CP N-1 / N, total, posés à venir, filtres, détail, export CSV, soldes négatifs en rouge
 - [x] Repos compensateur (heures sup converties en repos, jours de récupération décomptés)
 - [x] Solde sur les demandes d'absence et dans l'espace salarié
@@ -1198,28 +1343,33 @@
 - [ ] Jours de fractionnement ; import des soldes depuis le logiciel de paie (K-201)
 
 ## Terminé (v0.126, 30/11/2026, comptes à relier)
+
 - [x] Écran « Comptes à relier » avec états réels et modes de secours
 - [x] Fiche d'établissement remplie depuis le SIRET (annuaire public)
 - [x] Connexion Google en un clic (OAuth 2.0 + PKCE), déconnexion avec révocation
 - [ ] Porteur : créer l'application Google d'ALTAIR (Google Cloud, gratuit) et déclarer ses identifiants sur le serveur (K-210)
 
 ## Terminé (v0.125, 30/11/2026, bouton « Réserver »)
+
 - [x] Lien ALTAIR par emplacement (Instagram, Google, site) redirigé vers le canal choisi
 - [x] Liens TheFork, OpenTable, Zenchef ; origine Google / Instagram sur les réservations ; clics
 - [ ] Accès partenaire pour lire les réservations TheFork / Zenchef / OpenTable (K-209)
 
 ## Terminé (v0.151, 01/12/2026, suppression d'un relevé bancaire)
+
 - [x] Message de confirmation affiché par la page après la suppression
 - [x] Supprimer un relevé importé ou un compte (opérations retirées partout, facture rapprochée remise à payer, audit)
 - [x] Opérations des comptes archivés exclues des listes, catégories, rapports et exports
 
 ## Terminé (v0.137, 01/12/2026, DPAE en un clic)
+
 - [x] Département de naissance (fiche) et heure d'embauche (contrat)
 - [x] Bouton « Déclarer la DPAE » : DPAE préparée sans ressaisie, rangée dans le dossier du salarié
 - [x] « Ranger l'accusé de réception » : classé dans le dossier, DPAE enregistrée
 - [x] Envoi direct par l'API DPAE de l'URSSAF, un seul bouton « Envoyer la DPAE », accusé rangé seul dans le dossier (v0.338, Jonas 11/12/2026)
 
 ## Terminé (v0.138, 01/12/2026, bénéfice avant et après impôt)
+
 - [x] Finance › Bénéfice : heure, jour, semaine, mois ; IS estimé paramétrable par société ; comparaisons J − 364, même date, période précédente
 - [x] Catégories Pennylane rangées automatiquement dans les postes ALTAIR (« Non catégorisé » signalé) — v0.139
 - [x] Budget : objectifs calculés depuis l'an dernier (ou le mois précédent) avec un % de progression choisi, objectif jour par jour J−364 — v0.140
@@ -1230,13 +1380,26 @@
 - [ ] Vérifier la première lecture Météo-France et INSEE en production (K-251) ; station et zone selon la ville de l'établissement
 
 ## Terminé (v0.153, 01/12/2026, référencement élargi)
+
 - [x] Catalogue de 36 sites vérifiés (coût, étapes, lien officiel, API), paginé par 10, filtres catégorie et état
 - [x] Informations à copier reprises de la fiche, état détecté automatiquement, « Non concerné »
 - [ ] Synchronisation Google Business Profile (fiche) dès l'accès API accordé ; page Facebook et Instagram dès l'application Meta
 
 ## Terminé (v0.154, 01/12/2026, tablettes de l'établissement)
+
 - [x] Menu Tablettes : borne de pointage et tablette HACCP appairées par code ou QR, réappairer, retirer
 - [x] Écran `/tablette` sans compte : borne plein écran (photo facultative), tablette HACCP avec code PIN du salarié et fermeture automatique
 - [x] Guide `/aide/applications` (téléphones des salariés, borne, tablette HACCP) et bouton « Installer l'application »
 - [ ] Relevés HACCP hors ligne sur la tablette (K-259) ; badge QR personnel (K-261)
 - [x] v0.155 : pièces de l'établissement prêtes à remplir dans Documents (dépôt glisser-déposer, échéance lue, lien Conformité)
+
+## Terminé (v0.898, 23/12/2026, Réglages, audit 360° chantier 07)
+- [x] Recherche des réglages, garde-fous sociétés et participations, transferts annulés, membres au téléphone, journal en français
+- [x] Onglet Employeur plus court au téléphone (C07-014)
+- [x] Participations croisées au même instant refusées (C07-016, v0.926)
+
+## Mon compte, audit 360° chantier 18 (v0.908, 23/12/2026)
+- [x] Essais du mot de passe actuel limités, alertes au titulaire, liens en attente annulés
+- [x] Nom affiché, autres appareils, copie des données, suppression du compte, page Mon compte des salariés
+- [ ] Photo de profil (migration, lot à part)
+- [x] « Appareils connectés » ouvert à tous les comptes

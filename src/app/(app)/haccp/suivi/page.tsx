@@ -106,7 +106,7 @@ export default async function HaccpDailyPage({
             )}
           </div>
           <div className="overflow-x-auto [direction:rtl]">
-            <table className="w-full min-w-[640px] border-separate border-spacing-1 text-sm [direction:ltr]">
+            <table className="w-full min-w-[500px] border-separate sm:min-w-[640px] border-spacing-1 text-sm [direction:ltr]">
               <thead>
                 <tr>
                   <th className="sticky left-0 z-[1] bg-surface text-left text-xs font-semibold text-muted">Module</th>
@@ -129,7 +129,7 @@ export default async function HaccpDailyPage({
                   <tr key={r.module}>
                     <th
                       scope="row"
-                      className="sticky left-0 z-[1] bg-surface pr-2 text-left font-medium max-sm:text-meta"
+                      className="sticky left-0 z-[1] bg-surface pr-2 text-left font-medium max-sm:max-w-24 max-sm:text-xs"
                     >
                       {/* Tour 5 HACCP (v0.857) : 17 px de haut sur la tablette ; au doigt, la ligne entière devient touchable (44 px). */}
                       <Link
@@ -176,9 +176,9 @@ export default async function HaccpDailyPage({
             </table>
           </div>
           <p className="mt-3 text-xs text-muted">
-            Vert : tout est fait · orange : en partie · rouge : rien de fait. Les relevés sont comptés jusqu&apos;au
-            nombre prévu par équipement ; huiles et étiquettes : nombre d&apos;enregistrements (aucun objectif
-            paramétré). « — » : rien de prévu ce jour-là.
+            Vert&nbsp;: tout est fait · orange&nbsp;: en partie · rouge&nbsp;: rien de fait. Les relevés sont comptés
+            jusqu&apos;au nombre prévu par équipement&nbsp;; huiles et étiquettes&nbsp;: nombre d&apos;enregistrements
+            (aucun objectif paramétré). «&nbsp;—&nbsp;»&nbsp;: rien de prévu ce jour-là.
           </p>
         </Card>
       )}
@@ -193,17 +193,13 @@ export default async function HaccpDailyPage({
             role="region"
             aria-label="État des enregistrements HACCP (défilement horizontal)"
           >
-            <table className={tableClass}>
+            <table data-cartes="tablette" className={tableClass}>
               <thead>
                 <tr>
                   <th>Établissement</th>
-                  <th>Températures</th>
-                  <th>Livraisons</th>
-                  <th>Nettoyage</th>
-                  <th>Contrôles</th>
-                  <th>Huiles</th>
-                  <th>T° plats</th>
-                  <th>Traçabilité</th>
+                  {BOARD_COLUMNS.map((c) => (
+                    <th key={c}>{c}</th>
+                  ))}
                   <th>Relevés du jour</th>
                 </tr>
               </thead>
@@ -219,17 +215,27 @@ export default async function HaccpDailyPage({
                   return (
                     <tr key={b.establishmentId}>
                       <td className="font-medium">{b.name}</td>
-                      {cells.map((m, i) => (
-                        <td key={i}>
-                          <FreshBadge f={m.freshness} />
-                          {m.last && (
-                            <p className="mt-1 text-xs text-muted">
-                              {fmtDateTime(m.last)} · total {m.total}
-                            </p>
-                          )}
+                      {cells.every((m) => !m.last) ? (
+                        // Aucun registre commencé : dit une fois, pas sept (C01-038).
+                        <td colSpan={cells.length}>
+                          <FreshBadge f={cells[0]!.freshness} />
+                          <span className="ml-2 text-xs text-muted">aucun enregistrement pour l&apos;instant</span>
                         </td>
-                      ))}
-                      <td className="num">{b.today.equipment ? `${b.today.done}/${b.today.expected}` : "—"}</td>
+                      ) : (
+                        cells.map((m, i) => (
+                          <td key={i} data-label={BOARD_COLUMNS[i]}>
+                            <FreshBadge f={m.freshness} />
+                            {m.last && (
+                              <p className="mt-1 text-xs text-muted">
+                                {fmtDateTime(m.last)} · total {m.total}
+                              </p>
+                            )}
+                          </td>
+                        ))
+                      )}
+                      <td data-label="Relevés du jour" className="num">
+                        {b.today.equipment ? `${b.today.done}/${b.today.expected}` : "—"}
+                      </td>
                     </tr>
                   );
                 })}
@@ -241,6 +247,9 @@ export default async function HaccpDailyPage({
     </>
   );
 }
+
+/** Colonnes de « État des enregistrements », dans l'ordre des cellules ; servent d'étiquettes sur téléphone et tablette. */
+const BOARD_COLUMNS = ["Températures", "Livraisons", "Nettoyage", "Contrôles", "Huiles", "T° plats", "Traçabilité"];
 
 /** Accès en lecture seule (AP-10, audit applis v0.571) : la ligne mène à la page de consultation, pas à la saisie. */
 function readHref(href: string): string {

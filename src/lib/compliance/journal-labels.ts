@@ -5,6 +5,7 @@
  * Module pur (aucune base) : utilisé par la page « Journal et données », son filtre « Module » et l'export CSV.
  * Le code d'origine reste visible dans le détail replié : rien n'est caché, seulement mis en mots.
  */
+import { UNKNOWN_FIELD, fieldLabel } from "./journal-fields";
 
 export type JournalModule =
   | "compte"
@@ -193,6 +194,7 @@ export const JOURNAL_MODULES: { code: JournalModule; label: string; prefixes: re
       "review_platform",
       "google",
       "google_post",
+      "google_photo",
       "social",
       "campaign",
       "group_campaign",
@@ -318,6 +320,11 @@ const EXACT: Record<string, string> = {
   "account.sessions_revoked": "Déconnexion de tous les appareils",
   "account.device_disconnected": "Appareil déconnecté",
   "account.device_forgotten": "Appareil oublié",
+  "account.photo_saved": "Photo de profil enregistrée",
+  "account.photo_removed": "Photo de profil retirée",
+  "account.renamed": "Nom affiché changé",
+  "account.data_exported": "Données du compte téléchargées",
+  "account.deleted": "Compte supprimé par son titulaire",
   "account.mfa_enabled": "Double authentification activée",
   "account.mfa_disabled": "Double authentification désactivée",
   "account.recovery_codes_regenerated": "Nouveaux codes de secours",
@@ -389,6 +396,39 @@ const EXACT: Record<string, string> = {
   "platform.client_delete": "Compte client supprimé",
   "platform.client_rename": "Compte client renommé",
   "platform.db_view": "Base de données consultée",
+  "platform.data_room_export": "Chiffres clés exportés",
+  "platform.client_delete_planned": "Suppression du client programmée",
+  "platform.client_delete_cancel": "Suppression du client annulée",
+  "platform.cost_add": "Coût d'ALTAIR ajouté",
+  "platform.cost_stop": "Coût d'ALTAIR arrêté",
+  "platform.cost_delete": "Coût d'ALTAIR supprimé",
+  "platform.module_packs": "Modules changés par ALTAIR",
+  "platform.establishment_style": "Type de restaurant changé par ALTAIR",
+  "platform.account_unlock": "Connexion débloquée par ALTAIR",
+  "platform.account_reset_link": "Lien de nouveau mot de passe demandé par ALTAIR",
+  "platform.signup_open": "Inscriptions ouvertes",
+  "platform.signup_close": "Inscriptions fermées",
+  "platform.signup_mail_limit": "Limite d'e-mails d'inscription atteinte",
+  "platform.mail_organization": "Boîte d'envoi d'ALTAIR changée",
+  "platform.group_create": "Groupe créé",
+  "platform.group_rename": "Groupe renommé",
+  "platform.group_delete": "Groupe supprimé",
+  "platform.group_establishments": "Établissements du groupe changés",
+  "platform.group_manager_add": "Gérant ajouté à un groupe",
+  "platform.group_manager_remove": "Gérant retiré d'un groupe",
+  "platform.group_access_add": "Accès de groupe ouvert",
+  "platform.group_access_remove": "Accès de groupe fermé",
+  "platform.group_access_update": "Accès de groupe modifié",
+  "platform.promotion_done": "Étape « Faire connaître ALTAIR » faite",
+  "platform.promotion_undone": "Étape « Faire connaître ALTAIR » rouverte",
+  "platform.promotion_socials": "Réseaux sociaux d'ALTAIR enregistrés",
+  "platform.product_photo_add": "Photo ajoutée à la photothèque",
+  "platform.product_photo_update": "Photo de la photothèque modifiée",
+  "platform.product_photo_delete": "Photo retirée de la photothèque",
+  "platform.product_photo_move": "Photo de la photothèque rangée",
+  "platform.product_photo_folder_create": "Dossier de photothèque créé",
+  "platform.product_photo_folder_rename": "Dossier de photothèque renommé",
+  "platform.product_photo_folder_delete": "Dossier de photothèque supprimé",
   "platform.db_cube_export": "Export du cube de données",
   "purchase_order.send": "Commande fournisseur envoyée",
   "purchase_order.receive": "Commande reçue",
@@ -526,6 +566,7 @@ const SUBJECT: Record<string, string> = {
   forecast_event: "Événement prévu",
   google: "Google",
   google_post: "Publication Google",
+  google_photo: "Photo de la fiche Google",
   group_booking: "Réservation de groupe",
   haccp: "HACCP",
   haccp_corrective: "Action corrective",
@@ -871,57 +912,6 @@ export function describeAction(action: string): { label: string; known: boolean 
   return { label: "Action technique", known: false };
 }
 
-/** Noms des informations les plus courantes, pour le résumé « Modifié : nom, prix ». */
-const FIELD: Record<string, string> = {
-  name: "nom",
-  label: "libellé",
-  title: "titre",
-  status: "état",
-  role: "rôle",
-  email: "e-mail",
-  phone: "téléphone",
-  address: "adresse",
-  price: "prix",
-  priceHt: "prix HT",
-  unitPrice: "prix unitaire",
-  quantity: "quantité",
-  qty: "quantité",
-  unit: "unité",
-  notes: "notes",
-  note: "note",
-  comment: "commentaire",
-  startsAt: "début",
-  endsAt: "fin",
-  startDate: "date de début",
-  endDate: "date de fin",
-  date: "date",
-  establishmentId: "établissement",
-  establishmentIds: "établissements",
-  allEstablishments: "tous les établissements",
-  moduleRoles: "accès par module",
-  permissionsAdded: "accès ajoutés",
-  permissionsRemoved: "accès retirés",
-  siret: "SIRET",
-  supplierId: "fournisseur",
-  team: "équipe",
-  position: "poste",
-  hourlyRate: "taux horaire",
-  weeklyHours: "heures par semaine",
-  active: "actif",
-  archived: "archivé",
-  enabled: "activé",
-  color: "couleur",
-  icon: "icône",
-  photo: "photo",
-  minTemp: "température minimale",
-  maxTemp: "température maximale",
-  temperature: "température",
-  deliveryDays: "jours de livraison",
-  orderEmail: "e-mail de commande",
-  francoHt: "franco",
-  reason: "motif",
-};
-
 function isPlainObject(v: unknown): v is Record<string, unknown> {
   return !!v && typeof v === "object" && !Array.isArray(v) && !(v instanceof Date);
 }
@@ -933,18 +923,11 @@ export function changedFields(before: unknown, after: unknown, max = 6): { names
   const changed: string[] = [];
   for (const k of keys) {
     if (k === "updatedAt" || k === "createdAt" || k === "id" || k === "organizationId") continue;
-    if (JSON.stringify(before[k] ?? null) !== JSON.stringify(after[k] ?? null)) changed.push(FIELD[k] ?? humanKey(k));
+    if (JSON.stringify(before[k] ?? null) !== JSON.stringify(after[k] ?? null)) changed.push(fieldLabel(k));
   }
-  const uniq = [...new Set(changed)];
+  // « autre information » en dernier, une seule fois.
+  const uniq = [...new Set(changed)].sort((a, b) => Number(a === UNKNOWN_FIELD) - Number(b === UNKNOWN_FIELD));
   return { names: uniq.slice(0, max), more: Math.max(0, uniq.length - max) };
-}
-
-/** « deliveryNoteNumber » → « delivery note number » : à défaut de traduction, au moins des mots séparés. */
-function humanKey(k: string): string {
-  return k
-    .replace(/_/g, " ")
-    .replace(/([a-z])([A-Z])/g, "$1 $2")
-    .toLowerCase();
 }
 
 /** Nom lisible porté par les données de l'événement (nom, libellé, titre…), sinon null. Jamais une valeur masquée. */

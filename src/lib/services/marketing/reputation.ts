@@ -575,6 +575,8 @@ export async function listReviews(
     perPage?: number;
     /** « Voir tout » : jusqu'à REVIEWS_SHOW_ALL_MAX avis. */
     all?: boolean;
+    /** false : la liste seule, sans relire tous les avis pour des chiffres que l'écran n'affiche pas (appli MARKETING). */
+    statistics?: boolean;
   },
   today: string,
   dbx: DB = defaultDb,
@@ -586,16 +588,19 @@ export async function listReviews(
     return { rows: [], total: 0, stats: reviewStats([], today), themes: themeStats([]), themeTrend: [], isDemo };
   const scope = and(eq(V.organizationId, ctx.organizationId), inArray(V.establishmentId, ests));
   const yearAgo = new Date(Date.parse(`${today}T12:00:00Z`) - 365 * 86_400_000).toISOString().slice(0, 10);
-  const [light, yearTexts] = await Promise.all([
-    dbx
-      .select({ rating: V.rating, reviewedOn: V.reviewedOn, repliedAt: V.repliedAt, source: V.source })
-      .from(V)
-      .where(scope),
-    dbx
-      .select({ rating: V.rating, text: V.text, reviewedOn: V.reviewedOn })
-      .from(V)
-      .where(and(scope, sql`${V.reviewedOn} > ${yearAgo}`)),
-  ]);
+  const [light, yearTexts] =
+    opts.statistics === false
+      ? [[], []]
+      : await Promise.all([
+          dbx
+            .select({ rating: V.rating, reviewedOn: V.reviewedOn, repliedAt: V.repliedAt, source: V.source })
+            .from(V)
+            .where(scope),
+          dbx
+            .select({ rating: V.rating, text: V.text, reviewedOn: V.reviewedOn })
+            .from(V)
+            .where(and(scope, sql`${V.reviewedOn} > ${yearAgo}`)),
+        ]);
   const stats = reviewStats(light, today);
   const f = opts.filter ?? "tous";
   const theme = opts.theme && isTheme(opts.theme) ? opts.theme : null;

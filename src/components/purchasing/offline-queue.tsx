@@ -2,6 +2,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { readStored, useStored, writeStored } from "@/lib/react/use-stored";
 import { CloudOff } from "lucide-react";
+import { avecDelai } from "@/lib/web/coupure-reseau";
+import { OFFLINE_SEND_PREFIX as PREFIX, isRedirect } from "@/lib/purchasing/offline-send";
 
 /**
  * Envoi sans réseau (lot 2 Achats, A-17) pour le comptage d'inventaire et la réception : sans réseau, le formulaire est
@@ -9,7 +11,8 @@ import { CloudOff } from "lucide-react";
  * Un seul envoi en attente par écran (clé), remplacé par le dernier geste.
  */
 type Result = { status: string; message: string | null };
-const PREFIX = "altair.achats.envoi.";
+/** Wi-Fi affiché sans Internet : passé ce délai, la saisie est gardée sur l'appareil au lieu d'attendre des minutes. */
+const WAIT_MS = 20_000;
 
 export function useOfflineQueue(key: string, send: (prev: never, f: FormData) => Promise<Result>) {
   const storeKey = PREFIX + key;
@@ -35,7 +38,7 @@ export function useOfflineQueue(key: string, send: (prev: never, f: FormData) =>
     }
     busy.current = true;
     try {
-      const r = await send({ status: "idle", message: null } as never, f);
+      const r = await avecDelai(send({ status: "idle", message: null } as never, f), WAIT_MS);
       // Un formulaire gardé pendant l'envoi reste en attente : seul celui qui vient de partir est retiré.
       if (readStored(storeKey) !== raw) return;
       if (r.status === "error") {
@@ -44,8 +47,10 @@ export function useOfflineQueue(key: string, send: (prev: never, f: FormData) =>
       }
       writeStored(storeKey, null);
       setSent(r);
-    } catch {
-      /* toujours sans réseau : on réessaiera */
+    } catch (e) {
+      // Une redirection est la réponse d'un envoi réussi (la réception ouvre la commande reçue) : plus rien en attente.
+      if (isRedirect(e) && readStored(storeKey) === raw) writeStored(storeKey, null);
+      /* sinon toujours sans réseau : on réessaiera */
     } finally {
       busy.current = false;
     }
@@ -81,6 +86,7 @@ export function useOfflineQueue(key: string, send: (prev: never, f: FormData) =>
       } catch {
         return false;
       }
+      setSent(null);
       writeStored(refusedKey, null);
       return true;
     },
@@ -88,14 +94,14 @@ export function useOfflineQueue(key: string, send: (prev: never, f: FormData) =>
   );
   /**
    * Action protégée (AC-08, audit Achats du 18/12/2026) : si l'envoi échoue faute de réseau alors que le navigateur se croit
-   * en ligne, le formulaire est gardé sur l'appareil au lieu d'afficher la page d'erreur. Les erreurs de Next (redirection,
-   * page introuvable) passent. À n'utiliser qu'avec une action qui renvoie un état (pas de redirection attendue).
+   * en ligne, ou reste en suspens, le formulaire est gardé sur l'appareil au lieu d'afficher la page d'erreur. Les erreurs de Next (redirection,
+   * page introuvable) passent. À utiliser avec `useEnvoiGarde` : `useActionState` attendrait la requête en suspens.
    */
   const guard = useCallback(
     <S extends Result>(action: (prev: S, f: FormData) => Promise<S>) =>
       async (prev: S, f: FormData): Promise<S> => {
         try {
-          return await action(prev, f);
+          return await avecDelai(action(prev, f), WAIT_MS);
         } catch (e) {
           if (e && typeof e === "object" && "digest" in e) throw e;
           const entries = [...f.entries()].filter((x): x is [string, string] => typeof x[1] === "string");
@@ -108,7 +114,7 @@ export function useOfflineQueue(key: string, send: (prev: never, f: FormData) =>
           return {
             ...prev,
             status: "error",
-            message: "Pas de réseau : comptage gardé sur cet appareil, il partira tout seul.",
+            message: "Pas de réseau : saisie gardée sur cet appareil, elle partira toute seule.",
           } as S;
         }
       },
@@ -135,7 +141,7 @@ export function OfflineNotice({
         data-offline-refused
       >
         <p>
-          Refusé au retour du réseau ({what}), rien n&apos;est enregistré : {refused}
+          Refusé au retour du réseau ({what}) : {refused}
         </p>
         <p className="mt-1 flex flex-wrap gap-2">
           <button
@@ -163,8 +169,8 @@ export function OfflineNotice({
         data-offline-waiting
       >
         <CloudOff className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
-        Sans réseau : {what} est sur cet appareil, en attente d&apos;envoi. Départ tout seul au retour du réseau (les
-        photos ne sont pas gardées).
+        Sans réseau : {what} est sur cet appareil, en attente d&apos;envoi. Départ tout seul au retour du réseau, cet
+        écran ouvert (les photos ne sont pas gardées).
       </p>
     );
   if (sent?.message)

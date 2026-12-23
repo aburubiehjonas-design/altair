@@ -338,14 +338,14 @@ export default async function FixedChargesPage({
                     {pennyCats.has(x.category) ? " · remplacée ce mois-ci par Pennylane" : ""}
                   </p>
                 </div>
-                <div className="flex items-center gap-3">
+                <div className="flex flex-wrap items-center gap-x-3">
                   <span className="font-semibold tabular-nums">{formatEUR(Money.of(x.amountHt))}</span>
                   {canDelete && (
-                    <details className="relative">
+                    <details className="max-sm:open:basis-full">
                       <summary className={buttonClass("ghost", "sm")}>Retirer</summary>
                       <form
                         action={deleteFixedChargeAction}
-                        className="absolute right-0 z-10 mt-1 w-56 rounded-2xl border border-border bg-surface p-3 shadow-pop"
+                        className="mt-1 w-56 max-w-full rounded-2xl border border-border bg-surface p-3"
                       >
                         <FormPending />
                         <input type="hidden" name="id" value={x.id} />

@@ -94,7 +94,7 @@ function CheckSheet({
   me: string | null;
   onClose: () => void;
 }) {
-  const [s, dispatch, pending] = useActionState(sansCoupure(checkThermometerAction), idle);
+  const [s, dispatch, pending] = useActionState(sansCoupure(checkThermometerAction, { uneFois: true }), idle);
   const [neg, setNeg] = useState(false);
   const [digits, setDigits] = useState("");
   const lastPreparer = useLastPreparer(preparers);
@@ -201,7 +201,7 @@ function CheckSheet({
         </div>
         {bad === true && (
           <div role="group" aria-label="Ce que vous avez fait du thermomètre" className="space-y-2">
-            <p className="text-sm font-semibold text-danger">Non fiable. Qu&apos;avez-vous fait ?</p>
+            <p className="text-sm font-semibold text-danger">Non fiable. Qu&apos;avez-vous fait&nbsp;?</p>
             {THERMO_ACTIONS.map((a) => (
               <button
                 key={a.code}
@@ -296,7 +296,10 @@ function CheckSheet({
 
 /** Ajout d'un thermomètre (responsable HACCP). */
 export function AddThermometerForm({ establishmentId }: { establishmentId: string }) {
-  const [s, a, p] = useActionState(sansCoupure(addThermometerAction), { status: "idle", message: null } as FormState);
+  const [s, a, p] = useActionState(sansCoupure(addThermometerAction, { uneFois: true }), {
+    status: "idle",
+    message: null,
+  } as FormState);
   const submit = useKeptSubmit(s, a);
   return (
     <form action={a} onSubmit={submit} className="flex flex-wrap items-end gap-2" data-thermo-add>

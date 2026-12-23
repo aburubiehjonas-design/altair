@@ -7,6 +7,7 @@ import { purchaseDashboard } from "@/lib/services/purchasing/purchase-dashboard"
 import { Money, formatEUR, type Figure } from "@/lib/finance";
 import { todayParis } from "@/lib/web/scope";
 import { Alert, Card, CardTitle, EmptyState, PageHeader, Select, tableClass } from "@/components/ui/primitives";
+import { cn } from "@/components/ui/cn";
 import { FigureCard } from "@/components/finance/figure";
 import type { Breakdown } from "@/lib/purchasing/dashboard";
 import { loadScope } from "../../scope-data";
@@ -128,7 +129,7 @@ export default async function PurchaseDashboardPage({
           aria-label="Achats des douze derniers mois"
           data-months
         >
-          {d.months.map((m) => (
+          {d.months.map((m, i) => (
             <div
               key={m.period.from}
               role="listitem"
@@ -142,7 +143,10 @@ export default async function PurchaseDashboardPage({
                 className={m.ht ? "w-full rounded-t bg-accent" : "w-full rounded-t border border-dashed border-border"}
                 style={{ height: m.ht ? `${width(m.ht, maxMonth)}%` : "4px" }}
               />
-              <span className="text-xs text-muted">{monthLabel(m.period.from)}</span>
+              {/* Petit téléphone : un mois sur deux, les noms se chevauchaient. */}
+              <span className={cn("text-xs text-muted", i % 2 === 0 && "max-[389px]:invisible")}>
+                {monthLabel(m.period.from)}
+              </span>
             </div>
           ))}
         </div>
