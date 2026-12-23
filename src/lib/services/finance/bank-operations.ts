@@ -3,7 +3,8 @@
  * celles à justifier (`attachment_required`), factures candidates pour les justifier, factures déjà reliées
  * (GET /transactions/{id}/matched_invoices, lu en direct). Lecture seule ; les gestes passent par `pennylane-write.ts`.
  */
-import { and, count, desc, eq, ilike, sql } from "drizzle-orm";
+import { and, count, desc, eq, sql } from "drizzle-orm";
+import { contient } from "@/lib/db/contient";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { open } from "@/lib/auth/secret-box";
@@ -55,7 +56,7 @@ export async function listOperations(
     eq(R.establishmentId, establishmentId),
     eq(R.kind, "transaction"),
     opts.filter === "a_justifier" ? TO_JUSTIFY_SQL(R) : undefined,
-    q ? ilike(R.label, `%${q.replace(/[%_\\]/g, (m) => `\\${m}`)}%`) : undefined,
+    q ? contient(R.label, `%${q.replace(/[%_\\]/g, (m) => `\\${m}`)}%`) : undefined,
   );
   const page = Math.max(1, Math.floor(opts.page ?? 1));
   const [rows, [tot], [todo]] = await Promise.all([

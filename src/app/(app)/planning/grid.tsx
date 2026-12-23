@@ -8,6 +8,7 @@
  * Chaque action passe par une action serveur qui refait tous les contrôles (droits, établissement, mois clos, HCR),
  * puis la grille se met à jour sans remonter en haut de la page.
  */
+import { trouve } from "@/lib/format/sans-accent";
 import { DialogKeyboard } from "@/components/ui/dialog-keyboard";
 import {
   createContext,
@@ -801,7 +802,7 @@ function MultiPick({
     document.addEventListener("mousedown", down);
     return () => document.removeEventListener("mousedown", down);
   }, []);
-  const shown = options.filter((o) => !q || o.label.toLowerCase().includes(q.toLowerCase()));
+  const shown = options.filter((o) => !q || trouve(o.label, q));
   const sel = options.filter((o) => value.includes(o.value));
   return (
     <div ref={ref} className="relative">
@@ -1153,7 +1154,7 @@ function NewAbsenceForm({ cell, onDone }: { cell: CellInfo; onDone: () => void }
   const [until, setUntil] = useState(cell.date);
   const [part, setPart] = useState("journee");
   const [note, setNote] = useState("");
-  const match = (k: { label: string }) => !q || k.label.toLowerCase().includes(q.toLowerCase());
+  const match = (k: { label: string }) => !q || trouve(k.label, q);
   const frequent = FREQUENT_ABSENCE_KINDS.map((c) => ABSENCE_KINDS.find((k) => k.code === c)!).filter(match);
   const others = [...ABSENCE_KINDS]
     .filter((k) => !(FREQUENT_ABSENCE_KINDS as readonly string[]).includes(k.code))
