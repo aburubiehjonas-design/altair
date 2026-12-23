@@ -766,49 +766,82 @@ export async function SocialStatsAll({ s, sp }: { s: Session; sp: SP }) {
           {rows.length === 0 ? (
             <EmptyState title="Aucune publication publiée sur la période" />
           ) : (
-            <Card className="overflow-x-auto p-0">
-              <table className={tableClass}>
-                <thead>
-                  <tr>
-                    <th>Publication</th>
-                    <th>Réseau</th>
-                    {STAT_METRICS.map((m) => (
-                      <th key={m.code} className="text-right">
-                        {m.label}
-                      </th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody>
-                  {rows.map(({ p, n }) => (
-                    <tr key={`${p.id}-${n}`}>
-                      <td className="min-w-48">
-                        <Link href={`/reseaux-sociaux/${p.id}`} className="hover:text-accent">
-                          {p.visualTitle ?? (p.caption.slice(0, 40) || kindLabel(p.kind))}
-                        </Link>
-                        <span className="block text-xs text-muted">
-                          {frLongDay(p.day, todayParis())} à {p.time} · {kindLabel(p.kind)}
-                        </span>
-                      </td>
-                      <td>{LABEL[n]}</td>
+            <>
+              {/* Au téléphone, une carte par publication : le tableau de huit colonnes défilait sur le côté (C04-027). */}
+              <ul className="space-y-2 md:hidden" data-stats-cards>
+                {rows.map(({ p, n }) => (
+                  <li key={`${p.id}-${n}`} className="rounded-2xl border border-border bg-surface p-4 shadow-xs">
+                    <Link href={`/reseaux-sociaux/${p.id}`} className="block text-sm font-semibold hover:text-accent">
+                      {p.visualTitle ?? (p.caption.slice(0, 40) || kindLabel(p.kind))}
+                    </Link>
+                    <p className="text-xs text-muted">
+                      {LABEL[n]} · {frLongDay(p.day, todayParis())} à {p.time} · {kindLabel(p.kind)}
+                    </p>
+                    {metricsOf(n).every((m) => !p.stats[n]?.[m.code]) ? (
+                      <p className="mt-2 text-xs text-muted">Chiffres : Donnée manquante</p>
+                    ) : (
+                      <dl className="mt-3 grid grid-cols-2 gap-x-3 gap-y-2 min-[360px]:grid-cols-3">
+                        {STAT_METRICS.filter((m) => metricsOf(n).some((x) => x.code === m.code)).map((m) => (
+                          <div key={m.code} className="min-w-0">
+                            <dt className="text-xs text-muted">{m.label}</dt>
+                            <dd className="num text-sm font-semibold">
+                              {p.stats[n]?.[m.code] ? (
+                                nombre(Number(p.stats[n]![m.code]))
+                              ) : (
+                                <span className="text-xs font-normal text-muted">Donnée manquante</span>
+                              )}
+                            </dd>
+                          </div>
+                        ))}
+                      </dl>
+                    )}
+                  </li>
+                ))}
+              </ul>
+              <Card className="hidden overflow-x-auto p-0 md:block">
+                <table className={tableClass}>
+                  <thead>
+                    <tr>
+                      <th>Publication</th>
+                      <th>Réseau</th>
                       {STAT_METRICS.map((m) => (
-                        <td key={m.code} className="num text-right">
-                          {metricsOf(n).some((x) => x.code === m.code) ? (
-                            p.stats[n]?.[m.code] ? (
-                              nombre(Number(p.stats[n]![m.code]))
-                            ) : (
-                              <span className="text-xs text-muted">Donnée manquante</span>
-                            )
-                          ) : (
-                            <span className="text-xs text-muted">—</span>
-                          )}
-                        </td>
+                        <th key={m.code} className="text-right">
+                          {m.label}
+                        </th>
                       ))}
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-            </Card>
+                  </thead>
+                  <tbody>
+                    {rows.map(({ p, n }) => (
+                      <tr key={`${p.id}-${n}`}>
+                        <td className="min-w-48">
+                          <Link href={`/reseaux-sociaux/${p.id}`} className="hover:text-accent">
+                            {p.visualTitle ?? (p.caption.slice(0, 40) || kindLabel(p.kind))}
+                          </Link>
+                          <span className="block text-xs text-muted">
+                            {frLongDay(p.day, todayParis())} à {p.time} · {kindLabel(p.kind)}
+                          </span>
+                        </td>
+                        <td>{LABEL[n]}</td>
+                        {STAT_METRICS.map((m) => (
+                          <td key={m.code} className="num text-right">
+                            {metricsOf(n).some((x) => x.code === m.code) ? (
+                              p.stats[n]?.[m.code] ? (
+                                nombre(Number(p.stats[n]![m.code]))
+                              ) : (
+                                <span className="text-xs text-muted">Donnée manquante</span>
+                              )
+                            ) : (
+                              <span className="text-xs text-muted">—</span>
+                            )}
+                          </td>
+                        ))}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </Card>
+            </>
           )}
         </>
       )}
