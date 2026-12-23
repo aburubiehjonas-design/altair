@@ -283,7 +283,7 @@ export function publishReadiness(s: GoogleAccessState): {
   return {
     ready: true,
     code: "ready",
-    text: "Google relié : les actualités validées partent à leur heure (accès aux API à confirmer au premier envoi réel).",
+    text: "Google relié : les actualités validées partent à leur heure.",
     href: null,
   };
 }

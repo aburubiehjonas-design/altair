@@ -17,6 +17,7 @@ import { todayParis } from "@/lib/web/scope";
 import { Pager } from "@/components/ui/pager";
 import { Badge, Card, CardTitle, EmptyState, PageHeader } from "@/components/ui/primitives";
 import { loadScope } from "../scope-data";
+import { splitTranslation } from "@/lib/google/moderation";
 import { GoogleReplyBadge, frDay } from "./ui";
 import { Stars } from "@/components/ui/stars";
 import { ComparisonCard, MonthlyRatingCard } from "./analysis-cards";
@@ -102,6 +103,7 @@ export default async function ReputationPage({
       />
       {!inApp && (
         <>
+          <h2 className="sr-only">Chiffres clés</h2>
           <div className="mb-6 grid grid-cols-2 gap-4 lg:grid-cols-4" data-review-figures>
             <FigureCard figure={figs.average} compact />
             <div className="flex flex-col gap-1.5">
@@ -144,7 +146,7 @@ export default async function ReputationPage({
           {!inApp && old && old.ready && !old.demo && (old.unanswered > 0 || old.pending > 0) && (
             <Card className="mb-4" data-old-reviews>
               <div className="flex flex-wrap items-center gap-3">
-                <div className="min-w-0 flex-1">
+                <div className="min-w-0 grow basis-60">
                   <p className="text-sm font-semibold">
                     {old.unanswered > 0
                       ? `${old.unanswered} ancien${old.unanswered > 1 ? "s" : ""} avis Google sans réponse`
@@ -227,7 +229,11 @@ export default async function ReputationPage({
                           )}
                         </span>
                       </span>
-                      {r.text && <span className="mt-1 line-clamp-2 block text-sm text-fg">{r.text}</span>}
+                      {r.text && (
+                        <span className="mt-1 line-clamp-2 block text-sm text-fg">
+                          {splitTranslation(r.text).original}
+                        </span>
+                      )}
                       {r.themes.length > 0 && (
                         <span className="mt-1 flex flex-wrap gap-1">
                           {r.themes.map((t) => (

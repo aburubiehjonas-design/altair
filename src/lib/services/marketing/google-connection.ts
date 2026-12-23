@@ -63,6 +63,8 @@ export interface GoogleEstConfig {
   backfillDone?: boolean;
   backfillError?: string | null;
   backfillFailures?: number;
+  /** Fiche refusée par Google : personnes prévenues à cette date (une seule fois, effacé à la première lecture réussie). */
+  accessAlertAt?: string | null;
 }
 
 /** Application Google d'ALTAIR déclarée sur le serveur (identifiants, adresse publique, chiffrement). */
