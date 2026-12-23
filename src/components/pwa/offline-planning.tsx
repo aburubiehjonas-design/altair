@@ -1,11 +1,53 @@
 "use client";
 import { useEffect, useState } from "react";
+import { showToast } from "@/components/ui/toast";
+
+const SANS_RESEAU = "Pas de réseau : réessayez dès le retour de la connexion.";
+
+/** Le téléphone se dit hors ligne : on vérifie en 3 secondes (certains le disent à tort), sans jamais bloquer un lien qui marche. */
+const reseauRevenu = () =>
+  fetch("/api/health", { cache: "no-store", signal: AbortSignal.timeout(3000) }).then(
+    (r) => r.ok,
+    () => false,
+  );
+
+/**
+ * Sans réseau, toucher un onglet quittait le planning gardé pour l'écran d'erreur du navigateur (audit appli Planning du
+ * 23/12) : le lien est retenu, l'écran reste en place et un message le dit. Une semaine gardée sur le téléphone s'ouvre.
+ */
+async function ouvrirSansReseau(url: URL) {
+  const kept = "caches" in window ? await caches.match(url.pathname + url.search).catch(() => undefined) : undefined;
+  if (kept || (await reseauRevenu())) window.location.assign(url.href);
+  else showToast(SANS_RESEAU, "erreur");
+}
+
+function onOfflineClick(e: MouseEvent) {
+  if (navigator.onLine || e.button !== 0) return;
+  const a = (e.target as Element | null)?.closest?.("a[href]");
+  if (!(a instanceof HTMLAnchorElement)) return;
+  const url = new URL(a.href, window.location.href);
+  if (url.origin !== window.location.origin) return;
+  // Ancre de la page affichée (« Moi › Mot de passe ») : aucun réseau nécessaire.
+  if (url.hash && url.pathname === window.location.pathname && url.search === window.location.search) return;
+  e.preventDefault();
+  e.stopPropagation();
+  void ouvrirSansReseau(url);
+}
+
+/** Se déconnecter sans réseau affichait « ALTAIR est momentanément indisponible » : on reste sur le planning, avec la raison. */
+function onOfflineSubmit(e: SubmitEvent) {
+  if (navigator.onLine || !(e.target instanceof HTMLFormElement) || e.target.dataset.deconnexion === undefined) return;
+  e.preventDefault();
+  e.stopPropagation();
+  showToast("Pas de réseau : la déconnexion se fait avec une connexion.", "erreur");
+}
 
 /**
  * Mon planning sans réseau (audit RH R-16) : enregistre le service worker (qui garde les pages de /mon-planning) et
- * signale quand la page affichée est la dernière copie gardée sur le téléphone.
+ * signale quand la page affichée est la dernière copie gardée sur le téléphone. `savedAt` : heure à laquelle le serveur a
+ * préparé la page, écrite dans la copie (« 23/12 à 18:40 »), pour savoir si le planning lu est récent.
  */
-export function OfflinePlanning() {
+export function OfflinePlanning({ savedAt }: { savedAt: string }) {
   const [offline, setOffline] = useState(false);
   useEffect(() => {
     if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js", { scope: "/" }).catch(() => {});
@@ -13,9 +55,14 @@ export function OfflinePlanning() {
     update();
     window.addEventListener("online", update);
     window.addEventListener("offline", update);
+    // En capture sur la fenêtre : avant Next.js et avant l'ouverture des fichiers des applications.
+    window.addEventListener("click", onOfflineClick, true);
+    window.addEventListener("submit", onOfflineSubmit, true);
     return () => {
       window.removeEventListener("online", update);
       window.removeEventListener("offline", update);
+      window.removeEventListener("click", onOfflineClick, true);
+      window.removeEventListener("submit", onOfflineSubmit, true);
     };
   }, []);
   if (!offline) return null;
@@ -25,7 +72,7 @@ export function OfflinePlanning() {
       data-offline-banner
       className="mb-4 rounded-xl bg-wait-soft-2 px-4 py-2.5 text-sm font-medium text-wait-ink"
     >
-      Hors connexion : vous voyez le dernier planning enregistré sur ce téléphone.
+      Hors connexion : page enregistrée sur ce téléphone le {savedAt}.
     </p>
   );
 }

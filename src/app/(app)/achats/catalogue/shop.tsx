@@ -3,17 +3,7 @@ import { trouve } from "@/lib/format/sans-accent";
 import { DialogKeyboard } from "@/components/ui/dialog-keyboard";
 import { searchRank } from "@/lib/purchasing/product-search";
 import Link from "next/link";
-import {
-  memo,
-  startTransition,
-  useActionState,
-  useCallback,
-  useDeferredValue,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-} from "react";
+import { memo, startTransition, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { useChanged } from "@/lib/react/use-changed";
 import { parseStringList, useStored, writeStored } from "@/lib/react/use-stored";
 import {
@@ -90,9 +80,19 @@ import {
 } from "@/lib/purchasing/cost-centers";
 import { logged } from "@/lib/fallback";
 import { noteEarlyGesture, replayEarlyGestures, type EarlyGestures } from "@/lib/purchasing/cart-early-gestures";
-import { sansCoupure } from "@/lib/web/coupure-reseau";
+import { avecDelai, sansCoupure } from "@/lib/web/coupure-reseau";
+import { useEnvoiGarde } from "@/lib/react/use-envoi-garde";
+import { amountAt, fromUnits, packOf, proposedFor, qtyOf } from "@/lib/purchasing/cart-packs";
+import { mergeCarts, sameCart } from "@/lib/purchasing/cart-sync";
+import { CartQuantity } from "@/components/purchasing/cart-quantity";
 
 type Supplier = CatalogSupplier & { logo: number | null; noCustomerRef?: boolean };
+/**
+ * Wi-Fi affiché sans Internet : l'appel reste en suspens plusieurs minutes. Passé ce délai, le panier reste sur l'appareil
+ * (« sans réseau ») et l'envoi rend la main ; `submissionId` empêche une seconde commande si le premier était passé.
+ */
+const SYNC_WAIT_MS = 12_000;
+const SUBMIT_WAIT_MS = 45_000;
 type CartLine = { itemId: string; supplierId: string; amount: string };
 
 const dayLabel = (iso: string | null) =>
@@ -108,35 +108,15 @@ const step = (v: string, by: number) => {
   const n = new D(v || "0").plus(by);
   return n.lte(0) ? "0" : n.toString();
 };
-/** Conditionnement du fournisseur choisi (v0.225 : chaque fournisseur a le sien, ex. colis de 40 chez l'un, de 20 chez l'autre). */
-const packOf = (it: CatalogItem, supplierId: string) => {
-  const o = it.offers.find((x) => x.supplierId === supplierId);
-  return o ? { size: o.packSize, label: o.packLabel } : { size: it.packSize, label: it.packLabel };
-};
-const qtyOf = (it: CatalogItem, supplierId: string, amount: string) =>
-  new D(amount).times(packOf(it, supplierId).size ?? "1");
 const lineHt = (it: CatalogItem, supplierId: string, amount: string) => {
   const o = it.offers.find((x) => x.supplierId === supplierId);
   return o ? Money.of(qtyOf(it, supplierId, amount).times(o.unitPriceHt)).round() : null;
 };
-/** Unités de stock ramenées aux colis du fournisseur choisi, arrondies au colis supérieur. */
-const inPacksOf = (it: CatalogItem, supplierId: string, units: D) => {
-  const size = packOf(it, supplierId).size;
-  return (size ? units.div(size).ceil().clamp(1, 9999999) : units).toString();
-};
-/** Quantité proposée (en unités de stock, C03-001) dans les colis du fournisseur choisi. */
-const proposedFor = (it: CatalogItem, supplierId: string) =>
-  it.suggested ? inPacksOf(it, supplierId, new D(it.suggested)) : "1";
 /** « Proposé : 2 colis de 12 » : la quantité et le colis que le bouton + ajoutera vraiment. */
 const proposedLabel = (it: CatalogItem, supplierId: string) => {
   const { size, label } = packOf(it, supplierId);
   return `${formatQuantity(proposedFor(it, supplierId))} ${size ? `${(label ?? "Colis").toLowerCase()} de ${formatQuantity(size)}` : it.unit}`;
 };
-/** Même quantité (en unités de stock) chez un autre fournisseur, en ses colis, arrondie au colis supérieur (v0.695). */
-const amountAt = (it: CatalogItem, from: string, to: string, amount: string) =>
-  inPacksOf(it, to, qtyOf(it, from, amount));
-/** Quantité habituelle (en unités de stock) ramenée aux colis du fournisseur, comme la quantité proposée. */
-const usualFor = (it: CatalogItem, supplierId: string) => inPacksOf(it, supplierId, new D(it.usual!.quantity));
 /** Produits par page (v0.257, demande du porteur) : 906 lignes d'un bloc rendaient le téléphone lent à chaque ajout. */
 const PAGE = 50;
 /** Produits du tout premier dessin de la page (v0.677). */
@@ -201,11 +181,14 @@ export function CatalogShop({
   useEffect(() => {
     submission.current = null;
   }, [cartKey]);
-  const [s, action, pending] = useActionState<CartState, FormData>(sansCoupure(submitCartAction), {
-    status: "idle",
-    message: null,
-    results: [],
-  });
+  const [s, action, pending] = useEnvoiGarde<CartState>(
+    sansCoupure((p: CartState, f: FormData) => avecDelai(submitCartAction(p, f), SUBMIT_WAIT_MS)),
+    {
+      status: "idle",
+      message: null,
+      results: [],
+    },
+  );
 
   // Panier partagé (lot 2, A-16) et hors ligne (A-17) : le panier de l'établissement vit sur le serveur, une copie reste sur
   // l'appareil. Sans réseau, les gestes s'enregistrent sur l'appareil et partent au retour du réseau (« en attente d'envoi »).
@@ -236,49 +219,61 @@ export function CatalogShop({
     },
     [valid],
   );
-  const push = useCallback(
-    async (lines: CartLine[], force = false) => {
-      const r = await saveSharedCartAction({ establishmentId, lines, baseVersion: sync.current.version, force }).catch(
+  /** Copie de l'appareil : toujours le panier affiché, jamais celui d'un envoi parti avant le dernier geste. */
+  const keepLocal = useCallback(() => {
+    try {
+      localStorage.setItem(
+        storeKey,
+        JSON.stringify({
+          lines: cartRef.current,
+          version: sync.current.version,
+          dirty: sync.current.dirty,
+          base: [...sync.current.base],
+        }),
+      );
+    } catch {
+      /* stockage plein ou indisponible : le panier reste à l'écran et sur le serveur */
+    }
+  }, [storeKey]);
+  const push = useCallback(async () => {
+    const save = (lines: CartLine[], baseVersion: number, f: boolean) => {
+      // Reçu par le serveur même si la réponse se perd : retiré ensuite ici, un produit ne doit pas revenir (OPS-09).
+      for (const l of lines) sync.current.base.add(l.itemId);
+      return avecDelai(saveSharedCartAction({ establishmentId, lines, baseVersion, force: f }), SYNC_WAIT_MS).catch(
         () => null,
       );
-      if (!r) {
-        setOffline(true);
-        return;
-      }
-      setOffline(false);
-      if (r.saved) {
-        sync.current.version = r.cart.version;
-        sync.current.dirty = false;
-        sync.current.base = new Set(lines.map((l) => l.itemId));
-        return;
-      }
-      // Un autre appareil a changé le panier : on garde ses lignes et les nôtres (les nôtres gagnent sur un même produit).
-      // Un produit que nous avons retiré depuis la dernière synchronisation ne revient pas (OPS-09).
-      const mine = new Map(lines.map((l) => [l.itemId, l]));
-      const removed = new Set([...sync.current.base].filter((itemId) => !mine.has(itemId)));
-      const merged = [...r.cart.lines.filter((l) => !mine.has(l.itemId) && !removed.has(l.itemId)), ...lines];
-      sync.current.version = r.cart.version;
-      sync.current.fromServer = true;
-      setCart(valid(merged));
-      setSharedBy(r.cart.updatedBy);
-      const again = await saveSharedCartAction({
-        establishmentId,
-        lines: merged,
-        baseVersion: r.cart.version,
-        force: true,
-      }).catch(logged("shop", null));
-      if (again?.saved) {
-        sync.current.version = again.cart.version;
-        sync.current.dirty = false;
-        sync.current.base = new Set(merged.map((l) => l.itemId));
-      } else setOffline(true);
-    },
-    [establishmentId, valid],
-  );
+    };
+    const accepted = (sent: CartLine[], version: number) => {
+      sync.current.version = version;
+      // Un geste fait pendant l'envoi reste à envoyer.
+      sync.current.dirty = !sameCart(cartRef.current, sent);
+      sync.current.base = new Set([...sent, ...cartRef.current].map((l) => l.itemId));
+      keepLocal();
+    };
+    const sent = cartRef.current;
+    const r = await save(sent, sync.current.version, false);
+    setOffline(!r);
+    if (!r) return;
+    if (r.saved) return accepted(sent, r.cart.version);
+    // Un autre appareil a changé le panier : ses lignes et les nôtres (celles de l'écran, gestes récents compris).
+    const merged = valid(mergeCarts(r.cart.lines, cartRef.current, sync.current.base));
+    sync.current.version = r.cart.version;
+    sync.current.fromServer = true;
+    cartRef.current = merged;
+    setCart(merged);
+    setSharedBy(r.cart.updatedBy);
+    const again = await save(merged, r.cart.version, true);
+    if (again?.saved) accepted(merged, again.cart.version);
+    else setOffline(true);
+  }, [establishmentId, valid, keepLocal]);
   useEffect(() => {
     let alive = true;
     early.current = { done: false, gestures: new Map() };
-    let local: { lines: CartLine[]; version: number; dirty: boolean } = { lines: [], version: 0, dirty: false };
+    let local: { lines: CartLine[]; version: number; dirty: boolean; base?: string[] } = {
+      lines: [],
+      version: 0,
+      dirty: false,
+    };
     try {
       const raw = JSON.parse(localStorage.getItem(storeKey) ?? "[]") as CartLine[] | typeof local;
       local = Array.isArray(raw) ? { lines: raw, version: 0, dirty: raw.length > 0 } : raw;
@@ -287,11 +282,12 @@ export function CatalogShop({
     }
     sync.current.version = local.version;
     sync.current.dirty = local.dirty;
+    sync.current.base = new Set(local.base ?? []);
     sync.current.fromServer = true;
     // eslint-disable-next-line react-hooks/set-state-in-effect -- panier relu depuis l'appareil puis fusionné avec le serveur (synchronisation hors ligne)
     setCart(valid(local.lines));
     void (async () => {
-      const server = await loadSharedCartAction(establishmentId).catch(logged("shop", null));
+      const server = await avecDelai(loadSharedCartAction(establishmentId), SYNC_WAIT_MS).catch(logged("shop", null));
       if (!alive) return;
       let lines = valid(local.lines);
       if (!server) setOffline(true);
@@ -304,7 +300,7 @@ export function CatalogShop({
       if (habit) {
         const add = items
           .filter((it) => it.usual?.supplierId === habit && !lines.some((l) => l.itemId === it.itemId))
-          .map((it) => ({ itemId: it.itemId, supplierId: habit, amount: usualFor(it, habit) }));
+          .map((it) => ({ itemId: it.itemId, supplierId: habit, amount: fromUnits(it, habit, it.usual!.quantity) }));
         if (add.length) {
           lines = [...lines, ...add];
           sync.current.fromServer = false;
@@ -323,8 +319,11 @@ export function CatalogShop({
         setCart(lines);
       }
       if (server && local.dirty && !habit) {
+        cartRef.current = lines;
         setCart(lines);
-        void push(lines, true);
+        // Sans forcer : si un autre appareil a rempli le panier entre-temps, les deux paniers sont réunis (avant, celui-ci
+        // écrasait l'autre à l'ouverture de l'appli).
+        void push();
       }
       setLoaded(true);
     })();
@@ -337,31 +336,21 @@ export function CatalogShop({
     const fromServer = sync.current.fromServer;
     sync.current.fromServer = false;
     if (!fromServer) sync.current.dirty = true;
-    localStorage.setItem(
-      storeKey,
-      JSON.stringify({ lines: cart, version: sync.current.version, dirty: sync.current.dirty }),
-    );
+    keepLocal();
     if (fromServer) return;
     clearTimeout(sync.current.timer);
-    sync.current.timer = setTimeout(() => {
-      void push(cart).then(() =>
-        localStorage.setItem(
-          storeKey,
-          JSON.stringify({ lines: cart, version: sync.current.version, dirty: sync.current.dirty }),
-        ),
-      );
-    }, 800);
-  }, [cart, loaded, storeKey, push]);
+    sync.current.timer = setTimeout(() => void push(), 800);
+  }, [cart, loaded, keepLocal, push]);
   // Retour du réseau, retour sur l'onglet, et toutes les 20 s : on envoie ce qui attend, ou on reprend le panier de l'autre appareil.
   useEffect(() => {
     if (!loaded) return;
     const refresh = async () => {
       if (document.visibilityState !== "visible") return;
       if (sync.current.dirty) {
-        await push(cartRef.current);
+        await push();
         return;
       }
-      const server = await loadSharedCartAction(establishmentId).catch(logged("shop", null));
+      const server = await avecDelai(loadSharedCartAction(establishmentId), SYNC_WAIT_MS).catch(logged("shop", null));
       if (!server) {
         setOffline(true);
         return;
@@ -588,7 +577,10 @@ export function CatalogShop({
               .filter((o) => o.supplierId !== g.s.id)
               .map((o) => ({
                 supplierId: o.supplierId,
-                amountHt: new D(lineHt(x.it, o.supplierId, x.line.amount)!.toFixed()),
+                // En colis de l'autre fournisseur (même quantité réelle), comme « Déplacer » la mettra au panier.
+                amountHt: new D(
+                  lineHt(x.it, o.supplierId, amountAt(x.it, g.s.id, o.supplierId, x.line.amount))!.toFixed(),
+                ),
               })),
           })),
         ),
@@ -896,10 +888,11 @@ export function CatalogShop({
                             </span>
                             <button
                               type="button"
-                              className="shrink-0 font-semibold text-accent"
+                              className="min-h-11 shrink-0 px-2 font-semibold text-accent touch-manipulation"
                               onClick={() => {
-                                const l = cart.find((x) => x.itemId === m.itemId)!;
-                                setLine(m.itemId, m.to, l.amount);
+                                const l = cart.find((x) => x.itemId === m.itemId);
+                                const it = byId.get(m.itemId);
+                                if (l && it) setLine(m.itemId, m.to, amountAt(it, l.supplierId, m.to, l.amount));
                               }}
                             >
                               Déplacer
@@ -928,7 +921,7 @@ export function CatalogShop({
                               </span>
                               <button
                                 type="button"
-                                className="shrink-0 font-semibold text-accent"
+                                className="min-h-11 shrink-0 px-2 font-semibold text-accent touch-manipulation"
                                 onClick={() => moveFaster(m)}
                               >
                                 Passer chez {sup.get(m.to)?.name}
@@ -1007,7 +1000,7 @@ export function CatalogShop({
                             </span>
                             <button
                               type="button"
-                              className="shrink-0 font-semibold text-accent"
+                              className="min-h-11 shrink-0 px-2 font-semibold text-accent touch-manipulation"
                               onClick={() => setLine(it.itemId, g.s.id, proposedFor(it, g.s.id))}
                             >
                               Ajouter
@@ -1116,6 +1109,15 @@ export function CatalogShop({
               )}
               {canManage && groups.length > 0 && (
                 <div className="mt-4 space-y-2">
+                  {offline && (
+                    <p
+                      className="rounded-lg bg-warning/10 px-3 py-2 text-meta font-medium text-warning"
+                      role="status"
+                      data-cart-offline
+                    >
+                      Sans réseau : le panier est gardé sur cet appareil. Validez-le dès que le réseau revient.
+                    </p>
+                  )}
                   {s.status === "error" && s.message && <Alert tone="danger" title={s.message} />}
                   {badDate && (
                     <p className="text-xs text-danger">
@@ -1537,15 +1539,15 @@ export function CatalogShop({
           <span className="min-w-0 flex-1">
             <span className="block text-lead font-bold">Voir mon panier</span>
             <span className="block text-meta opacity-80">
-              {posteGauge?.pct != null ? (
+              {offline ? (
+                <span data-cart-offline>Sans réseau · gardé sur l&apos;appareil, envoi au retour</span>
+              ) : posteGauge?.pct != null ? (
                 <span data-cart-banner-budget>
                   {COST_CENTER_LABELS[poste]} {posteGauge.pct} %
                   {posteGauge.state === "depasse" && (
                     <TriangleAlert aria-label="budget dépassé" className="ml-1 inline h-3.5 w-3.5 -mt-0.5" />
                   )}
                 </span>
-              ) : offline ? (
-                <span data-cart-offline>Sans réseau · gardé sur l&apos;appareil, envoi au retour</span>
               ) : (
                 <>
                   {cart.length} référence{cart.length > 1 ? "s" : ""} · {groups.length} fournisseur
@@ -1635,15 +1637,7 @@ const ShopRow = memo(function ShopRow({
             act.setLine(
               it.itemId,
               e.target.value,
-              line
-                ? packOf(it, e.target.value).size === packOf(it, line.supplierId).size
-                  ? line.amount
-                  : qtyOf(it, line.supplierId, line.amount)
-                      .div(packOf(it, e.target.value).size ?? "1")
-                      .ceil()
-                      .clamp(1, 9999999)
-                      .toString()
-                : proposedFor(it, e.target.value),
+              line ? amountAt(it, line.supplierId, e.target.value, line.amount) : proposedFor(it, e.target.value),
             )
           }
           className="absolute inset-0 cursor-pointer opacity-0"
@@ -1699,16 +1693,7 @@ const ShopRow = memo(function ShopRow({
       >
         <Minus className="h-5 w-5" />
       </button>
-      <input
-        aria-label={`Quantité de ${it.name}`}
-        value={line.amount.replace(".", ",")}
-        inputMode="decimal"
-        onChange={(e) => {
-          const v = e.target.value.replace(",", ".");
-          if (/^\d{0,7}(\.\d{0,4})?$/.test(v)) act.setLine(it.itemId, line.supplierId, v || "0");
-        }}
-        className="num h-12 w-14 rounded-2xl border border-border bg-field text-center text-base font-semibold"
-      />
+      <CartQuantity name={it.name} amount={line.amount} onAmount={(v) => act.setLine(it.itemId, line.supplierId, v)} />
       <button
         type="button"
         aria-label="Ajouter un"

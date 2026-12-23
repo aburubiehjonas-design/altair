@@ -72,6 +72,14 @@ export type Change = {
   after: string;
 };
 
+/** Colonne des fériés telle qu'elle était écrite avant la v0.889 : sans les heures après minuit. */
+const feriesSansMinuit = (v: string) =>
+  v
+    .split(" · ")
+    .filter((x) => !x.includes("(après minuit"))
+    .map((x) => x.replace(/ \(dont [^)]*après minuit\)$/, ""))
+    .join(" · ");
+
 /**
  * Différences entre la version envoyée et les données d'aujourd'hui : ligne par ligne, colonne par colonne. Un salarié
  * apparu ou disparu depuis l'envoi donne une différence sur chaque colonne non vide. `sensitive` false : les montants
@@ -90,6 +98,8 @@ export function diffVariables(sent: readonly VariableRow[], now: readonly Variab
     for (const f of fields) {
       const x = b?.values[f.key] ?? EMPTY,
         y = a?.values[f.key] ?? EMPTY;
+      // Un mois envoyé avant que les heures après minuit soient précisées n'est pas « modifié » pour autant.
+      if (f.key === "feries" && !x.includes("après minuit") && x === feriesSansMinuit(y)) continue;
       if (x !== y) out.push({ employeeId: id, name, field: f.key, label: f.label, before: x, after: y });
     }
   }

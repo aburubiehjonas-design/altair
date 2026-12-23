@@ -38,7 +38,7 @@ export function XhsNotLinked({ linked, name }: { linked: boolean; name: string }
 export function XhsThumb({ mediaId }: { mediaId: string | undefined }) {
   return mediaId ? (
     <Img
-      src={`/media/${mediaId}`}
+      src={`/media/${mediaId}?vignette=1`}
       alt=""
       className="h-18 w-13.5 shrink-0 rounded-lg bg-surface-3 object-cover"
       loading="lazy"

@@ -9,7 +9,8 @@
 import { francoOf, type Franco } from "@/lib/purchasing/franco";
 import { orderMailboxes } from "@/lib/services/purchasing/purchases";
 import { itemDisplayPhotos } from "@/lib/services/purchasing/product-photo-library";
-import { and, asc, eq, inArray, isNull, sql } from "drizzle-orm";
+import { createHash } from "node:crypto";
+import { and, asc, desc, eq, inArray, isNull, ne, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
@@ -458,6 +459,56 @@ async function previousCartOrders(
   return Array.isArray(ids) ? ids.filter((x): x is string => typeof x === "string") : [];
 }
 
+/** Même panier reçu d'un second appareil (panier partagé) dans ce délai : un doublon, pas une nouvelle commande. */
+const SAME_CART_MINUTES = 5;
+
+/** Empreinte d'un panier : produits, fournisseurs, quantités, dates de livraison et envoi (ou brouillon). */
+function cartFingerprint(data: z.output<typeof cartSchema>): string {
+  const lines = data.lines.map((l) => `${l.itemId}:${l.supplierId}:${new D(l.amount).toString()}`).sort();
+  const dates = Object.entries(data.suppliers ?? {})
+    .map(([id, o]) => `${id}:${o?.expectedDate ?? ""}`)
+    .sort();
+  return createHash("sha256")
+    .update(JSON.stringify([data.send, lines, dates]))
+    .digest("hex");
+}
+
+/**
+ * Tablette et téléphone ouverts sur le même panier partagé : validé sur les deux à quelques secondes d'écart, il partait
+ * deux fois chez le fournisseur (identifiants d'envoi différents). Une commande annulée ou supprimée depuis ne compte pas.
+ */
+async function sameCartOrders(
+  dbx: DB,
+  organizationId: string,
+  establishmentId: string,
+  fingerprint: string,
+): Promise<string[] | null> {
+  const A = schema.auditLog,
+    O = schema.purchaseOrders;
+  const [row] = await dbx
+    .select({ after: A.after })
+    .from(A)
+    .where(
+      and(
+        eq(A.organizationId, organizationId),
+        eq(A.entityType, "establishment"),
+        eq(A.entityId, establishmentId),
+        eq(A.action, "purchase_order.cart"),
+        sql`${A.createdAt} > now() - make_interval(mins => ${SAME_CART_MINUTES})`,
+        sql`${A.after}->>'fingerprint' = ${fingerprint}`,
+      ),
+    )
+    .orderBy(desc(A.createdAt))
+    .limit(1);
+  const ids = (row?.after as { orderIds?: unknown } | null)?.orderIds;
+  if (!Array.isArray(ids) || !ids.length) return null;
+  const alive = await dbx
+    .select({ id: O.id })
+    .from(O)
+    .where(and(eq(O.organizationId, organizationId), inArray(O.id, ids as string[]), ne(O.status, "cancelled")));
+  return alive.length === ids.length ? (ids as string[]) : null;
+}
+
 /** Résultat d'un panier déjà reçu, relu depuis ses commandes (aucun envoi, aucun e-mail). */
 async function alreadySubmittedResults(ctx: AccessContext, orderIds: string[], dbx: DB): Promise<CartResult[]> {
   if (!orderIds.length) return [];
@@ -541,6 +592,7 @@ export async function submitCart(
     groups.set(l.supplierId, g);
   }
   const today = todayParis(now);
+  const fingerprint = cartFingerprint(data);
   let created: { id: string; supplierId: string; expectedDate: string }[];
   try {
     created = await createCartOrders();
@@ -556,6 +608,12 @@ export async function submitCart(
         await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`altair:cart:${data.submissionId}`}))`);
         const prev = await previousCartOrders(t, ctx.organizationId, data.establishmentId, data.submissionId);
         if (prev) throw new CartAlreadySubmitted(prev);
+        // Puis le même panier validé sur un autre appareil : un seul à la fois par établissement et par contenu.
+        await tx.execute(
+          sql`select pg_advisory_xact_lock(hashtext(${`altair:cart:${data.establishmentId}:${fingerprint}`}))`,
+        );
+        const twin = await sameCartOrders(t, ctx.organizationId, data.establishmentId, fingerprint);
+        if (twin) throw new CartAlreadySubmitted(twin);
       }
       const out: { id: string; supplierId: string; expectedDate: string }[] = [];
       for (const [sid, lines] of groups) {
@@ -599,7 +657,9 @@ export async function submitCart(
           orders: out.length,
           lines: data.lines.length,
           send: data.send,
-          ...(data.submissionId ? { submissionId: data.submissionId, orderIds: out.map((o) => o.id) } : {}),
+          ...(data.submissionId
+            ? { submissionId: data.submissionId, fingerprint, orderIds: out.map((o) => o.id) }
+            : {}),
         },
       });
       return out;

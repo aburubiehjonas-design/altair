@@ -4,6 +4,7 @@ V2 : le traitement des réponses Gmail illisibles est couvert par des tests simu
 
 | Id | Gravité | Description | Contournement / plan |
 |---|---|---|---|
+| K-895 | Faible | Borne de pointage (v0.894) : vérifiée dans un navigateur (caméra simulée), pas sur une vraie tablette. Pointage fait sans réseau : pas de photo, heure de la tablette corrigée seulement si ALTAIR a répondu depuis l'ouverture ; au-delà de 24 h il est refusé et affiché à l'écran. | Un essai sur la tablette du restaurant (Wi-Fi coupé, puis remis) |
 | K-882 | Faible | Nombres saisis et photos (v0.882) : une valeur mal lue avant ce lot (« 12€50 » enregistré 1 250 €) n'est pas corrigée toute seule. « Mes fichiers » garde les photos d'origine, position GPS comprise. | Corriger la valeur sur sa fiche ; retirer la position dans les réglages de l'appareil photo |
 | K-874 | Faible | iOS 15 (v0.874) : vérifié par analyse des fichiers et dans un navigateur privé des fonctions récentes, pas sur un vrai iPad. Les textes en transparence y sont pleins et la carte de chaleur des ventes y est sans couleur (chiffres affichés). Sous iOS 14 et avant, ALTAIR n'est pas pris en charge. | Un essai sur un iPad Air 2 ou un iPhone 7 suffirait à confirmer. |
 | K-866 | Faible | Saisie HACCP faite sans réseau (v0.866) : si un autre compte du même restaurant, autorisé à enregistrer, ouvre HACCP avant le retour de l'auteur, la saisie part à son nom. Choix voulu : au-delà de 72 h elle serait refusée. | Une tablette HACCP appairée n'est pas concernée. |
@@ -563,7 +564,7 @@ V2 : le traitement des réponses Gmail illisibles est couvert par des tests simu
 | K-028 | Résolu | Pastille « Nouveautés » mémorisée par compte depuis v0.70.0 | — |
 | ~~K-029~~ | Résolu 29/11 | Photos jointes aux demandes d'avoir (v0.72.0), 4 au maximum ; l'e-mail prérempli ne peut pas les joindre (à ajouter à la main ou via le document imprimable) | — |
 | K-030 | Info | Une demande d'avoir créée depuis une facture sans réception pour un produit manquant : le stock reste surévalué jusqu'à la saisie de l'avoir | Saisir l'avoir dès réception, ou déclarer une perte |
-| K-026 | Corrigé v0.889 | Un produit laissé vide au dernier inventaire était considéré à 0 (fausse rupture) ; il est maintenant « Non compté », stock inconnu | Compter tous les produits stockés, avec 0 s'il n'y en a plus |
+| K-026 | Corrigé v0.901 | Un produit laissé vide au dernier inventaire était considéré à 0 (fausse rupture) ; il est maintenant « Non compté », stock inconnu | Compter tous les produits stockés, avec 0 s'il n'y en a plus |
 | K-031 | Info | Pas de mode hors ligne : sans réseau, la saisie reste sur l'appareil (inventaire) mais ne peut pas être enregistrée | Enregistrer dès le retour du réseau ; service worker à envisager |
 | K-032 | Info | Pas encore de commande multi-fournisseurs (« Commander à nouveau » depuis v0.73.0 ; scan de code-barres à l'inventaire depuis v0.74.0, caméra seulement sur les navigateurs qui savent lire les codes, sinon saisie ou douchette) | Suite de l'étape téléphone |
 | K-033 | Info | Les allergènes dépendent de ce qui est coché sur les fiches produits : ALTAIR ne les devine pas | Vérifier les étiquettes fournisseurs ; la fiche reste sous la responsabilité du restaurateur |

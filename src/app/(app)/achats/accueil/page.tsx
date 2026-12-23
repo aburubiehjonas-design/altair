@@ -268,7 +268,9 @@ export default async function PurchasingHome({
                   <t.icon className="h-5 w-5" aria-hidden />
                 </span>
                 <span className="min-w-0 flex-1">
-                  <span className="line-clamp-2 break-words font-semibold">{t.title}</span>
+                  <span className="line-clamp-2 break-words font-semibold" title={t.title}>
+                    {t.title}
+                  </span>
                   {/* Tour 12 (v0.859) : un nom de restaurant de 80 caractères prenait 5 lignes ; 2 lignes au plus, texte
                       entier au survol. */}
                   <span
